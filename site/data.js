@@ -4,7 +4,7 @@
 
 export const courses = [
     {
-        id: 'campo', topic: 'field-studies', title: 'Fundamentos de trabajo de campo', level: 'Inicial', price: 29, image: 'field', sample: true,
+        id: 'campo', topic: 'field-studies', title: 'Fundamentos de trabajo de campo', level: 'Inicial', price: 39, image: 'field', sample: true,
         description: 'Convierte una salida en una observación organizada con un registro que puedas consultar después.',
         lessons: [
             ['Antes de salir', 'Define una pregunta que puedas responder con una observación corta.'],
@@ -20,7 +20,7 @@ export const courses = [
         ]
     },
     {
-        id: 'sendero', topic: 'field-studies', title: 'Lectura del paisaje', level: 'Inicial', price: 29, image: 'trail', sample: true,
+        id: 'sendero', topic: 'field-studies', title: 'Lectura del paisaje', level: 'Inicial', price: 39, image: 'trail', sample: true,
         description: 'Interpreta las señales del terreno para reconocer cómo cambian el agua, la luz y la vegetación.',
         lessons: [
             ['Las pistas del terreno', 'Identifica pendientes y puntos bajos para seguir el recorrido del agua.'],
@@ -301,7 +301,7 @@ export const plans = {
         },
         {
             id: 'curso', name: ['Curso individual', 'Single course'], period: ['Pago único de ejemplo', 'Sample one-time price'],
-            seats: ['Para 1 estudiante', 'For 1 student'], price: 29, from: true, highlight: true, cta: ['Elegir un curso', 'Choose a course'], href: './catalogo.html',
+            seats: ['Para 1 estudiante', 'For 1 student'], price: 39, from: true, highlight: true, cta: ['Elegir un curso', 'Choose a course'], href: './catalogo.html',
             features: { samples: true, syllabus: true, progress: true, full: true, group: false, guide: false }
         }
     ],
@@ -339,7 +339,7 @@ export const demoAccount = {
     memberSince: '2026-11-02',
     country: 'CR',
     purchases: [
-        { order: 'DEMO-0001', course: 'campo', date: '2026-11-04', amount: 29, method: 'PayPal', status: 'paid' },
+        { order: 'DEMO-0001', course: 'campo', date: '2026-11-04', amount: 39, method: 'PayPal', status: 'paid' },
         { order: 'DEMO-0002', course: 'biodiversidad', date: '2026-11-12', amount: 39, method: 'PayPal', status: 'paid' }
     ],
     // Cursos con acceso gratuito (sin compra). Vacío: «Lectura del paisaje» queda bloqueado para

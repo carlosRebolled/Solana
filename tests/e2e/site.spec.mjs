@@ -176,7 +176,7 @@ test('carrito: lleva a la página de pago con PayPal en vista previa, sin cobrar
     await page.locator('#checkout').click();
     await expect(page).toHaveURL(/pago.html/);
     await expect(page.locator('#order-items li')).toHaveCount(1);
-    await expect(page.locator('#order-total')).toContainText('29');
+    await expect(page.locator('#order-total')).toContainText('39');
     await page.locator('#paypal-button').click();
     await expect(page.locator('#checkout-message')).toContainText('nombre completo');
     await page.fill('#buyer-name', 'Persona de prueba');
@@ -277,7 +277,7 @@ test('pago: código de descuento válido, inválido y quitar', async ({ page }) 
     await page.goto('/');
     await page.evaluate(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['campo', 'biodiversidad'])));
     await page.goto('/pago.html');
-    await expect(page.locator('#order-total')).toContainText('68');
+    await expect(page.locator('#order-total')).toContainText('78');
     await page.locator('#discount-apply').click();
     await expect(page.locator('#discount-message')).toContainText('Escribe un código');
     await page.fill('#discount-code', 'NOEXISTE');
@@ -287,14 +287,14 @@ test('pago: código de descuento válido, inválido y quitar', async ({ page }) 
     await page.fill('#discount-code', ' bienvenida10 ');
     await page.keyboard.press('Enter');
     await expect(page.locator('#discount-line')).toBeVisible();
-    await expect(page.locator('#order-discount')).toContainText('6,8');
-    await expect(page.locator('#order-total')).toContainText('61,2');
+    await expect(page.locator('#order-discount')).toContainText('7,8');
+    await expect(page.locator('#order-total')).toContainText('70,2');
     await page.fill('#discount-code', 'CAMPO5');
     await page.locator('#discount-apply').click();
-    await expect(page.locator('#order-total')).toContainText('63');
+    await expect(page.locator('#order-total')).toContainText('73');
     await page.locator('#discount-remove').click();
     await expect(page.locator('#discount-line')).toBeHidden();
-    await expect(page.locator('#order-total')).toContainText('68');
+    await expect(page.locator('#order-total')).toContainText('78');
 });
 
 test('pago: debajo del código aparece el correo para pedir un descuento', async ({ page }) => {
@@ -541,7 +541,7 @@ test('portada: venta de la ruta con temario, prueba social de ejemplo, CTA fijo 
     await expect(page.locator('#main-navigation a')).toHaveCount(4);
     await expect(page.locator('#hero-proof')).toContainText('alumnos');
     await expect(page.locator('#hero-proof .is-demo')).toHaveText('Dato de ejemplo');
-    await expect(page.locator('[data-price-total]').first()).toContainText('97');
+    await expect(page.locator('[data-price-total]').first()).toContainText('117');
     // Temario: tres módulos con duración real; el primero abierto y el botón abre o cierra todos.
     await expect(page.locator('#curriculum details')).toHaveCount(3);
     await expect(page.locator('#curriculum details').first()).toHaveAttribute('open', '');
@@ -553,7 +553,7 @@ test('portada: venta de la ruta con temario, prueba social de ejemplo, CTA fijo 
     await expect(page.locator('#guarantee')).toContainText('Garantía de 14 días');
     // Dos cuadros: para estudiantes (precio e inscripción) y para consejeros (contacto).
     await expect(page.locator('#precio .offer-box')).toHaveCount(2);
-    await expect(page.locator('#precio .offer-box').first()).toContainText('USD 97');
+    await expect(page.locator('#precio .offer-box').first()).toContainText('USD 117');
     await expect(page.locator('#offer-counselors')).toHaveText('Para consejeros y personas que recomiendan');
     await expect(page.locator('#precio .offer-box').nth(1).locator('a[href="#escribenos"]')).toHaveText('Contactar');
     await page.locator('#faq summary', { hasText: '¿Y si no es lo que esperaba?' }).click();
@@ -800,7 +800,7 @@ test('acceso por pago: las clases están bloqueadas hasta pagar y se desbloquean
     await expect(page.locator('#demo-approval')).toContainText('Se desbloquearon');
     await expect(page.locator('#demo-approval')).toContainText('Lectura del paisaje');
     const orders = await page.evaluate(() => JSON.parse(localStorage.getItem('solara-demo-orders')));
-    expect(orders).toEqual([expect.objectContaining({ course: 'sendero', amount: 29, status: 'paid' })]);
+    expect(orders).toEqual([expect.objectContaining({ course: 'sendero', amount: 39, status: 'paid' })]);
     // Ya desbloqueado: la clase 2 se reproduce y el curso aparece en el campus y en los pagos.
     await page.locator('#demo-approval a', { hasText: 'Empezar a ver' }).click();
     await expect(page).toHaveURL(/clase\.html\?curso=sendero&clase=1/);
@@ -833,11 +833,11 @@ test('carrito: se pueden quitar cursos en la página de pago y en la ventana del
     await page.evaluate(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['campo', 'biodiversidad', 'sendero'])));
     await page.goto('/pago.html');
     await expect(page.locator('#order-items [data-remove-item]')).toHaveCount(3);
-    await expect(page.locator('#order-total')).toContainText('97');
+    await expect(page.locator('#order-total')).toContainText('117');
     await expect(page.locator('#cart-count')).toHaveText('3');
     await page.locator('#order-items [data-remove-item="biodiversidad"]').click();
     await expect(page.locator('#order-items [data-remove-item]')).toHaveCount(2);
-    await expect(page.locator('#order-total')).toContainText('58');
+    await expect(page.locator('#order-total')).toContainText('78');
     await expect(page.locator('#order-status')).toContainText('Quitaste «Observación de biodiversidad»');
     await expect(page.locator('#cart-count')).toHaveText('2');
     // Desde la ventana del carrito también se quita y el resumen del pago se actualiza.
