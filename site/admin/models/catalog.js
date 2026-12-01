@@ -1,0 +1,87 @@
+// Modelo del catálogo: cursos, clases, escuelas, rutas, archivos y subida de videos.
+import { request, id, query } from './api.js';
+
+export const Courses = {
+    all: async () => (await request('GET', '/api/admin/courses')).courses,
+    find: (courseId) => request('GET', `/api/admin/courses/${id(courseId)}`),
+    create: (data) => request('POST', '/api/admin/courses', data),
+    update: (courseId, data) => request('PUT', `/api/admin/courses/${id(courseId)}`, data),
+    remove: (courseId) => request('DELETE', `/api/admin/courses/${id(courseId)}`)
+};
+
+export const Lessons = {
+    create: (courseId, data) => request('POST', `/api/admin/courses/${id(courseId)}/lessons`, data),
+    update: (lessonId, data) => request('PUT', `/api/admin/lessons/${id(lessonId)}`, data),
+    remove: (lessonId) => request('DELETE', `/api/admin/lessons/${id(lessonId)}`),
+    reorder: (courseId, ids) => request('PUT', `/api/admin/courses/${id(courseId)}/lessons/order`, { ids }),
+    removeVideo: (lessonId) => request('DELETE', `/api/admin/lessons/${id(lessonId)}/video`)
+};
+
+// Escuelas y rutas llegan juntas. Se guardan en memoria porque varios formularios las usan.
+let schoolsCache = null;
+export const Schools = {
+    async all({ refresh = false } = {}) {
+        if (!schoolsCache || refresh) schoolsCache = await request('GET', '/api/admin/schools');
+        return schoolsCache;
+    },
+    save: (school, data) => request(school ? 'PUT' : 'POST', school ? `/api/admin/schools/${id(school.id)}` : '/api/admin/schools', data),
+    remove: (schoolId) => request('DELETE', `/api/admin/schools/${id(schoolId)}`)
+};
+
+export const Paths = {
+    save: (path, data) => request(path ? 'PUT' : 'POST', path ? `/api/admin/paths/${id(path.id)}` : '/api/admin/paths', data),
+    remove: (pathId) => request('DELETE', `/api/admin/paths/${id(pathId)}`)
+};
+
+// Imágenes que vienen con el sitio (no están en la lista de archivos subidos).
+const STATIC_IMAGES = ['biodiversity', 'field', 'forest', 'trail'];
+
+export const Media = {
+    all: async () => (await request('GET', '/api/admin/media')).media,
+    removeImage: (key) => request('DELETE', `/api/admin/media${query({ key })}`),
+    uploadImage: (name, file) => request('POST', `/api/admin/uploads/image${query({ name, filename: file.name.slice(0, 200) })}`, undefined, { raw: file, headers: { 'Content-Type': file.type } }),
+
+    // Nombres de las portadas disponibles: las del sitio más las subidas.
+    async imageNames() {
+        try {
+            const media = await Media.all();
+            return [...new Set([...STATIC_IMAGES, ...media.filter((item) => item.kind === 'image').map((item) => item.key.slice(7, -4))])].sort();
+        } catch {
+            return STATIC_IMAGES;
+        }
+    },
+
+    // Sube un video por partes. `onProgress` recibe de 0 a 1. Si algo falla, se cancela la subida.
+    async uploadVideo(lessonId, file, onProgress) {
+        if (file.type && file.type !== 'video/mp4') throw new Error('El video debe estar en formato MP4.');
+        if (file.size > 5 * 1024 ** 3) throw new Error('El video debe pesar menos de 5 GB.');
+        const seconds = await videoDuration(file);
+        const start = await request('POST', '/api/admin/uploads/video', { lessonId, contentType: 'video/mp4', size: file.size });
+        const parts = [];
+        try {
+            for (let offset = 0, number = 1; offset < file.size; offset += start.partSize, number += 1) {
+                const path = `/api/admin/uploads/video/part${query({ key: start.key, uploadId: start.uploadId, part: number })}`;
+                parts.push(await request('PUT', path, undefined, { raw: file.slice(offset, offset + start.partSize), headers: { 'Content-Type': 'application/octet-stream' } }));
+                onProgress(Math.min(1, (offset + start.partSize) / file.size));
+            }
+            await request('POST', '/api/admin/uploads/video/complete', { key: start.key, uploadId: start.uploadId, lessonId, parts, duration: seconds, filename: file.name.slice(0, 200) });
+        } catch (error) {
+            await request('POST', '/api/admin/uploads/video/abort', { key: start.key, uploadId: start.uploadId }).catch(() => {});
+            throw error;
+        }
+    }
+};
+
+// Duración en segundos leída por el navegador antes de subir (null si no se puede leer).
+function videoDuration(file) {
+    return new Promise((resolve) => {
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        const url = URL.createObjectURL(file);
+        const done = (value) => { URL.revokeObjectURL(url); resolve(value); };
+        video.addEventListener('loadedmetadata', () => done(Number.isFinite(video.duration) ? Math.round(video.duration) : null), { once: true });
+        video.addEventListener('error', () => done(null), { once: true });
+        setTimeout(() => done(null), 15000);
+        video.src = url;
+    });
+}
