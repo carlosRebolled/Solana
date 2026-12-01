@@ -20,7 +20,7 @@ Sin el servidor, por ejemplo en GitHub Pages, `site/` sigue funcionando igual qu
 | Base de datos (Cloudflare D1, SQLite) | `migrations/0001_init.sql` |
 | Archivos subidos: videos e imágenes (Cloudflare R2) | bucket `solara-files` |
 | API | `src/` (ver «Arquitectura») |
-| Panel | `site/admin.html`, `site/admin.js`, `site/admin.css` |
+| Panel | `site/admin.html`, `site/admin.css` y `site/admin/` (ver «Panel en MVC») |
 | Conexión del sitio con la API | `site/backend.js`, llamado desde `site/data.js` |
 
 ## Arquitectura (MVC)
@@ -37,7 +37,7 @@ El código del servidor separa los datos, las reglas del negocio, las peticiones
 | Servicios | `src/services/` | Reglas que cruzan varias tablas: precios y cupones, pagos, reembolsos, publicar, renumerar clases, el último administrador. | No leen la petición HTTP. |
 | Modelos | `src/models/` | Acceso a cada tabla y conversión de datos (centavos a dólares, listas JSON). | No tienen reglas ni HTTP. |
 | Infraestructura | `src/lib/` | Respuestas y errores, sesiones, contraseñas, PayPal, entrega por partes y registro de cambios. | — |
-| Vista | `site/` | Muestra lo que entrega la API. | Ocultar un botón nunca reemplaza el permiso del servidor. |
+| Vista | `site/` (el panel en `site/admin/`) | Muestra lo que entrega la API. | Ocultar un botón nunca reemplaza el permiso del servidor. |
 
 Las operaciones que cambian varias filas a la vez usan `DB.batch`, que en D1 es atómico. Así se hacen el pago (pedido, matrículas y uso del cupón), el reembolso, la renumeración de clases y el cambio de tema de una escuela.
 
@@ -49,6 +49,20 @@ Para agregar una función nueva:
 4. El controlador une todo.
 5. La ruta va en `routes.js`.
 6. La prueba va en `tests/unit/`.
+
+### Panel en MVC (`site/admin/`)
+
+El panel también separa modelo, vista y controlador. Corre en el navegador y habla con la API.
+
+| Capa | Carpeta | Qué hace | Qué no hace |
+| --- | --- | --- | --- |
+| Modelo | `models/` (`api.js`, `catalog.js`, `people.js`, `sales.js`, `site.js`) | Todas las llamadas a la API, una función por operación. | No arma HTML. |
+| Vista | `views/` (una por sección) | Funciones que reciben datos y devuelven HTML. Todo texto se escapa. | No llaman a la API ni manejan eventos. |
+| Controlador | `controllers/` (uno por sección) | Pide datos al modelo, muestra la vista y responde a los botones y formularios. | No escribe HTML largo ni URLs de la API. |
+| Compartido | `core/` | Formato de dinero y fechas, campos de formulario, ventanas, avisos y estado de la sesión. | — |
+| Arranque | `app.js` | Acceso, menú y rutas: cada sección (`#/cursos`, `#/personas`…) va a su controlador. | — |
+
+Las vistas no dependen del navegador, así que se prueban con `npm.cmd run test:admin` (`tests/admin/`).
 
 ### Roles
 

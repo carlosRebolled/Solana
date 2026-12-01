@@ -16,7 +16,8 @@
         "server:test": "node --test \"server/tests/unit/*.test.mjs\" && node server/tests/run-e2e.mjs",
         "server:test:unit": "node --test \"server/tests/unit/*.test.mjs\"",
         "server:test:e2e": "node server/tests/run-e2e.mjs",
-        "server:smoke": "node server/tests/api-smoke.mjs"
+        "server:smoke": "node server/tests/api-smoke.mjs",
+        "test:admin": "node --test \"tests/admin/*.test.mjs\""
     },
     "devDependencies": {
         "@playwright/test": "^1.65.1",

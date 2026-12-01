@@ -16,9 +16,17 @@ Respeta las capas de `server/src/` descritas en `server/README.md` → «Arquite
 - **SQL.** Va solo en `models/`.
 - **Sin sobreingeniería.** No crees capas ni servicios para un CRUD simple; un controlador puede llamar directo al modelo.
 
+## Panel de administración (MVC en el navegador, `site/admin/`)
+
+- **Modelo.** `models/` tiene las llamadas a la API.
+- **Vista.** `views/` tiene funciones puras que devuelven HTML y escapan todo texto con `esc`.
+- **Controlador.** `controllers/` une modelo y vista y maneja los eventos.
+- **Arranque.** `app.js` hace las rutas y el acceso.
+- **Pruebas.** Cada vista nueva lleva su prueba en `tests/admin/` (`npm.cmd run test:admin`).
+
 ## Reglas de trabajo
 
-- **Pruebas.** Cada cambio del servidor lleva su prueba en `server/tests/unit/`. Antes de dar algo por terminado, corre `npm.cmd run server:test` (entorno aislado) y `npm.cmd run test:site`.
+- **Pruebas.** Cada cambio del servidor lleva su prueba en `server/tests/unit/`. Antes de dar algo por terminado, corre `npm.cmd run server:test` (entorno aislado), `npm.cmd run test:admin` y `npm.cmd run test:site`.
 - **Nada externo sin pedirlo.** No hagas commit, push ni deploy a Cloudflare sin que se pida.
 - **Sin secretos en `site/`.** Nunca van contraseñas ni claves de PayPal; los secretos van con `wrangler secret put`.
 - **Dominio.** solarafieldschool.com está en la cuenta de Cloudflare de Jeancarlo.
