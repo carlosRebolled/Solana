@@ -8,7 +8,7 @@ import { Coupon } from '../models/Coupon.js';
 import { Feedback } from '../models/Feedback.js';
 import { publicCatalog } from '../services/CatalogService.js';
 import { findValidCoupon } from '../services/OrderService.js';
-import { demoPaymentsEnabled } from '../services/CheckoutService.js';
+import { environmentOf } from '../config/environment.js';
 import { feedbackRequest } from '../requests/site.js';
 import { couponCheckRequest } from '../requests/sales.js';
 
@@ -20,13 +20,17 @@ export async function health(request, env) {
 export async function siteData(request, env) {
     const [catalog, couponsAvailable] = await Promise.all([publicCatalog(env), Coupon.anyActive(env.DB)]);
     const paypal = paypalEnabled(env);
+    const environment = environmentOf(env);
     return json({
         ...catalog,
         payments: {
             paypal: { enabled: paypal, clientId: paypal ? env.PAYPAL_CLIENT_ID : null, currency: 'USD', env: env.PAYPAL_ENV === 'live' ? 'live' : 'sandbox' },
-            demo: demoPaymentsEnabled(env)
+            demo: environment.demoPayments
         },
-        couponsAvailable
+        couponsAvailable,
+        environment: environment.name,
+        // El sitio muestra «¿Olvidaste tu contraseña?» solo si el enlace puede llegar.
+        passwordRecovery: Boolean(environment.passwordRecovery)
     }, { headers: { 'Cache-Control': 'public, max-age=30' } });
 }
 

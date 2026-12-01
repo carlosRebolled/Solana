@@ -92,3 +92,11 @@ test('menú, acceso, dinero y paginación', () => {
     assert.equal(pager({ total: 10, pageSize: 50, page: 1 }, '#/x'), '');
     assert.match(pager({ total: 120, pageSize: 50, page: 2 }, '#/x?q=a'), /#\/x\?q=a&page=3/);
 });
+
+test('el panel muestra el aviso del entorno y, sin servidor, explica que no está disponible', async () => {
+    const { environmentBanner, demoNotice } = await import('../../site/admin/views/layout.js');
+    assert.equal(environmentBanner(null), '', 'en producción no hay aviso');
+    assert.match(environmentBanner({ tone: 'dev', title: ['Entorno local', 'Local'], text: ['Base local', 'Local db'] }), /env-banner is-dev.*Entorno local/);
+    assert.match(demoNotice(), /no está disponible en la versión de demostración/);
+    assert.equal(demoNotice().includes('<form'), false, 'no pide contraseña donde no puede funcionar');
+});

@@ -1,10 +1,13 @@
-// Páginas del sitio estático (site/). Agrega cabeceras de seguridad y la marca que le indica a
-// data.js que hay servidor, para que cargue el catálogo de la base de datos.
+// Páginas del sitio estático (site/). Agrega cabeceras de seguridad y la marca con el entorno
+// (development o production). Con esa marca, site/environment.js sabe que hay servidor y carga
+// el catálogo y las cuentas de la base de datos; sin ella (GitHub Pages) el sitio es demostración.
 import { json, securityHeaders } from '../lib/http.js';
+import { environmentOf } from '../config/environment.js';
 
-class BackendMeta {
+class EnvironmentMeta {
+    constructor(name) { this.name = name; }
     element(head) {
-        head.prepend('<meta name="solara-backend" content="1">', { html: true });
+        head.prepend(`<meta name="solara-env" content="${this.name}">`, { html: true });
     }
 }
 
@@ -30,5 +33,5 @@ export async function servePage(request, env, url) {
         headers.set('X-Robots-Tag', 'noindex, nofollow');
         headers.set('Cache-Control', 'no-store');
     }
-    return new HTMLRewriter().on('head', new BackendMeta()).transform(copy(response, headers));
+    return new HTMLRewriter().on('head', new EnvironmentMeta(environmentOf(env).name)).transform(copy(response, headers));
 }

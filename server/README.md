@@ -23,6 +23,27 @@ Sin el servidor, por ejemplo en GitHub Pages, `site/` sigue funcionando igual qu
 | Panel | `site/admin.html`, `site/admin.css` y `site/admin/` (ver «Panel en MVC») |
 | Conexión del sitio con la API | `site/backend.js`, llamado desde `site/data.js` |
 
+## Entornos
+
+Una sola base de código, tres comportamientos. Cada parte detecta sola dónde corre:
+
+| | GitHub Pages | Tu computadora | Cloudflare |
+| --- | --- | --- | --- |
+| Entorno | `demo` | `development` | `production` |
+| Cómo se detecta | Las páginas no traen la marca `solara-env` (no hay servidor). | `APP_ENV=development` en `server/.dev.vars`. | `APP_ENV: "production"` en `wrangler.jsonc` (también si falta). |
+| Aviso arriba de la página | «Versión de demostración» | «Entorno local» | Ninguno |
+| Cuentas | Cuenta de demostración, solo en el navegador | Reales, base de datos local | Reales, base de datos de producción |
+| Panel `/admin` | No disponible (lo explica) | Sí | Sí |
+| «Simular pago aprobado» | Sí (nada es real) | Solo con `DEMO_PAYMENTS=true` | Nunca, aunque se active la variable |
+| «¿Olvidaste tu contraseña?» | Aviso (no hay cuentas) | El enlace aparece en la terminal de `server:dev` | Pide escribir a la escuela hasta configurar un servicio de correo |
+
+Dónde se decide cada cosa:
+
+- **Servidor:** `src/config/environment.js`. Ante cualquier duda usa producción, que es lo más restrictivo.
+- **Sitio:** `site/environment.js`. Lee la marca `<meta name="solara-env">` que agrega el servidor y, si no la encuentra, se comporta como demostración.
+
+GitHub Pages nunca se conecta a la base de datos ni a las cuentas reales.
+
 ## Arquitectura (MVC)
 
 El código del servidor separa los datos, las reglas del negocio, las peticiones y la presentación. Cada capa tiene una sola responsabilidad:
@@ -86,9 +107,12 @@ npm.cmd run server:seed
 Crea el archivo `server/.dev.vars` (no se sube a git) con lo siguiente:
 
 ```
+APP_ENV=development
 DEMO_PAYMENTS=true
 SETUP_TOKEN=un-codigo-largo-de-al-menos-24-caracteres
 ```
+
+`APP_ENV=development` marca tu computadora como entorno local (ver «Entornos»). Sin esa línea, el servidor se comporta como producción.
 
 Luego crea tu cuenta de administrador e inicia el servidor:
 
@@ -187,7 +211,7 @@ Todo se hace con tu cuenta de Cloudflare. Ejecuta los comandos desde la raíz de
    El dominio está en la cuenta de Cloudflare de Jeancarlo: el despliegue debe hacerse con esa cuenta o con acceso a ella.
 
 8. **Antes de abrir al público, revisa:**
-   - `DEMO_PAYMENTS` está en `"false"` (lo está por defecto).
+   - `APP_ENV` está en `"production"` (lo está por defecto). Así los pagos simulados no existen aunque `DEMO_PAYMENTS` quede activo.
    - En el panel, Ajustes del sitio: el correo de contacto, las cifras de la portada (desmarca «son de ejemplo» solo si son reales) y el número de clases de vista previa.
    - Se publicaron las condiciones de compra y la política de privacidad que menciona la página de pago.
 
@@ -216,6 +240,9 @@ Todo se hace con tu cuenta de Cloudflare. Ejecuta los comandos desde la raíz de
 
 ## Pendiente (fuera de este servidor)
 
-- **Correo saliente**: confirmación de compra y recuperación de contraseña. Hoy el administrador genera el enlace para elegir una contraseña nueva desde «Personas» y lo envía por su cuenta. Se puede agregar con Cloudflare Email Service o con un proveedor de correo.
+- **Correo saliente**: confirmación de compra y envío del enlace de «¿Olvidaste tu contraseña?» en producción.
+  - En desarrollo el enlace ya funciona: aparece en la terminal.
+  - En producción, por ahora, la persona escribe y el administrador genera el enlace desde «Personas».
+  - Para activarlo hay que elegir un servicio (Cloudflare Email Service o un proveedor de correo), poner `recoveryDelivery: 'email'` en `src/config/environment.js` y agregar el envío en `requestPasswordReset` (`src/services/AccountService.js`).
 - **Mensajes de error en inglés**: los de la API están en español.
 - **Páginas estáticas de cursos nuevos**: los cursos creados desde el panel se ven en `curso.html?curso=<id>`. Para que tengan su propia página estática y entren en el sitemap, hay que correr `npm.cmd run seo:build` con los datos actualizados.

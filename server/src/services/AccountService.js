@@ -1,5 +1,5 @@
 // Cuenta propia: registro, acceso, contraseñas y estado del campus.
-import { badRequest, conflict, forbidden, unauthorized } from '../lib/http.js';
+import { badRequest, conflict, forbidden, unauthorized, HttpError } from '../lib/http.js';
 import { hashPassword, verifyPassword, newId, sha256, DUMMY_HASH } from '../lib/crypto.js';
 import { checkAttempts, recordFailure, clearFailures } from '../lib/auth.js';
 import { User } from '../models/User.js';
@@ -7,6 +7,8 @@ import { Session } from '../models/Session.js';
 import { Enrollment } from '../models/Enrollment.js';
 import { PasswordReset, UserState, LessonProgress } from '../models/Account.js';
 import { purchasesFor } from './OrderService.js';
+import { createResetLink } from './UserService.js';
+import { environmentOf } from '../config/environment.js';
 
 export async function register(env, ip, data) {
     const bucket = [`register:${ip}`];
@@ -73,7 +75,25 @@ export async function changePassword(env, user, { current, password }) {
     await env.DB.batch([User.setPasswordStatement(env.DB, user.id, await hashPassword(password)), Session.deleteForUserStatement(env.DB, user.id)]);
 }
 
-// Con un enlace generado desde el panel. El enlace sirve una sola vez.
+export const SELF_RESET_HOURS = 1;
+
+// «¿Olvidaste tu contraseña?». La respuesta es siempre la misma, exista o no la cuenta, para no
+// revelar qué correos están registrados. El enlace dura 1 hora y sirve una sola vez.
+export async function requestPasswordReset(env, origin, ip, email) {
+    const delivery = environmentOf(env).passwordRecovery;
+    if (!delivery) throw new HttpError(503, 'recovery_unavailable', 'La recuperación por correo todavía no está activa. Escríbenos desde el correo de tu cuenta y te enviaremos un enlace.');
+    const buckets = [`forgot-ip:${ip}`, `forgot:${email}`];
+    await checkAttempts(env, buckets);
+    // Cada pedido cuenta como intento: así no se puede inundar un correo con enlaces.
+    await recordFailure(env, buckets);
+    const user = await User.findByEmail(env.DB, email);
+    if (!user || user.status !== 'active') return;
+    const link = await createResetLink(env, origin, user.id, null, { hours: SELF_RESET_HOURS });
+    // En desarrollo no hay correo: el enlace se muestra en la terminal de `npm run server:dev`.
+    if (delivery === 'console') console.log(`[desarrollo] Enlace para elegir contraseña de ${email} (vence en ${SELF_RESET_HOURS} hora): ${link}`);
+}
+
+// Con un enlace generado desde el panel o pedido con «¿Olvidaste tu contraseña?». Sirve una sola vez.
 export async function resetPassword(env, { token, password }) {
     const hash = await sha256(token);
     const reset = await PasswordReset.find(env.DB, hash);

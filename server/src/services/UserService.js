@@ -16,11 +16,11 @@ async function ensureAnotherAdmin(env, id) {
 }
 
 // Enlace de un solo uso para elegir contraseña. La base guarda solo el hash del token.
-export async function createResetLink(env, origin, userId, createdBy) {
+export async function createResetLink(env, origin, userId, createdBy, { hours = RESET_LINK_HOURS } = {}) {
     const token = randomToken(32);
     await PasswordReset.create(env.DB, {
         tokenHash: await sha256(token), userId, createdBy,
-        expiresAt: new Date(Date.now() + RESET_LINK_HOURS * 3600e3).toISOString()
+        expiresAt: new Date(Date.now() + hours * 3600e3).toISOString()
     });
     return `${origin}/login.html?restablecer=${token}`;
 }

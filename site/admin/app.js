@@ -10,7 +10,8 @@ import { STATUS } from './core/format.js';
 import { busy, formData } from './core/ui.js';
 import { Auth } from './models/people.js';
 import { Feedback } from './models/site.js';
-import { navigation, loginForm, loading, loadError } from './views/layout.js';
+import { navigation, loginForm, loading, loadError, environmentBanner, demoNotice } from './views/layout.js';
+import { environment } from '../environment.js';
 import * as dashboard from './controllers/dashboard.js';
 import * as courses from './controllers/courses.js';
 import * as schools from './controllers/schools.js';
@@ -108,6 +109,8 @@ async function start() {
     route();
 }
 
+document.body.insertAdjacentHTML('afterbegin', environmentBanner(environment.banner));
+
 $('adm-logout').addEventListener('click', async () => {
     await Auth.logout().catch(() => {});
     showLogin('Cerraste sesión.');
@@ -115,4 +118,10 @@ $('adm-logout').addEventListener('click', async () => {
 window.addEventListener('hashchange', route);
 window.addEventListener('adm:refresh', route);
 window.addEventListener('adm:unauthorized', (event) => showLogin(event.detail));
-start();
+
+if (environment.backend) {
+    start();
+} else {
+    $('adm-gate').hidden = false;
+    $('adm-gate').innerHTML = demoNotice();
+}

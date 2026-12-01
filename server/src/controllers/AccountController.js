@@ -3,7 +3,7 @@ import { json, readJson, clientIp } from '../lib/http.js';
 import { createSession, destroySession, currentUser, requireUser, sessionCookie } from '../lib/auth.js';
 import { User } from '../models/User.js';
 import * as accounts from '../services/AccountService.js';
-import { registerRequest, loginRequest, changePasswordRequest, resetPasswordRequest } from '../requests/people.js';
+import { registerRequest, loginRequest, changePasswordRequest, resetPasswordRequest, forgotPasswordRequest } from '../requests/people.js';
 import { stateKey, stateValueRequest, MAX_STATE_BYTES } from '../requests/site.js';
 
 const withCookie = (cookie) => ({ 'Set-Cookie': cookie });
@@ -45,6 +45,12 @@ export async function changePassword(request, env) {
     const user = await requireUser(env, request);
     await accounts.changePassword(env, user, changePasswordRequest(await readJson(request)));
     return json({ ok: true }, { headers: withCookie(await createSession(env, request, user.id)) });
+}
+
+export async function forgotPassword(request, env) {
+    const email = forgotPasswordRequest(await readJson(request));
+    await accounts.requestPasswordReset(env, new URL(request.url).origin, clientIp(request), email);
+    return json({ ok: true, message: 'Si el correo tiene una cuenta, te enviamos un enlace para elegir una contraseña nueva. Vence en 1 hora.' });
 }
 
 export async function resetPassword(request, env) {
