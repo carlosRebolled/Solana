@@ -28,6 +28,8 @@ export function loginRequest(body) {
 
 export const changePasswordRequest = (body) => ({ current: String(body.current ?? ''), password: password(body.password, { field: 'password' }) });
 
+export const forgotPasswordRequest = (body) => email(body.email);
+
 export const resetPasswordRequest = (body) => ({ token: text(body.token, { field: 'token', max: 100, required: true }), password: password(body.password) });
 
 export const setupRequest = (body) => ({ token: String(body.token ?? ''), email: email(body.email), name: name(body.name), password: password(body.password) });

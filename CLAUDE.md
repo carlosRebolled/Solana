@@ -4,6 +4,14 @@
 - `server/`: Worker de Cloudflare con API, D1 y R2, que entrega `site/` con cuentas, pagos y panel `/admin`. Ver `server/README.md`.
 - El Laravel de la raíz (`app/`, `routes/web.php`, `resources/`) es solo un esqueleto sin uso: el producto no corre en Laravel.
 
+## Entornos (una sola base de código)
+
+- **`demo`:** GitHub Pages, sin servidor. Cuenta de demostración y aviso «Versión de demostración». Nunca se conecta a datos reales.
+- **`development`:** tu computadora, con `APP_ENV=development` en `server/.dev.vars`. Cuentas reales y base de datos local, sin cuenta de demostración.
+- **`production`:** Cloudflare, con `APP_ENV: "production"`, que es el valor por defecto. Sin demostración ni pagos simulados.
+
+El comportamiento por entorno se decide solo en `server/src/config/environment.js` (servidor) y `site/environment.js` (sitio). No dupliques código por entorno: agrega una opción a esos archivos. Detalle en `server/README.md` → «Entornos».
+
 ## Arquitectura del servidor (MVC)
 
 Respeta las capas de `server/src/` descritas en `server/README.md` → «Arquitectura»:

@@ -1,6 +1,7 @@
 // Utilidades compartidas por las páginas con el sistema visual nuevo.
 import { courses, englishCourses, footerColumns, contactInfo, findCourse, teachersForCourse, pageHref, pageUrl, findSchool as findSchoolEntry, backend, account } from './data.js';
 import { logout } from './backend.js';
+import { environment } from './environment.js';
 const findSchoolId = (id) => findSchoolEntry(id)?.id;
 
 export const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es');
@@ -355,6 +356,21 @@ function canonicalForParams() {
 }
 try { canonicalForParams(); } catch { /* identificador desconocido */ }
 
+// Aviso del entorno arriba de la página (demostración o local). En producción no hay aviso.
+export function renderEnvironmentBanner() {
+    const banner = environment.banner;
+    if (!banner) return;
+    let node = document.querySelector('.env-banner');
+    if (!node) {
+        node = document.createElement('div');
+        node.className = `env-banner is-${banner.tone}`;
+        node.setAttribute('role', 'note');
+        document.body.prepend(node);
+    }
+    node.innerHTML = `<strong>${t(banner.title)}</strong><span>${t(banner.text)}</span>`;
+}
+
+onLanguage(renderEnvironmentBanner);
 onLanguage(renderFooter);
 onLanguage(renderAccountLink);
 addEventListener('storage', ({ key }) => { if (key === sessionKey) renderAccountLink(); });

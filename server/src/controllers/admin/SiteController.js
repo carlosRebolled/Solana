@@ -11,7 +11,7 @@ import { AuditLog } from '../../models/AuditLog.js';
 import { EXPORTS } from '../../models/Report.js';
 import { saveSetting, exportRows, toCsv } from '../../services/AdminService.js';
 import { createFirstAdmin } from '../../services/UserService.js';
-import { demoPaymentsEnabled } from '../../services/CheckoutService.js';
+import { environmentOf } from '../../config/environment.js';
 import { pageRequest, feedbackFilterRequest, feedbackUpdateRequest, settingRequests } from '../../requests/site.js';
 import { setupRequest } from '../../requests/people.js';
 
@@ -48,7 +48,8 @@ export async function settings(request, env) {
         settings: await Setting.all(env.DB),
         defaults: SETTING_DEFAULTS,
         paypal: { enabled: paypalEnabled(env), env: env.PAYPAL_ENV === 'live' ? 'live' : 'sandbox', webhook: Boolean(env.PAYPAL_WEBHOOK_ID) },
-        demoPayments: demoPaymentsEnabled(env)
+        demoPayments: environmentOf(env).demoPayments,
+        environment: environmentOf(env).name
     });
 }
 

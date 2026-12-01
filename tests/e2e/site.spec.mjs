@@ -859,3 +859,15 @@ test('carrito: se pueden quitar cursos en la página de pago y en la ventana del
     await expect(page.locator('#cart-count')).toHaveText('0');
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solara-demo-cart')))).toEqual([]);
 });
+
+test('entorno de demostración (GitHub Pages): aviso visible, cuenta de demostración y panel no disponible', async ({ page }) => {
+    for (const route of ['/', '/catalogo.html', '/login.html', '/blog.html', '/campus.html']) {
+        await page.goto(route);
+        await expect(page.locator('.env-banner.is-demo'), route).toContainText('Versión de demostración');
+    }
+    await page.goto('/login.html');
+    await expect(page.locator('#demo-login')).toBeVisible();
+    await page.goto('/admin.html');
+    await expect(page.locator('#adm-gate')).toContainText('no está disponible en la versión de demostración');
+    await expect(page.locator('#adm-login')).toHaveCount(0);
+});

@@ -307,16 +307,27 @@ await step('admin: borrar curso de prueba (archivar si tiene ventas)', async () 
     assert.equal(campo.status, 409);
 });
 
-await step('páginas: marca de servidor, CSP y redirección de cursos nuevos', async () => {
+await step('páginas: marca del entorno local, CSP y redirección de cursos nuevos', async () => {
     const page = await fetch(`${base}/catalogo.html`, { redirect: 'follow' });
     const html = await page.text();
-    assert.ok(html.includes('name="solara-backend"'));
+    assert.ok(html.includes('<meta name="solara-env" content="development">'));
     assert.ok(page.headers.get('content-security-policy')?.includes("default-src 'self'"));
     const redirect = await fetch(`${base}/curso-no-existe`, { redirect: 'manual' });
     assert.equal(redirect.status, 302);
     assert.ok(redirect.headers.get('location').endsWith('/curso.html?curso=no-existe'));
     const adminPage = await fetch(`${base}/admin`, { redirect: 'follow' });
     assert.equal(adminPage.headers.get('x-robots-tag'), 'noindex, nofollow');
+});
+
+await step('«¿Olvidaste tu contraseña?» responde igual exista o no la cuenta', async () => {
+    const site = await anon.call('GET', '/api/site-data');
+    assert.equal(site.data.environment, 'development');
+    assert.equal(site.data.passwordRecovery, true);
+    const known = await anon.call('POST', '/api/auth/forgot', { email: studentEmail });
+    const unknown = await anon.call('POST', '/api/auth/forgot', { email: `nadie-${stamp}@example.test` });
+    assert.equal(known.status, 200);
+    assert.deepEqual(known.data, unknown.data);
+    assert.equal((await anon.call('POST', '/api/auth/forgot', { email: 'no-es-correo' })).status, 400);
 });
 
 await step('cerrar sesión', async () => {

@@ -120,3 +120,10 @@ input, select, textarea { color-scheme: dark; }
 .footer-link-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: .875rem; text-align: left; cursor: pointer; }
 .footer-link-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 .footer-link-btn:focus-visible { outline: 3px solid #D9EE92; outline-offset: 3px; }
+
+/* Aviso de entorno (site/environment.js): «Versión de demostración» en GitHub Pages y «Entorno local»
+   en tu computadora. En producción no se muestra. Va arriba de todo, en todas las páginas. */
+.env-banner { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 10px; padding: 7px 16px; font-size: .84rem; line-height: 1.4; text-align: center; }
+.env-banner strong { font-weight: 800; letter-spacing: .02em; }
+.env-banner.is-demo { background: #C9A47D; color: #1D2824; }
+.env-banner.is-dev { background: #A8CBB9; color: #1D2824; }

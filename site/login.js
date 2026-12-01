@@ -1,10 +1,10 @@
 // Página de acceso.
-// Con servidor: cuentas reales (iniciar sesión, crear cuenta y elegir una contraseña nueva con el
-// enlace que entrega la escuela). La contraseña viaja solo al servidor, que guarda su hash.
+// Con servidor (desarrollo local y producción): cuentas reales. Iniciar sesión, crear cuenta, pedir un
+// enlace con «¿Olvidaste tu contraseña?» (si el entorno puede entregarlo) y elegir la contraseña nueva. La contraseña viaja solo al servidor, que guarda su hash.
 // Sin servidor (GitHub Pages): DEMOSTRACIÓN, el formulario no guarda ni envía la contraseña y la
 // cuenta de demostración abre el campus.
 import { $, tr, onLanguage, setTitle, getSession, startDemoSession } from './ui.js';
-import { backend, contactInfo } from './data.js';
+import { backend, contactInfo, accountFeatures } from './data.js';
 import { api } from './backend.js';
 
 const params = new URLSearchParams(location.search);
@@ -67,17 +67,19 @@ if (!backend) {
     const passwordHint = tr('Al menos 10 caracteres, con letras y números.', 'At least 10 characters, with letters and numbers.');
 
     function render() {
-        const titles = { login: tr('Iniciar sesión', 'Sign in'), signup: tr('Crear una cuenta', 'Create an account'), reset: tr('Elige una contraseña nueva', 'Choose a new password') };
+        const titles = { login: tr('Iniciar sesión', 'Sign in'), signup: tr('Crear una cuenta', 'Create an account'), reset: tr('Elige una contraseña nueva', 'Choose a new password'), forgot: tr('Recupera tu contraseña', 'Recover your password') };
         heading.textContent = titles[mode];
         heading.removeAttribute('data-en');
         setTitle(titles[mode]);
-        lead.textContent = mode === 'signup' ? tr('Con tu cuenta, tus cursos, tu progreso y tus recibos quedan guardados y los ves desde cualquier dispositivo.', 'With an account, your courses, progress and receipts are saved and available on any device.') : mode === 'reset' ? tr('Escribe la contraseña nueva para tu cuenta.', 'Enter the new password for your account.') : tr('Entra a tus cursos, tu progreso y tus compras.', 'Access your courses, your progress and your purchases.');
+        lead.textContent = mode === 'forgot' ? tr('Escribe el correo de tu cuenta y te enviaremos un enlace para elegir una contraseña nueva.', 'Enter your account email and we will send you a link to choose a new password.') : mode === 'signup' ? tr('Con tu cuenta, tus cursos, tu progreso y tus recibos quedan guardados y los ves desde cualquier dispositivo.', 'With an account, your courses, progress and receipts are saved and available on any device.') : mode === 'reset' ? tr('Escribe la contraseña nueva para tu cuenta.', 'Enter the new password for your account.') : tr('Entra a tus cursos, tu progreso y tus compras.', 'Access your courses, your progress and your purchases.');
         lead.removeAttribute('data-en');
         const fresh = document.createElement('form');
         fresh.className = 'auth-form';
         fresh.id = 'login-form';
         fresh.noValidate = true;
-        fresh.innerHTML = mode === 'login'
+        fresh.innerHTML = mode === 'forgot'
+            ? field('login-email', tr('Correo electrónico', 'Email'), 'type="email" autocomplete="email" required')
+            : mode === 'login'
             ? `${field('login-email', tr('Correo electrónico', 'Email'), 'type="email" autocomplete="username" required')}
                ${field('login-password', tr('Contraseña', 'Password'), 'type="password" autocomplete="current-password" required')}
                <div class="auth-row"><a href="#recuperar" id="forgot-link">${tr('¿Olvidaste tu contraseña?', 'Forgot your password?')}</a></div>`
@@ -91,12 +93,18 @@ if (!backend) {
                    ${field('login-password-2', tr('Repite la contraseña', 'Repeat the password'), 'type="password" autocomplete="new-password" required minlength="10"')}
                    <p class="muted auth-small" id="password-hint">${passwordHint}</p>`;
         fresh.insertAdjacentHTML('beforeend', `<div class="form-message" id="login-message" role="status" aria-live="polite"></div>
-            <button class="btn btn-primary" type="submit">${mode === 'login' ? tr('Iniciar sesión', 'Sign in') : mode === 'signup' ? tr('Crear cuenta', 'Create account') : tr('Guardar contraseña', 'Save password')}</button>`);
+            <button class="btn btn-primary" type="submit">${mode === 'forgot' ? tr('Enviar enlace', 'Send link') : mode === 'login' ? tr('Iniciar sesión', 'Sign in') : mode === 'signup' ? tr('Crear cuenta', 'Create account') : tr('Guardar contraseña', 'Save password')}</button>`);
         form.replaceWith(fresh);
         form = fresh;
         form.addEventListener('submit', submit);
         $('forgot-link')?.addEventListener('click', (event) => {
             event.preventDefault();
+            if (accountFeatures.passwordRecovery) {
+                mode = 'forgot';
+                render();
+                form.querySelector('input')?.focus();
+                return;
+            }
             const email = contactInfo.email;
             say(email
                 ? tr(`Escríbenos a ${email} desde el correo de tu cuenta y te enviaremos un enlace para elegir una contraseña nueva.`, `Email us at ${email} from your account address and we will send you a link to choose a new password.`)
@@ -122,6 +130,7 @@ if (!backend) {
         const invalid = (input, text) => { input.setAttribute('aria-invalid', 'true'); input.focus(); say(text, true); };
         if (email && !(email.value.trim() && email.checkValidity())) return invalid(email, tr('Escribe un correo con el formato nombre@dominio.com.', 'Enter an email in the format name@domain.com.'));
         if (mode === 'signup' && $('signup-name').value.trim().length < 2) return invalid($('signup-name'), tr('Escribe tu nombre completo.', 'Enter your full name.'));
+        if (mode === 'forgot') return requestLink(email, button);
         if (mode !== 'login' && (password.value.length < 10 || !/[A-Za-zÀ-ÿ]/.test(password.value) || !/[0-9]/.test(password.value))) return invalid(password, passwordHint);
         if (mode === 'login' && !password.value) return invalid(password, tr('Escribe tu contraseña.', 'Enter your password.'));
         if (mode === 'reset' && password.value !== $('login-password-2').value) return invalid($('login-password-2'), tr('Las dos contraseñas no coinciden.', 'The two passwords do not match.'));
@@ -144,7 +153,21 @@ if (!backend) {
         } catch (error) {
             say(error.message, true);
             button.disabled = false;
-            if (error.details?.field === 'password' || error.status === 401) password.focus();
+            if (error.details?.field === 'password' || error.status === 401) password?.focus();
+        }
+    }
+
+    // Pide el enlace para elegir contraseña. El servidor responde lo mismo exista o no la cuenta.
+    async function requestLink(email, button) {
+        button.disabled = true;
+        say(tr('Un momento…', 'One moment…'));
+        try {
+            await api('POST', '/api/auth/forgot', { email: email.value });
+            say(tr('Si el correo tiene una cuenta, te enviamos un enlace para elegir una contraseña nueva. Vence en 1 hora.', 'If the email has an account, we sent you a link to choose a new password. It expires in 1 hour.'));
+        } catch (error) {
+            say(error.message, true);
+        } finally {
+            button.disabled = false;
         }
     }
 

@@ -1,9 +1,9 @@
-// Conexión del sitio con el servidor (Cloudflare Worker de server/). Si la página la entrega el
-// servidor, este marca el <head> con <meta name="solara-backend"> y aquí se cargan el catálogo, los
-// ajustes y la cuenta reales. Sin esa marca (por ejemplo en GitHub Pages) todo sigue en modo
-// demostración con los datos fijos de data.js.
+// Conexión del sitio con el servidor (Cloudflare Worker de server/). En los entornos con servidor
+// (desarrollo local y producción, ver environment.js) aquí se cargan el catálogo, los ajustes y la
+// cuenta reales. En la demostración de GitHub Pages todo sigue con los datos fijos de data.js.
+import { environment } from './environment.js';
 
-export const backend = typeof document !== 'undefined' && Boolean(document.querySelector('meta[name="solara-backend"]'));
+export const backend = environment.backend;
 
 // Cuenta con sesión iniciada (null si no hay). La llenan /api/me y el inicio de sesión.
 export const account = { user: null, enrollments: [], purchases: [], state: {} };
@@ -117,6 +117,7 @@ function applySite(site, data) {
     // Los códigos los valida el servidor: el navegador ya no tiene la lista.
     data.discountCodes.length = 0;
     data.feedback.endpoint = '/api/feedback';
+    data.accountFeatures.passwordRecovery = Boolean(site.passwordRecovery);
     // Los cursos guardados por la cuenta de demostración no aplican a una cuenta real.
     data.demoAccount.wishlist = [];
     data.demoAccount.purchases = [];

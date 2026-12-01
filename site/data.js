@@ -392,6 +392,8 @@ export const contactInfo = {
 // Para activarlo: una dirección propia que reciba POST con JSON (por ejemplo, un Worker con su
 // propio almacenamiento o correo). No pongas aquí claves ni contraseñas.
 export const feedback = { endpoint: null };
+// Funciones de las cuentas que dependen del servidor (las anuncia /api/site-data).
+export const accountFeatures = { passwordRecovery: false };
 
 // Acceso a las clases: sin pago solo se ven las primeras `freePreviewLessons` clases de cada curso
 // (vista previa). Con 0 todas quedan bloqueadas hasta pagar. Ver entitlements.js.
@@ -457,6 +459,6 @@ export const pageUrl = (kind, id, lang = 'es') => `${siteUrl}/${pageFile(kind, i
 // Con servidor: el catálogo, los ajustes y la cuenta salen de la base de datos (ver backend.js).
 // Los módulos que importan data.js esperan a que esto termine, así nunca ven los datos fijos.
 if (backend) {
-    const result = await loadBackend({ courses, englishCourses, schools, paths, salesPage, contactInfo, access, payments, discountCodes, feedback, demoAccount, teachers });
+    const result = await loadBackend({ courses, englishCourses, schools, paths, salesPage, contactInfo, access, payments, discountCodes, feedback, demoAccount, teachers, accountFeatures });
     if (result.discountEmail !== null) discountContactEmail = result.discountEmail;
 }

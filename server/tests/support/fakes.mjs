@@ -55,7 +55,8 @@ export function createBucket() {
     };
 }
 
-export const createEnv = (vars = {}) => ({ DB: createD1(), FILES: createBucket(), DEMO_PAYMENTS: 'false', ...vars });
+// Por defecto, entorno de desarrollo (como .dev.vars). Las pruebas de producción pasan APP_ENV: 'production'.
+export const createEnv = (vars = {}) => ({ DB: createD1(), FILES: createBucket(), APP_ENV: 'development', DEMO_PAYMENTS: 'false', ...vars });
 
 // Petición mínima para los controladores y validadores que leen la URL o las cabeceras.
 export const fakeRequest = (url = 'https://solara.test/', init = {}) => new Request(url, init);

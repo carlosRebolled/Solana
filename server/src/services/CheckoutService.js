@@ -1,12 +1,14 @@
 // Pago de cursos. El servidor calcula el total, crea la orden en PayPal y solo da acceso cuando
-// PayPal confirma el cobro exacto. El pago de demostración existe solo si DEMO_PAYMENTS = "true".
+// PayPal confirma el cobro exacto. El pago de demostración existe solo en desarrollo y con
+// DEMO_PAYMENTS = "true" (ver config/environment.js).
 import { badRequest, conflict, forbidden, HttpError } from '../lib/http.js';
 import { orderId as newOrderId } from '../lib/crypto.js';
 import { paypalEnabled, createPaypalOrder, capturePaypalOrder } from '../lib/paypal.js';
 import { Order } from '../models/Order.js';
+import { environmentOf } from '../config/environment.js';
 import { priceCart, fulfillOrder, refundOrder } from './OrderService.js';
 
-export const demoPaymentsEnabled = (env) => env.DEMO_PAYMENTS === 'true';
+export const demoPaymentsEnabled = (env) => environmentOf(env).demoPayments;
 
 // PayPal devuelve el monto como texto con dos decimales.
 const amountText = (cents) => (cents / 100).toFixed(2);

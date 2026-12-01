@@ -31,7 +31,10 @@
         { "binding": "FILES", "bucket_name": "solara-files" }
     ],
     "vars": {
-        // true solo en desarrollo o en una demostración: permite «Simular pago aprobado».
+        // Entorno: production en Cloudflare. En tu computadora, server/.dev.vars lo cambia a development
+        // (ver src/config/environment.js). Producción nunca permite pagos simulados.
+        "APP_ENV": "production",
+        // Solo tiene efecto con APP_ENV = development: permite «Simular pago aprobado».
         "DEMO_PAYMENTS": "false",
         // sandbox o live
         "PAYPAL_ENV": "sandbox",
