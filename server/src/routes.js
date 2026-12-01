@@ -1,0 +1,102 @@
+// Tabla de rutas de la API: conecta cada método y ruta con su controlador. Sin lógica aquí.
+// GET consulta, POST crea o ejecuta una acción, PUT actualiza y DELETE borra.
+import { Router } from './router.js';
+import * as PublicController from './controllers/PublicController.js';
+import * as AccountController from './controllers/AccountController.js';
+import * as CheckoutController from './controllers/CheckoutController.js';
+import * as DashboardController from './controllers/admin/DashboardController.js';
+import * as CourseController from './controllers/admin/CourseController.js';
+import * as UploadController from './controllers/admin/UploadController.js';
+import * as SchoolController from './controllers/admin/SchoolController.js';
+import * as SalesController from './controllers/admin/SalesController.js';
+import * as UserController from './controllers/admin/UserController.js';
+import * as SiteController from './controllers/admin/SiteController.js';
+
+// PayPal llama al webhook desde sus servidores: no lleva la cabecera X-Solara y se valida por firma.
+export const CROSS_ORIGIN_ALLOWED = new Set(['/api/paypal/webhook']);
+
+export const api = new Router()
+    // Público
+    .get('/api/health', PublicController.health)
+    .get('/api/site-data', PublicController.siteData)
+    .post('/api/feedback', PublicController.sendFeedback)
+    .post('/api/coupons/check', PublicController.checkCoupon)
+
+    // Cuenta propia
+    .post('/api/auth/register', AccountController.register)
+    .post('/api/auth/login', AccountController.login)
+    .post('/api/auth/logout', AccountController.logout)
+    .post('/api/auth/reset', AccountController.resetPassword)
+    .get('/api/me', AccountController.me)
+    .put('/api/me/state/:key', AccountController.putState)
+    .post('/api/me/password', AccountController.changePassword)
+
+    // Pagos
+    .post('/api/checkout', CheckoutController.createCheckout)
+    .post('/api/checkout/:id/capture', CheckoutController.captureCheckout)
+    .post('/api/checkout/:id/cancel', CheckoutController.cancelCheckout)
+    .post('/api/paypal/webhook', CheckoutController.paypalWebhook)
+
+    // Panel: inicio
+    .post('/api/setup', SiteController.setup)
+    .get('/api/admin/me', DashboardController.me)
+    .get('/api/admin/stats', DashboardController.stats)
+
+    // Panel: cursos y clases
+    .get('/api/admin/courses', CourseController.index)
+    .post('/api/admin/courses', CourseController.store)
+    .get('/api/admin/courses/:id', CourseController.show)
+    .put('/api/admin/courses/:id', CourseController.update)
+    .delete('/api/admin/courses/:id', CourseController.destroy)
+    .post('/api/admin/courses/:id/lessons', CourseController.storeLesson)
+    .put('/api/admin/courses/:id/lessons/order', CourseController.reorderLessons)
+    .put('/api/admin/lessons/:id', CourseController.updateLesson)
+    .delete('/api/admin/lessons/:id', CourseController.destroyLesson)
+
+    // Panel: archivos
+    .delete('/api/admin/lessons/:id/video', UploadController.removeVideo)
+    .post('/api/admin/uploads/image', UploadController.uploadImage)
+    .post('/api/admin/uploads/video', UploadController.startVideo)
+    .put('/api/admin/uploads/video/part', UploadController.uploadVideoPart)
+    .post('/api/admin/uploads/video/complete', UploadController.completeVideo)
+    .post('/api/admin/uploads/video/abort', UploadController.abortVideo)
+    .get('/api/admin/media', UploadController.index)
+    .delete('/api/admin/media', UploadController.destroy)
+
+    // Panel: escuelas y rutas
+    .get('/api/admin/schools', SchoolController.index)
+    .post('/api/admin/schools', SchoolController.save)
+    .put('/api/admin/schools/:id', SchoolController.save)
+    .delete('/api/admin/schools/:id', SchoolController.destroy)
+    .post('/api/admin/paths', SchoolController.savePath)
+    .put('/api/admin/paths/:id', SchoolController.savePath)
+    .delete('/api/admin/paths/:id', SchoolController.destroyPath)
+
+    // Panel: cupones y pedidos
+    .get('/api/admin/coupons', SalesController.coupons)
+    .post('/api/admin/coupons', SalesController.saveCoupon)
+    .put('/api/admin/coupons/:code', SalesController.saveCoupon)
+    .delete('/api/admin/coupons/:code', SalesController.destroyCoupon)
+    .get('/api/admin/orders', SalesController.orders)
+    .get('/api/admin/orders/:id', SalesController.showOrder)
+    .post('/api/admin/orders/:id/refund', SalesController.refund)
+
+    // Panel: personas
+    .get('/api/admin/users', UserController.index)
+    .post('/api/admin/users', UserController.store)
+    .get('/api/admin/users/:id', UserController.show)
+    .put('/api/admin/users/:id', UserController.update)
+    .delete('/api/admin/users/:id', UserController.destroy)
+    .post('/api/admin/users/:id/enrollments', UserController.grantEnrollment)
+    .delete('/api/admin/users/:id/enrollments/:course', UserController.revokeEnrollment)
+    .post('/api/admin/users/:id/sessions/revoke', UserController.revokeSessions)
+    .post('/api/admin/users/:id/reset-link', UserController.createResetLink)
+
+    // Panel: mensajes, ajustes, registro y exportaciones
+    .get('/api/admin/feedback', SiteController.feedback)
+    .put('/api/admin/feedback/:id', SiteController.updateFeedback)
+    .delete('/api/admin/feedback/:id', SiteController.destroyFeedback)
+    .get('/api/admin/settings', SiteController.settings)
+    .put('/api/admin/settings/:key', SiteController.putSetting)
+    .get('/api/admin/audit', SiteController.auditLog)
+    .get('/api/admin/export/:kind', SiteController.exportCsv);

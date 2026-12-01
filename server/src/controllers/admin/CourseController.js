@@ -1,0 +1,78 @@
+// Cursos y sus clases desde el panel.
+import { json, readJson } from '../../lib/http.js';
+import { audit } from '../../lib/audit.js';
+import { authorize } from '../../policies/StaffPolicy.js';
+import { Course } from '../../models/Course.js';
+import { Lesson } from '../../models/Lesson.js';
+import * as catalog from '../../services/CourseService.js';
+import { courseDetail } from '../../services/AdminService.js';
+import { courseRequest, lessonRequest, lessonOrderRequest, identifier } from '../../requests/catalog.js';
+
+export async function index(request, env) {
+    await authorize(env, request, 'catalog');
+    return json({ courses: (await Course.allWithCounts(env.DB)).map(Course.serialize) });
+}
+
+export async function show(request, env, { id }) {
+    await authorize(env, request, 'catalog');
+    return json(await courseDetail(env, id));
+}
+
+export async function store(request, env) {
+    const user = await authorize(env, request, 'catalog');
+    const body = await readJson(request);
+    const id = identifier(body);
+    const data = await courseRequest(env.DB, body);
+    await catalog.createCourse(env, id, data);
+    await audit(env, request, user, 'course.create', id, { title: data.title_es, status: data.status });
+    return json({ id }, { status: 201 });
+}
+
+export async function update(request, env, { id }) {
+    const user = await authorize(env, request, 'catalog');
+    const data = await courseRequest(env.DB, await readJson(request));
+    const changed = await catalog.updateCourse(env, id, data);
+    await audit(env, request, user, 'course.update', id, changed);
+    return json({ ok: true });
+}
+
+export async function destroy(request, env, { id }) {
+    const user = await authorize(env, request, 'catalog');
+    await catalog.deleteCourse(env, id);
+    await audit(env, request, user, 'course.delete', id);
+    return json({ ok: true });
+}
+
+// ---------- Clases ----------
+
+export async function storeLesson(request, env, { id }) {
+    const user = await authorize(env, request, 'catalog');
+    const data = lessonRequest(await readJson(request));
+    const lesson = await catalog.createLesson(env, id, data);
+    await audit(env, request, user, 'lesson.create', id, { lesson: lesson.id, title: data.title_es });
+    return json(lesson, { status: 201 });
+}
+
+export async function updateLesson(request, env, { id }) {
+    const user = await authorize(env, request, 'catalog');
+    const data = lessonRequest(await readJson(request));
+    await catalog.updateLesson(env, id, data);
+    await audit(env, request, user, 'lesson.update', id, { title: data.title_es });
+    return json({ ok: true });
+}
+
+export async function destroyLesson(request, env, { id }) {
+    const user = await authorize(env, request, 'catalog');
+    const lesson = await catalog.deleteLesson(env, id);
+    await audit(env, request, user, 'lesson.delete', lesson.course_id, { lesson: id, title: lesson.title_es });
+    return json({ ok: true });
+}
+
+export async function reorderLessons(request, env, { id }) {
+    const user = await authorize(env, request, 'catalog');
+    const body = await readJson(request);
+    const order = lessonOrderRequest(body, await Lesson.idsForCourse(env.DB, id));
+    await catalog.reorderLessons(env, id, order);
+    await audit(env, request, user, 'lesson.reorder', id);
+    return json({ ok: true });
+}

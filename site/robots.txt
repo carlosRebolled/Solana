@@ -1,6 +1,8 @@
 User-agent: *
 Disallow: /pago
 Disallow: /login
-Disallow: /mi-cuenta
+Disallow: /admin
+Disallow: /api/
+Disallow: /clase
 
 Sitemap: https://solarafieldschool.com/sitemap.xml

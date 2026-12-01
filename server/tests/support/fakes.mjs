@@ -1,0 +1,81 @@
+// Entorno aislado para las pruebas unitarias: una base D1 en memoria (SQLite de Node con las mismas
+// migraciones) y un bucket R2 mínimo. Nunca toca la base de `wrangler dev` ni la de producción.
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const migrations = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'migrations');
+
+// Imita la parte de la API de D1 que usa el servidor: prepare/bind/first/all/run y batch atómico.
+export function createD1() {
+    const sqlite = new DatabaseSync(':memory:');
+    sqlite.exec('PRAGMA foreign_keys = ON');
+    for (const file of readdirSync(migrations).filter((name) => name.endsWith('.sql')).sort()) sqlite.exec(readFileSync(join(migrations, file), 'utf8'));
+
+    const plain = (row) => (row ? { ...row } : null);
+    class Statement {
+        constructor(sql, params = []) { this.sql = sql; this.params = params; }
+        bind(...params) { return new Statement(this.sql, params); }
+        async first() { return plain(sqlite.prepare(this.sql).get(...this.params)); }
+        async all() { return { results: sqlite.prepare(this.sql).all(...this.params).map(plain), meta: {} }; }
+        async run() { return this.execute(); }
+        execute() {
+            const statement = sqlite.prepare(this.sql);
+            if (statement.columns().length) return { results: statement.all(...this.params).map(plain), meta: { changes: 0 } };
+            const info = statement.run(...this.params);
+            return { results: [], meta: { changes: Number(info.changes) } };
+        }
+    }
+    return {
+        sqlite,
+        prepare: (sql) => new Statement(sql),
+        async batch(statements) {
+            sqlite.exec('BEGIN');
+            try {
+                const results = statements.map((statement) => statement.execute());
+                sqlite.exec('COMMIT');
+                return results;
+            } catch (error) {
+                sqlite.exec('ROLLBACK');
+                throw error;
+            }
+        }
+    };
+}
+
+export function createBucket() {
+    const objects = new Map();
+    return {
+        objects,
+        async put(key, value) { objects.set(key, value); },
+        async get(key) { return objects.has(key) ? { body: objects.get(key) } : null; },
+        async head(key) { return objects.has(key) ? {} : null; },
+        async delete(keys) { for (const key of [].concat(keys)) objects.delete(key); }
+    };
+}
+
+export const createEnv = (vars = {}) => ({ DB: createD1(), FILES: createBucket(), DEMO_PAYMENTS: 'false', ...vars });
+
+// Petición mínima para los controladores y validadores que leen la URL o las cabeceras.
+export const fakeRequest = (url = 'https://solara.test/', init = {}) => new Request(url, init);
+
+// Datos de prueba directos en la base, sin pasar por la API.
+export async function seed(env, { users = [], schools = [], courses = [], lessons = [] } = {}) {
+    const db = env.DB;
+    for (const school of schools) {
+        await db.prepare('INSERT INTO schools (id, topic, title_es, title_en) VALUES (?, ?, ?, ?)').bind(school.id, school.topic, school.title ?? school.id, school.title ?? school.id).run();
+    }
+    for (const course of courses) {
+        await db.prepare('INSERT INTO courses (id, topic, status, price_cents, image, title_es, title_en, wave, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            .bind(course.id, course.topic, course.status ?? 'published', course.price_cents ?? 3900, course.image ?? 'forest', course.title ?? course.id, course.title ?? course.id, course.wave ?? null, course.position ?? 0).run();
+    }
+    for (const lesson of lessons) {
+        await db.prepare('INSERT INTO lessons (id, course_id, position, title_es, title_en, video_key, is_preview) VALUES (?, ?, ?, ?, ?, ?, ?)')
+            .bind(lesson.id, lesson.course, lesson.position, lesson.title ?? lesson.id, lesson.title ?? lesson.id, lesson.video_key ?? null, lesson.is_preview ?? 0).run();
+    }
+    for (const user of users) {
+        await db.prepare('INSERT INTO users (id, email, password_hash, full_name, role, status) VALUES (?, ?, ?, ?, ?, ?)')
+            .bind(user.id, user.email ?? `${user.id}@example.test`, user.password_hash ?? 'disabled$x', user.name ?? user.id, user.role ?? 'student', user.status ?? 'active').run();
+    }
+}

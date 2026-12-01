@@ -1,0 +1,207 @@
+# Servidor de Solara (sitio + base de datos + panel de administración)
+
+Un Worker de Cloudflare que entrega el sitio de `site/` y agrega lo que un sitio estático no puede hacer:
+
+- **Cuentas reales**: registro, acceso, sesiones y cambio de contraseña.
+- **Pagos con PayPal**: el servidor calcula el total y valida el cupón. Solo da acceso cuando PayPal confirma el cobro.
+- **Videos protegidos**: `/media/<curso>-<n>.mp4` se entrega solo a quien tiene acceso a esa clase.
+- **Progreso del campus**: queda guardado en la cuenta y se ve en cualquier dispositivo.
+- **Mensajes de «Escríbenos»**: llegan al panel.
+- **Panel de administración en `/admin`**: cursos, clases, videos, imágenes, escuelas, rutas, personas, pedidos, reembolsos, cupones, mensajes, ajustes del sitio, registro de cambios y exportación a CSV.
+
+Es un Worker **distinto** del de mantenimiento (`../wrangler.jsonc`, que hoy responde en solarafieldschool.com), así que trabajar aquí no cambia el sitio publicado.
+
+Sin el servidor, por ejemplo en GitHub Pages, `site/` sigue funcionando igual que antes, en modo demostración.
+
+## Piezas
+
+| Pieza | Dónde |
+| --- | --- |
+| Base de datos (Cloudflare D1, SQLite) | `migrations/0001_init.sql` |
+| Archivos subidos: videos e imágenes (Cloudflare R2) | bucket `solara-files` |
+| API | `src/` (ver «Arquitectura») |
+| Panel | `site/admin.html`, `site/admin.js`, `site/admin.css` |
+| Conexión del sitio con la API | `site/backend.js`, llamado desde `site/data.js` |
+
+## Arquitectura (MVC)
+
+El código del servidor separa los datos, las reglas del negocio, las peticiones y la presentación. Cada capa tiene una sola responsabilidad:
+
+| Capa | Carpeta | Qué hace | Qué no hace |
+| --- | --- | --- | --- |
+| Rutas | `src/routes.js` | Une cada método y ruta con su controlador. | No tiene lógica. |
+| Middleware | `src/middleware/` | Revisa que los cambios vengan del mismo origen (CSRF). | — |
+| Controladores | `src/controllers/` (`admin/` para el panel) | Reciben la petición, revisan el permiso, validan, llaman al servicio o modelo, registran el cambio y responden. | No escriben SQL ni deciden reglas del negocio. |
+| Validación | `src/requests/` | Revisan formato, tipo, valores permitidos y que existan los registros nombrados (como los Form Requests). | No dependen del estado del negocio. |
+| Permisos | `src/policies/` | Roles del personal, acceso a cada clase, pedidos propios y límites sobre la propia cuenta. | — |
+| Servicios | `src/services/` | Reglas que cruzan varias tablas: precios y cupones, pagos, reembolsos, publicar, renumerar clases, el último administrador. | No leen la petición HTTP. |
+| Modelos | `src/models/` | Acceso a cada tabla y conversión de datos (centavos a dólares, listas JSON). | No tienen reglas ni HTTP. |
+| Infraestructura | `src/lib/` | Respuestas y errores, sesiones, contraseñas, PayPal, entrega por partes y registro de cambios. | — |
+| Vista | `site/` | Muestra lo que entrega la API. | Ocultar un botón nunca reemplaza el permiso del servidor. |
+
+Las operaciones que cambian varias filas a la vez usan `DB.batch`, que en D1 es atómico. Así se hacen el pago (pedido, matrículas y uso del cupón), el reembolso, la renumeración de clases y el cambio de tema de una escuela.
+
+Para agregar una función nueva:
+
+1. La consulta va al modelo.
+2. La validación va a `requests/`.
+3. La regla, si cruza tablas o depende del estado, va a un servicio.
+4. El controlador une todo.
+5. La ruta va en `routes.js`.
+6. La prueba va en `tests/unit/`.
+
+### Roles
+
+| Rol | Qué puede hacer |
+| --- | --- |
+| **admin** | Todo. |
+| **editor** | Catálogo (cursos, clases, videos, imágenes, escuelas y rutas) y mensajes. No ve ventas, personas ni ajustes. |
+| **student** | Su propio campus. |
+
+## En tu computadora
+
+Necesitas Node.js 22 o superior y Wrangler (`npm.cmd install -g wrangler`).
+
+```powershell
+npm.cmd run server:migrate
+npm.cmd run server:seed
+```
+
+`server:migrate` crea las tablas. `server:seed` carga los cursos, escuelas y rutas actuales de `site/data.js`.
+
+Crea el archivo `server/.dev.vars` (no se sube a git) con lo siguiente:
+
+```
+DEMO_PAYMENTS=true
+SETUP_TOKEN=un-codigo-largo-de-al-menos-24-caracteres
+```
+
+Luego crea tu cuenta de administrador e inicia el servidor:
+
+```powershell
+npm.cmd run server:admin -- --email tu@correo.com --name "Tu nombre"
+npm.cmd run server:dev
+```
+
+`server:admin` te pide la contraseña en la terminal. Con el servidor iniciado, abre http://127.0.0.1:8787 para ver el sitio y http://127.0.0.1:8787/admin para el panel.
+
+`DEMO_PAYMENTS=true` muestra «Simular pago aprobado» en lugar de cobrar. Úsalo **solo** en tu computadora.
+
+Para probar el servidor:
+
+```powershell
+npm.cmd run server:test
+```
+
+El comando corre dos tipos de prueba, y ninguno toca la base de `server:dev`:
+
+- **Pruebas unitarias** (`tests/unit/`): validaciones, permisos y reglas del negocio sobre una base SQLite en memoria con las mismas migraciones.
+- **Prueba de punta a punta** (`tests/run-e2e.mjs`):
+  1. Crea una base nueva en `server/.wrangler/test-state`.
+  2. Levanta `wrangler dev` en el puerto 8790.
+  3. Recorre la API completa.
+  4. Borra esa base al terminar.
+
+Para correr cada tipo por separado, usa `server:test:unit` o `server:test:e2e`.
+
+`npm.cmd run server:smoke` corre la misma prueba de punta a punta contra el servidor que ya está iniciado. Esa sí crea cuentas `@example.test` en tu base local.
+
+## Publicar en producción
+
+Todo se hace con tu cuenta de Cloudflare. Ejecuta los comandos desde la raíz del proyecto.
+
+1. **Base de datos.** Crea la base:
+
+   ```powershell
+   wrangler d1 create solara
+   ```
+
+   Copia el `database_id` que muestra en `server/wrangler.jsonc`. Después crea las tablas y carga el catálogo:
+
+   ```powershell
+   wrangler d1 migrations apply solara --config server/wrangler.jsonc --remote
+   node server/scripts/seed.mjs --remote
+   ```
+
+2. **Archivos.** Crea el bucket y copia los videos actuales:
+
+   ```powershell
+   wrangler r2 bucket create solara-files
+   node server/scripts/upload-videos.mjs --remote
+   ```
+
+   Después de copiarlos, los videos se entregan desde R2. Los de `site/media/` quedan solo como respaldo y nunca se entregan sin revisar el acceso.
+
+3. **Secretos.** Nunca van en archivos. Ejecuta cada comando y pega el valor cuando te lo pida:
+
+   ```powershell
+   wrangler secret put SETUP_TOKEN --config server/wrangler.jsonc
+   wrangler secret put PAYPAL_CLIENT_ID --config server/wrangler.jsonc
+   wrangler secret put PAYPAL_SECRET --config server/wrangler.jsonc
+   wrangler secret put PAYPAL_WEBHOOK_ID --config server/wrangler.jsonc
+   ```
+
+   `SETUP_TOKEN` es opcional. Las tres claves de PayPal salen de tu cuenta de PayPal Business:
+
+   - Entra en developer.paypal.com → *Apps & Credentials* y crea una app. De ahí salen el Client ID y el Secret.
+   - Usa primero las de *Sandbox* y deja `PAYPAL_ENV` en `"sandbox"`.
+   - Cuando todo funcione, cambia a las de *Live* y pon `PAYPAL_ENV` en `"live"` en `server/wrangler.jsonc`.
+
+4. **Aviso de PayPal (webhook).** En la app de PayPal, agrega un webhook a `https://solarafieldschool.com/api/paypal/webhook` con los eventos `PAYMENT.CAPTURE.COMPLETED` y `PAYMENT.CAPTURE.REFUNDED`. Guarda su id como `PAYPAL_WEBHOOK_ID`. Sirve de respaldo si alguien cierra la ventana justo después de pagar.
+
+5. **Publicar el Worker:**
+
+   ```powershell
+   wrangler deploy --config server/wrangler.jsonc
+   ```
+
+6. **Primer administrador.** Elige una de estas dos formas:
+
+   - Desde la terminal:
+
+     ```powershell
+     node server/scripts/create-admin.mjs --email tu@correo.com --name "Tu nombre" --remote
+     ```
+
+   - Con el `SETUP_TOKEN`: una sola vez, envía `POST /api/setup` con `{token, email, name, password}`. Deja de funcionar en cuanto existe un administrador.
+
+7. **Dominio.** Hoy solarafieldschool.com apunta al Worker de mantenimiento. Cuando quieras abrir el sitio:
+   1. Quita la ruta `custom_domain` de `../wrangler.jsonc` (o borra ese Worker).
+   2. Agrega `"routes": [{ "pattern": "solarafieldschool.com", "custom_domain": true }]` a `server/wrangler.jsonc`.
+   3. Vuelve a publicar.
+
+   El dominio está en la cuenta de Cloudflare de Jeancarlo: el despliegue debe hacerse con esa cuenta o con acceso a ella.
+
+8. **Antes de abrir al público, revisa:**
+   - `DEMO_PAYMENTS` está en `"false"` (lo está por defecto).
+   - En el panel, Ajustes del sitio: el correo de contacto, las cifras de la portada (desmarca «son de ejemplo» solo si son reales) y el número de clases de vista previa.
+   - Se publicaron las condiciones de compra y la política de privacidad que menciona la página de pago.
+
+## Cómo funciona la seguridad
+
+- **Contraseñas.** Se guardan con PBKDF2-SHA256, 100 000 iteraciones y sal aleatoria. Nunca se guardan en texto.
+- **Sesiones.**
+  - La sesión es una cookie `HttpOnly`, `Secure` y `SameSite=Lax` (`__Host-solara_session`). La base de datos guarda solo el hash del token. Vence a los 30 días.
+  - Al cambiar la contraseña, el rol o el estado de una cuenta, se cierran sus sesiones.
+- **Intentos fallidos.** Se permiten 8 cada 15 minutos por correo y por IP, tanto para el acceso como para cupones y mensajes.
+- **Peticiones desde otros sitios.** Todo cambio exige el mismo origen y la cabecera `X-Solara`, que un formulario de otro sitio no puede enviar.
+- **Política de contenido.** Solo se ejecutan scripts propios y de PayPal. No se permiten scripts en línea.
+- **Precios.**
+  - El navegador nunca envía el precio.
+  - El servidor arma el pedido con los precios de la base de datos, valida el cupón y comprueba que PayPal cobró exactamente ese total antes de dar acceso.
+  - No se puede comprar dos veces el mismo curso.
+- **Videos.** Cada petición de video revisa la sesión y la matrícula. Las clases pagadas se entregan con `Cache-Control: private`.
+- **Subidas.** Las imágenes se revisan por su contenido, no por la extensión. Los videos se suben por partes a R2 (hasta 5 GB) y solo los sube personal autorizado.
+- **Protecciones del panel.** Ningún administrador puede quitarse su propio rol, y siempre queda al menos un administrador activo.
+- **Datos que no se borran.**
+  - Los cursos con ventas se archivan en lugar de borrarse.
+  - Las cuentas con pedidos se desactivan en lugar de borrarse.
+  - Los cupones ya usados se desactivan en lugar de borrarse.
+- **Registro.** Cada cambio del panel queda en el registro de cambios (`audit_log`).
+- **Limpieza.** Una tarea diaria borra las sesiones vencidas y los intentos viejos, y cancela los pedidos abandonados.
+
+## Pendiente (fuera de este servidor)
+
+- **Correo saliente**: confirmación de compra y recuperación de contraseña. Hoy el administrador genera el enlace para elegir una contraseña nueva desde «Personas» y lo envía por su cuenta. Se puede agregar con Cloudflare Email Service o con un proveedor de correo.
+- **Mensajes de error en inglés**: los de la API están en español.
+- **Páginas estáticas de cursos nuevos**: los cursos creados desde el panel se ven en `curso.html?curso=<id>`. Para que tengan su propia página estática y entren en el sitemap, hay que correr `npm.cmd run seo:build` con los datos actualizados.

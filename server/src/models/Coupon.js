@@ -1,0 +1,40 @@
+// Modelo Coupon (tabla coupons). `value` es un porcentaje o un monto en centavos según `kind`.
+export const COUPON_KINDS = ['percent', 'amount'];
+
+const FIELDS = ['kind', 'value', 'label_es', 'label_en', 'active', 'max_uses', 'expires_at'];
+
+// Forma única de escribir un código: mayúsculas y sin espacios.
+export const normalizeCode = (code) => String(code ?? '').trim().toUpperCase().replace(/\s+/g, '');
+
+export const Coupon = {
+    find: (db, code) => db.prepare('SELECT * FROM coupons WHERE code = ?').bind(code).first(),
+
+    async exists(db, code) {
+        return Boolean(await db.prepare('SELECT 1 FROM coupons WHERE code = ?').bind(code).first());
+    },
+
+    async anyActive(db) {
+        const { results } = await db.prepare('SELECT 1 FROM coupons WHERE active = 1 LIMIT 1').all();
+        return results.length > 0;
+    },
+
+    async all(db) {
+        const { results } = await db.prepare('SELECT * FROM coupons ORDER BY created_at DESC').all();
+        return results;
+    },
+
+    create: (db, code, data) => db.prepare(`INSERT INTO coupons (code, ${FIELDS.join(', ')}) VALUES (?, ${FIELDS.map(() => '?').join(', ')})`)
+        .bind(code, ...FIELDS.map((field) => data[field])).run(),
+
+    async update(db, code, data) {
+        const result = await db.prepare(`UPDATE coupons SET ${FIELDS.map((field) => `${field} = ?`).join(', ')} WHERE code = ?`)
+            .bind(...FIELDS.map((field) => data[field]), code).run();
+        return result.meta.changes;
+    },
+
+    disable: (db, code) => db.prepare('UPDATE coupons SET active = 0 WHERE code = ?').bind(code).run(),
+    delete: (db, code) => db.prepare('DELETE FROM coupons WHERE code = ?').bind(code).run(),
+    countUseStatement: (db, code) => db.prepare('UPDATE coupons SET used = used + 1 WHERE code = ?').bind(code),
+
+    serialize: (row) => ({ ...row, value: row.kind === 'amount' ? row.value / 100 : row.value })
+};

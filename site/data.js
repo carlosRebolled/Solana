@@ -2,6 +2,9 @@
 // Los cursos con `sample: true` tienen video real en `site/media/`.
 // El resto son cursos en preparación: datos de demostración sin video.
 
+import { backend, account, loadBackend } from './backend.js';
+
+export { backend, account };
 export const courses = [
     {
         id: 'campo', topic: 'field-studies', title: 'Fundamentos de trabajo de campo', level: 'Inicial', price: 39, image: 'field', sample: true,
@@ -355,7 +358,7 @@ export const demoAccount = {
 // Códigos de descuento. `percent` o `amount` (USD). Son de DEMOSTRACIÓN mientras no haya pagos reales:
 // la versión real debe validar el código y recalcular el total en el servidor.
 // Correo para pedir un código de descuento (se muestra debajo del campo en la página de pago).
-export const discountContactEmail = 'prueba@prueba.com';
+export let discountContactEmail = 'prueba@prueba.com';
 
 export const discountCodes = [
     { code: 'BIENVENIDA10', percent: 10, label: ['10 % de bienvenida', '10% welcome discount'] },
@@ -450,3 +453,10 @@ export function pageFile(kind, id, lang = 'es') {
 }
 export const pageHref = (kind, id, lang = 'es') => `./${pageFile(kind, id, lang)}`;
 export const pageUrl = (kind, id, lang = 'es') => `${siteUrl}/${pageFile(kind, id, lang).replace(/\.html$/, '')}`;
+
+// Con servidor: el catálogo, los ajustes y la cuenta salen de la base de datos (ver backend.js).
+// Los módulos que importan data.js esperan a que esto termine, así nunca ven los datos fijos.
+if (backend) {
+    const result = await loadBackend({ courses, englishCourses, schools, paths, salesPage, contactInfo, access, payments, discountCodes, feedback, demoAccount, teachers });
+    if (result.discountEmail !== null) discountContactEmail = result.discountEmail;
+}

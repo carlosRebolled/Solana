@@ -1,9 +1,13 @@
-// Página de pago con PayPal. VISTA PREVIA: no se conecta a PayPal, no cobra ni envía datos.
-// Para activarlo hará falta una cuenta de PayPal Business, su Client ID y un Worker que cree
-// y capture la orden en el servidor (ver README, «Pagos»).
-import { courses, payments, discountCodes, discountContactEmail, isForSale } from './data.js';
+// Página de pago con PayPal.
+// Con servidor (server/): el servidor calcula el total, valida el cupón, crea la orden en PayPal y
+// solo da acceso cuando PayPal confirma el cobro. El navegador nunca decide el precio ni el acceso.
+// Sin servidor (GitHub Pages): VISTA PREVIA, no se conecta a PayPal ni cobra; el pago se simula.
+import { courses, payments, discountCodes, discountContactEmail, isForSale, backend, account } from './data.js';
 import { $, tr, esc, courseText, onLanguage, setTitle, getSession } from './ui.js';
 import { recordPurchase, hasAccess } from './entitlements.js';
+import { api } from './backend.js';
+
+const loginHref = () => `./login.html?volver=${encodeURIComponent('./pago.html')}`;
 
 const money = (amount) => new Intl.NumberFormat(tr('es-CR', 'en-US'), { style: 'currency', currency: 'USD', currencyDisplay: 'code', maximumFractionDigits: 2 }).format(amount);
 
@@ -26,6 +30,7 @@ let discount = null;
 const normalizeCode = (value) => value.trim().toUpperCase().replace(/\s+/g, '');
 const discountValue = (subtotal) => {
     if (!discount || !subtotal) return 0;
+    // El total definitivo lo calcula el servidor; esto es solo la vista previa.
     const value = discount.percent ? (subtotal * discount.percent) / 100 : discount.amount;
     return Math.min(subtotal, Math.round(value * 100) / 100);
 };
@@ -39,6 +44,7 @@ function renderSummary() {
         requestAnimationFrame(() => { $('order-status').textContent = tr(`Quitamos del carrito ${names.join(', ')} porque ya es tuyo.`, `We removed ${names.join(', ')} from the cart because you already own it.`); });
     }
     const subject = encodeURIComponent(tr('Solicitud de código de descuento', 'Discount code request'));
+    $('discount-help').hidden = !discountContactEmail;
     $('discount-help').innerHTML = `${tr('¿No tienes un código de descuento? Escríbenos a', 'Don’t have a discount code? Email us at')} <a href="mailto:${esc(discountContactEmail)}?subject=${subject}">${esc(discountContactEmail)}</a> ${tr('y pide el tuyo.', 'to request one.')}`;
     const list = items();
     const subtotal = list.reduce((sum, course) => sum + course.price, 0);
@@ -56,7 +62,28 @@ function renderSummary() {
     $('discount-code').disabled = !list.length;
     $('discount-apply').disabled = !list.length;
     $('paypal-button').disabled = !list.length;
+    if (backend) renderBackendNote();
 }
+
+// Aviso de arriba según el estado real de los pagos en el servidor.
+function renderBackendNote() {
+    const note = document.querySelector('.checkout-preview-note');
+    if (!note) return;
+    note.hidden = payments.paypal.enabled && !payments.demo;
+    note.textContent = payments.paypal.enabled
+        ? tr('Modo de pruebas activo: además de PayPal puedes simular un pago aprobado.', 'Test mode is on: besides PayPal you can simulate an approved payment.')
+        : payments.demo
+            ? tr('Los pagos con PayPal todavía no están conectados. Puedes simular un pago aprobado para probar el acceso a las clases.', 'PayPal payments are not connected yet. You can simulate an approved payment to test lesson access.')
+            : tr('Los pagos se activarán muy pronto. Todavía no se puede comprar desde el sitio.', 'Payments will be available very soon. You can’t buy from the site yet.');
+}
+
+function prefillBuyer() {
+    if (!backend || !account.user) return;
+    if (!$('buyer-name').value) $('buyer-name').value = account.user.name ?? '';
+    if (!$('buyer-email').value) $('buyer-email').value = account.user.email ?? '';
+    if (!$('buyer-country').value && account.user.country) $('buyer-country').value = account.user.country;
+}
+prefillBuyer();
 
 function validate() {
     const checks = [
@@ -80,6 +107,7 @@ $('checkout-form').addEventListener('submit', (event) => {
         $(error.id).focus();
         return;
     }
+    if (backend) { startBackendCheckout(); return; }
     // Sin cuenta configurada no se abre PayPal: solo se informa. Los datos del formulario no se guardan.
     if (!payments.paypal.enabled) {
         message.textContent = tr(
@@ -105,6 +133,7 @@ function renderDemoApproval() {
 }
 document.addEventListener('click', (event) => {
     if (!event.target.closest('#demo-approve')) return;
+    if (backend) { payOnServer('demo', event.target.closest('#demo-approve')); return; }
     const list = items();
     if (!list.length) return;
     const subtotal = list.reduce((sum, course) => sum + course.price, 0);
@@ -138,6 +167,7 @@ $('discount-form').addEventListener('submit', (event) => {
         $('discount-code').focus();
         return;
     }
+    if (backend) { checkCouponOnServer(code); return; }
     const found = discountCodes.find((entry) => entry.code === code);
     if (!found) {
         showDiscountMessage(tr(`El código «${code}» no es válido o ya venció.`, `The code “${code}” is not valid or has expired.`), true);
@@ -185,3 +215,130 @@ $('order-clear').addEventListener('click', () => {
 onLanguage(renderSummary);
 addEventListener('solara:cart', (event) => { if (event.detail?.from !== 'checkout') renderSummary(); });
 addEventListener('storage', ({ key }) => { if (key === 'solara-demo-cart') renderSummary(); });
+
+// ---------- Pago con servidor ----------
+
+const buyer = () => ({ name: $('buyer-name').value.trim(), email: $('buyer-email').value.trim(), country: $('buyer-country').value });
+const cartIds = () => items().map((course) => course.id);
+
+async function checkCouponOnServer(code) {
+    $('discount-apply').disabled = true;
+    try {
+        const found = await api('POST', '/api/coupons/check', { code });
+        discount = { code: found.code, percent: found.kind === 'percent' ? found.value : null, amount: found.kind === 'amount' ? found.value : null, label: found.label };
+        $('discount-code').value = '';
+        showDiscountMessage(tr(`Código aplicado: ${found.label[0] || found.code}.`, `Code applied: ${found.label[1] || found.label[0] || found.code}.`), false);
+        renderSummary();
+    } catch (error) {
+        showDiscountMessage(error.status === 429 ? tr('Demasiados intentos. Espera unos minutos.', 'Too many attempts. Wait a few minutes.') : tr(`El código «${code}» no es válido o ya venció.`, `The code “${code}” is not valid or has expired.`), true);
+        $('discount-code').focus();
+    } finally {
+        $('discount-apply').disabled = !items().length;
+    }
+}
+
+function startBackendCheckout() {
+    const box = $('demo-approval');
+    const message = $('checkout-message');
+    box.hidden = false;
+    if (!getSession()) {
+        message.textContent = '';
+        box.innerHTML = `<p><strong>${tr('Inicia sesión o crea tu cuenta para que los cursos queden a tu nombre.', 'Sign in or create your account so the courses are added to your name.')}</strong></p>
+            <a class="btn btn-primary btn-small" href="${loginHref()}">${tr('Iniciar sesión', 'Sign in')}</a> <a class="btn btn-outline btn-small" href="${loginHref()}#crear">${tr('Crear cuenta', 'Create account')}</a>`;
+        return;
+    }
+    const parts = [];
+    if (payments.paypal.enabled) parts.push(`<p><strong>${tr('Elige cómo pagar con PayPal:', 'Choose how to pay with PayPal:')}</strong></p><div id="paypal-buttons"></div>`);
+    if (payments.demo) parts.push(`<p><strong>${tr('Modo de pruebas', 'Test mode')}</strong> ${tr('Simula que el pago fue aprobado. No se cobra nada.', 'Simulate an approved payment. Nothing is charged.')}</p>
+        <button class="btn btn-primary btn-small" type="button" id="demo-approve">${tr('Simular pago aprobado', 'Simulate approved payment')}</button>`);
+    if (!parts.length) {
+        box.hidden = true;
+        message.textContent = tr('Los pagos todavía no están activos. Escríbenos y te avisamos en cuanto puedas comprar.', 'Payments are not active yet. Write to us and we will let you know as soon as you can buy.');
+        return;
+    }
+    message.textContent = '';
+    box.innerHTML = parts.join('');
+    if (payments.paypal.enabled) renderPaypalButtons();
+}
+
+let paypalScript = null;
+function loadPaypal() {
+    paypalScript ??= new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(payments.paypal.clientId)}&currency=${payments.paypal.currency ?? 'USD'}&intent=capture&components=buttons&locale=${tr('es_ES', 'en_US')}`;
+        script.onload = () => resolve(window.paypal);
+        script.onerror = () => { paypalScript = null; reject(new Error('PayPal')); };
+        document.head.append(script);
+    });
+    return paypalScript;
+}
+
+let currentOrder = null;
+async function renderPaypalButtons() {
+    try {
+        const paypal = await loadPaypal();
+        await paypal.Buttons({
+            style: { layout: 'vertical', shape: 'rect', label: 'pay' },
+            createOrder: async () => {
+                const order = await api('POST', '/api/checkout', { courses: cartIds(), coupon: discount?.code, buyer: buyer(), method: 'paypal' });
+                currentOrder = order;
+                // Con un cupón del 100 % no hace falta PayPal: el servidor ya dio el acceso.
+                if (order.status === 'paid') { await finish(order); throw new Error('free'); }
+                return order.paypalOrderId;
+            },
+            onApprove: async () => {
+                const result = await api('POST', `/api/checkout/${encodeURIComponent(currentOrder.order)}/capture`);
+                await finish({ ...currentOrder, ...result });
+            },
+            onCancel: () => {
+                if (currentOrder) api('POST', `/api/checkout/${encodeURIComponent(currentOrder.order)}/cancel`).catch(() => {});
+                $('checkout-message').textContent = tr('Cancelaste el pago. No se cobró nada.', 'You cancelled the payment. Nothing was charged.');
+            },
+            onError: (error) => {
+                if (error?.message === 'free') return;
+                $('checkout-message').classList.add('is-error');
+                $('checkout-message').textContent = tr('PayPal no pudo completar el pago. No se dio acceso ni se cobró. Inténtalo de nuevo.', 'PayPal could not complete the payment. No access was granted and nothing was charged. Try again.');
+            }
+        }).render('#paypal-buttons');
+    } catch {
+        $('checkout-message').classList.add('is-error');
+        $('checkout-message').textContent = tr('No se pudo cargar PayPal. Revisa tu conexión y vuelve a intentarlo.', 'PayPal could not be loaded. Check your connection and try again.');
+    }
+}
+
+async function payOnServer(method, button) {
+    const message = $('checkout-message');
+    message.classList.remove('is-error');
+    button.disabled = true;
+    try {
+        const order = await api('POST', '/api/checkout', { courses: cartIds(), coupon: discount?.code, buyer: buyer(), method });
+        const result = order.status === 'paid' ? order : await api('POST', `/api/checkout/${encodeURIComponent(order.order)}/capture`);
+        await finish({ ...order, ...result });
+    } catch (error) {
+        message.classList.add('is-error');
+        message.textContent = error.message;
+        button.disabled = false;
+    }
+}
+
+// Pago confirmado por el servidor: se actualiza la cuenta y se muestran los cursos desbloqueados.
+async function finish(order) {
+    const list = items();
+    try {
+        const me = await api('GET', '/api/me');
+        account.enrollments = me.enrollments;
+        account.purchases = me.purchases;
+    } catch { /* se verá al recargar */ }
+    saveCart([]);
+    discount = null;
+    renderSummary();
+    $('checkout-message').textContent = '';
+    const box = $('demo-approval');
+    box.hidden = false;
+    box.innerHTML = `<p class="demo-approved">✓ ${tr(`Pago confirmado. Pedido ${order.order}. Se desbloquearon:`, `Payment confirmed. Order ${order.order}. Unlocked:`)}</p>
+        <ul>${list.map((course) => `<li><strong>${esc(courseText(course).title)}</strong></li>`).join('')}</ul>
+        <div class="demo-actions">${list[0] ? `<a class="btn btn-primary btn-small" href="./clase.html?curso=${encodeURIComponent(list[0].id)}&clase=1">${tr('Empezar a ver', 'Start watching')}</a>` : ''}
+        <a class="btn btn-outline btn-small" href="./campus.html#cursos">${tr('Ir a mis cursos', 'Go to my courses')}</a>
+        <a class="btn btn-outline btn-small" href="./campus.html#pagos">${tr('Ver mi recibo', 'View my receipt')}</a></div>`;
+    box.querySelector('a')?.focus();
+}

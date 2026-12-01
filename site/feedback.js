@@ -85,7 +85,8 @@ function validate(form) {
 
 async function deliver(entry) {
     if (feedback.endpoint) {
-        const response = await fetch(feedback.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry) });
+        // X-Solara: el servidor rechaza los envíos de otros sitios que no llevan esta cabecera.
+        const response = await fetch(feedback.endpoint, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Solara': '1' }, body: JSON.stringify(entry) });
         if (!response.ok) throw new Error(String(response.status));
         return 'sent';
     }

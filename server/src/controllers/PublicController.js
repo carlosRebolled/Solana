@@ -1,0 +1,58 @@
+// Rutas públicas: estado del servidor, catálogo para el sitio, mensajes «Escríbenos» y cupones.
+import { json, readJson, badRequest, clientIp } from '../lib/http.js';
+import { newId } from '../lib/crypto.js';
+import { currentUser, checkAttempts, recordFailure } from '../lib/auth.js';
+import { paypalEnabled } from '../lib/paypal.js';
+import { User } from '../models/User.js';
+import { Coupon } from '../models/Coupon.js';
+import { Feedback } from '../models/Feedback.js';
+import { publicCatalog } from '../services/CatalogService.js';
+import { findValidCoupon } from '../services/OrderService.js';
+import { demoPaymentsEnabled } from '../services/CheckoutService.js';
+import { feedbackRequest } from '../requests/site.js';
+import { couponCheckRequest } from '../requests/sales.js';
+
+export async function health(request, env) {
+    return json({ ok: true, needsSetup: (await User.count(env.DB)) === 0 });
+}
+
+// Catálogo y ajustes que el sitio usa en lugar de los datos fijos de data.js.
+export async function siteData(request, env) {
+    const [catalog, couponsAvailable] = await Promise.all([publicCatalog(env), Coupon.anyActive(env.DB)]);
+    const paypal = paypalEnabled(env);
+    return json({
+        ...catalog,
+        payments: {
+            paypal: { enabled: paypal, clientId: paypal ? env.PAYPAL_CLIENT_ID : null, currency: 'USD', env: env.PAYPAL_ENV === 'live' ? 'live' : 'sandbox' },
+            demo: demoPaymentsEnabled(env)
+        },
+        couponsAvailable
+    }, { headers: { 'Cache-Control': 'public, max-age=30' } });
+}
+
+export async function sendFeedback(request, env) {
+    const body = await readJson(request, 16 * 1024);
+    // Campo trampa: los robots suelen llenarlo; las personas no lo ven.
+    if (body.website) return json({ ok: true }, { status: 202 });
+    const bucket = [`feedback:${clientIp(request)}`];
+    await checkAttempts(env, bucket);
+    const user = await currentUser(env, request);
+    const entry = { id: newId(), ...feedbackRequest(body, user), user_id: user?.id ?? null };
+    await Feedback.create(env.DB, entry);
+    // Cada mensaje cuenta como «intento» para limitar el envío masivo (8 cada 15 minutos por IP).
+    await recordFailure(env, bucket);
+    return json({ ok: true, id: entry.id }, { status: 201 });
+}
+
+// Revisa un código sin revelar cuáles existen: solo dice si sirve y cuánto descuenta.
+export async function checkCoupon(request, env) {
+    const body = await readJson(request);
+    const bucket = [`coupon:${clientIp(request)}`];
+    await checkAttempts(env, bucket);
+    const coupon = await findValidCoupon(env, couponCheckRequest(body));
+    if (!coupon) {
+        await recordFailure(env, bucket);
+        throw badRequest('El código de descuento no es válido o ya venció.', { field: 'code' });
+    }
+    return json({ code: coupon.code, kind: coupon.kind, value: Coupon.serialize(coupon).value, label: [coupon.label_es, coupon.label_en] });
+}

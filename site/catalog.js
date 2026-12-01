@@ -3,6 +3,9 @@ import { courses, schools, paths, findCourse, findPath } from './data.js';
 import { $, t, tr, esc, courseText, levelText, onLanguage, setTitle, link } from './ui.js';
 import { courseRow } from './edu.js';
 
+// El formulario solo filtra en la página: Enter no debe recargarla.
+document.getElementById('catalog-filters')?.addEventListener('submit', (event) => event.preventDefault());
+
 const normalize = (value) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 const fields = { q: 'catalog-search', escuela: 'catalog-school', ruta: 'catalog-path', nivel: 'catalog-level' };
 

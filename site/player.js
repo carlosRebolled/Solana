@@ -3,9 +3,9 @@
 // velocidad, paso automático a la siguiente, modo cine, ventana flotante, pantalla completa,
 // «Reanudar» donde quedaste y atajos de teclado. DEMOSTRACIÓN: el progreso, las posiciones, las
 // marcas y las notas son los de este navegador (los mismos que usa el campus).
-import { demoAccount, findCourse, isForSale } from './data.js';
+import { demoAccount, findCourse, isForSale, backend, payments } from './data.js';
 import { $, tr, esc, price, courseText, levelText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, ring } from './ui.js';
-import { hasAccess, previewLessons } from './entitlements.js';
+import { hasAccess, previewLessons, isLessonUnlocked } from './entitlements.js';
 import { store, recordLesson, addWatchSeconds, readPosition, savePosition, readMarks, addMark, removeMark, readPrefs, savePrefs } from './campus-activity.js';
 
 const progressKey = 'solara-demo-progress';
@@ -34,7 +34,7 @@ const courseId = params.get('curso') ?? '';
 const course = findCourse(courseId);
 const owned = hasAccess(courseId);
 // Clases bloqueadas: sin pago solo se ven las primeras clases de vista previa.
-const lessonOpen = (position) => owned || (Boolean(course?.sample) && position < previewLessons());
+const lessonOpen = (position) => owned || (Boolean(course) && isLessonUnlocked(course, position));
 const total = course?.lessons.length ?? 0;
 const index = Math.min(Math.max((Number(params.get('clase')) || 1) - 1, 0), Math.max(total - 1, 0));
 const startAt = Number(params.get('t')) || 0;
@@ -46,7 +46,7 @@ const text = () => courseText(course);
 const isDone = (position) => readProgress().has(`${courseId}:${position}`);
 const announce = (message) => { $('live').textContent = message; };
 
-if (!getSession()) location.replace('./login.html');
+if (!getSession()) location.replace(`./login.html?volver=${encodeURIComponent(`./clase.html${location.search}`)}`);
 
 // ── Estructura de la página ────────────────────────────────────────────────────────────────
 function renderLocked() {
@@ -68,7 +68,7 @@ function renderLocked() {
                 ${!isForSale(course) ? '' : `<button class="pl-action is-primary" type="button" id="unlock-pay">${tr('Pagar y desbloquear', 'Pay and unlock')} · ${price(course.price)}</button>`}
                 ${previewLessons() > 0 && index >= previewLessons() ? `<a class="pl-action" href="${lessonUrl(0)}">${tr('Ver la vista previa', 'Watch the preview')}</a>` : ''}
             </div>
-            <p class="pl-lock-note">${tr('Pago de demostración: no se cobra nada.', 'Demo payment: nothing is charged.')}</p>
+            ${!backend || payments.demo ? `<p class="pl-lock-note">${tr('Pago de demostración: no se cobra nada.', 'Demo payment: nothing is charged.')}</p>` : ''}
         </div>`;
     $('lesson-complete').disabled = true;
     $('unlock-pay')?.addEventListener('click', () => {

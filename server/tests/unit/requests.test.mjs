@@ -1,0 +1,129 @@
+// Validaciones (requests/): formato, tipos y valores permitidos.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createEnv, seed } from '../support/fakes.mjs';
+import { courseRequest, lessonRequest, lessonOrderRequest, pathRequest, identifier } from '../../src/requests/catalog.js';
+import { couponRequest, couponCodeRequest, cartIds, checkoutRequest, refundRequest } from '../../src/requests/sales.js';
+import { registerRequest, loginRequest, updateUserRequest, grantEnrollmentRequest } from '../../src/requests/people.js';
+import { settingRequests, stateKey, stateValueRequest, feedbackRequest, pageRequest } from '../../src/requests/site.js';
+import { looksLikeImage, videoKey, imageKey, videoCompleteRequest } from '../../src/requests/uploads.js';
+
+const rejects = (fn, pattern) => assert.throws(fn, (error) => error.status === 400 && pattern.test(error.message));
+
+test('curso: tema debe ser una escuela existente y estado permitido', async () => {
+    const env = createEnv();
+    await seed(env, { schools: [{ id: 'campo', topic: 'campo' }] });
+    const data = await courseRequest(env.DB, { title_es: 'Curso nuevo', topic: 'campo', price: '39.5' });
+    assert.equal(data.status, 'draft');
+    assert.equal(data.price_cents, 3950);
+    assert.equal(data.title_en, 'Curso nuevo');
+    await assert.rejects(courseRequest(env.DB, { title_es: 'Curso nuevo', topic: 'otro' }), /topic/);
+    await assert.rejects(courseRequest(env.DB, { title_es: 'Curso nuevo', topic: 'campo', status: 'secreto' }), /status/);
+    await assert.rejects(courseRequest(env.DB, { title_es: 'Curso', topic: 'campo', price: -1 }), /precio/);
+});
+
+test('identificadores: solo minúsculas, números y guiones', () => {
+    assert.equal(identifier({ id: 'Mi-Curso-2' }), 'mi-curso-2');
+    rejects(() => identifier({ id: 'mi curso' }), /identificador/);
+    rejects(() => identifier({ id: '../x' }), /identificador/);
+});
+
+test('clases: título obligatorio y nuevo orden igual a las clases actuales', () => {
+    rejects(() => lessonRequest({}), /title_es/);
+    assert.equal(lessonRequest({ title_es: 'Uno', is_preview: 'true' }).is_preview, 1);
+    assert.deepEqual(lessonOrderRequest({ ids: ['b', 'a'] }, ['a', 'b']), ['b', 'a']);
+    rejects(() => lessonOrderRequest({ ids: ['a', 'a'] }, ['a', 'b']), /no coincide/);
+    rejects(() => lessonOrderRequest({ ids: ['a', 'c'] }, ['a', 'b']), /no coincide/);
+});
+
+test('rutas: cursos, rutas y escuela deben existir; una ruta no se requiere a sí misma', async () => {
+    const env = createEnv();
+    await seed(env, { schools: [{ id: 'campo', topic: 'campo' }], courses: [{ id: 'uno', topic: 'campo' }] });
+    await env.DB.prepare("INSERT INTO paths (id, title_es, title_en) VALUES ('base', 'Base', 'Base')").run();
+    const data = await pathRequest(env.DB, { title_es: 'Ruta', course_ids: ['uno', 'uno'], requires: ['base'], school_id: 'campo' }, 'nueva');
+    assert.equal(data.course_ids, '["uno"]');
+    await assert.rejects(pathRequest(env.DB, { title_es: 'Ruta', course_ids: ['falso'] }, 'nueva'), /curso que no existe/);
+    await assert.rejects(pathRequest(env.DB, { title_es: 'Ruta', requires: ['base'] }, 'base'), /otra ruta/);
+    await assert.rejects(pathRequest(env.DB, { title_es: 'Ruta', school_id: 'nada' }, 'nueva'), /escuela no existe/);
+});
+
+test('cupones: descuento mayor que cero y código normalizado', () => {
+    assert.deepEqual(couponRequest({ kind: 'amount', value: 5 }).value, 500);
+    assert.equal(couponRequest({ kind: 'percent', value: 10 }).active, 1);
+    rejects(() => couponRequest({ kind: 'percent', value: 0 }), /entre 1 y 100/);
+    rejects(() => couponRequest({ kind: 'percent', value: 101 }), /entre 1 y 100/);
+    rejects(() => couponRequest({ kind: 'amount', value: 0 }), /mayor que cero/);
+    assert.equal(couponCodeRequest({ code: ' bien venida ' }), 'BIENVENIDA');
+    rejects(() => couponCodeRequest({ code: 'ÑAÑA!' }), /solo admite/);
+});
+
+test('carrito: no vacío, sin repetidos y como máximo 25 cursos', () => {
+    rejects(() => cartIds([]), /vacío/);
+    rejects(() => cartIds('campo'), /vacío/);
+    assert.deepEqual(cartIds(['a', 'a', ' b ']), ['a', 'b']);
+    assert.equal(cartIds(Array.from({ length: 40 }, (_, index) => `c${index}`)).length, 25);
+});
+
+test('compra: el navegador no puede mandar el precio y el método es paypal o demo', () => {
+    const user = { full_name: 'Ana Pérez', email: 'ana@example.test', country: 'CR' };
+    const data = checkoutRequest({ courses: ['campo'], price: 1 }, user);
+    assert.equal(data.method, 'paypal');
+    assert.equal(data.buyer.email, 'ana@example.test');
+    assert.equal('price' in data, false);
+    rejects(() => checkoutRequest({ method: 'tarjeta' }, user), /method/);
+    assert.equal(refundRequest({}).revoke, true);
+    assert.equal(refundRequest({ revoke: false }).revoke, false);
+});
+
+test('cuentas: registro con condiciones, contraseña segura y correo válido', () => {
+    const body = { name: 'Ana', email: 'ANA@Example.test', password: 'clave-segura-1', acceptTerms: true };
+    assert.equal(registerRequest(body).email, 'ana@example.test');
+    rejects(() => registerRequest({ ...body, acceptTerms: false }), /condiciones/);
+    rejects(() => registerRequest({ ...body, password: 'corta1' }), /10 caracteres/);
+    rejects(() => registerRequest({ ...body, password: 'sololetrasaqui' }), /letras y números/);
+    rejects(() => registerRequest({ ...body, email: 'ana@' }), /correo/);
+    rejects(() => loginRequest({ email: 'ana@example.test' }), /contraseña/);
+});
+
+test('personas: lo que no llega conserva su valor y el rol debe existir', () => {
+    const before = { full_name: 'Ana', email: 'ana@example.test', role: 'student', status: 'active', country: 'CR' };
+    assert.deepEqual(updateUserRequest({ role: 'editor' }, before), { ...before, role: 'editor' });
+    rejects(() => updateUserRequest({ role: 'superadmin' }, before), /role/);
+    // Un acceso manual nunca se registra como compra.
+    rejects(() => grantEnrollmentRequest({ course: 'campo', source: 'purchase' }), /source/);
+});
+
+test('ajustes: portada con video de clase, cifras acotadas y correo válido', () => {
+    const salesPage = settingRequests.salesPage({ path: 'ruta', previewVideo: './media/campo-1.mp4', rating: { value: 9 }, guarantee: { days: 14 } });
+    assert.equal(salesPage.rating.value, 5);
+    rejects(() => settingRequests.salesPage({ previewVideo: 'https://otro.sitio/v.mp4' }), /video de la portada/);
+    rejects(() => settingRequests.access({ freePreviewLessons: 51 }), /entre 0 y 50/);
+    rejects(() => settingRequests.contactInfo({ email: 'no-es-correo' }), /correo/);
+    assert.equal(settingRequests.discountContactEmail(''), '');
+});
+
+test('estado del campus: solo claves conocidas y valores JSON', () => {
+    assert.equal(stateKey('solara-demo-progress'), 'solara-demo-progress');
+    rejects(() => stateKey('__proto__'), /no permitida/);
+    assert.equal(stateValueRequest({ value: null }), null);
+    rejects(() => stateValueRequest({ value: '{roto' }), /no es JSON/);
+    rejects(() => stateValueRequest({ value: 5 }), /texto JSON/);
+});
+
+test('mensajes y paginación', () => {
+    const entry = feedbackRequest({ message: 'Hola, una pregunta' }, { full_name: 'Ana', email: 'ana@example.test' });
+    assert.equal(entry.kind, 'pregunta');
+    assert.equal(entry.name, 'Ana');
+    rejects(() => feedbackRequest({ message: 'hi' }, null), /al menos 5/);
+    assert.deepEqual(pageRequest(new URL('https://x.test/?page=3')), { page: 3, pageSize: 50, limit: 50, offset: 100 });
+    assert.equal(pageRequest(new URL('https://x.test/?page=-2')).page, 1);
+});
+
+test('subidas: la imagen se reconoce por su contenido y las claves de R2 son estrictas', () => {
+    assert.equal(looksLikeImage(new Uint8Array([0xff, 0xd8, 0, 0]), 'image/jpeg'), true);
+    assert.equal(looksLikeImage(new Uint8Array([0x3c, 0x73, 0x76, 0x67]), 'image/png'), false);
+    assert.equal(videoKey('videos/campo/abc-123.mp4'), 'videos/campo/abc-123.mp4');
+    rejects(() => videoKey('videos/../secreto.mp4'), /no válida/);
+    rejects(() => imageKey('videos/campo/abc-1.mp4'), /Solo se pueden borrar imágenes/);
+    rejects(() => videoCompleteRequest({ key: 'videos/campo/abc-1.mp4', uploadId: 'u', parts: [] }), /partes/);
+});

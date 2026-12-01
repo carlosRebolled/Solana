@@ -1,0 +1,227 @@
+// Reglas del negocio (services/) contra una base en memoria con las migraciones reales.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createEnv, seed } from '../support/fakes.mjs';
+import { couponDiscount, findValidCoupon, priceCart, fulfillOrder, refundOrder, purchasesFor } from '../../src/services/OrderService.js';
+import { startCheckout, captureCheckout, handlePaypalEvent } from '../../src/services/CheckoutService.js';
+import * as catalog from '../../src/services/CourseService.js';
+import * as users from '../../src/services/UserService.js';
+import { progressEntries, saveState, resetPassword } from '../../src/services/AccountService.js';
+import { csvCell, toCsv } from '../../src/services/AdminService.js';
+import { publicCatalog } from '../../src/services/CatalogService.js';
+import { hashPassword, verifyPassword } from '../../src/lib/crypto.js';
+
+const one = (env, sql, ...binds) => env.DB.prepare(sql).bind(...binds).first();
+
+async function shop(vars) {
+    const env = createEnv(vars);
+    await seed(env, {
+        schools: [{ id: 'campo', topic: 'campo' }],
+        courses: [
+            { id: 'campo', topic: 'campo', price_cents: 3900 }, { id: 'aves', topic: 'campo', price_cents: 3900 },
+            { id: 'pronto', topic: 'campo', status: 'coming_soon' }, { id: 'borrador', topic: 'campo', status: 'draft' }
+        ],
+        lessons: [{ id: 'c1', course: 'campo', position: 1 }, { id: 'c2', course: 'campo', position: 2 }, { id: 'a1', course: 'aves', position: 1 }],
+        users: [{ id: 'ana' }, { id: 'admin', role: 'admin' }]
+    });
+    await env.DB.prepare("INSERT INTO coupons (code, kind, value) VALUES ('DIEZ', 'percent', 10), ('MIL', 'amount', 100000)").run();
+    return env;
+}
+
+// ---------- Cupones y precios ----------
+
+test('el descuento nunca supera el subtotal ni baja de cero', () => {
+    assert.equal(couponDiscount({ kind: 'percent', value: 10 }, 7800), 780);
+    assert.equal(couponDiscount({ kind: 'percent', value: 500 }, 7800), 7800);
+    assert.equal(couponDiscount({ kind: 'amount', value: 100000 }, 3900), 3900);
+    assert.equal(couponDiscount(null, 3900), 0);
+});
+
+test('cupones vencidos, agotados o inactivos no sirven', async () => {
+    const env = await shop();
+    await env.DB.prepare("INSERT INTO coupons (code, kind, value, expires_at) VALUES ('VIEJO', 'percent', 5, '2000-01-01T00:00:00Z')").run();
+    await env.DB.prepare("INSERT INTO coupons (code, kind, value, max_uses, used) VALUES ('AGOTADO', 'percent', 5, 1, 1)").run();
+    await env.DB.prepare("INSERT INTO coupons (code, kind, value, active) VALUES ('APAGADO', 'percent', 5, 0)").run();
+    assert.equal((await findValidCoupon(env, ' diez '))?.code, 'DIEZ');
+    for (const code of ['VIEJO', 'AGOTADO', 'APAGADO', 'NOEXISTE']) assert.equal(await findValidCoupon(env, code), null);
+});
+
+test('el carrito usa los precios de la base y rechaza lo que no está a la venta', async () => {
+    const env = await shop();
+    const cart = await priceCart(env, { id: 'ana' }, ['campo', 'aves'], 'DIEZ');
+    assert.deepEqual([cart.subtotal, cart.discount, cart.total], [7800, 780, 7020]);
+    await assert.rejects(priceCart(env, { id: 'ana' }, ['pronto'], null), /no está a la venta/);
+    await assert.rejects(priceCart(env, { id: 'ana' }, ['borrador'], null), /no está a la venta/);
+    await assert.rejects(priceCart(env, { id: 'ana' }, ['campo'], 'FALSO'), /no es válido/);
+    await env.DB.prepare("INSERT INTO enrollments (user_id, course_id, source) VALUES ('ana', 'campo', 'admin')").run();
+    await assert.rejects(priceCart(env, { id: 'ana' }, ['campo'], null), { status: 409 });
+});
+
+// ---------- Compra completa ----------
+
+const buyer = { name: 'Ana', email: 'ana@example.test', country: 'CR' };
+
+test('pago de demostración: solo con DEMO_PAYMENTS y da acceso una sola vez', async () => {
+    const off = await shop();
+    await assert.rejects(startCheckout(off, { id: 'ana' }, { method: 'demo', buyer, courses: ['campo'], coupon: 'DIEZ' }), { status: 403 });
+
+    const env = await shop({ DEMO_PAYMENTS: 'true' });
+    const summary = await startCheckout(env, { id: 'ana' }, { method: 'demo', buyer, courses: ['campo'], coupon: 'DIEZ' });
+    assert.equal(summary.total, 35.1);
+    const order = await one(env, 'SELECT * FROM orders WHERE id = ?', summary.order);
+    await captureCheckout(env, order);
+    // Un segundo aviso del mismo pago no repite el acceso ni cuenta otra vez el cupón.
+    await fulfillOrder(env, summary.order);
+    assert.equal((await one(env, "SELECT used FROM coupons WHERE code = 'DIEZ'")).used, 1);
+    assert.equal((await one(env, "SELECT COUNT(*) AS n FROM enrollments WHERE user_id = 'ana'")).n, 1);
+    assert.deepEqual((await purchasesFor(env, 'ana')).map((row) => [row.course, row.amount, row.method]), [['campo', 35.1, 'PayPal (demostración)']]);
+});
+
+test('un pedido gratis (cupón del 100 %) se entrega sin pasar por PayPal', async () => {
+    const env = await shop();
+    const summary = await startCheckout(env, { id: 'ana' }, { method: 'paypal', buyer, courses: ['campo'], coupon: 'MIL' });
+    assert.deepEqual([summary.provider, summary.status, summary.total], ['free', 'paid', 0]);
+});
+
+test('PayPal sin configurar no deja crear pedidos, y un aviso con otro monto no da acceso', async () => {
+    const env = await shop();
+    await assert.rejects(startCheckout(env, { id: 'ana' }, { method: 'paypal', buyer, courses: ['campo'] }), { status: 503 });
+    await env.DB.prepare("INSERT INTO orders (id, user_id, subtotal_cents, total_cents, provider) VALUES ('SOL-P', 'ana', 3900, 3900, 'paypal')").run();
+    await env.DB.prepare("INSERT INTO order_items (order_id, course_id, title, price_cents) VALUES ('SOL-P', 'campo', 'Campo', 3900)").run();
+    await handlePaypalEvent(env, { event_type: 'PAYMENT.CAPTURE.COMPLETED', resource: { id: 'CAP', custom_id: 'SOL-P', amount: { value: '1.00' } } });
+    assert.equal((await one(env, "SELECT status FROM orders WHERE id = 'SOL-P'")).status, 'pending');
+    await handlePaypalEvent(env, { event_type: 'PAYMENT.CAPTURE.COMPLETED', resource: { id: 'CAP', custom_id: 'SOL-P', amount: { value: '39.00' } } });
+    assert.equal((await one(env, "SELECT status FROM orders WHERE id = 'SOL-P'")).status, 'paid');
+});
+
+test('el reembolso quita solo el acceso que dio ese pedido', async () => {
+    const env = await shop({ DEMO_PAYMENTS: 'true' });
+    const summary = await startCheckout(env, { id: 'ana' }, { method: 'demo', buyer, courses: ['campo'] });
+    await fulfillOrder(env, summary.order);
+    await env.DB.prepare("INSERT INTO enrollments (user_id, course_id, source) VALUES ('ana', 'aves', 'scholarship')").run();
+    await refundOrder(env, summary.order, { revoke: true });
+    const { results } = await env.DB.prepare("SELECT course_id FROM enrollments WHERE user_id = 'ana'").all();
+    assert.deepEqual(results.map((row) => row.course_id), ['aves']);
+    assert.equal((await one(env, 'SELECT status FROM orders WHERE id = ?', summary.order)).status, 'refunded');
+});
+
+// ---------- Catálogo ----------
+
+test('publicar exige al menos una clase y un curso publicado no se queda sin clases', async () => {
+    const env = await shop();
+    await assert.rejects(catalog.updateCourse(env, 'pronto', { ...(await one(env, "SELECT * FROM courses WHERE id = 'pronto'")), status: 'published' }), /al menos una clase/);
+    await catalog.deleteLesson(env, 'c1');
+    await assert.rejects(catalog.deleteLesson(env, 'c2'), { status: 409 });
+});
+
+test('al borrar una clase las demás se renumeran sin huecos', async () => {
+    const env = await shop();
+    await catalog.createLesson(env, 'campo', { title_es: 'Tres', title_en: 'Three', summary_es: '', summary_en: '', is_preview: 0, duration_s: null });
+    await catalog.deleteLesson(env, 'c1');
+    const { results } = await env.DB.prepare("SELECT position, title_es FROM lessons WHERE course_id = 'campo' ORDER BY position").all();
+    assert.deepEqual(results.map((row) => [row.position, row.title_es]), [[1, 'c2'], [2, 'Tres']]);
+    await catalog.reorderLessons(env, 'campo', (await env.DB.prepare("SELECT id FROM lessons WHERE course_id = 'campo' ORDER BY position DESC").all()).results.map((row) => row.id));
+    assert.equal((await one(env, "SELECT title_es FROM lessons WHERE course_id = 'campo' AND position = 1")).title_es, 'Tres');
+});
+
+test('un curso con ventas no se borra y uno sin ventas borra también sus videos', async () => {
+    const env = await shop();
+    await env.DB.prepare("INSERT INTO enrollments (user_id, course_id, source) VALUES ('ana', 'campo', 'admin')").run();
+    await assert.rejects(catalog.deleteCourse(env, 'campo'), /Archívalo/);
+    await env.DB.prepare("UPDATE lessons SET video_key = 'videos/aves/a1-1.mp4' WHERE id = 'a1'").run();
+    env.FILES.objects.set('videos/aves/a1-1.mp4', 'bytes');
+    await catalog.deleteCourse(env, 'aves');
+    assert.equal(env.FILES.objects.size, 0);
+    assert.equal(await one(env, "SELECT 1 FROM lessons WHERE id = 'a1'"), null);
+});
+
+test('si una escuela cambia de tema sus cursos se mueven con ella; con cursos no se borra', async () => {
+    const env = await shop();
+    const school = await one(env, "SELECT * FROM schools WHERE id = 'campo'");
+    await catalog.updateSchool(env, 'campo', { ...school, topic: 'naturaleza' });
+    assert.equal((await one(env, "SELECT COUNT(*) AS n FROM courses WHERE topic = 'naturaleza'")).n, 4);
+    await assert.rejects(catalog.deleteSchool(env, 'campo'), /tiene cursos/);
+});
+
+test('la ruta de la portada no se borra y las demás dejan de requerir la borrada', async () => {
+    const env = await shop();
+    await env.DB.prepare(`INSERT INTO paths (id, title_es, title_en, requires) VALUES ('observador-de-campo', 'A', 'A', '[]'), ('base', 'B', 'B', '[]'), ('siguiente', 'C', 'C', '["base"]')`).run();
+    await assert.rejects(catalog.deletePath(env, 'observador-de-campo'), /portada/);
+    await catalog.deletePath(env, 'base');
+    assert.equal((await one(env, "SELECT requires FROM paths WHERE id = 'siguiente'")).requires, '[]');
+});
+
+test('el catálogo público oculta borradores y numera solo los cursos de una ola', async () => {
+    const env = await shop();
+    await env.DB.prepare("UPDATE courses SET wave = 'A' WHERE id = 'aves'").run();
+    const data = await publicCatalog(env);
+    assert.deepEqual(data.courses.map((course) => course.id).sort(), ['aves', 'campo', 'pronto']);
+    assert.equal(data.courses.find((course) => course.id === 'aves').number, 1);
+    assert.equal(data.courses.find((course) => course.id === 'campo').number, undefined);
+    assert.deepEqual(data.courses.find((course) => course.id === 'campo').previews, [true, false]);
+});
+
+// ---------- Personas ----------
+
+test('siempre queda un administrador activo', async () => {
+    const env = await shop();
+    const admin = await one(env, "SELECT * FROM users WHERE id = 'admin'");
+    await assert.rejects(users.updateUser(env, 'admin', admin, { ...admin, status: 'disabled' }), /al menos un administrador/);
+    await assert.rejects(users.deleteUser(env, 'admin'), /al menos un administrador/);
+});
+
+test('cambiar el rol cierra las sesiones de esa cuenta', async () => {
+    const env = await shop();
+    await env.DB.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ('h', 'ana', '2999-01-01')").run();
+    const ana = await one(env, "SELECT * FROM users WHERE id = 'ana'");
+    const changed = await users.updateUser(env, 'ana', ana, { ...ana, role: 'editor' });
+    assert.deepEqual(changed, { role: 'editor' });
+    assert.equal(await one(env, "SELECT 1 FROM sessions WHERE user_id = 'ana'"), null);
+});
+
+test('una cuenta con pedidos no se borra; el correo no se repite', async () => {
+    const env = await shop();
+    await env.DB.prepare("INSERT INTO orders (id, user_id, subtotal_cents, total_cents, provider) VALUES ('SOL-2', 'ana', 1, 1, 'demo')").run();
+    await assert.rejects(users.deleteUser(env, 'ana'), /Desactiva la cuenta/);
+    await assert.rejects(users.createUser(env, 'https://x.test', { id: 'admin' }, { email: 'ANA@example.test', name: 'Ana', role: 'student' }), { status: 409 });
+});
+
+test('enlace para elegir contraseña: sirve una sola vez y cierra las sesiones', async () => {
+    const env = await shop();
+    const created = await users.createUser(env, 'https://x.test', { id: 'admin' }, { email: 'nueva@example.test', name: 'Nueva', role: 'student', password: null });
+    const token = new URL(created.resetLink).searchParams.get('restablecer');
+    await resetPassword(env, { token, password: 'otra-clave-123' });
+    const row = await one(env, 'SELECT password_hash FROM users WHERE id = ?', created.id);
+    assert.equal(await verifyPassword('otra-clave-123', row.password_hash), true);
+    await assert.rejects(resetPassword(env, { token, password: 'otra-clave-456' }), /ya se usó/);
+});
+
+test('el primer administrador solo se crea si no hay ninguno', async () => {
+    const env = createEnv();
+    await users.createFirstAdmin(env, { email: 'jefa@example.test', name: 'Jefa', password: 'clave-segura-1' });
+    await assert.rejects(users.createFirstAdmin(env, { email: 'otra@example.test', name: 'Otra', password: 'clave-segura-1' }), { status: 409 });
+});
+
+// ---------- Cuenta y exportaciones ----------
+
+test('el progreso del campus se guarda también como clases completadas', async () => {
+    assert.deepEqual(progressEntries('["campo:0","campo:1","basura","../x:1"]'), [['campo', 1], ['campo', 2]]);
+    assert.deepEqual(progressEntries('{roto'), []);
+    const env = await shop();
+    await saveState(env, { id: 'ana' }, 'solara-demo-progress', '["campo:0"]');
+    assert.equal((await one(env, "SELECT COUNT(*) AS n FROM lesson_progress WHERE user_id = 'ana'")).n, 1);
+});
+
+test('CSV: las fórmulas se escapan para que una hoja de cálculo no las ejecute', () => {
+    assert.equal(csvCell('=HYPERLINK("x")'), `"'=HYPERLINK(""x"")"`);
+    assert.equal(csvCell('+1'), "'+1");
+    assert.equal(csvCell(null), '');
+    assert.equal(toCsv([{ a: 1, b: 'x,y' }]), '﻿a,b\r\n1,"x,y"');
+});
+
+test('las contraseñas se guardan con PBKDF2 y sal distinta cada vez', async () => {
+    const [first, second] = [await hashPassword('clave-segura-1'), await hashPassword('clave-segura-1')];
+    assert.notEqual(first, second);
+    assert.match(first, /^pbkdf2\$100000\$/);
+    assert.equal(await verifyPassword('clave-incorrecta', first), false);
+});

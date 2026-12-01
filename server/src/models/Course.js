@@ -1,0 +1,81 @@
+// Modelo Course (tabla courses): acceso a datos y conversión de precios. Sin HTTP ni reglas del negocio.
+export const COURSE_STATUSES = ['draft', 'coming_soon', 'published', 'archived'];
+export const COURSE_LEVELS = ['Inicial', 'Intermedio', 'Avanzado'];
+export const COURSE_WAVES = ['A', 'B', 'C'];
+// Estados que se muestran en el sitio público.
+export const VISIBLE_STATUSES = ['published', 'coming_soon'];
+
+const FIELDS = ['topic', 'status', 'level', 'price_cents', 'image', 'title_es', 'title_en', 'description_es', 'description_en', 'audience_es', 'audience_en', 'wave', 'position'];
+
+export const Course = {
+    find: (db, id) => db.prepare('SELECT * FROM courses WHERE id = ?').bind(id).first(),
+
+    async exists(db, id) {
+        return Boolean(await db.prepare('SELECT 1 FROM courses WHERE id = ?').bind(id).first());
+    },
+
+    async ids(db) {
+        const { results } = await db.prepare('SELECT id FROM courses').all();
+        return results.map((row) => row.id);
+    },
+
+    // Datos mínimos para vender o revisar el acceso.
+    async findForSale(db, ids) {
+        const placeholders = ids.map(() => '?').join(',');
+        const { results } = await db.prepare(`SELECT id, title_es, price_cents, currency, status FROM courses WHERE id IN (${placeholders})`).bind(...ids).all();
+        return results;
+    },
+
+    async allWithCounts(db) {
+        const { results } = await db.prepare(`SELECT c.*,
+                (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lesson_count,
+                (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id AND l.video_key IS NOT NULL) AS video_count,
+                (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id) AS enrollment_count
+            FROM courses c ORDER BY c.position, c.title_es`).all();
+        return results;
+    },
+
+    async visible(db) {
+        const { results } = await db.prepare("SELECT * FROM courses WHERE status IN ('published', 'coming_soon') ORDER BY position, title_es").all();
+        return results;
+    },
+
+    async countByStatus(db) {
+        const { results } = await db.prepare('SELECT status, COUNT(*) AS total FROM courses GROUP BY status').all();
+        return Object.fromEntries(results.map((row) => [row.status, row.total]));
+    },
+
+    async countByTopic(db, topic) {
+        const row = await db.prepare('SELECT COUNT(*) AS total FROM courses WHERE topic = ?').bind(topic).first();
+        return row.total;
+    },
+
+    // Ventas y matrículas: un curso con alguna de las dos no se borra, se archiva.
+    async salesCount(db, id) {
+        const [orders, enrollments] = await db.batch([
+            db.prepare('SELECT COUNT(*) AS total FROM order_items WHERE course_id = ?').bind(id),
+            db.prepare('SELECT COUNT(*) AS total FROM enrollments WHERE course_id = ?').bind(id)
+        ]);
+        return orders.results[0].total + enrollments.results[0].total;
+    },
+
+    create(db, id, data) {
+        return db.prepare(`INSERT INTO courses (id, ${FIELDS.join(', ')}) VALUES (?, ${FIELDS.map(() => '?').join(', ')})`)
+            .bind(id, ...FIELDS.map((field) => data[field])).run();
+    },
+
+    update(db, id, data) {
+        return db.prepare(`UPDATE courses SET ${FIELDS.map((field) => `${field} = ?`).join(', ')}, updated_at = ? WHERE id = ?`)
+            .bind(...FIELDS.map((field) => data[field]), new Date().toISOString(), id).run();
+    },
+
+    async delete(db, id) {
+        const result = await db.prepare('DELETE FROM courses WHERE id = ?').bind(id).run();
+        return result.meta.changes;
+    },
+
+    // Para lotes atómicos: al cambiar el tema de una escuela, sus cursos se mueven con ella.
+    moveTopicStatement: (db, from, to) => db.prepare('UPDATE courses SET topic = ? WHERE topic = ?').bind(to, from),
+
+    serialize: (row) => ({ ...row, price: row.price_cents === null ? null : row.price_cents / 100 })
+};
