@@ -5,7 +5,7 @@
 // IMPORTANTE: en un sitio estático esto es un bloqueo de la interfaz. Los archivos .mp4 siguen
 // siendo públicos; para protegerlos de verdad hace falta un servidor que verifique el pago y
 // entregue enlaces firmados (por ejemplo, Cloudflare Stream o R2 con un Worker).
-import { demoAccount, findCourse, access } from './data.js';
+import { demoAccount, findCourse, access, isForSale } from './data.js';
 import { getSession } from './ui.js';
 
 const ordersKey = 'solara-demo-orders';
@@ -42,7 +42,7 @@ export function recordPurchase(courseIds, { method = 'PayPal', discountRate = 0 
     const created = [];
     for (const id of courseIds) {
         const course = findCourse(id);
-        if (!course || course.price === null || hasAccess(id)) continue;
+        if (!course || !isForSale(course) || hasAccess(id)) continue;
         let order;
         do { order = `DEMO-${String(number).padStart(4, '0')}`; number += 1; } while (taken.has(order));
         taken.add(order);

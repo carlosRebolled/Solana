@@ -1,7 +1,7 @@
 import { renderHelpChat } from './help-chat.js';
 import { renderEditorial } from './editorial.js';
 import { isLessonUnlocked, hasAccess, previewLessons } from './entitlements.js';
-import { courses, englishCourses, schools, coursesForSchool, findSchool, pageHref } from './data.js';
+import { courses, englishCourses, schools, coursesForSchool, findSchool, pageHref, isForSale } from './data.js';
 
 // Enter verified figures only. Set period to { es: '…', en: '…' } for their reporting period.
 const metrics = { students: null, clients: null, graduates: null, hours: null, period: null };
@@ -272,8 +272,8 @@ function selectLesson(index, focus = false) {
             lock.hidden = false;
             lock.innerHTML = `<span class="lesson-lock-icon" aria-hidden="true">🔒</span>
                 <strong>${tr('Clase bloqueada', 'Locked lesson')}</strong>
-                <span>${activeCourse.price === null ? tr('El curso todavía no está a la venta.', 'The course is not on sale yet.') : tr(`Compra el curso para ver sus ${activeCourse.lessons.length} clases. ${previewLessons() ? 'La primera es gratis.' : ''}`, `Buy the course to watch its ${activeCourse.lessons.length} lessons. ${previewLessons() ? 'The first one is free.' : ''}`)}</span>
-                ${activeCourse.price === null ? '' : `<button class="btn btn-primary btn-small" type="button" data-unlock>${tr('Desbloquear', 'Unlock')} · ${currency(activeCourse.price)}</button>`}`;
+                <span>${!isForSale(activeCourse) ? tr('El curso todavía no está a la venta.', 'The course is not on sale yet.') : tr(`Compra el curso para ver sus ${activeCourse.lessons.length} clases. ${previewLessons() ? 'La primera es gratis.' : ''}`, `Buy the course to watch its ${activeCourse.lessons.length} lessons. ${previewLessons() ? 'The first one is free.' : ''}`)}</span>
+                ${!isForSale(activeCourse) ? '' : `<button class="btn btn-primary btn-small" type="button" data-unlock>${tr('Desbloquear', 'Unlock')} · ${currency(activeCourse.price)}</button>`}`;
         }
         $('video-status').textContent = tr('Esta clase está bloqueada hasta que pagues el curso.', 'This lesson is locked until you pay for the course.');
         renderProgress();
@@ -289,7 +289,7 @@ function selectLesson(index, focus = false) {
 
 function renderAddButton() {
     const added = cart.has(activeCourse.id);
-    const unavailable = activeCourse.price === null;
+    const unavailable = !isForSale(activeCourse);
     const owned = hasAccess(activeCourse.id);
     $('add-course').textContent = owned ? tr('✓ Ya es tuyo', '✓ Already yours') : unavailable ? tr('Próximamente', 'Coming soon') : added ? tr('En el carrito', 'In cart') : tr('Añadir al carrito', 'Add to cart');
     $('add-course').disabled = owned || added || unavailable;
@@ -322,7 +322,7 @@ function renderCart() {
         for (const id of ownedInCart) cart.delete(id);
         storeSet('solara-demo-cart', cart);
     }
-    const selected = courses.filter((course) => cart.has(course.id) && course.price !== null);
+    const selected = courses.filter((course) => cart.has(course.id) && isForSale(course));
     $('cart-count').textContent = selected.length;
     $('cart-items').innerHTML = selected.length ? selected.map((course) => `
         <div class="cart-row"><img class="cart-thumb" src="./media/${course.image}.jpg" alt="" width="64" height="48"><div class="cart-info"><strong>${courseText(course).title}</strong><br>${currency(course.price)}</div>

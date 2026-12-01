@@ -138,7 +138,7 @@ export const waves = {
 
 for (const entry of catalog) {
     courses.push({
-        id: entry.id, number: entry.n, wave: entry.wave, topic: entry.topic, level: null, price: null, image: entry.image, sample: false,
+        id: entry.id, number: entry.n, wave: entry.wave, topic: entry.topic, level: null, price: 39, image: entry.image, sample: false,
         title: entry.es[0], description: entry.es[1], audience: [entry.es[2], entry.en[2]],
         lessons: entry.topics.map(([es]) => [es, `${es}.`])
     });
@@ -425,6 +425,9 @@ export const footerColumns = [
 ];
 
 export const findCourse = (id) => courses.find((course) => course.id === id);
+// A la venta: tiene precio y ya tiene sus clases en video. Los «Próximamente» muestran el precio
+// pero no se pueden comprar hasta que se publiquen sus clases.
+export const isForSale = (course) => Boolean(course) && course.price !== null && course.sample === true;
 export const findSchool = (id) => schools.find((school) => school.id === (schoolAliases[id] ?? id));
 export const findPath = (id) => paths.find((path) => path.id === id);
 export const coursesForSchool = (school) => courses.filter((course) => course.topic === school.topic);

@@ -2,7 +2,7 @@
 // navegación (barra lateral) y un espacio de clase para ver los cursos, separado del sitio público.
 // DEMOSTRACIÓN: la cuenta y sus cursos vienen de `demoAccount` (data.js). El progreso, las notas, la
 // actividad, las metas y los logros son los reales de este navegador (localStorage); ver campus-activity.js.
-import { demoAccount, findCourse, pathsForCourse, courses, schools } from './data.js';
+import { demoAccount, findCourse, pathsForCourse, courses, schools, isForSale } from './data.js';
 import { purchases, freeAccess } from './entitlements.js';
 import { $, t, tr, lang, esc, courseText, levelText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, endSession, ring, teacherName, price } from './ui.js';
 import {
@@ -142,7 +142,7 @@ function recoCard({ course, because }) {
         <div class="reco-body">
             <p class="reco-why">${tr('Porque estudias', 'Because you study')} <strong>${esc(because.text.title)}</strong></p>
             <h3><a href="${catalogHref(course.id)}">${esc(text.title)}</a></h3>
-            <p class="muted">${count(course.lessons.length, 'clase', 'clases', 'lesson', 'lessons')} · ${course.price === null ? tr('Próximamente', 'Coming soon') : levelText(course.level)}</p>
+            <p class="muted">${count(course.lessons.length, 'clase', 'clases', 'lesson', 'lessons')} · ${price(course.price)} · ${!isForSale(course) ? tr('Próximamente', 'Coming soon') : levelText(course.level)}</p>
             <div class="reco-actions">${saveButton(course.id)}<a class="link-arrow" href="${catalogHref(course.id)}">${tr('Ver curso', 'View course')}</a></div>
         </div>
     </article>`;
@@ -263,7 +263,7 @@ function homeView(items) {
         ${nextSteps.length ? `<div class="campus-section-head"><h2>${tr('Siguiente en tus rutas', 'Next in your paths')}</h2></div>
         <ul class="campus-next">${nextSteps.map(({ path, course }) => `<li><a href="${catalogHref(course.id)}">
             <img src="./media/${course.image}.jpg" alt="" width="72" height="48"><span><strong>${esc(courseText(course).title)}</strong><small>${esc(t(path.title))}</small></span>
-            <span class="status-pill" data-status="new">${course.price === null ? tr('Próximamente', 'Coming soon') : tr('Ver curso', 'View course')}</span></a></li>`).join('')}</ul>` : ''}`;
+            <span class="status-pill" data-status="new">${!isForSale(course) ? tr('Próximamente', 'Coming soon') : tr('Ver curso', 'View course')}</span></a></li>`).join('')}</ul>` : ''}`;
 }
 
 function coursesView(items) {
@@ -282,7 +282,7 @@ function coursesView(items) {
         <p class="campus-empty" id="courses-empty" hidden>${tr('No tienes cursos con este estado.', 'You have no courses with this status.')}</p>
         <div class="campus-section-head"><h2>${tr('Guardados para más adelante', 'Saved for later')}</h2><span class="muted">${saved.length}</span></div>
         ${saved.length ? `<ul class="campus-next" id="saved-list">${saved.map((course) => `<li><div class="campus-next-row">
-            <a href="${catalogHref(course.id)}"><img src="./media/${course.image}.jpg" alt="" width="72" height="48"><span><strong>${esc(courseText(course).title)}</strong><small>${course.level ? levelText(course.level) : tr('En preparación', 'In preparation')} · ${course.price === null ? tr('Próximamente', 'Coming soon') : tr('Disponible', 'Available')}</small></span></a>
+            <a href="${catalogHref(course.id)}"><img src="./media/${course.image}.jpg" alt="" width="72" height="48"><span><strong>${esc(courseText(course).title)}</strong><small>${course.level ? levelText(course.level) : tr('En preparación', 'In preparation')} · ${!isForSale(course) ? tr('Próximamente', 'Coming soon') : tr('Disponible', 'Available')}</small></span></a>
             <button class="btn btn-outline btn-small" type="button" data-save="${course.id}" aria-pressed="true" aria-label="${tr('Quitar de guardados:', 'Remove from saved:')} ${esc(courseText(course).title)}">${tr('Quitar', 'Remove')}</button></div></li>`).join('')}</ul>`
             : `<p class="campus-quiet">${tr('No tienes cursos guardados.', 'You have no saved courses.')}</p>`}
         <div class="campus-section-head"><h2>${tr('Para ti', 'For you')}</h2><a class="link-arrow" href="#catalogo">${tr('Explorar el catálogo', 'Browse the catalog')}</a></div>
@@ -569,7 +569,7 @@ function catalogCard(course, items) {
     const owned = items.find((item) => item.id === course.id);
     const text = courseText(course);
     const school = schoolOf(course);
-    const state = owned ? 'owned' : course.price !== null ? 'open' : 'soon';
+    const state = owned ? 'owned' : isForSale(course) ? 'open' : 'soon';
     const badge = { owned: tr('En tu cuenta', 'In your account'), open: tr('Matrícula abierta', 'Enrollment open'), soon: tr('Próximamente', 'Coming soon') }[state];
     return `<article class="cat-card" data-state="${state}" data-title="${esc(text.title)}">
         <img src="./media/${course.image}.jpg" alt="" width="400" height="225" loading="lazy">
@@ -589,7 +589,7 @@ function catalogList(items) {
         return (!query || normalize(`${text.title} ${text.description} ${course.title}`).includes(query))
             && (!catalogState.school || course.topic === catalogState.school)
             && (!catalogState.level || course.level === catalogState.level)
-            && (!catalogState.available || course.price !== null);
+            && (!catalogState.available || isForSale(course));
     });
     return { list, html: list.length ? list.map((course) => catalogCard(course, items)).join('') : `<p class="campus-empty">${tr('Ningún curso coincide con los filtros.', 'No course matches the filters.')}</p>` };
 }
@@ -620,7 +620,7 @@ function courseDetailView(items, id) {
     const inCart = readCart().includes(id);
     const action = owned
         ? `<a class="btn btn-primary" href="${playerHref(id, owned.next)}" target="_blank" rel="noopener">▶ ${actionLabel(owned.status)} <span aria-hidden="true">↗</span></a><a class="btn btn-outline" href="${lessonHref(id, Math.max(owned.next, 0))}">${tr('Ver en el campus', 'View in the campus')}</a>`
-        : course.price !== null
+        : isForSale(course)
             ? `<button class="btn btn-primary" type="button" data-enroll="${id}">${inCart ? tr('Completar la matrícula', 'Complete enrollment') : tr('Matricularme', 'Enroll')} · ${price(course.price)}</button>${saveButton(id)}`
             : `<span class="cat-badge" data-state="soon">${tr('Próximamente', 'Coming soon')}</span>${saveButton(id)}`;
     return `<ol class="breadcrumbs"><li><a href="#catalogo">${tr('Catálogo académico', 'Course catalog')}</a></li><li>${esc(text.title)}</li></ol>
@@ -650,7 +650,7 @@ function courseDetailView(items, id) {
 function paymentsView(items) {
     const paid = purchases().filter((purchase) => purchase.status === 'paid');
     const totalPaid = paid.reduce((sum, purchase) => sum + purchase.amount, 0);
-    const pending = readCart().map(findCourse).filter((course) => course && course.price !== null && !items.some((item) => item.id === course.id));
+    const pending = readCart().map(findCourse).filter((course) => course && isForSale(course) && !items.some((item) => item.id === course.id));
     const dateText = (value) => new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(new Date(`${value}T12:00`));
     return `<div class="campus-section-head is-first"><div>
             <p class="eyebrow-tag">${tr('Cuenta', 'Account')}</p>

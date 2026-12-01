@@ -1,6 +1,6 @@
 // 25–29 · Ficha de curso. app.js gestiona el reproductor, el progreso y el carrito;
 // este módulo añade el hero, el temario plegable, la vista previa, el equipo y las opiniones.
-import { courses, findCourse, findPath, pathsForCourse, schools, waves } from './data.js';
+import { courses, findCourse, findPath, pathsForCourse, schools, waves, isForSale } from './data.js';
 import { $, t, tr, esc, params, courseText, lessonVideo, videoDuration, formatDuration, fillDurations, icons, onLanguage, setTitle, readProgress, link, price, levelText, courseCardUI, ring } from './ui.js';
 import { teacherCards } from './edu.js';
 import { isLessonUnlocked } from './entitlements.js';
@@ -218,13 +218,13 @@ function setupSectionDialog() {
 const totalVideo = () => (course.sample
     ? Promise.all(course.lessons.map((_, index) => videoDuration(lessonVideo(course, index)))).then((values) => (values.every(Number.isFinite) ? values.reduce((sum, value) => sum + value, 0) : null))
     : Promise.resolve(null));
-const forSale = () => course.price !== null;
+const forSale = () => isForSale(course);
 
 function renderBuyCard() {
     const { title } = courseText(course);
     $('buy-card').dataset.forSale = String(forSale());
-    $('buy-price').textContent = forSale() ? price(course.price) : tr('Próximamente', 'Coming soon');
-    $('buy-price-note').textContent = forSale() ? tr('precio de muestra · pago único', 'sample price · one-time payment') : tr('precio por confirmar', 'price to be confirmed');
+    $('buy-price').textContent = price(course.price);
+    $('buy-price-note').textContent = forSale() ? tr('precio de muestra · pago único', 'sample price · one-time payment') : tr('próximamente · se podrá comprar cuando se publiquen las clases', 'coming soon · you can buy it once the lessons are published');
     $('buy-now').textContent = forSale() ? tr('Comprar ahora', 'Buy now') : tr('Avísame cuando esté disponible', 'Notify me when available');
     const lessons = course.lessons.length;
     $('buy-includes').innerHTML = [
@@ -239,7 +239,7 @@ function renderBuyCard() {
         if ($('buy-duration') && seconds) $('buy-duration').textContent = `${formatDuration(seconds)} ${tr('de video', 'of video')}`;
     });
     $('sticky-title').textContent = title;
-    $('sticky-price').textContent = forSale() ? price(course.price) : tr('Próximamente', 'Coming soon');
+    $('sticky-price').textContent = forSale() ? price(course.price) : `${price(course.price)} · ${tr('Próximamente', 'Coming soon')}`;
     $('sticky-action').textContent = forSale() ? tr('Comprar ahora', 'Buy now') : tr('Avísame', 'Notify me');
 }
 

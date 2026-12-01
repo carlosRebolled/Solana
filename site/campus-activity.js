@@ -1,7 +1,7 @@
 // Actividad de estudio del campus. DEMOSTRACIÓN: todo se guarda solo en este navegador (localStorage):
 // días con estudio, meta semanal, posición de cada video, marcas con tiempo, cursos guardados,
 // preferencias del reproductor, historial reciente y logros ya obtenidos.
-import { demoAccount, courses } from './data.js';
+import { demoAccount, courses, isForSale } from './data.js';
 
 export const keys = {
     activity: 'solara-demo-activity',
@@ -134,7 +134,7 @@ export function recommendations(items, limit = 6) {
     for (const item of items) weight.set(item.course.topic, (weight.get(item.course.topic) ?? 0) + 1 + item.completed);
     return courses
         .filter((course) => !owned.has(course.id) && weight.has(course.topic))
-        .map((course) => ({ course, score: weight.get(course.topic) * 10 + (course.price !== null ? 5 : 0), because: items.filter((item) => item.course.topic === course.topic).sort((a, b) => b.completed - a.completed)[0] }))
+        .map((course) => ({ course, score: weight.get(course.topic) * 10 + (isForSale(course) ? 5 : 0), because: items.filter((item) => item.course.topic === course.topic).sort((a, b) => b.completed - a.completed)[0] }))
         .sort((a, b) => b.score - a.score || a.course.lessons.length - b.course.lessons.length)
         .slice(0, limit);
 }

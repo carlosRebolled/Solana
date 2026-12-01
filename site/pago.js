@@ -1,7 +1,7 @@
 // Página de pago con PayPal. VISTA PREVIA: no se conecta a PayPal, no cobra ni envía datos.
 // Para activarlo hará falta una cuenta de PayPal Business, su Client ID y un Worker que cree
 // y capture la orden en el servidor (ver README, «Pagos»).
-import { courses, payments, discountCodes, discountContactEmail } from './data.js';
+import { courses, payments, discountCodes, discountContactEmail, isForSale } from './data.js';
 import { $, tr, esc, courseText, onLanguage, setTitle, getSession } from './ui.js';
 import { recordPurchase, hasAccess } from './entitlements.js';
 
@@ -18,7 +18,7 @@ const readCart = () => {
 
 function items() {
     const cart = readCart();
-    return courses.filter((course) => cart.has(course.id) && course.price !== null && !hasAccess(course.id));
+    return courses.filter((course) => cart.has(course.id) && isForSale(course) && !hasAccess(course.id));
 }
 
 // Código de descuento aplicado (solo en esta página; no se guarda).

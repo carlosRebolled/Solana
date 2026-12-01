@@ -3,7 +3,7 @@
 // velocidad, paso automático a la siguiente, modo cine, ventana flotante, pantalla completa,
 // «Reanudar» donde quedaste y atajos de teclado. DEMOSTRACIÓN: el progreso, las posiciones, las
 // marcas y las notas son los de este navegador (los mismos que usa el campus).
-import { demoAccount, findCourse } from './data.js';
+import { demoAccount, findCourse, isForSale } from './data.js';
 import { $, tr, esc, price, courseText, levelText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, ring } from './ui.js';
 import { hasAccess, previewLessons } from './entitlements.js';
 import { store, recordLesson, addWatchSeconds, readPosition, savePosition, readMarks, addMark, removeMark, readPrefs, savePrefs } from './campus-activity.js';
@@ -61,11 +61,11 @@ function renderLocked() {
     center.innerHTML = `<div class="pl-lock">
             <span class="pl-lock-icon" aria-hidden="true">🔒</span>
             <h2>${tr('Esta clase está bloqueada', 'This lesson is locked')}</h2>
-            <p>${course.price === null
+            <p>${!isForSale(course)
                 ? tr('El curso todavía no está a la venta. Puedes ver la clase de vista previa.', 'The course is not on sale yet. You can watch the preview lesson.')
                 : tr(`Paga el curso para desbloquear sus ${total} clases. La primera clase es una vista previa gratis.`, `Pay for the course to unlock its ${total} lessons. The first lesson is a free preview.`)}</p>
             <div class="pl-lock-actions">
-                ${course.price === null ? '' : `<button class="pl-action is-primary" type="button" id="unlock-pay">${tr('Pagar y desbloquear', 'Pay and unlock')} · ${price(course.price)}</button>`}
+                ${!isForSale(course) ? '' : `<button class="pl-action is-primary" type="button" id="unlock-pay">${tr('Pagar y desbloquear', 'Pay and unlock')} · ${price(course.price)}</button>`}
                 ${previewLessons() > 0 && index >= previewLessons() ? `<a class="pl-action" href="${lessonUrl(0)}">${tr('Ver la vista previa', 'Watch the preview')}</a>` : ''}
             </div>
             <p class="pl-lock-note">${tr('Pago de demostración: no se cobra nada.', 'Demo payment: nothing is charged.')}</p>
@@ -423,7 +423,7 @@ function renderEnded() {
         node.innerHTML = `<p class="pl-ended-kicker">✓ ${tr('Terminaste la vista previa', 'You finished the preview')}</p>
             <h2>${tr('Desbloquea el curso completo', 'Unlock the full course')}</h2>
             <p class="pl-countdown">${total - previewLessons()} ${tr('clases más te esperan', 'more lessons are waiting')}</p>
-            <div class="pl-ended-actions">${course.price === null ? '' : `<a class="pl-action is-primary" href="${lessonUrl(index + 1)}">🔒 ${tr('Desbloquear', 'Unlock')} · ${price(course.price)}</a>`}
+            <div class="pl-ended-actions">${!isForSale(course) ? '' : `<a class="pl-action is-primary" href="${lessonUrl(index + 1)}">🔒 ${tr('Desbloquear', 'Unlock')} · ${price(course.price)}</a>`}
             <button class="pl-action" type="button" data-replay>${tr('Volver a ver', 'Watch again')}</button></div>`;
         node.querySelector('a, button')?.focus();
         return;
