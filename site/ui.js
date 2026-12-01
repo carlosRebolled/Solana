@@ -222,7 +222,7 @@ export function renderFooter() {
         </div>
         ${footerColumns.map((column) => `<section class="footer-column ${column.wide ? 'is-wide' : ''}">
             <h3>${esc(t(column.title))}</h3>
-            <ul>${column.links.map(([label, href]) => `<li><a href="${localHref(href)}">${esc(t(label))}</a></li>`).join('')}</ul>
+            <ul>${column.links.map(([label, href]) => `<li>${href === 'help:' ? `<button class="footer-link-btn" type="button" data-open-help>${esc(t(label))}</button>` : `<a href="${localHref(href)}">${esc(t(label))}</a>`}</li>`).join('')}</ul>
         </section>`).join('')}
     </div>
     <div class="container">${contactBlock()}</div>

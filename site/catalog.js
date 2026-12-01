@@ -65,7 +65,7 @@ function render() {
         const list = matching.filter((course) => course.topic === school.topic).sort((a, b) => Number(b.sample) - Number(a.sample));
         if (!list.length) return '';
         return `<section class="course-section" aria-labelledby="group-${school.id}">
-            <div class="section-head" style="margin-bottom:20px"><h2 id="group-${school.id}">${esc(t(school.title))}</h2><a class="link-arrow" href="${link('school', school.id)}">${tr('Ver escuela', 'View school')}</a></div>
+            <div class="section-head" style="margin-bottom:20px"><h2 id="group-${school.id}">${esc(t(school.title))}</h2><a class="link-arrow" href="${`./catalogo.html?escuela=${school.id}`}">${tr('Ver escuela', 'View school')}</a></div>
             <div class="course-row-grid">${list.map((course) => courseRow(course)).join('')}</div>
         </section>`;
     }).join('');

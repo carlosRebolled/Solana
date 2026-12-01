@@ -3,6 +3,7 @@
 // DEMOSTRACIÓN: la cuenta y sus cursos vienen de `demoAccount` (data.js). El progreso, las notas, la
 // actividad, las metas y los logros son los reales de este navegador (localStorage); ver campus-activity.js.
 import { demoAccount, findCourse, pathsForCourse, courses, schools } from './data.js';
+import { purchases, freeAccess } from './entitlements.js';
 import { $, t, tr, lang, esc, courseText, levelText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, endSession, ring, teacherName, price } from './ui.js';
 import {
     keys, store, readActivity, addWatchSeconds, recordLesson, streaks, week, heatmap, readGoal, saveGoal,
@@ -77,8 +78,8 @@ function library() {
     const progress = readProgress();
     const log = readLog();
     const owned = [
-        ...demoAccount.purchases.map((purchase) => ({ id: purchase.course, source: 'purchase' })),
-        ...demoAccount.freeAccess.map((id) => ({ id, source: 'free' }))
+        ...purchases().map((purchase) => ({ id: purchase.course, source: 'purchase' })),
+        ...freeAccess().map((id) => ({ id, source: 'free' }))
     ];
     return owned.map((entry, order) => {
         const course = findCourse(entry.id);
@@ -449,7 +450,7 @@ function profileView() {
             <h2 id="profile-account-title">${tr('Cuenta', 'Account')}</h2>
             <dl class="sheet-stats">
                 <div><dt>${tr('Miembro desde', 'Member since')}</dt><dd>${day(new Date(`${demoAccount.memberSince}T12:00`))}</dd></div>
-                <div><dt>${tr('Cursos', 'Courses')}</dt><dd>${demoAccount.purchases.length + demoAccount.freeAccess.length}</dd></div>
+                <div><dt>${tr('Cursos', 'Courses')}</dt><dd>${purchases().length + freeAccess().length}</dd></div>
             </dl>
             <p class="muted">${tr('Los pagos y recibos están en', 'Payments and receipts are in')} <a href="#pagos">${tr('Pagos y facturación', 'Account and payments')}</a>.</p>
             <p><button class="link-btn" type="button" id="profile-reset">${tr('Restablecer el perfil de demostración', 'Reset the demo profile')}</button></p>
@@ -647,7 +648,7 @@ function courseDetailView(items, id) {
 
 // ── Pagos y facturación (dentro del campus) ───────────────────────────────────────────────
 function paymentsView(items) {
-    const paid = demoAccount.purchases.filter((purchase) => purchase.status === 'paid');
+    const paid = purchases().filter((purchase) => purchase.status === 'paid');
     const totalPaid = paid.reduce((sum, purchase) => sum + purchase.amount, 0);
     const pending = readCart().map(findCourse).filter((course) => course && course.price !== null && !items.some((item) => item.id === course.id));
     const dateText = (value) => new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(new Date(`${value}T12:00`));
@@ -683,9 +684,9 @@ function paymentsView(items) {
             </table></div>
             <p class="muted">${tr('Pagos de demostración: no ocurrieron y no se cobró nada. Con pagos reales, aquí aparecerán los recibos de PayPal.', 'Demo payments: they did not happen and nothing was charged. With real payments, PayPal receipts will appear here.')}</p>
         </section>
-        <section class="campus-panel" aria-labelledby="free-title">
+        <section class="campus-panel" aria-labelledby="free-title" ${freeAccess().length ? '' : 'hidden'}>
             <div class="campus-section-head is-tight"><h2 id="free-title">${tr('Acceso gratuito', 'Free access')}</h2></div>
-            <ul class="pay-list">${demoAccount.freeAccess.map(findCourse).map((course) => `<li><img src="./media/${course.image}.jpg" alt="" width="56" height="40"><span>${esc(courseText(course).title)}</span><strong>${tr('Sin costo', 'Free')}</strong></li>`).join('')}</ul>
+            <ul class="pay-list">${freeAccess().map(findCourse).map((course) => `<li><img src="./media/${course.image}.jpg" alt="" width="56" height="40"><span>${esc(courseText(course).title)}</span><strong>${tr('Sin costo', 'Free')}</strong></li>`).join('')}</ul>
         </section>`;
 }
 
@@ -710,7 +711,7 @@ document.addEventListener('click', (event) => {
 });
 
 function openReceipt(order) {
-    const purchase = demoAccount.purchases.find((entry) => entry.order === order);
+    const purchase = purchases().find((entry) => entry.order === order);
     if (!purchase) return;
     const course = findCourse(purchase.course);
     $('certificate-dialog-title').textContent = tr('Recibo de pago', 'Payment receipt');

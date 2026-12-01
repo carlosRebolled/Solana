@@ -6,13 +6,13 @@ export function pathCard(path) {
     const list = path.courses.map(findCourse);
     const available = list.filter((course) => course.sample).length;
     return `<article class="path-card">
-        <h3><a href="${link('path', path.id)}">${esc(t(path.title))}</a></h3>
+        <h3><a href="${`./catalogo.html?ruta=${path.id}`}">${esc(t(path.title))}</a></h3>
         <p>${esc(t(path.description))}</p>
         <ul class="course-meta"><li>${list.length} ${list.length === 1 ? tr('curso', 'course') : tr('cursos', 'courses')}</li><li>${available} ${tr('con clases de muestra', 'with sample lessons')}</li></ul>
         <ul class="path-preview" aria-label="${tr('Cursos de la ruta', 'Courses in the path')}">${list.map((course) => `<li title="${esc(courseText(course).title)}"><img src="./media/${course.image}.jpg" alt="${esc(courseText(course).title)}" width="56" height="56" loading="lazy"></li>`).join('')}</ul>
         <button class="btn btn-outline btn-small path-expand" type="button" aria-expanded="false" aria-controls="path-${path.id}-list">${tr('Ver cursos', 'Show courses')}</button>
         <ol class="path-inline-list" id="path-${path.id}-list" hidden>${list.map((course) => `<li><a href="${link('course', course.id)}?ruta=${path.id}">${esc(courseText(course).title)}</a></li>`).join('')}</ol>
-        <a class="btn btn-primary btn-small" href="${link('path', path.id)}">${tr('Abrir ruta', 'Open path')}</a>
+        <a class="btn btn-primary btn-small" href="${`./catalogo.html?ruta=${path.id}`}">${tr('Ver los cursos de la ruta', 'See the path courses')}</a>
     </article>`;
 }
 

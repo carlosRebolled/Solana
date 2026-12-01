@@ -1,5 +1,6 @@
 import { renderHelpChat } from './help-chat.js';
 import { renderEditorial } from './editorial.js';
+import { isLessonUnlocked, hasAccess, previewLessons } from './entitlements.js';
 import { courses, englishCourses, schools, coursesForSchool, findSchool, pageHref } from './data.js';
 
 // Enter verified figures only. Set period to { es: '…', en: '…' } for their reporting period.
@@ -175,39 +176,6 @@ function courseCard(course) {
 }
 
 function renderDirectories() {
-    for (const id of ['school-rail', 'school-directory']) {
-        const container = $(id);
-        if (!container) continue;
-        container.innerHTML = schools.map((school) => {
-            const label = tr(...school.title);
-            const count = coursesForSchool(school).length;
-            return `<a class="school-card" href="${pageHref('school', school.id, language)}">
-                <img src="./media/${school.image}.jpg" alt="" width="448" height="240" loading="lazy">
-                <div><h2>${label}</h2><p>${count} ${count === 1 ? tr('curso', 'course') : tr('cursos', 'courses')}</p></div>
-            </a>`;
-        }).join('');
-    }
-
-    if ($('school-title') && params.has('area')) {
-        const school = findSchool(params.get('area'));
-        const title = school ? tr(...school.title) : tr('Escuela no encontrada', 'School not found');
-        $('school-title').textContent = title;
-        $('school-description').textContent = school
-            ? tr('Cursos y lecciones de muestra de esta escuela.', 'Sample courses and lessons from this school.')
-            : tr('Elige una de las escuelas disponibles.', 'Choose one of the available schools.');
-        if (school) {
-            $('school-directory').hidden = true;
-            $('school-courses').hidden = false;
-            $('school-courses').innerHTML = `
-                <div class="section-heading"><h2>${tr('Cursos de la escuela', 'School courses')}</h2>
-                    <a class="button outline" href="./escuelas.html">${tr('Todas las escuelas', 'All schools')}</a></div>
-                <div class="course-grid">${coursesForSchool(school).map(courseCard).join('')}</div>`;
-        }
-        document.title = `${title} | Solara Field School`;
-    } else if ($('school-title')) {
-        document.title = `${tr('Escuelas', 'Schools')} | Solara Field School`;
-    }
-
     if (document.body.classList.contains('directory-page') && $('course-list')) {
         document.title = `${tr('Catálogo', 'Course catalog')} | Solara Field School`;
     }
@@ -267,8 +235,9 @@ function renderProgress() {
     if ($('progress-bar')) $('progress-bar').style.width = `${Math.round((count / activeCourse.lessons.length) * 100)}%`;
     $('lessons').innerHTML = courseText(activeCourse).lessons.map(([title], index) => {
         const done = completed.has(lessonKey(index));
-        return `<button class="lesson" type="button" data-lesson="${index}" data-done="${done}" aria-current="${index === activeLesson}">
-            <span class="check-mark" aria-hidden="true">${done ? '✓' : index + 1}</span>
+        const locked = activeCourse.sample && !isLessonUnlocked(activeCourse, index);
+        return `<button class="lesson" type="button" data-lesson="${index}" data-done="${done}" data-locked="${locked}" aria-current="${index === activeLesson}">
+            <span class="check-mark" aria-hidden="true">${locked ? '🔒' : done ? '✓' : index + 1}</span>${locked ? `<span class="sr-only">${tr('Bloqueada:', 'Locked:')} </span>` : ''}
             <span class="lesson-name">${done ? `<span class="sr-only">${tr('Completada:', 'Completed:')} </span>` : ''}${title}</span>
             ${activeCourse.sample ? `<small class="lesson-time" data-duration-src="./media/${activeCourse.id}-${index + 1}.mp4"></small>` : ''}
         </button>`;
@@ -293,6 +262,25 @@ function selectLesson(index, focus = false) {
         renderProgress();
         return;
     }
+    // Clase bloqueada: no se carga el video y se ofrece desbloquear el curso con un pago.
+    const lock = $('lesson-lock');
+    if (!isLessonUnlocked(activeCourse, index)) {
+        player.pause();
+        player.removeAttribute('src');
+        player.load();
+        if (lock) {
+            lock.hidden = false;
+            lock.innerHTML = `<span class="lesson-lock-icon" aria-hidden="true">🔒</span>
+                <strong>${tr('Clase bloqueada', 'Locked lesson')}</strong>
+                <span>${activeCourse.price === null ? tr('El curso todavía no está a la venta.', 'The course is not on sale yet.') : tr(`Compra el curso para ver sus ${activeCourse.lessons.length} clases. ${previewLessons() ? 'La primera es gratis.' : ''}`, `Buy the course to watch its ${activeCourse.lessons.length} lessons. ${previewLessons() ? 'The first one is free.' : ''}`)}</span>
+                ${activeCourse.price === null ? '' : `<button class="btn btn-primary btn-small" type="button" data-unlock>${tr('Desbloquear', 'Unlock')} · ${currency(activeCourse.price)}</button>`}`;
+        }
+        $('video-status').textContent = tr('Esta clase está bloqueada hasta que pagues el curso.', 'This lesson is locked until you pay for the course.');
+        renderProgress();
+        if (focus) $('lessons').querySelector(`[data-lesson="${index}"]`).focus();
+        return;
+    }
+    if (lock) lock.hidden = true;
     const source = `./media/${activeCourse.id}-${index + 1}.mp4`;
     if (player.getAttribute('src') !== source || player.error) player.src = source;
     renderProgress();
@@ -302,8 +290,9 @@ function selectLesson(index, focus = false) {
 function renderAddButton() {
     const added = cart.has(activeCourse.id);
     const unavailable = activeCourse.price === null;
-    $('add-course').textContent = unavailable ? tr('Próximamente', 'Coming soon') : added ? tr('En el carrito', 'In cart') : tr('Añadir al carrito', 'Add to cart');
-    $('add-course').disabled = added || unavailable;
+    const owned = hasAccess(activeCourse.id);
+    $('add-course').textContent = owned ? tr('✓ Ya es tuyo', '✓ Already yours') : unavailable ? tr('Próximamente', 'Coming soon') : added ? tr('En el carrito', 'In cart') : tr('Añadir al carrito', 'Add to cart');
+    $('add-course').disabled = owned || added || unavailable;
 }
 
 function renderCourse() {
@@ -327,6 +316,12 @@ function renderCourse() {
 
 function renderCart() {
     if (!$('cart-items')) return; // El campus no tiene carrito.
+    // Los cursos que ya son tuyos salen del carrito: no se vuelven a cobrar.
+    const ownedInCart = [...cart].filter((id) => hasAccess(id));
+    if (ownedInCart.length) {
+        for (const id of ownedInCart) cart.delete(id);
+        storeSet('solara-demo-cart', cart);
+    }
     const selected = courses.filter((course) => cart.has(course.id) && course.price !== null);
     $('cart-count').textContent = selected.length;
     $('cart-items').innerHTML = selected.length ? selected.map((course) => `
@@ -386,6 +381,9 @@ if (activeCourse) {
         storeSet('solara-demo-progress', completed);
         renderProgress();
     });
+    $('lesson-lock')?.addEventListener('click', (event) => {
+        if (event.target.closest('[data-unlock]')) $('add-course').click();
+    });
     $('add-course').addEventListener('click', () => {
         cart.add(activeCourse.id);
         storeSet('solara-demo-cart', cart);
@@ -397,13 +395,15 @@ if (activeCourse) {
     });
 }
 
+function reloadCart() {
+    cart.clear();
+    for (const id of readSet('solara-demo-cart')) cart.add(id);
+    renderCart();
+    if (activeCourse) renderAddButton();
+}
+addEventListener('solara:cart', reloadCart);
 window.addEventListener('storage', ({ key }) => {
-    if (key === 'solara-demo-cart') {
-        cart.clear();
-        for (const id of readSet(key)) cart.add(id);
-        renderCart();
-        if (activeCourse) renderAddButton();
-    }
+    if (key === 'solara-demo-cart') reloadCart();
     if (key === 'solara-demo-progress') {
         completed.clear();
         for (const id of readSet(key)) completed.add(id);
@@ -424,6 +424,7 @@ $('cart-items')?.addEventListener('click', (event) => {
     storeSet('solara-demo-cart', cart);
     renderCart();
     if (activeCourse) renderAddButton();
+    dispatchEvent(new CustomEvent('solara:cart', { detail: { from: 'dialog' } }));
     ($('cart-items').querySelector('[data-remove]') ?? cartDialog.querySelector('form button')).focus();
 });
 // El carrito lleva a la página de pago (pago.html), donde se elige el medio de pago.

@@ -5,14 +5,10 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 
 const data = await import(pathToFileURL(resolve('site/data.js')).href);
-const { courses, schools, paths, pageFile, pageUrl } = data;
-const all = [
-    ...courses.map((course) => ['course', course.id]),
-    ...schools.map((school) => ['school', school.id]),
-    ...paths.map((path) => ['path', path.id])
-];
+const { courses, pageFile, pageUrl } = data;
+const all = courses.map((course) => ['course', course.id]);
 
-test('cada curso, escuela y ruta tiene su página en español e inglés con el contenido en el HTML', () => {
+test('cada curso tiene su página en español e inglés con el contenido en el HTML', () => {
     for (const [kind, id] of all) {
         for (const lang of ['es', 'en']) {
             const html = readFileSync(resolve('site', pageFile(kind, id, lang)), 'utf8');
@@ -30,7 +26,7 @@ test('cada curso, escuela y ruta tiene su página en español e inglés con el c
 });
 
 test('las páginas estáticas están al día con su plantilla (si falla: npm run seo:build)', () => {
-    const templates = { course: 'curso.html', school: 'escuelas.html', path: 'ruta.html' };
+    const templates = { course: 'curso.html' };
     for (const [kind, template] of Object.entries(templates)) {
         const ids = [...readFileSync(resolve('site', template), 'utf8').matchAll(/\sid="([^"]+)"/g)].map(([, id]) => id);
         for (const [entryKind, id] of all.filter(([entryKind]) => entryKind === kind)) {
@@ -46,7 +42,7 @@ test('las páginas estáticas están al día con su plantilla (si falla: npm run
 test('el sitemap lista todas las páginas y cada una existe', () => {
     const sitemap = readFileSync(resolve('site/sitemap.xml'), 'utf8');
     const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url);
-    expect(urls.length).toBe(10 + all.length * 2);
+    expect(urls.length).toBe(5 + all.length * 2);
     for (const [kind, id] of all) for (const lang of ['es', 'en']) expect(urls).toContain(pageUrl(kind, id, lang));
 });
 
@@ -72,17 +68,14 @@ test('cambiar a inglés lleva a la página en inglés y vuelve', async ({ page }
 test('con el inglés elegido, una página en español redirige a su versión en inglés', async ({ page }) => {
     await page.goto('/');
     await page.evaluate(() => localStorage.setItem('solara-language', JSON.stringify(['en'])));
-    await page.goto('/escuela-campamentos.html');
-    await expect(page).toHaveURL(/school-camp-management/);
-    await expect(page.locator('#site-footer a[href*="school-"]').first()).toBeVisible();
+    await page.goto('/curso-campo.html');
+    await expect(page).toHaveURL(/course-fieldwork-fundamentals/);
 });
 
 test('las direcciones antiguas siguen funcionando y apuntan a la canónica estática', async ({ page }) => {
     await page.goto('/curso.html?curso=forest-school');
     await expect(page.locator('#course-title')).toContainText('Forest School');
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://solarafieldschool.com/curso-forest-school');
-    await page.goto('/escuelas.html?area=paisaje');
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://solarafieldschool.com/escuela-campo');
 });
 
 test('la portada conserva su título y los enlaces del catálogo van a páginas estáticas', async ({ page }) => {

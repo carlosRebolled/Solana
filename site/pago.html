@@ -70,6 +70,7 @@
                     <label class="check-field consent"><input id="buyer-terms" type="checkbox" required> <span data-en="I accept the terms of purchase and the privacy policy, which will be published before payments are enabled.">Acepto las condiciones de compra y la política de privacidad, que se publicarán antes de habilitar los pagos.</span></label>
 
                     <div class="form-message" id="checkout-message" role="status" aria-live="polite"></div>
+                    <div class="demo-approval" id="demo-approval" role="status" aria-live="polite" hidden></div>
                     <button class="btn paypal-button" id="paypal-button" type="submit"><span data-en="Pay with">Pagar con</span> <strong>PayPal</strong></button>
                     <p class="muted" data-en="PayPal will open in a secure window to confirm the payment.">PayPal se abrirá en una ventana segura para confirmar el pago.</p>
                 </form>
@@ -77,6 +78,7 @@
                 <aside class="order-summary" aria-labelledby="summary-title">
                     <h2 id="summary-title" data-en="Order summary">Resumen del pedido</h2>
                     <ul id="order-items"></ul>
+                    <div class="order-tools"><button class="order-clear" type="button" id="order-clear" hidden data-en="Empty cart">Vaciar carrito</button><p class="order-status" id="order-status" role="status"></p></div>
                     <form class="discount-form" id="discount-form" novalidate>
                         <label for="discount-code" data-en="Discount code">Código de descuento</label>
                         <div class="discount-row">
@@ -100,7 +102,7 @@
     </main>
 
     <footer class="site-footer" id="site-footer">
-        <noscript><div class="container footer-legal"><a href="./catalogo.html">Catálogo</a><a href="./escuelas.html">Escuelas</a><a href="./precios.html">Precios</a><a href="./contacto.html">Contacto</a></div></noscript>
+        <noscript><div class="container footer-legal"><a href="./catalogo.html">Cursos</a><a href="./programas.html">Programas</a><a href="./publico.html">Público</a><a href="./blog.html">Blog</a></div></noscript>
     </footer>
 
     <dialog class="cart-dialog" id="cart-dialog" aria-labelledby="cart-title">

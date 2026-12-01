@@ -4,7 +4,8 @@
 // «Reanudar» donde quedaste y atajos de teclado. DEMOSTRACIÓN: el progreso, las posiciones, las
 // marcas y las notas son los de este navegador (los mismos que usa el campus).
 import { demoAccount, findCourse } from './data.js';
-import { $, tr, esc, courseText, levelText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, ring } from './ui.js';
+import { $, tr, esc, price, courseText, levelText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, ring } from './ui.js';
+import { hasAccess, previewLessons } from './entitlements.js';
 import { store, recordLesson, addWatchSeconds, readPosition, savePosition, readMarks, addMark, removeMark, readPrefs, savePrefs } from './campus-activity.js';
 
 const progressKey = 'solara-demo-progress';
@@ -31,7 +32,9 @@ const icon = {
 const params = new URLSearchParams(location.search);
 const courseId = params.get('curso') ?? '';
 const course = findCourse(courseId);
-const owned = [...demoAccount.purchases.map((purchase) => purchase.course), ...demoAccount.freeAccess].includes(courseId);
+const owned = hasAccess(courseId);
+// Clases bloqueadas: sin pago solo se ven las primeras clases de vista previa.
+const lessonOpen = (position) => owned || (Boolean(course?.sample) && position < previewLessons());
 const total = course?.lessons.length ?? 0;
 const index = Math.min(Math.max((Number(params.get('clase')) || 1) - 1, 0), Math.max(total - 1, 0));
 const startAt = Number(params.get('t')) || 0;
@@ -46,6 +49,36 @@ const announce = (message) => { $('live').textContent = message; };
 if (!getSession()) location.replace('./login.html');
 
 // ── Estructura de la página ────────────────────────────────────────────────────────────────
+function renderLocked() {
+    document.body.classList.add('is-locked');
+    $('video-stage').dataset.state = 'locked';
+    $('controls').hidden = true;
+    video.removeAttribute('src');
+    video.poster = `./media/${course.image}.jpg`;
+    const center = $('center');
+    center.hidden = false;
+    center.classList.add('is-locked');
+    center.innerHTML = `<div class="pl-lock">
+            <span class="pl-lock-icon" aria-hidden="true">🔒</span>
+            <h2>${tr('Esta clase está bloqueada', 'This lesson is locked')}</h2>
+            <p>${course.price === null
+                ? tr('El curso todavía no está a la venta. Puedes ver la clase de vista previa.', 'The course is not on sale yet. You can watch the preview lesson.')
+                : tr(`Paga el curso para desbloquear sus ${total} clases. La primera clase es una vista previa gratis.`, `Pay for the course to unlock its ${total} lessons. The first lesson is a free preview.`)}</p>
+            <div class="pl-lock-actions">
+                ${course.price === null ? '' : `<button class="pl-action is-primary" type="button" id="unlock-pay">${tr('Pagar y desbloquear', 'Pay and unlock')} · ${price(course.price)}</button>`}
+                ${previewLessons() > 0 && index >= previewLessons() ? `<a class="pl-action" href="${lessonUrl(0)}">${tr('Ver la vista previa', 'Watch the preview')}</a>` : ''}
+            </div>
+            <p class="pl-lock-note">${tr('Pago de demostración: no se cobra nada.', 'Demo payment: nothing is charged.')}</p>
+        </div>`;
+    $('lesson-complete').disabled = true;
+    $('unlock-pay')?.addEventListener('click', () => {
+        let cart = [];
+        try { cart = JSON.parse(localStorage.getItem('solara-demo-cart')) ?? []; } catch { cart = []; }
+        if (!cart.includes(courseId)) localStorage.setItem('solara-demo-cart', JSON.stringify([...cart, courseId]));
+        location.href = './pago.html';
+    });
+}
+
 function renderMissing() {
     document.body.classList.add('is-missing');
     $('missing').hidden = false;
@@ -90,8 +123,9 @@ function renderPage() {
         const count = marks.filter((mark) => mark.lesson === position).length;
         const at = readPosition(courseId, position);
         const meta = [count ? `✎ ${count}` : '', !done[position] && at > 3 ? `${tr('vas en', 'at')} ${clock(at)}` : ''].filter(Boolean).join(' · ');
-        return `<li><a href="${lessonUrl(position)}" data-done="${done[position]}" ${position === index ? 'aria-current="step"' : ''}>
-            <span class="pl-check" aria-hidden="true">${done[position] ? '✓' : position + 1}</span>
+        const locked = !lessonOpen(position);
+        return `<li><a href="${lessonUrl(position)}" data-done="${done[position]}" data-locked="${locked}" ${position === index ? 'aria-current="step"' : ''}>
+            <span class="pl-check" aria-hidden="true">${locked ? '🔒' : done[position] ? '✓' : position + 1}</span>${locked ? `<span class="sr-only">${tr('Bloqueada:', 'Locked:')} </span>` : ''}
             <span class="pl-lesson-name">${done[position] ? `<span class="sr-only">${tr('Completada:', 'Completed:')} </span>` : ''}${esc(lessonTitle)}${meta ? `<small>${meta}</small>` : ''}</span>
             <small class="pl-lesson-time" data-lesson-time="${position}">—</small></a></li>`;
     }).join('');
@@ -384,6 +418,16 @@ function renderEnded() {
     const node = $('ended');
     const isLast = index === total - 1;
     const added = setComplete(true);
+    if (!owned && !isLast && !lessonOpen(index + 1)) {
+        node.hidden = false;
+        node.innerHTML = `<p class="pl-ended-kicker">✓ ${tr('Terminaste la vista previa', 'You finished the preview')}</p>
+            <h2>${tr('Desbloquea el curso completo', 'Unlock the full course')}</h2>
+            <p class="pl-countdown">${total - previewLessons()} ${tr('clases más te esperan', 'more lessons are waiting')}</p>
+            <div class="pl-ended-actions">${course.price === null ? '' : `<a class="pl-action is-primary" href="${lessonUrl(index + 1)}">🔒 ${tr('Desbloquear', 'Unlock')} · ${price(course.price)}</a>`}
+            <button class="pl-action" type="button" data-replay>${tr('Volver a ver', 'Watch again')}</button></div>`;
+        node.querySelector('a, button')?.focus();
+        return;
+    }
     node.hidden = false;
     if (isLast) {
         node.innerHTML = `<p class="pl-ended-kicker">✓ ${tr('Terminaste el curso', 'You finished the course')}</p>
@@ -505,8 +549,10 @@ for (const id of ['lesson-prev', 'lesson-next']) $(id).addEventListener('click',
 // Otras pestañas (por ejemplo, el campus) pueden cambiar el progreso o las marcas.
 addEventListener('storage', ({ key }) => { if ([progressKey, 'solara-demo-marks'].includes(key)) renderPage(); });
 
-if (!course || !owned) {
+if (!course) {
     renderMissing();
+} else if (!lessonOpen(index)) {
+    onLanguage(() => { renderPage(); renderLocked(); });
 } else {
     wireVideo();
     onLanguage(() => { renderPage(); renderSettings(); syncPlay(); syncVolume(); syncFull(); if (!$('center').hidden && video.paused) renderCenter(); });

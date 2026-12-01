@@ -219,3 +219,16 @@
 @media (prefers-reduced-motion: reduce) {
     .player-page *, .player-page *::before, .player-page *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }
+
+/* Clase bloqueada en el reproductor */
+.pl-center.is-locked { background: rgb(15 22 20 / .82); }
+.pl-lock { display: grid; justify-items: center; gap: 10px; max-width: 30rem; padding: 24px; text-align: center; }
+.pl-lock-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: rgb(217 238 146 / .14); font-size: 1.8rem; }
+.pl-lock h2 { margin: 0; color: var(--p-text); font: 400 clamp(1.3rem, 2.4vw, 1.9rem) var(--font-heading); }
+.pl-lock p { margin: 0; color: var(--p-muted); }
+.pl-lock-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
+.pl-lock-note { font-size: .8rem; }
+.pl-lessons a[data-locked="true"] .pl-lesson-name { opacity: .65; }
+.pl-lessons a[data-locked="true"] .pl-check { border-style: dashed; font-size: .75rem; }
+.is-locked #lesson-complete { opacity: .4; pointer-events: none; }
+@media (max-width: 720px) { .pl-lock { padding: 12px; } .pl-lock p:not(.pl-lock-note) { font-size: .88rem; } .pl-lock-icon { width: 44px; height: 44px; font-size: 1.2rem; } }

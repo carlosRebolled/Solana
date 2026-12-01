@@ -1,4 +1,4 @@
-// Genera las páginas estáticas para buscadores: una por curso, escuela y ruta, en español e inglés,
+// Genera las páginas estáticas para buscadores: una por curso, en español e inglés,
 // con título, descripción, canónica, hreflang, Open Graph y datos estructurados; además sitemap.xml.
 // Uso: npm run seo:build   (vuelve a ejecutarlo después de cambiar site/data.js)
 //
@@ -38,36 +38,11 @@ function coursePage(course) {
             ...(course.audience ? { audience: { '@type': 'Audience', audienceType: pick(course.audience, lang) } } : {}),
             ...(course.level ? { educationalLevel: lang === 'en' ? (course.level === 'Inicial' ? 'Beginner' : 'Intermediate') : course.level } : {}),
             ...(school ? { about: pick(school.title, lang) } : {})
-        }, breadcrumbs(lang, [[lang === 'en' ? 'Courses' : 'Cursos', `${siteUrl}/catalogo`], ...(school ? [[pick(school.title, lang), pageUrl('school', school.id, lang)]] : []), [title, pageUrl('course', course.id, lang)]])];
+        }, breadcrumbs(lang, [[lang === 'en' ? 'Courses' : 'Cursos', `${siteUrl}/catalogo`], ...(school ? [[pick(school.title, lang), `${siteUrl}/catalogo?escuela=${school.id}`]] : []), [title, pageUrl('course', course.id, lang)]])];
         return { template: `/curso.html?curso=${course.id}`, kind: 'course', id: course.id, dataset: { course: course.id }, title: `${title} | ${label} | Solara Field School`, description, image: course.image, jsonLd };
     };
 }
 
-function schoolPage(school) {
-    return (lang) => {
-        const title = pick(school.title, lang);
-        const count = coursesForSchool(school).length;
-        const description = clip(`${pick(school.description, lang)} ${lang === 'en' ? `${count} courses and learning paths.` : `${count} cursos y rutas de aprendizaje.`}`);
-        const jsonLd = [{
-            '@context': 'https://schema.org', '@type': 'ItemList', name: title, url: pageUrl('school', school.id, lang),
-            itemListElement: coursesForSchool(school).map((course, index) => ({ '@type': 'ListItem', position: index + 1, url: pageUrl('course', course.id, lang), name: courseTitle(course, lang) }))
-        }, breadcrumbs(lang, [[lang === 'en' ? 'Schools' : 'Escuelas', `${siteUrl}/escuelas`], [title, pageUrl('school', school.id, lang)]])];
-        return { template: `/escuelas.html?area=${school.id}`, kind: 'school', id: school.id, dataset: { school: school.id }, title: `${lang === 'en' ? 'School of' : 'Escuela de'} ${title} | Solara Field School`, description, image: school.image, jsonLd };
-    };
-}
-
-function pathPage(path) {
-    return (lang) => {
-        const title = pick(path.title, lang);
-        const list = path.courses.map(findCourse);
-        const description = clip(`${pick(path.description, lang)} ${lang === 'en' ? `${list.length} courses in order.` : `${list.length} cursos en orden.`}`);
-        const jsonLd = [{
-            '@context': 'https://schema.org', '@type': 'ItemList', name: title, url: pageUrl('path', path.id, lang), itemListOrder: 'https://schema.org/ItemListOrderAscending',
-            itemListElement: list.map((course, index) => ({ '@type': 'ListItem', position: index + 1, url: pageUrl('course', course.id, lang), name: courseTitle(course, lang) }))
-        }, breadcrumbs(lang, [[lang === 'en' ? 'Learning paths' : 'Rutas', `${siteUrl}/ruta`], [title, pageUrl('path', path.id, lang)]])];
-        return { template: `/ruta.html?ruta=${path.id}`, kind: 'path', id: path.id, dataset: { path: path.id }, title: `${title} | ${lang === 'en' ? 'Learning path' : 'Ruta de aprendizaje'} | Solara Field School`, description, image: list[0].image, jsonLd };
-    };
-}
 
 function breadcrumbs(lang, items) {
     return {
@@ -144,7 +119,7 @@ try {
     for (const file of await readdir(root)) {
         if (/^(curso|course|escuela|school|ruta|path)-[a-z0-9-]+\.html$/.test(file)) await unlink(resolve(root, file));
     }
-    const pages = [...courses.map(coursePage), ...schools.map(schoolPage), ...paths.map(pathPage)];
+    const pages = courses.map(coursePage);
     const written = [];
     for (const build of pages) {
         for (const lang of ['es', 'en']) {
@@ -155,7 +130,7 @@ try {
         }
     }
     // sitemap.xml con las páginas principales y todas las generadas, con sus alternativas de idioma.
-    const main = ['', 'catalogo', 'escuelas', 'ruta', 'precios', 'programas', 'publico', 'nosotros', 'contacto', 'blog'];
+    const main = ['', 'catalogo', 'programas', 'publico', 'blog'];
     const today = new Date().toISOString().slice(0, 10);
     const entry = (loc, alternates = []) => `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${today}</lastmod>\n${alternates.map(([lang, href]) => `    <xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`).join('\n')}${alternates.length ? '\n' : ''}  </url>`;
     const generated = written.map(({ page, lang }) => entry(pageUrl(page.kind, page.id, lang), [['es', pageUrl(page.kind, page.id, 'es')], ['en', pageUrl(page.kind, page.id, 'en')]]));

@@ -116,3 +116,7 @@ input, select, textarea { color-scheme: dark; }
     .footer-contact { flex-direction: column; align-items: flex-start; }
     .footer-write { margin-left: 0; }
 }
+
+.footer-link-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: .875rem; text-align: left; cursor: pointer; }
+.footer-link-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+.footer-link-btn:focus-visible { outline: 3px solid #D9EE92; outline-offset: 3px; }

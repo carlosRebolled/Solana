@@ -3,6 +3,7 @@
 import { courses, findCourse, findPath, pathsForCourse, schools, waves } from './data.js';
 import { $, t, tr, esc, params, courseText, lessonVideo, videoDuration, formatDuration, fillDurations, icons, onLanguage, setTitle, readProgress, link, price, levelText, courseCardUI, ring } from './ui.js';
 import { teacherCards } from './edu.js';
+import { isLessonUnlocked } from './entitlements.js';
 
 const course = findCourse(document.body.dataset.course ?? params.get('curso'));
 
@@ -33,8 +34,9 @@ function renderSyllabus() {
             <ol>${module.lessons.map(([title, summary], index) => {
                 number += 1;
                 const isDone = progress.has(`${course.id}:${index}`);
-                return `<li class="lesson-row" data-locked="${!course.sample}" data-done="${isDone}">
-                    <span class="check-mark" aria-hidden="true">${isDone ? '✓' : String(number).padStart(2, '0')}</span>
+                const paywall = course.sample && !isLessonUnlocked(course, index);
+                return `<li class="lesson-row" data-locked="${!course.sample || paywall}" data-done="${isDone}">
+                    <span class="check-mark" aria-hidden="true">${paywall ? '🔒' : isDone ? '✓' : String(number).padStart(2, '0')}</span>${paywall ? `<span class="sr-only">${tr('Bloqueada hasta pagar el curso:', 'Locked until you pay for the course:')} </span>` : ''}
                     <span class="lesson-text">${course.sample
                         ? `<a class="title" href="#lecciones" data-open-lesson="${index}">${esc(title)}${isDone ? ` <span class="sr-only">(${tr('completada', 'completed')})</span>` : ''}</a>`
                         : `<span class="title">${esc(title)}</span>`}
@@ -71,7 +73,7 @@ function renderProgressCard() {
         </div>
         <div class="cpc-actions">
             <a class="btn btn-primary btn-small" href="#lecciones" data-open-lesson="${next === -1 ? 0 : next}">${next === -1 ? tr('Repasar', 'Review') : done ? tr('Continuar', 'Continue') : tr('Empezar', 'Start')}</a>
-            <a class="link-arrow" href="./mi-cuenta.html#progreso/${course.id}">${tr('Hoja de progreso', 'Progress sheet')}</a>
+            <a class="link-arrow" href="./campus.html#progreso">${tr('Hoja de progreso', 'Progress sheet')}</a>
         </div>
         <p class="cpc-note">${tr('Se guarda en este navegador.', 'Saved in this browser.')}</p>`;
 }
@@ -82,8 +84,8 @@ function renderHero() {
     const { title } = courseText(course);
     setTitle(title);
     $('course-breadcrumbs').innerHTML = `<li><a href="./catalogo.html">${tr('Cursos', 'Courses')}</a></li>
-        ${school ? `<li><a href="${link('school', school.id)}">${esc(t(school.title))}</a></li>` : ''}
-        ${path ? `<li><a href="${link('path', path.id)}">${esc(t(path.title))}</a></li>` : ''}`;
+        ${school ? `<li><a href="${`./catalogo.html?escuela=${school.id}`}">${esc(t(school.title))}</a></li>` : ''}
+        ${path ? `<li><a href="${`./catalogo.html?ruta=${path.id}`}">${esc(t(path.title))}</a></li>` : ''}`;
     $('course-status').textContent = course.sample ? tr('Curso con clases de muestra', 'Course with sample lessons') : `${tr('Curso', 'Course')} ${String(course.number).padStart(2, '0')} · ${t(waves[course.wave])} · ${tr('en preparación', 'in preparation')}`;
     $('course-audience').hidden = !course.audience;
     $('course-audience').textContent = course.audience ? `${tr('Dirigido a', 'For')}: ${t(course.audience)}` : '';
@@ -261,7 +263,7 @@ function renderFit() {
     const items = [
         [tr('Dirigido a', 'Who it’s for'), course.audience ? t(course.audience) : tr('Personas que quieren llevar el aprendizaje al aire libre: estudiantes, familias, docentes y líderes de grupos.', 'People who want to take learning outdoors: students, families, teachers and group leaders.')],
         [tr('Nivel', 'Level'), course.level ? `${levelText(course.level)}. ${tr('No necesitas experiencia previa en el tema.', 'No previous experience in the topic is needed.')}` : tr('Por definir. Indicaremos el nivel y los conocimientos previos al publicar el curso.', 'To be defined. We will state the level and prerequisites when the course is published.')],
-        [tr('Área', 'Area'), school ? `<a href="${link('school', school.id)}">${esc(t(school.title))}</a>` : '—'],
+        [tr('Área', 'Area'), school ? `<a href="${`./catalogo.html?escuela=${school.id}`}">${esc(t(school.title))}</a>` : '—'],
         [tr('Alcance', 'Scope'), tr('Curso en línea introductorio. No sustituye una acreditación profesional ni la práctica supervisada en el campo.', 'Introductory online course. It does not replace professional accreditation or supervised field practice.')]
     ];
     $('course-fit').innerHTML = items.map(([label, text]) => `<article class="fit-card"><h3>${label}</h3><p>${label === tr('Área', 'Area') ? text : esc(text)}</p></article>`).join('');

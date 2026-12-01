@@ -288,7 +288,7 @@ export const promotion = {
     price: null,
     previousPrice: null,
     endsAt: null,
-    href: './precios.html'
+    href: './catalogo.html'
 };
 
 // Planes de Solara. `price: null` se muestra como «Por confirmar». Precios en USD de muestra.
@@ -314,7 +314,7 @@ export const plans = {
         {
             id: 'grupo', name: ['Capacitación institucional', 'Institutional training'], period: ['Por participante', 'Per participant'],
             seats: ['De 5 a 40 estudiantes', '5 to 40 students'], price: null, group: { min: 5, max: 40, step: 1, start: 10 }, highlight: true,
-            cta: ['Consultar disponibilidad', 'Ask about availability'], href: './contacto.html',
+            cta: ['Consultar disponibilidad', 'Ask about availability'], href: './#escribenos',
             features: { samples: true, syllabus: true, progress: true, full: true, group: true, guide: false }
         }
     ],
@@ -342,8 +342,9 @@ export const demoAccount = {
         { order: 'DEMO-0001', course: 'campo', date: '2026-11-04', amount: 29, method: 'PayPal', status: 'paid' },
         { order: 'DEMO-0002', course: 'biodiversidad', date: '2026-11-12', amount: 39, method: 'PayPal', status: 'paid' }
     ],
-    // Cursos con acceso gratuito a sus clases de muestra (sin compra).
-    freeAccess: ['sendero'],
+    // Cursos con acceso gratuito (sin compra). Vacío: «Lectura del paisaje» queda bloqueado para
+    // poder probar el desbloqueo con un pago de demostración.
+    freeAccess: [],
     // Cursos del catálogo que la persona guardó para cuando estén disponibles.
     wishlist: ['gestion-riesgos', 'forest-school']
 };
@@ -389,38 +390,36 @@ export const contactInfo = {
 // propio almacenamiento o correo). No pongas aquí claves ni contraseñas.
 export const feedback = { endpoint: null };
 
+// Acceso a las clases: sin pago solo se ven las primeras `freePreviewLessons` clases de cada curso
+// (vista previa). Con 0 todas quedan bloqueadas hasta pagar. Ver entitlements.js.
+export const access = { freePreviewLessons: 1 };
+
 export const payments = {
     paypal: { enabled: false, clientId: null, currency: 'USD' }
 };
 
 export const footerColumns = [
     {
-        title: ['Escuelas', 'Schools'], wide: true,
-        links: schools.map((school) => [school.title, `./escuela-${school.id}.html`])
+        title: ['Aprender', 'Learn'],
+        links: [
+            [['Catálogo de cursos', 'Course catalog'], './catalogo.html'],
+            [['Campus virtual', 'Virtual campus'], './campus.html']
+        ]
     },
     {
         title: ['Solara', 'Solara'],
         links: [
             [['Programas', 'Programs'], './programas.html'],
-            [['Público', 'Who it’s for'], './publico.html'],
-            [['Sobre nosotros', 'About us'], './nosotros.html'],
             [['Becas', 'Scholarships'], './programas.html#becas'],
+            [['Público', 'Who it’s for'], './publico.html'],
             [['Blog', 'Blog'], './blog.html']
         ]
     },
     {
-        title: ['Aprender', 'Learn'],
+        title: ['Ayuda', 'Help'],
         links: [
-            [['Catálogo de cursos', 'Course catalog'], './catalogo.html'],
-            [['Rutas de aprendizaje', 'Learning paths'], './ruta.html'],
-            [['Precios de muestra', 'Sample prices'], './precios.html']
-        ]
-    },
-    {
-        title: ['Soporte', 'Support'],
-        links: [
-            [['Preguntas frecuentes', 'FAQ'], './contacto.html#preguntas'],
-            [['Contacto', 'Contact'], './contacto.html']
+            [['Escríbenos', 'Write to us'], 'help:'],
+            [['Mi campus', 'My campus'], './campus.html#inicio']
         ]
     }
 ];
