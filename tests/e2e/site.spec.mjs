@@ -396,11 +396,12 @@ test('campus: al iniciar sesión se abre el campus con su propia navegación y e
     await expect(page.locator('header.top')).toHaveCount(0);
     await expect(page.locator('#campus-nav a[data-view="inicio"]')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('.campus-stats dd').first()).toHaveText('1/6');
-    await expect(page.locator('.campus-resume a.btn-primary')).toHaveAttribute('href', '#curso/campo/2');
+    await expect(page.locator('.campus-resume a.btn-primary')).toHaveAttribute('href', './clase.html?curso=campo&clase=2');
+    await expect(page.locator('.campus-resume a.btn-primary')).toHaveAttribute('target', '_blank');
     await expect(page.locator('#stat-watched')).toHaveText(/^\d+:\d{2}$/);
 
-    // Espacio de clase: reproductor, completar, siguiente y temario lateral.
-    await page.locator('.campus-resume a.btn-primary').click();
+    // Espacio de clase dentro del campus: reproductor, completar, siguiente y temario lateral.
+    await page.goto('/campus.html#curso/campo/2');
     await expect(page.locator('#view-title')).toHaveText('Tu cuaderno de campo');
     await expect(page.locator('#ws-player')).toHaveAttribute('src', './media/campo-2.mp4');
     await expect(page.locator('.ws-lessons a[aria-current="step"]')).toContainText('Tu cuaderno de campo');
@@ -718,4 +719,109 @@ test('menú y pie: sin Escuelas, Precios ni Contacto arriba, y datos de contacto
     }
     await page.locator('.footer-contact [data-open-help]').click();
     await expect(page.locator('.help-panel')).toBeVisible();
+});
+
+test('clase: «Empezar» abre el reproductor en una pestaña nueva con controles, marcas, ajustes y fin de clase', async ({ page, context }) => {
+    await page.goto('/login.html');
+    await page.locator('#demo-login').click();
+    await expect(page).toHaveURL(/campus.html/);
+    await page.goto('/campus.html#cursos');
+    const card = page.locator('#campus-course-grid .campus-card[data-title="Observación de biodiversidad"]');
+    const [tab] = await Promise.all([context.waitForEvent('page'), card.locator('h3 a').click()]);
+    await tab.waitForLoadState();
+    await expect(tab).toHaveURL(/clase\.html\?curso=biodiversidad&clase=1$/);
+    await expect(tab.locator('#lesson-title')).toHaveText('Mirar a distintas escalas');
+    await expect(tab.locator('#video')).toHaveAttribute('src', './media/biodiversidad-1.mp4');
+    await expect(tab.locator('#outline a')).toHaveCount(2);
+    await expect(tab.locator('#outline a[aria-current="step"]')).toContainText('Mirar a distintas escalas');
+    await tab.locator('#video').evaluate((video) => new Promise((resolve) => (video.readyState ? resolve() : video.addEventListener('loadedmetadata', resolve, { once: true }))));
+    await expect(tab.locator('#time-total')).toHaveText(/^\d+:\d{2}$/);
+    // Controles: silenciar, ajustes de velocidad y modo cine.
+    await tab.locator('#btn-mute').click();
+    expect(await tab.locator('#video').evaluate((video) => video.muted)).toBe(true);
+    await tab.locator('#btn-settings').click();
+    await expect(tab.locator('#settings')).toBeVisible();
+    await tab.locator('#settings [data-speed="1.5"]').click();
+    expect(await tab.locator('#video').evaluate((video) => video.playbackRate)).toBe(1.5);
+    await tab.keyboard.press('Escape');
+    await expect(tab.locator('#settings')).toBeHidden();
+    await tab.locator('#btn-theater').click();
+    await expect(tab.locator('body')).toHaveClass(/is-theater/);
+    await tab.locator('#btn-theater').click();
+    // Marca con tiempo (tecla B) y su punto en la barra.
+    await tab.locator('#video-stage').focus();
+    await tab.keyboard.press('b');
+    await expect(tab.locator('#mark-text')).toBeFocused();
+    await tab.locator('#mark-text').fill('Comparar el suelo con el dosel');
+    await tab.keyboard.press('Enter');
+    await expect(tab.locator('#mark-list li')).toHaveCount(1);
+    await expect(tab.locator('#notes-count')).toHaveText('1');
+    await expect(tab.locator('#mark-dots span')).toHaveCount(1);
+    // Al terminar el video: clase completada y la siguiente lista (con cuenta regresiva que se puede cancelar).
+    await tab.locator('#video').evaluate((video) => { video.currentTime = Math.max(video.duration - 0.2, 0); return video.play(); });
+    await expect(tab.locator('#ended')).toBeVisible({ timeout: 10000 });
+    await expect(tab.locator('#ended')).toContainText('Clase completada');
+    await expect(tab.locator('#ended a.pl-action')).toHaveAttribute('href', './clase.html?curso=biodiversidad&clase=2');
+    await tab.locator('#ended [data-cancel]').click();
+    await expect(tab.locator('#lesson-complete')).toHaveAttribute('aria-pressed', 'true');
+    await expect(tab.locator('#outline a[data-done="true"]')).toHaveCount(1);
+    // Al volver, «Reanudar» ofrece seguir desde el minuto guardado en otra clase.
+    await tab.goto('/clase.html?curso=biodiversidad&clase=2');
+    await tab.locator('#video').evaluate((video) => new Promise((resolve) => (video.readyState ? resolve() : video.addEventListener('loadedmetadata', resolve, { once: true }))));
+    await tab.locator('#video').evaluate((video) => { video.muted = true; video.currentTime = 5; return video.play().then(() => video.pause()); });
+    await tab.reload();
+    await expect(tab.locator('.pl-resume')).toContainText('Reanudar');
+    await tab.goto('/clase.html?curso=gestion-riesgos&clase=1');
+    await expect(tab.locator('#missing')).toContainText('no está en tu cuenta');
+});
+
+test('clase: en móvil el reproductor no desborda y los controles principales se ven', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/login.html');
+    await page.locator('#demo-login').click();
+    await expect(page).toHaveURL(/campus.html/);
+    await page.goto('/clase.html?curso=campo&clase=1');
+    await expect(page.locator('#btn-play')).toBeVisible();
+    await expect(page.locator('#btn-full')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test('campus: catálogo y pagos dentro del campus, sin enlaces que regresen al sitio público', async ({ page, context }) => {
+    await page.goto('/login.html');
+    await page.locator('#demo-login').click();
+    await expect(page).toHaveURL(/campus.html/);
+    // El menú lateral está organizado por secciones y ningún enlace sale del campus.
+    await expect(page.locator('.campus-nav-label')).toHaveText(['Aprendizaje', 'Recursos', 'Cuenta']);
+    const external = await page.$$eval('#campus-side a, #campus-main a', (links) => links.map((link) => link.getAttribute('href')).filter((href) => href && !href.startsWith('#') && !href.startsWith('./clase.html')));
+    expect(external).toEqual([]);
+    await expect(page.locator('#campus-crumbs')).toContainText('Inicio');
+    // Catálogo académico con filtros.
+    await page.locator('#campus-nav a[data-view="catalogo"]').click();
+    await expect(page.locator('#view-title')).toHaveText('Catálogo académico');
+    await expect(page.locator('#cat-grid .cat-card')).toHaveCount(23);
+    await page.locator('#cat-available').check();
+    await expect(page.locator('#cat-grid .cat-card')).toHaveCount(3);
+    await page.locator('#cat-available').uncheck();
+    await page.fill('#cat-q', 'riesgos outdoor');
+    await expect(page.locator('#cat-grid .cat-card')).toHaveCount(1);
+    await page.locator('#cat-grid .cat-card h3 a').click();
+    await expect(page).toHaveURL(/#catalogo\/gestion-riesgos$/);
+    await expect(page.locator('.cat-syllabus li')).toHaveCount(5);
+    await expect(page.locator('.cat-actions')).toContainText('Próximamente');
+    // Un curso propio lleva al reproductor en otra pestaña.
+    await page.goto('/campus.html#catalogo/campo');
+    await expect(page.locator('.cat-actions a[target="_blank"]')).toHaveAttribute('href', './clase.html?curso=campo&clase=1');
+    // Pagos y facturación con recibo.
+    await page.locator('#campus-nav a[data-view="pagos"]').click();
+    await expect(page.locator('#view-title')).toHaveText('Pagos y facturación');
+    await expect(page.locator('.pay-table tbody tr')).toHaveCount(2);
+    await page.locator('[data-receipt="DEMO-0001"]').click();
+    await expect(page.locator('#certificate-dialog')).toBeVisible();
+    await expect(page.locator('#certificate-dialog-title')).toHaveText('Recibo de pago');
+    await expect(page.locator('.receipt')).toContainText('DEMOSTRACIÓN');
+    await page.keyboard.press('Escape');
+    // Matrícula pendiente: el pago se abre en otra pestaña y el campus sigue abierto.
+    await page.evaluate(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['sendero', 'gestion-riesgos'])));
+    await page.reload();
+    await expect(page.locator('.pay-pending')).toHaveCount(0);
 });

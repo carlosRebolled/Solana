@@ -19,23 +19,25 @@
     <div class="campus-shell">
         <!-- Barra lateral del campus: navegación propia, distinta del sitio público. -->
         <aside class="campus-side" id="campus-side" aria-label="Campus">
-            <a class="campus-brand" href="#inicio"><span class="brand-mark" aria-hidden="true">✳</span><span>Solara<small>CAMPUS</small></span></a>
+            <a class="campus-brand" href="#inicio"><span class="brand-mark" aria-hidden="true">✳</span><span>Solara<small data-en="VIRTUAL CAMPUS">CAMPUS VIRTUAL</small></span></a>
             <nav class="campus-nav" aria-label="Campus" id="campus-nav">
+                <p class="campus-nav-label" data-en="Learning">Aprendizaje</p>
                 <a href="#inicio" data-view="inicio"><span class="campus-icon" aria-hidden="true">⌂</span><span data-en="Home">Inicio</span></a>
                 <a href="#cursos" data-view="cursos"><span class="campus-icon" aria-hidden="true">▤</span><span data-en="My courses">Mis cursos</span></a>
                 <a href="#progreso" data-view="progreso"><span class="campus-icon" aria-hidden="true">▦</span><span data-en="My progress">Mi progreso</span></a>
                 <a href="#certificados" data-view="certificados"><span class="campus-icon" aria-hidden="true">◎</span><span data-en="Certificates">Certificados</span></a>
+                <p class="campus-nav-label" data-en="Resources">Recursos</p>
+                <a href="#catalogo" data-view="catalogo"><span class="campus-icon" aria-hidden="true">▣</span><span data-en="Course catalog">Catálogo académico</span></a>
                 <a href="#notas" data-view="notas"><span class="campus-icon" aria-hidden="true">✎</span><span data-en="My notes">Mis notas</span></a>
+                <p class="campus-nav-label" data-en="Account">Cuenta</p>
                 <a href="#perfil" data-view="perfil"><span class="campus-icon" aria-hidden="true">☺</span><span data-en="My profile">Mi perfil</span></a>
+                <a href="#pagos" data-view="pagos"><span class="campus-icon" aria-hidden="true">$</span><span data-en="Payments and billing">Pagos y facturación</span></a>
             </nav>
             <div class="campus-side-courses">
                 <p class="campus-side-label" data-en="Keep learning">Sigue aprendiendo</p>
                 <ul id="campus-side-courses"></ul>
             </div>
             <div class="campus-side-foot">
-                <a href="./mi-cuenta.html" data-en="Account and payments">Cuenta y pagos</a>
-                <a href="./catalogo.html" data-en="Browse the catalog">Explorar el catálogo</a>
-                <a href="./" data-en="Back to the website">Volver al sitio</a>
                 <div class="campus-side-row">
                     <label class="sr-only" for="language" data-en="Language">Idioma</label>
                     <select id="language"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select>
@@ -48,6 +50,7 @@
         <div class="campus-body">
             <header class="campus-top">
                 <button class="campus-menu-btn" id="campus-menu" type="button" aria-controls="campus-side" aria-expanded="false" data-en="Menu">Menú</button>
+                <p class="campus-crumbs" id="campus-crumbs"></p>
                 <form class="campus-search" id="campus-search" role="search">
                     <label class="sr-only" for="campus-q" data-en="Search my lessons">Buscar en mis clases</label>
                     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>

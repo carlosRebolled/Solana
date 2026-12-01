@@ -2,8 +2,8 @@
 // navegación (barra lateral) y un espacio de clase para ver los cursos, separado del sitio público.
 // DEMOSTRACIÓN: la cuenta y sus cursos vienen de `demoAccount` (data.js). El progreso, las notas, la
 // actividad, las metas y los logros son los reales de este navegador (localStorage); ver campus-activity.js.
-import { demoAccount, findCourse, pathsForCourse } from './data.js';
-import { $, t, tr, lang, esc, courseText, levelText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, endSession, link, ring, teacherName } from './ui.js';
+import { demoAccount, findCourse, pathsForCourse, courses, schools } from './data.js';
+import { $, t, tr, lang, esc, courseText, levelText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, endSession, ring, teacherName, price } from './ui.js';
 import {
     keys, store, readActivity, addWatchSeconds, recordLesson, streaks, week, heatmap, readGoal, saveGoal,
     readPosition, savePosition, readMarks, addMark, removeMark, readSaved, toggleSaved, readPrefs, savePrefs,
@@ -39,6 +39,12 @@ const currentPhoto = () => pendingPhoto ?? readProfile().photo;
 const demoBadge = () => `<span class="demo-badge">${tr('Demostración', 'Demo')}</span>`;
 const statusLabel = (status) => ({ new: tr('Sin empezar', 'Not started'), active: tr('En curso', 'In progress'), done: tr('Completado', 'Completed') })[status];
 const actionLabel = (status) => (status === 'done' ? tr('Repasar', 'Review') : status === 'new' ? tr('Empezar', 'Start') : tr('Continuar', 'Continue'));
+// Página del reproductor (se abre en una pestaña nueva desde «Empezar» o «Continuar»).
+// Catálogo y pagos dentro del campus (ya no se sale al sitio público).
+const catalogHref = (id) => (id ? `#catalogo/${encodeURIComponent(id)}` : '#catalogo');
+const cartKey = 'solara-demo-cart';
+const playerHref = (id, index) => `./clase.html?curso=${encodeURIComponent(id)}&clase=${Math.max(index, 0) + 1}`;
+const newTab = 'target="_blank" rel="noopener"';
 const lessonHref = (id, index, time) => `#curso/${id}/${index + 1}${time ? `/${Math.floor(time)}` : ''}`;
 const typing = (target) => target.closest('input, textarea, select, [contenteditable="true"]');
 const normalize = (value) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -101,7 +107,7 @@ async function watchedSeconds(items) {
 
 function readRoute() {
     const [view = 'inicio', id, lesson, time] = decodeURIComponent(location.hash.slice(1)).split('/');
-    const views = ['inicio', 'cursos', 'progreso', 'certificados', 'notas', 'perfil', 'curso'];
+    const views = ['inicio', 'cursos', 'progreso', 'certificados', 'notas', 'perfil', 'catalogo', 'pagos', 'curso'];
     return { view: views.includes(view) ? view : 'inicio', id, lesson: Number(lesson) - 1, time: Number(time) || 0 };
 }
 
@@ -115,10 +121,10 @@ function courseCard(item) {
         <img src="./media/${item.course.image}.jpg" alt="" width="400" height="225" loading="lazy">
         <div class="campus-card-body">
             <p class="campus-card-meta"><span class="status-pill" data-status="${item.status}">${statusLabel(item.status)}</span> ${levelText(item.course.level)}</p>
-            <h3><a href="${lessonHref(item.id, Math.max(item.next, 0))}">${esc(item.text.title)}</a></h3>
+            <h3><a href="${playerHref(item.id, item.next)}" ${newTab}>${esc(item.text.title)}<span class="sr-only"> (${tr('se abre en una pestaña nueva', 'opens in a new tab')})</span></a></h3>
             <p class="muted">${esc(teacherName(item.id))}</p>
             <div class="campus-card-progress"><span class="cpl-bar" aria-hidden="true"><span style="width:${item.percent}%"></span></span><span>${item.completed}/${item.total} · ${item.percent}%</span></div>
-            <a class="btn ${item.status === 'done' ? 'btn-outline' : 'btn-primary'} btn-small" href="${lessonHref(item.id, Math.max(item.next, 0))}" tabindex="-1" aria-hidden="true">${actionLabel(item.status)}</a>
+            <a class="btn ${item.status === 'done' ? 'btn-outline' : 'btn-primary'} btn-small" href="${playerHref(item.id, item.next)}" ${newTab} tabindex="-1" aria-hidden="true">▶ ${actionLabel(item.status)} <span class="campus-newtab" aria-hidden="true">↗</span></a>
         </div>
     </article>`;
 }
@@ -134,9 +140,9 @@ function recoCard({ course, because }) {
         <img src="./media/${course.image}.jpg" alt="" width="320" height="180" loading="lazy">
         <div class="reco-body">
             <p class="reco-why">${tr('Porque estudias', 'Because you study')} <strong>${esc(because.text.title)}</strong></p>
-            <h3><a href="${link('course', course.id)}">${esc(text.title)}</a></h3>
+            <h3><a href="${catalogHref(course.id)}">${esc(text.title)}</a></h3>
             <p class="muted">${count(course.lessons.length, 'clase', 'clases', 'lesson', 'lessons')} · ${course.price === null ? tr('Próximamente', 'Coming soon') : levelText(course.level)}</p>
-            <div class="reco-actions">${saveButton(course.id)}<a class="link-arrow" href="${link('course', course.id)}">${tr('Ver curso', 'View course')}</a></div>
+            <div class="reco-actions">${saveButton(course.id)}<a class="link-arrow" href="${catalogHref(course.id)}">${tr('Ver curso', 'View course')}</a></div>
         </div>
     </article>`;
 }
@@ -147,7 +153,7 @@ function logText(event) {
     const text = courseText(course);
     if (event.type === 'lesson') return { icon: '✓', html: `${tr('Completaste', 'You completed')} <a href="${lessonHref(course.id, event.lesson)}">${esc(text.lessons[event.lesson]?.[0] ?? '')}</a> <small>${esc(text.title)}</small>` };
     if (event.type === 'mark') return { icon: '✎', html: `${tr('Guardaste una marca en', 'You saved a mark in')} <a href="${lessonHref(course.id, event.lesson)}">${esc(text.lessons[event.lesson]?.[0] ?? '')}</a>` };
-    if (event.type === 'saved') return { icon: '+', html: `${tr('Guardaste', 'You saved')} <a href="${link('course', course.id)}">${esc(text.title)}</a> ${tr('para más adelante', 'for later')}` };
+    if (event.type === 'saved') return { icon: '+', html: `${tr('Guardaste', 'You saved')} <a href="${catalogHref(course.id)}">${esc(text.title)}</a> ${tr('para más adelante', 'for later')}` };
     return null;
 }
 
@@ -227,7 +233,7 @@ function homeView(items) {
                 <p class="campus-resume-lesson"><span class="check-mark" aria-hidden="true">${resume.lesson + 1}</span>${tr('Clase', 'Lesson')} ${resume.lesson + 1}: ${esc(resume.item.text.lessons[resume.lesson][0])}</p>
                 ${readPosition(resume.item.id, resume.lesson) > 3 ? `<p class="muted campus-resume-at">${tr('Quedaste en el minuto', 'You stopped at')} ${clock(readPosition(resume.item.id, resume.lesson))}</p>` : ''}
                 <div class="campus-card-progress"><span class="cpl-bar" aria-hidden="true"><span style="width:${resume.item.percent}%"></span></span><span>${resume.item.completed}/${resume.item.total} ${tr('clases', 'lessons')}</span></div>
-                <a class="btn btn-primary" href="${lessonHref(resume.item.id, resume.lesson)}">▶ ${resume.item.status === 'new' ? tr('Empezar la clase', 'Start the lesson') : tr('Continuar la clase', 'Continue the lesson')}</a>
+                <a class="btn btn-primary" href="${playerHref(resume.item.id, resume.lesson)}" ${newTab}>▶ ${resume.item.status === 'new' ? tr('Empezar la clase', 'Start the lesson') : tr('Continuar la clase', 'Continue the lesson')}<span class="sr-only"> (${tr('se abre en una pestaña nueva', 'opens in a new tab')})</span></a>
             </div>
         </article>` : `<p class="campus-empty">${tr('Completaste todas tus clases. Puedes descargar tus certificados.', 'You completed every lesson. You can get your certificates.')} <a href="#certificados">${tr('Ver certificados', 'View certificates')}</a></p>`}
         <dl class="campus-stats">
@@ -236,10 +242,17 @@ function homeView(items) {
             <div><dt>${tr('Video de clases completadas', 'Video of completed lessons')}</dt><dd id="stat-watched">—</dd></div>
             <div><dt>${tr('Certificados', 'Certificates')}</dt><dd>${certificates}<small>/${items.length}</small></dd></div>
         </dl>
+        <section class="campus-notices" aria-labelledby="notices-title">
+            <h2 id="notices-title">${tr('Avisos del campus', 'Campus notices')}</h2>
+            <ul>
+                <li><span class="notice-dot" aria-hidden="true"></span><div><strong>${tr('Bienvenida al campus virtual', 'Welcome to the virtual campus')}</strong><p>${tr('Tus cursos, tu progreso, tus pagos y tu certificado están en este mismo lugar.', 'Your courses, progress, payments and certificate are all in this one place.')}</p></div></li>
+                <li><span class="notice-dot is-earth" aria-hidden="true"></span><div><strong>${tr('Modo demostración', 'Demo mode')}</strong><p>${tr('Los pagos no cobran nada y tu avance se guarda solo en este navegador.', 'Payments do not charge anything and your progress is saved only in this browser.')}</p></div></li>
+            </ul>
+        </section>
         ${weekCard()}
         <div class="campus-section-head"><h2>${tr('Tus cursos', 'Your courses')}</h2><a class="link-arrow" href="#cursos">${tr('Ver todos', 'View all')}</a></div>
         <div class="campus-grid">${items.map(courseCard).join('')}</div>
-        ${picks.length ? `<div class="campus-section-head"><div><h2>${tr('Para ti', 'For you')}</h2><p class="muted campus-sub">${tr('Cursos del catálogo con los mismos temas que estás estudiando. Guárdalos para tenerlos a mano.', 'Catalog courses on the topics you are studying. Save them to keep them close.')}</p></div><a class="link-arrow" href="./catalogo.html">${tr('Explorar el catálogo', 'Browse the catalog')}</a></div>
+        ${picks.length ? `<div class="campus-section-head"><div><h2>${tr('Para ti', 'For you')}</h2><p class="muted campus-sub">${tr('Cursos del catálogo con los mismos temas que estás estudiando. Guárdalos para tenerlos a mano.', 'Catalog courses on the topics you are studying. Save them to keep them close.')}</p></div><a class="link-arrow" href="#catalogo">${tr('Explorar el catálogo', 'Browse the catalog')}</a></div>
         <div class="reco-grid">${picks.map(recoCard).join('')}</div>` : ''}
         <div class="campus-two">
             <section aria-labelledby="feed-title"><div class="campus-section-head"><h2 id="feed-title">${tr('Actividad reciente', 'Recent activity')}</h2><a class="link-arrow" href="#progreso">${tr('Mi progreso', 'My progress')}</a></div>${activityList(5)}</section>
@@ -247,7 +260,7 @@ function homeView(items) {
                 <ul class="badge-grid is-compact">${shown.map(badgeTile).join('')}</ul></section>
         </div>
         ${nextSteps.length ? `<div class="campus-section-head"><h2>${tr('Siguiente en tus rutas', 'Next in your paths')}</h2></div>
-        <ul class="campus-next">${nextSteps.map(({ path, course }) => `<li><a href="${link('course', course.id)}">
+        <ul class="campus-next">${nextSteps.map(({ path, course }) => `<li><a href="${catalogHref(course.id)}">
             <img src="./media/${course.image}.jpg" alt="" width="72" height="48"><span><strong>${esc(courseText(course).title)}</strong><small>${esc(t(path.title))}</small></span>
             <span class="status-pill" data-status="new">${course.price === null ? tr('Próximamente', 'Coming soon') : tr('Ver curso', 'View course')}</span></a></li>`).join('')}</ul>` : ''}`;
 }
@@ -268,10 +281,10 @@ function coursesView(items) {
         <p class="campus-empty" id="courses-empty" hidden>${tr('No tienes cursos con este estado.', 'You have no courses with this status.')}</p>
         <div class="campus-section-head"><h2>${tr('Guardados para más adelante', 'Saved for later')}</h2><span class="muted">${saved.length}</span></div>
         ${saved.length ? `<ul class="campus-next" id="saved-list">${saved.map((course) => `<li><div class="campus-next-row">
-            <a href="${link('course', course.id)}"><img src="./media/${course.image}.jpg" alt="" width="72" height="48"><span><strong>${esc(courseText(course).title)}</strong><small>${course.level ? levelText(course.level) : tr('En preparación', 'In preparation')} · ${course.price === null ? tr('Próximamente', 'Coming soon') : tr('Disponible', 'Available')}</small></span></a>
+            <a href="${catalogHref(course.id)}"><img src="./media/${course.image}.jpg" alt="" width="72" height="48"><span><strong>${esc(courseText(course).title)}</strong><small>${course.level ? levelText(course.level) : tr('En preparación', 'In preparation')} · ${course.price === null ? tr('Próximamente', 'Coming soon') : tr('Disponible', 'Available')}</small></span></a>
             <button class="btn btn-outline btn-small" type="button" data-save="${course.id}" aria-pressed="true" aria-label="${tr('Quitar de guardados:', 'Remove from saved:')} ${esc(courseText(course).title)}">${tr('Quitar', 'Remove')}</button></div></li>`).join('')}</ul>`
             : `<p class="campus-quiet">${tr('No tienes cursos guardados.', 'You have no saved courses.')}</p>`}
-        <div class="campus-section-head"><h2>${tr('Para ti', 'For you')}</h2><a class="link-arrow" href="./catalogo.html">${tr('Explorar el catálogo', 'Browse the catalog')}</a></div>
+        <div class="campus-section-head"><h2>${tr('Para ti', 'For you')}</h2><a class="link-arrow" href="#catalogo">${tr('Explorar el catálogo', 'Browse the catalog')}</a></div>
         <div class="reco-grid">${recommendations(items, 6).map(recoCard).join('')}</div>`;
 }
 
@@ -438,7 +451,7 @@ function profileView() {
                 <div><dt>${tr('Miembro desde', 'Member since')}</dt><dd>${day(new Date(`${demoAccount.memberSince}T12:00`))}</dd></div>
                 <div><dt>${tr('Cursos', 'Courses')}</dt><dd>${demoAccount.purchases.length + demoAccount.freeAccess.length}</dd></div>
             </dl>
-            <p class="muted">${tr('Los pagos y recibos están en', 'Payments and receipts are in')} <a href="./mi-cuenta.html#pagos">${tr('Cuenta y pagos', 'Account and payments')}</a>.</p>
+            <p class="muted">${tr('Los pagos y recibos están en', 'Payments and receipts are in')} <a href="#pagos">${tr('Pagos y facturación', 'Account and payments')}</a>.</p>
             <p><button class="link-btn" type="button" id="profile-reset">${tr('Restablecer el perfil de demostración', 'Reset the demo profile')}</button></p>
         </section>`;
 }
@@ -450,7 +463,7 @@ function courseView(items, id, requested) {
         const course = findCourse(id);
         return `<div class="campus-empty is-block"><h1 id="view-title">${course ? esc(courseText(course).title) : tr('Curso no encontrado', 'Course not found')}</h1>
             <p>${course ? tr('Este curso no está en tu cuenta todavía.', 'This course is not in your account yet.') : tr('Revisa el enlace.', 'Check the link.')}</p>
-            <p>${course ? `<a class="btn btn-primary btn-small" href="${link('course', course.id)}">${tr('Ver la ficha del curso', 'View the course page')}</a> ${saveButton(course.id)} ` : ''}<a class="btn btn-outline btn-small" href="#cursos">${tr('Mis cursos', 'My courses')}</a></p></div>`;
+            <p>${course ? `<a class="btn btn-primary btn-small" href="${catalogHref(course.id)}">${tr('Ver en el catálogo', 'View in the catalog')}</a> ${saveButton(course.id)} ` : ''}<a class="btn btn-outline btn-small" href="#cursos">${tr('Mis cursos', 'My courses')}</a></p></div>`;
     }
     const index = requested >= 0 && requested < item.total ? requested : Math.max(item.next, 0);
     const [title, summary] = item.text.lessons[index];
@@ -462,6 +475,7 @@ function courseView(items, id, requested) {
     return `<div class="workspace" data-course="${item.id}" data-lesson="${index}">
         <div class="ws-main">
             <div class="ws-crumbs"><ol class="breadcrumbs"><li><a href="#cursos">${tr('Mis cursos', 'My courses')}</a></li><li>${esc(item.text.title)}</li></ol>
+                <a class="ws-tool" id="ws-open-player" href="${playerHref(item.id, index)}" ${newTab}>▶ ${tr('Abrir en el reproductor', 'Open in the player')} <span aria-hidden="true">↗</span></a>
                 <button class="ws-tool" type="button" id="ws-focus" aria-pressed="${document.body.classList.contains('campus-focus')}" title="${tr('Atajo: F', 'Shortcut: F')}">${tr('Modo enfoque', 'Focus mode')}</button></div>
             <div class="ws-player">
                 <video id="ws-player" controls playsinline preload="metadata" poster="./media/${item.course.image}.jpg" src="${lessonVideo(item.course, index)}" aria-label="${tr('Video de la clase', 'Lesson video')}"></video>
@@ -522,7 +536,7 @@ function courseView(items, id, requested) {
                     <div><dt>${tr('Video total', 'Total video')}</dt><dd id="ws-total">—</dd></div>
                     <div><dt>${tr('Docente', 'Teacher')}</dt><dd>${esc(teacherName(item.id))}</dd></div>
                 </dl>
-                <p><a class="link-arrow" href="${link('course', item.id)}">${tr('Ver la ficha pública del curso', 'View the public course page')}</a></p>
+                <p><a class="link-arrow" href="${catalogHref(item.id)}">${tr('Ver la ficha del curso', 'View the course details')}</a></p>
             </section>
         </div>
         <aside class="ws-outline" aria-labelledby="outline-title">
@@ -543,6 +557,193 @@ function courseView(items, id, requested) {
                 : `<div class="ws-cert"><strong>${tr('Certificado', 'Certificate')}</strong><span>${tr('Se desbloquea al completar', 'Unlocks after')} ${count(item.total - item.completed, 'clase más', 'clases más', 'more lesson', 'more lessons')}</span></div>`}
         </aside>
     </div>`;
+}
+
+// ── Catálogo académico (dentro del campus) ─────────────────────────────────────────────────
+const readCart = () => { try { return JSON.parse(localStorage.getItem(cartKey)) ?? []; } catch { return []; } };
+const schoolOf = (course) => schools.find((school) => school.topic === course.topic);
+let catalogState = { q: '', school: '', level: '', available: false };
+
+function catalogCard(course, items) {
+    const owned = items.find((item) => item.id === course.id);
+    const text = courseText(course);
+    const school = schoolOf(course);
+    const state = owned ? 'owned' : course.price !== null ? 'open' : 'soon';
+    const badge = { owned: tr('En tu cuenta', 'In your account'), open: tr('Matrícula abierta', 'Enrollment open'), soon: tr('Próximamente', 'Coming soon') }[state];
+    return `<article class="cat-card" data-state="${state}" data-title="${esc(text.title)}">
+        <img src="./media/${course.image}.jpg" alt="" width="400" height="225" loading="lazy">
+        <div class="cat-card-body">
+            <p class="cat-school">${esc(school ? t(school.title) : '')}</p>
+            <h3><a href="${catalogHref(course.id)}">${esc(text.title)}</a></h3>
+            <p class="cat-meta">${levelText(course.level)} · ${course.lessons.length} ${course.lessons.length === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}</p>
+            <div class="cat-foot"><span class="cat-badge" data-state="${state}">${badge}</span><strong>${owned ? `${owned.percent}%` : price(course.price)}</strong></div>
+        </div>
+    </article>`;
+}
+
+function catalogList(items) {
+    const query = normalize(catalogState.q.trim());
+    const list = courses.filter((course) => {
+        const text = courseText(course);
+        return (!query || normalize(`${text.title} ${text.description} ${course.title}`).includes(query))
+            && (!catalogState.school || course.topic === catalogState.school)
+            && (!catalogState.level || course.level === catalogState.level)
+            && (!catalogState.available || course.price !== null);
+    });
+    return { list, html: list.length ? list.map((course) => catalogCard(course, items)).join('') : `<p class="campus-empty">${tr('Ningún curso coincide con los filtros.', 'No course matches the filters.')}</p>` };
+}
+
+function catalogView(items, id) {
+    if (id) return courseDetailView(items, id);
+    const { list, html } = catalogList(items);
+    return `<div class="campus-section-head is-first"><div>
+            <p class="eyebrow-tag">${tr('Oferta académica', 'Course offering')}</p>
+            <h1 id="view-title">${tr('Catálogo académico', 'Course catalog')}</h1>
+            <p class="muted campus-sub">${tr('Todos los cursos de Solara. Matricúlate sin salir del campus.', 'Every Solara course. Enroll without leaving the campus.')}</p></div></div>
+        <form class="cat-filters" id="cat-filters" role="search" onsubmit="return false">
+            <label class="cat-field is-wide"><span>${tr('Buscar', 'Search')}</span><input id="cat-q" type="search" value="${esc(catalogState.q)}" placeholder="${tr('Nombre o tema del curso', 'Course name or topic')}" autocomplete="off"></label>
+            <label class="cat-field"><span>${tr('Escuela', 'School')}</span><select id="cat-school"><option value="">${tr('Todas', 'All')}</option>${schools.map((school) => `<option value="${school.topic}" ${catalogState.school === school.topic ? 'selected' : ''}>${esc(t(school.title))}</option>`).join('')}</select></label>
+            <label class="cat-field"><span>${tr('Nivel', 'Level')}</span><select id="cat-level"><option value="">${tr('Todos', 'All')}</option><option value="Inicial" ${catalogState.level === 'Inicial' ? 'selected' : ''}>${tr('Inicial', 'Beginner')}</option><option value="Intermedio" ${catalogState.level === 'Intermedio' ? 'selected' : ''}>${tr('Intermedio', 'Intermediate')}</option></select></label>
+            <label class="cat-check"><input id="cat-available" type="checkbox" ${catalogState.available ? 'checked' : ''}> ${tr('Solo con matrícula abierta', 'Only open for enrollment')}</label>
+        </form>
+        <p class="cat-count" id="cat-count" role="status">${list.length} ${list.length === 1 ? tr('curso', 'course') : tr('cursos', 'courses')}</p>
+        <div class="cat-grid" id="cat-grid">${html}</div>`;
+}
+
+function courseDetailView(items, id) {
+    const course = findCourse(id);
+    if (!course) return `<div class="campus-empty is-block"><h1 id="view-title">${tr('Curso no encontrado', 'Course not found')}</h1><p><a class="btn btn-outline btn-small" href="#catalogo">${tr('Volver al catálogo', 'Back to the catalog')}</a></p></div>`;
+    const owned = items.find((item) => item.id === id);
+    const text = courseText(course);
+    const school = schoolOf(course);
+    const inCart = readCart().includes(id);
+    const action = owned
+        ? `<a class="btn btn-primary" href="${playerHref(id, owned.next)}" target="_blank" rel="noopener">▶ ${actionLabel(owned.status)} <span aria-hidden="true">↗</span></a><a class="btn btn-outline" href="${lessonHref(id, Math.max(owned.next, 0))}">${tr('Ver en el campus', 'View in the campus')}</a>`
+        : course.price !== null
+            ? `<button class="btn btn-primary" type="button" data-enroll="${id}">${inCart ? tr('Completar la matrícula', 'Complete enrollment') : tr('Matricularme', 'Enroll')} · ${price(course.price)}</button>${saveButton(id)}`
+            : `<span class="cat-badge" data-state="soon">${tr('Próximamente', 'Coming soon')}</span>${saveButton(id)}`;
+    return `<ol class="breadcrumbs"><li><a href="#catalogo">${tr('Catálogo académico', 'Course catalog')}</a></li><li>${esc(text.title)}</li></ol>
+        <article class="cat-detail">
+            <img src="./media/${course.image}.jpg" alt="" width="640" height="360">
+            <div class="cat-detail-body">
+                <p class="eyebrow-tag">${esc(school ? t(school.title) : '')}</p>
+                <h1 id="view-title">${esc(text.title)}</h1>
+                <p class="muted">${esc(text.description)}</p>
+                <dl class="sheet-stats">
+                    <div><dt>${tr('Nivel', 'Level')}</dt><dd>${levelText(course.level)}</dd></div>
+                    <div><dt>${tr('Clases', 'Lessons')}</dt><dd>${course.lessons.length}</dd></div>
+                    <div><dt>${tr('Docente', 'Teacher')}</dt><dd>${esc(teacherName(id))}</dd></div>
+                    <div><dt>${tr('Precio', 'Price')}</dt><dd>${owned ? tr('Incluido en tu cuenta', 'Included in your account') : price(course.price)}</dd></div>
+                </dl>
+                <div class="cat-actions">${action}</div>
+                <p class="sales-status cat-status" id="enroll-status" role="status"></p>
+            </div>
+        </article>
+        <section class="campus-panel" aria-labelledby="syllabus-title">
+            <div class="campus-section-head is-tight"><h2 id="syllabus-title">${tr('Plan de estudios', 'Syllabus')}</h2><span class="muted">${course.lessons.length} ${tr('clases', 'lessons')}</span></div>
+            <ol class="cat-syllabus">${text.lessons.map(([title, summary], index) => `<li><span class="check-mark" aria-hidden="true">${owned?.done[index] ? '✓' : index + 1}</span><div><strong>${esc(title)}</strong><small>${esc(summary)}</small></div></li>`).join('')}</ol>
+        </section>`;
+}
+
+// ── Pagos y facturación (dentro del campus) ───────────────────────────────────────────────
+function paymentsView(items) {
+    const paid = demoAccount.purchases.filter((purchase) => purchase.status === 'paid');
+    const totalPaid = paid.reduce((sum, purchase) => sum + purchase.amount, 0);
+    const pending = readCart().map(findCourse).filter((course) => course && course.price !== null && !items.some((item) => item.id === course.id));
+    const dateText = (value) => new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(new Date(`${value}T12:00`));
+    return `<div class="campus-section-head is-first"><div>
+            <p class="eyebrow-tag">${tr('Cuenta', 'Account')}</p>
+            <h1 id="view-title">${tr('Pagos y facturación', 'Payments and billing')}</h1>
+            <p class="muted campus-sub">${tr('Tus matrículas, recibos y pagos pendientes.', 'Your enrollments, receipts and pending payments.')}</p></div>${demoBadge()}</div>
+        <dl class="campus-stats">
+            <div><dt>${tr('Total pagado', 'Total paid')}</dt><dd>${price(totalPaid)}</dd></div>
+            <div><dt>${tr('Pedidos', 'Orders')}</dt><dd>${paid.length}</dd></div>
+            <div><dt>${tr('Cursos con acceso', 'Courses with access')}</dt><dd>${items.length}</dd></div>
+            <div><dt>${tr('Medio de pago', 'Payment method')}</dt><dd class="is-small">PayPal <small>${tr('vista previa', 'preview')}</small></dd></div>
+        </dl>
+        ${pending.length ? `<section class="campus-panel pay-pending" aria-labelledby="pending-title">
+            <div class="campus-section-head is-tight"><h2 id="pending-title">${tr('Matrícula pendiente de pago', 'Enrollment pending payment')}</h2><strong>${price(pending.reduce((sum, course) => sum + course.price, 0))}</strong></div>
+            <ul class="pay-list">${pending.map((course) => `<li><img src="./media/${course.image}.jpg" alt="" width="56" height="40"><span>${esc(courseText(course).title)}</span><strong>${price(course.price)}</strong><button class="icon-btn" type="button" data-uncart="${course.id}" aria-label="${tr('Quitar', 'Remove')} ${esc(courseText(course).title)}">✕</button></li>`).join('')}</ul>
+            <button class="btn btn-primary" type="button" id="pay-now">${tr('Pagar en una pestaña segura', 'Pay in a secure tab')} <span aria-hidden="true">↗</span></button>
+        </section>` : ''}
+        <section class="campus-panel" aria-labelledby="orders-title">
+            <div class="campus-section-head is-tight"><h2 id="orders-title">${tr('Historial de pagos', 'Payment history')}</h2></div>
+            <div class="table-wrap"><table class="pay-table data-table">
+                <thead><tr><th scope="col">${tr('Pedido', 'Order')}</th><th scope="col">${tr('Curso', 'Course')}</th><th scope="col">${tr('Fecha', 'Date')}</th><th scope="col">${tr('Medio', 'Method')}</th><th scope="col">${tr('Monto', 'Amount')}</th><th scope="col">${tr('Estado', 'Status')}</th><th scope="col"><span class="sr-only">${tr('Recibo', 'Receipt')}</span></th></tr></thead>
+                <tbody>${paid.map((purchase) => `<tr>
+                    <th scope="row" data-label="${tr('Pedido', 'Order')}">${purchase.order}</th>
+                    <td data-label="${tr('Curso', 'Course')}">${esc(courseText(findCourse(purchase.course)).title)}</td>
+                    <td data-label="${tr('Fecha', 'Date')}">${dateText(purchase.date)}</td>
+                    <td data-label="${tr('Medio', 'Method')}">${purchase.method}</td>
+                    <td data-label="${tr('Monto', 'Amount')}">${price(purchase.amount)}</td>
+                    <td data-label="${tr('Estado', 'Status')}"><span class="status-pill" data-status="done">${tr('Pagado', 'Paid')}</span></td>
+                    <td><button class="btn btn-outline btn-small" type="button" data-receipt="${purchase.order}">${tr('Ver recibo', 'View receipt')}</button></td>
+                </tr>`).join('')}</tbody>
+                <tfoot><tr><th scope="row" colspan="4">${tr('Total', 'Total')}</th><td colspan="3">${price(totalPaid)}</td></tr></tfoot>
+            </table></div>
+            <p class="muted">${tr('Pagos de demostración: no ocurrieron y no se cobró nada. Con pagos reales, aquí aparecerán los recibos de PayPal.', 'Demo payments: they did not happen and nothing was charged. With real payments, PayPal receipts will appear here.')}</p>
+        </section>
+        <section class="campus-panel" aria-labelledby="free-title">
+            <div class="campus-section-head is-tight"><h2 id="free-title">${tr('Acceso gratuito', 'Free access')}</h2></div>
+            <ul class="pay-list">${demoAccount.freeAccess.map(findCourse).map((course) => `<li><img src="./media/${course.image}.jpg" alt="" width="56" height="40"><span>${esc(courseText(course).title)}</span><strong>${tr('Sin costo', 'Free')}</strong></li>`).join('')}</ul>
+        </section>`;
+}
+
+// Matricularse: el curso va al carrito y el pago se abre en otra pestaña (el campus sigue abierto).
+document.addEventListener('click', (event) => {
+    const enroll = event.target.closest('[data-enroll]');
+    if (enroll) {
+        const cart = readCart();
+        if (!cart.includes(enroll.dataset.enroll)) localStorage.setItem(cartKey, JSON.stringify([...cart, enroll.dataset.enroll]));
+        window.open('./pago.html', '_blank', 'noopener');
+        $('enroll-status').textContent = tr('Abrimos el pago en otra pestaña. El curso también queda en «Pagos y facturación».', 'We opened payment in another tab. The course also stays in “Payments and billing”.');
+    }
+    if (event.target.closest('#pay-now')) window.open('./pago.html', '_blank', 'noopener');
+    const uncart = event.target.closest('[data-uncart]');
+    if (uncart) {
+        localStorage.setItem(cartKey, JSON.stringify(readCart().filter((id) => id !== uncart.dataset.uncart)));
+        render();
+        toast(tr('Curso quitado de la matrícula pendiente.', 'Course removed from the pending enrollment.'));
+    }
+    const receipt = event.target.closest('[data-receipt]');
+    if (receipt) openReceipt(receipt.dataset.receipt);
+});
+
+function openReceipt(order) {
+    const purchase = demoAccount.purchases.find((entry) => entry.order === order);
+    if (!purchase) return;
+    const course = findCourse(purchase.course);
+    $('certificate-dialog-title').textContent = tr('Recibo de pago', 'Payment receipt');
+    $('certificate-body').innerHTML = `<div class="receipt">
+            <p class="certificate-brand"><span class="brand-mark" aria-hidden="true">✳</span> Solara Field School</p>
+            <dl>
+                <div><dt>${tr('Pedido', 'Order')}</dt><dd>${purchase.order}</dd></div>
+                <div><dt>${tr('Fecha', 'Date')}</dt><dd>${new Intl.DateTimeFormat(locale(), { dateStyle: 'long' }).format(new Date(`${purchase.date}T12:00`))}</dd></div>
+                <div><dt>${tr('Estudiante', 'Student')}</dt><dd>${esc(userName())}</dd></div>
+                <div><dt>${tr('Curso', 'Course')}</dt><dd>${esc(courseText(course).title)}</dd></div>
+                <div><dt>${tr('Medio de pago', 'Payment method')}</dt><dd>${purchase.method}</dd></div>
+                <div class="is-total"><dt>${tr('Total', 'Total')}</dt><dd>${price(purchase.amount)}</dd></div>
+            </dl>
+            <p class="certificate-demo">${tr('DEMOSTRACIÓN · Este pago no ocurrió y no tiene validez fiscal.', 'DEMO · This payment did not happen and has no tax validity.')}</p>
+        </div>
+        <p class="certificate-actions"><button class="btn btn-primary btn-small" type="button" id="certificate-print">${tr('Imprimir o guardar en PDF', 'Print or save as PDF')}</button></p>`;
+    $('certificate-dialog').showModal();
+    $('certificate-print').addEventListener('click', () => print());
+}
+
+// Filtros del catálogo (sin recargar la vista completa).
+document.addEventListener('input', (event) => {
+    if (!event.target.closest('#cat-filters')) return;
+    catalogState = { q: $('cat-q').value, school: $('cat-school').value, level: $('cat-level').value, available: $('cat-available').checked };
+    const { list, html } = catalogList(library());
+    $('cat-grid').innerHTML = html;
+    $('cat-count').textContent = `${list.length} ${list.length === 1 ? tr('curso', 'course') : tr('cursos', 'courses')}`;
+});
+
+// Migas de pan en la barra superior.
+function renderCrumbs(route) {
+    const names = { inicio: tr('Inicio', 'Home'), cursos: tr('Mis cursos', 'My courses'), progreso: tr('Mi progreso', 'My progress'), certificados: tr('Certificados', 'Certificates'), notas: tr('Mis notas', 'My notes'), perfil: tr('Mi perfil', 'My profile'), catalogo: tr('Catálogo académico', 'Course catalog'), pagos: tr('Pagos y facturación', 'Payments and billing'), curso: tr('Mis cursos', 'My courses') };
+    $('campus-crumbs').innerHTML = `<span>${tr('Campus virtual', 'Virtual campus')}</span><span aria-hidden="true">/</span><strong>${names[route.view]}</strong>`;
 }
 
 // ── Montaje ───────────────────────────────────────────────────────────────────────────────
@@ -571,8 +772,9 @@ function render({ focus = false } = {}) {
     flushWatch = null;
     const items = library();
     const route = readRoute();
-    const views = { inicio: homeView, cursos: coursesView, progreso: progressView, certificados: certificatesView, notas: notesView, perfil: profileView };
-    $('campus-main').innerHTML = route.view === 'curso' ? courseView(items, route.id, route.lesson) : views[route.view](items);
+    const views = { inicio: homeView, cursos: coursesView, progreso: progressView, certificados: certificatesView, notas: notesView, perfil: profileView, catalogo: catalogView, pagos: paymentsView };
+    $('campus-main').innerHTML = route.view === 'curso' ? courseView(items, route.id, route.lesson) : views[route.view](items, route.id);
+    renderCrumbs(route);
     $('campus-main').dataset.view = route.view;
     if (route.view !== 'curso') document.body.classList.remove('campus-focus');
     renderSidebar(items, route);
@@ -1066,6 +1268,7 @@ document.addEventListener('click', (event) => {
     const button = event.target.closest('[data-certificate]');
     if (!button) return;
     const course = findCourse(button.dataset.certificate);
+    $('certificate-dialog-title').textContent = tr('Certificado de finalización', 'Certificate of completion');
     $('certificate-body').innerHTML = `<div class="certificate">
             <p class="certificate-brand"><span class="brand-mark" aria-hidden="true">✳</span> Solara Field School</p>
             <p class="certificate-kicker">${tr('Certificado de finalización', 'Certificate of completion')}</p>
@@ -1107,7 +1310,7 @@ function renderResults() {
     box.hidden = false;
     box.innerHTML = matches.length
         ? `<ul>${matches.map((match) => `<li><a href="${match.href}"><strong>${esc(match.title)}</strong><small>${esc(match.meta)}</small></a></li>`).join('')}</ul>`
-        : `<p>${tr('Sin resultados en tus cursos.', 'No results in your courses.')} <a href="./catalogo.html">${tr('Buscar en el catálogo', 'Search the catalog')}</a></p>`;
+        : `<p>${tr('Sin resultados en tus cursos.', 'No results in your courses.')} <a href="#catalogo">${tr('Buscar en el catálogo', 'Search the catalog')}</a></p>`;
 }
 $('campus-q').addEventListener('input', renderResults);
 $('campus-search').addEventListener('submit', (event) => {

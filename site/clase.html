@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Reproductor de clases del campus de Solara Field School.">
+    <title>Clase | Solara Campus</title>
+    <meta name="robots" content="noindex">
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="./ui.css">
+    <link rel="stylesheet" href="./theme.css">
+    <link rel="stylesheet" href="./player.css">
+    <script type="module" src="./player.js"></script>
+    <script type="module" src="./app.js"></script>
+</head>
+<!-- Página de clase: se abre en una pestaña nueva desde el campus («Empezar» o «Continuar»).
+     Reproductor propio con controles, marcas, velocidad, modo cine y atajos de teclado. -->
+<body class="ui player-page">
+    <a class="skip" href="#video-stage" data-en="Skip to the video">Ir al video</a>
+    <header class="pl-top">
+        <a class="pl-back" href="./campus.html#cursos"><span aria-hidden="true">←</span> <span data-en="My courses">Mis cursos</span></a>
+        <div class="pl-course">
+            <strong id="pl-course-title">—</strong>
+            <span id="pl-course-meta"></span>
+        </div>
+        <div class="pl-top-progress" id="pl-top-progress"></div>
+        <label class="sr-only" for="language" data-en="Language">Idioma</label>
+        <select id="language" class="pl-language"><option value="es" lang="es">ES</option><option value="en" lang="en">EN</option></select>
+    </header>
+
+    <main class="pl-layout" id="pl-layout">
+        <section class="pl-main" aria-labelledby="lesson-title">
+            <div class="pl-stage" id="video-stage" tabindex="-1" data-state="idle">
+                <video id="video" playsinline preload="metadata"></video>
+                <span class="pl-badge" aria-hidden="true"><span class="brand-mark">✳</span> Solara <small>CAMPUS</small></span>
+                <div class="pl-spinner" id="spinner" hidden aria-hidden="true"></div>
+                <div class="pl-center" id="center"></div>
+                <div class="pl-flash" id="flash" aria-hidden="true"></div>
+                <div class="pl-ended" id="ended" hidden></div>
+                <div class="pl-controls" id="controls">
+                    <div class="pl-seek-wrap">
+                        <div class="pl-buffered" id="buffered" aria-hidden="true"></div>
+                        <div class="pl-mark-dots" id="mark-dots" aria-hidden="true"></div>
+                        <input class="pl-seek" id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Posición del video" data-en-label="Video position">
+                        <span class="pl-tooltip" id="seek-tip" aria-hidden="true" hidden></span>
+                    </div>
+                    <div class="pl-bar">
+                        <div class="pl-group">
+                            <button class="pl-btn" id="btn-play" type="button" aria-label="Reproducir" title="Reproducir (K)"></button>
+                            <button class="pl-btn" id="btn-back" type="button" aria-label="Retroceder 10 segundos" data-en-label="Back 10 seconds" title="−10 s (J)"></button>
+                            <button class="pl-btn" id="btn-forward" type="button" aria-label="Adelantar 10 segundos" data-en-label="Forward 10 seconds" title="+10 s (L)"></button>
+                            <span class="pl-time"><span id="time-current">0:00</span> <span aria-hidden="true">/</span> <span id="time-total">0:00</span></span>
+                        </div>
+                        <div class="pl-group">
+                            <button class="pl-btn" id="btn-mute" type="button" aria-label="Silenciar" title="Silenciar (M)"></button>
+                            <input class="pl-volume" id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volumen" data-en-label="Volume">
+                            <button class="pl-btn" id="btn-mark" type="button" aria-label="Guardar una marca en este minuto" data-en-label="Save a mark at this minute" title="Marca (B)"></button>
+                            <div class="pl-menu-wrap">
+                                <button class="pl-btn" id="btn-settings" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="settings" aria-label="Ajustes" data-en-label="Settings" title="Ajustes"></button>
+                                <div class="pl-menu" id="settings" hidden></div>
+                            </div>
+                            <button class="pl-btn" id="btn-theater" type="button" aria-pressed="false" aria-label="Modo cine" data-en-label="Theater mode" title="Modo cine (T)"></button>
+                            <button class="pl-btn" id="btn-pip" type="button" aria-label="Ventana flotante" data-en-label="Picture in picture" title="Ventana flotante (I)"></button>
+                            <button class="pl-btn" id="btn-full" type="button" aria-label="Pantalla completa" data-en-label="Full screen" title="Pantalla completa (F)"></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <p class="pl-live sr-only" id="live" role="status" aria-live="polite"></p>
+
+            <div class="pl-under">
+                <div>
+                    <p class="pl-eyebrow" id="lesson-eyebrow"></p>
+                    <h1 id="lesson-title">—</h1>
+                </div>
+                <div class="pl-actions">
+                    <a class="pl-action" id="lesson-prev" href="#" data-en="← Previous">← Anterior</a>
+                    <button class="pl-action is-primary" id="lesson-complete" type="button" aria-pressed="false"></button>
+                    <a class="pl-action" id="lesson-next" href="#" data-en="Next →">Siguiente →</a>
+                </div>
+            </div>
+
+            <div class="pl-tabs" role="tablist" aria-label="Detalle de la clase" data-en-label="Lesson details">
+                <button type="button" role="tab" id="tab-summary" aria-controls="panel-summary" aria-selected="true" data-en="Summary">Resumen</button>
+                <button type="button" role="tab" id="tab-notes" aria-controls="panel-notes" aria-selected="false" tabindex="-1"><span data-en="Notes and marks">Notas y marcas</span> <span class="pl-count" id="notes-count" hidden></span></button>
+                <button type="button" role="tab" id="tab-keys" aria-controls="panel-keys" aria-selected="false" tabindex="-1" data-en="Shortcuts">Atajos</button>
+            </div>
+            <section class="pl-panel" id="panel-summary" role="tabpanel" aria-labelledby="tab-summary" tabindex="0"></section>
+            <section class="pl-panel" id="panel-notes" role="tabpanel" aria-labelledby="tab-notes" tabindex="0" hidden>
+                <form class="pl-mark-form" id="mark-form">
+                    <label for="mark-text"><span data-en="Mark at">Marca en el minuto</span> <strong id="mark-at">0:00</strong></label>
+                    <div class="pl-mark-row">
+                        <input id="mark-text" type="text" maxlength="280" autocomplete="off" placeholder="Lo que observas en este momento…" data-en-placeholder="What you notice at this moment…">
+                        <button class="pl-action is-primary" type="submit" data-en="Save mark">Guardar marca</button>
+                    </div>
+                </form>
+                <ul class="pl-marks" id="mark-list"></ul>
+                <p class="pl-quiet" id="mark-empty" data-en="No marks in this lesson yet. Press B while watching to save one.">Todavía no hay marcas en esta clase. Pulsa B mientras ves el video para guardar una.</p>
+                <label class="pl-note-label" for="course-note" data-en="Course notebook">Libreta del curso</label>
+                <textarea id="course-note" rows="5" placeholder="Escribe lo que observaste…" data-en-placeholder="Write what you observed…"></textarea>
+                <p class="pl-quiet" id="note-status" role="status" data-en="Notes save as you type, only in this browser.">Las notas se guardan mientras escribes, solo en este navegador.</p>
+            </section>
+            <section class="pl-panel" id="panel-keys" role="tabpanel" aria-labelledby="tab-keys" tabindex="0" hidden>
+                <dl class="pl-keys">
+                    <div><dt><kbd>K</kbd> <kbd data-en="Space">Espacio</kbd></dt><dd data-en="Play or pause">Reproducir o pausar</dd></div>
+                    <div><dt><kbd>J</kbd> <kbd>L</kbd> <kbd>←</kbd> <kbd>→</kbd></dt><dd data-en="Back or forward 10 seconds">Retroceder o adelantar 10 segundos</dd></div>
+                    <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd data-en="Volume">Volumen</dd></div>
+                    <div><dt><kbd>M</kbd></dt><dd data-en="Mute">Silenciar</dd></div>
+                    <div><dt><kbd>&lt;</kbd> <kbd>&gt;</kbd></dt><dd data-en="Slower or faster">Más lento o más rápido</dd></div>
+                    <div><dt><kbd>0</kbd>–<kbd>9</kbd></dt><dd data-en="Jump to 0%–90% of the video">Ir al 0 %–90 % del video</dd></div>
+                    <div><dt><kbd>B</kbd></dt><dd data-en="Save a mark at this minute">Guardar una marca en este minuto</dd></div>
+                    <div><dt><kbd>C</kbd></dt><dd data-en="Mark the lesson as complete">Marcar la clase como completada</dd></div>
+                    <div><dt><kbd>N</kbd> <kbd>P</kbd></dt><dd data-en="Next or previous lesson">Clase siguiente o anterior</dd></div>
+                    <div><dt><kbd>T</kbd> <kbd>F</kbd> <kbd>I</kbd></dt><dd data-en="Theater, full screen, picture in picture">Modo cine, pantalla completa, ventana flotante</dd></div>
+                </dl>
+            </section>
+        </section>
+
+        <aside class="pl-side" aria-labelledby="outline-title">
+            <header class="pl-side-head">
+                <div id="outline-ring"></div>
+                <div><h2 id="outline-title" data-en="Course content">Contenido del curso</h2><p id="outline-meta"></p></div>
+            </header>
+            <ol class="pl-lessons" id="outline"></ol>
+            <div class="pl-side-foot" id="outline-foot"></div>
+        </aside>
+    </main>
+
+    <div class="pl-missing" id="missing" hidden></div>
+</body>
+</html>
