@@ -2,7 +2,7 @@
 // navegación (barra lateral) y un espacio de clase para ver los cursos, separado del sitio público.
 // DEMOSTRACIÓN: la cuenta y sus cursos vienen de `demoAccount` (data.js). El progreso, las notas, la
 // actividad, las metas y los logros son los reales de este navegador (localStorage); ver campus-activity.js.
-import { demoAccount, findCourse, pathsForCourse, courses, schools, isForSale } from './data.js';
+import { demoAccount, findCourse, pathsForCourse, courses, schools, isForSale, backend } from './data.js';
 import { purchases, freeAccess } from './entitlements.js';
 import { $, t, tr, lang, esc, courseText, levelText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, endSession, ring, teacherName, price } from './ui.js';
 import {
@@ -37,7 +37,7 @@ const avatar = (extra = '') => { const profile = readProfile(); return avatarMar
 // Foto elegida en el formulario y aún sin guardar: null = sin cambios, '' = quitarla.
 let pendingPhoto = null;
 const currentPhoto = () => pendingPhoto ?? readProfile().photo;
-const demoBadge = () => `<span class="demo-badge">${tr('Demostración', 'Demo')}</span>`;
+const demoBadge = () => (backend ? '' : `<span class="demo-badge">${tr('Demostración', 'Demo')}</span>`);
 const statusLabel = (status) => ({ new: tr('Sin empezar', 'Not started'), active: tr('En curso', 'In progress'), done: tr('Completado', 'Completed') })[status];
 const actionLabel = (status) => (status === 'done' ? tr('Repasar', 'Review') : status === 'new' ? tr('Empezar', 'Start') : tr('Continuar', 'Continue'));
 // Página del reproductor (se abre en una pestaña nueva desde «Empezar» o «Continuar»).
@@ -236,7 +236,7 @@ function homeView(items) {
                 <div class="campus-card-progress"><span class="cpl-bar" aria-hidden="true"><span style="width:${resume.item.percent}%"></span></span><span>${resume.item.completed}/${resume.item.total} ${tr('clases', 'lessons')}</span></div>
                 <a class="btn btn-primary" href="${playerHref(resume.item.id, resume.lesson)}" ${newTab}>▶ ${resume.item.status === 'new' ? tr('Empezar la clase', 'Start the lesson') : tr('Continuar la clase', 'Continue the lesson')}<span class="sr-only"> (${tr('se abre en una pestaña nueva', 'opens in a new tab')})</span></a>
             </div>
-        </article>` : `<p class="campus-empty">${tr('Completaste todas tus clases. Puedes descargar tus certificados.', 'You completed every lesson. You can get your certificates.')} <a href="#certificados">${tr('Ver certificados', 'View certificates')}</a></p>`}
+        </article>` : !items.length ? `<p class="campus-empty">${tr('Todavía no tienes cursos. Elige uno en el catálogo para empezar; la primera clase de cada curso es gratis.', 'You don’t have any courses yet. Pick one in the catalog to get started; the first lesson of every course is free.')} <a href="#catalogo">${tr('Ver el catálogo', 'Browse the catalog')}</a></p>` : `<p class="campus-empty">${tr('Completaste todas tus clases. Puedes descargar tus certificados.', 'You completed every lesson. You can get your certificates.')} <a href="#certificados">${tr('Ver certificados', 'View certificates')}</a></p>`}
         <dl class="campus-stats">
             <div><dt>${tr('Clases completadas', 'Lessons completed')}</dt><dd>${done}<small>/${lessons}</small></dd></div>
             <div><dt>${tr('Cursos en marcha', 'Courses in progress')}</dt><dd>${items.filter((item) => item.status === 'active').length}<small>/${items.length}</small></dd></div>
@@ -247,7 +247,7 @@ function homeView(items) {
             <h2 id="notices-title">${tr('Avisos del campus', 'Campus notices')}</h2>
             <ul>
                 <li><span class="notice-dot" aria-hidden="true"></span><div><strong>${tr('Bienvenida al campus virtual', 'Welcome to the virtual campus')}</strong><p>${tr('Tus cursos, tu progreso, tus pagos y tu certificado están en este mismo lugar.', 'Your courses, progress, payments and certificate are all in this one place.')}</p></div></li>
-                <li><span class="notice-dot is-earth" aria-hidden="true"></span><div><strong>${tr('Modo demostración', 'Demo mode')}</strong><p>${tr('Los pagos no cobran nada y tu avance se guarda solo en este navegador.', 'Payments do not charge anything and your progress is saved only in this browser.')}</p></div></li>
+                ${backend ? '' : `<li><span class="notice-dot is-earth" aria-hidden="true"></span><div><strong>${tr('Modo demostración', 'Demo mode')}</strong><p>${tr('Los pagos no cobran nada y tu avance se guarda solo en este navegador.', 'Payments do not charge anything and your progress is saved only in this browser.')}</p></div></li>`}
             </ul>
         </section>
         ${weekCard()}
@@ -402,7 +402,7 @@ function profileView() {
     return `<div class="campus-section-head is-first"><div><h1 id="view-title">${tr('Mi perfil', 'My profile')}</h1>
             <p class="muted campus-sub">${tr('Cómo apareces en el campus y en tus certificados.', 'How you appear in the campus and on your certificates.')}</p></div>
             ${demoBadge()}</div>
-        <p class="profile-demo" role="note">${tr('Cuenta de demostración: los cambios se guardan solo en este navegador y no se envían a ningún servidor. Aquí no se piden contraseñas ni datos de pago.', 'Demo account: changes are saved only in this browser and are not sent to any server. No passwords or payment details are asked for here.')}</p>
+        <p class="profile-demo" role="note" ${backend ? 'hidden' : ''}>${tr('Cuenta de demostración: los cambios se guardan solo en este navegador y no se envían a ningún servidor. Aquí no se piden contraseñas ni datos de pago.', 'Demo account: changes are saved only in this browser and are not sent to any server. No passwords or payment details are asked for here.')}</p>
         <form class="profile-form" id="profile-form" novalidate>
             <section class="profile-card profile-identity" aria-labelledby="profile-id-title">
                 <div class="profile-preview">
@@ -453,7 +453,7 @@ function profileView() {
                 <div><dt>${tr('Cursos', 'Courses')}</dt><dd>${purchases().length + freeAccess().length}</dd></div>
             </dl>
             <p class="muted">${tr('Los pagos y recibos están en', 'Payments and receipts are in')} <a href="#pagos">${tr('Pagos y facturación', 'Account and payments')}</a>.</p>
-            <p><button class="link-btn" type="button" id="profile-reset">${tr('Restablecer el perfil de demostración', 'Reset the demo profile')}</button></p>
+            <p ${backend ? 'hidden' : ''}><button class="link-btn" type="button" id="profile-reset">${tr('Restablecer el perfil de demostración', 'Reset the demo profile')}</button></p>
         </section>`;
 }
 
@@ -682,7 +682,7 @@ function paymentsView(items) {
                 </tr>`).join('')}</tbody>
                 <tfoot><tr><th scope="row" colspan="4">${tr('Total', 'Total')}</th><td colspan="3">${price(totalPaid)}</td></tr></tfoot>
             </table></div>
-            <p class="muted">${tr('Pagos de demostración: no ocurrieron y no se cobró nada. Con pagos reales, aquí aparecerán los recibos de PayPal.', 'Demo payments: they did not happen and nothing was charged. With real payments, PayPal receipts will appear here.')}</p>
+            <p class="muted" ${backend ? 'hidden' : ''}>${tr('Pagos de demostración: no ocurrieron y no se cobró nada. Con pagos reales, aquí aparecerán los recibos de PayPal.', 'Demo payments: they did not happen and nothing was charged. With real payments, PayPal receipts will appear here.')}</p>
         </section>
         <section class="campus-panel" aria-labelledby="free-title" ${freeAccess().length ? '' : 'hidden'}>
             <div class="campus-section-head is-tight"><h2 id="free-title">${tr('Acceso gratuito', 'Free access')}</h2></div>
@@ -1339,8 +1339,8 @@ document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && document.body.classList.contains('campus-menu-open')) { setMenu(false); $('campus-menu').focus(); }
 });
 
-$('campus-logout').addEventListener('click', () => {
-    endSession();
+$('campus-logout').addEventListener('click', async () => {
+    await endSession();
     location.href = './login.html';
 });
 

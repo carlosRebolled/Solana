@@ -1,0 +1,88 @@
+// Validación de los formularios del catálogo (equivalente a los Form Requests). Revisan formato, tipo,
+// valores permitidos y que existan los registros a los que se hace referencia. Las reglas que
+// dependen del estado (por ejemplo, publicar solo con clases) están en los servicios.
+import { badRequest } from '../lib/http.js';
+import { text, oneOf, integer, bool, slug, priceToCents } from '../lib/validate.js';
+import { COURSE_STATUSES, COURSE_LEVELS, COURSE_WAVES, Course } from '../models/Course.js';
+import { School, SCHOOL_COLORS, SCHOOL_SHAPES } from '../models/School.js';
+import { LearningPath } from '../models/LearningPath.js';
+
+const position = (value) => integer(value ?? 0, { field: 'position', min: 0, max: 10000 });
+const englishOr = (value, fallback, max) => text(value, { field: 'title_en', max }) || fallback;
+
+export const identifier = (body) => slug(body.id);
+
+export async function courseRequest(db, body) {
+    const title_es = text(body.title_es, { field: 'title_es', min: 3, max: 160, required: true });
+    return {
+        title_es,
+        title_en: englishOr(body.title_en, title_es, 160),
+        description_es: text(body.description_es, { field: 'description_es', max: 2000 }),
+        description_en: text(body.description_en, { field: 'description_en', max: 2000 }),
+        audience_es: text(body.audience_es, { field: 'audience_es', max: 400 }),
+        audience_en: text(body.audience_en, { field: 'audience_en', max: 400 }),
+        topic: oneOf(body.topic, await School.topics(db), { field: 'topic' }),
+        status: oneOf(body.status, COURSE_STATUSES, { field: 'status', fallback: 'draft' }),
+        level: body.level ? oneOf(body.level, COURSE_LEVELS, { field: 'level' }) : null,
+        price_cents: priceToCents(body.price),
+        image: slug(body.image || 'forest', { field: 'image' }),
+        wave: body.wave ? oneOf(body.wave, COURSE_WAVES, { field: 'wave' }) : null,
+        position: position(body.position)
+    };
+}
+
+export function lessonRequest(body) {
+    const title_es = text(body.title_es, { field: 'title_es', min: 2, max: 160, required: true });
+    return {
+        title_es,
+        title_en: englishOr(body.title_en, title_es, 160),
+        summary_es: text(body.summary_es, { field: 'summary_es', max: 1000 }),
+        summary_en: text(body.summary_en, { field: 'summary_en', max: 1000 }),
+        is_preview: bool(body.is_preview) ? 1 : 0,
+        duration_s: integer(body.duration_s, { field: 'duration_s', min: 0, max: 86400, nullable: true })
+    };
+}
+
+// Nuevo orden de las clases: debe nombrar exactamente las clases actuales del curso, una vez cada una.
+export function lessonOrderRequest(body, currentIds) {
+    const current = new Set(currentIds);
+    const order = Array.isArray(body.ids) ? body.ids.map(String) : [];
+    if (order.length !== current.size || new Set(order).size !== order.length || order.some((id) => !current.has(id))) throw badRequest('La lista de clases no coincide con las del curso.');
+    return order;
+}
+
+export function schoolRequest(body) {
+    const title_es = text(body.title_es, { field: 'title_es', min: 3, max: 160, required: true });
+    return {
+        topic: slug(body.topic, { field: 'topic' }),
+        title_es,
+        title_en: englishOr(body.title_en, title_es, 160),
+        description_es: text(body.description_es, { field: 'description_es', max: 1000 }),
+        description_en: text(body.description_en, { field: 'description_en', max: 1000 }),
+        image: slug(body.image || 'forest', { field: 'image' }),
+        color: oneOf(body.color, SCHOOL_COLORS, { field: 'color', fallback: 'lime' }),
+        shape: oneOf(body.shape, SCHOOL_SHAPES, { field: 'shape', fallback: 'compass' }),
+        position: position(body.position)
+    };
+}
+
+// `selfId` es la ruta que se edita: no puede requerirse a sí misma.
+export async function pathRequest(db, body, selfId) {
+    const title_es = text(body.title_es, { field: 'title_es', min: 3, max: 160, required: true });
+    const [courseIds, pathIds, schoolIds] = await Promise.all([Course.ids(db), LearningPath.ids(db), School.ids(db)]);
+    const list = (value) => (Array.isArray(value) ? [...new Set(value.map(String))] : []);
+    const course_ids = list(body.course_ids);
+    const requires = list(body.requires);
+    if (course_ids.some((id) => !courseIds.includes(id))) throw badRequest('La ruta incluye un curso que no existe.', { field: 'course_ids' });
+    if (requires.some((id) => !pathIds.includes(id) || id === selfId)) throw badRequest('La ruta requiere otra ruta que no existe.', { field: 'requires' });
+    const school_id = body.school_id ? String(body.school_id) : null;
+    if (school_id && !schoolIds.includes(school_id)) throw badRequest('La escuela no existe.', { field: 'school_id' });
+    return {
+        school_id, title_es,
+        title_en: englishOr(body.title_en, title_es, 160),
+        description_es: text(body.description_es, { field: 'description_es', max: 1000 }),
+        description_en: text(body.description_en, { field: 'description_en', max: 1000 }),
+        requires: JSON.stringify(requires), course_ids: JSON.stringify(course_ids),
+        position: position(body.position)
+    };
+}

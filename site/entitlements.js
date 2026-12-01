@@ -5,7 +5,7 @@
 // IMPORTANTE: en un sitio estático esto es un bloqueo de la interfaz. Los archivos .mp4 siguen
 // siendo públicos; para protegerlos de verdad hace falta un servidor que verifique el pago y
 // entregue enlaces firmados (por ejemplo, Cloudflare Stream o R2 con un Worker).
-import { demoAccount, findCourse, access, isForSale } from './data.js';
+import { demoAccount, findCourse, access, isForSale, backend, account } from './data.js';
 import { getSession } from './ui.js';
 
 const ordersKey = 'solara-demo-orders';
@@ -20,17 +20,20 @@ export const readOrders = () => {
 };
 
 // Pagos de la cuenta: los de la demostración y los hechos en este navegador.
-export const purchases = () => [...demoAccount.purchases, ...readOrders()];
+// Con servidor: solo las compras reales de la cuenta (las que vienen de /api/me).
+export const purchases = () => (backend ? account.purchases.filter((purchase) => purchase.status === 'paid') : [...demoAccount.purchases, ...readOrders()]);
 export const freeAccess = () => demoAccount.freeAccess;
 
 export function ownedIds() {
     if (!getSession()) return new Set();
+    if (backend) return new Set(account.enrollments.map((entry) => entry.course));
     return new Set([...purchases().filter((purchase) => purchase.status === 'paid').map((purchase) => purchase.course), ...freeAccess()]);
 }
 
 export const hasAccess = (courseId) => ownedIds().has(courseId);
 export const previewLessons = () => Math.max(0, Number(access.freePreviewLessons) || 0);
-export const isLessonUnlocked = (course, index) => hasAccess(course.id) || (course.sample && index < previewLessons());
+// El servidor marca qué clases son de vista previa (`previews`); igual es él quien entrega o niega el video.
+export const isLessonUnlocked = (course, index) => hasAccess(course.id) || (course.sample && (course.previews ? Boolean(course.previews[index]) : index < previewLessons()));
 
 // Registra el pago (demostración) de varios cursos y los desbloquea. Devuelve los pedidos creados.
 export function recordPurchase(courseIds, { method = 'PayPal', discountRate = 0 } = {}) {

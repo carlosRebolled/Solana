@@ -1,0 +1,83 @@
+// Personas desde el panel: cuentas, roles, accesos a cursos, sesiones y enlaces de contraseña.
+import { json, readJson, notFound } from '../../lib/http.js';
+import { audit } from '../../lib/audit.js';
+import { authorize } from '../../policies/StaffPolicy.js';
+import { ensureCanUpdate, ensureCanDelete } from '../../policies/UserPolicy.js';
+import { User } from '../../models/User.js';
+import { Session } from '../../models/Session.js';
+import * as users from '../../services/UserService.js';
+import { userDetail } from '../../services/AdminService.js';
+import { storeUserRequest, updateUserRequest, grantEnrollmentRequest, userSearchRequest } from '../../requests/people.js';
+import { pageRequest } from '../../requests/site.js';
+
+const origin = (request) => new URL(request.url).origin;
+
+export async function index(request, env) {
+    await authorize(env, request, 'users');
+    const url = new URL(request.url);
+    const page = pageRequest(url);
+    const { rows, total } = await User.search(env.DB, { ...userSearchRequest(url), ...page });
+    return json({ users: rows.map(User.toAdmin), total, page: page.page, pageSize: page.pageSize });
+}
+
+export async function show(request, env, { id }) {
+    await authorize(env, request, 'users');
+    return json(await userDetail(env, id));
+}
+
+export async function store(request, env) {
+    const admin = await authorize(env, request, 'users');
+    const data = storeUserRequest(await readJson(request));
+    const created = await users.createUser(env, origin(request), admin, data);
+    await audit(env, request, admin, 'user.create', created.id, { email: data.email, role: data.role });
+    return json(created, { status: 201 });
+}
+
+export async function update(request, env, { id }) {
+    const admin = await authorize(env, request, 'users');
+    const before = await User.find(env.DB, id);
+    if (!before) throw notFound('Persona no encontrada.');
+    const data = updateUserRequest(await readJson(request), before);
+    ensureCanUpdate(admin, id, data);
+    const changed = await users.updateUser(env, id, before, data);
+    await audit(env, request, admin, 'user.update', id, changed);
+    return json({ ok: true });
+}
+
+export async function destroy(request, env, { id }) {
+    const admin = await authorize(env, request, 'users');
+    ensureCanDelete(admin, id);
+    const user = await users.deleteUser(env, id);
+    await audit(env, request, admin, 'user.delete', id, { email: user.email });
+    return json({ ok: true });
+}
+
+export async function grantEnrollment(request, env, { id }) {
+    const admin = await authorize(env, request, 'users');
+    const data = grantEnrollmentRequest(await readJson(request));
+    await users.grantEnrollment(env, admin, id, data);
+    await audit(env, request, admin, 'enrollment.grant', id, { course: data.course, source: data.source });
+    return json({ ok: true }, { status: 201 });
+}
+
+export async function revokeEnrollment(request, env, { id, course }) {
+    const admin = await authorize(env, request, 'users');
+    await users.revokeEnrollment(env, id, course);
+    await audit(env, request, admin, 'enrollment.revoke', id, { course });
+    return json({ ok: true });
+}
+
+export async function revokeSessions(request, env, { id }) {
+    const admin = await authorize(env, request, 'users');
+    await Session.deleteForUser(env.DB, id);
+    await audit(env, request, admin, 'user.sessions.revoke', id);
+    return json({ ok: true });
+}
+
+export async function createResetLink(request, env, { id }) {
+    const admin = await authorize(env, request, 'users');
+    if (!(await User.exists(env.DB, id))) throw notFound('Persona no encontrada.');
+    const resetLink = await users.createResetLink(env, origin(request), id, admin.id);
+    await audit(env, request, admin, 'user.reset_link', id);
+    return json({ resetLink, expiresInHours: users.RESET_LINK_HOURS }, { status: 201 });
+}

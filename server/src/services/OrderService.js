@@ -1,0 +1,106 @@
+// Pedidos: precios, cupones, entrega de acceso y reembolsos. Todo el dinero va en centavos.
+import { badRequest, conflict, notFound, HttpError } from '../lib/http.js';
+import { paypalEnabled, refundPaypalCapture } from '../lib/paypal.js';
+import { Coupon, normalizeCode } from '../models/Coupon.js';
+import { Course } from '../models/Course.js';
+import { Enrollment } from '../models/Enrollment.js';
+import { Order } from '../models/Order.js';
+import { cartIds } from '../requests/sales.js';
+
+// Cupón vigente (activo, sin vencer y con usos disponibles) o null.
+export async function findValidCoupon(env, code) {
+    if (!code) return null;
+    const clean = normalizeCode(code);
+    if (!clean || clean.length > 40) return null;
+    const coupon = await Coupon.find(env.DB, clean);
+    if (!coupon || !coupon.active) return null;
+    if (coupon.expires_at && coupon.expires_at < new Date().toISOString()) return null;
+    if (coupon.max_uses !== null && coupon.used >= coupon.max_uses) return null;
+    return coupon;
+}
+
+// Nunca descuenta más que el subtotal ni menos de cero.
+export function couponDiscount(coupon, subtotal) {
+    if (!coupon || !subtotal) return 0;
+    const value = coupon.kind === 'percent' ? Math.round((subtotal * Math.min(coupon.value, 100)) / 100) : coupon.value;
+    return Math.min(subtotal, Math.max(0, value));
+}
+
+// Arma el pedido con los precios de la base de datos (nunca con los del navegador).
+export async function priceCart(env, user, courseIds, couponCode) {
+    const ids = cartIds(courseIds);
+    const courses = await Course.findForSale(env.DB, ids);
+    const owned = await Enrollment.courseIds(env.DB, user?.id);
+    const items = [];
+    for (const id of ids) {
+        const course = courses.find((entry) => entry.id === id);
+        if (!course || course.status !== 'published' || course.price_cents === null) throw badRequest('Uno de los cursos no está a la venta.', { course: id });
+        if (owned.has(id)) throw conflict('Ya tienes acceso a uno de los cursos del carrito.');
+        items.push({ course_id: course.id, title: course.title_es, price_cents: course.price_cents, currency: course.currency });
+    }
+    if (new Set(items.map((item) => item.currency)).size > 1) throw badRequest('Los cursos del carrito tienen monedas distintas.');
+    const subtotal = items.reduce((sum, item) => sum + item.price_cents, 0);
+    const coupon = await findValidCoupon(env, couponCode);
+    if (couponCode && !coupon) throw badRequest('El código de descuento no es válido o ya venció.', { field: 'coupon' });
+    const discount = couponDiscount(coupon, subtotal);
+    return { items, subtotal, discount, total: subtotal - discount, currency: items[0].currency, coupon };
+}
+
+// Marca el pedido como pagado y da acceso a sus cursos en un solo lote. Es idempotente: si ya
+// estaba pagado no repite nada (PayPal puede avisar más de una vez).
+export async function fulfillOrder(env, orderId, { captureId = null } = {}) {
+    const order = await Order.find(env.DB, orderId);
+    if (!order) throw badRequest('Pedido no encontrado.');
+    if (order.status === 'paid') return order;
+    if (order.status !== 'pending') throw conflict('Este pedido ya no se puede pagar.');
+    const now = new Date().toISOString();
+    const items = await Order.items(env.DB, orderId);
+    const statements = [
+        Order.markPaidStatement(env.DB, orderId, now, captureId),
+        ...items.map((item) => Enrollment.purchaseStatement(env.DB, order.user_id, item.course_id, orderId))
+    ];
+    if (order.coupon_code) statements.push(Coupon.countUseStatement(env.DB, order.coupon_code));
+    await env.DB.batch(statements);
+    return { ...order, status: 'paid', paid_at: now };
+}
+
+// Marca el reembolso y, si se pide, quita el acceso que dio ese pedido (en el mismo lote).
+export async function refundOrder(env, orderId, { revoke = true } = {}) {
+    const statements = [Order.markRefundedStatement(env.DB, orderId)];
+    if (revoke) statements.push(Enrollment.revokeOrderStatement(env.DB, orderId));
+    await env.DB.batch(statements);
+}
+
+// Reembolso desde el panel. Con PayPal activo, el dinero se devuelve por PayPal; con «Solo registrar»
+// (o en pedidos manuales) solo se registra.
+export async function refundFromPanel(env, orderId, { recordOnly, revoke, note }) {
+    const order = await Order.find(env.DB, orderId);
+    if (!order) throw notFound('Pedido no encontrado.');
+    if (order.status !== 'paid') throw conflict('Solo se pueden reembolsar pedidos pagados.');
+    let paypalRefund = null;
+    if (order.provider === 'paypal' && order.total_cents > 0) {
+        if (!paypalEnabled(env) || !order.provider_capture_id) throw new HttpError(503, 'payments_unavailable', 'PayPal no está configurado: haz el reembolso en PayPal y vuelve a intentarlo con «Solo registrar».');
+        if (!recordOnly) paypalRefund = await refundPaypalCapture(env, order.provider_capture_id, order.total_cents, order.currency);
+    }
+    await refundOrder(env, orderId, { revoke });
+    await Order.setNote(env.DB, orderId, note ?? order.note);
+    return { paypalRefundId: paypalRefund?.id ?? null };
+}
+
+const METHOD_LABELS = { paypal: 'PayPal', demo: 'PayPal (demostración)', free: 'Cupón' };
+
+// Compras de una persona en el formato del campus: una fila por curso, con su parte del descuento.
+export async function purchasesFor(env, userId) {
+    const rows = await Order.purchaseLines(env.DB, userId);
+    return rows.map((row) => {
+        const share = row.subtotal_cents ? row.price_cents - Math.round((row.discount_cents * row.price_cents) / row.subtotal_cents) : row.price_cents;
+        return {
+            order: row.order_id,
+            course: row.course_id,
+            date: (row.paid_at ?? row.created_at).slice(0, 10),
+            amount: share / 100,
+            method: METHOD_LABELS[row.provider] ?? 'Manual',
+            status: row.status
+        };
+    });
+}

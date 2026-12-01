@@ -28,3 +28,8 @@ Thumbs.db
 /playwright-report
 /tests/visual/reference
 /tests/visual/output
+
+# Servidor (Cloudflare Worker): secretos y datos locales de wrangler
+server/.dev.vars
+server/.wrangler/
+server/seed.sql

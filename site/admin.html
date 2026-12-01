@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Administración | Solara Field School</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./theme.css">
+    <link rel="stylesheet" href="./admin.css">
+    <script type="module" src="./admin.js"></script>
+</head>
+<body class="adm">
+    <a class="adm-skip" href="#adm-main">Ir al contenido</a>
+    <div class="adm-shell" id="adm-shell" hidden>
+        <aside class="adm-side" aria-label="Secciones del panel">
+            <a class="adm-brand" href="#/panel"><span aria-hidden="true">✳</span> Solara <small>Administración</small></a>
+            <nav id="adm-nav"></nav>
+            <div class="adm-side-foot">
+                <p id="adm-who" class="adm-muted"></p>
+                <a class="adm-link" href="./" target="_blank" rel="noopener">Ver el sitio ↗</a>
+                <button class="adm-btn ghost" id="adm-logout" type="button">Cerrar sesión</button>
+            </div>
+        </aside>
+        <main class="adm-main" id="adm-main" tabindex="-1"></main>
+    </div>
+    <main class="adm-gate" id="adm-gate" hidden></main>
+    <div class="adm-toasts" id="adm-toasts" role="status" aria-live="polite"></div>
+    <dialog class="adm-dialog" id="adm-dialog"></dialog>
+    <noscript><p class="adm-gate">Activa JavaScript para usar el panel de administración.</p></noscript>
+</body>
+</html>

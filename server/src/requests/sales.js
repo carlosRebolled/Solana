@@ -1,0 +1,61 @@
+// Validación de compras, cupones y reembolsos.
+import { badRequest } from '../lib/http.js';
+import { text, optionalText, email, oneOf, integer, bool, priceToCents, isoDate } from '../lib/validate.js';
+import { COUPON_KINDS, normalizeCode } from '../models/Coupon.js';
+import { ORDER_STATUSES } from '../models/Order.js';
+
+export function checkoutRequest(body, user) {
+    return {
+        method: oneOf(body.method, ['paypal', 'demo'], { field: 'method', fallback: 'paypal' }),
+        buyer: {
+            name: text(body.buyer?.name ?? user.full_name, { field: 'name', min: 2, max: 100, required: true }),
+            email: email(body.buyer?.email ?? user.email),
+            country: optionalText(body.buyer?.country, { field: 'country', max: 2 })?.toUpperCase() ?? user.country ?? null
+        },
+        courses: body.courses,
+        coupon: body.coupon
+    };
+}
+
+// Lista de cursos del carrito: sin repetidos y como máximo 25.
+export function cartIds(courseIds) {
+    if (!Array.isArray(courseIds) || !courseIds.length) throw badRequest('El carrito está vacío.');
+    return [...new Set(courseIds.map((id) => String(id).trim()).filter(Boolean))].slice(0, 25);
+}
+
+export function couponCheckRequest(body) {
+    const code = text(body.code, { field: 'code', max: 40 });
+    if (!code) throw badRequest('Escribe un código.', { field: 'code' });
+    return code;
+}
+
+export function couponRequest(body) {
+    const kind = oneOf(body.kind, COUPON_KINDS, { field: 'kind' });
+    const value = kind === 'percent' ? integer(body.value, { field: 'value', min: 1, max: 100 }) : priceToCents(body.value, { field: 'value' });
+    if (!value) throw badRequest('El descuento debe ser mayor que cero.', { field: 'value' });
+    return {
+        kind, value,
+        label_es: text(body.label_es, { field: 'label_es', max: 120 }),
+        label_en: text(body.label_en, { field: 'label_en', max: 120 }),
+        active: body.active === undefined ? 1 : bool(body.active) ? 1 : 0,
+        max_uses: integer(body.max_uses, { field: 'max_uses', min: 1, max: 1000000, nullable: true }),
+        expires_at: isoDate(body.expires_at, { field: 'expires_at' })
+    };
+}
+
+export function couponCodeRequest(body) {
+    const code = normalizeCode(text(body.code, { field: 'code', min: 3, max: 40, required: true }));
+    if (!/^[A-Z0-9_-]+$/.test(code)) throw badRequest('El código solo admite letras, números, guiones y guion bajo.', { field: 'code' });
+    return code;
+}
+
+export const refundRequest = (body) => ({
+    recordOnly: bool(body.recordOnly),
+    revoke: body.revoke !== false,
+    note: optionalText(body.note, { field: 'note', max: 500 })
+});
+
+export function orderSearchRequest(url) {
+    const status = url.searchParams.get('status');
+    return { q: text(url.searchParams.get('q'), { field: 'q', max: 100 }), status: ORDER_STATUSES.includes(status) ? status : null };
+}

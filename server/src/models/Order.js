@@ -1,0 +1,81 @@
+// Modelo Order (tablas orders y order_items). Todo el dinero va en centavos.
+export const ORDER_STATUSES = ['pending', 'paid', 'failed', 'refunded', 'cancelled'];
+
+const money = (row) => ({ ...row, total: row.total_cents / 100, subtotal: row.subtotal_cents / 100, discount: row.discount_cents / 100 });
+
+export const Order = {
+    find: (db, id) => db.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first(),
+    findByCapture: (db, captureId) => db.prepare('SELECT * FROM orders WHERE provider_capture_id = ?').bind(captureId).first(),
+    findWithBuyer: (db, id) => db.prepare('SELECT o.*, u.full_name, u.email FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?').bind(id).first(),
+
+    async items(db, id) {
+        const { results } = await db.prepare('SELECT * FROM order_items WHERE order_id = ?').bind(id).all();
+        return results;
+    },
+
+    async countForUser(db, userId) {
+        const row = await db.prepare('SELECT COUNT(*) AS total FROM orders WHERE user_id = ?').bind(userId).first();
+        return row.total;
+    },
+
+    async countWithCoupon(db, code) {
+        const row = await db.prepare('SELECT COUNT(*) AS total FROM orders WHERE coupon_code = ?').bind(code).first();
+        return row.total;
+    },
+
+    async forUser(db, userId) {
+        const { results } = await db.prepare('SELECT id, status, total_cents, currency, provider, created_at, paid_at FROM orders WHERE user_id = ? ORDER BY created_at DESC').bind(userId).all();
+        return results;
+    },
+
+    // Una fila por curso de los pedidos pagados o reembolsados de una persona.
+    async purchaseLines(db, userId) {
+        const { results } = await db.prepare(`SELECT o.id AS order_id, o.status, o.provider, o.paid_at, o.created_at, o.subtotal_cents, o.discount_cents, o.currency,
+                i.course_id, i.price_cents
+            FROM orders o JOIN order_items i ON i.order_id = o.id
+            WHERE o.user_id = ? AND o.status IN ('paid', 'refunded') ORDER BY o.created_at`).bind(userId).all();
+        return results;
+    },
+
+    async search(db, { q, status, limit, offset }) {
+        const filters = ['(o.id LIKE ?1 OR u.email LIKE ?1 OR u.full_name LIKE ?1)'];
+        const binds = [`%${q}%`];
+        if (status) { filters.push('o.status = ?2'); binds.push(status); }
+        const where = filters.join(' AND ');
+        const [rows, total] = await db.batch([
+            db.prepare(`SELECT o.*, u.full_name, u.email, (SELECT group_concat(title, ' · ') FROM order_items i WHERE i.order_id = o.id) AS items
+                FROM orders o JOIN users u ON u.id = o.user_id WHERE ${where} ORDER BY o.created_at DESC LIMIT ${limit} OFFSET ${offset}`).bind(...binds),
+            db.prepare(`SELECT COUNT(*) AS total FROM orders o JOIN users u ON u.id = o.user_id WHERE ${where}`).bind(...binds)
+        ]);
+        return { rows: rows.results, total: total.results[0].total };
+    },
+
+    // Ventas reales y de demostración, por separado (cifras del panel).
+    salesStatements: (db, since) => [
+        db.prepare("SELECT COUNT(*) AS orders, COALESCE(SUM(total_cents), 0) AS total, COALESCE(SUM(CASE WHEN paid_at > ? THEN total_cents ELSE 0 END), 0) AS recent FROM orders WHERE status = 'paid' AND provider != 'demo'").bind(since),
+        db.prepare("SELECT COUNT(*) AS orders, COALESCE(SUM(total_cents), 0) AS total FROM orders WHERE status = 'paid' AND provider = 'demo'")
+    ],
+    dailyStatement: (db, since) => db.prepare("SELECT substr(paid_at, 1, 10) AS day, COUNT(*) AS orders, SUM(total_cents) AS total FROM orders WHERE status = 'paid' AND paid_at > ? GROUP BY day ORDER BY day").bind(since),
+    recentStatement: (db) => db.prepare('SELECT o.id, o.status, o.total_cents, o.currency, o.provider, o.created_at, u.full_name, u.email FROM orders o JOIN users u ON u.id = o.user_id ORDER BY o.created_at DESC LIMIT 6'),
+
+    // El pedido y sus líneas se guardan juntos (lote atómico).
+    create: (db, order, buyer, items) => db.batch([
+        db.prepare(`INSERT INTO orders (id, user_id, subtotal_cents, discount_cents, total_cents, currency, coupon_code, provider, buyer_name, buyer_email, buyer_country)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+            .bind(order.id, order.user_id, order.subtotal_cents, order.discount_cents, order.total_cents, order.currency, order.coupon_code, order.provider, buyer.name, buyer.email, buyer.country),
+        ...items.map((item) => db.prepare('INSERT INTO order_items (order_id, course_id, title, price_cents) VALUES (?, ?, ?, ?)').bind(order.id, item.course_id, item.title, item.price_cents))
+    ]),
+
+    setProviderOrder: (db, id, providerOrderId) => db.prepare('UPDATE orders SET provider_order_id = ? WHERE id = ?').bind(providerOrderId, id).run(),
+    setNote: (db, id, note) => db.prepare('UPDATE orders SET note = ? WHERE id = ?').bind(note, id).run(),
+
+    // Los cambios de estado solo valen desde el estado esperado, así dos avisos simultáneos no se pisan.
+    markFailed: (db, id, note) => db.prepare("UPDATE orders SET status = 'failed', note = ? WHERE id = ? AND status = 'pending'").bind(note, id).run(),
+    cancelIfPending: (db, id) => db.prepare("UPDATE orders SET status = 'cancelled' WHERE id = ? AND status = 'pending'").bind(id).run(),
+    markPaidStatement: (db, id, paidAt, captureId) => db.prepare("UPDATE orders SET status = 'paid', paid_at = ?, provider_capture_id = COALESCE(?, provider_capture_id) WHERE id = ? AND status = 'pending'").bind(paidAt, captureId, id),
+    markRefundedStatement: (db, id) => db.prepare("UPDATE orders SET status = 'refunded', refunded_at = ? WHERE id = ? AND status = 'paid'").bind(new Date().toISOString(), id),
+    cancelAbandonedStatement: (db, before) => db.prepare("UPDATE orders SET status = 'cancelled' WHERE status = 'pending' AND created_at < ?").bind(before),
+
+    serialize: money,
+    serializeItem: (item) => ({ ...item, price: item.price_cents / 100 })
+};

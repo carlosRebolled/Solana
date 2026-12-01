@@ -1,5 +1,6 @@
 // Utilidades compartidas por las páginas con el sistema visual nuevo.
-import { courses, englishCourses, footerColumns, contactInfo, findCourse, teachersForCourse, pageHref, pageUrl, findSchool as findSchoolEntry } from './data.js';
+import { courses, englishCourses, footerColumns, contactInfo, findCourse, teachersForCourse, pageHref, pageUrl, findSchool as findSchoolEntry, backend, account } from './data.js';
+import { logout } from './backend.js';
 const findSchoolId = (id) => findSchoolEntry(id)?.id;
 
 export const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es');
@@ -33,7 +34,16 @@ export function price(amount, { from = false } = {}) {
 
 // Duraciones reales leídas de los metadatos de cada video (no se escriben a mano).
 const durationCache = new Map();
+// Con servidor, la duración de cada clase viene del catálogo: así no se pide el video (que puede
+// estar bloqueado) solo para saber cuánto dura.
+function knownDuration(src) {
+    const match = String(src).match(/media\/([a-z0-9-]+)-(\d+)\.mp4$/);
+    const value = match && courses.find((course) => course.id === match[1])?.durations?.[Number(match[2]) - 1];
+    return Number.isFinite(value) && value > 0 ? value : null;
+}
 export function videoDuration(src) {
+    const known = knownDuration(src);
+    if (known) return Promise.resolve(known);
     if (!durationCache.has(src)) {
         durationCache.set(src, new Promise((resolve) => {
             const probe = document.createElement('video');
@@ -282,9 +292,11 @@ function setupMobileMenu() {
     });
 }
 
-// Sesión de DEMOSTRACIÓN guardada en este navegador. No hay contraseñas ni servidor.
+// Sesión. Con servidor es la cuenta real (cookie HttpOnly que el navegador no puede leer; los datos
+// vienen de /api/me). Sin servidor es la sesión de DEMOSTRACIÓN guardada en este navegador.
 const sessionKey = 'solara-demo-session';
 export function getSession() {
+    if (backend) return account.user ? { account: account.user.id, user: account.user } : null;
     try {
         const stored = JSON.parse(localStorage.getItem(sessionKey));
         return stored?.account === 'demo' ? stored : null;
@@ -293,10 +305,13 @@ export function getSession() {
     }
 }
 export function startDemoSession() {
+    if (backend) return;
     try { localStorage.setItem(sessionKey, JSON.stringify({ account: 'demo', since: new Date().toISOString() })); } catch { /* sin almacenamiento */ }
 }
 export function endSession() {
+    if (backend) return logout();
     try { localStorage.removeItem(sessionKey); } catch { /* sin almacenamiento */ }
+    return Promise.resolve();
 }
 
 const personIcon = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';

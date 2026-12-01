@@ -8,7 +8,15 @@
         "site": "node scripts/serve-site.mjs 8874",
         "test:site": "playwright test",
         "visual:geometry": "node tests/visual/geometry.mjs",
-        "seo:build": "node scripts/build-seo.mjs"
+        "seo:build": "node scripts/build-seo.mjs",
+        "server:migrate": "wrangler d1 migrations apply solara --config server/wrangler.jsonc --local",
+        "server:seed": "node server/scripts/seed.mjs --local",
+        "server:dev": "wrangler dev --config server/wrangler.jsonc --port 8787",
+        "server:admin": "node server/scripts/create-admin.mjs --local",
+        "server:test": "node --test \"server/tests/unit/*.test.mjs\" && node server/tests/run-e2e.mjs",
+        "server:test:unit": "node --test \"server/tests/unit/*.test.mjs\"",
+        "server:test:e2e": "node server/tests/run-e2e.mjs",
+        "server:smoke": "node server/tests/api-smoke.mjs"
     },
     "devDependencies": {
         "@playwright/test": "^1.65.1",

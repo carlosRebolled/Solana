@@ -1,0 +1,113 @@
+// Lecturas y operaciones del panel que combinan varias tablas: cifras del inicio, ficha de un curso o
+// de una persona, ajustes, exportaciones y limpieza diaria.
+import { badRequest, notFound } from '../lib/http.js';
+import { abilities } from '../policies/StaffPolicy.js';
+import { Course } from '../models/Course.js';
+import { Lesson } from '../models/Lesson.js';
+import { LearningPath } from '../models/LearningPath.js';
+import { Feedback } from '../models/Feedback.js';
+import { Enrollment } from '../models/Enrollment.js';
+import { Order } from '../models/Order.js';
+import { User } from '../models/User.js';
+import { Setting } from '../models/Setting.js';
+import { Session, AuthAttempt } from '../models/Session.js';
+import { PasswordReset, LessonProgress } from '../models/Account.js';
+import { Report } from '../models/Report.js';
+
+const DAY = 864e5;
+
+// Cifras del inicio del panel. Las de ventas solo se calculan para quien puede verlas.
+export async function dashboard(env, user) {
+    const db = env.DB;
+    const since30 = new Date(Date.now() - 30 * DAY).toISOString();
+    const [courses, lessons, newFeedback, completedLessons] = await Promise.all([
+        Course.countByStatus(db), Lesson.publishedVideoStats(db), Feedback.countNew(db), LessonProgress.count(db)
+    ]);
+    const base = { courses, lessons, newFeedback, completedLessons };
+    if (!abilities.sales(user)) return base;
+
+    const [students, revenue, demoRevenue, enrollments, daily, topCourses, recentOrders] = await db.batch([
+        User.studentStatement(db, since30),
+        ...Order.salesStatements(db, since30),
+        Enrollment.countStatement(db),
+        Order.dailyStatement(db, since30),
+        Enrollment.topCoursesStatement(db),
+        Order.recentStatement(db)
+    ]);
+    const paid = revenue.results[0];
+    return {
+        ...base,
+        students: students.results[0],
+        // Los pagos de demostración se cuentan aparte para no inflar las ventas reales.
+        revenue: { orders: paid.orders, total: paid.total / 100, recent: paid.recent / 100 },
+        demoRevenue: { orders: demoRevenue.results[0].orders, total: demoRevenue.results[0].total / 100 },
+        enrollments: enrollments.results[0].total,
+        daily: daily.results.map((row) => ({ day: row.day, orders: row.orders, total: row.total / 100 })),
+        topCourses: topCourses.results,
+        recentOrders: recentOrders.results.map((row) => ({ ...row, total: row.total_cents / 100 }))
+    };
+}
+
+export async function courseDetail(env, id) {
+    const course = await Course.find(env.DB, id);
+    if (!course) throw notFound('Curso no encontrado.');
+    const [lessons, enrollments, completions] = await Promise.all([
+        Lesson.forCourse(env.DB, id), Enrollment.countForCourse(env.DB, id), LessonProgress.completionsForCourse(env.DB, id)
+    ]);
+    return { course: Course.serialize(course), lessons, enrollments, completions };
+}
+
+export async function userDetail(env, id) {
+    const user = await User.find(env.DB, id);
+    if (!user) throw notFound('Persona no encontrada.');
+    const [enrollments, orders, sessions, progress, feedback] = await Promise.all([
+        Enrollment.forUserDetailed(env.DB, id), Order.forUser(env.DB, id), Session.forUser(env.DB, id),
+        LessonProgress.forUser(env.DB, id), Feedback.recentForUser(env.DB, id)
+    ]);
+    return {
+        user: User.toAdmin(user),
+        enrollments,
+        orders: orders.map((row) => ({ ...row, total: row.total_cents / 100 })),
+        sessions,
+        progress,
+        feedback
+    };
+}
+
+// La ruta de la portada debe existir (regla que depende del estado; la forma la revisa el request).
+export async function saveSetting(env, user, key, value) {
+    if (key === 'salesPage' && !(await LearningPath.exists(env.DB, value.path))) throw badRequest('La ruta de la portada no existe.', { field: 'path' });
+    await Setting.save(env.DB, key, value, user.id);
+}
+
+// ---------- Exportaciones CSV ----------
+
+// Las celdas que empiezan con = + - @ se escapan para que una hoja de cálculo no las ejecute.
+export function csvCell(value) {
+    if (value === null || value === undefined) return '';
+    let cell = String(value);
+    if (/^[=+\-@\t\r]/.test(cell)) cell = `'${cell}`;
+    return /[",\n\r;]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
+}
+
+export function toCsv(rows) {
+    const columns = rows.length ? Object.keys(rows[0]) : [];
+    // La marca BOM hace que Excel abra el archivo como UTF-8.
+    return `﻿${[columns.join(','), ...rows.map((row) => columns.map((column) => csvCell(row[column])).join(','))].join('\r\n')}`;
+}
+
+export const exportRows = (env, kind) => Report.rows(env.DB, kind);
+
+// ---------- Limpieza diaria (cron) ----------
+
+// Sesiones vencidas, intentos viejos, enlaces vencidos y pedidos pendientes de más de un día.
+export async function dailyCleanup(env) {
+    const now = new Date().toISOString();
+    const day = new Date(Date.now() - DAY).toISOString();
+    await env.DB.batch([
+        Session.deleteExpiredStatement(env.DB, now),
+        AuthAttempt.deleteOlderStatement(env.DB, day),
+        PasswordReset.deleteExpiredStatement(env.DB, now),
+        Order.cancelAbandonedStatement(env.DB, day)
+    ]);
+}

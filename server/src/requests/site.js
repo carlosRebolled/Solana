@@ -1,0 +1,88 @@
+// Validación de mensajes «Escríbenos», ajustes del sitio, estado del campus y paginación.
+import { badRequest } from '../lib/http.js';
+import { text, optionalText, email, oneOf, integer, bool } from '../lib/validate.js';
+import { FEEDBACK_KINDS, FEEDBACK_STATUSES } from '../models/Feedback.js';
+
+export const PAGE_SIZE = 50;
+
+export function pageRequest(url) {
+    const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+    return { page, pageSize: PAGE_SIZE, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE };
+}
+
+// `user` completa el nombre y el correo si la persona tiene sesión y no los escribió.
+export function feedbackRequest(body, user) {
+    return {
+        kind: oneOf(body.kind, FEEDBACK_KINDS, { field: 'kind', fallback: 'pregunta' }),
+        topic: optionalText(body.topic, { field: 'topic', max: 80 }),
+        reference: optionalText(body.reference, { field: 'reference', max: 120 }),
+        message: text(body.message, { field: 'message', min: 5, max: 4000, required: true }),
+        name: optionalText(body.name, { field: 'name', max: 100 }) ?? user?.full_name ?? null,
+        email: body.email ? email(body.email) : user?.email ?? null,
+        page: optionalText(body.page, { field: 'page', max: 300 }),
+        language: oneOf(body.language, ['es', 'en'], { field: 'language', fallback: 'es' })
+    };
+}
+
+export const feedbackUpdateRequest = (body) => ({
+    status: oneOf(body.status, FEEDBACK_STATUSES, { field: 'status' }),
+    admin_note: optionalText(body.admin_note, { field: 'admin_note', max: 2000 })
+});
+
+export const feedbackFilterRequest = (url) => {
+    const status = url.searchParams.get('status');
+    return FEEDBACK_STATUSES.includes(status) ? status : null;
+};
+
+// Claves del campus que se guardan en el servidor (las mismas que usa el navegador).
+export const STATE_KEYS = new Set([
+    'solara-demo-progress', 'solara-demo-notes', 'solara-demo-last', 'solara-demo-activity', 'solara-demo-goal',
+    'solara-demo-positions', 'solara-demo-marks', 'solara-demo-saved', 'solara-demo-prefs', 'solara-demo-log',
+    'solara-demo-badges', 'solara-demo-profile'
+]);
+export const MAX_STATE_BYTES = 300 * 1024; // la foto de perfil recortada ocupa unos 40 KB
+
+export function stateKey(key) {
+    if (!STATE_KEYS.has(key)) throw badRequest('Clave no permitida.');
+    return key;
+}
+
+// null borra la clave; cualquier otro valor debe ser texto JSON.
+export function stateValueRequest(body) {
+    if (body.value === null) return null;
+    if (typeof body.value !== 'string') throw badRequest('El valor debe ser texto JSON.');
+    if (body.value.length > MAX_STATE_BYTES) throw badRequest('El valor es demasiado grande.');
+    try { JSON.parse(body.value); } catch { throw badRequest('El valor no es JSON.'); }
+    return body.value;
+}
+
+const pair = (value, field, max = 160) => [text(value?.[0], { field, max }), text(value?.[1], { field, max })];
+const nullableText = (value, field, max) => optionalText(value, { field, max });
+
+// Forma de cada ajuste. Que la ruta de la portada exista se revisa en SettingService.
+export const settingRequests = {
+    access: (value) => ({ freePreviewLessons: integer(value?.freePreviewLessons, { field: 'freePreviewLessons', min: 0, max: 50 }) }),
+    discountContactEmail: (value) => (value ? email(value, { field: 'discountContactEmail' }) : ''),
+    contactInfo: (value) => ({
+        email: value?.email ? email(value.email, { field: 'contactEmail' }) : null,
+        phone: nullableText(value?.phone, 'phone', 40),
+        whatsapp: nullableText(value?.whatsapp, 'whatsapp', 40),
+        location: pair(value?.location, 'location', 80),
+        hours: value?.hours && (value.hours[0] || value.hours[1]) ? pair(value.hours, 'hours', 120) : null
+    }),
+    salesPage: (value) => {
+        const video = String(value?.previewVideo ?? '');
+        if (!/^\.\/media\/[a-z0-9-]+-\d+\.mp4$/.test(video)) throw badRequest('El video de la portada debe ser una clase, por ejemplo ./media/campo-1.mp4.', { field: 'previewVideo' });
+        return {
+            path: String(value?.path ?? ''),
+            previewVideo: video,
+            students: { value: integer(value?.students?.value ?? 0, { field: 'students', min: 0, max: 10000000 }), demo: bool(value?.students?.demo) },
+            rating: {
+                value: Math.min(5, Math.max(0, Math.round(Number(value?.rating?.value ?? 0) * 10) / 10 || 0)),
+                reviews: integer(value?.rating?.reviews ?? 0, { field: 'reviews', min: 0, max: 10000000 }),
+                demo: bool(value?.rating?.demo)
+            },
+            guarantee: { days: integer(value?.guarantee?.days ?? 0, { field: 'guarantee', min: 0, max: 365 }), demo: bool(value?.guarantee?.demo) }
+        };
+    }
+};
