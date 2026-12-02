@@ -1,5 +1,6 @@
 // Modelo del sitio: cifras del inicio, mensajes, ajustes y registro de cambios.
 import { request, id, query } from './api.js';
+import { environment } from '../../environment.js';
 
 export const Stats = {
     get: () => request('GET', '/api/admin/stats')
@@ -22,5 +23,9 @@ export const Audit = {
     page: (page) => request('GET', `/api/admin/audit${query({ page })}`)
 };
 
-// Las exportaciones son enlaces de descarga directa.
-export const exportUrl = (kind) => `/api/admin/export/${kind}`;
+// Las exportaciones son enlaces de descarga directa. En la demostración el archivo se arma aquí mismo.
+export async function exportUrl(kind) {
+    if (environment.backend) return `/api/admin/export/${kind}`;
+    const { demoCsv } = await import('./demo/server.js');
+    return demoCsv(kind);
+}

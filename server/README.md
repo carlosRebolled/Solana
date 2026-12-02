@@ -33,7 +33,7 @@ Una sola base de código, tres comportamientos. Cada parte detecta sola dónde c
 | Cómo se detecta | Las páginas no traen la marca `solara-env` (no hay servidor). | `APP_ENV=development` en `server/.dev.vars`. | `APP_ENV: "production"` en `wrangler.jsonc` (también si falta). |
 | Aviso arriba de la página | «Versión de demostración» | «Entorno local» | Ninguno |
 | Cuentas | Cuenta de demostración, solo en el navegador | Reales, base de datos local | Reales, base de datos de producción |
-| Panel `/admin` | No disponible (lo explica) | Sí | Sí |
+| Panel `/admin` | De demostración: «Administrador» (admin@demo.solara) o «Colaborador» (colaborador@demo.solara), sin contraseña. Datos de ejemplo guardados solo en el navegador | Sí, con cuentas reales | Sí, con cuentas reales |
 | «Simular pago aprobado» | Sí (nada es real) | Solo con `DEMO_PAYMENTS=true` | Nunca, aunque se active la variable |
 | «¿Olvidaste tu contraseña?» | Aviso (no hay cuentas) | El enlace aparece en la terminal de `server:dev` | Pide escribir a la escuela hasta configurar un servicio de correo |
 
@@ -84,6 +84,13 @@ El panel también separa modelo, vista y controlador. Corre en el navegador y ha
 | Arranque | `app.js` | Acceso, menú y rutas: cada sección (`#/cursos`, `#/personas`…) va a su controlador. | — |
 
 Las vistas no dependen del navegador, así que se prueban con `npm.cmd run test:admin` (`tests/admin/`).
+
+**En la versión de demostración** (GitHub Pages, sin servidor), `models/api.js` no usa la red: las mismas llamadas las responde `models/demo/`.
+
+- `store.js` tiene los datos de ejemplo, armados a partir de `site/data.js` y guardados solo en el navegador.
+- `server.js` atiende las mismas rutas con los mismos permisos por rol.
+- Los controladores y las vistas no cambian.
+- En desarrollo y producción esa carpeta nunca se carga.
 
 ### Roles
 

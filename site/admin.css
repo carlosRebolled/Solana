@@ -121,3 +121,7 @@ body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Robot
 }
 @media (prefers-reduced-motion: reduce) { .adm-progress span { transition: none; } }
 .adm .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Entrada al panel en la versión de demostración. */
+.adm-demo-accounts { display: grid; gap: 10px; }
+.adm-demo-accounts .adm-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; text-align: left; }
+.adm-demo-accounts small { font-weight: 400; opacity: .85; }

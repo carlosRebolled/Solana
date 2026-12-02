@@ -860,14 +860,38 @@ test('carrito: se pueden quitar cursos en la página de pago y en la ventana del
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solara-demo-cart')))).toEqual([]);
 });
 
-test('entorno de demostración (GitHub Pages): aviso visible, cuenta de demostración y panel no disponible', async ({ page }) => {
+test('entorno de demostración (GitHub Pages): aviso visible y cuentas de demostración', async ({ page }) => {
     for (const route of ['/', '/catalogo.html', '/login.html', '/blog.html', '/campus.html']) {
         await page.goto(route);
         await expect(page.locator('.env-banner.is-demo'), route).toContainText('Versión de demostración');
     }
     await page.goto('/login.html');
     await expect(page.locator('#demo-login')).toBeVisible();
+    await expect(page.locator('#demo-staff a')).toHaveText([/Administrador.*admin@demo\.solara/, /Colaborador.*colaborador@demo\.solara/]);
     await page.goto('/admin.html');
-    await expect(page.locator('#adm-gate')).toContainText('no está disponible en la versión de demostración');
+    await expect(page.locator('#adm-demo-login')).toBeVisible();
     await expect(page.locator('#adm-login')).toHaveCount(0);
+});
+
+test('panel de demostración: el administrador cambia datos (solo en el navegador) y el colaborador ve menos', async ({ page }) => {
+    const apiCalls = [];
+    page.on('request', (request) => { if (request.url().includes('/api/')) apiCalls.push(request.url()); });
+    await page.goto('/login.html');
+    await page.locator('#demo-staff a', { hasText: 'Administrador' }).click();
+    await expect(page.locator('#adm-who')).toContainText('Administrador');
+    await expect(page.locator('#adm-nav a')).toHaveCount(10);
+    await page.goto('/admin.html#/cupones');
+    await page.locator('#new-coupon').click();
+    await page.locator('#adm-dialog [name="code"]').fill('prueba15');
+    await page.locator('#adm-dialog [name="value"]').fill('15');
+    await page.locator('#adm-dialog [type="submit"]').click();
+    await expect(page.locator('[data-code="PRUEBA15"]')).toBeVisible();
+    await page.reload();
+    await expect(page.locator('[data-code="PRUEBA15"]')).toBeVisible();
+    await page.locator('#adm-logout').click();
+    await page.locator('[data-demo-role="editor"]').click();
+    await expect(page.locator('#adm-nav a')).toHaveText([/Resumen/, /Cursos/, /Escuelas/, /Imágenes/, /Mensajes/]);
+    await page.goto('/admin.html#/personas');
+    await expect(page).toHaveURL(/#\/panel$/);
+    expect(apiCalls, 'la demostración no llama al servidor').toEqual([]);
 });

@@ -10,7 +10,7 @@ import { STATUS } from './core/format.js';
 import { busy, formData } from './core/ui.js';
 import { Auth } from './models/people.js';
 import { Feedback } from './models/site.js';
-import { navigation, loginForm, loading, loadError, environmentBanner, demoNotice } from './views/layout.js';
+import { navigation, loginForm, loading, loadError, environmentBanner, demoLogin } from './views/layout.js';
 import { environment } from '../environment.js';
 import * as dashboard from './controllers/dashboard.js';
 import * as courses from './controllers/courses.js';
@@ -75,6 +75,7 @@ function showLogin(message = '') {
     $('adm-shell').hidden = true;
     const gate = $('adm-gate');
     gate.hidden = false;
+    if (!environment.backend) return showDemoLogin(gate, message);
     gate.innerHTML = loginForm(message);
     const form = $('adm-login');
     form.addEventListener('submit', async (event) => {
@@ -92,6 +93,22 @@ function showLogin(message = '') {
         });
     });
     gate.querySelector('[autofocus]')?.focus();
+}
+
+// Demostración: botones para entrar como administrador o colaborador de ejemplo.
+function showDemoLogin(gate, message) {
+    gate.innerHTML = demoLogin(message);
+    gate.querySelectorAll('[data-demo-role]').forEach((button) => button.addEventListener('click', async () => {
+        await Auth.demo(button.dataset.demoRole);
+        location.hash = '#/panel';
+        await start();
+    }));
+    gate.querySelector('#adm-demo-reset').addEventListener('click', async () => {
+        const { reset } = await import('./models/demo/store.js');
+        reset();
+        gate.querySelector('.adm-error').textContent = 'Listo: los datos de ejemplo volvieron a como estaban al principio.';
+    });
+    gate.querySelector('[data-demo-role]')?.focus();
 }
 
 async function start() {
@@ -119,9 +136,10 @@ window.addEventListener('hashchange', route);
 window.addEventListener('adm:refresh', route);
 window.addEventListener('adm:unauthorized', (event) => showLogin(event.detail));
 
-if (environment.backend) {
-    start();
-} else {
-    $('adm-gate').hidden = false;
-    $('adm-gate').innerHTML = demoNotice();
+// Demostración: «admin.html?demo=admin» o «?demo=editor» (enlaces de la página de acceso) entra directo.
+const demoRole = new URLSearchParams(location.search).get('demo');
+if (!environment.backend && ['admin', 'editor'].includes(demoRole)) {
+    await Auth.demo(demoRole);
+    history.replaceState(null, '', location.pathname + '#/panel');
 }
+start();

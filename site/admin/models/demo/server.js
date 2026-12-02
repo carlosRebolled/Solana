@@ -1,0 +1,572 @@
+// «Servidor» de demostración del panel: responde en el navegador las mismas rutas que la API real
+// (server/src/routes.js) con los datos de store.js. Solo se usa en la versión de demostración (GitHub
+// Pages). Repite los permisos por rol y las reglas principales para que la demostración se comporte
+// como el panel real, pero no reemplaza al servidor: en desarrollo y producción nunca se carga.
+import { ApiError } from '../api.js';
+import { load, save, newId, sessionUser, startSession, endSession, DEMO_ACCOUNTS } from './store.js';
+
+// ---------- Utilidades ----------
+
+const fail = (status, message, field) => { throw new ApiError(status, { error: { message, ...(field ? { details: { field } } : {}) } }); };
+const notFound = (message) => fail(404, message);
+const conflict = (message) => fail(409, message);
+const now = () => new Date().toISOString();
+const PAGE_SIZE = 50;
+
+// Mismos permisos que server/src/policies/StaffPolicy.js.
+const ABILITIES = {
+    catalog: (user) => ['admin', 'editor'].includes(user?.role),
+    feedback: (user) => ['admin', 'editor'].includes(user?.role),
+    sales: (user) => user?.role === 'admin',
+    users: (user) => user?.role === 'admin',
+    settings: (user) => user?.role === 'admin',
+    audit: (user) => user?.role === 'admin'
+};
+
+function authorize(ability) {
+    const user = sessionUser();
+    if (!user) fail(401, 'Inicia sesión para continuar.');
+    if (!ABILITIES[ability](user)) fail(403, 'No tienes permiso para esta acción.');
+    return user;
+}
+
+function audit(user, action, target = null, detail = null) {
+    load().audit.unshift({ id: newId('a'), at: now(), user_id: user.id, full_name: user.full_name, action, target, detail: detail ? JSON.stringify(detail) : null, ip: 'demostración' });
+}
+
+// Guarda y deja registro en un solo paso.
+const commit = (user, action, target, detail) => { audit(user, action, target, detail); save(); };
+
+const text = (value, field, { min = 0, max = 500, required = false } = {}) => {
+    const result = String(value ?? '').trim();
+    if (required && !result) fail(400, `Falta el campo «${field}».`, field);
+    if (result.length < min) fail(400, `«${field}» debe tener al menos ${min} caracteres.`, field);
+    if (result.length > max) fail(400, `«${field}» admite como máximo ${max} caracteres.`, field);
+    return result;
+};
+const slug = (value, field = 'id') => {
+    const result = text(value, field, { required: true, min: 2, max: 60 }).toLowerCase();
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(result)) fail(400, 'El identificador solo admite letras minúsculas, números y guiones.', field);
+    return result;
+};
+const integer = (value, field, { min = 0, max = 10000, nullable = false } = {}) => {
+    if (nullable && (value === null || value === undefined || value === '')) return null;
+    const number = Number(value);
+    if (!Number.isInteger(number) || number < min || number > max) fail(400, `«${field}» debe estar entre ${min} y ${max}.`, field);
+    return number;
+};
+const price = (value) => {
+    if (value === null || value === undefined || value === '') return null;
+    const number = Number(value);
+    if (!Number.isFinite(number) || number < 0 || number > 100000) fail(400, 'El precio no es válido.', 'price');
+    return Math.round(number * 100) / 100;
+};
+const email = (value) => {
+    const result = text(value, 'email', { required: true, max: 254 }).toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(result)) fail(400, 'El correo no tiene un formato válido.', 'email');
+    return result;
+};
+const page = (params) => Math.max(1, Number(params.get('page')) || 1);
+const paginate = (rows, number) => ({ rows: rows.slice((number - 1) * PAGE_SIZE, number * PAGE_SIZE), total: rows.length, page: number, pageSize: PAGE_SIZE });
+const byDate = (field) => (a, b) => String(b[field]).localeCompare(String(a[field]));
+const matches = (q, ...values) => !q || values.some((value) => String(value ?? '').toLowerCase().includes(q.toLowerCase()));
+
+// ---------- Lecturas compartidas ----------
+
+const courseRow = (data, course) => {
+    const lessons = data.lessons.filter((lesson) => lesson.course_id === course.id);
+    return { ...course, lesson_count: lessons.length, video_count: lessons.filter((lesson) => lesson.video_key).length, enrollment_count: data.enrollments.filter((row) => row.course_id === course.id).length };
+};
+const sortCourses = (a, b) => a.position - b.position || a.title_es.localeCompare(b.title_es);
+const lessonsOf = (data, courseId) => data.lessons.filter((lesson) => lesson.course_id === courseId).sort((a, b) => a.position - b.position);
+const renumber = (data, courseId, ids) => ids.forEach((id, index) => { data.lessons.find((lesson) => lesson.id === id).position = index + 1; });
+const userName = (data, id) => data.users.find((user) => user.id === id);
+
+const userRow = (data, user) => ({
+    id: user.id, email: user.email, name: user.full_name, role: user.role, status: user.status, country: user.country ?? null, language: 'es',
+    createdAt: user.created_at, lastLoginAt: user.last_login_at,
+    courses: data.enrollments.filter((row) => row.user_id === user.id).length,
+    spent: data.orders.filter((order) => order.user_id === user.id && order.status === 'paid').reduce((sum, order) => sum + order.total, 0)
+});
+
+const orderRow = (data, order) => {
+    const buyer = userName(data, order.user_id);
+    return { ...order, full_name: buyer?.full_name ?? '—', email: buyer?.email ?? '—', items: order.items.map((item) => item.title).join(' · ') };
+};
+
+// ---------- Rutas ----------
+
+const routes = [];
+const route = (method, pattern, handler) => {
+    const keys = [];
+    const regex = new RegExp(`^${pattern.replace(/:([a-zA-Z]+)/g, (_, key) => { keys.push(key); return '([^/]+)'; })}$`);
+    routes.push({ method, regex, keys, handler });
+};
+
+// Sesión
+route('POST', '/api/auth/login', () => fail(403, 'En la versión de demostración se entra con los botones «Administrador» o «Colaborador».'));
+route('POST', '/api/auth/logout', () => { endSession(); return { ok: true }; });
+route('GET', '/api/admin/me', () => {
+    const user = authorize('catalog');
+    return { user: { id: user.id, name: user.full_name, email: user.email, role: user.role }, permissions: Object.fromEntries(Object.keys(ABILITIES).map((key) => [key, ABILITIES[key](user)])) };
+});
+
+// Inicio
+route('GET', '/api/admin/stats', () => {
+    const user = authorize('catalog');
+    const data = load();
+    const published = new Set(data.courses.filter((course) => course.status === 'published').map((course) => course.id));
+    const publishedLessons = data.lessons.filter((lesson) => published.has(lesson.course_id));
+    const counts = {};
+    for (const course of data.courses) counts[course.status] = (counts[course.status] ?? 0) + 1;
+    const base = { courses: counts, lessons: { total: publishedLessons.length, withVideo: publishedLessons.filter((lesson) => lesson.video_key).length }, newFeedback: data.feedback.filter((item) => item.status === 'new').length, completedLessons: 0 };
+    if (!ABILITIES.sales(user)) return base;
+    const since = new Date(Date.now() - 30 * 864e5).toISOString();
+    const paid = data.orders.filter((order) => order.status === 'paid');
+    const daily = {};
+    for (const order of paid.filter((item) => item.paid_at > since)) {
+        const day = order.paid_at.slice(0, 10);
+        daily[day] ??= { day, orders: 0, total: 0 };
+        daily[day].orders += 1;
+        daily[day].total += order.total;
+    }
+    const top = {};
+    for (const row of data.enrollments) top[row.course_id] = (top[row.course_id] ?? 0) + 1;
+    const students = data.users.filter((item) => item.role === 'student');
+    return {
+        ...base,
+        students: { total: students.length, recent: students.filter((item) => item.created_at > since).length },
+        // En la demostración todos los pedidos son de prueba: no cuentan como ingresos reales.
+        revenue: { orders: 0, total: 0, recent: 0 },
+        demoRevenue: { orders: paid.length, total: paid.reduce((sum, order) => sum + order.total, 0) },
+        enrollments: data.enrollments.length,
+        daily: Object.values(daily).sort((a, b) => a.day.localeCompare(b.day)),
+        topCourses: Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, total]) => ({ id, title: data.courses.find((course) => course.id === id)?.title_es ?? id, total })),
+        recentOrders: [...data.orders].sort(byDate('created_at')).slice(0, 6).map((order) => orderRow(data, order))
+    };
+});
+
+// Cursos y clases
+function courseInput(data, body) {
+    const title_es = text(body.title_es, 'title_es', { required: true, min: 3, max: 160 });
+    const topics = data.schools.map((school) => school.topic);
+    if (!topics.includes(body.topic)) fail(400, `«topic» debe ser uno de: ${topics.join(', ')}.`, 'topic');
+    if (body.status && !['draft', 'coming_soon', 'published', 'archived'].includes(body.status)) fail(400, '«status» no es válido.', 'status');
+    return {
+        title_es, title_en: text(body.title_en, 'title_en', { max: 160 }) || title_es,
+        description_es: text(body.description_es, 'description_es', { max: 2000 }), description_en: text(body.description_en, 'description_en', { max: 2000 }),
+        audience_es: text(body.audience_es, 'audience_es', { max: 400 }), audience_en: text(body.audience_en, 'audience_en', { max: 400 }),
+        topic: body.topic, status: body.status || 'draft', level: body.level || null, price: price(body.price),
+        image: body.image || 'forest', wave: body.wave || null, position: integer(body.position ?? 0, 'position')
+    };
+}
+
+route('GET', '/api/admin/courses', () => { authorize('catalog'); const data = load(); return { courses: [...data.courses].sort(sortCourses).map((course) => courseRow(data, course)) }; });
+route('GET', '/api/admin/courses/:id', ({ id }) => {
+    authorize('catalog');
+    const data = load();
+    const course = data.courses.find((item) => item.id === id) ?? notFound('Curso no encontrado.');
+    return { course, lessons: lessonsOf(data, id), enrollments: data.enrollments.filter((row) => row.course_id === id).length, completions: [] };
+});
+route('POST', '/api/admin/courses', (params, body) => {
+    const user = authorize('catalog');
+    const data = load();
+    const id = slug(body.id);
+    const input = courseInput(data, body);
+    if (data.courses.some((course) => course.id === id)) conflict('Ya existe un curso con ese identificador.');
+    data.courses.push({ id, ...input });
+    commit(user, 'course.create', id, { title: input.title_es });
+    return { id };
+});
+route('PUT', '/api/admin/courses/:id', ({ id }, body) => {
+    const user = authorize('catalog');
+    const data = load();
+    const course = data.courses.find((item) => item.id === id) ?? notFound('Curso no encontrado.');
+    const input = courseInput(data, body);
+    if (input.status === 'published' && !lessonsOf(data, id).length) fail(400, 'Agrega al menos una clase antes de publicar el curso.', 'status');
+    Object.assign(course, input);
+    commit(user, 'course.update', id, { title: input.title_es });
+    return { ok: true };
+});
+route('DELETE', '/api/admin/courses/:id', ({ id }) => {
+    const user = authorize('catalog');
+    const data = load();
+    if (data.enrollments.some((row) => row.course_id === id) || data.orders.some((order) => order.items.some((item) => item.course_id === id))) conflict('Este curso tiene ventas o estudiantes. Archívalo en lugar de borrarlo.');
+    if (!data.courses.some((course) => course.id === id)) notFound('Curso no encontrado.');
+    data.courses = data.courses.filter((course) => course.id !== id);
+    data.lessons = data.lessons.filter((lesson) => lesson.course_id !== id);
+    commit(user, 'course.delete', id);
+    return { ok: true };
+});
+
+const lessonInput = (body) => {
+    const title_es = text(body.title_es, 'title_es', { required: true, min: 2, max: 160 });
+    return { title_es, title_en: text(body.title_en, 'title_en', { max: 160 }) || title_es, summary_es: text(body.summary_es, 'summary_es', { max: 1000 }), summary_en: text(body.summary_en, 'summary_en', { max: 1000 }), is_preview: body.is_preview ? 1 : 0 };
+};
+route('POST', '/api/admin/courses/:id/lessons', ({ id }, body) => {
+    const user = authorize('catalog');
+    const data = load();
+    if (!data.courses.some((course) => course.id === id)) notFound('Curso no encontrado.');
+    const lesson = { id: newId('l'), course_id: id, position: lessonsOf(data, id).length + 1, video_key: null, duration_s: null, ...lessonInput(body) };
+    data.lessons.push(lesson);
+    commit(user, 'lesson.create', id, { title: lesson.title_es });
+    return { id: lesson.id, position: lesson.position };
+});
+route('PUT', '/api/admin/courses/:id/lessons/order', ({ id }, body) => {
+    const user = authorize('catalog');
+    const data = load();
+    const current = lessonsOf(data, id).map((lesson) => lesson.id);
+    const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+    if (ids.length !== current.length || new Set(ids).size !== ids.length || ids.some((item) => !current.includes(item))) fail(400, 'La lista de clases no coincide con las del curso.');
+    renumber(data, id, ids);
+    commit(user, 'lesson.reorder', id);
+    return { ok: true };
+});
+route('PUT', '/api/admin/lessons/:id', ({ id }, body) => {
+    const user = authorize('catalog');
+    const lesson = load().lessons.find((item) => item.id === id) ?? notFound('Clase no encontrada.');
+    Object.assign(lesson, lessonInput(body));
+    commit(user, 'lesson.update', id, { title: lesson.title_es });
+    return { ok: true };
+});
+route('DELETE', '/api/admin/lessons/:id', ({ id }) => {
+    const user = authorize('catalog');
+    const data = load();
+    const lesson = data.lessons.find((item) => item.id === id) ?? notFound('Clase no encontrada.');
+    const rest = lessonsOf(data, lesson.course_id).filter((item) => item.id !== id).map((item) => item.id);
+    if (data.courses.find((course) => course.id === lesson.course_id)?.status === 'published' && !rest.length) conflict('Un curso publicado necesita al menos una clase.');
+    data.lessons = data.lessons.filter((item) => item.id !== id);
+    renumber(data, lesson.course_id, rest);
+    commit(user, 'lesson.delete', lesson.course_id, { title: lesson.title_es });
+    return { ok: true };
+});
+route('DELETE', '/api/admin/lessons/:id/video', ({ id }) => {
+    const user = authorize('catalog');
+    const lesson = load().lessons.find((item) => item.id === id) ?? notFound('Clase no encontrada.');
+    lesson.video_key = null;
+    commit(user, 'media.video.remove', lesson.course_id);
+    return { ok: true };
+});
+
+// Archivos: en la demostración no se sube nada (no hay dónde guardarlo).
+const NO_UPLOADS = 'En la versión de demostración no se suben archivos. Con el servidor local o en producción, sí.';
+route('GET', '/api/admin/media', () => { authorize('catalog'); return { media: load().media }; });
+route('DELETE', '/api/admin/media', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
+route('POST', '/api/admin/uploads/image', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
+route('POST', '/api/admin/uploads/video', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
+route('POST', '/api/admin/uploads/video/abort', () => ({ ok: true }));
+
+// Escuelas y rutas
+route('GET', '/api/admin/schools', () => {
+    authorize('catalog');
+    const data = load();
+    const order = (a, b) => a.position - b.position || a.title_es.localeCompare(b.title_es);
+    return { schools: [...data.schools].sort(order).map((school) => ({ ...school, course_count: data.courses.filter((course) => course.topic === school.topic).length })), paths: [...data.paths].sort(order) };
+});
+const schoolInput = (body) => {
+    const title_es = text(body.title_es, 'title_es', { required: true, min: 3, max: 160 });
+    return { topic: slug(body.topic, 'topic'), title_es, title_en: text(body.title_en, 'title_en') || title_es, description_es: text(body.description_es, 'description_es', { max: 1000 }), description_en: text(body.description_en, 'description_en', { max: 1000 }), image: body.image || 'forest', color: body.color || 'lime', shape: body.shape || 'compass', position: integer(body.position ?? 0, 'position') };
+};
+const saveSchool = ({ id }, body) => {
+    const user = authorize('catalog');
+    const data = load();
+    const input = schoolInput(body);
+    if (id) {
+        const school = data.schools.find((item) => item.id === id) ?? notFound('Escuela no encontrada.');
+        if (data.schools.some((item) => item.topic === input.topic && item.id !== id)) conflict('Otra escuela ya usa ese tema.');
+        for (const course of data.courses) if (course.topic === school.topic) course.topic = input.topic;
+        Object.assign(school, input);
+        commit(user, 'school.update', id, { title: input.title_es });
+        return { ok: true };
+    }
+    const newSchool = slug(body.id);
+    if (data.schools.some((item) => item.id === newSchool || item.topic === input.topic)) conflict('Ya existe una escuela con ese identificador o tema.');
+    data.schools.push({ id: newSchool, ...input });
+    commit(user, 'school.create', newSchool, { title: input.title_es });
+    return { id: newSchool };
+};
+route('POST', '/api/admin/schools', saveSchool);
+route('PUT', '/api/admin/schools/:id', saveSchool);
+route('DELETE', '/api/admin/schools/:id', ({ id }) => {
+    const user = authorize('catalog');
+    const data = load();
+    const school = data.schools.find((item) => item.id === id) ?? notFound('Escuela no encontrada.');
+    if (data.courses.some((course) => course.topic === school.topic)) conflict('La escuela tiene cursos. Muévelos a otra escuela antes de borrarla.');
+    data.schools = data.schools.filter((item) => item.id !== id);
+    for (const path of data.paths) if (path.school_id === id) path.school_id = null;
+    commit(user, 'school.delete', id);
+    return { ok: true };
+});
+const savePath = ({ id: existing }, body) => {
+    const user = authorize('catalog');
+    const data = load();
+    const id = existing ?? slug(body.id);
+    const title_es = text(body.title_es, 'title_es', { required: true, min: 3, max: 160 });
+    const list = (value) => (Array.isArray(value) ? [...new Set(value.map(String))] : []);
+    const input = { school_id: body.school_id || null, title_es, title_en: text(body.title_en, 'title_en') || title_es, description_es: text(body.description_es, 'description_es', { max: 1000 }), description_en: text(body.description_en, 'description_en', { max: 1000 }), requires: list(body.requires).filter((item) => item !== id), course_ids: list(body.course_ids), position: integer(body.position ?? 0, 'position') };
+    if (existing) {
+        Object.assign(data.paths.find((item) => item.id === id) ?? notFound('Ruta no encontrada.'), input);
+        commit(user, 'path.update', id, { title: title_es });
+        return { ok: true };
+    }
+    if (data.paths.some((item) => item.id === id)) conflict('Ya existe una ruta con ese identificador.');
+    data.paths.push({ id, ...input });
+    commit(user, 'path.create', id, { title: title_es });
+    return { id };
+};
+route('POST', '/api/admin/paths', savePath);
+route('PUT', '/api/admin/paths/:id', savePath);
+route('DELETE', '/api/admin/paths/:id', ({ id }) => {
+    const user = authorize('catalog');
+    const data = load();
+    if (data.settings.salesPage?.path === id) conflict('Esta ruta se muestra en la portada. Elige otra en Ajustes antes de borrarla.');
+    if (!data.paths.some((item) => item.id === id)) notFound('Ruta no encontrada.');
+    data.paths = data.paths.filter((item) => item.id !== id);
+    for (const path of data.paths) path.requires = path.requires.filter((item) => item !== id);
+    commit(user, 'path.delete', id);
+    return { ok: true };
+});
+
+// Cupones
+route('GET', '/api/admin/coupons', () => { authorize('sales'); return { coupons: [...load().coupons].sort(byDate('created_at')) }; });
+const couponInput = (body) => {
+    if (!['percent', 'amount'].includes(body.kind)) fail(400, '«kind» debe ser percent o amount.', 'kind');
+    const value = body.kind === 'percent' ? integer(body.value, 'value', { min: 1, max: 100 }) : price(body.value);
+    if (!value) fail(400, 'El descuento debe ser mayor que cero.', 'value');
+    return { kind: body.kind, value, label_es: text(body.label_es, 'label_es', { max: 120 }), label_en: text(body.label_en, 'label_en', { max: 120 }), active: body.active === false ? 0 : 1, max_uses: integer(body.max_uses, 'max_uses', { min: 1, max: 1000000, nullable: true }), expires_at: body.expires_at || null };
+};
+const saveCoupon = ({ code }, body) => {
+    const user = authorize('sales');
+    const data = load();
+    const input = couponInput(body);
+    if (code) {
+        Object.assign(data.coupons.find((item) => item.code === code) ?? notFound('Cupón no encontrado.'), input);
+        commit(user, 'coupon.update', code, input);
+        return { ok: true };
+    }
+    const newCode = text(body.code, 'code', { required: true, min: 3, max: 40 }).toUpperCase().replace(/\s+/g, '');
+    if (!/^[A-Z0-9_-]+$/.test(newCode)) fail(400, 'El código solo admite letras, números, guiones y guion bajo.', 'code');
+    if (data.coupons.some((item) => item.code === newCode)) conflict('Ese código ya existe.');
+    data.coupons.push({ code: newCode, used: 0, created_at: now(), ...input });
+    commit(user, 'coupon.create', newCode, input);
+    return { code: newCode };
+};
+route('POST', '/api/admin/coupons', saveCoupon);
+route('PUT', '/api/admin/coupons/:code', saveCoupon);
+route('DELETE', '/api/admin/coupons/:code', ({ code }) => {
+    const user = authorize('sales');
+    const data = load();
+    if (data.orders.some((order) => order.coupon_code === code)) {
+        const coupon = data.coupons.find((item) => item.code === code);
+        if (coupon) coupon.active = 0;
+        commit(user, 'coupon.disable', code);
+        return { ok: true, disabled: true };
+    }
+    data.coupons = data.coupons.filter((item) => item.code !== code);
+    commit(user, 'coupon.delete', code);
+    return { ok: true };
+});
+
+// Pedidos
+route('GET', '/api/admin/orders', (params, body, query) => {
+    authorize('sales');
+    const data = load();
+    const q = query.get('q') ?? '';
+    const status = query.get('status') ?? '';
+    const rows = [...data.orders].sort(byDate('created_at')).map((order) => orderRow(data, order)).filter((order) => (!status || order.status === status) && matches(q, order.id, order.email, order.full_name));
+    const result = paginate(rows, page(query));
+    return { orders: result.rows, total: result.total, page: result.page, pageSize: result.pageSize };
+});
+route('GET', '/api/admin/orders/:id', ({ id }) => {
+    authorize('sales');
+    const data = load();
+    const order = data.orders.find((item) => item.id === id) ?? notFound('Pedido no encontrado.');
+    const buyer = userName(data, order.user_id);
+    return { order: { ...orderRow(data, order), buyer_name: buyer?.full_name, buyer_email: buyer?.email }, items: order.items };
+});
+route('POST', '/api/admin/orders/:id/refund', ({ id }, body) => {
+    const user = authorize('sales');
+    const data = load();
+    const order = data.orders.find((item) => item.id === id) ?? notFound('Pedido no encontrado.');
+    if (order.status !== 'paid') conflict('Solo se pueden reembolsar pedidos pagados.');
+    order.status = 'refunded';
+    order.refunded_at = now();
+    if (body.note) order.note = text(body.note, 'note', { max: 500 });
+    if (body.revoke !== false) data.enrollments = data.enrollments.filter((row) => !(row.order_id === id && row.source === 'purchase'));
+    commit(user, 'order.refund', id, { revoke: body.revoke !== false });
+    return { ok: true, paypalRefund: null };
+});
+
+// Personas
+const otherActiveAdmins = (data, id) => data.users.filter((user) => user.role === 'admin' && user.status === 'active' && user.id !== id).length;
+const demoLink = () => `${location.origin}${location.pathname.replace(/admin(\.html)?$/, '')}login.html?restablecer=enlace-de-demostracion`;
+
+route('GET', '/api/admin/users', (params, body, query) => {
+    authorize('users');
+    const data = load();
+    const q = query.get('q') ?? '';
+    const role = query.get('role') ?? '';
+    const rows = [...data.users].sort(byDate('created_at')).filter((user) => (!role || user.role === role) && matches(q, user.email, user.full_name)).map((user) => userRow(data, user));
+    const result = paginate(rows, page(query));
+    return { users: result.rows, total: result.total, page: result.page, pageSize: result.pageSize };
+});
+route('GET', '/api/admin/users/:id', ({ id }) => {
+    authorize('users');
+    const data = load();
+    const user = data.users.find((item) => item.id === id) ?? notFound('Persona no encontrada.');
+    return {
+        user: userRow(data, user),
+        enrollments: data.enrollments.filter((row) => row.user_id === id).map((row) => ({ ...row, title: data.courses.find((course) => course.id === row.course_id)?.title_es ?? row.course_id, granted_by_name: userName(data, row.granted_by)?.full_name ?? null })),
+        orders: data.orders.filter((order) => order.user_id === id).sort(byDate('created_at')),
+        sessions: [], progress: [],
+        feedback: data.feedback.filter((item) => item.user_id === id).map((item) => ({ ...item, message: item.message.slice(0, 140) }))
+    };
+});
+route('POST', '/api/admin/users', (params, body) => {
+    const admin = authorize('users');
+    const data = load();
+    const address = email(body.email);
+    if (data.users.some((user) => user.email === address)) conflict('Ya existe una cuenta con ese correo.');
+    const user = { id: newId('u'), email: address, full_name: text(body.name, 'name', { required: true, min: 2, max: 80 }), role: ['student', 'editor', 'admin'].includes(body.role) ? body.role : 'student', status: 'active', country: String(body.country ?? '').toUpperCase().slice(0, 2) || null, created_at: now(), last_login_at: null };
+    data.users.push(user);
+    commit(admin, 'user.create', user.id, { email: address, role: user.role });
+    return { id: user.id, resetLink: demoLink() };
+});
+route('PUT', '/api/admin/users/:id', ({ id }, body) => {
+    const admin = authorize('users');
+    const data = load();
+    const user = data.users.find((item) => item.id === id) ?? notFound('Persona no encontrada.');
+    const next = { full_name: text(body.name ?? user.full_name, 'name', { required: true, min: 2, max: 80 }), email: email(body.email ?? user.email), role: body.role ?? user.role, status: body.status ?? user.status, country: body.country === undefined ? user.country : String(body.country).toUpperCase().slice(0, 2) || null };
+    if (id === admin.id && (next.role !== 'admin' || next.status !== 'active')) fail(403, 'No puedes quitarte el rol de administrador ni desactivar tu propia cuenta.');
+    if (user.role === 'admin' && (next.role !== 'admin' || next.status !== 'active') && !otherActiveAdmins(data, id)) conflict('Debe quedar al menos un administrador activo.');
+    if (data.users.some((item) => item.email === next.email && item.id !== id)) conflict('Otra cuenta ya usa ese correo.');
+    Object.assign(user, next);
+    commit(admin, 'user.update', id, next);
+    return { ok: true };
+});
+route('DELETE', '/api/admin/users/:id', ({ id }) => {
+    const admin = authorize('users');
+    const data = load();
+    if (id === admin.id) fail(403, 'No puedes borrar tu propia cuenta.');
+    const user = data.users.find((item) => item.id === id) ?? notFound('Persona no encontrada.');
+    if (Object.values(DEMO_ACCOUNTS).some((account) => account.id === id)) fail(403, 'Las cuentas de demostración del panel no se borran.');
+    if (user.role === 'admin' && !otherActiveAdmins(data, id)) conflict('Debe quedar al menos un administrador activo.');
+    if (data.orders.some((order) => order.user_id === id)) conflict('Esta persona tiene pedidos registrados. Desactiva la cuenta en lugar de borrarla.');
+    data.users = data.users.filter((item) => item.id !== id);
+    data.enrollments = data.enrollments.filter((row) => row.user_id !== id);
+    commit(admin, 'user.delete', id, { email: user.email });
+    return { ok: true };
+});
+route('POST', '/api/admin/users/:id/enrollments', ({ id }, body) => {
+    const admin = authorize('users');
+    const data = load();
+    if (!data.courses.some((course) => course.id === body.course)) notFound('Curso no encontrado.');
+    if (!data.users.some((user) => user.id === id)) notFound('Persona no encontrada.');
+    if (data.enrollments.some((row) => row.user_id === id && row.course_id === body.course)) conflict('Esta persona ya tiene acceso a ese curso.');
+    const source = ['admin', 'scholarship', 'free'].includes(body.source) ? body.source : 'admin';
+    data.enrollments.push({ user_id: id, course_id: body.course, source, order_id: null, granted_by: admin.id, granted_at: now() });
+    commit(admin, 'enrollment.grant', id, { course: body.course, source });
+    return { ok: true };
+});
+route('DELETE', '/api/admin/users/:id/enrollments/:course', ({ id, course }) => {
+    const admin = authorize('users');
+    const data = load();
+    if (!data.enrollments.some((row) => row.user_id === id && row.course_id === course)) notFound('Esa persona no tenía acceso a ese curso.');
+    data.enrollments = data.enrollments.filter((row) => !(row.user_id === id && row.course_id === course));
+    commit(admin, 'enrollment.revoke', id, { course });
+    return { ok: true };
+});
+route('POST', '/api/admin/users/:id/sessions/revoke', ({ id }) => { const admin = authorize('users'); commit(admin, 'user.sessions.revoke', id); return { ok: true }; });
+route('POST', '/api/admin/users/:id/reset-link', ({ id }) => {
+    const admin = authorize('users');
+    if (!load().users.some((user) => user.id === id)) notFound('Persona no encontrada.');
+    commit(admin, 'user.reset_link', id);
+    return { resetLink: demoLink(), expiresInHours: 72 };
+});
+
+// Mensajes
+route('GET', '/api/admin/feedback', (params, body, query) => {
+    authorize('feedback');
+    const status = query.get('status') ?? '';
+    const rows = [...load().feedback].sort(byDate('created_at')).filter((item) => !status || item.status === status);
+    const result = paginate(rows, page(query));
+    return { feedback: result.rows, total: result.total, page: result.page, pageSize: result.pageSize };
+});
+route('PUT', '/api/admin/feedback/:id', ({ id }, body) => {
+    const user = authorize('feedback');
+    const item = load().feedback.find((entry) => entry.id === id) ?? notFound('Mensaje no encontrado.');
+    if (!['new', 'read', 'resolved'].includes(body.status)) fail(400, '«status» no es válido.', 'status');
+    Object.assign(item, { status: body.status, admin_note: text(body.admin_note, 'admin_note', { max: 2000 }) || null });
+    commit(user, 'feedback.update', id, { status: body.status });
+    return { ok: true };
+});
+route('DELETE', '/api/admin/feedback/:id', ({ id }) => {
+    const user = authorize('feedback');
+    const data = load();
+    if (!data.feedback.some((entry) => entry.id === id)) notFound('Mensaje no encontrado.');
+    data.feedback = data.feedback.filter((entry) => entry.id !== id);
+    commit(user, 'feedback.delete', id);
+    return { ok: true };
+});
+
+// Ajustes
+route('GET', '/api/admin/settings', () => {
+    authorize('settings');
+    return { settings: load().settings, defaults: {}, paypal: { enabled: false, env: 'sandbox', webhook: false }, demoPayments: false, environment: 'demo' };
+});
+route('PUT', '/api/admin/settings/:key', ({ key }, body) => {
+    const user = authorize('settings');
+    const data = load();
+    if (!(key in data.settings)) notFound('Ajuste no encontrado.');
+    if (key === 'access') body.value = { freePreviewLessons: integer(body.value?.freePreviewLessons, 'freePreviewLessons', { min: 0, max: 50 }) };
+    if (key === 'salesPage' && !data.paths.some((path) => path.id === body.value?.path)) fail(400, 'La ruta de la portada no existe.', 'path');
+    data.settings[key] = body.value;
+    commit(user, 'settings.update', key, body.value);
+    return { ok: true, value: body.value };
+});
+
+// Registro
+route('GET', '/api/admin/audit', (params, body, query) => {
+    authorize('audit');
+    const result = paginate(load().audit, page(query));
+    return { entries: result.rows, page: result.page, pageSize: result.pageSize };
+});
+
+// ---------- Entrada ----------
+
+export async function demoRequest(method, path, body) {
+    const url = new URL(path, location.origin);
+    for (const item of routes) {
+        if (item.method !== method) continue;
+        const found = item.regex.exec(url.pathname);
+        if (!found) continue;
+        const params = Object.fromEntries(item.keys.map((key, index) => [key, decodeURIComponent(found[index + 1])]));
+        // Copia: así la vista nunca modifica los datos guardados por accidente.
+        return structuredClone(item.handler(params, body ?? {}, url.searchParams));
+    }
+    return fail(404, 'Ruta no disponible en la versión de demostración.');
+}
+
+// Exportaciones CSV en la demostración: se arman en el navegador con los mismos datos de ejemplo.
+export function demoCsv(kind) {
+    const user = sessionUser();
+    const data = load();
+    const tables = {
+        users: ['users', () => data.users.map(({ id, email: mail, full_name, role, status, country, created_at, last_login_at }) => ({ id, email: mail, full_name, role, status, country, created_at, last_login_at }))],
+        orders: ['sales', () => data.orders.map((order) => ({ id: order.id, status: order.status, provider: order.provider, email: userName(data, order.user_id)?.email, subtotal: order.subtotal, discount: order.discount, total: order.total, currency: order.currency, coupon_code: order.coupon_code, created_at: order.created_at, paid_at: order.paid_at, courses: order.items.map((item) => item.course_id).join(' ') }))],
+        feedback: ['feedback', () => data.feedback.map(({ created_at, kind: type, status, topic, name, email: mail, page: from, message, admin_note }) => ({ created_at, kind: type, status, topic, name, email: mail, page: from, message, admin_note }))]
+    };
+    const [ability, rows] = tables[kind];
+    if (!ABILITIES[ability](user)) return '#';
+    const list = rows();
+    const cell = (value) => {
+        let result = value === null || value === undefined ? '' : String(value);
+        if (/^[=+\-@\t\r]/.test(result)) result = `'${result}`;
+        return /[",\n\r;]/.test(result) ? `"${result.replace(/"/g, '""')}"` : result;
+    };
+    const columns = list.length ? Object.keys(list[0]) : [];
+    const csv = `﻿${[columns.join(','), ...list.map((row) => columns.map((column) => cell(row[column])).join(','))].join('\r\n')}`;
+    return `data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`;
+}
+
+export { startSession };
