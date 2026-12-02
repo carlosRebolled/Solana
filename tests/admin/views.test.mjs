@@ -93,10 +93,12 @@ test('menú, acceso, dinero y paginación', () => {
     assert.match(pager({ total: 120, pageSize: 50, page: 2 }, '#/x?q=a'), /#\/x\?q=a&page=3/);
 });
 
-test('el panel muestra el aviso del entorno y, sin servidor, explica que no está disponible', async () => {
-    const { environmentBanner, demoNotice } = await import('../../site/admin/views/layout.js');
+test('el panel muestra el aviso del entorno y, sin servidor, ofrece las cuentas de demostración', async () => {
+    const { environmentBanner, demoLogin } = await import('../../site/admin/views/layout.js');
     assert.equal(environmentBanner(null), '', 'en producción no hay aviso');
     assert.match(environmentBanner({ tone: 'dev', title: ['Entorno local', 'Local'], text: ['Base local', 'Local db'] }), /env-banner is-dev.*Entorno local/);
-    assert.match(demoNotice(), /no está disponible en la versión de demostración/);
-    assert.equal(demoNotice().includes('<form'), false, 'no pide contraseña donde no puede funcionar');
+    assert.match(demoLogin(), /data-demo-role="admin"[\s\S]*admin@demo\.solara/);
+    assert.match(demoLogin(), /data-demo-role="editor"[\s\S]*colaborador@demo\.solara/);
+    assert.equal(demoLogin().includes('type="password"'), false, 'la demostración no pide contraseña');
+    assert.match(demoLogin(evil), /&lt;img/);
 });

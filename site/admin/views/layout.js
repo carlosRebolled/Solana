@@ -11,10 +11,16 @@ export const loginForm = (message = '') => `<form class="adm-login" id="adm-logi
 // Aviso del entorno (los textos vienen de site/environment.js). El panel está solo en español.
 export const environmentBanner = (banner) => (banner ? `<div class="env-banner is-${banner.tone}" role="note"><strong>${esc(banner.title[0])}</strong><span>${esc(banner.text[0])}</span></div>` : '');
 
-// En la demostración (GitHub Pages) no hay servidor: el panel no puede funcionar.
-export const demoNotice = () => `<div class="adm-login"><h1>Administración de Solara</h1>
-    <p>El panel necesita el servidor y la base de datos, así que no está disponible en la versión de demostración.</p>
-    <p class="adm-muted">Para usarlo, inicia el servidor en tu computadora (<code>npm run server:dev</code>) y abre http://127.0.0.1:8787/admin.</p>
+// En la demostración (GitHub Pages) se entra con una cuenta de ejemplo, sin contraseña. Los cambios
+// se guardan solo en este navegador.
+export const demoLogin = (message = '') => `<div class="adm-login" id="adm-demo-login"><h1>Administración de Solara</h1>
+    <p>Versión de demostración: prueba el panel con datos de ejemplo. Lo que cambies se guarda solo en este navegador y no toca datos reales.</p>
+    <div class="adm-demo-accounts">
+        <button class="adm-btn" type="button" data-demo-role="admin">Entrar como administrador<small>admin@demo.solara · controla todo</small></button>
+        <button class="adm-btn ghost" type="button" data-demo-role="editor">Entrar como colaborador<small>colaborador@demo.solara · cursos, archivos, escuelas y mensajes</small></button>
+    </div>
+    <p class="adm-error" role="alert">${esc(message)}</p>
+    <button class="adm-link adm-small" type="button" id="adm-demo-reset">Volver a los datos de ejemplo del principio</button>
     <a class="adm-link adm-small" href="./">Volver al sitio</a></div>`;
 
 export const loading = () => '<p class="adm-muted">Cargando…</p>';

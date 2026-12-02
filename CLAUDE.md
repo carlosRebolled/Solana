@@ -6,7 +6,10 @@
 
 ## Entornos (una sola base de código)
 
-- **`demo`:** GitHub Pages, sin servidor. Cuenta de demostración y aviso «Versión de demostración». Nunca se conecta a datos reales.
+- **`demo`:** GitHub Pages, sin servidor. Aviso «Versión de demostración».
+  - Cuenta de estudiante de demostración.
+  - Panel con «Administrador» y «Colaborador» de demostración, que usa `site/admin/models/demo/` con datos de ejemplo guardados en el navegador.
+  - Nunca se conecta a datos reales. Si agregas una ruta a la API del panel, agrégala también en `models/demo/server.js`.
 - **`development`:** tu computadora, con `APP_ENV=development` en `server/.dev.vars`. Cuentas reales y base de datos local, sin cuenta de demostración.
 - **`production`:** Cloudflare, con `APP_ENV: "production"`, que es el valor por defecto. Sin demostración ni pagos simulados.
 

@@ -11,7 +11,7 @@ export async function index({ el, query }) {
     const q = query.get('q') ?? '';
     const role = query.get('rol') ?? '';
     const data = await Users.search({ q, role, page: Number(query.get('page')) || 1 });
-    el.innerHTML = usersPage({ data, q, role, exportUrl: exportUrl('users') });
+    el.innerHTML = usersPage({ data, q, role, exportUrl: await exportUrl('users') });
 
     el.querySelector('#user-search').addEventListener('submit', (event) => {
         event.preventDefault();

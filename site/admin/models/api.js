@@ -1,4 +1,8 @@
 // Conexión con la API del servidor. Todas las llamadas del panel pasan por aquí.
+// En la versión de demostración (sin servidor) las mismas llamadas las responde models/demo/, con
+// datos de ejemplo guardados en este navegador. Controladores y vistas no notan la diferencia.
+import { environment } from '../../environment.js';
+
 export class ApiError extends Error {
     constructor(status, payload) {
         super(payload?.error?.message ?? `Error ${status}`);
@@ -8,6 +12,10 @@ export class ApiError extends Error {
 }
 
 export async function request(method, path, body, { raw, headers = {} } = {}) {
+    if (!environment.backend) {
+        const { demoRequest } = await import('./demo/server.js');
+        return demoRequest(method, path, body);
+    }
     const response = await fetch(path, {
         method,
         credentials: 'same-origin',

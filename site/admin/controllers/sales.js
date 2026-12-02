@@ -9,7 +9,7 @@ export async function orders({ el, query }) {
     const q = query.get('q') ?? '';
     const status = query.get('estado') ?? '';
     const data = await Orders.search({ q, status, page: Number(query.get('page')) || 1 });
-    el.innerHTML = ordersPage({ data, q, status, exportUrl: exportUrl('orders') });
+    el.innerHTML = ordersPage({ data, q, status, exportUrl: await exportUrl('orders') });
 
     el.querySelector('#order-search').addEventListener('submit', (event) => {
         event.preventDefault();

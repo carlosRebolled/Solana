@@ -2,6 +2,11 @@
 import { request, id, query } from './api.js';
 
 export const Auth = {
+    // Solo en la versión de demostración: entrar con una de las cuentas de ejemplo (admin o editor).
+    async demo(role) {
+        const { startSession } = await import('./demo/server.js');
+        startSession(role);
+    },
     me: () => request('GET', '/api/admin/me'),
     login: (data) => request('POST', '/api/auth/login', data),
     logout: () => request('POST', '/api/auth/logout')

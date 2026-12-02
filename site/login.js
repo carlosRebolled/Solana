@@ -54,7 +54,7 @@ if (!backend) {
     onLanguage(() => setTitle(tr('Iniciar sesión', 'Sign in')));
 } else {
     // Sin cuenta de demostración ni avisos de «cuentas inactivas».
-    for (const selector of ['.checkout-preview-note', '#demo-login', '.signup-divider', '.auth-small']) document.querySelector(selector)?.setAttribute('hidden', '');
+    for (const selector of ['.checkout-preview-note', '#demo-login', '#demo-staff', '.signup-divider', '.auth-small']) document.querySelector(selector)?.setAttribute('hidden', '');
     $('login-remember')?.closest('label')?.setAttribute('hidden', '');
     const card = document.querySelector('.auth-card');
     const heading = card.querySelector('h1');

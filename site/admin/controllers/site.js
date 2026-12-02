@@ -10,7 +10,7 @@ export async function feedback({ el, query, updateBadge }) {
     const status = query.get('estado') ?? 'new';
     const data = await Feedback.list({ status: status === 'todos' ? '' : status, page: Number(query.get('page')) || 1 });
     await updateBadge();
-    el.innerHTML = feedbackPage({ data, status, exportUrl: exportUrl('feedback') });
+    el.innerHTML = feedbackPage({ data, status, exportUrl: await exportUrl('feedback') });
 
     const list = el.querySelector('#feedback-list');
     list.addEventListener('submit', async (event) => {
