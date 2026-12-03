@@ -40,6 +40,22 @@ export const PROFILES = [
 const ITEMS = SETTINGS.flatMap((section) => section.items);
 const DEFAULT = (item) => (item.choices ? 'normal' : false);
 
+// Un perfil está activo si todos sus ajustes están puestos.
+export const profileActive = (profile, settings) => Object.entries(profile.set).every(([key, value]) => settings[key] === value);
+
+// Botón de perfil: si está apagado, pone sus ajustes; si está activo, los quita. Al quitarlos se
+// respetan los que también usa otro perfil que sigue activo (TDAH y Epilepsia comparten «sin
+// animaciones»: apagar TDAH no apaga la de Epilepsia).
+export function toggleProfile(profile, settings) {
+    if (!profileActive(profile, settings)) return { ...settings, ...profile.set };
+    const others = PROFILES.filter((item) => item !== profile && profileActive(item, settings));
+    const next = { ...settings };
+    for (const key of Object.keys(profile.set)) {
+        if (!others.some((item) => key in item.set)) delete next[key];
+    }
+    return next;
+}
+
 // Deja solo ajustes conocidos y con valores válidos (lo guardado puede venir de otra versión).
 export function cleanSettings(raw) {
     const clean = {};
@@ -156,12 +172,12 @@ export function dialogContent(settings, pick = (pair) => pair[0]) {
         const options = item.choices.map(([id, label]) => `<label><input type="radio" name="${item.key}" value="${id}"${current === id ? ' checked' : ''}><span>${esc(pick(label))}</span></label>`).join('');
         return `<fieldset class="a11y-choice"${described}><legend>${esc(pick(item.label))}</legend><div class="a11y-options">${options}</div>${hint}</fieldset>`;
     };
-    const profiles = PROFILES.map((profile) => `<button type="button" class="a11y-profile" data-profile="${profile.id}">${esc(pick(profile.label))}</button>`).join('');
+    const profiles = PROFILES.map((profile) => `<button type="button" class="a11y-profile" data-profile="${profile.id}" aria-pressed="${profileActive(profile, settings)}">${esc(pick(profile.label))}</button>`).join('');
     return `<form method="dialog" class="a11y-form">
         <header class="a11y-head"><h2 id="a11y-title">${esc(pick(['Accesibilidad', 'Accessibility']))}</h2>
             <button type="submit" class="a11y-close" aria-label="${esc(pick(['Cerrar', 'Close']))}">×</button></header>
         <p class="a11y-intro">${esc(pick(['Elige cómo quieres ver la página. Los cambios se aplican al instante y se recuerdan en este navegador.', 'Choose how you want to see the page. Changes apply right away and are remembered in this browser.']))}</p>
-        <section class="a11y-section"><h3>${esc(pick(['Ajustes rápidos', 'Quick settings']))}</h3><div class="a11y-profiles">${profiles}</div></section>
+        <section class="a11y-section"><h3>${esc(pick(['Ajustes rápidos', 'Quick settings']))}</h3><p class="a11y-help">${esc(pick(['Toca uno para activarlo y otra vez para quitarlo.', 'Tap one to turn it on and again to turn it off.']))}</p><div class="a11y-profiles">${profiles}</div></section>
         ${SETTINGS.map((section) => `<section class="a11y-section"><h3>${esc(pick(section.group))}</h3>${section.items.map(field).join('')}</section>`).join('')}
         <footer class="a11y-foot"><button type="button" class="a11y-reset" data-reset>${esc(pick(['Restablecer todo', 'Reset all']))}</button>
             <button type="submit" class="a11y-done">${esc(pick(['Listo', 'Done']))}</button></footer>
@@ -185,12 +201,12 @@ function dialog() {
     node.id = 'a11y-dialog';
     node.className = 'a11y-dialog';
     node.setAttribute('aria-labelledby', 'a11y-title');
-    node.addEventListener('change', () => saveSettings(formSettings(node.querySelector('form'))));
+    node.addEventListener('change', () => markProfiles(node, saveSettings(formSettings(node.querySelector('form')))));
     node.addEventListener('click', (event) => {
         if (event.target === node) return node.close(); // clic fuera de la ventana
         const profile = PROFILES.find((item) => item.id === event.target.closest('[data-profile]')?.dataset.profile);
         if (profile) {
-            fill(node, saveSettings({ ...readSettings(), ...profile.set }));
+            fill(node, saveSettings(toggleProfile(profile, readSettings())));
             node.querySelector(`[data-profile="${profile.id}"]`).focus();
         }
         if (event.target.closest('[data-reset]')) {
@@ -201,6 +217,11 @@ function dialog() {
     node.addEventListener('close', () => document.getElementById('a11y-toggle')?.focus());
     document.body.append(node);
     return node;
+}
+
+// Al cambiar un ajuste suelto, los perfiles que ya no se cumplen dejan de verse activos.
+function markProfiles(node, settings) {
+    for (const profile of PROFILES) node.querySelector(`[data-profile="${profile.id}"]`)?.setAttribute('aria-pressed', String(profileActive(profile, settings)));
 }
 
 function fill(node, settings) {
