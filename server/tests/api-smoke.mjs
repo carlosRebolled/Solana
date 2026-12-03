@@ -172,6 +172,9 @@ await step('admin: crear curso, clase, publicar y venderlo', async () => {
     const stats = await admin.call('GET', '/api/admin/stats');
     assert.equal(stats.status, 200);
     assert.ok(stats.data.revenue);
+    // Contador de correos: los «¿Olvidaste tu contraseña?» de esta prueba quedan registrados (simulados).
+    assert.equal(typeof stats.data.mail.sent, 'number');
+    assert.equal(stats.data.mail.provider, 'cloudflare', 'las pruebas nunca usan Gmail real');
     const create = await admin.call('POST', '/api/admin/courses', { id: courseId, title_es: 'Curso de prueba', topic: 'field-studies', status: 'draft', price: '45.50', image: 'forest' });
     assert.equal(create.status, 201, JSON.stringify(create.data));
     const publishEmpty = await admin.call('PUT', `/api/admin/courses/${courseId}`, { title_es: 'Curso de prueba', topic: 'field-studies', status: 'published', price: 45.5 });

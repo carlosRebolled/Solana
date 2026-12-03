@@ -28,6 +28,20 @@ const salesBlock = (stats) => {
         </tbody></table></div></section>`;
 };
 
+// «2.000» y no «2000»: en español los números de 4 cifras no se agrupan si no se pide.
+const count = (value) => Number(value ?? 0).toLocaleString('es', { useGrouping: 'always' });
+
+// Correos que envió el sitio en las últimas 24 horas frente al límite diario del servicio.
+export function mailStat(mail) {
+    if (!mail) return '';
+    if (!mail.configured) return `<div class="adm-stat"><span>Correos enviados (24 h)</span><strong>—</strong><small>El correo saliente no está configurado: «¿Olvidaste tu contraseña?» no envía nada.</small></div>`;
+    const failed = mail.failed ? ` · ${count(mail.failed)} no se pudieron enviar` : '';
+    if (!mail.limit) return `<div class="adm-stat"><span>Correos enviados (24 h)</span><strong>${count(mail.sent)}</strong><small>Desde ${esc(mail.from)}${failed}</small></div>`;
+    const low = mail.remaining < mail.limit * 0.1;
+    return `<div class="adm-stat${low ? ' is-warn' : ''}"><span>Correos enviados (24 h)</span><strong>${count(mail.sent)} de ${count(mail.limit)}</strong>
+        <small>Quedan ${count(mail.remaining)} · desde ${esc(mail.from)}${failed}</small></div>`;
+}
+
 export function dashboardPage({ name, stats, pending }) {
     const courses = stats.courses;
     return `${head(`Hola, ${name.split(' ')[0]}`, 'Resumen de la escuela en los últimos 30 días.')}
@@ -39,6 +53,7 @@ export function dashboardPage({ name, stats, pending }) {
             <div class="adm-stat"><span>Cursos publicados</span><strong>${courses.published ?? 0}</strong><small>${courses.coming_soon ?? 0} próximamente · ${courses.draft ?? 0} borradores</small></div>
             <div class="adm-stat"><span>Clases con video</span><strong>${stats.lessons.withVideo ?? 0}/${stats.lessons.total}</strong><small>${stats.completedLessons} clases completadas por estudiantes</small></div>
             <div class="adm-stat"><span>Mensajes nuevos</span><strong>${stats.newFeedback}</strong><small><a href="#/mensajes">Ver mensajes</a></small></div>
+            ${mailStat(stats.mail)}
         </div>
         ${stats.revenue ? salesBlock(stats) : ''}`;
 }

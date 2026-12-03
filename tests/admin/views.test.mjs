@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { coursesPage, coursePage, newCourseForm } from '../../site/admin/views/courses.js';
 import { usersPage, userPage } from '../../site/admin/views/users.js';
 import { ordersPage, refundForm, couponsPage } from '../../site/admin/views/sales.js';
-import { dashboardPage, warnings } from '../../site/admin/views/dashboard.js';
+import { dashboardPage, warnings, mailStat } from '../../site/admin/views/dashboard.js';
 import { feedbackPage, auditPage } from '../../site/admin/views/site.js';
 import { navigation, loginForm } from '../../site/admin/views/layout.js';
 import { money, esc } from '../../site/admin/core/format.js';
@@ -101,4 +101,17 @@ test('el panel muestra el aviso del entorno y, sin servidor, ofrece las cuentas 
     assert.match(demoLogin(), /data-demo-role="editor"[\s\S]*colaborador@demo\.solara/);
     assert.equal(demoLogin().includes('type="password"'), false, 'la demostración no pide contraseña');
     assert.match(demoLogin(evil), /&lt;img/);
+});
+
+test('inicio: correos enviados en 24 horas frente al límite diario', () => {
+    const mail = { configured: true, provider: 'google', from: 'info@solarafieldschool.com', sent: 12, failed: 1, limit: 2000, remaining: 1988 };
+    assert.match(mailStat(mail), /12 de 2\.000/);
+    assert.match(mailStat(mail), /Quedan 1\.988/);
+    assert.match(mailStat(mail), /1 no se pudieron enviar/);
+    assert.equal(mailStat(mail).includes('is-warn'), false);
+    assert.match(mailStat({ ...mail, sent: 1900, remaining: 100 }), /is-warn/, 'avisa cuando quedan menos del 10 %');
+    assert.match(mailStat({ ...mail, configured: false }), /no está configurado/);
+    assert.match(mailStat({ ...mail, limit: null, remaining: null }), /<strong>12<\/strong>/);
+    assert.match(mailStat({ ...mail, from: evil }), /&lt;img/);
+    assert.equal(mailStat(undefined), '', 'el colaborador no lo ve');
 });

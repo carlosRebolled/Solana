@@ -39,18 +39,20 @@
         // sandbox o live
         "PAYPAL_ENV": "sandbox",
         "SITE_URL": "https://solarafieldschool.com",
-        // Remitente de los correos (Cloudflare Email Service). Vacío = sin correo: «¿Olvidaste tu
-        // contraseña?» queda desactivado. Ponerlo solo después de activar el dominio en Email Sending
-        // (ver server/README.md → «Correo saliente»).
-        "MAIL_FROM": ""
+        // Remitente de los correos. Vacío = sin correo: «¿Olvidaste tu contraseña?» queda desactivado.
+        "MAIL_FROM": "info@solarafieldschool.com",
+        // Cómo sale el correo (src/lib/mail.js): "google" (Gmail de Workspace; necesita el secreto
+        // GOOGLE_SERVICE_ACCOUNT) o "cloudflare" (Email Service; con plan gratuito solo a
+        // direcciones verificadas). Sin la credencial del servicio elegido, no se envía correo.
+        "MAIL_PROVIDER": "google"
     },
-    // Envío de correo. Solo puede salir desde la dirección de abajo, que debe coincidir con MAIL_FROM.
+    // Envío por Cloudflare (solo con MAIL_PROVIDER "cloudflare"). Solo puede salir desde info@.
     "send_email": [
-        { "name": "EMAIL", "allowed_sender_addresses": ["no-responder@solarafieldschool.com"] }
+        { "name": "EMAIL", "allowed_sender_addresses": ["info@solarafieldschool.com"] }
     ],
     // Limpieza diaria de sesiones vencidas y pedidos abandonados (ver «scheduled» en src/index.js).
     "triggers": { "crons": ["17 3 * * *"] },
     "observability": { "enabled": true }
     // Secretos (no van en este archivo): wrangler secret put <NOMBRE> --config server/wrangler.jsonc
-    //   PAYPAL_CLIENT_ID, PAYPAL_SECRET, PAYPAL_WEBHOOK_ID, SETUP_TOKEN
+    //   PAYPAL_CLIENT_ID, PAYPAL_SECRET, PAYPAL_WEBHOOK_ID, SETUP_TOKEN, GOOGLE_SERVICE_ACCOUNT
 }

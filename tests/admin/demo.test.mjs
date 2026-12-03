@@ -42,6 +42,7 @@ test('administrador: todos los permisos y datos de ejemplo del catálogo del sit
     const stats = await call('GET', '/api/admin/stats');
     assert.equal(stats.revenue.total, 0, 'los pedidos de ejemplo no cuentan como ingresos reales');
     assert.ok(stats.demoRevenue.orders > 0);
+    assert.equal(stats.mail.limit, 2000, 'el contador de correos también existe en la demostración');
 });
 
 test('colaborador: catálogo y mensajes sí; ventas, personas, ajustes y registro no', async () => {

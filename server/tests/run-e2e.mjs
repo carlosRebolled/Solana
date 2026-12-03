@@ -57,7 +57,9 @@ try {
     wrangler(['d1', 'execute', 'solara', '--local', '--file', join(server, 'seed.sql')]);
 
     console.log(`Iniciando el servidor de prueba en ${base}…`);
-    dev = spawn(command(['dev', '--config', config, '--persist-to', state, '--port', String(port), '--ip', '127.0.0.1', '--local']), { cwd: root, stdio: 'ignore', shell: true, detached: !shell });
+    // Correo simulado (Cloudflare local): aunque .dev.vars tenga la clave de Google, las pruebas
+    // nunca envían correos reales a las direcciones inventadas que usan.
+    dev = spawn(command(['dev', '--config', config, '--persist-to', state, '--port', String(port), '--ip', '127.0.0.1', '--local', '--var', 'MAIL_PROVIDER:cloudflare']), { cwd: root, stdio: 'ignore', shell: true, detached: !shell });
     await waitForServer(dev);
 
     const smoke = spawnSync(process.execPath, [join(here, 'api-smoke.mjs'), base], { cwd: root, stdio: 'inherit', env: { ...process.env, E2E_PERSIST_TO: state } });

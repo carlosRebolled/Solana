@@ -98,7 +98,7 @@ export async function requestPasswordReset(env, origin, ip, email) {
     // revelar qué correos tienen cuenta.
     if (recoveryMail) {
         const mail = passwordResetMail({ name: user.full_name, link, hours: SELF_RESET_HOURS, language: user.language });
-        await sendMail(env, { to: user.email, ...mail });
+        await sendMail(env, { to: user.email, kind: 'password_reset', ...mail });
     }
 }
 
