@@ -20,10 +20,23 @@ test('los pagos simulados solo existen en desarrollo y con DEMO_PAYMENTS = "true
     assert.equal(environmentOf({ APP_ENV: 'production', DEMO_PAYMENTS: 'true' }).demoPayments, false, 'producción los ignora aunque alguien active la variable');
 });
 
-test('«¿Olvidaste tu contraseña?»: en desarrollo el enlace va a la terminal; en producción aún no hay correo', () => {
+test('«¿Olvidaste tu contraseña?»: en desarrollo va a la terminal; en producción por correo solo si está configurado', () => {
     assert.equal(environmentOf({ APP_ENV: 'development' }).passwordRecovery, 'console');
     assert.equal(environmentOf({ APP_ENV: 'production' }).passwordRecovery, null);
+    assert.equal(environmentOf({ APP_ENV: 'production', EMAIL: {}, MAIL_FROM: '' }).passwordRecovery, null, 'sin remitente no hay correo');
+    assert.equal(environmentOf({ APP_ENV: 'production', MAIL_FROM: 'no-responder@x.test' }).passwordRecovery, null, 'sin binding no hay correo');
+    assert.equal(environmentOf({ APP_ENV: 'production', EMAIL: {}, MAIL_FROM: 'no-responder@x.test' }).passwordRecovery, 'email');
 });
+
+// Imita el binding `send_email` de Cloudflare: guarda lo enviado o falla con un código.
+const fakeMailer = (failWith) => {
+    const sent = [];
+    return { sent, send: async (message) => {
+        if (failWith) throw Object.assign(new Error('falló'), { code: failWith });
+        sent.push(message);
+        return { messageId: `m-${sent.length}` };
+    } };
+};
 
 async function shop(vars) {
     const env = createEnv(vars);
@@ -84,6 +97,40 @@ test('no se puede inundar un correo con enlaces (8 cada 15 minutos)', async () =
 test('producción: sin servicio de correo, la recuperación responde que no está activa', async () => {
     const env = await shop({ APP_ENV: 'production' });
     await assert.rejects(requestPasswordReset(env, 'https://x.test', '1.1.1.1', 'ana@example.test'), { status: 503 });
+});
+
+test('producción con correo: llega un correo en el idioma de la cuenta con un enlace que sirve', async () => {
+    const EMAIL = fakeMailer();
+    const env = await shop({ APP_ENV: 'production', EMAIL, MAIL_FROM: 'no-responder@x.test' });
+    await env.DB.prepare("UPDATE users SET full_name = 'Ana <b>Mora</b>', language = 'en' WHERE id = 'ana'").run();
+    const lines = await captureLog(() => requestPasswordReset(env, 'https://x.test', '1.1.1.1', 'ana@example.test'));
+    assert.equal(lines.length, 0, 'en producción el enlace no se escribe en los registros');
+    assert.equal(EMAIL.sent.length, 1);
+    const [mail] = EMAIL.sent;
+    assert.deepEqual(mail.from, { email: 'no-responder@x.test', name: 'Solara Field School' });
+    assert.equal(mail.to, 'ana@example.test');
+    assert.match(mail.subject, /Choose a new password/);
+    assert.match(mail.text, /expires in 1 hour/);
+    assert.equal(mail.html.includes('<b>Mora'), false, 'el nombre se escapa en el HTML');
+    const link = mail.text.match(/https:\/\/x\.test\/login\.html\?restablecer=\S+/)?.[0];
+    assert.ok(link);
+    assert.ok(mail.html.includes(link), 'el botón lleva el mismo enlace');
+    await resetPassword(env, { token: new URL(link).searchParams.get('restablecer'), password: 'nueva-clave-123' });
+});
+
+test('producción con correo: no se envía nada a correos sin cuenta, y un fallo del envío no cambia la respuesta', async () => {
+    const EMAIL = fakeMailer();
+    const env = await shop({ APP_ENV: 'production', EMAIL, MAIL_FROM: 'no-responder@x.test' });
+    for (const email of ['nadie@example.test', 'baja@example.test']) await requestPasswordReset(env, 'https://x.test', '1.1.1.1', email);
+    assert.equal(EMAIL.sent.length, 0);
+
+    const broken = await shop({ APP_ENV: 'production', EMAIL: fakeMailer('E_SENDER_DOMAIN_NOT_CONFIGURED'), MAIL_FROM: 'no-responder@x.test' });
+    const errors = [];
+    const original = console.error;
+    console.error = (...args) => errors.push(args.join(' '));
+    try { await requestPasswordReset(broken, 'https://x.test', '1.1.1.1', 'ana@example.test'); } finally { console.error = original; }
+    assert.match(errors.join('\n'), /E_SENDER_DOMAIN_NOT_CONFIGURED/, 'el motivo queda en los registros del Worker');
+    assert.equal(errors.join('\n').includes('restablecer='), false, 'el enlace nunca se escribe en los registros');
 });
 
 test('el sitio recibe el entorno y si la recuperación de contraseña está disponible', async () => {

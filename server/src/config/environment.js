@@ -19,11 +19,14 @@ const ENVIRONMENTS = {
         name: 'production',
         // Nunca: ni con DEMO_PAYMENTS = "true" se pueden desbloquear cursos sin pagar.
         allowsDemoPayments: false,
-        // Todavía sin servicio de correo: la persona escribe y el administrador le genera el enlace.
-        // Cuando se elija un servicio, aquí va 'email' y su envío en services/AccountService.js.
-        recoveryDelivery: null
+        // Por correo (Cloudflare Email Service). Solo si el binding EMAIL existe y MAIL_FROM tiene
+        // un remitente del dominio activado; si no, la recuperación queda desactivada y el
+        // administrador genera el enlace desde «Personas».
+        recoveryDelivery: 'email'
     }
 };
+
+import { mailConfigured } from '../lib/mail.js';
 
 export function environmentOf(env) {
     const base = env.APP_ENV === 'development' ? ENVIRONMENTS.development : ENVIRONMENTS.production;
@@ -32,7 +35,7 @@ export function environmentOf(env) {
         development: base.name === 'development',
         production: base.name === 'production',
         demoPayments: base.allowsDemoPayments && env.DEMO_PAYMENTS === 'true',
-        // Cómo llega el enlace de «¿Olvidaste tu contraseña?»: 'console' o null (no disponible).
-        passwordRecovery: base.recoveryDelivery
+        // Cómo llega el enlace de «¿Olvidaste tu contraseña?»: 'console', 'email' o null (no disponible).
+        passwordRecovery: base.recoveryDelivery === 'email' && !mailConfigured(env) ? null : base.recoveryDelivery
     };
 }
