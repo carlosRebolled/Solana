@@ -992,6 +992,9 @@ test('accesibilidad: botón junto al modo, ventana con ajustes que se aplican al
     await expect(page.locator('#a11y-toggle')).toBeFocused();
     await page.mouse.move(400, 300);
     await expect(page.locator('.a11y-mask-top')).toBeVisible();
+    // En el celular (sin ratón) la franja va donde se toca.
+    await page.evaluate(() => dispatchEvent(new PointerEvent('pointerdown', { clientY: 600, pointerType: 'touch' })));
+    expect(await page.evaluate(() => parseFloat(document.querySelector('.a11y-mask-bottom').style.top))).toBeGreaterThan(600);
     // Se recuerda en otras páginas y se aplica antes de pintar (theme-init.js, en el <head>).
     await page.goto('/blog.html');
     expect(await page.evaluate(() => document.documentElement.dataset.a11yText)).toBe('xlarge');
