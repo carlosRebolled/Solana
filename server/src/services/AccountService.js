@@ -82,7 +82,7 @@ export const SELF_RESET_HOURS = 1;
 // «¿Olvidaste tu contraseña?». La respuesta es siempre la misma, exista o no la cuenta, para no
 // revelar qué correos están registrados. El enlace dura 1 hora y sirve una sola vez.
 export async function requestPasswordReset(env, origin, ip, email) {
-    const delivery = environmentOf(env).passwordRecovery;
+    const { passwordRecovery: delivery, recoveryMail } = environmentOf(env);
     if (!delivery) throw new HttpError(503, 'recovery_unavailable', 'La recuperación por correo todavía no está activa. Escríbenos desde el correo de tu cuenta y te enviaremos un enlace.');
     const buckets = [`forgot-ip:${ip}`, `forgot:${email}`];
     await checkAttempts(env, buckets);
@@ -91,11 +91,12 @@ export async function requestPasswordReset(env, origin, ip, email) {
     const user = await User.findByEmail(env.DB, email);
     if (!user || user.status !== 'active') return;
     const link = await createResetLink(env, origin, user.id, null, { hours: SELF_RESET_HOURS });
-    // En desarrollo no hay correo: el enlace se muestra en la terminal de `npm run server:dev`.
+    // En desarrollo el enlace siempre se muestra en la terminal de `npm run server:dev`.
     if (delivery === 'console') console.log(`[desarrollo] Enlace para elegir contraseña de ${email} (vence en ${SELF_RESET_HOURS} hora): ${link}`);
-    // En producción va por correo. Si el envío falla, el motivo queda en los registros del Worker y
-    // la respuesta es la misma de siempre, para no revelar qué correos tienen cuenta.
-    if (delivery === 'email') {
+    // Correo: real en producción, simulado por `wrangler dev` en desarrollo (con MAIL_FROM). Si el
+    // envío falla, el motivo queda en los registros y la respuesta es la misma de siempre, para no
+    // revelar qué correos tienen cuenta.
+    if (recoveryMail) {
         const mail = passwordResetMail({ name: user.full_name, link, hours: SELF_RESET_HOURS, language: user.language });
         await sendMail(env, { to: user.email, ...mail });
     }

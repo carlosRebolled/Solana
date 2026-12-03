@@ -36,6 +36,9 @@ export function environmentOf(env) {
         production: base.name === 'production',
         demoPayments: base.allowsDemoPayments && env.DEMO_PAYMENTS === 'true',
         // Cómo llega el enlace de «¿Olvidaste tu contraseña?»: 'console', 'email' o null (no disponible).
-        passwordRecovery: base.recoveryDelivery === 'email' && !mailConfigured(env) ? null : base.recoveryDelivery
+        passwordRecovery: base.recoveryDelivery === 'email' && !mailConfigured(env) ? null : base.recoveryDelivery,
+        // Si además se envía el correo. En desarrollo, con MAIL_FROM en .dev.vars, `wrangler dev`
+        // lo simula: no sale a internet, se muestra en la terminal y se guarda en un archivo.
+        recoveryMail: mailConfigured(env) && (base.recoveryDelivery === 'email' || base.name === 'development')
     };
 }

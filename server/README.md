@@ -35,7 +35,7 @@ Una sola base de código, tres comportamientos. Cada parte detecta sola dónde c
 | Cuentas | Cuenta de demostración, solo en el navegador | Reales, base de datos local | Reales, base de datos de producción |
 | Panel `/admin` | De demostración: «Administrador» (admin@demo.solara) o «Colaborador» (colaborador@demo.solara), sin contraseña. Datos de ejemplo guardados solo en el navegador | Sí, con cuentas reales | Sí, con cuentas reales |
 | «Simular pago aprobado» | Sí (nada es real) | Solo con `DEMO_PAYMENTS=true` | Nunca, aunque se active la variable |
-| «¿Olvidaste tu contraseña?» | Aviso (no hay cuentas) | El enlace aparece en la terminal de `server:dev` | Llega por correo (Cloudflare Email Service). Sin `MAIL_FROM`, pide escribir a la escuela |
+| «¿Olvidaste tu contraseña?» | Aviso (no hay cuentas) | El enlace aparece en la terminal de `server:dev`. Con `MAIL_FROM` en `.dev.vars`, también se genera el correo simulado (no sale a internet; la terminal dice en qué archivo quedó) | Llega por correo (Cloudflare Email Service). Sin `MAIL_FROM`, pide escribir a la escuela |
 
 Dónde se decide cada cosa:
 
@@ -118,9 +118,12 @@ Crea el archivo `server/.dev.vars` (no se sube a git) con lo siguiente:
 APP_ENV=development
 DEMO_PAYMENTS=true
 SETUP_TOKEN=un-codigo-largo-de-al-menos-24-caracteres
+MAIL_FROM=no-responder@solarafieldschool.com
 ```
 
 `APP_ENV=development` marca tu computadora como entorno local (ver «Entornos»). Sin esa línea, el servidor se comporta como producción.
+
+`MAIL_FROM` es opcional. Con esa línea, «¿Olvidaste tu contraseña?» también arma el correo, pero `wrangler dev` solo lo simula: no sale a internet. La terminal muestra el remitente, el destinatario y el asunto, y en qué archivo quedó el correo (`server/.wrangler/tmp/email/…/email-html/…html`, que se abre en el navegador). El enlace también aparece en la terminal.
 
 Luego crea tu cuenta de administrador e inicia el servidor:
 

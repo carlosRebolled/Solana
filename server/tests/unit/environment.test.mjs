@@ -133,6 +133,16 @@ test('producción con correo: no se envía nada a correos sin cuenta, y un fallo
     assert.equal(errors.join('\n').includes('restablecer='), false, 'el enlace nunca se escribe en los registros');
 });
 
+test('desarrollo con MAIL_FROM: además del enlace en la terminal, se envía el correo (simulado por wrangler dev)', async () => {
+    assert.equal(environmentOf({ APP_ENV: 'development' }).recoveryMail, false, 'sin MAIL_FROM, solo la terminal');
+    const EMAIL = fakeMailer();
+    const env = await shop({ EMAIL, MAIL_FROM: 'no-responder@x.test' });
+    const lines = await captureLog(() => requestPasswordReset(env, 'http://127.0.0.1:8787', '1.1.1.1', 'ana@example.test'));
+    assert.match(lines.join('\n'), /restablecer=/);
+    assert.equal(EMAIL.sent.length, 1);
+    assert.match(EMAIL.sent[0].subject, /Elige una nueva contraseña/);
+});
+
 test('el sitio recibe el entorno y si la recuperación de contraseña está disponible', async () => {
     for (const [vars, expected] of [[{}, ['development', true, false]], [{ APP_ENV: 'production', DEMO_PAYMENTS: 'true' }, ['production', false, false]], [{ DEMO_PAYMENTS: 'true' }, ['development', true, true]]]) {
         const env = await shop(vars);
