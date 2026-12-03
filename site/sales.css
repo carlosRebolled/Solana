@@ -43,7 +43,7 @@
 .sales-btn.is-small { min-height: 40px; padding: 0 20px; font-size: .92rem; }
 .sales-btn.is-block { width: 100%; }
 .sales-btn[aria-busy="true"] { opacity: .7; pointer-events: none; }
-.sales-price-inline { padding-left: 12px; border-left: 1px solid rgb(38 51 47 / .3); font-weight: 650; }
+.sales-price-inline { padding-left: 12px; border-left: 1px solid color-mix(in srgb, currentColor 30%, transparent); font-weight: 650; }
 .sales-link { color: var(--s-accent); font-weight: 650; text-underline-offset: 4px; transition: color 160ms var(--s-ease); }
 .sales-link:hover { color: var(--s-accent-hover); text-decoration-thickness: 2px; }
 .sales-link:active { color: var(--s-accent-press); }
@@ -102,8 +102,8 @@
 .sales-play svg { margin-left: 4px; }
 .sales-video:hover .sales-play { transform: scale(1.08); background: var(--s-accent-hover); }
 .sales-video:active .sales-play { transform: scale(.96); background: var(--s-accent-press); }
-.sales-video-caption { position: absolute; left: 24px; bottom: 24px; z-index: 1; display: grid; gap: 2px; justify-items: start; padding: 12px 16px; border-radius: 12px; background: rgb(38 51 47 / .88); text-align: left; font-size: .9rem; }
-.sales-video-caption span { color: var(--s-muted); }
+.sales-video-caption { position: absolute; left: 24px; bottom: 24px; z-index: 1; display: grid; gap: 2px; justify-items: start; padding: 12px 16px; border-radius: 12px; background: rgb(38 51 47 / .88); color: #F3F5ED; text-align: left; font-size: .9rem; }
+.sales-video-caption span { color: color-mix(in srgb, #F3F5ED 78%, #26332F); }
 .sales-video-time { font-variant-numeric: tabular-nums; }
 
 /* Secciones */
@@ -392,3 +392,24 @@ a.sales-social:active { background: var(--s-surface-2); }
 .faq-write-head p:last-child { margin: 12px 0 0; color: var(--s-muted); }
 @media (max-width: 1024px) { .faq-write { grid-template-columns: 1fr; } }
 @media (max-width: 720px) { .faq-write { margin-top: 40px; padding: 24px 16px; } }
+
+/* Modo claro (theme.js): la misma página con la paleta clara original de Solara. Fondo blanco natural,
+   texto carbón y verde bosque como acento, con texto blanco sobre el botón. El cierre en verde
+   bosque y el reproductor no cambian. */
+:root[data-theme="light"] .sales-page {
+    --s-bg: #F3F5ED;
+    --s-surface: color-mix(in srgb, #A8CBB9 18%, #F3F5ED);
+    --s-surface-2: color-mix(in srgb, #A8CBB9 32%, #F3F5ED);
+    --s-line: color-mix(in srgb, #A8CBB9 70%, #26332F);
+    --s-text: #26332F;
+    --s-muted: color-mix(in srgb, #26332F 76%, #F3F5ED);
+    --s-accent: #005044;
+    --s-accent-hover: color-mix(in srgb, #005044 82%, #26332F);
+    --s-accent-press: color-mix(in srgb, #005044 70%, #26332F);
+    --s-ink: #F3F5ED;
+}
+:root[data-theme="light"] .sales-page .sales-top { background: #005044; }
+:root[data-theme="light"] .sales-final :where(h2, h3) { color: #F3F5ED; }
+:root[data-theme="light"] .sales-final .sales-btn.is-primary { background: #D9EE92; color: #26332F; }
+:root[data-theme="light"] .sales-final .sales-btn.is-primary:hover { background: color-mix(in srgb, #D9EE92 72%, #F3F5ED); }
+:root[data-theme="light"] .sales-final .sales-btn.is-ghost { color: #F3F5ED; }

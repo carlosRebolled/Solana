@@ -895,3 +895,34 @@ test('panel de demostración: el administrador cambia datos (solo en el navegado
     await expect(page).toHaveURL(/#\/panel$/);
     expect(apiCalls, 'la demostración no llama al servidor').toEqual([]);
 });
+
+test('modo claro y oscuro: botón en todas las páginas, se recuerda y no parpadea al cargar', async ({ page }) => {
+    const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await page.goto('/catalogo.html');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    const dark = await background();
+    await page.locator('#theme-toggle').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.locator('#theme-toggle')).toHaveAttribute('aria-label', 'Cambiar a modo oscuro');
+    expect(await background()).not.toBe(dark);
+    // A la derecha de todo, justo después del carrito.
+    expect(await page.evaluate(() => document.getElementById('open-cart').nextElementSibling?.id)).toBe('theme-toggle');
+    // Se recuerda en las demás páginas (en el panel, el botón está en la barra lateral después de entrar).
+    for (const route of ['/', '/login.html', '/campus.html', '/clase.html?curso=campo&clase=1', '/admin.html']) {
+        await page.goto(route);
+        await expect(page.locator('html'), route).toHaveAttribute('data-theme', 'light');
+        if (route !== '/admin.html') await expect(page.locator('#theme-toggle'), route).toBeVisible();
+    }
+    // Para que no parpadee, cada página aplica el modo con theme-init.js antes de cargar sus estilos.
+    const { readdirSync, readFileSync } = await import('node:fs');
+    for (const file of readdirSync('site').filter((name) => name.endsWith('.html'))) {
+        const html = readFileSync(`site/${file}`, 'utf8');
+        const script = html.indexOf('theme-init.js');
+        expect(script, file).toBeGreaterThan(-1);
+        expect(script, file).toBeLessThan(html.indexOf('rel="stylesheet"'));
+    }
+    await page.goto('/blog.html');
+    await page.locator('#theme-toggle').click();
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});

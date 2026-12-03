@@ -1,10 +1,12 @@
-/* Tema oscuro de Solara para todo el sitio (el de la portada): fondo carbón verdoso, texto blanco
-   natural y lima como acento. Se carga después de styles.css y ui.css en todas las páginas.
+/* Modo oscuro de Solara (el de la portada): fondo carbón verdoso, texto blanco natural y lima como
+   acento. Se carga después de styles.css y ui.css en todas las páginas. Es el modo por defecto: se
+   aplica salvo que la persona elija el modo claro (<html data-theme="light">, ver theme.js). El modo
+   claro es la paleta original de ui.css y styles.css, sin cambios.
    Truco: los tonos de la paleta se intercambian por pares (blanco ↔ carbón y bosque ↔ lima), así
    cada combinación de fondo y texto que ya existía sigue teniendo buen contraste, pero en oscuro:
    «texto carbón sobre blanco» pasa a «texto blanco sobre carbón» y «botón bosque con texto
    blanco» pasa a «botón lima con texto carbón». La tierra y la salvia se ajustan para el fondo oscuro. */
-:root {
+:root:not([data-theme="light"]) {
     color-scheme: dark;
     --natural-white: #26332F;
     --deep-charcoal: #F3F5ED;
@@ -54,18 +56,18 @@
     --tint: color-mix(in srgb, #F3F5ED 10%, #26332F);
     --edge: color-mix(in srgb, #F3F5ED 26%, #26332F);
 }
-html { background: #26332F; }
-body { background: #26332F; color: #F3F5ED; }
-::selection { background: #D9EE92; color: #26332F; }
+:root:not([data-theme="light"]) { background: #26332F; }
+:root:not([data-theme="light"]) body { background: #26332F; color: #F3F5ED; }
+:root:not([data-theme="light"]) ::selection { background: #D9EE92; color: #26332F; }
 
 /* El lima del intercambio («bosque») es para acentos sobre fondo oscuro. Donde el diseño original
    usaba la lima como fondo de algo pequeño (marca, insignias), queda en bosque con texto claro. */
-img, video { color-scheme: light; }
-input, select, textarea { color-scheme: dark; }
+:root:not([data-theme="light"]) img, :root:not([data-theme="light"]) video { color-scheme: light; }
+:root:not([data-theme="light"]) input, :root:not([data-theme="light"]) select, :root:not([data-theme="light"]) textarea { color-scheme: dark; }
 
 /* Zonas que en el diseño original eran verde bosque con texto claro (encabezado, pie, banner y
    barra lateral del campus): conservan su paleta original, pero con el verde oscuro del sitio. */
-.site-header, .site-footer, .promo-banner, .top, .campus-side {
+:root:not([data-theme="light"]) .site-header, :root:not([data-theme="light"]) .site-footer, :root:not([data-theme="light"]) .promo-banner, :root:not([data-theme="light"]) .top, :root:not([data-theme="light"]) .campus-side {
     --natural-white: #F3F5ED;
     --deep-charcoal: #26332F;
     --forest-green: #1D2824;
@@ -80,21 +82,21 @@ input, select, textarea { color-scheme: dark; }
     --earth: #C9A47D;
     color: #F3F5ED;
 }
-.top, .site-header { background: #26332F; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #26332F); }
-.site-footer, .campus-side { background: #1D2824; }
-.site-footer { border-top: 1px solid color-mix(in srgb, #F3F5ED 14%, #26332F); }
-.campus-nav a[aria-current="page"] { background: #D9EE92; color: #26332F; }
+:root:not([data-theme="light"]) .top, :root:not([data-theme="light"]) .site-header { background: #26332F; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #26332F); }
+:root:not([data-theme="light"]) .site-footer, :root:not([data-theme="light"]) .campus-side { background: #1D2824; }
+:root:not([data-theme="light"]) .site-footer { border-top: 1px solid color-mix(in srgb, #F3F5ED 14%, #26332F); }
+:root:not([data-theme="light"]) .campus-nav a[aria-current="page"] { background: #D9EE92; color: #26332F; }
 
 /* Ventanas y paneles flotantes: un escalón más claro que el fondo, para que se distingan. */
-.ui dialog, dialog { background: color-mix(in srgb, #F3F5ED 7%, #26332F); color: #F3F5ED; }
-.ui dialog::backdrop, dialog::backdrop { background: rgb(10 16 14 / .72); }
+:root:not([data-theme="light"]) .ui dialog, :root:not([data-theme="light"]) dialog { background: color-mix(in srgb, #F3F5ED 7%, #26332F); color: #F3F5ED; }
+:root:not([data-theme="light"]) .ui dialog::backdrop, :root:not([data-theme="light"]) dialog::backdrop { background: rgb(10 16 14 / .72); }
 
 /* Panel de Ayuda: encabezado en el verde oscuro del sitio con texto claro (no texto claro sobre lima). */
-.help-header { background: #1D2824; color: #F3F5ED; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #26332F); }
-.ui .help-header h2, .help-header h2 { color: #F3F5ED; }
-.help-close { border-color: color-mix(in srgb, #F3F5ED 45%, #1D2824); color: #F3F5ED; }
-.help-close:hover { background: color-mix(in srgb, #F3F5ED 10%, #1D2824); }
-.help-panel { background: #26332F; color: #F3F5ED; border-color: color-mix(in srgb, #F3F5ED 18%, #26332F); }
+:root:not([data-theme="light"]) .help-header { background: #1D2824; color: #F3F5ED; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #26332F); }
+:root:not([data-theme="light"]) .ui .help-header h2, :root:not([data-theme="light"]) .help-header h2 { color: #F3F5ED; }
+:root:not([data-theme="light"]) .help-close { border-color: color-mix(in srgb, #F3F5ED 45%, #1D2824); color: #F3F5ED; }
+:root:not([data-theme="light"]) .help-close:hover { background: color-mix(in srgb, #F3F5ED 10%, #1D2824); }
+:root:not([data-theme="light"]) .help-panel { background: #26332F; color: #F3F5ED; border-color: color-mix(in srgb, #F3F5ED 18%, #26332F); }
 
 /* Pie: datos de contacto en todas las páginas (también en el blog, que no carga ui.css) */
 .footer-contact { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 40px; margin-bottom: 8px; padding: 24px 0; border-top: 1px solid color-mix(in srgb, #F3F5ED 16%, #26332F); color: #F3F5ED; }
@@ -127,3 +129,10 @@ input, select, textarea { color-scheme: dark; }
 .env-banner strong { font-weight: 800; letter-spacing: .02em; }
 .env-banner.is-demo { background: #C9A47D; color: #1D2824; }
 .env-banner.is-dev { background: #A8CBB9; color: #1D2824; }
+
+/* Botón de modo claro / oscuro (theme.js): a la derecha del encabezado, junto al carrito. */
+.theme-toggle { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 999px; background: transparent; color: inherit; cursor: pointer; transition: background-color 160ms, border-color 160ms; }
+.theme-toggle:hover { border-color: currentColor; background: color-mix(in srgb, currentColor 10%, transparent); }
+.theme-toggle:focus-visible { outline: 3px solid #D9EE92; outline-offset: 3px; }
+:root[data-theme="light"] .theme-toggle:focus-visible { outline-color: #896A4B; }
+.theme-toggle svg { display: block; }

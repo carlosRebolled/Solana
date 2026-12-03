@@ -2,6 +2,7 @@
 import { courses, englishCourses, footerColumns, contactInfo, findCourse, teachersForCourse, pageHref, pageUrl, findSchool as findSchoolEntry, backend, account } from './data.js';
 import { logout } from './backend.js';
 import { environment } from './environment.js';
+import { renderThemeToggle } from './theme.js';
 const findSchoolId = (id) => findSchoolEntry(id)?.id;
 
 export const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es');
@@ -371,6 +372,11 @@ export function renderEnvironmentBanner() {
 }
 
 onLanguage(renderEnvironmentBanner);
+// Botón de modo claro / oscuro: a la derecha de todo, junto al carrito. Las páginas sin carrito
+// (campus y clase) lo llevan junto al selector de idioma.
+const drawThemeToggle = () => renderThemeToggle($('open-cart') ?? $('language'), t);
+onLanguage(drawThemeToggle);
+document.addEventListener('solara:theme', drawThemeToggle);
 onLanguage(renderFooter);
 onLanguage(renderAccountLink);
 addEventListener('storage', ({ key }) => { if (key === sessionKey) renderAccountLink(); });

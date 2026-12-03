@@ -1,4 +1,22 @@
-/* Panel de administración de Solara. Usa las variables de color de theme.css. */
+/* Panel de administración de Solara. Usa las variables de color de theme.css (modo oscuro). El modo
+   claro usa los mismos tonos que ui.css; el panel no carga ui.css, por eso se repiten aquí. */
+:root[data-theme="light"] {
+    color-scheme: light;
+    --color-background: #F3F5ED;
+    --color-surface: color-mix(in srgb, #A8CBB9 24%, #F3F5ED);
+    --color-surface-raised: color-mix(in srgb, #A8CBB9 45%, #F3F5ED);
+    --color-text-primary: #26332F;
+    --color-text-secondary: color-mix(in srgb, #26332F 84%, #F3F5ED);
+    --color-text-muted: color-mix(in srgb, #26332F 74%, #F3F5ED);
+    --color-accent: #005044;
+    --color-accent-ink: #F3F5ED;
+    --color-border: color-mix(in srgb, #896A4B 62%, #F3F5ED);
+    --color-border-soft: color-mix(in srgb, #A8CBB9 85%, #26332F);
+    --color-hover: color-mix(in srgb, #A8CBB9 26%, transparent);
+    --color-focus: #896A4B;
+    --color-error: #896A4B;
+    --color-error-surface: color-mix(in srgb, #896A4B 16%, #F3F5ED);
+}
 *, *::before, *::after { box-sizing: border-box; }
 body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--color-background); color: var(--color-text-primary); }
 .adm [hidden] { display: none !important; }
