@@ -124,8 +124,11 @@ function placeTools(y) {
     tools.guide.style.top = `${y + 12}px`;
 }
 
+// En el celular no hay ratón: la franja va donde se toca la pantalla.
 const onPointer = (event) => placeTools(event.clientY);
+// Solo el foco del teclado mueve la franja (no el que deja un toque o un clic).
 const onFocus = (event) => {
+    if (!event.target.matches?.(':focus-visible')) return;
     const rect = event.target.getBoundingClientRect?.();
     if (rect && rect.height) placeTools(rect.top + rect.height / 2);
 };
@@ -142,12 +145,14 @@ function syncReadingTools(settings) {
         };
         tools = { top: make('a11y-mask a11y-mask-top'), bottom: make('a11y-mask a11y-mask-bottom'), guide: make('a11y-guide') };
         addEventListener('pointermove', onPointer, { passive: true });
+        addEventListener('pointerdown', onPointer, { passive: true });
         document.addEventListener('focusin', onFocus);
         placeTools(lastY);
     } else if (!needed && tools) {
         Object.values(tools).forEach((node) => node.remove());
         tools = null;
         removeEventListener('pointermove', onPointer);
+        removeEventListener('pointerdown', onPointer);
         document.removeEventListener('focusin', onFocus);
     }
 }
