@@ -28,7 +28,8 @@ export const SETTINGS = [
     ] }
 ];
 
-// Perfiles: un clic activa los ajustes que suelen ayudar en cada caso (después se pueden cambiar).
+// Perfiles: cada uno es un conjunto fijo de ajustes que suelen ayudar en ese caso. Se usa uno a la
+// vez: elegirlo deja exactamente sus ajustes (y todo lo demás en normal).
 export const PROFILES = [
     { id: 'vision', label: ['Baja visión', 'Low vision'], set: { text: 'large', colors: 'contrast', links: true, cursor: true, focus: true } },
     { id: 'adhd', label: ['TDAH', 'ADHD'], set: { mask: true, calm: true } },
@@ -40,21 +41,18 @@ export const PROFILES = [
 const ITEMS = SETTINGS.flatMap((section) => section.items);
 const DEFAULT = (item) => (item.choices ? 'normal' : false);
 
-// Un perfil está activo si todos sus ajustes están puestos.
-export const profileActive = (profile, settings) => Object.entries(profile.set).every(([key, value]) => settings[key] === value);
-
-// Botón de perfil: si está apagado, pone sus ajustes; si está activo, los quita. Al quitarlos se
-// respetan los que también usa otro perfil que sigue activo (TDAH y Epilepsia comparten «sin
-// animaciones»: apagar TDAH no apaga la de Epilepsia).
-export function toggleProfile(profile, settings) {
-    if (!profileActive(profile, settings)) return { ...settings, ...profile.set };
-    const others = PROFILES.filter((item) => item !== profile && profileActive(item, settings));
-    const next = { ...settings };
-    for (const key of Object.keys(profile.set)) {
-        if (!others.some((item) => key in item.set)) delete next[key];
-    }
-    return next;
+// Un perfil está activo solo si los ajustes son exactamente los suyos. Si la persona cambia algo a
+// mano, ningún perfil queda activo: pasan a ser sus ajustes propios.
+export function profileActive(profile, settings) {
+    const current = cleanSettings(settings);
+    const keys = Object.keys(current);
+    return keys.length === Object.keys(profile.set).length && keys.every((key) => current[key] === profile.set[key]);
 }
+
+export const activeProfile = (settings) => PROFILES.find((profile) => profileActive(profile, settings)) ?? null;
+
+// Botón de perfil: si no está activo, deja exactamente sus ajustes; si ya lo está, lo quita todo.
+export const toggleProfile = (profile, settings) => (profileActive(profile, settings) ? {} : { ...profile.set });
 
 // Deja solo ajustes conocidos y con valores válidos (lo guardado puede venir de otra versión).
 export function cleanSettings(raw) {
@@ -177,7 +175,7 @@ export function dialogContent(settings, pick = (pair) => pair[0]) {
         <header class="a11y-head"><h2 id="a11y-title">${esc(pick(['Accesibilidad', 'Accessibility']))}</h2>
             <button type="submit" class="a11y-close" aria-label="${esc(pick(['Cerrar', 'Close']))}">×</button></header>
         <p class="a11y-intro">${esc(pick(['Elige cómo quieres ver la página. Los cambios se aplican al instante y se recuerdan en este navegador.', 'Choose how you want to see the page. Changes apply right away and are remembered in this browser.']))}</p>
-        <section class="a11y-section"><h3>${esc(pick(['Ajustes rápidos', 'Quick settings']))}</h3><p class="a11y-help">${esc(pick(['Toca uno para activarlo y otra vez para quitarlo.', 'Tap one to turn it on and again to turn it off.']))}</p><div class="a11y-profiles">${profiles}</div></section>
+        <section class="a11y-section"><h3>${esc(pick(['Ajustes rápidos', 'Quick settings']))}</h3><p class="a11y-help">${esc(pick(['Toca uno para usar sus ajustes y otra vez para quitarlos. Si después cambias algo, pasan a ser tus ajustes propios.', 'Tap one to use its settings and again to remove them. If you change something afterwards, they become your own settings.']))}</p><div class="a11y-profiles">${profiles}</div><p class="a11y-status" role="status">${esc(statusText(settings, pick))}</p></section>
         ${SETTINGS.map((section) => `<section class="a11y-section"><h3>${esc(pick(section.group))}</h3>${section.items.map(field).join('')}</section>`).join('')}
         <footer class="a11y-foot"><button type="button" class="a11y-reset" data-reset>${esc(pick(['Restablecer todo', 'Reset all']))}</button>
             <button type="submit" class="a11y-done">${esc(pick(['Listo', 'Done']))}</button></footer>
@@ -219,9 +217,18 @@ function dialog() {
     return node;
 }
 
-// Al cambiar un ajuste suelto, los perfiles que ya no se cumplen dejan de verse activos.
+// Qué se está usando: un perfil, ajustes propios o nada.
+export function statusText(settings, pick = (pair) => pair[0]) {
+    const profile = activeProfile(settings);
+    if (profile) return `${pick(['Usando', 'Using'])}: ${pick(profile.label)}`;
+    return Object.keys(cleanSettings(settings)).length ? pick(['Usando tus ajustes propios', 'Using your own settings']) : '';
+}
+
+// Al cambiar un ajuste suelto, el perfil deja de verse activo y se avisa que son ajustes propios.
 function markProfiles(node, settings) {
     for (const profile of PROFILES) node.querySelector(`[data-profile="${profile.id}"]`)?.setAttribute('aria-pressed', String(profileActive(profile, settings)));
+    const status = node.querySelector('.a11y-status');
+    if (status) status.textContent = statusText(settings, pickText);
 }
 
 function fill(node, settings) {
