@@ -135,6 +135,8 @@ route('GET', '/api/admin/stats', () => {
     const students = data.users.filter((item) => item.role === 'student');
     return {
         ...base,
+        // En la demostración no se envían correos: el contador muestra un ejemplo fijo.
+        mail: { configured: true, provider: 'google', from: 'info@solarafieldschool.com', sent: 3, failed: 0, limit: 2000, remaining: 1997 },
         students: { total: students.length, recent: students.filter((item) => item.created_at > since).length },
         // En la demostración todos los pedidos son de prueba: no cuentan como ingresos reales.
         revenue: { orders: 0, total: 0, recent: 0 },

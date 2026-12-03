@@ -17,7 +17,7 @@ Sin el servidor, por ejemplo en GitHub Pages, `site/` sigue funcionando igual qu
 
 | Pieza | Dónde |
 | --- | --- |
-| Base de datos (Cloudflare D1, SQLite) | `migrations/0001_init.sql` |
+| Base de datos (Cloudflare D1, SQLite) | `migrations/` (`0001_init.sql`, `0002_mail_log.sql`) |
 | Archivos subidos: videos e imágenes (Cloudflare R2) | bucket `solara-files` |
 | API | `src/` (ver «Arquitectura») |
 | Panel | `site/admin.html`, `site/admin.css` y `site/admin/` (ver «Panel en MVC») |
@@ -35,7 +35,7 @@ Una sola base de código, tres comportamientos. Cada parte detecta sola dónde c
 | Cuentas | Cuenta de demostración, solo en el navegador | Reales, base de datos local | Reales, base de datos de producción |
 | Panel `/admin` | De demostración: «Administrador» (admin@demo.solara) o «Colaborador» (colaborador@demo.solara), sin contraseña. Datos de ejemplo guardados solo en el navegador | Sí, con cuentas reales | Sí, con cuentas reales |
 | «Simular pago aprobado» | Sí (nada es real) | Solo con `DEMO_PAYMENTS=true` | Nunca, aunque se active la variable |
-| «¿Olvidaste tu contraseña?» | Aviso (no hay cuentas) | El enlace aparece en la terminal de `server:dev` | Llega por correo (Cloudflare Email Service). Sin `MAIL_FROM`, pide escribir a la escuela |
+| «¿Olvidaste tu contraseña?» | Aviso (no hay cuentas) | El enlace aparece en la terminal de `server:dev`. Con la clave de Google cargada, además sale el correo de verdad | Llega por correo desde info@ (Gmail de Google Workspace). Sin la clave de Google, pide escribir a la escuela |
 
 Dónde se decide cada cosa:
 
@@ -118,9 +118,15 @@ Crea el archivo `server/.dev.vars` (no se sube a git) con lo siguiente:
 APP_ENV=development
 DEMO_PAYMENTS=true
 SETUP_TOKEN=un-codigo-largo-de-al-menos-24-caracteres
+MAIL_FROM=info@solarafieldschool.com
 ```
 
 `APP_ENV=development` marca tu computadora como entorno local (ver «Entornos»). Sin esa línea, el servidor se comporta como producción.
+
+`MAIL_FROM` es opcional. El enlace de «¿Olvidaste tu contraseña?» siempre aparece en la terminal; además:
+
+- Con la clave de Google cargada (`npm.cmd run server:google-key -- archivo.json`, ver «Correo saliente»), el correo **sale de verdad** desde info@ con Gmail. Prueba solo con correos reales que controles.
+- Con `MAIL_PROVIDER=cloudflare` en `.dev.vars`, `wrangler dev` solo simula el correo: no sale a internet y la terminal dice en qué archivo quedó (`server/.wrangler/tmp/email/…/email-html/…html`).
 
 Luego crea tu cuenta de administrador e inicia el servidor:
 
@@ -218,23 +224,53 @@ Todo se hace con tu cuenta de Cloudflare. Ejecuta los comandos desde la raíz de
 
    El dominio está en la cuenta de Cloudflare de Jeancarlo: el despliegue debe hacerse con esa cuenta o con acceso a ella.
 
-8. **Correo saliente** (para «¿Olvidaste tu contraseña?»). Usa Cloudflare Email Service, sin claves. Este paso también se hace en la cuenta de Jeancarlo:
-   1. Activa el envío para el dominio. Cloudflare agrega solo los registros DNS (SPF y DKIM):
+8. **Correo saliente.** Ver la sección «Correo saliente» más abajo. Después de cargar la clave de Google en tu computadora, cárgala también en Cloudflare:
 
-      ```powershell
-      npx wrangler email sending enable solarafieldschool.com
-      ```
+   ```powershell
+   npm.cmd run server:google-key -- C:\ruta\a\la-clave.json --remote
+   ```
 
-   2. En `server/wrangler.jsonc`, pon `"MAIL_FROM": "no-responder@solarafieldschool.com"`. Debe ser la misma dirección de `allowed_sender_addresses` en `send_email`.
-   3. Vuelve a publicar.
-   4. Prueba «¿Olvidaste tu contraseña?» con un correo tuyo real (no inventado: los rebotes dañan la reputación del dominio).
-
-   Si el envío falla, la persona ve la respuesta de siempre y el motivo queda en los registros del Worker (`[correo] No se pudo enviar…`). Mientras `MAIL_FROM` esté vacío, la opción no aparece y el administrador genera el enlace desde «Personas».
+   Si el envío falla, la persona ve la respuesta de siempre y el motivo queda en los registros del Worker (`[correo] No se pudo enviar…`). Sin la clave, la opción no aparece y el administrador genera el enlace desde «Personas».
 
 9. **Antes de abrir al público, revisa:**
    - `APP_ENV` está en `"production"` (lo está por defecto). Así los pagos simulados no existen aunque `DEMO_PAYMENTS` quede activo.
    - En el panel, Ajustes del sitio: el correo de contacto, las cifras de la portada (desmarca «son de ejemplo» solo si son reales) y el número de clases de vista previa.
    - Se publicaron las condiciones de compra y la política de privacidad que menciona la página de pago.
+
+## Correo saliente
+
+Los correos (por ahora, el enlace de «¿Olvidaste tu contraseña?») salen desde **info@solarafieldschool.com** con el Gmail de Google Workspace. El servidor usa una **cuenta de servicio** de Google con un solo permiso, `gmail.send`: puede enviar como info@, pero no leer el correo ni entrar a la cuenta. El código está en `src/lib/mail.js`, y `MAIL_PROVIDER` y `MAIL_FROM` están en `wrangler.jsonc`.
+
+**Pasos en Google** (una sola vez; los hace quien administra Google Workspace):
+
+1. **Proyecto.** En [console.cloud.google.com](https://console.cloud.google.com), entra con info@ (o con la cuenta administradora) y crea un proyecto, por ejemplo «Solara correo».
+2. **API de Gmail.** En «APIs y servicios» → «Biblioteca», busca **Gmail API** y actívala.
+3. **Cuenta de servicio.** En «IAM y administración» → «Cuentas de servicio» → «Crear cuenta de servicio», ponle de nombre «solara-correo». No le des roles.
+4. **Clave.** Abre la cuenta de servicio → «Claves» → «Agregar clave» → «Crear clave nueva» → **JSON**. Se descarga un archivo. Trátalo como una contraseña: no lo subas a git ni lo mandes por chat.
+   - Si Google dice que la creación de claves está deshabilitada, es la política de la organización `iam.disableServiceAccountKeyCreation`. El administrador puede desactivarla para este proyecto en «IAM y administración» → «Políticas de la organización».
+5. **Permiso de enviar.** Copia el **ID de cliente** de la cuenta de servicio (un número largo, en «Detalles»). En [admin.google.com](https://admin.google.com) → «Seguridad» → «Acceso y control de datos» → «Controles de API» → **«Delegación de todo el dominio»** → «Agregar nueva»:
+   - ID de cliente: el número copiado.
+   - Permisos de OAuth: `https://www.googleapis.com/auth/gmail.send`
+
+   Puede tardar unos minutos en aplicarse.
+
+**Cargar la clave:**
+
+```powershell
+npm.cmd run server:google-key -- C:\ruta\a\la-clave.json
+```
+
+Ese comando la guarda en `server/.dev.vars` (tu computadora). Con `--remote`, la guarda como secreto en Cloudflare (producción). Después de cargarla, **borra el archivo descargado**.
+
+**Probar:** reinicia `npm.cmd run server:dev`, pide «¿Olvidaste tu contraseña?» con una cuenta local que tenga un correo real tuyo y revisa la bandeja. Si no llega, la terminal muestra el motivo:
+
+- `GOOGLE_AUTH_FAILED … unauthorized_client`: falta el paso 5 (o todavía no se aplicó).
+- `invalid_grant`: `MAIL_FROM` no es un usuario de Google Workspace, o la clave es de otro proyecto.
+- `GMAIL_SEND_FAILED`: Google rechazó el correo; el detalle viene en el mensaje.
+
+**Cuántos correos quedan hoy.** En el panel, «Resumen» muestra a la administración «Correos enviados (24 h): X de 2.000» y cuántos quedan. El recuadro se pone rojo cuando queda menos del 10 %. Cada envío se guarda en la tabla `mail_log` (tipo de correo, servicio y si salió; nunca el destinatario) y se borra a los 90 días. El límite de Gmail es de unos 2.000 correos en 24 horas por cuenta, contando también los que envías a mano desde info@. Si tu plan tiene otro, ponlo en la variable `MAIL_DAILY_LIMIT`. Después de actualizar el código, aplica la tabla nueva con `npm.cmd run server:migrate` (o con `--remote` en producción).
+
+**Alternativa: Cloudflare Email Service.** Con `MAIL_PROVIDER: "cloudflare"` el correo sale por el binding `send_email`, sin claves. El dominio ya está activado en «Email Sending», pero con el plan gratuito de Workers solo llega a direcciones verificadas de la cuenta; para enviar a cualquiera hace falta Workers Paid.
 
 ## Cómo funciona la seguridad
 
@@ -261,7 +297,7 @@ Todo se hace con tu cuenta de Cloudflare. Ejecuta los comandos desde la raíz de
 
 ## Pendiente (fuera de este servidor)
 
-- **Activar el correo en Cloudflare**: el código ya envía el enlace de «¿Olvidaste tu contraseña?» por correo (`src/lib/mail.js` y la vista `src/views/mail/passwordReset.js`). Falta activar el dominio y poner `MAIL_FROM` (paso 8 de «Publicar en producción»).
+- **Clave de Google para el correo**: el código ya envía el enlace de «¿Olvidaste tu contraseña?» desde info@ con Gmail. Faltan los pasos en Google y cargar la clave (sección «Correo saliente»).
 - **Correo de confirmación de compra**: usar el mismo `sendMail` con una vista nueva en `src/views/mail/`.
 - **Mensajes de error en inglés**: los de la API están en español.
 - **Páginas estáticas de cursos nuevos**: los cursos creados desde el panel se ven en `curso.html?curso=<id>`. Para que tengan su propia página estática y entren en el sitemap, hay que correr `npm.cmd run seo:build` con los datos actualizados.

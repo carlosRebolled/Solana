@@ -13,6 +13,7 @@
         "server:seed": "node server/scripts/seed.mjs --local",
         "server:dev": "wrangler dev --config server/wrangler.jsonc --port 8787",
         "server:admin": "node server/scripts/create-admin.mjs --local",
+        "server:google-key": "node server/scripts/google-mail-key.mjs",
         "server:test": "node --test \"server/tests/unit/*.test.mjs\" && node server/tests/run-e2e.mjs",
         "server:test:unit": "node --test \"server/tests/unit/*.test.mjs\"",
         "server:test:e2e": "node server/tests/run-e2e.mjs",

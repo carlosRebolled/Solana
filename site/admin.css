@@ -63,6 +63,8 @@ body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Robot
 .adm-stat span { display: block; font-size: 13px; color: var(--color-text-muted); }
 .adm-stat strong { display: block; font-size: 26px; margin-top: 2px; }
 .adm-stat small { color: var(--color-text-muted); }
+.adm-stat.is-warn { border-color: var(--color-error); }
+.adm-stat.is-warn strong { color: var(--color-error); }
 .adm-two { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
 
 .adm-table-wrap { overflow-x: auto; border: 1px solid var(--color-border-soft); border-radius: 12px; background: var(--color-surface); }
