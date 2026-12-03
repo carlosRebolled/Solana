@@ -955,6 +955,23 @@ test('accesibilidad: botón junto al modo, ventana con ajustes que se aplican al
     await expect(html).toHaveAttribute('data-a11y-mask', '');
     await expect(html).toHaveAttribute('data-a11y-calm', '');
     await expect(dialog.getByLabel('Modo enfoque (TDAH)')).toBeChecked();
+    await expect(dialog.getByRole('button', { name: 'TDAH' })).toHaveAttribute('aria-pressed', 'true');
+    // Otra vez el mismo perfil: se quita. Lo que comparte con otro perfil activo se queda.
+    const epilepsy = dialog.getByRole('button', { name: 'Epilepsia o mareo' });
+    await epilepsy.click();
+    await expect(epilepsy).toHaveAttribute('aria-pressed', 'true');
+    await dialog.getByRole('button', { name: 'TDAH' }).click();
+    await expect(dialog.getByRole('button', { name: 'TDAH' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(html).not.toHaveAttribute('data-a11y-mask');
+    await expect(html).toHaveAttribute('data-a11y-calm', '');
+    await epilepsy.click();
+    await expect(html).not.toHaveAttribute('data-a11y-calm');
+    // Si se apaga a mano uno de sus ajustes, el perfil deja de verse activo.
+    await dialog.getByRole('button', { name: 'TDAH' }).click();
+    await dialog.getByLabel('Detener animaciones').uncheck();
+    await expect(dialog.getByRole('button', { name: 'TDAH' })).toHaveAttribute('aria-pressed', 'false');
+    await dialog.getByLabel('Detener animaciones').check();
+    await expect(dialog.getByRole('button', { name: 'TDAH' })).toHaveAttribute('aria-pressed', 'true');
     // Escape cierra y el foco vuelve al botón.
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();

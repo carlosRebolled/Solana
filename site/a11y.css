@@ -27,6 +27,10 @@ html:root[data-theme="light"] dialog.a11y-dialog {
 .a11y-profiles { display: flex; flex-wrap: wrap; gap: .5rem; }
 .a11y-profile, .a11y-reset, .a11y-done { min-height: 40px; padding: .45rem .9rem; border: 1px solid var(--a11y-line); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 .a11y-profile:hover, .a11y-reset:hover, .a11y-close:hover { border-color: currentColor; }
+/* Perfil activo: relleno con el color de acento y una marca ✓ (no depende solo del color). */
+.a11y-profile[aria-pressed="true"] { border-color: var(--a11y-accent); background: var(--a11y-accent); color: var(--a11y-accent-ink); }
+.a11y-profile[aria-pressed="true"]::before { content: "✓ " / ""; }
+.a11y-help { margin: 0; color: var(--a11y-muted); font-size: .9rem; }
 .a11y-done { border-color: var(--a11y-accent); background: var(--a11y-accent); color: var(--a11y-accent-ink); }
 .a11y-choice { margin: 0; padding: 0; border: 0; display: grid; gap: .4rem; }
 .a11y-choice legend { padding: 0; margin-bottom: .4rem; font-weight: 700; }
