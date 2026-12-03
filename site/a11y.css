@@ -1,0 +1,115 @@
+/* Ajustes de accesibilidad (ver a11y.js). Cada ajuste es un atributo de <html> que pone
+   theme-init.js antes de pintar: data-a11y-text, -colors, -vision, -readable, -links, -mask, -guide,
+   -calm, -cursor y -focus. Los selectores empiezan con «html:root» para ganarle a los colores de
+   theme.css y admin.css sin importar el orden en que se carguen. */
+
+/* --- Botón y ventana --- */
+.a11y-toggle svg { width: 20px; height: 20px; }
+html dialog.a11y-dialog {
+    --a11y-bg: #1D2824; --a11y-ink: #F3F5ED; --a11y-muted: color-mix(in srgb, #F3F5ED 78%, #1D2824);
+    --a11y-line: color-mix(in srgb, #F3F5ED 22%, #1D2824); --a11y-accent: #D9EE92; --a11y-accent-ink: #1D2824;
+    width: min(34rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); margin: auto 0.75rem auto auto; padding: 0;
+    border: 1px solid var(--a11y-line); border-radius: 16px; background: var(--a11y-bg); color: var(--a11y-ink);
+    font: 1rem/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; box-shadow: 0 18px 48px rgb(0 0 0 / .4); overflow: auto;
+}
+html:root[data-theme="light"] dialog.a11y-dialog {
+    --a11y-bg: #FFFFFF; --a11y-ink: #26332F; --a11y-muted: color-mix(in srgb, #26332F 80%, #FFFFFF);
+    --a11y-line: color-mix(in srgb, #26332F 18%, #FFFFFF); --a11y-accent: #005044; --a11y-accent-ink: #FFFFFF;
+}
+.a11y-dialog::backdrop { background: rgb(0 0 0 / .45); }
+.a11y-form { display: grid; gap: 1rem; padding: 1.25rem; }
+.a11y-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.a11y-head h2 { margin: 0; font-size: 1.35rem; color: inherit; }
+.a11y-close { width: 40px; height: 40px; flex: none; border: 1px solid var(--a11y-line); border-radius: 999px; background: transparent; color: inherit; font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.a11y-intro { margin: 0; color: var(--a11y-muted); }
+.a11y-section { display: grid; gap: .6rem; padding-top: 1rem; border-top: 1px solid var(--a11y-line); }
+.a11y-section h3 { margin: 0; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--a11y-muted); }
+.a11y-profiles { display: flex; flex-wrap: wrap; gap: .5rem; }
+.a11y-profile, .a11y-reset, .a11y-done { min-height: 40px; padding: .45rem .9rem; border: 1px solid var(--a11y-line); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.a11y-profile:hover, .a11y-reset:hover, .a11y-close:hover { border-color: currentColor; }
+.a11y-done { border-color: var(--a11y-accent); background: var(--a11y-accent); color: var(--a11y-accent-ink); }
+.a11y-choice { margin: 0; padding: 0; border: 0; display: grid; gap: .4rem; }
+.a11y-choice legend { padding: 0; margin-bottom: .4rem; font-weight: 700; }
+.a11y-options { display: flex; flex-wrap: wrap; gap: .4rem; }
+.a11y-options label { position: relative; }
+.a11y-options input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.a11y-options span { display: inline-block; min-height: 40px; padding: .5rem .9rem; border: 1px solid var(--a11y-line); border-radius: 999px; }
+.a11y-options input:checked + span { border-color: var(--a11y-accent); background: var(--a11y-accent); color: var(--a11y-accent-ink); font-weight: 700; }
+.a11y-options input:focus-visible + span { outline: 3px solid var(--a11y-accent); outline-offset: 2px; }
+.a11y-switch { display: flex; align-items: flex-start; gap: .75rem; cursor: pointer; }
+.a11y-switch input { flex: none; width: 1.35rem; height: 1.35rem; margin: .1rem 0 0; accent-color: var(--a11y-accent); cursor: pointer; }
+.a11y-switch-text { display: grid; gap: .1rem; }
+.a11y-dialog small { color: var(--a11y-muted); font-size: .9rem; }
+.a11y-foot { display: flex; justify-content: space-between; gap: .75rem; padding-top: 1rem; border-top: 1px solid var(--a11y-line); }
+.a11y-dialog :focus-visible { outline: 3px solid var(--a11y-accent); outline-offset: 2px; }
+@media (max-width: 560px) { .a11y-dialog { margin: auto; } }
+
+/* --- Tamaño del texto: el sitio usa rem, así que basta con cambiar la base. El panel usa px, por
+   eso allí se amplía con zoom. --- */
+html:root[data-a11y-text="large"] { font-size: 118.75%; }
+html:root[data-a11y-text="xlarge"] { font-size: 137.5%; }
+html:root[data-a11y-text="large"] body.adm { zoom: 1.15; }
+html:root[data-a11y-text="xlarge"] body.adm { zoom: 1.3; }
+
+/* --- Lectura fácil (dislexia): letra sencilla, más espacio y renglones más separados. --- */
+html:root[data-a11y-readable] body, html:root[data-a11y-readable] body *:not(svg, svg *, code, pre, kbd) {
+    font-family: Verdana, Tahoma, "Segoe UI", system-ui, sans-serif !important; font-style: normal !important;
+    letter-spacing: .05em !important; word-spacing: .16em !important;
+}
+html:root[data-a11y-readable] :is(p, li, dd, dt, td, th, blockquote, figcaption, summary, label, small) { line-height: 1.8 !important; }
+html:root[data-a11y-readable] :is(p, li) { max-width: 70ch; text-align: left !important; }
+
+/* --- Resaltar enlaces y botones --- */
+html:root[data-a11y-links] a { text-decoration: underline !important; text-decoration-thickness: 2px !important; text-underline-offset: .2em !important; }
+html:root[data-a11y-links] :is(button, [role="button"], select, summary):not(.a11y-dialog *) { outline: 2px dashed currentColor; outline-offset: 2px; }
+
+/* --- Alto contraste: texto, bordes y fondos al máximo contraste, sin grises intermedios. --- */
+html:root[data-a11y-colors="contrast"]:not([data-theme="light"]) {
+    --natural-white: #000000; --deep-charcoal: #FFFFFF; --forest-green: #F2FF5C; --solar-lime: #003A31; --earth-brown: #FFD28A; --sage-green: #9FE0C3;
+    --color-background: #000000; --color-section: #000000; --color-band: #0B0F0E; --color-surface: #0B0F0E; --color-surface-raised: #141A18;
+    --color-text-primary: #FFFFFF; --color-text-secondary: #FFFFFF; --color-text-muted: #FFFFFF;
+    --color-accent: #F2FF5C; --color-accent-ink: #000000; --color-accent-strong: #FFFFFF;
+    --color-border: #FFFFFF; --color-border-soft: #BFBFBF; --color-focus: #F2FF5C; --color-error: #FFB37A;
+    --ink: #FFFFFF; --muted: #FFFFFF; --paper: #000000; --line: #BFBFBF; --forest: #F2FF5C; --earth: #FFD28A; --card: #0B0F0E; --tint: #141A18; --edge: #FFFFFF;
+}
+html:root[data-a11y-colors="contrast"]:not([data-theme="light"]), html:root[data-a11y-colors="contrast"]:not([data-theme="light"]) body { background: #000000; color: #FFFFFF; }
+html:root[data-a11y-colors="contrast"][data-theme="light"] {
+    --natural-white: #FFFFFF; --deep-charcoal: #000000; --forest-green: #003A31; --solar-lime: #E8FF6B; --earth-brown: #5C3F22; --sage-green: #5E8F7A;
+    --color-background: #FFFFFF; --color-section: #FFFFFF; --color-band: #F2F2F2; --color-surface: #F2F2F2; --color-surface-raised: #E6E6E6;
+    --color-text-primary: #000000; --color-text-secondary: #000000; --color-text-muted: #000000;
+    --color-accent: #003A31; --color-accent-ink: #FFFFFF; --color-accent-strong: #000000;
+    --color-border: #000000; --color-border-soft: #404040; --color-focus: #5C3F22; --color-error: #8A2B00;
+    --ink: #000000; --muted: #000000; --paper: #FFFFFF; --line: #404040; --forest: #003A31; --earth: #5C3F22; --card: #F2F2F2; --tint: #E6E6E6; --edge: #000000;
+}
+html:root[data-a11y-colors="contrast"][data-theme="light"], html:root[data-a11y-colors="contrast"][data-theme="light"] body { background: #FFFFFF; color: #000000; }
+html:root[data-a11y-colors="contrast"] a:not(.a11y-dialog *) { text-decoration: underline; }
+
+/* --- Blanco y negro, y corrección para daltonismo (filtros de a11y.js). Sobre <html> el filtro no
+   cambia la posición de los elementos fijos. Si se eligen los dos, manda el blanco y negro. --- */
+html:root[data-a11y-vision="protan"] { filter: url(#a11y-protan); }
+html:root[data-a11y-vision="deutan"] { filter: url(#a11y-deutan); }
+html:root[data-a11y-vision="tritan"] { filter: url(#a11y-tritan); }
+html:root[data-a11y-colors="gray"] { filter: grayscale(1); }
+
+/* --- Sin animaciones (también en el modo enfoque) --- */
+html:root:is([data-a11y-calm], [data-a11y-mask]) *, html:root:is([data-a11y-calm], [data-a11y-mask]) *::before, html:root:is([data-a11y-calm], [data-a11y-mask]) *::after {
+    animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; transition-delay: 0s !important; scroll-behavior: auto !important;
+}
+html:root:is([data-a11y-calm], [data-a11y-mask]) { scroll-behavior: auto !important; }
+html:root:is([data-a11y-calm], [data-a11y-mask]) :is(.card, .editorial-card, .school-tile, .event-card, .course-card-ui, .school-media, .post-media img):is(:hover, :focus-visible, :hover *) { transform: none !important; }
+
+/* --- Modo enfoque (TDAH) y guía de lectura: piezas que pone a11y.js. --- */
+.a11y-mask, .a11y-guide { position: fixed; left: 0; right: 0; z-index: 2147483000; pointer-events: none; }
+.a11y-mask { background: rgb(0 0 0 / .62); }
+.a11y-mask-top { top: 0; height: 0; }
+.a11y-mask-bottom { bottom: 0; top: 100vh; }
+.a11y-guide { height: 4px; border-radius: 2px; background: #F2C230; box-shadow: 0 0 0 1px rgb(0 0 0 / .6); }
+html:root:not([data-a11y-mask]) .a11y-mask, html:root:not([data-a11y-guide]) .a11y-guide { display: none; }
+
+/* --- Cursor grande --- */
+html:root[data-a11y-cursor], html:root[data-a11y-cursor] * {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 24 24'%3E%3Cpath d='M4 2l15 11.5-6.6.9 3.9 7.4-2.9 1.5-3.9-7.5L4 20.5z' fill='%23000' stroke='%23fff' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E") 6 3, auto !important;
+}
+
+/* --- Foco del teclado bien visible --- */
+html:root[data-a11y-focus] :focus-visible { outline: 4px solid #F2C230 !important; outline-offset: 3px !important; box-shadow: 0 0 0 8px rgb(0 0 0 / .85) !important; border-radius: 4px; }

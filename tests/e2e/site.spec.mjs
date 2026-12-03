@@ -926,3 +926,64 @@ test('modo claro y oscuro: botón en todas las páginas, se recuerda y no parpad
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
+
+test('accesibilidad: botón junto al modo, ventana con ajustes que se aplican al instante y se recuerdan', async ({ page }) => {
+    // Solo errores de JavaScript: al recargar seguido, el navegador cancela descargas de imágenes.
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto('/catalogo.html');
+    const html = page.locator('html');
+    // Va justo después del botón de modo claro/oscuro.
+    expect(await page.evaluate(() => document.getElementById('theme-toggle').nextElementSibling?.id)).toBe('a11y-toggle');
+    await page.locator('#a11y-toggle').click();
+    const dialog = page.getByRole('dialog', { name: 'Accesibilidad' });
+    await expect(dialog).toBeVisible();
+    // Cada ajuste cambia <html> en el momento.
+    await dialog.getByRole('radio', { name: 'Muy grande' }).check();
+    await expect(html).toHaveAttribute('data-a11y-text', 'xlarge');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('22px');
+    await dialog.getByRole('radio', { name: 'Blanco y negro' }).check();
+    await expect(html).toHaveAttribute('data-a11y-colors', 'gray');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).filter)).toBe('grayscale(1)');
+    await dialog.getByRole('radio', { name: 'Rojo' }).check();
+    await expect(html).toHaveAttribute('data-a11y-vision', 'protan');
+    await expect(page.locator('#a11y-filters')).toHaveCount(1);
+    await dialog.getByLabel('Lectura fácil (dislexia)').check();
+    await expect(html).toHaveAttribute('data-a11y-readable', '');
+    // Perfil TDAH: modo enfoque (máscara de lectura) y sin animaciones.
+    await dialog.getByRole('button', { name: 'TDAH' }).click();
+    await expect(html).toHaveAttribute('data-a11y-mask', '');
+    await expect(html).toHaveAttribute('data-a11y-calm', '');
+    await expect(dialog.getByLabel('Modo enfoque (TDAH)')).toBeChecked();
+    // Escape cierra y el foco vuelve al botón.
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('#a11y-toggle')).toBeFocused();
+    await page.mouse.move(400, 300);
+    await expect(page.locator('.a11y-mask-top')).toBeVisible();
+    // Se recuerda en otras páginas y se aplica antes de pintar (theme-init.js, en el <head>).
+    await page.goto('/blog.html');
+    expect(await page.evaluate(() => document.documentElement.dataset.a11yText)).toBe('xlarge');
+    await expect(html).toHaveAttribute('data-a11y-mask', '');
+    // En inglés, la ventana también.
+    await page.locator('#language').selectOption('en');
+    await page.locator('#a11y-toggle').click();
+    await expect(page.getByRole('dialog', { name: 'Accessibility' })).toBeVisible();
+    // Restablecer lo quita todo.
+    await page.getByRole('button', { name: 'Reset all' }).click();
+    for (const name of ['data-a11y-text', 'data-a11y-colors', 'data-a11y-vision', 'data-a11y-readable', 'data-a11y-mask', 'data-a11y-calm']) {
+        await expect(html).not.toHaveAttribute(name);
+    }
+    expect(await page.evaluate(() => localStorage.getItem('solara-a11y'))).toBeNull();
+    // Un dato guardado dañado o desconocido no rompe la página.
+    await page.evaluate(() => localStorage.setItem('solara-a11y', '{"text":"<b>","colors":"contrast","otra":true'));
+    await page.reload();
+    await expect(page.locator('#a11y-toggle')).toBeVisible();
+    await page.evaluate(() => localStorage.setItem('solara-a11y', '{"text":"enorme","colors":"contrast","otra":true}'));
+    await page.reload();
+    await expect(html).toHaveAttribute('data-a11y-colors', 'contrast');
+    // theme-init.js no conoce la lista de ajustes; a11y.js quita los valores que no existen.
+    await expect(html).not.toHaveAttribute('data-a11y-text');
+    await expect(html).not.toHaveAttribute('data-a11y-otra');
+    expect(errors).toEqual([]);
+});

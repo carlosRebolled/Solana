@@ -13,6 +13,7 @@ import { Feedback } from './models/site.js';
 import { navigation, loginForm, loading, loadError, environmentBanner, demoLogin } from './views/layout.js';
 import { environment } from '../environment.js';
 import { renderThemeToggle } from '../theme.js';
+import { renderA11yButton } from '../a11y.js';
 import * as dashboard from './controllers/dashboard.js';
 import * as courses from './controllers/courses.js';
 import * as schools from './controllers/schools.js';
@@ -129,8 +130,8 @@ async function start() {
 
 document.body.insertAdjacentHTML('afterbegin', environmentBanner(environment.banner));
 
-// Botón de modo claro / oscuro en la barra lateral, junto a quién está conectado.
-const drawThemeToggle = () => renderThemeToggle($('adm-who'));
+// Botones de modo claro / oscuro y de accesibilidad en la barra lateral, junto a quién está conectado.
+const drawThemeToggle = () => renderA11yButton(renderThemeToggle($('adm-who')));
 drawThemeToggle();
 document.addEventListener('solara:theme', drawThemeToggle);
 
