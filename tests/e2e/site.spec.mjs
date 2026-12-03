@@ -950,28 +950,42 @@ test('accesibilidad: botón junto al modo, ventana con ajustes que se aplican al
     await expect(page.locator('#a11y-filters')).toHaveCount(1);
     await dialog.getByLabel('Lectura fácil (dislexia)').check();
     await expect(html).toHaveAttribute('data-a11y-readable', '');
-    // Perfil TDAH: modo enfoque (máscara de lectura) y sin animaciones.
-    await dialog.getByRole('button', { name: 'TDAH' }).click();
+    // Perfil TDAH: deja exactamente sus ajustes (modo enfoque y sin animaciones); lo demás vuelve a normal.
+    const adhd = dialog.getByRole('button', { name: 'TDAH' });
+    const epilepsy = dialog.getByRole('button', { name: 'Epilepsia o mareo' });
+    const status = dialog.locator('.a11y-status');
+    await expect(status).toHaveText('Usando tus ajustes propios');
+    await adhd.click();
     await expect(html).toHaveAttribute('data-a11y-mask', '');
     await expect(html).toHaveAttribute('data-a11y-calm', '');
+    await expect(html).not.toHaveAttribute('data-a11y-text');
+    await expect(html).not.toHaveAttribute('data-a11y-readable');
     await expect(dialog.getByLabel('Modo enfoque (TDAH)')).toBeChecked();
-    await expect(dialog.getByRole('button', { name: 'TDAH' })).toHaveAttribute('aria-pressed', 'true');
-    // Otra vez el mismo perfil: se quita. Lo que comparte con otro perfil activo se queda.
-    const epilepsy = dialog.getByRole('button', { name: 'Epilepsia o mareo' });
+    await expect(adhd).toHaveAttribute('aria-pressed', 'true');
+    // Solo uno a la vez: Epilepsia (que también detiene animaciones) no se marca con TDAH.
+    await expect(epilepsy).toHaveAttribute('aria-pressed', 'false');
+    await expect(status).toHaveText('Usando: TDAH');
+    // Otro perfil lo reemplaza, y otra vez el mismo lo quita todo.
     await epilepsy.click();
     await expect(epilepsy).toHaveAttribute('aria-pressed', 'true');
-    await dialog.getByRole('button', { name: 'TDAH' }).click();
-    await expect(dialog.getByRole('button', { name: 'TDAH' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(adhd).toHaveAttribute('aria-pressed', 'false');
     await expect(html).not.toHaveAttribute('data-a11y-mask');
-    await expect(html).toHaveAttribute('data-a11y-calm', '');
     await epilepsy.click();
+    await expect(epilepsy).toHaveAttribute('aria-pressed', 'false');
     await expect(html).not.toHaveAttribute('data-a11y-calm');
-    // Si se apaga a mano uno de sus ajustes, el perfil deja de verse activo.
-    await dialog.getByRole('button', { name: 'TDAH' }).click();
-    await dialog.getByLabel('Detener animaciones').uncheck();
-    await expect(dialog.getByRole('button', { name: 'TDAH' })).toHaveAttribute('aria-pressed', 'false');
-    await dialog.getByLabel('Detener animaciones').check();
-    await expect(dialog.getByRole('button', { name: 'TDAH' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(status).toBeHidden();
+    // TDAH + texto grande: deja de ser TDAH y pasan a ser ajustes propios.
+    await adhd.click();
+    await dialog.getByRole('radio', { name: 'Grande', exact: true }).check();
+    await expect(adhd).toHaveAttribute('aria-pressed', 'false');
+    await expect(status).toHaveText('Usando tus ajustes propios');
+    // Tocar TDAH otra vez vuelve a sus ajustes: texto normal.
+    await adhd.click();
+    await expect(adhd).toHaveAttribute('aria-pressed', 'true');
+    await expect(html).not.toHaveAttribute('data-a11y-text');
+    await expect(dialog.getByRole('radio', { name: 'Normal' }).first()).toBeChecked();
+    // Para lo que sigue: modo enfoque con texto muy grande (ajustes propios).
+    await dialog.getByRole('radio', { name: 'Muy grande' }).check();
     // Escape cierra y el foco vuelve al botón.
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();

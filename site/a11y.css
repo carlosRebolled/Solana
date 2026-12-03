@@ -31,6 +31,8 @@ html:root[data-theme="light"] dialog.a11y-dialog {
 .a11y-profile[aria-pressed="true"] { border-color: var(--a11y-accent); background: var(--a11y-accent); color: var(--a11y-accent-ink); }
 .a11y-profile[aria-pressed="true"]::before { content: "✓ " / ""; }
 .a11y-help { margin: 0; color: var(--a11y-muted); font-size: .9rem; }
+.a11y-status { margin: 0; font-weight: 700; font-size: .95rem; }
+.a11y-status:empty { display: none; }
 .a11y-done { border-color: var(--a11y-accent); background: var(--a11y-accent); color: var(--a11y-accent-ink); }
 .a11y-choice { margin: 0; padding: 0; border: 0; display: grid; gap: .4rem; }
 .a11y-choice legend { padding: 0; margin-bottom: .4rem; font-weight: 700; }
