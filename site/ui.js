@@ -3,6 +3,7 @@ import { courses, englishCourses, footerColumns, contactInfo, findCourse, teache
 import { logout } from './backend.js';
 import { environment } from './environment.js';
 import { renderThemeToggle } from './theme.js';
+import { renderA11yButton } from './a11y.js';
 const findSchoolId = (id) => findSchoolEntry(id)?.id;
 
 export const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es');
@@ -374,7 +375,8 @@ export function renderEnvironmentBanner() {
 onLanguage(renderEnvironmentBanner);
 // Botón de modo claro / oscuro: a la derecha de todo, junto al carrito. Las páginas sin carrito
 // (campus y clase) lo llevan junto al selector de idioma.
-const drawThemeToggle = () => renderThemeToggle($('open-cart') ?? $('language'), t);
+// A su lado va el botón de accesibilidad (a11y.js).
+const drawThemeToggle = () => renderA11yButton(renderThemeToggle($('open-cart') ?? $('language'), t), t);
 onLanguage(drawThemeToggle);
 document.addEventListener('solara:theme', drawThemeToggle);
 onLanguage(renderFooter);

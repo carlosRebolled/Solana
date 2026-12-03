@@ -199,9 +199,11 @@
     #btn-theater { display: none; }
 }
 @media (max-width: 720px) {
-    .pl-top { gap: 12px; padding: 0 12px; }
+    .pl-top { gap: 8px; padding: 0 12px; }
     .pl-back span:last-child { display: none; }
     .pl-top-progress .pl-top-bar { width: 64px; }
+    /* Modo y accesibilidad: dos botones redondos; en pantallas angostas, un poco más chicos. */
+    .pl-top .theme-toggle { width: 36px; height: 36px; }
     .pl-main { padding: 0 0 48px; }
     .pl-stage { border-radius: 0; }
     .pl-under, .pl-tabs, .pl-panel { margin-inline: 16px; }
