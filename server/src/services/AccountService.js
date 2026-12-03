@@ -9,6 +9,8 @@ import { PasswordReset, UserState, LessonProgress } from '../models/Account.js';
 import { purchasesFor } from './OrderService.js';
 import { createResetLink } from './UserService.js';
 import { environmentOf } from '../config/environment.js';
+import { sendMail } from '../lib/mail.js';
+import { passwordResetMail } from '../views/mail/passwordReset.js';
 
 export async function register(env, ip, data) {
     const bucket = [`register:${ip}`];
@@ -91,6 +93,12 @@ export async function requestPasswordReset(env, origin, ip, email) {
     const link = await createResetLink(env, origin, user.id, null, { hours: SELF_RESET_HOURS });
     // En desarrollo no hay correo: el enlace se muestra en la terminal de `npm run server:dev`.
     if (delivery === 'console') console.log(`[desarrollo] Enlace para elegir contraseña de ${email} (vence en ${SELF_RESET_HOURS} hora): ${link}`);
+    // En producción va por correo. Si el envío falla, el motivo queda en los registros del Worker y
+    // la respuesta es la misma de siempre, para no revelar qué correos tienen cuenta.
+    if (delivery === 'email') {
+        const mail = passwordResetMail({ name: user.full_name, link, hours: SELF_RESET_HOURS, language: user.language });
+        await sendMail(env, { to: user.email, ...mail });
+    }
 }
 
 // Con un enlace generado desde el panel o pedido con «¿Olvidaste tu contraseña?». Sirve una sola vez.

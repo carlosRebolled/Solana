@@ -38,8 +38,16 @@
         "DEMO_PAYMENTS": "false",
         // sandbox o live
         "PAYPAL_ENV": "sandbox",
-        "SITE_URL": "https://solarafieldschool.com"
+        "SITE_URL": "https://solarafieldschool.com",
+        // Remitente de los correos (Cloudflare Email Service). Vacío = sin correo: «¿Olvidaste tu
+        // contraseña?» queda desactivado. Ponerlo solo después de activar el dominio en Email Sending
+        // (ver server/README.md → «Correo saliente»).
+        "MAIL_FROM": ""
     },
+    // Envío de correo. Solo puede salir desde la dirección de abajo, que debe coincidir con MAIL_FROM.
+    "send_email": [
+        { "name": "EMAIL", "allowed_sender_addresses": ["no-responder@solarafieldschool.com"] }
+    ],
     // Limpieza diaria de sesiones vencidas y pedidos abandonados (ver «scheduled» en src/index.js).
     "triggers": { "crons": ["17 3 * * *"] },
     "observability": { "enabled": true }

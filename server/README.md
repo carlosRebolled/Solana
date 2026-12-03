@@ -35,7 +35,7 @@ Una sola base de código, tres comportamientos. Cada parte detecta sola dónde c
 | Cuentas | Cuenta de demostración, solo en el navegador | Reales, base de datos local | Reales, base de datos de producción |
 | Panel `/admin` | De demostración: «Administrador» (admin@demo.solara) o «Colaborador» (colaborador@demo.solara), sin contraseña. Datos de ejemplo guardados solo en el navegador | Sí, con cuentas reales | Sí, con cuentas reales |
 | «Simular pago aprobado» | Sí (nada es real) | Solo con `DEMO_PAYMENTS=true` | Nunca, aunque se active la variable |
-| «¿Olvidaste tu contraseña?» | Aviso (no hay cuentas) | El enlace aparece en la terminal de `server:dev` | Pide escribir a la escuela hasta configurar un servicio de correo |
+| «¿Olvidaste tu contraseña?» | Aviso (no hay cuentas) | El enlace aparece en la terminal de `server:dev` | Llega por correo (Cloudflare Email Service). Sin `MAIL_FROM`, pide escribir a la escuela |
 
 Dónde se decide cada cosa:
 
@@ -57,8 +57,9 @@ El código del servidor separa los datos, las reglas del negocio, las peticiones
 | Permisos | `src/policies/` | Roles del personal, acceso a cada clase, pedidos propios y límites sobre la propia cuenta. | — |
 | Servicios | `src/services/` | Reglas que cruzan varias tablas: precios y cupones, pagos, reembolsos, publicar, renumerar clases, el último administrador. | No leen la petición HTTP. |
 | Modelos | `src/models/` | Acceso a cada tabla y conversión de datos (centavos a dólares, listas JSON). | No tienen reglas ni HTTP. |
-| Infraestructura | `src/lib/` | Respuestas y errores, sesiones, contraseñas, PayPal, entrega por partes y registro de cambios. | — |
+| Infraestructura | `src/lib/` | Respuestas y errores, sesiones, contraseñas, PayPal, correo, entrega por partes y registro de cambios. | — |
 | Vista | `site/` (el panel en `site/admin/`) | Muestra lo que entrega la API. | Ocultar un botón nunca reemplaza el permiso del servidor. |
+| Correos | `src/views/mail/` | Asunto, texto y HTML de cada correo, en el idioma de la cuenta. Todo texto se escapa. | No envían: eso lo hace `src/lib/mail.js`. |
 
 Las operaciones que cambian varias filas a la vez usan `DB.batch`, que en D1 es atómico. Así se hacen el pago (pedido, matrículas y uso del cupón), el reembolso, la renumeración de clases y el cambio de tema de una escuela.
 
@@ -217,7 +218,20 @@ Todo se hace con tu cuenta de Cloudflare. Ejecuta los comandos desde la raíz de
 
    El dominio está en la cuenta de Cloudflare de Jeancarlo: el despliegue debe hacerse con esa cuenta o con acceso a ella.
 
-8. **Antes de abrir al público, revisa:**
+8. **Correo saliente** (para «¿Olvidaste tu contraseña?»). Usa Cloudflare Email Service, sin claves. Este paso también se hace en la cuenta de Jeancarlo:
+   1. Activa el envío para el dominio. Cloudflare agrega solo los registros DNS (SPF y DKIM):
+
+      ```powershell
+      npx wrangler email sending enable solarafieldschool.com
+      ```
+
+   2. En `server/wrangler.jsonc`, pon `"MAIL_FROM": "no-responder@solarafieldschool.com"`. Debe ser la misma dirección de `allowed_sender_addresses` en `send_email`.
+   3. Vuelve a publicar.
+   4. Prueba «¿Olvidaste tu contraseña?» con un correo tuyo real (no inventado: los rebotes dañan la reputación del dominio).
+
+   Si el envío falla, la persona ve la respuesta de siempre y el motivo queda en los registros del Worker (`[correo] No se pudo enviar…`). Mientras `MAIL_FROM` esté vacío, la opción no aparece y el administrador genera el enlace desde «Personas».
+
+9. **Antes de abrir al público, revisa:**
    - `APP_ENV` está en `"production"` (lo está por defecto). Así los pagos simulados no existen aunque `DEMO_PAYMENTS` quede activo.
    - En el panel, Ajustes del sitio: el correo de contacto, las cifras de la portada (desmarca «son de ejemplo» solo si son reales) y el número de clases de vista previa.
    - Se publicaron las condiciones de compra y la política de privacidad que menciona la página de pago.
@@ -247,9 +261,7 @@ Todo se hace con tu cuenta de Cloudflare. Ejecuta los comandos desde la raíz de
 
 ## Pendiente (fuera de este servidor)
 
-- **Correo saliente**: confirmación de compra y envío del enlace de «¿Olvidaste tu contraseña?» en producción.
-  - En desarrollo el enlace ya funciona: aparece en la terminal.
-  - En producción, por ahora, la persona escribe y el administrador genera el enlace desde «Personas».
-  - Para activarlo hay que elegir un servicio (Cloudflare Email Service o un proveedor de correo), poner `recoveryDelivery: 'email'` en `src/config/environment.js` y agregar el envío en `requestPasswordReset` (`src/services/AccountService.js`).
+- **Activar el correo en Cloudflare**: el código ya envía el enlace de «¿Olvidaste tu contraseña?» por correo (`src/lib/mail.js` y la vista `src/views/mail/passwordReset.js`). Falta activar el dominio y poner `MAIL_FROM` (paso 8 de «Publicar en producción»).
+- **Correo de confirmación de compra**: usar el mismo `sendMail` con una vista nueva en `src/views/mail/`.
 - **Mensajes de error en inglés**: los de la API están en español.
 - **Páginas estáticas de cursos nuevos**: los cursos creados desde el panel se ven en `curso.html?curso=<id>`. Para que tengan su propia página estática y entren en el sitemap, hay que correr `npm.cmd run seo:build` con los datos actualizados.
