@@ -5,7 +5,7 @@
 // Ante cualquier duda se usa producción, que es lo más restrictivo.
 //
 // El tercer entorno, la demostración de GitHub Pages, no tiene servidor: lo detecta el sitio
-// (site/environment.js) porque las páginas no traen la marca que agrega este servidor.
+// (site/js/environment.js) porque las páginas no traen la marca que agrega este servidor.
 
 const ENVIRONMENTS = {
     development: {

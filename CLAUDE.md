@@ -1,8 +1,8 @@
 # Solara Field School
 
-- `site/`: sitio estático (HTML/CSS/JS), publicado también en GitHub Pages en modo demostración.
+- `site/`: sitio estático, publicado también en GitHub Pages en modo demostración. Las páginas HTML van en la raíz de `site/` (sus direcciones no deben cambiar); los estilos en `site/css/` y el código en `site/js/`.
 - `server/`: Worker de Cloudflare con API, D1 y R2, que entrega `site/` con cuentas, pagos y panel `/admin`. Ver `server/README.md`.
-- El Laravel de la raíz (`app/`, `routes/web.php`, `resources/`) es solo un esqueleto sin uso: el producto no corre en Laravel.
+- No hay Laravel: el esqueleto que había en la raíz se quitó porque el producto corre en Cloudflare Workers y GitHub Pages, que no ejecutan PHP.
 
 ## Entornos (una sola base de código)
 
@@ -13,7 +13,7 @@
 - **`development`:** tu computadora, con `APP_ENV=development` en `server/.dev.vars`. Cuentas reales y base de datos local, sin cuenta de demostración.
 - **`production`:** Cloudflare, con `APP_ENV: "production"`, que es el valor por defecto. Sin demostración ni pagos simulados.
 
-El comportamiento por entorno se decide solo en `server/src/config/environment.js` (servidor) y `site/environment.js` (sitio). No dupliques código por entorno: agrega una opción a esos archivos. Detalle en `server/README.md` → «Entornos».
+El comportamiento por entorno se decide solo en `server/src/config/environment.js` (servidor) y `site/js/environment.js` (sitio). No dupliques código por entorno: agrega una opción a esos archivos. Detalle en `server/README.md` → «Entornos».
 
 ## Arquitectura del servidor (MVC)
 
@@ -34,6 +34,11 @@ Respeta las capas de `server/src/` descritas en `server/README.md` → «Arquite
 - **Controlador.** `controllers/` une modelo y vista y maneja los eventos.
 - **Arranque.** `app.js` hace las rutas y el acceso.
 - **Pruebas.** Cada vista nueva lleva su prueba en `tests/admin/` (`npm.cmd run test:admin`).
+
+## Ramas
+
+- **`development`:** aquí se trabaja y se prueba en local (con la base de datos local de `server/.dev.vars`).
+- **`main`:** solo recibe lo ya probado, uniendo `development` (con una solicitud de cambios). Cada push a `main` publica `site/` en GitHub Pages.
 
 ## Reglas de trabajo
 

@@ -1,7 +1,7 @@
 // Datos del panel en la versión de demostración (GitHub Pages, sin servidor). Se arman a partir del
-// catálogo de site/data.js más algunas personas, pedidos y mensajes de ejemplo, y se guardan SOLO en
+// catálogo de site/js/data.js más algunas personas, pedidos y mensajes de ejemplo, y se guardan SOLO en
 // este navegador (localStorage). Nunca se envían a ningún lado ni tocan datos reales.
-import * as site from '../../../data.js';
+import * as site from '../../../js/data.js';
 
 const DATA_KEY = 'solara-demo-admin-data';
 const SESSION_KEY = 'solara-demo-admin-session';

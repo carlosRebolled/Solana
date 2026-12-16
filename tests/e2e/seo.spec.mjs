@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 
-const data = await import(pathToFileURL(resolve('site/data.js')).href);
+const data = await import(pathToFileURL(resolve('site/js/data.js')).href);
 const { courses, pageFile, pageUrl } = data;
 const all = courses.map((course) => ['course', course.id]);
 

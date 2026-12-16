@@ -54,7 +54,7 @@ También se conservaron las secciones propias de Solara: Programas, Público, So
 
 ## Datos y contenido simulado
 
-- `site/data.js` reúne escuelas, rutas, cursos, equipo, testimonios, actividades, metas, promoción, planes y footer, con sus relaciones.
+- `site/js/data.js` reúne escuelas, rutas, cursos, equipo, testimonios, actividades, metas, promoción, planes y footer, con sus relaciones.
 - **Reales:** los 3 cursos con video (`campo`, `biodiversidad` y `sendero`), los programas, los textos institucionales y las fotos de `site/media/`.
 - **De demostración, marcados en pantalla:**
   - 5 cursos «En preparación», sin video ni precio;
@@ -121,7 +121,7 @@ El primero sirve `site/` en http://127.0.0.1:8874. El tercero necesita el primer
 - **Diseño anterior restaurado** a pedido, con su aspecto original:
   - en la home, el encabezado, la franja del blog, el hero «Aprende más allá del aula» con «Explora por tema» y la sección «¿Qué quieres aprender?» con sus filtros;
   - `blog.html` y `articulo.html`, completas.
-- **Oferta del Documento Maestro cargada en `site/data.js`:**
+- **Oferta del Documento Maestro cargada en `site/js/data.js`:**
   - las 6 áreas como escuelas, con los temas de la sección 05;
   - los 20 cursos de la sección 06, con su ola (A, B o C), el público al que se dirigen y sus temas como temario. Nivel, precio y videos quedan «Por definir» o «Por confirmar»;
   - 6 rutas propuestas que agrupan los cursos según ese público;

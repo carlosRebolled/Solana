@@ -1,4 +1,4 @@
-// Genera server/seed.sql con el catálogo actual de site/data.js (escuelas, cursos, clases, rutas y
+// Genera server/seed.sql con el catálogo actual de site/js/data.js (escuelas, cursos, clases, rutas y
 // ajustes) y, si se pide, lo carga en la base de datos.
 //   node server/scripts/seed.mjs                 → solo escribe server/seed.sql
 //   node server/scripts/seed.mjs --local         → lo carga en la base local de wrangler dev
@@ -13,7 +13,7 @@ import { runWrangler } from './wrangler.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
 const args = new Set(process.argv.slice(2));
-const data = await import(pathToFileURL(join(root, 'site', 'data.js')).href);
+const data = await import(pathToFileURL(join(root, 'site', 'js', 'data.js')).href);
 
 // Duración en segundos de un MP4 (caja «mvhd»), para no tener que abrir el video en el navegador.
 function mp4Duration(file) {
@@ -27,7 +27,7 @@ function mp4Duration(file) {
 }
 
 const q = (value) => (value === null || value === undefined ? 'NULL' : typeof value === 'number' ? String(value) : `'${String(value).replace(/'/g, "''")}'`);
-const lines = ['-- Generado por server/scripts/seed.mjs a partir de site/data.js. No editar a mano.'];
+const lines = ['-- Generado por server/scripts/seed.mjs a partir de site/js/data.js. No editar a mano.'];
 // Con --reset se actualizan las filas existentes (UPSERT). No se usa REPLACE porque borraría la fila
 // y, en cascada, las clases y matrículas que dependen de ella.
 const KEYS = { schools: 'id', courses: 'id', lessons: 'id', paths: 'id', settings: 'key', coupons: 'code' };

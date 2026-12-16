@@ -39,9 +39,9 @@ CREATE TABLE organizations (
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Catálogo. Los textos pueden seguir en site/data.js; aquí va lo que el servidor necesita validar.
+-- Catálogo. Los textos pueden seguir en site/js/data.js; aquí va lo que el servidor necesita validar.
 CREATE TABLE courses (
-    id          TEXT PRIMARY KEY,                     -- mismo id que en site/data.js
+    id          TEXT PRIMARY KEY,                     -- mismo id que en site/js/data.js
     title       TEXT NOT NULL,
     price_cents INTEGER,                              -- NULL = sin precio definido
     currency    TEXT NOT NULL DEFAULT 'USD',

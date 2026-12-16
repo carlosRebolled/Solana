@@ -1,5 +1,5 @@
 // Páginas del sitio estático (site/). Agrega cabeceras de seguridad y la marca con el entorno
-// (development o production). Con esa marca, site/environment.js sabe que hay servidor y carga
+// (development o production). Con esa marca, site/js/environment.js sabe que hay servidor y carga
 // el catálogo y las cuentas de la base de datos; sin ella (GitHub Pages) el sitio es demostración.
 import { json, securityHeaders } from '../lib/http.js';
 import { environmentOf } from '../config/environment.js';
