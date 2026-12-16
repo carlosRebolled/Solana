@@ -1,4 +1,5 @@
-// Genera las páginas estáticas para buscadores: una por curso, en español e inglés,
+// Genera las páginas estáticas para buscadores: una por curso, en español (site/cursos/) e inglés
+// (site/courses/),
 // con título, descripción, canónica, hreflang, Open Graph y datos estructurados; además sitemap.xml.
 // Uso: npm run seo:build   (vuelve a ejecutarlo después de cambiar site/js/data.js)
 //
@@ -7,7 +8,7 @@
 // Al abrirla, los mismos scripts vuelven a pintar la página, con el carrito, el progreso y el idioma.
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
-import { readdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, unlink, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 
@@ -107,7 +108,11 @@ async function render(browser, page, lang) {
         return `<!doctype html>\n${document.documentElement.outerHTML}`;
     }, { dataset: page.dataset, lang });
     await context.close();
-    return html.replace('<head>', `<head>\n${headFor(page, lang)}`).replace(new RegExp(origin, 'g'), '.');
+    // Las páginas van una carpeta más adentro (cursos/ o courses/). <base href="../"> hace que sus
+    // enlaces «./catalogo.html», «./css/…» y «./js/…» (y los que arma JavaScript) sigan apuntando a la
+    // raíz del sitio, también en GitHub Pages, que sirve el sitio dentro de /Solana/. Los enlaces «#…»
+    // de la misma página los resuelve ui.js.
+    return html.replace('<head>', `<head>\n    <base href="../">\n${headFor(page, lang)}`).replace(new RegExp(origin, 'g'), '.');
 }
 
 // Servidor local para la plantilla.
@@ -115,9 +120,14 @@ const server = spawn(process.execPath, ['scripts/serve-site.mjs', String(port)],
 await new Promise((done) => setTimeout(done, 600));
 const browser = await chromium.launch();
 try {
-    // Borra las páginas generadas anteriores (los nombres pueden cambiar si cambia un título).
+    // Borra las páginas generadas anteriores (los nombres pueden cambiar si cambia un título), también
+    // las de la versión vieja, que estaban sueltas en site/ (curso-*.html, course-*.html…).
     for (const file of await readdir(root)) {
         if (/^(curso|course|escuela|school|ruta|path)-[a-z0-9-]+\.html$/.test(file)) await unlink(resolve(root, file));
+    }
+    for (const folder of ['cursos', 'courses']) {
+        await rm(resolve(root, folder), { recursive: true, force: true });
+        await mkdir(resolve(root, folder));
     }
     const pages = courses.map(coursePage);
     const written = [];

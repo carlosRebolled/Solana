@@ -1,6 +1,6 @@
 # Solara Field School
 
-- `site/`: sitio estático, publicado también en GitHub Pages en modo demostración. Las páginas HTML van en la raíz de `site/` (sus direcciones no deben cambiar); los estilos en `site/css/` y el código en `site/js/`.
+- `site/`: sitio estático, publicado también en GitHub Pages en modo demostración. Las páginas principales van en la raíz de `site/`; las de cada curso, en `site/cursos/` y `site/courses/` (generadas con `npm.cmd run seo:build`, no se editan a mano); los estilos en `site/css/` y el código en `site/js/`.
 - `server/`: Worker de Cloudflare con API, D1 y R2, que entrega `site/` con cuentas, pagos y panel `/admin`. Ver `server/README.md`.
 - No hay Laravel: el esqueleto que había en la raíz se quitó porque el producto corre en Cloudflare Workers y GitHub Pages, que no ejecutan PHP.
 

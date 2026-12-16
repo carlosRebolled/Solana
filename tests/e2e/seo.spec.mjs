@@ -47,35 +47,42 @@ test('el sitemap lista todas las páginas y cada una existe', () => {
 });
 
 test('las páginas estáticas funcionan: el curso se reproduce y el carrito responde', async ({ page }) => {
-    await page.goto('/curso-campo');
+    await page.goto('/cursos/campo');
     await expect(page.locator('#course-title')).toHaveText('Fundamentos de trabajo de campo');
+    // Está una carpeta más adentro: los estilos cargan y los enlaces apuntan a la raíz del sitio.
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+    await expect(page.locator('a[href="./catalogo.html"]').first()).toHaveJSProperty('href', 'http://127.0.0.1:8875/catalogo.html');
+    // Los enlaces «#…» se quedan en la misma página.
+    await page.locator('.course-tabs a[href="#temario"]').click();
+    await expect(page).toHaveURL(/\/cursos\/campo#temario$/);
+    await page.keyboard.press('Escape');
     await expect(page.locator('#lessons .lesson')).toHaveCount(2);
     await page.locator('#add-course').click();
     await expect(page.locator('#cart-count')).toHaveText('1');
 });
 
 test('cambiar a inglés lleva a la página en inglés y vuelve', async ({ page }) => {
-    await page.goto('/curso-gestion-riesgos.html');
+    await page.goto('/cursos/gestion-riesgos.html');
     await page.selectOption('#language', 'en');
-    await expect(page).toHaveURL(/course-outdoor-risk-management/);
+    await expect(page).toHaveURL(/courses\/outdoor-risk-management/);
     await expect(page.locator('#course-title')).toContainText('Outdoor Risk Management');
     await expect(page.locator('.course-tabs a').first()).toHaveText('What you’ll learn');
     await page.selectOption('#language', 'es');
-    await expect(page).toHaveURL(/curso-gestion-riesgos/);
+    await expect(page).toHaveURL(/cursos\/gestion-riesgos/);
     await expect(page.locator('.course-tabs a').first()).toHaveText('Qué aprenderás');
 });
 
 test('con el inglés elegido, una página en español redirige a su versión en inglés', async ({ page }) => {
     await page.goto('/');
     await page.evaluate(() => localStorage.setItem('solara-language', JSON.stringify(['en'])));
-    await page.goto('/curso-campo.html');
-    await expect(page).toHaveURL(/course-fieldwork-fundamentals/);
+    await page.goto('/cursos/campo.html');
+    await expect(page).toHaveURL(/courses\/fieldwork-fundamentals/);
 });
 
 test('las direcciones antiguas siguen funcionando y apuntan a la canónica estática', async ({ page }) => {
     await page.goto('/curso.html?curso=forest-school');
     await expect(page.locator('#course-title')).toContainText('Forest School');
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://solarafieldschool.com/curso-forest-school');
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://solarafieldschool.com/cursos/forest-school');
 });
 
 test('la portada conserva su título y los enlaces del catálogo van a páginas estáticas', async ({ page }) => {
@@ -83,7 +90,7 @@ test('la portada conserva su título y los enlaces del catálogo van a páginas 
     await expect(page).toHaveTitle('Solara Field School | Educación experiencial, naturaleza y liderazgo juvenil');
     await page.goto('/catalogo.html');
     await expect(page.locator('#catalog-results a').first()).toBeVisible();
-    const hrefs = await page.$$eval('#catalog-results a[href*="curso-"]', (links) => links.map((link) => link.getAttribute('href')));
+    const hrefs = await page.$$eval('#catalog-results a[href*="cursos/"]', (links) => links.map((link) => link.getAttribute('href')));
     expect(hrefs.length).toBeGreaterThan(20);
-    expect(hrefs.every((href) => /^\.\/curso-[a-z0-9-]+\.html$/.test(href))).toBe(true);
+    expect(hrefs.every((href) => /^\.\/cursos\/[a-z0-9-]+\.html$/.test(href))).toBe(true);
 });

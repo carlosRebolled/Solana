@@ -33,7 +33,7 @@ export const courseFields = (course, { schools, images }) => `${field('title_es'
     ${field('position', 'Orden en el catálogo', course.position ?? 0, { type: 'number', attrs: 'min="0" max="10000" step="1"', help: 'Números menores aparecen primero.' })}`;
 
 export const newCourseForm = (options) => `<form novalidate><h2>Nuevo curso</h2><div class="adm-form">
-    ${field('id', 'Identificador', '', { required: true, wide: true, attrs: `${slugAttrs} autofocus`, help: 'Va en la dirección: /curso-<identificador>. Solo minúsculas, números y guiones. No se puede cambiar después.' })}
+    ${field('id', 'Identificador', '', { required: true, wide: true, attrs: `${slugAttrs} autofocus`, help: 'Va en la dirección: /cursos/<identificador>. Solo minúsculas, números y guiones. No se puede cambiar después.' })}
     ${courseFields({}, options)}</div>${formFoot('Crear curso')}</form>`;
 
 const lessonRow = (course, lesson, index, total, done) => `<li class="adm-lesson" data-id="${esc(lesson.id)}">

@@ -6,7 +6,8 @@ Sitio web de Solara Field School: páginas estáticas en `site/` y un servidor d
 
 | Carpeta | Qué contiene |
 | --- | --- |
-| `site/` | El sitio: páginas HTML en la raíz de la carpeta (así sus direcciones no cambian) |
+| `site/` | El sitio: las páginas principales (portada, catálogo, blog, cuenta, campus, pago…) |
+| `site/cursos/`, `site/courses/` | Una página por curso, en español y en inglés. Se generan con `npm.cmd run seo:build`: no se editan a mano |
 | `site/css/` | Estilos (`styles.css`, `ui.css`, `theme.css` del modo oscuro, `a11y.css` de accesibilidad…) |
 | `site/js/` | Código del navegador (`app.js`, `ui.js`, `data.js` con el catálogo, `a11y.js`…) |
 | `site/admin/` | Panel de administración (modelo, vista y controlador) |
@@ -111,7 +112,7 @@ Para las cuentas reales, `cloudflare/schema.sql` propone las tablas para Cloudfl
 
 ## Buscadores (SEO)
 
-Cada curso, escuela y ruta tiene una página estática en español y otra en inglés, con dirección limpia y el contenido ya escrito en el HTML, por ejemplo `/curso-gestion-riesgos` y `/course-outdoor-risk-management-for-schools-camps-and-youth-programs`. Las direcciones antiguas con parámetros (`curso.html?curso=`, `escuelas.html?area=`, `ruta.html?ruta=`) siguen funcionando y apuntan a la página estática con su enlace canónico.
+Cada curso tiene una página estática en español (`site/cursos/`) y otra en inglés (`site/courses/`), con dirección limpia y el contenido ya escrito en el HTML, por ejemplo `/cursos/gestion-riesgos` y `/courses/outdoor-risk-management-for-schools-camps-and-youth-programs`. Como están una carpeta más adentro, llevan `<base href="../">` para que sus enlaces apunten a la raíz del sitio. La dirección con parámetros `curso.html?curso=` sigue funcionando y apunta a la página estática con su enlace canónico; en Cloudflare, las direcciones viejas (`/curso-campo`, `/course-…`) redirigen a las nuevas.
 
 Después de cambiar `site/js/data.js` o las plantillas `curso.html`, `escuelas.html` o `ruta.html`, vuelve a generar las páginas y el sitemap:
 

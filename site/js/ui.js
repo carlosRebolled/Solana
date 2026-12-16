@@ -12,7 +12,8 @@ export const tr = (es, en) => (lang() === 'en' ? en : es);
 // Dirección limpia de un curso, escuela o ruta en el idioma actual.
 export const link = (kind, id) => pageHref(kind, id, lang());
 const kinds = { curso: 'course', escuela: 'school', ruta: 'path' };
-// Pasa ./curso-x.html, ./escuela-x.html o ./ruta-x.html a la versión del idioma actual.
+// Pasa ./curso-x.html, ./escuela-x.html o ./ruta-x.html (la forma corta que usan los textos de
+// data.js y help-chat.js) a la página de ese curso, escuela o ruta en el idioma actual.
 export const localHref = (href) => href.replace(/^\.\/(curso|escuela|ruta)-([a-z0-9-]+)\.html/,(_, kind, id) => link(kinds[kind], id));
 export const $ = (id) => document.getElementById(id);
 export const params = new URLSearchParams(location.search);
@@ -387,3 +388,17 @@ markCurrentPage();
 setupMobileMenu();
 
 export { courses, findCourse };
+
+// Las páginas de cursos están en cursos/ y courses/ y usan <base href="../"> (ver scripts/build-seo.mjs)
+// para que sus enlaces apunten a la raíz del sitio. Con <base>, un enlace «#temario» llevaría a la
+// portada: aquí se queda en la misma página.
+if (document.querySelector('base[href]')) {
+    document.addEventListener('click', (event) => {
+        const anchor = event.target.closest?.('a[href^="#"]');
+        if (!anchor || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        const hash = anchor.getAttribute('href');
+        if (location.hash === hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+        else location.hash = hash;
+    });
+}
