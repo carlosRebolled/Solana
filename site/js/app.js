@@ -433,7 +433,7 @@ $('checkout')?.addEventListener('click', () => {
     location.href = './pago.html';
 });
 
-// Las páginas estáticas (curso-*, course-*, escuela-*…) tienen un idioma propio y enlazan su versión
+// Las páginas estáticas (cursos/*, courses/*) tienen un idioma propio y enlazan su versión
 // en el otro idioma con <link rel="alternate" hreflang>. Si la persona eligió otro idioma, se la lleva ahí.
 const pageLanguage = document.documentElement.dataset.pageLang;
 // data-file es el archivo local de la versión en ese idioma (href es la dirección pública).

@@ -109,7 +109,7 @@ test('portada: encabezado del sitio, blog, catálogo de 6 cursos por página con
 });
 
 test('tema: todas las páginas usan el fondo verde oscuro de la portada', async ({ page }) => {
-    for (const route of ['/', '/publico.html', '/programas.html', '/catalogo.html', '/blog.html', '/curso-campo.html', '/login.html', '/pago.html']) {
+    for (const route of ['/', '/publico.html', '/programas.html', '/catalogo.html', '/blog.html', '/cursos/campo.html', '/login.html', '/pago.html']) {
         await page.goto(route);
         const colors = await page.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('h1')).color]);
         expect(colors, route).toEqual(['rgb(38, 51, 47)', 'rgb(243, 245, 237)']);
@@ -134,8 +134,8 @@ test('navegación: portada → cursos → curso → vista previa, y el curso lle
     await page.goto('/');
     await page.locator('#main-navigation a', { hasText: 'Cursos' }).click();
     await expect(page).toHaveURL(/catalogo\.html/);
-    await page.locator('#catalog-results a[href="./curso-campo.html"]').first().click();
-    await expect(page).toHaveURL(/curso-campo\.html/);
+    await page.locator('#catalog-results a[href="./cursos/campo.html"]').first().click();
+    await expect(page).toHaveURL(/cursos\/campo\.html/);
     const crumbs = await page.$$eval('.breadcrumbs a', (links) => links.map((link) => link.getAttribute('href')));
     expect(crumbs.some((href) => /escuela-|escuelas.html|ruta-|ruta.html/.test(href))).toBe(false);
     expect(crumbs).toContain('./catalogo.html?escuela=campo');
@@ -647,7 +647,7 @@ test('portada: bloque «Escríbenos» debajo de las preguntas, también sin corr
 });
 
 test('menú y pie: sin Escuelas, Precios ni Contacto arriba, y datos de contacto en el pie de todas las páginas', async ({ page }) => {
-    for (const route of ['/', '/catalogo.html', '/publico.html', '/curso-campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo']) {
+    for (const route of ['/', '/catalogo.html', '/publico.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo']) {
         await page.goto(route);
         const hrefs = await page.$$eval('#main-navigation a', (links) => links.map((link) => link.getAttribute('href')));
         expect(hrefs, route).toEqual(['./catalogo.html', './programas.html', './publico.html', './blog.html']);
@@ -769,7 +769,7 @@ test('campus: catálogo y pagos dentro del campus, sin enlaces que regresen al s
 
 test('acceso por pago: las clases están bloqueadas hasta pagar y se desbloquean con el pago de demostración', async ({ page, context }) => {
     // Sin sesión, en la ficha pública solo se ve la primera clase (vista previa).
-    await page.goto('/curso-sendero.html');
+    await page.goto('/cursos/sendero.html');
     await expect(page.locator('#course-syllabus .lesson-row').nth(1)).toHaveAttribute('data-locked', 'true');
     await page.locator('#lessons [data-lesson="1"]').click();
     await expect(page.locator('#lesson-lock')).toBeVisible();
@@ -812,7 +812,7 @@ test('acceso por pago: las clases están bloqueadas hasta pagar y se desbloquean
     await page.goto('/campus.html#pagos');
     await expect(page.locator('.pay-table tbody tr')).toHaveCount(3);
     await expect(page.locator('.pay-table tbody')).toContainText('Lectura del paisaje');
-    await page.goto('/curso-sendero.html');
+    await page.goto('/cursos/sendero.html');
     await expect(page.locator('#add-course')).toHaveText('✓ Ya es tuyo');
 });
 
@@ -821,7 +821,7 @@ test('limpieza: las páginas de escuelas, rutas, precios, contacto, nosotros y m
         const response = await page.request.get(route);
         expect(response.status(), route).toBe(404);
     }
-    for (const route of ['/', '/catalogo.html', '/curso-campo.html', '/programas.html', '/publico.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo']) {
+    for (const route of ['/', '/catalogo.html', '/cursos/campo.html', '/programas.html', '/publico.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo']) {
         await page.goto(route);
         const hrefs = await page.$$eval('a[href]', (links) => links.map((link) => link.getAttribute('href')));
         expect(hrefs.filter((href) => /^\.\/(escuelas?|ruta|precios|contacto|nosotros|mi-cuenta|school|path)([-.][a-z0-9-]+)?\.html/.test(href)), route).toEqual([]);

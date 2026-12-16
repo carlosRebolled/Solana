@@ -315,7 +315,13 @@ await step('páginas: marca del entorno local, CSP y redirección de cursos nuev
     const html = await page.text();
     assert.ok(html.includes('<meta name="solara-env" content="development">'));
     assert.ok(page.headers.get('content-security-policy')?.includes("default-src 'self'"));
-    const redirect = await fetch(`${base}/curso-no-existe`, { redirect: 'manual' });
+    const moved = await fetch(`${base}/curso-campo`, { redirect: 'manual' });
+    assert.equal(moved.status, 301, 'la dirección vieja lleva a cursos/');
+    assert.ok(moved.headers.get('location').endsWith('/cursos/campo'));
+    const course = await fetch(`${base}/cursos/campo`, { redirect: 'follow' });
+    assert.equal(course.status, 200);
+    assert.ok((await course.text()).includes('<base href="../">'));
+    const redirect = await fetch(`${base}/cursos/no-existe`, { redirect: 'manual' });
     assert.equal(redirect.status, 302);
     assert.ok(redirect.headers.get('location').endsWith('/curso.html?curso=no-existe'));
     const adminPage = await fetch(`${base}/admin`, { redirect: 'follow' });

@@ -440,16 +440,16 @@ export const pathsForSchool = (school) => paths.filter((path) => path.school ===
 export const pathsForCourse = (id) => paths.filter((path) => path.courses.includes(id));
 export const teachersForCourse = (id) => teachers.filter((teacher) => teacher.courses.includes(id));
 
-// Direcciones limpias para buscadores. Cada curso, escuela y ruta tiene una página estática en español
-// (curso-<id>.html) y otra en inglés con las palabras clave del título (course-<slug>.html).
-// Se generan con `npm run seo:build`; en Cloudflare se sirven sin «.html» (por ejemplo /curso-campo).
+// Direcciones limpias para buscadores. Cada curso tiene una página estática en español
+// (cursos/<id>.html) y otra en inglés con las palabras clave del título (courses/<slug>.html).
+// Se generan con `npm run seo:build`; se sirven sin «.html» (por ejemplo /cursos/campo).
 export const siteUrl = 'https://solarafieldschool.com';
 const slugify = (text) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
     .replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70).replace(/-[^-]*$/, (rest) => (rest.length > 1 ? rest : ''));
 const englishTitle = (id) => englishCourses[id]?.[0] ?? id;
 
 export function pageFile(kind, id, lang = 'es') {
-    if (kind === 'course') return lang === 'en' ? `course-${slugify(englishTitle(id))}.html` : `curso-${id}.html`;
+    if (kind === 'course') return lang === 'en' ? `courses/${slugify(englishTitle(id))}.html` : `cursos/${id}.html`;
     if (kind === 'school') return lang === 'en' ? `school-${slugify(findSchool(id).title[1])}.html` : `escuela-${id}.html`;
     return lang === 'en' ? `path-${slugify(findPath(id).title[1])}.html` : `ruta-${id}.html`;
 }
