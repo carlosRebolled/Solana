@@ -46,4 +46,5 @@ Respeta las capas de `server/src/` descritas en `server/README.md` → «Arquite
 - **Nada externo sin pedirlo.** No hagas commit, push ni deploy a Cloudflare sin que se pida.
 - **Sin secretos en `site/`.** Nunca van contraseñas ni claves de PayPal; los secretos van con `wrangler secret put`.
 - **Dominio.** solarafieldschool.com está en la cuenta de Cloudflare de Jeancarlo.
+- **Colores.** Los de la marca están en `docs/marca/manual-de-color.pdf` (paleta, combinaciones y contrastes).
 - **Idioma.** Textos para personas en español, claros y sin jerga.
