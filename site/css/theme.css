@@ -153,70 +153,70 @@
 :root[data-theme="light"] .theme-menu button:hover { background: color-mix(in srgb, #26332F 8%, transparent); }
 :root[data-theme="light"] .theme-menu button:focus-visible { outline-color: #896A4B; }
 :root[data-theme="light"] .theme-menu button[aria-checked="true"] { background: #005044; color: #F3F5ED; }
-html:root[data-theme="black"] .theme-menu { border-color: color-mix(in srgb, #F3F5ED 22%, #0B0B0B); background: #0B0B0B; }
-html:root[data-theme="black"] .theme-menu button[aria-checked="true"] { color: #000000; }
+html:root[data-theme="black"] .theme-menu { border-color: color-mix(in srgb, #F3F5ED 22%, #111111); background: #111111; }
+html:root[data-theme="black"] .theme-menu button[aria-checked="true"] { color: #1A1A1A; }
 
-/* Modo negro (theme.js): igual que el modo oscuro, pero con fondo negro puro en lugar del carbón
-   verdoso. Las reglas del modo oscuro ya se aplican (el negro no es «light»); aquí solo se cambian los
+/* Modo negro (theme.js): igual que el modo oscuro, pero con fondos en gris muy oscuro y neutro (#1A1A1A, y #111111 en el pie
+   y las ventanas) en lugar del verde. No es negro puro, que cansa la vista. Las reglas del modo oscuro ya se aplican (el negro no es «light»); aquí solo se cambian los
    colores de fondo. Empiezan con «html:root» para ganarle a sales.css, player.css y admin.css, que
    se cargan después. El texto, la lima y los demás acentos son los mismos del modo oscuro. */
 html:root[data-theme="black"] {
-    --natural-white: #000000;
-    --color-background: #000000;
-    --color-section: color-mix(in srgb, #F3F5ED 6%, #000000);
-    --color-band: color-mix(in srgb, #F3F5ED 9%, #000000);
-    --color-surface: color-mix(in srgb, #F3F5ED 8%, #000000);
-    --color-surface-raised: color-mix(in srgb, #F3F5ED 13%, #000000);
-    --color-text-secondary: color-mix(in srgb, #F3F5ED 86%, #000000);
-    --color-text-muted: color-mix(in srgb, #F3F5ED 74%, #000000);
-    --color-accent-ink: #000000;
-    --color-border: color-mix(in srgb, #F3F5ED 26%, #000000);
-    --color-border-soft: color-mix(in srgb, #F3F5ED 16%, #000000);
-    --color-error-surface: color-mix(in srgb, #C9A47D 18%, #000000);
-    --color-sky: color-mix(in srgb, #A8CBB9 30%, #000000);
-    --color-sun: color-mix(in srgb, #C9A47D 30%, #000000);
-    --color-lime: color-mix(in srgb, #D9EE92 26%, #000000);
-    --color-leaf: color-mix(in srgb, #A8CBB9 22%, #000000);
-    --color-clay: color-mix(in srgb, #C9A47D 24%, #000000);
-    --muted: color-mix(in srgb, #F3F5ED 74%, #000000);
-    --paper: #000000;
-    --line: color-mix(in srgb, #F3F5ED 18%, #000000);
-    --card: color-mix(in srgb, #F3F5ED 6%, #000000);
-    --tint: color-mix(in srgb, #F3F5ED 10%, #000000);
-    --edge: color-mix(in srgb, #F3F5ED 26%, #000000);
+    --natural-white: #1A1A1A;
+    --color-background: #1A1A1A;
+    --color-section: color-mix(in srgb, #F3F5ED 6%, #1A1A1A);
+    --color-band: color-mix(in srgb, #F3F5ED 9%, #1A1A1A);
+    --color-surface: color-mix(in srgb, #F3F5ED 8%, #1A1A1A);
+    --color-surface-raised: color-mix(in srgb, #F3F5ED 13%, #1A1A1A);
+    --color-text-secondary: color-mix(in srgb, #F3F5ED 86%, #1A1A1A);
+    --color-text-muted: color-mix(in srgb, #F3F5ED 74%, #1A1A1A);
+    --color-accent-ink: #1A1A1A;
+    --color-border: color-mix(in srgb, #F3F5ED 26%, #1A1A1A);
+    --color-border-soft: color-mix(in srgb, #F3F5ED 16%, #1A1A1A);
+    --color-error-surface: color-mix(in srgb, #C9A47D 18%, #1A1A1A);
+    --color-sky: color-mix(in srgb, #A8CBB9 30%, #1A1A1A);
+    --color-sun: color-mix(in srgb, #C9A47D 30%, #1A1A1A);
+    --color-lime: color-mix(in srgb, #D9EE92 26%, #1A1A1A);
+    --color-leaf: color-mix(in srgb, #A8CBB9 22%, #1A1A1A);
+    --color-clay: color-mix(in srgb, #C9A47D 24%, #1A1A1A);
+    --muted: color-mix(in srgb, #F3F5ED 74%, #1A1A1A);
+    --paper: #1A1A1A;
+    --line: color-mix(in srgb, #F3F5ED 18%, #1A1A1A);
+    --card: color-mix(in srgb, #F3F5ED 6%, #1A1A1A);
+    --tint: color-mix(in srgb, #F3F5ED 10%, #1A1A1A);
+    --edge: color-mix(in srgb, #F3F5ED 26%, #1A1A1A);
 }
-html:root[data-theme="black"] { background: #000000; }
-html:root[data-theme="black"] body { background: #000000; }
-html:root[data-theme="black"] ::selection { color: #000000; }
+html:root[data-theme="black"] { background: #1A1A1A; }
+html:root[data-theme="black"] body { background: #1A1A1A; }
+html:root[data-theme="black"] ::selection { color: #1A1A1A; }
 html:root[data-theme="black"] .site-header, html:root[data-theme="black"] .site-footer, html:root[data-theme="black"] .promo-banner, html:root[data-theme="black"] .top, html:root[data-theme="black"] .campus-side {
-    --deep-charcoal: #000000;
-    --forest-green: #0B0B0B;
-    --ink: #000000;
-    --forest: #0B0B0B;
+    --deep-charcoal: #1A1A1A;
+    --forest-green: #111111;
+    --ink: #1A1A1A;
+    --forest: #111111;
 }
-html:root[data-theme="black"] .top, html:root[data-theme="black"] .site-header { background: #000000; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #000000); }
-html:root[data-theme="black"] .site-footer, html:root[data-theme="black"] .campus-side { background: #0B0B0B; }
-html:root[data-theme="black"] .site-footer { border-top: 1px solid color-mix(in srgb, #F3F5ED 14%, #000000); }
-html:root[data-theme="black"] .campus-nav a[aria-current="page"] { color: #000000; }
-html:root[data-theme="black"] .ui dialog, html:root[data-theme="black"] dialog { background: color-mix(in srgb, #F3F5ED 7%, #000000); }
-html:root[data-theme="black"] .help-header { background: #0B0B0B; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #000000); }
-html:root[data-theme="black"] .help-close { border-color: color-mix(in srgb, #F3F5ED 45%, #0B0B0B); }
-html:root[data-theme="black"] .help-close:hover { background: color-mix(in srgb, #F3F5ED 10%, #0B0B0B); }
-html:root[data-theme="black"] .help-panel { background: #000000; border-color: color-mix(in srgb, #F3F5ED 18%, #000000); }
+html:root[data-theme="black"] .top, html:root[data-theme="black"] .site-header { background: #1A1A1A; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #1A1A1A); }
+html:root[data-theme="black"] .site-footer, html:root[data-theme="black"] .campus-side { background: #111111; }
+html:root[data-theme="black"] .site-footer { border-top: 1px solid color-mix(in srgb, #F3F5ED 14%, #1A1A1A); }
+html:root[data-theme="black"] .campus-nav a[aria-current="page"] { color: #1A1A1A; }
+html:root[data-theme="black"] .ui dialog, html:root[data-theme="black"] dialog { background: color-mix(in srgb, #F3F5ED 7%, #1A1A1A); }
+html:root[data-theme="black"] .help-header { background: #111111; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #1A1A1A); }
+html:root[data-theme="black"] .help-close { border-color: color-mix(in srgb, #F3F5ED 45%, #111111); }
+html:root[data-theme="black"] .help-close:hover { background: color-mix(in srgb, #F3F5ED 10%, #111111); }
+html:root[data-theme="black"] .help-panel { background: #1A1A1A; border-color: color-mix(in srgb, #F3F5ED 18%, #1A1A1A); }
 html:root[data-theme="black"] .sales-page {
-    --s-bg: #000000;
-    --s-surface: color-mix(in srgb, #F3F5ED 6%, #000000);
-    --s-surface-2: color-mix(in srgb, #F3F5ED 11%, #000000);
-    --s-line: color-mix(in srgb, #F3F5ED 18%, #000000);
-    --s-muted: color-mix(in srgb, #F3F5ED 74%, #000000);
+    --s-bg: #1A1A1A;
+    --s-surface: color-mix(in srgb, #F3F5ED 6%, #1A1A1A);
+    --s-surface-2: color-mix(in srgb, #F3F5ED 11%, #1A1A1A);
+    --s-line: color-mix(in srgb, #F3F5ED 18%, #1A1A1A);
+    --s-muted: color-mix(in srgb, #F3F5ED 74%, #1A1A1A);
 }
-html:root[data-theme="black"] .sales-page .sales-top { background: #000000; }
+html:root[data-theme="black"] .sales-page .sales-top { background: #1A1A1A; }
 html:root[data-theme="black"] .player-page {
-    --p-bg: #000000;
-    --p-panel: #0B0B0B;
-    --p-line: color-mix(in srgb, #F3F5ED 16%, #000000);
-    --p-muted: color-mix(in srgb, #F3F5ED 74%, #000000);
+    --p-bg: #1A1A1A;
+    --p-panel: #111111;
+    --p-line: color-mix(in srgb, #F3F5ED 16%, #1A1A1A);
+    --p-muted: color-mix(in srgb, #F3F5ED 74%, #1A1A1A);
 }
 html:root[data-theme="black"] dialog.a11y-dialog {
-    --a11y-bg: #0B0B0B; --a11y-muted: color-mix(in srgb, #F3F5ED 78%, #0B0B0B); --a11y-line: color-mix(in srgb, #F3F5ED 22%, #0B0B0B);
+    --a11y-bg: #111111; --a11y-muted: color-mix(in srgb, #F3F5ED 78%, #111111); --a11y-line: color-mix(in srgb, #F3F5ED 22%, #111111);
 }

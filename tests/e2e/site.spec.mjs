@@ -921,8 +921,8 @@ test('modos oscuro, negro y claro: menú para escoger en todas las páginas, se 
     await choose('Negro');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'black');
     await expect(page.locator('#theme-toggle')).toHaveAttribute('aria-label', 'Modo de color: Negro');
-    expect(await background()).toBe('rgb(0, 0, 0)');
-    expect(await page.evaluate(() => getComputedStyle(document.querySelector('.site-header, .top')).backgroundColor)).toBe('rgb(0, 0, 0)');
+    expect(await background()).toBe('rgb(26, 26, 26)');
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('.site-header, .top')).backgroundColor)).toBe('rgb(26, 26, 26)');
     // El modo negro se recuerda al recargar.
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'black');
