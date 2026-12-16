@@ -1,4 +1,4 @@
-// Aplica el modo elegido (oscuro, negro o claro) y los ajustes de accesibilidad ANTES de que se pinte la
+// Aplica el modo elegido (oscuro, negro, café o claro) y los ajustes de accesibilidad ANTES de que se pinte la
 // página, para que no parpadee. Se carga como script normal en el <head> de cada página (la política
 // de seguridad no permite scripts en línea). Sin elección guardada, el sitio se ve en modo oscuro.
 // El botón del modo está en theme.js; la ventana de accesibilidad, en a11y.js (que guarda
@@ -9,7 +9,7 @@
     var settings = {};
     try {
         var saved = localStorage.getItem('solara-theme');
-        if (saved === 'light' || saved === 'black') theme = saved;
+        if (saved === 'light' || saved === 'black' || saved === 'brown') theme = saved;
         settings = JSON.parse(localStorage.getItem('solara-a11y') || '{}') || {};
     } catch (error) { /* sin almacenamiento o dato dañado: valores por defecto */ }
     root.setAttribute('data-theme', theme);

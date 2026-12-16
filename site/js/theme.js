@@ -1,11 +1,11 @@
-// Modos de color: oscuro (el de siempre), negro y claro. El botón va a la derecha del encabezado,
+// Modos de color: oscuro (el de siempre), negro, café y claro. El botón va a la derecha del encabezado,
 // junto al carrito (junto al idioma donde no hay carrito, y en la barra del panel). Al presionarlo
 // se abre un menú pequeño para escoger el modo. La elección se guarda en el navegador y
 // theme-init.js la aplica antes de pintar la página. Los colores están en theme.css.
 const KEY = 'solara-theme';
 const root = () => document.documentElement;
 
-export const THEMES = ['dark', 'black', 'light'];
+export const THEMES = ['dark', 'black', 'brown', 'light'];
 const valid = (theme) => (THEMES.includes(theme) ? theme : 'dark');
 export const currentTheme = () => valid(root().dataset.theme);
 
@@ -19,9 +19,10 @@ const svg = (body) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidd
 const ICONS = {
     dark: svg('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'),
     black: svg('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'),
+    brown: svg('<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5V9Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5v2.5M11 3.5v2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
     light: svg('<circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>')
 };
-const NAMES = { dark: ['Oscuro', 'Dark'], black: ['Negro', 'Black'], light: ['Claro', 'Light'] };
+const NAMES = { dark: ['Oscuro', 'Dark'], black: ['Negro', 'Black'], brown: ['Café', 'Brown'], light: ['Claro', 'Light'] };
 const TITLE = ['Modo de color', 'Color mode'];
 
 let pickText = (pair) => pair[0];

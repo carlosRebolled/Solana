@@ -896,7 +896,7 @@ test('panel de demostración: el administrador cambia datos (solo en el navegado
     expect(apiCalls, 'la demostración no llama al servidor').toEqual([]);
 });
 
-test('modos oscuro, negro y claro: menú para escoger en todas las páginas, se recuerda y no parpadea al cargar', async ({ page }) => {
+test('modos oscuro, negro, café y claro: menú para escoger en todas las páginas, se recuerda y no parpadea al cargar', async ({ page }) => {
     const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     const choose = async (name) => {
         await page.locator('#theme-toggle').click();
@@ -926,6 +926,10 @@ test('modos oscuro, negro y claro: menú para escoger en todas las páginas, se 
     // El modo negro se recuerda al recargar.
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'black');
+    await choose('Café');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'brown');
+    await expect(page.locator('#theme-toggle')).toHaveAttribute('aria-label', 'Modo de color: Café');
+    expect(await background()).toBe('rgb(59, 47, 47)');
     await choose('Claro');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await expect(page.locator('#theme-toggle')).toHaveAttribute('aria-label', 'Modo de color: Claro');
