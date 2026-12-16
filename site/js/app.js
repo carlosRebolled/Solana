@@ -133,14 +133,14 @@ function renderCatalog(page = 1) {
     const level = $('level').value;
     const topic = $('catalog-topic').value;
     $('clear-filters').disabled = !term && !level && !topic;
-    const matching = courses.filter((course) =>
-        (!level || course.level === level)
+    const matching = courses.filter((course) => !course.archived
+        && (!level || course.level === level)
         && (!topic || course.topic === topic)
         && normalize([course.title, course.description, courseText(course).title, courseText(course).description, course.level].join(' ')).includes(term)
     );
 
     $('results').textContent = matching.length
-        ? `${matching.length} ${matching.length === 1 ? tr('curso', 'course') : tr('cursos', 'courses')} · ${matching.filter((course) => course.sample).length} ${tr('con clases de muestra', 'with sample lessons')}`
+        ? `${matching.length} ${matching.length === 1 ? tr('curso', 'course') : tr('cursos', 'courses')} · ${matching.filter((course) => course.sample).length} ${tr('disponibles', 'available')}`
         : tr('No se encontraron cursos. Prueba otra búsqueda o cambia el nivel.', 'No courses found. Try another search or level.');
 
     const pager = $('course-pages');
@@ -162,7 +162,7 @@ function courseCard(course) {
         const levelLabel = levelText(course.level);
         return `
         <article class="card" data-available="${course.sample}">
-            <div class="card-media"><img src="./media/${course.image}.jpg" alt="" loading="lazy" width="560" height="320"><span class="card-badge">${course.sample ? tr('Clases de muestra', 'Sample lessons') : tr('Próximamente', 'Coming soon')}</span></div>
+            <div class="card-media"><img src="./media/${course.image}.jpg" alt="" loading="lazy" width="560" height="320"><span class="card-badge">${course.sample ? tr('Disponible', 'Available') : tr('Próximamente', 'Coming soon')}</span></div>
             <div class="card-body">
                 <p class="card-meta">${levelLabel} · ${course.lessons.length} ${tr('lecciones', 'lessons')}</p>
                 <h3>${title}</h3>
@@ -180,8 +180,8 @@ function renderDirectories() {
         document.title = `${tr('Catálogo', 'Course catalog')} | Solara Field School`;
     }
     if ($('pricing-courses')) {
-        $('pricing-courses').innerHTML = courses.map(courseCard).join('');
-        document.title = `${tr('Precios de muestra', 'Sample prices')} | Solara Field School`;
+        $('pricing-courses').innerHTML = courses.filter((course) => !course.archived).map(courseCard).join('');
+        document.title = `${tr('Precios', 'Prices')} | Solara Field School`;
     }
 
     updateSchoolRail();
@@ -243,6 +243,8 @@ function renderProgress() {
         </button>`;
     }).join('');
     document.dispatchEvent(new CustomEvent('solara:progress'));
+    // Una clase bloqueada no se puede marcar como vista.
+    $('complete-lesson').hidden = !isLessonUnlocked(activeCourse, activeLesson);
     $('complete-lesson').textContent = completed.has(lessonKey(activeLesson))
         ? tr('Marcar como pendiente', 'Mark as incomplete')
         : tr('Marcar como completada', 'Mark as complete');
@@ -258,7 +260,7 @@ function selectLesson(index, focus = false) {
     player.poster = `./media/${activeCourse.image}.jpg`;
     if (!activeCourse.sample) {
         player.removeAttribute('src');
-        $('video-status').textContent = tr('Esta lección está en preparación. Puedes ver las clases de muestra de los cursos disponibles.', 'This lesson is being prepared. You can watch the sample lessons of the available courses.');
+        $('video-status').textContent = tr('Esta lección está en preparación. Puedes ver los cursos disponibles en el catálogo.', 'This lesson is being prepared. You can browse the available courses in the catalog.');
         renderProgress();
         return;
     }

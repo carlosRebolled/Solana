@@ -41,7 +41,7 @@
                 <a href="./programas.html" data-en="Programs">Programas</a><a href="./publico.html" data-en="Who it’s for">Público</a>
                 <a href="./blog.html" data-en="Blog">Blog</a>
             </nav>
-            <div class="nav-actions"><a class="button outline quick-search" href="./catalogo.html" data-en="Search">Buscar</a><label class="sr-only" for="language" data-en="Language">Idioma</label><select id="language"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select><button class="button outline" id="open-cart" type="button"><span data-en="Cart">Carrito</span> <span id="cart-count">0</span></button><button type="button" id="theme-toggle" class="theme-toggle" aria-label="Cambiar a modo claro" title="Cambiar a modo claro"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg></button><button type="button" id="a11y-toggle" class="theme-toggle a11y-toggle" aria-haspopup="dialog" aria-label="Accesibilidad: cómo quieres ver la página" title="Accesibilidad"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="4.2" r="2.1" fill="currentColor"></circle><path d="M4.5 8.2c2.5.7 5 1 7.5 1s5-.3 7.5-1M12 9.4v5.1m0 0-3 6.8m3-6.8 3 6.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></div>
+            <div class="nav-actions"><a class="button outline quick-search" href="./catalogo.html" data-en="Search">Buscar</a><label class="sr-only" for="language" data-en="Language">Idioma</label><select id="language"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select><button class="button outline" id="open-cart" type="button"><span data-en="Cart">Carrito</span> <span id="cart-count">0</span></button><button type="button" id="theme-toggle" class="theme-toggle" aria-haspopup="menu" aria-controls="theme-menu" aria-expanded="false" aria-label="Modo de color: Oscuro" title="Modo de color: Oscuro"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path></svg></button><button type="button" id="a11y-toggle" class="theme-toggle a11y-toggle" aria-haspopup="dialog" aria-label="Accesibilidad: cómo quieres ver la página" title="Accesibilidad"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="4.2" r="2.1" fill="currentColor"></circle><path d="M4.5 8.2c2.5.7 5 1 7.5 1s5-.3 7.5-1M12 9.4v5.1m0 0-3 6.8m3-6.8 3 6.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></div>
         </div>
     </header>
 
@@ -59,7 +59,7 @@
                         <ol class="breadcrumbs" id="course-breadcrumbs"><li><a href="./catalogo.html">Cursos</a></li>
         <li><a href="./catalogo.html?escuela=campo">Estudios de campo y exploración natural</a></li>
         <li><a href="./catalogo.html?ruta=observador-de-campo">Primeros pasos en el campo</a></li></ol>
-                        <p class="eyebrow-tag" id="course-status">Curso con clases de muestra</p>
+                        <p class="eyebrow-tag" id="course-status">Curso disponible</p>
                         <h1 id="course-title">Fundamentos de trabajo de campo</h1>
                         <p id="course-description">Convierte una salida en una observación organizada con un registro que puedas consultar después.</p>
                         <p class="muted" id="course-audience" hidden=""></p>
@@ -97,12 +97,12 @@
                     <div class="course-hero-side">
                         <div class="lesson-preview" id="lesson-preview" data-state="idle">
                             <img id="course-cover" alt="" width="640" height="400" src="./media/field.jpg">
-                            <button class="play" id="preview-play" type="button" aria-label="Reproducir la primera clase de Fundamentos de trabajo de campo"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l14-8Z" fill="currentColor"></path></svg></span></button>
-                            <p class="preview-caption" id="preview-caption">Vista previa: primera clase</p>
+                            <button class="play" id="preview-play" type="button" aria-label="Clase bloqueada: compra el curso para verla"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l14-8Z" fill="currentColor"></path></svg></span></button>
+                            <p class="preview-caption" id="preview-caption">🔒 Las clases se desbloquean al comprar el curso</p>
                         </div>
                         <!-- Tarjeta de compra -->
                         <div class="buy-card" id="buy-card" data-for-sale="true">
-                            <p class="buy-price"><strong id="buy-price">USD&nbsp;39</strong> <span id="buy-price-note">precio de muestra · pago único</span></p>
+                            <p class="buy-price"><strong id="buy-price">USD&nbsp;39</strong> <span id="buy-price-note">pago único · acceso a todas las clases</span></p>
                             <button class="btn btn-primary" id="buy-now" type="button">Comprar ahora</button>
                             <button class="btn btn-outline" id="add-course" type="button">Añadir al carrito</button>
                             <p class="form-message" id="buy-message" role="status" aria-live="polite"></p>
@@ -138,8 +138,8 @@
             <span class="module-name">Clases del curso<small>2 clases · 0 completadas</small></span>
             <span class="module-progress" aria-hidden="true"><span class="cpl-bar"><span style="width:0%"></span></span>0%</span></button></h3>
         <div class="module-panel" id="module-0" data-open="true">
-            <ol><li class="lesson-row" data-locked="false" data-done="false">
-                    <span class="check-mark" aria-hidden="true">01</span>
+            <ol><li class="lesson-row" data-locked="true" data-done="false">
+                    <span class="check-mark" aria-hidden="true">🔒</span><span class="sr-only">Bloqueada hasta pagar el curso: </span>
                     <span class="lesson-text"><a class="title" href="#lecciones" data-open-lesson="0">Antes de salir</a>
                         <small>Define una pregunta que puedas responder con una observación corta.</small></span>
                     <span class="duration" data-duration-src="./media/campo-1.mp4">0:12</span>
@@ -157,10 +157,13 @@
                     <h2 class="section-title" id="lessons-title" style="font-size:1.8rem;margin-bottom:20px" data-en="Lessons">Clases</h2>
                     <div class="course-player-ui">
                         <div>
-                            <video id="player" controls="" playsinline="" preload="metadata" aria-label="Video de la lección" data-en-label="Lesson video" poster="./media/field.jpg" src="./media/campo-1.mp4"></video>
+                            <video id="player" controls="" playsinline="" preload="metadata" aria-label="Video de la lección" data-en-label="Lesson video" poster="./media/field.jpg"></video>
                             <p class="muted" id="video-language" hidden="">Sample video in Spanish. The lesson text below is available in English.</p>
-                            <div class="lesson-lock" id="lesson-lock" hidden=""></div>
-                            <p id="video-status" role="status"></p>
+                            <div class="lesson-lock" id="lesson-lock"><span class="lesson-lock-icon" aria-hidden="true">🔒</span>
+                <strong>Clase bloqueada</strong>
+                <span>Compra el curso para ver sus 2 clases. </span>
+                <button class="btn btn-primary btn-small" type="button" data-unlock="">Desbloquear · USD&nbsp;39</button></div>
+                            <p id="video-status" role="status">Esta clase está bloqueada hasta que pagues el curso.</p>
                             <h3 id="lesson-title">Antes de salir</h3>
                             <p id="lesson-description" class="muted">Define una pregunta que puedas responder con una observación corta.</p>
                             <button class="btn btn-outline btn-small" id="complete-lesson" type="button">Marcar como completada</button>
@@ -169,8 +172,8 @@
                             <h3 id="lesson-list-title" style="margin-top:0" data-en="Lessons">Clases</h3>
                             <p class="muted" id="progress" role="status">0 de 2 lecciones completadas</p>
                             <span class="cpl-bar" aria-hidden="true"><span id="progress-bar" style="width:0%"></span></span>
-                            <div id="lessons"><button class="lesson" type="button" data-lesson="0" data-done="false" data-locked="false" aria-current="true">
-            <span class="check-mark" aria-hidden="true">1</span>
+                            <div id="lessons"><button class="lesson" type="button" data-lesson="0" data-done="false" data-locked="true" aria-current="true">
+            <span class="check-mark" aria-hidden="true">🔒</span><span class="sr-only">Bloqueada: </span>
             <span class="lesson-name">Antes de salir</span>
             <small class="lesson-time" data-duration-src="./media/campo-1.mp4">0:12</small>
         </button><button class="lesson" type="button" data-lesson="1" data-done="false" data-locked="true" aria-current="false">
@@ -208,42 +211,26 @@
             </section>
             <section class="container section" id="preguntas-curso" aria-labelledby="course-faq-title" style="padding-top:0">
                 <h2 class="section-title" id="course-faq-title" style="font-size:1.8rem;margin-bottom:20px" data-en="Frequently asked questions">Preguntas frecuentes</h2>
-                <div class="accordion" id="course-faq"><details><summary>¿Cuándo empiezo?</summary><p>Cuando quieras: las clases de muestra ya están disponibles y avanzas a tu ritmo.</p></details><details><summary>¿Recibo un certificado?</summary><p>Sí, un certificado de finalización al completar todas las clases. No es una acreditación profesional oficial.</p></details><details><summary>¿Cómo pago?</summary><p>Con PayPal, que acepta tarjetas. Por ahora los pagos están en vista previa y no se cobra nada.</p></details><details><summary>¿Hay descuentos para grupos o instituciones?</summary><p>Sí. Escuelas, campamentos y ONG pueden pedir capacitación institucional desde la página de precios.</p></details></div>
+                <div class="accordion" id="course-faq"><details><summary>¿Cuándo empiezo?</summary><p>Cuando quieras: al comprar el curso se desbloquean todas sus clases y avanzas a tu ritmo.</p></details><details><summary>¿Recibo un certificado?</summary><p>Sí, un certificado de finalización al completar todas las clases. No es una acreditación profesional oficial.</p></details><details><summary>¿Cómo pago?</summary><p>Con PayPal, que acepta tarjetas. Por ahora los pagos están en vista previa y no se cobra nada.</p></details><details><summary>¿Hay descuentos para grupos o instituciones?</summary><p>Sí. Escuelas, campamentos y ONG pueden pedir capacitación institucional desde la página de precios.</p></details></div>
             </section>
             <section class="section band-section" id="relacionados" aria-labelledby="related-title">
                 <div class="container">
                     <div class="section-head"><h2 class="section-title" id="related-title" style="font-size:1.8rem" data-en="Related courses">Cursos relacionados</h2><a class="link-arrow" href="./catalogo.html" data-en="View the full catalog">Ver todo el catálogo</a></div>
                     <div class="course-grid-ui" id="related-courses"><a class="course-card-ui" href="./cursos/sendero.html">
         <figure><img src="./media/trail.jpg" alt="" loading="lazy" width="560" height="315">
-            <span class="status is-sample">Clases de muestra</span></figure>
+            <span class="status is-sample">Disponible</span></figure>
         <div class="course-card-body">
             <h3>Lectura del paisaje</h3>
             <ul class="course-meta"><li>Inicial</li><li>2 clases</li><li>USD&nbsp;39</li></ul>
             <p class="teacher">Guía de campo</p>
         </div>
-    </a><a class="course-card-ui" href="./cursos/stem-outdoor.html">
-        <figure><img src="./media/field.jpg" alt="" loading="lazy" width="560" height="315">
-            <span class="status ">En preparación</span></figure>
+    </a><a class="course-card-ui" href="./cursos/biodiversidad.html">
+        <figure><img src="./media/biodiversity.jpg" alt="" loading="lazy" width="560" height="315">
+            <span class="status is-sample">Disponible</span></figure>
         <div class="course-card-body">
-            <h3>STEM al aire libre y educación científica experiencial</h3>
-            <ul class="course-meta"><li>Nivel por definir</li><li>4 clases</li><li>USD&nbsp;39</li></ul>
-            <p class="teacher">Guía de campo</p>
-        </div>
-    </a><a class="course-card-ui" href="./cursos/giras-educativas.html">
-        <figure><img src="./media/trail.jpg" alt="" loading="lazy" width="560" height="315">
-            <span class="status ">En preparación</span></figure>
-        <div class="course-card-body">
-            <h3>Planificación y gestión de giras educativas</h3>
-            <ul class="course-meta"><li>Nivel por definir</li><li>6 clases</li><li>USD&nbsp;39</li></ul>
-            <p class="teacher">Guía de campo</p>
-        </div>
-    </a><a class="course-card-ui" href="./cursos/interpretacion.html">
-        <figure><img src="./media/forest.jpg" alt="" loading="lazy" width="560" height="315">
-            <span class="status ">En preparación</span></figure>
-        <div class="course-card-body">
-            <h3>Interpretación de la naturaleza y guiado ambiental</h3>
-            <ul class="course-meta"><li>Nivel por definir</li><li>3 clases</li><li>USD&nbsp;39</li></ul>
-            <p class="teacher">Guía de campo</p>
+            <h3>Observación de biodiversidad</h3>
+            <ul class="course-meta"><li>Intermedio</li><li>2 clases</li><li>USD&nbsp;39</li></ul>
+            <p class="teacher">Educación ambiental</p>
         </div>
     </a></div>
                 </div>

@@ -586,7 +586,7 @@ function catalogList(items) {
     const query = normalize(catalogState.q.trim());
     const list = courses.filter((course) => {
         const text = courseText(course);
-        return (!query || normalize(`${text.title} ${text.description} ${course.title}`).includes(query))
+        return !course.archived && (!query || normalize(`${text.title} ${text.description} ${course.title}`).includes(query))
             && (!catalogState.school || course.topic === catalogState.school)
             && (!catalogState.level || course.level === catalogState.level)
             && (!catalogState.available || isForSale(course));

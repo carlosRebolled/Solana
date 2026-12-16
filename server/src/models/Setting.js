@@ -8,7 +8,8 @@ export const SETTING_DEFAULTS = {
         guarantee: { days: 14, demo: false }
     },
     contactInfo: { email: null, phone: null, whatsapp: null, location: ['Costa Rica', 'Costa Rica'], hours: null },
-    access: { freePreviewLessons: 1 },
+    // Sin vista previa: todas las clases quedan bloqueadas hasta comprar (se cambia en el panel → Ajustes).
+    access: { freePreviewLessons: 0 },
     discountContactEmail: ''
 };
 

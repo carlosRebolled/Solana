@@ -6,6 +6,7 @@ import { Course } from '../models/Course.js';
 import { Enrollment } from '../models/Enrollment.js';
 import { Order } from '../models/Order.js';
 import { cartIds } from '../requests/sales.js';
+import { checkAttempts, recordFailure } from '../lib/auth.js';
 
 // Cupón vigente (activo, sin vencer y con usos disponibles) o null.
 export async function findValidCoupon(env, code) {
@@ -26,8 +27,10 @@ export function couponDiscount(coupon, subtotal) {
     return Math.min(subtotal, Math.max(0, value));
 }
 
-// Arma el pedido con los precios de la base de datos (nunca con los del navegador).
-export async function priceCart(env, user, courseIds, couponCode) {
+// Arma el pedido con los precios de la base de datos (nunca con los del navegador). Los códigos de
+// descuento equivocados cuentan como intentos fallidos, igual que en /api/coupons/check, para que
+// no se puedan adivinar probando en el pago.
+export async function priceCart(env, user, courseIds, couponCode, ip = 'sin-ip') {
     const ids = cartIds(courseIds);
     const courses = await Course.findForSale(env.DB, ids);
     const owned = await Enrollment.courseIds(env.DB, user?.id);
@@ -40,27 +43,44 @@ export async function priceCart(env, user, courseIds, couponCode) {
     }
     if (new Set(items.map((item) => item.currency)).size > 1) throw badRequest('Los cursos del carrito tienen monedas distintas.');
     const subtotal = items.reduce((sum, item) => sum + item.price_cents, 0);
+    const buckets = [`coupon:${ip}`, ...(user?.id ? [`coupon-user:${user.id}`] : [])];
+    if (couponCode) await checkAttempts(env, buckets);
     const coupon = await findValidCoupon(env, couponCode);
-    if (couponCode && !coupon) throw badRequest('El código de descuento no es válido o ya venció.', { field: 'coupon' });
+    if (couponCode && !coupon) {
+        await recordFailure(env, buckets);
+        throw badRequest('El código de descuento no es válido o ya venció.', { field: 'coupon' });
+    }
     const discount = couponDiscount(coupon, subtotal);
     return { items, subtotal, discount, total: subtotal - discount, currency: items[0].currency, coupon };
 }
 
-// Marca el pedido como pagado y da acceso a sus cursos en un solo lote. Es idempotente: si ya
-// estaba pagado no repite nada (PayPal puede avisar más de una vez).
-export async function fulfillOrder(env, orderId, { captureId = null } = {}) {
+// Marca el pedido como pagado y da acceso a sus cursos. Es idempotente: si ya estaba pagado no
+// repite nada (PayPal puede avisar más de una vez, incluso al mismo tiempo).
+// `confirmedPayment`: PayPal confirmó el cobro; entonces también se entrega un pedido que se había
+// cancelado (por ejemplo, la limpieza diaria), porque el dinero ya se recibió.
+export async function fulfillOrder(env, orderId, { captureId = null, confirmedPayment = false } = {}) {
     const order = await Order.find(env.DB, orderId);
     if (!order) throw badRequest('Pedido no encontrado.');
     if (order.status === 'paid') return order;
-    if (order.status !== 'pending') throw conflict('Este pedido ya no se puede pagar.');
+    const payable = order.status === 'pending' || (confirmedPayment && order.status === 'cancelled');
+    if (!payable) throw conflict('Este pedido ya no se puede pagar.');
     const now = new Date().toISOString();
+    // Primero se «reclama» el pedido: solo una de dos llamadas simultáneas sigue adelante.
+    if (!(await Order.markPaid(env.DB, orderId, order.status, now, captureId))) return Order.find(env.DB, orderId);
+    // El cupón se cuenta sin pasar de su límite. Un pedido gratis con un cupón agotado no se entrega;
+    // si hubo cobro real se respeta lo pagado.
+    if (order.coupon_code && !(await Coupon.countUse(env.DB, order.coupon_code)) && order.provider === 'free') {
+        await Order.undoPaid(env.DB, orderId, 'El código de descuento llegó a su límite de usos.');
+        throw conflict('El código de descuento ya no tiene usos disponibles.');
+    }
     const items = await Order.items(env.DB, orderId);
-    const statements = [
-        Order.markPaidStatement(env.DB, orderId, now, captureId),
-        ...items.map((item) => Enrollment.purchaseStatement(env.DB, order.user_id, item.course_id, orderId))
-    ];
-    if (order.coupon_code) statements.push(Coupon.countUseStatement(env.DB, order.coupon_code));
-    await env.DB.batch(statements);
+    const owned = await Enrollment.courseIds(env.DB, order.user_id);
+    await env.DB.batch(items.map((item) => Enrollment.purchaseStatement(env.DB, order.user_id, item.course_id, orderId)));
+    // Pago repetido de cursos que la persona ya tenía: queda anotado para revisarlo y reembolsar.
+    if (order.provider !== 'free' && items.length && items.every((item) => owned.has(item.course_id))) {
+        console.warn('Pago de cursos que ya tenía', orderId);
+        await Order.setNote(env.DB, orderId, 'Pago repetido: la persona ya tenía estos cursos. Revisa si corresponde reembolsar.');
+    }
     return { ...order, status: 'paid', paid_at: now };
 }
 

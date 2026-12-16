@@ -16,6 +16,8 @@ const PAGE_SIZE = 50;
 // Mismos permisos que server/src/policies/StaffPolicy.js.
 const ABILITIES = {
     catalog: (user) => ['admin', 'editor'].includes(user?.role),
+    pricing: (user) => user?.role === 'admin',
+    blog: (user) => ['admin', 'editor'].includes(user?.role),
     feedback: (user) => ['admin', 'editor'].includes(user?.role),
     sales: (user) => user?.role === 'admin',
     users: (user) => user?.role === 'admin',
@@ -148,6 +150,60 @@ route('GET', '/api/admin/stats', () => {
     };
 });
 
+// Blog (mismas reglas que server/src/controllers/admin/PostController.js)
+const POST_TOPICS = ['campo', 'biodiversidad', 'educacion'];
+function postInput(data, body) {
+    const status = body.status === 'published' ? 'published' : 'draft';
+    if (body.status && !['draft', 'published'].includes(body.status)) fail(400, '«status» no es válido.', 'status');
+    const topic = body.topic || 'educacion';
+    if (!POST_TOPICS.includes(topic)) fail(400, `«topic» debe ser uno de: ${POST_TOPICS.join(', ')}.`, 'topic');
+    const course_id = body.course_id || null;
+    if (course_id && !data.courses.some((course) => course.id === course_id)) fail(400, 'El curso relacionado no existe.', 'course_id');
+    const body_es = text(body.body_es, 'body_es', { max: 20000 });
+    if (status === 'published' && body_es.length < 20) fail(400, 'Para publicar, escribe el texto del artículo (al menos 20 caracteres).', 'body_es');
+    return {
+        status, topic, image: slug(body.image || 'field', 'image'), course_id,
+        title_es: text(body.title_es, 'title_es', { required: true, min: 3, max: 160 }), title_en: text(body.title_en, 'title_en', { max: 160 }),
+        excerpt_es: text(body.excerpt_es, 'excerpt_es', { max: 400 }), excerpt_en: text(body.excerpt_en, 'excerpt_en', { max: 400 }),
+        body_es, body_en: text(body.body_en, 'body_en', { max: 20000 })
+    };
+}
+const postSummary = (data, post) => ({ id: post.id, status: post.status, topic: post.topic, image: post.image, course_id: post.course_id, title_es: post.title_es, author_id: post.author_id, author_name: userName(data, post.author_id)?.full_name ?? null, published_at: post.published_at, updated_at: post.updated_at });
+route('GET', '/api/admin/posts', () => {
+    authorize('blog');
+    const data = load();
+    return { posts: [...data.posts].sort((a, b) => String(b.published_at ?? b.created_at).localeCompare(String(a.published_at ?? a.created_at))).map((post) => postSummary(data, post)) };
+});
+route('GET', '/api/admin/posts/:id', ({ id }) => { authorize('blog'); return load().posts.find((post) => post.id === id) ?? notFound('Artículo no encontrado.'); });
+route('POST', '/api/admin/posts', (params, body) => {
+    const user = authorize('blog');
+    const data = load();
+    const id = slug(body.id);
+    const input = postInput(data, body);
+    if (data.posts.some((post) => post.id === id)) conflict('Ya existe un artículo con ese identificador.');
+    data.posts.push({ id, ...input, author_id: user.id, published_at: input.status === 'published' ? now() : null, created_at: now(), updated_at: now() });
+    commit(user, 'post.create', id, { title: input.title_es, status: input.status });
+    return { id };
+});
+route('PUT', '/api/admin/posts/:id', ({ id }, body) => {
+    const user = authorize('blog');
+    const data = load();
+    const post = data.posts.find((item) => item.id === id) ?? notFound('Artículo no encontrado.');
+    const input = postInput(data, body);
+    Object.assign(post, input, { published_at: input.status === 'published' ? (post.published_at ?? now()) : post.published_at, updated_at: now() });
+    commit(user, 'post.update', id, { title: input.title_es, status: input.status });
+    return { ok: true };
+});
+route('DELETE', '/api/admin/posts/:id', ({ id }) => {
+    const user = authorize('blog');
+    const data = load();
+    const post = data.posts.find((item) => item.id === id) ?? notFound('Artículo no encontrado.');
+    if (user.role !== 'admin' && post.author_id !== user.id) fail(403, 'Solo puedes borrar los artículos que escribiste.');
+    data.posts = data.posts.filter((item) => item.id !== id);
+    commit(user, 'post.delete', id, { title: post.title_es });
+    return { ok: true };
+});
+
 // Cursos y clases
 function courseInput(data, body) {
     const title_es = text(body.title_es, 'title_es', { required: true, min: 3, max: 160 });
@@ -175,6 +231,7 @@ route('POST', '/api/admin/courses', (params, body) => {
     const data = load();
     const id = slug(body.id);
     const input = courseInput(data, body);
+    if (!ABILITIES.pricing(user)) input.price = null;
     if (data.courses.some((course) => course.id === id)) conflict('Ya existe un curso con ese identificador.');
     data.courses.push({ id, ...input });
     commit(user, 'course.create', id, { title: input.title_es });
@@ -185,6 +242,7 @@ route('PUT', '/api/admin/courses/:id', ({ id }, body) => {
     const data = load();
     const course = data.courses.find((item) => item.id === id) ?? notFound('Curso no encontrado.');
     const input = courseInput(data, body);
+    if (!ABILITIES.pricing(user)) input.price = course.price;
     if (input.status === 'published' && !lessonsOf(data, id).length) fail(400, 'Agrega al menos una clase antes de publicar el curso.', 'status');
     Object.assign(course, input);
     commit(user, 'course.update', id, { title: input.title_es });
@@ -210,6 +268,7 @@ route('POST', '/api/admin/courses/:id/lessons', ({ id }, body) => {
     const data = load();
     if (!data.courses.some((course) => course.id === id)) notFound('Curso no encontrado.');
     const lesson = { id: newId('l'), course_id: id, position: lessonsOf(data, id).length + 1, video_key: null, duration_s: null, ...lessonInput(body) };
+    if (!ABILITIES.pricing(user)) lesson.is_preview = 0;
     data.lessons.push(lesson);
     commit(user, 'lesson.create', id, { title: lesson.title_es });
     return { id: lesson.id, position: lesson.position };
@@ -227,7 +286,7 @@ route('PUT', '/api/admin/courses/:id/lessons/order', ({ id }, body) => {
 route('PUT', '/api/admin/lessons/:id', ({ id }, body) => {
     const user = authorize('catalog');
     const lesson = load().lessons.find((item) => item.id === id) ?? notFound('Clase no encontrada.');
-    Object.assign(lesson, lessonInput(body));
+    Object.assign(lesson, { ...lessonInput(body), is_preview: ABILITIES.pricing(user) ? lessonInput(body).is_preview : lesson.is_preview });
     commit(user, 'lesson.update', id, { title: lesson.title_es });
     return { ok: true };
 });

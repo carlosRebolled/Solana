@@ -35,6 +35,11 @@ export const Course = {
         return results;
     },
 
+    async archivedForUser(db, userId) {
+        const { results } = await db.prepare("SELECT c.* FROM courses c JOIN enrollments e ON e.course_id = c.id WHERE e.user_id = ? AND c.status = 'archived' ORDER BY c.position, c.title_es").bind(userId).all();
+        return results;
+    },
+
     async visible(db) {
         const { results } = await db.prepare("SELECT * FROM courses WHERE status IN ('published', 'coming_soon') ORDER BY position, title_es").all();
         return results;

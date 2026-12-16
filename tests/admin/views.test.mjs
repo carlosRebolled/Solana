@@ -6,6 +6,8 @@ import { usersPage, userPage } from '../../site/admin/views/users.js';
 import { ordersPage, refundForm, couponsPage } from '../../site/admin/views/sales.js';
 import { dashboardPage, warnings, mailStat } from '../../site/admin/views/dashboard.js';
 import { feedbackPage, auditPage } from '../../site/admin/views/site.js';
+import { blogPage, postForm } from '../../site/admin/views/blog.js';
+import { courseFields, lessonForm } from '../../site/admin/views/courses.js';
 import { navigation, loginForm } from '../../site/admin/views/layout.js';
 import { money, esc } from '../../site/admin/core/format.js';
 import { pager } from '../../site/admin/core/html.js';
@@ -19,7 +21,9 @@ test('todo texto que viene de la base se escapa (no se puede inyectar HTML)', ()
         coursesPage({ courses: [course({ title_es: evil })], filter: '' }),
         usersPage({ data: { users: [{ id: 'u', name: evil, email: 'a@b.c', role: 'student', status: 'active', courses: 0, spent: 0 }], total: 1, page: 1, pageSize: 50 }, q: evil, role: '', exportUrl: '/x' }),
         feedbackPage({ data: { feedback: [{ id: 'f', kind: 'queja', message: evil, name: evil, status: 'new', created_at: '2026-01-01' }], total: 1, page: 1, pageSize: 50 }, status: 'new', exportUrl: '/x' }),
-        auditPage({ data: { entries: [{ at: '2026-01-01', full_name: evil, action: 'course.update', target: evil, detail: evil }], pageSize: 50 }, page: 1 })
+        auditPage({ data: { entries: [{ at: '2026-01-01', full_name: evil, action: 'course.update', target: evil, detail: evil }], pageSize: 50 }, page: 1 }),
+        blogPage({ posts: [{ id: 'p', title_es: evil, author_name: evil, topic: 'campo', status: 'draft' }], me: { id: 'x', role: 'admin' } }),
+        postForm({ id: 'p', title_es: evil, excerpt_es: evil, body_es: evil, status: 'draft' }, { images: ['field'], courses: [{ id: 'c', title_es: evil }] })
     ];
     for (const html of pages) assert.equal(html.includes('<img src=x'), false);
 });
@@ -114,4 +118,28 @@ test('inicio: correos enviados en 24 horas frente al límite diario', () => {
     assert.match(mailStat({ ...mail, limit: null, remaining: null }), /<strong>12<\/strong>/);
     assert.match(mailStat({ ...mail, from: evil }), /&lt;img/);
     assert.equal(mailStat(undefined), '', 'el colaborador no lo ve');
+});
+
+test('blog: el colaborador solo ve «Borrar» en sus artículos; los publicados tienen enlace al sitio', () => {
+    const posts = [
+        { id: 'mio', title_es: 'Mío', topic: 'campo', status: 'published', author_id: 'ed', published_at: '2026-12-01T00:00:00Z' },
+        { id: 'ajeno', title_es: 'Ajeno', topic: 'educacion', status: 'draft', author_id: 'adm' }
+    ];
+    const html = blogPage({ posts, me: { id: 'ed', role: 'editor' } });
+    const row = (id) => html.split(`data-post="${id}"`)[1].split('</tr>')[0];
+    assert.match(row('mio'), /data-delete/);
+    assert.doesNotMatch(row('ajeno'), /data-delete/);
+    assert.match(row('mio'), /articulo\.html\?post=mio/);
+    assert.doesNotMatch(row('ajeno'), /articulo\.html/, 'un borrador no se ve en el sitio');
+    assert.match(blogPage({ posts: [], me: { id: 'a', role: 'admin' } }), /Todavía no hay artículos/);
+    assert.match(postForm(null, { images: ['field'], courses: [] }), /name="id"/, 'el identificador solo se pide al crear');
+    assert.doesNotMatch(postForm(posts[0], { images: ['field'], courses: [] }), /name="id"/);
+});
+
+test('cursos: el colaborador ve el precio y la vista previa, pero no los puede cambiar', () => {
+    const options = { schools: [{ topic: 'campo', title_es: 'Campo' }], images: ['field'] };
+    assert.match(courseFields({ price: 39 }, { ...options, canPrice: false }), /name="price"[^>]*disabled/);
+    assert.doesNotMatch(courseFields({ price: 39 }, options), /name="price"[^>]*disabled/);
+    assert.doesNotMatch(lessonForm({ title_es: 'Uno', is_preview: 0 }, { canPrice: false }), /name="is_preview"/);
+    assert.match(lessonForm({ title_es: 'Uno', is_preview: 0 }), /name="is_preview"/);
 });

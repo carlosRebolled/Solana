@@ -6,7 +6,7 @@ import { FEEDBACK_KINDS, FEEDBACK_STATUSES } from '../models/Feedback.js';
 export const PAGE_SIZE = 50;
 
 export function pageRequest(url) {
-    const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+    const page = Math.min(10000, Math.max(1, Math.floor(Number(url.searchParams.get('page'))) || 1));
     return { page, pageSize: PAGE_SIZE, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE };
 }
 

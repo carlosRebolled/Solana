@@ -17,7 +17,7 @@ Sin el servidor, por ejemplo en GitHub Pages, `site/` sigue funcionando igual qu
 
 | Pieza | Dónde |
 | --- | --- |
-| Base de datos (Cloudflare D1, SQLite) | `migrations/` (`0001_init.sql`, `0002_mail_log.sql`) |
+| Base de datos (Cloudflare D1, SQLite) | `migrations/` (`0001_init.sql`, `0002_mail_log.sql`, `0003_posts.sql` para el blog) |
 | Archivos subidos: videos e imágenes (Cloudflare R2) | bucket `solara-files` |
 | API | `src/` (ver «Arquitectura») |
 | Panel | `site/admin.html`, `site/css/admin.css` y `site/admin/` (ver «Panel en MVC») |
@@ -98,7 +98,7 @@ Las vistas no dependen del navegador, así que se prueban con `npm.cmd run test:
 | Rol | Qué puede hacer |
 | --- | --- |
 | **admin** | Todo. |
-| **editor** | Catálogo (cursos, clases, videos, imágenes, escuelas y rutas) y mensajes. No ve ventas, personas ni ajustes. |
+| **editor** (colaborador) | Catálogo (cursos, clases, videos, imágenes, escuelas y rutas), blog y mensajes. No cambia precios ni marca clases como vista previa gratis. En el blog solo borra sus propios artículos. No ve ventas, personas ni ajustes. |
 | **student** | Su propio campus. |
 
 ## En tu computadora
@@ -234,7 +234,8 @@ Todo se hace con tu cuenta de Cloudflare. Ejecuta los comandos desde la raíz de
 
 9. **Antes de abrir al público, revisa:**
    - `APP_ENV` está en `"production"` (lo está por defecto). Así los pagos simulados no existen aunque `DEMO_PAYMENTS` quede activo.
-   - En el panel, Ajustes del sitio: el correo de contacto, las cifras de la portada (desmarca «son de ejemplo» solo si son reales) y el número de clases de vista previa.
+   - En el panel, Ajustes del sitio: el correo de contacto, las cifras de la portada (desmarca «son de ejemplo» solo si son reales), la garantía y el número de clases de vista previa. Por defecto es 0: sin pagar no se ve ninguna clase. Si quieres una clase gratis de muestra, márcala como «Vista previa gratis» en el curso.
+   - Los videos de pago van solo en R2 (`scripts/upload-videos.mjs`), nunca en `site/media/`: lo que esté en `site/` es público en GitHub Pages.
    - Se publicaron las condiciones de compra y la política de privacidad que menciona la página de pago.
 
 ## Correo saliente
@@ -299,5 +300,6 @@ Ese comando la guarda en `server/.dev.vars` (tu computadora). Con `--remote`, la
 
 - **Clave de Google para el correo**: el código ya envía el enlace de «¿Olvidaste tu contraseña?» desde info@ con Gmail. Faltan los pasos en Google y cargar la clave (sección «Correo saliente»).
 - **Correo de confirmación de compra**: usar el mismo `sendMail` con una vista nueva en `src/views/mail/`.
+- **Pagos con PayPal**: el código está listo, pero falta crear la cuenta de PayPal y cargar `PAYPAL_CLIENT_ID` y `PAYPAL_CLIENT_SECRET` con `wrangler secret put`.
 - **Mensajes de error en inglés**: los de la API están en español.
 - **Páginas estáticas de cursos nuevos**: los cursos creados desde el panel se ven en `curso.html?curso=<id>`. Para que tengan su propia página estática y entren en el sitemap, hay que correr `npm.cmd run seo:build` con los datos actualizados.

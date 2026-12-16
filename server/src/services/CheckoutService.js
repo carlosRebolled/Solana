@@ -13,8 +13,8 @@ export const demoPaymentsEnabled = (env) => environmentOf(env).demoPayments;
 // PayPal devuelve el monto como texto con dos decimales.
 const amountText = (cents) => (cents / 100).toFixed(2);
 
-export async function startCheckout(env, user, { method, buyer, courses, coupon }) {
-    const cart = await priceCart(env, user, courses, coupon);
+export async function startCheckout(env, user, { method, buyer, courses, coupon }, ip) {
+    const cart = await priceCart(env, user, courses, coupon, ip);
     const provider = cart.total === 0 ? 'free' : method;
     if (provider === 'demo' && !demoPaymentsEnabled(env)) throw forbidden('Los pagos de demostración están desactivados.');
     if (provider === 'paypal' && !paypalEnabled(env)) throw new HttpError(503, 'payments_unavailable', 'Los pagos con PayPal todavía no están activos.');
@@ -23,6 +23,8 @@ export async function startCheckout(env, user, { method, buyer, courses, coupon 
         id: newOrderId(), user_id: user.id, subtotal_cents: cart.subtotal, discount_cents: cart.discount, total_cents: cart.total,
         currency: cart.currency, coupon_code: cart.coupon?.code ?? null, provider
     };
+    // Un pago anterior sin terminar con los mismos cursos se cancela, así no se cobran dos veces.
+    await env.DB.batch([Order.cancelPendingWithCoursesStatement(env.DB, user.id, cart.items.map((item) => item.course_id))]);
     await Order.create(env.DB, order, buyer, cart.items);
 
     const summary = { order: order.id, subtotal: cart.subtotal / 100, discount: cart.discount / 100, total: cart.total / 100, currency: cart.currency, provider };
@@ -72,8 +74,11 @@ export async function handlePaypalEvent(env, event) {
     const reference = resource.custom_id ?? resource.purchase_units?.[0]?.custom_id;
     if (event.event_type === 'PAYMENT.CAPTURE.COMPLETED' && reference) {
         const order = await Order.find(env.DB, reference);
-        if (order && order.status === 'pending' && resource.amount?.value === amountText(order.total_cents)) {
-            await fulfillOrder(env, order.id, { captureId: resource.id });
+        const exact = order && resource.amount?.value === amountText(order.total_cents) && resource.amount?.currency_code === order.currency;
+        if (exact && ['pending', 'cancelled'].includes(order.status)) {
+            await fulfillOrder(env, order.id, { captureId: resource.id, confirmedPayment: true });
+        } else if (order && order.status !== 'paid') {
+            console.error('Aviso de cobro de PayPal que no coincide con el pedido', order.id, order.status, resource.amount);
         }
     }
     if (event.event_type === 'PAYMENT.CAPTURE.REFUNDED') {

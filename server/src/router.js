@@ -24,7 +24,12 @@ export class Router {
             if (!found) continue;
             pathMatched = true;
             if (route.method !== method && !(method === 'HEAD' && route.method === 'GET')) continue;
-            const params = Object.fromEntries(route.keys.map((key, index) => [key, decodeURIComponent(found[index + 1])]));
+            let params;
+            try {
+                params = Object.fromEntries(route.keys.map((key, index) => [key, decodeURIComponent(found[index + 1])]));
+            } catch {
+                return null; // «%» mal escrito: la ruta no existe (404), no es un error del servidor
+            }
             return { handler: route.handler, params };
         }
         return pathMatched ? { methodNotAllowed: true } : null;

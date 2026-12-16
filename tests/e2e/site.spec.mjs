@@ -2,8 +2,8 @@
 import { test, expect } from '@playwright/test';
 
 const routes = [
-    '/', '/catalogo.html', '/catalogo.html?escuela=biodiversidad', '/catalogo.html?ruta=direccion-campamentos',
-    '/curso.html?curso=campo', '/curso.html?curso=gestion-riesgos', '/curso.html?curso=no-existe',
+    '/', '/catalogo.html', '/catalogo.html?escuela=biodiversidad', '/catalogo.html?ruta=observador-de-campo',
+    '/curso.html?curso=campo', '/curso.html?curso=sendero', '/curso.html?curso=no-existe',
     '/pago.html', '/login.html', '/programas.html', '/publico.html', '/blog.html', '/articulo.html?articulo=cuaderno-de-campo'
 ];
 
@@ -85,25 +85,13 @@ test('portada: encabezado del sitio, blog, catálogo de 6 cursos por página con
     await page.locator('#stories-next').click();
     await expect(page.locator('#stories-prev')).toBeEnabled();
     await expect(page.locator('#catalog-title')).toHaveText('¿Qué quieres aprender?');
-    await expect(page.locator('#results')).toHaveText('23 cursos · 3 con clases de muestra');
-    await expect(page.locator('#course-list .card')).toHaveCount(6);
-    await expect(page.locator('#course-pages .page-dot')).toHaveText(['1', '2', '3', '4']);
-    await expect(page.locator('#course-pages [aria-current="page"]')).toHaveText('1');
-    await expect(page.locator('#course-pages .page-step').first()).toBeDisabled();
-    await page.locator('#course-pages .page-dot', { hasText: '2' }).click();
-    await expect(page.locator('#course-pages [aria-current="page"]')).toHaveText('2');
-    await expect(page.locator('#course-list .card')).toHaveCount(6);
-    await page.locator('#course-pages .page-step').last().click();
-    await page.locator('#course-pages .page-step').last().click();
-    await expect(page.locator('#course-pages [aria-current="page"]')).toHaveText('4');
-    await expect(page.locator('#course-list .card')).toHaveCount(5);
-    await expect(page.locator('#course-pages .page-step').last()).toBeDisabled();
-    // Al filtrar vuelve a la primera página; con 6 o menos cursos no hay números.
-    await page.selectOption('#catalog-topic', 'camp-management');
-    await expect(page.locator('#course-list .card')).toHaveCount(4);
+    // Solo los tres cursos de ejemplo: caben en una página, sin números.
+    await expect(page.locator('#results')).toHaveText('3 cursos · 3 disponibles');
+    await expect(page.locator('#course-list .card')).toHaveCount(3);
     await expect(page.locator('#course-pages')).toBeHidden();
-    await page.locator('#clear-filters').click();
-    await expect(page.locator('#course-pages [aria-current="page"]')).toHaveText('1');
+    await expect(page.locator('#course-list .card-badge').first()).toHaveText('Disponible');
+    await page.fill('#search', 'paisaje');
+    await expect(page.locator('#course-list .card')).toHaveCount(1);
     // Blog: los 3 artículos más recientes.
     await expect(page.locator('#home-posts > *')).toHaveCount(3);
 });
@@ -120,14 +108,14 @@ test('catálogo: filtros, URL y estado vacío', async ({ page }) => {
     await page.goto('/catalogo.html');
     await page.selectOption('#catalog-school', 'biodiversidad');
     await expect(page).toHaveURL(/escuela=biodiversidad/);
-    await expect(page.locator('.course-row')).toHaveCount(6);
+    await expect(page.locator('.course-row')).toHaveCount(1);
     await page.fill('#catalog-search', 'zzzz');
     await expect(page.locator('.empty-state')).toBeVisible();
     await page.locator('.empty-state button').click();
     await expect(page).toHaveURL(/catalogo\.html$/);
-    await page.goto('/catalogo.html?ruta=direccion-campamentos');
-    await expect(page.locator('#catalog-path')).toHaveValue('direccion-campamentos');
-    await expect(page.locator('.course-row h3')).toHaveText(['Gestión de riesgos outdoor para escuelas, campamentos y programas juveniles', 'Formación de camp counselors y personal de programas juveniles', 'Protección de menores para campamentos y programas al aire libre', 'Diseño y gestión de programas de summer camp']);
+    await page.goto('/catalogo.html?ruta=observador-de-campo');
+    await expect(page.locator('#catalog-path')).toHaveValue('observador-de-campo');
+    await expect(page.locator('.course-row h3')).toHaveText(['Fundamentos de trabajo de campo', 'Observación de biodiversidad', 'Lectura del paisaje']);
 });
 
 test('navegación: portada → cursos → curso → vista previa, y el curso lleva al catálogo filtrado', async ({ page }) => {
@@ -139,9 +127,10 @@ test('navegación: portada → cursos → curso → vista previa, y el curso lle
     const crumbs = await page.$$eval('.breadcrumbs a', (links) => links.map((link) => link.getAttribute('href')));
     expect(crumbs.some((href) => /escuela-|escuelas.html|ruta-|ruta.html/.test(href))).toBe(false);
     expect(crumbs).toContain('./catalogo.html?escuela=campo');
+    // Sin pagar, la primera clase también está bloqueada: no se carga el video.
     await page.locator('#preview-play').click();
-    await expect(page.locator('#lesson-preview')).toHaveAttribute('data-state', /loading|ready/);
-    await expect(page.locator('#lesson-preview video')).toBeVisible();
+    await expect(page.locator('#lesson-preview .preview-error')).toContainText('se desbloquea al comprar');
+    await expect(page.locator('#lesson-preview video')).toHaveCount(0);
 });
 
 test('curso: temario plegable y curso en preparación sin video', async ({ page }) => {
@@ -150,11 +139,11 @@ test('curso: temario plegable y curso en preparación sin video', async ({ page 
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await page.goto('/curso.html?curso=gestion-riesgos');
-    await expect(page.locator('#add-course')).toBeDisabled();
-    await expect(page.locator('.lesson-row[data-locked="true"]')).toHaveCount(5);
-    await expect(page.locator('#course-status')).toContainText('Lanzamiento prioritario');
-    await expect(page.locator('#video-status')).toContainText('en preparación');
+    // Sin comprar, todas las clases están bloqueadas y se puede agregar al carrito.
+    await expect(page.locator('#course-status')).toHaveText('Curso disponible');
+    await expect(page.locator('.lesson-row[data-locked="true"]')).toHaveCount(2);
+    await expect(page.locator('#add-course')).toBeEnabled();
+    await expect(page.locator('#preview-caption')).toContainText('se desbloquean al comprar');
 });
 
 test('idioma: el cambio a inglés traduce las partes generadas', async ({ page }) => {
@@ -306,6 +295,10 @@ test('pago: debajo del código aparece el correo para pedir un descuento', async
 });
 
 test('curso: tarjeta de progreso con anillo y temario con casillas que siguen al reproductor', async ({ page }) => {
+    // Solo quien compró el curso marca clases (la cuenta de demostración tiene «campo»).
+    await page.goto('/login.html');
+    await page.locator('#demo-login').click();
+    await expect(page).toHaveURL(/campus.html/);
     await page.goto('/curso.html?curso=campo');
     const card = page.locator('#course-progress-card');
     await expect(card).toBeVisible();
@@ -377,7 +370,7 @@ test('campus: al iniciar sesión se abre el campus con su propia navegación y e
     await expect(page).toHaveURL(/#curso\/campo\/2$/);
 
     // Curso sin acceso y cierre de sesión.
-    await page.goto('/campus.html#curso/gestion-riesgos');
+    await page.goto('/campus.html#curso/sendero');
     await expect(page.locator('.campus-empty')).toContainText('no está en tu cuenta');
     await page.locator('#campus-logout').click();
     await expect(page).toHaveURL(/login.html/);
@@ -539,6 +532,7 @@ test('portada: venta de la ruta con temario, prueba social de ejemplo, CTA fijo 
     await expect(page.locator('h1')).toHaveText('Convierte cada salida en aprendizaje real');
     expect((await page.locator('h1').innerText()).split(/\s+/).length).toBeLessThanOrEqual(8);
     await expect(page.locator('#main-navigation a')).toHaveCount(4);
+    // En la demostración la cifra va marcada como ejemplo (con servidor, sin alumnos reales no se muestra).
     await expect(page.locator('#hero-proof')).toContainText('alumnos');
     await expect(page.locator('#hero-proof .is-demo')).toHaveText('Dato de ejemplo');
     await expect(page.locator('[data-price-total]').first()).toContainText('117');
@@ -570,13 +564,10 @@ test('portada: venta de la ruta con temario, prueba social de ejemplo, CTA fijo 
     await expect(page.locator('#sales-sticky')).toHaveAttribute('data-visible', 'true');
     await page.locator('#precio').scrollIntoViewIfNeeded();
     await expect(page.locator('#sales-sticky')).toHaveAttribute('data-visible', 'false');
-    // Video de muestra en una ventana.
+    // La clase del video de portada está bloqueada sin pago: el botón no abre el video.
     await page.evaluate(() => scrollTo(0, 0));
-    await page.locator('#video-open').click();
-    await expect(page.locator('#video-dialog')).toBeVisible();
-    await expect(page.locator('#video-player')).toHaveAttribute('src', './media/campo-1.mp4');
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#video-open')).toBeFocused();
+    await expect(page.locator('#video-open')).toBeDisabled();
+    await expect(page.locator('#video-player')).not.toHaveAttribute('src', /mp4/);
     const unnamed = await page.$$eval('button, a[href]', (items) => items.filter((item) => item.checkVisibility() && !(item.getAttribute('aria-label') || item.textContent.trim())).map((item) => item.outerHTML.slice(0, 80)));
     expect(unnamed).toEqual([]);
     // Inscribirse agrega los tres cursos al carrito y lleva al pago.
@@ -710,7 +701,7 @@ test('clase: «Empezar» abre el reproductor en una pestaña nueva con controles
     await tab.locator('#video').evaluate((video) => { video.muted = true; video.currentTime = 5; return video.play().then(() => video.pause()); });
     await tab.reload();
     await expect(tab.locator('.pl-resume')).toContainText('Reanudar');
-    await tab.goto('/clase.html?curso=gestion-riesgos&clase=1');
+    await tab.goto('/clase.html?curso=sendero&clase=1');
     await expect(tab.locator('#center')).toContainText('Esta clase está bloqueada');
     await expect(tab.locator('#video')).not.toHaveAttribute('src', /mp4/);
 });
@@ -738,16 +729,16 @@ test('campus: catálogo y pagos dentro del campus, sin enlaces que regresen al s
     // Catálogo académico con filtros.
     await page.locator('#campus-nav a[data-view="catalogo"]').click();
     await expect(page.locator('#view-title')).toHaveText('Catálogo académico');
-    await expect(page.locator('#cat-grid .cat-card')).toHaveCount(23);
+    await expect(page.locator('#cat-grid .cat-card')).toHaveCount(3);
     await page.locator('#cat-available').check();
     await expect(page.locator('#cat-grid .cat-card')).toHaveCount(3);
     await page.locator('#cat-available').uncheck();
-    await page.fill('#cat-q', 'riesgos outdoor');
+    await page.fill('#cat-q', 'paisaje');
     await expect(page.locator('#cat-grid .cat-card')).toHaveCount(1);
     await page.locator('#cat-grid .cat-card h3 a').click();
-    await expect(page).toHaveURL(/#catalogo\/gestion-riesgos$/);
-    await expect(page.locator('.cat-syllabus li')).toHaveCount(5);
-    await expect(page.locator('.cat-actions')).toContainText('Próximamente');
+    await expect(page).toHaveURL(/#catalogo\/sendero$/);
+    await expect(page.locator('.cat-syllabus li')).toHaveCount(2);
+    await expect(page.locator('.cat-actions')).toContainText('39');
     // Un curso propio lleva al reproductor en otra pestaña.
     await page.goto('/campus.html#catalogo/campo');
     await expect(page.locator('.cat-actions a[target="_blank"]')).toHaveAttribute('href', './clase.html?curso=campo&clase=1');
@@ -761,30 +752,30 @@ test('campus: catálogo y pagos dentro del campus, sin enlaces que regresen al s
     await expect(page.locator('.receipt')).toContainText('DEMOSTRACIÓN');
     await page.keyboard.press('Escape');
     // Matrícula pendiente: el pago se abre en otra pestaña y el campus sigue abierto.
-    await page.evaluate(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['sendero', 'gestion-riesgos'])));
+    await page.evaluate(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['sendero', 'no-existe'])));
     await page.reload();
     await expect(page.locator('.pay-pending')).toContainText('Lectura del paisaje');
-    await expect(page.locator('.pay-pending')).not.toContainText('Gestión de riesgos');
+    await expect(page.locator('.pay-pending')).not.toContainText('no-existe');
 });
 
 test('acceso por pago: las clases están bloqueadas hasta pagar y se desbloquean con el pago de demostración', async ({ page, context }) => {
-    // Sin sesión, en la ficha pública solo se ve la primera clase (vista previa).
+    // Sin sesión, en la ficha pública todas las clases están bloqueadas (también la primera).
     await page.goto('/cursos/sendero.html');
-    await expect(page.locator('#course-syllabus .lesson-row').nth(1)).toHaveAttribute('data-locked', 'true');
-    await page.locator('#lessons [data-lesson="1"]').click();
-    await expect(page.locator('#lesson-lock')).toBeVisible();
-    await expect(page.locator('#lesson-lock')).toContainText('Clase bloqueada');
-    await expect(page.locator('#player')).not.toHaveAttribute('src', /mp4/);
-    await page.locator('#lessons [data-lesson="0"]').click();
-    await expect(page.locator('#lesson-lock')).toBeHidden();
-    await expect(page.locator('#player')).toHaveAttribute('src', './media/sendero-1.mp4');
+    await expect(page.locator('#course-syllabus .lesson-row[data-locked="true"]')).toHaveCount(2);
+    for (const lesson of ['1', '0']) {
+        await page.locator(`#lessons [data-lesson="${lesson}"]`).click();
+        await expect(page.locator('#lesson-lock')).toBeVisible();
+        await expect(page.locator('#lesson-lock')).toContainText('Clase bloqueada');
+        await expect(page.locator('#player')).not.toHaveAttribute('src', /mp4/);
+        await expect(page.locator('#complete-lesson')).toBeHidden();
+    }
     // Con la cuenta de demostración, «Lectura del paisaje» todavía no está pagado.
     await page.goto('/login.html');
     await page.locator('#demo-login').click();
     await expect(page).toHaveURL(/campus.html/);
     await page.goto('/clase.html?curso=sendero&clase=2');
     await expect(page.locator('#center')).toContainText('Esta clase está bloqueada');
-    await expect(page.locator('#outline a[data-locked="true"]')).toHaveCount(1);
+    await expect(page.locator('#outline a[data-locked="true"]')).toHaveCount(2);
     await expect(page.locator('#video')).not.toHaveAttribute('src', /mp4/);
     // Pagar: el botón lleva al pago con el curso en el carrito.
     await page.locator('#unlock-pay').click();
@@ -879,7 +870,8 @@ test('panel de demostración: el administrador cambia datos (solo en el navegado
     await page.goto('/login.html');
     await page.locator('#demo-staff a', { hasText: 'Administrador' }).click();
     await expect(page.locator('#adm-who')).toContainText('Administrador');
-    await expect(page.locator('#adm-nav a')).toHaveCount(10);
+    await expect(page.locator('#adm-nav a')).toHaveCount(11);
+    await expect(page.locator('#adm-nav a', { hasText: 'Blog' })).toBeVisible();
     await page.goto('/admin.html#/cupones');
     await page.locator('#new-coupon').click();
     await page.locator('#adm-dialog [name="code"]').fill('prueba15');
@@ -890,7 +882,7 @@ test('panel de demostración: el administrador cambia datos (solo en el navegado
     await expect(page.locator('[data-code="PRUEBA15"]')).toBeVisible();
     await page.locator('#adm-logout').click();
     await page.locator('[data-demo-role="editor"]').click();
-    await expect(page.locator('#adm-nav a')).toHaveText([/Resumen/, /Cursos/, /Escuelas/, /Imágenes/, /Mensajes/]);
+    await expect(page.locator('#adm-nav a')).toHaveText([/Resumen/, /Cursos/, /Escuelas/, /Imágenes/, /Blog/, /Mensajes/]);
     await page.goto('/admin.html#/personas');
     await expect(page).toHaveURL(/#\/panel$/);
     expect(apiCalls, 'la demostración no llama al servidor').toEqual([]);

@@ -4,7 +4,7 @@ export const PasswordReset = {
     create: (db, { tokenHash, userId, createdBy, expiresAt }) => db.prepare('INSERT INTO password_resets (token_hash, user_id, created_by, expires_at) VALUES (?, ?, ?, ?)')
         .bind(tokenHash, userId, createdBy, expiresAt).run(),
     find: (db, tokenHash) => db.prepare('SELECT * FROM password_resets WHERE token_hash = ?').bind(tokenHash).first(),
-    markUsedStatement: (db, tokenHash) => db.prepare('UPDATE password_resets SET used_at = ? WHERE token_hash = ?').bind(new Date().toISOString(), tokenHash),
+    markUsedStatement: (db, tokenHash) => db.prepare('UPDATE password_resets SET used_at = ? WHERE token_hash = ? AND used_at IS NULL').bind(new Date().toISOString(), tokenHash),
     deleteExpiredStatement: (db, now) => db.prepare('DELETE FROM password_resets WHERE expires_at < ?').bind(now)
 };
 

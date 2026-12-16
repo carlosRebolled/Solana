@@ -11,6 +11,7 @@ import * as SchoolController from './controllers/admin/SchoolController.js';
 import * as SalesController from './controllers/admin/SalesController.js';
 import * as UserController from './controllers/admin/UserController.js';
 import * as SiteController from './controllers/admin/SiteController.js';
+import * as PostController from './controllers/admin/PostController.js';
 
 // PayPal llama al webhook desde sus servidores: no lleva la cabecera X-Solara y se valida por firma.
 export const CROSS_ORIGIN_ALLOWED = new Set(['/api/paypal/webhook']);
@@ -21,6 +22,7 @@ export const api = new Router()
     .get('/api/site-data', PublicController.siteData)
     .post('/api/feedback', PublicController.sendFeedback)
     .post('/api/coupons/check', PublicController.checkCoupon)
+    .get('/api/posts', PublicController.posts)
 
     // Cuenta propia
     .post('/api/auth/register', AccountController.register)
@@ -72,6 +74,13 @@ export const api = new Router()
     .post('/api/admin/paths', SchoolController.savePath)
     .put('/api/admin/paths/:id', SchoolController.savePath)
     .delete('/api/admin/paths/:id', SchoolController.destroyPath)
+
+    // Panel: blog
+    .get('/api/admin/posts', PostController.index)
+    .post('/api/admin/posts', PostController.store)
+    .get('/api/admin/posts/:id', PostController.show)
+    .put('/api/admin/posts/:id', PostController.update)
+    .delete('/api/admin/posts/:id', PostController.destroy)
 
     // Panel: cupones y pedidos
     .get('/api/admin/coupons', SalesController.coupons)

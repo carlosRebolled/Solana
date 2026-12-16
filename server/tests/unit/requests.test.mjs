@@ -127,3 +127,16 @@ test('subidas: la imagen se reconoce por su contenido y las claves de R2 son est
     rejects(() => imageKey('videos/campo/abc-1.mp4'), /Solo se pueden borrar imágenes/);
     rejects(() => videoCompleteRequest({ key: 'videos/campo/abc-1.mp4', uploadId: 'u', parts: [] }), /partes/);
 });
+
+test('blog: título obligatorio, tema permitido y no se publica sin texto', async () => {
+    const { postRequest } = await import('../../src/requests/blog.js');
+    const { createEnv, seed } = await import('../support/fakes.mjs');
+    const env = createEnv();
+    await seed(env, { schools: [{ id: 'campo', topic: 'campo' }], courses: [{ id: 'campo', topic: 'campo' }] });
+    await assert.rejects(postRequest(env.DB, { title_es: '' }), /title_es/);
+    await assert.rejects(postRequest(env.DB, { title_es: 'Título', topic: 'otro' }), /topic/);
+    await assert.rejects(postRequest(env.DB, { title_es: 'Título', status: 'published', body_es: 'corto' }), /al menos 20/);
+    await assert.rejects(postRequest(env.DB, { title_es: 'Título', course_id: 'no-existe' }), /no existe/);
+    const ok = await postRequest(env.DB, { title_es: '  Título  ', course_id: 'campo', body_es: 'x'.repeat(30), status: 'published' });
+    assert.deepEqual([ok.title_es, ok.topic, ok.status, ok.image, ok.course_id], ['Título', 'educacion', 'published', 'field', 'campo']);
+});

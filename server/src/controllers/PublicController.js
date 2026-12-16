@@ -6,6 +6,7 @@ import { paypalEnabled } from '../lib/paypal.js';
 import { User } from '../models/User.js';
 import { Coupon } from '../models/Coupon.js';
 import { Feedback } from '../models/Feedback.js';
+import { Post } from '../models/Post.js';
 import { publicCatalog } from '../services/CatalogService.js';
 import { findValidCoupon } from '../services/OrderService.js';
 import { environmentOf } from '../config/environment.js';
@@ -32,6 +33,11 @@ export async function siteData(request, env) {
         // El sitio muestra «¿Olvidaste tu contraseña?» solo si el enlace puede llegar.
         passwordRecovery: Boolean(environment.passwordRecovery)
     }, { headers: { 'Cache-Control': 'public, max-age=30' } });
+}
+
+// Artículos publicados del blog (los borradores nunca salen de aquí).
+export async function posts(request, env) {
+    return json({ posts: await Post.published(env.DB) }, { headers: { 'Cache-Control': 'no-cache' } });
 }
 
 export async function sendFeedback(request, env) {

@@ -6,6 +6,10 @@ import { requireUser } from '../lib/auth.js';
 
 export const abilities = {
     catalog: (user) => ['admin', 'editor'].includes(user?.role),
+    // Precios y clases gratis: dan acceso sin pagar, así que solo los cambia el administrador.
+    pricing: (user) => user?.role === 'admin',
+    // Blog: el administrador y los colaboradores escriben y publican artículos.
+    blog: (user) => ['admin', 'editor'].includes(user?.role),
     feedback: (user) => ['admin', 'editor'].includes(user?.role),
     sales: (user) => user?.role === 'admin',
     users: (user) => user?.role === 'admin',

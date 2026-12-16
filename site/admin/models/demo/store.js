@@ -2,10 +2,12 @@
 // catálogo de site/js/data.js más algunas personas, pedidos y mensajes de ejemplo, y se guardan SOLO en
 // este navegador (localStorage). Nunca se envían a ningún lado ni tocan datos reales.
 import * as site from '../../../js/data.js';
+import { staticPosts, sectionsToBody } from '../../../js/posts.js';
 
 const DATA_KEY = 'solara-demo-admin-data';
 const SESSION_KEY = 'solara-demo-admin-session';
-const VERSION = 1;
+// Subir la versión vuelve a crear los datos de ejemplo guardados en el navegador.
+const VERSION = 2;
 
 // Cuentas de demostración del panel. No tienen contraseña: se entra con los botones de la página
 // de acceso, y solo existen en la versión de demostración.
@@ -72,6 +74,12 @@ function seed() {
             { id: 'demo-f2', kind: 'comentario', topic: 'Clases', reference: published[0], message: 'Me gustó mucho la primera clase. ¿Cuándo salen las demás?', name: 'Ana Mora', email: 'ana.mora@ejemplo.test', page: '/clase.html', status: 'read', admin_note: 'Responder cuando haya fecha de la ola B.', user_id: 'demo-u1', created_at: daysAgo(3) },
             { id: 'demo-f3', kind: 'ayuda', topic: 'Acceso', reference: null, message: 'No me llega el correo para cambiar la contraseña.', name: 'Luis Vargas', email: 'luis.vargas@ejemplo.test', page: '/login.html', status: 'resolved', admin_note: 'Se le generó un enlace desde Personas.', user_id: 'demo-u2', created_at: daysAgo(9) }
         ],
+        posts: staticPosts.map((post, index) => ({
+            id: post.id, status: 'published', topic: post.topic, image: post.image, course_id: post.course ?? null,
+            title_es: post.es[0], title_en: post.en[0], excerpt_es: post.es[1], excerpt_en: post.en[1],
+            body_es: sectionsToBody(post.es[2]), body_en: sectionsToBody(post.en[2]),
+            author_id: index % 2 ? 'demo-editor' : 'demo-admin', published_at: daysAgo(15 + index * 7), created_at: daysAgo(15 + index * 7), updated_at: daysAgo(15 + index * 7)
+        })),
         media: [],
         settings: { salesPage: structuredClone(site.salesPage), contactInfo: structuredClone(site.contactInfo), access: structuredClone(site.access), discountContactEmail: '' },
         audit: [],

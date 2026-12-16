@@ -53,7 +53,8 @@ let studentId;
 await step('el catálogo sale de la base de datos', async () => {
     const { status, data } = await anon.call('GET', '/api/site-data');
     assert.equal(status, 200);
-    assert.ok(data.courses.length >= 23);
+    assert.deepEqual(data.courses.map((course) => course.id).sort(), ['biodiversidad', 'campo', 'sendero'], 'solo los tres cursos de ejemplo');
+    assert.ok(data.courses.every((course) => course.previews.every((open) => !open)), 'sin pago no hay clases gratis');
     assert.equal(data.courses.find((course) => course.id === 'campo').price, 39);
     assert.equal(data.payments.demo, true);
 });
@@ -99,9 +100,12 @@ await step('la alumna no entra al panel de administración', async () => {
     assert.equal(r2.status, 401);
 });
 
-await step('video: vista previa libre, clase 2 bloqueada', async () => {
-    const preview = await anon.call('GET', '/media/campo-1.mp4', undefined, { headers: { Range: 'bytes=0-99' } });
-    assert.ok([200, 206].includes(preview.status), String(preview.status));
+await step('video: sin pago todas las clases están bloqueadas', async () => {
+    const first = await anon.call('GET', '/media/campo-1.mp4', undefined, { headers: { Range: 'bytes=0-99' } });
+    assert.equal(first.status, 401, 'tampoco la primera clase');
+    assert.equal((await fetch(`${base}/media/campo-1.mp4`, { method: 'HEAD' })).status, 401);
+    assert.equal((await anon.call('GET', '/media/CAMPO-1.MP4')).status, 404);
+    assert.equal((await anon.call('GET', '/media/%E0%A4%A.mp4')).status, 404, 'un «%» mal escrito no rompe el servidor');
     const locked = await anon.call('GET', '/media/campo-2.mp4');
     assert.equal(locked.status, 401);
     const lockedStudent = await student.call('GET', '/media/campo-2.mp4');
@@ -136,7 +140,7 @@ await step('pago de demostración da acceso y el video se desbloquea', async () 
     assert.equal(again.data.status, 'paid');
     const video = await student.call('GET', '/media/campo-2.mp4', undefined, { headers: { Range: 'bytes=0-1023' } });
     assert.equal(video.status, 206);
-    assert.equal(video.headers.get('cache-control'), 'private, max-age=3600');
+    assert.equal(video.headers.get('cache-control'), 'private, no-cache', 'tras cerrar sesión no se ve desde la caché');
     const me = await student.call('GET', '/api/me');
     assert.deepEqual(me.data.enrollments.map((entry) => entry.course).sort(), ['campo', 'sendero']);
     assert.equal(me.data.purchases.length, 2);
@@ -282,13 +286,31 @@ await step('admin: cupones, mensajes, ajustes, registro y CSV', async () => {
         const video = await anon.call('GET', '/media/campo-2.mp4', undefined, { headers: { Range: 'bytes=0-9' } });
         assert.equal(video.status, 206, 'con 2 clases de vista previa la segunda queda libre');
     } finally {
-        await admin.call('PUT', '/api/admin/settings/access', { value: { freePreviewLessons: 1 } });
+        await admin.call('PUT', '/api/admin/settings/access', { value: { freePreviewLessons: 0 } });
     }
     const audit = await admin.call('GET', '/api/admin/audit');
     assert.ok(audit.data.entries.some((entry) => entry.action === 'order.refund'));
     const csv = await admin.call('GET', '/api/admin/export/orders');
     assert.equal(csv.status, 200);
     assert.ok(new TextDecoder().decode(csv.data).includes(order));
+});
+
+await step('blog: el admin escribe; el sitio solo muestra lo publicado', async () => {
+    const id = `blog-${stamp}`;
+    const draft = await admin.call('POST', '/api/admin/posts', { id, title_es: 'Borrador <b>de prueba</b>', status: 'draft', topic: 'educacion', body_es: 'Aún no.' });
+    assert.equal(draft.status, 201, JSON.stringify(draft.data));
+    assert.ok(!(await anon.call('GET', '/api/posts')).data.posts.some((post) => post.id === id), 'el borrador no se ve');
+    const bad = await admin.call('PUT', `/api/admin/posts/${id}`, { title_es: 'X', status: 'published' });
+    assert.equal(bad.status, 400);
+    const ok = await admin.call('PUT', `/api/admin/posts/${id}`, { title_es: 'Publicado de prueba', status: 'published', topic: 'educacion', course_id: 'campo', body_es: 'Un texto con más de veinte caracteres.' });
+    assert.equal(ok.status, 200, JSON.stringify(ok.data));
+    const list = (await anon.call('GET', '/api/posts')).data.posts;
+    const found = list.find((post) => post.id === id);
+    assert.ok(found?.published_at);
+    assert.equal(found.author_id, undefined, 'no expone quién lo escribió');
+    assert.equal((await anon.call('GET', '/api/posts')).headers.get('cache-control'), 'no-cache', 'lo recién publicado se ve enseguida');
+    assert.equal((await anon.call('GET', '/api/admin/posts')).status, 401);
+    assert.equal((await student.call('POST', '/api/admin/posts', { id: 'x-x', title_es: 'Intento' })).status, 403);
 });
 
 await step('el editor gestiona el catálogo pero no ventas ni personas', async () => {
@@ -301,6 +323,19 @@ await step('el editor gestiona el catálogo pero no ventas ni personas', async (
     assert.equal((await editor.call('GET', '/api/admin/orders')).status, 403);
     assert.equal((await editor.call('GET', '/api/admin/users')).status, 403);
     assert.equal((await editor.call('GET', '/api/admin/settings')).status, 403);
+    // Precios: el colaborador no puede volver gratis un curso.
+    const me = await editor.call('GET', '/api/admin/me');
+    assert.equal(me.data.permissions.pricing, false);
+    const before = (await admin.call('GET', '/api/admin/courses/campo')).data.course;
+    const put = await editor.call('PUT', '/api/admin/courses/campo', { ...before, price: 0 });
+    assert.equal(put.status, 200, JSON.stringify(put.data));
+    assert.equal((await admin.call('GET', '/api/admin/courses/campo')).data.course.price, 39, 'el precio no cambió');
+    // Blog: escribe y publica; no borra artículos ajenos.
+    const post = await editor.call('POST', '/api/admin/posts', { id: `nota-${stamp}`, title_es: 'Nota del equipo', status: 'published', topic: 'campo', body_es: 'Texto suficiente para publicar.\n\n## Detalle\n\nMás texto.' });
+    assert.equal(post.status, 201, JSON.stringify(post.data));
+    const foreign = await editor.call('DELETE', `/api/admin/posts/blog-${stamp}`);
+    assert.equal(foreign.status, 403);
+    assert.equal((await editor.call('DELETE', `/api/admin/posts/nota-${stamp}`)).status, 200);
 });
 
 await step('admin: borrar curso de prueba (archivar si tiene ventas)', async () => {

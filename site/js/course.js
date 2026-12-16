@@ -86,7 +86,7 @@ function renderHero() {
     $('course-breadcrumbs').innerHTML = `<li><a href="./catalogo.html">${tr('Cursos', 'Courses')}</a></li>
         ${school ? `<li><a href="${`./catalogo.html?escuela=${school.id}`}">${esc(t(school.title))}</a></li>` : ''}
         ${path ? `<li><a href="${`./catalogo.html?ruta=${path.id}`}">${esc(t(path.title))}</a></li>` : ''}`;
-    $('course-status').textContent = course.sample ? tr('Curso con clases de muestra', 'Course with sample lessons') : `${tr('Curso', 'Course')} ${String(course.number).padStart(2, '0')} · ${t(waves[course.wave])} · ${tr('en preparación', 'in preparation')}`;
+    $('course-status').textContent = course.sample ? tr('Curso disponible', 'Course available') : `${tr('Curso', 'Course')} ${String(course.number).padStart(2, '0')} · ${t(waves[course.wave])} · ${tr('en preparación', 'in preparation')}`;
     $('course-audience').hidden = !course.audience;
     $('course-audience').textContent = course.audience ? `${tr('Dirigido a', 'For')}: ${t(course.audience)}` : '';
     $('course-rating').textContent = tr('Aún no hay', 'None yet');
@@ -95,8 +95,10 @@ function renderHero() {
     $('course-start').textContent = tr('Ver el temario', 'View the syllabus');
     $('course-start').href = '#temario';
     $('preview-play').querySelector('span').innerHTML = icons.play;
-    $('preview-play').setAttribute('aria-label', course.sample ? tr(`Reproducir la primera clase de ${title}`, `Play the first lesson of ${title}`) : tr('Vista previa no disponible', 'Preview not available'));
-    $('preview-caption').textContent = course.sample ? tr('Vista previa: primera clase', 'Preview: first lesson') : tr('Vista previa no disponible todavía', 'Preview not available yet');
+    // Sin pago, la primera clase también está bloqueada (salvo que sea vista previa gratis).
+    const open = course.sample && isLessonUnlocked(course, 0);
+    $('preview-play').setAttribute('aria-label', open ? tr(`Reproducir la primera clase de ${title}`, `Play the first lesson of ${title}`) : course.sample ? tr('Clase bloqueada: compra el curso para verla', 'Locked lesson: buy the course to watch it') : tr('Vista previa no disponible', 'Preview not available'));
+    $('preview-caption').textContent = open ? tr('Vista previa: primera clase', 'Preview: first lesson') : course.sample ? tr('🔒 Las clases se desbloquean al comprar el curso', '🔒 Lessons unlock when you buy the course') : tr('Vista previa no disponible todavía', 'Preview not available yet');
     if (course.sample) {
         Promise.all(course.lessons.map((_, index) => videoDuration(lessonVideo(course, index)))).then((values) => {
             $('course-duration').textContent = values.every(Number.isFinite) ? formatDuration(values.reduce((sum, value) => sum + value, 0)) : '—';
@@ -113,6 +115,10 @@ function setupPreview() {
         preview.querySelector('.preview-error')?.remove();
         if (!course.sample) {
             preview.insertAdjacentHTML('beforeend', `<p class="preview-error" role="status">${tr('Este curso todavía no tiene videos. Puedes revisar su temario.', 'This course has no videos yet. You can check its syllabus.')}</p>`);
+            return;
+        }
+        if (!isLessonUnlocked(course, 0)) {
+            preview.insertAdjacentHTML('beforeend', `<p class="preview-error" role="status">${tr('Esta clase se desbloquea al comprar el curso.', 'This lesson unlocks when you buy the course.')}</p>`);
             return;
         }
         preview.dataset.state = 'loading';
@@ -224,7 +230,7 @@ function renderBuyCard() {
     const { title } = courseText(course);
     $('buy-card').dataset.forSale = String(forSale());
     $('buy-price').textContent = price(course.price);
-    $('buy-price-note').textContent = forSale() ? tr('precio de muestra · pago único', 'sample price · one-time payment') : tr('próximamente · se podrá comprar cuando se publiquen las clases', 'coming soon · you can buy it once the lessons are published');
+    $('buy-price-note').textContent = forSale() ? tr('pago único · acceso a todas las clases', 'one-time payment · access to every lesson') : tr('próximamente · se podrá comprar cuando se publiquen las clases', 'coming soon · you can buy it once the lessons are published');
     $('buy-now').textContent = forSale() ? tr('Comprar ahora', 'Buy now') : tr('Avísame cuando esté disponible', 'Notify me when available');
     const lessons = course.lessons.length;
     $('buy-includes').innerHTML = [
@@ -271,7 +277,7 @@ function renderFit() {
 
 function renderFaq() {
     const questions = [
-        [tr('¿Cuándo empiezo?', 'When can I start?'), course.sample ? tr('Cuando quieras: las clases de muestra ya están disponibles y avanzas a tu ritmo.', 'Whenever you want: the sample lessons are available now and you go at your own pace.') : tr('El curso está en preparación. Puedes revisar el temario y pedir que te avisemos cuando abra.', 'The course is in preparation. You can review the syllabus and ask to be notified when it opens.')],
+        [tr('¿Cuándo empiezo?', 'When can I start?'), course.sample ? tr('Cuando quieras: al comprar el curso se desbloquean todas sus clases y avanzas a tu ritmo.', 'Whenever you want: buying the course unlocks every lesson and you go at your own pace.') : tr('El curso está en preparación. Puedes revisar el temario y pedir que te avisemos cuando abra.', 'The course is in preparation. You can review the syllabus and ask to be notified when it opens.')],
         [tr('¿Recibo un certificado?', 'Do I get a certificate?'), tr('Sí, un certificado de finalización al completar todas las clases. No es una acreditación profesional oficial.', 'Yes, a certificate of completion when you finish every lesson. It is not an official professional accreditation.')],
         [tr('¿Cómo pago?', 'How do I pay?'), tr('Con PayPal, que acepta tarjetas. Por ahora los pagos están en vista previa y no se cobra nada.', 'With PayPal, which accepts cards. For now payments are in preview and nothing is charged.')],
         [tr('¿Hay descuentos para grupos o instituciones?', 'Are there discounts for groups or institutions?'), tr('Sí. Escuelas, campamentos y ONG pueden pedir capacitación institucional desde la página de precios.', 'Yes. Schools, camps and NGOs can request institutional training from the pricing page.')]
@@ -280,8 +286,8 @@ function renderFaq() {
 }
 
 function renderRelated() {
-    const same = courses.filter((entry) => entry.id !== course.id && entry.topic === course.topic);
-    const others = courses.filter((entry) => entry.id !== course.id && entry.topic !== course.topic && entry.sample);
+    const same = courses.filter((entry) => !entry.archived && entry.id !== course.id && entry.topic === course.topic);
+    const others = courses.filter((entry) => !entry.archived && entry.id !== course.id && entry.topic !== course.topic && entry.sample);
     $('related-courses').innerHTML = [...same, ...others].slice(0, 4).map((entry) => courseCardUI(entry)).join('');
 }
 

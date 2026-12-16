@@ -70,10 +70,11 @@ export async function requireUser(env, request) {
 }
 
 // Límite de intentos fallidos (acceso, registro, cupones y mensajes) por correo y por IP.
-export async function checkAttempts(env, buckets) {
+// `max` cambia el límite para estos grupos (por defecto, LOGIN_MAX_FAILURES).
+export async function checkAttempts(env, buckets, max = LOGIN_MAX_FAILURES) {
     const since = new Date(Date.now() - LOGIN_WINDOW_MINUTES * 60e3).toISOString();
     for (const bucket of buckets) {
-        if ((await AuthAttempt.countSince(env.DB, bucket, since)) >= LOGIN_MAX_FAILURES) throw tooMany('Demasiados intentos fallidos. Espera 15 minutos e inténtalo de nuevo.');
+        if ((await AuthAttempt.countSince(env.DB, bucket, since)) >= max) throw tooMany('Demasiados intentos fallidos. Espera 15 minutos e inténtalo de nuevo.');
     }
 }
 

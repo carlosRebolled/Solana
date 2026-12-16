@@ -62,13 +62,13 @@ test('las páginas estáticas funcionan: el curso se reproduce y el carrito resp
 });
 
 test('cambiar a inglés lleva a la página en inglés y vuelve', async ({ page }) => {
-    await page.goto('/cursos/gestion-riesgos.html');
+    await page.goto('/cursos/sendero.html');
     await page.selectOption('#language', 'en');
-    await expect(page).toHaveURL(/courses\/outdoor-risk-management/);
-    await expect(page.locator('#course-title')).toContainText('Outdoor Risk Management');
+    await expect(page).toHaveURL(/courses\/reading-the-landscape/);
+    await expect(page.locator('#course-title')).toContainText('Reading the landscape');
     await expect(page.locator('.course-tabs a').first()).toHaveText('What you’ll learn');
     await page.selectOption('#language', 'es');
-    await expect(page).toHaveURL(/cursos\/gestion-riesgos/);
+    await expect(page).toHaveURL(/cursos\/sendero/);
     await expect(page.locator('.course-tabs a').first()).toHaveText('Qué aprenderás');
 });
 
@@ -80,9 +80,9 @@ test('con el inglés elegido, una página en español redirige a su versión en 
 });
 
 test('las direcciones antiguas siguen funcionando y apuntan a la canónica estática', async ({ page }) => {
-    await page.goto('/curso.html?curso=forest-school');
-    await expect(page.locator('#course-title')).toContainText('Forest School');
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://solarafieldschool.com/cursos/forest-school');
+    await page.goto('/curso.html?curso=biodiversidad');
+    await expect(page.locator('#course-title')).toContainText('Observación de biodiversidad');
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://solarafieldschool.com/cursos/biodiversidad');
 });
 
 test('la portada conserva su título y los enlaces del catálogo van a páginas estáticas', async ({ page }) => {
@@ -91,6 +91,6 @@ test('la portada conserva su título y los enlaces del catálogo van a páginas 
     await page.goto('/catalogo.html');
     await expect(page.locator('#catalog-results a').first()).toBeVisible();
     const hrefs = await page.$$eval('#catalog-results a[href*="cursos/"]', (links) => links.map((link) => link.getAttribute('href')));
-    expect(hrefs.length).toBeGreaterThan(20);
+    expect(hrefs.length).toBeGreaterThanOrEqual(3);
     expect(hrefs.every((href) => /^\.\/cursos\/[a-z0-9-]+\.html$/.test(href))).toBe(true);
 });

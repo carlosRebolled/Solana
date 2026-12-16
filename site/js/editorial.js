@@ -1,86 +1,56 @@
-import { pageHref } from './data.js';
+// Blog: portada, índice con buscador y página de cada artículo. Con servidor, los artículos son los
+// publicados desde el panel (/api/posts); sin servidor (demostración), los de ejemplo de posts.js.
+// Todo texto se escapa: los artículos los escriben personas desde el panel.
+import { pageHref, backend, findCourse } from './data.js';
+import { esc } from './ui.js';
+import { topics, staticPosts, parseBody } from './posts.js';
 
-const topics = {
-    campo: ['Trabajo de campo', 'Fieldwork'],
-    biodiversidad: ['Biodiversidad', 'Biodiversity'],
-    educacion: ['Educación', 'Education']
-};
+// Formato común: { id, topic, image, course, es: [título, resumen, secciones], en: [...] }, donde cada
+// sección es [subtítulo, párrafos[]].
+const fromStatic = (post) => ({ ...post, es: [post.es[0], post.es[1], post.es[2].map(([h, b]) => [h, [b]])], en: [post.en[0], post.en[1], post.en[2].map(([h, b]) => [h, [b]])] });
+const fromServer = (post) => ({
+    id: post.id, topic: post.topic, image: post.image, course: post.course_id ?? null, date: post.published_at,
+    es: [post.title_es, post.excerpt_es, parseBody(post.body_es)],
+    en: [post.title_en || post.title_es, post.excerpt_en || post.excerpt_es, parseBody(post.body_en || post.body_es)]
+});
 
-const posts = [
-    {
-        id: 'cuaderno-de-campo', topic: 'campo', image: 'field', course: 'campo',
-        es: ['Cómo empezar un cuaderno de campo', 'Una página bien organizada te ayuda a recordar qué observaste y a comparar tus salidas.', [
-            ['Anota el contexto', 'Escribe la fecha, el lugar y las condiciones antes de describir el hallazgo. Un croquis sencillo puede ayudarte a recordar desde dónde observaste.'],
-            ['Distingue lo que ves de lo que supones', '“El suelo estaba húmedo” es una observación. “Llovió durante la noche” es una hipótesis. Anótalas por separado y busca evidencia adicional.'],
-            ['Cierra con una pregunta', '¿Qué podrías observar en la próxima visita para poner a prueba tu hipótesis? Deja esa pregunta al final de la página.']
-        ]],
-        en: ['How to start a field notebook', 'A well-organized page helps you recall what you saw and compare your outings.', [
-            ['Record the context', 'Write the date, place and conditions before describing what you found. A quick sketch can help you remember your viewpoint.'],
-            ['Separate observation from inference', '“The ground was damp” is an observation. “It rained overnight” is a hypothesis. Write them separately and look for more evidence.'],
-            ['End with a question', 'What could you observe on your next visit to test your hypothesis? Leave that question at the end of the page.']
-        ]]
-    },
-    {
-        id: 'observar-biodiversidad', topic: 'biodiversidad', image: 'biodiversity', course: 'biodiversidad',
-        es: ['Cómo observar biodiversidad en un recorrido corto', 'Prueba una observación por capas y aprende a comparar dos visitas al mismo lugar.', [
-            ['Elige dónde y cuándo observar', 'Usa un tramo accesible y decide cuánto tiempo dedicarás a observar. Si vuelves, repite el recorrido y la duración para que tus notas sean más comparables.'],
-            ['Mira a distintas alturas', 'Comienza cerca del suelo y sigue con el sotobosque y el dosel. Escribe una diferencia que puedas describir entre esas capas.']
-        ]],
-        en: ['How to observe biodiversity on a short walk', 'Observe different layers and compare two visits to the same place.', [
-            ['Choose where and when to observe', 'Use an accessible section and decide how long to observe. Repeat the route and duration on your next visit so your notes are easier to compare.'],
-            ['Look at different heights', 'Start near the ground, then look at the understory and canopy. Write down one difference you can describe between those layers.']
-        ]]
-    },
-    {
-        id: 'preparar-gira-educativa', topic: 'educacion', image: 'forest',
-        es: ['Una pregunta para preparar tu próxima gira educativa', 'Diseña una salida alrededor de un objetivo que los estudiantes puedan explorar por sí mismos.', [
-            ['Escoge un objetivo observable', 'Plantea una pregunta que el grupo pueda investigar. Por ejemplo, ¿en qué parte del recorrido se ve más cobertura vegetal?'],
-            ['Reserva tiempo para conversar', 'Después de la observación, reúne al grupo y compara los registros. Pregunta qué evidencia respalda cada respuesta y qué quedó pendiente.']
-        ]],
-        en: ['One question to plan your next school field trip', 'Build an outing around a goal students can explore themselves.', [
-            ['Choose an observable goal', 'Ask a question the group can investigate. For example, where along the route can we see more vegetation cover?'],
-            ['Leave time for discussion', 'Bring the group together afterward to compare notes. Ask what evidence supports each answer and what remains open.']
-        ]]
-    },
-    {
-        id: 'leer-el-paisaje', topic: 'campo', image: 'trail', course: 'sendero',
-        es: ['Pistas para leer el paisaje', 'Fíjate en la pendiente, la humedad y la sombra para entender cómo cambia un lugar.', [
-            ['Compara dos puntos', 'Desde el sendero, elige un punto abierto y otro bajo sombra. Registra cómo cambia la vegetación y qué señales de humedad puedes ver.'],
-            ['Dibuja el recorrido del agua', 'Busca zonas bajas y cambios de pendiente. Traza en tu cuaderno por dónde crees que pasa el agua y marca qué señales apoyan esa idea.']
-        ]],
-        en: ['Clues for reading a landscape', 'Look for slopes, moisture and shade to understand how a place changes.', [
-            ['Compare two spots', 'From the trail, choose an open spot and a shaded one. Record how the vegetation changes and what signs of moisture you can see.'],
-            ['Sketch where water flows', 'Look for low areas and changes in slope. Sketch where you think water moves and mark the clues that support your idea.']
-        ]]
+// Solo se piden en las páginas que muestran artículos (portada, blog y artículo).
+async function loadPosts() {
+    if (!['home-posts', 'blog-featured', 'blog-article'].some((id) => document.getElementById(id))) return [];
+    if (!backend) return staticPosts.map(fromStatic);
+    try {
+        const response = await fetch('/api/posts', { credentials: 'same-origin', headers: { 'X-Solara': '1' } });
+        if (!response.ok) return [];
+        return (await response.json()).posts.map(fromServer);
+    } catch {
+        return [];
     }
-];
+}
+const posts = await loadPosts();
 
 const byId = (id) => document.getElementById(id);
 let language = 'es';
 const tr = (es, en) => language === 'en' ? en : es;
 const normalize = (value) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+const topicName = (topic) => tr(...(topics[topic] ?? topics.educacion));
+const words = (post) => { const [title, excerpt, sections] = post[language]; return [title, excerpt, ...sections.flat(2)].join(' '); };
 
 // Minutos de lectura calculados con el texto real del artículo (unas 200 palabras por minuto).
-function readingTime(post) {
-    const [title, excerpt, sections] = post[language];
-    const words = [title, excerpt, ...sections.flat()].join(' ').split(/s+/).length;
-    return Math.max(1, Math.round(words / 200));
-}
+const readingTime = (post) => Math.max(1, Math.round(words(post).split(/\s+/).length / 200));
 
 function card(post, featured = false) {
     const [title, excerpt] = post[language];
-    const category = tr(...topics[post.topic]);
     const heading = featured ? 'h2' : 'h3';
     return `<article class="editorial-card${featured ? ' editorial-featured' : ''}">
-        <a href="./articulo.html?post=${post.id}">
+        <a href="./articulo.html?post=${encodeURIComponent(post.id)}">
             <figure class="post-media">
-                <img src="./media/${post.image}.jpg" width="640" height="360" alt="" ${featured ? '' : 'loading="lazy"'}>
+                <img src="./media/${esc(post.image)}.jpg" width="640" height="360" alt="" ${featured ? '' : 'loading="lazy"'}>
                 ${featured ? `<span class="post-flag">${tr('Destacado', 'Featured')}</span>` : ''}
             </figure>
             <div class="editorial-card-copy">
-                <p class="editorial-meta"><span class="post-chip">${category}</span><span>${readingTime(post)} ${tr('min de lectura', 'min read')}</span></p>
-                <${heading}>${title}</${heading}>
-                <p class="post-excerpt">${excerpt}</p>
+                <p class="editorial-meta"><span class="post-chip">${esc(topicName(post.topic))}</span><span>${readingTime(post)} ${tr('min de lectura', 'min read')}</span></p>
+                <${heading}>${esc(title)}</${heading}>
+                <p class="post-excerpt">${esc(excerpt)}</p>
                 <div class="post-foot">
                     <span class="post-author"><span class="post-avatar" aria-hidden="true">S</span>${tr('Equipo Solara', 'Solara team')}</span>
                     <span class="editorial-read">${featured ? tr('Leer artículo', 'Read article') : tr('Leer', 'Read')}</span>
@@ -89,6 +59,8 @@ function card(post, featured = false) {
         </a>
     </article>`;
 }
+
+const emptyBlog = () => `<p class="muted">${tr('Todavía no hay artículos publicados.', 'No articles have been published yet.')}</p>`;
 
 // Tema elegido con las píldoras del blog ('' = todos).
 let activeTopic = '';
@@ -101,7 +73,7 @@ function filterPosts() {
     const matching = posts.filter((post, index) =>
         (term || topic || index > 0) &&
         (!topic || post.topic === topic) &&
-        normalize([...post.es.slice(0, 2), ...post.en.slice(0, 2), ...topics[post.topic]].join(' ')).includes(term)
+        normalize([...post.es.slice(0, 2), ...post.en.slice(0, 2), ...(topics[post.topic] ?? [])].join(' ')).includes(term)
     );
     results.innerHTML = matching.map((post) => card(post)).join('');
     byId('blog-results').textContent = matching.length
@@ -115,10 +87,10 @@ export function renderEditorial(locale) {
     const featured = byId('blog-featured');
     const article = byId('blog-article');
 
-    if (homepage) homepage.innerHTML = posts.slice(0, 3).map((post) => card(post)).join('');
+    if (homepage) homepage.innerHTML = posts.slice(0, 3).map((post) => card(post)).join('') || emptyBlog();
     if (featured) {
         document.title = 'Blog | Solara Field School';
-        featured.innerHTML = card(posts[0], true);
+        featured.innerHTML = posts[0] ? card(posts[0], true) : emptyBlog();
         filterPosts();
     }
     if (!article) return;
@@ -132,16 +104,17 @@ export function renderEditorial(locale) {
 
     const [title, excerpt, sections] = post[language];
     document.title = `${title} | Solara Field School`;
-    article.innerHTML = `<p class="editorial-meta">${tr(...topics[post.topic])}</p>
-        <h1>${title}</h1><p class="article-intro">${excerpt}</p>
-        <img class="article-cover" src="./media/${post.image}.jpg" width="960" height="480" alt="">
+    const related = post.course && findCourse(post.course);
+    article.innerHTML = `<p class="editorial-meta">${esc(topicName(post.topic))}</p>
+        <h1>${esc(title)}</h1><p class="article-intro">${esc(excerpt)}</p>
+        <img class="article-cover" src="./media/${esc(post.image)}.jpg" width="960" height="480" alt="">
         <div class="article-body">
-            ${sections.map(([heading, body]) => `<section><h2>${heading}</h2><p>${body}</p></section>`).join('')}
-            ${post.course ? `<a class="button dark" href="${pageHref('course', post.course, language)}">${tr('Ver curso relacionado', 'View related course')}</a>` : ''}
+            ${sections.map(([heading, paragraphs]) => `<section>${heading ? `<h2>${esc(heading)}</h2>` : ''}${paragraphs.map((text) => `<p>${esc(text)}</p>`).join('')}</section>`).join('')}
+            ${related ? `<a class="button dark" href="${pageHref('course', post.course, language)}">${tr('Ver curso relacionado', 'View related course')}</a>` : ''}
         </div>
-        <section class="related-posts"><h2>${tr('También te puede interesar', 'You may also like')}</h2>
+        ${posts.length > 1 ? `<section class="related-posts"><h2>${tr('También te puede interesar', 'You may also like')}</h2>
             <div class="editorial-grid">${posts.filter((entry) => entry.id !== id).slice(0, 2).map((entry) => card(entry)).join('')}</div>
-        </section>`;
+        </section>` : ''}`;
 }
 
 byId('blog-search')?.addEventListener('input', filterPosts);

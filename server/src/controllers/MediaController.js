@@ -19,7 +19,8 @@ async function serveVideo(request, env, courseId, position) {
     if (!allowed) return denied(reason);
     if (!lesson.video_key) return error(404, 'no_video', 'Esta clase todavía no tiene video.');
     // Las clases pagadas no se guardan en cachés compartidas.
-    const cache = preview ? 'public, max-age=3600' : 'private, max-age=3600';
+    // Pagado: el navegador debe volver a preguntar cada vez (si cerró sesión, ya no lo ve desde su caché).
+    const cache = preview ? 'public, max-age=3600' : 'private, no-cache';
     // Videos originales del sitio: primero la copia en R2 (scripts/upload-videos.mjs), si no, el archivo estático.
     if (lesson.video_key.startsWith('static:')) {
         const file = lesson.video_key.slice(7);
@@ -30,7 +31,8 @@ async function serveVideo(request, env, courseId, position) {
 
 export async function serveMedia(request, env, url) {
     if (!['GET', 'HEAD'].includes(request.method)) return error(405, 'method_not_allowed', 'Método no permitido.');
-    const name = decodeURIComponent(url.pathname.slice('/media/'.length));
+    let name;
+    try { name = decodeURIComponent(url.pathname.slice('/media/'.length)); } catch { return error(404, 'not_found', 'No encontrado.'); }
     if (name.endsWith('.mp4')) {
         const video = name.match(VIDEO);
         return video ? serveVideo(request, env, video[1], Number(video[2])) : error(404, 'not_found', 'No encontrado.');

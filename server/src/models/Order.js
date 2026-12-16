@@ -72,7 +72,15 @@ export const Order = {
     // Los cambios de estado solo valen desde el estado esperado, así dos avisos simultáneos no se pisan.
     markFailed: (db, id, note) => db.prepare("UPDATE orders SET status = 'failed', note = ? WHERE id = ? AND status = 'pending'").bind(note, id).run(),
     cancelIfPending: (db, id) => db.prepare("UPDATE orders SET status = 'cancelled' WHERE id = ? AND status = 'pending'").bind(id).run(),
-    markPaidStatement: (db, id, paidAt, captureId) => db.prepare("UPDATE orders SET status = 'paid', paid_at = ?, provider_capture_id = COALESCE(?, provider_capture_id) WHERE id = ? AND status = 'pending'").bind(paidAt, captureId, id),
+    // Pasa el pedido a pagado solo desde el estado que se leyó. Devuelve false si otra llamada ya lo cambió.
+    async markPaid(db, id, from, paidAt, captureId) {
+        const result = await db.prepare("UPDATE orders SET status = 'paid', paid_at = ?, provider_capture_id = COALESCE(?, provider_capture_id) WHERE id = ? AND status = ?").bind(paidAt, captureId, id, from).run();
+        return result.meta.changes > 0;
+    },
+    undoPaid: (db, id, note) => db.prepare("UPDATE orders SET status = 'failed', paid_at = NULL, note = ? WHERE id = ? AND status = 'paid'").bind(note, id).run(),
+    // Pedidos pendientes de la persona que incluyen alguno de estos cursos (se cancelan al empezar otro pago).
+    cancelPendingWithCoursesStatement: (db, userId, courseIds) => db.prepare(`UPDATE orders SET status = 'cancelled' WHERE user_id = ? AND status = 'pending'
+        AND id IN (SELECT order_id FROM order_items WHERE course_id IN (${courseIds.map(() => '?').join(',')}))`).bind(userId, ...courseIds),
     markRefundedStatement: (db, id) => db.prepare("UPDATE orders SET status = 'refunded', refunded_at = ? WHERE id = ? AND status = 'paid'").bind(new Date().toISOString(), id),
     cancelAbandonedStatement: (db, before) => db.prepare("UPDATE orders SET status = 'cancelled' WHERE status = 'pending' AND created_at < ?").bind(before),
 

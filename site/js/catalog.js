@@ -41,7 +41,7 @@ function render() {
     const path = findPath(pathId);
     const matching = courses.filter((course) => {
         const text = courseText(course);
-        return (!schoolId || schools.find((school) => school.id === schoolId)?.topic === course.topic)
+        return !course.archived && (!schoolId || schools.find((school) => school.id === schoolId)?.topic === course.topic)
             && (!path || path.courses.includes(course.id))
             && (!level || course.level === level)
             && (!samples || course.sample)

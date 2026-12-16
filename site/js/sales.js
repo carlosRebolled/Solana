@@ -5,6 +5,7 @@
 import { findPath, findCourse, salesPage, testimonials } from './data.js';
 import { feedbackForm } from './feedback.js';
 import { openHelp } from './help-chat.js';
+import { isLessonUnlocked } from './entitlements.js';
 import { $, t, tr, esc, courseText, levelText, lessonVideo, videoDuration, formatDuration, price, onLanguage, fillDurations, icons, setupCarousel } from './ui.js';
 
 const path = findPath(salesPage.path);
@@ -19,6 +20,9 @@ const number = (value, digits = 0) => new Intl.NumberFormat(tr('es-CR', 'en-US')
 // Prueba social junto al CTA: grupo de avatares, alumnos y calificación.
 function renderProof() {
     const { students, rating } = salesPage;
+    // Sin alumnos ni reseñas todavía, no se muestra nada (nunca «+0 alumnos»).
+    $('hero-proof').hidden = !students.value && !rating.reviews;
+    if ($('hero-proof').hidden) return;
     const initials = ['AM', 'JR', 'LS', 'DV'];
     const stars = Array.from({ length: 5 }, (_, index) => `<span class="${index < Math.round(rating.value) ? 'is-on' : ''}">★</span>`).join('');
     $('hero-proof').innerHTML = `<span class="sales-avatars" aria-hidden="true">${initials.map((letters) => `<span>${letters}</span>`).join('')}</span>
@@ -125,10 +129,20 @@ faq.addEventListener('toggle', (event) => {
 }, true);
 $('faq-open-help').addEventListener('click', () => openHelp());
 
-// Video de la clase de muestra en una ventana.
+// Video de la clase de muestra en una ventana. Solo se ofrece si esa clase se puede ver sin comprar
+// (vista previa) o si la persona ya compró el curso; si no, queda la imagen sin botón de reproducir.
 const dialog = $('video-dialog');
 const player = $('video-player');
+const previewMatch = String(salesPage.previewVideo ?? '').match(/^\.\/media\/([a-z0-9-]+)-(\d+)\.mp4$/);
+const previewCourse = previewMatch && findCourse(previewMatch[1]);
+const previewOpen = Boolean(previewCourse) && isLessonUnlocked(previewCourse, Number(previewMatch[2]) - 1);
+if (!previewOpen) {
+    $('video-open').disabled = true;
+    $('video-open').classList.add('is-locked');
+    $('video-open').removeAttribute('aria-haspopup');
+}
 $('video-open').addEventListener('click', () => {
+    if (!previewOpen) return;
     if (!player.src) player.src = salesPage.previewVideo;
     dialog.showModal();
     player.play().catch(() => {});

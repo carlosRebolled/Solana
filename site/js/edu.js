@@ -8,7 +8,7 @@ export function pathCard(path) {
     return `<article class="path-card">
         <h3><a href="${`./catalogo.html?ruta=${path.id}`}">${esc(t(path.title))}</a></h3>
         <p>${esc(t(path.description))}</p>
-        <ul class="course-meta"><li>${list.length} ${list.length === 1 ? tr('curso', 'course') : tr('cursos', 'courses')}</li><li>${available} ${tr('con clases de muestra', 'with sample lessons')}</li></ul>
+        <ul class="course-meta"><li>${list.length} ${list.length === 1 ? tr('curso', 'course') : tr('cursos', 'courses')}</li><li>${available} ${tr('disponibles', 'available')}</li></ul>
         <ul class="path-preview" aria-label="${tr('Cursos de la ruta', 'Courses in the path')}">${list.map((course) => `<li title="${esc(courseText(course).title)}"><img src="./media/${course.image}.jpg" alt="${esc(courseText(course).title)}" width="56" height="56" loading="lazy"></li>`).join('')}</ul>
         <button class="btn btn-outline btn-small path-expand" type="button" aria-expanded="false" aria-controls="path-${path.id}-list">${tr('Ver cursos', 'Show courses')}</button>
         <ol class="path-inline-list" id="path-${path.id}-list" hidden>${list.map((course) => `<li><a href="${link('course', course.id)}?ruta=${path.id}">${esc(courseText(course).title)}</a></li>`).join('')}</ol>
@@ -45,7 +45,7 @@ export function courseRow(course, { pathId } = {}) {
         <div>
             <h3>${esc(title)}</h3>
             <p>${course.audience ? `${tr('Para', 'For')}: ${esc(t(course.audience))}` : esc(teacherName(course.id))}</p>
-            <ul class="course-meta"><li>${levelText(course.level)}</li><li>${course.lessons.length} ${tr('clases', 'lessons')}</li><li>${esc(price(course.price))}</li>${course.sample ? `<li class="sample-flag">${tr('Clases de muestra', 'Sample lessons')}</li>` : `<li>${course.wave ? esc(t(waves[course.wave])) : tr('En preparación', 'In preparation')}</li>`}</ul>
+            <ul class="course-meta"><li>${levelText(course.level)}</li><li>${course.lessons.length} ${tr('clases', 'lessons')}</li><li>${esc(price(course.price))}</li>${course.sample ? `<li class="sample-flag">${tr('Disponible', 'Available')}</li>` : `<li>${course.wave ? esc(t(waves[course.wave])) : tr('En preparación', 'In preparation')}</li>`}</ul>
             ${routes ? `<p class="row-paths">${tr('Rutas', 'Paths')}: ${esc(routes)}</p>` : ''}
         </div>
     </a>`;

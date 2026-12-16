@@ -21,6 +21,7 @@ import * as media from './controllers/media.js';
 import * as users from './controllers/users.js';
 import * as sales from './controllers/sales.js';
 import * as site from './controllers/site.js';
+import * as blog from './controllers/blog.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -30,6 +31,7 @@ const SECTIONS = [
     { id: 'cursos', label: 'Cursos y clases', permission: 'catalog', list: courses.index, detail: courses.show },
     { id: 'escuelas', label: 'Escuelas y rutas', permission: 'catalog', list: schools.index },
     { id: 'archivos', label: 'Imágenes y videos', permission: 'catalog', list: media.index },
+    { id: 'blog', label: 'Blog', permission: 'blog', list: blog.index },
     { id: 'personas', label: 'Personas', permission: 'users', list: users.index, detail: users.show },
     { id: 'pedidos', label: 'Pedidos', permission: 'sales', list: sales.orders },
     { id: 'cupones', label: 'Cupones', permission: 'sales', list: sales.coupons },

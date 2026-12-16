@@ -123,7 +123,7 @@ export function courseCardUI(course, { pathId } = {}) {
     const href = `${link('course', course.id)}${pathId ? `?ruta=${pathId}` : ''}`;
     return `<a class="course-card-ui" href="${href}">
         <figure><img src="./media/${course.image}.jpg" alt="" loading="lazy" width="560" height="315">
-            <span class="status ${course.sample ? 'is-sample' : ''}">${course.sample ? tr('Clases de muestra', 'Sample lessons') : tr('En preparación', 'In preparation')}</span></figure>
+            <span class="status ${course.sample ? 'is-sample' : ''}">${course.sample ? tr('Disponible', 'Available') : tr('En preparación', 'In preparation')}</span></figure>
         <div class="course-card-body">
             <h3>${esc(title)}</h3>
             <ul class="course-meta"><li>${levelText(course.level)}</li><li>${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}</li><li>${esc(price(course.price))}</li></ul>
