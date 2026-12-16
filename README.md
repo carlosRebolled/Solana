@@ -15,6 +15,7 @@ Sitio web de Solara Field School: páginas estáticas en `site/` y un servidor d
 | `server/` | Worker de Cloudflare: API, base de datos D1, archivos R2 y correo. Ver `server/README.md` |
 | `tests/` | Pruebas del sitio (`e2e/`), del panel (`admin/`) y visuales (`visual/`) |
 | `scripts/` | Comandos de ayuda: servir el sitio, generar las páginas de buscadores y optimizar fotos |
+| `docs/marca/` | Manual de marca: [`manual-de-color.pdf`](docs/marca/manual-de-color.pdf), la paleta oficial de Solara (v2.0) con sus usos y contrastes |
 | `cloudflare/` | Worker de mantenimiento que hoy publica solarafieldschool.com (`wrangler.jsonc` de la raíz) |
 
 ## Desarrollo local
