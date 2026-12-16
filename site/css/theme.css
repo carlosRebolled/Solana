@@ -221,105 +221,104 @@ html:root[data-theme="black"] dialog.a11y-dialog {
     --a11y-bg: #111111; --a11y-muted: color-mix(in srgb, #F3F5ED 78%, #111111); --a11y-line: color-mix(in srgb, #F3F5ED 22%, #111111);
 }
 
-/* Modo café (theme.js): como el modo negro, pero con fondo café grisáceo (#3B2F2F) y el pie y las
-   ventanas en un café más profundo (#2A2121). El texto es crema cálido (#F6EBDD) y el acento es caramelo
-   (#EBB66E) en lugar de la lima, para que todo combine con el café. */
-html:root[data-theme="brown"] .theme-menu { border-color: color-mix(in srgb, #F6EBDD 22%, #2A2121); background: #2A2121; }
-html:root[data-theme="brown"] .theme-menu button[aria-checked="true"] { color: #3B2F2F; }
+/* Modo café (theme.js): el café oscuro (#2A2121) domina el fondo, el encabezado y las franjas; el café
+   suave (#3B2F2F) es el relleno de tarjetas, campos, paneles y ventanas; el pie y la barra del campus
+   van un tono más profundo (#231B1B). Texto crema cálido (#F6EBDD) y acento caramelo (#EBB66E) en
+   lugar de la lima. Las reglas del modo oscuro ya se aplican (no es «light»); aquí se cambian los colores. */
 html:root[data-theme="brown"] {
-    --natural-white: #3B2F2F;
-    --color-background: #3B2F2F;
-    --color-section: color-mix(in srgb, #F6EBDD 6%, #3B2F2F);
-    --color-band: color-mix(in srgb, #F6EBDD 9%, #3B2F2F);
-    --color-surface: color-mix(in srgb, #F6EBDD 8%, #3B2F2F);
-    --color-surface-raised: color-mix(in srgb, #F6EBDD 13%, #3B2F2F);
-    --color-text-secondary: color-mix(in srgb, #F6EBDD 86%, #3B2F2F);
-    --color-text-muted: color-mix(in srgb, #F6EBDD 74%, #3B2F2F);
-    --color-accent-ink: #3B2F2F;
-    --color-border: color-mix(in srgb, #F6EBDD 26%, #3B2F2F);
-    --color-border-soft: color-mix(in srgb, #F6EBDD 16%, #3B2F2F);
-    --color-error-surface: color-mix(in srgb, #C9A47D 18%, #3B2F2F);
-    --color-sky: color-mix(in srgb, #A8CBB9 30%, #3B2F2F);
-    --color-sun: color-mix(in srgb, #C9A47D 30%, #3B2F2F);
-    --color-lime: color-mix(in srgb, #D9EE92 26%, #3B2F2F);
-    --color-leaf: color-mix(in srgb, #A8CBB9 22%, #3B2F2F);
-    --color-clay: color-mix(in srgb, #C9A47D 24%, #3B2F2F);
-    --muted: color-mix(in srgb, #F6EBDD 74%, #3B2F2F);
-    --paper: #3B2F2F;
-    --line: color-mix(in srgb, #F6EBDD 18%, #3B2F2F);
-    --card: color-mix(in srgb, #F6EBDD 6%, #3B2F2F);
-    --tint: color-mix(in srgb, #F6EBDD 10%, #3B2F2F);
-    --edge: color-mix(in srgb, #F6EBDD 26%, #3B2F2F);
-}
-html:root[data-theme="brown"] { background: #3B2F2F; }
-html:root[data-theme="brown"] body { background: #3B2F2F; }
-html:root[data-theme="brown"] ::selection { color: #3B2F2F; }
-html:root[data-theme="brown"] .site-header, html:root[data-theme="brown"] .site-footer, html:root[data-theme="brown"] .promo-banner, html:root[data-theme="brown"] .top, html:root[data-theme="brown"] .campus-side {
-    --deep-charcoal: #3B2F2F;
-    --forest-green: #2A2121;
-    --ink: #3B2F2F;
-    --forest: #2A2121;
-}
-html:root[data-theme="brown"] .top, html:root[data-theme="brown"] .site-header { background: #3B2F2F; border-bottom: 1px solid color-mix(in srgb, #F6EBDD 14%, #3B2F2F); }
-html:root[data-theme="brown"] .site-footer, html:root[data-theme="brown"] .campus-side { background: #2A2121; }
-html:root[data-theme="brown"] .site-footer { border-top: 1px solid color-mix(in srgb, #F6EBDD 14%, #3B2F2F); }
-html:root[data-theme="brown"] .campus-nav a[aria-current="page"] { color: #3B2F2F; }
-html:root[data-theme="brown"] .ui dialog, html:root[data-theme="brown"] dialog { background: color-mix(in srgb, #F6EBDD 7%, #3B2F2F); }
-html:root[data-theme="brown"] .help-header { background: #2A2121; border-bottom: 1px solid color-mix(in srgb, #F6EBDD 14%, #3B2F2F); }
-html:root[data-theme="brown"] .help-close { border-color: color-mix(in srgb, #F6EBDD 45%, #2A2121); }
-html:root[data-theme="brown"] .help-close:hover { background: color-mix(in srgb, #F6EBDD 10%, #2A2121); }
-html:root[data-theme="brown"] .help-panel { background: #3B2F2F; border-color: color-mix(in srgb, #F6EBDD 18%, #3B2F2F); }
-html:root[data-theme="brown"] .sales-page {
-    --s-bg: #3B2F2F;
-    --s-surface: color-mix(in srgb, #F6EBDD 6%, #3B2F2F);
-    --s-surface-2: color-mix(in srgb, #F6EBDD 11%, #3B2F2F);
-    --s-line: color-mix(in srgb, #F6EBDD 18%, #3B2F2F);
-    --s-muted: color-mix(in srgb, #F6EBDD 74%, #3B2F2F);
-}
-html:root[data-theme="brown"] .sales-page .sales-top { background: #3B2F2F; }
-html:root[data-theme="brown"] .player-page {
-    --p-bg: #3B2F2F;
-    --p-panel: #2A2121;
-    --p-line: color-mix(in srgb, #F6EBDD 16%, #3B2F2F);
-    --p-muted: color-mix(in srgb, #F6EBDD 74%, #3B2F2F);
-}
-html:root[data-theme="brown"] dialog.a11y-dialog {
-    --a11y-bg: #2A2121; --a11y-muted: color-mix(in srgb, #F6EBDD 78%, #2A2121); --a11y-line: color-mix(in srgb, #F6EBDD 22%, #2A2121);
-}
-
-html:root[data-theme="brown"] {
+    --natural-white: #2A2121;
     --deep-charcoal: #F6EBDD;
-    --color-text-primary: #F6EBDD;
-    --color-text-secondary: color-mix(in srgb, #F6EBDD 88%, #3B2F2F);
-    --color-text-muted: color-mix(in srgb, #F6EBDD 80%, #3B2F2F);
-    --color-card-ink: #F6EBDD;
-    --ink: #F6EBDD;
-    --muted: color-mix(in srgb, #F6EBDD 80%, #3B2F2F);
-}
-html:root[data-theme="brown"] body, html:root[data-theme="brown"] dialog, html:root[data-theme="brown"] .help-panel, html:root[data-theme="brown"] .help-header { color: #F6EBDD; }
-html:root[data-theme="brown"] :is(.site-header, .site-footer, .promo-banner, .top, .campus-side) { --natural-white: #F6EBDD; --paper: #F6EBDD; color: #F6EBDD; }
-html:root[data-theme="brown"] .footer-contact, html:root[data-theme="brown"] .footer-contact a { color: #F6EBDD; }
-html:root[data-theme="brown"] .sales-page { --s-text: #F6EBDD; }
-html:root[data-theme="brown"] .player-page { --p-text: #F6EBDD; }
-html:root[data-theme="brown"] dialog.a11y-dialog { --a11y-ink: #F6EBDD; }
-/* Acento caramelo en lugar de la lima: botones, enlaces destacados, foco y selección. */
-html:root[data-theme="brown"] {
     --forest-green: #EBB66E;
     --forest: #EBB66E;
+    --color-background: #2A2121;
+    --color-section: #3B2F2F;
+    --color-band: color-mix(in srgb, #F6EBDD 4%, #3B2F2F);
+    --sage-green: #8C7461;
+    --sage: #8C7461;
+    --color-surface: #3B2F2F;
+    --color-surface-raised: color-mix(in srgb, #F6EBDD 7%, #3B2F2F);
+    --color-text-primary: #F6EBDD;
+    --color-text-secondary: color-mix(in srgb, #F6EBDD 88%, #2A2121);
+    --color-text-muted: color-mix(in srgb, #F6EBDD 80%, #2A2121);
+    --color-card-ink: #F6EBDD;
     --color-accent: #EBB66E;
     --color-accent-ink: #2A2121;
     --color-accent-strong: color-mix(in srgb, #EBB66E 78%, #F6EBDD);
     --color-focus: #EBB66E;
+    --color-border: color-mix(in srgb, #F6EBDD 26%, #2A2121);
+    --color-border-soft: color-mix(in srgb, #F6EBDD 16%, #2A2121);
+    --color-error-surface: color-mix(in srgb, #C9A47D 18%, #3B2F2F);
+    --color-sky: color-mix(in srgb, #A8CBB9 26%, #3B2F2F);
+    --color-sun: color-mix(in srgb, #C9A47D 28%, #3B2F2F);
     --color-lime: color-mix(in srgb, #EBB66E 24%, #3B2F2F);
+    --color-leaf: color-mix(in srgb, #A8CBB9 20%, #3B2F2F);
+    --color-clay: color-mix(in srgb, #C9A47D 24%, #3B2F2F);
+    --ink: #F6EBDD;
+    --muted: color-mix(in srgb, #F6EBDD 80%, #2A2121);
+    --paper: #2A2121;
+    --line: color-mix(in srgb, #F6EBDD 18%, #2A2121);
+    --card: #3B2F2F;
+    --tint: color-mix(in srgb, #F6EBDD 6%, #3B2F2F);
+    --edge: color-mix(in srgb, #F6EBDD 26%, #2A2121);
+    background: #2A2121;
 }
-html:root[data-theme="brown"] :is(.site-header, .site-footer, .promo-banner, .top, .campus-side) { --solar-lime: #EBB66E; --lime: #EBB66E; --deep-charcoal: #2A2121; --ink: #2A2121; }
+html:root[data-theme="brown"] body { background: #2A2121; color: #F6EBDD; }
 html:root[data-theme="brown"] ::selection { background: #EBB66E; color: #2A2121; }
-html:root[data-theme="brown"] .campus-nav a[aria-current="page"], html:root[data-theme="brown"] .theme-menu button[aria-checked="true"] { background: #EBB66E; color: #2A2121; }
-html:root[data-theme="brown"] :is(.theme-toggle, .footer-write, .footer-link-btn, .theme-menu button):focus-visible { outline-color: #EBB66E; }
+/* Encabezado, pie, banner y barra del campus. */
+html:root[data-theme="brown"] :is(.site-header, .site-footer, .promo-banner, .top, .campus-side) {
+    --natural-white: #F6EBDD;
+    --paper: #F6EBDD;
+    --deep-charcoal: #2A2121;
+    --ink: #2A2121;
+    --forest-green: #231B1B;
+    --forest: #231B1B;
+    --solar-lime: #EBB66E;
+    --lime: #EBB66E;
+    --sage-green: #CDB9A4;
+    --sage: #CDB9A4;
+    color: #F6EBDD;
+}
+html:root[data-theme="brown"] .top, html:root[data-theme="brown"] .site-header { background: #2A2121; border-bottom: 1px solid color-mix(in srgb, #F6EBDD 14%, #2A2121); }
+html:root[data-theme="brown"] .site-footer, html:root[data-theme="brown"] .campus-side { background: #231B1B; }
+html:root[data-theme="brown"] .site-footer { border-top: 1px solid color-mix(in srgb, #F6EBDD 14%, #2A2121); }
+html:root[data-theme="brown"] .campus-nav a[aria-current="page"] { background: #EBB66E; color: #2A2121; }
+html:root[data-theme="brown"] .footer-contact, html:root[data-theme="brown"] .footer-contact a { color: #F6EBDD; }
 html:root[data-theme="brown"] .footer-contact a:hover { color: #EBB66E; }
-html:root[data-theme="brown"] .sales-page { --s-accent: #EBB66E; --s-accent-hover: color-mix(in srgb, #EBB66E 78%, #F6EBDD); --s-accent-press: color-mix(in srgb, #EBB66E 84%, #3B2F2F); --s-ink: #2A2121; }
-html:root[data-theme="brown"] .player-page { --p-accent: #EBB66E; --p-ink: #2A2121; }
-html:root[data-theme="brown"] dialog.a11y-dialog { --a11y-accent: #EBB66E; --a11y-accent-ink: #2A2121; }
+html:root[data-theme="brown"] :is(.theme-toggle, .footer-write, .footer-link-btn, .theme-menu button):focus-visible { outline-color: #EBB66E; }
+/* Ventanas, paneles y menús: el café suave de relleno. */
+html:root[data-theme="brown"] .ui dialog, html:root[data-theme="brown"] dialog { background: #3B2F2F; color: #F6EBDD; }
+html:root[data-theme="brown"] .help-panel { background: #3B2F2F; color: #F6EBDD; border-color: color-mix(in srgb, #F6EBDD 18%, #3B2F2F); }
+html:root[data-theme="brown"] .help-header { background: #2A2121; color: #F6EBDD; border-bottom: 1px solid color-mix(in srgb, #F6EBDD 14%, #2A2121); }
+html:root[data-theme="brown"] .help-close { border-color: color-mix(in srgb, #F6EBDD 45%, #2A2121); }
+html:root[data-theme="brown"] .help-close:hover { background: color-mix(in srgb, #F6EBDD 10%, #2A2121); }
+html:root[data-theme="brown"] .theme-menu { border-color: color-mix(in srgb, #F6EBDD 22%, #3B2F2F); background: #3B2F2F; color: #F6EBDD; }
+html:root[data-theme="brown"] .theme-menu button[aria-checked="true"] { background: #EBB66E; color: #2A2121; }
+html:root[data-theme="brown"] dialog.a11y-dialog {
+    --a11y-bg: #3B2F2F; --a11y-ink: #F6EBDD; --a11y-muted: color-mix(in srgb, #F6EBDD 80%, #3B2F2F); --a11y-line: color-mix(in srgb, #F6EBDD 22%, #3B2F2F);
+    --a11y-accent: #EBB66E; --a11y-accent-ink: #2A2121;
+}
+html:root[data-theme="brown"] .sales-page {
+    --s-bg: #2A2121;
+    --s-surface: #3B2F2F;
+    --s-surface-2: color-mix(in srgb, #F6EBDD 7%, #3B2F2F);
+    --s-line: color-mix(in srgb, #F6EBDD 18%, #2A2121);
+    --s-text: #F6EBDD;
+    --s-muted: color-mix(in srgb, #F6EBDD 80%, #2A2121);
+    --s-accent: #EBB66E;
+    --s-accent-hover: color-mix(in srgb, #EBB66E 78%, #F6EBDD);
+    --s-accent-press: color-mix(in srgb, #EBB66E 84%, #2A2121);
+    --s-ink: #2A2121;
+}
+html:root[data-theme="brown"] .sales-page .sales-top { background: #2A2121; }
+html:root[data-theme="brown"] .player-page {
+    --p-bg: #2A2121;
+    --p-panel: #3B2F2F;
+    --p-line: color-mix(in srgb, #F6EBDD 16%, #2A2121);
+    --p-text: #F6EBDD;
+    --p-muted: color-mix(in srgb, #F6EBDD 80%, #2A2121);
+    --p-accent: #EBB66E;
+    --p-ink: #2A2121;
+}
 html:root[data-theme="brown"] .sales-video-caption { background: rgb(42 33 33 / .88); color: #F6EBDD; }
 html:root[data-theme="brown"] .sales-video::after { background: rgb(42 33 33 / .3); }
 html:root[data-theme="brown"] .sales-video:hover::after { background: rgb(42 33 33 / .18); }

@@ -929,7 +929,7 @@ test('modos oscuro, negro, café y claro: menú para escoger en todas las págin
     await choose('Café');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'brown');
     await expect(page.locator('#theme-toggle')).toHaveAttribute('aria-label', 'Modo de color: Café');
-    expect(await background()).toBe('rgb(59, 47, 47)');
+    expect(await background()).toBe('rgb(42, 33, 33)');
     await choose('Claro');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await expect(page.locator('#theme-toggle')).toHaveAttribute('aria-label', 'Modo de color: Claro');
