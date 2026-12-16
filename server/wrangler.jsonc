@@ -16,7 +16,7 @@
         "not_found_handling": "404-page",
         // El Worker atiende primero todo salvo estilos, scripts y archivos de texto: la API, los
         // medios (videos protegidos e imágenes subidas) y las páginas (con o sin «.html»).
-        "run_worker_first": ["/*", "!/*.css", "!/*.js", "!/*.mjs", "!/*.svg", "!/*.txt", "!/*.xml", "!/*.ico", "!/*.webmanifest"]
+        "run_worker_first": ["/*", "!/css/*", "!/js/*", "!/*.css", "!/*.js", "!/*.mjs", "!/*.svg", "!/*.txt", "!/*.xml", "!/*.ico", "!/*.webmanifest"]
     },
     "d1_databases": [
         {

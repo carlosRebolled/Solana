@@ -20,8 +20,8 @@ Sin el servidor, por ejemplo en GitHub Pages, `site/` sigue funcionando igual qu
 | Base de datos (Cloudflare D1, SQLite) | `migrations/` (`0001_init.sql`, `0002_mail_log.sql`) |
 | Archivos subidos: videos e imágenes (Cloudflare R2) | bucket `solara-files` |
 | API | `src/` (ver «Arquitectura») |
-| Panel | `site/admin.html`, `site/admin.css` y `site/admin/` (ver «Panel en MVC») |
-| Conexión del sitio con la API | `site/backend.js`, llamado desde `site/data.js` |
+| Panel | `site/admin.html`, `site/css/admin.css` y `site/admin/` (ver «Panel en MVC») |
+| Conexión del sitio con la API | `site/js/backend.js`, llamado desde `site/js/data.js` |
 
 ## Entornos
 
@@ -40,7 +40,7 @@ Una sola base de código, tres comportamientos. Cada parte detecta sola dónde c
 Dónde se decide cada cosa:
 
 - **Servidor:** `src/config/environment.js`. Ante cualquier duda usa producción, que es lo más restrictivo.
-- **Sitio:** `site/environment.js`. Lee la marca `<meta name="solara-env">` que agrega el servidor y, si no la encuentra, se comporta como demostración.
+- **Sitio:** `site/js/environment.js`. Lee la marca `<meta name="solara-env">` que agrega el servidor y, si no la encuentra, se comporta como demostración.
 
 GitHub Pages nunca se conecta a la base de datos ni a las cuentas reales.
 
@@ -88,7 +88,7 @@ Las vistas no dependen del navegador, así que se prueban con `npm.cmd run test:
 
 **En la versión de demostración** (GitHub Pages, sin servidor), `models/api.js` no usa la red: las mismas llamadas las responde `models/demo/`.
 
-- `store.js` tiene los datos de ejemplo, armados a partir de `site/data.js` y guardados solo en el navegador.
+- `store.js` tiene los datos de ejemplo, armados a partir de `site/js/data.js` y guardados solo en el navegador.
 - `server.js` atiende las mismas rutas con los mismos permisos por rol.
 - Los controladores y las vistas no cambian.
 - En desarrollo y producción esa carpeta nunca se carga.
@@ -110,7 +110,7 @@ npm.cmd run server:migrate
 npm.cmd run server:seed
 ```
 
-`server:migrate` crea las tablas. `server:seed` carga los cursos, escuelas y rutas actuales de `site/data.js`.
+`server:migrate` crea las tablas. `server:seed` carga los cursos, escuelas y rutas actuales de `site/js/data.js`.
 
 Crea el archivo `server/.dev.vars` (no se sube a git) con lo siguiente:
 

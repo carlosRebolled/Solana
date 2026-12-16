@@ -1,6 +1,6 @@
 // Genera las páginas estáticas para buscadores: una por curso, en español e inglés,
 // con título, descripción, canónica, hreflang, Open Graph y datos estructurados; además sitemap.xml.
-// Uso: npm run seo:build   (vuelve a ejecutarlo después de cambiar site/data.js)
+// Uso: npm run seo:build   (vuelve a ejecutarlo después de cambiar site/js/data.js)
 //
 // Cada página se prerenderiza con Chromium a partir de la plantilla (curso.html, escuelas.html o
 // ruta.html), así el contenido queda escrito en el HTML aunque el buscador no ejecute JavaScript.
@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 
 const root = resolve('site');
-const data = await import(pathToFileURL(resolve('site/data.js')).href);
+const data = await import(pathToFileURL(resolve('site/js/data.js')).href);
 const { courses, englishCourses, schools, paths, findCourse, coursesForSchool, pageFile, pageUrl, siteUrl } = data;
 const port = 8879;
 const origin = `http://127.0.0.1:${port}`;

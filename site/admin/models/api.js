@@ -1,7 +1,7 @@
 // Conexión con la API del servidor. Todas las llamadas del panel pasan por aquí.
 // En la versión de demostración (sin servidor) las mismas llamadas las responde models/demo/, con
 // datos de ejemplo guardados en este navegador. Controladores y vistas no notan la diferencia.
-import { environment } from '../../environment.js';
+import { environment } from '../../js/environment.js';
 
 export class ApiError extends Error {
     constructor(status, payload) {

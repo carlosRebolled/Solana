@@ -1,6 +1,6 @@
 // Modelo del sitio: cifras del inicio, mensajes, ajustes y registro de cambios.
 import { request, id, query } from './api.js';
-import { environment } from '../../environment.js';
+import { environment } from '../../js/environment.js';
 
 export const Stats = {
     get: () => request('GET', '/api/admin/stats')

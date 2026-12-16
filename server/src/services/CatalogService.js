@@ -1,4 +1,4 @@
-// Catálogo público: convierte los datos de la base al formato que usa el sitio (site/data.js).
+// Catálogo público: convierte los datos de la base al formato que usa el sitio (site/js/data.js).
 import { Course } from '../models/Course.js';
 import { Lesson } from '../models/Lesson.js';
 import { School } from '../models/School.js';

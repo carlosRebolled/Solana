@@ -8,7 +8,7 @@ export const loginForm = (message = '') => `<form class="adm-login" id="adm-logi
     ${field('email', 'Correo', '', { type: 'email', required: true, attrs: 'autocomplete="username" autofocus' })}${field('password', 'Contraseña', '', { type: 'password', required: true, attrs: 'autocomplete="current-password"' })}
     <p class="adm-error" role="alert">${esc(message)}</p><button class="adm-btn" type="submit">Entrar</button><a class="adm-link adm-small" href="./">Volver al sitio</a></form>`;
 
-// Aviso del entorno (los textos vienen de site/environment.js). El panel está solo en español.
+// Aviso del entorno (los textos vienen de site/js/environment.js). El panel está solo en español.
 export const environmentBanner = (banner) => (banner ? `<div class="env-banner is-${banner.tone}" role="note"><strong>${esc(banner.title[0])}</strong><span>${esc(banner.text[0])}</span></div>` : '');
 
 // En la demostración (GitHub Pages) se entra con una cuenta de ejemplo, sin contraseña. Los cambios
