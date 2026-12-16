@@ -2,13 +2,13 @@
    texto blanco natural y lima como acento (barra de progreso, botones principales). Sin degradados:
    los controles van sobre una franja plana translúcida. */
 .player-page {
-    --p-bg: #1D2824;
-    --p-panel: #26332F;
-    --p-line: color-mix(in srgb, #F3F5ED 16%, #26332F);
+    --p-bg: #26332F;
+    --p-panel: #005044;
+    --p-line: color-mix(in srgb, #F3F5ED 16%, #005044);
     --p-text: #F3F5ED;
-    --p-muted: color-mix(in srgb, #F3F5ED 74%, #26332F);
+    --p-muted: color-mix(in srgb, #F3F5ED 80%, #005044);
     --p-accent: #D9EE92;
-    --p-ink: #26332F;
+    --p-ink: #005044;
     --p-ease: cubic-bezier(.2, .8, .2, 1);
     margin: 0;
     min-height: 100dvh;

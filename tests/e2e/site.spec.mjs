@@ -108,11 +108,11 @@ test('portada: encabezado del sitio, blog, catálogo de 6 cursos por página con
     await expect(page.locator('#home-posts > *')).toHaveCount(3);
 });
 
-test('tema: todas las páginas usan el fondo verde oscuro de la portada', async ({ page }) => {
+test('tema: todas las páginas usan el fondo verde bosque del manual de marca', async ({ page }) => {
     for (const route of ['/', '/publico.html', '/programas.html', '/catalogo.html', '/blog.html', '/cursos/campo.html', '/login.html', '/pago.html']) {
         await page.goto(route);
         const colors = await page.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('h1')).color]);
-        expect(colors, route).toEqual(['rgb(38, 51, 47)', 'rgb(243, 245, 237)']);
+        expect(colors, route).toEqual(['rgb(0, 80, 68)', 'rgb(243, 245, 237)']);
     }
 });
 
@@ -608,7 +608,7 @@ test('ayuda: abre directo «Escríbenos» con pregunta, comentario, queja o ayud
     await expect(page.locator('#solara-help-title')).toHaveText('Escríbenos');
     await expect(page.locator('.help-questions, .help-tabs')).toHaveCount(0);
     const header = await page.locator('.help-header').evaluate((node) => [getComputedStyle(node).backgroundColor, getComputedStyle(node.querySelector('h2')).color]);
-    expect(header).toEqual(['rgb(29, 40, 36)', 'rgb(243, 245, 237)']);
+    expect(header).toEqual(['rgb(38, 51, 47)', 'rgb(243, 245, 237)']);
     const form = page.locator('#help-pane-write form');
     await expect(form.locator('.feedback-kind')).toHaveText(['Tengo una pregunta', 'Quiero dejar un comentario', 'Quiero presentar una queja', 'Necesito ayuda']);
     await expect(form.locator('.feedback-reference')).toBeHidden();

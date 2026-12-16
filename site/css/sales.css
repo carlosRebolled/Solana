@@ -3,16 +3,16 @@
    de 8 px. Dos tipografías: la de títulos (Georgia) y la del texto (sistema). Sin degradados.
    Contraste AA: blanco natural y lima sobre carbón; texto carbón sobre el botón lima. */
 .sales-page {
-    --s-bg: #26332F;
-    --s-surface: color-mix(in srgb, #F3F5ED 6%, #26332F);
-    --s-surface-2: color-mix(in srgb, #F3F5ED 11%, #26332F);
-    --s-line: color-mix(in srgb, #F3F5ED 18%, #26332F);
+    --s-bg: #005044;
+    --s-surface: color-mix(in srgb, #F3F5ED 6%, #005044);
+    --s-surface-2: color-mix(in srgb, #F3F5ED 11%, #005044);
+    --s-line: color-mix(in srgb, #F3F5ED 18%, #005044);
     --s-text: #F3F5ED;
-    --s-muted: color-mix(in srgb, #F3F5ED 74%, #26332F);
+    --s-muted: color-mix(in srgb, #F3F5ED 80%, #005044);
     --s-accent: #D9EE92;
     --s-accent-hover: color-mix(in srgb, #D9EE92 72%, #F3F5ED);
-    --s-accent-press: color-mix(in srgb, #D9EE92 84%, #26332F);
-    --s-ink: #26332F;
+    --s-accent-press: color-mix(in srgb, #D9EE92 84%, #005044);
+    --s-ink: #005044;
     --s-margin: 80px;
     --s-gutter: 24px;
     --s-radius: 16px;
@@ -103,7 +103,7 @@
 .sales-video:hover .sales-play { transform: scale(1.08); background: var(--s-accent-hover); }
 .sales-video:active .sales-play { transform: scale(.96); background: var(--s-accent-press); }
 .sales-video-caption { position: absolute; left: 24px; bottom: 24px; z-index: 1; display: grid; gap: 2px; justify-items: start; padding: 12px 16px; border-radius: 12px; background: rgb(38 51 47 / .88); color: #F3F5ED; text-align: left; font-size: .9rem; }
-.sales-video-caption span { color: color-mix(in srgb, #F3F5ED 78%, #26332F); }
+.sales-video-caption span { color: color-mix(in srgb, #F3F5ED 78%, #005044); }
 .sales-video-time { font-variant-numeric: tabular-nums; }
 
 /* Secciones */
@@ -279,7 +279,7 @@ a.sales-social:active { background: var(--s-surface-2); }
 }
 
 /* Portada: encabezado del sitio fijo arriba, sobre el fondo oscuro */
-.sales-page .sales-top { position: sticky; top: 0; z-index: 30; border-bottom: 1px solid transparent; background: #26332F; transition: border-color 200ms var(--s-ease); }
+.sales-page .sales-top { position: sticky; top: 0; z-index: 30; border-bottom: 1px solid transparent; background: #005044; transition: border-color 200ms var(--s-ease); }
 .sales-page .sales-top[data-scrolled="true"] { border-bottom-color: var(--s-line); }
 
 /* Catálogo de la portada: filtros, tarjetas y paginación numerada */
@@ -329,7 +329,7 @@ a.sales-social:active { background: var(--s-surface-2); }
 .faq-facts li { display: flex; gap: 16px; align-items: flex-start; padding: 16px; border: 1px solid var(--s-line); border-radius: 16px; }
 .faq-facts strong { display: block; font-weight: 700; }
 .faq-facts small { color: var(--s-muted); font-size: .9rem; }
-.faq-fact-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, #D9EE92 16%, #26332F); color: var(--s-accent); font-weight: 800; }
+.faq-fact-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, #D9EE92 16%, #005044); color: var(--s-accent); font-weight: 800; }
 .faq-help { margin-top: 24px; overflow: hidden; border: 1px solid color-mix(in srgb, #D9EE92 45%, var(--s-line)); border-radius: 24px; background: var(--s-surface); }
 .faq-help img { display: block; width: 100%; height: 168px; object-fit: cover; }
 .faq-help-body { padding: 24px; }

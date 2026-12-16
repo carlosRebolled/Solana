@@ -6,15 +6,15 @@
 /* --- Botón y ventana --- */
 .a11y-toggle svg { width: 20px; height: 20px; }
 html dialog.a11y-dialog {
-    --a11y-bg: #1D2824; --a11y-ink: #F3F5ED; --a11y-muted: color-mix(in srgb, #F3F5ED 78%, #1D2824);
-    --a11y-line: color-mix(in srgb, #F3F5ED 22%, #1D2824); --a11y-accent: #D9EE92; --a11y-accent-ink: #1D2824;
+    --a11y-bg: #26332F; --a11y-ink: #F3F5ED; --a11y-muted: color-mix(in srgb, #F3F5ED 78%, #26332F);
+    --a11y-line: color-mix(in srgb, #F3F5ED 22%, #26332F); --a11y-accent: #D9EE92; --a11y-accent-ink: #005044;
     width: min(34rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); margin: auto 0.75rem auto auto; padding: 0;
     border: 1px solid var(--a11y-line); border-radius: 16px; background: var(--a11y-bg); color: var(--a11y-ink);
     font: 1rem/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; box-shadow: 0 18px 48px rgb(0 0 0 / .4); overflow: auto;
 }
 html:root[data-theme="light"] dialog.a11y-dialog {
-    --a11y-bg: #FFFFFF; --a11y-ink: #26332F; --a11y-muted: color-mix(in srgb, #26332F 80%, #FFFFFF);
-    --a11y-line: color-mix(in srgb, #26332F 18%, #FFFFFF); --a11y-accent: #005044; --a11y-accent-ink: #FFFFFF;
+    --a11y-bg: #F3F5ED; --a11y-ink: #26332F; --a11y-muted: color-mix(in srgb, #26332F 80%, #F3F5ED);
+    --a11y-line: color-mix(in srgb, #26332F 18%, #F3F5ED); --a11y-accent: #005044; --a11y-accent-ink: #F3F5ED;
 }
 .a11y-dialog::backdrop { background: rgb(0 0 0 / .45); }
 .a11y-form { display: grid; gap: 1rem; padding: 1.25rem; }

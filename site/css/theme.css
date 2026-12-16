@@ -1,64 +1,67 @@
-/* Modo oscuro de Solara (el de la portada): fondo carbón verdoso, texto blanco natural y lima como
+/* Modo oscuro de Solara, según el manual de color (docs/marca/manual-de-color.pdf): fondo verde
+   bosque (#005044), zonas de descanso y pie en carbón (#26332F), texto blanco natural y lima como
    acento. Se carga después de styles.css y ui.css en todas las páginas. Es el modo por defecto: se
    aplica salvo que la persona elija el modo claro (<html data-theme="light">, ver theme.js). El modo
    claro es la paleta original de ui.css y styles.css, sin cambios.
    Truco: los tonos de la paleta se intercambian por pares (blanco ↔ carbón y bosque ↔ lima), así
    cada combinación de fondo y texto que ya existía sigue teniendo buen contraste, pero en oscuro:
    «texto carbón sobre blanco» pasa a «texto blanco sobre carbón» y «botón bosque con texto
-   blanco» pasa a «botón lima con texto carbón». La tierra y la salvia se ajustan para el fondo oscuro. */
+   blanco» pasa a «botón lima con texto verde». La tierra, el error y el texto tenue se aclaran un
+   poco para que se lean sobre el verde (contraste AA); el café del manual (#896A4B) no se lee como
+   texto sobre el verde, como dice el propio manual. */
 :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --natural-white: #26332F;
+    --natural-white: #005044;
     --deep-charcoal: #F3F5ED;
     --forest-green: #D9EE92;
-    --solar-lime: #005044;
-    --earth-brown: #C9A47D;
+    --solar-lime: #26332F;
+    --earth-brown: #E3C9A8;
     --sage-green: #6F9384;
 
     /* Superficies, bordes y estados de ui.css */
-    --color-background: #26332F;
-    --color-section: color-mix(in srgb, #F3F5ED 6%, #26332F);
-    --color-band: color-mix(in srgb, #F3F5ED 9%, #26332F);
-    --color-surface: color-mix(in srgb, #F3F5ED 8%, #26332F);
-    --color-surface-raised: color-mix(in srgb, #F3F5ED 13%, #26332F);
+    --color-background: #005044;
+    --color-section: color-mix(in srgb, #F3F5ED 6%, #005044);
+    --color-band: color-mix(in srgb, #F3F5ED 9%, #005044);
+    --color-surface: color-mix(in srgb, #F3F5ED 8%, #005044);
+    --color-surface-raised: color-mix(in srgb, #F3F5ED 13%, #005044);
     --color-text-primary: #F3F5ED;
-    --color-text-secondary: color-mix(in srgb, #F3F5ED 86%, #26332F);
-    --color-text-muted: color-mix(in srgb, #F3F5ED 74%, #26332F);
+    --color-text-secondary: color-mix(in srgb, #F3F5ED 86%, #005044);
+    --color-text-muted: color-mix(in srgb, #F3F5ED 80%, #005044);
     --color-accent: #D9EE92;
-    --color-accent-ink: #26332F;
+    --color-accent-ink: #005044;
     --color-accent-strong: color-mix(in srgb, #D9EE92 72%, #F3F5ED);
-    --color-border: color-mix(in srgb, #F3F5ED 26%, #26332F);
-    --color-border-soft: color-mix(in srgb, #F3F5ED 16%, #26332F);
+    --color-border: color-mix(in srgb, #F3F5ED 26%, #005044);
+    --color-border-soft: color-mix(in srgb, #F3F5ED 16%, #005044);
     --color-hover: color-mix(in srgb, #F3F5ED 8%, transparent);
     --color-focus: #D9EE92;
-    --color-error: #E8B98F;
-    --color-error-surface: color-mix(in srgb, #C9A47D 18%, #26332F);
-    --color-sky: color-mix(in srgb, #A8CBB9 30%, #26332F);
-    --color-sun: color-mix(in srgb, #C9A47D 30%, #26332F);
-    --color-lime: color-mix(in srgb, #D9EE92 26%, #26332F);
-    --color-leaf: color-mix(in srgb, #A8CBB9 22%, #26332F);
-    --color-clay: color-mix(in srgb, #C9A47D 24%, #26332F);
-    --color-moss: color-mix(in srgb, #A8CBB9 18%, #005044);
+    --color-error: #FECACA;
+    --color-error-surface: color-mix(in srgb, #C9A47D 18%, #005044);
+    --color-sky: color-mix(in srgb, #A8CBB9 30%, #005044);
+    --color-sun: color-mix(in srgb, #C9A47D 30%, #005044);
+    --color-lime: color-mix(in srgb, #D9EE92 26%, #005044);
+    --color-leaf: color-mix(in srgb, #A8CBB9 22%, #005044);
+    --color-clay: color-mix(in srgb, #C9A47D 24%, #005044);
+    --color-moss: color-mix(in srgb, #A8CBB9 18%, #26332F);
     --color-card-ink: #F3F5ED;
     --shadow-soft: 0 1px 2px rgb(0 0 0 / .2), 0 6px 18px rgb(0 0 0 / .18);
     --shadow-raised: 0 2px 4px rgb(0 0 0 / .22), 0 14px 32px rgb(0 0 0 / .3);
 
     /* Variables de styles.css (páginas editoriales y piezas compartidas) */
     --ink: #F3F5ED;
-    --muted: color-mix(in srgb, #F3F5ED 74%, #26332F);
-    --paper: #26332F;
-    --line: color-mix(in srgb, #F3F5ED 18%, #26332F);
-    --lime: #005044;
+    --muted: color-mix(in srgb, #F3F5ED 80%, #005044);
+    --paper: #005044;
+    --line: color-mix(in srgb, #F3F5ED 18%, #005044);
+    --lime: #26332F;
     --forest: #D9EE92;
     --sage: #6F9384;
-    --earth: #C9A47D;
-    --card: color-mix(in srgb, #F3F5ED 6%, #26332F);
-    --tint: color-mix(in srgb, #F3F5ED 10%, #26332F);
-    --edge: color-mix(in srgb, #F3F5ED 26%, #26332F);
+    --earth: #E3C9A8;
+    --card: color-mix(in srgb, #F3F5ED 6%, #005044);
+    --tint: color-mix(in srgb, #F3F5ED 10%, #005044);
+    --edge: color-mix(in srgb, #F3F5ED 26%, #005044);
 }
-:root:not([data-theme="light"]) { background: #26332F; }
-:root:not([data-theme="light"]) body { background: #26332F; color: #F3F5ED; }
-:root:not([data-theme="light"]) ::selection { background: #D9EE92; color: #26332F; }
+:root:not([data-theme="light"]) { background: #005044; }
+:root:not([data-theme="light"]) body { background: #005044; color: #F3F5ED; }
+:root:not([data-theme="light"]) ::selection { background: #D9EE92; color: #005044; }
 
 /* El lima del intercambio («bosque») es para acentos sobre fondo oscuro. Donde el diseño original
    usaba la lima como fondo de algo pequeño (marca, insignias), queda en bosque con texto claro. */
@@ -69,34 +72,34 @@
    barra lateral del campus): conservan su paleta original, pero con el verde oscuro del sitio. */
 :root:not([data-theme="light"]) .site-header, :root:not([data-theme="light"]) .site-footer, :root:not([data-theme="light"]) .promo-banner, :root:not([data-theme="light"]) .top, :root:not([data-theme="light"]) .campus-side {
     --natural-white: #F3F5ED;
-    --deep-charcoal: #26332F;
-    --forest-green: #1D2824;
+    --deep-charcoal: #005044;
+    --forest-green: #26332F;
     --solar-lime: #D9EE92;
     --sage-green: #A8CBB9;
-    --earth-brown: #C9A47D;
+    --earth-brown: #E3C9A8;
     --paper: #F3F5ED;
-    --ink: #26332F;
+    --ink: #005044;
     --lime: #D9EE92;
-    --forest: #1D2824;
+    --forest: #26332F;
     --sage: #A8CBB9;
-    --earth: #C9A47D;
+    --earth: #E3C9A8;
     color: #F3F5ED;
 }
-:root:not([data-theme="light"]) .top, :root:not([data-theme="light"]) .site-header { background: #26332F; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #26332F); }
-:root:not([data-theme="light"]) .site-footer, :root:not([data-theme="light"]) .campus-side { background: #1D2824; }
-:root:not([data-theme="light"]) .site-footer { border-top: 1px solid color-mix(in srgb, #F3F5ED 14%, #26332F); }
-:root:not([data-theme="light"]) .campus-nav a[aria-current="page"] { background: #D9EE92; color: #26332F; }
+:root:not([data-theme="light"]) .top, :root:not([data-theme="light"]) .site-header { background: #005044; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #005044); }
+:root:not([data-theme="light"]) .site-footer, :root:not([data-theme="light"]) .campus-side { background: #26332F; }
+:root:not([data-theme="light"]) .site-footer { border-top: 1px solid color-mix(in srgb, #F3F5ED 14%, #005044); }
+:root:not([data-theme="light"]) .campus-nav a[aria-current="page"] { background: #D9EE92; color: #005044; }
 
 /* Ventanas y paneles flotantes: un escalón más claro que el fondo, para que se distingan. */
-:root:not([data-theme="light"]) .ui dialog, :root:not([data-theme="light"]) dialog { background: color-mix(in srgb, #F3F5ED 7%, #26332F); color: #F3F5ED; }
+:root:not([data-theme="light"]) .ui dialog, :root:not([data-theme="light"]) dialog { background: color-mix(in srgb, #F3F5ED 7%, #005044); color: #F3F5ED; }
 :root:not([data-theme="light"]) .ui dialog::backdrop, :root:not([data-theme="light"]) dialog::backdrop { background: rgb(10 16 14 / .72); }
 
 /* Panel de Ayuda: encabezado en el verde oscuro del sitio con texto claro (no texto claro sobre lima). */
-:root:not([data-theme="light"]) .help-header { background: #1D2824; color: #F3F5ED; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #26332F); }
+:root:not([data-theme="light"]) .help-header { background: #26332F; color: #F3F5ED; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #005044); }
 :root:not([data-theme="light"]) .ui .help-header h2, :root:not([data-theme="light"]) .help-header h2 { color: #F3F5ED; }
-:root:not([data-theme="light"]) .help-close { border-color: color-mix(in srgb, #F3F5ED 45%, #1D2824); color: #F3F5ED; }
-:root:not([data-theme="light"]) .help-close:hover { background: color-mix(in srgb, #F3F5ED 10%, #1D2824); }
-:root:not([data-theme="light"]) .help-panel { background: #26332F; color: #F3F5ED; border-color: color-mix(in srgb, #F3F5ED 18%, #26332F); }
+:root:not([data-theme="light"]) .help-close { border-color: color-mix(in srgb, #F3F5ED 45%, #26332F); color: #F3F5ED; }
+:root:not([data-theme="light"]) .help-close:hover { background: color-mix(in srgb, #F3F5ED 10%, #26332F); }
+:root:not([data-theme="light"]) .help-panel { background: #005044; color: #F3F5ED; border-color: color-mix(in srgb, #F3F5ED 18%, #005044); }
 
 /* Pie: datos de contacto en todas las páginas (también en el blog, que no carga ui.css) */
 .footer-contact { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 40px; margin-bottom: 8px; padding: 24px 0; border-top: 1px solid color-mix(in srgb, #F3F5ED 16%, #26332F); color: #F3F5ED; }
@@ -139,17 +142,17 @@
 .theme-toggle[aria-expanded="true"] { border-color: currentColor; background: color-mix(in srgb, currentColor 10%, transparent); }
 
 /* Menú para escoger el modo (theme.js): bajo el botón, con los tres modos y el actual marcado. */
-.theme-menu { position: fixed; z-index: 1000; display: grid; gap: 2px; min-width: 168px; padding: 6px; border: 1px solid color-mix(in srgb, #F3F5ED 22%, #1D2824); border-radius: 14px; background: #1D2824; color: #F3F5ED; box-shadow: 0 14px 36px rgb(0 0 0 / .4); }
+.theme-menu { position: fixed; z-index: 1000; display: grid; gap: 2px; min-width: 168px; padding: 6px; border: 1px solid color-mix(in srgb, #F3F5ED 22%, #26332F); border-radius: 14px; background: #26332F; color: #F3F5ED; box-shadow: 0 14px 36px rgb(0 0 0 / .4); }
 .theme-menu[hidden] { display: none; }
 .theme-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: 600 .92rem system-ui, -apple-system, 'Segoe UI', sans-serif; text-align: left; cursor: pointer; }
 .theme-menu button:hover { background: color-mix(in srgb, #F3F5ED 10%, transparent); }
 .theme-menu button:focus-visible { outline: 3px solid #D9EE92; outline-offset: -3px; }
-.theme-menu button[aria-checked="true"] { background: #D9EE92; color: #1D2824; }
+.theme-menu button[aria-checked="true"] { background: #D9EE92; color: #005044; }
 .theme-menu svg { flex: none; }
-:root[data-theme="light"] .theme-menu { border-color: color-mix(in srgb, #26332F 18%, #FFFFFF); background: #FFFFFF; color: #26332F; }
+:root[data-theme="light"] .theme-menu { border-color: color-mix(in srgb, #26332F 18%, #F3F5ED); background: #F3F5ED; color: #26332F; }
 :root[data-theme="light"] .theme-menu button:hover { background: color-mix(in srgb, #26332F 8%, transparent); }
 :root[data-theme="light"] .theme-menu button:focus-visible { outline-color: #896A4B; }
-:root[data-theme="light"] .theme-menu button[aria-checked="true"] { background: #005044; color: #FFFFFF; }
+:root[data-theme="light"] .theme-menu button[aria-checked="true"] { background: #005044; color: #F3F5ED; }
 html:root[data-theme="black"] .theme-menu { border-color: color-mix(in srgb, #F3F5ED 22%, #0B0B0B); background: #0B0B0B; }
 html:root[data-theme="black"] .theme-menu button[aria-checked="true"] { color: #000000; }
 
