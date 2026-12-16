@@ -896,14 +896,39 @@ test('panel de demostración: el administrador cambia datos (solo en el navegado
     expect(apiCalls, 'la demostración no llama al servidor').toEqual([]);
 });
 
-test('modo claro y oscuro: botón en todas las páginas, se recuerda y no parpadea al cargar', async ({ page }) => {
+test('modos oscuro, negro y claro: menú para escoger en todas las páginas, se recuerda y no parpadea al cargar', async ({ page }) => {
     const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const choose = async (name) => {
+        await page.locator('#theme-toggle').click();
+        await expect(page.getByRole('menu', { name: 'Modo de color' })).toBeVisible();
+        await page.getByRole('menuitemradio', { name }).click();
+        await expect(page.getByRole('menu', { name: 'Modo de color' })).toBeHidden();
+    };
     await page.goto('/catalogo.html');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.locator('#theme-toggle')).toHaveAttribute('aria-label', 'Modo de color: Oscuro');
     const dark = await background();
+    // El menú marca el modo actual y se cierra con Escape sin cambiar nada.
     await page.locator('#theme-toggle').click();
+    await expect(page.getByRole('menuitemradio', { name: 'Oscuro' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('menuitemradio', { name: 'Oscuro' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menuitemradio', { name: 'Negro' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#theme-menu')).toBeHidden();
+    await expect(page.locator('#theme-toggle')).toBeFocused();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await choose('Negro');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'black');
+    await expect(page.locator('#theme-toggle')).toHaveAttribute('aria-label', 'Modo de color: Negro');
+    expect(await background()).toBe('rgb(0, 0, 0)');
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('.site-header, .top')).backgroundColor)).toBe('rgb(0, 0, 0)');
+    // El modo negro se recuerda al recargar.
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'black');
+    await choose('Claro');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    await expect(page.locator('#theme-toggle')).toHaveAttribute('aria-label', 'Cambiar a modo oscuro');
+    await expect(page.locator('#theme-toggle')).toHaveAttribute('aria-label', 'Modo de color: Claro');
     expect(await background()).not.toBe(dark);
     // A la derecha de todo, justo después del carrito.
     expect(await page.evaluate(() => document.getElementById('open-cart').nextElementSibling?.id)).toBe('theme-toggle');
@@ -922,7 +947,7 @@ test('modo claro y oscuro: botón en todas las páginas, se recuerda y no parpad
         expect(script, file).toBeLessThan(html.indexOf('rel="stylesheet"'));
     }
     await page.goto('/blog.html');
-    await page.locator('#theme-toggle').click();
+    await choose('Oscuro');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
