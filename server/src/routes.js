@@ -88,6 +88,7 @@ export const api = new Router()
     .put('/api/admin/coupons/:code', SalesController.saveCoupon)
     .delete('/api/admin/coupons/:code', SalesController.destroyCoupon)
     .get('/api/admin/orders', SalesController.orders)
+    .get('/api/admin/income', SalesController.income)
     .get('/api/admin/orders/:id', SalesController.showOrder)
     .post('/api/admin/orders/:id/refund', SalesController.refund)
 

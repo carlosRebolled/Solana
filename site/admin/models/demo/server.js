@@ -438,6 +438,31 @@ route('GET', '/api/admin/orders', (params, body, query) => {
     const result = paginate(rows, page(query));
     return { orders: result.rows, total: result.total, page: result.page, pageSize: result.pageSize };
 });
+// Ingresos para el Excel (mismas reglas que SalesController.income en el servidor).
+route('GET', '/api/admin/income', (params, body, query) => {
+    const user = authorize('sales');
+    const data = load();
+    const read = (name) => {
+        const value = (query.get(name) ?? '').trim();
+        if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) fail(400, 'Escribe la fecha como año-mes-día, por ejemplo 2026-01-31.', name);
+        return value || null;
+    };
+    const from = read('from');
+    const to = read('to');
+    if (from && to && from > to) fail(400, 'La fecha «desde» no puede ser después de «hasta».', 'from');
+    const before = to && new Date(Date.parse(`${to}T00:00:00Z`) + 86400000).toISOString();
+    const orders = data.orders
+        .filter((order) => ['paid', 'refunded'].includes(order.status) && order.paid_at && (!from || order.paid_at >= `${from}T00:00:00.000Z`) && (!before || order.paid_at < before))
+        .sort((a, b) => a.paid_at.localeCompare(b.paid_at) || a.id.localeCompare(b.id))
+        .map((order) => {
+            const buyer = userName(data, order.user_id);
+            return { id: order.id, status: order.status, provider: order.provider, currency: order.currency, created_at: order.created_at, paid_at: order.paid_at, refunded_at: order.refunded_at, coupon_code: order.coupon_code,
+                full_name: buyer?.full_name ?? '—', email: buyer?.email ?? '—', buyer_country: buyer?.country ?? null, subtotal: order.subtotal, discount: order.discount, total: order.total,
+                items: order.items.map(({ course_id, title, price }) => ({ course_id, title, price })) };
+        });
+    commit(user, 'export', 'income', { rows: orders.length, from, to });
+    return { from, to, orders };
+});
 route('GET', '/api/admin/orders/:id', ({ id }) => {
     authorize('sales');
     const data = load();

@@ -1,7 +1,10 @@
 // Controladores de ventas: pedidos (búsqueda, detalle, reembolso) y cupones.
 import { refresh } from '../core/events.js';
 import { toast, fail, busy, dialog, confirmAction, formData } from '../core/ui.js';
-import { Orders, Coupons } from '../models/sales.js';
+import { Orders, Coupons, Income } from '../models/sales.js';
+import { environment } from '../../js/environment.js';
+import { xlsx, XLSX_TYPE } from '../core/xlsx.js';
+import { incomeForm, incomeSheets, incomeFileName, incomeToast } from '../views/income.js';
 import { exportUrl } from '../models/site.js';
 import { ordersPage, orderDetail, refundForm, couponsPage, couponForm } from '../views/sales.js';
 
@@ -11,6 +14,7 @@ export async function orders({ el, query }) {
     const data = await Orders.search({ q, status, page: Number(query.get('page')) || 1 });
     el.innerHTML = ordersPage({ data, q, status, exportUrl: await exportUrl('orders') });
 
+    el.querySelector('#income-excel').addEventListener('click', () => dialog(incomeForm(), { onSubmit: downloadIncome }));
     el.querySelector('#order-search').addEventListener('submit', (event) => {
         event.preventDefault();
         const values = formData(event.target);
@@ -31,6 +35,19 @@ export async function orders({ el, query }) {
             });
         }
     });
+}
+
+// Pide los pagos al servidor, arma el Excel en el navegador y lo descarga.
+async function downloadIncome(values) {
+    const data = await Income.get({ from: values.from, to: values.to });
+    // En la demostración todos los pedidos son de prueba: ahí sí se suman para que el reporte tenga cifras.
+    const file = new Blob([xlsx(incomeSheets(data, { includeTests: !environment.backend }))], { type: XLSX_TYPE });
+    const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: incomeFileName(data) });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    toast(incomeToast(data.orders));
 }
 
 export async function coupons({ el }) {

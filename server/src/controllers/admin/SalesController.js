@@ -5,7 +5,7 @@ import { authorize } from '../../policies/StaffPolicy.js';
 import { Coupon } from '../../models/Coupon.js';
 import { Order } from '../../models/Order.js';
 import { refundFromPanel } from '../../services/OrderService.js';
-import { couponRequest, couponCodeRequest, refundRequest, orderSearchRequest } from '../../requests/sales.js';
+import { couponRequest, couponCodeRequest, refundRequest, orderSearchRequest, incomeRequest } from '../../requests/sales.js';
 import { pageRequest } from '../../requests/site.js';
 
 // ---------- Cupones ----------
@@ -53,6 +53,15 @@ export async function orders(request, env) {
     const page = pageRequest(url);
     const { rows, total } = await Order.search(env.DB, { ...orderSearchRequest(url), ...page });
     return json({ orders: rows.map(Order.serialize), total, page: page.page, pageSize: page.pageSize });
+}
+
+// Datos para el Excel de ingresos (el archivo se arma en el navegador). Solo administradores.
+export async function income(request, env) {
+    const user = await authorize(env, request, 'sales');
+    const range = incomeRequest(new URL(request.url));
+    const orders = await Order.incomeLines(env.DB, range);
+    await audit(env, request, user, 'export', 'income', { rows: orders.length, from: range.from, to: range.to });
+    return json({ from: range.from, to: range.to, orders });
 }
 
 export async function showOrder(request, env, { id }) {

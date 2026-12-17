@@ -301,6 +301,14 @@ await step('admin: cupones, mensajes, ajustes, registro y CSV', async () => {
     const csv = await admin.call('GET', '/api/admin/export/orders');
     assert.equal(csv.status, 200);
     assert.ok(new TextDecoder().decode(csv.data).includes(order));
+    // Excel de ingresos: el pedido reembolsado aparece con sus cursos; el estudiante no puede pedirlo.
+    const income = await admin.call('GET', '/api/admin/income');
+    assert.equal(income.status, 200, JSON.stringify(income.data));
+    const row = income.data.orders.find((item) => item.id === order);
+    assert.equal(row?.status, 'refunded');
+    assert.ok(row.items.length >= 1);
+    assert.equal((await admin.call('GET', '/api/admin/income?from=2026-02-01&to=2026-01-01')).status, 400);
+    assert.equal((await student.call('GET', '/api/admin/income')).status, 403);
 });
 
 await step('blog: el admin escribe; el sitio solo muestra lo publicado', async () => {
@@ -329,6 +337,7 @@ await step('el editor gestiona el catálogo pero no ventas ni personas', async (
     await editor.call('POST', '/api/auth/login', { email: editorEmail, password });
     assert.equal((await editor.call('GET', '/api/admin/courses')).status, 200);
     assert.equal((await editor.call('GET', '/api/admin/orders')).status, 403);
+    assert.equal((await editor.call('GET', '/api/admin/income')).status, 403);
     assert.equal((await editor.call('GET', '/api/admin/users')).status, 403);
     assert.equal((await editor.call('GET', '/api/admin/settings')).status, 403);
     // Precios: el colaborador no puede volver gratis un curso.

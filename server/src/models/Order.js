@@ -84,6 +84,30 @@ export const Order = {
     markRefundedStatement: (db, id) => db.prepare("UPDATE orders SET status = 'refunded', refunded_at = ? WHERE id = ? AND status = 'paid'").bind(new Date().toISOString(), id),
     cancelAbandonedStatement: (db, before) => db.prepare("UPDATE orders SET status = 'cancelled' WHERE status = 'pending' AND created_at < ?").bind(before),
 
+    // Ingresos: una fila por curso de cada pedido pagado o reembolsado, según la fecha del pago.
+    async incomeLines(db, { fromIso, beforeIso }) {
+        const { results } = await db.prepare(`SELECT o.id, o.status, o.provider, o.currency, o.created_at, o.paid_at, o.refunded_at, o.coupon_code,
+                o.subtotal_cents, o.discount_cents, o.total_cents, o.buyer_name, o.buyer_country, u.full_name, u.email,
+                i.course_id, i.title, i.price_cents
+            FROM orders o JOIN users u ON u.id = o.user_id LEFT JOIN order_items i ON i.order_id = o.id
+            WHERE o.status IN ('paid', 'refunded') AND o.paid_at IS NOT NULL
+                AND (?1 IS NULL OR o.paid_at >= ?1) AND (?2 IS NULL OR o.paid_at < ?2)
+            ORDER BY o.paid_at, o.id, i.course_id`).bind(fromIso, beforeIso).all();
+        const orders = new Map();
+        for (const row of results) {
+            if (!orders.has(row.id)) {
+                orders.set(row.id, {
+                    id: row.id, status: row.status, provider: row.provider, currency: row.currency,
+                    created_at: row.created_at, paid_at: row.paid_at, refunded_at: row.refunded_at, coupon_code: row.coupon_code,
+                    full_name: row.buyer_name || row.full_name, email: row.email, buyer_country: row.buyer_country,
+                    subtotal: row.subtotal_cents / 100, discount: row.discount_cents / 100, total: row.total_cents / 100, items: []
+                });
+            }
+            if (row.course_id) orders.get(row.id).items.push({ course_id: row.course_id, title: row.title, price: row.price_cents / 100 });
+        }
+        return [...orders.values()];
+    },
+
     serialize: money,
     serializeItem: (item) => ({ ...item, price: item.price_cents / 100 })
 };

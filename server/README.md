@@ -7,7 +7,7 @@ Un Worker de Cloudflare que entrega el sitio de `site/` y agrega lo que un sitio
 - **Videos protegidos**: `/media/<curso>-<n>.mp4` se entrega solo a quien tiene acceso a esa clase.
 - **Progreso del campus**: queda guardado en la cuenta y se ve en cualquier dispositivo.
 - **Mensajes de «Escríbenos»**: llegan al panel.
-- **Panel de administración en `/admin`**: cursos, clases, videos, imágenes, escuelas, rutas, personas, pedidos, reembolsos, cupones, mensajes, ajustes del sitio, registro de cambios y exportación a CSV.
+- **Panel de administración en `/admin`**: cursos, clases, videos, imágenes, escuelas, rutas, personas, pedidos, reembolsos, cupones, mensajes, ajustes del sitio, registro de cambios, exportación a CSV y descarga de ingresos en Excel (Pedidos → «Descargar ingresos (Excel)»: resumen por mes, por curso y detalle de pagos; el archivo se arma en el navegador con `/api/admin/income`, solo para administradores).
 
 Es un Worker **distinto** del de mantenimiento (`../wrangler.jsonc`, que hoy responde en solarafieldschool.com), así que trabajar aquí no cambia el sitio publicado.
 

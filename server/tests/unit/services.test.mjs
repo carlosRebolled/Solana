@@ -295,3 +295,41 @@ test('blog: el sitio solo recibe artículos publicados, sin autor y sin guardarl
     assert.deepEqual(list.map((post) => post.id), ['publicado']);
     assert.equal(list[0].author_id, undefined);
 });
+
+test('ingresos para el Excel: solo pagados y reembolsados, por fecha de pago, y solo para el administrador', async () => {
+    const env = await shop();
+    const { income } = await import('../../src/controllers/admin/SalesController.js');
+    const { incomeRequest } = await import('../../src/requests/sales.js');
+    const { createSession } = await import('../../src/lib/auth.js');
+    const add = async (id, status, paidAt, items) => {
+        await env.DB.prepare("INSERT INTO orders (id, user_id, subtotal_cents, discount_cents, total_cents, provider, status, paid_at, coupon_code, buyer_country) VALUES (?, 'ana', 7800, 780, 7020, 'paypal', ?, ?, 'DIEZ', 'CR')").bind(id, status, paidAt).run();
+        for (const course of items) await env.DB.prepare('INSERT INTO order_items (order_id, course_id, title, price_cents) VALUES (?, ?, ?, 3900)').bind(id, course, course.toUpperCase()).run();
+    };
+    await add('SOL-E1', 'paid', '2026-01-31T23:59:00.000Z', ['campo', 'aves']);
+    await add('SOL-E2', 'refunded', '2026-02-01T00:00:00.000Z', ['campo']);
+    await add('SOL-E3', 'pending', null, ['aves']);
+    await add('SOL-E4', 'failed', null, ['aves']);
+    const call = async (path, user) => {
+        const cookie = user ? (await createSession(env, new Request('http://localhost/'), user)).split(';')[0] : null;
+        return income(new Request(`http://localhost${path}`, { headers: cookie ? { Cookie: cookie, 'X-Solara': '1' } : {} }), env);
+    };
+    await assert.rejects(call('/api/admin/income'), { status: 401 });
+    await assert.rejects(call('/api/admin/income', 'ana'), { status: 403 });
+
+    const all = await (await call('/api/admin/income', 'admin')).json();
+    assert.deepEqual(all.orders.map((order) => order.id), ['SOL-E1', 'SOL-E2']);
+    const first = all.orders[0];
+    assert.deepEqual([first.subtotal, first.discount, first.total, first.coupon_code, first.buyer_country], [78, 7.8, 70.2, 'DIEZ', 'CR']);
+    assert.deepEqual(first.items.map((item) => [item.course_id, item.price]), [['aves', 39], ['campo', 39]]);
+    assert.equal(first.email.includes('@'), true);
+
+    // «Hasta» incluye todo ese día; «desde» empieza a medianoche (UTC).
+    assert.deepEqual((await (await call('/api/admin/income?to=2026-01-31', 'admin')).json()).orders.map((order) => order.id), ['SOL-E1']);
+    assert.deepEqual((await (await call('/api/admin/income?from=2026-02-01', 'admin')).json()).orders.map((order) => order.id), ['SOL-E2']);
+    assert.equal((await one(env, "SELECT action, target FROM audit_log WHERE target = 'income' ORDER BY rowid DESC")).action, 'export');
+
+    assert.throws(() => incomeRequest(new URL('http://x/?from=31-01-2026')), /año-mes-día/);
+    assert.throws(() => incomeRequest(new URL('http://x/?from=2026-13-40')), /año-mes-día/);
+    assert.throws(() => incomeRequest(new URL('http://x/?from=2026-02-01&to=2026-01-01')), /desde/);
+    assert.deepEqual(incomeRequest(new URL('http://x/')), { from: null, to: null, fromIso: null, beforeIso: null });
+});

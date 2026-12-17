@@ -2,7 +2,7 @@
 import { esc, money, day, when, badge, PROVIDERS } from '../core/format.js';
 import { field, select, check, formFoot, head, empty, pager } from '../core/html.js';
 
-export const ordersPage = ({ data, q, status, exportUrl }) => `${head('Pedidos', `${data.total} pedidos`, `<a class="adm-btn ghost" href="${exportUrl}" download>Exportar CSV</a>`)}
+export const ordersPage = ({ data, q, status, exportUrl }) => `${head('Pedidos', `${data.total} pedidos`, `<a class="adm-btn ghost" href="${exportUrl}" download>Exportar CSV</a><button class="adm-btn" type="button" id="income-excel">Descargar ingresos (Excel)</button>`)}
     <form class="adm-toolbar" id="order-search" role="search">${field('q', 'Buscar por pedido, nombre o correo', q, { type: 'search' })}${select('estado', 'Estado', [['', 'Todos'], ['paid', 'Pagados'], ['pending', 'Pendientes'], ['refunded', 'Reembolsados'], ['failed', 'Fallidos'], ['cancelled', 'Cancelados']], status)}<button class="adm-btn ghost" type="submit">Buscar</button></form>
     <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>Pedido</th><th>Persona</th><th>Cursos</th><th>Estado</th><th>Medio</th><th class="num">Total</th><th>Fecha</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>
     ${data.orders.length ? data.orders.map((order) => `<tr data-order="${esc(order.id)}"><td data-label="Pedido">${esc(order.id)}</td><td data-label="Persona"><a href="#/personas/${esc(order.user_id)}">${esc(order.full_name)}</a><br><span class="adm-muted adm-small">${esc(order.email)}</span></td>
