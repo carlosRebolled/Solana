@@ -581,6 +581,12 @@ route('PUT', '/api/admin/settings/:key', ({ key }, body) => {
     if (!(key in data.settings)) notFound('Ajuste no encontrado.');
     if (key === 'access') body.value = { freePreviewLessons: integer(body.value?.freePreviewLessons, 'freePreviewLessons', { min: 0, max: 50 }) };
     if (key === 'salesPage' && !data.paths.some((path) => path.id === body.value?.path)) fail(400, 'La ruta de la portada no existe.', 'path');
+    if (key === 'salesPage') {
+        // Igual que el servidor: el video de presentación es público y nunca puede ser una clase de pago.
+        const video = String(body.value?.introVideo ?? '').trim();
+        if (video && !/^\.\/media\/[a-z]+(?:-[a-z]+)*\.mp4$/.test(video)) fail(400, 'El video de presentación debe ser ./media/ y un nombre con solo letras y guiones, por ejemplo ./media/presentacion-solara.mp4. Déjalo vacío si todavía no está.', 'introVideo');
+        body.value = { ...body.value, introVideo: video };
+    }
     data.settings[key] = body.value;
     commit(user, 'settings.update', key, body.value);
     return { ok: true, value: body.value };

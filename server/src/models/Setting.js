@@ -2,7 +2,7 @@
 export const SETTING_DEFAULTS = {
     salesPage: {
         path: 'observador-de-campo',
-        previewVideo: './media/campo-1.mp4',
+        introVideo: '',
         students: { value: 0, demo: false },
         rating: { value: 0, reviews: 0, demo: false },
         guarantee: { days: 14, demo: false }

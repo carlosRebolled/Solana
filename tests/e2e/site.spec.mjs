@@ -525,7 +525,7 @@ test('campus: Mi perfil permite subir, recortar y quitar una foto personalizada'
     await expect(page.locator('#campus-user .campus-avatar')).toHaveText('CD');
 });
 
-test('portada: venta de la ruta con temario, prueba social de ejemplo, CTA fijo y pago', async ({ page }) => {
+test('portada: cursos que se pagan por separado (sin membresía), temario, prueba social de ejemplo y CTA fijo', async ({ page }) => {
     const errors = trackErrors(page);
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto('/');
@@ -535,7 +535,12 @@ test('portada: venta de la ruta con temario, prueba social de ejemplo, CTA fijo 
     // En la demostración la cifra va marcada como ejemplo (con servidor, sin alumnos reales no se muestra).
     await expect(page.locator('#hero-proof')).toContainText('alumnos');
     await expect(page.locator('#hero-proof .is-demo')).toHaveText('Dato de ejemplo');
-    await expect(page.locator('[data-price-total]').first()).toContainText('117');
+    // No hay paquete ni membresía: se muestra el precio «desde» de un curso y los botones llevan al catálogo.
+    await expect(page.locator('[data-price-total]')).toHaveCount(0);
+    await expect(page.locator('#hero-cta')).toHaveText(/Elegir un curso\s+desde USD\s39/);
+    await expect(page.locator('#hero-cta')).toHaveAttribute('href', '#cursos');
+    await expect(page.locator('body')).not.toContainText('117');
+    await expect(page.locator('body')).not.toContainText(/pago único|un solo pago/);
     // Temario: tres módulos con duración real; el primero abierto y el botón abre o cierra todos.
     await expect(page.locator('#curriculum details')).toHaveCount(3);
     await expect(page.locator('#curriculum details').first()).toHaveAttribute('open', '');
@@ -545,9 +550,11 @@ test('portada: venta de la ruta con temario, prueba social de ejemplo, CTA fijo 
     await expect(page.locator('#curriculum-toggle')).toHaveText('Cerrar todos');
     // Garantía y preguntas.
     await expect(page.locator('#guarantee')).toContainText('Garantía de 14 días');
-    // Dos cuadros: para estudiantes (precio e inscripción) y para consejeros (contacto).
+    // Dos cuadros: para estudiantes (cada curso por separado) y para consejeros (contacto).
     await expect(page.locator('#precio .offer-box')).toHaveCount(2);
-    await expect(page.locator('#precio .offer-box').first()).toContainText('USD 117');
+    await expect(page.locator('#precio .offer-box').first()).toContainText('Cada curso se paga por separado');
+    await expect(page.locator('#precio .offer-box').first()).toContainText(/desde USD\s39\s+por curso/);
+    await expect(page.locator('#choose-course')).toHaveAttribute('href', '#cursos');
     await expect(page.locator('#offer-counselors')).toHaveText('Para consejeros y personas que recomiendan');
     await expect(page.locator('#precio .offer-box').nth(1).locator('a[href="#escribenos"]')).toHaveText('Contactar');
     await page.locator('#faq summary', { hasText: '¿Y si no es lo que esperaba?' }).click();
@@ -564,16 +571,18 @@ test('portada: venta de la ruta con temario, prueba social de ejemplo, CTA fijo 
     await expect(page.locator('#sales-sticky')).toHaveAttribute('data-visible', 'true');
     await page.locator('#precio').scrollIntoViewIfNeeded();
     await expect(page.locator('#sales-sticky')).toHaveAttribute('data-visible', 'false');
-    // La clase del video de portada está bloqueada sin pago: el botón no abre el video.
+    // Arriba va el video de presentación («¿Qué es Solara?»), que todavía no existe: dice «próximamente».
     await page.evaluate(() => scrollTo(0, 0));
     await expect(page.locator('#video-open')).toBeDisabled();
+    await expect(page.locator('#video-open .sales-video-caption')).toContainText('¿Qué es Solara?');
+    await expect(page.locator('#video-open .sales-video-caption')).toContainText('próximamente');
     await expect(page.locator('#video-player')).not.toHaveAttribute('src', /mp4/);
     const unnamed = await page.$$eval('button, a[href]', (items) => items.filter((item) => item.checkVisibility() && !(item.getAttribute('aria-label') || item.textContent.trim())).map((item) => item.outerHTML.slice(0, 80)));
     expect(unnamed).toEqual([]);
-    // Inscribirse agrega los tres cursos al carrito y lleva al pago.
-    await page.locator('#enroll').click();
-    await expect(page).toHaveURL(/pago\.html/);
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solara-demo-cart')))).toEqual(expect.arrayContaining(['campo', 'biodiversidad', 'sendero']));
+    // «Elegir un curso» lleva al catálogo y no mete nada al carrito.
+    await page.locator('#choose-course').click();
+    await expect(page).toHaveURL(/#cursos$/);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solara-demo-cart') ?? '[]'))).toEqual([]);
     expect(errors).toEqual([]);
 });
 
@@ -1047,8 +1056,8 @@ test('accesibilidad: botón junto al modo, ventana con ajustes que se aplican al
 
 test('portada: la banda final sigue el modo de color (no queda verde en negro ni en café) y no promete clases gratis', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.sales-final .sales-btn.is-ghost')).toHaveText('Ver los cursos');
-    await expect(page.locator('.sales-final .sales-btn.is-ghost')).toHaveAttribute('href', '#cursos');
+    await expect(page.locator('.sales-final .sales-btn.is-primary')).toHaveAttribute('href', '#cursos');
+    await expect(page.locator('.sales-final .sales-btn.is-ghost')).toHaveText('Escríbenos');
     for (const [name, color] of [['Negro', 'rgb(0, 80, 68)'], ['Café', 'rgb(0, 80, 68)']]) {
         await page.locator('#theme-toggle').click();
         await page.getByRole('menuitemradio', { name }).click();

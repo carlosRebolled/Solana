@@ -1,16 +1,18 @@
-// Portada: presenta la ruta «Primeros pasos en el campo». Temario, precio y duraciones salen de
-// data.js (cursos reales y duración leída de cada video). La prueba social y la garantía vienen de
+// Portada: presenta los cursos de la ruta «Primeros pasos en el campo». Cada curso se compra por
+// separado (no hay membresías ni paquetes): los botones llevan al catálogo y se muestra el precio
+// «desde» del curso más barato. Temario y duraciones salen de data.js (cursos reales y duración leída de cada video). La prueba social y la garantía vienen de
 // `salesPage` y se marcan como «Dato de ejemplo» mientras `demo` sea true. El catálogo paginado
 // y el blog los dibuja app.js.
 import { findPath, findCourse, salesPage, testimonials } from './data.js';
 import { feedbackForm } from './feedback.js';
 import { openHelp } from './help-chat.js';
-import { isLessonUnlocked } from './entitlements.js';
 import { $, t, tr, esc, courseText, levelText, lessonVideo, videoDuration, formatDuration, price, onLanguage, fillDurations, icons, setupCarousel } from './ui.js';
 
 const path = findPath(salesPage.path);
 const courses = path.courses.map(findCourse);
-const total = courses.reduce((sum, course) => sum + (course.price ?? 0), 0);
+// Precio más bajo de los cursos a la venta (cada curso se paga por separado).
+const prices = courses.map((course) => course.price).filter((value) => Number.isFinite(value) && value > 0);
+const from = prices.length ? Math.min(...prices) : null;
 const lessonCount = courses.reduce((sum, course) => sum + course.lessons.length, 0);
 const durations = Promise.all(courses.map((course) => Promise.all(course.lessons.map((_, index) => videoDuration(lessonVideo(course, index))))));
 const seconds = (list) => list.reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0);
@@ -74,7 +76,7 @@ function renderTotals(times = null) {
     const all = times ? seconds(times.flat()) : null;
     for (const node of document.querySelectorAll('[data-total-duration]')) node.textContent = all ? formatDuration(all) : '—';
     for (const node of document.querySelectorAll('[data-lesson-count]')) node.textContent = lessonCount;
-    for (const node of document.querySelectorAll('[data-price-total]')) node.textContent = price(total);
+    for (const node of document.querySelectorAll('[data-price-from]')) node.textContent = from === null ? '' : `${tr('desde', 'from')} ${price(from)}`;
     $('curriculum-total').textContent = `${courses.length} ${tr('módulos', 'modules')} · ${lessonCount} ${tr('clases', 'lessons')}${all ? ` · ${formatDuration(all)} ${tr('de video', 'of video')}` : ''}`;
 }
 
@@ -97,29 +99,10 @@ function renderStories() {
 // Precio, qué incluye y la garantía.
 function renderPricing() {
     const { guarantee } = salesPage;
-    $('price-compare').textContent = tr(`Es la suma de los tres cursos por separado: ${courses.map((course) => price(course.price)).join(' + ')}.`, `It is the sum of the three courses bought separately: ${courses.map((course) => price(course.price)).join(' + ')}.`);
     $('guarantee').innerHTML = `<span class="sales-guarantee-seal" aria-hidden="true"><strong>${guarantee.days}</strong><small>${tr('días', 'days')}</small></span>
         <span><strong>${tr(`Garantía de ${guarantee.days} días`, `${guarantee.days}-day guarantee`)}</strong><small>${tr('Si no es para ti, te devolvemos el pago.', 'If it is not for you, we refund your payment.')}</small>${demoTag(guarantee.demo)}</span>`;
     $('faq-guarantee').innerHTML = `${tr(`Tienes ${guarantee.days} días para pedir la devolución completa, sin explicar por qué.`, `You have ${guarantee.days} days to ask for a full refund, no questions asked.`)} ${guarantee.demo ? `<span class="sales-tag is-demo">${tr('Condición por confirmar', 'Terms to be confirmed')}</span>` : ''}`;
 }
-
-// Inscripción: agrega los tres cursos al carrito de demostración y lleva a la página de pago.
-function enroll(button) {
-    let cart = [];
-    try { cart = JSON.parse(localStorage.getItem('solara-demo-cart')) ?? []; } catch { cart = []; }
-    const next = [...new Set([...cart, ...courses.map((course) => course.id)])];
-    try { localStorage.setItem('solara-demo-cart', JSON.stringify(next)); } catch {
-        $('enroll-status').textContent = tr('No se pudo guardar el carrito en este navegador.', 'The cart could not be saved in this browser.');
-        return;
-    }
-    button.setAttribute('aria-busy', 'true');
-    $('enroll-status').textContent = tr('Cursos agregados. Te llevamos al pago…', 'Courses added. Taking you to payment…');
-    location.href = './pago.html';
-}
-document.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-enroll]');
-    if (button) enroll(button);
-});
 
 // Preguntas: una sola abierta a la vez para que la lista no se alargue de golpe.
 const faq = $('faq');
@@ -129,21 +112,26 @@ faq.addEventListener('toggle', (event) => {
 }, true);
 $('faq-open-help').addEventListener('click', () => openHelp());
 
-// Video de la clase de muestra en una ventana. Solo se ofrece si esa clase se puede ver sin comprar
-// (vista previa) o si la persona ya compró el curso; si no, queda la imagen sin botón de reproducir.
+// Video de presentación («¿Qué es Solara?»). Es público, no es una clase. Mientras no esté listo
+// (`introVideo` vacío) se ve la foto con «próximamente» y el botón no hace nada.
 const dialog = $('video-dialog');
 const player = $('video-player');
-const previewMatch = String(salesPage.previewVideo ?? '').match(/^\.\/media\/([a-z0-9-]+)-(\d+)\.mp4$/);
-const previewCourse = previewMatch && findCourse(previewMatch[1]);
-const previewOpen = Boolean(previewCourse) && isLessonUnlocked(previewCourse, Number(previewMatch[2]) - 1);
-if (!previewOpen) {
-    $('video-open').disabled = true;
-    $('video-open').classList.add('is-locked');
-    $('video-open').removeAttribute('aria-haspopup');
+const introVideo = String(salesPage.introVideo ?? '');
+const introReady = /^\.\/media\/[a-z]+(?:-[a-z]+)*\.mp4$/.test(introVideo);
+function renderIntro() {
+    const button = $('video-open');
+    button.disabled = !introReady;
+    button.classList.toggle('is-locked', !introReady);
+    button.querySelector('.sales-video-caption').classList.toggle('is-soon', !introReady);
+    if (introReady) button.setAttribute('aria-haspopup', 'dialog'); else button.removeAttribute('aria-haspopup');
+    button.setAttribute('aria-label', introReady ? tr('Ver el video de presentación de Solara', 'Watch the Solara introduction video') : tr('Video de presentación de Solara: próximamente', 'Solara introduction video: coming soon'));
+    $('video-caption-note').textContent = introReady ? tr('Video de presentación', 'Introduction video') : tr('Video de presentación · próximamente', 'Introduction video · coming soon');
 }
+renderIntro();
+onLanguage(renderIntro);
 $('video-open').addEventListener('click', () => {
-    if (!previewOpen) return;
-    if (!player.src) player.src = salesPage.previewVideo;
+    if (!introReady) return;
+    if (!player.src) player.src = introVideo;
     dialog.showModal();
     player.play().catch(() => {});
 });

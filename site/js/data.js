@@ -166,37 +166,6 @@ export const promotion = {
     href: './catalogo.html'
 };
 
-// Planes de Solara. `price: null` se muestra como «Por confirmar». Precios en USD de muestra.
-export const plans = {
-    personas: [
-        {
-            id: 'curso', name: ['Curso individual', 'Single course'], period: ['Pago único de ejemplo', 'Sample one-time price'],
-            seats: ['Para 1 estudiante', 'For 1 student'], price: 39, from: true, highlight: true, cta: ['Elegir un curso', 'Choose a course'], href: './catalogo.html',
-            features: { samples: true, syllabus: true, progress: true, full: true, group: false, guide: false }
-        }
-    ],
-    instituciones: [
-        {
-            id: 'gira', name: ['Programas a medida', 'Custom programs'], period: ['Por proyecto', 'Per project'],
-            seats: ['Escuelas, campamentos, ONG y entidades públicas', 'Schools, camps, NGOs and public bodies'], price: null, cta: ['Ver soluciones', 'View solutions'], href: './programas.html',
-            features: { samples: true, syllabus: true, progress: true, full: true, group: true, guide: true }
-        },
-        {
-            id: 'grupo', name: ['Capacitación institucional', 'Institutional training'], period: ['Por participante', 'Per participant'],
-            seats: ['De 5 a 40 estudiantes', '5 to 40 students'], price: null, group: { min: 5, max: 40, step: 1, start: 10 }, highlight: true,
-            cta: ['Consultar disponibilidad', 'Ask about availability'], href: './#escribenos',
-            features: { samples: true, syllabus: true, progress: true, full: true, group: true, guide: false }
-        }
-    ],
-    features: [
-        ['syllabus', ['Temario completo de cada curso', 'Full syllabus for each course']],
-        ['progress', ['Progreso guardado en este navegador', 'Progress saved in this browser']],
-        ['full', ['Todas las lecciones del curso', 'Every lesson in the course']],
-        ['group', ['Seguimiento por grupo', 'Group follow-up']],
-        ['guide', ['Acompañamiento de guías en el campo', 'Guides in the field']]
-    ]
-};
-
 // Cuenta de DEMOSTRACIÓN para mostrar el panel de un cliente que ya compró cursos.
 // No es una persona real y los pagos no ocurrieron: se muestran con la etiqueta «Demostración».
 // El progreso de las lecciones sí es el real de este navegador (clave `solara-demo-progress`).
@@ -236,7 +205,8 @@ export const discountCodes = [
 // cámbialos por los reales (alumnos, calificación y garantía) y pon `demo: false`.
 export const salesPage = {
     path: 'observador-de-campo',
-    previewVideo: './media/campo-1.mp4',
+    // Video de presentación «¿Qué es Solara?» (público). Vacío = todavía no está: se ve «próximamente».
+    introVideo: '',
     students: { value: 2000, demo: true },
     rating: { value: 4.8, reviews: 120, demo: true },
     guarantee: { days: 14, demo: true }

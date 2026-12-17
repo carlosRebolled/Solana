@@ -49,25 +49,26 @@
         <section class="sales-hero" aria-labelledby="hero-title">
             <div class="sales-wrap sales-grid">
                 <div class="sales-hero-copy">
-                    <p class="sales-eyebrow" data-en="Video path · 3 courses · Spanish">Ruta en video · 3 cursos · En español</p>
+                    <p class="sales-eyebrow" data-en="Video courses · Spanish">Cursos en video · En español</p>
                     <h1 id="hero-title" data-en="Turn every outing into real learning">Convierte cada salida en aprendizaje real</h1>
                     <p class="sales-sub" data-en="Learn to prepare a field outing, observe biodiversity and read the landscape, with a field notebook your group can review in class. At your own pace, from your phone or computer.">Aprende a preparar una salida de campo, observar la biodiversidad y leer el paisaje, con un cuaderno de campo que tu grupo pueda revisar en clase. A tu ritmo, desde el celular o la computadora.</p>
                     <div class="sales-cta-row">
-                        <a class="sales-btn is-primary" id="hero-cta" href="#precio" data-enroll-scroll><span data-en="Enroll now">Inscribirme ahora</span> <span class="sales-price-inline" data-price-total></span></a>
+                        <a class="sales-btn is-primary" id="hero-cta" href="#cursos"><span data-en="Choose a course">Elegir un curso</span> <span class="sales-price-inline" data-price-from></span></a>
                         <div class="sales-proof" id="hero-proof"></div>
                     </div>
-                    <ul class="sales-facts" aria-label="Datos de la ruta" data-en-label="Path facts">
+                    <ul class="sales-facts" aria-label="Datos de los cursos" data-en-label="Course facts">
                         <li><strong data-lesson-count>6</strong> <span data-en="video lessons">clases en video</span></li>
                         <li><strong data-total-duration>—</strong> <span data-en="of video">de video</span></li>
                         <li><strong data-en="Certificate">Certificado</strong> <span data-en="of completion">de finalización</span></li>
                     </ul>
                 </div>
                 <div class="sales-hero-media">
-                    <!-- Imagen: sendero de tierra entre árboles altos en un bosque templado, luz suave de la mañana entre los troncos. -->
-                    <button class="sales-video" id="video-open" type="button" aria-haspopup="dialog" aria-label="Ver la clase de muestra «Antes de salir» (video)" data-en-label="Watch the sample lesson “Before you go” (video)">
+                    <!-- Video de presentación: «¿Qué es Solara?», en resumen. Mientras no exista se ve la foto con
+                         «Próximamente»; cuando esté listo se indica en el panel → Ajustes → Portada. -->
+                    <button class="sales-video is-locked" id="video-open" type="button" disabled aria-label="Video de presentación de Solara: próximamente" data-en-label="Solara introduction video: coming soon">
                         <img src="./media/field.jpg" alt="" width="1600" height="1067" fetchpriority="high">
                         <span class="sales-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
-                        <span class="sales-video-caption"><strong data-en="Sample lesson">Clase de muestra</strong><span data-en="Before you go · field guide">Antes de salir · guía de campo</span><span class="sales-video-time" data-duration-src="./media/campo-1.mp4">—</span></span>
+                        <span class="sales-video-caption is-soon"><strong data-en="What is Solara?">¿Qué es Solara?</strong><span id="video-caption-note" data-en="Introduction video · coming soon">Video de presentación · próximamente</span></span>
                     </button>
                 </div>
             </div>
@@ -79,7 +80,7 @@
                 <div class="sales-section-head">
                     <p class="sales-eyebrow" data-en="Curriculum">Temario</p>
                     <h2 id="curriculum-title" data-en="Three modules, from preparation to the trail">Tres módulos, de la preparación al sendero</h2>
-                    <p class="sales-lead" data-en="Each module is a short course with its own lessons. The durations are read from the real videos.">Cada módulo es un curso corto con sus propias clases. Las duraciones se leen de los videos reales.</p>
+                    <p class="sales-lead" data-en="Each module is a short course with its own lessons and is bought separately. The durations are read from the real videos.">Cada módulo es un curso corto con sus propias clases y se compra por separado. Las duraciones se leen de los videos reales.</p>
                     <p class="sales-total" id="curriculum-total"></p>
                     <button class="sales-btn is-ghost is-small" id="curriculum-toggle" type="button" aria-controls="curriculum">Abrir todos</button>
                 </div>
@@ -190,7 +191,7 @@
             </div>
         </section>
 
-        <!-- Dos cuadros: para estudiantes (la ruta con su precio) y para consejeros que recomiendan -->
+        <!-- Dos cuadros: para estudiantes (cada curso se paga por separado) y para consejeros que recomiendan -->
         <section class="sales-section is-band" id="precio" aria-labelledby="pricing-title">
             <div class="sales-wrap">
                 <div class="sales-section-head is-wide">
@@ -202,12 +203,11 @@
                         <span class="offer-icon" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><path d="M40 24l-5 11-11 5 5-11z"/><path d="M32 6v6M32 52v6M6 32h6M52 32h6"/></svg></span>
                         <h3 id="offer-students" data-en="For students">Para estudiantes</h3>
                         <span class="offer-dash" aria-hidden="true"></span>
-                        <p data-en="The three courses of the “First steps in the field” path in a single payment, with your progress, notes and certificate in your campus.">Los tres cursos de la ruta «Primeros pasos en el campo» en un solo pago, con tu avance, tus notas y tu certificado en tu campus.</p>
-                        <p class="offer-price"><strong data-price-total>—</strong> <span data-en="single payment">pago único</span></p>
-                        <p class="offer-note" id="price-compare"></p>
+                        <p data-en="Each course is paid separately. When you pay for a course, only its lessons unlock, with your progress, notes and certificate in your campus. There are no memberships.">Cada curso se paga por separado. Al pagar un curso se desbloquean solo sus clases, con tu avance, tus notas y tu certificado en tu campus. No hay membresías.</p>
+                        <p class="offer-price"><strong data-price-from>—</strong> <span data-en="per course">por curso</span></p>
                         <div class="offer-guarantee" id="guarantee"></div>
                         <div class="offer-actions">
-                            <button class="sales-btn is-primary" type="button" id="enroll" data-enroll data-en="Enroll and go to payment">Inscribirme e ir al pago</button>
+                            <a class="sales-btn is-primary" id="choose-course" href="#cursos" data-en="Choose a course">Elegir un curso</a>
                         </div>
                     </article>
                     <article class="offer-box" aria-labelledby="offer-counselors">
@@ -226,7 +226,6 @@
                         </div>
                     </article>
                 </div>
-                <p class="sales-status" id="enroll-status" role="status"></p>
                 <p class="sales-fine" data-en="Demo checkout: PayPal is in preview and no payment is collected.">Pago de demostración: PayPal está en vista previa y no se cobra nada.</p>
             </div>
         </section>
@@ -262,7 +261,7 @@
                     <details><summary data-en="Does it work if I lead groups of children or teenagers?">¿Sirve si trabajo con grupos de niños o adolescentes?</summary><p data-en="That is what it was written for: teachers, guides and camp staff who take groups out. The notebook format works for any age.">Para eso está pensada: docentes, guías y personal de campamentos que salen con grupos. El formato del cuaderno sirve para cualquier edad.</p></details>
                     <details><summary data-en="What if it is not what I expected?">¿Y si no es lo que esperaba?</summary><p id="faq-guarantee"></p></details>
                     <details><summary data-en="Is the certificate official?">¿El certificado es oficial?</summary><p data-en="It is a certificate of completion from Solara Field School. It is not an official professional accreditation.">Es un certificado de finalización de Solara Field School. No es una acreditación profesional oficial.</p></details>
-                    <details><summary data-en="How do I pay?">¿Cómo pago?</summary><p data-en="With PayPal or card through PayPal. Right now checkout is in preview: you can go through the steps, but no payment is collected.">Con PayPal o con tarjeta a través de PayPal. Por ahora el pago está en vista previa: puedes recorrer los pasos, pero no se cobra nada.</p></details>
+                    <details><summary data-en="How do I pay?">¿Cómo pago?</summary><p data-en="You pay for each course separately, with PayPal or card through PayPal. Each payment unlocks only the course you bought; there are no memberships or subscriptions. Right now checkout is in preview: you can go through the steps, but no payment is collected.">Pagas cada curso por separado, con PayPal o con tarjeta a través de PayPal. Cada pago desbloquea solo el curso que compraste: no hay membresías ni suscripciones. Por ahora el pago está en vista previa: puedes recorrer los pasos, pero no se cobra nada.</p></details>
                     <details><summary data-en="What language are the lessons in?">¿En qué idioma están las clases?</summary><p data-en="The videos are in Spanish. The lesson texts and the campus are available in Spanish and English.">Los videos están en español. Los textos de las clases y el campus están en español y en inglés.</p></details>
                 </div>
             </div>
@@ -284,11 +283,11 @@
             <div class="sales-wrap sales-final-row">
                 <div>
                     <h2 id="final-title" data-en="Your next outing can be different">Tu próxima salida puede ser distinta</h2>
-                    <p data-en="Three courses, one field notebook and your progress saved in your campus.">Tres cursos, un cuaderno de campo y tu avance guardado en tu campus.</p>
+                    <p data-en="Choose a course, pay only for that one and keep your progress in your campus.">Elige un curso, paga solo ese y guarda tu avance en tu campus.</p>
                 </div>
                 <div class="sales-final-actions">
-                    <button class="sales-btn is-primary" type="button" data-enroll><span data-en="Enroll now">Inscribirme ahora</span> <span class="sales-price-inline" data-price-total></span></button>
-                    <a class="sales-btn is-ghost" href="#cursos" data-en="See the courses">Ver los cursos</a>
+                    <a class="sales-btn is-primary" href="#cursos"><span data-en="Choose a course">Elegir un curso</span> <span class="sales-price-inline" data-price-from></span></a>
+                    <a class="sales-btn is-ghost" href="#escribenos" data-en="Write to us">Escríbenos</a>
                 </div>
             </div>
         </section>
@@ -297,8 +296,8 @@
     <!-- CTA fijo: aparece al pasar el hero y se esconde en el precio y en la banda final. -->
     <div class="sales-sticky" id="sales-sticky" aria-hidden="true">
         <div class="sales-wrap sales-sticky-row">
-            <div class="sales-sticky-info"><strong data-en="First steps in the field">Primeros pasos en el campo</strong><span><span data-price-total></span> · <span data-lesson-count>6</span> <span data-en="lessons">clases</span></span></div>
-            <a class="sales-btn is-primary is-small" href="#precio" data-enroll-scroll tabindex="-1" data-en="Enroll">Inscribirme</a>
+            <div class="sales-sticky-info"><strong data-en="Solara courses">Cursos de Solara</strong><span><span data-price-from></span> · <span data-en="pay per course">pago por curso</span></span></div>
+            <a class="sales-btn is-primary is-small" href="#cursos" tabindex="-1" data-en="Choose a course">Elegir un curso</a>
         </div>
     </div>
 
@@ -307,7 +306,7 @@
     </footer>
 
     <dialog class="sales-video-dialog" id="video-dialog" aria-labelledby="video-dialog-title">
-        <div class="sales-video-dialog-head"><h2 id="video-dialog-title" data-en="Sample lesson · Before you go">Clase de muestra · Antes de salir</h2><button class="sales-icon-btn" id="video-close" type="button" aria-label="Cerrar" data-en-label="Close">✕</button></div>
+        <div class="sales-video-dialog-head"><h2 id="video-dialog-title" data-en="What is Solara?">¿Qué es Solara?</h2><button class="sales-icon-btn" id="video-close" type="button" aria-label="Cerrar" data-en-label="Close">✕</button></div>
         <video id="video-player" controls playsinline preload="none" poster="./media/field.jpg"></video>
     </dialog>
 

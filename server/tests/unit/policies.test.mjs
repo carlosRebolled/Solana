@@ -107,3 +107,15 @@ test('videos: sin pago se rechazan; el pagado no se queda en la caché del naveg
     assert.equal(paid.status, 200);
     assert.equal(paid.headers.get('Cache-Control'), 'private, no-cache');
 });
+
+test('video de presentación: es público, pero un nombre de clase sigue pidiendo pago', async () => {
+    const { serveMedia } = await import('../../src/controllers/MediaController.js');
+    const env = createEnv({ ASSETS: { fetch: async () => new Response('video', { headers: { 'Content-Type': 'video/mp4' } }) } });
+    await seed(env, { schools: [{ id: 'campo', topic: 'campo' }], courses: [{ id: 'campo', topic: 'campo' }], lessons: [{ id: 'l1', course: 'campo', position: 1, video_key: 'static:campo-1.mp4' }] });
+    const get = (path) => serveMedia(new Request(`http://localhost${path}`), env, new URL(`http://localhost${path}`));
+    const intro = await get('/media/presentacion-solara.mp4');
+    assert.equal(intro.status, 200, 'sin iniciar sesión');
+    assert.equal(intro.headers.get('Cache-Control'), 'public, max-age=3600');
+    assert.equal((await get('/media/campo-1.mp4')).status, 401, 'la clase sigue bloqueada');
+    assert.equal((await get('/media/videos%2Fcampo%2Fl1.mp4')).status, 404, 'no se puede pedir un video subido desde el panel por su ruta en R2');
+});

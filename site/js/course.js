@@ -230,7 +230,7 @@ function renderBuyCard() {
     const { title } = courseText(course);
     $('buy-card').dataset.forSale = String(forSale());
     $('buy-price').textContent = price(course.price);
-    $('buy-price-note').textContent = forSale() ? tr('pago único · acceso a todas las clases', 'one-time payment · access to every lesson') : tr('próximamente · se podrá comprar cuando se publiquen las clases', 'coming soon · you can buy it once the lessons are published');
+    $('buy-price-note').textContent = forSale() ? tr('pago por curso · desbloquea sus clases', 'pay per course · unlocks its lessons') : tr('próximamente · se podrá comprar cuando se publiquen las clases', 'coming soon · you can buy it once the lessons are published');
     $('buy-now').textContent = forSale() ? tr('Comprar ahora', 'Buy now') : tr('Avísame cuando esté disponible', 'Notify me when available');
     const lessons = course.lessons.length;
     $('buy-includes').innerHTML = [

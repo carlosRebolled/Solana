@@ -103,8 +103,9 @@
 .sales-video:hover .sales-play { transform: scale(1.08); background: var(--s-accent-hover); }
 .sales-video:active .sales-play { transform: scale(.96); background: var(--s-accent-press); }
 .sales-video-caption { position: absolute; left: 24px; bottom: 24px; z-index: 1; display: grid; gap: 2px; justify-items: start; padding: 12px 16px; border-radius: 12px; background: rgb(38 51 47 / .88); color: #F3F5ED; text-align: left; font-size: .9rem; }
-.sales-video.is-locked { cursor: default; }
-.sales-video.is-locked .sales-play, .sales-video.is-locked .sales-video-caption { display: none; }
+.sales-video.is-locked, .sales-video:disabled { cursor: default; opacity: 1; }
+.sales-video.is-locked .sales-play { display: none; }
+/* Video de presentación todavía sin hacer: se ve la foto con la etiqueta «próximamente», sin botón de reproducir. */
 .sales-video.is-locked:hover img { transform: none; }
 .sales-video-caption span { color: color-mix(in srgb, #F3F5ED 80%, transparent); }
 .sales-video-time { font-variant-numeric: tabular-nums; }

@@ -3,6 +3,8 @@ import { badRequest } from '../lib/http.js';
 import { text, optionalText, email, oneOf, integer, bool } from '../lib/validate.js';
 import { FEEDBACK_KINDS, FEEDBACK_STATUSES } from '../models/Feedback.js';
 
+// Video público de la portada: solo letras y guiones (las clases de pago llevan número).
+export const INTRO_VIDEO = /^\.\/media\/[a-z]+(?:-[a-z]+)*\.mp4$/;
 export const PAGE_SIZE = 50;
 
 export function pageRequest(url) {
@@ -71,11 +73,13 @@ export const settingRequests = {
         hours: value?.hours && (value.hours[0] || value.hours[1]) ? pair(value.hours, 'hours', 120) : null
     }),
     salesPage: (value) => {
-        const video = String(value?.previewVideo ?? '');
-        if (!/^\.\/media\/[a-z0-9-]+-\d+\.mp4$/.test(video)) throw badRequest('El video de la portada debe ser una clase, por ejemplo ./media/campo-1.mp4.', { field: 'previewVideo' });
+        // Video de presentación (público): vacío o ./media/<nombre>.mp4 con solo letras y guiones, para que
+        // nunca coincida con una clase de pago (<curso>-<número>.mp4).
+        const video = String(value?.introVideo ?? '').trim();
+        if (video && !INTRO_VIDEO.test(video)) throw badRequest('El video de presentación debe ser ./media/ y un nombre con solo letras y guiones, por ejemplo ./media/presentacion-solara.mp4. Déjalo vacío si todavía no está.', { field: 'introVideo' });
         return {
             path: String(value?.path ?? ''),
-            previewVideo: video,
+            introVideo: video,
             students: { value: integer(value?.students?.value ?? 0, { field: 'students', min: 0, max: 10000000 }), demo: bool(value?.students?.demo) },
             rating: {
                 value: Math.min(5, Math.max(0, Math.round(Number(value?.rating?.value ?? 0) * 10) / 10 || 0)),

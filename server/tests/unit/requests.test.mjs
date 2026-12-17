@@ -93,10 +93,14 @@ test('personas: lo que no llega conserva su valor y el rol debe existir', () => 
     rejects(() => grantEnrollmentRequest({ course: 'campo', source: 'purchase' }), /source/);
 });
 
-test('ajustes: portada con video de clase, cifras acotadas y correo válido', () => {
-    const salesPage = settingRequests.salesPage({ path: 'ruta', previewVideo: './media/campo-1.mp4', rating: { value: 9 }, guarantee: { days: 14 } });
+test('ajustes: portada con video de presentación público (nunca una clase), cifras acotadas y correo válido', () => {
+    const salesPage = settingRequests.salesPage({ path: 'ruta', rating: { value: 9 }, guarantee: { days: 14 } });
     assert.equal(salesPage.rating.value, 5);
-    rejects(() => settingRequests.salesPage({ previewVideo: 'https://otro.sitio/v.mp4' }), /video de la portada/);
+    assert.equal(salesPage.introVideo, '', 'sin video todavía: la portada dice «próximamente»');
+    assert.equal(settingRequests.salesPage({ introVideo: ' ./media/presentacion-solara.mp4 ' }).introVideo, './media/presentacion-solara.mp4');
+    for (const video of ['./media/campo-1.mp4', 'https://otro.sitio/v.mp4', './media/a/b.mp4', './media/Intro.mp4']) {
+        rejects(() => settingRequests.salesPage({ introVideo: video }), /video de presentación/);
+    }
     rejects(() => settingRequests.access({ freePreviewLessons: 51 }), /entre 0 y 50/);
     rejects(() => settingRequests.contactInfo({ email: 'no-es-correo' }), /correo/);
     assert.equal(settingRequests.discountContactEmail(''), '');

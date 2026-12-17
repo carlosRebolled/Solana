@@ -7,6 +7,8 @@ import { lessonAccess } from '../policies/LessonPolicy.js';
 
 const IMAGE = /^[a-z0-9]+(?:-[a-z0-9]+)*\.(?:jpg|jpeg|png|webp|svg)$/;
 const VIDEO = /^([a-z0-9]+(?:-[a-z0-9]+)*)-(\d{1,3})\.mp4$/;
+// Video público de la portada («¿Qué es Solara?»): solo letras y guiones, así nunca es una clase.
+const PUBLIC_VIDEO = /^[a-z]+(?:-[a-z]+)*\.mp4$/;
 const DENIED = { login: 'Inicia sesión para ver esta clase.', payment: 'Compra el curso para ver esta clase.' };
 
 const error = (status, code, message) => json({ error: { code, message } }, { status });
@@ -33,6 +35,9 @@ export async function serveMedia(request, env, url) {
     if (!['GET', 'HEAD'].includes(request.method)) return error(405, 'method_not_allowed', 'Método no permitido.');
     let name;
     try { name = decodeURIComponent(url.pathname.slice('/media/'.length)); } catch { return error(404, 'not_found', 'No encontrado.'); }
+    if (PUBLIC_VIDEO.test(name)) {
+        return (await fromBucket(env, request, `videos/${name}`, 'public, max-age=3600')) ?? fromAssets(env, request, `/media/${name}`, 'public, max-age=3600');
+    }
     if (name.endsWith('.mp4')) {
         const video = name.match(VIDEO);
         return video ? serveVideo(request, env, video[1], Number(video[2])) : error(404, 'not_found', 'No encontrado.');
