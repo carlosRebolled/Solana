@@ -204,6 +204,9 @@ html:root[data-theme="black"] .help-close { border-color: color-mix(in srgb, #F3
 html:root[data-theme="black"] .help-close:hover { background: color-mix(in srgb, #F3F5ED 10%, #111111); }
 html:root[data-theme="black"] .help-panel { background: #1A1A1A; border-color: color-mix(in srgb, #F3F5ED 18%, #1A1A1A); }
 html:root[data-theme="black"] .sales-page {
+    /* Texto de los botones lima en gris oscuro, no en verde. */
+    --s-ink: #1A1A1A;
+    --s-accent-press: color-mix(in srgb, #D9EE92 84%, #1A1A1A);
     --s-bg: #1A1A1A;
     --s-surface: color-mix(in srgb, #F3F5ED 6%, #1A1A1A);
     --s-surface-2: color-mix(in srgb, #F3F5ED 11%, #1A1A1A);
@@ -211,14 +214,19 @@ html:root[data-theme="black"] .sales-page {
     --s-muted: color-mix(in srgb, #F3F5ED 74%, #1A1A1A);
 }
 html:root[data-theme="black"] .sales-page .sales-top { background: #1A1A1A; }
+/* La banda final no queda en verde: usa el gris del modo negro (y el café en el modo café). */
+html:root:is([data-theme="black"], [data-theme="brown"]) .sales-final { background: var(--s-surface); }
+html:root:is([data-theme="black"], [data-theme="brown"]) .sales-final p { color: var(--s-muted); }
+html:root:is([data-theme="black"], [data-theme="brown"]) .sales-final .sales-btn.is-ghost { border-color: color-mix(in srgb, var(--s-text) 55%, transparent); }
 html:root[data-theme="black"] .player-page {
+    --p-ink: #1A1A1A;
     --p-bg: #1A1A1A;
     --p-panel: #111111;
     --p-line: color-mix(in srgb, #F3F5ED 16%, #1A1A1A);
     --p-muted: color-mix(in srgb, #F3F5ED 74%, #1A1A1A);
 }
 html:root[data-theme="black"] dialog.a11y-dialog {
-    --a11y-bg: #111111; --a11y-muted: color-mix(in srgb, #F3F5ED 78%, #111111); --a11y-line: color-mix(in srgb, #F3F5ED 22%, #111111);
+    --a11y-accent-ink: #1A1A1A; --a11y-bg: #111111; --a11y-muted: color-mix(in srgb, #F3F5ED 78%, #111111); --a11y-line: color-mix(in srgb, #F3F5ED 22%, #111111);
 }
 
 /* Modo café (theme.js): el café oscuro (#2A2121) domina el fondo, el encabezado y las franjas; el café

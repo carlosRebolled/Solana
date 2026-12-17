@@ -83,7 +83,7 @@
 .sales-proof { display: flex; align-items: center; gap: 16px; }
 .sales-avatars { display: flex; }
 .sales-avatars span { display: grid; place-items: center; width: 40px; height: 40px; margin-left: -10px; border: 2px solid var(--s-bg); border-radius: 50%; background: var(--s-surface-2); color: var(--s-text); font-size: .72rem; font-weight: 800; }
-.sales-avatars span:first-child { margin-left: 0; background: #005044; }
+.sales-avatars span:first-child { margin-left: 0; background: var(--s-surface-2); }
 .sales-avatars span:nth-child(3) { background: #896A4B; }
 .sales-proof-text { display: grid; gap: 2px; justify-items: start; font-size: .9rem; }
 .sales-proof-text strong { font-size: 1rem; }
@@ -106,7 +106,7 @@
 .sales-video.is-locked { cursor: default; }
 .sales-video.is-locked .sales-play, .sales-video.is-locked .sales-video-caption { display: none; }
 .sales-video.is-locked:hover img { transform: none; }
-.sales-video-caption span { color: color-mix(in srgb, #F3F5ED 78%, #005044); }
+.sales-video-caption span { color: color-mix(in srgb, #F3F5ED 80%, transparent); }
 .sales-video-time { font-variant-numeric: tabular-nums; }
 
 /* Secciones */
@@ -292,7 +292,7 @@ a.sales-social:active { background: var(--s-surface-2); }
 .sales-filters input, .sales-filters select { min-height: 48px; padding: 0 16px; border: 1px solid var(--s-line); border-radius: 12px; background: var(--s-surface); color: var(--s-text); font: 600 1rem var(--font-body); }
 .sales-filters input::placeholder { color: var(--s-muted); }
 .sales-filters input:hover, .sales-filters select:hover { border-color: var(--s-muted); }
-.sales-filters input:focus, .sales-filters select:focus { border-color: var(--s-accent); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, #D9EE92 30%, transparent); }
+.sales-filters input:focus, .sales-filters select:focus { border-color: var(--s-accent); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--s-accent) 30%, transparent); }
 .sales-filters .sales-btn { min-height: 48px; }
 .sales-filters .sales-btn:disabled { opacity: .45; cursor: default; }
 .sales-results { margin: 0 0 24px; color: var(--s-muted); }
@@ -332,7 +332,7 @@ a.sales-social:active { background: var(--s-surface-2); }
 .faq-facts li { display: flex; gap: 16px; align-items: flex-start; padding: 16px; border: 1px solid var(--s-line); border-radius: 16px; }
 .faq-facts strong { display: block; font-weight: 700; }
 .faq-facts small { color: var(--s-muted); font-size: .9rem; }
-.faq-fact-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, #D9EE92 16%, #005044); color: var(--s-accent); font-weight: 800; }
+.faq-fact-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, var(--s-accent) 16%, var(--s-bg)); color: var(--s-accent); font-weight: 800; }
 .faq-help { margin-top: 24px; overflow: hidden; border: 1px solid color-mix(in srgb, #D9EE92 45%, var(--s-line)); border-radius: 24px; background: var(--s-surface); }
 .faq-help img { display: block; width: 100%; height: 168px; object-fit: cover; }
 .faq-help-body { padding: 24px; }

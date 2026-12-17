@@ -147,7 +147,7 @@ video { display: block; width: 100%; aspect-ratio: 16/9; background: var(--ink);
 
 .top { background:var(--forest); color:var(--paper); }
 .top .brand-mark { background:var(--lime); color:var(--ink); }
-.top .nav-actions .outline, .top .nav-actions select { color:var(--paper); background:transparent; border-color:color-mix(in srgb, #F3F5ED 45%, #005044); }
+.top .nav-actions .outline, .top .nav-actions select { color:var(--paper); background:transparent; border-color:color-mix(in srgb, currentColor 45%, transparent); }
 .top .nav-actions select option { color:var(--ink); background:var(--paper); }
 .top :focus-visible { outline-color:var(--lime); }
 .top #cart-count { background:var(--lime); color:var(--ink); }
@@ -282,7 +282,7 @@ video { display: block; width: 100%; aspect-ratio: 16/9; background: var(--ink);
 .help-panel { width:min(23rem, calc(100vw - 2rem)); max-height:calc(100dvh - 6rem); overflow:auto; background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:1rem; box-shadow:0 12px 32px rgb(38 51 47 / .12); }
 .help-header { display:flex; align-items:center; justify-content:space-between; gap:.6rem; padding:.85rem 1rem; background:var(--forest); color:var(--paper); }
 .help-header h2 { font:750 1.08rem/1.25 system-ui,sans-serif; letter-spacing:normal; }
-.help-close { padding:.4rem .55rem; border:1px solid color-mix(in srgb, #F3F5ED 45%, #005044); border-radius:.4rem; color:inherit; background:transparent; }
+.help-close { padding:.4rem .55rem; border:1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius:.4rem; color:inherit; background:transparent; }
 .help-body { padding:1rem; }
 .help-intro, .help-answer p { margin:0 0 .65rem; }
 .help-questions { display:grid; gap:.4rem; }

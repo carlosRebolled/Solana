@@ -1042,3 +1042,43 @@ test('accesibilidad: botón junto al modo, ventana con ajustes que se aplican al
     await expect(html).not.toHaveAttribute('data-a11y-otra');
     expect(errors).toEqual([]);
 });
+
+test('portada: la banda final sigue el modo de color (no queda verde en negro ni en café) y no promete clases gratis', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.sales-final .sales-btn.is-ghost')).toHaveText('Ver los cursos');
+    await expect(page.locator('.sales-final .sales-btn.is-ghost')).toHaveAttribute('href', '#cursos');
+    for (const [name, color] of [['Negro', 'rgb(0, 80, 68)'], ['Café', 'rgb(0, 80, 68)']]) {
+        await page.locator('#theme-toggle').click();
+        await page.getByRole('menuitemradio', { name }).click();
+        const band = await page.locator('.sales-final').evaluate((element) => getComputedStyle(element).backgroundColor);
+        expect(band, name).not.toBe(color);
+    }
+    expect(await page.locator('.sales-final').evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(59, 47, 47)');
+});
+
+test('modos negro y café: ninguna página deja restos del verde del modo oscuro', async ({ page }) => {
+    // Busca fondos, bordes y textos verdosos (el verde bosque y sus mezclas).
+    const greenish = () => page.evaluate(() => {
+        const found = [];
+        const toRgb = (value) => [...value.matchAll(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/g)].map(([, r, g, b, a]) => [+r, +g, +b, a === undefined ? 1 : +a])
+            .concat([...value.matchAll(/color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/g)].map(([, r, g, b]) => [r * 255, g * 255, b * 255, 1]));
+        for (const element of document.querySelectorAll('body *')) {
+            const style = getComputedStyle(element);
+            if (style.display === 'none' || style.visibility === 'hidden') continue;
+            for (const [r, g, b, a] of toRgb(`${style.backgroundColor} ${style.borderTopColor} ${style.color}`)) {
+                if (a > 0.3 && g > r + 30 && g > b + 5 && g < 200) found.push(`${element.tagName}.${element.className}`);
+            }
+        }
+        return [...new Set(found)];
+    });
+    await page.goto('/');
+    for (const theme of ['Negro', 'Café']) {
+        await page.goto('/');
+        await page.locator('#theme-toggle').click();
+        await page.getByRole('menuitemradio', { name: theme }).click();
+        for (const route of ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/pago.html', '/login.html', '/clase.html?curso=campo&clase=1']) {
+            await page.goto(route);
+            expect(await greenish(), `${theme} ${route}`).toEqual([]);
+        }
+    }
+});
