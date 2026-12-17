@@ -775,6 +775,8 @@ test('acceso por pago: las clases están bloqueadas hasta pagar y se desbloquean
     await expect(page).toHaveURL(/campus.html/);
     await page.goto('/clase.html?curso=sendero&clase=2');
     await expect(page.locator('#center')).toContainText('Esta clase está bloqueada');
+    await expect(page.locator('#center')).not.toContainText('gratis');
+    await expect(page.locator('#lesson-complete')).toBeHidden();
     await expect(page.locator('#outline a[data-locked="true"]')).toHaveCount(2);
     await expect(page.locator('#video')).not.toHaveAttribute('src', /mp4/);
     // Pagar: el botón lleva al pago con el curso en el carrito.

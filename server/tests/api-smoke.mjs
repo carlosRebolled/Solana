@@ -106,6 +106,14 @@ await step('video: sin pago todas las clases están bloqueadas', async () => {
     assert.equal((await fetch(`${base}/media/campo-1.mp4`, { method: 'HEAD' })).status, 401);
     assert.equal((await anon.call('GET', '/media/CAMPO-1.MP4')).status, 404);
     assert.equal((await anon.call('GET', '/media/%E0%A4%A.mp4')).status, 404, 'un «%» mal escrito no rompe el servidor');
+    // Ninguna otra forma de escribir la dirección entrega el video sin pasar por la revisión.
+    for (const path of ['/media/campo-1.mp4/', '/media//campo-1.mp4', '/Media/campo-1.mp4', '/%6Dedia/campo-1.mp4', '/media%2Fcampo-1.mp4',
+        '/media/campo-1%2Emp4', '/media/campo%2D1.mp4', '/media/campo-1.mp4%00', '/media/campo-1.mp4%3F.js', '/media/campo-1.mp4%23.css',
+        '/media/campo-1.mp4.js', '/media/campo-1', '/site/media/campo-1.mp4', '/media/campo-1.mp4?download=1']) {
+        const response = await fetch(`${base}${path}`, { headers: { Range: 'bytes=0-99' } });
+        assert.ok([401, 404].includes(response.status), `${path} → ${response.status}`);
+        assert.ok(!(response.headers.get('content-type') ?? '').startsWith('video/'), `${path} entregó video`);
+    }
     const locked = await anon.call('GET', '/media/campo-2.mp4');
     assert.equal(locked.status, 401);
     const lockedStudent = await student.call('GET', '/media/campo-2.mp4');
