@@ -1,7 +1,7 @@
 // Cursos y sus clases desde el panel.
 import { json, readJson } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
-import { authorize } from '../../policies/StaffPolicy.js';
+import { authorize, abilities } from '../../policies/StaffPolicy.js';
 import { Course } from '../../models/Course.js';
 import { Lesson } from '../../models/Lesson.js';
 import * as catalog from '../../services/CourseService.js';
@@ -23,6 +23,8 @@ export async function store(request, env) {
     const body = await readJson(request);
     const id = identifier(body);
     const data = await courseRequest(env.DB, body);
+    // El colaborador crea el curso sin precio (no se vende) hasta que el administrador lo ponga.
+    if (!abilities.pricing(user)) Object.assign(data, { price_cents: null, early_price_cents: null });
     await catalog.createCourse(env, id, data);
     await audit(env, request, user, 'course.create', id, { title: data.title_es, status: data.status });
     return json({ id }, { status: 201 });
@@ -31,6 +33,12 @@ export async function store(request, env) {
 export async function update(request, env, { id }) {
     const user = await authorize(env, request, 'catalog');
     const data = await courseRequest(env.DB, await readJson(request));
+    // El colaborador no cambia los precios (regular ni Early Bird): se conservan los que tenía.
+    if (!abilities.pricing(user)) {
+        const before = await Course.find(env.DB, id);
+        data.price_cents = before?.price_cents ?? null;
+        data.early_price_cents = data.presale ? before?.early_price_cents ?? null : null;
+    }
     const changed = await catalog.updateCourse(env, id, data);
     await audit(env, request, user, 'course.update', id, changed);
     return json({ ok: true });
@@ -48,6 +56,7 @@ export async function destroy(request, env, { id }) {
 export async function storeLesson(request, env, { id }) {
     const user = await authorize(env, request, 'catalog');
     const data = lessonRequest(await readJson(request));
+    if (!abilities.pricing(user)) data.is_preview = 0;
     const lesson = await catalog.createLesson(env, id, data);
     await audit(env, request, user, 'lesson.create', id, { lesson: lesson.id, title: data.title_es });
     return json(lesson, { status: 201 });
@@ -56,6 +65,8 @@ export async function storeLesson(request, env, { id }) {
 export async function updateLesson(request, env, { id }) {
     const user = await authorize(env, request, 'catalog');
     const data = lessonRequest(await readJson(request));
+    // El colaborador no puede volver gratis una clase: se conserva lo que tenía.
+    if (!abilities.pricing(user)) data.is_preview = (await Lesson.find(env.DB, id))?.is_preview ?? 0;
     await catalog.updateLesson(env, id, data);
     await audit(env, request, user, 'lesson.update', id, { title: data.title_es });
     return json({ ok: true });

@@ -7,7 +7,7 @@ Un Worker de Cloudflare que entrega el sitio de `site/` y agrega lo que un sitio
 - **Videos protegidos**: `/media/<curso>-<n>.mp4` se entrega solo a quien tiene acceso a esa clase.
 - **Progreso del campus**: queda guardado en la cuenta y se ve en cualquier dispositivo.
 - **Mensajes de «Escríbenos»**: llegan al panel.
-- **Panel de administración en `/admin`**: cursos, clases, videos, imágenes, escuelas, rutas, personas, pedidos, reembolsos, cupones, mensajes, ajustes del sitio, registro de cambios y exportación a CSV.
+- **Panel de administración en `/admin`**: cursos, clases, videos, imágenes, escuelas, rutas, personas, pedidos, reembolsos, cupones, mensajes, ajustes del sitio, registro de cambios, exportación a CSV y descarga de ingresos en Excel (Pedidos → «Descargar ingresos (Excel)»: resumen por mes, por curso y detalle de pagos; el archivo se arma en el navegador con `/api/admin/income`, solo para administradores).
 
 Es un Worker **distinto** del de mantenimiento (`../wrangler.jsonc`, que hoy responde en solarafieldschool.com), así que trabajar aquí no cambia el sitio publicado.
 
@@ -17,7 +17,7 @@ Sin el servidor, por ejemplo en GitHub Pages, `site/` sigue funcionando igual qu
 
 | Pieza | Dónde |
 | --- | --- |
-| Base de datos (Cloudflare D1, SQLite) | `migrations/` (`0001_init.sql`, `0002_mail_log.sql`) |
+| Base de datos (Cloudflare D1, SQLite) | `migrations/` (`0001_init.sql`, `0002_mail_log.sql`, `0003_posts.sql` para el blog) |
 | Archivos subidos: videos e imágenes (Cloudflare R2) | bucket `solara-files` |
 | API | `src/` (ver «Arquitectura») |
 | Panel | `site/admin.html`, `site/css/admin.css` y `site/admin/` (ver «Panel en MVC») |
@@ -98,8 +98,18 @@ Las vistas no dependen del navegador, así que se prueban con `npm.cmd run test:
 | Rol | Qué puede hacer |
 | --- | --- |
 | **admin** | Todo. |
-| **editor** | Catálogo (cursos, clases, videos, imágenes, escuelas y rutas) y mensajes. No ve ventas, personas ni ajustes. |
+| **editor** (colaborador) | Catálogo (cursos, clases, videos, imágenes, escuelas y rutas), blog y mensajes. No cambia precios ni marca clases como vista previa gratis. En el blog solo borra sus propios artículos. No ve ventas, personas ni ajustes. |
 | **student** | Su propio campus. |
+
+### Estados de venta de un curso
+
+| En el panel | Qué ve la persona | Se puede comprar |
+| --- | --- | --- |
+| **Próximamente** | Sin precio; fecha estimada si la hay; botón «Avísame». | No. Deja nombre, correo y, si quiere, teléfono (sin cuenta). Van a «Interesados» (solo administrador), con descarga en Excel y CSV. |
+| **Early Bird** | Precio anticipado, el regular tachado y la fecha de lanzamiento; botón «Reservar». | Sí, al precio anticipado. Las clases se abren solas el día del lanzamiento. |
+| **Disponible** | Precio regular; botón «Comprar ahora». | Sí, con acceso inmediato. |
+
+Early Bird tiene una sola fecha, la de lanzamiento. El precio anticipado vale hasta ese día, incluido; al día siguiente vuelve el regular. Las fechas son días de Costa Rica. En la base se guarda como `coming_soon` con `early_price_cents` y `launch_date` (migración 0004). La regla está en `src/lib/courseSale.js` y su copia para el navegador en `site/js/course-sale.js`. Las promociones se hacen con cupones.
 
 ## En tu computadora
 
@@ -136,6 +146,14 @@ npm.cmd run server:dev
 ```
 
 `server:admin` te pide la contraseña en la terminal. Con el servidor iniciado, abre http://127.0.0.1:8787 para ver el sitio y http://127.0.0.1:8787/admin para el panel.
+
+**Pedidos simulados (solo local).** Para probar Pedidos, Personas, el Resumen y el Excel de ingresos con datos:
+
+```powershell
+npm.cmd run server:simulate
+```
+
+Crea 25 personas (`…@simulacion.test`, sin contraseña: no pueden entrar) y 60 pedidos `SIM-0001`… de los últimos 6 meses, con pagos, reembolsos, cupones, pendientes, fallidos y cancelados, y el acceso a los cursos de los pagados. Volver a correrlo reemplaza la simulación anterior. Para borrarla: `npm.cmd run server:simulate -- --clean`. El script se niega a usar `--remote`: nunca toca Cloudflare.
 
 `DEMO_PAYMENTS=true` muestra «Simular pago aprobado» en lugar de cobrar. Úsalo **solo** en tu computadora.
 
@@ -234,7 +252,8 @@ Todo se hace con tu cuenta de Cloudflare. Ejecuta los comandos desde la raíz de
 
 9. **Antes de abrir al público, revisa:**
    - `APP_ENV` está en `"production"` (lo está por defecto). Así los pagos simulados no existen aunque `DEMO_PAYMENTS` quede activo.
-   - En el panel, Ajustes del sitio: el correo de contacto, las cifras de la portada (desmarca «son de ejemplo» solo si son reales) y el número de clases de vista previa.
+   - En el panel, Ajustes del sitio: el correo de contacto, las cifras de la portada (desmarca «son de ejemplo» solo si son reales), la garantía y el número de clases de vista previa. Por defecto es 0: sin pagar no se ve ninguna clase. Si quieres una clase gratis de muestra, márcala como «Vista previa gratis» en el curso.
+   - Los videos de pago van solo en R2 (`scripts/upload-videos.mjs`), nunca en `site/media/`: lo que esté en `site/` es público en GitHub Pages.
    - Se publicaron las condiciones de compra y la política de privacidad que menciona la página de pago.
 
 ## Correo saliente
@@ -299,5 +318,6 @@ Ese comando la guarda en `server/.dev.vars` (tu computadora). Con `--remote`, la
 
 - **Clave de Google para el correo**: el código ya envía el enlace de «¿Olvidaste tu contraseña?» desde info@ con Gmail. Faltan los pasos en Google y cargar la clave (sección «Correo saliente»).
 - **Correo de confirmación de compra**: usar el mismo `sendMail` con una vista nueva en `src/views/mail/`.
+- **Pagos con PayPal**: el código está listo, pero falta crear la cuenta de PayPal y cargar `PAYPAL_CLIENT_ID` y `PAYPAL_CLIENT_SECRET` con `wrangler secret put`.
 - **Mensajes de error en inglés**: los de la API están en español.
 - **Páginas estáticas de cursos nuevos**: los cursos creados desde el panel se ven en `curso.html?curso=<id>`. Para que tengan su propia página estática y entren en el sitemap, hay que correr `npm.cmd run seo:build` con los datos actualizados.

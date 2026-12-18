@@ -2,12 +2,13 @@
 import { refresh } from '../core/events.js';
 import { toast, fail, busy, dialog, confirmAction, onFormSubmit } from '../core/ui.js';
 import { Courses, Lessons, Schools, Media } from '../models/catalog.js';
+import { can } from '../core/state.js';
 import { coursesPage, coursePage, newCourseForm, lessonForm } from '../views/courses.js';
 
 // Escuelas e imágenes que necesita el formulario del curso.
 async function formOptions() {
     const [{ schools }, images] = await Promise.all([Schools.all(), Media.imageNames()]);
-    return { schools, images };
+    return { schools, images, canPrice: can('pricing') };
 }
 
 export async function index({ el, query }) {
@@ -28,7 +29,7 @@ async function openNewCourse() {
 }
 
 function openLesson(courseId, lesson) {
-    dialog(lessonForm(lesson), {
+    dialog(lessonForm(lesson, { canPrice: can('pricing') }), {
         onSubmit: async (data) => {
             if (lesson) await Lessons.update(lesson.id, data);
             else await Lessons.create(courseId, data);

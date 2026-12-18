@@ -11,6 +11,8 @@ import * as SchoolController from './controllers/admin/SchoolController.js';
 import * as SalesController from './controllers/admin/SalesController.js';
 import * as UserController from './controllers/admin/UserController.js';
 import * as SiteController from './controllers/admin/SiteController.js';
+import * as PostController from './controllers/admin/PostController.js';
+import * as LeadController from './controllers/admin/LeadController.js';
 
 // PayPal llama al webhook desde sus servidores: no lleva la cabecera X-Solara y se valida por firma.
 export const CROSS_ORIGIN_ALLOWED = new Set(['/api/paypal/webhook']);
@@ -21,6 +23,8 @@ export const api = new Router()
     .get('/api/site-data', PublicController.siteData)
     .post('/api/feedback', PublicController.sendFeedback)
     .post('/api/coupons/check', PublicController.checkCoupon)
+    .get('/api/posts', PublicController.posts)
+    .post('/api/courses/:id/notify', PublicController.notifyCourse)
 
     // Cuenta propia
     .post('/api/auth/register', AccountController.register)
@@ -73,14 +77,26 @@ export const api = new Router()
     .put('/api/admin/paths/:id', SchoolController.savePath)
     .delete('/api/admin/paths/:id', SchoolController.destroyPath)
 
+    // Panel: blog
+    .get('/api/admin/posts', PostController.index)
+    .post('/api/admin/posts', PostController.store)
+    .get('/api/admin/posts/:id', PostController.show)
+    .put('/api/admin/posts/:id', PostController.update)
+    .delete('/api/admin/posts/:id', PostController.destroy)
+
     // Panel: cupones y pedidos
     .get('/api/admin/coupons', SalesController.coupons)
     .post('/api/admin/coupons', SalesController.saveCoupon)
     .put('/api/admin/coupons/:code', SalesController.saveCoupon)
     .delete('/api/admin/coupons/:code', SalesController.destroyCoupon)
     .get('/api/admin/orders', SalesController.orders)
+    .get('/api/admin/income', SalesController.income)
     .get('/api/admin/orders/:id', SalesController.showOrder)
     .post('/api/admin/orders/:id/refund', SalesController.refund)
+
+    // Panel: interesados («Avísame»)
+    .get('/api/admin/leads', LeadController.index)
+    .delete('/api/admin/leads/:id', LeadController.destroy)
 
     // Panel: personas
     .get('/api/admin/users', UserController.index)

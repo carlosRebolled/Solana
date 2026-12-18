@@ -15,7 +15,13 @@
     root.setAttribute('data-theme', theme);
     for (var key in settings) {
         var value = settings[key];
-        if (value === true) root.setAttribute('data-a11y-' + key, '');
+        if (key === 'scale') {
+            // Tamaño del texto a la medida (100 a 175 %).
+            if (typeof value === 'number' && value > 100 && value <= 175) {
+                root.setAttribute('data-a11y-scale', '');
+                root.style.setProperty('--a11y-scale', String(value / 100));
+            }
+        } else if (value === true) root.setAttribute('data-a11y-' + key, '');
         else if (typeof value === 'string' && /^[a-z]+$/.test(value) && value !== 'normal') root.setAttribute('data-a11y-' + key, value);
     }
 }());

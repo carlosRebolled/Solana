@@ -1,9 +1,12 @@
 // Utilidades compartidas por las páginas con el sistema visual nuevo.
-import { courses, englishCourses, footerColumns, contactInfo, findCourse, teachersForCourse, pageHref, pageUrl, findSchool as findSchoolEntry, backend, account } from './data.js';
+import { courses, englishCourses, contactInfo, findCourse, teachersForCourse, pageHref, pageUrl, findSchool as findSchoolEntry, backend, account, saleState } from './data.js';
 import { logout } from './backend.js';
 import { environment } from './environment.js';
 import { renderThemeToggle } from './theme.js';
 import { renderA11yButton } from './a11y.js';
+import { renderSettings } from './settings.js';
+// Botones «Avísame» de las tarjetas de cursos Próximamente (data-notify).
+import './notify.js';
 const findSchoolId = (id) => findSchoolEntry(id)?.id;
 
 export const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es');
@@ -117,16 +120,43 @@ export const icons = {
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l14-8Z" fill="currentColor"/></svg>'
 };
 
+// Etiqueta del estado comercial: Disponible, Early Bird (preventa) o Próximamente.
+export function saleLabel(course) {
+    return { available: tr('Disponible', 'Available'), presale: 'Early Bird', soon: tr('Próximamente', 'Coming soon') }[saleState(course)];
+}
+
+// Precio para tarjetas: en Próximamente no se publica; en Early Bird va con el regular tachado.
+export function salePrice(course) {
+    const state = saleState(course);
+    if (state === 'soon') return esc(tr('Próximamente', 'Coming soon'));
+    const regular = course.regularPrice ? ` <s>${esc(price(course.regularPrice))}</s>` : '';
+    return `${esc(price(course.price))}${regular}`;
+}
+
+// Botón «Avísame» de un curso Próximamente; notify.js abre el formulario.
+export const notifyButton = (course, className = 'btn btn-primary btn-small') => `<button class="${className}" type="button" data-notify="${esc(course.id)}" aria-label="${tr('Avísame cuando esté disponible', 'Notify me when available')}: ${esc(courseText(course).title)}">${tr('Avísame cuando esté disponible', 'Notify me when available')}</button>`;
+
 export function courseCardUI(course, { pathId } = {}) {
     const { title } = courseText(course);
+    // Próximamente: todavía no hay ficha del curso; la tarjeta solo ofrece «Avísame».
+    if (saleState(course) === 'soon') {
+        return `<article class="course-card-ui is-soon">
+        <figure><img src="./media/${course.image}.jpg" alt="" loading="lazy" width="560" height="315">
+            <span class="status" data-state="soon">${saleLabel(course)}</span></figure>
+        <div class="course-card-body">
+            <h3>${esc(title)}</h3>
+            ${notifyButton(course)}
+        </div>
+    </article>`;
+    }
     const lessons = course.lessons.length;
     const href = `${link('course', course.id)}${pathId ? `?ruta=${pathId}` : ''}`;
     return `<a class="course-card-ui" href="${href}">
         <figure><img src="./media/${course.image}.jpg" alt="" loading="lazy" width="560" height="315">
-            <span class="status ${course.sample ? 'is-sample' : ''}">${course.sample ? tr('Clases de muestra', 'Sample lessons') : tr('En preparación', 'In preparation')}</span></figure>
+            <span class="status ${course.sample ? 'is-sample' : ''}" data-state="${saleState(course)}">${saleLabel(course)}</span></figure>
         <div class="course-card-body">
             <h3>${esc(title)}</h3>
-            <ul class="course-meta"><li>${levelText(course.level)}</li><li>${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}</li><li>${esc(price(course.price))}</li></ul>
+            <ul class="course-meta"><li>${levelText(course.level)}</li><li>${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}</li><li>${salePrice(course)}</li></ul>
             <p class="teacher">${esc(teacherName(course.id))}</p>
         </div>
     </a>`;
@@ -229,21 +259,14 @@ export function renderFooter() {
     const footer = $('site-footer');
     if (!footer) return;
     const year = new Date().getFullYear();
-    footer.innerHTML = `<div class="container footer-grid">
-        <div class="footer-brand">
-            <a class="site-brand" href="./"><span class="brand-mark" aria-hidden="true">✳</span><span>Solara<small>FIELD SCHOOL</small></span></a>
-            <p>${tr('Educación al aire libre y cursos en video.', 'Outdoor learning and video courses.')}</p>
-        </div>
-        ${footerColumns.map((column) => `<section class="footer-column ${column.wide ? 'is-wide' : ''}">
-            <h3>${esc(t(column.title))}</h3>
-            <ul>${column.links.map(([label, href]) => `<li>${href === 'help:' ? `<button class="footer-link-btn" type="button" data-open-help>${esc(t(label))}</button>` : `<a href="${localHref(href)}">${esc(t(label))}</a>`}</li>`).join('')}</ul>
-        </section>`).join('')}
+    // Pie del diseño de Solara: marca a la izquierda y enlaces en una fila; abajo, la nota legal.
+    const links = [['Cursos', 'Courses', './catalogo.html'], ['Blog', 'Blog', './blog.html'], ['Programas', 'Programs', './programas.html'], ['Público', 'Who it’s for', './publico.html'], ['Campus', 'Campus', './campus.html'], ['Contacto', 'Contact', './#escribenos']];
+    footer.classList.add('d-footer');
+    footer.innerHTML = `<div class="d-wrap d-footer-row">
+        <a class="d-footer-brand" href="./"><img src="./media/solara-flor.png" alt="" width="26" height="26"><strong>Solara Field School</strong><span>· ${esc(t(contactInfo.location)) || 'Costa Rica'}</span></a>
+        <nav class="d-footer-links" aria-label="${tr('Pie de página', 'Footer')}">${links.map(([es, en, href]) => `<a href="${localHref(href)}">${tr(es, en)}</a>`).join('')}<button class="d-footer-settings" type="button" data-open-settings><span class="d-settings-icon" aria-hidden="true"></span>${tr('Configuración', 'Settings')}</button></nav>
     </div>
-    <div class="container">${contactBlock()}</div>
-    <div class="container footer-legal">
-        <span>© ${year} Solara Field School</span>
-        <span>${tr('Catálogo, precios y compras de demostración. No se realiza ningún cobro.', 'Demo catalog, prices and checkout. No payment is collected.')}</span>
-    </div>`;
+    <p class="d-wrap d-footer-legal">© ${year} Solara Field School · ${tr('Catálogo, precios y compras de demostración. No se realiza ningún cobro.', 'Demo catalog, prices and checkout. No payment is collected.')}</p>`;
 }
 
 export function markCurrentPage() {
@@ -328,8 +351,15 @@ function renderAccountLink() {
     if (!link) {
         link = document.createElement('a');
         link.id = 'account-link';
-        link.className = cartButton.classList.contains('btn') ? 'btn btn-outline btn-small account-link' : 'button outline account-link';
-        cartButton.before(link);
+        const settings = $('settings-toggle');
+        if (settings) {
+            // Encabezado nuevo: «Iniciar sesión» va después de «Configuración».
+            link.className = 'd-login';
+            settings.after(link);
+        } else {
+            link.className = cartButton.classList.contains('btn') ? 'btn btn-outline btn-small account-link' : 'button outline account-link';
+            cartButton.before(link);
+        }
     }
     const session = getSession();
     const label = session ? tr('Mi campus', 'My campus') : tr('Iniciar sesión', 'Sign in');
@@ -359,6 +389,13 @@ function canonicalForParams() {
 }
 try { canonicalForParams(); } catch { /* identificador desconocido */ }
 
+// Alto del aviso en --env-banner-h, para que las barras laterales fijas no se corten abajo.
+function watchBannerHeight(node) {
+    const update = () => document.documentElement.style.setProperty('--env-banner-h', `${node.offsetHeight}px`);
+    update();
+    if ('ResizeObserver' in window) new ResizeObserver(update).observe(node);
+}
+
 // Aviso del entorno arriba de la página (demostración o local). En producción no hay aviso.
 export function renderEnvironmentBanner() {
     const banner = environment.banner;
@@ -369,6 +406,7 @@ export function renderEnvironmentBanner() {
         node.className = `env-banner is-${banner.tone}`;
         node.setAttribute('role', 'note');
         document.body.prepend(node);
+        watchBannerHeight(node);
     }
     node.innerHTML = `<strong>${t(banner.title)}</strong><span>${t(banner.text)}</span>`;
 }
@@ -377,7 +415,8 @@ onLanguage(renderEnvironmentBanner);
 // Botón de modo claro / oscuro: a la derecha de todo, junto al carrito. Las páginas sin carrito
 // (campus y clase) lo llevan junto al selector de idioma.
 // A su lado va el botón de accesibilidad (a11y.js).
-const drawThemeToggle = () => renderA11yButton(renderThemeToggle($('open-cart') ?? $('language'), t), t);
+// En las páginas con el encabezado nuevo, todo eso va dentro del panel «Configuración» (settings.js).
+const drawThemeToggle = () => renderSettings(t) || renderA11yButton(renderThemeToggle($('open-cart') ?? $('language'), t), t);
 onLanguage(drawThemeToggle);
 document.addEventListener('solara:theme', drawThemeToggle);
 onLanguage(renderFooter);

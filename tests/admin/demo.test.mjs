@@ -37,7 +37,7 @@ test('administrador: todos los permisos y datos de ejemplo del catálogo del sit
     assert.equal(me.user.email, 'admin@demo.solara');
     assert.ok(Object.values(me.permissions).every(Boolean));
     const { courses } = await call('GET', '/api/admin/courses');
-    assert.equal(courses.length, 23);
+    assert.equal(courses.length, 3, 'solo los tres cursos de ejemplo');
     assert.ok(courses.some((course) => course.id === 'campo' && course.price === 39));
     const stats = await call('GET', '/api/admin/stats');
     assert.equal(stats.revenue.total, 0, 'los pedidos de ejemplo no cuentan como ingresos reales');
@@ -52,6 +52,34 @@ test('colaborador: catálogo y mensajes sí; ventas, personas, ajustes y registr
     await call('GET', '/api/admin/feedback');
     for (const path of ['/api/admin/users', '/api/admin/orders', '/api/admin/coupons', '/api/admin/settings', '/api/admin/audit']) await rejects(call('GET', path), 403);
     assert.equal(demoCsv('users'), '#', 'tampoco puede exportar personas');
+});
+
+test('colaborador: no cambia precios ni vuelve gratis una clase (solo el administrador)', async () => {
+    startSession('editor');
+    assert.equal((await call('GET', '/api/admin/me')).permissions.pricing, false);
+    await call('PUT', '/api/admin/courses/campo', { title_es: 'Campo', topic: 'field-studies', status: 'published', price: 0 });
+    const { courses } = await call('GET', '/api/admin/courses');
+    assert.equal(courses.find((course) => course.id === 'campo').price, 39, 'el precio no cambió');
+    await call('PUT', '/api/admin/lessons/campo-2', { title_es: 'Clase', is_preview: true });
+    assert.equal((await call('GET', '/api/admin/courses/campo')).lessons.find((lesson) => lesson.id === 'campo-2').is_preview, 0);
+});
+
+test('blog: el colaborador escribe y publica, pero solo borra sus artículos', async () => {
+    startSession('editor');
+    const before = (await call('GET', '/api/admin/posts')).posts;
+    assert.equal(before.length, 6, 'artículos de ejemplo');
+    await rejects(call('POST', '/api/admin/posts', { id: 'nota', title_es: 'Nota nueva', status: 'published', body_es: 'corto' }), 400, /al menos 20/);
+    await call('POST', '/api/admin/posts', { id: 'nota', title_es: 'Nota nueva', status: 'published', topic: 'campo', body_es: 'Un párrafo con suficiente texto.\n\n## Subtítulo\n\nOtro párrafo.' });
+    const created = await call('GET', '/api/admin/posts/nota');
+    assert.equal(created.author_id, 'demo-editor');
+    assert.ok(created.published_at);
+    await rejects(call('POST', '/api/admin/posts', { id: 'nota', title_es: 'Repetida' }), 409);
+    const foreign = before.find((post) => post.author_id === 'demo-admin');
+    await rejects(call('DELETE', `/api/admin/posts/${foreign.id}`), 403, /que escribiste/);
+    await call('DELETE', '/api/admin/posts/nota');
+    startSession('admin');
+    await call('DELETE', `/api/admin/posts/${before.find((post) => post.author_id === 'demo-editor').id}`);
+    assert.equal((await call('GET', '/api/admin/posts')).posts.length, before.length - 1);
 });
 
 test('las reglas del panel real también aplican en la demostración', async () => {

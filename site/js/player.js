@@ -58,19 +58,22 @@ function renderLocked() {
     const center = $('center');
     center.hidden = false;
     center.classList.add('is-locked');
+    // Solo se habla de vista previa si de verdad hay alguna clase gratis.
+    const freeLesson = course.lessons.findIndex((_, position) => isLessonUnlocked(course, position));
     center.innerHTML = `<div class="pl-lock">
             <span class="pl-lock-icon" aria-hidden="true">🔒</span>
             <h2>${tr('Esta clase está bloqueada', 'This lesson is locked')}</h2>
             <p>${!isForSale(course)
-                ? tr('El curso todavía no está a la venta. Puedes ver la clase de vista previa.', 'The course is not on sale yet. You can watch the preview lesson.')
-                : tr(`Paga el curso para desbloquear sus ${total} clases. La primera clase es una vista previa gratis.`, `Pay for the course to unlock its ${total} lessons. The first lesson is a free preview.`)}</p>
+                ? tr('El curso todavía no está a la venta.', 'The course is not on sale yet.')
+                : tr(`Compra el curso para desbloquear sus ${total} clases.`, `Buy the course to unlock its ${total} lessons.`)}</p>
             <div class="pl-lock-actions">
                 ${!isForSale(course) ? '' : `<button class="pl-action is-primary" type="button" id="unlock-pay">${tr('Pagar y desbloquear', 'Pay and unlock')} · ${price(course.price)}</button>`}
-                ${previewLessons() > 0 && index >= previewLessons() ? `<a class="pl-action" href="${lessonUrl(0)}">${tr('Ver la vista previa', 'Watch the preview')}</a>` : ''}
+                ${freeLesson >= 0 && freeLesson !== index ? `<a class="pl-action" href="${lessonUrl(freeLesson)}">${tr('Ver la vista previa', 'Watch the preview')}</a>` : ''}
             </div>
             ${!backend || payments.demo ? `<p class="pl-lock-note">${tr('Pago de demostración: no se cobra nada.', 'Demo payment: nothing is charged.')}</p>` : ''}
         </div>`;
     $('lesson-complete').disabled = true;
+    $('lesson-complete').hidden = true;
     $('unlock-pay')?.addEventListener('click', () => {
         let cart = [];
         try { cart = JSON.parse(localStorage.getItem('solara-demo-cart')) ?? []; } catch { cart = []; }

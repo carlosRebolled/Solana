@@ -4,6 +4,7 @@ import { Lesson } from '../models/Lesson.js';
 import { School } from '../models/School.js';
 import { LearningPath } from '../models/LearningPath.js';
 import { Setting, previewCount } from '../models/Setting.js';
+import { saleOf } from '../lib/courseSale.js';
 
 const dollars = (cents) => (cents === null || cents === undefined ? null : cents / 100);
 
@@ -15,31 +16,8 @@ export async function publicCatalog(env) {
     const preview = previewCount(settings);
     const publicIds = new Set(courses.map((course) => course.id));
     let numbered = 0;
-    const list = courses.map((course) => {
-        const own = byCourse.get(course.id) ?? [];
-        return {
-            id: course.id,
-            // Solo los cursos de una «ola» llevan número.
-            number: course.wave ? (numbered += 1) : undefined,
-            wave: course.wave ?? undefined,
-            topic: course.topic,
-            level: course.level,
-            price: dollars(course.price_cents),
-            image: course.image,
-            sample: course.status === 'published',
-            title: course.title_es,
-            description: course.description_es,
-            audience: course.audience_es || course.audience_en ? [course.audience_es, course.audience_en] : undefined,
-            lessons: own.map((lesson) => [lesson.title_es, lesson.summary_es]),
-            durations: own.map((lesson) => lesson.duration_s ?? null),
-            previews: own.map((lesson, position) => Boolean(lesson.is_preview) || position < preview)
-        };
-    });
-    const english = Object.fromEntries(courses.map((course) => [course.id, [
-        course.title_en,
-        course.description_en,
-        (byCourse.get(course.id) ?? []).map((lesson) => [lesson.title_en, lesson.summary_en])
-    ]]));
+    const list = courses.map((course) => courseEntry(course, byCourse.get(course.id) ?? [], preview, course.wave ? (numbered += 1) : undefined));
+    const english = Object.fromEntries(courses.map((course) => [course.id, englishEntry(course, byCourse.get(course.id) ?? [])]));
     return {
         courses: list,
         englishCourses: english,
@@ -55,3 +33,50 @@ export async function publicCatalog(env) {
         settings
     };
 }
+
+// Cursos archivados que la persona compró: ya no salen en el catálogo, pero los sigue viendo en su campus.
+export async function archivedCoursesFor(env, userId) {
+    const courses = await Course.archivedForUser(env.DB, userId);
+    if (!courses.length) return { courses: [], englishCourses: {} };
+    const lessons = await Promise.all(courses.map((course) => Lesson.forCourse(env.DB, course.id)));
+    return {
+        courses: courses.map((course, index) => ({ ...courseEntry(course, lessons[index], 0), archived: true })),
+        englishCourses: Object.fromEntries(courses.map((course, index) => [course.id, englishEntry(course, lessons[index])]))
+    };
+}
+
+function courseEntry(course, own, preview, number) {
+    return {
+        id: course.id,
+        // Solo los cursos de una «ola» llevan número.
+        number,
+        wave: course.wave ?? undefined,
+        topic: course.topic,
+        level: course.level,
+        // Estado comercial (soon, presale o available) y precio de hoy. En Próximamente no se publica
+        // el precio; en Early Bird, `price` es el anticipado y `regularPrice` el que tendrá después.
+        ...saleFields(course),
+        image: course.image,
+        title: course.title_es,
+        description: course.description_es,
+        audience: course.audience_es || course.audience_en ? [course.audience_es, course.audience_en] : undefined,
+        lessons: own.map((lesson) => [lesson.title_es, lesson.summary_es]),
+        durations: own.map((lesson) => lesson.duration_s ?? null),
+        previews: own.map((lesson, position) => Boolean(lesson.is_preview) || position < preview)
+    };
+}
+
+function saleFields(course) {
+    const sale = saleOf(course);
+    // Archivado: lo ve solo quien lo compró, como disponible.
+    const state = course.status === 'archived' ? 'available' : sale.state;
+    return {
+        state,
+        price: state === 'soon' ? null : dollars(sale.price_cents ?? course.price_cents),
+        regularPrice: sale.regular_cents !== null && sale.regular_cents !== sale.price_cents ? dollars(sale.regular_cents) : undefined,
+        launchDate: sale.launch_date ?? undefined,
+        sample: state === 'available'
+    };
+}
+
+const englishEntry = (course, own) => [course.title_en, course.description_en, own.map((lesson) => [lesson.title_en, lesson.summary_en])];

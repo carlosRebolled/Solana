@@ -93,10 +93,14 @@ test('personas: lo que no llega conserva su valor y el rol debe existir', () => 
     rejects(() => grantEnrollmentRequest({ course: 'campo', source: 'purchase' }), /source/);
 });
 
-test('ajustes: portada con video de clase, cifras acotadas y correo válido', () => {
-    const salesPage = settingRequests.salesPage({ path: 'ruta', previewVideo: './media/campo-1.mp4', rating: { value: 9 }, guarantee: { days: 14 } });
+test('ajustes: portada con video de presentación público (nunca una clase), cifras acotadas y correo válido', () => {
+    const salesPage = settingRequests.salesPage({ path: 'ruta', rating: { value: 9 }, guarantee: { days: 14 } });
     assert.equal(salesPage.rating.value, 5);
-    rejects(() => settingRequests.salesPage({ previewVideo: 'https://otro.sitio/v.mp4' }), /video de la portada/);
+    assert.equal(salesPage.introVideo, '', 'sin video todavía: la portada dice «próximamente»');
+    assert.equal(settingRequests.salesPage({ introVideo: ' ./media/presentacion-solara.mp4 ' }).introVideo, './media/presentacion-solara.mp4');
+    for (const video of ['./media/campo-1.mp4', 'https://otro.sitio/v.mp4', './media/a/b.mp4', './media/Intro.mp4']) {
+        rejects(() => settingRequests.salesPage({ introVideo: video }), /video de presentación/);
+    }
     rejects(() => settingRequests.access({ freePreviewLessons: 51 }), /entre 0 y 50/);
     rejects(() => settingRequests.contactInfo({ email: 'no-es-correo' }), /correo/);
     assert.equal(settingRequests.discountContactEmail(''), '');
@@ -126,4 +130,17 @@ test('subidas: la imagen se reconoce por su contenido y las claves de R2 son est
     rejects(() => videoKey('videos/../secreto.mp4'), /no válida/);
     rejects(() => imageKey('videos/campo/abc-1.mp4'), /Solo se pueden borrar imágenes/);
     rejects(() => videoCompleteRequest({ key: 'videos/campo/abc-1.mp4', uploadId: 'u', parts: [] }), /partes/);
+});
+
+test('blog: título obligatorio, tema permitido y no se publica sin texto', async () => {
+    const { postRequest } = await import('../../src/requests/blog.js');
+    const { createEnv, seed } = await import('../support/fakes.mjs');
+    const env = createEnv();
+    await seed(env, { schools: [{ id: 'campo', topic: 'campo' }], courses: [{ id: 'campo', topic: 'campo' }] });
+    await assert.rejects(postRequest(env.DB, { title_es: '' }), /title_es/);
+    await assert.rejects(postRequest(env.DB, { title_es: 'Título', topic: 'otro' }), /topic/);
+    await assert.rejects(postRequest(env.DB, { title_es: 'Título', status: 'published', body_es: 'corto' }), /al menos 20/);
+    await assert.rejects(postRequest(env.DB, { title_es: 'Título', course_id: 'no-existe' }), /no existe/);
+    const ok = await postRequest(env.DB, { title_es: '  Título  ', course_id: 'campo', body_es: 'x'.repeat(30), status: 'published' });
+    assert.deepEqual([ok.title_es, ok.topic, ok.status, ok.image, ok.course_id], ['Título', 'educacion', 'published', 'field', 'campo']);
 });

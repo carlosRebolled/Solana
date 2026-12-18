@@ -3,7 +3,7 @@ export const Lesson = {
     find: (db, id) => db.prepare('SELECT * FROM lessons WHERE id = ?').bind(id).first(),
 
     // Clase por posición, con el estado de su curso (para revisar el acceso).
-    findByPosition: (db, courseId, position) => db.prepare(`SELECT l.*, c.status AS course_status FROM lessons l JOIN courses c ON c.id = l.course_id
+    findByPosition: (db, courseId, position) => db.prepare(`SELECT l.*, c.status AS course_status, c.price_cents AS course_price_cents, c.early_price_cents AS course_early_price_cents, c.launch_date AS course_launch_date FROM lessons l JOIN courses c ON c.id = l.course_id
         WHERE l.course_id = ? AND l.position = ?`).bind(courseId, position).first(),
 
     async forCourse(db, courseId) {

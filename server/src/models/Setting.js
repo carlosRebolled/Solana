@@ -2,13 +2,14 @@
 export const SETTING_DEFAULTS = {
     salesPage: {
         path: 'observador-de-campo',
-        previewVideo: './media/campo-1.mp4',
+        introVideo: '',
         students: { value: 0, demo: false },
         rating: { value: 0, reviews: 0, demo: false },
         guarantee: { days: 14, demo: false }
     },
     contactInfo: { email: null, phone: null, whatsapp: null, location: ['Costa Rica', 'Costa Rica'], hours: null },
-    access: { freePreviewLessons: 1 },
+    // Sin vista previa: todas las clases quedan bloqueadas hasta comprar (se cambia en el panel → Ajustes).
+    access: { freePreviewLessons: 0 },
     discountContactEmail: ''
 };
 

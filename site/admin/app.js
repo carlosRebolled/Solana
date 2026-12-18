@@ -21,6 +21,8 @@ import * as media from './controllers/media.js';
 import * as users from './controllers/users.js';
 import * as sales from './controllers/sales.js';
 import * as site from './controllers/site.js';
+import * as blog from './controllers/blog.js';
+import * as leads from './controllers/leads.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -30,9 +32,11 @@ const SECTIONS = [
     { id: 'cursos', label: 'Cursos y clases', permission: 'catalog', list: courses.index, detail: courses.show },
     { id: 'escuelas', label: 'Escuelas y rutas', permission: 'catalog', list: schools.index },
     { id: 'archivos', label: 'Imágenes y videos', permission: 'catalog', list: media.index },
+    { id: 'blog', label: 'Blog', permission: 'blog', list: blog.index },
     { id: 'personas', label: 'Personas', permission: 'users', list: users.index, detail: users.show },
     { id: 'pedidos', label: 'Pedidos', permission: 'sales', list: sales.orders },
     { id: 'cupones', label: 'Cupones', permission: 'sales', list: sales.coupons },
+    { id: 'interesados', label: 'Interesados', permission: 'leads', list: leads.index },
     { id: 'mensajes', label: 'Mensajes', permission: 'feedback', list: site.feedback },
     { id: 'ajustes', label: 'Ajustes del sitio', permission: 'settings', list: site.settings },
     { id: 'registro', label: 'Registro de cambios', permission: 'audit', list: site.audit }
@@ -129,6 +133,13 @@ async function start() {
 }
 
 document.body.insertAdjacentHTML('afterbegin', environmentBanner(environment.banner));
+// Alto del aviso en --env-banner-h, para que la barra lateral fija no se corte abajo.
+const banner = document.querySelector('body > .env-banner');
+if (banner) {
+    const update = () => document.documentElement.style.setProperty('--env-banner-h', `${banner.offsetHeight}px`);
+    update();
+    if ('ResizeObserver' in window) new ResizeObserver(update).observe(banner);
+}
 
 // Botones de modo claro / oscuro y de accesibilidad en la barra lateral, junto a quién está conectado.
 const drawThemeToggle = () => renderA11yButton(renderThemeToggle($('adm-who')));

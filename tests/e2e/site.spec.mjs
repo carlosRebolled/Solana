@@ -1,10 +1,11 @@
 // Pruebas funcionales, responsive y de accesibilidad básica del sitio público.
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 
 const routes = [
-    '/', '/catalogo.html', '/catalogo.html?escuela=biodiversidad', '/catalogo.html?ruta=direccion-campamentos',
-    '/curso.html?curso=campo', '/curso.html?curso=gestion-riesgos', '/curso.html?curso=no-existe',
-    '/pago.html', '/login.html', '/programas.html', '/publico.html', '/blog.html', '/articulo.html?articulo=cuaderno-de-campo'
+    '/', '/catalogo.html', '/catalogo.html?escuela=biodiversidad', '/catalogo.html?ruta=observador-de-campo',
+    '/curso.html?curso=campo', '/curso.html?curso=sendero', '/curso.html?curso=no-existe',
+    '/pago.html', '/login.html', '/programas.html', '/publico.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo'
 ];
 
 const viewports = [[1920, 1080], [1440, 900], [1366, 768], [1024, 768], [768, 1024], [430, 932], [390, 844], [375, 667]];
@@ -21,14 +22,32 @@ function trackErrors(page) {
     return errors;
 }
 
+
+// Modo de color desde el panel «Configuración» (en el campus y el panel sigue el menú #theme-toggle).
+const THEME_VALUES = { Oscuro: 'dark', Negro: 'black', Café: 'brown', Claro: 'light' };
+async function setTheme(page, name) {
+    await page.waitForLoadState('networkidle');
+    await page.locator('#settings-toggle').click();
+    await page.locator(`#settings-panel [data-group="theme"] [data-value="${THEME_VALUES[name]}"]`).click();
+    await page.keyboard.press('Escape');
+}
+
+// El idioma se cambia desde el panel «Configuración» del encabezado.
+async function setLanguage(page, language) {
+    await page.waitForLoadState('networkidle');
+    await page.locator('#settings-toggle').click();
+    await page.locator(`#settings-panel [data-group="language"] [data-value="${language}"]`).click();
+    await page.keyboard.press('Escape');
+}
+
 for (const route of routes) {
     test(`abre ${route} sin errores y con un solo h1`, async ({ page }) => {
         const errors = trackErrors(page);
         await page.goto(route);
         await page.waitForLoadState('networkidle');
         await expect(page.locator('h1:visible')).toHaveCount(1);
-        if (!/blog|articulo/.test(route)) await expect(page.locator('#site-footer .footer-column').first()).toBeVisible();
-        const unnamed = await page.$$eval('button, a[href]', (items) => items.filter((item) => item.checkVisibility() && !(item.getAttribute('aria-label') || item.textContent.trim() || item.querySelector('img[alt]:not([alt=""])'))).map((item) => item.outerHTML.slice(0, 80)));
+        await expect(page.locator('#site-footer .d-footer-links a').first()).toBeVisible();
+        const unnamed = await page.$$eval('button, a[href]', (items) => items.filter((item) => item.checkVisibility() && !item.closest('[aria-hidden="true"]') && !(item.getAttribute('aria-label') || item.textContent.trim() || item.querySelector('img[alt]:not([alt=""])'))).map((item) => item.outerHTML.slice(0, 80)));
         expect(unnamed, 'botones o enlaces sin nombre accesible').toEqual([]);
         const noAlt = await page.$$eval('img', (images) => images.filter((image) => !image.hasAttribute('alt')).map((image) => image.src));
         expect(noAlt, 'imágenes sin atributo alt').toEqual([]);
@@ -67,45 +86,31 @@ test('menú móvil: abre, enfoca el primer enlace y se cierra con Escape', async
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('portada: encabezado del sitio, blog, catálogo de 6 cursos por página con números e historias', async ({ page }) => {
+test('portada: encabezado del sitio, cursos con filtro por nivel, blog, preguntas y «Escríbenos»', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('#main-navigation a')).toHaveText(['Cursos', 'Programas', 'Público', 'Blog']);
-    await expect(page.locator('#find-lessons')).toBeVisible();
+    await expect(page.locator('#main-navigation a')).toHaveText(['Cursos', 'Blog', 'Contacto', 'Preguntas']);
     await expect(page.locator('#account-link')).toHaveText('Iniciar sesión');
     await expect(page.locator('#open-cart')).toBeVisible();
-    await expect(page.locator('#language')).toBeVisible();
-    // Orden: temario, blog, catálogo, antes y después, historias, precio y preguntas.
-    const order = await page.evaluate(() => ['temario', 'blog', 'cursos', 'resultados', 'historias', 'precio', 'preguntas'].map((id) => document.getElementById(id).getBoundingClientRect().top));
+    await expect(page.locator('#settings-toggle')).toHaveText('Configuración');
+    // Orden: cursos, blog, preguntas y «Escríbenos».
+    const order = await page.evaluate(() => ['cursos', 'blog', 'preguntas', 'escribenos'].map((id) => document.getElementById(id).getBoundingClientRect().top));
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    await expect(page.locator('#docente')).toHaveCount(0);
-    // Historias desde el campo: tarjetas de ejemplo en carrusel.
-    await expect(page.locator('#stories-track .testimonial-card')).toHaveCount(4);
-    await expect(page.locator('#stories-track .demo-badge').first()).toHaveText('Ejemplo');
-    await expect(page.locator('#stories-prev')).toBeDisabled();
-    await page.locator('#stories-next').click();
-    await expect(page.locator('#stories-prev')).toBeEnabled();
-    await expect(page.locator('#catalog-title')).toHaveText('¿Qué quieres aprender?');
-    await expect(page.locator('#results')).toHaveText('23 cursos · 3 con clases de muestra');
-    await expect(page.locator('#course-list .card')).toHaveCount(6);
-    await expect(page.locator('#course-pages .page-dot')).toHaveText(['1', '2', '3', '4']);
-    await expect(page.locator('#course-pages [aria-current="page"]')).toHaveText('1');
-    await expect(page.locator('#course-pages .page-step').first()).toBeDisabled();
-    await page.locator('#course-pages .page-dot', { hasText: '2' }).click();
-    await expect(page.locator('#course-pages [aria-current="page"]')).toHaveText('2');
-    await expect(page.locator('#course-list .card')).toHaveCount(6);
-    await page.locator('#course-pages .page-step').last().click();
-    await page.locator('#course-pages .page-step').last().click();
-    await expect(page.locator('#course-pages [aria-current="page"]')).toHaveText('4');
-    await expect(page.locator('#course-list .card')).toHaveCount(5);
-    await expect(page.locator('#course-pages .page-step').last()).toBeDisabled();
-    // Al filtrar vuelve a la primera página; con 6 o menos cursos no hay números.
-    await page.selectOption('#catalog-topic', 'camp-management');
-    await expect(page.locator('#course-list .card')).toHaveCount(4);
+    await expect(page.locator('#catalog-title')).toHaveText('Módulos diseñados para cátedras y estudiantes');
+    // Solo los tres cursos de ejemplo: caben en una página, sin números.
+    await expect(page.locator('#results')).toHaveText('3 cursos · 3 disponibles');
+    await expect(page.locator('#course-list .card')).toHaveCount(3);
     await expect(page.locator('#course-pages')).toBeHidden();
-    await page.locator('#clear-filters').click();
-    await expect(page.locator('#course-pages [aria-current="page"]')).toHaveText('1');
+    await expect(page.locator('#course-list .card-badge').first()).toHaveText('Disponible');
+    await expect(page.locator('#course-list .card').first()).toContainText(/\d+ min · \d+ clases/);
+    // Filtro por nivel.
+    await page.locator('#level-filter [data-level="Intermedio"]').click();
+    await expect(page.locator('#level-filter [data-level="Intermedio"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#course-list .card')).toHaveCount(1);
+    await page.locator('#level-filter [data-level=""]').click();
+    await expect(page.locator('#course-list .card')).toHaveCount(3);
     // Blog: los 3 artículos más recientes.
     await expect(page.locator('#home-posts > *')).toHaveCount(3);
+    await expect(page.locator('#home-feedback')).toBeVisible();
 });
 
 test('tema: todas las páginas usan el fondo verde bosque del manual de marca', async ({ page }) => {
@@ -120,14 +125,14 @@ test('catálogo: filtros, URL y estado vacío', async ({ page }) => {
     await page.goto('/catalogo.html');
     await page.selectOption('#catalog-school', 'biodiversidad');
     await expect(page).toHaveURL(/escuela=biodiversidad/);
-    await expect(page.locator('.course-row')).toHaveCount(6);
+    await expect(page.locator('.course-row')).toHaveCount(1);
     await page.fill('#catalog-search', 'zzzz');
     await expect(page.locator('.empty-state')).toBeVisible();
     await page.locator('.empty-state button').click();
     await expect(page).toHaveURL(/catalogo\.html$/);
-    await page.goto('/catalogo.html?ruta=direccion-campamentos');
-    await expect(page.locator('#catalog-path')).toHaveValue('direccion-campamentos');
-    await expect(page.locator('.course-row h3')).toHaveText(['Gestión de riesgos outdoor para escuelas, campamentos y programas juveniles', 'Formación de camp counselors y personal de programas juveniles', 'Protección de menores para campamentos y programas al aire libre', 'Diseño y gestión de programas de summer camp']);
+    await page.goto('/catalogo.html?ruta=observador-de-campo');
+    await expect(page.locator('#catalog-path')).toHaveValue('observador-de-campo');
+    await expect(page.locator('.course-row h3')).toHaveText(['Fundamentos de trabajo de campo', 'Observación de biodiversidad', 'Lectura del paisaje']);
 });
 
 test('navegación: portada → cursos → curso → vista previa, y el curso lleva al catálogo filtrado', async ({ page }) => {
@@ -139,31 +144,37 @@ test('navegación: portada → cursos → curso → vista previa, y el curso lle
     const crumbs = await page.$$eval('.breadcrumbs a', (links) => links.map((link) => link.getAttribute('href')));
     expect(crumbs.some((href) => /escuela-|escuelas.html|ruta-|ruta.html/.test(href))).toBe(false);
     expect(crumbs).toContain('./catalogo.html?escuela=campo');
+    // Sin pagar, la primera clase también está bloqueada: no se carga el video.
+    await page.waitForLoadState('networkidle');
     await page.locator('#preview-play').click();
-    await expect(page.locator('#lesson-preview')).toHaveAttribute('data-state', /loading|ready/);
-    await expect(page.locator('#lesson-preview video')).toBeVisible();
+    await expect(page.locator('#lesson-preview .preview-error')).toContainText('se desbloquea al comprar');
+    await expect(page.locator('#lesson-preview video')).toHaveCount(0);
 });
 
-test('curso: temario plegable y curso en preparación sin video', async ({ page }) => {
+test('curso: temario con todas las clases bloqueadas, «por cátedra» próximamente y sin clase gratis', async ({ page }) => {
     await page.goto('/curso.html?curso=campo');
-    const toggle = page.locator('.module-toggle').first();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await page.goto('/curso.html?curso=gestion-riesgos');
-    await expect(page.locator('#add-course')).toBeDisabled();
-    await expect(page.locator('.lesson-row[data-locked="true"]')).toHaveCount(5);
-    await expect(page.locator('#course-status')).toContainText('Lanzamiento prioritario');
-    await expect(page.locator('#video-status')).toContainText('en preparación');
+    await expect(page.locator('#course-syllabus .module-progress')).toContainText('2 clases');
+    await expect(page.locator('#buy-now')).toHaveText('Matricularme ahora');
+    await expect(page.locator('body')).not.toContainText(/Clase 1 abierta|clase gratis|Acceso anual/);
+    await expect(page.locator('#chair-access')).toHaveAttribute('aria-disabled', 'true');
+    await page.locator('#chair-access').click({ force: true });
+    await expect(page.locator('#buy-message')).toContainText(/próximamente/i);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solara-demo-cart') ?? '[]'))).toEqual([]);
+    // Sin comprar, todas las clases están bloqueadas y se puede agregar al carrito.
+    await expect(page.locator('#course-status')).toHaveText('Curso disponible');
+    await expect(page.locator('.lesson-row[data-locked="true"]')).toHaveCount(2);
+    await expect(page.locator('#add-course')).toBeEnabled();
+    await expect(page.locator('#preview-caption')).toContainText('se desbloquean al comprar');
 });
 
 test('idioma: el cambio a inglés traduce las partes generadas', async ({ page }) => {
     await page.goto('/');
-    await page.selectOption('#language', 'en');
-    await expect(page.locator('#hero-title')).toHaveText('Turn every outing into real learning');
-    await expect(page.locator('#site-footer h3').first()).toHaveText('Learn');
-    await expect(page.locator('#catalog-title')).toHaveText('What would you like to learn?');
-    await page.selectOption('#language', 'es');
+    await setLanguage(page, 'en');
+    await expect(page.locator('#hero-title')).toHaveText('Turn every field trip into university learning');
+    await expect(page.locator('#site-footer .d-footer-links a').first()).toHaveText('Courses');
+    await expect(page.locator('#catalog-title')).toHaveText('Modules designed for courses and students');
+    await setLanguage(page, 'es');
+    await expect(page.locator('#catalog-title')).toHaveText('Módulos diseñados para cátedras y estudiantes');
 });
 
 test('carrito: lleva a la página de pago con PayPal en vista previa, sin cobrar ni enviar datos', async ({ page }) => {
@@ -205,20 +216,19 @@ test('movimiento reducido: sin animaciones', async ({ page }) => {
 });
 
 
-test('menú: cada enlace abre su propia página, sin anclas a la portada', async ({ page }) => {
+test('menú: Cursos, Blog, Contacto y Preguntas llevan a su página o sección', async ({ page }) => {
     for (const route of ['/', '/catalogo.html', '/blog.html']) {
         await page.goto(route);
-        const hrefs = await page.$$eval('#main-navigation a, #site-footer a, .footer a', (links) => links.map((link) => link.getAttribute('href')));
-        expect(hrefs.filter((href) => /^(\.\/)?#/.test(href)), route).toEqual([]);
+        const hrefs = await page.$$eval('#main-navigation a', (links) => links.map((link) => link.getAttribute('href')));
+        expect(hrefs, route).toEqual(['./catalogo.html', './blog.html', './#escribenos', './#preguntas']);
     }
-    for (const [link, url, heading] of [['Programas', /programas\.html/, 'Programas y soluciones'], ['Público', /publico\.html/, 'Público'], ['Blog', /blog\.html/, 'Lo último del blog de Solara']]) {
-        await page.goto('/');
+    for (const [link, url, check] of [['Cursos', /catalogo\.html/, 'h1'], ['Blog', /blog\.html/, 'h1'], ['Contacto', /#escribenos$/, '#escribenos'], ['Preguntas', /#preguntas$/, '#preguntas']]) {
+        await page.goto('/blog.html');
         await page.locator('#main-navigation a', { hasText: link }).click();
         await expect(page).toHaveURL(url);
-        await expect(page.locator('h1')).toHaveText(heading);
+        await expect(page.locator(check).first()).toBeVisible();
     }
 });
-
 test('curso: las pestañas abren cada sección en una ventana sin mover la página', async ({ page }) => {
     await page.goto('/curso.html?curso=campo');
     await page.waitForLoadState('networkidle');
@@ -228,10 +238,10 @@ test('curso: las pestañas abren cada sección en una ventana sin mover la pági
     await tab.click();
     const dialog = page.locator('#section-dialog');
     await expect(dialog).toBeVisible();
-    await expect(page.locator('#section-dialog-title')).toHaveText('Temario');
+    await expect(page.locator('#section-dialog-title')).toHaveText('Temario y ejercicios');
     expect(await page.evaluate(() => scrollY)).toBe(before);
     await dialog.locator('[data-open-lesson="1"]').click();
-    await expect(page.locator('#section-dialog-title')).toHaveText('Clases');
+    await expect(page.locator('#section-dialog-title')).toHaveText('Aula virtual');
     await expect(dialog.locator('#player')).toBeVisible();
     await expect(page.locator('#lessons [data-lesson="1"]')).toHaveAttribute('aria-current', 'true');
     await expect(page.locator('#temario #course-syllabus')).toHaveCount(1);
@@ -239,7 +249,7 @@ test('curso: las pestañas abren cada sección en una ventana sin mover la pági
     await expect(dialog).toBeHidden();
     await expect(page.locator('#lecciones #player')).toHaveCount(1);
     await expect(tab).toBeFocused();
-    for (const [id, title] of [['aprendizaje', 'Qué aprenderás'], ['docentes', 'Quién enseña el curso'], ['opiniones', 'Opiniones']]) {
+    for (const [id, title] of [['aprendizaje', 'Qué aprenderás'], ['docentes', 'Quién enseña el curso'], ['opiniones', 'Opiniones'], ['preguntas-curso', 'Preguntas frecuentes']]) {
         await page.locator(`.course-tabs a[href="#${id}"]`).click();
         await expect(page.locator('#section-dialog-title')).toHaveText(title);
         await page.locator('#section-dialog-close').click();
@@ -254,6 +264,7 @@ test('acceso: botón arriba a la derecha, cuenta de demostración y cierre de se
     }
     await page.locator('#account-link').click();
     await expect(page).toHaveURL(/login.html/);
+    await page.waitForLoadState('networkidle');
     await page.fill('#login-email', 'persona@example.com');
     await page.fill('#login-password', 'contraseña-larga');
     await page.locator('#login-form button[type=submit]').click();
@@ -306,6 +317,10 @@ test('pago: debajo del código aparece el correo para pedir un descuento', async
 });
 
 test('curso: tarjeta de progreso con anillo y temario con casillas que siguen al reproductor', async ({ page }) => {
+    // Solo quien compró el curso marca clases (la cuenta de demostración tiene «campo»).
+    await page.goto('/login.html');
+    await page.locator('#demo-login').click();
+    await expect(page).toHaveURL(/campus.html/);
     await page.goto('/curso.html?curso=campo');
     const card = page.locator('#course-progress-card');
     await expect(card).toBeVisible();
@@ -314,7 +329,7 @@ test('curso: tarjeta de progreso con anillo y temario con casillas que siguen al
     await expect(page.locator('#course-start')).toHaveAttribute('href', '#temario');
     await card.getByRole('link', { name: 'Empezar' }).click();
     const dialog = page.locator('#section-dialog');
-    await expect(page.locator('#section-dialog-title')).toHaveText('Clases');
+    await expect(page.locator('#section-dialog-title')).toHaveText('Aula virtual');
     await expect(page.locator('.course-tabs a[href="#lecciones"]')).toHaveAttribute('aria-current', 'true');
     await dialog.locator('#complete-lesson').click();
     await expect(page.locator('#lessons [data-lesson="0"]')).toHaveAttribute('data-done', 'true');
@@ -377,7 +392,7 @@ test('campus: al iniciar sesión se abre el campus con su propia navegación y e
     await expect(page).toHaveURL(/#curso\/campo\/2$/);
 
     // Curso sin acceso y cierre de sesión.
-    await page.goto('/campus.html#curso/gestion-riesgos');
+    await page.goto('/campus.html#curso/sendero');
     await expect(page.locator('.campus-empty')).toContainText('no está en tu cuenta');
     await page.locator('#campus-logout').click();
     await expect(page).toHaveURL(/login.html/);
@@ -388,6 +403,7 @@ test('campus: en móvil la barra lateral se abre como panel y sin desbordamiento
     await page.goto('/login.html');
     await page.locator('#demo-login').click();
     await expect(page).toHaveURL(/campus.html/);
+    await page.waitForLoadState('networkidle');
     await expect(page.locator('#campus-side')).not.toBeInViewport();
     await page.locator('#campus-menu').click();
     await expect(page.locator('#campus-side')).toBeInViewport();
@@ -532,76 +548,6 @@ test('campus: Mi perfil permite subir, recortar y quitar una foto personalizada'
     await expect(page.locator('#campus-user .campus-avatar')).toHaveText('CD');
 });
 
-test('portada: venta de la ruta con temario, prueba social de ejemplo, CTA fijo y pago', async ({ page }) => {
-    const errors = trackErrors(page);
-    await page.setViewportSize({ width: 1920, height: 1080 });
-    await page.goto('/');
-    await expect(page.locator('h1')).toHaveText('Convierte cada salida en aprendizaje real');
-    expect((await page.locator('h1').innerText()).split(/\s+/).length).toBeLessThanOrEqual(8);
-    await expect(page.locator('#main-navigation a')).toHaveCount(4);
-    await expect(page.locator('#hero-proof')).toContainText('alumnos');
-    await expect(page.locator('#hero-proof .is-demo')).toHaveText('Dato de ejemplo');
-    await expect(page.locator('[data-price-total]').first()).toContainText('117');
-    // Temario: tres módulos con duración real; el primero abierto y el botón abre o cierra todos.
-    await expect(page.locator('#curriculum details')).toHaveCount(3);
-    await expect(page.locator('#curriculum details').first()).toHaveAttribute('open', '');
-    await expect(page.locator('#curriculum .sales-module-time').first()).toHaveText(/^\d+:\d{2}$/);
-    await page.locator('#curriculum-toggle').click();
-    await expect(page.locator('#curriculum details[open]')).toHaveCount(3);
-    await expect(page.locator('#curriculum-toggle')).toHaveText('Cerrar todos');
-    // Garantía y preguntas.
-    await expect(page.locator('#guarantee')).toContainText('Garantía de 14 días');
-    // Dos cuadros: para estudiantes (precio e inscripción) y para consejeros (contacto).
-    await expect(page.locator('#precio .offer-box')).toHaveCount(2);
-    await expect(page.locator('#precio .offer-box').first()).toContainText('USD 117');
-    await expect(page.locator('#offer-counselors')).toHaveText('Para consejeros y personas que recomiendan');
-    await expect(page.locator('#precio .offer-box').nth(1).locator('a[href="#escribenos"]')).toHaveText('Contactar');
-    await page.locator('#faq summary', { hasText: '¿Y si no es lo que esperaba?' }).click();
-    await expect(page.locator('#faq-guarantee')).toContainText('14 días');
-    await expect(page.locator('#faq details[open]')).toHaveCount(1);
-    await expect(page.locator('.faq-facts li')).toHaveCount(3);
-    await expect(page.locator('.faq-help a[href="#escribenos"]')).toBeVisible();
-    await page.locator('#faq-open-help').click();
-    await expect(page.locator('.help-bubble')).toHaveAttribute('aria-expanded', 'true');
-    await page.keyboard.press('Escape');
-    // CTA fijo: aparece al pasar el hero y se esconde en el precio.
-    await expect(page.locator('#sales-sticky')).toHaveAttribute('data-visible', 'false');
-    await page.locator('#resultados').scrollIntoViewIfNeeded();
-    await expect(page.locator('#sales-sticky')).toHaveAttribute('data-visible', 'true');
-    await page.locator('#precio').scrollIntoViewIfNeeded();
-    await expect(page.locator('#sales-sticky')).toHaveAttribute('data-visible', 'false');
-    // Video de muestra en una ventana.
-    await page.evaluate(() => scrollTo(0, 0));
-    await page.locator('#video-open').click();
-    await expect(page.locator('#video-dialog')).toBeVisible();
-    await expect(page.locator('#video-player')).toHaveAttribute('src', './media/campo-1.mp4');
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#video-open')).toBeFocused();
-    const unnamed = await page.$$eval('button, a[href]', (items) => items.filter((item) => item.checkVisibility() && !(item.getAttribute('aria-label') || item.textContent.trim())).map((item) => item.outerHTML.slice(0, 80)));
-    expect(unnamed).toEqual([]);
-    // Inscribirse agrega los tres cursos al carrito y lleva al pago.
-    await page.locator('#enroll').click();
-    await expect(page).toHaveURL(/pago\.html/);
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solara-demo-cart')))).toEqual(expect.arrayContaining(['campo', 'biodiversidad', 'sendero']));
-    expect(errors).toEqual([]);
-});
-
-test('portada: en móvil el antes y después usa pestañas y no hay desbordamiento', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 800 });
-    await page.goto('/');
-    await expect(page.locator('#panel-after')).toBeVisible();
-    await expect(page.locator('#panel-before')).toBeHidden();
-    await page.locator('#tab-before').click();
-    await expect(page.locator('#panel-before')).toBeVisible();
-    await page.keyboard.press('ArrowRight');
-    await expect(page.locator('#tab-after')).toBeFocused();
-    await expect(page.locator('#panel-after')).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-    await page.selectOption('#language', 'en');
-    await expect(page.locator('h1')).toHaveText('Turn every outing into real learning');
-    await expect(page.locator('#hero-proof')).toContainText('students');
-});
-
 test('ayuda: abre directo «Escríbenos» con pregunta, comentario, queja o ayuda, y aviso de demostración', async ({ page }) => {
     await page.goto('/publico.html');
     await page.locator('.help-bubble').click();
@@ -646,20 +592,16 @@ test('portada: bloque «Escríbenos» debajo de las preguntas, también sin corr
     expect(saved.at(-1)).toMatchObject({ kind: 'comentario', email: null });
 });
 
-test('menú y pie: sin Escuelas, Precios ni Contacto arriba, y datos de contacto en el pie de todas las páginas', async ({ page }) => {
-    for (const route of ['/', '/catalogo.html', '/publico.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo']) {
+test('pie: mismo pie en todas las páginas, con Programas, Público y «Configuración»', async ({ page }) => {
+    for (const route of ['/', '/catalogo.html', '/publico.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/login.html', '/pago.html']) {
         await page.goto(route);
-        const hrefs = await page.$$eval('#main-navigation a', (links) => links.map((link) => link.getAttribute('href')));
-        expect(hrefs, route).toEqual(['./catalogo.html', './programas.html', './publico.html', './blog.html']);
-        const contact = page.locator('.footer-contact');
-        await expect(contact, route).toHaveCount(1);
-        await expect(contact.locator('dt'), route).toHaveText(['Correo', 'Teléfono', 'WhatsApp', 'Ubicación']);
-        await expect(contact.locator('dd').last()).toHaveText('Costa Rica');
+        await expect(page.locator('#site-footer .d-footer-links a'), route).toHaveText(['Cursos', 'Blog', 'Programas', 'Público', 'Campus', 'Contacto']);
+        await expect(page.locator('#site-footer .d-footer-brand'), route).toContainText('Costa Rica');
     }
-    await page.locator('.footer-contact [data-open-help]').click();
-    await expect(page.locator('.help-panel')).toBeVisible();
+    // «Configuración» del pie abre el mismo panel del encabezado.
+    await page.locator('#site-footer [data-open-settings]').click();
+    await expect(page.getByRole('dialog', { name: 'Configuración' })).toBeVisible();
 });
-
 test('clase: «Empezar» abre el reproductor en una pestaña nueva con controles, marcas, ajustes y fin de clase', async ({ page, context }) => {
     await page.goto('/login.html');
     await page.locator('#demo-login').click();
@@ -710,7 +652,7 @@ test('clase: «Empezar» abre el reproductor en una pestaña nueva con controles
     await tab.locator('#video').evaluate((video) => { video.muted = true; video.currentTime = 5; return video.play().then(() => video.pause()); });
     await tab.reload();
     await expect(tab.locator('.pl-resume')).toContainText('Reanudar');
-    await tab.goto('/clase.html?curso=gestion-riesgos&clase=1');
+    await tab.goto('/clase.html?curso=sendero&clase=1');
     await expect(tab.locator('#center')).toContainText('Esta clase está bloqueada');
     await expect(tab.locator('#video')).not.toHaveAttribute('src', /mp4/);
 });
@@ -738,16 +680,16 @@ test('campus: catálogo y pagos dentro del campus, sin enlaces que regresen al s
     // Catálogo académico con filtros.
     await page.locator('#campus-nav a[data-view="catalogo"]').click();
     await expect(page.locator('#view-title')).toHaveText('Catálogo académico');
-    await expect(page.locator('#cat-grid .cat-card')).toHaveCount(23);
+    await expect(page.locator('#cat-grid .cat-card')).toHaveCount(3);
     await page.locator('#cat-available').check();
     await expect(page.locator('#cat-grid .cat-card')).toHaveCount(3);
     await page.locator('#cat-available').uncheck();
-    await page.fill('#cat-q', 'riesgos outdoor');
+    await page.fill('#cat-q', 'paisaje');
     await expect(page.locator('#cat-grid .cat-card')).toHaveCount(1);
     await page.locator('#cat-grid .cat-card h3 a').click();
-    await expect(page).toHaveURL(/#catalogo\/gestion-riesgos$/);
-    await expect(page.locator('.cat-syllabus li')).toHaveCount(5);
-    await expect(page.locator('.cat-actions')).toContainText('Próximamente');
+    await expect(page).toHaveURL(/#catalogo\/sendero$/);
+    await expect(page.locator('.cat-syllabus li')).toHaveCount(2);
+    await expect(page.locator('.cat-actions')).toContainText('39');
     // Un curso propio lleva al reproductor en otra pestaña.
     await page.goto('/campus.html#catalogo/campo');
     await expect(page.locator('.cat-actions a[target="_blank"]')).toHaveAttribute('href', './clase.html?curso=campo&clase=1');
@@ -761,30 +703,32 @@ test('campus: catálogo y pagos dentro del campus, sin enlaces que regresen al s
     await expect(page.locator('.receipt')).toContainText('DEMOSTRACIÓN');
     await page.keyboard.press('Escape');
     // Matrícula pendiente: el pago se abre en otra pestaña y el campus sigue abierto.
-    await page.evaluate(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['sendero', 'gestion-riesgos'])));
+    await page.evaluate(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['sendero', 'no-existe'])));
     await page.reload();
     await expect(page.locator('.pay-pending')).toContainText('Lectura del paisaje');
-    await expect(page.locator('.pay-pending')).not.toContainText('Gestión de riesgos');
+    await expect(page.locator('.pay-pending')).not.toContainText('no-existe');
 });
 
 test('acceso por pago: las clases están bloqueadas hasta pagar y se desbloquean con el pago de demostración', async ({ page, context }) => {
-    // Sin sesión, en la ficha pública solo se ve la primera clase (vista previa).
+    // Sin sesión, en la ficha pública todas las clases están bloqueadas (también la primera).
     await page.goto('/cursos/sendero.html');
-    await expect(page.locator('#course-syllabus .lesson-row').nth(1)).toHaveAttribute('data-locked', 'true');
-    await page.locator('#lessons [data-lesson="1"]').click();
-    await expect(page.locator('#lesson-lock')).toBeVisible();
-    await expect(page.locator('#lesson-lock')).toContainText('Clase bloqueada');
-    await expect(page.locator('#player')).not.toHaveAttribute('src', /mp4/);
-    await page.locator('#lessons [data-lesson="0"]').click();
-    await expect(page.locator('#lesson-lock')).toBeHidden();
-    await expect(page.locator('#player')).toHaveAttribute('src', './media/sendero-1.mp4');
+    await expect(page.locator('#course-syllabus .lesson-row[data-locked="true"]')).toHaveCount(2);
+    for (const lesson of ['1', '0']) {
+        await page.locator(`#lessons [data-lesson="${lesson}"]`).click();
+        await expect(page.locator('#lesson-lock')).toBeVisible();
+        await expect(page.locator('#lesson-lock')).toContainText('Clase bloqueada');
+        await expect(page.locator('#player')).not.toHaveAttribute('src', /mp4/);
+        await expect(page.locator('#complete-lesson')).toBeHidden();
+    }
     // Con la cuenta de demostración, «Lectura del paisaje» todavía no está pagado.
     await page.goto('/login.html');
     await page.locator('#demo-login').click();
     await expect(page).toHaveURL(/campus.html/);
     await page.goto('/clase.html?curso=sendero&clase=2');
     await expect(page.locator('#center')).toContainText('Esta clase está bloqueada');
-    await expect(page.locator('#outline a[data-locked="true"]')).toHaveCount(1);
+    await expect(page.locator('#center')).not.toContainText('gratis');
+    await expect(page.locator('#lesson-complete')).toBeHidden();
+    await expect(page.locator('#outline a[data-locked="true"]')).toHaveCount(2);
     await expect(page.locator('#video')).not.toHaveAttribute('src', /mp4/);
     // Pagar: el botón lleva al pago con el curso en el carrito.
     await page.locator('#unlock-pay').click();
@@ -879,7 +823,9 @@ test('panel de demostración: el administrador cambia datos (solo en el navegado
     await page.goto('/login.html');
     await page.locator('#demo-staff a', { hasText: 'Administrador' }).click();
     await expect(page.locator('#adm-who')).toContainText('Administrador');
-    await expect(page.locator('#adm-nav a')).toHaveCount(10);
+    await expect(page.locator('#adm-nav a')).toHaveCount(12);
+    await expect(page.locator('#adm-nav a', { hasText: 'Interesados' })).toBeVisible();
+    await expect(page.locator('#adm-nav a', { hasText: 'Blog' })).toBeVisible();
     await page.goto('/admin.html#/cupones');
     await page.locator('#new-coupon').click();
     await page.locator('#adm-dialog [name="code"]').fill('prueba15');
@@ -890,57 +836,52 @@ test('panel de demostración: el administrador cambia datos (solo en el navegado
     await expect(page.locator('[data-code="PRUEBA15"]')).toBeVisible();
     await page.locator('#adm-logout').click();
     await page.locator('[data-demo-role="editor"]').click();
-    await expect(page.locator('#adm-nav a')).toHaveText([/Resumen/, /Cursos/, /Escuelas/, /Imágenes/, /Mensajes/]);
+    await expect(page.locator('#adm-nav a')).toHaveText([/Resumen/, /Cursos/, /Escuelas/, /Imágenes/, /Blog/, /Mensajes/]);
     await page.goto('/admin.html#/personas');
     await expect(page).toHaveURL(/#\/panel$/);
     expect(apiCalls, 'la demostración no llama al servidor').toEqual([]);
 });
 
-test('modos oscuro, negro, café y claro: menú para escoger en todas las páginas, se recuerda y no parpadea al cargar', async ({ page }) => {
+test('modos oscuro, negro, café y claro: se eligen en «Configuración», se recuerdan y no parpadean al cargar', async ({ page }) => {
     const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    const choose = async (name) => {
-        await page.locator('#theme-toggle').click();
-        await expect(page.getByRole('menu', { name: 'Modo de color' })).toBeVisible();
-        await page.getByRole('menuitemradio', { name }).click();
-        await expect(page.getByRole('menu', { name: 'Modo de color' })).toBeHidden();
-    };
     await page.goto('/catalogo.html');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect(page.locator('#theme-toggle')).toHaveAttribute('aria-label', 'Modo de color: Oscuro');
     const dark = await background();
-    // El menú marca el modo actual y se cierra con Escape sin cambiar nada.
-    await page.locator('#theme-toggle').click();
-    await expect(page.getByRole('menuitemradio', { name: 'Oscuro' })).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByRole('menuitemradio', { name: 'Oscuro' })).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect(page.getByRole('menuitemradio', { name: 'Negro' })).toBeFocused();
+    // El panel marca el modo actual y se cierra con Escape sin cambiar nada; el foco vuelve al botón.
+    const toggle = page.locator('#settings-toggle');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const panel = page.getByRole('dialog', { name: 'Configuración' });
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Oscuro' })).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Escape');
-    await expect(page.locator('#theme-menu')).toBeHidden();
-    await expect(page.locator('#theme-toggle')).toBeFocused();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await choose('Negro');
+    await expect(panel).toBeHidden();
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    // Elegir un modo no cierra el panel (se pueden probar varios).
+    await toggle.click();
+    await panel.getByRole('button', { name: 'Negro' }).click();
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Negro' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'black');
-    await expect(page.locator('#theme-toggle')).toHaveAttribute('aria-label', 'Modo de color: Negro');
     expect(await background()).toBe('rgb(26, 26, 26)');
-    expect(await page.evaluate(() => getComputedStyle(document.querySelector('.site-header, .top')).backgroundColor)).toBe('rgb(26, 26, 26)');
+    // Un clic fuera lo cierra.
+    await page.locator('h1').click();
+    await expect(panel).toBeHidden();
     // El modo negro se recuerda al recargar.
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'black');
-    await choose('Café');
+    await setTheme(page, 'Café');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'brown');
-    await expect(page.locator('#theme-toggle')).toHaveAttribute('aria-label', 'Modo de color: Café');
     expect(await background()).toBe('rgb(42, 33, 33)');
-    await choose('Claro');
+    await setTheme(page, 'Claro');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    await expect(page.locator('#theme-toggle')).toHaveAttribute('aria-label', 'Modo de color: Claro');
     expect(await background()).not.toBe(dark);
-    // A la derecha de todo, justo después del carrito.
-    expect(await page.evaluate(() => document.getElementById('open-cart').nextElementSibling?.id)).toBe('theme-toggle');
-    // Se recuerda en las demás páginas (en el panel, el botón está en la barra lateral después de entrar).
+    // Se recuerda en las demás páginas (el campus, la clase y el panel usan su propio botón).
     for (const route of ['/', '/login.html', '/campus.html', '/clase.html?curso=campo&clase=1', '/admin.html']) {
         await page.goto(route);
         await expect(page.locator('html'), route).toHaveAttribute('data-theme', 'light');
-        if (route !== '/admin.html') await expect(page.locator('#theme-toggle'), route).toBeVisible();
+        if (route !== '/admin.html') await expect(page.locator('#settings-toggle, #theme-toggle').first(), route).toBeVisible();
     }
     // Para que no parpadee, cada página aplica el modo con theme-init.js antes de cargar sus estilos.
     const { readdirSync, readFileSync } = await import('node:fs');
@@ -950,27 +891,42 @@ test('modos oscuro, negro, café y claro: menú para escoger en todas las págin
         expect(script, file).toBeGreaterThan(-1);
         expect(script, file).toBeLessThan(html.indexOf('rel="stylesheet"'));
     }
+    // «Restablecer valores» vuelve al modo oscuro.
     await page.goto('/blog.html');
-    await choose('Oscuro');
+    await toggle.click();
+    await panel.getByRole('button', { name: 'Restablecer valores' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
-
-test('accesibilidad: botón junto al modo, ventana con ajustes que se aplican al instante y se recuerdan', async ({ page }) => {
+test('accesibilidad: desde «Configuración», ajustes que se aplican al instante y se recuerdan', async ({ page }) => {
     // Solo errores de JavaScript: al recargar seguido, el navegador cancela descargas de imágenes.
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto('/catalogo.html');
     const html = page.locator('html');
-    // Va justo después del botón de modo claro/oscuro.
-    expect(await page.evaluate(() => document.getElementById('theme-toggle').nextElementSibling?.id)).toBe('a11y-toggle');
-    await page.locator('#a11y-toggle').click();
+    // El panel trae lo básico (texto, contraste, animaciones) y abre la ventana con todos los ajustes.
+    const panel = page.getByRole('dialog', { name: 'Configuración' });
+    await page.locator('#settings-toggle').click();
+    await panel.getByRole('button', { name: 'Grande' }).click();
+    await expect(html).toHaveAttribute('data-a11y-text', 'large');
+    await panel.getByRole('button', { name: /Alto contraste/ }).click();
+    await expect(html).toHaveAttribute('data-a11y-colors', 'contrast');
+    await expect(panel.getByRole('button', { name: /Alto contraste/ })).toHaveAttribute('aria-pressed', 'true');
+    await panel.getByRole('button', { name: /Alto contraste/ }).click();
+    await expect(html).not.toHaveAttribute('data-a11y-colors');
+    await panel.getByRole('button', { name: /Reducir animaciones/ }).click();
+    await expect(html).toHaveAttribute('data-a11y-calm', '');
+    await panel.getByRole('button', { name: /Reducir animaciones/ }).click();
+    await panel.getByRole('button', { name: 'Normal' }).click();
+    await expect(html).not.toHaveAttribute('data-a11y-text');
+    await panel.getByRole('button', { name: 'Más ajustes de accesibilidad' }).click();
     const dialog = page.getByRole('dialog', { name: 'Accesibilidad' });
     await expect(dialog).toBeVisible();
     // Cada ajuste cambia <html> en el momento.
     await dialog.getByRole('radio', { name: 'Muy grande' }).check();
     await expect(html).toHaveAttribute('data-a11y-text', 'xlarge');
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('22px');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('22.4px');
     await dialog.getByRole('radio', { name: 'Blanco y negro' }).check();
     await expect(html).toHaveAttribute('data-a11y-colors', 'gray');
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).filter)).toBe('grayscale(1)');
@@ -1018,7 +974,7 @@ test('accesibilidad: botón junto al modo, ventana con ajustes que se aplican al
     // Escape cierra y el foco vuelve al botón.
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await expect(page.locator('#a11y-toggle')).toBeFocused();
+    await expect(page.locator('#settings-toggle')).toBeFocused();
     await page.mouse.move(400, 300);
     await expect(page.locator('.a11y-mask-top')).toBeVisible();
     // En el celular (sin ratón) la franja va donde se toca.
@@ -1029,8 +985,9 @@ test('accesibilidad: botón junto al modo, ventana con ajustes que se aplican al
     expect(await page.evaluate(() => document.documentElement.dataset.a11yText)).toBe('xlarge');
     await expect(html).toHaveAttribute('data-a11y-mask', '');
     // En inglés, la ventana también.
-    await page.locator('#language').selectOption('en');
-    await page.locator('#a11y-toggle').click();
+    await setLanguage(page, 'en');
+    await page.locator('#settings-toggle').click();
+    await page.getByRole('button', { name: 'More accessibility settings' }).click();
     await expect(page.getByRole('dialog', { name: 'Accessibility' })).toBeVisible();
     // Restablecer lo quita todo.
     await page.getByRole('button', { name: 'Reset all' }).click();
@@ -1041,7 +998,7 @@ test('accesibilidad: botón junto al modo, ventana con ajustes que se aplican al
     // Un dato guardado dañado o desconocido no rompe la página.
     await page.evaluate(() => localStorage.setItem('solara-a11y', '{"text":"<b>","colors":"contrast","otra":true'));
     await page.reload();
-    await expect(page.locator('#a11y-toggle')).toBeVisible();
+    await expect(page.locator('#settings-toggle')).toBeVisible();
     await page.evaluate(() => localStorage.setItem('solara-a11y', '{"text":"enorme","colors":"contrast","otra":true}'));
     await page.reload();
     await expect(html).toHaveAttribute('data-a11y-colors', 'contrast');
@@ -1049,4 +1006,321 @@ test('accesibilidad: botón junto al modo, ventana con ajustes que se aplican al
     await expect(html).not.toHaveAttribute('data-a11y-text');
     await expect(html).not.toHaveAttribute('data-a11y-otra');
     expect(errors).toEqual([]);
+});
+
+test('portada: hero del diseño con datos reales, convenios «Próximamente» y preguntas de una en una', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/');
+    await expect(page.locator('h1')).toHaveText('Convierte cada salida de campo en aprendizaje universitario');
+    await expect(page.locator('#hero-cta')).toHaveAttribute('href', '#cursos');
+    // Sin membresía ni promesas que no existen.
+    await expect(page.locator('body')).not.toContainText(/Acceso anual|pago único|un solo pago|Clase 1 abierta/);
+    // Convenios universitarios: todavía no existe; se ve, pero avisa «Próximamente» y no lleva a ningún lado.
+    const agreements = page.locator('#agreements-soon');
+    await expect(agreements).toHaveAttribute('aria-disabled', 'true');
+    await expect(agreements).toContainText('Próximamente');
+    await agreements.click({ force: true });
+    await expect(page.locator('#agreements-note')).toContainText('llegan pronto');
+    expect(await page.evaluate(() => location.hash)).toBe('');
+    // Preguntas: una abierta a la vez.
+    await expect(page.locator('#faq-title')).toHaveText('Antes de matricularte');
+    const questions = page.locator('#faq summary');
+    await questions.nth(0).click();
+    await questions.nth(2).click();
+    await expect(page.locator('#faq details[open]')).toHaveCount(1);
+    await expect(page.locator('#faq details').nth(2)).toHaveAttribute('open', '');
+    // «Elegir un curso» no mete nada al carrito.
+    await page.locator('#hero-cta').click();
+    await expect(page).toHaveURL(/#cursos$/);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solara-demo-cart') ?? '[]'))).toEqual([]);
+    expect(errors).toEqual([]);
+});
+test('modos negro y café: ninguna página deja restos del verde del modo oscuro', async ({ page }) => {
+    // Busca fondos, bordes y textos verdosos (el verde bosque y sus mezclas).
+    const greenish = () => page.evaluate(() => {
+        const found = [];
+        const toRgb = (value) => [...value.matchAll(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/g)].map(([, r, g, b, a]) => [+r, +g, +b, a === undefined ? 1 : +a])
+            .concat([...value.matchAll(/color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/g)].map(([, r, g, b]) => [r * 255, g * 255, b * 255, 1]));
+        for (const element of document.querySelectorAll('body *')) {
+            const style = getComputedStyle(element);
+            if (style.display === 'none' || style.visibility === 'hidden') continue;
+            for (const [r, g, b, a] of toRgb(`${style.backgroundColor} ${style.borderTopColor} ${style.color}`)) {
+                if (a > 0.3 && g > r + 30 && g > b + 5 && g < 200) found.push(`${element.tagName}.${element.className}`);
+            }
+        }
+        return [...new Set(found)];
+    });
+    await page.goto('/');
+    for (const theme of ['Negro', 'Café']) {
+        await page.goto('/');
+        await setTheme(page, theme);
+        for (const route of ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/pago.html', '/login.html', '/clase.html?curso=campo&clase=1']) {
+            await page.goto(route);
+            expect(await greenish(), `${theme} ${route}`).toEqual([]);
+        }
+    }
+});
+
+test('blog: artículo completo con fecha, índice, listas, consejo, curso relacionado y enlace para copiar', async ({ page, context }) => {
+    const errors = trackErrors(page);
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/articulo.html?post=cuaderno-de-campo');
+    await expect(page).toHaveTitle('Cómo empezar un cuaderno de campo | Solara Field School');
+    const article = page.locator('#blog-article');
+    await expect(article.locator('.article-byline')).toContainText('Equipo Solara');
+    await expect(article.locator('.article-byline time')).toHaveAttribute('datetime', '2026-12-15');
+    await expect(article.locator('.article-byline')).toContainText('15 de diciembre de 2026');
+    // El índice lleva a cada subtítulo.
+    const toc = page.getByRole('navigation', { name: 'En este artículo' });
+    await expect(toc.getByRole('link')).toHaveCount(6);
+    await toc.getByRole('link', { name: 'Separa lo que ves de lo que supones' }).click();
+    await expect(page).toHaveURL(/#seccion-3$/);
+    await expect(page.locator('#seccion-3 h2')).toHaveText('Separa lo que ves de lo que supones');
+    await expect(article.locator('.article-body section ul li')).toHaveCount(4);
+    await expect(article.locator('.article-body section ol li')).toHaveCount(4);
+    await expect(article.getByRole('note')).toContainText('Consejo:');
+    // Curso relacionado y artículos parecidos (primero los del mismo tema).
+    await expect(article.locator('.article-course h2')).toHaveText('Fundamentos de trabajo de campo');
+    await expect(article.locator('.article-course a')).toHaveAttribute('href', /campo/);
+    await expect(article.locator('.related-posts .editorial-meta .post-chip').first()).toHaveText('Trabajo de campo');
+    // Copiar el enlace (sin el #sección).
+    await article.getByRole('button', { name: 'Copiar enlace del artículo' }).click();
+    await expect(article.locator('[data-copy-status]')).toHaveText('Enlace copiado.');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/articulo(\.html)?\?post=cuaderno-de-campo$/);
+    // En inglés, todo el artículo cambia.
+    await setLanguage(page, 'en');
+    await expect(article.locator('h1')).toHaveText('How to start a field notebook');
+    await expect(page.getByRole('navigation', { name: 'In this article' })).toBeVisible();
+    await expect(article.locator('.article-byline')).toContainText('December 15, 2026');
+    expect(errors).toEqual([]);
+});
+
+test('blog: seis artículos y el buscador encuentra palabras dentro del texto', async ({ page }) => {
+    await page.goto('/blog.html');
+    await expect(page.locator('#blog-featured h2')).toHaveText('Cómo empezar un cuaderno de campo');
+    await expect(page.locator('#blog-results')).toHaveText('5 artículos');
+    // «garrapatas» solo aparece dentro de un artículo, no en su título ni en su resumen.
+    await page.locator('#blog-search').fill('garrapatas');
+    await expect(page.locator('#blog-posts h3')).toHaveText(['Lista para una salida de campo segura']);
+    await page.locator('#blog-search').fill('');
+    await page.locator('#blog-topics').getByRole('button', { name: 'Biodiversidad' }).click();
+    await expect(page.locator('#blog-posts h3')).toHaveCount(2);
+    // Un artículo que no existe lo dice, sin errores.
+    await page.goto('/articulo.html?post=no-existe');
+    await expect(page.locator('h1')).toHaveText('Artículo no encontrado');
+});
+
+test('campus: la barra lateral no se sale de lado ni se corta abajo, con el aviso de demostración arriba', async ({ page }) => {
+    await page.goto('/login.html');
+    await page.locator('#demo-login').click();
+    await expect(page).toHaveURL(/campus.html/);
+    for (const [width, height] of [[1280, 800], [1024, 640], [375, 667]]) {
+        await page.setViewportSize({ width, height });
+        await page.goto('/campus.html');
+        await expect(page.locator('#campus-logout')).toBeAttached();
+        if (width < 900) await page.locator('[aria-controls="campus-side"]').first().click();
+        const side = page.locator('#campus-side');
+        const box = await side.evaluate((node) => { node.scrollTop = node.scrollHeight; return { overflow: node.scrollWidth - node.clientWidth }; });
+        expect(box.overflow, `${width}px: sin barra de desplazamiento de lado`).toBeLessThanOrEqual(0);
+        // «Configuración» abajo y «Cerrar sesión» debajo, los dos visibles completos.
+        const settings = await page.locator('#settings-toggle').boundingBox();
+        const logout = await page.locator('#campus-logout').boundingBox();
+        expect(settings.y, `${width}px`).toBeGreaterThanOrEqual(0);
+        expect(logout.y + logout.height, `${width}px: «Cerrar sesión» dentro de la pantalla`).toBeLessThanOrEqual(height);
+        expect(logout.y).toBeGreaterThan(settings.y);
+        // El panel de «Configuración» se abre hacia arriba (encima del botón) y se ve completo.
+        await page.locator('#settings-toggle').click();
+        await expect(page.locator('#settings-panel')).toBeVisible();
+        await side.evaluate((node) => { node.scrollTop = node.scrollHeight; });
+        const panel = await page.locator('#settings-panel').boundingBox();
+        const button = await page.locator('#settings-toggle').boundingBox();
+        expect(panel.y + panel.height, `${width}px: el panel queda encima del botón`).toBeLessThanOrEqual(button.y + 1);
+        expect(await side.evaluate((node) => node.scrollWidth - node.clientWidth), `${width}px`).toBeLessThanOrEqual(0);
+        const options = page.locator('#settings-panel [data-group="theme"] button');
+        await expect(options).toHaveCount(4);
+        for (const option of await options.all()) {
+            await option.scrollIntoViewIfNeeded();
+            const item = await option.boundingBox();
+            expect(item.y, `${width}px`).toBeGreaterThanOrEqual(0);
+            expect(item.y + item.height, `${width}px: opción del modo dentro de la pantalla`).toBeLessThanOrEqual(height);
+            expect(item.x + item.width, `${width}px`).toBeLessThanOrEqual(width);
+        }
+        await page.keyboard.press('Escape');
+    }
+});
+
+// Estados de venta del curso. El sitio de demostración tiene los tres cursos Disponibles: aquí se
+// cambia «sendero» en data.js al vuelo para verlo en Early Bird y en Próximamente.
+async function sendero(page, fields) {
+    await page.route('**/js/data.js', async (route) => {
+        const body = readFileSync(new URL('../../site/js/data.js', import.meta.url), 'utf8').replace("id: 'sendero', topic: 'field-studies', title: 'Lectura del paisaje', level: 'Inicial', price: 39, image: 'trail', sample: true,", `id: 'sendero', topic: 'field-studies', title: 'Lectura del paisaje', level: 'Inicial', image: 'trail', ${fields}`);
+        await route.fulfill({ body, contentType: 'text/javascript' });
+    });
+}
+
+test('curso en Early Bird: precio anticipado, regular tachado, fecha y botón de reserva', async ({ page }) => {
+    const errors = trackErrors(page);
+    await sendero(page, "sample: false, state: 'presale', price: 29, regularPrice: 49, launchDate: '2099-01-30',");
+    await page.goto('/curso.html?curso=sendero');
+    await expect(page.locator('#buy-price')).toHaveText(/29/);
+    await expect(page.locator('#buy-price-note s')).toHaveText(/49/);
+    await expect(page.locator('#buy-price-note')).toContainText('Early Bird');
+    await expect(page.locator('#buy-price-note')).toContainText('30 de enero de 2099');
+    await expect(page.locator('#buy-now')).toHaveText('Matricularme con precio Early Bird');
+    await expect(page.locator('#buy-includes')).toContainText('Acceso a todas las clases el 30 de enero de 2099');
+    await page.locator('#buy-now').click();
+    await expect(page).toHaveURL(/pago\.html/);
+    expect(errors).toEqual([]);
+});
+
+test('curso Próximamente: sin precio y «Avísame» con formulario sin cuenta', async ({ page }) => {
+    const errors = trackErrors(page);
+    await sendero(page, "sample: false, state: 'soon', price: null, launchDate: '2099-03-01',");
+    await page.goto('/curso.html?curso=sendero');
+    await expect(page.locator('#buy-price')).toHaveText('Próximamente');
+    await expect(page.locator('#buy-price-note')).toContainText('Fecha estimada: 1 de marzo de 2099');
+    await expect(page.locator('#buy-card')).not.toContainText('USD');
+    // Sin ficha: no hay temario, clases, docentes, opiniones, preguntas ni carrito; solo «Avísame».
+    for (const id of ['#temario', '#lecciones', '#docentes', '#opiniones', '#preguntas-curso', '#add-course', '#buy-includes', '#course-stats', '.course-tabs']) await expect(page.locator(id)).toBeHidden();
+    await expect(page.locator('#buy-now')).toHaveText('Avísame cuando esté disponible');
+    await page.locator('#buy-now').click();
+
+    const dialog = page.locator('#notify-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel('Nombre')).toBeFocused();
+    await dialog.getByLabel('Nombre').fill('Ana Mora');
+    await dialog.getByLabel('Correo electrónico').fill('ana@ejemplo.test');
+    await dialog.getByRole('button', { name: 'Avísame' }).click();
+    await expect(dialog.locator('#notify-message')).toHaveText('Marca la casilla para que podamos avisarte.');
+    await dialog.getByLabel('Teléfono o WhatsApp (opcional)').fill('abc');
+    await dialog.getByLabel('Acepto que Solara me contacte sobre este curso.').check();
+    await dialog.getByRole('button', { name: 'Avísame' }).click();
+    await expect(dialog.locator('#notify-message')).toContainText('El teléfono solo puede tener números');
+    await dialog.getByLabel('Teléfono o WhatsApp (opcional)').fill('+506 8888-0000');
+    await dialog.getByRole('button', { name: 'Avísame' }).click();
+    await expect(dialog).toContainText('Es una demostración: tus datos no se guardaron ni se enviaron.');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#notify-dialog')).toHaveCount(0);
+
+    // En la tarjeta del catálogo tampoco aparece el precio.
+    await page.goto('/catalogo.html');
+    // En el catálogo, la tarjeta no lleva al curso: solo ofrece «Avísame».
+    const card = page.locator('#catalog-results .course-row.is-soon').filter({ hasText: 'Lectura del paisaje' });
+    await expect(card).toContainText('Próximamente');
+    await expect(card).not.toContainText('USD');
+    await expect(page.locator('#catalog-results a[href*="sendero"]')).toHaveCount(0);
+    await card.getByRole('button', { name: /Avísame cuando esté disponible/ }).click();
+    await expect(page.locator('#notify-dialog')).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+test('panel: los botones caben en su caja y «Cerrar sesión» se ve sin bajar, en computadora y celular', async ({ page }) => {
+    for (const [width, height] of [[1366, 768], [390, 844]]) {
+        await page.setViewportSize({ width, height });
+        await page.goto('/admin.html');
+        await page.evaluate(() => localStorage.clear());
+        await page.reload();
+        // Entrada: las dos cuentas de demostración dentro de la tarjeta; «Volver a los datos» con estilo de enlace.
+        const card = await page.locator('#adm-demo-login').boundingBox();
+        for (const button of await page.locator('[data-demo-role]').all()) {
+            const box = await button.boundingBox();
+            expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width + 1);
+        }
+        expect(await page.locator('#adm-demo-reset').evaluate((node) => getComputedStyle(node).textDecorationLine)).toContain('underline');
+
+        await page.locator('[data-demo-role=admin]').click();
+        await expect(page.locator('.adm-head h1')).toContainText('Hola');
+        const logout = page.locator('#adm-logout');
+        if (width > 860) {
+            const box = await logout.boundingBox();
+            expect(box.y + box.height).toBeLessThanOrEqual(height);
+        }
+        // Los botones del pie tienen la misma altura.
+        const heights = await page.locator('.adm-side-foot > a.adm-btn, #adm-logout').evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().height)));
+        expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(2);
+        await logout.click();
+    }
+});
+
+test('portada: los botones del encabezado miden lo mismo y en el celular caben en una fila', async ({ page }) => {
+    const controls = '#sales-header :is(#open-cart, #settings-toggle, #account-link, #navigation-toggle)';
+    for (const width of [1366, 820, 390, 360]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto('/');
+        const boxes = await page.locator(controls).evaluateAll((nodes) => nodes.filter((node) => node.offsetParent).map((node) => node.getBoundingClientRect()).map(({ y, height }) => [Math.round(y), Math.round(height)]));
+        expect(new Set(boxes.map(([, height]) => height)), `mismo alto a ${width} px`).toEqual(new Set([36]));
+        expect(new Set(boxes.map(([y]) => y)).size, `todos en la misma fila a ${width} px`).toBe(1);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    // Celular: marca, carrito, «Configuración», «Iniciar sesión» y «Menú» en una fila; el menú abre los enlaces.
+    await expect(page.locator('#main-navigation a').first()).toBeHidden();
+    const [brand, cart] = await Promise.all(['#sales-header .brand', '#open-cart'].map((selector) => page.locator(selector).boundingBox()));
+    expect(Math.abs((brand.y + brand.height / 2) - (cart.y + cart.height / 2))).toBeLessThan(12);
+    await page.locator('#navigation-toggle').click();
+    await expect(page.locator('#main-navigation a').first()).toBeVisible();
+    // En el celular «Configuración» e «Iniciar sesión» son solo íconos, pero conservan su nombre.
+    await expect(page.locator('#settings-toggle')).toHaveAccessibleName(/^Configuración/);
+    await expect(page.locator('#account-link')).toHaveAccessibleName('Iniciar sesión');
+});
+test('accesibilidad: «Grande» y «Extra» agrandan de verdad las letras de cada página', async ({ page }) => {
+    const sizes = () => page.evaluate(() => ['main p', '#main-navigation a', 'h1'].map((selector) => parseFloat(getComputedStyle(document.querySelector(selector)).fontSize)));
+    for (const route of ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/pago.html', '/login.html']) {
+        await page.goto(route);
+        const normal = await sizes();
+        await page.evaluate(() => localStorage.setItem('solara-a11y', JSON.stringify({ text: 'xlarge' })));
+        await page.reload();
+        const big = await sizes();
+        // Texto y menú crecen lo mismo que la página; los títulos, que ya son grandes, crecen menos.
+        expect(big[0] / normal[0], route + ' texto').toBeGreaterThan(1.3);
+        expect(big[1] / normal[1], route + ' menú').toBeGreaterThan(1.3);
+        expect(big[2], route + ' título').toBeGreaterThan(normal[2]);
+        await page.evaluate(() => localStorage.removeItem('solara-a11y'));
+    }
+});
+
+test('accesibilidad: control deslizante del tamaño del texto (Normal es el mínimo) que se recuerda', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/catalogo.html');
+    await page.waitForLoadState('networkidle');
+    const html = page.locator('html');
+    const base = () => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+    await page.locator('#settings-toggle').click();
+    const range = page.locator('#settings-text-scale');
+    await expect(range).toHaveAttribute('min', '100');
+    await expect(range).toHaveValue('100');
+    await range.fill('155');
+    await expect(page.locator('#settings-panel .d-range-value')).toHaveText('155 %');
+    expect(await base()).toBeCloseTo(16 * 1.55, 1);
+    await expect(html).toHaveAttribute('data-a11y-scale', '');
+    // Ningún botón queda marcado: es un tamaño a la medida. El panel sigue abierto.
+    await expect(page.locator('#settings-panel [data-group="text"] [aria-pressed="true"]')).toHaveCount(0);
+    await expect(page.locator('#settings-panel')).toBeVisible();
+    // Coincide con «Grande»: se marca el botón.
+    await range.fill('120');
+    await expect(page.locator('#settings-panel [data-group="text"] [data-value="large"]')).toHaveAttribute('aria-pressed', 'true');
+    await range.fill('170');
+    // Se recuerda en otra página, aplicado antes de pintar.
+    await page.goto('/blog.html');
+    expect(await base()).toBeCloseTo(16 * 1.7, 1);
+    await page.locator('#settings-toggle').click();
+    await expect(range).toHaveValue('170');
+    // Un botón reemplaza el tamaño a la medida.
+    await page.locator('#settings-panel [data-group="text"] [data-value="normal"]').click();
+    expect(await base()).toBe(16);
+    await expect(html).not.toHaveAttribute('data-a11y-scale');
+    await expect(range).toHaveValue('100');
+    expect(errors).toEqual([]);
+});
+
+test('accesibilidad: con el texto al máximo, el encabezado cabe (pasa a «Menú») y nada se sale de la pantalla', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('solara-a11y', JSON.stringify({ scale: 175 })));
+    for (const width of [1366, 1024, 820, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        for (const route of ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/pago.html', '/login.html']) {
+            await page.goto(route);
+            await page.waitForLoadState('networkidle');
+            expect(await page.evaluate(() => document.documentElement.scrollWidth), `${route} a ${width} px`).toBeLessThanOrEqual(width);
+            await expect(page.locator('#navigation-toggle'), `${route} a ${width} px`).toBeVisible();
+        }
+    }
 });

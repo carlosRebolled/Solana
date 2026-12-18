@@ -7,6 +7,7 @@ import { Session } from '../models/Session.js';
 import { Enrollment } from '../models/Enrollment.js';
 import { PasswordReset, UserState, LessonProgress } from '../models/Account.js';
 import { purchasesFor } from './OrderService.js';
+import { archivedCoursesFor } from './CatalogService.js';
 import { createResetLink } from './UserService.js';
 import { environmentOf } from '../config/environment.js';
 import { sendMail } from '../lib/mail.js';
@@ -27,29 +28,34 @@ export async function register(env, ip, data) {
 // Siempre se verifica una contraseña, exista o no la cuenta, para que el tiempo de respuesta no
 // revele qué correos están registrados.
 export async function login(env, ip, { email, password }) {
-    const buckets = [`login:${email}`, `login-ip:${ip}`];
+    // Por correo + IP y por IP con el límite normal; solo por correo con uno más alto. Así alguien
+    // desde otra red no puede bloquear la cuenta de otra persona con unos pocos intentos.
+    const buckets = [`login:${email}:${ip}`, `login-ip:${ip}`];
+    const emailBucket = [`login:${email}`];
     await checkAttempts(env, buckets);
+    await checkAttempts(env, emailBucket, 50);
     const user = await User.findByEmail(env.DB, email);
     const valid = await verifyPassword(password, user?.password_hash ?? DUMMY_HASH);
     if (!user || !valid) {
-        await recordFailure(env, buckets);
+        await recordFailure(env, [...buckets, ...emailBucket]);
         throw unauthorized('El correo o la contraseña no son correctos.');
     }
     if (user.status !== 'active') throw forbidden('Esta cuenta está desactivada. Escríbenos si crees que es un error.');
-    await clearFailures(env, [`login:${email}`]);
+    await clearFailures(env, [`login:${email}:${ip}`]);
     return user;
 }
 
 // Cuenta, cursos con acceso, compras y estado del campus.
 export async function profile(env, user) {
-    const [enrollments, purchases, state] = await Promise.all([
-        Enrollment.forUser(env.DB, user.id), purchasesFor(env, user.id), UserState.forUser(env.DB, user.id)
+    const [enrollments, purchases, state, archived] = await Promise.all([
+        Enrollment.forUser(env.DB, user.id), purchasesFor(env, user.id), UserState.forUser(env.DB, user.id), archivedCoursesFor(env, user.id)
     ]);
     return {
         user: User.toPublic(user),
         enrollments: enrollments.map((row) => ({ course: row.course_id, source: row.source, order: row.order_id, grantedAt: row.granted_at })),
         purchases,
-        state
+        state,
+        archivedCourses: archived
     };
 }
 
@@ -72,8 +78,13 @@ export async function saveState(env, user, key, value) {
 
 // Cierra las sesiones en todos los dispositivos; el controlador abre una nueva en este.
 export async function changePassword(env, user, { current, password }) {
+    const bucket = [`password:${user.id}`];
+    await checkAttempts(env, bucket);
     const row = await User.find(env.DB, user.id);
-    if (!(await verifyPassword(current, row.password_hash))) throw unauthorized('La contraseña actual no es correcta.');
+    if (!(await verifyPassword(current, row.password_hash))) {
+        await recordFailure(env, bucket);
+        throw unauthorized('La contraseña actual no es correcta.');
+    }
     await env.DB.batch([User.setPasswordStatement(env.DB, user.id, await hashPassword(password)), Session.deleteForUserStatement(env.DB, user.id)]);
 }
 

@@ -4,6 +4,11 @@
 // La elección se guarda en el navegador («solara-a11y») y theme-init.js la aplica antes de pintar
 // como atributos <html data-a11y-…>. Los estilos de cada ajuste están en a11y.css.
 const KEY = 'solara-a11y';
+// Tamaño del texto a la medida (control deslizante de «Configuración»), en % de lo normal. «Grande» y
+// «Muy grande» equivalen a 120 y 140. Normal (100) es lo más pequeño posible.
+export const SCALE = { min: 100, max: 175, step: 5 };
+export const TEXT_SCALE = { normal: 100, large: 120, xlarge: 140 };
+const validScale = (value) => Number.isInteger(value) && value > SCALE.min && value <= SCALE.max && value % SCALE.step === 0;
 const root = () => document.documentElement;
 
 // Cada ajuste: `choices` = elegir uno (el primero es el normal); sin `choices` = sí o no.
@@ -61,6 +66,11 @@ export function cleanSettings(raw) {
         const value = raw?.[item.key];
         if (item.choices ? item.choices.some(([id]) => id === value) && value !== 'normal' : value === true) clean[item.key] = value;
     }
+    // Un tamaño a la medida reemplaza a «Grande» o «Muy grande» (una sola fuente del tamaño).
+    if (validScale(raw?.scale)) {
+        clean.scale = raw.scale;
+        delete clean.text;
+    }
     return clean;
 }
 
@@ -71,7 +81,7 @@ export function readSettings() {
 // Pasa los ajustes a <html> (lo mismo que hace theme-init.js al cargar) y prende o apaga lo que
 // necesita JavaScript: la máscara de lectura, la guía y la pausa de videos.
 export function applySettings(settings) {
-    const known = new Set(ITEMS.map((item) => `data-a11y-${item.key}`));
+    const known = new Set(ITEMS.map((item) => `data-a11y-${item.key}`).concat('data-a11y-scale'));
     for (const name of root().getAttributeNames()) if (name.startsWith('data-a11y-') && !known.has(name)) root().removeAttribute(name);
     for (const item of ITEMS) {
         const value = settings[item.key] ?? DEFAULT(item);
@@ -79,6 +89,13 @@ export function applySettings(settings) {
         if (value === true) root().setAttribute(name, '');
         else if (value && value !== 'normal') root().setAttribute(name, value);
         else root().removeAttribute(name);
+    }
+    if (settings.scale) {
+        root().setAttribute('data-a11y-scale', '');
+        root().style.setProperty('--a11y-scale', String(settings.scale / 100));
+    } else {
+        root().removeAttribute('data-a11y-scale');
+        root().style.removeProperty('--a11y-scale');
     }
     if (settings.vision) ensureColorFilters();
     syncReadingTools(settings);
@@ -171,7 +188,7 @@ export function dialogContent(settings, pick = (pair) => pair[0]) {
         if (!item.choices) {
             return `<label class="a11y-switch"><input type="checkbox" name="${item.key}"${settings[item.key] ? ' checked' : ''}${described}><span class="a11y-switch-text"><strong>${esc(pick(item.label))}</strong>${hint}</span></label>`;
         }
-        const current = settings[item.key] ?? 'normal';
+        const current = settings[item.key] ?? (item.key === 'text' && settings.scale ? '' : 'normal');
         const options = item.choices.map(([id, label]) => `<label><input type="radio" name="${item.key}" value="${id}"${current === id ? ' checked' : ''}><span>${esc(pick(label))}</span></label>`).join('');
         return `<fieldset class="a11y-choice"${described}><legend>${esc(pick(item.label))}</legend><div class="a11y-options">${options}</div>${hint}</fieldset>`;
     };
@@ -188,10 +205,12 @@ export function dialogContent(settings, pick = (pair) => pair[0]) {
 }
 
 // Lee el formulario de la ventana y devuelve los ajustes elegidos.
-function formSettings(form) {
+function formSettings(form, changed) {
     const data = new FormData(form);
     const settings = {};
     for (const item of ITEMS) settings[item.key] = item.choices ? (data.get(item.key) ?? 'normal') : data.has(item.key);
+    // El tamaño a la medida se conserva, salvo que se acabe de elegir un tamaño en la ventana.
+    if (changed !== 'text') settings.scale = readSettings().scale;
     return cleanSettings(settings);
 }
 
@@ -204,7 +223,7 @@ function dialog() {
     node.id = 'a11y-dialog';
     node.className = 'a11y-dialog';
     node.setAttribute('aria-labelledby', 'a11y-title');
-    node.addEventListener('change', () => markProfiles(node, saveSettings(formSettings(node.querySelector('form')))));
+    node.addEventListener('change', (event) => markProfiles(node, saveSettings(formSettings(node.querySelector('form'), event.target.name))));
     node.addEventListener('click', (event) => {
         if (event.target === node) return node.close(); // clic fuera de la ventana
         const profile = PROFILES.find((item) => item.id === event.target.closest('[data-profile]')?.dataset.profile);
@@ -238,6 +257,11 @@ function markProfiles(node, settings) {
 
 function fill(node, settings) {
     node.innerHTML = dialogContent(settings, pickText);
+}
+
+// Idioma de la ventana cuando se abre desde otro lugar (el panel «Configuración»).
+export function setA11yLanguage(pick) {
+    pickText = pick;
 }
 
 export function openA11yDialog() {

@@ -3,7 +3,7 @@
 // solo da acceso cuando PayPal confirma el cobro. El navegador nunca decide el precio ni el acceso.
 // Sin servidor (GitHub Pages): VISTA PREVIA, no se conecta a PayPal ni cobra; el pago se simula.
 import { courses, payments, discountCodes, discountContactEmail, isForSale, backend, account } from './data.js';
-import { $, tr, esc, courseText, onLanguage, setTitle, getSession } from './ui.js';
+import { $, tr, esc, courseText, levelText, onLanguage, setTitle, getSession } from './ui.js';
 import { recordPurchase, hasAccess } from './entitlements.js';
 import { api } from './backend.js';
 
@@ -36,7 +36,7 @@ const discountValue = (subtotal) => {
 };
 
 function renderSummary() {
-    setTitle(tr('Pago', 'Payment'));
+    setTitle(tr('Matrícula y pago', 'Enrollment and payment'));
     const owned = [...readCart()].filter((id) => hasAccess(id));
     if (owned.length) {
         localStorage.setItem('solara-demo-cart', JSON.stringify([...readCart()].filter((id) => !hasAccess(id))));
@@ -49,10 +49,13 @@ function renderSummary() {
     const list = items();
     const subtotal = list.reduce((sum, course) => sum + course.price, 0);
     const off = discountValue(subtotal);
+    const lessonsText = (count) => tr(`${count} ${count === 1 ? 'clase' : 'clases'}`, `${count} ${count === 1 ? 'lesson' : 'lessons'}`);
     $('order-items').innerHTML = list.length
-        ? list.map((course) => `<li><img src="./media/${course.image}.jpg" alt="" width="64" height="48"><span>${esc(courseText(course).title)}</span><strong>${esc(money(course.price))}</strong>
-            <button class="order-remove" type="button" data-remove-item="${course.id}" aria-label="${tr('Quitar del carrito:', 'Remove from cart:')} ${esc(courseText(course).title)}" title="${tr('Quitar', 'Remove')}">✕</button></li>`).join('')
+        ? list.map((course) => `<li class="co-item"><img src="./media/${course.image}.jpg" alt="" width="64" height="48"><span class="co-item-text"><strong>${esc(courseText(course).title)}</strong><small>${esc(levelText(course.level))} · ${esc(lessonsText(course.lessons?.length ?? 0))}</small></span><span class="co-item-price">${esc(money(course.price))}</span>
+            <button class="co-remove" type="button" data-remove-item="${course.id}" aria-label="${tr('Quitar del carrito:', 'Remove from cart:')} ${esc(courseText(course).title)}" title="${tr('Quitar', 'Remove')}"></button></li>`).join('')
         : `<li class="empty">${tr('Tu carrito está vacío.', 'Your cart is empty.')} <a href="./catalogo.html">${tr('Ver cursos', 'Browse courses')}</a></li>`;
+    $('order-count').textContent = list.length ? tr(`${list.length} ${list.length === 1 ? 'curso' : 'cursos'}`, `${list.length} ${list.length === 1 ? 'course' : 'courses'}`) : '';
+    $('pay-label').textContent = list.length ? tr(`Confirmar y pagar ${money(subtotal - off)}`, `Confirm and pay ${money(subtotal - off)}`) : tr('Confirmar y pagar', 'Confirm and pay');
     $('order-clear').hidden = list.length < 2;
     $('order-subtotal').textContent = money(subtotal);
     $('discount-line').hidden = !discount;
@@ -215,6 +218,16 @@ $('order-clear').addEventListener('click', () => {
 onLanguage(renderSummary);
 addEventListener('solara:cart', (event) => { if (event.detail?.from !== 'checkout') renderSummary(); });
 addEventListener('storage', ({ key }) => { if (key === 'solara-demo-cart') renderSummary(); });
+
+// Código escrito en la ventana del carrito: se aplica aquí, con la misma validación de siempre.
+try {
+    const fromCart = sessionStorage.getItem('solara-cart-code');
+    sessionStorage.removeItem('solara-cart-code');
+    if (fromCart && items().length) {
+        $('discount-code').value = fromCart;
+        $('discount-form').requestSubmit();
+    }
+} catch { /* sin almacenamiento: se escribe a mano */ }
 
 // ---------- Pago con servidor ----------
 

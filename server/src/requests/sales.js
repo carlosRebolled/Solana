@@ -59,3 +59,19 @@ export function orderSearchRequest(url) {
     const status = url.searchParams.get('status');
     return { q: text(url.searchParams.get('q'), { field: 'q', max: 100 }), status: ORDER_STATUSES.includes(status) ? status : null };
 }
+
+// Rango del reporte de ingresos: fechas AAAA-MM-DD opcionales; «hasta» incluye ese día completo.
+// Sin fechas se entregan todos los pagos.
+export function incomeRequest(url) {
+    const read = (name) => {
+        const value = (url.searchParams.get(name) ?? '').trim();
+        if (!value) return null;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))) throw badRequest('Escribe la fecha como año-mes-día, por ejemplo 2026-01-31.', { field: name });
+        return value;
+    };
+    const from = read('from');
+    const to = read('to');
+    if (from && to && from > to) throw badRequest('La fecha «desde» no puede ser después de «hasta».', { field: 'from' });
+    const nextDay = to && new Date(Date.parse(`${to}T00:00:00Z`) + 86400000).toISOString();
+    return { from, to, fromIso: from ? `${from}T00:00:00.000Z` : null, beforeIso: nextDay };
+}

@@ -5,7 +5,7 @@ export const COURSE_WAVES = ['A', 'B', 'C'];
 // Estados que se muestran en el sitio público.
 export const VISIBLE_STATUSES = ['published', 'coming_soon'];
 
-const FIELDS = ['topic', 'status', 'level', 'price_cents', 'image', 'title_es', 'title_en', 'description_es', 'description_en', 'audience_es', 'audience_en', 'wave', 'position'];
+const FIELDS = ['topic', 'status', 'level', 'price_cents', 'early_price_cents', 'launch_date', 'image', 'title_es', 'title_en', 'description_es', 'description_en', 'audience_es', 'audience_en', 'wave', 'position'];
 
 export const Course = {
     find: (db, id) => db.prepare('SELECT * FROM courses WHERE id = ?').bind(id).first(),
@@ -22,7 +22,7 @@ export const Course = {
     // Datos mínimos para vender o revisar el acceso.
     async findForSale(db, ids) {
         const placeholders = ids.map(() => '?').join(',');
-        const { results } = await db.prepare(`SELECT id, title_es, price_cents, currency, status FROM courses WHERE id IN (${placeholders})`).bind(...ids).all();
+        const { results } = await db.prepare(`SELECT id, title_es, price_cents, early_price_cents, launch_date, currency, status FROM courses WHERE id IN (${placeholders})`).bind(...ids).all();
         return results;
     },
 
@@ -32,6 +32,11 @@ export const Course = {
                 (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id AND l.video_key IS NOT NULL) AS video_count,
                 (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id) AS enrollment_count
             FROM courses c ORDER BY c.position, c.title_es`).all();
+        return results;
+    },
+
+    async archivedForUser(db, userId) {
+        const { results } = await db.prepare("SELECT c.* FROM courses c JOIN enrollments e ON e.course_id = c.id WHERE e.user_id = ? AND c.status = 'archived' ORDER BY c.position, c.title_es").bind(userId).all();
         return results;
     },
 
@@ -77,5 +82,5 @@ export const Course = {
     // Para lotes atómicos: al cambiar el tema de una escuela, sus cursos se mueven con ella.
     moveTopicStatement: (db, from, to) => db.prepare('UPDATE courses SET topic = ? WHERE topic = ?').bind(to, from),
 
-    serialize: (row) => ({ ...row, price: row.price_cents === null ? null : row.price_cents / 100 })
+    serialize: (row) => ({ ...row, price: row.price_cents === null ? null : row.price_cents / 100, early_price: row.early_price_cents === null || row.early_price_cents === undefined ? null : row.early_price_cents / 100 })
 };

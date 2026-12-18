@@ -17,7 +17,7 @@ export const demoLogin = (message = '') => `<div class="adm-login" id="adm-demo-
     <p>Versión de demostración: prueba el panel con datos de ejemplo. Lo que cambies se guarda solo en este navegador y no toca datos reales.</p>
     <div class="adm-demo-accounts">
         <button class="adm-btn" type="button" data-demo-role="admin">Entrar como administrador<small>admin@demo.solara · controla todo</small></button>
-        <button class="adm-btn ghost" type="button" data-demo-role="editor">Entrar como colaborador<small>colaborador@demo.solara · cursos, archivos, escuelas y mensajes</small></button>
+        <button class="adm-btn ghost" type="button" data-demo-role="editor">Entrar como colaborador<small>colaborador@demo.solara · cursos, archivos, escuelas, blog y mensajes (sin precios)</small></button>
     </div>
     <p class="adm-error" role="alert">${esc(message)}</p>
     <button class="adm-link adm-small" type="button" id="adm-demo-reset">Volver a los datos de ejemplo del principio</button>

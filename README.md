@@ -54,13 +54,13 @@ Todo lo publicado vive en `site/`. Cada texto visible tiene su versión en ingl�
 | Cursos (título, nivel, descripción, lecciones) | `site/js/data.js` | `courses` (español) y `englishCourses` (inglés), con el mismo `id` |
 | Videos de las lecciones | `site/media/` | `<id del curso>-<número de lección>.mp4`, por ejemplo `campo-1.mp4` |
 | Fotos de cursos y escuelas | `site/media/` | `<image>.jpg`, según el campo `image` del curso o la escuela |
-| Precios | `site/js/data.js` | `price` de cada curso (USD). Son precios de muestra hasta que se confirmen los definitivos |
+| Precios | `site/js/data.js` | `price` de cada curso (USD). Con servidor, el precio se cambia en el panel (solo el administrador) |
 | Escuelas | `site/js/data.js` | `schools`: `id`, `topic`, título y descripción en ambos idiomas |
 | Rutas, planes, testimonios de ejemplo, footer | `site/js/data.js` | `paths`, `plans`, `testimonials`, `events`, `footerColumns` |
 | Campaña promocional | `site/js/data.js` | `promotion`: déjala con `active: false` mientras no haya campaña real |
 | Seis áreas temáticas | `site/index.html` y `site/catalogo.html` | `<select id="catalog-topic">`; el `value` debe coincidir con el `topic` de cada curso |
 | Temas de la portada («Explora por tema») | `site/index.html` | Botones `data-topic` (usan el `id` de un curso) |
-| Artículos del blog | `site/js/editorial.js` | `topics` y `posts` (texto en `es` y `en`, foto y curso relacionado) |
+| Artículos del blog | Panel `/admin` → Blog (con servidor) · `site/js/posts.js` (demostración) | Título, resumen y texto en `es` y `en`, tema, foto y curso relacionado |
 | Resultados | `site/js/app.js` | `metrics`: solo totales verificados y su periodo; `null` muestra «Por publicar» |
 | Contacto | `site/index.html` | Sección `id="contacto"`; actualiza también la respuesta de contacto en `site/js/help-chat.js` |
 | Burbuja de ayuda | `site/js/help-chat.js` | `questions`: pregunta, respuesta y enlace opcional en ambos idiomas |

@@ -7,22 +7,40 @@ import { School } from '../models/School.js';
 import { LearningPath } from '../models/LearningPath.js';
 import { Setting } from '../models/Setting.js';
 import { deleteObjects } from './MediaService.js';
+import { schoolToday } from '../lib/courseSale.js';
 
 // Campos que cambiaron, para el registro de cambios.
 const changes = (before, after) => Object.fromEntries(Object.entries(after).filter(([key, value]) => before[key] !== value));
 
 // ---------- Cursos ----------
 
+// Early Bird (preventa): precio regular, precio anticipado menor, fecha de lanzamiento que no haya
+// pasado y al menos una clase, porque el curso se abre solo ese día. `lessons`: clases que ya tiene.
+function checkPresale(data, before, lessons) {
+    const { presale } = data;
+    delete data.presale;
+    if (!presale) return;
+    if (data.price_cents === null) throw badRequest('Pon el precio regular: es el que tendrá el curso después del lanzamiento.', { field: 'price' });
+    if (data.early_price_cents === null) throw badRequest('Falta el precio Early Bird. Solo el administrador puede ponerlo.', { field: 'early_price' });
+    if (data.early_price_cents >= data.price_cents) throw badRequest('El precio Early Bird debe ser menor que el precio regular.', { field: 'early_price' });
+    if (!data.launch_date) throw badRequest('Elige la fecha de lanzamiento: hasta ese día vale el precio Early Bird.', { field: 'launch_date' });
+    if (data.launch_date !== before?.launch_date && data.launch_date < schoolToday()) throw badRequest('La fecha de lanzamiento ya pasó. Si el curso ya está listo, ponlo como Disponible.', { field: 'launch_date' });
+    if (!lessons) throw badRequest('Agrega al menos una clase antes de abrir la preventa: el curso se abre solo el día del lanzamiento.', { field: 'status' });
+}
+
 export async function createCourse(env, id, data) {
     if (await Course.exists(env.DB, id)) throw conflict('Ya existe un curso con ese identificador.');
+    checkPresale(data, null, 0);
     await Course.create(env.DB, id, data);
 }
 
-// Un curso solo se publica si tiene al menos una clase.
+// Un curso solo se publica (o se pone en preventa) si tiene al menos una clase.
 export async function updateCourse(env, id, data) {
     const before = await Course.find(env.DB, id);
     if (!before) throw notFound('Curso no encontrado.');
-    if (data.status === 'published' && !(await Lesson.countForCourse(env.DB, id))) throw badRequest('Agrega al menos una clase antes de publicar el curso.', { field: 'status' });
+    const lessons = await Lesson.countForCourse(env.DB, id);
+    checkPresale(data, before, lessons);
+    if (data.status === 'published' && !lessons) throw badRequest('Agrega al menos una clase antes de publicar el curso.', { field: 'status' });
     await Course.update(env.DB, id, data);
     return changes(before, data);
 }

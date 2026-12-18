@@ -3,10 +3,12 @@ import { badRequest } from '../lib/http.js';
 import { text, optionalText, email, oneOf, integer, bool } from '../lib/validate.js';
 import { FEEDBACK_KINDS, FEEDBACK_STATUSES } from '../models/Feedback.js';
 
+// Video público de la portada: solo letras y guiones (las clases de pago llevan número).
+export const INTRO_VIDEO = /^\.\/media\/[a-z]+(?:-[a-z]+)*\.mp4$/;
 export const PAGE_SIZE = 50;
 
 export function pageRequest(url) {
-    const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+    const page = Math.min(10000, Math.max(1, Math.floor(Number(url.searchParams.get('page'))) || 1));
     return { page, pageSize: PAGE_SIZE, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE };
 }
 
@@ -20,6 +22,22 @@ export function feedbackRequest(body, user) {
         name: optionalText(body.name, { field: 'name', max: 100 }) ?? user?.full_name ?? null,
         email: body.email ? email(body.email) : user?.email ?? null,
         page: optionalText(body.page, { field: 'page', max: 300 }),
+        language: oneOf(body.language, ['es', 'en'], { field: 'language', fallback: 'es' })
+    };
+}
+
+// «Avísame» de un curso Próximamente. No pide cuenta; con sesión, los datos que falten salen de ella.
+// El permiso para contactar es obligatorio.
+export function leadRequest(body, user) {
+    if (!bool(body.consent)) throw badRequest('Marca la casilla para que podamos avisarte.', { field: 'consent' });
+    const name = text(body.name || user?.full_name || '', { field: 'name', max: 100 });
+    if (name.length < 2) throw badRequest('Escribe tu nombre.', { field: 'name' });
+    const phone = text(body.phone, { field: 'phone', max: 40 });
+    if (phone && !/^\+?[0-9 ()-]{7,40}$/.test(phone)) throw badRequest('El teléfono solo puede tener números, espacios, guiones, paréntesis y «+».', { field: 'phone' });
+    return {
+        name,
+        email: email(body.email || user?.email),
+        phone,
         language: oneOf(body.language, ['es', 'en'], { field: 'language', fallback: 'es' })
     };
 }
@@ -71,11 +89,13 @@ export const settingRequests = {
         hours: value?.hours && (value.hours[0] || value.hours[1]) ? pair(value.hours, 'hours', 120) : null
     }),
     salesPage: (value) => {
-        const video = String(value?.previewVideo ?? '');
-        if (!/^\.\/media\/[a-z0-9-]+-\d+\.mp4$/.test(video)) throw badRequest('El video de la portada debe ser una clase, por ejemplo ./media/campo-1.mp4.', { field: 'previewVideo' });
+        // Video de presentación (público): vacío o ./media/<nombre>.mp4 con solo letras y guiones, para que
+        // nunca coincida con una clase de pago (<curso>-<número>.mp4).
+        const video = String(value?.introVideo ?? '').trim();
+        if (video && !INTRO_VIDEO.test(video)) throw badRequest('El video de presentación debe ser ./media/ y un nombre con solo letras y guiones, por ejemplo ./media/presentacion-solara.mp4. Déjalo vacío si todavía no está.', { field: 'introVideo' });
         return {
             path: String(value?.path ?? ''),
-            previewVideo: video,
+            introVideo: video,
             students: { value: integer(value?.students?.value ?? 0, { field: 'students', min: 0, max: 10000000 }), demo: bool(value?.students?.demo) },
             rating: {
                 value: Math.min(5, Math.max(0, Math.round(Number(value?.rating?.value ?? 0) * 10) / 10 || 0)),

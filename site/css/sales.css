@@ -83,7 +83,7 @@
 .sales-proof { display: flex; align-items: center; gap: 16px; }
 .sales-avatars { display: flex; }
 .sales-avatars span { display: grid; place-items: center; width: 40px; height: 40px; margin-left: -10px; border: 2px solid var(--s-bg); border-radius: 50%; background: var(--s-surface-2); color: var(--s-text); font-size: .72rem; font-weight: 800; }
-.sales-avatars span:first-child { margin-left: 0; background: #005044; }
+.sales-avatars span:first-child { margin-left: 0; background: var(--s-surface-2); }
 .sales-avatars span:nth-child(3) { background: #896A4B; }
 .sales-proof-text { display: grid; gap: 2px; justify-items: start; font-size: .9rem; }
 .sales-proof-text strong { font-size: 1rem; }
@@ -103,7 +103,11 @@
 .sales-video:hover .sales-play { transform: scale(1.08); background: var(--s-accent-hover); }
 .sales-video:active .sales-play { transform: scale(.96); background: var(--s-accent-press); }
 .sales-video-caption { position: absolute; left: 24px; bottom: 24px; z-index: 1; display: grid; gap: 2px; justify-items: start; padding: 12px 16px; border-radius: 12px; background: rgb(38 51 47 / .88); color: #F3F5ED; text-align: left; font-size: .9rem; }
-.sales-video-caption span { color: color-mix(in srgb, #F3F5ED 78%, #005044); }
+.sales-video.is-locked, .sales-video:disabled { cursor: default; opacity: 1; }
+.sales-video.is-locked .sales-play { display: none; }
+/* Video de presentación todavía sin hacer: se ve la foto con la etiqueta «próximamente», sin botón de reproducir. */
+.sales-video.is-locked:hover img { transform: none; }
+.sales-video-caption span { color: color-mix(in srgb, #F3F5ED 80%, transparent); }
 .sales-video-time { font-variant-numeric: tabular-nums; }
 
 /* Secciones */
@@ -289,7 +293,7 @@ a.sales-social:active { background: var(--s-surface-2); }
 .sales-filters input, .sales-filters select { min-height: 48px; padding: 0 16px; border: 1px solid var(--s-line); border-radius: 12px; background: var(--s-surface); color: var(--s-text); font: 600 1rem var(--font-body); }
 .sales-filters input::placeholder { color: var(--s-muted); }
 .sales-filters input:hover, .sales-filters select:hover { border-color: var(--s-muted); }
-.sales-filters input:focus, .sales-filters select:focus { border-color: var(--s-accent); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, #D9EE92 30%, transparent); }
+.sales-filters input:focus, .sales-filters select:focus { border-color: var(--s-accent); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--s-accent) 30%, transparent); }
 .sales-filters .sales-btn { min-height: 48px; }
 .sales-filters .sales-btn:disabled { opacity: .45; cursor: default; }
 .sales-results { margin: 0 0 24px; color: var(--s-muted); }
@@ -329,7 +333,7 @@ a.sales-social:active { background: var(--s-surface-2); }
 .faq-facts li { display: flex; gap: 16px; align-items: flex-start; padding: 16px; border: 1px solid var(--s-line); border-radius: 16px; }
 .faq-facts strong { display: block; font-weight: 700; }
 .faq-facts small { color: var(--s-muted); font-size: .9rem; }
-.faq-fact-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, #D9EE92 16%, #005044); color: var(--s-accent); font-weight: 800; }
+.faq-fact-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, var(--s-accent) 16%, var(--s-bg)); color: var(--s-accent); font-weight: 800; }
 .faq-help { margin-top: 24px; overflow: hidden; border: 1px solid color-mix(in srgb, #D9EE92 45%, var(--s-line)); border-radius: 24px; background: var(--s-surface); }
 .faq-help img { display: block; width: 100%; height: 168px; object-fit: cover; }
 .faq-help-body { padding: 24px; }
@@ -375,7 +379,7 @@ a.sales-social:active { background: var(--s-surface-2); }
 .offer-list li { display: flex; gap: 12px; align-items: baseline; }
 .offer-list li::before { content: "✓"; color: var(--s-accent); font-weight: 800; }
 .offer-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: auto; padding-top: 40px; }
-#precio .sales-status, #precio .sales-fine { text-align: center; }
+#precio .sales-status { text-align: center; }
 @media (max-width: 1024px) {
     .offer-grid { grid-template-columns: 1fr; }
 }
@@ -413,3 +417,30 @@ a.sales-social:active { background: var(--s-surface-2); }
 :root[data-theme="light"] .sales-final .sales-btn.is-primary { background: #D9EE92; color: #26332F; }
 :root[data-theme="light"] .sales-final .sales-btn.is-primary:hover { background: color-mix(in srgb, #D9EE92 72%, #F3F5ED); }
 :root[data-theme="light"] .sales-final .sales-btn.is-ghost { color: #F3F5ED; }
+
+/* ── Pulido de la portada ──────────────────────────────────────────────────────────────────────────
+   Botones: todos redondeados (píldora) y sin partirse en dos líneas. */
+.sales-page .card-bottom .button { border-radius: 999px; padding-inline: 20px; }
+.sales-page .sales-btn, .sales-page .card-bottom .button { white-space: nowrap; }
+.faq-help-actions .sales-btn { flex: 1 1 auto; }
+/* «Limpiar filtros» solo aparece cuando hay algo que limpiar. */
+.sales-filters #clear-filters:disabled { visibility: hidden; }
+/* Barra fija de abajo: el texto se acorta antes que el botón. */
+.sales-sticky-info { min-width: 0; }
+.sales-sticky-info > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sales-sticky-row > .sales-btn { flex: none; }
+/* Precio «desde USD 39 por curso»: la cifra no se parte; «por curso» baja si no cabe. */
+.offer-price { flex-wrap: wrap; row-gap: 4px; }
+.offer-price strong { white-space: nowrap; }
+/* «Escríbenos con tus palabras»: el texto de la izquierda acompaña al formulario al bajar. */
+@media (min-width: 1025px) { .faq-write-head { position: sticky; top: 110px; align-self: start; } }
+
+@media (max-width: 720px) {
+    /* Temario: la duración va en la misma fila que el título, como en computadora. */
+    #curriculum summary { grid-template-columns: auto minmax(0, 1fr) auto 20px; gap: 12px; }
+    .sales-module-time { grid-column: auto; grid-row: auto; justify-self: end; }
+    .sales-lessons li { grid-template-columns: 28px minmax(0, 1fr) auto; }
+    .sales-lesson-time { grid-column: auto; }
+    .sales-filters #clear-filters:disabled { display: none; }
+    .offer-price strong { font-size: 2.4rem; }
+}

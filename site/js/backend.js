@@ -134,6 +134,9 @@ export async function loadBackend(data) {
     let discountEmail = null;
     if (site) discountEmail = applySite(site, data);
     if (me?.user) {
+        // Cursos archivados que la persona compró: no salen en el catálogo, pero siguen en su campus.
+        for (const course of me.archivedCourses?.courses ?? []) if (!data.courses.some((entry) => entry.id === course.id)) data.courses.push(course);
+        Object.assign(data.englishCourses, me.archivedCourses?.englishCourses ?? {});
         applyAccount(me, data.demoAccount);
         hydrate(me);
         watchStorage();

@@ -17,51 +17,72 @@
     <meta property="og:image" content="https://solarafieldschool.com/media/field.jpg">
     <meta name="twitter:card" content="summary_large_image">
     <!-- /seo -->
+    <link rel="stylesheet" href="./fonts/fonts.css">
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./css/styles.css">
     <link rel="stylesheet" href="./css/ui.css">
     <link rel="stylesheet" href="./css/theme.css">
     <link rel="stylesheet" href="./css/a11y.css">
+    <link rel="stylesheet" href="./css/solara.css">
+    <link rel="stylesheet" href="./css/solara-portada.css">
+    <link rel="stylesheet" href="./css/solara-curso.css">
+    <link rel="stylesheet" href="./css/solara-catalogo.css">
+    <link rel="stylesheet" href="./css/solara-blog.css">
+    <link rel="stylesheet" href="./css/solara-cuenta.css">
     <script type="module" src="./js/catalog.js"></script>
     <script type="module" src="./js/app.js"></script>
 </head>
 <body class="ui catalog-ui">
     <a class="skip" href="#main" data-en="Skip to content">Ir al contenido</a>
-    <header class="top">
-        <div class="wrap nav">
-            <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">✳</span><span>Solara<small>FIELD SCHOOL</small></span></a>
-            <button class="button outline mobile-menu" id="navigation-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" data-en="Menu">Menú</button>
+    <header class="top d-top">
+        <div class="d-wrap d-nav">
+            <a class="brand d-brand" href="./"><img src="./media/solara-flor.png" alt="" width="32" height="32"><span>solara<small>Field School · Cartago</small></span></a>
             <nav id="main-navigation" aria-label="Principal" data-en-label="Main navigation">
                 <a href="./catalogo.html" data-en="Courses">Cursos</a>
-                <a href="./programas.html" data-en="Programs">Programas</a><a href="./publico.html" data-en="Who it’s for">Público</a>
                 <a href="./blog.html" data-en="Blog">Blog</a>
+                <a href="./#escribenos" data-en="Contact">Contacto</a>
+                <a href="./#preguntas" data-en="Questions">Preguntas</a>
             </nav>
-            <div class="nav-actions"><a class="button outline quick-search" href="./catalogo.html" data-en="Search">Buscar</a><label class="sr-only" for="language" data-en="Language">Idioma</label><select id="language"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select><button class="button outline" id="open-cart" type="button"><span data-en="Cart">Carrito</span> <span id="cart-count">0</span></button></div>
+            <div class="nav-actions">
+                <button class="d-icon-btn" id="open-cart" type="button"><span data-en="Cart">Carrito</span> <span id="cart-count">0</span></button>
+                <button class="d-settings-btn" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel"><span class="d-settings-icon" aria-hidden="true"></span><span class="d-settings-text">Configuración</span></button>
+                <a class="d-login" id="account-link" href="./login.html"><span class="account-label">Iniciar sesión</span></a>
+                <button class="d-menu-btn mobile-menu" id="navigation-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" data-en="Menu">Menú</button>
+                <div class="d-settings" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden><select id="language"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select></div>
+            </div>
         </div>
     </header>
 
     <main id="main">
-        <section class="page-hero">
-            <div class="container">
-                <ol class="breadcrumbs"><li><a href="./" data-en="Home">Inicio</a></li><li data-en="Courses">Cursos</li></ol>
-                <h1 data-en="Learn the skills for your next outing">Aprende las habilidades para tu próxima salida</h1>
-                <p data-en="Browse Solara’s courses by school, path or level. Start today with the sample lessons; courses marked “In preparation” will open in stages.">Explora los cursos de Solara por escuela, ruta o nivel. Empieza hoy con las clases de muestra; los cursos marcados «En preparación» abrirán por etapas.</p>
+        <section class="d-hero cat-hero" aria-labelledby="catalog-heading">
+            <div class="d-wrap cat-wrap">
+                <div class="cat-intro">
+                    <ol class="breadcrumbs cat-crumbs"><li><a href="./" data-en="Home">Inicio</a></li><li aria-current="page" data-en="Courses">Cursos</li></ol>
+                    <h1 id="catalog-heading" data-en="Learn the skills for your next outing">Aprende las habilidades para tu próxima salida</h1>
+                    <p class="cat-lead" data-en="Browse Solara’s courses by school, path or level. When you enroll in a course, all its lessons and field protocols are unlocked.">Explora los cursos de Solara por escuela, ruta o nivel. Al matricularte en un curso se desbloquean todas sus clases y protocolos de campo.</p>
+                </div>
+                <form class="cat-filters" id="catalog-filters" role="search" aria-label="Filtrar cursos" data-en-label="Filter courses">
+                    <div class="cat-filter-grid">
+                        <label class="cat-field is-search"><span data-en="Search">Buscar</span><input id="catalog-search" type="search" placeholder="Ej. biodiversidad" data-en-placeholder="e.g. biodiversity" autocomplete="off"></label>
+                        <label class="cat-field is-school"><span data-en="School">Escuela</span><select id="catalog-school"></select></label>
+                        <label class="cat-field"><span data-en="Path">Ruta</span><select id="catalog-path"></select></label>
+                        <label class="cat-field"><span data-en="Level">Nivel</span><select id="catalog-level"></select></label>
+                        <button class="cat-reset" id="catalog-reset" type="button" data-en="Clear">Limpiar</button>
+                    </div>
+                    <label class="cat-check"><input id="catalog-samples" type="checkbox"> <span data-en="Only available courses">Solo cursos disponibles</span></label>
+                </form>
             </div>
         </section>
-        <section class="container" id="cursos" aria-label="Filtros y cursos" data-en-label="Filters and courses">
-            <form class="filter-bar" id="catalog-filters" role="search">
-                <label class="field"><span data-en="Search">Buscar</span><input id="catalog-search" type="search" placeholder="Ej. biodiversidad" data-en-placeholder="e.g. biodiversity" autocomplete="off"></label>
-                <label class="field"><span data-en="School">Escuela</span><select id="catalog-school"></select></label>
-                <label class="field"><span data-en="Path">Ruta</span><select id="catalog-path"></select></label>
-                <label class="field"><span data-en="Level">Nivel</span><select id="catalog-level"></select></label>
-                <button class="btn btn-outline" id="catalog-reset" type="button" data-en="Clear">Limpiar</button>
-                <label class="check-field"><input id="catalog-samples" type="checkbox"> <span data-en="Only courses with sample lessons">Solo cursos con clases de muestra</span></label>
-            </form>
-            <p class="result-count" id="catalog-count" role="status"></p>
-            <div id="catalog-results"></div>
-            <noscript data-en="Enable JavaScript to browse the catalog.">Activa JavaScript para explorar el catálogo.</noscript>
+        <section class="cat-band" id="cursos" aria-label="Cursos" data-en-label="Courses">
+            <div class="d-wrap cat-wrap">
+                <div class="cat-summary">
+                    <p class="result-count cat-count" id="catalog-count" role="status"></p>
+                    <p class="cat-access" data-en="Immediate access with enrollment or agreement">Acceso inmediato con matrícula o convenio</p>
+                </div>
+                <div class="cat-results" id="catalog-results"></div>
+                <noscript data-en="Enable JavaScript to browse the catalog.">Activa JavaScript para explorar el catálogo.</noscript>
+            </div>
         </section>
-        <div class="section" aria-hidden="true" style="padding-bottom:0"></div>
     </main>
 
     <footer class="site-footer" id="site-footer">

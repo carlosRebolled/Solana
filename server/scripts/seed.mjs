@@ -14,6 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
 const args = new Set(process.argv.slice(2));
 const data = await import(pathToFileURL(join(root, 'site', 'js', 'data.js')).href);
+const blog = await import(pathToFileURL(join(root, 'site', 'js', 'posts.js')).href);
 
 // Duración en segundos de un MP4 (caja «mvhd»), para no tener que abrir el video en el navegador.
 function mp4Duration(file) {
@@ -30,7 +31,7 @@ const q = (value) => (value === null || value === undefined ? 'NULL' : typeof va
 const lines = ['-- Generado por server/scripts/seed.mjs a partir de site/js/data.js. No editar a mano.'];
 // Con --reset se actualizan las filas existentes (UPSERT). No se usa REPLACE porque borraría la fila
 // y, en cascada, las clases y matrículas que dependen de ella.
-const KEYS = { schools: 'id', courses: 'id', lessons: 'id', paths: 'id', settings: 'key', coupons: 'code' };
+const KEYS = { schools: 'id', courses: 'id', lessons: 'id', paths: 'id', settings: 'key', coupons: 'code', posts: 'id' };
 function insert(table, row) {
     const columns = Object.keys(row);
     const values = `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${Object.values(row).map(q).join(', ')})`;
@@ -78,8 +79,23 @@ data.paths.forEach((path, position) => insert('paths', {
     requires: JSON.stringify(path.requires ?? []), course_ids: JSON.stringify(path.courses), position
 }));
 
+// Artículos de ejemplo del blog, publicados (se pueden editar o borrar desde el panel → Blog).
+blog.staticPosts.forEach((post) => insert('posts', {
+    id: post.id, status: 'published', topic: post.topic, image: post.image, course_id: post.course ?? null,
+    title_es: post.es[0], title_en: post.en[0], excerpt_es: post.es[1], excerpt_en: post.en[1],
+    body_es: post.es[2], body_en: post.en[2],
+    published_at: `${post.date}T14:00:00.000Z`
+}));
+
 const settings = {
-    salesPage: data.salesPage,
+    // Las cifras de ejemplo (alumnos y calificación) no se copian: en producción empiezan en cero y
+    // se ponen las reales desde el panel → Ajustes.
+    salesPage: {
+        ...data.salesPage,
+        students: data.salesPage.students.demo ? { value: 0, demo: false } : data.salesPage.students,
+        rating: data.salesPage.rating.demo ? { value: 0, reviews: 0, demo: false } : data.salesPage.rating,
+        guarantee: { ...data.salesPage.guarantee, demo: false }
+    },
     contactInfo: data.contactInfo,
     access: data.access,
     // El correo de prueba de data.js no se copia: se configura el real desde el panel.

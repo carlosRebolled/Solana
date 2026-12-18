@@ -89,14 +89,19 @@ async function render(browser, page, lang) {
                 }
             }
         });
-        await tab.selectOption('#language', 'en');
+        // El selector va oculto dentro del panel «Configuración»: se cambia igual, sin abrirlo.
+        await tab.selectOption('#language', 'en', { force: true });
         await tab.waitForLoadState('networkidle');
     }
     await tab.waitForTimeout(300);
     const html = await tab.evaluate(({ dataset, lang }) => {
         // Quita lo que los scripts vuelven a crear al abrir la página.
         document.querySelector('.help-chat')?.remove();
-        document.getElementById('account-link')?.remove();
+        // «Iniciar sesión» ya viene en la plantilla: se guarda como está (sin sesión).
+        // El panel «Configuración» lo dibuja settings.js al abrir la página: se guarda vacío.
+        const panel = document.getElementById('settings-panel');
+        const language = document.getElementById('language');
+        if (panel && language) { panel.replaceChildren(language); panel.hidden = true; }
         document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.removeAttribute('open'));
         document.querySelector('meta[name="robots"]')?.remove();
         document.querySelector('meta[name="description"]')?.remove();

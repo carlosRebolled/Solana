@@ -41,7 +41,7 @@ function render() {
     const path = findPath(pathId);
     const matching = courses.filter((course) => {
         const text = courseText(course);
-        return (!schoolId || schools.find((school) => school.id === schoolId)?.topic === course.topic)
+        return !course.archived && (!schoolId || schools.find((school) => school.id === schoolId)?.topic === course.topic)
             && (!path || path.courses.includes(course.id))
             && (!level || course.level === level)
             && (!samples || course.sample)
@@ -53,13 +53,13 @@ function render() {
     writeUrl();
 
     if (!matching.length) {
-        $('catalog-results').innerHTML = `<div class="empty-state"><p>${tr('No hay cursos con estos filtros.', 'No courses match these filters.')}</p>
-            <button class="btn btn-outline" type="button" data-reset>${tr('Quitar filtros', 'Clear filters')}</button></div>`;
+        $('catalog-results').innerHTML = `<div class="empty-state cat-empty"><p>${tr('No hay cursos con estos filtros.', 'No courses match these filters.')}</p>
+            <button class="cat-reset" type="button" data-reset>${tr('Quitar filtros', 'Clear filters')}</button></div>`;
         return;
     }
     // Con una ruta elegida, se respeta su orden; si no, se agrupa por escuela.
     if (path) {
-        $('catalog-results').innerHTML = `<section class="course-section"><h2>${esc(t(path.title))}</h2>
+        $('catalog-results').innerHTML = `<section class="course-section cat-group"><div class="cat-group-head"><h2>${esc(t(path.title))}</h2></div>
             <div class="course-row-grid">${path.courses.map(findCourse).filter((course) => matching.includes(course)).map((course) => courseRow(course, { pathId: path.id })).join('')}</div></section>`;
         return;
     }
@@ -67,8 +67,8 @@ function render() {
         // Primero los cursos que ya tienen clases, luego los que están en preparación.
         const list = matching.filter((course) => course.topic === school.topic).sort((a, b) => Number(b.sample) - Number(a.sample));
         if (!list.length) return '';
-        return `<section class="course-section" aria-labelledby="group-${school.id}">
-            <div class="section-head" style="margin-bottom:20px"><h2 id="group-${school.id}">${esc(t(school.title))}</h2><a class="link-arrow" href="${`./catalogo.html?escuela=${school.id}`}">${tr('Ver escuela', 'View school')}</a></div>
+        return `<section class="course-section cat-group" aria-labelledby="group-${school.id}">
+            <div class="cat-group-head"><h2 id="group-${school.id}">${esc(t(school.title))}</h2><a class="cat-more" href="${`./catalogo.html?escuela=${school.id}`}">${tr('Ver escuela', 'View school')} <span aria-hidden="true">→</span></a></div>
             <div class="course-row-grid">${list.map((course) => courseRow(course)).join('')}</div>
         </section>`;
     }).join('');

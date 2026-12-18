@@ -1,16 +1,34 @@
 // Vistas de cursos y clases: lista, ficha del curso y formularios.
-import { esc, money, badge, duration, COURSE_STATUSES } from '../core/format.js';
+import { esc, money, badge, duration, COURSE_STATUSES, courseState } from '../core/format.js';
+import { launchText } from '../../js/course-sale.js';
 import { field, select, check, formFoot, head, empty, slugAttrs } from '../core/html.js';
 
+// Precio como se ve en el sitio: Próximamente sin precio publicado; Early Bird, anticipado y regular.
+function priceText(course) {
+    const state = courseState(course);
+    if (state === 'presale') return `${money(course.early_price)} <span class="adm-muted adm-small">→ ${money(course.price)}</span>`;
+    if (state === 'coming_soon') return `<span class="adm-muted">Sin publicar</span>`;
+    return money(course.price);
+}
+
+// Una línea que explica el estado comercial (fecha de lanzamiento o estimada).
+function saleNote(course) {
+    const state = courseState(course);
+    if (state === 'presale') return `Early Bird hasta el ${launchText(course.launch_date)}: ese día se abre el curso y al día siguiente vuelve el precio regular.`;
+    if (course.status === 'coming_soon' && course.early_price !== null && course.early_price !== undefined) return `Lanzado el ${launchText(course.launch_date)} (era Early Bird).`;
+    if (state === 'coming_soon' && course.launch_date) return `Fecha estimada: ${launchText(course.launch_date)}.`;
+    return '';
+}
+
 export function coursesPage({ courses, filter }) {
-    const list = courses.filter((course) => !filter || course.status === filter);
-    const count = (key) => (key ? courses.filter((course) => course.status === key).length : courses.length);
+    const list = courses.filter((course) => !filter || courseState(course) === filter);
+    const count = (key) => (key ? courses.filter((course) => courseState(course) === key).length : courses.length);
     return `${head('Cursos y clases', 'Crea cursos, sube sus videos, fija el precio y decide cuándo se publican.', '<button class="adm-btn" type="button" id="new-course">Nuevo curso</button>')}
         <div class="adm-toolbar" role="group" aria-label="Filtrar por estado">${[['', 'Todos'], ...COURSE_STATUSES].map(([key, text]) => `<a class="adm-btn ${filter === key ? '' : 'ghost'} sm" href="#/cursos${key ? `?estado=${key}` : ''}" ${filter === key ? 'aria-current="true"' : ''}>${esc(text)} (${count(key)})</a>`).join('')}</div>
         <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th><span class="sr-only">Imagen</span></th><th>Curso</th><th>Estado</th><th class="num">Precio</th><th class="num">Clases</th><th class="num">Estudiantes</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>
         ${list.length ? list.map((course) => `<tr><td data-label="Imagen"><img src="./media/${esc(course.image)}.jpg" alt="" loading="lazy"></td>
             <td data-label="Curso"><a href="#/cursos/${esc(course.id)}"><strong>${esc(course.title_es)}</strong></a><br><span class="adm-muted adm-small">${esc(course.id)}${course.wave ? ` · Ola ${esc(course.wave)}` : ''}</span></td>
-            <td data-label="Estado">${badge(course.status)}</td><td class="num" data-label="Precio">${money(course.price)}</td>
+            <td data-label="Estado">${badge(courseState(course))}${saleNote(course) ? `<br><span class="adm-muted adm-small">${esc(saleNote(course))}</span>` : ''}</td><td class="num" data-label="Precio">${priceText(course)}</td>
             <td class="num" data-label="Clases">${course.lesson_count}${course.lesson_count ? ` <span class="adm-muted adm-small">(${course.video_count} con video)</span>` : ''}</td>
             <td class="num" data-label="Estudiantes">${course.enrollment_count}</td>
             <td data-label="Acciones"><a class="adm-btn ghost sm" href="#/cursos/${esc(course.id)}">Editar</a></td></tr>`).join('') : empty('No hay cursos con este estado.', 7)}
@@ -18,15 +36,19 @@ export function coursesPage({ courses, filter }) {
 }
 
 // Campos del curso, compartidos por «Nuevo curso» y la ficha.
-export const courseFields = (course, { schools, images }) => `${field('title_es', 'Título (español)', course.title_es, { required: true, wide: true, attrs: 'maxlength="160"' })}
+// `canPrice`: solo el administrador cambia precios y clases gratis (el servidor lo vuelve a revisar).
+const onlyAdmin = 'Solo el administrador puede cambiarlo.';
+export const courseFields = (course, { schools, images, canPrice = true }) => `${field('title_es', 'Título (español)', course.title_es, { required: true, wide: true, attrs: 'maxlength="160"' })}
     ${field('title_en', 'Título (inglés)', course.title_en, { wide: true, help: 'Si lo dejas vacío se usa el título en español.', attrs: 'maxlength="160"' })}
     ${field('description_es', 'Descripción (español)', course.description_es, { type: 'textarea', wide: true, attrs: 'maxlength="2000"' })}
     ${field('description_en', 'Descripción (inglés)', course.description_en, { type: 'textarea', wide: true, attrs: 'maxlength="2000"' })}
     ${field('audience_es', 'Para quién es (español)', course.audience_es, { attrs: 'maxlength="400"' })}
     ${field('audience_en', 'Para quién es (inglés)', course.audience_en, { attrs: 'maxlength="400"' })}
     ${select('topic', 'Escuela', schools.map((school) => [school.topic, school.title_es]), course.topic)}
-    ${select('status', 'Estado', COURSE_STATUSES, course.status ?? 'draft', { help: 'Publicado: se vende y se ven sus clases. Próximamente: se muestra sin vender. Borrador y archivado: no se muestran.' })}
-    ${field('price', 'Precio (USD)', course.price ?? '', { type: 'number', attrs: 'min="0" max="100000" step="0.01" inputmode="decimal"', help: 'Vacío = sin precio (no se vende). 0 = gratis.' })}
+    ${select('status', 'Estado', COURSE_STATUSES, course.status ? courseState(course) : 'draft', { help: 'Próximamente: se muestra sin precio, con «Avísame». Early Bird: se vende a precio anticipado y se abre el día del lanzamiento. Disponible: se vende y se ven sus clases. Borrador y archivado: no se muestran.' })}
+    ${field('price', 'Precio regular (USD)', course.price ?? '', { type: 'number', attrs: `min="0" max="100000" step="0.01" inputmode="decimal"${canPrice ? '' : ' disabled'}`, help: canPrice ? 'Vacío = sin precio (no se vende). 0 = gratis. En Próximamente no se muestra.' : onlyAdmin })}
+    ${field('early_price', 'Precio Early Bird (USD)', course.early_price ?? '', { type: 'number', attrs: `min="0" max="100000" step="0.01" inputmode="decimal"${canPrice ? '' : ' disabled'}`, help: canPrice ? 'Solo para Early Bird: menor que el regular. Vale hasta el día del lanzamiento, incluido.' : onlyAdmin })}
+    ${field('launch_date', 'Fecha de lanzamiento', course.launch_date ?? '', { type: 'date', help: 'Early Bird: obligatoria; ese día se abre el curso solo. Próximamente: fecha estimada (opcional). Disponible: no se usa.' })}
     ${select('level', 'Nivel', [['', 'Sin nivel'], ['Inicial', 'Inicial'], ['Intermedio', 'Intermedio'], ['Avanzado', 'Avanzado']], course.level)}
     ${select('image', 'Imagen de portada', images.map((name) => [name, name]), course.image ?? 'forest', { help: 'Sube imágenes nuevas en «Imágenes y videos».' })}
     ${select('wave', 'Ola de lanzamiento', [['', 'Ninguna'], ['A', 'A · Lanzamiento prioritario'], ['B', 'B · Segunda ola'], ['C', 'C · Expansión']], course.wave)}
@@ -52,18 +74,21 @@ const lessonRow = (course, lesson, index, total, done) => `<li class="adm-lesson
 export function coursePage({ course, lessons, enrollments, completions }, options) {
     const done = Object.fromEntries(completions.map((row) => [row.position, row.total]));
     const visible = course.status === 'published' || course.status === 'coming_soon';
-    return `${head(course.title_es, `${badge(course.status)} · ${money(course.price)} · ${enrollments} estudiantes`,
+    const missing = lessons.filter((lesson) => !lesson.video_key).length;
+    // Un Early Bird se abre solo: avisa si llegaría el día del lanzamiento con clases sin video.
+    const warning = courseState(course) === 'presale' && missing ? `<div class="adm-card" role="note"><h2>Antes del lanzamiento</h2><p>Este curso se abre solo el ${esc(launchText(course.launch_date))}. Faltan videos en ${missing} ${missing === 1 ? 'clase' : 'clases'}.</p></div>` : '';
+    return `${head(course.title_es, `${badge(courseState(course))} · ${priceText(course)} · ${enrollments} estudiantes${saleNote(course) ? ` · ${esc(saleNote(course))}` : ''}`,
         `${visible ? `<a class="adm-btn ghost" href="./curso.html?curso=${esc(course.id)}" target="_blank" rel="noopener">Ver en el sitio ↗</a>` : ''}<button class="adm-btn danger" type="button" id="delete-course">Borrar</button>`,
-        '<a href="#/cursos">← Cursos</a>')}
+        '<a href="#/cursos">← Cursos</a>')}${warning}
         <section class="adm-card"><h2>Datos del curso</h2><form id="course-form" novalidate><div class="adm-form">${courseFields(course, options)}</div><p class="adm-error" role="alert"></p><div class="adm-form-foot"><button class="adm-btn" type="submit">Guardar cambios</button></div></form></section>
         <section class="adm-card"><div class="adm-head"><div><h2>Clases</h2><p class="adm-muted adm-small">El video se entrega solo a quien compró el curso, salvo las clases de vista previa. Formato MP4 (H.264), hasta 5 GB.</p></div><button class="adm-btn" type="button" id="add-lesson">Agregar clase</button></div>
             <ol class="adm-lessons" id="lesson-list">${lessons.length ? lessons.map((lesson, index) => lessonRow(course, lesson, index, lessons.length, done[lesson.position] ?? 0)).join('') : '<li class="adm-empty">Este curso todavía no tiene clases.</li>'}</ol></section>`;
 }
 
-export const lessonForm = (lesson) => `<form novalidate><h2>${lesson ? 'Editar clase' : 'Nueva clase'}</h2><div class="adm-form">
+export const lessonForm = (lesson, { canPrice = true } = {}) => `<form novalidate><h2>${lesson ? 'Editar clase' : 'Nueva clase'}</h2><div class="adm-form">
     ${field('title_es', 'Título (español)', lesson?.title_es, { required: true, wide: true, attrs: 'maxlength="160" autofocus' })}
     ${field('title_en', 'Título (inglés)', lesson?.title_en, { wide: true, attrs: 'maxlength="160"' })}
     ${field('summary_es', 'Resumen (español)', lesson?.summary_es, { type: 'textarea', wide: true, attrs: 'maxlength="1000"' })}
     ${field('summary_en', 'Resumen (inglés)', lesson?.summary_en, { type: 'textarea', wide: true, attrs: 'maxlength="1000"' })}
-    <div class="wide">${check('is_preview', 'Vista previa gratis (se ve sin comprar el curso)', lesson?.is_preview)}<small class="adm-muted">Además, las primeras clases de cada curso son gratis según «Clases de vista previa» en Ajustes.</small></div>
+    <div class="wide">${canPrice ? check('is_preview', 'Vista previa gratis (se ve sin comprar el curso)', lesson?.is_preview) : `<p class="adm-muted">Vista previa gratis: ${lesson?.is_preview ? 'sí' : 'no'}. ${onlyAdmin}</p>`}<small class="adm-muted">Sin marcar, la clase solo se ve después de comprar el curso (salvo «Clases de vista previa» en Ajustes).</small></div>
     </div>${formFoot(lesson ? 'Guardar' : 'Agregar clase')}</form>`;
