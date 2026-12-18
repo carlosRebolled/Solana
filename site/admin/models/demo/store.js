@@ -24,12 +24,13 @@ function seed() {
         const english = site.englishCourses[course.id] ?? [course.title, course.description];
         return {
             // Early Bird: precio anticipado (el de hoy) y regular; ver site/js/course-sale.js.
-            id: course.id, topic: course.topic, status: course.sample ? 'published' : 'coming_soon',
-            level: course.level ?? null, price: course.regularPrice ?? course.price ?? null, image: course.image,
-            early_price: course.state === 'presale' ? course.price : null, launch_date: course.launchDate ?? null,
+            id: course.id, topic: course.topic, status: course.sale?.status ?? (course.sample ? 'published' : 'coming_soon'),
+            level: course.level ?? null, price: course.sale?.price ?? course.regularPrice ?? course.price ?? null, image: course.image,
+            early_price: course.sale ? course.sale.early_price ?? null : course.state === 'presale' ? course.price : null,
+            launch_date: course.sale ? course.sale.launch_date ?? null : course.launchDate ?? null,
             title_es: course.title, title_en: english[0], description_es: course.description, description_en: english[1],
             audience_es: course.audience?.[0] ?? '', audience_en: course.audience?.[1] ?? '',
-            wave: course.wave ?? null, position: course.sample ? index : 100 + (course.number ?? index)
+            wave: course.wave ?? null, position: course.sale || course.sample ? index : 100 + (course.number ?? index)
         };
     });
     const lessons = site.courses.flatMap((course) => course.lessons.map(([title, summary], index) => {
@@ -37,7 +38,7 @@ function seed() {
         return {
             id: `${course.id}-${index + 1}`, course_id: course.id, position: index + 1,
             title_es: title, title_en: english[0], summary_es: summary, summary_en: english[1],
-            video_key: course.sample ? `static:${course.id}-${index + 1}.mp4` : null, duration_s: course.sample ? 12 : null, is_preview: 0
+            video_key: course.sale || course.sample ? `static:${course.id}-${index + 1}.mp4` : null, duration_s: course.sale || course.sample ? 12 : null, is_preview: 0
         };
     }));
     const published = courses.filter((course) => course.status === 'published').map((course) => course.id);

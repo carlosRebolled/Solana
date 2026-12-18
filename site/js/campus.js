@@ -10,7 +10,7 @@ import {
     readPosition, savePosition, readMarks, addMark, removeMark, readSaved, toggleSaved, readPrefs, savePrefs,
     readLog, recommendations, badges, clearActivity
 } from './campus-activity.js';
-import { readProfile, saveProfile, resetProfile, displayName, initials, validEmail, countries, avatarColors, interestOptions, profileKey, avatarMarkup } from './profile.js';
+import { readProfile, saveProfile, displayName, initials, validEmail, countries, avatarColors, interestOptions, profileKey, avatarMarkup } from './profile.js';
 import { cropPhoto, photoProblem } from './photo-crop.js';
 
 const progressKey = 'solara-demo-progress';
@@ -38,7 +38,6 @@ const avatar = (extra = '') => { const profile = readProfile(); return avatarMar
 // Foto elegida en el formulario y aún sin guardar: null = sin cambios, '' = quitarla.
 let pendingPhoto = null;
 const currentPhoto = () => pendingPhoto ?? readProfile().photo;
-const demoBadge = () => (backend ? '' : `<span class="demo-badge">${tr('Demostración', 'Demo')}</span>`);
 const statusLabel = (status) => ({ new: tr('Sin empezar', 'Not started'), active: tr('En curso', 'In progress'), done: tr('Completado', 'Completed') })[status];
 const actionLabel = (status) => (status === 'done' ? tr('Repasar', 'Review') : status === 'new' ? tr('Empezar', 'Start') : tr('Continuar', 'Continue'));
 // Página del reproductor (se abre en una pestaña nueva desde «Empezar» o «Continuar»).
@@ -269,8 +268,7 @@ function homeView(items) {
     const badgeState = badges(items).list;
     const shown = [...badgeState.filter((badge) => badge.earned).sort((a, b) => b.earnedAt - a.earnedAt), ...badgeState.filter((badge) => !badge.earned)].slice(0, 4);
     const noticesHidden = (() => { try { return sessionStorage.getItem(noticesKey) === '1'; } catch { return false; } })();
-    const notices = [[tr('Bienvenida al campus virtual', 'Welcome to the virtual campus'), tr('Tus cursos, tu progreso, tus pagos y tu certificado están en este mismo lugar.', 'Your courses, progress, payments and certificate are all in this one place.')],
-        ...(backend ? [] : [[tr('Modo demostración', 'Demo mode'), tr('Los pagos no cobran nada y tu avance se guarda solo en este navegador.', 'Payments do not charge anything and your progress is saved only in this browser.')]])];
+    const notices = [[tr('Bienvenida al campus virtual', 'Welcome to the virtual campus'), tr('Tus cursos, tu progreso, tus pagos y tu certificado están en este mismo lugar.', 'Your courses, progress, payments and certificate are all in this one place.')]];
     return `<section class="campus-box campus-hello">
             <div class="campus-hello-row">
                 <div><p class="campus-eyebrow">${day(new Date())}</p>
@@ -528,8 +526,7 @@ function profileView() {
         </div>`;
     return `<div class="campus-page-head is-row"><div><h1 id="view-title">${tr('Mi perfil', 'My profile')}</h1>
             <p class="campus-sub">${tr('Cómo apareces en el campus y en tus certificados.', 'How you appear in the campus and on your certificates.')}</p></div>
-            ${demoBadge()}</div>
-        <p class="profile-demo" role="note" ${backend ? 'hidden' : ''}>${tr('Cuenta de demostración: los cambios se guardan solo en este navegador y no se envían a ningún servidor. Aquí no se piden contraseñas ni datos de pago.', 'Demo account: changes are saved only in this browser and are not sent to any server. No passwords or payment details are asked for here.')}</p>
+</div>
         <form class="profile-form" id="profile-form" novalidate>
             <section class="campus-box profile-card profile-identity" aria-labelledby="profile-id-title">
                 <div class="profile-preview">
@@ -545,10 +542,10 @@ function profileView() {
                         <p class="profile-error" id="profile-photo-error" role="alert" hidden></p></div>
                 </div>
                 <h2 id="profile-id-title">${tr('Datos personales', 'Personal details')}</h2>
-                ${field('profile-name', tr('Nombre completo', 'Full name'), `<input id="profile-name" name="name" type="text" maxlength="60" autocomplete="name" value="${esc(profile.name)}" placeholder="${esc(t(demoAccount.name))}" aria-describedby="profile-name-hint">`, tr('Así aparece en tu saludo y en tus certificados. Si lo dejas vacío, se usa «Cuenta de demostración».', 'Shown in your greeting and on your certificates. Leave it empty to use “Demo account”.'))}
+                ${field('profile-name', tr('Nombre completo', 'Full name'), `<input id="profile-name" name="name" type="text" maxlength="60" autocomplete="name" value="${esc(profile.name || userName())}" placeholder="${tr('Tu nombre', 'Your name')}" aria-describedby="profile-name-hint">`, tr('Así aparece en tu saludo y en tus certificados.', 'Shown in your greeting and on your certificates.'))}
                 ${field('profile-role', tr('Cómo te describes', 'How you describe yourself'), `<input id="profile-role" name="role" type="text" maxlength="60" value="${esc(profile.role)}" placeholder="${tr('Ej.: Docente de ciencias, guía de campamento', 'E.g. Science teacher, camp guide')}">`)}
                 <div class="profile-row">
-                    ${field('profile-email', tr('Correo electrónico', 'Email'), `<input id="profile-email" name="email" type="email" maxlength="120" autocomplete="email" value="${esc(profile.email)}" aria-describedby="profile-email-hint" required>`, tr('Solo para la demostración; no se usa para enviarte nada.', 'Demo only; nothing is sent to it.'))}
+                    ${field('profile-email', tr('Correo electrónico', 'Email'), `<input id="profile-email" name="email" type="email" maxlength="120" autocomplete="email" value="${esc(profile.email)}" aria-describedby="profile-email-hint" required>`, tr('Aparece en tus recibos.', 'Shown on your receipts.'))}
                     ${field('profile-country', tr('País', 'Country'), `<select id="profile-country" name="country">${countries.map(([code, es, en]) => `<option value="${code}" ${profile.country === code ? 'selected' : ''}>${tr(es, en)}</option>`).join('')}</select>`)}
                 </div>
                 ${field('profile-bio', tr('Sobre ti', 'About you'), `<textarea id="profile-bio" name="bio" rows="4" maxlength="280" aria-describedby="profile-bio-hint" placeholder="${tr('Dónde trabajas, con qué grupos, qué te gustaría lograr…', 'Where you work, with which groups, what you want to achieve…')}">${esc(profile.bio)}</textarea>`, `<span id="profile-bio-count">${profile.bio.length}</span>/280`)}
@@ -580,7 +577,6 @@ function profileView() {
                         <div><dt>${tr('Cursos inscritos', 'Enrolled courses')}</dt><dd>${purchases().length + freeAccess().length}</dd></div>
                     </dl>
                     <p class="muted">${tr('Los pagos y recibos están en', 'Payments and receipts are in')} <a href="#pagos">${tr('Pagos y facturación', 'Payments and billing')}</a>.</p>
-                    <p ${backend ? 'hidden' : ''}><button class="link-btn" type="button" id="profile-reset">${tr('Restablecer el perfil de demostración', 'Reset the demo profile')}</button></p>
                 </section>
             </div>
         </form>`;
@@ -796,7 +792,7 @@ function paymentsView(items) {
     const country = countries.find(([code]) => code === profile.country);
     return `<div class="campus-page-head is-row"><div>
             <h1 id="view-title">${tr('Pagos y facturación', 'Payments and billing')}</h1>
-            <p class="campus-sub">${tr('Historial de matrículas, recibos, método de pago y datos de facturación.', 'Enrollment history, receipts, payment method and billing details.')}</p></div>${demoBadge()}</div>
+            <p class="campus-sub">${tr('Historial de matrículas, recibos, método de pago y datos de facturación.', 'Enrollment history, receipts, payment method and billing details.')}</p></div></div>
         <dl class="campus-stats is-three">
             ${statCard(tr('Total pagado', 'Total paid'), price(totalPaid), 'cash')}
             ${statCard(tr('Matrículas activas', 'Active enrollments'), count(items.length, 'curso', 'cursos', 'course', 'courses'), 'cap')}
@@ -809,7 +805,7 @@ function paymentsView(items) {
         </section>` : ''}
         <div class="campus-two">
             <section class="campus-box" aria-labelledby="method-title">
-                <div class="campus-section-head is-tight"><div><h2 id="method-title">${tr('Método de pago', 'Payment method')}</h2><p class="muted campus-sub">${tr('Se usa al matricularte directamente desde el campus.', 'Used when you enroll directly from the campus.')}</p></div>${backend ? '' : `<span class="campus-tag is-outline">${tr('Vista previa', 'Preview')}</span>`}</div>
+                <div class="campus-section-head is-tight"><div><h2 id="method-title">${tr('Método de pago', 'Payment method')}</h2><p class="muted campus-sub">${tr('Se usa al matricularte directamente desde el campus.', 'Used when you enroll directly from the campus.')}</p></div></div>
                 <div class="campus-sub-box pay-method-box">
                     <span class="pay-method-icon">${icon('card')}</span>
                     <div><strong>PayPal</strong><small>${tr('Pagas en una pestaña segura de PayPal. El campus no guarda datos de tarjetas.', 'You pay in a secure PayPal tab. The campus does not store card details.')}</small></div>
@@ -1371,12 +1367,6 @@ document.addEventListener('click', (event) => {
         render();
         $('profile-save')?.focus();
         toast(tr('Cambios descartados.', 'Changes discarded.'));
-    }
-    if (event.target.closest('#profile-reset')) {
-        if (!confirm(tr('¿Restablecer el perfil de demostración? Se borran la foto, el nombre, la descripción y los intereses guardados en este navegador.', 'Reset the demo profile? The photo, name, description and interests saved in this browser are cleared.'))) return;
-        resetProfile();
-        render();
-        toast(tr('Perfil restablecido.', 'Profile reset.'));
     }
 });
 // Avisa antes de salir del perfil con cambios sin guardar.

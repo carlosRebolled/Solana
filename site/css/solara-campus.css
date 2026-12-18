@@ -108,7 +108,6 @@ html:root body.campus-ui .campus-tag { display: inline-flex; align-items: center
 html:root body.campus-ui .campus-tag:is([data-status="active"], [data-state="owned"]) { background: var(--d-accent); color: var(--d-accent-ink); }
 html:root body.campus-ui .campus-tag:is([data-status="soon"], [data-state="soon"]) { border-color: var(--d-line-strong); color: var(--d-text); }
 html:root body.campus-ui .campus-tag.is-outline { background: transparent; font-size: 0.6875rem; letter-spacing: .02em; text-transform: none; }
-html:root body.campus-ui .demo-badge { display: inline-flex; padding: 0.25rem 0.5rem; border: 1px solid var(--d-line-strong); border-radius: 0; background: transparent; color: var(--d-muted); font: 600 0.625rem/1.2 var(--d-font); letter-spacing: .08em; text-transform: uppercase; }
 html:root body.campus-ui .campus-empty, html:root body.campus-ui .campus-quiet { box-sizing: border-box; margin: 0; padding: 1.25rem 1.5rem; border: 1px dashed var(--d-line-strong); border-radius: 0; background: color-mix(in srgb, var(--d-bg) 60%, transparent); color: var(--d-muted); font: 400 0.875rem/1.6 var(--d-font); }
 html:root body.campus-ui .campus-empty { color: var(--d-text); }
 html:root body.campus-ui .campus-empty.is-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
@@ -407,7 +406,6 @@ html:root body.campus-ui .mark-item .icon-btn { display: grid; place-items: cent
 html:root body.campus-ui .mark-item .icon-btn:hover { color: var(--d-text); }
 
 /* Mi perfil */
-html:root body.campus-ui .profile-demo { max-width: none; margin: 0; padding: 0.75rem 1rem; border-left: 3px solid var(--d-accent); border-radius: 0; background: var(--d-alt); color: var(--d-muted); font: 400 0.8125rem/1.5 var(--d-font); }
 html:root body.campus-ui .profile-form { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 html:root body.campus-ui .profile-aside { display: grid; align-content: start; gap: 1.5rem; }
 html:root body.campus-ui .profile-card { display: grid; gap: 1.25rem; padding: 2rem; border: 1px solid var(--d-line); border-radius: 0; background: var(--d-alt); }

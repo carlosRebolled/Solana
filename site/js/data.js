@@ -1,12 +1,15 @@
 // Datos locales de Solara. Cada texto visible tiene su pareja [español, inglés].
-// Tres cursos de ejemplo con video real en `site/media/`. Los demás se crean desde el panel.
+// Tres cursos de ejemplo con video real en `site/media/`, con los mismos estados de venta que la base
+// local (`sale`). Los demás se crean desde el panel.
 
 import { backend, account, loadBackend } from './backend.js';
+import { saleOf } from './course-sale.js';
 
 export { backend, account };
 export const courses = [
     {
-        id: 'campo', topic: 'field-studies', title: 'Fundamentos de trabajo de campo', level: 'Inicial', price: 39, image: 'field', sample: true,
+        id: 'campo', topic: 'field-studies', title: 'Fundamentos de trabajo de campo', level: 'Inicial', image: 'biodiversity',
+        sale: { status: 'published', price: 39 },
         description: 'Convierte una salida en una observación organizada con un registro que puedas consultar después.',
         lessons: [
             ['Antes de salir', 'Define una pregunta que puedas responder con una observación corta.'],
@@ -14,7 +17,8 @@ export const courses = [
         ]
     },
     {
-        id: 'biodiversidad', topic: 'biodiversity', title: 'Observación de biodiversidad', level: 'Intermedio', price: 39, image: 'biodiversity', sample: true,
+        id: 'biodiversidad', topic: 'biodiversity', title: 'Observación de biodiversidad', level: 'Intermedio', image: 'biodiversity',
+        sale: { status: 'coming_soon', price: 49, early_price: 29, launch_date: '2027-01-30' },
         description: 'Aprende a describir la diversidad de un lugar y a comparar lo que encuentras en distintos recorridos.',
         lessons: [
             ['Mirar a distintas escalas', 'Compara lo que ves en el suelo con lo que encuentras en el dosel.'],
@@ -22,7 +26,8 @@ export const courses = [
         ]
     },
     {
-        id: 'sendero', topic: 'field-studies', title: 'Lectura del paisaje', level: 'Inicial', price: 39, image: 'trail', sample: true,
+        id: 'sendero', topic: 'field-studies', title: 'Lectura del paisaje', level: 'Inicial', image: 'trail',
+        sale: { status: 'coming_soon', price: 39, launch_date: '2027-03-01' },
         description: 'Interpreta las señales del terreno para reconocer cómo cambian el agua, la luz y la vegetación.',
         lessons: [
             ['Las pistas del terreno', 'Identifica pendientes y puntos bajos para seguir el recorrido del agua.'],
@@ -30,6 +35,19 @@ export const courses = [
         ]
     }
 ];
+
+// Estado de venta de la demostración, igual que lo arma el servidor (CatalogService.saleFields) a partir
+// de `sale`: los mismos estados, precios e imágenes que los cursos de la base local.
+for (const course of courses) {
+    const sale = saleOf(course.sale);
+    Object.assign(course, {
+        state: sale.state,
+        price: sale.state === 'soon' ? null : sale.price,
+        regularPrice: sale.regular !== null && sale.regular !== sale.price ? sale.regular : undefined,
+        launchDate: sale.launch ?? undefined,
+        sample: sale.state === 'available'
+    });
+}
 
 export const englishCourses = {
     campo: ['Fieldwork fundamentals', 'Turn an outing into a structured observation you can refer back to later.', [
@@ -177,11 +195,10 @@ export const demoAccount = {
     memberSince: '2026-11-02',
     country: 'CR',
     purchases: [
-        { order: 'DEMO-0001', course: 'campo', date: '2026-11-04', amount: 39, method: 'PayPal', status: 'paid' },
-        { order: 'DEMO-0002', course: 'biodiversidad', date: '2026-11-12', amount: 39, method: 'PayPal', status: 'paid' }
+        { order: 'DEMO-0001', course: 'campo', date: '2026-11-04', amount: 39, method: 'PayPal', status: 'paid' }
     ],
-    // Cursos con acceso gratuito (sin compra). Vacío: «Lectura del paisaje» queda bloqueado para
-    // poder probar el desbloqueo con un pago de demostración.
+    // Cursos con acceso gratuito (sin compra). Vacío: «Observación de biodiversidad» (Early Bird) queda
+    // para probar una reserva con un pago de demostración.
     freeAccess: [],
     // Cursos que la persona guardó para después.
     wishlist: []

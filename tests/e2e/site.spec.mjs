@@ -71,6 +71,15 @@ test.describe('responsive', () => {
     }
 });
 
+// Los tres cursos Disponibles a USD 39, para probar el carrito, los pagos y el desbloqueo sin depender
+// de la fecha (en la demostración real, «biodiversidad» es Early Bird hasta su lanzamiento).
+async function allAvailable(page) {
+    await page.route('**/js/data.js', async (route) => {
+        const body = readFileSync(new URL('../../site/js/data.js', import.meta.url), 'utf8').replace(/sale: \{[^}]*\}/g, "sale: { status: 'published', price: 39 }");
+        await route.fulfill({ body, contentType: 'text/javascript' });
+    });
+}
+
 // Entra con la cuenta de demostración desde el formulario (cualquier correo y contraseña).
 async function demoLogin(page) {
     await page.waitForLoadState('networkidle');
@@ -95,6 +104,7 @@ test('menú móvil: abre, enfoca el primer enlace y se cierra con Escape', async
 });
 
 test('portada: encabezado del sitio, cursos con filtro por nivel, blog, preguntas y «Escríbenos»', async ({ page }) => {
+    await allAvailable(page);
     await page.goto('/');
     await expect(page.locator('#main-navigation a')).toHaveText(['Cursos', 'Blog', 'Contacto', 'Preguntas']);
     await expect(page.locator('#account-link')).toHaveText('Iniciar sesión');
@@ -295,6 +305,7 @@ test('acceso: botón arriba a la derecha, cuenta de demostración y cierre de se
 });
 
 test('pago: código de descuento válido, inválido y quitar', async ({ page }) => {
+    await allAvailable(page);
     await page.goto('/');
     await page.evaluate(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['campo', 'biodiversidad'])));
     await page.goto('/pago.html');
@@ -363,7 +374,7 @@ test('campus: al iniciar sesión se abre el campus con su propia navegación y e
     await expect(page).toHaveURL(/campus.html/);
     await expect(page.locator('header.top')).toHaveCount(0);
     await expect(page.locator('#campus-nav a[data-view="inicio"]')).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('.campus-stats dd').first()).toHaveText('1/4');
+    await expect(page.locator('.campus-stats dd').first()).toHaveText('1/2');
     await expect(page.locator('.campus-resume a.btn-primary')).toHaveAttribute('href', './clase.html?curso=campo&clase=2');
     await expect(page.locator('.campus-resume a.btn-primary')).toHaveAttribute('target', '_blank');
     await expect(page.locator('#stat-watched')).toHaveText(/^\d+:\d{2}$/);
@@ -617,14 +628,14 @@ test('clase: «Empezar» abre el reproductor en una pestaña nueva con controles
     await demoLogin(page);
     await expect(page).toHaveURL(/campus.html/);
     await page.goto('/campus.html#cursos');
-    const card = page.locator('#campus-course-grid .campus-card[data-title="Observación de biodiversidad"]');
+    const card = page.locator('#campus-course-grid .campus-card[data-title="Fundamentos de trabajo de campo"]');
     const [tab] = await Promise.all([context.waitForEvent('page'), card.locator('h3 a').click()]);
     await tab.waitForLoadState();
-    await expect(tab).toHaveURL(/clase\.html\?curso=biodiversidad&clase=1$/);
-    await expect(tab.locator('#lesson-title')).toHaveText('Mirar a distintas escalas');
-    await expect(tab.locator('#video')).toHaveAttribute('src', './media/biodiversidad-1.mp4');
+    await expect(tab).toHaveURL(/clase\.html\?curso=campo&clase=1$/);
+    await expect(tab.locator('#lesson-title')).toHaveText('Antes de salir');
+    await expect(tab.locator('#video')).toHaveAttribute('src', './media/campo-1.mp4');
     await expect(tab.locator('#outline a')).toHaveCount(2);
-    await expect(tab.locator('#outline a[aria-current="step"]')).toContainText('Mirar a distintas escalas');
+    await expect(tab.locator('#outline a[aria-current="step"]')).toContainText('Antes de salir');
     await tab.locator('#video').evaluate((video) => new Promise((resolve) => (video.readyState ? resolve() : video.addEventListener('loadedmetadata', resolve, { once: true }))));
     await expect(tab.locator('#time-total')).toHaveText(/^\d+:\d{2}$/);
     // Controles: silenciar, ajustes de velocidad y modo cine.
@@ -652,12 +663,12 @@ test('clase: «Empezar» abre el reproductor en una pestaña nueva con controles
     await tab.locator('#video').evaluate((video) => { video.currentTime = Math.max(video.duration - 0.2, 0); return video.play(); });
     await expect(tab.locator('#ended')).toBeVisible({ timeout: 10000 });
     await expect(tab.locator('#ended')).toContainText('Clase completada');
-    await expect(tab.locator('#ended a.pl-action')).toHaveAttribute('href', './clase.html?curso=biodiversidad&clase=2');
+    await expect(tab.locator('#ended a.pl-action')).toHaveAttribute('href', './clase.html?curso=campo&clase=2');
     await tab.locator('#ended [data-cancel]').click();
     await expect(tab.locator('#lesson-complete')).toHaveAttribute('aria-pressed', 'true');
     await expect(tab.locator('#outline a[data-done="true"]')).toHaveCount(1);
     // Al volver, «Reanudar» ofrece seguir desde el minuto guardado en otra clase.
-    await tab.goto('/clase.html?curso=biodiversidad&clase=2');
+    await tab.goto('/clase.html?curso=campo&clase=2');
     await tab.locator('#video').evaluate((video) => new Promise((resolve) => (video.readyState ? resolve() : video.addEventListener('loadedmetadata', resolve, { once: true }))));
     await tab.locator('#video').evaluate((video) => { video.muted = true; video.currentTime = 5; return video.play().then(() => video.pause()); });
     await tab.reload();
@@ -679,6 +690,7 @@ test('clase: en móvil el reproductor no desborda y los controles principales se
 });
 
 test('campus: catálogo y pagos dentro del campus, sin enlaces que regresen al sitio público', async ({ page, context }) => {
+    await allAvailable(page);
     await page.goto('/login.html');
     await demoLogin(page);
     await expect(page).toHaveURL(/campus.html/);
@@ -706,7 +718,7 @@ test('campus: catálogo y pagos dentro del campus, sin enlaces que regresen al s
     // Pagos y facturación con recibo.
     await page.locator('#campus-nav a[data-view="pagos"]').click();
     await expect(page.locator('#view-title')).toHaveText('Pagos y facturación');
-    await expect(page.locator('.pay-table tbody tr')).toHaveCount(2);
+    await expect(page.locator('.pay-table tbody tr')).toHaveCount(1);
     await page.locator('[data-receipt="DEMO-0001"]').click();
     await expect(page.locator('#certificate-dialog')).toBeVisible();
     await expect(page.locator('#certificate-dialog-title')).toHaveText('Recibo de pago');
@@ -720,6 +732,7 @@ test('campus: catálogo y pagos dentro del campus, sin enlaces que regresen al s
 });
 
 test('acceso por pago: las clases están bloqueadas hasta pagar y se desbloquean con el pago de demostración', async ({ page, context }) => {
+    await allAvailable(page);
     // Sin sesión, en la ficha pública todas las clases están bloqueadas (también la primera).
     await page.goto('/cursos/sendero.html');
     await expect(page.locator('#course-syllabus .lesson-row[data-locked="true"]')).toHaveCount(2);
@@ -762,9 +775,9 @@ test('acceso por pago: las clases están bloqueadas hasta pagar y se desbloquean
     await expect(page.locator('#video')).toHaveAttribute('src', './media/sendero-2.mp4');
     await expect(page.locator('#outline a[data-locked="true"]')).toHaveCount(0);
     await page.goto('/campus.html#cursos');
-    await expect(page.locator('#campus-course-grid .campus-card')).toHaveCount(3);
+    await expect(page.locator('#campus-course-grid .campus-card')).toHaveCount(2);
     await page.goto('/campus.html#pagos');
-    await expect(page.locator('.pay-table tbody tr')).toHaveCount(3);
+    await expect(page.locator('.pay-table tbody tr')).toHaveCount(2);
     await expect(page.locator('.pay-table tbody')).toContainText('Lectura del paisaje');
     await page.goto('/cursos/sendero.html');
     await expect(page.locator('#add-course')).toHaveText('✓ Ya es tuyo');
@@ -783,6 +796,7 @@ test('limpieza: las páginas de escuelas, rutas, precios, contacto, nosotros y m
 });
 
 test('carrito: se pueden quitar cursos en la página de pago y en la ventana del carrito', async ({ page }) => {
+    await allAvailable(page);
     await page.goto('/catalogo.html');
     await page.evaluate(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['campo', 'biodiversidad', 'sendero'])));
     await page.goto('/pago.html');
@@ -1173,18 +1187,18 @@ test('campus: la barra lateral no se sale de lado ni se corta abajo, con el avis
     }
 });
 
-// Estados de venta del curso. El sitio de demostración tiene los tres cursos Disponibles: aquí se
-// cambia «sendero» en data.js al vuelo para verlo en Early Bird y en Próximamente.
+// Estados de venta del curso. Aquí se cambia el estado de «sendero» en data.js al vuelo, con fechas lejanas
+// para que la prueba no dependa del día en que se corre.
 async function sendero(page, fields) {
     await page.route('**/js/data.js', async (route) => {
-        const body = readFileSync(new URL('../../site/js/data.js', import.meta.url), 'utf8').replace("id: 'sendero', topic: 'field-studies', title: 'Lectura del paisaje', level: 'Inicial', price: 39, image: 'trail', sample: true,", `id: 'sendero', topic: 'field-studies', title: 'Lectura del paisaje', level: 'Inicial', image: 'trail', ${fields}`);
+        const body = readFileSync(new URL('../../site/js/data.js', import.meta.url), 'utf8').replace("sale: { status: 'coming_soon', price: 39, launch_date: '2027-03-01' },", `sale: ${fields},`);
         await route.fulfill({ body, contentType: 'text/javascript' });
     });
 }
 
 test('curso en Early Bird: precio anticipado, regular tachado, fecha y botón de reserva', async ({ page }) => {
     const errors = trackErrors(page);
-    await sendero(page, "sample: false, state: 'presale', price: 29, regularPrice: 49, launchDate: '2099-01-30',");
+    await sendero(page, "{ status: 'coming_soon', price: 49, early_price: 29, launch_date: '2099-01-30' }");
     await page.goto('/curso.html?curso=sendero');
     await expect(page.locator('#buy-price')).toHaveText(/29/);
     await expect(page.locator('#buy-price-note s')).toHaveText(/49/);
@@ -1199,7 +1213,7 @@ test('curso en Early Bird: precio anticipado, regular tachado, fecha y botón de
 
 test('curso Próximamente: sin precio y «Avísame» con formulario sin cuenta', async ({ page }) => {
     const errors = trackErrors(page);
-    await sendero(page, "sample: false, state: 'soon', price: null, launchDate: '2099-03-01',");
+    await sendero(page, "{ status: 'coming_soon', price: 39, launch_date: '2099-03-01' }");
     await page.goto('/curso.html?curso=sendero');
     await expect(page.locator('#buy-price')).toHaveText('Próximamente');
     await expect(page.locator('#buy-price-note')).toContainText('Fecha estimada: 1 de marzo de 2099');
@@ -1360,4 +1374,20 @@ test('inicio de sesión: el panel del sello y el formulario miden casi lo mismo,
     const image = await page.locator('.auth-stamp img').boundingBox();
     expect(image.height / image.width).toBeLessThan(1.1);
     await expect(page.locator('#login-remember')).toHaveCount(0);
+});
+
+test('campus de demostración: se ve igual que con servidor, sin avisos ni etiquetas extra', async ({ page }) => {
+    await page.goto('/login.html');
+    await demoLogin(page);
+    await expect(page).toHaveURL(/campus.html/);
+    await expect(page.locator('#campus-main')).toContainText('Bienvenida al campus virtual');
+    await expect(page.locator('#campus-main')).not.toContainText('Modo demostración');
+    await page.goto('/campus.html#perfil');
+    await expect(page.locator('#profile-form')).toBeVisible();
+    await expect(page.locator('#campus-main .demo-badge, .profile-demo, #profile-reset')).toHaveCount(0);
+    await expect(page.locator('#campus-main')).not.toContainText('Solo para la demostración');
+    await expect(page.locator('#campus-main')).toContainText('Aparece en tus recibos.');
+    await page.goto('/campus.html#pagos');
+    await expect(page.locator('#method-title')).toBeVisible();
+    await expect(page.locator('#campus-main')).not.toContainText('Vista previa');
 });

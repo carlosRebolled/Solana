@@ -64,7 +64,7 @@
             <p data-en="Check the link or choose a course from the catalog." data-es="Revisa el enlace o elige un curso del catálogo.">Check the link or choose a course from the catalog.</p>
             <p><a class="btn btn-primary" href="./catalogo.html" data-en="Browse courses" data-es="Explorar cursos">Browse courses</a></p>
         </div>
-        <div id="course-content" data-sale-state="available">
+        <div id="course-content" data-sale-state="presale">
             <!-- Cabecera del curso y tarjeta de matrícula -->
             <section class="course-hero-ui d-hero cd-hero">
                 <div class="d-wrap course-hero-grid">
@@ -73,7 +73,7 @@
         <li><a href="./catalogo.html?escuela=biodiversidad">Nature, Biodiversity &amp; Environmental Education</a></li>
         <li><a href="./catalogo.html?ruta=observador-de-campo">First steps in the field</a></li></ol>
                         <div class="cd-tags">
-                            <p class="eyebrow-tag" id="course-status">Course available</p>
+                            <p class="eyebrow-tag" id="course-status">Early Bird · opens on January 30, 2027</p>
                             <p class="cd-extra" data-en="Counts toward university outreach hours" data-es="Acredita horas de extensión universitaria">Counts toward university outreach hours</p>
                         </div>
                         <h1 id="course-title">Observing biodiversity</h1>
@@ -82,22 +82,11 @@
                         <dl class="course-facts" id="course-stats">
                             <div><dt data-en="Level" data-es="Nivel">Level</dt><dd id="course-level">Intermediate</dd></div>
                             <div><dt data-en="Lessons" data-es="Clases">Lessons</dt><dd id="course-count">2 lessons</dd></div>
-                            <div><dt data-en="Length" data-es="Duración">Length</dt><dd id="course-duration">0:24</dd></div>
+                            <div><dt data-en="Length" data-es="Duración">Length</dt><dd id="course-duration">To be defined</dd></div>
                             <div><dt data-en="Rating" data-es="Valoración">Rating</dt><dd id="course-rating">None yet</dd></div>
                         </dl>
-                        <span id="course-price" hidden="">USD&nbsp;39</span>
-                        <div class="course-progress-card" id="course-progress-card" data-status="new"><span class="progress-ring cd-ring" role="img" aria-label="0% complete">0%</span>
-        <div class="cpc-body">
-            <p class="cpc-label">Your progress</p>
-            <strong>0 of 2 lessons completed</strong>
-            <small>Next: 1. Looking at different scales</small>
-        </div>
-        <div class="cpc-actions">
-            <a class="d-btn is-primary is-small" href="#lecciones" data-open-lesson="0">Start lesson 1</a>
-            <a class="cd-arrow" href="#temario">Syllabus <span aria-hidden="true">→</span></a>
-        </div>
-        <span class="cpl-bar cd-progress-bar" aria-hidden="true"><span style="width:0%"></span></span>
-        <p class="cpc-note">Saved in this browser. <a href="./campus.html#progreso">Progress sheet</a></p></div>
+                        <span id="course-price" hidden="">USD&nbsp;29</span>
+                        <div class="course-progress-card" id="course-progress-card" hidden=""></div>
                         <div class="course-actions">
                             <a class="d-btn is-ghost is-small" id="course-start" href="#temario">View the syllabus</a>
                         </div>
@@ -110,22 +99,22 @@
                     <div class="course-hero-side">
                         <div class="lesson-preview" id="lesson-preview" data-state="idle">
                             <img id="course-cover" alt="" width="640" height="400" src="./media/biodiversity.jpg">
-                            <button class="play" id="preview-play" type="button" aria-label="Locked lesson: buy the course to watch it"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l14-8Z" fill="currentColor"></path></svg></span></button>
-                            <p class="preview-caption" id="preview-caption"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2"></path></svg>Lessons unlock when you buy the course</p>
+                            <button class="play" id="preview-play" type="button" aria-label="Preview not available"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l14-8Z" fill="currentColor"></path></svg></span></button>
+                            <p class="preview-caption" id="preview-caption">Preview not available yet</p>
                         </div>
                         <!-- Tarjeta de compra -->
-                        <div class="buy-card" id="buy-card" data-for-sale="true" data-state="available">
+                        <div class="buy-card" id="buy-card" data-for-sale="true" data-state="presale">
                             <div class="cd-price-row">
-                                <p class="buy-price"><strong id="buy-price">USD&nbsp;39</strong> <span id="buy-price-note">Pay per course · unlocks its 2 lessons</span></p>
+                                <p class="buy-price"><strong id="buy-price">USD&nbsp;29</strong> <span id="buy-price-note"><span class="buy-badge">Early Bird</span> <s class="buy-regular" aria-label="Regular price USD&nbsp;49">USD&nbsp;49</s> Special price until January 30, 2027. Lessons open that day.</span></p>
                                 <p class="cd-deal d-soon"><span data-en="Free with a university agreement" data-es="Sin costo con convenio">Free with a university agreement</span> <span class="d-soon-note" data-en="Coming soon" data-es="Próximamente">Coming soon</span></p>
                             </div>
-                            <button class="d-btn is-primary" id="buy-now" type="button">Enroll now</button>
+                            <button class="d-btn is-primary" id="buy-now" type="button">Enroll at the Early Bird price</button>
                             <button class="d-btn is-ghost d-soon cd-chair" id="chair-access" type="button" aria-disabled="true" aria-describedby="chair-access-note"><span data-en="Request access through your course" data-es="Solicitar acceso por cátedra">Request access through your course</span> <span class="d-soon-note" id="chair-access-note" data-en="Coming soon" data-es="Próximamente">Coming soon</span></button>
                             <button class="cd-cart-link" id="add-course" type="button">Add to cart</button>
                             <p class="form-message" id="buy-message" role="status" aria-live="polite"></p>
                             <div class="cd-includes">
                                 <h2 class="buy-includes-title" data-en="This course includes" data-es="Este curso incluye">This course includes</h2>
-                                <ul class="buy-includes" id="buy-includes"><li><span id="buy-duration">2 video lessons (0:24 of guided training)</span></li><li>Certificate of completion</li><li>Access from your browser, on computer or phone</li><li>Lessons in Spanish with support text in Spanish and English</li></ul>
+                                <ul class="buy-includes" id="buy-includes"><li>2 syllabus topics</li><li>Access to every lesson on January 30, 2027</li><li>Format: self-paced course</li><li>Certificate of completion</li><li>Access from your browser, on computer or phone</li><li>Available in Spanish and English</li></ul>
                             </div>
                             <p class="buy-trust" data-en="Secure payment with PayPal · Progress saved in your account" data-es="Pago seguro con PayPal · Progreso guardado en tu cuenta">Secure payment with PayPal · Progress saved in your account</p>
                         </div>
@@ -155,19 +144,19 @@
             <div class="cd-band is-alt cd-detail">
                 <section class="d-wrap cd-block" id="temario" aria-labelledby="syllabus-title">
                     <h2 id="syllabus-title" data-en="Syllabus and exercises" data-es="Temario y ejercicios">Syllabus and exercises</h2>
-                    <div class="syllabus" id="course-syllabus"><p class="module-progress cd-syllabus-sum">2 lessons · 0 completed (0%)</p>
+                    <div class="syllabus" id="course-syllabus"><p class="module-progress cd-syllabus-sum">2 topics · in preparation</p>
         <ol class="cd-lessons"><li class="lesson-row cd-lesson" data-locked="true" data-done="false">
-                <p class="cd-lesson-head"><span class="cd-lesson-tag"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2"></path></svg>Lesson 1 · With enrollment</span><span class="sr-only">Locked until you pay for the course.</span>
-                    <span class="duration" data-duration-src="./media/biodiversidad-1.mp4">0:12</span></p>
-                <h3><a class="title" href="#lecciones" data-open-lesson="0">1. Looking at different scales</a></h3>
+                <p class="cd-lesson-head"><span class="cd-lesson-tag">Lesson 1 · In preparation</span>
+                    <span class="duration"></span></p>
+                <h3><span class="title">1. Looking at different scales</span></h3>
                 <p class="cd-lesson-text">Observe the ground, understory and canopy. Describe one difference between each layer.</p>
-                <p class="cd-lesson-foot">Practice: a short exercise in your field notebook.</p>
+                <p class="cd-lesson-foot">We will publish this lesson when the course opens.</p>
             </li><li class="lesson-row cd-lesson" data-locked="true" data-done="false">
-                <p class="cd-lesson-head"><span class="cd-lesson-tag"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2"></path></svg>Lesson 2 · With enrollment</span><span class="sr-only">Locked until you pay for the course.</span>
-                    <span class="duration" data-duration-src="./media/biodiversidad-2.mp4">0:12</span></p>
-                <h3><a class="title" href="#lecciones" data-open-lesson="1">2. Comparing observations</a></h3>
+                <p class="cd-lesson-head"><span class="cd-lesson-tag">Lesson 2 · In preparation</span>
+                    <span class="duration"></span></p>
+                <h3><span class="title">2. Comparing observations</span></h3>
                 <p class="cd-lesson-text">Repeat the same route and observation period. Note what changes between two visits.</p>
-                <p class="cd-lesson-foot">Practice: a short exercise in your field notebook.</p>
+                <p class="cd-lesson-foot">We will publish this lesson when the course opens.</p>
             </li></ol></div>
                 </section>
                 <section class="d-wrap cd-block" id="lecciones" aria-labelledby="lessons-title">
@@ -176,13 +165,10 @@
                         <div class="cd-player-main">
                             <div class="cd-stage">
                                 <video id="player" controls="" playsinline="" preload="metadata" aria-label="Lesson video" data-en-label="Lesson video" poster="./media/biodiversity.jpg" data-es-label="Video de la lección"></video>
-                                <div class="lesson-lock" id="lesson-lock"><span class="lesson-lock-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><rect x="5" y="11" width="14" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2"></path></svg></span>
-                <strong>Locked lesson</strong>
-                <span>Buy the course to watch its 2 lessons. </span>
-                <button class="d-btn is-primary is-small" type="button" data-unlock="">Unlock now · USD&nbsp;39</button></div>
+                                <div class="lesson-lock" id="lesson-lock" hidden=""></div>
                             </div>
                             <p class="muted" id="video-language">Sample video in Spanish. The lesson text below is available in English.</p>
-                            <p id="video-status" role="status">This lesson is locked until you pay for the course.</p>
+                            <p id="video-status" role="status">Lessons open on January 30, 2027. If you already pre-ordered the course, they will appear here that day.</p>
                             <div class="cd-now">
                                 <div>
                                     <h3 id="lesson-title">1. Looking at different scales</h3>
@@ -197,14 +183,14 @@
                                 <p id="progress" role="status">0 of 2 lessons completed</p>
                             </div>
                             <span class="cpl-bar" aria-hidden="true"><span id="progress-bar" style="width:0%"></span></span>
-                            <div id="lessons"><button class="lesson" type="button" data-lesson="0" data-done="false" data-locked="true" aria-current="true">
-            <span class="check-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><rect x="5" y="11" width="14" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2"></path></svg></span><span class="sr-only">Locked: </span>
+                            <div id="lessons"><button class="lesson" type="button" data-lesson="0" data-done="false" data-locked="false" aria-current="true">
+            <span class="check-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"></circle><path d="M10 8.5v7l5.5-3.5Z" fill="currentColor"></path></svg></span>
             <span class="lesson-name">1. Looking at different scales</span>
-            <small class="lesson-time" data-duration-src="./media/biodiversidad-1.mp4">0:12</small>
-        </button><button class="lesson" type="button" data-lesson="1" data-done="false" data-locked="true" aria-current="false">
-            <span class="check-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><rect x="5" y="11" width="14" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2"></path></svg></span><span class="sr-only">Locked: </span>
+            
+        </button><button class="lesson" type="button" data-lesson="1" data-done="false" data-locked="false" aria-current="false">
+            <span class="check-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"></circle><path d="M10 8.5v7l5.5-3.5Z" fill="currentColor"></path></svg></span>
             <span class="lesson-name">2. Comparing observations</span>
-            <small class="lesson-time" data-duration-src="./media/biodiversidad-2.mp4">0:12</small>
+            
         </button></div>
                         </aside>
                     </div>
@@ -234,25 +220,17 @@
                 </section>
                 <section class="d-wrap cd-block" id="preguntas-curso" aria-labelledby="course-faq-title">
                     <h2 id="course-faq-title" data-en="Frequently asked questions" data-es="Preguntas frecuentes">Frequently asked questions</h2>
-                    <div class="accordion" id="course-faq"><details><summary>When can I start?</summary><p>Whenever you want: buying the course unlocks every lesson and you go at your own pace.</p></details><details><summary>Do I get a certificate?</summary><p>Yes, a certificate of completion when you finish every lesson. It is not an official professional accreditation.</p></details><details><summary>How do I enroll?</summary><p>With «Enroll now» you pay for the course with PayPal, which accepts cards. For now payments are in preview and nothing is charged.</p></details><details><summary>Are there agreements for groups or institutions?</summary><p>Agreements and access through your course are coming soon. In the meantime, write to us from the Contact section.</p></details></div>
+                    <div class="accordion" id="course-faq"><details><summary>When can I start?</summary><p>On January 30, 2027: every lesson opens that day. If you buy before then, you pay the Early Bird price.</p></details><details><summary>Do I get a certificate?</summary><p>Yes, a certificate of completion when you finish every lesson. It is not an official professional accreditation.</p></details><details><summary>How do I enroll?</summary><p>With «Enroll now» you pay for the course with PayPal, which accepts cards. For now payments are in preview and nothing is charged.</p></details><details><summary>Are there agreements for groups or institutions?</summary><p>Agreements and access through your course are coming soon. In the meantime, write to us from the Contact section.</p></details></div>
                 </section>
             </div>
             <section class="cd-band is-alt" id="relacionados" aria-labelledby="related-title">
                 <div class="d-wrap cd-block">
                     <div class="section-head"><h2 class="section-title" id="related-title" data-en="Related courses" data-es="Cursos relacionados">Related courses</h2><a class="d-more" href="./catalogo.html" data-en="View the full catalog" data-es="Ver todo el catálogo">View the full catalog</a></div>
                     <div class="course-grid-ui" id="related-courses"><a class="course-card-ui" href="./courses/fieldwork-fundamentals.html">
-        <figure><img src="./media/field.jpg" alt="" loading="lazy" width="560" height="315">
+        <figure><img src="./media/biodiversity.jpg" alt="" loading="lazy" width="560" height="315">
             <span class="status is-sample" data-state="available">Available</span></figure>
         <div class="course-card-body">
             <h3>Fieldwork fundamentals</h3>
-            <ul class="course-meta"><li>Beginner</li><li>2 lessons</li><li>USD&nbsp;39</li></ul>
-            <p class="teacher">Field guide</p>
-        </div>
-    </a><a class="course-card-ui" href="./courses/reading-the-landscape.html">
-        <figure><img src="./media/trail.jpg" alt="" loading="lazy" width="560" height="315">
-            <span class="status is-sample" data-state="available">Available</span></figure>
-        <div class="course-card-body">
-            <h3>Reading the landscape</h3>
             <ul class="course-meta"><li>Beginner</li><li>2 lessons</li><li>USD&nbsp;39</li></ul>
             <p class="teacher">Field guide</p>
         </div>
@@ -262,7 +240,7 @@
             <!-- Barra de compra que aparece al bajar por la ficha -->
             <div class="sticky-buy" id="sticky-buy" aria-hidden="true" data-visible="false">
                 <div class="d-wrap sticky-buy-inner">
-                    <div><strong id="sticky-title">Observing biodiversity</strong><span id="sticky-price">USD&nbsp;39</span></div>
+                    <div><strong id="sticky-title">Observing biodiversity</strong><span id="sticky-price">USD&nbsp;29 · Early Bird</span></div>
                     <button class="d-btn is-primary is-small" id="sticky-action" type="button" tabindex="-1">Enroll</button>
                 </div>
             </div>
