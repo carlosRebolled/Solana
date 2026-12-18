@@ -252,20 +252,8 @@ body.auth-ui .auth-flower { width: 36px; height: 36px; margin: 0 0 -16px; object
 html:root[data-theme="light"] body.auth-ui :is(.auth-flower, .auth-lockup img) { filter: brightness(.45) saturate(1.4) hue-rotate(40deg); }
 html:root body.auth-ui .auth-card h1 { margin: 0 0 -16px; color: var(--d-text); font: 600 clamp(1.75rem, 3vw, 2rem)/1.2 var(--d-font); letter-spacing: -.02em; }
 body.auth-ui .auth-lead { margin: 0; color: var(--d-muted); font: 400 0.8125rem/1.45 var(--d-font); }
-html:root body.auth-ui .auth-note { display: flex; align-items: center; gap: 10px; margin: 0 !important; padding: 10px 14px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-field); color: var(--d-muted) !important; font: 400 0.75rem/1.5 var(--d-font); font-size: 0.75rem !important; }
-body.auth-ui .auth-note::before { content: ""; flex: none; width: 16px; height: 16px; background: var(--d-accent); -webkit-mask: var(--dc-icon-info) center / contain no-repeat; mask: var(--dc-icon-info) center / contain no-repeat; }
 
-/* Cuenta de demostración (solo en la versión de demostración) */
-body.auth-ui .auth-demo-block { display: flex; flex-direction: column; gap: 12px; }
-body.auth-ui .auth-demo { min-height: 44px; padding: 0 16px; border: 1px solid var(--d-accent); border-radius: var(--d-radius-btn); background: transparent; color: var(--d-accent); font: 600 0.875rem/1.2 var(--d-font); cursor: pointer; }
-body.auth-ui .auth-demo:hover { background: color-mix(in srgb, var(--d-accent) 12%, transparent); }
-body.auth-ui .auth-demo-staff { display: grid; gap: 8px; margin: 0; }
-body.auth-ui .auth-demo-note { margin: 0; color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); }
-body.auth-ui .auth-staff-link { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 40px; padding: 6px 14px; box-sizing: border-box; border: 1px solid var(--d-line-strong); border-radius: 12px; color: var(--d-text); font: 500 0.8125rem/1.3 var(--d-font); text-decoration: none; }
-body.auth-ui .auth-staff-link:hover { border-color: var(--d-accent); }
-body.auth-ui .auth-demo-mail { color: var(--d-muted); font-size: 0.75rem; }
-
-/* Separadores «O con tu correo» / «o continúa con» */
+/* Separador «o continúa con» */
 html:root body.auth-ui .auth-divider { display: flex; align-items: center; gap: 12px; color: var(--d-muted); font: 400 0.75rem/1 var(--d-font); }
 html:root body.auth-ui .auth-divider::before, html:root body.auth-ui .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--d-line-strong); }
 
@@ -310,7 +298,6 @@ body.auth-ui .auth-foot { margin: -8px 0 0; color: var(--d-muted); font: 400 0.8
 body.auth-ui .auth-foot a { margin-left: 4px; color: var(--d-accent); font-weight: 600; text-decoration: none; }
 body.auth-ui .auth-foot a:hover { text-decoration: underline; text-underline-offset: 4px; }
 body.auth-ui .auth-foot a.d-soon { cursor: not-allowed; }
-body.auth-ui .auth-small { margin: -12px 0 0; color: var(--d-muted); font: 400 0.6875rem/1.45 var(--d-font); text-align: center; }
 body.auth-ui :is(.auth-card, .auth-art) :is(a, button, input):focus-visible { outline: 2px solid var(--d-accent); outline-offset: 2px; }
 
 /* El panel del sello mide lo mismo con o sin la cuenta de demostración: no se estira con el formulario
