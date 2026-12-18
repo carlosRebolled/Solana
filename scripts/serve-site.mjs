@@ -1,9 +1,9 @@
-// Servidor estático mínimo para revisar `site/` en local: node scripts/serve-site.mjs [puerto]
+// Servidor estático mínimo para revisar `site/` en local: node scripts/serve-site.mjs [puerto] [carpeta]
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 
-const root = resolve('site');
+const root = resolve(process.argv[3] ?? 'site');
 const port = Number(process.argv[2] ?? 8874);
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp4': 'video/mp4', '.woff2': 'font/woff2' };
 
