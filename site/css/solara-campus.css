@@ -466,35 +466,7 @@ html:root body.campus-ui .pay-table tbody th small { display: block; margin-top:
 html:root body.campus-ui .pay-table tfoot :is(th, td) { border-bottom: 0; font-weight: 700; }
 html:root body.campus-ui .pay-note { margin: 1rem 0 0; font-size: 0.75rem; }
 
-/* Espacio de clase (#curso/…) */
-html:root body.campus-ui .ws-player video { border-radius: 0; }
-html:root body.campus-ui .ws-outline { border: 1px solid var(--d-line); border-radius: 0; background: var(--d-alt); }
-html:root body.campus-ui .ws-outline h2 { font: 400 1.125rem/1.3 var(--d-font-title); }
-html:root body.campus-ui .ws-outline .progress-ring { width: 4rem; height: 4rem; }
-html:root body.campus-ui .ws-lessons a { border: 1px solid var(--d-line); border-radius: 0; background: color-mix(in srgb, var(--d-bg) 60%, var(--d-alt)); color: var(--d-text); }
-html:root body.campus-ui .ws-lessons a:hover { border-color: var(--d-line-strong); }
-html:root body.campus-ui .ws-lessons a[aria-current="step"] { border-color: var(--d-accent); box-shadow: inset 3px 0 0 var(--d-accent); }
-html:root body.campus-ui .ws-lessons a[data-done="true"] .check-mark { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); }
-html:root body.campus-ui .ws-lesson-title { font-size: 0.875rem; }
-html:root body.campus-ui .ws-lesson-meta, html:root body.campus-ui .lesson-time { color: var(--d-muted); font-size: 0.6875rem; }
-html:root body.campus-ui .ws-cert { border: 1px dashed var(--d-line-strong); border-radius: 0; font-size: 0.8125rem; }
-html:root body.campus-ui .ws-cert.is-ready { border: 1px solid var(--d-accent); }
-html:root body.campus-ui .ws-cert span { color: var(--d-muted); }
-html:root body.campus-ui .ws-tool { border: 1px solid var(--d-line-strong); border-radius: 0; background: transparent; color: var(--d-text); font: 500 0.75rem var(--d-font); }
-html:root body.campus-ui .ws-tool:hover { border-color: var(--d-accent); color: var(--d-text); }
-html:root body.campus-ui .ws-tool[aria-pressed="true"] { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); }
-html:root body.campus-ui .ws-resume { border-radius: 0; background: var(--d-alt); color: var(--d-text); font-size: 0.8125rem; }
-html:root body.campus-ui .ws-ended { border: 1px solid var(--d-accent); border-radius: 0; background: var(--d-alt); color: var(--d-text); font-size: 0.875rem; }
-html:root body.campus-ui .ws-tabs { border-bottom: 1px solid var(--d-line); }
-html:root body.campus-ui .ws-tabs [role="tab"] { color: var(--d-muted); font: 600 0.8125rem var(--d-font); }
-html:root body.campus-ui .ws-tabs [role="tab"]:hover { background: color-mix(in srgb, var(--d-alt) 70%, transparent); color: var(--d-text); }
-html:root body.campus-ui .ws-tabs [role="tab"][aria-selected="true"] { border-bottom-color: var(--d-accent); color: var(--d-text); }
-html:root body.campus-ui .tab-count { border-radius: 0; background: var(--d-accent); color: var(--d-accent-ink); font-size: 0.6875rem; }
-html:root body.campus-ui .ws-panel { color: var(--d-text); font-size: 0.875rem; }
-html:root body.campus-ui .ws-panel h3 { font: 600 0.875rem var(--d-font); }
-html:root body.campus-ui .ws-reflect { border-left: 3px solid var(--d-accent); border-radius: 0; background: var(--d-alt); }
-html:root body.campus-ui .ws-reflect ol { color: var(--d-muted); font-size: 0.875rem; }
-html:root body.campus-ui .ws-lesson-head h1 { font-size: 1.875rem; }
+/* Espacio de clase (#curso/…): estilos del aula al final de este archivo. */
 
 /* Ventanas y avisos */
 html:root body.campus-ui :is(.certificate-dialog, .keys-dialog, .photo-dialog) { border: 1px solid var(--d-line-strong); border-radius: 0; }
@@ -570,7 +542,6 @@ html:root body.campus-ui .badge-grid.is-compact .badge-state { font-size: 0.6875
     /* La barra lateral se queda fija arriba; su color sigue hasta el final de la página. */
     html:root body.campus-ui .campus-shell { background: linear-gradient(to right, var(--d-alt) min(16rem, 34vw), var(--d-bg) 0); }
 }
-@media (min-width: 901px) { html:root body.campus-ui.campus-focus .campus-shell { background: var(--d-bg); } }
 html:root body.campus-ui .pay-table { border-radius: 0; overflow: hidden; }
 html:root body.campus-ui .table-wrap { border: 1px solid var(--d-line); border-radius: 0; }
 html:root body.campus-ui .table-wrap .pay-table { border: 0; }
@@ -599,4 +570,155 @@ html:root body.campus-ui .cert-paper-head p { min-width: 0; }
 @media (max-width: 640px) {
     html:root body.campus-ui .campus-certs li.campus-cert { grid-template-columns: minmax(0, 1fr); }
     html:root body.campus-ui .cert-paper { padding: 1.25rem; }
+}
+
+/* ── Aula de clase (#curso/…) ──────────────────────────────────────────────────────────────────────
+   Pantalla enfocada: sin la barra lateral ni la barra superior del campus. Cabecera propia con el
+   progreso y «Marcar como completada», reproductor con controles propios, pestañas y el temario a la
+   derecha. Mismas variables --d-*, así funciona en todos los modos de color. */
+html:root body.campus-ui.campus-aula .campus-shell { grid-template-columns: minmax(0, 1fr); background: var(--d-bg); }
+html:root body.campus-ui.campus-aula :is(.campus-side, .campus-top, .campus-backdrop) { display: none; }
+html:root body.campus-ui.campus-aula .campus-main { display: block; max-width: none; padding: 0; }
+html:root body.campus-ui.campus-aula .campus-foot { max-width: none; padding: 1.25rem 2rem; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui .aula { display: grid; grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr); align-items: stretch; gap: 0; }
+html:root body.campus-ui .aula .cp-icon { width: 1rem; height: 1rem; }
+
+/* Cabecera */
+html:root body.campus-ui .aula-bar { position: sticky; top: var(--env-banner-h, 0px); z-index: 20; grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4rem; padding: 0.5rem 1.5rem; border-bottom: 1px solid var(--d-line); background: var(--d-alt); }
+html:root body.campus-ui .aula-bar-start, html:root body.campus-ui .aula-bar-end { display: flex; align-items: center; gap: 1rem; min-width: 0; }
+html:root body.campus-ui .aula-bar-end { flex: none; }
+html:root body.campus-ui .aula-back { display: inline-flex; flex: none; align-items: center; gap: 0.5rem; color: var(--d-accent); font: 500 0.75rem var(--d-font); text-decoration: none; }
+html:root body.campus-ui .aula-back:hover { color: var(--d-text); }
+html:root body.campus-ui .aula-course { display: flex; align-items: center; gap: 0.625rem; min-width: 0; padding-left: 1rem; border-left: 1px solid var(--d-line-strong); color: var(--d-text); font: 500 0.75rem var(--d-font); }
+html:root body.campus-ui .aula-course img { flex: none; width: 1.75rem; height: 1.75rem; object-fit: cover; }
+html:root body.campus-ui .aula-course span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:root body.campus-ui .aula-progress { display: flex; align-items: center; gap: 0.75rem; color: var(--d-muted); font: 400 0.75rem var(--d-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html:root body.campus-ui .aula-meter { display: block; width: 6rem; height: 0.375rem; border: 1px solid var(--d-line); background: var(--d-bg); overflow: hidden; }
+html:root body.campus-ui .aula-meter span { display: block; height: 100%; background: var(--d-accent); }
+html:root body.campus-ui .aula-complete { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; padding: 0.5rem 0.875rem; border: 1px solid var(--d-accent); border-radius: 0; background: var(--d-bg); color: var(--d-accent); font: 600 0.75rem var(--d-font); cursor: pointer; transition: background 120ms ease-out, color 120ms ease-out; }
+html:root body.campus-ui .aula-complete:hover, html:root body.campus-ui .aula-complete[aria-pressed="true"] { background: var(--d-accent); color: var(--d-accent-ink); }
+html:root body.campus-ui .aula-user { display: flex; text-decoration: none; }
+html:root body.campus-ui .aula-user .campus-avatar { width: 2rem; height: 2rem; border-radius: 0; font-size: 0.75rem; }
+
+/* Columna principal */
+html:root body.campus-ui .aula .ws-main { display: grid; align-content: start; gap: 1.5rem; min-width: 0; padding: 2rem; }
+html:root body.campus-ui .aula-player { border: 1px solid var(--d-line); background: var(--d-alt); }
+html:root body.campus-ui .aula-stage { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #111; }
+html:root body.campus-ui .aula-stage video { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 0; background: #111; cursor: pointer; }
+html:root body.campus-ui .aula-stage::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(to top, rgb(38 51 47 / .85), transparent); pointer-events: none; transition: opacity 200ms ease-out; }
+html:root body.campus-ui .aula-stage[data-playing="true"]::after { opacity: 0; }
+html:root body.campus-ui .aula-tags { position: absolute; inset: 1rem 1rem auto; z-index: 1; display: flex; justify-content: space-between; gap: 1rem; pointer-events: none; }
+html:root body.campus-ui .aula-tag, html:root body.campus-ui .aula-pill { padding: 0.25rem 0.625rem; border: 1px solid rgb(168 203 185 / .3); background: rgb(38 51 47 / .9); color: #F3F5ED; font: 400 0.6875rem var(--d-font); font-variant-numeric: tabular-nums; }
+html:root body.campus-ui .aula-pill { margin-left: auto; }
+html:root body.campus-ui .aula-tag { color: #D9EE92; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+html:root body.campus-ui .aula-big-play { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; width: 4rem; height: 4rem; margin: auto; border: 0; border-radius: 0; background: #D9EE92; color: #005044; box-shadow: 0 12px 30px rgb(0 0 0 / .35); cursor: pointer; transition: background 120ms ease-out; }
+html:root body.campus-ui .aula-big-play:hover { background: #F3F5ED; }
+html:root body.campus-ui .aula-big-play .cp-icon { width: 2rem; height: 2rem; stroke: none; }
+html:root body.campus-ui .aula-stage[data-playing="true"] :is(.aula-big-play, .aula-tags) { opacity: 0; pointer-events: none; }
+html:root body.campus-ui .aula-stage[data-playing="true"]:hover .aula-tags { opacity: 1; }
+html:root body.campus-ui .aula-controls { display: grid; gap: 0.75rem; padding: 1rem; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui .aula-scrub { display: flex; align-items: center; gap: 0.75rem; color: var(--d-muted); font: 400 0.6875rem var(--d-font); font-variant-numeric: tabular-nums; }
+html:root body.campus-ui #ws-time { color: var(--d-accent); }
+html:root body.campus-ui #ws-seek { flex: 1; height: 0.5rem; margin: 0; border: 1px solid var(--d-line); border-radius: 0; background: linear-gradient(to right, var(--d-accent) var(--fill, 0%), var(--d-bg) 0); -webkit-appearance: none; appearance: none; cursor: pointer; }
+html:root body.campus-ui #ws-seek::-webkit-slider-thumb { width: 0.75rem; height: 1rem; border: 0; border-radius: 0; background: var(--d-text); -webkit-appearance: none; appearance: none; }
+html:root body.campus-ui #ws-seek::-moz-range-thumb { width: 0.75rem; height: 1rem; border: 0; border-radius: 0; background: var(--d-text); }
+html:root body.campus-ui .aula-buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+html:root body.campus-ui .aula-buttons > div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+html:root body.campus-ui .aula-btn { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2rem; padding: 0.375rem 0.75rem; border: 1px solid var(--d-line-strong); border-radius: 0; background: var(--d-bg); color: var(--d-text); font: 500 0.75rem var(--d-font); font-variant-numeric: tabular-nums; cursor: pointer; transition: border-color 120ms ease-out; }
+html:root body.campus-ui .aula-btn:hover { border-color: var(--d-accent); }
+html:root body.campus-ui .aula-btn .cp-icon { color: var(--d-accent); }
+html:root body.campus-ui #ws-play-icon .cp-icon { stroke: none; }
+html:root body.campus-ui .aula-btn[aria-pressed="true"] { border-color: var(--d-accent); }
+html:root body.campus-ui .aula-player:fullscreen { display: flex; flex-direction: column; border: 0; }
+html:root body.campus-ui .aula-player:fullscreen .aula-stage { flex: 1; aspect-ratio: auto; }
+html:root body.campus-ui .aula .ws-resume, html:root body.campus-ui .aula .ws-ended { margin: 0; border-radius: 0; }
+html:root body.campus-ui .aula .ws-resume { border: 1px solid var(--d-line); background: var(--d-alt); color: var(--d-text); font-size: 0.8125rem; }
+html:root body.campus-ui .aula .ws-ended { border: 1px solid var(--d-accent); background: var(--d-alt); color: var(--d-text); font-size: 0.875rem; }
+
+/* Título de la clase y botones Anterior / Siguiente */
+html:root body.campus-ui .aula .ws-lesson-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin: 0; padding-bottom: 1.25rem; border-bottom: 1px solid var(--d-line); }
+html:root body.campus-ui .aula .ws-lesson-head .campus-eyebrow { margin: 0; color: var(--d-accent); font: 600 0.6875rem var(--d-font); letter-spacing: .08em; text-transform: uppercase; }
+html:root body.campus-ui .aula .ws-lesson-head h1 { margin-top: 0.25rem; font: 400 1.875rem/1.2 var(--d-font-title); }
+html:root body.campus-ui .aula .ws-actions { display: flex; gap: 0.5rem; }
+html:root body.campus-ui .aula-step { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 2.25rem; padding: 0.5rem 0.75rem; border: 1px solid var(--d-line-strong); background: var(--d-alt); color: var(--d-text); font: 500 0.75rem var(--d-font); text-decoration: none; transition: border-color 120ms ease-out, background 120ms ease-out; }
+html:root body.campus-ui .aula-step:hover { border-color: var(--d-accent); }
+html:root body.campus-ui .aula-step.is-next { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); font-weight: 600; }
+html:root body.campus-ui .aula-step.is-next:hover { background: var(--d-text); border-color: var(--d-text); color: var(--d-bg); }
+html:root body.campus-ui .aula-step[aria-disabled="true"] { opacity: .4; pointer-events: none; }
+html:root body.campus-ui .aula .ws-language { margin: 0; font-size: 0.8125rem; }
+
+/* Pestañas: guía, notas y curso */
+html:root body.campus-ui .aula-work { border: 1px solid var(--d-line); background: var(--d-alt); }
+html:root body.campus-ui .aula .ws-tabs { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 0; padding: 0 1.5rem; border-bottom: 1px solid var(--d-line); overflow: visible; }
+html:root body.campus-ui .aula .ws-tabs [role="tab"] { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.875rem 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--d-muted); font: 500 0.75rem var(--d-font); cursor: pointer; }
+html:root body.campus-ui .aula .ws-tabs [role="tab"]:hover { background: transparent; color: var(--d-text); }
+html:root body.campus-ui .aula .ws-tabs [role="tab"][aria-selected="true"] { border-bottom-color: var(--d-accent); color: var(--d-accent); font-weight: 600; }
+html:root body.campus-ui .aula .tab-count { padding: 0 0.375rem; border-radius: 0; background: var(--d-accent); color: var(--d-accent-ink); font-size: 0.6875rem; }
+html:root body.campus-ui .aula .ws-panel { padding: 1.5rem; color: var(--d-muted); font: 400 0.875rem/1.6 var(--d-font); }
+html:root body.campus-ui .aula-lead { margin: 0; color: var(--d-text); }
+html:root body.campus-ui .aula-boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.25rem; }
+html:root body.campus-ui .aula-box { padding: 1rem; border: 1px solid var(--d-line); background: color-mix(in srgb, var(--d-bg) 45%, var(--d-alt)); }
+html:root body.campus-ui .aula-box h3 { margin: 0 0 0.5rem; color: var(--d-accent); font: 600 0.75rem var(--d-font); letter-spacing: .08em; text-transform: uppercase; }
+html:root body.campus-ui .aula-box :is(ol, p) { margin: 0; color: var(--d-text); font-size: 0.8125rem; line-height: 1.55; }
+html:root body.campus-ui .aula-box ol { padding-left: 1.1rem; }
+html:root body.campus-ui .aula .mark-form { margin-bottom: 1.25rem; }
+html:root body.campus-ui .aula .mark-form-row { display: flex; gap: 0.75rem; }
+html:root body.campus-ui .aula-note-field { display: flex; flex: 1; align-items: stretch; min-width: 0; border: 1px solid var(--d-line-strong); background: var(--d-bg); }
+html:root body.campus-ui .aula-note-field:focus-within { border-color: var(--d-accent); }
+html:root body.campus-ui .aula-note-field #mark-time { display: grid; place-items: center; flex: none; padding: 0 0.75rem; border-right: 1px solid var(--d-line); color: var(--d-accent); font: 600 0.75rem var(--d-font); font-variant-numeric: tabular-nums; }
+html:root body.campus-ui .aula .aula-note-field input { flex: 1; min-width: 0; min-height: 2.5rem; padding: 0 0.75rem; border: 0; background: transparent; color: var(--d-text); font: 400 0.8125rem var(--d-font); box-shadow: none; }
+html:root body.campus-ui .aula .aula-note-field input:focus { outline: 0; box-shadow: none; }
+html:root body.campus-ui .aula-save { flex: none; padding: 0.5rem 1rem; border: 0; border-radius: 0; background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.75rem var(--d-font); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+html:root body.campus-ui .aula-save:hover { background: var(--d-text); color: var(--d-bg); }
+html:root body.campus-ui .aula .mark-item { padding: 0.75rem 0.75rem 0.75rem 1rem; background: color-mix(in srgb, var(--d-bg) 45%, var(--d-alt)); }
+html:root body.campus-ui .aula .ws-note-label { margin: 1.25rem 0 0.5rem; color: var(--d-text); font: 600 0.8125rem var(--d-font); }
+html:root body.campus-ui .aula .sheet-stats { margin: 0 0 1rem; }
+html:root body.campus-ui .aula-links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0; }
+
+/* Temario a la derecha */
+html:root body.campus-ui .aula .ws-outline { position: static; display: flex; flex-direction: column; gap: 1rem; max-height: none; padding: 1.25rem; border: 0; border-left: 1px solid var(--d-line); border-radius: 0; background: var(--d-alt); overflow: visible; }
+html:root body.campus-ui .aula .ws-outline header { display: block; padding-bottom: 0.75rem; border-bottom: 1px solid var(--d-line); }
+html:root body.campus-ui .aula .ws-outline h2 { margin: 0; font: 400 1.25rem/1.3 var(--d-font-title); }
+html:root body.campus-ui .aula .ws-outline header p { margin: 0.125rem 0 0; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+html:root body.campus-ui .aula .ws-lessons { display: grid; gap: 0.5rem; }
+html:root body.campus-ui .aula .ws-lessons a { display: flex; align-items: flex-start; gap: 0.625rem; padding: 0.875rem; border: 1px solid var(--d-line); border-radius: 0; background: color-mix(in srgb, var(--d-bg) 45%, var(--d-alt)); box-shadow: none; color: var(--d-text); font-weight: 400; text-decoration: none; transition: border-color 120ms ease-out; }
+html:root body.campus-ui .aula .ws-lessons a:hover { border-color: var(--d-accent); }
+html:root body.campus-ui .aula .ws-lesson-icon { width: 1.125rem; height: 1.125rem; margin-top: 0.0625rem; color: var(--d-muted); }
+html:root body.campus-ui .aula .ws-lessons a[data-done="true"] .ws-lesson-icon { color: var(--d-accent); }
+html:root body.campus-ui .aula .ws-lesson-title { font: 500 0.75rem/1.4 var(--d-font); }
+html:root body.campus-ui .aula .ws-lesson-meta { display: block; margin-top: 0.125rem; color: var(--d-muted); font: 400 0.6875rem var(--d-font); font-variant-numeric: tabular-nums; }
+html:root body.campus-ui .aula .ws-lesson-meta .lesson-time { color: inherit; font-size: inherit; }
+html:root body.campus-ui .aula .ws-lessons a[aria-current="step"] { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); }
+html:root body.campus-ui .aula .ws-lessons a[aria-current="step"] :is(.ws-lesson-icon, .ws-lesson-meta) { color: inherit; }
+html:root body.campus-ui .aula .ws-lessons a[aria-current="step"] .ws-lesson-title { font-weight: 600; }
+html:root body.campus-ui .aula .ws-cert { border: 1px dashed var(--d-line-strong); border-radius: 0; font-size: 0.8125rem; }
+html:root body.campus-ui .aula .ws-cert.is-ready { border: 1px solid var(--d-accent); }
+html:root body.campus-ui .aula .ws-cert span { color: var(--d-muted); }
+html:root body.campus-ui .aula .ws-switch { display: flex; align-items: center; gap: 0.5rem; color: var(--d-muted); font: 400 0.75rem var(--d-font); cursor: pointer; }
+html:root body.campus-ui .aula .ws-switch input { width: 1rem; height: 1rem; margin: 0; }
+
+@media (max-width: 1100px) {
+    html:root body.campus-ui .aula-progress { display: none; }
+}
+@media (max-width: 900px) {
+    html:root body.campus-ui .aula { grid-template-columns: minmax(0, 1fr); }
+    html:root body.campus-ui .aula .ws-outline { border-left: 0; border-top: 1px solid var(--d-line); }
+    html:root body.campus-ui .aula .ws-main { padding: 1.5rem 1.25rem; }
+    html:root body.campus-ui.campus-aula .campus-foot { padding: 1.25rem; }
+}
+@media (max-width: 640px) {
+    html:root body.campus-ui .aula-bar { gap: 0.5rem; padding: 0.5rem 1rem; }
+    html:root body.campus-ui .aula-course { display: none; }
+    html:root body.campus-ui .aula-complete span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    html:root body.campus-ui .aula .ws-main { padding: 1rem; gap: 1rem; }
+    html:root body.campus-ui .aula-tag { display: none; }
+    html:root body.campus-ui .aula-controls { padding: 0.75rem; }
+    html:root body.campus-ui .aula-boxes { grid-template-columns: minmax(0, 1fr); }
+    html:root body.campus-ui .aula .mark-form-row { flex-direction: column; }
+    html:root body.campus-ui .aula .ws-tabs { gap: 1rem; padding: 0 1rem; }
+    html:root body.campus-ui .aula .ws-panel { padding: 1rem; }
+    html:root body.campus-ui .aula .ws-lesson-head h1 { font-size: 1.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    html:root body.campus-ui :is(.aula-btn, .aula-step, .aula-complete), html:root body.campus-ui .aula-stage::after { transition: none; }
 }

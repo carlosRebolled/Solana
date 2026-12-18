@@ -77,6 +77,17 @@ const ICONS = {
     download: '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/>',
     notes: '<path d="M4 6h12M4 11h9M4 16h5"/><path d="m14.5 19.5 6-6-2-2-6 6-.5 2.5Z"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+    circle: '<circle cx="12" cy="12" r="9"/>',
+    playFill: '<path d="M7 4.5v15l12.5-7.5Z" fill="currentColor"/>',
+    pauseFill: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/>',
+    chevronLeft: '<path d="m14.5 6-6 6 6 6"/>',
+    chevronRight: '<path d="m9.5 6 6 6-6 6"/>',
+    doc: '<path d="M6 3h8l4 4v14H6Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+    volume: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4Z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/>',
+    mute: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4Z"/><path d="m16 10 4 4M20 10l-4 4"/>',
+    keyboard: '<rect x="2.5" y="6" width="19" height="12"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>',
+    expand: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
     lock: '<rect x="4" y="10" width="16" height="11"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'
 };
 const icon = (name, extra = '') => `<svg class="cp-icon${extra ? ` ${extra}` : ''}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -598,89 +609,129 @@ function courseView(items, id, requested) {
     const prefs = readPrefs();
     const courseMarks = readMarks().filter((mark) => mark.course === item.id);
     const marks = courseMarks.filter((mark) => mark.lesson === index).sort((a, b) => a.time - b.time);
-    return `<div class="workspace" data-course="${item.id}" data-lesson="${index}">
+    const lessonOf = `${tr('Clase', 'Lesson')} ${index + 1} ${tr('de', 'of')} ${item.total}`;
+    const progressText = tr(`${item.completed} de ${item.total} clases`, `${item.completed} of ${item.total} lessons`);
+    const speed = Number(prefs.speed) || 1;
+    // Aula de clase: cabecera propia, reproductor con controles del diseño, pestañas y temario a la derecha.
+    return `<div class="workspace aula" data-course="${item.id}" data-lesson="${index}">
+        <header class="aula-bar">
+            <div class="aula-bar-start">
+                <a class="aula-back" href="#cursos">${icon('back')}<span>${tr('Mis cursos', 'My courses')}</span></a>
+                <span class="aula-course"><img src="./media/${item.course.image}.jpg" alt="" width="28" height="28"><span>${esc(item.text.title)}</span></span>
+            </div>
+            <div class="aula-bar-end">
+                <div class="aula-progress"><span id="aula-progress-text">${progressText} · ${item.percent}%</span>
+                    <span class="aula-meter" aria-hidden="true"><span style="width:${item.percent}%"></span></span></div>
+                <button class="aula-complete" id="ws-complete" type="button" aria-pressed="${done}" title="${tr('Atajo: M', 'Shortcut: M')}">${icon('check')}<span>${done ? tr('Clase completada', 'Lesson completed') : tr('Marcar como completada', 'Mark as complete')}</span></button>
+                <a class="aula-user" href="#perfil" aria-label="${tr('Mi perfil', 'My profile')}">${avatar()}</a>
+            </div>
+        </header>
         <div class="ws-main">
-            <div class="ws-crumbs"><ol class="breadcrumbs"><li><a href="#cursos">${tr('Mis cursos', 'My courses')}</a></li><li>${esc(item.text.title)}</li></ol>
-                <a class="ws-tool" id="ws-open-player" href="${playerHref(item.id, index)}" ${newTab}>▶ ${tr('Abrir en el reproductor', 'Open in the player')} <span aria-hidden="true">↗</span></a>
-                <button class="ws-tool" type="button" id="ws-focus" aria-pressed="${document.body.classList.contains('campus-focus')}" title="${tr('Atajo: F', 'Shortcut: F')}">${tr('Modo enfoque', 'Focus mode')}</button></div>
-            <div class="ws-player">
-                <video id="ws-player" controls playsinline preload="metadata" poster="./media/${item.course.image}.jpg" src="${lessonVideo(item.course, index)}" aria-label="${tr('Video de la clase', 'Lesson video')}"></video>
-            </div>
-            <div class="ws-toolbar">
-                <p class="ws-resume" id="ws-resume" hidden></p>
-                <label class="ws-tool"><span>${tr('Velocidad', 'Speed')}</span>
-                    <select id="ws-speed">${[0.75, 1, 1.25, 1.5, 2].map((speed) => `<option value="${speed}" ${Number(prefs.speed) === speed ? 'selected' : ''}>${String(speed).replace('.', tr(',', '.'))}×</option>`).join('')}</select></label>
-                <label class="ws-tool ws-switch"><input type="checkbox" id="ws-autoplay" ${prefs.autoplay ? 'checked' : ''}><span>${tr('Pasar sola a la siguiente', 'Autoplay next')}</span></label>
-                <button class="ws-tool" type="button" id="ws-keys" aria-haspopup="dialog">⌨ ${tr('Atajos', 'Shortcuts')}</button>
-            </div>
+            <section class="aula-player" id="aula-player" aria-label="${tr('Reproductor de clase', 'Lesson player')}">
+                <div class="aula-stage" data-playing="false">
+                    <video id="ws-player" playsinline preload="metadata" poster="./media/${item.course.image}.jpg" src="${lessonVideo(item.course, index)}" aria-label="${tr('Video de la clase', 'Lesson video')}"></video>
+                    <div class="aula-tags" aria-hidden="true"><span class="aula-tag">${lessonOf}</span><span class="aula-pill" id="ws-status">${tr('Pausado', 'Paused')} · 0:00</span></div>
+                    <button class="aula-big-play" id="ws-big-play" type="button" aria-label="${tr('Reproducir', 'Play')}">${icon('playFill')}</button>
+                </div>
+                <div class="aula-controls">
+                    <div class="aula-scrub">
+                        <span id="ws-time">0:00</span>
+                        <input type="range" id="ws-seek" min="0" max="0" step="0.1" value="0" aria-label="${tr('Posición del video', 'Video position')}">
+                        <span id="ws-length">—</span>
+                    </div>
+                    <div class="aula-buttons">
+                        <div>
+                            <button class="aula-btn" type="button" id="ws-play" title="${tr('Atajo: K', 'Shortcut: K')}"><span id="ws-play-icon">${icon('playFill')}</span><span id="ws-play-label">${tr('Reproducir', 'Play')}</span></button>
+                            <button class="aula-btn" type="button" id="ws-speed" data-speed="${speed}" aria-label="${tr('Velocidad', 'Speed')}: ${String(speed).replace('.', tr(',', '.'))}×">${String(speed).replace('.', tr(',', '.'))}×</button>
+                            <button class="aula-btn" type="button" id="ws-mute" aria-pressed="false" aria-label="${tr('Silenciar', 'Mute')}">${icon('volume')}</button>
+                        </div>
+                        <div>
+                            <button class="aula-btn" type="button" id="ws-note-at" title="${tr('Atajo: B', 'Shortcut: B')}">${icon('notes')}<span>${tr('Anotar en', 'Note at')} <span id="ws-note-time">0:00</span></span></button>
+                            <button class="aula-btn" type="button" id="ws-keys" aria-haspopup="dialog" aria-label="${tr('Atajos de teclado', 'Keyboard shortcuts')}">${icon('keyboard')}</button>
+                            <button class="aula-btn" type="button" id="ws-full" aria-label="${tr('Pantalla completa', 'Full screen')}">${icon('expand')}</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <p class="ws-resume" id="ws-resume" hidden></p>
             <div class="ws-ended" id="ws-ended" role="status" hidden></div>
             <div class="ws-lesson-head">
-                <div><p class="campus-eyebrow">${tr('Clase', 'Lesson')} ${index + 1} ${tr('de', 'of')} ${item.total} · <span id="ws-duration">—</span></p>
+                <div><p class="campus-eyebrow">${lessonOf} · <span id="ws-duration">—</span></p>
                     <h1 id="view-title">${esc(title)}</h1></div>
                 <div class="ws-actions">
-                    <a class="btn btn-outline btn-small" href="${lessonHref(item.id, index - 1)}" ${index === 0 ? 'aria-disabled="true" tabindex="-1"' : ''} data-step="prev">← ${tr('Anterior', 'Previous')}</a>
-                    <button class="btn ${done ? 'btn-outline' : 'btn-primary'} btn-small" id="ws-complete" type="button" aria-pressed="${done}">${done ? `✓ ${tr('Completada', 'Completed')}` : tr('Marcar como completada', 'Mark as complete')}</button>
-                    <a class="btn btn-outline btn-small" href="${lessonHref(item.id, index + 1)}" ${index === item.total - 1 ? 'aria-disabled="true" tabindex="-1"' : ''} data-step="next">${tr('Siguiente', 'Next')} →</a>
+                    <a class="aula-step" href="${lessonHref(item.id, index - 1)}" ${index === 0 ? 'aria-disabled="true" tabindex="-1"' : ''} data-step="prev">${icon('chevronLeft')}${tr('Anterior', 'Previous')}</a>
+                    <a class="aula-step is-next" href="${lessonHref(item.id, index + 1)}" ${index === item.total - 1 ? 'aria-disabled="true" tabindex="-1"' : ''} data-step="next">${tr('Siguiente', 'Next')}${icon('chevronRight')}</a>
                 </div>
             </div>
             ${lang() === 'en' ? '<p class="muted ws-language">Sample video in Spanish. The lesson text is available in English.</p>' : ''}
-            <div class="ws-tabs" role="tablist" aria-label="${tr('Detalle de la clase', 'Lesson details')}">
-                ${[['ws-resumen', tr('Resumen', 'Summary')], ['ws-notas', `${tr('Mis notas', 'My notes')}${marks.length ? ` <span class="tab-count">${marks.length}</span>` : ''}`], ['ws-curso', tr('Sobre el curso', 'About the course')]].map(([panel, label], position) =>
-                    `<button type="button" role="tab" id="tab-${panel}" aria-controls="${panel}" aria-selected="${position === 0}" tabindex="${position === 0 ? 0 : -1}">${label}</button>`).join('')}
-            </div>
-            <section class="ws-panel" id="ws-resumen" role="tabpanel" aria-labelledby="tab-ws-resumen" tabindex="0">
-                <p>${esc(summary)}</p>
-                <div class="ws-reflect">
-                    <h3>${tr('Para practicar', 'To practice')}</h3>
-                    <ol>
-                        <li>${tr('Mira el video y pausa cuando veas algo que quieras recordar.', 'Watch the video and pause when you see something worth remembering.')}</li>
-                        <li>${tr('Guárdalo como marca en «Mis notas» para volver a ese minuto.', 'Save it as a mark in “My notes” to come back to that minute.')}</li>
-                        <li>${tr('Al terminar, escribe en una frase qué harías distinto en tu próxima salida.', 'When you finish, write one sentence on what you would do differently on your next outing.')}</li>
-                    </ol>
+            <section class="aula-work">
+                <div class="ws-tabs" role="tablist" aria-label="${tr('Detalle de la clase', 'Lesson details')}">
+                    ${[['ws-resumen', 'doc', tr('Descripción y guía', 'Description and guide')], ['ws-notas', 'notes', `${tr('Notas de clase', 'Lesson notes')}${marks.length ? ` <span class="tab-count">${marks.length}</span>` : ''}`], ['ws-curso', 'book', tr('Sobre el curso', 'About the course')]].map(([panel, name, label], position) =>
+                        `<button type="button" role="tab" id="tab-${panel}" aria-controls="${panel}" aria-selected="${position === 0}" tabindex="${position === 0 ? 0 : -1}">${icon(name)}<span>${label}</span></button>`).join('')}
                 </div>
-                <h3>${tr('En este curso', 'In this course')}</h3>
-                <p class="muted">${esc(item.text.description)}</p>
-            </section>
-            <section class="ws-panel" id="ws-notas" role="tabpanel" aria-labelledby="tab-ws-notas" tabindex="0" hidden>
-                <form class="mark-form" id="mark-form">
-                    <label for="mark-text">${tr('Marca en el video', 'Video mark')} <span class="muted">· ${tr('se guarda con el minuto actual', 'saved with the current time')}</span></label>
-                    <div class="mark-form-row">
-                        <input id="mark-text" type="text" maxlength="280" autocomplete="off" placeholder="${tr('Lo que observas en este momento…', 'What you notice at this moment…')}">
-                        <button class="btn btn-primary btn-small" type="submit" id="mark-save">${tr('Guardar en', 'Save at')} <span id="mark-time">0:00</span></button>
+                <section class="ws-panel" id="ws-resumen" role="tabpanel" aria-labelledby="tab-ws-resumen" tabindex="0">
+                    <p class="aula-lead">${esc(summary)}</p>
+                    <div class="aula-boxes">
+                        <div class="aula-box">
+                            <h3>${tr('Para practicar', 'To practice')}</h3>
+                            <ol>
+                                <li>${tr('Mira el video y pausa cuando veas algo que quieras recordar.', 'Watch the video and pause when you see something worth remembering.')}</li>
+                                <li>${tr('Guárdalo en «Notas de clase» para volver a ese minuto.', 'Save it in “Lesson notes” to come back to that minute.')}</li>
+                                <li>${tr('Al terminar, escribe en una frase qué harías distinto en tu próxima salida.', 'When you finish, write one sentence on what you would do differently on your next outing.')}</li>
+                            </ol>
+                        </div>
+                        <div class="aula-box">
+                            <h3>${tr('En este curso', 'In this course')}</h3>
+                            <p>${esc(item.text.description)}</p>
+                        </div>
                     </div>
-                </form>
-                <ul class="mark-list" id="mark-list">${marks.map((mark) => markItem(mark, item)).join('')}</ul>
-                <p class="campus-quiet" id="mark-empty" ${marks.length ? 'hidden' : ''}>${tr('Todavía no hay marcas en esta clase. Atajo: B.', 'No marks in this lesson yet. Shortcut: B.')}</p>
-                <label class="ws-note-label" for="ws-note">${tr('Libreta del curso', 'Course notebook')}</label>
-                <textarea id="ws-note" data-note="${item.id}" rows="6" placeholder="${tr('Escribe lo que observaste en esta clase…', 'Write what you observed in this lesson…')}">${esc(note)}</textarea>
-                <p class="sheet-note-status" role="status" data-note-status="${item.id}">${tr('Se guardan mientras escribes, solo en este navegador.', 'They save as you type, only in this browser.')}</p>
-            </section>
-            <section class="ws-panel" id="ws-curso" role="tabpanel" aria-labelledby="tab-ws-curso" tabindex="0" hidden>
-                <dl class="sheet-stats">
-                    <div><dt>${tr('Nivel', 'Level')}</dt><dd>${levelText(item.course.level)}</dd></div>
-                    <div><dt>${tr('Clases', 'Lessons')}</dt><dd>${item.total}</dd></div>
-                    <div><dt>${tr('Video total', 'Total video')}</dt><dd id="ws-total">—</dd></div>
-                    <div><dt>${tr('Docente', 'Teacher')}</dt><dd>${esc(teacherName(item.id))}</dd></div>
-                </dl>
-                <p><a class="link-arrow" href="${catalogHref(item.id)}">${tr('Ver la ficha del curso', 'View the course details')}</a></p>
+                </section>
+                <section class="ws-panel" id="ws-notas" role="tabpanel" aria-labelledby="tab-ws-notas" tabindex="0" hidden>
+                    <form class="mark-form" id="mark-form">
+                        <label class="sr-only" for="mark-text">${tr('Nota en el minuto actual del video', 'Note at the current time of the video')}</label>
+                        <div class="mark-form-row">
+                            <div class="aula-note-field"><span id="mark-time" aria-hidden="true">0:00</span>
+                                <input id="mark-text" type="text" maxlength="280" autocomplete="off" placeholder="${tr('Escribe una nota vinculada a este minuto del video…', 'Write a note linked to this minute of the video…')}"></div>
+                            <button class="aula-save" type="submit" id="mark-save">${tr('Guardar nota', 'Save note')}</button>
+                        </div>
+                    </form>
+                    <ul class="mark-list" id="mark-list">${marks.map((mark) => markItem(mark, item)).join('')}</ul>
+                    <p class="campus-quiet" id="mark-empty" ${marks.length ? 'hidden' : ''}>${tr('Todavía no hay notas en esta clase. Atajo: B.', 'No notes in this lesson yet. Shortcut: B.')}</p>
+                    <label class="ws-note-label" for="ws-note">${tr('Libreta del curso', 'Course notebook')}</label>
+                    <textarea id="ws-note" data-note="${item.id}" rows="5" placeholder="${tr('Escribe lo que observaste en esta clase…', 'Write what you observed in this lesson…')}">${esc(note)}</textarea>
+                    <p class="sheet-note-status" role="status" data-note-status="${item.id}">${tr('Se guardan mientras escribes, solo en este navegador.', 'They save as you type, only in this browser.')}</p>
+                </section>
+                <section class="ws-panel" id="ws-curso" role="tabpanel" aria-labelledby="tab-ws-curso" tabindex="0" hidden>
+                    <dl class="sheet-stats">
+                        <div><dt>${tr('Nivel', 'Level')}</dt><dd>${levelText(item.course.level)}</dd></div>
+                        <div><dt>${tr('Clases', 'Lessons')}</dt><dd>${item.total}</dd></div>
+                        <div><dt>${tr('Video total', 'Total video')}</dt><dd id="ws-total">—</dd></div>
+                        <div><dt>${tr('Docente', 'Teacher')}</dt><dd>${esc(teacherName(item.id))}</dd></div>
+                    </dl>
+                    <p class="aula-links"><a class="link-arrow" href="${catalogHref(item.id)}">${tr('Ver la ficha del curso', 'View the course details')}</a>
+                        <a class="link-arrow" id="ws-open-player" href="${playerHref(item.id, index)}" ${newTab}>${tr('Abrir en el reproductor aparte', 'Open in the separate player')} <span aria-hidden="true">↗</span></a></p>
+                </section>
             </section>
         </div>
         <aside class="ws-outline" aria-labelledby="outline-title">
-            <header>${ring(item.percent, 64)}<div><h2 id="outline-title">${esc(item.text.title)}</h2><p class="muted">${tr(`${item.completed} de ${item.total} clases`, `${item.completed} of ${item.total} lessons`)}</p></div></header>
+            <header><h2 id="outline-title">${tr('Temario del curso', 'Course outline')}</h2><p class="muted" id="outline-progress">${tr(`${item.completed} de ${item.total} clases completadas`, `${item.completed} of ${item.total} lessons completed`)}</p></header>
             <ol class="ws-lessons">${item.text.lessons.map(([lessonTitle], position) => {
                 const lessonMarks = courseMarks.filter((mark) => mark.lesson === position).length;
                 const at = readPosition(item.id, position);
-                const meta = [lessonMarks ? `✎ ${lessonMarks}` : '', !item.done[position] && at > 3 ? `${tr('vas en', 'at')} ${clock(at)}` : ''].filter(Boolean).join(' · ');
+                const current = position === index;
+                const state = current ? tr('Reproduciendo', 'Playing') : item.done[position] ? tr('Completada', 'Completed') : !item.done[position] && at > 3 ? `${tr('vas en', 'at')} ${clock(at)}` : '';
+                const meta = [state, lessonMarks ? `✎ ${lessonMarks}` : ''].filter(Boolean).join(' · ');
                 return `<li>
-                <a href="${lessonHref(item.id, position)}" data-done="${item.done[position]}" ${position === index ? 'aria-current="step"' : ''}>
-                    <span class="check-mark" aria-hidden="true">${item.done[position] ? '✓' : position + 1}</span>
-                    <span class="ws-lesson-title">${item.done[position] ? `<span class="sr-only">${tr('Completada:', 'Completed:')} </span>` : ''}${esc(lessonTitle)}${meta ? `<small class="ws-lesson-meta">${meta}</small>` : ''}</span>
-                    <small class="lesson-time" data-lesson-duration="${position}">—</small>
+                <a href="${lessonHref(item.id, position)}" data-done="${item.done[position]}" ${current ? 'aria-current="step"' : ''}>
+                    ${icon(current ? 'play' : item.done[position] ? 'check' : 'circle', 'ws-lesson-icon')}
+                    <span class="ws-lesson-title">${item.done[position] ? `<span class="sr-only">${tr('Completada:', 'Completed:')} </span>` : ''}${position + 1}. ${esc(lessonTitle)}
+                        <small class="ws-lesson-meta"><span class="lesson-time" data-lesson-duration="${position}">—</span>${meta ? ` · ${meta}` : ''}</small></span>
                 </a></li>`;
             }).join('')}</ol>
             ${item.status === 'done'
                 ? `<div class="ws-cert is-ready"><strong>${tr('Certificado disponible', 'Certificate available')}</strong><button class="btn btn-primary btn-small" type="button" data-certificate="${item.id}">${tr('Ver certificado', 'View certificate')}</button></div>`
                 : `<div class="ws-cert"><strong>${tr('Certificado', 'Certificate')}</strong><span>${tr('Se desbloquea al completar', 'Unlocks after')} ${count(item.total - item.completed, 'clase más', 'clases más', 'more lesson', 'more lessons')}</span></div>`}
+            <label class="ws-switch"><input type="checkbox" id="ws-autoplay" ${prefs.autoplay ? 'checked' : ''}><span>${tr('Pasar sola a la siguiente clase', 'Go to the next lesson automatically')}</span></label>
         </aside>
     </div>`;
 }
@@ -963,7 +1014,7 @@ function render({ focus = false } = {}) {
     $('campus-main').innerHTML = route.view === 'curso' ? courseView(items, route.id, route.lesson) : views[route.view](items, route.id);
     renderCrumbs(route);
     $('campus-main').dataset.view = route.view;
-    if (route.view !== 'curso') document.body.classList.remove('campus-focus');
+    document.body.classList.toggle('campus-aula', Boolean(document.querySelector('.workspace.aula')));
     renderSidebar(items, route);
     setTitle(`${$('view-title')?.textContent ?? 'Campus'} · Campus`);
     if (route.view === 'inicio') watchedSeconds(items).then((seconds) => { if ($('stat-watched')) $('stat-watched').textContent = clock(seconds); });
@@ -1021,11 +1072,59 @@ function setupWorkspace(items, route) {
     // Velocidad, posición guardada y tiempo de estudio.
     player.playbackRate = Number(prefs.speed) || 1;
     player.addEventListener('loadedmetadata', () => { player.playbackRate = Number(readPrefs().speed) || 1; }, { once: true });
-    $('ws-speed').addEventListener('change', (event) => {
-        player.playbackRate = Number(event.target.value);
-        savePrefs({ speed: Number(event.target.value) });
+    const speeds = [1, 1.25, 1.5, 2, 0.75];
+    const speedText = (value) => `${String(value).replace('.', tr(',', '.'))}×`;
+    $('ws-speed').addEventListener('click', (event) => {
+        const button = event.currentTarget;
+        const next = speeds[(speeds.indexOf(Number(button.dataset.speed)) + 1) % speeds.length] ?? 1;
+        player.playbackRate = next;
+        savePrefs({ speed: next });
+        button.dataset.speed = next;
+        button.textContent = speedText(next);
+        button.setAttribute('aria-label', `${tr('Velocidad', 'Speed')}: ${speedText(next)}`);
     });
     $('ws-autoplay').addEventListener('change', (event) => savePrefs({ autoplay: event.target.checked }));
+
+    // Controles del aula: reproducir, barra de posición, sonido, nota en el minuto y pantalla completa.
+    const stage = root.querySelector('.aula-stage');
+    const seek = $('ws-seek');
+    const playPause = () => (player.paused ? player.play().catch(() => {}) : player.pause());
+    const showTime = () => {
+        const now = clock(player.currentTime);
+        $('ws-time').textContent = now;
+        $('ws-note-time').textContent = now;
+        $('ws-status').textContent = `${player.paused ? tr('Pausado', 'Paused') : tr('Reproduciendo', 'Playing')} · ${now}`;
+        if (!seek.matches(':active')) seek.value = player.currentTime;
+        seek.style.setProperty('--fill', `${player.duration ? (player.currentTime / player.duration) * 100 : 0}%`);
+    };
+    const showPlaying = () => {
+        const playing = !player.paused;
+        stage.dataset.playing = String(playing);
+        $('ws-play-icon').innerHTML = icon(playing ? 'pauseFill' : 'playFill');
+        $('ws-play-label').textContent = playing ? tr('Pausar', 'Pause') : tr('Reproducir', 'Play');
+        $('ws-big-play').setAttribute('aria-label', playing ? tr('Pausar', 'Pause') : tr('Reproducir', 'Play'));
+        showTime();
+    };
+    player.addEventListener('loadedmetadata', () => { seek.max = player.duration || 0; $('ws-length').textContent = clock(player.duration); showTime(); });
+    player.addEventListener('timeupdate', showTime);
+    player.addEventListener('seeked', showTime);
+    player.addEventListener('play', showPlaying);
+    player.addEventListener('pause', showPlaying);
+    player.addEventListener('click', playPause);
+    player.addEventListener('dblclick', () => $('ws-full').click());
+    $('ws-big-play').addEventListener('click', playPause);
+    $('ws-play').addEventListener('click', playPause);
+    seek.addEventListener('input', () => { player.currentTime = Number(seek.value); showTime(); });
+    $('ws-mute').addEventListener('click', (event) => {
+        player.muted = !player.muted;
+        event.currentTarget.setAttribute('aria-pressed', String(player.muted));
+        event.currentTarget.innerHTML = icon(player.muted ? 'mute' : 'volume');
+    });
+    $('ws-note-at').addEventListener('click', () => { root.selectTab('ws-notas'); $('mark-text').focus(); });
+    $('ws-full').addEventListener('click', () => {
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else $('aula-player').requestFullscreen?.().catch(() => {});
+    });
     const resume = $('ws-resume');
     player.addEventListener('loadedmetadata', () => {
         const saved = readPosition(item.id, index);
@@ -1113,7 +1212,6 @@ function setupWorkspace(items, route) {
     });
     $('mark-text').addEventListener('focus', () => { if (!player.paused) player.pause(); });
 
-    $('ws-focus').addEventListener('click', () => setFocusMode(!document.body.classList.contains('campus-focus')));
     $('ws-keys').addEventListener('click', () => $('keys-dialog').showModal());
 
     // Pestañas de detalle (Resumen, Mis notas, Sobre el curso) con flechas del teclado.
@@ -1148,12 +1246,6 @@ function updateMarkCount() {
     if (total) tab.insertAdjacentHTML('beforeend', ` <span class="tab-count">${total}</span>`);
 }
 
-function setFocusMode(on) {
-    document.body.classList.toggle('campus-focus', on);
-    $('ws-focus')?.setAttribute('aria-pressed', String(on));
-    toast(on ? tr('Modo enfoque activado. Pulsa F para salir.', 'Focus mode on. Press F to exit.') : tr('Modo enfoque desactivado.', 'Focus mode off.'));
-}
-
 // Atajos de teclado: «/» abre el buscador; dentro de una clase, los del reproductor.
 document.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || typing(event.target) || document.querySelector('dialog[open]')) return;
@@ -1171,7 +1263,7 @@ document.addEventListener('keydown', (event) => {
         m: () => $('ws-complete').click(),
         n: () => { const next = document.querySelector('[data-step="next"]:not([aria-disabled])'); if (next) location.hash = next.getAttribute('href'); },
         p: () => { const prev = document.querySelector('[data-step="prev"]:not([aria-disabled])'); if (prev) location.hash = prev.getAttribute('href'); },
-        f: () => setFocusMode(!document.body.classList.contains('campus-focus')),
+        f: () => $('ws-full')?.click(),
         b: () => { document.querySelector('.workspace').selectTab('ws-notas'); $('mark-text').focus(); }
     };
     const action = actions[event.key.toLowerCase()];
