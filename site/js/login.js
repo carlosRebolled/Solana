@@ -64,7 +64,7 @@ function render() {
     fresh.innerHTML = {
         login: `${emailField('username')}
             ${passwordField('login-password', tr('Contraseña', 'Password'), 'autocomplete="current-password" required placeholder="••••••••••••"')}
-            <div class="auth-row">${demo ? `<label class="auth-check"><input id="login-remember" type="checkbox"> <span>${tr('Mantener la sesión iniciada', 'Keep me signed in')}</span></label>` : ''}
+            <div class="auth-row">
                 <a href="#recuperar" id="forgot-link">${tr('¿Olvidaste tu contraseña?', 'Forgot your password?')}</a></div>`,
         forgot: emailField('email'),
         signup: `${field('signup-name', tr('Nombre completo', 'Full name'), 'type="text" autocomplete="name" required minlength="2" maxlength="80"')}

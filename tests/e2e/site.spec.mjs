@@ -1324,3 +1324,16 @@ test('accesibilidad: con el texto al máximo, el encabezado cabe (pasa a «Menú
         }
     }
 });
+
+test('inicio de sesión: el panel del sello no se estira aunque el formulario de demostración sea más largo', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/login.html');
+    await page.waitForLoadState('networkidle');
+    const [art, card] = await Promise.all(['.auth-art', '.auth-card'].map((selector) => page.locator(selector).boundingBox()));
+    expect(card.height).toBeGreaterThan(art.height + 100);
+    expect(art.height).toBeLessThan(640);
+    // La imagen del sello conserva su forma (no queda alargada).
+    const image = await page.locator('.auth-stamp img').boundingBox();
+    expect(image.height / image.width).toBeLessThan(1.1);
+    await expect(page.locator('#login-remember')).toHaveCount(0);
+});
