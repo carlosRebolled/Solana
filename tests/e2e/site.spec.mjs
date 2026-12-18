@@ -71,6 +71,14 @@ test.describe('responsive', () => {
     }
 });
 
+// Entra con la cuenta de demostración desde el formulario (cualquier correo y contraseña).
+async function demoLogin(page) {
+    await page.waitForLoadState('networkidle');
+    await page.fill('#login-email', 'estudiante@ejemplo.com');
+    await page.fill('#login-password', 'demostracion');
+    await page.locator('#login-form button[type=submit]').click();
+}
+
 test('menú móvil: abre, enfoca el primer enlace y se cierra con Escape', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/catalogo.html');
@@ -265,15 +273,17 @@ test('acceso: botón arriba a la derecha, cuenta de demostración y cierre de se
     await page.locator('#account-link').click();
     await expect(page).toHaveURL(/login.html/);
     await page.waitForLoadState('networkidle');
+    await page.evaluate(() => localStorage.setItem('solara-demo-progress', JSON.stringify(['campo:0'])));
+    // En la demostración, cualquier correo y contraseña abre la cuenta de demostración, sin guardar la contraseña.
+    await page.locator('#login-form button[type=submit]').click();
+    await expect(page.locator('#login-message')).toContainText('correo');
     await page.fill('#login-email', 'persona@example.com');
+    await page.locator('#login-form button[type=submit]').click();
+    await expect(page.locator('#login-message')).toContainText('contraseña');
     await page.fill('#login-password', 'contraseña-larga');
     await page.locator('#login-form button[type=submit]').click();
-    await expect(page.locator('#login-message')).toContainText('no se guardó ni se envió');
-    await expect(page.locator('#login-password')).toHaveValue('');
-    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('contraseña-larga');
-    await page.evaluate(() => localStorage.setItem('solara-demo-progress', JSON.stringify(['campo:0'])));
-    await page.locator('#demo-login').click();
     await expect(page).toHaveURL(/campus.html/);
+    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('contraseña-larga');
     await expect(page.locator('h1')).toContainText('Cuenta de demostración');
     await page.goto('/catalogo.html');
     await expect(page.locator('#account-link')).toHaveText('Mi campus');
@@ -319,7 +329,7 @@ test('pago: debajo del código aparece el correo para pedir un descuento', async
 test('curso: tarjeta de progreso con anillo y temario con casillas que siguen al reproductor', async ({ page }) => {
     // Solo quien compró el curso marca clases (la cuenta de demostración tiene «campo»).
     await page.goto('/login.html');
-    await page.locator('#demo-login').click();
+    await demoLogin(page);
     await expect(page).toHaveURL(/campus.html/);
     await page.goto('/curso.html?curso=campo');
     const card = page.locator('#course-progress-card');
@@ -349,7 +359,7 @@ test('campus: al iniciar sesión se abre el campus con su propia navegación y e
     await page.goto('/campus.html');
     await expect(page).toHaveURL(/login.html/);
     await page.evaluate(() => localStorage.setItem('solara-demo-progress', JSON.stringify(['campo:0'])));
-    await page.locator('#demo-login').click();
+    await demoLogin(page);
     await expect(page).toHaveURL(/campus.html/);
     await expect(page.locator('header.top')).toHaveCount(0);
     await expect(page.locator('#campus-nav a[data-view="inicio"]')).toHaveAttribute('aria-current', 'page');
@@ -401,7 +411,7 @@ test('campus: al iniciar sesión se abre el campus con su propia navegación y e
 test('campus: en móvil la barra lateral se abre como panel y sin desbordamiento', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 760 });
     await page.goto('/login.html');
-    await page.locator('#demo-login').click();
+    await demoLogin(page);
     await expect(page).toHaveURL(/campus.html/);
     await page.waitForLoadState('networkidle');
     await expect(page.locator('#campus-side')).not.toBeInViewport();
@@ -417,7 +427,7 @@ test('campus: en móvil la barra lateral se abre como panel y sin desbordamiento
 
 test('campus: meta semanal, marcas con tiempo, recomendaciones, logros y atajos', async ({ page }) => {
     await page.goto('/login.html');
-    await page.locator('#demo-login').click();
+    await demoLogin(page);
     await expect(page).toHaveURL(/campus.html/);
     // Meta semanal editable.
     await expect(page.locator('#goal-value')).toContainText('3 clases');
@@ -476,7 +486,7 @@ test('campus: meta semanal, marcas con tiempo, recomendaciones, logros y atajos'
 
 test('campus: Mi perfil se edita, valida el correo y se refleja en el campus', async ({ page }) => {
     await page.goto('/login.html');
-    await page.locator('#demo-login').click();
+    await demoLogin(page);
     await expect(page).toHaveURL(/campus.html/);
     await page.locator('#campus-user a[href="#perfil"]').click();
     await expect(page.locator('#view-title')).toHaveText('Mi perfil');
@@ -513,7 +523,7 @@ test('campus: Mi perfil se edita, valida el correo y se refleja en el campus', a
 
 test('campus: Mi perfil permite subir, recortar y quitar una foto personalizada', async ({ page }) => {
     await page.goto('/login.html');
-    await page.locator('#demo-login').click();
+    await demoLogin(page);
     await page.goto('/campus.html#perfil');
     // Un archivo que no es imagen se rechaza con un mensaje.
     await page.locator('#profile-photo-input').setInputFiles({ name: 'notas.txt', mimeType: 'text/plain', buffer: Buffer.from('hola') });
@@ -604,7 +614,7 @@ test('pie: mismo pie en todas las páginas, con Programas, Público y «Configur
 });
 test('clase: «Empezar» abre el reproductor en una pestaña nueva con controles, marcas, ajustes y fin de clase', async ({ page, context }) => {
     await page.goto('/login.html');
-    await page.locator('#demo-login').click();
+    await demoLogin(page);
     await expect(page).toHaveURL(/campus.html/);
     await page.goto('/campus.html#cursos');
     const card = page.locator('#campus-course-grid .campus-card[data-title="Observación de biodiversidad"]');
@@ -660,7 +670,7 @@ test('clase: «Empezar» abre el reproductor en una pestaña nueva con controles
 test('clase: en móvil el reproductor no desborda y los controles principales se ven', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/login.html');
-    await page.locator('#demo-login').click();
+    await demoLogin(page);
     await expect(page).toHaveURL(/campus.html/);
     await page.goto('/clase.html?curso=campo&clase=1');
     await expect(page.locator('#btn-play')).toBeVisible();
@@ -670,7 +680,7 @@ test('clase: en móvil el reproductor no desborda y los controles principales se
 
 test('campus: catálogo y pagos dentro del campus, sin enlaces que regresen al sitio público', async ({ page, context }) => {
     await page.goto('/login.html');
-    await page.locator('#demo-login').click();
+    await demoLogin(page);
     await expect(page).toHaveURL(/campus.html/);
     // El menú lateral está organizado por secciones y ningún enlace sale del campus.
     await expect(page.locator('.campus-nav-label')).toHaveText(['Aprendizaje', 'Recursos', 'Cuenta']);
@@ -722,7 +732,7 @@ test('acceso por pago: las clases están bloqueadas hasta pagar y se desbloquean
     }
     // Con la cuenta de demostración, «Lectura del paisaje» todavía no está pagado.
     await page.goto('/login.html');
-    await page.locator('#demo-login').click();
+    await demoLogin(page);
     await expect(page).toHaveURL(/campus.html/);
     await page.goto('/clase.html?curso=sendero&clase=2');
     await expect(page.locator('#center')).toContainText('Esta clase está bloqueada');
@@ -809,9 +819,20 @@ test('entorno de demostración (GitHub Pages): aviso visible y cuentas de demost
         await page.goto(route);
         await expect(page.locator('.env-banner.is-demo'), route).toContainText('Versión de demostración');
     }
+    // El inicio de sesión se ve igual que con servidor: sin botones ni avisos extra de la demostración.
     await page.goto('/login.html');
-    await expect(page.locator('#demo-login')).toBeVisible();
-    await expect(page.locator('#demo-staff a')).toHaveText([/Administrador.*admin@demo\.solara/, /Colaborador.*colaborador@demo\.solara/]);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('.auth-card .auth-demo, .auth-card .auth-note, #demo-staff, .auth-small')).toHaveCount(0);
+    await expect(page.locator('.auth-foot')).toHaveText('¿No tienes una cuenta? Regístrate');
+    // Los correos del equipo de demostración abren el panel.
+    for (const [email, role] of [['admin@demo.solara', 'admin'], ['colaborador@demo.solara', 'editor']]) {
+        await page.goto('/login.html');
+        await page.waitForLoadState('networkidle');
+        await page.fill('#login-email', email);
+        await page.fill('#login-password', 'demostracion');
+        await page.locator('#login-form button[type=submit]').click();
+        await expect(page).toHaveURL(new RegExp(`admin.html\\?demo=${role}`));
+    }
     await page.goto('/admin.html');
     await expect(page.locator('#adm-demo-login')).toBeVisible();
     await expect(page.locator('#adm-login')).toHaveCount(0);
@@ -821,7 +842,10 @@ test('panel de demostración: el administrador cambia datos (solo en el navegado
     const apiCalls = [];
     page.on('request', (request) => { if (request.url().includes('/api/')) apiCalls.push(request.url()); });
     await page.goto('/login.html');
-    await page.locator('#demo-staff a', { hasText: 'Administrador' }).click();
+    await page.waitForLoadState('networkidle');
+    await page.fill('#login-email', 'admin@demo.solara');
+    await page.fill('#login-password', 'demostracion');
+    await page.locator('#login-form button[type=submit]').click();
     await expect(page.locator('#adm-who')).toContainText('Administrador');
     await expect(page.locator('#adm-nav a')).toHaveCount(12);
     await expect(page.locator('#adm-nav a', { hasText: 'Interesados' })).toBeVisible();
@@ -1112,7 +1136,7 @@ test('blog: seis artículos y el buscador encuentra palabras dentro del texto', 
 
 test('campus: la barra lateral no se sale de lado ni se corta abajo, con el aviso de demostración arriba', async ({ page }) => {
     await page.goto('/login.html');
-    await page.locator('#demo-login').click();
+    await demoLogin(page);
     await expect(page).toHaveURL(/campus.html/);
     for (const [width, height] of [[1280, 800], [1024, 640], [375, 667]]) {
         await page.setViewportSize({ width, height });
@@ -1325,12 +1349,12 @@ test('accesibilidad: con el texto al máximo, el encabezado cabe (pasa a «Menú
     }
 });
 
-test('inicio de sesión: el panel del sello no se estira aunque el formulario de demostración sea más largo', async ({ page }) => {
+test('inicio de sesión: el panel del sello y el formulario miden casi lo mismo, igual que con servidor', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto('/login.html');
     await page.waitForLoadState('networkidle');
     const [art, card] = await Promise.all(['.auth-art', '.auth-card'].map((selector) => page.locator(selector).boundingBox()));
-    expect(card.height).toBeGreaterThan(art.height + 100);
+    expect(Math.abs(card.height - art.height)).toBeLessThan(120);
     expect(art.height).toBeLessThan(640);
     // La imagen del sello conserva su forma (no queda alargada).
     const image = await page.locator('.auth-stamp img').boundingBox();

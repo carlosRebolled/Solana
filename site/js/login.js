@@ -1,8 +1,9 @@
 // Página de acceso: iniciar sesión, recuperar la contraseña y elegir una nueva.
 // Con servidor (desarrollo local y producción): cuentas reales. Iniciar sesión, crear cuenta, pedir un
 // enlace con «¿Olvidaste tu contraseña?» (si el entorno puede entregarlo) y elegir la contraseña nueva. La contraseña viaja solo al servidor, que guarda su hash.
-// Sin servidor (GitHub Pages): DEMOSTRACIÓN, el formulario no guarda ni envía la contraseña y la
-// cuenta de demostración abre el campus.
+// Sin servidor (GitHub Pages): DEMOSTRACIÓN. La página se ve igual que con servidor; con cualquier correo
+// y contraseña se entra a la cuenta de demostración (admin@demo.solara y colaborador@demo.solara abren el
+// panel de demostración). La contraseña no se guarda ni se envía.
 // Entrar con Behance, Google o Facebook, el QR de Instagram y (en la demostración) «Regístrate» todavía
 // no existen: se muestran como «Próximamente» y no hacen nada.
 import { $, tr, onLanguage, setTitle, getSession, startDemoSession } from './ui.js';
@@ -52,9 +53,6 @@ function render() {
     }[mode];
     backButton.hidden = mode === 'login' || mode === 'signup';
     backButton.textContent = mode === 'reset' ? tr('Volver', 'Back') : tr('Volver a iniciar sesión', 'Back to sign in');
-    // Cuenta de demostración y sus avisos: solo en la demostración y en «Iniciar sesión».
-    const demoLogin = demo && mode === 'login';
-    for (const selector of ['.auth-note', '#demo-block', '.auth-small']) document.querySelector(selector)?.toggleAttribute('hidden', !demoLogin);
     $('auth-social').hidden = !(mode === 'login' || mode === 'signup');
 
     const fresh = document.createElement('form');
@@ -92,7 +90,7 @@ function render() {
     foot.hidden = mode === 'reset';
     foot.innerHTML = mode === 'login'
         ? `<span>${tr('¿No tienes una cuenta?', 'Don’t have an account?')}</span> ${demo
-            ? `<a href="#crear" id="signup-link" class="d-soon" aria-disabled="true" aria-describedby="signup-soon">${tr('Regístrate', 'Sign up')}</a> <small class="d-soon-note" id="signup-soon">${tr('(próximamente)', '(coming soon)')}</small>`
+            ? `<a href="#crear" id="signup-link">${tr('Regístrate', 'Sign up')}</a>`
             : link('signup', tr('Regístrate', 'Sign up'))}`
         : mode === 'forgot'
             ? `<span>${tr('¿Recordaste tu contraseña?', 'Remembered your password?')}</span> ${link('login', tr('Inicia sesión', 'Sign in'))}`
@@ -152,8 +150,20 @@ async function submit(event) {
     }
 }
 
+// Correos que en la demostración abren el panel de administración en vez del campus.
+const demoStaff = { 'admin@demo.solara': 'admin', 'colaborador@demo.solara': 'editor' };
+
 // DEMOSTRACIÓN: no hay cuentas; nada se guarda ni se envía.
 function demoSubmit(password, invalid) {
+    if (mode === 'login') {
+        if (!password.value) return invalid(password, tr('Escribe tu contraseña.', 'Enter your password.'));
+        password.value = '';
+        const staff = demoStaff[$('login-email').value.trim().toLowerCase()];
+        if (staff) return location.assign(`./admin.html?demo=${staff}`);
+        startDemoSession();
+        location.replace(back);
+        return;
+    }
     if (mode === 'forgot') {
         say(tr('La recuperación de contraseña estará disponible cuando se activen las cuentas. No se envió nada.', 'Password recovery will be available once accounts are active. Nothing was sent.'));
         return;
@@ -162,7 +172,7 @@ function demoSubmit(password, invalid) {
     for (const id of ['login-password', 'login-password-2']) if ($(id)) $(id).value = '';
     say(mode === 'reset'
         ? tr('Elegir una contraseña nueva estará disponible cuando se activen las cuentas. Tu contraseña no se guardó ni se envió.', 'Choosing a new password will be available once accounts are active. Your password was not stored or sent.')
-        : tr('Las cuentas todavía no están activas, así que no pudimos iniciar tu sesión. Tu contraseña no se guardó ni se envió. Puedes entrar con la cuenta de demostración.', 'Accounts are not active yet, so we could not sign you in. Your password was not stored or sent. You can enter with the demo account.'));
+        : tr('Crear cuentas estará disponible cuando se activen. Tu contraseña no se guardó ni se envió.', 'Creating accounts will be available once they are active. Your password was not stored or sent.'));
 }
 
 // Pide el enlace para elegir contraseña. El servidor responde lo mismo exista o no la cuenta.
@@ -199,7 +209,7 @@ card.addEventListener('click', (event) => {
     }
     if (event.target.closest('#signup-link')) {
         event.preventDefault();
-        say(tr('Próximamente: la creación de cuentas estará disponible pronto. Mientras tanto puedes entrar con la cuenta de demostración.', 'Coming soon: account creation will be available soon. Meanwhile you can enter with the demo account.'));
+        say(tr('Próximamente: la creación de cuentas estará disponible pronto. Mientras tanto, entra con cualquier correo y contraseña para ver la cuenta de demostración.', 'Coming soon: account creation will be available soon. Meanwhile, sign in with any email and password to see the demo account.'));
         return;
     }
     const soon = event.target.closest('.auth-social-btn');
@@ -215,12 +225,5 @@ card.addEventListener('click', (event) => {
     }
     if (event.target.closest('#auth-back')) switchTo('login');
 });
-
-if (demo) {
-    $('demo-login').addEventListener('click', () => {
-        startDemoSession();
-        location.href = './campus.html';
-    });
-}
 
 onLanguage(render);
