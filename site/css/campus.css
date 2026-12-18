@@ -334,11 +334,6 @@ label.ws-switch { padding-right: 12px; }
 .ws-lesson-meta { display: block; margin-top: 2px; color: var(--earth-brown); font-size: .74rem; font-weight: 650; }
 .campus-note[hidden] { display: none; }
 
-/* Modo enfoque: oculta la barra lateral y el temario */
-.campus-focus .campus-shell { grid-template-columns: 1fr; }
-.campus-focus .campus-side, .campus-focus .ws-outline { display: none; }
-.campus-focus .workspace { grid-template-columns: 1fr; max-width: 980px; margin-inline: auto; }
-.campus-focus .campus-main { width: 100%; }
 
 /* Atajos de teclado */
 .ui .keys-dialog { width: min(520px, calc(100% - 24px)); padding: 0; border: 0; border-radius: 18px; background: var(--natural-white); }

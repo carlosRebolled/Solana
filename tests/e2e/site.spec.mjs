@@ -387,7 +387,8 @@ test('campus: al iniciar sesión se abre el campus con su propia navegación y e
     await expect(page.locator('.ws-actions [data-step="next"]')).toHaveAttribute('aria-disabled', 'true');
     await page.locator('#ws-complete').click();
     await expect(page.locator('#ws-complete')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.ws-outline .progress-ring')).toHaveAttribute('aria-label', /^100%/);
+    await expect(page.locator('#outline-progress')).toHaveText('2 de 2 clases completadas');
+    await expect(page.locator('#aula-progress-text')).toHaveText('2 de 2 clases · 100%');
     await expect(page.locator('.ws-cert button[data-certificate="campo"]')).toBeVisible();
     await page.locator('.ws-actions [data-step="prev"]').click();
     await expect(page).toHaveURL(/#curso\/campo\/1$/);
@@ -395,7 +396,8 @@ test('campus: al iniciar sesión se abre el campus con su propia navegación y e
     await page.fill('#ws-note', 'Llevar lupa');
     await expect(page.locator('[data-note-status="campo"]')).toContainText('guardada');
 
-    // Certificado, notas, filtros y buscador.
+    // Certificado, notas, filtros y buscador (se sale del aula con «Mis cursos»).
+    await page.locator('.aula-back').click();
     await page.locator('#campus-nav a[data-view="certificados"]').click();
     await page.locator('[data-certificate="campo"]').click();
     await expect(page.locator('#certificate-dialog')).toBeVisible();
@@ -417,6 +419,48 @@ test('campus: al iniciar sesión se abre el campus con su propia navegación y e
     await expect(page.locator('.campus-empty')).toContainText('no está en tu cuenta');
     await page.locator('#campus-logout').click();
     await expect(page).toHaveURL(/login.html/);
+});
+
+test('campus: el aula de clase tiene su cabecera, controles propios y temario', async ({ page }) => {
+    await page.goto('/login.html');
+    await demoLogin(page);
+    await expect(page).toHaveURL(/campus.html/);
+    await page.goto('/campus.html#curso/campo/1');
+    // Pantalla enfocada: sin la barra lateral ni la barra superior del campus.
+    await expect(page.locator('body')).toHaveClass(/campus-aula/);
+    await expect(page.locator('#campus-side')).toBeHidden();
+    await expect(page.locator('.campus-top')).toBeHidden();
+    await expect(page.locator('.aula-bar .aula-back')).toHaveAttribute('href', '#cursos');
+    await expect(page.locator('.aula-course')).toContainText('Fundamentos de trabajo de campo');
+    await expect(page.locator('#aula-progress-text')).toHaveText('0 de 2 clases · 0%');
+    await expect(page.locator('#outline-title')).toHaveText('Temario del curso');
+    await expect(page.locator('.ws-lessons a[aria-current="step"]')).toContainText('Reproduciendo');
+    // El reproductor no usa los controles del navegador, sino los del aula.
+    const video = page.locator('#ws-player');
+    expect(await video.evaluate((node) => node.controls)).toBe(false);
+    await video.evaluate((node) => { node.muted = true; });
+    await page.locator('#ws-play').click();
+    await expect(page.locator('#ws-play-label')).toHaveText('Pausar');
+    await expect(page.locator('#ws-status')).toContainText('Reproduciendo');
+    await page.locator('#ws-play').click();
+    await expect(page.locator('#ws-play-label')).toHaveText('Reproducir');
+    await expect(page.locator('#ws-status')).toContainText('Pausado');
+    // «Anotar en …» abre las notas de clase con el minuto actual.
+    await page.locator('#ws-note-at').click();
+    await expect(page.locator('#ws-notas')).toBeVisible();
+    await expect(page.locator('#mark-text')).toBeFocused();
+    await page.fill('#mark-text', 'Revisar el pronóstico');
+    await page.locator('#mark-save').click();
+    await expect(page.locator('#mark-list .mark-item')).toHaveCount(1);
+    await expect(page.locator('#tab-ws-notas .tab-count')).toHaveText('1');
+    // Marcar como completada desde la cabecera.
+    await page.locator('#ws-complete').click();
+    await expect(page.locator('#ws-complete')).toHaveText('Clase completada');
+    await expect(page.locator('#aula-progress-text')).toHaveText('1 de 2 clases · 50%');
+    // Al salir del aula vuelve la navegación del campus.
+    await page.locator('.aula-back').click();
+    await expect(page.locator('#campus-side')).toBeVisible();
+    await expect(page.locator('body')).not.toHaveClass(/campus-aula/);
 });
 
 test('campus: en móvil la barra lateral se abre como panel y sin desbordamiento', async ({ page }) => {
@@ -462,12 +506,11 @@ test('campus: meta semanal, marcas con tiempo, recomendaciones, logros y atajos'
     await expect(page.locator('#mark-list .mark-item')).toHaveCount(1);
     await expect(page.locator('#tab-ws-notas .tab-count')).toHaveText('1');
     await expect(page.locator('.campus-toast').last()).toContainText('Buena observación');
-    // Velocidad guardada y modo enfoque.
-    await page.selectOption('#ws-speed', '1.5');
+    // Velocidad guardada: el botón pasa por 1,25× y 1,5×.
+    await page.locator('#ws-speed').click();
+    await page.locator('#ws-speed').click();
+    await expect(page.locator('#ws-speed')).toHaveText('1,5×');
     expect(await page.locator('#ws-player').evaluate((video) => video.playbackRate)).toBe(1.5);
-    await page.locator('#ws-focus').click();
-    await expect(page.locator('#campus-side')).toBeHidden();
-    await page.locator('#ws-focus').click();
     // Atajos: «?» abre la ventana y «M» marca la clase.
     await page.locator('#view-title').click();
     await page.keyboard.press('?');
@@ -476,6 +519,7 @@ test('campus: meta semanal, marcas con tiempo, recomendaciones, logros y atajos'
     await page.keyboard.press('m');
     await expect(page.locator('#ws-complete')).toHaveAttribute('aria-pressed', 'true');
     // Mi progreso: racha, mapa, logros e historial.
+    await page.locator('.aula-back').click();
     await page.locator('#campus-nav a[data-view="progreso"]').click();
     await expect(page.locator('#view-title')).toHaveText('Mi progreso');
     await expect(page.locator('.heatmap .heat[data-level]:not([data-level="0"])')).toHaveCount(1);
