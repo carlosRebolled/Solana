@@ -23,7 +23,7 @@ export function blogPage({ posts, me }) {
         </tbody></table></div></section>`;
 }
 
-const bodyHelp = 'Separa los párrafos con una línea en blanco. Para un subtítulo, empieza la línea con «## ». No se admite HTML: se muestra tal cual.';
+const bodyHelp = 'Separa los párrafos con una línea en blanco. Empieza la línea con «## » para un subtítulo, con «- » para una lista, con «1. » para pasos numerados o con «> » para un consejo destacado. Con 3 subtítulos o más, el artículo muestra un índice. No se admite HTML: se muestra tal cual.';
 
 export const postForm = (post, { images, courses }) => `<form novalidate><h2>${post ? 'Editar artículo' : 'Nuevo artículo'}</h2><div class="adm-form">
     ${post ? '' : field('id', 'Identificador (dirección del artículo)', '', { required: true, attrs: `${slugAttrs} autofocus`, help: 'Minúsculas, números y guiones. Por ejemplo: como-preparar-una-salida. No se puede cambiar después.' })}

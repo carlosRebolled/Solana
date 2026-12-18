@@ -1,5 +1,5 @@
-// Rutas públicas: estado del servidor, catálogo para el sitio, mensajes «Escríbenos» y cupones.
-import { json, readJson, badRequest, clientIp } from '../lib/http.js';
+// Rutas públicas: estado del servidor, catálogo para el sitio, mensajes «Escríbenos», «Avísame» y cupones.
+import { json, readJson, badRequest, conflict, notFound, clientIp } from '../lib/http.js';
 import { newId } from '../lib/crypto.js';
 import { currentUser, checkAttempts, recordFailure } from '../lib/auth.js';
 import { paypalEnabled } from '../lib/paypal.js';
@@ -7,10 +7,13 @@ import { User } from '../models/User.js';
 import { Coupon } from '../models/Coupon.js';
 import { Feedback } from '../models/Feedback.js';
 import { Post } from '../models/Post.js';
+import { Course } from '../models/Course.js';
+import { CourseLead } from '../models/CourseLead.js';
+import { saleOf } from '../lib/courseSale.js';
 import { publicCatalog } from '../services/CatalogService.js';
 import { findValidCoupon } from '../services/OrderService.js';
 import { environmentOf } from '../config/environment.js';
-import { feedbackRequest } from '../requests/site.js';
+import { feedbackRequest, leadRequest } from '../requests/site.js';
 import { couponCheckRequest } from '../requests/sales.js';
 
 export async function health(request, env) {
@@ -52,6 +55,24 @@ export async function sendFeedback(request, env) {
     // Cada mensaje cuenta como «intento» para limitar el envío masivo (8 cada 15 minutos por IP).
     await recordFailure(env, bucket);
     return json({ ok: true, id: entry.id }, { status: 201 });
+}
+
+// «Avísame»: guarda los datos de contacto de alguien interesado en un curso Próximamente, tenga o
+// no cuenta. Responde igual si el correo ya estaba (no revela quién se anotó antes).
+export async function notifyCourse(request, env, { id }) {
+    const body = await readJson(request, 8 * 1024);
+    if (body.website) return json({ ok: true }, { status: 202 });
+    const course = await Course.find(env.DB, id);
+    if (!course || saleOf(course).state === 'hidden') throw notFound('Curso no encontrado.');
+    if (saleOf(course).state !== 'soon') throw conflict('Este curso ya se puede comprar.');
+    const bucket = [`lead:${clientIp(request)}`];
+    await checkAttempts(env, bucket);
+    const user = await currentUser(env, request);
+    const data = leadRequest(body, user);
+    await CourseLead.save(env.DB, { ...data, course_id: id, user_id: user?.id ?? null, consent_at: new Date().toISOString() });
+    // Cuenta como intento para limitar los envíos masivos (8 cada 15 minutos por IP).
+    await recordFailure(env, bucket);
+    return json({ ok: true }, { status: 201 });
 }
 
 // Revisa un código sin revelar cuáles existen: solo dice si sirve y cuánto descuenta.

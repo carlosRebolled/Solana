@@ -52,10 +52,13 @@ html:root[data-theme="light"] dialog.a11y-dialog {
 
 /* --- Tamaño del texto: el sitio usa rem, así que basta con cambiar la base. El panel usa px, por
    eso allí se amplía con zoom. --- */
-html:root[data-a11y-text="large"] { font-size: 118.75%; }
-html:root[data-a11y-text="xlarge"] { font-size: 137.5%; }
+html:root[data-a11y-text="large"] { font-size: 120%; }
+html:root[data-a11y-text="xlarge"] { font-size: 140%; }
 html:root[data-a11y-text="large"] body.adm { zoom: 1.15; }
 html:root[data-a11y-text="xlarge"] body.adm { zoom: 1.3; }
+/* Tamaño a la medida (control deslizante de «Configuración»): --a11y-scale va de 1 a 1.75. */
+html:root[data-a11y-scale] { font-size: calc(var(--a11y-scale, 1) * 100%); }
+html:root[data-a11y-scale] body.adm { zoom: calc(1 + (var(--a11y-scale, 1) - 1) * .8); }
 
 /* --- Lectura fácil (dislexia): letra sencilla, más espacio y renglones más separados. --- */
 html:root[data-a11y-readable] body, html:root[data-a11y-readable] body *:not(svg, svg *, code, pre, kbd) {

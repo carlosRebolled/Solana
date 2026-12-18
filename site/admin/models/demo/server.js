@@ -3,6 +3,7 @@
 // Pages). Repite los permisos por rol y las reglas principales para que la demostración se comporte
 // como el panel real, pero no reemplaza al servidor: en desarrollo y producción nunca se carga.
 import { ApiError } from '../api.js';
+import { schoolToday } from '../../../js/course-sale.js';
 import { load, save, newId, sessionUser, startSession, endSession, DEMO_ACCOUNTS } from './store.js';
 
 // ---------- Utilidades ----------
@@ -20,6 +21,7 @@ const ABILITIES = {
     blog: (user) => ['admin', 'editor'].includes(user?.role),
     feedback: (user) => ['admin', 'editor'].includes(user?.role),
     sales: (user) => user?.role === 'admin',
+    leads: (user) => user?.role === 'admin',
     users: (user) => user?.role === 'admin',
     settings: (user) => user?.role === 'admin',
     audit: (user) => user?.role === 'admin'
@@ -205,16 +207,49 @@ route('DELETE', '/api/admin/posts/:id', ({ id }) => {
 });
 
 // Cursos y clases
+// Día año-mes-día, o null si viene vacío.
+const day = (value, field) => {
+    if (value === undefined || value === null || value === '') return null;
+    const result = String(value).trim();
+    const date = new Date(`${result}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(result) || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== result) fail(400, 'Escribe la fecha como año-mes-día, por ejemplo 2027-01-30.', field);
+    return result;
+};
+
+// Mismas reglas que el servidor (server/src/requests/catalog.js y CourseService.checkPresale): Early
+// Bird se guarda como Próximamente con precio anticipado y fecha de lanzamiento.
+function saleInput(body) {
+    const chosen = body.status || 'draft';
+    if (!['draft', 'coming_soon', 'presale', 'published', 'archived'].includes(chosen)) fail(400, '«status» no es válido.', 'status');
+    const presale = chosen === 'presale';
+    return {
+        status: presale ? 'coming_soon' : chosen, presale,
+        early_price: presale ? price(body.early_price) : null,
+        launch_date: presale || chosen === 'coming_soon' ? day(body.launch_date, 'launch_date') : null
+    };
+}
+
+function checkPresale(input, before, lessons) {
+    const { presale } = input;
+    delete input.presale;
+    if (!presale) return;
+    if (input.price === null) fail(400, 'Pon el precio regular: es el que tendrá el curso después del lanzamiento.', 'price');
+    if (input.early_price === null) fail(400, 'Falta el precio Early Bird. Solo el administrador puede ponerlo.', 'early_price');
+    if (input.early_price >= input.price) fail(400, 'El precio Early Bird debe ser menor que el precio regular.', 'early_price');
+    if (!input.launch_date) fail(400, 'Elige la fecha de lanzamiento: hasta ese día vale el precio Early Bird.', 'launch_date');
+    if (input.launch_date !== before?.launch_date && input.launch_date < schoolToday()) fail(400, 'La fecha de lanzamiento ya pasó. Si el curso ya está listo, ponlo como Disponible.', 'launch_date');
+    if (!lessons) fail(400, 'Agrega al menos una clase antes de abrir la preventa: el curso se abre solo el día del lanzamiento.', 'status');
+}
+
 function courseInput(data, body) {
     const title_es = text(body.title_es, 'title_es', { required: true, min: 3, max: 160 });
     const topics = data.schools.map((school) => school.topic);
     if (!topics.includes(body.topic)) fail(400, `«topic» debe ser uno de: ${topics.join(', ')}.`, 'topic');
-    if (body.status && !['draft', 'coming_soon', 'published', 'archived'].includes(body.status)) fail(400, '«status» no es válido.', 'status');
     return {
         title_es, title_en: text(body.title_en, 'title_en', { max: 160 }) || title_es,
         description_es: text(body.description_es, 'description_es', { max: 2000 }), description_en: text(body.description_en, 'description_en', { max: 2000 }),
         audience_es: text(body.audience_es, 'audience_es', { max: 400 }), audience_en: text(body.audience_en, 'audience_en', { max: 400 }),
-        topic: body.topic, status: body.status || 'draft', level: body.level || null, price: price(body.price),
+        topic: body.topic, ...saleInput(body), level: body.level || null, price: price(body.price),
         image: body.image || 'forest', wave: body.wave || null, position: integer(body.position ?? 0, 'position')
     };
 }
@@ -231,8 +266,9 @@ route('POST', '/api/admin/courses', (params, body) => {
     const data = load();
     const id = slug(body.id);
     const input = courseInput(data, body);
-    if (!ABILITIES.pricing(user)) input.price = null;
+    if (!ABILITIES.pricing(user)) Object.assign(input, { price: null, early_price: null });
     if (data.courses.some((course) => course.id === id)) conflict('Ya existe un curso con ese identificador.');
+    checkPresale(input, null, 0);
     data.courses.push({ id, ...input });
     commit(user, 'course.create', id, { title: input.title_es });
     return { id };
@@ -242,7 +278,8 @@ route('PUT', '/api/admin/courses/:id', ({ id }, body) => {
     const data = load();
     const course = data.courses.find((item) => item.id === id) ?? notFound('Curso no encontrado.');
     const input = courseInput(data, body);
-    if (!ABILITIES.pricing(user)) input.price = course.price;
+    if (!ABILITIES.pricing(user)) Object.assign(input, { price: course.price, early_price: input.presale ? course.early_price ?? null : null });
+    checkPresale(input, course, lessonsOf(data, id).length);
     if (input.status === 'published' && !lessonsOf(data, id).length) fail(400, 'Agrega al menos una clase antes de publicar el curso.', 'status');
     Object.assign(course, input);
     commit(user, 'course.update', id, { title: input.title_es });
@@ -389,6 +426,22 @@ route('DELETE', '/api/admin/paths/:id', ({ id }) => {
 });
 
 // Cupones
+// Interesados («Avísame»)
+const leadRows = (data) => [...(data.leads ?? [])].sort(byDate('created_at')).map((lead) => ({
+    ...lead,
+    course_title: data.courses.find((course) => course.id === lead.course_id)?.title_es ?? lead.course_id,
+    enrolled: data.enrollments.some((row) => row.course_id === lead.course_id && (row.user_id === lead.user_id || data.users.find((user) => user.id === row.user_id)?.email === lead.email))
+}));
+route('GET', '/api/admin/leads', () => { authorize('leads'); return { leads: leadRows(load()) }; });
+route('DELETE', '/api/admin/leads/:id', ({ id }) => {
+    const user = authorize('leads');
+    const data = load();
+    if (!(data.leads ?? []).some((lead) => String(lead.id) === id)) notFound('Interesado no encontrado.');
+    data.leads = data.leads.filter((lead) => String(lead.id) !== id);
+    commit(user, 'lead.delete', id);
+    return { ok: true };
+});
+
 route('GET', '/api/admin/coupons', () => { authorize('sales'); return { coupons: [...load().coupons].sort(byDate('created_at')) }; });
 const couponInput = (body) => {
     if (!['percent', 'amount'].includes(body.kind)) fail(400, '«kind» debe ser percent o amount.', 'kind');
@@ -646,6 +699,7 @@ export function demoCsv(kind) {
     const tables = {
         users: ['users', () => data.users.map(({ id, email: mail, full_name, role, status, country, created_at, last_login_at }) => ({ id, email: mail, full_name, role, status, country, created_at, last_login_at }))],
         orders: ['sales', () => data.orders.map((order) => ({ id: order.id, status: order.status, provider: order.provider, email: userName(data, order.user_id)?.email, subtotal: order.subtotal, discount: order.discount, total: order.total, currency: order.currency, coupon_code: order.coupon_code, created_at: order.created_at, paid_at: order.paid_at, courses: order.items.map((item) => item.course_id).join(' ') }))],
+        leads: ['leads', () => leadRows(data).map((lead) => ({ Fecha: lead.created_at, Nombre: lead.name, Correo: lead.email, 'Teléfono': lead.phone, Curso: lead.course_title, 'Identificador del curso': lead.course_id, Idioma: lead.language === 'en' ? 'Inglés' : 'Español', 'Tiene cuenta': lead.user_id ? 'Sí' : 'No', 'Aceptó que lo contacten': lead.consent_at }))],
         feedback: ['feedback', () => data.feedback.map(({ created_at, kind: type, status, topic, name, email: mail, page: from, message, admin_note }) => ({ created_at, kind: type, status, topic, name, email: mail, page: from, message, admin_note }))]
     };
     const [ability, rows] = tables[kind];

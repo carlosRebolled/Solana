@@ -24,7 +24,7 @@ export async function store(request, env) {
     const id = identifier(body);
     const data = await courseRequest(env.DB, body);
     // El colaborador crea el curso sin precio (no se vende) hasta que el administrador lo ponga.
-    if (!abilities.pricing(user)) data.price_cents = null;
+    if (!abilities.pricing(user)) Object.assign(data, { price_cents: null, early_price_cents: null });
     await catalog.createCourse(env, id, data);
     await audit(env, request, user, 'course.create', id, { title: data.title_es, status: data.status });
     return json({ id }, { status: 201 });
@@ -33,8 +33,12 @@ export async function store(request, env) {
 export async function update(request, env, { id }) {
     const user = await authorize(env, request, 'catalog');
     const data = await courseRequest(env.DB, await readJson(request));
-    // El colaborador no cambia el precio: se conserva el que tenía.
-    if (!abilities.pricing(user)) data.price_cents = (await Course.find(env.DB, id))?.price_cents ?? null;
+    // El colaborador no cambia los precios (regular ni Early Bird): se conservan los que tenía.
+    if (!abilities.pricing(user)) {
+        const before = await Course.find(env.DB, id);
+        data.price_cents = before?.price_cents ?? null;
+        data.early_price_cents = data.presale ? before?.early_price_cents ?? null : null;
+    }
     const changed = await catalog.updateCourse(env, id, data);
     await audit(env, request, user, 'course.update', id, changed);
     return json({ ok: true });

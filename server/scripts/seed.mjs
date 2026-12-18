@@ -80,11 +80,11 @@ data.paths.forEach((path, position) => insert('paths', {
 }));
 
 // Artículos de ejemplo del blog, publicados (se pueden editar o borrar desde el panel → Blog).
-blog.staticPosts.forEach((post, index) => insert('posts', {
+blog.staticPosts.forEach((post) => insert('posts', {
     id: post.id, status: 'published', topic: post.topic, image: post.image, course_id: post.course ?? null,
     title_es: post.es[0], title_en: post.en[0], excerpt_es: post.es[1], excerpt_en: post.en[1],
-    body_es: blog.sectionsToBody(post.es[2]), body_en: blog.sectionsToBody(post.en[2]),
-    published_at: new Date(Date.UTC(2026, 11, 1) - index * 864e5).toISOString()
+    body_es: post.es[2], body_en: post.en[2],
+    published_at: `${post.date}T14:00:00.000Z`
 }));
 
 const settings = {

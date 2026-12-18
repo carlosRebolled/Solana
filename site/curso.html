@@ -7,26 +7,39 @@
     <meta name="description" content="Consulta el temario y las clases de los cursos de Solara Field School.">
     <title>Curso | Solara Field School</title>
     <meta name="robots" content="noindex, follow">
+    <link rel="stylesheet" href="./fonts/fonts.css">
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./css/styles.css">
     <link rel="stylesheet" href="./css/ui.css">
     <link rel="stylesheet" href="./css/theme.css">
     <link rel="stylesheet" href="./css/a11y.css">
+    <link rel="stylesheet" href="./css/solara.css">
+    <link rel="stylesheet" href="./css/solara-portada.css">
+    <link rel="stylesheet" href="./css/solara-curso.css">
+    <link rel="stylesheet" href="./css/solara-catalogo.css">
+    <link rel="stylesheet" href="./css/solara-blog.css">
+    <link rel="stylesheet" href="./css/solara-cuenta.css">
     <script type="module" src="./js/course.js"></script>
     <script type="module" src="./js/app.js"></script>
 </head>
 <body class="ui course-ui">
     <a class="skip" href="#main" data-en="Skip to content">Ir al contenido</a>
-    <header class="top">
-        <div class="wrap nav">
-            <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">✳</span><span>Solara<small>FIELD SCHOOL</small></span></a>
-            <button class="button outline mobile-menu" id="navigation-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" data-en="Menu">Menú</button>
+    <header class="top d-top">
+        <div class="d-wrap d-nav">
+            <a class="brand d-brand" href="./"><img src="./media/solara-flor.png" alt="" width="32" height="32"><span>solara<small>Field School · Cartago</small></span></a>
             <nav id="main-navigation" aria-label="Principal" data-en-label="Main navigation">
                 <a href="./catalogo.html" data-en="Courses">Cursos</a>
-                <a href="./programas.html" data-en="Programs">Programas</a><a href="./publico.html" data-en="Who it’s for">Público</a>
                 <a href="./blog.html" data-en="Blog">Blog</a>
+                <a href="./#escribenos" data-en="Contact">Contacto</a>
+                <a href="./#preguntas" data-en="Questions">Preguntas</a>
             </nav>
-            <div class="nav-actions"><a class="button outline quick-search" href="./catalogo.html" data-en="Search">Buscar</a><label class="sr-only" for="language" data-en="Language">Idioma</label><select id="language"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select><button class="button outline" id="open-cart" type="button"><span data-en="Cart">Carrito</span> <span id="cart-count">0</span></button></div>
+            <div class="nav-actions">
+                <button class="d-icon-btn" id="open-cart" type="button"><span data-en="Cart">Carrito</span> <span id="cart-count">0</span></button>
+                <button class="d-settings-btn" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel"><span class="d-settings-icon" aria-hidden="true"></span><span class="d-settings-text">Configuración</span></button>
+                <a class="d-login" id="account-link" href="./login.html"><span class="account-label">Iniciar sesión</span></a>
+                <button class="d-menu-btn mobile-menu" id="navigation-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" data-en="Menu">Menú</button>
+                <div class="d-settings" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden><select id="language"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select></div>
+            </div>
         </div>
     </header>
 
@@ -37,30 +50,33 @@
             <p><a class="btn btn-primary" href="./catalogo.html" data-en="Browse courses">Explorar cursos</a></p>
         </div>
         <div id="course-content" hidden>
-            <!-- 25 · CourseHero + 28 · LessonPreview -->
-            <section class="course-hero-ui">
-                <div class="container course-hero-grid">
-                    <div>
+            <!-- Cabecera del curso y tarjeta de matrícula -->
+            <section class="course-hero-ui d-hero cd-hero">
+                <div class="d-wrap course-hero-grid">
+                    <div class="cd-summary">
                         <ol class="breadcrumbs" id="course-breadcrumbs"></ol>
-                        <p class="eyebrow-tag" id="course-status"></p>
+                        <div class="cd-tags">
+                            <p class="eyebrow-tag" id="course-status"></p>
+                            <p class="cd-extra" data-en="Counts toward university outreach hours">Acredita horas de extensión universitaria</p>
+                        </div>
                         <h1 id="course-title"></h1>
                         <p id="course-description"></p>
                         <p class="muted" id="course-audience" hidden></p>
                         <dl class="course-facts" id="course-stats">
                             <div><dt data-en="Level">Nivel</dt><dd id="course-level"></dd></div>
                             <div><dt data-en="Lessons">Clases</dt><dd id="course-count"></dd></div>
-                            <div><dt data-en="Video">Video</dt><dd id="course-duration">—</dd></div>
-                            <div><dt data-en="Ratings">Valoraciones</dt><dd id="course-rating"></dd></div>
+                            <div><dt data-en="Length">Duración</dt><dd id="course-duration">—</dd></div>
+                            <div><dt data-en="Rating">Valoración</dt><dd id="course-rating"></dd></div>
                         </dl>
                         <span id="course-price" hidden></span>
                         <div class="course-progress-card" id="course-progress-card" hidden></div>
                         <div class="course-actions">
-                            <a class="btn btn-outline" id="course-start" href="#lecciones"></a>
+                            <a class="d-btn is-ghost is-small" id="course-start" href="#lecciones"></a>
                         </div>
                         <ul class="hero-points">
-                            <li><strong data-en="At your own pace">A tu ritmo</strong><span data-en="Watch the lessons whenever you want, from any device.">Mira las clases cuando quieras, desde cualquier dispositivo.</span></li>
-                            <li><strong data-en="Learn by doing">Aprende haciendo</strong><span data-en="Every lesson ends with a practical field exercise.">Cada clase cierra con un ejercicio práctico de campo.</span></li>
-                            <li><strong data-en="Certificate">Certificado</strong><span data-en="Get a certificate of completion when you finish.">Recibe un certificado de finalización al terminar.</span></li>
+                            <li><strong data-en="At your own pace">A tu ritmo</strong><span data-en="Watch the lessons before or after the field trip, from any device.">Mira las clases antes o después de la gira desde cualquier dispositivo.</span></li>
+                            <li><strong data-en="Learn by doing">Aprende haciendo</strong><span data-en="Every lesson ends with a hands-on notebook exercise.">Cada clase cierra con un ejercicio práctico en libreta.</span></li>
+                            <li><strong data-en="Digital certificate">Constancia digital</strong><span data-en="A certificate of completion to show in your course.">Certificado de finalización para presentar en tu cátedra.</span></li>
                         </ul>
                     </div>
                     <div class="course-hero-side">
@@ -71,86 +87,102 @@
                         </div>
                         <!-- Tarjeta de compra -->
                         <div class="buy-card" id="buy-card">
-                            <p class="buy-price"><strong id="buy-price"></strong> <span id="buy-price-note"></span></p>
-                            <button class="btn btn-primary" id="buy-now" type="button"></button>
-                            <button class="btn btn-outline" id="add-course" type="button"></button>
+                            <div class="cd-price-row">
+                                <p class="buy-price"><strong id="buy-price"></strong> <span id="buy-price-note"></span></p>
+                                <p class="cd-deal d-soon"><span data-en="Free with a university agreement">Sin costo con convenio</span> <span class="d-soon-note" data-en="Coming soon">Próximamente</span></p>
+                            </div>
+                            <button class="d-btn is-primary" id="buy-now" type="button"></button>
+                            <button class="d-btn is-ghost d-soon cd-chair" id="chair-access" type="button" aria-disabled="true" aria-describedby="chair-access-note"><span data-en="Request access through your course">Solicitar acceso por cátedra</span> <span class="d-soon-note" id="chair-access-note" data-en="Coming soon">Próximamente</span></button>
+                            <button class="cd-cart-link" id="add-course" type="button"></button>
                             <p class="form-message" id="buy-message" role="status" aria-live="polite"></p>
-                            <h2 class="buy-includes-title" data-en="This course includes">Este curso incluye</h2>
-                            <ul class="buy-includes" id="buy-includes"></ul>
+                            <div class="cd-includes">
+                                <h2 class="buy-includes-title" data-en="This course includes">Este curso incluye</h2>
+                                <ul class="buy-includes" id="buy-includes"></ul>
+                            </div>
                             <p class="buy-trust" data-en="Secure payment with PayPal · Progress saved in your account">Pago seguro con PayPal · Progreso guardado en tu cuenta</p>
                         </div>
                     </div>
                 </div>
             </section>
             <nav class="course-tabs" aria-label="Secciones del curso" data-en-label="Course sections">
-                <div class="container">
+                <div class="d-wrap">
                     <a href="#aprendizaje" data-en="What you’ll learn">Qué aprenderás</a>
                     <a href="#temario" data-en="Syllabus">Temario</a>
                     <a href="#lecciones" data-en="Lessons">Clases</a>
                     <a href="#docentes" data-en="Teaching team">Equipo docente</a>
                     <a href="#opiniones" data-en="Reviews">Opiniones</a>
+                    <a href="#preguntas-curso" data-en="Questions">Preguntas</a>
                 </div>
             </nav>
-            <section class="container section" id="aprendizaje" aria-labelledby="outcomes-title" style="padding-bottom:0">
-                <h2 class="section-title" id="outcomes-title" style="font-size:1.8rem" data-en="What you’ll learn">Qué aprenderás</h2>
-                <ul class="outcome-list" id="course-outcomes"></ul>
-            </section>
-            <section class="container section course-fit" id="para-quien" aria-labelledby="audience-title" style="padding-bottom:0">
-                <h2 class="section-title" id="audience-title" style="font-size:1.8rem;margin-bottom:20px" data-en="Who this course is for">Para quién es este curso</h2>
-                <div class="fit-grid" id="course-fit"></div>
-            </section>
-            <!-- 26 · CourseSyllabus -->
-            <section class="container section" id="temario" aria-labelledby="syllabus-title" style="padding-bottom:0">
-                <h2 class="section-title" id="syllabus-title" style="font-size:1.8rem;margin-bottom:20px" data-en="Syllabus">Temario</h2>
-                <div class="syllabus" id="course-syllabus"></div>
-            </section>
-            <section class="section" id="lecciones" aria-labelledby="lessons-title" style="padding-bottom:0">
-                <div class="container">
-                    <h2 class="section-title" id="lessons-title" style="font-size:1.8rem;margin-bottom:20px" data-en="Lessons">Clases</h2>
-                    <div class="course-player-ui">
-                        <div>
-                            <video id="player" controls playsinline preload="metadata" aria-label="Video de la lección" data-en-label="Lesson video"></video>
+            <div class="cd-band cd-detail">
+                <section class="d-wrap cd-block" id="aprendizaje" aria-labelledby="outcomes-title">
+                    <h2 id="outcomes-title" data-en="What you’ll learn">Qué aprenderás</h2>
+                    <ol class="outcome-list" id="course-outcomes"></ol>
+                </section>
+                <section class="d-wrap cd-block course-fit" id="para-quien" aria-labelledby="audience-title">
+                    <h2 id="audience-title" data-en="Who this course is for">Para quién es este curso</h2>
+                    <div class="fit-grid" id="course-fit"></div>
+                </section>
+            </div>
+            <div class="cd-band is-alt cd-detail">
+                <section class="d-wrap cd-block" id="temario" aria-labelledby="syllabus-title">
+                    <h2 id="syllabus-title" data-en="Syllabus and exercises">Temario y ejercicios</h2>
+                    <div class="syllabus" id="course-syllabus"></div>
+                </section>
+                <section class="d-wrap cd-block" id="lecciones" aria-labelledby="lessons-title">
+                    <h2 id="lessons-title" data-en="Virtual classroom">Aula virtual</h2>
+                    <div class="course-player-ui cd-player">
+                        <div class="cd-player-main">
+                            <div class="cd-stage">
+                                <video id="player" controls playsinline preload="metadata" aria-label="Video de la lección" data-en-label="Lesson video"></video>
+                                <div class="lesson-lock" id="lesson-lock" hidden></div>
+                            </div>
                             <p class="muted" id="video-language" hidden>Sample video in Spanish. The lesson text below is available in English.</p>
-                            <div class="lesson-lock" id="lesson-lock" hidden></div>
                             <p id="video-status" role="status"></p>
-                            <h3 id="lesson-title"></h3>
-                            <p id="lesson-description" class="muted"></p>
-                            <button class="btn btn-outline btn-small" id="complete-lesson" type="button"></button>
+                            <div class="cd-now">
+                                <div>
+                                    <h3 id="lesson-title"></h3>
+                                    <p id="lesson-description" class="muted"></p>
+                                </div>
+                                <button class="d-btn is-primary is-small" id="complete-lesson" type="button"></button>
+                            </div>
                         </div>
-                        <aside aria-labelledby="lesson-list-title">
-                            <h3 id="lesson-list-title" style="margin-top:0" data-en="Lessons">Clases</h3>
-                            <p class="muted" id="progress" role="status"></p>
+                        <aside class="cd-module" aria-labelledby="lesson-list-title">
+                            <div class="cd-module-head">
+                                <h3 id="lesson-list-title" data-en="Lessons in this module">Clases del módulo</h3>
+                                <p id="progress" role="status"></p>
+                            </div>
                             <span class="cpl-bar" aria-hidden="true"><span id="progress-bar" style="width:0%"></span></span>
                             <div id="lessons"></div>
                         </aside>
                     </div>
-                </div>
-            </section>
-            <!-- 27 · Equipo docente -->
-            <section class="container section" id="docentes" aria-labelledby="teachers-title" style="padding-bottom:0">
-                <h2 class="section-title" id="teachers-title" style="font-size:1.8rem;margin-bottom:20px" data-en="Who teaches the course">Quién enseña el curso</h2>
-                <div id="course-teachers"></div>
-            </section>
-            <!-- 29 · CourseReviews -->
-            <section class="container section" id="opiniones" aria-labelledby="reviews-title">
-                <h2 class="section-title" id="reviews-title" style="font-size:1.8rem;margin-bottom:12px" data-en="Reviews">Opiniones</h2>
-                <div id="course-reviews"></div>
-            </section>
-            <section class="container section" id="preguntas-curso" aria-labelledby="course-faq-title" style="padding-top:0">
-                <h2 class="section-title" id="course-faq-title" style="font-size:1.8rem;margin-bottom:20px" data-en="Frequently asked questions">Preguntas frecuentes</h2>
-                <div class="accordion" id="course-faq"></div>
-            </section>
-            <section class="section band-section" id="relacionados" aria-labelledby="related-title">
-                <div class="container">
-                    <div class="section-head"><h2 class="section-title" id="related-title" style="font-size:1.8rem" data-en="Related courses">Cursos relacionados</h2><a class="link-arrow" href="./catalogo.html" data-en="View the full catalog">Ver todo el catálogo</a></div>
+                </section>
+            </div>
+            <div class="cd-band cd-detail">
+                <section class="d-wrap cd-block" id="docentes" aria-labelledby="teachers-title">
+                    <h2 id="teachers-title" data-en="Who teaches the course">Quién enseña el curso</h2>
+                    <div id="course-teachers"></div>
+                </section>
+                <section class="d-wrap cd-block" id="opiniones" aria-labelledby="reviews-title">
+                    <h2 id="reviews-title" data-en="Reviews">Opiniones</h2>
+                    <div id="course-reviews"></div>
+                </section>
+                <section class="d-wrap cd-block" id="preguntas-curso" aria-labelledby="course-faq-title">
+                    <h2 id="course-faq-title" data-en="Frequently asked questions">Preguntas frecuentes</h2>
+                    <div class="accordion" id="course-faq"></div>
+                </section>
+            </div>
+            <section class="cd-band is-alt" id="relacionados" aria-labelledby="related-title">
+                <div class="d-wrap cd-block">
+                    <div class="section-head"><h2 class="section-title" id="related-title" data-en="Related courses">Cursos relacionados</h2><a class="d-more" href="./catalogo.html" data-en="View the full catalog">Ver todo el catálogo</a></div>
                     <div class="course-grid-ui" id="related-courses"></div>
                 </div>
             </section>
             <!-- Barra de compra que aparece al bajar por la ficha -->
             <div class="sticky-buy" id="sticky-buy" aria-hidden="true">
-                <div class="container sticky-buy-inner">
+                <div class="d-wrap sticky-buy-inner">
                     <div><strong id="sticky-title"></strong><span id="sticky-price"></span></div>
-                    <button class="btn btn-primary btn-small" id="sticky-action" type="button" tabindex="-1"></button>
+                    <button class="d-btn is-primary is-small" id="sticky-action" type="button" tabindex="-1"></button>
                 </div>
             </div>
         </div>

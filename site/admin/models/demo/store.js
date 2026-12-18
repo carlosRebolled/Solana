@@ -2,12 +2,12 @@
 // catálogo de site/js/data.js más algunas personas, pedidos y mensajes de ejemplo, y se guardan SOLO en
 // este navegador (localStorage). Nunca se envían a ningún lado ni tocan datos reales.
 import * as site from '../../../js/data.js';
-import { staticPosts, sectionsToBody } from '../../../js/posts.js';
+import { staticPosts } from '../../../js/posts.js';
 
 const DATA_KEY = 'solara-demo-admin-data';
 const SESSION_KEY = 'solara-demo-admin-session';
 // Subir la versión vuelve a crear los datos de ejemplo guardados en el navegador.
-const VERSION = 2;
+const VERSION = 4;
 
 // Cuentas de demostración del panel. No tienen contraseña: se entra con los botones de la página
 // de acceso, y solo existen en la versión de demostración.
@@ -23,8 +23,10 @@ function seed() {
     const courses = site.courses.map((course, index) => {
         const english = site.englishCourses[course.id] ?? [course.title, course.description];
         return {
+            // Early Bird: precio anticipado (el de hoy) y regular; ver site/js/course-sale.js.
             id: course.id, topic: course.topic, status: course.sample ? 'published' : 'coming_soon',
-            level: course.level ?? null, price: course.price ?? null, image: course.image,
+            level: course.level ?? null, price: course.regularPrice ?? course.price ?? null, image: course.image,
+            early_price: course.state === 'presale' ? course.price : null, launch_date: course.launchDate ?? null,
             title_es: course.title, title_en: english[0], description_es: course.description, description_en: english[1],
             audience_es: course.audience?.[0] ?? '', audience_en: course.audience?.[1] ?? '',
             wave: course.wave ?? null, position: course.sample ? index : 100 + (course.number ?? index)
@@ -77,9 +79,15 @@ function seed() {
         posts: staticPosts.map((post, index) => ({
             id: post.id, status: 'published', topic: post.topic, image: post.image, course_id: post.course ?? null,
             title_es: post.es[0], title_en: post.en[0], excerpt_es: post.es[1], excerpt_en: post.en[1],
-            body_es: sectionsToBody(post.es[2]), body_en: sectionsToBody(post.en[2]),
-            author_id: index % 2 ? 'demo-editor' : 'demo-admin', published_at: daysAgo(15 + index * 7), created_at: daysAgo(15 + index * 7), updated_at: daysAgo(15 + index * 7)
+            body_es: post.es[2], body_en: post.en[2],
+            author_id: index % 2 ? 'demo-editor' : 'demo-admin', published_at: `${post.date}T14:00:00.000Z`, created_at: `${post.date}T14:00:00.000Z`, updated_at: `${post.date}T14:00:00.000Z`
         })),
+        // Interesados de ejemplo («Avísame»).
+        leads: [
+            { id: 1, course_id: 'sendero', name: 'Valeria Solís', email: 'valeria.solis@ejemplo.test', phone: '+506 8800-1234', language: 'es', user_id: null, consent_at: daysAgo(2), created_at: daysAgo(2), updated_at: daysAgo(2) },
+            { id: 2, course_id: 'biodiversidad', name: 'Luis Vargas', email: 'luis.vargas@ejemplo.test', phone: '', language: 'es', user_id: 'demo-u2', consent_at: daysAgo(6), created_at: daysAgo(6), updated_at: daysAgo(6) },
+            { id: 3, course_id: 'sendero', name: 'Emma Clarke', email: 'emma.clarke@example.test', phone: '+1 555 010 2000', language: 'en', user_id: null, consent_at: daysAgo(11), created_at: daysAgo(11), updated_at: daysAgo(11) }
+        ],
         media: [],
         settings: { salesPage: structuredClone(site.salesPage), contactInfo: structuredClone(site.contactInfo), access: structuredClone(site.access), discountContactEmail: '' },
         audit: [],

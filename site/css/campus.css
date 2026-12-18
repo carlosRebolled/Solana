@@ -4,7 +4,8 @@
 .campus-shell { display: grid; grid-template-columns: 268px minmax(0, 1fr); min-height: 100dvh; }
 
 /* Barra lateral */
-.campus-side { position: sticky; top: 0; display: flex; flex-direction: column; gap: 22px; height: 100dvh; overflow-y: auto; padding: 22px 16px 18px; background: var(--forest-green); color: var(--natural-white); }
+/* El aviso de entorno (demostración o local) ocupa --env-banner-h arriba: la barra usa el resto para no cortarse abajo. */
+.campus-side { position: sticky; top: var(--env-banner-h, 0px); display: flex; flex-direction: column; gap: 22px; height: calc(100dvh - var(--env-banner-h, 0px)); overflow-x: hidden; overflow-y: auto; padding: 22px 16px 18px; background: var(--forest-green); color: var(--natural-white); }
 .campus-side a { color: inherit; text-decoration: none; }
 .campus-side :focus-visible { outline-color: var(--solar-lime); }
 .campus-brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; font: 700 1.35rem/1 var(--font-heading); }
@@ -25,16 +26,19 @@
 .campus-side-foot { display: grid; gap: 2px; margin-top: auto; padding-top: 16px; border-top: 1px solid rgb(243 245 237 / .2); font-size: .9rem; }
 .campus-side-foot > a { padding: 8px 12px; border-radius: 8px; opacity: .9; }
 .campus-side-foot > a:hover { background: rgb(243 245 237 / .08); opacity: 1; }
-.campus-side-row { display: flex; gap: 8px; margin-top: 10px; padding: 0 4px; }
+/* Idioma, modo de color y accesibilidad en una fila; «Cerrar sesión» abajo, a todo lo ancho. Nada se sale de la barra. */
+.campus-side-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding: 0 4px; }
+.campus-side-row select { flex: 1 1 auto; min-width: 0; }
+.campus-side-row .theme-toggle, .campus-side-row .a11y-toggle { flex: 0 0 auto; }
 .campus-side-row select, .campus-logout { min-height: 36px; padding: 0 10px; border: 1px solid rgb(243 245 237 / .4); border-radius: 8px; background: transparent; color: inherit; font: 600 .85rem var(--font-body); cursor: pointer; }
 .campus-side-row select option { color: var(--deep-charcoal); background: var(--natural-white); }
-.campus-logout { flex: 1; }
+.campus-logout { flex: 1 1 100%; order: 1; }
 .campus-logout:hover { background: var(--natural-white); color: var(--forest-green); }
 .campus-backdrop { display: none; }
 
 /* Barra superior */
 .campus-body { min-width: 0; }
-.campus-top { position: sticky; top: 0; z-index: 8; display: flex; align-items: center; gap: 16px; padding: 12px clamp(16px, 3vw, 36px); border-bottom: 1px solid var(--color-border-soft); background: var(--natural-white); }
+.campus-top { position: sticky; top: var(--env-banner-h, 0px); z-index: 8; display: flex; align-items: center; gap: 16px; padding: 12px clamp(16px, 3vw, 36px); border-bottom: 1px solid var(--color-border-soft); background: var(--natural-white); }
 .campus-menu-btn { display: none; min-height: 40px; padding: 0 14px; border: 1px solid var(--color-border); border-radius: 10px; background: transparent; color: var(--color-text-primary); font: 650 .9rem var(--font-body); cursor: pointer; }
 .campus-search { position: relative; display: flex; flex: 1; min-width: 0; align-items: center; gap: 10px; max-width: 34rem; min-height: 44px; padding: 0 14px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-section); color: var(--color-text-muted); }
 .campus-search:focus-within { border-color: var(--forest-green); }
@@ -171,7 +175,7 @@
 }
 @media (max-width: 900px) {
     .campus-shell { grid-template-columns: 1fr; }
-    .campus-side { position: fixed; inset: 0 auto 0 0; z-index: 30; width: min(300px, 86vw); transform: translateX(-105%); transition: transform 260ms var(--ease); }
+    .campus-side { position: fixed; inset: 0 auto 0 0; height: auto; z-index: 30; width: min(300px, 86vw); transform: translateX(-105%); transition: transform 260ms var(--ease); }
     .campus-menu-open .campus-side { transform: none; box-shadow: 0 0 40px rgb(38 51 47 / .3); }
     .campus-backdrop:not([hidden]) { position: fixed; inset: 0; z-index: 25; display: block; background: rgb(38 51 47 / .45); }
     .campus-menu-btn { display: inline-flex; align-items: center; }

@@ -67,7 +67,7 @@ test('colaborador: no cambia precios ni vuelve gratis una clase (solo el adminis
 test('blog: el colaborador escribe y publica, pero solo borra sus artículos', async () => {
     startSession('editor');
     const before = (await call('GET', '/api/admin/posts')).posts;
-    assert.equal(before.length, 4, 'artículos de ejemplo');
+    assert.equal(before.length, 6, 'artículos de ejemplo');
     await rejects(call('POST', '/api/admin/posts', { id: 'nota', title_es: 'Nota nueva', status: 'published', body_es: 'corto' }), 400, /al menos 20/);
     await call('POST', '/api/admin/posts', { id: 'nota', title_es: 'Nota nueva', status: 'published', topic: 'campo', body_es: 'Un párrafo con suficiente texto.\n\n## Subtítulo\n\nOtro párrafo.' });
     const created = await call('GET', '/api/admin/posts/nota');
@@ -79,7 +79,7 @@ test('blog: el colaborador escribe y publica, pero solo borra sus artículos', a
     await call('DELETE', '/api/admin/posts/nota');
     startSession('admin');
     await call('DELETE', `/api/admin/posts/${before.find((post) => post.author_id === 'demo-editor').id}`);
-    assert.equal((await call('GET', '/api/admin/posts')).posts.length, 3);
+    assert.equal((await call('GET', '/api/admin/posts')).posts.length, before.length - 1);
 });
 
 test('las reglas del panel real también aplican en la demostración', async () => {

@@ -17,26 +17,39 @@
     <meta property="og:image" content="https://solarafieldschool.com/media/forest.jpg">
     <meta name="twitter:card" content="summary_large_image">
     <!-- /seo -->
+    <link rel="stylesheet" href="./fonts/fonts.css">
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./css/styles.css">
     <link rel="stylesheet" href="./css/ui.css">
     <link rel="stylesheet" href="./css/theme.css">
     <link rel="stylesheet" href="./css/a11y.css">
+    <link rel="stylesheet" href="./css/solara.css">
+    <link rel="stylesheet" href="./css/solara-portada.css">
+    <link rel="stylesheet" href="./css/solara-curso.css">
+    <link rel="stylesheet" href="./css/solara-catalogo.css">
+    <link rel="stylesheet" href="./css/solara-blog.css">
+    <link rel="stylesheet" href="./css/solara-cuenta.css">
     <script type="module" src="./js/ui.js"></script>
     <script type="module" src="./js/app.js"></script>
 </head>
 <body class="ui info-page" data-title-en="Programs and solutions">
     <a class="skip" href="#main" data-en="Skip to content">Ir al contenido</a>
-    <header class="top">
-        <div class="wrap nav">
-            <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">✳</span><span>Solara<small>FIELD SCHOOL</small></span></a>
-            <button class="button outline mobile-menu" id="navigation-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" data-en="Menu">Menú</button>
+    <header class="top d-top">
+        <div class="d-wrap d-nav">
+            <a class="brand d-brand" href="./"><img src="./media/solara-flor.png" alt="" width="32" height="32"><span>solara<small>Field School · Cartago</small></span></a>
             <nav id="main-navigation" aria-label="Principal" data-en-label="Main navigation">
                 <a href="./catalogo.html" data-en="Courses">Cursos</a>
-                <a href="./programas.html" data-en="Programs">Programas</a><a href="./publico.html" data-en="Who it’s for">Público</a>
                 <a href="./blog.html" data-en="Blog">Blog</a>
+                <a href="./#escribenos" data-en="Contact">Contacto</a>
+                <a href="./#preguntas" data-en="Questions">Preguntas</a>
             </nav>
-            <div class="nav-actions"><a class="button outline quick-search" href="./catalogo.html" data-en="Search">Buscar</a><label class="sr-only" for="language" data-en="Language">Idioma</label><select id="language"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select><button class="button outline" id="open-cart" type="button"><span data-en="Cart">Carrito</span> <span id="cart-count">0</span></button></div>
+            <div class="nav-actions">
+                <button class="d-icon-btn" id="open-cart" type="button"><span data-en="Cart">Carrito</span> <span id="cart-count">0</span></button>
+                <button class="d-settings-btn" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel"><span class="d-settings-icon" aria-hidden="true"></span><span class="d-settings-text">Configuración</span></button>
+                <a class="d-login" id="account-link" href="./login.html"><span class="account-label">Iniciar sesión</span></a>
+                <button class="d-menu-btn mobile-menu" id="navigation-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" data-en="Menu">Menú</button>
+                <div class="d-settings" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden><select id="language"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select></div>
+            </div>
         </div>
     </header>
 

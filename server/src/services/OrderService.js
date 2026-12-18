@@ -6,6 +6,7 @@ import { Course } from '../models/Course.js';
 import { Enrollment } from '../models/Enrollment.js';
 import { Order } from '../models/Order.js';
 import { cartIds } from '../requests/sales.js';
+import { saleOf } from '../lib/courseSale.js';
 import { checkAttempts, recordFailure } from '../lib/auth.js';
 
 // Cupón vigente (activo, sin vencer y con usos disponibles) o null.
@@ -37,9 +38,11 @@ export async function priceCart(env, user, courseIds, couponCode, ip = 'sin-ip')
     const items = [];
     for (const id of ids) {
         const course = courses.find((entry) => entry.id === id);
-        if (!course || course.status !== 'published' || course.price_cents === null) throw badRequest('Uno de los cursos no está a la venta.', { course: id });
+        // Precio de hoy: el anticipado en Early Bird (preventa) y el regular cuando ya está disponible.
+        const sale = course ? saleOf(course) : null;
+        if (!sale || !['presale', 'available'].includes(sale.state) || sale.price_cents === null) throw badRequest('Uno de los cursos no está a la venta.', { course: id });
         if (owned.has(id)) throw conflict('Ya tienes acceso a uno de los cursos del carrito.');
-        items.push({ course_id: course.id, title: course.title_es, price_cents: course.price_cents, currency: course.currency });
+        items.push({ course_id: course.id, title: course.title_es, price_cents: sale.price_cents, currency: course.currency });
     }
     if (new Set(items.map((item) => item.currency)).size > 1) throw badRequest('Los cursos del carrito tienen monedas distintas.');
     const subtotal = items.reduce((sum, item) => sum + item.price_cents, 0);

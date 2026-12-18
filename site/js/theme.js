@@ -77,7 +77,15 @@ function openMenu() {
     const list = drawMenu();
     const box = button().getBoundingClientRect();
     list.hidden = false;
-    list.style.top = `${Math.round(box.bottom + 8)}px`;
+    // Abre hacia abajo; si no cabe (por ejemplo, al pie de una barra lateral), hacia arriba. Si tampoco
+    // cabe arriba, usa el lado con más espacio y se desplaza por dentro.
+    list.style.maxHeight = '';
+    const below = innerHeight - box.bottom - 16;
+    const above = box.top - 16;
+    const height = list.offsetHeight;
+    const up = height > below && above > below;
+    if (height > Math.max(below, above)) list.style.maxHeight = `${Math.max(below, above)}px`;
+    list.style.top = `${Math.round(up ? box.top - 8 - list.offsetHeight : box.bottom + 8)}px`;
     list.style.left = `${Math.round(Math.max(8, Math.min(box.right - list.offsetWidth, innerWidth - list.offsetWidth - 8)))}px`;
     button().setAttribute('aria-expanded', 'true');
     (list.querySelector('[aria-checked="true"]') ?? list.querySelector('button')).focus();

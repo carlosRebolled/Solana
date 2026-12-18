@@ -68,8 +68,8 @@ export async function seed(env, { users = [], schools = [], courses = [], lesson
         await db.prepare('INSERT INTO schools (id, topic, title_es, title_en) VALUES (?, ?, ?, ?)').bind(school.id, school.topic, school.title ?? school.id, school.title ?? school.id).run();
     }
     for (const course of courses) {
-        await db.prepare('INSERT INTO courses (id, topic, status, price_cents, image, title_es, title_en, wave, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-            .bind(course.id, course.topic, course.status ?? 'published', course.price_cents ?? 3900, course.image ?? 'forest', course.title ?? course.id, course.title ?? course.id, course.wave ?? null, course.position ?? 0).run();
+        await db.prepare('INSERT INTO courses (id, topic, status, price_cents, early_price_cents, launch_date, image, title_es, title_en, wave, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            .bind(course.id, course.topic, course.status ?? 'published', course.price_cents === undefined ? 3900 : course.price_cents, course.early_price_cents ?? null, course.launch_date ?? null, course.image ?? 'forest', course.title ?? course.id, course.title ?? course.id, course.wave ?? null, course.position ?? 0).run();
     }
     for (const lesson of lessons) {
         await db.prepare('INSERT INTO lessons (id, course_id, position, title_es, title_en, video_key, is_preview) VALUES (?, ?, ?, ?, ?, ?, ?)')

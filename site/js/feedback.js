@@ -47,8 +47,8 @@ export function feedbackForm(prefix, { compact = false } = {}) {
             <small class="feedback-count" id="${prefix}-count">0/1000</small>
             <small class="feedback-error" id="${prefix}-message-error" hidden></small></label>
         <div class="feedback-row">
-            <label class="feedback-field"><span>${tr('Nombre (opcional)', 'Name (optional)')}</span><input name="name" type="text" maxlength="60" autocomplete="name"></label>
-            <label class="feedback-field"><span>${tr('Correo para responderte', 'Email to reply to you')}</span><input name="email" id="${prefix}-email" type="email" maxlength="120" autocomplete="email" aria-describedby="${prefix}-email-error">
+            <label class="feedback-field"><span>${tr('Nombre (opcional)', 'Name (optional)')}</span><input name="name" type="text" maxlength="60" autocomplete="name" placeholder="${tr('Tu nombre', 'Your name')}"></label>
+            <label class="feedback-field"><span>${tr('Correo para responderte', 'Email to reply to you')}</span><input name="email" id="${prefix}-email" type="email" maxlength="120" autocomplete="email" placeholder="nombre@correo.com" aria-describedby="${prefix}-email-error">
                 <small class="feedback-error" id="${prefix}-email-error" hidden></small></label>
         </div>
         <label class="feedback-check"><input name="anonymous" type="checkbox"> ${tr('Enviar sin correo (no podremos responderte)', 'Send without email (we will not be able to reply)')}</label>

@@ -1,0 +1,62 @@
+// Formato del texto de los artículos (el mismo que se escribe en el panel → Blog) y artículos de ejemplo.
+import { test } from 'node:test';
+import { deepEqual, equal, ok } from 'node:assert/strict';
+import { parseBody, blockText, staticPosts, topics } from '../../site/js/posts.js';
+
+test('parseBody: párrafos, subtítulos, listas, pasos numerados y notas', () => {
+    const sections = parseBody([
+        'Introducción en dos',
+        'líneas.',
+        '',
+        '## Qué llevar',
+        '',
+        '- Agua',
+        '- Lápiz',
+        '',
+        '## Pasos',
+        '1. Primero',
+        '2) Segundo',
+        '',
+        '> Consejo: anota la hora.',
+        '',
+        'Texto con <b>etiquetas</b> que no se interpretan.'
+    ].join('\r\n'));
+    deepEqual(sections, [
+        ['', ['Introducción en dos líneas.']],
+        ['Qué llevar', [{ list: 'ul', items: ['Agua', 'Lápiz'] }]],
+        ['Pasos', [{ list: 'ol', items: ['Primero', 'Segundo'] }, { note: 'Consejo: anota la hora.' }, 'Texto con <b>etiquetas</b> que no se interpretan.']]
+    ]);
+    equal(blockText({ list: 'ul', items: ['a', 'b'] }), 'a b');
+    equal(blockText({ note: 'n' }), 'n');
+    // Un año al inicio de un párrafo no lo vuelve una lista.
+    deepEqual(parseBody('2026. Fue un buen año.'), [['', ['2026. Fue un buen año.']]]);
+    // Texto viejo (solo párrafos y subtítulos) se lee igual que antes.
+    deepEqual(parseBody('## Uno\n\nA\n\nB'), [['Uno', ['A', 'B']]]);
+    deepEqual(parseBody(''), []);
+});
+
+test('artículos de ejemplo: completos en los dos idiomas, con fecha, índice, listas y consejo', () => {
+    ok(staticPosts.length >= 6);
+    const ids = new Set();
+    let previous = '9999';
+    for (const post of staticPosts) {
+        ok(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.id), post.id);
+        ok(!ids.has(post.id), `repetido: ${post.id}`);
+        ids.add(post.id);
+        ok(topics[post.topic], post.id);
+        ok(/^\d{4}-\d{2}-\d{2}$/.test(post.date) && post.date < previous, `${post.id}: fechas del más reciente al más antiguo`);
+        previous = post.date;
+        const [es, en] = [parseBody(post.es[2]), parseBody(post.en[2])];
+        // Misma estructura en español e inglés: subtítulos y tipos de bloque.
+        deepEqual(en.map(([, blocks]) => blocks.map((block) => typeof block === 'string' ? 'p' : block.list ?? 'note')),
+            es.map(([, blocks]) => blocks.map((block) => typeof block === 'string' ? 'p' : block.list ?? 'note')), post.id);
+        ok(es.filter(([heading]) => heading).length >= 4, `${post.id}: al menos 4 subtítulos`);
+        ok(es.some(([, blocks]) => blocks.some((block) => block.list)), `${post.id}: tiene una lista`);
+        ok(es.some(([, blocks]) => blocks.some((block) => block.note)), `${post.id}: tiene un consejo`);
+        for (const [title, excerpt, body] of [post.es, post.en]) {
+            ok(title.length <= 160 && excerpt.length <= 400 && body.length <= 20000, post.id);
+            ok(body.split(/\s+/).length >= 350, `${post.id}: artículo completo`);
+            ok(!/[<>]/.test(body.replace(/^> /gm, '')), `${post.id}: sin HTML`);
+        }
+    }
+});

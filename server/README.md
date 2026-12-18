@@ -101,6 +101,16 @@ Las vistas no dependen del navegador, así que se prueban con `npm.cmd run test:
 | **editor** (colaborador) | Catálogo (cursos, clases, videos, imágenes, escuelas y rutas), blog y mensajes. No cambia precios ni marca clases como vista previa gratis. En el blog solo borra sus propios artículos. No ve ventas, personas ni ajustes. |
 | **student** | Su propio campus. |
 
+### Estados de venta de un curso
+
+| En el panel | Qué ve la persona | Se puede comprar |
+| --- | --- | --- |
+| **Próximamente** | Sin precio; fecha estimada si la hay; botón «Avísame». | No. Deja nombre, correo y, si quiere, teléfono (sin cuenta). Van a «Interesados» (solo administrador), con descarga en Excel y CSV. |
+| **Early Bird** | Precio anticipado, el regular tachado y la fecha de lanzamiento; botón «Reservar». | Sí, al precio anticipado. Las clases se abren solas el día del lanzamiento. |
+| **Disponible** | Precio regular; botón «Comprar ahora». | Sí, con acceso inmediato. |
+
+Early Bird tiene una sola fecha, la de lanzamiento. El precio anticipado vale hasta ese día, incluido; al día siguiente vuelve el regular. Las fechas son días de Costa Rica. En la base se guarda como `coming_soon` con `early_price_cents` y `launch_date` (migración 0004). La regla está en `src/lib/courseSale.js` y su copia para el navegador en `site/js/course-sale.js`. Las promociones se hacen con cupones.
+
 ## En tu computadora
 
 Necesitas Node.js 22 o superior y Wrangler (`npm.cmd install -g wrangler`).

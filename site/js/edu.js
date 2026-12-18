@@ -1,6 +1,6 @@
 // Componentes educativos compartidos: tarjetas de ruta, vista previa de cursos y equipo docente.
-import { findCourse, teachers, pathsForCourse, waves } from './data.js';
-import { t, tr, esc, courseText, levelText, price, teacherName, link } from './ui.js';
+import { findCourse, teachers, pathsForCourse, saleState } from './data.js';
+import { t, tr, esc, courseText, levelText, teacherName, link, saleLabel, salePrice, notifyButton } from './ui.js';
 
 export function pathCard(path) {
     const list = path.courses.map(findCourse);
@@ -40,13 +40,29 @@ export function teacherCards(courseIds) {
 export function courseRow(course, { pathId } = {}) {
     const { title } = courseText(course);
     const routes = pathsForCourse(course.id).map((path) => t(path.title)).join(' · ');
-    return `<a class="course-row" href="${link('course', course.id)}${pathId ? `?ruta=${pathId}` : ''}">
-        <img src="./media/${course.image}.jpg" alt="" width="160" height="112" loading="lazy">
-        <div>
+    const state = saleState(course);
+    const top = `<div class="course-row-top"><span class="course-row-kicker">${esc(teacherName(course.id))}</span><span class="course-row-tag" data-state="${state}">${esc(saleLabel(course))}</span></div>`;
+    // Próximamente: sin enlace a la ficha; solo el estado y «Avísame».
+    if (state === 'soon') {
+        return `<article class="course-row is-soon">
+        <div class="course-row-media"><img src="./media/${course.image}.jpg" alt="" width="176" height="110" loading="lazy"></div>
+        <div class="course-row-body">
+            ${top}
             <h3>${esc(title)}</h3>
-            <p>${course.audience ? `${tr('Para', 'For')}: ${esc(t(course.audience))}` : esc(teacherName(course.id))}</p>
-            <ul class="course-meta"><li>${levelText(course.level)}</li><li>${course.lessons.length} ${tr('clases', 'lessons')}</li><li>${esc(price(course.price))}</li>${course.sample ? `<li class="sample-flag">${tr('Disponible', 'Available')}</li>` : `<li>${course.wave ? esc(t(waves[course.wave])) : tr('En preparación', 'In preparation')}</li>`}</ul>
-            ${routes ? `<p class="row-paths">${tr('Rutas', 'Paths')}: ${esc(routes)}</p>` : ''}
+            <p class="course-row-note">${tr('Apertura programada para el próximo ciclo académico.', 'Opening scheduled for the next academic term.')}</p>
+            ${notifyButton(course, 'course-row-notify')}
         </div>
-    </a>`;
+    </article>`;
+    }
+    const href = `${link('course', course.id)}${pathId ? `?ruta=${pathId}` : ''}`;
+    const lessons = course.lessons.length;
+    return `<article class="course-row">
+        <a class="course-row-media" href="${href}" tabindex="-1" aria-hidden="true"><img src="./media/${course.image}.jpg" alt="" width="176" height="110" loading="lazy"></a>
+        <div class="course-row-body">
+            ${top}
+            <h3><a href="${href}">${esc(title)}</a></h3>
+            <p class="course-meta"><span>${levelText(course.level)}</span><span aria-hidden="true">·</span><span>${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}</span><span aria-hidden="true">·</span><span class="course-row-price">${salePrice(course)}</span></p>
+            <div class="course-row-foot">${routes ? `<span class="row-paths">${esc(routes)}</span>` : '<span></span>'}<a class="course-row-more" href="${href}" aria-label="${tr('Ver curso', 'View course')}: ${esc(title)}">${tr('Ver curso', 'View course')} <span aria-hidden="true">→</span></a></div>
+        </div>
+    </article>`;
 }

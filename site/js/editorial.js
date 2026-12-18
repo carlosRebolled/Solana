@@ -1,13 +1,13 @@
 // Blog: portada, índice con buscador y página de cada artículo. Con servidor, los artículos son los
 // publicados desde el panel (/api/posts); sin servidor (demostración), los de ejemplo de posts.js.
 // Todo texto se escapa: los artículos los escriben personas desde el panel.
-import { pageHref, backend, findCourse } from './data.js';
+import { pageHref, backend, findCourse, englishCourses } from './data.js';
 import { esc } from './ui.js';
-import { topics, staticPosts, parseBody } from './posts.js';
+import { topics, staticPosts, parseBody, blockText } from './posts.js';
 
-// Formato común: { id, topic, image, course, es: [título, resumen, secciones], en: [...] }, donde cada
-// sección es [subtítulo, párrafos[]].
-const fromStatic = (post) => ({ ...post, es: [post.es[0], post.es[1], post.es[2].map(([h, b]) => [h, [b]])], en: [post.en[0], post.en[1], post.en[2].map(([h, b]) => [h, [b]])] });
+// Formato común: { id, topic, image, course, date, es: [título, resumen, secciones], en: [...] }, donde
+// cada sección es [subtítulo, bloques[]] (ver parseBody en posts.js).
+const fromStatic = (post) => ({ ...post, es: [post.es[0], post.es[1], parseBody(post.es[2])], en: [post.en[0], post.en[1], parseBody(post.en[2])] });
 const fromServer = (post) => ({
     id: post.id, topic: post.topic, image: post.image, course: post.course_id ?? null, date: post.published_at,
     es: [post.title_es, post.excerpt_es, parseBody(post.body_es)],
@@ -33,28 +33,53 @@ let language = 'es';
 const tr = (es, en) => language === 'en' ? en : es;
 const normalize = (value) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 const topicName = (topic) => tr(...(topics[topic] ?? topics.educacion));
-const words = (post) => { const [title, excerpt, sections] = post[language]; return [title, excerpt, ...sections.flat(2)].join(' '); };
+const sectionText = (sections) => sections.flatMap(([heading, blocks]) => [heading, ...blocks.map(blockText)]).join(' ');
+const words = (post) => { const [title, excerpt, sections] = post[language]; return `${title} ${excerpt} ${sectionText(sections)}`; };
+// Lo que mira el buscador: títulos, resúmenes, tema y texto completo, en los dos idiomas.
+const haystack = new Map(posts.map((post) => [post.id, normalize([...post.es.slice(0, 2), ...post.en.slice(0, 2), ...(topics[post.topic] ?? []), sectionText(post.es[2]), sectionText(post.en[2])].join(' '))]));
+// Fecha de publicación legible («15 de diciembre de 2026»); sin fecha válida no se muestra.
+function dateText(value) {
+    const date = value ? new Date(value) : null;
+    if (!date || Number.isNaN(date.getTime())) return '';
+    return new Intl.DateTimeFormat(language === 'en' ? 'en-US' : 'es-CR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date);
+}
+const timeTag = (value) => { const text = dateText(value); return text ? `<time datetime="${esc(String(value).slice(0, 10))}">${esc(text)}</time>` : ''; };
 
 // Minutos de lectura calculados con el texto real del artículo (unas 200 palabras por minuto).
 const readingTime = (post) => Math.max(1, Math.round(words(post).split(/\s+/).length / 200));
 
-function card(post, featured = false) {
+const starIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+const arrowIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const minutes = (post) => `${readingTime(post)} ${tr('min de lectura', 'min read')}`;
+const author = () => `<span class="post-author"><span class="post-avatar" aria-hidden="true">S</span>${tr('Equipo Solara', 'Solara team')}</span>`;
+
+// Tarjeta de un artículo. 'featured': el destacado del blog; 'home': la versión de la portada
+// (fecha abajo en lugar del autor); sin opción: la tarjeta de la lista del blog.
+function card(post, variant = '') {
     const [title, excerpt] = post[language];
+    const featured = variant === 'featured';
+    const home = variant === 'home';
     const heading = featured ? 'h2' : 'h3';
-    return `<article class="editorial-card${featured ? ' editorial-featured' : ''}">
+    const date = timeTag(post.date);
+    const meta = featured
+        ? `<p class="editorial-meta"><span class="post-chip">${esc(topicName(post.topic))}</span><span class="post-stamp">${minutes(post)}${date ? ` · ${date}` : ''}</span></p>`
+        : `<p class="editorial-meta"><span class="post-chip">${esc(topicName(post.topic))}</span><span class="post-stamp">${minutes(post)}</span></p>${!home && date ? `<p class="post-date">${date}</p>` : ''}`;
+    const foot = home
+        ? `<span class="post-date">${date}</span><span class="editorial-read">${tr('Leer artículo', 'Read article')}</span>`
+        : `${author()}<span class="editorial-read">${featured ? `${tr('Leer artículo', 'Read article')}${arrowIcon}` : tr('Leer', 'Read')}</span>`;
+    return `<article class="editorial-card${featured ? ' editorial-featured' : ''}${home ? ' is-home' : ''}">
         <a href="./articulo.html?post=${encodeURIComponent(post.id)}">
             <figure class="post-media">
-                <img src="./media/${esc(post.image)}.jpg" width="640" height="360" alt="" ${featured ? '' : 'loading="lazy"'}>
-                ${featured ? `<span class="post-flag">${tr('Destacado', 'Featured')}</span>` : ''}
+                <img src="./media/${esc(post.image)}.jpg" width="640" height="400" alt="" ${featured ? '' : 'loading="lazy"'}>
+                ${featured ? `<span class="post-flag">${starIcon}${tr('Destacado', 'Featured')}</span>` : ''}
             </figure>
             <div class="editorial-card-copy">
-                <p class="editorial-meta"><span class="post-chip">${esc(topicName(post.topic))}</span><span>${readingTime(post)} ${tr('min de lectura', 'min read')}</span></p>
-                <${heading}>${esc(title)}</${heading}>
-                <p class="post-excerpt">${esc(excerpt)}</p>
-                <div class="post-foot">
-                    <span class="post-author"><span class="post-avatar" aria-hidden="true">S</span>${tr('Equipo Solara', 'Solara team')}</span>
-                    <span class="editorial-read">${featured ? tr('Leer artículo', 'Read article') : tr('Leer', 'Read')}</span>
+                <div class="post-top">
+                    ${meta}
+                    <${heading}>${esc(title)}</${heading}>
+                    <p class="post-excerpt">${esc(excerpt)}</p>
                 </div>
+                <div class="post-foot">${foot}</div>
             </div>
         </a>
     </article>`;
@@ -73,7 +98,7 @@ function filterPosts() {
     const matching = posts.filter((post, index) =>
         (term || topic || index > 0) &&
         (!topic || post.topic === topic) &&
-        normalize([...post.es.slice(0, 2), ...post.en.slice(0, 2), ...(topics[post.topic] ?? [])].join(' ')).includes(term)
+        haystack.get(post.id).includes(term)
     );
     results.innerHTML = matching.map((post) => card(post)).join('');
     byId('blog-results').textContent = matching.length
@@ -87,10 +112,10 @@ export function renderEditorial(locale) {
     const featured = byId('blog-featured');
     const article = byId('blog-article');
 
-    if (homepage) homepage.innerHTML = posts.slice(0, 3).map((post) => card(post)).join('') || emptyBlog();
+    if (homepage) homepage.innerHTML = posts.slice(0, 3).map((post) => card(post, 'home')).join('') || emptyBlog();
     if (featured) {
         document.title = 'Blog | Solara Field School';
-        featured.innerHTML = posts[0] ? card(posts[0], true) : emptyBlog();
+        featured.innerHTML = posts[0] ? card(posts[0], 'featured') : emptyBlog();
         filterPosts();
     }
     if (!article) return;
@@ -98,24 +123,71 @@ export function renderEditorial(locale) {
     const id = new URLSearchParams(location.search).get('post');
     const post = posts.find((entry) => entry.id === id);
     if (!post) {
-        article.innerHTML = `<h1>${tr('Artículo no encontrado', 'Article not found')}</h1>`;
+        article.innerHTML = `<header class="article-head d-hero"><div class="d-wrap article-wrap">${backLink()}<h1>${tr('Artículo no encontrado', 'Article not found')}</h1>
+            <p class="article-intro">${tr('Puede que se haya movido o que el enlace esté incompleto.', 'It may have moved, or the link may be incomplete.')}</p></div></header>`;
         return;
     }
 
     const [title, excerpt, sections] = post[language];
     document.title = `${title} | Solara Field School`;
-    const related = post.course && findCourse(post.course);
-    article.innerHTML = `<p class="editorial-meta">${esc(topicName(post.topic))}</p>
-        <h1>${esc(title)}</h1><p class="article-intro">${esc(excerpt)}</p>
+    // Cada subtítulo lleva un ancla (seccion-1, seccion-2…) para el índice.
+    let count = 0;
+    const anchored = sections.map(([heading, blocks]) => [heading, blocks, heading ? `seccion-${++count}` : '']);
+    const headings = anchored.filter(([heading]) => heading);
+    const course = post.course && findCourse(post.course);
+    // Primero los del mismo tema; después, los más recientes.
+    const related = posts.filter((entry) => entry.id !== id).sort((a, b) => (b.topic === post.topic) - (a.topic === post.topic)).slice(0, 2);
+    article.innerHTML = `<header class="article-head d-hero"><div class="d-wrap article-wrap">
+            ${backLink()}
+            <p class="editorial-meta"><span class="post-chip">${esc(topicName(post.topic))}</span></p>
+            <h1>${esc(title)}</h1><p class="article-intro">${esc(excerpt)}</p>
+            <p class="article-byline"><span class="post-avatar" aria-hidden="true">S</span><span>${tr('Equipo Solara', 'Solara team')}</span>${timeTag(post.date)}<span>${readingTime(post)} ${tr('min de lectura', 'min read')}</span></p>
+        </div></header>
+        <div class="d-wrap article-wrap article-main">
         <img class="article-cover" src="./media/${esc(post.image)}.jpg" width="960" height="480" alt="">
         <div class="article-body">
-            ${sections.map(([heading, paragraphs]) => `<section>${heading ? `<h2>${esc(heading)}</h2>` : ''}${paragraphs.map((text) => `<p>${esc(text)}</p>`).join('')}</section>`).join('')}
-            ${related ? `<a class="button dark" href="${pageHref('course', post.course, language)}">${tr('Ver curso relacionado', 'View related course')}</a>` : ''}
+            ${headings.length >= 3 ? `<nav class="article-toc" aria-label="${tr('En este artículo', 'In this article')}"><p class="article-toc-title">${tr('En este artículo', 'In this article')}</p><ol>${headings.map(([heading, , anchor]) => `<li><a href="#${anchor}">${esc(heading)}</a></li>`).join('')}</ol></nav>` : ''}
+            ${anchored.map(([heading, blocks, anchor]) => `<section${anchor ? ` id="${anchor}"` : ''}>${heading ? `<h2>${esc(heading)}</h2>` : ''}${blocks.map(renderBlock).join('')}</section>`).join('')}
+            ${course ? `<aside class="article-course" aria-label="${tr('Curso relacionado', 'Related course')}">
+                <p class="eyebrow">${tr('Curso relacionado', 'Related course')}</p>
+                <h2>${esc(courseTitle(course))}</h2><p>${esc(courseDescription(course))}</p>
+                <a class="d-btn is-primary is-small is-arrow" href="${pageHref('course', post.course, language)}">${tr('Ver el curso', 'View the course')}</a>
+            </aside>` : ''}
+            <div class="article-share">
+                <button class="d-btn is-ghost is-small" type="button" data-copy-link>${tr('Copiar enlace del artículo', 'Copy article link')}</button>
+                <span class="muted" role="status" data-copy-status></span>
+            </div>
         </div>
-        ${posts.length > 1 ? `<section class="related-posts"><h2>${tr('También te puede interesar', 'You may also like')}</h2>
-            <div class="editorial-grid">${posts.filter((entry) => entry.id !== id).slice(0, 2).map((entry) => card(entry)).join('')}</div>
-        </section>` : ''}`;
+        ${related.length ? `<section class="related-posts"><h2>${tr('También te puede interesar', 'You may also like')}</h2>
+            <div class="editorial-grid">${related.map((entry) => card(entry)).join('')}</div>
+        </section>` : ''}
+        </div>`;
 }
+
+const backLink = () => `<a class="article-back" href="./blog.html">${tr('Volver al blog', 'Back to the blog')}</a>`;
+const courseTitle = (course) => (language === 'en' ? englishCourses[course.id]?.[0] : null) ?? course.title;
+const courseDescription = (course) => (language === 'en' ? englishCourses[course.id]?.[1] : null) ?? course.description ?? '';
+
+// Un bloque del texto → HTML, con todo el texto escapado. Las listas solo pueden ser ul u ol (parseBody).
+function renderBlock(block) {
+    if (typeof block === 'string') return `<p>${esc(block)}</p>`;
+    if (block.note !== undefined) return `<p class="article-note" role="note">${esc(block.note)}</p>`;
+    const tag = block.list === 'ol' ? 'ol' : 'ul';
+    return `<${tag}>${block.items.map((item) => `<li>${esc(item)}</li>`).join('')}</${tag}>`;
+}
+
+// Copiar el enlace del artículo (sin el #sección).
+byId('blog-article')?.addEventListener('click', async (event) => {
+    if (!event.target.closest('[data-copy-link]')) return;
+    const status = byId('blog-article').querySelector('[data-copy-status]');
+    const link = location.href.split('#')[0];
+    try {
+        await navigator.clipboard.writeText(link);
+        status.textContent = tr('Enlace copiado.', 'Link copied.');
+    } catch {
+        status.textContent = tr(`Copia este enlace: ${link}`, `Copy this link: ${link}`);
+    }
+});
 
 byId('blog-search')?.addEventListener('input', filterPosts);
 byId('blog-search-form')?.addEventListener('submit', (event) => {

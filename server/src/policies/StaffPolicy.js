@@ -12,6 +12,8 @@ export const abilities = {
     blog: (user) => ['admin', 'editor'].includes(user?.role),
     feedback: (user) => ['admin', 'editor'].includes(user?.role),
     sales: (user) => user?.role === 'admin',
+    // Interesados («Avísame»): datos de contacto de personas, solo para el administrador.
+    leads: (user) => user?.role === 'admin',
     users: (user) => user?.role === 'admin',
     settings: (user) => user?.role === 'admin',
     audit: (user) => user?.role === 'admin'

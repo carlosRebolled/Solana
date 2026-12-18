@@ -4,6 +4,7 @@ import { Lesson } from '../models/Lesson.js';
 import { School } from '../models/School.js';
 import { LearningPath } from '../models/LearningPath.js';
 import { Setting, previewCount } from '../models/Setting.js';
+import { saleOf } from '../lib/courseSale.js';
 
 const dollars = (cents) => (cents === null || cents === undefined ? null : cents / 100);
 
@@ -52,15 +53,29 @@ function courseEntry(course, own, preview, number) {
         wave: course.wave ?? undefined,
         topic: course.topic,
         level: course.level,
-        price: dollars(course.price_cents),
+        // Estado comercial (soon, presale o available) y precio de hoy. En Próximamente no se publica
+        // el precio; en Early Bird, `price` es el anticipado y `regularPrice` el que tendrá después.
+        ...saleFields(course),
         image: course.image,
-        sample: course.status === 'published',
         title: course.title_es,
         description: course.description_es,
         audience: course.audience_es || course.audience_en ? [course.audience_es, course.audience_en] : undefined,
         lessons: own.map((lesson) => [lesson.title_es, lesson.summary_es]),
         durations: own.map((lesson) => lesson.duration_s ?? null),
         previews: own.map((lesson, position) => Boolean(lesson.is_preview) || position < preview)
+    };
+}
+
+function saleFields(course) {
+    const sale = saleOf(course);
+    // Archivado: lo ve solo quien lo compró, como disponible.
+    const state = course.status === 'archived' ? 'available' : sale.state;
+    return {
+        state,
+        price: state === 'soon' ? null : dollars(sale.price_cents ?? course.price_cents),
+        regularPrice: sale.regular_cents !== null && sale.regular_cents !== sale.price_cents ? dollars(sale.regular_cents) : undefined,
+        launchDate: sale.launch_date ?? undefined,
+        sample: state === 'available'
     };
 }
 

@@ -266,9 +266,14 @@ export const footerColumns = [
 ];
 
 export const findCourse = (id) => courses.find((course) => course.id === id);
-// A la venta: tiene precio y ya tiene sus clases en video. Los «Próximamente» muestran el precio
-// pero no se pueden comprar hasta que se publiquen sus clases.
-export const isForSale = (course) => Boolean(course) && course.price !== null && course.sample === true;
+// Estado comercial de cada curso (lo calcula el servidor; ver server/src/lib/courseSale.js):
+//   soon       Próximamente: sin precio publicado; solo «Avísame».
+//   presale    Early Bird: se compra a precio anticipado (`price`; el regular va en `regularPrice`) y
+//              las clases se abren el día del lanzamiento (`launchDate`).
+//   available  Disponible: se compra y se ve de inmediato (`sample` = true).
+export const saleState = (course) => course?.state ?? (course?.sample ? 'available' : 'soon');
+// A la venta: Early Bird o Disponible, con precio.
+export const isForSale = (course) => Boolean(course) && !course.archived && course.price !== null && course.price !== undefined && ['presale', 'available'].includes(saleState(course));
 export const findSchool = (id) => schools.find((school) => school.id === (schoolAliases[id] ?? id));
 export const findPath = (id) => paths.find((path) => path.id === id);
 export const coursesForSchool = (school) => courses.filter((course) => course.topic === school.topic);

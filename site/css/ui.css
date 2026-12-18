@@ -383,7 +383,7 @@
 
 /* 15 · Footer generado a partir de datos. */
 .site-footer { background: var(--color-background); }
-.footer-grid { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(0, 2.2fr) repeat(3, minmax(0, 1fr)); gap: 40px; padding: 68px 0 48px; }
+.footer-grid { display: grid; grid-template-columns: minmax(12rem, 2fr) repeat(3, minmax(0, 1fr)); gap: 40px; padding: 68px 0 48px; }
 .footer-brand p { margin: 1rem 0 0; color: var(--color-text-muted); font-size: .85rem; max-width: 16rem; }
 .footer-column h3 { margin: 0 0 16px; color: var(--color-text-secondary); font: 650 .875rem/20px var(--font-body); letter-spacing: .01em; }
 .footer-column ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
@@ -806,6 +806,9 @@
 .buy-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; }
 .buy-price strong { font: 700 2rem/1 var(--font-body); font-variant-numeric: tabular-nums; }
 .buy-price span { color: var(--color-text-muted); font-size: .85rem; }
+/* Early Bird: etiqueta y precio regular tachado junto al anticipado. */
+.buy-price .buy-badge { display: inline-block; margin-right: 6px; padding: 2px 8px; border-radius: 999px; background: #D9EE92; color: #005044; font-size: .72rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.buy-price .buy-regular { margin-right: 4px; color: var(--color-text-muted); font-size: 1rem; }
 .buy-card .btn { width: 100%; min-height: 48px; }
 .buy-card[data-for-sale="false"] #add-course { display: none; }
 .buy-card .form-message:empty { display: none; }
@@ -1033,3 +1036,15 @@ li[data-done="true"] .check-mark { border-color: var(--forest-green); background
 .auth-demo-note { margin: 0; font-size: .86rem; }
 .auth-demo-staff .btn { justify-content: space-between; width: 100%; }
 .auth-demo-mail { font-weight: 500; opacity: .8; }
+
+/* Curso Próximamente: todavía no hay ficha. Solo título, descripción, portada y «Avísame»
+   (course.js pone data-sale-state). Temario, clases, docentes, opiniones y compra quedan fuera. */
+#course-content[data-sale-state="soon"] :is(#course-stats, #course-audience, .course-actions, .hero-points, #course-progress-card,
+    #preview-play, #preview-caption, #add-course, .buy-includes-title, #buy-includes, .buy-trust, .course-tabs,
+    #aprendizaje, #para-quien, #temario, #lecciones, #docentes, #opiniones, #preguntas-curso) { display: none !important; }
+#course-content[data-sale-state="soon"] .buy-price { flex-direction: column; align-items: flex-start; }
+/* Tarjetas de cursos Próximamente: no son enlace; el botón «Avísame» va al pie. */
+.course-card-ui.is-soon .course-card-body { display: grid; gap: 12px; align-content: start; }
+.course-card-ui.is-soon .course-card-body .btn, .course-row.is-soon .btn { justify-self: start; white-space: normal; }
+.course-row.is-soon > div { display: grid; gap: 8px; align-content: start; justify-items: start; }
+.course-card-ui.is-soon:hover { transform: none; box-shadow: none; }

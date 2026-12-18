@@ -26,6 +26,22 @@ export function feedbackRequest(body, user) {
     };
 }
 
+// «Avísame» de un curso Próximamente. No pide cuenta; con sesión, los datos que falten salen de ella.
+// El permiso para contactar es obligatorio.
+export function leadRequest(body, user) {
+    if (!bool(body.consent)) throw badRequest('Marca la casilla para que podamos avisarte.', { field: 'consent' });
+    const name = text(body.name || user?.full_name || '', { field: 'name', max: 100 });
+    if (name.length < 2) throw badRequest('Escribe tu nombre.', { field: 'name' });
+    const phone = text(body.phone, { field: 'phone', max: 40 });
+    if (phone && !/^\+?[0-9 ()-]{7,40}$/.test(phone)) throw badRequest('El teléfono solo puede tener números, espacios, guiones, paréntesis y «+».', { field: 'phone' });
+    return {
+        name,
+        email: email(body.email || user?.email),
+        phone,
+        language: oneOf(body.language, ['es', 'en'], { field: 'language', fallback: 'es' })
+    };
+}
+
 export const feedbackUpdateRequest = (body) => ({
     status: oneOf(body.status, FEEDBACK_STATUSES, { field: 'status' }),
     admin_note: optionalText(body.admin_note, { field: 'admin_note', max: 2000 })

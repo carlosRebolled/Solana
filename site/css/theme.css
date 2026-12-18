@@ -128,6 +128,8 @@
 
 /* Aviso de entorno (site/environment.js): «Versión de demostración» en GitHub Pages y «Entorno local»
    en tu computadora. En producción no se muestra. Va arriba de todo, en todas las páginas. */
+/* En el campus y el panel (barra lateral fija) el aviso se queda arriba; su alto va en --env-banner-h. */
+body:has(.campus-shell, .adm-shell) > .env-banner { position: sticky; top: 0; z-index: 20; }
 .env-banner { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 10px; padding: 7px 16px; font-size: .84rem; line-height: 1.4; text-align: center; }
 .env-banner strong { font-weight: 800; letter-spacing: .02em; }
 .env-banner.is-demo { background: #C9A47D; color: #1D2824; }
@@ -142,7 +144,7 @@
 .theme-toggle[aria-expanded="true"] { border-color: currentColor; background: color-mix(in srgb, currentColor 10%, transparent); }
 
 /* Menú para escoger el modo (theme.js): bajo el botón, con los tres modos y el actual marcado. */
-.theme-menu { position: fixed; z-index: 1000; display: grid; gap: 2px; min-width: 168px; padding: 6px; border: 1px solid color-mix(in srgb, #F3F5ED 22%, #26332F); border-radius: 14px; background: #26332F; color: #F3F5ED; box-shadow: 0 14px 36px rgb(0 0 0 / .4); }
+.theme-menu { position: fixed; z-index: 1000; display: grid; overflow-y: auto; gap: 2px; min-width: 168px; padding: 6px; border: 1px solid color-mix(in srgb, #F3F5ED 22%, #26332F); border-radius: 14px; background: #26332F; color: #F3F5ED; box-shadow: 0 14px 36px rgb(0 0 0 / .4); }
 .theme-menu[hidden] { display: none; }
 .theme-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: 600 .92rem system-ui, -apple-system, 'Segoe UI', sans-serif; text-align: left; cursor: pointer; }
 .theme-menu button:hover { background: color-mix(in srgb, #F3F5ED 10%, transparent); }
@@ -330,3 +332,19 @@ html:root[data-theme="brown"] .player-page {
 html:root[data-theme="brown"] .sales-video-caption { background: rgb(42 33 33 / .88); color: #F6EBDD; }
 html:root[data-theme="brown"] .sales-video::after { background: rgb(42 33 33 / .3); }
 html:root[data-theme="brown"] .sales-video:hover::after { background: rgb(42 33 33 / .18); }
+
+/* ── Misma línea visual en todas las páginas ──────────────────────────────────────────────────────
+   La portada marca el estilo: títulos en letra con serifa sin negrita y botones redondeados. */
+body.ui :is(h1, h2),
+body.ui :is(.course-card-body, .course-row, .path-course, .pricing-card) h3,
+.editorial-featured .editorial-card-copy h2, .blog-section-head h2, .blog-newsletter h2 {
+    font-family: var(--font-heading, Georgia, serif); font-weight: 400; letter-spacing: -.01em;
+}
+.button, .blog-topics button, .editorial-featured .editorial-read { border-radius: 999px; }
+.button { padding-inline: 1.15rem; }
+/* Video del curso: fondo negro detrás del video, nunca una franja clara a los lados. */
+.course-player-ui video, .focus-player video { background: #000; }
+/* Iniciales del docente: el color de texto que va sobre el color de acento. */
+body .teacher-avatar { color: var(--color-accent-ink); }
+/* Etiqueta pequeña sobre los títulos («Curso disponible»): mismo tamaño que en la portada. */
+body.ui p.eyebrow-tag { font-size: .8rem; font-weight: 700; }

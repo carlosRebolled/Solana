@@ -5,7 +5,7 @@
 // IMPORTANTE: en un sitio estático esto es un bloqueo de la interfaz. Los archivos .mp4 siguen
 // siendo públicos; para protegerlos de verdad hace falta un servidor que verifique el pago y
 // entregue enlaces firmados (por ejemplo, Cloudflare Stream o R2 con un Worker).
-import { demoAccount, findCourse, access, isForSale, backend, account } from './data.js';
+import { demoAccount, findCourse, access, isForSale, saleState, backend, account } from './data.js';
 import { getSession } from './ui.js';
 
 const ordersKey = 'solara-demo-orders';
@@ -33,7 +33,8 @@ export function ownedIds() {
 export const hasAccess = (courseId) => ownedIds().has(courseId);
 export const previewLessons = () => Math.max(0, Number(access.freePreviewLessons) || 0);
 // El servidor marca qué clases son de vista previa (`previews`); igual es él quien entrega o niega el video.
-export const isLessonUnlocked = (course, index) => hasAccess(course.id) || (course.sample && (course.previews ? Boolean(course.previews[index]) : index < previewLessons()));
+// Un Early Bird (preventa) no abre ninguna clase hasta el día del lanzamiento, aunque ya esté pagado.
+export const isLessonUnlocked = (course, index) => saleState(course) !== 'presale' && (hasAccess(course.id) || (course.sample && (course.previews ? Boolean(course.previews[index]) : index < previewLessons())));
 
 // Registra el pago (demostración) de varios cursos y los desbloquea. Devuelve los pedidos creados.
 export function recordPurchase(courseIds, { method = 'PayPal', discountRate = 0 } = {}) {

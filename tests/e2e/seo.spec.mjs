@@ -63,11 +63,14 @@ test('las páginas estáticas funcionan: el curso se reproduce y el carrito resp
 
 test('cambiar a inglés lleva a la página en inglés y vuelve', async ({ page }) => {
     await page.goto('/cursos/sendero.html');
-    await page.selectOption('#language', 'en');
+    await page.waitForLoadState('networkidle');
+    await page.locator('#settings-toggle').click();
+    await page.locator('#settings-panel [data-group="language"] [data-value="en"]').click();
     await expect(page).toHaveURL(/courses\/reading-the-landscape/);
     await expect(page.locator('#course-title')).toContainText('Reading the landscape');
     await expect(page.locator('.course-tabs a').first()).toHaveText('What you’ll learn');
-    await page.selectOption('#language', 'es');
+    await page.locator('#settings-toggle').click();
+    await page.locator('#settings-panel [data-group="language"] [data-value="es"]').click();
     await expect(page).toHaveURL(/cursos\/sendero/);
     await expect(page.locator('.course-tabs a').first()).toHaveText('Qué aprenderás');
 });

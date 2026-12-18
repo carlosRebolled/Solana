@@ -12,6 +12,31 @@ const englishOr = (value, fallback, max) => text(value, { field: 'title_en', max
 
 export const identifier = (body) => slug(body.id);
 
+// Día en formato año-mes-día (2026-01-30), o null si viene vacío.
+function day(value, field) {
+    if (value === undefined || value === null || value === '') return null;
+    const result = String(value).trim();
+    const date = new Date(`${result}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(result) || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== result) {
+        throw badRequest('Escribe la fecha como año-mes-día, por ejemplo 2027-01-30.', { field });
+    }
+    return result;
+}
+
+// Estado del formulario → columnas. «presale» (Early Bird) se guarda como coming_soon con precio
+// anticipado y fecha de lanzamiento (ver server/src/lib/courseSale.js). En Próximamente la fecha es
+// solo estimada y no hay precio anticipado; en los demás estados no hay ninguna de las dos.
+function saleRequest(body) {
+    const chosen = oneOf(body.status, [...COURSE_STATUSES, 'presale'], { field: 'status', fallback: 'draft' });
+    const presale = chosen === 'presale';
+    return {
+        status: presale ? 'coming_soon' : chosen,
+        presale,
+        early_price_cents: presale ? priceToCents(body.early_price, { field: 'early_price' }) : null,
+        launch_date: presale || chosen === 'coming_soon' ? day(body.launch_date, 'launch_date') : null
+    };
+}
+
 export async function courseRequest(db, body) {
     const title_es = text(body.title_es, { field: 'title_es', min: 3, max: 160, required: true });
     return {
@@ -22,7 +47,7 @@ export async function courseRequest(db, body) {
         audience_es: text(body.audience_es, { field: 'audience_es', max: 400 }),
         audience_en: text(body.audience_en, { field: 'audience_en', max: 400 }),
         topic: oneOf(body.topic, await School.topics(db), { field: 'topic' }),
-        status: oneOf(body.status, COURSE_STATUSES, { field: 'status', fallback: 'draft' }),
+        ...saleRequest(body),
         level: body.level ? oneOf(body.level, COURSE_LEVELS, { field: 'level' }) : null,
         price_cents: priceToCents(body.price),
         image: slug(body.image || 'forest', { field: 'image' }),
