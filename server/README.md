@@ -137,6 +137,14 @@ npm.cmd run server:dev
 
 `server:admin` te pide la contraseña en la terminal. Con el servidor iniciado, abre http://127.0.0.1:8787 para ver el sitio y http://127.0.0.1:8787/admin para el panel.
 
+**Pedidos simulados (solo local).** Para probar Pedidos, Personas, el Resumen y el Excel de ingresos con datos:
+
+```powershell
+npm.cmd run server:simulate
+```
+
+Crea 25 personas (`…@simulacion.test`, sin contraseña: no pueden entrar) y 60 pedidos `SIM-0001`… de los últimos 6 meses, con pagos, reembolsos, cupones, pendientes, fallidos y cancelados, y el acceso a los cursos de los pagados. Volver a correrlo reemplaza la simulación anterior. Para borrarla: `npm.cmd run server:simulate -- --clean`. El script se niega a usar `--remote`: nunca toca Cloudflare.
+
 `DEMO_PAYMENTS=true` muestra «Simular pago aprobado» en lugar de cobrar. Úsalo **solo** en tu computadora.
 
 Para probar el servidor:

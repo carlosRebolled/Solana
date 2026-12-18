@@ -333,3 +333,36 @@ test('ingresos para el Excel: solo pagados y reembolsados, por fecha de pago, y 
     assert.throws(() => incomeRequest(new URL('http://x/?from=2026-02-01&to=2026-01-01')), /desde/);
     assert.deepEqual(incomeRequest(new URL('http://x/')), { from: null, to: null, fromIso: null, beforeIso: null });
 });
+
+test('simulación de pedidos: carga en el esquema real, es repetible y se borra sin tocar lo demás', async () => {
+    const { simulationSql, SIMULATION_CLEANUP } = await import('../../scripts/simulate-orders.mjs');
+    const env = await shop();
+    const courses = [{ id: 'campo', title_es: 'Campo', price_cents: 3900 }, { id: 'aves', title_es: 'Aves', price_cents: 3900 }];
+    const now = new Date('2026-12-16T12:00:00.000Z');
+    const first = simulationSql(courses, { now });
+    assert.equal(first.sql, simulationSql(courses, { now }).sql, 'misma semilla, misma simulación');
+    env.DB.sqlite.exec(first.sql);
+    env.DB.sqlite.exec(first.sql); // volver a cargarla reemplaza la anterior, no la duplica
+    const count = async (sql) => (await one(env, sql)).n;
+    assert.equal(await count("SELECT COUNT(*) AS n FROM users WHERE id LIKE 'sim-%'"), 25);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM orders WHERE id LIKE 'SIM-%'"), first.orders);
+    assert.ok(first.orders >= 30, `pedidos: ${first.orders}`);
+    const statuses = (await env.DB.prepare("SELECT DISTINCT status FROM orders WHERE id LIKE 'SIM-%'").all()).results.map((row) => row.status).sort();
+    assert.deepEqual(statuses, ['cancelled', 'failed', 'paid', 'pending', 'refunded']);
+    // Montos coherentes, fechas en orden y acceso solo con pedido pagado.
+    assert.equal(await count("SELECT COUNT(*) AS n FROM orders o WHERE id LIKE 'SIM-%' AND (total_cents != subtotal_cents - discount_cents OR subtotal_cents != (SELECT SUM(price_cents) FROM order_items i WHERE i.order_id = o.id))"), 0);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM orders WHERE id LIKE 'SIM-%' AND (status IN ('paid','refunded')) != (paid_at IS NOT NULL)"), 0);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM orders WHERE id LIKE 'SIM-%' AND (paid_at < created_at OR refunded_at < paid_at OR refunded_at > '2026-12-16T12:00:00.000Z')"), 0);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM enrollments e JOIN orders o ON o.id = e.order_id WHERE o.status != 'paid'"), 0);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM enrollments WHERE order_id LIKE 'SIM-%'"), await count("SELECT COUNT(*) AS n FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.id LIKE 'SIM-%' AND o.status = 'paid'"));
+    // Nadie simulado puede iniciar sesión.
+    assert.equal(await verifyPassword('simulacion-sin-clave', (await one(env, "SELECT password_hash FROM users WHERE id = 'sim-u01'")).password_hash), false);
+    // Borrar deja intactas las cuentas y pedidos reales.
+    await env.DB.prepare("INSERT INTO orders (id, user_id, subtotal_cents, total_cents, provider, status) VALUES ('SOL-REAL', 'ana', 3900, 3900, 'paypal', 'paid')").run();
+    env.DB.sqlite.exec(SIMULATION_CLEANUP);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM users WHERE id LIKE 'sim-%'"), 0);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM orders WHERE id LIKE 'SIM-%'"), 0);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM orders WHERE id = 'SOL-REAL'"), 1);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM users WHERE id IN ('ana', 'admin')"), 2);
+    assert.throws(() => simulationSql([]), /cursos publicados/);
+});
