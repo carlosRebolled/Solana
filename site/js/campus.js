@@ -44,8 +44,8 @@ const actionLabel = (status) => (status === 'done' ? tr('Repasar', 'Review') : s
 // Catálogo y pagos dentro del campus (ya no se sale al sitio público).
 const catalogHref = (id) => (id ? `#catalogo/${encodeURIComponent(id)}` : '#catalogo');
 const cartKey = 'solara-demo-cart';
-const playerHref = (id, index) => `./clase.html?curso=${encodeURIComponent(id)}&clase=${Math.max(index, 0) + 1}`;
-const newTab = 'target="_blank" rel="noopener"';
+// Todas las clases se abren en el aula del campus (#curso/…), en la misma pestaña.
+const playerHref = (id, index) => `#curso/${encodeURIComponent(id)}/${Math.max(index, 0) + 1}`;
 const lessonHref = (id, index, time) => `#curso/${id}/${index + 1}${time ? `/${Math.floor(time)}` : ''}`;
 const typing = (target) => target.closest('input, textarea, select, [contenteditable="true"]');
 
@@ -173,12 +173,12 @@ function courseCard(item) {
         <div class="campus-card-media"><img src="./media/${item.course.image}.jpg" alt="" width="400" height="225" loading="lazy"><span class="campus-tag" data-status="${item.status}">${statusLabel(item.status)}</span></div>
         <div class="campus-card-body">
             <p class="campus-eyebrow">${esc(schoolName(item.course))}</p>
-            <h3><a href="${playerHref(item.id, item.next)}" ${newTab}>${esc(item.text.title)}<span class="sr-only"> (${tr('se abre en una pestaña nueva', 'opens in a new tab')})</span></a></h3>
+            <h3><a href="${playerHref(item.id, item.next)}">${esc(item.text.title)}</a></h3>
             <p class="campus-card-next">${item.status === 'done' ? tr('Completaste todas las clases.', 'You completed every lesson.') : `${item.status === 'new' ? tr('Primera clase:', 'First lesson:') : tr('Siguiente clase:', 'Next lesson:')} <strong>${tr('Clase', 'Lesson')} ${item.next + 1} · ${esc(nextTitle)}</strong>`}</p>
             <div class="campus-card-progress"><span>${tr('Progreso del curso', 'Course progress')} · ${tr(`${item.completed} de ${item.total} clases`, `${item.completed} of ${item.total} lessons`)}</span><strong>${item.percent}%</strong><span class="cpl-bar" aria-hidden="true"><span style="width:${item.percent}%"></span></span></div>
             <div class="campus-card-foot">
                 <p class="campus-card-meta">${icon('award')} ${tr('Certificado de finalización', 'Certificate of completion')} · ${levelText(item.course.level)}</p>
-                <a class="btn ${item.status === 'done' ? 'btn-outline' : 'btn-primary'} btn-small" href="${playerHref(item.id, item.next)}" ${newTab} tabindex="-1" aria-hidden="true">${item.status === 'done' ? tr('Repasar', 'Review') : item.status === 'new' ? tr('Empezar clase', 'Start lesson') : tr('Continuar clase', 'Continue lesson')} <span aria-hidden="true">▸</span></a>
+                <a class="btn ${item.status === 'done' ? 'btn-outline' : 'btn-primary'} btn-small" href="${playerHref(item.id, item.next)}" tabindex="-1" aria-hidden="true">${item.status === 'done' ? tr('Repasar', 'Review') : item.status === 'new' ? tr('Empezar clase', 'Start lesson') : tr('Continuar clase', 'Continue lesson')} <span aria-hidden="true">▸</span></a>
             </div>
         </div>
     </article>`;
@@ -295,7 +295,7 @@ function homeView(items) {
                     <p class="campus-resume-lesson"><span class="check-mark" aria-hidden="true">${resume.lesson + 1}</span>${tr('Clase', 'Lesson')} ${resume.lesson + 1}: ${esc(resume.item.text.lessons[resume.lesson][0])}</p>
                     ${readPosition(resume.item.id, resume.lesson) > 3 ? `<p class="muted campus-resume-at">${tr('Quedaste en el minuto', 'You stopped at')} ${clock(readPosition(resume.item.id, resume.lesson))}</p>` : ''}
                     <div class="campus-card-progress"><span>${resume.item.completed}/${resume.item.total} ${tr('clases', 'lessons')}</span><strong>${resume.item.percent}%</strong><span class="cpl-bar" aria-hidden="true"><span style="width:${resume.item.percent}%"></span></span></div>
-                    <a class="btn btn-primary" href="${playerHref(resume.item.id, resume.lesson)}" ${newTab}>${resume.item.status === 'new' ? tr('Empezar la clase', 'Start the lesson') : tr('Continuar la clase', 'Continue the lesson')} <span aria-hidden="true">▸</span><span class="sr-only"> (${tr('se abre en una pestaña nueva', 'opens in a new tab')})</span></a>
+                    <a class="btn btn-primary" href="${playerHref(resume.item.id, resume.lesson)}">${resume.item.status === 'new' ? tr('Empezar la clase', 'Start the lesson') : tr('Continuar la clase', 'Continue the lesson')} <span aria-hidden="true">▸</span></a>
                 </div>
             </article>` : !items.length ? `<div class="campus-empty is-row"><p>${tr('Todavía no tienes cursos. Elige uno en el catálogo para empezar.', 'You don’t have any courses yet. Pick one in the catalog to get started.')}</p><a class="btn btn-primary btn-small" href="#catalogo">${tr('Ver el catálogo', 'Browse the catalog')} ${icon('arrow')}</a></div>`
                 : `<div class="campus-empty is-row"><p>${tr('Completaste todas tus clases. Puedes descargar tus certificados.', 'You completed every lesson. You can get your certificates.')}</p><a class="btn btn-primary btn-small" href="#certificados">${tr('Ver certificados', 'View certificates')} ${icon('arrow')}</a></div>`}
@@ -708,8 +708,7 @@ function courseView(items, id, requested) {
                         <div><dt>${tr('Video total', 'Total video')}</dt><dd id="ws-total">—</dd></div>
                         <div><dt>${tr('Docente', 'Teacher')}</dt><dd>${esc(teacherName(item.id))}</dd></div>
                     </dl>
-                    <p class="aula-links"><a class="link-arrow" href="${catalogHref(item.id)}">${tr('Ver la ficha del curso', 'View the course details')}</a>
-                        <a class="link-arrow" id="ws-open-player" href="${playerHref(item.id, index)}" ${newTab}>${tr('Abrir en el reproductor aparte', 'Open in the separate player')} <span aria-hidden="true">↗</span></a></p>
+                    <p class="aula-links"><a class="link-arrow" href="${catalogHref(item.id)}">${tr('Ver la ficha del curso', 'View the course details')}</a></p>
                 </section>
             </section>
         </div>
@@ -750,7 +749,7 @@ function catalogCard(course, items) {
     const label = { owned: tr('Tu avance', 'Your progress'), open: tr('Matrícula', 'Enrollment'), soon: tr('Apertura', 'Opening') }[state];
     const value = owned ? `${owned.percent}%` : state === 'soon' ? (course.launchDate ? esc(new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' }).format(new Date(`${course.launchDate}T12:00`))) : tr('Por confirmar', 'To be confirmed')) : salePrice(course);
     const actions = owned
-        ? `<a class="btn btn-outline btn-small" href="${catalogHref(course.id)}">${tr('Ver temario', 'View syllabus')}</a><a class="btn btn-primary btn-small" href="${playerHref(course.id, owned.next)}" ${newTab}>${actionLabel(owned.status)}<span class="sr-only"> ${esc(text.title)} (${tr('se abre en una pestaña nueva', 'opens in a new tab')})</span></a>`
+        ? `<a class="btn btn-outline btn-small" href="${catalogHref(course.id)}">${tr('Ver temario', 'View syllabus')}</a><a class="btn btn-primary btn-small" href="${playerHref(course.id, owned.next)}">${actionLabel(owned.status)}<span class="sr-only"> ${esc(text.title)}</span></a>`
         : state === 'open'
             ? `<a class="btn btn-outline btn-small" href="${catalogHref(course.id)}">${tr('Ver temario', 'View syllabus')}</a><button class="btn btn-primary btn-small" type="button" data-enroll="${course.id}">${tr('Matricularme', 'Enroll')}<span class="sr-only"> · ${esc(text.title)}</span></button>`
             : notifyButton(course, 'btn btn-outline btn-small is-wide');
@@ -806,7 +805,7 @@ function courseDetailView(items, id) {
     const school = schoolOf(course);
     const inCart = readCart().includes(id);
     const action = owned
-        ? `<a class="btn btn-primary" href="${playerHref(id, owned.next)}" target="_blank" rel="noopener">▶ ${actionLabel(owned.status)} <span aria-hidden="true">↗</span></a><a class="btn btn-outline" href="${lessonHref(id, Math.max(owned.next, 0))}">${tr('Ver en el campus', 'View in the campus')}</a>`
+        ? `<a class="btn btn-primary" href="${playerHref(id, owned.next)}">▶ ${actionLabel(owned.status)}</a>`
         : isForSale(course)
             ? `<button class="btn btn-primary" type="button" data-enroll="${id}">${inCart ? tr('Completar la matrícula', 'Complete enrollment') : tr('Matricularme', 'Enroll')} · ${price(course.price)}</button>${saveButton(id)}`
             : `${notifyButton(course, 'btn btn-primary')}${saveButton(id)}`;

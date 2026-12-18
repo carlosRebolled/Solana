@@ -375,8 +375,8 @@ test('campus: al iniciar sesión se abre el campus con su propia navegación y e
     await expect(page.locator('header.top')).toHaveCount(0);
     await expect(page.locator('#campus-nav a[data-view="inicio"]')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('.campus-stats dd').first()).toHaveText('1/2');
-    await expect(page.locator('.campus-resume a.btn-primary')).toHaveAttribute('href', './clase.html?curso=campo&clase=2');
-    await expect(page.locator('.campus-resume a.btn-primary')).toHaveAttribute('target', '_blank');
+    await expect(page.locator('.campus-resume a.btn-primary')).toHaveAttribute('href', '#curso/campo/2');
+    await expect(page.locator('.campus-resume a.btn-primary')).not.toHaveAttribute('target', /./);
     await expect(page.locator('#stat-watched')).toHaveText(/^\d+:\d{2}$/);
 
     // Espacio de clase dentro del campus: reproductor, completar, siguiente y temario lateral.
@@ -667,70 +667,28 @@ test('pie: mismo pie en todas las páginas, con Programas, Público y «Configur
     await page.locator('#site-footer [data-open-settings]').click();
     await expect(page.getByRole('dialog', { name: 'Configuración' })).toBeVisible();
 });
-test('clase: «Empezar» abre el reproductor en una pestaña nueva con controles, marcas, ajustes y fin de clase', async ({ page, context }) => {
+test('clase: «Empezar» abre el aula del campus y los enlaces viejos del reproductor también llevan ahí', async ({ page }) => {
     await page.goto('/login.html');
     await demoLogin(page);
     await expect(page).toHaveURL(/campus.html/);
+    // Desde la tarjeta del curso: misma pestaña, aula nueva.
     await page.goto('/campus.html#cursos');
     const card = page.locator('#campus-course-grid .campus-card[data-title="Fundamentos de trabajo de campo"]');
-    const [tab] = await Promise.all([context.waitForEvent('page'), card.locator('h3 a').click()]);
-    await tab.waitForLoadState();
-    await expect(tab).toHaveURL(/clase\.html\?curso=campo&clase=1$/);
-    await expect(tab.locator('#lesson-title')).toHaveText('Antes de salir');
-    await expect(tab.locator('#video')).toHaveAttribute('src', './media/campo-1.mp4');
-    await expect(tab.locator('#outline a')).toHaveCount(2);
-    await expect(tab.locator('#outline a[aria-current="step"]')).toContainText('Antes de salir');
-    await tab.locator('#video').evaluate((video) => new Promise((resolve) => (video.readyState ? resolve() : video.addEventListener('loadedmetadata', resolve, { once: true }))));
-    await expect(tab.locator('#time-total')).toHaveText(/^\d+:\d{2}$/);
-    // Controles: silenciar, ajustes de velocidad y modo cine.
-    await tab.locator('#btn-mute').click();
-    expect(await tab.locator('#video').evaluate((video) => video.muted)).toBe(true);
-    await tab.locator('#btn-settings').click();
-    await expect(tab.locator('#settings')).toBeVisible();
-    await tab.locator('#settings [data-speed="1.5"]').click();
-    expect(await tab.locator('#video').evaluate((video) => video.playbackRate)).toBe(1.5);
-    await tab.keyboard.press('Escape');
-    await expect(tab.locator('#settings')).toBeHidden();
-    await tab.locator('#btn-theater').click();
-    await expect(tab.locator('body')).toHaveClass(/is-theater/);
-    await tab.locator('#btn-theater').click();
-    // Marca con tiempo (tecla B) y su punto en la barra.
-    await tab.locator('#video-stage').focus();
-    await tab.keyboard.press('b');
-    await expect(tab.locator('#mark-text')).toBeFocused();
-    await tab.locator('#mark-text').fill('Comparar el suelo con el dosel');
-    await tab.keyboard.press('Enter');
-    await expect(tab.locator('#mark-list li')).toHaveCount(1);
-    await expect(tab.locator('#notes-count')).toHaveText('1');
-    await expect(tab.locator('#mark-dots span')).toHaveCount(1);
-    // Al terminar el video: clase completada y la siguiente lista (con cuenta regresiva que se puede cancelar).
-    await tab.locator('#video').evaluate((video) => { video.currentTime = Math.max(video.duration - 0.2, 0); return video.play(); });
-    await expect(tab.locator('#ended')).toBeVisible({ timeout: 10000 });
-    await expect(tab.locator('#ended')).toContainText('Clase completada');
-    await expect(tab.locator('#ended a.pl-action')).toHaveAttribute('href', './clase.html?curso=campo&clase=2');
-    await tab.locator('#ended [data-cancel]').click();
-    await expect(tab.locator('#lesson-complete')).toHaveAttribute('aria-pressed', 'true');
-    await expect(tab.locator('#outline a[data-done="true"]')).toHaveCount(1);
-    // Al volver, «Reanudar» ofrece seguir desde el minuto guardado en otra clase.
-    await tab.goto('/clase.html?curso=campo&clase=2');
-    await tab.locator('#video').evaluate((video) => new Promise((resolve) => (video.readyState ? resolve() : video.addEventListener('loadedmetadata', resolve, { once: true }))));
-    await tab.locator('#video').evaluate((video) => { video.muted = true; video.currentTime = 5; return video.play().then(() => video.pause()); });
-    await tab.reload();
-    await expect(tab.locator('.pl-resume')).toContainText('Reanudar');
-    await tab.goto('/clase.html?curso=sendero&clase=1');
-    await expect(tab.locator('#center')).toContainText('Esta clase está bloqueada');
-    await expect(tab.locator('#video')).not.toHaveAttribute('src', /mp4/);
-});
-
-test('clase: en móvil el reproductor no desborda y los controles principales se ven', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 800 });
-    await page.goto('/login.html');
-    await demoLogin(page);
-    await expect(page).toHaveURL(/campus.html/);
-    await page.goto('/clase.html?curso=campo&clase=1');
-    await expect(page.locator('#btn-play')).toBeVisible();
-    await expect(page.locator('#btn-full')).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await expect(card.locator('h3 a')).not.toHaveAttribute('target', /./);
+    await card.locator('h3 a').click();
+    await expect(page).toHaveURL(/campus\.html#curso\/campo\/1$/);
+    await expect(page.locator('.aula-bar')).toBeVisible();
+    await expect(page.locator('#ws-player')).toHaveAttribute('src', './media/campo-1.mp4');
+    // Un enlace viejo a clase.html de un curso propio abre el aula (con el minuto, si lo trae).
+    await page.goto('/clase.html?curso=campo&clase=2');
+    await expect(page).toHaveURL(/campus\.html#curso\/campo\/2$/);
+    await expect(page.locator('#view-title')).toHaveText('Tu cuaderno de campo');
+    await page.goto('/clase.html?curso=campo&clase=1&t=5');
+    await expect(page).toHaveURL(/campus\.html#curso\/campo\/1\/5$/);
+    // Un curso que no es tuyo sigue mostrando la clase bloqueada.
+    await page.goto('/clase.html?curso=sendero&clase=1');
+    await expect(page.locator('#center')).toContainText('Esta clase está bloqueada');
+    await expect(page.locator('#video')).not.toHaveAttribute('src', /mp4/);
 });
 
 test('campus: catálogo y pagos dentro del campus, sin enlaces que regresen al sitio público', async ({ page, context }) => {
@@ -756,9 +714,9 @@ test('campus: catálogo y pagos dentro del campus, sin enlaces que regresen al s
     await expect(page).toHaveURL(/#catalogo\/sendero$/);
     await expect(page.locator('.cat-syllabus li')).toHaveCount(2);
     await expect(page.locator('.cat-actions')).toContainText('39');
-    // Un curso propio lleva al reproductor en otra pestaña.
+    // Un curso propio lleva al aula de clase, en la misma pestaña.
     await page.goto('/campus.html#catalogo/campo');
-    await expect(page.locator('.cat-actions a[target="_blank"]')).toHaveAttribute('href', './clase.html?curso=campo&clase=1');
+    await expect(page.locator('.cat-actions a.btn-primary')).toHaveAttribute('href', '#curso/campo/1');
     // Pagos y facturación con recibo.
     await page.locator('#campus-nav a[data-view="pagos"]').click();
     await expect(page.locator('#view-title')).toHaveText('Pagos y facturación');
@@ -814,10 +772,10 @@ test('acceso por pago: las clases están bloqueadas hasta pagar y se desbloquean
     expect(orders).toEqual([expect.objectContaining({ course: 'sendero', amount: 39, status: 'paid' })]);
     // Ya desbloqueado: la clase 2 se reproduce y el curso aparece en el campus y en los pagos.
     await page.locator('#demo-approval a', { hasText: 'Empezar a ver' }).click();
-    await expect(page).toHaveURL(/clase\.html\?curso=sendero&clase=1/);
+    await expect(page).toHaveURL(/campus\.html#curso\/sendero\/1$/);
     await page.goto('/clase.html?curso=sendero&clase=2');
-    await expect(page.locator('#video')).toHaveAttribute('src', './media/sendero-2.mp4');
-    await expect(page.locator('#outline a[data-locked="true"]')).toHaveCount(0);
+    await expect(page).toHaveURL(/campus\.html#curso\/sendero\/2$/);
+    await expect(page.locator('#ws-player')).toHaveAttribute('src', './media/sendero-2.mp4');
     await page.goto('/campus.html#cursos');
     await expect(page.locator('#campus-course-grid .campus-card')).toHaveCount(2);
     await page.goto('/campus.html#pagos');
@@ -960,7 +918,7 @@ test('modos oscuro, negro, café y claro: se eligen en «Configuración», se re
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     expect(await background()).not.toBe(dark);
     // Se recuerda en las demás páginas (el campus, la clase y el panel usan su propio botón).
-    for (const route of ['/', '/login.html', '/campus.html', '/clase.html?curso=campo&clase=1', '/admin.html']) {
+    for (const route of ['/', '/login.html', '/campus.html', '/clase.html?curso=sendero&clase=1', '/admin.html']) {
         await page.goto(route);
         await expect(page.locator('html'), route).toHaveAttribute('data-theme', 'light');
         if (route !== '/admin.html') await expect(page.locator('#settings-toggle, #theme-toggle').first(), route).toBeVisible();
@@ -1136,7 +1094,7 @@ test('modos negro y café: ninguna página deja restos del verde del modo oscuro
     for (const theme of ['Negro', 'Café']) {
         await page.goto('/');
         await setTheme(page, theme);
-        for (const route of ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/pago.html', '/login.html', '/clase.html?curso=campo&clase=1']) {
+        for (const route of ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/pago.html', '/login.html', '/clase.html?curso=sendero&clase=1']) {
             await page.goto(route);
             expect(await greenish(), `${theme} ${route}`).toEqual([]);
         }
