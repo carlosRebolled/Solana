@@ -149,7 +149,7 @@ document.addEventListener('click', (event) => {
     const box = $('demo-approval');
     box.innerHTML = `<p class="demo-approved">✓ ${tr('Pago aprobado (demostración). Se desbloquearon:', 'Payment approved (demo). Unlocked:')}</p>
         <ul>${created.map((order) => { const course = courses.find((entry) => entry.id === order.course); return `<li><strong>${esc(courseText(course).title)}</strong> · ${order.order}</li>`; }).join('')}</ul>
-        <div class="demo-actions">${created[0] ? `<a class="btn btn-primary btn-small" href="./clase.html?curso=${encodeURIComponent(created[0].course)}&clase=1">${tr('Empezar a ver', 'Start watching')}</a>` : ''}
+        <div class="demo-actions">${created[0] ? `<a class="btn btn-primary btn-small" href="./campus.html#curso/${encodeURIComponent(created[0].course)}/1">${tr('Empezar a ver', 'Start watching')}</a>` : ''}
         <a class="btn btn-outline btn-small" href="./campus.html#cursos">${tr('Ir a mis cursos', 'Go to my courses')}</a>
         <a class="btn btn-outline btn-small" href="./campus.html#pagos">${tr('Ver mi recibo', 'View my receipt')}</a></div>`;
     box.querySelector('a')?.focus();
@@ -350,7 +350,7 @@ async function finish(order) {
     box.hidden = false;
     box.innerHTML = `<p class="demo-approved">✓ ${tr(`Pago confirmado. Pedido ${order.order}. Se desbloquearon:`, `Payment confirmed. Order ${order.order}. Unlocked:`)}</p>
         <ul>${list.map((course) => `<li><strong>${esc(courseText(course).title)}</strong></li>`).join('')}</ul>
-        <div class="demo-actions">${list[0] ? `<a class="btn btn-primary btn-small" href="./clase.html?curso=${encodeURIComponent(list[0].id)}&clase=1">${tr('Empezar a ver', 'Start watching')}</a>` : ''}
+        <div class="demo-actions">${list[0] ? `<a class="btn btn-primary btn-small" href="./campus.html#curso/${encodeURIComponent(list[0].id)}/1">${tr('Empezar a ver', 'Start watching')}</a>` : ''}
         <a class="btn btn-outline btn-small" href="./campus.html#cursos">${tr('Ir a mis cursos', 'Go to my courses')}</a>
         <a class="btn btn-outline btn-small" href="./campus.html#pagos">${tr('Ver mi recibo', 'View my receipt')}</a></div>`;
     box.querySelector('a')?.focus();

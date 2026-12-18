@@ -47,6 +47,11 @@ const isDone = (position) => readProgress().has(`${courseId}:${position}`);
 const announce = (message) => { $('live').textContent = message; };
 
 if (!getSession()) location.replace(`./login.html?volver=${encodeURIComponent(`./clase.html${location.search}`)}`);
+// Si la clase es tuya, se ve en el aula del campus. Esta página queda para las clases bloqueadas y la vista previa.
+else if (course && owned && lessonOpen(index)) {
+    location.replace(`./campus.html#curso/${encodeURIComponent(courseId)}/${index + 1}${startAt ? `/${Math.floor(startAt)}` : ''}`);
+    await new Promise(() => {});
+}
 
 // ── Estructura de la página ────────────────────────────────────────────────────────────────
 function renderLocked() {
