@@ -20,6 +20,14 @@ const kinds = { curso: 'course', escuela: 'school', ruta: 'path' };
 export const localHref = (href) => href.replace(/^\.\/(curso|escuela|ruta)-([a-z0-9-]+)\.html/,(_, kind, id) => link(kinds[kind], id));
 export const $ = (id) => document.getElementById(id);
 export const params = new URLSearchParams(location.search);
+// Botones de una paginación: anterior, números y siguiente (la misma para cursos y artículos).
+// `tr` es la función de traducción de quien llama, para usar su idioma.
+export function pagerButtons(current, pages, tr) {
+    const pageLabel = (number) => tr(`Página ${number}`, `Page ${number}`);
+    return `<button class="page-step" type="button" data-page="${current - 1}" ${current === 1 ? 'disabled' : ''} aria-label="${tr('Página anterior', 'Previous page')}">←</button>
+        <ol>${Array.from({ length: pages }, (_, index) => `<li><button class="page-dot" type="button" data-page="${index + 1}" aria-label="${pageLabel(index + 1)}" ${index + 1 === current ? 'aria-current="page"' : ''}>${index + 1}</button></li>`).join('')}</ol>
+        <button class="page-step" type="button" data-page="${current + 1}" ${current === pages ? 'disabled' : ''} aria-label="${tr('Página siguiente', 'Next page')}">→</button>`;
+}
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const escapes = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };

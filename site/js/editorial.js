@@ -2,7 +2,7 @@
 // publicados desde el panel (/api/posts); sin servidor (demostración), los de ejemplo de posts.js.
 // Todo texto se escapa: los artículos los escriben personas desde el panel.
 import { pageHref, backend, findCourse, englishCourses } from './data.js';
-import { esc, salePrice } from './ui.js';
+import { esc, salePrice, pagerButtons, reducedMotion } from './ui.js';
 import { topics, staticPosts, parseBody, blockText } from './posts.js';
 
 // Formato común: { id, topic, image, course, date, es: [título, resumen, secciones], en: [...] }, donde
@@ -106,13 +106,35 @@ function filterPosts() {
         : tr('No hay artículos para estos filtros.', 'No articles match these filters.');
 }
 
+// La portada muestra los artículos de 3 en 3, con números para pasar de bloque.
+const postsPerPage = 3;
+let homePage = 1;
+function renderHomePosts() {
+    const pages = Math.max(1, Math.ceil(posts.length / postsPerPage));
+    homePage = Math.min(Math.max(homePage, 1), pages);
+    byId('home-posts').innerHTML = posts.slice((homePage - 1) * postsPerPage, homePage * postsPerPage).map((post) => card(post, 'home')).join('') || emptyBlog();
+    const pager = byId('home-post-pages');
+    if (!pager) return;
+    pager.hidden = pages <= 1;
+    pager.innerHTML = pages > 1 ? pagerButtons(homePage, pages, tr) : '';
+}
+byId('home-post-pages')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-page]');
+    if (!button || button.disabled) return;
+    homePage = Number(button.dataset.page);
+    renderHomePosts();
+    const section = byId('blog');
+    if (section && section.getBoundingClientRect().top < 0) section.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    byId('home-post-pages').querySelector('[aria-current="page"]')?.focus({ preventScroll: true });
+});
+
 export function renderEditorial(locale) {
     language = locale;
     const homepage = byId('home-posts');
     const featured = byId('blog-featured');
     const article = byId('blog-article');
 
-    if (homepage) homepage.innerHTML = posts.slice(0, 3).map((post) => card(post, 'home')).join('') || emptyBlog();
+    if (homepage) renderHomePosts();
     if (featured) {
         document.title = 'Blog | Solara Field School';
         featured.innerHTML = posts[0] ? card(posts[0], 'featured') : emptyBlog();

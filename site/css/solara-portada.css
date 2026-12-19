@@ -76,10 +76,10 @@ body.home-ui .home-blog-all:hover { color: var(--d-accent); }
 
 /* ── Preguntas frecuentes ── */
 /* Testimonios y preguntas van al centro y más angostos: a todo lo ancho las tarjetas se ven estiradas. */
-body.home-ui .home-faq-wrap { max-width: 960px; }
-body.home-ui .home-faq-head { margin-bottom: 32px; text-align: center; }
-body.home-ui .home-faq-head .d-eyebrow { margin-bottom: 8px; }
-html:root body.home-ui .home-faq-head .d-title { font-size: 2rem; }
+/* Las preguntas frecuentes van dentro de «Escríbenos», debajo de su texto (columna izquierda). */
+body.home-ui .home-write-faq { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--d-line); scroll-margin-top: 90px; }
+body.home-ui .home-write-faq .d-eyebrow { margin-bottom: 8px; }
+body.home-ui .home-write-faq-title { margin: 0 0 16px; color: var(--d-text); font: 400 1.5rem/1.25 var(--d-font-title); }
 body.home-ui .home-accordion { display: flex; flex-direction: column; gap: 12px; }
 body.home-ui .home-accordion details { padding: 20px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-card); }
 body.home-ui .home-accordion summary { display: flex; align-items: baseline; gap: 8px; color: var(--d-text); font: 500 0.9375rem/1.5 var(--d-font); cursor: pointer; list-style: none; }
@@ -205,3 +205,103 @@ body.home-ui .home-quote-btn.is-next:hover { border-color: var(--d-text); backgr
     body.home-ui .home-quote-count { display: none; }
 }
 body.home-ui .home-course[data-state="soon"] .home-course-price { font-size: 1rem; }
+
+/* ── Confianza: garantías, cómo funciona, campus, para quién y cierre ── */
+body.home-ui .home-icon { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Garantías del hero, justo debajo de los botones. */
+body.home-ui .home-assure { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: -4px 0 0; padding: 0; list-style: none; }
+body.home-ui .home-assure li { display: inline-flex; align-items: center; gap: 8px; color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
+body.home-ui .home-assure .home-icon { width: 16px; height: 16px; color: var(--d-accent); }
+
+/* Cómo funciona: cuatro pasos unidos por una línea. */
+body.home-ui .home-how-head { margin-bottom: 40px; }
+body.home-ui .home-steps { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
+body.home-ui .home-steps::before { content: ""; position: absolute; top: 24px; left: 48px; right: 48px; height: 1px; background: var(--d-line-strong); }
+body.home-ui .home-step { position: relative; display: flex; flex-direction: column; gap: 8px; }
+body.home-ui .home-step-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+body.home-ui .home-step-icon { display: inline-grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--d-line-strong); border-radius: 14px; background: var(--d-card); color: var(--d-accent); }
+body.home-ui .home-step-icon .home-icon { width: 22px; height: 22px; }
+body.home-ui .home-step-number { padding-left: 12px; background: var(--d-bg); color: var(--d-muted); font: 500 0.8125rem/1 var(--d-font); font-variant-numeric: tabular-nums; }
+html:root body.home-ui .home-step h3 { margin: 0; color: var(--d-text); font: 400 1.25rem/1.3 var(--d-font-title); }
+body.home-ui .home-step p { margin: 0; color: var(--d-muted); font: 400 0.875rem/1.6 var(--d-font); }
+
+/* Tu campus: texto con funciones a la izquierda, vista de ejemplo a la derecha. */
+body.home-ui .home-inside-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
+body.home-ui .home-features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; margin: 32px 0; padding: 0; list-style: none; }
+body.home-ui .home-features li { display: flex; gap: 12px; }
+body.home-ui .home-features .home-icon { margin-top: 2px; color: var(--d-accent); }
+body.home-ui .home-features strong { display: block; color: var(--d-text); font: 500 0.9375rem/1.4 var(--d-font); }
+body.home-ui .home-features span { display: block; margin-top: 4px; color: var(--d-muted); font: 400 0.8125rem/1.55 var(--d-font); }
+
+body.home-ui .home-preview { position: relative; margin: 0; padding: 0 0 56px; }
+body.home-ui .home-preview-window { overflow: hidden; border: 1px solid var(--d-line-strong); border-radius: 16px; background: var(--d-bg); box-shadow: 0 24px 48px -24px rgba(0, 0, 0, .5); }
+body.home-ui .home-preview-bar { display: flex; align-items: center; gap: 6px; padding: 12px 16px; border-bottom: 1px solid var(--d-line); background: var(--d-card); }
+body.home-ui .home-preview-bar > span { width: 8px; height: 8px; border-radius: 50%; background: var(--d-line-strong); }
+body.home-ui .home-preview-bar em { margin-left: 8px; color: var(--d-muted); font: 500 0.75rem/1 var(--d-font); font-style: normal; }
+body.home-ui .home-preview-body { display: grid; grid-template-columns: 160px 1fr; min-height: 300px; }
+body.home-ui .home-preview-nav { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 16px 12px; border-right: 1px solid var(--d-line); list-style: none; }
+body.home-ui .home-preview-nav li { padding: 8px 12px; border-radius: 8px; color: var(--d-muted); font: 400 0.8125rem/1.3 var(--d-font); }
+body.home-ui .home-preview-nav li.is-on { background: var(--d-card); color: var(--d-text); font-weight: 500; }
+body.home-ui .home-preview-main { display: flex; flex-direction: column; gap: 16px; padding: 24px; }
+body.home-ui .home-preview-kicker { margin: 0; color: var(--d-muted); font: 500 0.75rem/1.3 var(--d-font); }
+body.home-ui .home-preview-course { display: grid; grid-template-columns: 96px 1fr auto; gap: 16px; align-items: center; padding: 12px; border: 1px solid var(--d-line); border-radius: 12px; background: var(--d-card); }
+body.home-ui .home-preview-course img { width: 96px; height: 64px; border-radius: 8px; object-fit: cover; }
+body.home-ui .home-preview-course strong { display: block; color: var(--d-text); font: 400 1.0625rem/1.3 var(--d-font-title); }
+body.home-ui .home-preview-course small { display: block; margin: 2px 0 10px; color: var(--d-muted); font: 400 0.75rem/1.3 var(--d-font); }
+body.home-ui .home-preview-progress { display: block; height: 6px; overflow: hidden; border-radius: 3px; background: var(--d-line-strong); }
+body.home-ui .home-preview-progress > span { display: block; height: 100%; border-radius: 3px; background: var(--d-accent); }
+body.home-ui .home-preview-pct { color: var(--d-text); font: 500 0.875rem/1 var(--d-font); font-variant-numeric: tabular-nums; }
+body.home-ui .home-preview-note { max-width: 70%; padding: 12px 16px; border-left: 2px solid var(--d-accent); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--d-card) 70%, transparent); }
+body.home-ui .home-preview-note small { color: var(--d-muted); font: 500 0.6875rem/1.3 var(--d-font); }
+body.home-ui .home-preview-note p { margin: 4px 0 0; color: var(--d-text); font: 400 0.8125rem/1.5 var(--d-font); }
+
+/* Certificado de ejemplo: papel claro sobre la ventana, con los colores de la marca en cualquier modo. */
+body.home-ui .home-cert { position: absolute; right: -8px; bottom: 0; display: flex; flex-direction: column; gap: 4px; width: 264px; padding: 20px; border: 1px solid #D9EE92; border-radius: 12px; background: #F3F5ED; color: #26332F; box-shadow: 0 20px 40px -16px rgba(0, 0, 0, .55); transform: rotate(-2deg); }
+body.home-ui .home-cert-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(38, 51, 47, .18); }
+body.home-ui .home-cert-head img { width: 28px; height: 28px; padding: 3px; border-radius: 6px; background: #26332F; }
+body.home-ui .home-cert-head p { margin: 0; font: 400 1rem/1.2 var(--d-font-title); }
+body.home-ui .home-cert-head small { display: block; margin-top: 2px; color: #4A5A55; font: 500 0.6875rem/1.3 var(--d-font); }
+body.home-ui .home-cert > small { color: #4A5A55; font: 400 0.75rem/1.3 var(--d-font); }
+body.home-ui .home-cert > strong { font: 400 1.5rem/1.2 var(--d-font-title); }
+body.home-ui .home-cert > span { color: #26332F; font: 500 0.875rem/1.4 var(--d-font); }
+body.home-ui .home-preview-note-label { margin-top: 16px; max-width: calc(100% - 288px); color: var(--d-muted); font: 400 0.75rem/1.5 var(--d-font); }
+
+/* Para quién: tres tarjetas iguales. */
+body.home-ui .home-audience .home-head { margin-bottom: 32px; }
+body.home-ui .home-audience-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 0; padding: 0; list-style: none; }
+body.home-ui .home-audience-card { display: flex; flex-direction: column; gap: 8px; padding: 28px; border: 1px solid var(--d-line); border-radius: var(--d-radius); background: var(--d-card); }
+body.home-ui .home-audience-card .home-step-icon { margin-bottom: 12px; background: var(--d-bg); }
+html:root body.home-ui .home-audience-card h3 { margin: 0; color: var(--d-text); font: 400 1.25rem/1.3 var(--d-font-title); }
+body.home-ui .home-audience-card p { margin: 0; color: var(--d-muted); font: 400 0.875rem/1.6 var(--d-font); }
+
+/* Cierre: una tarjeta ancha con la invitación y dos botones. */
+body.home-ui .home-close { padding-block: 64px; }
+body.home-ui .home-close-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 48px; padding: 40px 48px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-hero) url("../media/contornos.svg") right center / 60% auto no-repeat; }
+body.home-ui .home-close-card > div:first-child { flex: 1 1 420px; }
+body.home-ui .home-close-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+body.home-ui .home-close-actions .d-btn { min-height: 46px; }
+
+@media (max-width: 1024px) {
+    body.home-ui .home-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 24px; }
+    body.home-ui .home-steps::before { display: none; }
+    body.home-ui .home-inside-grid { grid-template-columns: 1fr; gap: 40px; }
+    body.home-ui .home-audience-grid { grid-template-columns: 1fr; gap: 16px; }
+}
+@media (max-width: 640px) {
+    body.home-ui .home-steps, body.home-ui .home-features { grid-template-columns: 1fr; }
+    body.home-ui .home-preview { padding-bottom: 0; }
+    body.home-ui .home-preview-body { grid-template-columns: 1fr; min-height: 0; }
+    body.home-ui .home-preview-nav { display: none; }
+    body.home-ui .home-preview-main { padding: 16px; }
+    body.home-ui .home-preview-course { grid-template-columns: 64px 1fr auto; gap: 12px; }
+    body.home-ui .home-preview-course img { width: 64px; height: 48px; }
+    body.home-ui .home-preview-note { max-width: none; }
+    body.home-ui .home-cert { position: relative; right: auto; width: auto; margin: -24px 16px 0; transform: rotate(-1deg); }
+    body.home-ui .home-preview-note-label { max-width: none; }
+    body.home-ui .home-close-card { padding: 28px 24px; }
+    body.home-ui .home-audience-card { padding: 24px; }
+}
+/* Con el texto grande nada se sale a lo ancho. */
+body.home-ui .home-preview, body.home-ui .home-preview-course > div, body.home-ui .home-step, body.home-ui .home-features li > div { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) { body.home-ui .home-cert { transform: none; } }
