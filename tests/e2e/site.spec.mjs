@@ -1396,7 +1396,7 @@ test('accesibilidad: control deslizante del tamaño del texto (Normal es el mín
     expect(errors).toEqual([]);
 });
 
-test('accesibilidad: con el texto al máximo, el encabezado cabe (pasa a «Menú») y nada se sale de la pantalla', async ({ page }) => {
+test('accesibilidad: con el texto al máximo, el encabezado cabe (pasa a «Menú» si no cabe entero) y nada se sale de la pantalla', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('solara-a11y', JSON.stringify({ scale: 175 })));
     for (const width of [1366, 1024, 820, 390]) {
         await page.setViewportSize({ width, height: 800 });
@@ -1404,6 +1404,13 @@ test('accesibilidad: con el texto al máximo, el encabezado cabe (pasa a «Menú
             await page.goto(route);
             await page.waitForLoadState('networkidle');
             expect(await page.evaluate(() => document.documentElement.scrollWidth), `${route} a ${width} px`).toBeLessThanOrEqual(width);
+            if (width > 1024 && !(await page.locator('#navigation-toggle').isVisible())) {
+                // Con la pantalla ancha el menú entero puede caber: entonces nada se encima.
+                const boxes = await page.locator('.d-nav > *:visible').evaluateAll((items) => items.map((item) => item.getBoundingClientRect()).map(({ left, right }) => ({ left, right })));
+                for (let i = 1; i < boxes.length; i++) expect(boxes[i].left, `${route} a ${width} px`).toBeGreaterThanOrEqual(boxes[i - 1].right);
+                expect(boxes.at(-1).right, `${route} a ${width} px`).toBeLessThanOrEqual(width);
+                continue;
+            }
             await expect(page.locator('#navigation-toggle'), `${route} a ${width} px`).toBeVisible();
         }
     }

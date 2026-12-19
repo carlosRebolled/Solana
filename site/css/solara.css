@@ -91,7 +91,8 @@ html:root :is(body.ui, body.editorial-page) :is(h1, h2) { font-family: var(--d-f
 html:root[data-a11y-readable] :is(body.ui, body.editorial-page) :is(h1, h2) { font-family: inherit; }
 
 /* Contenedor de 1200 px como en el diseño */
-.d-wrap { box-sizing: border-box; width: 100%; max-width: 1200px; margin-inline: auto; padding-inline: 32px; }
+/* El contenido usa casi todo el ancho de la pantalla (hasta 1600 px), con márgenes que crecen con ella. */
+.d-wrap { box-sizing: border-box; width: 100%; max-width: 1600px; margin-inline: auto; padding-inline: clamp(32px, 4vw, 72px); }
 @media (max-width: 640px) { .d-wrap { padding-inline: 20px; } }
 
 /* ── Encabezado ── */
@@ -220,7 +221,7 @@ html:root .d-footer-links a:hover, .d-footer-settings:hover { color: var(--d-acc
 
 .d-eyebrow { margin: 0 0 12px; color: var(--d-accent); font: 500 0.75rem/1.4 var(--d-font); letter-spacing: .14em; text-transform: uppercase; }
 .d-title { margin: 0; color: var(--d-text); font: 400 clamp(2rem, 3.2vw, 2.4rem)/1.2 var(--d-font-title); letter-spacing: -.015em; }
-.d-lead { margin: 12px 0 0; max-width: 36rem; color: var(--d-muted); font: 400 0.9375rem/1.6 var(--d-font); }
+.d-lead { margin: 12px 0 0; max-width: none; color: var(--d-muted); font: 400 0.9375rem/1.6 var(--d-font); }
 
 .d-btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border: 1px solid transparent; border-radius: var(--d-radius-btn); font: 600 0.875rem/1.2 var(--d-font); text-decoration: none; cursor: pointer; white-space: nowrap; transition: background-color .2s, border-color .2s, color .2s; }
 .d-btn.is-primary { background: var(--d-accent); color: var(--d-accent-ink); }
