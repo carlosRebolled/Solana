@@ -91,7 +91,7 @@ test('las direcciones antiguas siguen funcionando y apuntan a la canónica está
 
 test('la portada conserva su título y los enlaces del catálogo van a páginas estáticas', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Solara Field School | Educación experiencial, naturaleza y liderazgo juvenil');
+    await expect(page).toHaveTitle('Solara Field School | Cursos de educación ambiental y al aire libre desde Costa Rica');
     await page.goto('/catalogo.html');
     await expect(page.locator('#catalog-results a').first()).toBeVisible();
     const hrefs = await page.$$eval('#catalog-results a[href*="cursos/"]', (links) => links.map((link) => link.getAttribute('href')));
@@ -102,7 +102,7 @@ test('la portada conserva su título y los enlaces del catálogo van a páginas 
 // El público es de Estados Unidos: el HTML de las páginas principales está en inglés y el sitio abre
 // en inglés si la persona no eligió idioma. El español queda en el selector «Configuración».
 test('el HTML de las páginas principales está en inglés, con el español guardado en data-es', () => {
-    const titles = { index: 'Solara Field School | Experiential education', catalogo: 'Outdoor Education Course Catalog', blog: 'Blog | Solara Field School' };
+    const titles = { index: 'Solara Field School | Outdoor and environmental education', catalogo: 'Outdoor Education Course Catalog', blog: 'Blog | Solara Field School' };
     for (const [name, title] of Object.entries(titles)) {
         const html = readFileSync(resolve('site', `${name}.html`), 'utf8');
         expect(html, name).toContain('<html lang="en">');
@@ -123,16 +123,16 @@ test.describe('sin idioma elegido', () => {
     test('la portada abre en inglés y se puede pasar a español', async ({ page }) => {
         await page.goto('/');
         await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-        await expect(page.locator('#hero-title')).toHaveText('Turn every field trip into university learning');
-        await expect(page).toHaveTitle('Solara Field School | Experiential education, nature and youth leadership');
+        await expect(page.locator('#hero-title')).toHaveText('Field skills for outdoor and environmental educators');
+        await expect(page).toHaveTitle('Solara Field School | Outdoor and environmental education courses from Costa Rica');
         await expect(page.locator('.d-settings-text')).toHaveText('Settings');
         await page.waitForLoadState('networkidle');
         await page.locator('#settings-toggle').click();
         await page.locator('#settings-panel [data-group="language"] [data-value="es"]').click();
-        await expect(page.locator('#hero-title')).toHaveText('Convierte cada salida de campo en aprendizaje universitario');
-        await expect(page).toHaveTitle('Solara Field School | Educación experiencial, naturaleza y liderazgo juvenil');
+        await expect(page.locator('#hero-title')).toHaveText('Habilidades de campo para educadores ambientales y al aire libre');
+        await expect(page).toHaveTitle('Solara Field School | Cursos de educación ambiental y al aire libre desde Costa Rica');
         await page.reload();
-        await expect(page.locator('#hero-title')).toHaveText('Convierte cada salida de campo en aprendizaje universitario');
+        await expect(page.locator('#hero-title')).toHaveText('Habilidades de campo para educadores ambientales y al aire libre');
     });
 
     test('el catálogo enlaza las páginas de cursos en inglés', async ({ page }) => {

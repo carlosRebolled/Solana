@@ -1,5 +1,5 @@
 // Portada: datos reales del hero (clases y minutos de video de la ruta «Primeros pasos en el
-// campo»), preguntas frecuentes, «Convenios universitarios» (próximamente) y el formulario
+// campo»), preguntas frecuentes, «Para organizaciones» (próximamente) y el formulario
 // «Escríbenos». Las tarjetas de cursos y su filtro por nivel los dibuja app.js; los artículos del
 // blog, editorial.js. Cada curso se paga por separado: no hay membresías ni «acceso anual».
 import { findPath, findCourse, salesPage, testimonials } from './data.js';
@@ -33,10 +33,10 @@ faq.addEventListener('toggle', (event) => {
     for (const other of faq.querySelectorAll('details[open]')) if (other !== event.target) other.open = false;
 }, true);
 
-// «Convenios universitarios»: función que todavía no existe. Al tocarla solo se avisa.
+// «Para organizaciones»: la línea institucional todavía no existe. Al tocarla solo se avisa.
 const soonNote = $('agreements-note');
 $('agreements-soon').addEventListener('click', () => {
-    soonNote.textContent = tr('Los convenios universitarios llegan pronto. Mientras tanto, escríbenos más abajo y te contamos.', 'University agreements are coming soon. Meanwhile, write to us below and we will tell you more.');
+    soonNote.textContent = tr('La capacitación de equipos y el diseño de programas para organizaciones llegan pronto. Mientras tanto, escríbenos más abajo y te contamos.', 'Staff training and program design for organizations are coming soon. Meanwhile, write to us below and we will tell you more.');
 });
 
 // Cabecera: se marca al hacer scroll.
