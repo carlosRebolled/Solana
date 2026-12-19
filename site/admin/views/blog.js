@@ -23,7 +23,7 @@ export function blogPage({ posts, me }) {
         </tbody></table></div></section>`;
 }
 
-const bodyHelp = 'Separa los párrafos con una línea en blanco. Empieza la línea con «## » para un subtítulo, con «- » para una lista, con «1. » para pasos numerados o con «> » para un consejo destacado. Con 3 subtítulos o más, el artículo muestra un índice. No se admite HTML: se muestra tal cual.';
+const bodyHelp = 'Separa los párrafos con una línea en blanco. Empieza la línea con «## » para un subtítulo, con «- » para una lista, con «1. » para pasos numerados o con «> » para un consejo destacado. Para poner una imagen, usa «Insertar imagen». Con 3 subtítulos o más, el artículo muestra un índice. No se admite HTML: se muestra tal cual.';
 
 export const postForm = (post, { images, courses }) => `<form novalidate><h2>${post ? 'Editar artículo' : 'Nuevo artículo'}</h2><div class="adm-form">
     ${post ? '' : field('id', 'Identificador (dirección del artículo)', '', { required: true, attrs: `${slugAttrs} autofocus`, help: 'Minúsculas, números y guiones. Por ejemplo: como-preparar-una-salida. No se puede cambiar después.' })}
@@ -34,7 +34,33 @@ export const postForm = (post, { images, courses }) => `<form novalidate><h2>${p
     ${field('title_es', 'Título (español)', post?.title_es, { required: true, wide: true, attrs: 'maxlength="160"' })}
     ${field('excerpt_es', 'Resumen (español)', post?.excerpt_es, { type: 'textarea', wide: true, attrs: 'maxlength="400" rows="2"', help: 'Una o dos frases que se ven en la tarjeta del artículo.' })}
     ${field('body_es', 'Texto (español)', post?.body_es, { type: 'textarea', wide: true, attrs: 'maxlength="20000" rows="12"', help: bodyHelp })}
+    ${insertImage(images)}
     ${field('title_en', 'Título (inglés)', post?.title_en, { wide: true, attrs: 'maxlength="160"', help: 'Opcional. Si lo dejas vacío, en inglés se muestra el texto en español.' })}
     ${field('excerpt_en', 'Resumen (inglés)', post?.excerpt_en, { type: 'textarea', wide: true, attrs: 'maxlength="400" rows="2"' })}
     ${field('body_en', 'Texto (inglés)', post?.body_en, { type: 'textarea', wide: true, attrs: 'maxlength="20000" rows="8"' })}
     </div>${formFoot()}</form>`;
+
+// Herramienta «Insertar imagen»: sus campos no tienen name, así que no se guardan con el artículo; solo
+// escriben una línea «[imagen: nombre | pie]» en el texto (ver parseBody en site/js/posts.js).
+const insertImage = (images) => `<div class="adm-field wide adm-insert-image"><span id="insert-image-title">Insertar una imagen en el texto</span>
+    <div class="adm-insert-row" role="group" aria-labelledby="insert-image-title">
+        <select data-image-name aria-label="Imagen">${images.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('')}</select>
+        <input data-image-caption type="text" maxlength="200" placeholder="Pie de foto (opcional)" aria-label="Pie de foto (opcional)">
+        <button class="adm-btn ghost sm" type="button" data-insert-image>Insertar imagen</button>
+    </div>
+    <small>Se agrega como un párrafo aparte donde está el cursor, en el texto en español o en inglés (el último en que escribiste). Sube imágenes nuevas en «Imágenes y videos».</small></div>`;
+
+// Línea que representa una imagen en el texto. El pie no puede tener saltos de línea.
+export function imageLine(name, caption = '') {
+    const text = String(caption).replace(/\s+/g, ' ').trim();
+    return `[imagen: ${name}${text ? ` | ${text}` : ''}]`;
+}
+
+// Inserta `line` como un párrafo aparte (con líneas en blanco alrededor) en la posición `at` del texto.
+// Devuelve el texto nuevo y dónde queda el cursor.
+export function insertParagraph(text, at, line) {
+    const before = text.slice(0, at).replace(/[ \t]*\n*$/, '');
+    const after = text.slice(at).replace(/^[ \t]*\n*/, '');
+    const head = before ? `${before}\n\n` : '';
+    return { text: `${head}${line}${after ? `\n\n${after}` : '\n'}`, cursor: head.length + line.length };
+}

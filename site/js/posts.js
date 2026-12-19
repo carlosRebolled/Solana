@@ -7,7 +7,9 @@
 //   - «## » al inicio de una línea: subtítulo;
 //   - «- » al inicio de cada línea: lista con viñetas;
 //   - «1. », «2. »… al inicio de cada línea: pasos numerados;
-//   - «> » al inicio de la línea: nota destacada (un consejo o un aviso).
+//   - «> » al inicio de la línea: nota destacada (un consejo o un aviso);
+//   - «[imagen: nombre | pie de foto]» sola en su línea: una imagen de «Imágenes y videos» (el pie es
+//     opcional; también vale «[image: …]»).
 
 export const topics = {
     campo: ['Trabajo de campo', 'Fieldwork'],
@@ -51,6 +53,8 @@ Una forma práctica es dividir la página en dos columnas: a la izquierda, lo ob
 
 Un croquis rápido vale más que un párrafo largo. No busques que sea bonito: busca que sea útil. Marca el norte con una flecha, señala desde dónde observaste y anota medidas aproximadas. Si dibujas una hoja o una huella, escribe al lado su tamaño.
 
+[imagen: trail | Un sendero como este se puede resumir en un croquis de pocas líneas: el camino, el norte y dónde estabas.]
+
 ## Cierra cada página con una pregunta
 
 Antes de guardar el cuaderno, escribe una pregunta que podrías responder en la próxima visita. Por ejemplo: «¿Siguen los charcos en la parte baja si no llueve en tres días?». Esa pregunta convierte una salida suelta en una serie de observaciones que puedes comparar.
@@ -89,6 +93,8 @@ A practical approach is to split the page into two columns: on the left, what yo
 ## Sketch even if you can't draw
 
 A quick sketch is worth more than a long paragraph. Don't aim for pretty; aim for useful. Mark north with an arrow, show where you observed from and note rough measurements. If you draw a leaf or a track, write its size next to it.
+
+[image: trail | A trail like this one can be summed up in a sketch of a few lines: the path, north and where you stood.]
 
 ## End each page with a question
 
@@ -443,10 +449,13 @@ Make sure everyone is back and let the person who knew about your outing know. C
 const BULLET = /^[-•]\s+/;
 const NUMBER = /^\d{1,2}[.)]\s+/;
 const NOTE = /^>\s?/;
-const kindOf = (line) => (BULLET.test(line) ? 'ul' : NUMBER.test(line) ? 'ol' : NOTE.test(line) ? 'note' : 'p');
+// Una imagen: «[imagen: nombre]» o «[imagen: nombre | pie de foto]». El nombre es el de la imagen en el
+// panel (minúsculas, números y guiones), así que solo puede apuntar a ./media/<nombre>.jpg.
+const IMAGE = /^\[(?:imagen|image):\s*([a-z0-9]+(?:-[a-z0-9]+)*)\s*(?:\|\s*(.*?)\s*)?\]$/i;
+const kindOf = (line) => (IMAGE.test(line) ? 'image' : BULLET.test(line) ? 'ul' : NUMBER.test(line) ? 'ol' : NOTE.test(line) ? 'note' : 'p');
 
 // Texto del panel → secciones [subtítulo, bloques[]] del artículo. Un bloque es un párrafo (texto) o
-// { list: 'ul' | 'ol', items } o { note: texto }. Nunca devuelve HTML: quien lo muestra escapa el texto.
+// { list: 'ul' | 'ol', items }, { note: texto } o { image: nombre, caption }. Nunca devuelve HTML: quien lo muestra escapa el texto.
 export function parseBody(text) {
     const sections = [];
     let current = null;
@@ -464,7 +473,8 @@ export function parseBody(text) {
         let group = null;
         for (const line of lines) {
             const kind = kindOf(line);
-            if (group?.kind === kind) group.lines.push(line);
+            // Cada imagen es un bloque aparte, aunque haya dos seguidas.
+            if (group?.kind === kind && kind !== 'image') group.lines.push(line);
             else {
                 if (group) add(toBlock(group));
                 group = { kind, lines: [line] };
@@ -476,6 +486,10 @@ export function parseBody(text) {
 }
 
 function toBlock({ kind, lines }) {
+    if (kind === 'image') {
+        const [, name, caption] = lines[0].match(IMAGE);
+        return { image: name.toLowerCase(), caption: caption ?? '' };
+    }
     if (kind === 'ul') return { list: 'ul', items: lines.map((line) => line.replace(BULLET, '')) };
     if (kind === 'ol') return { list: 'ol', items: lines.map((line) => line.replace(NUMBER, '')) };
     if (kind === 'note') return { note: lines.map((line) => line.replace(NOTE, '')).join(' ') };
@@ -483,4 +497,4 @@ function toBlock({ kind, lines }) {
 }
 
 // Todo el texto de un bloque (para contar palabras y buscar).
-export const blockText = (block) => (typeof block === 'string' ? block : block.note ?? block.items.join(' '));
+export const blockText = (block) => (typeof block === 'string' ? block : block.note ?? (block.image !== undefined ? block.caption : block.items.join(' ')));

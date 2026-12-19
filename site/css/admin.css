@@ -105,6 +105,10 @@ body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Robot
 .adm input[aria-invalid="true"], .adm select[aria-invalid="true"], .adm textarea[aria-invalid="true"] { border-color: var(--color-error); }
 .adm-form { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .adm-form .wide { grid-column: 1 / -1; }
+/* Blog: insertar una imagen dentro del texto del artículo. */
+.adm-insert-image { padding: 12px; border: 1px dashed var(--color-border); border-radius: 8px; }
+.adm-insert-row { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(160px, 2fr) auto; gap: 8px; align-items: center; }
+@media (max-width: 640px) { .adm-insert-row { grid-template-columns: 1fr; } }
 .adm-check { display: flex; gap: 8px; align-items: center; }
 .adm-check input { width: 18px; height: 18px; accent-color: var(--color-accent); }
 .adm-form-foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 16px; }

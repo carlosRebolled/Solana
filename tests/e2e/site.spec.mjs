@@ -1119,6 +1119,13 @@ test('blog: artículo completo con fecha, índice, listas, consejo, curso relaci
     await expect(article.locator('.article-body section ul li')).toHaveCount(4);
     await expect(article.locator('.article-body section ol li')).toHaveCount(4);
     await expect(article.getByRole('note')).toContainText('Consejo:');
+    // Imagen dentro del texto, con su pie de foto.
+    const figure = article.locator('.article-body .article-figure');
+    await expect(figure).toHaveCount(1);
+    await expect(figure.locator('img')).toHaveAttribute('src', './media/trail.jpg');
+    await expect(figure.locator('figcaption')).toContainText('Un sendero como este');
+    await figure.scrollIntoViewIfNeeded();
+    expect(await figure.locator('img').evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
     // Curso relacionado y artículos parecidos (primero los del mismo tema).
     await expect(article.locator('.article-course h2')).toHaveText('Fundamentos de trabajo de campo');
     await expect(article.locator('.article-course a')).toHaveAttribute('href', /campo/);
@@ -1133,6 +1140,14 @@ test('blog: artículo completo con fecha, índice, listas, consejo, curso relaci
     await expect(page.getByRole('navigation', { name: 'In this article' })).toBeVisible();
     await expect(article.locator('.article-byline')).toContainText('December 15, 2026');
     expect(errors).toEqual([]);
+});
+
+test('blog: si una imagen del texto no existe, no queda un hueco roto', async ({ page }) => {
+    await page.route('**/media/trail.jpg', (route) => route.fulfill({ status: 404, body: '' }));
+    await page.goto('/articulo.html?post=cuaderno-de-campo');
+    await expect(page.locator('#blog-article h1')).toHaveText('Cómo empezar un cuaderno de campo');
+    await page.locator('#seccion-4').scrollIntoViewIfNeeded();
+    await expect(page.locator('.article-figure')).toHaveCount(0);
 });
 
 test('blog: seis artículos y el buscador encuentra palabras dentro del texto', async ({ page }) => {
