@@ -2,7 +2,7 @@ import { renderHelpChat } from './help-chat.js';
 import { renderEditorial } from './editorial.js';
 import { hasAccess } from './entitlements.js';
 import { courses, englishCourses, schools, coursesForSchool, findSchool, pageHref, isForSale, saleState } from './data.js';
-import { saleLabel, salePrice, notifyButton, esc, videoDuration, getSession, loginToEnrollNotice } from './ui.js';
+import { saleLabel, salePrice, notifyButton, esc, videoDuration, getSession, loginToEnrollNotice, pagerButtons } from './ui.js';
 
 // Enter verified figures only. Set period to { es: '…', en: '…' } for their reporting period.
 const metrics = { students: null, clients: null, graduates: null, hours: null, period: null };
@@ -122,7 +122,8 @@ function renderFeaturedCourse() {
 
 const reducedMotionPref = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Portada: 6 cursos por página con paginación numerada (en otras páginas se muestran todos).
-const coursesPerPage = 6;
+// La portada muestra los cursos de 3 en 3; las demás listas, de 6 en 6.
+const coursesPerPage = document.body.classList.contains('home-ui') ? 3 : 6;
 let catalogPage = 1;
 function renderCatalog(page = 1) {
     catalogPage = typeof page === 'number' ? page : 1;
@@ -153,10 +154,7 @@ function renderCatalog(page = 1) {
     fillCourseTimes($('course-list'));
     if (pager) {
         pager.hidden = pages <= 1;
-        const pageLabel = (number) => tr(`Página ${number}`, `Page ${number}`);
-        pager.innerHTML = `<button class="page-step" type="button" data-page="${catalogPage - 1}" ${catalogPage === 1 ? 'disabled' : ''} aria-label="${tr('Página anterior', 'Previous page')}">←</button>
-            <ol>${Array.from({ length: pages }, (_, index) => `<li><button class="page-dot" type="button" data-page="${index + 1}" aria-label="${pageLabel(index + 1)}" ${index + 1 === catalogPage ? 'aria-current="page"' : ''}>${index + 1}</button></li>`).join('')}</ol>
-            <button class="page-step" type="button" data-page="${catalogPage + 1}" ${catalogPage === pages ? 'disabled' : ''} aria-label="${tr('Página siguiente', 'Next page')}">→</button>`;
+        pager.innerHTML = pagerButtons(catalogPage, pages, tr);
     }
 }
 

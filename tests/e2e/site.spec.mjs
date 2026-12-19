@@ -110,8 +110,9 @@ test('portada: encabezado del sitio, cursos con filtro por nivel, blog, pregunta
     await expect(page.locator('#account-link')).toHaveText('Iniciar sesión');
     await expect(page.locator('#open-cart')).toBeVisible();
     await expect(page.locator('#settings-toggle')).toHaveText('Configuración');
-    // Orden: cursos, blog, preguntas y «Escríbenos».
-    const order = await page.evaluate(() => ['cursos', 'blog', 'preguntas', 'escribenos'].map((id) => document.getElementById(id).getBoundingClientRect().top));
+    // Orden: cursos, blog y «Escríbenos», con las preguntas dentro, debajo de su texto.
+    await expect(page.locator('#escribenos #preguntas #faq details')).toHaveCount(4);
+    const order = await page.evaluate(() => ['cursos', 'blog', 'escribenos', 'preguntas'].map((id) => document.getElementById(id).getBoundingClientRect().top));
     expect(order).toEqual([...order].sort((a, b) => a - b));
     await expect(page.locator('#catalog-title')).toHaveText('Módulos diseñados para cátedras y estudiantes');
     // Solo los tres cursos de ejemplo: caben en una página, sin números.
@@ -129,6 +130,17 @@ test('portada: encabezado del sitio, cursos con filtro por nivel, blog, pregunta
     await expect(page.locator('#course-list .card')).toHaveCount(3);
     // Blog: los 3 artículos más recientes.
     await expect(page.locator('#home-posts > *')).toHaveCount(3);
+    // De 3 en 3: con 6 artículos hay dos bloques y se pasa al segundo con los números.
+    const postPages = page.locator('#home-post-pages');
+    await expect(postPages).toBeVisible();
+    await expect(postPages.locator('.page-dot')).toHaveText(['1', '2']);
+    const firstTitle = await page.locator('#home-posts h3').first().textContent();
+    await postPages.getByRole('button', { name: 'Página 2' }).click();
+    await expect(postPages.locator('[aria-current="page"]')).toHaveText('2');
+    await expect(page.locator('#home-posts > *')).toHaveCount(3);
+    await expect(page.locator('#home-posts h3').first()).not.toHaveText(firstTitle);
+    await postPages.getByRole('button', { name: 'Página anterior' }).click();
+    await expect(page.locator('#home-posts h3').first()).toHaveText(firstTitle);
     await expect(page.locator('#home-feedback')).toBeVisible();
 });
 
@@ -642,7 +654,7 @@ test('ayuda: abre directo «Escríbenos» con pregunta, comentario, queja o ayud
     expect(saved.at(-1)).toMatchObject({ kind: 'queja', reference: 'DEMO-0001', email: 'persona@example.com', page: 'blog.html' });
 });
 
-test('portada: bloque «Escríbenos» debajo de las preguntas, también sin correo', async ({ page }) => {
+test('portada: bloque «Escríbenos» con las preguntas debajo de su texto, también sin correo', async ({ page }) => {
     await page.goto('/#escribenos');
     const form = page.locator('#home-feedback form');
     await form.locator('.feedback-kind', { hasText: 'comentario' }).click();
@@ -1501,4 +1513,24 @@ test('portada: testimonios de ejemplo, uno a la vez, con flechas', async ({ page
     await box.getByRole('button', { name: 'Testimonio anterior' }).click();
     await box.getByRole('button', { name: 'Testimonio anterior' }).click();
     await expect(box.locator('.home-quote-count')).toHaveText('04 / 04');
+});
+
+test('portada: garantías, cómo funciona, campus de ejemplo, para quién y cierre, en orden y en español', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/');
+    await expect(page.locator('.home-assure li')).toHaveText(['Pagas solo el curso que eliges', 'Pago con PayPal', 'Acceso en cuanto pagas']);
+    await expect(page.locator('.home-facts li').nth(1)).toContainText('Por curso');
+    await expect(page.locator('.home-step h3')).toHaveText(['Elige un curso', 'Paga solo ese curso', 'Aprende en tu campus', 'Recibe tu certificado']);
+    await expect(page.locator('#inside-title')).toHaveText('Todo tu curso en un solo lugar');
+    // La vista del campus avisa que es de ejemplo y que el certificado no es una acreditación oficial.
+    await expect(page.locator('#preview-note')).toContainText('datos de muestra');
+    await expect(page.locator('#preview-note')).toContainText('no una acreditación profesional oficial');
+    await expect(page.locator('.home-audience-card h3')).toHaveCount(3);
+    await expect(page.locator('#close-title')).toHaveText('Empieza con un curso');
+    const order = await page.evaluate(() => ['experiencias', 'como-funciona', 'cursos', 'campus-virtual', 'para-quien', 'blog', 'testimonios', 'close-title', 'escribenos']
+        .map((id) => document.getElementById(id).getBoundingClientRect().top + scrollY));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    await page.locator('.home-close-actions a', { hasText: 'Ver los cursos' }).click();
+    await expect(page).toHaveURL(/#cursos$/);
+    expect(errors).toEqual([]);
 });
