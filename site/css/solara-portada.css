@@ -270,8 +270,18 @@ body.home-ui .home-preview-note-label { margin-top: 16px; max-width: calc(100% -
 /* Para quién: tres tarjetas iguales. */
 body.home-ui .home-audience .home-head { margin-bottom: 32px; }
 body.home-ui .home-audience-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 0; padding: 0; list-style: none; }
-body.home-ui .home-audience-card { display: flex; flex-direction: column; gap: 8px; padding: 28px; border: 1px solid var(--d-line); border-radius: var(--d-radius); background: var(--d-card); }
-body.home-ui .home-audience-card .home-step-icon { margin-bottom: 12px; background: var(--d-bg); }
+body.home-ui .home-audience-card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--d-radius); background: var(--d-card); }
+/* Foto arriba, con el ícono montado sobre su borde inferior. */
+body.home-ui .home-audience-media { position: relative; margin: 12px 12px 0; }
+body.home-ui .home-audience-media img { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; border-radius: 12px; object-fit: cover; }
+body.home-ui .home-audience-media .home-step-icon { position: absolute; left: 16px; bottom: -24px; background: var(--d-card); }
+body.home-ui .home-audience-body { display: flex; flex: 1; flex-direction: column; gap: 8px; padding: 40px 24px 24px; }
+body.home-ui .home-audience-points { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 0; padding: 16px 0 0; border-top: 1px solid var(--d-line); list-style: none; }
+body.home-ui .home-audience-points li { display: flex; align-items: flex-start; gap: 8px; color: var(--d-text); font: 400 0.8125rem/1.5 var(--d-font); }
+body.home-ui .home-audience-points .home-icon { width: 16px; height: 16px; margin-top: 2px; color: var(--d-accent); }
+body.home-ui .home-audience-link { margin-top: auto; padding-top: 16px; color: var(--d-accent); font: 500 0.875rem/1.4 var(--d-font); text-decoration: none; }
+body.home-ui .home-audience-link::after { content: " →"; }
+body.home-ui .home-audience-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 html:root body.home-ui .home-audience-card h3 { margin: 0; color: var(--d-text); font: 400 1.25rem/1.3 var(--d-font-title); }
 body.home-ui .home-audience-card p { margin: 0; color: var(--d-muted); font: 400 0.875rem/1.6 var(--d-font); }
 
@@ -286,7 +296,7 @@ body.home-ui .home-close-actions .d-btn { min-height: 46px; }
     body.home-ui .home-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 24px; }
     body.home-ui .home-steps::before { display: none; }
     body.home-ui .home-inside-grid { grid-template-columns: 1fr; gap: 40px; }
-    body.home-ui .home-audience-grid { grid-template-columns: 1fr; gap: 16px; }
+    body.home-ui .home-audience-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 }
 @media (max-width: 640px) {
     body.home-ui .home-steps, body.home-ui .home-features { grid-template-columns: 1fr; }
@@ -300,8 +310,9 @@ body.home-ui .home-close-actions .d-btn { min-height: 46px; }
     body.home-ui .home-cert { position: relative; right: auto; width: auto; margin: -24px 16px 0; transform: rotate(-1deg); }
     body.home-ui .home-preview-note-label { max-width: none; }
     body.home-ui .home-close-card { padding: 28px 24px; }
-    body.home-ui .home-audience-card { padding: 24px; }
+    body.home-ui .home-audience-body { padding: 36px 20px 20px; }
 }
 /* Con el texto grande nada se sale a lo ancho. */
 body.home-ui .home-preview, body.home-ui .home-preview-course > div, body.home-ui .home-step, body.home-ui .home-features li > div { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 640px) { body.home-ui .home-cert { transform: none; } }
+@media (max-width: 640px) { body.home-ui .home-audience-grid { grid-template-columns: 1fr; } }

@@ -114,7 +114,7 @@ test('portada: encabezado del sitio, cursos con filtro por nivel, blog, pregunta
     await expect(page.locator('#escribenos #preguntas #faq details')).toHaveCount(4);
     const order = await page.evaluate(() => ['cursos', 'blog', 'escribenos', 'preguntas'].map((id) => document.getElementById(id).getBoundingClientRect().top));
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    await expect(page.locator('#catalog-title')).toHaveText('Módulos diseñados para cátedras y estudiantes');
+    await expect(page.locator('#catalog-title')).toHaveText('Cursos cortos para futuros educadores ambientales y al aire libre');
     // Solo los tres cursos de ejemplo: caben en una página, sin números.
     await expect(page.locator('#results')).toHaveText('3 cursos · 3 disponibles');
     await expect(page.locator('#course-list .card')).toHaveCount(3);
@@ -202,11 +202,11 @@ test('curso: sin temario, aula, docentes ni opiniones; «por cátedra» próxima
 test('idioma: el cambio a inglés traduce las partes generadas', async ({ page }) => {
     await page.goto('/');
     await setLanguage(page, 'en');
-    await expect(page.locator('#hero-title')).toHaveText('Turn every field trip into university learning');
+    await expect(page.locator('#hero-title')).toHaveText('Field skills for outdoor and environmental educators');
     await expect(page.locator('#site-footer .d-footer-links a').first()).toHaveText('Courses');
-    await expect(page.locator('#catalog-title')).toHaveText('Modules designed for courses and students');
+    await expect(page.locator('#catalog-title')).toHaveText('Short courses for future outdoor and environmental educators');
     await setLanguage(page, 'es');
-    await expect(page.locator('#catalog-title')).toHaveText('Módulos diseñados para cátedras y estudiantes');
+    await expect(page.locator('#catalog-title')).toHaveText('Cursos cortos para futuros educadores ambientales y al aire libre');
 });
 
 test('carrito: lleva a la página de pago con PayPal en vista previa, sin cobrar ni enviar datos', async ({ page }) => {
@@ -1056,11 +1056,11 @@ test('accesibilidad: desde «Configuración», ajustes que se aplican al instant
 test('portada: hero del diseño con datos reales, convenios «Próximamente» y preguntas de una en una', async ({ page }) => {
     const errors = trackErrors(page);
     await page.goto('/');
-    await expect(page.locator('h1')).toHaveText('Convierte cada salida de campo en aprendizaje universitario');
+    await expect(page.locator('h1')).toHaveText('Habilidades de campo para educadores ambientales y al aire libre');
     await expect(page.locator('#hero-cta')).toHaveAttribute('href', '#cursos');
     // Sin membresía ni promesas que no existen.
     await expect(page.locator('body')).not.toContainText(/Acceso anual|pago único|un solo pago|Clase 1 abierta/);
-    // Convenios universitarios: todavía no existe; se ve, pero avisa «Próximamente» y no lleva a ningún lado.
+    // «Para organizaciones»: todavía no existe; se ve, pero avisa «Próximamente» y no lleva a ningún lado.
     const agreements = page.locator('#agreements-soon');
     await expect(agreements).toHaveAttribute('aria-disabled', 'true');
     await expect(agreements).toContainText('Próximamente');
@@ -1490,14 +1490,14 @@ test('portada: tarjetas de curso con foto, estado, ficha y precio con flecha', a
 test('portada: oportunidades y experiencias, en los dos idiomas', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('#experiences-title')).toHaveText('Aprende habilidades reales con experiencias prácticas.');
-    await expect(page.locator('.home-xp-items strong')).toHaveText(['Prepárate para tu carrera.', 'Capacita a tu equipo.', 'Aprende jugando.']);
+    await expect(page.locator('.home-xp-items strong')).toHaveText(['Gana experiencia práctica.', 'Capacita a tu equipo.', 'Aprende haciendo.']);
     for (const image of await page.locator('.home-xp-items img').all()) {
         await image.scrollIntoViewIfNeeded();
         await expect.poll(() => image.evaluate((node) => node.complete && node.naturalWidth > 0)).toBe(true);
     }
     await setLanguage(page, 'en');
     await expect(page.locator('#experiences-title')).toHaveText('Learn real-world skills through hands-on experiences.');
-    await expect(page.locator('.home-xp-items strong').first()).toHaveText('Get career-ready.');
+    await expect(page.locator('.home-xp-items strong').first()).toHaveText('Gain practical experience.');
 });
 
 test('portada: testimonios de ejemplo, uno a la vez, con flechas', async ({ page }) => {
