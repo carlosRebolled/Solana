@@ -47,22 +47,29 @@ data.schools.forEach((school, position) => insert('schools', {
     image: school.image, color: school.color, shape: school.shape, position
 }));
 
+const cents = (price) => (price === null || price === undefined ? null : Math.round(price * 100));
 data.courses.forEach((course, index) => {
     const english = data.englishCourses[course.id] ?? [course.title, course.description, course.lessons];
+    // Los cursos de ejemplo traen su estado de venta en `sale` (el mismo de la demostración); se guarda tal
+    // cual, sin calcularlo con la fecha de hoy.
+    const sale = course.sale;
+    const example = Boolean(sale);
     insert('courses', {
         id: course.id, topic: course.topic,
-        status: course.sample ? 'published' : 'coming_soon',
+        status: sale?.status ?? (course.sample ? 'published' : 'coming_soon'),
         level: course.level ?? null,
-        price_cents: course.price === null || course.price === undefined ? null : Math.round(course.price * 100),
+        price_cents: cents(sale ? sale.price : course.price),
+        early_price_cents: cents(sale?.early_price),
+        launch_date: sale?.launch_date ?? null,
         image: course.image, title_es: course.title, title_en: english[0],
         description_es: course.description, description_en: english[1],
         audience_es: course.audience?.[0] ?? '', audience_en: course.audience?.[1] ?? '',
         wave: course.wave ?? null,
-        position: course.sample ? index : 100 + (course.number ?? index)
+        position: example ? index : 100 + (course.number ?? index)
     });
     course.lessons.forEach(([title, summary], lessonIndex) => {
         const file = `${course.id}-${lessonIndex + 1}.mp4`;
-        const hasVideo = course.sample && existsSync(join(root, 'site', 'media', file));
+        const hasVideo = example && existsSync(join(root, 'site', 'media', file));
         insert('lessons', {
             id: `${course.id}-${lessonIndex + 1}`, course_id: course.id, position: lessonIndex + 1,
             title_es: title, title_en: english[2]?.[lessonIndex]?.[0] ?? title,

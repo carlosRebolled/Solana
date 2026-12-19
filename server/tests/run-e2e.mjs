@@ -55,6 +55,9 @@ try {
     wrangler(['d1', 'migrations', 'apply', 'solara', '--local']);
     spawnSync(process.execPath, [join(server, 'scripts', 'seed.mjs'), '--demo'], { cwd: root, stdio: 'ignore' });
     wrangler(['d1', 'execute', 'solara', '--local', '--file', join(server, 'seed.sql')]);
+    // «Lectura del paisaje» está en Próximamente en los datos de ejemplo; las pruebas lo compran, así que
+    // aquí queda Disponible para no depender de la fecha.
+    wrangler(['d1', 'execute', 'solara', '--local', '--command', "UPDATE courses SET status = 'published' WHERE id = 'sendero'"]);
 
     console.log(`Iniciando el servidor de prueba en ${base}…`);
     // Correo simulado (Cloudflare local): aunque .dev.vars tenga la clave de Google, las pruebas
