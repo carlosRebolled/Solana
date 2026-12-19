@@ -331,6 +331,17 @@ export function getSession() {
         return null;
     }
 }
+// Aviso para matricularse sin sesión: hay que entrar (o crear la cuenta) primero. Después de entrar se
+// vuelve a la página de pago, con el curso ya en el carrito.
+export function loginToEnrollNotice() {
+    const href = `./login.html?volver=${encodeURIComponent('./pago.html')}`;
+    // En la demostración no se crean cuentas: solo se entra con la cuenta de demostración.
+    const detail = backend
+        ? tr('Si todavía no tienes cuenta, créala: es gratis. El curso queda guardado en tu carrito.', 'If you don’t have an account yet, create one: it’s free. The course stays in your cart.')
+        : tr('El curso queda guardado en tu carrito.', 'The course stays in your cart.');
+    return `<span class="enroll-login"><strong>${esc(tr('Para matricularte, primero inicia sesión.', 'To enroll, please sign in first.'))}</strong> ${esc(detail)}
+        <span class="enroll-login-actions"><a class="d-btn is-primary is-small" href="${href}">${esc(tr('Iniciar sesión', 'Sign in'))}</a>${backend ? `<a class="d-btn is-ghost is-small" href="${href}#crear">${esc(tr('Crear cuenta', 'Create account'))}</a>` : ''}</span></span>`;
+}
 export function startDemoSession() {
     if (backend) return;
     try { localStorage.setItem(sessionKey, JSON.stringify({ account: 'demo', since: new Date().toISOString() })); } catch { /* sin almacenamiento */ }
