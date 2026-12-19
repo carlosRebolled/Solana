@@ -2,9 +2,9 @@
 // campo»), preguntas frecuentes, «Convenios universitarios» (próximamente) y el formulario
 // «Escríbenos». Las tarjetas de cursos y su filtro por nivel los dibuja app.js; los artículos del
 // blog, editorial.js. Cada curso se paga por separado: no hay membresías ni «acceso anual».
-import { findPath, findCourse, salesPage } from './data.js';
+import { findPath, findCourse, salesPage, testimonials } from './data.js';
 import { feedbackForm } from './feedback.js';
-import { $, tr, lessonVideo, videoDuration, onLanguage } from './ui.js';
+import { $, tr, t, esc, lessonVideo, videoDuration, onLanguage } from './ui.js';
 
 const path = findPath(salesPage.path);
 const courses = path.courses.map(findCourse).filter(Boolean);
@@ -51,8 +51,48 @@ function translateAlt() {
     }
 }
 
+// «Oportunidades y experiencias»: títulos con palabras resaltadas (<em>) en el idioma elegido.
+function renderExperiences() {
+    $('experiences-motto').innerHTML = tr('Aprende.<br>Vive.<br>Crece.', 'Learn.<br>Experience.<br>Grow.');
+    $('experiences-title').innerHTML = tr('<em>Aprende</em> habilidades reales <em>con</em> experiencias <em>prácticas.</em>', '<em>Learn</em> real-world skills <em>through</em> hands-on <em>experiences.</em>');
+    $('experiences-heading').innerHTML = tr('Nuestras <em>oportunidades</em> <span>y <em>experiencias</em> educativas</span>', 'Our educational <em>opportunities</em> <span>and <em>experiences</em></span>');
+}
+
+// Testimonios: uno a la vez, con «anterior» y «siguiente». Son de ejemplo: la etiqueta lo dice.
+let testimonialIndex = 0;
+const initials = (text) => text.split(/\s+/).filter((word) => word.length > 2).slice(0, 2).map((word) => word[0].toUpperCase()).join('');
+function renderTestimonial() {
+    const box = $('testimonial');
+    if (!box || !testimonials.length) return;
+    const item = testimonials[testimonialIndex];
+    const total = String(testimonials.length).padStart(2, '0');
+    box.innerHTML = `
+        <div class="home-quote-side"><span class="home-quote-mark" aria-hidden="true">“</span><span class="home-quote-badge">${tr('Ejemplo', 'Example')}</span></div>
+        <figure class="home-quote-main">
+            <blockquote><p>${esc(t(item.quote))}</p></blockquote>
+            <div class="home-quotes-rule is-short" aria-hidden="true"></div>
+            <figcaption class="home-quote-foot">
+                <span class="home-quote-person"><span class="home-quote-avatar" aria-hidden="true">${esc(initials(t(item.role)))}</span><span><strong>${esc(t(item.role))}</strong><small>${esc(t(item.context))}</small></span></span>
+                <span class="home-quote-controls">
+                    <span class="home-quote-count">${String(testimonialIndex + 1).padStart(2, '0')} / ${total}</span>
+                    <button class="home-quote-btn" type="button" data-step="-1" aria-label="${tr('Testimonio anterior', 'Previous testimonial')}"><span aria-hidden="true">←</span></button>
+                    <button class="home-quote-btn is-next" type="button" data-step="1" aria-label="${tr('Siguiente testimonio', 'Next testimonial')}"><span aria-hidden="true">→</span></button>
+                </span>
+            </figcaption>
+        </figure>`;
+}
+$('testimonial')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-step]');
+    if (!button) return;
+    testimonialIndex = (testimonialIndex + Number(button.dataset.step) + testimonials.length) % testimonials.length;
+    renderTestimonial();
+    $('testimonial').querySelector(`[data-step="${button.dataset.step}"]`)?.focus();
+});
+
 onLanguage(() => {
     renderFacts();
+    renderExperiences();
+    renderTestimonial();
     if (soonNote.textContent) soonNote.textContent = '';
     $('home-feedback').innerHTML = feedbackForm('home');
     translateAlt();

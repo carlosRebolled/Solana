@@ -64,7 +64,7 @@ Todo lo publicado vive en `site/`. Cada texto visible tiene su versión en ingl�
 | Resultados | `site/js/app.js` | `metrics`: solo totales verificados y su periodo; `null` muestra «Por publicar» |
 | Contacto | `site/index.html` | Sección `id="contacto"`; actualiza también la respuesta de contacto en `site/js/help-chat.js` |
 | Burbuja de ayuda | `site/js/help-chat.js` | `questions`: pregunta, respuesta y enlace opcional en ambos idiomas |
-| Programas, público y sobre nosotros | `site/index.html` | Secciones `id="programas"`, `id="publico"` y la sección «Sobre nosotros» |
+| Sobre nosotros | `site/index.html` | Sección «Sobre nosotros» |
 | Diseño | `site/css/styles.css` | Colores de marca en las variables de `:root` |
 
 Los nuevos archivos que pongas en `site/` quedan públicos al publicar. No guardes ahí videos de pago, borradores ni datos privados. Cloudflare rechaza archivos de más de 25 MiB en `site/`.

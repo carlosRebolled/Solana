@@ -33,7 +33,7 @@ const translations = [
     ['data-en-label', 'aria-label'],
     ['data-en-placeholder', 'placeholder']
 ].flatMap(([attribute, target]) => [...document.querySelectorAll(`[${attribute}]`)].map((element) => ({
-    // En las páginas estáticas en inglés, data-es* guarda el texto en español.
+    // El HTML está en inglés: data-es* guarda el texto en español y data-en* el inglés.
     element, target, en: element.getAttribute(attribute),
     es: element.getAttribute(attribute.replace('data-en', 'data-es')) ?? (target ? element.getAttribute(target) : element.textContent)
 })));
@@ -42,10 +42,9 @@ const baseTitle = document.title;
 
 function renderLanguage() {
     document.documentElement.lang = language;
-    // Cada página conserva su título; en inglés usa <body data-title-en> si lo tiene.
-    document.title = language === 'en' && document.body.dataset.titleEn && !document.body.classList.contains('info-page')
-        ? document.body.dataset.titleEn
-        : baseTitle;
+    // El HTML viene en inglés. Cada página usa <body data-title-es|data-title-en> si lo tiene.
+    const pageTitle = language === 'en' ? document.body.dataset.titleEn : document.body.dataset.titleEs;
+    document.title = pageTitle || baseTitle;
     for (const { element, target, es, en } of translations) {
         if (target) element.setAttribute(target, tr(es, en));
         else element.textContent = tr(es, en);
@@ -151,6 +150,10 @@ function renderCatalog(page = 1) {
     catalogPage = Math.min(Math.max(catalogPage, 1), pages);
     const shown = pager ? matching.slice((catalogPage - 1) * coursesPerPage, catalogPage * coursesPerPage) : matching;
     $('course-list').innerHTML = shown.map(courseCard).join('');
+    // Si la imagen de un curso no existe, la tarjeta usa una foto general en vez de un hueco roto.
+    for (const image of $('course-list').querySelectorAll('.home-course-media img')) {
+        image.addEventListener('error', () => { if (!image.src.endsWith('/media/field.jpg')) image.src = './media/field.jpg'; }, { once: true });
+    }
     fillCourseTimes($('course-list'));
     if (pager) {
         pager.hidden = pages <= 1;
@@ -161,28 +164,37 @@ function renderCatalog(page = 1) {
     }
 }
 
-// Tarjeta de curso de la portada (diseño «Oferta académica»): nivel, duración y clases, título,
-// descripción, precio por curso e «Inscribirse →». Próximamente: sin precio, solo «Avísame».
+// Tarjeta de curso de la portada (diseño «Oferta académica»): foto con el estado de venta, título,
+// descripción, duración, clases y nivel, y abajo el precio por curso con la flecha al curso.
+// Próximamente: sin precio, solo «Avísame».
 function courseCard(course) {
     const { title, description } = courseText(course);
     const state = saleState(course);
     const lessons = course.lessons.length;
     const lessonsText = `${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}`;
-    const level = course.level ? tr(`Nivel ${levelText(course.level).toLowerCase()}`, `${levelText(course.level)} level`) : levelText(course.level);
+    const stat = (label, value, extra = '') => `<div><dt>${esc(label)}</dt><dd${extra}>${value}</dd></div>`;
     const bottom = state === 'soon'
-        ? notifyButton(course, 'home-course-notify')
-        : `<span class="home-course-price">${salePrice(course)} · ${tr('pago por curso', 'pay per course')}</span>
-            <a class="home-course-link" href="${pageHref('course', course.id, language)}" aria-label="${tr('Inscribirse', 'Enroll')}: ${esc(title)}">${tr('Inscribirse', 'Enroll')} <span aria-hidden="true">→</span></a>`;
+        ? `<span class="home-course-price-box"><span class="home-course-price-label">${tr('Lanzamiento', 'Launch')}</span><span class="home-course-price">${tr('Próximamente', 'Coming soon')}</span></span>
+            ${notifyButton(course, 'home-course-notify')}`
+        : `<span class="home-course-price-box"><span class="home-course-price-label">${tr('Pago por curso', 'Pay per course')}</span><span class="home-course-price">${salePrice(course)}</span></span>
+            <a class="home-course-link" href="${pageHref('course', course.id, language)}" aria-label="${tr('Ver curso', 'View course')}: ${esc(title)}"><span aria-hidden="true">→</span></a>`;
     return `
         <article class="card home-course" data-available="${course.sample}" data-state="${state}" data-level="${esc(course.level ?? '')}">
-            <div class="home-course-top">
-                <span class="home-course-level">${esc(level)}</span>
-                <span class="home-course-time" data-course-time="${esc(course.id)}" data-lessons="${esc(lessonsText)}">${esc(lessonsText)}</span>
+            <div class="home-course-media">
+                <img src="./media/${esc(course.image || 'field')}.jpg" alt="" width="640" height="400" loading="lazy">
+                <span class="card-badge home-course-state" data-state="${state}">${saleLabel(course)}</span>
             </div>
-            <span class="card-badge home-course-state" data-state="${state}">${saleLabel(course)}</span>
-            <h3>${esc(title)}</h3>
-            <p>${esc(description)}</p>
-            <div class="home-course-bottom">${bottom}</div>
+            <div class="home-course-body">
+                <h3>${esc(title)}</h3>
+                <p class="home-course-label">${tr('Descripción', 'Description')}</p>
+                <p class="home-course-text">${esc(description)}</p>
+                <dl class="home-course-stats">
+                    ${stat(tr('Duración', 'Length'), '—', ` class="home-course-time" data-course-time="${esc(course.id)}"`)}
+                    ${stat(tr('Lecciones', 'Lessons'), esc(lessonsText))}
+                    ${stat(tr('Nivel', 'Level'), esc(levelText(course.level)), ' class="home-course-level"')}
+                </dl>
+                <div class="home-course-bottom">${bottom}</div>
+            </div>
         </article>`;
 }
 
@@ -196,7 +208,7 @@ function fillCourseTimes(root) {
             if (!total || !node.isConnected) return;
             const minutes = Math.max(1, Math.round(total / 60));
             const time = minutes >= 60 ? `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}` : `${minutes} min`;
-            node.textContent = `${time} · ${node.dataset.lessons}`;
+            node.textContent = node.dataset.lessons ? `${time} · ${node.dataset.lessons}` : time;
         });
     }
 }
@@ -531,7 +543,7 @@ const goToAlternate = (lang) => {
     return true;
 };
 const storedLanguage = readSet('solara-language');
-const savedLanguage = storedLanguage.size ? (storedLanguage.has('en') ? 'en' : 'es') : (pageLanguage ?? 'es');
+const savedLanguage = storedLanguage.size ? (storedLanguage.has('en') ? 'en' : 'es') : (pageLanguage ?? 'en');
 $('language').value = savedLanguage;
 language = savedLanguage;
 $('language').addEventListener('change', () => {

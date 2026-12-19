@@ -30,7 +30,7 @@ function draw() {
     panel.innerHTML = `<div class="d-settings-head"><span id="settings-title">${pick(['Configuración', 'Settings'])}</span>
         <button class="d-settings-close" type="button" data-close aria-label="${pick(['Cerrar configuración', 'Close settings'])}">×</button></div>
         <div class="d-settings-row"><span class="d-settings-label" id="settings-language">${pick(['Idioma', 'Language'])}</span>
-            ${segment('language', [['es', 'Español'], ['en', 'English']], language?.value ?? 'es', pick(['Idioma', 'Language']))}
+            ${segment('language', [['es', 'Español'], ['en', 'English']], language?.value ?? 'en', pick(['Idioma', 'Language']))}
             <label class="sr-only" for="language">${pick(['Idioma', 'Language'])}</label><span data-language-slot hidden></span></div>
         <div class="d-settings-row"><span class="d-settings-label">${pick(['Modo de color', 'Color mode'])}</span>
             ${segment('theme', THEMES.map((theme) => [theme, pick(THEME_NAMES[theme])]), currentTheme(), pick(['Modo de color', 'Color mode']))}</div>

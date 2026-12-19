@@ -6,7 +6,7 @@
     <link rel="canonical" href="https://solarafieldschool.com/courses/observing-biodiversity">
     <link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/observing-biodiversity" data-file="courses/observing-biodiversity.html">
     <link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/biodiversidad" data-file="cursos/biodiversidad.html">
-    <link rel="alternate" hreflang="x-default" href="https://solarafieldschool.com/cursos/biodiversidad">
+    <link rel="alternate" hreflang="x-default" href="https://solarafieldschool.com/courses/observing-biodiversity">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Solara Field School">
     <meta property="og:locale" content="en_US">
@@ -164,7 +164,7 @@
                     <div class="course-player-ui cd-player">
                         <div class="cd-player-main">
                             <div class="cd-stage">
-                                <video id="player" controls="" playsinline="" preload="metadata" aria-label="Lesson video" data-en-label="Lesson video" poster="./media/biodiversity.jpg" data-es-label="Video de la lección"></video>
+                                <video id="player" controls="" playsinline="" preload="metadata" aria-label="Lesson video" data-en-label="Lesson video" data-es-label="Video de la lección" poster="./media/biodiversity.jpg"></video>
                                 <div class="lesson-lock" id="lesson-lock" hidden=""></div>
                             </div>
                             <p class="muted" id="video-language">Sample video in Spanish. The lesson text below is available in English.</p>
@@ -238,10 +238,10 @@
                 </div>
             </section>
             <!-- Barra de compra que aparece al bajar por la ficha -->
-            <div class="sticky-buy" id="sticky-buy" aria-hidden="true" data-visible="false">
+            <div class="sticky-buy" id="sticky-buy" aria-hidden="false" data-visible="true">
                 <div class="d-wrap sticky-buy-inner">
                     <div><strong id="sticky-title">Observing biodiversity</strong><span id="sticky-price">USD&nbsp;29 · Early Bird</span></div>
-                    <button class="d-btn is-primary is-small" id="sticky-action" type="button" tabindex="-1">Enroll</button>
+                    <button class="d-btn is-primary is-small" id="sticky-action" type="button" tabindex="0">Enroll</button>
                 </div>
             </div>
         </div>
@@ -250,7 +250,7 @@
 
     <footer class="site-footer d-footer" id="site-footer"><div class="d-wrap d-footer-row">
         <a class="d-footer-brand" href="./"><img src="./media/solara-flor.png" alt="" width="26" height="26"><strong>Solara Field School</strong><span>· Costa Rica</span></a>
-        <nav class="d-footer-links" aria-label="Footer"><a href="./catalogo.html">Courses</a><a href="./blog.html">Blog</a><a href="./programas.html">Programs</a><a href="./publico.html">Who it’s for</a><a href="./campus.html">Campus</a><a href="./#escribenos">Contact</a><button class="d-footer-settings" type="button" data-open-settings=""><span class="d-settings-icon" aria-hidden="true"></span>Settings</button></nav>
+        <nav class="d-footer-links" aria-label="Footer"><a href="./catalogo.html">Courses</a><a href="./blog.html">Blog</a><a href="./campus.html">Campus</a><a href="./#escribenos">Contact</a><button class="d-footer-settings" type="button" data-open-settings=""><span class="d-settings-icon" aria-hidden="true"></span>Settings</button></nav>
     </div>
     <p class="d-wrap d-footer-legal">© 2026 Solara Field School · Demo catalog, prices and checkout. No payment is collected.</p></footer>
 
@@ -263,10 +263,10 @@
     </dialog>
 
     <dialog class="cart-dialog" id="cart-dialog" aria-labelledby="cart-title">
-        <div class="dialog-heading"><h2 id="cart-title" data-en="Your cart" data-es="Tu carrito">Your cart</h2><span id="cart-badge" class="cart-badge" hidden="">0 courses</span><form method="dialog"><button class="button outline" aria-label="Close cart" data-en-label="Close cart" data-en="Close" data-es="Cerrar" data-es-label="Cerrar carrito">Close</button></form></div>
+        <div class="dialog-heading"><h2 id="cart-title" data-en="Your cart" data-es="Tu carrito">Your cart</h2><span id="cart-badge" class="cart-badge" hidden="">0 courses</span><form method="dialog"><button class="button outline" aria-label="Close cart" data-en-label="Close cart" data-es-label="Cerrar carrito" data-en="Close" data-es="Cerrar">Close</button></form></div>
         <p class="muted" data-en="Payments are not active yet. No charge will be made." data-es="Los pagos todavía no están activos. No se realizará ningún cobro.">Payments are not active yet. No charge will be made.</p>
         <div id="cart-items"><p class="cart-empty">Your cart is empty. <a href="./catalogo.html">Browse courses</a></p></div>
-        <div class="dialog-footer"><strong id="cart-total"></strong><button class="button dark" id="checkout" type="button" data-en="Go to payment" disabled="" data-es="Ir a pagar">Go to payment</button></div>
+        <div class="dialog-footer"><strong id="cart-total"></strong><button class="button dark" id="checkout" type="button" data-en="Go to payment" data-es="Ir a pagar" disabled="">Go to payment</button></div>
         <p id="checkout-status" class="muted" role="status"></p>
     </dialog>
 

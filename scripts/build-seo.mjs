@@ -62,7 +62,7 @@ function headFor(page, lang) {
         `<link rel="canonical" href="${url}">`,
         `<link rel="alternate" hreflang="${lang}" href="${url}" data-file="${pageFile(page.kind, page.id, lang)}">`,
         `<link rel="alternate" hreflang="${other}" href="${pageUrl(page.kind, page.id, other)}" data-file="${pageFile(page.kind, page.id, other)}">`,
-        `<link rel="alternate" hreflang="x-default" href="${pageUrl(page.kind, page.id, 'es')}">`,
+        `<link rel="alternate" hreflang="x-default" href="${pageUrl(page.kind, page.id, 'en')}">`,
         '<meta property="og:type" content="website">',
         '<meta property="og:site_name" content="Solara Field School">',
         `<meta property="og:locale" content="${lang === 'en' ? 'en_US' : 'es_CR'}">`,
@@ -80,19 +80,10 @@ async function render(browser, page, lang) {
     await context.addInitScript(() => localStorage.clear());
     const tab = await context.newPage();
     await tab.goto(origin + page.template, { waitUntil: 'networkidle' });
-    if (lang === 'en') {
-        // Guarda el texto en español de la plantilla en data-es* y pasa la página a inglés.
-        await tab.evaluate(() => {
-            for (const [attribute, target] of [['data-en', null], ['data-en-label', 'aria-label'], ['data-en-placeholder', 'placeholder']]) {
-                for (const element of document.querySelectorAll(`[${attribute}]`)) {
-                    element.setAttribute(attribute.replace('data-en', 'data-es'), target ? element.getAttribute(target) ?? '' : element.textContent);
-                }
-            }
-        });
-        // El selector va oculto dentro del panel «Configuración»: se cambia igual, sin abrirlo.
-        await tab.selectOption('#language', 'en', { force: true });
-        await tab.waitForLoadState('networkidle');
-    }
+    // La plantilla viene en inglés y guarda el español en data-es*. Se elige el idioma de la página
+    // (el selector va oculto dentro del panel «Configuración»: se cambia igual, sin abrirlo).
+    await tab.selectOption('#language', lang, { force: true });
+    await tab.waitForLoadState('networkidle');
     await tab.waitForTimeout(300);
     const html = await tab.evaluate(({ dataset, lang }) => {
         // Quita lo que los scripts vuelven a crear al abrir la página.
@@ -145,7 +136,7 @@ try {
         }
     }
     // sitemap.xml con las páginas principales y todas las generadas, con sus alternativas de idioma.
-    const main = ['', 'catalogo', 'programas', 'publico', 'blog'];
+    const main = ['', 'catalogo', 'blog'];
     const today = new Date().toISOString().slice(0, 10);
     const entry = (loc, alternates = []) => `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${today}</lastmod>\n${alternates.map(([lang, href]) => `    <xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`).join('\n')}${alternates.length ? '\n' : ''}  </url>`;
     const generated = written.map(({ page, lang }) => entry(pageUrl(page.kind, page.id, lang), [['es', pageUrl(page.kind, page.id, 'es')], ['en', pageUrl(page.kind, page.id, 'en')]]));

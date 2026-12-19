@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 const routes = [
     '/', '/catalogo.html', '/catalogo.html?escuela=biodiversidad', '/catalogo.html?ruta=observador-de-campo',
     '/curso.html?curso=campo', '/curso.html?curso=sendero', '/curso.html?curso=no-existe',
-    '/pago.html', '/login.html', '/programas.html', '/publico.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo'
+    '/pago.html', '/login.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo'
 ];
 
 const viewports = [[1920, 1080], [1440, 900], [1366, 768], [1024, 768], [768, 1024], [430, 932], [390, 844], [375, 667]];
@@ -57,7 +57,7 @@ for (const route of routes) {
 
 test.describe('responsive', () => {
     for (const [width, height] of viewports) {
-        for (const route of ['/', '/catalogo.html', '/catalogo.html?ruta=observador-de-campo', '/curso.html?curso=campo', '/programas.html', '/publico.html', '/login.html']) {
+        for (const route of ['/', '/catalogo.html', '/catalogo.html?ruta=observador-de-campo', '/curso.html?curso=campo', '/login.html']) {
             test(`${route} sin desbordamiento horizontal a ${width}�${height}`, async ({ page }) => {
                 await page.setViewportSize({ width, height });
                 await page.goto(route);
@@ -119,7 +119,8 @@ test('portada: encabezado del sitio, cursos con filtro por nivel, blog, pregunta
     await expect(page.locator('#course-list .card')).toHaveCount(3);
     await expect(page.locator('#course-pages')).toBeHidden();
     await expect(page.locator('#course-list .card-badge').first()).toHaveText('Disponible');
-    await expect(page.locator('#course-list .card').first()).toContainText(/\d+ min · \d+ clases/);
+    await expect(page.locator('#course-list .card').first().locator('.home-course-time')).toHaveText(/^\d+ min$/);
+    await expect(page.locator('#course-list .card').first()).toContainText('2 clases');
     // Filtro por nivel.
     await page.locator('#level-filter [data-level="Intermedio"]').click();
     await expect(page.locator('#level-filter [data-level="Intermedio"]')).toHaveAttribute('aria-pressed', 'true');
@@ -132,7 +133,7 @@ test('portada: encabezado del sitio, cursos con filtro por nivel, blog, pregunta
 });
 
 test('tema: todas las páginas usan el fondo verde bosque del manual de marca', async ({ page }) => {
-    for (const route of ['/', '/publico.html', '/programas.html', '/catalogo.html', '/blog.html', '/cursos/campo.html', '/login.html', '/pago.html']) {
+    for (const route of ['/', '/catalogo.html', '/blog.html', '/cursos/campo.html', '/login.html', '/pago.html']) {
         await page.goto(route);
         const colors = await page.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('h1')).color]);
         expect(colors, route).toEqual(['rgb(0, 80, 68)', 'rgb(243, 245, 237)']);
@@ -622,7 +623,7 @@ test('campus: Mi perfil permite subir, recortar y quitar una foto personalizada'
 });
 
 test('ayuda: abre directo «Escríbenos» con pregunta, comentario, queja o ayuda, y aviso de demostración', async ({ page }) => {
-    await page.goto('/publico.html');
+    await page.goto('/blog.html');
     await page.locator('.help-bubble').click();
     await expect(page.locator('#solara-help-title')).toHaveText('Escríbenos');
     await expect(page.locator('.help-questions, .help-tabs')).toHaveCount(0);
@@ -647,7 +648,7 @@ test('ayuda: abre directo «Escríbenos» con pregunta, comentario, queja o ayud
     await expect(form.locator('.feedback-status')).toContainText('todavía no se envió a Solara');
     await expect(form.locator('[name="message"]')).toHaveValue('');
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('solara-demo-feedback')));
-    expect(saved.at(-1)).toMatchObject({ kind: 'queja', reference: 'DEMO-0001', email: 'persona@example.com', page: 'publico.html' });
+    expect(saved.at(-1)).toMatchObject({ kind: 'queja', reference: 'DEMO-0001', email: 'persona@example.com', page: 'blog.html' });
 });
 
 test('portada: bloque «Escríbenos» debajo de las preguntas, también sin correo', async ({ page }) => {
@@ -665,10 +666,10 @@ test('portada: bloque «Escríbenos» debajo de las preguntas, también sin corr
     expect(saved.at(-1)).toMatchObject({ kind: 'comentario', email: null });
 });
 
-test('pie: mismo pie en todas las páginas, con Programas, Público y «Configuración»', async ({ page }) => {
-    for (const route of ['/', '/catalogo.html', '/publico.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/login.html', '/pago.html']) {
+test('pie: mismo pie en todas las páginas, con «Configuración»', async ({ page }) => {
+    for (const route of ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/login.html', '/pago.html']) {
         await page.goto(route);
-        await expect(page.locator('#site-footer .d-footer-links a'), route).toHaveText(['Cursos', 'Blog', 'Programas', 'Público', 'Campus', 'Contacto']);
+        await expect(page.locator('#site-footer .d-footer-links a'), route).toHaveText(['Cursos', 'Blog', 'Campus', 'Contacto']);
         await expect(page.locator('#site-footer .d-footer-brand'), route).toContainText('Costa Rica');
     }
     // «Configuración» del pie abre el mismo panel del encabezado.
@@ -798,7 +799,7 @@ test('limpieza: las páginas de escuelas, rutas, precios, contacto, nosotros y m
         const response = await page.request.get(route);
         expect(response.status(), route).toBe(404);
     }
-    for (const route of ['/', '/catalogo.html', '/cursos/campo.html', '/programas.html', '/publico.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo']) {
+    for (const route of ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo']) {
         await page.goto(route);
         const hrefs = await page.$$eval('a[href]', (links) => links.map((link) => link.getAttribute('href')));
         expect(hrefs.filter((href) => /^\.\/(escuelas?|ruta|precios|contacto|nosotros|mi-cuenta|school|path)([-.][a-z0-9-]+)?\.html/.test(href)), route).toEqual([]);
@@ -1109,15 +1110,19 @@ test('modos negro y café: ninguna página deja restos del verde del modo oscuro
     }
 });
 
-test('blog: artículo completo con fecha, índice, listas, consejo, curso relacionado y enlace para copiar', async ({ page, context }) => {
+test('blog: artículo completo con fecha, índice, listas, consejo, curso relacionado, «Sigue leyendo» y «Compartir»', async ({ page, context }) => {
     const errors = trackErrors(page);
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/articulo.html?post=cuaderno-de-campo');
     await expect(page).toHaveTitle('Cómo empezar un cuaderno de campo | Solara Field School');
     const article = page.locator('#blog-article');
     await expect(article.locator('.article-byline')).toContainText('Equipo Solara');
-    await expect(article.locator('.article-byline time')).toHaveAttribute('datetime', '2026-12-15');
-    await expect(article.locator('.article-byline')).toContainText('15 de diciembre de 2026');
+    await expect(article.locator('.article-meta .post-chip')).toHaveText('Trabajo de campo');
+    await expect(article.locator('.article-meta time')).toHaveAttribute('datetime', '2026-12-15');
+    await expect(article.locator('.article-meta')).toContainText(/\d+ min de lectura · 15 de diciembre de 2026/);
+    // Índice y curso relacionado van al lado del texto.
+    const [body, side] = await Promise.all([article.locator('.article-body').boundingBox(), article.locator('.article-side').boundingBox()]);
+    expect(side.x).toBeGreaterThan(body.x + body.width);
     // El índice lleva a cada subtítulo.
     const toc = page.getByRole('navigation', { name: 'En este artículo' });
     await expect(toc.getByRole('link')).toHaveCount(6);
@@ -1137,16 +1142,21 @@ test('blog: artículo completo con fecha, índice, listas, consejo, curso relaci
     // Curso relacionado y artículos parecidos (primero los del mismo tema).
     await expect(article.locator('.article-course h2')).toHaveText('Fundamentos de trabajo de campo');
     await expect(article.locator('.article-course a')).toHaveAttribute('href', /campo/);
-    await expect(article.locator('.related-posts .editorial-meta .post-chip').first()).toHaveText('Trabajo de campo');
+    await expect(article.locator('.article-course-price')).toHaveText('USD 39');
+    await expect(article.locator('.related-posts h2')).toHaveText('Sigue leyendo');
+    await expect(article.locator('.article-more-card')).toHaveCount(2);
+    await expect(article.locator('.article-more-topic').first()).toHaveText('Trabajo de campo');
+    await expect(article.locator('.article-more-card h3 a').first()).toHaveAttribute('href', /articulo\.html\?post=/);
     // Copiar el enlace (sin el #sección).
-    await article.getByRole('button', { name: 'Copiar enlace del artículo' }).click();
+    await article.getByRole('button', { name: 'Compartir' }).click();
     await expect(article.locator('[data-copy-status]')).toHaveText('Enlace copiado.');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/articulo(\.html)?\?post=cuaderno-de-campo$/);
     // En inglés, todo el artículo cambia.
     await setLanguage(page, 'en');
     await expect(article.locator('h1')).toHaveText('How to start a field notebook');
     await expect(page.getByRole('navigation', { name: 'In this article' })).toBeVisible();
-    await expect(article.locator('.article-byline')).toContainText('December 15, 2026');
+    await expect(article.locator('.article-meta')).toContainText('December 15, 2026');
+    await expect(article.locator('.related-posts h2')).toHaveText('Keep reading');
     expect(errors).toEqual([]);
 });
 
@@ -1426,4 +1436,78 @@ test('campus de demostración: se ve igual que con servidor, sin avisos ni etiqu
     await page.goto('/campus.html#pagos');
     await expect(page.locator('#method-title')).toBeVisible();
     await expect(page.locator('#campus-main')).not.toContainText('Vista previa');
+});
+
+test('portada: cada tarjeta de curso muestra la imagen del curso', async ({ page }) => {
+    await page.goto('/');
+    const cards = page.locator('#course-list .home-course');
+    await expect(cards.first()).toBeVisible();
+    const count = await cards.count();
+    expect(count).toBeGreaterThanOrEqual(3);
+    await expect(page.locator('#course-list .home-course-media img')).toHaveCount(count);
+    await expect(cards.first().locator('.home-course-media img')).toHaveAttribute('src', './media/biodiversity.jpg');
+    for (const image of await page.locator('#course-list .home-course-media img').all()) {
+        await image.scrollIntoViewIfNeeded();
+        await expect.poll(() => image.evaluate((node) => node.complete && node.naturalWidth > 0)).toBe(true);
+    }
+});
+
+test('portada: si falta la imagen de un curso, la tarjeta usa una foto general', async ({ page }) => {
+    await page.route('**/media/trail.jpg', (route) => route.fulfill({ status: 404, body: '' }));
+    await page.goto('/');
+    const image = page.locator('#course-list .home-course-media img[src$="trail.jpg"], #course-list .home-course-media img[src$="field.jpg"]').last();
+    await image.scrollIntoViewIfNeeded();
+    await expect(image).toHaveAttribute('src', './media/field.jpg');
+});
+
+test('las páginas «Programas» y «Público» ya no existen ni se enlazan', async ({ page }) => {
+    for (const route of ['/programas.html', '/publico.html']) expect((await page.request.get(route)).status(), route).toBe(404);
+    for (const route of ['/', '/catalogo.html', '/blog.html', '/cursos/campo.html']) {
+        await page.goto(route);
+        await expect(page.locator('#site-footer .d-footer-links a').first()).toBeVisible();
+        await expect(page.locator('a[href*="programas"], a[href*="publico"]'), route).toHaveCount(0);
+    }
+});
+
+test('portada: tarjetas de curso con foto, estado, ficha y precio con flecha', async ({ page }) => {
+    await page.goto('/');
+    const campo = page.locator('#course-list .home-course').filter({ hasText: 'Fundamentos de trabajo de campo' });
+    await expect(campo.locator('.home-course-state')).toHaveText('Disponible');
+    await expect(campo.locator('.home-course-stats dt')).toHaveText(['Duración', 'Lecciones', 'Nivel']);
+    await expect(campo.locator('.home-course-stats dd').nth(1)).toHaveText('2 clases');
+    await expect(campo.locator('.home-course-level')).toHaveText('Inicial');
+    await expect(campo.locator('.home-course-price')).toHaveText('USD 39');
+    await expect(campo.locator('.home-course-link')).toHaveAttribute('href', './cursos/campo.html');
+    await expect(campo.locator('.home-course-link')).toHaveAccessibleName('Ver curso: Fundamentos de trabajo de campo');
+    const soon = page.locator('#course-list .home-course[data-state="soon"]').first();
+    await expect(soon.locator('.home-course-link')).toHaveCount(0);
+    await expect(soon.locator('.home-course-notify')).toBeVisible();
+});
+
+test('portada: oportunidades y experiencias, en los dos idiomas', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#experiences-title')).toHaveText('Aprende habilidades reales con experiencias prácticas.');
+    await expect(page.locator('.home-xp-items strong')).toHaveText(['Prepárate para tu carrera.', 'Capacita a tu equipo.', 'Aprende jugando.']);
+    for (const image of await page.locator('.home-xp-items img').all()) {
+        await image.scrollIntoViewIfNeeded();
+        await expect.poll(() => image.evaluate((node) => node.complete && node.naturalWidth > 0)).toBe(true);
+    }
+    await setLanguage(page, 'en');
+    await expect(page.locator('#experiences-title')).toHaveText('Learn real-world skills through hands-on experiences.');
+    await expect(page.locator('.home-xp-items strong').first()).toHaveText('Get career-ready.');
+});
+
+test('portada: testimonios de ejemplo, uno a la vez, con flechas', async ({ page }) => {
+    await page.goto('/');
+    const box = page.locator('#testimonial');
+    await expect(page.locator('.home-quotes-note')).toContainText('de ejemplo');
+    await expect(box.locator('.home-quote-badge')).toHaveText('Ejemplo');
+    await expect(box.locator('blockquote')).toContainText('El grupo volvió con preguntas propias');
+    await expect(box.locator('.home-quote-count')).toHaveText('01 / 04');
+    await box.getByRole('button', { name: 'Siguiente testimonio' }).click();
+    await expect(box.locator('.home-quote-count')).toHaveText('02 / 04');
+    await expect(box.getByRole('button', { name: 'Siguiente testimonio' })).toBeFocused();
+    await box.getByRole('button', { name: 'Testimonio anterior' }).click();
+    await box.getByRole('button', { name: 'Testimonio anterior' }).click();
+    await expect(box.locator('.home-quote-count')).toHaveText('04 / 04');
 });

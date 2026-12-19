@@ -42,7 +42,7 @@ test('las páginas estáticas están al día con su plantilla (si falla: npm run
 test('el sitemap lista todas las páginas y cada una existe', () => {
     const sitemap = readFileSync(resolve('site/sitemap.xml'), 'utf8');
     const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url);
-    expect(urls.length).toBe(5 + all.length * 2);
+    expect(urls.length).toBe(3 + all.length * 2);
     for (const [kind, id] of all) for (const lang of ['es', 'en']) expect(urls).toContain(pageUrl(kind, id, lang));
 });
 
@@ -69,6 +69,8 @@ test('cambiar a inglés lleva a la página en inglés y vuelve', async ({ page }
     await expect(page).toHaveURL(/courses\/reading-the-landscape/);
     await expect(page.locator('#course-title')).toContainText('Reading the landscape');
     await expect(page.locator('.course-tabs a').first()).toHaveText('What you’ll learn');
+    // El texto ya viene escrito en el HTML: se espera a que carguen los scripts antes de abrir «Configuración».
+    await page.waitForLoadState('networkidle');
     await page.locator('#settings-toggle').click();
     await page.locator('#settings-panel [data-group="language"] [data-value="es"]').click();
     await expect(page).toHaveURL(/cursos\/sendero/);
@@ -96,4 +98,56 @@ test('la portada conserva su título y los enlaces del catálogo van a páginas 
     const hrefs = await page.$$eval('#catalog-results a[href*="cursos/"]', (links) => links.map((link) => link.getAttribute('href')));
     expect(hrefs.length).toBeGreaterThanOrEqual(3);
     expect(hrefs.every((href) => /^\.\/cursos\/[a-z0-9-]+\.html$/.test(href))).toBe(true);
+});
+
+// El público es de Estados Unidos: el HTML de las páginas principales está en inglés y el sitio abre
+// en inglés si la persona no eligió idioma. El español queda en el selector «Configuración».
+test('el HTML de las páginas principales está en inglés, con el español guardado en data-es', () => {
+    const titles = { index: 'Solara Field School | Experiential education', catalogo: 'Outdoor Education Course Catalog', blog: 'Blog | Solara Field School' };
+    for (const [name, title] of Object.entries(titles)) {
+        const html = readFileSync(resolve('site', `${name}.html`), 'utf8');
+        expect(html, name).toContain('<html lang="en">');
+        expect(html.match(/<title>([^<]*)<\/title>/)[1], name).toContain(title);
+        expect(html, name).toContain('<meta property="og:locale" content="en_US">');
+        expect(html, name).toMatch(/<meta name="description" content="[A-Z][^"]{40,}">/);
+        expect(html, name).toMatch(/<h1[^>]*data-es="[^"]+"[^>]*>[^<]+<\/h1>/);
+        // Cada texto traducible muestra el inglés (data-en) y guarda el español (data-es).
+        for (const [, en, text] of html.matchAll(/<\w+[^>]*\sdata-en="([^"]*)"[^>]*>([^<]*)</g)) expect(text, name).toBe(en);
+    }
+    const course = readFileSync(resolve('site', pageFile('course', 'campo', 'es')), 'utf8');
+    expect(course).toContain(`hreflang="x-default" href="${pageUrl('course', 'campo', 'en')}"`);
+});
+
+test.describe('sin idioma elegido', () => {
+    test.use({ storageState: { cookies: [], origins: [] } });
+
+    test('la portada abre en inglés y se puede pasar a español', async ({ page }) => {
+        await page.goto('/');
+        await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+        await expect(page.locator('#hero-title')).toHaveText('Turn every field trip into university learning');
+        await expect(page).toHaveTitle('Solara Field School | Experiential education, nature and youth leadership');
+        await expect(page.locator('.d-settings-text')).toHaveText('Settings');
+        await page.waitForLoadState('networkidle');
+        await page.locator('#settings-toggle').click();
+        await page.locator('#settings-panel [data-group="language"] [data-value="es"]').click();
+        await expect(page.locator('#hero-title')).toHaveText('Convierte cada salida de campo en aprendizaje universitario');
+        await expect(page).toHaveTitle('Solara Field School | Educación experiencial, naturaleza y liderazgo juvenil');
+        await page.reload();
+        await expect(page.locator('#hero-title')).toHaveText('Convierte cada salida de campo en aprendizaje universitario');
+    });
+
+    test('el catálogo enlaza las páginas de cursos en inglés', async ({ page }) => {
+        await page.goto('/catalogo.html');
+        await expect(page.locator('#catalog-results a').first()).toBeVisible();
+        const hrefs = await page.$$eval('#catalog-results a[href*="courses/"]', (links) => links.map((link) => link.getAttribute('href')));
+        expect(hrefs.length).toBeGreaterThanOrEqual(3);
+        await expect(page).toHaveTitle(/Course catalog|Outdoor Education Course Catalog/);
+    });
+
+    test('una página de curso en español sigue en español (para quien la busca en español)', async ({ page }) => {
+        await page.goto('/cursos/campo.html');
+        await page.waitForLoadState('networkidle');
+        await expect(page).toHaveURL(/cursos\/campo/);
+        await expect(page.locator('#course-title')).toHaveText('Fundamentos de trabajo de campo');
+    });
 });

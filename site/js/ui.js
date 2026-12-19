@@ -260,7 +260,7 @@ export function renderFooter() {
     if (!footer) return;
     const year = new Date().getFullYear();
     // Pie del diseño de Solara: marca a la izquierda y enlaces en una fila; abajo, la nota legal.
-    const links = [['Cursos', 'Courses', './catalogo.html'], ['Blog', 'Blog', './blog.html'], ['Programas', 'Programs', './programas.html'], ['Público', 'Who it’s for', './publico.html'], ['Campus', 'Campus', './campus.html'], ['Contacto', 'Contact', './#escribenos']];
+    const links = [['Cursos', 'Courses', './catalogo.html'], ['Blog', 'Blog', './blog.html'], ['Campus', 'Campus', './campus.html'], ['Contacto', 'Contact', './#escribenos']];
     footer.classList.add('d-footer');
     footer.innerHTML = `<div class="d-wrap d-footer-row">
         <a class="d-footer-brand" href="./"><img src="./media/solara-flor.png" alt="" width="26" height="26"><strong>Solara Field School</strong><span>· ${esc(t(contactInfo.location)) || 'Costa Rica'}</span></a>
@@ -380,10 +380,6 @@ function renderAccountLink() {
     if (/(mi-cuenta|login)\.html$/.test(location.pathname)) link.setAttribute('aria-current', 'page');
 }
 
-// Páginas informativas: conservan su propio título (app.js pone el de la portada al cambiar el idioma).
-const titleEn = document.body.dataset.titleEn;
-const titleEs = document.title.replace(' | Solara Field School', '');
-if (titleEn && document.body.classList.contains('info-page')) onLanguage(() => setTitle(tr(titleEs, titleEn)));
 
 // Direcciones antiguas con parámetros (curso.html?curso=, escuelas.html?area=, ruta.html?ruta=):
 // la canónica apunta a la página estática equivalente.

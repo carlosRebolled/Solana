@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
     <meta charset="utf-8">
     <script src="./js/theme-init.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Completa tu compra en Solara Field School.">
+    <meta name="description" content="Complete your purchase at Solara Field School.">
     <meta name="robots" content="noindex">
-    <title>Matrícula y pago | Solara Field School</title>
+    <title>Enrollment and Payment | Solara Field School</title>
     <link rel="stylesheet" href="./fonts/fonts.css">
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./css/styles.css">
@@ -22,22 +22,22 @@
     <script type="module" src="./js/pago.js"></script>
     <script type="module" src="./js/app.js"></script>
 </head>
-<body class="ui checkout-ui">
-    <a class="skip" href="#main" data-en="Skip to content">Ir al contenido</a>
+<body class="ui checkout-ui" data-title-en="Enrollment and Payment | Solara Field School" data-title-es="Matrícula y pago | Solara Field School">
+    <a class="skip" href="#main" data-en="Skip to content" data-es="Ir al contenido">Skip to content</a>
     <header class="top d-top">
         <div class="d-wrap d-nav">
             <a class="brand d-brand" href="./"><img src="./media/solara-flor.png" alt="" width="32" height="32"><span>solara<small>Field School · Cartago</small></span></a>
-            <nav id="main-navigation" aria-label="Principal" data-en-label="Main navigation">
-                <a href="./catalogo.html" data-en="Courses">Cursos</a>
-                <a href="./blog.html" data-en="Blog">Blog</a>
-                <a href="./#escribenos" data-en="Contact">Contacto</a>
-                <a href="./#preguntas" data-en="Questions">Preguntas</a>
+            <nav id="main-navigation" aria-label="Main navigation" data-en-label="Main navigation" data-es-label="Principal">
+                <a href="./catalogo.html" data-en="Courses" data-es="Cursos">Courses</a>
+                <a href="./blog.html" data-en="Blog" data-es="Blog">Blog</a>
+                <a href="./#escribenos" data-en="Contact" data-es="Contacto">Contact</a>
+                <a href="./#preguntas" data-en="Questions" data-es="Preguntas">Questions</a>
             </nav>
             <div class="nav-actions">
-                <button class="d-icon-btn" id="open-cart" type="button"><span data-en="Cart">Carrito</span> <span id="cart-count">0</span></button>
-                <button class="d-settings-btn" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel"><span class="d-settings-icon" aria-hidden="true"></span><span class="d-settings-text">Configuración</span></button>
-                <a class="d-login" id="account-link" href="./login.html"><span class="account-label">Iniciar sesión</span></a>
-                <button class="d-menu-btn mobile-menu" id="navigation-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" data-en="Menu">Menú</button>
+                <button class="d-icon-btn" id="open-cart" type="button"><span data-en="Cart" data-es="Carrito">Cart</span> <span id="cart-count">0</span></button>
+                <button class="d-settings-btn" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel"><span class="d-settings-icon" aria-hidden="true"></span><span class="d-settings-text">Settings</span></button>
+                <a class="d-login" id="account-link" href="./login.html"><span class="account-label">Sign in</span></a>
+                <button class="d-menu-btn mobile-menu" id="navigation-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" data-en="Menu" data-es="Menú">Menu</button>
                 <div class="d-settings" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden><select id="language"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select></div>
             </div>
         </div>
@@ -47,39 +47,39 @@
         <section class="d-hero co-page" aria-labelledby="checkout-title">
             <div class="d-wrap co-wrap">
                 <div class="co-head">
-                    <nav aria-label="Ruta de navegación" data-en-label="Breadcrumb">
-                        <ol class="co-crumbs"><li><a href="./" data-en="Home">Inicio</a></li><li><a href="./catalogo.html" data-en="Courses">Cursos</a></li><li aria-current="page" data-en="Enrollment and payment">Matrícula y pago</li></ol>
+                    <nav aria-label="Breadcrumb" data-en-label="Breadcrumb" data-es-label="Ruta de navegación">
+                        <ol class="co-crumbs"><li><a href="./" data-en="Home" data-es="Inicio">Home</a></li><li><a href="./catalogo.html" data-en="Courses" data-es="Cursos">Courses</a></li><li aria-current="page" data-en="Enrollment and payment" data-es="Matrícula y pago">Enrollment and payment</li></ol>
                     </nav>
                     <div class="co-titlebar">
                         <div>
-                            <h1 id="checkout-title" data-en="Complete your enrollment">Completa tu matrícula</h1>
-                            <p class="co-lead" data-en="Review your access details and choose individual payment or a university agreement code.">Revisa tus datos de acceso y elige pago individual o código de convenio universitario.</p>
+                            <h1 id="checkout-title" data-en="Complete your enrollment" data-es="Completa tu matrícula">Complete your enrollment</h1>
+                            <p class="co-lead" data-en="Review your access details and choose individual payment or a university agreement code." data-es="Revisa tus datos de acceso y elige pago individual o código de convenio universitario.">Review your access details and choose individual payment or a university agreement code.</p>
                         </div>
-                        <ol class="co-steps" aria-label="Pasos de la matrícula" data-en-label="Enrollment steps">
-                            <li data-done="true"><span class="co-step-mark" aria-hidden="true"></span><span data-en="1. Selection">1. Selección</span><span class="co-sr" data-en="(done)">(listo)</span></li>
-                            <li data-current="true" aria-current="step"><span class="co-step-mark" aria-hidden="true">2</span><span data-en="Details and payment">Datos y pago</span></li>
-                            <li><span class="co-step-mark" aria-hidden="true">3</span><span data-en="Access">Acceso</span></li>
+                        <ol class="co-steps" aria-label="Enrollment steps" data-en-label="Enrollment steps" data-es-label="Pasos de la matrícula">
+                            <li data-done="true"><span class="co-step-mark" aria-hidden="true"></span><span data-en="1. Selection" data-es="1. Selección">1. Selection</span><span class="co-sr" data-en="(done)" data-es="(listo)">(done)</span></li>
+                            <li data-current="true" aria-current="step"><span class="co-step-mark" aria-hidden="true">2</span><span data-en="Details and payment" data-es="Datos y pago">Details and payment</span></li>
+                            <li><span class="co-step-mark" aria-hidden="true">3</span><span data-en="Access" data-es="Acceso">Access</span></li>
                         </ol>
                     </div>
-                    <p class="checkout-preview-note co-note" role="note" data-en="Preview: PayPal is not connected yet. No payment will be made and no information will be sent.">Vista previa: PayPal todavía no está conectado. No se realizará ningún cobro ni se enviará información.</p>
+                    <p class="checkout-preview-note co-note" role="note" data-en="Preview: PayPal is not connected yet. No payment will be made and no information will be sent." data-es="Vista previa: PayPal todavía no está conectado. No se realizará ningún cobro ni se enviará información.">Preview: PayPal is not connected yet. No payment will be made and no information will be sent.</p>
                 </div>
 
                 <div class="co-layout">
                     <form class="co-form" id="checkout-form" novalidate>
                         <div class="co-card">
                             <fieldset>
-                                <legend class="co-card-title" data-en="Your details">Tus datos</legend>
+                                <legend class="co-card-title" data-en="Your details" data-es="Tus datos">Your details</legend>
                                 <div class="co-fields">
-                                    <label class="co-field"><span data-en="Full name">Nombre completo</span><input class="co-input" id="buyer-name" name="name" autocomplete="name" required placeholder="Escribe tu nombre completo" data-en-placeholder="Enter your full name"></label>
+                                    <label class="co-field"><span data-en="Full name" data-es="Nombre completo">Full name</span><input class="co-input" id="buyer-name" name="name" autocomplete="name" required placeholder="Enter your full name" data-en-placeholder="Enter your full name" data-es-placeholder="Escribe tu nombre completo"></label>
                                     <div class="co-row">
-                                        <label class="co-field"><span data-en="Email for access and receipt">Correo para el acceso y constancia</span><input class="co-input" id="buyer-email" name="email" type="email" autocomplete="email" required placeholder="nombre@correo.com" data-en-placeholder="name@email.com"></label>
-                                        <label class="co-field"><span data-en="Country">País</span><select class="co-input" id="buyer-country" name="country" autocomplete="country" required>
-                                            <option value="" data-en="Choose a country">Elige un país</option>
+                                        <label class="co-field"><span data-en="Email for access and receipt" data-es="Correo para el acceso y constancia">Email for access and receipt</span><input class="co-input" id="buyer-email" name="email" type="email" autocomplete="email" required placeholder="name@email.com" data-en-placeholder="name@email.com" data-es-placeholder="nombre@correo.com"></label>
+                                        <label class="co-field"><span data-en="Country" data-es="País">Country</span><select class="co-input" id="buyer-country" name="country" autocomplete="country" required>
+                                            <option value="" data-en="Choose a country" data-es="Elige un país">Choose a country</option>
                                             <option value="CR">Costa Rica</option>
-                                            <option value="US" data-en="United States">Estados Unidos</option>
-                                            <option value="MX" data-en="Mexico">México</option>
+                                            <option value="US" data-en="United States" data-es="Estados Unidos">United States</option>
+                                            <option value="MX" data-en="Mexico" data-es="México">Mexico</option>
                                             <option value="CO">Colombia</option>
-                                            <option value="OTHER" data-en="Other">Otro</option>
+                                            <option value="OTHER" data-en="Other" data-es="Otro">Other</option>
                                         </select></label>
                                     </div>
                                 </div>
@@ -88,43 +88,43 @@
 
                         <div class="co-card">
                             <fieldset>
-                                <legend class="co-card-title" data-en="Enrollment or payment method">Método de matrícula o pago</legend>
+                                <legend class="co-card-title" data-en="Enrollment or payment method" data-es="Método de matrícula o pago">Enrollment or payment method</legend>
                                 <div class="co-methods">
-                                    <label class="co-method"><input type="radio" name="method" value="paypal" checked><span class="co-method-body"><span class="co-method-top"><strong data-en="PayPal or card">PayPal o tarjeta</strong><span class="co-method-tag" data-en="Immediate">Inmediato</span></span><small data-en="Your card details are processed securely on PayPal, never on this site.">Los datos de tu tarjeta se procesan de forma segura en PayPal, nunca en este sitio.</small></span></label>
-                                    <label class="co-method d-soon" aria-disabled="true"><input type="radio" name="method" value="convenio" disabled aria-describedby="agreement-soon"><span class="co-method-body"><span class="co-method-top"><strong data-en="University agreement or faculty scholarship">Convenio universitario o beca de cátedra</strong><span class="co-method-tag is-soon" data-en="Coming soon">Próximamente</span></span><small data-en="Covers the full amount with the code given by your faculty or teacher.">Exonera el monto total aplicando el código asignado por tu facultad o docente.</small><small class="d-soon-note" id="agreement-soon" data-en="Not available yet. For now you can only pay with PayPal.">Todavía no está disponible. Por ahora solo se puede pagar con PayPal.</small></span></label>
+                                    <label class="co-method"><input type="radio" name="method" value="paypal" checked><span class="co-method-body"><span class="co-method-top"><strong data-en="PayPal or card" data-es="PayPal o tarjeta">PayPal or card</strong><span class="co-method-tag" data-en="Immediate" data-es="Inmediato">Immediate</span></span><small data-en="Your card details are processed securely on PayPal, never on this site." data-es="Los datos de tu tarjeta se procesan de forma segura en PayPal, nunca en este sitio.">Your card details are processed securely on PayPal, never on this site.</small></span></label>
+                                    <label class="co-method d-soon" aria-disabled="true"><input type="radio" name="method" value="convenio" disabled aria-describedby="agreement-soon"><span class="co-method-body"><span class="co-method-top"><strong data-en="University agreement or faculty scholarship" data-es="Convenio universitario o beca de cátedra">University agreement or faculty scholarship</strong><span class="co-method-tag is-soon" data-en="Coming soon" data-es="Próximamente">Coming soon</span></span><small data-en="Covers the full amount with the code given by your faculty or teacher." data-es="Exonera el monto total aplicando el código asignado por tu facultad o docente.">Covers the full amount with the code given by your faculty or teacher.</small><small class="d-soon-note" id="agreement-soon" data-en="Not available yet. For now you can only pay with PayPal." data-es="Todavía no está disponible. Por ahora solo se puede pagar con PayPal.">Not available yet. For now you can only pay with PayPal.</small></span></label>
                                 </div>
                             </fieldset>
                         </div>
 
                         <div class="co-submit">
-                            <label class="co-check"><input id="buyer-terms" type="checkbox" required> <span data-en="I accept the academic enrollment terms and the privacy policy of Solara Field School, which will be published before payments are enabled.">Acepto las condiciones de matrícula académica y la política de privacidad de Solara Field School, que se publicarán antes de habilitar los pagos.</span></label>
+                            <label class="co-check"><input id="buyer-terms" type="checkbox" required> <span data-en="I accept the academic enrollment terms and the privacy policy of Solara Field School, which will be published before payments are enabled." data-es="Acepto las condiciones de matrícula académica y la política de privacidad de Solara Field School, que se publicarán antes de habilitar los pagos.">I accept the academic enrollment terms and the privacy policy of Solara Field School, which will be published before payments are enabled.</span></label>
                             <div class="form-message co-message" id="checkout-message" role="status" aria-live="polite"></div>
                             <div class="demo-approval co-approval" id="demo-approval" role="status" aria-live="polite" hidden></div>
-                            <button class="d-btn is-primary is-arrow co-pay" id="paypal-button" type="submit"><span id="pay-label">Confirmar y pagar</span></button>
-                            <p class="co-small" data-en="PayPal will open in a secure window to confirm the payment.">PayPal se abrirá en una ventana segura para confirmar el pago.</p>
+                            <button class="d-btn is-primary is-arrow co-pay" id="paypal-button" type="submit"><span id="pay-label">Confirm and pay</span></button>
+                            <p class="co-small" data-en="PayPal will open in a secure window to confirm the payment." data-es="PayPal se abrirá en una ventana segura para confirmar el pago.">PayPal will open in a secure window to confirm the payment.</p>
                         </div>
                     </form>
 
                     <aside class="co-card co-summary" aria-labelledby="summary-title">
-                        <div class="co-summary-head"><h2 id="summary-title" class="co-card-title" data-en="Order summary">Resumen del pedido</h2><span class="co-count" id="order-count"></span></div>
+                        <div class="co-summary-head"><h2 id="summary-title" class="co-card-title" data-en="Order summary" data-es="Resumen del pedido">Order summary</h2><span class="co-count" id="order-count"></span></div>
                         <ul class="co-items" id="order-items"></ul>
-                        <div class="co-tools"><button class="d-link" type="button" id="order-clear" hidden data-en="Empty cart">Vaciar carrito</button><p class="co-status" id="order-status" role="status"></p></div>
+                        <div class="co-tools"><button class="d-link" type="button" id="order-clear" hidden data-en="Empty cart" data-es="Vaciar carrito">Empty cart</button><p class="co-status" id="order-status" role="status"></p></div>
                         <form class="co-discount" id="discount-form" novalidate>
-                            <label for="discount-code" data-en="Discount code">Código de descuento</label>
+                            <label for="discount-code" data-en="Discount code" data-es="Código de descuento">Discount code</label>
                             <div class="co-discount-row">
-                                <input class="co-input" id="discount-code" name="discount" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" placeholder="Escribe tu código" data-en-placeholder="Enter your code" aria-describedby="discount-message">
-                                <button class="d-btn is-ghost co-apply" id="discount-apply" type="submit" data-en="Apply">Aplicar</button>
+                                <input class="co-input" id="discount-code" name="discount" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" placeholder="Enter your code" data-en-placeholder="Enter your code" data-es-placeholder="Escribe tu código" aria-describedby="discount-message">
+                                <button class="d-btn is-ghost co-apply" id="discount-apply" type="submit" data-en="Apply" data-es="Aplicar">Apply</button>
                             </div>
                             <p class="co-discount-message" id="discount-message" role="status" aria-live="polite"></p>
                             <p class="co-small" id="discount-help"></p>
                         </form>
                         <dl class="co-totals">
-                            <div><dt data-en="Subtotal">Subtotal</dt><dd id="order-subtotal"></dd></div>
-                            <div class="co-discount-line" id="discount-line" hidden><dt><span data-en="Discount">Descuento</span> <span id="discount-label"></span> <button class="d-link" id="discount-remove" type="button" data-en="Remove">Quitar</button></dt><dd id="order-discount"></dd></div>
-                            <div><dt data-en="Taxes">Impuestos</dt><dd data-en="To be calculated">Por calcular</dd></div>
-                            <div class="co-total"><dt data-en="Total">Total</dt><dd id="order-total"></dd></div>
+                            <div><dt data-en="Subtotal" data-es="Subtotal">Subtotal</dt><dd id="order-subtotal"></dd></div>
+                            <div class="co-discount-line" id="discount-line" hidden><dt><span data-en="Discount" data-es="Descuento">Discount</span> <span id="discount-label"></span> <button class="d-link" id="discount-remove" type="button" data-en="Remove" data-es="Quitar">Remove</button></dt><dd id="order-discount"></dd></div>
+                            <div><dt data-en="Taxes" data-es="Impuestos">Taxes</dt><dd data-en="To be calculated" data-es="Por calcular">To be calculated</dd></div>
+                            <div class="co-total"><dt data-en="Total" data-es="Total">Total</dt><dd id="order-total"></dd></div>
                         </dl>
-                        <p class="co-small" data-en="Prices in US dollars (USD).">Precios en dólares estadounidenses (USD).</p>
+                        <p class="co-small" data-en="Prices in US dollars (USD)." data-es="Precios en dólares estadounidenses (USD).">Prices in US dollars (USD).</p>
                     </aside>
                 </div>
             </div>
@@ -132,14 +132,14 @@
     </main>
 
     <footer class="site-footer" id="site-footer">
-        <noscript><div class="container footer-legal"><a href="./catalogo.html">Cursos</a><a href="./programas.html">Programas</a><a href="./publico.html">Público</a><a href="./blog.html">Blog</a></div></noscript>
+        <noscript><div class="container footer-legal"><a href="./catalogo.html">Courses</a><a href="./blog.html">Blog</a></div></noscript>
     </footer>
 
     <dialog class="cart-dialog" id="cart-dialog" aria-labelledby="cart-title">
-        <div class="dialog-heading"><h2 id="cart-title" data-en="Your cart">Tu carrito</h2><form method="dialog"><button class="button outline" aria-label="Cerrar carrito" data-en-label="Close cart" data-en="Close">Cerrar</button></form></div>
-        <p class="muted" data-en="Payments are not active yet. No charge will be made.">Los pagos todavía no están activos. No se realizará ningún cobro.</p>
+        <div class="dialog-heading"><h2 id="cart-title" data-en="Your cart" data-es="Tu carrito">Your cart</h2><form method="dialog"><button class="button outline" aria-label="Close cart" data-en-label="Close cart" data-es-label="Cerrar carrito" data-en="Close" data-es="Cerrar">Close</button></form></div>
+        <p class="muted" data-en="Payments are not active yet. No charge will be made." data-es="Los pagos todavía no están activos. No se realizará ningún cobro.">Payments are not active yet. No charge will be made.</p>
         <div id="cart-items"></div>
-        <div class="dialog-footer"><strong id="cart-total"></strong><button class="button dark" id="checkout" type="button" data-en="Go to payment">Ir a pagar</button></div>
+        <div class="dialog-footer"><strong id="cart-total"></strong><button class="button dark" id="checkout" type="button" data-en="Go to payment" data-es="Ir a pagar">Go to payment</button></div>
         <p id="checkout-status" class="muted" role="status"></p>
     </dialog>
 </body>
