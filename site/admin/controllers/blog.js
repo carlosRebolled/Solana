@@ -4,7 +4,7 @@ import { toast, busy, dialog, confirmAction } from '../core/ui.js';
 import { session } from '../core/state.js';
 import { Posts } from '../models/blog.js';
 import { Courses, Media } from '../models/catalog.js';
-import { blogPage, postForm } from '../views/blog.js';
+import { blogPage, postForm, imageLine, insertParagraph } from '../views/blog.js';
 
 export async function index({ el }) {
     const [posts, courses, images] = await Promise.all([Posts.all(), Courses.all(), Media.imageNames()]);
@@ -12,7 +12,7 @@ export async function index({ el }) {
 
     const edit = async (summary) => {
         const post = summary ? await Posts.find(summary.id) : null;
-        dialog(postForm(post, { images, courses }), {
+        const box = dialog(postForm(post, { images, courses }), {
             wide: true,
             onSubmit: async (data) => {
                 await Posts.save(post, data);
@@ -20,6 +20,7 @@ export async function index({ el }) {
                 refresh();
             }
         });
+        setupImageInsert(box.querySelector('form'));
     };
 
     el.querySelector('#new-post').addEventListener('click', () => edit());
@@ -32,5 +33,24 @@ export async function index({ el }) {
         if (button.matches('[data-delete]') && (await confirmAction(`Se borrará el artículo «${post.title_es}». No se puede deshacer.`))) {
             await busy(button, async () => { await Posts.remove(post.id); toast('Artículo borrado.'); refresh(); });
         }
+    });
+}
+
+// «Insertar imagen»: escribe la línea de la imagen en el texto (español o inglés) en el que se escribió
+// por última vez, donde estaba el cursor.
+function setupImageInsert(form) {
+    const bodies = [form.elements.body_es, form.elements.body_en];
+    let target = bodies[0];
+    for (const body of bodies) body.addEventListener('focus', () => { target = body; });
+    form.querySelector('[data-insert-image]').addEventListener('click', () => {
+        const name = form.querySelector('[data-image-name]').value;
+        const caption = form.querySelector('[data-image-caption]');
+        if (!name) return;
+        const { text, cursor } = insertParagraph(target.value, target.selectionStart ?? target.value.length, imageLine(name, caption.value));
+        target.value = text;
+        target.focus();
+        target.setSelectionRange(cursor, cursor);
+        caption.value = '';
+        toast('Imagen agregada al texto.');
     });
 }

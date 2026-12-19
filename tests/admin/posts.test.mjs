@@ -35,6 +35,21 @@ test('parseBody: párrafos, subtítulos, listas, pasos numerados y notas', () =>
     deepEqual(parseBody(''), []);
 });
 
+test('parseBody: imágenes dentro del texto', () => {
+    deepEqual(parseBody('Antes.\n\n[imagen: field | Un sendero al amanecer]\n[Image: Forest-2]\n\nDespués.'), [['', [
+        'Antes.',
+        { image: 'field', caption: 'Un sendero al amanecer' },
+        { image: 'forest-2', caption: '' },
+        'Después.'
+    ]]]);
+    equal(blockText({ image: 'field', caption: 'Pie' }), 'Pie');
+    equal(blockText({ image: 'field', caption: '' }), '');
+    // Solo nombres de imagen: nada de rutas, direcciones ni comillas; eso queda como texto normal.
+    for (const line of ['[imagen: ../secreto]', '[imagen: https://malo.example/x]', '[imagen: a"b]', '[imagen: ]', 'Mira [imagen: field] aquí']) {
+        deepEqual(parseBody(line), [['', [line]]], line);
+    }
+});
+
 test('artículos de ejemplo: completos en los dos idiomas, con fecha, índice, listas y consejo', () => {
     ok(staticPosts.length >= 6);
     const ids = new Set();

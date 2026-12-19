@@ -6,7 +6,7 @@ import { usersPage, userPage } from '../../site/admin/views/users.js';
 import { ordersPage, refundForm, couponsPage } from '../../site/admin/views/sales.js';
 import { dashboardPage, warnings, mailStat } from '../../site/admin/views/dashboard.js';
 import { feedbackPage, auditPage } from '../../site/admin/views/site.js';
-import { blogPage, postForm } from '../../site/admin/views/blog.js';
+import { blogPage, postForm, imageLine, insertParagraph } from '../../site/admin/views/blog.js';
 import { courseFields, lessonForm } from '../../site/admin/views/courses.js';
 import { navigation, loginForm } from '../../site/admin/views/layout.js';
 import { money, esc } from '../../site/admin/core/format.js';
@@ -134,6 +134,19 @@ test('blog: el colaborador solo ve «Borrar» en sus artículos; los publicados 
     assert.match(blogPage({ posts: [], me: { id: 'a', role: 'admin' } }), /Todavía no hay artículos/);
     assert.match(postForm(null, { images: ['field'], courses: [] }), /name="id"/, 'el identificador solo se pide al crear');
     assert.doesNotMatch(postForm(posts[0], { images: ['field'], courses: [] }), /name="id"/);
+});
+
+test('blog: «Insertar imagen» ofrece las imágenes y no se guarda como campo del artículo', () => {
+    const html = postForm(null, { images: ['field', 'mi-foto'], courses: [] });
+    assert.match(html, /data-insert-image/);
+    assert.match(html, /<option value="mi-foto">mi-foto<\/option>/);
+    const tool = html.split('adm-insert-image')[1].split('</small></div>')[0];
+    assert.doesNotMatch(tool, /name=/, 'sus campos no se envían con el formulario');
+    assert.equal(imageLine('field', '  Un pie\ncon salto  '), '[imagen: field | Un pie con salto]');
+    assert.equal(imageLine('field'), '[imagen: field]');
+    assert.deepEqual(insertParagraph('', 0, 'X'), { text: 'X\n', cursor: 1 });
+    assert.deepEqual(insertParagraph('Uno\n\nDos', 3, 'X'), { text: 'Uno\n\nX\n\nDos', cursor: 6 });
+    assert.equal(insertParagraph('Uno dos', 3, 'X').text, 'Uno\n\nX\n\ndos', 'parte el párrafo donde está el cursor');
 });
 
 test('cursos: el colaborador ve el precio y la vista previa, pero no los puede cambiar', () => {

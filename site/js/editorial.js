@@ -162,6 +162,10 @@ export function renderEditorial(locale) {
             <div class="editorial-grid">${related.map((entry) => card(entry)).join('')}</div>
         </section>` : ''}
         </div>`;
+    // Si una imagen del texto no existe (se borró o el nombre está mal escrito), no queda un hueco roto.
+    for (const image of article.querySelectorAll('.article-figure img')) {
+        image.addEventListener('error', () => image.closest('figure').remove(), { once: true });
+    }
 }
 
 const backLink = () => `<a class="article-back" href="./blog.html">${tr('Volver al blog', 'Back to the blog')}</a>`;
@@ -172,6 +176,8 @@ const courseDescription = (course) => (language === 'en' ? englishCourses[course
 function renderBlock(block) {
     if (typeof block === 'string') return `<p>${esc(block)}</p>`;
     if (block.note !== undefined) return `<p class="article-note" role="note">${esc(block.note)}</p>`;
+    // El pie de foto la describe; sin pie, la imagen es decorativa (alt vacío).
+    if (block.image !== undefined) return `<figure class="article-figure"><img src="./media/${esc(block.image)}.jpg" width="960" height="600" alt="" loading="lazy">${block.caption ? `<figcaption>${esc(block.caption)}</figcaption>` : ''}</figure>`;
     const tag = block.list === 'ol' ? 'ol' : 'ul';
     return `<${tag}>${block.items.map((item) => `<li>${esc(item)}</li>`).join('')}</${tag}>`;
 }
