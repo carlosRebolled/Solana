@@ -170,9 +170,11 @@ test('navegación: portada → cursos → curso → vista previa, y el curso lle
     await expect(page.locator('#lesson-preview video')).toHaveCount(0);
 });
 
-test('curso: temario con todas las clases bloqueadas, «por cátedra» próximamente y sin clase gratis', async ({ page }) => {
+test('curso: sin temario, aula, docentes ni opiniones; «por cátedra» próximamente y sin clase gratis', async ({ page }) => {
     await page.goto('/curso.html?curso=campo');
-    await expect(page.locator('#course-syllabus .module-progress')).toContainText('2 clases');
+    for (const id of ['#temario', '#lecciones', '#docentes', '#opiniones', '#player']) await expect(page.locator(id)).toHaveCount(0);
+    await expect(page.locator('.course-tabs a')).toHaveText(['Qué aprenderás', 'Preguntas']);
+    await expect(page.locator('#course-count')).toHaveText('2 clases');
     await expect(page.locator('#buy-now')).toHaveText('Matricularme ahora');
     await expect(page.locator('body')).not.toContainText(/Clase 1 abierta|clase gratis|Acceso anual/);
     await expect(page.locator('#chair-access')).toHaveAttribute('aria-disabled', 'true');
@@ -181,7 +183,6 @@ test('curso: temario con todas las clases bloqueadas, «por cátedra» próximam
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solara-demo-cart') ?? '[]'))).toEqual([]);
     // Sin comprar, todas las clases están bloqueadas y se puede agregar al carrito.
     await expect(page.locator('#course-status')).toHaveText('Curso disponible');
-    await expect(page.locator('.lesson-row[data-locked="true"]')).toHaveCount(2);
     await expect(page.locator('#add-course')).toBeEnabled();
     await expect(page.locator('#preview-caption')).toContainText('se desbloquean al comprar');
 });
@@ -259,24 +260,20 @@ test('menú: Cursos, Blog, Contacto y Preguntas llevan a su página o sección',
 test('curso: las pestañas abren cada sección en una ventana sin mover la página', async ({ page }) => {
     await page.goto('/curso.html?curso=campo');
     await page.waitForLoadState('networkidle');
-    const tab = page.locator('.course-tabs a[href="#temario"]');
+    const tab = page.locator('.course-tabs a[href="#aprendizaje"]');
     await tab.scrollIntoViewIfNeeded();
     const before = await page.evaluate(() => scrollY);
     await tab.click();
     const dialog = page.locator('#section-dialog');
     await expect(dialog).toBeVisible();
-    await expect(page.locator('#section-dialog-title')).toHaveText('Temario y ejercicios');
+    await expect(page.locator('#section-dialog-title')).toHaveText('Qué aprenderás');
     expect(await page.evaluate(() => scrollY)).toBe(before);
-    await dialog.locator('[data-open-lesson="1"]').click();
-    await expect(page.locator('#section-dialog-title')).toHaveText('Aula virtual');
-    await expect(dialog.locator('#player')).toBeVisible();
-    await expect(page.locator('#lessons [data-lesson="1"]')).toHaveAttribute('aria-current', 'true');
-    await expect(page.locator('#temario #course-syllabus')).toHaveCount(1);
+    await expect(dialog.locator('#course-outcomes li')).toHaveCount(2);
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await expect(page.locator('#lecciones #player')).toHaveCount(1);
+    await expect(page.locator('#aprendizaje #course-outcomes')).toHaveCount(1);
     await expect(tab).toBeFocused();
-    for (const [id, title] of [['aprendizaje', 'Qué aprenderás'], ['docentes', 'Quién enseña el curso'], ['opiniones', 'Opiniones'], ['preguntas-curso', 'Preguntas frecuentes']]) {
+    for (const [id, title] of [['preguntas-curso', 'Preguntas frecuentes']]) {
         await page.locator(`.course-tabs a[href="#${id}"]`).click();
         await expect(page.locator('#section-dialog-title')).toHaveText(title);
         await page.locator('#section-dialog-close').click();
@@ -346,7 +343,7 @@ test('pago: debajo del código aparece el correo para pedir un descuento', async
     await expect(link).toHaveAttribute('href', /^mailto:prueba@prueba\.com\?subject=/);
 });
 
-test('curso: tarjeta de progreso con anillo y temario con casillas que siguen al reproductor', async ({ page }) => {
+test('curso: tarjeta de progreso con anillo; «Empezar» abre la clase en el aula del campus', async ({ page }) => {
     // Solo quien compró el curso marca clases (la cuenta de demostración tiene «campo»).
     await page.goto('/login.html');
     await demoLogin(page);
@@ -356,21 +353,15 @@ test('curso: tarjeta de progreso con anillo y temario con casillas que siguen al
     await expect(card).toBeVisible();
     await expect(card).toHaveAttribute('data-status', 'new');
     await expect(card.locator('.progress-ring')).toHaveAttribute('aria-label', /^0%/);
-    await expect(page.locator('#course-start')).toHaveAttribute('href', '#temario');
-    await card.getByRole('link', { name: 'Empezar' }).click();
-    const dialog = page.locator('#section-dialog');
-    await expect(page.locator('#section-dialog-title')).toHaveText('Aula virtual');
-    await expect(page.locator('.course-tabs a[href="#lecciones"]')).toHaveAttribute('aria-current', 'true');
-    await dialog.locator('#complete-lesson').click();
-    await expect(page.locator('#lessons [data-lesson="0"]')).toHaveAttribute('data-done', 'true');
-    await expect(page.locator('#progress-bar')).toHaveAttribute('style', /width: ?50%/);
-    await page.keyboard.press('Escape');
-    await expect(page.locator('.course-tabs a[aria-current]')).toHaveCount(0);
+    await expect(page.locator('#course-start')).toHaveAttribute('href', '#aprendizaje');
+    await expect(card.getByRole('link', { name: 'Hoja de progreso' })).toHaveAttribute('href', './campus.html#progreso');
+    // Con una clase vista, la tarjeta sigue con la segunda.
+    await page.evaluate(() => localStorage.setItem('solara-demo-progress', JSON.stringify(['campo:0'])));
+    await page.reload();
     await expect(card).toHaveAttribute('data-status', 'active');
     await expect(card.locator('.progress-ring')).toHaveAttribute('aria-label', /^50%/);
-    await expect(card.getByRole('link', { name: 'Hoja de progreso' })).toHaveAttribute('href', './campus.html#progreso');
-    await expect(page.locator('#course-syllabus .lesson-row[data-done="true"]')).toHaveCount(1);
-    await expect(page.locator('#course-syllabus .module-progress')).toContainText('50%');
+    await card.getByRole('link', { name: 'Continuar clase 2' }).click();
+    await expect(page).toHaveURL(/campus\.html#curso\/campo\/2/);
     await page.goto('/curso.html?curso=gestion-riesgos');
     await expect(page.locator('#course-progress-card')).toBeHidden();
 });
@@ -746,14 +737,7 @@ test('acceso por pago: las clases están bloqueadas hasta pagar y se desbloquean
     await allAvailable(page);
     // Sin sesión, en la ficha pública todas las clases están bloqueadas (también la primera).
     await page.goto('/cursos/sendero.html');
-    await expect(page.locator('#course-syllabus .lesson-row[data-locked="true"]')).toHaveCount(2);
-    for (const lesson of ['1', '0']) {
-        await page.locator(`#lessons [data-lesson="${lesson}"]`).click();
-        await expect(page.locator('#lesson-lock')).toBeVisible();
-        await expect(page.locator('#lesson-lock')).toContainText('Clase bloqueada');
-        await expect(page.locator('#player')).not.toHaveAttribute('src', /mp4/);
-        await expect(page.locator('#complete-lesson')).toBeHidden();
-    }
+    await expect(page.locator('#preview-caption')).toContainText('se desbloquean al comprar');
     // Con la cuenta de demostración, «Lectura del paisaje» todavía no está pagado.
     await page.goto('/login.html');
     await demoLogin(page);
@@ -1264,8 +1248,8 @@ test('curso Próximamente: sin precio y «Avísame» con formulario sin cuenta',
     await expect(page.locator('#buy-price')).toHaveText('Próximamente');
     await expect(page.locator('#buy-price-note')).toContainText('Fecha estimada: 1 de marzo de 2099');
     await expect(page.locator('#buy-card')).not.toContainText('USD');
-    // Sin ficha: no hay temario, clases, docentes, opiniones, preguntas ni carrito; solo «Avísame».
-    for (const id of ['#temario', '#lecciones', '#docentes', '#opiniones', '#preguntas-curso', '#add-course', '#buy-includes', '#course-stats', '.course-tabs']) await expect(page.locator(id)).toBeHidden();
+    // Sin ficha: no hay preguntas ni carrito; solo «Avísame».
+    for (const id of ['#preguntas-curso', '#add-course', '#buy-includes', '#course-stats', '.course-tabs']) await expect(page.locator(id)).toBeHidden();
     await expect(page.locator('#buy-now')).toHaveText('Avísame cuando esté disponible');
     await page.locator('#buy-now').click();
 

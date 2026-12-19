@@ -295,5 +295,5 @@ html:root body.course-ui #course-content[data-sale-state="soon"] :is(.cd-detail,
 .enroll-login { display: block; line-height: 1.5; }
 .enroll-login-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
-/* «Qué aprenderás», opiniones y preguntas van al centro y más angostos: a todo lo ancho las tarjetas se ven estiradas. */
-html:root body.course-ui #aprendizaje.d-wrap, html:root body.course-ui #opiniones.d-wrap, html:root body.course-ui #preguntas-curso.d-wrap { max-width: 1040px; }
+/* «Qué aprenderás», «Para quién» y las preguntas van al centro y más angostos: a todo lo ancho las tarjetas se ven estiradas. */
+html:root body.course-ui #aprendizaje.d-wrap, html:root body.course-ui #para-quien.d-wrap, html:root body.course-ui #preguntas-curso.d-wrap { max-width: 1040px; }

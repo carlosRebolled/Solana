@@ -53,10 +53,9 @@ test('las páginas estáticas funcionan: el curso se reproduce y el carrito resp
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
     await expect(page.locator('a[href="./catalogo.html"]').first()).toHaveJSProperty('href', 'http://127.0.0.1:8875/catalogo.html');
     // Los enlaces «#…» se quedan en la misma página.
-    await page.locator('.course-tabs a[href="#temario"]').click();
-    await expect(page).toHaveURL(/\/cursos\/campo#temario$/);
+    await page.locator('.course-tabs a[href="#aprendizaje"]').click();
+    await expect(page).toHaveURL(/\/cursos\/campo#aprendizaje$/);
     await page.keyboard.press('Escape');
-    await expect(page.locator('#lessons .lesson')).toHaveCount(2);
     await page.locator('#add-course').click();
     await expect(page.locator('#cart-count')).toHaveText('1');
 });
