@@ -2,7 +2,7 @@
 // publicados desde el panel (/api/posts); sin servidor (demostración), los de ejemplo de posts.js.
 // Todo texto se escapa: los artículos los escriben personas desde el panel.
 import { pageHref, backend, findCourse, englishCourses } from './data.js';
-import { esc } from './ui.js';
+import { esc, salePrice } from './ui.js';
 import { topics, staticPosts, parseBody, blockText } from './posts.js';
 
 // Formato común: { id, topic, image, course, date, es: [título, resumen, secciones], en: [...] }, donde
@@ -137,35 +137,61 @@ export function renderEditorial(locale) {
     const course = post.course && findCourse(post.course);
     // Primero los del mismo tema; después, los más recientes.
     const related = posts.filter((entry) => entry.id !== id).sort((a, b) => (b.topic === post.topic) - (a.topic === post.topic)).slice(0, 2);
-    article.innerHTML = `<header class="article-head d-hero"><div class="d-wrap article-wrap">
-            ${backLink()}
-            <p class="editorial-meta"><span class="post-chip">${esc(topicName(post.topic))}</span></p>
-            <h1>${esc(title)}</h1><p class="article-intro">${esc(excerpt)}</p>
-            <p class="article-byline"><span class="post-avatar" aria-hidden="true">S</span><span>${tr('Equipo Solara', 'Solara team')}</span>${timeTag(post.date)}<span>${readingTime(post)} ${tr('min de lectura', 'min read')}</span></p>
-        </div></header>
-        <div class="d-wrap article-wrap article-main">
-        <img class="article-cover" src="./media/${esc(post.image)}.jpg" width="960" height="480" alt="">
-        <div class="article-body">
-            ${headings.length >= 3 ? `<nav class="article-toc" aria-label="${tr('En este artículo', 'In this article')}"><p class="article-toc-title">${tr('En este artículo', 'In this article')}</p><ol>${headings.map(([heading, , anchor]) => `<li><a href="#${anchor}">${esc(heading)}</a></li>`).join('')}</ol></nav>` : ''}
-            ${anchored.map(([heading, blocks, anchor]) => `<section${anchor ? ` id="${anchor}"` : ''}>${heading ? `<h2>${esc(heading)}</h2>` : ''}${blocks.map(renderBlock).join('')}</section>`).join('')}
-            ${course ? `<aside class="article-course" aria-label="${tr('Curso relacionado', 'Related course')}">
-                <p class="eyebrow">${tr('Curso relacionado', 'Related course')}</p>
-                <h2>${esc(courseTitle(course))}</h2><p>${esc(courseDescription(course))}</p>
-                <a class="d-btn is-primary is-small is-arrow" href="${pageHref('course', post.course, language)}">${tr('Ver el curso', 'View the course')}</a>
-            </aside>` : ''}
-            <div class="article-share">
-                <button class="d-btn is-ghost is-small" type="button" data-copy-link>${tr('Copiar enlace del artículo', 'Copy article link')}</button>
-                <span class="muted" role="status" data-copy-status></span>
+    const lessons = course ? course.lessons.length : 0;
+    // Diseño del artículo: cabecera (volver, tema, lectura y fecha, título, resumen, autor y «Compartir»),
+    // foto de portada, texto con índice y curso relacionado a la derecha, y «Sigue leyendo» abajo.
+    article.innerHTML = `<header class="article-head"><div class="d-wrap article-wrap">
+            <div class="article-top">
+                ${backLink()}
+                <p class="article-meta"><span class="post-chip">${esc(topicName(post.topic))}</span><span class="article-meta-text">${minutes(post)}${post.date ? ` · ${timeTag(post.date)}` : ''}</span></p>
             </div>
-        </div>
-        ${related.length ? `<section class="related-posts"><h2>${tr('También te puede interesar', 'You may also like')}</h2>
-            <div class="editorial-grid">${related.map((entry) => card(entry)).join('')}</div>
-        </section>` : ''}
-        </div>`;
+            <div class="article-titles"><h1>${esc(title)}</h1><p class="article-intro">${esc(excerpt)}</p></div>
+            <div class="article-author">
+                <p class="article-byline"><span class="post-avatar" aria-hidden="true">S</span><span><strong>${tr('Equipo Solara', 'Solara team')}</strong><small>Solara Field School · Cartago, Costa Rica</small></span></p>
+                <div class="article-share">
+                    <button class="article-action" type="button" data-copy-link>${shareIcon}<span>${tr('Compartir', 'Share')}</span></button>
+                    <span role="status" data-copy-status></span>
+                </div>
+            </div>
+        </div></header>
+        <section class="article-reading"><div class="d-wrap article-wrap">
+            <img class="article-cover" src="./media/${esc(post.image)}.jpg" width="1040" height="585" alt="">
+            <div class="article-layout">
+                <div class="article-body">
+                    ${anchored.map(([heading, blocks, anchor]) => `<section${anchor ? ` id="${anchor}"` : ''}>${heading ? `<h2>${esc(heading)}</h2>` : ''}${blocks.map(renderBlock).join('')}</section>`).join('')}
+                </div>
+                ${headings.length >= 2 || course ? `<aside class="article-side">
+                    ${headings.length >= 2 ? `<nav class="article-toc" aria-label="${tr('En este artículo', 'In this article')}"><p class="article-toc-title">${tr('En este artículo', 'In this article')}</p><ol>${headings.map(([heading, , anchor]) => `<li><a href="#${anchor}">${esc(heading)}</a></li>`).join('')}</ol></nav>` : ''}
+                    ${course ? `<div class="article-course" role="complementary" aria-label="${tr('Curso relacionado', 'Related course')}">
+                        <p class="article-course-top"><span class="article-course-chip">${tr('Curso relacionado', 'Related course')}</span><span>${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}</span></p>
+                        <h2>${esc(courseTitle(course))}</h2><p class="article-course-text">${esc(courseDescription(course))}</p>
+                        <p class="article-course-foot"><span class="article-course-price">${salePrice(course)}</span><a class="article-course-link" href="${pageHref('course', post.course, language)}">${tr('Ver curso', 'View course')} <span aria-hidden="true">→</span></a></p>
+                    </div>` : ''}
+                </aside>` : ''}
+            </div>
+        </div></section>
+        ${related.length ? `<section class="article-more related-posts" aria-labelledby="related-title"><div class="d-wrap article-wrap">
+            <div class="article-more-head"><h2 id="related-title">${tr('Sigue leyendo', 'Keep reading')}</h2><a href="./blog.html">${tr('Ver todos los artículos', 'View all articles')} <span aria-hidden="true">→</span></a></div>
+            <div class="article-more-grid">${related.map(relatedCard).join('')}</div>
+        </div></section>` : ''}`;
     // Si una imagen del texto no existe (se borró o el nombre está mal escrito), no queda un hueco roto.
     for (const image of article.querySelectorAll('.article-figure img')) {
         image.addEventListener('error', () => image.closest('figure').remove(), { once: true });
     }
+}
+
+const shareIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 8a3 3 0 1 0-2.8-4M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm12 7a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.6 13.5l6.8 4M15.4 6.5l-6.8 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+
+// Tarjeta de «Sigue leyendo»: tema, minutos de lectura, título, resumen y «Leer artículo →».
+function relatedCard(post) {
+    const [title, excerpt] = post[language];
+    const href = `./articulo.html?post=${encodeURIComponent(post.id)}`;
+    return `<article class="article-more-card">
+        <p class="article-more-meta"><span class="article-more-topic">${esc(topicName(post.topic))}</span><span>${minutes(post)}</span></p>
+        <h3><a href="${href}">${esc(title)}</a></h3>
+        <p>${esc(excerpt)}</p>
+        <span class="article-more-link" aria-hidden="true">${tr('Leer artículo', 'Read article')} →</span>
+    </article>`;
 }
 
 const backLink = () => `<a class="article-back" href="./blog.html">${tr('Volver al blog', 'Back to the blog')}</a>`;

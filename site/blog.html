@@ -1,18 +1,19 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
     <meta charset="utf-8">
     <script src="./js/theme-init.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Guías y artículos de Solara Field School sobre educación al aire libre.">
+    <meta name="description" content="Guides and articles on outdoor and experiential education from Solara Field School.">
     <title>Blog | Solara Field School</title>
     <!-- seo -->
     <link rel="canonical" href="https://solarafieldschool.com/blog">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Solara Field School">
-    <meta property="og:locale" content="es_CR">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:locale:alternate" content="es_CR">
     <meta property="og:title" content="Blog | Solara Field School">
-    <meta property="og:description" content="Guías y artículos de Solara Field School sobre educación al aire libre.">
+    <meta property="og:description" content="Guides and articles on outdoor and experiential education from Solara Field School.">
     <meta property="og:url" content="https://solarafieldschool.com/blog">
     <meta property="og:image" content="https://solarafieldschool.com/media/trail.jpg">
     <meta name="twitter:card" content="summary_large_image">
@@ -32,21 +33,21 @@
     <script type="module" src="./js/app.js"></script>
 </head>
 <body class="editorial-page">
-    <a class="skip" href="#main" data-en="Skip to content">Ir al contenido</a>
+    <a class="skip" href="#main" data-en="Skip to content" data-es="Ir al contenido">Skip to content</a>
     <header class="top d-top">
         <div class="d-wrap d-nav">
             <a class="brand d-brand" href="./"><img src="./media/solara-flor.png" alt="" width="32" height="32"><span>solara<small>Field School · Cartago</small></span></a>
-            <nav id="main-navigation" aria-label="Principal" data-en-label="Main navigation">
-                <a href="./catalogo.html" data-en="Courses">Cursos</a>
-                <a href="./blog.html" data-en="Blog">Blog</a>
-                <a href="./#escribenos" data-en="Contact">Contacto</a>
-                <a href="./#preguntas" data-en="Questions">Preguntas</a>
+            <nav id="main-navigation" aria-label="Main navigation" data-en-label="Main navigation" data-es-label="Principal">
+                <a href="./catalogo.html" data-en="Courses" data-es="Cursos">Courses</a>
+                <a href="./blog.html" data-en="Blog" data-es="Blog">Blog</a>
+                <a href="./#escribenos" data-en="Contact" data-es="Contacto">Contact</a>
+                <a href="./#preguntas" data-en="Questions" data-es="Preguntas">Questions</a>
             </nav>
             <div class="nav-actions">
-                <button class="d-icon-btn" id="open-cart" type="button"><span data-en="Cart">Carrito</span> <span id="cart-count">0</span></button>
-                <button class="d-settings-btn" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel"><span class="d-settings-icon" aria-hidden="true"></span><span class="d-settings-text">Configuración</span></button>
-                <a class="d-login" id="account-link" href="./login.html"><span class="account-label">Iniciar sesión</span></a>
-                <button class="d-menu-btn mobile-menu" id="navigation-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" data-en="Menu">Menú</button>
+                <button class="d-icon-btn" id="open-cart" type="button"><span data-en="Cart" data-es="Carrito">Cart</span> <span id="cart-count">0</span></button>
+                <button class="d-settings-btn" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel"><span class="d-settings-icon" aria-hidden="true"></span><span class="d-settings-text">Settings</span></button>
+                <a class="d-login" id="account-link" href="./login.html"><span class="account-label">Sign in</span></a>
+                <button class="d-menu-btn mobile-menu" id="navigation-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" data-en="Menu" data-es="Menú">Menu</button>
                 <div class="d-settings" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden><select id="language"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select></div>
             </div>
         </div>
@@ -55,50 +56,50 @@
         <section class="d-hero blog-hero" aria-labelledby="blog-title">
             <div class="d-wrap blog-wrap">
                 <div class="blog-intro">
-                    <p class="d-eyebrow blog-eyebrow" data-en="Field journal">Bitácora de campo</p>
-                    <h1 id="blog-title" data-en="The latest from the Solara blog">Lo último del blog de Solara</h1>
-                    <p class="blog-lead" data-en="Practical guides, teaching ideas and university experiences for learning outdoors.">Guías prácticas, ideas metodológicas y experiencias universitarias para aprender al aire libre.</p>
+                    <p class="d-eyebrow blog-eyebrow" data-en="Field journal" data-es="Bitácora de campo">Field journal</p>
+                    <h1 id="blog-title" data-en="The latest from the Solara blog" data-es="Lo último del blog de Solara">The latest from the Solara blog</h1>
+                    <p class="blog-lead" data-en="Practical guides, teaching ideas and university experiences for learning outdoors." data-es="Guías prácticas, ideas metodológicas y experiencias universitarias para aprender al aire libre.">Practical guides, teaching ideas and university experiences for learning outdoors.</p>
                 </div>
                 <form class="blog-search" id="blog-search-form" role="search">
-                    <label class="sr-only" for="blog-search" data-en="Search articles">Buscar artículos</label>
+                    <label class="sr-only" for="blog-search" data-en="Search articles" data-es="Buscar artículos">Search articles</label>
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                    <input id="blog-search" type="search" placeholder="Busca artículos, ideas o guías…" data-en-placeholder="Search articles, ideas, guides…">
-                    <button class="blog-search-btn" type="submit" data-en="Search">Buscar</button>
+                    <input id="blog-search" type="search" placeholder="Search articles, ideas, guides…" data-en-placeholder="Search articles, ideas, guides…" data-es-placeholder="Busca artículos, ideas o guías…">
+                    <button class="blog-search-btn" type="submit" data-en="Search" data-es="Buscar">Search</button>
                 </form>
-                <div class="blog-topics" id="blog-topics" role="group" aria-label="Temas" data-en-label="Topics">
-                    <button type="button" data-topic="" aria-pressed="true" data-en="All">Todos</button>
-                    <button type="button" data-topic="campo" aria-pressed="false" data-en="Fieldwork">Trabajo de campo</button>
-                    <button type="button" data-topic="biodiversidad" aria-pressed="false" data-en="Biodiversity">Biodiversidad</button>
-                    <button type="button" data-topic="educacion" aria-pressed="false" data-en="Education">Educación</button>
+                <div class="blog-topics" id="blog-topics" role="group" aria-label="Topics" data-en-label="Topics" data-es-label="Temas">
+                    <button type="button" data-topic="" aria-pressed="true" data-en="All" data-es="Todos">All</button>
+                    <button type="button" data-topic="campo" aria-pressed="false" data-en="Fieldwork" data-es="Trabajo de campo">Fieldwork</button>
+                    <button type="button" data-topic="biodiversidad" aria-pressed="false" data-en="Biodiversity" data-es="Biodiversidad">Biodiversity</button>
+                    <button type="button" data-topic="educacion" aria-pressed="false" data-en="Education" data-es="Educación">Education</button>
                 </div>
             </div>
         </section>
-        <section class="blog-featured-band" aria-label="Artículo destacado" data-en-label="Featured article">
+        <section class="blog-featured-band" aria-label="Featured article" data-en-label="Featured article" data-es-label="Artículo destacado">
             <div class="d-wrap blog-wrap"><div id="blog-featured"></div></div>
         </section>
         <section class="blog-latest" aria-labelledby="articles-title" id="articulos">
             <div class="d-wrap blog-wrap">
                 <div class="blog-section-head">
                     <div>
-                        <h2 id="articles-title" data-en="Latest articles">Últimos artículos</h2>
-                        <p data-en="Guides and ideas from the field.">Guías e ideas desde el campo.</p>
+                        <h2 id="articles-title" data-en="Latest articles" data-es="Últimos artículos">Latest articles</h2>
+                        <p data-en="Guides and ideas from the field." data-es="Guías e ideas desde el campo.">Guides and ideas from the field.</p>
                     </div>
                     <p class="blog-count" id="blog-results" role="status"></p>
                 </div>
                 <div class="editorial-grid" id="blog-posts"></div>
-                <noscript>Activa JavaScript para leer los artículos y usar los filtros.</noscript>
+                <noscript>Enable JavaScript to read the articles and use the filters.</noscript>
                 <section class="blog-newsletter" aria-labelledby="newsletter-title">
                     <div class="blog-newsletter-copy">
-                        <p class="blog-eyebrow" data-en="Field newsletter">Boletín de campo</p>
-                        <h2 id="newsletter-title" data-en="New guides and ideas for your next outing.">Nuevas guías e ideas para tu próxima salida.</h2>
-                        <p class="blog-newsletter-note" data-en="A monthly summary for students and teachers. No unnecessary emails.">Resumen mensual para estudiantes y docentes. Sin correos innecesarios.</p>
-                        <p class="d-soon-note" data-en="Demo: we don’t send emails yet.">Demostración: todavía no enviamos correos.</p>
+                        <p class="blog-eyebrow" data-en="Field newsletter" data-es="Boletín de campo">Field newsletter</p>
+                        <h2 id="newsletter-title" data-en="New guides and ideas for your next outing." data-es="Nuevas guías e ideas para tu próxima salida.">New guides and ideas for your next outing.</h2>
+                        <p class="blog-newsletter-note" data-en="A monthly summary for students and teachers. No unnecessary emails." data-es="Resumen mensual para estudiantes y docentes. Sin correos innecesarios.">A monthly summary for students and teachers. No unnecessary emails.</p>
+                        <p class="d-soon-note" data-en="Demo: we don’t send emails yet." data-es="Demostración: todavía no enviamos correos.">Demo: we don’t send emails yet.</p>
                     </div>
                     <form id="blog-newsletter" novalidate>
-                        <label class="sr-only" for="newsletter-email" data-en="Email">Correo electrónico</label>
+                        <label class="sr-only" for="newsletter-email" data-en="Email" data-es="Correo electrónico">Email</label>
                         <div class="blog-newsletter-row">
-                            <input id="newsletter-email" type="email" autocomplete="email" placeholder="tu@universidad.edu" data-en-placeholder="you@university.edu" required>
-                            <button class="blog-newsletter-btn" type="submit" data-en="Subscribe">Suscribirme</button>
+                            <input id="newsletter-email" type="email" autocomplete="email" placeholder="you@university.edu" data-en-placeholder="you@university.edu" data-es-placeholder="tu@universidad.edu" required>
+                            <button class="blog-newsletter-btn" type="submit" data-en="Subscribe" data-es="Suscribirme">Subscribe</button>
                         </div>
                         <p class="blog-newsletter-message" id="newsletter-message" role="status"></p>
                     </form>
@@ -107,14 +108,14 @@
         </section>
     </main>
     <footer class="site-footer" id="site-footer">
-        <noscript><div class="container footer-legal"><a href="./catalogo.html">Cursos</a><a href="./programas.html">Programas</a><a href="./publico.html">Público</a><a href="./blog.html">Blog</a></div></noscript>
+        <noscript><div class="container footer-legal"><a href="./catalogo.html">Courses</a><a href="./blog.html">Blog</a></div></noscript>
     </footer>
 
     <dialog class="cart-dialog" id="cart-dialog" aria-labelledby="cart-title">
-        <div class="dialog-heading"><h2 id="cart-title" data-en="Your cart">Tu carrito</h2><form method="dialog"><button class="button outline" aria-label="Cerrar carrito" data-en-label="Close cart" data-en="Close">Cerrar</button></form></div>
-        <p class="muted" data-en="Payments are not active yet. No charge will be made.">Los pagos todavía no están activos. No se realizará ningún cobro.</p>
+        <div class="dialog-heading"><h2 id="cart-title" data-en="Your cart" data-es="Tu carrito">Your cart</h2><form method="dialog"><button class="button outline" aria-label="Close cart" data-en-label="Close cart" data-es-label="Cerrar carrito" data-en="Close" data-es="Cerrar">Close</button></form></div>
+        <p class="muted" data-en="Payments are not active yet. No charge will be made." data-es="Los pagos todavía no están activos. No se realizará ningún cobro.">Payments are not active yet. No charge will be made.</p>
         <div id="cart-items"></div>
-        <div class="dialog-footer"><strong id="cart-total"></strong><button class="button dark" id="checkout" type="button" data-en="Go to payment">Ir a pagar</button></div>
+        <div class="dialog-footer"><strong id="cart-total"></strong><button class="button dark" id="checkout" type="button" data-en="Go to payment" data-es="Ir a pagar">Go to payment</button></div>
         <p id="checkout-status" class="muted" role="status"></p>
     </dialog>
 </body>

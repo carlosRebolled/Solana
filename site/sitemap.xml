@@ -2,57 +2,49 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://solarafieldschool.com/</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
   </url>
   <url>
     <loc>https://solarafieldschool.com/catalogo</loc>
-    <lastmod>2026-12-18</lastmod>
-  </url>
-  <url>
-    <loc>https://solarafieldschool.com/programas</loc>
-    <lastmod>2026-12-18</lastmod>
-  </url>
-  <url>
-    <loc>https://solarafieldschool.com/publico</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
   </url>
   <url>
     <loc>https://solarafieldschool.com/blog</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
   </url>
   <url>
     <loc>https://solarafieldschool.com/cursos/campo</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/campo"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/fieldwork-fundamentals"/>
   </url>
   <url>
     <loc>https://solarafieldschool.com/courses/fieldwork-fundamentals</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/campo"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/fieldwork-fundamentals"/>
   </url>
   <url>
     <loc>https://solarafieldschool.com/cursos/biodiversidad</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/biodiversidad"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/observing-biodiversity"/>
   </url>
   <url>
     <loc>https://solarafieldschool.com/courses/observing-biodiversity</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/biodiversidad"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/observing-biodiversity"/>
   </url>
   <url>
     <loc>https://solarafieldschool.com/cursos/sendero</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/sendero"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/reading-the-landscape"/>
   </url>
   <url>
     <loc>https://solarafieldschool.com/courses/reading-the-landscape</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/sendero"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/reading-the-landscape"/>
   </url>

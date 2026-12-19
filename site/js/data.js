@@ -147,25 +147,6 @@ export const testimonials = [
     }
 ];
 
-// Formatos de entrega del portafolio (sección 4.4), presentados en la sección de comunidad.
-export const events = [
-    {
-        color: 'sky', image: 'field', href: './programas.html',
-        title: ['Experiencias de campo', 'Field learning experiences'],
-        text: ['Aprendizaje aplicado directamente en entornos reales y naturales.', 'Learning applied directly in real, natural settings.']
-    },
-    {
-        color: 'sun', image: 'forest', href: './programas.html',
-        title: ['Talleres y webinars', 'Workshops and webinars'],
-        text: ['Espacios prácticos y concentrados, y sesiones en línea en vivo.', 'Focused hands-on sessions and live online sessions.']
-    },
-    {
-        color: 'lime', image: 'trail', href: './publico.html',
-        title: ['Capacitación institucional', 'Institutional training'],
-        text: ['Formación diseñada para equipos internos de escuelas, campamentos y organizaciones.', 'Training designed for the teams of schools, camps and organizations.']
-    }
-];
-
 export const goals = [
     ['Observar mejor', 'Observe more closely'], ['Liderar un grupo', 'Lead a group'], ['Diseñar salidas', 'Design outings'],
     ['Cuidar el entorno', 'Care for nature'], ['Trabajar en equipo', 'Work as a team'], ['Registrar hallazgos', 'Record findings'],
@@ -267,9 +248,6 @@ export const footerColumns = [
     {
         title: ['Solara', 'Solara'],
         links: [
-            [['Programas', 'Programs'], './programas.html'],
-            [['Becas', 'Scholarships'], './programas.html#becas'],
-            [['Público', 'Who it’s for'], './publico.html'],
             [['Blog', 'Blog'], './blog.html']
         ]
     },

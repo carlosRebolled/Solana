@@ -6,7 +6,12 @@ export default defineConfig({
     timeout: 30_000,
     fullyParallel: true,
     reporter: [['list']],
-    use: { baseURL: 'http://127.0.0.1:8875', trace: 'off' },
+    // El sitio abre en inglés si la persona no eligió idioma. Casi todas las pruebas revisan los textos
+    // en español, así que empiezan con el español elegido; las de inglés usan test.use({ storageState: … }).
+    use: {
+        baseURL: 'http://127.0.0.1:8875', trace: 'off',
+        storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:8875', localStorage: [{ name: 'solara-language', value: '["es"]' }] }] }
+    },
     webServer: { command: 'node scripts/serve-site.mjs 8875', url: 'http://127.0.0.1:8875', reuseExistingServer: true },
     projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }]
 });
