@@ -27,7 +27,7 @@ html:root body.course-ui .cd-tags p { display: inline-flex; align-items: center;
 html:root body.course-ui .cd-tags p.eyebrow-tag { border-color: color-mix(in srgb, var(--d-accent) 45%, transparent); color: var(--d-accent); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 html:root body.course-ui .cd-tags p.eyebrow-tag::before { display: none; }
 html:root body.course-ui .cd-summary h1 { margin: 0; color: var(--d-text); font: 400 clamp(2.1rem, 3.4vw, 2.75rem)/1.12 var(--d-font-title); letter-spacing: -.02em; text-wrap: pretty; }
-html:root body.course-ui .cd-summary > p#course-description { max-width: 38rem; color: var(--d-muted); font: 400 0.9375rem/1.65 var(--d-font); }
+html:root body.course-ui .cd-summary > p#course-description { max-width: none; color: var(--d-muted); font: 400 0.9375rem/1.65 var(--d-font); }
 html:root body.course-ui .cd-summary > p#course-audience { color: var(--d-muted); font-size: 0.8125rem; }
 
 /* Datos: nivel, clases, duración y valoración */
@@ -212,7 +212,7 @@ html:root body.course-ui .review-card p { margin: 0; color: var(--d-muted); font
 html:root body.course-ui .review-card .demo-badge { padding: 1px 6px; border: 1px solid var(--d-line-strong); border-radius: 0; background: var(--d-alt); color: var(--d-muted); font: 500 0.625rem/1.4 var(--d-font); letter-spacing: .04em; }
 
 /* Preguntas frecuentes */
-html:root body.course-ui #course-faq { display: flex; flex-direction: column; gap: 12px; max-width: 48rem; }
+html:root body.course-ui #course-faq { display: flex; flex-direction: column; gap: 12px; max-width: none; }
 html:root body.course-ui #course-faq details { border: 1px solid var(--d-line-strong); border-radius: 16px; background: var(--cd-card); }
 html:root body.course-ui #course-faq summary { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 44px; padding: 14px 20px; color: var(--d-text); font: 500 0.9375rem/1.4 var(--d-font); list-style: none; cursor: pointer; }
 html:root body.course-ui #course-faq summary::-webkit-details-marker { display: none; }
@@ -294,3 +294,6 @@ html:root body.course-ui #course-content[data-sale-state="soon"] :is(.cd-detail,
 /* «Para matricularte, primero inicia sesión»: aviso con sus botones (ui.js → loginToEnrollNotice). */
 .enroll-login { display: block; line-height: 1.5; }
 .enroll-login-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+/* «Qué aprenderás», opiniones y preguntas van al centro y más angostos: a todo lo ancho las tarjetas se ven estiradas. */
+html:root body.course-ui #aprendizaje.d-wrap, html:root body.course-ui #opiniones.d-wrap, html:root body.course-ui #preguntas-curso.d-wrap { max-width: 1040px; }

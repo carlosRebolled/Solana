@@ -2,12 +2,12 @@
    Diseño de Solara: cabecera con migas, título y caja de filtros; abajo, banda carbón con los cursos
    agrupados por escuela en tarjetas horizontales. Solo variables --d-* (ver solara.css). */
 
-body.catalog-ui .cat-wrap { max-width: 1040px; }
+body.catalog-ui .cat-wrap { max-width: 1600px; }
 
 /* Cabecera */
 body.catalog-ui .cat-hero { padding: 64px 0; }
 body.catalog-ui .cat-hero .cat-wrap { display: flex; flex-direction: column; gap: 28px; }
-body.catalog-ui .cat-intro { display: flex; flex-direction: column; gap: 12px; max-width: 36rem; }
+body.catalog-ui .cat-intro { display: flex; flex-direction: column; gap: 12px; max-width: none; }
 body.catalog-ui .cat-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0; list-style: none; color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); }
 body.catalog-ui .cat-crumbs li { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--d-text); }
 body.catalog-ui .cat-crumbs li + li::before { content: "/"; color: var(--d-muted); }

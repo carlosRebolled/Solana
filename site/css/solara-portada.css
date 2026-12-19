@@ -7,8 +7,8 @@ body.home-ui .sr-only { position: absolute; width: 1px; height: 1px; overflow: h
 body.home-ui .home-hero-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; align-items: center; padding-block: 80px; }
 body.home-ui .home-hero-copy { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 body.home-ui .home-hero-copy .d-eyebrow { margin: 0; }
-html:root body.home-ui .home-hero h1 { margin: 0; color: var(--d-text); font: 400 3.125rem/1.25 var(--d-font-title); letter-spacing: -.025em; text-wrap: balance; }
-body.home-ui .home-hero-text { max-width: 65ch; margin: 0; color: var(--d-muted); font: 400 0.9375rem/1.625 var(--d-font); text-wrap: pretty; }
+html:root body.home-ui .home-hero h1 { margin: 0; color: var(--d-text); font: 400 clamp(2.5rem, 4.3vw, 4.5rem)/1.15 var(--d-font-title); letter-spacing: -.025em; text-wrap: balance; }
+body.home-ui .home-hero-text { max-width: none; margin: 0; color: var(--d-muted); font: 400 0.9375rem/1.625 var(--d-font); text-wrap: pretty; }
 body.home-ui .home-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding-top: 4px; }
 body.home-ui .home-hero-actions .d-btn { min-height: 46px; }
 body.home-ui .home-soon-btn { gap: 8px; padding-inline: 16px; }
@@ -30,7 +30,7 @@ body.home-ui .home-hero-tag { flex: none; padding: 4px 12px; border: 1px solid v
 
 /* ── Encabezado de cada sección (título a la izquierda, acción a la derecha) ── */
 body.home-ui .home-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 40px; }
-body.home-ui .home-head > div:first-child { max-width: 36rem; }
+body.home-ui .home-head > div:first-child { flex: 1; max-width: none; }
 body.home-ui .home-head .d-eyebrow { margin-bottom: 8px; }
 html:root body.home-ui .home-head .d-title { font-size: 2.25rem; line-height: 1.25; text-wrap: balance; }
 body.home-ui .home-head .d-lead { margin-top: 8px; font-size: 0.875rem; text-wrap: pretty; }
@@ -75,7 +75,8 @@ body.home-ui .home-blog-all { flex: none; background: var(--d-bg); }
 body.home-ui .home-blog-all:hover { color: var(--d-accent); }
 
 /* ── Preguntas frecuentes ── */
-body.home-ui .home-faq-wrap { max-width: 900px; }
+/* Testimonios y preguntas van al centro y más angostos: a todo lo ancho las tarjetas se ven estiradas. */
+body.home-ui .home-faq-wrap { max-width: 960px; }
 body.home-ui .home-faq-head { margin-bottom: 32px; text-align: center; }
 body.home-ui .home-faq-head .d-eyebrow { margin-bottom: 8px; }
 html:root body.home-ui .home-faq-head .d-title { font-size: 2rem; }
@@ -146,7 +147,7 @@ body.home-ui #home-feedback .feedback-privacy { margin: -8px 0 0; color: var(--d
 body.home-ui .home-xp { --xp-panel: #005044; --xp-dark: #26332F; display: grid; grid-template-columns: 7fr 5fr; overflow: hidden; border: 1px solid var(--d-line); border-radius: 24px; box-shadow: 0 24px 60px -15px rgba(0, 0, 0, .45); color: #F3F5ED; }
 body.home-ui .home-xp-brand { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 64px; min-height: 420px; padding: 48px; background: var(--xp-panel) url("../media/contornos.svg") center / cover no-repeat; }
 body.home-ui .home-xp-motto { width: fit-content; margin: 0; padding: 20px 24px; border-radius: 16px; background: var(--xp-dark); color: #D9EE92; font: 700 1rem/1.4 var(--d-font); box-shadow: 0 6px 16px rgba(0, 0, 0, .25); }
-body.home-ui .home-xp-statement { display: flex; flex-direction: column; gap: 20px; max-width: 28rem; }
+body.home-ui .home-xp-statement { display: flex; flex-direction: column; gap: 20px; max-width: none; }
 html:root body.home-ui .home-xp .home-xp-title { margin: 0; color: #F3F5ED; font: 700 clamp(2.125rem, 4vw, 2.75rem)/1.12 var(--d-font); letter-spacing: -.02em; }
 body.home-ui .home-xp em { color: #D9EE92; font-style: normal; }
 body.home-ui .home-xp-bar { display: block; width: 176px; height: 12px; background: #D9EE92; }
