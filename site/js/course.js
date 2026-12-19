@@ -1,7 +1,7 @@
 // 25–29 · Ficha de curso. app.js gestiona el reproductor, el progreso y el carrito;
 // este módulo añade el hero, el temario por clases, la vista previa, el equipo y las opiniones.
 import { courses, findCourse, findPath, pathsForCourse, schools, waves, isForSale, saleState } from './data.js';
-import { $, t, tr, esc, params, courseText, lessonVideo, videoDuration, formatDuration, fillDurations, icons, onLanguage, setTitle, readProgress, link, price, levelText, courseCardUI } from './ui.js';
+import { $, t, tr, esc, params, courseText, lessonVideo, videoDuration, formatDuration, fillDurations, icons, onLanguage, setTitle, readProgress, link, price, levelText, courseCardUI, getSession, loginToEnrollNotice } from './ui.js';
 import { teacherCards } from './edu.js';
 import { isLessonUnlocked } from './entitlements.js';
 import { launchText } from './course-sale.js';
@@ -310,6 +310,13 @@ function buyNow() {
         stored.add(course.id);
         localStorage.setItem('solara-demo-cart', JSON.stringify([...stored]));
     } catch { /* sin almacenamiento: el carrito no se guarda */ }
+    // Para matricularse hay que tener sesión: primero se avisa, con el curso ya en el carrito.
+    if (!getSession()) {
+        message.innerHTML = loginToEnrollNotice();
+        message.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        message.querySelector('a').focus({ preventScroll: true });
+        return;
+    }
     location.href = './pago.html';
 }
 

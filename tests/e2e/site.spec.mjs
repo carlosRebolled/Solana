@@ -198,11 +198,19 @@ test('idioma: el cambio a inglés traduce las partes generadas', async ({ page }
 test('carrito: lleva a la página de pago con PayPal en vista previa, sin cobrar ni enviar datos', async ({ page }) => {
     const external = [];
     page.on('request', (request) => { if (!request.url().startsWith('http://127.0.0.1')) external.push(request.url()); });
-    await page.goto('/curso.html?curso=campo');
+    // «Lectura del paisaje», que la cuenta de demostración todavía no tiene (ya tiene Fundamentos).
+    await allAvailable(page);
+    await page.goto('/curso.html?curso=sendero');
     await page.locator('#add-course').click();
     await expect(page.locator('#cart-dialog')).toBeVisible();
     await expect(page.locator('#cart-count')).toHaveText('1');
+    // Sin sesión, primero pide entrar; después de entrar sigue al pago con el curso en el carrito.
     await page.locator('#checkout').click();
+    await expect(page.locator('#checkout-status')).toContainText('Para matricularte, primero inicia sesión.');
+    await expect(page).not.toHaveURL(/pago.html/);
+    await page.locator('#checkout-status').getByRole('link', { name: 'Iniciar sesión' }).click();
+    await expect(page).toHaveURL(/login\.html/);
+    await demoLogin(page);
     await expect(page).toHaveURL(/pago.html/);
     await expect(page.locator('#order-items li')).toHaveCount(1);
     await expect(page.locator('#order-total')).toContainText('39');
@@ -1223,6 +1231,17 @@ test('curso en Early Bird: precio anticipado, regular tachado, fecha y botón de
     await expect(page.locator('#buy-price-note')).toContainText('30 de enero de 2099');
     await expect(page.locator('#buy-now')).toHaveText('Matricularme con precio Early Bird');
     await expect(page.locator('#buy-includes')).toContainText('Acceso a todas las clases el 30 de enero de 2099');
+    // Sin sesión, «Matricularme» avisa que hay que entrar primero y guarda el curso en el carrito.
+    await page.locator('#buy-now').click();
+    await expect(page.locator('#buy-message')).toContainText('Para matricularte, primero inicia sesión.');
+    await expect(page.locator('#buy-message').getByRole('link', { name: 'Crear cuenta' })).toHaveCount(0, { timeout: 1 });
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solara-demo-cart')))).toContain('sendero');
+    await page.locator('#buy-message').getByRole('link', { name: 'Iniciar sesión' }).click();
+    await demoLogin(page);
+    await expect(page).toHaveURL(/pago\.html/);
+    await page.waitForLoadState('networkidle');
+    // Con la sesión abierta, el botón va directo al pago.
+    await page.goto('/curso.html?curso=sendero');
     await page.locator('#buy-now').click();
     await expect(page).toHaveURL(/pago\.html/);
     expect(errors).toEqual([]);

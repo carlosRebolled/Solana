@@ -290,3 +290,7 @@ html:root body.course-ui #course-content[data-sale-state="soon"] :is(.cd-detail,
     html:root body.course-ui #relacionados .course-card-ui .course-card-body { padding-top: 20px; }
     html:root body.course-ui .cd-stage .lesson-lock { position: static; }
 }
+
+/* «Para matricularte, primero inicia sesión»: aviso con sus botones (ui.js → loginToEnrollNotice). */
+.enroll-login { display: block; line-height: 1.5; }
+.enroll-login-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

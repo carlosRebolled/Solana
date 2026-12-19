@@ -2,7 +2,7 @@ import { renderHelpChat } from './help-chat.js';
 import { renderEditorial } from './editorial.js';
 import { isLessonUnlocked, hasAccess, previewLessons } from './entitlements.js';
 import { courses, englishCourses, schools, coursesForSchool, findSchool, pageHref, isForSale, saleState } from './data.js';
-import { saleLabel, salePrice, notifyButton, esc, videoDuration } from './ui.js';
+import { saleLabel, salePrice, notifyButton, esc, videoDuration, getSession, loginToEnrollNotice } from './ui.js';
 import { launchText } from './course-sale.js';
 
 // Enter verified figures only. Set period to { es: '…', en: '…' } for their reporting period.
@@ -510,6 +510,12 @@ $('cart-items')?.addEventListener('submit', (event) => {
 // El carrito lleva a la página de pago (pago.html), donde se elige el medio de pago.
 $('checkout')?.addEventListener('click', () => {
     if (!cart.size) return;
+    // Sin sesión no se puede matricular: se avisa aquí mismo, antes de ir al pago.
+    if (!getSession()) {
+        $('checkout-status').innerHTML = loginToEnrollNotice();
+        $('checkout-status').querySelector('a').focus();
+        return;
+    }
     location.href = './pago.html';
 });
 
