@@ -1,8 +1,7 @@
 // 25–29 · Ficha de curso. app.js gestiona el reproductor, el progreso y el carrito;
 // este módulo añade el hero, el temario por clases, la vista previa, el equipo y las opiniones.
 import { courses, findCourse, findPath, pathsForCourse, schools, waves, isForSale, saleState } from './data.js';
-import { $, t, tr, esc, params, courseText, lessonVideo, videoDuration, formatDuration, fillDurations, icons, onLanguage, setTitle, readProgress, link, price, levelText, courseCardUI, getSession, loginToEnrollNotice } from './ui.js';
-import { teacherCards } from './edu.js';
+import { $, t, tr, esc, params, courseText, lessonVideo, videoDuration, formatDuration, icons, onLanguage, setTitle, readProgress, link, price, levelText, courseCardUI, getSession, loginToEnrollNotice } from './ui.js';
 import { isLessonUnlocked } from './entitlements.js';
 import { launchText } from './course-sale.js';
 import { openNotify } from './notify.js';
@@ -13,55 +12,12 @@ const state = () => saleState(course);
 const language = () => tr('es', 'en');
 const launch = () => launchText(course.launchDate, language());
 
-// Opiniones de EJEMPLO para validar el componente. No son reales y se etiquetan así.
-const sampleReviews = [
-    { initials: 'A', rating: 5, text: ['Ejemplo: las consignas de cada clase son cortas y fáciles de seguir en el campo.', 'Example: each lesson’s instructions are short and easy to follow in the field.'] },
-    { initials: 'B', rating: 4, text: ['Ejemplo: me gustaría tener más ejercicios para comparar dos lugares.', 'Example: I would like more exercises to compare two places.'] }
-];
-
-function modules() {
-    const { lessons } = courseText(course);
-    return [{ title: course.sample ? tr('Clases del curso', 'Course lessons') : tr('Temas del curso', 'Course topics'), lessons }];
-}
-
 // Íconos pequeños de la ficha (candado, visto y reproducir), en SVG para que tomen el color del texto.
 const marks = {
     lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
     check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8.5v7l5.5-3.5Z" fill="currentColor"/></svg>'
 };
-
-// Temario y ejercicios: una tarjeta por clase. Todas siguen bloqueadas hasta pagar el curso.
-function renderSyllabus() {
-    const progress = readProgress();
-    const lessons = modules().flatMap((module) => module.lessons);
-    const done = lessons.filter((_, index) => progress.has(`${course.id}:${index}`)).length;
-    const percent = Math.round((done / lessons.length) * 100);
-    const summary = course.sample
-        ? tr(`${lessons.length} clases · ${done} completadas (${percent}%)`, `${lessons.length} lessons · ${done} completed (${percent}%)`)
-        : tr(`${lessons.length} temas · en preparación`, `${lessons.length} topics · in preparation`);
-    $('course-syllabus').innerHTML = `<p class="module-progress cd-syllabus-sum">${summary}</p>
-        <ol class="cd-lessons">${lessons.map(([title, text], index) => {
-            const isDone = progress.has(`${course.id}:${index}`);
-            const paywall = course.sample && !isLessonUnlocked(course, index);
-            const tag = !course.sample ? tr('En preparación', 'In preparation')
-                : paywall ? tr('Con matrícula', 'With enrollment')
-                : isDone ? tr('Completada', 'Completed') : tr('Disponible', 'Available');
-            const name = `${index + 1}. ${esc(title)}`;
-            return `<li class="lesson-row cd-lesson" data-locked="${!course.sample || paywall}" data-done="${isDone}">
-                <p class="cd-lesson-head"><span class="cd-lesson-tag">${paywall ? marks.lock : isDone ? marks.check : ''}${tr('Clase', 'Lesson')} ${index + 1} · ${tag}</span>${paywall ? `<span class="sr-only">${tr('Bloqueada hasta pagar el curso.', 'Locked until you pay for the course.')}</span>` : ''}
-                    <span class="duration" ${course.sample ? `data-duration-src="${lessonVideo(course, index)}"` : ''}>${course.sample ? '…' : ''}</span></p>
-                <h3>${course.sample
-                    ? `<a class="title" href="#lecciones" data-open-lesson="${index}">${name}${isDone ? ` <span class="sr-only">(${tr('completada', 'completed')})</span>` : ''}</a>`
-                    : `<span class="title">${name}</span>`}</h3>
-                ${text ? `<p class="cd-lesson-text">${esc(text)}</p>` : ''}
-                <p class="cd-lesson-foot">${course.sample ? tr('Práctica: un ejercicio corto en tu libreta de campo.', 'Practice: a short exercise in your field notebook.') : tr('Publicaremos esta clase cuando el curso abra.', 'We will publish this lesson when the course opens.')}</p>
-            </li>`;
-        }).join('')}</ol>`;
-    for (const node of $('course-syllabus').querySelectorAll('[data-duration-src]')) {
-        videoDuration(node.dataset.durationSrc).then((seconds) => { node.textContent = formatDuration(seconds) || '—'; });
-    }
-}
 
 // Tarjeta «Tu progreso» del hero: anillo, siguiente clase y enlace a la hoja de progreso de Mi cuenta.
 function renderProgressCard() {
@@ -85,8 +41,7 @@ function renderProgressCard() {
                 : `${tr('Siguiente', 'Next')}: ${next + 1}. ${esc(lessons[next][0])}`}</small>
         </div>
         <div class="cpc-actions">
-            <a class="d-btn is-primary is-small" href="#lecciones" data-open-lesson="${target}">${next === -1 ? tr('Repasar', 'Review') : done ? tr(`Continuar clase ${target + 1}`, `Continue lesson ${target + 1}`) : tr(`Empezar clase ${target + 1}`, `Start lesson ${target + 1}`)}</a>
-            <a class="cd-arrow" href="#temario">${tr('Temario', 'Syllabus')} <span aria-hidden="true">→</span></a>
+            <a class="d-btn is-primary is-small" href="./campus.html#curso/${course.id}/${target + 1}">${next === -1 ? tr('Repasar', 'Review') : done ? tr(`Continuar clase ${target + 1}`, `Continue lesson ${target + 1}`) : tr(`Empezar clase ${target + 1}`, `Start lesson ${target + 1}`)}</a>
         </div>
         <span class="cpl-bar cd-progress-bar" aria-hidden="true"><span style="width:${percent}%"></span></span>
         <p class="cpc-note">${tr('Se guarda en este navegador.', 'Saved in this browser.')} <a href="./campus.html#progreso">${tr('Hoja de progreso', 'Progress sheet')}</a></p>`;
@@ -109,9 +64,9 @@ function renderHero() {
     $('course-audience').textContent = course.audience ? `${tr('Dirigido a', 'For')}: ${t(course.audience)}` : '';
     $('course-rating').textContent = tr('Aún no hay', 'None yet');
     $('course-level').textContent = course.level ? levelText(course.level) : tr('Por definir', 'To be defined');
-    // Con clases de muestra, la tarjeta de progreso ya lleva a la siguiente clase; este botón abre el temario.
-    $('course-start').textContent = tr('Ver el temario', 'View the syllabus');
-    $('course-start').href = '#temario';
+    // Con clases de muestra, la tarjeta de progreso ya lleva a la siguiente clase; este botón abre «Qué aprenderás».
+    $('course-start').textContent = tr('Ver qué aprenderás', 'See what you’ll learn');
+    $('course-start').href = '#aprendizaje';
     $('preview-play').querySelector('span').innerHTML = icons.play;
     // Sin pago, la primera clase también está bloqueada (salvo que sea vista previa gratis).
     const open = course.sample && isLessonUnlocked(course, 0);
@@ -160,21 +115,10 @@ function setupPreview() {
     });
 }
 
-function renderReviews() {
-    const stars = (value) => `<span class="stars" aria-hidden="true">${'★'.repeat(Math.round(value))}${'☆'.repeat(5 - Math.round(value))}</span>`;
-    // Valoración real: todavía no hay. Las tarjetas son ejemplos de diseño y se marcan «Ejemplo».
-    $('course-reviews').innerHTML = `<p class="result-count">${tr('Aún no hay valoraciones de estudiantes. Las tarjetas siguientes son ejemplos de diseño y no cuentan como opiniones reales.', 'There are no student ratings yet. The cards below are design examples and do not count as real reviews.')}</p>
-        <div class="review-grid">${sampleReviews.map((review) => `<article class="review-card">
-            <header><span class="teacher-avatar" aria-hidden="true">${review.initials}</span>
-                <div><strong>${tr('Persona de ejemplo', 'Example person')} <span class="demo-badge">${tr('Ejemplo', 'Example')}</span></strong>${stars(review.rating)}<span class="sr-only">${review.rating} / 5</span></div></header>
-            <p>${esc(t(review.text))}</p>
-        </article>`).join('')}</div>`;
-}
-
 // Las pestañas del curso (y los botones que apuntan a esas secciones) abren la sección en una
 // ventana emergente en lugar de desplazar la página. El contenido se mueve a la ventana y vuelve a
 // su lugar al cerrarla, así el reproductor y los demás controles siguen siendo los mismos.
-const dialogSections = ['aprendizaje', 'temario', 'lecciones', 'docentes', 'opiniones', 'preguntas-curso'];
+const dialogSections = ['aprendizaje', 'preguntas-curso'];
 
 function setupSectionDialog() {
     const dialog = $('section-dialog');
@@ -192,7 +136,6 @@ function setupSectionDialog() {
         if (!current) return;
         current.placeholder.replaceWith(...current.nodes);
         current = null;
-        $('player')?.pause();
     };
 
     const open = (id, trigger) => {
@@ -368,10 +311,7 @@ function render() {
     renderFit();
     renderFaq();
     renderRelated();
-    renderSyllabus();
     renderProgressCard();
-    $('course-teachers').innerHTML = teacherCards([course.id]);
-    renderReviews();
 }
 
 if (course) {
@@ -382,21 +322,8 @@ if (course) {
     $('chair-access').addEventListener('click', () => {
         $('buy-message').textContent = tr('El acceso por cátedra y los convenios universitarios estarán disponibles próximamente.', 'Access through your course and university agreements are coming soon.');
     });
-    document.addEventListener('click', (event) => {
-        const link = event.target.closest('[data-open-lesson]');
-        if (link) requestAnimationFrame(() => document.querySelector(`#lessons [data-lesson="${link.dataset.openLesson}"]`)?.click());
-    });
-    // Enlace directo a una clase: ?leccion=2 abre la segunda clase en el reproductor.
-    const requested = Number(params.get('leccion')) - 1;
-    if (course.sample && requested >= 0 && requested < course.lessons.length) {
-        addEventListener('load', () => document.querySelector(`#lessons [data-lesson="${requested}"]`)?.click(), { once: true });
-    }
-    // app.js avisa cada vez que cambia el progreso (clase marcada, video terminado, otra pestaña).
-    document.addEventListener('solara:progress', () => {
-        renderSyllabus();
-        renderProgressCard();
-        fillDurations($('lessons'));
-    });
+    // El progreso cambia en el aula del campus (otra pestaña): la tarjeta se actualiza sola.
+    addEventListener('storage', ({ key }) => { if (key === 'solara-demo-progress') renderProgressCard(); });
     setupSectionDialog();
 } else {
     setTitle(tr('Curso no encontrado', 'Course not found'));

@@ -1,9 +1,8 @@
 import { renderHelpChat } from './help-chat.js';
 import { renderEditorial } from './editorial.js';
-import { isLessonUnlocked, hasAccess, previewLessons } from './entitlements.js';
+import { hasAccess } from './entitlements.js';
 import { courses, englishCourses, schools, coursesForSchool, findSchool, pageHref, isForSale, saleState } from './data.js';
 import { saleLabel, salePrice, notifyButton, esc, videoDuration, getSession, loginToEnrollNotice } from './ui.js';
-import { launchText } from './course-sale.js';
 
 // Enter verified figures only. Set period to { es: '…', en: '…' } for their reporting period.
 const metrics = { students: null, clients: null, graduates: null, hours: null, period: null };
@@ -82,15 +81,12 @@ function storeSet(key, values) {
 
 const cart = readSet('solara-demo-cart');
 const completed = readSet('solara-demo-progress');
-const player = $('player');
+const coursePage = $('course-content');
 let featuredCourse = courses[0];
 const cartDialog = $('cart-dialog');
 const params = new URLSearchParams(location.search);
 // En las páginas estáticas el curso va en <body data-course>; en curso.html, en ?curso=.
-const activeCourse = player ? courses.find((course) => course.id === (document.body.dataset.course ?? params.get('curso'))) : undefined;
-let activeLesson = activeCourse && !params.has('muestra')
-    ? Math.max(0, activeCourse.lessons.findIndex((_, index) => !completed.has(lessonKey(index))))
-    : 0;
+const activeCourse = coursePage ? courses.find((course) => course.id === (document.body.dataset.course ?? params.get('curso'))) : undefined;
 
 function levelText(level) {
     if (!level) return tr('Nivel por definir', 'Level to be defined');
@@ -118,7 +114,7 @@ function renderFeaturedCourse() {
                 <span>${count}/${lessons.length} ${tr('clases completadas', 'lessons completed')}</span>
             </div>
             <div class="actions">
-                <a class="button primary" href="${pageHref('course', id, language)}?muestra=1#lecciones">${tr('Ver clase de muestra', 'Watch sample lesson')}</a>
+                <a class="button primary" href="${pageHref('course', id, language)}">${tr('Ver clase de muestra', 'Watch sample lesson')}</a>
                 <a class="button glass" href="${pageHref('course', id, language)}">${tr('Ver temario', 'View syllabus')}</a>
             </div>
         </div>`;
@@ -263,81 +259,6 @@ if (navigationToggle) {
     });
 }
 
-function lessonKey(index) {
-    return `${activeCourse.id}:${index}`;
-}
-
-// Íconos de la lista de clases del aula virtual: candado (bloqueada), visto (completada) y reproducir.
-const lessonIcons = {
-    lock: '<svg viewBox="0 0 24 24" width="18" height="18"><rect x="5" y="11" width="14" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
-    check: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="m5 12 5 5L20 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    play: '<svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8.5v7l5.5-3.5Z" fill="currentColor"/></svg>'
-};
-
-function renderProgress() {
-    const count = activeCourse.lessons.filter((_, index) => completed.has(lessonKey(index))).length;
-    $('progress').textContent = tr(`${count} de ${activeCourse.lessons.length} clases completadas`, `${count} of ${activeCourse.lessons.length} lessons completed`);
-    if ($('progress-bar')) $('progress-bar').style.width = `${Math.round((count / activeCourse.lessons.length) * 100)}%`;
-    $('lessons').innerHTML = courseText(activeCourse).lessons.map(([title], index) => {
-        const done = completed.has(lessonKey(index));
-        const locked = activeCourse.sample && !isLessonUnlocked(activeCourse, index);
-        return `<button class="lesson" type="button" data-lesson="${index}" data-done="${done}" data-locked="${locked}" aria-current="${index === activeLesson}">
-            <span class="check-mark" aria-hidden="true">${locked ? lessonIcons.lock : done ? lessonIcons.check : lessonIcons.play}</span>${locked ? `<span class="sr-only">${tr('Bloqueada:', 'Locked:')} </span>` : ''}
-            <span class="lesson-name">${done ? `<span class="sr-only">${tr('Completada:', 'Completed:')} </span>` : ''}${index + 1}. ${title}</span>
-            ${activeCourse.sample ? `<small class="lesson-time" data-duration-src="./media/${activeCourse.id}-${index + 1}.mp4"></small>` : ''}
-        </button>`;
-    }).join('');
-    document.dispatchEvent(new CustomEvent('solara:progress'));
-    // Una clase bloqueada no se puede marcar como vista.
-    $('complete-lesson').hidden = !isLessonUnlocked(activeCourse, activeLesson);
-    $('complete-lesson').textContent = completed.has(lessonKey(activeLesson))
-        ? tr('Marcar como pendiente', 'Mark as incomplete')
-        : tr('Marcar como completada', 'Mark as complete');
-}
-
-function selectLesson(index, focus = false) {
-    activeLesson = index;
-    const [title, description] = courseText(activeCourse).lessons[index];
-    $('lesson-title').textContent = `${index + 1}. ${title}`;
-    $('lesson-description').textContent = description;
-    $('video-status').textContent = '';
-    $('video-language').hidden = language === 'es';
-    player.poster = `./media/${activeCourse.image}.jpg`;
-    if (!activeCourse.sample) {
-        player.removeAttribute('src');
-        // Early Bird: el curso ya se puede reservar, pero las clases se abren el día del lanzamiento.
-        const opens = launchText(activeCourse.launchDate, language);
-        $('video-status').textContent = saleState(activeCourse) === 'presale'
-            ? tr(`Las clases se abren el ${opens}. Si ya reservaste el curso, ese día aparecen aquí.`, `Lessons open on ${opens}. If you already pre-ordered the course, they will appear here that day.`)
-            : tr('Esta lección está en preparación. Puedes ver los cursos disponibles en el catálogo.', 'This lesson is being prepared. You can browse the available courses in the catalog.');
-        renderProgress();
-        return;
-    }
-    // Clase bloqueada: no se carga el video y se ofrece desbloquear el curso con un pago.
-    const lock = $('lesson-lock');
-    if (!isLessonUnlocked(activeCourse, index)) {
-        player.pause();
-        player.removeAttribute('src');
-        player.load();
-        if (lock) {
-            lock.hidden = false;
-            lock.innerHTML = `<span class="lesson-lock-icon" aria-hidden="true">${lessonIcons.lock}</span>
-                <strong>${tr('Clase bloqueada', 'Locked lesson')}</strong>
-                <span>${!isForSale(activeCourse) ? tr('El curso todavía no está a la venta.', 'The course is not on sale yet.') : tr(`Compra el curso para ver sus ${activeCourse.lessons.length} clases. ${previewLessons() ? 'La primera es gratis.' : ''}`, `Buy the course to watch its ${activeCourse.lessons.length} lessons. ${previewLessons() ? 'The first one is free.' : ''}`)}</span>
-                ${!isForSale(activeCourse) ? '' : `<button class="d-btn is-primary is-small" type="button" data-unlock>${tr('Desbloquear ahora', 'Unlock now')} · ${currency(activeCourse.price)}</button>`}`;
-        }
-        $('video-status').textContent = tr('Esta clase está bloqueada hasta que pagues el curso.', 'This lesson is locked until you pay for the course.');
-        renderProgress();
-        if (focus) $('lessons').querySelector(`[data-lesson="${index}"]`).focus();
-        return;
-    }
-    if (lock) lock.hidden = true;
-    const source = `./media/${activeCourse.id}-${index + 1}.mp4`;
-    if (player.getAttribute('src') !== source || player.error) player.src = source;
-    renderProgress();
-    if (focus) $('lessons').querySelector(`[data-lesson="${index}"]`).focus();
-}
-
 function renderAddButton() {
     const added = cart.has(activeCourse.id);
     const unavailable = !isForSale(activeCourse);
@@ -362,7 +283,6 @@ function renderCourse() {
     }));
     $('course-content').hidden = false;
     renderAddButton();
-    selectLesson(activeLesson);
 }
 
 function renderCart() {
@@ -438,37 +358,14 @@ $('topic-buttons')?.addEventListener('click', (event) => {
     }
 });
 
-if (player && !activeCourse) $('course-missing').hidden = false;
+if (coursePage && !activeCourse) $('course-missing').hidden = false;
 
 if (activeCourse) {
-    $('lessons').addEventListener('click', (event) => {
-        const button = event.target.closest('[data-lesson]');
-        if (button) selectLesson(Number(button.dataset.lesson), true);
-    });
-    player.addEventListener('error', () => {
-        $('video-status').textContent = tr('No se pudo cargar el video. Selecciona la lección de nuevo para reintentar.', 'Could not load the video. Select the lesson again to retry.');
-    });
-    player.addEventListener('ended', () => {
-        completed.add(lessonKey(activeLesson));
-        storeSet('solara-demo-progress', completed);
-        renderProgress();
-    });
-    $('complete-lesson').addEventListener('click', () => {
-        const key = lessonKey(activeLesson);
-        if (completed.has(key)) completed.delete(key);
-        else completed.add(key);
-        storeSet('solara-demo-progress', completed);
-        renderProgress();
-    });
-    $('lesson-lock')?.addEventListener('click', (event) => {
-        if (event.target.closest('[data-unlock]')) $('add-course').click();
-    });
     $('add-course').addEventListener('click', () => {
         cart.add(activeCourse.id);
         storeSet('solara-demo-cart', cart);
         renderAddButton();
         renderCart();
-        player.pause();
         $('checkout-status').textContent = '';
         cartDialog.showModal();
     });
@@ -486,14 +383,12 @@ window.addEventListener('storage', ({ key }) => {
     if (key === 'solara-demo-progress') {
         completed.clear();
         for (const id of readSet(key)) completed.add(id);
-        if (activeCourse) renderProgress();
         if ($('featured-course')) renderFeaturedCourse();
     }
 });
 
 $('open-cart')?.addEventListener('click', () => {
     $('checkout-status').textContent = '';
-    player?.pause();
     cartDialog.showModal();
 });
 $('cart-items')?.addEventListener('click', (event) => {
@@ -554,6 +449,3 @@ $('language').addEventListener('change', () => {
 });
 if (!goToAlternate(savedLanguage)) renderLanguage();
 
-if (activeCourse && location.hash === '#lecciones') {
-    requestAnimationFrame(() => $('lecciones').scrollIntoView());
-}
