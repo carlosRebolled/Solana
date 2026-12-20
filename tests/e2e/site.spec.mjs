@@ -878,11 +878,16 @@ test('páginas legales: privacidad y condiciones en los dos idiomas, enlazadas d
     await expect(page).toHaveTitle('Política de privacidad | Solara Field School');
     const legal = page.locator('#legal');
     await expect(legal.getByRole('heading', { level: 1 })).toHaveText('Política de privacidad');
-    await expect(legal.locator('section h2')).toHaveText(['Quién cuida tus datos', 'Qué datos guardamos', 'Qué se queda en tu navegador', 'Para qué los usamos', 'Con quién los compartimos', 'Cuánto tiempo los guardamos', 'Tus derechos', 'Menores de edad', 'Cambios a esta política']);
+    await expect(legal.locator('section h2')).toHaveText(['Quién cuida tus datos', 'Qué datos guardamos', 'Qué se queda en tu navegador', 'Para qué los usamos', 'Con quién los compartimos', 'Cuánto tiempo los guardamos', 'Tus derechos', 'Cómo protegemos tus datos', 'Menores de edad', 'Cambios a esta política']);
+    await expect(legal.locator('.article-meta')).toContainText('Versión 1.0');
+    // Decisiones del documento de políticas 1.0: plazo de respuesta y conservación de compras.
+    await expect(legal).toContainText('en un máximo de cinco días hábiles');
+    await expect(legal).toContainText('Compras y comprobantes: cinco años');
+    await expect(legal.locator('.legal-pending')).toHaveCount(1);
     await expect(legal.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}$/);
     // Lo que falta decidir se ve marcado y la página avisa que es un borrador.
     await expect(legal.locator('.legal-pending').first()).toContainText('Por confirmar:');
-    await expect(legal.locator('.legal-draft')).toHaveText('Borrador: los puntos marcados «Por confirmar» todavía no están decididos.');
+    await expect(legal.locator('.legal-draft')).toHaveText('Borrador en revisión jurídica: los puntos marcados «Por confirmar» todavía no están decididos.');
     // Los datos personales se piden a privacy@ (alias de info@) o con el formulario «Escríbenos».
     expect(new Set(await legal.locator('a[href^="mailto:"]').evaluateAll((items) => items.map((item) => item.getAttribute('href'))))).toEqual(new Set(['mailto:privacy@solarafieldschool.com']));
     await expect(legal.locator('.legal-body section').filter({ hasText: 'Tus derechos' })).toContainText('Para ver, corregir o borrar tus datos, o para lo demás, escribe a privacy@solarafieldschool.com o usa el formulario «Escríbenos».');
@@ -902,7 +907,14 @@ test('páginas legales: privacidad y condiciones en los dos idiomas, enlazadas d
     await expect(page.locator('#legal h1')).toHaveText('Terms of use');
     await setLanguage(page, 'es');
     await expect(page.locator('#legal h1')).toHaveText('Condiciones de uso');
-    await expect(page.locator('#legal')).toContainText('No es una acreditación profesional oficial.');
+    await expect(page.locator('#legal')).toContainText('No es una acreditación profesional oficial: no equivale a un título universitario');
+    // Acceso de 12 meses con extensión al 30 %, garantía de 7 días con menos del 25 % y créditos.
+    await expect(page.locator('#legal section h2')).toHaveText(['Quién ofrece los cursos', 'Aceptación', 'Tu cuenta', 'Edad y menores de edad', 'Precios y pagos', 'Acceso a los cursos', 'Créditos y referidos', 'Garantía, devoluciones y retracto', 'Certificado', 'Uso del contenido', 'Ayuda y fallas técnicas', 'Seguridad en el campo', 'Tu nombre, tu imagen y tus opiniones', 'Tus datos personales', 'Contacto', 'Ley aplicable y cambios']);
+    await expect(page.locator('#legal')).toContainText('Tienes acceso a cada curso durante 12 meses');
+    await expect(page.locator('#legal')).toContainText('otros 12 meses por el 30 % del precio');
+    await expect(page.locator('#legal')).toContainText('dentro de los 7 días naturales después de la compra y llevas menos del 25 % del curso');
+    await expect(page.locator('#legal')).toContainText('100 créditos valen USD 1,00 y cubren hasta el 50 % de un pedido');
+    await expect(page.locator('#legal')).toContainText('Estas condiciones se rigen por las leyes de Costa Rica');
     await expect(page.locator('#legal h1')).toHaveCount(1);
     // Cada tema tiene su correo: ayuda, condiciones y datos personales; la devolución se pide a support@.
     const contactSection = page.locator('#legal .legal-body section').filter({ has: page.getByRole('heading', { name: 'Contacto' }) });
