@@ -3,7 +3,7 @@
 // llenos. Con servidor se guardan en la lista de interesados del panel (/api/courses/:id/notify).
 // En la demostración se valida igual, pero no se guarda ni se envía nada.
 import { backend, account, api } from './backend.js';
-import { tr, esc, courseText } from './ui.js';
+import { tr, esc, courseText, markNotified } from './ui.js';
 import { findCourse } from './data.js';
 
 const DIALOG_ID = 'notify-dialog';
@@ -68,7 +68,10 @@ export function openNotify(course, language = 'es') {
         const button = element.querySelector('button[type=submit]');
         button.disabled = true;
         try {
-            if (backend) await api('POST', `/api/courses/${encodeURIComponent(course.id)}/notify`, values);
+            if (backend) {
+                await api('POST', `/api/courses/${encodeURIComponent(course.id)}/notify`, values);
+                markNotified(course.id);
+            }
             element.innerHTML = `<p class="notify-done">${backend
                 ? tr('¡Listo! Te avisaremos cuando el curso esté disponible.', 'Done! We’ll let you know when the course is available.')
                 : tr('Es una demostración: tus datos no se guardaron ni se enviaron.', 'This is a demo: your details were not saved or sent.')}</p>`;

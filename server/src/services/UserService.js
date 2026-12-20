@@ -3,6 +3,7 @@
 import { conflict, notFound } from '../lib/http.js';
 import { newId, randomToken, sha256, hashPassword } from '../lib/crypto.js';
 import { User } from '../models/User.js';
+import { splitName } from '../requests/people.js';
 import { Course } from '../models/Course.js';
 import { Order } from '../models/Order.js';
 import { Enrollment } from '../models/Enrollment.js';
@@ -30,7 +31,10 @@ export async function createUser(env, origin, admin, data) {
     const id = newId();
     // Sin contraseña se guarda una imposible y se entrega un enlace para que la persona elija la suya.
     const passwordHash = data.password ? await hashPassword(data.password) : `disabled$${randomToken(16)}`;
-    await User.create(env.DB, { id, email: data.email, password_hash: passwordHash, full_name: data.name, role: data.role, country: data.country, language: data.language });
+    await User.create(env.DB, {
+        id, email: data.email, password_hash: passwordHash, first_name: data.firstName, last_name: data.lastName, role: data.role, country: data.country,
+        language: data.language, phone: data.phone, profession: data.profession, education_level: data.education_level
+    });
     const resetLink = data.password ? null : await createResetLink(env, origin, id, admin.id);
     return { id, resetLink };
 }
@@ -72,7 +76,8 @@ export async function createFirstAdmin(env, data) {
     const existing = await User.findByEmail(env.DB, data.email);
     const id = existing?.id ?? newId();
     const hash = await hashPassword(data.password);
-    if (existing) await User.promoteToAdmin(env.DB, id, data.name, hash);
-    else await User.create(env.DB, { id, email: data.email, password_hash: hash, full_name: data.name, role: 'admin' });
+    const { first, last } = splitName(data.name);
+    if (existing) await User.promoteToAdmin(env.DB, id, { first, last }, hash);
+    else await User.create(env.DB, { id, email: data.email, password_hash: hash, first_name: first, last_name: last, role: 'admin' });
     return id;
 }

@@ -15,6 +15,9 @@ import { Session, AuthAttempt } from '../models/Session.js';
 import { PasswordReset, LessonProgress } from '../models/Account.js';
 import { Report } from '../models/Report.js';
 import { MailLog } from '../models/MailLog.js';
+import { Identity, OAuthState } from '../models/Identity.js';
+import { Certificate } from '../models/Certificate.js';
+import { Agreement } from '../models/Agreement.js';
 import { mailStatus } from '../lib/mail.js';
 import { adminSummary } from './RewardService.js';
 
@@ -67,9 +70,10 @@ export async function courseDetail(env, id) {
 export async function userDetail(env, id) {
     const user = await User.find(env.DB, id);
     if (!user) throw notFound('Persona no encontrada.');
-    const [enrollments, orders, sessions, progress, feedback, credits] = await Promise.all([
+    const [enrollments, orders, sessions, progress, feedback, credits, identities, certificates, scholarships] = await Promise.all([
         Enrollment.forUserDetailed(env.DB, id), Order.forUser(env.DB, id), Session.forUser(env.DB, id),
-        LessonProgress.forUser(env.DB, id), Feedback.recentForUser(env.DB, id), adminSummary(env, id)
+        LessonProgress.forUser(env.DB, id), Feedback.recentForUser(env.DB, id), adminSummary(env, id), Identity.forUser(env.DB, id),
+        Certificate.forUser(env.DB, id), Agreement.forUser(env.DB, id)
     ]);
     return {
         user: User.toAdmin(user),
@@ -78,7 +82,12 @@ export async function userDetail(env, id) {
         sessions,
         progress,
         feedback,
-        credits
+        credits,
+        // Servicios con los que entra (inicio rápido).
+        identities,
+        certificates: certificates.map(Certificate.toPublic),
+        // Becas de convenios que usó.
+        scholarships
     };
 }
 
@@ -116,6 +125,7 @@ export async function dailyCleanup(env) {
         Session.deleteExpiredStatement(env.DB, now),
         AuthAttempt.deleteOlderStatement(env.DB, day),
         PasswordReset.deleteExpiredStatement(env.DB, now),
+        OAuthState.deleteExpiredStatement(env.DB, now),
         Order.cancelAbandonedStatement(env.DB, day),
         // El contador del panel solo mira 24 horas; se guardan 90 días por si hay que revisar algo.
         MailLog.deleteOlderStatement(env.DB, new Date(Date.now() - 90 * DAY).toISOString())

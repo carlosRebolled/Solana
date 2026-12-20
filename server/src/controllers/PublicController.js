@@ -3,6 +3,8 @@ import { json, readJson, badRequest, conflict, notFound, clientIp } from '../lib
 import { newId } from '../lib/crypto.js';
 import { currentUser, checkAttempts, recordFailure } from '../lib/auth.js';
 import { paypalEnabled } from '../lib/paypal.js';
+import { configuredProviders } from '../lib/oauth.js';
+import { Certificate, normalizeFolio } from '../models/Certificate.js';
 import { User } from '../models/User.js';
 import { Coupon } from '../models/Coupon.js';
 import { Feedback } from '../models/Feedback.js';
@@ -37,7 +39,9 @@ export async function siteData(request, env) {
         rewards: rulesOf(catalog.settings),
         environment: environment.name,
         // El sitio muestra «¿Olvidaste tu contraseña?» solo si el enlace puede llegar.
-        passwordRecovery: Boolean(environment.passwordRecovery)
+        passwordRecovery: Boolean(environment.passwordRecovery),
+        // Servicios de inicio rápido con sus claves puestas (los demás salen como «Próximamente»).
+        quickSignIn: configuredProviders(env)
     }, { headers: { 'Cache-Control': 'public, max-age=30' } });
 }
 
@@ -89,4 +93,12 @@ export async function checkCoupon(request, env) {
         throw badRequest('El código de descuento no es válido o ya venció.', { field: 'code' });
     }
     return json({ code: coupon.code, kind: coupon.kind, value: Coupon.serialize(coupon).value, label: [coupon.label_es, coupon.label_en] });
+}
+
+// Verificar un certificado por su folio: solo lo impreso en él (nombre, curso, clases y fecha).
+export async function verifyCertificate(request, env, { folio }) {
+    const id = normalizeFolio(folio);
+    const row = id && (await Certificate.find(env.DB, id));
+    if (!row) throw notFound('No encontramos un certificado con ese folio. Revisa que esté bien escrito.');
+    return json({ certificate: Certificate.toVerification(row) });
 }

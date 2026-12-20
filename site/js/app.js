@@ -3,6 +3,7 @@ import { renderEditorial } from './editorial.js';
 import { hasAccess } from './entitlements.js';
 import { courses, englishCourses, schools, coursesForSchool, findSchool, pageHref, isForSale, saleState } from './data.js';
 import { saleLabel, salePrice, notifyButton, esc, videoDuration, getSession, loginToEnrollNotice, pagerButtons } from './ui.js';
+import { favoriteButton } from './favorites.js';
 
 // Enter verified figures only. Set period to { es: '…', en: '…' } for their reporting period.
 const metrics = { students: null, clients: null, graduates: null, hours: null, period: null };
@@ -30,7 +31,8 @@ function renderMetrics() {
 const translations = [
     ['data-en', null],
     ['data-en-label', 'aria-label'],
-    ['data-en-placeholder', 'placeholder']
+    ['data-en-placeholder', 'placeholder'],
+    ['data-en-href', 'href']
 ].flatMap(([attribute, target]) => [...document.querySelectorAll(`[${attribute}]`)].map((element) => ({
     // El HTML está en inglés: data-es* guarda el texto en español y data-en* el inglés.
     element, target, en: element.getAttribute(attribute),
@@ -177,6 +179,7 @@ function courseCard(course) {
             <div class="home-course-media">
                 <img src="./media/${esc(course.image || 'field')}.jpg" alt="" width="640" height="400" loading="lazy">
                 <span class="card-badge home-course-state" data-state="${state}">${saleLabel(course)}</span>
+                ${favoriteButton(course.id, title)}
             </div>
             <div class="home-course-body">
                 <h3>${esc(title)}</h3>

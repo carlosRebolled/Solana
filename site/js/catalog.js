@@ -2,6 +2,7 @@
 import { courses, schools, paths, findCourse, findPath } from './data.js';
 import { $, t, tr, esc, courseText, levelText, onLanguage, setTitle, link } from './ui.js';
 import { courseRow } from './edu.js';
+import { readFavorites, signedIn } from './favorites.js';
 
 // El formulario solo filtra en la página: Enter no debe recargarla.
 document.getElementById('catalog-filters')?.addEventListener('submit', (event) => event.preventDefault());
@@ -13,12 +14,14 @@ function readUrl() {
     const query = new URLSearchParams(location.search);
     for (const [key, id] of Object.entries(fields)) $(id).value = query.get(key) ?? '';
     $('catalog-samples').checked = query.get('muestra') === '1';
+    $('catalog-favorites').checked = query.get('favoritos') === '1';
 }
 
 function writeUrl() {
     const query = new URLSearchParams();
     for (const [key, id] of Object.entries(fields)) if ($(id).value) query.set(key, $(id).value);
     if ($('catalog-samples').checked) query.set('muestra', '1');
+    if ($('catalog-favorites').checked) query.set('favoritos', '1');
     const next = `${location.pathname}${query.size ? `?${query}` : ''}`;
     if (next !== `${location.pathname}${location.search}`) history.replaceState(null, '', next);
 }
@@ -38,6 +41,7 @@ function render() {
     const pathId = $('catalog-path').value;
     const level = $('catalog-level').value;
     const samples = $('catalog-samples').checked;
+    const favorites = $('catalog-favorites').checked ? readFavorites() : null;
     const path = findPath(pathId);
     const matching = courses.filter((course) => {
         const text = courseText(course);
@@ -45,15 +49,21 @@ function render() {
             && (!path || path.courses.includes(course.id))
             && (!level || course.level === level)
             && (!samples || course.sample)
+            && (!favorites || favorites.has(course.id))
             && (!term || normalize(`${course.title} ${course.description} ${text.title} ${text.description}`).includes(term));
     });
-    const active = term || schoolId || pathId || level || samples;
+    const active = term || schoolId || pathId || level || samples || favorites;
     $('catalog-reset').disabled = !active;
     $('catalog-count').textContent = `${matching.length} ${matching.length === 1 ? tr('curso', 'course') : tr('cursos', 'courses')}`;
     writeUrl();
 
     if (!matching.length) {
-        $('catalog-results').innerHTML = `<div class="empty-state cat-empty"><p>${tr('No hay cursos con estos filtros.', 'No courses match these filters.')}</p>
+        const none = favorites && !signedIn()
+            ? `${tr('Inicia sesión para ver tus favoritos.', 'Sign in to see your favorites.')} <a href="./login.html?volver=${encodeURIComponent('./catalogo.html?favoritos=1')}">${tr('Iniciar sesión', 'Sign in')}</a>`
+            : favorites && !favorites.size
+            ? tr('Todavía no tienes favoritos. Toca el corazón de un curso para guardarlo aquí.', 'You have no favorites yet. Tap the heart on a course to save it here.')
+            : tr('No hay cursos con estos filtros.', 'No courses match these filters.');
+        $('catalog-results').innerHTML = `<div class="empty-state cat-empty"><p>${none}</p>
             <button class="cat-reset" type="button" data-reset>${tr('Quitar filtros', 'Clear filters')}</button></div>`;
         return;
     }
@@ -77,6 +87,7 @@ function render() {
 function reset() {
     for (const id of Object.values(fields)) $(id).value = '';
     $('catalog-samples').checked = false;
+    $('catalog-favorites').checked = false;
     render();
     $('catalog-search').focus();
 }
@@ -88,6 +99,8 @@ onLanguage(() => {
     render();
     setTitle(tr('Catálogo de cursos', 'Course catalog'));
 });
-for (const id of [...Object.values(fields), 'catalog-samples']) $(id).addEventListener(id === 'catalog-search' ? 'input' : 'change', render);
+// Al quitar un favorito con el filtro puesto, el curso sale de la lista.
+document.addEventListener('solara:favorites', () => { if ($('catalog-favorites').checked) render(); });
+for (const id of [...Object.values(fields), 'catalog-samples', 'catalog-favorites']) $(id).addEventListener(id === 'catalog-search' ? 'input' : 'change', render);
 $('catalog-reset').addEventListener('click', reset);
 $('catalog-results').addEventListener('click', (event) => { if (event.target.closest('[data-reset]')) reset(); });

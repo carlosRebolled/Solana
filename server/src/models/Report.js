@@ -1,6 +1,7 @@
 // Consultas de las exportaciones CSV del panel. Cada una declara qué permiso exige.
 export const EXPORTS = {
-    users: { ability: 'users', sql: 'SELECT id, email, full_name, role, status, country, language, created_at, last_login_at FROM users ORDER BY created_at' },
+    users: { ability: 'users', sql: `SELECT id, email, full_name, first_name, last_name, role, status, country, phone, profession, education_level, language, marketing_opt_in,
+        terms_version, terms_accepted_at, adult_confirmed_at, created_at, last_login_at FROM users ORDER BY created_at` },
     orders: { ability: 'sales', sql: `SELECT o.id, o.status, o.provider, u.email, o.buyer_name, o.buyer_country, o.subtotal_cents / 100.0 AS subtotal, o.discount_cents / 100.0 AS discount,
         o.total_cents / 100.0 AS total, o.currency, o.coupon_code, o.provider_capture_id, o.created_at, o.paid_at, o.refunded_at,
         (SELECT group_concat(course_id, ' ') FROM order_items i WHERE i.order_id = o.id) AS courses FROM orders o JOIN users u ON u.id = o.user_id ORDER BY o.created_at` },

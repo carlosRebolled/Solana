@@ -77,3 +77,45 @@ export function incomeRequest(url) {
     const nextDay = to && new Date(Date.parse(`${to}T00:00:00Z`) + 86400000).toISOString();
     return { from, to, fromIso: from ? `${from}T00:00:00.000Z` : null, beforeIso: nextDay };
 }
+
+// ---------- Convenios de becas ----------
+
+// Código de beca: como los cupones (mayúsculas, sin espacios). Vacío al crear = se genera uno.
+export function agreementCodeRequest(body) {
+    const raw = text(body.code, { field: 'code', max: 40 });
+    if (!raw) return null;
+    const code = normalizeCode(raw);
+    if (code.length < 4 || !/^[A-Z0-9_-]+$/.test(code)) throw badRequest('El código debe tener al menos 4 letras o números (se admiten guiones).', { field: 'code' });
+    return code;
+}
+
+function seatsOf(value) {
+    const seats = Number(value);
+    if (!Number.isInteger(seats) || seats < 1 || seats > 10000) throw badRequest('Escribe cuántas becas da el convenio (de 1 a 10 000).', { field: 'seats' });
+    return seats;
+}
+
+export function agreementRequest(body) {
+    const courses = body.courses === undefined || body.courses === null ? [] : body.courses;
+    if (!Array.isArray(courses) || courses.length > 100 || !courses.every((id) => typeof id === 'string' && /^[a-z0-9-]{1,80}$/.test(id))) {
+        throw badRequest('La lista de cursos no es válida.', { field: 'courses' });
+    }
+    return {
+        institution: text(body.institution, { field: 'institution', min: 2, max: 120, required: true }),
+        contact: optionalText(body.contact, { field: 'contact', max: 200 }),
+        courses: JSON.stringify([...new Set(courses)]),
+        seats: seatsOf(body.seats),
+        active: body.active === undefined ? 1 : bool(body.active) ? 1 : 0,
+        expires_at: isoDate(body.expires_at, { field: 'expires_at' }),
+        notes: optionalText(body.notes, { field: 'notes', max: 1000 })
+    };
+}
+
+// Lo que manda la persona para usar su beca.
+export function scholarshipRequest(body) {
+    const code = normalizeCode(text(body.code, { field: 'code', max: 40 }));
+    if (!code) throw badRequest('Escribe el código de beca que te dio tu colegio.', { field: 'code' });
+    const course = text(body.course, { field: 'course', max: 80 });
+    if (!course) throw badRequest('Elige el curso.', { field: 'course' });
+    return { code, course };
+}

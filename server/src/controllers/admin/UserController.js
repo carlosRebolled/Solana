@@ -5,6 +5,7 @@ import { authorize } from '../../policies/StaffPolicy.js';
 import { ensureCanUpdate, ensureCanDelete } from '../../policies/UserPolicy.js';
 import { User } from '../../models/User.js';
 import { Session } from '../../models/Session.js';
+import { Certificate } from '../../models/Certificate.js';
 import * as users from '../../services/UserService.js';
 import { userDetail } from '../../services/AdminService.js';
 import * as rewards from '../../services/RewardService.js';
@@ -89,4 +90,14 @@ export async function createResetLink(request, env, { id }) {
     const resetLink = await users.createResetLink(env, origin(request), id, admin.id);
     await audit(env, request, admin, 'user.reset_link', id);
     return json({ resetLink, expiresInHours: users.RESET_LINK_HOURS }, { status: 201 });
+}
+
+// Anular un certificado (por ejemplo, si se emitió por error) o volver a darlo por válido.
+// La verificación pública muestra «anulado».
+export async function setCertificate(request, env, { folio }) {
+    const admin = await authorize(env, request, 'users');
+    const { revoked } = await readJson(request);
+    if (!(await Certificate.setRevoked(env.DB, folio, revoked === true ? new Date().toISOString() : null))) throw notFound('Certificado no encontrado.');
+    await audit(env, request, admin, revoked === true ? 'certificate.revoke' : 'certificate.restore', folio);
+    return json({ ok: true });
 }

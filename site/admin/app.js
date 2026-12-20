@@ -23,6 +23,7 @@ import * as sales from './controllers/sales.js';
 import * as site from './controllers/site.js';
 import * as blog from './controllers/blog.js';
 import * as leads from './controllers/leads.js';
+import * as agreements from './controllers/agreements.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -36,6 +37,7 @@ const SECTIONS = [
     { id: 'personas', label: 'Personas', permission: 'users', list: users.index, detail: users.show },
     { id: 'pedidos', label: 'Pedidos', permission: 'sales', list: sales.orders },
     { id: 'cupones', label: 'Cupones', permission: 'sales', list: sales.coupons },
+    { id: 'convenios', label: 'Convenios y becas', permission: 'sales', list: agreements.index },
     { id: 'interesados', label: 'Interesados', permission: 'leads', list: leads.index },
     { id: 'mensajes', label: 'Mensajes', permission: 'feedback', list: site.feedback },
     { id: 'ajustes', label: 'Ajustes del sitio', permission: 'settings', list: site.settings },

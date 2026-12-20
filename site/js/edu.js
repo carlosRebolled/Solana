@@ -1,6 +1,7 @@
 // Componentes educativos compartidos: tarjetas de ruta, vista previa de cursos y equipo docente.
 import { findCourse, teachers, pathsForCourse, saleState } from './data.js';
 import { t, tr, esc, courseText, levelText, teacherName, link, saleLabel, salePrice, notifyButton } from './ui.js';
+import { favoriteButton } from './favorites.js';
 
 export function pathCard(path) {
     const list = path.courses.map(findCourse);
@@ -46,6 +47,7 @@ export function courseRow(course, { pathId } = {}) {
     if (state === 'soon') {
         return `<article class="course-row is-soon">
         <div class="course-row-media"><img src="./media/${course.image}.jpg" alt="" width="176" height="110" loading="lazy"></div>
+        ${favoriteButton(course.id, title, 'is-row')}
         <div class="course-row-body">
             ${top}
             <h3>${esc(title)}</h3>
@@ -58,6 +60,7 @@ export function courseRow(course, { pathId } = {}) {
     const lessons = course.lessons.length;
     return `<article class="course-row">
         <a class="course-row-media" href="${href}" tabindex="-1" aria-hidden="true"><img src="./media/${course.image}.jpg" alt="" width="176" height="110" loading="lazy"></a>
+        ${favoriteButton(course.id, title, 'is-row')}
         <div class="course-row-body">
             ${top}
             <h3><a href="${href}">${esc(title)}</a></h3>

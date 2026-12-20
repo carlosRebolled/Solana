@@ -14,6 +14,9 @@ import { readProfile, saveProfile, displayName, initials, validEmail, countries,
 import { cropPhoto, photoProblem } from './photo-crop.js';
 import { creditsView, creditsChip, reviewBlock, setupCreditsUI, earnedToast } from './campus-credits.js';
 import { watchCredits, creditState, number as creditNumber } from './rewards.js';
+import { verifyUrl, linkedinUrl, demoFolio, normalizeFolio, loadCertificates } from './certificates.js';
+import { drawProgressCard, shareOrDownload } from './progress-card.js';
+import { readFavorites, favoriteButton, postKey, loadPostTitles } from './favorites.js';
 
 const progressKey = 'solara-demo-progress';
 const notesKey = 'solara-demo-notes';
@@ -67,6 +70,7 @@ const ICONS = {
     trash: '<path d="M4 7h16M10 11v6M14 11v6"/><path d="m6 7 1 14h10l1-14"/><path d="M9 7V4h6v3"/>',
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
     copy: '<rect x="8" y="8" width="13" height="13"/><path d="M16 8V3H3v13h5"/>',
+    linkedin: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 10v7M8 7v.01M12 17v-4a2 2 0 0 1 4 0v4M12 10v7"/>',
     qr: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3z"/><path d="M14 14h3v3h-3zM18 18h3v3h-3z"/>',
     upload: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>',
     card: '<rect x="2" y="5" width="20" height="14"/><path d="M2 10h20"/>',
@@ -159,7 +163,7 @@ async function watchedSeconds(items) {
 
 function readRoute() {
     const [view = 'inicio', id, lesson, time] = decodeURIComponent(location.hash.slice(1)).split('/');
-    const views = ['inicio', 'cursos', 'progreso', 'certificados', 'notas', 'perfil', 'creditos', 'catalogo', 'pagos', 'curso'];
+    const views = ['inicio', 'cursos', 'progreso', 'certificados', 'favoritos', 'notas', 'perfil', 'creditos', 'catalogo', 'pagos', 'curso'];
     return { view: views.includes(view) ? view : 'inicio', id, lesson: Number(lesson) - 1, time: Number(time) || 0 };
 }
 
@@ -376,7 +380,11 @@ function progressView(items) {
     const monthName = (date) => new Intl.DateTimeFormat(locale(), { month: 'short' }).format(date).replace('.', '');
     const months = grid.map((column, index) => (index === 0 || column[0].date.getMonth() !== grid[index - 1][0].date.getMonth() ? monthName(column[0].date) : ''));
     return `<div class="campus-page-head"><h1 id="view-title">${tr('Mi progreso', 'My progress')}</h1>
-            <p class="campus-sub">${tr('Tu actividad de estudio en este navegador: días con clases, tiempo de video, metas y logros.', 'Your study activity in this browser: days with lessons, video time, goals and achievements.')}</p></div>
+            <p class="campus-sub">${tr('Tu actividad de estudio en este navegador: días con clases, tiempo de video, metas y logros.', 'Your study activity in this browser: days with lessons, video time, goals and achievements.')}</p>
+            <div class="campus-head-actions">
+                <button class="btn btn-primary btn-small" type="button" data-progress-image="share">${icon('upload')} ${tr('Compartir mi progreso', 'Share my progress')}</button>
+                <button class="btn btn-outline btn-small" type="button" data-progress-image="download">${icon('download')} ${tr('Descargar imagen', 'Download image')}</button>
+            </div></div>
         <dl class="campus-stats">
             ${statCard(tr('Racha actual', 'Current streak'), `${streak.current}<small> ${days(streak.current)}</small>`, 'flame')}
             ${statCard(tr('Mejor racha', 'Best streak'), `${streak.best}<small> ${days(streak.best)}</small>`, 'trophy')}
@@ -420,6 +428,36 @@ function progressView(items) {
         </section>`;
 }
 
+// Certificados emitidos por el servidor (curso → certificado). null hasta que se cargan.
+let issued = null;
+async function refreshCertificates() {
+    const loaded = await loadCertificates();
+    if (!loaded) return;
+    const changed = JSON.stringify([...loaded]) !== JSON.stringify([...(issued ?? [])]);
+    issued = loaded;
+    if (changed && readRoute().view === 'certificados') render();
+}
+
+// Certificado de un curso terminado: el del servidor, o uno de ejemplo en la demostración.
+function certificateOf(item) {
+    if (!backend) return { folio: demoFolio(item.id), name: userName(), issuedAt: new Date().toISOString(), demo: true, revoked: false };
+    const row = issued?.get(item.id);
+    return row ? { ...row, demo: false } : null;
+}
+
+function certificateActions(item, cert) {
+    if (!cert) return `<p class="cert-wait" role="status">${tr('Estamos emitiendo tu certificado con su folio. Aparecerá aquí en unos segundos.', 'We are issuing your certificate with its number. It will appear here in a few seconds.')}</p>`;
+    if (cert.revoked) return `<p class="cert-revoked" role="status">${tr('Este certificado fue anulado. Escríbenos si crees que es un error.', 'This certificate was revoked. Write to us if you think this is a mistake.')}</p>`;
+    const title = cert.demo ? item.text.title : tr(cert.titleEs, cert.titleEn);
+    const share = cert.demo
+        ? `<button class="btn btn-linkedin d-soon" type="button" aria-disabled="true" data-linkedin-demo>${icon('linkedin')} ${tr('Agregar a LinkedIn', 'Add to LinkedIn')}</button>
+           <p class="d-soon-note">${tr('En la demostración el certificado no es real, así que no se puede agregar a LinkedIn.', 'In the demo the certificate is not real, so it cannot be added to LinkedIn.')}</p>`
+        : `<a class="btn btn-linkedin" href="${esc(linkedinUrl({ title, folio: cert.folio, issuedAt: cert.issuedAt }))}" target="_blank" rel="noopener">${icon('linkedin')} ${tr('Agregar a LinkedIn', 'Add to LinkedIn')}<span class="sr-only"> (${tr('se abre en otra pestaña', 'opens in a new tab')})</span></a>`;
+    return `<button class="btn btn-primary" type="button" data-certificate="${item.id}">${icon('download')} ${tr('Ver y descargar', 'View and download')}</button>
+        ${share}
+        <button class="btn btn-outline" type="button" data-copy-verify="${esc(verifyUrl(cert.folio))}">${icon('copy')} ${tr('Copiar enlace de verificación', 'Copy verification link')}</button>`;
+}
+
 function certificatesView(items) {
     const ready = items.filter((item) => item.status === 'done');
     const pending = items.filter((item) => item.status !== 'done');
@@ -439,7 +477,7 @@ function certificatesView(items) {
                 <div class="cert-paper" aria-hidden="true">
                     <div class="cert-paper-head"><img src="./media/solara-flor.png" alt="" width="34" height="34"><p>Solara Field School<small>${tr('Certificado de finalización', 'Certificate of completion')}</small></p>${backend ? '' : `<span class="cert-paper-tag">${tr('Demostración', 'Demo')}</span>`}</div>
                     <p class="cert-paper-kicker">${tr('Otorgado a', 'Awarded to')}</p>
-                    <p class="cert-paper-name">${esc(userName())}</p>
+                    <p class="cert-paper-name">${esc(certificateOf(item)?.name ?? userName())}</p>
                     <p class="cert-paper-text">${tr('Por completar todas las clases del curso:', 'For completing every lesson of the course:')}</p>
                     <p class="cert-paper-course">${esc(item.text.title)}</p>
                     <p class="cert-paper-foot"><strong>${count(item.total, 'clase', 'clases', 'lesson', 'lessons')} · ${levelText(item.course.level)}</strong><span>${esc(teacherName(item.id))}</span></p>
@@ -452,10 +490,10 @@ function certificatesView(items) {
                         <div><dt>${tr('Curso', 'Course')}</dt><dd>${esc(item.text.title)}</dd></div>
                         <div><dt>${tr('Clases', 'Lessons')}</dt><dd>${item.completed}/${item.total}</dd></div>
                         <div><dt>${tr('Docente', 'Teacher')}</dt><dd>${esc(teacherName(item.id))}</dd></div>
+                        ${certificateOf(item) ? `<div><dt>${tr('Folio', 'Number')}</dt><dd class="cert-folio">${esc(certificateOf(item).folio)}</dd></div>
+                        <div><dt>${tr('Emitido', 'Issued')}</dt><dd>${day(new Date(certificateOf(item).issuedAt))}</dd></div>` : ''}
                     </dl>
-                    <button class="btn btn-primary" type="button" data-certificate="${item.id}">${icon('eye')} ${tr('Ver certificado', 'View certificate')}</button>
-                    <button class="btn btn-outline d-soon" type="button" ${soonAttrs()}>${icon('copy')} ${tr('Copiar folio de verificación', 'Copy verification number')}</button>
-                    ${soonNote()}
+                    <div class="cert-actions">${certificateActions(item, certificateOf(item))}</div>
                     ${reviewBlock(item)}
                 </div>
             </li>`).join('')}</ul>` : `<p class="campus-quiet">${tr('Todavía no tienes certificados. Completa todas las clases de un curso para desbloquear su certificado de finalización.', 'You have no certificates yet. Complete every lesson of a course to unlock its certificate of completion.')}</p>`}
@@ -470,12 +508,13 @@ function certificatesView(items) {
                 <a class="btn btn-primary btn-small" href="${lessonHref(item.id, item.next)}">${item.status === 'new' ? tr('Empezar curso', 'Start course') : tr('Continuar curso', 'Continue course')} ${icon('arrow')}</a>
             </li>`).join('')}</ul>
         </section>` : ''}
-        <section class="campus-box campus-verify d-soon" aria-labelledby="verify-title">
-            <div><h2 id="verify-title">${tr('Verificador de folio académico', 'Certificate number checker')}</h2>
-                <p class="muted">${tr('Valida la autenticidad de cualquier certificado emitido por Solara Field School.', 'Check that any certificate issued by Solara Field School is genuine.')} ${soonNote()}</p></div>
-            <div class="campus-verify-form"><label class="sr-only" for="verify-code">${tr('Folio del certificado', 'Certificate number')}</label>
-                <input id="verify-code" type="text" placeholder="${tr('Folio del certificado', 'Certificate number')}" disabled>
-                <button class="btn btn-outline" type="button" ${soonAttrs()}>${icon('qr')} ${tr('Verificar folio', 'Check number')}</button></div>
+        <section class="campus-box campus-verify" aria-labelledby="verify-title">
+            <div><h2 id="verify-title">${tr('Verificador de folio', 'Certificate number checker')}</h2>
+                <p class="muted">${tr('Revisa si un certificado de Solara Field School es auténtico con el folio que aparece en él.', 'Check whether a Solara Field School certificate is genuine using the number printed on it.')}</p></div>
+            <form class="campus-verify-form" id="verify-form" novalidate><label class="sr-only" for="verify-code">${tr('Folio del certificado', 'Certificate number')}</label>
+                <input id="verify-code" type="text" autocomplete="off" spellcheck="false" maxlength="20" placeholder="SFS-XXXX-XXXX" aria-describedby="verify-msg">
+                <button class="btn btn-outline" type="submit">${icon('qr')} ${tr('Verificar folio', 'Check number')}</button>
+                <p class="form-message" id="verify-msg" role="status" aria-live="polite"></p></form>
         </section>`;
 }
 
@@ -486,6 +525,49 @@ function markItem(mark, item, { withLesson = false } = {}) {
         <span class="mark-text">${withLesson ? `<small>${tr('Clase', 'Lesson')} ${mark.lesson + 1} · ${esc(lessonTitle)}</small>` : ''}${esc(mark.text)}</span>
         <button class="icon-btn" type="button" data-remove-mark="${mark.id}" aria-label="${tr('Borrar marca', 'Delete mark')} ${clock(mark.time)}">${icon('trash')}</button>
     </li>`;
+}
+
+// ── Mis favoritos: los cursos y artículos del blog que le gustaron (el corazón de las tarjetas) ──
+// Los artículos se piden aparte (/api/posts); mientras llegan, la lista muestra «Cargando…».
+let postTitles = null;
+function refreshFavoritePosts() {
+    if (postTitles) return;
+    loadPostTitles().then((list) => {
+        postTitles = list;
+        if (readRoute().view === 'favoritos') render();
+    });
+}
+document.addEventListener('solara:favorites', () => { if (readRoute().view === 'favoritos') render(); });
+
+function favoritesView(items) {
+    const list = readFavorites();
+    const owned = new Set(items.map((item) => item.id));
+    const liked = courses.filter((course) => list.has(course.id) && !course.archived);
+    const posts = (postTitles ?? []).filter((post) => list.has(postKey(post.id)));
+    const courseCards = liked.map((course) => {
+        const { title } = courseText(course);
+        const href = owned.has(course.id) ? `#curso/${encodeURIComponent(course.id)}/1` : `./curso.html?curso=${encodeURIComponent(course.id)}`;
+        return `<li class="fav-card">${favoriteButton(course.id, title, 'is-row')}
+            <a href="${href}"><img src="./media/${esc(course.image)}.jpg" alt="" width="320" height="200" loading="lazy">
+            <span class="fav-card-body"><strong>${esc(title)}</strong><small>${owned.has(course.id) ? tr('Ya es tuyo · Seguir', 'Already yours · Continue') : isForSale(course) ? salePrice(course) : tr('Próximamente', 'Coming soon')}</small></span></a></li>`;
+    }).join('');
+    const postCards = posts.map((post) => {
+        const title = tr(post.es, post.en);
+        return `<li class="fav-card">${favoriteButton(postKey(post.id), title, 'is-row')}
+            <a href="./articulo.html?post=${encodeURIComponent(post.id)}"><img src="./media/${esc(post.image)}.jpg" alt="" width="320" height="200" loading="lazy">
+            <span class="fav-card-body"><strong>${esc(title)}</strong><small>${tr('Leer artículo', 'Read article')}</small></span></a></li>`;
+    }).join('');
+    const empty = (text, href, link) => `<div class="campus-empty is-row"><p>${text}</p><a class="btn btn-outline btn-small" href="${href}">${link}</a></div>`;
+    return `<div class="campus-page-head"><h1 id="view-title">${tr('Mis favoritos', 'My favorites')}</h1>
+            <p class="campus-sub">${tr('Los cursos y artículos que marcaste con el corazón. Se guardan en tu cuenta.', 'The courses and articles you marked with the heart. They are saved to your account.')}</p></div>
+        <section class="campus-box" aria-labelledby="fav-courses-title">
+            <div class="campus-section-head is-tight"><h2 id="fav-courses-title">${tr('Cursos', 'Courses')}</h2><span class="campus-count">${liked.length}</span></div>
+            ${liked.length ? `<ul class="fav-grid">${courseCards}</ul>` : empty(tr('Todavía no marcaste cursos. Toca el corazón de un curso en el catálogo.', 'You haven’t liked any courses yet. Tap the heart on a course in the catalog.'), './catalogo.html', tr('Ver el catálogo', 'See the catalog'))}
+        </section>
+        <section class="campus-box" aria-labelledby="fav-posts-title">
+            <div class="campus-section-head is-tight"><h2 id="fav-posts-title">${tr('Artículos del blog', 'Blog articles')}</h2><span class="campus-count">${postTitles ? posts.length : ''}</span></div>
+            ${!postTitles ? `<p class="campus-sub">${tr('Cargando…', 'Loading…')}</p>` : posts.length ? `<ul class="fav-grid">${postCards}</ul>` : empty(tr('Todavía no marcaste artículos. Toca el corazón de un artículo en el blog.', 'You haven’t liked any articles yet. Tap the heart on an article in the blog.'), './blog.html', tr('Ir al blog', 'Go to the blog'))}
+        </section>`;
 }
 
 function notesView(items) {
@@ -1001,7 +1083,7 @@ document.addEventListener('input', (event) => {
 
 // Migas de pan en la barra superior.
 function renderCrumbs(route) {
-    const names = { inicio: tr('Inicio', 'Home'), cursos: tr('Mis cursos', 'My courses'), progreso: tr('Mi progreso', 'My progress'), certificados: tr('Certificados', 'Certificates'), notas: tr('Mis notas', 'My notes'), perfil: tr('Mi perfil', 'My profile'), creditos: tr('Mis créditos', 'My credits'), catalogo: tr('Catálogo académico', 'Course catalog'), pagos: tr('Pagos y facturación', 'Payments and billing'), curso: tr('Mis cursos', 'My courses') };
+    const names = { inicio: tr('Inicio', 'Home'), cursos: tr('Mis cursos', 'My courses'), progreso: tr('Mi progreso', 'My progress'), certificados: tr('Certificados', 'Certificates'), favoritos: tr('Mis favoritos', 'My favorites'), notas: tr('Mis notas', 'My notes'), perfil: tr('Mi perfil', 'My profile'), creditos: tr('Mis créditos', 'My credits'), catalogo: tr('Catálogo académico', 'Course catalog'), pagos: tr('Pagos y facturación', 'Payments and billing'), curso: tr('Mis cursos', 'My courses') };
     $('campus-crumbs').innerHTML = `<span>${tr('Campus virtual', 'Virtual campus')}</span><span aria-hidden="true">/</span><strong>${names[route.view]}</strong>`;
 }
 
@@ -1033,7 +1115,7 @@ function render({ focus = false } = {}) {
     const route = readRoute();
     // Antes de dibujar: así el aviso de créditos nuevos sale aunque la vista también los lea.
     checkCredits();
-    const views = { inicio: homeView, cursos: coursesView, progreso: progressView, certificados: certificatesView, notas: notesView, perfil: profileView, creditos: creditsView, catalogo: catalogView, pagos: paymentsView };
+    const views = { inicio: homeView, cursos: coursesView, progreso: progressView, certificados: certificatesView, favoritos: favoritesView, notas: notesView, perfil: profileView, creditos: creditsView, catalogo: catalogView, pagos: paymentsView };
     $('campus-main').innerHTML = route.view === 'curso' ? courseView(items, route.id, route.lesson) : views[route.view](items, route.id);
     renderCrumbs(route);
     $('campus-main').dataset.view = route.view;
@@ -1042,6 +1124,8 @@ function render({ focus = false } = {}) {
     setTitle(`${$('view-title')?.textContent ?? 'Campus'} · Campus`);
     if (route.view === 'inicio') watchedSeconds(items).then((seconds) => { if ($('stat-watched')) $('stat-watched').textContent = clock(seconds); });
     if (route.view === 'curso') setupWorkspace(items, route);
+    if (route.view === 'certificados') refreshCertificates();
+    if (route.view === 'favoritos') refreshFavoritePosts();
     const routeKey = location.hash.split('/').slice(0, 3).join('/');
     if (focus || (previousView !== null && previousView !== routeKey)) {
         $('view-title')?.setAttribute('tabindex', '-1');
@@ -1584,20 +1668,88 @@ document.addEventListener('click', (event) => {
     const button = event.target.closest('[data-certificate]');
     if (!button) return;
     const course = findCourse(button.dataset.certificate);
+    const cert = certificateOf({ id: course.id });
+    if (!cert) return;
     $('certificate-dialog-title').textContent = tr('Certificado de finalización', 'Certificate of completion');
     $('certificate-body').innerHTML = `<div class="certificate">
             <p class="certificate-brand"><span class="brand-mark" aria-hidden="true">✳</span> Solara Field School</p>
             <p class="certificate-kicker">${tr('Certificado de finalización', 'Certificate of completion')}</p>
             <p>${tr('Se certifica que', 'This certifies that')}</p>
-            <p class="certificate-name">${esc(userName())}</p>
+            <p class="certificate-name">${esc(cert.name)}</p>
             <p>${tr('completó todas las clases del curso', 'completed every lesson of the course')}</p>
-            <p class="certificate-course">${esc(courseText(course).title)}</p>
-            <p class="certificate-meta">${count(course.lessons.length, 'clase', 'clases', 'lesson', 'lessons')} · ${day(new Date())}</p>
-            <p class="certificate-demo">${tr('DEMOSTRACIÓN · sin validez. No es una acreditación profesional oficial.', 'DEMO · not valid. It is not an official professional accreditation.')}</p>
+            <p class="certificate-course">${esc(cert.demo ? courseText(course).title : tr(cert.titleEs, cert.titleEn))}</p>
+            <p class="certificate-meta">${count(cert.lessons ?? course.lessons.length, 'clase', 'clases', 'lesson', 'lessons')} · ${day(new Date(cert.issuedAt))}</p>
+            <p class="certificate-folio">${tr('Folio', 'Number')} <strong>${esc(cert.folio)}</strong> · ${tr('verifícalo en', 'verify it at')} ${esc(verifyUrl(cert.folio).replace(/^https?:\/\//, '').replace(/\?.*$/, ''))}</p>
+            ${cert.demo ? `<p class="certificate-demo">${tr('DEMOSTRACIÓN · sin validez. No es una acreditación profesional oficial.', 'DEMO · not valid. It is not an official professional accreditation.')}</p>`
+                : `<p class="certificate-note">${tr('Certificado de finalización. No es una acreditación profesional oficial.', 'Certificate of completion. It is not an official professional accreditation.')}</p>`}
         </div>
         <p class="certificate-actions"><button class="btn btn-primary btn-small" type="button" id="certificate-print">${tr('Imprimir o guardar en PDF', 'Print or save as PDF')}</button></p>`;
     $('certificate-dialog').showModal();
     $('certificate-print').addEventListener('click', () => print());
+});
+// Tarjeta de progreso como imagen (para redes o para guardarla).
+document.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-progress-image]');
+    if (!button) return;
+    button.disabled = true;
+    try {
+        const items = library();
+        const streak = streaks();
+        const current = week();
+        const activity = readActivity();
+        const seconds = Object.values(activity).reduce((sum, entry) => sum + (entry.seconds ?? 0), 0);
+        const days = (n) => (n === 1 ? tr('día', 'day') : tr('días', 'days'));
+        const lessonsDone = items.reduce((sum, item) => sum + item.completed, 0);
+        const coursesDone = items.filter((item) => item.status === 'done').length;
+        const canvas = await drawProgressCard({
+            subtitle: tr('Mi progreso', 'My progress'),
+            title: tr('Aprendiendo en el campo', 'Learning in the field'),
+            name: userName(),
+            stats: [
+                [tr('Racha actual', 'Current streak'), streak.current, days(streak.current)],
+                [tr('Mejor racha', 'Best streak'), streak.best, days(streak.best)],
+                [tr('Esta semana', 'This week'), `${current.lessons}/${readGoal()}`, tr('clases', 'lessons')],
+                [tr('Video visto', 'Video watched'), Math.round(seconds / 60), 'min'],
+                [tr('Clases completadas', 'Lessons completed'), lessonsDone, ''],
+                [tr('Cursos terminados', 'Courses completed'), coursesDone, '']
+            ],
+            heatTitle: tr('Días de estudio · últimas 16 semanas', 'Study days · last 16 weeks'),
+            heat: heatmap(16),
+            footer: `${tr('Al', 'As of')} ${day(new Date())}`,
+            site: 'solarafieldschool.com'
+        });
+        const name = `solara-progreso-${new Date().toISOString().slice(0, 10)}.png`;
+        const result = await shareOrDownload(canvas, name, { share: button.dataset.progressImage === 'share', text: tr('Mi progreso en Solara Field School', 'My progress at Solara Field School') });
+        if (result === 'downloaded') toast(`✓ ${tr('Imagen descargada.', 'Image downloaded.')}`, { tone: 'done' });
+    } catch {
+        toast(tr('No se pudo crear la imagen. Vuelve a intentarlo.', 'The image could not be created. Please try again.'));
+    } finally {
+        button.disabled = false;
+    }
+});
+
+// Copiar el enlace de verificación y el verificador de folios.
+document.addEventListener('click', async (event) => {
+    const copy = event.target.closest('[data-copy-verify]');
+    if (copy) {
+        try {
+            await navigator.clipboard.writeText(copy.dataset.copyVerify);
+            toast(`✓ ${tr('Enlace de verificación copiado.', 'Verification link copied.')}`, { tone: 'done' });
+        } catch {
+            toast(esc(copy.dataset.copyVerify));
+        }
+    }
+});
+document.addEventListener('submit', (event) => {
+    if (event.target.id !== 'verify-form') return;
+    event.preventDefault();
+    const folio = normalizeFolio($('verify-code').value);
+    if (!folio) {
+        $('verify-code').setAttribute('aria-invalid', 'true');
+        $('verify-msg').textContent = tr('Escribe el folio como aparece en el certificado, por ejemplo SFS-7K3Q-X9M2.', 'Enter the number as printed on the certificate, for example SFS-7K3Q-X9M2.');
+        return;
+    }
+    location.assign(verifyUrl(folio));
 });
 for (const id of ['certificate', 'keys']) {
     $(`${id}-close`).addEventListener('click', () => $(`${id}-dialog`).close());

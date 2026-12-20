@@ -4,6 +4,7 @@ import { session } from '../core/state.js';
 import { toast, busy, dialog, confirmAction, showLink, formData, onFormSubmit } from '../core/ui.js';
 import { Users } from '../models/people.js';
 import { Courses } from '../models/catalog.js';
+import { Certificates } from '../models/sales.js';
 import { exportUrl } from '../models/site.js';
 import { usersPage, userPage, newUserForm } from '../views/users.js';
 
@@ -52,6 +53,14 @@ export async function show({ el, id }) {
         if (await confirmAction('La persona dejará de ver las clases pagadas de este curso. No se devuelve dinero: para eso usa «Reembolsar» en Pedidos.', { label: 'Quitar acceso' })) {
             await busy(button, async () => { await Users.revoke(id, course); toast('Acceso quitado.'); refresh(); });
         }
+    });
+    el.querySelector('#certificate-list')?.addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-cancel], [data-restore]');
+        if (!button) return;
+        const folio = button.closest('[data-folio]').dataset.folio;
+        const revoke = button.matches('[data-cancel]');
+        if (revoke && !(await confirmAction(`El certificado ${folio} aparecerá como «anulado» a quien lo verifique, también en LinkedIn. Puedes volver a validarlo después.`, { label: 'Anular' }))) return;
+        await busy(button, async () => { await Certificates.setRevoked(folio, revoke); toast(revoke ? 'Certificado anulado.' : 'Certificado válido de nuevo.'); refresh(); });
     });
     el.querySelector('#credits-form').addEventListener('submit', async (event) => {
         event.preventDefault();

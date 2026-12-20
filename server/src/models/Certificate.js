@@ -1,0 +1,62 @@
+// Modelo Certificate (tabla certificates): certificados de finalización con folio verificable.
+import { randomBytes } from '../lib/crypto.js';
+
+// Sin letras ni números que se confunden al copiarlos (0/O, 1/I/L).
+const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
+// Folio nuevo, por ejemplo SFS-7K3Q-X9M2 (unos 40 bits al azar: no se puede adivinar).
+export function newFolio() {
+    const chars = [...randomBytes(8)].map((byte) => ALPHABET[byte % ALPHABET.length]).join('');
+    return `SFS-${chars.slice(0, 4)}-${chars.slice(4)}`;
+}
+
+// Acepta el folio con o sin guiones, en minúsculas o con espacios. Devuelve null si no tiene la forma.
+export function normalizeFolio(value) {
+    const plain = String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!/^SFS[A-Z0-9]{8}$/.test(plain)) return null;
+    return `SFS-${plain.slice(3, 7)}-${plain.slice(7)}`;
+}
+
+export const Certificate = {
+    find: (db, id) => db.prepare('SELECT * FROM certificates WHERE id = ?').bind(id).first(),
+
+    async forUser(db, userId) {
+        const { results } = await db.prepare('SELECT * FROM certificates WHERE user_id = ? ORDER BY issued_at').bind(userId).all();
+        return results;
+    },
+
+    // Cursos con acceso y todas sus clases completadas que todavía no tienen certificado.
+    async pendingFor(db, userId) {
+        const { results } = await db.prepare(`SELECT c.id, c.title_es, c.title_en, COUNT(l.position) AS total,
+                SUM(CASE WHEN p.position IS NULL THEN 0 ELSE 1 END) AS done
+            FROM enrollments e
+            JOIN courses c ON c.id = e.course_id
+            JOIN lessons l ON l.course_id = c.id
+            LEFT JOIN lesson_progress p ON p.user_id = e.user_id AND p.course_id = l.course_id AND p.position = l.position
+            WHERE e.user_id = ? AND NOT EXISTS (SELECT 1 FROM certificates x WHERE x.user_id = e.user_id AND x.course_id = e.course_id)
+            GROUP BY c.id, c.title_es, c.title_en
+            HAVING total > 0 AND done = total`).bind(userId).all();
+        return results;
+    },
+
+    // INSERT OR IGNORE: si dos pestañas terminan el curso a la vez, queda un solo certificado.
+    createStatement: (db, row) => db.prepare(`INSERT OR IGNORE INTO certificates (id, user_id, course_id, holder_name, course_title_es, course_title_en, lessons, issued_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind(row.id, row.userId, row.courseId, row.holderName, row.titleEs, row.titleEn, row.lessons, row.issuedAt),
+
+    async setRevoked(db, id, revokedAt) {
+        const result = await db.prepare('UPDATE certificates SET revoked_at = ? WHERE id = ?').bind(revokedAt, id).run();
+        return result.meta.changes > 0;
+    },
+
+    // Lo que ve la propia persona y el panel.
+    toPublic: (row) => ({
+        folio: row.id, course: row.course_id, name: row.holder_name, titleEs: row.course_title_es, titleEn: row.course_title_en,
+        lessons: row.lessons, issuedAt: row.issued_at, revoked: Boolean(row.revoked_at), revokedAt: row.revoked_at ?? null
+    }),
+
+    // Lo que ve cualquiera que verifica el folio: lo impreso en el certificado, nada más (ni correo ni cuenta).
+    toVerification: (row) => ({
+        folio: row.id, name: row.holder_name, titleEs: row.course_title_es, titleEn: row.course_title_en,
+        lessons: row.lessons, issuedAt: row.issued_at, valid: !row.revoked_at
+    })
+};

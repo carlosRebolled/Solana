@@ -5,6 +5,7 @@ import { $, t, tr, esc, params, courseText, lessonVideo, videoDuration, formatDu
 import { isLessonUnlocked } from './entitlements.js';
 import { launchText } from './course-sale.js';
 import { openNotify } from './notify.js';
+import { backend, api } from './backend.js';
 
 const course = findCourse(document.body.dataset.course ?? params.get('curso'));
 // Estado de venta (Próximamente, Early Bird o Disponible) y fecha de lanzamiento en el idioma actual.
@@ -173,6 +174,61 @@ function renderBuyCard() {
     $('sticky-action').textContent = current.stickyButton;
 }
 
+// Beca por convenio: el colegio da un código; con él, la persona obtiene este curso gratis.
+function setupScholarship() {
+    const toggle = $('scholarship-toggle');
+    const form = $('scholarship-form');
+    const input = $('scholarship-code');
+    const message = $('buy-message');
+    const open = () => { form.hidden = false; toggle.setAttribute('aria-expanded', 'true'); input.focus(); };
+    toggle.addEventListener('click', () => {
+        if (!form.hidden) { form.hidden = true; toggle.setAttribute('aria-expanded', 'false'); return; }
+        message.textContent = '';
+        // Para usar la beca hay que entrar a la cuenta; después se vuelve aquí con el formulario abierto.
+        if (!getSession()) {
+            message.innerHTML = `<span class="enroll-login"><strong>${esc(tr('Para usar tu beca, primero inicia sesión.', 'To use your scholarship, please sign in first.'))}</strong>
+                ${esc(backend ? tr('Si todavía no tienes cuenta, créala: es gratis.', 'If you don’t have an account yet, create one: it’s free.') : '')}
+                <span class="enroll-login-actions"><a class="d-btn is-primary is-small" href="${scholarshipLogin()}">${esc(tr('Iniciar sesión', 'Sign in'))}</a>${backend ? `<a class="d-btn is-ghost is-small" href="${scholarshipLogin()}#crear">${esc(tr('Crear cuenta', 'Create account'))}</a>` : ''}</span></span>`;
+            return;
+        }
+        open();
+    });
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const code = input.value.trim();
+        input.removeAttribute('aria-invalid');
+        message.classList.remove('is-error');
+        if (code.length < 4) {
+            input.setAttribute('aria-invalid', 'true');
+            message.textContent = tr('Escribe el código de beca que te dio tu colegio.', 'Enter the scholarship code your school gave you.');
+            message.classList.add('is-error');
+            return input.focus();
+        }
+        if (!backend) {
+            message.textContent = tr('En la demostración no se pueden usar becas. Con las cuentas reales, aquí escribes el código que te dio tu colegio y el curso queda en tu campus sin pagar.', 'Scholarships cannot be used in the demo. With real accounts, you enter the code your school gave you here and the course is added to your campus at no cost.');
+            return;
+        }
+        const button = form.querySelector('button');
+        button.disabled = true;
+        message.textContent = tr('Un momento…', 'One moment…');
+        try {
+            const result = await api('POST', '/api/me/scholarship', { code, course: course.id });
+            form.hidden = true;
+            toggle.hidden = true;
+            message.innerHTML = `<strong>${esc(tr(`¡Listo! Tu beca de ${result.institution} te da acceso a este curso.`, `Done! Your scholarship from ${result.institution} gives you access to this course.`))}</strong>
+                <a class="d-btn is-primary is-small" href="./campus.html#curso/${encodeURIComponent(course.id)}/1">${esc(tr('Empezar el curso', 'Start the course'))}</a>`;
+        } catch (error) {
+            message.textContent = error.message;
+            message.classList.add('is-error');
+            if (error.details?.field === 'code') { input.setAttribute('aria-invalid', 'true'); input.focus(); }
+        } finally {
+            button.disabled = false;
+        }
+    });
+    if (location.hash === '#beca' && getSession() && forSale()) open();
+}
+const scholarshipLogin = () => `./login.html?volver=${encodeURIComponent(`./curso.html?curso=${course.id}#beca`)}`;
+
 function buyNow() {
     const message = $('buy-message');
     if (!forSale()) {
@@ -226,10 +282,7 @@ if (course) {
     onLanguage(render);
     setupPreview();
     setupStickyBuy();
-    // «Solicitar acceso por cátedra» todavía no existe: solo avisa que llegará pronto.
-    $('chair-access').addEventListener('click', () => {
-        $('buy-message').textContent = tr('El acceso por cátedra y los convenios universitarios estarán disponibles próximamente.', 'Access through your course and university agreements are coming soon.');
-    });
+    setupScholarship();
     // El progreso cambia en el aula del campus (otra pestaña): la tarjeta se actualiza sola.
     addEventListener('storage', ({ key }) => { if (key === 'solara-demo-progress') renderProgressCard(); });
 } else {

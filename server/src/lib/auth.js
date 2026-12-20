@@ -9,10 +9,10 @@ const SESSION_DAYS = 30;
 const LOGIN_WINDOW_MINUTES = 15;
 const LOGIN_MAX_FAILURES = 8;
 
-const isSecure = (request) => new URL(request.url).protocol === 'https:';
+export const isSecure = (request) => new URL(request.url).protocol === 'https:';
 export const cookieName = (request) => (isSecure(request) ? '__Host-solara_session' : 'solara_session');
 
-function readCookie(request, name) {
+export function readCookie(request, name) {
     const header = request.headers.get('Cookie') ?? '';
     for (const part of header.split(';')) {
         const [key, ...rest] = part.trim().split('=');

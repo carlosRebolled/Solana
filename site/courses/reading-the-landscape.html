@@ -102,10 +102,14 @@
                         <div class="buy-card" id="buy-card" data-for-sale="false" data-state="soon">
                             <div class="cd-price-row">
                                 <p class="buy-price"><strong id="buy-price">Coming soon</strong> <span id="buy-price-note">We are preparing this course. Leave your details and we will let you know when it opens. Estimated date: March 1, 2027.</span></p>
-                                <p class="cd-deal d-soon"><span data-en="Free with a university agreement" data-es="Sin costo con convenio">Free with a university agreement</span> <span class="d-soon-note" data-en="Coming soon" data-es="Próximamente">Coming soon</span></p>
+                                <p class="cd-deal"><span data-en="Free with a scholarship from your school" data-es="Gratis con beca de tu colegio">Free with a scholarship from your school</span></p>
                             </div>
                             <button class="d-btn is-primary" id="buy-now" type="button">Notify me when available</button>
-                            <button class="d-btn is-ghost d-soon cd-chair" id="chair-access" type="button" aria-disabled="true" aria-describedby="chair-access-note"><span data-en="Request access through your course" data-es="Solicitar acceso por cátedra">Request access through your course</span> <span class="d-soon-note" id="chair-access-note" data-en="Coming soon" data-es="Próximamente">Coming soon</span></button>
+                            <button class="d-btn is-ghost cd-chair" id="scholarship-toggle" type="button" aria-expanded="false" aria-controls="scholarship-form" data-en="I have a scholarship code" data-es="Tengo un código de beca">I have a scholarship code</button>
+                            <form class="cd-scholarship" id="scholarship-form" novalidate="" hidden="">
+                                <label for="scholarship-code" data-en="Code from your school or institution" data-es="Código de tu colegio o institución">Code from your school or institution</label>
+                                <div class="cd-scholarship-row"><input id="scholarship-code" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="BECA-XXXXXX" style="text-transform:uppercase"><button class="d-btn is-primary" type="submit" data-en="Use scholarship" data-es="Usar beca">Use scholarship</button></div>
+                            </form>
                             <button class="cd-cart-link" id="add-course" type="button" disabled="">Coming soon</button>
                             <p class="form-message" id="buy-message" role="status" aria-live="polite"></p>
                             <div class="cd-includes">
@@ -120,7 +124,7 @@
             <section class="cd-band is-alt" id="relacionados" aria-labelledby="related-title">
                 <div class="d-wrap cd-block">
                     <div class="section-head"><h2 class="section-title" id="related-title" data-en="Related courses" data-es="Cursos relacionados">Related courses</h2><a class="d-more" href="./catalogo.html" data-en="View the full catalog" data-es="Ver todo el catálogo">View the full catalog</a></div>
-                    <div class="course-grid-ui" id="related-courses"><a class="course-card-ui" href="./courses/fieldwork-fundamentals.html">
+                    <div class="course-grid-ui" id="related-courses"><div class="fav-host"><button class="fav-btn is-row" type="button" data-favorite="campo" data-title="Fieldwork fundamentals" aria-pressed="false" aria-label="Add “Fieldwork fundamentals” to favorites" title="Add to favorites"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.8 4 7.4 4c2 0 3.5 1.1 4.6 2.7C13.1 5.1 14.6 4 16.6 4c3.6 0 5.8 3.6 4.6 7.1-1.7 4.8-9.2 9.4-9.2 9.4Z" fill="var(--fav-fill, none)" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path></svg></button><a class="course-card-ui" href="./courses/fieldwork-fundamentals.html">
         <figure><img src="./media/biodiversity.jpg" alt="" loading="lazy" width="560" height="315">
             <span class="status is-sample" data-state="available">Available</span></figure>
         <div class="course-card-body">
@@ -128,7 +132,7 @@
             <ul class="course-meta"><li>Beginner</li><li>2 lessons</li><li>USD&nbsp;39</li></ul>
             <p class="teacher">Field guide</p>
         </div>
-    </a></div>
+    </a></div></div>
                 </div>
             </section>
             <!-- Barra de compra que aparece al bajar por la ficha -->
@@ -180,4 +184,4 @@
     </dialog>
 
 
-</body></html>
+<button type="button" class="back-to-top" hidden="" aria-label="Back to top of the page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg><span>Top</span></button></body></html>

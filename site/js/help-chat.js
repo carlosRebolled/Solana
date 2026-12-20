@@ -23,8 +23,21 @@ const close = widget.querySelector('.help-close');
 let language = 'es';
 const tr = (es, en) => (language === 'en' ? en : es);
 
+// El panel cabe entre la barra superior fija y el botón «Ayuda»: así se ve completo (con su título)
+// y no tapa los botones de la barra. Se recalcula al abrir, al cambiar el tamaño y al desplazarse.
+function fitPanel() {
+    if (panel.hidden) return;
+    const bar = document.querySelector('.d-top, .campus-top');
+    const top = bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+    const bottom = bubble.getBoundingClientRect().top;
+    panel.style.maxHeight = `${Math.max(220, Math.floor(bottom - top - 20))}px`;
+}
+addEventListener('resize', fitPanel);
+addEventListener('scroll', fitPanel, { passive: true });
+
 function setOpen(open) {
     panel.hidden = !open;
+    fitPanel();
     bubble.setAttribute('aria-expanded', String(open));
     (open ? close : bubble).focus();
 }
