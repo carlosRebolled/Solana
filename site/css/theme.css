@@ -348,3 +348,9 @@ body.ui :is(.course-card-body, .course-row, .path-course, .pricing-card) h3,
 body .teacher-avatar { color: var(--color-accent-ink); }
 /* Etiqueta pequeña sobre los títulos («Curso disponible»): mismo tamaño que en la portada. */
 body.ui p.eyebrow-tag { font-size: .8rem; font-weight: 700; }
+
+/* Cambio de modo de color (theme.js): los colores se funden. Con «Detener animaciones» no hay transición.
+   La pestaña deslizante (.seg-thumb) conserva su propio movimiento. */
+html.theme-fading, html.theme-fading *:not(.seg-thumb), html.theme-fading *::before, html.theme-fading *::after {
+    transition: background-color 400ms ease, color 400ms ease, border-color 400ms ease, fill 400ms ease, stroke 400ms ease, box-shadow 400ms ease !important;
+}

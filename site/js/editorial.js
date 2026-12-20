@@ -4,6 +4,7 @@
 import { pageHref, backend, findCourse, englishCourses } from './data.js';
 import { esc, salePrice, pagerButtons, reducedMotion } from './ui.js';
 import { topics, staticPosts, parseBody, blockText } from './posts.js';
+import { favoriteButton, postKey } from './favorites.js';
 
 // Formato común: { id, topic, image, course, date, es: [título, resumen, secciones], en: [...] }, donde
 // cada sección es [subtítulo, bloques[]] (ver parseBody en posts.js).
@@ -68,6 +69,7 @@ function card(post, variant = '') {
         ? `<span class="post-date">${date}</span><span class="editorial-read">${tr('Leer artículo', 'Read article')}</span>`
         : `${author()}<span class="editorial-read">${featured ? `${tr('Leer artículo', 'Read article')}${arrowIcon}` : tr('Leer', 'Read')}</span>`;
     return `<article class="editorial-card${featured ? ' editorial-featured' : ''}${home ? ' is-home' : ''}">
+        ${favoriteButton(postKey(post.id), title)}
         <a href="./articulo.html?post=${encodeURIComponent(post.id)}">
             <figure class="post-media">
                 <img src="./media/${esc(post.image)}.jpg" width="640" height="400" alt="" ${featured ? '' : 'loading="lazy"'}>
@@ -171,6 +173,7 @@ export function renderEditorial(locale) {
             <div class="article-author">
                 <p class="article-byline"><span class="post-avatar" aria-hidden="true">S</span><span><strong>${tr('Equipo Solara', 'Solara team')}</strong><small>Solara Field School · Cartago, Costa Rica</small></span></p>
                 <div class="article-share">
+                    ${favoriteButton(postKey(post.id), title, 'article-action is-like', { withText: true })}
                     <button class="article-action" type="button" data-copy-link>${shareIcon}<span>${tr('Compartir', 'Share')}</span></button>
                     <span role="status" data-copy-status></span>
                 </div>

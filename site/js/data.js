@@ -236,7 +236,8 @@ export const contactInfo = {
 // propio almacenamiento o correo). No pongas aquí claves ni contraseñas.
 export const feedback = { endpoint: null };
 // Funciones de las cuentas que dependen del servidor (las anuncia /api/site-data).
-export const accountFeatures = { passwordRecovery: false };
+// quickSignIn: servicios de inicio rápido activos en el servidor ('google', 'microsoft', 'apple').
+export const accountFeatures = { passwordRecovery: false, quickSignIn: [] };
 
 // Acceso a las clases: sin pago solo se ven las primeras `freePreviewLessons` clases de cada curso
 // (vista previa). Con 0 todas quedan bloqueadas hasta pagar. Ver entitlements.js.

@@ -9,6 +9,9 @@ import { renderSettings } from './settings.js';
 import './notify.js';
 // Buscador del encabezado (barra junto al menú, con sugerencias que se despliegan debajo).
 import { setupSearch } from './search.js';
+import { setupBackToTop } from './back-to-top.js';
+import { setupSliderTabs } from './slider-tabs.js';
+import { favoriteButton } from './favorites.js';
 const findSchoolId = (id) => findSchoolEntry(id)?.id;
 
 export const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es');
@@ -144,7 +147,24 @@ export function salePrice(course) {
 }
 
 // Botón «Avísame» de un curso Próximamente; notify.js abre el formulario.
-export const notifyButton = (course, className = 'btn btn-primary btn-small') => `<button class="${className}" type="button" data-notify="${esc(course.id)}" aria-label="${tr('Avísame cuando esté disponible', 'Notify me when available')}: ${esc(courseText(course).title)}">${tr('Avísame cuando esté disponible', 'Notify me when available')}</button>`;
+// «Notify me» de los cursos que todavía no salen: casilla con check y texto corto. Si la persona ya
+// pidió el aviso (con servidor), dice «Te avisaremos». Lo que abre la ventana está en notify.js.
+const NOTIFIED_KEY = 'solara-notified';
+export const notifiedCourses = () => { try { return new Set(JSON.parse(localStorage.getItem(NOTIFIED_KEY) ?? '[]')); } catch { return new Set(); } };
+export function markNotified(id) {
+    const list = notifiedCourses();
+    list.add(id);
+    try { localStorage.setItem(NOTIFIED_KEY, JSON.stringify([...list])); } catch { /* sin almacenamiento */ }
+    for (const button of document.querySelectorAll(`[data-notify="${CSS.escape(id)}"]`)) {
+        button.classList.add('is-on');
+        button.querySelector('.notify-text').textContent = tr('Te avisaremos', 'We’ll notify you');
+    }
+}
+const NOTIFY_ICON = '<span class="notify-box" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5 10 17.5 19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+export const notifyButton = (course, className = 'btn btn-primary btn-small') => {
+    const on = notifiedCourses().has(course.id);
+    return `<button class="${className} notify-btn${on ? ' is-on' : ''}" type="button" data-notify="${esc(course.id)}" aria-label="${tr('Avísame cuando esté disponible', 'Notify me when available')}: ${esc(courseText(course).title)}">${NOTIFY_ICON}<span class="notify-text">${on ? tr('Te avisaremos', 'We’ll notify you') : tr('Avísame', 'Notify me')}</span></button>`;
+};
 
 export function courseCardUI(course, { pathId } = {}) {
     const { title } = courseText(course);
@@ -161,7 +181,7 @@ export function courseCardUI(course, { pathId } = {}) {
     }
     const lessons = course.lessons.length;
     const href = `${link('course', course.id)}${pathId ? `?ruta=${pathId}` : ''}`;
-    return `<a class="course-card-ui" href="${href}">
+    return `<div class="fav-host">${favoriteButton(course.id, title, 'is-row')}<a class="course-card-ui" href="${href}">
         <figure><img src="./media/${course.image}.jpg" alt="" loading="lazy" width="560" height="315">
             <span class="status ${course.sample ? 'is-sample' : ''}" data-state="${saleState(course)}">${saleLabel(course)}</span></figure>
         <div class="course-card-body">
@@ -169,7 +189,7 @@ export function courseCardUI(course, { pathId } = {}) {
             <ul class="course-meta"><li>${levelText(course.level)}</li><li>${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}</li><li>${salePrice(course)}</li></ul>
             <p class="teacher">${esc(teacherName(course.id))}</p>
         </div>
-    </a>`;
+    </a></div>`;
 }
 
 // Carrusel horizontal: botones, arrastre con ratón, teclado y límites.
@@ -290,10 +310,17 @@ function colorAbove(footer) {
     return name ? `var(${name})` : color;
 }
 // Al cambiar el modo de color (o el contraste) se vuelve a mirar, por si la sección usa otro color.
+// Los colores se funden 0,4 s (theme.js → .theme-fading): se mira otra vez al terminar el fundido,
+// porque a mitad del cambio el color de la sección todavía no es el final.
+const fading = () => document.documentElement.classList.contains('theme-fading');
 new MutationObserver(() => {
-    const footer = $('site-footer');
-    if (footer?.classList.contains('d-footer')) footer.style.setProperty('--foot-top', colorAbove(footer));
-}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-a11y-colors'] });
+    if (fading()) return;
+    // Un cuadro después, cuando el navegador ya aplicó los colores finales.
+    requestAnimationFrame(() => {
+        const footer = $('site-footer');
+        if (!fading() && footer?.classList.contains('d-footer')) footer.style.setProperty('--foot-top', colorAbove(footer));
+    });
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-a11y-colors', 'class'] });
 
 // Pie de página de todas las páginas: la ilustración del volcán (con el cielo en degradado desde lo que
 // queda encima, teñido con el modo de color), tres columnas con enlaces a páginas y secciones que existen, el contacto que
@@ -329,7 +356,8 @@ export function renderFooter() {
         ? tr('Catálogo, precios y compras de demostración. No se realiza ningún cobro.', 'Demo catalog, prices and checkout. No payment is collected.')
         : payments.paypal?.enabled ? tr('Pagos con PayPal o con tarjeta a través de PayPal.', 'Payments with PayPal, or by card through PayPal.') : '';
     footer.classList.add('d-footer');
-    footer.style.setProperty('--foot-top', colorAbove(footer));
+    // A mitad del fundido del modo de color no se mira: el observador de arriba lo hace al terminar.
+    if (!fading() || !footer.style.getPropertyValue('--foot-top')) footer.style.setProperty('--foot-top', colorAbove(footer));
     footer.innerHTML = `<div class="d-footer-art" aria-hidden="true"><img src="./media/pie-paisaje.jpg" alt="" width="1493" height="400" loading="lazy" decoding="async"></div>
     <div class="d-wrap d-footer-main">
         <nav class="d-footer-links" aria-label="${tr('Pie de página', 'Footer')}">${columns}</nav>
@@ -516,6 +544,9 @@ addEventListener('storage', ({ key }) => { if (key === sessionKey) renderAccount
 onLanguage(renderHtmlTranslations);
 markCurrentPage();
 setupMobileMenu();
+const backToTop = setupBackToTop(tr);
+setupSliderTabs();
+if (backToTop) onLanguage(backToTop.label);
 
 export { courses, findCourse };
 

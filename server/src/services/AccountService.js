@@ -14,6 +14,30 @@ import { sendMail } from '../lib/mail.js';
 import { passwordResetMail } from '../views/mail/passwordReset.js';
 import { progressEntries } from '../lib/progress.js';
 import { awardForState, linkReferrer, summaryFor } from './RewardService.js';
+import { TERMS_VERSION } from '../config/legal.js';
+import { issueCertificates } from './CertificateService.js';
+
+// Datos obligatorios que le faltan a la cuenta (políticas 1.0). Las cuentas del inicio rápido y las
+// anteriores a la versión 1.0 los completan en «Completa tus datos» antes de usar el campus o pagar.
+// Al publicar una versión nueva de las condiciones, todas vuelven a pedir aceptarlas.
+// El equipo (administración y colaboradores) se crea desde el panel: no pasa por «Completa tus datos».
+export function missingDetails(user) {
+    if (user.role && user.role !== 'student') return [];
+    return [
+        !(user.first_name && user.last_name) && 'name',
+        !user.country && 'country',
+        !user.adult_confirmed_at && 'adult',
+        user.terms_version !== TERMS_VERSION && 'terms'
+    ].filter(Boolean);
+}
+
+// Datos de la propia cuenta, con lo que falta completar.
+export const publicUser = (user) => ({ ...User.toPublic(user), missing: missingDetails(user) });
+
+export async function saveDetails(env, user, data) {
+    await User.saveDetailsStatement(env.DB, user.id, data).run();
+    return User.find(env.DB, user.id);
+}
 
 export { progressEntries };
 
@@ -25,7 +49,10 @@ export async function register(env, ip, data) {
         throw conflict('Ya existe una cuenta con ese correo. Inicia sesión.');
     }
     const id = newId();
-    await User.create(env.DB, { id, email: data.email, password_hash: await hashPassword(data.password), full_name: data.name, country: data.country, language: data.language });
+    await User.create(env.DB, {
+        id, email: data.email, password_hash: await hashPassword(data.password), first_name: data.firstName, last_name: data.lastName, country: data.country,
+        language: data.language, phone: data.phone, profession: data.profession, education_level: data.education, consent: data.consent
+    });
     if (data.ref) await linkReferrer(env, id, data.ref);
     return User.find(env.DB, id);
 }
@@ -56,7 +83,7 @@ export async function profile(env, user) {
         Enrollment.forUser(env.DB, user.id), purchasesFor(env, user.id), UserState.forUser(env.DB, user.id), archivedCoursesFor(env, user.id), summaryFor(env, user)
     ]);
     return {
-        user: User.toPublic(user),
+        user: publicUser(user),
         enrollments: enrollments.map((row) => ({ course: row.course_id, source: row.source, order: row.order_id, grantedAt: row.granted_at })),
         purchases,
         state,
@@ -70,7 +97,10 @@ export async function profile(env, user) {
 export async function saveState(env, user, key, value) {
     if (value === null) await UserState.delete(env.DB, user.id, key);
     else await UserState.save(env.DB, user.id, key, value);
-    if (key === 'solara-demo-progress') await LessonProgress.replace(env.DB, user.id, progressEntries(value));
+    if (key === 'solara-demo-progress') {
+        await LessonProgress.replace(env.DB, user.id, progressEntries(value));
+        await issueCertificates(env, user);
+    }
     return awardForState(env, user, key, value);
 }
 

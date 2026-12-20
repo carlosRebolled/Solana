@@ -76,7 +76,7 @@ test('compra: el navegador no puede mandar el precio y el método es paypal o de
 });
 
 test('cuentas: registro con condiciones, contraseña segura y correo válido', () => {
-    const body = { name: 'Ana', email: 'ANA@Example.test', password: 'clave-segura-1', acceptTerms: true };
+    const body = { firstName: 'Ana', lastName: 'Mora', email: 'ANA@Example.test', password: 'clave-segura-1', country: 'cr', adult: true, acceptTerms: true };
     assert.equal(registerRequest(body).email, 'ana@example.test');
     rejects(() => registerRequest({ ...body, acceptTerms: false }), /condiciones/);
     rejects(() => registerRequest({ ...body, password: 'corta1' }), /10 caracteres/);
@@ -86,8 +86,9 @@ test('cuentas: registro con condiciones, contraseña segura y correo válido', (
 });
 
 test('personas: lo que no llega conserva su valor y el rol debe existir', () => {
-    const before = { full_name: 'Ana', email: 'ana@example.test', role: 'student', status: 'active', country: 'CR' };
-    assert.deepEqual(updateUserRequest({ role: 'editor' }, before), { ...before, role: 'editor' });
+    const before = { full_name: 'Ana Mora', first_name: 'Ana', last_name: 'Mora', email: 'ana@example.test', role: 'student', status: 'active', country: 'CR', phone: null, profession: null, education_level: null, marketing_opt_in: 0 };
+    const { full_name, ...columns } = before;
+    assert.deepEqual(updateUserRequest({ role: 'editor' }, before), { ...columns, role: 'editor' });
     rejects(() => updateUserRequest({ role: 'superadmin' }, before), /role/);
     // Un acceso manual nunca se registra como compra.
     rejects(() => grantEnrollmentRequest({ course: 'campo', source: 'purchase' }), /source/);
@@ -116,6 +117,7 @@ test('ajustes: portada con video de presentación público (nunca una clase), ci
 
 test('estado del campus: solo claves conocidas y valores JSON', () => {
     assert.equal(stateKey('solara-demo-progress'), 'solara-demo-progress');
+    assert.equal(stateKey('solara-demo-favorites'), 'solara-demo-favorites', 'los cursos favoritos también se guardan en la cuenta');
     rejects(() => stateKey('__proto__'), /no permitida/);
     assert.equal(stateValueRequest({ value: null }), null);
     rejects(() => stateValueRequest({ value: '{roto' }), /no es JSON/);

@@ -5,13 +5,8 @@ import { esc } from './ui.js';
 
 export const profileKey = 'solara-demo-profile';
 
-export const countries = [
-    ['CR', 'Costa Rica', 'Costa Rica'], ['MX', 'México', 'Mexico'], ['GT', 'Guatemala', 'Guatemala'], ['HN', 'Honduras', 'Honduras'],
-    ['SV', 'El Salvador', 'El Salvador'], ['NI', 'Nicaragua', 'Nicaragua'], ['PA', 'Panamá', 'Panama'], ['CO', 'Colombia', 'Colombia'],
-    ['EC', 'Ecuador', 'Ecuador'], ['PE', 'Perú', 'Peru'], ['CL', 'Chile', 'Chile'], ['AR', 'Argentina', 'Argentina'],
-    ['UY', 'Uruguay', 'Uruguay'], ['DO', 'República Dominicana', 'Dominican Republic'], ['ES', 'España', 'Spain'],
-    ['US', 'Estados Unidos', 'United States'], ['CA', 'Canadá', 'Canada'], ['OT', 'Otro país', 'Other country']
-];
+// La lista de países se comparte con el registro y el panel.
+export { countries } from './account-fields.js';
 
 // Colores del avatar: solo tonos de la paleta de Solara, con texto legible encima.
 export const avatarColors = [

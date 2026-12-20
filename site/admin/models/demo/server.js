@@ -86,8 +86,12 @@ const lessonsOf = (data, courseId) => data.lessons.filter((lesson) => lesson.cou
 const renumber = (data, courseId, ids) => ids.forEach((id, index) => { data.lessons.find((lesson) => lesson.id === id).position = index + 1; });
 const userName = (data, id) => data.users.find((user) => user.id === id);
 
+// Igual que User.toAdmin del servidor.
 const userRow = (data, user) => ({
-    id: user.id, email: user.email, name: user.full_name, role: user.role, status: user.status, country: user.country ?? null, language: 'es',
+    id: user.id, email: user.email, name: user.full_name, firstName: user.first_name ?? user.full_name, lastName: user.last_name ?? '', role: user.role, status: user.status,
+    country: user.country ?? null, language: 'es', phone: user.phone ?? null, profession: user.profession ?? null, education: user.education_level ?? null,
+    marketing: Boolean(user.marketing_opt_in), marketingUpdatedAt: user.marketing_updated_at ?? null, termsVersion: user.terms_version ?? null,
+    termsAcceptedAt: user.terms_accepted_at ?? null, adultConfirmedAt: user.adult_confirmed_at ?? null,
     createdAt: user.created_at, lastLoginAt: user.last_login_at,
     courses: data.enrollments.filter((row) => row.user_id === user.id).length,
     spent: data.orders.filter((order) => order.user_id === user.id && order.status === 'paid').reduce((sum, order) => sum + order.total, 0)
@@ -551,6 +555,62 @@ route('DELETE', '/api/admin/coupons/:code', ({ code }) => {
     return { ok: true };
 });
 
+// Convenios de becas (mismas reglas que server/src/requests/sales.js → agreementRequest).
+const agreementRow = (data, agreement) => ({ ...agreement, active: Boolean(agreement.active), used: (data.agreement_redemptions ?? []).filter((row) => row.agreement_id === agreement.id).length });
+const agreementInput = (data, body) => {
+    const courses = Array.isArray(body.courses) ? [...new Set(body.courses.map(String))] : [];
+    if (courses.some((id) => !data.courses.some((course) => course.id === id))) fail(400, 'La lista de cursos no es válida.', 'courses');
+    const seats = Number(body.seats);
+    if (!Number.isInteger(seats) || seats < 1 || seats > 10000) fail(400, 'Escribe cuántas becas da el convenio (de 1 a 10 000).', 'seats');
+    return { institution: text(body.institution, 'institution', { required: true, min: 2, max: 120 }), contact: text(body.contact, 'contact', { max: 200 }) || null, courses, seats, active: body.active === false ? 0 : 1, expires_at: body.expires_at || null, notes: text(body.notes, 'notes', { max: 1000 }) || null };
+};
+route('GET', '/api/admin/agreements', () => { authorize('sales'); const data = load(); return { agreements: [...(data.agreements ?? [])].sort(byDate('created_at')).map((item) => agreementRow(data, item)) }; });
+route('GET', '/api/admin/agreements/:id', ({ id }) => {
+    authorize('sales');
+    const data = load();
+    const agreement = (data.agreements ?? []).find((item) => item.id === id) ?? notFound('Convenio no encontrado.');
+    const redemptions = (data.agreement_redemptions ?? []).filter((row) => row.agreement_id === id).map((row) => {
+        const person = userName(data, row.user_id);
+        return { ...row, full_name: person?.full_name ?? '', email: person?.email ?? '', course_title: data.courses.find((course) => course.id === row.course_id)?.title_es ?? row.course_id };
+    });
+    return { agreement: agreementRow(data, agreement), redemptions };
+});
+const saveAgreement = ({ id }, body) => {
+    const user = authorize('sales');
+    const data = load();
+    data.agreements ??= [];
+    const input = agreementInput(data, body);
+    if (id) {
+        Object.assign(data.agreements.find((item) => item.id === id) ?? notFound('Convenio no encontrado.'), input);
+        commit(user, 'agreement.update', id, input);
+        return { ok: true };
+    }
+    let code = text(body.code, 'code', { max: 40 }).toUpperCase().replace(/\s+/g, '');
+    if (code && (code.length < 4 || !/^[A-Z0-9_-]+$/.test(code))) fail(400, 'El código debe tener al menos 4 letras o números (se admiten guiones).', 'code');
+    if (code && data.agreements.some((item) => item.code === code)) conflict('Ese código ya existe.');
+    while (!code || data.agreements.some((item) => item.code === code)) code = `BECA-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const newId = `demo-a${Date.now()}`;
+    data.agreements.push({ id: newId, code, created_by: user.id, created_at: now(), ...input });
+    commit(user, 'agreement.create', newId, { ...input, code });
+    return { id: newId, code };
+};
+route('POST', '/api/admin/agreements', saveAgreement);
+route('PUT', '/api/admin/agreements/:id', saveAgreement);
+route('DELETE', '/api/admin/agreements/:id', ({ id }) => {
+    const user = authorize('sales');
+    const data = load();
+    const agreement = (data.agreements ?? []).find((item) => item.id === id) ?? notFound('Convenio no encontrado.');
+    if (agreementRow(data, agreement).used) {
+        agreement.active = 0;
+        commit(user, 'agreement.disable', id);
+        return { ok: true, disabled: true };
+    }
+    data.agreements = data.agreements.filter((item) => item.id !== id);
+    commit(user, 'agreement.delete', id);
+    return { ok: true };
+});
+route('PUT', '/api/admin/certificates/:folio', () => { authorize('users'); notFound('Certificado no encontrado.'); });
+
 // Pedidos
 route('GET', '/api/admin/orders', (params, body, query) => {
     authorize('sales');
@@ -615,7 +675,7 @@ route('GET', '/api/admin/users', (params, body, query) => {
     const data = load();
     const q = query.get('q') ?? '';
     const role = query.get('role') ?? '';
-    const rows = [...data.users].sort(byDate('created_at')).filter((user) => (!role || user.role === role) && matches(q, user.email, user.full_name)).map((user) => userRow(data, user));
+    const rows = [...data.users].sort(byDate('created_at')).filter((user) => (!role || user.role === role) && matches(q, user.email, user.full_name, user.phone ?? '')).map((user) => userRow(data, user));
     const result = paginate(rows, page(query));
     return { users: result.rows, total: result.total, page: result.page, pageSize: result.pageSize };
 });
@@ -629,7 +689,15 @@ route('GET', '/api/admin/users/:id', ({ id }) => {
         orders: data.orders.filter((order) => order.user_id === id).sort(byDate('created_at')),
         sessions: [], progress: [],
         feedback: data.feedback.filter((item) => item.user_id === id).map((item) => ({ ...item, message: item.message.slice(0, 140) })),
-        credits: creditsOf(data, id)
+        credits: creditsOf(data, id),
+        // En la demostración nadie entra con Google, Microsoft o Apple.
+        identities: [],
+        // Los certificados de la demostración viven en el navegador de cada estudiante, no aquí.
+        certificates: [],
+        scholarships: (data.agreement_redemptions ?? []).filter((row) => row.user_id === id).map((row) => {
+            const agreement = data.agreements.find((item) => item.id === row.agreement_id);
+            return { ...row, institution: agreement?.institution ?? '', code: agreement?.code ?? '' };
+        })
     };
 });
 // Créditos (igual que RewardService.adminSummary y adjustCredits del servidor).
@@ -652,12 +720,39 @@ route('POST', '/api/admin/users/:id/credits', ({ id }, body) => {
     commit(admin, 'credits.adjust', id, { amount, note });
     return { balance: creditsOf(data, id).balance };
 });
+// Datos de la cuenta (igual que requests/people.js del servidor).
+const EDUCATION_LEVELS = ['primaria', 'secundaria', 'tecnico', 'universitario', 'posgrado', 'otro'];
+function countryCode(value) {
+    const code = String(value ?? '').trim().toUpperCase();
+    if (code && !/^[A-Z]{2}$/.test(code)) fail(400, 'El país debe ser un código de 2 letras.', 'country');
+    return code || null;
+}
+function phoneNumber(value) {
+    const result = String(value ?? '').trim();
+    if (!result) return null;
+    const digits = result.replace(/\D/g, '').length;
+    if (result.length > 25 || !/^\+?[\d\s().-]+$/.test(result) || digits < 7 || digits > 15) fail(400, 'Escribe el teléfono solo con números, por ejemplo +506 8888 8888.', 'phone');
+    return result;
+}
+function educationLevel(value) {
+    if (value === undefined || value === null || value === '') return null;
+    if (!EDUCATION_LEVELS.includes(value)) fail(400, `«education» debe ser uno de: ${EDUCATION_LEVELS.join(', ')}.`, 'education');
+    return value;
+}
+const personName = (first, last) => `${first} ${last}`.trim();
+
 route('POST', '/api/admin/users', (params, body) => {
     const admin = authorize('users');
     const data = load();
     const address = email(body.email);
     if (data.users.some((user) => user.email === address)) conflict('Ya existe una cuenta con ese correo.');
-    const user = { id: newId('u'), email: address, full_name: text(body.name, 'name', { required: true, min: 2, max: 80 }), role: ['student', 'editor', 'admin'].includes(body.role) ? body.role : 'student', status: 'active', country: String(body.country ?? '').toUpperCase().slice(0, 2) || null, created_at: now(), last_login_at: null };
+    const first = text(body.firstName, 'firstName', { required: true, min: 2, max: 60 });
+    const last = text(body.lastName, 'lastName', { required: true, min: 2, max: 80 });
+    const user = {
+        id: newId('u'), email: address, full_name: personName(first, last), first_name: first, last_name: last, role: ['student', 'editor', 'admin'].includes(body.role) ? body.role : 'student',
+        status: 'active', country: countryCode(body.country), phone: phoneNumber(body.phone), profession: text(body.profession, 'profession', { max: 80 }) || null,
+        education_level: educationLevel(body.education), marketing_opt_in: 0, created_at: now(), last_login_at: null
+    };
     data.users.push(user);
     commit(admin, 'user.create', user.id, { email: address, role: user.role });
     return { id: user.id, resetLink: demoLink() };
@@ -666,7 +761,16 @@ route('PUT', '/api/admin/users/:id', ({ id }, body) => {
     const admin = authorize('users');
     const data = load();
     const user = data.users.find((item) => item.id === id) ?? notFound('Persona no encontrada.');
-    const next = { full_name: text(body.name ?? user.full_name, 'name', { required: true, min: 2, max: 80 }), email: email(body.email ?? user.email), role: body.role ?? user.role, status: body.status ?? user.status, country: body.country === undefined ? user.country : String(body.country).toUpperCase().slice(0, 2) || null };
+    const keep = (key, current, check) => (body[key] === undefined ? current ?? null : check(body[key]));
+    const first = keep('firstName', user.first_name ?? user.full_name, (value) => text(value, 'firstName', { required: true, min: 2, max: 60 }));
+    const last = keep('lastName', user.last_name ?? '', (value) => text(value, 'lastName', { required: true, min: 2, max: 80 }));
+    const marketing = body.marketing === undefined ? (user.marketing_opt_in ? 1 : 0) : (body.marketing === true ? 1 : 0);
+    const next = {
+        full_name: personName(first, last), first_name: first, last_name: last, email: email(body.email ?? user.email), role: body.role ?? user.role, status: body.status ?? user.status,
+        country: keep('country', user.country, countryCode), phone: keep('phone', user.phone, phoneNumber),
+        profession: keep('profession', user.profession, (value) => text(value, 'profession', { max: 80 }) || null), education_level: keep('education', user.education_level, educationLevel),
+        marketing_opt_in: marketing, ...(marketing !== (user.marketing_opt_in ? 1 : 0) ? { marketing_updated_at: now() } : {})
+    };
     if (id === admin.id && (next.role !== 'admin' || next.status !== 'active')) fail(403, 'No puedes quitarte el rol de administrador ni desactivar tu propia cuenta.');
     if (user.role === 'admin' && (next.role !== 'admin' || next.status !== 'active') && !otherActiveAdmins(data, id)) conflict('Debe quedar al menos un administrador activo.');
     if (data.users.some((item) => item.email === next.email && item.id !== id)) conflict('Otra cuenta ya usa ese correo.');
@@ -795,7 +899,12 @@ export function demoCsv(kind) {
     const user = sessionUser();
     const data = load();
     const tables = {
-        users: ['users', () => data.users.map(({ id, email: mail, full_name, role, status, country, created_at, last_login_at }) => ({ id, email: mail, full_name, role, status, country, created_at, last_login_at }))],
+        users: ['users', () => data.users.map((user) => ({
+            id: user.id, email: user.email, full_name: user.full_name, first_name: user.first_name ?? null, last_name: user.last_name ?? null, role: user.role, status: user.status,
+            country: user.country, phone: user.phone ?? null, profession: user.profession ?? null, education_level: user.education_level ?? null, marketing_opt_in: user.marketing_opt_in ?? 0,
+            terms_version: user.terms_version ?? null, terms_accepted_at: user.terms_accepted_at ?? null, adult_confirmed_at: user.adult_confirmed_at ?? null,
+            created_at: user.created_at, last_login_at: user.last_login_at
+        }))],
         orders: ['sales', () => data.orders.map((order) => ({ id: order.id, status: order.status, provider: order.provider, email: userName(data, order.user_id)?.email, subtotal: order.subtotal, discount: order.discount, total: order.total, currency: order.currency, coupon_code: order.coupon_code, created_at: order.created_at, paid_at: order.paid_at, courses: order.items.map((item) => item.course_id).join(' ') }))],
         leads: ['leads', () => leadRows(data).map((lead) => ({ Fecha: lead.created_at, Nombre: lead.name, Correo: lead.email, 'Teléfono': lead.phone, Curso: lead.course_title, 'Identificador del curso': lead.course_id, Idioma: lead.language === 'en' ? 'Inglés' : 'Español', 'Tiene cuenta': lead.user_id ? 'Sí' : 'No', 'Aceptó que lo contacten': lead.consent_at }))],
         feedback: ['feedback', () => data.feedback.map(({ created_at, kind: type, status, topic, name, email: mail, page: from, message, admin_note }) => ({ created_at, kind: type, status, topic, name, email: mail, page: from, message, admin_note }))]

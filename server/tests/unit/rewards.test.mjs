@@ -155,9 +155,9 @@ test('referidos: el enlace se guarda al registrarse y las dos personas ganan con
     assert.match(code, /^[A-HJ-NP-Z2-9]{8}$/);
     assert.equal(await rewards.referralCode(env, await user(env, 'ana')), code);
 
-    const friend = await register(env, '1.1.1.1', { name: 'Carla', email: 'carla@example.test', password: 'contraseña-larga', country: 'CR', language: 'es', ref: code.toLowerCase() });
+    const friend = await register(env, '1.1.1.1', { firstName: 'Carla', lastName: 'Prueba', email: 'carla@example.test', password: 'contraseña-larga', country: 'CR', language: 'es', ref: code.toLowerCase() });
     assert.equal(friend.referred_by, 'ana');
-    const stranger = await register(env, '1.1.1.2', { name: 'Dani', email: 'dani@example.test', password: 'contraseña-larga', country: 'CR', language: 'es', ref: 'NOEXISTE' });
+    const stranger = await register(env, '1.1.1.2', { firstName: 'Dani', lastName: 'Prueba', email: 'dani@example.test', password: 'contraseña-larga', country: 'CR', language: 'es', ref: 'NOEXISTE' });
     assert.equal(stranger.referred_by, null);
 
     const summary = await pay(env, friend.id, ['campo']);

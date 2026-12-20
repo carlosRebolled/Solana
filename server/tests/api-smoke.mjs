@@ -58,6 +58,23 @@ await step('el catálogo sale de la base de datos', async () => {
     assert.ok(data.courses.every((course) => course.previews.every((open) => !open)), 'sin pago no hay clases gratis');
     assert.equal(data.courses.find((course) => course.id === 'campo').price, 39);
     assert.equal(data.payments.demo, true);
+    assert.deepEqual(data.quickSignIn, ['google'], 'solo Google tiene claves en esta prueba');
+});
+
+await step('inicio rápido: Google lleva a su página con una cookie temporal; sin claves vuelve con el motivo', async () => {
+    const started = await anon.call('GET', '/api/auth/oauth/google?volver=./campus.html&lang=es');
+    assert.equal(started.status, 302);
+    const target = new URL(started.headers.get('location'));
+    assert.equal(target.origin, 'https://accounts.google.com');
+    assert.equal(target.searchParams.get('redirect_uri'), `${base}/api/auth/oauth/google/callback`);
+    assert.match(started.headers.get('set-cookie'), /solara_oauth=[^;]+;.*HttpOnly.*Max-Age=600/);
+    anon.cookie = '';
+    const apple = await anon.call('GET', '/api/auth/oauth/apple');
+    assert.equal(apple.headers.get('location'), `${base}/login.html?error=unavailable`);
+    const foreign = await anon.call('GET', `/api/auth/oauth/google/callback?code=x&state=${target.searchParams.get('state')}`);
+    assert.equal(foreign.headers.get('location'), `${base}/login.html?error=expired`, 'sin la cookie de este navegador no entra');
+    const applePost = await fetch(`${base}/api/auth/oauth/apple/callback`, { method: 'POST', redirect: 'manual', headers: { Origin: 'https://appleid.apple.com', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'state=x&code=y' });
+    assert.equal(applePost.status, 302, 'Apple puede volver con su formulario desde su sitio');
 });
 
 await step('el primer administrador se crea con SETUP_TOKEN (y no con un código falso)', async () => {
@@ -83,14 +100,21 @@ await step('sin la cabecera X-Solara o desde otro origen se rechaza', async () =
 });
 
 await step('registro de estudiante con validación', async () => {
-    const weak = await student.call('POST', '/api/auth/register', { name: 'Ana', email: studentEmail, password: 'corta', acceptTerms: true });
+    const signup = { firstName: 'Ana', lastName: 'Prueba', email: studentEmail, password, country: 'cr', adult: true, acceptTerms: true };
+    const weak = await student.call('POST', '/api/auth/register', { ...signup, password: 'corta' });
     assert.equal(weak.status, 400);
-    const ok = await student.call('POST', '/api/auth/register', { name: 'Ana Prueba', email: studentEmail, password, acceptTerms: true, country: 'cr' });
+    const noCountry = await student.call('POST', '/api/auth/register', { ...signup, country: '' });
+    assert.equal(noCountry.status, 400);
+    assert.equal(noCountry.data.error.details.field, 'country');
+    const minor = await student.call('POST', '/api/auth/register', { ...signup, adult: false });
+    assert.equal(minor.status, 400);
+    const ok = await student.call('POST', '/api/auth/register', { ...signup, phone: '+506 8888 8888', profession: 'Bióloga', education: 'universitario', marketing: true });
     assert.equal(ok.status, 201, JSON.stringify(ok.data));
     assert.equal(ok.data.user.role, 'student');
+    assert.deepEqual([ok.data.user.name, ok.data.user.country, ok.data.user.phone, ok.data.user.education, ok.data.user.marketing], ['Ana Prueba', 'CR', '+506 8888 8888', 'universitario', true]);
     studentId = ok.data.user.id;
     assert.ok(student.cookie.startsWith('solara_session='));
-    const dup = await anon.call('POST', '/api/auth/register', { name: 'Ana', email: studentEmail.toUpperCase(), password, acceptTerms: true });
+    const dup = await anon.call('POST', '/api/auth/register', { ...signup, email: studentEmail.toUpperCase() });
     assert.equal(dup.status, 409);
 });
 
@@ -157,6 +181,18 @@ await step('pago de demostración da acceso y el video se desbloquea', async () 
     assert.equal(repeat.status, 409, 'no se puede comprar dos veces');
 });
 
+await step('«Completa tus datos»: la cuenta nueva no debe nada y puede corregir sus datos', async () => {
+    const me = await student.call('GET', '/api/me');
+    assert.deepEqual(me.data.user.missing, [], 'se registró con todo lo obligatorio');
+    const bad = await student.call('PUT', '/api/me/details', { firstName: 'Ana', lastName: 'Mora', country: '' });
+    assert.equal(bad.status, 400);
+    assert.equal(bad.data.error.details.field, 'country');
+    const ok = await student.call('PUT', '/api/me/details', { firstName: me.data.user.firstName, lastName: me.data.user.lastName, country: 'MX', phone: '+52 55 5555 5555' });
+    assert.equal(ok.status, 200, JSON.stringify(ok.data));
+    assert.deepEqual([ok.data.user.country, ok.data.user.phone, ok.data.user.missing.length], ['MX', '+52 55 5555 5555', 0]);
+    assert.equal((await anon.call('PUT', '/api/me/details', { firstName: 'X' })).status, 401);
+});
+
 await step('el progreso del campus se guarda en la cuenta', async () => {
     const bad = await student.call('PUT', '/api/me/state/otra-clave', { value: '[]' });
     assert.equal(bad.status, 400);
@@ -177,7 +213,7 @@ await step('créditos: la compra y las clases dan créditos, y el enlace de invi
     const site = await anon.call('GET', '/api/site-data');
     assert.equal(site.data.rewards.referrer, rewards.rules.referrer);
     const friend = new Client();
-    const joined = await friend.call('POST', '/api/auth/register', { name: 'Amiga Prueba', email: `amiga-${stamp}@example.test`, password, acceptTerms: true, ref: rewards.code });
+    const joined = await friend.call('POST', '/api/auth/register', { firstName: 'Amiga', lastName: 'Prueba', email: `amiga-${stamp}@example.test`, password, country: 'MX', adult: true, acceptTerms: true, ref: rewards.code });
     assert.equal(joined.status, 201, JSON.stringify(joined.data));
     const after = await student.call('GET', '/api/me');
     assert.equal(after.data.rewards.invited, 1);
@@ -349,6 +385,21 @@ await step('admin: dar y quitar acceso, desactivar cuenta', async () => {
     await admin.call('PUT', `/api/admin/users/${studentId}`, { status: 'active' });
 });
 
+await step('admin: ve y corrige los datos de la cuenta y lo que aceptó al registrarse', async () => {
+    const before = (await admin.call('GET', `/api/admin/users/${studentId}`)).data.user;
+    assert.deepEqual([before.firstName, before.lastName, before.profession, before.termsVersion, before.marketing], ['Ana', 'Prueba', 'Bióloga', '1.0', true]);
+    assert.ok(before.termsAcceptedAt && before.adultConfirmedAt);
+    assert.deepEqual([before.hasPassword, (await admin.call('GET', `/api/admin/users/${studentId}`)).data.identities], [true, []], 'entra con contraseña, sin inicio rápido');
+    const bad = await admin.call('PUT', `/api/admin/users/${studentId}`, { phone: 'sin teléfono' });
+    assert.equal(bad.status, 400);
+    const saved = await admin.call('PUT', `/api/admin/users/${studentId}`, { lastName: 'Prueba Solís', phone: '', marketing: false });
+    assert.equal(saved.status, 200, JSON.stringify(saved.data));
+    const after = (await admin.call('GET', `/api/admin/users/${studentId}`)).data.user;
+    assert.deepEqual([after.name, after.phone, after.marketing, after.country], ['Ana Prueba Solís', null, false, 'MX']);
+    const found = await admin.call('GET', `/api/admin/users?q=${encodeURIComponent('Solís')}`);
+    assert.ok(found.data.users.some((user) => user.id === studentId));
+});
+
 await step('admin: ajustar créditos a mano queda en la ficha y en el registro', async () => {
     const bad = await admin.call('POST', `/api/admin/users/${studentId}/credits`, { amount: 25 });
     assert.equal(bad.status, 400, 'pide un motivo');
@@ -443,7 +494,7 @@ await step('blog: el admin escribe; el sitio solo muestra lo publicado', async (
 
 await step('el editor gestiona el catálogo pero no ventas ni personas', async () => {
     const editorEmail = `editor-${stamp}@example.test`;
-    const created = await admin.call('POST', '/api/admin/users', { email: editorEmail, name: 'Editor Prueba', role: 'editor', password });
+    const created = await admin.call('POST', '/api/admin/users', { email: editorEmail, firstName: 'Editor', lastName: 'Prueba', role: 'editor', password });
     assert.equal(created.status, 201, JSON.stringify(created.data));
     const editor = new Client();
     await editor.call('POST', '/api/auth/login', { email: editorEmail, password });
@@ -501,6 +552,48 @@ await step('«¿Olvidaste tu contraseña?» responde igual exista o no la cuenta
     assert.equal(known.status, 200);
     assert.deepEqual(known.data, unknown.data);
     assert.equal((await anon.call('POST', '/api/auth/forgot', { email: 'no-es-correo' })).status, 400);
+});
+
+await step('certificado: al completar el curso se emite con folio y cualquiera lo verifica', async () => {
+    const site = await anon.call('GET', '/api/site-data');
+    const campo = site.data.courses.find((course) => course.id === 'campo');
+    const all = campo.lessons.map((_, index) => `campo:${index}`);
+    const saved = await student.call('PUT', '/api/me/state/solara-demo-progress', { value: JSON.stringify(all) });
+    assert.equal(saved.status, 200);
+    const { data } = await student.call('GET', '/api/me/certificates');
+    const cert = data.certificates.find((row) => row.course === 'campo');
+    assert.ok(cert, JSON.stringify(data));
+    assert.match(cert.folio, /^SFS-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+    const check = await anon.call('GET', `/api/certificates/${cert.folio.toLowerCase()}`);
+    assert.equal(check.status, 200);
+    assert.deepEqual([check.data.certificate.folio, check.data.certificate.valid, check.data.certificate.email], [cert.folio, true, undefined]);
+    assert.equal((await anon.call('GET', '/api/certificates/SFS-2222-2222')).status, 404);
+    const revoked = await admin.call('PUT', `/api/admin/certificates/${cert.folio}`, { revoked: true });
+    assert.equal(revoked.status, 200);
+    assert.equal((await anon.call('GET', `/api/certificates/${cert.folio}`)).data.certificate.valid, false);
+    await admin.call('PUT', `/api/admin/certificates/${cert.folio}`, { revoked: false });
+    assert.ok((await admin.call('GET', `/api/admin/users/${studentId}`)).data.certificates.some((row) => row.folio === cert.folio));
+});
+
+await step('beca: el admin crea un convenio y una estudiante recibe el curso gratis con el código', async () => {
+    const created = await admin.call('POST', '/api/admin/agreements', { institution: 'Colegio Humanístico de Prueba', seats: 1, courses: ['biodiversidad'] });
+    assert.equal(created.status, 201, JSON.stringify(created.data));
+    assert.match(created.data.code, /^BECA-[A-Z0-9]{6}$/);
+    assert.equal((await student.call('GET', '/api/admin/agreements')).status, 403, 'solo administración');
+    const becada = new Client();
+    assert.equal((await becada.call('POST', '/api/auth/register', { firstName: 'Beca', lastName: 'Prueba', email: `beca-${stamp}@example.test`, password, country: 'CR', adult: true, acceptTerms: true })).status, 201);
+    const wrong = await becada.call('POST', '/api/me/scholarship', { code: 'NO-EXISTE', course: 'biodiversidad' });
+    assert.equal(wrong.status, 400);
+    assert.equal((await becada.call('POST', '/api/me/scholarship', { code: created.data.code, course: 'campo' })).status, 400, 'el convenio no cubre ese curso');
+    const ok = await becada.call('POST', '/api/me/scholarship', { code: created.data.code.toLowerCase(), course: 'biodiversidad' });
+    assert.equal(ok.status, 201, JSON.stringify(ok.data));
+    const me = await becada.call('GET', '/api/me');
+    assert.deepEqual(me.data.enrollments.map((row) => [row.course, row.source]), [['biodiversidad', 'scholarship']]);
+    const full = await student.call('POST', '/api/me/scholarship', { code: created.data.code, course: 'biodiversidad' });
+    assert.equal(full.status, 409, 'ya no quedan becas');
+    const detail = await admin.call('GET', `/api/admin/agreements/${created.data.id}`);
+    assert.deepEqual([detail.data.agreement.used, detail.data.redemptions[0].email], [1, `beca-${stamp}@example.test`]);
+    assert.equal((await anon.call('POST', '/api/me/scholarship', { code: created.data.code, course: 'biodiversidad' })).status, 401);
 });
 
 await step('cerrar sesión', async () => {

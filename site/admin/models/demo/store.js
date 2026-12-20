@@ -7,7 +7,7 @@ import { staticPosts } from '../../../js/posts.js';
 const DATA_KEY = 'solara-demo-admin-data';
 const SESSION_KEY = 'solara-demo-admin-session';
 // Subir la versión vuelve a crear los datos de ejemplo guardados en el navegador.
-const VERSION = 7;
+const VERSION = 9;
 
 // Cuentas de demostración del panel. No tienen contraseña: se entra con los botones de la página
 // de acceso, y solo existen en la versión de demostración.
@@ -18,6 +18,15 @@ export const DEMO_ACCOUNTS = {
 
 const now = () => new Date().toISOString();
 const daysAgo = (days) => new Date(Date.now() - days * 864e5).toISOString();
+
+// Estudiante de ejemplo registrado con las condiciones 1.0.
+function student(id, email, first, last, country, { phone = null, profession = null, education = null, marketing = false, days, login }) {
+    return {
+        id, email, full_name: `${first} ${last}`, first_name: first, last_name: last, role: 'student', status: 'active', country, phone, profession, education_level: education,
+        terms_version: '1.0', terms_accepted_at: daysAgo(days), adult_confirmed_at: daysAgo(days), marketing_opt_in: marketing ? 1 : 0, marketing_updated_at: daysAgo(days),
+        created_at: daysAgo(days), last_login_at: daysAgo(login)
+    };
+}
 
 function seed() {
     const courses = site.courses.map((course, index) => {
@@ -45,10 +54,11 @@ function seed() {
     const users = [
         { ...DEMO_ACCOUNTS.admin, status: 'active', country: 'CR', created_at: daysAgo(90), last_login_at: now() },
         { ...DEMO_ACCOUNTS.editor, status: 'active', country: 'CR', created_at: daysAgo(60), last_login_at: daysAgo(2) },
-        { id: 'demo-u1', email: 'ana.mora@ejemplo.test', full_name: 'Ana Mora', role: 'student', status: 'active', country: 'CR', created_at: daysAgo(21), last_login_at: daysAgo(1) },
-        { id: 'demo-u2', email: 'luis.vargas@ejemplo.test', full_name: 'Luis Vargas', role: 'student', status: 'active', country: 'MX', created_at: daysAgo(14), last_login_at: daysAgo(3) },
-        { id: 'demo-u3', email: 'sofia.rojas@ejemplo.test', full_name: 'Sofía Rojas', role: 'student', status: 'active', country: 'CO', created_at: daysAgo(6), last_login_at: daysAgo(6) },
-        { id: 'demo-u4', email: 'diego.solis@ejemplo.test', full_name: 'Diego Solís', role: 'student', status: 'disabled', country: 'CR', created_at: daysAgo(40), last_login_at: daysAgo(30) }
+        // Datos de ejemplo (correos .test y teléfonos inventados), con lo que se pide al registrarse.
+        student('demo-u1', 'ana.mora@ejemplo.test', 'Ana', 'Mora Jiménez', 'CR', { phone: '+506 8000 0001', profession: 'Bióloga', education: 'universitario', marketing: true, days: 21, login: 1 }),
+        student('demo-u2', 'luis.vargas@ejemplo.test', 'Luis', 'Vargas', 'MX', { profession: 'Guía de turismo', education: 'tecnico', days: 14, login: 3 }),
+        student('demo-u3', 'sofia.rojas@ejemplo.test', 'Sofía', 'Rojas', 'CO', { phone: '+57 300 000 0003', education: 'secundaria', marketing: true, days: 6, login: 6 }),
+        { ...student('demo-u4', 'diego.solis@ejemplo.test', 'Diego', 'Solís', 'CR', { days: 40, login: 30 }), status: 'disabled' }
     ];
     const course = (id) => courses.find((item) => item.id === id);
     const order = (id, userId, ids, { status = 'paid', coupon = null, discount = 0, days }) => {
@@ -69,6 +79,9 @@ function seed() {
     return {
         version: VERSION,
         courses, lessons, users, orders, enrollments,
+        // Convenio de ejemplo: la beca de «demo-u3» salió de aquí.
+        agreements: [{ id: 'demo-a1', institution: 'Colegio Humanístico (ejemplo)', contact: null, code: 'BECA-DEMO24', courses: [], seats: 10, active: 1, expires_at: null, notes: 'Convenio de ejemplo de la demostración.', created_by: 'demo-admin', created_at: daysAgo(10) }],
+        agreement_redemptions: [{ agreement_id: 'demo-a1', user_id: 'demo-u3', course_id: published[2] ?? published[0], redeemed_at: daysAgo(4) }],
         schools: site.schools.map((school, position) => ({ id: school.id, topic: school.topic, title_es: school.title[0], title_en: school.title[1], description_es: school.description[0], description_en: school.description[1], image: school.image, color: school.color, shape: school.shape, position })),
         paths: site.paths.map((path, position) => ({ id: path.id, school_id: path.school ?? null, title_es: path.title[0], title_en: path.title[1], description_es: path.description[0], description_en: path.description[1], requires: [...(path.requires ?? [])], course_ids: [...path.courses], position })),
         coupons: site.discountCodes.map((coupon) => ({ code: coupon.code, kind: coupon.percent ? 'percent' : 'amount', value: coupon.percent ?? coupon.amount, label_es: coupon.label[0], label_en: coupon.label[1], active: 1, max_uses: null, used: coupon.code === 'BIENVENIDA10' ? 1 : 0, expires_at: null, created_at: daysAgo(30) })),

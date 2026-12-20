@@ -9,10 +9,23 @@ export const THEMES = ['dark', 'black', 'brown', 'light'];
 const valid = (theme) => (THEMES.includes(theme) ? theme : 'dark');
 export const currentTheme = () => valid(root().dataset.theme);
 
+// Sin animación si la persona pidió menos movimiento (en su sistema o en «Detener animaciones»).
+const calm = () => root().hasAttribute('data-a11y-calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Cambia el modo con una transición suave: los colores se funden en menos de medio segundo, sin
+// bloquear la página (se puede tocar otro modo enseguida; cuenta el último). No se usa una animación
+// en círculo (View Transitions) porque mientras dura la página no recibe clics.
+let fadeTimer = null;
 export function setTheme(theme) {
-    root().dataset.theme = valid(theme);
-    try { localStorage.setItem(KEY, root().dataset.theme); } catch { /* sin almacenamiento: dura hasta recargar */ }
-    document.dispatchEvent(new CustomEvent('solara:theme', { detail: root().dataset.theme }));
+    const next = valid(theme);
+    if (next !== currentTheme() && !calm()) {
+        root().classList.add('theme-fading');
+        clearTimeout(fadeTimer);
+        fadeTimer = setTimeout(() => root().classList.remove('theme-fading'), 450);
+    }
+    root().dataset.theme = next;
+    try { localStorage.setItem(KEY, next); } catch { /* sin almacenamiento: dura hasta recargar */ }
+    document.dispatchEvent(new CustomEvent('solara:theme', { detail: next }));
 }
 
 const svg = (body) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">${body}</svg>`;

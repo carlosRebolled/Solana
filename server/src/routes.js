@@ -3,6 +3,8 @@
 import { Router } from './router.js';
 import * as PublicController from './controllers/PublicController.js';
 import * as AccountController from './controllers/AccountController.js';
+import * as QuickSignInController from './controllers/QuickSignInController.js';
+import * as AgreementController from './controllers/admin/AgreementController.js';
 import * as CheckoutController from './controllers/CheckoutController.js';
 import * as MediaController from './controllers/MediaController.js';
 import * as DashboardController from './controllers/admin/DashboardController.js';
@@ -16,7 +18,8 @@ import * as PostController from './controllers/admin/PostController.js';
 import * as LeadController from './controllers/admin/LeadController.js';
 
 // PayPal llama al webhook desde sus servidores: no lleva la cabecera X-Solara y se valida por firma.
-export const CROSS_ORIGIN_ALLOWED = new Set(['/api/paypal/webhook']);
+// Apple vuelve del inicio rápido con un formulario desde su sitio: se valida con el «state» y su cookie.
+export const CROSS_ORIGIN_ALLOWED = new Set(['/api/paypal/webhook', '/api/auth/oauth/apple/callback']);
 
 export const api = new Router()
     // Público
@@ -24,6 +27,7 @@ export const api = new Router()
     .get('/api/site-data', PublicController.siteData)
     .post('/api/feedback', PublicController.sendFeedback)
     .post('/api/coupons/check', PublicController.checkCoupon)
+    .get('/api/certificates/:folio', PublicController.verifyCertificate)
     .get('/api/posts', PublicController.posts)
     .post('/api/courses/:id/notify', PublicController.notifyCourse)
     .get('/api/lesson-files/:id', MediaController.downloadLessonFile)
@@ -34,7 +38,13 @@ export const api = new Router()
     .post('/api/auth/logout', AccountController.logout)
     .post('/api/auth/forgot', AccountController.forgotPassword)
     .post('/api/auth/reset', AccountController.resetPassword)
+    .get('/api/auth/oauth/:provider', QuickSignInController.start)
+    .get('/api/auth/oauth/:provider/callback', QuickSignInController.callback)
+    .post('/api/auth/oauth/:provider/callback', QuickSignInController.callback)
     .get('/api/me', AccountController.me)
+    .put('/api/me/details', AccountController.saveDetails)
+    .get('/api/me/certificates', AccountController.certificates)
+    .post('/api/me/scholarship', AccountController.redeemScholarship)
     .put('/api/me/state/:key', AccountController.putState)
     .post('/api/me/password', AccountController.changePassword)
     .post('/api/me/reviews', AccountController.review)
@@ -98,6 +108,12 @@ export const api = new Router()
     .post('/api/admin/coupons', SalesController.saveCoupon)
     .put('/api/admin/coupons/:code', SalesController.saveCoupon)
     .delete('/api/admin/coupons/:code', SalesController.destroyCoupon)
+    .get('/api/admin/agreements', AgreementController.index)
+    .post('/api/admin/agreements', AgreementController.save)
+    .get('/api/admin/agreements/:id', AgreementController.show)
+    .put('/api/admin/agreements/:id', AgreementController.save)
+    .delete('/api/admin/agreements/:id', AgreementController.destroy)
+    .put('/api/admin/certificates/:folio', UserController.setCertificate)
     .get('/api/admin/orders', SalesController.orders)
     .get('/api/admin/income', SalesController.income)
     .get('/api/admin/orders/:id', SalesController.showOrder)

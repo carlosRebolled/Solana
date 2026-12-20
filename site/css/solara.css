@@ -96,7 +96,7 @@ html:root[data-a11y-readable] :is(body.ui, body.editorial-page) :is(h1, h2) { fo
 @media (max-width: 640px) { .d-wrap { padding-inline: 20px; } }
 
 /* ── Encabezado ── */
-html:root .top.d-top { position: sticky; top: var(--env-banner-h, 0px); z-index: 30; padding: 0; border-bottom: 1px solid var(--d-line); background: color-mix(in srgb, var(--d-bg) 95%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: var(--d-text); }
+html:root .top.d-top { position: sticky; top: 0; z-index: 30; padding: 0; border-bottom: 1px solid var(--d-line); background: color-mix(in srgb, var(--d-bg) 95%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: var(--d-text); }
 .d-nav { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 66px; }
 html:root .d-brand { display: flex; flex: none; align-items: center; gap: 12px; margin: 0; color: var(--d-text); font: 500 1.1875rem/1 var(--d-font); letter-spacing: -.01em; text-decoration: none; }
 .d-brand img { width: 32px; height: 32px; object-fit: contain; }
@@ -492,3 +492,101 @@ html:root .co-credits[hidden] { display: none; }
 html:root .co-credits-toggle { display: flex; align-items: center; gap: 10px; color: var(--d-text); font: 400 0.9rem/1.4 var(--d-font); cursor: pointer; }
 html:root .co-nowrap { white-space: nowrap; }
 html:root .co-credits-toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--d-accent); }
+
+/* Botón «Subir» (back-to-top.js): abajo a la izquierda, frente al de Ayuda. */
+.back-to-top { position: fixed; left: max(1rem, env(safe-area-inset-left)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 5; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px 0 14px; border: 1px solid var(--d-line-strong); border-radius: 999px; background: var(--d-bg); color: var(--d-text); font: 600 0.8125rem/1 var(--d-font); box-shadow: var(--d-shadow); cursor: pointer; transition: border-color .2s, color .2s; }
+.back-to-top:hover { border-color: var(--d-accent); color: var(--d-accent); }
+.back-to-top:focus-visible { outline: 3px solid var(--d-accent); outline-offset: 3px; }
+.back-to-top[hidden] { display: none; }
+body:has(.sticky-buy[data-visible="true"]) .back-to-top, body:has(.sales-sticky[data-visible="true"]) .back-to-top { bottom: max(5.2rem, env(safe-area-inset-bottom)); }
+@media (max-width: 480px) { .back-to-top span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } .back-to-top { width: 44px; padding: 0; justify-content: center; } }
+
+/* Corazón de favoritos en las tarjetas de curso (favorites.js). */
+#fav-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fav-btn { position: absolute; top: 10px; right: 10px; z-index: 2; display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid color-mix(in srgb, #F3F5ED 35%, transparent); border-radius: 999px; background: color-mix(in srgb, #0d1f1b 62%, transparent); color: #F3F5ED; cursor: pointer; backdrop-filter: blur(4px); transition: background-color 160ms, color 160ms, transform 160ms; }
+.fav-btn:hover { background: color-mix(in srgb, #0d1f1b 80%, transparent); transform: scale(1.06); }
+.fav-btn:focus-visible { outline: 3px solid var(--d-accent, #D9EE92); outline-offset: 2px; }
+.fav-btn[aria-pressed="true"] { --fav-fill: currentColor; color: #ff8a8a; }
+.fav-btn.is-popping svg { animation: fav-pop 360ms cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes fav-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .fav-btn.is-popping svg { animation: none; } .fav-btn:hover { transform: none; } }
+html:root[data-a11y-calm] .fav-btn.is-popping svg { animation: none; }
+.fav-host { position: relative; display: grid; min-width: 0; }
+.fav-host > .course-card-ui { height: 100%; }
+.course-row { position: relative; }
+.fav-btn.is-row { top: 14px; right: 14px; width: 36px; height: 36px; }
+.cat-checks { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.fav-btn.is-row { border-color: var(--d-line-strong, var(--d-line)); background: var(--d-card-alt, var(--d-alt)); color: var(--d-text); backdrop-filter: none; }
+.fav-btn.is-row[aria-pressed="true"] { color: #e04f4f; }
+body.catalog-ui .course-row-top { padding-right: 44px; }
+
+/* Esqueletos de carga: formas grises que ocupan el lugar de las tarjetas mientras llega el contenido.
+   El código de cada página las reemplaza al pintar el bloque. Si algo falla, se esconden a los 10 s. */
+.sk-card, .sk-row, .sk-page { --sk-base: color-mix(in srgb, var(--d-text, #F3F5ED) 9%, transparent); --sk-shine: color-mix(in srgb, var(--d-text, #F3F5ED) 17%, transparent); animation: sk-giveup 0s 10s forwards; }
+.sk-card { display: grid; gap: 12px; align-content: start; min-height: 260px; padding: 14px; border: 1px solid var(--d-line); border-radius: 20px; }
+.sk-row { display: flex; gap: 16px; padding: 16px; margin-bottom: 16px; border: 1px solid var(--d-line); border-radius: var(--d-radius-btn, 14px); }
+.sk-row .sk-media { flex: none; width: 176px; aspect-ratio: 16 / 10; }
+.sk-lines { display: grid; flex: 1; gap: 12px; align-content: start; padding-top: 6px; }
+.sk-rows { max-width: 760px; }
+.sk-page { display: grid; gap: 14px; padding: 8px 0; }
+.sk-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 10px 0; }
+.sk-stats > span { height: 92px; border-radius: 16px; }
+.sk-media { display: block; aspect-ratio: 16 / 10; border-radius: 14px; }
+.sk-line { display: block; height: 14px; width: 100%; border-radius: 999px; }
+.sk-line.is-title { height: 22px; width: 72%; }
+.sk-line.is-head { height: 38px; width: 46%; }
+.sk-line.is-short { width: 44%; }
+:is(.sk-card, .sk-row, .sk-page) :is(.sk-media, .sk-line, .sk-stats > span) {
+    background: linear-gradient(100deg, var(--sk-base) 30%, var(--sk-shine) 50%, var(--sk-base) 70%) 0 0 / 300% 100%;
+    animation: sk-shimmer 1.4s linear infinite;
+}
+@keyframes sk-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes sk-giveup { to { visibility: hidden; } }
+@media (max-width: 640px) { .sk-row { flex-direction: column; } .sk-row .sk-media { width: 100%; } .sk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { :is(.sk-card, .sk-row, .sk-page) :is(.sk-media, .sk-line, .sk-stats > span) { animation: none; } }
+
+/* Al llegar el contenido, las tarjetas aparecen con un fundido corto, una tras otra. */
+@keyframes block-in { from { opacity: 0; transform: translateY(8px); } }
+:is(#course-list, #home-posts, #blog-posts, #related-courses) > :not(.sk-card, .sk-row), #blog-featured > :not(.sk-card) { animation: block-in 360ms cubic-bezier(.2, .7, .3, 1) both; }
+:is(#course-list, #home-posts, #blog-posts, #related-courses) > :nth-child(2):not(.sk-card, .sk-row) { animation-delay: 70ms; }
+:is(#course-list, #home-posts, #blog-posts, #related-courses) > :nth-child(3):not(.sk-card, .sk-row) { animation-delay: 140ms; }
+:is(#course-list, #home-posts, #blog-posts, #related-courses) > :nth-child(n+4):not(.sk-card, .sk-row) { animation-delay: 200ms; }
+@media (prefers-reduced-motion: reduce) { :is(#course-list, #home-posts, #blog-posts, #related-courses, #blog-featured) > * { animation: none !important; } }
+
+/* Pestaña deslizante de los menús de opciones (slider-tabs.js): el fondo de la opción elegida se
+   mueve a la nueva. Sin JavaScript, el botón elegido conserva su propio fondo. */
+.d-segment, #level-filter { position: relative; }
+.seg-thumb { position: absolute; top: 0; left: 0; z-index: 0; border-radius: 8px; background: var(--d-accent); pointer-events: none; transition: transform 320ms cubic-bezier(.3, .8, .25, 1), width 320ms cubic-bezier(.3, .8, .25, 1), height 320ms ease, opacity 160ms, background-color 400ms ease; }
+#level-filter > .seg-thumb { border-radius: 12px; }
+.seg-thumb.is-still { transition: none; }
+.has-thumb > button { position: relative; z-index: 1; transition: color 240ms ease; }
+html:root body .has-thumb.has-thumb > button[aria-pressed="true"] { background: transparent; }
+@media (prefers-reduced-motion: reduce) { .seg-thumb { transition: none; } }
+html:root[data-a11y-calm] .seg-thumb { transition: none; }
+
+/* «Notify me» en los cursos que todavía no salen: casilla con check y texto, igual en todo el sitio. */
+html:root body .notify-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: auto; min-height: 44px; margin: 0; padding: 6px 18px 6px 6px; border: 1px solid var(--d-accent); border-radius: 14px; background: var(--d-accent); color: var(--d-accent-ink); font: 700 0.9375rem/1.2 var(--d-font); text-align: left; text-decoration: none; cursor: pointer; transition: filter 160ms, transform 160ms; }
+html:root body .notify-btn:hover { filter: brightness(1.06); transform: translateY(-1px); text-decoration: none; color: var(--d-accent-ink); border-color: var(--d-accent); }
+html:root body .notify-btn:focus-visible { outline: 3px solid var(--d-text); outline-offset: 3px; }
+.notify-box { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; background: var(--d-accent-ink); color: var(--d-accent); }
+html:root body .notify-btn.is-on { background: transparent; color: var(--d-text); }
+html:root body .notify-btn.is-on .notify-box { background: var(--d-accent); color: var(--d-accent-ink); }
+html:root body .notify-btn.is-wide { width: 100%; }
+@media (prefers-reduced-motion: reduce) { html:root body .notify-btn:hover { transform: none; } }
+
+/* Ayuda: el panel queda por encima de la barra superior fija (z-index 30); help-chat.js limita su alto
+   para que empiece debajo de ella: se ve completo (con su título) y no tapa los botones de la barra. */
+html:root .help-chat { z-index: 40; }
+/* Si se abre algo desde la barra (Configuración o el menú), eso queda encima de la Ayuda. */
+html:root:has(.d-top [aria-expanded="true"], .campus-top [aria-expanded="true"]) .help-chat { z-index: 5; }
+
+
+/* Favoritos sin sesión: aviso flotante para iniciar sesión (favorites.js). */
+.fav-login { position: fixed; left: 0; right: 0; bottom: max(24px, env(safe-area-inset-bottom)); z-index: 60; width: min(26rem, calc(100vw - 32px)); margin-inline: auto; padding: 18px 20px; border: 1px solid var(--d-line-strong, var(--d-line)); border-radius: 16px; background: var(--d-card, var(--d-alt)); color: var(--d-text); box-shadow: 0 18px 48px rgba(0, 0, 0, .35); animation: block-in 240ms ease both; }
+.fav-login p { margin: 0 0 12px; font: 400 0.9375rem/1.5 var(--d-font); }
+.fav-login-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+/* Corazón en las tarjetas del blog y «Me gusta» en la página del artículo. */
+.editorial-card { position: relative; }
+html:root body .fav-btn.is-like { position: static; width: auto; height: auto; gap: 8px; border-radius: 999px; backdrop-filter: none; }
+html:root body .fav-btn.is-like:not([aria-pressed="true"]) { color: inherit; }
+html:root body .fav-btn.is-like[aria-pressed="true"] svg { color: #e04f4f; }

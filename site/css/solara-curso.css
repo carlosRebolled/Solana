@@ -222,7 +222,7 @@ html:root body.course-ui .sticky-buy-inner span { color: var(--d-accent); font: 
 /* Ventana de cada sección (al tocar una pestaña) */
 
 /* Próximamente: además de lo que esconde ui.css, se quitan las bandas de detalle y lo que todavía no existe. */
-html:root body.course-ui #course-content[data-sale-state="soon"] :is(.cd-extra, .cd-deal, #chair-access, .cd-includes) { display: none !important; }
+html:root body.course-ui #course-content[data-sale-state="soon"] :is(.cd-extra, .cd-deal, #scholarship-toggle, #scholarship-form, .cd-includes) { display: none !important; }
 
 /* ── Tableta ── */
 @media (max-width: 1024px) {
@@ -257,3 +257,14 @@ html:root body.course-ui #course-content[data-sale-state="soon"] :is(.cd-extra, 
 .enroll-login { display: block; line-height: 1.5; }
 .enroll-login-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
+
+/* Beca por convenio: el código que da el colegio. */
+html:root body.course-ui .cd-scholarship { display: grid; gap: 6px; margin: 0; }
+html:root body.course-ui .cd-scholarship[hidden] { display: none; }
+html:root body.course-ui .cd-scholarship label { font: 600 0.8125rem/1.4 var(--d-font); }
+html:root body.course-ui .cd-scholarship-row { display: flex; gap: 8px; }
+html:root body.course-ui .cd-scholarship-row input { flex: 1; min-width: 0; min-height: 42px; padding: 0 12px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn, 0); background: var(--d-field, var(--d-bg)); color: var(--d-text); font: 500 0.875rem ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.04em; }
+html:root body.course-ui .cd-scholarship-row input[aria-invalid="true"] { border-color: var(--d-danger, #b3261e); }
+html:root body.course-ui .cd-scholarship-row .d-btn { flex: none; }
+/* Corazón de favoritos en los cursos relacionados: el texto no pasa por debajo. */
+html:root body.course-ui #relacionados .fav-host .course-card-body { padding-right: 56px; }

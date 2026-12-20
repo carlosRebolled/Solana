@@ -238,12 +238,12 @@ test('una cuenta con pedidos no se borra; el correo no se repite', async () => {
     const env = await shop();
     await env.DB.prepare("INSERT INTO orders (id, user_id, subtotal_cents, total_cents, provider) VALUES ('SOL-2', 'ana', 1, 1, 'demo')").run();
     await assert.rejects(users.deleteUser(env, 'ana'), /Desactiva la cuenta/);
-    await assert.rejects(users.createUser(env, 'https://x.test', { id: 'admin' }, { email: 'ANA@example.test', name: 'Ana', role: 'student' }), { status: 409 });
+    await assert.rejects(users.createUser(env, 'https://x.test', { id: 'admin' }, { email: 'ANA@example.test', firstName: 'Ana', lastName: 'Mora', role: 'student' }), { status: 409 });
 });
 
 test('enlace para elegir contraseña: sirve una sola vez y cierra las sesiones', async () => {
     const env = await shop();
-    const created = await users.createUser(env, 'https://x.test', { id: 'admin' }, { email: 'nueva@example.test', name: 'Nueva', role: 'student', password: null });
+    const created = await users.createUser(env, 'https://x.test', { id: 'admin' }, { email: 'nueva@example.test', firstName: 'Nueva', lastName: 'Persona', role: 'student', password: null });
     const token = new URL(created.resetLink).searchParams.get('restablecer');
     await resetPassword(env, { token, password: 'otra-clave-123' });
     const row = await one(env, 'SELECT password_hash FROM users WHERE id = ?', created.id);

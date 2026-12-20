@@ -27,7 +27,7 @@ export async function api(method, path, body) {
 
 // Estado del campus que se guarda en la cuenta (las mismas claves de localStorage del modo demostración).
 export const STATE_KEYS = ['solara-demo-progress', 'solara-demo-notes', 'solara-demo-last', 'solara-demo-activity', 'solara-demo-goal',
-    'solara-demo-positions', 'solara-demo-marks', 'solara-demo-saved', 'solara-demo-prefs', 'solara-demo-log', 'solara-demo-badges', 'solara-demo-profile'];
+    'solara-demo-positions', 'solara-demo-marks', 'solara-demo-saved', 'solara-demo-prefs', 'solara-demo-log', 'solara-demo-badges', 'solara-demo-profile', 'solara-demo-favorites'];
 const LOCAL_ONLY = ['solara-demo-orders', 'solara-demo-session'];
 const ownerKey = 'solara-account';
 
@@ -124,12 +124,23 @@ function applySite(site, data) {
     data.discountCodes.length = 0;
     data.feedback.endpoint = '/api/feedback';
     data.accountFeatures.passwordRecovery = Boolean(site.passwordRecovery);
+    data.accountFeatures.quickSignIn = Array.isArray(site.quickSignIn) ? site.quickSignIn.filter((id) => ['google', 'microsoft', 'apple'].includes(id)) : [];
     // Los cursos guardados por la cuenta de demostración no aplican a una cuenta real.
     data.demoAccount.wishlist = [];
     data.demoAccount.purchases = [];
     data.demoAccount.freeAccess = [];
     for (const teacher of data.teachers) teacher.courses = teacher.courses.filter((id) => site.courses.some((course) => course.id === id));
     return site.settings.discountContactEmail ?? '';
+}
+
+// Si a la cuenta le faltan datos obligatorios (inicio rápido o cuenta anterior a las condiciones 1.0),
+// el campus, la clase y el pago llevan primero a «Completa tus datos» y luego vuelven aquí.
+const DETAIL_PAGES = ['campus', 'clase', 'pago'];
+function needsDetails(user) {
+    const page = location.pathname.split('/').pop().replace(/\.html$/, '');
+    if (!user.missing?.length || !DETAIL_PAGES.includes(page)) return false;
+    location.replace(`./login.html?volver=${encodeURIComponent(`./${page}.html${location.search}`)}#completar`);
+    return true;
 }
 
 export async function loadBackend(data) {
@@ -140,6 +151,8 @@ export async function loadBackend(data) {
     let discountEmail = null;
     if (site) discountEmail = applySite(site, data);
     if (me?.user) {
+        // Mientras se va a «Completa tus datos», la página no sigue cargando (no redirige a otro lado).
+        if (needsDetails(me.user)) return new Promise(() => {});
         // Cursos archivados que la persona compró: no salen en el catálogo, pero siguen en su campus.
         for (const course of me.archivedCourses?.courses ?? []) if (!data.courses.some((entry) => entry.id === course.id)) data.courses.push(course);
         Object.assign(data.englishCourses, me.archivedCourses?.englishCourses ?? {});

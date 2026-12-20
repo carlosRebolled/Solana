@@ -233,3 +233,9 @@ body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Robot
 .adm-picker-upload { flex: none; white-space: nowrap; }
 .adm-picker [data-picker-status] { color: var(--color-text-muted); font-size: 12px; }
 .adm-note { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--color-border-soft); border-left: 3px solid var(--color-accent); border-radius: 8px; background: var(--color-surface); color: var(--color-text-secondary); }
+
+/* Convenios: código y lista de cursos que cubre. */
+.adm-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .875rem; letter-spacing: .03em; }
+.adm-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; margin: 0; padding: 10px 12px; border: 1px solid var(--color-border-soft, #ccc); }
+.adm-choices legend { padding: 0 4px; font-weight: 600; }
+.adm-choices > small { grid-column: 1 / -1; }

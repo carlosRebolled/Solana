@@ -17,3 +17,15 @@ export const Coupons = {
     save: (coupon, data) => request(coupon ? 'PUT' : 'POST', coupon ? `/api/admin/coupons/${id(coupon.code)}` : '/api/admin/coupons', data),
     remove: (code) => request('DELETE', `/api/admin/coupons/${id(code)}`)
 };
+
+export const Agreements = {
+    all: async () => (await request('GET', '/api/admin/agreements')).agreements,
+    find: (agreementId) => request('GET', `/api/admin/agreements/${id(agreementId)}`),
+    save: (agreement, data) => request(agreement ? 'PUT' : 'POST', agreement ? `/api/admin/agreements/${id(agreement.id)}` : '/api/admin/agreements', data),
+    remove: (agreementId) => request('DELETE', `/api/admin/agreements/${id(agreementId)}`)
+};
+
+// Anular un certificado o volver a darlo por válido.
+export const Certificates = {
+    setRevoked: (folio, revoked) => request('PUT', `/api/admin/certificates/${id(folio)}`, { revoked })
+};

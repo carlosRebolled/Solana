@@ -5,7 +5,8 @@ export const Session = {
         .bind(tokenHash, userId, expiresAt, userAgent, ip, new Date().toISOString()).run(),
 
     // La sesión con los datos de su cuenta.
-    findWithUser: (db, tokenHash) => db.prepare(`SELECT u.id, u.email, u.full_name, u.role, u.status, u.country, u.language, u.created_at, s.expires_at, s.last_seen_at
+    findWithUser: (db, tokenHash) => db.prepare(`SELECT u.id, u.email, u.full_name, u.first_name, u.last_name, u.role, u.status, u.country, u.language, u.phone, u.profession,
+        u.education_level, u.marketing_opt_in, u.adult_confirmed_at, u.terms_version, u.created_at, s.expires_at, s.last_seen_at
         FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`).bind(tokenHash).first(),
 
     async forUser(db, userId) {

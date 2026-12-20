@@ -85,10 +85,14 @@
                         <div class="buy-card" id="buy-card">
                             <div class="cd-price-row">
                                 <p class="buy-price"><strong id="buy-price"></strong> <span id="buy-price-note"></span></p>
-                                <p class="cd-deal d-soon"><span data-en="Free with a university agreement" data-es="Sin costo con convenio">Free with a university agreement</span> <span class="d-soon-note" data-en="Coming soon" data-es="Próximamente">Coming soon</span></p>
+                                <p class="cd-deal"><span data-en="Free with a scholarship from your school" data-es="Gratis con beca de tu colegio">Free with a scholarship from your school</span></p>
                             </div>
                             <button class="d-btn is-primary" id="buy-now" type="button"></button>
-                            <button class="d-btn is-ghost d-soon cd-chair" id="chair-access" type="button" aria-disabled="true" aria-describedby="chair-access-note"><span data-en="Request access through your course" data-es="Solicitar acceso por cátedra">Request access through your course</span> <span class="d-soon-note" id="chair-access-note" data-en="Coming soon" data-es="Próximamente">Coming soon</span></button>
+                            <button class="d-btn is-ghost cd-chair" id="scholarship-toggle" type="button" aria-expanded="false" aria-controls="scholarship-form" data-en="I have a scholarship code" data-es="Tengo un código de beca">I have a scholarship code</button>
+                            <form class="cd-scholarship" id="scholarship-form" novalidate hidden>
+                                <label for="scholarship-code" data-en="Code from your school or institution" data-es="Código de tu colegio o institución">Code from your school or institution</label>
+                                <div class="cd-scholarship-row"><input id="scholarship-code" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="BECA-XXXXXX" style="text-transform:uppercase"><button class="d-btn is-primary" type="submit" data-en="Use scholarship" data-es="Usar beca">Use scholarship</button></div>
+                            </form>
                             <button class="cd-cart-link" id="add-course" type="button"></button>
                             <p class="form-message" id="buy-message" role="status" aria-live="polite"></p>
                             <div class="cd-includes">
@@ -103,7 +107,7 @@
             <section class="cd-band is-alt" id="relacionados" aria-labelledby="related-title">
                 <div class="d-wrap cd-block">
                     <div class="section-head"><h2 class="section-title" id="related-title" data-en="Related courses" data-es="Cursos relacionados">Related courses</h2><a class="d-more" href="./catalogo.html" data-en="View the full catalog" data-es="Ver todo el catálogo">View the full catalog</a></div>
-                    <div class="course-grid-ui" id="related-courses"></div>
+                    <div class="course-grid-ui" id="related-courses"><div class="sk-row" aria-hidden="true"><span class="sk-media"></span><span class="sk-lines"><span class="sk-line is-title"></span><span class="sk-line"></span><span class="sk-line is-short"></span></span></div><div class="sk-row" aria-hidden="true"><span class="sk-media"></span><span class="sk-lines"><span class="sk-line is-title"></span><span class="sk-line"></span><span class="sk-line is-short"></span></span></div></div>
                 </div>
             </section>
             <!-- Barra de compra que aparece al bajar por la ficha -->

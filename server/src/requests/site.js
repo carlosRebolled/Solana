@@ -63,7 +63,7 @@ export const feedbackFilterRequest = (url) => {
 export const STATE_KEYS = new Set([
     'solara-demo-progress', 'solara-demo-notes', 'solara-demo-last', 'solara-demo-activity', 'solara-demo-goal',
     'solara-demo-positions', 'solara-demo-marks', 'solara-demo-saved', 'solara-demo-prefs', 'solara-demo-log',
-    'solara-demo-badges', 'solara-demo-profile'
+    'solara-demo-badges', 'solara-demo-profile', 'solara-demo-favorites'
 ]);
 export const MAX_STATE_BYTES = 300 * 1024; // la foto de perfil recortada ocupa unos 40 KB
 

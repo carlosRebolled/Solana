@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 const routes = [
     '/', '/catalogo.html', '/catalogo.html?escuela=biodiversidad', '/catalogo.html?ruta=observador-de-campo',
     '/curso.html?curso=campo', '/curso.html?curso=sendero', '/curso.html?curso=no-existe',
-    '/pago.html', '/login.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/privacidad.html', '/condiciones.html', '/organizaciones.html'
+    '/pago.html', '/login.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/privacidad.html', '/condiciones.html', '/organizaciones.html', '/certificado.html', '/certificado.html?folio=SFS-2222-2222'
 ];
 
 const viewports = [[1920, 1080], [1440, 900], [1366, 768], [1024, 768], [768, 1024], [430, 932], [390, 844], [375, 667]];
@@ -182,7 +182,7 @@ test('navegación: portada → cursos → curso → vista previa, y el curso lle
     await expect(page.locator('#lesson-preview video')).toHaveCount(0);
 });
 
-test('curso: sin temario, aula, docentes ni opiniones; «por cátedra» próximamente y sin clase gratis', async ({ page }) => {
+test('curso: sin temario, aula, docentes ni opiniones; beca con código y sin clase gratis', async ({ page }) => {
     await page.goto('/curso.html?curso=campo');
     for (const id of ['#temario', '#lecciones', '#docentes', '#opiniones', '#player']) await expect(page.locator(id)).toHaveCount(0);
     // Sin la barra de secciones ni «Qué aprenderás», «Para quién es este curso» y «Preguntas frecuentes».
@@ -191,9 +191,12 @@ test('curso: sin temario, aula, docentes ni opiniones; «por cátedra» próxima
     await expect(page.locator('#course-count')).toHaveText('2 clases');
     await expect(page.locator('#buy-now')).toHaveText('Matricularme ahora');
     await expect(page.locator('body')).not.toContainText(/Clase 1 abierta|clase gratis|Acceso anual/);
-    await expect(page.locator('#chair-access')).toHaveAttribute('aria-disabled', 'true');
-    await page.locator('#chair-access').click({ force: true });
-    await expect(page.locator('#buy-message')).toContainText(/próximamente/i);
+    // Beca por convenio: sin sesión pide entrar y vuelve al curso con el formulario abierto.
+    await expect(page.locator('.cd-deal')).toHaveText('Gratis con beca de tu colegio');
+    await page.locator('#scholarship-toggle').click();
+    await expect(page.locator('#buy-message')).toContainText('Para usar tu beca, primero inicia sesión.');
+    await expect(page.locator('#buy-message a').first()).toHaveAttribute('href', './login.html?volver=.%2Fcurso.html%3Fcurso%3Dcampo%23beca');
+    await expect(page.locator('#scholarship-form')).toBeHidden();
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solara-demo-cart') ?? '[]'))).toEqual([]);
     // Sin comprar, todas las clases están bloqueadas y se puede agregar al carrito.
     await expect(page.locator('#course-status')).toHaveText('Curso disponible');
@@ -464,8 +467,8 @@ test('organizaciones: página propia con lo que es cierto hoy, lo que viene marc
     await expect(page.locator('#main-navigation a[href="./organizaciones.html"]')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('.org-card h3')).toHaveText(['Capacitación de equipos', 'Diseño de programas']);
     await expect(page.locator('.org-pill')).toHaveText(['Próximamente', 'Próximamente']);
-    await expect(page.locator('.org-points li')).toHaveCount(3);
-    await expect(page.locator('.org-mail')).toHaveAttribute('href', 'mailto:support@solarafieldschool.com');
+    await expect(page.locator('.org-points li')).toHaveCount(4);
+    await expect(page.locator('.org-mail')).toHaveAttribute('href', /^mailto:support@solarafieldschool\.com\?subject=/);
     // «Escríbenos» abre el chat de ayuda sin salir de la página.
     await page.locator('.org-hero [data-open-help]').click();
     await expect(page.locator('.help-bubble')).toHaveAttribute('aria-expanded', 'true');
@@ -866,7 +869,8 @@ test('pie: el cielo empieza con el color de lo que queda encima y se tiñe con e
     expect(await sky()).not.toContain('rgb(255, 255, 255)');
     await setTheme(page, 'Café');
     await expect.poll(sky).toContain('rgb(179, 154, 126)');
-    expect((await sky()).startsWith(`linear-gradient(${await above('.home-write-section')}`)).toBe(true);
+    // El fundido del modo dura 0,4 s: se espera a que el cielo y el bloque de arriba terminen de cambiar.
+    await expect.poll(async () => (await sky()).startsWith(`linear-gradient(${await above('.home-write-section')}`)).toBe(true);
     expect(await page.locator('#site-footer .d-footer-art img').evaluate((image) => getComputedStyle(image).filter)).toContain('sepia');
 });
 
@@ -1122,7 +1126,8 @@ test('panel de demostración: el administrador cambia datos (solo en el navegado
     await page.fill('#login-password', 'demostracion');
     await page.locator('#login-form button[type=submit]').click();
     await expect(page.locator('#adm-who')).toContainText('Administrador');
-    await expect(page.locator('#adm-nav a')).toHaveCount(12);
+    await expect(page.locator('#adm-nav a')).toHaveCount(13);
+    await expect(page.locator('#adm-nav a', { hasText: 'Convenios y becas' })).toBeVisible();
     await expect(page.locator('#adm-nav a', { hasText: 'Interesados' })).toBeVisible();
     await expect(page.locator('#adm-nav a', { hasText: 'Blog' })).toBeVisible();
     await page.goto('/admin.html#/cupones');
@@ -1163,7 +1168,8 @@ test('modos oscuro, negro, café y claro: se eligen en «Configuración», se re
     await expect(panel).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Negro' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'black');
-    expect(await background()).toBe('rgb(26, 26, 26)');
+    // Los colores se funden en 0,4 s: se espera al color final.
+    await expect.poll(background).toBe('rgb(26, 26, 26)');
     // Un clic fuera lo cierra.
     await page.locator('h1').click();
     await expect(panel).toBeHidden();
@@ -1172,10 +1178,10 @@ test('modos oscuro, negro, café y claro: se eligen en «Configuración», se re
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'black');
     await setTheme(page, 'Café');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'brown');
-    expect(await background()).toBe('rgb(42, 33, 33)');
+    await expect.poll(background).toBe('rgb(42, 33, 33)');
     await setTheme(page, 'Claro');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    expect(await background()).not.toBe(dark);
+    await expect.poll(background).not.toBe(dark);
     // Se recuerda en las demás páginas (el campus, la clase y el panel usan su propio botón).
     for (const route of ['/', '/login.html', '/campus.html', '/clase.html?curso=sendero&clase=1', '/admin.html']) {
         await page.goto(route);
@@ -1798,5 +1804,287 @@ test('portada: garantías, cómo funciona, campus de ejemplo, para quién y cier
     expect(order).toEqual([...order].sort((a, b) => a - b));
     await page.locator('.home-close-actions a', { hasText: 'Ver los cursos' }).click();
     await expect(page).toHaveURL(/#cursos$/);
+    expect(errors).toEqual([]);
+});
+
+test('inicio rápido: en la demostración Google, Microsoft y Apple salen como «Próximamente»', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/login.html');
+    const buttons = page.locator('#auth-social .auth-social-btn');
+    await expect(buttons).toHaveText(['Google', 'Microsoft', 'Apple']);
+    await expect(buttons.first()).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.locator('#auth-social a')).toHaveCount(0);
+    await expect(page.locator('.auth-soon-note')).toHaveText('Próximamente podrás entrar con Google, Microsoft o Apple.');
+    await buttons.nth(2).dispatchEvent('click');
+    await expect(page.locator('#login-message')).toContainText('Próximamente podrás entrar con Apple');
+    // Un inicio rápido que no se completó vuelve con su motivo, que se explica y se quita de la dirección.
+    await page.goto('/login.html?error=cancelled');
+    await expect(page.locator('#login-message')).toContainText('Cancelaste el inicio de sesión');
+    await expect(page).not.toHaveURL(/error=/);
+    expect(errors).toEqual([]);
+});
+
+test('barra superior fija arriba del todo y botón para subir al inicio', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/catalogo.html');
+    const up = page.locator('.back-to-top');
+    await expect(up).toBeHidden();
+    await page.evaluate(() => scrollTo(0, 2000));
+    await expect(up).toBeVisible();
+    await expect(up).toHaveAccessibleName('Subir al inicio de la página');
+    expect(await page.locator('.top.d-top').evaluate((bar) => bar.getBoundingClientRect().top)).toBe(0);
+    await up.click();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await expect(up).toBeHidden();
+    // En el campus no aparece (tiene su propia navegación).
+    await page.goto('/login.html');
+    await demoLogin(page);
+    await page.evaluate(() => scrollTo(0, 2000));
+    await expect(page.locator('.back-to-top')).toHaveCount(0);
+});
+
+test('beca: con la cuenta de demostración el formulario se abre y explica que en la demostración no se usan becas', async ({ page }) => {
+    await page.goto('/login.html');
+    await demoLogin(page);
+    await page.goto('/curso.html?curso=campo#beca');
+    await expect(page.locator('#scholarship-form')).toBeVisible();
+    await page.locator('#scholarship-form button').click();
+    await expect(page.locator('#buy-message')).toHaveText('Escribe el código de beca que te dio tu colegio.');
+    await page.fill('#scholarship-code', 'BECA-PRUEBA');
+    await page.locator('#scholarship-form button').click();
+    await expect(page.locator('#buy-message')).toContainText('En la demostración no se pueden usar becas');
+});
+
+test('certificados: folio de ejemplo, LinkedIn solo con cuentas reales y verificación pública', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/login.html');
+    await demoLogin(page);
+    await expect(page).toHaveURL(/campus/);
+    await page.evaluate(() => localStorage.setItem('solara-demo-progress', JSON.stringify(['campo:0', 'campo:1'])));
+    await page.goto('/campus.html#certificados');
+    const card = page.locator('.campus-cert').first();
+    await expect(card.locator('.cert-folio')).toHaveText('SFS-DEMO-CAMP');
+    await expect(card.locator('.btn-linkedin')).toHaveAttribute('aria-disabled', 'true');
+    await expect(card.locator('[data-copy-verify]')).toHaveAttribute('data-copy-verify', /certificado\.html\?folio=SFS-DEMO-CAMP$/);
+    await card.locator('[data-certificate]').click();
+    await expect(page.locator('.certificate-folio')).toContainText('SFS-DEMO-CAMP');
+    await page.keyboard.press('Escape');
+    // Verificador: un folio mal escrito se explica; uno bueno abre la página pública.
+    await page.fill('#verify-code', 'abc');
+    await page.locator('#verify-form button').click();
+    await expect(page.locator('#verify-msg')).toContainText('por ejemplo SFS-7K3Q-X9M2');
+    await page.fill('#verify-code', 'sfs demo camp');
+    await page.locator('#verify-form button').click();
+    await expect(page).toHaveURL(/certificado\.html\?folio=SFS-DEMO-CAMP/);
+    await expect(page.locator('.verify-result h2')).toHaveText('Certificado de demostración');
+    await expect(page.locator('.verify-facts')).toContainText('Fundamentos');
+    await page.fill('#verify-code', 'SFS-2222-2222');
+    await page.locator('#verify-form button').click();
+    await expect(page.locator('.verify-result h2')).toHaveText('No encontramos ese folio');
+    expect(errors).toEqual([]);
+});
+
+test('Mi progreso: «Descargar imagen» crea un PNG de 1080 × 1350 con la tarjeta de progreso', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/login.html');
+    await demoLogin(page);
+    await expect(page).toHaveURL(/campus/);
+    await page.goto('/campus.html#progreso');
+    await expect(page.locator('[data-progress-image="share"]')).toHaveText(/Compartir mi progreso/);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('[data-progress-image="download"]').click()]);
+    expect(download.suggestedFilename()).toMatch(/^solara-progreso-\d{4}-\d{2}-\d{2}\.png$/);
+    const bytes = readFileSync(await download.path());
+    expect(bytes.subarray(1, 4).toString()).toBe('PNG');
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1080, 1350]);
+    await expect(page.locator('.campus-toast, [role="status"]').filter({ hasText: 'Imagen descargada' }).first()).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+test('favoritos: sin sesión piden iniciar sesión; con sesión se guardan y aparecen en «Mis favoritos» del campus', async ({ page }) => {
+    const errors = trackErrors(page);
+    // Sin sesión: el corazón no guarda nada y ofrece iniciar sesión volviendo a la misma página.
+    await page.goto('/catalogo.html');
+    const first = page.locator('#catalog-results [data-favorite]').first();
+    await first.click();
+    await expect(first).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#fav-login')).toBeVisible();
+    await expect(page.locator('#fav-login a')).toHaveAttribute('href', /login\.html\?volver=.*catalogo/);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#fav-login')).toHaveCount(0);
+    // Con la cuenta de demostración.
+    await page.goto('/login.html');
+    await demoLogin(page);
+    await expect(page).toHaveURL(/campus/);
+    await page.goto('/index.html');
+    const heart = page.locator('#course-list [data-favorite]').first();
+    const id = await heart.getAttribute('data-favorite');
+    await heart.click();
+    await expect(heart).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#fav-status')).toHaveText(/favorit/);
+    await page.goto('/catalogo.html?favoritos=1');
+    await expect(page.locator('#catalog-results .course-row')).toHaveCount(1);
+    await expect(page.locator(`#catalog-results [data-favorite="${id}"]`)).toHaveAttribute('aria-pressed', 'true');
+    // Un artículo del blog también.
+    await page.goto('/blog.html');
+    const postHeart = page.locator('#blog-posts [data-favorite]').first();
+    await postHeart.click();
+    await expect(postHeart).toHaveAttribute('aria-pressed', 'true');
+    await page.goto('/campus.html#favoritos');
+    await expect(page.locator('#view-title')).toHaveText(/favorit/i);
+    await expect(page.locator('section[aria-labelledby="fav-courses-title"] .fav-card')).toHaveCount(1);
+    await expect(page.locator('section[aria-labelledby="fav-posts-title"] .fav-card')).toHaveCount(1);
+    // Quitarlo desde el campus lo saca de la lista.
+    await page.locator(`.fav-card [data-favorite="${id}"]`).click();
+    await expect(page.locator(`.fav-card [data-favorite="${id}"]`)).toHaveCount(0);
+    // Al cambiar de página rápido, el navegador cancela archivos a medio cargar (ERR_ABORTED): no es un error.
+    expect(errors.filter((error) => !error.includes('ERR_ABORTED'))).toEqual([]);
+});
+
+test('carga: los bloques muestran un esqueleto mientras llega el contenido y luego lo reemplazan', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.route('**/js/app.js', async (route) => { await new Promise((resolve) => setTimeout(resolve, 1500)); await route.continue(); });
+    await page.goto('/index.html', { waitUntil: 'commit' });
+    await expect(page.locator('#course-list .sk-card')).toHaveCount(3);
+    await expect(page.locator('#course-list .home-course').first()).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#course-list .sk-card')).toHaveCount(0);
+    expect(errors).toEqual([]);
+});
+
+test('modo de color: los colores se funden (sin bloquear la página) y el modo queda guardado', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/index.html');
+    const fading = await page.evaluate(async () => {
+        const { setTheme } = await import('./js/theme.js');
+        setTheme('light');
+        return document.documentElement.classList.contains('theme-fading');
+    });
+    expect(fading).toBe(true);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.locator('html')).not.toHaveClass(/theme-fading/);
+    expect(await page.evaluate(() => localStorage.getItem('solara-theme'))).toBe('light');
+    expect(errors).toEqual([]);
+});
+
+test('contraseña nueva: la seguridad estimada y los requisitos siguen las reglas del servidor', async ({ page }) => {
+    await page.goto('/login.html');
+    const results = await page.evaluate(async () => {
+        const { checkPassword } = await import('./js/password-meter.js');
+        return ['', 'abc', 'monteverde', 'monteverde7', 'Monteverde#2026', '1234567890a'].map((value) => { const { ok, score, rules } = checkPassword(value); return [ok, score, rules.symbol]; });
+    });
+    expect(results).toEqual([[false, 0, false], [false, 1, false], [false, 1, false], [true, 2, false], [true, 4, true], [true, 1, false]]);
+});
+
+test('organizaciones: «Enviar un correo institucional» abre un correo con la plantilla en el idioma de la página', async ({ page }) => {
+    await page.goto('/organizaciones.html');
+    await page.evaluate(() => localStorage.setItem('solara-lang', 'es'));
+    await page.reload();
+    const link = page.locator('[data-org-mail]').first();
+    await expect(link).toHaveText('Enviar un correo institucional');
+    const href = await link.getAttribute('href');
+    expect(href).toMatch(/^mailto:support@solarafieldschool\.com\?subject=/);
+    expect(decodeURIComponent(href)).toContain('Cuántas personas:');
+});
+
+test('teléfono: se elige el país con su código y se guarda como +código número', async ({ page }) => {
+    await page.goto('/login.html');
+    const results = await page.evaluate(async () => {
+        const { splitPhone, joinPhone, phoneCodes } = await import('./js/account-fields.js');
+        return {
+            split: [splitPhone('+506 6000 0000', 'CR'), splitPhone('+1 555 123 4567', 'CA'), splitPhone('+52 55 1234 5678'), splitPhone('8888 8888')],
+            join: [joinPhone('MX', '055 1234 5678'), joinPhone('US', '+44 20 7946 0000'), joinPhone('CR', '  ')],
+            hasResidenceCountries: ['CR', 'MX', 'PA', 'US', 'ES'].every((iso) => phoneCodes.some(([code]) => code === iso)),
+            firstPhone: phoneCodes[0][0],
+            firstCountry: (await import('./js/account-fields.js')).countries[0][0],
+            plusOne: splitPhone('+1 212 555 0100').iso
+        };
+    });
+    expect(results.split).toEqual([{ iso: 'CR', number: '6000 0000' }, { iso: 'CA', number: '555 123 4567' }, { iso: 'MX', number: '55 1234 5678' }, { iso: null, number: '8888 8888' }]);
+    expect(results.join).toEqual(['+52 55 1234 5678', '+44 20 7946 0000', '']);
+    expect(results.hasResidenceCountries).toBe(true);
+    // Estados Unidos va primero y es lo predeterminado.
+    expect([results.firstPhone, results.firstCountry, results.plusOne]).toEqual(['US', 'US', 'US']);
+    await page.goto('/pago.html');
+    await expect(page.locator('#buyer-country')).toHaveValue('US');
+});
+
+test('pestaña deslizante: el fondo de la opción elegida se mueve a la nueva', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/index.html');
+    const filter = page.locator('#level-filter');
+    await expect(filter.locator('.seg-thumb')).toHaveCount(1);
+    const target = filter.locator('[data-level]').nth(2);
+    await target.click();
+    await expect(target).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(async () => {
+        const [thumb, button] = await Promise.all([filter.locator('.seg-thumb').boundingBox(), target.boundingBox()]);
+        return Math.round(Math.abs(thumb.x - button.x) + Math.abs(thumb.width - button.width));
+    }).toBeLessThan(2);
+    expect(errors).toEqual([]);
+});
+
+test('portada: el público principal (estudiantes y recién graduados) va primero y destacado', async ({ page }) => {
+    await page.goto('/index.html');
+    const cards = page.locator('#para-quien .home-audience-card');
+    await expect(cards).toHaveCount(3);
+    await expect(cards.first()).toHaveClass(/is-main/);
+    await expect(cards.first().locator('.home-audience-tag')).toBeVisible();
+    await expect(cards.first().locator('h3')).toHaveText(/Students and recent graduates|Estudiantes y recién graduados/);
+    const [main, other] = await Promise.all([cards.first().boundingBox(), cards.nth(1).boundingBox()]);
+    expect(main.width * main.height).toBeGreaterThan(other.width * other.height * 1.5);
+});
+
+test('cursos que no han salido: botón «Notify me» con casilla, que abre el aviso', async ({ page }) => {
+    await page.goto('/catalogo.html');
+    const button = page.locator('.course-row.is-soon [data-notify]').first();
+    await expect(button).toHaveClass(/notify-btn/);
+    await expect(button.locator('.notify-box svg')).toHaveCount(1);
+    await expect(button.locator('.notify-text')).toHaveText(/Notify me|Avísame/);
+    await button.click();
+    await expect(page.locator('#notify-dialog')).toBeVisible();
+});
+
+test('configuración: tocar rápido dos veces un modo de color no cierra el panel', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/catalogo.html');
+    await page.locator('#settings-toggle').click();
+    // Clic directo con el mouse (sin esperar a que termine la animación), como una persona que toca rápido.
+    const tap = async (value) => {
+        const box = await page.locator(`[data-group="theme"] [data-value="${value}"]`).boundingBox();
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await page.waitForTimeout(60);
+    };
+    for (const value of ['black', 'black', 'brown', 'brown', 'light']) await tap(value);
+    await page.waitForTimeout(700);
+    await expect(page.locator('#settings-panel')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.locator('[data-group="theme"] [data-value="light"]')).toHaveAttribute('aria-pressed', 'true');
+    expect(errors).toEqual([]);
+});
+
+test('demostración: «Crear cuenta» se puede ver y llenar, pero no crea ninguna cuenta', async ({ page }) => {
+    const errors = trackErrors(page);
+    const apiCalls = [];
+    page.on('request', (request) => { if (request.url().includes('/api/')) apiCalls.push(request.url()); });
+    await page.goto('/login.html');
+    await page.locator('#login-form').waitFor();
+    await page.locator('[data-mode="signup"]').click();
+    await expect(page.locator('.auth-demo-note')).toBeVisible();
+    await expect(page.locator('#signup-country')).toHaveValue('US');
+    await expect(page.locator('#signup-phone-code')).toHaveValue('US');
+    await page.fill('#signup-first', 'Ana');
+    await page.fill('#signup-last', 'Prueba');
+    await page.fill('#login-email', 'ana@example.com');
+    await page.fill('#login-password', 'Monteverde#2026');
+    await expect(page.locator('#password-meter')).toHaveAttribute('data-score', '4');
+    // Las mismas revisiones que en el sitio real.
+    await page.locator('#login-form button[type=submit]').click();
+    await expect(page.locator('#login-message')).toHaveClass(/is-error/);
+    await page.check('#signup-adult');
+    await page.check('#signup-terms');
+    await page.locator('#login-form button[type=submit]').click();
+    await expect(page.locator('#login-message')).toContainText(/demo|demostración/i);
+    await expect(page).toHaveURL(/login/);
+    expect(await page.evaluate(() => localStorage.getItem('solara-demo-session'))).toBeNull();
+    expect(apiCalls).toEqual([]);
     expect(errors).toEqual([]);
 });

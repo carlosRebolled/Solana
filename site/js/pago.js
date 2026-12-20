@@ -113,7 +113,8 @@ function prefillBuyer() {
     if (!backend || !account.user) return;
     if (!$('buyer-name').value) $('buyer-name').value = account.user.name ?? '';
     if (!$('buyer-email').value) $('buyer-email').value = account.user.email ?? '';
-    if (!$('buyer-country').value && account.user.country) $('buyer-country').value = account.user.country;
+    // Estados Unidos viene elegido por defecto; con cuenta, se usa su país si está en la lista.
+    if (account.user.country && [...$('buyer-country').options].some((option) => option.value === account.user.country)) $('buyer-country').value = account.user.country;
 }
 prefillBuyer();
 

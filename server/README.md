@@ -111,6 +111,94 @@ Las vistas no dependen del navegador, así que se prueban con `npm.cmd run test:
 
 Early Bird tiene una sola fecha, la de lanzamiento. El precio anticipado vale hasta ese día, incluido; al día siguiente vuelve el regular. Las fechas son días de Costa Rica. En la base se guarda como `coming_soon` con `early_price_cents` y `launch_date` (migración 0004). La regla está en `src/lib/courseSale.js` y su copia para el navegador en `site/js/course-sale.js`. Las promociones se hacen con cupones.
 
+### Datos de la cuenta
+
+Siguen las políticas 1.0 (Condiciones §3 y Privacidad §3). La migración 0009 agrega las columnas a `users`.
+
+- **Obligatorios al registrarse:** nombre, apellidos, correo, contraseña y país de residencia (código de 2 letras; `OT` es «otro país»).
+- **Opcionales:** teléfono o WhatsApp, profesión u ocupación y último nivel educativo (`EDUCATION_LEVELS` en `src/models/User.js`, con la misma lista en `site/js/account-fields.js`).
+- **Lo que la persona aceptó:** la versión de las condiciones y la fecha (`terms_version`, `terms_accepted_at`), cuándo confirmó ser mayor de 18 años y si quiere recibir novedades y promociones, con la fecha del último cambio. Las novedades son una casilla aparte, sin marcar.
+- `full_name` se arma con nombre y apellidos; lo usan los certificados, los pedidos y los correos.
+- La versión vigente está en `src/config/legal.js` y debe coincidir con `VERSION` en `site/js/legal.js`. Una prueba lo revisa. Al publicar una versión nueva de las condiciones, cambia las dos.
+
+En el panel, la ficha de cada persona muestra y corrige todos estos datos. También marca o quita las novedades si la persona lo pide, y muestra en modo de solo lectura lo que aceptó al registrarse. Las cuentas creadas antes de la 0009 tienen el nombre separado en la primera palabra y el resto, y aparecen «sin registro» de lo aceptado.
+
+### Inicio rápido (Google, Microsoft y Apple) y «Completa tus datos»
+
+Entrar sin contraseña con OpenID Connect (`src/lib/oauth.js`, `src/services/QuickSignInService.js`, `src/controllers/QuickSignInController.js`; migración 0010).
+
+- **Flujo.**
+  1. `GET /api/auth/oauth/<servicio>?volver=…` guarda un «state» de un solo uso (10 minutos) en `oauth_states` y en una cookie temporal (`solara_oauth`), y lleva al servicio.
+  2. El servicio vuelve a `/api/auth/oauth/<servicio>/callback`. Apple lo hace con un formulario (POST) desde su sitio; por eso esa ruta está en `CROSS_ORIGIN_ALLOWED`.
+  3. El servidor cambia el código por el id_token directamente con el servicio. Revisa emisor, destinatario, vencimiento, nonce y la cookie, y abre la sesión.
+- **Cuentas.**
+  - La primera vez se crea la cuenta sin contraseña (`disabled$…`). Se puede elegir una después con «¿Olvidaste tu contraseña?».
+  - Si ya hay una cuenta con ese correo, se une solo si el servicio verificó el correo.
+  - Cada servicio queda en `user_identities`, y la ficha del panel muestra «Cómo entra».
+- **Completa tus datos.**
+  - Si a una persona estudiante le falta nombre, país, la confirmación de mayoría de edad o aceptar las condiciones vigentes (`missingDetails` en `AccountService`), `/api/me` lo dice en `user.missing`.
+  - En ese caso el sitio la lleva a `login.html#completar` antes del campus, la clase o el pago, y guarda con `PUT /api/me/details`.
+  - El equipo no pasa por este paso.
+- **Activar un servicio.** Un servicio aparece activo en el sitio (`quickSignIn` en `/api/site-data`) solo cuando tiene todas sus claves; si no, sale como «Próximamente». La dirección de regreso que se registra en cada servicio es `https://solarafieldschool.com/api/auth/oauth/<servicio>/callback`.
+  - **Google** (Google Cloud Console → Credenciales → ID de cliente de OAuth, «Aplicación web»):
+    - `wrangler secret put GOOGLE_CLIENT_ID`
+    - `wrangler secret put GOOGLE_CLIENT_SECRET`
+  - **Microsoft** (Microsoft Entra → Registros de aplicaciones; cuentas de cualquier organización y cuentas personales; plataforma «Web»):
+    - `MICROSOFT_CLIENT_ID`
+    - `MICROSOFT_CLIENT_SECRET`
+  - **Apple** (necesita la cuenta pagada de Apple Developer; un «Services ID» con «Sign in with Apple», el dominio verificado y una llave .p8):
+    - `APPLE_CLIENT_ID` (el Services ID)
+    - `APPLE_TEAM_ID`
+    - `APPLE_KEY_ID`
+    - `APPLE_PRIVATE_KEY` (el contenido del .p8)
+    - Apple no acepta `localhost`; se prueba en el dominio.
+  - En tu computadora, Google y Microsoft se prueban poniendo las claves en `server/.dev.vars` y registrando `http://localhost:8787/api/auth/oauth/<servicio>/callback`.
+
+### Certificados con folio y LinkedIn
+
+Migración 0011, `src/models/Certificate.js` y `src/services/CertificateService.js`.
+
+- **Emisión.** Al guardar el progreso del campus, el servidor emite un certificado por cada curso con acceso y todas sus clases completadas.
+  - Guarda el nombre de la cuenta y el título del curso tal como estaban ese día.
+  - El folio tiene la forma `SFS-XXXX-XXXX`, al azar y sin caracteres que se confunden.
+  - También se emiten al cargar `GET /api/me/certificates`, por ejemplo para cursos terminados antes de que hubiera folios.
+- **Verificación pública.**
+  - `GET /api/certificates/:folio` y la página `certificado.html?folio=…` muestran solo lo impreso: nombre, curso, clases, fecha y si es válido.
+  - Esa página es el «enlace de la credencial» que se manda a LinkedIn.
+  - Si la cuenta se borra, el certificado también.
+- **Panel.** En **Personas → ficha → Certificados** se anula un certificado o se vuelve a validar (`PUT /api/admin/certificates/:folio`). La verificación lo muestra como «anulado».
+- **LinkedIn.** El campus abre `linkedin.com/profile/add` con:
+  - el curso, «Solara Field School» como institución, el mes y el año de emisión;
+  - el folio y el enlace de verificación.
+
+  LinkedIn no admite una descripción por este medio. Para que salga el logo de Solara hace falta el número de su página de empresa en LinkedIn (`organizationId`), que todavía no está.
+- **Demostración.** Folio de ejemplo `SFS-DEMO-…` sin validez, y «Agregar a LinkedIn» queda apagado.
+
+### Cursos favoritos
+
+El corazón de las tarjetas de curso y de los artículos del blog guarda la lista en `solara-demo-favorites` (el id del curso, o `post:<id>` para un artículo). Es una clave más del estado del campus (`STATE_KEYS`) y se copia a la cuenta como el resto.
+
+- Solo funciona con sesión iniciada; sin sesión, el corazón ofrece iniciar sesión.
+- En el campus, **Mis favoritos** (`#favoritos`) muestra los cursos y artículos marcados.
+- En el catálogo, el filtro «Solo mis favoritos» (`?favoritos=1`).
+
+### Convenios y becas con colegios
+
+Migración 0011, `src/models/Agreement.js`, `src/services/AgreementService.js` y `src/controllers/admin/AgreementController.js`.
+
+- **En el panel**, en **Convenios y becas** (solo administración), se crea un convenio con:
+  - la institución, un contacto y el número de becas;
+  - los cursos que cubre (ninguno marcado es cualquiera a la venta);
+  - la fecha de vencimiento y un código, que se escribe o se genera al azar (`BECA-XXXXXX`).
+- **Uso de la beca.**
+  - El colegio da el código a sus estudiantes.
+  - Cada estudiante, con su cuenta, lo escribe en la página del curso («Tengo un código de beca»), con `POST /api/me/scholarship`.
+  - Recibe ese curso gratis: el acceso queda como «Beca».
+  - Una beca por persona en cada convenio, hasta llenar los cupos. El cupo y el acceso se guardan en un solo lote, para no pasarse del número de becas.
+- **Códigos y seguridad.** Un código inexistente, apagado o vencido da siempre el mismo mensaje. Los intentos fallidos cuentan como los del inicio de sesión, para que no se puedan probar códigos al azar.
+- **Quién usó cada beca.** Se ve en «Becas usadas» del convenio y en la ficha de la persona.
+- **Borrar.** Un convenio con becas usadas no se borra: se desactiva, y quienes ya la usaron conservan su curso.
+
 ### Créditos y referidos
 
 Los créditos son descuentos en cursos de Solara. No se pueden pasar a otra persona ni cambiar por dinero. Cada movimiento queda en `credit_ledger` (migración 0008), y la misma tarea nunca se premia dos veces: la tabla no admite repetir el mismo motivo y la misma referencia.
