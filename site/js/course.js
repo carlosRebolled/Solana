@@ -2,7 +2,7 @@
 // este módulo añade el hero, el temario por clases, la vista previa, el equipo y las opiniones.
 import { courses, findCourse, findPath, pathsForCourse, schools, waves, isForSale, saleState } from './data.js';
 import { $, t, tr, esc, params, courseText, lessonVideo, videoDuration, formatDuration, icons, onLanguage, setTitle, readProgress, link, price, levelText, courseCardUI, getSession, loginToEnrollNotice } from './ui.js';
-import { isLessonUnlocked } from './entitlements.js';
+import { isLessonUnlocked, hasAccess, continueCourse } from './entitlements.js';
 import { launchText } from './course-sale.js';
 import { openNotify } from './notify.js';
 import { backend, api } from './backend.js';
@@ -148,9 +148,24 @@ function offer() {
     };
 }
 
+const owned = () => state() !== 'soon' && hasAccess(course.id);
+
+// Ya es tuyo: no se ofrece comprarlo otra vez; el botón lleva a la clase con la que sigues.
+function ownedOffer() {
+    const next = continueCourse(course);
+    const note = state() === 'presale'
+        ? tr(`Ya está en tu campus. Las clases abren el ${launch()}.`, `It is already in your campus. Lessons open on ${launch()}.`)
+        : next.done ? tr(`Ya está en tu campus · llevas ${next.done} de ${next.total} clases.`, `It is already in your campus · ${next.done} of ${next.total} lessons done.`)
+        : tr('Ya está en tu campus · todas sus clases están abiertas.', 'It is already in your campus · all its lessons are open.');
+    return { price: next.status, note: esc(note), button: next.label, sticky: next.status, stickyButton: next.short };
+}
+
 function renderBuyCard() {
     const { title } = courseText(course);
-    const current = offer();
+    const current = owned() ? ownedOffer() : offer();
+    $('buy-card').dataset.owned = String(owned());
+    $('scholarship-toggle').hidden = owned();
+    if (owned()) $('scholarship-form').hidden = true;
     $('buy-card').dataset.forSale = String(forSale());
     $('buy-card').dataset.state = state();
     $('buy-price').textContent = current.price;
@@ -231,6 +246,10 @@ const scholarshipLogin = () => `./login.html?volver=${encodeURIComponent(`./curs
 
 function buyNow() {
     const message = $('buy-message');
+    if (owned()) {
+        location.href = continueCourse(course).href;
+        return;
+    }
     if (!forSale()) {
         message.textContent = '';
         openNotify(course, language());

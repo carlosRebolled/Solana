@@ -2,6 +2,7 @@
 import { findCourse, teachers, pathsForCourse, saleState } from './data.js';
 import { t, tr, esc, courseText, levelText, teacherName, link, saleLabel, salePrice, notifyButton } from './ui.js';
 import { favoriteButton } from './favorites.js';
+import { hasAccess, continueCourse } from './entitlements.js';
 
 export function pathCard(path) {
     const list = path.courses.map(findCourse);
@@ -58,14 +59,18 @@ export function courseRow(course, { pathId } = {}) {
     }
     const href = `${link('course', course.id)}${pathId ? `?ruta=${pathId}` : ''}`;
     const lessons = course.lessons.length;
-    return `<article class="course-row">
+    // Ya es tuyo: en vez del precio, «Ya lo tienes» y un enlace para seguir con la clase.
+    const mine = hasAccess(course.id) ? continueCourse(course) : null;
+    return `<article class="course-row${mine ? ' is-owned' : ''}">
         <a class="course-row-media" href="${href}" tabindex="-1" aria-hidden="true"><img src="./media/${course.image}.jpg" alt="" width="176" height="110" loading="lazy"></a>
         ${favoriteButton(course.id, title, 'is-row')}
         <div class="course-row-body">
             ${top}
             <h3><a href="${href}">${esc(title)}</a></h3>
-            <p class="course-meta"><span>${levelText(course.level)}</span><span aria-hidden="true">·</span><span>${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}</span><span aria-hidden="true">·</span><span class="course-row-price">${salePrice(course)}</span></p>
-            <div class="course-row-foot">${routes ? `<span class="row-paths">${esc(routes)}</span>` : '<span></span>'}<a class="course-row-more" href="${href}" aria-label="${tr('Ver curso', 'View course')}: ${esc(title)}">${tr('Ver curso', 'View course')} <span aria-hidden="true">→</span></a></div>
+            <p class="course-meta"><span>${levelText(course.level)}</span><span aria-hidden="true">·</span><span>${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}</span><span aria-hidden="true">·</span><span class="course-row-price${mine ? ' is-owned' : ''}">${mine ? mine.status : salePrice(course)}</span></p>
+            <div class="course-row-foot">${routes ? `<span class="row-paths">${esc(routes)}</span>` : '<span></span>'}${mine
+                ? `<a class="course-row-more is-continue" href="${mine.href}" aria-label="${esc(mine.label)}: ${esc(title)}">${esc(mine.label)} <span aria-hidden="true">→</span></a>`
+                : `<a class="course-row-more" href="${href}" aria-label="${tr('Ver curso', 'View course')}: ${esc(title)}">${tr('Ver curso', 'View course')} <span aria-hidden="true">→</span></a>`}</div>
         </div>
     </article>`;
 }

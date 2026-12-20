@@ -1,10 +1,11 @@
 // Blog: portada, índice con buscador y página de cada artículo. Con servidor, los artículos son los
 // publicados desde el panel (/api/posts); sin servidor (demostración), los de ejemplo de posts.js.
 // Todo texto se escapa: los artículos los escriben personas desde el panel.
-import { pageHref, backend, findCourse, englishCourses } from './data.js';
+import { pageHref, backend, findCourse, englishCourses, saleState } from './data.js';
 import { esc, salePrice, pagerButtons, reducedMotion } from './ui.js';
 import { topics, staticPosts, parseBody, blockText } from './posts.js';
 import { favoriteButton, postKey } from './favorites.js';
+import { hasAccess, continueCourse } from './entitlements.js';
 
 // Formato común: { id, topic, image, course, date, es: [título, resumen, secciones], en: [...] }, donde
 // cada sección es [subtítulo, bloques[]] (ver parseBody en posts.js).
@@ -190,7 +191,9 @@ export function renderEditorial(locale) {
                     ${course ? `<div class="article-course" role="complementary" aria-label="${tr('Curso relacionado', 'Related course')}">
                         <p class="article-course-top"><span class="article-course-chip">${tr('Curso relacionado', 'Related course')}</span><span>${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}</span></p>
                         <h2>${esc(courseTitle(course))}</h2><p class="article-course-text">${esc(courseDescription(course))}</p>
-                        <p class="article-course-foot"><span class="article-course-price">${salePrice(course)}</span><a class="article-course-link" href="${pageHref('course', post.course, language)}">${tr('Ver curso', 'View course')} <span aria-hidden="true">→</span></a></p>
+                        ${hasAccess(course.id) && saleState(course) !== 'soon'
+                            ? `<p class="article-course-foot"><span class="article-course-price is-owned">${continueCourse(course).status}</span><a class="article-course-link" href="${continueCourse(course).href}">${esc(continueCourse(course).label)} <span aria-hidden="true">→</span></a></p>`
+                            : `<p class="article-course-foot"><span class="article-course-price">${salePrice(course)}</span><a class="article-course-link" href="${pageHref('course', post.course, language)}">${tr('Ver curso', 'View course')} <span aria-hidden="true">→</span></a></p>`}
                     </div>` : ''}
                 </aside>` : ''}
             </div>

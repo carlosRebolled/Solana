@@ -966,9 +966,11 @@ test('campus: catálogo y pagos dentro del campus, sin enlaces que regresen al s
     await page.goto('/login.html');
     await demoLogin(page);
     await expect(page).toHaveURL(/campus.html/);
-    // El menú lateral está organizado por secciones y ningún enlace sale del campus.
+    // El menú lateral está organizado por secciones y ningún enlace sale del campus, salvo el botón
+    // «Volver a la página principal», que es explícito (la sesión sigue abierta).
     await expect(page.locator('.campus-nav-label')).toHaveText(['Aprendizaje', 'Recursos', 'Cuenta']);
-    const external = await page.$$eval('#campus-side a, #campus-main a', (links) => links.map((link) => link.getAttribute('href')).filter((href) => href && !href.startsWith('#') && !href.startsWith('./clase.html')));
+    await expect(page.locator('#campus-site-link')).toHaveText('Volver a la página principal');
+    const external = await page.$$eval('#campus-side a:not(#campus-site-link), #campus-main a', (links) => links.map((link) => link.getAttribute('href')).filter((href) => href && !href.startsWith('#') && !href.startsWith('./clase.html')));
     expect(external).toEqual([]);
     await expect(page.locator('#campus-crumbs')).toContainText('Inicio');
     // Catálogo académico con filtros.
@@ -1846,7 +1848,7 @@ test('barra superior fija arriba del todo y botón para subir al inicio', async 
 test('beca: con la cuenta de demostración el formulario se abre y explica que en la demostración no se usan becas', async ({ page }) => {
     await page.goto('/login.html');
     await demoLogin(page);
-    await page.goto('/curso.html?curso=campo#beca');
+    await page.goto('/curso.html?curso=biodiversidad#beca');
     await expect(page.locator('#scholarship-form')).toBeVisible();
     await page.locator('#scholarship-form button').click();
     await expect(page.locator('#buy-message')).toHaveText('Escribe el código de beca que te dio tu colegio.');
@@ -2087,4 +2089,50 @@ test('demostración: «Crear cuenta» se puede ver y llenar, pero no crea ningun
     expect(await page.evaluate(() => localStorage.getItem('solara-demo-session'))).toBeNull();
     expect(apiCalls).toEqual([]);
     expect(errors).toEqual([]);
+});
+
+test('campus: se puede volver a la página principal sin cerrar sesión, y «Mi campus» regresa', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/login.html');
+    await demoLogin(page);
+    await expect(page).toHaveURL(/campus/);
+    // En la barra lateral y en la ruta de arriba.
+    await expect(page.locator('#campus-crumbs a.campus-crumb-home')).toHaveAttribute('href', './index.html');
+    await page.locator('#campus-site-link').click();
+    await expect(page).toHaveURL(/\/(index\.html)?$/);
+    // La sesión sigue: el botón de la barra lleva de vuelta al campus.
+    const back = page.locator('header a[href="./campus.html"]').first();
+    await expect(back).toBeVisible();
+    await back.click();
+    await expect(page).toHaveURL(/campus\.html/);
+    await expect(page.locator('#campus-site-link')).toBeVisible();
+    expect(errors.filter((error) => !error.includes('ERR_ABORTED'))).toEqual([]);
+});
+
+test('cursos que ya son tuyos: «Ya lo tienes» y un botón para seguir con la clase, sin volver a comprarlos', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/login.html');
+    await demoLogin(page);
+    await expect(page).toHaveURL(/campus/);
+    // La cuenta de demostración tiene «campo»; ya terminó la clase 1.
+    await page.evaluate(() => localStorage.setItem('solara-demo-progress', JSON.stringify(['campo:0'])));
+    await page.goto('/cursos/campo.html');
+    await expect(page.locator('#buy-price')).toHaveText('✓ Ya lo tienes');
+    await expect(page.locator('#buy-now')).toHaveText('Continuar la clase 2');
+    await expect(page.locator('#scholarship-toggle')).toBeHidden();
+    await expect(page.locator('#add-course')).toBeHidden();
+    await page.locator('#buy-now').click();
+    await expect(page).toHaveURL(/campus\.html#curso\/campo\/2$/);
+    // Un curso que no es tuyo se sigue ofreciendo.
+    await page.goto('/cursos/biodiversidad.html');
+    await expect(page.locator('#buy-now')).toHaveText(/Matricularme/);
+    await expect(page.locator('#scholarship-toggle')).toBeVisible();
+    // Portada y catálogo.
+    await page.goto('/');
+    await expect(page.locator('.home-course-continue')).toHaveCount(1);
+    await expect(page.locator('.home-course-continue')).toHaveAttribute('href', './campus.html#curso/campo/2');
+    await page.goto('/catalogo.html');
+    await expect(page.locator('.course-row.is-owned')).toHaveCount(1);
+    await expect(page.locator('.course-row.is-owned .course-row-more')).toHaveAttribute('href', './campus.html#curso/campo/2');
+    expect(errors.filter((error) => !error.includes('ERR_ABORTED'))).toEqual([]);
 });

@@ -12,6 +12,7 @@ import { setupSearch } from './search.js';
 import { setupBackToTop } from './back-to-top.js';
 import { setupSliderTabs } from './slider-tabs.js';
 import { favoriteButton } from './favorites.js';
+import { hasAccess, continueCourse } from './entitlements.js';
 const findSchoolId = (id) => findSchoolEntry(id)?.id;
 
 export const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es');
@@ -180,13 +181,15 @@ export function courseCardUI(course, { pathId } = {}) {
     </article>`;
     }
     const lessons = course.lessons.length;
-    const href = `${link('course', course.id)}${pathId ? `?ruta=${pathId}` : ''}`;
-    return `<div class="fav-host">${favoriteButton(course.id, title, 'is-row')}<a class="course-card-ui" href="${href}">
+    // Ya es tuyo: la tarjeta lo dice y lleva directo a la clase con la que sigues.
+    const mine = hasAccess(course.id) ? continueCourse(course) : null;
+    const href = mine ? mine.href : `${link('course', course.id)}${pathId ? `?ruta=${pathId}` : ''}`;
+    return `<div class="fav-host">${favoriteButton(course.id, title, 'is-row')}<a class="course-card-ui${mine ? ' is-owned' : ''}" href="${href}">
         <figure><img src="./media/${course.image}.jpg" alt="" loading="lazy" width="560" height="315">
-            <span class="status ${course.sample ? 'is-sample' : ''}" data-state="${saleState(course)}">${saleLabel(course)}</span></figure>
+            <span class="status ${course.sample ? 'is-sample' : ''}${mine ? ' is-owned' : ''}" data-state="${saleState(course)}">${mine ? mine.status : saleLabel(course)}</span></figure>
         <div class="course-card-body">
             <h3>${esc(title)}</h3>
-            <ul class="course-meta"><li>${levelText(course.level)}</li><li>${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}</li><li>${salePrice(course)}</li></ul>
+            <ul class="course-meta"><li>${levelText(course.level)}</li><li>${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}</li><li>${mine ? `<strong class="course-continue">${esc(mine.label)} →</strong>` : salePrice(course)}</li></ul>
             <p class="teacher">${esc(teacherName(course.id))}</p>
         </div>
     </a></div>`;

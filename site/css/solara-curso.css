@@ -268,3 +268,8 @@ html:root body.course-ui .cd-scholarship-row input[aria-invalid="true"] { border
 html:root body.course-ui .cd-scholarship-row .d-btn { flex: none; }
 /* Corazón de favoritos en los cursos relacionados: el texto no pasa por debajo. */
 html:root body.course-ui #relacionados .fav-host .course-card-body { padding-right: 56px; }
+
+/* Curso que ya es tuyo: sin oferta de beca, sin «Agregar al carrito» y sin la nota de pago. */
+html:root body .buy-card[data-owned="true"] .cd-deal,
+.buy-card[data-owned="true"] #add-course,
+.buy-card[data-owned="true"] .buy-trust { display: none; }
