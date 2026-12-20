@@ -4,8 +4,12 @@ import { json } from '../lib/http.js';
 import { currentUser } from '../lib/auth.js';
 import { fromBucket, fromAssets } from '../lib/streaming.js';
 import { lessonAccess } from '../policies/LessonPolicy.js';
+import { LessonFile } from '../models/LessonFile.js';
+import { securityHeaders } from '../lib/http.js';
 
 const IMAGE = /^[a-z0-9]+(?:-[a-z0-9]+)*\.(?:jpg|jpeg|png|webp|svg)$/;
+// Logos subidos desde el panel («Logos»): solo están en R2.
+const LOGO = /^logos\/[a-z0-9]+(?:-[a-z0-9]+)*\.(?:png|jpg|webp)$/;
 const VIDEO = /^([a-z0-9]+(?:-[a-z0-9]+)*)-(\d{1,3})\.mp4$/;
 // Video público de la portada («¿Qué es Solara?»): solo letras y guiones, así nunca es una clase.
 const PUBLIC_VIDEO = /^[a-z]+(?:-[a-z]+)*\.mp4$/;
@@ -42,8 +46,37 @@ export async function serveMedia(request, env, url) {
         const video = name.match(VIDEO);
         return video ? serveVideo(request, env, video[1], Number(video[2])) : error(404, 'not_found', 'No encontrado.');
     }
+    if (LOGO.test(name)) {
+        return (await fromBucket(env, request, name, 'public, max-age=300')) ?? error(404, 'not_found', 'No encontrado.');
+    }
     if (IMAGE.test(name)) {
-        return (await fromBucket(env, request, `images/${name}`, 'public, max-age=86400')) ?? fromAssets(env, request, `/media/${name}`, 'public, max-age=86400');
+        // Primero la versión del panel (portada en images/ o logo en logos/, con cualquier formato), si
+        // no, el archivo del sitio. Caché corta: si se cambia en el panel, el sitio la muestra pronto.
+        const base = name.replace(/\.[a-z]+$/, '');
+        const keys = [`images/${name}`, ...(name.endsWith('.svg') ? [] : [`logos/${base}.png`, `logos/${base}.webp`, `logos/${base}.jpg`])];
+        for (const key of keys) {
+            const found = await fromBucket(env, request, key, 'public, max-age=300');
+            if (found) return found;
+        }
+        return fromAssets(env, request, `/media/${name}`, 'public, max-age=86400');
     }
     return error(404, 'not_found', 'No encontrado.');
+}
+
+// Archivo de una clase (/api/lesson-files/<id>): solo para quien puede ver esa clase, siempre como descarga.
+export async function downloadLessonFile(request, env, { id }) {
+    const file = await LessonFile.find(env.DB, id);
+    if (!file) return error(404, 'not_found', 'Archivo no encontrado.');
+    const user = await currentUser(env, request);
+    const { allowed, reason } = await lessonAccess(env, user, file.course_id, file.position);
+    if (!allowed) return denied(reason);
+    const object = await env.FILES.get(file.key);
+    if (!object) return error(404, 'not_found', 'No se encontró el archivo.');
+    const headers = securityHeaders(new Headers());
+    headers.set('Content-Type', file.content_type);
+    headers.set('Content-Length', String(file.size));
+    headers.set('Content-Disposition', `attachment; filename="${file.name.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(file.name)}`);
+    headers.set('Cache-Control', 'private, no-store');
+    headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
+    return new Response(object.body, { headers });
 }

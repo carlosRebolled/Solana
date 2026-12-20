@@ -3,15 +3,16 @@ import { refresh } from '../core/events.js';
 import { toast, busy, dialog, confirmAction } from '../core/ui.js';
 import { Courses, Schools, Paths, Media } from '../models/catalog.js';
 import { schoolsPage, schoolForm, pathForm } from '../views/schools.js';
+import { bindPickers } from './media.js';
 
 export async function index({ el }) {
-    const [{ schools, paths }, courses, images] = await Promise.all([Schools.all({ refresh: true }), Courses.all(), Media.imageNames()]);
+    const [{ schools, paths }, courses, images, logos] = await Promise.all([Schools.all({ refresh: true }), Courses.all(), Media.imageNames(), Media.logos()]);
     el.innerHTML = schoolsPage({ schools, paths, courses });
 
-    const editSchool = (school) => dialog(schoolForm(school, images), {
+    const editSchool = (school) => bindPickers(dialog(schoolForm(school, images, logos), {
         wide: true,
         onSubmit: async (data) => { await Schools.save(school, data); toast('Escuela guardada.'); refresh(); }
-    });
+    }));
     const editPath = (path) => dialog(pathForm(path, { schools, paths, courses }), {
         wide: true,
         onSubmit: async (data) => { await Paths.save(path, data); toast('Ruta guardada.'); refresh(); }

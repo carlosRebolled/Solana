@@ -1,6 +1,7 @@
 // Vistas del blog: lista de artículos y formulario para escribir uno.
 import { esc, day } from '../core/format.js';
 import { field, select, formFoot, head, empty, slugAttrs } from '../core/html.js';
+import { imagePicker } from './media.js';
 
 export const POST_TOPICS = [['campo', 'Trabajo de campo'], ['biodiversidad', 'Biodiversidad'], ['educacion', 'Educación']];
 const POST_STATUS = { draft: ['Borrador', ''], published: ['Publicado', 'ok'] };
@@ -25,11 +26,11 @@ export function blogPage({ posts, me }) {
 
 const bodyHelp = 'Separa los párrafos con una línea en blanco. Empieza la línea con «## » para un subtítulo, con «- » para una lista, con «1. » para pasos numerados o con «> » para un consejo destacado. Para poner una imagen, usa «Insertar imagen». Con 3 subtítulos o más, el artículo muestra un índice. No se admite HTML: se muestra tal cual.';
 
-export const postForm = (post, { images, courses }) => `<form novalidate><h2>${post ? 'Editar artículo' : 'Nuevo artículo'}</h2><div class="adm-form">
+export const postForm = (post, { images, courses, logos = [] }) => `<form novalidate><h2>${post ? 'Editar artículo' : 'Nuevo artículo'}</h2><div class="adm-form">
     ${post ? '' : field('id', 'Identificador (dirección del artículo)', '', { required: true, attrs: `${slugAttrs} autofocus`, help: 'Minúsculas, números y guiones. Por ejemplo: como-preparar-una-salida. No se puede cambiar después.' })}
     ${select('status', 'Estado', [['draft', 'Borrador (no se ve en el sitio)'], ['published', 'Publicado']], post?.status ?? 'draft')}
     ${select('topic', 'Tema', POST_TOPICS, post?.topic ?? 'educacion')}
-    ${select('image', 'Imagen de portada', images.map((name) => [name, name]), post?.image ?? 'field')}
+    ${imagePicker('image', 'Imagen de portada', images, post?.image ?? 'field', { wide: true, logos })}
     ${select('course_id', 'Curso relacionado', [['', 'Ninguno'], ...courses.map((course) => [course.id, course.title_es])], post?.course_id ?? '')}
     ${field('title_es', 'Título (español)', post?.title_es, { required: true, wide: true, attrs: 'maxlength="160"' })}
     ${field('excerpt_es', 'Resumen (español)', post?.excerpt_es, { type: 'textarea', wide: true, attrs: 'maxlength="400" rows="2"', help: 'Una o dos frases que se ven en la tarjeta del artículo.' })}

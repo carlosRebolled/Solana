@@ -1,7 +1,11 @@
-// Archivos en R2: portadas, videos de clase (subida por partes) y su registro en la tabla media.
+// Archivos en R2: portadas, videos de clase (subida por partes) y su registro en la tabla media;
+// también los archivos de cada clase (tabla lesson_files).
 import { badRequest, conflict, notFound } from '../lib/http.js';
 import { Lesson } from '../models/Lesson.js';
 import { Media } from '../models/Media.js';
+import { School } from '../models/School.js';
+import { LessonFile, MAX_FILES_PER_LESSON } from '../models/LessonFile.js';
+import { newId } from '../lib/crypto.js';
 import { PART_SIZE } from '../requests/uploads.js';
 
 // Borra del bucket y del registro los archivos subidos. Los videos originales del sitio
@@ -15,16 +19,35 @@ export async function deleteObjects(env, keys) {
 
 // La portada se guarda como images/<nombre>.jpg para que el sitio la encuentre en ./media/<nombre>.jpg
 // aunque sea PNG o WebP (el tipo real va en los metadatos).
-export async function storeImage(env, user, { name, type, bytes, filename }) {
+export async function storeImage(env, user, { name, type, bytes, filename, folder = '' }) {
     const key = `images/${name}.jpg`;
     await env.FILES.put(key, bytes, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=86400' } });
-    await Media.saveImage(env.DB, { key, contentType: type, size: bytes.byteLength, originalName: filename, userId: user.id });
-    return { key, name, url: `/media/${name}.jpg`, size: bytes.byteLength };
+    await Media.saveImage(env.DB, { key, contentType: type, size: bytes.byteLength, originalName: filename, userId: user.id, folder });
+    return { key, name, url: `/media/${name}.jpg`, size: bytes.byteLength, folder };
 }
 
-export async function deleteImage(env, key) {
-    if (await Media.imageUsage(env.DB, key.slice(7, -4))) throw conflict('La imagen está en uso por un curso o una escuela.');
+// Logo: logos/<nombre>.<ext>. Si había uno con el mismo nombre y otra extensión, se reemplaza.
+export async function storeLogo(env, user, { name, type, ext, bytes, filename, folder = '' }) {
+    const key = `logos/${name}.${ext}`;
+    await env.FILES.put(key, bytes, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=86400' } });
+    await Media.saveImage(env.DB, { key, contentType: type, size: bytes.byteLength, originalName: filename, userId: user.id, folder });
+    const twins = await Media.logoTwins(env.DB, name, key);
+    for (const old of twins) await School.replaceLogo(env.DB, old.slice(6), key.slice(6));
+    await deleteObjects(env, twins);
+    return { key, name, url: `/media/${key}`, size: bytes.byteLength, folder };
+}
+
+// Las portadas y los logos en uso por un curso o una escuela no se borran.
+export async function deleteMedia(env, key) {
+    if (await Media.imageUsage(env.DB, key.split('/').pop().replace(/\.[^.]+$/, ''))) throw conflict('Este archivo es la portada de un curso o una escuela. Cámbiala antes de borrarlo.');
+    if (key.startsWith('logos/') && await School.logoUsage(env.DB, key.slice(6))) throw conflict('El logo es el ícono de una escuela. Cámbiale el ícono antes de borrarlo.');
+    if (!(await Media.find(env.DB, key))) throw notFound('Archivo no encontrado.');
     await deleteObjects(env, [key]);
+}
+
+export async function moveToFolder(env, { key, folder }) {
+    const result = await Media.setFolder(env.DB, key, folder);
+    if (!result.meta?.changes) throw notFound('Archivo no encontrado.');
 }
 
 export async function startVideo(env, user, { lessonId, contentType, size }) {
@@ -63,4 +86,30 @@ export async function removeVideo(env, lessonId) {
     await Lesson.clearVideo(env.DB, lessonId);
     await deleteObjects(env, [lesson.video_key]);
     return lesson;
+}
+
+// ---------- Archivos de clase ----------
+
+// Guarda un archivo de clase en R2 y su registro. Máximo MAX_FILES_PER_LESSON por clase.
+export async function storeLessonFile(env, lessonId, { name, ext, type, bytes }) {
+    if (!(await Lesson.find(env.DB, lessonId))) throw notFound('Clase no encontrada.');
+    if ((await LessonFile.countForLesson(env.DB, lessonId)) >= MAX_FILES_PER_LESSON) throw conflict(`Cada clase admite hasta ${MAX_FILES_PER_LESSON} archivos. Quita uno antes de subir otro.`);
+    const id = newId();
+    const key = `files/${lessonId}/${id}.${ext}`;
+    await env.FILES.put(key, bytes, { httpMetadata: { contentType: type } });
+    try {
+        await LessonFile.create(env.DB, { id, lesson_id: lessonId, key, name, content_type: type, size: bytes.byteLength });
+    } catch (error) {
+        await env.FILES.delete(key);
+        throw error;
+    }
+    return { id, name, content_type: type, size: bytes.byteLength };
+}
+
+export async function deleteLessonFile(env, lessonId, fileId) {
+    const file = await LessonFile.find(env.DB, fileId);
+    if (!file || file.lesson_id !== lessonId) throw notFound('Archivo no encontrado.');
+    await LessonFile.delete(env.DB, fileId);
+    await env.FILES.delete(file.key);
+    return file;
 }

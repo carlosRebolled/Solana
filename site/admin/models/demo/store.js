@@ -7,7 +7,7 @@ import { staticPosts } from '../../../js/posts.js';
 const DATA_KEY = 'solara-demo-admin-data';
 const SESSION_KEY = 'solara-demo-admin-session';
 // Subir la versión vuelve a crear los datos de ejemplo guardados en el navegador.
-const VERSION = 4;
+const VERSION = 7;
 
 // Cuentas de demostración del panel. No tienen contraseña: se entra con los botones de la página
 // de acceso, y solo existen en la versión de demostración.
@@ -33,11 +33,11 @@ function seed() {
             wave: course.wave ?? null, position: course.sale || course.sample ? index : 100 + (course.number ?? index)
         };
     });
-    const lessons = site.courses.flatMap((course) => course.lessons.map(([title, summary], index) => {
-        const english = site.englishCourses[course.id]?.[2]?.[index] ?? [title, summary];
+    const lessons = site.courses.flatMap((course) => course.lessons.map(([title, summary, guide = ''], index) => {
+        const english = site.englishCourses[course.id]?.[2]?.[index] ?? [title, summary, ''];
         return {
             id: `${course.id}-${index + 1}`, course_id: course.id, position: index + 1,
-            title_es: title, title_en: english[0], summary_es: summary, summary_en: english[1],
+            title_es: title, title_en: english[0], summary_es: summary, summary_en: english[1], guide_es: guide, guide_en: english[2] ?? '', files: [],
             video_key: course.sale || course.sample ? `static:${course.id}-${index + 1}.mp4` : null, duration_s: course.sale || course.sample ? 12 : null, is_preview: 0
         };
     }));
@@ -89,7 +89,7 @@ function seed() {
             { id: 2, course_id: 'biodiversidad', name: 'Luis Vargas', email: 'luis.vargas@ejemplo.test', phone: '', language: 'es', user_id: 'demo-u2', consent_at: daysAgo(6), created_at: daysAgo(6), updated_at: daysAgo(6) },
             { id: 3, course_id: 'sendero', name: 'Emma Clarke', email: 'emma.clarke@example.test', phone: '+1 555 010 2000', language: 'en', user_id: null, consent_at: daysAgo(11), created_at: daysAgo(11), updated_at: daysAgo(11) }
         ],
-        media: [],
+        media: demoMedia(courses, lessons),
         settings: { salesPage: structuredClone(site.salesPage), contactInfo: structuredClone(site.contactInfo), access: structuredClone(site.access), discountContactEmail: '' },
         audit: [],
         nextId: 1
@@ -97,6 +97,24 @@ function seed() {
 }
 
 let cache = null;
+
+// Archivos de ejemplo para «Imágenes y videos» y «Logos»: son los que ya vienen con el sitio, ordenados
+// en carpetas de muestra. Los tamaños son los reales de site/media/.
+const SITE_IMAGES = [['field', 390470, 'Portada del sitio'], ['forest', 402906, 'Portadas de cursos'], ['trail', 442721, 'Portadas de cursos'], ['biodiversity', 323852, 'Portadas de cursos'], ['cartago-grabado', 180711, 'Portada del sitio'], ['pie-paisaje', 117672, 'Pie de página']];
+const SITE_VIDEOS = { 'campo-1': 223245, 'campo-2': 225121, 'biodiversidad-1': 201411, 'biodiversidad-2': 200825, 'sendero-1': 248430, 'sendero-2': 248327 };
+function demoMedia(courses, lessons) {
+    const item = (key, extra) => ({ key, kind: 'image', content_type: 'image/jpeg', original_name: null, uploader: 'Administración de demostración', created_at: daysAgo(10), ...extra });
+    return [
+        ...SITE_IMAGES.map(([name, size, folder], index) => item(`images/${name}.jpg`, { section: 'image', url: `/media/${name}.jpg`, size, folder, created_at: daysAgo(30 - index) })),
+        item('logos/solara-flor.png', { section: 'logo', url: '/media/solara-flor.png', content_type: 'image/png', size: 11013, folder: 'Marca', original_name: 'Del sitio: solara-flor.png', created_at: daysAgo(40) }),
+        ...[['carrera', 9254], ['equipo', 13185], ['juego', 16271]].map(([name, size]) => item(`logos/oportunidad-${name}.png`, { section: 'logo', url: `/media/oportunidad-${name}.png`, content_type: 'image/png', size, folder: 'Íconos de la portada', original_name: `Del sitio: oportunidad-${name}.png`, created_at: daysAgo(40) })),
+        ...[['compass', 'brujula', 10917], ['leaf', 'hoja', 7943], ['mountain', 'montana', 8056], ['sun', 'sol', 8921], ['people', 'personas', 8270], ['tent', 'carpa', 7405]].map(([shape, name, size]) => item(`logos/icono-${name}.png`, { section: 'logo', url: `/media/iconos/${shape}.png`, content_type: 'image/png', size, folder: 'Íconos de escuelas', original_name: `Del sitio: iconos/${shape}.png`, created_at: daysAgo(40) })),
+        ...lessons.filter((lesson) => SITE_VIDEOS[lesson.video_key?.slice(7, -4)]).map((lesson, index) => {
+            const course = courses.find((entry) => entry.id === lesson.course_id);
+            return item(lesson.video_key, { kind: 'video', section: 'video', content_type: 'video/mp4', url: `/media/${lesson.course_id}-${lesson.position}.mp4`, size: SITE_VIDEOS[lesson.video_key.slice(7, -4)], folder: course?.title_es ?? '', course_id: lesson.course_id, course_title: course?.title_es, lesson_title: lesson.title_es, lesson_position: lesson.position, created_at: daysAgo(20 - index) });
+        })
+    ];
+}
 
 export function load() {
     if (cache) return cache;

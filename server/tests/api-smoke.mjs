@@ -11,6 +11,7 @@ const base = process.argv[2] ?? 'http://127.0.0.1:8787';
 const here = dirname(fileURLToPath(import.meta.url));
 const vars = Object.fromEntries(readFileSync(join(here, '..', '.dev.vars'), 'utf8').split(/\r?\n/).filter(Boolean).map((line) => line.split('=')));
 const stamp = Date.now().toString(36);
+const SHAPES = ['compass', 'leaf', 'mountain', 'sun', 'people', 'tent'];
 let passed = 0;
 
 class Client {
@@ -224,6 +225,34 @@ await step('admin: subir un video por partes y verlo protegido', async () => {
     assert.deepEqual([...new Uint8Array(own.data)], [...bytes.slice(10, 20)]);
 });
 
+await step('admin: guía y archivos de la clase; solo los descarga quien puede verla', async () => {
+    const saved = await admin.call('PUT', `/api/admin/lessons/${lessonId}`, { title_es: 'Primera clase', guide_es: 'Paso uno\n\nPaso dos', guide_en: 'Step one' });
+    assert.equal(saved.status, 200, JSON.stringify(saved.data));
+    const pdf = new TextEncoder().encode('%PDF-1.4 hoja de campo');
+    const fake = await admin.call('POST', `/api/admin/lessons/${lessonId}/files?filename=hoja.pdf`, undefined, { raw: new TextEncoder().encode('<html>'), headers: { 'Content-Type': 'application/pdf' } });
+    assert.equal(fake.status, 400, 'el contenido debe coincidir con la extensión');
+    const upload = await admin.call('POST', `/api/admin/lessons/${lessonId}/files?filename=${encodeURIComponent('Hoja de campo.pdf')}`, undefined, { raw: pdf, headers: { 'Content-Type': 'application/pdf' } });
+    assert.equal(upload.status, 201, JSON.stringify(upload.data));
+    const detail = await admin.call('GET', `/api/admin/courses/${courseId}`);
+    const lesson = detail.data.lessons.find((entry) => entry.id === lessonId);
+    assert.equal(lesson.guide_es, 'Paso uno\nPaso dos');
+    assert.deepEqual(lesson.files.map((file) => file.name), ['Hoja de campo.pdf']);
+    const site = await anon.call('GET', '/api/site-data');
+    const course = site.data.courses.find((entry) => entry.id === courseId);
+    assert.equal(course.lessons[1][2], 'Paso uno\nPaso dos');
+    assert.equal(course.files[1][0].id, upload.data.id);
+    // La clase está en la posición 2 (pagada): sin compra no se descarga; el admin sí.
+    const locked = await student.call('GET', `/api/lesson-files/${upload.data.id}`);
+    assert.equal(locked.status, 403);
+    const own = await admin.call('GET', `/api/lesson-files/${upload.data.id}`);
+    assert.equal(own.status, 200);
+    assert.match(own.headers.get('content-disposition'), /^attachment;/);
+    assert.deepEqual([...new Uint8Array(own.data)], [...pdf]);
+    const removed = await admin.call('DELETE', `/api/admin/lessons/${lessonId}/files/${upload.data.id}`);
+    assert.equal(removed.status, 200);
+    assert.equal((await admin.call('GET', `/api/lesson-files/${upload.data.id}`)).status, 404);
+});
+
 await step('admin: subir una imagen (y rechazar algo que no es imagen)', async () => {
     const fake = await admin.call('POST', '/api/admin/uploads/image?name=portada-prueba', undefined, { raw: new TextEncoder().encode('<svg onload=alert(1)>'), headers: { 'Content-Type': 'image/png' } });
     assert.equal(fake.status, 400);
@@ -233,6 +262,43 @@ await step('admin: subir una imagen (y rechazar algo que no es imagen)', async (
     const served = await anon.call('GET', '/media/portada-prueba.jpg');
     assert.equal(served.status, 200);
     assert.equal(served.headers.get('content-type'), 'image/png');
+});
+
+await step('admin: logos y carpetas para ordenar los archivos', async () => {
+    const png = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64'));
+    const logo = await admin.call('POST', '/api/admin/uploads/logo?name=logo-prueba&folder=Marca', undefined, { raw: png, headers: { 'Content-Type': 'image/png' } });
+    assert.equal(logo.status, 201, JSON.stringify(logo.data));
+    assert.equal(logo.data.url, '/media/logos/logo-prueba.png');
+    const served = await anon.call('GET', '/media/logos/logo-prueba.png');
+    assert.equal(served.status, 200);
+    assert.equal(served.headers.get('content-type'), 'image/png');
+    const moved = await admin.call('PUT', '/api/admin/media/folder', { key: 'logos/logo-prueba.png', folder: 'Aliados' });
+    assert.equal(moved.status, 200, JSON.stringify(moved.data));
+    const list = await admin.call('GET', '/api/admin/media');
+    const item = list.data.media.find((entry) => entry.key === 'logos/logo-prueba.png');
+    assert.deepEqual([item.section, item.folder], ['logo', 'Aliados']);
+    assert.ok(list.data.media.some((entry) => entry.section === 'video' && entry.folder === 'Curso de prueba'), 'el video queda en la carpeta de su curso');
+    assert.equal((await student.call('PUT', '/api/admin/media/folder', { key: 'logos/logo-prueba.png', folder: 'X' })).status, 403);
+    const removed = await admin.call('DELETE', '/api/admin/media?key=logos%2Flogo-prueba.png');
+    assert.equal(removed.status, 200);
+    assert.equal((await anon.call('GET', '/media/logos/logo-prueba.png')).status, 404);
+});
+
+await step('admin: las imágenes, logos y videos del sitio aparecen solos en el panel; reemplazarlos cambia el sitio', async () => {
+    // Al abrir la lista, lo del sitio se trae solo (fotos, logos, íconos) y salen los videos de las clases.
+    const list = (await admin.call('GET', '/api/admin/media')).data.media;
+    assert.ok(list.some((item) => item.key.startsWith('static:') && item.section === 'video' && item.url));
+    assert.ok(list.some((item) => item.key === 'images/field.jpg' && item.folder === 'Portada del sitio'));
+    assert.ok(list.some((item) => item.key === 'logos/icono-carpa.png' && item.section === 'logo'));
+    const png = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64'));
+    assert.equal((await admin.call('POST', '/api/admin/uploads/image?name=field&folder=Portada%20del%20sitio', undefined, { raw: png, headers: { 'Content-Type': 'image/png' } })).status, 201);
+    const hero = await anon.call('GET', '/media/field.jpg');
+    assert.deepEqual([...new Uint8Array(hero.data)], [...png], 'la portada del sitio ya es la nueva');
+    assert.equal((await admin.call('POST', '/api/admin/uploads/logo?name=solara-flor&folder=Marca', undefined, { raw: png, headers: { 'Content-Type': 'image/png' } })).status, 201);
+    const brand = await anon.call('GET', '/media/solara-flor.png');
+    assert.deepEqual([...new Uint8Array(brand.data)], [...png], 'el logo del encabezado ya es el nuevo');
+    const site = await anon.call('GET', '/api/site-data');
+    assert.ok(site.data.schools.every((school) => !SHAPES.includes(school.shape)), 'las escuelas usan su logo');
 });
 
 await step('admin: dar y quitar acceso, desactivar cuenta', async () => {

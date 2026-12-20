@@ -29,8 +29,41 @@ export async function imageUploadRequest(request) {
     const bytes = await request.arrayBuffer();
     if (bytes.byteLength > MAX_IMAGE) throw tooLarge('La imagen debe pesar menos de 8 MB.');
     if (!looksLikeImage(new Uint8Array(bytes.slice(0, 12)), type)) throw badRequest('El archivo no parece una imagen válida.');
-    return { name, type, bytes, filename: text(url.searchParams.get('filename'), { field: 'filename', max: 200 }) || null };
+    return { name, type, bytes, filename: text(url.searchParams.get('filename'), { field: 'filename', max: 200 }) || null, folder: folderName(url.searchParams.get('folder')) };
 }
+
+// Carpeta del panel: letras (con tildes), números, espacios, guiones y guiones bajos; vacía = «Sin carpeta».
+export function folderName(value) {
+    const result = text(value ?? '', { field: 'folder', max: 40 }).replace(/\s+/g, ' ');
+    if (result && !/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(result)) throw badRequest('La carpeta solo admite letras, números, espacios y guiones, y debe empezar con letra o número.', { field: 'folder' });
+    return result;
+}
+
+// Logos: PNG (con fondo transparente), WebP o JPG de hasta 5 MB. Se guardan con su extensión real.
+export const LOGO_TYPES = { 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg' };
+export const MAX_LOGO = 5 * 1024 * 1024;
+
+export async function logoUploadRequest(request) {
+    const url = new URL(request.url);
+    const name = slug(url.searchParams.get('name'), { field: 'name' });
+    const type = (request.headers.get('Content-Type') ?? '').split(';')[0].trim();
+    if (!LOGO_TYPES[type]) throw badRequest('El logo debe ser PNG, WebP o JPG.');
+    const length = declaredLength(request);
+    if (!length || length > MAX_LOGO) throw tooLarge('El logo debe pesar menos de 5 MB.');
+    const bytes = await request.arrayBuffer();
+    if (bytes.byteLength > MAX_LOGO) throw tooLarge('El logo debe pesar menos de 5 MB.');
+    if (!looksLikeImage(new Uint8Array(bytes.slice(0, 12)), type)) throw badRequest('El archivo no parece una imagen válida.');
+    return { name, type, ext: LOGO_TYPES[type], bytes, filename: text(url.searchParams.get('filename'), { field: 'filename', max: 200 }) || null, folder: folderName(url.searchParams.get('folder')) };
+}
+
+// Clave de una portada o un logo (lo que se puede borrar o mover de carpeta desde «Archivos»).
+export function mediaKey(value) {
+    const key = String(value ?? '');
+    if (!/^images\/[a-z0-9-]+\.jpg$/.test(key) && !/^logos\/[a-z0-9-]+\.(?:png|jpg|webp)$/.test(key)) throw badRequest('Solo se pueden borrar o mover imágenes y logos desde aquí. Los videos se quitan desde su clase.');
+    return key;
+}
+
+export const folderRequest = (body) => ({ key: mediaKey(body.key), folder: folderName(body.folder) });
 
 export function videoKey(value) {
     const key = String(value ?? '');
@@ -72,8 +105,60 @@ export function videoCompleteRequest(body) {
     };
 }
 
-export function imageKey(value) {
-    const key = String(value ?? '');
-    if (!/^images\/[a-z0-9-]+\.jpg$/.test(key)) throw badRequest('Solo se pueden borrar imágenes desde aquí. Los videos se quitan desde su clase.');
-    return key;
+
+// ---------- Archivos de clase ----------
+// Tipos permitidos por extensión. El tipo que se guarda (y con el que se entrega) sale de esta lista,
+// no de lo que diga el navegador. Los que tienen firma conocida se revisan por sus primeros bytes.
+export const LESSON_FILE_TYPES = {
+    pdf: { type: 'application/pdf', magic: 'pdf' },
+    doc: { type: 'application/msword', magic: 'ole' },
+    docx: { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', magic: 'zip' },
+    xls: { type: 'application/vnd.ms-excel', magic: 'ole' },
+    xlsx: { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', magic: 'zip' },
+    ppt: { type: 'application/vnd.ms-powerpoint', magic: 'ole' },
+    pptx: { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', magic: 'zip' },
+    odt: { type: 'application/vnd.oasis.opendocument.text', magic: 'zip' },
+    ods: { type: 'application/vnd.oasis.opendocument.spreadsheet', magic: 'zip' },
+    zip: { type: 'application/zip', magic: 'zip' },
+    jpg: { type: 'image/jpeg', magic: 'jpeg' },
+    jpeg: { type: 'image/jpeg', magic: 'jpeg' },
+    png: { type: 'image/png', magic: 'png' },
+    txt: { type: 'text/plain; charset=utf-8', magic: 'text' },
+    csv: { type: 'text/csv; charset=utf-8', magic: 'text' }
+};
+export const MAX_LESSON_FILE = 20 * 1024 * 1024;
+export const LESSON_FILE_ACCEPT = Object.keys(LESSON_FILE_TYPES).map((ext) => `.${ext}`).join(',');
+
+export function looksLikeFile(head, magic) {
+    const ascii = String.fromCharCode(...head.slice(0, 4));
+    if (magic === 'pdf') return ascii === '%PDF';
+    if (magic === 'zip') return head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04;
+    if (magic === 'ole') return head[0] === 0xd0 && head[1] === 0xcf && head[2] === 0x11 && head[3] === 0xe0;
+    if (magic === 'jpeg') return looksLikeImage(head, 'image/jpeg');
+    if (magic === 'png') return looksLikeImage(head, 'image/png');
+    // Texto: sin bytes nulos al principio.
+    return !head.includes(0);
+}
+
+// Nombre que ve el estudiante: sin rutas ni caracteres raros, con su extensión.
+export function lessonFileName(value) {
+    const raw = String(value ?? '').split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f"<>|:*?]/g, '').replace(/\s+/g, ' ').trim();
+    const match = raw.match(/^(.*?)\.([A-Za-z0-9]{2,5})$/);
+    if (!match || !match[1].trim()) throw badRequest('El archivo necesita un nombre con su extensión, por ejemplo guia.pdf.');
+    const ext = match[2].toLowerCase();
+    if (!LESSON_FILE_TYPES[ext]) throw badRequest('Ese tipo de archivo no se admite. Usa PDF, Word, Excel, PowerPoint, OpenDocument, ZIP, JPG, PNG, TXT o CSV.');
+    return { name: `${match[1].trim().slice(0, 120)}.${ext}`, ext };
+}
+
+export async function lessonFileRequest(request) {
+    const url = new URL(request.url);
+    const { name, ext } = lessonFileName(url.searchParams.get('filename'));
+    const length = declaredLength(request);
+    if (!length || length > MAX_LESSON_FILE) throw tooLarge('Cada archivo debe pesar menos de 20 MB.');
+    const bytes = await request.arrayBuffer();
+    if (!bytes.byteLength) throw badRequest('El archivo está vacío.');
+    if (bytes.byteLength > MAX_LESSON_FILE) throw tooLarge('Cada archivo debe pesar menos de 20 MB.');
+    const { type, magic } = LESSON_FILE_TYPES[ext];
+    if (!looksLikeFile(new Uint8Array(bytes.slice(0, 16)), magic)) throw badRequest('El contenido del archivo no coincide con su extensión.');
+    return { name, ext, type, bytes };
 }

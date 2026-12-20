@@ -6,7 +6,7 @@ import { courseRequest, lessonRequest, lessonOrderRequest, pathRequest, identifi
 import { couponRequest, couponCodeRequest, cartIds, checkoutRequest, refundRequest } from '../../src/requests/sales.js';
 import { registerRequest, loginRequest, updateUserRequest, grantEnrollmentRequest } from '../../src/requests/people.js';
 import { settingRequests, stateKey, stateValueRequest, feedbackRequest, pageRequest } from '../../src/requests/site.js';
-import { looksLikeImage, videoKey, imageKey, videoCompleteRequest } from '../../src/requests/uploads.js';
+import { looksLikeImage, videoKey, mediaKey, videoCompleteRequest } from '../../src/requests/uploads.js';
 
 const rejects = (fn, pattern) => assert.throws(fn, (error) => error.status === 400 && pattern.test(error.message));
 
@@ -103,6 +103,14 @@ test('ajustes: portada con video de presentación público (nunca una clase), ci
     }
     rejects(() => settingRequests.access({ freePreviewLessons: 51 }), /entre 0 y 50/);
     rejects(() => settingRequests.contactInfo({ email: 'no-es-correo' }), /correo/);
+    // Redes del pie: vacías (no se muestran) o la dirección completa en esa red.
+    const contact = settingRequests.contactInfo({ location: ['Cartago', 'Cartago'], instagram: ' https://www.instagram.com/solara ', facebook: '' });
+    assert.equal(contact.instagram, 'https://www.instagram.com/solara');
+    assert.equal(contact.facebook, null);
+    assert.equal(settingRequests.contactInfo({ location: ['a', 'a'], facebook: 'https://m.facebook.com/solara' }).facebook, 'https://m.facebook.com/solara');
+    for (const instagram of ['http://instagram.com/solara', 'https://instagram.com.otro.sitio/solara', 'https://www.instagram.com/', 'javascript:alert(1)', 'instagram.com/solara']) {
+        rejects(() => settingRequests.contactInfo({ location: ['a', 'a'], instagram }), /dirección completa de Instagram/);
+    }
     assert.equal(settingRequests.discountContactEmail(''), '');
 });
 
@@ -128,7 +136,7 @@ test('subidas: la imagen se reconoce por su contenido y las claves de R2 son est
     assert.equal(looksLikeImage(new Uint8Array([0x3c, 0x73, 0x76, 0x67]), 'image/png'), false);
     assert.equal(videoKey('videos/campo/abc-123.mp4'), 'videos/campo/abc-123.mp4');
     rejects(() => videoKey('videos/../secreto.mp4'), /no válida/);
-    rejects(() => imageKey('videos/campo/abc-1.mp4'), /Solo se pueden borrar imágenes/);
+    rejects(() => mediaKey('videos/campo/abc-1.mp4'), /Solo se pueden borrar o mover imágenes y logos/);
     rejects(() => videoCompleteRequest({ key: 'videos/campo/abc-1.mp4', uploadId: 'u', parts: [] }), /partes/);
 });
 

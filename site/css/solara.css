@@ -198,20 +198,74 @@ html:root .d-top.is-tight .d-settings { right: -8px; }
 html:root .d-top.is-tight .d-brand small { display: none; }
 @media (max-width: 400px) { html:root .d-brand small { display: none; } html:root .d-top .d-menu-btn { padding-inline: 10px; } }
 
-/* ── Pie de página ── */
-html:root .site-footer.d-footer { padding: 28px 0 24px; border-top: 1px solid var(--d-line); background: var(--d-alt); color: var(--d-text); }
-.d-footer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
-html:root .d-footer-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--d-text); text-decoration: none; font: 400 0.75rem var(--d-font); }
-.d-footer-brand img { width: 26px; height: 26px; }
-html:root[data-theme="light"] .d-footer-brand img { filter: brightness(.45) saturate(1.4) hue-rotate(40deg); }
-.d-footer-brand strong { font-size: 0.9375rem; font-weight: 600; }
-.d-footer-brand span { color: var(--d-muted); }
-.d-footer-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
-html:root .d-footer-links a, .d-footer-settings { padding: 0; border: 0; background: none; color: var(--d-muted); font: 400 0.75rem var(--d-font); text-decoration: none; cursor: pointer; }
-.d-footer-settings { display: inline-flex; align-items: center; gap: 6px; }
+/* ── Pie de página ──
+   Arriba, la ilustración del volcán, las montañas, las vacas y las plantas. Su cielo blanco se multiplica
+   por un degradado teñido con el modo de color: empieza con el color de lo que queda encima del pie
+   (renderFooter pone --foot-top) y se aclara poco a poco hasta un tono claro del modo en el horizonte
+   (salvia, gris, beige…), nunca blanco. Lo blanco del resto del dibujo toma --foot-paper. Así funciona
+   también con cualquier imagen de cielo blanco que se ponga en su lugar desde el panel.
+   Debajo, los enlaces sobre el suelo oscuro del dibujo. El pie es oscuro en los cuatro modos. */
+html:root .site-footer.d-footer {
+    --foot-top: var(--d-alt);
+    --foot-mist: #B7CBBF;
+    --foot-paper: #E4ECE7;
+    --foot-bg: #101D14;
+    --foot-text: #F3F5ED;
+    --foot-muted: #B8CCC1;
+    --foot-accent: #D9EE92;
+    --foot-line: rgba(243, 245, 237, .16);
+    /* Sube 1 px para tapar la línea de abajo de la última sección: el cielo sigue sin corte. */
+    margin-top: -1px; padding: 0; border-top: 0; background: var(--foot-bg); color: var(--foot-text);
+}
+html:root[data-theme="light"] .site-footer.d-footer { --foot-mist: #E6EDE5; --foot-paper: #F7F9F3; }
+html:root[data-theme="black"] .site-footer.d-footer { --foot-mist: #A6A6A6; --foot-paper: #DEDEDE; --foot-bg: #0D0D0D; --foot-muted: #C9CBC4; }
+html:root[data-theme="brown"] .site-footer.d-footer { --foot-mist: #DCC6A8; --foot-paper: #F0E3D0; --foot-bg: #1A1313; --foot-text: #F6EBDD; --foot-muted: #D9C8B4; --foot-accent: #EBB66E; --foot-line: rgba(246, 235, 221, .16); }
+.d-footer-art { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(180deg, var(--foot-top) 0%, color-mix(in srgb, var(--foot-mist) 14%, var(--foot-top)) 12%, color-mix(in srgb, var(--foot-mist) 38%, var(--foot-top)) 24%, color-mix(in srgb, var(--foot-mist) 68%, var(--foot-top)) 36%, var(--foot-mist) 48%, var(--foot-paper) 64%); }
+/* brightness(1.03) deja en blanco puro las marcas casi blancas del cielo (si no, se ven como manchas sobre el degradado). */
+.d-footer-art img { display: block; width: 100%; height: clamp(200px, 26.8vw, 520px); object-fit: cover; object-position: 50% 100%; mix-blend-mode: multiply; filter: brightness(1.03); }
+html:root[data-theme="black"] .d-footer-art img { filter: brightness(1.03) grayscale(1); }
+html:root[data-theme="brown"] .d-footer-art img { filter: brightness(1.03) sepia(.7) saturate(.8) hue-rotate(-12deg); }
+.d-footer-art::after { content: ''; position: absolute; inset: auto 0 0; height: 14%; background: linear-gradient(180deg, transparent, var(--foot-bg)); pointer-events: none; }
+.d-footer-main { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 36px 48px; padding-block: 6px 44px; }
+.d-footer-links { display: grid; grid-template-columns: repeat(3, minmax(150px, 260px)); gap: 32px 48px; }
+html:root .site-footer .d-footer-col h2 { margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1.5px solid color-mix(in srgb, var(--foot-text) 80%, transparent); color: var(--foot-text); font: 600 1.0625rem/1.3 var(--d-font); letter-spacing: 0; }
+.d-footer-col ul, .d-footer-contact ul { margin: 0; padding: 0; list-style: none; }
+.d-footer-col ul { display: grid; gap: 9px; }
+html:root .d-footer-col a { color: var(--foot-text); font: 400 0.9375rem/1.35 var(--d-font); text-decoration: none; }
+html:root .d-footer-col a:hover { color: var(--foot-accent); text-decoration: underline; text-underline-offset: 3px; }
+.d-footer-circles { display: flex; gap: 18px; margin-top: 34px; }
+html:root .d-footer-circle { display: grid; place-items: center; width: 54px; height: 54px; border: 1.5px solid color-mix(in srgb, var(--foot-text) 85%, transparent); border-radius: 50%; color: var(--foot-text); }
+.d-footer-circle svg { width: 22px; height: 22px; }
+html:root .d-footer-circle:hover { border-color: var(--foot-accent); color: var(--foot-accent); }
+.d-footer-contact { display: grid; justify-items: end; gap: 10px; font-style: normal; text-align: right; }
+.d-footer-contact strong { color: var(--foot-text); font: 600 1.25rem/1.2 var(--d-font); }
+.d-footer-contact ul { display: grid; justify-items: end; gap: 8px; }
+.d-footer-contact li { display: flex; align-items: center; gap: 10px; color: var(--foot-text); font-size: 0.9375rem; }
+.d-footer-contact li svg { flex: none; width: 17px; height: 17px; color: var(--foot-muted); }
+html:root .d-footer-contact a { color: inherit; text-decoration: none; }
+html:root .d-footer-write { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+html:root .d-footer-write:hover { color: var(--foot-accent); text-decoration: underline; text-underline-offset: 3px; }
+html:root .d-footer-contact a:hover { color: var(--foot-accent); text-decoration: underline; text-underline-offset: 3px; }
+.d-footer-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding-block: 22px 28px; border-top: 1px solid var(--foot-line); }
+html:root .d-footer-brand { color: var(--foot-text); }
+html:root .d-footer-brand small { color: var(--foot-muted); }
+html:root[data-theme="light"] .d-footer-brand img { filter: none; }
+.d-footer-small { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+html:root .d-footer-settings { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--foot-muted); font: 400 0.8125rem var(--d-font); cursor: pointer; }
+html:root .d-footer-settings:hover { color: var(--foot-accent); }
 .d-footer-settings .d-settings-icon { width: 14px; height: 14px; }
-html:root .d-footer-links a:hover, .d-footer-settings:hover { color: var(--d-accent); }
-.d-footer-legal { margin: 20px auto 0; color: var(--d-muted); font-size: 0.6875rem; opacity: .85; }
+.d-footer-note, .d-footer-legal { color: var(--foot-muted); font-size: 0.8125rem; }
+.d-footer-legal { margin: 0; }
+@media (max-width: 1080px) {
+    .d-footer-main { flex-direction: column; align-items: stretch; }
+    .d-footer-circles { margin-top: 0; }
+    .d-footer-contact, .d-footer-contact ul { justify-items: start; text-align: left; }
+    .d-footer-contact li { flex-direction: row-reverse; }
+}
+@media (max-width: 640px) {
+    .d-footer-links { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 24px; }
+    .d-footer-bottom { flex-direction: column; align-items: flex-start; }
+}
 
 /* ── Piezas que se repiten ── */
 .d-section { padding: 88px 0; background: var(--d-bg); border-bottom: 1px solid var(--d-line); }

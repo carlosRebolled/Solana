@@ -47,12 +47,12 @@ export const Lesson = {
     // Clases con y sin video de los cursos publicados (panel).
     publishedVideoStats: (db) => db.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN l.video_key IS NOT NULL THEN 1 ELSE 0 END), 0) AS withVideo FROM lessons l JOIN courses c ON c.id = l.course_id WHERE c.status = 'published'").first(),
 
-    create: (db, id, courseId, position, data) => db.prepare('INSERT INTO lessons (id, course_id, position, title_es, title_en, summary_es, summary_en, is_preview, duration_s) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(id, courseId, position, data.title_es, data.title_en, data.summary_es, data.summary_en, data.is_preview, data.duration_s).run(),
+    create: (db, id, courseId, position, data) => db.prepare('INSERT INTO lessons (id, course_id, position, title_es, title_en, summary_es, summary_en, guide_es, guide_en, is_preview, duration_s) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(id, courseId, position, data.title_es, data.title_en, data.summary_es, data.summary_en, data.guide_es ?? '', data.guide_en ?? '', data.is_preview, data.duration_s).run(),
 
     async update(db, id, data) {
-        const result = await db.prepare('UPDATE lessons SET title_es = ?, title_en = ?, summary_es = ?, summary_en = ?, is_preview = ?, duration_s = COALESCE(?, duration_s), updated_at = ? WHERE id = ?')
-            .bind(data.title_es, data.title_en, data.summary_es, data.summary_en, data.is_preview, data.duration_s, new Date().toISOString(), id).run();
+        const result = await db.prepare('UPDATE lessons SET title_es = ?, title_en = ?, summary_es = ?, summary_en = ?, guide_es = ?, guide_en = ?, is_preview = ?, duration_s = COALESCE(?, duration_s), updated_at = ? WHERE id = ?')
+            .bind(data.title_es, data.title_en, data.summary_es, data.summary_en, data.guide_es ?? '', data.guide_en ?? '', data.is_preview, data.duration_s, new Date().toISOString(), id).run();
         return result.meta.changes;
     },
 

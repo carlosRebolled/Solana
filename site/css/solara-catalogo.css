@@ -43,6 +43,9 @@ body.catalog-ui .cat-results { display: flex; flex-direction: column; gap: 48px;
 body.catalog-ui .cat-group { display: flex; flex-direction: column; gap: 24px; margin: 0; padding: 0; }
 body.catalog-ui .cat-group-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--d-line); }
 body.catalog-ui .cat-group-head h2 { margin: 0; color: var(--d-text); font: 400 2rem/1.2 var(--d-font-title); letter-spacing: -.015em; }
+/* Logo propio de la escuela (su ícono en el panel), si lo tiene. */
+body.catalog-ui .cat-group-head h2 { display: flex; align-items: center; gap: 12px; }
+body.catalog-ui .cat-school-logo { flex: none; width: 40px; height: 40px; object-fit: contain; }
 body.catalog-ui .cat-more { flex: none; color: var(--d-accent); font: 500 0.8125rem/1.3 var(--d-font); text-decoration: none; }
 body.catalog-ui .cat-more:hover { text-decoration: underline; text-underline-offset: 4px; }
 body.catalog-ui .course-row-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin: 0; }

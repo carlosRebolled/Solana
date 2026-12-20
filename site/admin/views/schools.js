@@ -1,6 +1,7 @@
 // Vistas de escuelas y rutas de aprendizaje.
 import { esc, STATUS } from '../core/format.js';
 import { field, select, formFoot, head, empty, slugAttrs } from '../core/html.js';
+import { imagePicker, iconPicker } from './media.js';
 
 const rowActions = '<div class="adm-actions"><button class="adm-btn ghost sm" type="button" data-edit>Editar</button><button class="adm-btn danger sm" type="button" data-delete>Borrar</button></div>';
 
@@ -19,14 +20,14 @@ export function schoolsPage({ schools, paths, courses }) {
         </tbody></table></div></section>`;
 }
 
-export const schoolForm = (school, images) => `<form novalidate><h2>${school ? 'Editar escuela' : 'Nueva escuela'}</h2><div class="adm-form">
+export const schoolForm = (school, images, logos = []) => `<form novalidate><h2>${school ? 'Editar escuela' : 'Nueva escuela'}</h2><div class="adm-form">
     ${school ? '' : field('id', 'Identificador', '', { required: true, attrs: `${slugAttrs} autofocus`, help: 'Minúsculas, números y guiones.' })}
     ${field('topic', 'Tema', school?.topic, { required: true, attrs: slugAttrs, help: 'Clave interna que une la escuela con sus cursos (por ejemplo field-studies).' })}
     ${field('title_es', 'Nombre (español)', school?.title_es, { required: true, wide: true })}${field('title_en', 'Nombre (inglés)', school?.title_en, { wide: true })}
     ${field('description_es', 'Descripción (español)', school?.description_es, { type: 'textarea', wide: true })}${field('description_en', 'Descripción (inglés)', school?.description_en, { type: 'textarea', wide: true })}
-    ${select('image', 'Imagen', images.map((name) => [name, name]), school?.image ?? 'forest')}
+    ${imagePicker('image', 'Imagen', images, school?.image ?? 'forest', { wide: true, logos })}
+    ${iconPicker(school?.shape, logos)}
     ${select('color', 'Color', ['lime', 'leaf', 'sky', 'sun', 'clay', 'moss'].map((key) => [key, key]), school?.color)}
-    ${select('shape', 'Ícono', [['compass', 'Brújula'], ['leaf', 'Hoja'], ['mountain', 'Montaña'], ['sun', 'Sol'], ['people', 'Personas'], ['tent', 'Carpa']], school?.shape)}
     ${field('position', 'Orden', school?.position ?? 0, { type: 'number', attrs: 'min="0" step="1"' })}</div>${formFoot()}</form>`;
 
 export const pathForm = (path, { schools, paths, courses }) => `<form novalidate><h2>${path ? 'Editar ruta' : 'Nueva ruta'}</h2><div class="adm-form">

@@ -1,5 +1,5 @@
 // Utilidades compartidas por las páginas con el sistema visual nuevo.
-import { courses, englishCourses, contactInfo, findCourse, teachersForCourse, pageHref, pageUrl, findSchool as findSchoolEntry, backend, account, saleState } from './data.js';
+import { courses, englishCourses, contactInfo, footerColumns, payments, findCourse, teachersForCourse, pageHref, pageUrl, findSchool as findSchoolEntry, backend, account, saleState } from './data.js';
 import { logout } from './backend.js';
 import { environment } from './environment.js';
 import { renderThemeToggle } from './theme.js';
@@ -239,42 +239,112 @@ export function setupReveal(root = document) {
     items.forEach((item) => observer.observe(item));
 }
 
-// Bloque de contacto del pie (todas las páginas). Los datos vienen de `contactInfo` (data.js).
-function contactBlock() {
-    const pending = `<span class="footer-pending">${tr('Por confirmar', 'To be confirmed')}</span>`;
-    const digits = (value) => String(value).replace(/[^d+]/g, '');
-    const rows = [
-        [tr('Correo', 'Email'), contactInfo.email ? `<a href="mailto:${esc(contactInfo.email)}">${esc(contactInfo.email)}</a>` : pending],
-        [tr('Teléfono', 'Phone'), contactInfo.phone ? `<a href="tel:${esc(digits(contactInfo.phone))}">${esc(contactInfo.phone)}</a>` : pending],
-        ['WhatsApp', contactInfo.whatsapp ? `<a href="https://wa.me/${esc(digits(contactInfo.whatsapp).replace('+', ''))}" rel="noopener" target="_blank">${esc(contactInfo.whatsapp)}</a>` : pending],
-        [tr('Ubicación', 'Location'), esc(t(contactInfo.location))],
-        ...(contactInfo.hours ? [[tr('Horario', 'Hours'), esc(t(contactInfo.hours))]] : [])
-    ];
-    return `<section class="footer-contact" aria-labelledby="footer-contact-title">
-        <h3 id="footer-contact-title">${tr('Contacto', 'Contact')}</h3>
-        <dl>${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
-        <button class="footer-write" type="button" data-open-help>${tr('Escríbenos un mensaje', 'Send us a message')}</button>
-    </section>`;
-}
+// «Escríbenos»: abre el chat de ayuda si la página lo tiene; si no, el enlace lleva a «Escríbenos».
 document.addEventListener('click', (event) => {
     if (!event.target.closest('[data-open-help]')) return;
     const bubble = document.querySelector('.help-bubble');
-    if (bubble && bubble.getAttribute('aria-expanded') !== 'true') bubble.click();
+    if (!bubble) return;
+    event.preventDefault();
+    if (bubble.getAttribute('aria-expanded') !== 'true') bubble.click();
 });
 
+// Íconos del pie (trazo de 1.8, como el resto del sitio).
+const footerIcon = (paths) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+const FOOTER_ICONS = {
+    message: footerIcon('<path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-8l-4.5 3.5V16.5H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.5Z"/><path d="M8 10.5h.01M12 10.5h.01M16 10.5h.01"/>'),
+    mail: footerIcon('<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4.5 7 7.5 6 7.5-6"/>'),
+    phone: footerIcon('<path d="M5.5 4h3.2l1.6 4.3-2.1 1.3a10.5 10.5 0 0 0 6.2 6.2l1.3-2.1 4.3 1.6v3.2a1.6 1.6 0 0 1-1.7 1.6A15.6 15.6 0 0 1 3.9 5.7 1.6 1.6 0 0 1 5.5 4Z"/>'),
+    whatsapp: footerIcon('<path d="M4.5 19.5 5.6 16A8 8 0 1 1 8.5 18.6Z"/><path d="M9.2 8.6c0 3.1 2.6 5.7 5.8 5.8l.9-1.4-1.9-.9-.8.8a4.6 4.6 0 0 1-2.2-2.2l.8-.8-.9-1.9Z"/>'),
+    pin: footerIcon('<path d="M12 20.5s-6-5.3-6-10.2a6 6 0 0 1 12 0c0 4.9-6 10.2-6 10.2Z"/><circle cx="12" cy="10.3" r="2.2"/>'),
+    clock: footerIcon('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+    instagram: footerIcon('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="3.8"/><path d="M17 7h.01"/>'),
+    facebook: footerIcon('<path d="M14.5 8.5H17v-4h-2.5A4 4 0 0 0 10.5 8.5V11H8v4h2.5v6h4v-6H17l.5-4h-3V9a.5.5 0 0 1 .5-.5Z"/>')
+};
+
+// Color de lo que queda justo encima del pie: baja por los elementos que llegan hasta el borde de abajo
+// de la página (sin contar barras fijas ni fondos transparentes) y se queda con el último fondo. Se
+// devuelve como variable del modo de color (--d-alt, --d-bg…) si coincide con una; si no, el color tal cual.
+const PAGE_COLORS = ['--d-alt', '--d-bg', '--d-hero', '--d-card', '--d-card-alt'];
+const shown = (node) => !node.matches('script, dialog, template, noscript') && getComputedStyle(node).display !== 'none';
+const seeThrough = (color) => color.startsWith('rgba(') || / \/ (0|0?\.\d+)\)$/.test(color);
+function colorAbove(footer) {
+    let color = getComputedStyle(document.body).backgroundColor;
+    let node = footer.previousElementSibling;
+    while (node && !shown(node)) node = node.previousElementSibling;
+    const bottom = node?.getBoundingClientRect().bottom;
+    const touchesBottom = (child) => shown(child) && !['absolute', 'fixed'].includes(getComputedStyle(child).position) && Math.abs(child.getBoundingClientRect().bottom - bottom) <= 1;
+    while (node) {
+        const background = getComputedStyle(node).backgroundColor;
+        if (!seeThrough(background)) color = background;
+        node = [...node.children].reverse().find(touchesBottom);
+    }
+    const probe = document.createElement('span');
+    document.body.append(probe);
+    const name = PAGE_COLORS.find((variable) => {
+        probe.style.backgroundColor = `var(${variable})`;
+        return getComputedStyle(probe).backgroundColor === color;
+    });
+    probe.remove();
+    return name ? `var(${name})` : color;
+}
+// Al cambiar el modo de color (o el contraste) se vuelve a mirar, por si la sección usa otro color.
+new MutationObserver(() => {
+    const footer = $('site-footer');
+    if (footer?.classList.contains('d-footer')) footer.style.setProperty('--foot-top', colorAbove(footer));
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-a11y-colors'] });
+
+// Pie de página de todas las páginas: la ilustración del volcán (con el cielo en degradado desde lo que
+// queda encima, teñido con el modo de color), tres columnas con enlaces a páginas y secciones que existen, el contacto que
+// esté configurado (Ajustes → Contacto en el panel) y, abajo, el logo y el aviso legal.
 export function renderFooter() {
-    for (const slot of document.querySelectorAll('[data-contact-slot]')) slot.innerHTML = contactBlock();
     const footer = $('site-footer');
     if (!footer) return;
     const year = new Date().getFullYear();
-    // Pie del diseño de Solara: marca a la izquierda y enlaces en una fila; abajo, la nota legal.
-    const links = [['Cursos', 'Courses', './catalogo.html'], ['Blog', 'Blog', './blog.html'], ['Campus', 'Campus', './campus.html'], ['Contacto', 'Contact', './#escribenos']];
+    const info = contactInfo;
+    const digits = (value) => String(value).replace(/[^\d+]/g, '');
+    const courseLinks = courses.filter((course) => !course.archived).slice(0, 3).map((course) => `<li><a href="${esc(link('course', course.id))}">${esc(courseText(course).title)}</a></li>`);
+    const columns = footerColumns.map((column) => `<div class="d-footer-col">
+            <h2>${esc(t(column.title))}</h2>
+            <ul>${(column.courses ? courseLinks : []).join('')}${column.links.map(([label, href]) => `<li><a href="${esc(localHref(href))}">${esc(t(label))}</a></li>`).join('')}</ul>
+        </div>`).join('');
+    const external = (href, label, icon) => `<a class="d-footer-circle" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${esc(label)}">${icon}</a>`;
+    const circles = [
+        `<a class="d-footer-circle" href="./#escribenos" data-open-help aria-label="${tr('Escríbenos un mensaje', 'Send us a message')}">${FOOTER_ICONS.message}</a>`,
+        info.email && `<a class="d-footer-circle" href="mailto:${esc(info.email)}" aria-label="${tr('Correo', 'Email')}: ${esc(info.email)}">${FOOTER_ICONS.mail}</a>`,
+        info.instagram && external(info.instagram, 'Instagram', FOOTER_ICONS.instagram),
+        info.facebook && external(info.facebook, 'Facebook', FOOTER_ICONS.facebook)
+    ].filter(Boolean).join('');
+    const contact = [
+        info.location && [esc(t(info.location)), FOOTER_ICONS.pin],
+        info.phone && [`<a href="tel:${esc(digits(info.phone))}">${tr('tel.', 'phone')}: ${esc(info.phone)}</a>`, FOOTER_ICONS.phone],
+        info.whatsapp && [`<a href="https://wa.me/${esc(digits(info.whatsapp).replace('+', ''))}" target="_blank" rel="noopener">WhatsApp: ${esc(info.whatsapp)}</a>`, FOOTER_ICONS.whatsapp],
+        info.email && [`<a href="mailto:${esc(info.email)}">${tr('correo', 'email')}: ${esc(info.email)}</a>`, FOOTER_ICONS.mail],
+        info.hours && [esc(t(info.hours)), FOOTER_ICONS.clock],
+        [`<a class="d-footer-write" href="./#escribenos" data-open-help>${tr('Escríbenos un mensaje', 'Send us a message')}</a>`, FOOTER_ICONS.message]
+    ].filter(Boolean).map(([text, icon]) => `<li>${text}${icon}</li>`).join('');
+    // Nota de pagos sin promesas: en la demostración no se cobra; con PayPal activo se dice cómo se paga.
+    const note = environment.name === 'demo'
+        ? tr('Catálogo, precios y compras de demostración. No se realiza ningún cobro.', 'Demo catalog, prices and checkout. No payment is collected.')
+        : payments.paypal?.enabled ? tr('Pagos con PayPal o con tarjeta a través de PayPal.', 'Payments with PayPal, or by card through PayPal.') : '';
     footer.classList.add('d-footer');
-    footer.innerHTML = `<div class="d-wrap d-footer-row">
-        <a class="d-footer-brand" href="./"><img src="./media/solara-flor.png" alt="" width="26" height="26"><strong>Solara Field School</strong><span>· ${esc(t(contactInfo.location)) || 'Costa Rica'}</span></a>
-        <nav class="d-footer-links" aria-label="${tr('Pie de página', 'Footer')}">${links.map(([es, en, href]) => `<a href="${localHref(href)}">${tr(es, en)}</a>`).join('')}<button class="d-footer-settings" type="button" data-open-settings><span class="d-settings-icon" aria-hidden="true"></span>${tr('Configuración', 'Settings')}</button></nav>
+    footer.style.setProperty('--foot-top', colorAbove(footer));
+    footer.innerHTML = `<div class="d-footer-art" aria-hidden="true"><img src="./media/pie-paisaje.jpg" alt="" width="1493" height="400" loading="lazy" decoding="async"></div>
+    <div class="d-wrap d-footer-main">
+        <nav class="d-footer-links" aria-label="${tr('Pie de página', 'Footer')}">${columns}</nav>
+        <div class="d-footer-circles">${circles}</div>
+        <address class="d-footer-contact">
+            <strong>Solara Field School</strong>
+            <ul>${contact}</ul>
+        </address>
     </div>
-    <p class="d-wrap d-footer-legal">© ${year} Solara Field School · ${tr('Catálogo, precios y compras de demostración. No se realiza ningún cobro.', 'Demo catalog, prices and checkout. No payment is collected.')}</p>`;
+    <div class="d-wrap d-footer-bottom">
+        <a class="d-brand d-footer-brand" href="./"><img src="./media/solara-flor.png" alt="" width="30" height="30"><span>solara<small>Field School · Cartago</small></span></a>
+        <div class="d-footer-small">
+            <button class="d-footer-settings" type="button" data-open-settings><span class="d-settings-icon" aria-hidden="true"></span>${tr('Configuración', 'Settings')}</button>
+            ${note ? `<span class="d-footer-note">${note}</span>` : ''}
+        </div>
+        <p class="d-footer-legal">© ${year} Solara Field School. ${tr('Todos los derechos reservados.', 'All rights reserved.')}</p>
+    </div>`;
 }
 
 export function markCurrentPage() {

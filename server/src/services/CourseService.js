@@ -7,6 +7,7 @@ import { School } from '../models/School.js';
 import { LearningPath } from '../models/LearningPath.js';
 import { Setting } from '../models/Setting.js';
 import { deleteObjects } from './MediaService.js';
+import { LessonFile } from '../models/LessonFile.js';
 import { schoolToday } from '../lib/courseSale.js';
 
 // Campos que cambiaron, para el registro de cambios.
@@ -49,8 +50,10 @@ export async function updateCourse(env, id, data) {
 export async function deleteCourse(env, id) {
     if (await Course.salesCount(env.DB, id)) throw conflict('Este curso tiene ventas o estudiantes. Archívalo en lugar de borrarlo.');
     const videos = await Lesson.videoKeysForCourse(env.DB, id);
+    const files = await LessonFile.keysForCourse(env.DB, id);
     if (!(await Course.delete(env.DB, id))) throw notFound('Curso no encontrado.');
     await deleteObjects(env, videos);
+    if (files.length) await env.FILES.delete(files);
 }
 
 // ---------- Clases ----------
@@ -74,9 +77,11 @@ export async function deleteLesson(env, id) {
     const course = await Course.find(env.DB, lesson.course_id);
     const rest = await Lesson.idsForCourse(env.DB, lesson.course_id, { except: id });
     if (course.status === 'published' && !rest.length) throw conflict('Un curso publicado necesita al menos una clase.');
+    const files = await LessonFile.keysForLesson(env.DB, id);
     await Lesson.delete(env.DB, id);
     await Lesson.renumber(env.DB, lesson.course_id, rest);
     await deleteObjects(env, [lesson.video_key]);
+    if (files.length) await env.FILES.delete(files);
     return lesson;
 }
 

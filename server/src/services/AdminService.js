@@ -4,6 +4,7 @@ import { badRequest, notFound } from '../lib/http.js';
 import { abilities } from '../policies/StaffPolicy.js';
 import { Course } from '../models/Course.js';
 import { Lesson } from '../models/Lesson.js';
+import { LessonFile } from '../models/LessonFile.js';
 import { LearningPath } from '../models/LearningPath.js';
 import { Feedback } from '../models/Feedback.js';
 import { Enrollment } from '../models/Enrollment.js';
@@ -58,7 +59,8 @@ export async function courseDetail(env, id) {
     const [lessons, enrollments, completions] = await Promise.all([
         Lesson.forCourse(env.DB, id), Enrollment.countForCourse(env.DB, id), LessonProgress.completionsForCourse(env.DB, id)
     ]);
-    return { course: Course.serialize(course), lessons, enrollments, completions };
+    const files = await LessonFile.forLessons(env.DB, lessons.map((lesson) => lesson.id));
+    return { course: Course.serialize(course), lessons: lessons.map((lesson) => ({ ...lesson, files: files.get(lesson.id) ?? [] })), enrollments, completions };
 }
 
 export async function userDetail(env, id) {

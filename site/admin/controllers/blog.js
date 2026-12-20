@@ -5,14 +5,15 @@ import { session } from '../core/state.js';
 import { Posts } from '../models/blog.js';
 import { Courses, Media } from '../models/catalog.js';
 import { blogPage, postForm, imageLine, insertParagraph } from '../views/blog.js';
+import { bindPickers } from './media.js';
 
 export async function index({ el }) {
-    const [posts, courses, images] = await Promise.all([Posts.all(), Courses.all(), Media.imageNames()]);
+    const [posts, courses, images, logos] = await Promise.all([Posts.all(), Courses.all(), Media.imageNames(), Media.logos()]);
     el.innerHTML = blogPage({ posts, me: session.me });
 
     const edit = async (summary) => {
         const post = summary ? await Posts.find(summary.id) : null;
-        const box = dialog(postForm(post, { images, courses }), {
+        const box = dialog(postForm(post, { images, courses, logos }), {
             wide: true,
             onSubmit: async (data) => {
                 await Posts.save(post, data);
@@ -21,6 +22,7 @@ export async function index({ el }) {
             }
         });
         setupImageInsert(box.querySelector('form'));
+        bindPickers(box);
     };
 
     el.querySelector('#new-post').addEventListener('click', () => edit());
