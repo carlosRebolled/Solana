@@ -43,7 +43,7 @@ const PAGES = [
     { title: ['Cómo funciona', 'How it works'], href: './#como-funciona', words: 'como funciona pasos clases campus how it works steps lessons' },
     { title: ['Mi campus', 'My campus'], href: './campus.html', words: 'campus mis cursos progreso certificados cuenta my courses progress certificates account' },
     { title: ['Política de privacidad', 'Privacy policy'], href: './privacidad.html', words: 'privacidad datos personales borrar cuenta privacy personal data delete' },
-    { title: ['Condiciones de uso', 'Terms of use'], href: './condiciones.html', words: 'condiciones terminos uso reembolso terms conditions refund' }
+    { title: ['Condiciones de uso', 'Terms of use'], href: './condiciones.html', words: 'condiciones terminos uso reembolso devolucion garantia retracto acceso 12 meses extension creditos referidos menores terms conditions refund guarantee access credits' }
 ];
 
 // Palabras que no ayudan a buscar.
