@@ -238,7 +238,7 @@ body.auth-ui .auth-stamp img { display: block; box-sizing: border-box; width: ca
 /* Los grabados que se alternan (login-stamp.js): el marco ocupa exactamente el lugar y el borde de la imagen
    de antes; adentro, cada grabado se funde sobre el anterior. */
 body.auth-ui .auth-stamp .auth-stamp-photos { position: relative; display: block; box-sizing: border-box; width: calc(100% - 28px); flex: 1; min-height: 0; margin: 10px 14px 8px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--stamp-ink) 20%, transparent); }
-body.auth-ui .auth-stamp .auth-stamp-photos img { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border: 0; opacity: 0; transition: opacity 1s ease; }
+body.auth-ui .auth-stamp .auth-stamp-photos img { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border: 0; opacity: 0; transition: opacity 1.2s ease; }
 body.auth-ui .auth-stamp .auth-stamp-photos img.is-active { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { body.auth-ui .auth-stamp .auth-stamp-photos img { transition: none; } }
 body.auth-ui .auth-insta { display: flex; align-items: center; gap: 14px; padding: 12px; border: 1px solid var(--d-line-strong); border-radius: 16px; background: color-mix(in srgb, var(--d-alt) 90%, transparent); }
