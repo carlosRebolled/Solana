@@ -24,6 +24,13 @@ export const SITE_MEDIA = [
     ['paisaje-monteverde.jpg', 'images/paisaje-monteverde.jpg', 'Paisajes de Costa Rica'],
     ['paisaje-corcovado.jpg', 'images/paisaje-corcovado.jpg', 'Paisajes de Costa Rica'],
     ['paisaje-irazu.jpg', 'images/paisaje-irazu.jpg', 'Paisajes de Costa Rica'],
+    // Grabados que se alternan en el sello del inicio de sesión (login-stamp.js), además de cartago-grabado.jpg.
+    ['grabado-manuel-antonio.jpg', 'images/grabado-manuel-antonio.jpg', 'Grabados del inicio de sesión'],
+    ['grabado-arenal.jpg', 'images/grabado-arenal.jpg', 'Grabados del inicio de sesión'],
+    ['grabado-playa-el-jobo.jpg', 'images/grabado-playa-el-jobo.jpg', 'Grabados del inicio de sesión'],
+    ['grabado-monteverde.jpg', 'images/grabado-monteverde.jpg', 'Grabados del inicio de sesión'],
+    ['grabado-corcovado.jpg', 'images/grabado-corcovado.jpg', 'Grabados del inicio de sesión'],
+    ['grabado-irazu.jpg', 'images/grabado-irazu.jpg', 'Grabados del inicio de sesión'],
     ['solara-flor.png', 'logos/solara-flor.png', 'Marca'],
     ['oportunidad-carrera.png', 'logos/oportunidad-carrera.png', 'Íconos de la portada'],
     ['oportunidad-equipo.png', 'logos/oportunidad-equipo.png', 'Íconos de la portada'],

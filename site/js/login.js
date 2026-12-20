@@ -14,6 +14,7 @@ import { passwordMeter, matchNote, updateMeter } from './password-meter.js';
 import { backend, contactInfo, accountFeatures } from './data.js';
 import { api, account, logout } from './backend.js';
 import { countries, educationLevels, phoneCodes, flag, splitPhone, joinPhone } from './account-fields.js';
+import './login-stamp.js';
 
 const params = new URLSearchParams(location.search);
 // Solo se vuelve a páginas de este mismo sitio (nunca a otra dirección).
