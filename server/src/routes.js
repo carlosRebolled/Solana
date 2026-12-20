@@ -72,6 +72,8 @@ export const api = new Router()
     .get('/api/admin/media', UploadController.index)
     .delete('/api/admin/media', UploadController.destroy)
     .put('/api/admin/media/folder', UploadController.moveMedia)
+    .post('/api/admin/media/folders', UploadController.createFolder)
+    .delete('/api/admin/media/folders', UploadController.deleteFolder)
     .post('/api/admin/uploads/logo', UploadController.uploadLogo)
 
     // Panel: escuelas y rutas

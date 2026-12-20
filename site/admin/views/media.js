@@ -1,10 +1,13 @@
-// Vistas de «Imágenes y videos» y «Logos»: carpetas a la izquierda, búsqueda y orden arriba, y los
-// archivos en tarjetas (imágenes y logos) o en tabla (videos). Funciones puras: todo texto se escapa.
+// Vistas de «Imágenes, videos y logos»: carpetas a la izquierda (con «Nueva carpeta» y su botón para
+// borrarlas), búsqueda y orden arriba, y los archivos en tarjetas (imágenes y logos, cada una con la
+// lista de carpetas) o en tabla (videos). Funciones puras: todo texto se escapa.
 import { esc, day, fileSize } from '../core/format.js';
 import { field, select, formFoot, head, slugAttrs } from '../core/html.js';
 
 // Valor de «carpeta» para ver solo lo que no está en ninguna (una carpeta real no empieza con «(»).
 export const NO_FOLDER = '(ninguna)';
+// Valor de la opción «+ Nueva carpeta…» en las listas de carpetas.
+export const NEW_FOLDER = '(nueva)';
 
 const SORTS = [['recientes', 'Más recientes'], ['antiguos', 'Más antiguos'], ['nombre', 'Nombre (A–Z)'], ['peso', 'Más pesados']];
 
@@ -30,9 +33,10 @@ export function mediaHref(section, { folder = '', q = '', sort = '' } = {}) {
     return `#/${kind.route}${text ? `?${text}` : ''}`;
 }
 
-// Carpetas de una sección con cuántos archivos tiene cada una, en orden alfabético.
-export function foldersOf(media, section) {
-    const counts = new Map();
+// Carpetas de una sección con cuántos archivos tiene cada una, en orden alfabético. `saved`: las
+// carpetas guardadas en el servidor ({ section, name }), que aparecen aunque estén vacías.
+export function foldersOf(media, section, saved = []) {
+    const counts = new Map(saved.filter((folder) => folder.section === section).map((folder) => [folder.name, 0]));
     for (const item of media) if (item.section === section && item.folder) counts.set(item.folder, (counts.get(item.folder) ?? 0) + 1);
     return [...counts].sort(([a], [b]) => a.localeCompare(b, 'es')).map(([name, count]) => ({ name, count }));
 }
@@ -53,29 +57,39 @@ export function filterMedia(media, { section, folder = '', q = '', sort = 'recie
     return list.sort(compare);
 }
 
-const folderLink = (section, filters, value, label, count) => `<li><a href="${esc(mediaHref(section, { ...filters, folder: value }))}" ${filters.folder === value ? 'aria-current="true"' : ''}><span>${esc(label)}</span><span class="adm-count-soft">${count}</span></a></li>`;
+const folderAnchor = (section, filters, value, label, count) => `<a href="${esc(mediaHref(section, { ...filters, folder: value }))}" ${filters.folder === value ? 'aria-current="true"' : ''}><span>${esc(label)}</span><span class="adm-count-soft">${count}</span></a>`;
+const deleteFolderButton = (name, { label = '×', className = 'adm-folder-delete' } = {}) => `<button class="${className}" type="button" data-folder-delete="${esc(name)}" aria-label="Borrar la carpeta «${esc(name)}»" title="Borrar la carpeta «${esc(name)}»">${label}</button>`;
 
-// Columna de carpetas: «Todas», «Sin carpeta» (si hay) y cada carpeta.
-function folderNav(media, section, filters) {
+// Columna de carpetas: «Todas», cada carpeta y «Sin carpeta» (si hay). En Imágenes y Logos se crean
+// con «+ Nueva carpeta» y cada una tiene su botón para borrarla. Los videos se agrupan solos por curso.
+function folderNav(media, section, filters, saved) {
     const own = media.filter((item) => item.section === section);
     const loose = own.filter((item) => !item.folder).length;
-    const folders = foldersOf(media, section);
-    return `<nav class="adm-folders" aria-label="Carpetas"><h2 class="adm-label">${section === 'video' ? 'Por curso' : 'Carpetas'}</h2><ul>
-        ${folderLink(section, filters, '', 'Todas', own.length)}
-        ${folders.map((folder) => folderLink(section, filters, folder.name, folder.name, folder.count)).join('')}
-        ${loose ? folderLink(section, filters, NO_FOLDER, section === 'video' ? 'Sin clase' : 'Sin carpeta', loose) : ''}
-    </ul>${section === 'video' ? '<p class="adm-muted adm-small">Los videos se ordenan solos por el curso de su clase.</p>' : '<p class="adm-muted adm-small">Las carpetas se crean al subir o mover un archivo, y desaparecen cuando quedan vacías.</p>'}</nav>`;
+    const folders = foldersOf(media, section, saved);
+    const editable = section !== 'video';
+    const row = (folder) => `<li class="adm-folder-row">${folderAnchor(section, filters, folder.name, folder.name, folder.count)}${editable ? deleteFolderButton(folder.name) : ''}</li>`;
+    return `<nav class="adm-folders" aria-label="Carpetas"><div class="adm-folders-head"><h2 class="adm-label">${editable ? 'Carpetas' : 'Por curso'}</h2>${editable ? '<button class="adm-btn ghost sm" type="button" data-folder-new>+ Nueva carpeta</button>' : ''}</div><ul>
+        <li>${folderAnchor(section, filters, '', 'Todas', own.length)}</li>
+        ${folders.map(row).join('')}
+        ${loose ? `<li>${folderAnchor(section, filters, NO_FOLDER, editable ? 'Sin carpeta' : 'Sin clase', loose)}</li>` : ''}
+    </ul>${editable ? '<p class="adm-muted adm-small">Al borrar una carpeta, sus archivos no se borran: quedan en «Sin carpeta».</p>' : '<p class="adm-muted adm-small">Los videos se ordenan solos por el curso de su clase.</p>'}</nav>`;
 }
 
-const card = (item) => `<li class="adm-media-card" data-key="${esc(item.key)}">
+// Lista de carpetas de un archivo: cambiarla lo mueve al momento; «+ Nueva carpeta…» crea una.
+const folderSelect = (item, folders) => `<label class="adm-media-move"><span aria-hidden="true">Carpeta</span><select data-move aria-label="Carpeta de «${esc(mediaName(item))}»">
+        <option value="" ${item.folder ? '' : 'selected'}>Sin carpeta</option>
+        ${folders.map((folder) => `<option value="${esc(folder.name)}" ${folder.name === item.folder ? 'selected' : ''}>${esc(folder.name)}</option>`).join('')}
+        <option value="${NEW_FOLDER}">+ Nueva carpeta…</option>
+    </select></label>`;
+
+const card = (item, folders) => `<li class="adm-media-card" data-key="${esc(item.key)}">
     <a class="adm-media-thumb${item.section === 'logo' ? ' is-logo' : ''}" href="${esc(`.${item.url}`)}" target="_blank" rel="noopener"><img src="${esc(`.${item.url}`)}" alt="" loading="lazy"><span class="sr-only">Abrir ${esc(mediaName(item))} (se abre en otra pestaña)</span></a>
     <div class="adm-media-info"><strong>${esc(mediaName(item))}</strong>
         <span class="adm-muted adm-small">${fileSize(item.size)} · ${day(item.created_at)}${item.uploader ? ` · ${esc(item.uploader)}` : ''}</span>
-        <span class="adm-media-folder adm-small">${item.folder ? esc(item.folder) : '<span class="adm-muted">Sin carpeta</span>'}</span>
-        ${item.original_name ? `<span class="adm-muted adm-small" title="Nombre del archivo original">${esc(item.original_name)}</span>` : ''}</div>
+        ${item.original_name ? `<span class="adm-muted adm-small" title="Nombre del archivo original">${esc(item.original_name)}</span>` : ''}
+        ${folderSelect(item, folders)}</div>
     <div class="adm-media-actions">
         <label class="adm-btn ghost sm">Reemplazar<input type="file" accept="${item.section === 'logo' ? 'image/png,image/webp,image/jpeg' : 'image/jpeg,image/png,image/webp'}" data-replace hidden></label>
-        <button class="adm-btn ghost sm" type="button" data-move>Mover</button>
         <button class="adm-btn ghost sm" type="button" data-copy>Copiar enlace</button>
         <button class="adm-btn danger sm" type="button" data-delete>Borrar</button>
     </div></li>`;
@@ -85,56 +99,86 @@ const videoRow = (item) => `<tr data-key="${esc(item.key)}"><td data-label="Clas
     <td class="num" data-label="Tamaño">${item.size ? fileSize(item.size) : '—'}</td><td data-label="Subido">${day(item.created_at)}${item.uploader ? ` · ${esc(item.uploader)}` : ''}</td>
     <td data-label="Acciones"><div class="adm-actions">${item.url ? `<a class="adm-btn ghost sm" href="${esc(`.${item.url}`)}" target="_blank" rel="noopener">Ver</a>` : ''}${item.course_id ? `<a class="adm-btn ghost sm" href="#/cursos/${esc(item.course_id)}">Cambiar en la clase</a>` : ''}</div></td></tr>`;
 
-function results(list, section, filters) {
+function results(list, section, filters, folders) {
     const kind = KINDS[section];
     const filtered = filters.folder || filters.q;
     if (!list.length) {
-        const message = filtered ? `No hay ${kind.many} con estos filtros.` : section === 'video' ? 'Todavía no se han subido videos. Se suben desde cada clase, en «Cursos y clases».' : `Todavía no se han subido ${kind.many}.`;
+        const inFolder = section !== 'video' && filters.folder && filters.folder !== NO_FOLDER && !filters.q;
+        const message = inFolder ? `La carpeta «${esc(filters.folder)}» está vacía. Usa «Agregar ${kind.many} a esta carpeta» o elige la carpeta en la lista de cada archivo.`
+            : filtered ? `No hay ${kind.many} con estos filtros.` : section === 'video' ? 'Todavía no se han subido videos. Se suben desde cada clase, en «Cursos y clases».' : `Todavía no se han subido ${kind.many}.`;
         return `<p class="adm-empty adm-card">${message}${filtered ? ` <a class="adm-link" href="${esc(mediaHref(section))}">Ver todos</a>` : ''}</p>`;
     }
     const count = `<p class="adm-muted adm-small" role="status">${list.length} ${list.length === 1 ? kind.one : kind.many}</p>`;
     if (section === 'video') return `${count}<div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>Clase</th><th>Curso</th><th class="num">Tamaño</th><th>Subido</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>${list.map(videoRow).join('')}</tbody></table></div>`;
-    return `${count}<ul class="adm-media-grid" id="media-list">${list.map(card).join('')}</ul>`;
+    return `${count}<ul class="adm-media-grid" id="media-list">${list.map((item) => card(item, folders)).join('')}</ul>`;
 }
 
+// Barra de la carpeta abierta: agregar archivos de otras carpetas de una vez, o borrarla.
+const folderBar = (section, folder) => `<div class="adm-folder-bar"><h2>Carpeta «${esc(folder)}»</h2><div class="adm-actions">
+        <button class="adm-btn sm" type="button" data-folder-add>Agregar ${KINDS[section].many} a esta carpeta</button>
+        ${deleteFolderButton(folder, { label: 'Borrar carpeta', className: 'adm-btn danger sm' })}
+    </div></div>`;
+
 // Página completa: pestañas Imágenes, Videos y Logos. `section`: image, video o logo. `filters`: { folder, q, sort }.
-export function mediaPage({ media, section, filters = {} }) {
+// `folders`: carpetas guardadas en el servidor ({ section, name, count }), también las vacías.
+export function mediaPage({ media, folders: saved = [], section, filters = {} }) {
     const kind = KINDS[section];
     const list = filterMedia(media, { section, ...filters });
+    const folders = foldersOf(media, section, saved);
+    const openFolder = section !== 'video' && filters.folder && filters.folder !== NO_FOLDER ? filters.folder : '';
     const subtitle = 'Todo lo que usa el sitio: fotos de portada, videos de las clases y logos, incluidos los que vinieron con el sitio. Lo que reemplaces aquí cambia en todas las páginas.';
     const tabs = `<nav class="adm-tabs" aria-label="Tipo de archivo">${[['image', 'Imágenes'], ['video', 'Videos'], ['logo', 'Logos']].map(([name, text]) => `<a href="${esc(mediaHref(name))}" ${name === section ? 'aria-current="page"' : ''}>${text} <span class="adm-count-soft">${media.filter((item) => item.section === name).length}</span></a>`).join('')}</nav>`;
     return `${head('Imágenes, videos y logos', subtitle, kind.upload ? `<button class="adm-btn" type="button" id="media-upload">${kind.upload}</button>` : '')}
     ${tabs}
     <div class="adm-media">
-        ${folderNav(media, section, filters)}
+        ${folderNav(media, section, filters, saved)}
         <div class="adm-media-main">
+            ${openFolder ? folderBar(section, openFolder) : ''}
             <form class="adm-toolbar" id="media-search" role="search">
                 ${field('q', 'Buscar por nombre o carpeta', filters.q ?? '', { type: 'search' })}
                 ${select('orden', 'Ordenar', SORTS, filters.sort || 'recientes')}
                 <button class="adm-btn ghost" type="submit">Buscar</button>
             </form>
-            ${results(list, section, filters)}
+            ${results(list, section, filters, folders)}
         </div>
     </div>`;
 }
 
-const folderField = (folders, value, help) => `${field('folder', 'Carpeta', value, { help, attrs: 'list="media-folders" maxlength="40" autocomplete="off"' })}
-    <datalist id="media-folders">${folders.map((folder) => `<option value="${esc(folder.name)}"></option>`).join('')}</datalist>`;
+// Carpeta al subir: se elige de la lista; con «+ Nueva carpeta…» aparece el campo para su nombre.
+const folderChoice = (folders, value) => `<label class="adm-field wide"><span>Carpeta</span><select name="folder" data-folder-choice>
+        <option value="" ${value ? '' : 'selected'}>Sin carpeta</option>
+        ${folders.map((folder) => `<option value="${esc(folder.name)}" ${folder.name === value ? 'selected' : ''}>${esc(folder.name)}</option>`).join('')}
+        <option value="${NEW_FOLDER}">+ Nueva carpeta…</option>
+    </select><small>Elige una carpeta de la lista o crea una nueva.</small></label>
+    <div class="wide" data-new-folder-box hidden>${field('new_folder', 'Nombre de la carpeta nueva', '', { attrs: 'maxlength="40" autocomplete="off"', help: 'Letras, números, espacios y guiones. Por ejemplo «Portadas de cursos».' })}</div>`;
 
 // Formulario para subir una imagen o un logo. `folder`: la carpeta que se está viendo, ya puesta.
 export function uploadForm(section, folders, folder = '') {
     const isLogo = section === 'logo';
     return `<form novalidate><h2>${isLogo ? 'Subir logo' : 'Subir imagen'}</h2><div class="adm-form">
         ${field('name', 'Nombre', '', { required: true, wide: true, attrs: `${slugAttrs} autofocus`, help: `Minúsculas y guiones, por ejemplo «${isLogo ? 'solara-blanco' : 'bosque-nuboso'}». Si ya existe, se reemplaza.` })}
-        <div class="wide">${folderField(folders, folder === NO_FOLDER ? '' : folder, 'Elige una carpeta o escribe una nueva. Déjala vacía para no usar carpeta.')}</div>
+        ${folderChoice(folders, folder === NO_FOLDER ? '' : folder)}
         <label class="adm-field wide"><span>Archivo</span><input name="file" type="file" accept="${isLogo ? 'image/png,image/webp,image/jpeg' : 'image/jpeg,image/png,image/webp'}" required><small>${isLogo ? 'PNG, WebP o JPG de hasta 5 MB. Para fondos de color, usa PNG con fondo transparente.' : 'JPG, PNG o WebP de hasta 8 MB. Recomendado 1120 × 640 px.'}</small></label>
     </div>${formFoot(isLogo ? 'Subir logo' : 'Subir imagen')}</form>`;
 }
 
-// Formulario para mover un archivo a otra carpeta.
-export const moveForm = (item, folders) => `<form novalidate><h2>Mover «${esc(mediaName(item))}»</h2><div class="adm-form">
-    <div class="wide">${folderField(folders, item.folder, 'Elige una carpeta o escribe una nueva. Déjala vacía para sacarlo de su carpeta.')}</div>
-    </div>${formFoot('Mover')}</form>`;
+// Carpeta nueva. Con `item`, el archivo se mueve a ella al crearla.
+export const folderForm = (section, item = null) => `<form novalidate><h2>Nueva carpeta</h2><div class="adm-form">
+    ${field('name', 'Nombre de la carpeta', '', { required: true, wide: true, attrs: 'maxlength="40" autocomplete="off" autofocus', help: `Letras, números, espacios y guiones. Por ejemplo «${section === 'logo' ? 'Aliados' : 'Portadas de cursos'}».${item ? ` «${mediaName(item)}» se moverá a esta carpeta.` : ''}` })}
+    </div>${formFoot('Crear carpeta')}</form>`;
+
+// Agregar a una carpeta, de una vez, archivos que están en otra o sin carpeta: se marcan en la lista.
+export function addToFolderForm(section, folder, media) {
+    const kind = KINDS[section];
+    const candidates = media.filter((item) => item.section === section && item.folder !== folder).sort((a, b) => mediaName(a).localeCompare(mediaName(b), 'es'));
+    const option = (item) => `<li><label class="adm-pick-item"><input type="checkbox" name="keys" value="${esc(item.key)}">
+        <span class="adm-pick-thumb${section === 'logo' ? ' is-logo' : ''}"><img src="${esc(`.${item.url}`)}" alt="" loading="lazy"></span>
+        <span class="adm-pick-text"><strong>${esc(mediaName(item))}</strong><small>${item.folder ? `En «${esc(item.folder)}»` : 'Sin carpeta'}</small></span></label></li>`;
+    return `<form novalidate><h2>Agregar ${kind.many} a «${esc(folder)}»</h2>
+        ${candidates.length
+            ? `<p class="adm-muted adm-small">Marca los que quieras pasar a esta carpeta. Si estaban en otra, se cambian a esta.</p><ul class="adm-pick-grid">${candidates.map(option).join('')}</ul>${formFoot('Agregar a la carpeta')}`
+            : `<p class="adm-muted">Todos los ${kind.many} ya están en esta carpeta.</p><div class="adm-form-foot"><button class="adm-btn ghost" type="button" data-close>Cerrar</button></div>`}</form>`;
+}
 
 // ---------- Selectores con miniatura y «Subir nueva» (cursos, escuelas y blog) ----------
 

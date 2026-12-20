@@ -40,10 +40,16 @@ export const Paths = {
 const STATIC_IMAGES = ['biodiversity', 'field', 'forest', 'trail'];
 
 export const Media = {
-    all: async () => (await request('GET', '/api/admin/media')).media,
+    // { media, folders }: los archivos y las carpetas de Imágenes y Logos (también las vacías).
+    library: () => request('GET', '/api/admin/media'),
+    all: async () => (await Media.library()).media,
     // Imágenes y logos (los videos se quitan desde su clase).
     remove: (key) => request('DELETE', `/api/admin/media${query({ key })}`),
-    move: (key, folder) => request('PUT', '/api/admin/media/folder', { key, folder }),
+    // Uno o varios archivos a una carpeta (vacía = «Sin carpeta»).
+    move: (keys, folder) => request('PUT', '/api/admin/media/folder', { keys: [].concat(keys), folder }),
+    // Carpetas de una sección (image o logo): crear una vacía o borrarla (sus archivos quedan sin carpeta).
+    createFolder: (section, name) => request('POST', '/api/admin/media/folders', { section, name }),
+    deleteFolder: (section, name) => request('DELETE', `/api/admin/media/folders${query({ section, name })}`),
     uploadImage: (name, file, folder = '') => request('POST', `/api/admin/uploads/image${query({ name, folder, filename: file.name.slice(0, 200) })}`, undefined, { raw: file, headers: { 'Content-Type': file.type } }),
     uploadLogo: (name, file, folder = '') => request('POST', `/api/admin/uploads/logo${query({ name, folder, filename: file.name.slice(0, 200) })}`, undefined, { raw: file, headers: { 'Content-Type': file.type } }),
 

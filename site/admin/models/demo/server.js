@@ -350,22 +350,76 @@ route('DELETE', '/api/admin/lessons/:id/video', ({ id }) => {
 
 // Archivos: en la demostración no se sube nada (no hay dónde guardarlo).
 const NO_UPLOADS = 'En la versión de demostración no se suben archivos. Con el servidor local o en producción, sí.';
+// Carpetas de Imágenes y Logos, como en el servidor (tabla media_folders): existen aunque estén vacías.
+// La primera vez se arman con las carpetas que ya usan los archivos de ejemplo.
+function mediaFolders(data) {
+    data.mediaFolders ??= [...new Map(data.media.filter((item) => item.section !== 'video' && item.folder).map((item) => [`${item.section}/${item.folder}`, { section: item.section, name: item.folder }])).values()];
+    return data.mediaFolders;
+}
+function folderList(data) {
+    const counts = new Map(mediaFolders(data).map((folder) => [`${folder.section}/${folder.name}`, { ...folder, count: 0 }]));
+    for (const item of data.media) {
+        if (item.section === 'video' || !item.folder) continue;
+        const id = `${item.section}/${item.folder}`;
+        counts.set(id, { section: item.section, name: item.folder, count: (counts.get(id)?.count ?? 0) + 1 });
+    }
+    return [...counts.values()].sort((a, b) => a.section.localeCompare(b.section) || a.name.localeCompare(b.name, 'es'));
+}
+const folderName = (value, field = 'folder') => {
+    const name = text(value, field, { max: 40 }).replace(/\s+/g, ' ');
+    if (name && !/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(name)) fail(400, 'La carpeta solo admite letras, números, espacios y guiones, y debe empezar con letra o número.', field);
+    return name;
+};
+const folderSection = (value) => (['image', 'logo'].includes(value) ? value : fail(400, '«section» debe ser uno de: image, logo.', 'section'));
+
 // En la demostración los archivos del sitio ya vienen en la lista de ejemplo.
-route('GET', '/api/admin/media', () => { authorize('catalog'); return { media: load().media }; });
+route('GET', '/api/admin/media', () => { authorize('catalog'); const data = load(); return { media: data.media, folders: folderList(data) }; });
 route('DELETE', '/api/admin/media', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
 route('POST', '/api/admin/uploads/image', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
 route('POST', '/api/admin/uploads/video', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
 route('POST', '/api/admin/uploads/video/abort', () => ({ ok: true }));
 route('POST', '/api/admin/uploads/logo', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
-// Mover de carpeta sí funciona en la demostración (se guarda en este navegador).
+// Las carpetas sí funcionan en la demostración (se guardan en este navegador): mover uno o varios
+// archivos, crear una carpeta vacía y borrarla (sus archivos quedan en «Sin carpeta»).
 route('PUT', '/api/admin/media/folder', (params, body) => {
     const user = authorize('catalog');
-    const folder = text(body.folder, 'folder', { max: 40 }).replace(/\s+/g, ' ');
-    if (folder && !/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(folder)) fail(400, 'La carpeta solo admite letras, números, espacios y guiones, y debe empezar con letra o número.', 'folder');
-    const item = load().media.find((entry) => entry.key === body.key && entry.section !== 'video') ?? notFound('Archivo no encontrado.');
-    item.folder = folder;
-    commit(user, 'media.folder', item.key, { folder });
-    return { ok: true };
+    const folder = folderName(body.folder);
+    const keys = [...new Set(Array.isArray(body.keys) ? body.keys : [body.key])];
+    if (!keys.length || keys.length > 200) fail(400, 'Elige entre 1 y 200 archivos para mover.', 'keys');
+    const data = load();
+    const items = keys.map((key) => data.media.find((entry) => entry.key === key && entry.section !== 'video'));
+    if (items.some((item) => !item)) notFound(keys.length === 1 ? 'Archivo no encontrado.' : 'Alguno de los archivos ya no existe. Recarga la página.');
+    const folders = mediaFolders(data);
+    for (const item of items) {
+        item.folder = folder;
+        if (folder && !folders.some((entry) => entry.section === item.section && entry.name === folder)) folders.push({ section: item.section, name: folder });
+    }
+    commit(user, 'media.folder', keys.length === 1 ? keys[0] : `${keys.length} archivos`, { folder, keys });
+    return { ok: true, moved: keys.length };
+});
+route('POST', '/api/admin/media/folders', (params, body) => {
+    const user = authorize('catalog');
+    const name = folderName(body.name, 'name');
+    if (!name) fail(400, 'Escribe el nombre de la carpeta.', 'name');
+    const section = folderSection(body.section);
+    const data = load();
+    const taken = folderList(data).find((folder) => folder.section === section && folder.name.toLowerCase() === name.toLowerCase());
+    if (taken) conflict(`Ya hay una carpeta «${taken.name}».`);
+    mediaFolders(data).push({ section, name });
+    commit(user, 'media.folder.create', name, { section });
+    return { folder: { section, name, count: 0 } };
+});
+route('DELETE', '/api/admin/media/folders', (params, body, query) => {
+    const user = authorize('catalog');
+    const name = folderName(query.get('name'), 'name');
+    if (!name) fail(400, 'Falta el nombre de la carpeta.', 'name');
+    const section = folderSection(query.get('section'));
+    const data = load();
+    const folder = folderList(data).find((item) => item.section === section && item.name === name) ?? notFound('Carpeta no encontrada.');
+    for (const item of data.media) if (item.section === section && item.folder === name) item.folder = '';
+    data.mediaFolders = mediaFolders(data).filter((item) => !(item.section === section && item.name === name));
+    commit(user, 'media.folder.delete', name, { section, moved: folder.count });
+    return { ok: true, moved: folder.count };
 });
 route('POST', '/api/admin/lessons/:id/files', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
 route('DELETE', '/api/admin/lessons/:id/files/:fileId', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });

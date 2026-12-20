@@ -1,21 +1,79 @@
-// Controlador de «Imágenes y videos» y «Logos»: filtros en la dirección, subir, mover de carpeta,
-// copiar el enlace y borrar.
+// Controlador de «Imágenes, videos y logos»: filtros en la dirección, subir, carpetas (crear, borrar
+// y agregar varios archivos de una vez), mover cada archivo desde su lista de carpetas, copiar el
+// enlace y borrar.
 import { refresh } from '../core/events.js';
 import { toast, busy, dialog, confirmAction, formData } from '../core/ui.js';
 import { Media } from '../models/catalog.js';
-import { mediaPage, mediaHref, mediaName, foldersOf, uploadForm, moveForm, uploadName } from '../views/media.js';
+import { mediaPage, mediaHref, mediaName, foldersOf, uploadForm, folderForm, addToFolderForm, uploadName, NEW_FOLDER } from '../views/media.js';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+// Mismas reglas que el servidor para el nombre de una carpeta (avisa antes de enviar).
+const FOLDER = /^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u;
+const fieldError = (message, field) => Object.assign(new Error(message), { details: { field } });
+function folderNameOf(value, field) {
+    const name = String(value ?? '').trim().replace(/\s+/g, ' ');
+    if (!name) throw fieldError('Escribe el nombre de la carpeta.', field);
+    if (name.length > 40 || !FOLDER.test(name)) throw fieldError('La carpeta solo admite letras, números, espacios y guiones (hasta 40), y debe empezar con letra o número.', field);
+    return name;
+}
 
 // #/archivos (imágenes), #/archivos?tipo=videos y #/archivos?tipo=logos.
 const SECTION_OF = { videos: 'video', logos: 'logo' };
 export const index = ({ el, query }) => show(el, SECTION_OF[query.get('tipo')] ?? 'image', query);
 
 async function show(el, section, query) {
-    const media = await Media.all();
+    const { media, folders: saved = [] } = await Media.library();
     const filters = { folder: query.get('carpeta') ?? '', q: query.get('q') ?? '', sort: query.get('orden') ?? 'recientes' };
-    el.innerHTML = mediaPage({ media, section, filters });
-    const folders = foldersOf(media, section);
+    el.innerHTML = mediaPage({ media, folders: saved, section, filters });
+    const folders = foldersOf(media, section, saved);
+    const many = section === 'logo' ? 'logos' : 'imágenes';
+
+    // «+ Nueva carpeta» (o «+ Nueva carpeta…» en la lista de un archivo, que además lo mueve ahí).
+    const newFolder = (item = null) => dialog(folderForm(section, item), {
+        onSubmit: async (values) => {
+            const name = folderNameOf(values.name, 'name');
+            await Media.createFolder(section, name);
+            if (item) {
+                await Media.move(item.key, name);
+                toast(`Carpeta «${name}» creada y «${mediaName(item)}» movido ahí.`);
+                return refresh();
+            }
+            toast(`Carpeta «${name}» creada. Agrega ${many} con «Agregar ${many} a esta carpeta».`);
+            location.hash = mediaHref(section, { folder: name });
+        }
+    });
+
+    // Carpetas: crear, borrar (desde la columna o la barra de la carpeta abierta) y agregar varios de una vez.
+    el.addEventListener('click', async (event) => {
+        if (event.target.closest('[data-folder-new]')) return newFolder();
+        const remove = event.target.closest('[data-folder-delete]');
+        if (remove) {
+            const name = remove.dataset.folderDelete;
+            const count = folders.find((folder) => folder.name === name)?.count ?? 0;
+            const files = !count ? ' Está vacía.' : count === 1 ? ' Su archivo no se borra: queda en «Sin carpeta».' : ` Sus ${count} archivos no se borran: quedan en «Sin carpeta».`;
+            if (!await confirmAction(`Se borrará la carpeta «${name}».${files}`, { label: 'Borrar carpeta' })) return;
+            await busy(remove, async () => {
+                await Media.deleteFolder(section, name);
+                toast(`Carpeta «${name}» borrada.`);
+                if (filters.folder === name) location.hash = mediaHref(section, { q: filters.q, sort: filters.sort });
+                else refresh();
+            });
+            return;
+        }
+        if (event.target.closest('[data-folder-add]')) {
+            const folder = filters.folder;
+            dialog(addToFolderForm(section, folder, media), {
+                wide: true,
+                onSubmit: async (values, form) => {
+                    const keys = [...form.querySelectorAll('[name="keys"]:checked')].map((input) => input.value);
+                    if (!keys.length) throw new Error(`Marca al menos uno de los ${many}.`);
+                    await Media.move(keys, folder);
+                    toast(keys.length === 1 ? `Se agregó 1 archivo a «${folder}».` : `Se agregaron ${keys.length} archivos a «${folder}».`);
+                    refresh();
+                }
+            });
+        }
+    });
 
     el.querySelector('#media-search').addEventListener('submit', (event) => {
         event.preventDefault();
@@ -24,20 +82,51 @@ async function show(el, section, query) {
     });
     el.querySelector('#media-search [name="orden"]').addEventListener('change', (event) => event.target.form.requestSubmit());
 
-    el.querySelector('#media-upload')?.addEventListener('click', () => dialog(uploadForm(section, folders, filters.folder), {
+    el.querySelector('#media-upload')?.addEventListener('click', () => {
+        const box = dialog(uploadForm(section, folders, filters.folder), {
         onSubmit: async (values, form) => {
             const file = form.elements.file.files[0];
             const name = values.name.trim();
             // Revisión rápida para avisar antes de subir; el servidor vuelve a revisar todo.
             if (!SLUG.test(name)) throw Object.assign(new Error('El nombre solo admite minúsculas, números y guiones.'), { details: { field: 'name' } });
             if (!file) throw Object.assign(new Error('Elige un archivo.'), { details: { field: 'file' } });
-            const folder = values.folder.trim();
+            const folder = values.folder === NEW_FOLDER ? folderNameOf(values.new_folder, 'new_folder') : values.folder;
             if (section === 'logo') await Media.uploadLogo(name, file, folder);
             else await Media.uploadImage(name, file, folder);
             toast(section === 'logo' ? 'Logo subido.' : 'Imagen subida.');
             refresh();
         }
-    }));
+        });
+        // «+ Nueva carpeta…» muestra el campo para escribir su nombre.
+        const choice = box.querySelector('[data-folder-choice]');
+        const extra = box.querySelector('[data-new-folder-box]');
+        choice.addEventListener('change', () => {
+            extra.hidden = choice.value !== NEW_FOLDER;
+            if (!extra.hidden) extra.querySelector('input').focus();
+        });
+    });
+
+    // Lista de carpetas de cada archivo: al cambiarla se mueve en el momento.
+    el.querySelector('#media-list')?.addEventListener('change', async (event) => {
+        const select = event.target.closest('[data-move]');
+        if (!select) return;
+        const item = media.find((entry) => entry.key === select.closest('[data-key]').dataset.key);
+        if (select.value === NEW_FOLDER) {
+            select.value = item.folder;
+            return newFolder(item);
+        }
+        const folder = select.value;
+        select.disabled = true;
+        try {
+            await Media.move(item.key, folder);
+            toast(folder ? `«${mediaName(item)}» ahora está en «${folder}».` : `«${mediaName(item)}» quedó sin carpeta.`);
+            refresh();
+        } catch (error) {
+            select.disabled = false;
+            select.value = item.folder;
+            toast(error?.message ?? 'No se pudo cambiar la carpeta.', true);
+        }
+    });
 
     // «Reemplazar»: sube otro archivo con el mismo nombre y carpeta. El sitio lo muestra en todas sus páginas.
     el.querySelector('#media-list')?.addEventListener('change', async (event) => {
@@ -64,16 +153,6 @@ async function show(el, section, query) {
         const key = button?.closest('[data-key]')?.dataset.key;
         if (!key) return;
         const item = media.find((entry) => entry.key === key);
-        if (button.matches('[data-move]')) {
-            return dialog(moveForm(item, folders), {
-                onSubmit: async (values) => {
-                    const folder = values.folder.trim();
-                    await Media.move(key, folder);
-                    toast(folder ? `Movido a «${folder}».` : 'Quedó sin carpeta.');
-                    refresh();
-                }
-            });
-        }
         if (button.matches('[data-copy]')) {
             const link = new URL(`.${item.url}`, location.href).href;
             try { await navigator.clipboard.writeText(link); toast('Enlace copiado.'); } catch { toast(`Enlace: ${link}`); }

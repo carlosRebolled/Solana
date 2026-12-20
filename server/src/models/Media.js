@@ -34,7 +34,14 @@ export const Media = {
         return results.map((row) => row.key);
     },
 
-    setFolder: (db, key, folder) => db.prepare("UPDATE media SET folder = ? WHERE key = ? AND kind = 'image'").bind(folder, key).run(),
+    // Claves de imágenes y logos que existen, de entre las pedidas (los videos no se mueven de carpeta).
+    async imageKeys(db, keys) {
+        const { results } = await db.prepare(`SELECT key FROM media WHERE kind = 'image' AND key IN (${keys.map(() => '?').join(', ')})`).bind(...keys).all();
+        return results.map((row) => row.key);
+    },
+    setFolderStatement: (db, key, folder) => db.prepare("UPDATE media SET folder = ? WHERE key = ? AND kind = 'image'").bind(folder, key),
+    // Al borrar una carpeta, sus archivos de esa sección quedan sin carpeta.
+    clearFolderStatement: (db, section, name) => db.prepare("UPDATE media SET folder = '' WHERE kind = 'image' AND folder = ? AND key LIKE ?").bind(name, section === 'logo' ? 'logos/%' : 'images/%'),
 
     saveVideoStatement: (db, { key, size, originalName, userId }) => db.prepare("INSERT OR REPLACE INTO media (key, kind, content_type, size, original_name, uploaded_by) VALUES (?, 'video', 'video/mp4', ?, ?, ?)")
         .bind(key, size, originalName, userId),
