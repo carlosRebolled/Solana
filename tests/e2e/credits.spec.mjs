@@ -11,7 +11,7 @@ const demo = (extra = []) => ({ cookies: [], origins: [{ origin: 'http://127.0.0
 test.describe('ventana «Invita y gana» para quien entra por primera vez', () => {
     test.use({ storageState: fresh });
 
-    test('aparece cada vez que se abre la portada, explica cómo funciona y se cierra con «Ahora no»', async ({ page }) => {
+    test('aparece en la primera visita y luego 1 de cada 3 cargas; explica cómo funciona y se cierra con «Ahora no»', async ({ page }) => {
         await page.goto('/');
         const dialog = page.locator('#referral-dialog');
         await expect(dialog).toBeVisible({ timeout: 4000 });
@@ -24,9 +24,15 @@ test.describe('ventana «Invita y gana» para quien entra por primera vez', () =
         await expect(dialog.getByRole('link', { name: 'Obtener mi enlace' })).toHaveAttribute('href', './login.html');
         await dialog.getByRole('button', { name: 'Ahora no' }).click();
         await expect(dialog).toHaveCount(0);
-        // Al recargar vuelve a salir.
+        // En la 2.ª y 3.ª carga no sale; en la 4.ª vuelve a salir.
+        for (let load = 2; load <= 3; load += 1) {
+            await page.reload();
+            await page.waitForTimeout(2500);
+            await expect(page.locator('#referral-dialog')).toHaveCount(0);
+        }
         await page.reload();
         await expect(page.locator('#referral-dialog')).toBeVisible({ timeout: 4000 });
+        expect(await page.evaluate(() => localStorage.getItem('solara-referral-visits'))).toBe('4');
         // En otras páginas no sale.
         await page.goto('/catalogo.html');
         await page.waitForTimeout(2500);
