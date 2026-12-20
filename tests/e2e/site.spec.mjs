@@ -1678,7 +1678,7 @@ test('inicio de sesión: el panel del sello y el formulario miden casi lo mismo,
     expect(Math.abs(card.height - art.height)).toBeLessThan(120);
     expect(art.height).toBeLessThan(640);
     // La imagen del sello conserva su forma (no queda alargada).
-    const image = await page.locator('.auth-stamp img').boundingBox();
+    const image = await page.locator('.auth-stamp img.is-active').boundingBox();
     expect(image.height / image.width).toBeLessThan(1.1);
     await expect(page.locator('#login-remember')).toHaveCount(0);
 });
@@ -2170,4 +2170,25 @@ test('portada: con «reducir movimiento» las fotos de Costa Rica no se mueven n
     await expect(page.locator('#experiences-slides img.is-active')).toHaveAttribute('data-file', 'paisaje-manuel-antonio.jpg');
     expect(await page.locator('#experiences-slides img.is-active').evaluate((image) => getComputedStyle(image).animationName)).toBe('none');
     await page.close();
+});
+
+test('inicio de sesión: el sello conserva su diseño y alterna grabados de lugares de Costa Rica con su nombre y número', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/login.html');
+    const stamp = page.locator('.auth-stamp');
+    await expect(stamp.locator('.auth-stamp-top')).toHaveText(/Solara\s*Field School/);
+    await expect(stamp.locator('.auth-stamp-foot')).toHaveText(/Cartago\s*Costa Rica\s*01/);
+    const images = stamp.locator('.auth-stamp-photos img');
+    await expect(images).toHaveCount(7);
+    for (const image of await images.all()) await expect.poll(() => image.evaluate((node) => { node.loading = 'eager'; return node.complete && node.naturalWidth; })).toBe(640);
+    // El marco ocupa lo mismo que la imagen de antes: 304 × 352 el sello en computadora.
+    expect(await stamp.evaluate((node) => [node.offsetWidth, node.offsetHeight])).toEqual([304, 352]);
+    await page.mouse.move(2, 2);
+    await expect(stamp.locator('.auth-stamp-foot')).toHaveText(/Manuel Antonio\s*Costa Rica\s*02/, { timeout: 8000 });
+    await expect(stamp.locator('.auth-stamp-photos img.is-active')).toHaveAttribute('data-file', 'grabado-manuel-antonio.jpg');
+    // Con el puntero encima se detiene.
+    await stamp.hover();
+    await page.waitForTimeout(5600);
+    await expect(stamp.locator('.auth-stamp-no')).toHaveText('02');
+    expect(errors.filter((error) => !error.includes('ERR_ABORTED'))).toEqual([]);
 });
