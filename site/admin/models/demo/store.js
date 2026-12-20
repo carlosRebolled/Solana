@@ -7,7 +7,7 @@ import { staticPosts } from '../../../js/posts.js';
 const DATA_KEY = 'solara-demo-admin-data';
 const SESSION_KEY = 'solara-demo-admin-session';
 // Subir la versión vuelve a crear los datos de ejemplo guardados en el navegador.
-const VERSION = 9;
+const VERSION = 10;
 
 // Cuentas de demostración del panel. No tienen contraseña: se entra con los botones de la página
 // de acceso, y solo existen en la versión de demostración.
@@ -115,7 +115,7 @@ let cache = null;
 
 // Archivos de ejemplo para «Imágenes y videos» y «Logos»: son los que ya vienen con el sitio, ordenados
 // en carpetas de muestra. Los tamaños son los reales de site/media/.
-const SITE_IMAGES = [['field', 390470, 'Portada del sitio'], ['forest', 402906, 'Portadas de cursos'], ['trail', 442721, 'Portadas de cursos'], ['biodiversity', 323852, 'Portadas de cursos'], ['cartago-grabado', 180711, 'Portada del sitio'], ['pie-paisaje', 117672, 'Pie de página']];
+const SITE_IMAGES = [['field', 390470, 'Portada del sitio'], ['forest', 402906, 'Portadas de cursos'], ['trail', 442721, 'Portadas de cursos'], ['biodiversity', 323852, 'Portadas de cursos'], ['cartago-grabado', 180711, 'Portada del sitio'], ['pie-paisaje', 117672, 'Pie de página'], ['paisaje-manuel-antonio', 466320, 'Paisajes de Costa Rica'], ['paisaje-arenal', 413440, 'Paisajes de Costa Rica'], ['paisaje-playa-el-jobo', 638073, 'Paisajes de Costa Rica'], ['paisaje-monteverde', 410511, 'Paisajes de Costa Rica'], ['paisaje-corcovado', 366259, 'Paisajes de Costa Rica'], ['paisaje-irazu', 641868, 'Paisajes de Costa Rica']];
 const SITE_VIDEOS = { 'campo-1': 223245, 'campo-2': 225121, 'biodiversidad-1': 201411, 'biodiversidad-2': 200825, 'sendero-1': 248430, 'sendero-2': 248327 };
 function demoMedia(courses, lessons) {
     const item = (key, extra) => ({ key, kind: 'image', content_type: 'image/jpeg', original_name: null, uploader: 'Administración de demostración', created_at: daysAgo(10), ...extra });

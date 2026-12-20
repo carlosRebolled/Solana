@@ -17,6 +17,13 @@ export const SITE_MEDIA = [
     ['trail.jpg', 'images/trail.jpg', 'Portadas de cursos'],
     ['biodiversity.jpg', 'images/biodiversity.jpg', 'Portadas de cursos'],
     ['pie-paisaje.jpg', 'images/pie-paisaje.jpg', 'Pie de página'],
+    // Fotos que se alternan en «Aprende. Vive. Crece.» de la portada (sales.js → XP_SLIDES).
+    ['paisaje-manuel-antonio.jpg', 'images/paisaje-manuel-antonio.jpg', 'Paisajes de Costa Rica'],
+    ['paisaje-arenal.jpg', 'images/paisaje-arenal.jpg', 'Paisajes de Costa Rica'],
+    ['paisaje-playa-el-jobo.jpg', 'images/paisaje-playa-el-jobo.jpg', 'Paisajes de Costa Rica'],
+    ['paisaje-monteverde.jpg', 'images/paisaje-monteverde.jpg', 'Paisajes de Costa Rica'],
+    ['paisaje-corcovado.jpg', 'images/paisaje-corcovado.jpg', 'Paisajes de Costa Rica'],
+    ['paisaje-irazu.jpg', 'images/paisaje-irazu.jpg', 'Paisajes de Costa Rica'],
     ['solara-flor.png', 'logos/solara-flor.png', 'Marca'],
     ['oportunidad-carrera.png', 'logos/oportunidad-carrera.png', 'Íconos de la portada'],
     ['oportunidad-equipo.png', 'logos/oportunidad-equipo.png', 'Íconos de la portada'],

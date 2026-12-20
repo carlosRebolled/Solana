@@ -2136,3 +2136,38 @@ test('cursos que ya son tuyos: «Ya lo tienes» y un botón para seguir con la c
     await expect(page.locator('.course-row.is-owned .course-row-more')).toHaveAttribute('href', './campus.html#curso/campo/2');
     expect(errors.filter((error) => !error.includes('ERR_ABORTED'))).toEqual([]);
 });
+
+test('portada: «Aprende. Vive. Crece.» muestra fotos de lugares de Costa Rica que se alternan, con el lugar, la autoría y pausa', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.addInitScript(() => localStorage.setItem('solara-referral-off', '1'));
+    await page.goto('/');
+    const slides = page.locator('#experiences-slides img');
+    await expect(slides).toHaveCount(6);
+    await page.locator('#experiencias').scrollIntoViewIfNeeded();
+    await expect(page.locator('#experiences-slides img.is-active')).toHaveAttribute('data-file', 'paisaje-manuel-antonio.jpg');
+    await expect(page.locator('#experiences-place')).toHaveText(/Manuel Antonio.*Bernard Gagnon/);
+    // Todas las fotos existen y cargan.
+    for (const image of await slides.all()) await expect.poll(() => image.evaluate((node) => node.complete && node.naturalWidth)).toBeGreaterThan(1000);
+    // Cambia sola a la siguiente (cada 6 s) y el lugar cambia con ella.
+    await expect(page.locator('#experiences-slides img.is-active')).toHaveAttribute('data-file', 'paisaje-arenal.jpg', { timeout: 9000 });
+    await expect(page.locator('#experiences-place')).toContainText('Arenal');
+    // Con pausa se queda quieta.
+    const pause = page.locator('#experiences-pause');
+    await pause.click();
+    await expect(pause).toHaveAttribute('aria-pressed', 'true');
+    await page.waitForTimeout(6500);
+    await expect(page.locator('#experiences-slides img.is-active')).toHaveAttribute('data-file', 'paisaje-arenal.jpg');
+    expect(errors.filter((error) => !/\.mp4|ERR_ABORTED/.test(error))).toEqual([]);
+});
+
+test('portada: con «reducir movimiento» las fotos de Costa Rica no se mueven ni cambian', async ({ browser }) => {
+    const page = await browser.newPage({ reducedMotion: 'reduce' });
+    await page.addInitScript(() => localStorage.setItem('solara-referral-off', '1'));
+    await page.goto('/');
+    await page.locator('#experiencias').scrollIntoViewIfNeeded();
+    await expect(page.locator('#experiences-pause')).toBeHidden();
+    await page.waitForTimeout(6500);
+    await expect(page.locator('#experiences-slides img.is-active')).toHaveAttribute('data-file', 'paisaje-manuel-antonio.jpg');
+    expect(await page.locator('#experiences-slides img.is-active').evaluate((image) => getComputedStyle(image).animationName)).toBe('none');
+    await page.close();
+});
