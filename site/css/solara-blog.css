@@ -228,3 +228,13 @@ html:root .d-article .article-more-card h3 { margin: 0; font: 600 1.125rem/1.35 
     html:root .editorial-card, html:root .editorial-card .post-media img { transition: none; }
     html:root .editorial-card:hover, html:root .editorial-card:hover .post-media img { transform: none; }
 }
+
+/* Páginas legales (privacidad.html y condiciones.html, texto en js/legal.js): el diseño del artículo
+   con un ancho cómodo de lectura y los puntos «Por confirmar» resaltados mientras falten. */
+html:root .legal-page .article-titles, html:root .legal-page .legal-draft { max-width: 74ch; }
+html:root .d-article .article-body.legal-body { max-width: 74ch; }
+html:root .legal-body strong { color: var(--d-text); font-weight: 600; }
+html:root .legal-body a { color: var(--d-accent); text-decoration: underline; text-underline-offset: 3px; }
+html:root .legal-body a:hover { text-decoration-thickness: 2px; }
+html:root .legal-pending { padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--d-accent) 24%, transparent); color: var(--d-text); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+html:root .legal-draft { margin: 0; padding: 12px 16px; border-left: 4px solid var(--d-accent); border-radius: 0 12px 12px 0; background: var(--d-card); color: var(--d-text); font: 500 0.875rem/1.5 var(--d-font); }

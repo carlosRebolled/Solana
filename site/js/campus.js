@@ -2,7 +2,7 @@
 // navegación (barra lateral) y un espacio de clase para ver los cursos, separado del sitio público.
 // DEMOSTRACIÓN: la cuenta y sus cursos vienen de `demoAccount` (data.js). El progreso, las notas, la
 // actividad, las metas y los logros son los reales de este navegador (localStorage); ver campus-activity.js.
-import { demoAccount, englishCourses, findCourse, pathsForCourse, courses, schools, isForSale, saleState, backend } from './data.js';
+import { demoAccount, englishCourses, findCourse, pathsForCourse, courses, schools, isForSale, saleState, backend, mailboxes } from './data.js';
 import { purchases, freeAccess } from './entitlements.js';
 import { $, t, tr, lang, esc, courseText, levelText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, endSession, ring, teacherName, price, salePrice, notifyButton } from './ui.js';
 import {
@@ -588,6 +588,7 @@ function profileView() {
                         <div><dt>${tr('Cursos inscritos', 'Enrolled courses')}</dt><dd>${purchases().length + freeAccess().length}</dd></div>
                     </dl>
                     <p class="muted">${tr('Los pagos y recibos están en', 'Payments and receipts are in')} <a href="#pagos">${tr('Pagos y facturación', 'Payments and billing')}</a>.</p>
+                    <p class="muted profile-privacy">${tr('Para pedir una copia de tus datos o borrar tu cuenta, escribe a', 'To ask for a copy of your data or to delete your account, email')} <a href="mailto:${mailboxes.privacy}">${mailboxes.privacy}</a> ${tr('desde el correo de tu cuenta. Más detalles en la', 'from your account email. More details in the')} <a href="./privacidad.html">${tr('política de privacidad', 'privacy policy')}</a>.</p>
                 </section>
             </div>
         </form>`;
@@ -904,6 +905,7 @@ function paymentsView(items) {
                 <tfoot><tr><th scope="row" colspan="3">${tr('Total', 'Total')}</th><td colspan="3">${price(totalPaid)}</td></tr></tfoot>
             </table></div>
             ${paid.length ? '' : `<p class="campus-quiet">${tr('Todavía no tienes pagos.', 'You have no payments yet.')}</p>`}
+            <p class="muted pay-help">${tr('¿Un problema con un pago o quieres pedir una devolución? Escribe a', 'A problem with a payment, or want to ask for a refund? Email')} <a href="mailto:${mailboxes.support}">${mailboxes.support}</a> ${tr('con el número de pedido.', 'with the order number.')}</p>
             <p class="muted pay-note" ${backend ? 'hidden' : ''}>${tr('Pagos de demostración: no ocurrieron y no se cobró nada. Con pagos reales, aquí aparecerán los recibos de PayPal.', 'Demo payments: they did not happen and nothing was charged. With real payments, PayPal receipts will appear here.')}</p>
         </section>
         <section class="campus-box" aria-labelledby="free-title" ${freeAccess().length ? '' : 'hidden'}>

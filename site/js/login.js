@@ -69,7 +69,7 @@ function render() {
             ${emailField('email')}
             ${passwordField('login-password', tr('Contraseña', 'Password'), 'autocomplete="new-password" required minlength="10" aria-describedby="password-hint"')}
             <p class="auth-hint" id="password-hint">${passwordHint()}</p>
-            <label class="auth-check"><input id="signup-terms" type="checkbox" required> <span>${tr('Acepto las condiciones de uso y la política de privacidad.', 'I accept the terms of use and the privacy policy.')}</span></label>`,
+            <label class="auth-check"><input id="signup-terms" type="checkbox" required> <span>${tr('Acepto las <a href="./condiciones.html" target="_blank" rel="noopener">condiciones de uso</a> y la <a href="./privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.', 'I accept the <a href="./condiciones.html" target="_blank" rel="noopener">terms of use</a> and the <a href="./privacidad.html" target="_blank" rel="noopener">privacy policy</a>.')}</span></label>`,
         reset: `${passwordField('login-password', tr('Nueva contraseña', 'New password'), 'autocomplete="new-password" required minlength="10" aria-describedby="password-hint" placeholder="••••••••••••"')}
             ${passwordField('login-password-2', tr('Confirmar contraseña', 'Confirm password'), 'autocomplete="new-password" required minlength="10" placeholder="••••••••••••"')}
             <p class="auth-hint" id="password-hint">${passwordHint()}</p>`

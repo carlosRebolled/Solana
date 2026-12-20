@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <script src="./js/theme-init.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="How accounts, courses, payments, refunds and certificates work at Solara Field School.">
+    <link rel="canonical" href="https://solarafieldschool.com/condiciones">
+    <title>Terms of use | Solara Field School</title>
+    <link rel="stylesheet" href="./fonts/fonts.css">
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./css/styles.css">
+    <link rel="stylesheet" href="./css/theme.css">
+    <link rel="stylesheet" href="./css/a11y.css">
+    <link rel="stylesheet" href="./css/solara.css">
+    <link rel="stylesheet" href="./css/solara-portada.css">
+    <link rel="stylesheet" href="./css/solara-curso.css">
+    <link rel="stylesheet" href="./css/solara-catalogo.css">
+    <link rel="stylesheet" href="./css/solara-blog.css">
+    <link rel="stylesheet" href="./css/solara-cuenta.css">
+    <script type="module" src="./js/ui.js"></script>
+    <script type="module" src="./js/app.js"></script>
+    <script type="module" src="./js/legal.js"></script>
+</head>
+<body class="editorial-page" data-title-es="Condiciones de uso | Solara Field School" data-title-en="Terms of use | Solara Field School">
+    <a class="skip" href="#main" data-en="Skip to content" data-es="Ir al contenido">Skip to content</a>
+    <header class="top d-top">
+        <div class="d-wrap d-nav">
+            <a class="brand d-brand" href="./"><img src="./media/solara-flor.png" alt="" width="32" height="32"><span>solara<small>Field School · Cartago</small></span></a>
+            <nav id="main-navigation" aria-label="Main navigation" data-en-label="Main navigation" data-es-label="Principal">
+                <a href="./catalogo.html" data-en="Courses" data-es="Cursos">Courses</a>
+                <a href="./blog.html" data-en="Blog" data-es="Blog">Blog</a>
+                <a href="./organizaciones.html" data-en="Organizations" data-es="Organizaciones">Organizations</a>
+            </nav>
+            <div class="nav-actions">
+                <button class="d-icon-btn" id="open-cart" type="button"><span data-en="Cart" data-es="Carrito">Cart</span> <span id="cart-count">0</span></button>
+                <button class="d-settings-btn" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel"><span class="d-settings-icon" aria-hidden="true"></span><span class="d-settings-text">Settings</span></button>
+                <a class="d-login" id="account-link" href="./login.html"><span class="account-label">Sign in</span></a>
+                <button class="d-menu-btn mobile-menu" id="navigation-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" data-en="Menu" data-es="Menú">Menu</button>
+                <div class="d-settings" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden><select id="language"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select></div>
+            </div>
+        </div>
+    </header>
+    <main class="editorial-article d-article legal-page" id="main">
+        <div id="legal" data-legal="condiciones"></div>
+        <noscript><div class="d-wrap article-wrap"><h1>Terms of use</h1><p>Enable JavaScript to read this page.</p></div></noscript>
+    </main>
+    <footer class="site-footer" id="site-footer">
+        <noscript><div class="container footer-legal"><a href="./catalogo.html">Courses</a><a href="./blog.html">Blog</a></div></noscript>
+    </footer>
+
+    <dialog class="cart-dialog" id="cart-dialog" aria-labelledby="cart-title">
+        <div class="dialog-heading"><h2 id="cart-title" data-en="Your cart" data-es="Tu carrito">Your cart</h2><form method="dialog"><button class="button outline" aria-label="Close cart" data-en-label="Close cart" data-es-label="Cerrar carrito" data-en="Close" data-es="Cerrar">Close</button></form></div>
+        <p class="muted" data-en="Payments are not active yet. No charge will be made." data-es="Los pagos todavía no están activos. No se realizará ningún cobro.">Payments are not active yet. No charge will be made.</p>
+        <div id="cart-items"></div>
+        <div class="dialog-footer"><strong id="cart-total"></strong><button class="button dark" id="checkout" type="button" data-en="Go to payment" data-es="Ir a pagar">Go to payment</button></div>
+        <p id="checkout-status" class="muted" role="status"></p>
+    </dialog>
+</body>
+</html>

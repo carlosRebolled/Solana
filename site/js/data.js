@@ -190,8 +190,15 @@ export const demoAccount = {
 // la orden con la clave secreta (guardada con `wrangler secret put`, nunca en este archivo).
 // Códigos de descuento. `percent` o `amount` (USD). Son de DEMOSTRACIÓN mientras no haya pagos reales:
 // la versión real debe validar el código y recalcular el total en el servidor.
+// Correos de Solara por tema. Son alias de info@ en Google Workspace: todo llega a la misma bandeja.
+export const mailboxes = {
+    support: 'support@solarafieldschool.com', // ayuda con la cuenta, los cursos, los pagos y los descuentos
+    legal: 'legal@solarafieldschool.com', // condiciones de uso y asuntos legales
+    privacy: 'privacy@solarafieldschool.com' // datos personales: verlos, corregirlos o borrarlos
+};
+
 // Correo para pedir un código de descuento (se muestra debajo del campo en la página de pago).
-export let discountContactEmail = 'prueba@prueba.com';
+export let discountContactEmail = mailboxes.support;
 
 export const discountCodes = [
     { code: 'BIENVENIDA10', percent: 10, label: ['10 % de bienvenida', '10% welcome discount'] },
@@ -211,10 +218,10 @@ export const salesPage = {
 };
 
 // Datos de contacto que se muestran en el pie de todas las páginas (con servidor se cambian en el panel:
-// Ajustes → Contacto). Mientras un dato sea null no se muestra. No inventes datos: pon los reales
+// Ajustes → Contacto). Mientras un dato sea null no se muestra. El correo es el de ayuda (support@). No inventes datos: pon los reales
 // (correo, teléfono o WhatsApp con código de país, horario, redes) cuando estén listos.
 export const contactInfo = {
-    email: null,
+    email: mailboxes.support,
     phone: null,
     whatsapp: null,
     location: ['Costa Rica', 'Costa Rica'],
@@ -252,6 +259,7 @@ export const footerColumns = [
         links: [
             [['Cómo funciona', 'How it works'], './#como-funciona'],
             [['Para quién es', 'Who it is for'], './#para-quien'],
+            [['Organizaciones', 'Organizations'], './organizaciones.html'],
             [['El campus por dentro', 'Inside the campus'], './#campus-virtual'],
             [['Blog', 'Blog'], './blog.html']
         ]

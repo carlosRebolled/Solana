@@ -11,10 +11,6 @@ html:root body.home-ui .home-hero h1 { margin: 0; color: var(--d-text); font: 40
 body.home-ui .home-hero-text { max-width: none; margin: 0; color: var(--d-muted); font: 400 0.9375rem/1.625 var(--d-font); text-wrap: pretty; }
 body.home-ui .home-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding-top: 4px; }
 body.home-ui .home-hero-actions .d-btn { min-height: 46px; }
-body.home-ui .home-soon-btn { gap: 8px; padding-inline: 16px; }
-body.home-ui .home-soon-pill { padding: 1px 7px; border: 1px solid var(--d-line-strong); border-radius: 999px; color: var(--d-muted); font: 500 0.625rem/1.4 var(--d-font); }
-body.home-ui .home-soon-message { margin: -10px 0 0; }
-body.home-ui .home-soon-message:empty { display: none; }
 body.home-ui .home-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 24px 0 0; border-top: 1px solid var(--d-line); list-style: none; }
 body.home-ui .home-facts li { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 body.home-ui .home-facts strong { color: var(--d-text); font: 400 1.625rem/1 var(--d-font-title); font-variant-numeric: tabular-nums; }
@@ -163,33 +159,64 @@ body.home-ui .home-xp-items strong { color: #F3F5ED; font: 700 0.8125rem/1.35 va
 
 html:root[data-theme="black"] body.home-ui .home-xp, html:root[data-theme="brown"] body.home-ui .home-xp { --xp-panel: var(--d-card); --xp-dark: var(--d-alt); }
 
-/* ── Testimonios: uno a la vez, con regla escalonada arriba y entre la cita y la persona ── */
-body.home-ui .home-testimonials { background: var(--d-hero); }
-body.home-ui .home-quotes { display: flex; flex-direction: column; gap: 12px; max-width: 1040px; }
-body.home-ui .home-quotes-rule { position: relative; height: 1px; background: var(--d-line); }
-body.home-ui .home-quotes-rule::before { content: ""; position: absolute; top: -1px; left: 0; width: 112px; height: 2px; background: var(--d-accent); }
-body.home-ui .home-quotes-rule.is-short::before { width: 96px; }
-body.home-ui .home-quotes-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 28px; }
-html:root body.home-ui .home-quotes .home-quotes-eyebrow { margin: 0; color: var(--d-accent); font: 500 0.6875rem/1.4 var(--d-font); letter-spacing: .14em; text-transform: uppercase; }
-body.home-ui .home-quotes-note { margin: 0; color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); }
-body.home-ui .home-quote { display: grid; grid-template-columns: 2fr 10fr; gap: 32px; align-items: start; }
-body.home-ui .home-quote-side { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
-body.home-ui .home-quote-mark { color: color-mix(in srgb, var(--d-muted) 35%, transparent); font: 400 4.5rem/1 var(--d-font-title); user-select: none; }
-body.home-ui .home-quote-badge { padding: 4px 12px; border-radius: 999px; background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.6875rem/1.3 var(--d-font); }
-body.home-ui .home-quote-main { display: flex; flex-direction: column; gap: 28px; margin: 0; }
-body.home-ui .home-quote-main blockquote { margin: 0; }
-body.home-ui .home-quote-main blockquote p { min-height: 3.6em; margin: 0; color: var(--d-text); font: 400 clamp(1.5rem, 3vw, 2rem)/1.35 var(--d-font-title); text-wrap: pretty; }
-body.home-ui .home-quote-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: -8px; }
-body.home-ui .home-quote-person { display: flex; align-items: center; gap: 14px; min-width: 0; }
-body.home-ui .home-quote-avatar { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 48px; height: 48px; border: 1px solid color-mix(in srgb, var(--d-accent) 40%, transparent); border-radius: 16px; background: var(--d-card); color: var(--d-accent); font: 600 0.875rem/1 var(--d-font); }
-body.home-ui .home-quote-person strong { display: block; color: var(--d-text); font: 600 0.9375rem/1.3 var(--d-font); }
-body.home-ui .home-quote-person small { display: block; margin-top: 2px; color: var(--d-muted); font: 400 0.6875rem/1.4 var(--d-font); letter-spacing: .06em; text-transform: uppercase; }
-body.home-ui .home-quote-controls { display: flex; flex: none; align-items: center; gap: 6px; }
-body.home-ui .home-quote-count { margin-right: 6px; color: var(--d-muted); font: 400 0.75rem/1 var(--d-font); font-variant-numeric: tabular-nums; }
-body.home-ui .home-quote-btn { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid var(--d-line-strong); border-radius: 12px; background: var(--d-card); color: var(--d-text); font: 600 1rem/1 var(--d-font); cursor: pointer; transition: border-color .2s, color .2s, background-color .2s; }
-body.home-ui .home-quote-btn:hover { border-color: var(--d-accent); color: var(--d-accent); }
-body.home-ui .home-quote-btn.is-next { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); }
-body.home-ui .home-quote-btn.is-next:hover { border-color: var(--d-text); background: var(--d-text); color: var(--d-bg); }
+/* ── Testimonios: tarjetas de colores que se deslizan de lado ──
+   Cada modo de color tiene sus cuatro tonos (fondo, texto, comillas y forma), de la misma familia que su
+   fondo para que combinen. Oscuro usa el manual de marca: bosque, salvia, carbón y un verde medio, con el
+   lima solo en las comillas (nunca de fondo). Claro, Negro y Café siguen su propia paleta. */
+body.home-ui .home-testimonials {
+    --q1-bg: #005044; --q1-ink: #F3F5ED; --q1-mark: #D9EE92; --q1-shape: #0B5E51;
+    --q2-bg: #A8CBB9; --q2-ink: #003D34; --q2-mark: #005044; --q2-shape: #97BFAA;
+    --q3-bg: #26332F; --q3-ink: #F3F5ED; --q3-mark: #A8CBB9; --q3-shape: #2E423B;
+    --q4-bg: #2F6B5E; --q4-ink: #F3F5ED; --q4-mark: #D9EE92; --q4-shape: #387869;
+    overflow: hidden; background: var(--d-hero);
+}
+html:root[data-theme="light"] body.home-ui .home-testimonials {
+    --q1-bg: #A8CBB9; --q1-ink: #003D34; --q1-mark: #005044; --q1-shape: #97BFAA;
+    --q2-bg: #005044; --q2-ink: #F3F5ED; --q2-mark: #D9EE92; --q2-shape: #0B5E51;
+    --q3-bg: #D5E5DA; --q3-ink: #005044; --q3-mark: #005044; --q3-shape: #C3D9CA;
+    --q4-bg: #DCE7C6; --q4-ink: #26332F; --q4-mark: #005044; --q4-shape: #CCDCAE;
+}
+html:root[data-theme="black"] body.home-ui .home-testimonials {
+    --q1-bg: #262626; --q1-ink: #F3F5ED; --q1-mark: #D9EE92; --q1-shape: #303030;
+    --q2-bg: #C9CBC4; --q2-ink: #141414; --q2-mark: #1A1A1A; --q2-shape: #BBBDB5;
+    --q3-bg: #333333; --q3-ink: #F3F5ED; --q3-mark: #C9CBC4; --q3-shape: #3D3D3D;
+    --q4-bg: #1E1E1E; --q4-ink: #F3F5ED; --q4-mark: #D9EE92; --q4-shape: #2A2A2A;
+}
+html:root[data-theme="brown"] body.home-ui .home-testimonials {
+    --q1-bg: #3B2F2F; --q1-ink: #F6EBDD; --q1-mark: #EBB66E; --q1-shape: #463838;
+    --q2-bg: #D9C8B4; --q2-ink: #2A2121; --q2-mark: #6B4E3A; --q2-shape: #CDB9A2;
+    --q3-bg: #5A4336; --q3-ink: #F6EBDD; --q3-mark: #EBB66E; --q3-shape: #664D3E;
+    --q4-bg: #C9A27A; --q4-ink: #2A2121; --q4-mark: #4A3426; --q4-shape: #BC946B;
+}
+body.home-ui .home-quotes-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: 32px; }
+body.home-ui .home-quotes-note { margin: 0; color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
+body.home-ui .home-quote-carousel { --quote-pad: calc(max(0px, (100% - 1600px) / 2) + clamp(32px, 4vw, 72px)); position: relative; }
+body.home-ui .home-quote-track { display: grid; grid-auto-columns: clamp(272px, 30vw, 400px); grid-auto-flow: column; gap: 24px; margin: 0; padding: 4px var(--quote-pad) 12px; overflow-x: auto; overscroll-behavior-x: contain; list-style: none; scroll-padding-inline: var(--quote-pad); scroll-snap-type: x mandatory; scrollbar-width: none; }
+body.home-ui .home-quote-track::-webkit-scrollbar { display: none; }
+body.home-ui .home-quote-track:focus-visible { outline: 3px solid var(--d-accent); outline-offset: -3px; }
+body.home-ui .home-quote-card { --quote-bg: var(--q1-bg); --quote-ink: var(--q1-ink); --quote-mark: var(--q1-mark); --quote-shape: var(--q1-shape); position: relative; display: flex; min-height: 420px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--quote-ink) 14%, transparent); border-radius: 24px; background: var(--quote-bg); color: var(--quote-ink); scroll-snap-align: start; }
+body.home-ui .home-quote-card.is-tone-2 { --quote-bg: var(--q2-bg); --quote-ink: var(--q2-ink); --quote-mark: var(--q2-mark); --quote-shape: var(--q2-shape); }
+body.home-ui .home-quote-card.is-tone-3 { --quote-bg: var(--q3-bg); --quote-ink: var(--q3-ink); --quote-mark: var(--q3-mark); --quote-shape: var(--q3-shape); }
+body.home-ui .home-quote-card.is-tone-4 { --quote-bg: var(--q4-bg); --quote-ink: var(--q4-ink); --quote-mark: var(--q4-mark); --quote-shape: var(--q4-shape); }
+body.home-ui .home-quote-shape { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--quote-shape); stroke: var(--quote-shape); stroke-width: 36; stroke-linejoin: round; pointer-events: none; }
+body.home-ui .home-quote-card figure { position: relative; display: flex; flex: 1; flex-direction: column; gap: 14px; margin: 0; padding: 32px 32px 30px; }
+body.home-ui .home-quote-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+body.home-ui .home-quote-mark { height: .62em; color: var(--quote-mark); font: 700 4.5rem/1 var(--d-font-title); user-select: none; }
+body.home-ui .home-quote-badge { padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--quote-ink) 45%, transparent); border-radius: 999px; background: var(--quote-bg); color: var(--quote-ink); font: 600 0.6875rem/1.3 var(--d-font); letter-spacing: .04em; }
+body.home-ui .home-quote-card blockquote { margin: 0; }
+body.home-ui .home-quote-card blockquote p { margin: 0; color: var(--quote-ink); font: 600 clamp(1.3rem, 1.6vw, 1.5rem)/1.28 var(--d-font-title); text-wrap: pretty; }
+body.home-ui .home-quote-card figcaption { margin-top: auto; padding-top: 20px; }
+body.home-ui .home-quote-card figcaption strong { display: block; color: var(--quote-ink); font: 700 0.9375rem/1.3 var(--d-font); }
+body.home-ui .home-quote-card figcaption small { display: block; margin-top: 2px; color: var(--quote-ink); font: 400 0.8125rem/1.4 var(--d-font); opacity: .85; }
+/* Flechas redondas encima de las tarjetas; cada una se ve solo si hay más hacia ese lado. */
+body.home-ui .home-quote-arrow { position: absolute; top: calc(50% - 28px); z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--d-accent); box-shadow: 0 6px 18px rgba(0, 0, 0, .25); color: var(--d-accent-ink); cursor: pointer; transition: transform .2s, background-color .2s; }
+body.home-ui .home-quote-arrow[hidden] { display: none; }
+body.home-ui .home-quote-arrow:hover { background: var(--d-accent-hover); transform: scale(1.06); }
+body.home-ui .home-quote-arrow:focus-visible { outline: 3px solid var(--d-accent); outline-offset: 3px; }
+body.home-ui .home-quote-arrow.is-next { right: max(12px, calc(var(--quote-pad) - 28px)); }
+body.home-ui .home-quote-arrow.is-prev { left: max(12px, calc(var(--quote-pad) - 28px)); }
+body.home-ui .home-quote-arrow.is-prev svg { transform: scaleX(-1); }
+html:root[data-a11y-calm] body.home-ui .home-quote-arrow { transition: none; }
 
 @media (max-width: 960px) {
     body.home-ui .home-xp { grid-template-columns: 1fr; }
@@ -199,10 +226,11 @@ body.home-ui .home-quote-btn.is-next:hover { border-color: var(--d-text); backgr
 @media (max-width: 640px) {
     body.home-ui .home-xp-brand { gap: 40px; min-height: 0; padding: 28px 24px; }
     body.home-ui .home-xp-list { padding: 28px 24px; }
-    body.home-ui .home-quote { grid-template-columns: 1fr; gap: 16px; }
-    body.home-ui .home-quote-side { flex-direction: row; align-items: center; justify-content: space-between; }
-    body.home-ui .home-quote-mark { font-size: 3.5rem; }
-    body.home-ui .home-quote-count { display: none; }
+    body.home-ui .home-quote-carousel { --quote-pad: 20px; }
+    body.home-ui .home-quote-track { grid-auto-columns: 82%; gap: 16px; }
+    body.home-ui .home-quote-card { min-height: 380px; }
+    body.home-ui .home-quote-card figure { padding: 26px 24px 24px; }
+    body.home-ui .home-quote-arrow { width: 48px; height: 48px; top: calc(50% - 24px); }
 }
 body.home-ui .home-course[data-state="soon"] .home-course-price { font-size: 1rem; }
 

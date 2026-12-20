@@ -88,6 +88,10 @@ async function render(browser, page, lang) {
     const html = await tab.evaluate(({ dataset, lang }) => {
         // Quita lo que los scripts vuelven a crear al abrir la página.
         document.querySelector('.help-chat')?.remove();
+        // El buscador del encabezado lo crea search.js al abrir la página.
+        document.getElementById('site-search')?.remove();
+        document.getElementById('search-dialog')?.remove();
+        document.querySelector('.d-top')?.classList.remove('is-compact', 'is-tight');
         // «Iniciar sesión» ya viene en la plantilla: se guarda como está (sin sesión).
         // El panel «Configuración» lo dibuja settings.js al abrir la página: se guarda vacío.
         const panel = document.getElementById('settings-panel');
@@ -136,7 +140,7 @@ try {
         }
     }
     // sitemap.xml con las páginas principales y todas las generadas, con sus alternativas de idioma.
-    const main = ['', 'catalogo', 'blog'];
+    const main = ['', 'catalogo', 'organizaciones', 'blog', 'privacidad', 'condiciones'];
     const today = new Date().toISOString().slice(0, 10);
     const entry = (loc, alternates = []) => `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${today}</lastmod>\n${alternates.map(([lang, href]) => `    <xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`).join('\n')}${alternates.length ? '\n' : ''}  </url>`;
     const generated = written.map(({ page, lang }) => entry(pageUrl(page.kind, page.id, lang), [['es', pageUrl(page.kind, page.id, 'es')], ['en', pageUrl(page.kind, page.id, 'en')]]));

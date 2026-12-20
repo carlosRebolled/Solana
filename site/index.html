@@ -45,8 +45,7 @@
             <nav id="main-navigation" aria-label="Main navigation" data-en-label="Main navigation" data-es-label="Principal">
                 <a href="./catalogo.html" data-en="Courses" data-es="Cursos">Courses</a>
                 <a href="./blog.html" data-en="Blog" data-es="Blog">Blog</a>
-                <a href="./#escribenos" data-en="Contact" data-es="Contacto">Contact</a>
-                <a href="./#preguntas" data-en="Questions" data-es="Preguntas">Questions</a>
+                <a href="./organizaciones.html" data-en="Organizations" data-es="Organizaciones">Organizations</a>
             </nav>
             <div class="nav-actions">
                 <button class="d-icon-btn" id="open-cart" type="button"><span data-en="Cart" data-es="Carrito">Cart</span> <span id="cart-count">0</span></button>
@@ -69,10 +68,8 @@
                     <p class="home-hero-text" data-en="Short online courses for students and recent graduates who want to work in environmental education, conservation, camps or youth programs. Each one turns a real field skill into a method you can apply and explain." data-es="Cursos cortos en línea para estudiantes y recién graduados que quieren trabajar en educación ambiental, conservación, campamentos o programas juveniles. Cada uno convierte una habilidad de campo real en un método que puedes aplicar y explicar.">Short online courses for students and recent graduates who want to work in environmental education, conservation, camps or youth programs. Each one turns a real field skill into a method you can apply and explain.</p>
                     <div class="home-hero-actions">
                         <a class="d-btn is-primary is-arrow" id="hero-cta" href="#cursos" data-en="See the courses" data-es="Ver los cursos">See the courses</a>
-                        <!-- Para organizaciones (línea institucional): todavía no existe. Se ve, pero solo avisa «Próximamente». -->
-                        <button class="d-btn is-ghost d-soon home-soon-btn" id="agreements-soon" type="button" aria-disabled="true" aria-describedby="agreements-note"><span data-en="For organizations" data-es="Para organizaciones">For organizations</span> <span class="home-soon-pill" data-en="Coming soon" data-es="Próximamente">Coming soon</span></button>
+                        <a class="d-btn is-ghost" id="hero-organizations" href="./organizaciones.html" data-en="For organizations" data-es="Para organizaciones">For organizations</a>
                     </div>
-                    <p class="d-soon-note home-soon-message" id="agreements-note" role="status"></p>
                     <!-- Garantías cerca del botón: todas son ciertas hoy (pago por curso, PayPal, acceso al pagar). -->
                     <ul class="home-assure" aria-label="What you can count on" data-en-label="What you can count on" data-es-label="Con qué puedes contar">
                         <li><svg class="home-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span data-en="Pay only for the course you choose" data-es="Pagas solo el curso que eliges">Pay only for the course you choose</span></li>
@@ -274,7 +271,7 @@
                                 <li><svg class="home-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span data-en="Staff training · coming soon" data-es="Capacitación de equipos · próximamente">Staff training · coming soon</span></li>
                                 <li><svg class="home-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span data-en="Program design · coming soon" data-es="Diseño de programas · próximamente">Program design · coming soon</span></li>
                             </ul>
-                            <a class="home-audience-link" href="#escribenos" data-en="Write to us" data-es="Escríbenos">Write to us</a>
+                            <a class="home-audience-link" href="./organizaciones.html" data-en="For organizations" data-es="Para organizaciones">For organizations</a>
                         </div>
                     </li>
                 </ul>
@@ -297,17 +294,15 @@
             </div>
         </section>
 
-        <!-- Testimonios: uno a la vez, con flechas. Son de EJEMPLO (data.js → testimonials) y se marcan así. -->
+        <!-- Testimonios: tarjetas de colores de la marca que se deslizan de lado, con flechas.
+             Son de EJEMPLO (data.js → testimonials) y se marcan así. -->
         <section class="d-section home-testimonials" id="testimonios" aria-labelledby="testimonials-title">
-            <div class="d-wrap home-quotes">
-                <div class="home-quotes-rule" aria-hidden="true"></div>
-                <div class="home-quotes-top">
-                    <h2 class="home-quotes-eyebrow" id="testimonials-title" data-en="/ Testimonials" data-es="/ Testimonios">/ Testimonials</h2>
-                    <p class="home-quotes-note" data-en="Sample testimonials: not from real people yet." data-es="Testimonios de ejemplo: todavía no son de personas reales.">Sample testimonials: not from real people yet.</p>
-                </div>
-                <div class="home-quote" id="testimonial" aria-live="polite"></div>
-                <noscript data-en="Enable JavaScript to read the testimonials." data-es="Activa JavaScript para leer los testimonios.">Enable JavaScript to read the testimonials.</noscript>
+            <div class="d-wrap home-quotes-top">
+                <h2 class="d-title" id="testimonials-title" data-en="Testimonials" data-es="Testimonios">Testimonials</h2>
+                <p class="home-quotes-note" data-en="Sample testimonials: not from real people yet." data-es="Testimonios de ejemplo: todavía no son de personas reales.">Sample testimonials: not from real people yet.</p>
             </div>
+            <div class="home-quote-carousel" id="testimonial"></div>
+            <noscript><div class="d-wrap" data-en="Enable JavaScript to read the testimonials." data-es="Activa JavaScript para leer los testimonios.">Enable JavaScript to read the testimonials.</div></noscript>
         </section>
 
         <!-- Cierre: una última invitación clara, con las mismas garantías del principio. -->
