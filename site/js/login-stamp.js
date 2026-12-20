@@ -1,7 +1,8 @@
 // Sello del inicio de sesión: el diseño no cambia (papel, «Solara Field School», lugar y número), pero la
 // imagen va pasando por lugares de Costa Rica, todos en el mismo estilo de grabado verde que el de Cartago
 // (hechos con scripts/engrave-images.mjs). Abajo cambian el lugar y el número: 01, 02…
-// Se detiene con el puntero encima, con la pestaña oculta y con «reducir movimiento» (queda Cartago).
+// Cambia solo por tiempo, al mismo ritmo que las fotos de la portada (cada 6 s, fundido de 1,2 s).
+// Se detiene con la pestaña oculta y con «reducir movimiento» (queda Cartago).
 import { tr, onLanguage } from './ui.js';
 
 export const STAMP_PLACES = [
@@ -13,7 +14,7 @@ export const STAMP_PLACES = [
     { file: 'grabado-corcovado.jpg', es: 'Corcovado', en: 'Corcovado' },
     { file: 'grabado-irazu.jpg', es: 'Volcán Irazú', en: 'Irazú Volcano' }
 ];
-const STAMP_MS = 5000;
+const STAMP_MS = 6000; // igual que SLIDE_MS de sales.js (portada)
 
 const stamp = document.querySelector('.auth-stamp');
 const first = stamp?.querySelector('img');
@@ -35,7 +36,6 @@ if (stamp && first) {
 
     let current = 0;
     let timer = 0;
-    let hovered = false;
     const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-a11y-calm');
     const show = (index) => {
         const images = [...frame.children];
@@ -47,11 +47,9 @@ if (stamp && first) {
     };
     const schedule = () => {
         clearInterval(timer);
-        if (calm() || hovered || document.hidden || frame.children.length < 2) return;
+        if (calm() || document.hidden || frame.children.length < 2) return;
         timer = setInterval(() => show(current + 1), STAMP_MS);
     };
-    stamp.addEventListener('pointerenter', () => { hovered = true; schedule(); });
-    stamp.addEventListener('pointerleave', () => { hovered = false; schedule(); });
     document.addEventListener('visibilitychange', schedule);
     onLanguage(() => { show(current); schedule(); });
 }

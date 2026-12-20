@@ -2183,12 +2183,10 @@ test('inicio de sesión: el sello conserva su diseño y alterna grabados de luga
     for (const image of await images.all()) await expect.poll(() => image.evaluate((node) => { node.loading = 'eager'; return node.complete && node.naturalWidth; })).toBe(640);
     // El marco ocupa lo mismo que la imagen de antes: 304 × 352 el sello en computadora.
     expect(await stamp.evaluate((node) => [node.offsetWidth, node.offsetHeight])).toEqual([304, 352]);
-    await page.mouse.move(2, 2);
+    // Cambia solo por tiempo, al mismo ritmo que la portada (cada 6 s), aunque el puntero esté encima.
+    await stamp.hover();
     await expect(stamp.locator('.auth-stamp-foot')).toHaveText(/Manuel Antonio\s*Costa Rica\s*02/, { timeout: 8000 });
     await expect(stamp.locator('.auth-stamp-photos img.is-active')).toHaveAttribute('data-file', 'grabado-manuel-antonio.jpg');
-    // Con el puntero encima se detiene.
-    await stamp.hover();
-    await page.waitForTimeout(5600);
-    await expect(stamp.locator('.auth-stamp-no')).toHaveText('02');
+    await expect(stamp.locator('.auth-stamp-no')).toHaveText('03', { timeout: 8000 });
     expect(errors.filter((error) => !error.includes('ERR_ABORTED'))).toEqual([]);
 });
