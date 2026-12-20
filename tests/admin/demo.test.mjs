@@ -85,6 +85,31 @@ test('archivos: la demostración trae ejemplos en carpetas y deja moverlos (pero
     await assert.rejects(call('POST', '/api/admin/uploads/logo', {}), /demostración/);
 });
 
+test('archivos: en la demostración las carpetas se crean vacías, se llenan de una vez y se borran', async () => {
+    startSession('admin');
+    const folders = async (section) => (await call('GET', '/api/admin/media')).folders.filter((item) => item.section === section);
+    const folderOf = async (key) => (await call('GET', '/api/admin/media')).media.find((item) => item.key === key).folder;
+    assert.ok((await folders('logo')).some((item) => item.name === 'Marca' && item.count > 0), 'las carpetas de ejemplo ya están');
+
+    // Nueva y vacía; no se repite el nombre.
+    assert.deepEqual((await call('POST', '/api/admin/media/folders', { section: 'image', name: ' Para   revisar ' })).folder, { section: 'image', name: 'Para revisar', count: 0 });
+    assert.ok((await folders('image')).some((item) => item.name === 'Para revisar' && item.count === 0));
+    await assert.rejects(call('POST', '/api/admin/media/folders', { section: 'image', name: 'para revisar' }), /Ya hay una carpeta «Para revisar»/);
+    await assert.rejects(call('POST', '/api/admin/media/folders', { section: 'video', name: 'Clases' }), /section/);
+
+    // Varias imágenes a la carpeta de una vez; si falta una, no se mueve ninguna.
+    await assert.rejects(call('PUT', '/api/admin/media/folder', { keys: ['images/forest.jpg', 'images/nada.jpg'], folder: 'Para revisar' }), /ya no existe/);
+    assert.notEqual(await folderOf('images/forest.jpg'), 'Para revisar');
+    assert.equal((await call('PUT', '/api/admin/media/folder', { keys: ['images/forest.jpg', 'images/field.jpg'], folder: 'Para revisar' })).moved, 2);
+    assert.equal((await folders('image')).find((item) => item.name === 'Para revisar').count, 2);
+
+    // Al borrarla, sus imágenes quedan en «Sin carpeta» y la carpeta desaparece.
+    assert.equal((await call('DELETE', '/api/admin/media/folders?section=image&name=Para%20revisar')).moved, 2);
+    assert.deepEqual([await folderOf('images/forest.jpg'), await folderOf('images/field.jpg')], ['', '']);
+    assert.equal((await folders('image')).some((item) => item.name === 'Para revisar'), false);
+    await assert.rejects(call('DELETE', '/api/admin/media/folders?section=image&name=Para%20revisar'), /no encontrada/);
+});
+
 test('blog: el colaborador escribe y publica, pero solo borra sus artículos', async () => {
     startSession('editor');
     const before = (await call('GET', '/api/admin/posts')).posts;

@@ -1,7 +1,7 @@
-// «Imágenes y videos» y «Logos»: carpetas, filtros, pestañas y formularios.
+// «Imágenes, videos y logos»: carpetas, filtros, pestañas y formularios.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mediaPage, filterMedia, foldersOf, mediaHref, uploadForm, moveForm, NO_FOLDER, imagePicker, iconPicker, uploadName } from '../../site/admin/views/media.js';
+import { mediaPage, filterMedia, foldersOf, mediaHref, uploadForm, folderForm, addToFolderForm, NO_FOLDER, NEW_FOLDER, imagePicker, iconPicker, uploadName } from '../../site/admin/views/media.js';
 import { schoolForm } from '../../site/admin/views/schools.js';
 
 const evil = '<img src=x onerror=alert(1)>';
@@ -54,12 +54,73 @@ test('archivos: pestañas, carpetas con contador y tarjetas; los videos en tabla
 
 test('archivos: todo nombre y carpeta se escapa; el archivo no viaja con el formulario', () => {
     const bad = [{ key: 'logos/x.png', section: 'logo', url: '/media/logos/x.png', folder: evil, original_name: evil, size: 1, created_at: '2026-01-01' }];
-    for (const html of [mediaPage({ media: bad, section: 'logo', filters: { q: evil } }), moveForm(bad[0], foldersOf(bad, 'logo')), uploadForm('logo', foldersOf(bad, 'logo'), evil)]) {
+    const saved = [{ section: 'logo', name: evil, count: 1 }];
+    for (const html of [mediaPage({ media: bad, folders: saved, section: 'logo', filters: { q: evil } }), mediaPage({ media: bad, folders: saved, section: 'logo', filters: { folder: evil } }),
+        folderForm('logo', bad[0]), addToFolderForm('logo', 'Marca', bad), addToFolderForm('logo', evil, bad), uploadForm('logo', foldersOf(bad, 'logo'), evil)]) {
         assert.equal(html.includes('<img src=x'), false);
     }
-    assert.match(uploadForm('logo', [{ name: 'Marca', count: 1 }], 'Marca'), /<option value="Marca">/);
-    assert.match(uploadForm('logo', [], 'Marca'), /name="folder"[^>]*value="Marca"|value="Marca"[^>]*name="folder"/);
-    assert.match(uploadForm('image', [], NO_FOLDER), /name="folder" type="text" value=""/);
+    // Al subir, la carpeta se elige de la lista (la que se está viendo ya viene elegida).
+    assert.match(uploadForm('logo', [{ name: 'Marca', count: 1 }], 'Marca'), /<select name="folder" data-folder-choice>.*<option value="Marca" selected>Marca<\/option>/s);
+    assert.match(uploadForm('image', [], NO_FOLDER), /<option value="" selected>Sin carpeta/);
+    // «+ Nueva carpeta…» muestra el campo para el nombre, escondido al principio.
+    assert.ok(uploadForm('image', []).includes(`<option value="${NEW_FOLDER}">+ Nueva carpeta…</option>`));
+    assert.match(uploadForm('image', []), /<div class="wide" data-new-folder-box hidden>.*name="new_folder"/s);
+});
+
+test('carpetas: «+ Nueva carpeta», las vacías también se ven y cada una se puede borrar', () => {
+    const saved = [{ section: 'image', name: 'Cursos', count: 1 }, { section: 'image', name: 'Vacía', count: 0 }, { section: 'logo', name: 'Aliados', count: 0 }];
+    assert.deepEqual(foldersOf(media, 'image', saved), [{ name: 'Árboles', count: 1 }, { name: 'Cursos', count: 1 }, { name: 'Vacía', count: 0 }]);
+    assert.deepEqual(foldersOf(media, 'logo', saved), [{ name: 'Aliados', count: 0 }, { name: 'Marca', count: 1 }], 'cada pestaña con sus carpetas');
+    const images = mediaPage({ media, folders: saved, section: 'image' });
+    assert.match(images, /<button class="adm-btn ghost sm" type="button" data-folder-new>\+ Nueva carpeta<\/button>/);
+    assert.match(images, /<span>Vacía<\/span><span class="adm-count-soft">0<\/span><\/a><button class="adm-folder-delete" type="button" data-folder-delete="Vacía" aria-label="Borrar la carpeta «Vacía»"/);
+    assert.match(images, /data-folder-delete="Cursos"/);
+    assert.doesNotMatch(images, /data-folder-delete=""/, '«Todas» y «Sin carpeta» no se borran');
+    assert.match(images, /sus archivos no se borran: quedan en «Sin carpeta»/);
+    assert.doesNotMatch(images, /adm-folder-bar/, 'la barra solo sale dentro de una carpeta');
+    assert.doesNotMatch(mediaPage({ media, folders: saved, section: 'image', filters: { folder: NO_FOLDER } }), /adm-folder-bar/);
+    // Los videos se agrupan por curso: sin crear ni borrar carpetas.
+    const videos = mediaPage({ media, folders: saved, section: 'video', filters: { folder: 'Campo' } });
+    assert.doesNotMatch(videos, /data-folder-new|data-folder-delete|adm-folder-bar|data-move/);
+});
+
+test('carpetas: dentro de una, agregar varias de una vez o borrarla; cada archivo cambia de carpeta desde su lista', () => {
+    const saved = [{ section: 'image', name: 'Cursos', count: 1 }, { section: 'image', name: 'Vacía', count: 0 }];
+    const empty = mediaPage({ media, folders: saved, section: 'image', filters: { folder: 'Vacía' } });
+    assert.match(empty, /<div class="adm-folder-bar"><h2>Carpeta «Vacía»<\/h2>/);
+    assert.match(empty, /data-folder-add>Agregar imágenes a esta carpeta<\/button>/);
+    assert.match(empty, /<button class="adm-btn danger sm" type="button" data-folder-delete="Vacía"[^>]*>Borrar carpeta<\/button>/);
+    assert.match(empty, /La carpeta «Vacía» está vacía/);
+    assert.match(mediaPage({ media, folders: [], section: 'logo', filters: { folder: 'Marca' } }), /Agregar logos a esta carpeta/);
+
+    // En cada tarjeta, la lista de carpetas con la suya elegida y «+ Nueva carpeta…». Ya no hay que escribir.
+    const page = mediaPage({ media, folders: saved, section: 'image' });
+    const bosque = page.split('data-key="images/bosque.jpg"')[1].split('</li>')[0];
+    assert.match(bosque, /<select data-move aria-label="Carpeta de «bosque.jpg»">/);
+    assert.match(bosque, /<option value="" >Sin carpeta<\/option>/);
+    assert.match(bosque, /<option value="Cursos" selected>Cursos<\/option>/);
+    assert.match(bosque, /<option value="Vacía" >Vacía<\/option>/, 'también las carpetas vacías');
+    assert.ok(bosque.includes(`<option value="${NEW_FOLDER}">+ Nueva carpeta…</option>`));
+    assert.doesNotMatch(bosque, /data-move>Mover|type="text"/);
+    const suelta = page.split('data-key="images/suelta.jpg"')[1].split('</li>')[0];
+    assert.match(suelta, /<option value="" selected>Sin carpeta/);
+
+    // «Agregar a esta carpeta»: las imágenes de otras carpetas o sin carpeta, para marcar varias.
+    const add = addToFolderForm('image', 'Cursos', media);
+    assert.match(add, /<h2>Agregar imágenes a «Cursos»<\/h2>/);
+    assert.deepEqual([...add.matchAll(/name="keys" value="([^"]+)"/g)].map(([, key]) => key), ['images/arbol.jpg', 'images/suelta.jpg']);
+    assert.match(add, /En «Árboles»/);
+    assert.match(add, /<small>Sin carpeta<\/small>/);
+    assert.match(add, /type="submit">Agregar a la carpeta/);
+    assert.doesNotMatch(add, /logos\/|videos\//, 'solo imágenes');
+    const full = addToFolderForm('logo', 'Marca', media);
+    assert.match(full, /Todos los logos ya están en esta carpeta/);
+    assert.doesNotMatch(full, /type="submit"/);
+
+    // Carpeta nueva desde la lista de un archivo: avisa que se moverá ahí.
+    assert.match(folderForm('image', media[2]), /«suelta.jpg» se moverá a esta carpeta/);
+    assert.match(folderForm('logo'), /Por ejemplo «Aliados»/);
+    assert.match(folderForm('image'), /type="submit">Crear carpeta/);
 });
 
 test('selectores: miniatura de la portada, logos como ícono y «Subir nueva» sin viajar con el formulario', () => {

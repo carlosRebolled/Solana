@@ -279,6 +279,19 @@ await step('admin: logos y carpetas para ordenar los archivos', async () => {
     assert.deepEqual([item.section, item.folder], ['logo', 'Aliados']);
     assert.ok(list.data.media.some((entry) => entry.section === 'video' && entry.folder === 'Curso de prueba'), 'el video queda en la carpeta de su curso');
     assert.equal((await student.call('PUT', '/api/admin/media/folder', { key: 'logos/logo-prueba.png', folder: 'X' })).status, 403);
+    // Carpetas: una nueva existe vacía, se llena de una vez y al borrarla el logo queda sin carpeta.
+    const created = await admin.call('POST', '/api/admin/media/folders', { section: 'logo', name: 'Para revisar' });
+    assert.equal(created.status, 201, JSON.stringify(created.data));
+    assert.equal((await admin.call('POST', '/api/admin/media/folders', { section: 'logo', name: 'para revisar' })).status, 409);
+    assert.equal((await student.call('POST', '/api/admin/media/folders', { section: 'logo', name: 'Otra' })).status, 403);
+    const folderOf = async (name) => (await admin.call('GET', '/api/admin/media')).data.folders.find((entry) => entry.section === 'logo' && entry.name === name);
+    assert.equal((await folderOf('Para revisar')).count, 0);
+    assert.equal((await admin.call('PUT', '/api/admin/media/folder', { keys: ['logos/logo-prueba.png'], folder: 'Para revisar' })).data.moved, 1);
+    assert.equal((await folderOf('Para revisar')).count, 1);
+    const dropped = await admin.call('DELETE', '/api/admin/media/folders?section=logo&name=Para%20revisar');
+    assert.deepEqual([dropped.status, dropped.data.moved], [200, 1]);
+    assert.equal(await folderOf('Para revisar'), undefined);
+    assert.equal((await admin.call('GET', '/api/admin/media')).data.media.find((entry) => entry.key === 'logos/logo-prueba.png').folder, '');
     const removed = await admin.call('DELETE', '/api/admin/media?key=logos%2Flogo-prueba.png');
     assert.equal(removed.status, 200);
     assert.equal((await anon.call('GET', '/media/logos/logo-prueba.png')).status, 404);

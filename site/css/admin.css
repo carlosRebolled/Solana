@@ -193,7 +193,27 @@ body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Robot
 .adm-media-thumb.is-logo { padding: 14px; background: repeating-conic-gradient(rgba(127, 127, 127, .16) 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
 .adm-media-thumb.is-logo img { inset: 14px; width: calc(100% - 28px); height: calc(100% - 28px); object-fit: contain; }
 .adm-media-info { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 6px; min-width: 0; overflow-wrap: anywhere; }
-.adm-media-folder { font-weight: 600; color: var(--color-text-secondary); }
+/* Carpetas: «+ Nueva carpeta», botón × para borrar cada una y barra de la carpeta abierta. */
+.adm-folders-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+.adm-folders-head .adm-label { margin: 0; }
+.adm-folder-row { display: flex; align-items: center; gap: 2px; }
+.adm-folder-row > a { flex: 1; min-width: 0; }
+.adm-folder-delete { flex: none; width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; color: var(--color-text-secondary); font-size: 18px; line-height: 1; cursor: pointer; }
+.adm-folder-delete:hover, .adm-folder-delete:focus-visible { background: var(--color-error-surface); color: var(--color-error); }
+.adm-folder-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--color-border-soft); border-radius: 12px; background: var(--color-background); }
+.adm-folder-bar h2 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.adm-media-move { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; color: var(--color-text-secondary); font-size: 12px; font-weight: 600; }
+.adm-media-move select { width: 100%; }
+/* «Agregar a esta carpeta»: miniaturas para marcar varias de una vez. */
+.adm-pick-grid { list-style: none; margin: 10px 0; padding: 2px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); max-height: min(55vh, 520px); overflow: auto; }
+.adm-pick-item { position: relative; display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 8px; border: 1px solid var(--color-border-soft); border-radius: 10px; cursor: pointer; }
+.adm-pick-item:has(input:checked) { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
+.adm-pick-item input { position: absolute; top: 14px; left: 14px; z-index: 1; width: 18px; height: 18px; margin: 0; accent-color: var(--color-accent); }
+.adm-pick-thumb { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 6px; background: var(--color-surface-raised); }
+.adm-pick-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.adm-pick-thumb.is-logo img { padding: 8px; object-fit: contain; }
+.adm-pick-text { display: flex; flex-direction: column; gap: 2px; font-size: 13px; overflow-wrap: anywhere; }
+.adm-pick-text small { color: var(--color-text-secondary); }
 .adm-media-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 12px 12px; margin-top: auto; }
 @media (max-width: 760px) {
     .adm-media { grid-template-columns: minmax(0, 1fr); }

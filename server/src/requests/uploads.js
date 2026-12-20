@@ -33,10 +33,27 @@ export async function imageUploadRequest(request) {
 }
 
 // Carpeta del panel: letras (con tildes), números, espacios, guiones y guiones bajos; vacía = «Sin carpeta».
-export function folderName(value) {
-    const result = text(value ?? '', { field: 'folder', max: 40 }).replace(/\s+/g, ' ');
-    if (result && !/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(result)) throw badRequest('La carpeta solo admite letras, números, espacios y guiones, y debe empezar con letra o número.', { field: 'folder' });
+export function folderName(value, field = 'folder') {
+    const result = text(value ?? '', { field, max: 40 }).replace(/\s+/g, ' ');
+    if (result && !/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(result)) throw badRequest('La carpeta solo admite letras, números, espacios y guiones, y debe empezar con letra o número.', { field });
     return result;
+}
+
+// Sección de una carpeta: la pestaña Imágenes o la pestaña Logos (los videos no usan carpetas).
+const folderSection = (value) => oneOf(value, ['image', 'logo'], { field: 'section' });
+
+// Carpeta nueva: su sección y un nombre que no puede quedar vacío.
+export function folderCreateRequest(body) {
+    const name = folderName(body?.name, 'name');
+    if (!name) throw badRequest('Escribe el nombre de la carpeta.', { field: 'name' });
+    return { section: folderSection(body?.section), name };
+}
+
+// Carpeta que se borra (?section=image|logo&name=…). Sus archivos quedan en «Sin carpeta».
+export function folderDeleteRequest(params) {
+    const name = folderName(params.get('name'), 'name');
+    if (!name) throw badRequest('Falta el nombre de la carpeta.', { field: 'name' });
+    return { section: folderSection(params.get('section')), name };
 }
 
 // Logos: PNG (con fondo transparente), WebP o JPG de hasta 5 MB. Se guardan con su extensión real.
@@ -63,7 +80,12 @@ export function mediaKey(value) {
     return key;
 }
 
-export const folderRequest = (body) => ({ key: mediaKey(body.key), folder: folderName(body.folder) });
+// Mover a una carpeta: uno ({ key }) o varios archivos a la vez ({ keys: [...] }, hasta 200).
+export function folderRequest(body) {
+    const keys = Array.isArray(body?.keys) ? body.keys : [body?.key];
+    if (!keys.length || keys.length > 200) throw badRequest('Elige entre 1 y 200 archivos para mover.', { field: 'keys' });
+    return { keys: [...new Set(keys.map(mediaKey))], folder: folderName(body?.folder) };
+}
 
 export function videoKey(value) {
     const key = String(value ?? '');

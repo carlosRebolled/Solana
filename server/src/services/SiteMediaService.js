@@ -2,7 +2,8 @@
 // «Imágenes y videos» y poder cambiarlos. Se hace solo al abrir la lista (mediaLibrary). Se copian a R2 con su registro en la tabla media;
 // desde entonces el sitio los entrega desde R2 (MediaController), así que reemplazarlos en el panel
 // cambia todas las páginas que los usan. Se puede repetir: lo que ya se trajo no se toca.
-import { Media } from '../models/Media.js';
+import { Media, describe } from '../models/Media.js';
+import { MediaFolder } from '../models/MediaFolder.js';
 import { School, SCHOOL_SHAPES } from '../models/School.js';
 
 // Formas de las escuelas → logo que las reemplaza (site/media/iconos/, hechos con scripts/school-icons.mjs).
@@ -39,6 +40,7 @@ export async function importSiteMedia(env, origin, user) {
         const contentType = (response.headers.get('Content-Type') ?? (file.endsWith('.png') ? 'image/png' : 'image/jpeg')).split(';')[0];
         await env.FILES.put(key, bytes, { httpMetadata: { contentType } });
         await Media.saveImage(env.DB, { key, contentType, size: bytes.byteLength, originalName: `Del sitio: ${file}`, userId: user.id, folder });
+        if (folder) await MediaFolder.ensureStatement(env.DB, describe({ key }).section, folder).run();
         imported += 1;
     }
     // Las escuelas con una forma pasan a usar su logo: así se ve en el catálogo y se cambia en «Logos».

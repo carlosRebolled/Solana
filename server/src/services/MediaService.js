@@ -2,7 +2,8 @@
 // también los archivos de cada clase (tabla lesson_files).
 import { badRequest, conflict, notFound } from '../lib/http.js';
 import { Lesson } from '../models/Lesson.js';
-import { Media } from '../models/Media.js';
+import { Media, describe } from '../models/Media.js';
+import { MediaFolder } from '../models/MediaFolder.js';
 import { School } from '../models/School.js';
 import { LessonFile, MAX_FILES_PER_LESSON } from '../models/LessonFile.js';
 import { newId } from '../lib/crypto.js';
@@ -23,6 +24,7 @@ export async function storeImage(env, user, { name, type, bytes, filename, folde
     const key = `images/${name}.jpg`;
     await env.FILES.put(key, bytes, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=86400' } });
     await Media.saveImage(env.DB, { key, contentType: type, size: bytes.byteLength, originalName: filename, userId: user.id, folder });
+    if (folder) await MediaFolder.ensureStatement(env.DB, 'image', folder).run();
     return { key, name, url: `/media/${name}.jpg`, size: bytes.byteLength, folder };
 }
 
@@ -31,6 +33,7 @@ export async function storeLogo(env, user, { name, type, ext, bytes, filename, f
     const key = `logos/${name}.${ext}`;
     await env.FILES.put(key, bytes, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=86400' } });
     await Media.saveImage(env.DB, { key, contentType: type, size: bytes.byteLength, originalName: filename, userId: user.id, folder });
+    if (folder) await MediaFolder.ensureStatement(env.DB, 'logo', folder).run();
     const twins = await Media.logoTwins(env.DB, name, key);
     for (const old of twins) await School.replaceLogo(env.DB, old.slice(6), key.slice(6));
     await deleteObjects(env, twins);
@@ -45,9 +48,32 @@ export async function deleteMedia(env, key) {
     await deleteObjects(env, [key]);
 }
 
-export async function moveToFolder(env, { key, folder }) {
-    const result = await Media.setFolder(env.DB, key, folder);
-    if (!result.meta?.changes) throw notFound('Archivo no encontrado.');
+// Mueve una o varias imágenes o logos a una carpeta (vacía = «Sin carpeta»). Si la carpeta no estaba en
+// la lista, se agrega. Todo o nada: si falta un archivo, no se mueve ninguno.
+export async function moveToFolder(env, { keys, folder }) {
+    const found = await Media.imageKeys(env.DB, keys);
+    if (found.length !== keys.length) throw notFound(keys.length === 1 ? 'Archivo no encontrado.' : 'Alguno de los archivos ya no existe. Recarga la página.');
+    const sections = new Set(keys.map((key) => describe({ key }).section));
+    await env.DB.batch([
+        ...keys.map((key) => Media.setFolderStatement(env.DB, key, folder)),
+        ...(folder ? [...sections].map((section) => MediaFolder.ensureStatement(env.DB, section, folder)) : [])
+    ]);
+}
+
+// Carpeta nueva y vacía en Imágenes o en Logos. No se repite un nombre (sin importar mayúsculas).
+export async function createFolder(env, { section, name }) {
+    const taken = (await MediaFolder.all(env.DB)).find((folder) => folder.section === section && folder.name.toLowerCase() === name.toLowerCase());
+    if (taken) throw conflict(`Ya hay una carpeta «${taken.name}».`);
+    await MediaFolder.ensureStatement(env.DB, section, name).run();
+    return { section, name, count: 0 };
+}
+
+// Borra la carpeta, no sus archivos: quedan en «Sin carpeta». Devuelve cuántos archivos tenía.
+export async function deleteFolder(env, { section, name }) {
+    const folder = (await MediaFolder.all(env.DB)).find((item) => item.section === section && item.name === name);
+    if (!folder) throw notFound('Carpeta no encontrada.');
+    await env.DB.batch([Media.clearFolderStatement(env.DB, section, name), MediaFolder.deleteStatement(env.DB, section, name)]);
+    return { moved: folder.count };
 }
 
 export async function startVideo(env, user, { lessonId, contentType, size }) {

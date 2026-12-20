@@ -3,9 +3,10 @@ import { json, readJson } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
 import { authorize } from '../../policies/StaffPolicy.js';
 import { Media } from '../../models/Media.js';
+import { MediaFolder } from '../../models/MediaFolder.js';
 import * as media from '../../services/MediaService.js';
 import { mediaLibrary } from '../../services/SiteMediaService.js';
-import { imageUploadRequest, logoUploadRequest, mediaKey, folderRequest, videoKey, videoStartRequest, videoPartRequest, videoCompleteRequest, lessonFileRequest } from '../../requests/uploads.js';
+import { imageUploadRequest, logoUploadRequest, mediaKey, folderRequest, folderCreateRequest, folderDeleteRequest, videoKey, videoStartRequest, videoPartRequest, videoCompleteRequest, lessonFileRequest } from '../../requests/uploads.js';
 
 export async function uploadImage(request, env) {
     const user = await authorize(env, request, 'catalog');
@@ -21,13 +22,30 @@ export async function uploadLogo(request, env) {
     return json({ key: logo.key, name: logo.name, url: logo.url }, { status: 201 });
 }
 
-// Mueve una imagen o un logo a otra carpeta (vacía = «Sin carpeta»).
+// Mueve una o varias imágenes o logos a otra carpeta (vacía = «Sin carpeta»).
 export async function moveMedia(request, env) {
     const user = await authorize(env, request, 'catalog');
     const data = folderRequest(await readJson(request));
     await media.moveToFolder(env, data);
-    await audit(env, request, user, 'media.folder', data.key, { folder: data.folder });
-    return json({ ok: true });
+    await audit(env, request, user, 'media.folder', data.keys.length === 1 ? data.keys[0] : `${data.keys.length} archivos`, { folder: data.folder, keys: data.keys });
+    return json({ ok: true, moved: data.keys.length });
+}
+
+// Carpeta nueva y vacía en Imágenes o en Logos.
+export async function createFolder(request, env) {
+    const user = await authorize(env, request, 'catalog');
+    const folder = await media.createFolder(env, folderCreateRequest(await readJson(request)));
+    await audit(env, request, user, 'media.folder.create', folder.name, { section: folder.section });
+    return json({ folder }, { status: 201 });
+}
+
+// Borra una carpeta; sus archivos no se borran, quedan en «Sin carpeta».
+export async function deleteFolder(request, env) {
+    const user = await authorize(env, request, 'catalog');
+    const data = folderDeleteRequest(new URL(request.url).searchParams);
+    const { moved } = await media.deleteFolder(env, data);
+    await audit(env, request, user, 'media.folder.delete', data.name, { section: data.section, moved });
+    return json({ ok: true, moved });
 }
 
 export async function startVideo(request, env) {
@@ -65,7 +83,7 @@ export async function index(request, env) {
     const user = await authorize(env, request, 'catalog');
     const { media: list, imported } = await mediaLibrary(env, new URL(request.url).origin, user);
     if (imported) await audit(env, request, user, 'media.import', 'sitio', { imported });
-    return json({ media: list });
+    return json({ media: list, folders: await MediaFolder.all(env.DB) });
 }
 
 // Solo imágenes y logos: los videos se quitan desde su clase.
