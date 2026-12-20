@@ -52,6 +52,85 @@ function renderExperiences() {
     $('experiences-heading').innerHTML = tr('Nuestras <em>oportunidades</em> <span>y <em>experiencias</em> educativas</span>', 'Our educational <em>opportunities</em> <span>and <em>experiences</em></span>');
 }
 
+// Fondo del bloque: fotos de lugares reales de Costa Rica que se alternan con un fundido y un zoom
+// lento (como un GIF, pero más liviano y nítido). Cada foto dice qué lugar es y quién la tomó.
+// Son de Wikimedia Commons con licencia CC0 (uso libre). Los archivos están en site/media/ y se pueden
+// reemplazar en el panel («Imágenes y videos» → «Portada: paisajes de Costa Rica»).
+// Con «reducir movimiento» se queda la primera foto, sin zoom ni cambios.
+export const XP_SLIDES = [
+    { file: 'paisaje-manuel-antonio.jpg', es: 'Parque Nacional Manuel Antonio', en: 'Manuel Antonio National Park', by: 'Bernard Gagnon' },
+    { file: 'paisaje-arenal.jpg', es: 'Volcán Arenal', en: 'Arenal Volcano', by: 'Bernard Gagnon' },
+    { file: 'paisaje-playa-el-jobo.jpg', es: 'Playa El Jobo, Guanacaste', en: 'El Jobo Beach, Guanacaste', by: 'Y2358' },
+    { file: 'paisaje-monteverde.jpg', es: 'Bosque nuboso de Monteverde', en: 'Monteverde cloud forest', by: 'Isabella Jusková' },
+    { file: 'paisaje-corcovado.jpg', es: 'Parque Nacional Corcovado, península de Osa', en: 'Corcovado National Park, Osa Peninsula', by: 'Bernard Gagnon' },
+    { file: 'paisaje-irazu.jpg', es: 'Volcán Irazú, Cartago', en: 'Irazú Volcano, Cartago', by: 'Bernard Gagnon' }
+];
+const SLIDE_MS = 6000;
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let slide = 0;
+let slideTimer = 0;
+let paused = false;
+let inView = false;
+
+function showSlide(index) {
+    const box = $('experiences-slides');
+    const images = [...box.querySelectorAll('img')];
+    if (!images.length) return;
+    slide = (index + images.length) % images.length;
+    images.forEach((image, position) => image.classList.toggle('is-active', position === slide));
+    const current = XP_SLIDES.find((item) => item.file === images[slide].dataset.file);
+    $('experiences-place').innerHTML = current ? `<strong>${esc(tr(current.es, current.en))}</strong> <span>${esc(tr('Foto', 'Photo'))}: ${esc(current.by)}</span>` : '';
+}
+
+function scheduleSlides() {
+    clearInterval(slideTimer);
+    const many = $('experiences-slides').querySelectorAll('img').length > 1;
+    $('experiences-pause').hidden = !many || calm();
+    if (!many || calm() || paused || !inView || document.hidden) return;
+    slideTimer = setInterval(() => showSlide(slide + 1), SLIDE_MS);
+}
+
+function drawPause() {
+    const button = $('experiences-pause');
+    button.setAttribute('aria-pressed', String(paused));
+    button.setAttribute('aria-label', paused ? tr('Reanudar las fotos', 'Play the photos') : tr('Pausar las fotos', 'Pause the photos'));
+    button.innerHTML = paused
+        ? '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5v14l11-7Z" fill="currentColor"/></svg>'
+        : '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>';
+}
+
+function renderSlides() {
+    const box = $('experiences-slides');
+    if (!box) return;
+    if (!box.childElementCount) {
+        box.innerHTML = XP_SLIDES.map((item, index) => `<img src="./media/${item.file}" alt="" width="1600" height="1067" loading="lazy" decoding="async" data-file="${item.file}"${index === 0 ? ' class="is-active"' : ''}>`).join('');
+        // Si una foto no carga, se quita; sin fotos queda el color del bloque.
+        for (const image of box.querySelectorAll('img')) {
+            image.addEventListener('error', () => {
+                const wasActive = image.classList.contains('is-active');
+                image.remove();
+                if (wasActive) showSlide(slide);
+                scheduleSlides();
+            });
+        }
+        $('experiences-pause').addEventListener('click', () => {
+            paused = !paused;
+            drawPause();
+            scheduleSlides();
+        });
+        // Solo avanza mientras el bloque se ve y la pestaña está abierta.
+        if ('IntersectionObserver' in window) {
+            new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; scheduleSlides(); }, { rootMargin: '100px' }).observe(box);
+        } else {
+            inView = true;
+        }
+        document.addEventListener('visibilitychange', scheduleSlides);
+    }
+    showSlide(slide);
+    drawPause();
+    scheduleSlides();
+}
+
 // Testimonios: tarjetas de colores que se deslizan de lado; las flechas avanzan una tarjeta. Los cuatro
 // tonos salen del modo de color elegido (solara-portada.css → --q1 … --q4), así combinan con el fondo.
 // Son de ejemplo: la nota y cada tarjeta lo dicen. Cada tono tiene su forma de fondo (decorativa).
@@ -113,6 +192,7 @@ $('testimonial')?.addEventListener('click', (event) => {
 onLanguage(() => {
     renderFacts();
     renderExperiences();
+    renderSlides();
     renderTestimonial();
     $('home-feedback').innerHTML = feedbackForm('home');
     translateAlt();

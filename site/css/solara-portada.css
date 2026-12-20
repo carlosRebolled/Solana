@@ -141,7 +141,26 @@ body.home-ui #home-feedback .feedback-privacy { margin: -8px 0 0; color: var(--d
    Pieza de marca: verde bosque, carbón, lima y blanco; en los modos negro y café toma los fondos de
    ese modo (las líneas de contorno son blancas y casi transparentes, sirven en cualquiera). */
 body.home-ui .home-xp { --xp-panel: #005044; --xp-dark: #26332F; display: grid; grid-template-columns: 7fr 5fr; overflow: hidden; border: 1px solid var(--d-line); border-radius: 24px; box-shadow: 0 24px 60px -15px rgba(0, 0, 0, .45); color: #F3F5ED; }
-body.home-ui .home-xp-brand { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 64px; min-height: 420px; padding: 48px; background: var(--xp-panel) url("../media/contornos.svg") center / cover no-repeat; }
+body.home-ui .home-xp-brand { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 64px; min-height: 420px; padding: 48px; isolation: isolate; overflow: hidden; background: var(--xp-panel); }
+/* Fotos de Costa Rica que se alternan (sales.js): fundido de 1,2 s y zoom lento mientras se ve cada una. */
+body.home-ui .home-xp-slides { position: absolute; inset: 0; z-index: -2; }
+body.home-ui .home-xp-slides img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.02); transition: opacity 1.2s ease; }
+body.home-ui .home-xp-slides img.is-active { opacity: 1; animation: xp-zoom 7.2s ease-out both; }
+@keyframes xp-zoom { from { transform: scale(1.02); } to { transform: scale(1.12); } }
+/* Velo oscuro: el lema y el título se leen sobre cualquier foto. */
+body.home-ui .home-xp-brand::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(10, 20, 18, .55) 0%, rgba(10, 20, 18, .18) 38%, rgba(10, 20, 18, .35) 60%, rgba(10, 20, 18, .82) 100%); pointer-events: none; }
+body.home-ui .home-xp-title { text-shadow: 0 2px 18px rgba(0, 0, 0, .45); }
+body.home-ui .home-xp-place { position: absolute; right: 20px; top: 20px; z-index: 1; max-width: 60%; margin: 0; padding: 6px 12px; border-radius: 999px; background: rgba(10, 20, 18, .55); color: #F3F5ED; font: 500 0.75rem/1.3 var(--d-font); text-align: right; backdrop-filter: blur(4px); }
+body.home-ui .home-xp-place:empty { display: none; }
+body.home-ui .home-xp-place span { opacity: .75; }
+body.home-ui .home-xp-place span::before { content: "· "; }
+body.home-ui .home-xp-pause { position: absolute; right: 20px; bottom: 20px; z-index: 1; display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid rgba(243, 245, 237, .5); border-radius: 50%; background: rgba(10, 20, 18, .55); color: #F3F5ED; cursor: pointer; }
+body.home-ui .home-xp-pause:hover { background: rgba(10, 20, 18, .8); }
+body.home-ui .home-xp-pause:focus-visible { outline: 3px solid #D9EE92; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+    body.home-ui .home-xp-slides img { transition: none; }
+    body.home-ui .home-xp-slides img.is-active { animation: none; transform: none; }
+}
 body.home-ui .home-xp-motto { width: fit-content; margin: 0; padding: 20px 24px; border-radius: 16px; background: var(--xp-dark); color: #D9EE92; font: 700 1rem/1.4 var(--d-font); box-shadow: 0 6px 16px rgba(0, 0, 0, .25); }
 body.home-ui .home-xp-statement { display: flex; flex-direction: column; gap: 20px; max-width: none; }
 html:root body.home-ui .home-xp .home-xp-title { margin: 0; color: #F3F5ED; font: 700 clamp(2.125rem, 4vw, 2.75rem)/1.12 var(--d-font); letter-spacing: -.02em; }
@@ -220,6 +239,11 @@ html:root[data-a11y-calm] body.home-ui .home-quote-arrow { transition: none; }
 
 @media (max-width: 960px) {
     body.home-ui .home-xp { grid-template-columns: 1fr; }
+    /* El lugar de la foto pasa abajo (junto a la pausa) para no tapar el lema. */
+    body.home-ui .home-xp .home-xp-brand { padding-bottom: 84px; }
+    body.home-ui .home-xp-place { top: auto; right: 68px; bottom: 20px; left: 20px; max-width: none; width: fit-content; border-radius: 12px; text-align: left; }
+    body.home-ui .home-xp-place span { display: block; }
+    body.home-ui .home-xp-place span::before { content: none; }
     body.home-ui .home-xp-brand { min-height: 360px; padding: 32px; }
     body.home-ui .home-xp-list { padding: 32px; }
 }
