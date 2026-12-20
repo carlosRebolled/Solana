@@ -44,5 +44,16 @@ export const School = {
     updateStatement: (db, id, data) => db.prepare(`UPDATE schools SET ${FIELDS.map((field) => `${field} = ?`).join(', ')} WHERE id = ?`)
         .bind(...FIELDS.map((field) => data[field]), id),
 
-    deleteStatement: (db, id) => db.prepare('DELETE FROM schools WHERE id = ?').bind(id)
+    deleteStatement: (db, id) => db.prepare('DELETE FROM schools WHERE id = ?').bind(id),
+
+    // Escuelas cuyo ícono es un logo (shape = 'logo:<archivo>').
+    async logoUsage(db, file) {
+        const row = await db.prepare('SELECT COUNT(*) AS total FROM schools WHERE shape = ?').bind(`logo:${file}`).first();
+        return row.total;
+    },
+
+    // Un logo subido de nuevo con otra extensión: las escuelas que lo usaban pasan al nuevo archivo.
+    useLogoForShape: (db, shape, file) => db.prepare('UPDATE schools SET shape = ? WHERE shape = ?').bind(`logo:${file}`, shape).run(),
+
+    replaceLogo: (db, from, to) => db.prepare('UPDATE schools SET shape = ? WHERE shape = ?').bind(`logo:${to}`, `logo:${from}`).run()
 };

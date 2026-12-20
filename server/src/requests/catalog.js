@@ -6,6 +6,7 @@ import { text, oneOf, integer, bool, slug, priceToCents } from '../lib/validate.
 import { COURSE_STATUSES, COURSE_LEVELS, COURSE_WAVES, Course } from '../models/Course.js';
 import { School, SCHOOL_COLORS, SCHOOL_SHAPES } from '../models/School.js';
 import { LearningPath } from '../models/LearningPath.js';
+import { Media } from '../models/Media.js';
 
 const position = (value) => integer(value ?? 0, { field: 'position', min: 0, max: 10000 });
 const englishOr = (value, fallback, max) => text(value, { field: 'title_en', max }) || fallback;
@@ -56,6 +57,8 @@ export async function courseRequest(db, body) {
     };
 }
 
+const guide = (value, field) => text(typeof value === 'string' ? value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join('\n') : value, { field, max: 3000 });
+
 export function lessonRequest(body) {
     const title_es = text(body.title_es, { field: 'title_es', min: 2, max: 160, required: true });
     return {
@@ -63,6 +66,9 @@ export function lessonRequest(body) {
         title_en: englishOr(body.title_en, title_es, 160),
         summary_es: text(body.summary_es, { field: 'summary_es', max: 1000 }),
         summary_en: text(body.summary_en, { field: 'summary_en', max: 1000 }),
+        // Guía para practicar: un paso por línea, sin líneas vacías.
+        guide_es: guide(body.guide_es, 'guide_es'),
+        guide_en: guide(body.guide_en, 'guide_en'),
         is_preview: bool(body.is_preview) ? 1 : 0,
         duration_s: integer(body.duration_s, { field: 'duration_s', min: 0, max: 86400, nullable: true })
     };
@@ -76,7 +82,16 @@ export function lessonOrderRequest(body, currentIds) {
     return order;
 }
 
-export function schoolRequest(body) {
+// Ícono de la escuela: una de las formas de siempre o un logo subido en «Logos» (logo:<archivo>).
+async function schoolIcon(db, value) {
+    const icon = String(value ?? '');
+    if (!icon.startsWith('logo:')) return oneOf(icon || 'compass', SCHOOL_SHAPES, { field: 'shape', fallback: 'compass' });
+    const file = icon.slice(5);
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*\.(?:png|jpg|webp)$/.test(file) || !(await Media.find(db, `logos/${file}`))) throw badRequest('Ese logo no existe. Súbelo en «Logos» o elige otro.', { field: 'shape' });
+    return icon;
+}
+
+export async function schoolRequest(db, body) {
     const title_es = text(body.title_es, { field: 'title_es', min: 3, max: 160, required: true });
     return {
         topic: slug(body.topic, { field: 'topic' }),
@@ -86,7 +101,7 @@ export function schoolRequest(body) {
         description_en: text(body.description_en, { field: 'description_en', max: 1000 }),
         image: slug(body.image || 'forest', { field: 'image' }),
         color: oneOf(body.color, SCHOOL_COLORS, { field: 'color', fallback: 'lime' }),
-        shape: oneOf(body.shape, SCHOOL_SHAPES, { field: 'shape', fallback: 'compass' }),
+        shape: await schoolIcon(db, body.shape),
         position: position(body.position)
     };
 }

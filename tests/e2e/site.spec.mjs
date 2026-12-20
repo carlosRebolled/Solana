@@ -203,7 +203,8 @@ test('idioma: el cambio a inglés traduce las partes generadas', async ({ page }
     await page.goto('/');
     await setLanguage(page, 'en');
     await expect(page.locator('#hero-title')).toHaveText('Field skills for outdoor and environmental educators');
-    await expect(page.locator('#site-footer .d-footer-links a').first()).toHaveText('Courses');
+    await expect(page.locator('#site-footer .d-footer-col h2')).toHaveText(['Courses', 'Solara', 'Help']);
+    await expect(page.locator('#site-footer .d-footer-links a').first()).toHaveText('Fieldwork fundamentals');
     await expect(page.locator('#catalog-title')).toHaveText('Short courses for future outdoor and environmental educators');
     await setLanguage(page, 'es');
     await expect(page.locator('#catalog-title')).toHaveText('Cursos cortos para futuros educadores ambientales y al aire libre');
@@ -672,13 +673,65 @@ test('portada: bloque «Escríbenos» con las preguntas debajo de su texto, tamb
 test('pie: mismo pie en todas las páginas, con «Configuración»', async ({ page }) => {
     for (const route of ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/login.html', '/pago.html']) {
         await page.goto(route);
-        await expect(page.locator('#site-footer .d-footer-links a'), route).toHaveText(['Cursos', 'Blog', 'Campus', 'Contacto']);
-        await expect(page.locator('#site-footer .d-footer-brand'), route).toContainText('Costa Rica');
+        await expect(page.locator('#site-footer .d-footer-col h2'), route).toHaveText(['Cursos', 'Solara', 'Ayuda']);
+        await expect(page.locator('#site-footer .d-footer-links a'), route).toHaveText(['Fundamentos de trabajo de campo', 'Observación de biodiversidad', 'Lectura del paisaje', 'Todos los cursos', 'Cómo funciona', 'Para quién es', 'El campus por dentro', 'Blog', 'Preguntas frecuentes', 'Escríbenos', 'Mi campus', 'Iniciar sesión']);
+        await expect(page.locator('#site-footer .d-footer-contact'), route).toContainText('Costa Rica');
+        await expect(page.locator('#site-footer .d-footer-art img'), route).toHaveAttribute('src', './media/pie-paisaje.jpg');
     }
     // «Configuración» del pie abre el mismo panel del encabezado.
     await page.locator('#site-footer [data-open-settings]').click();
     await expect(page.getByRole('dialog', { name: 'Configuración' })).toBeVisible();
 });
+test('pie: ilustración con el cielo en degradado, enlaces que existen y ningún dato inventado', async ({ page }) => {
+    await page.goto('/');
+    const footer = page.locator('#site-footer');
+    await footer.scrollIntoViewIfNeeded();
+    // La ilustración (volcán, montañas, vacas y plantas) es decorativa y carga entera.
+    const art = footer.locator('.d-footer-art img');
+    await expect(art).toHaveAttribute('alt', '');
+    await expect.poll(() => art.evaluate((image) => image.complete && image.naturalWidth)).toBe(1493);
+    // Su cielo blanco toma el degradado que empieza con el color de la sección de arriba.
+    const look = await art.evaluate((image) => ({ blend: getComputedStyle(image).mixBlendMode, sky: getComputedStyle(image.parentElement).backgroundImage, above: getComputedStyle(document.querySelector('.home-write-section')).backgroundColor }));
+    expect(look.blend).toBe('multiply');
+    expect(look.sky.startsWith(`linear-gradient(${look.above}`), look.sky).toBe(true);
+    // Cada enlace lleva a una página que existe y, si tiene #, a una sección que existe.
+    const links = await footer.locator('a[href]').evaluateAll((items) => items.map((item) => item.href));
+    expect(links.length).toBeGreaterThan(10);
+    for (const href of new Set(links)) {
+        const url = new URL(href);
+        expect(url.origin, href).toBe(new URL(page.url()).origin);
+        expect((await page.request.get(url.pathname)).status(), href).toBe(200);
+        if (url.hash && url.pathname.endsWith('/')) await expect(page.locator(url.hash), href).toHaveCount(1);
+    }
+    // Sin datos de contacto configurados no aparecen teléfono, correo ni redes; sí «Escríbenos».
+    await expect(footer.locator('.d-footer-contact')).not.toContainText(/tel\.|correo|@/);
+    await expect(footer.locator('.d-footer-circle')).toHaveCount(1);
+    await expect(footer.locator('a[href^="https://"], a[href^="mailto:"], a[href^="tel:"]')).toHaveCount(0);
+    await expect(footer.locator('.d-footer-note')).toHaveText('Catálogo, precios y compras de demostración. No se realiza ningún cobro.');
+    await expect(footer.locator('.d-footer-legal')).toHaveText(`© ${new Date().getFullYear()} Solara Field School. Todos los derechos reservados.`);
+    // El círculo de mensaje abre el chat de ayuda sin salir de la página.
+    await footer.locator('.d-footer-circle').click();
+    await expect(page.locator('.help-bubble')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page).toHaveURL(/\/(\?.*)?$/);
+});
+
+test('pie: el cielo empieza con el color de lo que queda encima y se tiñe con el modo de color', async ({ page }) => {
+    const sky = () => page.locator('#site-footer .d-footer-art').evaluate((art) => getComputedStyle(art).backgroundImage);
+    const above = (selector) => page.locator(selector).last().evaluate((element) => getComputedStyle(element).backgroundColor);
+    for (const [route, selector] of [['/', '.home-write-section'], ['/cursos/campo.html', '.cd-band'], ['/pago.html', '.co-page'], ['/login.html', 'main.auth-stage']]) {
+        await page.goto(route);
+        await page.locator('#site-footer .d-footer-art').waitFor();
+        expect((await sky()).startsWith(`linear-gradient(${await above(selector)}`), `${route}: ${await sky()}`).toBe(true);
+    }
+    // El horizonte nunca es blanco: toma un tono claro del modo (en Café, beige) y sigue al modo elegido.
+    await page.goto('/');
+    expect(await sky()).not.toContain('rgb(255, 255, 255)');
+    await setTheme(page, 'Café');
+    await expect.poll(sky).toContain('rgb(220, 198, 168)');
+    expect((await sky()).startsWith(`linear-gradient(${await above('.home-write-section')}`)).toBe(true);
+    expect(await page.locator('#site-footer .d-footer-art img').evaluate((image) => getComputedStyle(image).filter)).toContain('sepia');
+});
+
 test('clase: «Empezar» abre el aula del campus y los enlaces viejos del reproductor también llevan ahí', async ({ page }) => {
     await page.goto('/login.html');
     await demoLogin(page);

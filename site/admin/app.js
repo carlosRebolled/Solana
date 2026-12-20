@@ -31,7 +31,7 @@ const SECTIONS = [
     { id: 'panel', label: 'Resumen', permission: 'catalog', list: dashboard.show },
     { id: 'cursos', label: 'Cursos y clases', permission: 'catalog', list: courses.index, detail: courses.show },
     { id: 'escuelas', label: 'Escuelas y rutas', permission: 'catalog', list: schools.index },
-    { id: 'archivos', label: 'Imágenes y videos', permission: 'catalog', list: media.index },
+    { id: 'archivos', label: 'Imágenes, videos y logos', permission: 'catalog', list: media.index },
     { id: 'blog', label: 'Blog', permission: 'blog', list: blog.index },
     { id: 'personas', label: 'Personas', permission: 'users', list: users.index, detail: users.show },
     { id: 'pedidos', label: 'Pedidos', permission: 'sales', list: sales.orders },
@@ -57,6 +57,7 @@ const currentSection = () => location.hash.replace(/^#\/?/, '').split('?')[0].sp
 async function route() {
     const [name = 'panel', id] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').map(decodeURIComponent);
     const query = new URLSearchParams(location.hash.split('?')[1] ?? '');
+    if (name === 'logos') { location.hash = '#/archivos?tipo=logos'; return; }
     const section = SECTIONS.find((item) => item.id === (name || 'panel'));
     renderNav(section?.id);
     if (!section || !can(section.permission)) { location.hash = '#/panel'; return; }

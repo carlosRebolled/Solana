@@ -4,6 +4,7 @@ import { Router } from './router.js';
 import * as PublicController from './controllers/PublicController.js';
 import * as AccountController from './controllers/AccountController.js';
 import * as CheckoutController from './controllers/CheckoutController.js';
+import * as MediaController from './controllers/MediaController.js';
 import * as DashboardController from './controllers/admin/DashboardController.js';
 import * as CourseController from './controllers/admin/CourseController.js';
 import * as UploadController from './controllers/admin/UploadController.js';
@@ -25,6 +26,7 @@ export const api = new Router()
     .post('/api/coupons/check', PublicController.checkCoupon)
     .get('/api/posts', PublicController.posts)
     .post('/api/courses/:id/notify', PublicController.notifyCourse)
+    .get('/api/lesson-files/:id', MediaController.downloadLessonFile)
 
     // Cuenta propia
     .post('/api/auth/register', AccountController.register)
@@ -60,6 +62,8 @@ export const api = new Router()
 
     // Panel: archivos
     .delete('/api/admin/lessons/:id/video', UploadController.removeVideo)
+    .post('/api/admin/lessons/:id/files', UploadController.uploadLessonFile)
+    .delete('/api/admin/lessons/:id/files/:fileId', UploadController.removeLessonFile)
     .post('/api/admin/uploads/image', UploadController.uploadImage)
     .post('/api/admin/uploads/video', UploadController.startVideo)
     .put('/api/admin/uploads/video/part', UploadController.uploadVideoPart)
@@ -67,6 +71,8 @@ export const api = new Router()
     .post('/api/admin/uploads/video/abort', UploadController.abortVideo)
     .get('/api/admin/media', UploadController.index)
     .delete('/api/admin/media', UploadController.destroy)
+    .put('/api/admin/media/folder', UploadController.moveMedia)
+    .post('/api/admin/uploads/logo', UploadController.uploadLogo)
 
     // Panel: escuelas y rutas
     .get('/api/admin/schools', SchoolController.index)

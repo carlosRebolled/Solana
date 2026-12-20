@@ -1,7 +1,8 @@
 // Vistas de cursos y clases: lista, ficha del curso y formularios.
-import { esc, money, badge, duration, COURSE_STATUSES, courseState } from '../core/format.js';
+import { esc, money, badge, duration, fileSize, COURSE_STATUSES, courseState } from '../core/format.js';
 import { launchText } from '../../js/course-sale.js';
 import { field, select, check, formFoot, head, empty, slugAttrs } from '../core/html.js';
+import { imagePicker } from './media.js';
 
 // Precio como se ve en el sitio: Próximamente sin precio publicado; Early Bird, anticipado y regular.
 function priceText(course) {
@@ -38,7 +39,7 @@ export function coursesPage({ courses, filter }) {
 // Campos del curso, compartidos por «Nuevo curso» y la ficha.
 // `canPrice`: solo el administrador cambia precios y clases gratis (el servidor lo vuelve a revisar).
 const onlyAdmin = 'Solo el administrador puede cambiarlo.';
-export const courseFields = (course, { schools, images, canPrice = true }) => `${field('title_es', 'Título (español)', course.title_es, { required: true, wide: true, attrs: 'maxlength="160"' })}
+export const courseFields = (course, { schools, images, logos = [], canPrice = true }) => `${field('title_es', 'Título (español)', course.title_es, { required: true, wide: true, attrs: 'maxlength="160"' })}
     ${field('title_en', 'Título (inglés)', course.title_en, { wide: true, help: 'Si lo dejas vacío se usa el título en español.', attrs: 'maxlength="160"' })}
     ${field('description_es', 'Descripción (español)', course.description_es, { type: 'textarea', wide: true, attrs: 'maxlength="2000"' })}
     ${field('description_en', 'Descripción (inglés)', course.description_en, { type: 'textarea', wide: true, attrs: 'maxlength="2000"' })}
@@ -50,7 +51,7 @@ export const courseFields = (course, { schools, images, canPrice = true }) => `$
     ${field('early_price', 'Precio Early Bird (USD)', course.early_price ?? '', { type: 'number', attrs: `min="0" max="100000" step="0.01" inputmode="decimal"${canPrice ? '' : ' disabled'}`, help: canPrice ? 'Solo para Early Bird: menor que el regular. Vale hasta el día del lanzamiento, incluido.' : onlyAdmin })}
     ${field('launch_date', 'Fecha de lanzamiento', course.launch_date ?? '', { type: 'date', help: 'Early Bird: obligatoria; ese día se abre el curso solo. Próximamente: fecha estimada (opcional). Disponible: no se usa.' })}
     ${select('level', 'Nivel', [['', 'Sin nivel'], ['Inicial', 'Inicial'], ['Intermedio', 'Intermedio'], ['Avanzado', 'Avanzado']], course.level)}
-    ${select('image', 'Imagen de portada', images.map((name) => [name, name]), course.image ?? 'forest', { help: 'Sube imágenes nuevas en «Imágenes y videos».' })}
+    ${imagePicker('image', 'Imagen de portada', images, course.image ?? 'forest', { wide: true, logos })}
     ${select('wave', 'Ola de lanzamiento', [['', 'Ninguna'], ['A', 'A · Lanzamiento prioritario'], ['B', 'B · Segunda ola'], ['C', 'C · Expansión']], course.wave)}
     ${field('position', 'Orden en el catálogo', course.position ?? 0, { type: 'number', attrs: 'min="0" max="10000" step="1"', help: 'Números menores aparecen primero.' })}`;
 
@@ -60,7 +61,7 @@ export const newCourseForm = (options) => `<form novalidate><h2>Nuevo curso</h2>
 
 const lessonRow = (course, lesson, index, total, done) => `<li class="adm-lesson" data-id="${esc(lesson.id)}">
     <span class="pos">${lesson.position}</span>
-    <div><strong>${esc(lesson.title_es)}</strong><span class="adm-muted adm-small">${lesson.video_key ? `Video ${lesson.video_key.startsWith('static:') ? 'del sitio' : 'subido'} · ${duration(lesson.duration_s)}` : 'Sin video'}${lesson.is_preview ? ' · Vista previa gratis' : ''} · ${done} la completaron</span>
+    <div><strong>${esc(lesson.title_es)}</strong><span class="adm-muted adm-small">${lesson.video_key ? `Video ${lesson.video_key.startsWith('static:') ? 'del sitio' : 'subido'} · ${duration(lesson.duration_s)}` : 'Sin video'}${lesson.files?.length ? ` · ${lesson.files.length} ${lesson.files.length === 1 ? 'archivo' : 'archivos'}` : ''}${lesson.is_preview ? ' · Vista previa gratis' : ''} · ${done} la completaron</span>
         <div class="adm-progress" hidden><span></span></div></div>
     <div class="adm-actions">
         <button class="adm-btn ghost sm" type="button" data-move="-1" ${index === 0 ? 'disabled' : ''} aria-label="Subir «${esc(lesson.title_es)}»">↑</button>
@@ -85,10 +86,27 @@ export function coursePage({ course, lessons, enrollments, completions }, option
             <ol class="adm-lessons" id="lesson-list">${lessons.length ? lessons.map((lesson, index) => lessonRow(course, lesson, index, lessons.length, done[lesson.position] ?? 0)).join('') : '<li class="adm-empty">Este curso todavía no tiene clases.</li>'}</ol></section>`;
 }
 
+// Tipos de archivo que acepta el servidor (server/src/requests/uploads.js → LESSON_FILE_TYPES).
+export const LESSON_FILE_ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.zip,.jpg,.jpeg,.png,.txt,.csv';
+export const MAX_LESSON_FILES = 10;
+
+// Archivos de la clase. Se suben y se quitan al momento (no esperan a «Guardar»).
+export const lessonFiles = (lesson) => {
+    if (!lesson) return '<p class="adm-muted adm-small">Guarda la clase primero; después podrás adjuntarle archivos.</p>';
+    const files = lesson.files ?? [];
+    const full = files.length >= MAX_LESSON_FILES;
+    return `<ul class="adm-files" id="lesson-files">${files.length ? files.map((file) => `<li data-file="${esc(file.id)}"><span class="adm-file-name">${esc(file.name)}</span><span class="adm-muted adm-small">${fileSize(file.size)}</span><button class="adm-btn ghost sm" type="button" data-unfile aria-label="Quitar «${esc(file.name)}»">Quitar</button></li>`).join('') : '<li class="adm-muted adm-small">Esta clase todavía no tiene archivos.</li>'}</ul>
+    ${full ? `<p class="adm-muted adm-small">Llegaste al máximo de ${MAX_LESSON_FILES} archivos. Quita uno para subir otro.</p>` : `<label class="adm-btn ghost sm adm-file-pick">Adjuntar archivo<input type="file" accept="${LESSON_FILE_ACCEPT}" data-file-upload hidden></label>`}
+    <small class="adm-muted" id="lesson-files-status" role="status">PDF, Word, Excel, PowerPoint, OpenDocument, ZIP, imágenes JPG o PNG, TXT o CSV. Hasta 20 MB cada uno y ${MAX_LESSON_FILES} por clase. Solo los descarga quien puede ver la clase.</small>`;
+};
+
 export const lessonForm = (lesson, { canPrice = true } = {}) => `<form novalidate><h2>${lesson ? 'Editar clase' : 'Nueva clase'}</h2><div class="adm-form">
     ${field('title_es', 'Título (español)', lesson?.title_es, { required: true, wide: true, attrs: 'maxlength="160" autofocus' })}
     ${field('title_en', 'Título (inglés)', lesson?.title_en, { wide: true, attrs: 'maxlength="160"' })}
-    ${field('summary_es', 'Resumen (español)', lesson?.summary_es, { type: 'textarea', wide: true, attrs: 'maxlength="1000"' })}
-    ${field('summary_en', 'Resumen (inglés)', lesson?.summary_en, { type: 'textarea', wide: true, attrs: 'maxlength="1000"' })}
+    ${field('summary_es', 'Descripción (español)', lesson?.summary_es, { type: 'textarea', wide: true, attrs: 'maxlength="1000"', help: 'Se ve arriba de la pestaña «Descripción y guía» y en el temario.' })}
+    ${field('summary_en', 'Descripción (inglés)', lesson?.summary_en, { type: 'textarea', wide: true, attrs: 'maxlength="1000"' })}
+    ${field('guide_es', 'Guía para practicar (español)', lesson?.guide_es, { type: 'textarea', wide: true, attrs: 'maxlength="3000" rows="5"', help: 'Un paso por línea. Si la dejas vacía, el campus muestra los pasos de siempre (ver la clase, anotar ideas y aplicarlo).' })}
+    ${field('guide_en', 'Guía para practicar (inglés)', lesson?.guide_en, { type: 'textarea', wide: true, attrs: 'maxlength="3000" rows="5"', help: 'Un paso por línea. Si la dejas vacía, se usa la guía en español.' })}
+    <div class="wide"><span class="adm-label">Archivos de la clase</span>${lessonFiles(lesson)}</div>
     <div class="wide">${canPrice ? check('is_preview', 'Vista previa gratis (se ve sin comprar el curso)', lesson?.is_preview) : `<p class="adm-muted">Vista previa gratis: ${lesson?.is_preview ? 'sí' : 'no'}. ${onlyAdmin}</p>`}<small class="adm-muted">Sin marcar, la clase solo se ve después de comprar el curso (salvo «Clases de vista previa» en Ajustes).</small></div>
     </div>${formFoot(lesson ? 'Guardar' : 'Agregar clase')}</form>`;

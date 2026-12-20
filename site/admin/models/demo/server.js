@@ -259,7 +259,7 @@ route('GET', '/api/admin/courses/:id', ({ id }) => {
     authorize('catalog');
     const data = load();
     const course = data.courses.find((item) => item.id === id) ?? notFound('Curso no encontrado.');
-    return { course, lessons: lessonsOf(data, id), enrollments: data.enrollments.filter((row) => row.course_id === id).length, completions: [] };
+    return { course, lessons: lessonsOf(data, id).map((lesson) => ({ ...lesson, files: lesson.files ?? [] })), enrollments: data.enrollments.filter((row) => row.course_id === id).length, completions: [] };
 });
 route('POST', '/api/admin/courses', (params, body) => {
     const user = authorize('catalog');
@@ -296,15 +296,17 @@ route('DELETE', '/api/admin/courses/:id', ({ id }) => {
     return { ok: true };
 });
 
+// Guía para practicar: un paso por línea, sin líneas vacías (como el servidor).
+const guideText = (value, field) => text(String(value ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join('\n'), field, { max: 3000 });
 const lessonInput = (body) => {
     const title_es = text(body.title_es, 'title_es', { required: true, min: 2, max: 160 });
-    return { title_es, title_en: text(body.title_en, 'title_en', { max: 160 }) || title_es, summary_es: text(body.summary_es, 'summary_es', { max: 1000 }), summary_en: text(body.summary_en, 'summary_en', { max: 1000 }), is_preview: body.is_preview ? 1 : 0 };
+    return { title_es, title_en: text(body.title_en, 'title_en', { max: 160 }) || title_es, summary_es: text(body.summary_es, 'summary_es', { max: 1000 }), summary_en: text(body.summary_en, 'summary_en', { max: 1000 }), guide_es: guideText(body.guide_es, 'guide_es'), guide_en: guideText(body.guide_en, 'guide_en'), is_preview: body.is_preview ? 1 : 0 };
 };
 route('POST', '/api/admin/courses/:id/lessons', ({ id }, body) => {
     const user = authorize('catalog');
     const data = load();
     if (!data.courses.some((course) => course.id === id)) notFound('Curso no encontrado.');
-    const lesson = { id: newId('l'), course_id: id, position: lessonsOf(data, id).length + 1, video_key: null, duration_s: null, ...lessonInput(body) };
+    const lesson = { id: newId('l'), course_id: id, position: lessonsOf(data, id).length + 1, video_key: null, duration_s: null, files: [], ...lessonInput(body) };
     if (!ABILITIES.pricing(user)) lesson.is_preview = 0;
     data.lessons.push(lesson);
     commit(user, 'lesson.create', id, { title: lesson.title_es });
@@ -348,11 +350,25 @@ route('DELETE', '/api/admin/lessons/:id/video', ({ id }) => {
 
 // Archivos: en la demostración no se sube nada (no hay dónde guardarlo).
 const NO_UPLOADS = 'En la versión de demostración no se suben archivos. Con el servidor local o en producción, sí.';
+// En la demostración los archivos del sitio ya vienen en la lista de ejemplo.
 route('GET', '/api/admin/media', () => { authorize('catalog'); return { media: load().media }; });
 route('DELETE', '/api/admin/media', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
 route('POST', '/api/admin/uploads/image', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
 route('POST', '/api/admin/uploads/video', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
 route('POST', '/api/admin/uploads/video/abort', () => ({ ok: true }));
+route('POST', '/api/admin/uploads/logo', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
+// Mover de carpeta sí funciona en la demostración (se guarda en este navegador).
+route('PUT', '/api/admin/media/folder', (params, body) => {
+    const user = authorize('catalog');
+    const folder = text(body.folder, 'folder', { max: 40 }).replace(/\s+/g, ' ');
+    if (folder && !/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(folder)) fail(400, 'La carpeta solo admite letras, números, espacios y guiones, y debe empezar con letra o número.', 'folder');
+    const item = load().media.find((entry) => entry.key === body.key && entry.section !== 'video') ?? notFound('Archivo no encontrado.');
+    item.folder = folder;
+    commit(user, 'media.folder', item.key, { folder });
+    return { ok: true };
+});
+route('POST', '/api/admin/lessons/:id/files', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
+route('DELETE', '/api/admin/lessons/:id/files/:fileId', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
 
 // Escuelas y rutas
 route('GET', '/api/admin/schools', () => {

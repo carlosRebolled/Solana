@@ -64,6 +64,27 @@ test('colaborador: no cambia precios ni vuelve gratis una clase (solo el adminis
     assert.equal((await call('GET', '/api/admin/courses/campo')).lessons.find((lesson) => lesson.id === 'campo-2').is_preview, 0);
 });
 
+test('clase: la guía se guarda en la demostración; los archivos no se suben', async () => {
+    startSession('admin');
+    await call('PUT', '/api/admin/lessons/campo-2', { title_es: 'Clase', guide_es: '  Mira el video\n\nAnota  ' });
+    const lesson = (await call('GET', '/api/admin/courses/campo')).lessons.find((item) => item.id === 'campo-2');
+    assert.equal(lesson.guide_es, 'Mira el video\nAnota');
+    assert.deepEqual(lesson.files, []);
+    await assert.rejects(call('POST', '/api/admin/lessons/campo-2/files', {}), /demostración/);
+    await assert.rejects(call('DELETE', '/api/admin/lessons/campo-2/files/x'), /demostración/);
+});
+
+test('archivos: la demostración trae ejemplos en carpetas y deja moverlos (pero no subir)', async () => {
+    startSession('admin');
+    const { media } = await call('GET', '/api/admin/media');
+    assert.ok(media.some((item) => item.section === 'logo' && item.folder === 'Marca'));
+    assert.ok(media.some((item) => item.section === 'video' && item.folder));
+    await call('PUT', '/api/admin/media/folder', { key: 'images/field.jpg', folder: '  Portada   principal ' });
+    assert.equal((await call('GET', '/api/admin/media')).media.find((item) => item.key === 'images/field.jpg').folder, 'Portada principal');
+    await assert.rejects(call('PUT', '/api/admin/media/folder', { key: 'images/field.jpg', folder: '../x' }), /carpeta/);
+    await assert.rejects(call('POST', '/api/admin/uploads/logo', {}), /demostración/);
+});
+
 test('blog: el colaborador escribe y publica, pero solo borra sus artículos', async () => {
     startSession('editor');
     const before = (await call('GET', '/api/admin/posts')).posts;
@@ -135,4 +156,11 @@ test('CSV de demostración: se arma en el navegador y escapa fórmulas', async (
     const csv = decodeURIComponent(demoCsv('feedback').replace('data:text/csv;charset=utf-8,', ''));
     assert.match(csv, /^﻿created_at,/);
     assert.match(csv, /"'=HYPERLINK\(""x""\)"/);
+});
+
+test('archivos: en la demostración ya vienen las fotos, el logo, los íconos de la portada y los de las escuelas', async () => {
+    startSession('admin');
+    const { media } = await call('GET', '/api/admin/media');
+    const logos = media.filter((item) => item.section === 'logo').map((item) => item.key);
+    for (const key of ['logos/solara-flor.png', 'logos/oportunidad-equipo.png', 'logos/icono-carpa.png']) assert.ok(logos.includes(key), key);
 });

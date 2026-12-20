@@ -2,7 +2,7 @@
 // navegación (barra lateral) y un espacio de clase para ver los cursos, separado del sitio público.
 // DEMOSTRACIÓN: la cuenta y sus cursos vienen de `demoAccount` (data.js). El progreso, las notas, la
 // actividad, las metas y los logros son los reales de este navegador (localStorage); ver campus-activity.js.
-import { demoAccount, findCourse, pathsForCourse, courses, schools, isForSale, saleState, backend } from './data.js';
+import { demoAccount, englishCourses, findCourse, pathsForCourse, courses, schools, isForSale, saleState, backend } from './data.js';
 import { purchases, freeAccess } from './entitlements.js';
 import { $, t, tr, lang, esc, courseText, levelText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, endSession, ring, teacherName, price, salePrice, notifyButton } from './ui.js';
 import {
@@ -593,6 +593,20 @@ function profileView() {
         </form>`;
 }
 
+// Pasos «Para practicar» de la clase: los que escribió el equipo en el panel (uno por línea) o,
+// si no hay, los de siempre. En inglés, si falta la guía en inglés, se usa la de español.
+function lessonGuide(course, index) {
+    const own = (lang() === 'en' ? englishCourses[course.id]?.[2]?.[index]?.[2] : '') || course.lessons[index]?.[2] || '';
+    const steps = own.split('\n').map((line) => line.trim()).filter(Boolean);
+    return steps.length ? steps : [
+        tr('Mira el video y pausa cuando veas algo que quieras recordar.', 'Watch the video and pause when you see something worth remembering.'),
+        tr('Guárdalo en «Notas de clase» para volver a ese minuto.', 'Save it in “Lesson notes” to come back to that minute.'),
+        tr('Al terminar, escribe en una frase qué harías distinto en tu próxima salida.', 'When you finish, write one sentence on what you would do differently on your next outing.')
+    ];
+}
+
+const fileSize = (bytes) => (bytes >= 1024 ** 2 ? `${(bytes / 1024 ** 2).toFixed(1).replace('.', tr(',', '.'))} MB` : `${Math.max(1, Math.ceil(bytes / 1024))} KB`);
+
 // Espacio de clase: reproductor, acciones de la clase, pestañas de detalle y temario lateral.
 function courseView(items, id, requested) {
     const item = items.find((entry) => entry.id === id);
@@ -604,6 +618,8 @@ function courseView(items, id, requested) {
     }
     const index = requested >= 0 && requested < item.total ? requested : Math.max(item.next, 0);
     const [title, summary] = item.text.lessons[index];
+    const steps = lessonGuide(item.course, index);
+    const files = item.course.files?.[index] ?? [];
     const done = item.done[index];
     const note = readNotes()[item.id] ?? '';
     const prefs = readPrefs();
@@ -674,12 +690,12 @@ function courseView(items, id, requested) {
                     <div class="aula-boxes">
                         <div class="aula-box">
                             <h3>${tr('Para practicar', 'To practice')}</h3>
-                            <ol>
-                                <li>${tr('Mira el video y pausa cuando veas algo que quieras recordar.', 'Watch the video and pause when you see something worth remembering.')}</li>
-                                <li>${tr('Guárdalo en «Notas de clase» para volver a ese minuto.', 'Save it in “Lesson notes” to come back to that minute.')}</li>
-                                <li>${tr('Al terminar, escribe en una frase qué harías distinto en tu próxima salida.', 'When you finish, write one sentence on what you would do differently on your next outing.')}</li>
-                            </ol>
+                            <ol>${steps.map((step) => `<li>${esc(step)}</li>`).join('')}</ol>
                         </div>
+                        ${files.length ? `<div class="aula-box aula-files">
+                            <h3>${tr('Archivos de la clase', 'Lesson files')}</h3>
+                            <ul>${files.map((file) => `<li><a href="./api/lesson-files/${encodeURIComponent(file.id)}" download>${icon('doc')}<span>${esc(file.name)}</span></a> <span class="muted">${fileSize(file.size)}</span></li>`).join('')}</ul>
+                        </div>` : ''}
                         <div class="aula-box">
                             <h3>${tr('En este curso', 'In this course')}</h3>
                             <p>${esc(item.text.description)}</p>

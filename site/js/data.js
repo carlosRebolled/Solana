@@ -210,15 +210,17 @@ export const salesPage = {
     guarantee: { days: 14, demo: true }
 };
 
-// Datos de contacto que se muestran en el pie de todas las páginas.
-// POR CONFIRMAR: mientras un dato sea null se muestra «Por confirmar». No inventes datos: pon los
-// reales (correo, teléfono o WhatsApp con código de país, horario) cuando estén listos.
+// Datos de contacto que se muestran en el pie de todas las páginas (con servidor se cambian en el panel:
+// Ajustes → Contacto). Mientras un dato sea null no se muestra. No inventes datos: pon los reales
+// (correo, teléfono o WhatsApp con código de país, horario, redes) cuando estén listos.
 export const contactInfo = {
     email: null,
     phone: null,
     whatsapp: null,
     location: ['Costa Rica', 'Costa Rica'],
-    hours: null
+    hours: null,
+    instagram: null,
+    facebook: null
 };
 
 // Mensajes del formulario «Escríbenos» (preguntas, comentarios, quejas y ayuda).
@@ -237,25 +239,30 @@ export const payments = {
     paypal: { enabled: false, clientId: null, currency: 'USD' }
 };
 
+// Columnas de enlaces del pie de página. Solo páginas y secciones que existen; `courses: true` pone
+// primero los cursos publicados (hasta 3), con su página.
 export const footerColumns = [
     {
-        title: ['Aprender', 'Learn'],
-        links: [
-            [['Catálogo de cursos', 'Course catalog'], './catalogo.html'],
-            [['Campus virtual', 'Virtual campus'], './campus.html']
-        ]
+        title: ['Cursos', 'Courses'],
+        courses: true,
+        links: [[['Todos los cursos', 'All courses'], './catalogo.html']]
     },
     {
         title: ['Solara', 'Solara'],
         links: [
+            [['Cómo funciona', 'How it works'], './#como-funciona'],
+            [['Para quién es', 'Who it is for'], './#para-quien'],
+            [['El campus por dentro', 'Inside the campus'], './#campus-virtual'],
             [['Blog', 'Blog'], './blog.html']
         ]
     },
     {
         title: ['Ayuda', 'Help'],
         links: [
-            [['Escríbenos', 'Write to us'], 'help:'],
-            [['Mi campus', 'My campus'], './campus.html#inicio']
+            [['Preguntas frecuentes', 'Questions'], './#preguntas'],
+            [['Escríbenos', 'Write to us'], './#escribenos'],
+            [['Mi campus', 'My campus'], './campus.html'],
+            [['Iniciar sesión', 'Sign in'], './login.html']
         ]
     }
 ];

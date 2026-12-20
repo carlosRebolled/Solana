@@ -76,6 +76,18 @@ export function stateValueRequest(body) {
 
 const pair = (value, field, max = 160) => [text(value?.[0], { field, max }), text(value?.[1], { field, max })];
 const nullableText = (value, field, max) => optionalText(value, { field, max });
+// Red social del pie: vacía o la dirección completa (https) en el sitio de esa red, para que el ícono
+// nunca lleve a otro lugar.
+const socialUrl = (value, field, name, host) => {
+    const raw = String(value ?? '').trim();
+    if (!raw) return null;
+    let url = null;
+    try { url = new URL(raw); } catch { /* no es una dirección */ }
+    if (!url || url.protocol !== 'https:' || url.hostname.replace(/^(www|m)\./, '') !== host || url.pathname.length < 2 || raw.length > 200) {
+        throw badRequest(`Escribe la dirección completa de ${name}, por ejemplo https://www.${host}/solarafieldschool, o déjala vacía.`, { field });
+    }
+    return url.href;
+};
 
 // Forma de cada ajuste. Que la ruta de la portada exista se revisa en SettingService.
 export const settingRequests = {
@@ -86,7 +98,9 @@ export const settingRequests = {
         phone: nullableText(value?.phone, 'phone', 40),
         whatsapp: nullableText(value?.whatsapp, 'whatsapp', 40),
         location: pair(value?.location, 'location', 80),
-        hours: value?.hours && (value.hours[0] || value.hours[1]) ? pair(value.hours, 'hours', 120) : null
+        hours: value?.hours && (value.hours[0] || value.hours[1]) ? pair(value.hours, 'hours', 120) : null,
+        instagram: socialUrl(value?.instagram, 'instagram', 'Instagram', 'instagram.com'),
+        facebook: socialUrl(value?.facebook, 'facebook', 'Facebook', 'facebook.com')
     }),
     salesPage: (value) => {
         // Video de presentación (público): vacío o ./media/<nombre>.mp4 con solo letras y guiones, para que

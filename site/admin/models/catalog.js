@@ -14,7 +14,10 @@ export const Lessons = {
     update: (lessonId, data) => request('PUT', `/api/admin/lessons/${id(lessonId)}`, data),
     remove: (lessonId) => request('DELETE', `/api/admin/lessons/${id(lessonId)}`),
     reorder: (courseId, ids) => request('PUT', `/api/admin/courses/${id(courseId)}/lessons/order`, { ids }),
-    removeVideo: (lessonId) => request('DELETE', `/api/admin/lessons/${id(lessonId)}/video`)
+    removeVideo: (lessonId) => request('DELETE', `/api/admin/lessons/${id(lessonId)}/video`),
+    // El archivo va tal cual en el cuerpo; el nombre, en la dirección.
+    uploadFile: (lessonId, file) => request('POST', `/api/admin/lessons/${id(lessonId)}/files${query({ filename: file.name.slice(0, 200) })}`, undefined, { raw: file, headers: { 'Content-Type': file.type || 'application/octet-stream' } }),
+    removeFile: (lessonId, fileId) => request('DELETE', `/api/admin/lessons/${id(lessonId)}/files/${id(fileId)}`)
 };
 
 // Escuelas y rutas llegan juntas. Se guardan en memoria porque varios formularios las usan.
@@ -38,16 +41,31 @@ const STATIC_IMAGES = ['biodiversity', 'field', 'forest', 'trail'];
 
 export const Media = {
     all: async () => (await request('GET', '/api/admin/media')).media,
-    removeImage: (key) => request('DELETE', `/api/admin/media${query({ key })}`),
-    uploadImage: (name, file) => request('POST', `/api/admin/uploads/image${query({ name, filename: file.name.slice(0, 200) })}`, undefined, { raw: file, headers: { 'Content-Type': file.type } }),
+    // Imágenes y logos (los videos se quitan desde su clase).
+    remove: (key) => request('DELETE', `/api/admin/media${query({ key })}`),
+    move: (key, folder) => request('PUT', '/api/admin/media/folder', { key, folder }),
+    uploadImage: (name, file, folder = '') => request('POST', `/api/admin/uploads/image${query({ name, folder, filename: file.name.slice(0, 200) })}`, undefined, { raw: file, headers: { 'Content-Type': file.type } }),
+    uploadLogo: (name, file, folder = '') => request('POST', `/api/admin/uploads/logo${query({ name, folder, filename: file.name.slice(0, 200) })}`, undefined, { raw: file, headers: { 'Content-Type': file.type } }),
 
     // Nombres de las portadas disponibles: las del sitio más las subidas.
     async imageNames() {
         try {
             const media = await Media.all();
-            return [...new Set([...STATIC_IMAGES, ...media.filter((item) => item.kind === 'image').map((item) => item.key.slice(7, -4))])].sort();
+            return [...new Set([...STATIC_IMAGES, ...media.filter((item) => item.key.startsWith('images/')).map((item) => item.key.slice(7, -4))])].sort();
         } catch {
             return STATIC_IMAGES;
+        }
+    },
+
+    // Logos subidos, para el ícono de las escuelas: { value: 'logo:<archivo>', label, src, name }.
+    async logos() {
+        try {
+            return (await Media.all()).filter((item) => item.section === 'logo').map((item) => {
+                const file = item.key.slice(6);
+                return { value: `logo:${file}`, label: file, src: `.${item.url}`, name: file.replace(/\.[^.]+$/, '') };
+            }).sort((a, b) => a.label.localeCompare(b.label));
+        } catch {
+            return [];
         }
     },
 

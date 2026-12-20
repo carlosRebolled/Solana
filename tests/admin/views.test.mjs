@@ -5,9 +5,9 @@ import { coursesPage, coursePage, newCourseForm } from '../../site/admin/views/c
 import { usersPage, userPage } from '../../site/admin/views/users.js';
 import { ordersPage, refundForm, couponsPage } from '../../site/admin/views/sales.js';
 import { dashboardPage, warnings, mailStat } from '../../site/admin/views/dashboard.js';
-import { feedbackPage, auditPage } from '../../site/admin/views/site.js';
+import { feedbackPage, auditPage, settingsPage } from '../../site/admin/views/site.js';
 import { blogPage, postForm, imageLine, insertParagraph } from '../../site/admin/views/blog.js';
-import { courseFields, lessonForm } from '../../site/admin/views/courses.js';
+import { courseFields, lessonForm, lessonFiles, MAX_LESSON_FILES } from '../../site/admin/views/courses.js';
 import { navigation, loginForm } from '../../site/admin/views/layout.js';
 import { money, esc } from '../../site/admin/core/format.js';
 import { pager } from '../../site/admin/core/html.js';
@@ -155,4 +155,31 @@ test('cursos: el colaborador ve el precio y la vista previa, pero no los puede c
     assert.doesNotMatch(courseFields({ price: 39 }, options), /name="price"[^>]*disabled/);
     assert.doesNotMatch(lessonForm({ title_es: 'Uno', is_preview: 0 }, { canPrice: false }), /name="is_preview"/);
     assert.match(lessonForm({ title_es: 'Uno', is_preview: 0 }), /name="is_preview"/);
+});
+
+test('clase: guía para practicar y archivos adjuntos en el diálogo de edición', () => {
+    const lesson = { id: 'l1', title_es: 'Uno', guide_es: 'Paso uno\nPaso dos', guide_en: '', files: [{ id: 'f1', name: evil + '.pdf', size: 2048 }] };
+    const html = lessonForm(lesson);
+    assert.match(html, /name="guide_es"[^>]*>Paso uno\nPaso dos<\/textarea>/);
+    assert.match(html, /name="guide_en"/);
+    assert.match(html, /data-file="f1"/);
+    assert.match(html, /2 KB/);
+    assert.ok(!html.includes(evil), 'el nombre del archivo se escapa');
+    const picker = html.split('data-file-upload')[0].split('<label').pop();
+    assert.doesNotMatch(picker, /name=/, 'el archivo no se envía con el formulario');
+    assert.match(lessonForm(null), /Guarda la clase primero/);
+    assert.doesNotMatch(lessonForm(null), /data-file-upload/);
+    assert.match(lessonFiles({ files: [] }), /todavía no tiene archivos/);
+    const full = lessonFiles({ files: Array.from({ length: MAX_LESSON_FILES }, (_, index) => ({ id: `f${index}`, name: 'a.pdf', size: 10 })) });
+    assert.doesNotMatch(full, /data-file-upload/);
+    assert.match(full, /máximo/);
+});
+
+test('ajustes: contacto del pie con Instagram y Facebook (vacíos no se muestran en el sitio)', () => {
+    const settings = { contactInfo: { location: ['Cartago', 'Cartago'], instagram: 'https://www.instagram.com/solara"><b>', facebook: null }, salesPage: {}, access: {}, discountContactEmail: '' };
+    const html = settingsPage({ settings, paypal: { enabled: false }, demoPayments: false, paths: [] });
+    assert.match(html, /<h2>Contacto \(pie de página\)<\/h2>/);
+    assert.match(html, /name="instagram"[^>]*value="https:\/\/www\.instagram\.com\/solara&quot;&gt;&lt;b&gt;"/);
+    assert.match(html, /name="facebook"[^>]*value=""/);
+    assert.match(html, /Vacío: el pie no muestra el ícono/);
 });

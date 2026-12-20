@@ -17,7 +17,7 @@ export async function index(request, env) {
 export async function save(request, env, params) {
     const user = await authorize(env, request, 'catalog');
     const body = await readJson(request);
-    const data = schoolRequest(body);
+    const data = await schoolRequest(env.DB, body);
     if (params.id) {
         await catalog.updateSchool(env, params.id, data);
         await audit(env, request, user, 'school.update', params.id, { title: data.title_es });

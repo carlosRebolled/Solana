@@ -29,7 +29,7 @@ export async function feedback({ el, query, updateBadge }) {
 // Cada formulario de ajustes se convierte a la forma que espera el servidor.
 const SETTING_SHAPES = {
     access: (v) => ({ freePreviewLessons: Number(v.freePreviewLessons) }),
-    contactInfo: (v) => ({ email: v.email || null, phone: v.phone || null, whatsapp: v.whatsapp || null, location: [v.location_es, v.location_en || v.location_es], hours: v.hours_es || v.hours_en ? [v.hours_es, v.hours_en || v.hours_es] : null }),
+    contactInfo: (v) => ({ email: v.email || null, phone: v.phone || null, whatsapp: v.whatsapp || null, location: [v.location_es, v.location_en || v.location_es], hours: v.hours_es || v.hours_en ? [v.hours_es, v.hours_en || v.hours_es] : null, instagram: v.instagram || null, facebook: v.facebook || null }),
     salesPage: (v) => ({ path: v.path, introVideo: v.introVideo, students: { value: Number(v.students), demo: v.demo }, rating: { value: Number(v.rating), reviews: Number(v.reviews), demo: v.demo }, guarantee: { days: Number(v.guarantee), demo: v.demo } }),
     discountContactEmail: (v) => v.email
 };
