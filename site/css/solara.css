@@ -590,3 +590,11 @@ html:root:has(.d-top [aria-expanded="true"], .campus-top [aria-expanded="true"])
 html:root body .fav-btn.is-like { position: static; width: auto; height: auto; gap: 8px; border-radius: 999px; backdrop-filter: none; }
 html:root body .fav-btn.is-like:not([aria-pressed="true"]) { color: inherit; }
 html:root body .fav-btn.is-like[aria-pressed="true"] svg { color: #e04f4f; }
+
+/* Cursos que ya son tuyos: en vez del precio, «✓ Ya lo tienes» y un botón para seguir con la clase. */
+html:root .is-owned.course-row-price, html:root .home-course-price.is-owned, html:root .article-course-price.is-owned { color: var(--d-accent, #D7E98F); font-weight: 600; }
+html:root .course-card-ui .status.is-owned { background: var(--d-accent, #D7E98F); color: #0E2B26; }
+html:root .course-card-ui .course-continue { color: var(--d-accent, #D7E98F); font-weight: 600; }
+html:root .course-row-more.is-continue { font-weight: 600; }
+html:root body .home-course-continue { flex: none; white-space: nowrap; }
+html:root .buy-card[data-owned="true"] #buy-price { color: var(--d-accent, #D7E98F); }

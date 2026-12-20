@@ -1,6 +1,6 @@
 import { renderHelpChat } from './help-chat.js';
 import { renderEditorial } from './editorial.js';
-import { hasAccess } from './entitlements.js';
+import { hasAccess, continueCourse } from './entitlements.js';
 import { courses, englishCourses, schools, coursesForSchool, findSchool, pageHref, isForSale, saleState } from './data.js';
 import { saleLabel, salePrice, notifyButton, esc, videoDuration, getSession, loginToEnrollNotice, pagerButtons } from './ui.js';
 import { favoriteButton } from './favorites.js';
@@ -169,7 +169,11 @@ function courseCard(course) {
     const lessons = course.lessons.length;
     const lessonsText = `${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}`;
     const stat = (label, value, extra = '') => `<div><dt>${esc(label)}</dt><dd${extra}>${value}</dd></div>`;
-    const bottom = state === 'soon'
+    const mine = state !== 'soon' && hasAccess(course.id) ? continueCourse(course) : null;
+    const bottom = mine
+        ? `<span class="home-course-price-box"><span class="home-course-price-label">${tr('En tu campus', 'In your campus')}</span><span class="home-course-price is-owned">${mine.status}</span></span>
+            <a class="d-btn is-primary is-small home-course-continue" href="${mine.href}">${mine.label}</a>`
+        : state === 'soon'
         ? `<span class="home-course-price-box"><span class="home-course-price-label">${tr('Lanzamiento', 'Launch')}</span><span class="home-course-price">${tr('Próximamente', 'Coming soon')}</span></span>
             ${notifyButton(course, 'home-course-notify')}`
         : `<span class="home-course-price-box"><span class="home-course-price-label">${tr('Pago por curso', 'Pay per course')}</span><span class="home-course-price">${salePrice(course)}</span></span>
