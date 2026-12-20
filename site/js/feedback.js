@@ -3,7 +3,7 @@
 // DEMOSTRACIÓN: Solara todavía no tiene un canal para recibir mensajes. Mientras `feedback.endpoint`
 // (data.js) sea null, el mensaje se valida y se guarda solo en este navegador, y se avisa que no se
 // envió. Con un endpoint real (por ejemplo, un Worker propio) se envía por POST en JSON.
-import { feedback } from './data.js';
+import { feedback, mailboxes } from './data.js';
 
 const storeKey = 'solara-demo-feedback';
 const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es');
@@ -56,8 +56,9 @@ export function feedbackForm(prefix, { compact = false } = {}) {
             <button class="feedback-submit" type="submit">${esc(list[0].submit)}</button>
             <p class="feedback-status" role="status"></p>
         </div>
+        <p class="feedback-privacy feedback-mail">${tr('¿Prefieres el correo? Escribe a', 'Prefer email? Write to')} <a href="mailto:${mailboxes.support}">${mailboxes.support}</a>.</p>
         <p class="feedback-privacy">${feedback.endpoint
-            ? tr('Usamos tus datos solo para responder este mensaje.', 'We use your details only to reply to this message.')
+            ? `${tr('Usamos tus datos solo para responder este mensaje.', 'We use your details only to reply to this message.')} <a href="./privacidad.html">${tr('Política de privacidad', 'Privacy policy')}</a>`
             : tr('Demostración: el mensaje se guarda solo en este navegador y todavía no se envía a Solara.', 'Demo: the message is saved only in this browser and is not sent to Solara yet.')}</p>
     </form>`;
 }

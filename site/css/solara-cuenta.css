@@ -274,6 +274,7 @@ body.auth-ui .auth-row a { margin-left: auto; color: var(--d-accent); font-weigh
 body.auth-ui .auth-row a:hover { text-decoration: underline; text-underline-offset: 4px; }
 body.auth-ui .auth-check { display: inline-flex; align-items: center; gap: 8px; color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); cursor: pointer; }
 body.auth-ui .auth-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--d-accent); }
+body.auth-ui .auth-check a, body.checkout-ui .co-check a { color: var(--d-accent); text-decoration: underline; text-underline-offset: 2px; }
 body.auth-ui .auth-hint { margin: -6px 0 0; color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); }
 html:root body.auth-ui .auth-message { margin: 0; padding: 10px 14px; border: 1px solid var(--d-line-strong); border-radius: 12px; background: var(--d-field); color: var(--d-text); box-shadow: none; font: 400 0.8125rem/1.5 var(--d-font); }
 html:root body.auth-ui .auth-message:empty { display: none; }

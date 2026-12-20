@@ -1,6 +1,6 @@
 // Pruebas de SEO: páginas estáticas, metadatos, idiomas y sitemap.
 import { test, expect } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 
@@ -42,7 +42,13 @@ test('las páginas estáticas están al día con su plantilla (si falla: npm run
 test('el sitemap lista todas las páginas y cada una existe', () => {
     const sitemap = readFileSync(resolve('site/sitemap.xml'), 'utf8');
     const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url);
-    expect(urls.length).toBe(3 + all.length * 2);
+    // Páginas principales: portada, catálogo, blog y las dos páginas legales; cada una con su archivo.
+    const main = ['', 'catalogo', 'organizaciones', 'blog', 'privacidad', 'condiciones'];
+    expect(urls.length).toBe(main.length + all.length * 2);
+    for (const name of main) {
+        expect(urls).toContain(`https://solarafieldschool.com/${name}`);
+        expect(existsSync(resolve(`site/${name || 'index'}.html`)), name || 'index').toBe(true);
+    }
     for (const [kind, id] of all) for (const lang of ['es', 'en']) expect(urls).toContain(pageUrl(kind, id, lang));
 });
 

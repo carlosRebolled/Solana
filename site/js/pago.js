@@ -93,7 +93,7 @@ function validate() {
         ['buyer-name', (input) => input.value.trim().length >= 2, tr('Escribe tu nombre completo.', 'Enter your full name.')],
         ['buyer-email', (input) => input.value.trim() !== '' && input.checkValidity(), tr('Escribe un correo con el formato nombre@dominio.com.', 'Enter an email in the format name@domain.com.')],
         ['buyer-country', (input) => input.value !== '', tr('Elige tu país.', 'Choose your country.')],
-        ['buyer-terms', (input) => input.checked, tr('Debes aceptar las condiciones de compra para continuar.', 'You must accept the terms of purchase to continue.')]
+        ['buyer-terms', (input) => input.checked, tr('Debes aceptar las condiciones de uso y la política de privacidad para continuar.', 'You must accept the terms of use and the privacy policy to continue.')]
     ];
     for (const [id, test] of checks) $(id).setAttribute('aria-invalid', String(!test($(id))));
     const failed = checks.find(([id, test]) => !test($(id)));

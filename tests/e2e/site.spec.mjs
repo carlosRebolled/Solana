@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 const routes = [
     '/', '/catalogo.html', '/catalogo.html?escuela=biodiversidad', '/catalogo.html?ruta=observador-de-campo',
     '/curso.html?curso=campo', '/curso.html?curso=sendero', '/curso.html?curso=no-existe',
-    '/pago.html', '/login.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo'
+    '/pago.html', '/login.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/privacidad.html', '/condiciones.html', '/organizaciones.html'
 ];
 
 const viewports = [[1920, 1080], [1440, 900], [1366, 768], [1024, 768], [768, 1024], [430, 932], [390, 844], [375, 667]];
@@ -106,7 +106,7 @@ test('menú móvil: abre, enfoca el primer enlace y se cierra con Escape', async
 test('portada: encabezado del sitio, cursos con filtro por nivel, blog, preguntas y «Escríbenos»', async ({ page }) => {
     await allAvailable(page);
     await page.goto('/');
-    await expect(page.locator('#main-navigation a')).toHaveText(['Cursos', 'Blog', 'Contacto', 'Preguntas']);
+    await expect(page.locator('#main-navigation a')).toHaveText(['Cursos', 'Blog', 'Organizaciones']);
     await expect(page.locator('#account-link')).toHaveText('Iniciar sesión');
     await expect(page.locator('#open-cart')).toBeVisible();
     await expect(page.locator('#settings-toggle')).toHaveText('Configuración');
@@ -257,13 +257,13 @@ test('movimiento reducido: sin animaciones', async ({ page }) => {
 });
 
 
-test('menú: Cursos, Blog, Contacto y Preguntas llevan a su página o sección', async ({ page }) => {
-    for (const route of ['/', '/catalogo.html', '/blog.html']) {
+test('menú: Cursos, Blog y Organizaciones llevan a su página (Contacto y Preguntas ya están en la portada)', async ({ page }) => {
+    for (const route of ['/', '/catalogo.html', '/blog.html', '/organizaciones.html', '/cursos/campo.html', '/privacidad.html']) {
         await page.goto(route);
         const hrefs = await page.$$eval('#main-navigation a', (links) => links.map((link) => link.getAttribute('href')));
-        expect(hrefs, route).toEqual(['./catalogo.html', './blog.html', './#escribenos', './#preguntas']);
+        expect(hrefs, route).toEqual(['./catalogo.html', './blog.html', './organizaciones.html']);
     }
-    for (const [link, url, check] of [['Cursos', /catalogo\.html/, 'h1'], ['Blog', /blog\.html/, 'h1'], ['Contacto', /#escribenos$/, '#escribenos'], ['Preguntas', /#preguntas$/, '#preguntas']]) {
+    for (const [link, url, check] of [['Cursos', /catalogo\.html/, 'h1'], ['Blog', /blog\.html/, 'h1'], ['Organizaciones', /organizaciones\.html/, 'h1']]) {
         await page.goto('/blog.html');
         await page.locator('#main-navigation a', { hasText: link }).click();
         await expect(page).toHaveURL(url);
@@ -352,8 +352,165 @@ test('pago: debajo del código aparece el correo para pedir un descuento', async
     await page.goto('/pago.html');
     const link = page.locator('#discount-help a');
     await expect(page.locator('#discount-help')).toContainText('¿No tienes un código de descuento?');
-    await expect(link).toHaveText('prueba@prueba.com');
-    await expect(link).toHaveAttribute('href', /^mailto:prueba@prueba\.com\?subject=/);
+    await expect(link).toHaveText('support@solarafieldschool.com');
+    await expect(link).toHaveAttribute('href', /^mailto:support@solarafieldschool\.com\?subject=/);
+});
+
+test('buscador: barra junto a Cursos · Blog · Organizaciones, con sugerencias para organizaciones y estudiantes que se despliegan debajo', async ({ page }) => {
+    const errors = trackErrors(page);
+    const input = page.locator('#search-input');
+    const panel = page.locator('#search-panel');
+    const rows = panel.locator('.d-search-row');
+    // Está en el encabezado, justo después del menú, en las páginas principales y en las de los cursos.
+    for (const route of ['/', '/catalogo.html', '/blog.html', '/organizaciones.html', '/cursos/campo.html']) {
+        await page.goto(route);
+        await expect(input, route).toBeVisible();
+        expect(await page.locator('#main-navigation').evaluate((nav) => nav.nextElementSibling?.id), route).toBe('site-search');
+    }
+    // Ocupa el espacio libre del encabezado: va de Organizaciones hasta los botones.
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    const [menu, bar, actions] = await Promise.all(['#main-navigation', '#site-search', '.d-top .nav-actions'].map((selector) => page.locator(selector).boundingBox()));
+    expect(bar.x - (menu.x + menu.width)).toBeLessThanOrEqual(32);
+    expect(actions.x - (bar.x + bar.width)).toBeLessThanOrEqual(32);
+    expect(bar.width).toBeGreaterThan(300);
+    // No es una ventana emergente: la lista se despliega debajo de la barra.
+    await expect(panel).toBeHidden();
+    await input.click();
+    await expect(panel).toBeVisible();
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    expect((await panel.boundingBox()).y).toBeGreaterThan(bar.y + bar.height);
+    await expect(input).toHaveAttribute('aria-expanded', 'true');
+    await expect(panel.locator('.d-search-title')).toHaveText('¿Qué quieres encontrar?');
+    // Sugerencias numeradas según el buyer persona: tres para organizaciones y tres para estudiantes.
+    await expect(rows.locator('.d-search-text')).toHaveText([
+        'Capacitar al personal de mi campamento', 'Preparar una gira educativa con objetivos de aprendizaje', 'Revisar la seguridad de una salida de campo',
+        'Ganar experiencia práctica en trabajo de campo', 'Cursos cortos con certificado de finalización', 'Observar biodiversidad con un método'
+    ]);
+    await expect(rows.locator('.d-search-kind')).toHaveText(['Organizaciones', 'Organizaciones', 'Organizaciones', 'Estudiantes', 'Estudiantes', 'Estudiantes']);
+    await expect(rows.locator('.d-search-num')).toHaveText(['1', '2', '3', '4', '5', '6']);
+    expect(await rows.evaluateAll((links) => links.map((link) => link.getAttribute('href')))).toEqual([
+        './organizaciones.html', './articulo.html?post=preparar-gira-educativa', './articulo.html?post=salida-de-campo-segura',
+        './cursos/campo.html', './catalogo.html', './articulo.html?post=observar-biodiversidad'
+    ]);
+    await expect(rows.first()).toHaveAttribute('aria-selected', 'true');
+    // Flechas para moverse; Esc cierra la lista sin salir de la barra.
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(input).toHaveAttribute('aria-activedescendant', 'search-option-1');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    await expect(rows.nth(5)).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(input).toBeFocused();
+    // Se va llenando mientras se escribe; Enter abre el primero.
+    await input.pressSequentially('segur');
+    await expect(panel).toBeVisible();
+    await expect(panel.locator('.d-search-title')).toHaveText('Resultados');
+    await expect(rows.first().locator('.d-search-text')).toHaveText('Lista para una salida de campo segura');
+    await expect(rows.first().locator('.d-search-kind')).toHaveText('Artículo');
+    await input.fill('capacitar consejeros');
+    await expect(rows.locator('.d-search-text')).toHaveText(['Organizaciones']);
+    await input.fill('biodiversidad');
+    await expect(rows.locator('.d-search-kind')).toContainText(['Curso · Próximamente', 'Área', 'Artículo']);
+    // Sin resultados: se ofrece escribirnos o ver los cursos.
+    await input.fill('xyzzy');
+    await expect(panel.locator('.d-search-empty')).toHaveText('No encontramos resultados para «xyzzy».');
+    await expect(rows.locator('.d-search-text')).toHaveText(['Escríbenos y te ayudamos a encontrarlo', 'Ver todos los cursos']);
+    // Clic fuera: se cierra.
+    await page.locator('h1').click();
+    await expect(panel).toBeHidden();
+    await input.fill('gira');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/articulo\.html\?post=preparar-gira-educativa$/);
+    await expect(page.locator('h1')).toContainText('gira educativa');
+    // «/» lleva a la barra; con la barra vacía, el número elige la sugerencia (también con <base>).
+    await page.goto('/cursos/campo.html');
+    await page.locator('body').click({ position: { x: 5, y: 300 } });
+    await page.keyboard.press('/');
+    await expect(input).toBeFocused();
+    await expect(rows).toHaveCount(6);
+    await page.keyboard.press('1');
+    await expect(page).toHaveURL(/\/organizaciones\.html$/);
+    // «Buscar ↵» abre la fila marcada.
+    await input.click();
+    await expect(rows).toHaveCount(6);
+    for (let step = 0; step < 3; step++) await page.keyboard.press('ArrowDown');
+    await panel.locator('.d-search-submit').click();
+    await expect(page).toHaveURL(/\/cursos\/campo\.html$/);
+    // En inglés.
+    await setLanguage(page, 'en');
+    await expect(input).toHaveAttribute('placeholder', 'Search courses, articles or topics');
+    await input.click();
+    await expect(panel.locator('.d-search-title')).toHaveText('What are you looking for?');
+    await expect(rows.first().locator('.d-search-text')).toHaveText('Train my camp staff');
+    await expect(rows.first().locator('.d-search-kind')).toHaveText('Organizations');
+    await expect(panel.locator('.d-search-submit')).toContainText('Search');
+    // Al cambiar de página rápido, el navegador cancela imágenes a medio cargar (ERR_ABORTED): no es un error.
+    expect(errors.filter((error) => !error.includes('ERR_ABORTED'))).toEqual([]);
+});
+
+test('buscador: en pantallas medianas el menú y la barra siguen a la vista; en el celular la barra va en su propia fila', async ({ page }) => {
+    for (const width of [1024, 960]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto('/');
+        await page.waitForLoadState('networkidle');
+        await expect(page.locator('#main-navigation a').first(), `${width}`).toBeVisible();
+        await expect(page.locator('#navigation-toggle'), `${width}`).toBeHidden();
+        expect((await page.locator('#site-search').boundingBox()).width, `${width}`).toBeGreaterThan(250);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}`).toBeLessThanOrEqual(width);
+    }
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/');
+    const bar = await page.locator('#site-search').boundingBox();
+    const brand = await page.locator('.d-top .d-brand').boundingBox();
+    expect(bar.y).toBeGreaterThan(brand.y + brand.height - 1);
+    expect(bar.width).toBeGreaterThan(340);
+    await page.locator('#search-input').click();
+    const panel = await page.locator('#search-panel').boundingBox();
+    expect(panel.x).toBeGreaterThanOrEqual(0);
+    expect(panel.x + panel.width).toBeLessThanOrEqual(390);
+    await expect(page.locator('#search-panel .d-search-hint')).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('organizaciones: página propia con lo que es cierto hoy, lo que viene marcado «Próximamente» y cómo escribirnos', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/');
+    await page.locator('#hero-organizations').click();
+    await expect(page).toHaveURL(/\/organizaciones\.html$/);
+    await expect(page).toHaveTitle('Organizaciones | Solara Field School');
+    await expect(page.locator('h1')).toHaveText('Formación de campo para tu equipo');
+    await expect(page.locator('#main-navigation a[href="./organizaciones.html"]')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('.org-card h3')).toHaveText(['Capacitación de equipos', 'Diseño de programas']);
+    await expect(page.locator('.org-pill')).toHaveText(['Próximamente', 'Próximamente']);
+    await expect(page.locator('.org-points li')).toHaveCount(3);
+    await expect(page.locator('.org-mail')).toHaveAttribute('href', 'mailto:support@solarafieldschool.com');
+    // «Escríbenos» abre el chat de ayuda sin salir de la página.
+    await page.locator('.org-hero [data-open-help]').click();
+    await expect(page.locator('.help-bubble')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page).toHaveURL(/\/organizaciones\.html$/);
+    await setLanguage(page, 'en');
+    await expect(page.locator('h1')).toHaveText('Field training for your team');
+    await expect(page.locator('#main-navigation a')).toHaveText(['Courses', 'Blog', 'Organizations']);
+    expect(errors).toEqual([]);
+});
+
+test('correos por tema: ayuda en el formulario, el pago y el campus; privacidad en el perfil', async ({ page }) => {
+    // El formulario «Escríbenos» ofrece también el correo de ayuda.
+    await page.goto('/');
+    await expect(page.locator('#home-feedback .feedback-mail')).toHaveText('¿Prefieres el correo? Escribe a support@solarafieldschool.com.');
+    await expect(page.locator('#home-feedback .feedback-mail a')).toHaveAttribute('href', 'mailto:support@solarafieldschool.com');
+    // En el campus: problemas de pago y devoluciones a support@; datos y borrar la cuenta a privacy@.
+    await page.goto('/login.html');
+    await demoLogin(page);
+    await page.goto('/campus.html#pagos');
+    await expect(page.locator('.pay-help')).toHaveText('¿Un problema con un pago o quieres pedir una devolución? Escribe a support@solarafieldschool.com con el número de pedido.');
+    await page.goto('/campus.html#perfil');
+    await expect(page.locator('.profile-privacy')).toHaveText('Para pedir una copia de tus datos o borrar tu cuenta, escribe a privacy@solarafieldschool.com desde el correo de tu cuenta. Más detalles en la política de privacidad.');
+    await expect(page.locator('.profile-privacy a').first()).toHaveAttribute('href', 'mailto:privacy@solarafieldschool.com');
 });
 
 test('curso: tarjeta de progreso con anillo; «Empezar» abre la clase en el aula del campus', async ({ page }) => {
@@ -674,7 +831,7 @@ test('pie: mismo pie en todas las páginas, con «Configuración»', async ({ pa
     for (const route of ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/login.html', '/pago.html']) {
         await page.goto(route);
         await expect(page.locator('#site-footer .d-footer-col h2'), route).toHaveText(['Cursos', 'Solara', 'Ayuda']);
-        await expect(page.locator('#site-footer .d-footer-links a'), route).toHaveText(['Fundamentos de trabajo de campo', 'Observación de biodiversidad', 'Lectura del paisaje', 'Todos los cursos', 'Cómo funciona', 'Para quién es', 'El campus por dentro', 'Blog', 'Preguntas frecuentes', 'Escríbenos', 'Mi campus', 'Iniciar sesión']);
+        await expect(page.locator('#site-footer .d-footer-links a'), route).toHaveText(['Fundamentos de trabajo de campo', 'Observación de biodiversidad', 'Lectura del paisaje', 'Todos los cursos', 'Cómo funciona', 'Para quién es', 'Organizaciones', 'El campus por dentro', 'Blog', 'Preguntas frecuentes', 'Escríbenos', 'Mi campus', 'Iniciar sesión']);
         await expect(page.locator('#site-footer .d-footer-contact'), route).toContainText('Costa Rica');
         await expect(page.locator('#site-footer .d-footer-art img'), route).toHaveAttribute('src', './media/pie-paisaje.jpg');
     }
@@ -695,7 +852,7 @@ test('pie: ilustración con el cielo en degradado, enlaces que existen y ningún
     expect(look.blend).toBe('multiply');
     expect(look.sky.startsWith(`linear-gradient(${look.above}`), look.sky).toBe(true);
     // Cada enlace lleva a una página que existe y, si tiene #, a una sección que existe.
-    const links = await footer.locator('a[href]').evaluateAll((items) => items.map((item) => item.href));
+    const links = await footer.locator('a[href]:not([href^="mailto:"])').evaluateAll((items) => items.map((item) => item.href));
     expect(links.length).toBeGreaterThan(10);
     for (const href of new Set(links)) {
         const url = new URL(href);
@@ -703,14 +860,16 @@ test('pie: ilustración con el cielo en degradado, enlaces que existen y ningún
         expect((await page.request.get(url.pathname)).status(), href).toBe(200);
         if (url.hash && url.pathname.endsWith('/')) await expect(page.locator(url.hash), href).toHaveCount(1);
     }
-    // Sin datos de contacto configurados no aparecen teléfono, correo ni redes; sí «Escríbenos».
-    await expect(footer.locator('.d-footer-contact')).not.toContainText(/tel\.|correo|@/);
-    await expect(footer.locator('.d-footer-circle')).toHaveCount(1);
-    await expect(footer.locator('a[href^="https://"], a[href^="mailto:"], a[href^="tel:"]')).toHaveCount(0);
+    // El correo de ayuda (support@, alias de info@) sí está; teléfono y redes no se inventan; sí «Escríbenos».
+    await expect(footer.locator('.d-footer-contact a[href="mailto:support@solarafieldschool.com"]')).toHaveText('correo: support@solarafieldschool.com');
+    await expect(footer.locator('.d-footer-contact')).not.toContainText(/tel\./);
+    await expect(footer.locator('.d-footer-circle')).toHaveCount(2);
+    await expect(footer.locator('a[href^="mailto:"]')).toHaveCount(2);
+    await expect(footer.locator('a[href^="https://"], a[href^="tel:"]')).toHaveCount(0);
     await expect(footer.locator('.d-footer-note')).toHaveText('Catálogo, precios y compras de demostración. No se realiza ningún cobro.');
     await expect(footer.locator('.d-footer-legal')).toHaveText(`© ${new Date().getFullYear()} Solara Field School. Todos los derechos reservados.`);
     // El círculo de mensaje abre el chat de ayuda sin salir de la página.
-    await footer.locator('.d-footer-circle').click();
+    await footer.locator('.d-footer-circle[data-open-help]').click();
     await expect(page.locator('.help-bubble')).toHaveAttribute('aria-expanded', 'true');
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 });
@@ -723,13 +882,64 @@ test('pie: el cielo empieza con el color de lo que queda encima y se tiñe con e
         await page.locator('#site-footer .d-footer-art').waitFor();
         expect((await sky()).startsWith(`linear-gradient(${await above(selector)}`), `${route}: ${await sky()}`).toBe(true);
     }
-    // El horizonte nunca es blanco: toma un tono claro del modo (en Café, beige) y sigue al modo elegido.
+    // El horizonte nunca es blanco: toma un tono medio del modo (en Café, café claro) y sigue al modo elegido.
     await page.goto('/');
     expect(await sky()).not.toContain('rgb(255, 255, 255)');
     await setTheme(page, 'Café');
-    await expect.poll(sky).toContain('rgb(220, 198, 168)');
+    await expect.poll(sky).toContain('rgb(179, 154, 126)');
     expect((await sky()).startsWith(`linear-gradient(${await above('.home-write-section')}`)).toBe(true);
     expect(await page.locator('#site-footer .d-footer-art img').evaluate((image) => getComputedStyle(image).filter)).toContain('sepia');
+});
+
+test('páginas legales: privacidad y condiciones en los dos idiomas, enlazadas desde el pie y el pago, sin datos inventados', async ({ page }) => {
+    // Desde el pie se llega a las dos páginas.
+    await page.goto('/');
+    await page.locator('#site-footer').getByRole('link', { name: 'Privacidad', exact: true }).click();
+    await expect(page).toHaveURL(/\/privacidad\.html$/);
+    await expect(page).toHaveTitle('Política de privacidad | Solara Field School');
+    const legal = page.locator('#legal');
+    await expect(legal.getByRole('heading', { level: 1 })).toHaveText('Política de privacidad');
+    await expect(legal.locator('section h2')).toHaveText(['Quién cuida tus datos', 'Qué datos guardamos', 'Qué se queda en tu navegador', 'Para qué los usamos', 'Con quién los compartimos', 'Cuánto tiempo los guardamos', 'Tus derechos', 'Menores de edad', 'Cambios a esta política']);
+    await expect(legal.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}$/);
+    // Lo que falta decidir se ve marcado y la página avisa que es un borrador.
+    await expect(legal.locator('.legal-pending').first()).toContainText('Por confirmar:');
+    await expect(legal.locator('.legal-draft')).toHaveText('Borrador: los puntos marcados «Por confirmar» todavía no están decididos.');
+    // Los datos personales se piden a privacy@ (alias de info@) o con el formulario «Escríbenos».
+    expect(new Set(await legal.locator('a[href^="mailto:"]').evaluateAll((items) => items.map((item) => item.getAttribute('href'))))).toEqual(new Set(['mailto:privacy@solarafieldschool.com']));
+    await expect(legal.locator('.legal-body section').filter({ hasText: 'Tus derechos' })).toContainText('Para ver, corregir o borrar tus datos, o para lo demás, escribe a privacy@solarafieldschool.com o usa el formulario «Escríbenos».');
+    await expect(legal.getByRole('link', { name: '«Escríbenos»' }).first()).toHaveAttribute('href', './#escribenos');
+    // Cada enlace de la página lleva a una página que existe.
+    for (const href of new Set(await legal.locator('a[href^="./"], a[href^="/"]').evaluateAll((items) => items.map((item) => item.href)))) {
+        expect((await page.request.get(new URL(href).pathname)).status(), href).toBe(200);
+    }
+
+    // En inglés cambian el título y el texto, y los enlaces siguen ahí.
+    await setLanguage(page, 'en');
+    await expect(page).toHaveTitle('Privacy policy | Solara Field School');
+    await expect(legal.getByRole('heading', { level: 1 })).toHaveText('Privacy policy');
+    await expect(legal.locator('.legal-pending').first()).toContainText('To be confirmed:');
+    await legal.getByRole('link', { name: 'terms of use' }).click();
+    await expect(page).toHaveURL(/\/condiciones\.html$/);
+    await expect(page.locator('#legal h1')).toHaveText('Terms of use');
+    await setLanguage(page, 'es');
+    await expect(page.locator('#legal h1')).toHaveText('Condiciones de uso');
+    await expect(page.locator('#legal')).toContainText('No es una acreditación profesional oficial.');
+    await expect(page.locator('#legal h1')).toHaveCount(1);
+    // Cada tema tiene su correo: ayuda, condiciones y datos personales; la devolución se pide a support@.
+    const contactSection = page.locator('#legal .legal-body section').filter({ has: page.getByRole('heading', { name: 'Contacto' }) });
+    expect(await contactSection.locator('a[href^="mailto:"]').evaluateAll((items) => items.map((item) => item.textContent))).toEqual(['support@solarafieldschool.com', 'legal@solarafieldschool.com', 'privacy@solarafieldschool.com']);
+    await expect(page.locator('#legal .legal-body section').filter({ hasText: 'Para pedir una devolución' })).toContainText('Para pedir una devolución, escribe a support@solarafieldschool.com o usa el formulario «Escríbenos» con el curso o el número de pedido.');
+
+    // La casilla del pago enlaza las dos páginas en otra pestaña, para no perder lo escrito.
+    await page.goto('/pago.html');
+    const accept = page.locator('label:has(#buyer-terms)');
+    await expect(accept).toHaveText('Acepto las condiciones de uso y la política de privacidad de Solara Field School.');
+    await expect(accept.locator('a')).toHaveCount(2);
+    for (const [name, href] of [['condiciones de uso', './condiciones.html'], ['política de privacidad', './privacidad.html']]) {
+        const link = accept.getByRole('link', { name });
+        await expect(link).toHaveAttribute('href', href);
+        await expect(link).toHaveAttribute('target', '_blank');
+    }
 });
 
 test('clase: «Empezar» abre el aula del campus y los enlaces viejos del reproductor también llevan ahí', async ({ page }) => {
@@ -1113,13 +1323,9 @@ test('portada: hero del diseño con datos reales, convenios «Próximamente» y 
     await expect(page.locator('#hero-cta')).toHaveAttribute('href', '#cursos');
     // Sin membresía ni promesas que no existen.
     await expect(page.locator('body')).not.toContainText(/Acceso anual|pago único|un solo pago|Clase 1 abierta/);
-    // «Para organizaciones»: todavía no existe; se ve, pero avisa «Próximamente» y no lleva a ningún lado.
-    const agreements = page.locator('#agreements-soon');
-    await expect(agreements).toHaveAttribute('aria-disabled', 'true');
-    await expect(agreements).toContainText('Próximamente');
-    await agreements.click({ force: true });
-    await expect(page.locator('#agreements-note')).toContainText('llegan pronto');
-    expect(await page.evaluate(() => location.hash)).toBe('');
+    // «Para organizaciones» lleva a su página, igual que la tarjeta «Organizaciones» de «Para quién es».
+    await expect(page.locator('#hero-organizations')).toHaveAttribute('href', './organizaciones.html');
+    await expect(page.locator('.home-audience-link[href="./organizaciones.html"]')).toHaveText('Para organizaciones');
     // Preguntas: una abierta a la vez.
     await expect(page.locator('#faq-title')).toHaveText('Antes de matricularte');
     const questions = page.locator('#faq summary');
@@ -1453,8 +1659,8 @@ test('accesibilidad: con el texto al máximo, el encabezado cabe (pasa a «Menú
             await page.goto(route);
             await page.waitForLoadState('networkidle');
             expect(await page.evaluate(() => document.documentElement.scrollWidth), `${route} a ${width} px`).toBeLessThanOrEqual(width);
-            if (width > 1024 && !(await page.locator('#navigation-toggle').isVisible())) {
-                // Con la pantalla ancha el menú entero puede caber: entonces nada se encima.
+            if (!(await page.locator('#navigation-toggle').isVisible())) {
+                // Si el menú entero cabe (los botones pasan a solo ícono antes de esconderlo), nada se encima.
                 const boxes = await page.locator('.d-nav > *:visible').evaluateAll((items) => items.map((item) => item.getBoundingClientRect()).map(({ left, right }) => ({ left, right })));
                 for (let i = 1; i < boxes.length; i++) expect(boxes[i].left, `${route} a ${width} px`).toBeGreaterThanOrEqual(boxes[i - 1].right);
                 expect(boxes.at(-1).right, `${route} a ${width} px`).toBeLessThanOrEqual(width);
@@ -1553,19 +1759,35 @@ test('portada: oportunidades y experiencias, en los dos idiomas', async ({ page 
     await expect(page.locator('.home-xp-items strong').first()).toHaveText('Gain practical experience.');
 });
 
-test('portada: testimonios de ejemplo, uno a la vez, con flechas', async ({ page }) => {
+test('portada: testimonios de ejemplo en tarjetas de colores de la marca que se deslizan con flechas', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     const box = page.locator('#testimonial');
-    await expect(page.locator('.home-quotes-note')).toContainText('de ejemplo');
-    await expect(box.locator('.home-quote-badge')).toHaveText('Ejemplo');
-    await expect(box.locator('blockquote')).toContainText('El grupo volvió con preguntas propias');
-    await expect(box.locator('.home-quote-count')).toHaveText('01 / 04');
-    await box.getByRole('button', { name: 'Siguiente testimonio' }).click();
-    await expect(box.locator('.home-quote-count')).toHaveText('02 / 04');
-    await expect(box.getByRole('button', { name: 'Siguiente testimonio' })).toBeFocused();
-    await box.getByRole('button', { name: 'Testimonio anterior' }).click();
-    await box.getByRole('button', { name: 'Testimonio anterior' }).click();
-    await expect(box.locator('.home-quote-count')).toHaveText('04 / 04');
+    await expect(page.locator('#testimonials-title')).toHaveText('Testimonios');
+    await expect(page.locator('.home-quotes-note')).toHaveText('Testimonios de ejemplo: todavía no son de personas reales.');
+    // Cuatro tarjetas, cada una con su color del manual de marca y marcada como ejemplo; la cita sin «» repetidas.
+    const cards = box.locator('.home-quote-card');
+    await expect(cards).toHaveCount(4);
+    await expect(box.locator('.home-quote-badge')).toHaveText(['Ejemplo', 'Ejemplo', 'Ejemplo', 'Ejemplo']);
+    await expect(cards.first().locator('blockquote')).toHaveText('El grupo volvió con preguntas propias y un cuaderno que pudimos revisar en clase.');
+    // En el modo oscuro, los tonos del manual de marca: bosque, salvia, carbón y verde medio.
+    expect(await cards.evaluateAll((items) => items.map((item) => getComputedStyle(item).backgroundColor)))
+        .toEqual(['rgb(0, 80, 68)', 'rgb(168, 203, 185)', 'rgb(38, 51, 47)', 'rgb(47, 107, 94)']);
+    await expect(box.locator('.home-quote-shape').first()).toHaveAttribute('aria-hidden', 'true');
+    // Al principio solo se ve «siguiente»; avanza una tarjeta y aparece «anterior»; al final se esconde «siguiente».
+    const track = box.locator('.home-quote-track');
+    const next = box.getByRole('button', { name: 'Siguiente testimonio' });
+    const prev = box.getByRole('button', { name: 'Testimonio anterior' });
+    await expect(prev).toBeHidden();
+    await next.click();
+    await expect.poll(() => track.evaluate((list) => list.scrollLeft)).toBeGreaterThan(300);
+    await expect(prev).toBeVisible();
+    await track.evaluate((list) => list.scrollTo({ left: list.scrollWidth }));
+    await expect(next).toBeHidden();
+    await prev.click();
+    await expect(next).toBeVisible();
+    // Nada se sale de la pantalla.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
 });
 
 test('portada: garantías, cómo funciona, campus de ejemplo, para quién y cierre, en orden y en español', async ({ page }) => {

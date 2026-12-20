@@ -7,10 +7,11 @@ export const SETTING_DEFAULTS = {
         rating: { value: 0, reviews: 0, demo: false },
         guarantee: { days: 14, demo: false }
     },
-    contactInfo: { email: null, phone: null, whatsapp: null, location: ['Costa Rica', 'Costa Rica'], hours: null, instagram: null, facebook: null },
+    // Correo de ayuda (alias de info@ en Google Workspace); se cambia en el panel → Ajustes → Contacto.
+    contactInfo: { email: 'support@solarafieldschool.com', phone: null, whatsapp: null, location: ['Costa Rica', 'Costa Rica'], hours: null, instagram: null, facebook: null },
     // Sin vista previa: todas las clases quedan bloqueadas hasta comprar (se cambia en el panel → Ajustes).
     access: { freePreviewLessons: 0 },
-    discountContactEmail: ''
+    discountContactEmail: 'support@solarafieldschool.com'
 };
 
 export const SETTING_KEYS = Object.keys(SETTING_DEFAULTS);

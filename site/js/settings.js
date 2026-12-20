@@ -107,8 +107,9 @@ function onPanelClick(event) {
     $('settings-panel')?.querySelector(`[data-group="${group}"] [data-value="${value}"]`)?.focus();
 }
 
-// Con el texto agrandado, el encabezado puede no caber aunque la pantalla sea ancha. Entonces pasa al
-// modo con «Menú» (.is-compact) y, si aún no cabe, a botones solo con ícono (.is-tight).
+// Si el encabezado no cabe (pantalla mediana o texto agrandado), primero los botones quedan solo con
+// ícono (.is-tight), para que Cursos · Blog · Organizaciones y la barra de búsqueda sigan a la vista;
+// si aún no cabe, el menú pasa a «Menú» (.is-compact).
 function fitHeader() {
     const header = document.querySelector('.d-top');
     const row = header?.querySelector('.d-nav');
@@ -117,8 +118,8 @@ function fitHeader() {
         || [...row.children].some((child) => child.getBoundingClientRect().right > row.getBoundingClientRect().right + 1)
         || [...row.querySelectorAll('#main-navigation a, .d-settings-btn, .d-login, .d-brand')].some((item) => item.checkVisibility() && item.getClientRects().length > 1);
     header.classList.remove('is-compact', 'is-tight');
-    if (overflows()) header.classList.add('is-compact');
     if (overflows()) header.classList.add('is-tight');
+    if (overflows()) header.classList.add('is-compact');
 }
 
 let wired = false;
@@ -139,6 +140,15 @@ export function renderSettings(pick = (pair) => pair[0]) {
         addEventListener('resize', fitHeader);
         document.addEventListener('solara:a11y', fitHeader);
         document.fonts?.ready.then(fitHeader);
+        // Las letras pueden llegar después de medir: se vuelve a medir cuando terminan de cargar o cuando
+        // cambia el tamaño del logo, del menú o de los botones.
+        document.fonts?.addEventListener?.('loadingdone', fitHeader);
+        const row = document.querySelector('.d-top .d-nav');
+        if (row && 'ResizeObserver' in window) {
+            let frame = 0;
+            const observer = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fitHeader); });
+            for (const part of row.querySelectorAll(':scope > .d-brand, :scope > .nav-actions, #main-navigation a')) observer.observe(part);
+        }
         button.addEventListener('click', () => open(panel.hidden));
         panel.addEventListener('click', onPanelClick);
         // Control deslizante: se aplica mientras se mueve, sin volver a dibujar el panel (no se suelta).

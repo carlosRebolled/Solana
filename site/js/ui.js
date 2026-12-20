@@ -7,6 +7,8 @@ import { renderA11yButton } from './a11y.js';
 import { renderSettings } from './settings.js';
 // Botones «Avísame» de las tarjetas de cursos Próximamente (data-notify).
 import './notify.js';
+// Buscador del encabezado (barra junto al menú, con sugerencias que se despliegan debajo).
+import { setupSearch } from './search.js';
 const findSchoolId = (id) => findSchoolEntry(id)?.id;
 
 export const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es');
@@ -341,6 +343,8 @@ export function renderFooter() {
         <a class="d-brand d-footer-brand" href="./"><img src="./media/solara-flor.png" alt="" width="30" height="30"><span>solara<small>Field School · Cartago</small></span></a>
         <div class="d-footer-small">
             <button class="d-footer-settings" type="button" data-open-settings><span class="d-settings-icon" aria-hidden="true"></span>${tr('Configuración', 'Settings')}</button>
+            <a class="d-footer-small-link" href="./privacidad.html">${tr('Privacidad', 'Privacy')}</a>
+            <a class="d-footer-small-link" href="./condiciones.html">${tr('Condiciones de uso', 'Terms of use')}</a>
             ${note ? `<span class="d-footer-note">${note}</span>` : ''}
         </div>
         <p class="d-footer-legal">© ${year} Solara Field School. ${tr('Todos los derechos reservados.', 'All rights reserved.')}</p>
@@ -501,6 +505,8 @@ onLanguage(renderEnvironmentBanner);
 // (campus y clase) lo llevan junto al selector de idioma.
 // A su lado va el botón de accesibilidad (a11y.js).
 // En las páginas con el encabezado nuevo, todo eso va dentro del panel «Configuración» (settings.js).
+// El buscador entra antes de medir si el encabezado cabe (fitHeader en settings.js).
+setupSearch();
 const drawThemeToggle = () => renderSettings(t) || renderA11yButton(renderThemeToggle($('open-cart') ?? $('language'), t), t);
 onLanguage(drawThemeToggle);
 document.addEventListener('solara:theme', drawThemeToggle);

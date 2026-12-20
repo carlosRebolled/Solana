@@ -130,6 +130,61 @@ html:root .d-top .d-menu-btn { display: none; border-color: var(--d-line-strong)
     --d-icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5L20 7'/%3E%3C/svg%3E");
 }
 
+/* ── Buscador del encabezado (search.js) ──
+   Barra al lado de Cursos · Blog · Organizaciones que ocupa todo el espacio libre del encabezado. Al
+   tocarla, debajo se despliega una lista como la de la referencia: título, filas numeradas (sugerencias
+   o resultados, que se van llenando al escribir) y abajo «↑ ↓ para moverte», «Cerrar Esc» y
+   «Buscar ↵». No es una ventana emergente. En el celular la barra pasa a su propia fila. */
+.d-search { position: relative; flex: 1 1 auto; min-width: 11rem; }
+.d-search-field { box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; margin: 0; padding: 0 8px 0 14px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: color-mix(in srgb, var(--d-text) 5%, transparent); color: var(--d-muted); cursor: text; }
+.d-search-field:hover { border-color: color-mix(in srgb, var(--d-accent) 60%, var(--d-line-strong)); }
+.d-search-field:focus-within, .d-search.is-open .d-search-field { border-color: var(--d-accent); background: var(--d-bg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--d-accent) 22%, transparent); }
+.d-search-field svg { flex: none; }
+html:root .d-search-field input { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--d-text); font: 400 0.875rem/1.2 var(--d-font); box-shadow: none; }
+html:root .d-search-field input:is(:focus, :focus-visible) { outline: none; }
+.d-search-field input::placeholder { color: var(--d-muted); opacity: .85; }
+.d-search-field input::-webkit-search-cancel-button { cursor: pointer; }
+.d-search-key { flex: none; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border: 1px solid var(--d-line-strong); border-radius: 6px; color: var(--d-muted); font: 600 0.6875rem/1 var(--d-font); }
+.d-search.is-open .d-search-key, .d-search-field:has(input:not(:placeholder-shown)) .d-search-key { display: none; }
+
+.d-search-panel { position: absolute; top: calc(100% + 10px); left: 0; z-index: 60; box-sizing: border-box; width: max(100%, min(560px, calc(100vw - 24px))); max-height: calc(100dvh - var(--env-banner-h, 0px) - 96px); padding: 18px 14px 14px; overflow: auto; border: 1px solid var(--d-line-strong); border-radius: 24px; background: var(--d-bg); color: var(--d-text); box-shadow: var(--d-shadow); }
+.d-search-panel[hidden] { display: none; }
+.d-search-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 12px 10px; }
+.d-search-title { margin: 0; color: var(--d-text); font: 400 1.375rem/1.2 var(--d-font-title); letter-spacing: -.01em; }
+.d-search-mark { flex: none; width: 24px; height: 24px; object-fit: contain; }
+html:root[data-theme="light"] .d-search-mark { filter: brightness(.45) saturate(1.4) hue-rotate(40deg); }
+html:root[data-theme="black"] .d-search-mark { filter: grayscale(1) brightness(1.3); }
+.d-search-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.d-search-row { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 8px 12px; border-radius: 14px; color: var(--d-text); font: 400 0.9375rem/1.35 var(--d-font); text-decoration: none; }
+.d-search-row[aria-selected="true"] { background: color-mix(in srgb, var(--d-text) 9%, transparent); }
+.d-search-num { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: color-mix(in srgb, var(--d-text) 7%, transparent); color: var(--d-muted); font: 500 0.8125rem/1 var(--d-font); font-variant-numeric: tabular-nums; }
+.d-search-row[aria-selected="true"] .d-search-num { background: transparent; color: var(--d-text); }
+.d-search-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.d-search-kind { flex: none; max-width: 40%; color: var(--d-muted); font: 500 0.75rem/1.2 var(--d-font); text-align: right; }
+.d-search-empty { margin: 0; padding: 0 12px 8px; color: var(--d-muted); font: 400 0.9375rem/1.45 var(--d-font); overflow-wrap: anywhere; }
+.d-search-empty[hidden] { display: none; }
+.d-search-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.d-search-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 12px; padding: 12px 6px 0; border-top: 1px solid var(--d-line); }
+.d-search-hint { display: inline-flex; align-items: center; gap: 10px; margin-right: auto; color: var(--d-muted); font: 400 0.875rem/1 var(--d-font); }
+.d-search-arrows { display: inline-flex; gap: 6px; }
+.d-search-close { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; padding: 6px 4px; border: 0; background: none; color: var(--d-muted); font: 400 0.875rem/1 var(--d-font); cursor: pointer; }
+.d-search-close:hover { color: var(--d-text); }
+.d-search-close kbd { padding: 4px 7px; border-radius: 6px; background: color-mix(in srgb, var(--d-text) 7%, transparent); color: var(--d-muted); font: 500 0.75rem/1 var(--d-font); }
+.d-search-submit { display: inline-flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 9px 0 16px; border: 0; border-radius: 13px; background: var(--d-text); color: var(--d-bg); font: 500 0.9375rem/1 var(--d-font); cursor: pointer; }
+.d-search-submit:hover { background: color-mix(in srgb, var(--d-text) 85%, var(--d-bg)); }
+.d-search-enter { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: color-mix(in srgb, var(--d-bg) 18%, transparent); }
+@media (hover: none) { .d-search-hint, .d-search-key { display: none; } }
+@media (max-width: 620px) {
+    /* En el celular la barra va en su propia fila, de lado a lado, debajo del logo y los botones. */
+    .d-nav { flex-wrap: wrap; row-gap: 0; }
+    .d-search { order: 10; flex-basis: 100%; min-width: 0; padding-bottom: 12px; }
+    .d-search-panel { top: calc(100% - 2px); width: 100%; padding: 14px 8px 10px; border-radius: 20px; }
+    .d-search-hint, .d-search-key { display: none; }
+    .d-search-row { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; column-gap: 10px; row-gap: 2px; padding-inline: 10px; }
+    .d-search-row .d-search-num { grid-row: span 2; }
+    .d-search-kind { grid-column: 2; max-width: none; font-size: 0.6875rem; text-align: left; }
+}
+
 /* Panel «Configuración» */
 .d-settings { position: absolute; top: calc(100% + 12px); right: 0; z-index: 50; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; width: 18.75rem; max-width: calc(100vw - 24px); padding: 16px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-alt); color: var(--d-text); box-shadow: var(--d-shadow); font-family: var(--d-font); }
 .d-settings[hidden] { display: none; }
@@ -178,8 +233,9 @@ html:root .d-top .d-menu-btn { display: none; border-color: var(--d-line-strong)
     .d-brand img { width: 28px; height: 28px; }
     .d-settings { right: -8px; }
 }
-/* El encabezado no cabe (texto agrandado en «Configuración»): settings.js pone .is-compact (menú
-   como en el celular) y, si aún no cabe, .is-tight (botones solo con ícono). */
+/* El encabezado no cabe (pantalla mediana o texto agrandado): settings.js pone primero .is-tight
+   (botones solo con ícono) para que el menú y la barra de búsqueda sigan a la vista y, si aún no cabe,
+   .is-compact (menú como en el celular). */
 html:root .d-top.is-compact .d-menu-btn { display: inline-flex; }
 html:root .d-top.is-compact #main-navigation { position: absolute; top: 100%; left: 0; right: 0; display: none; flex-direction: column; align-items: stretch; gap: 0; padding: 8px 20px 16px; border-bottom: 1px solid var(--d-line); background: var(--d-bg); }
 html:root .d-top.is-compact:has(#navigation-toggle[aria-expanded="true"]) #main-navigation { display: flex; }
@@ -196,19 +252,21 @@ html:root .d-top.is-tight .d-brand small { letter-spacing: .08em; font-size: 0.5
 html:root .d-top.is-tight .d-brand img { width: 28px; height: 28px; }
 html:root .d-top.is-tight .d-settings { right: -8px; }
 html:root .d-top.is-tight .d-brand small { display: none; }
+@media (min-width: 901px) { html:root .d-top.is-tight:not(.is-compact) #main-navigation { gap: 22px; margin-left: 12px; } }
 @media (max-width: 400px) { html:root .d-brand small { display: none; } html:root .d-top .d-menu-btn { padding-inline: 10px; } }
 
 /* ── Pie de página ──
    Arriba, la ilustración del volcán, las montañas, las vacas y las plantas. Su cielo blanco se multiplica
    por un degradado teñido con el modo de color: empieza con el color de lo que queda encima del pie
-   (renderFooter pone --foot-top) y se aclara poco a poco hasta un tono claro del modo en el horizonte
-   (salvia, gris, beige…), nunca blanco. Lo blanco del resto del dibujo toma --foot-paper. Así funciona
-   también con cualquier imagen de cielo blanco que se ponga en su lugar desde el panel.
+   (renderFooter pone --foot-top) y se aclara poco a poco hasta un tono medio del modo en el horizonte
+   (salvia, gris, café…), nunca blanco, y vuelve a oscurecerse hacia el pie para que no haya un salto de color.
+   Lo blanco del resto del dibujo toma --foot-paper. Así funciona también con cualquier imagen de cielo
+   blanco que se ponga en su lugar desde el panel.
    Debajo, los enlaces sobre el suelo oscuro del dibujo. El pie es oscuro en los cuatro modos. */
 html:root .site-footer.d-footer {
     --foot-top: var(--d-alt);
-    --foot-mist: #B7CBBF;
-    --foot-paper: #E4ECE7;
+    --foot-mist: #8FAE9F;
+    --foot-paper: #6F8D7E;
     --foot-bg: #101D14;
     --foot-text: #F3F5ED;
     --foot-muted: #B8CCC1;
@@ -217,10 +275,10 @@ html:root .site-footer.d-footer {
     /* Sube 1 px para tapar la línea de abajo de la última sección: el cielo sigue sin corte. */
     margin-top: -1px; padding: 0; border-top: 0; background: var(--foot-bg); color: var(--foot-text);
 }
-html:root[data-theme="light"] .site-footer.d-footer { --foot-mist: #E6EDE5; --foot-paper: #F7F9F3; }
-html:root[data-theme="black"] .site-footer.d-footer { --foot-mist: #A6A6A6; --foot-paper: #DEDEDE; --foot-bg: #0D0D0D; --foot-muted: #C9CBC4; }
-html:root[data-theme="brown"] .site-footer.d-footer { --foot-mist: #DCC6A8; --foot-paper: #F0E3D0; --foot-bg: #1A1313; --foot-text: #F6EBDD; --foot-muted: #D9C8B4; --foot-accent: #EBB66E; --foot-line: rgba(246, 235, 221, .16); }
-.d-footer-art { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(180deg, var(--foot-top) 0%, color-mix(in srgb, var(--foot-mist) 14%, var(--foot-top)) 12%, color-mix(in srgb, var(--foot-mist) 38%, var(--foot-top)) 24%, color-mix(in srgb, var(--foot-mist) 68%, var(--foot-top)) 36%, var(--foot-mist) 48%, var(--foot-paper) 64%); }
+html:root[data-theme="light"] .site-footer.d-footer { --foot-mist: #B9CDBF; --foot-paper: #8FAA9B; }
+html:root[data-theme="black"] .site-footer.d-footer { --foot-mist: #8C8C8C; --foot-paper: #707070; --foot-bg: #0D0D0D; --foot-muted: #C9CBC4; }
+html:root[data-theme="brown"] .site-footer.d-footer { --foot-mist: #B39A7E; --foot-paper: #937B63; --foot-bg: #1A1313; --foot-text: #F6EBDD; --foot-muted: #D9C8B4; --foot-accent: #EBB66E; --foot-line: rgba(246, 235, 221, .16); }
+.d-footer-art { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(180deg, var(--foot-top) 0%, color-mix(in srgb, var(--foot-mist) 14%, var(--foot-top)) 12%, color-mix(in srgb, var(--foot-mist) 38%, var(--foot-top)) 24%, color-mix(in srgb, var(--foot-mist) 68%, var(--foot-top)) 36%, var(--foot-mist) 48%, var(--foot-paper) 66%, color-mix(in srgb, var(--foot-paper) 45%, var(--foot-bg)) 100%); }
 /* brightness(1.03) deja en blanco puro las marcas casi blancas del cielo (si no, se ven como manchas sobre el degradado). */
 .d-footer-art img { display: block; width: 100%; height: clamp(200px, 26.8vw, 520px); object-fit: cover; object-position: 50% 100%; mix-blend-mode: multiply; filter: brightness(1.03); }
 html:root[data-theme="black"] .d-footer-art img { filter: brightness(1.03) grayscale(1); }
@@ -232,6 +290,9 @@ html:root .site-footer .d-footer-col h2 { margin: 0 0 14px; padding-bottom: 10px
 .d-footer-col ul, .d-footer-contact ul { margin: 0; padding: 0; list-style: none; }
 .d-footer-col ul { display: grid; gap: 9px; }
 html:root .d-footer-col a { color: var(--foot-text); font: 400 0.9375rem/1.35 var(--d-font); text-decoration: none; }
+/* Con el texto muy grande, una palabra larga («Organizaciones») se parte en lugar de salirse de la pantalla. */
+.d-footer-col { min-width: 0; }
+html:root .d-footer-col a { overflow-wrap: break-word; hyphens: auto; }
 html:root .d-footer-col a:hover { color: var(--foot-accent); text-decoration: underline; text-underline-offset: 3px; }
 .d-footer-circles { display: flex; gap: 18px; margin-top: 34px; }
 html:root .d-footer-circle { display: grid; place-items: center; width: 54px; height: 54px; border: 1.5px solid color-mix(in srgb, var(--foot-text) 85%, transparent); border-radius: 50%; color: var(--foot-text); }
@@ -243,6 +304,9 @@ html:root .d-footer-circle:hover { border-color: var(--foot-accent); color: var(
 .d-footer-contact li { display: flex; align-items: center; gap: 10px; color: var(--foot-text); font-size: 0.9375rem; }
 .d-footer-contact li svg { flex: none; width: 17px; height: 17px; color: var(--foot-muted); }
 html:root .d-footer-contact a { color: inherit; text-decoration: none; }
+/* Los correos largos (support@solarafieldschool.com) se parten antes de salirse de la pantalla. */
+.d-footer-contact li { min-width: 0; max-width: 100%; }
+.d-footer-contact li a, .feedback-mail a, .pay-help a, .profile-privacy a, .legal-body a[href^="mailto:"] { overflow-wrap: anywhere; min-width: 0; }
 html:root .d-footer-write { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 html:root .d-footer-write:hover { color: var(--foot-accent); text-decoration: underline; text-underline-offset: 3px; }
 html:root .d-footer-contact a:hover { color: var(--foot-accent); text-decoration: underline; text-underline-offset: 3px; }
@@ -253,6 +317,8 @@ html:root[data-theme="light"] .d-footer-brand img { filter: none; }
 .d-footer-small { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
 html:root .d-footer-settings { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--foot-muted); font: 400 0.8125rem var(--d-font); cursor: pointer; }
 html:root .d-footer-settings:hover { color: var(--foot-accent); }
+html:root .d-footer-small-link { color: var(--foot-muted); font: 400 0.8125rem var(--d-font); text-decoration: none; }
+html:root .d-footer-small-link:hover { color: var(--foot-accent); text-decoration: underline; text-underline-offset: 3px; }
 .d-footer-settings .d-settings-icon { width: 14px; height: 14px; }
 .d-footer-note, .d-footer-legal { color: var(--foot-muted); font-size: 0.8125rem; }
 .d-footer-legal { margin: 0; }

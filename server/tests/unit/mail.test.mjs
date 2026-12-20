@@ -109,6 +109,20 @@ test('el correo saluda por el primer nombre con mayúscula inicial', async () =>
     assert.match(passwordResetMail({ name: 'ángela', link: 'https://x.test', hours: 1, language: 'en' }).text, /^Hi Ángela,/);
 });
 
+test('el correo de contraseña dice a quién escribir si algo falla (support@, alias de info@)', async () => {
+    const { passwordResetMail } = await import('../../src/views/mail/passwordReset.js');
+    const es = passwordResetMail({ name: 'Ana', link: 'https://x.test', hours: 1, language: 'es' });
+    assert.match(es.text, /\n\n¿Necesitas ayuda\? Escribe a support@solarafieldschool\.com\.$/);
+    assert.match(es.html, /¿Necesitas ayuda\? Escribe a support@solarafieldschool\.com\./);
+    assert.match(passwordResetMail({ name: 'Ana', link: 'https://x.test', hours: 1, language: 'en' }).text, /Need help\? Email support@solarafieldschool\.com\.$/);
+});
+
+test('sin ajustes guardados, el pie y el pago muestran el correo de ayuda real', async () => {
+    const { SETTING_DEFAULTS } = await import('../../src/models/Setting.js');
+    assert.equal(SETTING_DEFAULTS.contactInfo.email, 'support@solarafieldschool.com');
+    assert.equal(SETTING_DEFAULTS.discountContactEmail, 'support@solarafieldschool.com');
+});
+
 test('el mensaje MIME no deja meter cabeceras con saltos de línea', () => {
     const raw = mimeMessage({ from: 'info@x.test', name: 'Solara', to: 'a@b.c', subject: 'Hola\r\nBcc: otro@x.test', text: 't', html: 'h' });
     assert.equal(/\r\nBcc:/.test(raw), false);

@@ -33,12 +33,6 @@ faq.addEventListener('toggle', (event) => {
     for (const other of faq.querySelectorAll('details[open]')) if (other !== event.target) other.open = false;
 }, true);
 
-// «Para organizaciones»: la línea institucional todavía no existe. Al tocarla solo se avisa.
-const soonNote = $('agreements-note');
-$('agreements-soon').addEventListener('click', () => {
-    soonNote.textContent = tr('La capacitación de equipos y el diseño de programas para organizaciones llegan pronto. Mientras tanto, escríbenos más abajo y te contamos.', 'Staff training and program design for organizations are coming soon. Meanwhile, write to us below and we will tell you more.');
-});
-
 // Cabecera: se marca al hacer scroll.
 const header = $('sales-header');
 addEventListener('scroll', () => { header.dataset.scrolled = String(scrollY > 8); }, { passive: true });
@@ -58,42 +52,68 @@ function renderExperiences() {
     $('experiences-heading').innerHTML = tr('Nuestras <em>oportunidades</em> <span>y <em>experiencias</em> educativas</span>', 'Our educational <em>opportunities</em> <span>and <em>experiences</em></span>');
 }
 
-// Testimonios: uno a la vez, con «anterior» y «siguiente». Son de ejemplo: la etiqueta lo dice.
-let testimonialIndex = 0;
-const initials = (text) => text.split(/\s+/).filter((word) => word.length > 2).slice(0, 2).map((word) => word[0].toUpperCase()).join('');
+// Testimonios: tarjetas de colores que se deslizan de lado; las flechas avanzan una tarjeta. Los cuatro
+// tonos salen del modo de color elegido (solara-portada.css → --q1 … --q4), así combinan con el fondo.
+// Son de ejemplo: la nota y cada tarjeta lo dicen. Cada tono tiene su forma de fondo (decorativa).
+const QUOTE_SHAPES = [
+    '<path d="M236 -40 H440 V300 L338 262 C318 254 306 238 302 216 Z"/>',
+    '<path d="M96 480 L168 336 C178 316 198 308 220 314 L440 372 V480 Z"/>',
+    '<path d="M-40 268 L168 230 C192 226 206 246 198 268 L120 480 H-40 Z"/>',
+    '<path d="M276 -40 H440 V236 L356 196 C336 186 326 168 326 146 Z"/>'
+];
+const ARROW = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// Las citas de data.js traen «» o “”: la comilla grande de la tarjeta ya las indica.
+const bareQuote = (text) => text.replace(/^[«“"]\s*/, '').replace(/\s*[»”"]$/, '');
+
 function renderTestimonial() {
     const box = $('testimonial');
     if (!box || !testimonials.length) return;
-    const item = testimonials[testimonialIndex];
-    const total = String(testimonials.length).padStart(2, '0');
     box.innerHTML = `
-        <div class="home-quote-side"><span class="home-quote-mark" aria-hidden="true">“</span><span class="home-quote-badge">${tr('Ejemplo', 'Example')}</span></div>
-        <figure class="home-quote-main">
-            <blockquote><p>${esc(t(item.quote))}</p></blockquote>
-            <div class="home-quotes-rule is-short" aria-hidden="true"></div>
-            <figcaption class="home-quote-foot">
-                <span class="home-quote-person"><span class="home-quote-avatar" aria-hidden="true">${esc(initials(t(item.role)))}</span><span><strong>${esc(t(item.role))}</strong><small>${esc(t(item.context))}</small></span></span>
-                <span class="home-quote-controls">
-                    <span class="home-quote-count">${String(testimonialIndex + 1).padStart(2, '0')} / ${total}</span>
-                    <button class="home-quote-btn" type="button" data-step="-1" aria-label="${tr('Testimonio anterior', 'Previous testimonial')}"><span aria-hidden="true">←</span></button>
-                    <button class="home-quote-btn is-next" type="button" data-step="1" aria-label="${tr('Siguiente testimonio', 'Next testimonial')}"><span aria-hidden="true">→</span></button>
-                </span>
-            </figcaption>
-        </figure>`;
+        <ul class="home-quote-track" tabindex="0" aria-label="${tr('Testimonios de ejemplo. Desliza o usa las flechas para ver más.', 'Sample testimonials. Swipe or use the arrows to see more.')}">
+            ${testimonials.map((item, index) => {
+                const tone = index % QUOTE_SHAPES.length;
+                return `<li class="home-quote-card is-tone-${tone + 1}">
+                <svg class="home-quote-shape" viewBox="0 0 400 440" preserveAspectRatio="none" aria-hidden="true" focusable="false">${QUOTE_SHAPES[tone]}</svg>
+                <figure>
+                    <div class="home-quote-top"><span class="home-quote-mark" aria-hidden="true">“</span><span class="home-quote-badge">${tr('Ejemplo', 'Example')}</span></div>
+                    <blockquote><p>${esc(bareQuote(t(item.quote)))}</p></blockquote>
+                    <figcaption><strong>${esc(t(item.role))}</strong><small>${esc(t(item.context))}</small></figcaption>
+                </figure>
+            </li>`;
+            }).join('')}
+        </ul>
+        <button class="home-quote-arrow is-prev" type="button" data-step="-1" aria-label="${tr('Testimonio anterior', 'Previous testimonial')}">${ARROW}</button>
+        <button class="home-quote-arrow is-next" type="button" data-step="1" aria-label="${tr('Siguiente testimonio', 'Next testimonial')}">${ARROW}</button>`;
+    const track = box.querySelector('.home-quote-track');
+    track.addEventListener('scroll', updateQuoteArrows, { passive: true });
+    updateQuoteArrows();
 }
+
+// Cada flecha se ve solo si hay más tarjetas hacia ese lado.
+function updateQuoteArrows() {
+    const box = $('testimonial');
+    const track = box?.querySelector('.home-quote-track');
+    if (!track) return;
+    const end = track.scrollWidth - track.clientWidth;
+    box.querySelector('.is-prev').hidden = track.scrollLeft <= 2;
+    box.querySelector('.is-next').hidden = track.scrollLeft >= end - 2;
+}
+addEventListener('resize', updateQuoteArrows);
+
 $('testimonial')?.addEventListener('click', (event) => {
     const button = event.target.closest('[data-step]');
     if (!button) return;
-    testimonialIndex = (testimonialIndex + Number(button.dataset.step) + testimonials.length) % testimonials.length;
-    renderTestimonial();
-    $('testimonial').querySelector(`[data-step="${button.dataset.step}"]`)?.focus();
+    const track = $('testimonial').querySelector('.home-quote-track');
+    const card = track.querySelector('.home-quote-card');
+    const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.documentElement.hasAttribute('data-a11y-calm');
+    track.scrollBy({ left: Number(button.dataset.step) * (card.offsetWidth + gap), behavior: smooth ? 'smooth' : 'auto' });
 });
 
 onLanguage(() => {
     renderFacts();
     renderExperiences();
     renderTestimonial();
-    if (soonNote.textContent) soonNote.textContent = '';
     $('home-feedback').innerHTML = feedbackForm('home');
     translateAlt();
 });
