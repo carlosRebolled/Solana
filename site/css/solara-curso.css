@@ -5,7 +5,6 @@
    tarjeta de compra, reproductor y lista de clases con 24 px. */
 
 html:root body.course-ui {
-    --cd-tabs-top: calc(var(--env-banner-h, 0px) + 66px);
     --cd-icon-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Crect x='5' y='11' width='14' height='10' rx='1'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E");
 }
 html:root body.course-ui main { background: var(--d-bg); }
@@ -55,8 +54,6 @@ html:root body.course-ui .cpc-note a { color: var(--d-accent); }
 html:root body.course-ui .cpl-bar { display: block; height: 6px; overflow: hidden; border-radius: 0; background: var(--d-bg); }
 html:root body.course-ui .cpl-bar > span { display: block; height: 100%; border-radius: 0; background: var(--d-accent); transition: width 300ms ease; }
 /* Con la tarjeta de progreso, el botón «Ver el temario» sobra (la tarjeta ya enlaza al temario). */
-html:root body.course-ui #course-progress-card:not([hidden]) + .course-actions { display: none; }
-html:root body.course-ui .course-actions { display: flex; margin: 0; }
 
 /* Tres beneficios */
 html:root body.course-ui .hero-points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 8px 0 0; border-top: 1px solid var(--d-line); list-style: none; }
@@ -106,12 +103,6 @@ html:root body.course-ui .buy-includes li::before { content: ""; width: 15px; he
 html:root body.course-ui .buy-trust { margin: 0; padding: 0; border: 0; color: var(--d-muted); font-size: 0.6875rem; text-align: left; }
 
 /* ── Pestañas de secciones ── */
-html:root body.course-ui .course-tabs { position: sticky; top: var(--cd-tabs-top); z-index: 20; border-bottom: 1px solid var(--d-line); background: color-mix(in srgb, var(--d-alt) 95%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-html:root body.course-ui .course-tabs .d-wrap { display: flex; gap: 24px; overflow-x: auto; scrollbar-width: none; }
-html:root body.course-ui .course-tabs .d-wrap::-webkit-scrollbar { display: none; }
-html:root body.course-ui .course-tabs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--d-muted); font: 500 0.8125rem/1.2 var(--d-font); text-decoration: none; white-space: nowrap; }
-html:root body.course-ui .course-tabs a:hover { color: var(--d-accent); background: none; }
-html:root body.course-ui .course-tabs a[aria-current="true"] { color: var(--d-accent); font-weight: 600; }
 
 /* ── Bandas de contenido ── */
 html:root body.course-ui .cd-band { padding: 64px 0; border-bottom: 1px solid var(--d-line); background: var(--d-bg); }
@@ -123,18 +114,7 @@ html:root body.course-ui .cd-block > h2, html:root body.course-ui #relacionados 
 html:root body.course-ui { --cd-card: var(--d-card); }
 html:root body.course-ui .cd-band.is-alt { --cd-card: var(--d-card-alt); }
 
-/* Qué aprenderás */
-html:root body.course-ui .outcome-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; max-width: none; margin: 0; padding: 0; list-style: none; counter-reset: outcome; }
-html:root body.course-ui .outcome-list li { display: flex; align-items: flex-start; gap: 16px; padding: 20px; border: 1px solid var(--d-line-strong); border-radius: 16px; background: var(--cd-card); color: var(--d-text); font: 400 0.875rem/1.65 var(--d-font); counter-increment: outcome; }
-html:root body.course-ui .outcome-list li::before { content: counter(outcome, decimal-leading-zero); display: grid; place-items: center; flex: none; width: 32px; height: 32px; border: 1px solid color-mix(in srgb, var(--d-accent) 45%, transparent); background: var(--d-bg); color: var(--d-accent); font: 600 0.75rem/1 var(--d-font); font-variant-numeric: tabular-nums; }
 
-/* Para quién es este curso */
-html:root body.course-ui .fit-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
-html:root body.course-ui .fit-card { display: flex; flex-direction: column; gap: 8px; padding: 20px; border: 1px solid var(--d-line-strong); border-radius: 16px; background: var(--cd-card); }
-html:root body.course-ui .fit-card h3 { margin: 0; color: var(--d-accent); font: 600 0.6875rem/1.4 var(--d-font); letter-spacing: .08em; text-transform: uppercase; }
-html:root body.course-ui .fit-card p { margin: 0; color: var(--d-text); font: 400 0.8125rem/1.65 var(--d-font); }
-html:root body.course-ui .fit-card a { color: var(--d-text); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
-html:root body.course-ui .fit-card a:hover { color: var(--d-accent); }
 
 /* Temario y ejercicios: una tarjeta por clase */
 html:root body.course-ui #temario { position: relative; }
@@ -212,15 +192,6 @@ html:root body.course-ui .review-card p { margin: 0; color: var(--d-muted); font
 html:root body.course-ui .review-card .demo-badge { padding: 1px 6px; border: 1px solid var(--d-line-strong); border-radius: 0; background: var(--d-alt); color: var(--d-muted); font: 500 0.625rem/1.4 var(--d-font); letter-spacing: .04em; }
 
 /* Preguntas frecuentes */
-html:root body.course-ui #course-faq { display: flex; flex-direction: column; gap: 12px; max-width: none; }
-html:root body.course-ui #course-faq details { border: 1px solid var(--d-line-strong); border-radius: 16px; background: var(--cd-card); }
-html:root body.course-ui #course-faq summary { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 44px; padding: 14px 20px; color: var(--d-text); font: 500 0.9375rem/1.4 var(--d-font); list-style: none; cursor: pointer; }
-html:root body.course-ui #course-faq summary::-webkit-details-marker { display: none; }
-html:root body.course-ui #course-faq summary::before { content: ""; flex: none; border-left: 7px solid currentColor; border-block: 5px solid transparent; transition: transform 150ms ease; }
-html:root body.course-ui #course-faq details[open] summary::before { transform: rotate(90deg); }
-html:root body.course-ui #course-faq summary::after { content: none; }
-html:root body.course-ui #course-faq summary:hover { color: var(--d-accent); }
-html:root body.course-ui #course-faq details > p { margin: 0; padding: 0 20px 18px; color: var(--d-muted); font: 400 0.8125rem/1.65 var(--d-font); }
 
 /* Cursos relacionados (tarjetas de ui.js, con el aspecto del diseño) */
 html:root body.course-ui #relacionados { padding: 64px 0; }
@@ -249,26 +220,17 @@ html:root body.course-ui .sticky-buy-inner strong { color: var(--d-text); font: 
 html:root body.course-ui .sticky-buy-inner span { color: var(--d-accent); font: 600 0.8125rem var(--d-font); }
 
 /* Ventana de cada sección (al tocar una pestaña) */
-html:root body.course-ui .section-dialog { border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-bg); color: var(--d-text); --cd-card: var(--d-card); }
-html:root body.course-ui .section-dialog::backdrop { background: rgba(0, 0, 0, .6); }
-html:root body.course-ui .section-dialog-head { border-bottom: 1px solid var(--d-line); background: var(--d-alt); }
-html:root body.course-ui .section-dialog-head h2 { color: var(--d-text); font: 400 clamp(1.4rem, 2.4vw, 1.8rem)/1.2 var(--d-font-title); }
-html:root body.course-ui .section-dialog-head .icon-btn { width: 40px; height: 40px; border: 1px solid var(--d-line-strong); border-radius: 0; background: transparent; color: var(--d-text); }
-html:root body.course-ui .section-dialog-head .icon-btn:hover { border-color: var(--d-accent); color: var(--d-accent); }
-html:root body.course-ui .section-dialog-body .cd-player { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; }
 
 /* Próximamente: además de lo que esconde ui.css, se quitan las bandas de detalle y lo que todavía no existe. */
-html:root body.course-ui #course-content[data-sale-state="soon"] :is(.cd-detail, .cd-extra, .cd-deal, #chair-access, .cd-includes) { display: none !important; }
+html:root body.course-ui #course-content[data-sale-state="soon"] :is(.cd-extra, .cd-deal, #chair-access, .cd-includes) { display: none !important; }
 
 /* ── Tableta ── */
 @media (max-width: 1024px) {
     html:root body.course-ui .cd-hero .course-hero-grid { grid-template-columns: 1fr; }
     html:root body.course-ui .course-hero-side { max-width: 560px; }
     html:root body.course-ui .cd-player { grid-template-columns: 1fr; }
-    html:root body.course-ui .fit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {
-    html:root body.course-ui .section-dialog-body .cd-player { grid-template-columns: 1fr; }
     html:root body.course-ui #relacionados .course-grid-ui { grid-template-columns: 1fr; }
 }
 /* ── Celular ── */
@@ -280,8 +242,8 @@ html:root body.course-ui #course-content[data-sale-state="soon"] :is(.cd-detail,
     html:root body.course-ui .course-progress-card { grid-template-columns: auto minmax(0, 1fr); }
     html:root body.course-ui .cpc-actions { grid-column: 1 / -1; }
     html:root body.course-ui .cpc-body small { white-space: normal; }
-    html:root body.course-ui .hero-points, html:root body.course-ui .outcome-list, html:root body.course-ui .cd-lessons,
-    html:root body.course-ui .teacher-grid, html:root body.course-ui .review-grid, html:root body.course-ui .fit-grid { grid-template-columns: 1fr; }
+    html:root body.course-ui .hero-points, html:root body.course-ui .cd-lessons,
+    html:root body.course-ui .teacher-grid, html:root body.course-ui .review-grid { grid-template-columns: 1fr; }
     html:root body.course-ui .cd-block > .syllabus .cd-syllabus-sum { position: static; margin: -12px 0 16px; }
     html:root body.course-ui .buy-card { padding: 20px; }
     html:root body.course-ui #relacionados .course-card-ui { grid-template-columns: 1fr; }
@@ -295,5 +257,3 @@ html:root body.course-ui #course-content[data-sale-state="soon"] :is(.cd-detail,
 .enroll-login { display: block; line-height: 1.5; }
 .enroll-login-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
-/* «Qué aprenderás», «Para quién» y las preguntas van al centro y más angostos: a todo lo ancho las tarjetas se ven estiradas. */
-html:root body.course-ui #aprendizaje.d-wrap, html:root body.course-ui #para-quien.d-wrap, html:root body.course-ui #preguntas-curso.d-wrap { max-width: 1040px; }

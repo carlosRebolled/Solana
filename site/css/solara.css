@@ -373,3 +373,122 @@ html:root .d-footer-small-link:hover { color: var(--foot-accent); text-decoratio
 .d-soon[aria-disabled="true"] { opacity: .75; cursor: not-allowed; }
 .d-soon-note { color: var(--d-muted); font: 400 0.6875rem/1.4 var(--d-font); }
 
+
+/* ── Créditos (rewards.js): tarjeta «Invita y gana», ventana de la portada, campus y pago ──────────
+   La tarjeta sigue el modo de color: en Claro es el cuadro blanco; en los demás, el tono de su fondo. */
+html:root .rw-card { box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; width: 100%; margin: 0; padding: 28px; border: 1px solid var(--d-line); border-radius: 28px; background: var(--d-alt); color: var(--d-text); font-family: var(--d-font); text-align: left; }
+html:root .rw-hero { position: relative; overflow: hidden; min-height: 196px; padding: 22px 24px; border-radius: 20px; background: color-mix(in srgb, var(--d-text) 6%, var(--d-bg)); }
+html:root .rw-pill { position: relative; z-index: 1; display: inline-flex; align-items: center; min-height: 34px; padding: 0 16px; border-radius: 999px; background: var(--d-alt); color: var(--d-text); font: 500 0.875rem/1 var(--d-font); }
+html:root .rw-card .rw-title { position: relative; z-index: 1; max-width: 64%; margin: 40px 0 6px; color: var(--d-text); font: 600 clamp(1.6rem, 4.2vw, 2.15rem)/1.1 var(--d-font-title); letter-spacing: -0.01em; }
+html:root .rw-sub { position: relative; z-index: 1; max-width: 64%; margin: 0; color: var(--d-muted); font: 400 1rem/1.4 var(--d-font); }
+html:root .rw-mark { position: absolute; top: 50%; right: -44px; width: 200px; height: 200px; object-fit: contain; transform: translateY(-50%) rotate(-10deg); filter: drop-shadow(0 12px 28px color-mix(in srgb, var(--d-accent) 40%, transparent)); pointer-events: none; }
+/* En Claro: cuadro blanco y la flor en verde bosque (como el logo del campus en este modo). */
+html:root[data-theme="light"] .rw-card { background: #FFFFFF; }
+html:root[data-theme="light"] .rw-hero, html:root[data-theme="light"] .rw-link { background: var(--d-bg); }
+html:root[data-theme="light"] .rw-pill { background: #FFFFFF; }
+html:root[data-theme="light"] .rw-mark { filter: brightness(.45) saturate(1.4) hue-rotate(40deg) drop-shadow(0 12px 24px rgba(0, 80, 68, 0.2)); }
+html:root .rw-label { margin: 6px 0 0; color: var(--d-muted); font: 400 1rem/1.4 var(--d-font); }
+html:root .rw-steps { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+html:root .rw-steps li { display: flex; align-items: center; gap: 16px; color: var(--d-text); font: 400 1rem/1.45 var(--d-font); }
+html:root .rw-steps strong { font-weight: 700; }
+html:root .rw-icon { flex: none; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+html:root .rw-link { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 8px 8px 18px; border-radius: 18px; background: color-mix(in srgb, var(--d-text) 6%, var(--d-bg)); color: var(--d-text); }
+html:root .rw-url { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--d-text); font: 400 0.95rem/1.3 var(--d-font); text-overflow: ellipsis; white-space: nowrap; }
+html:root .rw-link.is-locked .rw-url { color: var(--d-muted); white-space: normal; }
+html:root .rw-card .rw-button { box-sizing: border-box; display: inline-flex; flex: none; align-items: center; justify-content: center; min-height: 44px; margin: 0; padding: 0 20px; border: 0; border-radius: 12px; background: var(--d-text); color: var(--d-bg); font: 600 0.95rem/1 var(--d-font); text-decoration: none; cursor: pointer; transition: background-color .2s, color .2s; }
+html:root .rw-card .rw-button:hover { background: var(--d-accent); color: var(--d-bg); }
+html:root .rw-card .rw-button.is-wide { width: 100%; min-height: 52px; }
+html:root .rw-copied { margin: -4px 0 0; color: var(--d-accent); font: 500 0.875rem/1.4 var(--d-font); }
+html:root .rw-copied:empty { display: none; }
+html:root .rw-fine { margin: 2px 0 0; color: var(--d-muted); font: 400 0.78rem/1.5 var(--d-font); }
+html:root .rw-card .rw-later { align-self: center; margin: 0; padding: 6px 12px; border: 0; background: none; color: var(--d-muted); font: 500 0.9rem/1 var(--d-font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+html:root .rw-card .rw-later:hover { color: var(--d-text); }
+
+/* Ventana de la portada (referral.js) */
+html:root .rw-dialog { box-sizing: border-box; width: min(560px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow: auto; border: 0; border-radius: 28px; background: transparent; color: var(--d-text); }
+html:root .rw-dialog::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(3px); }
+html:root .rw-dialog .rw-card { box-shadow: var(--d-shadow); }
+html:root .rw-close { position: absolute; top: 14px; right: 14px; z-index: 2; display: grid; place-items: center; width: 40px; height: 40px; margin: 0; padding: 0; border: 1px solid var(--d-line-strong); border-radius: 50%; background: var(--d-alt); color: var(--d-text); font-size: 1rem; cursor: pointer; }
+html:root .rw-close:hover { border-color: var(--d-accent); }
+@media (prefers-reduced-motion: no-preference) {
+    html:root .rw-dialog[open] { animation: rw-in .35s cubic-bezier(.2, .8, .2, 1); }
+    @keyframes rw-in { from { opacity: 0; transform: translateY(16px) scale(.98); } to { opacity: 1; transform: none; } }
+}
+@media (max-width: 520px) {
+    html:root .rw-card { gap: 12px; padding: 18px; border-radius: 22px; }
+    html:root .rw-hero { min-height: 170px; padding: 18px; }
+    html:root .rw-card .rw-title, html:root .rw-sub { max-width: 72%; }
+    html:root .rw-mark { right: -56px; width: 160px; height: 160px; }
+    html:root .rw-link { flex-wrap: wrap; padding: 12px; }
+    html:root .rw-link .rw-url { flex-basis: calc(100% - 40px); }
+    html:root .rw-card .rw-link .rw-button { width: 100%; }
+}
+
+/* Campus: esquinas rectas como el resto del campus */
+html:root body.campus-ui .rw-card, html:root body.campus-ui .rw-hero, html:root body.campus-ui .rw-link, html:root body.campus-ui .rw-pill, html:root body.campus-ui .rw-card .rw-button { border-radius: 0; }
+html:root body.campus-ui .rw-card .rw-title { margin-top: 32px; }
+html:root body.campus-ui .campus-credits { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2rem; padding: 0 0.75rem; border: 1px solid var(--d-line-strong); border-radius: 0; background: var(--d-bg); color: var(--d-accent); font: 500 0.75rem var(--d-font); font-variant-numeric: tabular-nums; text-decoration: none; }
+html:root body.campus-ui .campus-credits .cp-icon { width: 1rem; height: 1rem; }
+html:root body.campus-ui .campus-credits:hover { border-color: var(--d-accent); }
+html:root body.campus-ui .campus-notice { margin: 0 0 1.5rem; padding: 0.875rem 1.25rem; border: 1px dashed var(--d-line-strong); color: var(--d-muted); font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.campus-ui .credits-top { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 1.5rem; align-items: start; margin-bottom: 1.5rem; }
+html:root body.campus-ui .credits-balance { display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; }
+html:root body.campus-ui .credits-balance h2.campus-eyebrow { margin: 0; color: var(--d-muted); font: 500 0.75rem/1 var(--d-font); letter-spacing: .14em; text-transform: uppercase; }
+html:root body.campus-ui .credits-amount { margin: 0; color: var(--d-muted); font: 400 1rem var(--d-font); }
+html:root body.campus-ui .credits-amount strong { display: block; color: var(--d-text); font: 400 clamp(2.75rem, 6vw, 3.75rem)/1 var(--d-font-title); font-variant-numeric: tabular-nums; }
+html:root body.campus-ui .credits-value { margin: 0; color: var(--d-accent); font: 500 1rem/1.4 var(--d-font); }
+html:root body.campus-ui .credits-balance .muted { margin: 0; font-size: 0.875rem; line-height: 1.5; }
+html:root body.campus-ui .credits-referrals { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; width: 100%; margin: 0.5rem 0 0; padding-top: 1rem; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui .credits-referrals dt { color: var(--d-muted); font: 400 0.75rem/1.3 var(--d-font); }
+html:root body.campus-ui .credits-referrals dd { margin: 0.25rem 0 0; color: var(--d-text); font: 400 1.5rem/1 var(--d-font-title); }
+html:root body.campus-ui .credit-tasks, html:root body.campus-ui .credit-history { display: grid; gap: 0; margin: 1rem 0 0; padding: 0; list-style: none; }
+html:root body.campus-ui .credit-task { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto auto; gap: 1rem; align-items: center; padding: 0.875rem 0; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui .credit-task-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 1px solid var(--d-line-strong); color: var(--d-accent); }
+html:root body.campus-ui .credit-task-text strong { display: block; color: var(--d-text); font: 500 1rem/1.3 var(--d-font); }
+html:root body.campus-ui .credit-task-text small { display: block; margin-top: 0.2rem; color: var(--d-muted); font: 400 0.8125rem/1.45 var(--d-font); }
+html:root body.campus-ui .credit-task-amount { color: var(--d-accent); font: 600 1rem/1.2 var(--d-font); text-align: right; white-space: nowrap; }
+html:root body.campus-ui .credit-task-amount small { display: block; color: var(--d-muted); font: 400 0.75rem/1.3 var(--d-font); }
+html:root body.campus-ui .credit-task-go { display: inline-flex; align-items: center; justify-content: center; min-width: 3rem; min-height: 2.25rem; padding: 0 0.75rem; border: 1px solid var(--d-line-strong); color: var(--d-text); font: 500 0.8125rem var(--d-font); text-decoration: none; }
+html:root body.campus-ui .credit-task-go:hover { border-color: var(--d-accent); color: var(--d-accent); }
+html:root body.campus-ui .credit-task-go.is-done { border-color: transparent; color: var(--d-accent); }
+html:root body.campus-ui .credit-task[data-done="true"] .credit-task-text strong { color: var(--d-muted); }
+html:root body.campus-ui .credit-history li { display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding: 0.75rem 0; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui .credit-history-text { color: var(--d-text); font: 400 0.9375rem/1.4 var(--d-font); }
+html:root body.campus-ui .credit-history-text small { display: block; color: var(--d-muted); font-size: 0.75rem; }
+html:root body.campus-ui .credit-history-amount { flex: none; color: var(--d-accent); font: 600 1rem var(--d-font); font-variant-numeric: tabular-nums; }
+html:root body.campus-ui .credit-history-amount[data-sign="minus"] { color: var(--d-muted); }
+html:root body.campus-ui .credits-fine { margin: 1rem 0 0; font-size: 0.8125rem; line-height: 1.5; }
+html:root body.campus-ui .cert-reviewed { display: flex; align-items: center; gap: 0.5rem; margin: 0.5rem 0 0; color: var(--d-accent); font: 500 0.875rem var(--d-font); }
+@media (max-width: 980px) { html:root body.campus-ui .credits-top { grid-template-columns: 1fr; } }
+@media (max-width: 560px) {
+    html:root body.campus-ui .credit-task { grid-template-columns: 2.5rem minmax(0, 1fr) auto; }
+    html:root body.campus-ui .credit-task-go { grid-column: 2 / -1; justify-self: start; }
+}
+
+/* Ventana para opinar de un curso (campus) */
+html:root .review-dialog { box-sizing: border-box; width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; overflow: auto; border: 1px solid var(--d-line-strong); background: var(--d-alt); color: var(--d-text); }
+html:root .review-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+html:root .review-form { display: flex; flex-direction: column; gap: 0.75rem; padding: 1.5rem; font-family: var(--d-font); }
+html:root .review-form h2 { margin: 0; font: 400 1.5rem/1.2 var(--d-font-title); }
+html:root .review-form > .muted { margin: 0; }
+html:root .review-stars { display: flex; gap: 0.25rem; margin: 0.25rem 0; padding: 0; border: 0; }
+html:root .review-stars legend { margin-bottom: 0.375rem; padding: 0; color: var(--d-muted); font-size: 0.875rem; }
+html:root .review-star { position: relative; cursor: pointer; }
+html:root .review-star input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+html:root .review-star span[aria-hidden] { display: block; padding: 0 0.125rem; color: var(--d-line-strong); font-size: 2rem; line-height: 1; transition: color .15s; }
+html:root .review-star input:focus-visible + span { outline: 2px solid var(--d-accent); outline-offset: 2px; }
+html:root .review-stars:has(input[value="1"]:checked) .review-star:nth-of-type(-n+1) span[aria-hidden],
+html:root .review-stars:has(input[value="2"]:checked) .review-star:nth-of-type(-n+2) span[aria-hidden],
+html:root .review-stars:has(input[value="3"]:checked) .review-star:nth-of-type(-n+3) span[aria-hidden],
+html:root .review-stars:has(input[value="4"]:checked) .review-star:nth-of-type(-n+4) span[aria-hidden],
+html:root .review-stars:has(input[value="5"]:checked) .review-star:nth-of-type(-n+5) span[aria-hidden] { color: var(--d-accent); }
+html:root .review-label { color: var(--d-text); font: 500 0.9375rem var(--d-font); }
+html:root .review-form textarea { box-sizing: border-box; width: 100%; padding: 0.75rem; border: 1px solid var(--d-line-strong); background: var(--d-bg); color: var(--d-text); font: 400 1rem/1.5 var(--d-font); resize: vertical; }
+html:root .review-actions { display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 0.5rem; }
+
+/* Pago: «Usar mis créditos» */
+html:root .co-credits { display: grid; gap: 6px; margin: 0; padding: 14px 16px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: color-mix(in srgb, var(--d-text) 4%, transparent); }
+html:root .co-credits[hidden] { display: none; }
+html:root .co-credits-toggle { display: flex; align-items: center; gap: 10px; color: var(--d-text); font: 400 0.9rem/1.4 var(--d-font); cursor: pointer; }
+html:root .co-nowrap { white-space: nowrap; }
+html:root .co-credits-toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--d-accent); }

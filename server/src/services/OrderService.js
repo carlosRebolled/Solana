@@ -8,6 +8,8 @@ import { Order } from '../models/Order.js';
 import { cartIds } from '../requests/sales.js';
 import { saleOf } from '../lib/courseSale.js';
 import { checkAttempts, recordFailure } from '../lib/auth.js';
+import { Credit } from '../models/Credit.js';
+import { rewardRules, creditsAllowed, paidOrderStatements, refundStatements } from './RewardService.js';
 
 // Cupón vigente (activo, sin vencer y con usos disponibles) o null.
 export async function findValidCoupon(env, code) {
@@ -30,8 +32,8 @@ export function couponDiscount(coupon, subtotal) {
 
 // Arma el pedido con los precios de la base de datos (nunca con los del navegador). Los códigos de
 // descuento equivocados cuentan como intentos fallidos, igual que en /api/coupons/check, para que
-// no se puedan adivinar probando en el pago.
-export async function priceCart(env, user, courseIds, couponCode, ip = 'sin-ip') {
+// no se puedan adivinar probando en el pago. Con `useCredits`, los créditos se aplican después del cupón.
+export async function priceCart(env, user, courseIds, couponCode, ip = 'sin-ip', { useCredits = false } = {}) {
     const ids = cartIds(courseIds);
     const courses = await Course.findForSale(env.DB, ids);
     const owned = await Enrollment.courseIds(env.DB, user?.id);
@@ -53,8 +55,16 @@ export async function priceCart(env, user, courseIds, couponCode, ip = 'sin-ip')
         await recordFailure(env, buckets);
         throw badRequest('El código de descuento no es válido o ya venció.', { field: 'coupon' });
     }
-    const discount = couponDiscount(coupon, subtotal);
-    return { items, subtotal, discount, total: subtotal - discount, currency: items[0].currency, coupon };
+    const couponOff = couponDiscount(coupon, subtotal);
+    let credits = 0;
+    let creditOff = 0;
+    if (useCredits && user?.id) {
+        const rules = await rewardRules(env);
+        credits = creditsAllowed(rules, await Credit.balance(env.DB, user.id), subtotal - couponOff);
+        creditOff = credits * rules.creditCents;
+    }
+    const discount = couponOff + creditOff;
+    return { items, subtotal, discount, couponDiscount: couponOff, credits, creditDiscount: creditOff, total: subtotal - discount, currency: items[0].currency, coupon };
 }
 
 // Marca el pedido como pagado y da acceso a sus cursos. Es idempotente: si ya estaba pagado no
@@ -78,7 +88,11 @@ export async function fulfillOrder(env, orderId, { captureId = null, confirmedPa
     }
     const items = await Order.items(env.DB, orderId);
     const owned = await Enrollment.courseIds(env.DB, order.user_id);
-    await env.DB.batch(items.map((item) => Enrollment.purchaseStatement(env.DB, order.user_id, item.course_id, orderId)));
+    // Acceso y créditos (los usados, los de la compra y los de referidos) en el mismo lote.
+    await env.DB.batch([
+        ...items.map((item) => Enrollment.purchaseStatement(env.DB, order.user_id, item.course_id, orderId)),
+        ...(await paidOrderStatements(env, order))
+    ]);
     // Pago repetido de cursos que la persona ya tenía: queda anotado para revisarlo y reembolsar.
     if (order.provider !== 'free' && items.length && items.every((item) => owned.has(item.course_id))) {
         console.warn('Pago de cursos que ya tenía', orderId);
@@ -88,9 +102,12 @@ export async function fulfillOrder(env, orderId, { captureId = null, confirmedPa
 }
 
 // Marca el reembolso y, si se pide, quita el acceso que dio ese pedido (en el mismo lote).
+// También devuelve los créditos usados y quita los que se ganaron con ese pedido.
 export async function refundOrder(env, orderId, { revoke = true } = {}) {
+    const order = await Order.find(env.DB, orderId);
     const statements = [Order.markRefundedStatement(env.DB, orderId)];
     if (revoke) statements.push(Enrollment.revokeOrderStatement(env.DB, orderId));
+    if (order?.status === 'paid') statements.push(...(await refundStatements(env, order)));
     await env.DB.batch(statements);
 }
 

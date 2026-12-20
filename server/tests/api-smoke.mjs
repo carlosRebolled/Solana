@@ -166,6 +166,25 @@ await step('el progreso del campus se guarda en la cuenta', async () => {
     assert.equal(me.data.state['solara-demo-progress'], '["campo:0","campo:1"]');
 });
 
+await step('créditos: la compra y las clases dan créditos, y el enlace de invitación registra a quien llega', async () => {
+    const me = await student.call('GET', '/api/me');
+    const { rewards } = me.data;
+    assert.ok(rewards, 'la cuenta trae sus créditos');
+    assert.ok(rewards.balance > 0, `saldo ${rewards.balance}`);
+    assert.ok(rewards.earned.purchase?.times >= 1, 'la compra devolvió créditos');
+    assert.ok(rewards.earned.lesson?.times >= 1, 'las clases terminadas dieron créditos');
+    assert.match(rewards.code, /^[A-Z2-9]{8}$/);
+    const site = await anon.call('GET', '/api/site-data');
+    assert.equal(site.data.rewards.referrer, rewards.rules.referrer);
+    const friend = new Client();
+    const joined = await friend.call('POST', '/api/auth/register', { name: 'Amiga Prueba', email: `amiga-${stamp}@example.test`, password, acceptTerms: true, ref: rewards.code });
+    assert.equal(joined.status, 201, JSON.stringify(joined.data));
+    const after = await student.call('GET', '/api/me');
+    assert.equal(after.data.rewards.invited, 1);
+    const review = await friend.call('POST', '/api/me/reviews', { course: 'campo', rating: 5, text: 'Todavía no lo tengo.' });
+    assert.equal(review.status, 403, 'solo se opina de cursos propios');
+});
+
 await step('mensaje «Escríbenos» llega al panel', async () => {
     const r = await anon.call('POST', '/api/feedback', { kind: 'pregunta', message: 'Hola, ¿hay becas para docentes?', email: 'visita@example.test' });
     assert.equal(r.status, 201);
@@ -328,6 +347,20 @@ await step('admin: dar y quitar acceso, desactivar cuenta', async () => {
     const login = await student.call('POST', '/api/auth/login', { email: studentEmail, password });
     assert.equal(login.status, 403);
     await admin.call('PUT', `/api/admin/users/${studentId}`, { status: 'active' });
+});
+
+await step('admin: ajustar créditos a mano queda en la ficha y en el registro', async () => {
+    const bad = await admin.call('POST', `/api/admin/users/${studentId}/credits`, { amount: 25 });
+    assert.equal(bad.status, 400, 'pide un motivo');
+    const before = (await admin.call('GET', `/api/admin/users/${studentId}`)).data.credits.balance;
+    const ok = await admin.call('POST', `/api/admin/users/${studentId}/credits`, { amount: 25, note: 'Compensación de prueba' });
+    assert.equal(ok.status, 201, JSON.stringify(ok.data));
+    const detail = await admin.call('GET', `/api/admin/users/${studentId}`);
+    assert.equal(detail.data.credits.balance, before + 25);
+    assert.equal(detail.data.credits.history[0].note, 'Compensación de prueba');
+    const denied = await student.call('POST', `/api/admin/users/${studentId}/credits`, { amount: 9999, note: 'Me los doy yo' });
+    // La alumna no puede darse créditos (su sesión se cerró en el paso anterior: 401; con sesión sería 403).
+    assert.ok([401, 403].includes(denied.status), String(denied.status));
 });
 
 await step('admin: no puede quitarse su propio rol', async () => {

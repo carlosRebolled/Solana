@@ -16,6 +16,33 @@ export const newUserForm = () => `<form novalidate><h2>Nueva cuenta</h2><div cla
     </div>${formFoot('Crear cuenta')}</form>`;
 
 // `self`: es la cuenta de quien está usando el panel (no puede cambiar su rol ni desactivarse).
+// Motivos de cada movimiento de créditos (credit_ledger.reason).
+export const CREDIT_REASONS = {
+    profile: 'Completó su perfil', lesson: 'Terminó una clase', course: 'Terminó un curso', streak: '7 días seguidos de estudio',
+    review: 'Opinó sobre un curso', purchase: 'Parte de una compra', referrer: 'Invitó a alguien que compró', referred: 'Llegó invitada: primera compra',
+    spend: 'Usó créditos en un pedido', return: 'Devolución por reembolso', reversal: 'Reembolso: se quitaron créditos ganados', admin: 'Ajuste del equipo'
+};
+
+// Saldo, código de invitación, movimientos y ajuste a mano.
+export function creditsSection(credits = {}) {
+    const { balance = 0, code = null, invited = 0, rewarded = 0, referredBy = null, history = [] } = credits;
+    const detail = (row) => row.note || (row.order ? `Pedido ${row.order}` : row.reason === 'lesson' || row.reason === 'course' || row.reason === 'review' ? row.reference : '');
+    return `<section class="adm-card" id="credits-card"><h2>Créditos</h2>
+        <ul class="adm-list">
+            <li><span>Saldo</span><strong id="credits-balance">${esc(balance)}</strong></li>
+            <li><span>Código de invitación</span><span>${code ? `<code>${esc(code)}</code>` : '<span class="adm-muted">Se crea cuando abre su campus</span>'}</span></li>
+            <li><span>Llegó invitada por</span><span>${referredBy ? `<a href="#/personas/${esc(referredBy.id)}">${esc(referredBy.name)}</a>` : '<span class="adm-muted">Nadie</span>'}</span></li>
+            <li><span>Personas que invitó</span><span>${esc(invited)} se registraron · ${esc(rewarded)} compraron</span></li>
+        </ul>
+        <form id="credits-form" class="adm-toolbar" style="margin-top:14px" novalidate>
+            ${field('amount', 'Sumar o restar créditos', '', { type: 'number', attrs: 'min="-100000" max="100000" step="1" required', help: 'Positivo suma, negativo resta.' })}
+            ${field('note', 'Motivo (lo ve la persona)', '', { attrs: 'maxlength="200" required' })}
+            <button class="adm-btn" type="submit">Ajustar</button></form>
+        <div class="adm-table-wrap" style="margin-top:14px"><table class="adm-table stack"><thead><tr><th>Fecha</th><th>Motivo</th><th>Detalle</th><th class="num">Créditos</th></tr></thead><tbody>
+            ${history.length ? history.map((row) => `<tr><td data-label="Fecha">${day(row.date)}</td><td data-label="Motivo">${esc(CREDIT_REASONS[row.reason] ?? row.reason)}</td><td data-label="Detalle">${esc(detail(row))}</td><td class="num" data-label="Créditos">${row.amount > 0 ? '+' : ''}${esc(row.amount)}</td></tr>`).join('') : empty('Todavía no tiene movimientos.', 4)}
+        </tbody></table></div></section>`;
+}
+
 export function userPage({ data, courses, self }) {
     const { user } = data;
     const owned = new Set(data.enrollments.map((row) => row.course_id));
@@ -36,6 +63,7 @@ export function userPage({ data, courses, self }) {
         <section class="adm-card"><h2>Pedidos</h2><div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>Pedido</th><th>Estado</th><th>Medio</th><th class="num">Total</th><th>Fecha</th></tr></thead><tbody>
             ${data.orders.length ? data.orders.map((order) => `<tr><td data-label="Pedido"><a href="#/pedidos?q=${esc(order.id)}">${esc(order.id)}</a></td><td data-label="Estado">${badge(order.status)}</td><td data-label="Medio">${esc(PROVIDERS[order.provider])}</td><td class="num" data-label="Total">${money(order.total, order.currency)}</td><td data-label="Fecha">${when(order.created_at)}</td></tr>`).join('') : empty('Sin pedidos.', 5)}
         </tbody></table></div></section>
+        ${creditsSection(data.credits)}
         <div class="adm-two">
         <section class="adm-card"><h2>Sesiones abiertas</h2><ul class="adm-list">${data.sessions.length ? data.sessions.map((session) => `<li><span>${esc((session.user_agent || 'Navegador desconocido').slice(0, 90))}<br><span class="adm-muted adm-small">Desde ${when(session.created_at)} · IP ${esc(session.ip)}</span></span></li>`).join('') : '<li class="adm-muted">Ninguna.</li>'}</ul></section>
         <section class="adm-card"><h2>Mensajes que envió</h2><ul class="adm-list">${data.feedback.length ? data.feedback.map((item) => `<li><span>${esc(item.message)}<br><span class="adm-muted adm-small">${esc(KINDS[item.kind])} · ${day(item.created_at)}</span></span>${badge(item.status)}</li>`).join('') : '<li class="adm-muted">Ninguno.</li>'}</ul></section></div>`;

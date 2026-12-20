@@ -90,7 +90,9 @@ function seed() {
             { id: 3, course_id: 'sendero', name: 'Emma Clarke', email: 'emma.clarke@example.test', phone: '+1 555 010 2000', language: 'en', user_id: null, consent_at: daysAgo(11), created_at: daysAgo(11), updated_at: daysAgo(11) }
         ],
         media: demoMedia(courses, lessons),
-        settings: { salesPage: structuredClone(site.salesPage), contactInfo: structuredClone(site.contactInfo), access: structuredClone(site.access), discountContactEmail: site.discountContactEmail },
+        settings: { salesPage: structuredClone(site.salesPage), contactInfo: structuredClone(site.contactInfo), access: structuredClone(site.access), discountContactEmail: site.discountContactEmail, rewards: structuredClone(site.rewardRules) },
+        // Movimientos de créditos de ejemplo (credit_ledger).
+        credits: [],
         audit: [],
         nextId: 1
     };

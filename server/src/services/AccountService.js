@@ -12,6 +12,10 @@ import { createResetLink } from './UserService.js';
 import { environmentOf } from '../config/environment.js';
 import { sendMail } from '../lib/mail.js';
 import { passwordResetMail } from '../views/mail/passwordReset.js';
+import { progressEntries } from '../lib/progress.js';
+import { awardForState, linkReferrer, summaryFor } from './RewardService.js';
+
+export { progressEntries };
 
 export async function register(env, ip, data) {
     const bucket = [`register:${ip}`];
@@ -22,6 +26,7 @@ export async function register(env, ip, data) {
     }
     const id = newId();
     await User.create(env.DB, { id, email: data.email, password_hash: await hashPassword(data.password), full_name: data.name, country: data.country, language: data.language });
+    if (data.ref) await linkReferrer(env, id, data.ref);
     return User.find(env.DB, id);
 }
 
@@ -45,35 +50,28 @@ export async function login(env, ip, { email, password }) {
     return user;
 }
 
-// Cuenta, cursos con acceso, compras y estado del campus.
+// Cuenta, cursos con acceso, compras, créditos y estado del campus.
 export async function profile(env, user) {
-    const [enrollments, purchases, state, archived] = await Promise.all([
-        Enrollment.forUser(env.DB, user.id), purchasesFor(env, user.id), UserState.forUser(env.DB, user.id), archivedCoursesFor(env, user.id)
+    const [enrollments, purchases, state, archived, rewards] = await Promise.all([
+        Enrollment.forUser(env.DB, user.id), purchasesFor(env, user.id), UserState.forUser(env.DB, user.id), archivedCoursesFor(env, user.id), summaryFor(env, user)
     ]);
     return {
         user: User.toPublic(user),
         enrollments: enrollments.map((row) => ({ course: row.course_id, source: row.source, order: row.order_id, grantedAt: row.granted_at })),
         purchases,
         state,
-        archivedCourses: archived
+        archivedCourses: archived,
+        rewards
     };
 }
 
 // Las clases completadas («curso:índice») también se guardan en su tabla para las estadísticas.
-export function progressEntries(value) {
-    let list = [];
-    try { list = value ? JSON.parse(value) : []; } catch { list = []; }
-    return (Array.isArray(list) ? list : [])
-        .map((item) => String(item).match(/^([a-z0-9-]+):(\d+)$/))
-        .filter(Boolean)
-        .slice(0, 2000)
-        .map(([, course, index]) => [course, Number(index) + 1]);
-}
-
+// Devuelve los créditos que se ganaron con este cambio (clases, cursos, perfil o racha).
 export async function saveState(env, user, key, value) {
     if (value === null) await UserState.delete(env.DB, user.id, key);
     else await UserState.save(env.DB, user.id, key, value);
     if (key === 'solara-demo-progress') await LessonProgress.replace(env.DB, user.id, progressEntries(value));
+    return awardForState(env, user, key, value);
 }
 
 // Cierra las sesiones en todos los dispositivos; el controlador abre una nueva en este.

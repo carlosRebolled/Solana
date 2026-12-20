@@ -1,6 +1,6 @@
 // Validación de cuentas: registro, acceso, contraseñas y cuentas creadas o editadas desde el panel.
 import { badRequest } from '../lib/http.js';
-import { text, optionalText, email, password, oneOf } from '../lib/validate.js';
+import { text, optionalText, email, password, oneOf, integer } from '../lib/validate.js';
 import { USER_ROLES, USER_STATUSES } from '../models/User.js';
 import { ENROLLMENT_SOURCES } from '../models/Enrollment.js';
 
@@ -14,7 +14,9 @@ export function registerRequest(body) {
         email: email(body.email),
         password: password(body.password),
         country: text(body.country, { field: 'country', max: 2 }).toUpperCase() || null,
-        language: language(body.language)
+        language: language(body.language),
+        // Código del enlace de invitación (opcional; uno que no existe se ignora).
+        ref: optionalText(body.ref, { field: 'ref', max: 20 })
     };
     if (body.acceptTerms !== true) throw badRequest('Debes aceptar las condiciones para crear la cuenta.', { field: 'acceptTerms' });
     return data;
@@ -55,6 +57,13 @@ export function updateUserRequest(body, before) {
         status: oneOf(body.status ?? before.status, USER_STATUSES, { field: 'status' }),
         country: body.country === undefined ? before.country : country(body.country)
     };
+}
+
+// Ajuste de créditos desde el panel: positivo suma, negativo resta. La nota es obligatoria.
+export function creditAdjustRequest(body) {
+    const amount = integer(body.amount, { field: 'amount', min: -100000, max: 100000 });
+    if (amount === 0) throw badRequest('Escribe cuántos créditos sumar o restar.', { field: 'amount' });
+    return { amount, note: text(body.note, { field: 'note', min: 3, max: 200, required: true }) };
 }
 
 export const grantEnrollmentRequest = (body) => ({

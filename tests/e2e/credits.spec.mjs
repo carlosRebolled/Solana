@@ -1,0 +1,147 @@
+// Créditos y referidos en la demostración (GitHub Pages): ventana «Invita y gana» de la portada,
+// «Mis créditos» en el campus, opinión de un curso terminado y «Usar mis créditos» al pagar.
+import { test, expect } from '@playwright/test';
+
+const fresh = { cookies: [], origins: [{ origin: 'http://127.0.0.1:8875', localStorage: [{ name: 'solara-language', value: '["es"]' }] }] };
+const demo = (extra = []) => ({ cookies: [], origins: [{ origin: 'http://127.0.0.1:8875', localStorage: [
+    { name: 'solara-language', value: '["es"]' }, { name: 'solara-referral-off', value: 'pruebas' },
+    { name: 'solara-demo-session', value: JSON.stringify({ account: 'demo' }) }, ...extra
+] }] });
+
+test.describe('ventana «Invita y gana» para quien entra por primera vez', () => {
+    test.use({ storageState: fresh });
+
+    test('aparece cada vez que se abre la portada, explica cómo funciona y se cierra con «Ahora no»', async ({ page }) => {
+        await page.goto('/');
+        const dialog = page.locator('#referral-dialog');
+        await expect(dialog).toBeVisible({ timeout: 4000 });
+        await expect(dialog.getByRole('heading', { name: 'Invita y gana' })).toBeVisible();
+        await expect(dialog).toContainText('Gana 500+ créditos');
+        await expect(dialog).toContainText('Tu amigo recibe 500 créditos cuando compra su primer curso');
+        await expect(dialog).toContainText('Tú recibes 500 créditos por cada amigo que compre');
+        await expect(dialog).toContainText('No se pueden pasar a otra persona ni cambiar por dinero');
+        // Sin sesión: se pide crear la cuenta para obtener el enlace.
+        await expect(dialog.getByRole('link', { name: 'Obtener mi enlace' })).toHaveAttribute('href', './login.html');
+        await dialog.getByRole('button', { name: 'Ahora no' }).click();
+        await expect(dialog).toHaveCount(0);
+        // Al recargar vuelve a salir.
+        await page.reload();
+        await expect(page.locator('#referral-dialog')).toBeVisible({ timeout: 4000 });
+        // En otras páginas no sale.
+        await page.goto('/catalogo.html');
+        await page.waitForTimeout(2500);
+        await expect(page.locator('#referral-dialog')).toHaveCount(0);
+    });
+
+    test('Esc la cierra', async ({ page }) => {
+        await page.goto('/');
+        const dialog = page.locator('#referral-dialog');
+        await expect(dialog).toBeVisible({ timeout: 4000 });
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
+    });
+
+    test('quien llega con un enlace de invitación ve su premio', async ({ page }) => {
+        await page.goto('/?ref=abcd-2345');
+        const dialog = page.locator('#referral-dialog');
+        await expect(dialog).toBeVisible({ timeout: 4000 });
+        await expect(dialog).toContainText('Te invitaron');
+        await expect(dialog).toContainText('Compra tu primer curso y recibe 500 créditos');
+        await expect(dialog.getByRole('link', { name: 'Crear mi cuenta' })).toBeVisible();
+        expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solara-ref')).code)).toBe('ABCD2345');
+    });
+});
+
+test.describe('con la cuenta de demostración', () => {
+    test.use({ storageState: demo() });
+
+    test('la ventana muestra el enlace de invitación y lo copia', async ({ page, context }) => {
+        await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+        await page.goto('/');
+        await page.evaluate(() => localStorage.removeItem('solara-referral-off'));
+        await page.reload();
+        const dialog = page.locator('#referral-dialog');
+        await expect(dialog).toBeVisible({ timeout: 4000 });
+        await expect(dialog.locator('.rw-url')).toHaveText(/\?ref=DEMO2026$/);
+        await dialog.getByRole('button', { name: 'Copiar enlace' }).click();
+        await expect(dialog.locator('.rw-copied')).toContainText('Enlace copiado');
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\?ref=DEMO2026$/);
+    });
+
+    test('campus: «Mis créditos» con saldo, tareas, enlace y movimientos; el perfil completo suma', async ({ page }) => {
+        await page.goto('/campus.html#creditos');
+        await expect(page.getByRole('heading', { level: 1, name: 'Mis créditos' })).toBeVisible();
+        // La compra de demostración (USD 39) devuelve el 5 %: 195 créditos.
+        await expect(page.locator('#credits-balance')).toHaveText('195');
+        await expect(page.locator('#campus-credits')).toContainText('195');
+        await expect(page.locator('.campus-toast')).toContainText('+195 créditos');
+        await expect(page.locator('#campus-nav a[href="#creditos"]')).toHaveAttribute('aria-current', 'page');
+        const tasks = page.locator('.credit-task strong');
+        await expect(tasks).toHaveText(['Invita a un amigo', 'Completa tu perfil', 'Termina clases', 'Termina un curso', 'Estudia 7 días seguidos', 'Opina sobre un curso terminado', 'Compra un curso']);
+        await expect(page.locator('.credits-invite .rw-url')).toHaveText(/\?ref=DEMO2026$/);
+        await expect(page.locator('.credit-history li')).toHaveCount(1);
+
+        await page.evaluate(() => localStorage.setItem('solara-demo-profile', JSON.stringify({ name: 'Ana', role: 'Guía', country: 'CR', bio: 'Trabajo en campo', interests: ['campo'] })));
+        await page.goto('/campus.html#inicio');
+        await expect(page.locator('.campus-toast').last()).toContainText('+50 créditos');
+        await page.goto('/campus.html#creditos');
+        await expect(page.locator('#credits-balance')).toHaveText('245');
+        await expect(page.locator('.credit-task').nth(1)).toHaveAttribute('data-done', 'true');
+    });
+
+    test('opinar sobre un curso terminado da créditos una sola vez', async ({ page }) => {
+        await page.goto('/campus.html#inicio');
+        const lessons = await page.evaluate(async () => (await import('./js/data.js')).courses.find((course) => course.id === 'campo').lessons.length);
+        await page.evaluate((count) => localStorage.setItem('solara-demo-progress', JSON.stringify(Array.from({ length: count }, (_, index) => `campo:${index}`))), lessons);
+        await page.goto('/campus.html#certificados');
+        const review = page.getByRole('button', { name: /Opina sobre el curso y gana 100 créditos/ });
+        await expect(review).toBeVisible();
+        await review.click();
+        const dialog = page.locator('#review-dialog');
+        await expect(dialog.getByRole('heading', { name: '¿Qué te pareció el curso?' })).toBeVisible();
+        await dialog.getByRole('button', { name: 'Enviar opinión' }).click();
+        await expect(dialog.locator('#review-error')).toHaveText('Escribe al menos 10 caracteres.');
+        await dialog.locator('#review-text').fill('Muy práctico y con buenos ejemplos de campo.');
+        await dialog.getByRole('button', { name: 'Enviar opinión' }).click();
+        await expect(dialog).toHaveCount(0);
+        await expect(page.locator('.campus-toast').last()).toContainText('créditos');
+        await expect(page.locator('.cert-reviewed')).toHaveText(/Gracias por tu opinión/);
+        await page.goto('/campus.html#creditos');
+        // 195 de la compra + clases + curso + opinión.
+        const expected = 195 + lessons * 10 + 200 + 100;
+        await expect(page.locator('#credits-balance')).toHaveText(new Intl.NumberFormat('es-CR').format(expected));
+    });
+
+    test('pago: «Usar mis créditos» descuenta hasta el tope y el saldo baja al pagar', async ({ page }) => {
+        await page.goto('/pago.html');
+        await page.evaluate(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['biodiversidad'])));
+        await page.reload();
+        const box = page.locator('#credits-box');
+        await expect(box).toBeVisible();
+        await expect(page.locator('#credits-label')).toContainText('195 créditos');
+        await expect(page.locator('#credits-line')).toBeHidden();
+        const before = await page.locator('#order-total').textContent();
+        await page.locator('#use-credits').check();
+        await expect(page.locator('#credits-line')).toBeVisible();
+        await expect(page.locator('#order-credits')).toContainText('1,95');
+        await expect(page.locator('#order-total')).not.toHaveText(before);
+        await page.fill('#buyer-name', 'Ana Demo');
+        await page.fill('#buyer-email', 'ana@example.com');
+        await page.selectOption('#buyer-country', 'CR');
+        await page.check('#buyer-terms');
+        await page.locator('#checkout-form [type="submit"]').click();
+        await page.locator('#demo-approve').click();
+        await expect(page.locator('.demo-approved')).toBeVisible();
+        await page.goto('/campus.html#creditos');
+        // Usó los 195 y la compra nueva devuelve el 5 % de lo pagado.
+        await expect(page.locator('.credit-history')).toContainText('Usaste créditos en el pedido');
+        expect(Number((await page.locator('#credits-balance').textContent()).replace(/\D/g, ''))).toBeLessThan(195);
+    });
+});
+
+test('sin sesión, el pago no ofrece créditos', async ({ page }) => {
+    await page.goto('/pago.html');
+    await page.evaluate(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['biodiversidad'])));
+    await page.reload();
+    await expect(page.locator('#credits-box')).toBeHidden();
+});

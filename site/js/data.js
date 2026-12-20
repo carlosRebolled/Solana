@@ -246,6 +246,15 @@ export const payments = {
     paypal: { enabled: false, clientId: null, currency: 'USD' }
 };
 
+// Créditos (no se pueden pasar a otra persona). Son los mismos valores predeterminados del servidor
+// (server/src/models/Setting.js → rewards); con servidor los reemplaza /api/site-data y se cambian en
+// el panel → Ajustes → Créditos. creditCents: cuánto vale 1 crédito al pagar, en centavos.
+export const rewardRules = {
+    enabled: true, creditCents: 1, maxPercent: 50,
+    profile: 50, lesson: 10, course: 200, streak: 100, review: 100, purchasePercent: 5,
+    referrer: 500, referred: 500
+};
+
 // Columnas de enlaces del pie de página. Solo páginas y secciones que existen; `courses: true` pone
 // primero los cursos publicados (hasta 3), con su página.
 export const footerColumns = [
@@ -310,6 +319,6 @@ export const pageUrl = (kind, id, lang = 'es') => `${siteUrl}/${pageFile(kind, i
 // Con servidor: el catálogo, los ajustes y la cuenta salen de la base de datos (ver backend.js).
 // Los módulos que importan data.js esperan a que esto termine, así nunca ven los datos fijos.
 if (backend) {
-    const result = await loadBackend({ courses, englishCourses, schools, paths, salesPage, contactInfo, access, payments, discountCodes, feedback, demoAccount, teachers, accountFeatures });
+    const result = await loadBackend({ courses, englishCourses, schools, paths, salesPage, contactInfo, access, payments, discountCodes, feedback, demoAccount, teachers, accountFeatures, rewardRules });
     if (result.discountEmail !== null) discountContactEmail = result.discountEmail;
 }

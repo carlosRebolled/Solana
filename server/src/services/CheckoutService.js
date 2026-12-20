@@ -7,27 +7,29 @@ import { paypalEnabled, createPaypalOrder, capturePaypalOrder } from '../lib/pay
 import { Order } from '../models/Order.js';
 import { environmentOf } from '../config/environment.js';
 import { priceCart, fulfillOrder, refundOrder } from './OrderService.js';
+import { cartIds } from '../requests/sales.js';
 
 export const demoPaymentsEnabled = (env) => environmentOf(env).demoPayments;
 
 // PayPal devuelve el monto como texto con dos decimales.
 const amountText = (cents) => (cents / 100).toFixed(2);
 
-export async function startCheckout(env, user, { method, buyer, courses, coupon }, ip) {
-    const cart = await priceCart(env, user, courses, coupon, ip);
+export async function startCheckout(env, user, { method, buyer, courses, coupon, useCredits }, ip) {
+    // Un pago anterior sin terminar con los mismos cursos se cancela antes de calcular, así sus
+    // créditos apartados vuelven a estar disponibles y no se cobra dos veces.
+    await env.DB.batch([Order.cancelPendingWithCoursesStatement(env.DB, user.id, cartIds(courses))]);
+    const cart = await priceCart(env, user, courses, coupon, ip, { useCredits });
     const provider = cart.total === 0 ? 'free' : method;
     if (provider === 'demo' && !demoPaymentsEnabled(env)) throw forbidden('Los pagos de demostración están desactivados.');
     if (provider === 'paypal' && !paypalEnabled(env)) throw new HttpError(503, 'payments_unavailable', 'Los pagos con PayPal todavía no están activos.');
 
     const order = {
         id: newOrderId(), user_id: user.id, subtotal_cents: cart.subtotal, discount_cents: cart.discount, total_cents: cart.total,
-        currency: cart.currency, coupon_code: cart.coupon?.code ?? null, provider
+        currency: cart.currency, coupon_code: cart.coupon?.code ?? null, provider, credits_used: cart.credits
     };
-    // Un pago anterior sin terminar con los mismos cursos se cancela, así no se cobran dos veces.
-    await env.DB.batch([Order.cancelPendingWithCoursesStatement(env.DB, user.id, cart.items.map((item) => item.course_id))]);
     await Order.create(env.DB, order, buyer, cart.items);
 
-    const summary = { order: order.id, subtotal: cart.subtotal / 100, discount: cart.discount / 100, total: cart.total / 100, currency: cart.currency, provider };
+    const summary = { order: order.id, subtotal: cart.subtotal / 100, discount: cart.discount / 100, credits: cart.credits, creditDiscount: cart.creditDiscount / 100, total: cart.total / 100, currency: cart.currency, provider };
     if (provider === 'free') {
         await fulfillOrder(env, order.id);
         return { ...summary, status: 'paid' };

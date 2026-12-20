@@ -20,6 +20,28 @@ export const feedbackPage = ({ data, status, exportUrl }) => `${head('Mensajes',
 
 const saveButton = '<div class="adm-form-foot wide"><button class="adm-btn" type="submit">Guardar</button></div>';
 
+// Créditos por tarea (ajuste `rewards`). Los valores predeterminados son los de server/src/models/Setting.js.
+export const REWARD_DEFAULTS = { enabled: true, creditCents: 1, maxPercent: 50, profile: 50, lesson: 10, course: 200, streak: 100, review: 100, purchasePercent: 5, referrer: 500, referred: 500 };
+const REWARD_FIELDS = [
+    ['referrer', 'Quien invita, cuando su amigo compra por primera vez'], ['referred', 'Amigo invitado, con su primera compra'],
+    ['profile', 'Completar el perfil (una vez)'], ['lesson', 'Cada clase terminada'], ['course', 'Cada curso terminado'],
+    ['streak', 'Cada 7 días seguidos de estudio'], ['review', 'Opinión de un curso terminado (una vez por curso)']
+];
+
+export function rewardsSection(value = {}) {
+    const rewards = { ...REWARD_DEFAULTS, ...value };
+    const number = (name, label, help, attrs = 'min="0" max="100000" step="1"') => field(name, label, rewards[name], { type: 'number', attrs, help });
+    return `<section class="adm-card" id="rewards-settings"><h2>Créditos y referidos</h2>
+        <p class="adm-muted adm-small">Los créditos son descuentos en cursos de Solara: no se pueden pasar a otra persona ni cambiar por dinero. Se ganan con estas tareas y se usan al pagar, hasta el tope que elijas. El servidor revisa cada tarea y nunca la premia dos veces.</p>
+        <form data-key="rewards" class="adm-form" novalidate>
+            <div class="wide">${check('enabled', 'Programa activo: se ganan y se usan créditos, y la portada muestra «Invita y gana»', rewards.enabled)}</div>
+            ${number('creditCents', 'Valor de 1 crédito al pagar (centavos de dólar)', 'Con 1, 100 créditos = USD 1.', 'min="1" max="100" step="1"')}
+            ${number('maxPercent', 'Parte máxima de un pedido que se paga con créditos (%)', 'Con 50, un curso de USD 40 se puede pagar hasta USD 20 con créditos.', 'min="0" max="100" step="1"')}
+            ${number('purchasePercent', 'Parte de cada compra que vuelve en créditos (%)', 'Se calcula sobre lo pagado, sin contar los créditos usados. Con 0 no se devuelve nada.', 'min="0" max="50" step="1"')}
+            ${REWARD_FIELDS.map(([name, label]) => number(name, `Créditos: ${label}`, '')).join('')}
+            ${saveButton}</form></section>`;
+}
+
 export function settingsPage({ settings, paypal, demoPayments, paths }) {
     const { access, contactInfo: contact, salesPage: sales, discountContactEmail } = settings;
     return `${head('Ajustes del sitio', 'Lo que cambies aquí se ve en el sitio en menos de un minuto.')}
@@ -42,6 +64,7 @@ export function settingsPage({ settings, paypal, demoPayments, paths }) {
             ${field('reviews', 'Cantidad de opiniones', sales.rating?.reviews ?? 0, { type: 'number', attrs: 'min="0" step="1"' })}${field('guarantee', 'Días de garantía', sales.guarantee?.days ?? 0, { type: 'number', attrs: 'min="0" max="365" step="1"' })}
             <div class="wide">${check('demo', 'Estas cifras son de ejemplo (el sitio las marca como «Dato de ejemplo»)', sales.students?.demo || sales.rating?.demo || sales.guarantee?.demo)}<small class="adm-muted">Desmárcalo solo cuando las cifras sean reales.</small></div>
             ${saveButton}</form></section>
+        ${rewardsSection(settings.rewards)}
         <section class="adm-card"><h2>Descuentos</h2><form data-key="discountContactEmail" class="adm-form" novalidate>
             ${field('email', 'Correo para pedir un código', discountContactEmail ?? '', { type: 'email', help: 'Se muestra en la página de pago. Vacío = no se muestra.' })}
             ${saveButton}</form></section>`;
@@ -56,7 +79,7 @@ const ACTIONS = {
     'path.update': 'Editó la ruta', 'path.delete': 'Borró la ruta', 'coupon.create': 'Creó el cupón', 'coupon.update': 'Editó el cupón', 'coupon.delete': 'Borró el cupón', 'coupon.disable': 'Desactivó el cupón',
     'user.create': 'Creó la cuenta', 'user.update': 'Editó la cuenta', 'user.delete': 'Borró la cuenta', 'user.sessions.revoke': 'Cerró las sesiones de', 'user.reset_link': 'Generó un enlace de contraseña para',
     'enrollment.grant': 'Dio acceso a', 'enrollment.revoke': 'Quitó acceso a', 'order.refund': 'Reembolsó el pedido', 'feedback.update': 'Actualizó el mensaje', 'feedback.delete': 'Borró el mensaje',
-    'settings.update': 'Cambió el ajuste', export: 'Exportó', 'setup.admin': 'Instaló el primer administrador'
+    'settings.update': 'Cambió el ajuste', 'credits.adjust': 'Ajustó los créditos de', export: 'Exportó', 'setup.admin': 'Instaló el primer administrador'
 };
 
 export const auditPage = ({ data, page }) => `${head('Registro de cambios', 'Quién cambió qué en el panel. No se puede editar ni borrar desde aquí.')}

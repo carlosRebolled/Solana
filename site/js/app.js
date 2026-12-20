@@ -274,11 +274,6 @@ function renderCourse() {
     $('course-count').textContent = `${lessons.length} ${lessons.length === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}`;
     $('course-price').textContent = saleState(activeCourse) === 'soon' ? tr('Próximamente', 'Coming soon') : currency(activeCourse.price);
     $('course-cover').src = `./media/${activeCourse.image}.jpg`;
-    $('course-outcomes').replaceChildren(...lessons.map(([, outcome]) => {
-        const item = document.createElement('li');
-        item.textContent = outcome;
-        return item;
-    }));
     $('course-content').hidden = false;
     renderAddButton();
 }

@@ -12,6 +12,7 @@ import { CourseLead } from '../models/CourseLead.js';
 import { saleOf } from '../lib/courseSale.js';
 import { publicCatalog } from '../services/CatalogService.js';
 import { findValidCoupon } from '../services/OrderService.js';
+import { rulesOf } from '../services/RewardService.js';
 import { environmentOf } from '../config/environment.js';
 import { feedbackRequest, leadRequest } from '../requests/site.js';
 import { couponCheckRequest } from '../requests/sales.js';
@@ -32,6 +33,8 @@ export async function siteData(request, env) {
             demo: environment.demoPayments
         },
         couponsAvailable,
+        // Reglas de los créditos (para la ventana de invitación y el pago). No incluye datos de nadie.
+        rewards: rulesOf(catalog.settings),
         environment: environment.name,
         // El sitio muestra «¿Olvidaste tu contraseña?» solo si el enlace puede llegar.
         passwordRecovery: Boolean(environment.passwordRecovery)

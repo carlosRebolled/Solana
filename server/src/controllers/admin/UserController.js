@@ -7,7 +7,8 @@ import { User } from '../../models/User.js';
 import { Session } from '../../models/Session.js';
 import * as users from '../../services/UserService.js';
 import { userDetail } from '../../services/AdminService.js';
-import { storeUserRequest, updateUserRequest, grantEnrollmentRequest, userSearchRequest } from '../../requests/people.js';
+import * as rewards from '../../services/RewardService.js';
+import { storeUserRequest, updateUserRequest, grantEnrollmentRequest, userSearchRequest, creditAdjustRequest } from '../../requests/people.js';
 import { pageRequest } from '../../requests/site.js';
 
 const origin = (request) => new URL(request.url).origin;
@@ -50,6 +51,14 @@ export async function destroy(request, env, { id }) {
     const user = await users.deleteUser(env, id);
     await audit(env, request, admin, 'user.delete', id, { email: user.email });
     return json({ ok: true });
+}
+
+export async function adjustCredits(request, env, { id }) {
+    const admin = await authorize(env, request, 'users');
+    const data = creditAdjustRequest(await readJson(request));
+    const result = await rewards.adjustCredits(env, admin, id, data);
+    await audit(env, request, admin, 'credits.adjust', id, data);
+    return json(result, { status: 201 });
 }
 
 export async function grantEnrollment(request, env, { id }) {
