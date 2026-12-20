@@ -628,8 +628,29 @@ route('GET', '/api/admin/users/:id', ({ id }) => {
         enrollments: data.enrollments.filter((row) => row.user_id === id).map((row) => ({ ...row, title: data.courses.find((course) => course.id === row.course_id)?.title_es ?? row.course_id, granted_by_name: userName(data, row.granted_by)?.full_name ?? null })),
         orders: data.orders.filter((order) => order.user_id === id).sort(byDate('created_at')),
         sessions: [], progress: [],
-        feedback: data.feedback.filter((item) => item.user_id === id).map((item) => ({ ...item, message: item.message.slice(0, 140) }))
+        feedback: data.feedback.filter((item) => item.user_id === id).map((item) => ({ ...item, message: item.message.slice(0, 140) })),
+        credits: creditsOf(data, id)
     };
+});
+// Créditos (igual que RewardService.adminSummary y adjustCredits del servidor).
+function creditsOf(data, id) {
+    const rows = (data.credits ?? []).filter((row) => row.user_id === id);
+    return {
+        balance: rows.reduce((sum, row) => sum + row.amount, 0), code: null, invited: 0, rewarded: 0, referredBy: null,
+        history: [...rows].sort(byDate('created_at')).slice(0, 50).map((row) => ({ id: row.id, amount: row.amount, reason: row.reason, reference: row.reference, order: null, note: row.note, date: row.created_at }))
+    };
+}
+route('POST', '/api/admin/users/:id/credits', ({ id }, body) => {
+    const admin = authorize('users');
+    const data = load();
+    if (!data.users.some((user) => user.id === id)) notFound('Persona no encontrada.');
+    const amount = integer(body.amount, 'amount', { min: -100000, max: 100000 });
+    if (amount === 0) fail(400, 'Escribe cuántos créditos sumar o restar.', 'amount');
+    const note = text(body.note, 'note', { required: true, min: 3, max: 200 });
+    data.credits ??= [];
+    data.credits.push({ id: newId('c'), user_id: id, amount, reason: 'admin', reference: newId('r'), note, created_by: admin.id, created_at: now() });
+    commit(admin, 'credits.adjust', id, { amount, note });
+    return { balance: creditsOf(data, id).balance };
 });
 route('POST', '/api/admin/users', (params, body) => {
     const admin = authorize('users');
@@ -726,7 +747,14 @@ route('GET', '/api/admin/settings', () => {
 route('PUT', '/api/admin/settings/:key', ({ key }, body) => {
     const user = authorize('settings');
     const data = load();
-    if (!(key in data.settings)) notFound('Ajuste no encontrado.');
+    if (!(key in data.settings) && key !== 'rewards') notFound('Ajuste no encontrado.');
+    if (key === 'rewards') {
+        // Igual que settingRequests.rewards del servidor.
+        const value = body.value ?? {};
+        body.value = { enabled: value.enabled === true, creditCents: integer(value.creditCents, 'creditCents', { min: 1, max: 100 }), maxPercent: integer(value.maxPercent, 'maxPercent', { min: 0, max: 100 }) };
+        for (const name of ['profile', 'lesson', 'course', 'streak', 'review', 'referrer', 'referred']) body.value[name] = integer(value[name], name, { min: 0, max: 100000 });
+        body.value.purchasePercent = integer(value.purchasePercent, 'purchasePercent', { min: 0, max: 50 });
+    }
     if (key === 'access') body.value = { freePreviewLessons: integer(body.value?.freePreviewLessons, 'freePreviewLessons', { min: 0, max: 50 }) };
     if (key === 'salesPage' && !data.paths.some((path) => path.id === body.value?.path)) fail(400, 'La ruta de la portada no existe.', 'path');
     if (key === 'salesPage') {

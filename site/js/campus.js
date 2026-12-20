@@ -12,6 +12,8 @@ import {
 } from './campus-activity.js';
 import { readProfile, saveProfile, displayName, initials, validEmail, countries, avatarColors, interestOptions, profileKey, avatarMarkup } from './profile.js';
 import { cropPhoto, photoProblem } from './photo-crop.js';
+import { creditsView, creditsChip, reviewBlock, setupCreditsUI, earnedToast } from './campus-credits.js';
+import { watchCredits, creditState, number as creditNumber } from './rewards.js';
 
 const progressKey = 'solara-demo-progress';
 const notesKey = 'solara-demo-notes';
@@ -157,7 +159,7 @@ async function watchedSeconds(items) {
 
 function readRoute() {
     const [view = 'inicio', id, lesson, time] = decodeURIComponent(location.hash.slice(1)).split('/');
-    const views = ['inicio', 'cursos', 'progreso', 'certificados', 'notas', 'perfil', 'catalogo', 'pagos', 'curso'];
+    const views = ['inicio', 'cursos', 'progreso', 'certificados', 'notas', 'perfil', 'creditos', 'catalogo', 'pagos', 'curso'];
     return { view: views.includes(view) ? view : 'inicio', id, lesson: Number(lesson) - 1, time: Number(time) || 0 };
 }
 
@@ -454,6 +456,7 @@ function certificatesView(items) {
                     <button class="btn btn-primary" type="button" data-certificate="${item.id}">${icon('eye')} ${tr('Ver certificado', 'View certificate')}</button>
                     <button class="btn btn-outline d-soon" type="button" ${soonAttrs()}>${icon('copy')} ${tr('Copiar folio de verificación', 'Copy verification number')}</button>
                     ${soonNote()}
+                    ${reviewBlock(item)}
                 </div>
             </li>`).join('')}</ul>` : `<p class="campus-quiet">${tr('Todavía no tienes certificados. Completa todas las clases de un curso para desbloquear su certificado de finalización.', 'You have no certificates yet. Complete every lesson of a course to unlock its certificate of completion.')}</p>`}
         </section>
@@ -860,10 +863,11 @@ function paymentsView(items) {
     return `<div class="campus-page-head is-row"><div>
             <h1 id="view-title">${tr('Pagos y facturación', 'Payments and billing')}</h1>
             <p class="campus-sub">${tr('Historial de matrículas, recibos, método de pago y datos de facturación.', 'Enrollment history, receipts, payment method and billing details.')}</p></div></div>
-        <dl class="campus-stats is-three">
+        <dl class="campus-stats">
             ${statCard(tr('Total pagado', 'Total paid'), price(totalPaid), 'cash')}
             ${statCard(tr('Matrículas activas', 'Active enrollments'), count(items.length, 'curso', 'cursos', 'course', 'courses'), 'cap')}
             ${statCard(tr('Pedidos', 'Orders'), paid.length, 'check')}
+            ${statCard(tr('Créditos para tu próximo curso', 'Credits for your next course'), `<a href="#creditos">${creditNumber(creditState().balance)}</a>`, 'card')}
         </dl>
         ${pending.length ? `<section class="campus-box pay-pending" aria-labelledby="pending-title">
             <div class="campus-section-head is-tight"><h2 id="pending-title">${tr('Matrícula pendiente de pago', 'Enrollment pending payment')}</h2><strong>${price(pending.reduce((sum, course) => sum + course.price, 0))}</strong></div>
@@ -997,7 +1001,7 @@ document.addEventListener('input', (event) => {
 
 // Migas de pan en la barra superior.
 function renderCrumbs(route) {
-    const names = { inicio: tr('Inicio', 'Home'), cursos: tr('Mis cursos', 'My courses'), progreso: tr('Mi progreso', 'My progress'), certificados: tr('Certificados', 'Certificates'), notas: tr('Mis notas', 'My notes'), perfil: tr('Mi perfil', 'My profile'), catalogo: tr('Catálogo académico', 'Course catalog'), pagos: tr('Pagos y facturación', 'Payments and billing'), curso: tr('Mis cursos', 'My courses') };
+    const names = { inicio: tr('Inicio', 'Home'), cursos: tr('Mis cursos', 'My courses'), progreso: tr('Mi progreso', 'My progress'), certificados: tr('Certificados', 'Certificates'), notas: tr('Mis notas', 'My notes'), perfil: tr('Mi perfil', 'My profile'), creditos: tr('Mis créditos', 'My credits'), catalogo: tr('Catálogo académico', 'Course catalog'), pagos: tr('Pagos y facturación', 'Payments and billing'), curso: tr('Mis cursos', 'My courses') };
     $('campus-crumbs').innerHTML = `<span>${tr('Campus virtual', 'Virtual campus')}</span><span aria-hidden="true">/</span><strong>${names[route.view]}</strong>`;
 }
 
@@ -1010,7 +1014,7 @@ function renderSidebar(items, route) {
     $('campus-side-courses').innerHTML = items.map((item) => `<li><a href="${lessonHref(item.id, Math.max(item.next, 0))}" ${route.view === 'curso' && route.id === item.id ? 'aria-current="page"' : ''}>
         <small>${statusLabel(item.status)} · ${item.percent}%</small><span>${esc(item.text.title)}</span></a></li>`).join('');
     const streak = streaks();
-    $('campus-user').innerHTML = `<a class="campus-streak" id="campus-streak" href="#progreso" data-active="${streak.today}" title="${tr('Racha de estudio', 'Study streak')}">${icon('flame')} ${streak.current}<span class="sr-only"> ${tr('días de racha', 'day streak')}</span></a>
+    $('campus-user').innerHTML = `<a class="campus-streak" id="campus-streak" href="#progreso" data-active="${streak.today}" title="${tr('Racha de estudio', 'Study streak')}">${icon('flame')} ${streak.current}<span class="sr-only"> ${tr('días de racha', 'day streak')}</span></a>${creditsChip()}
         <a class="campus-user-link" href="#perfil" ${route.view === 'perfil' ? 'aria-current="page"' : ''}>${avatar()}<span class="campus-user-name">${esc(userName())}</span><span class="sr-only"> · ${tr('Mi perfil', 'My profile')}</span></a>`;
 }
 
@@ -1027,7 +1031,9 @@ function render({ focus = false } = {}) {
     flushWatch = null;
     const items = library();
     const route = readRoute();
-    const views = { inicio: homeView, cursos: coursesView, progreso: progressView, certificados: certificatesView, notas: notesView, perfil: profileView, catalogo: catalogView, pagos: paymentsView };
+    // Antes de dibujar: así el aviso de créditos nuevos sale aunque la vista también los lea.
+    checkCredits();
+    const views = { inicio: homeView, cursos: coursesView, progreso: progressView, certificados: certificatesView, notas: notesView, perfil: profileView, creditos: creditsView, catalogo: catalogView, pagos: paymentsView };
     $('campus-main').innerHTML = route.view === 'curso' ? courseView(items, route.id, route.lesson) : views[route.view](items, route.id);
     renderCrumbs(route);
     $('campus-main').dataset.view = route.view;
@@ -1045,6 +1051,26 @@ function render({ focus = false } = {}) {
     previousView = routeKey;
     announceBadges(items);
 }
+
+// Créditos ganados (clases, cursos, perfil, racha u opinión): aviso breve y saldo al día.
+// Al abrir la página se espera a que app.js ponga el idioma elegido, para que el aviso salga en ese idioma.
+let languageReady = false;
+document.addEventListener('solara:language', () => { languageReady = true; }, { once: true });
+function creditsToast(earned) {
+    let shown = false;
+    const show = () => {
+        if (shown) return;
+        shown = true;
+        toast(earnedToast(earned), { tone: 'badge' });
+        const chip = $('campus-credits');
+        if (chip) chip.outerHTML = creditsChip();
+    };
+    if (languageReady) { setTimeout(show, 0); return; }
+    document.addEventListener('solara:language', () => setTimeout(show, 0), { once: true });
+    setTimeout(show, 2000);
+}
+const checkCredits = watchCredits(creditsToast);
+setupCreditsUI((earned) => { render(); if (earned > 0) creditsToast(earned); });
 
 function announceBadges(items = library()) {
     for (const badge of badges(items).fresh) toast(`<strong>${tr('Logro obtenido', 'Achievement earned')}:</strong> ${esc(t(badge.title))}. <a href="#progreso">${tr('Ver logros', 'View achievements')}</a>`, { tone: 'badge' });

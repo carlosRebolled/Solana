@@ -37,6 +37,7 @@ export const api = new Router()
     .get('/api/me', AccountController.me)
     .put('/api/me/state/:key', AccountController.putState)
     .post('/api/me/password', AccountController.changePassword)
+    .post('/api/me/reviews', AccountController.review)
 
     // Pagos
     .post('/api/checkout', CheckoutController.createCheckout)
@@ -116,6 +117,7 @@ export const api = new Router()
     .delete('/api/admin/users/:id/enrollments/:course', UserController.revokeEnrollment)
     .post('/api/admin/users/:id/sessions/revoke', UserController.revokeSessions)
     .post('/api/admin/users/:id/reset-link', UserController.createResetLink)
+    .post('/api/admin/users/:id/credits', UserController.adjustCredits)
 
     // Panel: mensajes, ajustes, registro y exportaciones
     .get('/api/admin/feedback', SiteController.feedback)

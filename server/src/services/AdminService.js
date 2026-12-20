@@ -16,6 +16,7 @@ import { PasswordReset, LessonProgress } from '../models/Account.js';
 import { Report } from '../models/Report.js';
 import { MailLog } from '../models/MailLog.js';
 import { mailStatus } from '../lib/mail.js';
+import { adminSummary } from './RewardService.js';
 
 const DAY = 864e5;
 
@@ -66,9 +67,9 @@ export async function courseDetail(env, id) {
 export async function userDetail(env, id) {
     const user = await User.find(env.DB, id);
     if (!user) throw notFound('Persona no encontrada.');
-    const [enrollments, orders, sessions, progress, feedback] = await Promise.all([
+    const [enrollments, orders, sessions, progress, feedback, credits] = await Promise.all([
         Enrollment.forUserDetailed(env.DB, id), Order.forUser(env.DB, id), Session.forUser(env.DB, id),
-        LessonProgress.forUser(env.DB, id), Feedback.recentForUser(env.DB, id)
+        LessonProgress.forUser(env.DB, id), Feedback.recentForUser(env.DB, id), adminSummary(env, id)
     ]);
     return {
         user: User.toAdmin(user),
@@ -76,7 +77,8 @@ export async function userDetail(env, id) {
         orders: orders.map((row) => ({ ...row, total: row.total_cents / 100 })),
         sessions,
         progress,
-        feedback
+        feedback,
+        credits
     };
 }
 

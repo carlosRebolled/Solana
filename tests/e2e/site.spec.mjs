@@ -185,7 +185,9 @@ test('navegación: portada → cursos → curso → vista previa, y el curso lle
 test('curso: sin temario, aula, docentes ni opiniones; «por cátedra» próximamente y sin clase gratis', async ({ page }) => {
     await page.goto('/curso.html?curso=campo');
     for (const id of ['#temario', '#lecciones', '#docentes', '#opiniones', '#player']) await expect(page.locator(id)).toHaveCount(0);
-    await expect(page.locator('.course-tabs a')).toHaveText(['Qué aprenderás', 'Preguntas']);
+    // Sin la barra de secciones ni «Qué aprenderás», «Para quién es este curso» y «Preguntas frecuentes».
+    for (const id of ['.course-tabs', '#aprendizaje', '#para-quien', '#preguntas-curso', '#section-dialog', '#course-start']) await expect(page.locator(id)).toHaveCount(0);
+    await expect(page.locator('#relacionados')).toBeVisible();
     await expect(page.locator('#course-count')).toHaveText('2 clases');
     await expect(page.locator('#buy-now')).toHaveText('Matricularme ahora');
     await expect(page.locator('body')).not.toContainText(/Clase 1 abierta|clase gratis|Acceso anual/);
@@ -270,30 +272,6 @@ test('menú: Cursos, Blog y Organizaciones llevan a su página (Contacto y Pregu
         await expect(page.locator(check).first()).toBeVisible();
     }
 });
-test('curso: las pestañas abren cada sección en una ventana sin mover la página', async ({ page }) => {
-    await page.goto('/curso.html?curso=campo');
-    await page.waitForLoadState('networkidle');
-    const tab = page.locator('.course-tabs a[href="#aprendizaje"]');
-    await tab.scrollIntoViewIfNeeded();
-    const before = await page.evaluate(() => scrollY);
-    await tab.click();
-    const dialog = page.locator('#section-dialog');
-    await expect(dialog).toBeVisible();
-    await expect(page.locator('#section-dialog-title')).toHaveText('Qué aprenderás');
-    expect(await page.evaluate(() => scrollY)).toBe(before);
-    await expect(dialog.locator('#course-outcomes li')).toHaveCount(2);
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-    await expect(page.locator('#aprendizaje #course-outcomes')).toHaveCount(1);
-    await expect(tab).toBeFocused();
-    for (const [id, title] of [['preguntas-curso', 'Preguntas frecuentes']]) {
-        await page.locator(`.course-tabs a[href="#${id}"]`).click();
-        await expect(page.locator('#section-dialog-title')).toHaveText(title);
-        await page.locator('#section-dialog-close').click();
-        await expect(dialog).toBeHidden();
-    }
-});
-
 test('acceso: botón arriba a la derecha, cuenta de demostración y cierre de sesión', async ({ page }) => {
     for (const route of ['/', '/catalogo.html', '/blog.html']) {
         await page.goto(route);
@@ -523,7 +501,6 @@ test('curso: tarjeta de progreso con anillo; «Empezar» abre la clase en el aul
     await expect(card).toBeVisible();
     await expect(card).toHaveAttribute('data-status', 'new');
     await expect(card.locator('.progress-ring')).toHaveAttribute('aria-label', /^0%/);
-    await expect(page.locator('#course-start')).toHaveAttribute('href', '#aprendizaje');
     await expect(card.getByRole('link', { name: 'Hoja de progreso' })).toHaveAttribute('href', './campus.html#progreso');
     // Con una clase vista, la tarjeta sigue con la segunda.
     await page.evaluate(() => localStorage.setItem('solara-demo-progress', JSON.stringify(['campo:0'])));
@@ -733,7 +710,9 @@ test('campus: Mi perfil se edita, valida el correo y se refleja en el campus', a
     await page.locator('.interest-chip', { hasText: 'Leer el paisaje' }).click();
     await page.fill('#profile-goal', '5');
     await page.locator('#profile-save').click();
-    await expect(page.locator('.campus-toast').last()).toContainText('Perfil guardado');
+    await expect(page.locator('.campus-toast', { hasText: 'Perfil guardado' })).toBeVisible();
+    // Con el perfil completo también se ganan créditos (una sola vez).
+    await expect(page.locator('.campus-toast', { hasText: '+50 créditos' })).toBeVisible();
     await expect(page.locator('#profile-discard')).toBeDisabled();
     await expect(page.locator('#campus-user .campus-avatar')).toHaveAttribute('data-color', 'earth');
     await expect(page.locator('#campus-user .campus-avatar')).toHaveText('AS');
@@ -1520,7 +1499,7 @@ test('curso Próximamente: sin precio y «Avísame» con formulario sin cuenta',
     await expect(page.locator('#buy-price-note')).toContainText('Fecha estimada: 1 de marzo de 2099');
     await expect(page.locator('#buy-card')).not.toContainText('USD');
     // Sin ficha: no hay preguntas ni carrito; solo «Avísame».
-    for (const id of ['#preguntas-curso', '#add-course', '#buy-includes', '#course-stats', '.course-tabs']) await expect(page.locator(id)).toBeHidden();
+    for (const id of ['#add-course', '#buy-includes', '#course-stats']) await expect(page.locator(id)).toBeHidden();
     await expect(page.locator('#buy-now')).toHaveText('Avísame cuando esté disponible');
     await page.locator('#buy-now').click();
 

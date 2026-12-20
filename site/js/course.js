@@ -64,9 +64,6 @@ function renderHero() {
     $('course-audience').textContent = course.audience ? `${tr('Dirigido a', 'For')}: ${t(course.audience)}` : '';
     $('course-rating').textContent = tr('Aún no hay', 'None yet');
     $('course-level').textContent = course.level ? levelText(course.level) : tr('Por definir', 'To be defined');
-    // Con clases de muestra, la tarjeta de progreso ya lleva a la siguiente clase; este botón abre «Qué aprenderás».
-    $('course-start').textContent = tr('Ver qué aprenderás', 'See what you’ll learn');
-    $('course-start').href = '#aprendizaje';
     $('preview-play').querySelector('span').innerHTML = icons.play;
     // Sin pago, la primera clase también está bloqueada (salvo que sea vista previa gratis).
     const open = course.sample && isLessonUnlocked(course, 0);
@@ -112,71 +109,6 @@ function setupPreview() {
         $('course-cover').hidden = true;
         $('preview-caption').hidden = true;
         preview.prepend(video);
-    });
-}
-
-// Las pestañas del curso (y los botones que apuntan a esas secciones) abren la sección en una
-// ventana emergente en lugar de desplazar la página. El contenido se mueve a la ventana y vuelve a
-// su lugar al cerrarla, así el reproductor y los demás controles siguen siendo los mismos.
-const dialogSections = ['aprendizaje', 'preguntas-curso'];
-
-function setupSectionDialog() {
-    const dialog = $('section-dialog');
-    const body = $('section-dialog-body');
-    let current = null;
-
-    // La pestaña de la sección abierta queda subrayada mientras la ventana está abierta.
-    const markTab = (id) => {
-        for (const tab of document.querySelectorAll('.course-tabs a')) {
-            if (tab.getAttribute('href') === `#${id}`) tab.setAttribute('aria-current', 'true');
-            else tab.removeAttribute('aria-current');
-        }
-    };
-    const restore = () => {
-        if (!current) return;
-        current.placeholder.replaceWith(...current.nodes);
-        current = null;
-    };
-
-    const open = (id, trigger) => {
-        const section = $(id);
-        const heading = section?.querySelector('h2');
-        if (!heading) return false;
-        // Si ya hay una sección abierta, se devuelve a su lugar y la ventana sigue abierta con la nueva.
-        restore();
-        const nodes = [];
-        for (let node = heading.nextElementSibling; node; node = node.nextElementSibling) nodes.push(node);
-        const placeholder = document.createElement('div');
-        placeholder.style.minHeight = `${nodes.reduce((sum, node) => sum + node.offsetHeight, 0)}px`;
-        nodes[0].before(placeholder);
-        body.replaceChildren(...nodes);
-        current = { nodes, placeholder, trigger };
-        $('section-dialog-title').textContent = heading.textContent;
-        dialog.dataset.section = id;
-        markTab(id);
-        if (!dialog.open) dialog.showModal();
-        body.scrollTop = 0;
-        $('section-dialog-close').focus();
-        return true;
-    };
-
-    dialog.addEventListener('close', () => {
-        const trigger = current?.trigger;
-        restore();
-        markTab(null);
-        if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-    });
-    // Cerrar al pulsar fuera de la ventana.
-    dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
-    $('section-dialog-close').addEventListener('click', () => dialog.close());
-
-    document.addEventListener('click', (event) => {
-        const link = event.target.closest('a[href^="#"]');
-        const id = link?.getAttribute('href').slice(1);
-        if (!dialogSections.includes(id)) return;
-        event.preventDefault();
-        const trigger = dialog.contains(link) ? current?.trigger : link;
-        open(id, trigger);
     });
 }
 
@@ -263,28 +195,6 @@ function buyNow() {
     location.href = './pago.html';
 }
 
-// Para quién es: público del documento maestro, nivel y escuela.
-function renderFit() {
-    const school = schools.find((entry) => entry.topic === course.topic);
-    const items = [
-        [tr('Dirigido a', 'Who it’s for'), course.audience ? t(course.audience) : tr('Personas que quieren llevar el aprendizaje al aire libre: estudiantes, familias, docentes y líderes de grupos.', 'People who want to take learning outdoors: students, families, teachers and group leaders.')],
-        [tr('Nivel', 'Level'), course.level ? `${levelText(course.level)}. ${tr('No necesitas experiencia previa en el tema.', 'No previous experience in the topic is needed.')}` : tr('Por definir. Indicaremos el nivel y los conocimientos previos al publicar el curso.', 'To be defined. We will state the level and prerequisites when the course is published.')],
-        [tr('Área', 'Area'), school ? `<a href="${`./catalogo.html?escuela=${school.id}`}">${esc(t(school.title))}</a>` : '—'],
-        [tr('Alcance', 'Scope'), tr('Curso en línea introductorio. No sustituye una acreditación profesional ni la práctica supervisada en el campo.', 'Introductory online course. It does not replace professional accreditation or supervised field practice.')]
-    ];
-    $('course-fit').innerHTML = items.map(([label, text]) => `<article class="fit-card"><h3>${label}</h3><p>${label === tr('Área', 'Area') ? text : esc(text)}</p></article>`).join('');
-}
-
-function renderFaq() {
-    const questions = [
-        [tr('¿Cuándo empiezo?', 'When can I start?'), state() === 'presale' ? tr(`El ${launch()}: ese día se abren todas las clases. Si compras antes, pagas el precio Early Bird.`, `On ${launch()}: every lesson opens that day. If you buy before then, you pay the Early Bird price.`) : course.sample ? tr('Cuando quieras: al comprar el curso se desbloquean todas sus clases y avanzas a tu ritmo.', 'Whenever you want: buying the course unlocks every lesson and you go at your own pace.') : tr('El curso está en preparación. Puedes revisar el temario y pedir que te avisemos cuando abra.', 'The course is in preparation. You can review the syllabus and ask to be notified when it opens.')],
-        [tr('¿Recibo un certificado?', 'Do I get a certificate?'), tr('Sí, un certificado de finalización al completar todas las clases. No es una acreditación profesional oficial.', 'Yes, a certificate of completion when you finish every lesson. It is not an official professional accreditation.')],
-        [tr('¿Cómo me matriculo?', 'How do I enroll?'), tr('Con «Matricularme ahora» pagas el curso con PayPal, que acepta tarjetas. Por ahora los pagos están en vista previa y no se cobra nada.', 'With «Enroll now» you pay for the course with PayPal, which accepts cards. For now payments are in preview and nothing is charged.')],
-        [tr('¿Hay convenios para grupos o instituciones?', 'Are there agreements for groups or institutions?'), tr('Los convenios y el acceso por cátedra estarán disponibles próximamente. Mientras tanto, escríbenos desde la sección de Contacto.', 'Agreements and access through your course are coming soon. In the meantime, write to us from the Contact section.')]
-    ];
-    $('course-faq').innerHTML = questions.map(([question, answer]) => `<details><summary>${esc(question)}</summary><p>${esc(answer)}</p></details>`).join('');
-}
-
 function renderRelated() {
     const same = courses.filter((entry) => !entry.archived && entry.id !== course.id && entry.topic === course.topic);
     const others = courses.filter((entry) => !entry.archived && entry.id !== course.id && entry.topic !== course.topic && entry.sample);
@@ -308,8 +218,6 @@ function setupStickyBuy() {
 function render() {
     renderHero();
     renderBuyCard();
-    renderFit();
-    renderFaq();
     renderRelated();
     renderProgressCard();
 }
@@ -324,7 +232,6 @@ if (course) {
     });
     // El progreso cambia en el aula del campus (otra pestaña): la tarjeta se actualiza sola.
     addEventListener('storage', ({ key }) => { if (key === 'solara-demo-progress') renderProgressCard(); });
-    setupSectionDialog();
 } else {
     setTitle(tr('Curso no encontrado', 'Course not found'));
 }

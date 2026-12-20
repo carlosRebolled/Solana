@@ -6,7 +6,7 @@ import { environment } from './environment.js';
 export const backend = environment.backend;
 
 // Cuenta con sesión iniciada (null si no hay). La llenan /api/me y el inicio de sesión.
-export const account = { user: null, enrollments: [], purchases: [], state: {} };
+export const account = { user: null, enrollments: [], purchases: [], state: {}, rewards: null };
 
 export async function api(method, path, body) {
     const response = await fetch(path, {
@@ -67,7 +67,11 @@ export function flush({ keepalive = false } = {}) {
             method: 'PUT', credentials: 'same-origin', keepalive,
             headers: { 'X-Solara': '1', 'Content-Type': 'application/json' },
             body: JSON.stringify({ value })
-        }).catch(() => { /* sin conexión: queda en este navegador */ });
+        })
+            .then((response) => (response.ok ? response.json() : null))
+            // Créditos que ganó con este cambio (clase, curso, perfil o racha): rewards.js los anuncia.
+            .then((result) => { if (result?.earned > 0) dispatchEvent(new CustomEvent('solara:credits', { detail: { earned: result.earned } })); })
+            .catch(() => { /* sin conexión: queda en este navegador */ });
     }
     pending.clear();
 }
@@ -91,6 +95,7 @@ function applyAccount(me, demoAccount) {
     account.enrollments = me.enrollments ?? [];
     account.purchases = me.purchases ?? [];
     account.state = me.state ?? {};
+    account.rewards = me.rewards ?? null;
     demoAccount.id = me.user.id;
     demoAccount.name = [me.user.name, me.user.name];
     demoAccount.email = me.user.email;
@@ -114,6 +119,7 @@ function applySite(site, data) {
     Object.assign(data.access, site.settings.access);
     data.payments.paypal = site.payments.paypal;
     data.payments.demo = site.payments.demo;
+    if (site.rewards) Object.assign(data.rewardRules, site.rewards);
     // Los códigos los valida el servidor: el navegador ya no tiene la lista.
     data.discountCodes.length = 0;
     data.feedback.endpoint = '/api/feedback';

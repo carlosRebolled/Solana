@@ -53,6 +53,15 @@ export async function show({ el, id }) {
             await busy(button, async () => { await Users.revoke(id, course); toast('Acceso quitado.'); refresh(); });
         }
     });
+    el.querySelector('#credits-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const values = formData(event.target);
+        await busy(event.target.querySelector('button'), async () => {
+            await Users.adjustCredits(id, { amount: Number(values.amount), note: values.note });
+            toast('Créditos ajustados.');
+            refresh();
+        });
+    });
     el.querySelector('#reset-link').addEventListener('click', (event) => busy(event.currentTarget, async () => {
         const result = await Users.resetLink(id);
         showLink('Enlace para nueva contraseña', `Envíalo a ${user.email}. Vence en ${result.expiresInHours} horas y sirve una sola vez. Su contraseña actual sigue funcionando hasta que lo use.`, result.resetLink);

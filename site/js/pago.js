@@ -6,6 +6,7 @@ import { courses, payments, discountCodes, discountContactEmail, isForSale, back
 import { $, tr, esc, courseText, levelText, onLanguage, setTitle, getSession } from './ui.js';
 import { recordPurchase, hasAccess } from './entitlements.js';
 import { api } from './backend.js';
+import { rules as creditRules, creditState, creditsAllowed, creditsText, creditMoney, recordDemoSpend } from './rewards.js';
 
 const loginHref = () => `./login.html?volver=${encodeURIComponent('./pago.html')}`;
 
@@ -35,6 +36,34 @@ const discountValue = (subtotal) => {
     return Math.min(subtotal, Math.round(value * 100) / 100);
 };
 
+// Créditos de la cuenta: se usan solo si la persona marca la casilla. El servidor decide cuántos
+// (con el tope del panel); aquí se muestra la misma cuenta como vista previa.
+let useCredits = false;
+function creditsFor(amount) {
+    const balance = getSession() && creditRules.enabled ? creditState().balance : 0;
+    return { balance, max: creditsAllowed(balance, Math.round(amount * 100)) };
+}
+
+function renderCredits(afterCoupon, hasItems) {
+    const { balance, max } = creditsFor(afterCoupon);
+    const box = $('credits-box');
+    box.hidden = !hasItems || balance <= 0 || max <= 0;
+    if (box.hidden) useCredits = false;
+    $('use-credits').checked = useCredits;
+    $('credits-label').innerHTML = tr(`Usar mis créditos: <strong>${creditsText(max)}</strong> <span class="co-nowrap">(− ${creditMoney(max)})</span>`, `Use my credits: <strong>${creditsText(max)}</strong> <span class="co-nowrap">(− ${creditMoney(max)})</span>`);
+    $('credits-help').textContent = tr(
+        `Tienes ${creditsText(balance)}. Cubren hasta el ${creditRules.maxPercent} % de este pedido; los que no uses se quedan en tu cuenta.`,
+        `You have ${creditsText(balance)}. They cover up to ${creditRules.maxPercent}% of this order; any you don’t use stay in your account.`
+    );
+    const credits = useCredits ? max : 0;
+    $('credits-line').hidden = !credits;
+    $('credits-line-label').textContent = tr(`Créditos (${creditsText(credits)})`, `Credits (${creditsText(credits)})`);
+    $('order-credits').textContent = credits ? `− ${creditMoney(credits)}` : '';
+    return { credits, amount: (credits * creditRules.creditCents) / 100 };
+}
+
+$('use-credits').addEventListener('change', (event) => { useCredits = event.target.checked; renderSummary(); });
+
 function renderSummary() {
     setTitle(tr('Matrícula y pago', 'Enrollment and payment'));
     const owned = [...readCart()].filter((id) => hasAccess(id));
@@ -48,7 +77,7 @@ function renderSummary() {
     $('discount-help').innerHTML = `${tr('¿No tienes un código de descuento? Escríbenos a', 'Don’t have a discount code? Email us at')} <a href="mailto:${esc(discountContactEmail)}?subject=${subject}">${esc(discountContactEmail)}</a> ${tr('y pide el tuyo.', 'to request one.')}`;
     const list = items();
     const subtotal = list.reduce((sum, course) => sum + course.price, 0);
-    const off = discountValue(subtotal);
+    const off = discountValue(subtotal) + renderCredits(subtotal - discountValue(subtotal), list.length > 0).amount;
     const lessonsText = (count) => tr(`${count} ${count === 1 ? 'clase' : 'clases'}`, `${count} ${count === 1 ? 'lesson' : 'lessons'}`);
     $('order-items').innerHTML = list.length
         ? list.map((course) => `<li class="co-item"><img src="./media/${course.image}.jpg" alt="" width="64" height="48"><span class="co-item-text"><strong>${esc(courseText(course).title)}</strong><small>${esc(levelText(course.level))} · ${esc(lessonsText(course.lessons?.length ?? 0))}</small></span><span class="co-item-price">${esc(money(course.price))}</span>
@@ -61,7 +90,7 @@ function renderSummary() {
     $('discount-line').hidden = !discount;
     $('discount-label').textContent = discount ? `(${discount.code})` : '';
     $('order-discount').textContent = discount ? `− ${money(off)}` : '';
-    $('order-total').textContent = money(subtotal - off);
+    $('order-total').textContent = money(Math.max(0, subtotal - off));
     $('discount-code').disabled = !list.length;
     $('discount-apply').disabled = !list.length;
     $('paypal-button').disabled = !list.length;
@@ -140,10 +169,13 @@ document.addEventListener('click', (event) => {
     const list = items();
     if (!list.length) return;
     const subtotal = list.reduce((sum, course) => sum + course.price, 0);
-    const rate = subtotal ? discountValue(subtotal) / subtotal : 0;
+    const credits = useCredits ? creditsFor(subtotal - discountValue(subtotal)).max : 0;
+    const rate = subtotal ? (discountValue(subtotal) + (credits * creditRules.creditCents) / 100) / subtotal : 0;
     const created = recordPurchase(list.map((course) => course.id), { method: 'PayPal', discountRate: rate });
+    if (created[0]) recordDemoSpend(credits, created[0].order);
     saveCart([]);
     discount = null;
+    useCredits = false;
     renderSummary();
     $('checkout-message').textContent = '';
     const box = $('demo-approval');
@@ -293,7 +325,7 @@ async function renderPaypalButtons() {
         await paypal.Buttons({
             style: { layout: 'vertical', shape: 'rect', label: 'pay' },
             createOrder: async () => {
-                const order = await api('POST', '/api/checkout', { courses: cartIds(), coupon: discount?.code, buyer: buyer(), method: 'paypal' });
+                const order = await api('POST', '/api/checkout', { courses: cartIds(), coupon: discount?.code, buyer: buyer(), method: 'paypal', useCredits });
                 currentOrder = order;
                 // Con un cupón del 100 % no hace falta PayPal: el servidor ya dio el acceso.
                 if (order.status === 'paid') { await finish(order); throw new Error('free'); }
@@ -324,7 +356,7 @@ async function payOnServer(method, button) {
     message.classList.remove('is-error');
     button.disabled = true;
     try {
-        const order = await api('POST', '/api/checkout', { courses: cartIds(), coupon: discount?.code, buyer: buyer(), method });
+        const order = await api('POST', '/api/checkout', { courses: cartIds(), coupon: discount?.code, buyer: buyer(), method, useCredits });
         const result = order.status === 'paid' ? order : await api('POST', `/api/checkout/${encodeURIComponent(order.order)}/capture`);
         await finish({ ...order, ...result });
     } catch (error) {
@@ -341,9 +373,11 @@ async function finish(order) {
         const me = await api('GET', '/api/me');
         account.enrollments = me.enrollments;
         account.purchases = me.purchases;
+        account.rewards = me.rewards ?? account.rewards;
     } catch { /* se verá al recargar */ }
     saveCart([]);
     discount = null;
+    useCredits = false;
     renderSummary();
     $('checkout-message').textContent = '';
     const box = $('demo-approval');

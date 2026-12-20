@@ -4,7 +4,8 @@ import { createSession, destroySession, currentUser, requireUser, sessionCookie 
 import { User } from '../models/User.js';
 import * as accounts from '../services/AccountService.js';
 import { registerRequest, loginRequest, changePasswordRequest, resetPasswordRequest, forgotPasswordRequest } from '../requests/people.js';
-import { stateKey, stateValueRequest, MAX_STATE_BYTES } from '../requests/site.js';
+import { stateKey, stateValueRequest, reviewRequest, MAX_STATE_BYTES } from '../requests/site.js';
+import { reviewCourse } from '../services/RewardService.js';
 
 const withCookie = (cookie) => ({ 'Set-Cookie': cookie });
 
@@ -36,8 +37,14 @@ export async function putState(request, env, { key }) {
     const user = await requireUser(env, request);
     stateKey(key);
     const value = stateValueRequest(await readJson(request, MAX_STATE_BYTES + 1024));
-    await accounts.saveState(env, user, key, value);
-    return json({ ok: true });
+    const earned = await accounts.saveState(env, user, key, value);
+    return json({ ok: true, earned });
+}
+
+// Opinión de un curso terminado (da créditos una vez por curso).
+export async function review(request, env) {
+    const user = await requireUser(env, request);
+    return json(await reviewCourse(env, user, reviewRequest(await readJson(request))), { status: 201 });
 }
 
 // Cierra la sesión en todos los dispositivos y abre una nueva en este.

@@ -117,9 +117,14 @@
                             <p class="co-discount-message" id="discount-message" role="status" aria-live="polite"></p>
                             <p class="co-small" id="discount-help"></p>
                         </form>
+                        <div class="co-credits" id="credits-box" hidden>
+                            <label class="co-credits-toggle"><input type="checkbox" id="use-credits" aria-describedby="credits-help"> <span id="credits-label"></span></label>
+                            <p class="co-small" id="credits-help"></p>
+                        </div>
                         <dl class="co-totals">
                             <div><dt data-en="Subtotal" data-es="Subtotal">Subtotal</dt><dd id="order-subtotal"></dd></div>
                             <div class="co-discount-line" id="discount-line" hidden><dt><span data-en="Discount" data-es="Descuento">Discount</span> <span id="discount-label"></span> <button class="d-link" id="discount-remove" type="button" data-en="Remove" data-es="Quitar">Remove</button></dt><dd id="order-discount"></dd></div>
+                            <div class="co-discount-line" id="credits-line" hidden><dt id="credits-line-label"></dt><dd id="order-credits"></dd></div>
                             <div><dt data-en="Taxes" data-es="Impuestos">Taxes</dt><dd data-en="To be calculated" data-es="Por calcular">To be calculated</dd></div>
                             <div class="co-total"><dt data-en="Total" data-es="Total">Total</dt><dd id="order-total"></dd></div>
                         </dl>

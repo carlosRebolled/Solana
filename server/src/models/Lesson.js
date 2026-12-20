@@ -29,6 +29,22 @@ export const Lesson = {
         return results.map((row) => row.id);
     },
 
+    // Posiciones de las clases de varios cursos: Map curso → [1, 2, 3…].
+    async positionsFor(db, courseIds) {
+        const positions = new Map(courseIds.map((id) => [id, []]));
+        if (!courseIds.length) return positions;
+        const { results } = await db.prepare(`SELECT course_id, position FROM lessons WHERE course_id IN (${courseIds.map(() => '?').join(',')}) ORDER BY course_id, position`).bind(...courseIds).all();
+        for (const row of results) positions.get(row.course_id).push(row.position);
+        return positions;
+    },
+
+    // Clases del curso que la persona ya completó (solo las que todavía existen).
+    async completedFor(db, userId, courseId) {
+        const row = await db.prepare('SELECT COUNT(*) AS done FROM lesson_progress p JOIN lessons l ON l.course_id = p.course_id AND l.position = p.position WHERE p.user_id = ? AND p.course_id = ?')
+            .bind(userId, courseId).first();
+        return row.done;
+    },
+
     async countForCourse(db, courseId) {
         const row = await db.prepare('SELECT COUNT(*) AS total FROM lessons WHERE course_id = ?').bind(courseId).first();
         return row.total;

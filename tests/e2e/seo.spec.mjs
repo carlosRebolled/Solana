@@ -59,9 +59,9 @@ test('las páginas estáticas funcionan: el curso se reproduce y el carrito resp
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
     await expect(page.locator('a[href="./catalogo.html"]').first()).toHaveJSProperty('href', 'http://127.0.0.1:8875/catalogo.html');
     // Los enlaces «#…» se quedan en la misma página.
-    await page.locator('.course-tabs a[href="#aprendizaje"]').click();
-    await expect(page).toHaveURL(/\/cursos\/campo#aprendizaje$/);
-    await page.keyboard.press('Escape');
+    await page.locator('a[href="#main"]').focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/cursos\/campo#main$/);
     await page.locator('#add-course').click();
     await expect(page.locator('#cart-count')).toHaveText('1');
 });
@@ -73,13 +73,13 @@ test('cambiar a inglés lleva a la página en inglés y vuelve', async ({ page }
     await page.locator('#settings-panel [data-group="language"] [data-value="en"]').click();
     await expect(page).toHaveURL(/courses\/reading-the-landscape/);
     await expect(page.locator('#course-title')).toContainText('Reading the landscape');
-    await expect(page.locator('.course-tabs a').first()).toHaveText('What you’ll learn');
+    await expect(page.locator('.buy-includes-title')).toHaveText('This course includes');
     // El texto ya viene escrito en el HTML: se espera a que carguen los scripts antes de abrir «Configuración».
     await page.waitForLoadState('networkidle');
     await page.locator('#settings-toggle').click();
     await page.locator('#settings-panel [data-group="language"] [data-value="es"]').click();
     await expect(page).toHaveURL(/cursos\/sendero/);
-    await expect(page.locator('.course-tabs a').first()).toHaveText('Qué aprenderás');
+    await expect(page.locator('.buy-includes-title')).toHaveText('Este curso incluye');
 });
 
 test('con el inglés elegido, una página en español redirige a su versión en inglés', async ({ page }) => {
@@ -124,7 +124,8 @@ test('el HTML de las páginas principales está en inglés, con el español guar
 });
 
 test.describe('sin idioma elegido', () => {
-    test.use({ storageState: { cookies: [], origins: [] } });
+    // Sin la ventana «Invita y gana», para que no tape la configuración.
+    test.use({ storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:8875', localStorage: [{ name: 'solara-referral-off', value: 'pruebas' }] }] } });
 
     test('la portada abre en inglés y se puede pasar a español', async ({ page }) => {
         await page.goto('/');

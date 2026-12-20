@@ -6,6 +6,7 @@
 // panel de demostración). La contraseña no se guarda ni se envía.
 // Entrar con Behance, Google o Facebook, el QR de Instagram y (en la demostración) «Regístrate» todavía
 // no existen: se muestran como «Próximamente» y no hacen nada.
+import { pendingReferral, clearReferral } from './rewards.js';
 import { $, tr, onLanguage, setTitle, getSession, startDemoSession } from './ui.js';
 import { backend, contactInfo, accountFeatures } from './data.js';
 import { api } from './backend.js';
@@ -134,7 +135,8 @@ async function submit(event) {
     say(tr('Un momento…', 'One moment…'));
     try {
         if (mode === 'login') await api('POST', '/api/auth/login', { email: email.value, password: password.value });
-        if (mode === 'signup') await api('POST', '/api/auth/register', { name: $('signup-name').value, email: email.value, password: password.value, acceptTerms: true, language: document.documentElement.lang === 'en' ? 'en' : 'es' });
+        if (mode === 'signup') await api('POST', '/api/auth/register', { name: $('signup-name').value, email: email.value, password: password.value, acceptTerms: true, ref: pendingReferral() ?? undefined, language: document.documentElement.lang === 'en' ? 'en' : 'es' });
+        if (mode === 'signup') clearReferral();
         if (mode === 'reset') {
             await api('POST', '/api/auth/reset', { token: params.get('restablecer'), password: password.value });
             switchTo('login');

@@ -13,7 +13,9 @@ export function checkoutRequest(body, user) {
             country: optionalText(body.buyer?.country, { field: 'country', max: 2 })?.toUpperCase() ?? user.country ?? null
         },
         courses: body.courses,
-        coupon: body.coupon
+        coupon: body.coupon,
+        // Usar los créditos de la cuenta (el servidor decide cuántos, con el tope del panel).
+        useCredits: bool(body.useCredits)
     };
 }
 

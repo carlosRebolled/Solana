@@ -26,6 +26,13 @@ export function feedbackRequest(body, user) {
     };
 }
 
+// Opinión de un curso terminado, desde el campus.
+export const reviewRequest = (body) => ({
+    course: text(body.course, { field: 'course', max: 80, required: true }),
+    rating: integer(body.rating, { field: 'rating', min: 1, max: 5 }),
+    text: text(body.text, { field: 'text', min: 10, max: 1000, required: true })
+});
+
 // «Avísame» de un curso Próximamente. No pide cuenta; con sesión, los datos que falten salen de ella.
 // El permiso para contactar es obligatorio.
 export function leadRequest(body, user) {
@@ -90,7 +97,16 @@ const socialUrl = (value, field, name, host) => {
 };
 
 // Forma de cada ajuste. Que la ruta de la portada exista se revisa en SettingService.
+const REWARD_AMOUNTS = ['profile', 'lesson', 'course', 'streak', 'review', 'referrer', 'referred'];
+
 export const settingRequests = {
+    rewards: (value) => ({
+        enabled: bool(value?.enabled),
+        creditCents: integer(value?.creditCents, { field: 'creditCents', min: 1, max: 100 }),
+        maxPercent: integer(value?.maxPercent, { field: 'maxPercent', min: 0, max: 100 }),
+        ...Object.fromEntries(REWARD_AMOUNTS.map((field) => [field, integer(value?.[field], { field, min: 0, max: 100000 })])),
+        purchasePercent: integer(value?.purchasePercent, { field: 'purchasePercent', min: 0, max: 50 })
+    }),
     access: (value) => ({ freePreviewLessons: integer(value?.freePreviewLessons, { field: 'freePreviewLessons', min: 0, max: 50 }) }),
     discountContactEmail: (value) => (value ? email(value, { field: 'discountContactEmail' }) : ''),
     contactInfo: (value) => ({

@@ -21,5 +21,6 @@ export const Users = {
     grant: (userId, data) => request('POST', `/api/admin/users/${id(userId)}/enrollments`, data),
     revoke: (userId, courseId) => request('DELETE', `/api/admin/users/${id(userId)}/enrollments/${id(courseId)}`),
     revokeSessions: (userId) => request('POST', `/api/admin/users/${id(userId)}/sessions/revoke`),
-    resetLink: (userId) => request('POST', `/api/admin/users/${id(userId)}/reset-link`)
+    resetLink: (userId) => request('POST', `/api/admin/users/${id(userId)}/reset-link`),
+    adjustCredits: (userId, data) => request('POST', `/api/admin/users/${id(userId)}/credits`, data)
 };

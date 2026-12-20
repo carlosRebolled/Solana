@@ -111,6 +111,21 @@ Las vistas no dependen del navegador, así que se prueban con `npm.cmd run test:
 
 Early Bird tiene una sola fecha, la de lanzamiento. El precio anticipado vale hasta ese día, incluido; al día siguiente vuelve el regular. Las fechas son días de Costa Rica. En la base se guarda como `coming_soon` con `early_price_cents` y `launch_date` (migración 0004). La regla está en `src/lib/courseSale.js` y su copia para el navegador en `site/js/course-sale.js`. Las promociones se hacen con cupones.
 
+### Créditos y referidos
+
+Los créditos son descuentos en cursos de Solara. No se pueden pasar a otra persona ni cambiar por dinero. Cada movimiento queda en `credit_ledger` (migración 0008), y la misma tarea nunca se premia dos veces: la tabla no admite repetir el mismo motivo y la misma referencia.
+
+| Se gana con | Cuándo lo revisa el servidor |
+| --- | --- |
+| Perfil completo, clases y cursos terminados, 7 días seguidos de estudio | Al guardar el estado del campus (`PUT /api/me/state/:key`). Solo cuentan clases que existen, de cursos con acceso. |
+| Opinión de un curso terminado | `POST /api/me/reviews`. Llega a «Mensajes» del panel con el tema «opinion». |
+| Compra pagada | Un porcentaje de lo pagado. |
+| Invitación (`?ref=CÓDIGO`) | Quien invita y quien llegó invitado reciben su premio con la primera compra pagada del invitado. Una compra gratis no cuenta. |
+
+Se usan al pagar marcando «Usar mis créditos». El servidor aplica los que alcancen, después del cupón y con el tope del panel. Mientras el pedido está pendiente, los créditos quedan apartados. Si el pedido se cancela, vuelven a estar disponibles. Si se reembolsa, se devuelven los créditos usados y se quitan los que se ganaron con ese pedido.
+
+Las cantidades se cambian en el panel → Ajustes → Créditos y referidos (ajuste `rewards`). En la ficha de cada persona se ven su saldo, su código y sus movimientos, y el equipo puede sumar o restar créditos con un motivo. La regla está en `src/services/RewardService.js`. En el sitio se muestra con `site/js/rewards.js`; en la demostración se calcula en el navegador.
+
 ## En tu computadora
 
 Necesitas Node.js 22 o superior y Wrangler (`npm.cmd install -g wrangler`).

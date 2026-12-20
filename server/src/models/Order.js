@@ -60,9 +60,9 @@ export const Order = {
 
     // El pedido y sus líneas se guardan juntos (lote atómico).
     create: (db, order, buyer, items) => db.batch([
-        db.prepare(`INSERT INTO orders (id, user_id, subtotal_cents, discount_cents, total_cents, currency, coupon_code, provider, buyer_name, buyer_email, buyer_country)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-            .bind(order.id, order.user_id, order.subtotal_cents, order.discount_cents, order.total_cents, order.currency, order.coupon_code, order.provider, buyer.name, buyer.email, buyer.country),
+        db.prepare(`INSERT INTO orders (id, user_id, subtotal_cents, discount_cents, total_cents, currency, coupon_code, provider, buyer_name, buyer_email, buyer_country, credits_used)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+            .bind(order.id, order.user_id, order.subtotal_cents, order.discount_cents, order.total_cents, order.currency, order.coupon_code, order.provider, buyer.name, buyer.email, buyer.country, order.credits_used ?? 0),
         ...items.map((item) => db.prepare('INSERT INTO order_items (order_id, course_id, title, price_cents) VALUES (?, ?, ?, ?)').bind(order.id, item.course_id, item.title, item.price_cents))
     ]),
 
