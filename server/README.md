@@ -140,12 +140,20 @@ Entrar sin contraseña con OpenID Connect (`src/lib/oauth.js`, `src/services/Qui
   - En ese caso el sitio la lleva a `login.html#completar` antes del campus, la clase o el pago, y guarda con `PUT /api/me/details`.
   - El equipo no pasa por este paso.
 - **Activar un servicio.** Un servicio aparece activo en el sitio (`quickSignIn` en `/api/site-data`) solo cuando tiene todas sus claves; si no, sale como «Próximamente». La dirección de regreso que se registra en cada servicio es `https://solarafieldschool.com/api/auth/oauth/<servicio>/callback`.
-  - **Google** (Google Cloud Console → Credenciales → ID de cliente de OAuth, «Aplicación web»):
-    - `wrangler secret put GOOGLE_CLIENT_ID`
-    - `wrangler secret put GOOGLE_CLIENT_SECRET`
+  - **Google** (Google Cloud Console → «Google Auth Platform», antes «Pantalla de consentimiento de OAuth»):
+    1. Público **Externo** (con «Interno» solo podrían entrar cuentas de @solarafieldschool.com). Nombre «Solara Field School», correo de asistencia info@.
+    2. «Desarrollo de la marca»: página principal, `/privacidad.html` y `/condiciones.html` del dominio, y `solarafieldschool.com` como dominio autorizado.
+    3. «Clientes» → «Crear cliente», tipo **Aplicación web**, con estas direcciones de regreso:
+       - `http://localhost:8787/api/auth/oauth/google/callback`
+       - `https://solarafieldschool.com/api/auth/oauth/google/callback`
+    4. Al crearlo, **descarga el JSON** (Google muestra la clave secreta solo en ese momento) y cárgalo; después borra el archivo:
+       - En tu computadora: `npm.cmd run server:oauth-keys -- google C:\ruta\client_secret_….json`
+       - En Cloudflare: lo mismo con `--remote` (guarda `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` como secretos).
+    5. Mientras «Público» diga «Prueba», solo entran los usuarios de prueba que agregues ahí. Para abrirlo a todos: «Publicar app». Con solo nombre, correo y foto de perfil no hace falta la revisión de Google, mientras no subas un logo (el logo sí la pide).
   - **Microsoft** (Microsoft Entra → Registros de aplicaciones; cuentas de cualquier organización y cuentas personales; plataforma «Web»):
     - `MICROSOFT_CLIENT_ID`
     - `MICROSOFT_CLIENT_SECRET`
+    - Se cargan con `npm.cmd run server:oauth-keys -- microsoft` (pregunta el ID y la clave; `--remote` para Cloudflare).
   - **Apple** (necesita la cuenta pagada de Apple Developer; un «Services ID» con «Sign in with Apple», el dominio verificado y una llave .p8):
     - `APPLE_CLIENT_ID` (el Services ID)
     - `APPLE_TEAM_ID`

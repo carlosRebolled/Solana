@@ -13,6 +13,7 @@
         "server:simulate": "node server/scripts/simulate-orders.mjs --local",
         "server:admin": "node server/scripts/create-admin.mjs --local",
         "server:google-key": "node server/scripts/google-mail-key.mjs",
+        "server:oauth-keys": "node server/scripts/oauth-keys.mjs",
         "server:test": "node --test \"server/tests/unit/*.test.mjs\" && node server/tests/run-e2e.mjs",
         "server:test:unit": "node --test \"server/tests/unit/*.test.mjs\"",
         "server:test:e2e": "node server/tests/run-e2e.mjs",
