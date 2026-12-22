@@ -4,7 +4,7 @@
 // actividad, las metas y los logros son los reales de este navegador (localStorage); ver campus-activity.js.
 import { demoAccount, englishCourses, findCourse, pathsForCourse, courses, schools, isForSale, saleState, backend, mailboxes } from './data.js';
 import { purchases, freeAccess } from './entitlements.js';
-import { $, t, tr, lang, esc, courseText, levelText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, endSession, ring, teacherName, price, salePrice, notifyButton } from './ui.js';
+import { $, t, tr, lang, esc, courseText, levelText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, endSession, ring, teacherName, price, salePrice, saleLabel, saleTitleAttr, notifyButton } from './ui.js';
 import {
     keys, store, readActivity, addWatchSeconds, recordLesson, streaks, week, heatmap, readGoal, saveGoal,
     readPosition, savePosition, readMarks, addMark, removeMark, readSaved, toggleSaved, readPrefs, savePrefs,
@@ -198,12 +198,12 @@ function saveButton(id, { compact = false } = {}) {
     return `<button class="btn ${saved ? 'btn-outline' : 'btn-primary'} btn-small" type="button" data-save="${id}" aria-pressed="${saved}">${saved ? `✓ ${tr('Guardado', 'Saved')}` : `+ ${tr('Guardar', 'Save')}`}</button>`;
 }
 
-const saleTag = (course) => (!isForSale(course) ? tr('Próximamente', 'Coming soon') : saleState(course) === 'presale' ? 'Early Bird' : tr('Matrícula abierta', 'Enrollment open'));
+const saleTag = (course) => (!isForSale(course) ? tr('Próximamente', 'Coming soon') : saleState(course) === 'presale' ? saleLabel(course) : tr('Matrícula abierta', 'Enrollment open'));
 
 function recoCard({ course, because }) {
     const text = courseText(course);
     return `<article class="reco-card">
-        <div class="campus-card-media"><img src="./media/${course.image}.jpg" alt="" width="320" height="180" loading="lazy"><span class="campus-tag" data-status="${isForSale(course) ? 'open' : 'soon'}">${saleTag(course)}</span></div>
+        <div class="campus-card-media"><img src="./media/${course.image}.jpg" alt="" width="320" height="180" loading="lazy"><span class="campus-tag" data-status="${isForSale(course) ? 'open' : 'soon'}"${saleTitleAttr(course)}>${saleTag(course)}</span></div>
         <div class="reco-body">
             <div class="reco-head"><h3><a href="${catalogHref(course.id)}">${esc(text.title)}</a></h3>${saveButton(course.id, { compact: true })}</div>
             <p class="reco-why">${tr('Porque estudias', 'Because you study')} <strong>${esc(because.text.title)}</strong></p>
@@ -847,7 +847,7 @@ function catalogCard(course, items) {
     const text = courseText(course);
     const school = schoolOf(course);
     const state = owned ? 'owned' : isForSale(course) ? 'open' : 'soon';
-    const badge = { owned: tr('En tu cuenta', 'In your account'), open: saleState(course) === 'presale' ? 'Early Bird' : tr('Matrícula abierta', 'Enrollment open'), soon: tr('Próximamente', 'Coming soon') }[state];
+    const badge = { owned: tr('En tu cuenta', 'In your account'), open: saleState(course) === 'presale' ? saleLabel(course) : tr('Matrícula abierta', 'Enrollment open'), soon: tr('Próximamente', 'Coming soon') }[state];
     const label = { owned: tr('Tu avance', 'Your progress'), open: tr('Matrícula', 'Enrollment'), soon: tr('Apertura', 'Opening') }[state];
     const value = owned ? `${owned.percent}%` : state === 'soon' ? (course.launchDate ? esc(new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' }).format(new Date(`${course.launchDate}T12:00`))) : tr('Por confirmar', 'To be confirmed')) : salePrice(course);
     const actions = owned
@@ -856,7 +856,7 @@ function catalogCard(course, items) {
             ? `<a class="btn btn-outline btn-small" href="${catalogHref(course.id)}">${tr('Ver temario', 'View syllabus')}</a><button class="btn btn-primary btn-small" type="button" data-enroll="${course.id}">${tr('Matricularme', 'Enroll')}<span class="sr-only"> · ${esc(text.title)}</span></button>`
             : notifyButton(course, 'btn btn-outline btn-small is-wide');
     return `<article class="cat-card" data-state="${state}" data-title="${esc(text.title)}">
-        <div class="campus-card-media"><img src="./media/${course.image}.jpg" alt="" width="400" height="225" loading="lazy"><span class="campus-tag cat-badge" data-state="${state}">${badge}</span></div>
+        <div class="campus-card-media"><img src="./media/${course.image}.jpg" alt="" width="400" height="225" loading="lazy"><span class="campus-tag cat-badge" data-state="${state}"${state === 'open' ? saleTitleAttr(course) : ''}>${badge}</span></div>
         <div class="cat-card-body">
             <p class="campus-eyebrow">${esc(school ? t(school.title) : '')}</p>
             <h3><a href="${catalogHref(course.id)}">${esc(text.title)}</a></h3>

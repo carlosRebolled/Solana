@@ -13,6 +13,7 @@ import { setupBackToTop } from './back-to-top.js';
 import { setupSliderTabs } from './slider-tabs.js';
 import { favoriteButton } from './favorites.js';
 import { hasAccess, continueCourse } from './entitlements.js';
+import { schoolToday, launchText } from './course-sale.js';
 const findSchoolId = (id) => findSchoolEntry(id)?.id;
 
 export const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es');
@@ -134,10 +135,37 @@ export const icons = {
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l14-8Z" fill="currentColor"/></svg>'
 };
 
-// Etiqueta del estado comercial: Disponible, Early Bird (preventa) o Próximamente.
-export function saleLabel(course) {
-    return { available: tr('Disponible', 'Available'), presale: 'Early Bird', soon: tr('Próximamente', 'Coming soon') }[saleState(course)];
+// Días que faltan para que abra un curso en Early Bird, contados en días de Costa Rica (como el
+// servidor). null si no está en Early Bird o no tiene fecha.
+export function daysToLaunch(course, now = new Date()) {
+    if (saleState(course) !== 'presale' || !course.launchDate) return null;
+    const days = Math.round((Date.parse(`${course.launchDate}T00:00:00Z`) - Date.parse(`${schoolToday(now)}T00:00:00Z`)) / 86_400_000);
+    return days > 0 ? days : null;
 }
+
+// Etiqueta del estado comercial (HTML ya escapado): Disponible, Early Bird (preventa) o Próximamente.
+// En Early Bird lleva la cuenta regresiva hasta la apertura con un reloj: «Early Bird · 🕒 39 días».
+// Es corta para caber en una línea en las tarjetas angostas; la fecha completa va en saleLabelTitle.
+const CLOCK = '<svg class="sale-clock" viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M12 7v5l3.5 2.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+export function saleLabel(course) {
+    const state = saleState(course);
+    if (state === 'presale') {
+        const days = daysToLaunch(course);
+        if (!days) return 'Early Bird';
+        const count = tr(`${days} ${days === 1 ? 'día' : 'días'}`, `${days} ${days === 1 ? 'day' : 'days'}`);
+        // Quien usa lector de pantalla oye «faltan 39 días» («falta 1 día») / «39 days left».
+        return `Early Bird · <span class="sale-countdown">${CLOCK}${tr(`<span class="sr-only">${days === 1 ? 'falta' : 'faltan'} </span>`, '')}${count}${tr('', '<span class="sr-only"> left</span>')}</span>`;
+    }
+    return { available: tr('Disponible', 'Available'), soon: tr('Próximamente', 'Coming soon') }[state];
+}
+
+// Fecha completa de apertura de un Early Bird, para el globo de ayuda de la etiqueta. Vacío si no aplica.
+export function saleLabelTitle(course) {
+    if (saleState(course) !== 'presale' || !course.launchDate) return '';
+    const date = launchText(course.launchDate, lang());
+    return tr(`Se abre el ${date}`, `Opens on ${date}`);
+}
+export const saleTitleAttr = (course) => (saleLabelTitle(course) ? ` title="${esc(saleLabelTitle(course))}"` : '');
 
 // Precio para tarjetas: en Próximamente no se publica; en Early Bird va con el regular tachado.
 export function salePrice(course) {
@@ -186,7 +214,7 @@ export function courseCardUI(course, { pathId } = {}) {
     const href = mine ? mine.href : `${link('course', course.id)}${pathId ? `?ruta=${pathId}` : ''}`;
     return `<div class="fav-host">${favoriteButton(course.id, title, 'is-row')}<a class="course-card-ui${mine ? ' is-owned' : ''}" href="${href}">
         <figure><img src="./media/${course.image}.jpg" alt="" loading="lazy" width="560" height="315">
-            <span class="status ${course.sample ? 'is-sample' : ''}${mine ? ' is-owned' : ''}" data-state="${saleState(course)}">${mine ? mine.status : saleLabel(course)}</span></figure>
+            <span class="status ${course.sample ? 'is-sample' : ''}${mine ? ' is-owned' : ''}" data-state="${saleState(course)}"${mine ? '' : saleTitleAttr(course)}>${mine ? mine.status : saleLabel(course)}</span></figure>
         <div class="course-card-body">
             <h3>${esc(title)}</h3>
             <ul class="course-meta"><li>${levelText(course.level)}</li><li>${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}</li><li>${mine ? `<strong class="course-continue">${esc(mine.label)} →</strong>` : salePrice(course)}</li></ul>

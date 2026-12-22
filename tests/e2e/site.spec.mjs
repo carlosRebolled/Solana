@@ -1511,6 +1511,36 @@ test('curso en Early Bird: precio anticipado, regular tachado, fecha y botón de
     expect(errors).toEqual([]);
 });
 
+// «Observación de biodiversidad» abre el 30 de enero de 2027 en la demostración; el reloj se fija para
+// que la cuenta no dependa del día en que se corre la prueba (días de Costa Rica).
+test('Early Bird: la etiqueta de la tarjeta cuenta los días que faltan para abrir, en una sola línea, y da la fecha completa', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.clock.setFixedTime(new Date('2027-01-20T12:00:00-06:00'));
+    await page.goto('/');
+    const card = page.locator('.home-course-state[data-state="presale"]');
+    // Se ve «Early Bird · 🕒 10 días»; el lector de pantalla oye «faltan 10 días».
+    await expect(card).toHaveText('Early Bird · faltan 10 días');
+    await expect(card.locator('.sale-clock')).toBeVisible();
+    await expect(card.locator('.sr-only')).toHaveText('faltan');
+    await expect(card).toHaveAttribute('title', 'Se abre el 30 de enero de 2027');
+    // En las tarjetas angostas (tres por fila) cabe en una sola línea.
+    await page.setViewportSize({ width: 900, height: 900 });
+    await card.scrollIntoViewIfNeeded();
+    expect((await card.boundingBox()).height).toBeLessThan(30);
+    // Las demás etiquetas no cambian.
+    await expect(page.locator('.home-course-state[data-state="soon"]')).toHaveText('Próximamente');
+    // Se espera a que carguen las fotos antes de cambiar de página, para no cortar ninguna descarga.
+    await page.waitForLoadState('networkidle');
+    await page.goto('/catalogo.html');
+    await expect(page.locator('.course-row-tag[data-state="presale"]')).toHaveText('Early Bird · faltan 10 días');
+    await page.waitForLoadState('networkidle');
+    // El día antes de abrir: «1 día».
+    await page.clock.setFixedTime(new Date('2027-01-29T08:00:00-06:00'));
+    await page.goto('/');
+    await expect(card).toHaveText('Early Bird · falta 1 día');
+    expect(errors).toEqual([]);
+});
+
 test('curso Próximamente: sin precio y «Avísame» con formulario sin cuenta', async ({ page }) => {
     const errors = trackErrors(page);
     await sendero(page, "{ status: 'coming_soon', price: 39, launch_date: '2099-03-01' }");

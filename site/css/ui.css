@@ -804,6 +804,9 @@
 .buy-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; }
 .buy-price strong { font: 700 2rem/1 var(--font-body); font-variant-numeric: tabular-nums; }
 .buy-price span { color: var(--color-text-muted); font-size: .85rem; }
+/* Cuenta regresiva de la etiqueta Early Bird de las tarjetas: reloj y días, sin partirse. */
+.sale-countdown { white-space: nowrap; }
+.sale-clock { display: inline-block; margin-right: 3px; vertical-align: -1px; }
 /* Early Bird: etiqueta y precio regular tachado junto al anticipado. */
 .buy-price .buy-badge { display: inline-block; margin-right: 6px; padding: 2px 8px; border-radius: 999px; background: #D9EE92; color: #005044; font-size: .72rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
 .buy-price .buy-regular { margin-right: 4px; color: var(--color-text-muted); font-size: 1rem; }

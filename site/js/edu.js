@@ -1,6 +1,6 @@
 // Componentes educativos compartidos: tarjetas de ruta, vista previa de cursos y equipo docente.
 import { findCourse, teachers, pathsForCourse, saleState } from './data.js';
-import { t, tr, esc, courseText, levelText, teacherName, link, saleLabel, salePrice, notifyButton } from './ui.js';
+import { t, tr, esc, courseText, levelText, teacherName, link, saleLabel, saleTitleAttr, salePrice, notifyButton } from './ui.js';
 import { favoriteButton } from './favorites.js';
 import { hasAccess, continueCourse } from './entitlements.js';
 
@@ -43,7 +43,7 @@ export function courseRow(course, { pathId } = {}) {
     const { title } = courseText(course);
     const routes = pathsForCourse(course.id).map((path) => t(path.title)).join(' · ');
     const state = saleState(course);
-    const top = `<div class="course-row-top"><span class="course-row-kicker">${esc(teacherName(course.id))}</span><span class="course-row-tag" data-state="${state}">${esc(saleLabel(course))}</span></div>`;
+    const top = `<div class="course-row-top"><span class="course-row-kicker">${esc(teacherName(course.id))}</span><span class="course-row-tag" data-state="${state}"${saleTitleAttr(course)}>${saleLabel(course)}</span></div>`;
     // Próximamente: sin enlace a la ficha; solo el estado y «Avísame».
     if (state === 'soon') {
         return `<article class="course-row is-soon">
