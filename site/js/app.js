@@ -2,7 +2,7 @@ import { renderHelpChat } from './help-chat.js';
 import { renderEditorial } from './editorial.js';
 import { hasAccess, continueCourse } from './entitlements.js';
 import { courses, englishCourses, schools, coursesForSchool, findSchool, pageHref, isForSale, saleState } from './data.js';
-import { saleLabel, salePrice, notifyButton, esc, videoDuration, getSession, loginToEnrollNotice, pagerButtons } from './ui.js';
+import { saleLabel, saleTitleAttr, salePrice, notifyButton, esc, videoDuration, getSession, loginToEnrollNotice, pagerButtons } from './ui.js';
 import { favoriteButton } from './favorites.js';
 
 // Enter verified figures only. Set period to { es: '…', en: '…' } for their reporting period.
@@ -182,7 +182,7 @@ function courseCard(course) {
         <article class="card home-course" data-available="${course.sample}" data-state="${state}" data-level="${esc(course.level ?? '')}">
             <div class="home-course-media">
                 <img src="./media/${esc(course.image || 'field')}.jpg" alt="" width="640" height="400" loading="lazy">
-                <span class="card-badge home-course-state" data-state="${state}">${saleLabel(course)}</span>
+                <span class="card-badge home-course-state" data-state="${state}"${saleTitleAttr(course)}>${saleLabel(course)}</span>
                 ${favoriteButton(course.id, title)}
             </div>
             <div class="home-course-body">
