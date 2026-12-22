@@ -55,7 +55,10 @@ body.home-ui .home-course-stats { display: grid; grid-template-columns: repeat(3
 body.home-ui .home-course-stats dt { color: var(--d-muted); font: 400 0.6875rem/1.4 var(--d-font); opacity: .85; }
 body.home-ui .home-course-stats dd { margin: 2px 0 0; color: var(--d-text); font: 600 0.8125rem/1.4 var(--d-font); font-variant-numeric: tabular-nums; }
 body.home-ui .home-course-stats dd.home-course-level { color: var(--d-accent); }
-body.home-ui .home-course-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+/* Abajo: precio (o «Ya lo tienes» / «Próximamente») y el botón. En tarjetas angostas, si no caben juntos,
+   el botón pasa a la línea de abajo en vez de cortar o partir el texto. */
+body.home-ui .home-course-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; margin-top: 10px; }
+body.home-ui .home-course-bottom > :is(.home-course-notify, .home-course-continue) { flex: none; }
 body.home-ui .home-course-price-box { display: flex; flex-direction: column; min-width: 0; }
 body.home-ui .home-course-price-label { color: var(--d-muted); font: 400 0.6875rem/1.4 var(--d-font); opacity: .85; }
 body.home-ui .home-course-price { color: var(--d-text); font: 700 1.25rem/1.25 var(--d-font); font-variant-numeric: tabular-nums; }

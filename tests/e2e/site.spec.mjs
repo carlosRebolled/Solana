@@ -2167,6 +2167,42 @@ test('cursos que ya son tuyos: «Ya lo tienes» y un botón para seguir con la c
     expect(errors.filter((error) => !error.includes('ERR_ABORTED'))).toEqual([]);
 });
 
+// Abajo de la tarjeta de la portada: en tarjetas angostas (tres por fila), «Ya lo tienes» y
+// «Próximamente» no se parten ni quedan tapados; el botón pasa a la línea de abajo. En las anchas sigue al lado.
+test('portada: en tarjetas angostas «Ya lo tienes» y «Próximamente» se leen completos y el botón baja de línea', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.addInitScript(() => localStorage.setItem('solara-referral-off', '1'));
+    await page.goto('/login.html');
+    await demoLogin(page);
+    await expect(page).toHaveURL(/campus/);
+    await page.waitForLoadState('networkidle');
+    const layout = () => page.$$eval('.home-course', (cards) => cards.map((card) => {
+        const text = card.querySelector('.home-course-price').getBoundingClientRect();
+        const button = card.querySelector('.home-course-bottom :is(a, button)').getBoundingClientRect();
+        const price = card.querySelector('.home-course-price');
+        return {
+            state: card.dataset.state,
+            text: price.textContent.trim(),
+            oneLine: text.height < 30,
+            cut: price.scrollWidth > price.clientWidth + 1,
+            overlap: !(button.left >= text.right || button.top >= text.bottom),
+            below: button.top >= text.bottom - 2
+        };
+    }));
+    await page.setViewportSize({ width: 900, height: 900 });
+    await page.goto('/');
+    await expect(page.locator('.home-course-continue')).toHaveCount(1);
+    const narrow = await layout();
+    const owned = narrow.find((card) => card.text === '✓ Ya lo tienes');
+    const soon = narrow.find((card) => card.state === 'soon');
+    for (const card of [owned, soon]) expect(card, card.text).toMatchObject({ oneLine: true, cut: false, overlap: false, below: true });
+    await page.waitForLoadState('networkidle');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const wide = await layout();
+    for (const card of wide) expect(card, card.text).toMatchObject({ oneLine: true, cut: false, overlap: false, below: false });
+    expect(errors).toEqual([]);
+});
+
 test('portada: «Aprende. Vive. Crece.» muestra fotos de lugares de Costa Rica que se alternan, con el lugar, la autoría y pausa', async ({ page }) => {
     const errors = trackErrors(page);
     await page.addInitScript(() => localStorage.setItem('solara-referral-off', '1'));
