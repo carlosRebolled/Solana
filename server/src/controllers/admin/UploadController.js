@@ -5,7 +5,7 @@ import { authorize } from '../../policies/StaffPolicy.js';
 import { Media } from '../../models/Media.js';
 import { MediaFolder } from '../../models/MediaFolder.js';
 import * as media from '../../services/MediaService.js';
-import { mediaLibrary } from '../../services/SiteMediaService.js';
+import { mediaLibrary, restoreSiteMedia } from '../../services/SiteMediaService.js';
 import { imageUploadRequest, logoUploadRequest, mediaKey, folderRequest, folderCreateRequest, folderDeleteRequest, videoKey, videoStartRequest, videoPartRequest, videoCompleteRequest, lessonFileRequest } from '../../requests/uploads.js';
 
 export async function uploadImage(request, env) {
@@ -81,9 +81,18 @@ export async function removeVideo(request, env, { id }) {
 
 export async function index(request, env) {
     const user = await authorize(env, request, 'catalog');
-    const { media: list, imported } = await mediaLibrary(env, new URL(request.url).origin, user);
+    const { media: list, imported, hidden } = await mediaLibrary(env, new URL(request.url).origin, user);
     if (imported) await audit(env, request, user, 'media.import', 'sitio', { imported });
-    return json({ media: list, folders: await MediaFolder.all(env.DB) });
+    return json({ media: list, hidden, folders: await MediaFolder.all(env.DB) });
+}
+
+// Una imagen o un logo del sitio vuelve a su versión original.
+export async function restoreMedia(request, env) {
+    const user = await authorize(env, request, 'catalog');
+    const key = mediaKey((await readJson(request)).key);
+    const restored = await restoreSiteMedia(env, new URL(request.url).origin, user, key);
+    await audit(env, request, user, 'media.restore', restored.key);
+    return json({ key: restored.key, url: restored.url });
 }
 
 // Solo imágenes y logos: los videos se quitan desde su clase.

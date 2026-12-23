@@ -3,26 +3,30 @@
 // con título, descripción, canónica, hreflang, Open Graph y datos estructurados; además sitemap.xml.
 // Uso: npm run seo:build   (vuelve a ejecutarlo después de cambiar site/js/data.js)
 //
-// Cada página se prerenderiza con Chromium a partir de la plantilla (curso.html, escuelas.html o
-// ruta.html), así el contenido queda escrito en el HTML aunque el buscador no ejecute JavaScript.
+// Cada página se prerenderiza con Chromium a partir de la plantilla curso.html, así el contenido queda
+// escrito en el HTML aunque el buscador no ejecute JavaScript.
 // Al abrirla, los mismos scripts vuelven a pintar la página, con el carrito, el progreso y el idioma.
 import { chromium } from '@playwright/test';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdir, readdir, rm, unlink, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
+import { schoolToday } from '../site/js/course-sale.js';
 
 const root = resolve('site');
 const data = await import(pathToFileURL(resolve('site/js/data.js')).href);
-const { courses, englishCourses, schools, paths, findCourse, coursesForSchool, pageFile, pageUrl, siteUrl } = data;
-const port = 8879;
-const origin = `http://127.0.0.1:${port}`;
+const { courses, englishCourses, schools, pageFile, pageUrl, siteUrl } = data;
 
 const escapeHtml = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const clip = (text, max = 158) => (text.length <= max ? text : `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…`);
 const pick = (pair, lang) => pair[lang === 'en' ? 1 : 0];
 const courseTitle = (course, lang) => (lang === 'en' ? englishCourses[course.id][0] : course.title);
 const courseDescription = (course, lang) => (lang === 'en' ? englishCourses[course.id][1] : course.description);
+// Nivel del curso para los datos estructurados. Son los niveles que acepta el panel (COURSE_LEVELS en Course.js).
+const LEVELS_EN = { Inicial: 'Beginner', Intermedio: 'Intermediate', Avanzado: 'Advanced' };
+export const courseLevel = (level, lang) => (lang === 'en' ? LEVELS_EN[level] ?? level : level);
 const courseTopics = (course, lang) => (lang === 'en' ? englishCourses[course.id][2] : course.lessons).map(([title]) => title);
 
 function coursePage(course) {
@@ -37,7 +41,7 @@ function coursePage(course) {
             provider: { '@type': 'Organization', name: 'Solara Field School', url: siteUrl },
             teaches: courseTopics(course, lang),
             ...(course.audience ? { audience: { '@type': 'Audience', audienceType: pick(course.audience, lang) } } : {}),
-            ...(course.level ? { educationalLevel: lang === 'en' ? (course.level === 'Inicial' ? 'Beginner' : 'Intermediate') : course.level } : {}),
+            ...(course.level ? { educationalLevel: courseLevel(course.level, lang) } : {}),
             ...(school ? { about: pick(school.title, lang) } : {})
         }, breadcrumbs(lang, [[lang === 'en' ? 'Courses' : 'Cursos', `${siteUrl}/catalogo`], ...(school ? [[pick(school.title, lang), `${siteUrl}/catalogo?escuela=${school.id}`]] : []), [title, pageUrl('course', course.id, lang)]])];
         return { template: `/curso.html?curso=${course.id}`, kind: 'course', id: course.id, dataset: { course: course.id }, title: `${title} | ${label} | Solara Field School`, description, image: course.image, jsonLd };
@@ -75,7 +79,7 @@ function headFor(page, lang) {
     ].map((line) => `    ${line}`).join('\n');
 }
 
-async function render(browser, page, lang) {
+async function render(browser, origin, page, lang) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: lang === 'en' ? 'en-US' : 'es-CR' });
     await context.addInitScript(() => localStorage.clear());
     const tab = await context.newPage();
@@ -98,9 +102,25 @@ async function render(browser, page, lang) {
         const language = document.getElementById('language');
         if (panel && language) { panel.replaceChildren(language); panel.hidden = true; }
         document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.removeAttribute('open'));
+        // Lo propio de la demostración: la página también se abre en el sitio real. ui.js pone el aviso y la
+        // nota del pie que tocan en cada entorno.
+        document.querySelector('.env-banner')?.remove();
+        document.querySelector('.d-footer-note')?.remove();
+        document.documentElement.style.removeProperty('--env-banner-h');
+        if (!document.documentElement.getAttribute('style')) document.documentElement.removeAttribute('style');
+        // El botón «Subir» lo crea back-to-top.js; si quedara escrito, saldría dos veces.
+        document.querySelector('.back-to-top')?.remove();
+        // La barra fija de compra empieza oculta, como en la plantilla: course.js la muestra al bajar.
+        const sticky = document.getElementById('sticky-buy');
+        sticky.removeAttribute('data-visible');
+        sticky.setAttribute('aria-hidden', 'true');
+        document.getElementById('sticky-action').tabIndex = -1;
+        // La cuenta de días del Early Bird cambia cada día: escrita en el HTML quedaría vieja.
+        document.querySelectorAll('.sale-countdown').forEach((node) => { node.parentElement.textContent = 'Early Bird'; });
         document.querySelector('meta[name="robots"]')?.remove();
         document.querySelector('meta[name="description"]')?.remove();
         document.querySelector('title')?.remove();
+        document.querySelector('meta[charset]')?.remove();
         document.querySelectorAll('link[rel="canonical"], link[rel="alternate"]').forEach((node) => node.remove());
         document.documentElement.lang = lang;
         document.documentElement.dataset.pageLang = lang;
@@ -112,42 +132,74 @@ async function render(browser, page, lang) {
     // enlaces «./catalogo.html», «./css/…» y «./js/…» (y los que arma JavaScript) sigan apuntando a la
     // raíz del sitio, también en GitHub Pages, que sirve el sitio dentro de /Solana/. Los enlaces «#…»
     // de la misma página los resuelve ui.js.
-    return html.replace('<head>', `<head>\n    <base href="../">\n${headFor(page, lang)}`).replace(new RegExp(origin, 'g'), '.');
+    // El juego de caracteres va primero, como pide el estándar (dentro de los primeros 1024 bytes).
+    return html.replace('<head>', () => `<head>\n    <meta charset="utf-8">\n    <base href="../">\n${headFor(page, lang)}`).replace(new RegExp(origin, 'g'), '.');
 }
 
-// Servidor local para la plantilla.
-const server = spawn(process.execPath, ['scripts/serve-site.mjs', String(port)], { stdio: 'ignore' });
-await new Promise((done) => setTimeout(done, 600));
-const browser = await chromium.launch();
-try {
-    // Borra las páginas generadas anteriores (los nombres pueden cambiar si cambia un título), también
-    // las de la versión vieja, que estaban sueltas en site/ (curso-*.html, course-*.html…).
-    for (const file of await readdir(root)) {
-        if (/^(curso|course|escuela|school|ruta|path)-[a-z0-9-]+\.html$/.test(file)) await unlink(resolve(root, file));
-    }
-    for (const folder of ['cursos', 'courses']) {
-        await rm(resolve(root, folder), { recursive: true, force: true });
-        await mkdir(resolve(root, folder));
-    }
-    const pages = courses.map(coursePage);
-    const written = [];
-    for (const build of pages) {
-        for (const lang of ['es', 'en']) {
-            const page = build(lang);
-            const file = pageFile(page.kind, page.id, lang);
-            await writeFile(resolve(root, file), await render(browser, page, lang));
-            written.push({ page, lang });
-        }
-    }
-    // sitemap.xml con las páginas principales y todas las generadas, con sus alternativas de idioma.
-    const main = ['', 'catalogo', 'organizaciones', 'blog', 'privacidad', 'condiciones'];
-    const today = new Date().toISOString().slice(0, 10);
-    const entry = (loc, alternates = []) => `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${today}</lastmod>\n${alternates.map(([lang, href]) => `    <xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`).join('\n')}${alternates.length ? '\n' : ''}  </url>`;
-    const generated = written.map(({ page, lang }) => entry(pageUrl(page.kind, page.id, lang), [['es', pageUrl(page.kind, page.id, 'es')], ['en', pageUrl(page.kind, page.id, 'en')]]));
-    const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${[...main.map((page) => entry(`${siteUrl}/${page}`)), ...generated].join('\n')}\n</urlset>\n`;
-    await writeFile(resolve(root, 'sitemap.xml'), sitemap);
-    console.log(`Generadas ${written.length} páginas y sitemap.xml (${main.length + written.length} direcciones).`);
-} finally {
-    await browser.close();
-    server.kill();
+// Páginas principales del sitemap, con los archivos que guardan su contenido.
+const MAIN = {
+    '': ['index.html', 'js/data.js'], catalogo: ['catalogo.html', 'js/data.js'], organizaciones: ['organizaciones.html'],
+    blog: ['blog.html', 'js/posts.js'], privacidad: ['privacidad.html', 'js/legal.js'], condiciones: ['condiciones.html', 'js/legal.js']
+};
+
+// Fecha del último cambio de una página (<lastmod> del sitemap): la del último commit que tocó sus archivos,
+// así una página que no cambió conserva su fecha. Si alguno tiene cambios sin guardar vale la de hoy, porque
+// este comando se corre antes de guardarlos.
+export function lastChange(files, folder = root) {
+    const git = (...args) => execFileSync('git', ['-C', folder, ...args, '--', ...files], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    try {
+        if (!git('status', '--porcelain')) return git('log', '-1', '--format=%cs') || schoolToday();
+    } catch { /* una copia sin git: vale la fecha de hoy */ }
+    return schoolToday();
 }
+
+// Un puerto libre cualquiera: con uno fijo, si ya hay otro servidor encendido (el de otra copia del proyecto),
+// las páginas saldrían de esa copia.
+async function freePort() {
+    const probe = createServer().listen(0, '127.0.0.1');
+    await once(probe, 'listening');
+    const { port } = probe.address();
+    probe.close();
+    await once(probe, 'close');
+    return port;
+}
+
+async function build() {
+    // Servidor local para la plantilla; avisa por la consola cuando ya está encendido.
+    const port = await freePort();
+    const server = spawn(process.execPath, ['scripts/serve-site.mjs', String(port)], { stdio: ['ignore', 'pipe', 'ignore'] });
+    await once(server.stdout, 'data');
+    const browser = await chromium.launch();
+    try {
+        const pages = [];
+        for (const make of courses.map(coursePage)) {
+            for (const lang of ['es', 'en']) {
+                const page = make(lang);
+                pages.push({ page, lang, file: pageFile(page.kind, page.id, lang), html: await render(browser, `http://127.0.0.1:${port}`, page, lang) });
+            }
+        }
+        // Con todas listas, borra las páginas generadas anteriores (los nombres pueden cambiar si cambia un
+        // título), también las de la versión vieja, que estaban sueltas en site/ (curso-*.html, course-*.html…).
+        for (const file of await readdir(root)) {
+            if (/^(curso|course|escuela|school|ruta|path)-[a-z0-9-]+\.html$/.test(file)) await unlink(resolve(root, file));
+        }
+        for (const folder of ['cursos', 'courses']) {
+            await rm(resolve(root, folder), { recursive: true, force: true });
+            await mkdir(resolve(root, folder));
+        }
+        for (const { file, html } of pages) await writeFile(resolve(root, file), html);
+        // sitemap.xml con las páginas principales y todas las generadas, con sus alternativas de idioma.
+        const entry = (loc, date, alternates = []) => `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${date}</lastmod>\n${alternates.map(([lang, href]) => `    <xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`).join('\n')}${alternates.length ? '\n' : ''}  </url>`;
+        const main = Object.entries(MAIN).map(([page, files]) => entry(`${siteUrl}/${page}`, lastChange(files)));
+        const generated = pages.map(({ page, lang, file }) => entry(pageUrl(page.kind, page.id, lang), lastChange([file]), [['es', pageUrl(page.kind, page.id, 'es')], ['en', pageUrl(page.kind, page.id, 'en')]]));
+        const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${[...main, ...generated].join('\n')}\n</urlset>\n`;
+        await writeFile(resolve(root, 'sitemap.xml'), sitemap);
+        console.log(`Generadas ${pages.length} páginas y sitemap.xml (${main.length + pages.length} direcciones).`);
+    } finally {
+        await browser.close();
+        server.kill();
+    }
+}
+
+// Solo al correrlo directo (las pruebas importan las funciones de arriba).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await build();

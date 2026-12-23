@@ -1,6 +1,6 @@
 // Archivos en R2: portadas, videos de clase (subida por partes) y su registro en la tabla media;
 // también los archivos de cada clase (tabla lesson_files).
-import { badRequest, conflict, notFound } from '../lib/http.js';
+import { badRequest, conflict, HttpError, notFound } from '../lib/http.js';
 import { Lesson } from '../models/Lesson.js';
 import { Media, describe } from '../models/Media.js';
 import { MediaFolder } from '../models/MediaFolder.js';
@@ -8,6 +8,7 @@ import { School } from '../models/School.js';
 import { LessonFile, MAX_FILES_PER_LESSON } from '../models/LessonFile.js';
 import { newId } from '../lib/crypto.js';
 import { PART_SIZE } from '../requests/uploads.js';
+import { SITE_MEDIA } from '../config/siteMedia.js';
 
 // Borra del bucket y del registro los archivos subidos. Los videos originales del sitio
 // («static:…») no están en R2 y no se tocan.
@@ -40,10 +41,20 @@ export async function storeLogo(env, user, { name, type, ext, bytes, filename, f
     return { key, name, url: `/media/${key}`, size: bytes.byteLength, folder };
 }
 
-// Las portadas y los logos en uso por un curso o una escuela no se borran.
+// Un logo también puede ser la portada de algo: el sitio lo entrega cuando no hay una imagen con ese mismo nombre.
+async function logoIsCover(env, name) {
+    const image = `${name}.jpg`;
+    if (SITE_MEDIA.some(([file]) => file === image) || await Media.find(env.DB, `images/${image}`)) return false;
+    return (await Media.imageUsage(env.DB, name)) > 0;
+}
+
+// Las imágenes y los logos en uso no se borran.
 export async function deleteMedia(env, key) {
-    if (await Media.imageUsage(env.DB, key.split('/').pop().replace(/\.[^.]+$/, ''))) throw conflict('Este archivo es la portada de un curso o una escuela. Cámbiala antes de borrarlo.');
-    if (key.startsWith('logos/') && await School.logoUsage(env.DB, key.slice(6))) throw conflict('El logo es el ícono de una escuela. Cámbiale el ícono antes de borrarlo.');
+    if (key.startsWith('images/') && await Media.imageUsage(env.DB, key.slice(7, -4))) throw conflict('Este archivo es la portada de un curso, una escuela o un artículo. Cámbiala antes de borrarlo.');
+    if (key.startsWith('logos/')) {
+        if (await School.logoUsage(env.DB, key.slice(6))) throw conflict('El logo es el ícono de una escuela. Cámbiale el ícono antes de borrarlo.');
+        if (await logoIsCover(env, key.slice(6).replace(/\.[^.]+$/, ''))) throw conflict('Este logo es la portada de un curso, una escuela o un artículo. Cámbiala antes de borrarlo.');
+    }
     if (!(await Media.find(env.DB, key))) throw notFound('Archivo no encontrado.');
     await deleteObjects(env, [key]);
 }
@@ -84,8 +95,14 @@ export async function startVideo(env, user, { lessonId, contentType, size }) {
     return { key, uploadId: upload.uploadId, partSize: PART_SIZE, size };
 }
 
+// R2 olvida una subida cancelada o abierta hace días (error 10024). Los demás fallos siguen como error del servidor.
+function uploadGone(error) {
+    if (/\(10024\)/.test(error?.message ?? '')) return new HttpError(409, 'upload_expired', 'La subida venció o se canceló. Vuelve a subir el video.');
+    return error;
+}
+
 export async function uploadVideoPart(env, { key, uploadId, part, body }) {
-    const uploaded = await env.FILES.resumeMultipartUpload(key, uploadId).uploadPart(part, body);
+    const uploaded = await env.FILES.resumeMultipartUpload(key, uploadId).uploadPart(part, body).catch((error) => { throw uploadGone(error); });
     return { partNumber: uploaded.partNumber, etag: uploaded.etag };
 }
 
@@ -93,7 +110,7 @@ export async function uploadVideoPart(env, { key, uploadId, part, body }) {
 export async function completeVideo(env, user, { key, lessonId, parts, uploadId, duration, filename }) {
     const lesson = await Lesson.find(env.DB, lessonId);
     if (!lesson || !key.startsWith(`videos/${lesson.course_id}/${lesson.id}-`)) throw badRequest('El video no corresponde a esta clase.');
-    const object = await env.FILES.resumeMultipartUpload(key, uploadId).complete(parts);
+    const object = await env.FILES.resumeMultipartUpload(key, uploadId).complete(parts).catch((error) => { throw uploadGone(error); });
     await env.DB.batch([
         Lesson.setVideoStatement(env.DB, lesson.id, key, duration),
         Media.saveVideoStatement(env.DB, { key, size: object.size, originalName: filename, userId: user.id })

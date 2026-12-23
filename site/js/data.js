@@ -4,6 +4,7 @@
 
 import { backend, account, loadBackend } from './backend.js';
 import { saleOf } from './course-sale.js';
+import { slugify } from './slug.js';
 
 export { backend, account };
 export const courses = [
@@ -168,7 +169,7 @@ export const promotion = {
 // Cuenta de DEMOSTRACIÓN para mostrar el panel de un cliente que ya compró cursos.
 // No es una persona real y los pagos no ocurrieron: se muestran con la etiqueta «Demostración».
 // El progreso de las lecciones sí es el real de este navegador (clave `solara-demo-progress`).
-// Las tablas de la versión real con servidor están en `cloudflare/schema.sql`.
+// Las tablas de la versión real con servidor están en `server/migrations/`.
 export const demoAccount = {
     id: 'demo',
     name: ['Cuenta de demostración', 'Demo account'],
@@ -214,7 +215,8 @@ export const salesPage = {
     introVideo: '',
     students: { value: 2000, demo: true },
     rating: { value: 4.8, reviews: 120, demo: true },
-    guarantee: { days: 14, demo: true }
+    // Los mismos 7 días de las condiciones de uso (legal.js); con servidor se cambia en el panel.
+    guarantee: { days: 7, demo: true }
 };
 
 // Datos de contacto que se muestran en el pie de todas las páginas (con servidor se cambian en el panel:
@@ -305,17 +307,25 @@ export const teachersForCourse = (id) => teachers.filter((teacher) => teacher.co
 // (cursos/<id>.html) y otra en inglés con las palabras clave del título (courses/<slug>.html).
 // Se generan con `npm run seo:build`; se sirven sin «.html» (por ejemplo /cursos/campo).
 export const siteUrl = 'https://solarafieldschool.com';
-const slugify = (text) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
-    .replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70).replace(/-[^-]*$/, (rest) => (rest.length > 1 ? rest : ''));
-const englishTitle = (id) => englishCourses[id]?.[0] ?? id;
+// Nombre del archivo en inglés de cada curso que tiene página estática. Se fija aquí, con los títulos de
+// este archivo y antes de leer la base de datos: así, si el título cambia en el panel, los enlaces siguen
+// llevando al archivo que existe.
+const staticPages = new Map(courses.map(({ id }) => [id, slugify(englishCourses[id][0])]));
 
 export function pageFile(kind, id, lang = 'es') {
-    if (kind === 'course') return lang === 'en' ? `courses/${slugify(englishTitle(id))}.html` : `cursos/${id}.html`;
+    if (kind === 'course') {
+        const slug = staticPages.get(id);
+        // Un curso creado en el panel todavía no tiene página estática: su ficha se abre en curso.html.
+        if (!slug) return `curso.html?curso=${encodeURIComponent(id)}`;
+        return lang === 'en' ? `courses/${slug}.html` : `cursos/${id}.html`;
+    }
     if (kind === 'school') return lang === 'en' ? `school-${slugify(findSchool(id).title[1])}.html` : `escuela-${id}.html`;
     return lang === 'en' ? `path-${slugify(findPath(id).title[1])}.html` : `ruta-${id}.html`;
 }
 export const pageHref = (kind, id, lang = 'es') => `./${pageFile(kind, id, lang)}`;
-export const pageUrl = (kind, id, lang = 'es') => `${siteUrl}/${pageFile(kind, id, lang).replace(/\.html$/, '')}`;
+export const pageUrl = (kind, id, lang = 'es') => `${siteUrl}/${pageFile(kind, id, lang).replace(/\.html(?=$|\?)/, '')}`;
+// Agrega la ruta de aprendizaje a la dirección de un curso: con «&» si la dirección ya trae parámetros.
+export const withPath = (href, pathId) => (pathId ? `${href}${href.includes('?') ? '&' : '?'}ruta=${encodeURIComponent(pathId)}` : href);
 
 // Con servidor: el catálogo, los ajustes y la cuenta salen de la base de datos (ver backend.js).
 // Los módulos que importan data.js esperan a que esto termine, así nunca ven los datos fijos.

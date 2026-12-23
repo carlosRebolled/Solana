@@ -13,7 +13,8 @@ export const LessonFile = {
     async forLessons(db, lessonIds) {
         const byLesson = new Map(lessonIds.map((id) => [id, []]));
         if (!lessonIds.length) return byLesson;
-        const { results } = await db.prepare(`SELECT id, lesson_id, name, content_type, size FROM lesson_files WHERE lesson_id IN (${lessonIds.map(() => '?').join(', ')}) ORDER BY created_at, id`).bind(...lessonIds).all();
+        // La lista va en un solo dato (JSON): D1 acepta como máximo 100 por consulta y el catálogo puede tener más clases.
+        const { results } = await db.prepare('SELECT id, lesson_id, name, content_type, size FROM lesson_files WHERE lesson_id IN (SELECT value FROM json_each(?)) ORDER BY created_at, id').bind(JSON.stringify(lessonIds)).all();
         for (const file of results) byLesson.get(file.lesson_id)?.push({ id: file.id, name: file.name, content_type: file.content_type, size: file.size });
         return byLesson;
     },

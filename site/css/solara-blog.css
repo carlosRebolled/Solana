@@ -4,6 +4,17 @@
 
 /* ── Tarjetas de artículo (en cualquier página) ── */
 html:root .editorial-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+/* En el blog la última fila queda siempre llena: con dos artículos, más anchos; con uno, a todo el ancho con la foto al lado. */
+@media (min-width: 1025px) {
+    html:root .d-blog .editorial-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    html:root .d-blog .editorial-grid > * { grid-column: span 2; }
+    html:root .d-blog .editorial-grid > :nth-last-child(2):nth-child(3n + 1), html:root .d-blog .editorial-grid > :last-child:nth-child(3n + 2) { grid-column: span 3; }
+    html:root .d-blog .editorial-grid > :is(:nth-last-child(2):nth-child(3n + 1), :last-child:nth-child(3n + 2)) .post-media img { aspect-ratio: 12 / 5; }
+    html:root .d-blog .editorial-grid > :is(:last-child:nth-child(3n + 1), .blog-error) { grid-column: 1 / -1; }
+    html:root .d-blog .editorial-grid > .editorial-card:last-child:nth-child(3n + 1) > a { flex-direction: row; }
+    html:root .d-blog .editorial-grid > .editorial-card:last-child:nth-child(3n + 1) .post-media { flex: 0 0 42%; border-bottom: 0; }
+    html:root .d-blog .editorial-grid > .editorial-card:last-child:nth-child(3n + 1) .post-media img { height: 100%; }
+}
 html:root .editorial-card { box-sizing: border-box; min-width: 0; margin: 0; overflow: hidden; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-card-alt); color: var(--d-text); box-shadow: none; transition: border-color .2s, transform .2s; }
 html:root .editorial-card:hover { border-color: var(--d-accent); transform: translateY(-2px); }
 html:root .editorial-card > a { display: flex; flex-direction: column; height: 100%; color: inherit; text-decoration: none; }
@@ -61,8 +72,15 @@ html:root .editorial-featured:hover .editorial-read { background: var(--d-accent
 /* ── Página del blog ── */
 html:root body.editorial-page { background: var(--d-bg); }
 .d-blog .blog-wrap { max-width: 1600px; }
-html:root .d-blog .blog-hero { padding: 64px 0; border-bottom: 1px solid var(--d-line); }
+html:root .d-blog .blog-hero { padding: clamp(40px, 3.8vw, 64px) 0; border-bottom: 1px solid var(--d-line); }
 .d-blog .blog-hero .blog-wrap { display: flex; flex-direction: column; gap: 24px; }
+/* En computadora, el buscador y los temas van a la derecha del título: el encabezado queda lleno y más bajo. */
+@media (min-width: 1025px) {
+    .d-blog .blog-hero .blog-wrap { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 16px clamp(40px, 4vw, 64px); }
+    .d-blog .blog-hero .blog-intro { grid-row: 1 / span 2; align-self: center; }
+    html:root .d-blog .blog-hero .blog-search { align-self: end; width: 100%; max-width: none; }
+    .d-blog .blog-hero .blog-topics { align-self: start; }
+}
 .d-blog .blog-intro { display: flex; flex-direction: column; gap: 12px; max-width: none; }
 html:root .d-blog .blog-eyebrow { margin: 0; color: var(--d-accent); font: 500 0.75rem/1.4 var(--d-font); letter-spacing: .14em; text-transform: uppercase; }
 html:root .d-blog .blog-hero h1 { max-width: none; margin: 0; color: var(--d-text); font: 400 3rem/1.2 var(--d-font-title); letter-spacing: -.02em; text-wrap: balance; }
@@ -73,7 +91,8 @@ html:root .d-blog .blog-search svg { flex: none; width: 18px; height: 18px; marg
 html:root .d-blog .blog-search input { flex: 1; min-width: 0; min-height: 36px; padding: 0 8px; border: 0; background: transparent; color: var(--d-text); font: 400 0.8125rem var(--d-font); }
 html:root .d-blog .blog-search input::placeholder { color: color-mix(in srgb, var(--d-muted) 75%, transparent); }
 html:root .d-blog .blog-search input:focus { outline: none; }
-.blog-search-btn { flex: none; min-height: 36px; padding: 0 16px; border: 0; border-radius: 0; background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.8125rem/1 var(--d-font); cursor: pointer; }
+/* Las esquinas siguen la curva del campo que lo contiene: su radio menos los 6 px de relleno. */
+.blog-search-btn { flex: none; min-height: 36px; padding: 0 16px; border: 0; border-radius: calc(var(--d-radius-btn) - 6px); background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.8125rem/1 var(--d-font); cursor: pointer; }
 .blog-search-btn:hover { background: var(--d-accent-hover); }
 html:root .d-blog .blog-topics { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px 0 0; overflow: visible; }
 html:root .d-blog .blog-topics button { min-height: 32px; padding: 0 16px; border: 1px solid var(--d-line-strong); border-radius: 0; background: color-mix(in srgb, var(--d-alt) 80%, transparent); color: var(--d-text); font: 500 0.75rem/1 var(--d-font); cursor: pointer; transition: border-color .15s; }
@@ -83,6 +102,11 @@ html:root .d-blog .blog-topics button[aria-pressed="true"] { border-color: var(-
 
 .d-blog .blog-featured-band { padding: 56px 0; border-bottom: 1px solid var(--d-line); background: var(--d-bg); }
 html:root .d-blog #blog-featured { margin: 0; }
+/* Mientras carga, el destacado ocupa lo mismo que después: foto a la izquierda y texto a la derecha. */
+@media (min-width: 901px) {
+    #blog-featured .sk-card { box-sizing: border-box; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: center; column-gap: 36px; height: 282px; }
+    #blog-featured .sk-media { grid-row: 1 / span 3; height: 252px; aspect-ratio: auto; }
+}
 .d-blog .blog-featured-band:has(#blog-featured:empty) { display: none; }
 
 .d-blog .blog-latest { padding: 64px 0; background: var(--d-alt); }
@@ -92,6 +116,9 @@ html:root .d-blog .blog-section-head h2 { margin: 0; color: var(--d-text); font:
 html:root .d-blog .blog-section-head p { margin: 4px 0 0; color: var(--d-muted); font: 400 0.8125rem/1.5 var(--d-font); }
 html:root .d-blog .blog-section-head .blog-count { margin: 0; color: var(--d-accent); font: 500 0.8125rem/1.5 var(--d-font); font-variant-numeric: tabular-nums; }
 html:root .d-blog .editorial-grid:empty { display: none; }
+/* Los artículos no se pudieron cargar (blog y portada): aviso y «Reintentar» a todo el ancho. */
+.blog-error { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.blog-error p { margin: 0; color: var(--d-text); font: 400 0.9375rem/1.6 var(--d-font); }
 
 /* Boletín (demostración: no guarda ni envía correos) */
 html:root .d-blog .blog-newsletter { box-sizing: border-box; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 24px; margin: 16px 0 0; padding: 36px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-bg); color: var(--d-text); }
@@ -103,7 +130,7 @@ html:root .d-blog .blog-newsletter-note { margin: 0; color: var(--d-muted); font
 html:root .d-blog .blog-newsletter-row { display: flex; gap: 12px; }
 html:root .d-blog .blog-newsletter-row input { box-sizing: border-box; flex: 1; min-width: 0; min-height: 50px; padding: 0 16px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-alt); color: var(--d-text); font: 400 0.8125rem var(--d-font); }
 html:root .d-blog .blog-newsletter-row input::placeholder { color: color-mix(in srgb, var(--d-muted) 75%, transparent); }
-html:root .d-blog .blog-newsletter-row input[aria-invalid="true"] { border-color: var(--d-accent); box-shadow: inset 0 0 0 1px var(--d-accent); }
+html:root .d-blog .blog-newsletter-row input[aria-invalid="true"] { border-color: var(--d-danger, var(--d-accent)); box-shadow: inset 0 0 0 1px var(--d-danger, var(--d-accent)); }
 .blog-newsletter-btn { flex: none; min-height: 50px; padding: 0 24px; border: 0; border-radius: var(--d-radius-btn); background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.8125rem/1 var(--d-font); cursor: pointer; }
 .blog-newsletter-btn:hover { background: var(--d-accent-hover); }
 html:root .d-blog .blog-newsletter-message { margin: 10px 0 0; color: var(--d-accent); font: 500 0.8125rem/1.5 var(--d-font); }
@@ -114,6 +141,9 @@ html:root .d-blog .blog-newsletter-message:empty { display: none; }
    Cabecera oscura; foto y texto sobre el fondo principal, con índice y curso relacionado a la derecha
    (fijos al bajar); «Sigue leyendo» sobre el fondo alterno. */
 .d-article .article-wrap { max-width: 1600px; }
+/* Mientras llega el artículo se guarda su lugar: así el pie no aparece arriba y salta al cargar. Sin
+   JavaScript no se reserva, para que se vea el aviso. */
+@media (scripting: enabled) { #blog-article:empty { min-height: 100vh; } }
 html:root .d-article .article-head { max-width: none; margin: 0; padding: 56px 0; border-bottom: 1px solid var(--d-line); background: var(--d-hero); }
 .d-article .article-head .article-wrap { display: flex; flex-direction: column; gap: 24px; }
 .d-article .article-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
@@ -141,7 +171,7 @@ html:root .d-article .article-byline > span:last-child::before { content: none; 
 
 .d-article .article-reading { padding: 56px 0 64px; border-bottom: 1px solid var(--d-line); background: var(--d-bg); }
 .d-article .article-reading .article-wrap { display: flex; flex-direction: column; gap: 48px; }
-html:root .d-article .article-cover { display: block; width: 100%; max-width: none; height: auto; max-height: none; margin: 0; aspect-ratio: 16 / 9; object-fit: cover; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card); box-shadow: 0 24px 60px -15px rgba(0, 0, 0, .45); }
+html:root .d-article .article-cover { display: block; width: 100%; max-width: none; height: auto; margin: 0; aspect-ratio: 16 / 9; max-height: min(64vh, 540px); object-fit: cover; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card); box-shadow: 0 24px 60px -15px rgba(0, 0, 0, .45); }
 .d-article .article-layout { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 48px; align-items: start; }
 html:root .d-article .article-body { max-width: none; margin: 0; color: var(--d-text); font: 400 1rem/1.75 var(--d-font); }
 html:root .d-article .article-body section { margin: 0 0 32px; scroll-margin-top: 96px; }
@@ -155,6 +185,12 @@ html:root .d-article .article-body .article-note { margin: 28px 0; padding: 24px
 html:root .d-article .article-figure { margin: 28px 0; }
 html:root .d-article .article-figure img { display: block; width: auto; max-width: 100%; height: auto; max-height: 34rem; margin: 0 auto; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); }
 html:root .d-article .article-figure figcaption { margin-top: 10px; color: var(--d-muted); font: 400 0.75rem/1.5 var(--d-font); }
+/* «Fuentes» al final del texto: letra más pequeña; las direcciones largas se parten para no salirse. */
+html:root .d-article .article-body .article-sources { margin: 40px 0 0; padding-top: 24px; border-top: 1px solid var(--d-line); }
+html:root .d-article .article-body .article-sources h2 { font-size: 1.375rem; }
+html:root .d-article .article-body .article-sources ul { margin: 0; font-size: 0.875rem; line-height: 1.6; }
+html:root .d-article .article-body .article-sources li { overflow-wrap: anywhere; }
+html:root .d-article .article-body .article-sources a { color: var(--d-accent); text-decoration: underline; text-underline-offset: 3px; }
 .d-article .article-side { position: sticky; top: 96px; display: flex; flex-direction: column; gap: 24px; }
 html:root .d-article .article-toc, html:root .d-article .article-course { margin: 0; padding: 24px; border: 1px solid var(--d-line); border-radius: var(--d-radius); background: var(--d-card); }
 html:root .d-article .article-toc-title { margin: 0 0 14px; color: var(--d-accent); font: 600 0.6875rem/1.4 var(--d-font); letter-spacing: .14em; text-transform: uppercase; }
@@ -233,10 +269,12 @@ html:root .d-article .article-more-card h3 { margin: 0; font: 600 1.125rem/1.35 
    con un ancho cómodo de lectura y los puntos «Por confirmar» resaltados mientras falten. */
 html:root .legal-page .article-titles, html:root .legal-page .legal-draft { max-width: 74ch; }
 html:root .d-article .article-body.legal-body { max-width: 74ch; }
+.legal-page .legal-side .article-toc { overflow-y: auto; max-height: calc(100vh - 7.5rem); }
+@media (max-width: 1024px) { .legal-page .legal-side { display: none; } }
 html:root .legal-body strong { color: var(--d-text); font-weight: 600; }
 html:root .legal-body a { color: var(--d-accent); text-decoration: underline; text-underline-offset: 3px; }
 html:root .legal-body a:hover { text-decoration-thickness: 2px; }
-html:root .legal-pending { padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--d-accent) 24%, transparent); color: var(--d-text); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+html:root .legal-pending { padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--d-accent) 20%, transparent); color: var(--d-text); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 html:root .legal-draft { margin: 0; padding: 12px 16px; border-left: 4px solid var(--d-accent); border-radius: 0 12px 12px 0; background: var(--d-card); color: var(--d-text); font: 500 0.875rem/1.5 var(--d-font); }
 
 /* Verificar un certificado (certificado.html). */
@@ -248,7 +286,7 @@ html:root .verify-row input { flex: 1; min-width: 0; min-height: 2.75rem; paddin
 html:root .verify-row input[aria-invalid="true"] { border-color: var(--d-danger, #b3261e); }
 html:root .verify-form .form-message:empty { display: none; }
 html:root .verify-result { padding: 1.5rem; border: 1px solid var(--d-line-strong); border-left-width: 6px; background: color-mix(in srgb, var(--d-bg) 70%, var(--d-alt)); outline: none; }
-html:root .verify-result.is-good { border-left-color: #2e7d32; }
+html:root .verify-result.is-good { border-left-color: var(--d-success); }
 html:root .verify-result.is-bad { border-left-color: var(--d-danger, #b3261e); }
 html:root .verify-result.is-demo { border-left-color: var(--d-accent); }
 html:root .verify-result h2 { margin: 0 0 0.5rem; font-size: 1.5rem; }

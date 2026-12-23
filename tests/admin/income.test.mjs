@@ -96,9 +96,39 @@ test('ingresos: resumen por mes, por curso y detalle; el reembolso resta en su m
     assert.deepEqual(incomeSheets({ orders: [] })[0].rows, [], 'sin pagos, hojas vacías con sus encabezados');
 });
 
+test('ingresos: lo que PayPal devolvió en parte se resta en el mes del pago, repartido entre los cursos', () => {
+    const two = [{ course_id: 'campo', title: 'Campo', price: 30 }, { course_id: 'sendero', title: 'Sendero', price: 10 }];
+    const [summary, courses, payments] = incomeSheets({ orders: [order({ subtotal: 40, total: 40, refunded: 10, items: two })], from: '2026-01-01', to: '2026-01-31' });
+    assert.deepEqual(summary.rows[0], ['2026-01', 'USD', 1, 40, 0, 10, 30]);
+    assert.deepEqual(courses.rows, [['Campo', 'campo', 'USD', 1, 0, 30, 7.5, 22.5], ['Sendero', 'sendero', 'USD', 1, 0, 10, 2.5, 7.5]]);
+    assert.deepEqual([payments.rows[0][2], ...payments.rows[0].slice(10, 13)], ['Pagado', 40, 10, 30]);
+    // Si después se devolvió todo, cuenta el reembolso completo y no la parte otra vez.
+    const [whole] = incomeSheets({ orders: [order({ refunded: 10, status: 'refunded', refunded_at: '2026-01-20T10:00:00.000Z' })] });
+    assert.deepEqual(whole.rows[0], ['2026-01', 'USD', 1, 39, 0, 39, 0]);
+});
+
+test('ingresos: la venta cuenta el día en que se pagó y el reembolso el día en que se devolvió, solo si caen en las fechas', () => {
+    const orders = [
+        order({ id: 'ANTES', status: 'refunded', paid_at: '2026-01-10T10:00:00.000Z', refunded_at: '2026-02-05T10:00:00.000Z' }),
+        order({ id: 'DESPUES', status: 'refunded', paid_at: '2026-02-10T10:00:00.000Z', refunded_at: '2026-03-01T10:00:00.000Z' }),
+        order({ id: 'CREDITOS', paid_at: '2026-02-28T23:59:59.000Z', discount: 10, credits_used: 700, credits_value: 7, coupon_code: 'TRES', total: 29 })
+    ];
+    const [summary, courses, payments] = incomeSheets({ orders, from: '2026-02-01', to: '2026-02-28' });
+    assert.deepEqual(summary.rows[0], ['2026-02', 'USD', 2, 68, 10, 39, 29]);
+    assert.equal(summary.rows.length, 2, 'un solo mes y su total');
+    assert.deepEqual(courses.rows, [['Fundamentos del trabajo de campo', 'campo', 'USD', 2, 1, 68, 39, 29]]);
+    const included = (index) => payments.rows[index].at(-1);
+    assert.match(included(0), /Solo el reembolso/);
+    assert.match(included(1), /Solo la venta/);
+    assert.equal(included(2), 'Sí');
+    assert.equal(payments.rows[2][payments.columns.findIndex((column) => column.title === 'Del descuento, con créditos')], 7);
+    assert.match(summary.note, /UTC/);
+    assert.match(incomeForm(), /hora UTC/);
+});
+
 test('ingresos: nombre del archivo, formulario y botón en Pedidos', () => {
-    assert.equal(incomeFileName({ from: null, to: null }, '2026-03-01'), 'solara-ingresos-2026-03-01.xlsx');
-    assert.equal(incomeFileName({ from: '2026-01-01', to: null }, '2026-03-01'), 'solara-ingresos-2026-01-01_a_2026-03-01.xlsx');
+    assert.equal(incomeFileName({ from: null, to: null }, new Date('2026-03-02T03:00:00Z')), 'solara-ingresos-2026-03-01.xlsx');
+    assert.equal(incomeFileName({ from: '2026-01-01', to: null }, new Date('2026-03-01T15:00:00Z')), 'solara-ingresos-2026-01-01_a_2026-03-01.xlsx');
     assert.match(incomeForm(), /name="from" type="date"/);
     assert.match(incomeForm(), /name="to" type="date"/);
     assert.equal(incomeToast([]), 'Excel descargado. No hay pagos en esas fechas.');

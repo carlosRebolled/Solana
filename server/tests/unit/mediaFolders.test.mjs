@@ -9,6 +9,10 @@ import { Media, describe } from '../../src/models/Media.js';
 import { serveMedia } from '../../src/controllers/MediaController.js';
 import { schoolRequest } from '../../src/requests/catalog.js';
 import { publicCatalog } from '../../src/services/CatalogService.js';
+import { SITE_MEDIA } from '../../src/config/siteMedia.js';
+import { importSiteMedia, restoreSiteMedia } from '../../src/services/SiteMediaService.js';
+import { SITE_PHOTOS, copyWidths } from '../../../site/js/photos.js';
+import { readFileSync } from 'node:fs';
 
 const png = () => Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')).buffer;
 const upload = (path, bytes, type = 'image/png') => fakeRequest(`https://solara.test${path}`, { method: 'POST', body: bytes, headers: { 'Content-Type': type, 'Content-Length': String(bytes.byteLength) } });
@@ -133,6 +137,37 @@ test('logos: se entregan desde /media/logos/ y nada más fuera de esa carpeta', 
     assert.equal((await get('/media/logos/solara.svg')).status, 404);
 });
 
+test('copias livianas: si la foto se cambia en el panel, también se entrega la nueva en su lugar', async () => {
+    const db = await env();
+    db.ASSETS = { fetch: async (request) => { const { pathname } = new URL(request.url); return pathname.includes('nada') ? new Response('', { status: 404 }) : new Response(`sitio ${pathname}`, { headers: { 'Content-Type': 'image/jpeg' } }); } };
+    const get = async (path) => { const response = await serveMedia(fakeRequest(`https://solara.test${path}`), db, new URL(`https://solara.test${path}`)); return [response.status, new TextDecoder().decode(await response.arrayBuffer())]; };
+    const copy = [200, 'sitio /media/480/field.jpg'];
+    assert.deepEqual(await get('/media/480/field.jpg'), copy);
+    // Al abrir «Imágenes» las fotos del sitio pasan a R2, pero siguen siendo las mismas.
+    await importSiteMedia(db, 'https://solara.test', user);
+    assert.deepEqual(await get('/media/480/field.jpg'), copy);
+    await storeImage(db, user, { name: 'field', type: 'image/png', bytes: new TextEncoder().encode('foto nueva').buffer, filename: 'nueva.png' });
+    for (const path of ['/media/480/field.jpg', '/media/1280/field.jpg', '/media/field.jpg']) assert.deepEqual(await get(path), [200, 'foto nueva'], path);
+    assert.deepEqual(await get('/media/480/trail.jpg'), [200, 'sitio /media/480/trail.jpg'], 'las demás siguen igual');
+    await restoreSiteMedia(db, 'https://solara.test', user, 'images/field.jpg');
+    assert.deepEqual(await get('/media/480/field.jpg'), copy, 'al volver a la original, vuelven sus copias');
+    for (const path of ['/media/480/nada.jpg', '/media/500/field.jpg', '/media/480/..%2ffield.jpg', '/media/480/campo-1.mp4']) assert.equal((await get(path))[0], 404, path);
+});
+
+test('copias livianas: existen, tienen el ancho que dicen, pesan menos y su foto se puede cambiar en el panel', () => {
+    // Ancho de un JPEG: va en el bloque SOF (FF C0–CF, menos C4, C8 y CC).
+    const width = (bytes) => { let at = 2; while (at < bytes.length) { const mark = bytes[at + 1]; if (mark >= 0xc0 && mark <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(mark)) return bytes.readUInt16BE(at + 7); at += 2 + bytes.readUInt16BE(at + 2); } return 0; };
+    const file = (path) => readFileSync(new URL(`../../../site/media/${path}.jpg`, import.meta.url));
+    for (const [name, original] of Object.entries(SITE_PHOTOS)) {
+        assert.equal(width(file(name)), original, name);
+        assert.ok(SITE_MEDIA.some(([, key]) => key === `images/${name}.jpg`), `${name} está en «Imágenes»`);
+        for (const copy of copyWidths(name)) {
+            assert.equal(width(file(`${copy}/${name}`)), copy, `${copy}/${name}`);
+            assert.ok(file(`${copy}/${name}`).length < file(name).length * 0.7, `${copy}/${name} pesa menos`);
+        }
+    }
+});
+
 test('escuelas: el ícono puede ser un logo subido; no se borra mientras lo usan y sigue al logo si cambia de formato', async () => {
     const db = await env();
     const base = { title_es: 'Campo', topic: 'campo' };
@@ -150,7 +185,7 @@ test('escuelas: el ícono puede ser un logo subido; no se borra mientras lo usan
 });
 
 test('sitio: sus imágenes y logos se traen al panel una sola vez, y las escuelas pasan a usar su logo', async () => {
-    const { importSiteMedia, siteMediaMissing, SITE_MEDIA } = await import('../../src/services/SiteMediaService.js');
+    const { importSiteMedia, siteMediaMissing } = await import('../../src/services/SiteMediaService.js');
     const db = await env();
     await db.DB.prepare("UPDATE schools SET shape = 'tent' WHERE id = 'campo'").run();
     const asked = [];
@@ -171,7 +206,7 @@ test('sitio: sus imágenes y logos se traen al panel una sola vez, y las escuela
 });
 
 test('lista del panel: trae sola los archivos del sitio y muestra los videos originales de las clases', async () => {
-    const { mediaLibrary, SITE_MEDIA } = await import('../../src/services/SiteMediaService.js');
+    const { mediaLibrary } = await import('../../src/services/SiteMediaService.js');
     const db = await env();
     await db.DB.prepare("UPDATE lessons SET video_key = 'static:campo-1.mp4' WHERE id = 'l1'").run();
     db.ASSETS = { fetch: async (request) => (request.headers.get('Range') ? new Response('x', { status: 206, headers: { 'Content-Range': 'bytes 0-0/1234' } }) : new Response(png(), { headers: { 'Content-Type': 'image/png' } })) };

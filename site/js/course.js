@@ -1,11 +1,13 @@
 // 25–29 · Ficha de curso. app.js gestiona el reproductor, el progreso y el carrito;
 // este módulo añade el hero, el temario por clases, la vista previa, el equipo y las opiniones.
 import { courses, findCourse, findPath, pathsForCourse, schools, waves, isForSale, saleState } from './data.js';
-import { $, t, tr, esc, params, courseText, lessonVideo, videoDuration, formatDuration, icons, onLanguage, setTitle, readProgress, link, price, levelText, courseCardUI, getSession, loginToEnrollNotice } from './ui.js';
+import { $, t, tr, esc, params, courseText, lessonVideo, videoDuration, formatDuration, icons, onLanguage, setTitle, readProgress, reducedMotion, link, price, levelText, courseCardUI, getSession, loginToEnrollNotice, notifiedCourses } from './ui.js';
 import { isLessonUnlocked, hasAccess, continueCourse } from './entitlements.js';
 import { launchText } from './course-sale.js';
 import { openNotify } from './notify.js';
-import { backend, api } from './backend.js';
+import { backend, account, api } from './backend.js';
+import { catalogFailed, paymentsSoon } from './site-status.js';
+import { posterUrl } from './photos.js';
 
 const course = findCourse(document.body.dataset.course ?? params.get('curso'));
 // Estado de venta (Próximamente, Early Bird o Disponible) y fecha de lanzamiento en el idioma actual.
@@ -20,13 +22,25 @@ const marks = {
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8.5v7l5.5-3.5Z" fill="currentColor"/></svg>'
 };
 
-// Tarjeta «Tu progreso» del hero: anillo, siguiente clase y enlace a la hoja de progreso de Mi cuenta.
+// Tarjeta «Tu progreso» del hero: anillo, siguiente clase y enlace a la hoja de progreso de Mi cuenta. Es de
+// quien ya tiene el curso; a quien todavía no, se le ofrece la primera clase si es de muestra.
 function renderProgressCard() {
     const card = $('course-progress-card');
-    card.hidden = !course.sample;
-    if (!course.sample) return;
-    const progress = readProgress();
+    card.hidden = !course.sample || !isLessonUnlocked(course, 0);
+    if (card.hidden) return;
     const { lessons } = courseText(course);
+    if (!hasAccess(course.id)) {
+        card.dataset.status = 'sample';
+        card.innerHTML = `<span class="cd-ring" aria-hidden="true">${marks.play}</span>
+        <div class="cpc-body">
+            <p class="cpc-label">${tr('Clase de muestra', 'Sample lesson')}</p>
+            <strong>${esc(lessons[0][0])}</strong>
+            <small>${tr('Puedes verla ahora, antes de decidir.', 'You can watch it now, before you decide.')}</small>
+        </div>
+        <div class="cpc-actions"><button class="d-btn is-primary is-small" type="button" data-sample>${tr('Ver clase de muestra', 'Watch sample lesson')}</button></div>`;
+        return;
+    }
+    const progress = readProgress();
     const done = lessons.filter((_, index) => progress.has(`${course.id}:${index}`)).length;
     const percent = Math.round((done / lessons.length) * 100);
     const next = lessons.findIndex((_, index) => !progress.has(`${course.id}:${index}`));
@@ -45,7 +59,7 @@ function renderProgressCard() {
             <a class="d-btn is-primary is-small" href="./campus.html#curso/${course.id}/${target + 1}">${next === -1 ? tr('Repasar', 'Review') : done ? tr(`Continuar clase ${target + 1}`, `Continue lesson ${target + 1}`) : tr(`Empezar clase ${target + 1}`, `Start lesson ${target + 1}`)}</a>
         </div>
         <span class="cpl-bar cd-progress-bar" aria-hidden="true"><span style="width:${percent}%"></span></span>
-        <p class="cpc-note">${tr('Se guarda en este navegador.', 'Saved in this browser.')} <a href="./campus.html#progreso">${tr('Hoja de progreso', 'Progress sheet')}</a></p>`;
+        <p class="cpc-note">${backend ? tr('Se guarda en tu cuenta.', 'Saved in your account.') : tr('Se guarda en este navegador.', 'Saved in this browser.')} <a href="./campus.html#progreso">${tr('Hoja de progreso', 'Progress sheet')}</a></p>`;
 }
 
 function renderHero() {
@@ -54,7 +68,8 @@ function renderHero() {
     const school = schools.find((entry) => entry.topic === course.topic);
     const path = findPath(params.get('ruta')) ?? pathsForCourse(course.id)[0];
     const { title } = courseText(course);
-    setTitle(title);
+    // El mismo título que tiene escrito la página del curso para los buscadores (scripts/build-seo.mjs).
+    setTitle(`${title} | ${tr('Curso en línea', 'Online course')}`);
     $('course-breadcrumbs').innerHTML = `<li><a href="./catalogo.html">${tr('Cursos', 'Courses')}</a></li>
         ${school ? `<li><a href="${`./catalogo.html?escuela=${school.id}`}">${esc(t(school.title))}</a></li>` : ''}
         ${path ? `<li><a href="${`./catalogo.html?ruta=${path.id}`}">${esc(t(path.title))}</a></li>` : ''}`;
@@ -96,7 +111,7 @@ function setupPreview() {
         const video = document.createElement('video');
         video.controls = true;
         video.playsInline = true;
-        video.poster = `./media/${course.image}.jpg`;
+        video.poster = posterUrl(course.image);
         video.setAttribute('aria-label', tr('Vista previa de la primera clase', 'Preview of the first lesson'));
         video.addEventListener('canplay', () => { preview.dataset.state = 'ready'; video.play().catch(() => {}); }, { once: true });
         video.addEventListener('error', () => {
@@ -110,6 +125,15 @@ function setupPreview() {
         $('course-cover').hidden = true;
         $('preview-caption').hidden = true;
         preview.prepend(video);
+    });
+    // «Ver clase de muestra» la reproduce en esta misma vista previa: el aula pide iniciar sesión.
+    $('course-progress-card').addEventListener('click', (event) => {
+        if (!event.target.closest('[data-sample]')) return;
+        const playing = preview.querySelector('video');
+        if (playing) playing.play().catch(() => {});
+        else $('preview-play').click();
+        preview.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+        preview.querySelector('video')?.focus({ preventScroll: true });
     });
 }
 
@@ -125,9 +149,12 @@ const forSale = () => isForSale(course);
 function offer() {
     const regular = course.regularPrice ? ` <s class="buy-regular" aria-label="${tr('Precio regular', 'Regular price')} ${price(course.regularPrice)}">${price(course.regularPrice)}</s>` : '';
     if (state() === 'soon') {
+        const asked = notifiedCourses().has(course.id);
         return {
             price: tr('Próximamente', 'Coming soon'), note: esc(`${tr('Estamos preparando este curso. Déjanos tus datos y te avisamos cuando abra.', 'We are preparing this course. Leave your details and we will let you know when it opens.')} ${course.launchDate ? tr(`Fecha estimada: ${launch()}.`, `Estimated date: ${launch()}.`) : ''}`.trim()),
-            button: tr('Avísame cuando esté disponible', 'Notify me when available'), sticky: tr('Próximamente', 'Coming soon'), stickyButton: tr('Avísame', 'Notify me')
+            // Si ya pidió el aviso, el botón lo dice; sigue activo para cambiar los datos.
+            button: asked ? tr('Te avisaremos cuando abra', 'We’ll let you know when it opens') : tr('Avísame cuando esté disponible', 'Notify me when available'),
+            sticky: tr('Próximamente', 'Coming soon'), stickyButton: asked ? tr('Te avisaremos', 'We’ll notify you') : tr('Avísame', 'Notify me')
         };
     }
     if (state() === 'presale') {
@@ -160,9 +187,28 @@ function ownedOffer() {
     return { price: next.status, note: esc(note), button: next.label, sticky: next.status, stickyButton: next.short };
 }
 
+// Pagos por abrir (PayPal todavía sin conectar): se ve el precio, se dice que aún no se puede comprar y el botón
+// guarda el curso en el carrito. Con PayPal activo, y en la demostración, vuelve a ser «Matricularme».
+const notYet = () => forSale() && !owned() && paymentsSoon();
+function inCart() {
+    try { return JSON.parse(localStorage.getItem('solara-demo-cart')).includes(course.id); } catch { return false; }
+}
+function notYetOffer() {
+    const button = inCart() ? tr('Ver mi carrito', 'View my cart') : tr('Añadir al carrito', 'Add to cart');
+    return { ...offer(), button, stickyButton: button };
+}
+function renderPaySoon() {
+    if (!notYet()) { $('buy-soon')?.remove(); $('add-course').hidden = false; return; }
+    if (!$('buy-soon')) $('buy-now').insertAdjacentHTML('beforebegin', '<p class="pay-soon buy-soon" id="buy-soon"></p>');
+    $('buy-soon').innerHTML = `<strong>${tr('Los pagos se abren pronto.', 'Payments open soon.')}</strong> ${tr('Todavía no se puede comprar desde el sitio, pero puedes guardar el curso en tu carrito.', 'You can’t buy on the site yet, but you can save the course in your cart.')}`;
+    // El botón principal ya dice «Añadir al carrito»: el enlace de abajo vuelve cuando el curso está guardado.
+    $('add-course').hidden = !inCart();
+    document.querySelector('.buy-trust').textContent = tr('El pago será con PayPal · Progreso guardado en tu cuenta', 'Payment will be with PayPal · Progress saved in your account');
+}
+
 function renderBuyCard() {
     const { title } = courseText(course);
-    const current = owned() ? ownedOffer() : offer();
+    const current = owned() ? ownedOffer() : notYet() ? notYetOffer() : offer();
     $('buy-card').dataset.owned = String(owned());
     $('scholarship-toggle').hidden = owned();
     if (owned()) $('scholarship-form').hidden = true;
@@ -187,6 +233,15 @@ function renderBuyCard() {
     $('sticky-title').textContent = title;
     $('sticky-price').textContent = current.sticky;
     $('sticky-action').textContent = current.stickyButton;
+    renderPaySoon();
+}
+
+// Mensaje de la tarjeta de compra. `draw` devuelve su HTML: así se escribe otra vez si cambia el idioma.
+let drawMessage = null;
+function showMessage(draw, isError = false) {
+    drawMessage = draw;
+    $('buy-message').innerHTML = draw ? draw() : '';
+    $('buy-message').classList.toggle('is-error', isError);
 }
 
 // Beca por convenio: el colegio da un código; con él, la persona obtiene este curso gratis.
@@ -194,16 +249,15 @@ function setupScholarship() {
     const toggle = $('scholarship-toggle');
     const form = $('scholarship-form');
     const input = $('scholarship-code');
-    const message = $('buy-message');
     const open = () => { form.hidden = false; toggle.setAttribute('aria-expanded', 'true'); input.focus(); };
     toggle.addEventListener('click', () => {
         if (!form.hidden) { form.hidden = true; toggle.setAttribute('aria-expanded', 'false'); return; }
-        message.textContent = '';
+        showMessage(null);
         // Para usar la beca hay que entrar a la cuenta; después se vuelve aquí con el formulario abierto.
         if (!getSession()) {
-            message.innerHTML = `<span class="enroll-login"><strong>${esc(tr('Para usar tu beca, primero inicia sesión.', 'To use your scholarship, please sign in first.'))}</strong>
+            showMessage(() => `<span class="enroll-login"><strong>${esc(tr('Para usar tu beca, primero inicia sesión.', 'To use your scholarship, please sign in first.'))}</strong>
                 ${esc(backend ? tr('Si todavía no tienes cuenta, créala: es gratis.', 'If you don’t have an account yet, create one: it’s free.') : '')}
-                <span class="enroll-login-actions"><a class="d-btn is-primary is-small" href="${scholarshipLogin()}">${esc(tr('Iniciar sesión', 'Sign in'))}</a>${backend ? `<a class="d-btn is-ghost is-small" href="${scholarshipLogin()}#crear">${esc(tr('Crear cuenta', 'Create account'))}</a>` : ''}</span></span>`;
+                <span class="enroll-login-actions"><a class="d-btn is-primary is-small" href="${scholarshipLogin()}">${esc(tr('Iniciar sesión', 'Sign in'))}</a>${backend ? `<a class="d-btn is-ghost is-small" href="${scholarshipLogin()}#crear">${esc(tr('Crear cuenta', 'Create account'))}</a>` : ''}</span></span>`);
             return;
         }
         open();
@@ -212,29 +266,32 @@ function setupScholarship() {
         event.preventDefault();
         const code = input.value.trim();
         input.removeAttribute('aria-invalid');
-        message.classList.remove('is-error');
         if (code.length < 4) {
             input.setAttribute('aria-invalid', 'true');
-            message.textContent = tr('Escribe el código de beca que te dio tu colegio.', 'Enter the scholarship code your school gave you.');
-            message.classList.add('is-error');
+            showMessage(() => esc(tr('Escribe el código de beca que te dio tu colegio.', 'Enter the scholarship code your school gave you.')), true);
             return input.focus();
         }
         if (!backend) {
-            message.textContent = tr('En la demostración no se pueden usar becas. Con las cuentas reales, aquí escribes el código que te dio tu colegio y el curso queda en tu campus sin pagar.', 'Scholarships cannot be used in the demo. With real accounts, you enter the code your school gave you here and the course is added to your campus at no cost.');
+            showMessage(() => tr('En la demostración no se pueden usar becas. Con las cuentas reales, aquí escribes el código que te dio tu colegio y el curso queda en tu campus sin pagar.', 'Scholarships cannot be used in the demo. With real accounts, you enter the code your school gave you here and the course is added to your campus at no cost.'));
             return;
         }
         const button = form.querySelector('button');
         button.disabled = true;
-        message.textContent = tr('Un momento…', 'One moment…');
+        showMessage(() => tr('Un momento…', 'One moment…'));
         try {
             const result = await api('POST', '/api/me/scholarship', { code, course: course.id });
-            form.hidden = true;
-            toggle.hidden = true;
-            message.innerHTML = `<strong>${esc(tr(`¡Listo! Tu beca de ${result.institution} te da acceso a este curso.`, `Done! Your scholarship from ${result.institution} gives you access to this course.`))}</strong>
-                <a class="d-btn is-primary is-small" href="./campus.html#curso/${encodeURIComponent(course.id)}/1">${esc(tr('Empezar el curso', 'Start the course'))}</a>`;
+            // El curso ya es tuyo: la tarjeta deja de ofrecer la compra y app.js actualiza el carrito.
+            if (!hasAccess(course.id)) account.enrollments.push({ course: course.id, source: 'scholarship', order: null, grantedAt: new Date().toISOString() });
+            render();
+            dispatchEvent(new CustomEvent('solara:cart'));
+            // En Early Bird las clases todavía no abren: el botón lleva a «Mis cursos», no a la clase 1.
+            const next = () => continueCourse(course);
+            const opens = () => (state() === 'presale' ? tr(` Las clases se abren el ${launch()}.`, ` Lessons open on ${launch()}.`) : '');
+            showMessage(() => `<strong>${esc(tr(`¡Listo! Tu beca de ${result.institution} te da acceso a este curso.`, `Done! Your scholarship from ${result.institution} gives you access to this course.`) + opens())}</strong>
+                <a class="d-btn is-primary is-small" href="${esc(next().href)}">${esc(next().label)}</a>`);
+            $('buy-message').querySelector('a').focus({ preventScroll: true });
         } catch (error) {
-            message.textContent = error.message;
-            message.classList.add('is-error');
+            showMessage(() => esc(error.message), true);
             if (error.details?.field === 'code') { input.setAttribute('aria-invalid', 'true'); input.focus(); }
         } finally {
             button.disabled = false;
@@ -245,14 +302,19 @@ function setupScholarship() {
 const scholarshipLogin = () => `./login.html?volver=${encodeURIComponent(`./curso.html?curso=${course.id}#beca`)}`;
 
 function buyNow() {
-    const message = $('buy-message');
     if (owned()) {
         location.href = continueCourse(course).href;
         return;
     }
     if (!forSale()) {
-        message.textContent = '';
+        showMessage(null);
         openNotify(course, language());
+        return;
+    }
+    if (notYet()) {
+        showMessage(null);
+        $($('add-course').disabled ? 'open-cart' : 'add-course').click();
+        renderBuyCard();
         return;
     }
     try {
@@ -262,7 +324,8 @@ function buyNow() {
     } catch { /* sin almacenamiento: el carrito no se guarda */ }
     // Para matricularse hay que tener sesión: primero se avisa, con el curso ya en el carrito.
     if (!getSession()) {
-        message.innerHTML = loginToEnrollNotice();
+        showMessage(loginToEnrollNotice);
+        const message = $('buy-message');
         message.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
         message.querySelector('a').focus({ preventScroll: true });
         return;
@@ -271,9 +334,10 @@ function buyNow() {
 }
 
 function renderRelated() {
-    const same = courses.filter((entry) => !entry.archived && entry.id !== course.id && entry.topic === course.topic);
-    const others = courses.filter((entry) => !entry.archived && entry.id !== course.id && entry.topic !== course.topic && entry.sample);
-    $('related-courses').innerHTML = [...same, ...others].slice(0, 4).map((entry) => courseCardUI(entry)).join('');
+    // Primero los de la misma escuela; en cada grupo, los que todavía no se pueden comprar van al final.
+    const rank = (entry) => (entry.topic === course.topic ? 0 : 2) + (saleState(entry) === 'soon' ? 1 : 0);
+    const others = courses.filter((entry) => !entry.archived && entry.id !== course.id).sort((a, b) => rank(a) - rank(b));
+    $('related-courses').innerHTML = others.slice(0, 4).map((entry) => courseCardUI(entry)).join('');
 }
 
 // La barra fija aparece cuando la tarjeta de compra sale de la pantalla.
@@ -293,6 +357,7 @@ function setupStickyBuy() {
 function render() {
     renderHero();
     renderBuyCard();
+    if (drawMessage) $('buy-message').innerHTML = drawMessage();
     renderRelated();
     renderProgressCard();
 }
@@ -304,6 +369,24 @@ if (course) {
     setupScholarship();
     // El progreso cambia en el aula del campus (otra pestaña): la tarjeta se actualiza sola.
     addEventListener('storage', ({ key }) => { if (key === 'solara-demo-progress') renderProgressCard(); });
+    // Con servidor, lo hecho en otro dispositivo: el avance, o un curso que ahora ya es tuyo. La vista previa no se toca.
+    addEventListener('solara:state', renderProgressCard);
+    addEventListener('solara:account', () => { renderBuyCard(); renderProgressCard(); });
+    // Con los pagos por abrir, el botón de la tarjeta depende de lo que haya en el carrito.
+    addEventListener('solara:cart', renderBuyCard);
+    addEventListener('solara:notified', renderBuyCard);
+    addEventListener('storage', ({ key }) => { if (key === 'solara-demo-cart') renderBuyCard(); });
 } else {
-    setTitle(tr('Curso no encontrado', 'Course not found'));
+    onLanguage(() => setTitle(tr('Curso no encontrado', 'Course not found')));
+}
+
+// Si lo que falló fue la carga del catálogo, no se sabe si el curso existe: se dice eso.
+if (!course && catalogFailed()) {
+    onLanguage(() => {
+        const title = tr('No pudimos cargar el curso', 'We couldn’t load the course');
+        const missing = $('course-missing');
+        setTitle(title);
+        missing.querySelector('h1').textContent = title;
+        missing.querySelector('p').textContent = tr('Vuelve a intentarlo en un momento o elige otro curso del catálogo.', 'Try again in a moment, or choose another course from the catalog.');
+    });
 }

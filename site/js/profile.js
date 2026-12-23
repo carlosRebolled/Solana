@@ -1,5 +1,6 @@
-// Perfil editable de la cuenta. DEMOSTRACIÓN: se guarda solo en este navegador (localStorage) y no se
-// envía a ningún servidor. Nunca guarda contraseñas ni datos de pago. Lo usan el campus y Mi cuenta.
+// Perfil del campus (cómo se ve la persona: nombre del saludo, foto, intereses…). Se guarda en este
+// navegador (localStorage) y, con servidor, también en su cuenta (backend.js). DEMOSTRACIÓN: solo en este
+// navegador. Nunca guarda contraseñas ni datos de pago.
 import { demoAccount, goals } from './data.js';
 import { esc } from './ui.js';
 
@@ -53,8 +54,9 @@ export function saveProfile(profile) {
     } catch { return false; }
 }
 
+// Vacío en vez de quitar la clave, para que el borrado también llegue a los demás dispositivos de la cuenta.
 export function resetProfile() {
-    localStorage.removeItem(profileKey);
+    localStorage.setItem(profileKey, '{}');
     dispatchEvent(new CustomEvent('solara:profile'));
 }
 

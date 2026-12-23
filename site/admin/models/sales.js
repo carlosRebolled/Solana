@@ -1,8 +1,8 @@
 // Modelo de ventas: pedidos, reembolsos y cupones.
-import { request, id, query } from './api.js';
+import { request, id, query, paged } from './api.js';
 
 export const Orders = {
-    search: ({ q, status, page }) => request('GET', `/api/admin/orders${query({ q, status, page })}`),
+    search: ({ q, status, page }) => paged((number) => request('GET', `/api/admin/orders${query({ q, status, page: number })}`), page),
     find: (orderId) => request('GET', `/api/admin/orders/${id(orderId)}`),
     refund: (orderId, data) => request('POST', `/api/admin/orders/${id(orderId)}/refund`, data)
 };

@@ -82,6 +82,7 @@ export const api = new Router()
     .post('/api/admin/uploads/video/abort', UploadController.abortVideo)
     .get('/api/admin/media', UploadController.index)
     .delete('/api/admin/media', UploadController.destroy)
+    .post('/api/admin/media/restore', UploadController.restoreMedia)
     .put('/api/admin/media/folder', UploadController.moveMedia)
     .post('/api/admin/media/folders', UploadController.createFolder)
     .delete('/api/admin/media/folders', UploadController.deleteFolder)
@@ -121,6 +122,7 @@ export const api = new Router()
 
     // Panel: interesados («Avísame»)
     .get('/api/admin/leads', LeadController.index)
+    .put('/api/admin/leads/:id', LeadController.update)
     .delete('/api/admin/leads/:id', LeadController.destroy)
 
     // Panel: personas

@@ -9,24 +9,36 @@
 // obligatorios (políticas 1.0), «Completa tus datos» (#completar) los pide antes de seguir.
 // El QR de Instagram y (en la demostración) «Regístrate» todavía no existen: «Próximamente».
 import { pendingReferral, clearReferral } from './rewards.js';
-import { $, tr, esc, onLanguage, setTitle, getSession, startDemoSession } from './ui.js';
+import { $, tr, esc, onLanguage, setTitle, getSession, startDemoSession, endSession } from './ui.js';
 import { passwordMeter, matchNote, updateMeter } from './password-meter.js';
 import { backend, contactInfo, accountFeatures } from './data.js';
-import { api, account, logout } from './backend.js';
-import { countries, educationLevels, phoneCodes, flag, splitPhone, joinPhone } from './account-fields.js';
+import { api, account } from './backend.js';
+import { countries, educationLevels, phoneCodes, phoneOptions, phoneDigits, phoneProblem, splitPhone, joinPhone } from './account-fields.js';
+import { formMessage, clearCorrected } from './field-error.js';
 import './login-stamp.js';
 
 const params = new URLSearchParams(location.search);
-// Solo se vuelve a páginas de este mismo sitio (nunca a otra dirección).
+// Solo se vuelve a páginas de este mismo sitio (nunca a otra dirección). La misma regla está en safeReturn del
+// servidor (server/src/requests/people.js), que la usa el inicio rápido.
 const back = (() => {
     const value = params.get('volver') ?? '';
-    return /^\.\/[a-z0-9-]+\.html([?#][\w\-=&%.#]*)?$/i.test(value) ? value : './campus.html';
+    return /^\.\/[a-z0-9-]+\.html([?#][\w\-=&%.#/+]*)?$/i.test(value) ? value : './campus.html';
 })();
 
-// Con sesión se vuelve a la página de antes, salvo para elegir contraseña o completar los datos.
-if (getSession() && !params.has('restablecer') && location.hash !== '#completar') location.replace(back);
-
 const demo = !backend;
+// Algo que la persona debe saber antes de seguir. Si hay un formulario por llenar, se lee encima; si no, va solo
+// con el botón «Continuar» (modo «ready»).
+const explanations = {
+    // El inicio rápido vuelve con ?aviso=clave cuando anuló la contraseña de una cuenta con el correo sin confirmar.
+    password: () => tr('Esta cuenta tenía una contraseña, pero su correo nunca se había confirmado. Para protegerla, esa contraseña dejó de servir. Sigue entrando con el mismo botón que acabas de usar. Si además quieres una contraseña, crea una nueva con «¿Olvidaste tu contraseña?».', 'This account had a password, but its email had never been confirmed. To protect it, that password no longer works. Keep signing in with the same button you just used. If you also want a password, create a new one with “Forgot your password?”.'),
+    changed: () => tr('Tu contraseña nueva ya sirve y entraste a tu cuenta. En tus otros dispositivos hay que volver a iniciar sesión.', 'Your new password works and you are signed in. You will need to sign in again on your other devices.'),
+    referral: () => tr('Tu cuenta está lista, pero el código de invitación no es válido: los créditos de esa invitación no se aplicarán.', 'Your account is ready, but the invitation code is not valid: the credits from that invitation will not apply.')
+};
+let explanation = demo ? null : { clave: 'password', invitacion: 'referral' }[params.get('aviso')] ?? null;
+
+// Con sesión se vuelve a la página de antes, salvo para elegir contraseña, completar los datos o leer el aviso.
+if (getSession() && !params.has('restablecer') && location.hash !== '#completar' && !explanation) location.replace(back);
+
 const card = document.querySelector('.auth-card');
 const heading = $('auth-title');
 const lead = card.querySelector('.auth-lead');
@@ -38,6 +50,7 @@ for (const node of [heading, lead, backButton]) node.removeAttribute('data-en');
 let form = $('login-form');
 let mode = location.hash === '#completar' && !demo && account.user ? 'complete'
     : params.has('restablecer') ? 'reset'
+    : explanation && account.user ? 'ready'
     : location.hash === '#recuperar' && (demo || accountFeatures.passwordRecovery) ? 'forgot'
     : location.hash === '#crear' ? 'signup'
     : 'login';
@@ -57,9 +70,11 @@ const nameFields = () => `<div class="auth-pair">${field('signup-first', tr('Nom
     ${field('signup-last', tr('Apellidos', 'Last name'), 'type="text" autocomplete="family-name" required minlength="2" maxlength="80"')}</div>`;
 // Teléfono: país con bandera y código (+506, +52…) y aparte el número.
 const phoneField = () => `<div class="auth-field"><label for="signup-phone">${tr('Teléfono o WhatsApp', 'Phone or WhatsApp')}</label>
-    <span class="auth-phone"><select class="auth-input" id="signup-phone-code" aria-label="${tr('País del teléfono', 'Phone country')}">${phoneCodes.map(([iso, dial, es, en]) => `<option value="${iso}"${iso === 'US' ? ' selected' : ''}>${flag(iso)} +${dial} · ${tr(es, en)}</option>`).join('')}</select>
-    <input class="auth-input" id="signup-phone" type="tel" autocomplete="tel-national" inputmode="tel" maxlength="20" placeholder="${tr('Número', 'Number')}"></span></div>`;
+    <span class="auth-phone"><select class="auth-input" id="signup-phone-code" aria-label="${tr('País del teléfono', 'Phone country')}">${phoneOptions('US', tr)}</select>
+    <input class="auth-input" id="signup-phone" type="tel" autocomplete="tel-national" inputmode="tel" maxlength="20"></span></div>`;
 const phoneValue = () => joinPhone($('signup-phone-code').value, $('signup-phone').value);
+// El campo dice cuántos dígitos lleva el número en el país elegido.
+const showPhoneDigits = () => { if ($('signup-phone')) $('signup-phone').placeholder = tr(...phoneDigits($('signup-phone-code').value)); };
 const countryField = () => selectField('signup-country', tr('País de residencia', 'Country of residence'), countries, { required: true, placeholder: tr('Elige tu país', 'Choose your country'), selected: 'US' });
 const optionalFields = () => `<fieldset class="auth-optional"><legend>${tr('Opcional: nos ayuda a conocerte y mejorar los cursos', 'Optional: helps us know you and improve the courses')}</legend>
     ${phoneField()}
@@ -130,7 +145,7 @@ function quickError(reason) {
 }
 
 function render() {
-    const titles = { login: tr('Iniciar sesión', 'Sign in'), signup: tr('Crear una cuenta', 'Create an account'), reset: tr('Nueva contraseña', 'New password'), forgot: tr('Recuperar contraseña', 'Recover your password'), complete: tr('Completa tus datos', 'Complete your details') };
+    const titles = { login: tr('Iniciar sesión', 'Sign in'), signup: tr('Crear una cuenta', 'Create an account'), reset: tr('Nueva contraseña', 'New password'), forgot: tr('Recuperar contraseña', 'Recover your password'), complete: tr('Completa tus datos', 'Complete your details'), ready: { referral: tr('Cuenta creada', 'Account created'), changed: tr('Contraseña cambiada', 'Password changed') }[explanation] ?? tr('Ya entraste a tu cuenta', 'You are signed in') };
     heading.textContent = titles[mode];
     setTitle(titles[mode]);
     lead.textContent = {
@@ -138,9 +153,10 @@ function render() {
         signup: tr('Con tu cuenta, tus cursos, tu progreso y tus recibos quedan guardados y los ves desde cualquier dispositivo.', 'With an account, your courses, progress and receipts are saved and available on any device.'),
         forgot: tr('Ingresa el correo asociado a tu cuenta de Solara y te enviaremos un enlace para restablecer tu acceso.', 'Enter the email linked to your Solara account and we will send you a link to restore your access.'),
         reset: tr('Crea una nueva contraseña de al menos 10 caracteres, con letras y números, para proteger tu cuenta.', 'Create a new password of at least 10 characters, with letters and numbers, to protect your account.'),
-        complete: tr('Antes de seguir necesitamos estos datos, como piden nuestras condiciones. Lo opcional puedes dejarlo en blanco.', 'Before you continue we need these details, as our terms require. You can leave the optional ones blank.')
+        complete: tr('Antes de seguir necesitamos estos datos, como piden nuestras condiciones. Lo opcional puedes dejarlo en blanco.', 'Before you continue we need these details, as our terms require. You can leave the optional ones blank.'),
+        ready: explanations[explanation]?.()
     }[mode];
-    backButton.hidden = mode === 'login' || mode === 'signup' || mode === 'complete';
+    backButton.hidden = ['login', 'signup', 'complete', 'ready'].includes(mode);
     backButton.textContent = mode === 'reset' ? tr('Volver', 'Back') : tr('Volver a iniciar sesión', 'Back to sign in');
     $('auth-social').hidden = !(mode === 'login' || mode === 'signup');
     renderQuickSignIn();
@@ -151,7 +167,7 @@ function render() {
     fresh.noValidate = true;
     fresh.innerHTML = {
         login: `${emailField('username')}
-            ${passwordField('login-password', tr('Contraseña', 'Password'), 'autocomplete="current-password" required placeholder="••••••••••••"')}
+            ${passwordField('login-password', tr('Contraseña', 'Password'), `autocomplete="current-password" required placeholder="${tr('Tu contraseña', 'Your password')}"`)}
             <div class="auth-row">
                 <a href="#recuperar" id="forgot-link">${tr('¿Olvidaste tu contraseña?', 'Forgot your password?')}</a></div>`,
         forgot: emailField('email'),
@@ -171,27 +187,32 @@ function render() {
             ${countryField()}
             ${optionalFields()}
             ${consentFields({ adult: account.user?.missing?.includes('adult'), terms: account.user?.missing?.includes('terms') })}`,
-        reset: `${passwordField('login-password', tr('Nueva contraseña', 'New password'), 'autocomplete="new-password" required minlength="10" aria-describedby="password-hint" placeholder="••••••••••••"')}
-            ${passwordField('login-password-2', tr('Confirmar contraseña', 'Confirm password'), 'autocomplete="new-password" required minlength="10" placeholder="••••••••••••"')}
-            ${passwordMeter()}${matchNote()}`
+        reset: `${passwordField('login-password', tr('Nueva contraseña', 'New password'), 'autocomplete="new-password" required minlength="10" aria-describedby="password-hint"')}
+            ${passwordField('login-password-2', tr('Confirmar contraseña', 'Confirm password'), 'autocomplete="new-password" required minlength="10"')}
+            ${passwordMeter()}${matchNote()}`,
+        ready: ''
     }[mode];
-    const submitText = { login: tr('Comenzar', 'Get started'), forgot: tr('Enviar enlace de recuperación', 'Send recovery link'), signup: tr('Crear cuenta', 'Create account'), reset: tr('Guardar nueva contraseña', 'Save new password'), complete: tr('Guardar y continuar', 'Save and continue') }[mode];
+    if (explanation && mode !== 'ready') fresh.insertAdjacentHTML('afterbegin', `<p class="auth-demo-note" role="note">${explanations[explanation]()}</p>`);
+    const submitText = { login: tr('Comenzar', 'Get started'), forgot: tr('Enviar enlace de recuperación', 'Send recovery link'), signup: tr('Crear cuenta', 'Create account'), reset: tr('Guardar nueva contraseña', 'Save new password'), complete: tr('Guardar y continuar', 'Save and continue'), ready: tr('Continuar', 'Continue') }[mode];
     fresh.insertAdjacentHTML('beforeend', `<div class="form-message auth-message" id="login-message" role="status" aria-live="polite"></div>
         <button class="auth-submit" type="submit">${submitText}</button>`);
     // Si el formulario se vuelve a dibujar (idioma, sesión), no se pierde lo que la persona ya escribió.
     for (const input of form.querySelectorAll('input[id], select[id]')) {
         const twin = fresh.querySelector(`#${input.id}`);
-        if (twin && twin.type === input.type) twin.type === 'checkbox' ? (twin.checked = input.checked) : (twin.value = input.value);
+        // También la contraseña que se está mostrando (vuelve a quedar oculta).
+        if (twin) twin.type === 'checkbox' ? (twin.checked = input.checked) : (twin.value = input.value);
     }
     form.replaceWith(fresh);
     form = fresh;
     form.addEventListener('submit', submit);
     if (mode === 'complete') prefill();
+    showPhoneDigits();
+    updateMeter($('login-password'), $('login-password-2')); // la contraseña ya escrita sigue contando
     if (notice) say(notice(), true);
 
     const link = (target, text) => `<a href="${target === 'signup' ? '#crear' : '#entrar'}" data-mode="${target}">${text}</a>`;
-    foot.hidden = mode === 'reset';
-    foot.innerHTML = mode === 'complete'
+    foot.hidden = mode === 'reset' || ['referral', 'changed'].includes(explanation);
+    foot.innerHTML = mode === 'complete' || mode === 'ready'
         ? `<span>${tr('¿No es tu cuenta?', 'Not your account?')}</span> <a href="#entrar" id="complete-logout">${tr('Cerrar sesión', 'Sign out')}</a>`
         : mode === 'login'
         ? `<span>${tr('¿No tienes una cuenta?', 'Don’t have an account?')}</span> ${link('signup', tr('Regístrate', 'Sign up'))}`
@@ -200,15 +221,23 @@ function render() {
             : `<span>${tr('¿Ya tienes cuenta?', 'Already have an account?')}</span> ${link('login', tr('Inicia sesión', 'Sign in'))}`;
 }
 
-function say(text, isError = false) {
-    const node = $('login-message');
-    node.textContent = text;
-    node.classList.toggle('is-error', isError);
+const say = (text, isError, input) => formMessage(form, text, isError, input);
+const invalid = (input, text) => say(text, true, input);
+
+// Campo del formulario que corresponde a cada dato que revisa el servidor (error.details.field).
+const serverFields = { firstName: 'signup-first', lastName: 'signup-last', country: 'signup-country', phone: 'signup-phone', profession: 'signup-profession', education: 'signup-education', adult: 'signup-adult', acceptTerms: 'signup-terms', email: 'login-email', password: 'login-password' };
+function showFailure(error) {
+    form.querySelector('[type="submit"]').disabled = false;
+    // Al crear la cuenta, el único choque posible es un correo que ya tiene cuenta.
+    const field = error.details?.field ?? (mode === 'signup' && error.status === 409 ? 'email' : '');
+    say(error.message, true, $(serverFields[field] ?? ''));
+    if (mode === 'login' && error.status === 401) $('login-password').focus();
 }
 
-function switchTo(next) {
+function switchTo(next, why = null) {
     mode = next;
     notice = null;
+    explanation = why;
     if (next !== 'reset' && params.has('restablecer')) {
         params.delete('restablecer');
         history.replaceState(null, '', './login.html');
@@ -216,34 +245,36 @@ function switchTo(next) {
         history.replaceState(null, '', `${location.pathname}${location.search}${{ signup: '#crear', forgot: '#recuperar', complete: '#completar' }[next] ?? ''}`);
     }
     render();
-    form.querySelector('input')?.focus();
+    if (mode !== 'ready') return form.querySelector('input')?.focus();
+    // Sin campos, se empieza por el título para que el lector de pantalla lea la explicación.
+    heading.tabIndex = -1;
+    heading.focus();
 }
 
 async function submit(event) {
     event.preventDefault();
+    if (mode === 'ready') return location.replace(back);
     const button = form.querySelector('[type="submit"]');
     const email = $('login-email');
     const password = $('login-password');
-    form.querySelectorAll('[aria-invalid]').forEach((input) => input.removeAttribute('aria-invalid'));
-    const invalid = (input, text) => { input.setAttribute('aria-invalid', 'true'); input.focus(); say(text, true); };
+    // En el orden en que se ven: primero el nombre y después el correo.
+    if ($('signup-first')?.value.trim().length < 2) return invalid($('signup-first'), tr('Escribe tu nombre.', 'Enter your first name.'));
+    if ($('signup-last')?.value.trim().length < 2) return invalid($('signup-last'), tr('Escribe tus apellidos.', 'Enter your last name.'));
     if (email && !(email.value.trim() && email.checkValidity())) return invalid(email, tr('Escribe un correo con el formato nombre@dominio.com.', 'Enter an email in the format name@domain.com.'));
-    if (demo && mode !== 'signup') return demoSubmit(password, invalid);
+    if (demo && mode !== 'signup') return demoSubmit(password);
     if (mode === 'signup' || mode === 'complete') {
-        if ($('signup-first').value.trim().length < 2) return invalid($('signup-first'), tr('Escribe tu nombre.', 'Enter your first name.'));
-        if ($('signup-last').value.trim().length < 2) return invalid($('signup-last'), tr('Escribe tus apellidos.', 'Enter your last name.'));
         if (!$('signup-country').value) return invalid($('signup-country'), tr('Elige tu país de residencia.', 'Choose your country of residence.'));
-        const phone = phoneValue();
-        const digits = phone.replace(/\D/g, '').length;
-        if (phone && (!/^\+?[\d\s().-]+$/.test(phone) || digits < 7 || digits > 15)) return invalid($('signup-phone'), tr('Escribe el teléfono solo con números, por ejemplo +506 8888 8888.', 'Write the phone with numbers only, for example +1 555 555 5555.'));
+        const phone = phoneProblem($('signup-phone-code').value, $('signup-phone').value);
+        if (phone) return invalid($('signup-phone'), tr(...phone));
     }
-    if (mode === 'complete') return saveDetails(button, invalid);
+    if (mode === 'complete') return saveDetails(button);
     if (mode === 'forgot') return requestLink(email, button);
     if (mode !== 'login' && (password.value.length < 10 || !/[A-Za-zÀ-ÿ]/.test(password.value) || !/[0-9]/.test(password.value))) return invalid(password, passwordHint());
     if (mode === 'login' && !password.value) return invalid(password, tr('Escribe tu contraseña.', 'Enter your password.'));
     if (mode === 'reset' && password.value !== $('login-password-2').value) return invalid($('login-password-2'), tr('Las dos contraseñas no coinciden.', 'The two passwords do not match.'));
     if (mode === 'signup' && !$('signup-adult').checked) return invalid($('signup-adult'), tr('Para crear una cuenta debes ser mayor de 18 años.', 'You must be 18 or older to create an account.'));
     if (mode === 'signup' && !$('signup-terms').checked) return invalid($('signup-terms'), tr('Debes aceptar las condiciones para crear la cuenta.', 'You must accept the terms to create the account.'));
-    if (demo) return demoSubmit(password, invalid);
+    if (demo) return demoSubmit(password);
     button.disabled = true;
     say(tr('Un momento…', 'One moment…'));
     try {
@@ -259,30 +290,30 @@ async function submit(event) {
         }
         if (mode === 'signup') clearReferral();
         if (mode === 'reset') {
-            await api('POST', '/api/auth/reset', { token: params.get('restablecer'), password: password.value });
-            switchTo('login');
-            say(tr('Listo, tu contraseña cambió. Ya puedes iniciar sesión.', 'Done, your password was changed. You can sign in now.'));
-            return;
+            result = await api('POST', '/api/auth/reset', { token: params.get('restablecer'), password: password.value });
+            // La cuenta está desactivada: la contraseña cambió, pero no entra.
+            if (!result.user) {
+                switchTo('login');
+                say(tr('Listo, tu contraseña cambió. Ya puedes iniciar sesión.', 'Done, your password was changed. You can sign in now.'));
+                return;
+            }
         }
         password.value = '';
+        // Lo que se dice antes de cambiar de página: la contraseña cambió, o el código de invitación no existe (la cuenta
+        // sí se creó).
+        const why = mode === 'reset' ? 'changed' : result?.referralApplied === false ? 'referral' : null;
+        const incomplete = result?.user?.missing?.length;
+        if (!why && !incomplete) return location.replace(back);
+        account.user = result.user;
         // Cuenta anterior a las condiciones 1.0: primero completa lo que falta.
-        if (result?.user?.missing?.length) {
-            account.user = result.user;
-            return switchTo('complete');
-        }
-        location.replace(back);
+        switchTo(incomplete ? 'complete' : 'ready', why);
     } catch (error) {
-        say(error.message, true);
-        button.disabled = false;
-        const fields = { firstName: 'signup-first', lastName: 'signup-last', country: 'signup-country', phone: 'signup-phone', profession: 'signup-profession', education: 'signup-education', adult: 'signup-adult', acceptTerms: 'signup-terms', email: 'login-email' };
-        const target = fields[error.details?.field] && $(fields[error.details.field]);
-        if (target) { target.setAttribute('aria-invalid', 'true'); target.focus(); }
-        else if (error.details?.field === 'password' || error.status === 401) password?.focus();
+        showFailure(error);
     }
 }
 
 // «Completa tus datos»: guarda y sigue a la página de antes.
-async function saveDetails(button, invalid) {
+async function saveDetails(button) {
     if ($('signup-adult') && !$('signup-adult').checked) return invalid($('signup-adult'), tr('Para usar tu cuenta debes ser mayor de 18 años.', 'You must be 18 or older to use your account.'));
     if ($('signup-terms') && !$('signup-terms').checked) return invalid($('signup-terms'), tr('Debes aceptar las condiciones para usar tu cuenta.', 'You must accept the terms to use your account.'));
     button.disabled = true;
@@ -295,11 +326,7 @@ async function saveDetails(button, invalid) {
         });
         location.replace(back);
     } catch (error) {
-        say(error.message, true);
-        button.disabled = false;
-        const fields = { firstName: 'signup-first', lastName: 'signup-last', country: 'signup-country', phone: 'signup-phone', profession: 'signup-profession', education: 'signup-education', adult: 'signup-adult', acceptTerms: 'signup-terms' };
-        const target = fields[error.details?.field] && $(fields[error.details.field]);
-        if (target) { target.setAttribute('aria-invalid', 'true'); target.focus(); }
+        showFailure(error);
     }
 }
 
@@ -307,7 +334,7 @@ async function saveDetails(button, invalid) {
 const demoStaff = { 'admin@demo.solara': 'admin', 'colaborador@demo.solara': 'editor' };
 
 // DEMOSTRACIÓN: no hay cuentas; nada se guarda ni se envía.
-function demoSubmit(password, invalid) {
+function demoSubmit(password) {
     if (mode === 'login') {
         if (!password.value) return invalid(password, tr('Escribe tu contraseña.', 'Enter your password.'));
         password.value = '';
@@ -335,21 +362,21 @@ async function requestLink(email, button) {
     try {
         await api('POST', '/api/auth/forgot', { email: email.value });
         say(tr('Si el correo tiene una cuenta, te enviamos un enlace para elegir una contraseña nueva. Vence en 1 hora.', 'If the email has an account, we sent you a link to choose a new password. It expires in 1 hour.'));
-    } catch (error) {
-        say(error.message, true);
-    } finally {
         button.disabled = false;
+    } catch (error) {
+        showFailure(error);
     }
 }
 
 // Al elegir el país de residencia, el teléfono toma su código si todavía no se escribió el número.
 card.addEventListener('change', (event) => {
-    if (event.target.id !== 'signup-country' || !$('signup-phone-code') || $('signup-phone').value.trim()) return;
-    if (phoneCodes.some(([iso]) => iso === event.target.value)) $('signup-phone-code').value = event.target.value;
+    if (event.target.id === 'signup-country' && !$('signup-phone').value.trim() && phoneCodes.some(([iso]) => iso === event.target.value)) $('signup-phone-code').value = event.target.value;
+    showPhoneDigits();
 });
 
-// Indicador de la contraseña nueva y aviso de si las dos coinciden, mientras se escribe.
+// Al corregir un campo se quita su error. Con la contraseña nueva: su indicador y si las dos coinciden.
 card.addEventListener('input', (event) => {
+    clearCorrected(form, event.target);
     if (!['login-password', 'login-password-2'].includes(event.target.id) || mode === 'login') return;
     updateMeter($('login-password'), $('login-password-2'));
 });
@@ -374,7 +401,8 @@ card.addEventListener('click', (event) => {
     }
     if (event.target.closest('#complete-logout')) {
         event.preventDefault();
-        logout().finally(() => location.replace('./login.html'));
+        // Si el servidor no confirmó el cierre, la sesión sigue abierta: se dice y no se cambia de página.
+        endSession().then((closed) => { if (closed) location.replace('./login.html'); }, (error) => say(error.message, true));
         return;
     }
     if (event.target.closest('#signup-link')) { // enlace antiguo: ya no se dibuja
@@ -398,11 +426,15 @@ card.addEventListener('click', (event) => {
 
 onLanguage(render);
 
-// Vuelta de un inicio rápido que no se completó: se explica el motivo y se limpia la dirección.
+// Vuelta de un inicio rápido que no se completó: se explica el motivo.
 if (params.has('error')) {
     const reason = params.get('error');
     notice = () => quickError(reason);
     say(notice(), true);
+}
+// Los avisos salen una sola vez: al recargar la página, la dirección ya no los trae.
+if (params.has('error') || params.has('aviso')) {
     params.delete('error');
+    params.delete('aviso');
     history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}${location.hash}`);
 }

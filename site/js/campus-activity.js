@@ -14,6 +14,14 @@ export const keys = {
     badges: 'solara-demo-badges'
 };
 
+// Llama a `save` antes de salir de la página o de cambiar de pestaña, para anotar lo último (el minuto del video, la nota
+// que se está escribiendo). Con servidor, `solara:leaving` llega antes de que campus-sync.js envíe lo pendiente: los
+// oyentes de `pagehide` corren en el orden en que se registraron, y el suyo está de primero.
+export function onLeave(save) {
+    for (const name of ['solara:leaving', 'pagehide']) addEventListener(name, save);
+    addEventListener('visibilitychange', () => { if (document.hidden) save(); }, true);
+}
+
 export const store = {
     read(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } },
     write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } }
@@ -174,7 +182,9 @@ export function badges(items) {
     return { list, fresh: list.filter((badge) => fresh.includes(badge.id)) };
 }
 
-// Borra la actividad del campus en este navegador (no toca el progreso ni las notas).
+// Borra la actividad del campus (no toca el progreso ni las notas). Se guarda vacía en vez de quitar la clave:
+// si se quitara, otro dispositivo de la misma cuenta la creería pendiente de enviar y la volvería a subir.
 export function clearActivity() {
-    for (const key of [keys.activity, keys.positions, keys.log, keys.badges]) localStorage.removeItem(key);
+    for (const key of [keys.activity, keys.positions, keys.badges]) store.write(key, {});
+    store.write(keys.log, []);
 }

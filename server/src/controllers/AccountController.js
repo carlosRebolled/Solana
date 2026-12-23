@@ -1,9 +1,9 @@
 // Cuenta propia: registro, acceso, salida, datos de la persona y el estado de su campus.
-import { json, readJson, clientIp } from '../lib/http.js';
+import { json, readJson, clientNetwork } from '../lib/http.js';
 import { createSession, destroySession, currentUser, requireUser, sessionCookie } from '../lib/auth.js';
 import * as accounts from '../services/AccountService.js';
 import { registerRequest, loginRequest, changePasswordRequest, resetPasswordRequest, forgotPasswordRequest, detailsRequest } from '../requests/people.js';
-import { stateKey, stateValueRequest, reviewRequest, MAX_STATE_BYTES } from '../requests/site.js';
+import { stateKey, stateRequest, reviewRequest, MAX_STATE_BODY } from '../requests/site.js';
 import { reviewCourse } from '../services/RewardService.js';
 import { certificatesFor } from '../services/CertificateService.js';
 import { redeemScholarship as redeemScholarshipService } from '../services/AgreementService.js';
@@ -13,13 +13,14 @@ const withCookie = (cookie) => ({ 'Set-Cookie': cookie });
 
 export async function register(request, env) {
     const data = registerRequest(await readJson(request));
-    const user = await accounts.register(env, clientIp(request), data);
+    const user = await accounts.register(env, clientNetwork(request), data);
     const cookie = await createSession(env, request, user.id);
-    return json({ user: accounts.publicUser(user) }, { status: 201, headers: withCookie(cookie) });
+    // Si llegó con un enlace de invitación, dice si el código existía.
+    return json({ user: accounts.publicUser(user), ...(data.ref ? { referralApplied: Boolean(user.referred_by) } : {}) }, { status: 201, headers: withCookie(cookie) });
 }
 
 export async function login(request, env) {
-    const user = await accounts.login(env, clientIp(request), loginRequest(await readJson(request)));
+    const user = await accounts.login(env, clientNetwork(request), loginRequest(await readJson(request)));
     const cookie = await createSession(env, request, user.id);
     return json({ user: accounts.publicUser(user) }, { headers: withCookie(cookie) });
 }
@@ -45,9 +46,10 @@ export async function saveDetails(request, env) {
 export async function putState(request, env, { key }) {
     const user = await requireUser(env, request);
     stateKey(key);
-    const value = stateValueRequest(await readJson(request, MAX_STATE_BYTES + 1024));
-    const earned = await accounts.saveState(env, user, key, value);
-    return json({ ok: true, earned });
+    const { value, base, lessons } = stateRequest(await readJson(request, MAX_STATE_BODY));
+    const saved = await accounts.storeState(env, user, key, value, base, lessons);
+    // `value` va solo si quedó distinto de lo enviado (se unió con lo de otro dispositivo).
+    return json({ ok: true, earned: saved.earned, ...(saved.value !== value ? { value: saved.value } : {}) });
 }
 
 // Certificados de la persona (emite los que falten al terminar un curso).
@@ -75,13 +77,15 @@ export async function changePassword(request, env) {
     return json({ ok: true }, { headers: withCookie(await createSession(env, request, user.id)) });
 }
 
-export async function forgotPassword(request, env) {
+export async function forgotPassword(request, env, params, ctx) {
     const email = forgotPasswordRequest(await readJson(request));
-    await accounts.requestPasswordReset(env, new URL(request.url).origin, clientIp(request), email);
+    await accounts.requestPasswordReset(env, new URL(request.url).origin, clientNetwork(request), email, ctx && ((work) => { ctx.waitUntil(work); }));
     return json({ ok: true, message: 'Si el correo tiene una cuenta, te enviamos un enlace para elegir una contraseña nueva. Vence en 1 hora.' });
 }
 
 export async function resetPassword(request, env) {
-    await accounts.resetPassword(env, resetPasswordRequest(await readJson(request)));
-    return json({ ok: true }, { headers: withCookie(sessionCookie(request, '', 0)) });
+    const user = await accounts.resetPassword(env, resetPasswordRequest(await readJson(request)));
+    if (user.status !== 'active') return json({ ok: true }, { headers: withCookie(sessionCookie(request, '', 0)) });
+    // Entra de una vez en este dispositivo. Así también sale de un bloqueo por contraseñas que probó otra persona.
+    return json({ ok: true, user: accounts.publicUser(user) }, { headers: withCookie(await createSession(env, request, user.id)) });
 }

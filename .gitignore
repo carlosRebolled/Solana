@@ -13,6 +13,13 @@ Thumbs.db
 /tests/visual/reference
 /tests/visual/output
 
+# Videos originales y compilaciones viejas de esta computadora
+/video/
+/dist/
+
+# Informes internos: el repositorio es público
+/docs/privado/
+
 # Servidor (Cloudflare Worker): secretos y datos locales de wrangler
 server/.dev.vars
 server/.wrangler/

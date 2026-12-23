@@ -1,7 +1,7 @@
 // Formato del texto de los artículos (el mismo que se escribe en el panel → Blog) y artículos de ejemplo.
 import { test } from 'node:test';
 import { deepEqual, equal, ok } from 'node:assert/strict';
-import { parseBody, blockText, staticPosts, topics } from '../../site/js/posts.js';
+import { parseBody, parseSources, blockText, staticPosts, topics } from '../../site/js/posts.js';
 
 test('parseBody: párrafos, subtítulos, listas, pasos numerados y notas', () => {
     const sections = parseBody([
@@ -48,6 +48,22 @@ test('parseBody: imágenes dentro del texto', () => {
     for (const line of ['[imagen: ../secreto]', '[imagen: https://malo.example/x]', '[imagen: a"b]', '[imagen: ]', 'Mira [imagen: field] aquí']) {
         deepEqual(parseBody(line), [['', [line]]], line);
     }
+});
+
+test('parseSources: una fuente por línea y solo las direcciones http o https como enlaces', () => {
+    const text = 'Autora (2020). Guía. https://ejemplo.org/a?b=1&c=2.\r\n\r\n- Libro sin enlace\n2) (ver http://ejemplo.org/x)\n1998. Informe anual';
+    deepEqual(parseSources(text), [
+        ['Autora (2020). Guía. ', { url: 'https://ejemplo.org/a?b=1&c=2' }, '.'],
+        ['Libro sin enlace'],
+        ['(ver ', { url: 'http://ejemplo.org/x' }, ')'],
+        ['1998. Informe anual']
+    ]);
+    // El paréntesis que la dirección abre es suyo; dos direcciones en una línea son dos enlaces.
+    deepEqual(parseSources('https://ejemplo.org/Tangara_(ave), HTTPS://ejemplo.org/b'), [[{ url: 'https://ejemplo.org/Tangara_(ave)' }, ', ', { url: 'HTTPS://ejemplo.org/b' }]]);
+    // Nada más se vuelve enlace, y las etiquetas siguen siendo texto (quien lo muestra las escapa).
+    for (const line of ['javascript:alert(1)', 'ftp://ejemplo.org', 'www.ejemplo.org', 'https://', '<a href="x">y</a>']) deepEqual(parseSources(line), [[line]], line);
+    deepEqual(parseSources('https://ejemplo.org/"onclick="x'), [[{ url: 'https://ejemplo.org/' }, '"onclick="x']]);
+    for (const empty of ['', ' \n ', null, undefined]) deepEqual(parseSources(empty), []);
 });
 
 test('artículos de ejemplo: completos en los dos idiomas, con fecha, índice, listas y consejo', () => {

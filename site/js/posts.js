@@ -10,6 +10,7 @@
 //   - «> » al inicio de la línea: nota destacada (un consejo o un aviso);
 //   - «[imagen: nombre | pie de foto]» sola en su línea: una imagen de «Imágenes y videos» (el pie es
 //     opcional; también vale «[image: …]»).
+// Las fuentes van aparte, una por línea (parseSources).
 
 export const topics = {
     campo: ['Trabajo de campo', 'Fieldwork'],
@@ -498,3 +499,33 @@ function toBlock({ kind, lines }) {
 
 // Todo el texto de un bloque (para contar palabras y buscar).
 export const blockText = (block) => (typeof block === 'string' ? block : block.note ?? (block.image !== undefined ? block.caption : block.items.join(' ')));
+
+// «Fuentes» del artículo: una por línea. Cada fuente es una lista de partes en el orden en que se
+// escribieron: textos y { url }. Solo http y https son enlaces; lo demás queda como texto normal.
+// Tampoco devuelve HTML: quien lo muestra escapa cada parte.
+const LINK = /https?:\/\/[\p{L}\p{N}][^\s<>"«»“”]*/giu;
+export const parseSources = (text) => String(text ?? '').split(/\r\n?|\n/)
+    .map((line) => line.trim().replace(BULLET, '').replace(NUMBER, ''))
+    .filter(Boolean)
+    .map(sourceParts);
+
+function sourceParts(line) {
+    const parts = [];
+    let from = 0;
+    for (const { 0: match, index } of line.matchAll(LINK)) {
+        const url = withoutEnding(match);
+        if (index > from) parts.push(line.slice(from, index));
+        parts.push({ url });
+        from = index + url.length;
+    }
+    if (from < line.length) parts.push(line.slice(from));
+    return parts;
+}
+
+// El punto, la coma o el paréntesis que cierran la frase no son parte de la dirección; el paréntesis de
+// «…/Tangara_(ave)» sí, porque la dirección también lo abre.
+function withoutEnding(match) {
+    const url = match.replace(/[.,;:!?'’]+$/, '');
+    const extra = [['(', ')'], ['[', ']']].some(([open, close]) => url.endsWith(close) && url.split(close).length > url.split(open).length);
+    return extra ? withoutEnding(url.slice(0, -1)) : url;
+}

@@ -3,14 +3,23 @@
 // Pages). Repite los permisos por rol y las reglas principales para que la demostración se comporte
 // como el panel real, pero no reemplaza al servidor: en desarrollo y producción nunca se carga.
 import { ApiError } from '../api.js';
-import { schoolToday } from '../../../js/course-sale.js';
+import { saleOf, schoolToday } from '../../../js/course-sale.js';
 import { load, save, newId, sessionUser, startSession, endSession, DEMO_ACCOUNTS } from './store.js';
 
 // ---------- Utilidades ----------
 
-const fail = (status, message, field) => { throw new ApiError(status, { error: { message, ...(field ? { details: { field } } : {}) } }); };
+// Mismos códigos que server/src/lib/http.js.
+const CODES = { 400: 'bad_request', 401: 'unauthorized', 403: 'forbidden', 404: 'not_found', 409: 'conflict' };
+const reject = (status, code, message, details) => { throw new ApiError(status, { error: { code, message, ...(details ? { details } : {}) } }); };
+const fail = (status, message, field) => reject(status, CODES[status], message, field ? { field } : null);
 const notFound = (message) => fail(404, message);
 const conflict = (message) => fail(409, message);
+// La acción afecta a otras personas: models/api.js pregunta con este mensaje y, si aceptan, repite la petición.
+const needsConfirmation = (message, details) => reject(409, 'needs_confirmation', message, details);
+// `updated_at` es la fecha que tenía el formulario: si alguien guardó después, no se borra su cambio.
+function checkVersion(row, body) {
+    if (body.updated_at && body.updated_at !== row.updated_at) reject(409, 'stale', 'Alguien cambió esto mientras lo editabas. Vuelve a abrirlo para ver la versión nueva; lo que escribiste sigue aquí para que lo copies.');
+}
 const now = () => new Date().toISOString();
 const PAGE_SIZE = 50;
 
@@ -53,22 +62,45 @@ const slug = (value, field = 'id') => {
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(result)) fail(400, 'El identificador solo admite letras minúsculas, números y guiones.', field);
     return result;
 };
+const empty = (value) => value === null || value === undefined || value === '';
+// Un número, o un texto con un número como lo manda un formulario. Vacío no vale.
+const numeric = (value) => (typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN);
 const integer = (value, field, { min = 0, max = 10000, nullable = false } = {}) => {
-    if (nullable && (value === null || value === undefined || value === '')) return null;
-    const number = Number(value);
-    if (!Number.isInteger(number) || number < min || number > max) fail(400, `«${field}» debe estar entre ${min} y ${max}.`, field);
+    if (nullable && empty(value)) return null;
+    const number = numeric(value);
+    if (!Number.isInteger(number)) fail(400, `«${field}» debe ser un número entero.`, field);
+    if (number < min || number > max) fail(400, `«${field}» debe estar entre ${min} y ${max}.`, field);
     return number;
 };
-const price = (value) => {
-    if (value === null || value === undefined || value === '') return null;
-    const number = Number(value);
-    if (!Number.isFinite(number) || number < 0 || number > 100000) fail(400, 'El precio no es válido.', 'price');
+const position = (value) => integer(value || 0, 'position');
+const price = (value, field = 'price') => {
+    if (empty(value)) return null;
+    const number = numeric(value);
+    if (!Number.isFinite(number) || number < 0 || number > 100000) fail(400, 'El precio no es válido.', field);
     return Math.round(number * 100) / 100;
 };
-const email = (value) => {
-    const result = text(value, 'email', { required: true, max: 254 }).toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(result)) fail(400, 'El correo no tiene un formato válido.', 'email');
+const email = (value, field = 'email') => {
+    const result = text(value, field, { required: true, max: 254 }).toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(result)) fail(400, 'El correo no tiene un formato válido.', field);
     return result;
+};
+const oneOf = (value, allowed, field, fallback) => {
+    if (empty(value) && fallback !== undefined) return fallback;
+    if (!allowed.includes(value)) fail(400, `«${field}» debe ser uno de: ${allowed.join(', ')}.`, field);
+    return value;
+};
+// Encendido o apagado (1 o 0); sin valor queda encendido.
+const onOff = (value, field) => {
+    if (value !== undefined && typeof value !== 'boolean') fail(400, `«${field}» debe ser verdadero o falso.`, field);
+    return value === false ? 0 : 1;
+};
+// Fecha con hora, guardada en UTC. El día debe existir (el 31 de febrero no se corre a marzo).
+const isoDate = (value, field) => {
+    if (empty(value)) return null;
+    const chosen = String(value).slice(0, 10);
+    const [date, midnight] = [new Date(value), new Date(`${chosen}T00:00:00Z`)];
+    if (Number.isNaN(date.getTime()) || Number.isNaN(midnight.getTime()) || midnight.toISOString().slice(0, 10) !== chosen) fail(400, `«${field}» no es una fecha válida.`, field);
+    return date.toISOString();
 };
 const page = (params) => Math.max(1, Number(params.get('page')) || 1);
 const paginate = (rows, number) => ({ rows: rows.slice((number - 1) * PAGE_SIZE, number * PAGE_SIZE), total: rows.length, page: number, pageSize: PAGE_SIZE });
@@ -79,12 +111,17 @@ const matches = (q, ...values) => !q || values.some((value) => String(value ?? '
 
 const courseRow = (data, course) => {
     const lessons = data.lessons.filter((lesson) => lesson.course_id === course.id);
-    return { ...course, lesson_count: lessons.length, video_count: lessons.filter((lesson) => lesson.video_key).length, enrollment_count: data.enrollments.filter((row) => row.course_id === course.id).length };
+    return { ...course, lesson_count: lessons.length, video_count: lessons.filter((lesson) => lesson.video_key).length, enrollment_count: studentsOf(data, course.id) };
 };
 const sortCourses = (a, b) => a.position - b.position || a.title_es.localeCompare(b.title_es);
 const lessonsOf = (data, courseId) => data.lessons.filter((lesson) => lesson.course_id === courseId).sort((a, b) => a.position - b.position);
 const renumber = (data, courseId, ids) => ids.forEach((id, index) => { data.lessons.find((lesson) => lesson.id === id).position = index + 1; });
 const userName = (data, id) => data.users.find((user) => user.id === id);
+const people = (total) => (total === 1 ? '1 persona' : `${total} personas`);
+const studentsOf = (data, courseId) => data.enrollments.filter((row) => row.course_id === courseId).length;
+const onSale = (course) => ['available', 'presale'].includes(saleOf(course).state);
+// Cuántas clases de un curso completó una persona.
+const doneBy = (data, userId, courseId) => lessonsOf(data, courseId).filter((lesson) => data.progress.some((row) => row.user_id === userId && row.lesson_id === lesson.id)).length;
 
 // Igual que User.toAdmin del servidor.
 const userRow = (data, user) => ({
@@ -92,6 +129,8 @@ const userRow = (data, user) => ({
     country: user.country ?? null, language: 'es', phone: user.phone ?? null, profession: user.profession ?? null, education: user.education_level ?? null,
     marketing: Boolean(user.marketing_opt_in), marketingUpdatedAt: user.marketing_updated_at ?? null, termsVersion: user.terms_version ?? null,
     termsAcceptedAt: user.terms_accepted_at ?? null, adultConfirmedAt: user.adult_confirmed_at ?? null,
+    // Las cuentas de ejemplo tienen contraseña y el correo confirmado.
+    hasPassword: user.has_password !== false, emailVerified: user.email_verified !== false,
     createdAt: user.created_at, lastLoginAt: user.last_login_at,
     courses: data.enrollments.filter((row) => row.user_id === user.id).length,
     spent: data.orders.filter((order) => order.user_id === user.id && order.status === 'paid').reduce((sum, order) => sum + order.total, 0)
@@ -127,7 +166,7 @@ route('GET', '/api/admin/stats', () => {
     const publishedLessons = data.lessons.filter((lesson) => published.has(lesson.course_id));
     const counts = {};
     for (const course of data.courses) counts[course.status] = (counts[course.status] ?? 0) + 1;
-    const base = { courses: counts, lessons: { total: publishedLessons.length, withVideo: publishedLessons.filter((lesson) => lesson.video_key).length }, newFeedback: data.feedback.filter((item) => item.status === 'new').length, completedLessons: 0 };
+    const base = { courses: counts, lessons: { total: publishedLessons.length, withVideo: publishedLessons.filter((lesson) => lesson.video_key).length }, newFeedback: data.feedback.filter((item) => item.status === 'new').length, completedLessons: data.progress.length };
     if (!ABILITIES.sales(user)) return base;
     const since = new Date(Date.now() - 30 * 864e5).toISOString();
     const paid = data.orders.filter((order) => order.status === 'paid');
@@ -141,8 +180,13 @@ route('GET', '/api/admin/stats', () => {
     const top = {};
     for (const row of data.enrollments) top[row.course_id] = (top[row.course_id] ?? 0) + 1;
     const students = data.users.filter((item) => item.role === 'student');
+    const leads = leadRows(data);
     return {
         ...base,
+        // Cursos que ya se pueden comprar y tienen interesados a los que todavía no se les avisó.
+        pendingNotices: data.courses.filter(onSale).sort((a, b) => a.title_es.localeCompare(b.title_es))
+            .map((course) => ({ course: course.id, title: course.title_es, total: leads.filter((lead) => lead.course_id === course.id && !lead.notified_at && !lead.enrolled).length }))
+            .filter((item) => item.total),
         // En la demostración no se envían correos: el contador muestra un ejemplo fijo.
         mail: { configured: true, provider: 'google', from: 'info@solarafieldschool.com', sent: 3, failed: 0, limit: 2000, remaining: 1997 },
         students: { total: students.length, recent: students.filter((item) => item.created_at > since).length },
@@ -159,10 +203,8 @@ route('GET', '/api/admin/stats', () => {
 // Blog (mismas reglas que server/src/controllers/admin/PostController.js)
 const POST_TOPICS = ['campo', 'biodiversidad', 'educacion'];
 function postInput(data, body) {
-    const status = body.status === 'published' ? 'published' : 'draft';
-    if (body.status && !['draft', 'published'].includes(body.status)) fail(400, '«status» no es válido.', 'status');
-    const topic = body.topic || 'educacion';
-    if (!POST_TOPICS.includes(topic)) fail(400, `«topic» debe ser uno de: ${POST_TOPICS.join(', ')}.`, 'topic');
+    const status = oneOf(body.status, ['draft', 'published'], 'status', 'draft');
+    const topic = oneOf(body.topic, POST_TOPICS, 'topic', 'educacion');
     const course_id = body.course_id || null;
     if (course_id && !data.courses.some((course) => course.id === course_id)) fail(400, 'El curso relacionado no existe.', 'course_id');
     const body_es = text(body.body_es, 'body_es', { max: 20000 });
@@ -171,7 +213,11 @@ function postInput(data, body) {
         status, topic, image: slug(body.image || 'field', 'image'), course_id,
         title_es: text(body.title_es, 'title_es', { required: true, min: 3, max: 160 }), title_en: text(body.title_en, 'title_en', { max: 160 }),
         excerpt_es: text(body.excerpt_es, 'excerpt_es', { max: 400 }), excerpt_en: text(body.excerpt_en, 'excerpt_en', { max: 400 }),
-        body_es, body_en: text(body.body_en, 'body_en', { max: 20000 })
+        body_es, body_en: text(body.body_en, 'body_en', { max: 20000 }),
+        seo_title_es: text(body.seo_title_es, 'seo_title_es', { max: 70 }), seo_title_en: text(body.seo_title_en, 'seo_title_en', { max: 70 }),
+        seo_description_es: text(body.seo_description_es, 'seo_description_es', { max: 170 }), seo_description_en: text(body.seo_description_en, 'seo_description_en', { max: 170 }),
+        image_alt_es: text(body.image_alt_es, 'image_alt_es', { max: 200 }), image_alt_en: text(body.image_alt_en, 'image_alt_en', { max: 200 }),
+        sources: text(body.sources, 'sources', { max: 4000 })
     };
 }
 const postSummary = (data, post) => ({ id: post.id, status: post.status, topic: post.topic, image: post.image, course_id: post.course_id, title_es: post.title_es, author_id: post.author_id, author_name: userName(data, post.author_id)?.full_name ?? null, published_at: post.published_at, updated_at: post.updated_at });
@@ -196,9 +242,10 @@ route('PUT', '/api/admin/posts/:id', ({ id }, body) => {
     const data = load();
     const post = data.posts.find((item) => item.id === id) ?? notFound('Artículo no encontrado.');
     const input = postInput(data, body);
+    checkVersion(post, body);
     Object.assign(post, input, { published_at: input.status === 'published' ? (post.published_at ?? now()) : post.published_at, updated_at: now() });
     commit(user, 'post.update', id, { title: input.title_es, status: input.status });
-    return { ok: true };
+    return { ok: true, updated_at: post.updated_at };
 });
 route('DELETE', '/api/admin/posts/:id', ({ id }) => {
     const user = authorize('blog');
@@ -223,12 +270,11 @@ const day = (value, field) => {
 // Mismas reglas que el servidor (server/src/requests/catalog.js y CourseService.checkPresale): Early
 // Bird se guarda como Próximamente con precio anticipado y fecha de lanzamiento.
 function saleInput(body) {
-    const chosen = body.status || 'draft';
-    if (!['draft', 'coming_soon', 'presale', 'published', 'archived'].includes(chosen)) fail(400, '«status» no es válido.', 'status');
+    const chosen = oneOf(body.status, ['draft', 'coming_soon', 'published', 'archived', 'presale'], 'status', 'draft');
     const presale = chosen === 'presale';
     return {
         status: presale ? 'coming_soon' : chosen, presale,
-        early_price: presale ? price(body.early_price) : null,
+        early_price: presale ? price(body.early_price, 'early_price') : null,
         launch_date: presale || chosen === 'coming_soon' ? day(body.launch_date, 'launch_date') : null
     };
 }
@@ -245,16 +291,20 @@ function checkPresale(input, before, lessons) {
     if (!lessons) fail(400, 'Agrega al menos una clase antes de abrir la preventa: el curso se abre solo el día del lanzamiento.', 'status');
 }
 
+const checkLessons = (input, lessons) => { if (input.status === 'published' && !lessons) fail(400, 'Agrega al menos una clase antes de publicar el curso.', 'status'); };
+
+// Qué ve en su campus quien ya tiene el curso: 2 = sus clases, 1 = que abre pronto (Early Bird), 0 = nada.
+const accessLevel = (course) => (course.status === 'archived' || saleOf(course).state === 'available' ? 2 : Number(saleOf(course).state === 'presale'));
+
 function courseInput(data, body) {
     const title_es = text(body.title_es, 'title_es', { required: true, min: 3, max: 160 });
-    const topics = data.schools.map((school) => school.topic);
-    if (!topics.includes(body.topic)) fail(400, `«topic» debe ser uno de: ${topics.join(', ')}.`, 'topic');
     return {
         title_es, title_en: text(body.title_en, 'title_en', { max: 160 }) || title_es,
         description_es: text(body.description_es, 'description_es', { max: 2000 }), description_en: text(body.description_en, 'description_en', { max: 2000 }),
         audience_es: text(body.audience_es, 'audience_es', { max: 400 }), audience_en: text(body.audience_en, 'audience_en', { max: 400 }),
-        topic: body.topic, ...saleInput(body), level: body.level || null, price: price(body.price),
-        image: body.image || 'forest', wave: body.wave || null, position: integer(body.position ?? 0, 'position')
+        topic: oneOf(body.topic, data.schools.map((school) => school.topic), 'topic'), ...saleInput(body),
+        level: oneOf(body.level, ['Inicial', 'Intermedio', 'Avanzado'], 'level', null), price: price(body.price),
+        image: slug(body.image || 'forest', 'image'), wave: oneOf(body.wave, ['A', 'B', 'C'], 'wave', null), position: position(body.position)
     };
 }
 
@@ -263,7 +313,9 @@ route('GET', '/api/admin/courses/:id', ({ id }) => {
     authorize('catalog');
     const data = load();
     const course = data.courses.find((item) => item.id === id) ?? notFound('Curso no encontrado.');
-    return { course, lessons: lessonsOf(data, id).map((lesson) => ({ ...lesson, files: lesson.files ?? [] })), enrollments: data.enrollments.filter((row) => row.course_id === id).length, completions: [] };
+    const lessons = lessonsOf(data, id).map((lesson) => ({ ...lesson, files: lesson.files ?? [] }));
+    const completions = lessons.map((lesson) => ({ position: lesson.position, total: data.progress.filter((row) => row.lesson_id === lesson.id).length })).filter((row) => row.total);
+    return { course, lessons, enrollments: studentsOf(data, id), completions };
 });
 route('POST', '/api/admin/courses', (params, body) => {
     const user = authorize('catalog');
@@ -273,27 +325,37 @@ route('POST', '/api/admin/courses', (params, body) => {
     if (!ABILITIES.pricing(user)) Object.assign(input, { price: null, early_price: null });
     if (data.courses.some((course) => course.id === id)) conflict('Ya existe un curso con ese identificador.');
     checkPresale(input, null, 0);
-    data.courses.push({ id, ...input });
+    checkLessons(input, 0);
+    data.courses.push({ id, ...input, updated_at: now() });
     commit(user, 'course.create', id, { title: input.title_es });
     return { id };
 });
-route('PUT', '/api/admin/courses/:id', ({ id }, body) => {
+route('PUT', '/api/admin/courses/:id', ({ id }, body, query, confirmed) => {
     const user = authorize('catalog');
     const data = load();
     const course = data.courses.find((item) => item.id === id) ?? notFound('Curso no encontrado.');
     const input = courseInput(data, body);
     if (!ABILITIES.pricing(user)) Object.assign(input, { price: course.price, early_price: input.presale ? course.early_price ?? null : null });
-    checkPresale(input, course, lessonsOf(data, id).length);
-    if (input.status === 'published' && !lessonsOf(data, id).length) fail(400, 'Agrega al menos una clase antes de publicar el curso.', 'status');
-    Object.assign(course, input);
+    const lessons = lessonsOf(data, id).length;
+    checkPresale(input, course, lessons);
+    checkLessons(input, lessons);
+    const students = !confirmed && accessLevel(input) < accessLevel(course) ? studentsOf(data, id) : 0;
+    if (students) needsConfirmation(`${people(students)} ${students === 1 ? 'tiene' : 'tienen'} este curso y no ${students === 1 ? 'podría' : 'podrían'} ver sus clases hasta que vuelva a abrir. Si solo quieres dejar de venderlo, archívalo. ¿Cambiarlo de todas formas?`, { students });
+    checkVersion(course, body);
+    Object.assign(course, input, { updated_at: now() });
     commit(user, 'course.update', id, { title: input.title_es });
-    return { ok: true };
+    return { ok: true, updated_at: course.updated_at };
 });
-route('DELETE', '/api/admin/courses/:id', ({ id }) => {
+route('DELETE', '/api/admin/courses/:id', ({ id }, body, query, confirmed) => {
     const user = authorize('catalog');
     const data = load();
     if (data.enrollments.some((row) => row.course_id === id) || data.orders.some((order) => order.items.some((item) => item.course_id === id))) conflict('Este curso tiene ventas o estudiantes. Archívalo en lugar de borrarlo.');
     if (!data.courses.some((course) => course.id === id)) notFound('Curso no encontrado.');
+    const leads = data.leads.filter((lead) => lead.course_id === id).length;
+    const waiting = `${people(leads)} ${leads === 1 ? 'espera' : 'esperan'} el aviso de este curso`;
+    if (leads && !ABILITIES.leads(user)) fail(403, `${waiting}. Solo la administración puede borrarlo; tú puedes archivarlo.`);
+    if (leads && !confirmed) needsConfirmation(`${waiting}. Si lo borras, también se borran sus datos de contacto y no se pueden recuperar. ¿Borrarlo de todas formas?`, { leads });
+    data.leads = data.leads.filter((lead) => lead.course_id !== id);
     data.courses = data.courses.filter((course) => course.id !== id);
     data.lessons = data.lessons.filter((lesson) => lesson.course_id !== id);
     commit(user, 'course.delete', id);
@@ -310,7 +372,7 @@ route('POST', '/api/admin/courses/:id/lessons', ({ id }, body) => {
     const user = authorize('catalog');
     const data = load();
     if (!data.courses.some((course) => course.id === id)) notFound('Curso no encontrado.');
-    const lesson = { id: newId('l'), course_id: id, position: lessonsOf(data, id).length + 1, video_key: null, duration_s: null, files: [], ...lessonInput(body) };
+    const lesson = { id: newId('l'), course_id: id, position: lessonsOf(data, id).length + 1, video_key: null, duration_s: null, files: [], ...lessonInput(body), updated_at: now() };
     if (!ABILITIES.pricing(user)) lesson.is_preview = 0;
     data.lessons.push(lesson);
     commit(user, 'lesson.create', id, { title: lesson.title_es });
@@ -319,9 +381,10 @@ route('POST', '/api/admin/courses/:id/lessons', ({ id }, body) => {
 route('PUT', '/api/admin/courses/:id/lessons/order', ({ id }, body) => {
     const user = authorize('catalog');
     const data = load();
+    if (!data.courses.some((course) => course.id === id)) notFound('Curso no encontrado.');
     const current = lessonsOf(data, id).map((lesson) => lesson.id);
     const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
-    if (ids.length !== current.length || new Set(ids).size !== ids.length || ids.some((item) => !current.includes(item))) fail(400, 'La lista de clases no coincide con las del curso.');
+    if (ids.length !== current.length || new Set(ids).size !== ids.length || ids.some((item) => !current.includes(item))) fail(400, 'La lista de clases no coincide con las del curso: alguien la cambió mientras tanto. Ya ves la actual; vuelve a mover la clase.');
     renumber(data, id, ids);
     commit(user, 'lesson.reorder', id);
     return { ok: true };
@@ -329,16 +392,23 @@ route('PUT', '/api/admin/courses/:id/lessons/order', ({ id }, body) => {
 route('PUT', '/api/admin/lessons/:id', ({ id }, body) => {
     const user = authorize('catalog');
     const lesson = load().lessons.find((item) => item.id === id) ?? notFound('Clase no encontrada.');
-    Object.assign(lesson, { ...lessonInput(body), is_preview: ABILITIES.pricing(user) ? lessonInput(body).is_preview : lesson.is_preview });
-    commit(user, 'lesson.update', id, { title: lesson.title_es });
-    return { ok: true };
+    const input = lessonInput(body);
+    if (!ABILITIES.pricing(user)) input.is_preview = lesson.is_preview;
+    checkVersion(lesson, body);
+    Object.assign(lesson, input, { updated_at: now() });
+    commit(user, 'lesson.update', lesson.course_id, { title: lesson.title_es });
+    return { ok: true, updated_at: lesson.updated_at };
 });
-route('DELETE', '/api/admin/lessons/:id', ({ id }) => {
+// El avance se guarda por clase, así que al reordenar o borrar cada persona conserva el de las demás.
+route('DELETE', '/api/admin/lessons/:id', ({ id }, body, query, confirmed) => {
     const user = authorize('catalog');
     const data = load();
     const lesson = data.lessons.find((item) => item.id === id) ?? notFound('Clase no encontrada.');
     const rest = lessonsOf(data, lesson.course_id).filter((item) => item.id !== id).map((item) => item.id);
-    if (data.courses.find((course) => course.id === lesson.course_id)?.status === 'published' && !rest.length) conflict('Un curso publicado necesita al menos una clase.');
+    if (!rest.length && onSale(data.courses.find((course) => course.id === lesson.course_id))) conflict('Un curso a la venta necesita al menos una clase.');
+    const students = confirmed ? 0 : data.progress.filter((row) => row.lesson_id === id).length;
+    if (students) needsConfirmation(`${people(students)} ya ${students === 1 ? 'completó' : 'completaron'} esta clase. Si la borras, se quita de su avance junto con las marcas que hicieron en el video. ¿Borrarla de todas formas?`, { students });
+    data.progress = data.progress.filter((row) => row.lesson_id !== id);
     data.lessons = data.lessons.filter((item) => item.id !== id);
     renumber(data, lesson.course_id, rest);
     commit(user, 'lesson.delete', lesson.course_id, { title: lesson.title_es });
@@ -352,8 +422,9 @@ route('DELETE', '/api/admin/lessons/:id/video', ({ id }) => {
     return { ok: true };
 });
 
-// Archivos: en la demostración no se sube nada (no hay dónde guardarlo).
+// Archivos: en la demostración no se sube ni se borra nada (no hay dónde guardarlo).
 const NO_UPLOADS = 'En la versión de demostración no se suben archivos. Con el servidor local o en producción, sí.';
+const NO_DELETES = 'En la versión de demostración no se borran archivos. Con el servidor local o en producción, sí.';
 // Carpetas de Imágenes y Logos, como en el servidor (tabla media_folders): existen aunque estén vacías.
 // La primera vez se arman con las carpetas que ya usan los archivos de ejemplo.
 function mediaFolders(data) {
@@ -374,11 +445,24 @@ const folderName = (value, field = 'folder') => {
     if (name && !/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(name)) fail(400, 'La carpeta solo admite letras, números, espacios y guiones, y debe empezar con letra o número.', field);
     return name;
 };
-const folderSection = (value) => (['image', 'logo'].includes(value) ? value : fail(400, '«section» debe ser uno de: image, logo.', 'section'));
+const folderSection = (value) => oneOf(value, ['image', 'logo'], 'section');
 
-// En la demostración los archivos del sitio ya vienen en la lista de ejemplo.
-route('GET', '/api/admin/media', () => { authorize('catalog'); const data = load(); return { media: data.media, folders: folderList(data) }; });
-route('DELETE', '/api/admin/media', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
+// En la demostración los archivos del sitio ya vienen en la lista de ejemplo. Los videos, solo los que tiene una clase.
+route('GET', '/api/admin/media', () => {
+    authorize('catalog');
+    const data = load();
+    return { media: data.media.filter((item) => item.section !== 'video' || data.lessons.some((lesson) => lesson.video_key === item.key)), hidden: 0, folders: folderList(data) };
+});
+route('DELETE', '/api/admin/media', () => { authorize('catalog'); return fail(400, NO_DELETES); });
+// Como aquí no se reemplaza nada, «Volver a la original» siempre encuentra la original.
+route('POST', '/api/admin/media/restore', (params, body) => {
+    const user = authorize('catalog');
+    const item = load().media.find((entry) => entry.key === body.key && entry.section !== 'video');
+    if (!item?.site) fail(400, 'Este archivo no viene con el sitio, así que no tiene una versión original.', 'key');
+    item.replaced = false;
+    commit(user, 'media.restore', item.key);
+    return { key: item.key, url: item.url };
+});
 route('POST', '/api/admin/uploads/image', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
 route('POST', '/api/admin/uploads/video', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
 route('POST', '/api/admin/uploads/video/abort', () => ({ ok: true }));
@@ -426,7 +510,7 @@ route('DELETE', '/api/admin/media/folders', (params, body, query) => {
     return { ok: true, moved: folder.count };
 });
 route('POST', '/api/admin/lessons/:id/files', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
-route('DELETE', '/api/admin/lessons/:id/files/:fileId', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
+route('DELETE', '/api/admin/lessons/:id/files/:fileId', () => { authorize('catalog'); return fail(400, NO_DELETES); });
 
 // Escuelas y rutas
 route('GET', '/api/admin/schools', () => {
@@ -435,14 +519,21 @@ route('GET', '/api/admin/schools', () => {
     const order = (a, b) => a.position - b.position || a.title_es.localeCompare(b.title_es);
     return { schools: [...data.schools].sort(order).map((school) => ({ ...school, course_count: data.courses.filter((course) => course.topic === school.topic).length })), paths: [...data.paths].sort(order) };
 });
-const schoolInput = (body) => {
+// Ícono de la escuela: una de las formas de siempre o un logo de «Logos» (logo:<archivo>).
+const schoolIcon = (data, value) => {
+    const icon = String(value ?? '');
+    if (!icon.startsWith('logo:')) return oneOf(icon, ['compass', 'leaf', 'mountain', 'sun', 'people', 'tent'], 'shape', 'compass');
+    if (!data.media.some((item) => item.key === `logos/${icon.slice(5)}`)) fail(400, 'Ese logo no existe. Súbelo en «Logos» o elige otro.', 'shape');
+    return icon;
+};
+const schoolInput = (data, body) => {
     const title_es = text(body.title_es, 'title_es', { required: true, min: 3, max: 160 });
-    return { topic: slug(body.topic, 'topic'), title_es, title_en: text(body.title_en, 'title_en') || title_es, description_es: text(body.description_es, 'description_es', { max: 1000 }), description_en: text(body.description_en, 'description_en', { max: 1000 }), image: body.image || 'forest', color: body.color || 'lime', shape: body.shape || 'compass', position: integer(body.position ?? 0, 'position') };
+    return { topic: slug(body.topic, 'topic'), title_es, title_en: text(body.title_en, 'title_en', { max: 160 }) || title_es, description_es: text(body.description_es, 'description_es', { max: 1000 }), description_en: text(body.description_en, 'description_en', { max: 1000 }), image: slug(body.image || 'forest', 'image'), color: oneOf(body.color, ['lime', 'leaf', 'sky', 'sun', 'clay', 'moss'], 'color', 'lime'), shape: schoolIcon(data, body.shape), position: position(body.position) };
 };
 const saveSchool = ({ id }, body) => {
     const user = authorize('catalog');
     const data = load();
-    const input = schoolInput(body);
+    const input = schoolInput(data, body);
     if (id) {
         const school = data.schools.find((item) => item.id === id) ?? notFound('Escuela no encontrada.');
         if (data.schools.some((item) => item.topic === input.topic && item.id !== id)) conflict('Otra escuela ya usa ese tema.');
@@ -475,7 +566,12 @@ const savePath = ({ id: existing }, body) => {
     const id = existing ?? slug(body.id);
     const title_es = text(body.title_es, 'title_es', { required: true, min: 3, max: 160 });
     const list = (value) => (Array.isArray(value) ? [...new Set(value.map(String))] : []);
-    const input = { school_id: body.school_id || null, title_es, title_en: text(body.title_en, 'title_en') || title_es, description_es: text(body.description_es, 'description_es', { max: 1000 }), description_en: text(body.description_en, 'description_en', { max: 1000 }), requires: list(body.requires).filter((item) => item !== id), course_ids: list(body.course_ids), position: integer(body.position ?? 0, 'position') };
+    const course_ids = list(body.course_ids);
+    const requires = list(body.requires);
+    if (course_ids.some((item) => !data.courses.some((course) => course.id === item))) fail(400, 'La ruta incluye un curso que no existe.', 'course_ids');
+    if (requires.some((item) => item === id || !data.paths.some((path) => path.id === item))) fail(400, 'La ruta requiere otra ruta que no existe.', 'requires');
+    if (body.school_id && !data.schools.some((school) => school.id === body.school_id)) fail(400, 'La escuela no existe.', 'school_id');
+    const input = { school_id: body.school_id || null, title_es, title_en: text(body.title_en, 'title_en', { max: 160 }) || title_es, description_es: text(body.description_es, 'description_es', { max: 1000 }), description_en: text(body.description_en, 'description_en', { max: 1000 }), requires, course_ids, position: position(body.position) };
     if (existing) {
         Object.assign(data.paths.find((item) => item.id === id) ?? notFound('Ruta no encontrada.'), input);
         commit(user, 'path.update', id, { title: title_es });
@@ -499,29 +595,37 @@ route('DELETE', '/api/admin/paths/:id', ({ id }) => {
     return { ok: true };
 });
 
-// Cupones
 // Interesados («Avísame»)
-const leadRows = (data) => [...(data.leads ?? [])].sort(byDate('created_at')).map((lead) => ({
+const leadRows = (data) => [...data.leads].sort(byDate('created_at')).map((lead) => ({
     ...lead,
     course_title: data.courses.find((course) => course.id === lead.course_id)?.title_es ?? lead.course_id,
     enrolled: data.enrollments.some((row) => row.course_id === lead.course_id && (row.user_id === lead.user_id || data.users.find((user) => user.id === row.user_id)?.email === lead.email))
 }));
 route('GET', '/api/admin/leads', () => { authorize('leads'); return { leads: leadRows(load()) }; });
+route('PUT', '/api/admin/leads/:id', ({ id }, body) => {
+    const user = authorize('leads');
+    if (typeof body.notified !== 'boolean') fail(400, 'Indica si ya se avisó a esta persona.', 'notified');
+    const lead = load().leads.find((item) => String(item.id) === id) ?? notFound('Interesado no encontrado.');
+    lead.notified_at = body.notified ? now() : null;
+    commit(user, 'lead.update', id, { notified: body.notified });
+    return { ok: true, notified_at: lead.notified_at };
+});
 route('DELETE', '/api/admin/leads/:id', ({ id }) => {
     const user = authorize('leads');
     const data = load();
-    if (!(data.leads ?? []).some((lead) => String(lead.id) === id)) notFound('Interesado no encontrado.');
+    if (!data.leads.some((lead) => String(lead.id) === id)) notFound('Interesado no encontrado.');
     data.leads = data.leads.filter((lead) => String(lead.id) !== id);
     commit(user, 'lead.delete', id);
     return { ok: true };
 });
 
+// Cupones
 route('GET', '/api/admin/coupons', () => { authorize('sales'); return { coupons: [...load().coupons].sort(byDate('created_at')) }; });
 const couponInput = (body) => {
-    if (!['percent', 'amount'].includes(body.kind)) fail(400, '«kind» debe ser percent o amount.', 'kind');
-    const value = body.kind === 'percent' ? integer(body.value, 'value', { min: 1, max: 100 }) : price(body.value);
+    oneOf(body.kind, ['percent', 'amount'], 'kind');
+    const value = body.kind === 'percent' ? integer(body.value, 'value', { min: 1, max: 100 }) : price(body.value, 'value');
     if (!value) fail(400, 'El descuento debe ser mayor que cero.', 'value');
-    return { kind: body.kind, value, label_es: text(body.label_es, 'label_es', { max: 120 }), label_en: text(body.label_en, 'label_en', { max: 120 }), active: body.active === false ? 0 : 1, max_uses: integer(body.max_uses, 'max_uses', { min: 1, max: 1000000, nullable: true }), expires_at: body.expires_at || null };
+    return { kind: body.kind, value, label_es: text(body.label_es, 'label_es', { max: 120 }), label_en: text(body.label_en, 'label_en', { max: 120 }), active: onOff(body.active, 'active'), max_uses: integer(body.max_uses, 'max_uses', { min: 1, max: 1000000, nullable: true }), expires_at: isoDate(body.expires_at, 'expires_at') };
 };
 const saveCoupon = ({ code }, body) => {
     const user = authorize('sales');
@@ -544,9 +648,9 @@ route('PUT', '/api/admin/coupons/:code', saveCoupon);
 route('DELETE', '/api/admin/coupons/:code', ({ code }) => {
     const user = authorize('sales');
     const data = load();
+    const coupon = data.coupons.find((item) => item.code === code) ?? notFound('Cupón no encontrado.');
     if (data.orders.some((order) => order.coupon_code === code)) {
-        const coupon = data.coupons.find((item) => item.code === code);
-        if (coupon) coupon.active = 0;
+        coupon.active = 0;
         commit(user, 'coupon.disable', code);
         return { ok: true, disabled: true };
     }
@@ -556,20 +660,23 @@ route('DELETE', '/api/admin/coupons/:code', ({ code }) => {
 });
 
 // Convenios de becas (mismas reglas que server/src/requests/sales.js → agreementRequest).
-const agreementRow = (data, agreement) => ({ ...agreement, active: Boolean(agreement.active), used: (data.agreement_redemptions ?? []).filter((row) => row.agreement_id === agreement.id).length });
-const agreementInput = (data, body) => {
-    const courses = Array.isArray(body.courses) ? [...new Set(body.courses.map(String))] : [];
-    if (courses.some((id) => !data.courses.some((course) => course.id === id))) fail(400, 'La lista de cursos no es válida.', 'courses');
-    const seats = Number(body.seats);
+const agreementRow = (data, agreement) => ({ ...agreement, active: Boolean(agreement.active), used: data.agreement_redemptions.filter((row) => row.agreement_id === agreement.id).length });
+// `before`: el convenio que se edita. Un curso que ya tenía se acepta aunque se haya borrado, para no abrirlo a
+// todos los cursos por error.
+const agreementInput = (data, body, before) => {
+    if (body.courses && !Array.isArray(body.courses)) fail(400, 'La lista de cursos no es válida.', 'courses');
+    const courses = [...new Set((body.courses ?? []).map(String))];
+    if (courses.some((id) => !before?.courses.includes(id) && !data.courses.some((course) => course.id === id))) fail(400, 'Uno de los cursos elegidos ya no existe. Vuelve a cargar la página.', 'courses');
+    const seats = numeric(body.seats);
     if (!Number.isInteger(seats) || seats < 1 || seats > 10000) fail(400, 'Escribe cuántas becas da el convenio (de 1 a 10 000).', 'seats');
-    return { institution: text(body.institution, 'institution', { required: true, min: 2, max: 120 }), contact: text(body.contact, 'contact', { max: 200 }) || null, courses, seats, active: body.active === false ? 0 : 1, expires_at: body.expires_at || null, notes: text(body.notes, 'notes', { max: 1000 }) || null };
+    return { institution: text(body.institution, 'institution', { required: true, min: 2, max: 120 }), contact: text(body.contact, 'contact', { max: 200 }) || null, courses, seats, active: onOff(body.active, 'active'), expires_at: isoDate(body.expires_at, 'expires_at'), notes: text(body.notes, 'notes', { max: 1000 }) || null };
 };
-route('GET', '/api/admin/agreements', () => { authorize('sales'); const data = load(); return { agreements: [...(data.agreements ?? [])].sort(byDate('created_at')).map((item) => agreementRow(data, item)) }; });
+route('GET', '/api/admin/agreements', () => { authorize('sales'); const data = load(); return { agreements: [...data.agreements].sort(byDate('created_at')).map((item) => agreementRow(data, item)) }; });
 route('GET', '/api/admin/agreements/:id', ({ id }) => {
     authorize('sales');
     const data = load();
-    const agreement = (data.agreements ?? []).find((item) => item.id === id) ?? notFound('Convenio no encontrado.');
-    const redemptions = (data.agreement_redemptions ?? []).filter((row) => row.agreement_id === id).map((row) => {
+    const agreement = data.agreements.find((item) => item.id === id) ?? notFound('Convenio no encontrado.');
+    const redemptions = data.agreement_redemptions.filter((row) => row.agreement_id === id).map((row) => {
         const person = userName(data, row.user_id);
         return { ...row, full_name: person?.full_name ?? '', email: person?.email ?? '', course_title: data.courses.find((course) => course.id === row.course_id)?.title_es ?? row.course_id };
     });
@@ -578,10 +685,10 @@ route('GET', '/api/admin/agreements/:id', ({ id }) => {
 const saveAgreement = ({ id }, body) => {
     const user = authorize('sales');
     const data = load();
-    data.agreements ??= [];
-    const input = agreementInput(data, body);
-    if (id) {
-        Object.assign(data.agreements.find((item) => item.id === id) ?? notFound('Convenio no encontrado.'), input);
+    const before = id ? data.agreements.find((item) => item.id === id) ?? notFound('Convenio no encontrado.') : null;
+    const input = agreementInput(data, body, before);
+    if (before) {
+        Object.assign(before, input);
         commit(user, 'agreement.update', id, input);
         return { ok: true };
     }
@@ -599,14 +706,15 @@ route('PUT', '/api/admin/agreements/:id', saveAgreement);
 route('DELETE', '/api/admin/agreements/:id', ({ id }) => {
     const user = authorize('sales');
     const data = load();
-    const agreement = (data.agreements ?? []).find((item) => item.id === id) ?? notFound('Convenio no encontrado.');
+    const agreement = data.agreements.find((item) => item.id === id) ?? notFound('Convenio no encontrado.');
+    const name = { institution: agreement.institution, code: agreement.code };
     if (agreementRow(data, agreement).used) {
         agreement.active = 0;
-        commit(user, 'agreement.disable', id);
+        commit(user, 'agreement.disable', id, name);
         return { ok: true, disabled: true };
     }
     data.agreements = data.agreements.filter((item) => item.id !== id);
-    commit(user, 'agreement.delete', id);
+    commit(user, 'agreement.delete', id, name);
     return { ok: true };
 });
 route('PUT', '/api/admin/certificates/:folio', () => { authorize('users'); notFound('Certificado no encontrado.'); });
@@ -627,20 +735,22 @@ route('GET', '/api/admin/income', (params, body, query) => {
     const data = load();
     const read = (name) => {
         const value = (query.get(name) ?? '').trim();
-        if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) fail(400, 'Escribe la fecha como año-mes-día, por ejemplo 2026-01-31.', name);
+        if (value && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value)))) fail(400, 'Escribe la fecha como año-mes-día, por ejemplo 2026-01-31.', name);
         return value || null;
     };
     const from = read('from');
     const to = read('to');
     if (from && to && from > to) fail(400, 'La fecha «desde» no puede ser después de «hasta».', 'from');
     const before = to && new Date(Date.parse(`${to}T00:00:00Z`) + 86400000).toISOString();
+    // También los que se pagaron antes y se reembolsaron en estas fechas.
+    const inRange = (iso) => Boolean(iso) && (!from || iso >= `${from}T00:00:00.000Z`) && (!before || iso < before);
     const orders = data.orders
-        .filter((order) => ['paid', 'refunded'].includes(order.status) && order.paid_at && (!from || order.paid_at >= `${from}T00:00:00.000Z`) && (!before || order.paid_at < before))
+        .filter((order) => ['paid', 'refunded'].includes(order.status) && order.paid_at && (inRange(order.paid_at) || inRange(order.refunded_at)))
         .sort((a, b) => a.paid_at.localeCompare(b.paid_at) || a.id.localeCompare(b.id))
         .map((order) => {
             const buyer = userName(data, order.user_id);
             return { id: order.id, status: order.status, provider: order.provider, currency: order.currency, created_at: order.created_at, paid_at: order.paid_at, refunded_at: order.refunded_at, coupon_code: order.coupon_code,
-                full_name: buyer?.full_name ?? '—', email: buyer?.email ?? '—', buyer_country: buyer?.country ?? null, subtotal: order.subtotal, discount: order.discount, total: order.total,
+                full_name: buyer?.full_name ?? '—', email: buyer?.email ?? '—', buyer_country: buyer?.country ?? null, subtotal: order.subtotal, discount: order.discount, credits_used: order.credits_used, credits_value: order.credits_value, total: order.total, refunded: order.refunded ?? 0,
                 items: order.items.map(({ course_id, title, price }) => ({ course_id, title, price })) };
         });
     commit(user, 'export', 'income', { rows: orders.length, from, to });
@@ -651,7 +761,9 @@ route('GET', '/api/admin/orders/:id', ({ id }) => {
     const data = load();
     const order = data.orders.find((item) => item.id === id) ?? notFound('Pedido no encontrado.');
     const buyer = userName(data, order.user_id);
-    return { order: { ...orderRow(data, order), buyer_name: buyer?.full_name, buyer_email: buyer?.email }, items: order.items };
+    // Con las clases de cada curso y cuántas completó quien compró, para decidir un reembolso.
+    const items = order.items.map((item) => ({ ...item, lessons: lessonsOf(data, item.course_id).length, done: doneBy(data, order.user_id, item.course_id) }));
+    return { order: { ...orderRow(data, order), buyer_name: buyer?.full_name, buyer_email: buyer?.email }, items };
 });
 route('POST', '/api/admin/orders/:id/refund', ({ id }, body) => {
     const user = authorize('sales');
@@ -662,6 +774,10 @@ route('POST', '/api/admin/orders/:id/refund', ({ id }, body) => {
     order.refunded_at = now();
     if (body.note) order.note = text(body.note, 'note', { max: 500 });
     if (body.revoke !== false) data.enrollments = data.enrollments.filter((row) => !(row.order_id === id && row.source === 'purchase'));
+    // Vuelven los créditos que usó y se quitan los que ganó con esta compra (como refundStatements del servidor).
+    const earned = data.credits.filter((row) => row.order_id === id && row.amount > 0 && row.reason === 'purchase');
+    if (order.credits_used) addCredits(data, { user_id: order.user_id, amount: order.credits_used, reason: 'return', reference: id, order_id: id });
+    for (const row of earned) addCredits(data, { user_id: row.user_id, amount: -row.amount, reason: 'reversal', reference: row.id, order_id: id });
     commit(user, 'order.refund', id, { revoke: body.revoke !== false });
     return { ok: true, paypalRefund: null };
 });
@@ -687,25 +803,27 @@ route('GET', '/api/admin/users/:id', ({ id }) => {
         user: userRow(data, user),
         enrollments: data.enrollments.filter((row) => row.user_id === id).map((row) => ({ ...row, title: data.courses.find((course) => course.id === row.course_id)?.title_es ?? row.course_id, granted_by_name: userName(data, row.granted_by)?.full_name ?? null })),
         orders: data.orders.filter((order) => order.user_id === id).sort(byDate('created_at')),
-        sessions: [], progress: [],
+        sessions: [],
+        progress: data.courses.map((course) => ({ course_id: course.id, done: doneBy(data, id, course.id) })).filter((row) => row.done),
         feedback: data.feedback.filter((item) => item.user_id === id).map((item) => ({ ...item, message: item.message.slice(0, 140) })),
         credits: creditsOf(data, id),
         // En la demostración nadie entra con Google, Microsoft o Apple.
         identities: [],
         // Los certificados de la demostración viven en el navegador de cada estudiante, no aquí.
         certificates: [],
-        scholarships: (data.agreement_redemptions ?? []).filter((row) => row.user_id === id).map((row) => {
+        scholarships: data.agreement_redemptions.filter((row) => row.user_id === id).map((row) => {
             const agreement = data.agreements.find((item) => item.id === row.agreement_id);
             return { ...row, institution: agreement?.institution ?? '', code: agreement?.code ?? '' };
         })
     };
 });
 // Créditos (igual que RewardService.adminSummary y adjustCredits del servidor).
+const addCredits = (data, row) => data.credits.push({ id: newId('c'), order_id: null, note: null, created_at: now(), ...row });
 function creditsOf(data, id) {
-    const rows = (data.credits ?? []).filter((row) => row.user_id === id);
+    const rows = data.credits.filter((row) => row.user_id === id);
     return {
         balance: rows.reduce((sum, row) => sum + row.amount, 0), code: null, invited: 0, rewarded: 0, referredBy: null,
-        history: [...rows].sort(byDate('created_at')).slice(0, 50).map((row) => ({ id: row.id, amount: row.amount, reason: row.reason, reference: row.reference, order: null, note: row.note, date: row.created_at }))
+        history: [...rows].sort(byDate('created_at')).slice(0, 50).map((row) => ({ id: row.id, amount: row.amount, reason: row.reason, reference: row.reference, order: row.order_id ?? null, note: row.note, date: row.created_at }))
     };
 }
 route('POST', '/api/admin/users/:id/credits', ({ id }, body) => {
@@ -715,12 +833,12 @@ route('POST', '/api/admin/users/:id/credits', ({ id }, body) => {
     const amount = integer(body.amount, 'amount', { min: -100000, max: 100000 });
     if (amount === 0) fail(400, 'Escribe cuántos créditos sumar o restar.', 'amount');
     const note = text(body.note, 'note', { required: true, min: 3, max: 200 });
-    data.credits ??= [];
-    data.credits.push({ id: newId('c'), user_id: id, amount, reason: 'admin', reference: newId('r'), note, created_by: admin.id, created_at: now() });
+    addCredits(data, { user_id: id, amount, reason: 'admin', reference: newId('r'), note, created_by: admin.id });
     commit(admin, 'credits.adjust', id, { amount, note });
     return { balance: creditsOf(data, id).balance };
 });
 // Datos de la cuenta (igual que requests/people.js del servidor).
+const ROLES = ['student', 'editor', 'admin'];
 const EDUCATION_LEVELS = ['primaria', 'secundaria', 'tecnico', 'universitario', 'posgrado', 'otro'];
 function countryCode(value) {
     const code = String(value ?? '').trim().toUpperCase();
@@ -734,25 +852,21 @@ function phoneNumber(value) {
     if (result.length > 25 || !/^\+?[\d\s().-]+$/.test(result) || digits < 7 || digits > 15) fail(400, 'Escribe el teléfono solo con números, por ejemplo +506 8888 8888.', 'phone');
     return result;
 }
-function educationLevel(value) {
-    if (value === undefined || value === null || value === '') return null;
-    if (!EDUCATION_LEVELS.includes(value)) fail(400, `«education» debe ser uno de: ${EDUCATION_LEVELS.join(', ')}.`, 'education');
-    return value;
-}
+const educationLevel = (value) => oneOf(value, EDUCATION_LEVELS, 'education', null);
 const personName = (first, last) => `${first} ${last}`.trim();
 
 route('POST', '/api/admin/users', (params, body) => {
     const admin = authorize('users');
     const data = load();
     const address = email(body.email);
-    if (data.users.some((user) => user.email === address)) conflict('Ya existe una cuenta con ese correo.');
     const first = text(body.firstName, 'firstName', { required: true, min: 2, max: 60 });
     const last = text(body.lastName, 'lastName', { required: true, min: 2, max: 80 });
     const user = {
-        id: newId('u'), email: address, full_name: personName(first, last), first_name: first, last_name: last, role: ['student', 'editor', 'admin'].includes(body.role) ? body.role : 'student',
+        id: newId('u'), email: address, full_name: personName(first, last), first_name: first, last_name: last, role: oneOf(body.role, ROLES, 'role', 'student'),
         status: 'active', country: countryCode(body.country), phone: phoneNumber(body.phone), profession: text(body.profession, 'profession', { max: 80 }) || null,
-        education_level: educationLevel(body.education), marketing_opt_in: 0, created_at: now(), last_login_at: null
+        education_level: educationLevel(body.education), marketing_opt_in: 0, created_at: now(), last_login_at: null, has_password: false, email_verified: true
     };
+    if (data.users.some((item) => item.email === address)) conflict('Ya existe una cuenta con ese correo.');
     data.users.push(user);
     commit(admin, 'user.create', user.id, { email: address, role: user.role });
     return { id: user.id, resetLink: demoLink() };
@@ -766,7 +880,7 @@ route('PUT', '/api/admin/users/:id', ({ id }, body) => {
     const last = keep('lastName', user.last_name ?? '', (value) => text(value, 'lastName', { required: true, min: 2, max: 80 }));
     const marketing = body.marketing === undefined ? (user.marketing_opt_in ? 1 : 0) : (body.marketing === true ? 1 : 0);
     const next = {
-        full_name: personName(first, last), first_name: first, last_name: last, email: email(body.email ?? user.email), role: body.role ?? user.role, status: body.status ?? user.status,
+        full_name: personName(first, last), first_name: first, last_name: last, email: email(body.email ?? user.email), role: oneOf(body.role, ROLES, 'role', user.role), status: oneOf(body.status, ['active', 'disabled'], 'status', user.status),
         country: keep('country', user.country, countryCode), phone: keep('phone', user.phone, phoneNumber),
         profession: keep('profession', user.profession, (value) => text(value, 'profession', { max: 80 }) || null), education_level: keep('education', user.education_level, educationLevel),
         marketing_opt_in: marketing, ...(marketing !== (user.marketing_opt_in ? 1 : 0) ? { marketing_updated_at: now() } : {})
@@ -774,9 +888,13 @@ route('PUT', '/api/admin/users/:id', ({ id }, body) => {
     if (id === admin.id && (next.role !== 'admin' || next.status !== 'active')) fail(403, 'No puedes quitarte el rol de administrador ni desactivar tu propia cuenta.');
     if (user.role === 'admin' && (next.role !== 'admin' || next.status !== 'active') && !otherActiveAdmins(data, id)) conflict('Debe quedar al menos un administrador activo.');
     if (data.users.some((item) => item.email === next.email && item.id !== id)) conflict('Otra cuenta ya usa ese correo.');
-    Object.assign(user, next);
+    // Igual que needsResetLink del servidor: por qué hay que entregar un enlace para elegir contraseña.
+    const newEmail = next.email !== user.email;
+    const joinsTeam = user.role === 'student' && next.role !== 'student' && user.email_verified === false;
+    const reason = joinsTeam ? 'team' : newEmail && user.has_password === false ? 'email' : null;
+    Object.assign(user, next, newEmail ? { email_verified: false } : {}, joinsTeam ? { has_password: false } : {});
     commit(admin, 'user.update', id, next);
-    return { ok: true };
+    return { ok: true, ...(reason ? { resetLink: demoLink(), reason, expiresInHours: 72 } : {}) };
 });
 route('DELETE', '/api/admin/users/:id', ({ id }) => {
     const admin = authorize('users');
@@ -787,9 +905,11 @@ route('DELETE', '/api/admin/users/:id', ({ id }) => {
     if (user.role === 'admin' && !otherActiveAdmins(data, id)) conflict('Debe quedar al menos un administrador activo.');
     if (data.orders.some((order) => order.user_id === id)) conflict('Esta persona tiene pedidos registrados. Desactiva la cuenta en lugar de borrarla.');
     data.users = data.users.filter((item) => item.id !== id);
-    data.enrollments = data.enrollments.filter((row) => row.user_id !== id);
+    for (const list of ['enrollments', 'progress', 'credits', 'agreement_redemptions']) data[list] = data[list].filter((row) => row.user_id !== id);
     commit(admin, 'user.delete', id, { email: user.email });
-    return { ok: true };
+    // Los mensajes y los avisos que pidió con su correo no son parte de la cuenta: siguen guardados.
+    const own = (row) => row.user_id === id || row.email === user.email;
+    return { ok: true, remaining: { feedback: data.feedback.filter(own).length, leads: data.leads.filter((row) => row.email === user.email).length } };
 });
 route('POST', '/api/admin/users/:id/enrollments', ({ id }, body) => {
     const admin = authorize('users');
@@ -797,7 +917,7 @@ route('POST', '/api/admin/users/:id/enrollments', ({ id }, body) => {
     if (!data.courses.some((course) => course.id === body.course)) notFound('Curso no encontrado.');
     if (!data.users.some((user) => user.id === id)) notFound('Persona no encontrada.');
     if (data.enrollments.some((row) => row.user_id === id && row.course_id === body.course)) conflict('Esta persona ya tiene acceso a ese curso.');
-    const source = ['admin', 'scholarship', 'free'].includes(body.source) ? body.source : 'admin';
+    const source = oneOf(body.source, ['admin', 'scholarship', 'free'], 'source', 'admin');
     data.enrollments.push({ user_id: id, course_id: body.course, source, order_id: null, granted_by: admin.id, granted_at: now() });
     commit(admin, 'enrollment.grant', id, { course: body.course, source });
     return { ok: true };
@@ -810,7 +930,12 @@ route('DELETE', '/api/admin/users/:id/enrollments/:course', ({ id, course }) => 
     commit(admin, 'enrollment.revoke', id, { course });
     return { ok: true };
 });
-route('POST', '/api/admin/users/:id/sessions/revoke', ({ id }) => { const admin = authorize('users'); commit(admin, 'user.sessions.revoke', id); return { ok: true }; });
+route('POST', '/api/admin/users/:id/sessions/revoke', ({ id }) => {
+    const admin = authorize('users');
+    if (!load().users.some((user) => user.id === id)) notFound('Persona no encontrada.');
+    commit(admin, 'user.sessions.revoke', id);
+    return { ok: true };
+});
 route('POST', '/api/admin/users/:id/reset-link', ({ id }) => {
     const admin = authorize('users');
     if (!load().users.some((user) => user.id === id)) notFound('Persona no encontrada.');
@@ -822,15 +947,15 @@ route('POST', '/api/admin/users/:id/reset-link', ({ id }) => {
 route('GET', '/api/admin/feedback', (params, body, query) => {
     authorize('feedback');
     const status = query.get('status') ?? '';
-    const rows = [...load().feedback].sort(byDate('created_at')).filter((item) => !status || item.status === status);
+    const topic = query.get('topic') ?? '';
+    const rows = [...load().feedback].sort(byDate('created_at')).filter((item) => (!status || item.status === status) && (!topic || item.topic === topic));
     const result = paginate(rows, page(query));
     return { feedback: result.rows, total: result.total, page: result.page, pageSize: result.pageSize };
 });
 route('PUT', '/api/admin/feedback/:id', ({ id }, body) => {
     const user = authorize('feedback');
     const item = load().feedback.find((entry) => entry.id === id) ?? notFound('Mensaje no encontrado.');
-    if (!['new', 'read', 'resolved'].includes(body.status)) fail(400, '«status» no es válido.', 'status');
-    Object.assign(item, { status: body.status, admin_note: text(body.admin_note, 'admin_note', { max: 2000 }) || null });
+    Object.assign(item, { status: oneOf(body.status, ['new', 'read', 'resolved'], 'status'), admin_note: text(body.admin_note, 'admin_note', { max: 2000 }) || null });
     commit(user, 'feedback.update', id, { status: body.status });
     return { ok: true };
 });
@@ -846,30 +971,67 @@ route('DELETE', '/api/admin/feedback/:id', ({ id }) => {
 // Ajustes
 route('GET', '/api/admin/settings', () => {
     authorize('settings');
-    return { settings: load().settings, defaults: {}, paypal: { enabled: false, env: 'sandbox', webhook: false }, demoPayments: false, environment: 'demo' };
+    return { settings: load().settings, defaults: {}, paypal: { enabled: false, env: 'sandbox', webhook: false, missing: ['client', 'secret', 'webhook'] }, demoPayments: false, environment: 'demo' };
 });
+// Forma de cada ajuste, igual que settingRequests del servidor (server/src/requests/site.js).
+const optionalText = (value, field, max) => text(value, field, { max }) || null;
+const pair = (value, field, max) => [0, 1].map((index) => text(value?.[index], field, { max }));
+// Red social del pie: vacía o la dirección completa en el sitio de esa red.
+const socialUrl = (value, field, name, host) => {
+    const raw = String(value ?? '').trim();
+    if (!raw) return null;
+    let url = null;
+    try { url = new URL(raw); } catch { /* no es una dirección */ }
+    if (!url || url.protocol !== 'https:' || url.hostname.replace(/^(www|m)\./, '') !== host || url.pathname.length < 2 || raw.length > 200) {
+        fail(400, `Escribe la dirección completa de ${name}, por ejemplo https://www.${host}/solarafieldschool, o déjala vacía.`, field);
+    }
+    return url.href;
+};
+const rating = (value) => {
+    const number = numeric(value);
+    if (!Number.isFinite(number)) fail(400, 'Escribe la calificación (puede ser 0).', 'rating');
+    return Math.min(5, Math.max(0, Math.round(number * 10) / 10));
+};
+const settingInput = {
+    rewards: (value) => ({
+        enabled: value?.enabled === true,
+        creditCents: integer(value?.creditCents, 'creditCents', { min: 1, max: 100 }),
+        maxPercent: integer(value?.maxPercent, 'maxPercent', { max: 100 }),
+        ...Object.fromEntries(['profile', 'lesson', 'course', 'streak', 'review', 'referrer', 'referred'].map((name) => [name, integer(value?.[name], name, { max: 100000 })])),
+        purchasePercent: integer(value?.purchasePercent, 'purchasePercent', { max: 50 })
+    }),
+    access: (value) => ({ freePreviewLessons: integer(value?.freePreviewLessons, 'freePreviewLessons', { max: 50 }) }),
+    discountContactEmail: (value) => (value ? email(value, 'discountContactEmail') : ''),
+    contactInfo: (value) => ({
+        email: value?.email ? email(value.email, 'contactEmail') : null,
+        phone: optionalText(value?.phone, 'phone', 40),
+        whatsapp: optionalText(value?.whatsapp, 'whatsapp', 40),
+        location: pair(value?.location, 'location', 80),
+        hours: value?.hours?.[0] || value?.hours?.[1] ? pair(value.hours, 'hours', 120) : null,
+        instagram: socialUrl(value?.instagram, 'instagram', 'Instagram', 'instagram.com'),
+        facebook: socialUrl(value?.facebook, 'facebook', 'Facebook', 'facebook.com')
+    }),
+    salesPage: (value) => {
+        // El video de presentación es público y nunca puede ser una clase de pago.
+        const video = String(value?.introVideo ?? '').trim();
+        if (video && !/^\.\/media\/[a-z]+(?:-[a-z]+)*\.mp4$/.test(video)) fail(400, 'El video de presentación debe ser ./media/ y un nombre con solo letras y guiones, por ejemplo ./media/presentacion-solara.mp4. Déjalo vacío si todavía no está.', 'introVideo');
+        if (!load().paths.some((path) => path.id === value?.path)) fail(400, 'La ruta de la portada no existe.', 'path');
+        const total = (number, field) => integer(number ?? 0, field, { max: 10000000 });
+        return {
+            path: value.path, introVideo: video,
+            students: { value: total(value.students?.value, 'students'), demo: value.students?.demo === true },
+            rating: { value: rating(value.rating?.value ?? 0), reviews: total(value.rating?.reviews, 'reviews'), demo: value.rating?.demo === true },
+            guarantee: { days: integer(value.guarantee?.days ?? 0, 'guarantee', { max: 365 }), demo: value.guarantee?.demo === true }
+        };
+    }
+};
 route('PUT', '/api/admin/settings/:key', ({ key }, body) => {
     const user = authorize('settings');
-    const data = load();
-    if (!(key in data.settings) && key !== 'rewards') notFound('Ajuste no encontrado.');
-    if (key === 'rewards') {
-        // Igual que settingRequests.rewards del servidor.
-        const value = body.value ?? {};
-        body.value = { enabled: value.enabled === true, creditCents: integer(value.creditCents, 'creditCents', { min: 1, max: 100 }), maxPercent: integer(value.maxPercent, 'maxPercent', { min: 0, max: 100 }) };
-        for (const name of ['profile', 'lesson', 'course', 'streak', 'review', 'referrer', 'referred']) body.value[name] = integer(value[name], name, { min: 0, max: 100000 });
-        body.value.purchasePercent = integer(value.purchasePercent, 'purchasePercent', { min: 0, max: 50 });
-    }
-    if (key === 'access') body.value = { freePreviewLessons: integer(body.value?.freePreviewLessons, 'freePreviewLessons', { min: 0, max: 50 }) };
-    if (key === 'salesPage' && !data.paths.some((path) => path.id === body.value?.path)) fail(400, 'La ruta de la portada no existe.', 'path');
-    if (key === 'salesPage') {
-        // Igual que el servidor: el video de presentación es público y nunca puede ser una clase de pago.
-        const video = String(body.value?.introVideo ?? '').trim();
-        if (video && !/^\.\/media\/[a-z]+(?:-[a-z]+)*\.mp4$/.test(video)) fail(400, 'El video de presentación debe ser ./media/ y un nombre con solo letras y guiones, por ejemplo ./media/presentacion-solara.mp4. Déjalo vacío si todavía no está.', 'introVideo');
-        body.value = { ...body.value, introVideo: video };
-    }
-    data.settings[key] = body.value;
-    commit(user, 'settings.update', key, body.value);
-    return { ok: true, value: body.value };
+    if (!settingInput[key]) notFound('Ajuste no encontrado.');
+    const value = settingInput[key](body.value);
+    load().settings[key] = value;
+    commit(user, 'settings.update', key, value);
+    return { ok: true, value };
 });
 
 // Registro
@@ -881,7 +1043,8 @@ route('GET', '/api/admin/audit', (params, body, query) => {
 
 // ---------- Entrada ----------
 
-export async function demoRequest(method, path, body) {
+// `confirmed`: la persona ya aceptó lo que se pidió confirmar (ver needsConfirmation).
+export async function demoRequest(method, path, body, { confirmed = false } = {}) {
     const url = new URL(path, location.origin);
     for (const item of routes) {
         if (item.method !== method) continue;
@@ -889,35 +1052,40 @@ export async function demoRequest(method, path, body) {
         if (!found) continue;
         const params = Object.fromEntries(item.keys.map((key, index) => [key, decodeURIComponent(found[index + 1])]));
         // Copia: así la vista nunca modifica los datos guardados por accidente.
-        return structuredClone(item.handler(params, body ?? {}, url.searchParams));
+        return structuredClone(item.handler(params, body ?? {}, url.searchParams, confirmed));
     }
     return fail(404, 'Ruta no disponible en la versión de demostración.');
 }
 
-// Exportaciones CSV en la demostración: se arman en el navegador con los mismos datos de ejemplo.
+// Exportaciones CSV en la demostración: se arman en el navegador con los mismos datos de ejemplo. Permiso y columnas,
+// iguales y en el mismo orden que en server/src/models/Report.js.
+const EXPORTS = {
+    users: ['users', ['id', 'email', 'full_name', 'first_name', 'last_name', 'role', 'status', 'country', 'phone', 'profession', 'education_level', 'language', 'marketing_opt_in', 'terms_version', 'terms_accepted_at', 'adult_confirmed_at', 'created_at', 'last_login_at']],
+    orders: ['sales', ['id', 'status', 'provider', 'email', 'buyer_name', 'buyer_country', 'subtotal', 'discount', 'total', 'currency', 'coupon_code', 'provider_capture_id', 'created_at', 'paid_at', 'refunded_at', 'courses', 'credits_used', 'credits_value', 'refunded', 'terms_version', 'terms_accepted_at']],
+    leads: ['leads', ['Fecha', 'Nombre', 'Correo', 'Teléfono', 'Curso', 'Identificador del curso', 'Idioma', 'Tiene cuenta', 'Aceptó que lo contacten', 'Acepta novedades', 'Avisado', 'Antes escribió como']],
+    feedback: ['feedback', ['created_at', 'kind', 'status', 'topic', 'reference', 'name', 'email', 'page', 'message', 'admin_note']]
+};
+const exportRows = {
+    users: (data) => data.users.map((user) => ({ language: 'es', marketing_opt_in: 0, ...user })),
+    orders: (data) => data.orders.map((order) => {
+        const buyer = userName(data, order.user_id);
+        return { ...order, email: buyer?.email, buyer_name: buyer?.full_name, buyer_country: buyer?.country, courses: order.items.map((item) => item.course_id).join(' ') };
+    }),
+    leads: (data) => leadRows(data).map((lead) => ({
+        Fecha: lead.created_at, Nombre: lead.name, Correo: lead.email, 'Teléfono': lead.phone, Curso: lead.course_title, 'Identificador del curso': lead.course_id, Idioma: lead.language === 'en' ? 'Inglés' : 'Español',
+        'Tiene cuenta': lead.user_id ? 'Sí' : 'No', 'Aceptó que lo contacten': lead.consent_at, 'Acepta novedades': lead.marketing_opt_in ? 'Sí' : 'No', Avisado: lead.notified_at, 'Antes escribió como': lead.previous_contact
+    })),
+    feedback: (data) => data.feedback
+};
 export function demoCsv(kind) {
-    const user = sessionUser();
-    const data = load();
-    const tables = {
-        users: ['users', () => data.users.map((user) => ({
-            id: user.id, email: user.email, full_name: user.full_name, first_name: user.first_name ?? null, last_name: user.last_name ?? null, role: user.role, status: user.status,
-            country: user.country, phone: user.phone ?? null, profession: user.profession ?? null, education_level: user.education_level ?? null, marketing_opt_in: user.marketing_opt_in ?? 0,
-            terms_version: user.terms_version ?? null, terms_accepted_at: user.terms_accepted_at ?? null, adult_confirmed_at: user.adult_confirmed_at ?? null,
-            created_at: user.created_at, last_login_at: user.last_login_at
-        }))],
-        orders: ['sales', () => data.orders.map((order) => ({ id: order.id, status: order.status, provider: order.provider, email: userName(data, order.user_id)?.email, subtotal: order.subtotal, discount: order.discount, total: order.total, currency: order.currency, coupon_code: order.coupon_code, created_at: order.created_at, paid_at: order.paid_at, courses: order.items.map((item) => item.course_id).join(' ') }))],
-        leads: ['leads', () => leadRows(data).map((lead) => ({ Fecha: lead.created_at, Nombre: lead.name, Correo: lead.email, 'Teléfono': lead.phone, Curso: lead.course_title, 'Identificador del curso': lead.course_id, Idioma: lead.language === 'en' ? 'Inglés' : 'Español', 'Tiene cuenta': lead.user_id ? 'Sí' : 'No', 'Aceptó que lo contacten': lead.consent_at }))],
-        feedback: ['feedback', () => data.feedback.map(({ created_at, kind: type, status, topic, name, email: mail, page: from, message, admin_note }) => ({ created_at, kind: type, status, topic, name, email: mail, page: from, message, admin_note }))]
-    };
-    const [ability, rows] = tables[kind];
-    if (!ABILITIES[ability](user)) return '#';
-    const list = rows();
+    const [ability, columns] = EXPORTS[kind];
+    if (!ABILITIES[ability](sessionUser())) return '#';
+    const list = exportRows[kind](load());
     const cell = (value) => {
         let result = value === null || value === undefined ? '' : String(value);
-        if (/^[=+\-@\t\r]/.test(result)) result = `'${result}`;
+        if (/^\s*[=+\-@＝＋－＠]|^[\t\r\n]/.test(result)) result = `'${result}`;
         return /[",\n\r;]/.test(result) ? `"${result.replace(/"/g, '""')}"` : result;
     };
-    const columns = list.length ? Object.keys(list[0]) : [];
     const csv = `﻿${[columns.join(','), ...list.map((row) => columns.map((column) => cell(row[column])).join(','))].join('\r\n')}`;
     return `data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`;
 }

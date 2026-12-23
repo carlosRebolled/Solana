@@ -9,6 +9,7 @@
 // finalización). Cada sugerencia lleva a una página que existe; si un artículo no está publicado, su
 // sugerencia no se muestra. No promete empleo ni certificaciones oficiales.
 import { courses, englishCourses, schools, paths, backend, pageHref } from './data.js';
+import { fitPlaceholder } from './fit-placeholder.js';
 
 const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es');
 const tr = (es, en) => (lang() === 'en' ? en : es);
@@ -83,9 +84,9 @@ function entries() {
     for (const course of courses) {
         if (course.archived) continue;
         const [titleEn, descriptionEn, lessonsEn = []] = englishCourses[course.id] ?? [];
-        const soon = course.state === 'soon' || course.state === 'presale';
+        const kinds = { soon: tr('Curso · Próximamente', 'Course · Coming soon'), presale: tr('Curso · Early Bird', 'Course · Early Bird') };
         list.push({
-            kind: soon ? tr('Curso · Próximamente', 'Course · Coming soon') : tr('Curso', 'Course'),
+            kind: kinds[course.state] ?? tr('Curso', 'Course'),
             title: tr(course.title, titleEn ?? course.title), href: pageHref('course', course.id, lang()), rank: 3,
             head: normalize(`${course.title} ${titleEn ?? ''}`),
             body: normalize([course.description, descriptionEn, course.level, ...(course.lessons ?? []).flat(), ...lessonsEn.flat(), 'curso course certificado certificate'].join(' '))
@@ -215,9 +216,17 @@ function close() {
     root.classList.remove('is-open');
 }
 
+// Cierra y deja el foco en la barra, sin que ese foco la vuelva a abrir.
+let quiet = false;
+function dismiss() {
+    close();
+    quiet = true;
+    input.focus();
+    quiet = false;
+}
+
 function labels() {
     root.setAttribute('aria-label', tr('Buscar en Solara', 'Search Solara'));
-    input.placeholder = tr('Busca cursos, artículos o temas', 'Search courses, articles or topics');
     input.setAttribute('aria-label', tr('Buscar cursos, artículos y páginas', 'Search courses, articles and pages'));
     panel.querySelector('.d-search-hint-text').textContent = tr('para moverte', 'to navigate');
     panel.querySelector('.d-search-close-text').textContent = tr('Cerrar', 'Close');
@@ -256,18 +265,21 @@ export function setupSearch() {
     list = root.querySelector('#search-list');
     labels();
     document.addEventListener('solara:language', labels);
+    // La barra cambia de ancho con la ventana, y la letra, con los ajustes de accesibilidad.
+    fitPlaceholder(input, () => [tr('Busca cursos, artículos o temas', 'Search courses, articles or topics'), tr('Buscar', 'Search')]);
 
-    input.addEventListener('focus', open);
+    input.addEventListener('focus', () => { if (!quiet) open(); });
     input.addEventListener('click', open);
     input.addEventListener('pointerenter', () => { if (!posts) loadPosts(); }, { once: true });
     // Se va llenando mientras se escribe.
     input.addEventListener('input', () => { active = 0; if (isOpen()) draw(); else open(); });
+    // Escape cierra desde cualquier parte del buscador, también desde los botones de abajo.
+    root.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        if (isOpen()) { event.preventDefault(); event.stopPropagation(); dismiss(); }
+        else if (input.value) input.value = '';
+    });
     input.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') {
-            if (isOpen()) { event.preventDefault(); event.stopPropagation(); close(); }
-            else if (input.value) input.value = '';
-            return;
-        }
         if (!isOpen() && ['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) { event.preventDefault(); open(); return; }
         if (event.key === 'ArrowDown') { event.preventDefault(); setActive(active + 1); }
         else if (event.key === 'ArrowUp') { event.preventDefault(); setActive(active - 1); }
@@ -291,7 +303,7 @@ export function setupSearch() {
     // Al elegir una fila se cierra la lista; el enlace sigue su camino (o abre «Escríbenos»).
     list.addEventListener('click', (event) => { if (event.target.closest('.d-search-row')) close(); });
     panel.querySelector('.d-search-submit').addEventListener('click', () => go());
-    panel.querySelector('.d-search-close').addEventListener('click', () => { close(); input.focus(); });
+    panel.querySelector('.d-search-close').addEventListener('click', dismiss);
     // Clic fuera o foco fuera de la barra: se cierra.
     document.addEventListener('pointerdown', (event) => { if (isOpen() && !root.contains(event.target)) close(); });
     root.addEventListener('focusout', (event) => { if (!root.contains(event.relatedTarget)) close(); });

@@ -23,7 +23,7 @@ export function schoolsPage({ schools, paths, courses }) {
 export const schoolForm = (school, images, logos = []) => `<form novalidate><h2>${school ? 'Editar escuela' : 'Nueva escuela'}</h2><div class="adm-form">
     ${school ? '' : field('id', 'Identificador', '', { required: true, attrs: `${slugAttrs} autofocus`, help: 'Minúsculas, números y guiones.' })}
     ${field('topic', 'Tema', school?.topic, { required: true, attrs: slugAttrs, help: 'Clave interna que une la escuela con sus cursos (por ejemplo field-studies).' })}
-    ${field('title_es', 'Nombre (español)', school?.title_es, { required: true, wide: true })}${field('title_en', 'Nombre (inglés)', school?.title_en, { wide: true })}
+    ${field('title_es', 'Nombre (español)', school?.title_es, { required: true, wide: true, attrs: 'maxlength="160"' })}${field('title_en', 'Nombre (inglés)', school?.title_en, { wide: true, attrs: 'maxlength="160"' })}
     ${field('description_es', 'Descripción (español)', school?.description_es, { type: 'textarea', wide: true })}${field('description_en', 'Descripción (inglés)', school?.description_en, { type: 'textarea', wide: true })}
     ${imagePicker('image', 'Imagen', images, school?.image ?? 'forest', { wide: true, logos })}
     ${iconPicker(school?.shape, logos)}
@@ -34,7 +34,7 @@ export const pathForm = (path, { schools, paths, courses }) => `<form novalidate
     ${path ? '' : field('id', 'Identificador', '', { required: true, attrs: `${slugAttrs} autofocus` })}
     ${select('school_id', 'Escuela', [['', 'Ninguna'], ...schools.map((school) => [school.id, school.title_es])], path?.school_id)}
     ${field('position', 'Orden', path?.position ?? 0, { type: 'number', attrs: 'min="0" step="1"' })}
-    ${field('title_es', 'Nombre (español)', path?.title_es, { required: true, wide: true })}${field('title_en', 'Nombre (inglés)', path?.title_en, { wide: true })}
+    ${field('title_es', 'Nombre (español)', path?.title_es, { required: true, wide: true, attrs: 'maxlength="160"' })}${field('title_en', 'Nombre (inglés)', path?.title_en, { wide: true, attrs: 'maxlength="160"' })}
     ${field('description_es', 'Descripción (español)', path?.description_es, { type: 'textarea', wide: true })}${field('description_en', 'Descripción (inglés)', path?.description_en, { type: 'textarea', wide: true })}
     <label class="adm-field wide"><span>Cursos de la ruta</span><select name="course_ids" multiple size="8">${courses.map((course) => `<option value="${esc(course.id)}" ${path?.course_ids.includes(course.id) ? 'selected' : ''}>${esc(course.title_es)} (${esc(STATUS[course.status][0])})</option>`).join('')}</select><small>Ctrl o Cmd + clic para elegir varios. Solo se muestran en el sitio los publicados o próximamente.</small></label>
     <label class="adm-field wide"><span>Rutas previas recomendadas</span><select name="requires" multiple size="4">${paths.filter((item) => item.id !== path?.id).map((item) => `<option value="${esc(item.id)}" ${path?.requires.includes(item.id) ? 'selected' : ''}>${esc(item.title_es)}</option>`).join('')}</select></label>

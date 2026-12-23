@@ -3,6 +3,8 @@
 // el catálogo y las cuentas de la base de datos; sin ella (GitHub Pages) el sitio es demostración.
 import { json, securityHeaders } from '../lib/http.js';
 import { environmentOf } from '../config/environment.js';
+import { articlePage, courseForEnglishPage, coursePage, sitemap } from '../services/SeoService.js';
+import { headTags } from '../views/pageHead.js';
 
 class EnvironmentMeta {
     constructor(name) { this.name = name; }
@@ -11,10 +13,48 @@ class EnvironmentMeta {
     }
 }
 
+// Etiquetas de <head> que se reemplazan por las de la base de datos. En una página que no existe se quitan.
+const HEAD = ['link[rel="canonical"]', 'meta[property^="og:"]', 'meta[name="twitter:card"]', 'meta[name="robots"]', 'script[type="application/ld+json"]'];
+const TEXT = ['title', 'meta[name="description"]'];
+
+// Escribe en la página lo que hay ahora en la base (ver SeoService).
+function writePage(rewriter, { missing, head, texts = {} }) {
+    for (const selector of missing ? HEAD : [...HEAD, ...TEXT]) rewriter.on(`head > ${selector}`, { element: (element) => { element.remove(); } });
+    const tags = missing ? ['<meta name="robots" content="noindex">'] : headTags(head);
+    rewriter.on('head', { element: (element) => { element.append(tags.map((tag) => `    ${tag}\n`).join(''), { html: true }); } });
+    for (const [id, text] of Object.entries(texts)) rewriter.on(`#${id}`, { element: (element) => { element.setInnerContent(text); } });
+    return rewriter;
+}
+
+// Páginas con datos de la base: un artículo, la ficha general y las páginas fijas de los cursos.
+const FROM_DATABASE = /^\/(?:articulo|curso|cursos\/[a-z0-9-]+|courses\/[a-z0-9-]+)$/;
+
+// Datos de la página, o null para dejarla como está.
+async function databasePage(env, url, html) {
+    if (url.pathname === '/articulo') return articlePage(env, url.searchParams.get('post'));
+    if (url.pathname !== '/curso') {
+        // El curso de una página fija va escrito en <body data-course="…">.
+        const id = html.match(/ data-course="([a-z0-9-]+)"/)?.[1];
+        return id ? coursePage(env, id, { lang: url.pathname.startsWith('/courses/') ? 'en' : 'es', path: url.pathname }) : null;
+    }
+    const id = url.searchParams.get('curso') ?? '';
+    const page = await coursePage(env, id);
+    // Si el curso tiene página fija, la que deben mostrar los buscadores es esa: la ficha general sigue sin indexarse.
+    const fixed = !page.missing && (await env.ASSETS.fetch(new Request(new URL(`/cursos/${id}`, url), { method: 'HEAD' }))).ok;
+    return fixed ? null : page;
+}
+
+// Si la base falla, el sitio fijo se entrega igual.
+const orNull = (work) => work.catch((error) => {
+    console.error('No se pudo leer la base para esta página', error?.stack ?? error);
+    return null;
+});
+
 // Adónde mandar una página de curso que no existe:
 // - Direcciones viejas, de cuando las páginas estaban sueltas en site/ (/curso-campo, /course-…):
 //   a su lugar nuevo en cursos/ o courses/, para siempre (301).
-// - Cursos creados desde el panel, que no tienen página estática: a la ficha general (302).
+// - Cursos creados desde el panel, que no tienen página estática: a la ficha general (302). En inglés el nombre
+//   sale del título: servePage lo busca antes en la base y aquí queda el catálogo como último recurso.
 export function missingPageRedirect(pathname) {
     const old = pathname.match(/^\/(curso|course)-([a-z0-9-]+?)(?:\.html)?$/);
     if (old) return { to: `/${old[1] === 'curso' ? 'cursos' : 'courses'}/${old[2]}`, status: 301 };
@@ -22,6 +62,13 @@ export function missingPageRedirect(pathname) {
     if (course) return { to: `/curso.html?curso=${course[1]}`, status: 302 };
     if (/^\/courses\/[a-z0-9-]+(?:\.html)?$/.test(pathname)) return { to: '/catalogo.html', status: 302 };
     return null;
+}
+
+// Los parámetros de la dirección pedida (la ruta de la que viene, etiquetas de campañas) siguen en la nueva.
+function redirect(url, { to, status }) {
+    const target = new URL(to, url.origin);
+    for (const [name, value] of url.searchParams) if (!target.searchParams.has(name)) target.searchParams.append(name, value);
+    return Response.redirect(target.href, status);
 }
 
 const copy = (response, headers) => new Response(response.body, { status: response.status, statusText: response.statusText, headers });
@@ -32,10 +79,19 @@ export async function servePage(request, env, url) {
     try { decoded = decodeURIComponent(url.pathname); } catch { /* ruta mal codificada */ }
     if (/\.(mp4|m4v|webm|mov)$/i.test(decoded)) return json({ error: { code: 'not_found', message: 'No encontrado.' } }, { status: 404 });
 
-    const response = await env.ASSETS.fetch(request);
+    // Con datos de la base, el navegador no puede reutilizar una copia vieja: se pide sin sus condiciones de caché. Y
+    // siempre completa, también si solo piden las cabeceras (HEAD): el contenido dice de qué curso es.
+    const live = FROM_DATABASE.test(url.pathname) || url.pathname === '/sitemap.xml';
+    const response = await env.ASSETS.fetch(live ? new Request(url) : request);
     if (response.status === 404) {
-        const target = missingPageRedirect(url.pathname);
-        if (target) return Response.redirect(`${url.origin}${target.to}`, target.status);
+        const english = url.pathname.match(/^\/courses\/([a-z0-9-]+?)(?:\.html)?$/);
+        const id = english && await orNull(courseForEnglishPage(env, english[1]));
+        const target = id ? { to: `/curso.html?curso=${id}`, status: 302 } : missingPageRedirect(url.pathname);
+        if (target) return redirect(url, target);
+    }
+    if (live) {
+        const page = await serveLivePage(env, url, response);
+        return request.method === 'HEAD' ? new Response(null, page) : page;
     }
     if (!(response.headers.get('Content-Type') ?? '').includes('text/html')) return copy(response, securityHeaders(new Headers(response.headers)));
 
@@ -45,4 +101,17 @@ export async function servePage(request, env, url) {
         headers.set('Cache-Control', 'no-store');
     }
     return new HTMLRewriter().on('head', new EnvironmentMeta(environmentOf(env).name)).transform(copy(response, headers));
+}
+
+async function serveLivePage(env, url, response) {
+    const map = url.pathname === '/sitemap.xml';
+    const headers = securityHeaders(new Headers(response.headers), { html: !map });
+    if (!response.ok) return copy(response, headers);
+    headers.delete('ETag');
+    const text = await response.text();
+    if (map) return new Response(await orNull(sitemap(env, text)) ?? text, { headers });
+    const page = await orNull(databasePage(env, url, text));
+    if (page?.missing) headers.set('X-Robots-Tag', 'noindex');
+    const rewriter = new HTMLRewriter().on('head', new EnvironmentMeta(environmentOf(env).name));
+    return (page ? writePage(rewriter, page) : rewriter).transform(new Response(text, { status: page?.missing ? 404 : 200, headers }));
 }

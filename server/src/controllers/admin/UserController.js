@@ -1,6 +1,7 @@
 // Personas desde el panel: cuentas, roles, accesos a cursos, sesiones y enlaces de contraseña.
 import { json, readJson, notFound } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
+import { createSession } from '../../lib/auth.js';
 import { authorize } from '../../policies/StaffPolicy.js';
 import { ensureCanUpdate, ensureCanDelete } from '../../policies/UserPolicy.js';
 import { User } from '../../models/User.js';
@@ -42,16 +43,20 @@ export async function update(request, env, { id }) {
     const data = updateUserRequest(await readJson(request), before);
     ensureCanUpdate(admin, id, data);
     const changed = await users.updateUser(env, id, before, data);
+    const reason = users.needsResetLink(before, data);
+    const resetLink = reason ? await users.createResetLink(env, origin(request), id, admin.id) : null;
     await audit(env, request, admin, 'user.update', id, changed);
-    return json({ ok: true });
+    // Al cambiar su propio correo se cierran sus otras sesiones; en este dispositivo sigue, para que vea el enlace.
+    const headers = id === admin.id && changed.email ? { 'Set-Cookie': await createSession(env, request, id) } : {};
+    return json({ ok: true, ...(resetLink ? { resetLink, reason, expiresInHours: users.RESET_LINK_HOURS } : {}) }, { headers });
 }
 
 export async function destroy(request, env, { id }) {
     const admin = await authorize(env, request, 'users');
     ensureCanDelete(admin, id);
-    const user = await users.deleteUser(env, id);
+    const { user, remaining } = await users.deleteUser(env, id);
     await audit(env, request, admin, 'user.delete', id, { email: user.email });
-    return json({ ok: true });
+    return json({ ok: true, remaining });
 }
 
 export async function adjustCredits(request, env, { id }) {
@@ -79,6 +84,7 @@ export async function revokeEnrollment(request, env, { id, course }) {
 
 export async function revokeSessions(request, env, { id }) {
     const admin = await authorize(env, request, 'users');
+    if (!(await User.exists(env.DB, id))) throw notFound('Persona no encontrada.');
     await Session.deleteForUser(env.DB, id);
     await audit(env, request, admin, 'user.sessions.revoke', id);
     return json({ ok: true });

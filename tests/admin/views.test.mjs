@@ -1,15 +1,16 @@
 // Vistas del panel (site/admin/views/): reciben datos y devuelven HTML, así que se prueban sin navegador.
 import { test } from 'node:test';
+import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { coursesPage, coursePage, newCourseForm } from '../../site/admin/views/courses.js';
 import { usersPage, userPage } from '../../site/admin/views/users.js';
-import { ordersPage, refundForm, couponsPage } from '../../site/admin/views/sales.js';
-import { dashboardPage, warnings, mailStat } from '../../site/admin/views/dashboard.js';
-import { feedbackPage, auditPage, settingsPage } from '../../site/admin/views/site.js';
+import { ordersPage, orderDetail, refundForm, refundGuide, couponsPage, couponForm } from '../../site/admin/views/sales.js';
+import { dashboardPage, warnings, mailStat, lastDays, salesChart } from '../../site/admin/views/dashboard.js';
+import { feedbackPage, auditPage, settingsPage, ACTIONS } from '../../site/admin/views/site.js';
 import { blogPage, postForm, imageLine, insertParagraph } from '../../site/admin/views/blog.js';
 import { courseFields, lessonForm, lessonFiles, MAX_LESSON_FILES } from '../../site/admin/views/courses.js';
 import { navigation, loginForm } from '../../site/admin/views/layout.js';
-import { money, esc } from '../../site/admin/core/format.js';
+import { money, esc, businessDaysAfter } from '../../site/admin/core/format.js';
 import { pager } from '../../site/admin/core/html.js';
 
 const evil = '<img src=x onerror=alert(1)>';
@@ -44,6 +45,7 @@ test('ficha del curso: botones de orden en los extremos desactivados y enlace al
     assert.match(html, /data-move="-1" disabled/);
     assert.match(html, /1:15/);
     assert.match(html, /4 la completaron/);
+    assert.match(coursePage({ course: course(), lessons, enrollments: 1, completions: [{ position: 1, total: 1 }] }, { schools: [], images: [] }), /· 1 persona la completó</);
     assert.match(html, /\.\/media\/campo-1\.mp4/);
     assert.match(html, /Ver en el sitio/);
     assert.match(newCourseForm({ schools: [], images: [] }), /name="id"/);
@@ -57,12 +59,65 @@ test('la propia cuenta no puede cambiar su rol ni desactivarse ni borrarse', () 
     assert.equal(userPage({ data, courses: [], self: false }).includes('delete-user'), true);
 });
 
+test('mensajes: una solicitud sobre datos personales dice hasta cuándo se responde', () => {
+    // Jueves por la noche en Costa Rica (ya viernes en UTC): cinco días hábiles llegan al jueves siguiente.
+    assert.equal(businessDaysAfter('2026-12-11T04:30:00.000Z', 5), '2026-12-17');
+    assert.equal(businessDaysAfter('2026-12-12T18:00:00.000Z', 5), '2026-12-18', 'un sábado empieza a contar el lunes');
+    const card = (extra) => feedbackPage({ data: { feedback: [{ id: 'f', kind: 'ayuda', topic: 'datos personales', message: 'Borren mis datos', status: 'new', created_at: '2026-01-05T15:00:00.000Z', ...extra }], total: 1, page: 1, pageSize: 50 }, status: 'datos', exportUrl: '/x' });
+    assert.match(card(), /Plazo vencido<\/span> Había que responder a más tardar el 12 ene 2026/);
+    assert.match(card({ created_at: new Date().toISOString() }), /Con plazo<\/span> Responde a más tardar el /);
+    assert.doesNotMatch(card({ status: 'resolved' }), /a más tardar/);
+    assert.doesNotMatch(card({ topic: 'campo' }), /a más tardar/);
+    assert.match(card(), /href="#\/mensajes\?estado=datos" aria-current="true">Datos personales/);
+});
+
 test('pedidos: solo los pagados se pueden reembolsar; «Solo registrar» solo con PayPal', () => {
     const order = { id: 'SOL-1', user_id: 'u', full_name: 'Ana', email: 'a@b.c', items: 'Campo', status: 'paid', provider: 'demo', total: 39, currency: 'USD', created_at: '2026-01-01' };
     const html = ordersPage({ data: { orders: [order, { ...order, id: 'SOL-2', status: 'refunded' }], total: 2, page: 1, pageSize: 50 }, q: '', status: '', exportUrl: '/x' });
     assert.equal(html.match(/data-refund/g).length, 1);
     assert.equal(refundForm(order).includes('recordOnly'), false);
     assert.equal(refundForm({ ...order, provider: 'paypal' }).includes('recordOnly'), true);
+});
+
+test('pedidos: lo pagado con créditos se ve aparte del cupón, en la lista y en el detalle', () => {
+    const order = { id: 'SOL-1', user_id: 'u', full_name: 'Ana', email: 'a@b.c', items: 'Campo', status: 'paid', provider: 'demo', provider_capture_id: 'DEMO-SOL-1', subtotal: 39, discount: 12, coupon_code: 'TRES', credits_used: 900, credits_value: 9, total: 27, currency: 'USD', created_at: '2026-01-01', paid_at: '2026-01-01T12:00:00Z', terms_version: '1.0', terms_accepted_at: '2026-01-01T12:00:00Z' };
+    const list = (extra) => ordersPage({ data: { orders: [{ ...order, ...extra }], total: 1, page: 1, pageSize: 50 }, q: '', status: '', exportUrl: '/x' });
+    assert.match(list({}), /−USD 3 TRES/);
+    assert.match(list({}), /−USD 9 con 900 créditos/);
+    assert.match(list({ discount: 9, coupon_code: null }), /USD 27<br><span class="adm-muted adm-small">−USD 9 con 900 créditos<\/span><\/td>/, 'sin cupón, solo los créditos');
+    assert.doesNotMatch(list({ discount: 0, credits_used: 0, credits_value: 0, coupon_code: null }), /−USD/);
+    const detail = orderDetail({ order, items: [{ title: 'Campo', price: 39, lessons: 8, done: 1 }] });
+    assert.match(detail, /Descuento TRES<\/span><span>−USD 3/);
+    assert.match(detail, /Pagado con 900 créditos<\/span><span>−USD 9/);
+    assert.match(detail, /Aceptó las condiciones \(versión 1\.0\)/);
+    assert.doesNotMatch(detail, /PayPal/, 'un pago de prueba no se presenta como cobro de PayPal');
+    assert.match(refundForm(order), /vuelven a su cuenta los 900 créditos/);
+});
+
+test('reembolso: días desde el pago y avance por curso junto a la garantía, sin decidir', () => {
+    const order = { status: 'paid', total: 39, paid_at: '2026-12-10T18:00:00Z' };
+    const items = [{ title: evil, lessons: 8, done: 1 }, { title: 'Dos', lessons: 4, done: 1 }, { title: 'Sin dato' }];
+    const html = refundGuide(order, items, '2026-12-17');
+    assert.match(html, /hace 7 días \(10 dic 2026\): está dentro de los 7 días/);
+    assert.match(html, /1 de 8 clases completadas: <strong>12 %<\/strong> \(menos del 25 %\)/);
+    assert.match(html, /1 de 4 clases completadas: <strong>25 %<\/strong> \(25 % o más\)/);
+    assert.match(html, /No se pudo medir el avance/);
+    assert.match(html, /La decisión es tuya/);
+    assert.doesNotMatch(html, /<img src=x/);
+    assert.match(refundGuide(order, items, '2026-12-18'), /hace 8 días .*ya pasaron los 7 días/);
+    // 11 de diciembre a las 3 a. m. UTC todavía es 10 en Costa Rica.
+    assert.match(refundGuide({ ...order, paid_at: '2026-12-11T03:00:00Z' }, [], '2026-12-10'), /Se pagó hoy/);
+    assert.equal(refundGuide({ ...order, status: 'refunded' }, items), '');
+    assert.equal(refundGuide({ ...order, total: 0 }, items), '', 'un pedido gratis no tiene dinero que devolver');
+});
+
+test('cupones: «Activo» solo si se puede usar hoy; el día de vencimiento es el de Costa Rica', () => {
+    const coupon = (extra) => couponsPage({ coupons: [{ code: 'X', kind: 'percent', value: 10, active: 1, used: 2, max_uses: null, label_es: '', expires_at: null, ...extra }] });
+    assert.match(coupon({}), />Activo</);
+    assert.match(coupon({ expires_at: '2020-01-01T05:59:59.000Z' }), />Vencido<[\s\S]*31 dic 2019/);
+    assert.match(coupon({ max_uses: 2 }), />Sin usos</);
+    assert.match(coupon({ active: 0 }), />Inactivo</);
+    assert.match(couponForm({ code: 'X', kind: 'percent', value: 10, expires_at: '2027-01-01T05:59:59.000Z' }), /name="expires_at" type="date" value="2026-12-31"/);
 });
 
 test('cupones: porcentaje o monto, usos y vencimiento', () => {
@@ -83,6 +138,84 @@ test('inicio: avisa de PayPal, pagos de demostración y clases sin video; ventas
     const editorView = dashboardPage({ name: 'Eva Editora', stats, pending: [] });
     assert.match(editorView, /Hola, Eva/);
     assert.equal(editorView.includes('Ingresos'), false);
+});
+
+test('inicio: avisos por enviar a interesados, sin prometer que el sitio los manda', () => {
+    const stats = { courses: {}, lessons: { total: 0, withVideo: 0 }, newFeedback: 0, completedLessons: 0 };
+    const html = dashboardPage({ name: 'Ana', stats: { ...stats, pendingNotices: [{ course: 'campo', title: evil, total: 1 }] }, pending: [] });
+    assert.match(html, /todavía no envía ese correo solo/);
+    assert.match(html, /href="#\/interesados\?curso=campo"/);
+    assert.match(html, /1 persona</);
+    assert.doesNotMatch(html, /<img src=x/);
+    assert.doesNotMatch(dashboardPage({ name: 'Ana', stats, pending: [] }), /Avisos por enviar/);
+});
+
+test('inicio: la gráfica trae todos los días, sus fechas, el mayor monto y una tabla con lo mismo', () => {
+    const now = Date.parse('2026-12-22T15:00:00Z');
+    const daily = [{ day: '2026-12-10', orders: 2, total: 50 }, { day: '2026-12-22', orders: 1, total: 20.5 }];
+    const days = lastDays(daily, now);
+    assert.equal(days.length, 30);
+    assert.deepEqual([days[0], days.at(-1)], [{ day: '2026-11-23', orders: 0, total: 0 }, daily[1]]);
+    assert.equal(lastDays([{ day: '2026-11-22', orders: 1, total: 5 }], now).length, 31, 'el primer día parcial sale si tuvo ventas');
+    const html = salesChart(daily, now);
+    assert.match(html, /USD 70,50 en 3 pedidos\. El día más alto fue el 10 dic 2026, con USD 50\./);
+    assert.match(html, /<small>23 nov<\/small><small>22 dic<\/small>/);
+    assert.equal(html.match(/<tr><td>/g).length, 2);
+    assert.match(salesChart([], now), /Todavía no hay ventas/);
+});
+
+test('ajustes: PayPal apagado se explica con calma y con los pasos que faltan', () => {
+    const settings = { contactInfo: {}, salesPage: {}, access: {}, discountContactEmail: '' };
+    const card = (paypal) => settingsPage({ settings, paypal, demoPayments: false, paths: [] }).split('id="payments"')[1].split('</section>')[0];
+    const off = card({ enabled: false, env: 'sandbox', webhook: false, missing: ['client', 'secret', 'webhook'] });
+    assert.match(off, /<span class="adm-badge">Apagado<\/span>/);
+    assert.match(off, /apagado a propósito/);
+    assert.match(off, /No es una falla/);
+    assert.match(off, /<li>Crear la cuenta de PayPal Business de la escuela\.<\/li>/);
+    assert.match(off, /npm\.cmd run server:paypal-keys/);
+    assert.match(off, /Client ID\), la clave secreta \(Secret\) y el número del aviso automático \(Webhook ID\)/);
+    assert.match(off, /Listo: los pagos se activan solos/);
+    assert.doesNotMatch(off, /adm-badge (warn|bad)/, 'sin colores de error');
+    // Claves de prueba en el sitio publicado.
+    const test = card({ enabled: false, env: 'sandbox', webhook: true, missing: ['live'] });
+    assert.match(test, /Cambiar las claves de prueba por las de la cuenta real/);
+    assert.doesNotMatch(test, /Crear la cuenta/);
+    const live = card({ enabled: true, env: 'live', webhook: true, missing: [] });
+    assert.match(live, /Conectado · pagos reales/);
+    assert.doesNotMatch(live, /<ol|a propósito/);
+    assert.match(card({ enabled: true, env: 'live', webhook: false, missing: ['webhook'] }), /Lo que falta/);
+    assert.match(warnings({ courses: {}, lessons: { total: 0, withVideo: 0 } }, { paypal: { enabled: false }, settings: { contactInfo: { email: 'a@b.c' } } }).join(), /apagado hasta tener la cuenta oficial/);
+});
+
+test('ajustes: la portada dice qué campos todavía no se muestran en el sitio y los conserva', () => {
+    const html = settingsPage({ settings: { contactInfo: {}, salesPage: {}, access: {} }, paypal: { enabled: false }, demoPayments: false, paths: [] });
+    assert.match(html, /Todavía no se muestran en el sitio/);
+    for (const name of ['introVideo', 'students', 'rating', 'reviews', 'guarantee']) assert.match(html, new RegExp(`name="${name}"`));
+});
+
+test('registro: cada acción que guarda el servidor tiene su texto, y se lee de qué se trata', () => {
+    const dir = new URL('../../server/src/controllers/', import.meta.url);
+    const files = readdirSync(dir, { recursive: true }).filter((name) => name.endsWith('.js'));
+    const code = files.map((name) => readFileSync(new URL(name.replaceAll('\\', '/'), dir), 'utf8')).join('\n');
+    const actions = new Set([...code.matchAll(/'((?:agreement|certificate|coupon|course|credits|enrollment|feedback|lead|lesson|media|order|path|post|school|settings|setup|user)\.[a-z_.]+)'/g)].map((found) => found[1]));
+    assert.ok(actions.size > 40, 'se encontraron las acciones en el código');
+    assert.deepEqual([...actions].filter((action) => !ACTIONS[action]), []);
+    const entry = (extra) => auditPage({ data: { entries: [{ at: '2026-01-01', full_name: null, user_label: 'luis@ejemplo.test (cuenta borrada)', target: 'a1', detail: null, ...extra }], pageSize: 50 }, page: 1 });
+    assert.match(entry({ action: 'agreement.delete', detail: '{"institution":"Colegio Sol","code":"BECA-1"}' }), /Borró el convenio <strong>Colegio Sol<\/strong>/);
+    assert.match(entry({ action: 'media.restore', target: 'images/bosque.jpg' }), /Volvió a la versión original de <strong>images\/bosque\.jpg/);
+    assert.match(entry({ action: 'lead.update' }), /luis@ejemplo\.test \(cuenta borrada\)/);
+});
+
+test('blog: campos para buscadores, texto de la portada y fuentes, con sus límites', () => {
+    const html = postForm({ id: 'p', title_es: 'Uno', status: 'draft', seo_title_es: evil, sources: 'Una fuente\nhttps://ejemplo.org' }, { images: ['field'], courses: [] });
+    for (const [name, max] of [['seo_title_es', 70], ['seo_title_en', 70], ['seo_description_es', 170], ['seo_description_en', 170], ['image_alt_es', 200], ['image_alt_en', 200], ['sources', 4000]]) {
+        assert.match(html, new RegExp(`name="${name}"[^>]*maxlength="${max}"`), name);
+    }
+    assert.match(html, />Una fuente\nhttps:\/\/ejemplo\.org<\/textarea>/);
+    assert.equal(html.includes('<img src=x'), false);
+    // El panel vive en /admin.html: el enlace al artículo es relativo a esa carpeta (GitHub Pages usa /Solana/).
+    const list = blogPage({ posts: [{ id: 'p', title_es: 'Uno', topic: 'campo', status: 'published' }], me: { id: 'x', role: 'admin' } });
+    assert.match(list, /href="\.\/articulo\.html\?post=p"/);
 });
 
 test('menú, acceso, dinero y paginación', () => {
@@ -111,7 +244,8 @@ test('inicio: correos enviados en 24 horas frente al límite diario', () => {
     const mail = { configured: true, provider: 'google', from: 'info@solarafieldschool.com', sent: 12, failed: 1, limit: 2000, remaining: 1988 };
     assert.match(mailStat(mail), /12 de 2\.000/);
     assert.match(mailStat(mail), /Quedan 1\.988/);
-    assert.match(mailStat(mail), /1 no se pudieron enviar/);
+    assert.match(mailStat(mail), /1 no se pudo enviar/);
+    assert.match(mailStat({ ...mail, failed: 2 }), /2 no se pudieron enviar/);
     assert.equal(mailStat(mail).includes('is-warn'), false);
     assert.match(mailStat({ ...mail, sent: 1900, remaining: 100 }), /is-warn/, 'avisa cuando quedan menos del 10 %');
     assert.match(mailStat({ ...mail, configured: false }), /no está configurado/);

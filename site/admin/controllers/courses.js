@@ -1,10 +1,11 @@
 // Controlador de cursos y clases: lista, ficha, formularios, orden y subida de videos.
-import { refresh, sessionEnded } from '../core/events.js';
-import { toast, fail, busy, dialog, confirmAction, onFormSubmit } from '../core/ui.js';
+import { sessionEnded } from '../core/events.js';
+import { toast, fail, busy, dialog, openWith, confirmAction, submitForm, redraw, reloader, goTo } from '../core/ui.js';
+import { money } from '../core/format.js';
 import { Courses, Lessons, Schools, Media } from '../models/catalog.js';
 import { can } from '../core/state.js';
 import { bindPickers } from './media.js';
-import { coursesPage, coursePage, newCourseForm, lessonForm, lessonFiles } from '../views/courses.js';
+import { coursesPage, coursePage, newCourseForm, lessonForm, lessonFiles, earlyPriceToday, COURSE_PARTS } from '../views/courses.js';
 
 // Escuelas e imágenes que necesita el formulario del curso.
 async function formOptions() {
@@ -15,46 +16,172 @@ async function formOptions() {
 export async function index({ el, query }) {
     const courses = await Courses.all();
     el.innerHTML = coursesPage({ courses, filter: query.get('estado') ?? '' });
-    el.querySelector('#new-course').addEventListener('click', openNewCourse);
+    const button = el.querySelector('#new-course');
+    button.addEventListener('click', () => openWith(button, formOptions, openNewCourse));
 }
 
-async function openNewCourse() {
-    const box = dialog(newCourseForm(await formOptions()), {
+function openNewCourse(options) {
+    bindPickers(dialog(newCourseForm(options), {
         wide: true,
         onSubmit: async (data) => {
             const created = await Courses.create(data);
             toast('Curso creado. Ahora agrega sus clases.');
-            location.hash = `#/cursos/${created.id}`;
+            goTo(`#/cursos/${created.id}`);
         }
-    });
-    bindPickers(box);
+    }));
 }
 
-function openLesson(courseId, lesson) {
-    const box = dialog(lessonForm(lesson, { canPrice: can('pricing') }), {
-        wide: true,
-        onSubmit: async (data) => {
-            if (lesson) await Lessons.update(lesson.id, data);
-            else await Lessons.create(courseId, data);
-            toast(lesson ? 'Clase guardada.' : 'Clase agregada. Ábrela con «Editar» para adjuntar archivos o sube su video.');
-            refresh();
+// ---------- Subida de videos ----------
+
+// Videos que se están subiendo, por clase. No dependen de la pantalla: la fila sigue bloqueada y con su
+// avance aunque la lista se vuelva a dibujar o la persona cambie de sección.
+const uploads = new Map();
+export const uploading = () => [...uploads.values()];
+
+// Ficha de curso que está en pantalla: { id, el, draw, reload }.
+let view = null;
+const isShown = (courseId) => view?.id === courseId && view.el.isConnected;
+
+function paintUpload(lessonId) {
+    const row = [...document.querySelectorAll('#lesson-list [data-id]')].find((item) => item.dataset.id === lessonId);
+    if (!row) return;
+    const percent = Math.round(uploads.get(lessonId).share * 100);
+    const bar = row.querySelector('.adm-progress');
+    bar.hidden = false;
+    bar.setAttribute('aria-valuenow', percent);
+    bar.firstElementChild.style.width = `${percent}%`;
+    row.querySelectorAll('button, input').forEach((element) => { element.disabled = true; });
+}
+
+async function uploadVideo(courseId, lesson, file) {
+    const upload = { title: lesson.title_es, share: 0 };
+    uploads.set(lesson.id, upload);
+    paintUpload(lesson.id);
+    let done = false;
+    try {
+        await Media.uploadVideo(lesson.id, file, (share) => { upload.share = share; paintUpload(lesson.id); });
+        done = true;
+        toast(`Video de «${lesson.title_es}» subido.`);
+    } catch (error) {
+        if (error?.status === 401) fail(error);
+        else toast(`No se subió el video de «${lesson.title_es}». ${error?.message ?? ''}`.trim(), true);
+    }
+    uploads.delete(lesson.id);
+    // Si se sigue viendo este curso, cambia solo la lista de clases. En otra sección basta con el aviso.
+    if (isShown(courseId)) await (done ? view.reload() : view.draw());
+}
+
+// ---------- Ficha del curso ----------
+
+export async function show({ el, id }) {
+    const [first, options] = await Promise.all([Courses.find(id), formOptions()]);
+    let detail = first;
+    // Fecha del último cambio que tenía el curso al dibujar su formulario. Va con lo que se guarda: si otra
+    // persona lo cambió después, el servidor avisa en lugar de borrar su cambio.
+    let stamp = detail.course.updated_at;
+    el.innerHTML = coursePage(detail, options);
+    bindPickers(el.querySelector('#course-form'));
+
+    // Vuelve a dibujar la ficha por partes: los datos del curso se quedan como están si hay algo escrito.
+    const draw = (next = detail) => {
+        detail = next;
+        const changed = redraw(el, coursePage(detail, options), COURSE_PARTS);
+        if (changed.includes('#course-data')) {
+            stamp = detail.course.updated_at;
+            bindPickers(el.querySelector('#course-form'));
+        }
+        for (const lessonId of uploads.keys()) paintUpload(lessonId);
+    };
+    const reload = reloader(el, () => Courses.find(id), draw);
+    view = { id, el, draw, reload };
+    for (const lessonId of uploads.keys()) paintUpload(lessonId);
+
+    function openLesson(lesson) {
+        const box = dialog(lessonForm(lesson, { canPrice: can('pricing') }), {
+            wide: true,
+            onSubmit: async (data) => {
+                try {
+                    if (lesson) await Lessons.update(lesson.id, { ...data, updated_at: lesson.updated_at });
+                    else await Lessons.create(id, data);
+                } catch (error) {
+                    // Otra persona cambió la clase: al volver a abrirla se ve la versión nueva.
+                    if (error?.code === 'stale') reload();
+                    throw error;
+                }
+                toast(lesson ? 'Clase guardada.' : 'Clase agregada. Ábrela con «Editar» para adjuntar archivos o sube su video.');
+                reload();
+            }
+        });
+        if (lesson) bindLessonFiles(box, lesson, reload);
+    }
+
+    el.addEventListener('submit', async (event) => {
+        const form = event.target;
+        if (form.id !== 'course-form') return;
+        event.preventDefault();
+        // Pasar un Early Bird a otro estado borra su precio anticipado. Se avisa antes de guardar.
+        const early = earlyPriceToday(detail.course);
+        if (early !== null && form.elements.status.value !== 'presale'
+            && !(await confirmAction(`Se quitará el precio Early Bird de ${money(early)}. Solo el administrador puede volver a ponerlo.`, { label: 'Guardar sin Early Bird' }))) return;
+        const saved = await submitForm(form, async (data) => { stamp = (await Courses.update(id, { ...data, updated_at: stamp })).updated_at; });
+        if (!saved) return;
+        toast('Curso guardado.');
+        reload();
+    });
+
+    let moving = false;
+    el.addEventListener('click', async (event) => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        if (button.id === 'add-lesson') return openLesson();
+        if (button.id === 'delete-course') {
+            if (!(await confirmAction(`Se borrará «${detail.course.title_es}» con todas sus clases y videos. Si ya tiene ventas, el sistema te pedirá archivarlo.`, { label: 'Borrar curso' }))) return;
+            return busy(button, async () => { await Courses.remove(id); toast('Curso borrado.'); goTo('#/cursos'); });
+        }
+        const lesson = detail.lessons.find((item) => item.id === button.closest('[data-id]')?.dataset.id);
+        if (!lesson) return;
+        if (button.matches('[data-edit]')) return openLesson(lesson);
+        if (button.matches('[data-move]')) {
+            // Un cambio de orden a la vez: el siguiente parte de la lista ya actualizada.
+            if (moving) return;
+            moving = true;
+            const ids = detail.lessons.map((item) => item.id);
+            const from = ids.indexOf(lesson.id);
+            const to = from + Number(button.dataset.move);
+            [ids[from], ids[to]] = [ids[to], ids[from]];
+            await busy(button, () => Lessons.reorder(id, ids));
+            await reload(); // también si falló: otra persona pudo agregar o borrar una clase
+            moving = false;
+            return;
+        }
+        if (button.matches('[data-unvideo]')) {
+            if (!(await confirmAction(`Se quitará el video de «${lesson.title_es}».`, { label: 'Quitar video' }))) return;
+            return busy(button, async () => { await Lessons.removeVideo(lesson.id); toast('Video quitado.'); reload(); });
+        }
+        if (button.matches('[data-delete]')) {
+            if (!(await confirmAction(`Se borrará la clase «${lesson.title_es}» y su video. Las demás se renumeran.`, { label: 'Borrar clase' }))) return;
+            return busy(button, async () => { await Lessons.remove(lesson.id); toast('Clase borrada.'); reload(); });
         }
     });
-    if (lesson) bindLessonFiles(box, lesson);
+    el.addEventListener('change', (event) => {
+        const input = event.target.closest('[data-upload]');
+        const file = input?.files?.[0];
+        const lesson = file && detail.lessons.find((item) => item.id === input.closest('[data-id]').dataset.id);
+        if (lesson) uploadVideo(id, lesson, file);
+    });
 }
 
 // Archivos de la clase dentro del diálogo: se suben o se quitan al momento y la lista se redibuja.
-function bindLessonFiles(box, lesson) {
+// `changed` actualiza la lista de clases, que muestra cuántos archivos tiene cada una.
+function bindLessonFiles(box, lesson, changed) {
     const area = box.querySelector('#lesson-files').parentElement;
-    let changed = false;
-    const redraw = (message) => {
+    const redrawFiles = (message) => {
         area.innerHTML = `<span class="adm-label">Archivos de la clase</span>${lessonFiles(lesson)}`;
         if (message) area.querySelector('#lesson-files-status').textContent = message;
+        // El botón que se usó ya no existe: el cursor del teclado sigue en esta parte de la ventana.
+        if (!box.contains(document.activeElement)) area.querySelector('[data-file-upload], [data-unfile]')?.focus();
     };
-    const showError = (error) => {
-        if (error?.status === 401) { box.close(); return sessionEnded(); }
-        redraw(error?.message ?? 'No se pudo completar.');
-    };
+    const showError = (error) => (error?.status === 401 ? sessionEnded() : redrawFiles(error?.message ?? 'No se pudo completar.'));
     area.addEventListener('change', async (event) => {
         const input = event.target.closest('[data-file-upload]');
         const file = input?.files?.[0];
@@ -64,86 +191,23 @@ function bindLessonFiles(box, lesson) {
         try {
             const saved = await Lessons.uploadFile(lesson.id, file);
             lesson.files = [...(lesson.files ?? []), saved];
-            changed = true;
-            redraw(`«${saved.name}» quedó adjunto.`);
+            redrawFiles(`«${saved.name}» quedó adjunto.`);
+            changed();
         } catch (error) { showError(error); }
     });
     area.addEventListener('click', async (event) => {
         const button = event.target.closest('[data-unfile]');
         if (!button) return;
         const fileId = button.closest('[data-file]').dataset.file;
+        const name = lesson.files.find((item) => item.id === fileId)?.name ?? 'el archivo';
+        // confirm() y no confirmAction: esta última reemplazaría el formulario de la clase.
+        if (!confirm(`Se quitará «${name}» de esta clase y ya no se podrá descargar. ¿Quieres quitarlo?`)) return;
         button.disabled = true;
         try {
             await Lessons.removeFile(lesson.id, fileId);
-            const removed = lesson.files.find((item) => item.id === fileId);
             lesson.files = lesson.files.filter((item) => item.id !== fileId);
-            changed = true;
-            redraw(`Se quitó «${removed?.name ?? 'el archivo'}».`);
+            redrawFiles(`Se quitó «${name}».`);
+            changed();
         } catch (error) { showError(error); }
-    });
-    // La lista de clases muestra cuántos archivos tiene cada una: se actualiza al cerrar.
-    box.addEventListener('close', () => { if (changed) refresh(); }, { once: true });
-}
-
-export async function show({ el, id }) {
-    const [detail, options] = await Promise.all([Courses.find(id), formOptions()]);
-    const { course, lessons } = detail;
-    el.innerHTML = coursePage(detail, options);
-    bindPickers(el.querySelector('#course-form'));
-
-    onFormSubmit(el.querySelector('#course-form'), async (data) => {
-        await Courses.update(id, data);
-        toast('Curso guardado.');
-        refresh();
-    });
-    el.querySelector('#delete-course').addEventListener('click', async () => {
-        if (!(await confirmAction(`Se borrará «${course.title_es}» con todas sus clases y videos. Si ya tiene ventas, el sistema te pedirá archivarlo.`, { label: 'Borrar curso' }))) return;
-        await busy(null, async () => { await Courses.remove(id); toast('Curso borrado.'); location.hash = '#/cursos'; });
-    });
-    el.querySelector('#add-lesson').addEventListener('click', () => openLesson(id));
-
-    const list = el.querySelector('#lesson-list');
-    list.addEventListener('click', async (event) => {
-        const button = event.target.closest('button');
-        const row = event.target.closest('[data-id]');
-        if (!button || !row) return;
-        const lesson = lessons.find((item) => item.id === row.dataset.id);
-        if (button.matches('[data-edit]')) return openLesson(id, lesson);
-        if (button.matches('[data-move]')) {
-            const ids = lessons.map((item) => item.id);
-            const from = ids.indexOf(lesson.id);
-            const to = from + Number(button.dataset.move);
-            [ids[from], ids[to]] = [ids[to], ids[from]];
-            return busy(button, async () => { await Lessons.reorder(id, ids); refresh(); });
-        }
-        if (button.matches('[data-unvideo]')) {
-            if (!(await confirmAction(`Se quitará el video de «${lesson.title_es}».`, { label: 'Quitar video' }))) return;
-            return busy(button, async () => { await Lessons.removeVideo(lesson.id); toast('Video quitado.'); refresh(); });
-        }
-        if (button.matches('[data-delete]')) {
-            if (!(await confirmAction(`Se borrará la clase «${lesson.title_es}» y su video. Las demás se renumeran.`, { label: 'Borrar clase' }))) return;
-            return busy(button, async () => { await Lessons.remove(lesson.id); toast('Clase borrada.'); refresh(); });
-        }
-    });
-
-    // Subida de video con barra de progreso; la fila queda bloqueada mientras sube.
-    list.addEventListener('change', async (event) => {
-        const input = event.target.closest('[data-upload]');
-        const file = input?.files?.[0];
-        if (!file) return;
-        const row = input.closest('[data-id]');
-        const bar = row.querySelector('.adm-progress');
-        const controls = row.querySelectorAll('button, input');
-        bar.hidden = false;
-        controls.forEach((element) => { element.disabled = true; });
-        try {
-            await Media.uploadVideo(row.dataset.id, file, (share) => { bar.firstElementChild.style.width = `${Math.round(share * 100)}%`; });
-            toast('Video subido.');
-            refresh();
-        } catch (error) {
-            bar.hidden = true;
-            controls.forEach((element) => { element.disabled = false; });
-            fail(error);
-        }
     });
 }

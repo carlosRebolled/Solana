@@ -3,9 +3,14 @@
 // DEMO_PAYMENTS = "true" (ver config/environment.js).
 import { badRequest, conflict, forbidden, HttpError } from '../lib/http.js';
 import { orderId as newOrderId } from '../lib/crypto.js';
-import { paypalEnabled, createPaypalOrder, capturePaypalOrder } from '../lib/paypal.js';
+import { paypalEnabled, createPaypalOrder, capturePaypalOrder, findPaypalOrder } from '../lib/paypal.js';
+import { saleOf } from '../lib/courseSale.js';
+import { Coupon } from '../models/Coupon.js';
+import { Course } from '../models/Course.js';
+import { Enrollment } from '../models/Enrollment.js';
 import { Order } from '../models/Order.js';
 import { environmentOf } from '../config/environment.js';
+import { TERMS_VERSION } from '../config/legal.js';
 import { priceCart, fulfillOrder, refundOrder } from './OrderService.js';
 import { cartIds } from '../requests/sales.js';
 
@@ -13,21 +18,46 @@ export const demoPaymentsEnabled = (env) => environmentOf(env).demoPayments;
 
 // PayPal devuelve el monto como texto con dos decimales.
 const amountText = (cents) => (cents / 100).toFixed(2);
+const amountCents = (amount) => Math.round(Number(amount?.value ?? NaN) * 100);
+const chargedExactly = (capture, order) => capture?.amount?.value === amountText(order.total_cents) && capture.amount.currency_code === order.currency;
 
-export async function startCheckout(env, user, { method, buyer, courses, coupon, useCredits }, ip) {
+// Lo que lee el equipo en la nota del pedido.
+const IN_REVIEW = 'PayPal está revisando este cobro. El acceso se da solo cuando PayPal lo confirme.';
+const NO_ANSWER = 'PayPal no contestó al cobrar y no se sabe si el cobro se hizo. Se revisa solo; si mañana sigue pendiente, búscalo en PayPal.';
+const RETURNED = 'PayPal devolvió este cobro antes de que se diera el acceso.';
+// Lo que lee la persona si intenta pagar otra vez mientras tanto.
+const CONFIRMING = 'Tu pago anterior de uno de estos cursos todavía se está confirmando con PayPal. Espera unos minutos y revisa tu campus: si el curso no aparece, vuelve a intentarlo.';
+const CAPTURE_WAIT = 10 * 60 * 1000;
+
+export async function startCheckout(env, user, { method, buyer, courses, coupon, useCredits, expectedTotal = null, acceptTerms = false }, network) {
+    const ids = cartIds(courses);
+    // Con un cobro anterior de alguno de estos cursos sin respuesta final, no se cobra otra vez.
+    for (const charge of await Order.chargesWithCourses(env.DB, user.id, ids)) {
+        if (charge.provider_capture_id) throw conflict('PayPal todavía está revisando tu pago de uno de estos cursos. Cuando lo confirme, el curso aparecerá en tu campus: no hace falta que pagues otra vez.');
+        if (Date.parse(charge.capturing_at) > Date.now() - CAPTURE_WAIT) throw conflict(CONFIRMING);
+        await settleCharge(env, charge);
+    }
     // Un pago anterior sin terminar con los mismos cursos se cancela antes de calcular, así sus
     // créditos apartados vuelven a estar disponibles y no se cobra dos veces.
-    await env.DB.batch([Order.cancelPendingWithCoursesStatement(env.DB, user.id, cartIds(courses))]);
-    const cart = await priceCart(env, user, courses, coupon, ip, { useCredits });
+    await env.DB.batch([Order.cancelPendingWithCoursesStatement(env.DB, user.id, ids)]);
+    const cart = await priceCart(env, user, courses, coupon, network, { useCredits });
+    // Lo que la persona vio en la página debe ser lo que se cobra (el precio pudo cambiar con la página abierta).
+    if (expectedTotal !== null && expectedTotal !== cart.total) {
+        throw new HttpError(409, 'total_changed', `El total cambió a ${cart.currency} ${amountText(cart.total)}. No se hizo ningún cobro: revisa el resumen y confirma de nuevo.`,
+            { total: cart.total / 100, subtotal: cart.subtotal / 100, discount: cart.discount / 100, currency: cart.currency });
+    }
     const provider = cart.total === 0 ? 'free' : method;
     if (provider === 'demo' && !demoPaymentsEnabled(env)) throw forbidden('Los pagos de demostración están desactivados.');
     if (provider === 'paypal' && !paypalEnabled(env)) throw new HttpError(503, 'payments_unavailable', 'Los pagos con PayPal todavía no están activos.');
 
     const order = {
         id: newOrderId(), user_id: user.id, subtotal_cents: cart.subtotal, discount_cents: cart.discount, total_cents: cart.total,
-        currency: cart.currency, coupon_code: cart.coupon?.code ?? null, provider, credits_used: cart.credits
+        currency: cart.currency, coupon_code: cart.coupon?.code ?? null, provider, credits_used: cart.credits, credits_value_cents: cart.creditDiscount,
+        // Condiciones aceptadas: al marcar la casilla de este pago o, si no, las que ya aceptó en su cuenta.
+        terms_version: acceptTerms ? TERMS_VERSION : user.terms_version ?? null,
+        terms_accepted_at: acceptTerms ? new Date().toISOString() : user.terms_accepted_at ?? null
     };
-    await Order.create(env.DB, order, buyer, cart.items);
+    if (!(await Order.create(env.DB, order, buyer, cart.items))) throw conflict('Tus créditos cambiaron mientras pagabas. Vuelve a intentarlo.');
 
     const summary = { order: order.id, subtotal: cart.subtotal / 100, discount: cart.discount / 100, credits: cart.credits, creditDiscount: cart.creditDiscount / 100, total: cart.total / 100, currency: cart.currency, provider };
     if (provider === 'free') {
@@ -35,34 +65,115 @@ export async function startCheckout(env, user, { method, buyer, courses, coupon,
         return { ...summary, status: 'paid' };
     }
     if (provider === 'paypal') {
-        const paypal = await createPaypalOrder(env, order, cart.items);
+        const paypal = await createPaypalOrder(env, order, cart.items).catch(async (error) => {
+            // Sin orden en PayPal no hay nada que pagar: se suelta el pedido y los créditos que apartó.
+            await Order.cancelIfPending(env.DB, order.id);
+            throw error;
+        });
         await Order.setProviderOrder(env.DB, order.id, paypal.id);
         return { ...summary, status: 'pending', paypalOrderId: paypal.id };
     }
     return { ...summary, status: 'pending' };
 }
 
+// Última revisión antes de cobrar: si con el pago abierto la persona recibió alguno de los cursos (por ejemplo, con
+// una beca), uno dejó de estar a la venta o el código de descuento se quedó sin usos, el pedido se cancela sin cobrar.
+// El precio no se revisa: vale el que la persona aprobó.
+async function ensureStillPayable(env, order) {
+    const items = await Order.items(env.DB, order.id);
+    const ids = items.map((item) => item.course_id);
+    const [courses, owned, coupon] = await Promise.all([
+        Course.findForSale(env.DB, ids), Enrollment.courseIds(env.DB, order.user_id), order.coupon_code ? Coupon.find(env.DB, order.coupon_code) : null
+    ]);
+    const onSale = courses.filter((course) => ['presale', 'available'].includes(saleOf(course).state));
+    let problem = null;
+    if (ids.some((id) => owned.has(id))) problem = 'Ya tienes acceso a uno de los cursos de este pedido. No se hizo ningún cobro: vuelve a pagar solo los cursos que te faltan.';
+    else if (onSale.length < ids.length) problem = 'Uno de los cursos de este pedido ya no está a la venta. No se hizo ningún cobro: quítalo del carrito y vuelve a intentarlo.';
+    else if (coupon && coupon.max_uses !== null && coupon.used >= coupon.max_uses) problem = 'El código de descuento ya no tiene usos disponibles. No se hizo ningún cobro: revisa el total y vuelve a intentarlo.';
+    if (!problem) return;
+    await Order.releaseCapture(env.DB, order.id);
+    await Order.cancelIfPending(env.DB, order.id);
+    throw conflict(problem);
+}
+
+// ¿PayPal ya cobró este pedido? Se le pregunta cuando un intento anterior quedó sin respuesta.
+const alreadyCharged = async (env, order) => Boolean((await findPaypalOrder(env, order.provider_order_id)).purchase_units?.[0]?.payments?.captures?.length);
+
+// No se sabe si PayPal cobró. El pedido sigue marcado, así que sus cursos no se cobran otra vez mientras tanto.
+async function unconfirmed(env, order) {
+    await Order.addNote(env.DB, order.id, NO_ANSWER);
+    return new HttpError(502, 'payment_unconfirmed', 'No recibimos la respuesta de PayPal, así que todavía no sabemos si el cobro se hizo. Espera unos minutos y revisa tu campus antes de volver a pagar: si se hizo, el curso aparecerá ahí.');
+}
+
 export async function captureCheckout(env, order) {
     if (order.status === 'paid') return { order: order.id, status: 'paid' };
     if (order.status !== 'pending') throw conflict('Este pedido ya no se puede pagar.');
+    const demo = order.provider === 'demo';
+    if (demo && !demoPaymentsEnabled(env)) throw forbidden('Los pagos de demostración están desactivados.');
+    if (!demo && (order.provider !== 'paypal' || !order.provider_order_id)) throw badRequest('Este pedido no usa PayPal.');
+    // Un intento anterior de cobrar este pedido quedó sin respuesta: puede que PayPal ya lo haya cobrado.
+    const unanswered = !demo && Boolean(order.capturing_at);
+    // Con provider_capture_id el cobro ya existe (PayPal lo está revisando): ahí solo falta su respuesta.
+    if (!order.provider_capture_id) {
+        // Desde aquí, y hasta saber qué contestó PayPal, el pedido no se cancela ni se cobra otro con sus cursos.
+        if (!(await Order.claimCapture(env.DB, order.id))) {
+            const { status } = await Order.find(env.DB, order.id);
+            throw conflict(status === 'pending' ? CONFIRMING : 'Este pedido ya no se puede pagar.');
+        }
+        // Si ya se cobró solo falta entregarlo: lo que cambió después (el cupón, la venta) no lo cancela.
+        const charged = unanswered && await alreadyCharged(env, order).catch(async () => { throw await unconfirmed(env, order); });
+        if (!charged) await ensureStillPayable(env, order);
+    }
 
-    if (order.provider === 'demo') {
-        if (!demoPaymentsEnabled(env)) throw forbidden('Los pagos de demostración están desactivados.');
+    if (demo) {
         await fulfillOrder(env, order.id, { captureId: `DEMO-${order.id}` });
         return { order: order.id, status: 'paid' };
     }
-    if (order.provider !== 'paypal' || !order.provider_order_id) throw badRequest('Este pedido no usa PayPal.');
-    const result = await capturePaypalOrder(env, order.provider_order_id);
+    const result = await capturePaypalOrder(env, order.provider_order_id).catch(async (error) => {
+        // El pedido se suelta solo si se sabe que no hubo cobro: PayPal lo dijo, o ni siquiera se le llegó a pedir.
+        if (error.code === 'paypal_unknown' || (unanswered && !error.answered)) throw await unconfirmed(env, order);
+        await Order.releaseCapture(env.DB, order.id);
+        throw error;
+    });
     const capture = result.purchase_units?.[0]?.payments?.captures?.[0];
-    const paid = result.status === 'COMPLETED' && capture?.status === 'COMPLETED';
     // Se comprueba que PayPal cobró exactamente el total calculado por el servidor.
-    if (!paid || capture.amount?.value !== amountText(order.total_cents) || capture.amount?.currency_code !== order.currency) {
-        console.error('Captura de PayPal no válida', order.id, result.status, capture?.status, capture?.amount);
-        await Order.markFailed(env.DB, order.id, `PayPal: ${result.status ?? 'sin estado'} ${capture?.amount?.value ?? ''}`.trim());
-        throw new HttpError(402, 'payment_failed', 'PayPal no confirmó el pago. No se hizo ningún cargo de acceso.');
+    const exact = chargedExactly(capture, order);
+    // PayPal puede retener un cobro para revisarlo: el pedido sigue pendiente y se entrega con su aviso.
+    if (exact && capture.status === 'PENDING') {
+        await Order.markInReview(env.DB, order.id, capture.id, IN_REVIEW);
+        return { order: order.id, status: 'pending', inReview: true };
     }
-    await fulfillOrder(env, order.id, { captureId: capture.id });
+    if (!exact || result.status !== 'COMPLETED' || capture.status !== 'COMPLETED') {
+        console.error('Captura de PayPal no válida', order.id, result.status, capture?.status, capture?.amount);
+        await Order.markFailed(env.DB, order.id, `PayPal: ${capture?.status ?? result.status ?? 'sin estado'} ${capture?.amount?.value ?? ''}`.trim());
+        throw new HttpError(402, 'payment_failed', 'PayPal no confirmó el pago, así que todavía no tienes acceso al curso. Revisa tu cuenta de PayPal y, si no aparece el cobro, inténtalo de nuevo o usa otro medio de pago.');
+    }
+    // El dinero ya se cobró: se entrega aunque el estado del pedido haya cambiado mientras tanto.
+    await fulfillOrder(env, order.id, { captureId: capture.id, confirmedPayment: true });
     return { order: order.id, status: 'paid' };
+}
+
+// Le pregunta a PayPal cómo quedó un cobro del que nunca llegó la respuesta final y deja el pedido como corresponde.
+export async function settleCharge(env, order) {
+    const result = await findPaypalOrder(env, order.provider_order_id);
+    const capture = result.purchase_units?.[0]?.payments?.captures?.[0];
+    if (!capture) {
+        await Order.releaseCapture(env.DB, order.id);
+        await Order.addNote(env.DB, order.id, 'PayPal confirmó que este cobro no se hizo.');
+    } else if (capture.status === 'REFUNDED') {
+        await Order.markReturned(env.DB, order.id, capture.id, RETURNED);
+    } else if (!chargedExactly(capture, order) || ['DECLINED', 'FAILED'].includes(capture.status)) {
+        await Order.markFailed(env.DB, order.id, `PayPal: ${capture.status} ${capture.amount?.value ?? ''}`.trim());
+    } else if (['COMPLETED', 'PARTIALLY_REFUNDED'].includes(capture.status)) {
+        await fulfillOrder(env, order.id, { captureId: capture.id, confirmedPayment: true });
+        if (capture.status === 'PARTIALLY_REFUNDED') {
+            const returned = (result.purchase_units[0].payments.refunds ?? []).reduce((sum, refund) => sum + (amountCents(refund.amount) || 0), 0);
+            await Order.setPartialRefund(env.DB, order.id, returned);
+            await Order.addNote(env.DB, order.id, 'PayPal ya devolvió una parte de este cobro. Revisa el monto en PayPal.');
+        }
+    } else {
+        await Order.markInReview(env.DB, order.id, capture.id, IN_REVIEW);
+    }
 }
 
 export async function cancelCheckout(env, order) {
@@ -70,22 +181,65 @@ export async function cancelCheckout(env, order) {
 }
 
 // Aviso de PayPal (ya verificado por firma): respaldo por si la persona cierra la ventana antes de
-// volver al sitio, y reembolsos hechos directamente en PayPal.
+// volver al sitio, cobros que PayPal estaba revisando y reembolsos hechos directamente en PayPal.
 export async function handlePaypalEvent(env, event) {
     const resource = event.resource ?? {};
+    const type = String(event.event_type ?? '');
+    if (type === 'PAYMENT.CAPTURE.REFUNDED' || type === 'PAYMENT.CAPTURE.REVERSED') return moneyReturned(env, type, resource);
+    if (type.startsWith('CUSTOMER.DISPUTE.')) return disputeNotice(env, type, resource);
     const reference = resource.custom_id ?? resource.purchase_units?.[0]?.custom_id;
-    if (event.event_type === 'PAYMENT.CAPTURE.COMPLETED' && reference) {
-        const order = await Order.find(env.DB, reference);
-        const exact = order && resource.amount?.value === amountText(order.total_cents) && resource.amount?.currency_code === order.currency;
-        if (exact && ['pending', 'cancelled'].includes(order.status)) {
+    const order = reference && type.startsWith('PAYMENT.CAPTURE.') ? await Order.find(env.DB, reference) : null;
+    if (!order || order.provider !== 'paypal') return undefined;
+
+    if (type === 'PAYMENT.CAPTURE.COMPLETED') {
+        if (chargedExactly(resource, order) && ['pending', 'cancelled', 'failed'].includes(order.status)) {
             await fulfillOrder(env, order.id, { captureId: resource.id, confirmedPayment: true });
-        } else if (order && order.status !== 'paid') {
+        } else if (order.status !== 'paid') {
             console.error('Aviso de cobro de PayPal que no coincide con el pedido', order.id, order.status, resource.amount);
         }
     }
-    if (event.event_type === 'PAYMENT.CAPTURE.REFUNDED') {
-        const captureId = resource.links?.find((link) => link.rel === 'up')?.href?.split('/').pop();
+    if (type === 'PAYMENT.CAPTURE.PENDING' && chargedExactly(resource, order)) await Order.markInReview(env.DB, order.id, resource.id, IN_REVIEW);
+    // El cobro que estaba en revisión no pasó: el pedido se cierra y la persona puede volver a pagar.
+    if (type === 'PAYMENT.CAPTURE.DENIED' || type === 'PAYMENT.CAPTURE.DECLINED') await Order.markFailed(env.DB, order.id, 'PayPal rechazó el cobro.');
+    return undefined;
+}
+
+// Disputa abierta o resuelta en PayPal: queda anotada en cada pedido para que administración la atienda. No cambia el
+// pedido ni el acceso; si PayPal devuelve el dinero, llega aparte el aviso de reembolso o de cobro revertido.
+async function disputeNotice(env, type, resource) {
+    const text = {
+        'CUSTOMER.DISPUTE.CREATED': `PayPal abrió la disputa ${resource.dispute_id ?? ''} por este cobro. Respóndela en PayPal antes de su fecha límite.`,
+        'CUSTOMER.DISPUTE.RESOLVED': `PayPal resolvió la disputa ${resource.dispute_id ?? ''}${resource.dispute_outcome?.outcome_code ? ` (${resource.dispute_outcome.outcome_code})` : ''}. Revisa el resultado en PayPal.`
+    }[type]?.replace(/  +/g, ' ');
+    if (!text) return;
+    for (const { seller_transaction_id: captureId } of resource.disputed_transactions ?? []) {
         const order = captureId ? await Order.findByCapture(env.DB, captureId) : null;
-        if (order) await refundOrder(env, order.id, { revoke: true });
+        if (order) await Order.addNote(env.DB, order.id, text);
+    }
+}
+
+// Dinero que PayPal devolvió. Un reembolso completo quita el acceso, como «Reembolsar» del panel. Uno
+// parcial, o un cobro que PayPal revirtió (disputa o contracargo), solo queda anotado en el pedido para que
+// administración decida qué hacer con el acceso.
+async function moneyReturned(env, type, resource) {
+    const captureId = resource.links?.find((link) => link.rel === 'up')?.href?.split('/').pop();
+    // Si el aviso del cobro todavía no llegó, el pedido no tiene su número: se busca por la referencia que lleva el aviso.
+    const order = (captureId ? await Order.findByCapture(env.DB, captureId) : null)
+        ?? (resource.custom_id ? await Order.find(env.DB, resource.custom_id) : null);
+    // Si ya está reembolsado (por ejemplo, desde el panel sin quitar el acceso), se respeta lo decidido.
+    if (!order || order.provider !== 'paypal' || order.status === 'refunded') return;
+    const reversed = type === 'PAYMENT.CAPTURE.REVERSED';
+    const returned = resource.seller_payable_breakdown?.total_refunded_amount ?? resource.amount;
+    const partial = !reversed && amountCents(returned) < order.total_cents;
+    if (order.status !== 'paid' && !partial) {
+        await Order.markReturned(env.DB, order.id, captureId, RETURNED);
+    } else if (reversed) {
+        await Order.addNote(env.DB, order.id, 'PayPal revirtió este cobro (disputa o contracargo). Revisa el caso en PayPal y decide si corresponde quitar el acceso.');
+    } else if (partial) {
+        const access = order.status === 'paid' ? ' El acceso sigue activo.' : '';
+        await Order.setPartialRefund(env.DB, order.id, amountCents(returned));
+        await Order.addNote(env.DB, order.id, `Reembolso parcial en PayPal: ${returned.currency_code ?? order.currency} ${returned.value} de ${order.currency} ${amountText(order.total_cents)}.${access}`);
+    } else {
+        await refundOrder(env, order.id, { revoke: !order.keep_access });
     }
 }

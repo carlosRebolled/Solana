@@ -1,5 +1,6 @@
 <!doctype html>
-<html lang="es" data-theme="dark" style="--env-banner-h: 33px;" data-page-lang="es"><head>
+<html lang="es" data-theme="dark" data-page-lang="es"><head>
+    <meta charset="utf-8">
     <base href="../">
     <title>Observación de biodiversidad | Curso en línea | Solara Field School</title>
     <meta name="description" content="Aprende a describir la diversidad de un lugar y a comparar lo que encuentras en distintos recorridos.">
@@ -16,7 +17,7 @@
     <meta property="og:image" content="https://solarafieldschool.com/media/biodiversity.jpg">
     <meta name="twitter:card" content="summary_large_image">
     <script type="application/ld+json">[{"@context":"https://schema.org","@type":"Course","name":"Observación de biodiversidad","description":"Aprende a describir la diversidad de un lugar y a comparar lo que encuentras en distintos recorridos.","url":"https://solarafieldschool.com/cursos/biodiversidad","inLanguage":"es","provider":{"@type":"Organization","name":"Solara Field School","url":"https://solarafieldschool.com"},"teaches":["Mirar a distintas escalas","Comparar observaciones"],"educationalLevel":"Intermedio","about":"Naturaleza, biodiversidad y educación ambiental"},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Inicio","item":"https://solarafieldschool.com"},{"@type":"ListItem","position":2,"name":"Cursos","item":"https://solarafieldschool.com/catalogo"},{"@type":"ListItem","position":3,"name":"Naturaleza, biodiversidad y educación ambiental","item":"https://solarafieldschool.com/catalogo?escuela=biodiversidad"},{"@type":"ListItem","position":4,"name":"Observación de biodiversidad","item":"https://solarafieldschool.com/cursos/biodiversidad"}]}]</script>
-    <meta charset="utf-8">
+    
     <script src="./js/theme-init.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     
@@ -37,7 +38,7 @@
     <script type="module" src="./js/course.js"></script>
     <script type="module" src="./js/app.js"></script>
 </head>
-<body class="ui course-ui" data-course="biodiversidad"><div class="env-banner is-demo" role="note"><strong>Versión de demostración</strong><span>Las cuentas, los pagos y el progreso son de prueba y se guardan solo en este navegador. No se cobra nada.</span></div>
+<body class="ui course-ui" data-course="biodiversidad">
     <a class="skip" href="#main" data-en="Skip to content" data-es="Ir al contenido">Ir al contenido</a>
     <header class="top d-top">
         <div class="d-wrap d-nav">
@@ -50,7 +51,7 @@
             <div class="nav-actions">
                 <button class="d-icon-btn" id="open-cart" type="button" data-count="0"><span data-en="Cart" data-es="Carrito">Carrito</span> <span id="cart-count">0</span></button>
                 <button class="d-settings-btn" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel" aria-label="Configuración: idioma, modo de color y accesibilidad"><span class="d-settings-icon" aria-hidden="true"></span><span class="d-settings-text">Configuración</span></button>
-                <a class="d-login" id="account-link" href="./login.html" aria-label="Iniciar sesión"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"></circle><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg><span class="account-label">Iniciar sesión</span></a>
+                <a class="d-login" id="account-link" href="./login.html" aria-label="Iniciar sesión"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"></circle><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg><span class="account-label">Iniciar sesión</span></a><div id="account-menu" class="account-menu" hidden="" role="group"></div>
                 <button class="d-menu-btn mobile-menu" id="navigation-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" data-en="Menu" data-es="Menú">Menú</button>
                 <div class="d-settings" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden="" aria-label="Configuración de idioma, modo de color y accesibilidad"><select id="language"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select></div>
             </div>
@@ -94,30 +95,30 @@
                     </div>
                     <div class="course-hero-side">
                         <div class="lesson-preview" id="lesson-preview" data-state="idle">
-                            <img id="course-cover" alt="" width="640" height="400" src="./media/biodiversity.jpg">
+                            <img id="course-cover" alt="" width="640" height="400" sizes="(max-width: 1000px) 80vw, 570px" srcset="./media/480/biodiversity.jpg 480w, ./media/960/biodiversity.jpg 960w, ./media/1280/biodiversity.jpg 1280w, ./media/biodiversity.jpg 1400w" src="./media/biodiversity.jpg">
                             <button class="play" id="preview-play" type="button" aria-label="Vista previa no disponible"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l14-8Z" fill="currentColor"></path></svg></span></button>
                             <p class="preview-caption" id="preview-caption">Vista previa no disponible todavía</p>
                         </div>
                         <!-- Tarjeta de compra -->
-                        <div class="buy-card" id="buy-card" data-for-sale="true" data-state="presale">
+                        <div class="buy-card" id="buy-card" data-owned="false" data-for-sale="true" data-state="presale">
                             <div class="cd-price-row">
                                 <p class="buy-price"><strong id="buy-price">USD&nbsp;29</strong> <span id="buy-price-note"><span class="buy-badge">Early Bird</span> <s class="buy-regular" aria-label="Precio regular USD&nbsp;49">USD&nbsp;49</s> Precio especial hasta el 30 de enero de 2027. Ese día se abren las clases.</span></p>
                                 <p class="cd-deal"><span data-en="Free with a scholarship from your school" data-es="Gratis con beca de tu colegio">Gratis con beca de tu colegio</span></p>
                             </div>
                             <button class="d-btn is-primary" id="buy-now" type="button">Matricularme con precio Early Bird</button>
                             <button class="d-btn is-ghost cd-chair" id="scholarship-toggle" type="button" aria-expanded="false" aria-controls="scholarship-form" data-en="I have a scholarship code" data-es="Tengo un código de beca">Tengo un código de beca</button>
-                            <form class="cd-scholarship" id="scholarship-form" novalidate="" hidden="">
+                            <form method="dialog" class="cd-scholarship" id="scholarship-form" novalidate="" hidden="">
                                 <label for="scholarship-code" data-en="Code from your school or institution" data-es="Código de tu colegio o institución">Código de tu colegio o institución</label>
                                 <div class="cd-scholarship-row"><input id="scholarship-code" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="BECA-XXXXXX" style="text-transform:uppercase"><button class="d-btn is-primary" type="submit" data-en="Use scholarship" data-es="Usar beca">Usar beca</button></div>
                             </form>
                             <button class="cd-cart-link" id="add-course" type="button">Añadir al carrito</button>
                             <p class="form-message" id="buy-message" role="status" aria-live="polite"></p>
-                            <div class="cd-includes">
-                                <h2 class="buy-includes-title" data-en="This course includes" data-es="Este curso incluye">Este curso incluye</h2>
-                                <ul class="buy-includes" id="buy-includes"><li>2 temas en el temario</li><li>Acceso a todas las clases el 30 de enero de 2027</li><li>Formato: curso asíncrono, a tu ritmo</li><li>Certificado de finalización</li><li>Acceso desde el navegador, en computadora o celular</li><li>Disponible en español e inglés</li></ul>
-                            </div>
                             <p class="buy-trust" data-en="Secure payment with PayPal · Progress saved in your account" data-es="Pago seguro con PayPal · Progreso guardado en tu cuenta">Pago seguro con PayPal · Progreso guardado en tu cuenta</p>
                         </div>
+                    </div>
+                    <div class="cd-includes">
+                        <h2 class="buy-includes-title" data-en="This course includes" data-es="Este curso incluye">Este curso incluye</h2>
+                        <ul class="buy-includes" id="buy-includes"><li>2 temas en el temario</li><li>Acceso a todas las clases el 30 de enero de 2027</li><li>Formato: curso asíncrono, a tu ritmo</li><li>Certificado de finalización</li><li>Acceso desde el navegador, en computadora o celular</li><li>Disponible en español e inglés</li></ul>
                     </div>
                 </div>
             </section>
@@ -125,18 +126,26 @@
                 <div class="d-wrap cd-block">
                     <div class="section-head"><h2 class="section-title" id="related-title" data-en="Related courses" data-es="Cursos relacionados">Cursos relacionados</h2><a class="d-more" href="./catalogo.html" data-en="View the full catalog" data-es="Ver todo el catálogo">Ver todo el catálogo</a></div>
                     <div class="course-grid-ui" id="related-courses"><div class="fav-host"><button class="fav-btn is-row" type="button" data-favorite="campo" data-title="Fundamentos de trabajo de campo" aria-pressed="false" aria-label="Agregar «Fundamentos de trabajo de campo» a favoritos" title="Agregar a favoritos"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.8 4 7.4 4c2 0 3.5 1.1 4.6 2.7C13.1 5.1 14.6 4 16.6 4c3.6 0 5.8 3.6 4.6 7.1-1.7 4.8-9.2 9.4-9.2 9.4Z" fill="var(--fav-fill, none)" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path></svg></button><a class="course-card-ui" href="./cursos/campo.html">
-        <figure><img src="./media/biodiversity.jpg" alt="" loading="lazy" width="560" height="315">
+        <figure><img src="./media/biodiversity.jpg" srcset="./media/480/biodiversity.jpg 480w, ./media/960/biodiversity.jpg 960w, ./media/1280/biodiversity.jpg 1280w, ./media/biodiversity.jpg 1400w" sizes="(max-width: 600px) 80vw, 280px" alt="" loading="lazy" width="560" height="315">
             <span class="status is-sample" data-state="available">Disponible</span></figure>
         <div class="course-card-body">
             <h3>Fundamentos de trabajo de campo</h3>
             <ul class="course-meta"><li>Inicial</li><li>2 clases</li><li>USD&nbsp;39</li></ul>
+            
             <p class="teacher">Guía de campo</p>
         </div>
-    </a></div></div>
+    </a></div><article class="course-card-ui is-soon">
+        <figure><img src="./media/trail.jpg" srcset="./media/480/trail.jpg 480w, ./media/960/trail.jpg 960w, ./media/trail.jpg 1067w" sizes="(max-width: 600px) 80vw, 280px" alt="" loading="lazy" width="560" height="315">
+            <span class="status" data-state="soon">Próximamente</span></figure>
+        <div class="course-card-body">
+            <h3>Lectura del paisaje</h3>
+            <button class="btn btn-primary btn-small notify-btn" type="button" data-notify="sendero" aria-label="Avísame cuando esté disponible: Lectura del paisaje"><span class="notify-box" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5 10 17.5 19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg></span><span class="notify-text">Avísame</span></button>
+        </div>
+    </article></div>
                 </div>
             </section>
             <!-- Barra de compra que aparece al bajar por la ficha -->
-            <div class="sticky-buy" id="sticky-buy" aria-hidden="true" data-visible="false">
+            <div class="sticky-buy" id="sticky-buy" aria-hidden="true">
                 <div class="d-wrap sticky-buy-inner">
                     <div><strong id="sticky-title">Observación de biodiversidad</strong><span id="sticky-price">USD&nbsp;29 · Early Bird</span></div>
                     <button class="d-btn is-primary is-small" id="sticky-action" type="button" tabindex="-1">Matricularme</button>
@@ -170,7 +179,7 @@
             <button class="d-footer-settings" type="button" data-open-settings=""><span class="d-settings-icon" aria-hidden="true"></span>Configuración</button>
             <a class="d-footer-small-link" href="./privacidad.html">Privacidad</a>
             <a class="d-footer-small-link" href="./condiciones.html">Condiciones de uso</a>
-            <span class="d-footer-note">Catálogo, precios y compras de demostración. No se realiza ningún cobro.</span>
+            
         </div>
         <p class="d-footer-legal">© 2026 Solara Field School. Todos los derechos reservados.</p>
     </div></footer>
@@ -184,4 +193,4 @@
     </dialog>
 
 
-<button type="button" class="back-to-top" hidden="" aria-label="Subir al inicio de la página"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg><span>Subir</span></button></body></html>
+</body></html>

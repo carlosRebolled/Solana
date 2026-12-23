@@ -1,6 +1,7 @@
 // Cursos y sus clases desde el panel.
-import { json, readJson } from '../../lib/http.js';
+import { json, readJson, isConfirmed, notFound } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
+import { version } from '../../lib/validate.js';
 import { authorize, abilities } from '../../policies/StaffPolicy.js';
 import { Course } from '../../models/Course.js';
 import { Lesson } from '../../models/Lesson.js';
@@ -32,21 +33,22 @@ export async function store(request, env) {
 
 export async function update(request, env, { id }) {
     const user = await authorize(env, request, 'catalog');
-    const data = await courseRequest(env.DB, await readJson(request));
+    const body = await readJson(request);
+    const data = await courseRequest(env.DB, body);
     // El colaborador no cambia los precios (regular ni Early Bird): se conservan los que tenía.
     if (!abilities.pricing(user)) {
         const before = await Course.find(env.DB, id);
         data.price_cents = before?.price_cents ?? null;
         data.early_price_cents = data.presale ? before?.early_price_cents ?? null : null;
     }
-    const changed = await catalog.updateCourse(env, id, data);
+    const { changed, updated_at } = await catalog.updateCourse(env, id, data, { version: version(body.updated_at), confirmed: isConfirmed(request) });
     await audit(env, request, user, 'course.update', id, changed);
-    return json({ ok: true });
+    return json({ ok: true, updated_at });
 }
 
 export async function destroy(request, env, { id }) {
     const user = await authorize(env, request, 'catalog');
-    await catalog.deleteCourse(env, id);
+    await catalog.deleteCourse(env, id, { user, confirmed: isConfirmed(request) });
     await audit(env, request, user, 'course.delete', id);
     return json({ ok: true });
 }
@@ -64,23 +66,25 @@ export async function storeLesson(request, env, { id }) {
 
 export async function updateLesson(request, env, { id }) {
     const user = await authorize(env, request, 'catalog');
-    const data = lessonRequest(await readJson(request));
+    const body = await readJson(request);
+    const data = lessonRequest(body);
     // El colaborador no puede volver gratis una clase: se conserva lo que tenía.
     if (!abilities.pricing(user)) data.is_preview = (await Lesson.find(env.DB, id))?.is_preview ?? 0;
-    await catalog.updateLesson(env, id, data);
+    const saved = await catalog.updateLesson(env, id, data, { version: version(body.updated_at) });
     await audit(env, request, user, 'lesson.update', id, { title: data.title_es });
-    return json({ ok: true });
+    return json({ ok: true, ...saved });
 }
 
 export async function destroyLesson(request, env, { id }) {
     const user = await authorize(env, request, 'catalog');
-    const lesson = await catalog.deleteLesson(env, id);
+    const lesson = await catalog.deleteLesson(env, id, { confirmed: isConfirmed(request) });
     await audit(env, request, user, 'lesson.delete', lesson.course_id, { lesson: id, title: lesson.title_es });
     return json({ ok: true });
 }
 
 export async function reorderLessons(request, env, { id }) {
     const user = await authorize(env, request, 'catalog');
+    if (!(await Course.exists(env.DB, id))) throw notFound('Curso no encontrado.');
     const body = await readJson(request);
     const order = lessonOrderRequest(body, await Lesson.idsForCourse(env.DB, id));
     await catalog.reorderLessons(env, id, order);

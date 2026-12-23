@@ -61,7 +61,10 @@
 .pl-big-play svg { width: 38px; height: 38px; margin-left: 4px; }
 .pl-big-play:hover { transform: scale(1.06); background: color-mix(in srgb, #D9EE92 72%, #F3F5ED); }
 .pl-big-play:active { transform: scale(.96); }
-.pl-error { max-width: 26rem; padding: 16px 20px; border-radius: 12px; background: rgb(15 22 20 / .85); text-align: center; }
+.pl-error { max-width: 26rem; margin: 0 12px; padding: 16px 20px; border-radius: 12px; background: rgb(15 22 20 / .85); text-align: center; }
+.pl-error p { margin: 0; }
+.pl-error a { color: var(--p-accent); font-weight: 700; }
+.pl-error .pl-action { margin-top: 12px; }
 .pl-spinner { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border: 4px solid rgb(243 245 237 / .25); border-top-color: var(--p-accent); border-radius: 50%; animation: pl-spin 800ms linear infinite; }
 .pl-spinner[hidden] { display: none; }
 @keyframes pl-spin { to { transform: rotate(360deg); } }
@@ -146,6 +149,7 @@
 .pl-practice { margin-top: 18px; padding: 16px 20px; border-left: 3px solid var(--p-accent); border-radius: 0 12px 12px 0; background: var(--p-panel); }
 .pl-practice h2 { margin-top: 0; }
 .pl-practice ol { margin: 0; padding-left: 1.2rem; color: var(--p-muted); line-height: 1.6; }
+.pl-files { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
 .pl-mark-form { display: grid; gap: 8px; font-weight: 700; }
 .pl-mark-form strong { color: var(--p-accent); font-variant-numeric: tabular-nums; }
 .pl-mark-row { display: flex; gap: 8px; }
@@ -217,9 +221,20 @@
     .pl-actions #lesson-complete { order: -1; flex-basis: 100%; }
     .pl-mark-row { flex-direction: column; }
     .pl-keys div { grid-template-columns: 1fr; gap: 4px; }
+    /* Un aviso (clase bloqueada, falla o fin de la clase) puede ser más alto que el video: el recuadro crece con él. */
+    .pl-stage:is([data-state="locked"], [data-state="error"], [data-state="ended"]) { display: grid; aspect-ratio: auto; min-height: 56.25vw; }
+    .pl-stage:is([data-state="locked"], [data-state="error"], [data-state="ended"]) video { position: absolute; inset: 0; }
+    .pl-stage:is([data-state="locked"], [data-state="error"], [data-state="ended"]) :is(.pl-center, .pl-ended):not([hidden]) { position: relative; }
+    .pl-stage[data-state="error"] .pl-center { padding: 56px 0 84px; }
+}
+/* En un celular angosto, el curso va en su propio renglón, debajo de los botones. */
+@media (max-width: 480px) {
+    .pl-top { flex-wrap: wrap; padding-block: 8px; }
+    .pl-top .pl-course { order: 1; flex-basis: 100%; }
+    .pl-top-progress .pl-top-bar { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .player-page *, .player-page *::before, .player-page *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+    .player-page *, .player-page *::before, .player-page *::after { animation-duration: 1ms !important; transition: none !important; }
 }
 
 /* Clase bloqueada en el reproductor */

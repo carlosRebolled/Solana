@@ -2,8 +2,9 @@
 // «Mis créditos» en el campus, opinión de un curso terminado y «Usar mis créditos» al pagar.
 import { test, expect } from '@playwright/test';
 
-const fresh = { cookies: [], origins: [{ origin: 'http://127.0.0.1:8875', localStorage: [{ name: 'solara-language', value: '["es"]' }] }] };
-const demo = (extra = []) => ({ cookies: [], origins: [{ origin: 'http://127.0.0.1:8875', localStorage: [
+const origin = `http://127.0.0.1:${process.env.SITE_TEST_PORT ?? 8875}`;
+const fresh = { cookies: [], origins: [{ origin, localStorage: [{ name: 'solara-language', value: '["es"]' }] }] };
+const demo = (extra = []) => ({ cookies: [], origins: [{ origin, localStorage: [
     { name: 'solara-language', value: '["es"]' }, { name: 'solara-referral-off', value: 'pruebas' },
     { name: 'solara-demo-session', value: JSON.stringify({ account: 'demo' }) }, ...extra
 ] }] });

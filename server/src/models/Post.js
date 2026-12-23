@@ -3,7 +3,11 @@ export const POST_STATUSES = ['draft', 'published'];
 // Mismos temas que las píldoras de blog.html (site/js/posts.js).
 export const POST_TOPICS = ['campo', 'biodiversidad', 'educacion'];
 
-const FIELDS = ['status', 'topic', 'image', 'course_id', 'title_es', 'title_en', 'excerpt_es', 'excerpt_en', 'body_es', 'body_en'];
+// Lo que muestra el sitio de cada artículo (además del id y la fecha).
+const SHOWN = ['topic', 'image', 'course_id', 'title_es', 'title_en', 'excerpt_es', 'excerpt_en', 'body_es', 'body_en', 'seo_title_es', 'seo_title_en', 'seo_description_es', 'seo_description_en', 'image_alt_es', 'image_alt_en', 'sources'];
+const FIELDS = ['status', ...SHOWN];
+// Los textos opcionales que no vienen se guardan vacíos.
+const valuesOf = (data) => FIELDS.map((field) => (data[field] === undefined ? '' : data[field]));
 
 export const Post = {
     find: (db, id) => db.prepare('SELECT * FROM posts WHERE id = ?').bind(id).first(),
@@ -17,18 +21,27 @@ export const Post = {
 
     // Sitio: solo los publicados, del más reciente al más antiguo.
     async published(db) {
-        const { results } = await db.prepare(`SELECT id, topic, image, course_id, title_es, title_en, excerpt_es, excerpt_en, body_es, body_en, published_at
-            FROM posts WHERE status = 'published' ORDER BY published_at DESC LIMIT 200`).all();
+        const { results } = await db.prepare(`SELECT id, ${SHOWN.join(', ')}, published_at, updated_at FROM posts WHERE status = 'published' ORDER BY published_at DESC LIMIT 200`).all();
+        return results;
+    },
+
+    findPublished: (db, id) => db.prepare("SELECT * FROM posts WHERE id = ? AND status = 'published'").bind(id).first(),
+
+    // Para el mapa del sitio.
+    async publishedDates(db) {
+        const { results } = await db.prepare("SELECT id, updated_at FROM posts WHERE status = 'published' ORDER BY published_at DESC LIMIT 5000").all();
         return results;
     },
 
     create: (db, id, data, authorId, publishedAt) => db.prepare(`INSERT INTO posts (id, ${FIELDS.join(', ')}, author_id, published_at) VALUES (?, ${FIELDS.map(() => '?').join(', ')}, ?, ?)`)
-        .bind(id, ...FIELDS.map((field) => data[field]), authorId, publishedAt).run(),
+        .bind(id, ...valuesOf(data), authorId, publishedAt).run(),
 
-    async update(db, id, data, publishedAt) {
-        const result = await db.prepare(`UPDATE posts SET ${FIELDS.map((field) => `${field} = ?`).join(', ')}, published_at = ?, updated_at = ? WHERE id = ?`)
-            .bind(...FIELDS.map((field) => data[field]), publishedAt, new Date().toISOString(), id).run();
-        return result.meta.changes;
+    // `version`: igual que en Course.update.
+    async update(db, id, data, publishedAt, version = null) {
+        const now = new Date().toISOString();
+        const result = await db.prepare(`UPDATE posts SET ${FIELDS.map((field) => `${field} = ?`).join(', ')}, published_at = ?, updated_at = ? WHERE id = ? AND (? IS NULL OR updated_at = ?)`)
+            .bind(...valuesOf(data), publishedAt, now, id, version, version).run();
+        return result.meta.changes ? now : null;
     },
 
     async delete(db, id) {

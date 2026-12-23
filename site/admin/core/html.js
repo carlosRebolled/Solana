@@ -1,5 +1,6 @@
 // Piezas de HTML que comparten todas las vistas: campos, encabezados, tablas vacías y paginación.
 import { esc } from './format.js';
+import { schoolToday } from '../../js/course-sale.js';
 
 export const field = (name, label, value = '', { type = 'text', help = '', wide = false, required = false, attrs = '' } = {}) => `<label class="adm-field${wide ? ' wide' : ''}"><span>${esc(label)}</span>${type === 'textarea'
     ? `<textarea name="${name}" ${required ? 'required' : ''} ${attrs}>${esc(value)}</textarea>`
@@ -15,6 +16,9 @@ export const formFoot = (label = 'Guardar') => `<p class="adm-error" role="alert
 export const head = (title, subtitle = '', actions = '', crumb = '') => `<div class="adm-head"><div>${crumb ? `<div class="adm-crumb">${crumb}</div>` : ''}<h1 tabindex="-1">${esc(title)}</h1>${subtitle ? `<p class="adm-muted">${subtitle}</p>` : ''}</div><div class="adm-actions">${actions}</div></div>`;
 
 export const empty = (text, cols) => `<tr><td class="adm-empty" colspan="${cols}">${esc(text)}</td></tr>`;
+
+// Enlace para descargar un CSV. Con servidor, el nombre del archivo lo pone la respuesta; en la demostración, este.
+export const csvLink = (url, name, label = 'Exportar CSV') => `<a class="adm-btn ghost" href="${esc(url)}" download="solara-${name}-${schoolToday()}.csv">${label}</a>`;
 
 export const slugAttrs = 'pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="60"';
 

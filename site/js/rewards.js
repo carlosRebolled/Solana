@@ -3,7 +3,7 @@
 // DEMOSTRACIÓN (GitHub Pages): se calcula en este navegador con las mismas reglas y no tiene valor real.
 // Los créditos no se pueden pasar a otra persona ni cambiar por dinero.
 import { backend, account, rewardRules, findCourse } from './data.js';
-import { api } from './backend.js';
+import { api, EARNED } from './backend.js';
 import { tr, esc, courseText } from './ui.js';
 import { ownedIds, purchases } from './entitlements.js';
 import { readActivity, dayKey } from './campus-activity.js';
@@ -145,10 +145,13 @@ export async function refreshCredits() {
 }
 
 // Avisa cuando se ganan créditos: el servidor lo dice al guardar el estado (backend.js); en la
-// demostración se revisa al volver a dibujar el campus. `notify` recibe los créditos ganados.
+// demostración se revisa al volver a dibujar el campus. `notify` recibe los créditos ganados. Con el campus en dos
+// pestañas lo pendiente lo envía cualquiera: la que recibió la respuesta se lo dice a la otra.
 export function watchCredits(notify) {
     if (backend) {
-        addEventListener('solara:credits', async (event) => { await refreshCredits(); notify(event.detail.earned); });
+        const show = async (earned) => { await refreshCredits(); notify(earned); };
+        addEventListener('solara:credits', ({ detail }) => { write(EARNED, { earned: detail.earned, at: Date.now() }); show(detail.earned); });
+        addEventListener('storage', ({ key }) => { const earned = key === EARNED && read(EARNED, null)?.earned; if (earned) show(earned); });
         return () => 0;
     }
     return () => { const earned = syncDemo(); if (earned > 0) notify(earned); return earned; };

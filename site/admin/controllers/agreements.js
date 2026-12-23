@@ -1,24 +1,21 @@
 // Controlador de convenios de becas: lista, crear, editar, ver quién las usó y borrar.
 import { refresh } from '../core/events.js';
-import { toast, fail, busy, dialog, confirmAction } from '../core/ui.js';
+import { toast, busy, dialog, openWith, confirmAction } from '../core/ui.js';
+import { endOfDay, expiryNote } from '../core/format.js';
 import { Agreements } from '../models/sales.js';
 import { Courses } from '../models/catalog.js';
 import { agreementsPage, agreementForm, agreementDetail } from '../views/agreements.js';
 
 export async function index({ el }) {
-    const [list, allCourses] = await Promise.all([Agreements.all(), Courses.all()]);
-    // Solo cursos que se pueden dar: publicados o en preventa (no borradores ni archivados).
-    const courses = allCourses.filter((course) => ['published', 'coming_soon'].includes(course.status));
-    el.innerHTML = agreementsPage({ agreements: list, courses: allCourses });
+    const [list, courses] = await Promise.all([Agreements.all(), Courses.all()]);
+    el.innerHTML = agreementsPage({ agreements: list, courses });
 
     const edit = (agreement) => dialog(agreementForm(agreement, courses), {
         wide: true,
         onSubmit: async (values, form) => {
             values.courses = [...form.querySelectorAll('[data-agreement-course]:checked')].map((input) => input.value);
-            // La fecha del formulario vence al final de ese día.
-            if (values.expires_at) values.expires_at = `${values.expires_at}T23:59:59Z`;
-            const result = await Agreements.save(agreement, values);
-            toast(agreement ? 'Convenio guardado.' : `Convenio creado. Código: ${result.code}`);
+            const result = await Agreements.save(agreement, { ...values, expires_at: endOfDay(values.expires_at) });
+            toast((agreement ? 'Convenio guardado.' : `Convenio creado. Código: ${result.code}.`) + expiryNote(values.expires_at));
             refresh();
         }
     });
@@ -29,12 +26,8 @@ export async function index({ el }) {
         if (!button || !id) return;
         const agreement = list.find((item) => item.id === id);
         if (button.matches('[data-edit]')) return edit(agreement);
-        if (button.matches('[data-detail]')) {
-            const detail = await Agreements.find(id).catch(fail);
-            if (detail) dialog(agreementDetail(detail));
-            return;
-        }
-        if (await confirmAction(`Se borrará el convenio con ${agreement.institution}. Si ya tiene becas usadas, solo se desactiva y quienes la usaron conservan su curso.`)) {
+        if (button.matches('[data-detail]')) return openWith(button, () => Agreements.find(id), (detail) => dialog(agreementDetail(detail)));
+        if (await confirmAction(`Se borrará el convenio con ${agreement.institution}. Si ya tiene becas usadas, solo se desactiva y quienes la usaron conservan su curso.`, { label: 'Borrar convenio' })) {
             await busy(button, async () => { const result = await Agreements.remove(id); toast(result.disabled ? 'Convenio desactivado (ya tenía becas usadas).' : 'Convenio borrado.'); refresh(); });
         }
     });

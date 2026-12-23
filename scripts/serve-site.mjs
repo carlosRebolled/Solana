@@ -29,6 +29,8 @@ createServer(async (request, response) => {
         response.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream', 'Accept-Ranges': 'bytes' });
         response.end(body);
     } catch {
-        response.writeHead(404, { 'Content-Type': 'text/plain' }).end('No encontrado');
+        // Como Cloudflare y GitHub Pages: lo que no existe responde 404 con la página 404.html.
+        const missing = await readFile(join(root, '404.html')).catch(() => null);
+        response.writeHead(404, { 'Content-Type': missing ? types['.html'] : 'text/plain; charset=utf-8' }).end(missing ?? 'No encontrado');
     }
 }).listen(port, '127.0.0.1', () => console.log(`Solara en http://127.0.0.1:${port}`));

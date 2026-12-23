@@ -411,7 +411,7 @@
 .filter-bar { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)) auto; gap: 12px; align-items: end; padding: 16px; border: 1px solid var(--color-border-soft); border-radius: var(--radius-card); background: var(--color-section); }
 .field { display: grid; gap: 6px; min-width: 0; }
 .field span { color: var(--color-text-secondary); font-size: .82rem; font-weight: 650; }
-.field input, .field select { width: 100%; height: var(--control-height); padding: 0 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-background); color: var(--color-text-primary); font: inherit; }
+.field input, .field select { width: 100%; height: var(--control-height); padding: 0 14px; border: 1px solid var(--d-field-line); border-radius: 12px; background: var(--color-background); color: var(--color-text-primary); font: inherit; }
 @media (max-width: 960px) { .filter-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } .filter-bar .field:first-child { grid-column: 1 / -1; } }
 @media (max-width: 520px) { .filter-bar { grid-template-columns: 1fr; } }
 .result-count { margin: 18px 0; color: var(--color-text-secondary); }
@@ -579,8 +579,10 @@
     .hero { padding-top: 32px; }
 }
 
+/* Con «menos movimiento» no hay transiciones (ni de 1 ms): con una, el encabezado se vuelve a medir a mitad del
+   cambio (settings.js → fitHeader) y sus botones parpadean sin parar. */
 @media (prefers-reduced-motion: reduce) {
-    .ui *, .ui *::before, .ui *::after { animation: none !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+    .ui *, .ui *::before, .ui *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
     .reveal { opacity: 1; transform: none; }
 }
 

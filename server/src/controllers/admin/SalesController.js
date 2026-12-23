@@ -35,6 +35,7 @@ export async function saveCoupon(request, env, params) {
 // Un cupón que ya se usó no se borra (los pedidos lo nombran): se desactiva.
 export async function destroyCoupon(request, env, { code }) {
     const user = await authorize(env, request, 'sales');
+    if (!(await Coupon.exists(env.DB, code))) throw notFound('Cupón no encontrado.');
     if (await Order.countWithCoupon(env.DB, code)) {
         await Coupon.disable(env.DB, code);
         await audit(env, request, user, 'coupon.disable', code);
@@ -68,7 +69,7 @@ export async function showOrder(request, env, { id }) {
     await authorize(env, request, 'sales');
     const order = await Order.findWithBuyer(env.DB, id);
     if (!order) throw notFound('Pedido no encontrado.');
-    return json({ order: Order.serialize(order), items: (await Order.items(env.DB, id)).map(Order.serializeItem) });
+    return json({ order: Order.serialize(order), items: (await Order.itemsWithProgress(env.DB, id)).map(Order.serializeItem) });
 }
 
 export async function refund(request, env, { id }) {

@@ -24,7 +24,8 @@ button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .55; }
 :focus-visible { outline: 3px solid var(--earth); outline-offset: 4px; }
 .wrap { width: min(1120px, calc(100% - 40px)); margin-inline: auto; }
-.skip { position: fixed; left: 1rem; top: 1rem; z-index: 3; padding: .75rem; background: var(--paper); transform: translateY(-200%); }
+/* Por encima del encabezado fijo, del aviso de entorno y de la Ayuda: es lo primero que se alcanza con el teclado. */
+.skip { position: fixed; left: 1rem; top: 1rem; z-index: 100; padding: .75rem; background: var(--paper); transform: translateY(-200%); }
 .skip:focus { transform: none; }
 .top { background: var(--paper); }
 .nav, .footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-block: 1rem; }
@@ -302,9 +303,15 @@ video { display: block; width: 100%; aspect-ratio: 16/9; background: var(--ink);
 .help-bubble { display:flex; align-items:center; gap:.55rem; padding:.75rem 1rem; border:1px solid var(--forest); border-radius:2rem; background:var(--forest); color:var(--paper); box-shadow:0 4px 14px rgb(38 51 47 / .18); font-weight:750; }
 .help-icon { position:relative; width:1.15rem; height:.85rem; border:2px solid currentColor; border-radius:.25rem; }
 .help-icon::after { content:""; position:absolute; bottom:-.25rem; left:.12rem; width:.32rem; height:.32rem; background:var(--forest); border-left:2px solid currentColor; border-bottom:2px solid currentColor; transform:skewY(-35deg); }
+/* En un celular, mientras se escribe en un campo de la página, el botón queda solo con su ícono para no taparlo (js/help-chat.js). */
+@media (max-width:620px) {
+    .help-chat.is-small .help-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+}
 .help-panel { width:min(23rem, calc(100vw - 2rem)); max-height:calc(100dvh - 6rem); overflow:auto; background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:1rem; box-shadow:0 12px 32px rgb(38 51 47 / .12); }
 .help-header { display:flex; align-items:center; justify-content:space-between; gap:.6rem; padding:.85rem 1rem; background:var(--forest); color:var(--paper); }
 .help-header h2 { font:750 1.08rem/1.25 system-ui,sans-serif; letter-spacing:normal; }
+/* En Claro los títulos son del mismo verde que esta barra: sin esto, «Escríbenos» no se veía. */
+html:root .help-chat .help-header h2 { color:inherit; }
 .help-close { padding:.4rem .55rem; border:1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius:.4rem; color:inherit; background:transparent; }
 .help-body { padding:1rem; }
 .help-intro, .help-answer p { margin:0 0 .65rem; }
@@ -427,7 +434,7 @@ video { display: block; width: 100%; aspect-ratio: 16/9; background: var(--ink);
 .feedback-kinds legend { margin-bottom:.5rem; padding:0; font-weight:750; }
 .feedback-kind { position:relative; cursor:pointer; }
 .feedback-kind input { position:absolute; inset:0; margin:0; opacity:0; cursor:pointer; }
-.feedback-kind span { display:inline-flex; align-items:center; gap:.4rem; min-height:2.5rem; padding:0 .9rem; border:1px solid var(--edge); border-radius:2rem; font-size:.9rem; font-weight:700; transition:background-color .16s, border-color .16s, color .16s; }
+.feedback-kind span { display:inline-flex; align-items:center; gap:.4rem; min-height:2.5rem; padding:0 .9rem; border:1px solid var(--d-field-line); border-radius:2rem; font-size:.9rem; font-weight:700; transition:background-color .16s, border-color .16s, color .16s; }
 .feedback-kind:hover span { border-color:var(--ink); }
 .feedback-kind input:checked + span { border-color:var(--forest); background:var(--forest); color:var(--paper); }
 .feedback-kind input:checked + span::before { content:"✓"; }
@@ -436,14 +443,16 @@ video { display: block; width: 100%; aspect-ratio: 16/9; background: var(--ink);
 .feedback-row { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.9rem; }
 .feedback-row > [hidden] { display:none; }
 .feedback-field { display:grid; gap:.35rem; font-weight:700; font-size:.88rem; }
-.feedback-field input, .feedback-field select, .feedback-field textarea { width:100%; min-height:2.9rem; padding:.6rem .8rem; border:1px solid var(--edge); border-radius:.6rem; background:var(--card); color:var(--ink); font:500 1rem system-ui, sans-serif; box-sizing:border-box; }
+.feedback-field input, .feedback-field select, .feedback-field textarea { width:100%; min-height:2.9rem; padding:.6rem .8rem; border:1px solid var(--d-field-line); border-radius:.6rem; background:var(--card); color:var(--ink); font:inherit; font-size:1rem; font-weight:500; box-sizing:border-box; }
 .feedback-field textarea { min-height:7rem; resize:vertical; line-height:1.5; }
 .feedback-field :is(input, select, textarea):hover { border-color:var(--muted); }
 .feedback-field :is(input, select, textarea):focus { border-color:var(--forest); outline:0; box-shadow:0 0 0 3px color-mix(in srgb, var(--forest) 28%, transparent); }
-.feedback-field [aria-invalid] { border-color:var(--earth); }
+.feedback-field [aria-invalid] { border-color:var(--d-danger); }
 .feedback-field input:disabled { opacity:.5; }
 .feedback-count { justify-self:end; color:var(--muted); font-weight:600; font-variant-numeric:tabular-nums; }
-.feedback-error { color:var(--earth); font-weight:700; }
+/* El mensaje de error va en el color del texto, que se lee en todos los modos, con un «!» rojo al lado. */
+.feedback-error { color:var(--ink); font-weight:700; }
+.feedback-error::before, .feedback-status[data-tone="error"]::before { content:"!" / ""; display:inline-grid; place-items:center; width:1.35em; height:1.35em; margin-right:.45em; border-radius:50%; background:var(--d-danger); color:var(--paper); font-size:.8em; font-weight:800; line-height:1; }
 .feedback-error[hidden] { display:none; }
 .feedback-check { display:flex; align-items:center; gap:.55rem; font-size:.9rem; cursor:pointer; }
 .feedback-check input { width:1.1rem; height:1.1rem; margin:0; accent-color:var(--forest); }
@@ -454,7 +463,7 @@ video { display: block; width: 100%; aspect-ratio: 16/9; background: var(--ink);
 .feedback-submit:disabled { opacity:.6; }
 .feedback-status { flex:1 1 14rem; margin:0; font-weight:650; }
 .feedback-status[data-tone="done"] { color:var(--forest); }
-.feedback-status[data-tone="error"] { color:var(--earth); }
+.feedback-status[data-tone="error"] { color:var(--ink); }
 .feedback-privacy { margin:0; color:var(--muted); font-size:.8rem; }
 .feedback-form.is-compact .feedback-row { grid-template-columns:1fr; }
 .feedback-form.is-compact .feedback-kind span { min-height:2.2rem; padding:0 .7rem; font-size:.82rem; }
@@ -463,5 +472,17 @@ video { display: block; width: 100%; aspect-ratio: 16/9; background: var(--ink);
 /* «Avísame»: formulario corto en una ventana. El campo trampa no se ve (lo llenan los robots). */
 .notify-form { display:grid; gap:.85rem; margin-top:1rem; }
 .notify-form .btn { justify-self:start; }
+.notify-form .field label { color:var(--color-text-secondary); font-size:.82rem; font-weight:650; }
+.notify-phone { display:grid; grid-template-columns:minmax(0, 2fr) minmax(0, 3fr); gap:.5rem; }
+.notify-phone select { text-overflow:ellipsis; }
+@media (max-width: 420px) { .notify-phone { grid-template-columns:1fr; } }
+.notify-form .check-field { align-items:flex-start; }
+.notify-form .check-field input { flex:none; margin:.1rem 0 0; }
+/* Error: rojo de los estados (theme.css) en el borde y en el ícono; el foco sigue en el color de acento. */
+.notify-form [aria-invalid] { border-color:var(--d-danger, var(--color-error)); box-shadow:inset 0 0 0 1px var(--d-danger, var(--color-error)); }
+.notify-form input[type="checkbox"][aria-invalid]:not(:focus-visible) { outline:2px solid var(--d-danger, var(--color-error)); outline-offset:2px; }
+.notify-form .form-message.is-error { display:flex; gap:.5rem; box-shadow:inset 0 0 0 1px var(--d-danger, var(--color-error)); }
+.notify-form .form-message.is-error::before { content:"!" / ""; flex:none; display:grid; place-items:center; width:1.35em; height:1.35em; border-radius:50%; background:var(--d-danger, var(--color-error)); color:var(--paper); font-size:.85em; font-weight:800; line-height:1; }
 .notify-trap { position:absolute; left:-10000px; width:1px; height:1px; overflow:hidden; }
 .notify-done { margin:1rem 0 0; font-weight:700; }
+.notify-done:focus { outline:0; }

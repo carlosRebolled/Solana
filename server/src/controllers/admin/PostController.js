@@ -1,7 +1,7 @@
 // Artículos del blog desde el panel. El administrador y los colaboradores los escriben y publican.
-import { json, readJson, notFound, conflict } from '../../lib/http.js';
+import { json, readJson, notFound, conflict, stale } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
-import { slug } from '../../lib/validate.js';
+import { slug, version, alreadySaved } from '../../lib/validate.js';
 import { authorize } from '../../policies/StaffPolicy.js';
 import { ensureCanDeletePost } from '../../policies/PostPolicy.js';
 import { Post } from '../../models/Post.js';
@@ -35,11 +35,13 @@ export async function update(request, env, { id }) {
     const user = await authorize(env, request, 'blog');
     const post = await Post.find(env.DB, id);
     if (!post) throw notFound('Artículo no encontrado.');
-    const data = await postRequest(env.DB, await readJson(request, 128 * 1024));
+    const body = await readJson(request, 128 * 1024);
+    const data = await postRequest(env.DB, body);
     const publishedAt = data.status === 'published' ? (post.published_at ?? new Date().toISOString()) : post.published_at;
-    await Post.update(env.DB, id, data, publishedAt);
+    const updated_at = await Post.update(env.DB, id, data, publishedAt, version(body.updated_at));
+    if (!updated_at && !alreadySaved(post, data)) throw stale();
     await audit(env, request, user, 'post.update', id, { title: data.title_es, status: data.status });
-    return json({ ok: true });
+    return json({ ok: true, updated_at: updated_at ?? post.updated_at });
 }
 
 export async function destroy(request, env, { id }) {

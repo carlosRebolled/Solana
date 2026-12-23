@@ -12,6 +12,10 @@
 const SCHOOL_OFFSET_MS = -6 * 60 * 60 * 1000;
 export const schoolToday = (now = new Date()) => new Date(now.getTime() + SCHOOL_OFFSET_MS).toISOString().slice(0, 10);
 
+// Las clases se pueden ver hoy: el curso está disponible, o archivado para quien ya lo tiene. En un Early Bird, no
+// hasta el día del lanzamiento. La usan los certificados, los créditos y las opiniones.
+export const lessonsOpen = (course, now = new Date()) => course.status === 'archived' || saleOf(course, now).state === 'available';
+
 export function saleOf(course, now = new Date()) {
     const today = schoolToday(now);
     const regular = course.price_cents ?? null;

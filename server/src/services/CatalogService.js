@@ -5,7 +5,8 @@ import { LessonFile } from '../models/LessonFile.js';
 import { School } from '../models/School.js';
 import { LearningPath } from '../models/LearningPath.js';
 import { Setting, previewCount } from '../models/Setting.js';
-import { saleOf } from '../lib/courseSale.js';
+import { lessonsOpen, saleOf, schoolToday } from '../lib/courseSale.js';
+import { isStaff } from '../policies/StaffPolicy.js';
 
 const dollars = (cents) => (cents === null || cents === undefined ? null : cents / 100);
 
@@ -16,6 +17,13 @@ export async function publicCatalog(env) {
     ]);
     const preview = previewCount(settings);
     await attachFiles(env, [...byCourse.values()].flat());
+    // La guía para practicar es parte de la clase: aquí va solo la de las clases de muestra. Las demás llegan con la
+    // cuenta de quien tiene el curso (ownCourses).
+    for (const course of courses) {
+        for (const [position, lesson] of (byCourse.get(course.id) ?? []).entries()) {
+            if (!lessonsOpen(course) || !(lesson.is_preview || position < preview)) Object.assign(lesson, { guide_es: '', guide_en: '' });
+        }
+    }
     const publicIds = new Set(courses.map((course) => course.id));
     let numbered = 0;
     const list = courses.map((course) => courseEntry(course, byCourse.get(course.id) ?? [], preview, course.wave ? (numbered += 1) : undefined));
@@ -50,6 +58,18 @@ export async function archivedCoursesFor(env, userId) {
     };
 }
 
+// Lo que falta en el catálogo público y sí le toca a esta persona: las guías de sus cursos abiertos, el título de los
+// suyos que volvieron a borrador (el contenido no se envía: el equipo lo está cambiando) y con qué orden van sus clases,
+// para que una página que sigue abierta note si cambió.
+export async function ownCourses(env, user) {
+    const courses = await Course.forUser(env.DB, user.id);
+    return {
+        guides: await Lesson.guidesFor(env.DB, courses.filter((course) => isStaff(user) || lessonsOpen(course)).map((course) => course.id)),
+        unavailable: courses.filter((course) => course.status === 'draft').map((course) => ({ id: course.id, title: [course.title_es, course.title_en] })),
+        lessonVersions: Object.fromEntries(courses.map((course) => [course.id, course.lessons_version]))
+    };
+}
+
 // Pone en cada clase la lista de sus archivos (sin la clave de R2: se descargan por /api/lesson-files/<id>).
 async function attachFiles(env, lessons) {
     const files = await LessonFile.forLessons(env.DB, lessons.map((lesson) => lesson.id));
@@ -75,6 +95,8 @@ function courseEntry(course, own, preview, number) {
         audience: course.audience_es || course.audience_en ? [course.audience_es, course.audience_en] : undefined,
         // [título, resumen, guía para practicar (un paso por línea)]
         lessons: own.map((lesson) => [lesson.title_es, lesson.summary_es, lesson.guide_es ?? '']),
+        // Cambia cuando una clase cambia de número (ver Lesson.arrange).
+        lessonsVersion: course.lessons_version,
         files: own.map((lesson) => (lesson.files ?? []).map(fileEntry)),
         durations: own.map((lesson) => lesson.duration_s ?? null),
         previews: own.map((lesson, position) => Boolean(lesson.is_preview) || position < preview)
@@ -89,9 +111,11 @@ function saleFields(course) {
         state,
         price: state === 'soon' ? null : dollars(sale.price_cents ?? course.price_cents),
         regularPrice: sale.regular_cents !== null && sale.regular_cents !== sale.price_cents ? dollars(sale.regular_cents) : undefined,
-        launchDate: sale.launch_date ?? undefined,
+        // La fecha de un Próximamente es solo estimada: si ya pasó, no se muestra (el panel sí avisa).
+        launchDate: state === 'soon' && sale.launch_date < schoolToday() ? undefined : sale.launch_date ?? undefined,
         sample: state === 'available'
     };
 }
 
-const englishEntry = (course, own) => [course.title_en, course.description_en, own.map((lesson) => [lesson.title_en, lesson.summary_en, lesson.guide_en ?? ''])];
+// Sin descripción en inglés vale la española: es mejor que dejarla vacía en la página y en los buscadores.
+const englishEntry = (course, own) => [course.title_en, course.description_en || course.description_es, own.map((lesson) => [lesson.title_en, lesson.summary_en, lesson.guide_en ?? ''])];

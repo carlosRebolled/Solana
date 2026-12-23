@@ -3,13 +3,16 @@
 // DEMOSTRACIÓN: Solara todavía no tiene un canal para recibir mensajes. Mientras `feedback.endpoint`
 // (data.js) sea null, el mensaje se valida y se guarda solo en este navegador, y se avisa que no se
 // envió. Con un endpoint real (por ejemplo, un Worker propio) se envía por POST en JSON.
-import { feedback, mailboxes } from './data.js';
+import { backend, feedback, mailboxes } from './data.js';
 
 const storeKey = 'solara-demo-feedback';
 const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es');
 const tr = (es, en) => (lang() === 'en' ? en : es);
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const validEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
+// Con servidor siempre se envía, aunque el catálogo no se haya podido cargar (de ahí sale el endpoint): si
+// no, el formulario pasaría por una demostración y el mensaje se perdería.
+const endpoint = () => feedback.endpoint ?? (backend ? '/api/feedback' : null);
 
 const kinds = () => [
     { id: 'pregunta', label: tr('Tengo una pregunta', 'I have a question'), hint: tr('Pregunta lo que no encontraste en las preguntas frecuentes.', 'Ask anything you did not find in the FAQ.'), submit: tr('Enviar pregunta', 'Send question') },
@@ -17,6 +20,13 @@ const kinds = () => [
     { id: 'queja', label: tr('Quiero presentar una queja', 'I want to make a complaint'), hint: tr('Explica qué pasó y, si aplica, en qué curso o pedido. Lo revisamos con prioridad.', 'Explain what happened and, if relevant, which course or order. We review it first.'), submit: tr('Enviar queja', 'Send complaint') },
     { id: 'ayuda', label: tr('Necesito ayuda', 'I need help'), hint: tr('Describe el problema: qué intentabas hacer y qué viste en la pantalla.', 'Describe the problem: what you were trying to do and what you saw on screen.'), submit: tr('Pedir ayuda', 'Ask for help') }
 ];
+// Tema de las solicitudes sobre datos personales (política de privacidad → «Tus derechos»). El panel →
+// Mensajes muestra este valor tal cual.
+export const PRIVACY_TOPIC = 'datos personales';
+// En la demostración el mensaje no sale del navegador: ahí se da el correo, que sí llega.
+const privacyHint = () => (endpoint()
+    ? tr('Dinos si quieres ver, corregir o borrar tus datos, y pon el correo de tu cuenta. Respondemos en un máximo de cinco días hábiles.', 'Tell us whether you want to see, correct or delete your data, and enter your account email. We answer within five business days at most.')
+    : tr(`En esta demostración el mensaje no se envía. Para ver, corregir o borrar tus datos, escribe a ${mailboxes.privacy}. Respondemos en un máximo de cinco días hábiles.`, `In this demo the message is not sent. To see, correct or delete your data, email ${mailboxes.privacy}. We answer within five business days at most.`));
 const topics = () => [
     ['', tr('Elige un tema (opcional)', 'Choose a topic (optional)')],
     ['cursos', tr('Cursos y clases', 'Courses and lessons')],
@@ -24,6 +34,7 @@ const topics = () => [
     ['pagos', tr('Pagos y precios', 'Payments and pricing')],
     ['programas', tr('Programas de campo', 'Field programs')],
     ['instituciones', tr('Escuelas e instituciones', 'Schools and institutions')],
+    [PRIVACY_TOPIC, tr('Mis datos personales', 'My personal data')],
     ['otro', tr('Otro', 'Other')]
 ];
 
@@ -40,7 +51,7 @@ export function feedbackForm(prefix, { compact = false } = {}) {
             <label class="feedback-field"><span>${tr('Tema', 'Topic')}</span>
                 <select name="topic">${topics().map(([value, label]) => `<option value="${value}">${esc(label)}</option>`).join('')}</select></label>
             <label class="feedback-field feedback-reference" hidden><span>${tr('Curso o pedido (opcional)', 'Course or order (optional)')}</span>
-                <input name="reference" type="text" maxlength="80" autocomplete="off" placeholder="${tr('Ej.: DEMO-0001', 'E.g. DEMO-0001')}"></label>
+                <input name="reference" type="text" maxlength="80" autocomplete="off" placeholder="${tr('Ej.:', 'E.g.')} ${endpoint() ? 'SOL-20261222-K7M2QX' : 'DEMO-0001'}"></label>
         </div>
         <label class="feedback-field"><span>${tr('Tu mensaje', 'Your message')}</span>
             <textarea name="message" id="${prefix}-message" rows="${compact ? 4 : 5}" maxlength="1000" required aria-describedby="${prefix}-count ${prefix}-message-error" placeholder="${tr('Escribe con tus palabras…', 'Write in your own words…')}"></textarea>
@@ -57,7 +68,7 @@ export function feedbackForm(prefix, { compact = false } = {}) {
             <p class="feedback-status" role="status"></p>
         </div>
         <p class="feedback-privacy feedback-mail">${tr('¿Prefieres el correo? Escribe a', 'Prefer email? Write to')} <a href="mailto:${mailboxes.support}">${mailboxes.support}</a>.</p>
-        <p class="feedback-privacy">${feedback.endpoint
+        <p class="feedback-privacy">${endpoint()
             ? `${tr('Usamos tus datos solo para responder este mensaje.', 'We use your details only to reply to this message.')} <a href="./privacidad.html">${tr('Política de privacidad', 'Privacy policy')}</a>`
             : tr('Demostración: el mensaje se guarda solo en este navegador y todavía no se envía a Solara.', 'Demo: the message is saved only in this browser and is not sent to Solara yet.')}</p>
     </form>`;
@@ -66,7 +77,9 @@ export function feedbackForm(prefix, { compact = false } = {}) {
 function showError(form, field, message) {
     const input = form.elements[field];
     const box = form.querySelector(`#${form.dataset.feedback}-${field}-error`);
-    input.toggleAttribute('aria-invalid', Boolean(message));
+    // Con el valor "true": un aria-invalid vacío equivale a que no hay error.
+    if (message) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
     box.hidden = !message;
     box.textContent = message ?? '';
 }
@@ -78,16 +91,16 @@ function validate(form) {
     const errors = {};
     if (message.length < 10) errors.message = tr('Escribe al menos 10 caracteres para que podamos entenderte.', 'Write at least 10 characters so we can understand you.');
     if (!anonymous && !email) errors.email = tr('Escribe tu correo o marca «Enviar sin correo».', 'Enter your email or tick “Send without email”.');
-    else if (email && !validEmail(email)) errors.email = tr('Revisa el correo: debe verse como nombre@dominio.com.', 'Check the email: it should look like name@domain.com.');
+    else if (!anonymous && !validEmail(email)) errors.email = tr('Revisa el correo: debe verse como nombre@dominio.com.', 'Check the email: it should look like name@domain.com.');
     showError(form, 'message', errors.message);
     showError(form, 'email', errors.email);
     return errors;
 }
 
 async function deliver(entry) {
-    if (feedback.endpoint) {
+    if (endpoint()) {
         // X-Solara: el servidor rechaza los envíos de otros sitios que no llevan esta cabecera.
-        const response = await fetch(feedback.endpoint, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Solara': '1' }, body: JSON.stringify(entry) });
+        const response = await fetch(endpoint(), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Solara': '1' }, body: JSON.stringify(entry) });
         if (!response.ok) throw new Error(String(response.status));
         return 'sent';
     }
@@ -97,26 +110,49 @@ async function deliver(entry) {
     return 'demo';
 }
 
-// Un solo manejador para todos los formularios de la página (también los que se dibujan después).
-function syncKind(form) {
+// Lo que depende de lo elegido o escrito: la pista, el botón, el campo del pedido, el contador y el correo.
+function syncForm(form) {
     const kind = kinds().find((item) => item.id === form.elements.kind.value) ?? kinds()[0];
-    form.querySelector('.feedback-hint').textContent = kind.hint;
+    const hint = form.elements.topic.value === PRIVACY_TOPIC ? privacyHint() : kind.hint;
+    // Un lector de pantalla lee la pista cada vez que se escribe en ella: solo se toca si es otra.
+    const hintBox = form.querySelector('.feedback-hint');
+    if (hintBox.textContent !== hint) hintBox.textContent = hint;
     form.querySelector('.feedback-submit').textContent = kind.submit;
     form.querySelector('.feedback-reference').hidden = !['queja', 'ayuda'].includes(kind.id);
+    form.querySelector('.feedback-count').textContent = `${form.elements.message.value.length}/1000`;
+    form.elements.email.disabled = form.elements.anonymous.checked;
 }
+
+// Dibuja `html` (con un feedbackForm) en `box` sin perder lo que la persona ya escribió ni sus errores. Se usa
+// al cambiar de idioma, que vuelve a dibujar el formulario completo.
+export function drawFeedback(box, html) {
+    const before = box.querySelector('form[data-feedback]');
+    box.innerHTML = html;
+    if (!before) return;
+    const form = box.querySelector('form[data-feedback]');
+    for (const name of ['kind', 'topic', 'reference', 'message', 'name', 'email']) form.elements[name].value = before.elements[name].value;
+    form.elements.anonymous.checked = before.elements.anonymous.checked;
+    syncForm(form);
+    if (before.querySelector('[aria-invalid]')) validate(form);
+}
+
+// Deja elegido un tema (por ejemplo, desde la política de privacidad).
+export function chooseTopic(form, topic) {
+    form.elements.topic.value = topic;
+    syncForm(form);
+}
+
+// Un solo manejador para todos los formularios de la página (también los que se dibujan después).
 document.addEventListener('change', (event) => {
     const form = event.target.closest('form[data-feedback]');
     if (!form) return;
-    if (event.target.name === 'kind') syncKind(form);
-    if (event.target.name === 'anonymous') {
-        form.elements.email.disabled = event.target.checked;
-        if (event.target.checked) showError(form, 'email', null);
-    }
+    if (['kind', 'topic', 'anonymous'].includes(event.target.name)) syncForm(form);
+    if (event.target.name === 'anonymous' && event.target.checked) showError(form, 'email', null);
 });
 document.addEventListener('input', (event) => {
     const form = event.target.closest('form[data-feedback]');
     if (!form) return;
-    if (event.target.name === 'message') form.querySelector('.feedback-count').textContent = `${event.target.value.length}/1000`;
+    if (event.target.name === 'message') syncForm(form);
     if (event.target.matches('[aria-invalid]')) validate(form);
 });
 document.addEventListener('submit', async (event) => {
@@ -148,15 +184,13 @@ document.addEventListener('submit', async (event) => {
     button.disabled = true;
     try {
         const result = await deliver(entry);
-        const kind = kinds().find((item) => item.id === entry.kind);
         form.reset();
-        syncKind(form);
-        form.elements.email.disabled = false;
-        form.querySelector('.feedback-count').textContent = '0/1000';
+        syncForm(form);
         status.dataset.tone = 'done';
-        status.textContent = result === 'sent'
-            ? tr(`✓ Recibimos tu mensaje (${kind.label.toLowerCase()}). Te responderemos al correo que dejaste.`, `✓ We received your message (${kind.label.toLowerCase()}). We will reply to the email you left.`)
-            : tr('✓ Mensaje listo. Es una demostración: quedó guardado en este navegador y todavía no se envió a Solara.', '✓ Message ready. This is a demo: it was saved in this browser and has not been sent to Solara yet.');
+        status.textContent = result === 'demo'
+            ? tr('✓ Mensaje listo. Es una demostración: quedó guardado en este navegador y todavía no se envió a Solara.', '✓ Message ready. This is a demo: it was saved in this browser and has not been sent to Solara yet.')
+            : entry.email ? tr('✓ Recibimos tu mensaje. Te responderemos al correo que dejaste.', '✓ We received your message. We will reply to the email you left.')
+            : tr('✓ Recibimos tu mensaje. Como no dejaste correo, no podremos responderte.', '✓ We received your message. Since you left no email, we will not be able to reply.');
     } catch {
         status.dataset.tone = 'error';
         status.textContent = tr('No se pudo enviar. Inténtalo de nuevo en unos minutos.', 'It could not be sent. Please try again in a few minutes.');

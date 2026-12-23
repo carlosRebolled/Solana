@@ -42,9 +42,18 @@ const salt = randomBytes(16);
 const hash = pbkdf2Sync(password.normalize('NFKC'), salt, ITERATIONS, 32, 'sha256');
 const stored = `pbkdf2$${ITERATIONS}$${b64(salt)}$${b64(hash)}`;
 const q = (value) => `'${String(value).replace(/'/g, "''")}'`;
-const sql = `INSERT INTO users (id, email, password_hash, full_name, role) VALUES (${q(randomUUID())}, ${q(email)}, ${q(stored)}, ${q(name)}, ${q(role)})
-ON CONFLICT (email) DO UPDATE SET password_hash = excluded.password_hash, full_name = excluded.full_name, role = excluded.role, status = 'active', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now');
-DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE email = ${q(email)});
+const now = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')";
+const account = `(SELECT id FROM users WHERE email = ${q(email)})`;
+const [first, ...rest] = name.split(/\s+/);
+// Si la cuenta ya existía, se cierra todo acceso anterior (sesiones, enlaces pendientes y Google, Microsoft o Apple):
+// quien la creó pudo no ser el dueño del correo.
+const sql = `INSERT INTO users (id, email, password_hash, full_name, first_name, last_name, role, email_verified)
+VALUES (${q(randomUUID())}, ${q(email)}, ${q(stored)}, ${q(name)}, ${q(first)}, ${q(rest.join(' '))}, ${q(role)}, 1)
+ON CONFLICT (email) DO UPDATE SET password_hash = excluded.password_hash, full_name = excluded.full_name, first_name = excluded.first_name, last_name = excluded.last_name,
+    role = excluded.role, status = 'active', email_verified = 1, updated_at = ${now};
+DELETE FROM sessions WHERE user_id = ${account};
+UPDATE password_resets SET used_at = ${now} WHERE user_id = ${account} AND used_at IS NULL;
+DELETE FROM user_identities WHERE user_id = ${account};
 `;
 // Se pasa por archivo temporal para que el hash no quede en el historial de la terminal.
 const file = join(tmpdir(), `solara-admin-${Date.now()}.sql`);

@@ -1,4 +1,31 @@
 // Modelo Lesson (tabla lessons). La posición (1, 2, 3…) es única dentro de cada curso.
+
+// Número anterior y nuevo de cada clase de un curso, desde 0 como en el campus (nuevo = NULL si se borra). ?1: ids en su
+// orden nuevo, como lista JSON; ?2: curso; ?3: clase que se borra o NULL; ?4: 1 si el curso puede quedar sin clases (si no,
+// la última no se borra). Se numeran las clases que hay en ese momento: las que no vienen en la lista (creadas mientras
+// tanto) van al final, y si otra persona borró una, no queda el hueco.
+const MOVED = `WITH gone AS (SELECT id FROM lessons WHERE id = ?3 AND (?4 OR EXISTS (SELECT 1 FROM lessons WHERE course_id = ?2 AND id <> ?3))),
+    placed AS (SELECT l.id, ROW_NUMBER() OVER (ORDER BY o.key IS NULL, o.key, l.position) - 1 AS new
+        FROM lessons l LEFT JOIN json_each(?1) o ON o.value = l.id WHERE l.course_id = ?2 AND l.id NOT IN (SELECT id FROM gone)),
+    moved AS (SELECT l.position - 1 AS old, p.new FROM lessons l LEFT JOIN placed p ON p.id = l.id WHERE l.course_id = ?2)`;
+const KEPT = 'm.old IS NULL OR m.new IS NOT NULL';
+// Un valor guardado que no tenga la forma esperada se deja como está.
+const shaped = (type) => `CASE WHEN json_valid(value) THEN json_type(value) END = '${type}'`;
+const ofObject = (field) => `CASE WHEN j.type = 'object' THEN json_extract(j.value, '$.${field}') END`;
+const items = `(SELECT json_group_array(json(CASE WHEN m.old IS NULL THEN j.value ELSE json_set(j.value, '$.lesson', m.new) END))
+    FROM json_each(user_state.value) j LEFT JOIN moved m ON ${ofObject('course')} = ?2 AND ${ofObject('lesson')} = m.old
+    WHERE j.type = 'object' AND (${KEPT}))`;
+// Lo que el campus guarda por número de clase: [clave, valor nuevo, qué filas].
+const CAMPUS = [
+    ['progress', `(SELECT json_group_array(CASE WHEN m.old IS NULL THEN j.value ELSE ?2 || ':' || m.new END)
+        FROM json_each(user_state.value) j LEFT JOIN moved m ON j.value = ?2 || ':' || m.old WHERE ${KEPT})`, shaped('array')],
+    ['positions', `(SELECT json_group_object(CASE WHEN m.old IS NULL THEN j.key ELSE ?2 || ':' || m.new END, j.value)
+        FROM json_each(user_state.value) j LEFT JOIN moved m ON j.key = ?2 || ':' || m.old WHERE ${KEPT})`, shaped('object')],
+    ['marks', items, shaped('array')],
+    ['log', items, shaped('array')],
+    ['last', "json_set(value, '$.lesson', COALESCE((SELECT new FROM moved WHERE old = json_extract(user_state.value, '$.lesson')), 0))", `${shaped('object')} AND CASE WHEN json_valid(value) THEN json_extract(value, '$.course') END = ?2`]
+];
+
 export const Lesson = {
     find: (db, id) => db.prepare('SELECT * FROM lessons WHERE id = ?').bind(id).first(),
 
@@ -22,6 +49,14 @@ export const Lesson = {
         return byCourse;
     },
 
+    // Guías para practicar de varios cursos: { curso: { índice desde 0: [es, en] } }.
+    async guidesFor(db, courseIds) {
+        const { results } = await db.prepare("SELECT course_id, position, guide_es, guide_en FROM lessons WHERE course_id IN (SELECT value FROM json_each(?)) AND guide_es || guide_en <> ''").bind(JSON.stringify(courseIds)).all();
+        const guides = {};
+        for (const row of results) (guides[row.course_id] ??= {})[row.position - 1] = [row.guide_es, row.guide_en];
+        return guides;
+    },
+
     async idsForCourse(db, courseId, { except = null } = {}) {
         const { results } = except
             ? await db.prepare('SELECT id FROM lessons WHERE course_id = ? AND id != ? ORDER BY position').bind(courseId, except).all()
@@ -33,7 +68,7 @@ export const Lesson = {
     async positionsFor(db, courseIds) {
         const positions = new Map(courseIds.map((id) => [id, []]));
         if (!courseIds.length) return positions;
-        const { results } = await db.prepare(`SELECT course_id, position FROM lessons WHERE course_id IN (${courseIds.map(() => '?').join(',')}) ORDER BY course_id, position`).bind(...courseIds).all();
+        const { results } = await db.prepare('SELECT course_id, position FROM lessons WHERE course_id IN (SELECT value FROM json_each(?)) ORDER BY course_id, position').bind(JSON.stringify(courseIds)).all();
         for (const row of results) positions.get(row.course_id).push(row.position);
         return positions;
     },
@@ -50,11 +85,6 @@ export const Lesson = {
         return row.total;
     },
 
-    async lastPosition(db, courseId) {
-        const row = await db.prepare('SELECT COALESCE(MAX(position), 0) AS last FROM lessons WHERE course_id = ?').bind(courseId).first();
-        return row.last;
-    },
-
     async videoKeysForCourse(db, courseId) {
         const { results } = await db.prepare('SELECT video_key FROM lessons WHERE course_id = ?').bind(courseId).all();
         return results.map((row) => row.video_key);
@@ -63,27 +93,48 @@ export const Lesson = {
     // Clases con y sin video de los cursos publicados (panel).
     publishedVideoStats: (db) => db.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN l.video_key IS NOT NULL THEN 1 ELSE 0 END), 0) AS withVideo FROM lessons l JOIN courses c ON c.id = l.course_id WHERE c.status = 'published'").first(),
 
-    create: (db, id, courseId, position, data) => db.prepare('INSERT INTO lessons (id, course_id, position, title_es, title_en, summary_es, summary_en, guide_es, guide_en, is_preview, duration_s) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(id, courseId, position, data.title_es, data.title_en, data.summary_es, data.summary_en, data.guide_es ?? '', data.guide_en ?? '', data.is_preview, data.duration_s).run(),
-
-    async update(db, id, data) {
-        const result = await db.prepare('UPDATE lessons SET title_es = ?, title_en = ?, summary_es = ?, summary_en = ?, guide_es = ?, guide_en = ?, is_preview = ?, duration_s = COALESCE(?, duration_s), updated_at = ? WHERE id = ?')
-            .bind(data.title_es, data.title_en, data.summary_es, data.summary_en, data.guide_es ?? '', data.guide_en ?? '', data.is_preview, data.duration_s, new Date().toISOString(), id).run();
-        return result.meta.changes;
+    // Va al final del curso. Devuelve su posición (se calcula al insertar, así dos clases creadas a la vez no chocan).
+    async create(db, id, courseId, data) {
+        const row = await db.prepare(`INSERT INTO lessons (id, course_id, position, title_es, title_en, summary_es, summary_en, guide_es, guide_en, is_preview, duration_s)
+            SELECT ?1, ?2, COALESCE(MAX(position), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 FROM lessons WHERE course_id = ?2 RETURNING position`)
+            .bind(id, courseId, data.title_es, data.title_en, data.summary_es, data.summary_en, data.guide_es ?? '', data.guide_en ?? '', data.is_preview, data.duration_s).first();
+        return row.position;
     },
 
-    delete: (db, id) => db.prepare('DELETE FROM lessons WHERE id = ?').bind(id).run(),
+    // `version`: igual que en Course.update. El video no cambia updated_at: se sube aparte y no está en el formulario.
+    async update(db, id, data, version = null) {
+        const now = new Date().toISOString();
+        const result = await db.prepare('UPDATE lessons SET title_es = ?, title_en = ?, summary_es = ?, summary_en = ?, guide_es = ?, guide_en = ?, is_preview = ?, duration_s = COALESCE(?, duration_s), updated_at = ? WHERE id = ? AND (? IS NULL OR updated_at = ?)')
+            .bind(data.title_es, data.title_en, data.summary_es, data.summary_en, data.guide_es ?? '', data.guide_en ?? '', data.is_preview, data.duration_s, now, id, version, version).run();
+        return result.meta.changes ? now : null;
+    },
 
-    setVideoStatement: (db, id, key, duration) => db.prepare('UPDATE lessons SET video_key = ?, duration_s = COALESCE(?, duration_s), updated_at = ? WHERE id = ?')
-        .bind(key, duration, new Date().toISOString(), id),
+    setVideoStatement: (db, id, key, duration) => db.prepare('UPDATE lessons SET video_key = ?, duration_s = COALESCE(?, duration_s) WHERE id = ?').bind(key, duration, id),
 
-    clearVideo: (db, id) => db.prepare('UPDATE lessons SET video_key = NULL, updated_at = ? WHERE id = ?').bind(new Date().toISOString(), id).run(),
+    clearVideo: (db, id) => db.prepare('UPDATE lessons SET video_key = NULL WHERE id = ?').bind(id).run(),
 
-    // Renumera en el orden dado (1, 2, 3…) en un solo lote atómico. Primero se usan posiciones
-    // negativas para no chocar con el índice único (curso, posición).
-    renumber(db, courseId, orderedIds) {
-        const statements = orderedIds.map((lessonId, index) => db.prepare('UPDATE lessons SET position = ? WHERE id = ? AND course_id = ?').bind(-(index + 1), lessonId, courseId));
-        statements.push(db.prepare('UPDATE lessons SET position = -position WHERE course_id = ? AND position < 0').bind(courseId));
-        return db.batch(statements);
+    // Deja las clases del curso en el orden dado (1, 2, 3…) y borra `removeId`, si viene, todo en un solo lote. El avance
+    // de cada estudiante se guarda por número de clase, así que se pasa al número nuevo: clases completadas, posición del
+    // video, marcas, historial, última clase vista y créditos ganados. Lo de la clase borrada se quita (sus créditos se
+    // conservan, apartados). Las posiciones pasan primero a negativas, y los créditos a un nombre temporal, para no
+    // chocar con los índices únicos. Devuelve false si no la borró por ser la última de un curso que no puede quedar vacío.
+    async arrange(db, courseId, orderedIds, { removeId = null, mayBeEmpty = false } = {}) {
+        const moving = (sql) => db.prepare(`${MOVED} ${sql}`).bind(JSON.stringify(orderedIds), courseId, removeId, Number(mayBeEmpty));
+        const settle = (table) => db.prepare(`UPDATE ${table} SET position = -position WHERE course_id = ? AND position < 0`).bind(courseId);
+        const credits = (value, which) => moving(`UPDATE credit_ledger SET reference = ${value} FROM moved m WHERE reason = 'lesson' AND reference = ?2 || ':' || (m.old + 1) AND ${which}`);
+        const results = await db.batch([
+            ...CAMPUS.map(([key, value, where]) => moving(`UPDATE user_state SET value = ${value} WHERE key = 'solara-demo-${key}' AND instr(value, ?2) > 0 AND ${where}`)),
+            moving('DELETE FROM lesson_progress WHERE course_id = ?2 AND position - 1 IN (SELECT old FROM moved WHERE new IS NULL)'),
+            moving('UPDATE lesson_progress SET position = -1 - (SELECT new FROM moved WHERE old = lesson_progress.position - 1) WHERE course_id = ?2 AND position - 1 IN (SELECT old FROM moved)'),
+            settle('lesson_progress'),
+            credits("?2 || ':borrada:' || ?3", 'm.new IS NULL'),
+            credits("'~' || ?2 || ':' || (m.new + 1)", 'm.new IS NOT NULL'),
+            db.prepare("UPDATE credit_ledger SET reference = substr(reference, 2) WHERE reason = 'lesson' AND substr(reference, 1, length(?1) + 2) = '~' || ?1 || ':'").bind(courseId),
+            moving('UPDATE courses SET lessons_version = lessons_version + 1 WHERE id = ?2 AND EXISTS (SELECT 1 FROM moved WHERE new IS NULL OR new <> old)'),
+            moving('DELETE FROM lessons WHERE id IN (SELECT id FROM gone) RETURNING id'),
+            moving('UPDATE lessons SET position = -1 - p.new FROM placed p WHERE p.id = lessons.id'),
+            settle('lessons')
+        ]);
+        return !removeId || results.at(-3).results.length > 0;
     }
 };

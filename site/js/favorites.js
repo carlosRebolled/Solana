@@ -40,13 +40,15 @@ const HEART = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true
 
 const label = (title, on) => (on ? tr(`Quitar «${title}» de favoritos`, `Remove “${title}” from favorites`) : tr(`Agregar «${title}» a favoritos`, `Add “${title}” to favorites`));
 const hint = (on) => (on ? tr('En tus favoritos', 'In your favorites') : tr('Agregar a favoritos', 'Add to favorites'));
+// Con texto a la vista, el nombre empieza por ese texto: así también responde al control por voz («Me gusta»).
+const labelWithText = (title, on) => (on ? tr(`En tus favoritos: quitar «${title}»`, `In your favorites: remove “${title}”`) : tr(`Me gusta: agregar «${title}» a favoritos`, `Like: add “${title}” to favorites`));
 const buttonText = (on) => (on ? tr('En tus favoritos', 'In your favorites') : tr('Me gusta', 'Like'));
 
 // Botón del corazón. Va fuera de cualquier enlace (un botón dentro de <a> no es válido).
 // `withText`: con texto al lado («Me gusta»), como en la página de un artículo.
 export function favoriteButton(id, title, className = '', { withText = false } = {}) {
     const on = isFavorite(id);
-    return `<button class="fav-btn ${className}" type="button" data-favorite="${esc(id)}" data-title="${esc(title)}" aria-pressed="${on}" aria-label="${esc(label(title, on))}" title="${esc(hint(on))}">${HEART}${withText ? `<span class="fav-text">${buttonText(on)}</span>` : ''}</button>`;
+    return `<button class="fav-btn ${className}" type="button" data-favorite="${esc(id)}" data-title="${esc(title)}" aria-pressed="${on}" aria-label="${esc((withText ? labelWithText : label)(title, on))}" title="${esc(hint(on))}">${HEART}${withText ? `<span class="fav-text">${buttonText(on)}</span>` : ''}</button>`;
 }
 
 // Aviso para lectores de pantalla.
@@ -60,10 +62,19 @@ function announce(text) {
     status.textContent = text;
 }
 
+// Esta misma página, como la acepta el inicio de sesión para volver: en la raíz del sitio y con «.html». Las
+// fichas de cursos/ y courses/ vuelven como curso.html?curso=<id>, y /catalogo, como catalogo.html.
+function thisPage() {
+    const { course } = document.body.dataset;
+    if (course) return `curso.html?curso=${encodeURIComponent(course)}`;
+    const page = location.pathname.split('/').pop() || 'index.html';
+    return `${page.endsWith('.html') ? page : `${page}.html`}${location.search}${location.hash}`;
+}
+
 // Sin sesión: aviso flotante con el enlace para iniciar sesión (vuelve a esta misma página).
 function askToSignIn(button) {
     document.getElementById('fav-login')?.remove();
-    const back = `${location.pathname.split('/').pop() || 'index.html'}${location.search}${location.hash}`;
+    const back = thisPage();
     const box = Object.assign(document.createElement('div'), { id: 'fav-login', className: 'fav-login' });
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', tr('Inicia sesión para guardar favoritos', 'Sign in to save favorites'));
@@ -88,7 +99,7 @@ document.addEventListener('click', (event) => {
     const on = toggleFavorite(id);
     for (const other of document.querySelectorAll(`[data-favorite="${CSS.escape(id)}"]`)) {
         other.setAttribute('aria-pressed', String(on));
-        other.setAttribute('aria-label', label(other.dataset.title, on));
+        other.setAttribute('aria-label', (other.querySelector('.fav-text') ? labelWithText : label)(other.dataset.title, on));
         other.title = hint(on);
         const text = other.querySelector('.fav-text');
         if (text) text.textContent = buttonText(on);

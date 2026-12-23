@@ -1,5 +1,5 @@
 // Modelo del sitio: cifras del inicio, mensajes, ajustes y registro de cambios.
-import { request, id, query } from './api.js';
+import { request, id, query, paged } from './api.js';
 import { environment } from '../../js/environment.js';
 
 export const Stats = {
@@ -7,8 +7,8 @@ export const Stats = {
 };
 
 export const Feedback = {
-    // status vacío = todos.
-    list: ({ status = '', page = 1 } = {}) => request('GET', `/api/admin/feedback${query({ status, page })}`),
+    // Sin status ni topic, todos.
+    list: ({ status = '', topic = '', page = 1 } = {}) => paged((number) => request('GET', `/api/admin/feedback${query({ status, topic, page: number })}`), page),
     countNew: async () => (await request('GET', `/api/admin/feedback${query({ status: 'new' })}`)).total,
     update: (feedbackId, data) => request('PUT', `/api/admin/feedback/${id(feedbackId)}`, data),
     remove: (feedbackId) => request('DELETE', `/api/admin/feedback/${id(feedbackId)}`)

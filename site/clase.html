@@ -90,7 +90,7 @@
             </div>
             <section class="pl-panel" id="panel-summary" role="tabpanel" aria-labelledby="tab-summary" tabindex="0"></section>
             <section class="pl-panel" id="panel-notes" role="tabpanel" aria-labelledby="tab-notes" tabindex="0" hidden>
-                <form class="pl-mark-form" id="mark-form">
+                <form method="dialog" class="pl-mark-form" id="mark-form">
                     <label for="mark-text"><span data-en="Mark at" data-es="Marca en el minuto">Mark at</span> <strong id="mark-at">0:00</strong></label>
                     <div class="pl-mark-row">
                         <input id="mark-text" type="text" maxlength="280" autocomplete="off" placeholder="What you notice at this moment…" data-en-placeholder="What you notice at this moment…" data-es-placeholder="Lo que observas en este momento…">
@@ -101,7 +101,7 @@
                 <p class="pl-quiet" id="mark-empty" data-en="No marks in this lesson yet. Press B while watching to save one." data-es="Todavía no hay marcas en esta clase. Pulsa B mientras ves el video para guardar una.">No marks in this lesson yet. Press B while watching to save one.</p>
                 <label class="pl-note-label" for="course-note" data-en="Course notebook" data-es="Libreta del curso">Course notebook</label>
                 <textarea id="course-note" rows="5" placeholder="Write what you observed…" data-en-placeholder="Write what you observed…" data-es-placeholder="Escribe lo que observaste…"></textarea>
-                <p class="pl-quiet" id="note-status" role="status" data-en="Notes save as you type, only in this browser." data-es="Las notas se guardan mientras escribes, solo en este navegador.">Notes save as you type, only in this browser.</p>
+                <p class="pl-quiet" id="note-status" role="status"></p>
             </section>
             <section class="pl-panel" id="panel-keys" role="tabpanel" aria-labelledby="tab-keys" tabindex="0" hidden>
                 <dl class="pl-keys">

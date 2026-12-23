@@ -59,7 +59,7 @@
             <header class="campus-top">
                 <button class="campus-menu-btn" id="campus-menu" type="button" aria-controls="campus-side" aria-expanded="false" data-en="Menu" data-es="Menú">Menu</button>
                 <p class="campus-crumbs" id="campus-crumbs"></p>
-                <form class="campus-search" id="campus-search" role="search">
+                <form method="dialog" class="campus-search" id="campus-search" role="search" aria-label="Search my courses" data-en-label="Search my courses" data-es-label="Buscar en mis cursos">
                     <label class="sr-only" for="campus-q" data-en="Search my lessons" data-es="Buscar en mis clases">Search my lessons</label>
                     <svg class="cp-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                     <input id="campus-q" type="search" autocomplete="off" placeholder="Search my courses and lessons" data-en-placeholder="Search my courses and lessons" data-es-placeholder="Buscar en mis cursos y clases" aria-controls="campus-results">
@@ -75,6 +75,8 @@
         </div>
     </div>
     <div class="campus-toasts" id="campus-toasts" role="status" aria-live="polite"></div>
+    <!-- Guardado en la cuenta: solo se ve sin conexión, con la sesión vencida o al volver a guardar (campus.js). -->
+    <div class="campus-sync" id="campus-sync" role="status" aria-live="polite"></div>
     <noscript data-en="Enable JavaScript to use the campus." data-es="Activa JavaScript para usar el campus.">Enable JavaScript to use the campus.</noscript>
 
     <dialog class="certificate-dialog" id="certificate-dialog" aria-labelledby="certificate-dialog-title">

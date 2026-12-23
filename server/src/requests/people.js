@@ -91,7 +91,7 @@ export function detailsRequest(body, user) {
 }
 
 // Adónde volver después de entrar: solo páginas de este sitio (igual que login.js).
-export const safeReturn = (value) => (/^\.\/[a-z0-9-]+\.html([?#][\w\-=&%.#]*)?$/i.test(value ?? '') ? value : './campus.html');
+export const safeReturn = (value) => (/^\.\/[a-z0-9-]+\.html([?#][\w\-=&%.#/+]*)?$/i.test(value ?? '') ? value : './campus.html');
 
 // Inicio rápido: servicio, página de regreso, código de invitación e idioma (de la dirección).
 export function quickStartRequest(provider, url) {

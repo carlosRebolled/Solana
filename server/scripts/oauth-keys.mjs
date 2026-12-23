@@ -47,7 +47,21 @@ export function setDevVars(text, keys) {
     return `${lines.join('\n')}\n`;
 }
 
-function ask(question, hidden = false) {
+// Guarda las claves en server/.dev.vars (tu computadora) o como secretos en Cloudflare. También la usa paypal-keys.mjs.
+export async function saveKeys(keys, remote) {
+    const names = Object.keys(keys).join(', ');
+    if (remote) {
+        const { runWrangler } = await import('./wrangler.mjs');
+        for (const [name, value] of Object.entries(keys)) runWrangler(['secret', 'put', name], { input: value });
+        console.log(`Listo: ${names} como secretos en Cloudflare.`);
+        return;
+    }
+    const devVars = join(dirname(fileURLToPath(import.meta.url)), '..', '.dev.vars');
+    writeFileSync(devVars, setDevVars(existsSync(devVars) ? readFileSync(devVars, 'utf8') : '', keys));
+    console.log(`Listo: ${names} en server/.dev.vars. Reinicia «npm.cmd run server:dev».`);
+}
+
+export function ask(question, hidden = false) {
     return new Promise((done) => {
         const prompt = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
         let muted = false;
@@ -83,15 +97,7 @@ async function main() {
         keys = { [`${prefix}_CLIENT_ID`]: id, [`${prefix}_CLIENT_SECRET`]: secret };
     }
 
-    if (remote) {
-        const { runWrangler } = await import('./wrangler.mjs');
-        for (const [name, value] of Object.entries(keys)) runWrangler(['secret', 'put', name], { input: value });
-        console.log(`Listo: ${Object.keys(keys).join(' y ')} guardados como secretos en Cloudflare.`);
-    } else {
-        const devVars = join(dirname(fileURLToPath(import.meta.url)), '..', '.dev.vars');
-        writeFileSync(devVars, setDevVars(existsSync(devVars) ? readFileSync(devVars, 'utf8') : '', keys));
-        console.log(`Listo: ${Object.keys(keys).join(' y ')} guardados en server/.dev.vars. Reinicia «npm.cmd run server:dev».`);
-    }
+    await saveKeys(keys, remote);
     if (redirects) {
         const missing = missingRedirects(provider, redirects);
         if (missing.length) console.log(`Ojo: en Google falta registrar ${missing.length === 1 ? 'esta dirección' : 'estas direcciones'} de regreso:\n${missing.map((uri) => `  ${uri}`).join('\n')}`);

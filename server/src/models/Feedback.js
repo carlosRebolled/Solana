@@ -1,14 +1,17 @@
 // Modelo Feedback (tabla feedback): mensajes del formulario «Escríbenos».
 export const FEEDBACK_KINDS = ['pregunta', 'comentario', 'queja', 'ayuda'];
 export const FEEDBACK_STATUSES = ['new', 'read', 'resolved'];
+// Tema de las solicitudes para ver, corregir o borrar datos personales (site/js/feedback.js).
+export const PRIVACY_TOPIC = 'datos personales';
 
 export const Feedback = {
     create: (db, entry) => db.prepare('INSERT INTO feedback (id, kind, topic, reference, message, name, email, page, language, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .bind(entry.id, entry.kind, entry.topic, entry.reference, entry.message, entry.name, entry.email, entry.page, entry.language, entry.user_id).run(),
 
-    async page(db, { status, limit, offset }) {
-        const where = status ? 'WHERE status = ?' : '';
-        const binds = status ? [status] : [];
+    async page(db, { status, topic, limit, offset }) {
+        const filters = Object.entries({ status, topic }).filter(([, value]) => value);
+        const where = filters.length ? `WHERE ${filters.map(([column]) => `${column} = ?`).join(' AND ')}` : '';
+        const binds = filters.map(([, value]) => value);
         const [rows, total] = await db.batch([
             db.prepare(`SELECT * FROM feedback ${where} ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`).bind(...binds),
             db.prepare(`SELECT COUNT(*) AS total FROM feedback ${where}`).bind(...binds)
@@ -19,6 +22,12 @@ export const Feedback = {
     async recentForUser(db, userId) {
         const { results } = await db.prepare('SELECT id, kind, status, created_at, substr(message, 1, 140) AS message FROM feedback WHERE user_id = ? ORDER BY created_at DESC LIMIT 20').bind(userId).all();
         return results;
+    },
+
+    // Mensajes de una persona: los que envió con su cuenta o con ese correo.
+    async countFor(db, userId, email) {
+        const row = await db.prepare('SELECT COUNT(*) AS total FROM feedback WHERE user_id = ? OR lower(email) = lower(?)').bind(userId, email).first();
+        return row.total;
     },
 
     async countNew(db) {

@@ -3,11 +3,12 @@
 // este navegador (localStorage). Nunca se envían a ningún lado ni tocan datos reales.
 import * as site from '../../../js/data.js';
 import { staticPosts } from '../../../js/posts.js';
+import { saleOf } from '../../../js/course-sale.js';
 
 const DATA_KEY = 'solara-demo-admin-data';
 const SESSION_KEY = 'solara-demo-admin-session';
 // Subir la versión vuelve a crear los datos de ejemplo guardados en el navegador.
-const VERSION = 11;
+const VERSION = 12;
 
 // Cuentas de demostración del panel. No tienen contraseña: se entra con los botones de la página
 // de acceso, y solo existen en la versión de demostración.
@@ -39,7 +40,7 @@ function seed() {
             launch_date: course.sale ? course.sale.launch_date ?? null : course.launchDate ?? null,
             title_es: course.title, title_en: english[0], description_es: course.description, description_en: english[1],
             audience_es: course.audience?.[0] ?? '', audience_en: course.audience?.[1] ?? '',
-            wave: course.wave ?? null, position: course.sale || course.sample ? index : 100 + (course.number ?? index)
+            wave: course.wave ?? null, position: course.sale || course.sample ? index : 100 + (course.number ?? index), updated_at: daysAgo(30)
         };
     });
     const lessons = site.courses.flatMap((course) => course.lessons.map(([title, summary, guide = ''], index) => {
@@ -47,7 +48,7 @@ function seed() {
         return {
             id: `${course.id}-${index + 1}`, course_id: course.id, position: index + 1,
             title_es: title, title_en: english[0], summary_es: summary, summary_en: english[1], guide_es: guide, guide_en: english[2] ?? '', files: [],
-            video_key: course.sale || course.sample ? `static:${course.id}-${index + 1}.mp4` : null, duration_s: course.sale || course.sample ? 12 : null, is_preview: 0
+            video_key: course.sale || course.sample ? `static:${course.id}-${index + 1}.mp4` : null, duration_s: course.sale || course.sample ? 12 : null, is_preview: 0, updated_at: daysAgo(30)
         };
     }));
     const published = courses.filter((course) => course.status === 'published').map((course) => course.id);
@@ -60,25 +61,32 @@ function seed() {
         student('demo-u3', 'sofia.rojas@ejemplo.test', 'Sofía', 'Rojas', 'CO', { phone: '+57 300 000 0003', education: 'secundaria', marketing: true, days: 6, login: 6 }),
         { ...student('demo-u4', 'diego.solis@ejemplo.test', 'Diego', 'Solís', 'CR', { days: 40, login: 30 }), status: 'disabled' }
     ];
-    const course = (id) => courses.find((item) => item.id === id);
-    const order = (id, userId, ids, { status = 'paid', coupon = null, discount = 0, days }) => {
-        const subtotal = ids.reduce((sum, courseId) => sum + course(courseId).price, 0);
+    // Pedidos de ejemplo, solo con cursos que hoy tienen precio y con la cuenta hecha: el cupón primero y después los
+    // créditos, como al pagar.
+    const priced = courses.filter((course) => saleOf(course).price);
+    const cents = (value) => Math.round(value * 100) / 100;
+    const order = (id, userId, list, { status = 'paid', coupon = null, credits = 0, days }) => {
+        const items = list.map((course) => ({ course_id: course.id, title: course.title_es, price: saleOf(course).price }));
+        const subtotal = items.reduce((sum, item) => sum + item.price, 0);
+        const creditsValue = (credits * site.rewardRules.creditCents) / 100;
+        const discount = cents((subtotal * (coupon?.percent ?? 0)) / 100 + creditsValue);
         return {
-            id, user_id: userId, status, provider: 'demo', currency: 'USD', coupon_code: coupon, subtotal, discount, total: subtotal - discount,
-            created_at: daysAgo(days), paid_at: status === 'pending' ? null : daysAgo(days), refunded_at: null, note: null,
-            items: ids.map((courseId) => ({ course_id: courseId, title: course(courseId).title_es, price: course(courseId).price }))
+            id, user_id: userId, status, provider: 'demo', currency: 'USD', coupon_code: coupon?.code ?? null, subtotal, discount, credits_used: credits, credits_value: creditsValue, total: cents(subtotal - discount),
+            created_at: daysAgo(days), paid_at: status === 'pending' ? null : daysAgo(days), refunded_at: null, note: null, terms_version: '1.0', terms_accepted_at: daysAgo(days), items
         };
     };
     const orders = [
-        order('DEMO-1001', 'demo-u1', published.slice(0, 2), { coupon: 'BIENVENIDA10', discount: 7.8, days: 20 }),
-        order('DEMO-1002', 'demo-u2', published.slice(0, 1), { days: 12 }),
-        order('DEMO-1003', 'demo-u3', published.slice(1, 2), { status: 'pending', days: 5 })
+        order('DEMO-1001', 'demo-u1', priced.slice(0, 2), { coupon: site.discountCodes.find((item) => item.code === 'BIENVENIDA10'), credits: 200, days: 20 }),
+        order('DEMO-1002', 'demo-u2', priced.slice(0, 1), { days: 12 }),
+        order('DEMO-1003', 'demo-u3', priced.slice(-1), { status: 'pending', days: 5 })
     ];
     const enrollments = orders.filter((item) => item.status === 'paid').flatMap((item) => item.items.map((line) => ({ user_id: item.user_id, course_id: line.course_id, source: 'purchase', order_id: item.id, granted_by: null, granted_at: item.paid_at })));
     enrollments.push({ user_id: 'demo-u3', course_id: published[2] ?? published[0], source: 'scholarship', order_id: null, granted_by: 'demo-admin', granted_at: daysAgo(4) });
     return {
         version: VERSION,
         courses, lessons, users, orders, enrollments,
+        // Clases completadas de ejemplo: una persona ya vio la primera clase de su curso.
+        progress: [{ user_id: 'demo-u2', lesson_id: `${priced[0]?.id}-1` }],
         // Convenio de ejemplo: la beca de «demo-u3» salió de aquí.
         agreements: [{ id: 'demo-a1', institution: 'Colegio Humanístico (ejemplo)', contact: null, code: 'BECA-DEMO24', courses: [], seats: 10, active: 1, expires_at: null, notes: 'Convenio de ejemplo de la demostración.', created_by: 'demo-admin', created_at: daysAgo(10) }],
         agreement_redemptions: [{ agreement_id: 'demo-a1', user_id: 'demo-u3', course_id: published[2] ?? published[0], redeemed_at: daysAgo(4) }],
@@ -94,21 +102,34 @@ function seed() {
             id: post.id, status: 'published', topic: post.topic, image: post.image, course_id: post.course ?? null,
             title_es: post.es[0], title_en: post.en[0], excerpt_es: post.es[1], excerpt_en: post.en[1],
             body_es: post.es[2], body_en: post.en[2],
+            image_alt_es: '', image_alt_en: '', sources: '', seo_title_es: '', seo_title_en: '', seo_description_es: '', seo_description_en: '',
             author_id: index % 2 ? 'demo-editor' : 'demo-admin', published_at: `${post.date}T14:00:00.000Z`, created_at: `${post.date}T14:00:00.000Z`, updated_at: `${post.date}T14:00:00.000Z`
         })),
         // Interesados de ejemplo («Avísame»).
         leads: [
-            { id: 1, course_id: 'sendero', name: 'Valeria Solís', email: 'valeria.solis@ejemplo.test', phone: '+506 8800-1234', language: 'es', user_id: null, consent_at: daysAgo(2), created_at: daysAgo(2), updated_at: daysAgo(2) },
-            { id: 2, course_id: 'biodiversidad', name: 'Luis Vargas', email: 'luis.vargas@ejemplo.test', phone: '', language: 'es', user_id: 'demo-u2', consent_at: daysAgo(6), created_at: daysAgo(6), updated_at: daysAgo(6) },
-            { id: 3, course_id: 'sendero', name: 'Emma Clarke', email: 'emma.clarke@example.test', phone: '+1 555 010 2000', language: 'en', user_id: null, consent_at: daysAgo(11), created_at: daysAgo(11), updated_at: daysAgo(11) }
+            { id: 1, course_id: 'sendero', name: 'Valeria Solís', email: 'valeria.solis@ejemplo.test', phone: '+506 8800-1234', language: 'es', user_id: null, consent_at: daysAgo(2), created_at: daysAgo(2), updated_at: daysAgo(2), previous_contact: null, marketing_opt_in: true, notified_at: null },
+            { id: 2, course_id: 'biodiversidad', name: 'Luis Vargas', email: 'luis.vargas@ejemplo.test', phone: '', language: 'es', user_id: 'demo-u2', consent_at: daysAgo(6), created_at: daysAgo(6), updated_at: daysAgo(6), previous_contact: null, marketing_opt_in: false, notified_at: null },
+            { id: 3, course_id: 'sendero', name: 'Emma Clarke', email: 'emma.clarke@example.test', phone: '+1 555 010 2000', language: 'en', user_id: null, consent_at: daysAgo(9), created_at: daysAgo(11), updated_at: daysAgo(9), previous_contact: 'Emma Clark · +1 555 010 1999', marketing_opt_in: false, notified_at: null }
         ],
         media: demoMedia(courses, lessons),
         settings: { salesPage: structuredClone(site.salesPage), contactInfo: structuredClone(site.contactInfo), access: structuredClone(site.access), discountContactEmail: site.discountContactEmail, rewards: structuredClone(site.rewardRules) },
-        // Movimientos de créditos de ejemplo (credit_ledger).
-        credits: [],
+        // Movimientos de créditos de ejemplo (credit_ledger): los que usó y ganó Ana con su pedido.
+        credits: demoCredits(orders[0]),
         audit: [],
         nextId: 1
     };
+}
+
+// Créditos de la persona que pagó una parte de este pedido con ellos.
+function demoCredits(order) {
+    const move = (id, amount, reason, days, extra = {}) => ({ id: `demo-c${id}`, user_id: order.user_id, amount, reason, reference: '', order_id: null, note: null, created_at: daysAgo(days), ...extra });
+    const byOrder = { reference: order.id, order_id: order.id };
+    return [
+        move(1, site.rewardRules.profile, 'profile', 21),
+        move(2, 200, 'admin', 21, { note: 'Ajuste de ejemplo' }),
+        move(3, -order.credits_used, 'spend', 20, byOrder),
+        move(4, Math.floor((order.total * site.rewardRules.purchasePercent) / site.rewardRules.creditCents), 'purchase', 20, byOrder)
+    ];
 }
 
 let cache = null;
@@ -118,7 +139,8 @@ let cache = null;
 const SITE_IMAGES = [['field', 390470, 'Portada del sitio'], ['forest', 402906, 'Portadas de cursos'], ['trail', 442721, 'Portadas de cursos'], ['biodiversity', 323852, 'Portadas de cursos'], ['cartago-grabado', 180711, 'Portada del sitio'], ['pie-paisaje', 117672, 'Pie de página'], ['paisaje-manuel-antonio', 466320, 'Paisajes de Costa Rica'], ['paisaje-arenal', 413440, 'Paisajes de Costa Rica'], ['paisaje-playa-el-jobo', 638073, 'Paisajes de Costa Rica'], ['paisaje-monteverde', 410511, 'Paisajes de Costa Rica'], ['paisaje-corcovado', 366259, 'Paisajes de Costa Rica'], ['paisaje-irazu', 641868, 'Paisajes de Costa Rica'], ['grabado-manuel-antonio', 119149, 'Grabados del inicio de sesión'], ['grabado-arenal', 122545, 'Grabados del inicio de sesión'], ['grabado-playa-el-jobo', 130018, 'Grabados del inicio de sesión'], ['grabado-monteverde', 156060, 'Grabados del inicio de sesión'], ['grabado-corcovado', 126473, 'Grabados del inicio de sesión'], ['grabado-irazu', 134874, 'Grabados del inicio de sesión']];
 const SITE_VIDEOS = { 'campo-1': 223245, 'campo-2': 225121, 'biodiversidad-1': 201411, 'biodiversidad-2': 200825, 'sendero-1': 248430, 'sendero-2': 248327 };
 function demoMedia(courses, lessons) {
-    const item = (key, extra) => ({ key, kind: 'image', content_type: 'image/jpeg', original_name: null, uploader: 'Administración de demostración', created_at: daysAgo(10), ...extra });
+    // Todos vienen con el sitio (`site`); `replaced` sería verdadero si se hubieran cambiado desde el panel.
+    const item = (key, extra) => ({ key, kind: 'image', content_type: 'image/jpeg', original_name: `Del sitio: ${key.replace(/^(images\/|static:)/, '')}`, site: true, replaced: false, uploader: 'Administración de demostración', created_at: daysAgo(10), ...extra });
     return [
         ...SITE_IMAGES.map(([name, size, folder], index) => item(`images/${name}.jpg`, { section: 'image', url: `/media/${name}.jpg`, size, folder, created_at: daysAgo(30 - index) })),
         item('logos/solara-flor.png', { section: 'logo', url: '/media/solara-flor.png', content_type: 'image/png', size: 11013, folder: 'Marca', original_name: 'Del sitio: solara-flor.png', created_at: daysAgo(40) }),
@@ -136,6 +158,8 @@ export function load() {
     try {
         const saved = JSON.parse(localStorage.getItem(DATA_KEY));
         if (saved?.version === VERSION) cache = saved;
+        // De la 11 a la 12 solo se agregaron datos: lo que la persona ya cambió se conserva.
+        else if (saved?.version === 11 && Array.isArray(saved.courses)) cache = { ...seed(), ...saved, version: VERSION };
     } catch { /* datos dañados: se vuelven a crear */ }
     cache ??= seed();
     return cache;

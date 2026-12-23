@@ -12,6 +12,10 @@ const ENVIRONMENTS = {
         name: 'development',
         // Pagos simulados con «Simular pago aprobado»: solo si además DEMO_PAYMENTS = "true".
         allowsDemoPayments: true,
+        // Las claves de prueba de PayPal (Sandbox) cobran dinero ficticio: sirven para probar aquí.
+        allowsSandboxPayments: true,
+        // En tu computadora el sitio se abre con http://.
+        requiresHttps: false,
         // Sin servicio de correo: el enlace para elegir contraseña se muestra en la terminal.
         recoveryDelivery: 'console'
     },
@@ -19,6 +23,10 @@ const ENVIRONMENTS = {
         name: 'production',
         // Nunca: ni con DEMO_PAYMENTS = "true" se pueden desbloquear cursos sin pagar.
         allowsDemoPayments: false,
+        // Tampoco con claves de prueba de PayPal: cualquiera podría «pagar» con dinero ficticio.
+        allowsSandboxPayments: false,
+        // Una dirección con http:// se abre en https (ver middleware/secureTransport.js).
+        requiresHttps: true,
         // Por correo (Cloudflare Email Service). Solo si el binding EMAIL existe y MAIL_FROM tiene
         // un remitente del dominio activado; si no, la recuperación queda desactivada y el
         // administrador genera el enlace desde «Personas».
@@ -34,7 +42,9 @@ export function environmentOf(env) {
         name: base.name,
         development: base.name === 'development',
         production: base.name === 'production',
+        requiresHttps: base.requiresHttps,
         demoPayments: base.allowsDemoPayments && env.DEMO_PAYMENTS === 'true',
+        sandboxPayments: base.allowsSandboxPayments,
         // Cómo llega el enlace de «¿Olvidaste tu contraseña?»: 'console', 'email' o null (no disponible).
         passwordRecovery: base.recoveryDelivery === 'email' && !mailConfigured(env) ? null : base.recoveryDelivery,
         // Si además se envía el correo. En desarrollo, con MAIL_FROM en .dev.vars, `wrangler dev`

@@ -8,119 +8,147 @@ Sitio web de Solara Field School: páginas estáticas en `site/` y un servidor d
 | --- | --- |
 | `site/` | El sitio: las páginas principales (portada, catálogo, blog, cuenta, campus, pago…) |
 | `site/cursos/`, `site/courses/` | Una página por curso, en español y en inglés. Se generan con `npm.cmd run seo:build`: no se editan a mano |
-| `site/css/` | Estilos (`styles.css`, `ui.css`, `theme.css` del modo oscuro, `a11y.css` de accesibilidad…) |
+| `site/css/` | Estilos: `solara.css` tiene la base y los colores de cada modo, y cada página tiene su `solara-….css` |
 | `site/js/` | Código del navegador (`app.js`, `ui.js`, `data.js` con el catálogo, `a11y.js`…) |
 | `site/admin/` | Panel de administración (modelo, vista y controlador) |
-| `site/media/` | Fotos y videos |
-| `server/` | Worker de Cloudflare: API, base de datos D1, archivos R2 y correo. Ver `server/README.md` |
-| `tests/` | Pruebas del sitio (`e2e/`), del panel (`admin/`) y visuales (`visual/`) |
-| `scripts/` | Comandos de ayuda: servir el sitio, generar las páginas de buscadores y optimizar fotos |
+| `site/media/` | Fotos y videos de muestra |
+| `server/` | Worker de Cloudflare: API, base de datos D1, archivos R2 y correo. Ver [`server/README.md`](server/README.md) |
+| `tests/` | Pruebas del sitio (`e2e/`), del panel (`admin/`) y comparación de medidas de un diseño anterior (`visual/`) |
+| `scripts/` | Comandos de ayuda: servir el sitio, generar las páginas de buscadores y preparar imágenes |
 | `docs/marca/` | Manual de marca: [`manual-de-color.pdf`](docs/marca/manual-de-color.pdf), la paleta oficial de Solara (v2.0) con sus usos y contrastes |
-| `cloudflare/` | Worker de mantenimiento que hoy publica solarafieldschool.com (`wrangler.jsonc` de la raíz) |
+| `docs/bitacora/` | Qué se hizo cada día |
+| `cloudflare/` | Página de mantenimiento que hoy publica solarafieldschool.com (`wrangler.jsonc` de la raíz) |
 
-## Desarrollo local
+## Instalar y ejecutar desde cero
 
-Requisito: Node.js 22.12 o superior con npm.
+Necesitas Git y [Node.js](https://nodejs.org) **22.19 o superior**, que ya trae npm. Los comandos son para PowerShell y se corren desde la carpeta principal del proyecto.
+
+1. **Descarga el proyecto e instala lo que usa.**
+
+   ```powershell
+   git clone https://github.com/carlosRebolled/Solana.git
+   cd Solana
+   npm.cmd ci
+   npx.cmd playwright install chromium
+   ```
+
+   - `npm.cmd ci` instala las versiones exactas del proyecto, también Wrangler (el programa de Cloudflare): no hace falta instalarlo aparte. Si npm avisa que `esbuild` y `workerd` tienen «install scripts», es normal y no hay que hacer nada.
+   - El último comando descarga el navegador que usan las pruebas y `npm.cmd run seo:build`.
+
+2. **Abre la demostración**, igual a la de GitHub Pages y sin base de datos.
+
+   ```powershell
+   npm.cmd run site
+   ```
+
+   Se ve en [http://127.0.0.1:8874](http://127.0.0.1:8874). Para apagarla, presiona `Ctrl + C`.
+
+3. **Abre la versión completa**, con cuentas reales y una base de datos en tu computadora.
+
+   ```powershell
+   npm.cmd run server:migrate
+   npm.cmd run server:seed
+   Copy-Item server/.dev.vars.example server/.dev.vars
+   npm.cmd run server:admin -- --email tu@correo.com --name "Tu nombre"
+   npm.cmd run server:dev
+   ```
+
+   `server:admin` pide la contraseña de tu cuenta de administrador. El sitio se ve en [http://localhost:8787](http://localhost:8787) y el panel en [http://localhost:8787/admin](http://localhost:8787/admin). Qué hace cada comando está en [`server/README.md`](server/README.md) → «En tu computadora», y qué revisar si algo falla, en «Solución de problemas».
+
+4. **Comprueba que todo funciona** con las pruebas de la sección siguiente.
+
+## Pruebas
+
+| Comando | Qué revisa |
+| --- | --- |
+| `npm.cmd run server:test` | Las reglas del servidor y la API completa, en una base nueva que se borra al terminar |
+| `npm.cmd run test:admin` | Las vistas del panel y su versión de demostración |
+| `npm.cmd run test:site` | Cada página en un navegador: errores, tamaños de pantalla, idiomas y botones. Tarda unos minutos |
+
+Para correr solo algunas pruebas del sitio, agrega parte de su nombre: `npm.cmd run test:site -- -g "pie:"`.
+
+`test:site` usa el puerto 8875 y `server:test` el 8790. Para usar otro, por ejemplo si trabajas con dos copias del proyecto a la vez:
 
 ```powershell
-npm.cmd ci
-npm.cmd run site
+$env:SITE_TEST_PORT = '8876'; npm.cmd run test:site
+$env:E2E_PORT = '8792'; npm.cmd run server:test
 ```
 
-Abre [http://127.0.0.1:8874](http://127.0.0.1:8874): es la versión de demostración, igual a la de GitHub Pages. Para la versión con cuentas reales y base de datos local, sigue `server/README.md` (`npm.cmd run server:dev`, en el puerto 8787).
+Si el puerto de `test:site` está ocupado, las pruebas se detienen y lo dicen: elige otro con `SITE_TEST_PORT`. Para revisar a propósito el sitio que ya está abierto ahí, agrega `$env:SITE_TEST_REUSE = '1'`.
 
-## Publicación en Cloudflare
+`tests/visual/INFORME.md` y `npm.cmd run visual:geometry` son históricos (noviembre de 2026): comparan un diseño anterior y buscan páginas que ya no existen.
 
-La vitrina pública de [solarafieldschool.com](https://solarafieldschool.com) vive en `site/`. Edita `index.html` para cambiar la presentación, `css/styles.css` para el diseño y `js/app.js` para actualizar el catálogo y el temario. Las fotos y los clips están en `site/media/`.
+## Publicación
 
-Cada ficha utiliza la plantilla `site/curso.html` y el identificador del curso en la URL, por ejemplo `/curso.html?curso=campo`. En `site/js/data.js`, actualiza `courses` y su entrada en `englishCourses` para cambiar la descripción, los objetivos y las lecciones. Los videos siguen el nombre `<identificador>-<número de lección>.mp4`.
+| Qué | Dónde se ve | Cómo se publica |
+| --- | --- | --- |
+| La demostración (`site/`) | GitHub Pages | Sola, con cada push a `main` (`.github/workflows/pages.yml`) |
+| La página de mantenimiento (`cloudflare/private-site.js`) | [solarafieldschool.com](https://solarafieldschool.com) | `npx.cmd wrangler deploy`, que desde la carpeta principal usa el `wrangler.jsonc` de la raíz |
+| La aplicación completa (`site/` y `server/`) | Todavía en ningún lado | `npm.cmd run server:deploy`, después de los pasos de [`server/README.md`](server/README.md) → «Publicar en producción» |
 
-Para probar la vitrina en local, ejecuta `npm.cmd run site` y abre `http://127.0.0.1:8874`.
-
-La navegación pública incluye `catalogo.html` (búsqueda y filtros), `escuelas.html` (directorio y fichas con `?area=`), `curso.html?curso=` y `precios.html` (precios de muestra). La lista `schools` de `site/js/data.js` organiza los cursos por área (cada escuela tiene un `topic`), y `paths` define las rutas de aprendizaje (`ruta.html?ruta=`).
-
-El catálogo, los precios y el carrito son de demostración. Los clips están disponibles públicamente y el progreso se conserva en el navegador. Para vender cursos reales hará falta integrar un proveedor de pagos y alojar los videos de pago con acceso controlado.
-
-Para publicar resultados reales, edita `metrics` en `site/js/app.js` con los totales verificados y su periodo de medición en ambos idiomas. Un valor `null` se muestra como «Por publicar». El encabezado de contacto de `site/index.html` puede actualizarse cuando esté definido el canal oficial.
-
-Cloudflare Workers se despliega desde la rama `main` con `npx wrangler deploy`. Mientras la publicación esté pausada, `wrangler.jsonc` despliega `cloudflare/private-site.js` y deja fuera la carpeta `site/`. Para reabrir el sitio, se puede revertir el commit que activó la pausa.
+- Un push a `main` no abre el sitio en solarafieldschool.com: ese dominio muestra la página de mantenimiento, que responde «Fuera de línea» a todo. Para abrirlo, sigue el paso «Dominio» de esa misma sección.
+- Escribe siempre `--config server/wrangler.jsonc` en los comandos de la aplicación. Sin eso, actúan sobre la página de mantenimiento.
+- Con `--dry-run` al final se arma todo y se muestra qué subiría, sin publicar nada: `npm.cmd run server:deploy -- --dry-run`.
+- Los dos despliegues a Cloudflare publican de verdad y usan la cuenta del dominio. No probados aquí: solo se comprobó su ensayo con `--dry-run`.
 
 ## Dónde editar el contenido
 
-Todo lo publicado vive en `site/`. Cada texto visible tiene su versión en inglés junto a la española (atributo `data-en` en HTML o la pareja `es`/`en` en JavaScript); actualiza siempre las dos.
+Con el servidor, casi todo se cambia en el panel `/admin`. Los archivos de `site/` tienen los textos fijos de las páginas y los datos de la demostración, que también son los que se cargan la primera vez en la base de datos.
 
-| Contenido | Archivo | Qué cambiar |
+Cada texto visible está en los dos idiomas; actualiza siempre los dos. En las páginas HTML el texto va en inglés, con sus dos versiones en `data-en` y `data-es`. En JavaScript van en pareja, `[español, inglés]` o `tr('español', 'inglés')`.
+
+| Contenido | En el panel | En los archivos |
 | --- | --- | --- |
-| Cursos (título, nivel, descripción, lecciones) | `site/js/data.js` | `courses` (español) y `englishCourses` (inglés), con el mismo `id` |
-| Videos de las lecciones | `site/media/` | `<id del curso>-<número de lección>.mp4`, por ejemplo `campo-1.mp4` |
-| Fotos de cursos y escuelas | `site/media/` | `<image>.jpg`, según el campo `image` del curso o la escuela |
-| Precios | `site/js/data.js` | `price` de cada curso (USD). Con servidor, el precio se cambia en el panel (solo el administrador) |
-| Escuelas | `site/js/data.js` | `schools`: `id`, `topic`, título y descripción en ambos idiomas |
-| Rutas, planes, testimonios de ejemplo, footer | `site/js/data.js` | `paths`, `plans`, `testimonials`, `events`, `footerColumns` |
-| Campaña promocional | `site/js/data.js` | `promotion`: déjala con `active: false` mientras no haya campaña real |
-| Seis áreas temáticas | `site/index.html` y `site/catalogo.html` | `<select id="catalog-topic">`; el `value` debe coincidir con el `topic` de cada curso |
-| Temas de la portada («Explora por tema») | `site/index.html` | Botones `data-topic` (usan el `id` de un curso) |
-| Artículos del blog | Panel `/admin` → Blog (con servidor) · `site/js/posts.js` (demostración) | Título, resumen y texto en `es` y `en`, tema, foto y curso relacionado |
-| Resultados | `site/js/app.js` | `metrics`: solo totales verificados y su periodo; `null` muestra «Por publicar» |
-| Contacto | `site/index.html` | Sección `id="contacto"`; actualiza también la respuesta de contacto en `site/js/help-chat.js` |
-| Burbuja de ayuda | `site/js/help-chat.js` | `questions`: pregunta, respuesta y enlace opcional en ambos idiomas |
-| Sobre nosotros | `site/index.html` | Sección «Sobre nosotros» |
-| Diseño | `site/css/styles.css` | Colores de marca en las variables de `:root` |
+| Cursos (título, nivel, descripción, lecciones) | Cursos y clases | `site/js/data.js`: `courses` (español) y `englishCourses` (inglés), con el mismo `id` |
+| Precio y estado de venta | Cursos y clases (solo administración) | `site/js/data.js`: `sale` de cada curso, con `status` (`published` o `coming_soon`), `price`, `early_price` y `launch_date`, en USD |
+| Videos de las lecciones | Cursos y clases → la clase | Solo los de muestra: `site/media/<id del curso>-<número de lección>.mp4`, por ejemplo `campo-1.mp4` |
+| Fotos de cursos y escuelas | Imágenes, videos y logos | `site/media/<image>.jpg`, según el campo `image` del curso o la escuela |
+| Escuelas | Escuelas y rutas | `site/js/data.js`: `schools`, con `id`, `topic`, título y descripción. El `topic` une cada curso con su escuela |
+| Rutas de aprendizaje | Escuelas y rutas | `site/js/data.js`: `paths` |
+| Ruta que presenta la portada | Ajustes del sitio → Portada | `site/js/data.js`: `path` de `salesPage`. Las cifras de `salesPage` (estudiantes, calificación y garantía) se guardan, pero hoy el sitio no las muestra |
+| Promociones | Cupones, o precio Early Bird en el curso | `site/js/data.js`: `discountCodes`, solo para la demostración |
+| Créditos y referidos | Ajustes del sitio → Créditos y referidos | `site/js/data.js`: `rewardRules` |
+| Artículos del blog | Blog | `site/js/posts.js`: título, resumen y texto en `es` y `en`, tema, foto y curso relacionado |
+| Temas del blog | — | `site/js/posts.js`: `topics`, y los botones `data-topic` de `site/blog.html` |
+| Datos de contacto del pie | Ajustes del sitio → Contacto | `site/js/data.js`: `contactInfo`. Los correos por tema (ayuda, legal y privacidad) están en `mailboxes` |
+| Preguntas frecuentes | — | `site/index.html`, sección `id="preguntas"` |
+| Formulario «Escríbenos» y botón «Ayuda» | Los mensajes llegan a Mensajes | `site/js/feedback.js` (el formulario, también en la sección `id="escribenos"` de la portada) y `site/js/help-chat.js` (el botón) |
+| Testimonios de ejemplo y enlaces del pie | — | `site/js/data.js`: `testimonials` y `footerColumns` |
+| Condiciones de uso y privacidad | — | `site/js/legal.js`. Al cambiar el texto, cambia su fecha (`UPDATED`). Con una versión nueva de las condiciones, cambia también `VERSION` ahí y en `server/src/config/legal.js` |
+| Colores y letras | — | `site/css/solara.css`: variables `--d-…` de cada modo (oscuro, claro, negro y café) |
 
-Los nuevos archivos que pongas en `site/` quedan públicos al publicar. No guardes ahí videos de pago, borradores ni datos privados. Cloudflare rechaza archivos de más de 25 MiB en `site/`.
+Después de cambiar `site/js/data.js`, corre `npm.cmd run seo:build` (ver «Buscadores»).
 
-Para publicar, sube los cambios a `main`. Cloudflare despliega automáticamente y el cambio aparece en solarafieldschool.com cuando termine el despliegue (revisa su estado en el panel de Workers).
-
-## Pruebas del sitio público
-
-El diseño de las páginas públicas usa `site/css/ui.css` y los módulos de `site/js/` (`ui.js`, `catalog.js`, `course.js`…). Para revisarlo en local:
-
-```powershell
-npm.cmd run site
-```
-
-Las pruebas de Playwright abren cada página y comprueban errores, resoluciones y componentes interactivos:
-
-```powershell
-npm.cmd run test:site
-```
-
-El informe del rediseño y la comparación de medidas están en `tests/visual/INFORME.md`.
+Los archivos que pongas en `site/` quedan públicos al publicar. No guardes ahí videos de pago, borradores ni datos privados. Cloudflare rechaza archivos de más de 25 MiB en `site/`.
 
 ## Pagos
 
-El carrito lleva a `site/pago.html`, donde la persona revisa el pedido, escribe sus datos, acepta las condiciones y elige PayPal. Por ahora es una **vista previa**: `payments.paypal.enabled` vale `false` en `site/js/data.js`, así que no se abre PayPal, no se cobra nada y los datos del formulario no se envían ni se guardan.
+**PayPal está apagado a propósito: todavía no hay cuenta oficial y no se cobra nada.** El código ya está listo; qué falta para encenderlo está en [`server/README.md`](server/README.md) → «PayPal: qué falta para encenderlo».
 
-Para cobrar de verdad hace falta:
-
-1. Una cuenta de PayPal Business y una app creada en el panel de desarrolladores de PayPal, primero en modo *sandbox*.
-2. El Client ID público en `payments.paypal.clientId`. La clave secreta nunca va en `site/`: se guarda en Cloudflare con `wrangler secret put PAYPAL_CLIENT_SECRET`.
-3. Un Worker que cree y capture la orden en el servidor con el precio de `site/js/data.js`. El total que envía el navegador no se debe tomar como válido.
-4. Precios definitivos, las condiciones de compra, la política de privacidad y de reembolsos publicadas, y los videos de pago con acceso controlado. Hoy los videos de `site/media/` son públicos.
+- **En la demostración**, `site/pago.html` muestra el pedido completo y el botón «Simular pago aprobado». No se abre PayPal, y los datos del formulario no se envían ni se guardan.
+- **Con el servidor**, el total se calcula con los precios de la base de datos, nunca con lo que envía el navegador, y el acceso se da solo cuando PayPal confirma el cobro.
+- **Las claves** nunca van en `site/` ni en el código. En Cloudflare se guardan como secretos: `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET` y `PAYPAL_WEBHOOK_ID`.
+- **Antes de cobrar** hacen falta los precios definitivos y publicar las condiciones de compra, la política de privacidad y la de reembolsos (hoy `condiciones.html` y `privacidad.html` tienen puntos «Por confirmar»). Los videos de pago se suben desde el panel: los de `site/media/` son públicos.
 
 ## Cuentas
 
-El botón «Iniciar sesión» de la esquina superior derecha lleva a `site/login.html`. Las cuentas todavía no están activas: el formulario con correo y contraseña solo valida los campos y no guarda ni envía la contraseña. El botón «Entrar con la cuenta de demostración» abre `site/mi-cuenta.html`, el panel de un cliente que ya compró cursos, con:
+- **En la demostración**, el botón «Iniciar sesión» lleva a `site/login.html`. Cualquier correo y contraseña abre el campus (`site/campus.html`) con una cuenta de ejemplo; la contraseña no se guarda ni se envía. Con `admin@demo.solara` o `colaborador@demo.solara` se abre el panel de demostración. La cuenta y sus compras salen de `demoAccount` en `site/js/data.js`, y todo queda solo en ese navegador.
+- **Con el servidor**, las cuentas son reales: registro, acceso, «¿Olvidaste tu contraseña?», inicio con Google, y un campus que guarda el progreso, los certificados, los créditos y los favoritos. Microsoft y Apple dicen «Próximamente» hasta tener sus claves.
 
-- resumen: cursos activos, clases completadas, progreso general, tiempo de video visto y total pagado;
-- «Continúa donde lo dejaste», con un enlace a la siguiente clase;
-- tabla de cursos con su progreso y estado, y cursos guardados;
-- rutas en las que avanza, historial de pagos, certificados de finalización y perfil.
-
-La cuenta y sus pagos vienen de `demoAccount` en `site/js/data.js` y se muestran con la etiqueta «Demostración». El progreso de las clases es el real de este navegador. La sesión de demostración solo guarda una marca en `localStorage` (`solara-demo-session`).
-
-Para las cuentas reales, `cloudflare/schema.sql` propone las tablas para Cloudflare D1: usuarios, sesiones, organizaciones, cursos, clases, pedidos, pagos, accesos, progreso, certificados, becas y cursos guardados. Al final del archivo se indica de qué tablas sale cada estadística del panel. Hará falta además un Worker que gestione el registro, el inicio de sesión con contraseñas cifradas y las cookies de sesión.
+Las tablas están en `server/migrations/`. `cloudflare/schema.sql` fue la primera propuesta y ya no se usa: no la apliques.
 
 ## Buscadores (SEO)
 
-Cada curso tiene una página estática en español (`site/cursos/`) y otra en inglés (`site/courses/`), con dirección limpia y el contenido ya escrito en el HTML, por ejemplo `/cursos/gestion-riesgos` y `/courses/outdoor-risk-management-for-schools-camps-and-youth-programs`. Como están una carpeta más adentro, llevan `<base href="../">` para que sus enlaces apunten a la raíz del sitio. La dirección con parámetros `curso.html?curso=` sigue funcionando y apunta a la página estática con su enlace canónico; en Cloudflare, las direcciones viejas (`/curso-campo`, `/course-…`) redirigen a las nuevas.
+Cada curso tiene una página estática en español (`site/cursos/`) y otra en inglés (`site/courses/`), con dirección limpia y el contenido ya escrito en el HTML, por ejemplo `/cursos/campo` y `/courses/fieldwork-fundamentals`. Como están una carpeta más adentro, llevan `<base href="../">` para que sus enlaces apunten a la raíz del sitio. La dirección con parámetros `curso.html?curso=` sigue funcionando y apunta a la página estática con su enlace canónico; en Cloudflare, las direcciones viejas (`/curso-campo`, `/course-…`) redirigen a las nuevas.
 
-Después de cambiar `site/js/data.js` o las plantillas `curso.html`, `escuelas.html` o `ruta.html`, vuelve a generar las páginas y el sitemap:
+Después de cambiar `site/js/data.js` o la plantilla `curso.html`, vuelve a generar las páginas y el sitemap:
 
 ```powershell
 npm.cmd run seo:build
 ```
 
-El comando también genera `site/sitemap.xml`. Las páginas llevan título y descripción propios, enlace canónico, `hreflang` entre los dos idiomas, Open Graph y datos estructurados (`Course`, `ItemList` y `BreadcrumbList`). `site/robots.txt` excluye el pago, el acceso y el panel de la cuenta. Una prueba avisa si alguna página generada quedó desactualizada respecto a su plantilla.
+**Con el servidor**, esas páginas y el mapa del sitio se entregan con lo que hay en ese momento en la base de datos: título, descripción, precio, cursos y artículos nuevos. Ahí no hace falta correr el comando al cambiar algo en el panel (ver [`server/README.md`](server/README.md) → «Páginas para buscadores»).
 
-Para reducir el peso de las fotos de `site/media/`, usa `node scripts/optimize-images.mjs`.
+El comando también genera `site/sitemap.xml`. Las páginas llevan título y descripción propios, enlace canónico, `hreflang` entre los dos idiomas, Open Graph y datos estructurados (`Course` y `BreadcrumbList`). `site/robots.txt` les pide a los buscadores que no entren a la API. El pago, el acceso, las clases, el campus y el panel no salen en los buscadores porque cada página lleva `noindex`. Una prueba avisa si alguna página generada quedó desactualizada respecto a su plantilla.
+
+Para reducir el peso de las fotos de `site/media/`, usa `node scripts/optimize-images.mjs`. Las fotos que vienen con el sitio tienen además copias livianas (`site/media/480/`, `960/` y `1280/`): el navegador baja la que alcanza para el tamaño en que se ve la foto. Si cambias una de esas fotos en la carpeta, o agregas otra a la lista de `site/js/photos.js`, vuelve a crearlas con `node scripts/photo-sizes.mjs`. Las que se cambian desde el panel no necesitan nada: el servidor entrega la nueva también en lugar de sus copias.

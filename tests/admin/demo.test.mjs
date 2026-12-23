@@ -14,7 +14,9 @@ globalThis.location = { origin: 'https://demo.test', pathname: '/Solana/admin.ht
 const { demoRequest, demoCsv, startSession } = await import('../../site/admin/models/demo/server.js');
 const store = await import('../../site/admin/models/demo/store.js');
 
-const call = (method, path, body) => demoRequest(method, path, body);
+const call = (method, path, body, options) => demoRequest(method, path, body, options);
+// La misma llamada después de aceptar lo que se pide confirmar.
+const confirmed = (method, path, body) => demoRequest(method, path, body, { confirmed: true });
 const rejects = (promise, status, pattern) => assert.rejects(promise, (error) => error.status === status && (!pattern || pattern.test(error.message)));
 
 beforeEach(() => {
@@ -143,13 +145,116 @@ test('las reglas del panel real también aplican en la demostración', async () 
 test('borrar una clase renumera las demás y reembolsar quita el acceso del pedido', async () => {
     startSession('admin');
     const before = (await call('GET', '/api/admin/courses/campo')).lessons;
-    await call('DELETE', `/api/admin/lessons/${before[0].id}`);
+    await confirmed('DELETE', `/api/admin/lessons/${before[0].id}`);
     const after = (await call('GET', '/api/admin/courses/campo')).lessons;
     assert.deepEqual(after.map((lesson) => lesson.position), before.slice(1).map((_, index) => index + 1));
     const paid = (await call('GET', '/api/admin/orders?status=paid')).orders[0];
     await call('POST', `/api/admin/orders/${paid.id}/refund`, { revoke: true });
     const user = await call('GET', `/api/admin/users/${paid.user_id}`);
     assert.equal(user.enrollments.some((row) => row.order_id === paid.id), false);
+});
+
+test('cursos: no se publica sin clases, no se vacía uno a la venta y se confirma lo que afecta a personas', async () => {
+    startSession('admin');
+    const base = { title_es: 'Curso nuevo', topic: 'field-studies' };
+    await assert.rejects(call('POST', '/api/admin/courses', { ...base, id: 'nuevo', status: 'published', price: 20 }), (error) => error.status === 400 && error.details.field === 'status' && /al menos una clase/.test(error.message));
+
+    // Borrar la única clase: no se puede ni publicado ni en Early Bird.
+    await call('POST', '/api/admin/courses', { ...base, id: 'nuevo' });
+    const lesson = await call('POST', '/api/admin/courses/nuevo/lessons', { title_es: 'Única' });
+    await call('PUT', '/api/admin/courses/nuevo', { ...base, status: 'presale', price: 30, early_price: 20, launch_date: '2099-03-01' });
+    await rejects(confirmed('DELETE', `/api/admin/lessons/${lesson.id}`), 409, /al menos una clase/);
+    await call('PUT', '/api/admin/courses/nuevo', { ...base, status: 'published', price: 30 });
+    await rejects(confirmed('DELETE', `/api/admin/lessons/${lesson.id}`), 409, /al menos una clase/);
+
+    // Con estudiantes, pasar a borrador pide confirmar; sin aceptar no cambia nada. Archivar no hace falta confirmarlo.
+    const { course, enrollments } = await call('GET', '/api/admin/courses/campo');
+    assert.ok(enrollments > 0);
+    await assert.rejects(call('PUT', '/api/admin/courses/campo', { ...course, status: 'draft' }), (error) => error.status === 409 && error.code === 'needs_confirmation' && error.details.students === enrollments);
+    assert.equal((await call('GET', '/api/admin/courses/campo')).course.status, course.status);
+    const archived = await call('PUT', '/api/admin/courses/campo', { ...course, status: 'archived' });
+    await confirmed('PUT', '/api/admin/courses/campo', { ...course, status: 'draft', updated_at: archived.updated_at });
+    assert.equal((await call('GET', '/api/admin/courses/campo')).course.status, 'draft');
+});
+
+test('borrar un curso con interesados: solo la administración y después de confirmar', async () => {
+    startSession('admin');
+    const { leads } = await call('GET', '/api/admin/leads');
+    const { courses } = await call('GET', '/api/admin/courses');
+    const course = courses.find((item) => !item.enrollment_count && leads.some((lead) => lead.course_id === item.id)) ?? null;
+    assert.ok(course, 'los datos de ejemplo traen un curso sin estudiantes y con interesados');
+    const waiting = leads.filter((lead) => lead.course_id === course.id).length;
+    startSession('editor');
+    await rejects(confirmed('DELETE', `/api/admin/courses/${course.id}`), 403, /Solo la administración/);
+    startSession('admin');
+    await assert.rejects(call('DELETE', `/api/admin/courses/${course.id}`), (error) => error.code === 'needs_confirmation' && error.details.leads === waiting);
+    await confirmed('DELETE', `/api/admin/courses/${course.id}`);
+    assert.equal((await call('GET', '/api/admin/leads')).leads.length, leads.length - waiting);
+});
+
+test('dos personas editando lo mismo: la segunda recibe el aviso y no borra el cambio de la primera', async () => {
+    startSession('admin');
+    const { course, lessons } = await call('GET', '/api/admin/courses/campo');
+    const [post] = (await call('GET', '/api/admin/posts')).posts;
+    const full = await call('GET', `/api/admin/posts/${post.id}`);
+    const cases = [[`/api/admin/courses/campo`, { ...course, status: 'archived' }], [`/api/admin/lessons/${lessons[0].id}`, lessons[0]], [`/api/admin/posts/${post.id}`, full]];
+    for (const [path, before] of cases) {
+        const first = await call('PUT', path, { ...before, title_es: 'Lo cambió Ana' });
+        assert.notEqual(first.updated_at, before.updated_at, path);
+        await assert.rejects(call('PUT', path, { ...before, title_es: 'Lo cambió Luis' }), (error) => error.status === 409 && error.code === 'stale' && /sigue aquí/.test(error.message), path);
+        await call('PUT', path, { ...before, title_es: 'Lo cambió Luis', updated_at: first.updated_at });
+    }
+    assert.equal((await call('GET', '/api/admin/courses/campo')).course.title_es, 'Lo cambió Luis');
+});
+
+test('pedidos de ejemplo: con cursos, con la cuenta hecha y con lo necesario para decidir un reembolso', async () => {
+    startSession('admin');
+    const { orders } = await call('GET', '/api/admin/orders');
+    for (const order of orders) {
+        assert.ok(order.items && order.subtotal > 0, order.id);
+        assert.equal(order.total, Math.round((order.subtotal - order.discount) * 100) / 100, order.id);
+        assert.equal(order.credits_value, order.credits_used / 100, order.id);
+    }
+    const used = orders.find((order) => order.credits_used);
+    const { order, items } = await call('GET', `/api/admin/orders/${used.id}`);
+    assert.ok(order.terms_version && order.terms_accepted_at);
+    assert.ok(items.every((item) => Number.isInteger(item.lessons) && Number.isInteger(item.done)));
+
+    // Al reembolsar vuelven los créditos que usó y se quitan los que ganó con ese pedido.
+    const balance = async () => (await call('GET', `/api/admin/users/${used.user_id}`)).credits;
+    const before = await balance();
+    const earned = before.history.filter((row) => row.order === used.id && row.amount > 0).reduce((sum, row) => sum + row.amount, 0);
+    await call('POST', `/api/admin/orders/${used.id}/refund`, { revoke: true });
+    assert.equal((await balance()).balance, before.balance + used.credits_used - earned);
+});
+
+test('archivos del sitio: vienen marcados y «Volver a la original» solo vale para ellos', async () => {
+    startSession('admin');
+    const { media } = await call('GET', '/api/admin/media');
+    assert.ok(media.every((item) => item.site === true && item.replaced === false));
+    const image = media.find((item) => item.section === 'image');
+    assert.deepEqual(await call('POST', '/api/admin/media/restore', { key: image.key }), { key: image.key, url: image.url });
+    assert.equal((await call('GET', '/api/admin/audit')).entries[0].action, 'media.restore');
+    await rejects(call('POST', '/api/admin/media/restore', { key: 'images/no-existe.jpg' }), 400, /no tiene una versión original/);
+    await rejects(call('DELETE', '/api/admin/media?key=x'), 400, /no se borran archivos/);
+});
+
+test('borrar una cuenta: dice cuántos mensajes y avisos quedan con su correo', async () => {
+    startSession('admin');
+    const { id } = await call('POST', '/api/admin/users', { email: 'valeria.solis@ejemplo.test', firstName: 'Valeria', lastName: 'Solís' });
+    assert.deepEqual(await call('DELETE', `/api/admin/users/${id}`), { ok: true, remaining: { feedback: 0, leads: 1 } });
+});
+
+test('ajustes: las mismas reglas que el servidor para correos, redes y números', async () => {
+    startSession('admin');
+    const field = (name) => (error) => error.status === 400 && error.details.field === name;
+    const save = (key, value) => call('PUT', `/api/admin/settings/${key}`, { value });
+    await assert.rejects(save('contactInfo', { email: 'malo' }), field('contactEmail'));
+    await assert.rejects(save('contactInfo', { instagram: 'solara' }), field('instagram'));
+    await assert.rejects(save('discountContactEmail', 'malo'), field('discountContactEmail'));
+    const { settings, paypal } = await call('GET', '/api/admin/settings');
+    await assert.rejects(save('rewards', { ...settings.rewards, course: '' }), field('course'));
+    assert.deepEqual(paypal.missing, ['client', 'secret', 'webhook']);
 });
 
 test('los cambios se guardan en el navegador, quedan en el registro y se pueden deshacer todos', async () => {
@@ -160,6 +265,25 @@ test('los cambios se guardan en el navegador, quedan en el registro y se pueden 
     assert.equal((await call('GET', '/api/admin/audit')).entries[0].action, 'coupon.create');
     store.reset();
     assert.equal((await call('GET', '/api/admin/coupons')).coupons.some((coupon) => coupon.code === 'GUARDADO'), false);
+});
+
+test('datos guardados con la versión anterior: se conserva lo que la persona cambió y se puede seguir editando', async () => {
+    startSession('admin');
+    const old = structuredClone(store.load());
+    Object.assign(old, { version: 11 });
+    delete old.progress;
+    for (const row of [...old.courses, ...old.lessons]) delete row.updated_at;
+    old.courses[0].title_es = 'Título cambiado por mí';
+    localStorage.setItem('solara-demo-admin-data', JSON.stringify(old));
+    const fresh = await import('../../site/admin/models/demo/store.js?version-anterior');
+    const data = fresh.load();
+    assert.equal(data.courses[0].title_es, 'Título cambiado por mí');
+    assert.deepEqual([data.version, Array.isArray(data.progress)], [12, true]);
+    // Datos de una versión más vieja: vuelven los de ejemplo.
+    localStorage.setItem('solara-demo-admin-data', JSON.stringify({ ...old, version: 10 }));
+    const older = await import('../../site/admin/models/demo/store.js?version-mas-vieja');
+    assert.notEqual(older.load().courses[0].title_es, 'Título cambiado por mí');
+    store.reset();
 });
 
 test('las respuestas son copias: cambiar lo que devuelve no modifica los datos guardados', async () => {

@@ -10,7 +10,7 @@ const valid = (theme) => (THEMES.includes(theme) ? theme : 'dark');
 export const currentTheme = () => valid(root().dataset.theme);
 
 // Sin animación si la persona pidió menos movimiento (en su sistema o en «Detener animaciones»).
-const calm = () => root().hasAttribute('data-a11y-calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const calm = () => root().hasAttribute('data-a11y-calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Cambia el modo con una transición suave: los colores se funden en menos de medio segundo, sin
 // bloquear la página (se puede tocar otro modo enseguida; cuenta el último). No se usa una animación

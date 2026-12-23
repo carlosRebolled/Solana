@@ -2,112 +2,63 @@
 // (desarrollo local y producción, ver environment.js) aquí se cargan el catálogo, los ajustes y la
 // cuenta reales. En la demostración de GitHub Pages todo sigue con los datos fijos de data.js.
 import { environment } from './environment.js';
+import { applyState, clearCampus, confirmedSends, flush, hasUnsaved, isExpired, pauseSync, startSync } from './campus-sync.js';
 
+export { flush, isExpired };
 export const backend = environment.backend;
 
-// Cuenta con sesión iniciada (null si no hay). La llenan /api/me y el inicio de sesión.
-export const account = { user: null, enrollments: [], purchases: [], state: {}, rewards: null };
+// Cuenta con sesión iniciada (`user` null si no hay). La llenan /api/me y el inicio de sesión.
+export const account = { user: null, enrollments: [], purchases: [], state: {}, rewards: null, unavailable: [] };
+// Si se pudo consultar el catálogo y la cuenta. Que la cuenta falle no es lo mismo que no tener sesión.
+export const connection = { site: true, account: true };
 
-export async function api(method, path, body) {
-    const response = await fetch(path, {
-        method,
-        credentials: 'same-origin',
-        headers: { 'X-Solara': '1', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
-        body: body === undefined ? undefined : JSON.stringify(body)
-    });
-    const data = (response.headers.get('Content-Type') ?? '').includes('json') ? await response.json() : null;
+const tr = (es, en) => (document.documentElement.lang === 'en' ? en : es);
+const failure = (message, details) => Object.assign(new Error(message), details);
+
+// Lo que el navegador termina de enviar aunque se cierre la página: 64 KB entre todo.
+const KEEPALIVE_LIMIT = 60 * 1024;
+let kept = 0;
+
+// Si algo falla lanza un Error con `message` listo para mostrar en el idioma de la página, `status` (0 = sin conexión),
+// `code` y `details`. Opciones: `keepalive` (sigue enviándose si se cierra la página), `timeout` en milisegundos y `cache`
+// (la de fetch: 'reload' no usa la copia que guardó el navegador).
+export async function api(method, path, body, { keepalive = false, timeout, cache } = {}) {
+    const text = body === undefined ? undefined : JSON.stringify(body);
+    const size = keepalive ? new Blob([text]).size : 0;
+    const keep = keepalive && kept + size <= KEEPALIVE_LIMIT;
+    if (keep) kept += size;
+    let response;
+    let data = null;
+    try {
+        response = await fetch(path, {
+            method, body: text, credentials: 'same-origin', keepalive: keep, cache, signal: timeout ? AbortSignal.timeout?.(timeout) : undefined,
+            headers: {
+                'X-Solara': '1',
+                'X-Solara-Language': tr('es', 'en'),
+                ...(account.user ? { 'X-Solara-Account': account.user.id } : {}),
+                ...(text === undefined ? {} : { 'Content-Type': 'application/json' })
+            }
+        });
+        if ((response.headers.get('Content-Type') ?? '').includes('json')) data = await response.json();
+    } catch {
+        throw failure(tr('No hay conexión. Revisa tu internet e inténtalo de nuevo.', 'You are offline. Check your internet and try again.'), { status: 0 });
+    } finally {
+        if (keep) kept -= size;
+    }
     if (!response.ok) {
-        const error = new Error(data?.error?.message ?? `Error ${response.status}`);
-        error.status = response.status;
-        error.details = data?.error?.details;
-        throw error;
+        throw failure(data?.error?.message ?? tr('No pudimos completar la operación. Inténtalo de nuevo.', 'We couldn’t complete that. Please try again.'), {
+            status: response.status, code: data?.error?.code, details: data?.error?.details
+        });
     }
     return data;
 }
 
-// Estado del campus que se guarda en la cuenta (las mismas claves de localStorage del modo demostración).
-export const STATE_KEYS = ['solara-demo-progress', 'solara-demo-notes', 'solara-demo-last', 'solara-demo-activity', 'solara-demo-goal',
-    'solara-demo-positions', 'solara-demo-marks', 'solara-demo-saved', 'solara-demo-prefs', 'solara-demo-log', 'solara-demo-badges', 'solara-demo-profile', 'solara-demo-favorites'];
-const LOCAL_ONLY = ['solara-demo-orders', 'solara-demo-session'];
-const ownerKey = 'solara-account';
+// Datos del sitio (data.js) que se reemplazan por los del servidor: los mismos objetos, así los módulos que ya los
+// importaron ven los nuevos valores.
+let content = null;
 
-// Copia el estado de la cuenta al navegador. Si en este navegador había otra cuenta, se borra lo suyo.
-function hydrate(me) {
-    try {
-        if (localStorage.getItem(ownerKey) !== me.user.id) {
-            for (const key of [...STATE_KEYS, ...LOCAL_ONLY, 'solara-demo-cart']) localStorage.removeItem(key);
-            localStorage.setItem(ownerKey, me.user.id);
-        }
-        for (const key of LOCAL_ONLY) localStorage.removeItem(key);
-        for (const key of STATE_KEYS) {
-            if (me.state[key] !== undefined) nativeSet.call(localStorage, key, me.state[key]);
-            else if (localStorage.getItem(key) !== null) queue(key);
-        }
-    } catch { /* sin almacenamiento: el campus funciona igual, sin recordar entre visitas */ }
-}
-
-// Cada cambio en esas claves se envía a la cuenta (agrupado para no enviar en cada segundo de video).
-const pending = new Set();
-let timer = null;
-const nativeSet = typeof Storage !== 'undefined' ? Storage.prototype.setItem : null;
-const nativeRemove = typeof Storage !== 'undefined' ? Storage.prototype.removeItem : null;
-
-function queue(key) {
-    pending.add(key);
-    clearTimeout(timer);
-    timer = setTimeout(flush, 1500);
-}
-
-export function flush({ keepalive = false } = {}) {
-    clearTimeout(timer);
-    if (!account.user) { pending.clear(); return; }
-    for (const key of pending) {
-        const value = localStorage.getItem(key);
-        fetch(`/api/me/state/${encodeURIComponent(key)}`, {
-            method: 'PUT', credentials: 'same-origin', keepalive,
-            headers: { 'X-Solara': '1', 'Content-Type': 'application/json' },
-            body: JSON.stringify({ value })
-        })
-            .then((response) => (response.ok ? response.json() : null))
-            // Créditos que ganó con este cambio (clase, curso, perfil o racha): rewards.js los anuncia.
-            .then((result) => { if (result?.earned > 0) dispatchEvent(new CustomEvent('solara:credits', { detail: { earned: result.earned } })); })
-            .catch(() => { /* sin conexión: queda en este navegador */ });
-    }
-    pending.clear();
-}
-
-function watchStorage() {
-    if (!nativeSet) return;
-    const tracked = new Set(STATE_KEYS);
-    Storage.prototype.setItem = function setItem(key, value) {
-        nativeSet.call(this, key, value);
-        if (this === localStorage && tracked.has(key)) queue(key);
-    };
-    Storage.prototype.removeItem = function removeItem(key) {
-        nativeRemove.call(this, key);
-        if (this === localStorage && tracked.has(key)) queue(key);
-    };
-    addEventListener('pagehide', () => flush({ keepalive: true }));
-}
-
-function applyAccount(me, demoAccount) {
-    account.user = me.user;
-    account.enrollments = me.enrollments ?? [];
-    account.purchases = me.purchases ?? [];
-    account.state = me.state ?? {};
-    account.rewards = me.rewards ?? null;
-    demoAccount.id = me.user.id;
-    demoAccount.name = [me.user.name, me.user.name];
-    demoAccount.email = me.user.email;
-    demoAccount.country = me.user.country ?? '';
-    demoAccount.memberSince = (me.user.createdAt ?? '').slice(0, 10);
-    demoAccount.purchases = account.purchases;
-    demoAccount.freeAccess = account.enrollments.filter((entry) => entry.source !== 'purchase').map((entry) => entry.course);
-}
-
-// Reemplaza el contenido de los datos fijos por los del servidor (mismos objetos, así los módulos
-// que ya los importaron ven los nuevos valores).
-function applySite(site, data) {
+function applySite(site) {
+    const data = content;
     const replace = (list, items) => list.splice(0, list.length, ...items);
     replace(data.courses, site.courses);
     for (const key of Object.keys(data.englishCourses)) delete data.englishCourses[key];
@@ -120,17 +71,125 @@ function applySite(site, data) {
     data.payments.paypal = site.payments.paypal;
     data.payments.demo = site.payments.demo;
     if (site.rewards) Object.assign(data.rewardRules, site.rewards);
-    // Los códigos los valida el servidor: el navegador ya no tiene la lista.
-    data.discountCodes.length = 0;
-    data.feedback.endpoint = '/api/feedback';
     data.accountFeatures.passwordRecovery = Boolean(site.passwordRecovery);
     data.accountFeatures.quickSignIn = Array.isArray(site.quickSignIn) ? site.quickSignIn.filter((id) => ['google', 'microsoft', 'apple'].includes(id)) : [];
-    // Los cursos guardados por la cuenta de demostración no aplican a una cuenta real.
-    data.demoAccount.wishlist = [];
-    data.demoAccount.purchases = [];
-    data.demoAccount.freeAccess = [];
     for (const teacher of data.teachers) teacher.courses = teacher.courses.filter((id) => site.courses.some((course) => course.id === id));
     return site.settings.discountContactEmail ?? '';
+}
+
+// El día de una fecha del servidor (viene en UTC) en la hora de quien mira: 2026-12-22.
+function localDay(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+}
+
+function applyAccount(me) {
+    const { courses, englishCourses, demoAccount } = content;
+    Object.assign(account, {
+        user: me.user, enrollments: me.enrollments ?? [], purchases: (me.purchases ?? []).map((row) => ({ ...row, date: localDay(row.paidAt) || row.date })), state: me.state ?? {}, rewards: me.rewards ?? null, unavailable: me.unavailable ?? []
+    });
+    Object.assign(demoAccount, {
+        id: me.user.id, name: [me.user.name, me.user.name], email: me.user.email, country: me.user.country ?? '', memberSince: localDay(me.user.createdAt),
+        purchases: account.purchases, freeAccess: account.enrollments.filter((entry) => entry.source !== 'purchase').map((entry) => entry.course)
+    });
+    // Cursos archivados que la persona compró: no salen en el catálogo, pero siguen en su campus.
+    for (const course of me.archivedCourses?.courses ?? []) if (!courses.some((entry) => entry.id === course.id)) courses.push(course);
+    Object.assign(englishCourses, me.archivedCourses?.englishCourses ?? {});
+    // Guías de las clases de sus cursos: el catálogo público solo trae las de las clases de muestra.
+    for (const [id, guides] of Object.entries(me.guides ?? {})) {
+        const spanish = courses.find((course) => course.id === id)?.lessons;
+        const english = englishCourses[id]?.[2];
+        for (const [index, [es, en]] of Object.entries(guides)) {
+            if (spanish?.[index]) spanish[index][2] = es;
+            if (english?.[index]) english[index][2] = en;
+        }
+    }
+}
+
+// ── Datos del campus en este navegador ───────────────────────────────────────────────────────
+// `solara-account` dice de quién son. Solo cambia al cerrar sesión o si entra otra persona: si la sesión vence o el servidor
+// falla se conserva, para no borrar lo que falte por enviar.
+const OWNER = 'solara-account';
+// Cuándo cambió la cuenta en una pestaña (una compra, por ejemplo): las demás la vuelven a pedir.
+const CHANGED = 'solara-account-changed';
+// Los últimos créditos ganados: una pestaña del campus se lo dice a la otra (rewards.js).
+export const EARNED = 'solara-credits-earned';
+const CART = 'solara-demo-cart';
+const DEMO_ONLY = ['solara-demo-orders', 'solara-demo-session'];
+const owner = () => { try { return localStorage.getItem(OWNER); } catch { return null; } };
+// Con qué orden de clases se cargó esta página: { curso: versión }.
+const orderOf = (courses) => Object.fromEntries(courses.filter((course) => course.lessonsVersion !== undefined).map((course) => [course.id, course.lessonsVersion]));
+const lessonOrder = () => orderOf(content.courses);
+// El panel movió o borró clases: la cuenta trae otra versión que el catálogo de esta página.
+const reordered = (order, versions = {}) => Object.entries(versions).some(([id, version]) => id in order && order[id] !== version);
+const saveKey = (key, body) => api('PUT', `/api/me/state/${encodeURIComponent(key)}`, body, { keepalive: true, timeout: 15_000 });
+
+function openCampus(me) {
+    try {
+        const before = owner();
+        if (before !== me.user.id) {
+            clearCampus();
+            // El carrito que se llenó antes de iniciar sesión se conserva; el de otra persona, no.
+            if (before !== null) localStorage.removeItem(CART);
+            localStorage.setItem(OWNER, me.user.id);
+        }
+        for (const key of DEMO_ONLY) localStorage.removeItem(key);
+        applyState(me.state ?? {});
+        startSync(saveKey, lessonOrder, () => owner() === me.user.id);
+    } catch { /* sin almacenamiento: el campus funciona igual, sin recordar entre visitas */ }
+}
+
+// Si en otra pestaña se cerró la sesión o entró otra persona, esta página se vuelve a cargar: no debe mostrar ni guardar
+// datos de una cuenta en la otra. Lo mismo al volver atrás a una página que el navegador tenía guardada; si es la misma
+// persona, solo se pone al día.
+function watchOwner() {
+    const mine = owner();
+    const check = () => { if (owner() !== mine) location.reload(); };
+    addEventListener('pageshow', (event) => { if (event.persisted) { check(); refreshAccount().catch(() => { /* se intenta al volver otra vez */ }); } });
+    if (!account.user) return;
+    addEventListener('storage', ({ key }) => {
+        if (key === OWNER || key === null) check();
+        // En otra pestaña cambió la cuenta (pagó un curso, por ejemplo): se pide ahora o al volver a esta.
+        if (key !== CHANGED) return;
+        refreshedAt = 0;
+        if (!document.hidden) refreshAccount().catch(() => { /* se intenta al volver otra vez */ });
+    });
+}
+
+// Vuelve a pedir la cuenta: matrículas, compras, créditos y lo guardado desde otro dispositivo. Avisa con `solara:account`
+// y `solara:state` si algo cambió.
+let refreshedAt = 0;
+export async function refreshAccount() {
+    if (!account.user) return;
+    refreshedAt = Date.now();
+    await flush();
+    const since = confirmedSends();
+    const me = await api('GET', '/api/me');
+    if (!me.user) { pauseSync(); return; }
+    if (me.user.id !== account.user.id) { location.reload(); return; }
+    // Con el orden de clases de antes, el avance se vería en otra clase. Con un video en marcha no se interrumpe; si marca
+    // algo de ese curso, el servidor avisa.
+    if (reordered(lessonOrder(), me.lessonVersions)) {
+        if (![...document.querySelectorAll('video')].some((video) => !video.paused)) location.reload();
+        return;
+    }
+    const facts = () => JSON.stringify([account.user, account.enrollments, account.purchases, account.rewards, account.unavailable]);
+    const before = facts();
+    applyAccount(me);
+    const keys = applyState(account.state, since);
+    if (keys.length) dispatchEvent(new CustomEvent('solara:state', { detail: { keys } }));
+    if (facts() === before) return;
+    try { localStorage.setItem(CHANGED, String(Date.now())); } catch { /* sin almacenamiento: las otras pestañas se ponen al día al volver */ }
+    dispatchEvent(new CustomEvent('solara:account'));
+}
+
+function refreshOnReturn() {
+    refreshedAt = Date.now();
+    document.addEventListener('visibilitychange', () => {
+        // Con la sesión vencida se revisa siempre: pudo volver a entrar en otra pestaña.
+        if (!document.hidden && (isExpired() || Date.now() - refreshedAt > 60_000)) refreshAccount().catch(() => { /* se intenta al volver otra vez */ });
+    });
 }
 
 // Si a la cuenta le faltan datos obligatorios (inicio rápido o cuenta anterior a las condiciones 1.0),
@@ -139,37 +198,62 @@ const DETAIL_PAGES = ['campus', 'clase', 'pago'];
 function needsDetails(user) {
     const page = location.pathname.split('/').pop().replace(/\.html$/, '');
     if (!user.missing?.length || !DETAIL_PAGES.includes(page)) return false;
-    location.replace(`./login.html?volver=${encodeURIComponent(`./${page}.html${location.search}`)}#completar`);
+    location.replace(`./login.html?volver=${encodeURIComponent(`./${page}.html${location.search}${location.hash}`)}#completar`);
     return true;
 }
 
+// Una falla de un momento no debe dejar la página sin catálogo ni sin cuenta: se pide una segunda vez. null si no se pudo.
+async function load(path, options) {
+    const get = () => api('GET', path, undefined, { timeout: 12_000, ...options });
+    try {
+        return await get().catch(() => new Promise((resolve) => { setTimeout(resolve, 500); }).then(get));
+    } catch {
+        return null;
+    }
+}
+
 export async function loadBackend(data) {
-    const [site, me] = await Promise.all([
-        api('GET', '/api/site-data').catch(() => null),
-        api('GET', '/api/me').catch(() => null)
-    ]);
-    let discountEmail = null;
-    if (site) discountEmail = applySite(site, data);
+    content = data;
+    // Aunque el servidor no responda, nada de la demostración debe pasar por real, y «Escríbenos» debe llegar al servidor.
+    data.feedback.endpoint = '/api/feedback';
+    data.discountCodes.length = 0;
+    Object.assign(data.demoAccount, { wishlist: [], purchases: [], freeAccess: [] });
+
+    let [site, me] = await Promise.all([load('/api/site-data'), load('/api/me')]);
+    // El navegador guarda el catálogo medio minuto: si las clases cambiaron de orden hace un momento, se pide de nuevo.
+    if (site && reordered(orderOf(site.courses), me?.lessonVersions)) site = await load('/api/site-data', { cache: 'reload' }) ?? site;
+    Object.assign(connection, { site: site !== null, account: me !== null });
+    const discountEmail = site && applySite(site);
     if (me?.user) {
         // Mientras se va a «Completa tus datos», la página no sigue cargando (no redirige a otro lado).
         if (needsDetails(me.user)) return new Promise(() => {});
-        // Cursos archivados que la persona compró: no salen en el catálogo, pero siguen en su campus.
-        for (const course of me.archivedCourses?.courses ?? []) if (!data.courses.some((entry) => entry.id === course.id)) data.courses.push(course);
-        Object.assign(data.englishCourses, me.archivedCourses?.englishCourses ?? {});
-        applyAccount(me, data.demoAccount);
-        hydrate(me);
-        watchStorage();
-    } else {
-        try { localStorage.removeItem(ownerKey); } catch { /* sin almacenamiento */ }
+        applyAccount(me);
+        openCampus(me);
+        refreshOnReturn();
     }
-    return { loaded: Boolean(site), discountEmail };
+    watchOwner();
+    return { loaded: connection.site, discountEmail };
 }
 
-export async function logout() {
-    flush({ keepalive: true });
+// Termina cuando el servidor confirmó el cierre. Si falla, la sesión sigue abierta y lanza el error para mostrarlo. Si queda
+// algo sin guardar en la cuenta (la sesión venció o no se aceptó un cambio), al cerrar se perdería: lanza un error con
+// `code: 'unsaved'`, para preguntar, y con `force` cierra de todas formas.
+export async function logout({ force = false } = {}) {
+    if (!force) {
+        await flush();
+        if (hasUnsaved()) await flush(); // lo que cambió mientras se enviaba
+        if (hasUnsaved()) {
+            await api('GET', '/api/me', undefined, { timeout: 15_000 }); // sin conexión tampoco se puede cerrar: ese es el aviso
+            throw failure(isExpired()
+                ? tr('Tu sesión venció y hay cambios que no se guardaron en tu cuenta. Si entras de nuevo, se guardan.', 'Your session expired and some changes were not saved to your account. If you sign in again, they will be saved.')
+                : tr('Hay cambios que todavía no se guardaron en tu cuenta.', 'Some changes are not saved to your account yet.'), { code: 'unsaved' });
+        }
+    }
+    await api('POST', '/api/auth/logout', undefined, { timeout: 15_000 });
     account.user = null;
     try {
-        await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'X-Solara': '1' } });
-        for (const key of [...STATE_KEYS, ...LOCAL_ONLY, 'solara-demo-cart', ownerKey]) nativeRemove.call(localStorage, key);
-    } catch { /* se cierra igual en el servidor al vencer */ }
+        // Primero el dueño: es lo que hace que las demás pestañas se vuelvan a cargar.
+        for (const key of [OWNER, CHANGED, EARNED, CART, ...DEMO_ONLY]) localStorage.removeItem(key);
+        clearCampus();
+    } catch { /* sin almacenamiento no hay nada que borrar */ }
 }

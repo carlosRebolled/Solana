@@ -7,8 +7,8 @@
    #D9EE92). Claro, Negro y Café usan las mismas piezas con su propia paleta. */
 
 :root {
-    --d-font-title: 'Newsreader', Georgia, serif;
-    --d-font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --d-font-title: 'Newsreader', 'Newsreader provisional', Georgia, serif;
+    --d-font: 'Inter', 'Inter provisional', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --d-bg: #005044;            /* fondo de sección principal */
     --d-alt: #26332F;           /* fondo de sección alterna */
     --d-hero: #003D34;          /* fondo de la cabecera de cada página */
@@ -35,7 +35,7 @@ html:root[data-theme="light"] {
     --d-hero: #EBF0E4;
     --d-glow-1: rgba(168, 203, 185, .45);
     --d-glow-2: rgba(217, 238, 146, .45);
-    --d-card: #E2E6DC;
+    --d-card: #E3ECE2;          /* blanco natural con un toque del verde salvia de la marca */
     --d-card-alt: #F3F5ED;
     --d-field: #F3F5ED;
     --d-field-alt: #F3F5ED;
@@ -89,15 +89,17 @@ html:root[data-theme="brown"] {
 html:root body.ui, html:root body.editorial-page { background: var(--d-bg); color: var(--d-text); font-family: var(--d-font); -webkit-font-smoothing: antialiased; }
 html:root :is(body.ui, body.editorial-page) :is(h1, h2) { font-family: var(--d-font-title); font-weight: 400; letter-spacing: -.015em; color: var(--d-text); }
 html:root[data-a11y-readable] :is(body.ui, body.editorial-page) :is(h1, h2) { font-family: inherit; }
+/* Ningún texto termina con una sola palabra en la última línea. */
+:is(p, li, dd, figcaption) { text-wrap-style: pretty; }
 
-/* Contenedor de 1200 px como en el diseño */
 /* El contenido usa casi todo el ancho de la pantalla (hasta 1600 px), con márgenes que crecen con ella. */
 .d-wrap { box-sizing: border-box; width: 100%; max-width: 1600px; margin-inline: auto; padding-inline: clamp(32px, 4vw, 72px); }
 @media (max-width: 640px) { .d-wrap { padding-inline: 20px; } }
 
 /* ── Encabezado ── */
 html:root .top.d-top { position: sticky; top: 0; z-index: 30; padding: 0; border-bottom: 1px solid var(--d-line); background: color-mix(in srgb, var(--d-bg) 95%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: var(--d-text); }
-.d-nav { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 66px; }
+/* Sin la letra provisional (fonts.css): es más ancha y, en el celular, los botones bajarían a otra fila mientras llega Inter. */
+.d-nav { --d-font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 66px; }
 html:root .d-brand { display: flex; flex: none; align-items: center; gap: 12px; margin: 0; color: var(--d-text); font: 500 1.1875rem/1 var(--d-font); letter-spacing: -.01em; text-decoration: none; }
 .d-brand img { width: 32px; height: 32px; object-fit: contain; }
 html:root[data-theme="light"] .d-brand img { filter: brightness(.45) saturate(1.4) hue-rotate(40deg); }
@@ -142,8 +144,10 @@ html:root .d-top .d-menu-btn { display: none; border-color: var(--d-line-strong)
 .d-search-field svg { flex: none; }
 html:root .d-search-field input { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--d-text); font: 400 0.875rem/1.2 var(--d-font); box-shadow: none; }
 html:root .d-search-field input:is(:focus, :focus-visible) { outline: none; }
-.d-search-field input::placeholder { color: var(--d-muted); opacity: .85; }
+.d-search-field input::placeholder { color: var(--d-muted); opacity: 1; }
 .d-search-field input::-webkit-search-cancel-button { cursor: pointer; }
+/* Con el buscador vacío, el botón de borrar no se ve pero ocupa lugar y corta el texto de ejemplo. */
+input[type="search"]:placeholder-shown::-webkit-search-cancel-button { display: none; }
 .d-search-key { flex: none; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border: 1px solid var(--d-line-strong); border-radius: 6px; color: var(--d-muted); font: 600 0.6875rem/1 var(--d-font); }
 .d-search.is-open .d-search-key, .d-search-field:has(input:not(:placeholder-shown)) .d-search-key { display: none; }
 
@@ -157,10 +161,11 @@ html:root[data-theme="black"] .d-search-mark { filter: grayscale(1) brightness(1
 .d-search-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .d-search-row { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 8px 12px; border-radius: 14px; color: var(--d-text); font: 400 0.9375rem/1.35 var(--d-font); text-decoration: none; }
 .d-search-row[aria-selected="true"] { background: color-mix(in srgb, var(--d-text) 9%, transparent); }
-.d-search-num { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: color-mix(in srgb, var(--d-text) 7%, transparent); color: var(--d-muted); font: 500 0.8125rem/1 var(--d-font); font-variant-numeric: tabular-nums; }
+.d-search-num { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: color-mix(in srgb, var(--d-text) 5%, transparent); color: var(--d-muted); font: 500 0.8125rem/1 var(--d-font); font-variant-numeric: tabular-nums; }
 .d-search-row[aria-selected="true"] .d-search-num { background: transparent; color: var(--d-text); }
 .d-search-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .d-search-kind { flex: none; max-width: 40%; color: var(--d-muted); font: 500 0.75rem/1.2 var(--d-font); text-align: right; }
+.d-search-row[aria-selected="true"] .d-search-kind { color: var(--d-text); }
 .d-search-empty { margin: 0; padding: 0 12px 8px; color: var(--d-muted); font: 400 0.9375rem/1.45 var(--d-font); overflow-wrap: anywhere; }
 .d-search-empty[hidden] { display: none; }
 .d-search-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -169,15 +174,20 @@ html:root[data-theme="black"] .d-search-mark { filter: grayscale(1) brightness(1
 .d-search-arrows { display: inline-flex; gap: 6px; }
 .d-search-close { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; padding: 6px 4px; border: 0; background: none; color: var(--d-muted); font: 400 0.875rem/1 var(--d-font); cursor: pointer; }
 .d-search-close:hover { color: var(--d-text); }
-.d-search-close kbd { padding: 4px 7px; border-radius: 6px; background: color-mix(in srgb, var(--d-text) 7%, transparent); color: var(--d-muted); font: 500 0.75rem/1 var(--d-font); }
+.d-search-close kbd { padding: 4px 7px; border-radius: 6px; background: color-mix(in srgb, var(--d-text) 5%, transparent); color: var(--d-muted); font: 500 0.75rem/1 var(--d-font); }
 .d-search-submit { display: inline-flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 9px 0 16px; border: 0; border-radius: 13px; background: var(--d-text); color: var(--d-bg); font: 500 0.9375rem/1 var(--d-font); cursor: pointer; }
 .d-search-submit:hover { background: color-mix(in srgb, var(--d-text) 85%, var(--d-bg)); }
 .d-search-enter { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: color-mix(in srgb, var(--d-bg) 18%, transparent); }
 @media (hover: none) { .d-search-hint, .d-search-key { display: none; } }
+/* Al llegar a una sección de la misma página, su nombre queda debajo del encabezado fijo y no detrás. */
+:where(#articulos, .cat-band) { scroll-margin-top: 1.25rem; }
 @media (max-width: 620px) {
+    :where(main section[id]) { scroll-margin-top: 4.5rem; }
     /* En el celular la barra va en su propia fila, de lado a lado, debajo del logo y los botones. */
-    .d-nav { flex-wrap: wrap; row-gap: 0; }
+    .d-nav { flex-wrap: wrap; row-gap: 0; padding-top: 10px; }
     .d-search { order: 10; flex-basis: 100%; min-width: 0; padding-bottom: 12px; }
+    /* Su lugar, mientras search.js la agrega: así la página no baja de golpe. */
+    .d-nav:not(:has(> .d-search))::after { content: ""; order: 10; flex: 0 0 100%; height: 52px; }
     .d-search-panel { top: calc(100% - 2px); width: 100%; padding: 14px 8px 10px; border-radius: 20px; }
     .d-search-hint, .d-search-key { display: none; }
     .d-search-row { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; column-gap: 10px; row-gap: 2px; padding-inline: 10px; }
@@ -234,8 +244,8 @@ html:root[data-theme="black"] .d-search-mark { filter: grayscale(1) brightness(1
     .d-settings { right: -8px; }
 }
 /* El encabezado no cabe (pantalla mediana o texto agrandado): settings.js pone primero .is-tight
-   (botones solo con ícono) para que el menú y la barra de búsqueda sigan a la vista y, si aún no cabe,
-   .is-compact (menú como en el celular). */
+   (botones solo con ícono) para que el menú y la barra de búsqueda sigan a la vista; si aún no cabe,
+   .is-compact (menú como en el celular) y, por último, .is-stacked (la barra de búsqueda en su propia fila). */
 html:root .d-top.is-compact .d-menu-btn { display: inline-flex; }
 html:root .d-top.is-compact #main-navigation { position: absolute; top: 100%; left: 0; right: 0; display: none; flex-direction: column; align-items: stretch; gap: 0; padding: 8px 20px 16px; border-bottom: 1px solid var(--d-line); background: var(--d-bg); }
 html:root .d-top.is-compact:has(#navigation-toggle[aria-expanded="true"]) #main-navigation { display: flex; }
@@ -252,21 +262,29 @@ html:root .d-top.is-tight .d-brand small { letter-spacing: .08em; font-size: 0.5
 html:root .d-top.is-tight .d-brand img { width: 28px; height: 28px; }
 html:root .d-top.is-tight .d-settings { right: -8px; }
 html:root .d-top.is-tight .d-brand small { display: none; }
+html:root .d-top.is-stacked .d-nav { flex-wrap: wrap; row-gap: 0; padding-top: 10px; }
+html:root .d-top.is-stacked .d-search { order: 10; flex-basis: 100%; min-width: 0; padding-bottom: 12px; }
 @media (min-width: 901px) { html:root .d-top.is-tight:not(.is-compact) #main-navigation { gap: 22px; margin-left: 12px; } }
 @media (max-width: 400px) { html:root .d-brand small { display: none; } html:root .d-top .d-menu-btn { padding-inline: 10px; } }
+/* Pantalla muy baja (celular acostado o página ampliada al 400 %): el encabezado ya no queda fijo, para dejar
+   espacio donde leer. La barra de compra sí, con menos relleno: es la que lleva a pagar. */
+@media (max-height: 420px) {
+    html:root .top.d-top { position: relative; }
+    html:root body .sticky-buy-inner { padding-block: 6px; }
+}
 
 /* ── Pie de página ──
    Arriba, la ilustración del volcán, las montañas, las vacas y las plantas. Su cielo blanco se multiplica
-   por un degradado teñido con el modo de color: empieza con el color de lo que queda encima del pie
-   (renderFooter pone --foot-top) y se aclara poco a poco hasta un tono medio del modo en el horizonte
-   (salvia, gris, café…), nunca blanco, y vuelve a oscurecerse hacia el pie para que no haya un salto de color.
-   Lo blanco del resto del dibujo toma --foot-paper. Así funciona también con cualquier imagen de cielo
-   blanco que se ponga en su lugar desde el panel.
-   Debajo, los enlaces sobre el suelo oscuro del dibujo. El pie es oscuro en los cuatro modos. */
+   por un degradado teñido con el modo de color, así que funciona con cualquier imagen de cielo blanco que se
+   ponga en su lugar desde el panel. Empieza con el color de lo que queda encima del pie (renderFooter pone --foot-top).
+   · Verde, Negro y Café: como al amanecer. El cielo aclara muy despacio hasta --foot-sky, sin llegar a formar
+     una franja, y la claridad (--foot-glow, en ::before) sale de detrás del volcán y se apaga hacia los lados.
+   · Claro: baja del crema a un salvia medio en el horizonte (--foot-mist), y las lomas toman --foot-paper.
+   La tierra se funde poco a poco con el pie (::after). Debajo van los enlaces; el pie es oscuro en los cuatro modos. */
 html:root .site-footer.d-footer {
     --foot-top: var(--d-alt);
-    --foot-mist: #8FAE9F;
-    --foot-paper: #6F8D7E;
+    --foot-sky: #567B6C;
+    --foot-glow: #A8CBB9;
     --foot-bg: #101D14;
     --foot-text: #F3F5ED;
     --foot-muted: #B8CCC1;
@@ -276,19 +294,24 @@ html:root .site-footer.d-footer {
     margin-top: -1px; padding: 0; border-top: 0; background: var(--foot-bg); color: var(--foot-text);
 }
 html:root[data-theme="light"] .site-footer.d-footer { --foot-mist: #B9CDBF; --foot-paper: #8FAA9B; }
-html:root[data-theme="black"] .site-footer.d-footer { --foot-mist: #8C8C8C; --foot-paper: #707070; --foot-bg: #0D0D0D; --foot-muted: #C9CBC4; }
-html:root[data-theme="brown"] .site-footer.d-footer { --foot-mist: #B39A7E; --foot-paper: #937B63; --foot-bg: #1A1313; --foot-text: #F6EBDD; --foot-muted: #D9C8B4; --foot-accent: #EBB66E; --foot-line: rgba(246, 235, 221, .16); }
-.d-footer-art { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(180deg, var(--foot-top) 0%, color-mix(in srgb, var(--foot-mist) 14%, var(--foot-top)) 12%, color-mix(in srgb, var(--foot-mist) 38%, var(--foot-top)) 24%, color-mix(in srgb, var(--foot-mist) 68%, var(--foot-top)) 36%, var(--foot-mist) 48%, var(--foot-paper) 66%, color-mix(in srgb, var(--foot-paper) 45%, var(--foot-bg)) 100%); }
+html:root[data-theme="black"] .site-footer.d-footer { --foot-sky: #4B4B4B; --foot-glow: #929292; --foot-bg: #0D0D0D; --foot-muted: #C9CBC4; }
+html:root[data-theme="brown"] .site-footer.d-footer { --foot-sky: #745A45; --foot-glow: #DDB07C; --foot-bg: #1A1313; --foot-text: #F6EBDD; --foot-muted: #D9C8B4; --foot-accent: #EBB66E; --foot-line: rgba(246, 235, 221, .16); }
+/* Muchos pasos con cambios desiguales (lento, rápido, lento): así el ojo no encuentra dónde empieza ni dónde termina. */
+.d-footer-art { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(180deg, var(--foot-top) 0%, color-mix(in srgb, var(--foot-sky) 4%, var(--foot-top)) 8%, color-mix(in srgb, var(--foot-sky) 15%, var(--foot-top)) 17%, color-mix(in srgb, var(--foot-sky) 34%, var(--foot-top)) 27%, color-mix(in srgb, var(--foot-sky) 58%, var(--foot-top)) 37%, color-mix(in srgb, var(--foot-sky) 82%, var(--foot-top)) 47%, color-mix(in srgb, var(--foot-sky) 96%, var(--foot-top)) 56%, var(--foot-sky) 63%, color-mix(in srgb, var(--foot-sky) 88%, var(--foot-bg)) 80%, color-mix(in srgb, var(--foot-sky) 60%, var(--foot-bg)) 100%); }
+.d-footer-art::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(64% 72% at 50% 64%, color-mix(in srgb, var(--foot-glow) 82%, transparent) 0%, color-mix(in srgb, var(--foot-glow) 71%, transparent) 16%, color-mix(in srgb, var(--foot-glow) 52%, transparent) 33%, color-mix(in srgb, var(--foot-glow) 31%, transparent) 51%, color-mix(in srgb, var(--foot-glow) 13%, transparent) 70%, color-mix(in srgb, var(--foot-glow) 3%, transparent) 88%, transparent 100%); pointer-events: none; }
+html:root[data-theme="light"] .d-footer-art { background: linear-gradient(180deg, var(--foot-top) 0%, color-mix(in srgb, var(--foot-mist) 14%, var(--foot-top)) 12%, color-mix(in srgb, var(--foot-mist) 38%, var(--foot-top)) 24%, color-mix(in srgb, var(--foot-mist) 68%, var(--foot-top)) 36%, var(--foot-mist) 48%, var(--foot-paper) 66%, color-mix(in srgb, var(--foot-paper) 45%, var(--foot-bg)) 100%); }
+html:root[data-theme="light"] .d-footer-art::before { content: none; }
 /* brightness(1.03) deja en blanco puro las marcas casi blancas del cielo (si no, se ven como manchas sobre el degradado). */
 .d-footer-art img { display: block; width: 100%; height: clamp(200px, 26.8vw, 520px); object-fit: cover; object-position: 50% 100%; mix-blend-mode: multiply; filter: brightness(1.03); }
 html:root[data-theme="black"] .d-footer-art img { filter: brightness(1.03) grayscale(1); }
 html:root[data-theme="brown"] .d-footer-art img { filter: brightness(1.03) sepia(.7) saturate(.8) hue-rotate(-12deg); }
-.d-footer-art::after { content: ''; position: absolute; inset: auto 0 0; height: 14%; background: linear-gradient(180deg, transparent, var(--foot-bg)); pointer-events: none; }
+.d-footer-art::after { content: ''; position: absolute; inset: auto 0 0; height: 30%; background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--foot-bg) 9%, transparent) 22%, color-mix(in srgb, var(--foot-bg) 32%, transparent) 46%, color-mix(in srgb, var(--foot-bg) 66%, transparent) 70%, color-mix(in srgb, var(--foot-bg) 91%, transparent) 88%, var(--foot-bg) 100%); pointer-events: none; }
+html:root[data-theme="light"] .d-footer-art::after { height: 14%; background: linear-gradient(180deg, transparent, var(--foot-bg)); }
 .d-footer-main { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 36px 48px; padding-block: 6px 44px; }
 .d-footer-links { display: grid; grid-template-columns: repeat(3, minmax(150px, 260px)); gap: 32px 48px; }
 html:root .site-footer .d-footer-col h2 { margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1.5px solid color-mix(in srgb, var(--foot-text) 80%, transparent); color: var(--foot-text); font: 600 1.0625rem/1.3 var(--d-font); letter-spacing: 0; }
 .d-footer-col ul, .d-footer-contact ul { margin: 0; padding: 0; list-style: none; }
-.d-footer-col ul { display: grid; gap: 9px; }
+.d-footer-col ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }
 html:root .d-footer-col a { color: var(--foot-text); font: 400 0.9375rem/1.35 var(--d-font); text-decoration: none; }
 /* Con el texto muy grande, una palabra larga («Organizaciones») se parte en lugar de salirse de la pantalla. */
 .d-footer-col { min-width: 0; }
@@ -322,6 +345,18 @@ html:root .d-footer-small-link:hover { color: var(--foot-accent); text-decoratio
 .d-footer-settings .d-settings-icon { width: 14px; height: 14px; }
 .d-footer-note, .d-footer-legal { color: var(--foot-muted); font-size: 0.8125rem; }
 .d-footer-legal { margin: 0; }
+/* Enlaces, botones redondos y contacto en una sola fila: los enlaces ceden el ancho que falte. */
+@media (min-width: 1081px) {
+    .d-footer-main { flex-wrap: nowrap; }
+    .d-footer-links { flex: 1 1 auto; min-width: 0; grid-template-columns: repeat(3, minmax(0, 260px)); }
+    .d-footer-contact { flex: none; }
+}
+/* Al final de la página, la línea legal queda por encima de los botones fijos «Subir» y «Ayuda». Desde
+   1800 px de ancho no hace falta: el texto empieza y termina lejos de ellos. */
+@media (max-width: 1800px) { .d-footer-bottom { padding-bottom: 4.75rem; } }
+/* Curso: la barra fija de compra tampoco tapa el final del pie ni lo que recibe el foco con el teclado. */
+html:root body:has(.sticky-buy[data-visible="true"]) .site-footer.d-footer { padding-bottom: 5rem; }
+html:has(.sticky-buy[data-visible="true"]) { scroll-padding-bottom: 5rem; }
 @media (max-width: 1080px) {
     .d-footer-main { flex-direction: column; align-items: stretch; }
     .d-footer-circles { margin-top: 0; }
@@ -334,10 +369,9 @@ html:root .d-footer-small-link:hover { color: var(--foot-accent); text-decoratio
 }
 
 /* ── Piezas que se repiten ── */
-.d-section { padding: 88px 0; background: var(--d-bg); border-bottom: 1px solid var(--d-line); }
+.d-section { padding: clamp(56px, 4.6vw, 76px) 0; background: var(--d-bg); border-bottom: 1px solid var(--d-line); }
 .d-section.is-alt { background: var(--d-alt); }
 .d-hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--d-line); background-color: var(--d-hero); background-image: radial-gradient(circle at 15% 20%, var(--d-glow-1) 0%, transparent 45%), radial-gradient(circle at 85% 25%, var(--d-glow-2) 0%, transparent 50%); }
-@media (max-width: 640px) { .d-section { padding: 56px 0; } }
 
 .d-eyebrow { margin: 0 0 12px; color: var(--d-accent); font: 500 0.75rem/1.4 var(--d-font); letter-spacing: .14em; text-transform: uppercase; }
 .d-title { margin: 0; color: var(--d-text); font: 400 clamp(2rem, 3.2vw, 2.4rem)/1.2 var(--d-font-title); letter-spacing: -.015em; }
@@ -349,6 +383,8 @@ html:root .d-footer-small-link:hover { color: var(--foot-accent); text-decoratio
 .d-btn.is-ghost { border-color: var(--d-line-strong); background: color-mix(in srgb, var(--d-alt) 85%, transparent); color: var(--d-text); font-weight: 500; }
 .d-btn.is-ghost:hover { border-color: var(--d-accent); }
 .d-btn.is-small { min-height: 36px; padding: 0 14px; font-size: 0.8125rem; }
+/* En el celular, un botón más ancho que la pantalla (texto agrandado) usa dos renglones. */
+@media (max-width: 480px) { .d-btn { max-width: 100%; padding-block: 8px; text-align: center; white-space: normal; } }
 .d-btn.is-arrow::after, .d-more::after { content: ""; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--d-icon-arrow) center / contain no-repeat; mask: var(--d-icon-arrow) center / contain no-repeat; }
 .d-more { display: inline-flex; align-items: center; gap: 4px; color: var(--d-accent); font: 600 0.8125rem var(--d-font); text-decoration: none; }
 .d-more::after { width: 14px; height: 14px; }
@@ -362,10 +398,22 @@ html:root .d-footer-small-link:hover { color: var(--foot-accent); text-decoratio
 .d-tag.is-accent { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); }
 .d-tag.is-outline-accent { border-color: var(--d-accent); background: transparent; color: var(--d-accent); }
 
-/* Campos de formulario */
+/* Campos de formulario. En todos los campos (los de aquí, los de cada página y los del campus) el borde es
+   --d-field-line, que se distingue de cualquier fondo de su modo (3:1 o más); tarjetas y adornos siguen con
+   --d-line-strong, más suave. Con :where no se le gana a ninguna regla: solo cambia el valor que leen. */
+:where(input, select, textarea, .d-search-field, .blog-search, .campus-search, .campus-filter, .aula-note-field, .feedback-kind span, .interest-chip span) { --d-line-strong: var(--d-field-line); }
+/* Campo con error: el borde pasa al rojo de los estados (theme.css). El foco sigue en el color de acento, así
+   se distingue un campo con error de uno que solo está seleccionado. */
+:is(input, select, textarea)[aria-invalid]:not([aria-invalid="false"]) { --d-line-strong: var(--d-danger); --d-field-line: var(--d-danger); box-shadow: inset 0 0 0 1px var(--d-danger); }
+input[type="checkbox"][aria-invalid]:not([aria-invalid="false"], :focus-visible) { outline: 2px solid var(--d-danger); outline-offset: 2px; }
+/* Texto de ejemplo de los campos que no definen el suyo: el del navegador casi no se lee sobre el verde. */
+:where(input, textarea)::placeholder { color: var(--d-muted); opacity: 1; }
+/* Folio del certificado y correo del boletín: sin un ancho propio usan el del navegador, que con el texto
+   agrandado no cabe en el celular. */
+.verify-row input, .blog-newsletter-row input { width: 100%; }
 .d-field { display: grid; gap: 8px; color: var(--d-text); font: 500 0.8125rem var(--d-font); }
 .d-input { box-sizing: border-box; width: 100%; min-height: 46px; padding: 0 16px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-field); color: var(--d-text); font: 400 0.875rem var(--d-font); }
-.d-input::placeholder { color: color-mix(in srgb, var(--d-muted) 70%, transparent); }
+.d-input::placeholder { color: color-mix(in srgb, var(--d-muted) 90%, transparent); }
 .d-input:focus { outline: 2px solid var(--d-accent); outline-offset: 1px; }
 
 /* Aviso de «próximamente» en funciones que todavía no existen */
@@ -375,17 +423,17 @@ html:root .d-footer-small-link:hover { color: var(--foot-accent); text-decoratio
 
 
 /* ── Créditos (rewards.js): tarjeta «Invita y gana», ventana de la portada, campus y pago ──────────
-   La tarjeta sigue el modo de color: en Claro es el cuadro blanco; en los demás, el tono de su fondo. */
+   La tarjeta sigue el modo de color: en Claro es crema, con el recuadro un tono más oscuro; en los demás, al
+   revés. Nunca blanco puro, que el manual de color no permite de fondo. */
 html:root .rw-card { box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; width: 100%; margin: 0; padding: 28px; border: 1px solid var(--d-line); border-radius: 28px; background: var(--d-alt); color: var(--d-text); font-family: var(--d-font); text-align: left; }
 html:root .rw-hero { position: relative; overflow: hidden; min-height: 196px; padding: 22px 24px; border-radius: 20px; background: color-mix(in srgb, var(--d-text) 6%, var(--d-bg)); }
 html:root .rw-pill { position: relative; z-index: 1; display: inline-flex; align-items: center; min-height: 34px; padding: 0 16px; border-radius: 999px; background: var(--d-alt); color: var(--d-text); font: 500 0.875rem/1 var(--d-font); }
 html:root .rw-card .rw-title { position: relative; z-index: 1; max-width: 64%; margin: 40px 0 6px; color: var(--d-text); font: 600 clamp(1.6rem, 4.2vw, 2.15rem)/1.1 var(--d-font-title); letter-spacing: -0.01em; }
 html:root .rw-sub { position: relative; z-index: 1; max-width: 64%; margin: 0; color: var(--d-muted); font: 400 1rem/1.4 var(--d-font); }
 html:root .rw-mark { position: absolute; top: 50%; right: -44px; width: 200px; height: 200px; object-fit: contain; transform: translateY(-50%) rotate(-10deg); filter: drop-shadow(0 12px 28px color-mix(in srgb, var(--d-accent) 40%, transparent)); pointer-events: none; }
-/* En Claro: cuadro blanco y la flor en verde bosque (como el logo del campus en este modo). */
-html:root[data-theme="light"] .rw-card { background: #FFFFFF; }
-html:root[data-theme="light"] .rw-hero, html:root[data-theme="light"] .rw-link { background: var(--d-bg); }
-html:root[data-theme="light"] .rw-pill { background: #FFFFFF; }
+/* En Claro: cuadro crema y la flor en verde bosque (como el logo del campus en este modo). */
+html:root[data-theme="light"] .rw-card, html:root[data-theme="light"] .rw-pill { background: var(--d-bg); }
+html:root[data-theme="light"] .rw-hero, html:root[data-theme="light"] .rw-link { background: var(--d-alt); }
 html:root[data-theme="light"] .rw-mark { filter: brightness(.45) saturate(1.4) hue-rotate(40deg) drop-shadow(0 12px 24px rgba(0, 80, 68, 0.2)); }
 html:root .rw-label { margin: 6px 0 0; color: var(--d-muted); font: 400 1rem/1.4 var(--d-font); }
 html:root .rw-steps { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
@@ -423,6 +471,8 @@ html:root .rw-close:hover { border-color: var(--d-accent); }
     html:root .rw-link .rw-url { flex-basis: calc(100% - 40px); }
     html:root .rw-card .rw-link .rw-button { width: 100%; }
 }
+/* En los celulares más angostos la flor se corre para no quedar detrás del texto. */
+@media (max-width: 380px) { html:root .rw-mark { right: -84px; } }
 
 /* Campus: esquinas rectas como el resto del campus */
 html:root body.campus-ui .rw-card, html:root body.campus-ui .rw-hero, html:root body.campus-ui .rw-link, html:root body.campus-ui .rw-pill, html:root body.campus-ui .rw-card .rw-button { border-radius: 0; }
@@ -459,7 +509,7 @@ html:root body.campus-ui .credit-history-amount { flex: none; color: var(--d-acc
 html:root body.campus-ui .credit-history-amount[data-sign="minus"] { color: var(--d-muted); }
 html:root body.campus-ui .credits-fine { margin: 1rem 0 0; font-size: 0.8125rem; line-height: 1.5; }
 html:root body.campus-ui .cert-reviewed { display: flex; align-items: center; gap: 0.5rem; margin: 0.5rem 0 0; color: var(--d-accent); font: 500 0.875rem var(--d-font); }
-@media (max-width: 980px) { html:root body.campus-ui .credits-top { grid-template-columns: 1fr; } }
+@media (max-width: 980px) { html:root body.campus-ui .credits-top { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) {
     html:root body.campus-ui .credit-task { grid-template-columns: 2.5rem minmax(0, 1fr) auto; }
     html:root body.campus-ui .credit-task-go { grid-column: 2 / -1; justify-self: start; }
@@ -556,6 +606,7 @@ body.catalog-ui .course-row-top { padding-right: 44px; }
 /* Pestaña deslizante de los menús de opciones (slider-tabs.js): el fondo de la opción elegida se
    mueve a la nueva. Sin JavaScript, el botón elegido conserva su propio fondo. */
 .d-segment, #level-filter { position: relative; }
+#level-filter { flex-wrap: wrap; max-width: 100%; }
 .seg-thumb { position: absolute; top: 0; left: 0; z-index: 0; border-radius: 8px; background: var(--d-accent); pointer-events: none; transition: transform 320ms cubic-bezier(.3, .8, .25, 1), width 320ms cubic-bezier(.3, .8, .25, 1), height 320ms ease, opacity 160ms, background-color 400ms ease; }
 #level-filter > .seg-thumb { border-radius: 12px; }
 .seg-thumb.is-still { transition: none; }
@@ -592,9 +643,9 @@ html:root body .fav-btn.is-like:not([aria-pressed="true"]) { color: inherit; }
 html:root body .fav-btn.is-like[aria-pressed="true"] svg { color: #e04f4f; }
 
 /* Cursos que ya son tuyos: en vez del precio, «✓ Ya lo tienes» y un botón para seguir con la clase. */
-html:root .is-owned.course-row-price, html:root .home-course-price.is-owned, html:root .article-course-price.is-owned { color: var(--d-accent, #D7E98F); font-weight: 600; }
-html:root .course-card-ui .status.is-owned { background: var(--d-accent, #D7E98F); color: #0E2B26; }
-html:root .course-card-ui .course-continue { color: var(--d-accent, #D7E98F); font-weight: 600; }
+html:root .is-owned.course-row-price, html:root .home-course-price.is-owned, html:root .article-course-price.is-owned { color: var(--d-accent); font-weight: 600; }
+html:root .course-card-ui .status.is-owned { background: var(--d-accent); color: var(--d-accent-ink); }
+html:root .course-card-ui .course-continue { color: var(--d-accent); font-weight: 600; }
 html:root .course-row-more.is-continue { font-weight: 600; }
 html:root body .home-course-continue { flex: none; white-space: nowrap; }
-html:root .buy-card[data-owned="true"] #buy-price { color: var(--d-accent, #D7E98F); }
+html:root .buy-card[data-owned="true"] #buy-price { color: var(--d-accent); }

@@ -66,11 +66,13 @@ test('carrito: no vacío, sin repetidos y como máximo 25 cursos', () => {
 
 test('compra: el navegador no puede mandar el precio y el método es paypal o demo', () => {
     const user = { full_name: 'Ana Pérez', email: 'ana@example.test', country: 'CR' };
-    const data = checkoutRequest({ courses: ['campo'], price: 1 }, user);
+    const data = checkoutRequest({ courses: ['campo'], price: 1, acceptTerms: true }, user);
     assert.equal(data.method, 'paypal');
     assert.equal(data.buyer.email, 'ana@example.test');
     assert.equal('price' in data, false);
-    rejects(() => checkoutRequest({ method: 'tarjeta' }, user), /method/);
+    rejects(() => checkoutRequest({ method: 'tarjeta', acceptTerms: true }, user), /method/);
+    // Sin aceptar las condiciones no se empieza ningún pago.
+    for (const acceptTerms of [undefined, false, 'false', 0]) rejects(() => checkoutRequest({ courses: ['campo'], acceptTerms }, user), /condiciones de uso/);
     assert.equal(refundRequest({}).revoke, true);
     assert.equal(refundRequest({ revoke: false }).revoke, false);
 });
@@ -128,6 +130,8 @@ test('mensajes y paginación', () => {
     const entry = feedbackRequest({ message: 'Hola, una pregunta' }, { full_name: 'Ana', email: 'ana@example.test' });
     assert.equal(entry.kind, 'pregunta');
     assert.equal(entry.name, 'Ana');
+    const unsigned = feedbackRequest({ message: 'Hola, una pregunta', email: null }, { id: 'ana', full_name: 'Ana', email: 'ana@example.test' });
+    assert.deepEqual([unsigned.name, unsigned.email, unsigned.user_id], [null, null, null], '«Enviar sin correo» no guarda de quién es');
     rejects(() => feedbackRequest({ message: 'hi' }, null), /al menos 5/);
     assert.deepEqual(pageRequest(new URL('https://x.test/?page=3')), { page: 3, pageSize: 50, limit: 50, offset: 100 });
     assert.equal(pageRequest(new URL('https://x.test/?page=-2')).page, 1);

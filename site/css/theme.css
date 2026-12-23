@@ -9,6 +9,17 @@
    blanco» pasa a «botón lima con texto verde». La tierra, el error y el texto tenue se aclaran un
    poco para que se lean sobre el verde (contraste AA); el café del manual (#896A4B) no se lee como
    texto sobre el verde, como dice el propio manual. */
+
+/* Estados (error, correcto y aviso) y borde de los campos. Están aquí porque theme.css se carga en
+   todas las páginas, también en el panel y en la clase. Los estados son los del manual; en los modos
+   oscuros el rojo sirve para bordes e íconos, no para texto (sobre el verde bosque da 3,4:1): el
+   mensaje de un error va en el color del texto. En Claro son los mismos tonos, oscurecidos hasta que
+   se leen. El borde da al menos 3:1 sobre todos los fondos de su modo: se ve dónde hay que escribir. */
+:root { --d-danger: #F87171; --d-success: #4ADE80; --d-warning: #FB923C; --d-field-line: #7FA897; }
+html:root[data-theme="light"] { --d-danger: #B3261E; --d-success: #1B6E3C; --d-warning: #9A4A0B; --d-field-line: #5F8079; }
+html:root[data-theme="black"] { --d-field-line: #7A7C76; }
+html:root[data-theme="brown"] { --d-field-line: #9A8878; }
+
 :root:not([data-theme="light"]) {
     color-scheme: dark;
     --natural-white: #005044;

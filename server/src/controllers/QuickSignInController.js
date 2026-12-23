@@ -58,11 +58,14 @@ export async function callback(request, env, { provider }) {
         // La persona canceló en la ventana del servicio, o el servicio respondió con un error.
         const problem = params.get('error');
         if (problem) throw new QuickSignInError(['access_denied', 'user_cancelled_authorize', 'consent_required'].includes(problem) ? 'cancelled' : 'code_rejected');
-        const { user, returnTo } = await finishQuickSignIn(env, new URL(request.url).origin, provider, {
+        const { user, returnTo, passwordRemoved, invitationRejected } = await finishQuickSignIn(env, new URL(request.url).origin, provider, {
             code: params.get('code'), state: params.get('state'), cookieState: readCookie(request, stateCookieName(request)), appleUser: params.get('user')
         });
         const session = await createSession(env, request, user.id);
-        const target = missingDetails(user).length ? `/login.html?volver=${encodeURIComponent(returnTo)}#completar` : returnTo;
+        // login.html lo explica: «clave», la contraseña anterior dejó de servir; «invitacion», el código no era válido.
+        const notice = passwordRemoved ? 'clave' : invitationRejected ? 'invitacion' : '';
+        const back = `/login.html?${notice ? `aviso=${notice}&` : ''}volver=${encodeURIComponent(returnTo)}`;
+        const target = missingDetails(user).length ? `${back}#completar` : notice ? back : returnTo;
         return redirect(request, target, [session, clear]);
     } catch (error) {
         return failure(request, error, [clear]);

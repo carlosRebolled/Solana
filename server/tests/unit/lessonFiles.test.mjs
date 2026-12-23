@@ -56,7 +56,8 @@ test('archivos: se guardan, salen en el panel y en el catálogo, y se borran con
     assert.deepEqual(detail.lessons[0].files.map((file) => file.name), ['guia.pdf']);
     assert.deepEqual(detail.lessons[1].files, []);
 
-    await catalog.updateLesson(env, 'l1', { ...lessonRequest({ title_es: 'Uno', guide_es: 'Paso uno\nPaso dos', guide_en: 'Step one' }) });
+    // De muestra: su guía sale en el catálogo público (las de pago, no: ver accounts.test.mjs).
+    await catalog.updateLesson(env, 'l1', { ...lessonRequest({ title_es: 'Uno', guide_es: 'Paso uno\nPaso dos', guide_en: 'Step one', is_preview: true }) });
     const site = await publicCatalog(env);
     const entry = site.courses.find((item) => item.id === 'campo');
     assert.equal(entry.lessons[0][2], 'Paso uno\nPaso dos');

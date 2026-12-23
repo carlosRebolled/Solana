@@ -1,10 +1,31 @@
-import { saleOf } from '../../js/course-sale.js';
+import { saleOf, schoolToday } from '../../js/course-sale.js';
 
 // Formato de datos para mostrar: escapar texto, dinero, fechas, duraciones y nombres de estados.
 export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 export const money = (value, currency = 'USD') => (value === null || value === undefined ? '—' : `${currency} ${new Intl.NumberFormat('es', { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).format(value)}`);
 export const day = (iso) => (iso ? new Intl.DateTimeFormat('es', { dateStyle: 'medium' }).format(new Date(iso)) : '—');
 export const when = (iso) => (iso ? new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '—');
+// «1 estudiante», «3 estudiantes».
+export const plural = (total, one, many) => `${total} ${Number(total) === 1 ? one : many}`;
+
+// Vencimiento de cupones y convenios: valen hasta el final del día elegido en Costa Rica (UTC−6). El
+// servidor lo guarda en UTC, donde ya es el día siguiente; por eso para mostrarlo se vuelve a restar.
+export const endOfDay = (date) => (date ? `${date}T23:59:59-06:00` : '');
+export const schoolDay = (iso) => (iso ? schoolToday(new Date(iso)) : '');
+// Aviso al guardar un código con una fecha que ya pasó: queda guardado, pero nadie lo puede usar.
+export const expiryNote = (date) => (date && date < schoolToday() ? ' Ojo: la fecha de vencimiento ya pasó y el código no se puede usar.' : '');
+// Último día de un plazo en días hábiles (de lunes a viernes; los feriados no se descuentan), según el día en Costa Rica.
+export function businessDaysAfter(iso, days) {
+    const date = new Date(`${schoolDay(iso)}T00:00:00Z`);
+    for (let left = days; left > 0;) {
+        date.setUTCDate(date.getUTCDate() + 1);
+        if (date.getUTCDay() % 6) left -= 1;
+    }
+    return date.toISOString().slice(0, 10);
+}
+// Fecha sin hora («2026-12-31») → «31 dic 2026», igual en cualquier zona horaria.
+export const dateText = (date) => (date ? new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`)) : '—');
+
 export const duration = (seconds) => (seconds ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : '—');
 export const fileSize = (bytes) => (bytes > 1024 ** 2 ? `${(bytes / 1024 ** 2).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`);
 
@@ -26,8 +47,20 @@ export function courseState(course, now = new Date()) {
     if (course.status === 'coming_soon') return sale.state === 'available' ? 'published' : 'coming_soon';
     return course.status;
 }
+// La rebaja de un pedido (`discount`) junta lo del cupón y lo que se pagó con créditos: esta es la parte del cupón.
+export const couponDiscount = (order) => Math.round(((Number(order.discount) || 0) - (Number(order.credits_value) || 0)) * 100) / 100;
+
 export const PROVIDERS = { paypal: 'PayPal', demo: 'Demostración', manual: 'Manual', free: 'Gratis (cupón)' };
 export const SOURCES = { purchase: 'Compra', admin: 'Dado por admin', scholarship: 'Beca', free: 'Gratis' };
 export const KINDS = { pregunta: 'Pregunta', comentario: 'Comentario', queja: 'Queja', ayuda: 'Ayuda' };
 
 export const badge = (key) => `<span class="adm-badge ${STATUS[key]?.[1] ?? ''}">${esc(STATUS[key]?.[0] ?? key)}</span>`;
+
+// Estado de un código (cupón o convenio). «Activo» solo si de verdad se puede usar hoy: `limit` son los
+// usos o becas que da (vacío = sin límite) y `full`, lo que se dice cuando ya no quedan.
+export function codeBadge({ active, expires_at: expires, used = 0 }, limit, full) {
+    if (!active) return '<span class="adm-badge">Inactivo</span>';
+    if (expires && Date.parse(expires) < Date.now()) return '<span class="adm-badge warn">Vencido</span>';
+    if (limit && used >= limit) return `<span class="adm-badge warn">${esc(full)}</span>`;
+    return '<span class="adm-badge ok">Activo</span>';
+}

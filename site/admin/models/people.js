@@ -1,5 +1,5 @@
 // Modelo de la sesión del panel y de las personas.
-import { request, id, query } from './api.js';
+import { request, id, query, paged } from './api.js';
 
 export const Auth = {
     // Solo en la versión de demostración: entrar con una de las cuentas de ejemplo (admin o editor).
@@ -13,7 +13,7 @@ export const Auth = {
 };
 
 export const Users = {
-    search: ({ q, role, page }) => request('GET', `/api/admin/users${query({ q, role, page })}`),
+    search: ({ q, role, page }) => paged((number) => request('GET', `/api/admin/users${query({ q, role, page: number })}`), page),
     find: (userId) => request('GET', `/api/admin/users/${id(userId)}`),
     create: (data) => request('POST', '/api/admin/users', data),
     update: (userId, data) => request('PUT', `/api/admin/users/${id(userId)}`, data),

@@ -1,13 +1,13 @@
 // Autenticación: sesiones con cookie HttpOnly y límite de intentos fallidos. La cookie lleva un
 // token aleatorio; la base guarda solo su hash. Los permisos por rol están en policies/StaffPolicy.js.
 import { randomToken, sha256 } from './crypto.js';
-import { unauthorized, tooMany, clientIp } from './http.js';
+import { HttpError, unauthorized, tooMany, clientIp } from './http.js';
 import { Session, AuthAttempt } from '../models/Session.js';
 import { User } from '../models/User.js';
 
 const SESSION_DAYS = 30;
-const LOGIN_WINDOW_MINUTES = 15;
-const LOGIN_MAX_FAILURES = 8;
+const ATTEMPT_WINDOW_MINUTES = 15;
+const MAX_ATTEMPTS = 8;
 
 export const isSecure = (request) => new URL(request.url).protocol === 'https:';
 export const cookieName = (request) => (isSecure(request) ? '__Host-solara_session' : 'solara_session');
@@ -16,7 +16,8 @@ export function readCookie(request, name) {
     const header = request.headers.get('Cookie') ?? '';
     for (const part of header.split(';')) {
         const [key, ...rest] = part.trim().split('=');
-        if (key === name) return decodeURIComponent(rest.join('='));
+        // Un valor mal codificado cuenta como si no hubiera cookie.
+        if (key === name) try { return decodeURIComponent(rest.join('=')); } catch { return null; }
     }
     return null;
 }
@@ -66,17 +67,32 @@ export async function currentUser(env, request) {
 export async function requireUser(env, request) {
     const user = await currentUser(env, request);
     if (!user) throw unauthorized();
+    // La página dice de qué cuenta es: si en otra pestaña entró otra persona, sus cambios no se mezclan.
+    const page = request.headers.get('X-Solara-Account');
+    if (page && page !== user.id) throw new HttpError(409, 'other_account', 'En este navegador entró otra cuenta. Vuelve a cargar la página.');
     return user;
 }
 
-// Límite de intentos fallidos (acceso, registro, cupones y mensajes) por correo y por IP.
-// `max` cambia el límite para estos grupos (por defecto, LOGIN_MAX_FAILURES).
-export async function checkAttempts(env, buckets, max = LOGIN_MAX_FAILURES) {
-    const since = new Date(Date.now() - LOGIN_WINDOW_MINUTES * 60e3).toISOString();
-    for (const bucket of buckets) {
-        if ((await AuthAttempt.countSince(env.DB, bucket, since)) >= max) throw tooMany('Demasiados intentos fallidos. Espera 15 minutos e inténtalo de nuevo.');
-    }
+const windowStart = () => new Date(Date.now() - ATTEMPT_WINDOW_MINUTES * 60e3).toISOString();
+const waitMessage = () => tooMany('Demasiados intentos. Espera 15 minutos e inténtalo de nuevo.');
+
+// Límite de intentos (acceso, registro, códigos y mensajes) por correo, cuenta o red. El intento se anota ANTES de
+// revisar nada y se devuelve con undoAttempt si no era un fallo: así no se evade mandando muchos a la vez.
+// `limits`: { grupo: máximo en 15 minutos }; con null vale MAX_ATTEMPTS.
+export async function takeAttempt(env, limits) {
+    const buckets = Object.keys(limits);
+    const totals = await AuthAttempt.record(env.DB, buckets, windowStart());
+    if (totals.every((total, index) => total <= (limits[buckets[index]] ?? MAX_ATTEMPTS))) return;
+    // El intento rechazado no cuenta: la espera de 15 minutos no se alarga por insistir.
+    await AuthAttempt.undo(env.DB, buckets);
+    throw waitMessage();
 }
 
-export const recordFailure = (env, buckets) => AuthAttempt.record(env.DB, buckets);
-export const clearFailures = (env, buckets) => AuthAttempt.clear(env.DB, buckets);
+// Corta si el grupo ya llegó a su máximo, sin anotar un intento.
+export async function ensureAttemptsLeft(env, bucket, max = MAX_ATTEMPTS) {
+    const { total } = await AuthAttempt.countStatement(env.DB, bucket, windowStart()).first();
+    if (total >= max) throw waitMessage();
+}
+
+export const undoAttempt = (env, limits) => AuthAttempt.undo(env.DB, Object.keys(limits));
+export const clearAttempts = (env, buckets) => AuthAttempt.clear(env.DB, buckets);

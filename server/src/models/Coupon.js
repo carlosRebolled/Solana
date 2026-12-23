@@ -34,11 +34,9 @@ export const Coupon = {
 
     disable: (db, code) => db.prepare('UPDATE coupons SET active = 0 WHERE code = ?').bind(code).run(),
     delete: (db, code) => db.prepare('DELETE FROM coupons WHERE code = ?').bind(code).run(),
-    // Cuenta un uso solo si quedan usos disponibles. Devuelve false si el cupón ya llegó a su límite.
-    async countUse(db, code) {
-        const result = await db.prepare('UPDATE coupons SET used = used + 1 WHERE code = ? AND (max_uses IS NULL OR used < max_uses)').bind(code).run();
-        return result.meta.changes > 0;
-    },
+    // Cuenta un uso solo si quedan usos disponibles y el pedido está en ese estado (va en el lote que lo entrega).
+    countUseStatement: (db, code, orderId, orderStatus) => db.prepare(`UPDATE coupons SET used = used + 1 WHERE code = ? AND (max_uses IS NULL OR used < max_uses)
+        AND EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = ?)`).bind(code, orderId, orderStatus),
 
     serialize: (row) => ({ ...row, value: row.kind === 'amount' ? row.value / 100 : row.value })
 };

@@ -5,7 +5,8 @@ export const SETTING_DEFAULTS = {
         introVideo: '',
         students: { value: 0, demo: false },
         rating: { value: 0, reviews: 0, demo: false },
-        guarantee: { days: 14, demo: false }
+        // Siete días, como dicen las condiciones de uso.
+        guarantee: { days: 7, demo: false }
     },
     // Correo de ayuda (alias de info@ en Google Workspace); se cambia en el panel → Ajustes → Contacto.
     contactInfo: { email: 'support@solarafieldschool.com', phone: null, whatsapp: null, location: ['Costa Rica', 'Costa Rica'], hours: null, instagram: null, facebook: null },

@@ -27,7 +27,7 @@ export const Certificate = {
 
     // Cursos con acceso y todas sus clases completadas que todavía no tienen certificado.
     async pendingFor(db, userId) {
-        const { results } = await db.prepare(`SELECT c.id, c.title_es, c.title_en, COUNT(l.position) AS total,
+        const { results } = await db.prepare(`SELECT c.id, c.title_es, c.title_en, c.status, c.price_cents, c.early_price_cents, c.launch_date, COUNT(l.position) AS total,
                 SUM(CASE WHEN p.position IS NULL THEN 0 ELSE 1 END) AS done
             FROM enrollments e
             JOIN courses c ON c.id = e.course_id

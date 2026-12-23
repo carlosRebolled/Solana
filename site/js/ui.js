@@ -1,5 +1,5 @@
 // Utilidades compartidas por las páginas con el sistema visual nuevo.
-import { courses, englishCourses, contactInfo, footerColumns, payments, findCourse, teachersForCourse, pageHref, pageUrl, findSchool as findSchoolEntry, backend, account, saleState } from './data.js';
+import { courses, englishCourses, contactInfo, footerColumns, payments, findCourse, teachersForCourse, pageHref, pageUrl, withPath, findSchool as findSchoolEntry, backend, account, saleState } from './data.js';
 import { logout } from './backend.js';
 import { environment } from './environment.js';
 import { renderThemeToggle } from './theme.js';
@@ -12,8 +12,10 @@ import { setupSearch } from './search.js';
 import { setupBackToTop } from './back-to-top.js';
 import { setupSliderTabs } from './slider-tabs.js';
 import { favoriteButton } from './favorites.js';
-import { hasAccess, continueCourse } from './entitlements.js';
+import { hasAccess, continueCourse, isLessonUnlocked } from './entitlements.js';
 import { schoolToday, launchText } from './course-sale.js';
+import { catalogFailed, paymentsSoon } from './site-status.js';
+import { photoAttrs } from './photos.js';
 const findSchoolId = (id) => findSchoolEntry(id)?.id;
 
 export const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es');
@@ -45,27 +47,35 @@ export function courseText(course) {
     return lang() === 'en' ? { title, description, lessons } : course;
 }
 
-export const levelText = (level) => (!level ? tr('Nivel por definir', 'Level to be defined') : level === 'Inicial' ? tr('Inicial', 'Beginner') : tr('Intermedio', 'Intermediate'));
+// Niveles de un curso: los mismos que se eligen en el panel.
+const LEVELS = { Inicial: ['Inicial', 'Beginner'], Intermedio: ['Intermedio', 'Intermediate'], Avanzado: ['Avanzado', 'Advanced'] };
+export const levelText = (level) => t(LEVELS[level] ?? ['Nivel por definir', 'Level to be defined']);
+
+// Monto en dólares: sin decimales si es entero («USD 39») y con los centavos si los tiene («USD 29,50»).
+export function usd(amount) {
+    const value = Math.round(amount * 100) / 100;
+    const digits = Number.isInteger(value) ? 0 : 2;
+    return new Intl.NumberFormat(tr('es-CR', 'en-US'), { style: 'currency', currency: 'USD', currencyDisplay: 'code', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+}
 
 export function price(amount, { from = false } = {}) {
     if (amount === null || amount === undefined) return tr('Por confirmar', 'To be confirmed');
     if (amount === 0) return tr('Gratis', 'Free');
-    const formatted = new Intl.NumberFormat(tr('es-CR', 'en-US'), { style: 'currency', currency: 'USD', currencyDisplay: 'code', maximumFractionDigits: 0 }).format(amount);
-    return from ? `${tr('Desde', 'From')} ${formatted}` : formatted;
+    return from ? `${tr('Desde', 'From')} ${usd(amount)}` : usd(amount);
 }
 
 // Duraciones reales leídas de los metadatos de cada video (no se escriben a mano).
 const durationCache = new Map();
-// Con servidor, la duración de cada clase viene del catálogo: así no se pide el video (que puede
-// estar bloqueado) solo para saber cuánto dura.
-function knownDuration(src) {
-    const match = String(src).match(/media\/([a-z0-9-]+)-(\d+)\.mp4$/);
-    const value = match && courses.find((course) => course.id === match[1])?.durations?.[Number(match[2]) - 1];
-    return Number.isFinite(value) && value > 0 ? value : null;
-}
+// Con servidor, la duración de cada clase viene del catálogo. Si todavía no la tiene (por ejemplo, falta
+// subir su video), solo se le pregunta al video cuando la persona lo puede ver: a las demás el servidor
+// les negaría un video por cada clase.
 export function videoDuration(src) {
-    const known = knownDuration(src);
-    if (known) return Promise.resolve(known);
+    const match = String(src).match(/media\/([a-z0-9-]+)-(\d+)\.mp4$/);
+    const course = match && courses.find((item) => item.id === match[1]);
+    const index = match && Number(match[2]) - 1;
+    const known = course?.durations?.[index];
+    if (Number.isFinite(known) && known > 0) return Promise.resolve(known);
+    if (backend && course && !isLessonUnlocked(course, index)) return Promise.resolve(null);
     if (!durationCache.has(src)) {
         durationCache.set(src, new Promise((resolve) => {
             const probe = document.createElement('video');
@@ -174,6 +184,10 @@ export function salePrice(course) {
     const regular = course.regularPrice ? ` <s>${esc(price(course.regularPrice))}</s>` : '';
     return `${esc(price(course.price))}${regular}`;
 }
+// Debajo del precio de un curso a la venta, mientras PayPal no esté activo. Con PayPal (y en la
+// demostración) no sale nada.
+export const paySoonText = () => tr('Los pagos se abren pronto', 'Payments open soon');
+export const paySoonNote = () => (paymentsSoon() ? `<p class="pay-soon">${paySoonText()}</p>` : '');
 
 // Botón «Avísame» de un curso Próximamente; notify.js abre el formulario.
 // «Notify me» de los cursos que todavía no salen: casilla con check y texto corto. Si la persona ya
@@ -188,6 +202,7 @@ export function markNotified(id) {
         button.classList.add('is-on');
         button.querySelector('.notify-text').textContent = tr('Te avisaremos', 'We’ll notify you');
     }
+    dispatchEvent(new CustomEvent('solara:notified')); // la página del curso cambia su botón
 }
 const NOTIFY_ICON = '<span class="notify-box" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5 10 17.5 19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
 export const notifyButton = (course, className = 'btn btn-primary btn-small') => {
@@ -200,7 +215,7 @@ export function courseCardUI(course, { pathId } = {}) {
     // Próximamente: todavía no hay ficha del curso; la tarjeta solo ofrece «Avísame».
     if (saleState(course) === 'soon') {
         return `<article class="course-card-ui is-soon">
-        <figure><img src="./media/${course.image}.jpg" alt="" loading="lazy" width="560" height="315">
+        <figure><img ${photoAttrs(course.image, '(max-width: 600px) 80vw, 280px')} alt="" loading="lazy" width="560" height="315">
             <span class="status" data-state="soon">${saleLabel(course)}</span></figure>
         <div class="course-card-body">
             <h3>${esc(title)}</h3>
@@ -211,13 +226,14 @@ export function courseCardUI(course, { pathId } = {}) {
     const lessons = course.lessons.length;
     // Ya es tuyo: la tarjeta lo dice y lleva directo a la clase con la que sigues.
     const mine = hasAccess(course.id) ? continueCourse(course) : null;
-    const href = mine ? mine.href : `${link('course', course.id)}${pathId ? `?ruta=${pathId}` : ''}`;
-    return `<div class="fav-host">${favoriteButton(course.id, title, 'is-row')}<a class="course-card-ui${mine ? ' is-owned' : ''}" href="${href}">
-        <figure><img src="./media/${course.image}.jpg" alt="" loading="lazy" width="560" height="315">
+    const href = mine ? mine.href : withPath(link('course', course.id), pathId);
+    return `<div class="fav-host">${favoriteButton(course.id, title, 'is-row')}<a class="course-card-ui${mine ? ' is-owned' : ''}" href="${esc(href)}">
+        <figure><img ${photoAttrs(course.image, '(max-width: 600px) 80vw, 280px')} alt="" loading="lazy" width="560" height="315">
             <span class="status ${course.sample ? 'is-sample' : ''}${mine ? ' is-owned' : ''}" data-state="${saleState(course)}"${mine ? '' : saleTitleAttr(course)}>${mine ? mine.status : saleLabel(course)}</span></figure>
         <div class="course-card-body">
             <h3>${esc(title)}</h3>
             <ul class="course-meta"><li>${levelText(course.level)}</li><li>${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}</li><li>${mine ? `<strong class="course-continue">${esc(mine.label)} →</strong>` : salePrice(course)}</li></ul>
+            ${mine ? '' : paySoonNote()}
             <p class="teacher">${esc(teacherName(course.id))}</p>
         </div>
     </a></div>`;
@@ -344,10 +360,13 @@ function colorAbove(footer) {
 // Los colores se funden 0,4 s (theme.js → .theme-fading): se mira otra vez al terminar el fundido,
 // porque a mitad del cambio el color de la sección todavía no es el final.
 const fading = () => document.documentElement.classList.contains('theme-fading');
+const colorFades = () => document.getAnimations().filter((animation) => animation.transitionProperty === 'background-color').map((animation) => animation.finished);
 new MutationObserver(() => {
     if (fading()) return;
-    // Un cuadro después, cuando el navegador ya aplicó los colores finales.
-    requestAnimationFrame(() => {
+    // Un cuadro después, cuando el navegador ya aplicó los colores finales. En un equipo lento los fundidos
+    // empiezan tarde y siguen cuando ya se quitó la clase: se espera a que termine cada uno.
+    requestAnimationFrame(async () => {
+        await Promise.allSettled(colorFades());
         const footer = $('site-footer');
         if (!fading() && footer?.classList.contains('d-footer')) footer.style.setProperty('--foot-top', colorAbove(footer));
     });
@@ -410,11 +429,13 @@ export function renderFooter() {
     </div>`;
 }
 
+// Nombre de una página sin «.html»: el servidor la abre como /catalogo y GitHub Pages como /catalogo.html.
+const pageName = (path) => path.split('/').pop().replace(/\.html$/, '') || 'index';
 export function markCurrentPage() {
-    const page = location.pathname.split('/').pop() || 'index.html';
+    const page = pageName(location.pathname);
     for (const link of document.querySelectorAll('#main-navigation a')) {
-        const target = link.getAttribute('href').replace('./', '').split('#')[0] || 'index.html';
-        if (target === page && !link.getAttribute('href').includes('#')) link.setAttribute('aria-current', 'page');
+        const href = link.getAttribute('href');
+        if (!href.includes('#') && pageName(href) === page) link.setAttribute('aria-current', 'page');
     }
 }
 
@@ -487,15 +508,110 @@ export function startDemoSession() {
     if (backend) return;
     try { localStorage.setItem(sessionKey, JSON.stringify({ account: 'demo', since: new Date().toISOString() })); } catch { /* sin almacenamiento */ }
 }
-export function endSession() {
-    if (backend) return logout();
-    try { localStorage.removeItem(sessionKey); } catch { /* sin almacenamiento */ }
-    return Promise.resolve();
+// Con servidor puede fallar (sin internet, por ejemplo): la sesión sigue abierta y quien la llama muestra
+// el mensaje del error en vez de cambiar de página. Si hay cambios que la cuenta todavía no tiene, primero
+// pregunta: devuelve false si la persona prefiere quedarse.
+export async function endSession() {
+    if (!backend) {
+        try { localStorage.removeItem(sessionKey); } catch { /* sin almacenamiento */ }
+        return true;
+    }
+    try {
+        await logout();
+    } catch (error) {
+        if (error.code !== 'unsaved') throw error;
+        if (!confirm(`${error.message} ${tr('¿Cerrar la sesión de todas formas? Esos cambios se pierden.', 'Sign out anyway? Those changes will be lost.')}`)) return false;
+        await logout({ force: true });
+    }
+    return true;
 }
 
 const personIcon = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
-// Botón de acceso arriba a la derecha, en el encabezado nuevo y en el anterior.
+// Menú de la cuenta: se despliega debajo de «Mi campus» cuando hay una sesión abierta.
+const accountMenu = Object.assign(document.createElement('div'), { id: 'account-menu', className: 'account-menu', hidden: true });
+accountMenu.setAttribute('role', 'group');
+const accountCaret = '<svg class="account-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const accountItems = () => [...accountMenu.querySelectorAll('a, button')];
+
+function openAccountMenu(open, { focus = true } = {}) {
+    if (open === !accountMenu.hidden) return;
+    accountMenu.hidden = !open;
+    $('account-link').setAttribute('aria-expanded', String(open));
+    if (!focus) return;
+    // Un cuadro después: si el menú de páginas estaba abierto, se cierra con este mismo toque y se queda el foco.
+    if (open) requestAnimationFrame(() => accountItems()[0].focus());
+    else $('account-link').focus();
+}
+
+function drawAccountMenu() {
+    accountMenu.setAttribute('aria-label', tr('Menú de la cuenta', 'Account menu'));
+    accountMenu.innerHTML = `<ul>
+        <li><a href="./campus.html">${tr('Mi campus', 'My campus')}</a></li>
+        <li><a href="./campus.html#cursos">${tr('Mis cursos', 'My courses')}</a></li>
+        <li><a href="./campus.html#creditos">${tr('Mis créditos', 'My credits')}</a></li>
+        <li><a href="./campus.html#pagos">${tr('Pagos y facturación', 'Payments and billing')}</a></li>
+        <li><a href="./campus.html#perfil">${tr('Mi perfil', 'My profile')}</a></li>
+        <li><button type="button" data-sign-out>${tr('Cerrar sesión', 'Sign out')}</button></li></ul>
+        <p class="account-menu-error" role="alert"></p>`;
+}
+
+async function signOut(button) {
+    const message = accountMenu.querySelector('.account-menu-error');
+    message.textContent = '';
+    button.disabled = true;
+    try {
+        if (await endSession()) { location.reload(); return; }
+    } catch (error) {
+        // La sesión sigue abierta: se dice qué pasó y se puede volver a intentar.
+        message.textContent = error.message;
+    }
+    button.disabled = false;
+    button.focus();
+}
+
+function setupAccountMenu(link) {
+    const outside = (node) => !accountMenu.contains(node) && !link.contains(node);
+    // Sin sesión es un enlace normal a «Iniciar sesión». Con Ctrl, Mayús o el botón del medio se abre el campus
+    // en otra pestaña, como en cualquier enlace.
+    link.addEventListener('click', (event) => {
+        if (!getSession() || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        openAccountMenu(accountMenu.hidden);
+    });
+    link.addEventListener('keydown', (event) => {
+        if (!getSession() || ![' ', 'ArrowDown'].includes(event.key)) return;
+        event.preventDefault();
+        if (event.key === ' ') openAccountMenu(accountMenu.hidden);
+        else if (accountMenu.hidden) openAccountMenu(true);
+        else accountItems()[0].focus();
+    });
+    accountMenu.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-sign-out]');
+        if (button) signOut(button);
+        else if (event.target.closest('a')) openAccountMenu(false, { focus: false });
+    });
+    accountMenu.addEventListener('keydown', (event) => {
+        const items = accountItems();
+        const index = items.indexOf(document.activeElement);
+        const next = { ArrowDown: (index + 1) % items.length, ArrowUp: (index - 1 + items.length) % items.length, Home: 0, End: items.length - 1 }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        items[next].focus();
+    });
+    document.addEventListener('keydown', (event) => { if (event.key === 'Escape') openAccountMenu(false); });
+    document.addEventListener('click', (event) => { if (outside(event.target)) openAccountMenu(false, { focus: false }); });
+    // Al salir con Tab se cierra. Tocar un espacio vacío del menú deja el foco en la página: eso no lo cierra.
+    for (const part of [link, accountMenu]) {
+        part.addEventListener('focusout', () => requestAnimationFrame(() => {
+            const active = document.activeElement;
+            if (active !== document.body && outside(active)) openAccountMenu(false, { focus: false });
+        }));
+    }
+}
+
+// Botón de acceso arriba a la derecha, en el encabezado nuevo y en el anterior. Con la sesión abierta
+// despliega el menú de la cuenta.
 function renderAccountLink() {
     const cartButton = $('open-cart');
     if (!cartButton) return;
@@ -515,27 +631,45 @@ function renderAccountLink() {
     }
     const session = getSession();
     const label = session ? tr('Mi campus', 'My campus') : tr('Iniciar sesión', 'Sign in');
+    const name = session ? tr('Mi campus: menú de la cuenta', 'My campus: account menu') : label;
+    // Si no cambió ni la sesión ni el idioma no se vuelve a dibujar: el menú puede estar abierto.
+    if (link.getAttribute('aria-label') === name) return;
     link.href = session ? './campus.html' : './login.html';
-    link.innerHTML = `${personIcon}<span class="account-label">${label}</span>`;
-    link.setAttribute('aria-label', label);
-    if (/(mi-cuenta|login)\.html$/.test(location.pathname)) link.setAttribute('aria-current', 'page');
+    link.innerHTML = `${personIcon}<span class="account-label">${label}</span>${session ? accountCaret : ''}`;
+    link.setAttribute('aria-label', name);
+    if (!accountMenu.isConnected) {
+        link.after(accountMenu);
+        setupAccountMenu(link);
+    }
+    openAccountMenu(false, { focus: false });
+    if (session) {
+        drawAccountMenu();
+        link.setAttribute('role', 'button');
+        link.setAttribute('aria-expanded', 'false');
+        link.setAttribute('aria-controls', accountMenu.id);
+    } else {
+        for (const attribute of ['role', 'aria-expanded', 'aria-controls']) link.removeAttribute(attribute);
+        if (['mi-cuenta', 'login'].includes(pageName(location.pathname))) link.setAttribute('aria-current', 'page');
+    }
 }
 
 
-// Direcciones antiguas con parámetros (curso.html?curso=, escuelas.html?area=, ruta.html?ruta=):
-// la canónica apunta a la página estática equivalente.
+// Direcciones con parámetros (curso.html?curso=, escuelas.html?area=, ruta.html?ruta=): la canónica
+// apunta a la página del curso, la escuela o la ruta en el idioma que se está viendo.
 function canonicalForParams() {
-    const pairs = [['curso', 'course'], ['area', 'school'], ['ruta', 'path']];
-    const page = location.pathname.split('/').pop();
-    const [param, kind] = pairs.find(([key]) => params.has(key) && page.startsWith({ curso: 'curso.html', area: 'escuelas', ruta: 'ruta.html' }[key])) ?? [];
+    const pairs = [['curso', 'course', 'curso'], ['area', 'school', 'escuelas'], ['ruta', 'path', 'ruta']];
+    // El servidor quita el «.html» de la dirección (/curso?curso=campo); GitHub Pages lo deja.
+    const page = location.pathname.split('/').pop().replace(/\.html$/, '');
+    const [param, kind] = pairs.find(([key, , file]) => params.has(key) && page === file) ?? [];
     if (!param) return;
     let id = params.get(param);
     if (kind === 'school') id = findSchoolId(id);
-    if (!id) return;
+    // Un curso que no existe no tiene página a la que apuntar.
+    if (!id || (kind === 'course' && !findCourse(id))) return;
     const canonical = document.querySelector('link[rel="canonical"]') ?? document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'canonical' }));
-    canonical.href = pageUrl(kind, id, 'es');
+    canonical.href = pageUrl(kind, id, lang());
 }
-try { canonicalForParams(); } catch { /* identificador desconocido */ }
+onLanguage(() => { try { canonicalForParams(); } catch { /* identificador desconocido */ } });
 
 // Alto del aviso en --env-banner-h, para que las barras laterales fijas no se corten abajo.
 function watchBannerHeight(node) {
@@ -545,21 +679,51 @@ function watchBannerHeight(node) {
 }
 
 // Aviso del entorno arriba de la página (demostración o local). En producción no hay aviso.
+let watchedBanner = null;
 export function renderEnvironmentBanner() {
     const banner = environment.banner;
-    if (!banner) return;
     let node = document.querySelector('.env-banner');
+    // Si el HTML ya trae un aviso escrito, manda el entorno en el que se abre la página, no el del aviso.
+    if (!banner) {
+        node?.remove();
+        document.documentElement.style.removeProperty('--env-banner-h');
+        return;
+    }
     if (!node) {
         node = document.createElement('div');
-        node.className = `env-banner is-${banner.tone}`;
         node.setAttribute('role', 'note');
         document.body.prepend(node);
+    }
+    node.className = `env-banner is-${banner.tone}`;
+    node.innerHTML = `<strong>${t(banner.title)}</strong><span>${t(banner.text)}</span>`;
+    // El alto se empieza a medir una sola vez: esta función corre en cada cambio de idioma.
+    if (node !== watchedBanner) {
+        watchedBanner = node;
         watchBannerHeight(node);
     }
-    node.innerHTML = `<strong>${t(banner.title)}</strong><span>${t(banner.text)}</span>`;
 }
 
 onLanguage(renderEnvironmentBanner);
+// El aviso es una región con nombre: quien usa un lector de pantalla la encuentra y la puede saltar.
+onLanguage(() => {
+    const banner = document.querySelector('.env-banner');
+    banner?.setAttribute('role', 'complementary');
+    banner?.setAttribute('aria-label', tr('Aviso del entorno', 'Environment notice'));
+});
+
+// Con servidor, si el catálogo no cargó, las páginas con cursos y precios muestran los datos fijos del sitio:
+// se dice con claridad y se puede volver a intentar.
+const loadNotice = catalogFailed() && document.querySelector('#course-list, #catalog-results, #course-content, #checkout-form') ? document.createElement('div') : null;
+if (loadNotice) {
+    loadNotice.className = 'load-notice';
+    loadNotice.setAttribute('role', 'status');
+    document.querySelector('main').prepend(loadNotice);
+    loadNotice.addEventListener('click', (event) => { if (event.target.closest('button')) location.reload(); });
+    onLanguage(() => {
+        loadNotice.innerHTML = `<div class="d-wrap"><p>${tr('No pudimos cargar los cursos. Los precios y las fechas pueden no estar al día.', 'We couldn’t load the courses. Prices and dates may be out of date.')}</p>
+            <button class="d-btn is-ghost is-small" type="button">${tr('Volver a intentarlo', 'Try again')}</button></div>`;
+    });
+}
 // Botón de modo claro / oscuro: a la derecha de todo, junto al carrito. Las páginas sin carrito
 // (campus y clase) lo llevan junto al selector de idioma.
 // A su lado va el botón de accesibilidad (a11y.js).
@@ -572,6 +736,7 @@ document.addEventListener('solara:theme', drawThemeToggle);
 onLanguage(renderFooter);
 onLanguage(renderAccountLink);
 addEventListener('storage', ({ key }) => { if (key === sessionKey) renderAccountLink(); });
+addEventListener('solara:account', renderAccountLink);
 onLanguage(renderHtmlTranslations);
 markCurrentPage();
 setupMobileMenu();

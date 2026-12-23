@@ -1,10 +1,10 @@
 // Controlador de «Imágenes, videos y logos»: filtros en la dirección, subir, carpetas (crear, borrar
 // y agregar varios archivos de una vez), mover cada archivo desde su lista de carpetas, copiar el
 // enlace y borrar.
-import { refresh } from '../core/events.js';
-import { toast, busy, dialog, confirmAction, formData } from '../core/ui.js';
+import { refresh, sessionEnded } from '../core/events.js';
+import { toast, fail, busy, dialog, confirmAction, formData } from '../core/ui.js';
 import { Media } from '../models/catalog.js';
-import { mediaPage, mediaHref, mediaName, foldersOf, uploadForm, folderForm, addToFolderForm, uploadName, NEW_FOLDER } from '../views/media.js';
+import { mediaPage, mediaHref, mediaName, restoreLabel, foldersOf, uploadForm, folderForm, addToFolderForm, uploadName, NEW_FOLDER } from '../views/media.js';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 // Mismas reglas que el servidor para el nombre de una carpeta (avisa antes de enviar).
@@ -22,9 +22,9 @@ const SECTION_OF = { videos: 'video', logos: 'logo' };
 export const index = ({ el, query }) => show(el, SECTION_OF[query.get('tipo')] ?? 'image', query);
 
 async function show(el, section, query) {
-    const { media, folders: saved = [] } = await Media.library();
+    const { media, folders: saved = [], hidden } = await Media.library();
     const filters = { folder: query.get('carpeta') ?? '', q: query.get('q') ?? '', sort: query.get('orden') ?? 'recientes' };
-    el.innerHTML = mediaPage({ media, folders: saved, section, filters });
+    el.innerHTML = mediaPage({ media, folders: saved, section, filters, hidden });
     const folders = foldersOf(media, section, saved);
     const many = section === 'logo' ? 'logos' : 'imágenes';
 
@@ -66,7 +66,7 @@ async function show(el, section, query) {
                 wide: true,
                 onSubmit: async (values, form) => {
                     const keys = [...form.querySelectorAll('[name="keys"]:checked')].map((input) => input.value);
-                    if (!keys.length) throw new Error(`Marca al menos uno de los ${many}.`);
+                    if (!keys.length) throw new Error(`Marca al menos ${section === 'logo' ? 'uno de los logos' : 'una de las imágenes'}.`);
                     await Media.move(keys, folder);
                     toast(keys.length === 1 ? `Se agregó 1 archivo a «${folder}».` : `Se agregaron ${keys.length} archivos a «${folder}».`);
                     refresh();
@@ -124,7 +124,7 @@ async function show(el, section, query) {
         } catch (error) {
             select.disabled = false;
             select.value = item.folder;
-            toast(error?.message ?? 'No se pudo cambiar la carpeta.', true);
+            fail(error);
         }
     });
 
@@ -144,7 +144,7 @@ async function show(el, section, query) {
         } catch (error) {
             input.disabled = false;
             input.value = '';
-            toast(error?.message ?? 'No se pudo reemplazar.', true);
+            fail(error);
         }
     });
 
@@ -156,6 +156,11 @@ async function show(el, section, query) {
         if (button.matches('[data-copy]')) {
             const link = new URL(`.${item.url}`, location.href).href;
             try { await navigator.clipboard.writeText(link); toast('Enlace copiado.'); } catch { toast(`Enlace: ${link}`); }
+            return;
+        }
+        if (button.matches('[data-restore]')) {
+            if (!await confirmAction(`Se quitará tu versión de «${mediaName(item)}» y todas las páginas volverán a mostrar ${section === 'logo' ? 'el logo' : 'la imagen'} original del sitio.`, { label: restoreLabel(item) })) return;
+            await busy(button, async () => { await Media.restore(key); toast(section === 'logo' ? 'Volvió el logo original.' : 'Volvió la imagen original.'); refresh(); });
             return;
         }
         if (button.matches('[data-delete]') && await confirmAction(`Se borrará «${mediaName(item)}». Si una página lo usa, dejará de verse.`, { label: 'Borrar' })) {
@@ -197,6 +202,7 @@ export function bindPickers(root) {
                 status.textContent = `Listo: «${option.textContent}» quedó elegido. Guarda el formulario para usarlo.`;
             } catch (error) {
                 status.textContent = error?.message ?? 'No se pudo subir el archivo.';
+                if (error?.status === 401) sessionEnded();
             } finally {
                 input.disabled = false;
                 input.value = '';
