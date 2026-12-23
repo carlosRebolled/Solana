@@ -2,7 +2,8 @@
 // y agregar varios archivos de una vez), mover cada archivo desde su lista de carpetas, copiar el
 // enlace y borrar.
 import { refresh, sessionEnded } from '../core/events.js';
-import { toast, fail, busy, dialog, confirmAction, formData } from '../core/ui.js';
+import { toast, fail, busy, dialog, confirmAction, startList, bindFilters, bindRowMenus } from '../core/ui.js';
+import { photoWidth, smallPhotoText } from '../core/photo-file.js';
 import { Media } from '../models/catalog.js';
 import { mediaPage, mediaHref, mediaName, restoreLabel, foldersOf, uploadForm, folderForm, addToFolderForm, uploadName, NEW_FOLDER } from '../views/media.js';
 
@@ -22,9 +23,11 @@ const SECTION_OF = { videos: 'video', logos: 'logo' };
 export const index = ({ el, query }) => show(el, SECTION_OF[query.get('tipo')] ?? 'image', query);
 
 async function show(el, section, query) {
+    startList(el, 'Imágenes, videos y logos');
     const { media, folders: saved = [], hidden } = await Media.library();
-    const filters = { folder: query.get('carpeta') ?? '', q: query.get('q') ?? '', sort: query.get('orden') ?? 'recientes' };
+    const filters = { folder: query.get('carpeta') ?? '', q: query.get('q') ?? '', sort: query.get('orden') || 'recientes', use: query.get('uso') ?? '', origin: query.get('origen') ?? '' };
     el.innerHTML = mediaPage({ media, folders: saved, section, filters, hidden });
+    bindRowMenus(el);
     const folders = foldersOf(media, section, saved);
     const many = section === 'logo' ? 'logos' : 'imágenes';
 
@@ -51,11 +54,11 @@ async function show(el, section, query) {
             const name = remove.dataset.folderDelete;
             const count = folders.find((folder) => folder.name === name)?.count ?? 0;
             const files = !count ? ' Está vacía.' : count === 1 ? ' Su archivo no se borra: queda en «Sin carpeta».' : ` Sus ${count} archivos no se borran: quedan en «Sin carpeta».`;
-            if (!await confirmAction(`Se borrará la carpeta «${name}».${files}`, { label: 'Borrar carpeta' })) return;
+            if (!await confirmAction(`Se borrará la carpeta «${name}».${files}`, { label: 'Borrar carpeta', title: '¿Borrar la carpeta?' })) return;
             await busy(remove, async () => {
                 await Media.deleteFolder(section, name);
                 toast(`Carpeta «${name}» borrada.`);
-                if (filters.folder === name) location.hash = mediaHref(section, { q: filters.q, sort: filters.sort });
+                if (filters.folder === name) location.hash = mediaHref(section, { ...filters, folder: '' });
                 else refresh();
             });
             return;
@@ -74,13 +77,6 @@ async function show(el, section, query) {
             });
         }
     });
-
-    el.querySelector('#media-search').addEventListener('submit', (event) => {
-        event.preventDefault();
-        const values = formData(event.target);
-        location.hash = mediaHref(section, { folder: filters.folder, q: values.q.trim(), sort: values.orden });
-    });
-    el.querySelector('#media-search [name="orden"]').addEventListener('change', (event) => event.target.form.requestSubmit());
 
     el.querySelector('#media-upload')?.addEventListener('click', () => {
         const box = dialog(uploadForm(section, folders, filters.folder), {
@@ -103,6 +99,13 @@ async function show(el, section, query) {
         choice.addEventListener('change', () => {
             extra.hidden = choice.value !== NEW_FOLDER;
             if (!extra.hidden) extra.querySelector('input').focus();
+        });
+        // Si la foto es chica para verse en grande, se dice al elegirla. Igual se puede subir.
+        const chosen = box.querySelector('[name="file"]');
+        if (section === 'image') chosen.addEventListener('change', async () => {
+            const [file] = chosen.files;
+            const text = file ? smallPhotoText(await photoWidth(file)) : '';
+            if (chosen.files[0] === file) box.querySelector('[data-photo-note]').textContent = text;
         });
     });
 
@@ -135,6 +138,8 @@ async function show(el, section, query) {
         if (!file) return;
         const item = media.find((entry) => entry.key === input.closest('[data-key]').dataset.key);
         const name = item.key.split('/').pop().replace(/\.[^.]+$/, '');
+        const small = item.section === 'image' ? smallPhotoText(await photoWidth(file)) : '';
+        if (small && !await confirmAction(small, { label: 'Subir de todas formas', danger: false, title: 'La foto es pequeña' })) { input.value = ''; return; }
         input.disabled = true;
         try {
             if (item.section === 'logo') await Media.uploadLogo(name, file, item.folder);
@@ -159,14 +164,15 @@ async function show(el, section, query) {
             return;
         }
         if (button.matches('[data-restore]')) {
-            if (!await confirmAction(`Se quitará tu versión de «${mediaName(item)}» y todas las páginas volverán a mostrar ${section === 'logo' ? 'el logo' : 'la imagen'} original del sitio.`, { label: restoreLabel(item) })) return;
+            if (!await confirmAction(`Se quitará tu versión de «${mediaName(item)}» y todas las páginas volverán a mostrar ${section === 'logo' ? 'el logo' : 'la imagen'} original del sitio.`, { label: restoreLabel(item), title: '¿Volver a la original?' })) return;
             await busy(button, async () => { await Media.restore(key); toast(section === 'logo' ? 'Volvió el logo original.' : 'Volvió la imagen original.'); refresh(); });
             return;
         }
-        if (button.matches('[data-delete]') && await confirmAction(`Se borrará «${mediaName(item)}». Si una página lo usa, dejará de verse.`, { label: 'Borrar' })) {
+        if (button.matches('[data-delete]') && await confirmAction(`Se borrará «${mediaName(item)}». Si una página lo usa, dejará de verse.`, { label: 'Borrar', title: '¿Borrar este archivo?' })) {
             await busy(button, async () => { await Media.remove(key); toast(section === 'logo' ? 'Logo borrado.' : 'Imagen borrada.'); refresh(); });
         }
     });
+    bindFilters(el, 'archivos');
 }
 
 // Selectores con miniatura (views/media.js → imagePicker, iconPicker): al cambiar se actualiza la
@@ -192,6 +198,7 @@ export function bindPickers(root) {
             input.disabled = true;
             status.textContent = `Subiendo «${file.name}»…`;
             try {
+                const small = isLogo ? '' : smallPhotoText(await photoWidth(file));
                 const saved = isLogo ? await Media.uploadLogo(name, file) : await Media.uploadImage(name, file);
                 const value = isLogo ? `logo:${saved.key.slice(6)}` : saved.name;
                 const option = Object.assign(document.createElement('option'), { value, textContent: isLogo ? saved.key.slice(6) : saved.name });
@@ -199,7 +206,7 @@ export function bindPickers(root) {
                 (select.querySelector(`optgroup[label="${isLogo ? 'Logos' : 'Imágenes'}"]`) ?? select).append(option);
                 select.value = value;
                 show();
-                status.textContent = `Listo: «${option.textContent}» quedó elegido. Guarda el formulario para usarlo.`;
+                status.textContent = `Listo: «${option.textContent}» quedó elegido. Guarda el formulario para usarlo.${small ? ` ${small}` : ''}`;
             } catch (error) {
                 status.textContent = error?.message ?? 'No se pudo subir el archivo.';
                 if (error?.status === 401) sessionEnded();

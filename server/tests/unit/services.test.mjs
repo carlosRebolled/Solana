@@ -7,7 +7,7 @@ import { startCheckout, captureCheckout, handlePaypalEvent } from '../../src/ser
 import * as catalog from '../../src/services/CourseService.js';
 import * as users from '../../src/services/UserService.js';
 import { progressEntries, saveState, resetPassword } from '../../src/services/AccountService.js';
-import { csvCell, toCsv } from '../../src/services/AdminService.js';
+import { csvCell, toCsv } from '../../../site/js/csv.js';
 import { publicCatalog, archivedCoursesFor } from '../../src/services/CatalogService.js';
 import { hashPassword, verifyPassword } from '../../src/lib/crypto.js';
 

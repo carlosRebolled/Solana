@@ -69,7 +69,7 @@ function renderLocked() {
     $('video-stage').dataset.state = 'locked';
     $('controls').hidden = true;
     video.removeAttribute('src');
-    video.poster = posterUrl(course.image);
+    video.poster = posterUrl(course.image, stage.clientWidth || innerWidth);
     const center = $('center');
     center.hidden = false;
     center.classList.add('is-locked');
@@ -295,6 +295,7 @@ function syncPlay() {
     controls.play.setAttribute('aria-label', playing ? tr('Pausar', 'Pause') : tr('Reproducir', 'Play'));
     controls.play.title = `${playing ? tr('Pausar', 'Pause') : tr('Reproducir', 'Play')} (K)`;
     stage.dataset.state = video.ended ? 'ended' : playing ? 'playing' : 'paused';
+    if (playing) stage.dataset.started = 'true';
     if (playing) $('center').hidden = true;
 }
 function syncVolume() {
@@ -311,6 +312,7 @@ function syncFull() {
 }
 function syncTime() {
     const duration = video.duration;
+    if (video.currentTime > 0) stage.dataset.started = 'true';
     $('time-current').textContent = clock(video.currentTime);
     $('time-total').textContent = clock(duration);
     $('mark-at').textContent = clock(video.currentTime);
@@ -529,7 +531,7 @@ function flush() {
 }
 
 function wireVideo() {
-    video.poster = posterUrl(course.image);
+    video.poster = posterUrl(course.image, stage.clientWidth || innerWidth);
     video.src = lessonVideo(course, index);
     video.playbackRate = Number(prefs.speed) || 1;
     if (Number.isFinite(prefs.volume)) video.volume = prefs.volume;

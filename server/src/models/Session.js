@@ -22,6 +22,17 @@ export const Session = {
         return results;
     },
 
+    // Las vigentes de una persona, de la usada más recientemente a la más vieja.
+    async openForUser(db, userId, now) {
+        const { results } = await db.prepare('SELECT token_hash, created_at, last_seen_at, user_agent FROM sessions WHERE user_id = ? AND expires_at > ? ORDER BY COALESCE(last_seen_at, created_at) DESC LIMIT 100').bind(userId, now).all();
+        return results;
+    },
+    deleteOwn: (db, userId, tokenHash) => db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash = ?').bind(userId, tokenHash).run(),
+    // Todas menos una. Devuelve cuántas cerró.
+    async deleteOthers(db, userId, tokenHash) {
+        return (await db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?').bind(userId, tokenHash).run()).meta.changes;
+    },
+
     touch: (db, tokenHash) => db.prepare('UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?').bind(new Date().toISOString(), tokenHash).run(),
     delete: (db, tokenHash) => db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run(),
     deleteForUser: (db, userId) => db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run(),

@@ -302,8 +302,8 @@ a.sales-social:active { background: var(--s-surface-2); }
 .sales-pages[hidden] { display: none; }
 .sales-pages ol { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .sales-pages button { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 12px; border: 1px solid var(--s-line); border-radius: 999px; background: transparent; color: var(--s-text); font: 700 .95rem var(--d-font, var(--font-body)); font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color 160ms var(--s-ease), border-color 160ms var(--s-ease), color 160ms var(--s-ease); }
-.sales-pages button:hover:not(:disabled) { border-color: var(--s-text); background: var(--s-surface); }
-.sales-pages button:active:not(:disabled) { background: var(--s-surface-2); }
+.sales-pages button:hover:not(:disabled, [aria-current="page"]) { border-color: var(--s-text); background: var(--s-surface); }
+.sales-pages button:active:not(:disabled, [aria-current="page"]) { background: var(--s-surface-2); }
 .sales-pages button[aria-current="page"] { border-color: var(--s-accent); background: var(--s-accent); color: var(--s-ink); }
 .sales-pages button:disabled { opacity: .35; cursor: default; }
 

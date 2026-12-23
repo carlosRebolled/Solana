@@ -5,6 +5,7 @@ import { createServer as createHttpServer } from 'node:http';
 import { test, expect } from '@playwright/test';
 import { mergeState } from '../../server/src/lib/stateMerge.js';
 import * as site from '../../site/js/data.js';
+import { answerAsk } from './ask.mjs';
 
 const PROGRESS = 'solara-demo-progress';
 const NOTES = 'solara-demo-notes';
@@ -191,9 +192,12 @@ test('si la sesión venció, lo pendiente espera a esa persona; con otra cuenta 
     await device.write(FAVORITES, ['campo']);
     await device.call('flush');
     expect(server.puts, 'no insiste sin sesión').toHaveLength(tries);
+    const message = { get: () => device.page.evaluate(() => sessionStorage.getItem('solara-feedback-draft')), set: () => device.page.evaluate(() => sessionStorage.setItem('solara-feedback-draft', '{"help":{"message":"queja de Ana"}}')) };
+    await message.set();
     device.user = 'ana';
     await device.open();
     await expect.poll(() => [server.state.ana[NOTES], server.state.ana[FAVORITES]]).toEqual(['{"campo":"antes\\ndespués"}', '["campo"]']);
+    expect(await message.get(), 'su mensaje a medio escribir sigue').toContain('queja de Ana');
 
     // Vence otra vez y entra otra persona: ni ve ni recibe lo de Ana.
     device.user = null;
@@ -203,7 +207,7 @@ test('si la sesión venció, lo pendiente espera a esa persona; con otra cuenta 
     await device.open();
     await device.call('flush');
     expect(server.state.beto).toEqual({});
-    expect([await device.read(NOTES), await device.unsent()]).toEqual([null, []]);
+    expect([await device.read(NOTES), await device.unsent(), await message.get()]).toEqual([null, [], null]);
     await device.context.close();
 });
 
@@ -432,13 +436,13 @@ test('si un envío se guarda pero la respuesta se pierde, no se repite nada', as
 test('cerrar sesión con cambios que la cuenta no tiene: primero pregunta', async ({ browser }) => {
     const server = createServer();
     const device = await openDevice(browser, server, 'ana', { page: 'campus.html' });
-    const asked = [];
-    let answer = false;
-    device.page.on('dialog', async (dialog) => { asked.push(dialog.message()); await (answer ? dialog.accept() : dialog.dismiss()); });
+    const answer = await answerAsk(device.page);
+    const { asked } = answer;
+    answer.accept = false;
     server.answer = (id, name) => (name === NOTES ? [400, 'bad_request', 'Hay demasiado para guardar.'] : null);
     await device.write(NOTES, { campo: 'muy larga' });
     await device.page.locator('#campus-logout').click();
-    await expect.poll(() => asked).toEqual(['Hay cambios que todavía no se guardaron en tu cuenta. ¿Cerrar la sesión de todas formas? Esos cambios se pierden.']);
+    await expect.poll(() => asked).toEqual(['¿Cerrar la sesión de todas formas? Hay cambios que todavía no se guardaron en tu cuenta. Si la cierras ahora, esos cambios se pierden.']);
     expect([device.user, await device.read(NOTES)]).toEqual(['ana', { campo: 'muy larga' }]);
     // Con la sesión vencida se dice que basta con volver a entrar.
     server.answer = () => null;
@@ -448,10 +452,12 @@ test('cerrar sesión con cambios que la cuenta no tiene: primero pregunta', asyn
     await expect.poll(() => asked.length).toBe(2);
     expect(asked[1]).toContain('Si entras de nuevo, se guardan.');
     expect(await device.read(NOTES)).toEqual({ campo: 'otra' });
-    answer = true;
+    answer.accept = true;
+    await device.page.evaluate(() => sessionStorage.setItem('solara-feedback-draft', '{"help":{"message":"queja"}}'));
     await device.page.locator('#campus-logout').click();
     await expect(device.page).toHaveURL(/login\.html$/);
     await device.ready();
+    expect(await device.page.evaluate(() => sessionStorage.getItem('solara-feedback-draft'))).toBeNull();
     expect([await device.read(NOTES), await device.notes()]).toEqual([null, []]);
     await device.context.close();
 });

@@ -1,5 +1,7 @@
 // Lo que leen los buscadores y las redes de una página: título, descripción, dirección, imagen y datos estructurados.
 // Sin base de datos ni HTTP: recibe los datos con el formato del sitio (site/js/data.js).
+import { shareImage } from '../../../site/js/photos.js';
+
 export const SITE = 'https://solarafieldschool.com';
 
 const NAME = 'Solara Field School';
@@ -58,7 +60,7 @@ export function articleHead(post) {
 
 // Etiquetas para <head>, una por línea.
 export function headTags({ type, lang, url, image, title, description, jsonLd }) {
-    const og = { type, site_name: NAME, locale: tr(lang, 'es_CR', 'en_US'), title, description, url, image: `${SITE}/media/${image}.jpg` };
+    const og = { type, site_name: NAME, locale: tr(lang, 'es_CR', 'en_US'), title, description, url, image: `${SITE}/${shareImage(image)}` };
     return [
         `<title>${escape(title)}</title>`,
         `<meta name="description" content="${escape(description)}">`,

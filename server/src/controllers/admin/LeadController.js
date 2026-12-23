@@ -6,10 +6,12 @@ import { authorize } from '../../policies/StaffPolicy.js';
 import { CourseLead } from '../../models/CourseLead.js';
 import { integer } from '../../lib/validate.js';
 import { leadUpdateRequest } from '../../requests/site.js';
+import { leadsUpdateRequest } from '../../requests/lists.js';
 
 export async function index(request, env) {
     await authorize(env, request, 'leads');
-    return json({ leads: await CourseLead.all(env.DB) });
+    const [leads, total] = await Promise.all([CourseLead.all(env.DB), CourseLead.count(env.DB)]);
+    return json({ leads, total });
 }
 
 // El sitio todavía no envía el aviso: el equipo escribe a la persona y lo marca aquí.
@@ -21,6 +23,16 @@ export async function update(request, env, { id }) {
     if (!(await CourseLead.setNotified(env.DB, leadId, notified_at))) throw notFound('Interesado no encontrado.');
     await audit(env, request, user, 'lead.update', String(leadId), { notified });
     return json({ ok: true, notified_at });
+}
+
+// Varios a la vez, después de escribirles.
+export async function updateMany(request, env) {
+    const user = await authorize(env, request, 'leads');
+    const { ids, notified } = leadsUpdateRequest(await readJson(request));
+    const notified_at = notified ? new Date().toISOString() : null;
+    const changed = await CourseLead.setManyNotified(env.DB, ids, notified_at);
+    if (changed) await audit(env, request, user, 'lead.update', changed === 1 ? '1 persona' : `${changed} personas`, { notified });
+    return json({ ok: true, changed, notified_at });
 }
 
 export async function destroy(request, env, { id }) {

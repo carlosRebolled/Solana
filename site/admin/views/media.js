@@ -2,7 +2,11 @@
 // borrarlas), búsqueda y orden arriba, y los archivos en tarjetas (imágenes y logos, cada una con la
 // lista de carpetas) o en tabla (videos). Funciones puras: todo texto se escapa.
 import { esc, day, fileSize, plural } from '../core/format.js';
-import { field, select, formFoot, head, slugAttrs } from '../core/html.js';
+import { field, formFoot, head, rowMenu, slugAttrs } from '../core/html.js';
+import { filterBar, filterSelect, filterSummary, moreFilters, searchLabel } from '../core/filters.js';
+import { imageLabel, mediaThumb, sitePlace, siteTitle } from '../core/site-media.js';
+import { matchesText } from '../core/text.js';
+import { thumbUrl } from '../../js/photos.js';
 
 // Valor de «carpeta» para ver solo lo que no está en ninguna (una carpeta real no empieza con «(»).
 export const NO_FOLDER = '(ninguna)';
@@ -18,15 +22,34 @@ const KINDS = {
     logo: { route: 'archivos', tab: 'logos', one: 'logo', many: 'logos', all: 'Todos los logos', pick: 'los', upload: 'Subir logo' }
 };
 
-// Nombre corto del archivo: «bosque.jpg», «solara.png» o el título de la clase del video.
-export const mediaName = (item) => (item.section === 'video' ? item.lesson_title || item.original_name || item.key.split('/').pop() : item.key.split('/').pop());
+const fileName = (item) => item.key.split('/').pop();
+const USE_TITLES = { course: 'Portada de', school: 'Portada de', post: 'Portada de', icon: 'Ícono de', body: 'Imagen de' };
+// «bosque-nuboso.jpg» → «Bosque nuboso».
+const readable = (file) => { const text = file.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim(); return text ? text[0].toUpperCase() + text.slice(1) : file; };
 
-// Dirección de la lista con sus filtros (#/archivos?tipo=videos|logos&carpeta=…&q=…&orden=…).
-export function mediaHref(section, { folder = '', q = '', sort = '' } = {}) {
+// Nombre para personas: el título de la clase de un video, el de un archivo del sitio, lo que ilustra si se usa en algo o, si no,
+// su nombre de archivo escrito como se lee.
+export function mediaName(item) {
+    if (item.section === 'video') return item.lesson_title || item.original_name || fileName(item);
+    const title = siteTitle(item.key, item.replaced);
+    const [use] = item.uses ?? [];
+    return title || (use ? `${USE_TITLES[use.kind]} «${use.title}»` : readable(fileName(item)));
+}
+
+// Dónde se ve, en palabras: [texto, enlace del panel o '']. Lo primero es lo fijo del sitio.
+const USE_LINKS = { course: ({ id }) => `#/cursos/${encodeURIComponent(id)}?seccion=portada`, school: () => '#/escuelas', icon: () => '#/escuelas', post: ({ id }) => `#/blog?editar=${encodeURIComponent(id)}`, body: ({ id }) => `#/blog?editar=${encodeURIComponent(id)}` };
+const USE_NAMES = { course: 'Curso', school: 'Escuela', icon: 'Ícono de la escuela', post: 'Artículo', body: 'Dentro del artículo' };
+export const usesText = (item) => [...(item.site && sitePlace(item.key) ? [[sitePlace(item.key), '']] : []), ...(item.uses ?? []).map((use) => [`${USE_NAMES[use.kind]} «${use.title}»`, USE_LINKS[use.kind](use)])];
+const isUsed = (item) => item.section === 'video' || usesText(item).length > 0;
+
+// Dirección de la lista con sus filtros (#/archivos?tipo=videos|logos&carpeta=…&uso=…&origen=…&q=…&orden=…).
+export function mediaHref(section, { folder = '', q = '', sort = '', use = '', origin = '' } = {}) {
     const kind = KINDS[section];
     const params = new URLSearchParams();
     if (kind.tab && kind.tab !== 'imagenes') params.set('tipo', kind.tab);
     if (folder) params.set('carpeta', folder);
+    if (use) params.set('uso', use);
+    if (origin) params.set('origen', origin);
     if (q) params.set('q', q);
     if (sort && sort !== 'recientes') params.set('orden', sort);
     const text = params.toString();
@@ -41,13 +64,16 @@ export function foldersOf(media, section, saved = []) {
     return [...counts].sort(([a], [b]) => a.localeCompare(b, 'es')).map(([name, count]) => ({ name, count }));
 }
 
-// Archivos de la sección que cumplen la carpeta y la búsqueda, en el orden pedido.
-export function filterMedia(media, { section, folder = '', q = '', sort = 'recientes' }) {
-    const words = q.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/).filter(Boolean);
-    const plain = (text) => String(text ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const USES = [['', 'Todos'], ['si', 'Se usan'], ['no', 'Sin usar']];
+const ORIGINS = [['', 'Todos'], ['subidos', 'Subidos en el panel'], ['reemplazados', 'Del sitio, ya cambiados'], ['sitio', 'Del sitio, sin cambiar']];
+const originOf = (item) => (!item.site ? 'subidos' : item.replaced ? 'reemplazados' : 'sitio');
+
+// Archivos de la sección que cumplen los filtros y la búsqueda, en el orden pedido.
+export function filterMedia(media, { section, folder = '', q = '', sort = 'recientes', use = '', origin = '' }) {
     const list = media.filter((item) => item.section === section
         && (!folder || (folder === NO_FOLDER ? !item.folder : item.folder === folder))
-        && words.every((word) => plain(`${item.key} ${item.original_name} ${item.folder} ${item.lesson_title} ${item.course_title}`).includes(word)));
+        && (!use || isUsed(item) === (use === 'si')) && (!origin || originOf(item) === origin)
+        && matchesText([mediaName(item), item.key, item.original_name, item.folder, item.course_title, ...usesText(item).map(([text]) => text)].filter(Boolean).join(' '), q));
     const compare = {
         recientes: (a, b) => String(b.created_at).localeCompare(String(a.created_at)),
         antiguos: (a, b) => String(a.created_at).localeCompare(String(b.created_at)),
@@ -88,38 +114,46 @@ export const restoreLabel = (item) => (item.section === 'logo' ? 'Volver al orig
 function removeButton(item) {
     if (!item.site) return '<button class="adm-btn danger sm" type="button" data-delete>Borrar</button>';
     if (item.replaced) return `<button class="adm-btn danger sm" type="button" data-restore>${restoreLabel(item)}</button>`;
-    return '<button class="adm-btn danger sm" type="button" disabled>Borrar</button><span class="adm-muted adm-small">Viene con el sitio: se cambia con «Reemplazar».</span>';
+    return '<button class="adm-btn danger sm" type="button" disabled>Borrar</button><p class="adm-menu-note">Viene con el sitio: se cambia con «Reemplazar».</p>';
 }
 
-const card = (item, folders) => `<li class="adm-media-card" data-key="${esc(item.key)}">
-    <a class="adm-media-thumb${item.section === 'logo' ? ' is-logo' : ''}" href="${esc(`.${item.url}`)}" target="_blank" rel="noopener"><img src="${esc(`.${item.url}`)}" alt="" loading="lazy"><span class="sr-only">Abrir ${esc(mediaName(item))} (se abre en otra pestaña)</span></a>
-    <div class="adm-media-info"><strong>${esc(mediaName(item))}</strong>
-        <span class="adm-muted adm-small">${fileSize(item.size)} · ${day(item.created_at)}${item.uploader ? ` · ${esc(item.uploader)}` : ''}</span>
-        ${item.original_name ? `<span class="adm-muted adm-small" title="Nombre del archivo original">${esc(item.original_name)}</span>` : ''}
-        ${folderSelect(item, folders)}</div>
+// Una tarjeta: la foto, su nombre, dónde se ve y «Reemplazar». Lo demás va en el menú «⋯».
+function card(item, folders) {
+    const name = esc(mediaName(item));
+    const uses = usesText(item);
+    const link = ([text, href]) => (href ? `<a href="${esc(href)}">${esc(text)}</a>` : esc(text));
+    const visible = uses.length > 2 ? 1 : uses.length;
+    const shown = uses.slice(0, visible).map(link).join(' · ');
+    const more = uses.slice(visible).map(([text]) => text).join(' · ');
+    const about = [uses.length > visible ? `Se ve en: ${uses.map(link).join(' · ')}` : '', `Subido el ${day(item.created_at)}${item.uploader ? ` por ${esc(item.uploader)}` : ''}.`, item.original_name ? `Archivo original: ${esc(item.original_name.replace(/^Del sitio: /, ''))}` : ''].filter(Boolean).join('<br>');
+    return `<li class="adm-media-card" data-key="${esc(item.key)}">
+    <a class="adm-media-thumb${item.section === 'logo' ? ' is-logo' : ''}" href="${esc(`.${item.url}`)}" target="_blank" rel="noopener"><img src="${esc(mediaThumb(item))}" alt="" loading="lazy"><span class="sr-only">Abrir ${name} (se abre en otra pestaña)</span></a>
+    <div class="adm-media-info"><strong>${name}</strong>
+        <span class="adm-muted adm-small">${esc(fileName(item))}${item.site ? ` · ${item.replaced ? 'Del sitio, ya cambiado' : 'Del sitio'}` : ''}</span>
+        <span class="adm-muted adm-small">${fileSize(item.size)} · ${item.folder ? esc(item.folder) : 'Sin carpeta'}</span>
+        <span class="adm-small adm-media-uses">${uses.length ? `<span class="sr-only">Se ve en: </span>${shown}${more ? ` <span title="${esc(more)}">y en ${uses.length - visible} más<span class="sr-only">: ${esc(more)}</span></span>` : ''}` : 'Sin usar'}</span></div>
     <div class="adm-media-actions">
-        <label class="adm-btn ghost sm">Reemplazar<input type="file" class="sr-only" accept="${item.section === 'logo' ? 'image/png,image/webp,image/jpeg' : 'image/jpeg,image/png,image/webp'}" data-replace aria-label="Reemplazar «${esc(mediaName(item))}»"></label>
-        <button class="adm-btn ghost sm" type="button" data-copy>Copiar enlace</button>
-        ${removeButton(item)}
+        <label class="adm-btn ghost sm">Reemplazar<input type="file" class="sr-only" accept="${item.section === 'logo' ? 'image/png,image/webp,image/jpeg' : 'image/jpeg,image/png,image/webp'}" data-replace aria-label="Reemplazar «${name}»"></label>
+        ${rowMenu(`archivo-${item.key.replace(/[^a-z0-9]+/gi, '-')}`, mediaName(item), `${folderSelect(item, folders)}<button class="adm-btn ghost sm" type="button" data-copy>Copiar enlace</button>${removeButton(item)}<p class="adm-menu-note">${about}</p>`)}
     </div></li>`;
+}
 
-const videoRow = (item) => `<tr data-key="${esc(item.key)}"><td data-label="Clase"><strong>${esc(mediaName(item))}</strong>${item.original_name ? `<br><span class="adm-muted adm-small">${esc(item.original_name)}</span>` : ''}</td>
+const videoRow = (item) => `<tr data-key="${esc(item.key)}"><td class="is-main" data-label="Clase"><strong>${esc(mediaName(item))}</strong>${item.original_name ? `<br><span class="adm-muted adm-small">${esc(item.original_name)}</span>` : ''}</td>
     <td data-label="Curso">${item.course_title ? esc(item.course_title) : '<span class="adm-muted">Sin clase</span>'}</td>
     <td class="num" data-label="Tamaño">${item.size ? fileSize(item.size) : '—'}</td><td data-label="Subido">${day(item.created_at)}${item.uploader ? ` · ${esc(item.uploader)}` : ''}</td>
-    <td data-label="Acciones"><div class="adm-actions">${item.url ? `<a class="adm-btn ghost sm" href="${esc(`.${item.url}`)}" target="_blank" rel="noopener">Ver</a>` : ''}${item.course_id ? `<a class="adm-btn ghost sm" href="#/cursos/${esc(item.course_id)}">Cambiar en la clase</a>` : ''}</div></td></tr>`;
+    <td class="is-actions" data-label="Acciones"><div class="adm-actions">${item.url ? `<a class="adm-btn ghost sm" href="${esc(`.${item.url}`)}" target="_blank" rel="noopener" aria-label="Ver el video «${esc(mediaName(item))}»">Ver</a>` : ''}${item.course_id ? `<a class="adm-btn ghost sm" href="#/cursos/${esc(item.course_id)}?seccion=clases">Cambiar en la clase</a>` : ''}</div></td></tr>`;
 
 function results(list, section, filters, folders) {
     const kind = KINDS[section];
-    const filtered = filters.folder || filters.q;
+    const filtered = filters.folder || filters.q || filters.use || filters.origin;
     if (!list.length) {
-        const inFolder = section !== 'video' && filters.folder && filters.folder !== NO_FOLDER && !filters.q;
-        const message = inFolder ? `La carpeta «${esc(filters.folder)}» está vacía. Usa «Agregar ${kind.many} a esta carpeta» o elige la carpeta en la lista de cada archivo.`
+        const inFolder = section !== 'video' && filters.folder && filters.folder !== NO_FOLDER && !filters.q && !filters.use && !filters.origin;
+        const message = inFolder ? `La carpeta «${esc(filters.folder)}» está vacía. Usa «Agregar ${kind.many} a esta carpeta» o elige la carpeta en el menú «⋯» de cada archivo.`
             : filtered ? `No hay ${kind.many} con estos filtros.` : section === 'video' ? 'Todavía no se han subido videos. Se suben desde cada clase, en «Cursos y clases».' : `Todavía no se han subido ${kind.many}.`;
         return `<p class="adm-empty adm-card">${message}${filtered ? ` <a class="adm-link" href="${esc(mediaHref(section))}">${kind.all.replace(/^T/, 'Ver t')}</a>` : ''}</p>`;
     }
-    const count = `<p class="adm-muted adm-small" role="status">${list.length} ${list.length === 1 ? kind.one : kind.many}</p>`;
-    if (section === 'video') return `${count}<div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>Clase</th><th>Curso</th><th class="num">Tamaño</th><th>Subido</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>${list.map(videoRow).join('')}</tbody></table></div>`;
-    return `${count}<ul class="adm-media-grid" id="media-list">${list.map((item) => card(item, folders)).join('')}</ul>`;
+    if (section === 'video') return `<div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>Clase</th><th>Curso</th><th class="num">Tamaño</th><th>Subido</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>${list.map(videoRow).join('')}</tbody></table></div>`;
+    return `<ul class="adm-media-grid" id="media-list">${list.map((item) => card(item, folders)).join('')}</ul>`;
 }
 
 // Barra de la carpeta abierta: agregar archivos de otras carpetas de una vez, o borrarla.
@@ -128,11 +162,12 @@ const folderBar = (section, folder) => `<div class="adm-folder-bar"><h2>Carpeta 
         ${deleteFolderButton(folder, { label: 'Borrar carpeta', className: 'adm-btn danger sm' })}
     </div></div>`;
 
-// Página completa: pestañas Imágenes, Videos y Logos. `section`: image, video o logo. `filters`: { folder, q, sort }.
+// Página completa: pestañas Imágenes, Videos y Logos. `section`: image, video o logo. `filters`: { folder, q, sort, use, origin }.
 // `folders`: carpetas guardadas en el servidor ({ section, name, count }), también las vacías. `hidden`: cuántos archivos
 // más antiguos no caben en la lista.
 export function mediaPage({ media, folders: saved = [], section, filters = {}, hidden = 0 }) {
     const kind = KINDS[section];
+    const nameOf = (options, value) => options.find(([key]) => key === value)?.[1];
     const list = filterMedia(media, { section, ...filters });
     const folders = foldersOf(media, section, saved);
     const openFolder = section !== 'video' && filters.folder && filters.folder !== NO_FOLDER ? filters.folder : '';
@@ -145,11 +180,11 @@ export function mediaPage({ media, folders: saved = [], section, filters = {}, h
         ${folderNav(media, section, filters, saved)}
         <div class="adm-media-main">
             ${openFolder ? folderBar(section, openFolder) : ''}
-            <form class="adm-toolbar" id="media-search" role="search">
-                ${field('q', 'Buscar por nombre o carpeta', filters.q ?? '', { type: 'search' })}
-                ${select('orden', 'Ordenar', SORTS, filters.sort || 'recientes')}
-                <button class="adm-btn ghost" type="submit">Buscar</button>
-            </form>
+            ${filterBar({ id: 'media-search', label: 'Buscar', hint: section === 'video' ? 'Clase, curso o archivo' : 'Nombre, carpeta o dónde se usa', q: filters.q ?? '', hidden: { tipo: kind.tab === 'imagenes' ? '' : kind.tab, carpeta: filters.folder },
+        selects: `${section === 'video' ? '' : filterSelect('uso', 'Uso', USES, filters.use)}${filterSelect('orden', 'Orden', SORTS, filters.sort || 'recientes')}`,
+        more: section === 'video' ? '' : moreFilters({ origen: filters.origin }, ['origen'], filterSelect('origen', 'Origen', ORIGINS, filters.origin)) })}
+            ${filterSummary({ section: 'archivos', filters: { tipo: kind.tab === 'imagenes' ? '' : kind.tab, carpeta: filters.folder, uso: filters.use, origen: filters.origin, orden: filters.sort === 'recientes' ? '' : filters.sort, q: filters.q }, total: list.length, one: kind.one, many: kind.many,
+        labels: { q: searchLabel, uso: (value) => nameOf(USES, value), origen: (value) => nameOf(ORIGINS, value) } })}
             ${results(list, section, filters, folders)}
         </div>
     </div>`;
@@ -169,7 +204,7 @@ export function uploadForm(section, folders, folder = '') {
     return `<form novalidate><h2>${isLogo ? 'Subir logo' : 'Subir imagen'}</h2><div class="adm-form">
         ${field('name', 'Nombre', '', { required: true, wide: true, attrs: `${slugAttrs} autofocus`, help: `Minúsculas y guiones, por ejemplo «${isLogo ? 'solara-blanco' : 'bosque-nuboso'}». Si ya existe, se reemplaza.` })}
         ${folderChoice(folders, folder === NO_FOLDER ? '' : folder)}
-        <label class="adm-field wide"><span>Archivo</span><input name="file" type="file" accept="${isLogo ? 'image/png,image/webp,image/jpeg' : 'image/jpeg,image/png,image/webp'}" required><small>${isLogo ? 'PNG, WebP o JPG de hasta 5 MB. Para fondos de color, usa PNG con fondo transparente.' : 'JPG, PNG o WebP de hasta 8 MB. Recomendado 1120 × 640 px.'}</small></label>
+        <label class="adm-field wide"><span>Archivo</span><input name="file" type="file" accept="${isLogo ? 'image/png,image/webp,image/jpeg' : 'image/jpeg,image/png,image/webp'}" required><small>${isLogo ? 'PNG, WebP o JPG de hasta 5 MB. Para fondos de color, usa PNG con fondo transparente.' : 'JPG, PNG o WebP. Para que se vea nítida en grande: horizontal y de 1920 px de ancho o más. Si es muy pesada, se reduce sola antes de subirla.'}</small><small class="adm-late" data-photo-note role="status"></small></label>
     </div>${formFoot(isLogo ? 'Subir logo' : 'Subir imagen')}</form>`;
 }
 
@@ -183,7 +218,7 @@ export function addToFolderForm(section, folder, media) {
     const kind = KINDS[section];
     const candidates = media.filter((item) => item.section === section && item.folder !== folder).sort((a, b) => mediaName(a).localeCompare(mediaName(b), 'es'));
     const option = (item) => `<li><label class="adm-pick-item"><input type="checkbox" name="keys" value="${esc(item.key)}">
-        <span class="adm-pick-thumb${section === 'logo' ? ' is-logo' : ''}"><img src="${esc(`.${item.url}`)}" alt="" loading="lazy"></span>
+        <span class="adm-pick-thumb${section === 'logo' ? ' is-logo' : ''}"><img src="${esc(mediaThumb(item))}" alt="" loading="lazy"></span>
         <span class="adm-pick-text"><strong>${esc(mediaName(item))}</strong><small>${item.folder ? `En «${esc(item.folder)}»` : 'Sin carpeta'}</small></span></label></li>`;
     return `<form novalidate><h2>Agregar ${kind.many} a «${esc(folder)}»</h2>
         ${candidates.length
@@ -197,12 +232,12 @@ export const SCHOOL_SHAPES = [['compass', 'Brújula'], ['leaf', 'Hoja'], ['mount
 
 // Campo de selección con vista previa. `options`: [{ value, label, src }] o grupos { group, options }.
 // El archivo que se sube no tiene `name`: no viaja con el formulario (el controlador lo sube aparte).
-function picker({ name, label, value, groups, kind, accept, upload, help, wide = false }) {
+function picker({ name, label, value, groups, kind, accept, upload, help, wide = false, large = false }) {
     const all = groups.flatMap((group) => group.options);
     const current = all.find((option) => option.value === value) ?? all[0];
     const option = (item) => `<option value="${esc(item.value)}" ${item.src ? `data-src="${esc(item.src)}"` : ''} ${item === current ? 'selected' : ''}>${esc(item.label)}</option>`;
     const list = groups.map((group) => (group.group ? `<optgroup label="${esc(group.group)}">${group.options.map(option).join('')}</optgroup>` : group.options.map(option).join(''))).join('');
-    return `<div class="adm-field adm-picker${wide ? ' wide' : ''}" data-picker="${kind}">
+    return `<div class="adm-field adm-picker${wide ? ' wide' : ''}${large ? ' is-large' : ''}" data-picker="${kind}">
         <label for="pick-${name}"><span>${esc(label)}</span></label>
         <div class="adm-picker-row">
             <span class="adm-picker-preview${kind === 'logo' ? ' is-logo' : ''}"${current?.src ? '' : ' hidden'}><img src="${esc(current?.src ?? '')}" alt=""></span>
@@ -213,14 +248,17 @@ function picker({ name, label, value, groups, kind, accept, upload, help, wide =
     </div>`;
 }
 
+// Una imagen para elegir: { name, src, label } (ver Media.images) o solo su nombre.
+const photoOption = (image) => { const name = image.name ?? image; return { value: name, label: image.label ?? imageLabel(name), src: image.src ?? thumbUrl(name) }; };
+
 // Portada: imágenes del sitio y las subidas. Se ve la miniatura y se puede subir una nueva sin salir del formulario.
-// `logos`: [{ name, src }] — también se pueden usar de portada.
-export const imagePicker = (name, label, images, value, { wide = false, logos = [] } = {}) => picker({
-    name, label, value, kind: 'image', wide, accept: 'image/jpeg,image/png,image/webp', upload: 'Subir nueva',
-    help: 'Elige una imagen o un logo, o sube una imagen nueva (JPG, PNG o WebP de hasta 8 MB). Se guarda también en «Imágenes, videos y logos».',
+// `large`: con la portada grande al lado. `logos`: [{ name, src }] — también se pueden usar de portada.
+export const imagePicker = (name, label, images, value, { wide = false, logos = [], large = false } = {}) => picker({
+    name, label, value, kind: 'image', wide, large, accept: 'image/jpeg,image/png,image/webp', upload: 'Subir nueva',
+    help: 'Elige una imagen o un logo, o sube una imagen nueva (JPG, PNG o WebP). Se guarda también en «Imágenes, videos y logos».',
     groups: [
-        { group: logos.length ? 'Imágenes' : '', options: images.map((image) => ({ value: image, label: image, src: `./media/${image}.jpg` })) },
-        ...(logos.length ? [{ group: 'Logos', options: logos.filter((logo) => !images.includes(logo.name)).map((logo) => ({ value: logo.name, label: logo.name, src: logo.src })) }] : [])
+        { group: logos.length ? 'Imágenes' : '', options: images.map(photoOption).sort((a, b) => a.label.localeCompare(b.label, 'es')) },
+        ...(logos.length ? [{ group: 'Logos', options: logos.filter((logo) => !images.some((image) => (image.name ?? image) === logo.name)).map((logo) => ({ value: logo.name, label: logo.name, src: logo.src })) }] : [])
     ]
 });
 

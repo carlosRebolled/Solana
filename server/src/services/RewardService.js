@@ -1,6 +1,8 @@
 // Créditos de Solara. Se ganan con tareas del campus, invitando amigos y comprando, y se usan como
 // descuento al pagar, con un tope. No se pueden pasar a otra persona. Las cantidades se cambian en el
 // panel → Ajustes → Créditos (ajuste `rewards`). Todo se calcula aquí, nunca en el navegador.
+import { notice } from './NotificationService.js';
+import * as say from '../views/notifications.js';
 import { badRequest, forbidden, notFound } from '../lib/http.js';
 import { newId, randomBytes } from '../lib/crypto.js';
 import { progressEntries } from '../lib/progress.js';
@@ -163,7 +165,11 @@ export async function paidOrderStatements(env, order) {
     if (cashback > 0) add({ userId: order.user_id, amount: cashback, reason: 'purchase', reference: order.id });
     const buyer = await User.find(db, order.user_id);
     if (buyer?.referred_by) {
-        if (rules.referrer > 0) add({ userId: buyer.referred_by, amount: rules.referrer, reason: 'referrer', reference: buyer.id });
+        if (rules.referrer > 0) {
+            add({ userId: buyer.referred_by, amount: rules.referrer, reason: 'referrer', reference: buyer.id });
+            // Solo si ese pedido es el que dio el premio. No dice quién compró.
+            statements.push(...notice(env, { key: `referral:${buyer.id}`, user: buyer.referred_by, ...say.referral(rules.referrer) }, ['credited', buyer.referred_by, 'referrer', buyer.id, order.id]));
+        }
         if (rules.referred > 0) add({ userId: buyer.id, amount: rules.referred, reason: 'referred', reference: 'first' });
     }
     return statements;
@@ -213,6 +219,10 @@ export async function adminSummary(env, userId) {
 // Ajuste a mano desde el panel (por ejemplo, para compensar un error). Queda con su nota y quién lo hizo.
 export async function adjustCredits(env, admin, userId, { amount, note }) {
     if (!(await User.exists(env.DB, userId))) throw notFound('Persona no encontrada.');
-    await Credit.addStatement(env.DB, { userId, amount, reason: 'admin', reference: newId(), note, createdBy: admin.id }).run();
+    const reference = newId();
+    await env.DB.batch([
+        Credit.addStatement(env.DB, { userId, amount, reason: 'admin', reference, note, createdBy: admin.id }),
+        ...notice(env, { key: `credits:${reference}`, user: userId, ...say.credits(amount, note) })
+    ]);
     return { balance: await Credit.balance(env.DB, userId) };
 }

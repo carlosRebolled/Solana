@@ -9,17 +9,18 @@ import { inEnglish } from '../../src/views/messages.js';
 // Archivos con mensajes que puede ver una persona fuera del panel.
 const FILES = [
     'index.js', 'lib/auth.js', 'lib/http.js', 'lib/paypal.js', 'lib/validate.js', 'middleware/sameOrigin.js', 'policies/OrderPolicy.js',
-    'requests/people.js', 'requests/sales.js', 'requests/site.js',
-    'controllers/AccountController.js', 'controllers/CheckoutController.js', 'controllers/PublicController.js', 'controllers/QuickSignInController.js',
-    'services/AccountService.js', 'services/AgreementService.js', 'services/CheckoutService.js', 'services/OrderService.js', 'services/QuickSignInService.js', 'services/RewardService.js'
+    'requests/people.js', 'requests/sales.js', 'requests/site.js', 'requests/notifications.js', 'requests/chat.js',
+    'controllers/AccountController.js', 'controllers/CheckoutController.js', 'controllers/ChatController.js', 'controllers/NotificationController.js', 'controllers/PublicController.js', 'controllers/QuickSignInController.js',
+    'services/AccountService.js', 'services/AgreementService.js', 'services/ChatService.js', 'services/CheckoutService.js', 'services/OrderService.js', 'services/QuickSignInService.js', 'services/RewardService.js', 'services/SessionService.js'
 ];
 // De esos archivos, los que solo salen en el panel (en español), en la nota de un pedido o en el aviso de PayPal, y el de
 // «¿Olvidaste tu contraseña?», que la página escribe por su cuenta.
 const ONLY_PANEL = [
     /^El identificador solo admite/, /debe (ser un número entero|estar entre|ser verdadero o falso)/, /no es una fecha válida/, /^Alguien cambió esto mientras/,
-    /^Escribe cuántos créditos/, /^El descuento debe ser mayor/, /^El código (solo admite|debe tener)/, /^Escribe la fecha como/, /^La fecha «desde»/, /^Escribe cuántas becas/, /^La lista de cursos/,
+    /^Vuelve a abrir el formulario e inténtalo/, /^Esa fecha ya pasó\.$/, /^Escribe la hora como/, /^Elige también el día/, /^Escribe cuántos créditos/, /^El descuento debe ser mayor/, /^El código (solo admite|debe tener)/, /^Escribe la fecha como/, /^La fecha «desde»/, /^Escribe cuántas becas/, /^La lista de cursos/,
     /^Indica si ya se avisó/, /^Escribe la dirección completa de/, /^Escribe la calificación/, /^El video de presentación/, /^Uno de los cursos elegidos ya no existe/,
-    /^Solo se pueden reembolsar/, /^PayPal no está configurado/, /^El ajuste|^No puedes|^El motivo/, /^Si el correo tiene una cuenta/, /^Aviso (demasiado grande|no válido)/, /^Firma de PayPal/, /^PayPal abrió la disputa/, /^Pago repetido:/, /^Los textos del sitio/
+    /^Solo se pueden reembolsar/, /^PayPal no está configurado/, /^El ajuste|^No puedes|^El motivo/, /^Si el correo tiene una cuenta/, /^Aviso (demasiado grande|no válido)/, /^Firma de PayPal/, /^PayPal abrió la disputa/, /^Pago repetido:/, /^Los textos del sitio/,
+    /^Solo puedes atender tú/, /^Indica qué cambiar en la conversación/, /^Conversación no encontrada/, /^Mensaje no encontrado/, /^Esta cuenta está desactivada: la persona/, /^Este mensaje se envió sin iniciar sesión/, /^(Quien escribió|Esta persona) es del equipo/, /^Quien escribió dejó otro correo/
 ];
 
 const CALL = /(?:badRequest|conflict|forbidden|unauthorized|notFound|tooMany|message =|HttpError\(\d+, '\w+',|INVALID =|\?|:)\s*\(?\s*(['`])((?:(?!\1).)*[a-záéíóúñ](?:(?!\1).)*\.)\1/g;

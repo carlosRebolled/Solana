@@ -15,8 +15,14 @@ import * as SalesController from './controllers/admin/SalesController.js';
 import * as UserController from './controllers/admin/UserController.js';
 import * as SiteController from './controllers/admin/SiteController.js';
 import * as PostController from './controllers/admin/PostController.js';
+import * as StudentController from './controllers/admin/StudentController.js';
 import * as LeadController from './controllers/admin/LeadController.js';
 import * as MailController from './controllers/admin/MailController.js';
+import * as NotificationController from './controllers/NotificationController.js';
+import * as TeamNoticeController from './controllers/admin/NotificationController.js';
+import * as ChatController from './controllers/ChatController.js';
+import * as TeamChatController from './controllers/admin/ChatController.js';
+import * as ReplyTemplateController from './controllers/admin/ReplyTemplateController.js';
 
 // PayPal llama al webhook desde sus servidores: no lleva la cabecera X-Solara y se valida por firma.
 // Apple vuelve del inicio rápido con un formulario desde su sitio: se valida con el «state» y su cookie.
@@ -49,6 +55,16 @@ export const api = new Router()
     .put('/api/me/state/:key', AccountController.putState)
     .post('/api/me/password', AccountController.changePassword)
     .post('/api/me/reviews', AccountController.review)
+    .get('/api/me/sessions', AccountController.sessions)
+    .delete('/api/me/sessions', AccountController.destroyOtherSessions)
+    .delete('/api/me/sessions/:id', AccountController.destroyOneSession)
+    .get('/api/me/notifications', NotificationController.index)
+    .post('/api/me/notifications/read', NotificationController.readAll)
+    .put('/api/me/notifications/:id', NotificationController.update)
+    .delete('/api/me/notifications/:id', NotificationController.destroy)
+    .get('/api/me/chat', ChatController.show)
+    .post('/api/me/chat/messages', ChatController.store)
+    .post('/api/me/chat/sync', ChatController.sync)
 
     // Pagos
     .post('/api/checkout', CheckoutController.createCheckout)
@@ -67,6 +83,7 @@ export const api = new Router()
     .get('/api/admin/courses/:id', CourseController.show)
     .put('/api/admin/courses/:id', CourseController.update)
     .delete('/api/admin/courses/:id', CourseController.destroy)
+    .get('/api/admin/courses/:id/students', StudentController.index)
     .post('/api/admin/courses/:id/lessons', CourseController.storeLesson)
     .put('/api/admin/courses/:id/lessons/order', CourseController.reorderLessons)
     .put('/api/admin/lessons/:id', CourseController.updateLesson)
@@ -123,6 +140,7 @@ export const api = new Router()
 
     // Panel: interesados («Avísame»)
     .get('/api/admin/leads', LeadController.index)
+    .put('/api/admin/leads', LeadController.updateMany)
     .put('/api/admin/leads/:id', LeadController.update)
     .delete('/api/admin/leads/:id', LeadController.destroy)
 
@@ -138,9 +156,31 @@ export const api = new Router()
     .post('/api/admin/users/:id/reset-link', UserController.createResetLink)
     .post('/api/admin/users/:id/credits', UserController.adjustCredits)
 
+    // Panel: chat del campus y respuestas guardadas
+    .get('/api/admin/chats', TeamChatController.index)
+    .post('/api/admin/chats', TeamChatController.store)
+    .post('/api/admin/chats/presence', TeamChatController.presence)
+    .get('/api/admin/chats/:id', TeamChatController.show)
+    .put('/api/admin/chats/:id', TeamChatController.update)
+    .post('/api/admin/chats/:id/messages', TeamChatController.reply)
+    .post('/api/admin/chats/:id/sync', TeamChatController.sync)
+    .post('/api/admin/feedback/:id/replies', TeamChatController.replyFeedback)
+    .get('/api/admin/reply-templates', ReplyTemplateController.index)
+    .post('/api/admin/reply-templates', ReplyTemplateController.store)
+    .put('/api/admin/reply-templates/:id', ReplyTemplateController.update)
+    .delete('/api/admin/reply-templates/:id', ReplyTemplateController.destroy)
+
+    // Panel: notificaciones del campus
+    .get('/api/admin/notifications', TeamNoticeController.index)
+    .post('/api/admin/notifications', TeamNoticeController.store)
+    .get('/api/admin/notifications/audience', TeamNoticeController.audience)
+    .get('/api/admin/notifications/:id', TeamNoticeController.show)
+    .delete('/api/admin/notifications/:id', TeamNoticeController.destroy)
+
     // Panel: mensajes, ajustes, registro y exportaciones
     .get('/api/admin/feedback', SiteController.feedback)
     .put('/api/admin/feedback/:id', SiteController.updateFeedback)
+    .put('/api/admin/feedback/:id/escalation', SiteController.escalateFeedback)
     .delete('/api/admin/feedback/:id', SiteController.destroyFeedback)
     .get('/api/admin/mails', MailController.index)
     .post('/api/admin/mails', MailController.store)

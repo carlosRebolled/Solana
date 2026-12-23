@@ -8,6 +8,7 @@ import { reviewCourse } from '../services/RewardService.js';
 import { certificatesFor } from '../services/CertificateService.js';
 import { redeemScholarship as redeemScholarshipService } from '../services/AgreementService.js';
 import { scholarshipRequest } from '../requests/sales.js';
+import { listSessions, closeSession, closeOtherSessions } from '../services/SessionService.js';
 
 const withCookie = (cookie) => ({ 'Set-Cookie': cookie });
 
@@ -49,7 +50,7 @@ export async function putState(request, env, { key }) {
     const { value, base, lessons } = stateRequest(await readJson(request, MAX_STATE_BODY));
     const saved = await accounts.storeState(env, user, key, value, base, lessons);
     // `value` va solo si quedó distinto de lo enviado (se unió con lo de otro dispositivo).
-    return json({ ok: true, earned: saved.earned, ...(saved.value !== value ? { value: saved.value } : {}) });
+    return json({ ok: true, earned: saved.earned, ...(saved.value !== value ? { value: saved.value } : {}), ...(saved.notifications ? { notifications: saved.notifications } : {}) });
 }
 
 // Certificados de la persona (emite los que falten al terminar un curso).
@@ -75,6 +76,21 @@ export async function changePassword(request, env) {
     const user = await requireUser(env, request);
     await accounts.changePassword(env, user, changePasswordRequest(await readJson(request)));
     return json({ ok: true }, { headers: withCookie(await createSession(env, request, user.id)) });
+}
+
+// Dónde tiene abierta su cuenta. Solo ve y cierra las suyas.
+export async function sessions(request, env) {
+    const user = await requireUser(env, request);
+    return json({ sessions: await listSessions(env, request, user) });
+}
+export async function destroyOneSession(request, env, { id }) {
+    const user = await requireUser(env, request);
+    await closeSession(env, request, user, id);
+    return json({ ok: true });
+}
+export async function destroyOtherSessions(request, env) {
+    const user = await requireUser(env, request);
+    return json({ ok: true, closed: await closeOtherSessions(env, request, user) });
 }
 
 export async function forgotPassword(request, env, params, ctx) {

@@ -1,0 +1,223 @@
+/* Campus: calendario, historial académico, constancias, materiales y sesiones abiertas.
+   El ancho que manda es el de la caja (@container, en rem) y no el de la ventana: así, con la letra al 175 %, cada tabla pasa a
+   tarjetas cuando ya no cabe, igual que en un teléfono. */
+html:root body.campus-ui .uni-wrap { container-type: inline-size; min-width: 0; }
+html:root body.campus-ui .uni-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+html:root body.campus-ui .uni-actions { display: flex; flex-wrap: wrap; gap: 0.625rem; }
+html:root body.campus-ui :is(#record-pdf, [data-letter], #field-sheet-pdf)[aria-busy="true"] { opacity: .65; cursor: progress; }
+
+/* ── Calendario ── */
+html:root body.campus-ui .cal-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+html:root body.campus-ui .cal-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; min-width: 0; }
+html:root body.campus-ui .cal-month { container-type: inline-size; min-width: 0; padding: 1rem 0.625rem; }
+html:root body.campus-ui .cal-month > :is(.campus-section-head, .cal-legend, .cal-zone) { padding-inline: 0.375rem; }
+html:root body.campus-ui .cal-month > .campus-section-head.is-tight { margin-bottom: 1rem; }
+html:root body.campus-ui .cal-nav { display: flex; align-items: center; gap: 0.25rem; }
+html:root body.campus-ui .cal-nav .campus-icon-btn { width: 2.75rem; height: 2.75rem; border-radius: var(--c-r-s, .625rem); color: var(--d-text); }
+html:root body.campus-ui .cal-grid { width: 100%; border-collapse: separate; border-spacing: 0.125rem; table-layout: fixed; }
+html:root body.campus-ui .cal-grid th { padding: 0 0 0.5rem; border: 0; background: none; color: var(--d-muted); font: 600 min(0.6875rem, 3.4cqi) var(--d-font); letter-spacing: 0; text-align: center; text-transform: uppercase; }
+html:root body.campus-ui .cal-grid td { height: 2.875rem; padding: 0; border: 0; background: none; vertical-align: top; }
+html:root body.campus-ui .cal-grid button { display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; box-sizing: border-box; gap: 0.125rem 0.1875rem; width: 100%; height: 100%; min-height: 2.75rem; margin: 0; padding: 0.3125rem 0 0; border: 1px solid transparent; border-radius: var(--c-r-s, .625rem); background: transparent; color: var(--d-text); font: 400 0.875rem var(--d-font); cursor: pointer; }
+html:root body.campus-ui .cal-grid button:hover { background: color-mix(in srgb, var(--d-accent) 12%, transparent); }
+html:root body.campus-ui .cal-grid button[aria-pressed="true"] { border-color: var(--d-accent); box-shadow: inset 0 0 0 1px var(--d-accent); }
+html:root body.campus-ui .cal-grid button:focus-visible { outline: 2px solid var(--d-text); outline-offset: 1px; }
+html:root body.campus-ui .cal-number { display: inline-grid; place-items: center; width: min(1.5rem, 100%); height: 1.5rem; font-variant-numeric: tabular-nums; }
+html:root body.campus-ui .cal-grid [data-outside] .cal-number { color: var(--d-muted); }
+html:root body.campus-ui .cal-grid [data-today] .cal-number { border-radius: var(--c-r-s, .625rem); background: var(--d-accent); color: var(--d-accent-ink); font-weight: 700; }
+/* En un mes angosto cada día lleva el número y un punto por cada cosa; el detalle sale al tocarlo. */
+html:root body.campus-ui .cal-grid button > :is(.cal-events, .cal-marks) { display: flex; gap: 0.1875rem; }
+html:root body.campus-ui .cal-grid button > :is(.cal-events, .cal-marks):empty { display: none; }
+html:root body.campus-ui .cal-grid button > .cal-number { margin: 0 max(0px, calc((100% - 1.5rem) / 2)); }
+html:root body.campus-ui .cal-event { display: block; width: 0.4375rem; height: 0.4375rem; border-radius: 50%; background: var(--d-accent); }
+html:root body.campus-ui .cal-event[data-kind="estimate"] { border: 1px dashed var(--d-accent); background: none; box-sizing: border-box; }
+html:root body.campus-ui .cal-event > *, html:root body.campus-ui .cal-more { display: none; }
+html:root body.campus-ui .cal-mark { display: inline-block; box-sizing: border-box; flex: none; width: 0.4375rem; height: 0.4375rem; border: 1.5px solid var(--d-accent); border-radius: 2px; }
+html:root body.campus-ui .cal-mark.is-studied { background: var(--d-accent); }
+html:root body.campus-ui .cal-mark.is-event { border-radius: 50%; background: var(--d-accent); }
+@container (min-width: 36rem) {
+    html:root body.campus-ui .cal-grid td { height: 5.25rem; }
+    html:root body.campus-ui .cal-grid button { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; align-content: stretch; justify-items: stretch; justify-content: stretch; gap: 0.25rem; padding: 0.375rem; border-color: var(--d-line); }
+    html:root body.campus-ui .cal-grid [data-outside] button { border-color: transparent; }
+    html:root body.campus-ui .cal-grid button[aria-pressed="true"] { border-color: var(--d-accent); }
+    html:root body.campus-ui .cal-grid button > .cal-number { justify-self: start; margin: 0; }
+    html:root body.campus-ui .cal-grid button > .cal-events { display: grid; align-content: start; min-width: 0; }
+    html:root body.campus-ui .cal-grid button > .cal-marks { grid-row: 3; min-height: 0.4375rem; }
+    html:root body.campus-ui .cal-event, html:root body.campus-ui .cal-event[data-kind="estimate"] { display: flex; align-items: center; gap: 0.25rem; width: auto; height: auto; min-width: 0; padding: 0.125rem 0.3125rem; border-radius: 0.3125rem; background: color-mix(in srgb, var(--d-accent) 16%, transparent); color: var(--d-text); font: 500 0.6875rem/1.35 var(--d-font); text-align: left; }
+    html:root body.campus-ui .cal-event[data-kind="estimate"] { background: none; }
+    html:root body.campus-ui .cal-event > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    html:root body.campus-ui .cal-event > .cp-icon { display: block; width: 0.75rem; height: 0.75rem; color: var(--d-accent); }
+    html:root body.campus-ui .cal-more { display: block; color: var(--d-muted); font-size: 0.6875rem; text-align: left; }
+}
+html:root body.campus-ui .cal-legend { display: flex; flex-wrap: wrap; gap: 0.375rem 1.25rem; margin: 0.75rem 0 0; color: var(--d-muted); font-size: 0.75rem; }
+html:root body.campus-ui .cal-legend > span { display: inline-flex; align-items: center; gap: 0.375rem; }
+html:root body.campus-ui .cal-zone { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.5rem; margin: 0.75rem 0 0; color: var(--d-muted); font-size: 0.75rem; line-height: 1.5; }
+html:root body.campus-ui .cal-zone .cp-icon { width: 1rem; height: 1rem; }
+html:root body.campus-ui :is(#cal-day, #cal-next) h2 { font-size: 1.375rem; }
+html:root body.campus-ui .cal-none { margin: 0.75rem 0 0; font-size: 0.875rem; line-height: 1.55; }
+html:root body.campus-ui .cal-problem { margin: 0.75rem 0 0; font-size: 0.875rem; }
+html:root body.campus-ui .cal-agenda { display: grid; gap: 1.25rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+html:root body.campus-ui .cal-agenda > li + li { padding-top: 1.25rem; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui .cal-agenda h3 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.125rem 0.75rem; margin: 0; color: var(--d-text); font: 600 0.875rem/1.4 var(--d-font); }
+html:root body.campus-ui .cal-agenda h3 small { color: var(--d-muted); font: 400 0.75rem var(--d-font); }
+html:root body.campus-ui .cal-rows { display: grid; gap: 1rem; margin: 0.875rem 0 0; padding: 0; list-style: none; }
+html:root body.campus-ui .cal-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem; }
+html:root body.campus-ui :is(.cal-row-icon, .mat-icon, .session-icon) { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border: 1px solid var(--d-line-strong); border-radius: var(--c-r-s, .625rem); color: var(--d-accent); }
+html:root body.campus-ui .cal-row :is(p, strong) { margin: 0; overflow-wrap: anywhere; }
+html:root body.campus-ui .cal-row strong { display: block; color: var(--d-text); font: 600 0.9375rem/1.4 var(--d-font); }
+html:root body.campus-ui .cal-text { font-size: 0.8125rem; line-height: 1.5; white-space: pre-line; }
+html:root body.campus-ui .cal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem; margin: 0; }
+html:root body.campus-ui .cal-actions .campus-more { min-height: 2.25rem; }
+html:root body.campus-ui .cal-actions > * { max-width: 100%; text-align: left; white-space: normal; }
+
+html:root body.campus-ui .cal-plan { container-type: inline-size; display: grid; gap: 1.25rem; min-width: 0; }
+html:root body.campus-ui .plan-list { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+html:root body.campus-ui .plan-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.5rem; padding: 0.875rem 1.25rem; border-radius: var(--c-r-m, .875rem); }
+html:root body.campus-ui .plan-list li > div { min-width: 0; overflow-wrap: anywhere; }
+html:root body.campus-ui .plan-list p { margin: 0; font-size: 0.8125rem; line-height: 1.5; }
+html:root body.campus-ui .plan-form { display: grid; gap: 1.25rem; }
+html:root body.campus-ui .plan-form :is(.plan-field, legend) { color: var(--d-text); font: 600 0.8125rem var(--d-font); }
+html:root body.campus-ui .plan-field { display: grid; gap: 0.375rem; min-width: 0; }
+html:root body.campus-ui .plan-field :is(input, select) { box-sizing: border-box; width: 100%; max-width: 30rem; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--d-line-strong); border-radius: var(--c-r-s, .625rem); background: var(--d-bg); color: var(--d-text); font: 400 1rem var(--d-font); }
+html:root body.campus-ui .plan-row { display: flex; flex-wrap: wrap; gap: 1rem; }
+html:root body.campus-ui .plan-row .plan-field { flex: 0 1 11rem; }
+html:root body.campus-ui .cal-days { min-width: 0; margin: 0; padding: 0; border: 0; }
+html:root body.campus-ui .cal-days legend { margin-bottom: 0.5rem; padding: 0; }
+html:root body.campus-ui .cal-days > div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+html:root body.campus-ui .cal-days .interest-chip span { min-height: 2.75rem; border-radius: var(--c-r-s, .625rem); }
+html:root body.campus-ui .plan-save { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+html:root body.campus-ui .plan-form p { margin: 0; font-size: 0.8125rem; line-height: 1.5; }
+html:root body.campus-ui #plan-hint[data-error] { color: var(--d-danger, var(--d-text)); font-weight: 600; }
+/* A lo ancho: el mes y el plan a la izquierda; el día elegido y lo que viene, a la derecha. */
+@container (min-width: 62rem) {
+    html:root body.campus-ui .cal-layout { grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem); grid-template-rows: auto 1fr; }
+    html:root body.campus-ui .cal-side { grid-column: 2; grid-row: 1 / span 2; }
+    html:root body.campus-ui .cal-plan { grid-column: 1; }
+}
+@container (min-width: 36rem) { html:root body.campus-ui .cal-month { padding: 1.5rem; } }
+
+/* ── Historial y constancias ── */
+html:root body.campus-ui .rec-table { width: 100%; border-collapse: collapse; color: var(--d-text); font: 400 0.875rem/1.45 var(--d-font); }
+html:root body.campus-ui .rec-table :is(th, td) { padding: 0.875rem 1rem 0.875rem 0; border: 0; border-bottom: 1px solid var(--d-line); background: none; color: var(--d-text); text-align: left; vertical-align: top; }
+html:root body.campus-ui .rec-table :is(th, td):last-child { padding-right: 0; }
+html:root body.campus-ui .rec-table thead th { color: var(--d-muted); font: 600 0.75rem/1.4 var(--d-font); }
+html:root body.campus-ui .rec-table tbody th { font: 600 0.9375rem/1.4 var(--d-font); }
+html:root body.campus-ui .rec-table small { color: var(--d-muted); font: 400 0.75rem/1.5 var(--d-font); }
+html:root body.campus-ui .rec-table :is(th, td > div) > small { display: block; }
+html:root body.campus-ui .rec-table td:has(.rec-hours) { white-space: nowrap; }
+html:root body.campus-ui .rec-table .campus-tag { width: auto; max-width: 100%; white-space: normal; }
+html:root body.campus-ui .rec-progress { display: grid; gap: 0.375rem; min-width: 5rem; }
+html:root body.campus-ui .rec-folio { color: var(--d-accent); font-weight: 600; white-space: nowrap; }
+html:root body.campus-ui .rec-note { max-width: 75ch; margin: 1rem 0 0; font-size: 0.75rem; line-height: 1.6; }
+html:root body.campus-ui .rec-needs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+html:root body.campus-ui :is(.rec-needs, .rec-letters) > li { border-radius: var(--c-r-m, .875rem); }
+html:root body.campus-ui .rec-needs h3 { margin: 0 0 1rem; color: var(--d-text); font: 600 1rem/1.4 var(--d-font); }
+html:root body.campus-ui .rec-letters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+html:root body.campus-ui .rec-letters > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; padding: 1rem 1.25rem; }
+html:root body.campus-ui .rec-letters :is(strong, small) { display: block; }
+html:root body.campus-ui .rec-letters li > span { min-width: 0; overflow-wrap: anywhere; }
+@container (max-width: 46rem) {
+    /* Cada curso, una tarjeta: el nombre del dato a la izquierda y el dato a la derecha. */
+    html:root body.campus-ui .rec-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    html:root body.campus-ui .rec-table :is(table, tbody, tr, th, td) { display: block; }
+    html:root body.campus-ui .rec-table tr { padding: 0.25rem 0 1rem; border-bottom: 1px solid var(--d-line); }
+    html:root body.campus-ui .rec-table tr + tr { padding-top: 1rem; }
+    html:root body.campus-ui .rec-table tr:last-child { border-bottom: 0; padding-bottom: 0; }
+    html:root body.campus-ui .rec-table :is(th, td) { padding: 0.375rem 0; border: 0; }
+    html:root body.campus-ui .rec-table td { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0.75rem; }
+    html:root body.campus-ui .rec-table td::before { content: attr(data-label); color: var(--d-muted); font-size: 0.8125rem; }
+}
+
+/* ── Requisitos para terminar un curso ── */
+html:root body.campus-ui .need-title { margin: 0 0 1rem; color: var(--d-text); font: 600 1rem/1.4 var(--d-font); }
+html:root body.campus-ui .need-list { display: grid; gap: 0.875rem; margin: 0; padding: 0; list-style: none; }
+html:root body.campus-ui .need-list li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem; }
+html:root body.campus-ui .need-list strong { display: block; color: var(--d-text); font: 600 0.875rem/1.5 var(--d-font); }
+html:root body.campus-ui .need-list p { margin: 0; font-size: 0.8125rem; line-height: 1.55; overflow-wrap: anywhere; }
+html:root body.campus-ui .need-list a { color: var(--d-accent); text-decoration: underline; text-underline-offset: 3px; }
+html:root body.campus-ui .need-icon { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; color: var(--d-muted); }
+html:root body.campus-ui .need-list [data-state="done"] .need-icon { background: var(--d-accent); color: var(--d-accent-ink); }
+html:root body.campus-ui .need-list [data-state="done"] .need-icon .cp-icon { width: 0.875rem; height: 0.875rem; stroke-width: 2.4; }
+
+/* ── Materiales ── */
+html:root body.campus-ui .mat-sheet { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem 2rem; }
+html:root body.campus-ui .mat-sheet > div { display: grid; flex: 1 1 18rem; gap: 0.75rem; }
+html:root body.campus-ui .mat-sheet p { margin: 0; max-width: 60ch; }
+html:root body.campus-ui #field-sheet { flex: none; box-sizing: border-box; width: 9.5rem; height: auto; aspect-ratio: 850 / 1100; border: 1px solid var(--d-line-strong); border-radius: 0.375rem; background: #FFFFFF; }
+html:root body.campus-ui .mat-filters { display: grid; gap: 0.875rem; }
+html:root body.campus-ui .mat-search { position: relative; display: block; max-width: 34rem; }
+html:root body.campus-ui .mat-search .cp-icon { position: absolute; top: 50%; left: 0.875rem; color: var(--d-muted); transform: translateY(-50%); pointer-events: none; }
+html:root body.campus-ui .mat-search input { box-sizing: border-box; width: 100%; min-height: 2.75rem; padding: 0 0.875rem 0 2.75rem; border: 1px solid var(--d-line-strong); border-radius: var(--c-r-s, .625rem); background: var(--d-alt); color: var(--d-text); font: 400 1rem var(--d-font); }
+html:root body.campus-ui .mat-search input::placeholder { color: var(--d-muted); opacity: 1; }
+html:root body.campus-ui #mat-results > .campus-count { margin: 0; }
+html:root body.campus-ui .mat-list { container-type: inline-size; display: grid; margin: 0; padding: 0; list-style: none; }
+html:root body.campus-ui :is(.mat-row, .session-list li) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.625rem 0.875rem; padding: 0.875rem 0; border-top: 1px solid var(--d-line); }
+/* El botón, a la derecha si cabe; si no, debajo del texto. */
+html:root body.campus-ui :is(.mat-row, .session-list li) > .btn { grid-column: 2; justify-self: start; }
+@container (max-width: 15rem) { html:root body.campus-ui :is(.mat-row, .session-list li) > .btn { grid-column: 1 / -1; } }
+@container (min-width: 26rem) {
+    html:root body.campus-ui :is(.mat-row, .session-list li) { grid-template-columns: auto minmax(0, 1fr) auto; }
+    html:root body.campus-ui :is(.mat-row, .session-list li) > .btn { grid-column: 3; }
+}
+html:root body.campus-ui .mat-row:first-child { padding-top: 0; border-top: 0; }
+html:root body.campus-ui .mat-row:last-child { padding-bottom: 0; }
+html:root body.campus-ui .mat-row > div { min-width: 0; overflow-wrap: anywhere; }
+html:root body.campus-ui .mat-row:has(.mat-guide) { align-items: flex-start; }
+html:root body.campus-ui .mat-row strong { color: var(--d-text); font: 600 0.9375rem/1.45 var(--d-font); }
+html:root body.campus-ui .mat-row small { display: block; margin-top: 0.125rem; font: 400 0.8125rem/1.5 var(--d-font); }
+html:root body.campus-ui .mat-lesson { color: var(--d-accent); text-decoration: none; }
+html:root body.campus-ui .mat-lesson:hover { text-decoration: underline; text-underline-offset: 3px; }
+html:root body.campus-ui .mat-guide { margin: 0; padding: 0; border: 0; background: none; }
+html:root body.campus-ui .mat-guide summary { padding: 0.25rem 0; cursor: pointer; }
+html:root body.campus-ui .mat-guide ol { display: grid; gap: 0.5rem; max-width: 65ch; margin: 0.5rem 0 0.75rem; padding-left: 1.25rem; color: var(--d-text); font: 400 0.9375rem/1.6 var(--d-font); }
+
+/* ── Sesiones abiertas (perfil) ── */
+html:root body.campus-ui .session-list { container-type: inline-size; display: grid; margin: 0; padding: 0; list-style: none; }
+html:root body.campus-ui .session-list li:first-child { padding-top: 0; border-top: 0; }
+html:root body.campus-ui .session-list li > div { min-width: 0; overflow-wrap: anywhere; }
+html:root body.campus-ui .session-list strong { display: block; color: var(--d-text); font: 600 0.9375rem/1.4 var(--d-font); }
+html:root body.campus-ui .session-list small { font: 400 0.75rem/1.5 var(--d-font); }
+html:root body.campus-ui #sessions-list { display: grid; gap: 0.875rem; }
+html:root body.campus-ui #sessions-list p { margin: 0; }
+html:root body.campus-ui .session-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; }
+html:root body.campus-ui #sessions-title:focus { outline: none; }
+
+/* ── Impresión ── Con un documento abierto (certificado o recibo) sale solo el documento; sin él, sale la sección: los datos, sin
+   menú, botones ni filtros, en negro sobre blanco. campus.css esconde todo lo demás al imprimir y dejaba una hoja en blanco. */
+@media print {
+    @page { margin: 14mm; }
+    /* Una caja @container no se parte entre dos hojas (se encima con la siguiente): solo la conserva el mes, que va entero. */
+    html:root body.campus-ui :is(.uni-wrap, .cal-plan, .mat-list, .session-list) { container-type: normal; }
+    html:root body.campus-ui .certificate-dialog:not([open]) { display: none; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) {
+        --d-bg: #FFFFFF; --d-alt: #FFFFFF; --d-card: #FFFFFF; --d-card-alt: #FFFFFF; --d-text: #26332F; --d-muted: #3F4C47; --d-accent: #005044; --d-accent-ink: #FFFFFF; --d-line: rgb(38 51 47 / .3); --d-line-strong: rgb(38 51 47 / .5);
+        --color-text-primary: #26332F; --color-text-secondary: #26332F; --color-text-muted: #3F4C47; --color-border-soft: rgb(38 51 47 / .3);
+        color: #26332F; background: #FFFFFF;
+    }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) > .campus-shell { display: block !important; min-height: 0; background: none; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) .campus-main { max-width: none; margin: 0; padding: 0; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) :is(.campus-side, .campus-top, .campus-foot, .campus-backdrop, .campus-main :is(button:not([data-cal-day]), .btn, input[type="search"], .campus-chips, .mat-search, .campus-more, .cal-actions, .uni-actions, .plan-form, .cal-plan .campus-sub, .rec-letters-box, .need-check, video, iframe, .mat-sheet, .mat-filters)) { display: none !important; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) .campus-main > * { margin-bottom: 1rem; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) .campus-main :is(.campus-box, .campus-panel, .profile-card) { padding: 0.75rem 0; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) :is(.campus-sub-box, .campus-card, .reco-card, .ws-cert, .aula-box, .campus-stats > div, tr, li) { break-inside: avoid; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) :is(h1, h2, h3) { break-after: avoid; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) .campus-main :is(a, h1, h2, h3, h4):not(.chat-bubble *) { color: #26332F !important; text-decoration: none; }
+    /* La clase: el título, la guía, las notas y el temario, sin el reproductor. */
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) .aula :is(.aula-player, .aula-back, .aula-bar-end, .ws-actions, .ws-tabs, .ws-switch, .ws-resume, .ws-ended, .aula-files-note) { display: none; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) .aula .aula-boxes { grid-template-columns: minmax(0, 1fr); }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) .aula .ws-lessons a[aria-current="step"] { border-width: 2px; background: none; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) .aula .aula-course { margin: 0; padding: 0; border: 0; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) .table-wrap { overflow: visible; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) .cal-side { grid-column: 1; grid-row: auto; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) .cal-layout { display: block; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) .cal-plan:not(:has(.plan-list)) { display: none; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) .cal-month { break-inside: avoid; }
+    /* Todo va sobre blanco: hoy se marca con borde. Lo que lleva color (avance, señales) lo pide abajo. */
+    html:root body.campus-ui .cal-grid [data-today] .cal-number { border: 1.5px solid #005044; background: none; color: #005044; }
+    html:root body.campus-ui .cal-grid button[aria-pressed="true"] { border-color: var(--d-line); box-shadow: none; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) .campus-main * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    /* Un campo vacío sale en blanco, sin su ejemplo; la contraseña y el verificador no son datos. */
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) .campus-main :is(input, select, textarea) { color-scheme: light; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) .campus-main ::placeholder { color: transparent; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) .campus-main :is(.campus-box, .profile-card, form):has(input:is([type="password"], [placeholder^="SFS-"])) { display: none; }
+    html:root body.campus-ui:not(:has(.certificate-dialog[open])) .pay-table :is(th, td) { padding: 0.5rem 0.375rem; font-size: 0.75rem; letter-spacing: 0; overflow-wrap: normal; }
+}

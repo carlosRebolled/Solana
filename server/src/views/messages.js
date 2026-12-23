@@ -5,6 +5,9 @@ const ENGLISH = {
     // Generales
     'Ocurrió un error en el servidor. Inténtalo de nuevo.': 'Something went wrong on our side. Please try again.',
     'No encontrado.': 'Not found.',
+    'Notificación no encontrada.': 'Notification not found.',
+    'Indica si la notificación ya se leyó.': 'Say whether the notification was read.',
+    'Falta saber hasta qué notificación marcar.': 'We could not tell which notifications to mark. Reload the page and try again.',
     'Método no permitido.': 'Method not allowed.',
     'Ruta de la API no encontrada.': 'Not found.',
     'Origen no permitido.': 'Origin not allowed.',
@@ -16,6 +19,8 @@ const ENGLISH = {
     'Demasiados intentos. Espera 15 minutos e inténtalo de nuevo.': 'Too many attempts. Wait 15 minutes and try again.',
     // Cuenta
     'Inicia sesión para continuar.': 'Sign in to continue.',
+    'Esa sesión ya no está abierta.': 'That session is no longer open.',
+    'Para salir de este navegador usa «Cerrar sesión».': 'To sign out of this browser, use “Sign out”.',
     'No tienes permiso para esta acción.': 'You don’t have permission to do this.',
     'En este navegador entró otra cuenta. Vuelve a cargar la página.': 'Another account signed in on this browser. Reload the page.',
     'El correo no tiene un formato válido.': 'The email address is not valid.',
@@ -50,6 +55,13 @@ const ENGLISH = {
     'Podrás opinar cuando el curso abra y termines sus clases.': 'You can leave a review once the course opens and you finish its lessons.',
     'Termina todas las clases del curso para dejar tu opinión.': 'Finish every lesson in the course to leave your review.',
     'No encontramos un certificado con ese folio. Revisa que esté bien escrito.': 'We couldn’t find a certificate with that number. Check that it’s spelled correctly.',
+    // Chat con el equipo
+    'Escribe tu mensaje.': 'Write your message.',
+    'El mensaje puede tener hasta 2000 letras. Divídelo en dos.': 'Messages can have up to 2,000 characters. Split it in two.',
+    'Vuelve a cargar la página e inténtalo de nuevo.': 'Reload the page and try again.',
+    'No reconocemos de qué curso, clase o pedido preguntas. Quítalo e inténtalo de nuevo.': 'We don’t recognize the course, lesson or order you’re asking about. Remove it and try again.',
+    'No encontramos en tu campus lo que elegiste para preguntar. Quítalo e inténtalo de nuevo.': 'We couldn’t find in your campus what you chose to ask about. Remove it and try again.',
+    'Tu cuenta es del equipo: responde desde el panel.': 'Yours is a team account: reply from the admin panel.',
     // «Escríbenos» y «Avísame»
     'Curso no encontrado.': 'Course not found.',
     'Este curso ya se puede comprar.': 'This course is already available to buy.',

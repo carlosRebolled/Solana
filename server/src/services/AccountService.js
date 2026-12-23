@@ -1,4 +1,9 @@
 // Cuenta propia: registro, acceso, contraseñas y estado del campus.
+import { notice } from './NotificationService.js';
+import * as say from '../views/notifications.js';
+import { Notification } from '../models/Notification.js';
+import { Chat } from '../models/Chat.js';
+import { isStaff } from '../policies/StaffPolicy.js';
 import { badRequest, conflict, forbidden, networkOf, tooMany, unauthorized, HttpError } from '../lib/http.js';
 import { hashPassword, verifyPassword, newId, sha256 } from '../lib/crypto.js';
 import { takeAttempt, undoAttempt, clearAttempts, ensureAttemptsLeft } from '../lib/auth.js';
@@ -61,10 +66,10 @@ export async function register(env, network, data) {
     const id = newId();
     const password_hash = await hashPassword(data.password);
     try {
-        await User.create(env.DB, {
+        await env.DB.batch([User.createStatement(env.DB, {
             id, email: data.email, password_hash, first_name: data.firstName, last_name: data.lastName, country: data.country,
             language: data.language, phone: data.phone, profession: data.profession, education_level: data.education, consent: data.consent
-        });
+        }), ...notice(env, { key: `welcome:${id}`, user: id, ...say.welcome() })]);
     } catch (error) {
         // Dos registros a la vez con el mismo correo: el segundo choca con el índice único.
         if (await User.emailTaken(env.DB, data.email)) throw await taken();
@@ -92,8 +97,9 @@ export async function login(env, network, { email, password }) {
 
 // Cuenta, cursos con acceso, compras, créditos y estado del campus.
 export async function profile(env, user) {
-    const [enrollments, purchases, state, archived, rewards, own] = await Promise.all([
-        Enrollment.forUser(env.DB, user.id), purchasesFor(env, user.id), UserState.forUser(env.DB, user.id), archivedCoursesFor(env, user.id), summaryFor(env, user), ownCourses(env, user)
+    const [enrollments, purchases, state, archived, rewards, own, unread, chatUnread] = await Promise.all([
+        Enrollment.forUser(env.DB, user.id), purchasesFor(env, user.id), UserState.forUser(env.DB, user.id), archivedCoursesFor(env, user.id), summaryFor(env, user), ownCourses(env, user),
+        Notification.unread(env.DB, user.id), isStaff(user) ? 0 : Chat.unreadForUser(env.DB, user.id)
     ]);
     return {
         user: publicUser(user),
@@ -102,7 +108,10 @@ export async function profile(env, user) {
         state,
         archivedCourses: archived,
         ...own,
-        rewards
+        rewards,
+        notifications: { unread },
+        // Las cuentas del equipo no tienen conversación propia: responden desde el panel.
+        chat: { unread: chatUnread, ...(isStaff(user) ? { staff: true } : {}) }
     };
 }
 
@@ -115,8 +124,10 @@ const PROGRESS = 'solara-demo-progress';
 export async function storeState(env, user, key, value, base, lessons = null) {
     if (key === PROGRESS && lessons) await checkLessonOrder(env, base, value, lessons);
     const saved = await writeState(env, user.id, key, value, base);
-    if (key === PROGRESS) await issueCertificates(env, user);
-    return { value: saved, earned: await awardForState(env, user, key, saved) };
+    const issued = key === PROGRESS ? await issueCertificates(env, user) : [];
+    // Terminó un curso: el número de avisos sin leer cambia sin esperar a volver a pedir la cuenta.
+    const news = issued.length ? { unread: await Notification.unread(env.DB, user.id) } : null;
+    return { value: saved, earned: await awardForState(env, user, key, saved), ...(news ? { notifications: news } : {}) };
 }
 export const saveState = async (env, user, key, value, base) => (await storeState(env, user, key, value, base)).earned;
 
@@ -168,7 +179,8 @@ async function openProgress(env, current, next) {
 const newPasswordStatements = async (env, userId, password) => [
     User.setPasswordStatement(env.DB, userId, await hashPassword(password)),
     Session.deleteForUserStatement(env.DB, userId),
-    PasswordReset.voidForUserStatement(env.DB, userId)
+    PasswordReset.voidForUserStatement(env.DB, userId),
+    ...notice(env, { key: `password:${userId}:${newId()}`, user: userId, ...say.password() })
 ];
 
 // El controlador abre una sesión nueva en este dispositivo.

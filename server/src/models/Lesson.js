@@ -111,6 +111,16 @@ export const Lesson = {
 
     setVideoStatement: (db, id, key, duration) => db.prepare('UPDATE lessons SET video_key = ?, duration_s = COALESCE(?, duration_s) WHERE id = ?').bind(key, duration, id),
 
+    // Clases con video sin avisar, una fila por curso.
+    async notAnnounced(db) {
+        const { results } = await db.prepare(`SELECT c.*, x.total, x.first, x.lesson_ids, l.id AS first_id FROM (
+                SELECT course_id, COUNT(*) AS total, MIN(position) AS first, json_group_array(id) AS lesson_ids FROM lessons WHERE video_key IS NOT NULL AND announced_at IS NULL GROUP BY course_id
+            ) x JOIN courses c ON c.id = x.course_id JOIN lessons l ON l.course_id = x.course_id AND l.position = x.first`).all();
+        return results;
+    },
+    announceStatement: (db, ids, at) => db.prepare('UPDATE lessons SET announced_at = ? WHERE id IN (SELECT value FROM json_each(?))').bind(at, ids),
+    announceAllStatement: (db, courseId, at) => db.prepare('UPDATE lessons SET announced_at = ? WHERE course_id = ? AND video_key IS NOT NULL AND announced_at IS NULL').bind(at, courseId),
+
     clearVideo: (db, id) => db.prepare('UPDATE lessons SET video_key = NULL WHERE id = ?').bind(id).run(),
 
     // Deja las clases del curso en el orden dado (1, 2, 3…) y borra `removeId`, si viene, todo en un solo lote. El avance

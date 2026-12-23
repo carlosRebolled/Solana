@@ -14,6 +14,8 @@ import { Identity, OAuthState } from '../models/Identity.js';
 import { linkReferrer } from './RewardService.js';
 import { takeOverStatements } from './UserService.js';
 import { splitName } from '../requests/people.js';
+import { notice } from './NotificationService.js';
+import * as say from '../views/notifications.js';
 
 export const STATE_MINUTES = 10;
 
@@ -85,7 +87,8 @@ async function accountFor(env, provider, claims, { appleUser, ref, language }) {
     // Sin contraseña: si un día la quiere, la elige con «¿Olvidaste tu contraseña?».
     await env.DB.batch([
         User.createStatement(env.DB, { id, email: claims.email, password_hash: `disabled$${randomToken(16)}`, first_name: first, last_name: last, language, email_verified: claims.emailVerified }),
-        Identity.createStatement(env.DB, { provider, subject: claims.subject, userId: id, email: claims.email })
+        Identity.createStatement(env.DB, { provider, subject: claims.subject, userId: id, email: claims.email }),
+        ...notice(env, { key: `welcome:${id}`, user: id, ...say.welcome() })
     ]);
     if (ref) await linkReferrer(env, id, ref);
     const user = await User.find(env.DB, id);

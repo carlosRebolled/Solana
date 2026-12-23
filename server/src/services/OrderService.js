@@ -1,4 +1,6 @@
 // Pedidos: precios, cupones, entrega de acceso y reembolsos. Todo el dinero va en centavos.
+import { notice, withOpening } from './NotificationService.js';
+import * as say from '../views/notifications.js';
 import { badRequest, conflict, notFound, HttpError } from '../lib/http.js';
 import { paypalEnabled, refundPaypalCapture } from '../lib/paypal.js';
 import { Coupon, normalizeCode } from '../models/Coupon.js';
@@ -80,8 +82,8 @@ export async function fulfillOrder(env, orderId, { captureId = null, confirmedPa
     if (order.status === 'paid') return order;
     const payable = order.status === 'pending' || (confirmedPayment && ['cancelled', 'failed'].includes(order.status));
     if (!payable) throw conflict('Este pedido ya no se puede pagar.');
-    const [items, owned, credits] = await Promise.all([
-        Order.items(env.DB, orderId), Enrollment.courseIds(env.DB, order.user_id), paidOrderStatements(env, order)
+    const [items, owned, credits, courses] = await Promise.all([
+        Order.items(env.DB, orderId), Enrollment.courseIds(env.DB, order.user_id), paidOrderStatements(env, order), Course.forOrder(env.DB, orderId)
     ]);
     const now = new Date().toISOString();
     const claim = Order.markPaidStatement(env.DB, orderId, order.status, now, captureId);
@@ -92,7 +94,9 @@ export async function fulfillOrder(env, orderId, { captureId = null, confirmedPa
     const results = await env.DB.batch([
         ...steps,
         ...items.map((item) => Enrollment.purchaseStatement(env.DB, order.user_id, item.course_id, orderId)),
-        ...credits
+        ...credits,
+        // Un solo aviso por pedido, solo si quedó pagado. Va al final: no mueve los resultados que se leen abajo.
+        ...notice(env, { key: `purchase:${orderId}`, user: order.user_id, at: now, ...say.purchase(courses.map(withOpening), { free: order.provider === 'free' }) }, ['order', orderId, 'paid'])
     ]);
     if (!results[steps.indexOf(claim)].meta.changes) {
         const current = await Order.find(env.DB, orderId);
@@ -120,10 +124,15 @@ export async function refundOrder(env, orderId, { revoke = true } = {}) {
     const order = await Order.find(env.DB, orderId);
     // Un pedido que ya estaba reembolsado se deja como está: se respeta lo que se decidió entonces sobre el acceso.
     if (order?.status !== 'paid') return;
+    const [courses, losing] = await Promise.all([Course.forOrder(env.DB, orderId), revoke ? Enrollment.lostWithRefund(env.DB, orderId) : new Set()]);
     await env.DB.batch([
         Order.markRefundedStatement(env.DB, orderId),
         ...(revoke ? [Enrollment.revokeOrderStatement(env.DB, orderId), Enrollment.keepFromOtherOrdersStatement(env.DB, orderId)] : []),
-        ...(await refundStatements(env, order))
+        ...(await refundStatements(env, order)),
+        ...notice(env, {
+            key: `refund:${orderId}`, user: order.user_id,
+            ...say.refund({ lost: courses.filter((course) => losing.has(course.id)), kept: courses.filter((course) => !losing.has(course.id)) })
+        }, ['order', orderId, 'refunded'])
     ]);
 }
 

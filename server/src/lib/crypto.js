@@ -21,6 +21,13 @@ export function fromBase64url(text) {
 export const randomBytes = (length) => crypto.getRandomValues(new Uint8Array(length));
 export const randomToken = (length = 32) => base64url(randomBytes(length));
 export const newId = () => crypto.randomUUID();
+// Identificador que empieza por la fecha: ordenar por él es ordenar por llegada. Dentro de una petición el reloj de Workers
+// no avanza, así que cada uno suma al menos un milisegundo al anterior: los de un mismo lote también quedan en orden.
+let lastTime = 0;
+export function timedId() {
+    lastTime = Math.max(Date.now(), lastTime + 1);
+    return `${lastTime.toString(36)}-${randomToken(9)}`;
+}
 
 export async function sha256(text) {
     return base64url(await crypto.subtle.digest('SHA-256', encoder.encode(text)));

@@ -1,0 +1,35 @@
+// Lo que comparten las secciones de calendario, historial, materiales y sesiones del campus: fechas y cantidades escritas en
+// el idioma de la página, y el nombre que va en los documentos.
+import { tr, t } from './ui.js';
+import { account, backend, demoAccount } from './data.js';
+import { displayName } from './profile.js';
+import { purchases } from './entitlements.js';
+
+const locale = () => tr('es-CR', 'en-US');
+export const atNoon = (key) => new Date(`${key}T12:00`);
+// `value`: un día («2026-12-23») o un momento completo.
+export const day = (value, options = { dateStyle: 'long' }) => new Intl.DateTimeFormat(locale(), options).format(value instanceof Date ? value : /^\d{4}-\d\d-\d\d$/.test(value) ? atNoon(value) : new Date(value));
+export const capital = (text) => text[0].toUpperCase() + text.slice(1);
+export const count = (n, es, esMany, en, enMany) => `${n} ${n === 1 ? tr(es, en) : tr(esMany, enMany)}`;
+export const addDays = (key, days) => { const date = atNoon(key); date.setDate(date.getDate() + days); return date; };
+
+// Duración de los videos: «24 s», «45 min», «3 h 20 min».
+export function hours(seconds) {
+    if (seconds < 60) return `${Math.round(seconds)} s`;
+    const minutes = Math.round(seconds / 60);
+    return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
+}
+
+// El mismo nombre que llevan los certificados.
+export const holder = () => (backend ? account.user?.name ?? '' : displayName(t(demoAccount.name)));
+export const emptyBox = (text, href, label) => `<div class="campus-empty is-row"><p>${text}</p><a class="btn btn-primary btn-small" href="${href}">${label}</a></div>`;
+
+// Desde cuándo y cómo tiene la persona un curso: { at (Date o null), source }. null si no lo tiene.
+export function accessOf(id) {
+    if (backend) {
+        const entry = account.enrollments.find((row) => row.course === id);
+        return entry ? { at: entry.grantedAt ? new Date(entry.grantedAt) : null, source: entry.source } : null;
+    }
+    const paid = purchases().find((row) => row.course === id);
+    return { at: paid?.date ? atNoon(paid.date) : null, source: paid ? 'purchase' : 'free' };
+}

@@ -10,9 +10,11 @@ import { settingRequests } from '../../src/requests/site.js';
 import { schoolRequest } from '../../src/requests/catalog.js';
 import { agreementRequest, couponRequest } from '../../src/requests/sales.js';
 import { postRequest } from '../../src/requests/blog.js';
-import { csvCell, dashboard, toCsv } from '../../src/services/AdminService.js';
+import { dashboard } from '../../src/services/AdminService.js';
+import { csvCell, toCsv } from '../../../site/js/csv.js';
 import { mediaLibrary, restoreSiteMedia, siteMediaMissing } from '../../src/services/SiteMediaService.js';
 import { completeVideo, deleteMedia, storeImage, storeLogo, uploadVideoPart } from '../../src/services/MediaService.js';
+import * as catalog from '../../src/services/CourseService.js';
 import { AuditLog } from '../../src/models/AuditLog.js';
 import { CourseLead } from '../../src/models/CourseLead.js';
 import { Media } from '../../src/models/Media.js';
@@ -23,6 +25,7 @@ import * as AgreementController from '../../src/controllers/admin/AgreementContr
 import * as LeadController from '../../src/controllers/admin/LeadController.js';
 import * as PostController from '../../src/controllers/admin/PostController.js';
 import * as SalesController from '../../src/controllers/admin/SalesController.js';
+import * as SchoolController from '../../src/controllers/admin/SchoolController.js';
 import * as SiteController from '../../src/controllers/admin/SiteController.js';
 import * as UserController from '../../src/controllers/admin/UserController.js';
 
@@ -162,6 +165,11 @@ test('CSV: siempre trae los encabezados y no deja pasar fórmulas', async () => 
     assert.match(await csv('orders'), /^\uFEFF?id,status,provider,email,buyer_name,/);
     for (const formula of ['=1+1', ' =1+1', '＝1+1', '＋1', '－1', '＠x', '\n=1', '\t=1']) assert.ok(csvCell(formula).replace(/^"/, '').startsWith("'"), JSON.stringify(formula));
     assert.equal(csvCell('Ana = Mora'), 'Ana = Mora');
+    // En un Excel en español, que separa por «;», después de un «;», una tabulación o un salto de línea empieza otra celda.
+    assert.equal(csvCell('hola;=1+2;fin\n=3+4'), `"hola;'=1+2;fin\n'=3+4"`);
+    assert.equal(csvCell('x; "@y'), `"x; ""'@y"`);
+    assert.equal(csvCell('a\t+1'), `"a\t'+1"`);
+    assert.equal(csvCell('Lunes; martes'), '"Lunes; martes"');
     assert.equal(toCsv([{ a: 1 }]), toCsv([{ a: 1 }], ['a']));
 });
 
@@ -381,4 +389,100 @@ test('video: si R2 ya no tiene la subida, el mensaje lo dice; otro fallo no se d
     await assert.rejects(completeVideo(env, jefa, { key: part.key, lessonId: 'l1', uploadId: 'x', parts: [] }), status(409));
     failing('Internal error (10001)');
     await assert.rejects(uploadVideoPart(env, part), /10001/);
+});
+
+// ---------- Dos personas a la vez ----------
+
+const isStale = (error) => { assert.deepEqual([error.status, error.code], [409, 'stale'], error.message); return true; };
+
+test('cupón: si alguien lo desactivó mientras se editaba, guardar no lo vuelve a activar', async () => {
+    const env = await panel();
+    const body = { kind: 'amount', value: '7.50', label_es: 'Verano', expires_at: '2027-06-30T23:59:59-06:00' };
+    await call(env, SalesController.saveCoupon, { method: 'POST', body: { ...body, code: 'VERANO' } });
+    const list = async () => (await call(env, SalesController.coupons)).coupons[0];
+    const save = (changes, before) => call(env, SalesController.saveCoupon, { method: 'PUT', params: { code: 'VERANO' }, body: { ...body, ...changes, before } });
+    const opened = await list();
+    // Mientras tanto se usó: eso no es un cambio de lo que se edita.
+    await env.DB.prepare('UPDATE coupons SET used = 3').run();
+    await save({ label_es: 'Verano 2027' }, opened);
+
+    const again = await list();
+    await save({ label_es: 'Verano 2027', active: false }, again);
+    await assert.rejects(save({ label_es: 'Otro texto' }, again), isStale);
+    assert.deepEqual([(await list()).active, (await list()).label_es], [0, 'Verano 2027']);
+    // Se cortó la conexión justo después de guardar y se intenta otra vez: no es un choque.
+    await save({ label_es: 'Verano 2027', active: false }, again);
+    await save({ label_es: 'Sin «before»' });
+    assert.equal((await list()).label_es, 'Sin «before»', 'quien no lo manda guarda como antes');
+    await assert.rejects(call(env, SalesController.saveCoupon, { method: 'PUT', params: { code: 'NADA' }, body: { ...body, before: opened } }), status(404));
+});
+
+test('convenio, escuela, ruta y ajustes: tampoco se guarda encima del cambio de otra persona', async () => {
+    const env = await panel();
+    const agreement = { institution: 'Colegio Uno', seats: 3, courses: ['campo'] };
+    const { id } = await call(env, AgreementController.save, { method: 'POST', body: agreement });
+    const opened = (await call(env, AgreementController.index)).agreements[0];
+    const saveAgreement = (changes) => call(env, AgreementController.save, { method: 'PUT', params: { id }, body: { ...agreement, ...changes, before: opened } });
+    await env.DB.prepare('UPDATE agreements SET active = 0').run();
+    await assert.rejects(saveAgreement({ contact: 'Laura' }), isStale);
+    assert.equal((await one(env, 'SELECT active FROM agreements')).active, 0);
+    await env.DB.prepare('UPDATE agreements SET active = 1').run();
+    await saveAgreement({ contact: 'Laura' });
+    assert.equal((await one(env, 'SELECT contact FROM agreements')).contact, 'Laura');
+
+    const path = { id: 'inicio', title_es: 'Ruta de inicio', school_id: 'campo', course_ids: ['campo'], requires: [] };
+    await call(env, SchoolController.savePath, { method: 'POST', body: path });
+    const { schools: [school], paths: [route] } = await call(env, SchoolController.index);
+    const saveSchool = (changes) => call(env, SchoolController.save, { method: 'PUT', params: { id: 'campo' }, body: { ...school, ...changes, before: school } });
+    const savePath = (changes) => call(env, SchoolController.savePath, { method: 'PUT', params: { id: 'inicio' }, body: { ...path, ...changes, before: route } });
+    await saveSchool({ title_es: 'Escuela de campo' });
+    await assert.rejects(saveSchool({ title_es: 'Otra escuela' }), isStale);
+    await savePath({ course_ids: ['campo', 'pronto'] });
+    await assert.rejects(savePath({ title_es: 'Otra ruta' }), isStale);
+    assert.deepEqual([(await one(env, 'SELECT title_es FROM schools')).title_es, (await one(env, 'SELECT course_ids FROM paths')).course_ids], ['Escuela de campo', '["campo","pronto"]']);
+
+    const { settings } = await call(env, SiteController.settings);
+    const saveSetting = (key, value, before) => call(env, SiteController.putSetting, { method: 'PUT', params: { key }, body: { value, before } });
+    const saved = await saveSetting('contactInfo', { ...settings.contactInfo, phone: '+506 2222 2222' }, settings.contactInfo);
+    await assert.rejects(saveSetting('contactInfo', { ...settings.contactInfo, whatsapp: '+506 8888 8888' }, settings.contactInfo), isStale);
+    await saveSetting('contactInfo', { ...saved.value, whatsapp: '+506 8888 8888' }, saved.value);
+    const { contactInfo } = (await call(env, SiteController.settings)).settings;
+    assert.deepEqual([contactInfo.phone, contactInfo.whatsapp].map((value) => value.replace(/\D/g, '')), ['50622222222', '50688888888']);
+});
+
+test('un identificador o un código que ya existe dice en qué campo está', async () => {
+    const env = await panel();
+    const at = (field) => (error) => { assert.deepEqual([error.status, error.details], [409, { field }], error.message); return true; };
+    const school = { title_es: 'Escuela', topic: 'nuevo' };
+    await assert.rejects(catalog.createCourse(env, 'campo', {}), at('id'));
+    await assert.rejects(call(env, SchoolController.save, { method: 'POST', body: { ...school, id: 'campo' } }), at('id'));
+    await assert.rejects(call(env, SchoolController.save, { method: 'POST', body: { ...school, id: 'nueva', topic: 'campo' } }), at('topic'));
+    const post = { id: 'aves', title_es: 'Aves', body_es: 'Un texto con más de veinte caracteres.' };
+    await call(env, PostController.store, { method: 'POST', body: post });
+    await assert.rejects(call(env, PostController.store, { method: 'POST', body: post }), at('id'));
+    const coupon = { kind: 'percent', value: 10, code: 'VERANO' };
+    await call(env, SalesController.saveCoupon, { method: 'POST', body: coupon });
+    await assert.rejects(call(env, SalesController.saveCoupon, { method: 'POST', body: coupon }), at('code'));
+    await assert.rejects(call(env, UserController.update, { method: 'PUT', params: { id: 'ana' }, body: { email: 'otra@example.test' } }), at('email'));
+});
+
+test('video: un archivo que no es MP4 no reemplaza al video de la clase', async () => {
+    const env = await panel();
+    const mp4 = (first = 'ftyp', brand = 'isom') => new Uint8Array([0, 0, 0, 24, ...new TextEncoder().encode(`${first}${brand}`), ...new Array(40).fill(7)]);
+    const upload = async (name, bytes) => {
+        const key = `videos/campo/l1-${name}.mp4`;
+        env.FILES.resumeMultipartUpload = () => ({ complete: async () => { await env.FILES.put(key, bytes); return { size: bytes.length }; } });
+        await completeVideo(env, jefa, { key, lessonId: 'l1', parts: [], uploadId: 'u', duration: 12, filename: 'clase.mp4' });
+    };
+    const now = async () => [(await one(env, "SELECT video_key FROM lessons WHERE id = 'l1'")).video_key, [...env.FILES.objects.keys()].join(' ')];
+    await upload('bueno', mp4());
+    for (const [name, bytes] of [['texto', new TextEncoder().encode('no soy un video, solo un texto')], ['vacio', new Uint8Array(1)], ['foto', new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1])],
+        ['foto-iphone', mp4('ftyp', 'heic')], ['foto-avif', mp4('ftyp', 'avif')], ['audio', mp4('ftyp', 'M4A ')]]) {
+        await assert.rejects(upload(name, bytes), (error) => error.status === 400 && /no es un video MP4/.test(error.message), name);
+        assert.deepEqual(await now(), ['videos/campo/l1-bueno.mp4', 'videos/campo/l1-bueno.mp4'], `${name}: sigue el bueno y no queda nada suelto`);
+    }
+    for (const [name, ...kind] of [['viejo', 'moov'], ['celular', 'ftyp', 'M4V '], ['camara', 'ftyp', 'mp42']]) {
+        await upload(name, mp4(...kind));
+        assert.deepEqual(await now(), [`videos/campo/l1-${name}.mp4`, `videos/campo/l1-${name}.mp4`], 'uno de verdad sí lo reemplaza');
+    }
 });

@@ -111,7 +111,7 @@ function setupPreview() {
         const video = document.createElement('video');
         video.controls = true;
         video.playsInline = true;
-        video.poster = posterUrl(course.image);
+        video.poster = posterUrl(course.image, preview.clientWidth || innerWidth);
         video.setAttribute('aria-label', tr('Vista previa de la primera clase', 'Preview of the first lesson'));
         video.addEventListener('canplay', () => { preview.dataset.state = 'ready'; video.play().catch(() => {}); }, { once: true });
         video.addEventListener('error', () => {

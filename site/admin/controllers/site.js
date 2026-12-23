@@ -1,71 +1,10 @@
-// Controladores de mensajes, ajustes del sitio y registro de cambios.
-import { refresh } from '../core/events.js';
-import { toast, busy, confirmAction, submitForm, redraw, formData } from '../core/ui.js';
+// Controladores de ajustes del sitio y registro de cambios.
+import { toast, submitForm, startList, bindFilters, bindSections, bringNew } from '../core/ui.js';
+import { readFilters } from '../core/filters.js';
 import { environment } from '../../js/environment.js';
-import { Feedback, Settings, Audit, exportUrl } from '../models/site.js';
+import { Settings, Audit } from '../models/site.js';
 import { Schools } from '../models/catalog.js';
-import { can } from '../core/state.js';
-import { composeMail } from './mails.js';
-import { feedbackPage, settingsPage, auditPage } from '../views/site.js';
-
-// `updateBadge` actualiza el contador de mensajes nuevos del menú.
-export async function feedback({ el, query, updateBadge }) {
-    const status = query.get('estado') ?? 'new';
-    const filter = status === 'todos' ? {} : status === 'datos' ? { topic: 'datos personales' } : { status };
-    const data = await Feedback.list({ ...filter, page: Number(query.get('page')) || 1 });
-    await updateBadge();
-    const options = { data, status, exportUrl: await exportUrl('feedback'), canMail: can('mail') };
-    el.innerHTML = feedbackPage(options);
-
-    // Un mensaje que ya no va en esta lista (se borró o cambió de estado) sale de ella sin tocar los demás:
-    // en ellos puede haber una nota a medio escribir.
-    function leave(card) {
-        const next = card.nextElementSibling ?? card.previousElementSibling;
-        const focused = card.contains(document.activeElement);
-        card.remove();
-        updateBadge();
-        if (!next) return refresh();
-        if (focused) next.querySelector('select').focus();
-    }
-
-    const list = el.querySelector('#feedback-list');
-    list.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const card = event.target.closest('[data-id]');
-        const item = data.feedback.find(({ id }) => String(id) === card.dataset.id);
-        const saved = await submitForm(event.target, async (values) => { await Feedback.update(item.id, values); Object.assign(item, values); });
-        if (!saved) return;
-        toast('Mensaje actualizado.');
-        if (status !== 'todos' && status !== item.status) return leave(card);
-        redraw(el, feedbackPage(options), [`[data-id="${CSS.escape(card.dataset.id)}"]`]);
-        updateBadge();
-    });
-    // Responder: con la casilla marcada el mensaje queda resuelto.
-    function reply(button) {
-        const card = button.closest('[data-id]');
-        const item = data.feedback.find(({ id }) => String(id) === card.dataset.id);
-        const subject = item.language === 'en' ? 'Re: your message to Solara Field School' : 'Re: tu mensaje a Solara Field School';
-        composeMail(button, { title: 'Responder', to: item.email, name: item.name, subject, fixed: true, quote: item.message, done: 'Marcar el mensaje como resuelto', feedback: item.id }, (done) => {
-            item.replied_at = new Date().toISOString();
-            if (done) item.status = 'resolved';
-            if (done && ['new', 'read'].includes(status)) return leave(card);
-            redraw(el, feedbackPage(options), [`[data-id="${CSS.escape(card.dataset.id)}"]`]);
-            updateBadge();
-        });
-    }
-    list.addEventListener('click', async (event) => {
-        const answer = event.target.closest('[data-reply]');
-        if (answer) return reply(answer);
-        const button = event.target.closest('[data-delete]');
-        if (!button) return;
-        const card = button.closest('[data-id]');
-        if (!(await confirmAction('Se borrará el mensaje. Esto no se puede deshacer.', { label: 'Borrar mensaje' }))) return;
-        if (await busy(button, async () => { await Feedback.remove(card.dataset.id); return true; })) {
-            toast('Mensaje borrado.');
-            leave(card);
-        }
-    });
-}
+import { settingsPage, auditPage, auditQuery, AUDIT_FILTERS } from '../views/site.js';
 
 // Un campo de número vacío se guardaría como 0 sin que nadie lo note: se pide escribirlo.
 function numberOf(values, name) {
@@ -85,23 +24,34 @@ const SETTING_SHAPES = {
     })
 };
 
-export async function settings({ el }) {
+export async function settings({ el, query }) {
     const [current, { paths }] = await Promise.all([Settings.get(), Schools.all()]);
-    el.innerHTML = settingsPage({ ...current, paths, demo: !environment.backend });
+    const page = () => settingsPage({ ...current, paths, demo: !environment.backend });
+    // Otra persona guardó esta parte mientras tanto: su versión entra en los campos que no se tocaron y se dice cuáles son.
+    async function takeNew(form, key) {
+        current.settings[key] = (await Settings.get()).settings[key];
+        const fresh = document.createElement('div');
+        fresh.innerHTML = page();
+        const names = bringNew(form, fresh.querySelector(`form[data-key="${key}"]`)).map(({ name, other }) => `«${name}»${other === null ? '' : ` (${other ? `puso «${other}»` : 'lo dejó vacío'})`}`);
+        throw new Error(`Otra persona cambió ${names.length ? new Intl.ListFormat('es').format(names) : 'esta parte'} mientras editabas. Aquí ya está lo nuevo; en los campos que tú escribiste sigue lo tuyo. Revísalo y guarda otra vez.`);
+    }
+    el.innerHTML = page();
+    bindSections(el, query.get('seccion') ?? '');
     el.addEventListener('submit', async (event) => {
         event.preventDefault();
         const { key } = event.target.dataset;
-        if (await submitForm(event.target, (values) => Settings.save(key, SETTING_SHAPES[key](values)))) toast('Ajuste guardado.');
+        const { settings: shown } = current;
+        const save = async (values) => {
+            const { value } = await Settings.save(key, SETTING_SHAPES[key](values), shown[key]).catch((error) => { if (error.code !== 'stale') throw error; return takeNew(event.target, key); });
+            shown[key] = value;
+        };
+        if (await submitForm(event.target, save)) toast('Ajuste guardado.');
     });
 }
 
 export async function audit({ el, query }) {
-    const page = Number(query.get('page')) || 1;
-    const [q, area] = [query.get('q') ?? '', query.get('area') ?? ''];
-    el.innerHTML = auditPage({ data: await Audit.page({ page, q, area }), page, q, area });
-    el.querySelector('#audit-search').addEventListener('submit', (event) => {
-        event.preventDefault();
-        const values = formData(event.target);
-        location.hash = `#/registro?q=${encodeURIComponent(values.q)}&area=${encodeURIComponent(values.area)}`;
-    });
+    startList(el, 'Registro de cambios');
+    const filters = readFilters(query, AUDIT_FILTERS);
+    el.innerHTML = auditPage({ data: await Audit.page({ ...auditQuery(filters), page: Number(query.get('page')) || 1 }), filters });
+    bindFilters(el, 'registro');
 }

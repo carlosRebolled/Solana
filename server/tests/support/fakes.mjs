@@ -51,7 +51,13 @@ export function createBucket() {
     return {
         objects,
         async put(key, value) { objects.set(key, value); },
-        async get(key) { return objects.has(key) ? { ...details(objects.get(key)), body: objects.get(key) } : null; },
+        // Con `range` se lee solo esa parte, como en R2.
+        async get(key, { range } = {}) {
+            if (!objects.has(key)) return null;
+            const value = objects.get(key);
+            const bytes = typeof value === 'string' ? new TextEncoder().encode(value) : new Uint8Array(value ?? 0);
+            return { ...details(value), body: value, arrayBuffer: async () => (range ? bytes.slice(range.offset ?? 0, (range.offset ?? 0) + range.length) : bytes).buffer };
+        },
         async head(key) { return objects.has(key) ? details(objects.get(key)) : null; },
         async delete(keys) { for (const key of [].concat(keys)) objects.delete(key); }
     };

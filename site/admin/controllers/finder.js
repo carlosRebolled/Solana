@@ -2,6 +2,7 @@
 import { can } from '../core/state.js';
 import { dialog, matchesText } from '../core/ui.js';
 import { Courses } from '../models/catalog.js';
+import { Posts } from '../models/blog.js';
 import { CREATE } from '../core/actions.js';
 import { finderBox, finderResults } from '../views/finder.js';
 
@@ -10,7 +11,7 @@ export function openFinder(sections) {
     if (document.getElementById('adm-dialog').open) return;
     const places = [
         ...sections.map(({ id, label }) => ({ icon: id, label, kind: 'Sección', href: `#/${id}` })),
-        ...CREATE.filter((item) => can(item.permission)).map((item) => ({ icon: 'nuevo', label: item.label, kind: 'Crear', href: item.href }))
+        ...CREATE.filter((item) => can(item.permission)).map((item) => ({ icon: item.icon ?? 'nuevo', label: item.label, kind: item.icon ? 'Acción' : 'Crear', href: item.href }))
     ];
     const box = dialog(finderBox(), { guard: false });
     const input = box.querySelector('input');
@@ -36,9 +37,10 @@ export function openFinder(sections) {
     // La ventana se cierra también cuando el resultado es la sección que ya está abierta.
     list.addEventListener('click', (event) => { if (event.target.closest('a')) box.close(); });
     draw();
-    // Los cursos llegan después; si fallan, el buscador sirve igual para lo demás.
-    if (can('catalog')) Courses.all().then((courses) => {
-        places.push(...courses.map((course) => ({ icon: 'cursos', label: course.title_es, extra: `${course.title_en ?? ''} ${course.id}`, kind: 'Curso', href: `#/cursos/${encodeURIComponent(course.id)}` })));
-        if (input.isConnected) draw();
-    }).catch(() => {});
+    // Los cursos y los artículos llegan después; si fallan, el buscador sirve igual para lo demás.
+    const add = (permission, load, place) => {
+        if (can(permission)) load().then((rows) => { places.push(...rows.map(place)); if (input.isConnected) draw(); }).catch(() => {});
+    };
+    add('catalog', Courses.all, (course) => ({ icon: 'cursos', label: course.title_es, extra: `${course.title_en ?? ''} ${course.id}`, kind: 'Curso', href: `#/cursos/${encodeURIComponent(course.id)}` }));
+    add('blog', Posts.all, (post) => ({ icon: 'blog', label: post.title_es, extra: post.id, kind: 'Artículo', href: `#/blog?editar=${encodeURIComponent(post.id)}` }));
 }

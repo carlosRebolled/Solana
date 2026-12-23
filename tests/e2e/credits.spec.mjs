@@ -108,6 +108,20 @@ test.describe('con la cuenta de demostración', () => {
         await expect(dialog.getByRole('heading', { name: '¿Qué te pareció el curso?' })).toBeVisible();
         await dialog.getByRole('button', { name: 'Enviar opinión' }).click();
         await expect(dialog.locator('#review-error')).toHaveText('Escribe al menos 10 caracteres.');
+        // Con algo escrito, Escape y «Cancelar» preguntan antes de perderlo.
+        const box = page.locator('dialog.ask[open]');
+        await dialog.locator('#review-text').fill('Muy práctico');
+        await page.keyboard.press('Escape');
+        await expect(box).toContainText('Todavía no envías tu opinión');
+        await box.getByRole('button', { name: 'Seguir escribiendo' }).click();
+        await dialog.getByRole('button', { name: 'Cancelar' }).click();
+        await box.getByRole('button', { name: 'Cerrar sin enviar' }).click();
+        await expect(dialog).toHaveCount(0);
+        await review.click();
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
+        await expect(box).toHaveCount(0);
+        await review.click();
         await dialog.locator('#review-text').fill('Muy práctico y con buenos ejemplos de campo.');
         await dialog.getByRole('button', { name: 'Enviar opinión' }).click();
         await expect(dialog).toHaveCount(0);

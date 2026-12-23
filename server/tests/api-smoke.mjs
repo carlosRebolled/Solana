@@ -317,6 +317,7 @@ await step('admin: crear curso, clase, publicar y venderlo', async () => {
 
 await step('admin: subir un video por partes y verlo protegido', async () => {
     const bytes = new Uint8Array(1024 * 64).map((_, index) => index % 251);
+    bytes.set(new TextEncoder().encode('ftyp'), 4); // como empieza un MP4
     const start = await admin.call('POST', '/api/admin/uploads/video', { lessonId, contentType: 'video/mp4', size: bytes.length });
     assert.equal(start.status, 201, JSON.stringify(start.data));
     const part = await admin.call('PUT', `/api/admin/uploads/video/part?key=${encodeURIComponent(start.data.key)}&uploadId=${encodeURIComponent(start.data.uploadId)}&part=1`, undefined, { raw: bytes, headers: { 'Content-Type': 'application/octet-stream' } });
@@ -329,6 +330,13 @@ await step('admin: subir un video por partes y verlo protegido', async () => {
     const own = await admin.call('GET', `/media/${courseId}-2.mp4`, undefined, { headers: { Range: 'bytes=10-19' } });
     assert.equal(own.status, 206);
     assert.deepEqual([...new Uint8Array(own.data)], [...bytes.slice(10, 20)]);
+    // Algo que no es un video no reemplaza al bueno.
+    const text = new TextEncoder().encode('esto no es un video');
+    const fake = await admin.call('POST', '/api/admin/uploads/video', { lessonId, contentType: 'video/mp4', size: text.length });
+    const fakePart = await admin.call('PUT', `/api/admin/uploads/video/part?key=${encodeURIComponent(fake.data.key)}&uploadId=${encodeURIComponent(fake.data.uploadId)}&part=1`, undefined, { raw: text, headers: { 'Content-Type': 'application/octet-stream' } });
+    const refused = await admin.call('POST', '/api/admin/uploads/video/complete', { key: fake.data.key, uploadId: fake.data.uploadId, lessonId, parts: [fakePart.data] });
+    assert.equal(refused.status, 400, JSON.stringify(refused.data));
+    assert.equal((await admin.call('GET', `/media/${courseId}-2.mp4`, undefined, { headers: { Range: 'bytes=10-19' } })).status, 206, 'el video de antes sigue');
 });
 
 await step('admin: guía y archivos de la clase; solo los descarga quien puede verla', async () => {
@@ -416,9 +424,9 @@ await step('admin: las imágenes, logos y videos del sitio aparecen solos en el 
     const hero = await anon.call('GET', '/media/field.jpg');
     assert.deepEqual([...new Uint8Array(hero.data)], [...png], 'la portada del sitio ya es la nueva');
     // Las copias livianas (site/js/photos.js) siguen a su foto; las demás siguen siendo las del sitio.
-    assert.deepEqual([...new Uint8Array((await anon.call('GET', '/media/480/field.jpg')).data)], [...png], 'y su copia liviana también');
-    const light = await anon.call('GET', '/media/480/trail.jpg');
-    assert.deepEqual([light.status, light.headers.get('content-type'), light.data.byteLength < 100_000], [200, 'image/jpeg', true]);
+    assert.deepEqual([...new Uint8Array((await anon.call('GET', '/media/480/field.webp')).data)], [...png], 'y su copia liviana también');
+    const light = await anon.call('GET', '/media/480/trail.webp');
+    assert.deepEqual([light.status, light.headers.get('content-type'), light.data.byteLength < 130_000], [200, 'image/webp', true]);
     assert.equal((await admin.call('POST', '/api/admin/uploads/logo?name=solara-flor&folder=Marca', undefined, { raw: png, headers: { 'Content-Type': 'image/png' } })).status, 201);
     const brand = await anon.call('GET', '/media/solara-flor.png');
     assert.deepEqual([...new Uint8Array(brand.data)], [...png], 'el logo del encabezado ya es el nuevo');

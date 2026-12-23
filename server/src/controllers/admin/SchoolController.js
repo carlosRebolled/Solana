@@ -19,7 +19,7 @@ export async function save(request, env, params) {
     const body = await readJson(request);
     const data = await schoolRequest(env.DB, body);
     if (params.id) {
-        await catalog.updateSchool(env, params.id, data);
+        await catalog.updateSchool(env, params.id, data, body.before);
         await audit(env, request, user, 'school.update', params.id, { title: data.title_es });
         return json({ ok: true });
     }
@@ -42,7 +42,7 @@ export async function savePath(request, env, params) {
     const id = params.id ?? identifier(body);
     const data = await pathRequest(env.DB, body, id);
     if (params.id) {
-        await catalog.updatePath(env, id, data);
+        await catalog.updatePath(env, id, data, body.before);
         await audit(env, request, user, 'path.update', id, { title: data.title_es });
         return json({ ok: true });
     }

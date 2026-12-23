@@ -4,9 +4,14 @@
 // como el panel real, pero no reemplaza al servidor: en desarrollo y producción nunca se carga.
 import { ApiError } from '../api.js';
 import { saleOf, schoolToday } from '../../../js/course-sale.js';
-import { courses as siteCourses } from '../../../js/data.js';
+import { courses as siteCourses, demoAccount } from '../../../js/data.js';
 import { staticPosts } from '../../../js/posts.js';
+import { mediaUses, usesOf } from '../../../js/media-uses.js';
+import { changedMeanwhile, STALE_TEXT } from '../../../js/changed-meanwhile.js';
 import { load, save, newId, sessionUser, startSession, endSession, DEMO_ACCOUNTS } from './store.js';
+import { chatRoutes } from './chat.js';
+import { feedbackCounts, feedbackRoutes } from './feedback.js';
+import { listRoutes } from './lists.js';
 
 // ---------- Utilidades ----------
 
@@ -15,12 +20,17 @@ const CODES = { 400: 'bad_request', 401: 'unauthorized', 403: 'forbidden', 404: 
 const reject = (status, code, message, details) => { throw new ApiError(status, { error: { code, message, ...(details ? { details } : {}) } }); };
 const fail = (status, message, field) => reject(status, CODES[status], message, field ? { field } : null);
 const notFound = (message) => fail(404, message);
-const conflict = (message) => fail(409, message);
+const conflict = (message, field) => fail(409, message, field);
 // La acción afecta a otras personas: models/api.js pregunta con este mensaje y, si aceptan, repite la petición.
 const needsConfirmation = (message, details) => reject(409, 'needs_confirmation', message, details);
 // `updated_at` es la fecha que tenía el formulario: si alguien guardó después, no se borra su cambio.
+const stale = () => reject(409, 'stale', STALE_TEXT);
 function checkVersion(row, body) {
-    if (body.updated_at && body.updated_at !== row.updated_at) reject(409, 'stale', 'Alguien cambió esto mientras lo editabas. Vuelve a abrirlo para ver la versión nueva; lo que escribiste sigue aquí para que lo copies.');
+    if (body.updated_at && body.updated_at !== row.updated_at) stale();
+}
+// Lo mismo para lo que no lleva esa fecha: `before` es lo que mostraba el formulario (ver changedMeanwhile).
+function checkUnchanged(before, current, next) {
+    if (changedMeanwhile(before, current, next, Object.keys(next))) stale();
 }
 const now = () => new Date().toISOString();
 const PAGE_SIZE = 50;
@@ -31,10 +41,12 @@ const ABILITIES = {
     pricing: (user) => user?.role === 'admin',
     blog: (user) => ['admin', 'editor'].includes(user?.role),
     feedback: (user) => ['admin', 'editor'].includes(user?.role),
+    chat: (user) => ['admin', 'editor'].includes(user?.role),
     sales: (user) => user?.role === 'admin',
     leads: (user) => user?.role === 'admin',
     users: (user) => user?.role === 'admin',
     mail: (user) => user?.role === 'admin',
+    notify: (user) => ['admin', 'editor'].includes(user?.role),
     settings: (user) => user?.role === 'admin',
     audit: (user) => user?.role === 'admin'
 };
@@ -114,12 +126,23 @@ const matches = (q, ...values) => !q || values.some((value) => String(value ?? '
 
 const courseRow = (data, course) => {
     const lessons = data.lessons.filter((lesson) => lesson.course_id === course.id);
-    return { ...course, lesson_count: lessons.length, video_count: lessons.filter((lesson) => lesson.video_key).length, enrollment_count: studentsOf(data, course.id) };
+    return { ...course, lesson_count: lessons.length, video_count: lessons.filter((lesson) => lesson.video_key).length, enrollment_count: studentsOf(data, course.id),
+        lessons_no_english: lessons.filter((lesson) => lesson.title_en === lesson.title_es || (lesson.summary_es && !lesson.summary_en)).length };
 };
 const sortCourses = (a, b) => a.position - b.position || a.title_es.localeCompare(b.title_es);
 const lessonsOf = (data, courseId) => data.lessons.filter((lesson) => lesson.course_id === courseId).sort((a, b) => a.position - b.position);
 const renumber = (data, courseId, ids) => ids.forEach((id, index) => { data.lessons.find((lesson) => lesson.id === id).position = index + 1; });
-const userName = (data, id) => data.users.find((user) => user.id === id);
+// La cuenta con la que se entra al campus de demostración no tiene ficha entre las personas de ejemplo, pero se le puede escribir.
+const CAMPUS = { id: demoAccount.id, email: demoAccount.email, full_name: 'Estudiante de demostración', marketing_opt_in: 1 };
+const userName = (data, id) => data.users.find((user) => user.id === id) ?? (id === CAMPUS.id ? CAMPUS : undefined);
+// A quién se le responde en el campus un mensaje del formulario, con las reglas de feedbackPerson en el servidor.
+function feedbackPerson(data, item) {
+    const person = userName(data, item.user_id);
+    if (!person) conflict('Este mensaje se envió sin iniciar sesión: no se puede responder en el campus.');
+    if (person.status !== 'active') conflict('Esta cuenta está desactivada: la persona no vería tu respuesta.');
+    if ((item.email ?? '').toLowerCase() !== person.email.toLowerCase()) conflict('Quien escribió dejó otro correo, así que puede ser otra persona. Responde a ese correo.');
+    return person;
+}
 const people = (total) => (total === 1 ? '1 persona' : `${total} personas`);
 const studentsOf = (data, courseId) => data.enrollments.filter((row) => row.course_id === courseId).length;
 const onSale = (course) => ['available', 'presale'].includes(saleOf(course).state);
@@ -136,7 +159,7 @@ const userRow = (data, user) => ({
     hasPassword: user.has_password !== false, emailVerified: user.email_verified !== false,
     createdAt: user.created_at, lastLoginAt: user.last_login_at,
     courses: data.enrollments.filter((row) => row.user_id === user.id).length,
-    spent: data.orders.filter((order) => order.user_id === user.id && order.status === 'paid').reduce((sum, order) => sum + order.total, 0)
+    spent: data.orders.filter((order) => order.user_id === user.id && order.status === 'paid').reduce((sum, order) => sum + order.total - (order.refunded ?? 0), 0)
 });
 
 const orderRow = (data, order) => {
@@ -165,6 +188,9 @@ route('GET', '/api/admin/me', () => {
 const mailStatus = (data) => ({ configured: true, provider: 'google', from: 'info@solarafieldschool.com', sent: 3 + data.mails.length, failed: 0, limit: 2000, remaining: 1997 - data.mails.length });
 
 // Inicio
+// Lo último que hizo esta persona o, con el permiso del registro, todo el equipo (como en AdminService).
+const recentWork = (data, user) => data.audit.filter((entry) => ABILITIES.audit(user) || (entry.user_id === user.id && entry.action !== 'export')).slice(0, 6)
+    .map(({ id, at, action, target, detail, full_name: author }) => ({ id, at, action, target, detail, ...(ABILITIES.audit(user) ? { author } : {}) }));
 route('GET', '/api/admin/stats', () => {
     const user = authorize('catalog');
     const data = load();
@@ -172,7 +198,7 @@ route('GET', '/api/admin/stats', () => {
     const publishedLessons = data.lessons.filter((lesson) => published.has(lesson.course_id));
     const counts = {};
     for (const course of data.courses) counts[course.status] = (counts[course.status] ?? 0) + 1;
-    const base = { courses: counts, lessons: { total: publishedLessons.length, withVideo: publishedLessons.filter((lesson) => lesson.video_key).length }, newFeedback: data.feedback.filter((item) => item.status === 'new').length, completedLessons: data.progress.length };
+    const base = { courses: counts, lessons: { total: publishedLessons.length, withVideo: publishedLessons.filter((lesson) => lesson.video_key).length }, newFeedback: feedbackCounts(data.feedback).new, messages: feedbackCounts(data.feedback), completedLessons: data.progress.length, recent: recentWork(data, user) };
     if (!ABILITIES.sales(user)) return base;
     const since = new Date(Date.now() - 30 * 864e5).toISOString();
     const paid = data.orders.filter((order) => order.status === 'paid');
@@ -190,7 +216,7 @@ route('GET', '/api/admin/stats', () => {
     return {
         ...base,
         // Cursos que ya se pueden comprar y tienen interesados a los que todavía no se les avisó.
-        pendingNotices: data.courses.filter(onSale).sort((a, b) => a.title_es.localeCompare(b.title_es))
+        pendingNotices: data.courses.filter((course) => onSale(course) && saleOf(course).price !== null).sort((a, b) => a.title_es.localeCompare(b.title_es))
             .map((course) => ({ course: course.id, title: course.title_es, total: leads.filter((lead) => lead.course_id === course.id && !lead.notified_at && !lead.enrolled).length }))
             .filter((item) => item.total),
         // En la demostración no se envían correos: el contador muestra un ejemplo fijo.
@@ -226,7 +252,7 @@ function postInput(data, body) {
         sources: text(body.sources, 'sources', { max: 4000 })
     };
 }
-const postSummary = (data, post) => ({ id: post.id, status: post.status, topic: post.topic, image: post.image, course_id: post.course_id, title_es: post.title_es, author_id: post.author_id, author_name: userName(data, post.author_id)?.full_name ?? null, published_at: post.published_at, updated_at: post.updated_at });
+const postSummary = (data, post) => ({ id: post.id, status: post.status, topic: post.topic, image: post.image, course_id: post.course_id, title_es: post.title_es, author_id: post.author_id, author_name: userName(data, post.author_id)?.full_name ?? null, published_at: post.published_at, updated_at: post.updated_at, missing_en: Number(!post.title_en?.trim() || !post.body_en?.trim()) });
 route('GET', '/api/admin/posts', () => {
     authorize('blog');
     const data = load();
@@ -238,7 +264,7 @@ route('POST', '/api/admin/posts', (params, body) => {
     const data = load();
     const id = slug(body.id);
     const input = postInput(data, body);
-    if (data.posts.some((post) => post.id === id)) conflict('Ya existe un artículo con ese identificador.');
+    if (data.posts.some((post) => post.id === id)) conflict('Ya existe un artículo con ese identificador.', 'id');
     data.posts.push({ id, ...input, author_id: user.id, published_at: input.status === 'published' ? now() : null, created_at: now(), updated_at: now() });
     commit(user, 'post.create', id, { title: input.title_es, status: input.status });
     return { id };
@@ -330,7 +356,7 @@ route('POST', '/api/admin/courses', (params, body) => {
     const id = slug(body.id);
     const input = courseInput(data, body);
     if (!ABILITIES.pricing(user)) Object.assign(input, { price: null, early_price: null });
-    if (data.courses.some((course) => course.id === id)) conflict('Ya existe un curso con ese identificador.');
+    if (data.courses.some((course) => course.id === id)) conflict('Ya existe un curso con ese identificador.', 'id');
     checkPresale(input, null, 0);
     checkLessons(input, 0);
     data.courses.push({ id, ...input, updated_at: now() });
@@ -346,6 +372,8 @@ route('PUT', '/api/admin/courses/:id', ({ id }, body, query, confirmed) => {
     const lessons = lessonsOf(data, id).length;
     checkPresale(input, course, lessons);
     checkLessons(input, lessons);
+    const unpriced = (item) => item.status === 'published' && (item.price ?? null) === null;
+    if (!confirmed && unpriced(input) && !unpriced(course)) needsConfirmation('Este curso no tiene precio. En el sitio saldrá «Por confirmar» y nadie podrá comprarlo hasta que la administración lo ponga. ¿Publicarlo de todas formas?');
     const students = !confirmed && accessLevel(input) < accessLevel(course) ? studentsOf(data, id) : 0;
     if (students) needsConfirmation(`${people(students)} ${students === 1 ? 'tiene' : 'tienen'} este curso y no ${students === 1 ? 'podría' : 'podrían'} ver sus clases hasta que vuelva a abrir. Si solo quieres dejar de venderlo, archívalo. ¿Cambiarlo de todas formas?`, { students });
     checkVersion(course, body);
@@ -458,7 +486,9 @@ const folderSection = (value) => oneOf(value, ['image', 'logo'], 'section');
 route('GET', '/api/admin/media', () => {
     authorize('catalog');
     const data = load();
-    return { media: data.media.filter((item) => item.section !== 'video' || data.lessons.some((lesson) => lesson.video_key === item.key)), hidden: 0, folders: folderList(data) };
+    const uses = mediaUses(data);
+    const shown = data.media.filter((item) => item.section !== 'video' || data.lessons.some((lesson) => lesson.video_key === item.key));
+    return { media: shown.map((item) => (item.section === 'video' ? item : { ...item, uses: usesOf(item.key, uses, (name) => data.media.some((other) => other.key === `images/${name}.jpg`)) })), hidden: 0, folders: folderList(data) };
 });
 route('DELETE', '/api/admin/media', () => { authorize('catalog'); return fail(400, NO_DELETES); });
 // Como aquí no se reemplaza nada, «Volver a la original» siempre encuentra la original.
@@ -543,14 +573,15 @@ const saveSchool = ({ id }, body) => {
     const input = schoolInput(data, body);
     if (id) {
         const school = data.schools.find((item) => item.id === id) ?? notFound('Escuela no encontrada.');
-        if (data.schools.some((item) => item.topic === input.topic && item.id !== id)) conflict('Otra escuela ya usa ese tema.');
+        checkUnchanged(body.before, school, input);
+        if (data.schools.some((item) => item.topic === input.topic && item.id !== id)) conflict('Otra escuela ya usa ese tema.', 'topic');
         for (const course of data.courses) if (course.topic === school.topic) course.topic = input.topic;
         Object.assign(school, input);
         commit(user, 'school.update', id, { title: input.title_es });
         return { ok: true };
     }
     const newSchool = slug(body.id);
-    if (data.schools.some((item) => item.id === newSchool || item.topic === input.topic)) conflict('Ya existe una escuela con ese identificador o tema.');
+    if (data.schools.some((item) => item.id === newSchool || item.topic === input.topic)) conflict('Ya existe una escuela con ese identificador o tema.', data.schools.some((item) => item.id === newSchool) ? 'id' : 'topic');
     data.schools.push({ id: newSchool, ...input });
     commit(user, 'school.create', newSchool, { title: input.title_es });
     return { id: newSchool };
@@ -580,11 +611,13 @@ const savePath = ({ id: existing }, body) => {
     if (body.school_id && !data.schools.some((school) => school.id === body.school_id)) fail(400, 'La escuela no existe.', 'school_id');
     const input = { school_id: body.school_id || null, title_es, title_en: text(body.title_en, 'title_en', { max: 160 }) || title_es, description_es: text(body.description_es, 'description_es', { max: 1000 }), description_en: text(body.description_en, 'description_en', { max: 1000 }), requires, course_ids, position: position(body.position) };
     if (existing) {
-        Object.assign(data.paths.find((item) => item.id === id) ?? notFound('Ruta no encontrada.'), input);
+        const path = data.paths.find((item) => item.id === id) ?? notFound('Ruta no encontrada.');
+        checkUnchanged(body.before, path, input);
+        Object.assign(path, input);
         commit(user, 'path.update', id, { title: title_es });
         return { ok: true };
     }
-    if (data.paths.some((item) => item.id === id)) conflict('Ya existe una ruta con ese identificador.');
+    if (data.paths.some((item) => item.id === id)) conflict('Ya existe una ruta con ese identificador.', 'id');
     data.paths.push({ id, ...input });
     commit(user, 'path.create', id, { title: title_es });
     return { id };
@@ -608,7 +641,6 @@ const leadRows = (data) => [...data.leads].sort(byDate('created_at')).map((lead)
     course_title: data.courses.find((course) => course.id === lead.course_id)?.title_es ?? lead.course_id,
     enrolled: data.enrollments.some((row) => row.course_id === lead.course_id && (row.user_id === lead.user_id || data.users.find((user) => user.id === row.user_id)?.email === lead.email))
 }));
-route('GET', '/api/admin/leads', () => { authorize('leads'); return { leads: leadRows(load()) }; });
 route('PUT', '/api/admin/leads/:id', ({ id }, body) => {
     const user = authorize('leads');
     if (typeof body.notified !== 'boolean') fail(400, 'Indica si ya se avisó a esta persona.', 'notified');
@@ -627,7 +659,6 @@ route('DELETE', '/api/admin/leads/:id', ({ id }) => {
 });
 
 // Cupones
-route('GET', '/api/admin/coupons', () => { authorize('sales'); return { coupons: [...load().coupons].sort(byDate('created_at')) }; });
 const couponInput = (body) => {
     oneOf(body.kind, ['percent', 'amount'], 'kind');
     const value = body.kind === 'percent' ? integer(body.value, 'value', { min: 1, max: 100 }) : price(body.value, 'value');
@@ -639,13 +670,15 @@ const saveCoupon = ({ code }, body) => {
     const data = load();
     const input = couponInput(body);
     if (code) {
-        Object.assign(data.coupons.find((item) => item.code === code) ?? notFound('Cupón no encontrado.'), input);
+        const coupon = data.coupons.find((item) => item.code === code) ?? notFound('Cupón no encontrado.');
+        checkUnchanged(body.before, coupon, input);
+        Object.assign(coupon, input);
         commit(user, 'coupon.update', code, input);
         return { ok: true };
     }
     const newCode = text(body.code, 'code', { required: true, min: 3, max: 40 }).toUpperCase().replace(/\s+/g, '');
     if (!/^[A-Z0-9_-]+$/.test(newCode)) fail(400, 'El código solo admite letras, números, guiones y guion bajo.', 'code');
-    if (data.coupons.some((item) => item.code === newCode)) conflict('Ese código ya existe.');
+    if (data.coupons.some((item) => item.code === newCode)) conflict('Ese código ya existe.', 'code');
     data.coupons.push({ code: newCode, used: 0, created_at: now(), ...input });
     commit(user, 'coupon.create', newCode, input);
     return { code: newCode };
@@ -679,29 +712,20 @@ const agreementInput = (data, body, before) => {
     return { institution: text(body.institution, 'institution', { required: true, min: 2, max: 120 }), contact: text(body.contact, 'contact', { max: 200 }) || null, courses, seats, active: onOff(body.active, 'active'), expires_at: isoDate(body.expires_at, 'expires_at'), notes: text(body.notes, 'notes', { max: 1000 }) || null };
 };
 route('GET', '/api/admin/agreements', () => { authorize('sales'); const data = load(); return { agreements: [...data.agreements].sort(byDate('created_at')).map((item) => agreementRow(data, item)) }; });
-route('GET', '/api/admin/agreements/:id', ({ id }) => {
-    authorize('sales');
-    const data = load();
-    const agreement = data.agreements.find((item) => item.id === id) ?? notFound('Convenio no encontrado.');
-    const redemptions = data.agreement_redemptions.filter((row) => row.agreement_id === id).map((row) => {
-        const person = userName(data, row.user_id);
-        return { ...row, full_name: person?.full_name ?? '', email: person?.email ?? '', course_title: data.courses.find((course) => course.id === row.course_id)?.title_es ?? row.course_id };
-    });
-    return { agreement: agreementRow(data, agreement), redemptions };
-});
 const saveAgreement = ({ id }, body) => {
     const user = authorize('sales');
     const data = load();
     const before = id ? data.agreements.find((item) => item.id === id) ?? notFound('Convenio no encontrado.') : null;
     const input = agreementInput(data, body, before);
     if (before) {
+        checkUnchanged(body.before, agreementRow(data, before), { ...input, active: Boolean(input.active) });
         Object.assign(before, input);
         commit(user, 'agreement.update', id, input);
         return { ok: true };
     }
     let code = text(body.code, 'code', { max: 40 }).toUpperCase().replace(/\s+/g, '');
     if (code && (code.length < 4 || !/^[A-Z0-9_-]+$/.test(code))) fail(400, 'El código debe tener al menos 4 letras o números (se admiten guiones).', 'code');
-    if (code && data.agreements.some((item) => item.code === code)) conflict('Ese código ya existe.');
+    if (code && data.agreements.some((item) => item.code === code)) conflict('Ese código ya existe.', 'code');
     while (!code || data.agreements.some((item) => item.code === code)) code = `BECA-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
     const newId = `demo-a${Date.now()}`;
     data.agreements.push({ id: newId, code, created_by: user.id, created_at: now(), ...input });
@@ -727,15 +751,6 @@ route('DELETE', '/api/admin/agreements/:id', ({ id }) => {
 route('PUT', '/api/admin/certificates/:folio', () => { authorize('users'); notFound('Certificado no encontrado.'); });
 
 // Pedidos
-route('GET', '/api/admin/orders', (params, body, query) => {
-    authorize('sales');
-    const data = load();
-    const q = query.get('q') ?? '';
-    const status = query.get('status') ?? '';
-    const rows = [...data.orders].sort(byDate('created_at')).map((order) => orderRow(data, order)).filter((order) => (!status || order.status === status) && matches(q, order.id, order.email, order.full_name));
-    const result = paginate(rows, page(query));
-    return { orders: result.rows, total: result.total, page: result.page, pageSize: result.pageSize };
-});
 // Ingresos para el Excel (mismas reglas que SalesController.income en el servidor).
 route('GET', '/api/admin/income', (params, body, query) => {
     const user = authorize('sales');
@@ -793,15 +808,6 @@ route('POST', '/api/admin/orders/:id/refund', ({ id }, body) => {
 const otherActiveAdmins = (data, id) => data.users.filter((user) => user.role === 'admin' && user.status === 'active' && user.id !== id).length;
 const demoLink = () => `${location.origin}${location.pathname.replace(/admin(\.html)?$/, '')}login.html?restablecer=enlace-de-demostracion`;
 
-route('GET', '/api/admin/users', (params, body, query) => {
-    authorize('users');
-    const data = load();
-    const q = query.get('q') ?? '';
-    const role = query.get('role') ?? '';
-    const rows = [...data.users].sort(byDate('created_at')).filter((user) => (!role || user.role === role) && matches(q, user.email, user.full_name, user.phone ?? '')).map((user) => userRow(data, user));
-    const result = paginate(rows, page(query));
-    return { users: result.rows, total: result.total, page: result.page, pageSize: result.pageSize };
-});
 route('GET', '/api/admin/users/:id', ({ id }) => {
     authorize('users');
     const data = load();
@@ -811,7 +817,6 @@ route('GET', '/api/admin/users/:id', ({ id }) => {
         enrollments: data.enrollments.filter((row) => row.user_id === id).map((row) => ({ ...row, title: data.courses.find((course) => course.id === row.course_id)?.title_es ?? row.course_id, granted_by_name: userName(data, row.granted_by)?.full_name ?? null })),
         orders: data.orders.filter((order) => order.user_id === id).sort(byDate('created_at')),
         sessions: [],
-        progress: data.courses.map((course) => ({ course_id: course.id, done: doneBy(data, id, course.id) })).filter((row) => row.done),
         feedback: data.feedback.filter((item) => item.user_id === id).map((item) => ({ ...item, message: item.message.slice(0, 140) })),
         credits: creditsOf(data, id),
         // En la demostración nadie entra con Google, Microsoft o Apple.
@@ -820,8 +825,10 @@ route('GET', '/api/admin/users/:id', ({ id }) => {
         certificates: [],
         scholarships: data.agreement_redemptions.filter((row) => row.user_id === id).map((row) => {
             const agreement = data.agreements.find((item) => item.id === row.agreement_id);
-            return { ...row, institution: agreement?.institution ?? '', code: agreement?.code ?? '' };
-        })
+            return { ...row, institution: agreement?.institution ?? '', code: agreement?.code ?? '', course_title: data.courses.find((course) => course.id === row.course_id)?.title_es ?? row.course_id };
+        }),
+        // Avance, correos, cursos que pidió y trabajo en el panel (lists.js).
+        ...lists.personExtras(data, user)
     };
 });
 // Créditos (igual que RewardService.adminSummary y adjustCredits del servidor).
@@ -873,7 +880,8 @@ route('POST', '/api/admin/users', (params, body) => {
         status: 'active', country: countryCode(body.country), phone: phoneNumber(body.phone), profession: text(body.profession, 'profession', { max: 80 }) || null,
         education_level: educationLevel(body.education), marketing_opt_in: 0, created_at: now(), last_login_at: null, has_password: false, email_verified: true
     };
-    if (data.users.some((item) => item.email === address)) conflict('Ya existe una cuenta con ese correo.');
+    const taken = data.users.find((item) => item.email === address);
+    if (taken) reject(409, 'conflict', 'Ya existe una cuenta con ese correo.', { field: 'email', user: taken.id, role: taken.role });
     data.users.push(user);
     commit(admin, 'user.create', user.id, { email: address, role: user.role });
     return { id: user.id, resetLink: demoLink() };
@@ -894,14 +902,14 @@ route('PUT', '/api/admin/users/:id', ({ id }, body) => {
     };
     if (id === admin.id && (next.role !== 'admin' || next.status !== 'active')) fail(403, 'No puedes quitarte el rol de administrador ni desactivar tu propia cuenta.');
     if (user.role === 'admin' && (next.role !== 'admin' || next.status !== 'active') && !otherActiveAdmins(data, id)) conflict('Debe quedar al menos un administrador activo.');
-    if (data.users.some((item) => item.email === next.email && item.id !== id)) conflict('Otra cuenta ya usa ese correo.');
+    if (data.users.some((item) => item.email === next.email && item.id !== id)) conflict('Otra cuenta ya usa ese correo.', 'email');
     // Igual que needsResetLink del servidor: por qué hay que entregar un enlace para elegir contraseña.
     const newEmail = next.email !== user.email;
     const joinsTeam = user.role === 'student' && next.role !== 'student' && user.email_verified === false;
     const reason = joinsTeam ? 'team' : newEmail && user.has_password === false ? 'email' : null;
     Object.assign(user, next, newEmail ? { email_verified: false } : {}, joinsTeam ? { has_password: false } : {});
     commit(admin, 'user.update', id, next);
-    return { ok: true, ...(reason ? { resetLink: demoLink(), reason, expiresInHours: 72 } : {}) };
+    return { ok: true, ...(reason ? { resetLink: demoLink(), reason, email: next.email, expiresInHours: 72 } : {}) };
 });
 route('DELETE', '/api/admin/users/:id', ({ id }) => {
     const admin = authorize('users');
@@ -913,6 +921,8 @@ route('DELETE', '/api/admin/users/:id', ({ id }) => {
     if (data.orders.some((order) => order.user_id === id)) conflict('Esta persona tiene pedidos registrados. Desactiva la cuenta en lugar de borrarla.');
     data.users = data.users.filter((item) => item.id !== id);
     for (const list of ['enrollments', 'progress', 'credits', 'agreement_redemptions']) data[list] = data[list].filter((row) => row.user_id !== id);
+    data.notifications = data.notifications.filter((row) => row.user_id !== id);
+    for (const row of data.notifications) row.recipients = row.recipients.filter((person) => person.user_id !== id);
     commit(admin, 'user.delete', id, { email: user.email });
     // Los mensajes y los avisos que pidió con su correo no son parte de la cuenta: siguen guardados.
     const own = (row) => row.user_id === id || row.email === user.email;
@@ -950,40 +960,12 @@ route('POST', '/api/admin/users/:id/reset-link', ({ id }) => {
     return { resetLink: demoLink(), expiresInHours: 72 };
 });
 
-// Mensajes
-route('GET', '/api/admin/feedback', (params, body, query) => {
-    authorize('feedback');
-    const status = query.get('status') ?? '';
-    const topic = query.get('topic') ?? '';
-    const rows = [...load().feedback].sort(byDate('created_at')).filter((item) => (!status || item.status === status) && (!topic || item.topic === topic));
-    const result = paginate(rows, page(query));
-    const replied = (item) => load().mails.find((mail) => mail.feedback_id === item.id)?.created_at ?? null;
-    return { feedback: result.rows.map((item) => ({ ...item, replied_at: replied(item) })), total: result.total, page: result.page, pageSize: result.pageSize };
-});
-route('PUT', '/api/admin/feedback/:id', ({ id }, body) => {
-    const user = authorize('feedback');
-    const item = load().feedback.find((entry) => entry.id === id) ?? notFound('Mensaje no encontrado.');
-    Object.assign(item, { status: oneOf(body.status, ['new', 'read', 'resolved'], 'status'), admin_note: text(body.admin_note, 'admin_note', { max: 2000 }) || null });
-    commit(user, 'feedback.update', id, { status: body.status });
-    return { ok: true };
-});
-route('DELETE', '/api/admin/feedback/:id', ({ id }) => {
-    const user = authorize('feedback');
-    const data = load();
-    if (!data.feedback.some((entry) => entry.id === id)) notFound('Mensaje no encontrado.');
-    data.feedback = data.feedback.filter((entry) => entry.id !== id);
-    data.mails = data.mails.filter((mail) => mail.feedback_id !== id);
-    commit(user, 'feedback.delete', id);
-    return { ok: true };
-});
+// Mensajes de «Escríbenos» (feedback.js).
+const feedbackRows = feedbackRoutes({ route, authorize, notFound, reject, needsConfirmation, commit, text, oneOf, paginate, page, matches, userName, ABILITIES });
 
-// Correos: aquí no sale ninguno, solo quedan anotados (el más nuevo, primero).
-route('GET', '/api/admin/mails', (params, body, query) => {
-    authorize('mail');
-    const data = load();
-    const result = paginate(data.mails.filter((mail) => matches(query.get('q') ?? '', mail.to_email, mail.to_name, mail.subject, mail.body)), page(query));
-    return { mails: result.rows, total: result.total, page: result.page, pageSize: result.pageSize, status: mailStatus(data) };
-});
+// Chat con los estudiantes y respuestas guardadas (chat.js).
+chatRoutes({ route, authorize, fail, notFound, conflict, checkUnchanged, commit, text, oneOf, paginate, page, matches, userName, feedbackPerson, lessonsOf, doneBy, ABILITIES });
+
 route('POST', '/api/admin/mails', (params, body) => {
     const user = authorize('mail');
     const data = load();
@@ -1007,6 +989,96 @@ route('DELETE', '/api/admin/mails/:id', ({ id }) => {
     if (!data.mails.some((mail) => mail.id === id)) notFound('Correo no encontrado.');
     data.mails = data.mails.filter((mail) => mail.id !== id);
     commit(user, 'mail.delete', id);
+    return { ok: true };
+});
+
+// Notificaciones del campus (igual que NotificationController del servidor). La más nueva, primero.
+const NOTICE_LINKS = {
+    none: () => null, courses: () => './campus.html#cursos', course: (course) => `./campus.html#catalogo/${course}`, catalog: () => './campus.html#catalogo',
+    certificates: () => './campus.html#certificados', credits: () => './campus.html#creditos', profile: () => './campus.html#perfil', blog: () => './blog.html'
+};
+function noticePeople(data, { audience, course, news }) {
+    const active = data.users.filter((user) => user.status === 'active' && (!news || user.marketing_opt_in));
+    if (audience === 'all') return active.filter((user) => user.role === 'student');
+    return active.filter((user) => data.enrollments.some((row) => row.user_id === user.id && row.course_id === course));
+}
+const noticeRow = (data, row, user) => ({
+    ...row, user_id: row.user_id === CAMPUS.id ? null : row.user_id, recipients: undefined, course_title: data.courses.find((course) => course.id === row.course_id)?.title_es ?? null, author: userName(data, row.created_by)?.full_name ?? null,
+    person: ABILITIES.users(user) ? userName(data, row.user_id)?.full_name ?? null : null, person_email: ABILITIES.users(user) || !row.feedback_id ? userName(data, row.user_id)?.email ?? null : null, people: row.recipients.length, reads: row.recipients.filter((person) => person.read_at).length, mine: row.created_by === user.id
+});
+function noticeFor(user, id) {
+    const row = load().notifications.find((item) => item.id === id);
+    if (!row || (user.role !== 'admin' && row.audience === 'user' && row.created_by !== user.id)) notFound('Notificación no encontrada.');
+    return row;
+}
+route('GET', '/api/admin/notifications', (params, body, query) => {
+    const user = authorize('notify');
+    const data = load();
+    const [audience, status] = [query.get('audience') ?? '', query.get('status') ?? ''];
+    const origin = query.get('origin') ?? '';
+    // La demostración solo tiene las que escribió el equipo.
+    const rows = origin === 'automatic' && user.role === 'admin' ? [] : data.notifications.filter((row) => (origin !== 'mine' || row.created_by === user.id) && (origin !== 'others' || row.created_by !== user.id) && (user.role === 'admin' || row.audience !== 'user' || row.created_by === user.id)
+        && (!audience || row.audience === audience) && (!status || Boolean(row.withdrawn_at) === (status === 'withdrawn')) && matches(query.get('q') ?? '', row.title_es, row.body_es, row.title_en, row.body_en));
+    const result = paginate(rows, page(query));
+    return { notifications: result.rows.map((row) => noticeRow(data, row, user)), total: result.total, page: result.page, pageSize: result.pageSize };
+});
+route('GET', '/api/admin/notifications/audience', (params, body, query) => {
+    authorize('notify');
+    return { people: noticePeople(load(), { audience: oneOf(query.get('audience'), ['all', 'course'], 'audience'), course: query.get('course'), news: query.get('kind') === 'news' }).length };
+});
+route('POST', '/api/admin/notifications', (params, body, query, isConfirmed) => {
+    const user = authorize('notify');
+    const data = load();
+    const item = body.feedback ? data.feedback.find((entry) => entry.id === body.feedback) ?? notFound('Mensaje no encontrado.') : null;
+    const writer = item && feedbackPerson(data, item);
+    const audience = item ? 'user' : oneOf(body.audience, ['all', 'course', 'user'], 'audience');
+    const kind = item ? 'answer' : oneOf(body.kind, ['notice', 'news'], 'kind', 'notice');
+    const course = audience === 'course' || body.link === 'course' ? slug(body.course, 'course') : null;
+    const link = NOTICE_LINKS[oneOf(body.link, Object.keys(NOTICE_LINKS), 'link', 'none')](course);
+    const title_es = text(body.title_es, 'title_es', { required: true, min: 3, max: 120 });
+    const body_es = text(body.body_es, 'body_es', { required: true, min: 3, max: 1000 });
+    const event_on = text(body.event_on, 'event_on', { max: 10 }) || null;
+    const event_time = text(body.event_time, 'event_time', { max: 5 }) || null;
+    if (event_on && (!/^\d{4}-\d{2}-\d{2}$/.test(event_on) || event_on < schoolToday())) fail(400, 'Esa fecha ya pasó.', 'event_on');
+    if (event_time && !event_on) fail(400, 'Elige también el día.', 'event_on');
+    const repeated = data.notifications.find((row) => row.key === body.key);
+    if (repeated) return { ok: true, id: repeated.id, people: repeated.recipients.length };
+    if (course && !data.courses.some((row) => row.id === course)) fail(400, 'Ese curso ya no existe. Vuelve a cargar la página.', 'course');
+    let list;
+    if (audience === 'user') {
+        const person = writer ?? data.users.find((row) => row.email === email(body.email) && row.status === 'active') ?? (email(body.email) === CAMPUS.email ? CAMPUS : null);
+        if (!person) fail(400, 'No hay una cuenta activa con ese correo.', 'email');
+        if (kind === 'news' && !person.marketing_opt_in) fail(400, 'Esta persona no aceptó recibir novedades. Mándalo como aviso solo si es sobre su cuenta o sus cursos.', 'kind');
+        list = [person];
+    } else {
+        list = noticePeople(data, { audience, course, news: kind === 'news' });
+        if (!list.length) fail(400, 'Nadie recibiría esta notificación: elige otro destino.', 'audience');
+        if (!isConfirmed) needsConfirmation(`La van a recibir ${people(list.length)}. ¿Enviarla?`, { people: list.length });
+    }
+    const row = {
+        id: newId('n'), key: body.key, kind, audience, course_id: course, user_id: audience === 'user' ? list[0].id : null, feedback_id: item?.id ?? null,
+        title_es, title_en: text(body.title_en, 'title_en', { max: 120 }) || title_es, body_es, body_en: text(body.body_en, 'body_en', { max: 1000 }) || body_es,
+        link, event_on, event_time, created_by: user.id, created_at: now(), withdrawn_at: null, recipients: list.map((person) => ({ user_id: person.id, read_at: null }))
+    };
+    data.notifications.unshift(row);
+    if (body.done && item) item.status = 'resolved';
+    commit(user, 'notification.send', row.id, { audience, course, kind, people: list.length, title: title_es });
+    return { ok: true, id: row.id, people: list.length };
+});
+route('GET', '/api/admin/notifications/:id', ({ id }) => {
+    const user = authorize('notify');
+    const data = load();
+    const row = noticeFor(user, id);
+    const recipients = row.recipients.map((person) => ({ id: person.user_id, name: userName(data, person.user_id)?.full_name ?? '—', email: userName(data, person.user_id)?.email ?? '—', read_at: person.read_at }));
+    return { notification: noticeRow(data, row, user), ...(ABILITIES.users(user) ? { recipients, page: 1, pageSize: PAGE_SIZE } : {}) };
+});
+route('DELETE', '/api/admin/notifications/:id', ({ id }) => {
+    const user = authorize('notify');
+    const row = noticeFor(user, id);
+    if (user.role !== 'admin' && row.created_by !== user.id) fail(403, 'Solo puedes retirar las notificaciones que enviaste.');
+    if (row.withdrawn_at) conflict('Esta notificación ya se había retirado.');
+    row.withdrawn_at = now();
+    commit(user, 'notification.withdraw', id, { title: row.title_es });
     return { ok: true };
 });
 
@@ -1077,19 +1149,14 @@ route('PUT', '/api/admin/settings/:key', ({ key }, body) => {
     const user = authorize('settings');
     if (!settingInput[key]) notFound('Ajuste no encontrado.');
     const value = settingInput[key](body.value);
+    if (changedMeanwhile(body.before, load().settings[key], value)) stale();
     load().settings[key] = value;
     commit(user, 'settings.update', key, key === 'texts' ? { texts: Object.keys(value).length } : value);
     return { ok: true, value };
 });
 
-// Registro
-route('GET', '/api/admin/audit', (params, body, query) => {
-    authorize('audit');
-    const areas = (query.get('area') ?? '').split(',').filter(Boolean);
-    const rows = load().audit.filter((entry) => matches(query.get('q') ?? '', entry.full_name, entry.target, entry.detail) && (!areas.length || areas.includes(entry.action.split('.')[0])));
-    const result = paginate(rows, page(query));
-    return { entries: result.rows, page: result.page, pageSize: result.pageSize };
-});
+// Listas con filtros, descargas y estudiantes de un curso (lists.js).
+const lists = listRoutes({ route, authorize, fail, notFound, commit, paginate, page, userName, userRow, orderRow, leadRows, lessonsOf, doneBy, mailStatus, agreementRow, feedbackRows, ABILITIES });
 
 // ---------- Entrada ----------
 
@@ -1107,37 +1174,7 @@ export async function demoRequest(method, path, body, { confirmed = false } = {}
     return fail(404, 'Ruta no disponible en la versión de demostración.');
 }
 
-// Exportaciones CSV en la demostración: se arman en el navegador con los mismos datos de ejemplo. Permiso y columnas,
-// iguales y en el mismo orden que en server/src/models/Report.js.
-const EXPORTS = {
-    users: ['users', ['id', 'email', 'full_name', 'first_name', 'last_name', 'role', 'status', 'country', 'phone', 'profession', 'education_level', 'language', 'marketing_opt_in', 'terms_version', 'terms_accepted_at', 'adult_confirmed_at', 'created_at', 'last_login_at']],
-    orders: ['sales', ['id', 'status', 'provider', 'email', 'buyer_name', 'buyer_country', 'subtotal', 'discount', 'total', 'currency', 'coupon_code', 'provider_capture_id', 'created_at', 'paid_at', 'refunded_at', 'courses', 'credits_used', 'credits_value', 'refunded', 'terms_version', 'terms_accepted_at']],
-    leads: ['leads', ['Fecha', 'Nombre', 'Correo', 'Teléfono', 'Curso', 'Identificador del curso', 'Idioma', 'Tiene cuenta', 'Aceptó que lo contacten', 'Acepta novedades', 'Avisado', 'Antes escribió como']],
-    feedback: ['feedback', ['created_at', 'kind', 'status', 'topic', 'reference', 'name', 'email', 'page', 'message', 'admin_note']]
-};
-const exportRows = {
-    users: (data) => data.users.map((user) => ({ language: 'es', marketing_opt_in: 0, ...user })),
-    orders: (data) => data.orders.map((order) => {
-        const buyer = userName(data, order.user_id);
-        return { ...order, email: buyer?.email, buyer_name: buyer?.full_name, buyer_country: buyer?.country, courses: order.items.map((item) => item.course_id).join(' ') };
-    }),
-    leads: (data) => leadRows(data).map((lead) => ({
-        Fecha: lead.created_at, Nombre: lead.name, Correo: lead.email, 'Teléfono': lead.phone, Curso: lead.course_title, 'Identificador del curso': lead.course_id, Idioma: lead.language === 'en' ? 'Inglés' : 'Español',
-        'Tiene cuenta': lead.user_id ? 'Sí' : 'No', 'Aceptó que lo contacten': lead.consent_at, 'Acepta novedades': lead.marketing_opt_in ? 'Sí' : 'No', Avisado: lead.notified_at, 'Antes escribió como': lead.previous_contact
-    })),
-    feedback: (data) => data.feedback
-};
-export function demoCsv(kind) {
-    const [ability, columns] = EXPORTS[kind];
-    if (!ABILITIES[ability](sessionUser())) return '#';
-    const list = exportRows[kind](load());
-    const cell = (value) => {
-        let result = value === null || value === undefined ? '' : String(value);
-        if (/^\s*[=+\-@＝＋－＠]|^[\t\r\n]/.test(result)) result = `'${result}`;
-        return /[",\n\r;]/.test(result) ? `"${result.replace(/"/g, '""')}"` : result;
-    };
-    const csv = `﻿${[columns.join(','), ...list.map((row) => columns.map((column) => cell(row[column])).join(','))].join('\r\n')}`;
-    return `data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`;
-}
+// Exportaciones CSV en la demostración: se arman en el navegador con los mismos datos de ejemplo (lists.js).
+export const demoCsv = (kind, filters) => lists.csv(kind, filters);
 
 export { startSession };

@@ -10,7 +10,10 @@
     <link rel="stylesheet" href="./fonts/fonts.css">
     <link rel="stylesheet" href="./css/theme.css">
     <link rel="stylesheet" href="./css/a11y.css">
+    <link rel="stylesheet" href="./css/toasts.css">
     <link rel="stylesheet" href="./css/admin.css">
+    <link rel="stylesheet" href="./css/admin-comunidad.css">
+    <link rel="stylesheet" href="./css/admin-chat.css">
     <script type="module" src="./admin/app.js"></script>
 </head>
 <body class="adm">
@@ -19,10 +22,10 @@
         <aside class="adm-side" aria-label="Secciones del panel">
             <a class="adm-brand" href="#/panel"><img src="./media/solara-flor.png" alt="" width="32" height="32"><span>Solara <small>Administración</small></span></a>
             <button class="adm-btn ghost" id="adm-menu" type="button" aria-expanded="false" aria-controls="adm-nav">Menú</button>
-            <button class="adm-btn ghost" id="adm-find" type="button" aria-keyshortcuts="Control+K"><span>Buscar o ir a…</span><kbd aria-hidden="true">Ctrl K</kbd></button>
+            <button class="adm-btn ghost" id="adm-find" type="button" aria-keyshortcuts="Control+K"><svg class="adm-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.7-4.7"/></svg><span>Buscar o ir a…</span><kbd aria-hidden="true">Ctrl K</kbd></button>
             <nav id="adm-nav" aria-label="Secciones"></nav>
             <div class="adm-side-foot">
-                <p id="adm-who" class="adm-muted"></p>
+                <div id="adm-who" class="adm-muted"></div>
                 <a class="adm-btn ghost" href="./" target="_blank" rel="noopener">Ver el sitio <span aria-hidden="true">↗</span><span class="sr-only">(se abre en otra pestaña)</span></a>
                 <button class="adm-btn ghost" id="adm-logout" type="button">Cerrar sesión</button>
             </div>
@@ -30,7 +33,7 @@
         <main class="adm-main" id="adm-main" tabindex="-1"></main>
     </div>
     <main class="adm-gate" id="adm-gate" hidden></main>
-    <div class="adm-toasts" id="adm-toasts" role="status" aria-live="polite"></div>
+    <div class="adm-toasts toast-stack" id="adm-toasts" role="status" aria-live="polite"></div>
     <dialog class="adm-dialog" id="adm-dialog"></dialog>
     <noscript><p class="adm-gate">Activa JavaScript para usar el panel de administración.</p></noscript>
 </body>

@@ -43,10 +43,8 @@ export const Certificate = {
     createStatement: (db, row) => db.prepare(`INSERT OR IGNORE INTO certificates (id, user_id, course_id, holder_name, course_title_es, course_title_en, lessons, issued_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind(row.id, row.userId, row.courseId, row.holderName, row.titleEs, row.titleEn, row.lessons, row.issuedAt),
 
-    async setRevoked(db, id, revokedAt) {
-        const result = await db.prepare('UPDATE certificates SET revoked_at = ? WHERE id = ?').bind(revokedAt, id).run();
-        return result.meta.changes > 0;
-    },
+    // Solo si cambia: anular dos veces no mueve la fecha.
+    setRevokedStatement: (db, id, revokedAt) => db.prepare('UPDATE certificates SET revoked_at = ?1 WHERE id = ?2 AND (revoked_at IS NULL) = (?1 IS NOT NULL)').bind(revokedAt, id),
 
     // Lo que ve la propia persona y el panel.
     toPublic: (row) => ({

@@ -551,12 +551,12 @@ test.describe('menú de la cuenta', () => {
         const link = page.locator('#account-link');
         const menu = page.locator('#account-menu');
         await expect(link).toHaveAttribute('aria-expanded', 'false');
-        await expect(link).toHaveAccessibleName('Mi campus: menú de la cuenta');
+        await expect(link).toHaveAccessibleName(/^Mi campus: menú de la cuenta/);
         await link.focus();
         await page.keyboard.press('Enter');
         await expect(menu).toBeVisible();
         await expect(link).toHaveAttribute('aria-expanded', 'true');
-        await expect(menu.getByRole('link')).toHaveText(['Mi campus', 'Mis cursos', 'Mis créditos', 'Pagos y facturación', 'Mi perfil']);
+        await expect(menu.getByRole('link')).toHaveText(['Mi campus', 'Mis cursos', /^Notificaciones/, 'Mis créditos', 'Pagos y facturación', 'Mi perfil']);
         await expect(menu.getByRole('link', { name: 'Mi campus' })).toBeFocused();
         await page.keyboard.press('ArrowDown');
         await expect(menu.getByRole('link', { name: 'Mis cursos' })).toBeFocused();
@@ -567,7 +567,7 @@ test.describe('menú de la cuenta', () => {
         await expect(link).toBeFocused();
         await page.keyboard.press('Space');
         await expect(menu.getByRole('link', { name: 'Mi campus' })).toBeFocused();
-        for (let step = 0; step < 6; step += 1) await page.keyboard.press('Tab');
+        for (let step = 0; step < 7; step += 1) await page.keyboard.press('Tab');
         await expect(menu).toBeHidden();
     });
 
@@ -600,6 +600,41 @@ test.describe('menú de la cuenta', () => {
         expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
     });
 
+    test('demostración: el botón y el menú dicen cuántas notificaciones faltan por leer, sin haber abierto el campus', async ({ page }) => {
+        await signIn(page, '/blog.html');
+        const link = page.locator('#account-link');
+        await expect(link).toHaveAccessibleName(/^Mi campus: menú de la cuenta, [1-9]\d* sin leer$/);
+        const waiting = (await link.getAttribute('aria-label')).split(', ')[1];
+        await expect(link).toHaveClass(/has-unread/);
+        await link.click();
+        await expect(page.getByRole('link', { name: `Notificaciones ${waiting}` })).toBeVisible();
+        // Un aviso de la cuenta no cierra el menú que está abierto.
+        await page.evaluate(() => dispatchEvent(new CustomEvent('solara:account')));
+        await expect(page.locator('#account-menu')).toBeVisible();
+        // Es el mismo número que dice la campana del campus.
+        await open(page, '/campus.html');
+        await expect(page.getByRole('button', { name: `Notificaciones, ${waiting}` })).toBeVisible();
+        await open(page, '/blog.html');
+        await link.click();
+        await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+        await expect(link).toHaveAccessibleName('Iniciar sesión');
+        await expect(link).not.toHaveClass(/has-unread/);
+    });
+
+    test('con servidor, el nombre del botón dice cuántas hay sin leer, en los dos idiomas', async ({ page }) => {
+        const answer = await withServer(page, { '/api/me': { ...signedIn(), notifications: { unread: 3 } } });
+        await open(page, '/blog.html');
+        const link = page.locator('#account-link');
+        await expect(link).toHaveAccessibleName('Mi campus: menú de la cuenta, 3 sin leer');
+        await page.evaluate(() => localStorage.setItem('solara-language', '["en"]'));
+        await page.addInitScript(() => localStorage.setItem('solara-language', '["en"]'));
+        await open(page, '/blog.html');
+        await expect(link).toHaveAccessibleName('My campus: account menu, 3 unread');
+        answer('/api/me', { ...signedIn(), notifications: { unread: 0 } });
+        await open(page, '/blog.html');
+        await expect(link).toHaveAccessibleName('My campus: account menu');
+    });
+
     test('cerrar sesión: la página queda abierta, ya sin la cuenta', async ({ page }) => {
         await signIn(page, '/blog.html');
         await page.locator('#account-link').click();
@@ -627,19 +662,45 @@ test.describe('menú de la cuenta', () => {
 
 test('Ayuda: en un celular, mientras se escribe en un campo queda solo su ícono', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await withServer(page);
+    await open(page, '/blog.html');
+    const help = page.locator('.help-bubble');
+    const width = () => help.evaluate((button) => Math.round(button.getBoundingClientRect().width));
+    const search = page.locator('main input[type="search"]').first();
+    const whole = await width();
+    expect(whole).toBeGreaterThan(80);
+    await search.focus();
+    await expect.poll(width).toBeLessThan(whole - 30);
+    await expect(help).toHaveAccessibleName('Ayuda');
+    await search.blur();
+    await expect.poll(width).toBe(whole);
+    // En una casilla no hay teclado en pantalla: no cambia.
     await page.goto('./login.html#crear');
+    await page.locator('#signup-first').focus();
+    await expect(page.locator('.help-chat')).toHaveClass(/is-small/);
+    await page.locator('#signup-first').blur();
+    await expect(page.locator('.help-chat')).not.toHaveClass(/is-small/);
+    await page.locator('#signup-marketing').focus();
+    await expect(page.locator('.help-chat')).not.toHaveClass(/is-small/);
+});
+
+test('Ayuda: entero al llegar; al bajar, o si taparía un botón o un texto, queda solo su ícono', async ({ page }) => {
+    await page.setViewportSize({ width: 1536, height: 864 });
+    await open(page, '/blog.html');
     const help = page.locator('.help-bubble');
     const width = () => help.evaluate((button) => Math.round(button.getBoundingClientRect().width));
     const whole = await width();
-    await page.locator('#signup-first').focus();
-    await expect.poll(width).toBeLessThan(whole - 30);
+    expect(whole).toBeGreaterThan(80);
+    await page.evaluate(() => scrollTo({ top: 700, behavior: 'instant' }));
+    await expect.poll(width).toBe(44);
     await expect(help).toHaveAccessibleName('Ayuda');
-    await page.locator('#signup-first').blur();
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
     await expect.poll(width).toBe(whole);
-    // En una casilla no hay teclado en pantalla: no cambia.
-    await page.locator('#signup-marketing').focus();
-    expect(await width()).toBe(whole);
+    // En la verificación de un certificado, a 390 px, no tapa el campo ni el botón.
+    await page.setViewportSize({ width: 390, height: 660 });
+    await open(page, '/certificado.html');
+    const [bubble, button] = await Promise.all([help.boundingBox(), page.locator('#verify-form button').boundingBox()]);
+    const clear = bubble.y >= button.y + button.height || bubble.y + bubble.height <= button.y || bubble.width === 44;
+    expect(clear).toBe(true);
 });
 
 test('el aviso del entorno es una zona con nombre, en los dos idiomas', async ({ page }) => {
@@ -670,17 +731,17 @@ test('fotos: el celular baja copias livianas y una foto subida desde el panel se
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
     const page = await context.newPage();
     const photos = [];
-    page.on('request', (request) => { const { pathname } = new URL(request.url()); if (pathname.endsWith('.jpg')) photos.push(pathname); });
+    page.on('request', (request) => { const { pathname } = new URL(request.url()); if (/\.(jpg|webp)$/.test(pathname)) photos.push(pathname); });
     for (const path of ['/', '/catalogo.html', '/blog.html', '/cursos/biodiversidad.html']) {
         photos.length = 0;
         await page.goto(path, { waitUntil: 'networkidle' });
         for (const image of await page.locator('main img[srcset]').all()) if (await image.isVisible()) await image.scrollIntoViewIfNeeded();
-        await expect.poll(() => photos.filter((file) => /^\/media\/(480|960)\//.test(file)).length, path).toBeGreaterThan(0);
+        await expect.poll(() => photos.filter((file) => /^\/media\/(480|960)\/.+\.webp$/.test(file)).length, path).toBeGreaterThan(0);
         const originals = photos.filter((file) => Object.hasOwn(SITE_PHOTOS, file.slice('/media/'.length, -'.jpg'.length)));
         expect(originals, `${path}: fotos completas`).toEqual([]);
     }
     await withServer(page, { '/api/site-data': siteData((site) => { site.courses[0].image = 'subida-en-el-panel'; }) });
-    await page.route('**/media/subida-en-el-panel.jpg', (route) => route.fulfill({ path: 'site/media/480/field.jpg' }));
+    await page.route('**/media/subida-en-el-panel.jpg', (route) => route.fulfill({ path: 'site/media/field.jpg' }));
     await page.goto('/catalogo.html');
     const uploaded = page.locator('.course-row-media img[src="./media/subida-en-el-panel.jpg"]').first();
     await expect(uploaded).toBeVisible();
@@ -693,4 +754,29 @@ test('portada: las copias escritas en el HTML son las de photos.js', () => {
     const found = [...html.matchAll(/src="\.\/media\/([a-z-]+)\.jpg" srcset="([^"]+)"/g)];
     expect(found.length).toBe(5);
     for (const [, name, written] of found) expect(written, name).toBe(srcset(name));
+});
+
+test('celular de alta densidad: las tarjetas bajan la copia de 960 px, no la de 1280', async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    for (const [path, cards] of [['/', '.home-course-media img, .editorial-card .post-media img'], ['/blog.html', '.editorial-card .post-media img'], ['/catalogo.html', '.course-row-media img']]) {
+        await open(page, path);
+        const images = page.locator(cards);
+        expect(await images.count(), path).toBeGreaterThan(2);
+        for (const image of await images.all()) {
+            await image.scrollIntoViewIfNeeded();
+            await expect.poll(() => image.evaluate((node) => node.complete && node.currentSrc.split('/media/')[1]), path).toMatch(/^960\//);
+        }
+    }
+    await context.close();
+});
+
+test('las fotos de 404 y Organizaciones se describen en el idioma elegido', async ({ page }) => {
+    for (const [path, es] of [['/404.html', 'Puente colgante en el bosque nuboso de Monteverde'], ['/organizaciones.html', 'Bosque nuboso']]) {
+        await open(page, path);
+        await expect(page.locator('.org-hero-photo'), path).toHaveAttribute('alt', es);
+    }
+    await page.addInitScript(() => localStorage.setItem('solara-language', '["en"]'));
+    await open(page, '/organizaciones.html');
+    await expect(page.locator('.org-hero-photo')).toHaveAttribute('alt', 'Cloud forest');
 });

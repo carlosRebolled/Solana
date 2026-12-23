@@ -1,0 +1,172 @@
+// Modelo Notification (tablas notifications y notification_recipients): avisos de la bandeja del campus. El texto se
+// guarda una vez; cada persona a la que le llega tiene su fila, con cuándo la leyó y cuándo la borró.
+import { matchesWords, where, words } from './search.js';
+
+// Las que escribe el equipo: aviso del servicio, novedad o promoción (solo a quien las aceptó) y respuesta a un mensaje.
+export const TEAM_KINDS = ['notice', 'news', 'answer'];
+export const AUDIENCES = ['all', 'course', 'user'];
+// Filtros de la bandeja. Lo que no está en ninguno (compras, créditos, contraseña…) es de la cuenta.
+export const GROUPS = {
+    team: [...TEAM_KINDS, 'reply', 'chat'],
+    courses: ['course_open', 'course_date', 'course_available', 'lessons', 'access', 'access_removed', 'scholarship', 'certificate', 'certificate_revoked', 'certificate_restored']
+};
+const listed = (kinds) => kinds.map((kind) => `'${kind}'`).join(', ');
+const GROUP_SQL = { team: `n.kind IN (${listed(GROUPS.team)})`, courses: `n.kind IN (${listed(GROUPS.courses)})`, account: `n.kind NOT IN (${listed([...GROUPS.team, ...GROUPS.courses])})` };
+export const FILTERS = ['unread', ...Object.keys(GROUP_SQL)];
+
+const FIELDS = ['id', 'event_key', 'kind', 'audience', 'user_id', 'course_id', 'feedback_id', 'title_es', 'title_en', 'body_es', 'body_en', 'link', 'event_on', 'event_time', 'created_by', 'created_at'];
+
+// El aviso se guarda solo si el hecho quedó guardado en ese mismo lote. Los datos de cada condición van en `values`.
+const WHEN = {
+    order: 'EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = ?)',
+    enrolled: 'EXISTS (SELECT 1 FROM enrollments WHERE user_id = ? AND course_id = ?)',
+    granted: 'EXISTS (SELECT 1 FROM enrollments WHERE user_id = ? AND course_id = ? AND granted_at = ?)',
+    redeemed: 'EXISTS (SELECT 1 FROM agreement_redemptions WHERE agreement_id = ? AND user_id = ? AND course_id = ? AND redeemed_at = ?)',
+    certificate: 'EXISTS (SELECT 1 FROM certificates WHERE id = ? AND revoked_at IS ?)',
+    credited: 'EXISTS (SELECT 1 FROM credit_ledger WHERE user_id = ? AND reason = ? AND reference = ? AND order_id = ?)',
+    opened: 'EXISTS (SELECT 1 FROM courses WHERE id = ? AND open_notice_at = ?)'
+};
+
+// A quién le llega. Las cuentas desactivadas no cuentan; las novedades van solo a quien las aceptó.
+const ACCEPTS = "u.status = 'active' AND (n.kind <> 'news' OR u.marketing_opt_in = 1)";
+const PEOPLE = {
+    user: 'SELECT n.id, n.user_id FROM notifications n WHERE n.id = ?1',
+    all: `SELECT n.id, u.id FROM notifications n JOIN users u ON u.role = 'student' AND ${ACCEPTS} WHERE n.id = ?1`,
+    // ?2: solo quien ya tenía el curso antes de esa fecha (null = todos).
+    course: `SELECT n.id, u.id FROM notifications n JOIN enrollments e ON e.course_id = n.course_id AND (?2 IS NULL OR e.granted_at < ?2)
+        JOIN users u ON u.id = e.user_id AND ${ACCEPTS} WHERE n.id = ?1`,
+    // Quien pidió «Avísame» con su cuenta (o con su correo ya confirmado) y todavía no tiene el curso.
+    leads: `SELECT DISTINCT n.id, u.id FROM notifications n JOIN course_leads l ON l.course_id = n.course_id
+        JOIN users u ON (u.id = l.user_id OR (u.email = l.email AND u.email_verified = 1)) AND ${ACCEPTS}
+        WHERE n.id = ?1 AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = u.id AND e.course_id = n.course_id)`
+};
+
+const VISIBLE = 'user_id = ? AND hidden_at IS NULL';
+
+// Lo que muestra el panel de cada una: curso, quién la envió, a quién y cuántas personas la recibieron y la leyeron.
+const LISTED = `SELECT n.*, c.title_es AS course_title, a.full_name AS author, p.full_name AS person, p.email AS person_email,
+        (SELECT COUNT(*) FROM notification_recipients r WHERE r.notification_id = n.id) AS people,
+        (SELECT COUNT(read_at) FROM notification_recipients r WHERE r.notification_id = n.id) AS reads
+    FROM notifications n LEFT JOIN courses c ON c.id = n.course_id LEFT JOIN users a ON a.id = n.created_by LEFT JOIN users p ON p.id = n.user_id`;
+
+export const Notification = {
+    // Sentencias para sumar al lote del hecho: el aviso (si el hecho quedó guardado y no se avisó antes) y a quién le llega.
+    // Como `id` es nuevo en cada llamada, si el aviso ya existía no se agrega a nadie. Uno sin destinatarios no se guarda.
+    statements(db, data, { when = null, values = [], before = null } = {}) {
+        const row = { user_id: null, course_id: null, feedback_id: null, link: null, event_on: null, event_time: null, created_by: null, ...data };
+        return [
+            db.prepare(`INSERT OR IGNORE INTO notifications (${FIELDS.join(', ')}) SELECT ${FIELDS.map(() => '?').join(', ')} WHERE ${when ? WHEN[when] : '1'}`)
+                .bind(...FIELDS.map((field) => row[field]), ...values),
+            db.prepare(`INSERT INTO notification_recipients (notification_id, user_id) ${PEOPLE[row.audience]}`).bind(row.id, ...(row.audience === 'course' ? [before] : [])),
+            ...(row.audience === 'user' ? [] : [db.prepare('DELETE FROM notifications WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM notification_recipients WHERE notification_id = ?1)').bind(row.id)])
+        ];
+    },
+
+    // ---------- Bandeja de cada persona: siempre con su user_id ----------
+
+    async unread(db, userId) {
+        return (await db.prepare(`SELECT COUNT(*) AS total FROM notification_recipients WHERE ${VISIBLE} AND read_at IS NULL`).bind(userId).first()).total;
+    },
+
+    // De la más nueva a la más vieja. `before`: el id de la última que ya se mostró. `filter`: uno de FILTERS.
+    async inbox(db, userId, { filter = null, before = null, limit }) {
+        const only = filter === 'unread' ? 'AND r.read_at IS NULL' : filter ? `AND ${GROUP_SQL[filter]}` : '';
+        const { results } = await db.prepare(`SELECT n.*, r.read_at FROM notification_recipients r JOIN notifications n ON n.id = r.notification_id
+            WHERE r.user_id = ? AND r.hidden_at IS NULL ${only} AND (? IS NULL OR r.notification_id < ?) ORDER BY r.notification_id DESC LIMIT ?`).bind(userId, before, before, limit).all();
+        return results;
+    },
+
+    // Cuántas hay en cada filtro, para no ofrecer uno vacío.
+    counts: (db, userId) => db.prepare(`SELECT COUNT(*) AS total, COUNT(*) - COUNT(r.read_at) AS unread, ${Object.entries(GROUP_SQL).map(([name, sql]) => `COUNT(CASE WHEN ${sql} THEN 1 END) AS ${name}`).join(', ')}
+        FROM notification_recipients r JOIN notifications n ON n.id = r.notification_id WHERE r.user_id = ? AND r.hidden_at IS NULL`).bind(userId).first(),
+
+    // Las que tienen fecha, para el calendario del campus. También las que la persona borró de la bandeja: la fecha sigue en pie.
+    async dated(db, userId, from) {
+        const { results } = await db.prepare(`SELECT n.*, r.read_at FROM notification_recipients r JOIN notifications n ON n.id = r.notification_id
+            WHERE r.user_id = ? AND n.event_on >= ? AND n.withdrawn_at IS NULL ORDER BY n.event_on, n.event_time, n.id LIMIT 100`).bind(userId, from).all();
+        return results;
+    },
+
+    // Devuelven false si no es de esa persona. Marcar dos veces no cambia la primera fecha.
+    async setRead(db, userId, id, read) {
+        const at = read ? new Date().toISOString() : null;
+        const result = await db.prepare(`UPDATE notification_recipients SET read_at = CASE WHEN ?1 IS NULL THEN NULL ELSE COALESCE(read_at, ?1) END
+            WHERE notification_id = ?2 AND user_id = ?3 AND hidden_at IS NULL`).bind(at, id, userId).run();
+        return result.meta.changes > 0;
+    },
+
+    // Hasta la última que la persona tenía a la vista: una que llegue en ese momento sigue sin leer.
+    markAllRead: (db, userId, until) => db.prepare(`UPDATE notification_recipients SET read_at = ? WHERE ${VISIBLE} AND read_at IS NULL AND notification_id <= ?`)
+        .bind(new Date().toISOString(), userId, until).run(),
+
+    async hide(db, userId, id) {
+        const at = new Date().toISOString();
+        const result = await db.prepare('UPDATE notification_recipients SET hidden_at = ?1, read_at = COALESCE(read_at, ?1) WHERE notification_id = ?2 AND user_id = ?3 AND hidden_at IS NULL')
+            .bind(at, id, userId).run();
+        return result.meta.changes > 0;
+    },
+
+    // Deshacer un borrado. Una que el equipo retiró no vuelve.
+    async restore(db, userId, id, read) {
+        const result = await db.prepare(`UPDATE notification_recipients SET hidden_at = NULL, read_at = CASE WHEN ?1 THEN read_at END WHERE notification_id = ?2 AND user_id = ?3
+            AND hidden_at IS NOT NULL AND EXISTS (SELECT 1 FROM notifications WHERE id = ?2 AND withdrawn_at IS NULL)`).bind(read ? 1 : 0, id, userId).run();
+        return result.meta.changes > 0;
+    },
+
+    // Un aviso que se renueva (hay respuestas nuevas en el chat): se quita el anterior en el mismo lote que guarda el nuevo,
+    // que así sube al principio y vuelve a estar sin leer.
+    forgetStatement: (db, key) => db.prepare('DELETE FROM notifications WHERE event_key = ?').bind(key),
+    // Marcarlo como leído cuando la persona ya vio lo que avisaba.
+    readByKeyStatement: (db, userId, key) => db.prepare(`UPDATE notification_recipients SET read_at = ? WHERE ${VISIBLE} AND read_at IS NULL
+        AND notification_id = (SELECT id FROM notifications WHERE event_key = ?)`).bind(new Date().toISOString(), userId, key),
+
+    // ---------- Panel ----------
+
+    find: (db, id) => db.prepare(`${LISTED} WHERE n.id = ?`).bind(id).first(),
+    findByKey: (db, key) => db.prepare('SELECT * FROM notifications WHERE event_key = ?').bind(key).first(),
+
+    // Cuántas personas recibirían un envío, con las mismas reglas de PEOPLE.
+    async audienceCount(db, { audience, course = null, news = false }) {
+        const accepts = `u.status = 'active'${news ? ' AND u.marketing_opt_in = 1' : ''}`;
+        const row = audience === 'all'
+            ? await db.prepare(`SELECT COUNT(*) AS total FROM users u WHERE u.role = 'student' AND ${accepts}`).first()
+            : await db.prepare(`SELECT COUNT(*) AS total FROM enrollments e JOIN users u ON u.id = e.user_id AND ${accepts} WHERE e.course_id = ?`).bind(course).first();
+        return row.total;
+    },
+
+    // Historial. `team`: las que escribió el equipo (false = las automáticas, null = todas); `by`: solo las de esa persona o las
+    // que fueron para un grupo. `author` y `notAuthor`: las que envió esa persona, o las de las demás.
+    async history(db, { q = '', team = true, audience = null, withdrawn = null, by = null, author = null, notAuthor = null, limit, offset }) {
+        const { where: filter, binds } = where([
+            [team !== null, `n.kind ${team ? '' : 'NOT '}IN (${listed(TEAM_KINDS)})`], [audience, 'n.audience = ?', audience], [by, "(n.audience <> 'user' OR n.created_by = ?)", by],
+            [author, 'n.created_by = ?', author], [notAuthor, 'n.created_by IS NOT ?', notAuthor], [withdrawn !== null, `n.withdrawn_at IS ${withdrawn ? 'NOT ' : ''}NULL`],
+            [q, matchesWords(['n.title_es', 'n.body_es', 'n.title_en', 'n.body_en']), words(q)]
+        ]);
+        const [rows, total] = await db.batch([
+            db.prepare(`${LISTED} ${filter} ORDER BY n.id DESC LIMIT ${limit} OFFSET ${offset}`).bind(...binds),
+            db.prepare(`SELECT COUNT(*) AS total FROM notifications n ${filter}`).bind(...binds)
+        ]);
+        return { rows: rows.results, total: total.results[0].total };
+    },
+
+    async recipients(db, id, { limit, offset }) {
+        const { results } = await db.prepare(`SELECT u.id, u.full_name AS name, u.email, r.read_at FROM notification_recipients r JOIN users u ON u.id = r.user_id
+            WHERE r.notification_id = ? ORDER BY r.read_at IS NULL, u.full_name LIMIT ${limit} OFFSET ${offset}`).bind(id).all();
+        return results;
+    },
+
+    // Retirar: desaparece de todas las bandejas y queda en el historial con quién la retiró.
+    withdrawStatements: (db, id, userId, at) => [
+        db.prepare('UPDATE notifications SET withdrawn_at = ?, withdrawn_by = ? WHERE id = ? AND withdrawn_at IS NULL').bind(at, userId, id),
+        db.prepare('UPDATE notification_recipients SET hidden_at = ? WHERE notification_id = ? AND hidden_at IS NULL').bind(at, id)
+    ],
+
+    deleteOlderStatement: (db, before) => db.prepare('DELETE FROM notifications WHERE created_at < ?').bind(before),
+
+    // Lo que ve la persona: nunca quién del equipo la escribió ni la clave interna.
+    toPublic: (row) => ({
+        id: row.id, kind: row.kind, titleEs: row.title_es, titleEn: row.title_en, bodyEs: row.body_es, bodyEn: row.body_en,
+        group: Object.keys(GROUPS).find((name) => GROUPS[name].includes(row.kind)) ?? 'account',
+        link: row.link, course: row.course_id, eventOn: row.event_on, eventTime: row.event_time, date: row.created_at, read: Boolean(row.read_at)
+    })
+};

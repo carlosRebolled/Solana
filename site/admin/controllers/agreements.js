@@ -1,15 +1,16 @@
 // Controlador de convenios de becas: lista, crear, editar, ver quién las usó y borrar.
 import { refresh } from '../core/events.js';
-import { toast, busy, dialog, openWith, confirmAction, bindListSearch } from '../core/ui.js';
+import { toast, busy, dialog, openWith, confirmAction, startList, bindListSearch, bindFilters, bindRowMenus, bindCopy } from '../core/ui.js';
 import { endOfDay, expiryNote } from '../core/format.js';
 import { Agreements } from '../models/sales.js';
 import { Courses } from '../models/catalog.js';
+import { exportUrl } from '../models/site.js';
 import { agreementsPage, agreementForm, agreementDetail } from '../views/agreements.js';
 
-export async function index({ el }) {
+export async function index({ el, query }) {
+    startList(el, 'Convenios y becas');
     const [list, courses] = await Promise.all([Agreements.all(), Courses.all()]);
-    el.innerHTML = agreementsPage({ agreements: list, courses });
-    bindListSearch(el);
+    el.innerHTML = agreementsPage({ agreements: list, courses, state: query.get('estado') ?? '' });
 
     const edit = (agreement) => dialog(agreementForm(agreement, courses), {
         wide: true,
@@ -27,9 +28,14 @@ export async function index({ el }) {
         if (!button || !id) return;
         const agreement = list.find((item) => item.id === id);
         if (button.matches('[data-edit]')) return edit(agreement);
-        if (button.matches('[data-detail]')) return openWith(button, () => Agreements.find(id), (detail) => dialog(agreementDetail(detail)));
-        if (await confirmAction(`Se borrará el convenio con ${agreement.institution}. Si ya tiene becas usadas, solo se desactiva y quienes la usaron conservan su curso.`, { label: 'Borrar convenio' })) {
+        if (button.matches('[data-detail]')) return openWith(button, async () => ({ ...await Agreements.find(id), exportUrl: await exportUrl('scholarships', { agreement: id }) }), (detail) => dialog(agreementDetail(detail)));
+        if (button.matches('[data-delete]') && await confirmAction(`Se borrará el convenio con ${agreement.institution}. Si ya tiene becas usadas, solo se desactiva y quienes la usaron conservan su curso.`, { label: 'Borrar convenio', title: '¿Borrar el convenio?' })) {
             await busy(button, async () => { const result = await Agreements.remove(id); toast(result.disabled ? 'Convenio desactivado (ya tenía becas usadas).' : 'Convenio borrado.'); refresh(); });
         }
     });
+    bindRowMenus(el);
+    bindCopy(el);
+    if (!list.length) return;
+    bindListSearch(el);
+    bindFilters(el, 'convenios');
 }

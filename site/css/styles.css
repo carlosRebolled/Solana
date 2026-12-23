@@ -150,7 +150,6 @@ video { display: block; width: 100%; aspect-ratio: 16/9; background: var(--ink);
 .top .brand-mark { background:var(--lime); color:var(--ink); }
 .top .nav-actions .outline, .top .nav-actions select { color:var(--paper); background:transparent; border-color:color-mix(in srgb, currentColor 45%, transparent); }
 .top .nav-actions select option { color:var(--ink); background:var(--paper); }
-.top :focus-visible { outline-color:var(--lime); }
 .top #cart-count { background:var(--lime); color:var(--ink); }
 .home-hero {
     color:var(--ink);
@@ -303,9 +302,15 @@ video { display: block; width: 100%; aspect-ratio: 16/9; background: var(--ink);
 .help-bubble { display:flex; align-items:center; gap:.55rem; padding:.75rem 1rem; border:1px solid var(--forest); border-radius:2rem; background:var(--forest); color:var(--paper); box-shadow:0 4px 14px rgb(38 51 47 / .18); font-weight:750; }
 .help-icon { position:relative; width:1.15rem; height:.85rem; border:2px solid currentColor; border-radius:.25rem; }
 .help-icon::after { content:""; position:absolute; bottom:-.25rem; left:.12rem; width:.32rem; height:.32rem; background:var(--forest); border-left:2px solid currentColor; border-bottom:2px solid currentColor; transform:skewY(-35deg); }
-/* En un celular, mientras se escribe en un campo de la página, el botón queda solo con su ícono para no taparlo (js/help-chat.js). */
+/* Solo con su ícono, y pegado al borde, para no tapar la página (js/help-chat.js): en un celular mientras se escribe en un campo, y en
+   cualquier pantalla al bajar, si entre el texto y el borde no cabe el botón entero. */
 @media (max-width:620px) {
     .help-chat.is-small .help-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+}
+@media (max-width:1799px) {
+    .help-chat.is-down { right:max(8px, env(safe-area-inset-right)); }
+    .help-chat.is-down .help-bubble { box-sizing:border-box; justify-content:center; width:44px; height:44px; padding:0; }
+    .help-chat.is-down .help-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 }
 .help-panel { width:min(23rem, calc(100vw - 2rem)); max-height:calc(100dvh - 6rem); overflow:auto; background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:1rem; box-shadow:0 12px 32px rgb(38 51 47 / .12); }
 .help-header { display:flex; align-items:center; justify-content:space-between; gap:.6rem; padding:.85rem 1rem; background:var(--forest); color:var(--paper); }

@@ -67,6 +67,31 @@ function resultView() {
         <p class="verify-note">${tr('Es un certificado de finalización: confirma que la persona completó todas las clases del curso. No es una acreditación profesional oficial.', 'This is a certificate of completion: it confirms the person completed every lesson of the course. It is not an official professional accreditation.')}</p></div>`;
 }
 
+// Muestra del diploma con «SFS-XXXX-XXXX» para saber dónde buscar el folio. La dibuja el mismo código del certificado de verdad
+// (diploma.js), con su marca de agua «sin validez». Si no se puede dibujar, no queda un hueco: el formulario usa todo el ancho.
+let drawing = 0;
+async function drawSample() {
+    const box = root.querySelector('.verify-sample');
+    const course = courses.find((item) => item.id === 'campo') ?? courses[0];
+    if (!course) { box.remove(); return; }
+    const turn = ++drawing;
+    try {
+        const { drawDiploma } = await import('./diploma.js');
+        const canvas = document.createElement('canvas');
+        await drawDiploma({
+            language: lang(), name: tr('Nombre de la persona', 'Full name'), title: tr(course.title, englishCourses[course.id]?.[0] ?? course.title),
+            lessons: course.lessons.length, issuedAt: new Date().toISOString(), folio: 'SFS-XXXX-XXXX', state: 'demo'
+        }, { canvas, pixels: 1400 });
+        if (turn !== drawing || !box.isConnected) return; // se redibujó mientras tanto (cambio de idioma)
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', tr('Ejemplo de certificado: el folio está abajo, a la derecha de la fecha', 'Sample certificate: the number is at the bottom, to the right of the date'));
+        // En el celular el folio del diploma se ve muy chico: se dice dónde está. El lector de pantalla ya lo oye en el nombre de la imagen.
+        const note = Object.assign(document.createElement('p'), { className: 'verify-note', textContent: tr('El folio está abajo, a la derecha de la fecha.', 'The number is at the bottom, to the right of the date.') });
+        note.setAttribute('aria-hidden', 'true');
+        box.replaceChildren(canvas, note);
+    } catch { box.remove(); }
+}
+
 const folioHelp = () => tr('Escribe el folio como aparece en el certificado, por ejemplo SFS-7K3Q-X9M2.', 'Enter the number as printed on the certificate, for example SFS-7K3Q-X9M2.');
 
 function render() {
@@ -74,19 +99,21 @@ function render() {
     const field = $('verify-code');
     const typed = field?.value ?? folio ?? '';
     const invalid = field?.hasAttribute('aria-invalid');
-    root.innerHTML = `<header class="article-head"><div class="d-wrap article-wrap">
+    root.innerHTML = `<header class="article-head"><div class="d-wrap article-wrap verify-grid">
+            <div class="verify-ask">
             <div class="article-titles"><h1>${tr('Verificar un certificado', 'Verify a certificate')}</h1>
             <p class="article-intro">${tr('Escribe el folio que aparece en el certificado para comprobar que lo emitió Solara Field School.', 'Enter the number printed on the certificate to check that Solara Field School issued it.')}</p></div>
-        </div></header>
-        <section class="article-reading"><div class="d-wrap article-wrap">
             <form class="verify-form" id="verify-form" novalidate>
                 <label for="verify-code">${tr('Folio del certificado', 'Certificate number')}</label>
                 <div class="verify-row"><input id="verify-code" type="text" autocomplete="off" spellcheck="false" maxlength="20" placeholder="SFS-XXXX-XXXX" value="${esc(typed)}" aria-describedby="verify-msg"${invalid ? ' aria-invalid="true"' : ''}>
                 <button class="d-btn is-primary" type="submit">${tr('Verificar', 'Verify')}</button></div>
                 <p class="form-message" id="verify-msg" role="status" aria-live="polite">${invalid ? folioHelp() : ''}</p>
             </form>
-            ${resultView()}
-        </div></section>`;
+            </div>
+            <div class="verify-sample"></div>
+        </div></header>
+        ${result ? `<section class="article-reading"><div class="d-wrap article-wrap">${resultView()}</div></section>` : ''}`;
+    drawSample();
     $('verify-form').addEventListener('submit', (event) => {
         event.preventDefault();
         const next = normalizeFolio($('verify-code').value);

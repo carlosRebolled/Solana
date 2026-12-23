@@ -6,12 +6,13 @@ import { authorize } from '../../policies/StaffPolicy.js';
 import { ensureCanUpdate, ensureCanDelete } from '../../policies/UserPolicy.js';
 import { User } from '../../models/User.js';
 import { Session } from '../../models/Session.js';
-import { Certificate } from '../../models/Certificate.js';
+import { setCertificateRevoked } from '../../services/CertificateService.js';
 import * as users from '../../services/UserService.js';
-import { userDetail } from '../../services/AdminService.js';
+import { userDetail, workSince } from '../../services/AdminService.js';
 import * as rewards from '../../services/RewardService.js';
-import { storeUserRequest, updateUserRequest, grantEnrollmentRequest, userSearchRequest, creditAdjustRequest } from '../../requests/people.js';
+import { storeUserRequest, updateUserRequest, grantEnrollmentRequest, creditAdjustRequest } from '../../requests/people.js';
 import { pageRequest } from '../../requests/site.js';
+import { userListRequest } from '../../requests/lists.js';
 
 const origin = (request) => new URL(request.url).origin;
 
@@ -19,8 +20,8 @@ export async function index(request, env) {
     await authorize(env, request, 'users');
     const url = new URL(request.url);
     const page = pageRequest(url);
-    const { rows, total } = await User.search(env.DB, { ...userSearchRequest(url), ...page });
-    return json({ users: rows.map(User.toAdmin), total, page: page.page, pageSize: page.pageSize });
+    const [{ rows, total }, overview] = await Promise.all([User.search(env.DB, { ...userListRequest(url), workSince: workSince(), ...page }), User.overview(env.DB)]);
+    return json({ users: rows.map(User.toAdmin), total, ...overview, page: page.page, pageSize: page.pageSize });
 }
 
 export async function show(request, env, { id }) {
@@ -48,7 +49,7 @@ export async function update(request, env, { id }) {
     await audit(env, request, admin, 'user.update', id, changed);
     // Al cambiar su propio correo se cierran sus otras sesiones; en este dispositivo sigue, para que vea el enlace.
     const headers = id === admin.id && changed.email ? { 'Set-Cookie': await createSession(env, request, id) } : {};
-    return json({ ok: true, ...(resetLink ? { resetLink, reason, expiresInHours: users.RESET_LINK_HOURS } : {}) }, { headers });
+    return json({ ok: true, ...(resetLink ? { resetLink, reason, email: data.email, expiresInHours: users.RESET_LINK_HOURS } : {}) }, { headers });
 }
 
 export async function destroy(request, env, { id }) {
@@ -103,7 +104,7 @@ export async function createResetLink(request, env, { id }) {
 export async function setCertificate(request, env, { folio }) {
     const admin = await authorize(env, request, 'users');
     const { revoked } = await readJson(request);
-    if (!(await Certificate.setRevoked(env.DB, folio, revoked === true ? new Date().toISOString() : null))) throw notFound('Certificado no encontrado.');
+    await setCertificateRevoked(env, folio, revoked === true);
     await audit(env, request, admin, revoked === true ? 'certificate.revoke' : 'certificate.restore', folio);
     return json({ ok: true });
 }

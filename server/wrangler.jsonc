@@ -51,8 +51,9 @@
     "send_email": [
         { "name": "EMAIL", "allowed_sender_addresses": ["info@solarafieldschool.com"] }
     ],
-    // Limpieza diaria de sesiones vencidas y pedidos abandonados (ver «scheduled» en src/index.js).
-    "triggers": { "crons": ["17 3 * * *"] },
+    // Tarea diaria (ver «scheduled» en src/index.js): limpieza y avisos del campus. Son las 00:10 de Costa Rica (UTC−6): los
+    // cursos que abren hoy se avisan apenas empieza el día.
+    "triggers": { "crons": ["10 6 * * *"] },
     "observability": { "enabled": true }
     // Secretos (no van en este archivo): wrangler secret put <NOMBRE> --config server/wrangler.jsonc
     //   PAYPAL_CLIENT_ID, PAYPAL_SECRET, PAYPAL_WEBHOOK_ID, SETUP_TOKEN, GOOGLE_SERVICE_ACCOUNT

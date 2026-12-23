@@ -5,12 +5,13 @@ import { currentUser } from '../lib/auth.js';
 import { fromBucket, fromAssets } from '../lib/streaming.js';
 import { lessonAccess } from '../policies/LessonPolicy.js';
 import { LessonFile } from '../models/LessonFile.js';
-import { siteImageReplaced } from '../services/SiteMediaService.js';
+import { siteImageReplaced, siteFileReplaced } from '../services/SiteMediaService.js';
 import { securityHeaders } from '../lib/http.js';
 
 const IMAGE = /^[a-z0-9]+(?:-[a-z0-9]+)*\.(?:jpg|jpeg|png|webp|svg)$/;
-// Copias livianas de las fotos del sitio (site/js/photos.js): /media/480/field.jpg, /media/1280/field.jpg.
-const PHOTO_COPY = /^(?:480|960|1280)\/([a-z0-9]+(?:-[a-z0-9]+)*\.jpg)$/;
+// Copias livianas de las fotos del sitio (site/js/photos.js): /media/480/field.webp, /media/1400/field.webp, y la que sale
+// al compartir un enlace, /media/compartir/field.jpg. Las .jpg de 480, 960 y 1280 las pide quien dejó abierta una página de antes.
+const PHOTO_COPY = /^(?:(?:480|960|1280|1400|1920)\/([a-z0-9]+(?:-[a-z0-9]+)*)\.(?:webp|jpg)|compartir\/([a-z0-9]+(?:-[a-z0-9]+)*)\.jpg)$/;
 // Logos subidos desde el panel («Logos»): solo están en R2.
 const LOGO = /^logos\/[a-z0-9]+(?:-[a-z0-9]+)*\.(?:png|jpg|webp)$/;
 const VIDEO = /^([a-z0-9]+(?:-[a-z0-9]+)*)-(\d{1,3})\.mp4$/;
@@ -55,11 +56,14 @@ export async function serveMedia(request, env, url) {
     const copy = name.match(PHOTO_COPY);
     if (copy) {
         // Si esa foto se cambió en el panel, sus copias son de la anterior: se entrega la nueva.
-        const key = `images/${copy[1]}`;
+        const key = `images/${copy[1] ?? copy[2]}.jpg`;
         const changed = await siteImageReplaced(env, key) && await fromBucket(env, request, key, 'public, max-age=300');
         return changed || fromAssets(env, request, `/media/${name}`, 'public, max-age=300');
     }
     if (IMAGE.test(name)) {
+        // Un archivo que viene con el sitio y no se cambió en el panel sale siempre del sitio: la copia que «Imágenes»
+        // guarda en R2 es de cuando se abrió por primera vez y puede ser anterior a la de hoy.
+        if (await siteFileReplaced(env, name) === false) return fromAssets(env, request, `/media/${name}`, 'public, max-age=300');
         // Primero la versión del panel (portada en images/ o logo en logos/, con cualquier formato), si
         // no, el archivo del sitio. Caché corta: si se cambia en el panel, el sitio la muestra pronto.
         const base = name.replace(/\.[a-z]+$/, '');

@@ -1,5 +1,6 @@
 // Modelo de los textos fijos del sitio: los originales se leen de las páginas; los cambios, del ajuste `texts`.
 import { textsOf } from '../../js/texts.js';
+import { changedMeanwhile, STALE_TEXT } from '../../js/changed-meanwhile.js';
 import { Settings } from './site.js';
 
 export const PAGES = [
@@ -35,9 +36,11 @@ export const Texts = {
         const [changes, ...pages] = await Promise.all([current(), ...PAGES.map(async (entry) => ({ page: entry[0], texts: await read(entry) }))]);
         return merge(pages, changes);
     },
-    // Se parte de lo último guardado para no pisar lo que otra persona cambió mientras tanto. `value` null: vuelve al original.
-    async save(key, value) {
-        const { [key]: previous, ...rest } = await current();
+    // Se parte de lo último guardado para no pisar los demás textos que otra persona cambió mientras tanto. `value` null: vuelve
+    // al original. `before`: lo que mostraba la ventana; si este mismo texto ya es otro, no se reemplaza sin verlo.
+    async save(key, value, before) {
+        const { [key]: now = null, ...rest } = await current();
+        if (changedMeanwhile(before, now, value)) throw Object.assign(new Error(STALE_TEXT), { status: 409, code: 'stale' });
         await Settings.save('texts', value ? { ...rest, [key]: value } : rest);
     }
 };

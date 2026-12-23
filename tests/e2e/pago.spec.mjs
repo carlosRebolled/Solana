@@ -3,6 +3,7 @@
 import { test, expect } from '@playwright/test';
 import { countries } from '../../site/js/account-fields.js';
 import { mockServer, failure, student } from './pago-server.mjs';
+import { answerAsk } from './ask.mjs';
 
 const pay = (page) => page.locator('#paypal-button');
 const total = (page) => page.locator('#order-total');
@@ -17,6 +18,11 @@ async function applyCoupon(page, code) {
     await page.fill('#discount-code', code);
     await page.locator('#discount-apply').click();
 }
+const language = async (page, value) => {
+    await page.locator('#settings-toggle').click();
+    await page.locator(`#settings-panel [data-group="language"] [data-value="${value}"]`).click();
+    await page.keyboard.press('Escape');
+};
 const coupon = (value, kind = 'percent') => ({ code: 'PRUEBA', kind, value, label: ['Prueba', 'Test'] });
 const session = { 'solara-demo-session': JSON.stringify({ account: 'demo', since: '2026-12-22T00:00:00.000Z' }) };
 const borderColor = (locator) => locator.evaluate((node) => getComputedStyle(node).borderColor);
@@ -115,6 +121,55 @@ test('pago: la lista de países es la del registro, con el de la cuenta elegido'
     await page.locator('#paypal-ok').click();
     await expect(page.locator('.demo-approved')).toBeVisible();
     expect(server.sent('POST /api/checkout')[0].buyer).toEqual({ name: 'Ana Solís', email: 'ana@example.com', country: 'OT' });
+});
+
+// Con el pago confirmado no queda nada por llenar ni por pagar. Si se agrega otro curso, vuelve a ser la página de pago.
+const steps = (page) => page.locator('.co-steps li').evaluateAll((nodes) => nodes.map((node) => `${node.innerText.replace(/\s+/g, ' ').trim()}${node.hasAttribute('data-done') ? ' ✓' : ''}${node.getAttribute('aria-current') ? ' ←' : ''}`));
+test('pago confirmado: la página pasa al último paso, y con otro curso en el carrito vuelve a pedir los datos', async ({ page }) => {
+    await mockServer(page, { paypal: true });
+    await page.goto('/pago.html');
+    await expect(page.locator('#checkout-title')).toHaveText('Completa tu matrícula');
+    expect(await steps(page)).toEqual(['1. Selección (listo) ✓', '2 Datos y pago ←', '3 Acceso']);
+    await confirmOrder(page);
+    await page.locator('#paypal-ok').click();
+    await expect(page.locator('#checkout-title')).toHaveText('Tu matrícula está lista');
+    expect(await steps(page)).toEqual(['1. Selección (listo) ✓', '2. Datos y pago (listo) ✓', '3 Acceso ←']);
+    for (const part of ['.co-summary', '.co-form > .co-card', '.co-terms', '#paypal-button']) await expect(page.locator(part).first(), part).toBeHidden();
+    await expect(page.locator('#demo-approval').getByRole('link', { name: 'Ir a mis cursos' })).toBeVisible();
+    await language(page, 'en');
+    await expect(page.locator('#checkout-title')).toHaveText('Your enrollment is ready');
+    await language(page, 'es');
+    // Otro curso, desde el carrito de otra pestaña.
+    await page.evaluate(() => { localStorage.setItem('solara-demo-cart', '["biodiversidad"]'); dispatchEvent(new StorageEvent('storage', { key: 'solara-demo-cart' })); });
+    await expect(page.locator('#checkout-title')).toHaveText('Completa tu matrícula');
+    await expect(pay(page)).toBeVisible();
+    await expect(page.locator('#order-items')).toContainText('Observación de biodiversidad');
+    expect(await steps(page)).toEqual(['1. Selección (listo) ✓', '2 Datos y pago ←', '3 Acceso']);
+});
+
+test('pago confirmado y otro curso a medio pagar: al quitarlo, el carrito vacío dice a dónde seguir', async ({ page }) => {
+    await mockServer(page, { paypal: true });
+    await page.goto('/pago.html');
+    await confirmOrder(page);
+    await page.locator('#paypal-ok').click();
+    await expect(page.locator('#checkout-title')).toHaveText('Tu matrícula está lista');
+    await page.evaluate(() => { localStorage.setItem('solara-demo-cart', '["biodiversidad"]'); dispatchEvent(new StorageEvent('storage', { key: 'solara-demo-cart' })); });
+    await confirmOrder(page);
+    await expect(page.locator('#paypal-ok')).toBeVisible();
+    await page.locator('[data-remove-item="biodiversidad"]').click();
+    await expect(page.locator('#checkout-title')).toHaveText('Completa tu matrícula');
+    await expect(page.locator('#order-items')).toContainText('Tu carrito está vacío.');
+    await expect(page.locator('#order-items').getByRole('link', { name: 'Ver cursos' })).toBeVisible();
+});
+
+test('con una copia de la página guardada antes de publicar, el pago abre y termina igual', async ({ page }) => {
+    await mockServer(page, { paypal: true });
+    await page.addInitScript(() => new MutationObserver(() => document.querySelector('.co-steps li:nth-child(2) .co-sr')?.remove()).observe(document, { childList: true, subtree: true }));
+    await page.goto('/pago.html');
+    await confirmOrder(page);
+    await page.locator('#paypal-ok').click();
+    await expect(page.locator('#checkout-title')).toHaveText('Tu matrícula está lista');
+    await expect(page.locator('.co-steps [data-current]')).toContainText('Acceso');
 });
 
 test.describe('Early Bird después de pagar', () => {
@@ -365,6 +420,8 @@ test.describe('después de aprobar el pago en PayPal', () => {
         const box = page.locator('#demo-approval');
         await expect(box).toContainText('Recibimos tu pago y PayPal lo está revisando.');
         await expect(box).toContainText('Te damos acceso apenas lo confirme; no vuelvas a pagar.');
+        // El título no promete un acceso que todavía no hay.
+        await expect(page.locator('#checkout-title')).toHaveText('Recibimos tu pago');
         await expect(box).toContainText('Fundamentos de trabajo de campo');
         await expect(box.getByRole('link', { name: 'Empezar a ver' })).toHaveCount(0);
         await expect(page.locator('#order-items')).toContainText('Tu carrito está vacío.');
@@ -437,12 +494,6 @@ test.describe('cuando el servidor no responde al abrir el pago', () => {
 });
 
 test.describe('avisos que ya están en la pantalla', () => {
-    const language = async (page, value) => {
-        await page.locator('#settings-toggle').click();
-        await page.locator(`#settings-panel [data-group="language"] [data-value="${value}"]`).click();
-        await page.keyboard.press('Escape');
-    };
-
     test('el código aplicado y el pago confirmado cambian con el idioma', async ({ page }) => {
         await mockServer(page, { paypal: true, routes: { 'POST /api/coupons/check': coupon(50) } });
         await page.goto('/pago.html');
@@ -463,7 +514,7 @@ test.describe('avisos que ya están en la pantalla', () => {
     });
 
     test('vaciar el carrito quita también el código y su mensaje', async ({ page }) => {
-        page.on('dialog', (dialog) => dialog.accept());
+        await answerAsk(page);
         await mockServer(page, { paypal: true, cart: ['campo', 'biodiversidad'], routes: { 'POST /api/coupons/check': coupon(50) } });
         await page.goto('/pago.html');
         await applyCoupon(page, 'prueba');

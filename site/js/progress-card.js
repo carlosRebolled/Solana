@@ -1,6 +1,7 @@
 // Tarjeta de progreso para compartir: una imagen PNG (1080 × 1350, buena para redes) con la racha,
 // la semana, el tiempo de video, los cursos terminados y los días de estudio de las últimas 16
 // semanas. Se dibuja en el navegador (canvas): no se envía nada a ningún servidor.
+import { saveFile, shareFile } from './save-file.js';
 
 const W = 1080;
 const H = 1350;
@@ -127,23 +128,10 @@ export async function drawProgressCard(data) {
 
 const toBlob = (canvas) => new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
 
-// Comparte la imagen con el menú del teléfono (WhatsApp, Instagram…) si el navegador lo permite;
-// si no, la descarga. Devuelve 'shared', 'downloaded' o 'cancelled'.
+// Comparte la imagen o, con `share: false`, la descarga. Devuelve 'shared', 'downloaded' o 'cancelled'.
 export async function shareOrDownload(canvas, fileName, { share = true, text = '' } = {}) {
     const blob = await toBlob(canvas);
-    const file = new File([blob], fileName, { type: 'image/png' });
-    if (share && navigator.canShare?.({ files: [file] })) {
-        try {
-            await navigator.share({ files: [file], text });
-            return 'shared';
-        } catch (error) {
-            if (error?.name === 'AbortError') return 'cancelled';
-        }
-    }
-    const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: fileName });
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    if (share) return shareFile(blob, fileName, { text });
+    saveFile(blob, fileName);
     return 'downloaded';
 }

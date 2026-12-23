@@ -149,14 +149,14 @@ export function recommendations(items, limit = 6) {
 
 // ── Logros: se calculan con la actividad real de este navegador y se recuerdan una vez obtenidos ──
 const badgeList = [
-    { id: 'first-lesson', icon: '1', title: ['Primera clase', 'First lesson'], text: ['Completaste tu primera clase.', 'You completed your first lesson.'], test: (c) => [c.done >= 1, `${Math.min(c.done, 1)}/1`] },
-    { id: 'three-lessons', icon: '3', title: ['En marcha', 'Up and running'], text: ['Completaste 3 clases.', 'You completed 3 lessons.'], test: (c) => [c.done >= 3, `${Math.min(c.done, 3)}/3`] },
-    { id: 'first-course', icon: '✓', title: ['Primer curso', 'First course'], text: ['Terminaste todas las clases de un curso.', 'You finished every lesson of a course.'], test: (c) => [c.finished >= 1, `${Math.min(c.finished, 1)}/1`] },
-    { id: 'all-courses', icon: '★', title: ['Todo tu campus', 'Your whole campus'], text: ['Terminaste todos tus cursos.', 'You finished all your courses.'], test: (c) => [c.finished === c.courses && c.courses > 0, `${c.finished}/${c.courses}`] },
-    { id: 'streak-3', icon: '◆', title: ['Tres días seguidos', 'Three days in a row'], text: ['Estudiaste 3 días seguidos.', 'You studied 3 days in a row.'], test: (c) => [c.best >= 3, `${Math.min(c.best, 3)}/3`] },
-    { id: 'weekly-goal', icon: '◎', title: ['Meta cumplida', 'Goal reached'], text: ['Llegaste a tu meta semanal de clases.', 'You reached your weekly lesson goal.'], test: (c) => [c.week >= c.goal, `${Math.min(c.week, c.goal)}/${c.goal}`] },
-    { id: 'first-mark', icon: '✎', title: ['Buena observación', 'Good observation'], text: ['Guardaste una nota con marca de tiempo en un video.', 'You saved a timestamped note on a video.'], test: (c) => [c.marks >= 1, `${Math.min(c.marks, 1)}/1`] },
-    { id: 'explorer', icon: '⌖', title: ['Exploración', 'Explorer'], text: ['Reprodujiste una clase de cada uno de tus cursos.', 'You played a lesson from each of your courses.'], test: (c) => [c.played >= c.courses && c.courses > 0, `${Math.min(c.played, c.courses)}/${c.courses}`] }
+    { id: 'first-lesson', icon: 'playFill', title: ['Primera clase', 'First lesson'], text: ['Completaste tu primera clase.', 'You completed your first lesson.'], test: (c) => [c.done >= 1, `${Math.min(c.done, 1)}/1`] },
+    { id: 'three-lessons', icon: 'flag', title: ['En marcha', 'Up and running'], text: ['Completaste 3 clases.', 'You completed 3 lessons.'], test: (c) => [c.done >= 3, `${Math.min(c.done, 3)}/3`] },
+    { id: 'first-course', icon: 'trophy', title: ['Primer curso', 'First course'], text: ['Terminaste todas las clases de un curso.', 'You finished every lesson of a course.'], test: (c) => [c.finished >= 1, `${Math.min(c.finished, 1)}/1`] },
+    { id: 'all-courses', icon: 'award', title: ['Todo tu campus', 'Your whole campus'], text: ['Terminaste todos tus cursos.', 'You finished all your courses.'], test: (c) => [c.finished === c.courses && c.courses > 0, `${c.finished}/${c.courses}`] },
+    { id: 'streak-3', icon: 'flame', title: ['Tres días seguidos', 'Three days in a row'], text: ['Estudiaste 3 días seguidos.', 'You studied 3 days in a row.'], test: (c) => [c.best >= 3, `${Math.min(c.best, 3)}/3`] },
+    { id: 'weekly-goal', icon: 'target', title: ['Meta cumplida', 'Goal reached'], text: ['Llegaste a tu meta semanal de clases.', 'You reached your weekly lesson goal.'], test: (c) => [c.week >= c.goal, `${Math.min(c.week, c.goal)}/${c.goal}`] },
+    { id: 'first-mark', icon: 'notes', title: ['Buena observación', 'Good observation'], text: ['Guardaste una nota con marca de tiempo en un video.', 'You saved a timestamped note on a video.'], test: (c) => [c.marks >= 1, `${Math.min(c.marks, 1)}/1`] },
+    { id: 'explorer', icon: 'compass', title: ['Exploración', 'Explorer'], text: ['Reprodujiste una clase de cada uno de tus cursos.', 'You played a lesson from each of your courses.'], test: (c) => [c.played >= c.courses && c.courses > 0, `${Math.min(c.played, c.courses)}/${c.courses}`] }
 ];
 
 export function badges(items) {

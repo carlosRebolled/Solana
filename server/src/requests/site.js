@@ -12,12 +12,6 @@ export function pageRequest(url) {
     return { page, pageSize: PAGE_SIZE, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE };
 }
 
-// Filtro del registro de cambios. `area`: con qué empieza la acción, una o varias separadas por comas («course,lesson»).
-export function auditFilterRequest(url) {
-    const area = url.searchParams.get('area') ?? '';
-    return { q: (url.searchParams.get('q') ?? '').trim().slice(0, 120), areas: /^[a-z]+(,[a-z]+){0,9}$/.test(area) ? area.split(',') : [] };
-}
-
 // Con sesión, el mensaje queda en la cuenta y el nombre y el correo que falten salen de ella. Con «Enviar sin correo» el
 // sitio manda `email: null`: eso se respeta y no se guarda de quién es.
 export function feedbackRequest(body, user) {
@@ -79,15 +73,15 @@ export function mailRequest(body) {
     };
 }
 
-export const feedbackUpdateRequest = (body) => ({
-    status: oneOf(body.status, FEEDBACK_STATUSES, { field: 'status' }),
-    admin_note: optionalText(body.admin_note, { field: 'admin_note', max: 2000 })
-});
+// Solo lo que viene: quien resuelve un mensaje no reescribe la nota que otra persona acaba de dejar, ni al revés.
+export function feedbackUpdateRequest(body) {
+    const data = {};
+    if (body.admin_note !== undefined) data.admin_note = optionalText(body.admin_note, { field: 'admin_note', max: 2000 }) || null;
+    if (body.status !== undefined || !('admin_note' in data)) data.status = oneOf(body.status, FEEDBACK_STATUSES, { field: 'status' });
+    return data;
+}
 
-export const feedbackFilterRequest = (url) => {
-    const status = url.searchParams.get('status');
-    return { status: FEEDBACK_STATUSES.includes(status) ? status : null, topic: url.searchParams.get('topic') === PRIVACY_TOPIC ? PRIVACY_TOPIC : null };
-};
+export const feedbackEscalateRequest = (body) => bool(body.escalated);
 
 // Claves del campus que se guardan en el servidor (las mismas que usa el navegador).
 export const STATE_KEYS = new Set([

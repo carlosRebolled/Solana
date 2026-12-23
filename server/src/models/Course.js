@@ -30,6 +30,7 @@ export const Course = {
         const { results } = await db.prepare(`SELECT c.*,
                 (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lesson_count,
                 (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id AND l.video_key IS NOT NULL) AS video_count,
+                (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id AND (l.title_en = l.title_es OR (l.summary_es <> '' AND l.summary_en = ''))) AS lessons_no_english,
                 (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id) AS enrollment_count
             FROM courses c ORDER BY c.position, c.title_es`).all();
         return results;
@@ -81,6 +82,20 @@ export const Course = {
         const result = await db.prepare(`UPDATE courses SET ${FIELDS.map((field) => `${field} = ?`).join(', ')}, updated_at = ? WHERE id = ? AND (? IS NULL OR updated_at = ?)`)
             .bind(...FIELDS.map((field) => data[field]), now, id, version, version).run();
         return result.meta.changes ? now : null;
+    },
+
+    // Cursos cuya apertura todavía no se avisó (o solo ese), en cualquier estado.
+    async openNotAnnounced(db, id = null) {
+        const { results } = await db.prepare('SELECT * FROM courses WHERE open_notice_at IS NULL AND (?1 IS NULL OR id = ?1)').bind(id).all();
+        return results;
+    },
+    // `at` marca la apertura como avisada; null la vuelve a dejar pendiente (el curso se cerró).
+    setOpenNoticeStatement: (db, id, at) => db.prepare('UPDATE courses SET open_notice_at = ?1 WHERE id = ?2 AND (open_notice_at IS NULL) = (?1 IS NOT NULL)').bind(at, id),
+
+    // Los de un pedido, con su título en los dos idiomas y lo necesario para saber si ya abrieron.
+    async forOrder(db, orderId) {
+        const { results } = await db.prepare('SELECT c.id, c.title_es, c.title_en, c.status, c.price_cents, c.early_price_cents, c.launch_date FROM order_items i JOIN courses c ON c.id = i.course_id WHERE i.order_id = ? ORDER BY c.position, c.title_es').bind(orderId).all();
+        return results;
     },
 
     async delete(db, id) {

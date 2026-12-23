@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 
 // La marca que pone el servidor en la página: sin ella, el panel usaría los datos de demostración.
 globalThis.document = { querySelector: () => ({ content: 'production' }) };
-const { request, paged } = await import('../../site/admin/models/api.js');
+const { request, paged, confirmWith, onOtherAccount } = await import('../../site/admin/models/api.js');
+const { setSession } = await import('../../site/admin/core/state.js');
 
 let calls;
 let answers;
@@ -18,7 +19,7 @@ globalThis.fetch = async (path, options) => {
     if (answer instanceof Error) throw answer;
     return answer;
 };
-globalThis.confirm = (message) => { asked.push(message); return accept; };
+confirmWith(async (message) => { asked.push(message); return accept; });
 beforeEach(() => { calls = []; answers = []; asked = []; accept = true; });
 
 const needs = () => json(409, { error: { code: 'needs_confirmation', message: '3 personas tienen este curso. ¿Cambiarlo?', details: { students: 3 } } });
@@ -51,6 +52,19 @@ test('otros conflictos no preguntan nada (por ejemplo, alguien más cambió lo m
     answers = [json(409, { error: { code: 'stale', message: 'Alguien cambió esto mientras lo editabas.' } })];
     await assert.rejects(request('PUT', '/api/admin/courses/a', {}), (error) => error.code === 'stale');
     assert.deepEqual([asked.length, calls.length], [0, 1]);
+});
+
+test('cada petición dice de qué cuenta es; si en otra pestaña entró otra persona, no se hace nada y se avisa', async () => {
+    setSession({ user: { id: 'ana' }, permissions: {} });
+    let changes = 0;
+    onOtherAccount(() => { changes += 1; });
+    answers = [json(200, {}), json(200, {}), json(409, { error: { code: 'other_account', message: 'En este navegador entró otra cuenta.' } })];
+    await request('GET', '/api/admin/stats');
+    await request('GET', '/api/admin/me', undefined, { anyone: true });
+    assert.deepEqual(calls.map(({ headers }) => headers['X-Solara-Account']), ['ana', undefined]);
+    await assert.rejects(request('PUT', '/api/admin/courses/a', {}), (error) => error.code === 'cancelled' && /en otra pestaña entró otra cuenta/.test(error.message));
+    assert.deepEqual([changes, asked.length], [1, 0]);
+    setSession({ user: null, permissions: {} });
 });
 
 test('sin internet: mensaje en español, y al guardar no asegura que no se guardó', async () => {

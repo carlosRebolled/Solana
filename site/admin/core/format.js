@@ -5,6 +5,7 @@ export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => 
 export const money = (value, currency = 'USD') => (value === null || value === undefined ? '—' : `${currency} ${new Intl.NumberFormat('es', { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).format(value)}`);
 export const day = (iso) => (iso ? new Intl.DateTimeFormat('es', { dateStyle: 'medium' }).format(new Date(iso)) : '—');
 export const when = (iso) => (iso ? new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '—');
+export const clock = (iso) => (iso ? new Intl.DateTimeFormat('es', { timeStyle: 'short' }).format(new Date(iso)) : '');
 // «1 estudiante», «3 estudiantes».
 export const plural = (total, one, many) => `${total} ${Number(total) === 1 ? one : many}`;
 
@@ -35,7 +36,8 @@ export const STATUS = {
     pending: ['Pendiente', 'warn'], paid: ['Pagado', 'ok'], failed: ['Fallido', 'bad'], refunded: ['Reembolsado', 'bad'], cancelled: ['Cancelado', ''],
     new: ['Nuevo', 'warn'], read: ['Leído', 'info'], resolved: ['Resuelto', 'ok'],
     active: ['Activa', 'ok'], disabled: ['Desactivada', 'bad'],
-    student: ['Estudiante', ''], editor: ['Editor', 'info'], admin: ['Administrador', 'ok']
+    // Los roles van sin color: no son un estado bueno ni malo.
+    student: ['Estudiante', ''], editor: ['Colaborador', ''], admin: ['Administrador', '']
 };
 export const COURSE_STATUSES = ['draft', 'coming_soon', 'presale', 'published', 'archived'].map((key) => [key, STATUS[key][0]]);
 
@@ -54,13 +56,45 @@ export const PROVIDERS = { paypal: 'PayPal', demo: 'Demostración', manual: 'Man
 export const SOURCES = { purchase: 'Compra', admin: 'Dado por admin', scholarship: 'Beca', free: 'Gratis' };
 export const KINDS = { pregunta: 'Pregunta', comentario: 'Comentario', queja: 'Queja', ayuda: 'Ayuda' };
 
-export const badge = (key) => `<span class="adm-badge ${STATUS[key]?.[1] ?? ''}">${esc(STATUS[key]?.[0] ?? key)}</span>`;
+// Etiqueta de estado: un punto de color y su texto. `kind`: ok, warn, bad, info o nada (neutra).
+export const pill = (text, kind = '') => `<span class="adm-badge${kind ? ` ${kind}` : ''}">${esc(text)}</span>`;
+export const badge = (key) => pill(STATUS[key]?.[0] ?? key, STATUS[key]?.[1]);
 
-// Estado de un código (cupón o convenio). «Activo» solo si de verdad se puede usar hoy: `limit` son los
+// Estado de un pedido como hay que atenderlo: una devolución parcial sigue «pagada» en la base, y un pendiente puede ser un
+// cobro que PayPal revisa o alguien que no terminó de pagar.
+export function orderBadge(order) {
+    if (order.status === 'paid' && order.refunded > 0) return pill('Reembolso parcial', 'warn');
+    if (order.status !== 'pending') return badge(order.status);
+    return order.provider_capture_id || order.capturing_at ? pill('PayPal lo está revisando', 'info') : pill('Pago sin terminar', 'warn');
+}
+
+// Iniciales de una persona para su círculo.
+export const initials = (name) => String(name ?? '').trim().split(/\s+/).filter(Boolean).map((part) => [...part][0]).slice(0, 2).join('').toUpperCase() || '?';
+// Un correo largo se parte antes de la arroba y no a media palabra.
+export const emailText = (email) => esc(email).replace('@', '<wbr>@');
+
+// «Chrome en Windows» a partir del texto técnico del navegador. El orden importa: Edge y Opera también dicen «Chrome».
+const BROWSERS = [['Edg', 'Edge'], ['OPR/', 'Opera'], ['SamsungBrowser', 'Samsung Internet'], ['Firefox', 'Firefox'], ['FxiOS', 'Firefox'], ['CriOS', 'Chrome'], ['Chrome', 'Chrome'], ['Safari', 'Safari']];
+const SYSTEMS = [['iPhone', 'iPhone'], ['iPad', 'iPad'], ['Android', 'Android'], ['Windows', 'Windows'], ['CrOS', 'Chromebook'], ['Mac OS X', 'Mac'], ['Linux', 'Linux']];
+export function deviceName(agent) {
+    const find = (list) => list.find(([mark]) => String(agent ?? '').includes(mark))?.[1];
+    const [browser, system] = [find(BROWSERS), find(SYSTEMS)];
+    return browser && system ? `${browser} en ${system}` : browser ?? system ?? 'Navegador desconocido';
+}
+
+// Estado de un código (cupón o convenio): inactive, expired, full, expiring (vence en 7 días o menos) o active. Lo usan la
+// etiqueta y los filtros de la lista, para que nunca digan cosas distintas.
+export function codeState({ active, expires_at: expires, used = 0 }, limit, now = Date.now()) {
+    if (!active) return 'inactive';
+    const left = expires ? Date.parse(expires) - now : Infinity;
+    if (left < 0) return 'expired';
+    if (limit && used >= limit) return 'full';
+    return left <= 7 * 864e5 ? 'expiring' : 'active';
+}
+
+// Etiqueta de un código. «Activo» solo si de verdad se puede usar hoy: `limit` son los
 // usos o becas que da (vacío = sin límite) y `full`, lo que se dice cuando ya no quedan.
-export function codeBadge({ active, expires_at: expires, used = 0 }, limit, full) {
-    if (!active) return '<span class="adm-badge">Inactivo</span>';
-    if (expires && Date.parse(expires) < Date.now()) return '<span class="adm-badge warn">Vencido</span>';
-    if (limit && used >= limit) return `<span class="adm-badge warn">${esc(full)}</span>`;
-    return '<span class="adm-badge ok">Activo</span>';
+export function codeBadge(code, limit, full) {
+    const [text, kind] = { inactive: ['Inactivo', ''], expired: ['Vencido', 'warn'], full: [full, 'warn'], expiring: ['Activo, por vencer', 'warn'], active: ['Activo', 'ok'] }[codeState(code, limit)];
+    return pill(text, kind);
 }

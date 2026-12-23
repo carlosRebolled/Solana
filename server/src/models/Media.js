@@ -1,3 +1,5 @@
+import { mediaUses } from '../../../site/js/media-uses.js';
+
 // Modelo Media (tabla media): registro de los archivos subidos a R2 (el archivo en sí está en el bucket).
 // Sección del panel y dirección pública de cada archivo, según su clave en R2.
 export function describe(row) {
@@ -34,6 +36,12 @@ export const Media = {
         return new Set(results.map((row) => row.key));
     },
 
+    // Nombre original de cada uno de esos archivos que exista.
+    async originalNames(db, keys) {
+        const { results } = await db.prepare('SELECT original_name FROM media WHERE key IN (SELECT value FROM json_each(?))').bind(JSON.stringify(keys)).all();
+        return results.map((row) => row.original_name);
+    },
+
     find: (db, key) => db.prepare('SELECT * FROM media WHERE key = ?').bind(key).first(),
 
     // Portadas y logos. Si ya existe con ese nombre se reemplaza (y se mueve a la carpeta elegida).
@@ -62,9 +70,14 @@ export const Media = {
 
     deleteMany: (db, keys) => db.batch(keys.map((key) => db.prepare('DELETE FROM media WHERE key = ?').bind(key))),
 
-    // Cuántos cursos, escuelas o artículos usan una imagen (por nombre, sin «images/» ni «.jpg»).
-    async imageUsage(db, name) {
-        const row = await db.prepare('SELECT (SELECT COUNT(*) FROM courses WHERE image = ?1) + (SELECT COUNT(*) FROM schools WHERE image = ?1) + (SELECT COUNT(*) FROM posts WHERE image = ?1) AS total').bind(name).first();
-        return row.total;
+    // Dónde se usa cada imagen o logo (ver site/js/media-uses.js). De los artículos solo se lee el texto que lleva imágenes.
+    async uses(db) {
+        const body = (field) => `CASE WHEN ${field} LIKE '%[ima%' THEN ${field} ELSE '' END AS ${field}`;
+        const [courses, schools, posts] = await db.batch([
+            db.prepare('SELECT id, title_es, image FROM courses ORDER BY position, title_es'),
+            db.prepare('SELECT id, title_es, image, shape FROM schools ORDER BY position, title_es'),
+            db.prepare(`SELECT id, title_es, image, ${body('body_es')}, ${body('body_en')} FROM posts ORDER BY title_es`)
+        ]);
+        return mediaUses({ courses: courses.results, schools: schools.results, posts: posts.results });
     }
 };

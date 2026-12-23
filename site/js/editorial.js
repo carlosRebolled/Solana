@@ -17,7 +17,7 @@ import { fitPlaceholder } from './fit-placeholder.js';
 const fromStatic = (post) => ({
     ...post,
     es: [post.es[0], post.es[1], parseBody(post.es[2])], en: [post.en[0], post.en[1], parseBody(post.en[2])],
-    alt: { es: '', en: '' }, seo: { es: post.es, en: post.en }, sources: []
+    alt: { es: post.alt?.[0] ?? '', en: post.alt?.[1] ?? '' }, seo: { es: post.es, en: post.en }, sources: []
 });
 const fromServer = (post) => ({
     id: post.id, topic: post.topic, image: post.image, course: post.course_id ?? null, date: post.published_at,
@@ -75,6 +75,13 @@ const author = () => `<span class="post-author"><span class="post-avatar" aria-h
 
 // Tarjeta de un artículo. 'featured': el destacado del blog; 'home': la versión de la portada
 // (fecha abajo en lugar del autor); sin opción: la tarjeta de la lista del blog.
+// Ancho de la foto según la tarjeta (en el celular 80vw y no 83: ver cardSizes en app.js). En el blog, la última fila va más ancha si quedan una o dos (solara-blog.css).
+const photoSizes = {
+    home: '(max-width: 680px) 80vw, (max-width: 1024px) 45vw, (max-width: 1580px) 28vw, 445px',
+    wide: '(max-width: 680px) 80vw, (max-width: 1024px) 45vw, (max-width: 1580px) 44vw, 700px',
+    featured: '(max-width: 680px) 80vw, (max-width: 1024px) 92vw, (max-width: 1580px) 47vw, 735px'
+};
+const inLastRow = (index, total) => total % 3 !== 0 && index >= total - (total % 3);
 function card(post, variant = '') {
     const [title, excerpt] = post[language];
     const featured = variant === 'featured';
@@ -91,7 +98,7 @@ function card(post, variant = '') {
         ${favoriteButton(postKey(post.id), title)}
         <a href="./articulo.html?post=${encodeURIComponent(post.id)}">
             <figure class="post-media">
-                <img ${photoAttrs(post.image, featured ? '(max-width: 900px) 80vw, 600px' : '(max-width: 600px) 80vw, 380px')} width="640" height="400" alt="" ${featured ? 'fetchpriority="high"' : 'loading="lazy"'}>
+                <img ${photoAttrs(post.image, photoSizes[variant] ?? photoSizes.home)} width="640" height="400" alt="" ${featured ? 'fetchpriority="high"' : 'loading="lazy"'}>
                 ${featured ? `<span class="post-flag">${starIcon}${tr('Destacado', 'Featured')}</span>` : ''}
             </figure>
             <div class="editorial-card-copy">
@@ -134,7 +141,7 @@ function filterPosts() {
         (!topic || post.topic === topic) &&
         haystack.get(post.id).includes(term)
     );
-    results.innerHTML = matching.map((post) => card(post)).join('');
+    results.innerHTML = matching.map((post, index) => card(post, inLastRow(index, matching.length) ? 'wide' : '')).join('');
     byId('blog-results').textContent = matching.length
         ? tr(`${matching.length} ${matching.length === 1 ? 'artículo' : 'artículos'}`, `${matching.length} ${matching.length === 1 ? 'article' : 'articles'}`)
         : emptyListText(Boolean(term || topic));
@@ -225,7 +232,7 @@ export function renderEditorial(locale) {
             </div>
         </div></header>
         <section class="article-reading"><div class="d-wrap article-wrap">
-            <img class="article-cover" ${photoAttrs(post.image, '(max-width: 1080px) 94vw, 1040px')} width="1040" height="585" alt="${esc(post.alt[language])}" fetchpriority="high">
+            <img class="article-cover" ${photoAttrs(post.image, '(max-width: 1580px) 92vw, 1456px')} width="1040" height="585" alt="${esc(post.alt[language])}" fetchpriority="high">
             <div class="article-layout">
                 <div class="article-body">
                     ${anchored.map(([heading, blocks, anchor]) => `<section${anchor ? ` id="${anchor}"` : ''}>${heading ? `<h2>${esc(heading)}</h2>` : ''}${blocks.map(renderBlock).join('')}</section>`).join('')}

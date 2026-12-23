@@ -3,7 +3,7 @@ import { esc } from '../core/format.js';
 import { icon } from '../core/icons.js';
 
 export const finderBox = () => `<form class="adm-finder" role="search" novalidate><h2>Buscar o ir a…</h2>
-    <label class="adm-field"><span>Sección, curso, persona o pedido</span><input type="search" autocomplete="off" autofocus></label>
+    <label class="adm-field"><span>Sección, curso, artículo, persona o pedido</span><input type="search" autocomplete="off" autofocus></label>
     <ul id="finder-results"></ul>
     <div class="adm-form-foot"><p class="adm-muted adm-small">Enter abre el primero. Con las flechas eliges otro.</p><button class="adm-btn ghost" type="button" data-close>Cerrar</button></div></form>`;
 

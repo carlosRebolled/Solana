@@ -332,6 +332,125 @@ test('Ayuda en Claro: se lee el título de la ventana', async ({ page }) => {
     expect((await paint(page, ['.help-header h2']))['.help-header h2'].text).toBeGreaterThanOrEqual(4.5);
 });
 
+// ── Fotos nítidas: la copia que elige el navegador nunca se estira más de 10 % ──
+for (const [width, scale] of [[1440, 1], [390, 2]]) {
+    test(`fotos nítidas a ${width} px: ninguna se ve estirada más de 10 %`, async ({ browser, baseURL }) => {
+        test.setTimeout(60_000);
+        const context = await browser.newContext({ baseURL, viewport: { width, height: 900 }, deviceScaleFactor: scale, reducedMotion: 'reduce' });
+        const page = await context.newPage();
+        await prefer(page);
+        const blurry = [];
+        let measured = 0;
+        for (const route of ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo']) {
+            await open(page, route);
+            const found = await page.evaluate(async () => {
+                const list = [];
+                for (const image of document.querySelectorAll('main img[srcset]')) {
+                    const box = image.getBoundingClientRect();
+                    if (!box.width || !box.height || image.checkVisibility?.({ visibilityProperty: true }) === false) continue;
+                    image.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    for (let i = 0; i < 40 && !(image.complete && image.naturalWidth); i += 1) await new Promise((done) => setTimeout(done, 50));
+                    // Con «srcset», naturalWidth viene ajustado a «sizes»: el tamaño real del archivo se lee cargándolo aparte.
+                    const file = new Image();
+                    file.src = image.currentSrc;
+                    await file.decode();
+                    const [across, down] = [image.clientWidth / file.naturalWidth, image.clientHeight / file.naturalHeight];
+                    const stretch = (getComputedStyle(image).objectFit === 'cover' ? Math.max(across, down) : across) * devicePixelRatio;
+                    list.push({ file: image.currentSrc.split('/media/')[1], width: image.clientWidth, stretch: Math.round(stretch * 100) / 100 });
+                }
+                return list;
+            });
+            expect(found.length, `fotos en ${route}`).toBeGreaterThan(0);
+            measured += found.length;
+            for (const { file, width: shown, stretch } of found) if (stretch > 1.1) blurry.push(`${route} ${file} a ${shown} px: ×${stretch}`);
+        }
+        await context.close();
+        expect(measured).toBeGreaterThan(12);
+        expect(blurry).toEqual([]);
+    });
+}
+
+test('pago: el resumen va antes del formulario en el celular y a su derecha en computadora', async ({ page }) => {
+    await prefer(page);
+    await open(page, '/pago.html');
+    const boxes = () => Promise.all(['.co-summary', '#checkout-form'].map((selector) => page.locator(selector).boundingBox()));
+    await page.setViewportSize({ width: 390, height: 844 });
+    let [summary, form] = await boxes();
+    expect(summary.y + summary.height).toBeLessThanOrEqual(form.y);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    [summary, form] = await boxes();
+    expect(summary.x).toBeGreaterThan(form.x + form.width);
+    expect(Math.abs(summary.y - form.y)).toBeLessThan(2);
+});
+
+// Palabras partidas sin guion: la que ocupa más de un renglón y no lleva guion propio.
+const brokenWords = (page, selector) => page.locator(selector).evaluateAll((nodes) => nodes.flatMap((node) => {
+    const found = [];
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        if (!text.parentElement.checkVisibility()) continue;
+        for (const word of text.data.matchAll(/[\p{L}\p{N}]+/gu)) {
+            const range = document.createRange();
+            range.setStart(text, word.index);
+            range.setEnd(text, word.index + word[0].length);
+            if (new Set([...range.getClientRects()].filter((box) => box.width > 0).map((box) => Math.round(box.top))).size > 1) found.push(word[0]);
+        }
+    }
+    return found;
+}));
+
+test('letra al 175 %: ni los títulos del celular ni los enlaces del pie se parten a mitad de palabra', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const lang of ['es', 'en']) {
+        await prefer(page, { a11y: { scale: 175 }, lang });
+        await page.setViewportSize({ width: 390, height: 844 });
+        await open(page, '/');
+        expect(await brokenWords(page, '.home-quotes-top'), `${lang} testimonios`).toEqual([]);
+        // Las flechas quedan entre el título y las tarjetas, sin tapar nada.
+        const [top, arrow, card] = await page.evaluate(() => ['.home-quotes-note', '.home-quote-arrow.is-next', '.home-quote-card'].map((s) => { const { top, bottom } = document.querySelector(s).getBoundingClientRect(); return { top, bottom }; }));
+        expect(arrow.top, lang).toBeGreaterThanOrEqual(top.bottom);
+        expect(arrow.bottom, lang).toBeLessThanOrEqual(card.top);
+        for (const [width, path] of [[390, '/404.html'], [360, '/404.html'], [390, '/organizaciones.html']]) {
+            await page.setViewportSize({ width, height: 844 });
+            await open(page, path);
+            expect(await brokenWords(page, '.org-hero h1'), `${lang} ${path} a ${width} px`).toEqual([]);
+        }
+        for (const width of [1100, 1280, 1440]) {
+            await page.setViewportSize({ width, height: 800 });
+            await open(page, '/blog.html');
+            expect(await brokenWords(page, '.d-footer-links'), `${lang} pie a ${width} px`).toEqual([]);
+            expect(await overflow(page), `${lang} ${width} px`).toBeLessThanOrEqual(0);
+        }
+    }
+});
+
+test('letra grande: los botones de inicio rápido no se enciman ni se salen de su borde', async ({ page }) => {
+    for (const scale of [130, 175]) {
+        await prefer(page, { a11y: { scale } });
+        for (const width of [360, 390, 768, 1280]) {
+            await page.setViewportSize({ width, height: 844 });
+            await open(page, '/login.html');
+            const spill = await page.locator('.auth-social-btn').evaluateAll((buttons) => buttons.map((button) => button.scrollWidth - button.clientWidth));
+            expect(spill.length).toBe(3);
+            expect(Math.max(...spill), `${width} px al ${scale} %`).toBeLessThanOrEqual(0);
+            expect(await overflow(page), `${width} px al ${scale} %`).toBeLessThanOrEqual(0);
+        }
+    }
+});
+
+test('certificado: un diploma de muestra enseña dónde está el folio, en los dos idiomas', async ({ page }) => {
+    await prefer(page);
+    await open(page, '/certificado.html');
+    await expect(page.getByRole('img', { name: 'Ejemplo de certificado: el folio está abajo, a la derecha de la fecha' })).toBeVisible();
+    // En el celular el folio de la muestra no se alcanza a leer: la explicación está a la vista.
+    await expect(page.locator('.verify-sample .verify-note')).toHaveText('El folio está abajo, a la derecha de la fecha.');
+    await expect(page.locator('#verify-form #verify-code')).toBeVisible();
+    // La página lateral cambia el idioma: la muestra se vuelve a dibujar, una sola vez.
+    await page.addInitScript(() => localStorage.setItem('solara-language', '["en"]'));
+    await open(page, '/certificado.html');
+    await expect(page.getByRole('img', { name: /^Sample certificate/ })).toHaveCount(1);
+});
+
 for (const [name, a11y, widths] of [
     ['tamaño normal', null, [320, 344, 390, 768, 1024, 1280, 1920]],
     ['texto al 175 %', { scale: 175 }, [320, 336, 390, 624, 660, 688, 768, 1280]],

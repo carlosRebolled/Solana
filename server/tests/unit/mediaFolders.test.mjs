@@ -141,30 +141,58 @@ test('copias livianas: si la foto se cambia en el panel, también se entrega la 
     const db = await env();
     db.ASSETS = { fetch: async (request) => { const { pathname } = new URL(request.url); return pathname.includes('nada') ? new Response('', { status: 404 }) : new Response(`sitio ${pathname}`, { headers: { 'Content-Type': 'image/jpeg' } }); } };
     const get = async (path) => { const response = await serveMedia(fakeRequest(`https://solara.test${path}`), db, new URL(`https://solara.test${path}`)); return [response.status, new TextDecoder().decode(await response.arrayBuffer())]; };
-    const copy = [200, 'sitio /media/480/field.jpg'];
-    assert.deepEqual(await get('/media/480/field.jpg'), copy);
+    const copy = [200, 'sitio /media/480/field.webp'];
+    assert.deepEqual(await get('/media/480/field.webp'), copy);
     // Al abrir «Imágenes» las fotos del sitio pasan a R2, pero siguen siendo las mismas.
     await importSiteMedia(db, 'https://solara.test', user);
-    assert.deepEqual(await get('/media/480/field.jpg'), copy);
+    assert.deepEqual(await get('/media/480/field.webp'), copy);
     await storeImage(db, user, { name: 'field', type: 'image/png', bytes: new TextEncoder().encode('foto nueva').buffer, filename: 'nueva.png' });
-    for (const path of ['/media/480/field.jpg', '/media/1280/field.jpg', '/media/field.jpg']) assert.deepEqual(await get(path), [200, 'foto nueva'], path);
-    assert.deepEqual(await get('/media/480/trail.jpg'), [200, 'sitio /media/480/trail.jpg'], 'las demás siguen igual');
+    for (const path of ['/media/480/field.webp', '/media/480/field.jpg', '/media/1400/field.webp', '/media/compartir/field.jpg', '/media/field.jpg']) assert.deepEqual(await get(path), [200, 'foto nueva'], path);
+    assert.deepEqual(await get('/media/480/trail.webp'), [200, 'sitio /media/480/trail.webp'], 'las demás siguen igual');
+    // Las pide quien dejó abierta una página de antes.
+    assert.deepEqual(await get('/media/960/trail.jpg'), [200, 'sitio /media/960/trail.jpg'], 'la copia .jpg');
+    assert.deepEqual(await get('/media/compartir/trail.jpg'), [200, 'sitio /media/compartir/trail.jpg'], 'la de compartir también tiene su copia');
     await restoreSiteMedia(db, 'https://solara.test', user, 'images/field.jpg');
-    assert.deepEqual(await get('/media/480/field.jpg'), copy, 'al volver a la original, vuelven sus copias');
-    for (const path of ['/media/480/nada.jpg', '/media/500/field.jpg', '/media/480/..%2ffield.jpg', '/media/480/campo-1.mp4']) assert.equal((await get(path))[0], 404, path);
+    assert.deepEqual(await get('/media/480/field.webp'), copy, 'al volver a la original, vuelven sus copias');
+    for (const path of ['/media/480/nada.webp', '/media/480/nada.jpg', '/media/480/field.png', '/media/500/field.webp', '/media/480/..%2ffield.webp', '/media/480/campo-1.mp4', '/media/compartir/nada.jpg', '/media/compartir/field.webp']) assert.equal((await get(path))[0], 404, path);
+});
+
+test('archivos del sitio: si no se cambiaron en el panel salen del sitio, aunque R2 guarde una copia anterior', async () => {
+    const db = await env();
+    let version = 'primera';
+    db.ASSETS = { fetch: async () => new Response(version, { headers: { 'Content-Type': 'image/png' } }) };
+    const get = async (path) => { const response = await serveMedia(fakeRequest(`https://solara.test${path}`), db, new URL(`https://solara.test${path}`)); return new TextDecoder().decode(await response.arrayBuffer()); };
+    await importSiteMedia(db, 'https://solara.test', user);
+    version = 'más nítida';
+    for (const path of ['/media/solara-flor.png', '/media/forest.jpg']) assert.equal(await get(path), 'más nítida', path);
+    // Un logo cambiado puede tener otra extensión: también manda el del panel.
+    await storeLogo(db, user, { name: 'solara-flor', ext: 'webp', type: 'image/webp', bytes: new TextEncoder().encode('flor del panel').buffer, filename: 'flor.webp' });
+    assert.equal(await get('/media/solara-flor.png'), 'flor del panel');
+    await restoreSiteMedia(db, 'https://solara.test', user, 'logos/solara-flor.webp');
+    assert.equal(await get('/media/solara-flor.png'), 'más nítida');
 });
 
 test('copias livianas: existen, tienen el ancho que dicen, pesan menos y su foto se puede cambiar en el panel', () => {
-    // Ancho de un JPEG: va en el bloque SOF (FF C0–CF, menos C4, C8 y CC).
-    const width = (bytes) => { let at = 2; while (at < bytes.length) { const mark = bytes[at + 1]; if (mark >= 0xc0 && mark <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(mark)) return bytes.readUInt16BE(at + 7); at += 2 + bytes.readUInt16BE(at + 2); } return 0; };
-    const file = (path) => readFileSync(new URL(`../../../site/media/${path}.jpg`, import.meta.url));
+    // Ancho de un WebP con pérdida: va en su primer cuadro (bloque «VP8 »).
+    const webpWidth = (bytes) => (bytes.toString('latin1', 8, 16) === 'WEBPVP8 ' ? bytes.readUInt16LE(26) & 0x3fff : 0);
+    // Tamaño de un JPEG: va en el bloque SOF (FF C0–CF, menos C4, C8 y CC), primero el alto.
+    const size = (bytes) => { let at = 2; while (at < bytes.length) { const mark = bytes[at + 1]; if (mark >= 0xc0 && mark <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(mark)) return [bytes.readUInt16BE(at + 7), bytes.readUInt16BE(at + 5)]; at += 2 + bytes.readUInt16BE(at + 2); } return [0, 0]; };
+    const file = (path) => readFileSync(new URL(`../../../site/media/${path}`, import.meta.url));
     for (const [name, original] of Object.entries(SITE_PHOTOS)) {
-        assert.equal(width(file(name)), original, name);
+        const full = file(`${name}.jpg`);
+        assert.equal(size(full)[0], original, name);
         assert.ok(SITE_MEDIA.some(([, key]) => key === `images/${name}.jpg`), `${name} está en «Imágenes»`);
+        let lighter = 0;
         for (const copy of copyWidths(name)) {
-            assert.equal(width(file(`${copy}/${name}`)), copy, `${copy}/${name}`);
-            assert.ok(file(`${copy}/${name}`).length < file(name).length * 0.7, `${copy}/${name} pesa menos`);
+            const bytes = file(`${copy}/${name}.webp`);
+            assert.equal(webpWidth(bytes), copy, `${copy}/${name}`);
+            assert.ok(bytes.length > lighter && bytes.length < full.length, `${copy}/${name} pesa menos que las más grandes`);
+            lighter = bytes.length;
         }
+        assert.ok(file(`480/${name}.webp`).length < full.length * 0.25, `${name}: la miniatura es liviana`);
+        const share = file(`compartir/${name}.jpg`);
+        assert.deepEqual(size(share), [1200, 630], `${name}: medida que piden las redes`);
+        assert.ok(share.length < 300 * 1024, `${name}: WhatsApp la muestra`);
     }
 });
 

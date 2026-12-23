@@ -31,6 +31,12 @@ export const UserState = {
 
 const PROGRESS = 'solara-demo-progress';
 
+// Avance de una persona en un curso, para ponerlo en un SELECT: clases completadas, última y total del curso. Solo cuentan
+// las clases que existen (una borrada deja su avance). `user` y `course` son columnas de la consulta.
+export const progressColumns = (user, course) => `(SELECT COUNT(*) FROM lesson_progress p JOIN lessons l ON l.course_id = p.course_id AND l.position = p.position WHERE p.user_id = ${user} AND p.course_id = ${course}) AS done,
+    (SELECT MAX(p.completed_at) FROM lesson_progress p JOIN lessons l ON l.course_id = p.course_id AND l.position = p.position WHERE p.user_id = ${user} AND p.course_id = ${course}) AS last_at,
+    (SELECT COUNT(*) FROM lessons l WHERE l.course_id = ${course}) AS lessons`;
+
 export const LessonProgress = {
     // Deja la tabla igual que la lista guardada en user_state (van en el mismo lote que la cambia). Las clases que ya
     // estaban conservan su fecha.
@@ -46,8 +52,10 @@ export const LessonProgress = {
         const row = await db.prepare('SELECT COUNT(*) AS total FROM lesson_progress').first();
         return row.total;
     },
+    // Por curso: los que tiene y los que empezó aunque ya no los tenga.
     async forUser(db, userId) {
-        const { results } = await db.prepare('SELECT course_id, COUNT(*) AS done FROM lesson_progress WHERE user_id = ? GROUP BY course_id').bind(userId).all();
+        const { results } = await db.prepare(`SELECT c.course_id, ${progressColumns('c.user_id', 'c.course_id')} FROM (SELECT user_id, course_id FROM enrollments WHERE user_id = ?1
+            UNION SELECT user_id, course_id FROM lesson_progress WHERE user_id = ?1) c ORDER BY c.course_id`).bind(userId).all();
         return results;
     },
     // Cuántas personas completaron una clase.

@@ -10,6 +10,8 @@
 // También ajusta la página 404, que se muestra en cualquier dirección y por eso lleva <base href="/">: GitHub
 // Pages publica el sitio en /<repositorio>/ (la variable GITHUB_REPOSITORY dice cuál es).
 // Y escribe en cada página el aviso «Versión de demostración», para que no empuje el contenido al aparecer.
+// La foto y la dirección que leen WhatsApp y las redes (og:image y og:url) pasan a ser las de GitHub Pages: con las del dominio,
+// un enlace de la demostración se comparte sin foto mientras el dominio no esté abierto.
 // Solo se usa en la publicación (sobre una copia): los archivos del repositorio no cambian.
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -37,6 +39,10 @@ export function publishedBase(repository) {
     return name && !name.toLowerCase().endsWith('.github.io') ? `/${name}/` : '/';
 }
 
+// Dirección completa de esa publicación: «Dueño/Solana» → «https://dueño.github.io/Solana/». Sin repositorio, null.
+export const publishedUrl = (repository) => (repository?.includes('/') ? `https://${repository.split('/')[0].toLowerCase()}.github.io${publishedBase(repository)}` : null);
+export const withShareUrl = (html, url) => (url ? html.replace(/(<meta property="og:(?:image|url)" content=")https:\/\/solarafieldschool\.com\//g, (match, start) => `${start}${url}`) : html);
+
 export const withBase = (html, base) => html.replace('<base href="/">', () => `<base href="${base}">`);
 
 // Aviso de demostración ya escrito, en el idioma de la página; js/ui.js lo deja en el idioma de la persona.
@@ -56,8 +62,8 @@ function walk(folder) {
 }
 
 // Cambia los archivos de esa carpeta y devuelve cuántos cambió.
-export function versionFolder(dir, version, { base = '/', demo = false } = {}) {
-    const pageFix = (html) => withBase(versionHtml(demo ? withDemoBanner(html) : html, version), base);
+export function versionFolder(dir, version, { base = '/', demo = false, url = null } = {}) {
+    const pageFix = (html) => withShareUrl(withBase(versionHtml(demo ? withDemoBanner(html) : html, version), base), url);
     let changed = 0;
     for (const file of walk(dir)) {
         const fix = file.endsWith('.html') ? pageFix : file.endsWith('.js') ? versionJs : null;
@@ -79,6 +85,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         console.error('Uso: node scripts/version-assets.mjs <carpeta> <versión>');
         process.exit(1);
     }
-    const changed = versionFolder(dir, version, { base: publishedBase(process.env.GITHUB_REPOSITORY), demo: true });
+    const changed = versionFolder(dir, version, { base: publishedBase(process.env.GITHUB_REPOSITORY), demo: true, url: publishedUrl(process.env.GITHUB_REPOSITORY) });
     console.log(`Versión ${version} en ${changed} archivos.`);
 }

@@ -25,7 +25,7 @@ export async function store(request, env) {
     const body = await readJson(request, 128 * 1024);
     const id = slug(body.id);
     const data = await postRequest(env.DB, body);
-    if (await Post.find(env.DB, id)) throw conflict('Ya existe un artículo con ese identificador.');
+    if (await Post.find(env.DB, id)) throw conflict('Ya existe un artículo con ese identificador.', { field: 'id' });
     await Post.create(env.DB, id, data, user.id, data.status === 'published' ? new Date().toISOString() : null);
     await audit(env, request, user, 'post.create', id, { title: data.title_es, status: data.status });
     return json({ id }, { status: 201 });

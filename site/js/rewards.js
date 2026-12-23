@@ -229,7 +229,6 @@ const RW_ICONS = {
     crown: '<path d="m3 8 4.5 4.5L12 5l4.5 7.5L21 8l-2 10.5H5Z"/><path d="M5 21h14"/>',
     userPlus: '<circle cx="9" cy="8" r="4"/><path d="M2 21c1-4 3.8-6 7-6s6 2 7 6"/><path d="M19 7v6M16 10h6"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
-    gift: '<rect x="3" y="8" width="18" height="5"/><path d="M5 13v8h14v-8M12 8v13"/><path d="M12 8C10 4 6.5 4 6.5 6.2S9.5 8 12 8Zm0 0c2-4 5.5-4 5.5-1.8S14.5 8 12 8Z"/>',
     cap: '<path d="M2 9.5 12 5l10 4.5-10 4.5Z"/><path d="M6 11.5V16c3.5 2.5 8.5 2.5 12 0v-4.5"/>'
 };
 export const rwIcon = (name) => svg(RW_ICONS[name] ?? '');

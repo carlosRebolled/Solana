@@ -103,8 +103,18 @@ Las vistas no dependen del navegador, así que se prueban con `npm.cmd run test:
 | Rol | Qué puede hacer |
 | --- | --- |
 | **admin** | Todo. |
-| **editor** (colaborador) | Catálogo (cursos, clases, videos, imágenes, escuelas y rutas), blog y mensajes. No cambia precios ni marca clases como vista previa gratis. En el blog solo borra sus propios artículos. No ve ventas, personas ni ajustes. |
+| **editor** (en el panel, «Colaborador») | Catálogo (cursos, clases, videos, imágenes, escuelas y rutas), blog, chat con los estudiantes, notificaciones y mensajes. No cambia precios ni marca clases como vista previa gratis. En el blog solo borra sus propios artículos y solo retira las notificaciones que envió. No ve ventas, cuentas de personas, interesados, correos, ajustes ni el registro. |
 | **student** | Su propio campus. |
+
+Los permisos están en `src/policies/StaffPolicy.js`, y el panel los recibe en `/api/admin/me`. Una sección sin permiso no sale en el menú; si se abre por un enlace, explica que hay que pedírsela a la administración.
+
+**Notificaciones** (panel → Notificaciones, permiso `notify`). Llegan a la bandeja del campus, nunca por correo.
+
+- Van a todos los estudiantes, a los de un curso o a una persona por su correo. Para un grupo, el servidor responde primero cuántas personas son y pide confirmar. Las «novedades» solo llegan a quienes aceptaron recibirlas.
+- Un colaborador ve las que envió el equipo a un grupo y las suyas. Las automáticas y los nombres de quienes las recibieron son solo de administración.
+- Límite: 20 envíos por persona del equipo cada 15 minutos.
+
+**Mensajes de «Escríbenos»** (permiso `feedback`). Un colaborador responde en el chat si la persona escribió con su cuenta. Si no, usa «Pasar a la administración» (`PUT /api/admin/feedback/:id/escalation`), que es quien puede responder por correo.
 
 ### Estados de venta de un curso
 
@@ -152,6 +162,10 @@ El campus lee y escribe en el navegador, y `site/js/campus-sync.js` envía cada 
   - borrar un curso con interesados;
   - borrar una clase que alguien ya completó.
 - **Dos personas en el mismo curso, clase o artículo.** El formulario devuelve el `updated_at` que recibió al abrirse. Si otra persona guardó antes, la respuesta es 409 con el código `stale` y no se cambia nada, para no pisar lo de la primera.
+- **Lo que no tiene `updated_at`** (cupones, convenios, escuelas, rutas, respuestas guardadas y ajustes). El panel manda en `before` lo que mostraba el formulario al abrirse y el servidor lo compara con lo guardado (`ensureUnchanged` en `src/lib/validate.js`). Si cambió, responde el mismo 409 `stale`. Repetir un guardado que ya entró no es un choque, y sin `before` se guarda como siempre.
+- **La nota y el estado de un mensaje.** El panel manda solo lo que cambió (`feedbackChange` en `site/js/changed-meanwhile.js`). Dos notas distintas responden 409 `conflict` con la otra en `details.current`, y guardar una nota no vuelve a abrir un mensaje que otra persona resolvió.
+- **Dos cuentas en el mismo navegador.** El campus y el panel mandan `X-Solara-Account` con la cuenta que muestra la página. Si en otra pestaña entró otra, el servidor responde 409 `other_account` y no hace nada.
+- **La ficha de una persona** manda solo los campos que se cambiaron. Así, una ficha que quedó abierta no devuelve un rol que ya se quitó ni reactiva una cuenta suspendida.
 
 ### Datos de la cuenta
 
@@ -293,6 +307,19 @@ Se usan al pagar marcando «Usar mis créditos». El servidor aplica los que alc
 
 Las cantidades se cambian en el panel → Ajustes → Créditos y referidos (ajuste `rewards`). En la ficha de cada persona se ven su saldo, su código y sus movimientos, y el equipo puede sumar o restar créditos con un motivo. La regla está en `src/services/RewardService.js`. En el sitio se muestra con `site/js/rewards.js`; en la demostración se calcula en el navegador.
 
+### Chat del campus
+
+Una conversación por estudiante (`src/services/ChatService.js`, tablas de `0015_chat.sql`). La atienden administración y colaboradores en el panel → **Chat**.
+
+- **En vivo sin conexiones abiertas.** Cada página pregunta por lo nuevo (`…/sync`): cada 3 segundos mientras se conversa, cada 10 después y cada 30 si nadie toca la página. Con la pestaña oculta no pregunta.
+- **«En línea ahora».** Solo sale si alguien del equipo tiene el panel a la vista y está «Disponible» (señal cada 30 segundos en `chat_presence`; vale 75).
+- **Aviso en la bandeja.** Cada vez que el equipo responde, a la persona le queda una sola notificación por conversación, que se renueva con cada respuesta. Se marca como leída al ver el chat; si ya lo tiene a la vista, en unos segundos.
+- **Cuentas que no verían la respuesta.** Si la cuenta se desactiva o pasa al equipo, su conversación deja de contar como «Sin responder» y no se le puede escribir. Sigue en «Abiertas» y «Todas», y vuelve a contar si la cuenta vuelve a ser de estudiante activa.
+- **Qué ve un colaborador.** El nombre, los cursos y el avance de quien escribe. El correo, la ficha y empezar una conversación nueva son solo de administración. El estudiante ve «Equipo Solara», nunca quién respondió.
+- **De qué se pregunta.** Un mensaje puede llevar un curso, una clase, un pedido o un mensaje del formulario. El servidor revisa que sea de esa persona.
+- **Responder un mensaje del formulario** (`POST /api/admin/feedback/:id/replies`): llega al chat de la cuenta con la que se escribió, y solo si dejó ese mismo correo.
+- **Registro de cambios.** Quedan anotados cerrar, reabrir, atender, soltar y editar o borrar una respuesta guardada. Lo que se conversa, no.
+
 ## En tu computadora
 
 Necesitas Node.js **22.19 o superior** y haber corrido `npm.cmd ci` en la carpeta principal (ver `README.md` → «Instalar y ejecutar desde cero»). `npm.cmd ci` ya instala Wrangler: los comandos usan siempre esa versión, aunque tengas otra en la computadora.
@@ -307,7 +334,7 @@ npm.cmd run server:seed
 **Volver a sembrar** no cambia lo que ya existe, pero crea otra vez lo de ejemplo que se haya borrado en el panel. Se le pueden agregar opciones después de `--`:
 
 - `npm.cmd run server:seed -- --demo` agrega los cupones de ejemplo `BIENVENIDA10` y `CAMPO5`.
-- `npm.cmd run server:seed -- --reset` vuelve a los textos, precios y estados del proyecto, y pierde lo cambiado en el panel en esas mismas filas. De cada clase conserva el video, la duración y el orden. En producción (`--remote --reset`) pide escribir «reemplazar».
+- `npm.cmd run server:seed -- --reset` vuelve a los textos, precios y estados del proyecto, y pierde lo cambiado en el panel en esas mismas filas. De cada clase conserva el video, la duración y el orden, y no repite las notificaciones que ya salieron. En producción (`--remote --reset`) pide escribir «reemplazar».
 
 Crea tu archivo de variables a partir de la plantilla. No se sube a git:
 
@@ -592,6 +619,28 @@ La última línea hace que `migrations apply` la vuelva a aplicar cuando haga fa
 
 **Migración 0013** (`0013_sent_mails.sql`). Solo crea la tabla de correos escritos en el panel. Para quitarla (se pierde ese historial): `DROP TABLE sent_mails; DELETE FROM d1_migrations WHERE name = '0013_sent_mails.sql';`.
 
+**Migración 0014** (`0014_notifications.sql`). Solo agrega las notificaciones del campus y dos fechas de «ya avisado». Para quitarla (se pierden las notificaciones), primero la versión anterior del código y después:
+
+```sql
+DROP TABLE notification_recipients;
+DROP TABLE notifications;
+ALTER TABLE lessons DROP COLUMN announced_at;
+ALTER TABLE courses DROP COLUMN open_notice_at;
+DELETE FROM d1_migrations WHERE name = '0014_notifications.sql';
+```
+
+**Migración 0015** (`0015_chat.sql`). Solo agrega el chat del campus, las respuestas guardadas y la marca «Pasado a la administración» de los mensajes. Para quitarla (se pierden esas conversaciones), primero la versión anterior del sitio y después:
+
+```sql
+DROP TABLE chat_messages;
+DROP TABLE chats;
+DROP TABLE chat_presence;
+DROP TABLE reply_templates;
+DROP INDEX idx_audit_user;
+ALTER TABLE feedback DROP COLUMN escalated_at;
+DELETE FROM d1_migrations WHERE name = '0015_chat.sql';
+```
+
 ## Correo saliente
 
 **Correos desde el panel.** El administrador escribe desde «Correos», responde en «Mensajes», avisa en «Interesados» y escribe desde la ficha de una persona. Usan el mismo servicio y límite que el resto del correo, uno por destinatario, y quedan en `sent_mails` con su texto. Las respuestas llegan a la bandeja de `MAIL_FROM` en Gmail: el permiso actual (`gmail.send`) solo envía y no lee.
@@ -635,12 +684,15 @@ Ese comando la guarda en `server/.dev.vars` (tu computadora). Con `--remote`, la
 - **Sesiones.**
   - La sesión es una cookie `HttpOnly`, `Secure` y `SameSite=Lax` (`__Host-solara_session`). La base de datos guarda solo el hash del token. Vence a los 30 días.
   - Al cambiar la contraseña, el rol o el estado de una cuenta, se cierran sus sesiones.
+  - Cada persona ve dónde tiene abierta su cuenta y puede cerrar una sesión o todas las demás (`/api/me/sessions`). Solo ve las suyas, con el navegador y el sistema aproximados; nunca el token ni la dirección IP.
 - **Límites de intentos.** Se cuentan cada 15 minutos (`takeAttempt` en `src/lib/auth.js`). «Red» es la conexión de donde llega la petición: un aula completa suele compartirla.
   - Acceso: 8 fallidos por correo y red, 60 por red, y 50 por correo desde redes donde esa cuenta no tiene una sesión.
   - Cuentas nuevas: 150 por red, y 8 intentos por red con correos que ya tienen cuenta.
   - Enlace para recuperar la contraseña: 8 por correo y 60 por red.
   - Cupones, becas y cambio de contraseña: 8 fallidos.
   - «Escríbenos» y «Avísame»: 8 envíos por red.
+  - Chat del campus: 60 mensajes por cuenta.
+  - Notificaciones del equipo: 20 envíos por cuenta. Preguntar a cuántas personas llega no cuenta.
 - **Peticiones desde otros sitios.** Todo cambio exige el mismo origen y la cabecera `X-Solara`, que un formulario de otro sitio no puede enviar.
 - **Política de contenido.** Solo se ejecutan scripts propios y de PayPal. No se permiten scripts en línea.
 - **Cabeceras.** El Worker las pone en la API, los medios y las páginas (`securityHeaders` en `src/lib/http.js`). Los estilos, scripts, íconos y fuentes los entrega Cloudflare sin pasar por el Worker, y sus cabeceras están en `site/_headers`. Si cambias unas, cambia las otras: una prueba revisa que coincidan.
@@ -651,14 +703,14 @@ Ese comando la guarda en `server/.dev.vars` (tu computadora). Con `--remote`, la
   - El servidor arma el pedido con los precios de la base de datos, valida el cupón y comprueba que PayPal cobró exactamente ese total antes de dar acceso.
   - No se puede comprar dos veces el mismo curso.
 - **Videos.** Cada petición de video revisa la sesión y la matrícula. Las clases pagadas se entregan con `Cache-Control: private`.
-- **Subidas.** Las imágenes se revisan por su contenido, no por la extensión. Los videos se suben por partes a R2 (hasta 5 GB) y solo los sube personal autorizado.
+- **Subidas.** Las imágenes se revisan por su contenido, no por la extensión. Los videos se suben por partes a R2 (hasta 5 GB) y solo los sube personal autorizado. Al terminar se leen sus primeros bytes: si no es un MP4, se borra y la clase sigue con el video que tenía.
 - **Protecciones del panel.** Ningún administrador puede quitarse su propio rol, y siempre queda al menos un administrador activo.
 - **Datos que no se borran.**
   - Los cursos con ventas se archivan en lugar de borrarse.
   - Las cuentas con pedidos se desactivan en lugar de borrarse.
   - Los cupones ya usados se desactivan en lugar de borrarse.
 - **Registro.** Cada cambio del panel queda en el registro de cambios (`audit_log`).
-- **Limpieza.** Una tarea diaria borra las sesiones vencidas y los intentos viejos, cancela los pedidos abandonados y le pregunta a PayPal por los cobros sin respuesta.
+- **Limpieza y avisos.** Una tarea diaria (00:10 de Costa Rica) borra las sesiones vencidas, los intentos viejos y las notificaciones de hace más de 12 meses, cancela los pedidos abandonados y le pregunta a PayPal por los cobros sin respuesta. También avisa en el campus cuando abre un curso o hay clases nuevas.
 
 ## Pendiente (fuera de este servidor)
 

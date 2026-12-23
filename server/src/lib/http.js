@@ -1,5 +1,6 @@
 // Respuestas, errores y cabeceras de seguridad comunes a toda la API.
 import { inEnglish } from '../views/messages.js';
+import { STALE_TEXT } from '../../../site/js/changed-meanwhile.js';
 
 export class HttpError extends Error {
     constructor(status, code, message, details) {
@@ -14,13 +15,13 @@ export const badRequest = (message, details) => new HttpError(400, 'bad_request'
 export const unauthorized = (message = 'Inicia sesión para continuar.') => new HttpError(401, 'unauthorized', message);
 export const forbidden = (message = 'No tienes permiso para esta acción.') => new HttpError(403, 'forbidden', message);
 export const notFound = (message = 'No encontrado.') => new HttpError(404, 'not_found', message);
-export const conflict = (message) => new HttpError(409, 'conflict', message);
+export const conflict = (message, details) => new HttpError(409, 'conflict', message, details);
 // La acción afecta a otras personas: el panel muestra `message` y, si aceptan, repite la llamada con la cabecera
 // X-Solara-Confirm: 1.
 export const needsConfirmation = (message, details) => new HttpError(409, 'needs_confirmation', message, details);
 export const isConfirmed = (request) => request.headers.get('X-Solara-Confirm') === '1';
-// Otra persona guardó el mismo curso, clase o artículo después de que se abrió el formulario.
-export const stale = () => new HttpError(409, 'stale', 'Alguien cambió esto mientras lo editabas. Vuelve a abrirlo para ver la versión nueva; lo que escribiste sigue aquí para que lo copies.');
+// Otra persona guardó lo mismo después de que se abrió el formulario.
+export const stale = () => new HttpError(409, 'stale', STALE_TEXT);
 export const tooMany = (message = 'Demasiados intentos. Espera unos minutos.') => new HttpError(429, 'too_many_requests', message);
 
 // Política de contenido: solo scripts propios (y PayPal cuando se activa). Los estilos en línea

@@ -56,7 +56,7 @@
                         </div>
                         <ol class="co-steps" aria-label="Enrollment steps" data-en-label="Enrollment steps" data-es-label="Pasos de la matrícula">
                             <li data-done="true"><span class="co-step-mark" aria-hidden="true"></span><span data-en="1. Selection" data-es="1. Selección">1. Selection</span><span class="co-sr" data-en="(done)" data-es="(listo)">(done)</span></li>
-                            <li data-current="true" aria-current="step"><span class="co-step-mark" aria-hidden="true">2</span><span data-en="Details and payment" data-es="Datos y pago">Details and payment</span></li>
+                            <li data-current="true" aria-current="step"><span class="co-step-mark" aria-hidden="true">2</span><span data-en="Details and payment" data-es="Datos y pago">Details and payment</span><span class="co-sr" data-en="(done)" data-es="(listo)" hidden>(done)</span></li>
                             <li><span class="co-step-mark" aria-hidden="true">3</span><span data-en="Access" data-es="Acceso">Access</span></li>
                         </ol>
                     </div>
@@ -64,6 +64,33 @@
                 </div>
 
                 <div class="co-layout">
+                    <aside class="co-card co-summary" aria-labelledby="summary-title">
+                        <div class="co-summary-head"><h2 id="summary-title" class="co-card-title" data-en="Order summary" data-es="Resumen del pedido">Order summary</h2><span class="co-count" id="order-count"></span></div>
+                        <ul class="co-items" id="order-items"></ul>
+                        <div class="co-tools"><button class="d-link" type="button" id="order-clear" hidden data-en="Empty cart" data-es="Vaciar carrito">Empty cart</button><p class="co-status" id="order-status" role="status"></p></div>
+                        <form method="dialog" class="co-discount" id="discount-form" novalidate>
+                            <label for="discount-code" data-en="Discount code" data-es="Código de descuento">Discount code</label>
+                            <div class="co-discount-row">
+                                <input class="co-input" id="discount-code" name="discount" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" placeholder="Enter your code" data-en-placeholder="Enter your code" data-es-placeholder="Escribe tu código" aria-describedby="discount-message">
+                                <button class="d-btn is-ghost co-apply" id="discount-apply" type="submit" data-en="Apply" data-es="Aplicar">Apply</button>
+                            </div>
+                            <p class="co-discount-message" id="discount-message" role="status" aria-live="polite"></p>
+                            <p class="co-small" id="discount-help"></p>
+                        </form>
+                        <div class="co-credits" id="credits-box" hidden>
+                            <label class="co-credits-toggle"><input type="checkbox" id="use-credits" aria-describedby="credits-help"> <span id="credits-label"></span></label>
+                            <p class="co-small" id="credits-help"></p>
+                        </div>
+                        <dl class="co-totals">
+                            <div><dt data-en="Subtotal" data-es="Subtotal">Subtotal</dt><dd id="order-subtotal"></dd></div>
+                            <div class="co-discount-line" id="discount-line" hidden><dt><span data-en="Discount" data-es="Descuento">Discount</span> <span id="discount-label"></span> <button class="d-link" id="discount-remove" type="button" data-en="Remove" data-es="Quitar">Remove</button></dt><dd id="order-discount"></dd></div>
+                            <div class="co-discount-line" id="credits-line" hidden><dt id="credits-line-label"></dt><dd id="order-credits"></dd></div>
+                            <div><dt data-en="Taxes" data-es="Impuestos">Taxes</dt><dd data-en="To be calculated" data-es="Por calcular">To be calculated</dd></div>
+                            <div class="co-total"><dt data-en="Total" data-es="Total">Total</dt><dd id="order-total"></dd></div>
+                        </dl>
+                        <p class="co-small" data-en="Prices in US dollars (USD)." data-es="Precios en dólares estadounidenses (USD).">Prices in US dollars (USD).</p>
+                    </aside>
+
                     <form method="dialog" class="co-form" id="checkout-form" novalidate>
                         <div class="co-card">
                             <fieldset>
@@ -101,33 +128,6 @@
                             <p class="co-small" id="pay-help" data-en="PayPal will open in a secure window to confirm the payment." data-es="PayPal se abrirá en una ventana segura para confirmar el pago.">PayPal will open in a secure window to confirm the payment.</p>
                         </div>
                     </form>
-
-                    <aside class="co-card co-summary" aria-labelledby="summary-title">
-                        <div class="co-summary-head"><h2 id="summary-title" class="co-card-title" data-en="Order summary" data-es="Resumen del pedido">Order summary</h2><span class="co-count" id="order-count"></span></div>
-                        <ul class="co-items" id="order-items"></ul>
-                        <div class="co-tools"><button class="d-link" type="button" id="order-clear" hidden data-en="Empty cart" data-es="Vaciar carrito">Empty cart</button><p class="co-status" id="order-status" role="status"></p></div>
-                        <form method="dialog" class="co-discount" id="discount-form" novalidate>
-                            <label for="discount-code" data-en="Discount code" data-es="Código de descuento">Discount code</label>
-                            <div class="co-discount-row">
-                                <input class="co-input" id="discount-code" name="discount" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" placeholder="Enter your code" data-en-placeholder="Enter your code" data-es-placeholder="Escribe tu código" aria-describedby="discount-message">
-                                <button class="d-btn is-ghost co-apply" id="discount-apply" type="submit" data-en="Apply" data-es="Aplicar">Apply</button>
-                            </div>
-                            <p class="co-discount-message" id="discount-message" role="status" aria-live="polite"></p>
-                            <p class="co-small" id="discount-help"></p>
-                        </form>
-                        <div class="co-credits" id="credits-box" hidden>
-                            <label class="co-credits-toggle"><input type="checkbox" id="use-credits" aria-describedby="credits-help"> <span id="credits-label"></span></label>
-                            <p class="co-small" id="credits-help"></p>
-                        </div>
-                        <dl class="co-totals">
-                            <div><dt data-en="Subtotal" data-es="Subtotal">Subtotal</dt><dd id="order-subtotal"></dd></div>
-                            <div class="co-discount-line" id="discount-line" hidden><dt><span data-en="Discount" data-es="Descuento">Discount</span> <span id="discount-label"></span> <button class="d-link" id="discount-remove" type="button" data-en="Remove" data-es="Quitar">Remove</button></dt><dd id="order-discount"></dd></div>
-                            <div class="co-discount-line" id="credits-line" hidden><dt id="credits-line-label"></dt><dd id="order-credits"></dd></div>
-                            <div><dt data-en="Taxes" data-es="Impuestos">Taxes</dt><dd data-en="To be calculated" data-es="Por calcular">To be calculated</dd></div>
-                            <div class="co-total"><dt data-en="Total" data-es="Total">Total</dt><dd id="order-total"></dd></div>
-                        </dl>
-                        <p class="co-small" data-en="Prices in US dollars (USD)." data-es="Precios en dólares estadounidenses (USD).">Prices in US dollars (USD).</p>
-                    </aside>
                 </div>
             </div>
         </section>

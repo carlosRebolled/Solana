@@ -64,7 +64,10 @@ test('sembrar otra vez: sin --reset no pisa nada; con --reset vuelve a los datos
     assert.deepEqual(lessons(), [other, ['campo-1', 'Otro título', ...video]]);
     assert.equal(read('SELECT id FROM posts').length, posts, 'lo de ejemplo que se borró vuelve a crearse');
 
+    // Las fechas en que ya se avisó tampoco cambian: si no, el campus avisaría otra vez (o nunca).
+    sqlite.exec("UPDATE courses SET open_notice_at = '2026-01-01' WHERE id = 'campo'; UPDATE lessons SET announced_at = '2026-01-02' WHERE id = 'campo-1'");
     load({ reset: true });
+    assert.deepEqual(read("SELECT c.open_notice_at, l.announced_at FROM courses c JOIN lessons l ON l.course_id = c.id WHERE l.id = 'campo-1'"), [['2026-01-01', '2026-01-02']]);
     assert.equal(price(), 3900);
     assert.deepEqual(lessons(), [other, ['campo-1', 'Antes de salir', ...video]]);
 });
@@ -80,9 +83,8 @@ test('--reset en producción pide escribir «reemplazar»; cualquier otra respue
 });
 
 // La guía (server/README.md → «Respaldo y reversión») se copia y se pega en una base real: se prueba tal como está escrita.
-test('revertir la migración 0012: los pasos de la guía dejan la base como antes y se puede volver a aplicar', () => {
+for (const [last, added, what] of [['0012_indexes_and_details.sql', 28, '17 columnas y 11 índices'], ['0014_notifications.sql', 27, '2 tablas (22 columnas), 3 índices y 2 columnas'], ['0015_chat.sql', 33, '4 tablas (29 columnas), 3 índices y 1 columna']]) test(`revertir la migración ${last.slice(0, 4)}: los pasos de la guía dejan la base como antes y se puede volver a aplicar`, () => {
     const folder = new URL('../../migrations/', import.meta.url);
-    const last = '0012_indexes_and_details.sql';
     const sqlite = new DatabaseSync(':memory:');
     const apply = (file) => sqlite.exec(readFileSync(new URL(file, folder), 'utf8'));
     const shape = () => sqlite.prepare("SELECT m.type, m.name, c.name AS field, c.type AS kind, c.dflt_value FROM sqlite_schema m LEFT JOIN pragma_table_info(m.name) c WHERE m.name NOT LIKE 'sqlite_%' ORDER BY 1, 2, 3").all().map((row) => Object.values(row).join(' '));
@@ -93,9 +95,9 @@ test('revertir la migración 0012: los pasos de la guía dejan la base como ante
     apply(last);
     sqlite.prepare('INSERT INTO d1_migrations VALUES (?)').run(last);
     const after = shape();
-    assert.equal(after.length - before.length, 28, '17 columnas y 11 índices');
+    assert.equal(after.length - before.length, added, what);
 
-    sqlite.exec(readFileSync(new URL('../../README.md', import.meta.url), 'utf8').split('**Migración 0012**')[1].match(/```sql\r?\n([\s\S]*?)```/)[1]);
+    sqlite.exec(readFileSync(new URL('../../README.md', import.meta.url), 'utf8').split(`**Migración ${last.slice(0, 4)}**`)[1].match(/```sql\r?\n([\s\S]*?)```/)[1]);
     assert.deepEqual(shape(), before);
     assert.equal(sqlite.prepare('SELECT count(*) AS total FROM d1_migrations').get().total, 0);
     apply(last);

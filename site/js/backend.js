@@ -8,7 +8,7 @@ export { flush, isExpired };
 export const backend = environment.backend;
 
 // Cuenta con sesión iniciada (`user` null si no hay). La llenan /api/me y el inicio de sesión.
-export const account = { user: null, enrollments: [], purchases: [], state: {}, rewards: null, unavailable: [] };
+export const account = { user: null, enrollments: [], purchases: [], state: {}, rewards: null, unavailable: [], unread: 0, chatUnread: 0 };
 // Si se pudo consultar el catálogo y la cuenta. Que la cuenta falle no es lo mismo que no tener sesión.
 export const connection = { site: true, account: true };
 
@@ -88,7 +88,7 @@ function localDay(value) {
 function applyAccount(me) {
     const { courses, englishCourses, demoAccount } = content;
     Object.assign(account, {
-        user: me.user, enrollments: me.enrollments ?? [], purchases: (me.purchases ?? []).map((row) => ({ ...row, date: localDay(row.paidAt) || row.date })), state: me.state ?? {}, rewards: me.rewards ?? null, unavailable: me.unavailable ?? []
+        unread: me.notifications?.unread ?? 0, chatUnread: me.chat?.unread ?? 0, user: me.user, enrollments: me.enrollments ?? [], purchases: (me.purchases ?? []).map((row) => ({ ...row, date: localDay(row.paidAt) || row.date })), state: me.state ?? {}, rewards: me.rewards ?? null, unavailable: me.unavailable ?? []
     });
     Object.assign(demoAccount, {
         id: me.user.id, name: [me.user.name, me.user.name], email: me.user.email, country: me.user.country ?? '', memberSince: localDay(me.user.createdAt),
@@ -116,6 +116,12 @@ const OWNER = 'solara-account';
 const CHANGED = 'solara-account-changed';
 // Los últimos créditos ganados: una pestaña del campus se lo dice a la otra (rewards.js).
 export const EARNED = 'solara-credits-earned';
+// Hasta cuándo se avisó de las notificaciones nuevas, para no repetir el aviso en otra pestaña (campus-inbox.js).
+export const INBOX_SEEN = 'solara-inbox-seen';
+// Lo escrito sin enviar en el chat (campus-chat-store.js) y en «Escríbenos» (feedback.js): vive en la pestaña.
+export const CHAT_DRAFT = 'solara-chat-draft';
+export const FEEDBACK_DRAFT = 'solara-feedback-draft';
+export const forgetWriting = () => { try { for (const key of [CHAT_DRAFT, FEEDBACK_DRAFT]) sessionStorage.removeItem(key); } catch { /* sin almacenamiento no hay nada que borrar */ } };
 const CART = 'solara-demo-cart';
 const DEMO_ONLY = ['solara-demo-orders', 'solara-demo-session'];
 const owner = () => { try { return localStorage.getItem(OWNER); } catch { return null; } };
@@ -124,15 +130,20 @@ const orderOf = (courses) => Object.fromEntries(courses.filter((course) => cours
 const lessonOrder = () => orderOf(content.courses);
 // El panel movió o borró clases: la cuenta trae otra versión que el catálogo de esta página.
 const reordered = (order, versions = {}) => Object.entries(versions).some(([id, version]) => id in order && order[id] !== version);
-const saveKey = (key, body) => api('PUT', `/api/me/state/${encodeURIComponent(key)}`, body, { keepalive: true, timeout: 15_000 });
+// Si con ese cambio se emitió un certificado, la respuesta trae cuántas notificaciones hay sin leer.
+async function saveKey(key, body) {
+    const result = await api('PUT', `/api/me/state/${encodeURIComponent(key)}`, body, { keepalive: true, timeout: 15_000 });
+    setUnread(result?.notifications?.unread);
+    return result;
+}
 
 function openCampus(me) {
     try {
         const before = owner();
         if (before !== me.user.id) {
             clearCampus();
-            // El carrito que se llenó antes de iniciar sesión se conserva; el de otra persona, no.
-            if (before !== null) localStorage.removeItem(CART);
+            // El carrito y lo escrito antes de iniciar sesión se conservan; lo de otra persona, no.
+            if (before !== null) { localStorage.removeItem(CART); forgetWriting(); }
             localStorage.setItem(OWNER, me.user.id);
         }
         for (const key of DEMO_ONLY) localStorage.removeItem(key);
@@ -146,7 +157,11 @@ function openCampus(me) {
 // persona, solo se pone al día.
 function watchOwner() {
     const mine = owner();
-    const check = () => { if (owner() !== mine) location.reload(); };
+    const check = () => {
+        if (owner() === mine) return;
+        forgetWriting();
+        location.reload();
+    };
     addEventListener('pageshow', (event) => { if (event.persisted) { check(); refreshAccount().catch(() => { /* se intenta al volver otra vez */ }); } });
     if (!account.user) return;
     addEventListener('storage', ({ key }) => {
@@ -177,12 +192,32 @@ export async function refreshAccount() {
     }
     const facts = () => JSON.stringify([account.user, account.enrollments, account.purchases, account.rewards, account.unavailable]);
     const before = facts();
+    const waiting = [account.unread, account.chatUnread];
     applyAccount(me);
+    // Una notificación o un mensaje nuevo no vuelve a dibujar la sección abierta: solo cambian la campana y el chat.
+    if (account.unread !== waiting[0]) dispatchEvent(new CustomEvent('solara:notifications'));
+    if (account.chatUnread !== waiting[1]) dispatchEvent(new CustomEvent('solara:chat'));
     const keys = applyState(account.state, since);
     if (keys.length) dispatchEvent(new CustomEvent('solara:state', { detail: { keys } }));
     if (facts() === before) return;
     try { localStorage.setItem(CHANGED, String(Date.now())); } catch { /* sin almacenamiento: las otras pestañas se ponen al día al volver */ }
     dispatchEvent(new CustomEvent('solara:account'));
+}
+
+// Cuántas notificaciones y cuántos mensajes del chat faltan por leer, cuando lo dice otra respuesta del servidor.
+export function setUnread(total) {
+    if (!Number.isInteger(total) || total === account.unread) return;
+    account.unread = total;
+    dispatchEvent(new CustomEvent('solara:notifications'));
+}
+export function setChatUnread(total) {
+    if (!Number.isInteger(total) || total === account.chatUnread) return;
+    account.chatUnread = total;
+    dispatchEvent(new CustomEvent('solara:chat'));
+}
+// Las demás pestañas vuelven a pedir la cuenta (por ejemplo, al leer una notificación en esta).
+export function tellOtherTabs() {
+    try { localStorage.setItem(CHANGED, String(Date.now())); } catch { /* sin almacenamiento: se ponen al día al volver */ }
 }
 
 function refreshOnReturn() {
@@ -254,7 +289,8 @@ export async function logout({ force = false } = {}) {
     account.user = null;
     try {
         // Primero el dueño: es lo que hace que las demás pestañas se vuelvan a cargar.
-        for (const key of [OWNER, CHANGED, EARNED, CART, ...DEMO_ONLY]) localStorage.removeItem(key);
+        for (const key of [OWNER, CHANGED, EARNED, INBOX_SEEN, CART, ...DEMO_ONLY]) localStorage.removeItem(key);
         clearCampus();
     } catch { /* sin almacenamiento no hay nada que borrar */ }
+    forgetWriting();
 }

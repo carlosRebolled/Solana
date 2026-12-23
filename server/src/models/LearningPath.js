@@ -13,6 +13,7 @@ const FIELDS = ['school_id', 'title_es', 'title_en', 'description_es', 'descript
 const cast = (row) => ({ ...row, requires: safeArray(row.requires), course_ids: safeArray(row.course_ids) });
 
 export const LearningPath = {
+    cast,
     async exists(db, id) {
         return Boolean(await db.prepare('SELECT 1 FROM paths WHERE id = ?').bind(id).first());
     },

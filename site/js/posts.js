@@ -21,7 +21,7 @@ export const topics = {
 // Del más reciente al más antiguo: el primero es el destacado del blog.
 export const staticPosts = [
     {
-        id: 'cuaderno-de-campo', topic: 'campo', image: 'field', course: 'campo', date: '2026-12-15',
+        id: 'cuaderno-de-campo', topic: 'campo', image: 'field', alt: ['Camino de tierra entre árboles altos, con el sol al fondo', 'Dirt path among tall trees, with sunlight in the background'], course: 'campo', date: '2026-12-15',
         es: ['Cómo empezar un cuaderno de campo', 'Qué anotar, en qué orden y cómo usar tus notas después. Una guía para llenar tu primera página.', `Un cuaderno de campo no es un diario bonito ni un álbum de recuerdos. Es una herramienta de trabajo: te permite volver a un lugar semanas después y saber exactamente qué viste, dónde y en qué condiciones. No necesitas experiencia ni saber dibujar; necesitas constancia y un orden sencillo.
 
 ## Qué necesitas
@@ -106,7 +106,7 @@ Before putting the notebook away, write a question you could answer on your next
 On the same day, spend five minutes rereading your notes. Spell out abbreviations you won't understand later, number the pages and, if you took photos, write each photo's number next to the matching observation. Over time, your notebook becomes a record of the place that nobody else has.`]
     },
     {
-        id: 'observar-sin-dejar-huella', topic: 'biodiversidad', image: 'forest', course: 'biodiversidad', date: '2026-12-09',
+        id: 'observar-sin-dejar-huella', topic: 'biodiversidad', image: 'paisaje-playa-el-jobo', alt: ['Playa El Jobo, Guanacaste', 'El Jobo Beach, Guanacaste'], course: 'biodiversidad', date: '2026-12-09',
         es: ['Observar sin dejar huella', 'Hábitos sencillos para que tus salidas al campo no dañen el lugar que quieres conocer.', `Cada vez más personas salen a observar la naturaleza, y eso es una buena noticia. Pero muchas visitas pequeñas pueden sumar un impacto grande: senderos que se ensanchan, basura y animales que se acostumbran a la comida de las personas. Observar bien también significa cuidar lo que se observa.
 
 ## Planifica para no improvisar
@@ -167,7 +167,7 @@ Keep your distance, especially from nests, young animals and animals that are ea
 Keep your voice down, give way on narrow trails and leave viewpoints free after a while. That way everyone can enjoy the place, and so can the animals.`]
     },
     {
-        id: 'observar-biodiversidad', topic: 'biodiversidad', image: 'biodiversity', course: 'biodiversidad', date: '2026-12-03',
+        id: 'observar-biodiversidad', topic: 'biodiversidad', image: 'trail', alt: ['Arroyo entre helechos en un bosque tupido', 'Stream among ferns in a dense forest'], course: 'biodiversidad', date: '2026-12-03',
         es: ['Cómo observar biodiversidad en un recorrido corto', 'No hace falta una expedición: con 20 minutos y un método sencillo puedes describir la diversidad de un lugar y comparar dos visitas.', `Cuando se habla de biodiversidad solemos pensar en selvas enormes y especies raras. Pero la diversidad también está en un parque, en la orilla de un río o en el jardín de una escuela. Lo que hace falta es un método para mirar con atención y anotar de forma que después puedas comparar.
 
 ## Elige un tramo y un tiempo fijos
@@ -242,7 +242,7 @@ With little data you can't draw big conclusions, and that's fine. The goal is to
 Don't lift rocks or logs without putting them back as they were, don't chase animals and don't pull up plants to see them better. A good observation leaves the place just as you found it.`]
     },
     {
-        id: 'leer-el-paisaje', topic: 'campo', image: 'trail', course: 'sendero', date: '2026-11-26',
+        id: 'leer-el-paisaje', topic: 'campo', image: 'paisaje-irazu', alt: ['Cráter del volcán Irazú, Cartago', 'Irazú Volcano crater, Cartago'], course: 'sendero', date: '2026-11-26',
         es: ['Pistas para leer el paisaje', 'La pendiente, el agua, la luz y la vegetación cuentan la historia de un lugar. Aprende a reconocer esas señales desde el sendero.', `Un paisaje no es solo un fondo bonito: es el resultado de procesos que siguen ocurriendo. El agua corre hacia abajo, la luz llega de forma distinta a cada rincón y las plantas crecen donde las condiciones les favorecen. Con un poco de práctica, puedes leer esas señales mientras caminas.
 
 ## Empieza por la forma del terreno
@@ -317,7 +317,7 @@ The landscape also keeps a record of its past. A fallen tree opens a gap where n
 At the end of the walk, look at your sketch and write two or three sentences explaining the place: where water collects, where there is more shade and how the vegetation changes. It doesn't have to be perfect. What matters is that each sentence is backed by something you observed.`]
     },
     {
-        id: 'preparar-gira-educativa', topic: 'educacion', image: 'forest', date: '2026-11-19',
+        id: 'preparar-gira-educativa', topic: 'educacion', image: 'paisaje-monteverde', alt: ['Puente colgante en el bosque nuboso de Monteverde', 'Hanging bridge in the Monteverde cloud forest'], date: '2026-11-19',
         es: ['Cómo preparar una gira educativa alrededor de una pregunta', 'Una buena gira no es un paseo con actividades sueltas. Si la diseñas alrededor de una pregunta, el grupo observa, compara y saca sus propias conclusiones.', `Muchas giras educativas se parecen a un paseo: el grupo camina, escucha explicaciones y vuelve. Se pasa bien, pero al día siguiente queda poco. Cuando la salida gira alrededor de una pregunta que los estudiantes pueden investigar por sí mismos, todo cambia: observan con un propósito y regresan con algo que decir.
 
 ## Escoge una pregunta que se pueda observar
@@ -376,7 +376,7 @@ Present the question when you arrive, not before, so the place sparks curiosity.
 Ask each team to present their answer and the evidence behind it. Write on the board where they agree and where they don't. Differences are valuable: they show the question had more than one answer, or that another trip is needed to settle it. Finish with a new question that came up during the trip, so the next outing already has a starting point.`]
     },
     {
-        id: 'salida-de-campo-segura', topic: 'campo', image: 'trail', course: 'campo', date: '2026-11-12',
+        id: 'salida-de-campo-segura', topic: 'campo', image: 'paisaje-manuel-antonio', alt: ['Playa en el Parque Nacional Manuel Antonio', 'Beach in Manuel Antonio National Park'], course: 'campo', date: '2026-11-12',
         es: ['Lista para una salida de campo segura', 'Qué revisar antes, durante y después de salir al campo, ya sea sin compañía o con un grupo. Una lista práctica para que la única sorpresa sea lo que observes.', `Una salida de campo bien preparada se disfruta más y se aprende más. La mayoría de los problemas, como perderse, quedarse sin agua o mojarse sin abrigo, se evitan con unos minutos de preparación. Esta lista te sirve tanto si sales sin compañía como si llevas un grupo.
 
 ## Antes de salir

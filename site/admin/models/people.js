@@ -1,5 +1,6 @@
 // Modelo de la sesión del panel y de las personas.
 import { request, id, query, paged } from './api.js';
+import { used } from '../core/filters.js';
 
 export const Auth = {
     // Solo en la versión de demostración: entrar con una de las cuentas de ejemplo (admin o editor).
@@ -7,13 +8,19 @@ export const Auth = {
         const { startSession } = await import('./demo/server.js');
         startSession(role);
     },
-    me: () => request('GET', '/api/admin/me'),
+    me: () => request('GET', '/api/admin/me', undefined, { anyone: true }),
     login: (data) => request('POST', '/api/auth/login', data),
     logout: () => request('POST', '/api/auth/logout')
 };
 
+// Estudiantes de un curso. Sin el permiso de personas solo llegan los totales.
+export const Students = {
+    list: (courseId, { page, ...filters }) => paged((number) => request('GET', `/api/admin/courses/${id(courseId)}/students${query({ ...used(filters), page: number })}`), page)
+};
+
 export const Users = {
-    search: ({ q, role, page }) => paged((number) => request('GET', `/api/admin/users${query({ q, role, page: number })}`), page),
+    // Los filtros están en userListRequest (server/src/requests/lists.js).
+    search: ({ page, ...filters }) => paged((number) => request('GET', `/api/admin/users${query({ ...used(filters), page: number })}`), page),
     find: (userId) => request('GET', `/api/admin/users/${id(userId)}`),
     create: (data) => request('POST', '/api/admin/users', data),
     update: (userId, data) => request('PUT', `/api/admin/users/${id(userId)}`, data),

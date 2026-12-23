@@ -153,7 +153,7 @@ export function setupAccountUI({ drafts, redraw, toast }) {
         drafts.delete('account-form');
         redraw();
         $('account-form').querySelector('[type="submit"]').focus();
-        toast(`✓ ${tr('Datos de la cuenta guardados.', 'Account details saved.')}`, { tone: 'done' });
+        toast(tr('Datos de la cuenta guardados.', 'Account details saved.'), { tone: 'done' });
     }
 
     async function changePassword(form) {
@@ -169,7 +169,7 @@ export function setupAccountUI({ drafts, redraw, toast }) {
         drafts.delete('password-form');
         redraw();
         $('password-form').querySelector('[type="submit"]').focus();
-        toast(`✓ ${tr('Contraseña cambiada. Se cerraron las sesiones de tus otros dispositivos.', 'Password changed. You were signed out on your other devices.')}`, { tone: 'done' });
+        toast(tr('Contraseña cambiada. Se cerraron las sesiones de tus otros dispositivos.', 'Password changed. You were signed out on your other devices.'), { tone: 'done' });
     }
 
     document.addEventListener('submit', (event) => {
