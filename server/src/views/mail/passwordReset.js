@@ -25,12 +25,12 @@ const TEXTS = {
 };
 
 export function passwordResetMail({ name, link, hours, language }) {
-    const t = TEXTS[language] ?? TEXTS.es;
+    const t = TEXTS[language] ?? TEXTS.en;
     // Primer nombre con mayúscula inicial («carlos» → «Carlos»), aunque la cuenta lo tenga en minúscula.
     const word = String(name ?? '').trim().split(/\s+/)[0];
-    const firstName = word ? word[0].toLocaleUpperCase() + word.slice(1) : (language === 'en' ? 'there' : '');
+    const firstName = word ? word[0].toLocaleUpperCase() + word.slice(1) : (language === 'es' ? '' : 'there');
     const text = [t.hello(firstName), '', t.intro, link, '', t.expires(hours), t.ignore, '', t.help].join('\n');
-    const html = `<!doctype html><html lang="${language === 'en' ? 'en' : 'es'}"><body style="margin:0;padding:24px;background:#f4efe6;font-family:Arial,sans-serif;color:#1f2a24">
+    const html = `<!doctype html><html lang="${language === 'es' ? 'es' : 'en'}"><body style="margin:0;padding:24px;background:#f4efe6;font-family:Arial,sans-serif;color:#1f2a24">
 <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;padding:28px">
 <p style="margin:0 0 16px;font-size:18px;font-weight:bold;color:#005044">Solara Field School</p>
 <p>${esc(t.hello(firstName))}</p>

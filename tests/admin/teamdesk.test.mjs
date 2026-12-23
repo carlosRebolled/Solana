@@ -1,4 +1,5 @@
 // Notificaciones, mensajes, inicio de cada rol y páginas sin permiso: funciones puras, sin navegador.
+import './es.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { audienceText, canRepeat, eventText, linkKey, noticeForm, noticePage, noticePreview, noticesPage, originOf, originsFor } from '../../site/admin/views/notifications.js';

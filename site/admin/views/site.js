@@ -2,65 +2,70 @@
 import { esc, when, money, fileSize, dateText, plural } from '../core/format.js';
 import { filterBar, filterDate, filterSelect, filterSummary, hasFilters, listUrl, moreFilters, searchLabel } from '../core/filters.js';
 import { field, fieldGroup, select, check, head, empty, noMatches, pager, factRow, sections } from '../core/html.js';
+import { tr, inLang, named, lang } from '../core/language.js';
+import { folderLabel } from '../core/site-media.js';
 
 // ---------- Ajustes ----------
 
 // Partes de la página, con la clave que lleva «#/ajustes?seccion=…».
-const SETTING_PARTS = [['pagos', 'Pagos'], ['acceso', 'Acceso a las clases'], ['contacto', 'Contacto'], ['portada', 'Portada'], ['creditos', 'Créditos y referidos'], ['descuentos', 'Descuentos']];
+const SETTING_PARTS = [['pagos', tr('Pagos', 'Payments')], ['acceso', tr('Acceso a las clases', 'Lesson access')], ['contacto', tr('Contacto', 'Contact')], ['portada', tr('Portada', 'Home page')], ['creditos', tr('Créditos y referidos', 'Credits and referrals')], ['descuentos', tr('Descuentos', 'Discounts')]];
 // Qué cambia en el sitio cada tema.
-const effect = (text) => `<p class="adm-muted adm-small"><strong>En el sitio:</strong> ${text}</p>`;
+const effect = (text) => `<p class="adm-muted adm-small"><strong>${tr('En el sitio:', 'On the site:')}</strong> ${text}</p>`;
 
-const saveButton = '<div class="adm-form-foot wide"><p class="adm-error" role="alert"></p><button class="adm-btn" type="submit">Guardar</button></div>';
+const saveButton = `<div class="adm-form-foot wide"><p class="adm-error" role="alert"></p><button class="adm-btn" type="submit">${tr('Guardar', 'Save')}</button></div>`;
+
+// Ayuda de los campos en español: el inglés es el idioma principal del sitio.
+const SAME_TEXT = tr('Si lo dejas vacío, se usa el texto en inglés.', 'If you leave it empty, the English text is used.');
 
 // Créditos por tarea (ajuste `rewards`). Los valores predeterminados son los de server/src/models/Setting.js.
 export const REWARD_DEFAULTS = { enabled: true, creditCents: 1, maxPercent: 50, profile: 50, lesson: 10, course: 200, streak: 100, review: 100, purchasePercent: 5, referrer: 500, referred: 500 };
 const REWARD_FIELDS = [
-    ['referrer', 'Quien invita, cuando su amigo compra por primera vez'], ['referred', 'Amigo invitado, con su primera compra'],
-    ['profile', 'Completar el perfil (una vez)'], ['lesson', 'Cada clase terminada'], ['course', 'Cada curso terminado'],
-    ['streak', 'Cada 7 días seguidos de estudio'], ['review', 'Opinión de un curso terminado (una vez por curso)']
+    ['referrer', tr('Quien invita, cuando su amigo compra por primera vez', 'Referring a friend, when that friend makes a first purchase')], ['referred', tr('Amigo invitado, con su primera compra', 'Referred friend, with their first purchase')],
+    ['profile', tr('Completar el perfil (una vez)', 'Completing the profile (once)')], ['lesson', tr('Cada clase terminada', 'Each finished lesson')], ['course', tr('Cada curso terminado', 'Each finished course')],
+    ['streak', tr('Cada 7 días seguidos de estudio', 'Every 7 days of study in a row')], ['review', tr('Opinión de un curso terminado (una vez por curso)', 'Review of a finished course (once per course)')]
 ];
 
 export function rewardsSection(value = {}) {
     const rewards = { ...REWARD_DEFAULTS, ...value };
     const number = (name, label, help, attrs = 'min="0" max="100000" step="1"') => field(name, label, rewards[name], { type: 'number', attrs, help });
-    return `<section class="adm-card" id="rewards-settings" data-part="creditos"><h2>Créditos y referidos</h2>
-        ${effect('lo que cada estudiante gana al avanzar o invitar, el descuento que puede usar al pagar y el bloque «Invita y gana» de la portada.')}
-        <p class="adm-muted adm-small">Los créditos son descuentos en cursos de Solara: no se pueden pasar a otra persona ni cambiar por dinero. Se ganan con estas tareas y se usan al pagar, hasta el tope que elijas. El servidor revisa cada tarea y nunca la premia dos veces.</p>
+    return `<section class="adm-card" id="rewards-settings" data-part="creditos"><h2>${tr('Créditos y referidos', 'Credits and referrals')}</h2>
+        ${effect(tr('lo que cada estudiante gana al avanzar o invitar, el descuento que puede usar al pagar y el bloque «Invita y gana» de la portada.', 'what each student earns by making progress or referring friends, the discount they can use at checkout and the “Refer and earn” block on the home page.'))}
+        <p class="adm-muted adm-small">${tr('Los créditos son descuentos en cursos de Solara: no se pueden pasar a otra persona ni cambiar por dinero. Se ganan con estas tareas y se usan al pagar, hasta el tope que elijas. El servidor revisa cada tarea y nunca la premia dos veces.', 'Credits are discounts on Solara courses: they can’t be given to someone else or exchanged for money. Students earn them with these tasks and use them at checkout, up to the limit you choose. The server checks each task and never rewards it twice.')}</p>
         <form data-key="rewards" class="adm-form" novalidate>
-            <div class="wide">${check('enabled', 'Programa activo: se ganan y se usan créditos, y la portada muestra «Invita y gana»', rewards.enabled)}</div>
-            ${number('creditCents', 'Valor de 1 crédito al pagar (centavos de dólar)', 'Con 1, 100 créditos = USD 1.', 'min="1" max="100" step="1"')}
-            ${number('maxPercent', 'Parte máxima de un pedido que se paga con créditos (%)', 'Con 50, un curso de USD 40 se puede pagar hasta USD 20 con créditos.', 'min="0" max="100" step="1"')}
-            ${number('purchasePercent', 'Parte de cada compra que vuelve en créditos (%)', 'Se calcula sobre lo pagado, sin contar los créditos usados. Con 0 no se devuelve nada.', 'min="0" max="50" step="1"')}
-            ${REWARD_FIELDS.map(([name, label]) => number(name, `Créditos: ${label}`, '')).join('')}
+            <div class="wide">${check('enabled', tr('Programa activo: se ganan y se usan créditos, y la portada muestra «Invita y gana»', 'Program on: credits can be earned and used, and the home page shows “Refer and earn”'), rewards.enabled)}</div>
+            ${number('creditCents', tr('Valor de 1 crédito al pagar (centavos de dólar)', 'Value of 1 credit at checkout (US cents)'), tr('Con 1, 100 créditos = USD 1.', 'With 1, 100 credits = USD 1.'), 'min="1" max="100" step="1"')}
+            ${number('maxPercent', tr('Parte máxima de un pedido que se paga con créditos (%)', 'Largest share of an order that credits can cover (%)'), tr('Con 50, un curso de USD 40 se puede pagar hasta USD 20 con créditos.', 'With 50, credits can pay for up to USD 20 of a USD 40 course.'), 'min="0" max="100" step="1"')}
+            ${number('purchasePercent', tr('Parte de cada compra que vuelve en créditos (%)', 'Part of each purchase given back as credits (%)'), tr('Se calcula sobre lo pagado, sin contar los créditos usados. Con 0 no se devuelve nada.', 'Based on the amount paid, not counting the credits used. With 0, nothing is given back.'), 'min="0" max="50" step="1"')}
+            ${REWARD_FIELDS.map(([name, label]) => number(name, `${tr('Créditos:', 'Credits:')} ${label}`, '')).join('')}
             ${saveButton}</form></section>`;
 }
 
 // PayPal se queda apagado a propósito hasta tener la cuenta oficial de la escuela: no es una falla. Se dice
 // con calma y con los pasos que faltan. `missing` (lo que falta en el servidor): client, secret, live (las
 // claves cargadas son de prueba) y webhook.
-const PAYPAL_KEYS = { client: 'el identificador de la app (Client ID)', secret: 'la clave secreta (Secret)', webhook: 'el número del aviso automático (Webhook ID)' };
-const sentence = (items) => items.join(', ').replace(/, ([^,]*)$/, ' y $1');
+const PAYPAL_KEYS = { client: tr('el identificador de la app (Client ID)', 'the app’s Client ID'), secret: tr('la clave secreta (Secret)', 'the secret key (Secret)'), webhook: tr('el número del aviso automático (Webhook ID)', 'the automatic notice number (Webhook ID)') };
+const sentence = (items) => tr(items.join(', ').replace(/, ([^,]*)$/, ' y $1'), new Intl.ListFormat('en-US').format(items));
 
 export function paymentsSection(paypal, demoPayments) {
     const missing = paypal.missing ?? (paypal.enabled ? [] : ['client', 'secret', 'webhook']);
     const keys = Object.keys(PAYPAL_KEYS).filter((key) => missing.includes(key)).map((key) => PAYPAL_KEYS[key]);
     const account = missing.includes('client') || missing.includes('secret');
     const steps = [
-        account ? 'Crear la cuenta de PayPal Business de la escuela.' : '',
-        missing.includes('live') ? 'Cambiar las claves de prueba por las de la cuenta real: pídeselo a quien da soporte técnico.' : '',
-        keys.length ? `${account ? 'Cargar las claves de esa cuenta' : 'Conectar el aviso automático de PayPal'}: pídeselo a quien da soporte técnico.` : ''
+        account ? tr('Crear la cuenta de PayPal Business de la escuela.', 'Create the school’s PayPal Business account.') : '',
+        missing.includes('live') ? tr('Cambiar las claves de prueba por las de la cuenta real: pídeselo a quien da soporte técnico.', 'Replace the test keys with the real account’s keys: ask your technical support person.') : '',
+        keys.length ? `${account ? tr('Cargar las claves de esa cuenta', 'Add that account’s keys') : tr('Conectar el aviso automático de PayPal', 'Connect PayPal’s automatic notices')}: ${tr('pídeselo a quien da soporte técnico.', 'ask your technical support person.')}` : ''
     ].filter(Boolean);
     // Los pasos con el comando, para quien los hace.
-    const technical = steps.length ? `<details class="adm-optional"><summary>Para soporte técnico</summary><p>En la computadora del proyecto: <code class="adm-code">npm.cmd run server:paypal-keys</code>.${missing.includes('live') ? ' Las claves cargadas son de prueba: van las de la cuenta real (Live).' : ''}${keys.length ? ` Falta ${sentence(keys)}.` : ''}</p><p>Quedan como secretos del servidor, nunca en el panel ni en el código. El detalle está en server/README.md.</p></details>` : '';
-    const webhook = paypal.webhook ? '<span class="adm-badge ok">Configurado</span>' : `<span class="adm-badge${paypal.enabled ? ' warn' : ''}">${paypal.enabled ? 'Sin configurar' : 'Pendiente'}</span>`;
-    return `<section class="adm-card" id="payments" data-part="pagos"><h2>Pagos</h2>
-            ${effect('si la gente puede pagar un curso con dinero.')}<ul class="adm-list">
-            <li><span>PayPal</span>${paypal.enabled ? `<span class="adm-badge ok">Conectado · ${paypal.env === 'live' ? 'pagos reales' : 'modo de pruebas'}</span>` : '<span class="adm-badge">Apagado</span>'}</li>
-            <li><span>Aviso automático de PayPal</span>${webhook}</li>
-            <li><span>Pagos de demostración</span>${demoPayments ? '<span class="adm-badge bad">Activos: desactivar antes de abrir</span>' : '<span class="adm-badge ok">Desactivados</span>'}</li></ul>
-            ${paypal.enabled ? '' : '<p>PayPal está apagado a propósito mientras no exista la cuenta oficial de la escuela. No es una falla: los pedidos gratis, las becas y los accesos que das en «Personas» funcionan igual.</p>'}
-            ${steps.length ? `<h3>${paypal.enabled ? 'Lo que falta' : 'Para encenderlo'}</h3><ol class="adm-steps">${steps.map((step) => `<li>${step}</li>`).join('')}${paypal.enabled ? '' : '<li>Listo: los pagos se activan solos y aquí dirá «Conectado».</li>'}</ol>` : ''}
-            ${technical}<p class="adm-muted adm-small">Por seguridad, las claves de PayPal no se escriben ni se ven en el panel.</p></section>`;
+    const technical = steps.length ? `<details class="adm-optional"><summary>${tr('Para soporte técnico', 'For technical support')}</summary><p>${tr('En la computadora del proyecto:', 'On the project’s computer:')} <code class="adm-code">npm.cmd run server:paypal-keys</code>.${missing.includes('live') ? tr(' Las claves cargadas son de prueba: van las de la cuenta real (Live).', ' The keys in place are test keys: use the real account’s (Live) keys.') : ''}${keys.length ? tr(` Falta ${sentence(keys)}.`, ` Still missing: ${sentence(keys)}.`) : ''}</p><p>${tr('Quedan como secretos del servidor, nunca en el panel ni en el código. El detalle está en server/README.md.', 'They are kept as server secrets, never in the panel or in the code. The details are in server/README.md.')}</p></details>` : '';
+    const webhook = paypal.webhook ? `<span class="adm-badge ok">${tr('Configurado', 'Set up')}</span>` : `<span class="adm-badge${paypal.enabled ? ' warn' : ''}">${paypal.enabled ? tr('Sin configurar', 'Not set up') : tr('Pendiente', 'Pending')}</span>`;
+    return `<section class="adm-card" id="payments" data-part="pagos"><h2>${tr('Pagos', 'Payments')}</h2>
+            ${effect(tr('si la gente puede pagar un curso con dinero.', 'whether people can pay for a course with money.'))}<ul class="adm-list">
+            <li><span>PayPal</span>${paypal.enabled ? `<span class="adm-badge ok">${tr('Conectado', 'Connected')} · ${paypal.env === 'live' ? tr('pagos reales', 'real payments') : tr('modo de pruebas', 'test mode')}</span>` : `<span class="adm-badge">${tr('Apagado', 'Off')}</span>`}</li>
+            <li><span>${tr('Aviso automático de PayPal', 'PayPal automatic notices')}</span>${webhook}</li>
+            <li><span>${tr('Pagos de demostración', 'Demo payments')}</span>${demoPayments ? `<span class="adm-badge bad">${tr('Activos: desactivar antes de abrir', 'On: turn off before opening')}</span>` : `<span class="adm-badge ok">${tr('Desactivados', 'Off')}</span>`}</li></ul>
+            ${paypal.enabled ? '' : `<p>${tr('PayPal está apagado a propósito mientras no exista la cuenta oficial de la escuela. No es una falla: los pedidos gratis, las becas y los accesos que das en «Personas» funcionan igual.', 'PayPal is off on purpose until the school has its official account. Nothing is broken: free orders, scholarships and the access you give in “People” all work as usual.')}</p>`}
+            ${steps.length ? `<h3>${paypal.enabled ? tr('Lo que falta', 'What’s missing') : tr('Para encenderlo', 'To turn it on')}</h3><ol class="adm-steps">${steps.map((step) => `<li>${step}</li>`).join('')}${paypal.enabled ? '' : `<li>${tr('Listo: los pagos se activan solos y aquí dirá «Conectado».', 'Done: payments turn on by themselves and this will say “Connected”.')}</li>`}</ol>` : ''}
+            ${technical}<p class="adm-muted adm-small">${tr('Por seguridad, las claves de PayPal no se escriben ni se ven en el panel.', 'For security, PayPal keys are never typed or shown in the panel.')}</p></section>`;
 }
 
 // `demo`: versión de demostración, donde los cambios no llegan al sitio.
@@ -68,60 +73,70 @@ export function settingsPage({ settings, paypal, demoPayments, paths, demo = fal
     const { access, contactInfo: contact, salesPage: sales, discountContactEmail } = settings;
     const rewards = { ...REWARD_DEFAULTS, ...settings.rewards };
     const preview = Number(access.freePreviewLessons) || 0;
-    const missing = [['email', 'Correo'], ['phone', 'Teléfono'], ['whatsapp', 'WhatsApp'], ['instagram', 'Instagram'], ['facebook', 'Facebook']].filter(([key]) => !contact[key]).map(([, name]) => name);
+    const missing = [['email', tr('Correo', 'Email address')], ['phone', tr('Teléfono', 'Phone')], ['whatsapp', 'WhatsApp'], ['instagram', 'Instagram'], ['facebook', 'Facebook']].filter(([key]) => !contact[key]).map(([, name]) => name);
     const go = (key, text) => `<a href="#/ajustes?seccion=${key}" data-goto="${key}">${text}</a>`;
     // Cómo está cada cosa hoy: lo apagado se dice sin alarma y lleva a su tema.
     const facts = [
-        ['Pagos con PayPal', go('pagos', paypal.enabled ? paypal.env === 'live' ? 'Encendidos' : 'En pruebas' : 'Apagados')],
-        ['Vista previa', go('acceso', preview ? `${plural(preview, 'clase gratis', 'clases gratis')} por curso` : 'Sin clases gratis')],
-        ['Créditos y referidos', go('creditos', rewards.enabled ? 'Encendidos' : 'Apagados')],
-        ['No sale en el pie', go('contacto', missing.length ? sentence(missing) : 'Nada: está completo')]
+        [tr('Pagos con PayPal', 'PayPal payments'), go('pagos', paypal.enabled ? paypal.env === 'live' ? tr('Encendidos', 'On') : tr('En pruebas', 'Testing') : tr('Apagados', 'Off'))],
+        [tr('Vista previa', 'Preview'), go('acceso', preview ? `${plural(preview, ...tr(['clase gratis', 'clases gratis'], ['free lesson', 'free lessons']))} ${tr('por curso', 'per course')}` : tr('Sin clases gratis', 'No free lessons'))],
+        [tr('Créditos y referidos', 'Credits and referrals'), go('creditos', rewards.enabled ? tr('Encendidos', 'On') : tr('Apagados', 'Off'))],
+        [tr('No sale en el pie', 'Missing from the footer'), go('contacto', missing.length ? sentence(missing) : tr('Nada: está completo', 'Nothing: it’s complete'))]
     ];
     const soft = (text) => `<span class="adm-count-soft">${text}</span>`;
-    const marks = { pagos: paypal.enabled ? '' : soft('Apagado'), creditos: rewards.enabled ? '' : soft('Apagado'), contacto: contact.email ? '' : '<span class="adm-index-warn"></span><span class="sr-only">Falta el correo</span>' };
-    return `${head('Ajustes del sitio', demo ? 'Demostración: lo que cambies aquí se guarda en este navegador y no se ve en el sitio.' : 'Lo que cambies aquí se ve en el sitio en menos de un minuto.')}
+    const marks = { pagos: paypal.enabled ? '' : soft(tr('Apagado', 'Off')), creditos: rewards.enabled ? '' : soft(tr('Apagado', 'Off')), contacto: contact.email ? '' : `<span class="adm-index-warn"></span><span class="sr-only">${tr('Falta el correo', 'The email address is missing')}</span>` };
+    return `${head(tr('Ajustes del sitio', 'Site settings'), demo ? tr('Demostración: lo que cambies aquí se guarda en este navegador y no se ve en el sitio.', 'Demo: what you change here is saved in this browser and doesn’t show on the site.') : tr('Lo que cambies aquí se ve en el sitio en menos de un minuto.', 'What you change here shows on the site in less than a minute.'))}
         ${factRow(facts)}
-        ${sections('Temas de los ajustes', '#/ajustes', SETTING_PARTS.map(([key, name]) => [key, name, marks[key]]), `${paymentsSection(paypal, demoPayments)}
-        <section class="adm-card" data-part="acceso"><h2>Acceso a las clases</h2>${effect('cuántas clases de cada curso se pueden ver sin comprarlo.')}<form data-key="access" class="adm-form" novalidate>
-            ${field('freePreviewLessons', 'Clases de vista previa por curso', access.freePreviewLessons, { type: 'number', attrs: 'min="0" max="50" step="1"', help: 'Las primeras N clases de cada curso publicado se ven gratis. Con 0, todo queda bloqueado hasta pagar.' })}
+        ${sections(tr('Temas de los ajustes', 'Settings topics'), '#/ajustes', SETTING_PARTS.map(([key, name]) => [key, name, marks[key]]), `${paymentsSection(paypal, demoPayments)}
+        <section class="adm-card" data-part="acceso"><h2>${tr('Acceso a las clases', 'Lesson access')}</h2>${effect(tr('cuántas clases de cada curso se pueden ver sin comprarlo.', 'how many lessons of each course people can watch without buying it.'))}<form data-key="access" class="adm-form" novalidate>
+            ${field('freePreviewLessons', tr('Clases de vista previa por curso', 'Preview lessons per course'), access.freePreviewLessons, { type: 'number', attrs: 'min="0" max="50" step="1"', help: tr('Las primeras N clases de cada curso publicado se ven gratis. Con 0, todo queda bloqueado hasta pagar.', 'The first N lessons of each published course are free to watch. With 0, everything is locked until they pay.') })}
             ${saveButton}</form></section>
-        <section class="adm-card" data-part="contacto"><h2>Contacto (pie de página)</h2>${effect('los datos que salen al final de todas las páginas. Lo que dejes vacío no se muestra.')}<form data-key="contactInfo" class="adm-form" novalidate>
-            ${fieldGroup('Para escribir o llamar', `${field('email', 'Correo', contact.email ?? '', { type: 'email' })}${field('phone', 'Teléfono', contact.phone ?? '', { attrs: 'maxlength="40"', help: 'Con código de país, por ejemplo +506 2222 2222.' })}
-            ${field('whatsapp', 'WhatsApp', contact.whatsapp ?? '', { attrs: 'maxlength="40"', help: 'Con código de país, como el teléfono.' })}`)}
-            ${fieldGroup('Redes', `${field('instagram', 'Instagram', contact.instagram ?? '', { type: 'url', attrs: 'maxlength="200"', help: 'Dirección completa, por ejemplo https://www.instagram.com/solarafieldschool. Vacío: el pie no muestra el ícono.' })}${field('facebook', 'Facebook', contact.facebook ?? '', { type: 'url', attrs: 'maxlength="200"', help: 'Dirección completa, por ejemplo https://www.facebook.com/solarafieldschool. Vacío: el pie no muestra el ícono.' })}`)}
-            ${fieldGroup('Lugar y horario', `${field('location_es', 'Ubicación (español)', contact.location?.[0] ?? '')}${field('location_en', 'Ubicación (inglés)', contact.location?.[1] ?? '')}
-            ${field('hours_es', 'Horario (español)', contact.hours?.[0] ?? '')}${field('hours_en', 'Horario (inglés)', contact.hours?.[1] ?? '')}`)}
+        <section class="adm-card" data-part="contacto"><h2>${tr('Contacto (pie de página)', 'Contact (footer)')}</h2>${effect(tr('los datos que salen al final de todas las páginas. Lo que dejes vacío no se muestra.', 'the details at the bottom of every page. Anything you leave empty isn’t shown.'))}<form data-key="contactInfo" class="adm-form" novalidate>
+            ${fieldGroup(tr('Para escribir o llamar', 'To write or call'), `${field('email', tr('Correo', 'Email address'), contact.email ?? '', { type: 'email' })}${field('phone', tr('Teléfono', 'Phone'), contact.phone ?? '', { attrs: 'maxlength="40"', help: tr('Con código de país, por ejemplo +506 2222 2222.', 'With the country code, for example +506 2222 2222.') })}
+            ${field('whatsapp', 'WhatsApp', contact.whatsapp ?? '', { attrs: 'maxlength="40"', help: tr('Con código de país, como el teléfono.', 'With the country code, like the phone.') })}`)}
+            ${fieldGroup(tr('Redes', 'Social media'), `${field('instagram', 'Instagram', contact.instagram ?? '', { type: 'url', attrs: 'maxlength="200"', help: tr('Dirección completa, por ejemplo https://www.instagram.com/solarafieldschool. Vacío: el pie no muestra el ícono.', 'Full address, for example https://www.instagram.com/solarafieldschool. Empty: the footer doesn’t show the icon.') })}${field('facebook', 'Facebook', contact.facebook ?? '', { type: 'url', attrs: 'maxlength="200"', help: tr('Dirección completa, por ejemplo https://www.facebook.com/solarafieldschool. Vacío: el pie no muestra el ícono.', 'Full address, for example https://www.facebook.com/solarafieldschool. Empty: the footer doesn’t show the icon.') })}`)}
+            ${fieldGroup(tr('Lugar y horario', 'Place and hours'), `${field('location_en', tr('Ubicación (inglés)', 'Location (English)'), contact.location?.[1] ?? '')}${field('location_es', tr('Ubicación (español)', 'Location (Spanish)'), contact.location?.[0] ?? '', { help: SAME_TEXT })}
+            ${field('hours_en', tr('Horario (inglés)', 'Hours (English)'), contact.hours?.[1] ?? '')}${field('hours_es', tr('Horario (español)', 'Hours (Spanish)'), contact.hours?.[0] ?? '', { help: SAME_TEXT })}`)}
             ${saveButton}</form></section>
-        <section class="adm-card" data-part="portada"><h2>Portada</h2>${effect('la ruta de aprendizaje que se presenta en la página de inicio.')}<form data-key="salesPage" class="adm-form" novalidate>
-            ${select('path', 'Ruta que se presenta', paths.map((path) => [path.id, path.title_es]), sales.path)}
-            <div class="adm-note wide" id="sales-page-note"><h3>Todavía no se muestran en el sitio</h3><p class="adm-muted adm-small">Puedes dejar listos estos datos, pero por ahora la portada no los usa: el video, los estudiantes, la calificación, las opiniones y los días de garantía se guardan y no se ven en ninguna página.</p></div>
-            ${field('introVideo', 'Video de presentación («¿Qué es Solara?»)', sales.introVideo ?? '', { wide: true, help: 'Déjalo vacío mientras no esté listo. Cuando lo tengas, pide a quien da soporte técnico que lo suba y escribe aquí la dirección que te dé, por ejemplo ./media/presentacion.mp4.' })}
-            ${field('students', 'Estudiantes', sales.students?.value ?? 0, { type: 'number', attrs: 'min="0" step="1"' })}${field('rating', 'Calificación (0 a 5)', sales.rating?.value ?? 0, { type: 'number', attrs: 'min="0" max="5" step="0.1"' })}
-            ${field('reviews', 'Cantidad de opiniones', sales.rating?.reviews ?? 0, { type: 'number', attrs: 'min="0" step="1"' })}${field('guarantee', 'Días de garantía', sales.guarantee?.days ?? 0, { type: 'number', attrs: 'min="0" max="365" step="1"' })}
-            <div class="wide">${check('demo', 'Estas cifras son de ejemplo', sales.students?.demo || sales.rating?.demo || sales.guarantee?.demo)}<small class="adm-muted">Desmárcalo solo cuando las cifras sean reales.</small></div>
+        <section class="adm-card" data-part="portada"><h2>${tr('Portada', 'Home page')}</h2>${effect(tr('la ruta de aprendizaje que se presenta en la página de inicio.', 'the learning path featured on the home page.'))}<form data-key="salesPage" class="adm-form" novalidate>
+            ${select('path', tr('Ruta que se presenta', 'Featured path'), paths.map((path) => [path.id, inLang(path)]), sales.path)}
+            <div class="adm-note wide" id="sales-page-note"><h3>${tr('Todavía no se muestran en el sitio', 'Not shown on the site yet')}</h3><p class="adm-muted adm-small">${tr('Puedes dejar listos estos datos, pero por ahora la portada no los usa: el video, los estudiantes, la calificación, las opiniones y los días de garantía se guardan y no se ven en ninguna página.', 'You can get these details ready, but the home page doesn’t use them for now: the video, students, rating, reviews and guarantee days are saved and don’t show on any page.')}</p></div>
+            ${field('introVideo', tr('Video de presentación («¿Qué es Solara?»)', 'Introduction video (“What is Solara?”)'), sales.introVideo ?? '', { wide: true, help: tr('Déjalo vacío mientras no esté listo. Cuando lo tengas, pide a quien da soporte técnico que lo suba y escribe aquí la dirección que te dé, por ejemplo ./media/presentacion.mp4.', 'Leave it empty until it’s ready. When you have it, ask your technical support person to upload it and type the address they give you here, for example ./media/presentacion.mp4.') })}
+            ${field('students', tr('Estudiantes', 'Students'), sales.students?.value ?? 0, { type: 'number', attrs: 'min="0" step="1"' })}${field('rating', tr('Calificación (0 a 5)', 'Rating (0 to 5)'), sales.rating?.value ?? 0, { type: 'number', attrs: 'min="0" max="5" step="0.1"' })}
+            ${field('reviews', tr('Cantidad de opiniones', 'Number of reviews'), sales.rating?.reviews ?? 0, { type: 'number', attrs: 'min="0" step="1"' })}${field('guarantee', tr('Días de garantía', 'Guarantee days'), sales.guarantee?.days ?? 0, { type: 'number', attrs: 'min="0" max="365" step="1"' })}
+            <div class="wide">${check('demo', tr('Estas cifras son de ejemplo', 'These figures are examples'), sales.students?.demo || sales.rating?.demo || sales.guarantee?.demo)}<small class="adm-muted">${tr('Desmárcalo solo cuando las cifras sean reales.', 'Uncheck it only when the figures are real.')}</small></div>
             ${saveButton}</form></section>
         ${rewardsSection(settings.rewards)}
-        <section class="adm-card" data-part="descuentos"><h2>Descuentos</h2>${effect('el correo que ve quien quiere pedir un código al pagar.')}<form data-key="discountContactEmail" class="adm-form" novalidate>
-            ${field('email', 'Correo para pedir un código', discountContactEmail ?? '', { type: 'email', help: 'Se muestra en la página de pago. Vacío = no se muestra.' })}
+        <section class="adm-card" data-part="descuentos"><h2>${tr('Descuentos', 'Discounts')}</h2>${effect(tr('el correo que ve quien quiere pedir un código al pagar.', 'the email address people see when they want to ask for a code at checkout.'))}<form data-key="discountContactEmail" class="adm-form" novalidate>
+            ${field('email', tr('Correo para pedir un código', 'Email address to ask for a code'), discountContactEmail ?? '', { type: 'email', help: tr('Se muestra en la página de pago. Vacío = no se muestra.', 'It’s shown on the checkout page. Empty = not shown.') })}
             ${saveButton}</form></section>`)}`;
 }
 
 // ---------- Registro ----------
 
 export const ACTIONS = {
-    'course.create': 'Creó el curso', 'course.update': 'Editó el curso', 'course.delete': 'Borró el curso', 'lesson.create': 'Agregó la clase', 'lesson.update': 'Editó la clase',
-    'lesson.delete': 'Borró la clase', 'lesson.reorder': 'Reordenó las clases de', 'lesson.file': 'Adjuntó a una clase el archivo', 'lesson.file.remove': 'Quitó de una clase el archivo',
-    'media.image': 'Subió la imagen', 'media.logo': 'Subió el logo', 'media.video': 'Subió un video a', 'media.video.remove': 'Quitó un video de', 'media.import': 'Trajo al panel los archivos del',
-    'media.delete': 'Borró el archivo', 'media.restore': 'Volvió a la versión original de', 'media.folder': 'Cambió de carpeta', 'media.folder.create': 'Creó la carpeta', 'media.folder.delete': 'Borró la carpeta', 'school.create': 'Creó la escuela', 'school.update': 'Editó la escuela', 'school.delete': 'Borró la escuela', 'path.create': 'Creó la ruta',
-    'path.update': 'Editó la ruta', 'path.delete': 'Borró la ruta', 'post.create': 'Escribió el artículo', 'post.update': 'Editó el artículo', 'post.delete': 'Borró el artículo', 'coupon.create': 'Creó el cupón', 'coupon.update': 'Editó el cupón', 'coupon.delete': 'Borró el cupón', 'coupon.disable': 'Desactivó el cupón',
-    'agreement.create': 'Creó el convenio', 'agreement.update': 'Editó el convenio', 'agreement.disable': 'Desactivó el convenio', 'agreement.delete': 'Borró el convenio',
-    'certificate.revoke': 'Anuló el certificado', 'certificate.restore': 'Volvió a validar el certificado', 'lead.update': 'Cambió la marca de avisado del interesado', 'lead.delete': 'Borró al interesado',
-    'user.create': 'Creó la cuenta', 'user.update': 'Editó la cuenta', 'user.delete': 'Borró la cuenta', 'user.sessions.revoke': 'Cerró las sesiones de', 'user.reset_link': 'Generó un enlace de contraseña para',
-    'enrollment.grant': 'Dio acceso a', 'enrollment.revoke': 'Quitó acceso a', 'order.refund': 'Reembolsó el pedido', 'feedback.update': 'Actualizó el mensaje', 'feedback.delete': 'Borró el mensaje', 'feedback.escalate': 'Pasó a la administración el mensaje', 'feedback.release': 'Quitó de la administración el mensaje',
-    'notification.send': 'Envió la notificación', 'notification.withdraw': 'Retiró la notificación',
-    'chat.close': 'Cerró el chat con', 'chat.reopen': 'Reabrió el chat con', 'chat.assign': 'Empezó a atender el chat con', 'chat.release': 'Dejó de atender el chat con', 'template.update': 'Editó la respuesta guardada', 'template.delete': 'Borró la respuesta guardada',
-    'mail.send': 'Envió el correo', 'mail.delete': 'Borró del historial el correo', 'settings.update': 'Cambió el ajuste', 'credits.adjust': 'Ajustó los créditos de', export: 'Exportó', 'setup.admin': 'Instaló el primer administrador'
+    'course.create': tr('Creó el curso', 'Created the course'), 'course.update': tr('Editó el curso', 'Edited the course'), 'course.delete': tr('Borró el curso', 'Deleted the course'), 'lesson.create': tr('Agregó la clase', 'Added a lesson to'), 'lesson.update': tr('Editó la clase', 'Edited the lesson'),
+    'lesson.delete': tr('Borró la clase', 'Deleted a lesson from'), 'lesson.reorder': tr('Reordenó las clases de', 'Reordered the lessons in'), 'lesson.file': tr('Adjuntó a una clase el archivo', 'Attached a file to'), 'lesson.file.remove': tr('Quitó de una clase el archivo', 'Removed a file from'),
+    'media.image': tr('Subió la imagen', 'Uploaded the image'), 'media.logo': tr('Subió el logo', 'Uploaded the logo'), 'media.video': tr('Subió un video a', 'Uploaded a video to'), 'media.video.remove': tr('Quitó un video de', 'Removed a video from'), 'media.import': tr('Trajo al panel los archivos del', 'Brought files into the panel from'),
+    'media.delete': tr('Borró el archivo', 'Deleted the file'), 'media.restore': tr('Volvió a la versión original de', 'Restored the original version of'), 'media.folder': tr('Cambió de carpeta', 'Changed the folder of'), 'media.folder.create': tr('Creó la carpeta', 'Created the folder'), 'media.folder.delete': tr('Borró la carpeta', 'Deleted the folder'), 'school.create': tr('Creó la escuela', 'Created the school'), 'school.update': tr('Editó la escuela', 'Edited the school'), 'school.delete': tr('Borró la escuela', 'Deleted the school'), 'path.create': tr('Creó la ruta', 'Created the path'),
+    'path.update': tr('Editó la ruta', 'Edited the path'), 'path.delete': tr('Borró la ruta', 'Deleted the path'), 'post.create': tr('Escribió el artículo', 'Wrote the post'), 'post.update': tr('Editó el artículo', 'Edited the post'), 'post.delete': tr('Borró el artículo', 'Deleted the post'), 'coupon.create': tr('Creó el cupón', 'Created the coupon'), 'coupon.update': tr('Editó el cupón', 'Edited the coupon'), 'coupon.delete': tr('Borró el cupón', 'Deleted the coupon'), 'coupon.disable': tr('Desactivó el cupón', 'Deactivated the coupon'),
+    'agreement.create': tr('Creó el convenio', 'Created the agreement'), 'agreement.update': tr('Editó el convenio', 'Edited the agreement'), 'agreement.disable': tr('Desactivó el convenio', 'Deactivated the agreement'), 'agreement.delete': tr('Borró el convenio', 'Deleted the agreement'),
+    'certificate.revoke': tr('Anuló el certificado', 'Revoked the certificate of'), 'certificate.restore': tr('Volvió a validar el certificado', 'Restored the certificate of'), 'lead.update': tr('Cambió la marca de avisado del interesado', 'Changed the “notified” mark for'), 'lead.delete': tr('Borró al interesado', 'Deleted from the waitlist'),
+    'user.create': tr('Creó la cuenta', 'Created the account of'), 'user.update': tr('Editó la cuenta', 'Edited the account of'), 'user.delete': tr('Borró la cuenta', 'Deleted the account of'), 'user.sessions.revoke': tr('Cerró las sesiones de', 'Ended the sessions of'), 'user.reset_link': tr('Generó un enlace de contraseña para', 'Created a password link for'),
+    'enrollment.grant': tr('Dio acceso a', 'Gave course access to'), 'enrollment.revoke': tr('Quitó acceso a', 'Removed course access from'), 'order.refund': tr('Reembolsó el pedido', 'Refunded the order'), 'feedback.update': tr('Actualizó el mensaje', 'Updated the message from'), 'feedback.delete': tr('Borró el mensaje', 'Deleted the message from'), 'feedback.escalate': tr('Pasó a la administración el mensaje', 'Asked an administrator to handle the message from'), 'feedback.release': tr('Quitó de la administración el mensaje', 'Took administrators off the message from'),
+    'notification.send': tr('Envió la notificación', 'Sent the notification'), 'notification.withdraw': tr('Retiró la notificación', 'Withdrew the notification'),
+    'chat.close': tr('Cerró el chat con', 'Closed the chat with'), 'chat.reopen': tr('Reabrió el chat con', 'Reopened the chat with'), 'chat.assign': tr('Empezó a atender el chat con', 'Started handling the chat with'), 'chat.release': tr('Dejó de atender el chat con', 'Stopped handling the chat with'), 'template.update': tr('Editó la respuesta guardada', 'Edited the saved reply'), 'template.delete': tr('Borró la respuesta guardada', 'Deleted the saved reply'),
+    'mail.send': tr('Envió el correo', 'Sent an email to'), 'mail.delete': tr('Borró del historial el correo', 'Deleted the sent email'), 'settings.update': tr('Cambió el ajuste', 'Changed the setting'), 'credits.adjust': tr('Ajustó los créditos de', 'Adjusted the credits of'), export: tr('Exportó', 'Exported'), 'setup.admin': tr('Instaló el primer administrador', 'Set up the first administrator')
 };
+
+// En inglés varias frases terminan en de quién o de dónde es («Added a lesson to “Birds”»). Cuando solo se sabe el nombre de la
+// cosa, o ninguno, se dicen así: «Added the lesson “Climate”», «Deleted a message». En español la frase es la misma.
+const ALONE = tr({}, {
+    'lesson.create': 'Added the lesson', 'lesson.delete': 'Deleted the lesson', 'lesson.file': 'Attached the file', 'lesson.file.remove': 'Removed the file', 'certificate.revoke': 'Revoked the certificate', 'certificate.restore': 'Restored the certificate',
+    'user.create': 'Created the account', 'user.update': 'Edited the account', 'user.delete': 'Deleted the account', 'mail.send': 'Sent the email', 'lead.delete': 'Deleted the waitlist entry',
+    'feedback.update': 'Updated the message', 'feedback.delete': 'Deleted the message', 'feedback.escalate': 'Asked an administrator to handle the message', 'feedback.release': 'Took administrators off the message'
+});
+// `current`: si se sabe el nombre de hoy (`target_name`), que es el que dice de quién o de dónde es.
+export const actionText = (action, current = true) => (!current && ALONE[action]) || ACTIONS[action];
 
 // Qué se cambió: primero su nombre, si quedó en el detalle, y en pequeño el identificador interno.
 // `target_name`: su nombre de hoy, que pone el servidor si todavía existe. Lo que tiene ficha o lista propia lleva enlace.
@@ -129,11 +144,15 @@ const LINKS = {
     user: (id) => `#/personas/${encodeURIComponent(id)}`, enrollment: (id) => `#/personas/${encodeURIComponent(id)}`, credits: (id) => `#/personas/${encodeURIComponent(id)}`, course: (id) => `#/cursos/${encodeURIComponent(id)}`,
     chat: (id) => `#/chat/${encodeURIComponent(id)}`, order: (id) => listUrl('pedidos', { q: id }), coupon: (id) => listUrl('cupones', { q: id }), agreement: (id, name) => listUrl('convenios', { q: name })
 };
-const EXPORT_NAMES = { users: 'las personas', orders: 'los pedidos', enrollments: 'los accesos', leads: 'los interesados', feedback: 'los mensajes', students: 'los estudiantes de un curso', scholarships: 'las becas usadas', income: 'los ingresos (Excel)' };
-const SETTING_NAMES = { texts: 'Textos del sitio', rewards: 'Créditos y referidos', access: 'Acceso a las clases', contactInfo: 'Contacto', discountContactEmail: 'Correo de descuentos', salesPage: 'Portada' };
+const EXPORT_NAMES = { users: tr('las personas', 'the list of people'), orders: tr('los pedidos', 'the orders'), enrollments: tr('los accesos', 'the course access list'), leads: tr('los interesados', 'the waitlist'), feedback: tr('los mensajes', 'the messages'), students: tr('los estudiantes de un curso', 'the students of a course'), scholarships: tr('las becas usadas', 'the scholarships used'), income: tr('los ingresos (Excel)', 'the income report (Excel)') };
+const SETTING_NAMES = { texts: tr('Textos del sitio', 'Site texts'), rewards: tr('Créditos y referidos', 'Credits and referrals'), access: tr('Acceso a las clases', 'Lesson access'), contactInfo: tr('Contacto', 'Contact'), discountContactEmail: tr('Correo de descuentos', 'Discount email address'), salesPage: tr('Portada', 'Home page') };
+
+// Al cambiar varios a la vez, en lugar de un identificador queda guardada la cuenta, en español («3 personas», «2 archivos»).
+const savedTarget = (action, target) => (action.startsWith('media.folder.') ? folderLabel(target) : tr(target, action === 'media.import' && target === 'sitio' ? 'the site' : /^(lead\.update|media\.folder)$/.test(action) ? String(target ?? '').replace(/^(\d+) (persona|archivo)s?$/, (all, total, what) => plural(total, ...(what === 'persona' ? ['person', 'people'] : ['file', 'files']))) : target));
 
 const CODE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]+$/i;
-function auditTarget({ action, target, target_name: current, detail }) {
+function auditTarget({ action, target, detail, ...entry }) {
+    const current = entry.target_name ? named(entry, 'target_name') : null;
     if (action === 'export') return `<strong>${esc(EXPORT_NAMES[target] ?? target ?? '')}</strong>`;
     let data = null;
     try { data = JSON.parse(detail); } catch { /* sin detalle */ }
@@ -143,12 +162,19 @@ function auditTarget({ action, target, target_name: current, detail }) {
     const link = target && verb !== 'delete' && (current || ['order', 'coupon'].includes(area)) ? LINKS[area]?.(target, current) : '';
     const code = CODE.test(target ?? '');
     if (!name && code) return null;
-    const strong = `<strong>${esc(name || target || '')}</strong>`;
+    const strong = `<strong>${esc(name || savedTarget(action, target) || '')}</strong>`;
     return `${link ? `<a href="${esc(link)}">${strong}</a>` : strong}${name && name !== target && action !== 'settings.update' && !current && !code ? `<br><span class="adm-muted adm-small">${esc(target ?? '')}</span>` : ''}`;
 }
 
 // Lo mismo sin nombre: «Borró un mensaje», «Dio acceso a una cuenta».
+const OWNERS = [[/^lesson\.file/, 'a lesson'], [/^(course|lesson|media\.video)/, 'a course'], [/^media\.import/, 'the site'], [/^media/, 'a file'], [/^chat/, 'a student'], [/^lead/, 'someone on the waitlist']];
+function namelessEnglish(action) {
+    const label = actionText(action, false) ?? 'Made a change';
+    if (/ (to|from|of|for|with|in)$/.test(label)) return `${label} ${OWNERS.find(([area]) => area.test(action))?.[1] ?? 'a person'}`;
+    return label.replace(/ the ((?:saved |sent |waitlist )?[a-z]+)$/, (all, thing) => ` ${'aeiou'.includes(thing[0]) ? 'an' : 'a'} ${thing}`);
+}
 export function namelessText(action) {
+    if (lang() === 'en') return namelessEnglish(action);
     const label = ACTIONS[action] ?? 'Hizo un cambio';
     if (/ (a|de|para|con)$/.test(label)) return `${label} ${/^(course|lesson|media)/.test(action) ? 'un curso' : action.startsWith('chat') ? 'un estudiante' : 'una cuenta'}`;
     return label.replace(/ el (?=[^ ]+$)/, ' un ').replace(/ la (?=[^ ]+$)/, ' una ').replace(' el correo', ' un correo');
@@ -156,73 +182,78 @@ export function namelessText(action) {
 // Qué se hizo y sobre qué. Si de eso ya solo queda un código interno, no se muestra: va en el «title», por si hace falta.
 export function auditPhrase(entry) {
     const target = auditTarget(entry);
-    return target === null ? `<span title="${esc(entry.target)}">${esc(namelessText(entry.action))}</span>` : `${esc(ACTIONS[entry.action] ?? entry.action)} ${target}`;
+    return target === null ? `<span title="${esc(entry.target)}">${esc(namelessText(entry.action))}</span>` : `${esc(actionText(entry.action, Boolean(entry.target_name)) ?? entry.action)} ${target}`;
 }
 
 // El detalle se guarda como datos ({"price_cents":4900}) y se lee como «Precio: USD 49». Lo que no está en la lista
 // sale con su nombre interno, para no ocultar nada.
 const DETAIL_NAMES = {
-    title: 'Nombre', title_es: 'Título', title_en: 'Título en inglés', status: 'Estado', price_cents: 'Precio', early_price_cents: 'Precio Early Bird', launch_date: 'Lanzamiento', position: 'Orden', level: 'Nivel', image: 'Imagen', topic: 'Tema', wave: 'Ola',
-    email: 'Correo', full_name: 'Nombre', first_name: 'Nombre', last_name: 'Apellidos', role: 'Permiso', phone: 'Teléfono', country: 'País', course: 'Curso', courses: 'Cursos', source: 'Origen', amount: 'Cantidad', note: 'Nota', notified: 'Avisado', active: 'Activo', code: 'Código', kind: 'Tipo', value: 'Valor', audience: 'Para quién', people: 'Personas',
-    label_es: 'Texto', max_uses: 'Usos máximos', expires_at: 'Vence', institution: 'Institución', contact: 'Contacto', seats: 'Cupos', notes: 'Notas', rows: 'Filas', from: 'Desde', to: 'Hasta', size: 'Tamaño', folder: 'Carpeta', section: 'Sección', moved: 'Archivos movidos',
-    texts: 'Textos cambiados', imported: 'Archivos', name: 'Nombre', revoke: 'Quitó el acceso', recordOnly: 'Solo registro', paypal: 'Reembolso de PayPal', days: 'Días', enabled: 'Activo', q: 'Buscó', provider: 'Medio', access: 'Última visita', sort: 'Orden', coupon: 'Cupón', date: 'Fecha usada', state: 'Avance', marketing: 'Acepta novedades', language: 'Idioma', agreement: 'Convenio', lessons: 'Clases', reason: 'Motivo', received: 'Recibido', location: 'Lugar', hours: 'Horario', guarantee: 'Garantía',
-    description_es: 'Descripción', description_en: 'Descripción en inglés', audience_es: 'Para quién es', audience_en: 'Para quién es, en inglés', label_en: 'Texto en inglés', profession: 'Profesión', education_level: 'Estudios', marketing_opt_in: 'Acepta novedades',
-    keys: 'Archivos', type: 'Tipo', sender: 'Lo envió', user: 'Persona', answered: 'Respondidos', escalated: 'Para la administración', areas: 'Partes del panel', es: 'Español', en: 'Inglés',
-    whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', path: 'Ruta', introVideo: 'Video de presentación', students: 'Estudiantes', demo: 'De ejemplo', rating: 'Calificación', reviews: 'Opiniones', freePreviewLessons: 'Clases gratis por curso',
-    creditCents: 'Valor de un crédito, en centavos', maxPercent: 'Tope por pedido (%)', purchasePercent: 'Parte de la compra que vuelve (%)', referrer: 'Quien invita', referred: 'Amigo invitado', profile: 'Completar el perfil', lesson: 'Clase terminada', streak: '7 días seguidos', review: 'Opinión'
+    title: tr('Nombre', 'Name'), title_es: tr('Título', 'Title in Spanish'), title_en: tr('Título en inglés', 'Title'), status: tr('Estado', 'Status'), price_cents: tr('Precio', 'Price'), early_price_cents: tr('Precio Early Bird', 'Early Bird price'), launch_date: tr('Lanzamiento', 'Launch'), position: tr('Orden', 'Order'), level: tr('Nivel', 'Level'), image: tr('Imagen', 'Image'), topic: tr('Tema', 'Topic'), wave: tr('Ola', 'Wave'),
+    email: tr('Correo', 'Email address'), full_name: tr('Nombre', 'Name'), first_name: tr('Nombre', 'First name'), last_name: tr('Apellidos', 'Last name'), role: tr('Permiso', 'Permission'), phone: tr('Teléfono', 'Phone'), country: tr('País', 'Country'), course: tr('Curso', 'Course'), courses: tr('Cursos', 'Courses'), source: tr('Origen', 'Source'), amount: tr('Cantidad', 'Amount'), note: tr('Nota', 'Note'), notified: tr('Avisado', 'Notified'), active: tr('Activo', 'Active'), code: tr('Código', 'Code'), kind: tr('Tipo', 'Type'), value: tr('Valor', 'Value'), audience: tr('Para quién', 'Audience'), people: tr('Personas', 'People'),
+    label_es: tr('Texto', 'Text in Spanish'), max_uses: tr('Usos máximos', 'Maximum uses'), expires_at: tr('Vence', 'Expires'), institution: tr('Institución', 'Institution'), contact: tr('Contacto', 'Contact'), seats: tr('Cupos', 'Places'), notes: tr('Notas', 'Notes'), rows: tr('Filas', 'Rows'), from: tr('Desde', 'From'), to: tr('Hasta', 'To'), size: tr('Tamaño', 'Size'), folder: tr('Carpeta', 'Folder'), section: tr('Sección', 'Section'), moved: tr('Archivos movidos', 'Files moved'),
+    texts: tr('Textos cambiados', 'Texts changed'), imported: tr('Archivos', 'Files'), name: tr('Nombre', 'Name'), revoke: tr('Quitó el acceso', 'Access removed'), recordOnly: tr('Solo registro', 'Record only'), paypal: tr('Reembolso de PayPal', 'PayPal refund'), days: tr('Días', 'Days'), enabled: tr('Activo', 'On'), q: tr('Buscó', 'Searched for'), provider: tr('Medio', 'Method'), access: tr('Última visita', 'Last visit'), sort: tr('Orden', 'Order'), coupon: tr('Cupón', 'Coupon'), date: tr('Fecha usada', 'Date used'), state: tr('Avance', 'Progress'), marketing: tr('Acepta novedades', 'Opted in to news'), language: tr('Idioma', 'Language'), agreement: tr('Convenio', 'Agreement'), lessons: tr('Clases', 'Lessons'), reason: tr('Motivo', 'Reason'), received: tr('Recibido', 'Received'), location: tr('Lugar', 'Location'), hours: tr('Horario', 'Hours'), guarantee: tr('Garantía', 'Guarantee'),
+    description_es: tr('Descripción', 'Description in Spanish'), description_en: tr('Descripción en inglés', 'Description'), audience_es: tr('Para quién es', 'Who it’s for, in Spanish'), audience_en: tr('Para quién es, en inglés', 'Who it’s for'), label_en: tr('Texto en inglés', 'Text'), profession: tr('Profesión', 'Profession'), education_level: tr('Estudios', 'Education'), marketing_opt_in: tr('Acepta novedades', 'Opted in to news'),
+    keys: tr('Archivos', 'Files'), type: tr('Tipo', 'Type'), sender: tr('Lo envió', 'Sent by'), user: tr('Persona', 'Person'), answered: tr('Respondidos', 'Answered'), escalated: tr('Para la administración', 'For administrators'), areas: tr('Partes del panel', 'Panel sections'), es: tr('Español', 'Spanish'), en: tr('Inglés', 'English'),
+    whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', path: tr('Ruta', 'Path'), introVideo: tr('Video de presentación', 'Introduction video'), students: tr('Estudiantes', 'Students'), demo: tr('De ejemplo', 'Example'), rating: tr('Calificación', 'Rating'), reviews: tr('Opiniones', 'Reviews'), freePreviewLessons: tr('Clases gratis por curso', 'Free lessons per course'),
+    creditCents: tr('Valor de un crédito, en centavos', 'Value of one credit, in cents'), maxPercent: tr('Tope por pedido (%)', 'Limit per order (%)'), purchasePercent: tr('Parte de la compra que vuelve (%)', 'Part of the purchase given back (%)'), referrer: tr('Quien invita', 'Referring a friend'), referred: tr('Amigo invitado', 'Referred friend'), profile: tr('Completar el perfil', 'Completing the profile'), lesson: tr('Clase terminada', 'Finished lesson'), streak: tr('7 días seguidos', '7 days in a row'), review: tr('Opinión', 'Review')
 };
-const DETAIL_VALUES = { published: 'Publicado', coming_soon: 'Próximamente', draft: 'Borrador', archived: 'Archivado', admin: 'Administrador', editor: 'Colaborador', student: 'Estudiante', new: 'Nuevo', read: 'Leído', resolved: 'Resuelto', percent: 'Porcentaje', scholarship: 'Beca', active: 'Activa', disabled: 'Desactivada', team: 'Equipo', paid: 'Pagado', pending: 'Pendiente', refunded: 'Reembolsado', notified: 'Avisado', enrolled: 'Ya tiene el curso', not_started: 'Sin empezar', stalled: 'Se detuvo', finished: 'Terminó', none: 'Ninguno', never: 'Nunca', course: 'Un curso', all: 'Todos los estudiantes', user: 'Una persona', notice: 'Aviso', news: 'Novedad', answer: 'Respuesta', reply: 'Respuesta', other: 'Otros', yes: 'Sí', no: 'No', open: 'Por atender', leads: 'Interesados', es: 'Español', en: 'Inglés', purchase: 'Compra', free: 'Gratis', pregunta: 'Pregunta', comentario: 'Comentario', queja: 'Queja', ayuda: 'Ayuda' };
+const DETAIL_VALUES = { published: tr('Publicado', 'Published'), coming_soon: tr('Próximamente', 'Coming soon'), draft: tr('Borrador', 'Draft'), archived: tr('Archivado', 'Archived'), admin: tr('Administrador', 'Administrator'), editor: tr('Colaborador', 'Collaborator'), student: tr('Estudiante', 'Student'), new: tr('Nuevo', 'New'), read: tr('Leído', 'Read'), resolved: tr('Resuelto', 'Resolved'), percent: tr('Porcentaje', 'Percentage'), scholarship: tr('Beca', 'Scholarship'), active: tr('Activa', 'Active'), disabled: tr('Desactivada', 'Deactivated'), team: tr('Equipo', 'Team'), paid: tr('Pagado', 'Paid'), pending: tr('Pendiente', 'Pending'), refunded: tr('Reembolsado', 'Refunded'), notified: tr('Avisado', 'Notified'), enrolled: tr('Ya tiene el curso', 'Already has the course'), not_started: tr('Sin empezar', 'Not started'), stalled: tr('Se detuvo', 'Stalled'), finished: tr('Terminó', 'Finished'), none: tr('Ninguno', 'None'), never: tr('Nunca', 'Never'), course: tr('Un curso', 'One course'), all: tr('Todos los estudiantes', 'All students'), user: tr('Una persona', 'One person'), notice: tr('Aviso', 'Notice'), news: tr('Novedad', 'News'), answer: tr('Respuesta', 'Reply'), reply: tr('Respuesta', 'Reply'), other: tr('Otros', 'Other'), yes: tr('Sí', 'Yes'), no: 'No', open: tr('Por atender', 'To handle'), leads: tr('Interesados', 'Waitlist'), es: tr('Español', 'Spanish'), en: tr('Inglés', 'English'), purchase: tr('Compra', 'Purchase'), free: tr('Gratis', 'Free'), pregunta: tr('Pregunta', 'Question'), comentario: tr('Comentario', 'Comment'), queja: tr('Queja', 'Complaint'), ayuda: tr('Ayuda', 'Help') };
+// Palabras en español que se guardan tal cual en el detalle: en español no hace falta cambiarlas.
+const SAVED_WORDS = tr({}, { Inicial: 'Beginner', Intermedio: 'Intermediate', Avanzado: 'Advanced', 'datos personales': 'personal data', opinion: 'review', primaria: 'Primary school', secundaria: 'Secondary school', tecnico: 'Technical training', universitario: 'University degree', posgrado: 'Postgraduate', otro: 'Other' });
+const SAVED_NOTES = tr({}, { cambiada: 'changed', borrada: 'deleted' });
 // Datos de sí o no que la base de datos guarda como 1 o 0.
 const FLAGS = ['active', 'is_preview', 'marketing_opt_in'];
 function detailValue(key, value) {
-    if (value === null || value === '') return 'vacío';
-    if (typeof value === 'boolean') return value ? 'sí' : 'no';
-    if (FLAGS.includes(key) && (value === 0 || value === 1)) return value ? 'sí' : 'no';
+    if (value === null || value === '') return tr('vacío', 'empty');
+    if (typeof value === 'boolean') return value ? tr('sí', 'yes') : 'no';
+    if (FLAGS.includes(key) && (value === 0 || value === 1)) return value ? tr('sí', 'yes') : 'no';
     if (/_at$|_date$/.test(key) && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.length > 10 ? when(value) : dateText(value);
     // Una lista guardada como texto ('["aves"]') se lee como lista.
     if (typeof value === 'string' && /^\[.*\]$/.test(value)) { try { return detailValue(key, JSON.parse(value)); } catch { /* era un texto entre corchetes */ } }
+    if (key === 'folder') return folderLabel(value);
     if (key.endsWith('_cents')) return money(Number(value) / 100);
     if (key === 'size') return fileSize(Number(value));
-    if (Array.isArray(value)) return value.length ? value.map((item) => detailValue('', item)).join(', ') : 'ninguno';
+    if (Array.isArray(value)) return value.length ? value.map((item) => detailValue('', item)).join(', ') : tr('ninguno', 'none');
     if (typeof value === 'object') return `(${detailText(value)})`;
-    return DETAIL_VALUES[value] ?? String(value);
+    return DETAIL_VALUES[value] ?? (key === 'note' ? SAVED_NOTES : SAVED_WORDS)[value] ?? String(value);
 }
 const detailText = (data) => Object.entries(data).map(([key, value]) => `${DETAIL_NAMES[key] ?? key}: ${detailValue(key, value)}`).join(' · ');
 // Al crear, enviar o descargar, un dato vacío solo dice que no se llenó. Al editar, que alguien lo borró: ahí sí se muestra.
 const FIRST_TIME = /\.(create|send|grant)$|^export$/;
-// `known`: el nombre que ya se lee al lado; no se repite.
+// `known`: el nombre que ya se lee al lado (o su lista, en los dos idiomas); no se repite.
 export function auditDetail(detail, known = null, action = '') {
     let data = null;
     try { data = JSON.parse(detail); } catch { /* cortado por largo: se muestra tal cual */ }
     if (typeof data === 'string') return data;
     if (!data || typeof data !== 'object') return detail ?? '';
-    const shown = Array.isArray(data) ? { valores: data } : { ...data };
+    const shown = Array.isArray(data) ? { [tr('valores', 'values')]: data } : { ...data };
     // Los códigos internos de la clase y del archivo no le dicen nada a quien lee. (En los créditos, `lesson` es un número.)
     if (typeof shown.lesson === 'string') delete shown.lesson;
     delete shown.file;
     delete shown.key;
     if (FIRST_TIME.test(action)) for (const [key, value] of Object.entries(shown)) if (value === null || value === '') delete shown[key];
-    for (const key of ['title', 'name', 'email']) if (known && shown[key] === known) delete shown[key];
+    for (const key of ['title', 'name', 'email']) if (shown[key] && [known].flat().includes(shown[key])) delete shown[key];
     return detailText(shown);
 }
 
 // Partes del panel por las que se filtra el registro: con qué empieza la acción de cada una (ver ACTIONS).
-export const AUDIT_AREAS = [['', 'Todo'], ['course,lesson', 'Cursos y clases'], ['school,path', 'Escuelas y rutas'], ['media', 'Archivos'], ['post', 'Blog'], ['user,enrollment,credits,certificate,setup', 'Personas'], ['order,coupon', 'Pedidos y cupones'], ['agreement', 'Convenios'], ['lead', 'Interesados'], ['chat,template', 'Chat'], ['feedback', 'Mensajes'], ['mail', 'Correos'], ['notification', 'Notificaciones'], ['settings', 'Ajustes'], ['export', 'Descargas']];
+export const AUDIT_AREAS = [['', tr('Todo', 'All')], ['course,lesson', tr('Cursos y clases', 'Courses and lessons')], ['school,path', tr('Escuelas y rutas', 'Schools and paths')], ['media', tr('Archivos', 'Files')], ['post', 'Blog'], ['user,enrollment,credits,certificate,setup', tr('Personas', 'People')], ['order,coupon', tr('Pedidos y cupones', 'Orders and coupons')], ['agreement', tr('Convenios', 'Agreements')], ['lead', tr('Interesados', 'Waitlist')], ['chat,template', 'Chat'], ['feedback', tr('Mensajes', 'Messages')], ['mail', tr('Correos', 'Emails')], ['notification', tr('Notificaciones', 'Notifications')], ['settings', tr('Ajustes', 'Settings')], ['export', tr('Descargas', 'Downloads')]];
 
 // Filtros del registro, con el nombre que llevan en la dirección. `auditQuery` los pasa a los del servidor.
 export const AUDIT_FILTERS = ['q', 'area', 'persona', 'desde', 'hasta'];
 export const auditQuery = (filters) => ({ q: filters.q, area: filters.area, user: filters.persona, from: filters.desde, to: filters.hasta });
 
-// `user_label`: correo de quien hizo el cambio, si su cuenta ya se borró.
+// `user_label`: correo de quien hizo el cambio, si su cuenta ya se borró. Llega del servidor con «(cuenta borrada)».
+export const authorLabel = (label) => tr(label, label?.replace(/ \(cuenta borrada\)$/, ' (deleted account)'));
 export const auditPage = ({ data, filters: given = {} }) => {
     const filters = { q: '', area: '', persona: '', desde: '', hasta: '', ...given };
     const people = data.people ?? [];
-    const more = `${filterDate('desde', 'Desde', filters.desde)}${filterDate('hasta', 'Hasta', filters.hasta)}<button class="adm-btn ghost sm" type="submit">Aplicar</button>`;
-    return `${head('Registro de cambios', 'Quién cambió qué en el panel. No se puede editar ni borrar desde aquí.')}
-    ${filterBar({ id: 'audit-search', label: 'Buscar en el registro', hint: 'Persona, nombre o detalle', q: filters.q, selects: filterSelect('area', 'Sección', AUDIT_AREAS, filters.area) + filterSelect('persona', 'Quién', [['', 'Todo el equipo'], ...people.map((row) => [row.id, row.name])], filters.persona), more: moreFilters(filters, ['desde', 'hasta'], more) })}
-    ${filterSummary({ section: 'registro', filters, ...data, one: 'cambio', many: 'cambios', labels: { q: searchLabel, area: (value) => AUDIT_AREAS.find(([key]) => key === value)?.[1], persona: (value) => `Lo hizo ${people.find((row) => row.id === value)?.name ?? 'una cuenta borrada'}`, desde: (value) => `Desde ${dateText(value)}`, hasta: (value) => `Hasta ${dateText(value)}` } })}
-    <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>Acción</th><th>Persona</th><th>Detalle</th><th>Fecha</th><th>IP</th></tr></thead><tbody>
-    ${data.entries.length ? data.entries.map((entry) => `<tr><td class="is-main" data-label="Acción">${auditPhrase(entry)}</td><td data-label="Persona">${esc(entry.full_name ?? entry.user_label ?? '—')}</td>
-        <td data-label="Detalle">${auditDetail(entry.detail, entry.target_name, entry.action) ? `<span class="adm-small adm-muted adm-clip" title="${esc(auditDetail(entry.detail, entry.target_name, entry.action).slice(0, 1000))}">${esc(auditDetail(entry.detail, entry.target_name, entry.action).slice(0, 300))}</span>` : '<span class="adm-muted adm-none">—</span>'}</td><td data-label="Fecha"><span class="nowrap">${when(entry.at)}</span></td><td data-label="IP">${esc(entry.ip ?? '')}</td></tr>`).join('') : hasFilters(filters) ? noMatches(5, '#/registro') : empty('Sin cambios registrados.', 5, { name: 'registro' })}
+    const more = `${filterDate('desde', tr('Desde', 'From'), filters.desde)}${filterDate('hasta', tr('Hasta', 'To'), filters.hasta)}<button class="adm-btn ghost sm" type="submit">${tr('Aplicar', 'Apply')}</button>`;
+    return `${head(tr('Registro de cambios', 'Activity log'), tr('Quién cambió qué en el panel. No se puede editar ni borrar desde aquí.', 'Who changed what in the panel. It can’t be edited or deleted from here.'))}
+    ${filterBar({ id: 'audit-search', label: tr('Buscar en el registro', 'Search the log'), hint: tr('Persona, nombre o detalle', 'Person, name or details'), q: filters.q, selects: filterSelect('area', tr('Sección', 'Section'), AUDIT_AREAS, filters.area) + filterSelect('persona', tr('Quién', 'Who'), [['', tr('Todo el equipo', 'The whole team')], ...people.map((row) => [row.id, row.name])], filters.persona), more: moreFilters(filters, ['desde', 'hasta'], more) })}
+    ${filterSummary({ section: 'registro', filters, ...data, one: tr('cambio', 'change'), many: tr('cambios', 'changes'), labels: { q: searchLabel, area: (value) => AUDIT_AREAS.find(([key]) => key === value)?.[1], persona: (value) => `${tr('Lo hizo', 'Done by')} ${people.find((row) => row.id === value)?.name ?? tr('una cuenta borrada', 'a deleted account')}`, desde: (value) => `${tr('Desde', 'From')} ${dateText(value)}`, hasta: (value) => `${tr('Hasta', 'To')} ${dateText(value)}` } })}
+    <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>${tr('Acción', 'Action')}</th><th>${tr('Persona', 'Person')}</th><th>${tr('Detalle', 'Details')}</th><th>${tr('Fecha', 'Date')}</th><th>IP</th></tr></thead><tbody>
+    ${data.entries.length ? data.entries.map((entry) => `<tr><td class="is-main" data-label="${tr('Acción', 'Action')}">${auditPhrase(entry)}</td><td data-label="${tr('Persona', 'Person')}">${esc(entry.full_name ?? authorLabel(entry.user_label) ?? '—')}</td>
+        <td data-label="${tr('Detalle', 'Details')}">${auditDetail(entry.detail, [entry.target_name, entry.target_name_en], entry.action) ? `<span class="adm-small adm-muted adm-clip" title="${esc(auditDetail(entry.detail, [entry.target_name, entry.target_name_en], entry.action).slice(0, 1000))}">${esc(auditDetail(entry.detail, [entry.target_name, entry.target_name_en], entry.action).slice(0, 300))}</span>` : '<span class="adm-muted adm-none">—</span>'}</td><td data-label="${tr('Fecha', 'Date')}"><span class="nowrap">${when(entry.at)}</span></td><td data-label="IP">${esc(entry.ip === 'demostración' ? tr('demostración', 'demo') : entry.ip ?? '')}</td></tr>`).join('') : hasFilters(filters) ? noMatches(5, '#/registro') : empty(tr('Sin cambios registrados.', 'No changes recorded.'), 5, { name: 'registro' })}
     </tbody></table></div>${pager(data, listUrl('registro', filters))}`;
 };

@@ -328,13 +328,14 @@ body.auth-ui .auth-submit:disabled { opacity: .6; cursor: wait; }
 
 /* Entrar con Behance, Google o Facebook (próximamente) */
 body.auth-ui .auth-social { display: flex; flex-direction: column; gap: 16px; }
-body.auth-ui .auth-social-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+/* Los tres miden igual; si falta espacio, «Microsoft» toma un poco de los otros para no tocar el borde. */
+body.auth-ui .auth-social-row { display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)); gap: 12px; }
 /* Inicio rápido (Google, Microsoft, Apple): activo es un enlace; «Próximamente», un botón apagado. */
-body.auth-ui .auth-social-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 44px; padding: 0 10px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-field); color: var(--d-text); font: 600 0.8125rem/1 var(--d-font); text-decoration: none; cursor: pointer; transition: border-color .2s; }
+body.auth-ui .auth-social-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 44px; padding: 0 7px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-field); color: var(--d-text); font: 600 0.8125rem/1 var(--d-font); text-decoration: none; cursor: pointer; transition: border-color .2s; }
 body.auth-ui .auth-social-btn svg { flex: none; }
 /* Con letra grande, el botón que no cabe baja de fila en lugar de encimarse. */
 html:root[data-a11y-scale] body.auth-ui .auth-social-row { display: flex; flex-wrap: wrap; }
-html:root[data-a11y-scale] body.auth-ui .auth-social-btn { flex: 1 1 calc((100% - 24px) / 3); min-width: max-content; }
+html:root[data-a11y-scale] body.auth-ui .auth-social-btn { flex: 1 1 calc((100% - 24px) / 3); min-width: max-content; padding: 0 10px; }
 body.auth-ui a.auth-social-btn:hover { border-color: var(--d-accent); }
 body.auth-ui a.auth-social-btn:focus-visible { outline: 2px solid var(--d-accent); outline-offset: 2px; }
 body.auth-ui .auth-social-btn.d-soon { cursor: not-allowed; }

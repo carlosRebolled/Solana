@@ -9,7 +9,7 @@
 @container (max-width: 900px) { .adm-notices .adm-clip { display: -webkit-box; } }
 .adm-notices td.is-main > .adm-badge { margin-top: 4px; }
 /* El nombre lo escribe quien se registra: uno muy largo y sin espacios se parte en lugar de ensanchar la tabla. */
-.adm-notices td[data-label="Para"] { overflow-wrap: anywhere; }
+.adm-notices td.is-audience { overflow-wrap: anywhere; }
 .adm-notices .is-off strong { color: var(--color-text-secondary); font-weight: 600; }
 
 /* La notificación como la ve el estudiante en su bandeja. */

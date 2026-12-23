@@ -2,6 +2,7 @@
 import { request, id, query } from './api.js';
 import { SITE_COVERS, mediaThumb, siteTitle } from '../core/site-media.js';
 import { preparePhoto } from '../core/photo-file.js';
+import { tr, locale } from '../core/language.js';
 import { thumbUrl } from '../../js/photos.js';
 import { looksLikeMp4 } from '../../js/mp4.js';
 
@@ -78,7 +79,7 @@ export const Media = {
             return (await Media.all()).filter((item) => item.section === 'logo').map((item) => {
                 const file = item.key.slice(6);
                 return { value: `logo:${file}`, label: siteTitle(item.key) || file, src: mediaThumb(item), name: file.replace(/\.[^.]+$/, '') };
-            }).sort((a, b) => a.label.localeCompare(b.label));
+            }).sort((a, b) => a.label.localeCompare(b.label, locale()));
         } catch {
             return [];
         }
@@ -86,10 +87,10 @@ export const Media = {
 
     // Sube un video por partes. `onProgress` recibe de 0 a 1. Si algo falla, se cancela la subida.
     async uploadVideo(lessonId, file, onProgress) {
-        if (file.type && file.type !== 'video/mp4') throw new Error('El video debe estar en formato MP4.');
-        if (file.size > 5 * 1024 ** 3) throw new Error('El video debe pesar menos de 5 GB.');
+        if (file.type && file.type !== 'video/mp4') throw new Error(tr('El video debe estar en formato MP4.', 'The video must be in MP4 format.'));
+        if (file.size > 5 * 1024 ** 3) throw new Error(tr('El video debe pesar menos de 5 GB.', 'The video must be smaller than 5 GB.'));
         // El servidor lo revisa otra vez al terminar; aquí se evita subir algo pesado que no va a servir.
-        if (!looksLikeMp4(new Uint8Array(await file.slice(0, 12).arrayBuffer()))) throw new Error('Este archivo no es un video MP4, aunque su nombre lo diga. La clase sigue como estaba.');
+        if (!looksLikeMp4(new Uint8Array(await file.slice(0, 12).arrayBuffer()))) throw new Error(tr('Este archivo no es un video MP4, aunque su nombre lo diga. La clase sigue como estaba.', 'This file is not an MP4 video, even though its name says so. The lesson has not changed.'));
         const seconds = await videoDuration(file);
         const start = await request('POST', '/api/admin/uploads/video', { lessonId, contentType: 'video/mp4', size: file.size });
         const parts = [];

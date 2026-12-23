@@ -180,11 +180,12 @@ test('cursos: quitar el Early Bird avisa del precio que se pierde y afectar a es
 
 test('formularios: el error marca el campo con el nombre que se ve; un número vacío no se guarda como 0', async ({ page }) => {
     await openPanel(page, '#/cursos/campo');
-    await page.locator('#course-form [name="title_es"]').fill('');
+    // Basta con un idioma: solo falta el título si están vacíos los dos, y se pide en inglés, que va primero.
+    for (const lang of ['en', 'es']) await page.locator(`#course-form [name="title_${lang}"]`).fill('');
     await page.locator('#course-form [type="submit"]').click();
-    await expect(page.locator('#course-form .adm-error')).toHaveText('Falta el campo «Título (español)».');
-    await expect(page.locator('#course-form [name="title_es"]')).toBeFocused();
-    await expect(page.locator('#course-form [name="title_es"]')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#course-form .adm-error')).toHaveText('Falta el campo «Título (inglés)».');
+    await expect(page.locator('#course-form [name="title_en"]')).toBeFocused();
+    await expect(page.locator('#course-form [name="title_en"]')).toHaveAttribute('aria-invalid', 'true');
 
     await answerAsk(page);
     await go(page, '#/ajustes');

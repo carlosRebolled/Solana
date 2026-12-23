@@ -187,7 +187,7 @@ test('interesados: el inicio dice a cuántos falta avisar de un curso que ya se 
         env.DB.prepare("UPDATE courses SET status = 'published', title_es = 'Aves' WHERE id = 'pronto'"),
         env.DB.prepare("INSERT INTO enrollments (user_id, course_id, source) VALUES ('ana', 'pronto', 'purchase')")
     ]);
-    assert.deepEqual(await pending(), [{ course: 'pronto', title: 'Aves', total: 2 }], 'quien ya lo tiene no espera aviso');
+    assert.deepEqual(await pending(), [{ course: 'pronto', title: 'Aves', title_en: 'pronto', total: 2 }], 'quien ya lo tiene no espera aviso');
 
     const { leads } = await call(env, LeadController.index);
     const first = leads.find((row) => row.email === 'uno@example.test');

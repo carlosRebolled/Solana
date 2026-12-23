@@ -103,21 +103,23 @@ export async function auditLog(request, env) {
     return json({ entries, total, people, page: page.page, pageSize: page.pageSize });
 }
 
-// Cada descarga lee los mismos filtros que su lista.
+// Cada descarga lee los mismos filtros que su lista. Con ?lang=en, los encabezados, los valores y el nombre del archivo van en inglés.
 const exportFilters = { users: userListRequest, enrollments: userListRequest, orders: orderListRequest, leads: leadListRequest, feedback: feedbackListRequest, students: studentListRequest, scholarships: scholarshipListRequest };
 
 export async function exportCsv(request, env, { kind }) {
     const spec = EXPORTS[kind];
     if (!spec) throw notFound('Exportación no encontrada.');
     const user = await authorize(env, request, spec.ability);
-    const filters = exportFilters[kind](new URL(request.url));
+    const url = new URL(request.url);
+    const language = url.searchParams.get('lang') === 'en' ? 'en' : 'es';
+    const filters = exportFilters[kind](url);
     if (kind === 'students' && !filters.course) throw notFound('Curso no encontrado.');
-    const rows = await exportRows(env, kind, filters);
+    const rows = await exportRows(env, kind, filters, language);
     await audit(env, request, user, 'export', kind, { rows: rows.length, ...usedFilters(filters) });
-    return new Response(toCsv(rows, spec.columns), {
+    return new Response(toCsv(rows, spec[language].columns), {
         headers: {
             'Content-Type': 'text/csv; charset=utf-8',
-            'Content-Disposition': `attachment; filename="solara-${spec.file}-${schoolToday()}.csv"`,
+            'Content-Disposition': `attachment; filename="solara-${spec[language].file}-${schoolToday()}.csv"`,
             'Cache-Control': 'no-store',
             'X-Content-Type-Options': 'nosniff'
         }

@@ -24,7 +24,7 @@ export function feedbackRequest(body, user) {
         name: optionalText(body.name, { field: 'name', max: 100 }) ?? account?.full_name ?? null,
         email: body.email ? email(body.email) : account?.email ?? null,
         page: optionalText(body.page, { field: 'page', max: 300 }),
-        language: oneOf(body.language, ['es', 'en'], { field: 'language', fallback: 'es' }),
+        language: oneOf(body.language, ['es', 'en'], { field: 'language', fallback: 'en' }),
         user_id: account?.id ?? null
     };
 }
@@ -48,7 +48,7 @@ export function leadRequest(body, user) {
         name,
         email: email(body.email || user?.email),
         phone,
-        language: oneOf(body.language, ['es', 'en'], { field: 'language', fallback: 'es' })
+        language: oneOf(body.language, ['es', 'en'], { field: 'language', fallback: 'en' })
     };
 }
 
@@ -66,7 +66,7 @@ export function mailRequest(body) {
         feedback, lead,
         to: feedback || lead ? null : email(body.to, { field: 'to' }),
         name: optionalText(body.name, { field: 'name', max: 160 }),
-        language: oneOf(body.language, ['es', 'en'], { field: 'language', fallback: 'es' }),
+        language: oneOf(body.language, ['es', 'en'], { field: 'language', fallback: 'en' }),
         subject: text(body.subject, { field: 'subject', min: 2, max: 160, required: true }).replace(/\s+/g, ' '),
         body: text(String(body.body ?? '').replace(/\r\n?/g, '\n'), { field: 'body', min: 2, max: 10000, required: true }),
         done: bool(body.done)
@@ -114,7 +114,11 @@ export function stateRequest(body) {
     return { value: stateValueRequest(body), base, lessons: lessons && typeof lessons === 'object' ? lessons : null };
 }
 
-const pair = (value, field, max = 160) => [text(value?.[0], { field, max }), text(value?.[1], { field, max })];
+// [español, inglés] del pie. Sin el español se usa el inglés.
+function pair(value, field, max = 160) {
+    const [es, en] = [0, 1].map((index) => text(value?.[index], { field, max }));
+    return [es || en, en];
+}
 const nullableText = (value, field, max) => optionalText(value, { field, max });
 // Red social del pie: vacía o la dirección completa (https) en el sitio de esa red, para que el ícono
 // nunca lleve a otro lugar.
@@ -144,8 +148,12 @@ export const settingRequests = {
     texts: (value) => {
         const entries = value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : null;
         if (!entries || entries.length > MAX_TEXTS || entries.some(([key]) => !key || key.length > 1000)) throw badRequest('Los textos del sitio no son válidos.', { field: 'texts' });
-        const version = (item, field) => text(item?.[field], { field, max: 1000, required: true });
-        return Object.fromEntries(entries.map(([key, item]) => [key, { es: version(item, 'es'), en: version(item, 'en') }]));
+        return Object.fromEntries(entries.map(([key, item]) => {
+            // Basta con un idioma: el que falte copia al otro.
+            const [en, es] = ['en', 'es'].map((field) => text(item?.[field], { field, max: 1000 }));
+            if (!en && !es) throw badRequest('Falta el campo «en».', { field: 'en' });
+            return [key, { es: es || en, en: en || es }];
+        }));
     },
     rewards: (value) => ({
         enabled: bool(value?.enabled),

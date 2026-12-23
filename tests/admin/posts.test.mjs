@@ -1,4 +1,5 @@
 // Formato del texto de los artículos (el mismo que se escribe en el panel → Blog) y artículos de ejemplo.
+import './es.mjs';
 import { test } from 'node:test';
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { parseBody, parseSources, blockText, staticPosts, topics } from '../../site/js/posts.js';

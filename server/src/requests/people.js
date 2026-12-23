@@ -7,7 +7,7 @@ import { PROVIDER_IDS } from '../lib/oauth.js';
 import { ENROLLMENT_SOURCES } from '../models/Enrollment.js';
 
 const name = (value) => text(value, { field: 'name', min: 2, max: 80, required: true });
-const language = (value) => oneOf(value, ['es', 'en'], { field: 'language', fallback: 'es' });
+const language = (value) => oneOf(value, ['es', 'en'], { field: 'language', fallback: 'en' });
 const firstName = (value) => text(value, { field: 'firstName', min: 2, max: 60, required: true });
 const lastName = (value) => text(value, { field: 'lastName', min: 2, max: 80, required: true });
 
@@ -101,7 +101,7 @@ export function quickStartRequest(provider, url) {
         provider,
         returnTo: safeReturn(url.searchParams.get('volver')),
         ref: ref && /^[A-Za-z0-9]{4,20}$/.test(ref) ? ref : null,
-        language: url.searchParams.get('lang') === 'en' ? 'en' : 'es'
+        language: url.searchParams.get('lang') === 'es' ? 'es' : 'en'
     };
 }
 

@@ -1,5 +1,6 @@
 // Servidor de demostración del panel (site/admin/models/demo/): mismas rutas y permisos que la API
 // real, con datos de ejemplo en el navegador. Aquí se simula el navegador con un localStorage en memoria.
+import './es.mjs';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -14,6 +15,7 @@ globalThis.location = { origin: 'https://demo.test', pathname: '/Solana/admin.ht
 const { demoRequest, demoCsv, startSession } = await import('../../site/admin/models/demo/server.js');
 const store = await import('../../site/admin/models/demo/store.js');
 const { demoAccount } = await import('../../site/js/data.js');
+const { useLanguage } = await import('../../site/admin/core/language.js');
 
 const call = (method, path, body, options) => demoRequest(method, path, body, options);
 // La misma llamada después de aceptar lo que se pide confirmar.
@@ -21,6 +23,7 @@ const confirmed = (method, path, body) => demoRequest(method, path, body, { conf
 const rejects = (promise, status, pattern) => assert.rejects(promise, (error) => error.status === status && (!pattern || pattern.test(error.message)));
 
 beforeEach(() => {
+    useLanguage('es');
     store.reset();
     store.endSession();
 });
@@ -279,7 +282,7 @@ test('datos guardados con la versión anterior: se conserva lo que la persona ca
     const fresh = await import('../../site/admin/models/demo/store.js?version-anterior');
     const data = fresh.load();
     assert.equal(data.courses[0].title_es, 'Título cambiado por mí');
-    assert.deepEqual([data.version, Array.isArray(data.progress)], [15, true]);
+    assert.deepEqual([data.version, data.language, Array.isArray(data.progress)], [16, 'es', true]);
     // Datos de una versión más vieja: vuelven los de ejemplo.
     localStorage.setItem('solara-demo-admin-data', JSON.stringify({ ...old, version: 10 }));
     const older = await import('../../site/admin/models/demo/store.js?version-mas-vieja');
@@ -393,4 +396,143 @@ test('archivos: en la demostración ya vienen las fotos, el logo, los íconos de
     const { media } = await call('GET', '/api/admin/media');
     const logos = media.filter((item) => item.section === 'logo').map((item) => item.key);
     for (const key of ['logos/solara-flor.png', 'logos/oportunidad-equipo.png', 'logos/icono-carpa.png']) assert.ok(logos.includes(key), key);
+});
+
+// ---------- Los dos idiomas del panel ----------
+
+// Todo lo que la demostración le muestra a quien administra.
+async function everything() {
+    startSession('admin');
+    const pages = ['chats?state=all', 'chats/demo-ch1', 'chats/demo-ch2', 'chats/demo-ch3', 'reply-templates', 'stats', 'posts', 'posts/libreta-de-campo', 'media', 'schools', 'leads', 'coupons', 'agreements', 'agreements/demo-a1', 'income', 'orders', 'orders/DEMO-1001',
+        'users?role=team', 'users/demo-u1', 'users/demo-u2', 'users/demo-u3', 'users/demo-editor', 'notifications', 'notifications/demo-n1', 'feedback', 'audit', 'courses', 'courses/campo', 'courses/campo/students'];
+    return Object.fromEntries(await Promise.all(pages.map(async (path) => [path, await call('GET', `/api/admin/${path}`)])));
+}
+// Los textos con la ruta donde salen. Las fechas y los números del registro cambian en cada corrida.
+const texts = (value, path = '') => (value && typeof value === 'object' ? Object.entries(value).flatMap(([key, item]) => texts(item, `${path}/${key}`)) : typeof value === 'string' && !/^(\d{4}-\d\d-\d\d|a-)/.test(value) ? [[path, value]] : []);
+
+test('en inglés, los datos de ejemplo se leen en inglés; en español quedan como siempre', async () => {
+    const spanish = texts(await everything());
+    useLanguage('en');
+    store.reset();
+    const data = await everything();
+    // Lo que trae su pareja en inglés al lado (title_es, course_title…) puede seguir en español: la vista elige.
+    const lines = texts(data).filter(([path], index, all) => !/_es$/.test(path) && !all.some(([other]) => other === `${path}_en`));
+    const names = /(Mora )?Jiménez|Sofía|Solís|Pérez/g;
+    const left = lines.filter(([path, text]) => /[áéíóúñ¿¡«»]|\b(el|los|las|una|del|para|con|por|demostración|ejemplo)\b/i.test(text.replace(names, '').replace(/\S+@\S+/g, '')) && !/original_name$|\/(id|key|url|image|folder|clientId)$/.test(path));
+    // La respuesta guardada para quien escribe en español es, a propósito, la única.
+    assert.deepEqual(left, [['reply-templates/templates/1/body', 'Hola, {nombre}. Gracias por escribirnos. Lo revisamos y te respondemos por aquí.']].map(([path, text]) => [`/${path}`, text]));
+    assert.equal(data['users?role=team'].users.find((user) => user.id === 'demo-editor').name, 'Collaborator Demo');
+    assert.deepEqual(data['chats/demo-ch1'].messages[0].context, { type: 'lesson', id: 'campo', title: 'Fieldwork fundamentals', lesson: 1, lessonTitle: 'Before you head out' });
+
+    // De vuelta en español, lo guardado queda idéntico a como estaba. Pedir los ingresos queda anotado en el registro: se quita.
+    store.load().audit = store.load().audit.filter((entry) => entry.id.startsWith('demo-'));
+    store.save();
+    useLanguage('es');
+    assert.deepEqual(texts(await everything()), spanish);
+});
+
+test('al cambiar de idioma cambian los ejemplos que nadie tocó y se conserva lo que la persona escribió', async () => {
+    startSession('admin');
+    await call('GET', '/api/admin/chats');
+    await call('PUT', '/api/admin/feedback/demo-f2', { admin_note: 'Ya le escribí' });
+    await call('PUT', '/api/admin/users/demo-u2', { profession: 'Fotógrafo' });
+    await call('PUT', '/api/admin/posts/libreta-de-campo', { ...await call('GET', '/api/admin/posts/libreta-de-campo'), title_es: 'Mi libreta', title_en: '' });
+    await call('PUT', '/api/admin/media/folder', { keys: ['images/field.jpg'], folder: 'Paisajes de Costa Rica' });
+    await call('PUT', '/api/admin/media/folder', { keys: ['images/forest.jpg'], folder: 'Mis fotos' });
+    await call('POST', '/api/admin/chats/demo-ch1/messages', { body: 'Donde quieras', clientId: 'cliente-1' });
+    await call('PUT', '/api/admin/chats/demo-ch1', { assigned: 'me' });
+    await call('POST', '/api/admin/mails', { to: 'a@b.test', subject: 'Hola', body: 'Un correo' });
+    await call('POST', '/api/admin/notifications', { key: 'mia', audience: 'user', email: 'ana.mora@ejemplo.test', title_es: 'Aviso mío', body_es: 'Mi texto', link: 'none' });
+
+    useLanguage('en');
+    const get = (path) => call('GET', `/api/admin/${path}`);
+    const [asked] = (await get('feedback?q=demo')).feedback.concat((await get('feedback')).feedback.filter((row) => row.id === 'demo-f2'));
+    assert.deepEqual([asked.message, asked.topic, asked.admin_note], ['I really liked the first lesson. When will the others come out?', 'Lessons', 'Ya le escribí']);
+    assert.deepEqual([(await get('users/demo-u1')).user.profession, (await get('users/demo-u2')).user.profession], ['Biologist', 'Fotógrafo']);
+    // El artículo de ejemplo que la persona empezó a cambiar sigue entero en su idioma.
+    const post = await get('posts/libreta-de-campo');
+    assert.equal(post.title_es, 'Mi libreta');
+    assert.match(post.body_es, /^Una libreta sirve/);
+    const { media, folders } = await get('media');
+    assert.deepEqual(['images/field.jpg', 'images/forest.jpg'].map((key) => media.find((item) => item.key === key).folder), ['Costa Rican landscapes', 'Mis fotos']);
+    assert.ok(folders.some((folder) => folder.name === 'Costa Rican landscapes' && folder.count === 7) && !folders.some((folder) => folder.name === 'Paisajes de Costa Rica'));
+    const chat = await get('chats/demo-ch1');
+    assert.deepEqual([chat.messages.at(-1).body, chat.messages.at(-1).author, chat.chat.assignedTo.name, chat.messages[0].body], ['Donde quieras', 'Administrator Demo', 'Administrator Demo', 'Hi, I have a question about the first lesson.']);
+    assert.deepEqual((await get('mails')).mails.map((mail) => [mail.subject, mail.sender]), [['Hola', 'Administrator Demo']]);
+    assert.ok((await get('audit')).entries.every((entry) => / Demo$/.test(entry.full_name) && entry.ip === 'demo'));
+    assert.deepEqual((await get('notifications')).notifications.map((row) => row.title_es), ['Aviso mío', 'Material nuevo en la primera clase']);
+});
+
+test('al cambiar de idioma, una respuesta guardada o un artículo de ejemplo que la persona cambió no se mezcla con el otro idioma', async () => {
+    startSession('admin');
+    await call('GET', '/api/admin/chats');
+    const reply = { title: 'Saludo', language: 'es', body: 'Hola, {nombre}. Mi texto.' };
+    await call('PUT', '/api/admin/reply-templates/demo-t1', reply);
+    const texts = async () => Object.fromEntries(Object.entries((await call('GET', '/api/admin/posts/libreta-de-campo'))).filter(([key]) => /_(es|en)$/.test(key)));
+    await call('PUT', '/api/admin/posts/libreta-de-campo', { ...await call('GET', '/api/admin/posts/libreta-de-campo'), excerpt_es: 'Mi resumen' });
+    const mine = await texts();
+    assert.match(mine.title_es, /^Qué anotar/);
+    useLanguage('en');
+    const { templates } = await call('GET', '/api/admin/reply-templates');
+    const saved = (id) => { const { title, language, body } = templates.find((item) => item.id === id); return { title, language, body }; };
+    assert.deepEqual(saved('demo-t1'), reply);
+    assert.equal(saved('demo-t2').title, 'Greeting in Spanish', 'la que nadie tocó sí cambia');
+    assert.deepEqual(await texts(), mine);
+    // Lo mismo si la persona solo lo publicó.
+    store.reset();
+    await call('PUT', '/api/admin/posts/libreta-de-campo', { ...await call('GET', '/api/admin/posts/libreta-de-campo'), status: 'published' });
+    const published = await texts();
+    assert.match(published.title_en, /^What to write down/);
+    useLanguage('es');
+    assert.deepEqual(await texts(), published);
+});
+
+test('quien ya tenía la demostración guardada en español la ve en inglés, sin perder sus cambios', async () => {
+    startSession('admin');
+    await call('GET', '/api/admin/chats');
+    const { language, ...old } = structuredClone(store.load());
+    old.version = 15;
+    old.feedback[0].admin_note = 'Mi nota';
+    old.coupons[0].label_en = 'My own label';
+    localStorage.setItem('solara-demo-admin-data', JSON.stringify(old));
+    useLanguage('en');
+    const { feedback } = await call('GET', '/api/admin/feedback');
+    const first = feedback.find((row) => row.id === 'demo-f1');
+    assert.equal(language, 'es');
+    assert.deepEqual([first.message, first.admin_note], ['Can I pay for a course for my whole team of guides?', 'Mi nota']);
+    assert.equal((await call('GET', '/api/admin/coupons')).coupons.find((coupon) => coupon.code === old.coupons[0].code).label_en, 'My own label');
+    assert.deepEqual((await call('GET', '/api/admin/reply-templates')).templates.map((item) => [item.title, item.language]), [['Greeting', 'en'], ['Greeting in Spanish', 'es']]);
+});
+
+test('basta con escribir uno de los dos idiomas: el que falta copia al otro', async () => {
+    startSession('admin');
+    const both = (row) => [row.title_es, row.title_en];
+    await call('POST', '/api/admin/courses', { id: 'ingles', title_en: 'Birds', topic: 'field-studies' });
+    await call('POST', '/api/admin/courses/ingles/lessons', { title_en: 'First steps' });
+    const { course, lessons: [lesson] } = await call('GET', '/api/admin/courses/ingles');
+    assert.deepEqual([both(course), both(lesson)], [['Birds', 'Birds'], ['First steps', 'First steps']]);
+    await call('POST', '/api/admin/schools', { id: 'aves', topic: 'aves', title_en: 'Bird school' });
+    await call('POST', '/api/admin/paths', { id: 'aves', title_en: 'Bird path' });
+    const { schools, paths } = await call('GET', '/api/admin/schools');
+    assert.deepEqual([both(schools.find((row) => row.id === 'aves')), both(paths.find((row) => row.id === 'aves'))], [['Bird school', 'Bird school'], ['Bird path', 'Bird path']]);
+    await call('POST', '/api/admin/posts', { id: 'nota', status: 'published', title_en: 'A note', body_en: 'Long enough to be published.' });
+    const { id } = await call('POST', '/api/admin/notifications', { key: 'en1', audience: 'user', email: 'ana.mora@ejemplo.test', title_en: 'Hello', body_en: 'Your lesson is ready.', link: 'none' });
+    const { notification } = await call('GET', `/api/admin/notifications/${id}`);
+    assert.deepEqual([...both(notification), notification.body_es], ['Hello', 'Hello', 'Your lesson is ready.']);
+    await call('PUT', '/api/admin/settings/texts', { value: { clave: { en: 'Only English', es: '' } } });
+    assert.deepEqual((await call('GET', '/api/admin/settings')).settings.texts, { clave: { es: 'Only English', en: 'Only English' } });
+    // Lo que el sitio ya muestra en español cuando falta el inglés se guarda sin copiar, para saber qué falta traducir.
+    await call('POST', '/api/admin/posts', { title_es: 'Solo español', id: 'solo-es', body_es: 'Un texto en español.' });
+    await call('POST', '/api/admin/coupons', { code: 'BIRDS10', kind: 'percent', value: 10, label_en: 'Bird week' });
+    await call('PUT', '/api/admin/settings/contactInfo', { value: { location: ['', 'Costa Rica, Central America'] } });
+    const { posts } = await call('GET', '/api/admin/posts');
+    assert.deepEqual(['nota', 'solo-es'].map((key) => posts.find((post) => post.id === key)).map((post) => [...both(post), post.missing_en, post.missing_es]), [['A note', 'A note', 0, 1], ['Solo español', '', 1, 0]]);
+    assert.equal((await call('GET', '/api/admin/audit')).entries.find((entry) => entry.target === 'solo-es').target_name_en, 'Solo español');
+    assert.equal((await call('GET', '/api/admin/coupons')).coupons.find((coupon) => coupon.code === 'BIRDS10').label_es, 'Bird week');
+    assert.deepEqual((await call('GET', '/api/admin/settings')).settings.contactInfo.location, ['Costa Rica, Central America', 'Costa Rica, Central America']);
+    // Sin identificador, sale del título en inglés.
+    assert.equal((await call('POST', '/api/admin/courses', { title_en: 'Night sounds of the forest', topic: 'field-studies' })).id, 'night-sounds-of-the-forest');
+    // Sin ninguno de los dos, el error señala el campo principal.
+    await assert.rejects(call('POST', '/api/admin/courses', { id: 'vacio', topic: 'field-studies' }), (error) => error.status === 400 && error.details.field === 'title_en');
+    await assert.rejects(call('POST', '/api/admin/posts', { id: 'corta', title_en: 'A note', status: 'published', body_en: 'Short' }), (error) => error.status === 400 && error.details.field === 'body_en');
 });

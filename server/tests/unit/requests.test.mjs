@@ -29,7 +29,7 @@ test('identificadores: solo minúsculas, números y guiones', () => {
 });
 
 test('clases: título obligatorio y nuevo orden igual a las clases actuales', () => {
-    rejects(() => lessonRequest({}), /title_es/);
+    rejects(() => lessonRequest({}), /title_en/);
     assert.equal(lessonRequest({ title_es: 'Uno', is_preview: 'true' }).is_preview, 1);
     assert.deepEqual(lessonOrderRequest({ ids: ['b', 'a'] }, ['a', 'b']), ['b', 'a']);
     rejects(() => lessonOrderRequest({ ids: ['a', 'a'] }, ['a', 'b']), /no coincide/);
@@ -151,7 +151,7 @@ test('blog: título obligatorio, tema permitido y no se publica sin texto', asyn
     const { createEnv, seed } = await import('../support/fakes.mjs');
     const env = createEnv();
     await seed(env, { schools: [{ id: 'campo', topic: 'campo' }], courses: [{ id: 'campo', topic: 'campo' }] });
-    await assert.rejects(postRequest(env.DB, { title_es: '' }), /title_es/);
+    await assert.rejects(postRequest(env.DB, { title_es: '' }), /title_en/);
     await assert.rejects(postRequest(env.DB, { title_es: 'Título', topic: 'otro' }), /topic/);
     await assert.rejects(postRequest(env.DB, { title_es: 'Título', status: 'published', body_es: 'corto' }), /al menos 20/);
     await assert.rejects(postRequest(env.DB, { title_es: 'Título', course_id: 'no-existe' }), /no existe/);

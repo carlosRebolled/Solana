@@ -438,6 +438,23 @@ test('letra grande: los botones de inicio rápido no se enciman ni se salen de s
     }
 });
 
+test('inicio rápido: «Microsoft» no toca el borde de su botón en celular ni en tableta', async ({ page }) => {
+    await prefer(page);
+    for (const width of [381, 390, 414, 768, 1366]) {
+        await page.setViewportSize({ width, height: 844 });
+        await open(page, '/login.html');
+        const buttons = await page.locator('.auth-social-btn').evaluateAll((nodes) => nodes.map((node) => {
+            const box = node.getBoundingClientRect();
+            const text = node.querySelector('span').getBoundingClientRect();
+            return { width: Math.round(box.width), left: node.querySelector('svg').getBoundingClientRect().left - box.left, right: box.right - text.right };
+        }));
+        expect(buttons.length).toBe(3);
+        for (const { left, right } of buttons) expect(Math.min(left, right), `${width} px`).toBeGreaterThanOrEqual(7);
+        if (width === 1366) expect(new Set(buttons.map((button) => button.width)).size, 'en computadora miden lo mismo').toBe(1);
+        expect(await overflow(page), `${width} px`).toBeLessThanOrEqual(0);
+    }
+});
+
 test('certificado: un diploma de muestra enseña dónde está el folio, en los dos idiomas', async ({ page }) => {
     await prefer(page);
     await open(page, '/certificado.html');

@@ -1,7 +1,9 @@
 // Controlador del chat con los estudiantes: la lista, la conversación abierta (que se actualiza sola) y las respuestas
 // guardadas. Lo que se escribe sin enviar se guarda por conversación: cambiar de una a otra no lo pierde.
 import { session, can } from '../core/state.js';
+import { tr } from '../core/language.js';
 import { sessionEnded } from '../core/events.js';
+import { plural } from '../core/format.js';
 import { busy, confirmAction, dialog, fail, toast } from '../core/ui.js';
 import { Chats, Templates } from '../models/chat.js';
 import { isAvailable, setAvailable, setViewing, setWaiting } from './chat-presence.js';
@@ -151,7 +153,7 @@ function drawConversation(page, data) {
     if (first) {
         const { name } = data.student;
         $('chat-open').innerHTML = view.conversation({ data, name, draft: writtenIn(page.id).draft });
-        $('chat-open').setAttribute('aria-label', `Conversación con ${name}`);
+        $('chat-open').setAttribute('aria-label', tr(`Conversación con ${name}`, `Conversation with ${name}`));
         // Los que nadie había leído al abrirla quedan señalados aunque después se marquen como leídos.
         page.unreadFrom = data.messages.filter((message) => !message.fromTeam).slice(-(data.chat.unread || Infinity))[0]?.id ?? 0;
         if (!data.chat.unread) page.unreadFrom = 0;
@@ -191,7 +193,7 @@ function drawJump(page) {
     const button = $('chat-jump');
     if (!button) return;
     button.hidden = atEnd();
-    button.querySelector('span').textContent = page.missed ? (page.missed === 1 ? '1 mensaje nuevo' : `${page.missed} mensajes nuevos`) : 'Ir al final';
+    button.querySelector('span').textContent = page.missed ? plural(page.missed, ...tr(['mensaje nuevo', 'mensajes nuevos'], ['new message', 'new messages'])) : tr('Ir al final', 'Go to the latest');
 }
 
 // Junta mensajes con los que ya se tenían, sin repetir ninguno. Devuelve los que eran nuevos.
@@ -295,7 +297,7 @@ function send(page) {
     const input = $('chat-text');
     const body = input.value.trim();
     if (!body) { input.focus(); return; }
-    if (body.length > view.MAX_MESSAGE) { toast(`El mensaje puede tener hasta ${view.MAX_MESSAGE} letras. Divídelo en dos.`, true); return; }
+    if (body.length > view.MAX_MESSAGE) { toast(tr(`El mensaje puede tener hasta ${view.MAX_MESSAGE} letras. Divídelo en dos.`, `A message can have up to ${view.MAX_MESSAGE} characters. Split it in two.`), true); return; }
     const item = { clientId: crypto.randomUUID(), body, state: 'sending', error: '' };
     writtenIn(page.id).pending.push(item);
     page.typedAt = 0;
@@ -316,7 +318,7 @@ function deliver(page, item) {
             settle(id, [message]);
             if (alive(page)) { page.activity = Date.now(); page.unreadFrom = 0; drawMessages(page, { to: 'end', freshFrom: fresh?.id }); page.listAt = 0; poke(page); }
         } catch (error) {
-            Object.assign(item, { state: 'failed', error: error.status === 0 ? 'Revisa tu conexión.' : error.status === 401 ? '' : error.message });
+            Object.assign(item, { state: 'failed', error: error.status === 0 ? tr('Revisa tu conexión.', 'Check your connection.') : error.status === 401 ? '' : error.message });
             if (memory) keep();
             if (error.status === 401) sessionEnded();
             if (alive(page)) drawMessages(page);
@@ -388,7 +390,7 @@ async function manageTemplates() {
     const edit = (item = null) => dialog(view.templateForm(item), {
         onSubmit: async (values) => {
             if (item) await Templates.update(item.id, values, item); else await Templates.create(values);
-            toast(item ? 'Respuesta guardada.' : 'Respuesta creada.');
+            toast(item ? tr('Respuesta guardada.', 'Reply saved.') : tr('Respuesta creada.', 'Reply created.'));
             await manageTemplates(); // reemplaza esta ventana por la lista
         }
     });
@@ -397,8 +399,8 @@ async function manageTemplates() {
         const item = templates.find((entry) => entry.id === row.dataset.id);
         row.querySelector('[data-edit-template]').addEventListener('click', () => edit(item));
         row.querySelector('[data-delete-template]').addEventListener('click', async ({ currentTarget }) => {
-            if (!(await confirmAction('Deja de estar para todo el equipo. Lo que ya se envió no cambia.', { label: 'Borrar', title: `¿Borrar «${item.title}»?` }))) return;
-            await busy(currentTarget, async () => { await Templates.remove(item.id); toast('Respuesta borrada.'); await manageTemplates(); });
+            if (!(await confirmAction(tr('Deja de estar para todo el equipo. Lo que ya se envió no cambia.', 'Nobody on the team will be able to use it. What was already sent doesn’t change.'), { label: tr('Borrar', 'Delete'), title: tr(`¿Borrar «${item.title}»?`, `Delete “${item.title}”?`) }))) return;
+            await busy(currentTarget, async () => { await Templates.remove(item.id); toast(tr('Respuesta borrada.', 'Reply deleted.')); await manageTemplates(); });
         });
     }
 }
@@ -440,8 +442,8 @@ function drawAvailable() {
 
 // Cada botón del encabezado: qué cambia, cómo se dice en voz alta (a la vista ya cambia el botón) y qué botón queda en su lugar.
 const CHANGES = {
-    take: [{ assigned: 'me' }, 'Ahora la atiendes tú.', 'release'], release: [{ assigned: null }, 'Conversación libre para el equipo.', 'take'],
-    close: [{ status: 'closed' }, 'Conversación cerrada.', 'reopen'], reopen: [{ status: 'open' }, 'Conversación abierta de nuevo.', 'close']
+    take: [{ assigned: 'me' }, tr('Ahora la atiendes tú.', 'You’re handling it now.'), 'release'], release: [{ assigned: null }, tr('Conversación libre para el equipo.', 'The conversation is free for the team.'), 'take'],
+    close: [{ status: 'closed' }, tr('Conversación cerrada.', 'Conversation closed.'), 'reopen'], reopen: [{ status: 'open' }, tr('Conversación abierta de nuevo.', 'Conversation reopened.'), 'close']
 };
 
 function bindConversation(page) {

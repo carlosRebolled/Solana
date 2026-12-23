@@ -54,7 +54,7 @@ test('recorrido completo: la persona escribe, el equipo responde y cada lado sab
 
     const sent = await write(env, 'ana', '  Hola,\r\n¿cómo mido el sitio?  ', { context: 'lesson:campo:2' });
     assert.deepEqual([sent.status, sent.online, sent.message.body, sent.message.fromTeam], [201, false, 'Hola,\n¿cómo mido el sitio?', false]);
-    assert.deepEqual(sent.message.context, { type: 'lesson', id: 'campo', lesson: 2, title: 'Diseño de campo', lessonTitle: 'Medir' });
+    assert.deepEqual(sent.message.context, { type: 'lesson', id: 'campo', lesson: 2, title: 'Field design', lessonTitle: 'Medir' }, 'si la página no dice su idioma, inglés');
     const id = await chatOf(env, 'ana');
 
     const list = await api(env, 'edi', 'GET', '/api/admin/chats?state=waiting');
@@ -362,7 +362,7 @@ test('saber si hay alguien del equipo no recorre todas las cuentas', async () =>
 test('respuestas guardadas: las comparte el equipo y cambiar o borrar una queda en el registro', async () => {
     const env = await school();
     const call = (method, id = '', body = undefined) => api(env, 'edi', method, `/api/admin/reply-templates${id && `/${id}`}`, body);
-    const { id } = await call('POST', '', { title: '  Horas   de acción social ', body: 'Hola, {nombre}:\r\nel certificado dice las horas.' });
+    const { id } = await call('POST', '', { title: '  Horas   de acción social ', language: 'es', body: 'Hola, {nombre}:\r\nel certificado dice las horas.' });
     assert.deepEqual((await api(env, 'jefa', 'GET', '/api/admin/reply-templates')).templates, [{ id, title: 'Horas de acción social', language: 'es', body: 'Hola, {nombre}:\nel certificado dice las horas.' }]);
     const opened = { id, title: 'Horas de acción social', language: 'es', body: 'Hola, {nombre}:\nel certificado dice las horas.' };
     assert.equal((await call('PUT', id, { title: 'Hours', language: 'en', body: 'Hi, {nombre}', before: opened })).status, 200);

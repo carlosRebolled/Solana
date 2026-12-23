@@ -21,7 +21,7 @@ export async function paintDiplomas(dataFor, root = document) {
     }));
 }
 
-const languages = [['es', 'Español'], ['en', 'English']];
+const languages = [['en', 'English'], ['es', 'Español']];
 // Lo mismo que se ve dibujado, en texto: para lectores de pantalla.
 function diplomaText(data) {
     const say = (es, en) => (data.language === 'en' ? en : es);

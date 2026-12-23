@@ -10,10 +10,11 @@ import { incomeForm, incomeSheets, incomeFileName, incomeToast } from '../views/
 import { exportUrl } from '../models/site.js';
 import { Courses } from '../models/catalog.js';
 import { composeMail } from './mails.js';
+import { tr } from '../core/language.js';
 import { ordersPage, orderDetail, orderQuery, refundForm, couponsPage, couponForm, ORDER_FILTERS } from '../views/sales.js';
 
 export async function orders({ el, query }) {
-    startList(el, 'Pedidos');
+    startList(el, tr('Pedidos', 'Orders'));
     const filters = readFilters(query, ORDER_FILTERS);
     const [data, courses, csv] = await Promise.all([Orders.search({ ...orderQuery(filters), page: Number(query.get('page')) || 1 }), Courses.all(), exportUrl('orders', orderQuery(filters))]);
     el.innerHTML = ordersPage({ data, filters, courses, exportUrl: csv });
@@ -24,11 +25,11 @@ export async function orders({ el, query }) {
         const id = event.target.closest('[data-order]')?.dataset.order;
         if (!button || !id) return;
         const order = data.orders.find((item) => item.id === id);
-        if (button.matches('[data-write]')) return composeMail(button, { title: `Escribir a ${order.full_name}`, to: order.email, name: order.full_name, subject: `Tu pedido ${order.id}`, fixed: true });
+        if (button.matches('[data-write]')) return composeMail(button, { title: tr(`Escribir a ${order.full_name}`, `Write to ${order.full_name}`), to: order.email, name: order.full_name, subject: tr(`Tu pedido ${order.id}`, `Your order ${order.id}`), fixed: true });
         if (button.matches('[data-detail]')) return openWith(button, () => Orders.find(id), (detail) => dialog(orderDetail(detail)));
         // El detalle trae el avance en cada curso, que hace falta para decidir un reembolso.
         if (button.matches('[data-refund]')) return openWith(button, () => Orders.find(id), (detail) => dialog(refundForm(detail.order, detail.items), {
-            onSubmit: async (values) => { await Orders.refund(id, values); toast('Reembolso registrado.'); refresh(); }
+            onSubmit: async (values) => { await Orders.refund(id, values); toast(tr('Reembolso registrado.', 'Refund recorded.')); refresh(); }
         }));
     });
     bindRowMenus(el);
@@ -58,14 +59,14 @@ async function downloadIncome(values) {
 }
 
 export async function coupons({ el, query }) {
-    startList(el, 'Cupones');
+    startList(el, tr('Cupones', 'Coupons'));
     const list = await Coupons.all();
     el.innerHTML = couponsPage({ coupons: list, state: query.get('estado') ?? '' });
 
     const edit = (coupon, copy) => dialog(couponForm(coupon, copy), {
         onSubmit: async (values) => {
             await Coupons.save(coupon, { ...values, expires_at: endOfDay(values.expires_at) });
-            toast(`Cupón guardado.${expiryNote(values.expires_at)}`);
+            toast(`${tr('Cupón guardado.', 'Coupon saved.')}${expiryNote(values.expires_at)}`);
             refresh();
         }
     });
@@ -77,8 +78,8 @@ export async function coupons({ el, query }) {
         const coupon = list.find((item) => item.code === code);
         if (button.matches('[data-edit]')) return edit(coupon);
         if (button.matches('[data-copy-coupon]')) return edit(null, coupon);
-        if (button.matches('[data-delete]') && await confirmAction(`Se borrará el cupón ${code}. Si ya se usó en pedidos, solo se desactiva.`, { label: 'Borrar cupón', title: '¿Borrar el cupón?' })) {
-            await busy(button, async () => { const result = await Coupons.remove(code); toast(result.disabled ? 'Cupón desactivado (ya tenía usos).' : 'Cupón borrado.'); refresh(); });
+        if (button.matches('[data-delete]') && await confirmAction(tr(`Se borrará el cupón ${code}. Si ya se usó en pedidos, solo se desactiva.`, `Coupon ${code} will be deleted. If it has already been used in an order, it will only be deactivated.`), { label: tr('Borrar cupón', 'Delete coupon'), title: tr('¿Borrar el cupón?', 'Delete the coupon?') })) {
+            await busy(button, async () => { const result = await Coupons.remove(code); toast(result.disabled ? tr('Cupón desactivado (ya tenía usos).', 'Coupon deactivated (it had already been used).') : tr('Cupón borrado.', 'Coupon deleted.')); refresh(); });
         }
     });
     bindRowMenus(el);

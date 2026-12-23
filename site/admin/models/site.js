@@ -2,6 +2,7 @@
 import { request, id, query, paged } from './api.js';
 import { used } from '../core/filters.js';
 import { environment } from '../../js/environment.js';
+import { lang } from '../core/language.js';
 
 export const Stats = {
     get: () => request('GET', '/api/admin/stats')
@@ -35,10 +36,10 @@ export const Audit = {
     page: ({ page = 1, ...filters } = {}) => paged((number) => request('GET', `/api/admin/audit${query({ ...used(filters), page: number })}`), page)
 };
 
-// Las exportaciones son enlaces de descarga directa, con los mismos filtros que la lista. En la demostración el archivo se
-// arma aquí mismo.
+// Las exportaciones son enlaces de descarga directa, con los mismos filtros que la lista y en el idioma del panel (`lang`). En
+// la demostración el archivo se arma aquí mismo, en ese mismo idioma.
 export async function exportUrl(kind, filters = {}) {
-    if (environment.backend) return `/api/admin/export/${kind}${Object.keys(used(filters)).length ? query(used(filters)) : ''}`;
+    if (environment.backend) return `/api/admin/export/${kind}${query({ ...used(filters), lang: lang() })}`;
     const { demoCsv } = await import('./demo/server.js');
     return demoCsv(kind, used(filters));
 }

@@ -1,9 +1,10 @@
 // Chat del panel en la demostración: las mismas rutas que el servidor (ChatController y ReplyTemplateController). Junta dos
 // clases de conversaciones: las de ejemplo, que se guardan con los demás datos del panel, y la de verdad que se escribe
 // desde el campus de demostración en este mismo navegador (js/demo-chat.js), que se ve en vivo entre las dos pestañas.
-import { load, save, newId } from './store.js';
+import { load, save, newId, withExamples, lazyExamples, accountName } from './store.js';
 import { demoAccount } from '../../../js/data.js';
 import { readDemoChat, changeDemoChat, addDemoMessage } from '../../../js/demo-chat.js';
+import { tr, inLang, locale } from '../../core/language.js';
 
 const LIVE = 'demo-vivo';
 const [ONLINE_MS, TYPING_MS, HISTORY, MAX] = [75_000, 6_000, 30, 2000];
@@ -13,21 +14,23 @@ const ago = (days, minutes = 0) => new Date(Date.now() - days * 86_400_000 - min
 
 // ---------- Ejemplos ----------
 
-function exampleChats(data) {
+// `tr` lo pone store.js: arma los ejemplos en un idioma o en el otro.
+function exampleChats(tr, data) {
     let id = 0;
     const say = (fromTeam, author, body, at, context = null) => ({ id: (id += 1), fromTeam, author, body, context, at, clientId: `ejemplo-${id}` });
     const chat = (chatId, userId, messages, extra = {}) => ({
         id: chatId, userId, status: 'open', assignedTo: null, messages,
         studentReadId: messages.filter((message) => message.fromTeam).at(-1)?.id ?? 0, teamReadId: messages.at(-1).id, studentSeenAt: null, studentTypingAt: null, teamTypingAt: null, ...extra
     });
+    const titleOf = (row) => (row ? tr(row.title_es, row.title_en) : null);
     const owned = (userId) => data.courses.find((course) => data.enrollments.some((row) => row.user_id === userId && row.course_id === course.id));
-    const lesson = (userId) => { const course = owned(userId); return course ? { type: 'lesson', id: course.id, title: course.title_es, lesson: 1, lessonTitle: data.lessons.find((item) => item.course_id === course.id && item.position === 1)?.title_es ?? null } : null; };
-    const course = (userId) => { const found = owned(userId); return found ? { type: 'course', id: found.id, title: found.title_es, lesson: null } : null; };
-    const team = 'Colaborador de demostración';
+    const lesson = (userId) => { const course = owned(userId); return course ? { type: 'lesson', id: course.id, title: titleOf(course), lesson: 1, lessonTitle: titleOf(data.lessons.find((item) => item.course_id === course.id && item.position === 1)) } : null; };
+    const course = (userId) => { const found = owned(userId); return found ? { type: 'course', id: found.id, title: titleOf(found), lesson: null } : null; };
+    const team = tr('Colaborador de demostración', 'Collaborator Demo');
     const [luis, ana, sofia] = [
-        [say(false, 'Luis Vargas', '¿Tengo que ver las clases en orden?', ago(2, 40), course('demo-u2')), say(true, team, 'Hola, Luis. No hace falta: puedes abrir la que quieras. Te recomendamos empezar por la primera.', ago(2, 25)), say(false, 'Luis Vargas', 'Perfecto, muchas gracias.', ago(2, 20)), say(true, team, 'Con gusto. Si te surge otra duda, escribe por aquí.', ago(2, 18))],
-        [say(false, 'Ana Mora Jiménez', 'Hola, tengo una duda con la primera clase.', ago(0, 26), lesson('demo-u1')), say(false, 'Ana Mora Jiménez', '¿Puedo hacer la práctica en el patio de mi casa o tiene que ser en un parque?', ago(0, 25), lesson('demo-u1'))],
-        [say(false, 'Sofía Rojas', 'Hola, ¿dónde cambio la foto de mi perfil?', ago(5, 90)), say(true, team, 'Hola, Sofía. En tu campus, en la sección de tu cuenta, está el botón para cambiarla.', ago(5, 60)), say(false, 'Sofía Rojas', 'Listo, ya la cambié. ¡Gracias!', ago(5, 50))]
+        [say(false, 'Luis Vargas', tr('¿Tengo que ver las clases en orden?', 'Do I have to watch the lessons in order?'), ago(2, 40), course('demo-u2')), say(true, team, tr('Hola, Luis. No hace falta: puedes abrir la que quieras. Te recomendamos empezar por la primera.', 'Hi, Luis. You don’t have to: you can open any lesson you like. We recommend starting with the first one.'), ago(2, 25)), say(false, 'Luis Vargas', tr('Perfecto, muchas gracias.', 'Perfect, thank you very much.'), ago(2, 20)), say(true, team, tr('Con gusto. Si te surge otra duda, escribe por aquí.', 'You’re welcome. If you have any other questions, write to us here.'), ago(2, 18))],
+        [say(false, 'Ana Mora Jiménez', tr('Hola, tengo una duda con la primera clase.', 'Hi, I have a question about the first lesson.'), ago(0, 26), lesson('demo-u1')), say(false, 'Ana Mora Jiménez', tr('¿Puedo hacer la práctica en el patio de mi casa o tiene que ser en un parque?', 'Can I do the practice in my backyard, or does it have to be in a park?'), ago(0, 25), lesson('demo-u1'))],
+        [say(false, 'Sofía Rojas', tr('Hola, ¿dónde cambio la foto de mi perfil?', 'Hi, where do I change my profile photo?'), ago(5, 90)), say(true, team, tr('Hola, Sofía. En tu campus, en la sección de tu cuenta, está el botón para cambiarla.', 'Hi, Sofía. In your campus, in your account section, there’s a button to change it.'), ago(5, 60)), say(false, 'Sofía Rojas', tr('Listo, ya la cambié. ¡Gracias!', 'Done, I changed it. Thank you!'), ago(5, 50))]
     ];
     return [
         chat('demo-ch1', 'demo-u1', ana, { teamReadId: 0 }),
@@ -36,20 +39,22 @@ function exampleChats(data) {
     ].filter((item) => data.users.some((user) => user.id === item.userId));
 }
 
-const exampleTemplates = () => [
-    { id: 'demo-t1', title: 'Saludo', language: 'es', body: 'Hola, {nombre}. Gracias por escribirnos. Lo revisamos y te respondemos por aquí.' },
-    { id: 'demo-t2', title: 'Greeting', language: 'en', body: 'Hi, {nombre}. Thank you for writing to us. We will look into it and reply here.' }
+// Una en cada idioma, para responder según quién escribe. Primero, la del idioma del panel.
+const HOLA = 'Hola, {nombre}. Gracias por escribirnos. Lo revisamos y te respondemos por aquí.';
+const exampleTemplates = (tr) => [
+    { id: 'demo-t1', title: tr('Saludo', 'Greeting'), language: tr('es', 'en'), body: tr(HOLA, 'Hi, {name}. Thank you for writing to us. We will look into it and reply here.') },
+    { id: 'demo-t2', title: tr('Greeting', 'Greeting in Spanish'), language: tr('en', 'es'), body: tr('Hi, {nombre}. Thank you for writing to us. We will look into it and reply here.', HOLA) }
 ];
+lazyExamples({ chats: exampleChats, templates: exampleTemplates });
 
 // ---------- Rutas ----------
 
 // `tools`: las utilidades de server.js (permisos, validación, registro), para no repetirlas aquí.
-export function chatRoutes({ route, authorize, fail, notFound, conflict, checkUnchanged, commit, text, oneOf, paginate, page, matches, userName, feedbackPerson, lessonsOf, doneBy, ABILITIES }) {
+export function chatRoutes({ route, authorize, fail, notFound, conflict, checkUnchanged, commit, text, oneOf, paginate, page, matches, userName, feedbackPerson, titles, lessonsOf, doneBy, ABILITIES }) {
     const store = () => {
-        const data = load();
-        data.chats ??= exampleChats(data);
-        data.templates ??= exampleTemplates();
-        return data;
+        withExamples('chats');
+        withExamples('templates');
+        return load();
     };
     // La conversación del campus de demostración, con la misma forma que las de ejemplo. Solo cuando tiene mensajes.
     const live = () => { const chat = readDemoChat(); return chat.messages.length ? { ...chat, id: LIVE, userId: null } : null; };
@@ -64,21 +69,32 @@ export function chatRoutes({ route, authorize, fail, notFound, conflict, checkUn
 
     const last = (chat) => chat.messages.at(-1);
     const unread = (chat) => chat.messages.filter((message) => !message.fromTeam && message.id > chat.teamReadId).length;
-    const person = (data, chat) => (chat.userId ? userName(data, chat.userId) : { full_name: 'Estudiante de demostración', status: 'active', created_at: `${demoAccount.memberSince}T12:00:00.000Z` });
+    const person = (data, chat) => (chat.userId ? userName(data, chat.userId) : { full_name: tr('Estudiante de demostración', 'Student Demo'), status: 'active', created_at: `${demoAccount.memberSince}T12:00:00.000Z` });
     // Una cuenta desactivada o que pasó al equipo no vería la respuesta: su conversación no espera nada.
     const reachable = (chat) => { const who = person(load(), chat); return who.status === 'active' && (!chat.userId || who.role === 'student'); };
     const isWaiting = (chat) => chat.status === 'open' && Boolean(last(chat)) && !last(chat).fromTeam && reachable(chat);
     const row = (data, user, chat) => {
         const who = person(data, chat);
         return {
-            id: chat.id, name: who.full_name, status: chat.status, assignedTo: chat.assignedTo, lastBody: last(chat)?.body.slice(0, 140) ?? '', lastFromTeam: Boolean(last(chat)?.fromTeam), lastAt: last(chat)?.at ?? null,
+            id: chat.id, name: who.full_name, status: chat.status, assignedTo: chat.assignedTo && { ...chat.assignedTo, name: accountName(chat.assignedTo.name) }, lastBody: last(chat)?.body.slice(0, 140) ?? '', lastFromTeam: Boolean(last(chat)?.fromTeam), lastAt: last(chat)?.at ?? null,
             unread: unread(chat), waiting: isWaiting(chat), online: recent(chat.studentSeenAt, ONLINE_MS), active: who.status === 'active',
             // La del campus de demostración no tiene ficha entre las personas de ejemplo.
             ...(ABILITIES.users(user) && chat.userId ? { userId: chat.userId, email: who.email } : {})
         };
     };
-    // El tema se guarda ya resuelto. Los mensajes del equipo llevan su `clientId`, como en el servidor.
-    const shown = ({ clientId, ...message }) => ({ ...message, context: message.context ?? null, ...(message.fromTeam ? { clientId } : {}) });
+    // De qué habla el mensaje, en el idioma del panel. El nombre se guarda ya resuelto: cambia de idioma si es el que tiene hoy
+    // el curso o la clase; si no, queda como estaba.
+    const inPanel = (row, title) => ([row?.title_es, row?.title_en].includes(title) ? inLang(row) : title);
+    const theme = (context) => {
+        if (!context) return null;
+        const data = load();
+        if (context.type === 'feedback') return { ...context, title: data.feedback.find((item) => item.id === context.id)?.message.slice(0, 140) ?? context.title };
+        if (!['course', 'lesson'].includes(context.type)) return context;
+        const lesson = data.lessons.find((item) => item.course_id === context.id && item.position === context.lesson);
+        return { ...context, title: inPanel(data.courses.find((item) => item.id === context.id), context.title), ...(context.lessonTitle ? { lessonTitle: inPanel(lesson, context.lessonTitle) } : {}) };
+    };
+    // Los mensajes del equipo llevan su `clientId`, como en el servidor.
+    const shown = ({ clientId, ...message }) => ({ ...message, context: theme(message.context), ...(message.fromTeam ? { author: accountName(message.author), clientId } : {}) });
     const body = (value) => {
         const result = text(String(value ?? '').replace(/\r\n?/g, '\n'), 'body', { max: MAX });
         return result || fail(400, 'Escribe tu mensaje.', 'body');
@@ -115,11 +131,11 @@ export function chatRoutes({ route, authorize, fail, notFound, conflict, checkUn
 
     // Cursos de la persona. De la cuenta del campus de demostración no se sabe aquí cuántas clases terminó.
     function coursesOf(data, chat) {
-        if (chat.userId) return data.enrollments.filter((entry) => entry.user_id === chat.userId).map(({ course_id: id }) => ({ id, title: data.courses.find((course) => course.id === id)?.title_es ?? id, completed: doneBy(data, chat.userId, id), total: lessonsOf(data, id).length }));
+        if (chat.userId) return data.enrollments.filter((entry) => entry.user_id === chat.userId).map(({ course_id: id }) => ({ id, ...titles(data, id), completed: doneBy(data, chat.userId, id), total: lessonsOf(data, id).length }));
         let bought = [];
         try { bought = JSON.parse(localStorage.getItem('solara-demo-orders')) ?? []; } catch { /* sin compras guardadas */ }
         const ids = [...new Set([...demoAccount.purchases, ...bought].filter((order) => order.status === 'paid').map((order) => order.course))];
-        return ids.map((id) => data.courses.find((course) => course.id === id)).filter(Boolean).map((course) => ({ id: course.id, title: course.title_es, completed: null, total: lessonsOf(data, course.id).length }));
+        return ids.filter((id) => data.courses.some((course) => course.id === id)).map((id) => ({ id, ...titles(data, id), completed: null, total: lessonsOf(data, id).length }));
     }
 
     const STATES = { waiting: isWaiting, open: (chat) => chat.status === 'open', closed: (chat) => chat.status === 'closed', all: () => true };
@@ -225,10 +241,10 @@ export function chatRoutes({ route, authorize, fail, notFound, conflict, checkUn
 
     route('GET', '/api/admin/reply-templates', () => {
         authorize('chat');
-        return { templates: [...store().templates].sort((a, b) => a.title.localeCompare(b.title)) };
+        return { templates: [...store().templates].sort((a, b) => a.title.localeCompare(b.title, locale())) };
     });
     const template = (sent) => ({
-        title: text(sent.title, 'title', { required: true, min: 2, max: 80 }), language: oneOf(sent.language, ['es', 'en'], 'language', 'es'), body: text(sent.body, 'body', { required: true, min: 2, max: MAX })
+        title: text(sent.title, 'title', { required: true, min: 2, max: 80 }), language: oneOf(sent.language, ['es', 'en'], 'language', 'en'), body: text(sent.body, 'body', { required: true, min: 2, max: MAX })
     });
     route('POST', '/api/admin/reply-templates', (params, sent) => {
         authorize('chat');

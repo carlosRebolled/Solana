@@ -2,29 +2,38 @@
 // Funciones puras: reciben los pedidos de /api/admin/income y devuelven HTML o la descripción de las hojas.
 import { field, formFoot } from '../core/html.js';
 import { schoolToday } from '../../js/course-sale.js';
+import { dateText } from '../core/format.js';
+import { tr, named, locale } from '../core/language.js';
 
 const round = (value) => Math.round((Number(value) || 0) * 100) / 100;
-const STATUS = { paid: 'Pagado', refunded: 'Reembolsado' };
-const PROVIDER = { paypal: 'PayPal', demo: 'Prueba (sin cobro)', manual: 'Manual', free: 'Gratis (cupón)' };
+const STATUS = { paid: tr('Pagado', 'Paid'), refunded: tr('Reembolsado', 'Refunded') };
+const PROVIDER = { paypal: 'PayPal', demo: tr('Prueba (sin cobro)', 'Test (no charge)'), manual: 'Manual', free: tr('Gratis (cupón)', 'Free (coupon)') };
 
 // Meses y año completos, en días UTC como el informe.
 export function incomeRanges(now = new Date()) {
     const [year, month] = [now.getUTCFullYear(), now.getUTCMonth()];
     const day = (...parts) => new Date(Date.UTC(...parts)).toISOString().slice(0, 10);
-    return [['Este mes', day(year, month, 1), day(year, month + 1, 0)], ['Mes pasado', day(year, month - 1, 1), day(year, month, 0)], ['Este año', day(year, 0, 1), day(year, 11, 31)], ['Todo', '', '']];
+    return [[tr('Este mes', 'This month'), day(year, month, 1), day(year, month + 1, 0)], [tr('Mes pasado', 'Last month'), day(year, month - 1, 1), day(year, month, 0)], [tr('Este año', 'This year'), day(year, 0, 1), day(year, 11, 31)], [tr('Todo', 'All time'), '', '']];
 }
 
-export const incomeForm = () => `<form novalidate><h2>Descargar ingresos en Excel</h2>
-    <p class="adm-muted adm-small">El archivo trae tres hojas: resumen por mes, ingresos por curso y el detalle de cada pago (pagados y reembolsados). Deja las fechas vacías para descargar todo. Cada venta se cuenta el día en que se pagó y cada reembolso, el día en que se devolvió. Los días van en hora UTC: en Costa Rica empiezan a las 6 p. m. del día anterior.</p>
-    <div class="adm-actions" role="group" aria-label="Fechas" style="margin-bottom:12px">${incomeRanges().map(([text, from, to]) => `<button class="adm-btn ghost sm" type="button" data-range="${from} ${to}">${text}</button>`).join('')}</div>
-    <div class="adm-form">${field('from', 'Desde', '', { type: 'date', attrs: 'autofocus' })}${field('to', 'Hasta (incluye ese día)', '', { type: 'date' })}</div>
-    ${formFoot('Descargar Excel')}</form>`;
+export const incomeForm = () => `<form novalidate><h2>${tr('Descargar ingresos en Excel', 'Download income in Excel')}</h2>
+    <p class="adm-muted adm-small">${tr('El archivo trae tres hojas: resumen por mes, ingresos por curso y el detalle de cada pago (pagados y reembolsados). Deja las fechas vacías para descargar todo. Cada venta se cuenta el día en que se pagó y cada reembolso, el día en que se devolvió. Los días van en hora UTC: en Costa Rica empiezan a las 6 p. m. del día anterior.', 'The file has three sheets: a summary by month, income by course and the details of each payment (paid and refunded). Leave the dates empty to download everything. Each sale counts on the day it was paid, and each refund on the day it was returned. Days are in UTC time: in Costa Rica they start at 6 PM the day before.')}</p>
+    <div class="adm-actions" role="group" aria-label="${tr('Fechas', 'Dates')}" style="margin-bottom:12px">${incomeRanges().map(([text, from, to]) => `<button class="adm-btn ghost sm" type="button" data-range="${from} ${to}">${text}</button>`).join('')}</div>
+    <div class="adm-form">${field('from', tr('Desde', 'From'), '', { type: 'date', attrs: 'autofocus' })}${field('to', tr('Hasta (incluye ese día)', 'To (includes that day)'), '', { type: 'date' })}</div>
+    ${formFoot(tr('Descargar Excel', 'Download Excel'))}</form>`;
 
 // Sin fechas lleva el día de hoy en Costa Rica, como los CSV. Con «desde», el final es el último día que cuenta el
 // informe, que va por días UTC.
-export const incomeFileName = ({ from, to }, now = new Date()) => `solara-ingresos-${from || to ? `${from || 'inicio'}_a_${to || now.toISOString().slice(0, 10)}` : schoolToday(now)}.xlsx`;
+export const incomeFileName = ({ from, to }, now = new Date()) => `${tr('solara-ingresos', 'solara-income')}-${from || to ? `${from || tr('inicio', 'start')}_${tr('a', 'to')}_${to || now.toISOString().slice(0, 10)}` : schoolToday(now)}.xlsx`;
 
-const rangeText = ({ from, to }) => (from || to ? `del ${from || 'inicio'} al ${to || 'hoy'}` : 'todos los pagos');
+// Primeras palabras de la nota de cada hoja: qué fechas trae y cuándo se armó.
+function reportTitle({ from, to }, generatedAt) {
+    const range = from || to
+        ? tr(`del ${from || 'inicio'} al ${to || 'hoy'}`, from ? `from ${dateText(from)} to ${to ? dateText(to) : 'today'}` : `up to ${dateText(to)}`)
+        : tr('todos los pagos', 'all payments');
+    const moment = tr(generatedAt.slice(0, 16).replace('T', ' '), new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(generatedAt)));
+    return tr(`Solara Field School · Ingresos ${range} · generado ${moment} UTC`, `Solara Field School · Income, ${range} · generated ${moment} UTC`);
+}
 
 // Lo que cuenta de un pedido en las fechas pedidas (días UTC, como en el servidor): la venta, si se pagó en
 // ellas, y el reembolso, si se devolvió en ellas. Si PayPal devolvió solo una parte, el pedido sigue pagado y esa
@@ -53,8 +62,8 @@ export function incomeSheets({ orders = [], from = null, to = null }, { includeT
     const range = { from, to };
     const counts = (order) => includeTests || order.provider !== 'demo';
     const real = orders.filter(counts);
-    const title = `Solara Field School · Ingresos ${rangeText({ from, to })} · generado ${generatedAt.slice(0, 16).replace('T', ' ')} UTC`;
-    const testNote = !includeTests && real.length !== orders.length ? ' · Los pagos de prueba están en «Pagos» pero no se suman.' : '';
+    const title = reportTitle(range, generatedAt);
+    const testNote = !includeTests && real.length !== orders.length ? tr(' · Los pagos de prueba están en «Pagos» pero no se suman.', ' · Test payments are listed in “Payments” but are not added up.') : '';
 
     // Resumen por mes y moneda. El reembolso se cuenta en el mes en que se devolvió el dinero.
     const months = new Map();
@@ -92,44 +101,44 @@ export function incomeSheets({ orders = [], from = null, to = null }, { includeT
         const back = shares(order.items, refunded);
         order.items.forEach((item, index) => {
             const key = `${item.course_id} ${order.currency}`;
-            if (!courses.has(key)) courses.set(key, { title: item.title || item.course_id, id: item.course_id, currency: order.currency, sold: 0, refunded: 0, gross: 0, refunds: 0 });
+            if (!courses.has(key)) courses.set(key, { title: named(item) || item.course_id, id: item.course_id, currency: order.currency, sold: 0, refunded: 0, gross: 0, refunds: 0 });
             const row = courses.get(key);
             if (sold) { row.sold += 1; row.gross = round(row.gross + parts[index]); }
             if (returned) row.refunded += 1;
             row.refunds = round(row.refunds + back[index]);
         });
     }
-    const courseRows = [...courses.values()].sort((a, b) => b.gross - b.refunds - (a.gross - a.refunds) || a.title.localeCompare(b.title));
+    const courseRows = [...courses.values()].sort((a, b) => b.gross - b.refunds - (a.gross - a.refunds) || a.title.localeCompare(b.title, locale()));
 
     return [
         {
-            name: 'Resumen por mes',
-            note: `${title} · Meses en hora UTC (en Costa Rica empiezan a las 6 p. m. del día anterior) · Los descuentos incluyen lo pagado con créditos · Los reembolsos parciales se restan en el mes del pago · Los cobros que PayPal revirtió no están descontados: mira las notas de esos pedidos.${testNote}`,
-            columns: [{ title: 'Mes (UTC)', width: 11 }, { title: 'Moneda', width: 9 }, { title: 'Pagos', type: 'int', width: 9 }, { title: 'Ventas cobradas', type: 'money', width: 16 }, { title: 'Descuentos dados', type: 'money', width: 17 }, { title: 'Reembolsos', type: 'money', width: 13 }, { title: 'Ingreso neto', type: 'money', width: 14 }],
+            name: tr('Resumen por mes', 'Summary by month'),
+            note: `${title} · ${tr('Meses en hora UTC (en Costa Rica empiezan a las 6 p. m. del día anterior) · Los descuentos incluyen lo pagado con créditos · Los reembolsos parciales se restan en el mes del pago · Los cobros que PayPal revirtió no están descontados: mira las notas de esos pedidos.', 'Months are in UTC time (in Costa Rica they start at 6 PM the day before) · Discounts include what was paid with credits · Partial refunds are subtracted in the month of the payment · Charges that PayPal reversed are not subtracted: check the notes on those orders.')}${testNote}`,
+            columns: [{ title: tr('Mes (UTC)', 'Month (UTC)'), width: tr(11, 13) }, { title: tr('Moneda', 'Currency'), width: tr(9, 10) }, { title: tr('Pagos', 'Payments'), type: 'int', width: tr(9, 10) }, { title: tr('Ventas cobradas', 'Sales collected'), type: 'money', width: 16 }, { title: tr('Descuentos dados', 'Discounts given'), type: 'money', width: 17 }, { title: tr('Reembolsos', 'Refunds'), type: 'money', width: 13 }, { title: tr('Ingreso neto', 'Net sales'), type: 'money', width: 14 }],
             rows: [...monthRows.map((row) => [row.month, row.currency, row.payments, row.gross, row.discount, row.refunds, round(row.gross - row.refunds)]), ...summaryTotals]
         },
         {
-            name: 'Por curso',
-            note: `${title} · El descuento de cada pedido se reparte entre sus cursos según el precio.`,
-            columns: [{ title: 'Curso', width: 34 }, { title: 'Código', width: 16 }, { title: 'Moneda', width: 9 }, { title: 'Vendidos', type: 'int', width: 10 }, { title: 'Reembolsados', type: 'int', width: 13 }, { title: 'Ventas cobradas', type: 'money', width: 16 }, { title: 'Reembolsos', type: 'money', width: 13 }, { title: 'Ingreso neto', type: 'money', width: 14 }],
+            name: tr('Por curso', 'By course'),
+            note: `${title} · ${tr('El descuento de cada pedido se reparte entre sus cursos según el precio.', 'The discount on each order is split among its courses according to their price.')}`,
+            columns: [{ title: tr('Curso', 'Course'), width: 34 }, { title: tr('Código', 'Code'), width: 16 }, { title: tr('Moneda', 'Currency'), width: tr(9, 10) }, { title: tr('Vendidos', 'Units sold'), type: 'int', width: tr(10, 11) }, { title: tr('Reembolsados', 'Units refunded'), type: 'int', width: tr(13, 15) }, { title: tr('Ventas cobradas', 'Sales collected'), type: 'money', width: 16 }, { title: tr('Reembolsos', 'Refunds'), type: 'money', width: 13 }, { title: tr('Ingreso neto', 'Net sales'), type: 'money', width: 14 }],
             rows: courseRows.map((row) => [row.title, row.id, row.currency, row.sold, row.refunded, row.gross, row.refunds, round(row.gross - row.refunds)])
         },
         {
-            name: 'Pagos',
+            name: tr('Pagos', 'Payments'),
             note: title,
-            columns: [{ title: 'Fecha de pago (UTC)', type: 'date', width: 18 }, { title: 'Pedido', width: 22 }, { title: 'Estado', width: 13 }, { title: 'Persona', width: 24 }, { title: 'Correo', width: 30 }, { title: 'País', width: 6 }, { title: 'Cursos', width: 40 },
-                { title: 'Subtotal', type: 'money', width: 11 }, { title: 'Descuento', type: 'money', width: 11 }, { title: 'Cupón', width: 14 }, { title: 'Total cobrado', type: 'money', width: 14 }, { title: 'Reembolsado', type: 'money', width: 13 }, { title: 'Ingreso neto', type: 'money', width: 13 },
-                { title: 'Moneda', width: 8 }, { title: 'Medio', width: 18 }, { title: 'Fecha de reembolso (UTC)', type: 'date', width: 22 },
-                { title: 'Del descuento, con créditos', type: 'money', width: 25 }, { title: 'Se suma en los totales', width: 40 }],
+            columns: [{ title: tr('Fecha de pago (UTC)', 'Payment date (UTC)'), type: 'date', width: 18 }, { title: tr('Pedido', 'Order'), width: 22 }, { title: tr('Estado', 'Status'), width: 13 }, { title: tr('Persona', 'Person'), width: 24 }, { title: tr('Correo', 'Email address'), width: 30 }, { title: tr('País', 'Country'), width: tr(6, 9) }, { title: tr('Cursos', 'Courses'), width: 40 },
+                { title: 'Subtotal', type: 'money', width: 11 }, { title: tr('Descuento', 'Discount'), type: 'money', width: 11 }, { title: tr('Cupón', 'Coupon'), width: 14 }, { title: tr('Total cobrado', 'Total charged'), type: 'money', width: 14 }, { title: tr('Reembolsado', 'Refunded'), type: 'money', width: 13 }, { title: tr('Ingreso neto', 'Net sales'), type: 'money', width: 13 },
+                { title: tr('Moneda', 'Currency'), width: tr(8, 10) }, { title: tr('Medio', 'Payment method'), width: 18 }, { title: tr('Fecha de reembolso (UTC)', 'Refund date (UTC)'), type: 'date', width: 22 },
+                { title: tr('Del descuento, con créditos', 'Discount paid with credits'), type: 'money', width: tr(25, 27) }, { title: tr('Se suma en los totales', 'Counted in the totals'), width: 40 }],
             rows: orders.map((order) => {
                 const { sold, returned, charged, refunded, net } = amounts(order, range);
-                const included = sold ? (order.status === 'refunded' && !returned ? 'Solo la venta (se reembolsó fuera de estas fechas)' : 'Sí') : 'Solo el reembolso (se pagó fuera de estas fechas)';
-                return [order.paid_at, order.id, STATUS[order.status] ?? order.status, order.full_name, order.email, order.buyer_country, order.items.map((item) => item.title || item.course_id).join(' · '),
-                    round(order.subtotal), round(order.discount), order.coupon_code, sold ? charged : null, refunded, net, order.currency, PROVIDER[order.provider] ?? order.provider, order.refunded_at, round(order.credits_value), counts(order) ? included : 'No (prueba)'];
+                const included = sold ? (order.status === 'refunded' && !returned ? tr('Solo la venta (se reembolsó fuera de estas fechas)', 'Only the sale (refunded outside these dates)') : tr('Sí', 'Yes')) : tr('Solo el reembolso (se pagó fuera de estas fechas)', 'Only the refund (paid outside these dates)');
+                return [order.paid_at, order.id, STATUS[order.status] ?? order.status, order.full_name, order.email, order.buyer_country, order.items.map((item) => named(item) || item.course_id).join(' · '),
+                    round(order.subtotal), round(order.discount), order.coupon_code, sold ? charged : null, refunded, net, order.currency, PROVIDER[order.provider] ?? order.provider, order.refunded_at, round(order.credits_value), counts(order) ? included : tr('No (prueba)', 'No (test)')];
             })
         }
     ];
 }
 
 // Mensaje para el aviso después de descargar.
-export const incomeToast = (orders) => (orders.length ? `Excel descargado con ${orders.length} ${orders.length === 1 ? 'pago' : 'pagos'}.` : 'Excel descargado. No hay pagos en esas fechas.');
+export const incomeToast = (orders) => (orders.length ? tr(`Excel descargado con ${orders.length} ${orders.length === 1 ? 'pago' : 'pagos'}.`, `Excel file downloaded with ${orders.length} ${orders.length === 1 ? 'payment' : 'payments'}.`) : tr('Excel descargado. No hay pagos en esas fechas.', 'Excel file downloaded. There are no payments for those dates.'));

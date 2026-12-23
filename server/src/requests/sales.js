@@ -35,14 +35,16 @@ export function couponCheckRequest(body) {
     return code;
 }
 
+// Sin el texto en español se usa el de inglés. Sin el de inglés queda vacío: el pago ya muestra el español (site/js/pago.js).
 export function couponRequest(body) {
     const kind = oneOf(body.kind, COUPON_KINDS, { field: 'kind' });
     const value = kind === 'percent' ? integer(body.value, { field: 'value', min: 1, max: 100 }) : priceToCents(body.value, { field: 'value' });
     if (!value) throw badRequest('El descuento debe ser mayor que cero.', { field: 'value' });
+    const label_en = text(body.label_en, { field: 'label_en', max: 120 });
     return {
         kind, value,
-        label_es: text(body.label_es, { field: 'label_es', max: 120 }),
-        label_en: text(body.label_en, { field: 'label_en', max: 120 }),
+        label_es: text(body.label_es, { field: 'label_es', max: 120 }) || label_en,
+        label_en,
         active: onOff(body.active, { field: 'active' }),
         max_uses: integer(body.max_uses, { field: 'max_uses', min: 1, max: 1000000, nullable: true }),
         expires_at: isoDate(body.expires_at, { field: 'expires_at' })

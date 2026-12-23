@@ -19,6 +19,9 @@ const SEARCHED = ['o.id', 'u.email', 'u.full_name', 'o.buyer_name', 'o.buyer_ema
 const DATES = { created: 'o.created_at', paid: 'o.paid_at', refunded: 'o.refunded_at' };
 const SORTS = { recent: 'o.created_at DESC', oldest: 'o.created_at', total: 'o.total_cents DESC, o.created_at DESC' };
 
+// El pedido guarda el título en español con el que se vendió; en inglés se muestra el que tiene hoy el curso (i: el renglón; c: su curso).
+const TITLE_EN = "coalesce(nullif(c.title_en, ''), i.title)";
+
 export const Order = {
     find: (db, id) => db.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first(),
     findByCapture: (db, captureId) => db.prepare('SELECT * FROM orders WHERE provider_capture_id = ?').bind(captureId).first(),
@@ -31,9 +34,9 @@ export const Order = {
 
     // Con las clases de cada curso y cuántas completó quien compró (para decidir un reembolso).
     async itemsWithProgress(db, id) {
-        const { results } = await db.prepare(`SELECT i.*, (SELECT COUNT(*) FROM lessons l WHERE l.course_id = i.course_id) AS lessons,
+        const { results } = await db.prepare(`SELECT i.*, ${TITLE_EN} AS title_en, (SELECT COUNT(*) FROM lessons l WHERE l.course_id = i.course_id) AS lessons,
                 (SELECT COUNT(*) FROM lesson_progress p JOIN lessons l ON l.course_id = p.course_id AND l.position = p.position WHERE p.user_id = o.user_id AND p.course_id = i.course_id) AS done
-            FROM order_items i JOIN orders o ON o.id = i.order_id WHERE i.order_id = ?`).bind(id).all();
+            FROM order_items i JOIN orders o ON o.id = i.order_id LEFT JOIN courses c ON c.id = i.course_id WHERE i.order_id = ?`).bind(id).all();
         return results;
     },
 
@@ -72,7 +75,8 @@ export const Order = {
     async search(db, { sort = 'recent', limit, offset, ...data }) {
         const { where: filter, binds } = Order.filter(data);
         const [rows, sums] = await db.batch([
-            db.prepare(`SELECT o.*, u.full_name, u.email, (SELECT group_concat(title, ' · ') FROM order_items i WHERE i.order_id = o.id) AS items
+            db.prepare(`SELECT o.*, u.full_name, u.email, (SELECT group_concat(title, ' · ') FROM order_items i WHERE i.order_id = o.id) AS items,
+                    (SELECT group_concat(${TITLE_EN}, ' · ') FROM order_items i LEFT JOIN courses c ON c.id = i.course_id WHERE i.order_id = o.id) AS items_en
                 FROM orders o JOIN users u ON u.id = o.user_id ${filter} ORDER BY ${SORTS[sort]}, o.id LIMIT ${limit} OFFSET ${offset}`).bind(...binds),
             db.prepare(`SELECT o.currency, COUNT(*) AS orders, SUM(CASE WHEN o.status = 'paid' AND o.provider <> 'demo' THEN o.total_cents - o.refunded_cents ELSE 0 END) AS paid_cents
                 FROM orders o JOIN users u ON u.id = o.user_id ${filter} GROUP BY o.currency`).bind(...binds)
@@ -158,8 +162,8 @@ export const Order = {
     async incomeLines(db, { fromIso, beforeIso }) {
         const { results } = await db.prepare(`SELECT o.id, o.status, o.provider, o.currency, o.created_at, o.paid_at, o.refunded_at, o.coupon_code,
                 o.subtotal_cents, o.discount_cents, o.credits_value_cents, o.total_cents, o.refunded_cents, o.buyer_name, o.buyer_country, u.full_name, u.email,
-                i.course_id, i.title, i.price_cents
-            FROM orders o JOIN users u ON u.id = o.user_id LEFT JOIN order_items i ON i.order_id = o.id
+                i.course_id, i.title, ${TITLE_EN} AS title_en, i.price_cents
+            FROM orders o JOIN users u ON u.id = o.user_id LEFT JOIN order_items i ON i.order_id = o.id LEFT JOIN courses c ON c.id = i.course_id
             WHERE o.status IN ('paid', 'refunded') AND o.paid_at IS NOT NULL
                 AND (((?1 IS NULL OR o.paid_at >= ?1) AND (?2 IS NULL OR o.paid_at < ?2))
                     OR ((?1 IS NULL OR o.refunded_at >= ?1) AND (?2 IS NULL OR o.refunded_at < ?2)))
@@ -174,7 +178,7 @@ export const Order = {
                     subtotal: row.subtotal_cents / 100, discount: row.discount_cents / 100, credits_value: row.credits_value_cents / 100, total: row.total_cents / 100, refunded: row.refunded_cents / 100, items: []
                 });
             }
-            if (row.course_id) orders.get(row.id).items.push({ course_id: row.course_id, title: row.title, price: row.price_cents / 100 });
+            if (row.course_id) orders.get(row.id).items.push({ course_id: row.course_id, title: row.title, title_en: row.title_en, price: row.price_cents / 100 });
         }
         return [...orders.values()];
     },

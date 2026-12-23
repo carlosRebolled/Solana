@@ -1,21 +1,34 @@
 // Datos del panel en la versión de demostración (GitHub Pages, sin servidor). Se arman a partir del
 // catálogo de site/js/data.js más algunas personas, pedidos y mensajes de ejemplo, y se guardan SOLO en
 // este navegador (localStorage). Nunca se envían a ningún lado ni tocan datos reales.
+//
+// Los textos de ejemplo están en los dos idiomas del panel. Al cambiar de idioma cambian los que siguen tal como venían; lo
+// que la persona escribió o cambió se conserva (ver `translate`).
 import * as site from '../../../js/data.js';
 import { staticPosts } from '../../../js/posts.js';
 import { saleOf } from '../../../js/course-sale.js';
+import { lang } from '../../core/language.js';
+import { SITE_FOLDERS } from '../../core/site-media.js';
 
 const DATA_KEY = 'solara-demo-admin-data';
 const SESSION_KEY = 'solara-demo-admin-session';
 // Subir la versión vuelve a crear los datos de ejemplo guardados en el navegador.
-const VERSION = 15;
+const VERSION = 16;
+
+// Elige entre los dos textos de cada ejemplo. Los ejemplos se arman con esto y no con `tr` de core/language.js porque, al
+// cambiar de idioma, hacen falta los dos juegos a la vez.
+const speak = (language) => (es, en) => (language === 'en' ? en : es);
 
 // Cuentas de demostración del panel. No tienen contraseña: se entra con los botones de la página
 // de acceso, y solo existen en la versión de demostración.
 export const DEMO_ACCOUNTS = {
-    admin: { id: 'demo-admin', email: 'admin@demo.solara', full_name: 'Administración de demostración', role: 'admin' },
-    editor: { id: 'demo-editor', email: 'colaborador@demo.solara', full_name: 'Colaboración de demostración', role: 'editor' }
+    admin: { id: 'demo-admin', email: 'admin@demo.solara', role: 'admin' },
+    editor: { id: 'demo-editor', email: 'colaborador@demo.solara', role: 'editor' }
 };
+const accountNames = (tr) => ({ admin: tr('Administración de demostración', 'Administrator Demo'), editor: tr('Colaboración de demostración', 'Collaborator Demo') });
+// Lo que queda anotado como dirección de donde se hizo cada cambio.
+const demoPlace = (tr) => tr('demostración', 'demo');
+export const demoIp = () => demoPlace(speak(lang()));
 
 const now = () => new Date().toISOString();
 const daysAgo = (days) => new Date(Date.now() - days * 864e5).toISOString();
@@ -29,7 +42,8 @@ function student(id, email, first, last, country, { phone = null, profession = n
     };
 }
 
-function seed() {
+function seed(tr) {
+    const names = accountNames(tr);
     const courses = site.courses.map((course, index) => {
         const english = site.englishCourses[course.id] ?? [course.title, course.description];
         return {
@@ -52,12 +66,13 @@ function seed() {
         };
     }));
     const published = courses.filter((course) => course.status === 'published').map((course) => course.id);
+    const first = courses.find((course) => course.id === published[0]);
     const users = [
-        { ...DEMO_ACCOUNTS.admin, status: 'active', country: 'CR', created_at: daysAgo(90), last_login_at: now() },
-        { ...DEMO_ACCOUNTS.editor, status: 'active', country: 'CR', created_at: daysAgo(60), last_login_at: daysAgo(2) },
+        { ...DEMO_ACCOUNTS.admin, full_name: names.admin, status: 'active', country: 'CR', created_at: daysAgo(90), last_login_at: now() },
+        { ...DEMO_ACCOUNTS.editor, full_name: names.editor, status: 'active', country: 'CR', created_at: daysAgo(60), last_login_at: daysAgo(2) },
         // Datos de ejemplo (correos .test y teléfonos inventados), con lo que se pide al registrarse.
-        student('demo-u1', 'ana.mora@ejemplo.test', 'Ana', 'Mora Jiménez', 'CR', { phone: '+506 8000 0001', profession: 'Bióloga', education: 'universitario', marketing: true, days: 21, login: 1 }),
-        student('demo-u2', 'luis.vargas@ejemplo.test', 'Luis', 'Vargas', 'MX', { profession: 'Guía de turismo', education: 'tecnico', days: 14, login: 3 }),
+        student('demo-u1', 'ana.mora@ejemplo.test', 'Ana', 'Mora Jiménez', 'CR', { phone: '+506 8000 0001', profession: tr('Bióloga', 'Biologist'), education: 'universitario', marketing: true, days: 21, login: 1 }),
+        student('demo-u2', 'luis.vargas@ejemplo.test', 'Luis', 'Vargas', 'MX', { profession: tr('Guía de turismo', 'Tour guide'), education: 'tecnico', days: 14, login: 3 }),
         student('demo-u3', 'sofia.rojas@ejemplo.test', 'Sofía', 'Rojas', 'CO', { phone: '+57 300 000 0003', education: 'secundaria', marketing: true, days: 6, login: 6 }),
         { ...student('demo-u4', 'diego.solis@ejemplo.test', 'Diego', 'Solís', 'CR', { days: 40, login: 30 }), status: 'disabled' }
     ];
@@ -82,23 +97,24 @@ function seed() {
     ];
     const enrollments = orders.filter((item) => item.status === 'paid').flatMap((item) => item.items.map((line) => ({ user_id: item.user_id, course_id: line.course_id, source: 'purchase', order_id: item.id, granted_by: null, granted_at: item.paid_at })));
     enrollments.push({ user_id: 'demo-u3', course_id: published[2] ?? published[0], source: 'scholarship', order_id: null, granted_by: 'demo-admin', granted_at: daysAgo(4) });
+    const draftTitle = tr('Qué anotar en una libreta de campo', 'What to write down in a field notebook');
     return {
-        version: VERSION,
+        version: VERSION, language: tr('es', 'en'),
         courses, lessons, users, orders, enrollments,
         // Clases completadas de ejemplo: una persona ya vio la primera clase de su curso.
         progress: [{ user_id: 'demo-u2', lesson_id: `${priced[0]?.id}-1`, completed_at: daysAgo(3) }],
         // Convenio de ejemplo: la beca de «demo-u3» salió de aquí.
-        agreements: [{ id: 'demo-a1', institution: 'Colegio Humanístico (ejemplo)', contact: null, code: 'BECA-DEMO24', courses: [], seats: 10, active: 1, expires_at: null, notes: 'Convenio de ejemplo de la demostración.', created_by: 'demo-admin', created_at: daysAgo(10) }],
+        agreements: [{ id: 'demo-a1', institution: tr('Colegio Humanístico (ejemplo)', 'Humanities High School (example)'), contact: null, code: 'BECA-DEMO24', courses: [], seats: 10, active: 1, expires_at: null, notes: tr('Convenio de ejemplo de la demostración.', 'Sample agreement for the demo.'), created_by: 'demo-admin', created_at: daysAgo(10) }],
         agreement_redemptions: [{ agreement_id: 'demo-a1', user_id: 'demo-u3', course_id: published[2] ?? published[0], redeemed_at: daysAgo(4) }],
         schools: site.schools.map((school, position) => ({ id: school.id, topic: school.topic, title_es: school.title[0], title_en: school.title[1], description_es: school.description[0], description_en: school.description[1], image: school.image, color: school.color, shape: school.shape, position })),
         paths: site.paths.map((path, position) => ({ id: path.id, school_id: path.school ?? null, title_es: path.title[0], title_en: path.title[1], description_es: path.description[0], description_en: path.description[1], requires: [...(path.requires ?? [])], course_ids: [...path.courses], position })),
         coupons: site.discountCodes.map((coupon) => ({ code: coupon.code, kind: coupon.percent ? 'percent' : 'amount', value: coupon.percent ?? coupon.amount, label_es: coupon.label[0], label_en: coupon.label[1], active: 1, max_uses: null, used: coupon.code === 'BIENVENIDA10' ? 1 : 0, expires_at: null, created_at: daysAgo(30) })),
         feedback: [
-            { id: 'demo-f1', kind: 'pregunta', topic: 'Pagos', reference: null, message: '¿Puedo pagar un curso para todo mi equipo de guías?', name: 'Laura Pérez', email: 'laura@ejemplo.test', page: '/pago.html', status: 'new', admin_note: null, user_id: null, created_at: daysAgo(1) },
-            { id: 'demo-f2', kind: 'comentario', topic: 'Clases', reference: published[0], message: 'Me gustó mucho la primera clase. ¿Cuándo salen las demás?', name: 'Ana Mora', email: 'ana.mora@ejemplo.test', page: '/clase.html', status: 'read', admin_note: 'Responder cuando haya fecha de la ola B.', user_id: 'demo-u1', created_at: daysAgo(3) },
-            { id: 'demo-f3', kind: 'ayuda', topic: 'Acceso', reference: null, message: 'No me llega el correo para cambiar la contraseña.', name: 'Luis Vargas', email: 'luis.vargas@ejemplo.test', page: '/login.html', status: 'resolved', admin_note: 'Se le generó un enlace desde Personas.', user_id: 'demo-u2', created_at: daysAgo(9) },
-            { id: 'demo-f4', kind: 'pregunta', topic: 'Certificado', reference: null, message: '¿El certificado dice cuántas horas tiene el curso? Me lo piden en el trabajo.', name: 'Sofía Rojas', email: 'sofia.rojas@ejemplo.test', page: '/campus.html', status: 'new', admin_note: null, user_id: 'demo-u3', created_at: daysAgo(2) }
-        ],
+            { id: 'demo-f1', kind: 'pregunta', topic: tr('Pagos', 'Payments'), reference: null, message: tr('¿Puedo pagar un curso para todo mi equipo de guías?', 'Can I pay for a course for my whole team of guides?'), name: 'Laura Pérez', email: 'laura@ejemplo.test', page: '/pago.html', status: 'new', admin_note: null, user_id: null, created_at: daysAgo(1) },
+            { id: 'demo-f2', kind: 'comentario', topic: tr('Clases', 'Lessons'), reference: published[0], message: tr('Me gustó mucho la primera clase. ¿Cuándo salen las demás?', 'I really liked the first lesson. When will the others come out?'), name: 'Ana Mora', email: 'ana.mora@ejemplo.test', page: '/clase.html', status: 'read', admin_note: tr('Responder cuando haya fecha de la ola B.', 'Reply once there is a date for wave B.'), user_id: 'demo-u1', created_at: daysAgo(3) },
+            { id: 'demo-f3', kind: 'ayuda', topic: tr('Acceso', 'Access'), reference: null, message: tr('No me llega el correo para cambiar la contraseña.', 'I’m not getting the email to change my password.'), name: 'Luis Vargas', email: 'luis.vargas@ejemplo.test', page: '/login.html', status: 'resolved', admin_note: tr('Se le generó un enlace desde Personas.', 'A link was created for him from People.'), user_id: 'demo-u2', created_at: daysAgo(9) },
+            { id: 'demo-f4', kind: 'pregunta', topic: tr('Certificado', 'Certificate'), reference: null, message: tr('¿El certificado dice cuántas horas tiene el curso? Me lo piden en el trabajo.', 'Does the certificate say how many hours the course takes? I need it for work.'), name: 'Sofía Rojas', email: 'sofia.rojas@ejemplo.test', page: '/campus.html', status: 'new', admin_note: null, user_id: 'demo-u3', created_at: daysAgo(2) }
+        ].map((item) => ({ ...item, language: tr('es', 'en') })),
         posts: [...staticPosts.map((post, index) => ({
             id: post.id, status: 'published', topic: post.topic, image: post.image, course_id: post.course ?? null,
             title_es: post.es[0], title_en: post.en[0], excerpt_es: post.es[1], excerpt_en: post.en[1],
@@ -106,22 +122,22 @@ function seed() {
             image_alt_es: post.alt?.[0] ?? '', image_alt_en: post.alt?.[1] ?? '', sources: '', seo_title_es: '', seo_title_en: '', seo_description_es: '', seo_description_en: '',
             author_id: index % 2 ? 'demo-editor' : 'demo-admin', published_at: `${post.date}T14:00:00.000Z`, created_at: `${post.date}T14:00:00.000Z`, updated_at: `${post.date}T14:00:00.000Z`
         })), {
-            // Un borrador a medias, para que se vea en «Tus artículos» del inicio.
-            id: 'libreta-de-campo', status: 'draft', topic: 'campo', image: 'field', course_id: null, title_es: 'Qué anotar en una libreta de campo', title_en: 'Qué anotar en una libreta de campo', excerpt_es: '', excerpt_en: '',
-            body_es: 'Una libreta sirve si otra persona la puede leer después. Anota la fecha, el lugar y la hora antes que nada.', body_en: '',
+            // Un borrador a medias, para que se vea en «Tus artículos» del inicio: escrito en el idioma del panel y sin traducir.
+            id: 'libreta-de-campo', status: 'draft', topic: 'campo', image: 'field', course_id: null, title_es: draftTitle, title_en: draftTitle, excerpt_es: '', excerpt_en: '',
+            body_es: tr('Una libreta sirve si otra persona la puede leer después. Anota la fecha, el lugar y la hora antes que nada.', ''), body_en: tr('', 'A field notebook is useful if someone else can read it later. Write down the date, the place and the time before anything else.'),
             image_alt_es: '', image_alt_en: '', sources: '', seo_title_es: '', seo_title_en: '', seo_description_es: '', seo_description_en: '',
             author_id: 'demo-editor', published_at: null, created_at: daysAgo(4), updated_at: daysAgo(1)
         }],
-        // Interesados de ejemplo («Avísame»).
+        // Interesados de ejemplo («Avísame»): uno escribe en el idioma del panel y los otros dos, uno en cada idioma.
         leads: [
             { id: 1, course_id: 'sendero', name: 'Valeria Solís', email: 'valeria.solis@ejemplo.test', phone: '+506 8800-1234', language: 'es', user_id: null, consent_at: daysAgo(2), created_at: daysAgo(2), updated_at: daysAgo(2), previous_contact: null, marketing_opt_in: true, notified_at: null },
-            { id: 2, course_id: 'biodiversidad', name: 'Luis Vargas', email: 'luis.vargas@ejemplo.test', phone: '', language: 'es', user_id: 'demo-u2', consent_at: daysAgo(6), created_at: daysAgo(6), updated_at: daysAgo(6), previous_contact: null, marketing_opt_in: false, notified_at: null },
+            { id: 2, course_id: 'biodiversidad', name: 'Luis Vargas', email: 'luis.vargas@ejemplo.test', phone: '', language: tr('es', 'en'), user_id: 'demo-u2', consent_at: daysAgo(6), created_at: daysAgo(6), updated_at: daysAgo(6), previous_contact: null, marketing_opt_in: false, notified_at: null },
             { id: 3, course_id: 'sendero', name: 'Emma Clarke', email: 'emma.clarke@example.test', phone: '+1 555 010 2000', language: 'en', user_id: null, consent_at: daysAgo(9), created_at: daysAgo(11), updated_at: daysAgo(9), previous_contact: 'Emma Clark · +1 555 010 1999', marketing_opt_in: false, notified_at: null }
         ],
-        media: demoMedia(courses, lessons),
+        media: demoMedia(tr, courses, lessons),
         settings: { salesPage: structuredClone(site.salesPage), contactInfo: structuredClone(site.contactInfo), access: structuredClone(site.access), texts: {}, discountContactEmail: site.discountContactEmail, rewards: structuredClone(site.rewardRules) },
         // Movimientos de créditos de ejemplo (credit_ledger): los que usó y ganó Ana con su pedido.
-        credits: demoCredits(orders[0]),
+        credits: demoCredits(tr, orders[0]),
         mails: [],
         // Notificación de ejemplo a quienes tienen el primer curso publicado: una persona ya la leyó.
         notifications: [{
@@ -131,20 +147,20 @@ function seed() {
         }],
         // Lo último que hizo el equipo, del más nuevo al más viejo.
         audit: [
-            ['editor', 1, 'post.create', 'libreta-de-campo', { title: 'Qué anotar en una libreta de campo' }], ['admin', 2, 'course.update', published[0], { title: courses.find((course) => course.id === published[0]).title_es }],
-            ['editor', 3, 'notification.send', 'demo-n1', { audience: 'course', title: 'Material nuevo en la primera clase' }], ['editor', 5, 'media.image', 'images/field.jpg', null]
-        ].map(([role, days, action, target, detail], index) => ({ id: `demo-log${index}`, at: daysAgo(days), user_id: DEMO_ACCOUNTS[role].id, full_name: DEMO_ACCOUNTS[role].full_name, action, target, detail: detail && JSON.stringify(detail), ip: 'demostración' })),
+            ['editor', 1, 'post.create', 'libreta-de-campo', { title: draftTitle }], ['admin', 2, 'course.update', published[0], { title: tr(first.title_es, first.title_en) }],
+            ['editor', 3, 'notification.send', 'demo-n1', { audience: 'course', title: tr('Material nuevo en la primera clase', 'New material in the first lesson') }], ['editor', 5, 'media.image', 'images/field.jpg', null]
+        ].map(([role, days, action, target, detail], index) => ({ id: `demo-log${index}`, at: daysAgo(days), user_id: DEMO_ACCOUNTS[role].id, full_name: names[role], action, target, detail: detail && JSON.stringify(detail), ip: demoPlace(tr) })),
         nextId: 1
     };
 }
 
 // Créditos de la persona que pagó una parte de este pedido con ellos.
-function demoCredits(order) {
+function demoCredits(tr, order) {
     const move = (id, amount, reason, days, extra = {}) => ({ id: `demo-c${id}`, user_id: order.user_id, amount, reason, reference: '', order_id: null, note: null, created_at: daysAgo(days), ...extra });
     const byOrder = { reference: order.id, order_id: order.id };
     return [
         move(1, site.rewardRules.profile, 'profile', 21),
-        move(2, 200, 'admin', 21, { note: 'Ajuste de ejemplo' }),
+        move(2, 200, 'admin', 21, { note: tr('Ajuste de ejemplo', 'Sample adjustment') }),
         move(3, -order.credits_used, 'spend', 20, byOrder),
         move(4, Math.floor((order.total * site.rewardRules.purchasePercent) / site.rewardRules.creditCents), 'purchase', 20, byOrder)
     ];
@@ -154,16 +170,20 @@ let cache = null;
 
 // Archivos de ejemplo para «Imágenes y videos» y «Logos»: son los que ya vienen con el sitio, ordenados
 // en carpetas de muestra. Los tamaños son los reales de site/media/.
-const SITE_IMAGES = [['field', 353513, 'Portada del sitio'], ['forest', 674367, 'Portadas de cursos'], ['trail', 774836, 'Portadas de cursos'], ['biodiversity', 293637, 'Portadas de cursos'], ['cartago-grabado', 180711, 'Portada del sitio'], ['pie-paisaje', 185605, 'Pie de página'], ['paisaje-manuel-antonio', 709671, 'Paisajes de Costa Rica'], ['paisaje-arenal', 625350, 'Paisajes de Costa Rica'], ['paisaje-playa-el-jobo', 947245, 'Paisajes de Costa Rica'], ['paisaje-monteverde', 615613, 'Paisajes de Costa Rica'], ['paisaje-corcovado', 573821, 'Paisajes de Costa Rica'], ['paisaje-irazu', 964048, 'Paisajes de Costa Rica'], ['grabado-manuel-antonio', 119149, 'Grabados del inicio de sesión'], ['grabado-arenal', 122545, 'Grabados del inicio de sesión'], ['grabado-playa-el-jobo', 130018, 'Grabados del inicio de sesión'], ['grabado-monteverde', 156060, 'Grabados del inicio de sesión'], ['grabado-corcovado', 126473, 'Grabados del inicio de sesión'], ['grabado-irazu', 134874, 'Grabados del inicio de sesión']];
+const demoFolders = (tr) => Object.fromEntries(Object.entries(SITE_FOLDERS).map(([key, names]) => [key, tr(...names)]));
+const SITE_IMAGES = [['field', 353513, 'home'], ['forest', 674367, 'courses'], ['trail', 774836, 'courses'], ['biodiversity', 293637, 'courses'], ['cartago-grabado', 180711, 'home'], ['pie-paisaje', 185605, 'footer'], ['paisaje-manuel-antonio', 709671, 'landscapes'], ['paisaje-arenal', 625350, 'landscapes'], ['paisaje-playa-el-jobo', 947245, 'landscapes'], ['paisaje-monteverde', 615613, 'landscapes'], ['paisaje-corcovado', 573821, 'landscapes'], ['paisaje-irazu', 964048, 'landscapes'], ['grabado-manuel-antonio', 141305, 'signIn'], ['grabado-arenal', 148435, 'signIn'], ['grabado-playa-el-jobo', 151247, 'signIn'], ['grabado-monteverde', 227423, 'signIn'], ['grabado-corcovado', 153618, 'signIn'], ['grabado-irazu', 174718, 'signIn']];
 const SITE_VIDEOS = { 'campo-1': 223245, 'campo-2': 225121, 'biodiversidad-1': 201411, 'biodiversidad-2': 200825, 'sendero-1': 248430, 'sendero-2': 248327 };
-function demoMedia(courses, lessons) {
+function demoMedia(tr, courses, lessons) {
+    const folders = demoFolders(tr);
+    // Igual que lo manda el servidor: la vista lo muestra en el idioma del panel.
+    const original = (file) => `Del sitio: ${file}`;
     // Todos vienen con el sitio (`site`); `replaced` sería verdadero si se hubieran cambiado desde el panel.
-    const item = (key, extra) => ({ key, kind: 'image', content_type: 'image/jpeg', original_name: `Del sitio: ${key.replace(/^(images\/|static:)/, '')}`, site: true, replaced: false, uploader: 'Administración de demostración', created_at: daysAgo(10), ...extra });
+    const item = (key, extra) => ({ key, kind: 'image', content_type: 'image/jpeg', original_name: original(key.replace(/^(images\/|static:)/, '')), site: true, replaced: false, uploader: accountNames(tr).admin, created_at: daysAgo(10), ...extra });
     return [
-        ...SITE_IMAGES.map(([name, size, folder], index) => item(`images/${name}.jpg`, { section: 'image', url: `/media/${name}.jpg`, size, folder, created_at: daysAgo(30 - index) })),
-        item('logos/solara-flor.png', { section: 'logo', url: '/media/solara-flor.png', content_type: 'image/png', size: 15664, folder: 'Marca', original_name: 'Del sitio: solara-flor.png', created_at: daysAgo(40) }),
-        ...[['carrera', 9254], ['equipo', 13185], ['juego', 16271]].map(([name, size]) => item(`logos/oportunidad-${name}.png`, { section: 'logo', url: `/media/oportunidad-${name}.png`, content_type: 'image/png', size, folder: 'Íconos de la portada', original_name: `Del sitio: oportunidad-${name}.png`, created_at: daysAgo(40) })),
-        ...[['compass', 'brujula', 10917], ['leaf', 'hoja', 7943], ['mountain', 'montana', 8056], ['sun', 'sol', 8921], ['people', 'personas', 8270], ['tent', 'carpa', 7405]].map(([shape, name, size]) => item(`logos/icono-${name}.png`, { section: 'logo', url: `/media/iconos/${shape}.png`, content_type: 'image/png', size, folder: 'Íconos de escuelas', original_name: `Del sitio: iconos/${shape}.png`, created_at: daysAgo(40) })),
+        ...SITE_IMAGES.map(([name, size, folder], index) => item(`images/${name}.jpg`, { section: 'image', url: `/media/${name}.jpg`, size, folder: folders[folder], created_at: daysAgo(30 - index) })),
+        item('logos/solara-flor.png', { section: 'logo', url: '/media/solara-flor.png', content_type: 'image/png', size: 15664, folder: folders.brand, original_name: original('solara-flor.png'), created_at: daysAgo(40) }),
+        ...[['carrera', 9254], ['equipo', 13185], ['juego', 16271]].map(([name, size]) => item(`logos/oportunidad-${name}.png`, { section: 'logo', url: `/media/oportunidad-${name}.png`, content_type: 'image/png', size, folder: folders.homeIcons, original_name: original(`oportunidad-${name}.png`), created_at: daysAgo(40) })),
+        ...[['compass', 'brujula', 10917], ['leaf', 'hoja', 7943], ['mountain', 'montana', 8056], ['sun', 'sol', 8921], ['people', 'personas', 8270], ['tent', 'carpa', 7405]].map(([shape, name, size]) => item(`logos/icono-${name}.png`, { section: 'logo', url: `/media/iconos/${shape}.png`, content_type: 'image/png', size, folder: folders.schoolIcons, original_name: original(`iconos/${shape}.png`), created_at: daysAgo(40) })),
         ...lessons.filter((lesson) => SITE_VIDEOS[lesson.video_key?.slice(7, -4)]).map((lesson, index) => {
             const course = courses.find((entry) => entry.id === lesson.course_id);
             return item(lesson.video_key, { kind: 'video', section: 'video', content_type: 'video/mp4', url: `/media/${lesson.course_id}-${lesson.position}.mp4`, size: SITE_VIDEOS[lesson.video_key.slice(7, -4)], folder: course?.title_es ?? '', course_id: lesson.course_id, course_title: course?.title_es, lesson_title: lesson.title_es, lesson_position: lesson.position, created_at: daysAgo(20 - index) });
@@ -171,15 +191,79 @@ function demoMedia(courses, lessons) {
     ];
 }
 
-export function load() {
-    if (cache) return cache;
+// ---------- Cambio de idioma ----------
+
+// Ejemplos que otro archivo arma cuando hacen falta (los chats, en chat.js): { nombre: (tr, data) => ejemplos }.
+const lazy = {};
+export const lazyExamples = (examples) => Object.assign(lazy, examples);
+export function withExamples(name) {
+    const data = load();
+    data[name] ??= lazy[name](speak(lang()), data);
+    return data[name];
+}
+
+const keyOf = (item) => item?.id ?? item?.key ?? item?.code;
+// Cambia en `saved` los textos que siguen siendo los de ejemplo (`before`) por los del otro idioma (`after`). Las listas se
+// comparan por identificador, así que da igual si se agregaron, borraron o movieron filas.
+function swapTexts(saved, before, after) {
+    if (Array.isArray(saved)) {
+        for (const item of saved) {
+            const index = before.findIndex((example) => keyOf(example) !== undefined && keyOf(example) === keyOf(item));
+            if (index >= 0) swapTexts(item, before[index], after[index]);
+        }
+        return;
+    }
+    const changing = Object.keys(before).filter((key) => typeof before[key] === 'string' && typeof after[key] === 'string' && before[key] !== after[key]);
+    // Lo que se lee junto cambia entero o no cambia: los textos en los dos idiomas (title_es, title_en, body_es…) y una respuesta
+    // guardada (nombre, idioma y texto). Si la persona ya tocó una parte, o publicó el artículo, no se le mezclan pedazos del
+    // ejemplo en otro idioma.
+    const reply = 'language' in before && 'body' in before;
+    const together = (key) => reply || /_(es|en)$/.test(key);
+    const touched = Object.keys(before).some((key) => (together(key) || key === 'status') && (saved[key] ?? '') !== (before[key] ?? ''));
+    for (const key of changing) if (saved[key] === before[key] && !(touched && together(key))) saved[key] = after[key];
+    for (const [key, value] of Object.entries(before)) if (value && typeof value === 'object' && saved[key] && after[key]) swapTexts(saved[key], value, after[key]);
+}
+
+// Pasa los datos guardados al idioma del panel.
+function translate(data, language) {
+    const [from, to] = [speak(data.language), speak(language)];
+    const [before, after] = [seed(from), seed(to)];
+    for (const [name, make] of Object.entries(lazy)) if (data[name]) { before[name] = make(from, before); after[name] = make(to, after); }
+    swapTexts(data, before, after);
+    // Nombres de ejemplo que también quedan en lo que la persona hizo: quién lo hizo y en qué carpeta.
+    const change = (examples) => { const [old, fresh] = [Object.values(examples(from)), Object.values(examples(to))]; return (row, key) => { const index = old.indexOf(row?.[key]); if (index >= 0) row[key] = fresh[index]; }; };
+    const [account, folder, place] = [change(accountNames), change(demoFolders), change((tr) => [demoPlace(tr)])];
+    for (const entry of data.audit) { account(entry, 'full_name'); place(entry, 'ip'); }
+    for (const mail of data.mails) account(mail, 'sender');
+    for (const chat of data.chats ?? []) { account(chat.assignedTo, 'name'); for (const message of chat.messages) account(message, 'author'); }
+    for (const item of data.media) folder(item, 'folder');
+    for (const item of data.mediaFolders ?? []) folder(item, 'name');
+    data.language = language;
+}
+
+// El chat del campus de demostración se guarda aparte (js/demo-chat.js), con el nombre que tenía la cuenta al escribir.
+export function accountName(name) {
+    const role = ['es', 'en'].flatMap((language) => Object.entries(accountNames(speak(language)))).find(([, value]) => value === name)?.[0];
+    return role ? accountNames(speak(lang()))[role] : name;
+}
+
+// Lo guardado en este navegador, en el idioma del panel; null si no hay nada que sirva.
+function stored() {
     try {
         const saved = JSON.parse(localStorage.getItem(DATA_KEY));
-        if (saved?.version === VERSION) cache = saved;
-        // Desde la 11 solo se agregaron datos: lo que la persona ya cambió se conserva.
-        else if ([11, 12, 13, 14].includes(saved?.version) && Array.isArray(saved.courses)) cache = { ...seed(), ...saved, version: VERSION };
-    } catch { /* datos dañados: se vuelven a crear */ }
-    cache ??= seed();
+        // Desde la 11 solo se agregaron datos: lo que la persona ya cambió se conserva. Hasta la 15 todo estaba en español.
+        const older = [11, 12, 13, 14, 15].includes(saved?.version) && Array.isArray(saved.courses);
+        if (!older && saved?.version !== VERSION) return null;
+        const data = older ? { ...seed(speak('es')), ...saved, version: VERSION, language: 'es' } : saved;
+        if (older) for (const item of data.feedback) item.language ??= 'es';
+        if (data.language !== lang()) translate(data, lang());
+        return data;
+    } catch { return null; /* datos dañados: se vuelven a crear */ }
+}
+
+export function load() {
+    // Al cambiar de idioma la página se vuelve a cargar; la comparación es para las pruebas, que lo cambian sin recargar.
+    if (cache?.language !== lang()) cache = stored() ?? seed(speak(lang()));
     return cache;
 }
 
@@ -189,7 +273,7 @@ export function save() {
 
 // Vuelve a los datos de ejemplo del principio.
 export function reset() {
-    cache = seed();
+    cache = seed(speak(lang()));
     save();
 }
 

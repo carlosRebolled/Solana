@@ -1,10 +1,18 @@
-// Convierte fotos en grabados verdes como el del sello del inicio de sesión (site/media/cartago-grabado.jpg):
-// líneas finas de tinta verde oscura sobre papel crema. Más líneas donde la foto es más oscura, líneas
-// cruzadas en las sombras y el contorno de las formas. Sale cuadrado (640 × 640), como el sello.
-// Uso: node scripts/engrave-images.mjs paisaje-arenal.jpg [más archivos de site/media/…]
-// Crea site/media/grabado-<lugar>.jpg (paisaje-arenal.jpg → grabado-arenal.jpg).
+// Hace los grabados verdes del sello del inicio de sesión, en el estilo del de Cartago (site/media/cartago-grabado.jpg):
+// tinta verde oscura sobre papel crema. Crea site/media/grabado-<lugar>.jpg a partir de site/media/paisaje-<lugar>.jpg.
+//   node scripts/engrave-images.mjs todos              los seis lugares (alrededor de un minuto por lugar)
+//   node scripts/engrave-images.mjs arenal irazu       solo esos; también vale el archivo: paisaje-arenal.jpg
+// Cada lugar tiene su dibujo en scripts/grabados/<lugar>.mjs: qué es cielo, bosque, agua o roca y con qué trazo va cada cosa.
+// Una foto sin dibujo propio sale con un grabado sencillo: líneas parejas, más juntas donde la foto es más oscura. Sirve de
+// punto de partida, pero al encogerla se le notan las rayas; para el sello conviene hacerle su dibujo.
 import sharp from 'sharp';
+import { existsSync, readdirSync } from 'node:fs';
 import { resolve, basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { print } from './grabados/nucleo.mjs';
+
+const DRAWINGS = fileURLToPath(new URL('./grabados/', import.meta.url));
+const PLACES = readdirSync(DRAWINGS).filter((file) => !['nucleo.mjs', 'zonas.mjs'].includes(file)).map((file) => basename(file, '.mjs'));
 
 const SIZE = 640;
 // Colores medidos en cartago-grabado.jpg: tinta (1 % más oscuro) y papel (90 % más claro).
@@ -29,6 +37,16 @@ function hatch(x, y, angle, darkness, wave) {
     return clamp(half - offset + 0.5);
 }
 
+const placeOf = (file) => basename(file, '.jpg').replace(/^paisaje-/, '');
+
+// Lugar con dibujo propio.
+async function draw(place) {
+    const { default: paper } = await import(`./grabados/${place}.mjs`);
+    const info = await print(paper, resolve('site/media', `grabado-${place}.jpg`));
+    console.log(`paisaje-${place}.jpg → grabado-${place}.jpg (${Math.round(info.size / 1024)} KB)`);
+}
+
+// Grabado sencillo, para las demás fotos.
 async function engrave(file) {
     const source = resolve('site/media', file);
     const { data } = await sharp(source)
@@ -62,14 +80,18 @@ async function engrave(file) {
             }
         }
     }
-    const name = `grabado-${basename(file, '.jpg').replace(/^paisaje-/, '')}.jpg`;
+    const name = `grabado-${placeOf(file)}.jpg`;
     const info = await sharp(out, { raw: { width: SIZE, height: SIZE, channels: 3 } }).jpeg({ quality: 82, mozjpeg: true }).toFile(resolve('site/media', name));
     console.log(`${file} → ${name} (${Math.round(info.size / 1024)} KB)`);
 }
 
-const files = process.argv.slice(2);
-if (!files.length) {
-    console.log('Uso: node scripts/engrave-images.mjs paisaje-arenal.jpg [más archivos de site/media/…]');
+const asked = process.argv.slice(2);
+if (!asked.length) {
+    console.log(`Uso: node scripts/engrave-images.mjs todos | ${PLACES.join(' | ')} | otra-foto.jpg`);
     process.exit(1);
 }
-for (const file of files) await engrave(file);
+for (const file of asked.includes('todos') ? PLACES : asked) {
+    if (PLACES.includes(placeOf(file))) await draw(placeOf(file));
+    else if (existsSync(resolve('site/media', file))) await engrave(file);
+    else { console.error(`No existe site/media/${file}, y no hay un dibujo con ese nombre.`); process.exitCode = 1; }
+}

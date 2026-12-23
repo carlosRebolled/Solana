@@ -18,6 +18,17 @@ export function text(value, { field, min = 0, max = 500, required = false, trim 
     return result;
 }
 
+// Un texto en los dos idiomas (title_es y title_en). Basta con escribir uno: el que falte copia al otro. `read` limpia cada uno.
+export function bilingual(body, name, { min = 0, max, required = false, read = text }) {
+    const [en, es] = ['en', 'es'].map((language) => {
+        const field = `${name}_${language}`;
+        const value = read(body[field], { field, max });
+        return value && text(value, { field, min, max });
+    });
+    if (required && !en && !es) throw badRequest(`Falta el campo «${name}_en».`, { field: `${name}_en` });
+    return { [`${name}_es`]: es || en, [`${name}_en`]: en || es };
+}
+
 export const optionalText = (value, options) => (value === undefined || value === null || value === '' ? null : text(value, options));
 
 export function email(value, { field = 'email', required = true } = {}) {

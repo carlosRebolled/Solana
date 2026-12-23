@@ -12,7 +12,7 @@ export const Media = {
     // Los videos traen el curso y la clase a la que pertenecen: su «carpeta» es el curso. Son los 1000 más recientes y,
     // siempre, los de `always` (los que vienen con el sitio).
     async all(db, always = []) {
-        const { results } = await db.prepare(`SELECT m.*, u.full_name AS uploader, l.course_id, l.position AS lesson_position, l.title_es AS lesson_title, c.title_es AS course_title
+        const { results } = await db.prepare(`SELECT m.*, u.full_name AS uploader, l.course_id, l.position AS lesson_position, l.title_es AS lesson_title, l.title_en AS lesson_title_en, c.title_es AS course_title, c.title_en AS course_title_en
             FROM media m LEFT JOIN users u ON u.id = m.uploaded_by LEFT JOIN lessons l ON l.video_key = m.key LEFT JOIN courses c ON c.id = l.course_id
             WHERE m.key IN (SELECT value FROM json_each(?)) OR m.key IN (SELECT key FROM media ORDER BY created_at DESC LIMIT 1000)
             ORDER BY m.created_at DESC`).bind(JSON.stringify(always)).all();
@@ -26,7 +26,7 @@ export const Media = {
 
     // Videos que vienen con el sitio (video_key = 'static:<archivo>'): no están en R2 ni en la tabla media.
     async siteVideos(db) {
-        const { results } = await db.prepare("SELECT l.video_key AS key, l.course_id, l.position AS lesson_position, l.title_es AS lesson_title, c.title_es AS course_title, l.updated_at AS created_at FROM lessons l JOIN courses c ON c.id = l.course_id WHERE l.video_key LIKE 'static:%' ORDER BY c.title_es, l.position").all();
+        const { results } = await db.prepare("SELECT l.video_key AS key, l.course_id, l.position AS lesson_position, l.title_es AS lesson_title, l.title_en AS lesson_title_en, c.title_es AS course_title, c.title_en AS course_title_en, l.updated_at AS created_at FROM lessons l JOIN courses c ON c.id = l.course_id WHERE l.video_key LIKE 'static:%' ORDER BY c.title_es, l.position").all();
         return results;
     },
 
@@ -74,9 +74,9 @@ export const Media = {
     async uses(db) {
         const body = (field) => `CASE WHEN ${field} LIKE '%[ima%' THEN ${field} ELSE '' END AS ${field}`;
         const [courses, schools, posts] = await db.batch([
-            db.prepare('SELECT id, title_es, image FROM courses ORDER BY position, title_es'),
-            db.prepare('SELECT id, title_es, image, shape FROM schools ORDER BY position, title_es'),
-            db.prepare(`SELECT id, title_es, image, ${body('body_es')}, ${body('body_en')} FROM posts ORDER BY title_es`)
+            db.prepare('SELECT id, title_es, title_en, image FROM courses ORDER BY position, title_es'),
+            db.prepare('SELECT id, title_es, title_en, image, shape FROM schools ORDER BY position, title_es'),
+            db.prepare(`SELECT id, title_es, title_en, image, ${body('body_es')}, ${body('body_en')} FROM posts ORDER BY title_es`)
         ]);
         return mediaUses({ courses: courses.results, schools: schools.results, posts: posts.results });
     }

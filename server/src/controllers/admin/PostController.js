@@ -1,11 +1,12 @@
 // Artículos del blog desde el panel. El administrador y los colaboradores los escriben y publican.
 import { json, readJson, notFound, conflict, stale } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
-import { slug, version, alreadySaved } from '../../lib/validate.js';
+import { version, alreadySaved } from '../../lib/validate.js';
 import { authorize } from '../../policies/StaffPolicy.js';
 import { ensureCanDeletePost } from '../../policies/PostPolicy.js';
 import { Post } from '../../models/Post.js';
 import { postRequest } from '../../requests/blog.js';
+import { identifier } from '../../requests/catalog.js';
 
 export async function index(request, env) {
     await authorize(env, request, 'blog');
@@ -23,7 +24,7 @@ export async function show(request, env, { id }) {
 export async function store(request, env) {
     const user = await authorize(env, request, 'blog');
     const body = await readJson(request, 128 * 1024);
-    const id = slug(body.id);
+    const id = identifier(body);
     const data = await postRequest(env.DB, body);
     if (await Post.find(env.DB, id)) throw conflict('Ya existe un artículo con ese identificador.', { field: 'id' });
     await Post.create(env.DB, id, data, user.id, data.status === 'published' ? new Date().toISOString() : null);

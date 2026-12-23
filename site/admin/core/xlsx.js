@@ -7,7 +7,14 @@
 // Una fila puede ser { cells: [...], bold: true } para totales. Todo texto va como texto, nunca como
 // fórmula: una celda que empieza con «=» se ve tal cual y no se ejecuta.
 
+import { tr } from './language.js';
+
 const encoder = new TextEncoder();
+
+// Fecha y hora según el idioma del panel («2026-01-10 15:05» o «Jan 10, 2026 3:05 PM»). En inglés ocupa más: con menos ancho,
+// Excel mostraría ##### en vez de la fecha.
+const DATE_FORMAT = tr('yyyy-mm-dd hh:mm', '[$-409]mmm\\ d\\,\\ yyyy\\ h:mm\\ AM/PM');
+const DATE_WIDTH = tr(0, 22);
 
 // Quita los caracteres de control que el XML no admite y escapa los especiales.
 const xml = (value) => String(value).replace(/[^\t\n\r -퟿-�\u{10000}-\u{10FFFF}]/gu, '').replace(/[<>&"]/g, (char) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[char]);
@@ -51,7 +58,7 @@ function sheetXml({ columns, rows = [], note }) {
         lines.push(`<row r="${rowNumber}">${columns.map((column, index) => cell(`${columnName(index)}${rowNumber}`, cells[index], column.type ?? 'text', bold)).join('')}</row>`);
         rowNumber++;
     }
-    const widths = columns.map((column, index) => `<col min="${index + 1}" max="${index + 1}" width="${column.width ?? 16}" customWidth="1"/>`).join('');
+    const widths = columns.map((column, index) => `<col min="${index + 1}" max="${index + 1}" width="${column.type === 'date' ? Math.max(column.width ?? 16, DATE_WIDTH) : column.width ?? 16}" customWidth="1"/>`).join('');
     // El encabezado queda fijo al bajar por la hoja.
     const pane = `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${headerRow}" topLeftCell="A${headerRow + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`;
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -60,7 +67,7 @@ function sheetXml({ columns, rows = [], note }) {
 
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="yyyy-mm-dd hh:mm"/></numFmts>
+<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="${DATE_FORMAT}"/></numFmts>
 <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
 <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8F0D9"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
@@ -81,7 +88,7 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 function sheetNames(sheets) {
     const used = new Set();
     return sheets.map((sheet, index) => {
-        let name = String(sheet.name ?? '').replace(/[:\\/?*[\]]/g, ' ').trim().slice(0, 31) || `Hoja ${index + 1}`;
+        let name = String(sheet.name ?? '').replace(/[:\\/?*[\]]/g, ' ').trim().slice(0, 31) || `${tr('Hoja', 'Sheet')} ${index + 1}`;
         while (used.has(name.toLowerCase())) name = `${name.slice(0, 28)} ${index + 1}`;
         used.add(name.toLowerCase());
         return name;

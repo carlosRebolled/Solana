@@ -1,10 +1,8 @@
 // Chat del campus, del lado de quien estudia: su conversación con el equipo. No lleva ningún id: siempre es la suya.
-import { json, readJson } from '../lib/http.js';
+import { json, languageOf, readJson } from '../lib/http.js';
 import { requireUser } from '../lib/auth.js';
 import { studentChat, sendAsStudent, syncStudent } from '../services/ChatService.js';
 import { beforeRequest, messageRequest, syncRequest } from '../requests/chat.js';
-
-const languageOf = (request) => (request.headers.get('X-Solara-Language') === 'en' ? 'en' : 'es');
 
 export async function show(request, env) {
     const user = await requireUser(env, request);

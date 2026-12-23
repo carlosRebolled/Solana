@@ -1,5 +1,6 @@
 // Excel de ingresos: el archivo .xlsx (core/xlsx.js), las cuentas del reporte (views/income.js) y la
 // ruta /api/admin/income de la demostración (mismos permisos que el servidor).
+import './es.mjs';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { xlsx, xlsxFiles, crc32, columnName, excelDate } from '../../site/admin/core/xlsx.js';

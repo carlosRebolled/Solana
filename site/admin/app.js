@@ -11,7 +11,8 @@ import { confirmWith, onOtherAccount } from './models/api.js';
 import { guardLinks } from '../js/ask.js';
 import { Auth } from './models/people.js';
 import { Feedback } from './models/site.js';
-import { navigation, loginForm, loading, loadError, noAccess, accountBadge, environmentBanner, demoLogin } from './views/layout.js';
+import { navigation, loginForm, loading, loadError, noAccess, accountBadge, environmentBanner, demoLogin, languageSwitch } from './views/layout.js';
+import { tr, lang, pick, saveLanguage } from './core/language.js';
 import { environment } from '../js/environment.js';
 import { renderThemeToggle } from '../js/theme.js';
 import { renderA11yButton } from '../js/a11y.js';
@@ -37,23 +38,23 @@ const $ = (id) => document.getElementById(id);
 
 // Secciones del menú: grupo en que aparece, permiso que exige y controlador de la lista y de la ficha (#/sección/id).
 const SECTIONS = [
-    { id: 'panel', label: 'Resumen', permission: 'catalog', list: dashboard.show },
-    { id: 'cursos', group: 'Contenido', label: 'Cursos y clases', permission: 'catalog', list: courses.index, detail: courses.show },
-    { id: 'escuelas', group: 'Contenido', label: 'Escuelas y rutas', permission: 'catalog', list: schools.index },
-    { id: 'archivos', group: 'Contenido', label: 'Imágenes, videos y logos', permission: 'catalog', list: media.index },
-    { id: 'blog', group: 'Contenido', label: 'Blog', permission: 'blog', list: blog.index },
-    { id: 'personas', group: 'Comunidad', label: 'Personas', permission: 'users', list: users.index, detail: users.show },
-    { id: 'interesados', group: 'Comunidad', label: 'Interesados', permission: 'leads', list: leads.index },
-    { id: 'chat', group: 'Comunidad', label: 'Chat', permission: 'chat', list: chat.index, detail: chat.show },
-    { id: 'notificaciones', group: 'Comunidad', label: 'Notificaciones', permission: 'notify', list: notifications.index, detail: notifications.show },
-    { id: 'mensajes', group: 'Comunidad', label: 'Mensajes', permission: 'feedback', list: messages.index },
-    { id: 'correos', group: 'Comunidad', label: 'Correos', permission: 'mail', list: mails.index },
-    { id: 'pedidos', group: 'Ventas', label: 'Pedidos', permission: 'sales', list: sales.orders },
-    { id: 'cupones', group: 'Ventas', label: 'Cupones', permission: 'sales', list: sales.coupons },
-    { id: 'convenios', group: 'Ventas', label: 'Convenios y becas', permission: 'sales', list: agreements.index },
-    { id: 'textos', group: 'Sitio', label: 'Textos del sitio', permission: 'settings', list: texts.index },
-    { id: 'ajustes', group: 'Sitio', label: 'Ajustes del sitio', permission: 'settings', list: site.settings },
-    { id: 'registro', group: 'Sitio', label: 'Registro de cambios', permission: 'audit', list: site.audit }
+    { id: 'panel', label: tr('Resumen', 'Overview'), permission: 'catalog', list: dashboard.show },
+    { id: 'cursos', group: tr('Contenido', 'Content'), label: tr('Cursos y clases', 'Courses and lessons'), permission: 'catalog', list: courses.index, detail: courses.show },
+    { id: 'escuelas', group: tr('Contenido', 'Content'), label: tr('Escuelas y rutas', 'Schools and paths'), permission: 'catalog', list: schools.index },
+    { id: 'archivos', group: tr('Contenido', 'Content'), label: tr('Imágenes, videos y logos', 'Images, videos and logos'), permission: 'catalog', list: media.index },
+    { id: 'blog', group: tr('Contenido', 'Content'), label: 'Blog', permission: 'blog', list: blog.index },
+    { id: 'personas', group: tr('Comunidad', 'Community'), label: tr('Personas', 'People'), permission: 'users', list: users.index, detail: users.show },
+    { id: 'interesados', group: tr('Comunidad', 'Community'), label: tr('Interesados', 'Waitlist'), permission: 'leads', list: leads.index },
+    { id: 'chat', group: tr('Comunidad', 'Community'), label: 'Chat', permission: 'chat', list: chat.index, detail: chat.show },
+    { id: 'notificaciones', group: tr('Comunidad', 'Community'), label: tr('Notificaciones', 'Notifications'), permission: 'notify', list: notifications.index, detail: notifications.show },
+    { id: 'mensajes', group: tr('Comunidad', 'Community'), label: tr('Mensajes', 'Messages'), permission: 'feedback', list: messages.index },
+    { id: 'correos', group: tr('Comunidad', 'Community'), label: tr('Correos', 'Emails'), permission: 'mail', list: mails.index },
+    { id: 'pedidos', group: tr('Ventas', 'Sales'), label: tr('Pedidos', 'Orders'), permission: 'sales', list: sales.orders },
+    { id: 'cupones', group: tr('Ventas', 'Sales'), label: tr('Cupones', 'Coupons'), permission: 'sales', list: sales.coupons },
+    { id: 'convenios', group: tr('Ventas', 'Sales'), label: tr('Convenios y becas', 'Agreements and scholarships'), permission: 'sales', list: agreements.index },
+    { id: 'textos', group: tr('Sitio', 'Site'), label: tr('Textos del sitio', 'Site texts'), permission: 'settings', list: texts.index },
+    { id: 'ajustes', group: tr('Sitio', 'Site'), label: tr('Ajustes del sitio', 'Site settings'), permission: 'settings', list: site.settings },
+    { id: 'registro', group: tr('Sitio', 'Site'), label: tr('Registro de cambios', 'Activity log'), permission: 'audit', list: site.audit }
 ];
 
 let counts = {};
@@ -112,6 +113,8 @@ function startingPoint(from, to) {
     return pathOf(from) === pathOf(to) && pageOf(from) === pageOf(to) ? null : 0;
 }
 
+const titleOf = (section) => `${section.label} | ${tr('Administración Solara', 'Solara Admin')}`;
+
 async function route(start = null) {
     landing = start;
     const [name = 'panel', id] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').map(decodeURIComponent);
@@ -136,7 +139,7 @@ async function route(start = null) {
     if (start !== null) scrollTo(0, 0);
     if (!can(section.permission)) {
         el.innerHTML = noAccess(section.label);
-        document.title = withCount(`${section.label} | Administración Solara`);
+        document.title = withCount(titleOf(section));
         return el.querySelector('h1').focus({ preventScroll: true });
     }
     try {
@@ -145,7 +148,7 @@ async function route(start = null) {
         // Con una conexión lenta, la persona ya pudo abrir otra sección: esta vista no cambia nada.
         if (!el.isConnected) return;
         trackForms(el);
-        document.title = withCount(`${section.label} | Administración Solara`);
+        document.title = withCount(titleOf(section));
         el.querySelector('h1')?.focus({ preventScroll: true });
         if (start) scrollTo(0, start);
         landing = null;
@@ -156,7 +159,7 @@ async function route(start = null) {
             el.querySelector('[id^="new-"]')?.click();
         }
     } catch (error) {
-        if (error?.status === 401) return showLogin('Tu sesión terminó. Vuelve a entrar.');
+        if (error?.status === 401) return showLogin(tr('Tu sesión terminó. Vuelve a entrar.', 'Your session ended. Sign in again.'));
         if (!el.isConnected) return;
         el.innerHTML = loadError(error?.message);
         el.querySelector('#adm-retry').addEventListener('click', () => route());
@@ -226,7 +229,7 @@ function showDemoLogin(gate, message) {
     gate.querySelector('#adm-demo-reset').addEventListener('click', async () => {
         const { reset } = await import('./models/demo/store.js');
         reset();
-        gate.querySelector('.adm-error').textContent = 'Listo: los datos de ejemplo volvieron a como estaban al principio.';
+        gate.querySelector('.adm-error').textContent = tr('Listo: los datos de ejemplo volvieron a como estaban al principio.', 'Done: the sample data is back to how it was at the start.');
     });
     gate.querySelector('[data-demo-role]')?.focus();
 }
@@ -244,13 +247,13 @@ async function checkAccount() {
     try {
         const { user } = await Auth.me().catch((error) => { if ([401, 403].includes(error.status)) return { user: null }; throw error; });
         if (user?.id === session.me?.id) return;
-        await start('La sesión se cerró en otra pestaña.', 'En otra pestaña entró una cuenta de estudiante, y el navegador mantiene una sola a la vez. Entra de nuevo con la tuya. Para tener las dos abiertas, usa una ventana de incógnito para una de ellas.');
-        if (!$('adm-shell').hidden) toast(`En otra pestaña entró ${session.me.name}: el panel ya muestra esa cuenta.`, false, 'info');
+        await start(tr('La sesión se cerró en otra pestaña.', 'The session was closed in another tab.'), tr('En otra pestaña entró una cuenta de estudiante, y el navegador mantiene una sola a la vez. Entra de nuevo con la tuya. Para tener las dos abiertas, usa una ventana de incógnito para una de ellas.', 'A student account signed in on another tab, and the browser keeps only one at a time. Sign in again with yours. To keep both open, use a private window for one of them.'));
+        if (!$('adm-shell').hidden) toast(tr(`En otra pestaña entró ${session.me.name}: el panel ya muestra esa cuenta.`, `${session.me.name} signed in on another tab: the panel now shows that account.`), false, 'info');
     } catch { /* sin conexión: se sabrá en la próxima consulta */ } finally { checking = false; }
 }
 
 // `ended` y `student`: qué decir si ya no hay sesión, o si la que hay es de una cuenta de estudiante.
-async function start(ended = '', student = 'Tu cuenta no tiene permiso para el panel. Entra con una cuenta de administrador o colaborador.') {
+async function start(ended = '', student = tr('Tu cuenta no tiene permiso para el panel. Entra con una cuenta de administrador o colaborador.', 'Your account can’t use the panel. Sign in with an administrator or collaborator account.')) {
     const before = session.me?.id;
     try {
         setSession(await Auth.me());
@@ -268,7 +271,7 @@ async function start(ended = '', student = 'Tu cuenta no tiene permiso para el p
     if (can('chat')) startPresence((total) => setCount('chat', total));
     // La sesión venció y volvió a entrar la misma persona: sigue donde estaba, con lo que escribió.
     const same = before === session.me.id && location.hash === shown;
-    if ((resumeDialog() || pageChanged()) && same) return toast('Volviste a entrar. Lo que escribiste sigue aquí: guárdalo de nuevo.');
+    if ((resumeDialog() || pageChanged()) && same) return toast(tr('Volviste a entrar. Lo que escribiste sigue aquí: guárdalo de nuevo.', 'You’re signed in again. What you wrote is still here: save it again.'));
     forgetChanges();
     closeDialog();
     route();
@@ -286,9 +289,29 @@ if (banner) {
 }
 
 // Botones de modo claro / oscuro y de accesibilidad en la barra lateral, junto a quién está conectado.
-const drawThemeToggle = () => renderA11yButton(renderThemeToggle($('adm-who')));
+const drawThemeToggle = () => renderA11yButton(renderThemeToggle($('adm-who'), pick), pick);
 drawThemeToggle();
 document.addEventListener('solara:theme', drawThemeToggle);
+
+// Los textos fijos de admin.html están en inglés; en español se cambian por los de data-es*.
+if (lang() === 'es') {
+    for (const element of document.querySelectorAll('[data-es]')) element.textContent = element.dataset.es;
+    for (const element of document.querySelectorAll('[data-es-label]')) element.setAttribute('aria-label', element.dataset.esLabel);
+    document.title = document.body.dataset.titleEs;
+}
+
+// Botones «English | Español» del menú y de la página de acceso. La página se vuelve a cargar en la misma sección (el # sigue en la
+// dirección), así que antes se pregunta por lo que no se ha guardado, igual que al salir.
+let reloading = false;
+async function changeLanguage(value) {
+    if (value === lang() || !(await finishUploads(tr('Si cambias el idioma, la subida se cancela.', 'If you change the language, the upload is canceled.'), tr('Cambiar idioma', 'Change language'))) || !(await confirmLeave())) return;
+    try { saveLanguage(value); } catch { toast(tr('Este navegador no deja guardar el idioma. Revisa si bloquea los datos del sitio.', 'This browser won’t save the language. Check whether it blocks site data.'), true); return; }
+    forgetChanges();
+    reloading = true;
+    location.reload();
+}
+$('adm-lang').outerHTML = languageSwitch();
+document.addEventListener('click', (event) => { const button = event.target.closest('[data-language]'); if (button?.closest('.adm-lang')) changeLanguage(button.dataset.language); });
 
 $('adm-menu').addEventListener('click', () => toggleMenu($('adm-menu').getAttribute('aria-expanded') !== 'true'));
 $('adm-find').addEventListener('click', () => openFinder(allowed()));
@@ -298,18 +321,23 @@ document.addEventListener('keydown', (event) => {
     openFinder(allowed());
 });
 
+// Con un video subiendo, pregunta antes de algo que lo cancela. `label` es la acción («Cerrar sesión»).
+async function finishUploads(effect, label, title = tr(`¿${label}?`, `${label}?`)) {
+    const videos = courses.uploading().map((upload) => tr(`«${upload.title}»`, `“${upload.title}”`)).join(', ');
+    return !videos || confirmAction(`${tr(`Todavía se está subiendo el video de ${videos}.`, `The video for ${videos} is still uploading.`)} ${effect}`, { label, title });
+}
+
 $('adm-logout').addEventListener('click', async ({ currentTarget: button }) => {
-    const videos = courses.uploading().map((upload) => `«${upload.title}»`).join(', ');
-    if (videos && !(await confirmAction(`Todavía se está subiendo el video de ${videos}. Si cierras la sesión, la subida se cancela.`, { label: 'Cerrar sesión', title: '¿Cerrar la sesión?' }))) return;
+    if (!(await finishUploads(tr('Si cierras la sesión, la subida se cancela.', 'If you sign out, the upload is canceled.'), tr('Cerrar sesión', 'Sign out'), tr('¿Cerrar la sesión?', 'Sign out?')))) return;
     if (!(await confirmLeave())) return;
     busy(button, async () => {
         // Con 401 la sesión ya no existe. Con cualquier otra falla sigue abierta: no se dice lo contrario.
-        await Auth.logout().catch((error) => { if (error.status !== 401) throw new Error('No se pudo cerrar la sesión. Revisa tu conexión e inténtalo de nuevo.'); });
+        await Auth.logout().catch((error) => { if (error.status !== 401) throw new Error(tr('No se pudo cerrar la sesión. Revisa tu conexión e inténtalo de nuevo.', 'We couldn’t sign you out. Check your connection and try again.')); });
         forgetChanges();
         chat.forgetDrafts();
         tellTabs(null);
         setSession({ user: null, permissions: {} });
-        showLogin('Cerraste sesión.');
+        showLogin(tr('Cerraste sesión.', 'You signed out.'));
     });
 });
 // «Ir al contenido» mueve el cursor sin cambiar la dirección: aquí el # dice qué sección se ve.
@@ -330,9 +358,9 @@ onOtherAccount(checkAccount);
 // Un enlace que sale del panel con algo sin guardar: pregunta la ventana propia.
 guardLinks(hasUnsaved, async () => { const free = await confirmLeave(); if (free) forgetChanges(); return free; });
 // Lo que el servidor pide confirmar antes de guardar («3 personas tienen este curso. ¿Cambiarlo?»).
-confirmWith((message) => confirmAction(message, { label: 'Sí, continuar', danger: false, title: 'Confirma este cambio' }));
+confirmWith((message) => confirmAction(message, { label: tr('Sí, continuar', 'Yes, continue'), danger: false, title: tr('Confirma este cambio', 'Confirm this change') }));
 // Cerrar o recargar la pestaña con algo sin guardar o con un video subiendo: solo puede preguntar el navegador.
-window.addEventListener('beforeunload', (event) => { if (hasUnsaved() || courses.uploading().length) event.preventDefault(); });
+window.addEventListener('beforeunload', (event) => { if (!reloading && (hasUnsaved() || courses.uploading().length)) event.preventDefault(); });
 
 // Demostración: «admin.html?demo=admin» o «?demo=editor» (enlaces de la página de acceso) entra directo.
 const demoRole = new URLSearchParams(location.search).get('demo');

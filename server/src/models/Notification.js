@@ -44,7 +44,7 @@ const PEOPLE = {
 const VISIBLE = 'user_id = ? AND hidden_at IS NULL';
 
 // Lo que muestra el panel de cada una: curso, quién la envió, a quién y cuántas personas la recibieron y la leyeron.
-const LISTED = `SELECT n.*, c.title_es AS course_title, a.full_name AS author, p.full_name AS person, p.email AS person_email,
+const LISTED = `SELECT n.*, c.title_es AS course_title, c.title_en AS course_title_en, a.full_name AS author, p.full_name AS person, p.email AS person_email,
         (SELECT COUNT(*) FROM notification_recipients r WHERE r.notification_id = n.id) AS people,
         (SELECT COUNT(read_at) FROM notification_recipients r WHERE r.notification_id = n.id) AS reads
     FROM notifications n LEFT JOIN courses c ON c.id = n.course_id LEFT JOIN users a ON a.id = n.created_by LEFT JOIN users p ON p.id = n.user_id`;

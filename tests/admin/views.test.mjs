@@ -1,4 +1,5 @@
 // Vistas del panel (site/admin/views/): reciben datos y devuelven HTML, así que se prueban sin navegador.
+import './es.mjs';
 import { test } from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';

@@ -77,7 +77,7 @@ test('textos del sitio: se guardan completos, con sus dos idiomas, y llegan al c
     await put({ 'See the courses': { es: ' Mira los cursos ', en: 'Browse' } });
     const { settings } = await call(env, SiteController.settings);
     assert.deepEqual(settings.texts, { 'See the courses': { es: 'Mira los cursos', en: 'Browse' } });
-    await assert.rejects(put({ Hola: { es: 'Hola', en: ' ' } }), status(400));
+    await assert.rejects(put({ Hola: { es: '', en: ' ' } }), status(400));
     await assert.rejects(put(['x']), status(400));
     await assert.rejects(put({}, 'edi'), status(403));
     await put({});

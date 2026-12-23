@@ -1,5 +1,7 @@
 // Prepara una foto antes de subirla: una de cámara (8 o 12 MB, 4000 px) se reduce aquí mismo, para que el sitio cargue rápido
 // y la subida no falle por peso. Avisa si es tan chica que se verá borrosa.
+import { tr } from './language.js';
+
 const MAX_WIDTH = 1920;
 const MAX_HEIGHT = 2400;
 const LIGHT = 1024 * 1024; // hasta 1 MB no hace falta tocarla
@@ -11,7 +13,7 @@ export function fitWithin(width, height) {
     return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }
 
-export const smallPhotoText = (width) => (width && width < GOOD_WIDTH ? `Esta foto mide ${width} px de ancho: en grande se verá borrosa. Recomendado: 1920 px o más.` : '');
+export const smallPhotoText = (width) => (width && width < GOOD_WIDTH ? tr(`Esta foto mide ${width} px de ancho: en grande se verá borrosa. Recomendado: 1920 px o más.`, `This photo is ${width} px wide, so it will look blurry at large sizes. We recommend 1920 px or more.`) : '');
 
 // La foto abierta por el navegador, que ya la endereza según cómo se tomó. null si no la puede abrir.
 async function open(file) {

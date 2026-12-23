@@ -8,6 +8,9 @@ import { Setting, previewCount } from '../models/Setting.js';
 import { lessonsOpen, saleOf, schoolToday } from '../lib/courseSale.js';
 import { isStaff } from '../policies/StaffPolicy.js';
 
+// Un texto escrito en un solo idioma vale en los dos: es mejor que dejar vacía la página y lo que leen los buscadores.
+const either = (text, other) => text || other || '';
+const pair = (es, en) => [either(es, en), either(en, es)];
 const dollars = (cents) => (cents === null || cents === undefined ? null : cents / 100);
 
 // Solo cursos publicados y próximamente: los borradores y archivados no se muestran.
@@ -35,11 +38,11 @@ export async function publicCatalog(env) {
             id: school.id, topic: school.topic, image: school.image, color: school.color, shape: school.shape,
             // Logo propio de la escuela (si su ícono es un logo subido).
             logo: school.shape?.startsWith('logo:') ? `./media/logos/${school.shape.slice(5)}` : undefined,
-            title: [school.title_es, school.title_en], description: [school.description_es, school.description_en]
+            title: [school.title_es, school.title_en], description: pair(school.description_es, school.description_en)
         })),
         paths: paths.map((path) => ({
             id: path.id, school: path.school_id, requires: path.requires,
-            title: [path.title_es, path.title_en], description: [path.description_es, path.description_en],
+            title: [path.title_es, path.title_en], description: pair(path.description_es, path.description_en),
             courses: path.course_ids.filter((id) => publicIds.has(id))
         })),
         settings
@@ -91,10 +94,10 @@ function courseEntry(course, own, preview, number) {
         ...saleFields(course),
         image: course.image,
         title: course.title_es,
-        description: course.description_es,
-        audience: course.audience_es || course.audience_en ? [course.audience_es, course.audience_en] : undefined,
+        description: either(course.description_es, course.description_en),
+        audience: course.audience_es || course.audience_en ? pair(course.audience_es, course.audience_en) : undefined,
         // [título, resumen, guía para practicar (un paso por línea)]
-        lessons: own.map((lesson) => [lesson.title_es, lesson.summary_es, lesson.guide_es ?? '']),
+        lessons: own.map((lesson) => [lesson.title_es, either(lesson.summary_es, lesson.summary_en), either(lesson.guide_es, lesson.guide_en)]),
         // Cambia cuando una clase cambia de número (ver Lesson.arrange).
         lessonsVersion: course.lessons_version,
         files: own.map((lesson) => (lesson.files ?? []).map(fileEntry)),
@@ -117,5 +120,5 @@ function saleFields(course) {
     };
 }
 
-// Sin descripción en inglés vale la española: es mejor que dejarla vacía en la página y en los buscadores.
-const englishEntry = (course, own) => [course.title_en, course.description_en || course.description_es, own.map((lesson) => [lesson.title_en, lesson.summary_en, lesson.guide_en ?? ''])];
+// La guía va como está: si falta en inglés, el sitio usa la española (campus.js y player.js).
+const englishEntry = (course, own) => [course.title_en, either(course.description_en, course.description_es), own.map((lesson) => [lesson.title_en, either(lesson.summary_en, lesson.summary_es), lesson.guide_en ?? ''])];

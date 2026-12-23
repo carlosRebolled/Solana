@@ -1,4 +1,5 @@
 // Créditos en el panel: sección de Ajustes y ficha de la persona (vistas puras, sin navegador).
+import './es.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rewardsSection, REWARD_DEFAULTS, settingsPage } from '../../site/admin/views/site.js';

@@ -64,7 +64,7 @@ El código del servidor separa los datos, las reglas del negocio, las peticiones
 | Vista | `site/` (el panel en `site/admin/`) | Muestra lo que entrega la API. | Ocultar un botón nunca reemplaza el permiso del servidor. |
 | Correos | `src/views/mail/` | Asunto, texto y HTML de cada correo, en el idioma de la cuenta. Todo texto se escapa. | No envían: eso lo hace `src/lib/mail.js`. |
 | Buscadores | `src/views/pageHead.js` | Título, descripción y datos estructurados de cursos y artículos. | No leen la base: los datos se los da `src/services/SeoService.js`. |
-| Mensajes en inglés | `src/views/messages.js` | La traducción de cada error que puede ver el sitio público. | El panel no se traduce: es en español. |
+| Mensajes en inglés | `src/views/messages.js` | La traducción de cada mensaje que escribe el servidor y puede leer una persona, en el sitio o en el panel. Está en `site/js/server-messages.js`, porque también la usa la demostración del panel. | No traducen los textos fijos del panel: eso lo hace `tr` en `site/admin/core/language.js`. |
 
 Las operaciones que cambian varias filas a la vez usan `DB.batch`, que en D1 es atómico. Así se hacen el pago (pedido, matrículas y uso del cupón), el reembolso, la renumeración de clases y el cambio de tema de una escuela.
 
@@ -140,7 +140,17 @@ Si la base falla, la página se entrega como está en el archivo. En GitHub Page
 
 ### Mensajes de error en los dos idiomas
 
-El código escribe los errores en español. El sitio envía el idioma de la página en la cabecera `X-Solara-Language`; si es `en`, la respuesta lleva la traducción de `src/views/messages.js`. Si agregas un error que pueda ver el sitio público, agrega ahí su traducción: `tests/unit/messages.test.mjs` falla si falta.
+El código escribe los mensajes en español: errores, conflictos, preguntas para confirmar y notas de los pedidos. El sitio y el panel envían el idioma de la página en la cabecera `X-Solara-Language`; si es `en`, la respuesta lleva la traducción de `site/js/server-messages.js`. Si agregas un mensaje, agrega ahí su traducción: `tests/unit/messages.test.mjs` revisa todo el servidor y la demostración del panel, y falla si falta alguna. Si el mensaje lleva un número, escribe el singular y el plural.
+
+### El panel en inglés y en español
+
+El panel abre en inglés y se puede pasar a español. El servidor cumple estas reglas en los dos idiomas:
+
+- **Nombres.** Donde un dato llega en español (`title`, `course_title`, `items`, `target_name`), a su lado va el mismo en inglés (`title_en`, `course_title_en`, `items_en`, `target_name_en`). Las búsquedas encuentran por cualquiera de los dos.
+- **Descargas CSV.** `/api/admin/export/<lista>?lang=en` trae los encabezados, los valores y el nombre del archivo en inglés. Sin `lang`, en español.
+- **Formularios.** Va primero el inglés, pero basta con escribir el título en un idioma: el que falta copia al otro. En descripciones y resúmenes se guarda solo lo escrito, y el sitio usa el otro idioma donde falta. Un curso, una clase o un artículo con un solo idioma sale en el panel con «Revisar traducción». Si los dos textos eran iguales y se corrige solo el inglés, el panel pregunta qué hacer con el español (`askAboutSpanish`, en `site/admin/core/ui.js`).
+- **Identificador.** Es el del formulario; si no trae uno, sale del título en inglés.
+- **Idioma de cada persona.** Si nadie lo dice, las cuentas, los interesados, los mensajes, el chat y los correos quedan en inglés.
 
 ### Campus en varios dispositivos
 

@@ -1,4 +1,5 @@
 // Lo que el panel carga siempre al abrir, siguiendo sus import fijos desde app.js.
+import './es.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

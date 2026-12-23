@@ -7,8 +7,8 @@ const linked = (value) => value.split(/(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)])/)
 const paragraphs = (value) => value.split(/\n{2,}/).map((block) => `<p>${linked(block).replaceAll('\n', '<br>')}</p>`).join('\n');
 
 // `quote`: el mensaje de la persona al que se responde (opcional).
-export function staffMessageMail({ body, quote = '', language = 'es' }) {
-    const lang = language === 'en' ? 'en' : 'es';
+export function staffMessageMail({ body, quote = '', language = 'en' }) {
+    const lang = language === 'es' ? 'es' : 'en';
     const text = [body, '', '—', 'Solara Field School', ...(quote ? ['', QUOTE[lang], ...quote.split('\n').map((line) => `> ${line}`)] : [])].join('\n');
     const html = `<!doctype html><html lang="${lang}"><body style="margin:0;padding:24px;background:#f4efe6;font-family:Arial,sans-serif;color:#1f2a24">
 <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;padding:28px;line-height:1.5">

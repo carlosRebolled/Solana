@@ -9,6 +9,7 @@ import { Courses } from '../models/catalog.js';
 import { Posts } from '../models/blog.js';
 import { Chats } from '../models/chat.js';
 import { dashboardPage, warnings } from '../views/dashboard.js';
+import { inLang } from '../core/language.js';
 
 const GUIDE = 'solara-admin-guide';
 const guideSeen = () => { try { return localStorage.getItem(GUIDE) === 'closed'; } catch { return false; } };
@@ -30,7 +31,7 @@ export async function show({ el }) {
     ]);
     el.innerHTML = dashboardPage({
         name: session.me.name, stats, pending: warnings(stats, settings), actions: CREATE.filter((action) => can(action.permission)), demo: !environment.backend, permissions: session.permissions, guideOpen: !guideSeen(),
-        work: { chats, messages, courses: courses && incomplete(courses), posts: posts && mine(posts), titles: new Map((courses ?? []).map((course) => [course.id, course.title_es])) }
+        work: { chats, messages, courses: courses && incomplete(courses), posts: posts && mine(posts), titles: new Map((courses ?? []).map((course) => [course.id, inLang(course)])) }
     });
     bindPlot(el);
     // Abierto la primera vez; después, como se dejó.

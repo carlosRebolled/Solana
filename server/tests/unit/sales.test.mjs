@@ -140,7 +140,7 @@ test('«Avísame»: sin cuenta, con permiso, sin duplicar el correo y solo en cu
     assert.deepEqual(leadRequest({ name: ' Ana Mora ', email: 'ANA@Example.test', phone: '+506 8888-0000', consent: true, language: 'en' }),
         { name: 'Ana Mora', email: 'ana@example.test', phone: '+506 8888-0000', language: 'en' });
     // Con sesión, el nombre y el correo salen de la cuenta.
-    assert.deepEqual(leadRequest({ consent: '1' }, { full_name: 'Ana', email: 'ana@example.test' }), { name: 'Ana', email: 'ana@example.test', phone: '', language: 'es' });
+    assert.deepEqual(leadRequest({ consent: '1' }, { full_name: 'Ana', email: 'ana@example.test' }), { name: 'Ana', email: 'ana@example.test', phone: '', language: 'en' });
 });
 
 test('«Avísame»: escribir un correo ajeno varias veces no borra los datos de su dueña', async () => {

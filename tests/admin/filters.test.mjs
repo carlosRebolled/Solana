@@ -1,4 +1,5 @@
 // Barra de filtros de las listas del panel: direcciones, fichas, cuenta de resultados y textos escapados.
+import './es.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { exportLabel, filterBar, filterSelect, filterSummary, hasFilters, listUrl, moreFilters, readFilters } from '../../site/admin/core/filters.js';

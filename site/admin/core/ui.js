@@ -5,6 +5,7 @@ import { session } from './state.js';
 import { matchesText } from './text.js';
 import { listUrl } from './filters.js';
 import { listLoading } from './html.js';
+import { tr, locale } from './language.js';
 import { showToast } from '../../js/toasts.js';
 import { ask, askUnsaved, submitAndWait } from '../../js/ask.js';
 
@@ -52,11 +53,11 @@ export function bindListSearch(el) {
         const count = el.querySelector('[data-list-count]');
         const rows = [...el.querySelectorAll('.adm-table tbody tr')].filter((row) => !row.querySelector('.adm-empty'));
         // Los botones de cada fila no cuentan: «borrar» encontraría todas. Una fila puede decir en qué se busca (data-search).
-        for (const row of rows) row.hidden = !matchesText(row.dataset.search ?? [...row.cells].filter((cell) => cell.dataset.label !== 'Acciones').map((cell) => cell.textContent).join(' '), input.value);
+        for (const row of rows) row.hidden = !matchesText(row.dataset.search ?? [...row.cells].filter((cell) => !cell.classList.contains('is-actions')).map((cell) => cell.textContent).join(' '), input.value);
         const shown = rows.filter((row) => !row.hidden).length;
         // Sin nada escrito se ve la cuenta completa, si la vista la trae («12 interesados»).
         count.dataset.whole ??= count.textContent;
-        count.textContent = !input.value.trim() ? count.dataset.whole : shown ? `${shown} de ${rows.length}` : 'Nada coincide con lo que escribiste.';
+        count.textContent = !input.value.trim() ? count.dataset.whole : shown ? `${shown} ${tr('de', 'of')} ${rows.length}` : tr('Nada coincide con lo que escribiste.', 'Nothing matches what you typed.');
         el.dispatchEvent(new CustomEvent('adm:filtered', { detail: { shown, total: rows.length } }));
     };
     input.addEventListener('input', () => { apply(); keepSearch(el, input.value.trim()); });
@@ -231,21 +232,21 @@ export function bindRowMenus(root) {
 export const bindCopy = (root) => root.addEventListener('click', async (event) => {
     const text = event.target.closest('[data-copy]')?.dataset.copy;
     if (!text) return;
-    try { await navigator.clipboard.writeText(text); toast(`Copiado: ${text}`); } catch { toast(`No se pudo copiar. El código es ${text}.`, true); }
+    try { await navigator.clipboard.writeText(text); toast(tr(`Copiado: ${text}`, `Copied: ${text}`)); } catch { toast(tr(`No se pudo copiar. El código es ${text}.`, `It could not be copied. The code is ${text}.`), true); }
 });
 
 // ---------- Avisos ----------
 
 // `tone`: done (se hizo), error o info (ni lo uno ni lo otro). Ver site/js/toasts.js.
 export function toast(message, error = false, tone = error ? 'error' : 'done') {
-    showToast($('adm-toasts'), { html: esc(message), tone, seconds: Math.max(error ? 8 : 5, String(message).length * 0.07), className: `adm-toast${error ? ' error' : ''}`, closeLabel: 'Cerrar aviso' });
+    showToast($('adm-toasts'), { html: esc(message), tone, seconds: Math.max(error ? 8 : 5, String(message).length * 0.07), className: `adm-toast${error ? ' error' : ''}`, closeLabel: tr('Cerrar aviso', 'Dismiss') });
 }
 
 // Decir que no a una confirmación no es una falla: se avisa sin color de error.
 export function fail(error) {
     if (error?.status === 401) return sessionEnded();
     if (error?.shown) return; // ya se lee en su formulario
-    toast(error?.message ?? 'Algo salió mal.', error?.code !== 'cancelled', error?.code === 'cancelled' ? 'info' : 'error');
+    toast(error?.message ?? tr('Algo salió mal.', 'Something went wrong.'), error?.code !== 'cancelled', error?.code === 'cancelled' ? 'info' : 'error');
 }
 
 // Ejecuta una acción con el botón desactivado mientras espera. Los errores se muestran como aviso.
@@ -283,7 +284,7 @@ const snapshot = (form) => JSON.stringify([...form.elements].filter((input) => i
 }));
 
 // El servidor nombra los campos por su nombre interno. Casi siempre es el del formulario; estos no.
-const FIELD_ALIASES = { contactEmail: 'email', discountContactEmail: 'email', location: 'location_es', hours: 'hours_es' };
+const FIELD_ALIASES = { contactEmail: 'email', discountContactEmail: 'email', location: 'location_en', hours: 'hours_en' };
 
 function fieldOf(form, name) {
     const found = form.elements.namedItem(name) ?? form.elements.namedItem(FIELD_ALIASES[name] ?? '');
@@ -291,15 +292,15 @@ function fieldOf(form, name) {
 }
 
 // Muestra el error en su formulario: marca el campo, pone ahí el cursor y lo llama como se lee en
-// pantalla («Título (español)») y no por su nombre interno («title_es»). Devuelve el texto mostrado.
+// pantalla («Título (español)» o «Title (English)») y no por su nombre interno («title_es»). Devuelve el texto mostrado.
 export function showFormError(form, error) {
     const name = error?.details?.field;
     const input = name ? fieldOf(form, name) : null;
-    let message = error?.message ?? 'No se pudo guardar.';
+    let message = error?.message ?? tr('No se pudo guardar.', 'It could not be saved.');
     if (input) {
         const label = input.labels?.[0];
         const text = (label?.querySelector('span') ?? label)?.textContent.trim();
-        if (text) message = message.replaceAll(`«${name}»`, `«${text}»`);
+        if (text) message = message.replaceAll(`«${name}»`, `«${text}»`).replaceAll(`“${name}”`, `“${text}”`);
         input.setAttribute('aria-invalid', 'true');
         input.focus();
     }
@@ -319,10 +320,11 @@ const inView = (node) => { const place = node?.getBoundingClientRect(); return B
 // Envía un formulario de la página (no de una ventana): bloquea su botón y, si algo falla, marca el campo y lo dice junto al
 // botón. El aviso emergente sale solo si ese texto no está a la vista: repetido, taparía el botón. Devuelve true si se guardó.
 export function submitForm(form, action) {
-    const sent = snapshot(form);
-    const values = formData(form);
     clearFormError(form);
     return busy(form.querySelector('[type="submit"]'), async () => {
+        if (!(await askAboutSpanish(form))) return undefined;
+        const sent = snapshot(form);
+        const values = formData(form);
         try {
             await action(values, form);
         } catch (error) {
@@ -336,6 +338,31 @@ export function submitForm(form, action) {
         markDirty(form);
         return true;
     });
+}
+
+// Un texto en español que decía lo mismo que en inglés casi siempre es la copia que se guardó al dejarlo vacío. Si ahora solo se
+// corrige el inglés, el español se queda con lo de antes y nadie lo nota. No se cambia sin preguntar: también puede ser un
+// texto en español que apenas se está traduciendo. Devuelve si se sigue guardando.
+async function askAboutSpanish(form) {
+    const [before, now] = [drawn.get(form) ?? {}, formData(form)];
+    const pairs = Object.keys(now).filter((name) => name.endsWith('_es')).map((es) => [es, es.replace(/_es$/, '_en')])
+        .filter(([es, en]) => now[es] && now[es] === before[es] && now[es] === before[en] && now[en] && now[en] !== before[en]);
+    if (!pairs.length) return true;
+    const texts = pairs.map(([es]) => (now[es].length > 70 ? `${now[es].slice(0, 67).trimEnd()}…` : now[es])).map((text) => tr(`«${text}»`, `“${text}”`));
+    const old = new Intl.ListFormat(locale()).format(texts);
+    const answer = await ask({
+        title: tr('¿Cambiar también el español?', 'Update the Spanish too?'),
+        text: tr(`Decía lo mismo en los dos idiomas y solo cambiaste el inglés. En español sigue diciendo ${old}.`, `Both languages had the same text and you only changed the English. The Spanish still says ${old}.`),
+        cancel: tr('Escribirlo en español', 'Write it in Spanish'),
+        options: [
+            { value: 'keep', label: tr('Dejarlo así', 'Leave it'), tone: 'quiet' },
+            { value: 'english', label: tr('Usar el inglés', 'Use the English text') }
+        ]
+    });
+    const spanish = pairs.map(([es, en]) => [form.elements.namedItem(es), now[en]]);
+    if (answer === 'english') for (const [input, text] of spanish) { input.value = text; input.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (answer === null) spanish[0][0].focus();
+    return answer !== null;
 }
 
 // ---------- Cambios sin guardar ----------
@@ -379,16 +406,15 @@ if (globalThis.document?.addEventListener) for (const type of ['input', 'change'
 export const pageChanged = () => [...$('adm-main').querySelectorAll('form')].some(changed);
 export const hasUnsaved = () => Boolean(suspended) || dialogChanged() || pageChanged();
 
-const spanish = (text) => text; // el panel solo está en español
-// «Guardar y salir» se ofrece solo si el botón del formulario de verdad dice «Guardar»: nunca para enviar un correo o un aviso.
-const canSave = (form) => /^guardar/i.test(form?.querySelector('[type="submit"]')?.textContent.trim() ?? '');
+// «Guardar y salir» se ofrece solo si el botón del formulario de verdad dice «Guardar» («Save» en inglés): nunca para enviar un correo o un aviso.
+const canSave = (form) => /^(guardar|save)\b/i.test(form?.querySelector('[type="submit"]')?.textContent.trim() ?? '');
 
 // Antes de cambiar de sección o de cerrar la sesión: pregunta y, si la persona quiere, guarda. true = se puede salir.
 export async function confirmLeave() {
     if (!hasUnsaved()) return true;
     const forms = [...(dialogChanged() ? [current.form] : []), ...[...$('adm-main').querySelectorAll('form')].filter(changed)];
     const [form] = forms;
-    const answer = await askUnsaved({ text: 'Si sales ahora, se pierde lo que escribiste aquí.', save: !suspended && forms.length === 1 && canSave(form) }, spanish);
+    const answer = await askUnsaved({ text: tr('Si sales ahora, se pierde lo que escribiste aquí.', 'If you leave now, you’ll lose what you wrote here.'), save: !suspended && forms.length === 1 && canSave(form) }, tr);
     if (answer !== 'save') return answer === 'leave';
     await submitAndWait(form);
     return !form.isConnected || !hasUnsaved();
@@ -460,7 +486,7 @@ const dialogChanged = () => Boolean(current?.form) && current.start !== snapshot
 export async function closeDialog() {
     if (dialogChanged()) {
         const { form } = current;
-        const answer = await askUnsaved({ text: 'Si cierras esta ventana, se pierde lo que escribiste.', save: canSave(form), closing: true }, spanish);
+        const answer = await askUnsaved({ text: tr('Si cierras esta ventana, se pierde lo que escribiste.', 'If you close this window, you’ll lose what you wrote.'), save: canSave(form), closing: true }, tr);
         if (answer === 'save') await submitAndWait(form); // si se guarda, la ventana se cierra sola
         if (answer !== 'leave') return !$('adm-dialog').open;
     }
@@ -515,6 +541,7 @@ export function dialog(html, { onSubmit, onClose, onStale = refresh, wide = fals
     box.append($('adm-toasts'));
     box.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', closeDialog));
     const form = box.querySelector('form');
+    if (form) drawn.set(form, formData(form));
     const opened = { form: guard ? form : null, start: form && snapshot(form), onClose };
     current = opened;
     if (form && onSubmit) {
@@ -524,6 +551,7 @@ export function dialog(html, { onSubmit, onClose, onStale = refresh, wide = fals
             clearFormError(form);
             submit.disabled = true;
             try {
+                if (!(await askAboutSpanish(form))) return;
                 await onSubmit(formData(form), form);
                 opened.form = null;
                 if (current === opened) box.close();
@@ -579,17 +607,17 @@ export function resumeDialog() {
 }
 
 // Pregunta antes de una acción. Se abre encima de lo que haya y no lo cierra. `title` dice qué va a pasar («¿Borrar el cupón?»).
-export async function confirmAction(message, { label = 'Confirmar', danger = true, title = '¿Seguro?' } = {}) {
-    const icon = /^(borrar|quitar)/i.test(label) ? 'delete' : danger ? 'warn' : 'question';
+export async function confirmAction(message, { label = tr('Confirmar', 'Confirm'), danger = true, title = tr('¿Seguro?', 'Are you sure?') } = {}) {
+    const icon = /^(borrar|quitar|delete|remove)/i.test(label) ? 'delete' : danger ? 'warn' : 'question';
     return (await ask({ icon, title, text: message, options: [{ value: true, label, tone: danger ? 'danger' : 'primary' }] })) === true;
 }
 
 export function showLink(title, text, link) {
     const box = dialog(`<div class="adm-dialog-body"><h2>${esc(title)}</h2><p>${esc(text)}</p>
-        <div class="adm-copy"><input type="text" readonly value="${esc(link)}" aria-label="Enlace"><button class="adm-btn" type="button" data-copy>Copiar</button></div>
-        <div class="adm-form-foot"><button class="adm-btn ghost" type="button" data-close>Listo</button></div></div>`);
+        <div class="adm-copy"><input type="text" readonly value="${esc(link)}" aria-label="${tr('Enlace', 'Link')}"><button class="adm-btn" type="button" data-copy>${tr('Copiar', 'Copy')}</button></div>
+        <div class="adm-form-foot"><button class="adm-btn ghost" type="button" data-close>${tr('Listo', 'Done')}</button></div></div>`);
     box.querySelector('[data-copy]').addEventListener('click', async () => {
         box.querySelector('input').select();
-        try { await navigator.clipboard.writeText(link); toast('Enlace copiado.'); } catch { toast('Selecciona el enlace y cópialo.'); }
+        try { await navigator.clipboard.writeText(link); toast(tr('Enlace copiado.', 'Link copied.')); } catch { toast(tr('Selecciona el enlace y cópialo.', 'Select the link and copy it.')); }
     });
 }
