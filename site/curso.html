@@ -89,18 +89,18 @@
                             </div>
                             <button class="d-btn is-primary" id="buy-now" type="button"></button>
                             <button class="d-btn is-ghost cd-chair" id="scholarship-toggle" type="button" aria-expanded="false" aria-controls="scholarship-form" data-en="I have a scholarship code" data-es="Tengo un código de beca">I have a scholarship code</button>
-                            <form class="cd-scholarship" id="scholarship-form" novalidate hidden>
+                            <form method="dialog" class="cd-scholarship" id="scholarship-form" novalidate hidden>
                                 <label for="scholarship-code" data-en="Code from your school or institution" data-es="Código de tu colegio o institución">Code from your school or institution</label>
                                 <div class="cd-scholarship-row"><input id="scholarship-code" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="BECA-XXXXXX" style="text-transform:uppercase"><button class="d-btn is-primary" type="submit" data-en="Use scholarship" data-es="Usar beca">Use scholarship</button></div>
                             </form>
                             <button class="cd-cart-link" id="add-course" type="button"></button>
                             <p class="form-message" id="buy-message" role="status" aria-live="polite"></p>
-                            <div class="cd-includes">
-                                <h2 class="buy-includes-title" data-en="This course includes" data-es="Este curso incluye">This course includes</h2>
-                                <ul class="buy-includes" id="buy-includes"></ul>
-                            </div>
                             <p class="buy-trust" data-en="Secure payment with PayPal · Progress saved in your account" data-es="Pago seguro con PayPal · Progreso guardado en tu cuenta">Secure payment with PayPal · Progress saved in your account</p>
                         </div>
+                    </div>
+                    <div class="cd-includes">
+                        <h2 class="buy-includes-title" data-en="This course includes" data-es="Este curso incluye">This course includes</h2>
+                        <ul class="buy-includes" id="buy-includes"></ul>
                     </div>
                 </div>
             </section>

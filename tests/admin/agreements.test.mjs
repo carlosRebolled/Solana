@@ -12,6 +12,7 @@ globalThis.localStorage = {
 globalThis.location = { origin: 'https://demo.test', pathname: '/Solana/admin.html' };
 
 const { agreementsPage, agreementForm, agreementDetail } = await import('../../site/admin/views/agreements.js');
+const { endOfDay, expiryNote } = await import('../../site/admin/core/format.js');
 const { certificatesSection } = await import('../../site/admin/views/users.js');
 const { demoRequest, startSession } = await import('../../site/admin/models/demo/server.js');
 const store = await import('../../site/admin/models/demo/store.js');
@@ -34,6 +35,25 @@ test('lista de convenios: código, cursos, becas usadas y estado, sin HTML ajeno
     assert.match(html, /Cualquier curso a la venta/);
     for (const label of ['Sin cupos', 'Inactivo', 'Vencido']) assert.match(html, new RegExp(label));
     assert.match(agreementsPage({ agreements: [], courses }), /Todavía no hay convenios/);
+});
+
+test('editar un convenio conserva sus cursos aunque estén archivados, en borrador o borrados', () => {
+    const list = [...courses, { id: 'viejo', title_es: 'Curso viejo', status: 'archived' }, { id: 'otro', title_es: 'Otro archivado', status: 'archived' }];
+    const form = agreementForm(agreement({ courses: ['viejo', 'ya-no-existe'] }), list);
+    assert.match(form, /value="viejo" checked><span>Curso viejo <small class="adm-muted">\(Archivado\)/);
+    assert.match(form, /value="ya-no-existe" checked><span>ya-no-existe <small class="adm-muted">\(Curso borrado\)/);
+    assert.doesNotMatch(form, /value="otro"/, 'los demás archivados no se ofrecen');
+    assert.doesNotMatch(agreementForm(null, list), /value="viejo"/);
+});
+
+test('vencimiento: vale hasta el final del día elegido en Costa Rica y se muestra ese mismo día', () => {
+    const expires_at = new Date(endOfDay('2026-12-31')).toISOString();
+    assert.equal(expires_at, '2027-01-01T05:59:59.000Z');
+    assert.match(agreementForm(agreement({ expires_at }), courses), /name="expires_at" type="date" value="2026-12-31"/);
+    assert.match(agreementsPage({ agreements: [agreement({ expires_at })], courses }), /31 dic 2026/);
+    assert.equal(endOfDay(''), '');
+    assert.match(expiryNote('2020-01-01'), /ya pasó/);
+    assert.equal(expiryNote('2099-01-01') + expiryNote(''), '');
 });
 
 test('formulario y detalle del convenio', () => {

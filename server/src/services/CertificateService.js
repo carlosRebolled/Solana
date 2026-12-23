@@ -1,10 +1,12 @@
 // Certificados de finalización: se emiten en el servidor al completar todas las clases de un curso
 // con acceso, con un folio que cualquiera puede verificar en /certificado.html.
 import { Certificate, newFolio } from '../models/Certificate.js';
+import { lessonsOpen } from '../lib/courseSale.js';
 
-// Emite los certificados que falten (puede no haber ninguno). Devuelve los nuevos.
+// Emite los certificados que falten (puede no haber ninguno). Un Early Bird que todavía no abre no cuenta: sus clases
+// no se pudieron ver. Devuelve los nuevos.
 export async function issueCertificates(env, user) {
-    const pending = await Certificate.pendingFor(env.DB, user.id);
+    const pending = (await Certificate.pendingFor(env.DB, user.id)).filter((course) => lessonsOpen(course));
     if (!pending.length) return [];
     const issuedAt = new Date().toISOString();
     const rows = pending.map((course) => ({

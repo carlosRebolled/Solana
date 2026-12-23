@@ -5,6 +5,7 @@
 
 body.checkout-ui, body.auth-ui, #cart-dialog {
     --dc-icon-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M12 11v6M12 7.5v.5'/%3E%3C/svg%3E");
+    --dc-icon-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M12 7v6M12 16.5v.5'/%3E%3C/svg%3E");
     --dc-icon-check-circle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='m8 12.5 2.8 2.8L16.5 9.5'/%3E%3C/svg%3E");
     --dc-icon-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E");
     --dc-icon-trash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'/%3E%3C/svg%3E");
@@ -12,6 +13,18 @@ body.checkout-ui, body.auth-ui, #cart-dialog {
     --dc-icon-eye: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
     --dc-icon-eye-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3l18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7c1.9 0 3.6-.6 5-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2'/%3E%3C/svg%3E");
 }
+
+/* El encabezado queda fijo arriba: al llevar el foco a un campo, la página se detiene antes de que lo tape. */
+html:has(body:is(.checkout-ui, .auth-ui)) { scroll-padding-top: 7.5rem; }
+
+/* Error y aviso: los colores de estado de theme.css (el respaldo es el mismo valor). En los modos oscuros el rojo sirve
+   para bordes e íconos, no para leer: el texto del error va en --d-text. El foco sigue en el color de acento, así un
+   campo con error no se confunde con el campo elegido. */
+body.checkout-ui, body.auth-ui { --dc-danger: var(--d-danger, #F87171); --dc-warning: var(--d-warning, #FB923C); }
+html:root[data-theme="light"] :is(body.checkout-ui, body.auth-ui) { --dc-danger: var(--d-danger, #B3261E); --dc-warning: var(--d-warning, #9A4A0B); }
+:is(body.checkout-ui, body.auth-ui) :is(.co-input, .auth-input)[aria-invalid="true"] { --d-line-strong: var(--dc-danger); box-shadow: inset 0 0 0 1px var(--dc-danger); }
+:is(body.checkout-ui, body.auth-ui) input[type="checkbox"][aria-invalid="true"]:not(:focus-visible) { outline: 2px solid var(--dc-danger); outline-offset: 2px; }
+:is(.co-error, .co-message.is-error, .co-discount-message.is-error, .auth-message.is-error)::before { content: ""; flex: none; width: 1.15em; height: 1.15em; margin-top: .15em; background: var(--dc-danger); -webkit-mask: var(--dc-icon-alert) center / contain no-repeat; mask: var(--dc-icon-alert) center / contain no-repeat; }
 
 /* ═════════════════════════════ Pago (pago.html) ═════════════════════════════ */
 body.checkout-ui .co-page { padding: 56px 0 72px; border-bottom: 0; }
@@ -42,6 +55,9 @@ body.checkout-ui .co-steps [data-current] .co-step-mark { border-color: var(--d-
 html:root body.checkout-ui .co-note { box-sizing: border-box; display: flex; align-items: center; gap: 12px; max-width: 672px; margin: 0 !important; padding: 12px 16px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: color-mix(in srgb, var(--d-alt) 85%, transparent); color: var(--d-muted) !important; font: 400 0.75rem/1.5 var(--d-font); font-size: 0.75rem !important; }
 body.checkout-ui .co-note::before, #cart-dialog > p.muted:not(#checkout-status)::before { content: ""; flex: none; width: 18px; height: 18px; background: var(--d-accent); -webkit-mask: var(--dc-icon-info) center / contain no-repeat; mask: var(--dc-icon-info) center / contain no-repeat; }
 body.checkout-ui .co-note[hidden] { display: none; }
+html:root body.checkout-ui .co-note.is-warning { flex-wrap: wrap; border-color: var(--dc-warning); color: var(--d-text) !important; }
+body.checkout-ui .co-note.is-warning > span { flex: 1 1 14rem; }
+body.checkout-ui .co-note.is-warning::before { background: var(--dc-warning); -webkit-mask-image: var(--dc-icon-alert); mask-image: var(--dc-icon-alert); }
 
 /* Dos columnas: formulario y resumen */
 body.checkout-ui .co-layout { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 32px; align-items: start; margin-top: 32px; }
@@ -58,10 +74,12 @@ body.checkout-ui .co-field { display: flex; flex-direction: column; gap: 6px; mi
 html:root body.checkout-ui .co-input { box-sizing: border-box; width: 100%; height: 44px; margin: 0; padding: 0 16px; border: 1px solid var(--d-line-strong); border-radius: 12px; background: var(--d-field-alt); color: var(--d-text); font: 400 0.8125rem/1.2 var(--d-font); }
 html:root body.checkout-ui select.co-input { padding-right: 36px; appearance: none; -webkit-appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--d-muted) 50%), linear-gradient(135deg, var(--d-muted) 50%, transparent 50%); background-position: calc(100% - 20px) 19px, calc(100% - 15px) 19px; background-size: 5px 5px; background-repeat: no-repeat; }
 body.checkout-ui select.co-input option { background: var(--d-card); color: var(--d-text); }
-body.checkout-ui .co-input::placeholder { color: color-mix(in srgb, var(--d-muted) 75%, transparent); }
+body.checkout-ui .co-input::placeholder { color: color-mix(in srgb, var(--d-muted) 90%, transparent); }
 body.checkout-ui .co-input:focus { border-color: var(--d-accent); outline: 2px solid var(--d-accent); outline-offset: 1px; }
-body.checkout-ui .co-input[aria-invalid="true"] { border-color: var(--d-accent); box-shadow: inset 0 0 0 1px var(--d-accent); }
 body.checkout-ui .co-input:disabled { opacity: .6; }
+/* Qué falta en un campo: debajo de él. Vacío no ocupa lugar. */
+body.checkout-ui .co-error { display: flex; gap: 6px; margin: 0; color: var(--d-text); font: 500 0.75rem/1.45 var(--d-font); }
+body.checkout-ui .co-error:empty { display: none; }
 
 /* Medio de pago */
 body.checkout-ui .co-methods { display: flex; flex-direction: column; gap: 12px; }
@@ -79,15 +97,26 @@ body.checkout-ui .co-method-tag.is-soon { padding: 2px 8px; border: 1px solid va
 
 /* Condiciones, mensajes y botón de pago */
 body.checkout-ui .co-submit { display: flex; flex-direction: column; gap: 16px; }
+body.checkout-ui .co-terms { display: grid; gap: 8px; justify-items: start; }
 body.checkout-ui .co-check { display: inline-flex; align-items: flex-start; gap: 12px; color: var(--d-muted); font: 400 0.75rem/1.5 var(--d-font); cursor: pointer; }
 body.checkout-ui .co-check input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--d-accent); }
 body.checkout-ui .co-check:has(input[aria-invalid="true"]) { color: var(--d-text); }
 html:root body.checkout-ui .co-message { margin: 0; padding: 10px 16px; border: 1px solid var(--d-line-strong); border-radius: 12px; background: var(--d-card); color: var(--d-text); box-shadow: none; font: 400 0.8125rem/1.5 var(--d-font); }
+html:root body.checkout-ui .co-message.is-error { display: flex; gap: 8px; border-color: var(--dc-danger); font-weight: 500; }
 html:root body.checkout-ui .co-message:empty { display: none; }
-html:root body.checkout-ui .co-message.is-error { border-color: var(--d-accent); color: var(--d-accent); background: var(--d-card); font-weight: 500; }
+/* Junto al botón: por qué todavía no se puede pagar, un pago sin confirmar o un pedido que quedó en cero. */
+body.checkout-ui .co-pay-notice { position: relative; display: grid; gap: 12px; justify-items: start; padding: 14px 16px 14px 46px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-card); color: var(--d-text); font: 400 0.8125rem/1.5 var(--d-font); }
+body.checkout-ui .co-pay-notice::before { content: ""; position: absolute; top: 15px; left: 16px; width: 18px; height: 18px; background: var(--d-accent); -webkit-mask: var(--dc-icon-info) center / contain no-repeat; mask: var(--dc-icon-info) center / contain no-repeat; }
+body.checkout-ui .co-pay-notice[hidden] { display: none; }
+body.checkout-ui .co-pay-notice p { margin: 0; }
+body.checkout-ui .co-pay-notice a { color: var(--d-accent); font-weight: 600; text-underline-offset: 2px; }
+body.checkout-ui .co-pay-notice.is-warning { border-color: var(--dc-warning); }
+body.checkout-ui .co-pay-notice.is-warning::before { background: var(--dc-warning); -webkit-mask-image: var(--dc-icon-alert); mask-image: var(--dc-icon-alert); }
 body.checkout-ui .co-pay { width: 100%; min-height: 52px; border-radius: var(--d-radius-btn); font-size: 0.875rem; }
 body.checkout-ui .co-pay:disabled { opacity: .55; cursor: not-allowed; }
 body.checkout-ui .co-pay:disabled:hover { background: var(--d-accent); }
+/* Pagos apagados: no se ve como un botón listo para pagar, y su texto se lee completo. */
+body.checkout-ui .co-pay.is-off, body.checkout-ui .co-pay.is-off:hover { border: 1px solid var(--d-line-strong); background: transparent; color: var(--d-text); opacity: 1; }
 body.checkout-ui .co-small { margin: 0; color: var(--d-muted); font: 400 0.75rem/1.5 var(--d-font); }
 body.checkout-ui .co-small a { color: var(--d-accent); }
 
@@ -97,11 +126,11 @@ body.checkout-ui .co-approval[hidden] { display: none; }
 body.checkout-ui .co-approval p, body.checkout-ui .co-approval ul { margin: 0; }
 body.checkout-ui .co-approval ul { padding-left: 20px; color: var(--d-muted); }
 body.checkout-ui .co-approval .demo-approved { color: var(--d-accent); font-weight: 600; font-size: 0.9375rem; }
-body.checkout-ui .co-approval .demo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-html:root body.checkout-ui .co-approval .btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--d-line-strong); border-radius: 12px; background: transparent; color: var(--d-text); font: 600 0.8125rem/1.2 var(--d-font); text-decoration: none; cursor: pointer; justify-self: start; }
-html:root body.checkout-ui .co-approval .btn-primary { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); }
-html:root body.checkout-ui .co-approval .btn:hover { border-color: var(--d-accent); }
-html:root body.checkout-ui .co-approval .btn-primary:hover { background: var(--d-accent-hover); }
+body.checkout-ui .demo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+html:root body.checkout-ui :is(.co-approval, .co-pay-notice, .co-note) .btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--d-line-strong); border-radius: 12px; background: transparent; color: var(--d-text); font: 600 0.8125rem/1.2 var(--d-font); text-decoration: none; cursor: pointer; justify-self: start; }
+html:root body.checkout-ui :is(.co-approval, .co-pay-notice, .co-note) .btn-primary { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); }
+html:root body.checkout-ui :is(.co-approval, .co-pay-notice, .co-note) .btn:hover { border-color: var(--d-accent); }
+html:root body.checkout-ui :is(.co-approval, .co-pay-notice, .co-note) .btn-primary:hover { background: var(--d-accent-hover); }
 body.checkout-ui #paypal-buttons { max-width: 420px; }
 
 /* Resumen del pedido */
@@ -132,12 +161,12 @@ body.checkout-ui .co-apply { flex: none; min-height: 42px; padding: 0 16px; bord
 body.checkout-ui .co-apply:disabled { opacity: .55; cursor: not-allowed; }
 body.checkout-ui .co-discount-message { margin: 0; color: var(--d-accent); font: 400 0.75rem/1.4 var(--d-font); }
 body.checkout-ui .co-discount-message:empty, body.checkout-ui #discount-help[hidden] { display: none; }
-body.checkout-ui .co-discount-message.is-error { color: var(--d-text); font-weight: 500; }
+body.checkout-ui .co-discount-message.is-error:not(:empty) { display: flex; gap: 6px; color: var(--d-text); font-weight: 500; }
 body.checkout-ui .co-totals { display: flex; flex-direction: column; gap: 12px; margin: 0; padding-top: 16px; border-top: 1px solid var(--d-line); }
 body.checkout-ui .co-totals > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
 body.checkout-ui .co-totals > div[hidden] { display: none; }
 body.checkout-ui .co-totals dt, body.checkout-ui .co-totals dd { margin: 0; }
-body.checkout-ui .co-totals dd { color: var(--d-text); font-variant-numeric: tabular-nums; }
+body.checkout-ui .co-totals dd { color: var(--d-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 body.checkout-ui .co-totals > div:first-child dd { font-weight: 600; }
 body.checkout-ui .co-totals > div:nth-child(3) dd { color: var(--d-muted); }
 body.checkout-ui .co-totals .d-link { margin-left: 4px; font-size: 0.75rem; }
@@ -167,7 +196,7 @@ html:root[data-a11y-readable] #cart-dialog h2 { font-family: var(--d-font); }
 #cart-dialog .cart-badge { padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--d-accent) 45%, transparent); background: var(--d-field-alt); color: var(--d-accent); font: 600 0.6875rem/1.3 var(--d-font); white-space: nowrap; }
 #cart-dialog .cart-badge[hidden] { display: none; }
 #cart-dialog .dialog-heading form { margin: 0 0 0 auto; }
-html:root #cart-dialog .dialog-heading button { box-sizing: border-box; display: grid; place-items: center; width: 36px; min-width: 0; height: 36px; min-height: 0; padding: 0; border: 1px solid var(--d-line-strong); border-radius: 4px; background: transparent; color: var(--d-muted); font-size: 0; cursor: pointer; }
+html:root #cart-dialog .dialog-heading button { box-sizing: border-box; display: grid; place-content: center; place-items: center; gap: 0; width: 36px; min-width: 0; height: 36px; min-height: 0; padding: 0; border: 1px solid var(--d-line-strong); border-radius: 4px; background: transparent; color: var(--d-muted); font-size: 0; cursor: pointer; }
 #cart-dialog .dialog-heading button::before { content: ""; width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--dc-icon-close) center / contain no-repeat; mask: var(--dc-icon-close) center / contain no-repeat; }
 html:root #cart-dialog .dialog-heading button:hover { border-color: var(--d-accent); color: var(--d-text); }
 html:root #cart-dialog > p.muted:not(#checkout-status) { display: flex; align-items: center; gap: 12px; margin: 24px 24px 0; padding: 12px 16px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-field-alt); color: var(--d-muted); font: 400 0.75rem/1.5 var(--d-font); }
@@ -186,7 +215,7 @@ html:root #cart-dialog .cart-remove:hover { border-color: var(--d-accent); color
 #cart-dialog .cart-code label { color: var(--d-muted); font: 500 0.75rem/1.4 var(--d-font); }
 #cart-dialog .cart-code-row { display: flex; gap: 8px; }
 html:root #cart-dialog .cart-code input { box-sizing: border-box; flex: 1; min-width: 0; height: 42px; padding: 0 14px; border: 1px solid var(--d-line-strong); border-radius: 4px; background: var(--d-field-alt); color: var(--d-text); font: 400 0.8125rem/1 var(--d-font); }
-#cart-dialog .cart-code input::placeholder { color: color-mix(in srgb, var(--d-muted) 75%, transparent); }
+#cart-dialog .cart-code input::placeholder { color: color-mix(in srgb, var(--d-muted) 90%, transparent); }
 html:root #cart-dialog .cart-code button { flex: none; min-height: 42px; padding: 0 16px; border: 1px solid var(--d-line-strong); border-radius: 4px; background: var(--d-alt); color: var(--d-text); font: 600 0.8125rem/1 var(--d-font); cursor: pointer; }
 html:root #cart-dialog .cart-code button:hover { border-color: var(--d-accent); }
 #cart-dialog .cart-code small { color: var(--d-muted); font: 400 0.6875rem/1.4 var(--d-font); }
@@ -266,9 +295,8 @@ html:root body.auth-ui .auth-divider::before, html:root body.auth-ui .auth-divid
 body.auth-ui .auth-form { display: flex; flex-direction: column; gap: 16px; }
 body.auth-ui .auth-field { display: flex; flex-direction: column; gap: 6px; color: var(--d-text); font: 500 0.8125rem/1.3 var(--d-font); }
 html:root body.auth-ui .auth-input { box-sizing: border-box; width: 100%; height: 46px; margin: 0; padding: 0 16px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-field); color: var(--d-text); font: 400 0.875rem/1.2 var(--d-font); }
-body.auth-ui .auth-input::placeholder { color: color-mix(in srgb, var(--d-muted) 70%, transparent); }
+body.auth-ui .auth-input::placeholder { color: color-mix(in srgb, var(--d-muted) 90%, transparent); }
 body.auth-ui .auth-input:focus { border-color: var(--d-accent); outline: 2px solid var(--d-accent); outline-offset: 1px; }
-body.auth-ui .auth-input[aria-invalid="true"] { border-color: var(--d-accent); box-shadow: inset 0 0 0 1px var(--d-accent); }
 body.auth-ui .auth-pass { position: relative; display: block; }
 body.auth-ui .auth-pass .auth-input { padding-right: 48px; }
 body.auth-ui .auth-eye { position: absolute; top: 50%; right: 6px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--d-muted); transform: translateY(-50%); cursor: pointer; }
@@ -283,8 +311,9 @@ body.auth-ui .auth-check input { width: 16px; height: 16px; margin: 0; accent-co
 body.auth-ui .auth-check a, body.checkout-ui .co-check a { color: var(--d-accent); text-decoration: underline; text-underline-offset: 2px; }
 body.auth-ui .auth-hint { margin: -6px 0 0; color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); }
 html:root body.auth-ui .auth-message { margin: 0; padding: 10px 14px; border: 1px solid var(--d-line-strong); border-radius: 12px; background: var(--d-field); color: var(--d-text); box-shadow: none; font: 400 0.8125rem/1.5 var(--d-font); }
+body.auth-ui #auth-title:focus { outline: 0; }
+html:root body.auth-ui .auth-message.is-error { display: flex; gap: 8px; border-color: var(--dc-danger); font-weight: 500; }
 html:root body.auth-ui .auth-message:empty { display: none; }
-html:root body.auth-ui .auth-message.is-error { border-color: var(--d-accent); background: var(--d-field); color: var(--d-accent); font-weight: 500; }
 body.auth-ui .auth-submit { min-height: 44px; margin-top: 4px; padding: 0 16px; border: 0; border-radius: var(--d-radius-btn); background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.875rem/1.2 var(--d-font); cursor: pointer; }
 body.auth-ui .auth-submit:hover { background: var(--d-accent-hover); }
 body.auth-ui .auth-submit:disabled { opacity: .6; cursor: wait; }
@@ -303,8 +332,8 @@ body.auth-ui .auth-who { margin: 0; }
 body.auth-ui .auth-soon-note { margin: -6px 0 0; text-align: center; }
 
 /* Marca y pie de la tarjeta */
-body.auth-ui .auth-lockup { display: flex; align-items: center; justify-content: center; gap: 14px; padding-top: 8px; }
-body.auth-ui .auth-lockup-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--d-text); font: 500 1.375rem/1 var(--d-font); letter-spacing: -.02em; }
+body.auth-ui .auth-lockup { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; padding-top: 8px; }
+body.auth-ui .auth-lockup-brand { flex: none; display: inline-flex; align-items: center; gap: 10px; color: var(--d-text); font: 500 1.375rem/1 var(--d-font); letter-spacing: -.02em; }
 body.auth-ui .auth-lockup img { width: 28px; height: 28px; object-fit: contain; }
 body.auth-ui .auth-lockup p { max-width: 175px; margin: 0; color: var(--d-muted); font: 400 0.6875rem/1.35 var(--d-font); }
 body.auth-ui .auth-foot { margin: -8px 0 0; color: var(--d-muted); font: 400 0.8125rem/1.5 var(--d-font); text-align: center; }
@@ -362,8 +391,10 @@ html[data-theme="light"] body.auth-ui .pw-match[data-ok="true"] { color: #23783e
 html[data-theme="light"] body.auth-ui .pw-match { color: #9a5a00; }
 
 /* Teléfono: país con bandera y código, y el número al lado. */
-body.auth-ui .auth-phone { display: grid; grid-template-columns: minmax(0, 10.5rem) minmax(0, 1fr); gap: 8px; }
-body.auth-ui .auth-phone select { text-overflow: ellipsis; }
+body.auth-ui .auth-phone { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
+html:root body.auth-ui .auth-phone select { padding: 0 6px 0 12px; text-overflow: ellipsis; }
+/* En un celular no caben los dos: el país va arriba, para que se lea su código. */
+@media (max-width: 420px) { body.auth-ui .auth-phone { grid-template-columns: 1fr; } }
 
 /* «Crear cuenta» en la demostración (GitHub Pages): se ve el formulario, pero no crea cuentas. */
 body.auth-ui .auth-demo-note { margin: 0 0 4px; padding: 12px 14px; border: 1px solid color-mix(in srgb, #C8A27A 60%, transparent); border-radius: 12px; background: color-mix(in srgb, #C8A27A 16%, transparent); color: var(--d-text); font: 500 0.8125rem/1.5 var(--d-font); }

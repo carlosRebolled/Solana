@@ -1,7 +1,7 @@
 // Validación de mensajes «Escríbenos», ajustes del sitio, estado del campus y paginación.
 import { badRequest } from '../lib/http.js';
-import { text, optionalText, email, oneOf, integer, bool } from '../lib/validate.js';
-import { FEEDBACK_KINDS, FEEDBACK_STATUSES } from '../models/Feedback.js';
+import { text, optionalText, email, oneOf, integer, numeric, bool } from '../lib/validate.js';
+import { FEEDBACK_KINDS, FEEDBACK_STATUSES, PRIVACY_TOPIC } from '../models/Feedback.js';
 
 // Video público de la portada: solo letras y guiones (las clases de pago llevan número).
 export const INTRO_VIDEO = /^\.\/media\/[a-z]+(?:-[a-z]+)*\.mp4$/;
@@ -12,17 +12,20 @@ export function pageRequest(url) {
     return { page, pageSize: PAGE_SIZE, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE };
 }
 
-// `user` completa el nombre y el correo si la persona tiene sesión y no los escribió.
+// Con sesión, el mensaje queda en la cuenta y el nombre y el correo que falten salen de ella. Con «Enviar sin correo» el
+// sitio manda `email: null`: eso se respeta y no se guarda de quién es.
 export function feedbackRequest(body, user) {
+    const account = body.email === null ? null : user;
     return {
         kind: oneOf(body.kind, FEEDBACK_KINDS, { field: 'kind', fallback: 'pregunta' }),
         topic: optionalText(body.topic, { field: 'topic', max: 80 }),
         reference: optionalText(body.reference, { field: 'reference', max: 120 }),
         message: text(body.message, { field: 'message', min: 5, max: 4000, required: true }),
-        name: optionalText(body.name, { field: 'name', max: 100 }) ?? user?.full_name ?? null,
-        email: body.email ? email(body.email) : user?.email ?? null,
+        name: optionalText(body.name, { field: 'name', max: 100 }) ?? account?.full_name ?? null,
+        email: body.email ? email(body.email) : account?.email ?? null,
         page: optionalText(body.page, { field: 'page', max: 300 }),
-        language: oneOf(body.language, ['es', 'en'], { field: 'language', fallback: 'es' })
+        language: oneOf(body.language, ['es', 'en'], { field: 'language', fallback: 'es' }),
+        user_id: account?.id ?? null
     };
 }
 
@@ -49,6 +52,11 @@ export function leadRequest(body, user) {
     };
 }
 
+export function leadUpdateRequest(body) {
+    if (typeof body.notified !== 'boolean') throw badRequest('Indica si ya se avisó a esta persona.', { field: 'notified' });
+    return { notified: body.notified };
+}
+
 export const feedbackUpdateRequest = (body) => ({
     status: oneOf(body.status, FEEDBACK_STATUSES, { field: 'status' }),
     admin_note: optionalText(body.admin_note, { field: 'admin_note', max: 2000 })
@@ -56,7 +64,7 @@ export const feedbackUpdateRequest = (body) => ({
 
 export const feedbackFilterRequest = (url) => {
     const status = url.searchParams.get('status');
-    return FEEDBACK_STATUSES.includes(status) ? status : null;
+    return { status: FEEDBACK_STATUSES.includes(status) ? status : null, topic: url.searchParams.get('topic') === PRIVACY_TOPIC ? PRIVACY_TOPIC : null };
 };
 
 // Claves del campus que se guardan en el servidor (las mismas que usa el navegador).
@@ -66,6 +74,7 @@ export const STATE_KEYS = new Set([
     'solara-demo-badges', 'solara-demo-profile', 'solara-demo-favorites'
 ]);
 export const MAX_STATE_BYTES = 300 * 1024; // la foto de perfil recortada ocupa unos 40 KB
+export const MAX_STATE_BODY = 1024 * 1024; // el valor y su base, escritos como texto JSON
 
 export function stateKey(key) {
     if (!STATE_KEYS.has(key)) throw badRequest('Clave no permitida.');
@@ -79,6 +88,14 @@ export function stateValueRequest(body) {
     if (body.value.length > MAX_STATE_BYTES) throw badRequest('El valor es demasiado grande.');
     try { JSON.parse(body.value); } catch { throw badRequest('El valor no es JSON.'); }
     return body.value;
+}
+
+// `base` (opcional): el valor del que partió ese dispositivo, null si no había. Solo sirve para comparar. `lessons`
+// (opcional): con qué orden de clases se marcó el avance, { curso: lessonsVersion } según el catálogo de esa página.
+export function stateRequest(body) {
+    const { base, lessons } = body;
+    if (base !== undefined && base !== null && (typeof base !== 'string' || base.length > MAX_STATE_BYTES)) throw badRequest('El valor debe ser texto JSON.');
+    return { value: stateValueRequest(body), base, lessons: lessons && typeof lessons === 'object' ? lessons : null };
 }
 
 const pair = (value, field, max = 160) => [text(value?.[0], { field, max }), text(value?.[1], { field, max })];
@@ -96,7 +113,14 @@ const socialUrl = (value, field, name, host) => {
     return url.href;
 };
 
-// Forma de cada ajuste. Que la ruta de la portada exista se revisa en SettingService.
+// Nota de 0 a 5 con un decimal.
+function rating(value) {
+    const number = numeric(value);
+    if (!Number.isFinite(number)) throw badRequest('Escribe la calificación (puede ser 0).', { field: 'rating' });
+    return Math.min(5, Math.max(0, Math.round(number * 10) / 10));
+}
+
+// Forma de cada ajuste. Que la ruta de la portada exista se revisa en AdminService.saveSetting.
 const REWARD_AMOUNTS = ['profile', 'lesson', 'course', 'streak', 'review', 'referrer', 'referred'];
 
 export const settingRequests = {
@@ -128,7 +152,7 @@ export const settingRequests = {
             introVideo: video,
             students: { value: integer(value?.students?.value ?? 0, { field: 'students', min: 0, max: 10000000 }), demo: bool(value?.students?.demo) },
             rating: {
-                value: Math.min(5, Math.max(0, Math.round(Number(value?.rating?.value ?? 0) * 10) / 10 || 0)),
+                value: rating(value?.rating?.value ?? 0),
                 reviews: integer(value?.rating?.reviews ?? 0, { field: 'reviews', min: 0, max: 10000000 }),
                 demo: bool(value?.rating?.demo)
             },

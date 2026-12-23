@@ -1,7 +1,8 @@
 // Controlador del blog: lista, escribir, editar y borrar artículos.
 import { refresh } from '../core/events.js';
-import { toast, busy, dialog, confirmAction } from '../core/ui.js';
+import { toast, busy, dialog, openWith, confirmAction } from '../core/ui.js';
 import { session } from '../core/state.js';
+import { environment } from '../../js/environment.js';
 import { Posts } from '../models/blog.js';
 import { Courses, Media } from '../models/catalog.js';
 import { blogPage, postForm, imageLine, insertParagraph } from '../views/blog.js';
@@ -9,14 +10,14 @@ import { bindPickers } from './media.js';
 
 export async function index({ el }) {
     const [posts, courses, images, logos] = await Promise.all([Posts.all(), Courses.all(), Media.imageNames(), Media.logos()]);
-    el.innerHTML = blogPage({ posts, me: session.me });
+    el.innerHTML = blogPage({ posts, me: session.me, demo: !environment.backend });
 
-    const edit = async (summary) => {
-        const post = summary ? await Posts.find(summary.id) : null;
+    const edit = (post) => {
         const box = dialog(postForm(post, { images, courses, logos }), {
             wide: true,
             onSubmit: async (data) => {
-                await Posts.save(post, data);
+                // Con la fecha del último cambio, el servidor avisa si alguien más editó el artículo mientras tanto.
+                await Posts.save(post, { ...data, updated_at: post?.updated_at });
                 toast(data.status === 'published' ? 'Artículo publicado.' : 'Borrador guardado.');
                 refresh();
             }
@@ -31,8 +32,8 @@ export async function index({ el }) {
         const row = event.target.closest('[data-post]');
         if (!button || !row) return;
         const post = posts.find((item) => item.id === row.dataset.post);
-        if (button.matches('[data-edit]')) return busy(button, () => edit(post));
-        if (button.matches('[data-delete]') && (await confirmAction(`Se borrará el artículo «${post.title_es}». No se puede deshacer.`))) {
+        if (button.matches('[data-edit]')) return openWith(button, () => Posts.find(post.id), edit);
+        if (button.matches('[data-delete]') && (await confirmAction(`Se borrará el artículo «${post.title_es}». No se puede deshacer.`, { label: 'Borrar artículo' }))) {
             await busy(button, async () => { await Posts.remove(post.id); toast('Artículo borrado.'); refresh(); });
         }
     });

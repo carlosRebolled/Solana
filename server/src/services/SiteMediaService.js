@@ -2,68 +2,78 @@
 // «Imágenes y videos» y poder cambiarlos. Se hace solo al abrir la lista (mediaLibrary). Se copian a R2 con su registro en la tabla media;
 // desde entonces el sitio los entrega desde R2 (MediaController), así que reemplazarlos en el panel
 // cambia todas las páginas que los usan. Se puede repetir: lo que ya se trajo no se toca.
+import { badRequest, notFound } from '../lib/http.js';
+import { SITE_MEDIA, SHAPE_LOGOS } from '../config/siteMedia.js';
+import { storeImage, storeLogo } from './MediaService.js';
 import { Media, describe } from '../models/Media.js';
 import { MediaFolder } from '../models/MediaFolder.js';
-import { School, SCHOOL_SHAPES } from '../models/School.js';
+import { School } from '../models/School.js';
 
-// Formas de las escuelas → logo que las reemplaza (site/media/iconos/, hechos con scripts/school-icons.mjs).
-export const SHAPE_LOGOS = { compass: 'icono-brujula', leaf: 'icono-hoja', mountain: 'icono-montana', sun: 'icono-sol', people: 'icono-personas', tent: 'icono-carpa' };
+// Nombre que se guarda con el archivo original; al reemplazarlo desde el panel queda el del archivo nuevo.
+const ORIGINAL = 'Del sitio: ';
+// Un logo reemplazado puede haber cambiado de extensión: vale cualquiera de las tres.
+const variants = (key) => (key.startsWith('logos/') ? ['png', 'webp', 'jpg'].map((ext) => key.replace(/[^.]+$/, ext)) : [key]);
+const siteEntry = (key) => SITE_MEDIA.find(([, original]) => variants(original).includes(key));
 
-// [archivo en site/media/, clave en R2, carpeta]
-export const SITE_MEDIA = [
-    ['field.jpg', 'images/field.jpg', 'Portada del sitio'],
-    ['cartago-grabado.jpg', 'images/cartago-grabado.jpg', 'Portada del sitio'],
-    ['forest.jpg', 'images/forest.jpg', 'Portadas de cursos'],
-    ['trail.jpg', 'images/trail.jpg', 'Portadas de cursos'],
-    ['biodiversity.jpg', 'images/biodiversity.jpg', 'Portadas de cursos'],
-    ['pie-paisaje.jpg', 'images/pie-paisaje.jpg', 'Pie de página'],
-    // Fotos que se alternan en «Aprende. Vive. Crece.» de la portada (sales.js → XP_SLIDES).
-    ['paisaje-manuel-antonio.jpg', 'images/paisaje-manuel-antonio.jpg', 'Paisajes de Costa Rica'],
-    ['paisaje-arenal.jpg', 'images/paisaje-arenal.jpg', 'Paisajes de Costa Rica'],
-    ['paisaje-playa-el-jobo.jpg', 'images/paisaje-playa-el-jobo.jpg', 'Paisajes de Costa Rica'],
-    ['paisaje-monteverde.jpg', 'images/paisaje-monteverde.jpg', 'Paisajes de Costa Rica'],
-    ['paisaje-corcovado.jpg', 'images/paisaje-corcovado.jpg', 'Paisajes de Costa Rica'],
-    ['paisaje-irazu.jpg', 'images/paisaje-irazu.jpg', 'Paisajes de Costa Rica'],
-    // Grabados que se alternan en el sello del inicio de sesión (login-stamp.js), además de cartago-grabado.jpg.
-    ['grabado-manuel-antonio.jpg', 'images/grabado-manuel-antonio.jpg', 'Grabados del inicio de sesión'],
-    ['grabado-arenal.jpg', 'images/grabado-arenal.jpg', 'Grabados del inicio de sesión'],
-    ['grabado-playa-el-jobo.jpg', 'images/grabado-playa-el-jobo.jpg', 'Grabados del inicio de sesión'],
-    ['grabado-monteverde.jpg', 'images/grabado-monteverde.jpg', 'Grabados del inicio de sesión'],
-    ['grabado-corcovado.jpg', 'images/grabado-corcovado.jpg', 'Grabados del inicio de sesión'],
-    ['grabado-irazu.jpg', 'images/grabado-irazu.jpg', 'Grabados del inicio de sesión'],
-    ['solara-flor.png', 'logos/solara-flor.png', 'Marca'],
-    ['oportunidad-carrera.png', 'logos/oportunidad-carrera.png', 'Íconos de la portada'],
-    ['oportunidad-equipo.png', 'logos/oportunidad-equipo.png', 'Íconos de la portada'],
-    ['oportunidad-juego.png', 'logos/oportunidad-juego.png', 'Íconos de la portada'],
-    ...SCHOOL_SHAPES.map((shape) => [`iconos/${shape}.png`, `logos/${SHAPE_LOGOS[shape]}.png`, 'Íconos de escuelas'])
-];
+// ¿Se cambió esta imagen del sitio desde el panel?
+export async function siteImageReplaced(env, key) {
+    const image = await Media.find(env.DB, key);
+    return Boolean(image) && !image.original_name?.startsWith(ORIGINAL);
+}
 
-// Cuántos archivos del sitio faltan por traer (para mostrar el botón en el panel).
-export async function siteMediaMissing(env) {
-    const present = new Set((await Media.all(env.DB)).map((item) => item.key));
-    return SITE_MEDIA.filter(([, key]) => !present.has(key)).length;
+async function missingFiles(env) {
+    const present = await Media.existing(env.DB, SITE_MEDIA.flatMap(([, key]) => variants(key)));
+    return SITE_MEDIA.filter(([, key]) => !variants(key).some((option) => present.has(option)));
+}
+
+// Cuántos archivos del sitio faltan por traer.
+export const siteMediaMissing = async (env) => (await missingFiles(env)).length;
+
+// Archivo del sitio estático, o null si no está.
+async function siteFile(env, origin, file) {
+    const response = await env.ASSETS.fetch(new Request(new URL(`/media/${file}`, origin)));
+    if (!response.ok) return null;
+    const contentType = (response.headers.get('Content-Type') ?? (file.endsWith('.png') ? 'image/png' : 'image/jpeg')).split(';')[0];
+    return { bytes: await response.arrayBuffer(), contentType };
 }
 
 export async function importSiteMedia(env, origin, user) {
+    const statements = [];
     let imported = 0;
-    for (const [file, key, folder] of SITE_MEDIA) {
-        if (await Media.find(env.DB, key)) continue;
-        const response = await env.ASSETS.fetch(new Request(new URL(`/media/${file}`, origin)));
-        if (!response.ok) continue;
-        const bytes = await response.arrayBuffer();
-        const contentType = (response.headers.get('Content-Type') ?? (file.endsWith('.png') ? 'image/png' : 'image/jpeg')).split(';')[0];
-        await env.FILES.put(key, bytes, { httpMetadata: { contentType } });
-        await Media.saveImage(env.DB, { key, contentType, size: bytes.byteLength, originalName: `Del sitio: ${file}`, userId: user.id, folder });
-        if (folder) await MediaFolder.ensureStatement(env.DB, describe({ key }).section, folder).run();
+    for (const [file, key, folder] of await missingFiles(env)) {
+        const found = await siteFile(env, origin, file);
+        if (!found) continue;
+        await env.FILES.put(key, found.bytes, { httpMetadata: { contentType: found.contentType } });
+        statements.push(
+            Media.saveImageStatement(env.DB, { key, contentType: found.contentType, size: found.bytes.byteLength, originalName: `${ORIGINAL}${file}`, userId: user.id, folder }),
+            MediaFolder.ensureStatement(env.DB, describe({ key }).section, folder)
+        );
         imported += 1;
     }
-    // Las escuelas con una forma pasan a usar su logo: así se ve en el catálogo y se cambia en «Logos».
-    let schools = 0;
-    for (const shape of SCHOOL_SHAPES) {
-        const file = `${SHAPE_LOGOS[shape]}.png`;
-        if (await Media.find(env.DB, `logos/${file}`)) schools += (await School.useLogoForShape(env.DB, shape, file)).meta?.changes ?? 0;
-    }
-    return { imported, schools, missing: await siteMediaMissing(env) };
+    // Un solo lote: D1 limita cuántas consultas hace cada petición.
+    if (statements.length) await env.DB.batch(statements);
+    return { imported, schools: await useShapeLogos(env), missing: await siteMediaMissing(env) };
+}
+
+// Las escuelas con una forma pasan a usar su logo: así se ve en el catálogo y se cambia en «Logos». Devuelve cuántas.
+async function useShapeLogos(env) {
+    const logos = await Media.existing(env.DB, Object.values(SHAPE_LOGOS).flatMap((logo) => variants(`logos/${logo}.png`)));
+    const changes = Object.entries(SHAPE_LOGOS).map(([shape, logo]) => [shape, variants(`logos/${logo}.png`).find((key) => logos.has(key))])
+        .filter(([, key]) => key).map(([shape, key]) => School.useLogoForShapeStatement(env.DB, shape, key.slice(6)));
+    if (!changes.length) return 0;
+    return (await env.DB.batch(changes)).reduce((total, result) => total + (result.meta?.changes ?? 0), 0);
+}
+
+// Vuelve a poner el archivo original del sitio en lugar del que se subió desde el panel. Sigue en su carpeta.
+export async function restoreSiteMedia(env, origin, user, key) {
+    const [file, original] = siteEntry(key) ?? [];
+    if (!file) throw badRequest('Este archivo no viene con el sitio, así que no tiene una versión original.', { field: 'key' });
+    const current = await Media.find(env.DB, key);
+    const found = await siteFile(env, origin, file);
+    if (!current || !found) throw notFound('Archivo no encontrado.');
+    const [, name, ext] = original.match(/^\w+\/(.+)\.(\w+)$/);
+    const store = original.startsWith('logos/') ? storeLogo : storeImage;
+    return store(env, user, { name, ext, type: found.contentType, bytes: found.bytes, filename: `${ORIGINAL}${file}`, folder: current.folder });
 }
 
 // Lista completa del panel: lo subido, lo que vino con el sitio (se trae solo la primera vez) y los
@@ -80,7 +90,12 @@ export async function mediaLibrary(env, origin, user) {
             size = Number(response.headers.get('Content-Range')?.split('/')[1] ?? response.headers.get('Content-Length') ?? 0) || 0;
             await response.body?.cancel();
         } catch { /* sin tamaño */ }
-        return { ...video, kind: 'video', section: 'video', content_type: 'video/mp4', size, folder: video.course_title ?? '', url: `/media/${video.course_id}-${video.lesson_position}.mp4`, original_name: `Del sitio: ${file}`, site: true };
+        return { ...video, kind: 'video', section: 'video', content_type: 'video/mp4', size, folder: video.course_title ?? '', url: `/media/${video.course_id}-${video.lesson_position}.mp4`, original_name: `${ORIGINAL}${file}`, site: true };
     }));
-    return { media: [...(await Media.all(env.DB)), ...videos], imported };
+    // `site`: viene con el sitio. `replaced`: se cambió desde el panel (se puede volver a la original).
+    const saved = await Media.all(env.DB, SITE_MEDIA.flatMap(([, key]) => variants(key)));
+    const files = saved
+        .map((item) => (siteEntry(item.key) ? { ...item, site: true, replaced: !item.original_name?.startsWith(ORIGINAL) } : item));
+    // `hidden`: los más antiguos, que no caben en la lista.
+    return { media: [...files, ...videos], imported, hidden: Math.max(0, await Media.count(env.DB) - saved.length) };
 }

@@ -28,11 +28,11 @@ export async function index({ el }) {
         if (schoolRow) {
             const school = schools.find((item) => item.id === schoolRow.dataset.school);
             if (button.matches('[data-edit]')) return editSchool(school);
-            if (button.matches('[data-delete]') && (await confirmAction(`Se borrará la escuela «${school.title_es}».`))) await busy(button, async () => { await Schools.remove(school.id); toast('Escuela borrada.'); refresh(); });
+            if (button.matches('[data-delete]') && (await confirmAction(`Se borrará la escuela «${school.title_es}».`, { label: 'Borrar escuela' }))) await busy(button, async () => { await Schools.remove(school.id); toast('Escuela borrada.'); refresh(); });
             return;
         }
         const path = paths.find((item) => item.id === pathRow.dataset.path);
         if (button.matches('[data-edit]')) return editPath(path);
-        if (button.matches('[data-delete]') && (await confirmAction(`Se borrará la ruta «${path.title_es}».`))) await busy(button, async () => { await Paths.remove(path.id); toast('Ruta borrada.'); refresh(); });
+        if (button.matches('[data-delete]') && (await confirmAction(`Se borrará la ruta «${path.title_es}».`, { label: 'Borrar ruta' }))) await busy(button, async () => { await Paths.remove(path.id); toast('Ruta borrada.'); refresh(); });
     });
 }

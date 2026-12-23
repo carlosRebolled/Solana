@@ -67,7 +67,13 @@ function resultView() {
         <p class="verify-note">${tr('Es un certificado de finalización: confirma que la persona completó todas las clases del curso. No es una acreditación profesional oficial.', 'This is a certificate of completion: it confirms the person completed every lesson of the course. It is not an official professional accreditation.')}</p></div>`;
 }
 
+const folioHelp = () => tr('Escribe el folio como aparece en el certificado, por ejemplo SFS-7K3Q-X9M2.', 'Enter the number as printed on the certificate, for example SFS-7K3Q-X9M2.');
+
 function render() {
+    // Al redibujar (por ejemplo, al cambiar de idioma) se conserva lo que la persona ya escribió, y su error.
+    const field = $('verify-code');
+    const typed = field?.value ?? folio ?? '';
+    const invalid = field?.hasAttribute('aria-invalid');
     root.innerHTML = `<header class="article-head"><div class="d-wrap article-wrap">
             <div class="article-titles"><h1>${tr('Verificar un certificado', 'Verify a certificate')}</h1>
             <p class="article-intro">${tr('Escribe el folio que aparece en el certificado para comprobar que lo emitió Solara Field School.', 'Enter the number printed on the certificate to check that Solara Field School issued it.')}</p></div>
@@ -75,9 +81,9 @@ function render() {
         <section class="article-reading"><div class="d-wrap article-wrap">
             <form class="verify-form" id="verify-form" novalidate>
                 <label for="verify-code">${tr('Folio del certificado', 'Certificate number')}</label>
-                <div class="verify-row"><input id="verify-code" type="text" autocomplete="off" spellcheck="false" maxlength="20" placeholder="SFS-XXXX-XXXX" value="${esc(folio ?? '')}" aria-describedby="verify-msg">
+                <div class="verify-row"><input id="verify-code" type="text" autocomplete="off" spellcheck="false" maxlength="20" placeholder="SFS-XXXX-XXXX" value="${esc(typed)}" aria-describedby="verify-msg"${invalid ? ' aria-invalid="true"' : ''}>
                 <button class="d-btn is-primary" type="submit">${tr('Verificar', 'Verify')}</button></div>
-                <p class="form-message" id="verify-msg" role="status" aria-live="polite"></p>
+                <p class="form-message" id="verify-msg" role="status" aria-live="polite">${invalid ? folioHelp() : ''}</p>
             </form>
             ${resultView()}
         </div></section>`;
@@ -86,11 +92,13 @@ function render() {
         const next = normalizeFolio($('verify-code').value);
         if (!next) {
             $('verify-code').setAttribute('aria-invalid', 'true');
-            $('verify-msg').textContent = tr('Escribe el folio como aparece en el certificado, por ejemplo SFS-7K3Q-X9M2.', 'Enter the number as printed on the certificate, for example SFS-7K3Q-X9M2.');
+            $('verify-msg').textContent = folioHelp();
             $('verify-code').focus();
             return;
         }
         folio = next;
+        $('verify-code').value = folio;
+        $('verify-code').removeAttribute('aria-invalid');
         history.replaceState(null, '', verifyUrl(folio));
         check();
     });

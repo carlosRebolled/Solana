@@ -50,6 +50,9 @@ test('archivos: pestañas, carpetas con contador y tarjetas; los videos en tabla
     assert.match(logos, /id="media-upload">Subir logo/);
     assert.doesNotMatch(videos, /Cambiar en la clase/, 'sin curso no hay enlace');
     assert.match(mediaPage({ media, section: 'image', filters: { q: 'nada' } }), /No hay imágenes con estos filtros/);
+    // Si hay más archivos de los que caben en la lista, se dice.
+    assert.match(mediaPage({ media, section: 'image', hidden: 12 }), /No salen en la lista ni en la búsqueda 12 archivos más antiguos, que siguen funcionando en el sitio/);
+    assert.doesNotMatch(images, /más antiguo/);
 });
 
 test('archivos: todo nombre y carpeta se escapa; el archivo no viaja con el formulario', () => {
@@ -149,9 +152,23 @@ test('selectores: nombre del archivo subido sin tildes ni espacios, y sin pisar 
 
 test('archivos: «Reemplazar» en cada imagen o logo; los videos llevan a su clase', () => {
     const logos = mediaPage({ media, section: 'logo' });
-    assert.match(logos, /Reemplazar<input type="file" accept="image\/png,image\/webp,image\/jpeg" data-replace hidden>/);
+    // El campo de archivo se puede alcanzar con el tabulador (no lleva «hidden») y dice qué archivo cambia.
+    assert.match(logos, /Reemplazar<input type="file" class="sr-only" accept="image\/png,image\/webp,image\/jpeg" data-replace aria-label="Reemplazar «solara.png»">/);
     const videos = mediaPage({ media: [{ ...media[4], course_id: 'campo' }], section: 'video' });
     assert.match(videos, /href="#\/cursos\/campo">Cambiar en la clase/);
+});
+
+test('archivos: lo que viene con el sitio no se borra; si se reemplazó, puede volver a la versión original', () => {
+    const card = (extra) => mediaPage({ media: [{ ...media[0], ...extra }], section: media[0].section });
+    assert.match(card({}), /data-delete>Borrar/, 'lo subido por el equipo se borra');
+    const original = card({ site: true, replaced: false });
+    assert.match(original, /disabled>Borrar<\/button>/, 'el botón sigue ahí, desactivado');
+    assert.match(original, /Viene con el sitio: se cambia con «Reemplazar»/);
+    assert.doesNotMatch(original, /data-delete|data-restore/);
+    const replaced = card({ site: true, replaced: true });
+    assert.match(replaced, /data-restore>Volver a la original/);
+    assert.doesNotMatch(replaced, /data-delete/);
+    assert.match(mediaPage({ media: [{ ...media.find((item) => item.section === 'logo'), site: true, replaced: true }], section: 'logo' }), /data-restore>Volver al original/);
 });
 
 test('portada: el selector ofrece también los logos', () => {

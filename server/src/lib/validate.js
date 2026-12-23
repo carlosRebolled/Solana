@@ -40,15 +40,31 @@ export function oneOf(value, allowed, { field, fallback } = {}) {
     return value;
 }
 
+// Un número, o un texto con un número como lo manda un formulario. Vacíos, casillas y listas no valen.
+export const numeric = (value) => (typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN);
+
 export function integer(value, { field, min = -Infinity, max = Infinity, nullable = false } = {}) {
     if ((value === null || value === '' || value === undefined) && nullable) return null;
-    const number = Number(value);
+    const number = numeric(value);
     if (!Number.isInteger(number)) throw badRequest(`«${field}» debe ser un número entero.`, { field });
     if (number < min || number > max) throw badRequest(`«${field}» debe estar entre ${min} y ${max}.`, { field });
     return number;
 }
 
 export const bool = (value) => value === true || value === 1 || value === '1' || value === 'true';
+
+// Encendido o apagado (1 o 0); sin valor queda encendido. Otra cosa se rechaza, para no apagar nada por error.
+export function onOff(value, { field } = {}) {
+    if (value === undefined) return 1;
+    if (![true, false, 1, 0, '1', '0', 'true', 'false'].includes(value)) throw badRequest(`«${field}» debe ser verdadero o falso.`, { field });
+    return bool(value) ? 1 : 0;
+}
+
+// Fecha del último cambio que tenía el formulario al abrirse (para notar si otra persona guardó después), o null.
+export const version = (value) => (typeof value === 'string' && value ? value.slice(0, 40) : null);
+// ¿Lo que se manda ya es lo guardado? Pasa cuando se corta la conexión justo después de guardar y se intenta otra vez:
+// no es un choque con otra persona. Los datos que no vienen (undefined) no cuentan.
+export const alreadySaved = (row, data) => Object.entries(data).every(([key, value]) => value === undefined || row[key] === value);
 
 export function slug(value, { field = 'id' } = {}) {
     const result = text(value, { field, min: 2, max: 60, required: true }).toLowerCase();
@@ -59,14 +75,16 @@ export function slug(value, { field = 'id' } = {}) {
 // Convierte un precio en dólares (39 o "39.50") a centavos; null si viene vacío.
 export function priceToCents(value, { field = 'price' } = {}) {
     if (value === null || value === undefined || value === '') return null;
-    const number = Number(value);
+    const number = numeric(value);
     if (!Number.isFinite(number) || number < 0 || number > 100000) throw badRequest('El precio no es válido.', { field });
     return Math.round(number * 100);
 }
 
+// Fecha AAAA-MM-DD, con hora opcional, guardada en UTC. El día debe existir (el 31 de febrero no se corre a marzo).
 export function isoDate(value, { field } = {}) {
     if (value === null || value === undefined || value === '') return null;
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) throw badRequest(`«${field}» no es una fecha válida.`, { field });
+    const [, day] = String(value).match(/^(\d{4}-\d{2}-\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/) ?? [];
+    const date = new Date(day ? value : NaN);
+    if (Number.isNaN(date.getTime()) || new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) !== day) throw badRequest(`«${field}» no es una fecha válida.`, { field });
     return date.toISOString();
 }

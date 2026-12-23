@@ -1,6 +1,7 @@
 // Controladores de mensajes, ajustes del sitio y registro de cambios.
 import { refresh } from '../core/events.js';
-import { toast, busy, confirmAction, formData } from '../core/ui.js';
+import { toast, busy, confirmAction, submitForm, redraw } from '../core/ui.js';
+import { environment } from '../../js/environment.js';
 import { Feedback, Settings, Audit, exportUrl } from '../models/site.js';
 import { Schools } from '../models/catalog.js';
 import { feedbackPage, settingsPage, auditPage } from '../views/site.js';
@@ -8,44 +9,72 @@ import { feedbackPage, settingsPage, auditPage } from '../views/site.js';
 // `updateBadge` actualiza el contador de mensajes nuevos del menú.
 export async function feedback({ el, query, updateBadge }) {
     const status = query.get('estado') ?? 'new';
-    const data = await Feedback.list({ status: status === 'todos' ? '' : status, page: Number(query.get('page')) || 1 });
+    const filter = status === 'todos' ? {} : status === 'datos' ? { topic: 'datos personales' } : { status };
+    const data = await Feedback.list({ ...filter, page: Number(query.get('page')) || 1 });
     await updateBadge();
-    el.innerHTML = feedbackPage({ data, status, exportUrl: await exportUrl('feedback') });
+    const options = { data, status, exportUrl: await exportUrl('feedback') };
+    el.innerHTML = feedbackPage(options);
+
+    // Un mensaje que ya no va en esta lista (se borró o cambió de estado) sale de ella sin tocar los demás:
+    // en ellos puede haber una nota a medio escribir.
+    function leave(card) {
+        const next = card.nextElementSibling ?? card.previousElementSibling;
+        const focused = card.contains(document.activeElement);
+        card.remove();
+        updateBadge();
+        if (!next) return refresh();
+        if (focused) next.querySelector('select').focus();
+    }
 
     const list = el.querySelector('#feedback-list');
     list.addEventListener('submit', async (event) => {
         event.preventDefault();
-        const id = event.target.closest('[data-id]').dataset.id;
-        await busy(event.target.querySelector('[type="submit"]'), async () => { await Feedback.update(id, formData(event.target)); toast('Mensaje actualizado.'); refresh(); });
+        const card = event.target.closest('[data-id]');
+        const item = data.feedback.find(({ id }) => String(id) === card.dataset.id);
+        const saved = await submitForm(event.target, async (values) => { await Feedback.update(item.id, values); Object.assign(item, values); });
+        if (!saved) return;
+        toast('Mensaje actualizado.');
+        if (status !== 'todos' && status !== item.status) return leave(card);
+        redraw(el, feedbackPage(options), [`[data-id="${CSS.escape(card.dataset.id)}"]`]);
+        updateBadge();
     });
     list.addEventListener('click', async (event) => {
         const button = event.target.closest('[data-delete]');
         if (!button) return;
-        const id = button.closest('[data-id]').dataset.id;
-        if (await confirmAction('Se borrará el mensaje. Esto no se puede deshacer.')) await busy(button, async () => { await Feedback.remove(id); toast('Mensaje borrado.'); refresh(); });
+        const card = button.closest('[data-id]');
+        if (!(await confirmAction('Se borrará el mensaje. Esto no se puede deshacer.', { label: 'Borrar mensaje' }))) return;
+        if (await busy(button, async () => { await Feedback.remove(card.dataset.id); return true; })) {
+            toast('Mensaje borrado.');
+            leave(card);
+        }
     });
+}
+
+// Un campo de número vacío se guardaría como 0 sin que nadie lo note: se pide escribirlo.
+function numberOf(values, name) {
+    if (!String(values[name] ?? '').trim()) throw Object.assign(new Error(`Escribe un número en «${name}». Si no quieres ninguno, escribe 0.`), { details: { field: name } });
+    return Number(values[name]);
 }
 
 // Cada formulario de ajustes se convierte a la forma que espera el servidor.
 const SETTING_SHAPES = {
-    access: (v) => ({ freePreviewLessons: Number(v.freePreviewLessons) }),
+    access: (v) => ({ freePreviewLessons: numberOf(v, 'freePreviewLessons') }),
     contactInfo: (v) => ({ email: v.email || null, phone: v.phone || null, whatsapp: v.whatsapp || null, location: [v.location_es, v.location_en || v.location_es], hours: v.hours_es || v.hours_en ? [v.hours_es, v.hours_en || v.hours_es] : null, instagram: v.instagram || null, facebook: v.facebook || null }),
-    salesPage: (v) => ({ path: v.path, introVideo: v.introVideo, students: { value: Number(v.students), demo: v.demo }, rating: { value: Number(v.rating), reviews: Number(v.reviews), demo: v.demo }, guarantee: { days: Number(v.guarantee), demo: v.demo } }),
+    salesPage: (v) => ({ path: v.path, introVideo: v.introVideo, students: { value: numberOf(v, 'students'), demo: v.demo }, rating: { value: numberOf(v, 'rating'), reviews: numberOf(v, 'reviews'), demo: v.demo }, guarantee: { days: numberOf(v, 'guarantee'), demo: v.demo } }),
     discountContactEmail: (v) => v.email,
     rewards: (v) => ({
         enabled: Boolean(v.enabled),
-        ...Object.fromEntries(['creditCents', 'maxPercent', 'purchasePercent', 'profile', 'lesson', 'course', 'streak', 'review', 'referrer', 'referred'].map((name) => [name, Number(v[name])]))
+        ...Object.fromEntries(['creditCents', 'maxPercent', 'purchasePercent', 'profile', 'lesson', 'course', 'streak', 'review', 'referrer', 'referred'].map((name) => [name, numberOf(v, name)]))
     })
 };
 
 export async function settings({ el }) {
     const [current, { paths }] = await Promise.all([Settings.get(), Schools.all()]);
-    el.innerHTML = settingsPage({ ...current, paths });
+    el.innerHTML = settingsPage({ ...current, paths, demo: !environment.backend });
     el.addEventListener('submit', async (event) => {
         event.preventDefault();
-        const form = event.target;
-        const key = form.dataset.key;
-        await busy(form.querySelector('[type="submit"]'), async () => { await Settings.save(key, SETTING_SHAPES[key](formData(form))); toast('Ajuste guardado.'); });
+        const { key } = event.target.dataset;
+        if (await submitForm(event.target, (values) => Settings.save(key, SETTING_SHAPES[key](values)))) toast('Ajuste guardado.');
     });
 }
 

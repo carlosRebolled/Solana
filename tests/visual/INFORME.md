@@ -1,5 +1,7 @@
 # Informe: estructura de plataforma para Solara
 
+> **Histórico (noviembre de 2026).** Describe un diseño anterior. Varias páginas que nombra ya no existen (`escuelas.html`, `ruta.html`, `precios.html`) y `npm run visual:geometry` las sigue buscando, así que hoy da una comparación incompleta.
+
 Rama: `rediseno-estructura-platzi`. Sin commits, push ni despliegues. Fecha: 2026-11-24.
 
 ## Método

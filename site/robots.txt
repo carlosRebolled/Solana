@@ -1,8 +1,10 @@
+# Los buscadores necesitan estas dos respuestas para ver el catálogo y el blog completos. El resto de la
+# API no les sirve.
+# El pago, el inicio de sesión, las clases, el campus y el panel no se bloquean aquí a propósito: cada
+# página lleva «noindex», y el buscador solo puede leerlo si la dirección está permitida.
 User-agent: *
-Disallow: /pago
-Disallow: /login
-Disallow: /admin
+Allow: /api/site-data
+Allow: /api/posts
 Disallow: /api/
-Disallow: /clase
 
 Sitemap: https://solarafieldschool.com/sitemap.xml

@@ -1,6 +1,7 @@
 // Contraseñas (PBKDF2-SHA256 con sal), tokens aleatorios e identificadores.
 // Formato del hash: pbkdf2$<iteraciones>$<sal base64url>$<hash base64url>. El mismo formato lo
 // genera scripts/create-admin.mjs con Node, así se puede crear el primer administrador.
+import { schoolToday } from './courseSale.js';
 
 const encoder = new TextEncoder();
 export const PBKDF2_ITERATIONS = 100000; // máximo que admite PBKDF2 en Workers
@@ -44,19 +45,21 @@ function equal(a, b) {
     return diff === 0;
 }
 
+// Hash con el mismo costo que uno real, para comparar cuando no hay contraseña guardada.
+const DUMMY_HASH = 'pbkdf2$100000$c29sYXJhLWR1bW15LXNhbHQ$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+
+// Siempre hace el cálculo completo, también si la cuenta no existe o no tiene contraseña: así el tiempo de
+// respuesta no revela cuáles cuentas hay ni cuáles entran solo con Google.
 export async function verifyPassword(password, stored) {
-    const [scheme, iterations, salt, hash] = String(stored ?? '').split('$');
-    if (scheme !== 'pbkdf2' || !iterations || !salt || !hash) return false;
+    const usable = /^pbkdf2\$\d+\$[\w-]+\$[\w-]+$/.test(stored ?? '');
+    const [, iterations, salt, hash] = (usable ? stored : DUMMY_HASH).split('$');
     const derived = await derive(password, fromBase64url(salt), Number(iterations));
-    return equal(derived, fromBase64url(hash));
+    return equal(derived, fromBase64url(hash)) && usable;
 }
 
-// Hash con un costo fijo para igualar el tiempo de respuesta cuando el correo no existe.
-export const DUMMY_HASH = 'pbkdf2$100000$c29sYXJhLWR1bW15LXNhbHQ$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
-
-// Número de pedido legible: SOL-AAAAMMDD-XXXXXX
+// Número de pedido legible: SOL-AAAAMMDD-XXXXXX, con el día de la escuela (Costa Rica).
 export function orderId(now = new Date()) {
-    const date = now.toISOString().slice(0, 10).replace(/-/g, '');
+    const date = schoolToday(now).replace(/-/g, '');
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const random = Array.from(randomBytes(6), (byte) => alphabet[byte % alphabet.length]).join('');
     return `SOL-${date}-${random}`;

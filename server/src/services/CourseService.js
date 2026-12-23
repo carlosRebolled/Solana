@@ -1,6 +1,7 @@
 // Reglas del catálogo: cursos, clases, escuelas y rutas.
-import { badRequest, conflict, notFound } from '../lib/http.js';
+import { badRequest, conflict, forbidden, needsConfirmation, notFound, stale } from '../lib/http.js';
 import { newId } from '../lib/crypto.js';
+import { alreadySaved } from '../lib/validate.js';
 import { Course } from '../models/Course.js';
 import { Lesson } from '../models/Lesson.js';
 import { School } from '../models/School.js';
@@ -8,7 +9,11 @@ import { LearningPath } from '../models/LearningPath.js';
 import { Setting } from '../models/Setting.js';
 import { deleteObjects } from './MediaService.js';
 import { LessonFile } from '../models/LessonFile.js';
-import { schoolToday } from '../lib/courseSale.js';
+import { CourseLead } from '../models/CourseLead.js';
+import { Enrollment } from '../models/Enrollment.js';
+import { LessonProgress } from '../models/Account.js';
+import { abilities } from '../policies/StaffPolicy.js';
+import { lessonsOpen, saleOf, schoolToday } from '../lib/courseSale.js';
 
 // Campos que cambiaron, para el registro de cambios.
 const changes = (before, after) => Object.fromEntries(Object.entries(after).filter(([key, value]) => before[key] !== value));
@@ -29,26 +34,46 @@ function checkPresale(data, before, lessons) {
     if (!lessons) throw badRequest('Agrega al menos una clase antes de abrir la preventa: el curso se abre solo el día del lanzamiento.', { field: 'status' });
 }
 
+// Un curso solo se publica (o se pone en preventa) si tiene al menos una clase.
+function checkLessons(data, lessons) {
+    if (data.status === 'published' && !lessons) throw badRequest('Agrega al menos una clase antes de publicar el curso.', { field: 'status' });
+}
+
+const people = (total) => (total === 1 ? '1 persona' : `${total} personas`);
+
+// Qué ve en su campus quien ya tiene el curso: 2 = sus clases, 1 = que abre pronto (Early Bird), 0 = nada.
+const accessLevel = (course) => (lessonsOpen(course) ? 2 : Number(saleOf(course).state === 'presale'));
+
+// Un curso nuevo todavía no tiene clases.
 export async function createCourse(env, id, data) {
     if (await Course.exists(env.DB, id)) throw conflict('Ya existe un curso con ese identificador.');
     checkPresale(data, null, 0);
+    checkLessons(data, 0);
     await Course.create(env.DB, id, data);
 }
 
-// Un curso solo se publica (o se pone en preventa) si tiene al menos una clase.
-export async function updateCourse(env, id, data) {
+// `version`: el updated_at que tenía el formulario. `confirmed`: ya se avisó a cuántas personas afecta.
+export async function updateCourse(env, id, data, { version = null, confirmed = false } = {}) {
     const before = await Course.find(env.DB, id);
     if (!before) throw notFound('Curso no encontrado.');
     const lessons = await Lesson.countForCourse(env.DB, id);
     checkPresale(data, before, lessons);
-    if (data.status === 'published' && !lessons) throw badRequest('Agrega al menos una clase antes de publicar el curso.', { field: 'status' });
-    await Course.update(env.DB, id, data);
-    return changes(before, data);
+    checkLessons(data, lessons);
+    const students = !confirmed && accessLevel(data) < accessLevel(before) ? await Enrollment.countForCourse(env.DB, id) : 0;
+    if (students) throw needsConfirmation(`${people(students)} ${students === 1 ? 'tiene' : 'tienen'} este curso y no ${students === 1 ? 'podría' : 'podrían'} ver sus clases hasta que vuelva a abrir. Si solo quieres dejar de venderlo, archívalo. ¿Cambiarlo de todas formas?`, { students });
+    const updated_at = await Course.update(env.DB, id, data, version);
+    if (!updated_at && !alreadySaved(before, data)) throw stale();
+    return { changed: changes(before, data), updated_at: updated_at ?? before.updated_at };
 }
 
-// Los cursos con ventas o estudiantes no se borran: se archivan.
-export async function deleteCourse(env, id) {
+// Los cursos con ventas o estudiantes no se borran: se archivan. Si hay personas esperando su aviso, solo los borra la
+// administración (es quien ve esos datos) y después de confirmarlo.
+export async function deleteCourse(env, id, { user = null, confirmed = false } = {}) {
     if (await Course.salesCount(env.DB, id)) throw conflict('Este curso tiene ventas o estudiantes. Archívalo en lugar de borrarlo.');
+    const leads = await CourseLead.countForCourse(env.DB, id);
+    const waiting = `${people(leads)} ${leads === 1 ? 'espera' : 'esperan'} el aviso de este curso`;
+    if (leads && !abilities.leads(user)) throw forbidden(`${waiting}. Solo la administración puede borrarlo; tú puedes archivarlo.`);
+    if (leads && !confirmed) throw needsConfirmation(`${waiting}. Si lo borras, también se borran sus datos de contacto y no se pueden recuperar. ¿Borrarlo de todas formas?`, { leads });
     const videos = await Lesson.videoKeysForCourse(env.DB, id);
     const files = await LessonFile.keysForCourse(env.DB, id);
     if (!(await Course.delete(env.DB, id))) throw notFound('Curso no encontrado.');
@@ -61,31 +86,40 @@ export async function deleteCourse(env, id) {
 export async function createLesson(env, courseId, data) {
     if (!(await Course.exists(env.DB, courseId))) throw notFound('Curso no encontrado.');
     const id = newId();
-    const position = (await Lesson.lastPosition(env.DB, courseId)) + 1;
-    await Lesson.create(env.DB, id, courseId, position, data);
-    return { id, position };
+    return { id, position: await Lesson.create(env.DB, id, courseId, data) };
 }
 
-export async function updateLesson(env, id, data) {
-    if (!(await Lesson.update(env.DB, id, data))) throw notFound('Clase no encontrada.');
+export async function updateLesson(env, id, data, { version = null } = {}) {
+    const updated_at = await Lesson.update(env.DB, id, data, version);
+    if (updated_at) return { updated_at };
+    const lesson = await Lesson.find(env.DB, id);
+    if (!lesson) throw notFound('Clase no encontrada.');
+    // Sin duración en el formulario se conserva la que tenía.
+    if (!alreadySaved(lesson, { ...data, duration_s: data.duration_s ?? undefined })) throw stale();
+    return { updated_at: lesson.updated_at };
 }
 
-// Al borrar una clase, las demás se renumeran sin huecos. Un curso publicado no puede quedar vacío.
-export async function deleteLesson(env, id) {
+// Al borrar una clase, las demás se renumeran sin huecos y el avance de cada estudiante sigue a su clase. Un curso a
+// la venta (también en Early Bird) no puede quedar vacío.
+export async function deleteLesson(env, id, { confirmed = false } = {}) {
     const lesson = await Lesson.find(env.DB, id);
     if (!lesson) throw notFound('Clase no encontrada.');
     const course = await Course.find(env.DB, lesson.course_id);
     const rest = await Lesson.idsForCourse(env.DB, lesson.course_id, { except: id });
-    if (course.status === 'published' && !rest.length) throw conflict('Un curso publicado necesita al menos una clase.');
+    const mayBeEmpty = !['available', 'presale'].includes(saleOf(course).state);
+    const last = () => conflict('Un curso a la venta necesita al menos una clase.');
+    if (!rest.length && !mayBeEmpty) throw last();
+    const students = confirmed ? 0 : await LessonProgress.countAt(env.DB, lesson.course_id, lesson.position);
+    if (students) throw needsConfirmation(`${people(students)} ya ${students === 1 ? 'completó' : 'completaron'} esta clase. Si la borras, se quita de su avance junto con las marcas que hicieron en el video. ¿Borrarla de todas formas?`, { students });
     const files = await LessonFile.keysForLesson(env.DB, id);
-    await Lesson.delete(env.DB, id);
-    await Lesson.renumber(env.DB, lesson.course_id, rest);
+    // Mientras tanto otra persona del equipo pudo borrar las demás.
+    if (!(await Lesson.arrange(env.DB, lesson.course_id, rest, { removeId: id, mayBeEmpty }))) throw (await Lesson.find(env.DB, id)) ? last() : notFound('Clase no encontrada.');
     await deleteObjects(env, [lesson.video_key]);
     if (files.length) await env.FILES.delete(files);
     return lesson;
 }
 
-export const reorderLessons = (env, courseId, orderedIds) => Lesson.renumber(env.DB, courseId, orderedIds);
+export const reorderLessons = (env, courseId, orderedIds) => Lesson.arrange(env.DB, courseId, orderedIds);
 
 // ---------- Escuelas ----------
 

@@ -46,11 +46,13 @@ export function createD1() {
 
 export function createBucket() {
     const objects = new Map();
+    // Lo que R2 trae con cada archivo (streaming.js lo copia a las cabeceras).
+    const details = (value) => ({ size: value?.byteLength ?? value?.length ?? 0, httpEtag: '"prueba"', writeHttpMetadata() {} });
     return {
         objects,
         async put(key, value) { objects.set(key, value); },
-        async get(key) { return objects.has(key) ? { body: objects.get(key) } : null; },
-        async head(key) { return objects.has(key) ? {} : null; },
+        async get(key) { return objects.has(key) ? { ...details(objects.get(key)), body: objects.get(key) } : null; },
+        async head(key) { return objects.has(key) ? details(objects.get(key)) : null; },
         async delete(keys) { for (const key of [].concat(keys)) objects.delete(key); }
     };
 }

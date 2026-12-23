@@ -7,12 +7,19 @@ export function describe(row) {
 }
 
 export const Media = {
-    // Los videos traen el curso y la clase a la que pertenecen: su «carpeta» es el curso.
-    async all(db) {
+    // Los videos traen el curso y la clase a la que pertenecen: su «carpeta» es el curso. Son los 1000 más recientes y,
+    // siempre, los de `always` (los que vienen con el sitio).
+    async all(db, always = []) {
         const { results } = await db.prepare(`SELECT m.*, u.full_name AS uploader, l.course_id, l.position AS lesson_position, l.title_es AS lesson_title, c.title_es AS course_title
             FROM media m LEFT JOIN users u ON u.id = m.uploaded_by LEFT JOIN lessons l ON l.video_key = m.key LEFT JOIN courses c ON c.id = l.course_id
-            ORDER BY m.created_at DESC LIMIT 1000`).all();
+            WHERE m.key IN (SELECT value FROM json_each(?)) OR m.key IN (SELECT key FROM media ORDER BY created_at DESC LIMIT 1000)
+            ORDER BY m.created_at DESC`).bind(JSON.stringify(always)).all();
         return results.map((row) => ({ ...row, ...describe(row), folder: row.key.startsWith('videos/') ? (row.course_title ?? '') : row.folder }));
+    },
+
+    async count(db) {
+        const row = await db.prepare('SELECT COUNT(*) AS total FROM media').first();
+        return row.total;
     },
 
     // Videos que vienen con el sitio (video_key = 'static:<archivo>'): no están en R2 ni en la tabla media.
@@ -21,12 +28,19 @@ export const Media = {
         return results;
     },
 
+    // De entre estas claves, las que están registradas.
+    async existing(db, keys) {
+        const { results } = await db.prepare('SELECT key FROM media WHERE key IN (SELECT value FROM json_each(?))').bind(JSON.stringify(keys)).all();
+        return new Set(results.map((row) => row.key));
+    },
+
     find: (db, key) => db.prepare('SELECT * FROM media WHERE key = ?').bind(key).first(),
 
     // Portadas y logos. Si ya existe con ese nombre se reemplaza (y se mueve a la carpeta elegida).
-    saveImage: (db, { key, contentType, size, originalName, userId, folder = '' }) => db.prepare(`INSERT INTO media (key, kind, content_type, size, original_name, uploaded_by, folder) VALUES (?, 'image', ?, ?, ?, ?, ?)
+    saveImage: (db, image) => Media.saveImageStatement(db, image).run(),
+    saveImageStatement: (db, { key, contentType, size, originalName, userId, folder = '' }) => db.prepare(`INSERT INTO media (key, kind, content_type, size, original_name, uploaded_by, folder) VALUES (?, 'image', ?, ?, ?, ?, ?)
         ON CONFLICT (key) DO UPDATE SET content_type = excluded.content_type, size = excluded.size, original_name = excluded.original_name, uploaded_by = excluded.uploaded_by, created_at = excluded.created_at, folder = excluded.folder`)
-        .bind(key, contentType, size, originalName, userId, folder).run(),
+        .bind(key, contentType, size, originalName, userId, folder),
 
     // Otros logos con el mismo nombre y otra extensión (se reemplazan al subir uno nuevo).
     async logoTwins(db, name, keep) {
@@ -36,7 +50,7 @@ export const Media = {
 
     // Claves de imágenes y logos que existen, de entre las pedidas (los videos no se mueven de carpeta).
     async imageKeys(db, keys) {
-        const { results } = await db.prepare(`SELECT key FROM media WHERE kind = 'image' AND key IN (${keys.map(() => '?').join(', ')})`).bind(...keys).all();
+        const { results } = await db.prepare("SELECT key FROM media WHERE kind = 'image' AND key IN (SELECT value FROM json_each(?))").bind(JSON.stringify(keys)).all();
         return results.map((row) => row.key);
     },
     setFolderStatement: (db, key, folder) => db.prepare("UPDATE media SET folder = ? WHERE key = ? AND kind = 'image'").bind(folder, key),
@@ -48,9 +62,9 @@ export const Media = {
 
     deleteMany: (db, keys) => db.batch(keys.map((key) => db.prepare('DELETE FROM media WHERE key = ?').bind(key))),
 
-    // Cuántos cursos o escuelas usan una imagen de portada (por nombre, sin «images/» ni «.jpg»).
+    // Cuántos cursos, escuelas o artículos usan una imagen (por nombre, sin «images/» ni «.jpg»).
     async imageUsage(db, name) {
-        const row = await db.prepare('SELECT (SELECT COUNT(*) FROM courses WHERE image = ?) + (SELECT COUNT(*) FROM schools WHERE image = ?) AS total').bind(name, name).first();
+        const row = await db.prepare('SELECT (SELECT COUNT(*) FROM courses WHERE image = ?1) + (SELECT COUNT(*) FROM schools WHERE image = ?1) + (SELECT COUNT(*) FROM posts WHERE image = ?1) AS total').bind(name).first();
         return row.total;
     }
 };

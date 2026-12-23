@@ -45,6 +45,8 @@ export const Media = {
     all: async () => (await Media.library()).media,
     // Imágenes y logos (los videos se quitan desde su clase).
     remove: (key) => request('DELETE', `/api/admin/media${query({ key })}`),
+    // Imagen o logo que vino con el sitio y se reemplazó: vuelve a verse la versión original.
+    restore: (key) => request('POST', '/api/admin/media/restore', { key }),
     // Uno o varios archivos a una carpeta (vacía = «Sin carpeta»).
     move: (keys, folder) => request('PUT', '/api/admin/media/folder', { keys: [].concat(keys), folder }),
     // Carpetas de una sección (image o logo): crear una vacía o borrarla (sus archivos quedan sin carpeta).

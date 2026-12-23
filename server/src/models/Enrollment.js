@@ -43,6 +43,13 @@ export const Enrollment = {
     countStatement: (db) => db.prepare('SELECT COUNT(*) AS total FROM enrollments'),
     topCoursesStatement: (db) => db.prepare('SELECT e.course_id AS id, c.title_es AS title, COUNT(*) AS total FROM enrollments e JOIN courses c ON c.id = e.course_id GROUP BY e.course_id ORDER BY total DESC LIMIT 5'),
 
-    purchaseStatement:(db, userId, courseId, orderId) => db.prepare("INSERT OR IGNORE INTO enrollments (user_id, course_id, source, order_id) VALUES (?, ?, 'purchase', ?)").bind(userId, courseId, orderId),
+    // El acceso de una compra: solo si el pedido quedó pagado (va en el mismo lote que lo marca).
+    purchaseStatement: (db, userId, courseId, orderId) => db.prepare(`INSERT OR IGNORE INTO enrollments (user_id, course_id, source, order_id)
+        SELECT ?1, ?2, 'purchase', ?3 WHERE EXISTS (SELECT 1 FROM orders WHERE id = ?3 AND status = 'paid')`).bind(userId, courseId, orderId),
+    // Si la persona pagó ese mismo curso en otro pedido que sigue pagado, conserva el acceso por ese otro.
+    keepFromOtherOrdersStatement: (db, orderId) => db.prepare(`INSERT OR IGNORE INTO enrollments (user_id, course_id, source, order_id)
+        SELECT o.user_id, i.course_id, 'purchase', o.id FROM orders o JOIN order_items i ON i.order_id = o.id
+        WHERE o.status = 'paid' AND o.id <> ?1 AND o.user_id = (SELECT user_id FROM orders WHERE id = ?1)
+            AND i.course_id IN (SELECT course_id FROM order_items WHERE order_id = ?1)`).bind(orderId),
     revokeOrderStatement: (db, orderId) => db.prepare("DELETE FROM enrollments WHERE order_id = ? AND source = 'purchase'").bind(orderId)
 };

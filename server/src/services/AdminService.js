@@ -19,7 +19,11 @@ import { Identity, OAuthState } from '../models/Identity.js';
 import { Certificate } from '../models/Certificate.js';
 import { Agreement } from '../models/Agreement.js';
 import { mailStatus } from '../lib/mail.js';
+import { paypalEnabled } from '../lib/paypal.js';
 import { adminSummary } from './RewardService.js';
+import { settleCharge } from './CheckoutService.js';
+import { CourseLead } from '../models/CourseLead.js';
+import { saleOf } from '../lib/courseSale.js';
 
 const DAY = 864e5;
 
@@ -44,8 +48,11 @@ export async function dashboard(env, user) {
         Order.recentStatement(db)
     ]);
     const paid = revenue.results[0];
+    // Cursos que ya se pueden comprar y tienen interesados a los que todavía no se les avisó.
+    const waiting = (await CourseLead.pending(db)).filter((course) => ['available', 'presale'].includes(saleOf(course).state));
     return {
         ...base,
+        pendingNotices: waiting.map((course) => ({ course: course.id, title: course.title_es, total: course.total })),
         students: students.results[0],
         // Los pagos de demostración se cuentan aparte para no inflar las ventas reales.
         revenue: { orders: paid.orders, total: paid.total / 100, recent: paid.recent / 100 },
@@ -99,16 +106,17 @@ export async function saveSetting(env, user, key, value) {
 
 // ---------- Exportaciones CSV ----------
 
-// Las celdas que empiezan con = + - @ se escapan para que una hoja de cálculo no las ejecute.
+// Las celdas que empiezan con = + - @ (también las de ancho completo o con espacios antes) se escapan para que una
+// hoja de cálculo no las ejecute.
 export function csvCell(value) {
     if (value === null || value === undefined) return '';
     let cell = String(value);
-    if (/^[=+\-@\t\r]/.test(cell)) cell = `'${cell}`;
+    if (/^\s*[=+\-@＝＋－＠]|^[\t\r\n]/.test(cell)) cell = `'${cell}`;
     return /[",\n\r;]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
 }
 
-export function toCsv(rows) {
-    const columns = rows.length ? Object.keys(rows[0]) : [];
+// `columns`: encabezados, para que un archivo sin filas también los tenga.
+export function toCsv(rows, columns = Object.keys(rows[0] ?? {})) {
     // La marca BOM hace que Excel abra el archivo como UTF-8.
     return `﻿${[columns.join(','), ...rows.map((row) => columns.map((column) => csvCell(row[column])).join(','))].join('\r\n')}`;
 }
@@ -121,6 +129,10 @@ export const exportRows = (env, kind) => Report.rows(env.DB, kind);
 export async function dailyCleanup(env) {
     const now = new Date().toISOString();
     const day = new Date(Date.now() - DAY).toISOString();
+    // Cobros de los que nunca llegó la respuesta final: se le pregunta a PayPal cómo quedaron.
+    for (const order of paypalEnabled(env) ? await Order.staleCharges(env.DB, day) : []) {
+        await settleCharge(env, order).catch((error) => console.error('Cobro sin resolver', order.id, error));
+    }
     await env.DB.batch([
         Session.deleteExpiredStatement(env.DB, now),
         AuthAttempt.deleteOlderStatement(env.DB, day),

@@ -1,7 +1,19 @@
 // Modelo Order (tablas orders y order_items). Todo el dinero va en centavos.
+import { availableCredits } from './Credit.js';
+
 export const ORDER_STATUSES = ['pending', 'paid', 'failed', 'refunded', 'cancelled'];
 
-const money = (row) => ({ ...row, total: row.total_cents / 100, subtotal: row.subtotal_cents / 100, discount: row.discount_cents / 100 });
+// `discount` es la rebaja completa; `credits_value`, la parte que salió de créditos (el resto es del cupón). `refunded`
+// es lo que PayPal devolvió de un pedido que sigue pagado.
+const money = (row) => ({ ...row, total: row.total_cents / 100, subtotal: row.subtotal_cents / 100, discount: row.discount_cents / 100, credits_value: (row.credits_value_cents ?? 0) / 100, refunded: (row.refunded_cents ?? 0) / 100 });
+
+// Busca un texto sin distinguir mayúsculas. No usa LIKE porque D1 limita su patrón a 50 bytes.
+const contains = (column) => `instr(lower(${column}), lower(?1)) > 0`;
+
+// Un pedido pendiente con cobro en PayPal: lo está revisando (provider_capture_id) o se pidió y no se sabe cómo quedó
+// (capturing_at). No se cancela solo ni se cobra otro con sus cursos.
+const CHARGING = "status = 'pending' AND (provider_capture_id IS NOT NULL OR capturing_at IS NOT NULL)";
+const NOT_CHARGING = "status = 'pending' AND provider_capture_id IS NULL AND capturing_at IS NULL";
 
 export const Order = {
     find: (db, id) => db.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first(),
@@ -10,6 +22,14 @@ export const Order = {
 
     async items(db, id) {
         const { results } = await db.prepare('SELECT * FROM order_items WHERE order_id = ?').bind(id).all();
+        return results;
+    },
+
+    // Con las clases de cada curso y cuántas completó quien compró (para decidir un reembolso).
+    async itemsWithProgress(db, id) {
+        const { results } = await db.prepare(`SELECT i.*, (SELECT COUNT(*) FROM lessons l WHERE l.course_id = i.course_id) AS lessons,
+                (SELECT COUNT(*) FROM lesson_progress p JOIN lessons l ON l.course_id = p.course_id AND l.position = p.position WHERE p.user_id = o.user_id AND p.course_id = i.course_id) AS done
+            FROM order_items i JOIN orders o ON o.id = i.order_id WHERE i.order_id = ?`).bind(id).all();
         return results;
     },
 
@@ -33,13 +53,13 @@ export const Order = {
         const { results } = await db.prepare(`SELECT o.id AS order_id, o.status, o.provider, o.paid_at, o.created_at, o.subtotal_cents, o.discount_cents, o.currency,
                 i.course_id, i.price_cents
             FROM orders o JOIN order_items i ON i.order_id = o.id
-            WHERE o.user_id = ? AND o.status IN ('paid', 'refunded') ORDER BY o.created_at`).bind(userId).all();
+            WHERE o.user_id = ? AND o.status IN ('paid', 'refunded') ORDER BY o.created_at, o.id, i.course_id`).bind(userId).all();
         return results;
     },
 
     async search(db, { q, status, limit, offset }) {
-        const filters = ['(o.id LIKE ?1 OR u.email LIKE ?1 OR u.full_name LIKE ?1)'];
-        const binds = [`%${q}%`];
+        const filters = [`(${['o.id', 'u.email', 'u.full_name'].map(contains).join(' OR ')})`];
+        const binds = [q];
         if (status) { filters.push('o.status = ?2'); binds.push(status); }
         const where = filters.join(' AND ');
         const [rows, total] = await db.batch([
@@ -50,48 +70,88 @@ export const Order = {
         return { rows: rows.results, total: total.results[0].total };
     },
 
-    // Ventas reales y de demostración, por separado (cifras del panel).
+    // Ventas reales y de demostración, por separado (cifras del panel). A las reales se les resta lo devuelto en parte.
     salesStatements: (db, since) => [
-        db.prepare("SELECT COUNT(*) AS orders, COALESCE(SUM(total_cents), 0) AS total, COALESCE(SUM(CASE WHEN paid_at > ? THEN total_cents ELSE 0 END), 0) AS recent FROM orders WHERE status = 'paid' AND provider != 'demo'").bind(since),
+        db.prepare("SELECT COUNT(*) AS orders, COALESCE(SUM(total_cents - refunded_cents), 0) AS total, COALESCE(SUM(CASE WHEN paid_at > ? THEN total_cents - refunded_cents ELSE 0 END), 0) AS recent FROM orders WHERE status = 'paid' AND provider != 'demo'").bind(since),
         db.prepare("SELECT COUNT(*) AS orders, COALESCE(SUM(total_cents), 0) AS total FROM orders WHERE status = 'paid' AND provider = 'demo'")
     ],
-    dailyStatement: (db, since) => db.prepare("SELECT substr(paid_at, 1, 10) AS day, COUNT(*) AS orders, SUM(total_cents) AS total FROM orders WHERE status = 'paid' AND paid_at > ? GROUP BY day ORDER BY day").bind(since),
+    dailyStatement: (db, since) => db.prepare("SELECT substr(paid_at, 1, 10) AS day, COUNT(*) AS orders, SUM(total_cents - refunded_cents) AS total FROM orders WHERE status = 'paid' AND provider != 'demo' AND paid_at > ? GROUP BY day ORDER BY day").bind(since),
     recentStatement: (db) => db.prepare('SELECT o.id, o.status, o.total_cents, o.currency, o.provider, o.created_at, u.full_name, u.email FROM orders o JOIN users u ON u.id = o.user_id ORDER BY o.created_at DESC LIMIT 6'),
 
-    // El pedido y sus líneas se guardan juntos (lote atómico).
-    create: (db, order, buyer, items) => db.batch([
-        db.prepare(`INSERT INTO orders (id, user_id, subtotal_cents, discount_cents, total_cents, currency, coupon_code, provider, buyer_name, buyer_email, buyer_country, credits_used)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-            .bind(order.id, order.user_id, order.subtotal_cents, order.discount_cents, order.total_cents, order.currency, order.coupon_code, order.provider, buyer.name, buyer.email, buyer.country, order.credits_used ?? 0),
-        ...items.map((item) => db.prepare('INSERT INTO order_items (order_id, course_id, title, price_cents) VALUES (?, ?, ?, ?)').bind(order.id, item.course_id, item.title, item.price_cents))
-    ]),
+    // El pedido y sus líneas se guardan juntos (lote atómico). Con créditos, solo si el saldo alcanza en ese mismo
+    // momento: dos pagos empezados a la vez no gastan los mismos. Devuelve false si no alcanzó.
+    async create(db, order, buyer, items) {
+        const [saved] = await db.batch([
+            db.prepare(`INSERT INTO orders (id, user_id, subtotal_cents, discount_cents, total_cents, currency, coupon_code, provider, buyer_name, buyer_email, buyer_country,
+                    credits_used, credits_value_cents, terms_version, terms_accepted_at)
+                SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15 WHERE ?12 = 0 OR ${availableCredits('?2')} >= ?12`)
+                .bind(order.id, order.user_id, order.subtotal_cents, order.discount_cents, order.total_cents, order.currency, order.coupon_code, order.provider, buyer.name, buyer.email, buyer.country,
+                    order.credits_used ?? 0, order.credits_value_cents ?? 0, order.terms_version ?? null, order.terms_accepted_at ?? null),
+            ...items.map((item) => db.prepare('INSERT INTO order_items (order_id, course_id, title, price_cents) SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM orders WHERE id = ?1)')
+                .bind(order.id, item.course_id, item.title, item.price_cents))
+        ]);
+        return saved.meta.changes > 0;
+    },
 
     setProviderOrder: (db, id, providerOrderId) => db.prepare('UPDATE orders SET provider_order_id = ? WHERE id = ?').bind(providerOrderId, id).run(),
-    setNote: (db, id, note) => db.prepare('UPDATE orders SET note = ? WHERE id = ?').bind(note, id).run(),
+    // Agrega una línea a la nota sin borrar lo que ya decía. Si esa línea ya está (PayPal repite sus avisos), no hace nada.
+    addNote: (db, id, line) => db.prepare(`UPDATE orders SET note = CASE WHEN COALESCE(note, '') = '' THEN ?2 ELSE note || char(10) || ?2 END
+        WHERE id = ?1 AND instr(COALESCE(note, ''), ?2) = 0`).bind(id, line).run(),
 
     // Los cambios de estado solo valen desde el estado esperado, así dos avisos simultáneos no se pisan.
     markFailed: (db, id, note) => db.prepare("UPDATE orders SET status = 'failed', note = ? WHERE id = ? AND status = 'pending'").bind(note, id).run(),
-    cancelIfPending: (db, id) => db.prepare("UPDATE orders SET status = 'cancelled' WHERE id = ? AND status = 'pending'").bind(id).run(),
-    // Pasa el pedido a pagado solo desde el estado que se leyó. Devuelve false si otra llamada ya lo cambió.
-    async markPaid(db, id, from, paidAt, captureId) {
-        const result = await db.prepare("UPDATE orders SET status = 'paid', paid_at = ?, provider_capture_id = COALESCE(?, provider_capture_id) WHERE id = ? AND status = ?").bind(paidAt, captureId, id, from).run();
+    markInReview: (db, id, captureId, note) => db.prepare("UPDATE orders SET provider_capture_id = ?, note = ? WHERE id = ? AND status = 'pending'").bind(captureId, note, id).run(),
+    cancelIfPending: (db, id) => db.prepare(`UPDATE orders SET status = 'cancelled' WHERE id = ? AND ${NOT_CHARGING}`).bind(id).run(),
+    // Se anota justo antes de pedir el cobro. Devuelve false si el pedido ya no está pendiente o si la persona tiene otro
+    // cobro sin respuesta final con alguno de estos cursos: así dos pestañas no lo cobran dos veces.
+    async claimCapture(db, id) {
+        const result = await db.prepare(`UPDATE orders SET capturing_at = ?2 WHERE id = ?1 AND status = 'pending' AND NOT EXISTS (
+            SELECT 1 FROM orders o JOIN order_items i ON i.order_id = o.id WHERE o.user_id = orders.user_id AND o.id <> ?1 AND ${CHARGING}
+                AND i.course_id IN (SELECT course_id FROM order_items WHERE order_id = ?1))`).bind(id, new Date().toISOString()).run();
         return result.meta.changes > 0;
     },
-    undoPaid: (db, id, note) => db.prepare("UPDATE orders SET status = 'failed', paid_at = NULL, note = ? WHERE id = ? AND status = 'paid'").bind(note, id).run(),
+    // PayPal no cobró: el pedido se puede volver a intentar o cancelar.
+    releaseCapture: (db, id) => db.prepare("UPDATE orders SET capturing_at = NULL WHERE id = ? AND status = 'pending'").bind(id).run(),
+    // PayPal devolvió el dinero de un pedido sin entregar. Queda cerrado: un aviso de cobro atrasado ya no lo entrega.
+    markReturned: (db, id, captureId, note) => db.prepare(`UPDATE orders SET status = 'refunded', refunded_at = ?2, provider_capture_id = COALESCE(?3, provider_capture_id), note = ?4
+        WHERE id = ?1 AND status IN ('pending', 'cancelled', 'failed')`).bind(id, new Date().toISOString(), captureId, note).run(),
+    // Pasa el pedido a pagado solo desde el estado que se leyó (si otra llamada ya lo cambió, no hace nada).
+    // Un pedido gratis con cupón, además, solo si al cupón le quedan usos.
+    markPaidStatement: (db, id, from, paidAt, captureId) => db.prepare(`UPDATE orders SET status = 'paid', paid_at = ?, provider_capture_id = COALESCE(?, provider_capture_id)
+        WHERE id = ? AND status = ? AND (provider <> 'free' OR coupon_code IS NULL
+            OR EXISTS (SELECT 1 FROM coupons c WHERE c.code = orders.coupon_code AND (c.max_uses IS NULL OR c.used < c.max_uses)))`).bind(paidAt, captureId, id, from),
     // Pedidos pendientes de la persona que incluyen alguno de estos cursos (se cancelan al empezar otro pago).
-    cancelPendingWithCoursesStatement: (db, userId, courseIds) => db.prepare(`UPDATE orders SET status = 'cancelled' WHERE user_id = ? AND status = 'pending'
+    cancelPendingWithCoursesStatement: (db, userId, courseIds) => db.prepare(`UPDATE orders SET status = 'cancelled' WHERE user_id = ? AND ${NOT_CHARGING}
         AND id IN (SELECT order_id FROM order_items WHERE course_id IN (${courseIds.map(() => '?').join(',')}))`).bind(userId, ...courseIds),
+    // Cobros de la persona sin respuesta final de PayPal que incluyen alguno de estos cursos.
+    async chargesWithCourses(db, userId, courseIds) {
+        const { results } = await db.prepare(`SELECT * FROM orders WHERE user_id = ? AND ${CHARGING}
+            AND id IN (SELECT order_id FROM order_items WHERE course_id IN (${courseIds.map(() => '?').join(',')}))`).bind(userId, ...courseIds).all();
+        return results;
+    },
+    // Los que llevan esperando desde antes de `before`, para preguntarle a PayPal. Pocos cada vez, porque cada uno son dos
+    // consultas a PayPal, y al azar para que ninguno se quede siempre fuera.
+    async staleCharges(db, before) {
+        const { results } = await db.prepare(`SELECT * FROM orders WHERE provider = 'paypal' AND ${CHARGING} AND created_at < ? ORDER BY random() LIMIT 5`).bind(before).all();
+        return results;
+    },
+    // Lo que PayPal lleva devuelto de un pedido que sigue pagado. Un aviso atrasado, con un monto menor, no lo baja.
+    setPartialRefund: (db, id, cents) => db.prepare('UPDATE orders SET refunded_cents = MAX(refunded_cents, ?) WHERE id = ?').bind(cents, id).run(),
+    // Al reembolsar desde el panel, si se decidió conservar el acceso (se guarda antes de avisar a PayPal).
+    setKeepAccess: (db, id, keep) => db.prepare('UPDATE orders SET keep_access = ? WHERE id = ?').bind(keep ? 1 : 0, id).run(),
     markRefundedStatement: (db, id) => db.prepare("UPDATE orders SET status = 'refunded', refunded_at = ? WHERE id = ? AND status = 'paid'").bind(new Date().toISOString(), id),
-    cancelAbandonedStatement: (db, before) => db.prepare("UPDATE orders SET status = 'cancelled' WHERE status = 'pending' AND created_at < ?").bind(before),
+    cancelAbandonedStatement: (db, before) => db.prepare(`UPDATE orders SET status = 'cancelled' WHERE ${NOT_CHARGING} AND created_at < ?`).bind(before),
 
-    // Ingresos: una fila por curso de cada pedido pagado o reembolsado, según la fecha del pago.
+    // Ingresos: una fila por curso de cada pedido pagado o reembolsado. Entran los que se pagaron en el rango y los que
+    // se reembolsaron en él aunque se hubieran pagado antes: cada movimiento se cuenta en su propia fecha.
     async incomeLines(db, { fromIso, beforeIso }) {
         const { results } = await db.prepare(`SELECT o.id, o.status, o.provider, o.currency, o.created_at, o.paid_at, o.refunded_at, o.coupon_code,
-                o.subtotal_cents, o.discount_cents, o.total_cents, o.buyer_name, o.buyer_country, u.full_name, u.email,
+                o.subtotal_cents, o.discount_cents, o.credits_value_cents, o.total_cents, o.refunded_cents, o.buyer_name, o.buyer_country, u.full_name, u.email,
                 i.course_id, i.title, i.price_cents
             FROM orders o JOIN users u ON u.id = o.user_id LEFT JOIN order_items i ON i.order_id = o.id
             WHERE o.status IN ('paid', 'refunded') AND o.paid_at IS NOT NULL
-                AND (?1 IS NULL OR o.paid_at >= ?1) AND (?2 IS NULL OR o.paid_at < ?2)
+                AND (((?1 IS NULL OR o.paid_at >= ?1) AND (?2 IS NULL OR o.paid_at < ?2))
+                    OR ((?1 IS NULL OR o.refunded_at >= ?1) AND (?2 IS NULL OR o.refunded_at < ?2)))
             ORDER BY o.paid_at, o.id, i.course_id`).bind(fromIso, beforeIso).all();
         const orders = new Map();
         for (const row of results) {
@@ -100,7 +160,7 @@ export const Order = {
                     id: row.id, status: row.status, provider: row.provider, currency: row.currency,
                     created_at: row.created_at, paid_at: row.paid_at, refunded_at: row.refunded_at, coupon_code: row.coupon_code,
                     full_name: row.buyer_name || row.full_name, email: row.email, buyer_country: row.buyer_country,
-                    subtotal: row.subtotal_cents / 100, discount: row.discount_cents / 100, total: row.total_cents / 100, items: []
+                    subtotal: row.subtotal_cents / 100, discount: row.discount_cents / 100, credits_value: row.credits_value_cents / 100, total: row.total_cents / 100, refunded: row.refunded_cents / 100, items: []
                 });
             }
             if (row.course_id) orders.get(row.id).items.push({ course_id: row.course_id, title: row.title, price: row.price_cents / 100 });

@@ -126,6 +126,10 @@ test('catálogo del sitio: Próximamente sin precio; Early Bird con precio antic
     assert.deepEqual(pick('lanzado'), { state: 'available', price: 39.99, regularPrice: undefined, launchDate: plusDays(-1), sample: true });
     assert.deepEqual(pick('campo'), { state: 'available', price: 39.99, regularPrice: undefined, launchDate: undefined, sample: true });
     assert.equal(courses.some((course) => course.id === 'borrador'), false);
+    // La fecha de un Próximamente es estimada: si ya pasó, el sitio no la muestra.
+    await env.DB.prepare("UPDATE courses SET launch_date = ? WHERE id = 'pronto'").bind(plusDays(-1)).run();
+    const late = (await publicCatalog(env)).courses.find((course) => course.id === 'pronto');
+    assert.deepEqual([late.state, late.launchDate], ['soon', undefined]);
 });
 
 test('«Avísame»: sin cuenta, con permiso, sin duplicar el correo y solo en cursos Próximamente', () => {
@@ -137,6 +141,21 @@ test('«Avísame»: sin cuenta, con permiso, sin duplicar el correo y solo en cu
         { name: 'Ana Mora', email: 'ana@example.test', phone: '+506 8888-0000', language: 'en' });
     // Con sesión, el nombre y el correo salen de la cuenta.
     assert.deepEqual(leadRequest({ consent: '1' }, { full_name: 'Ana', email: 'ana@example.test' }), { name: 'Ana', email: 'ana@example.test', phone: '', language: 'es' });
+});
+
+test('«Avísame»: escribir un correo ajeno varias veces no borra los datos de su dueña', async () => {
+    const env = await store();
+    const notify = (name, phone) => call(env, notifyCourse, { method: 'POST', path: '/api/courses/pronto/notify', body: { name, phone, email: 'maria@example.test', consent: true }, params: { id: 'pronto' } });
+    const saved = async () => env.DB.prepare("SELECT name, previous_contact FROM course_leads WHERE email = 'maria@example.test'").first();
+    // El primer envío también puede ser el falso.
+    await notify('Falsa Cero', '7000-0000');
+    await notify('María', '8888-1111');
+    await notify('Falsa Uno', '7000-0001');
+    await notify('Falsa Dos', '7000-0002');
+    assert.deepEqual({ ...await saved() }, { name: 'Falsa Dos', previous_contact: 'Falsa Cero · 7000-0000 | María · 8888-1111 | Falsa Uno · 7000-0001' });
+    for (let index = 0; index < 40; index += 1) await env.DB.prepare('DELETE FROM auth_attempts').run().then(() => notify(`Otra ${index}`, '7000-0003'));
+    const { previous_contact: previous } = await saved();
+    assert.ok(previous.length <= 500 && previous.includes('María · 8888-1111'));
 });
 
 test('«Avísame»: guarda los datos, actualiza si se repite y el panel los lista solo al administrador', async () => {
@@ -165,7 +184,7 @@ test('«Avísame»: guarda los datos, actualiza si se repite y el panel los list
     // CSV con encabezados claros, solo para el administrador.
     await assert.rejects(call(env, exportCsv, { user: 'editor', params: { kind: 'leads' } }), { status: 403 });
     const csv = await (await call(env, exportCsv, { user: 'admin', params: { kind: 'leads' } })).text();
-    assert.match(csv, /^\uFEFF?Fecha,Nombre,Correo,Teléfono,Curso,Identificador del curso,Idioma,Tiene cuenta,Aceptó que lo contacten\r\n/);
+    assert.match(csv, /^\uFEFF?Fecha,Nombre,Correo,Teléfono,Curso,Identificador del curso,Idioma,Tiene cuenta,Aceptó que lo contacten,Acepta novedades,Avisado,Antes escribió como\r\n/);
     assert.match(csv, /luis@example\.test/);
 
     // Borrar un interesado (por ejemplo, si lo pide).

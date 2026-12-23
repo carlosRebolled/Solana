@@ -1,18 +1,24 @@
 // Cuenta propia: registro, acceso, contraseñas y estado del campus.
-import { badRequest, conflict, forbidden, unauthorized, HttpError } from '../lib/http.js';
-import { hashPassword, verifyPassword, newId, sha256, DUMMY_HASH } from '../lib/crypto.js';
-import { checkAttempts, recordFailure, clearFailures } from '../lib/auth.js';
+import { badRequest, conflict, forbidden, networkOf, tooMany, unauthorized, HttpError } from '../lib/http.js';
+import { hashPassword, verifyPassword, newId, sha256 } from '../lib/crypto.js';
+import { takeAttempt, undoAttempt, clearAttempts, ensureAttemptsLeft } from '../lib/auth.js';
 import { User } from '../models/User.js';
 import { Session } from '../models/Session.js';
+import { Identity } from '../models/Identity.js';
 import { Enrollment } from '../models/Enrollment.js';
 import { PasswordReset, UserState, LessonProgress } from '../models/Account.js';
 import { purchasesFor } from './OrderService.js';
-import { archivedCoursesFor } from './CatalogService.js';
+import { archivedCoursesFor, ownCourses } from './CatalogService.js';
 import { createResetLink } from './UserService.js';
 import { environmentOf } from '../config/environment.js';
 import { sendMail } from '../lib/mail.js';
 import { passwordResetMail } from '../views/mail/passwordReset.js';
-import { progressEntries } from '../lib/progress.js';
+import { progressEntries, progressList } from '../lib/progress.js';
+import { mergeState } from '../lib/stateMerge.js';
+import { MAX_STATE_BYTES } from '../requests/site.js';
+import { lessonsOpen } from '../lib/courseSale.js';
+import { Course } from '../models/Course.js';
+import { Lesson } from '../models/Lesson.js';
 import { awardForState, linkReferrer, summaryFor } from './RewardService.js';
 import { TERMS_VERSION } from '../config/legal.js';
 import { issueCertificates } from './CertificateService.js';
@@ -41,46 +47,53 @@ export async function saveDetails(env, user, data) {
 
 export { progressEntries };
 
-export async function register(env, ip, data) {
-    const bucket = [`register:${ip}`];
-    await checkAttempts(env, bucket);
-    if (await User.emailTaken(env.DB, data.email)) {
-        await recordFailure(env, bucket);
-        throw conflict('Ya existe una cuenta con ese correo. Inicia sesión.');
-    }
+// Por red: pocos intentos con correos que ya existen, y un máximo amplio de cuentas nuevas (un colegio o un taller
+// completo puede registrarse desde la misma conexión).
+export async function register(env, network, data) {
+    const repeated = `register:${network}`;
+    await ensureAttemptsLeft(env, repeated);
+    await takeAttempt(env, { [`register-new:${network}`]: 150 });
+    const taken = async () => {
+        await takeAttempt(env, { [repeated]: null });
+        return conflict('Ya existe una cuenta con ese correo. Inicia sesión.');
+    };
+    if (await User.emailTaken(env.DB, data.email)) throw await taken();
     const id = newId();
-    await User.create(env.DB, {
-        id, email: data.email, password_hash: await hashPassword(data.password), first_name: data.firstName, last_name: data.lastName, country: data.country,
-        language: data.language, phone: data.phone, profession: data.profession, education_level: data.education, consent: data.consent
-    });
+    const password_hash = await hashPassword(data.password);
+    try {
+        await User.create(env.DB, {
+            id, email: data.email, password_hash, first_name: data.firstName, last_name: data.lastName, country: data.country,
+            language: data.language, phone: data.phone, profession: data.profession, education_level: data.education, consent: data.consent
+        });
+    } catch (error) {
+        // Dos registros a la vez con el mismo correo: el segundo choca con el índice único.
+        if (await User.emailTaken(env.DB, data.email)) throw await taken();
+        throw error;
+    }
     if (data.ref) await linkReferrer(env, id, data.ref);
     return User.find(env.DB, id);
 }
 
-// Siempre se verifica una contraseña, exista o no la cuenta, para que el tiempo de respuesta no
-// revele qué correos están registrados.
-export async function login(env, ip, { email, password }) {
-    // Por correo + IP y por IP con el límite normal; solo por correo con uno más alto. Así alguien
-    // desde otra red no puede bloquear la cuenta de otra persona con unos pocos intentos.
-    const buckets = [`login:${email}:${ip}`, `login-ip:${ip}`];
-    const emailBucket = [`login:${email}`];
-    await checkAttempts(env, buckets);
-    await checkAttempts(env, emailBucket, 50);
+export async function login(env, network, { email, password }) {
+    // El límite normal es por correo y red. Por red es más alto, para no dejar afuera a un aula por los errores de
+    // una persona. Solo por correo también, y no vale para las redes donde la cuenta tiene una sesión: así nadie la
+    // bloquea desde otras redes. A quien ya la había cerrado le queda «¿Olvidaste tu contraseña?», que abre la sesión.
+    const own = `login:${email}:${network}`;
+    const known = (await Session.ipsForEmail(env.DB, email)).some((ip) => networkOf(ip) === network);
+    const limits = { [own]: null, [`login-ip:${network}`]: 60, ...(known ? {} : { [`login:${email}`]: 50 }) };
+    await takeAttempt(env, limits);
     const user = await User.findByEmail(env.DB, email);
-    const valid = await verifyPassword(password, user?.password_hash ?? DUMMY_HASH);
-    if (!user || !valid) {
-        await recordFailure(env, [...buckets, ...emailBucket]);
-        throw unauthorized('El correo o la contraseña no son correctos.');
-    }
+    if (!(await verifyPassword(password, user?.password_hash))) throw unauthorized('El correo o la contraseña no son correctos.');
+    await undoAttempt(env, limits);
     if (user.status !== 'active') throw forbidden('Esta cuenta está desactivada. Escríbenos si crees que es un error.');
-    await clearFailures(env, [`login:${email}:${ip}`]);
+    await clearAttempts(env, [own]);
     return user;
 }
 
 // Cuenta, cursos con acceso, compras, créditos y estado del campus.
 export async function profile(env, user) {
-    const [enrollments, purchases, state, archived, rewards] = await Promise.all([
-        Enrollment.forUser(env.DB, user.id), purchasesFor(env, user.id), UserState.forUser(env.DB, user.id), archivedCoursesFor(env, user.id), summaryFor(env, user)
+    const [enrollments, purchases, state, archived, rewards, own] = await Promise.all([
+        Enrollment.forUser(env.DB, user.id), purchasesFor(env, user.id), UserState.forUser(env.DB, user.id), archivedCoursesFor(env, user.id), summaryFor(env, user), ownCourses(env, user)
     ]);
     return {
         user: publicUser(user),
@@ -88,45 +101,103 @@ export async function profile(env, user) {
         purchases,
         state,
         archivedCourses: archived,
+        ...own,
         rewards
     };
 }
 
-// Las clases completadas («curso:índice») también se guardan en su tabla para las estadísticas.
-// Devuelve los créditos que se ganaron con este cambio (clases, cursos, perfil o racha).
-export async function saveState(env, user, key, value) {
-    if (value === null) await UserState.delete(env.DB, user.id, key);
-    else await UserState.save(env.DB, user.id, key, value);
-    if (key === 'solara-demo-progress') {
-        await LessonProgress.replace(env.DB, user.id, progressEntries(value));
-        await issueCertificates(env, user);
+// ---------- Estado del campus ----------
+
+const PROGRESS = 'solara-demo-progress';
+
+// Guarda el valor y devuelve cómo quedó y los créditos que se ganaron (clases, cursos, perfil o racha). Con `base` (el
+// valor del que partió ese dispositivo) se une con lo que haya guardado otro; sin ella, lo reemplaza.
+export async function storeState(env, user, key, value, base, lessons = null) {
+    if (key === PROGRESS && lessons) await checkLessonOrder(env, base, value, lessons);
+    const saved = await writeState(env, user.id, key, value, base);
+    if (key === PROGRESS) await issueCertificates(env, user);
+    return { value: saved, earned: await awardForState(env, user, key, saved) };
+}
+export const saveState = async (env, user, key, value, base) => (await storeState(env, user, key, value, base)).earned;
+
+async function writeState(env, userId, key, value, base) {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+        const current = await UserState.find(env.DB, userId, key);
+        let next = base === undefined || value === null ? value : mergeState(key, { base, mine: value, theirs: current });
+        if (key === PROGRESS && next !== null) next = await openProgress(env, current, next);
+        if (next === current) return next;
+        if (next !== null && next.length > MAX_STATE_BYTES) throw badRequest('El valor es demasiado grande.');
+        // Las clases completadas también van en su tabla (estadísticas y certificados), en el mismo lote.
+        const [result] = await env.DB.batch([
+            UserState.replaceStatement(env.DB, userId, key, current, next),
+            ...(key === PROGRESS ? LessonProgress.syncStatements(env.DB, userId) : [])
+        ]);
+        if (next === null || result.meta.changes > 0) return next;
     }
-    return awardForState(env, user, key, value);
+    throw conflict('Tu campus se está guardando desde otro dispositivo. Inténtalo de nuevo.');
 }
 
-// Cierra las sesiones en todos los dispositivos; el controlador abre una nueva en este.
+const courseOf = (item) => item.split(':')[0];
+// Lo que está en una lista y no en la otra.
+const missingIn = (list, other) => { const known = new Set(other); return list.filter((item) => !known.has(item)); };
+
+// El avance se marca por número de clase. Si el panel movió o borró clases con el campus abierto, el número que ve esa
+// página ya es de otra clase: no se guarda y se le dice de qué cursos, para que los vuelva a cargar.
+async function checkLessonOrder(env, base, value, lessons) {
+    const [before, now] = [progressList(base), progressList(value)];
+    const touched = [...new Set([...missingIn(now, before), ...missingIn(before, now)].map(courseOf))].filter((id) => Object.hasOwn(lessons, id));
+    const courses = touched.length ? (await Course.findForSale(env.DB, touched)).filter((course) => course.lessons_version !== lessons[course.id]).map((course) => course.id) : [];
+    if (courses.length) throw new HttpError(409, 'lessons_changed', 'Las clases de este curso cambiaron de orden. Vuelve a cargar la página.', { courses });
+}
+
+// No se agregan las clases de un curso que todavía no abre, porque no se pudieron ver (si no, el certificado saldría solo
+// el día del lanzamiento), ni las que no existen (nacería completada la que se cree después con ese número). Lo que ya
+// estaba guardado no se toca.
+async function openProgress(env, current, next) {
+    const list = progressList(next);
+    const before = new Set(progressList(current));
+    const added = [...new Set(missingIn(list, before).map(courseOf))];
+    if (!added.length) return JSON.stringify(list);
+    const [courses, positions] = await Promise.all([Course.findForSale(env.DB, added), Lesson.positionsFor(env.DB, added)]);
+    const open = new Set(courses.filter((course) => lessonsOpen(course)).map((course) => course.id));
+    const seen = (item) => open.has(courseOf(item)) && positions.get(courseOf(item)).includes(Number(item.split(':')[1]) + 1);
+    return JSON.stringify(list.filter((item) => before.has(item) || seen(item)));
+}
+
+// Contraseña nueva: cierra las sesiones en todos los dispositivos y anula los enlaces pendientes.
+const newPasswordStatements = async (env, userId, password) => [
+    User.setPasswordStatement(env.DB, userId, await hashPassword(password)),
+    Session.deleteForUserStatement(env.DB, userId),
+    PasswordReset.voidForUserStatement(env.DB, userId)
+];
+
+// El controlador abre una sesión nueva en este dispositivo.
 export async function changePassword(env, user, { current, password }) {
-    const bucket = [`password:${user.id}`];
-    await checkAttempts(env, bucket);
+    const limits = { [`password:${user.id}`]: null };
+    await takeAttempt(env, limits);
     const row = await User.find(env.DB, user.id);
-    if (!(await verifyPassword(current, row.password_hash))) {
-        await recordFailure(env, bucket);
-        throw unauthorized('La contraseña actual no es correcta.');
-    }
-    await env.DB.batch([User.setPasswordStatement(env.DB, user.id, await hashPassword(password)), Session.deleteForUserStatement(env.DB, user.id)]);
+    if (!(await verifyPassword(current, row.password_hash))) throw unauthorized('La contraseña actual no es correcta.');
+    await undoAttempt(env, limits);
+    await env.DB.batch(await newPasswordStatements(env, user.id, password));
 }
 
 export const SELF_RESET_HOURS = 1;
 
 // «¿Olvidaste tu contraseña?». La respuesta es siempre la misma, exista o no la cuenta, para no
-// revelar qué correos están registrados. El enlace dura 1 hora y sirve una sola vez.
-export async function requestPasswordReset(env, origin, ip, email) {
+// revelar qué correos están registrados. El enlace dura 1 hora y sirve una sola vez. `later` deja el envío para
+// después de responder: así tampoco se nota por el tiempo.
+export async function requestPasswordReset(env, origin, network, email, later = (work) => work) {
     const { passwordRecovery: delivery, recoveryMail } = environmentOf(env);
     if (!delivery) throw new HttpError(503, 'recovery_unavailable', 'La recuperación por correo todavía no está activa. Escríbenos desde el correo de tu cuenta y te enviaremos un enlace.');
-    const buckets = [`forgot-ip:${ip}`, `forgot:${email}`];
-    await checkAttempts(env, buckets);
-    // Cada pedido cuenta como intento: así no se puede inundar un correo con enlaces.
-    await recordFailure(env, buckets);
+    // Cada pedido cuenta como intento: así no se puede inundar un correo con enlaces. Por red es más alto, para no
+    // dejar sin recuperación a un aula que comparte la conexión.
+    await takeAttempt(env, { [`forgot-ip:${network}`]: 60, [`forgot:${email}`]: null }).catch((error) => {
+        throw error.status === 429 ? tooMany('Ya se pidieron varios enlaces para ese correo. Revísalo, también en la carpeta de no deseados, o espera 15 minutos.') : error;
+    });
+    await later(sendResetLink(env, origin, email, { delivery, recoveryMail }));
+}
+
+async function sendResetLink(env, origin, email, { delivery, recoveryMail }) {
     const user = await User.findByEmail(env.DB, email);
     if (!user || user.status !== 'active') return;
     const link = await createResetLink(env, origin, user.id, null, { hours: SELF_RESET_HOURS });
@@ -141,14 +212,19 @@ export async function requestPasswordReset(env, origin, ip, email) {
     }
 }
 
-// Con un enlace generado desde el panel o pedido con «¿Olvidaste tu contraseña?». Sirve una sola vez.
+// Con un enlace generado desde el panel o pedido con «¿Olvidaste tu contraseña?». Sirve una sola vez. El que pidió la
+// propia persona (sin created_by) llegó a su correo: abrirlo confirma que es suyo. Si el correo todavía no estaba
+// confirmado, la cuenta la pudo abrir otra persona: además de su contraseña y sus sesiones, deja de servir su entrada
+// con Google, Microsoft o Apple. Devuelve la cuenta, para abrir la sesión en este dispositivo.
 export async function resetPassword(env, { token, password }) {
     const hash = await sha256(token);
     const reset = await PasswordReset.find(env.DB, hash);
     if (!reset || reset.used_at || reset.expires_at < new Date().toISOString()) throw badRequest('El enlace venció o ya se usó. Pide uno nuevo.');
+    const user = await User.find(env.DB, reset.user_id);
     await env.DB.batch([
-        User.setPasswordStatement(env.DB, reset.user_id, await hashPassword(password)),
-        PasswordReset.markUsedStatement(env.DB, hash),
-        Session.deleteForUserStatement(env.DB, reset.user_id)
+        ...(await newPasswordStatements(env, user.id, password)),
+        ...(user.email_verified ? [] : [Identity.deleteForUserStatement(env.DB, user.id)]),
+        ...(reset.created_by ? [] : [User.markEmailVerifiedStatement(env.DB, user.id)])
     ]);
+    return User.find(env.DB, user.id);
 }

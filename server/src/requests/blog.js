@@ -6,7 +6,7 @@ import { POST_STATUSES, POST_TOPICS } from '../models/Post.js';
 
 export async function postRequest(db, body) {
     const title_es = text(body.title_es, { field: 'title_es', min: 3, max: 160, required: true });
-    const course_id = body.course_id ? String(body.course_id) : null;
+    const course_id = text(body.course_id, { field: 'course_id', max: 80 }) || null;
     if (course_id && !(await Course.exists(db, course_id))) throw badRequest('El curso relacionado no existe.', { field: 'course_id' });
     const status = oneOf(body.status, POST_STATUSES, { field: 'status', fallback: 'draft' });
     const body_es = text(body.body_es, { field: 'body_es', max: 20000 });
@@ -21,6 +21,14 @@ export async function postRequest(db, body) {
         excerpt_es: text(body.excerpt_es, { field: 'excerpt_es', max: 400 }),
         excerpt_en: text(body.excerpt_en, { field: 'excerpt_en', max: 400 }),
         body_es,
-        body_en: text(body.body_en, { field: 'body_en', max: 20000 })
+        body_en: text(body.body_en, { field: 'body_en', max: 20000 }),
+        // Opcionales. Título y descripción para buscadores; texto que describe la imagen; fuentes, una por línea.
+        seo_title_es: text(body.seo_title_es, { field: 'seo_title_es', max: 70 }),
+        seo_title_en: text(body.seo_title_en, { field: 'seo_title_en', max: 70 }),
+        seo_description_es: text(body.seo_description_es, { field: 'seo_description_es', max: 170 }),
+        seo_description_en: text(body.seo_description_en, { field: 'seo_description_en', max: 170 }),
+        image_alt_es: text(body.image_alt_es, { field: 'image_alt_es', max: 200 }),
+        image_alt_en: text(body.image_alt_en, { field: 'image_alt_en', max: 200 }),
+        sources: text(body.sources, { field: 'sources', max: 4000 })
     };
 }

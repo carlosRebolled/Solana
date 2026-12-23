@@ -3,6 +3,7 @@
 :root[data-theme="light"] {
     color-scheme: light;
     --color-background: #F3F5ED;
+    --color-section: color-mix(in srgb, #A8CBB9 16%, #F3F5ED);
     --color-surface: color-mix(in srgb, #A8CBB9 24%, #F3F5ED);
     --color-surface-raised: color-mix(in srgb, #A8CBB9 45%, #F3F5ED);
     --color-text-primary: #26332F;
@@ -14,22 +15,37 @@
     --color-border-soft: color-mix(in srgb, #A8CBB9 85%, #26332F);
     --color-hover: color-mix(in srgb, #A8CBB9 26%, transparent);
     --color-focus: #896A4B;
-    --color-error: #896A4B;
-    --color-error-surface: color-mix(in srgb, #896A4B 16%, #F3F5ED);
+    /* El rojo de los avisos de error de todo el sitio (theme.css); la tierra se queda para los bordes. */
+    --color-error: var(--d-danger);
+    --color-error-surface: color-mix(in srgb, #B3261E 16%, #F3F5ED);
+    --color-sky: #A8CBB9;
+    --color-sun: color-mix(in srgb, #896A4B 26%, #F3F5ED);
+    --color-lime: #D9EE92;
+    --shadow-raised: 0 2px 4px rgb(38 51 47 / .06), 0 14px 32px rgb(38 51 47 / .09);
 }
 *, *::before, *::after { box-sizing: border-box; }
-body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--color-background); color: var(--color-text-primary); }
+body.adm { margin: 0; font: 15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--color-background); color: var(--color-text-primary); }
 .adm [hidden] { display: none !important; }
-.adm a { color: var(--color-accent); }
+/* Los botones con forma de enlace y «Ir al contenido» tienen su propio color. */
+.adm a:not(:where(.adm-btn, .adm-skip)) { color: var(--color-accent); }
 .adm :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .adm-skip { position: absolute; left: -999px; top: 8px; background: var(--color-accent); color: var(--color-accent-ink); padding: 8px 12px; border-radius: 6px; z-index: 50; }
 .adm-skip:focus { left: 8px; }
 .adm-muted { color: var(--color-text-muted); }
 .adm-small { font-size: 13px; }
 
+/* El texto agrandado se hace con zoom (ver a11y.css), que también agranda dvh: se compensa para que el menú y su pie
+   sigan cabiendo en la pantalla. Son los mismos valores de a11y.css. */
+html:root[data-a11y-text="large"] { --adm-zoom: 1.15; }
+html:root[data-a11y-text="xlarge"] { --adm-zoom: 1.3; }
+html:root[data-a11y-scale] { --adm-zoom: calc(1 + (var(--a11y-scale, 1) - 1) * .8); }
+
 .adm-shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100vh; }
-.adm-side { position: sticky; top: var(--env-banner-h, 0px); height: calc(100dvh - var(--env-banner-h, 0px)); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px 14px; background: var(--color-section); border-right: 1px solid var(--color-border-soft); }
-.adm-brand { font-weight: 700; font-size: 18px; text-decoration: none; color: var(--color-text-primary) !important; padding: 0 8px; }
+.adm-side { position: sticky; top: var(--env-banner-h, 0px); height: calc(100dvh / var(--adm-zoom, 1) - var(--env-banner-h, 0px)); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px 14px; background: var(--color-section); border-right: 1px solid var(--color-border-soft); }
+.adm-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; line-height: 1.25; text-decoration: none; color: var(--color-text-primary) !important; padding: 0 8px; }
+.adm-brand img { flex: none; width: 32px; height: 32px; object-fit: contain; }
+/* La flor es clara: en el modo claro se oscurece, igual que en el campus. */
+html:root[data-theme="light"] .adm-brand img { filter: brightness(.45) saturate(1.4) hue-rotate(40deg); }
 .adm-brand small { display: block; font-weight: 500; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-text-muted); }
 #adm-nav { display: flex; flex-direction: column; gap: 2px; }
 #adm-nav a { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; color: var(--color-text-secondary); text-decoration: none; }
@@ -42,6 +58,7 @@ body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Robot
      [Cerrar sesión]                                     */
 .adm-side-foot { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 8px 0; border-top: 1px solid var(--color-border-soft); }
 .adm-side-foot > p { flex: 1 1 100%; }
+.adm-side-foot > .adm-btn { font-size: 13px; }
 .adm-side-foot > a.adm-btn { flex: 1 1 0; min-width: 0; min-height: 40px; padding-inline: 8px; }
 .adm-side-foot > #adm-logout { flex: 1 1 100%; }
 .adm-side-foot p { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
@@ -49,14 +66,15 @@ body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Robot
 .adm-main { padding: 28px clamp(16px, 3vw, 40px) 60px; min-width: 0; }
 .adm-main:focus { outline: none; }
 .adm-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
-.adm-head h1 { margin: 0; font-size: 26px; line-height: 1.2; }
-/* El título recibe el foco al cambiar de sección (lectores de pantalla); el marco solo se ve con teclado. */
-.adm-head h1:focus:not(:focus-visible) { outline: none; }
+.adm-head h1 { margin: 0; font-size: 26px; line-height: 1.2; overflow-wrap: anywhere; }
+/* El título recibe el foco al cambiar de sección para que el lector de pantalla lo anuncie: no es un botón. */
+.adm-head h1:focus { outline: none; }
 .adm-head p { margin: 4px 0 0; }
 .adm-crumb { font-size: 13px; margin-bottom: 6px; }
 .adm h2 { font-size: 18px; margin: 0 0 12px; }
+.adm h3 { font-size: 15px; margin: 0 0 6px; }
 
-.adm-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 7px 14px; border-radius: 8px; border: 1px solid transparent; background: var(--color-accent); color: var(--color-accent-ink); font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.adm-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 7px 14px; border-radius: 8px; border: 1px solid transparent; background: var(--color-accent); color: var(--color-accent-ink); font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap; }
 .adm-btn:hover { filter: brightness(1.06); }
 .adm-btn[disabled] { opacity: .55; cursor: not-allowed; }
 .adm-btn.ghost { background: transparent; color: var(--color-text-primary); border-color: var(--color-border); }
@@ -64,22 +82,28 @@ body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Robot
 .adm-btn.danger { background: transparent; color: var(--color-error); border-color: color-mix(in srgb, var(--color-error) 60%, transparent); }
 .adm-btn.danger:hover { background: var(--color-error-surface); }
 .adm-btn.sm { min-height: 30px; padding: 3px 10px; font-size: 13px; }
+/* «Subir video», «Reemplazar»…: el campo de archivo está oculto dentro del botón, que muestra su marco de foco. */
+.adm-btn:has(input:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 /* Acción secundaria con aspecto de enlace (por ejemplo, «Volver a los datos de ejemplo»). */
 .adm-link { align-self: flex-start; padding: 2px 0; border: 0; background: none; color: var(--color-accent); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .adm-link:hover { text-decoration-thickness: 2px; }
 .adm-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 .adm-card { background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
-.adm-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-bottom: 18px; }
+/* Las cifras llenan siempre la fila: con siete, van cuatro y tres (no seis y una suelta). */
+.adm-grid { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; }
+.adm-grid > * { box-sizing: border-box; flex: 1 1 min(250px, 100%); }
 .adm-stat { background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: 12px; padding: 16px; }
 .adm-stat span { display: block; font-size: 13px; color: var(--color-text-muted); }
 .adm-stat strong { display: block; font-size: 26px; margin-top: 2px; }
 .adm-stat small { color: var(--color-text-muted); }
 .adm-stat.is-warn { border-color: var(--color-error); }
 .adm-stat.is-warn strong { color: var(--color-error); }
-.adm-two { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.adm-two { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+.adm-two > * { min-width: 0; }
 
-.adm-table-wrap { overflow-x: auto; border: 1px solid var(--color-border-soft); border-radius: 12px; background: var(--color-surface); }
+/* «relative»: sin eso, los textos solo para lectores de pantalla se salen de la tabla y ensanchan la página. */
+.adm-table-wrap { position: relative; overflow-x: auto; border: 1px solid var(--color-border-soft); border-radius: 12px; background: var(--color-surface); }
 .adm-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .adm-table th, .adm-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--color-border-soft); vertical-align: middle; }
 .adm-table th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--color-text-muted); font-weight: 600; background: var(--color-section); }
@@ -97,7 +121,7 @@ body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Robot
 .adm-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
 .adm-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .adm-field > span { font-size: 13px; font-weight: 600; color: var(--color-text-secondary); }
-.adm-field small { color: var(--color-text-muted); font-size: 12px; }
+.adm-field small { color: var(--color-text-muted); font-size: 12px; overflow-wrap: anywhere; }
 .adm-label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--color-text-secondary); }
 .adm-files { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .adm-files li[data-file] { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 6px 10px; border: 1px solid var(--color-border-soft); border-radius: 8px; }
@@ -108,7 +132,7 @@ body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Robot
 }
 .adm textarea { min-height: 84px; resize: vertical; }
 .adm input[aria-invalid="true"], .adm select[aria-invalid="true"], .adm textarea[aria-invalid="true"] { border-color: var(--color-error); }
-.adm-form { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.adm-form { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
 .adm-form .wide { grid-column: 1 / -1; }
 /* Blog: insertar una imagen dentro del texto del artículo. */
 .adm-insert-image { padding: 12px; border: 1px dashed var(--color-border); border-radius: 8px; }
@@ -116,8 +140,13 @@ body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Robot
 @media (max-width: 640px) { .adm-insert-row { grid-template-columns: 1fr; } }
 .adm-check { display: flex; gap: 8px; align-items: center; }
 .adm-check input { width: 18px; height: 18px; accent-color: var(--color-accent); }
-.adm-form-foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.adm-form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.adm-form-foot > .adm-error { margin: 0 auto 0 0; }
 .adm-error { color: var(--color-error); font-size: 14px; margin: 8px 0 0; }
+/* Fecha estimada que ya pasó. */
+.adm-late { color: var(--color-error); font-weight: 600; }
+.adm-steps { margin: 0 0 14px; padding-left: 22px; }
+.adm-steps li { margin-bottom: 6px; overflow-wrap: anywhere; }
 
 .adm-lessons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .adm-lesson { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--color-border-soft); border-radius: 10px; background: var(--color-background); }
@@ -126,21 +155,34 @@ body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Robot
 .adm-progress { height: 8px; border-radius: 99px; background: var(--color-surface-raised); overflow: hidden; margin-top: 6px; }
 .adm-progress span { display: block; height: 100%; background: var(--color-accent); width: 0; transition: width .2s; }
 
-.adm-bars { display: flex; align-items: flex-end; gap: 3px; height: 120px; padding-top: 8px; }
-.adm-bars span { flex: 1; min-width: 4px; background: var(--color-accent); border-radius: 3px 3px 0 0; opacity: .85; }
+/* Ventas por día: una columna por día, con el mayor monto arriba y las fechas del primer y el último día abajo. */
+.adm-chart { margin: 14px 0; }
+.adm-chart small { color: var(--color-text-muted); font-size: 12px; }
+.adm-bars { display: flex; gap: 2px; height: 120px; border-top: 1px solid var(--color-border-soft); border-bottom: 1px solid var(--color-border); }
+.adm-bars span { flex: 1; display: flex; align-items: flex-end; justify-content: center; }
+.adm-bars span:hover { background: var(--color-hover); }
+.adm-bars i { width: 100%; max-width: 24px; background: var(--color-accent); border-radius: 4px 4px 0 0; }
+.adm-chart-days { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.adm-chart-data summary { margin-bottom: 8px; color: var(--color-accent); font-size: 13px; cursor: pointer; }
 .adm-list { list-style: none; margin: 0; padding: 0; }
 .adm-list li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--color-border-soft); }
+/* Sin esto, la etiqueta se estira a lo alto cuando el texto de al lado ocupa dos renglones. */
+.adm-list li > .adm-badge { align-self: center; }
 .adm-list li:last-child { border-bottom: 0; }
 
 .adm-gate { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
 .adm-login { width: min(460px, 100%); background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 14px; }
 .adm-login h1 { margin: 0; font-size: 22px; }
 
-.adm-toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 60; max-width: min(420px, calc(100vw - 32px)); }
+/* Los clics pasan de largo: un aviso nunca impide usar el botón que tiene debajo. Con una ventana abierta sale arriba,
+   porque los botones de la ventana están al final. */
+.adm-toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 60; max-width: min(420px, calc(100vw - 32px)); pointer-events: none; }
+.adm-dialog .adm-toasts { top: 16px; bottom: auto; }
 .adm-toast { padding: 12px 14px; border-radius: 10px; background: var(--color-surface-raised); border: 1px solid var(--color-border); box-shadow: var(--shadow-raised); }
 .adm-toast.error { border-color: var(--color-error); color: var(--color-error); }
 
-.adm-dialog { width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 40px); border: 1px solid var(--color-border); border-radius: 14px; padding: 0; background: var(--color-surface); color: var(--color-text-primary); }
+/* El alto va en % y no en vh: con el texto agrandado, vh crece y los botones de abajo quedarían fuera de la pantalla. */
+.adm-dialog { width: min(640px, calc(100vw - 24px)); max-height: calc(100% - 40px); border: 1px solid var(--color-border); border-radius: 14px; padding: 0; background: var(--color-surface); color: var(--color-text-primary); }
 .adm-dialog::backdrop { background: rgb(0 0 0 / .55); }
 .adm-dialog form, .adm-dialog .adm-dialog-body { padding: 22px; }
 .adm-dialog h2 { margin-bottom: 14px; }
@@ -156,8 +198,16 @@ body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Robot
     /* En pantallas angostas: quién entró en su línea y debajo los cuatro botones en una fila. */
     .adm-side-foot { flex-direction: row; flex-wrap: wrap; align-items: center; }
     .adm-side-foot > a.adm-btn, .adm-side-foot > #adm-logout { flex: 0 1 auto; padding-inline: 14px; }
+}
+/* Donde no caben las tablas y las clases en una fila (según el ancho del contenido, sin el menú, y también con el
+   texto agrandado). */
+.adm-main { container-type: inline-size; }
+@container (max-width: 900px) {
+    .adm-lesson { grid-template-columns: 34px minmax(0, 1fr); }
+    .adm-lesson > .adm-actions { grid-column: 1 / -1; }
     .adm-table.stack thead { display: none; }
-    .adm-table.stack tr { display: block; padding: 10px 12px; border-bottom: 1px solid var(--color-border-soft); }
+    .adm-table.stack tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); column-gap: 32px; padding: 10px 12px; border-bottom: 1px solid var(--color-border-soft); }
+    .adm-table.stack td.adm-empty { grid-column: 1 / -1; }
     /* Cada celda: la etiqueta a la izquierda y el contenido junto a la derecha (nombre y correo no se separan). */
     .adm-table.stack td { display: block; padding: 4px 0; border: 0; text-align: right; overflow-wrap: anywhere; }
     .adm-table.stack td::before { content: attr(data-label); float: left; margin-right: 12px; font-weight: 600; color: var(--color-text-muted); text-align: left; }
@@ -165,6 +215,8 @@ body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Robot
     .adm-table.stack td:not([data-label])::before, .adm-table.stack td.adm-empty::before { content: none; }
     .adm-table.stack td.num { text-align: right; }
 }
+/* Celular con el texto muy agrandado: los botones largos pasan a dos renglones. */
+@container (max-width: 260px) { .adm-btn, .adm-badge { white-space: normal; } }
 @media (prefers-reduced-motion: reduce) { .adm-progress span { transition: none; } }
 .adm .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Entrada al panel en la versión de demostración. */
@@ -186,7 +238,7 @@ body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Robot
 .adm-folders a:hover { background: var(--color-surface-raised); color: var(--color-text-primary); }
 .adm-folders a[aria-current="true"] { background: var(--color-surface-raised); color: var(--color-text-primary); font-weight: 600; }
 .adm-media-main { min-width: 0; }
-.adm-media-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.adm-media-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); }
 .adm-media-card { display: flex; flex-direction: column; border: 1px solid var(--color-border-soft); border-radius: 12px; overflow: hidden; background: var(--color-background); }
 .adm-media-thumb { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; background: var(--color-surface-raised); }
 .adm-media-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -223,7 +275,7 @@ body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Robot
 
 /* Selector con miniatura y «Subir nueva» (portadas e íconos) */
 .adm-picker > label { font-size: 13px; font-weight: 600; color: var(--color-text-secondary); }
-.adm-picker-row { display: flex; align-items: center; gap: 10px; }
+.adm-picker-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .adm-picker-row select { flex: 1; min-width: 0; }
 .adm-picker-preview { flex: none; width: 64px; height: 40px; border-radius: 6px; overflow: hidden; background: var(--color-surface-raised); border: 1px solid var(--color-border-soft); }
 .adm-picker-preview[hidden] { display: none; }
@@ -236,6 +288,6 @@ body.adm { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Robot
 
 /* Convenios: código y lista de cursos que cubre. */
 .adm-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .875rem; letter-spacing: .03em; }
-.adm-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; margin: 0; padding: 10px 12px; border: 1px solid var(--color-border-soft, #ccc); }
+.adm-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 6px 16px; margin: 0; padding: 10px 12px; border: 1px solid var(--color-border-soft, #ccc); }
 .adm-choices legend { padding: 0 4px; font-weight: 600; }
 .adm-choices > small { grid-column: 1 / -1; }

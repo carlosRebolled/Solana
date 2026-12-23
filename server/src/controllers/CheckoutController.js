@@ -1,5 +1,5 @@
 // Pago de cursos: crear el pedido, confirmar el pago, cancelarlo y recibir los avisos de PayPal.
-import { json, readJson, badRequest, forbidden, clientIp } from '../lib/http.js';
+import { json, readJson, badRequest, forbidden, clientNetwork } from '../lib/http.js';
 import { requireUser } from '../lib/auth.js';
 import { verifyWebhook } from '../lib/paypal.js';
 import { findOwnOrder } from '../policies/OrderPolicy.js';
@@ -11,7 +11,7 @@ const MAX_WEBHOOK_BYTES = 256 * 1024;
 export async function createCheckout(request, env) {
     const user = await requireUser(env, request);
     const data = checkoutRequest(await readJson(request), user);
-    return json(await checkout.startCheckout(env, user, data, clientIp(request)), { status: 201 });
+    return json(await checkout.startCheckout(env, user, data, clientNetwork(request)), { status: 201 });
 }
 
 export async function captureCheckout(request, env, { id }) {

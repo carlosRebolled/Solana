@@ -1,7 +1,6 @@
--- Propuesta de tablas para las cuentas reales de Solara (Cloudflare D1 / SQLite).
--- Todavía NO está en uso: el sitio publicado es estático y el panel «Mi cuenta» usa una cuenta
--- de demostración. Para aplicarla: wrangler d1 create solara && wrangler d1 execute solara --file=cloudflare/schema.sql
--- Las contraseñas nunca se guardan en texto: solo su hash (por ejemplo, PBKDF2 o Argon2 con sal).
+-- Obsoleto: no aplicar. Las tablas están en server/migrations/ (se aplican con «npm.cmd run server:migrate»; ver
+-- server/README.md). Esta fue la primera propuesta para las cuentas y se conserva solo como referencia: si se aplica
+-- antes que las migraciones, estas fallan porque «users» ya existe.
 
 PRAGMA foreign_keys = ON;
 

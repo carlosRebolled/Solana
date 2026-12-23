@@ -1,7 +1,9 @@
 // Inicio rápido con Google, Microsoft o Apple: qué cuenta de Solara se abre o se crea.
 //   1. La cuenta de ese servicio ya está unida a una de Solara → se entra a esa.
 //   2. Hay una cuenta de Solara con el mismo correo → se une solo si el servicio confirma que el correo
-//      es de la persona (si no, alguien podría entrar a una cuenta ajena con un correo sin verificar).
+//      es de la persona (si no, alguien podría entrar a una cuenta ajena con un correo sin verificar). Si en
+//      Solara ese correo nunca se había confirmado, otra persona pudo registrarlo antes: se cierra todo acceso
+//      anterior (contraseña, sesiones, enlaces) y queda solo el del servicio.
 //   3. No hay cuenta → se crea, sin contraseña. Lo que falte (apellidos, país, edad, condiciones) se
 //      pide después en «Completa tus datos» (ver missingDetails en AccountService.js).
 // El protocolo con cada servicio está en lib/oauth.js.
@@ -10,6 +12,7 @@ import { PROVIDERS, configuredProviders, authorizeUrl, exchangeCode, readClaims,
 import { User } from '../models/User.js';
 import { Identity, OAuthState } from '../models/Identity.js';
 import { linkReferrer } from './RewardService.js';
+import { takeOverStatements } from './UserService.js';
 import { splitName } from '../requests/people.js';
 
 export const STATE_MINUTES = 10;
@@ -36,8 +39,8 @@ export async function finishQuickSignIn(env, origin, provider, { code, state, co
     if (!saved || saved.provider !== provider || saved.expires_at < new Date().toISOString()) throw new QuickSignInError('expired', 'El inicio de sesión venció. Vuelve a intentarlo.');
     if (!code) throw new QuickSignInError('code_rejected', `${PROVIDERS[provider].name} no confirmó el inicio de sesión.`);
     const claims = readClaims(provider, env, await exchangeCode(provider, env, { code, redirectUri: redirectUri(origin, provider), verifier: saved.verifier }, fetcher), { nonce: saved.nonce });
-    const user = await accountFor(env, provider, claims, { appleUser, ref: saved.ref, language: saved.language });
-    return { user, returnTo: saved.return_to };
+    const { user, passwordRemoved = false, invitationRejected = false } = await accountFor(env, provider, claims, { appleUser, ref: saved.ref, language: saved.language });
+    return { user, returnTo: saved.return_to, passwordRemoved, invitationRejected };
 }
 
 function namesFrom(claims, appleUser) {
@@ -63,7 +66,7 @@ async function accountFor(env, provider, claims, { appleUser, ref, language }) {
         const user = await User.find(env.DB, linked.user_id);
         if (!user || user.status !== 'active') throw disabled();
         await Identity.touch(env.DB, provider, claims.subject, claims.email);
-        return user;
+        return { user };
     }
     if (!claims.email) throw new QuickSignInError('no_email', `${name} no compartió tu correo. Permite compartirlo o crea la cuenta con tu correo y una contraseña.`);
     const existing = await User.findByEmail(env.DB, claims.email);
@@ -71,10 +74,11 @@ async function accountFor(env, provider, claims, { appleUser, ref, language }) {
         if (!claims.emailVerified) throw new QuickSignInError('email_unverified', `Ya hay una cuenta con ese correo, pero ${name} no confirmó que el correo es tuyo. Inicia sesión con tu contraseña.`);
         if (existing.status !== 'active') throw disabled();
         await env.DB.batch([
+            ...(existing.email_verified ? [] : takeOverStatements(env, existing.id)),
             Identity.createStatement(env.DB, { provider, subject: claims.subject, userId: existing.id, email: claims.email }),
             User.markEmailVerifiedStatement(env.DB, existing.id)
         ]);
-        return User.find(env.DB, existing.id);
+        return { user: await User.find(env.DB, existing.id), passwordRemoved: !existing.email_verified && !existing.password_hash.startsWith('disabled$') };
     }
     const { first, last } = namesFrom(claims, appleUser);
     const id = newId();
@@ -84,5 +88,6 @@ async function accountFor(env, provider, claims, { appleUser, ref, language }) {
         Identity.createStatement(env.DB, { provider, subject: claims.subject, userId: id, email: claims.email })
     ]);
     if (ref) await linkReferrer(env, id, ref);
-    return User.find(env.DB, id);
+    const user = await User.find(env.DB, id);
+    return { user, invitationRejected: Boolean(ref) && !user.referred_by };
 }

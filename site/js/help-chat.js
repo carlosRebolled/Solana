@@ -1,6 +1,6 @@
 // Panel de Ayuda en todas las páginas: abre directo el formulario «Escríbenos» (preguntas propias,
 // comentarios, quejas o pedidos de ayuda). Las preguntas frecuentes están en la portada.
-import { feedbackForm } from './feedback.js';
+import { feedbackForm, drawFeedback, chooseTopic } from './feedback.js';
 
 const widget = document.createElement('div');
 widget.className = 'help-chat';
@@ -51,16 +51,36 @@ widget.addEventListener('keydown', (event) => {
     }
 });
 
+// En un celular, mientras se escribe en un campo de la página, el botón queda solo con su ícono para no taparlo
+// (styles.css). El nombre vuelve un momento después de salir del campo: si volviera enseguida, el botón crecería
+// justo al tocar lo que tiene al lado (por ejemplo, «Aplicar» en el pago) y se quedaría con ese toque.
+const isField = (node) => node.matches('main :is(input:not([type="checkbox"], [type="radio"]), select, textarea)');
+let grow = 0;
+document.addEventListener('focusin', ({ target }) => {
+    if (!isField(target)) return;
+    clearTimeout(grow);
+    widget.classList.add('is-small');
+});
+document.addEventListener('focusout', ({ target }) => {
+    if (isField(target)) grow = setTimeout(() => widget.classList.remove('is-small'), 500);
+});
+
 // Abre el panel de ayuda desde otros botones de la página.
 export function openHelp() {
     if (panel.hidden) setOpen(true);
     panel.querySelector('.feedback-kind input:checked')?.focus();
 }
 
+// Un enlace puede abrir la ayuda con un tema ya elegido (data-help-topic): lo usa la política de privacidad.
+document.addEventListener('click', (event) => {
+    const topic = event.target.closest('[data-help-topic]')?.dataset.helpTopic;
+    if (topic) chooseTopic(panel.querySelector('form[data-feedback]'), topic);
+});
+
 export function renderHelpChat(locale) {
     language = locale;
     widget.querySelector('.help-label').textContent = tr('Ayuda', 'Help');
     widget.querySelector('#solara-help-title').textContent = tr('Escríbenos', 'Write to us');
     close.textContent = tr('Cerrar', 'Close');
-    widget.querySelector('#help-pane-write').innerHTML = `<p class="help-intro">${tr('Haz una pregunta, deja un comentario, presenta una queja o pide ayuda, con tus palabras.', 'Ask a question, leave a comment, make a complaint or ask for help, in your own words.')}</p>${feedbackForm('help', { compact: true })}`;
+    drawFeedback(widget.querySelector('#help-pane-write'), `<p class="help-intro">${tr('Haz una pregunta, deja un comentario, presenta una queja o pide ayuda, con tus palabras.', 'Ask a question, leave a comment, make a complaint or ask for help, in your own words.')}</p>${feedbackForm('help', { compact: true })}`);
 }

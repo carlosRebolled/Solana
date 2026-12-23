@@ -58,7 +58,7 @@ for (const route of routes) {
 test.describe('responsive', () => {
     for (const [width, height] of viewports) {
         for (const route of ['/', '/catalogo.html', '/catalogo.html?ruta=observador-de-campo', '/curso.html?curso=campo', '/login.html']) {
-            test(`${route} sin desbordamiento horizontal a ${width}�${height}`, async ({ page }) => {
+            test(`${route} sin desbordamiento horizontal a ${width}×${height}`, async ({ page }) => {
                 await page.setViewportSize({ width, height });
                 await page.goto(route);
                 await page.waitForLoadState('networkidle');
@@ -172,6 +172,7 @@ test('navegación: portada → cursos → curso → vista previa, y el curso lle
     await expect(page).toHaveURL(/catalogo\.html/);
     await page.locator('#catalog-results a[href="./cursos/campo.html"]').first().click();
     await expect(page).toHaveURL(/cursos\/campo\.html/);
+    await expect(page.locator('.breadcrumbs a').first()).toBeVisible();
     const crumbs = await page.$$eval('.breadcrumbs a', (links) => links.map((link) => link.getAttribute('href')));
     expect(crumbs.some((href) => /escuela-|escuelas.html|ruta-|ruta.html/.test(href))).toBe(false);
     expect(crumbs).toContain('./catalogo.html?escuela=campo');
@@ -395,7 +396,7 @@ test('buscador: barra junto a Cursos · Blog · Organizaciones, con sugerencias 
     await input.fill('capacitar consejeros');
     await expect(rows.locator('.d-search-text')).toHaveText(['Organizaciones']);
     await input.fill('biodiversidad');
-    await expect(rows.locator('.d-search-kind')).toContainText(['Curso · Próximamente', 'Área', 'Artículo']);
+    await expect(rows.locator('.d-search-kind')).toContainText(['Curso · Early Bird', 'Área', 'Artículo']);
     // Sin resultados: se ofrece escribirnos o ver los cursos.
     await input.fill('xyzzy');
     await expect(panel.locator('.d-search-empty')).toHaveText('No encontramos resultados para «xyzzy».');
@@ -584,7 +585,7 @@ test('campus: el aula de clase tiene su cabecera, controles propios y temario', 
     await expect(page.locator('.aula-course')).toContainText('Fundamentos de trabajo de campo');
     await expect(page.locator('#aula-progress-text')).toHaveText('0 de 2 clases · 0%');
     await expect(page.locator('#outline-title')).toHaveText('Temario del curso');
-    await expect(page.locator('.ws-lessons a[aria-current="step"]')).toContainText('Reproduciendo');
+    await expect(page.locator('.ws-lessons a[aria-current="step"]')).toContainText('Clase actual');
     // El reproductor no usa los controles del navegador, sino los del aula.
     const video = page.locator('#ws-player');
     expect(await video.evaluate((node) => node.controls)).toBe(false);
@@ -779,7 +780,7 @@ test('ayuda: abre directo «Escríbenos» con pregunta, comentario, queja o ayud
     await expect(form.locator('.feedback-submit')).toHaveText('Enviar queja');
     await expect(form.locator('.feedback-reference')).toBeVisible();
     await form.locator('.feedback-submit').click();
-    await expect(form.locator('[name="message"]')).toHaveAttribute('aria-invalid', '');
+    await expect(form.locator('[name="message"]')).toHaveAttribute('aria-invalid', 'true');
     await expect(form.locator('[name="message"]')).toBeFocused();
     await form.locator('[name="message"]').fill('El video de la segunda clase no carga en mi celular.');
     await form.locator('[name="email"]').fill('correo-mal');
@@ -864,14 +865,42 @@ test('pie: el cielo empieza con el color de lo que queda encima y se tiñe con e
         await page.locator('#site-footer .d-footer-art').waitFor();
         expect((await sky()).startsWith(`linear-gradient(${await above(selector)}`), `${route}: ${await sky()}`).toBe(true);
     }
-    // El horizonte nunca es blanco: toma un tono medio del modo (en Café, café claro) y sigue al modo elegido.
+    // El horizonte nunca es blanco: toma un tono medio del modo (en Café, café) y sigue al modo elegido.
+    // La claridad sale de detrás del volcán y no forma una franja; en Claro el cielo es crema y no la lleva.
+    const glow = () => page.locator('#site-footer .d-footer-art').evaluate((art) => { const { content, backgroundImage } = getComputedStyle(art, '::before'); return content === 'none' ? 'sin claridad' : backgroundImage; });
     await page.goto('/');
     expect(await sky()).not.toContain('rgb(255, 255, 255)');
+    expect(await glow()).toMatch(/^radial-gradient/);
+    await setTheme(page, 'Claro');
+    await expect.poll(sky).toContain('rgb(185, 205, 191)');
+    expect(await glow()).toBe('sin claridad');
     await setTheme(page, 'Café');
-    await expect.poll(sky).toContain('rgb(179, 154, 126)');
+    await expect.poll(sky).toContain('rgb(116, 90, 69)');
+    expect(await glow()).toMatch(/^radial-gradient/);
     // El fundido del modo dura 0,4 s: se espera a que el cielo y el bloque de arriba terminen de cambiar.
     await expect.poll(async () => (await sky()).startsWith(`linear-gradient(${await above('.home-write-section')}`)).toBe(true);
     expect(await page.locator('#site-footer .d-footer-art img').evaluate((image) => getComputedStyle(image).filter)).toContain('sepia');
+});
+
+test('pie: en un equipo lento, el cielo espera a que terminen de cambiar los colores del modo', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('#site-footer .d-footer-art').waitFor();
+    for (const theme of ['light', 'dark']) {
+        // En un equipo lento la clase del fundido (theme.js) se quita cuando los colores apenas empiezan a cambiar.
+        await page.evaluate((next) => {
+            const root = document.documentElement;
+            root.classList.add('theme-fading');
+            root.dataset.theme = next;
+            if (!document.getAnimations().some((animation) => animation.transitionProperty === 'background-color')) throw new Error('el fundido no empezó');
+            root.classList.remove('theme-fading');
+        }, theme);
+        // Terminado el cambio, el cielo empieza con el color de la sección que queda encima.
+        await expect.poll(() => page.evaluate(() => {
+            if (document.getAnimations().some((animation) => animation.transitionProperty === 'background-color')) return 'todavía cambia';
+            const [sky] = getComputedStyle(document.querySelector('#site-footer .d-footer-art')).backgroundImage.match(/rgba?\([^)]*\)/);
+            return sky === getComputedStyle(document.querySelector('.home-write-section')).backgroundColor;
+        }), theme).toBe(true);
+    }
 });
 
 test('páginas legales: privacidad y condiciones en los dos idiomas, enlazadas desde el pie y el pago, sin datos inventados', async ({ page }) => {
@@ -892,8 +921,14 @@ test('páginas legales: privacidad y condiciones en los dos idiomas, enlazadas d
     // Lo que falta decidir se ve marcado y la página avisa que es un borrador.
     await expect(legal.locator('.legal-pending').first()).toContainText('Por confirmar:');
     await expect(legal.locator('.legal-draft')).toHaveText('Borrador en revisión jurídica: los puntos marcados «Por confirmar» todavía no están decididos.');
-    // Los datos personales se piden a privacy@ (alias de info@) o con el formulario «Escríbenos».
-    expect(new Set(await legal.locator('a[href^="mailto:"]').evaluateAll((items) => items.map((item) => item.getAttribute('href'))))).toEqual(new Set(['mailto:privacy@solarafieldschool.com']));
+    // Los datos personales se piden a privacy@ (alias de info@) o con el formulario «Escríbenos»; las promociones se dejan en support@.
+    expect(new Set(await legal.locator('a[href^="mailto:"]').evaluateAll((items) => items.map((item) => item.getAttribute('href'))))).toEqual(new Set(['mailto:privacy@solarafieldschool.com', 'mailto:support@solarafieldschool.com']));
+    // El índice tiene un enlace por tema y cada uno lleva al suyo.
+    const contents = legal.getByRole('navigation', { name: 'En esta página' });
+    expect(await contents.getByRole('link').allTextContents()).toEqual(await legal.locator('section h2').allTextContents());
+    await contents.getByRole('link', { name: 'Tus derechos' }).click();
+    await expect(legal.locator('section:target h2')).toHaveText('Tus derechos');
+    await expect(legal.locator('section:target h2')).toBeInViewport();
     await expect(legal.locator('.legal-body section').filter({ hasText: 'Tus derechos' })).toContainText('Para ver, corregir o borrar tus datos, o para lo demás, escribe a privacy@solarafieldschool.com o usa el formulario «Escríbenos».');
     await expect(legal.getByRole('link', { name: '«Escríbenos»' }).first()).toHaveAttribute('href', './#escribenos');
     // Cada enlace de la página lleva a una página que existe.
@@ -1112,8 +1147,13 @@ test('entorno de demostración (GitHub Pages): aviso visible y cuentas de demost
         await page.fill('#login-email', email);
         await page.fill('#login-password', 'demostracion');
         await page.locator('#login-form button[type=submit]').click();
-        await expect(page).toHaveURL(new RegExp(`admin.html\\?demo=${role}`));
+        // El panel cambia enseguida la dirección (?demo=…) por la suya: se espera el resultado final.
+        await expect(page).toHaveURL(/\/admin\.html#\/panel$/);
+        await expect(page.locator('#adm-who')).toContainText(role === 'admin' ? 'Administrador' : 'Editor');
     }
+    // La sesión de demostración se guarda en el navegador: al salir, el panel ofrece otra vez las cuentas de ejemplo.
+    await page.locator('#adm-logout').click();
+    await expect(page.locator('#adm-gate')).toContainText('Cerraste sesión.');
     await page.goto('/admin.html');
     await expect(page.locator('#adm-demo-login')).toBeVisible();
     await expect(page.locator('#adm-login')).toHaveCount(0);
@@ -1415,7 +1455,7 @@ test('blog: artículo completo con fecha, índice, listas, consejo, curso relaci
 });
 
 test('blog: si una imagen del texto no existe, no queda un hueco roto', async ({ page }) => {
-    await page.route('**/media/trail.jpg', (route) => route.fulfill({ status: 404, body: '' }));
+    await page.route('**/media/**/trail.jpg', (route) => route.fulfill({ status: 404, body: '' }));
     await page.goto('/articulo.html?post=cuaderno-de-campo');
     await expect(page.locator('#blog-article h1')).toHaveText('Cómo empezar un cuaderno de campo');
     await page.locator('#seccion-4').scrollIntoViewIfNeeded();
@@ -1680,9 +1720,9 @@ test('accesibilidad: control deslizante del tamaño del texto (Normal es el mín
     expect(errors).toEqual([]);
 });
 
-test('accesibilidad: con el texto al máximo, el encabezado cabe (pasa a «Menú» si no cabe entero) y nada se sale de la pantalla', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('solara-a11y', JSON.stringify({ scale: 175 })));
-    for (const width of [1366, 1024, 820, 390]) {
+for (const width of [1366, 1024, 820, 390]) {
+    test(`accesibilidad: con el texto al máximo, el encabezado cabe (pasa a «Menú» si no cabe entero) y nada se sale de la pantalla a ${width} px`, async ({ page }) => {
+        await page.addInitScript(() => localStorage.setItem('solara-a11y', JSON.stringify({ scale: 175 })));
         await page.setViewportSize({ width, height: 800 });
         for (const route of ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/pago.html', '/login.html']) {
             await page.goto(route);
@@ -1697,8 +1737,8 @@ test('accesibilidad: con el texto al máximo, el encabezado cabe (pasa a «Menú
             }
             await expect(page.locator('#navigation-toggle'), `${route} a ${width} px`).toBeVisible();
         }
-    }
-});
+    });
+}
 
 test('inicio de sesión: el panel del sello y el formulario miden casi lo mismo, igual que con servidor', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
@@ -1744,7 +1784,7 @@ test('portada: cada tarjeta de curso muestra la imagen del curso', async ({ page
 });
 
 test('portada: si falta la imagen de un curso, la tarjeta usa una foto general', async ({ page }) => {
-    await page.route('**/media/trail.jpg', (route) => route.fulfill({ status: 404, body: '' }));
+    await page.route('**/media/**/trail.jpg', (route) => route.fulfill({ status: 404, body: '' }));
     await page.goto('/');
     const image = page.locator('#course-list .home-course-media img[src$="trail.jpg"], #course-list .home-course-media img[src$="field.jpg"]').last();
     await image.scrollIntoViewIfNeeded();
@@ -1961,6 +2001,15 @@ test('favoritos: sin sesión piden iniciar sesión; con sesión se guardan y apa
     const postHeart = page.locator('#blog-posts [data-favorite]').first();
     await postHeart.click();
     await expect(postHeart).toHaveAttribute('aria-pressed', 'true');
+    // En la página del artículo el botón tiene texto, y su nombre empieza por él (control por voz).
+    await page.goto(`/articulo.html?post=${(await postHeart.getAttribute('data-favorite')).split(':').pop()}`);
+    const like = page.locator('#blog-article .fav-btn');
+    await expect(like).toHaveText('En tus favoritos');
+    await expect(like).toHaveAccessibleName(/^En tus favoritos: quitar «.+»$/);
+    await like.click();
+    await expect(like).toHaveText('Me gusta');
+    await expect(like).toHaveAccessibleName(/^Me gusta: agregar «.+» a favoritos$/);
+    await like.click();
     await page.goto('/campus.html#favoritos');
     await expect(page.locator('#view-title')).toHaveText(/favorit/i);
     await expect(page.locator('section[aria-labelledby="fav-courses-title"] .fav-card')).toHaveCount(1);
@@ -2130,10 +2179,11 @@ test('campus: se puede volver a la página principal sin cerrar sesión, y «Mi 
     await expect(page.locator('#campus-crumbs a.campus-crumb-home')).toHaveAttribute('href', './index.html');
     await page.locator('#campus-site-link').click();
     await expect(page).toHaveURL(/\/(index\.html)?$/);
-    // La sesión sigue: el botón de la barra lleva de vuelta al campus.
-    const back = page.locator('header a[href="./campus.html"]').first();
-    await expect(back).toBeVisible();
-    await back.click();
+    // La sesión sigue: el botón de la barra abre el menú de la cuenta, y «Mi campus» lleva de vuelta.
+    // Mientras carga la página, el botón es un enlace al campus.
+    await expect(page.locator('#account-link')).toHaveAttribute('aria-expanded', 'false');
+    await page.locator('#account-link').click();
+    await page.locator('#account-menu').getByRole('link', { name: 'Mi campus' }).click();
     await expect(page).toHaveURL(/campus\.html/);
     await expect(page.locator('#campus-site-link')).toBeVisible();
     expect(errors.filter((error) => !error.includes('ERR_ABORTED'))).toEqual([]);
@@ -2212,8 +2262,15 @@ test('portada: «Aprende. Vive. Crece.» muestra fotos de lugares de Costa Rica 
     await page.locator('#experiencias').scrollIntoViewIfNeeded();
     await expect(page.locator('#experiences-slides img.is-active')).toHaveAttribute('data-file', 'paisaje-manuel-antonio.jpg');
     await expect(page.locator('#experiences-place')).toHaveText(/Manuel Antonio.*Bernard Gagnon/);
-    // Todas las fotos existen y cargan.
-    for (const image of await slides.all()) await expect.poll(() => image.evaluate((node) => node.complete && node.naturalWidth)).toBeGreaterThan(1000);
+    // Todas las fotos existen. Al abrir solo se descargan la que se ve y la que sigue.
+    for (const image of await slides.all()) expect((await page.request.get(`/media/${await image.getAttribute('data-file')}`)).status()).toBe(200);
+    // Cargaron, y la copia que eligió el navegador alcanza para el tamaño en que se ve.
+    for (const index of [0, 1]) await expect.poll(() => slides.nth(index).evaluate(async (node) => {
+        if (!node.complete || !node.naturalWidth) return 0;
+        const file = await createImageBitmap(await (await fetch(node.currentSrc)).blob());
+        return file.width / (node.clientWidth * devicePixelRatio);
+    })).toBeGreaterThanOrEqual(1);
+    expect(await slides.evaluateAll((nodes) => nodes.filter((node) => node.hasAttribute('src')).length)).toBeLessThan(6);
     // Cambia sola a la siguiente (cada 6 s) y el lugar cambia con ella.
     await expect(page.locator('#experiences-slides img.is-active')).toHaveAttribute('data-file', 'paisaje-arenal.jpg', { timeout: 9000 });
     await expect(page.locator('#experiences-place')).toContainText('Arenal');
@@ -2246,7 +2303,10 @@ test('inicio de sesión: el sello conserva su diseño y alterna grabados de luga
     await expect(stamp.locator('.auth-stamp-foot')).toHaveText(/Cartago\s*Costa Rica\s*01/);
     const images = stamp.locator('.auth-stamp-photos img');
     await expect(images).toHaveCount(7);
-    for (const image of await images.all()) await expect.poll(() => image.evaluate((node) => { node.loading = 'eager'; return node.complete && node.naturalWidth; })).toBe(640);
+    // Todos los grabados existen. Al abrir solo se descargan el que se ve y el que sigue.
+    for (const image of await images.all()) expect((await page.request.get(`/media/${await image.getAttribute('data-file')}`)).status()).toBe(200);
+    for (const index of [0, 1]) await expect.poll(() => images.nth(index).evaluate((node) => { node.loading = 'eager'; return node.complete && node.naturalWidth; })).toBe(640);
+    expect(await images.evaluateAll((nodes) => nodes.filter((node) => node.hasAttribute('src')).length)).toBeLessThan(7);
     // El marco ocupa lo mismo que la imagen de antes: 304 × 352 el sello en computadora.
     expect(await stamp.evaluate((node) => [node.offsetWidth, node.offsetHeight])).toEqual([304, 352]);
     // Cambia solo por tiempo, al mismo ritmo que la portada (cada 6 s), aunque el puntero esté encima.

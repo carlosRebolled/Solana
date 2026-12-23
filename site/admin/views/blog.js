@@ -8,10 +8,11 @@ const POST_STATUS = { draft: ['Borrador', ''], published: ['Publicado', 'ok'] };
 const topicName = (key) => POST_TOPICS.find(([value]) => value === key)?.[1] ?? key;
 const statusBadge = (key) => `<span class="adm-badge ${POST_STATUS[key]?.[1] ?? ''}">${esc(POST_STATUS[key]?.[0] ?? key)}</span>`;
 
-// `me` es quien está conectado: un colaborador solo ve «Borrar» en sus propios artículos.
-export function blogPage({ posts, me }) {
+// `me` es quien está conectado: un colaborador solo ve «Borrar» en sus propios artículos. `demo`: versión de
+// demostración, donde los artículos nuevos no llegan al blog.
+export function blogPage({ posts, me, demo = false }) {
     const canDelete = (post) => me.role === 'admin' || post.author_id === me.id;
-    return `${head('Blog', 'Artículos del blog del sitio. Solo se muestran los publicados; los borradores quedan aquí hasta que los publiques.', '<button class="adm-btn" type="button" id="new-post">Nuevo artículo</button>')}
+    return `${head('Blog', demo ? 'Demostración: los artículos que escribas aquí se guardan en este navegador y no salen en el blog del sitio.' : 'Artículos del blog del sitio. Solo se muestran los publicados; los borradores quedan aquí hasta que los publiques.', '<button class="adm-btn" type="button" id="new-post">Nuevo artículo</button>')}
         <section class="adm-card"><div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>Artículo</th><th>Tema</th><th>Estado</th><th>Autor</th><th>Publicado</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>
         ${posts.length ? posts.map((post) => `<tr data-post="${esc(post.id)}">
             <td data-label="Artículo"><strong>${esc(post.title_es)}</strong><br><span class="adm-muted adm-small">${esc(post.id)}</span></td>
@@ -19,7 +20,7 @@ export function blogPage({ posts, me }) {
             <td data-label="Estado">${statusBadge(post.status)}</td>
             <td data-label="Autor">${esc(post.author_name ?? '—')}</td>
             <td data-label="Publicado">${post.published_at ? day(post.published_at) : '—'}</td>
-            <td data-label="Acciones"><div class="adm-actions">${post.status === 'published' ? `<a class="adm-btn ghost sm" href="../articulo.html?post=${encodeURIComponent(post.id)}" target="_blank" rel="noopener">Ver</a>` : ''}<button class="adm-btn ghost sm" type="button" data-edit>Editar</button>${canDelete(post) ? '<button class="adm-btn danger sm" type="button" data-delete>Borrar</button>' : ''}</div></td>
+            <td data-label="Acciones"><div class="adm-actions">${post.status === 'published' ? `<a class="adm-btn ghost sm" href="./articulo.html?post=${encodeURIComponent(post.id)}" target="_blank" rel="noopener">Ver</a>` : ''}<button class="adm-btn ghost sm" type="button" data-edit>Editar</button>${canDelete(post) ? '<button class="adm-btn danger sm" type="button" data-delete>Borrar</button>' : ''}</div></td>
         </tr>`).join('') : empty('Todavía no hay artículos. Usa «Nuevo artículo» para escribir el primero.', 6)}
         </tbody></table></div></section>`;
 }
@@ -31,6 +32,7 @@ export const postForm = (post, { images, courses, logos = [] }) => `<form novali
     ${select('status', 'Estado', [['draft', 'Borrador (no se ve en el sitio)'], ['published', 'Publicado']], post?.status ?? 'draft')}
     ${select('topic', 'Tema', POST_TOPICS, post?.topic ?? 'educacion')}
     ${imagePicker('image', 'Imagen de portada', images, post?.image ?? 'field', { wide: true, logos })}
+    ${field('image_alt_es', 'Qué se ve en la portada (español)', post?.image_alt_es, { attrs: 'maxlength="200"', help: 'Opcional. Lo leen en voz alta los lectores de pantalla. Por ejemplo: Estudiantes miden la pendiente de un sendero.' })}${field('image_alt_en', 'Qué se ve en la portada (inglés)', post?.image_alt_en, { attrs: 'maxlength="200"' })}
     ${select('course_id', 'Curso relacionado', [['', 'Ninguno'], ...courses.map((course) => [course.id, course.title_es])], post?.course_id ?? '')}
     ${field('title_es', 'Título (español)', post?.title_es, { required: true, wide: true, attrs: 'maxlength="160"' })}
     ${field('excerpt_es', 'Resumen (español)', post?.excerpt_es, { type: 'textarea', wide: true, attrs: 'maxlength="400" rows="2"', help: 'Una o dos frases que se ven en la tarjeta del artículo.' })}
@@ -39,6 +41,9 @@ export const postForm = (post, { images, courses, logos = [] }) => `<form novali
     ${field('title_en', 'Título (inglés)', post?.title_en, { wide: true, attrs: 'maxlength="160"', help: 'Opcional. Si lo dejas vacío, en inglés se muestra el texto en español.' })}
     ${field('excerpt_en', 'Resumen (inglés)', post?.excerpt_en, { type: 'textarea', wide: true, attrs: 'maxlength="400" rows="2"' })}
     ${field('body_en', 'Texto (inglés)', post?.body_en, { type: 'textarea', wide: true, attrs: 'maxlength="20000" rows="8"' })}
+    ${field('sources', 'Fuentes', post?.sources, { type: 'textarea', wide: true, attrs: 'maxlength="4000" rows="3"', help: 'Opcional. Una por línea; puedes agregar la dirección de la página, por ejemplo: Instituto Ejemplo, Guía de senderos https://www.ejemplo.org/guia' })}
+    ${field('seo_title_es', 'Título para buscadores (español)', post?.seo_title_es, { attrs: 'maxlength="70"', help: 'Opcional, hasta 70 letras. Es el título que muestra Google. Vacío: se usa el del artículo.' })}${field('seo_title_en', 'Título para buscadores (inglés)', post?.seo_title_en, { attrs: 'maxlength="70"' })}
+    ${field('seo_description_es', 'Descripción para buscadores (español)', post?.seo_description_es, { type: 'textarea', attrs: 'maxlength="170" rows="3"', help: 'Opcional, hasta 170 letras. Vacío: se usa el resumen.' })}${field('seo_description_en', 'Descripción para buscadores (inglés)', post?.seo_description_en, { type: 'textarea', attrs: 'maxlength="170" rows="3"' })}
     </div>${formFoot()}</form>`;
 
 // Herramienta «Insertar imagen»: sus campos no tienen name, así que no se guardan con el artículo; solo

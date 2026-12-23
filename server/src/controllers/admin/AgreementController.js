@@ -4,6 +4,7 @@ import { audit } from '../../lib/audit.js';
 import { newId, randomBytes } from '../../lib/crypto.js';
 import { authorize } from '../../policies/StaffPolicy.js';
 import { Agreement } from '../../models/Agreement.js';
+import { checkCourses } from '../../services/AgreementService.js';
 import { agreementRequest, agreementCodeRequest } from '../../requests/sales.js';
 
 // Código al azar, fácil de dictar: BECA-XXXXXX (sin 0/O ni 1/I/L).
@@ -27,8 +28,11 @@ export async function save(request, env, params) {
     const user = await authorize(env, request, 'sales');
     const body = await readJson(request);
     const data = agreementRequest(body);
+    const before = params.id ? await Agreement.find(env.DB, params.id) : null;
+    if (params.id && !before) throw notFound('Convenio no encontrado.');
+    await checkCourses(env, data.courses, before);
     if (params.id) {
-        if (!(await Agreement.update(env.DB, params.id, data))) throw notFound('Convenio no encontrado.');
+        await Agreement.update(env.DB, params.id, data);
         await audit(env, request, user, 'agreement.update', params.id, data);
         return json({ ok: true });
     }
@@ -46,12 +50,13 @@ export async function destroy(request, env, { id }) {
     const user = await authorize(env, request, 'sales');
     const agreement = await Agreement.find(env.DB, id);
     if (!agreement) throw notFound('Convenio no encontrado.');
+    const name = { institution: agreement.institution, code: agreement.code };
     if (agreement.used) {
         await Agreement.disable(env.DB, id);
-        await audit(env, request, user, 'agreement.disable', id);
+        await audit(env, request, user, 'agreement.disable', id, name);
         return json({ ok: true, disabled: true });
     }
     await Agreement.delete(env.DB, id);
-    await audit(env, request, user, 'agreement.delete', id);
+    await audit(env, request, user, 'agreement.delete', id, name);
     return json({ ok: true });
 }

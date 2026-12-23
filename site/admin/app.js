@@ -7,7 +7,7 @@
 // El servidor revisa los permisos en cada petición: esta página no decide nada de seguridad.
 import { setSession, can, session } from './core/state.js';
 import { STATUS } from './core/format.js';
-import { busy, formData } from './core/ui.js';
+import { busy, formData, toast, trackForms, pageChanged, hasUnsaved, confirmLeave, forgetChanges, closeDialog, suspendDialog, resumeDialog } from './core/ui.js';
 import { Auth } from './models/people.js';
 import { Feedback } from './models/site.js';
 import { navigation, loginForm, loading, loadError, environmentBanner, demoLogin } from './views/layout.js';
@@ -56,6 +56,9 @@ async function updateBadge() {
 
 const currentSection = () => location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[0] || 'panel';
 
+// Dirección de la vista que está en pantalla.
+let shown = null;
+
 async function route() {
     const [name = 'panel', id] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').map(decodeURIComponent);
     const query = new URLSearchParams(location.hash.split('?')[1] ?? '');
@@ -63,6 +66,7 @@ async function route() {
     const section = SECTIONS.find((item) => item.id === (name || 'panel'));
     renderNav(section?.id);
     if (!section || !can(section.permission)) { location.hash = '#/panel'; return; }
+    shown = location.hash;
 
     // Contenedor nuevo en cada vista: así no se acumulan los eventos de vistas anteriores.
     const el = $('adm-main').cloneNode(false);
@@ -71,16 +75,31 @@ async function route() {
     try {
         const controller = id && section.detail ? section.detail : section.list;
         await controller({ el, id, query, updateBadge });
+        // Con una conexión lenta, la persona ya pudo abrir otra sección: esta vista no cambia nada.
+        if (!el.isConnected) return;
+        trackForms(el);
         document.title = `${section.label} | Administración Solara`;
         el.querySelector('h1')?.focus({ preventScroll: true });
     } catch (error) {
         if (error?.status === 401) return showLogin('Tu sesión terminó. Vuelve a entrar.');
+        if (!el.isConnected) return;
         el.innerHTML = loadError(error?.message);
         el.querySelector('#adm-retry').addEventListener('click', route);
     }
 }
 
+// Cambió la dirección. Si hay algo escrito sin guardar, pregunta antes de dibujar la otra sección; si la
+// persona se queda, vuelve la dirección de lo que tiene en pantalla (replaceState no avisa otra vez).
+function onHashChange() {
+    if (location.hash === shown || $('adm-shell').hidden) return;
+    if (!confirmLeave()) return history.replaceState(null, '', shown || '#/panel');
+    forgetChanges();
+    closeDialog();
+    route();
+}
+
 function showLogin(message = '') {
+    suspendDialog();
     $('adm-shell').hidden = true;
     const gate = $('adm-gate');
     gate.hidden = false;
@@ -121,6 +140,7 @@ function showDemoLogin(gate, message) {
 }
 
 async function start() {
+    const before = session.me?.id;
     try {
         setSession(await Auth.me());
     } catch (error) {
@@ -132,9 +152,16 @@ async function start() {
     $('adm-shell').hidden = false;
     $('adm-who').textContent = `${session.me.name} · ${STATUS[session.me.role][0]}`;
     await updateBadge();
+    // La sesión venció y volvió a entrar la misma persona: sigue donde estaba, con lo que escribió.
+    const same = before === session.me.id && location.hash === shown;
+    if ((resumeDialog() || pageChanged()) && same) return toast('Volviste a entrar. Lo que escribiste sigue aquí: guárdalo de nuevo.');
+    forgetChanges();
+    closeDialog();
     route();
 }
 
+// La copia de GitHub Pages ya trae un aviso escrito (scripts/version-assets.mjs): queda solo el del entorno en que se abre.
+document.querySelector('body > .env-banner')?.remove();
 document.body.insertAdjacentHTML('afterbegin', environmentBanner(environment.banner));
 // Alto del aviso en --env-banner-h, para que la barra lateral fija no se corte abajo.
 const banner = document.querySelector('body > .env-banner');
@@ -149,13 +176,30 @@ const drawThemeToggle = () => renderA11yButton(renderThemeToggle($('adm-who')));
 drawThemeToggle();
 document.addEventListener('solara:theme', drawThemeToggle);
 
-$('adm-logout').addEventListener('click', async () => {
-    await Auth.logout().catch(() => {});
-    showLogin('Cerraste sesión.');
+$('adm-logout').addEventListener('click', (event) => {
+    const videos = courses.uploading().map((upload) => `«${upload.title}»`).join(', ');
+    if (videos && !confirm(`Todavía se está subiendo el video de ${videos}. Si cierras la sesión, la subida se cancela. ¿Quieres cerrarla?`)) return;
+    if (!confirmLeave()) return;
+    busy(event.currentTarget, async () => {
+        // Con 401 la sesión ya no existe. Con cualquier otra falla sigue abierta: no se dice lo contrario.
+        await Auth.logout().catch((error) => { if (error.status !== 401) throw new Error('No se pudo cerrar la sesión. Revisa tu conexión e inténtalo de nuevo.'); });
+        forgetChanges();
+        setSession({ user: null, permissions: {} });
+        showLogin('Cerraste sesión.');
+    });
 });
-window.addEventListener('hashchange', route);
-window.addEventListener('adm:refresh', route);
-window.addEventListener('adm:unauthorized', (event) => showLogin(event.detail));
+// «Ir al contenido» mueve el cursor sin cambiar la dirección: aquí el # dice qué sección se ve.
+document.querySelector('.adm-skip').addEventListener('click', (event) => {
+    event.preventDefault();
+    ($('adm-shell').hidden ? $('adm-gate').querySelector('input, button') : $('adm-main'))?.focus();
+});
+window.addEventListener('hashchange', onHashChange);
+// «Volver a cargar» después de guardar. Si en la página quedó algo escrito, no se redibuja: se perdería.
+window.addEventListener('adm:refresh', () => { if (!pageChanged()) route(); });
+// Si el acceso ya está en pantalla no se vuelve a dibujar: borraría lo que la persona escribe ahí.
+window.addEventListener('adm:unauthorized', (event) => { if ($('adm-gate').hidden) showLogin(event.detail); });
+// Cerrar o recargar la pestaña con algo sin guardar o con un video subiendo: el navegador pregunta antes.
+window.addEventListener('beforeunload', (event) => { if (hasUnsaved() || courses.uploading().length) event.preventDefault(); });
 
 // Demostración: «admin.html?demo=admin» o «?demo=editor» (enlaces de la página de acceso) entra directo.
 const demoRole = new URLSearchParams(location.search).get('demo');

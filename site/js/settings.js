@@ -2,7 +2,7 @@
 // más usado de accesibilidad (tamaño del texto, alto contraste y detener animaciones). Los demás
 // ajustes siguen en la ventana completa de accesibilidad (a11y.js), que se abre desde el panel.
 // El idioma se cambia con el <select id="language"> de siempre, que queda dentro del panel y oculto.
-import { THEMES, currentTheme, setTheme } from './theme.js';
+import { THEMES, calm, currentTheme, setTheme } from './theme.js';
 import { readSettings, saveSettings, openA11yDialog, setA11yLanguage, SCALE, TEXT_SCALE } from './a11y.js';
 
 const THEME_NAMES = { dark: ['Oscuro', 'Dark'], black: ['Negro', 'Black'], brown: ['Café', 'Brown'], light: ['Claro', 'Light'] };
@@ -109,7 +109,8 @@ function onPanelClick(event) {
 
 // Si el encabezado no cabe (pantalla mediana o texto agrandado), primero los botones quedan solo con
 // ícono (.is-tight), para que Cursos · Blog · Organizaciones y la barra de búsqueda sigan a la vista;
-// si aún no cabe, el menú pasa a «Menú» (.is-compact).
+// si aún no cabe, el menú pasa a «Menú» (.is-compact) y, por último, la barra de búsqueda baja a su propia
+// fila (.is-stacked), como en el celular.
 function fitHeader() {
     const header = document.querySelector('.d-top');
     const row = header?.querySelector('.d-nav');
@@ -117,9 +118,9 @@ function fitHeader() {
     const overflows = () => row.scrollWidth > row.clientWidth + 1
         || [...row.children].some((child) => child.getBoundingClientRect().right > row.getBoundingClientRect().right + 1)
         || [...row.querySelectorAll('#main-navigation a, .d-settings-btn, .d-login, .d-brand')].some((item) => item.checkVisibility() && item.getClientRects().length > 1);
-    header.classList.remove('is-compact', 'is-tight');
-    if (overflows()) header.classList.add('is-tight');
-    if (overflows()) header.classList.add('is-compact');
+    const steps = ['is-tight', 'is-compact', 'is-stacked'];
+    header.classList.remove(...steps);
+    for (const step of steps) if (overflows()) header.classList.add(step);
 }
 
 let wired = false;
@@ -174,12 +175,18 @@ export function renderSettings(pick = (pair) => pair[0]) {
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && !panel.hidden) { open(false); button.focus(); }
         });
+        // Al salir con Tab se cierra, para no tapar la página. Solo si el foco llegó a otro lugar: en cada
+        // elección el panel se vuelve a dibujar y el foco pasa un instante por ninguno (relatedTarget nulo).
+        panel.addEventListener('focusout', (event) => {
+            const next = event.relatedTarget;
+            if (next && !panel.contains(next) && !button.contains(next)) open(false);
+        });
         // Enlaces «Configuración» en otras partes (pie de página): abren el mismo panel.
         document.addEventListener('click', (event) => {
             const link = event.target.closest?.('[data-open-settings]');
             if (!link) return;
             event.preventDefault();
-            scrollTo({ top: 0, behavior: 'smooth' });
+            scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
             open(true);
         });
         document.addEventListener('solara:a11y', () => { if (!panel.hidden) return; draw(); });

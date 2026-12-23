@@ -1,5 +1,7 @@
 // Botón «Subir» abajo a la izquierda (el de Ayuda va a la derecha). Aparece al bajar por la página y
 // lleva arriba de golpe. Solo en las páginas con el encabezado del sitio, no en el campus ni el panel.
+import { calm } from './theme.js';
+
 const SHOW_AFTER = 600;
 
 export function setupBackToTop(tr) {
@@ -18,8 +20,7 @@ export function setupBackToTop(tr) {
     addEventListener('scroll', update, { passive: true });
     update();
     button.addEventListener('click', () => {
-        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+        scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
         // El foco vuelve al principio para quien usa el teclado.
         document.querySelector('.top.d-top .d-brand')?.focus({ preventScroll: true });
     });

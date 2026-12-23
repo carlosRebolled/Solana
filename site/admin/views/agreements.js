@@ -1,19 +1,27 @@
 // Vistas de convenios de becas con colegios: lista, formulario y quién usó cada beca.
-import { esc, day, when, badge } from '../core/format.js';
+import { esc, when, codeBadge, dateText, schoolDay, STATUS } from '../core/format.js';
 import { field, check, formFoot, head, empty } from '../core/html.js';
 
 const titleOf = (courses, id) => courses.find((course) => course.id === id)?.title_es ?? id;
 const coursesText = (agreement, courses) => (agreement.courses.length ? agreement.courses.map((id) => titleOf(courses, id)).join(', ') : 'Cualquier curso a la venta');
-const expired = (agreement) => agreement.expires_at && agreement.expires_at < new Date().toISOString();
-const status = (agreement) => (!agreement.active ? '<span class="adm-badge">Inactivo</span>'
-    : expired(agreement) ? '<span class="adm-badge">Vencido</span>'
-        : agreement.used >= agreement.seats ? '<span class="adm-badge">Sin cupos</span>' : badge('active'));
+
+// Cursos que se pueden marcar: los publicados o por abrir y, además, los que el convenio ya tiene aunque
+// ahora estén en borrador, archivados o borrados. Si no salieran, al guardar se quitarían de la lista, y
+// una lista vacía significa «cualquier curso a la venta».
+export function agreementCourses(agreement, courses) {
+    const chosen = agreement?.courses ?? [];
+    const open = (course) => ['published', 'coming_soon'].includes(course.status);
+    return [
+        ...courses.filter((course) => open(course) || chosen.includes(course.id)).map((course) => ({ id: course.id, title: course.title_es, note: open(course) ? '' : STATUS[course.status]?.[0] ?? course.status })),
+        ...chosen.filter((id) => !courses.some((course) => course.id === id)).map((id) => ({ id, title: id, note: 'Curso borrado' }))
+    ].map((course) => ({ ...course, checked: chosen.includes(course.id) }));
+}
 
 export const agreementsPage = ({ agreements, courses }) => `${head('Convenios y becas', 'Cada convenio tiene un código que el colegio da a sus estudiantes. Con él, cada estudiante elige un curso y lo recibe gratis, hasta llenar los cupos.', '<button class="adm-btn" type="button" id="new-agreement">Nuevo convenio</button>')}
     <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>Institución</th><th>Código</th><th>Cursos</th><th class="num">Becas usadas</th><th>Estado</th><th>Vence</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>
     ${agreements.length ? agreements.map((agreement) => `<tr data-agreement="${esc(agreement.id)}"><td data-label="Institución"><strong>${esc(agreement.institution)}</strong>${agreement.contact ? `<br><span class="adm-muted adm-small">${esc(agreement.contact)}</span>` : ''}</td>
         <td data-label="Código"><code class="adm-code">${esc(agreement.code)}</code></td><td data-label="Cursos">${esc(coursesText(agreement, courses))}</td>
-        <td class="num" data-label="Becas usadas">${agreement.used} / ${agreement.seats}</td><td data-label="Estado">${status(agreement)}</td><td data-label="Vence">${agreement.expires_at ? day(agreement.expires_at) : 'Nunca'}</td>
+        <td class="num" data-label="Becas usadas">${agreement.used} / ${agreement.seats}</td><td data-label="Estado">${codeBadge(agreement, agreement.seats, 'Sin cupos')}</td><td data-label="Vence">${agreement.expires_at ? dateText(schoolDay(agreement.expires_at)) : 'Nunca'}</td>
         <td data-label="Acciones"><div class="adm-actions"><button class="adm-btn ghost sm" type="button" data-detail>Becas usadas</button><button class="adm-btn ghost sm" type="button" data-edit>Editar</button><button class="adm-btn danger sm" type="button" data-delete>Borrar</button></div></td></tr>`).join('') : empty('Todavía no hay convenios.', 7)}
     </tbody></table></div>`;
 
@@ -22,9 +30,9 @@ export const agreementForm = (agreement, courses) => `<form novalidate><h2>${agr
     ${field('contact', 'Contacto (opcional)', agreement?.contact ?? '', { attrs: 'maxlength="200"', help: 'Nombre y correo o teléfono de quien coordina en la institución. Solo lo ve el equipo.' })}
     ${agreement ? '' : field('code', 'Código', '', { attrs: 'maxlength="40" style="text-transform:uppercase"', help: 'Vacío: se crea uno al azar, por ejemplo BECA-7K3Q9M. Letras, números y guiones.' })}
     ${field('seats', 'Número de becas', agreement?.seats ?? '', { type: 'number', required: true, attrs: 'min="1" max="10000" step="1"', help: 'Cada beca es para una persona y un curso.' })}
-    ${field('expires_at', 'Vence', agreement?.expires_at ? agreement.expires_at.slice(0, 10) : '', { type: 'date', help: 'Vacío: no vence. Las becas ya usadas no se pierden al vencer.' })}
+    ${field('expires_at', 'Vence', schoolDay(agreement?.expires_at), { type: 'date', help: 'Vale hasta el final de ese día en Costa Rica. Vacío: no vence. Las becas ya usadas no se pierden al vencer.' })}
     <fieldset class="adm-field wide adm-choices"><legend>Cursos que cubre</legend><small>Sin marcar ninguno: cualquier curso a la venta.</small>
-        ${courses.map((course) => `<label class="adm-check"><input type="checkbox" data-agreement-course value="${esc(course.id)}" ${agreement?.courses.includes(course.id) ? 'checked' : ''}><span>${esc(course.title_es)}</span></label>`).join('')}
+        ${agreementCourses(agreement, courses).map((course) => `<label class="adm-check"><input type="checkbox" data-agreement-course value="${esc(course.id)}" ${course.checked ? 'checked' : ''}><span>${esc(course.title)}${course.note ? ` <small class="adm-muted">(${esc(course.note)})</small>` : ''}</span></label>`).join('')}
     </fieldset>
     ${field('notes', 'Notas internas', agreement?.notes ?? '', { type: 'textarea', wide: true, attrs: 'maxlength="1000"' })}
     <div class="wide">${check('active', 'Activo (el código se puede usar)', agreement ? agreement.active : true)}</div></div>${formFoot()}</form>`;

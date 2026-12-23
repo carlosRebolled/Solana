@@ -25,7 +25,7 @@
 }
 .sales-page :where(h1, h2, h3) { color: var(--s-text); font-family: var(--font-heading); font-weight: 400; letter-spacing: -.01em; }
 .sales-page :focus-visible { outline: 3px solid var(--s-accent); outline-offset: 3px; }
-.sales-page .skip:focus { z-index: 60; background: var(--s-accent); color: var(--s-ink); }
+.sales-page .skip:focus { background: var(--s-accent); color: var(--s-ink); }
 
 /* Rejilla: lienzo de 1920 px, 12 columnas y 80 px a cada lado */
 .sales-wrap { width: 100%; max-width: 1920px; margin-inline: auto; padding-inline: var(--s-margin); box-sizing: border-box; }
@@ -279,7 +279,7 @@ a.sales-social:active { background: var(--s-surface-2); }
     .sales-sticky-info strong { font-size: .95rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .sales-page *, .sales-page *::before, .sales-page *::after { transition-duration: 1ms !important; }
+    .sales-page *, .sales-page *::before, .sales-page *::after { transition: none !important; }
 }
 
 /* Portada: encabezado del sitio fijo arriba, sobre el fondo oscuro */
@@ -301,7 +301,7 @@ a.sales-social:active { background: var(--s-surface-2); }
 .sales-pages { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 40px; }
 .sales-pages[hidden] { display: none; }
 .sales-pages ol { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.sales-pages button { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 12px; border: 1px solid var(--s-line); border-radius: 999px; background: transparent; color: var(--s-text); font: 700 .95rem var(--font-body); font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color 160ms var(--s-ease), border-color 160ms var(--s-ease), color 160ms var(--s-ease); }
+.sales-pages button { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 12px; border: 1px solid var(--s-line); border-radius: 999px; background: transparent; color: var(--s-text); font: 700 .95rem var(--d-font, var(--font-body)); font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color 160ms var(--s-ease), border-color 160ms var(--s-ease), color 160ms var(--s-ease); }
 .sales-pages button:hover:not(:disabled) { border-color: var(--s-text); background: var(--s-surface); }
 .sales-pages button:active:not(:disabled) { background: var(--s-surface-2); }
 .sales-pages button[aria-current="page"] { border-color: var(--s-accent); background: var(--s-accent); color: var(--s-ink); }

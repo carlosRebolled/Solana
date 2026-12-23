@@ -1,10 +1,21 @@
 // Modelo Credit (tabla credit_ledger y columnas de referidos de users): movimientos de créditos.
+// Créditos disponibles de una persona, en SQL: ganados menos usados, sin contar los apartados en pedidos
+// pendientes. `user` es el parámetro con su id (por ejemplo, ?1).
+export const availableCredits = (user) => `(COALESCE((SELECT SUM(amount) FROM credit_ledger WHERE user_id = ${user}), 0)
+    - COALESCE((SELECT SUM(credits_used) FROM orders WHERE user_id = ${user} AND status = 'pending'), 0))`;
+
 export const Credit = {
-    // Créditos ganados menos usados, sin contar los apartados en pedidos pendientes.
     async balance(db, userId) {
-        const row = await db.prepare(`SELECT COALESCE((SELECT SUM(amount) FROM credit_ledger WHERE user_id = ?1), 0)
-            - COALESCE((SELECT SUM(credits_used) FROM orders WHERE user_id = ?1 AND status = 'pending'), 0) AS balance`).bind(userId).first();
+        const row = await db.prepare(`SELECT ${availableCredits('?1')} AS balance`).bind(userId).first();
         return row.balance;
+    },
+
+    // Créditos apartados en pagos sin terminar, con los cursos de cada uno: al volver a pagar alguno de esos cursos,
+    // el pedido anterior se cancela y sus créditos quedan libres.
+    async held(db, userId) {
+        const { results } = await db.prepare(`SELECT o.credits_used AS credits, (SELECT json_group_array(i.course_id) FROM order_items i WHERE i.order_id = o.id) AS courses
+            FROM orders o WHERE o.user_id = ? AND o.status = 'pending' AND o.credits_used > 0 AND o.provider_capture_id IS NULL AND o.capturing_at IS NULL`).bind(userId).all();
+        return results.map((row) => ({ credits: row.credits, courses: JSON.parse(row.courses) }));
     },
 
     async history(db, userId, limit = 50) {
@@ -25,10 +36,12 @@ export const Credit = {
         return results.map((row) => row.reference);
     },
 
-    // INSERT OR IGNORE: si la tarea ya se premió, no pasa nada.
-    addStatement: (db, { userId, amount, reason, reference = '', orderId = null, note = null, createdBy = null }) => db.prepare(`INSERT OR IGNORE INTO credit_ledger
-        (user_id, amount, reason, reference, order_id, note, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-        .bind(userId, amount, reason, String(reference), orderId, note, createdBy),
+    // INSERT OR IGNORE: si la tarea ya se premió, no pasa nada. Con `orderStatus`, el movimiento se guarda
+    // solo si el pedido está en ese estado (va en el mismo lote que lo cambia).
+    addStatement: (db, { userId, amount, reason, reference = '', orderId = null, note = null, createdBy = null, orderStatus = null }) => db.prepare(`INSERT OR IGNORE INTO credit_ledger
+        (user_id, amount, reason, reference, order_id, note, created_by)
+        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE ?8 IS NULL OR EXISTS (SELECT 1 FROM orders WHERE id = ?5 AND status = ?8)`)
+        .bind(userId, amount, reason, String(reference), orderId, note, createdBy, orderStatus),
 
     // Créditos ganados con un pedido (compra y referidos), para revertirlos si se reembolsa.
     async earnedWithOrder(db, orderId) {

@@ -212,3 +212,73 @@ test('la cuenta muestra saldo, código y movimientos; el panel puede ajustar', a
     assert.equal(detail.history.length, 2);
     await assert.rejects(rewards.adjustCredits(env, { id: 'admin' }, 'nadie', { amount: 5, note: 'x' }), { status: 404 });
 });
+
+// ---------- Que nadie gane créditos sin estudiar ----------
+
+const dayKey = (offset) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
+const studied = (from, to) => JSON.stringify(Object.fromEntries(Array.from({ length: to - from + 1 }, (_, index) => [dayKey(from + index), { lessons: 1, seconds: 60 }])));
+
+test('racha inventada: los días anteriores a la cuenta no cuentan y no se cobra más que estudiando', async () => {
+    const env = await school();
+    const ana = await user(env, 'ana');
+    // Una lista escrita a mano con tres años de estudio, en una cuenta de hoy.
+    assert.equal(await saveState(env, ana, 'solara-demo-activity', studied(-1000, 0)), 0);
+    assert.equal(await Credit.balance(env.DB, 'ana'), 0);
+
+    // La misma lista en una cuenta vieja paga solo lo de las últimas cuatro semanas, y nada más al mover los días.
+    await env.DB.prepare("UPDATE users SET created_at = '2020-01-01T00:00:00Z' WHERE id = 'beto'").run();
+    const beto = await user(env, 'beto');
+    assert.equal(await saveState(env, beto, 'solara-demo-activity', studied(-1000, 0)), 4 * rules.streak);
+    for (const start of [-999, -998, -997, -8, -7]) assert.equal(await saveState(env, beto, 'solara-demo-activity', studied(start, 0)), 0, `lista desde ${start}`);
+    assert.equal(await Credit.balance(env.DB, 'beto'), 4 * rules.streak);
+});
+
+test('racha guardada tarde: se dan los premios que faltaban, si son de las últimas cuatro semanas', async () => {
+    for (const [from, to, prizes] of [[-13, 0, 2], [-15, -9, 1], [-40, -34, 0]]) {
+        const env = await school();
+        await env.DB.prepare("UPDATE users SET created_at = '2020-01-01T00:00:00Z' WHERE id = 'ana'").run();
+        const ana = await user(env, 'ana');
+        assert.equal(await saveState(env, ana, 'solara-demo-activity', studied(from, to)), prizes * rules.streak, `días ${from} a ${to}`);
+        assert.equal(await saveState(env, ana, 'solara-demo-activity', studied(from, to)), 0, 'una sola vez');
+    }
+});
+
+test('racha de verdad: siete días seguidos desde que existe la cuenta dan su premio', async () => {
+    const env = await school();
+    await env.DB.prepare('UPDATE users SET created_at = ? WHERE id = ?').bind(new Date(Date.now() - 6 * 864e5).toISOString(), 'ana').run();
+    const ana = await user(env, 'ana');
+    assert.equal(await saveState(env, ana, 'solara-demo-activity', studied(-5, 0)), 0, 'seis días');
+    assert.equal(await saveState(env, ana, 'solara-demo-activity', studied(-6, 0)), rules.streak);
+    assert.equal(await saveState(env, ana, 'solara-demo-activity', studied(-6, 0)), 0, 'una sola vez');
+});
+
+test('un curso en Early Bird no da créditos, certificado ni opinión hasta que abre', async () => {
+    const env = await school();
+    const ana = await user(env, 'ana');
+    await enroll(env, 'ana', 'aves');
+    const launch = (date) => env.DB.prepare("UPDATE courses SET status = 'coming_soon', early_price_cents = 1000, launch_date = ? WHERE id = 'aves'").bind(date).run();
+    const done = JSON.stringify(['aves:0']);
+    const certificates = async () => (await one(env, 'SELECT COUNT(*) AS n FROM certificates')).n;
+    await launch(dayKey(30));
+    assert.equal(await saveState(env, ana, 'solara-demo-progress', done), 0);
+    assert.equal(await certificates(), 0);
+    await assert.rejects(rewards.reviewCourse(env, ana, { course: 'aves', rating: 5, text: 'Excelente' }), { status: 400, message: /cuando el curso abra/ });
+    // Ya abrió: la misma clase vale.
+    await launch(dayKey(-2));
+    assert.equal(await saveState(env, ana, 'solara-demo-progress', done), rules.lesson + rules.course);
+    assert.equal(await certificates(), 1);
+    assert.deepEqual(await rewards.reviewCourse(env, ana, { course: 'aves', rating: 5, text: 'Excelente' }), { earned: rules.review });
+});
+
+test('los créditos apartados en un pago sin terminar se informan con sus cursos', async () => {
+    const env = await school();
+    await give(env, 'ana', 1500);
+    const ana = await user(env, 'ana');
+    assert.deepEqual((await profile(env, ana)).rewards.held, []);
+    await startCheckout(env, ana, { method: 'demo', buyer, courses: ['aves'], useCredits: true });
+    const { balance, held } = (await profile(env, ana)).rewards;
+    assert.deepEqual([balance, held], [500, [{ credits: 1000, courses: ['aves'] }]]);
+    // Al volver a pagar ese curso, los apartados vuelven y se usan otra vez.
+    assert.equal((await startCheckout(env, ana, { method: 'demo', buyer, courses: ['aves'], useCredits: true })).credits, 1000);
+    assert.equal(await Credit.balance(env.DB, 'ana'), 500);
+});

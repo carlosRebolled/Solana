@@ -1,0 +1,18 @@
+# Cabeceras de los archivos que Cloudflare entrega sin pasar por el servidor: estilos, scripts, íconos y fuentes.
+# Las de seguridad deben ser las mismas que pone el servidor (securityHeaders en server/src/lib/http.js); la prueba
+# server/tests/unit/seo.test.mjs revisa que coincidan. En GitHub Pages este archivo no tiene efecto.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(self "https://www.paypal.com")
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+
+# Un SVG abierto solo no puede ejecutar nada (el ícono del sitio lleva su imagen adentro).
+/*.svg
+  Content-Security-Policy: default-src 'none'; img-src data:; style-src 'unsafe-inline'
+
+# Las fuentes no cambian: si se reemplaza una, se le cambia también el nombre.
+/fonts/*.woff2
+  Cache-Control: public, max-age=31536000, immutable

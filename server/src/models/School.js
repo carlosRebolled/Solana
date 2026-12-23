@@ -52,8 +52,9 @@ export const School = {
         return row.total;
     },
 
-    // Un logo subido de nuevo con otra extensión: las escuelas que lo usaban pasan al nuevo archivo.
-    useLogoForShape: (db, shape, file) => db.prepare('UPDATE schools SET shape = ? WHERE shape = ?').bind(`logo:${file}`, shape).run(),
+    // Las escuelas con una de las formas del sitio pasan a usar ese logo.
+    useLogoForShapeStatement: (db, shape, file) => db.prepare('UPDATE schools SET shape = ? WHERE shape = ?').bind(`logo:${file}`, shape),
 
+    // Un logo subido de nuevo con otra extensión: las escuelas que lo usaban pasan al nuevo archivo.
     replaceLogo: (db, from, to) => db.prepare('UPDATE schools SET shape = ? WHERE shape = ?').bind(`logo:${to}`, `logo:${from}`).run()
 };

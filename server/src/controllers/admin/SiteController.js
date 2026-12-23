@@ -3,7 +3,7 @@
 import { json, readJson, notFound, forbidden } from '../../lib/http.js';
 import { sha256 } from '../../lib/crypto.js';
 import { audit } from '../../lib/audit.js';
-import { paypalEnabled } from '../../lib/paypal.js';
+import { paypalStatus } from '../../lib/paypal.js';
 import { authorize } from '../../policies/StaffPolicy.js';
 import { Feedback } from '../../models/Feedback.js';
 import { Setting, SETTING_DEFAULTS } from '../../models/Setting.js';
@@ -12,6 +12,7 @@ import { EXPORTS } from '../../models/Report.js';
 import { saveSetting, exportRows, toCsv } from '../../services/AdminService.js';
 import { createFirstAdmin } from '../../services/UserService.js';
 import { environmentOf } from '../../config/environment.js';
+import { schoolToday } from '../../lib/courseSale.js';
 import { pageRequest, feedbackFilterRequest, feedbackUpdateRequest, settingRequests } from '../../requests/site.js';
 import { setupRequest } from '../../requests/people.js';
 
@@ -21,7 +22,7 @@ export async function feedback(request, env) {
     await authorize(env, request, 'feedback');
     const url = new URL(request.url);
     const page = pageRequest(url);
-    const { rows, total } = await Feedback.page(env.DB, { status: feedbackFilterRequest(url), ...page });
+    const { rows, total } = await Feedback.page(env.DB, { ...feedbackFilterRequest(url), ...page });
     return json({ feedback: rows, total, page: page.page, pageSize: page.pageSize });
 }
 
@@ -47,7 +48,7 @@ export async function settings(request, env) {
     return json({
         settings: await Setting.all(env.DB),
         defaults: SETTING_DEFAULTS,
-        paypal: { enabled: paypalEnabled(env), env: env.PAYPAL_ENV === 'live' ? 'live' : 'sandbox', webhook: Boolean(env.PAYPAL_WEBHOOK_ID) },
+        paypal: paypalStatus(env),
         demoPayments: environmentOf(env).demoPayments,
         environment: environmentOf(env).name
     });
@@ -77,10 +78,10 @@ export async function exportCsv(request, env, { kind }) {
     const user = await authorize(env, request, spec.ability);
     const rows = await exportRows(env, kind);
     await audit(env, request, user, 'export', kind, { rows: rows.length });
-    return new Response(toCsv(rows), {
+    return new Response(toCsv(rows, spec.columns), {
         headers: {
             'Content-Type': 'text/csv; charset=utf-8',
-            'Content-Disposition': `attachment; filename="solara-${kind}-${new Date().toISOString().slice(0, 10)}.csv"`,
+            'Content-Disposition': `attachment; filename="solara-${spec.file}-${schoolToday()}.csv"`,
             'Cache-Control': 'no-store',
             'X-Content-Type-Options': 'nosniff'
         }

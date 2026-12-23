@@ -1,6 +1,6 @@
 // 16–18 · Catálogo: filtros sincronizados con la URL y cursos agrupados por escuela.
 import { courses, schools, paths, findCourse, findPath } from './data.js';
-import { $, t, tr, esc, courseText, levelText, onLanguage, setTitle, link } from './ui.js';
+import { $, t, tr, esc, courseText, levelText, onLanguage, link } from './ui.js';
 import { courseRow } from './edu.js';
 import { readFavorites, signedIn } from './favorites.js';
 
@@ -26,11 +26,15 @@ function writeUrl() {
     if (next !== `${location.pathname}${location.search}`) history.replaceState(null, '', next);
 }
 
+const listed = courses.filter((course) => !course.archived);
+// Escuelas que todavía no tienen ningún curso: se ofrecen igual, marcadas «Próximamente».
+const comingSoon = (school) => !listed.some((course) => course.topic === school.topic);
+
 function renderOptions() {
     const keep = { school: $('catalog-school').value, path: $('catalog-path').value };
-    $('catalog-school').innerHTML = `<option value="">${tr('Todas las escuelas', 'All schools')}</option>${schools.map((school) => `<option value="${school.id}">${esc(t(school.title))}</option>`).join('')}`;
+    $('catalog-school').innerHTML = `<option value="">${tr('Todas las escuelas', 'All schools')}</option>${schools.map((school) => `<option value="${school.id}">${esc(t(school.title))}${comingSoon(school) ? ` · ${tr('Próximamente', 'Coming soon')}` : ''}</option>`).join('')}`;
     $('catalog-path').innerHTML = `<option value="">${tr('Todas las rutas', 'All paths')}</option>${paths.map((path) => `<option value="${path.id}">${esc(t(path.title))}</option>`).join('')}`;
-    $('catalog-level').innerHTML = `<option value="">${tr('Todos los niveles', 'All levels')}</option><option value="Inicial">${levelText('Inicial')}</option><option value="Intermedio">${levelText('Intermedio')}</option>`;
+    $('catalog-level').innerHTML = `<option value="">${tr('Todos los niveles', 'All levels')}</option><option value="Inicial">${levelText('Inicial')}</option><option value="Intermedio">${levelText('Intermedio')}</option>${listed.some((course) => course.level === 'Avanzado') ? `<option value="Avanzado">${levelText('Avanzado')}</option>` : ''}`;
     $('catalog-school').value = keep.school;
     $('catalog-path').value = keep.path;
 }
@@ -54,6 +58,10 @@ function render() {
     });
     const active = term || schoolId || pathId || level || samples || favorites;
     $('catalog-reset').disabled = !active;
+    // El botón «Filtros» del celular dice cuántos hay puestos: el buscador no cuenta, porque siempre está a la vista.
+    const used = [schoolId, pathId, level, samples, favorites].filter(Boolean).length;
+    // Recién publicado, el navegador puede tener guardada por unos minutos la página anterior, sin este botón.
+    if ($('catalog-toggle')) $('catalog-toggle').textContent = `${tr('Filtros', 'Filters')}${used ? ` (${used})` : ''}`;
     $('catalog-count').textContent = `${matching.length} ${matching.length === 1 ? tr('curso', 'course') : tr('cursos', 'courses')}`;
     writeUrl();
 
@@ -62,6 +70,8 @@ function render() {
             ? `${tr('Inicia sesión para ver tus favoritos.', 'Sign in to see your favorites.')} <a href="./login.html?volver=${encodeURIComponent('./catalogo.html?favoritos=1')}">${tr('Iniciar sesión', 'Sign in')}</a>`
             : favorites && !favorites.size
             ? tr('Todavía no tienes favoritos. Toca el corazón de un curso para guardarlo aquí.', 'You have no favorites yet. Tap the heart on a course to save it here.')
+            : schoolId && comingSoon(schools.find((school) => school.id === schoolId))
+            ? tr('Los cursos de esta escuela llegan pronto.', 'Courses in this school are coming soon.')
             : tr('No hay cursos con estos filtros.', 'No courses match these filters.');
         $('catalog-results').innerHTML = `<div class="empty-state cat-empty"><p>${none}</p>
             <button class="cat-reset" type="button" data-reset>${tr('Quitar filtros', 'Clear filters')}</button></div>`;
@@ -97,10 +107,10 @@ onLanguage(() => {
     renderOptions();
     readUrl();
     render();
-    setTitle(tr('Catálogo de cursos', 'Course catalog'));
 });
 // Al quitar un favorito con el filtro puesto, el curso sale de la lista.
 document.addEventListener('solara:favorites', () => { if ($('catalog-favorites').checked) render(); });
 for (const id of [...Object.values(fields), 'catalog-samples', 'catalog-favorites']) $(id).addEventListener(id === 'catalog-search' ? 'input' : 'change', render);
 $('catalog-reset').addEventListener('click', reset);
+$('catalog-toggle')?.addEventListener('click', (event) => event.currentTarget.setAttribute('aria-expanded', String($('catalog-filters').classList.toggle('is-open'))));
 $('catalog-results').addEventListener('click', (event) => { if (event.target.closest('[data-reset]')) reset(); });

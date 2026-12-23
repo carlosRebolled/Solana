@@ -3,13 +3,16 @@
 // velocidad, paso automático a la siguiente, modo cine, ventana flotante, pantalla completa,
 // «Reanudar» donde quedaste y atajos de teclado. DEMOSTRACIÓN: el progreso, las posiciones, las
 // marcas y las notas son los de este navegador (los mismos que usa el campus).
-import { demoAccount, findCourse, isForSale, backend, payments } from './data.js';
+import { demoAccount, findCourse, isForSale, saleState, backend, payments } from './data.js';
 import { $, tr, esc, price, courseText, levelText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, ring } from './ui.js';
-import { hasAccess, previewLessons, isLessonUnlocked } from './entitlements.js';
-import { store, recordLesson, addWatchSeconds, readPosition, savePosition, readMarks, addMark, removeMark, readPrefs, savePrefs } from './campus-activity.js';
+import { hasAccess, isLessonUnlocked } from './entitlements.js';
+import { store, recordLesson, addWatchSeconds, readPosition, savePosition, readMarks, addMark, removeMark, readPrefs, savePrefs, onLeave } from './campus-activity.js';
+import { connection } from './backend.js';
+import { openingDate, videoProblem, fileSize } from './lesson-content.js';
+import { refreshNotes, noteHint, paintNoteStatus } from './notebook.js';
+import { posterUrl } from './photos.js';
 
 const progressKey = 'solara-demo-progress';
-const notesKey = 'solara-demo-notes';
 const lastKey = 'solara-demo-last';
 const speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
@@ -46,6 +49,13 @@ const text = () => courseText(course);
 const isDone = (position) => readProgress().has(`${courseId}:${position}`);
 const announce = (message) => { $('live').textContent = message; };
 
+// No se pudo consultar la cuenta (falla del servidor o sin red): no es lo mismo que no tener sesión.
+if (!connection.account) {
+    onLanguage(() => renderNotice(tr('No pudimos cargar tu cuenta.', 'We couldn’t load your account.'), tr('Revisa tu conexión y vuelve a intentarlo.', 'Check your connection and try again.'),
+        `<button class="pl-action is-primary" type="button" id="account-retry">${tr('Reintentar', 'Try again')}</button>`));
+    $('missing').addEventListener('click', (event) => { if (event.target.closest('#account-retry')) location.reload(); });
+    await new Promise(() => {});
+}
 if (!getSession()) location.replace(`./login.html?volver=${encodeURIComponent(`./clase.html${location.search}`)}`);
 // Si la clase es tuya, se ve en el aula del campus. Esta página queda para las clases bloqueadas y la vista previa.
 else if (course && owned && lessonOpen(index)) {
@@ -59,20 +69,24 @@ function renderLocked() {
     $('video-stage').dataset.state = 'locked';
     $('controls').hidden = true;
     video.removeAttribute('src');
-    video.poster = `./media/${course.image}.jpg`;
+    video.poster = posterUrl(course.image);
     const center = $('center');
     center.hidden = false;
     center.classList.add('is-locked');
     // Solo se habla de vista previa si de verdad hay alguna clase gratis.
     const freeLesson = course.lessons.findIndex((_, position) => isLessonUnlocked(course, position));
+    // Un Early Bird se reserva: pagar no abre sus clases hasta el día del lanzamiento.
+    const opens = saleState(course) === 'presale' ? openingDate(course) : '';
     center.innerHTML = `<div class="pl-lock">
             <span class="pl-lock-icon" aria-hidden="true">🔒</span>
             <h2>${tr('Esta clase está bloqueada', 'This lesson is locked')}</h2>
             <p>${!isForSale(course)
                 ? tr('El curso todavía no está a la venta.', 'The course is not on sale yet.')
+                : opens ? esc(tr(`Las clases abren el ${opens}. Si lo reservas ahora, ese día las verás en tu campus.`, `Lessons open on ${opens}. Pre-order it now and you will watch them in your campus that day.`))
+                : total === 1 ? tr('Compra el curso para desbloquear su clase.', 'Buy the course to unlock its lesson.')
                 : tr(`Compra el curso para desbloquear sus ${total} clases.`, `Buy the course to unlock its ${total} lessons.`)}</p>
             <div class="pl-lock-actions">
-                ${!isForSale(course) ? '' : `<button class="pl-action is-primary" type="button" id="unlock-pay">${tr('Pagar y desbloquear', 'Pay and unlock')} · ${price(course.price)}</button>`}
+                ${!isForSale(course) ? '' : `<button class="pl-action is-primary" type="button" id="unlock-pay">${opens ? tr('Reservar', 'Pre-order') : tr('Pagar y desbloquear', 'Pay and unlock')} · ${price(course.price)}</button>`}
                 ${freeLesson >= 0 && freeLesson !== index ? `<a class="pl-action" href="${lessonUrl(freeLesson)}">${tr('Ver la vista previa', 'Watch the preview')}</a>` : ''}
             </div>
             ${!backend || payments.demo ? `<p class="pl-lock-note">${tr('Pago de demostración: no se cobra nada.', 'Demo payment: nothing is charged.')}</p>` : ''}
@@ -87,14 +101,24 @@ function renderLocked() {
     });
 }
 
-function renderMissing() {
+// Aviso en lugar de la página: no hay clase que mostrar.
+function renderNotice(title, message, action) {
     document.body.classList.add('is-missing');
     $('missing').hidden = false;
-    $('missing').innerHTML = `<h1>${course ? esc(text().title) : tr('Clase no encontrada', 'Lesson not found')}</h1>
-        <p>${course ? tr('Este curso no está en tu cuenta todavía.', 'This course is not in your account yet.') : tr('Revisa el enlace o vuelve a tus cursos.', 'Check the link or go back to your courses.')}</p>
-        <p><a class="pl-action is-primary" href="./campus.html#cursos">${tr('Ir a mis cursos', 'Go to my courses')}</a></p>`;
-    setTitle(tr('Clase no encontrada', 'Lesson not found'));
+    $('missing').innerHTML = `<h1>${title}</h1>
+        <p>${message}</p>
+        <p>${action}</p>`;
+    setTitle($('missing').querySelector('h1').textContent);
 }
+function renderMissing() {
+    renderNotice(course ? esc(text().title) : tr('Clase no encontrada', 'Lesson not found'),
+        course ? tr('Este curso todavía no tiene clases.', 'This course does not have lessons yet.') : tr('Revisa el enlace o vuelve a tus cursos.', 'Check the link or go back to your courses.'),
+        `<a class="pl-action is-primary" href="./campus.html#cursos">${tr('Ir a mis cursos', 'Go to my courses')}</a>`);
+}
+
+// Pasos «Para practicar» que escribió el equipo, uno por línea (en inglés, si falta la guía en inglés, la de español).
+const ownSteps = () => (text().lessons[index][2] || course.lessons[index][2] || '').split('\n').map((line) => line.trim()).filter(Boolean);
+const lessonCount = (n) => `${n} ${n === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}`;
 
 function renderPage() {
     const lessons = text().lessons;
@@ -116,16 +140,22 @@ function renderPage() {
         anchor.toggleAttribute('aria-disabled', !valid);
         anchor.tabIndex = valid ? 0 : -1;
     }
+    const own = ownSteps();
+    const steps = own.length ? own : [
+        tr('Mira el video y pausa cuando veas algo que quieras recordar.', 'Watch the video and pause when you see something worth remembering.'),
+        tr('Guárdalo como marca (tecla B) para volver a ese minuto.', 'Save it as a mark (B key) to come back to that minute.'),
+        tr('Al terminar, escribe en una frase qué harías distinto en tu próxima salida.', 'When you finish, write one sentence on what you would do differently on your next outing.')
+    ];
+    // Los archivos solo se ofrecen si la clase está abierta: de una bloqueada, el servidor no los entrega.
+    const files = lessonOpen(index) ? course.files?.[index] ?? [] : [];
     $('panel-summary').innerHTML = `<p class="pl-summary">${esc(summary)}</p>
-        <div class="pl-practice"><h2>${tr('Para practicar', 'To practice')}</h2><ol>
-            <li>${tr('Mira el video y pausa cuando veas algo que quieras recordar.', 'Watch the video and pause when you see something worth remembering.')}</li>
-            <li>${tr('Guárdalo como marca (tecla B) para volver a ese minuto.', 'Save it as a mark (B key) to come back to that minute.')}</li>
-            <li>${tr('Al terminar, escribe en una frase qué harías distinto en tu próxima salida.', 'When you finish, write one sentence on what you would do differently on your next outing.')}</li>
-        </ol></div>
+        <div class="pl-practice"><h2>${tr('Para practicar', 'To practice')}</h2><ol>${steps.map((step) => `<li>${esc(step)}</li>`).join('')}</ol></div>
+        ${files.length ? `<h2>${tr('Archivos de la clase', 'Lesson files')}</h2>
+        <ul class="pl-files">${files.map((file) => `<li><a class="pl-link" href="./api/lesson-files/${encodeURIComponent(file.id)}" download>${esc(file.name)}</a> <span class="pl-muted">${fileSize(file.size)}</span></li>`).join('')}</ul>` : ''}
         <h2>${tr('Sobre el curso', 'About the course')}</h2><p class="pl-muted">${esc(text().description)}</p>
         ${lang() === 'en' ? '<p class="pl-muted">Sample video in Spanish. The lesson text is available in English.</p>' : ''}`;
     $('outline-ring').innerHTML = ring(percent, 56);
-    $('outline-meta').textContent = tr(`${completed} de ${total} clases completadas`, `${completed} of ${total} lessons completed`);
+    $('outline-meta').textContent = `${completed} ${tr('de', 'of')} ${lessonCount(total)} ${total === 1 ? tr('completada', 'completed') : tr('completadas', 'completed')}`;
     const marks = readMarks().filter((mark) => mark.course === courseId);
     $('outline').innerHTML = lessons.map(([lessonTitle], position) => {
         const count = marks.filter((mark) => mark.lesson === position).length;
@@ -137,9 +167,10 @@ function renderPage() {
             <span class="pl-lesson-name">${done[position] ? `<span class="sr-only">${tr('Completada:', 'Completed:')} </span>` : ''}${esc(lessonTitle)}${meta ? `<small>${meta}</small>` : ''}</span>
             <small class="pl-lesson-time" data-lesson-time="${position}">—</small></a></li>`;
     }).join('');
-    $('outline-foot').innerHTML = completed === total
+    // El certificado es de quien tiene el curso: a los demás no se les dice que está disponible.
+    $('outline-foot').innerHTML = completed === total && owned
         ? `<p><strong>${tr('Certificado disponible', 'Certificate available')}</strong></p><a class="pl-action is-primary" href="./campus.html#certificados" target="_blank" rel="noopener">${tr('Ver certificado', 'View certificate')}</a>`
-        : `<p><strong>${tr('Certificado', 'Certificate')}</strong> <span>${tr(`Se desbloquea al completar ${total - completed} ${total - completed === 1 ? 'clase más' : 'clases más'}`, `Unlocks after ${total - completed} more ${total - completed === 1 ? 'lesson' : 'lessons'}`)}</span></p>
+        : `<p><strong>${tr('Certificado', 'Certificate')}</strong> <span>${completed === total ? tr('Se obtiene con el curso en tu cuenta', 'You get it with the course in your account') : tr(`Se desbloquea al completar ${total - completed} ${total - completed === 1 ? 'clase más' : 'clases más'}`, `Unlocks after ${total - completed} more ${total - completed === 1 ? 'lesson' : 'lessons'}`)}</span></p>
            <a class="pl-link" href="./campus.html#curso/${encodeURIComponent(courseId)}/${index + 1}">${tr('Abrir en el campus', 'Open in the campus')}</a>`;
     Promise.all(course.lessons.map((_, position) => videoDuration(lessonVideo(course, position)))).then((values) => {
         for (const node of document.querySelectorAll('[data-lesson-time]')) node.textContent = clock(values[node.dataset.lessonTime]);
@@ -210,17 +241,11 @@ $('mark-list').addEventListener('click', (event) => {
     if (remove) { removeMark(remove.dataset.remove); renderMarks(); renderPage(); announce(tr('Marca borrada.', 'Mark deleted.')); }
 });
 
-// Libreta del curso (la misma del campus).
-let noteTimer;
-$('course-note').value = store.read(notesKey, {})[courseId] ?? '';
-$('course-note').addEventListener('input', (event) => {
-    clearTimeout(noteTimer);
-    noteTimer = setTimeout(() => {
-        const notes = store.read(notesKey, {});
-        if (event.target.value.trim()) notes[courseId] = event.target.value; else delete notes[courseId];
-        $('note-status').textContent = store.write(notesKey, notes) ? tr('Nota guardada en este navegador.', 'Note saved in this browser.') : tr('No se pudo guardar la nota.', 'The note could not be saved.');
-    }, 400);
-});
+// Libreta del curso (la misma del campus): la guarda notebook.js.
+$('course-note').dataset.note = courseId;
+$('note-status').dataset.noteStatus = courseId;
+refreshNotes();
+onLanguage(() => { $('note-status').innerHTML = noteHint(); paintNoteStatus(); });
 
 // ── Pestañas ───────────────────────────────────────────────────────────────────────────────
 const tabs = [...document.querySelectorAll('.pl-tabs [role="tab"]')];
@@ -302,7 +327,11 @@ function syncBuffered() {
     $('buffered').style.width = `${(video.buffered.end(video.buffered.length - 1) / duration) * 100}%`;
 }
 
-const togglePlay = () => (video.paused || video.ended ? video.play().catch(() => {}) : video.pause());
+const togglePlay = () => {
+    if (video.error) retryVideo();
+    else if (video.paused || video.ended) video.play().catch(() => {});
+    else video.pause();
+};
 const skip = (seconds) => {
     video.currentTime = Math.min(Math.max(video.currentTime + seconds, 0), video.duration || 0);
     flash(seconds > 0 ? '+10 s' : '−10 s');
@@ -412,7 +441,24 @@ function renderCenter() {
            <button class="pl-restart" type="button" data-resume="0">${tr('Empezar desde el inicio', 'Start from the beginning')}</button>`
         : `<button class="pl-big-play" type="button" data-resume="0" aria-label="${tr('Reproducir la clase', 'Play the lesson')}">${icon.play}</button>`;
 }
+// Por qué no cargó el video y, si sirve de algo, un botón para volver a pedirlo.
+async function renderProblem() {
+    const { html, retry } = await videoProblem(course, video.src);
+    if (!video.error) return;
+    stage.dataset.state = 'error';
+    $('center').hidden = false;
+    $('center').innerHTML = `<div class="pl-error" role="alert"><p>${html}</p>${retry ? `<button class="pl-action" type="button" data-retry>${tr('Reintentar', 'Try again')}</button>` : ''}</div>`;
+}
+// Vuelve a pedir el video y sigue en el mismo minuto.
+function retryVideo() {
+    const at = video.currentTime;
+    video.load();
+    if (at > 0) video.addEventListener('loadedmetadata', () => { video.currentTime = at; }, { once: true });
+    video.play().catch(() => {});
+    stage.focus({ preventScroll: true });
+}
 $('center').addEventListener('click', (event) => {
+    if (event.target.closest('[data-retry]')) { retryVideo(); return; }
     const button = event.target.closest('[data-resume]');
     if (!button) return;
     video.currentTime = Number(button.dataset.resume);
@@ -426,12 +472,14 @@ function renderEnded() {
     const node = $('ended');
     const isLast = index === total - 1;
     const added = setComplete(true);
-    if (!owned && !isLast && !lessonOpen(index + 1)) {
+    // Clases que todavía no puede ver (la muestra puede ser cualquiera, también la última).
+    const locked = course.lessons.map((_, position) => position).filter((position) => !lessonOpen(position));
+    if (locked.length && (isLast || !lessonOpen(index + 1))) {
         node.hidden = false;
         node.innerHTML = `<p class="pl-ended-kicker">✓ ${tr('Terminaste la vista previa', 'You finished the preview')}</p>
             <h2>${tr('Desbloquea el curso completo', 'Unlock the full course')}</h2>
-            <p class="pl-countdown">${total - previewLessons()} ${tr('clases más te esperan', 'more lessons are waiting')}</p>
-            <div class="pl-ended-actions">${!isForSale(course) ? '' : `<a class="pl-action is-primary" href="${lessonUrl(index + 1)}">🔒 ${tr('Desbloquear', 'Unlock')} · ${price(course.price)}</a>`}
+            <p class="pl-countdown">${locked.length === 1 ? tr('1 clase más te espera', '1 more lesson is waiting') : `${locked.length} ${tr('clases más te esperan', 'more lessons are waiting')}`}</p>
+            <div class="pl-ended-actions">${!isForSale(course) ? '' : `<a class="pl-action is-primary" href="${lessonUrl(isLast ? locked[0] : index + 1)}">🔒 ${tr('Desbloquear', 'Unlock')} · ${price(course.price)}</a>`}
             <button class="pl-action" type="button" data-replay>${tr('Volver a ver', 'Watch again')}</button></div>`;
         node.querySelector('a, button')?.focus();
         return;
@@ -440,7 +488,7 @@ function renderEnded() {
     if (isLast) {
         node.innerHTML = `<p class="pl-ended-kicker">✓ ${tr('Terminaste el curso', 'You finished the course')}</p>
             <h2>${esc(text().title)}</h2>
-            <div class="pl-ended-actions"><a class="pl-action is-primary" href="./campus.html#certificados">${tr('Ver mi certificado', 'View my certificate')}</a>
+            <div class="pl-ended-actions">${owned ? `<a class="pl-action is-primary" href="./campus.html#certificados">${tr('Ver mi certificado', 'View my certificate')}</a>` : `<a class="pl-action is-primary" href="./campus.html#catalogo/${encodeURIComponent(courseId)}">${tr('Ver el curso en el catálogo', 'View the course in the catalog')}</a>`}
             <button class="pl-action" type="button" data-replay>${tr('Volver a ver', 'Watch again')}</button></div>`;
     } else {
         const [nextTitle] = text().lessons[index + 1];
@@ -481,7 +529,7 @@ function flush() {
 }
 
 function wireVideo() {
-    video.poster = `./media/${course.image}.jpg`;
+    video.poster = posterUrl(course.image);
     video.src = lessonVideo(course, index);
     video.playbackRate = Number(prefs.speed) || 1;
     if (Number.isFinite(prefs.volume)) video.volume = prefs.volume;
@@ -489,7 +537,8 @@ function wireVideo() {
     video.addEventListener('loadedmetadata', () => {
         video.playbackRate = Number(readPrefs().speed) || 1;
         syncTime();
-        renderCenter();
+        // Si se volvió a pedir después de un fallo, ya se está reproduciendo.
+        if (video.paused) renderCenter();
         renderMarks();
         if (startAt) video.currentTime = Math.min(startAt, video.duration - 1);
     }, { once: true });
@@ -510,11 +559,8 @@ function wireVideo() {
     video.addEventListener('waiting', () => { $('spinner').hidden = false; });
     video.addEventListener('playing', () => { $('spinner').hidden = true; });
     video.addEventListener('canplay', () => { $('spinner').hidden = true; });
-    video.addEventListener('error', () => {
-        $('center').hidden = false;
-        $('center').innerHTML = `<p class="pl-error">${tr('No se pudo cargar el video. Revisa tu conexión y recarga la página.', 'The video could not be loaded. Check your connection and reload the page.')}</p>`;
-    });
-    addEventListener('pagehide', flush);
+    video.addEventListener('error', renderProblem);
+    onLeave(flush);
     store.write(lastKey, { course: courseId, lesson: index });
     syncPlay();
     syncVolume();
@@ -554,14 +600,17 @@ document.addEventListener('keydown', (event) => {
 $('lesson-complete').addEventListener('click', () => { setComplete(); $('lesson-complete').focus(); });
 for (const id of ['lesson-prev', 'lesson-next']) $(id).addEventListener('click', (event) => { if ($(id).hasAttribute('aria-disabled')) event.preventDefault(); });
 
-// Otras pestañas (por ejemplo, el campus) pueden cambiar el progreso o las marcas.
-addEventListener('storage', ({ key }) => { if ([progressKey, 'solara-demo-marks'].includes(key)) renderPage(); });
+// Otras pestañas (por ejemplo, el campus) u otros dispositivos pueden cambiar el progreso o las marcas.
+addEventListener('storage', ({ key }) => { if ([progressKey, 'solara-demo-marks'].includes(key) && total) renderPage(); });
+addEventListener('solara:state', () => { if (total) renderPage(); });
+// Compró el curso en otra pestaña: se vuelve a cargar y de ahí pasa a su aula.
+addEventListener('solara:account', () => { if (hasAccess(courseId) !== owned) location.reload(); });
 
-if (!course) {
-    renderMissing();
+if (!total) {
+    onLanguage(renderMissing);
 } else if (!lessonOpen(index)) {
     onLanguage(() => { renderPage(); renderLocked(); });
 } else {
     wireVideo();
-    onLanguage(() => { renderPage(); renderSettings(); syncPlay(); syncVolume(); syncFull(); if (!$('center').hidden && video.paused) renderCenter(); });
+    onLanguage(() => { renderPage(); renderSettings(); syncPlay(); syncVolume(); syncFull(); if (!$('center').hidden && video.paused) { if (video.error) renderProblem(); else renderCenter(); } });
 }

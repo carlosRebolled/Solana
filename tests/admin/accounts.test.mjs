@@ -85,6 +85,22 @@ test('demostración: crea y edita cuentas con los mismos datos y reglas que la A
     assert.deepEqual(found.users.map((row) => row.id), ['demo-u1'], 'se busca también por teléfono');
 });
 
+test('demostración: una cuenta sin contraseña recibe un enlace al cambiar de correo o al pasar al equipo', async () => {
+    startSession('admin');
+    const { id } = await call('POST', '/api/admin/users', { email: 'sinclave@ejemplo.test', firstName: 'Sofía', lastName: 'Rojas' });
+    const show = async () => (await call('GET', `/api/admin/users/${id}`)).user;
+    assert.equal((await show()).hasPassword, false);
+    assert.match(signInMethods(await show()), /Todavía no eligió contraseña/);
+    assert.deepEqual(await call('PUT', `/api/admin/users/${id}`, { phone: '+506 8888 8888' }), { ok: true });
+    const moved = await call('PUT', `/api/admin/users/${id}`, { email: 'sofia@ejemplo.test' });
+    assert.deepEqual([moved.reason, moved.expiresInHours], ['email', 72]);
+    assert.match(moved.resetLink, /restablecer=/);
+    assert.equal((await show()).emailVerified, false);
+    assert.equal((await call('PUT', `/api/admin/users/${id}`, { role: 'editor' })).reason, 'team');
+    // Las cuentas de ejemplo tienen contraseña y el correo confirmado: solo se guarda el cambio.
+    assert.deepEqual(await call('PUT', '/api/admin/users/demo-u1', { email: 'ana.otra@ejemplo.test' }), { ok: true });
+});
+
 test('la ficha dice cómo entra: contraseña, Google, Microsoft o Apple (con el correo escapado)', () => {
     const both = signInMethods({ hasPassword: true }, [{ provider: 'google', email: 'ana@gmail.test', last_used_at: '2026-12-19T10:00:00Z' }, { provider: 'apple', email: '<b>x@privaterelay.test</b>' }]);
     assert.match(both, /Correo y contraseña/);

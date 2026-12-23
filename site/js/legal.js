@@ -4,21 +4,25 @@
 // Sale del documento «Solara Field School — Políticas comerciales y legales 1.0» (Google Drive),
 // adaptado a lo que el sitio hace de verdad (servidor en server/src y páginas en site/js).
 // Lo que solo Solara puede decidir va con pending(): se ve marcado «Por confirmar» y, mientras quede
-// alguno, la página muestra un aviso de borrador. Al cambiar el texto, cambian VERSION y UPDATED.
+// alguno, la página muestra un aviso de borrador. Al cambiar el texto, cambia UPDATED; VERSION cambia solo con una
+// versión nueva del documento (también en server/src/config/legal.js).
 import { mailboxes as MAIL, rewardRules } from './data.js';
 import { lang, onLanguage, tr } from './ui.js';
+import { PRIVACY_TOPIC } from './feedback.js';
 
 const VERSION = '1.0';
-const UPDATED = '2026-12-19';
+const UPDATED = '2026-12-22';
 
 const pending = (es, en) => `<mark class="legal-pending"><strong>${tr('Por confirmar', 'To be confirmed')}:</strong> ${tr(es, en)}</mark>`;
 
 // Correos de Solara para cada tema (data.js → mailboxes).
 const mailto = (address) => `<a href="mailto:${address}">${address}</a>`;
 
-// Cómo escribirnos: al correo del tema o con el formulario «Escríbenos», que siempre existe.
+// Cómo escribirnos: al correo del tema o con el formulario «Escríbenos», que siempre existe. Para los datos
+// personales, el formulario se abre con ese tema ya elegido.
 function contact(address) {
-    return `${tr('escribe a', 'email')} ${mailto(address)} ${tr('o usa el formulario <a href="./#escribenos" data-open-help>«Escríbenos»</a>', 'or use the <a href="./#escribenos" data-open-help>“Write to us”</a> form')}`;
+    const open = `href="./#escribenos" data-open-help${address === MAIL.privacy ? ` data-help-topic="${PRIVACY_TOPIC}"` : ''}`;
+    return `${tr('escribe a', 'email')} ${mailto(address)} ${tr(`o usa el formulario <a ${open}>«Escríbenos»</a>`, `or use the <a ${open}>“Write to us”</a> form`)}`;
 }
 
 const list = (items) => `<ul>${items.map((item) => `<li>${item}</li>`).join('')}</ul>`;
@@ -88,7 +92,7 @@ function privacy() {
                     tr('Llevar la cuenta de tus créditos y de las personas que invitaste.', 'To keep track of your credits and the people you invited.'),
                     tr('Responder tus mensajes y ayudarte con problemas técnicos.', 'To reply to your messages and help you with technical problems.'),
                     tr('Enviarte los correos que la cuenta y tus cursos necesitan, como el enlace para elegir una contraseña nueva, que vence en una hora.', 'To send the emails your account and courses need, such as the link to choose a new password, which expires in one hour.'),
-                    tr('Avisarte de un curso o enviarte novedades y promociones, solo si lo pediste o lo aceptaste. Puedes dejar de recibirlas cuando quieras.', 'To tell you about a course or send you news and offers, only if you asked for it or agreed to it. You can stop receiving them whenever you want.'),
+                    `${tr('Avisarte de un curso o enviarte novedades y promociones, solo si lo pediste o lo aceptaste. Para dejar de recibirlas, quita la marca en Mi campus → Mi perfil o escribe a', 'To tell you about a course or send you news and offers, only if you asked for it or agreed to it. To stop receiving them, clear the box in My campus → My profile or write to')} ${mailto(MAIL.support)}.`,
                     tr('Hacer cuentas internas, por ejemplo cuántas personas terminan cada curso, para mejorar los cursos. Tu profesión y tu nivel educativo, si los das, sirven para conocer mejor a quienes estudian y preparar cursos más útiles.', 'To run internal counts, for example how many people finish each course, to improve the courses. Your profession and education level, if you give them, help us understand who studies with us and prepare more useful courses.'),
                     tr('Usar tu teléfono, si lo das, solo para ayudarte con tu cuenta, tus compras o tus cursos. Para promociones lo usamos solo si aceptaste recibirlas.', 'To use your phone, if you give it, only to help you with your account, purchases or courses. For offers we use it only if you agreed to receive them.'),
                     tr('Cumplir las obligaciones legales y de impuestos, y proteger el sitio y las cuentas de accesos que no son tuyos.', 'To meet legal and tax obligations, and to protect the site and accounts from access that is not yours.')
@@ -199,8 +203,8 @@ function terms() {
                 ])
                 + p(pending('si los créditos vencen y qué pasa con ellos si el programa termina.', 'whether credits expire and what happens to them if the program ends.'))],
             [tr('Garantía, devoluciones y retracto', 'Guarantee, refunds and withdrawal'),
-                p(tr('<strong>Garantía de siete días.</strong> Además de lo que dice la ley, Solara te devuelve el dinero si lo pides dentro de los 7 días naturales después de la compra y llevas menos del 25 % del curso. El avance se mide con las clases completadas en el campus, no con el tiempo que un video estuvo abierto; si no se puede medir bien, revisamos tu caso.',
-                    '<strong>Seven-day guarantee.</strong> On top of what the law provides, Solara refunds your money if you ask within 7 calendar days of the purchase and you have done less than 25% of the course. Progress is measured by the lessons completed on the campus, not by how long a video was open; if it cannot be measured properly, we review your case.'))
+                p(tr('<strong>Garantía de siete días.</strong> Además de lo que dice la ley, Solara te devuelve el dinero si lo pides dentro de los 7 días naturales después de la compra y llevas menos del 25 % del curso. Cubre los cursos comprados directamente a Solara. El avance se mide con las clases completadas en el campus, no con el tiempo que un video estuvo abierto; si no se puede medir bien, revisamos tu caso.',
+                    '<strong>Seven-day guarantee.</strong> On top of what the law provides, Solara refunds your money if you ask within 7 calendar days of the purchase and you have done less than 25% of the course. It covers courses bought directly from Solara. Progress is measured by the lessons completed on the campus, not by how long a video was open; if it cannot be measured properly, we review your case.'))
                 + p(tr('<strong>Tus derechos por ley.</strong> La garantía no reemplaza ni limita tus derechos. En Costa Rica, el reglamento de la Ley 7472 da ocho días hábiles para retractarse de una compra a distancia, según sus condiciones. Que un curso se abra enseguida no significa que renuncies a esos derechos, y una solicitud por ley se revisa aparte de la garantía y del límite del 25 %. Si compras desde otro país, también se respetan los derechos de consumo que allí no se pueden renunciar.',
                     '<strong>Your legal rights.</strong> The guarantee does not replace or limit your rights. In Costa Rica, the regulations of Law 7472 give eight business days to withdraw from a distance purchase, under their conditions. A course opening right away does not mean you give up those rights, and a request under the law is reviewed separately from the guarantee and the 25% limit. If you buy from another country, the consumer rights that cannot be waived there are also respected.'))
                 + p(tr('<strong>Casos que revisamos uno por uno:</strong> cobros dobles, pagos que no hiciste, problemas para entrar al curso, fallas técnicas graves, un curso muy distinto a lo anunciado o condiciones que no cumplimos. Según el caso, arreglamos el problema, devolvemos el acceso, lo extendemos o devolvemos el dinero.',
@@ -257,7 +261,9 @@ function render() {
     const page = PAGES[root?.dataset.legal]?.();
     if (!page) return;
     const date = new Intl.DateTimeFormat(lang() === 'en' ? 'en-US' : 'es-CR', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(UPDATED));
-    const sections = page.sections.map(([title, body]) => `<section><h2>${title}</h2>${body}</section>`).join('');
+    const sections = page.sections.map(([title, body], index) => `<section id="punto-${index + 1}"><h2>${title}</h2>${body}</section>`).join('');
+    // Índice para saltar a cada tema: queda a la derecha y acompaña la lectura en computadora.
+    const contents = `<aside class="article-side legal-side"><nav class="article-toc" aria-label="${tr('En esta página', 'On this page')}"><p class="article-toc-title">${tr('En esta página', 'On this page')}</p><ol>${page.sections.map(([title], index) => `<li><a href="#punto-${index + 1}">${title}</a></li>`).join('')}</ol></nav></aside>`;
     const draft = sections.includes('legal-pending')
         ? `<p class="legal-draft" role="note">${tr('Borrador en revisión jurídica: los puntos marcados «Por confirmar» todavía no están decididos.', 'Draft under legal review: the points marked “To be confirmed” have not been decided yet.')}</p>`
         : '';
@@ -266,7 +272,7 @@ function render() {
             <p class="article-meta"><span class="article-meta-text">${tr('Versión', 'Version')} ${VERSION} · ${tr('Última actualización', 'Last updated')}: <time datetime="${UPDATED}">${date}</time></span></p>
             ${draft}
         </div></header>
-        <section class="article-reading"><div class="d-wrap article-wrap"><div class="article-body legal-body">${sections}</div></div></section>`;
+        <section class="article-reading"><div class="d-wrap article-wrap"><div class="article-layout"><div class="article-body legal-body">${sections}</div>${contents}</div></div></section>`;
 }
 
 onLanguage(render);

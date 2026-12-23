@@ -3,8 +3,9 @@
 // «Escríbenos». Las tarjetas de cursos y su filtro por nivel los dibuja app.js; los artículos del
 // blog, editorial.js. Cada curso se paga por separado: no hay membresías ni «acceso anual».
 import { findPath, findCourse, salesPage, testimonials } from './data.js';
-import { feedbackForm } from './feedback.js';
+import { feedbackForm, drawFeedback } from './feedback.js';
 import { $, tr, t, esc, lessonVideo, videoDuration, onLanguage } from './ui.js';
+import { showPhoto } from './photos.js';
 
 const path = findPath(salesPage.path);
 const courses = path.courses.map(findCourse).filter(Boolean);
@@ -57,6 +58,7 @@ function renderExperiences() {
 // Son de Wikimedia Commons con licencia CC0 (uso libre). Los archivos están en site/media/ y se pueden
 // reemplazar en el panel («Imágenes y videos» → «Portada: paisajes de Costa Rica»).
 // Con «reducir movimiento» se queda la primera foto, sin zoom ni cambios.
+// Solo se descargan la foto que se ve y la que sigue (juntas, las seis pesan casi 3 MB), y en celulares, sus copias livianas (photos.js).
 export const XP_SLIDES = [
     { file: 'paisaje-manuel-antonio.jpg', es: 'Parque Nacional Manuel Antonio', en: 'Manuel Antonio National Park', by: 'Bernard Gagnon' },
     { file: 'paisaje-arenal.jpg', es: 'Volcán Arenal', en: 'Arenal Volcano', by: 'Bernard Gagnon' },
@@ -72,14 +74,30 @@ let slideTimer = 0;
 let paused = false;
 let inView = false;
 
+// Pone la dirección a la foto que se ve y a la siguiente; las demás esperan su turno.
+function loadSlides() {
+    const images = [...$('experiences-slides').querySelectorAll('img')];
+    for (const image of calm() ? [images[slide]] : [images[slide], images[(slide + 1) % images.length]]) {
+        if (image && !image.getAttribute('src')) showPhoto(image, image.dataset.file.replace('.jpg', ''), '(max-width: 900px) 95vw, 712px');
+    }
+}
+
 function showSlide(index) {
     const box = $('experiences-slides');
     const images = [...box.querySelectorAll('img')];
     if (!images.length) return;
     slide = (index + images.length) % images.length;
     images.forEach((image, position) => image.classList.toggle('is-active', position === slide));
+    loadSlides();
     const current = XP_SLIDES.find((item) => item.file === images[slide].dataset.file);
     $('experiences-place').innerHTML = current ? `<strong>${esc(tr(current.es, current.en))}</strong> <span>${esc(tr('Foto', 'Photo'))}: ${esc(current.by)}</span>` : '';
+}
+
+// Pasa a la siguiente cuando ya se descargó: con una conexión lenta se queda la actual, no un hueco.
+function nextSlide() {
+    const images = [...$('experiences-slides').querySelectorAll('img')];
+    const next = images[(slide + 1) % images.length];
+    if (next?.complete && next.naturalWidth) showSlide(slide + 1);
 }
 
 function scheduleSlides() {
@@ -87,7 +105,8 @@ function scheduleSlides() {
     const many = $('experiences-slides').querySelectorAll('img').length > 1;
     $('experiences-pause').hidden = !many || calm();
     if (!many || calm() || paused || !inView || document.hidden) return;
-    slideTimer = setInterval(() => showSlide(slide + 1), SLIDE_MS);
+    loadSlides();
+    slideTimer = setInterval(nextSlide, SLIDE_MS);
 }
 
 function drawPause() {
@@ -103,7 +122,7 @@ function renderSlides() {
     const box = $('experiences-slides');
     if (!box) return;
     if (!box.childElementCount) {
-        box.innerHTML = XP_SLIDES.map((item, index) => `<img src="./media/${item.file}" alt="" width="1600" height="1067" loading="lazy" decoding="async" data-file="${item.file}"${index === 0 ? ' class="is-active"' : ''}>`).join('');
+        box.innerHTML = XP_SLIDES.map((item, index) => `<img alt="" width="1600" height="1067" loading="lazy" decoding="async" data-file="${item.file}"${index === 0 ? ' class="is-active"' : ''}>`).join('');
         // Si una foto no carga, se quita; sin fotos queda el color del bloque.
         for (const image of box.querySelectorAll('img')) {
             image.addEventListener('error', () => {
@@ -194,7 +213,7 @@ onLanguage(() => {
     renderExperiences();
     renderSlides();
     renderTestimonial();
-    $('home-feedback').innerHTML = feedbackForm('home');
+    drawFeedback($('home-feedback'), feedbackForm('home'));
     translateAlt();
 });
 durations.then((values) => { totalSeconds = seconds(values); renderFacts(); });

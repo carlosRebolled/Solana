@@ -3,9 +3,10 @@
 Un Worker de Cloudflare que entrega el sitio de `site/` y agrega lo que un sitio estático no puede hacer:
 
 - **Cuentas reales**: registro, acceso, sesiones y cambio de contraseña.
-- **Pagos con PayPal**: el servidor calcula el total y valida el cupón. Solo da acceso cuando PayPal confirma el cobro.
+- **Pagos con PayPal**: el servidor calcula el total y valida el cupón. Solo da acceso cuando PayPal confirma el cobro. Hoy están apagados (ver «PayPal: qué falta para encenderlo»).
 - **Videos protegidos**: `/media/<curso>-<n>.mp4` se entrega solo a quien tiene acceso a esa clase.
 - **Progreso del campus**: queda guardado en la cuenta y se ve en cualquier dispositivo.
+- **Páginas para buscadores**: la ficha de cada curso, los artículos y el mapa del sitio salen de la base de datos.
 - **Mensajes de «Escríbenos»**: llegan al panel.
 - **Panel de administración en `/admin`**: cursos, clases, videos, imágenes, escuelas, rutas, personas, pedidos, reembolsos, cupones, mensajes, ajustes del sitio, registro de cambios, exportación a CSV y descarga de ingresos en Excel (Pedidos → «Descargar ingresos (Excel)»: resumen por mes, por curso y detalle de pagos; el archivo se arma en el navegador con `/api/admin/income`, solo para administradores).
 
@@ -17,11 +18,12 @@ Sin el servidor, por ejemplo en GitHub Pages, `site/` sigue funcionando igual qu
 
 | Pieza | Dónde |
 | --- | --- |
-| Base de datos (Cloudflare D1, SQLite) | `migrations/` (`0001_init.sql`, `0002_mail_log.sql`, `0003_posts.sql` para el blog) |
+| Base de datos (Cloudflare D1, SQLite) | `migrations/`, que se aplican en orden |
 | Archivos subidos: videos e imágenes (Cloudflare R2) | bucket `solara-files` |
 | API | `src/` (ver «Arquitectura») |
 | Panel | `site/admin.html`, `site/css/admin.css` y `site/admin/` (ver «Panel en MVC») |
-| Conexión del sitio con la API | `site/js/backend.js`, llamado desde `site/js/data.js` |
+| Conexión del sitio con la API | `site/js/backend.js`, llamado desde `site/js/data.js`. `site/js/campus-sync.js` guarda el campus |
+| Cabeceras de los archivos que no pasan por el Worker | `site/_headers` |
 
 ## Entornos
 
@@ -57,9 +59,12 @@ El código del servidor separa los datos, las reglas del negocio, las peticiones
 | Permisos | `src/policies/` | Roles del personal, acceso a cada clase, pedidos propios y límites sobre la propia cuenta. | — |
 | Servicios | `src/services/` | Reglas que cruzan varias tablas: precios y cupones, pagos, reembolsos, publicar, renumerar clases, el último administrador. | No leen la petición HTTP. |
 | Modelos | `src/models/` | Acceso a cada tabla y conversión de datos (centavos a dólares, listas JSON). | No tienen reglas ni HTTP. |
+| Configuración | `src/config/` | Qué cambia en cada entorno (`environment.js`) y qué imágenes, videos y logos trae el sitio (`siteMedia.js`). | No tiene reglas ni SQL. |
 | Infraestructura | `src/lib/` | Respuestas y errores, sesiones, contraseñas, PayPal, correo, entrega por partes y registro de cambios. | — |
 | Vista | `site/` (el panel en `site/admin/`) | Muestra lo que entrega la API. | Ocultar un botón nunca reemplaza el permiso del servidor. |
 | Correos | `src/views/mail/` | Asunto, texto y HTML de cada correo, en el idioma de la cuenta. Todo texto se escapa. | No envían: eso lo hace `src/lib/mail.js`. |
+| Buscadores | `src/views/pageHead.js` | Título, descripción y datos estructurados de cursos y artículos. | No leen la base: los datos se los da `src/services/SeoService.js`. |
+| Mensajes en inglés | `src/views/messages.js` | La traducción de cada error que puede ver el sitio público. | El panel no se traduce: es en español. |
 
 Las operaciones que cambian varias filas a la vez usan `DB.batch`, que en D1 es atómico. Así se hacen el pago (pedido, matrículas y uso del cupón), el reembolso, la renumeración de clases y el cambio de tema de una escuela.
 
@@ -78,7 +83,7 @@ El panel también separa modelo, vista y controlador. Corre en el navegador y ha
 
 | Capa | Carpeta | Qué hace | Qué no hace |
 | --- | --- | --- | --- |
-| Modelo | `models/` (`api.js`, `catalog.js`, `people.js`, `sales.js`, `site.js`) | Todas las llamadas a la API, una función por operación. | No arma HTML. |
+| Modelo | `models/` (`api.js`, `blog.js`, `catalog.js`, `leads.js`, `people.js`, `sales.js`, `site.js`) | Todas las llamadas a la API, una función por operación. | No arma HTML. |
 | Vista | `views/` (una por sección) | Funciones que reciben datos y devuelven HTML. Todo texto se escapa. | No llaman a la API ni manejan eventos. |
 | Controlador | `controllers/` (uno por sección) | Pide datos al modelo, muestra la vista y responde a los botones y formularios. | No escribe HTML largo ni URLs de la API. |
 | Compartido | `core/` | Formato de dinero y fechas, campos de formulario, ventanas, avisos y estado de la sesión. | — |
@@ -111,6 +116,43 @@ Las vistas no dependen del navegador, así que se prueban con `npm.cmd run test:
 
 Early Bird tiene una sola fecha, la de lanzamiento. El precio anticipado vale hasta ese día, incluido; al día siguiente vuelve el regular. Las fechas son días de Costa Rica. En la base se guarda como `coming_soon` con `early_price_cents` y `launch_date` (migración 0004). La regla está en `src/lib/courseSale.js` y su copia para el navegador en `site/js/course-sale.js`. Las promociones se hacen con cupones.
 
+### Páginas para buscadores
+
+El Worker escribe en cada página lo que hay en ese momento en la base (`src/controllers/PageController.js` y `src/services/SeoService.js`):
+
+- **Cursos.** `/cursos/…` y `/courses/…` son las páginas que genera `npm.cmd run seo:build`. Al entregarlas se actualizan el título, la descripción, el precio y los datos estructurados con lo guardado en el panel. Las clases y los demás textos los actualiza el navegador al abrir la página.
+- **Cursos creados en el panel.** No tienen página generada: se ven en `/curso?curso=<id>`, con su propio título, descripción y precio. `/cursos/<id>` y la dirección en inglés, que sale del título en inglés, llevan ahí.
+- **Artículos.** `/articulo?post=<id>` lleva su título, descripción e imagen. En el panel → Blog se pueden escribir un título y una descripción solo para buscadores; si están vacíos, se usan los del artículo.
+- **Lo que no existe o no está publicado** responde 404 y pide a los buscadores que no lo guarden.
+- **Mapa del sitio.** `/sitemap.xml` parte del archivo generado, quita los cursos que ya no se muestran y agrega los artículos publicados y los cursos creados en el panel.
+
+Si la base falla, la página se entrega como está en el archivo. En GitHub Pages no hay Worker: se ven los archivos generados.
+
+### Mensajes de error en los dos idiomas
+
+El código escribe los errores en español. El sitio envía el idioma de la página en la cabecera `X-Solara-Language`; si es `en`, la respuesta lleva la traducción de `src/views/messages.js`. Si agregas un error que pueda ver el sitio público, agrega ahí su traducción: `tests/unit/messages.test.mjs` falla si falta.
+
+### Campus en varios dispositivos
+
+El campus lee y escribe en el navegador, y `site/js/campus-sync.js` envía cada cambio a la cuenta (`PUT /api/me/state/:key`).
+
+- **Sin conexión o con la sesión vencida,** el cambio queda anotado en el navegador y se envía cuando se puede. No se pierde al cerrar la pestaña.
+- **Dos dispositivos a la vez.** Cada envío dice de qué valor partió, y `src/lib/stateMerge.js` lo une con lo guardado:
+  - lo que se agregó se suma y lo que se quitó se respeta;
+  - si los dos cambiaron lo mismo, vale el último en guardar;
+  - de las notas quedan las líneas de los dos, y el tiempo de estudio se suma.
+- **Si la respuesta se pierde.** El navegador recuerda qué alcanzó a enviar y repite ese mismo envío, así que nada se suma dos veces. Hay un caso raro sin cubrir: si justo entonces otro dispositivo guarda tiempo de estudio, ese tramo puede contarse doble.
+- **Clases que cambian de número.** El avance se guarda por número de clase. Al mover o borrar clases en el panel, el servidor renumera lo guardado y sube `courses.lessons_version`. Una página abierta desde antes no puede marcar una clase por otra: recibe 409 `lessons_changed` y pide volver a cargar.
+- **Aviso en la página.** El evento `solara:sync` dice cómo va: `saving`, `saved`, `offline`, `expired` (hay que volver a entrar), `rejected` (el servidor no aceptó el cambio, por ejemplo una nota demasiado larga) o `outdated` (las clases cambiaron de orden: hay que volver a cargar la página).
+
+### Confirmaciones y dos personas editando
+
+- **Cambios que afectan a otras personas.** El servidor responde 409 con el código `needs_confirmation` y un mensaje con cuántas son. El panel pregunta y, si aceptan, repite la llamada con la cabecera `X-Solara-Confirm: 1`. Pasa al:
+  - dejar un curso en un estado en el que sus estudiantes no verían las clases;
+  - borrar un curso con interesados;
+  - borrar una clase que alguien ya completó.
+- **Dos personas en el mismo curso, clase o artículo.** El formulario devuelve el `updated_at` que recibió al abrirse. Si otra persona guardó antes, la respuesta es 409 con el código `stale` y no se cambia nada, para no pisar lo de la primera.
+
 ### Datos de la cuenta
 
 Siguen las políticas 1.0 (Condiciones §3 y Privacidad §3). La migración 0009 agrega las columnas a `users`.
@@ -139,7 +181,7 @@ Entrar sin contraseña con OpenID Connect (`src/lib/oauth.js`, `src/services/Qui
   - Si a una persona estudiante le falta nombre, país, la confirmación de mayoría de edad o aceptar las condiciones vigentes (`missingDetails` en `AccountService`), `/api/me` lo dice en `user.missing`.
   - En ese caso el sitio la lleva a `login.html#completar` antes del campus, la clase o el pago, y guarda con `PUT /api/me/details`.
   - El equipo no pasa por este paso.
-- **Activar un servicio.** Un servicio aparece activo en el sitio (`quickSignIn` en `/api/site-data`) solo cuando tiene todas sus claves; si no, sale como «Próximamente». La dirección de regreso que se registra en cada servicio es `https://solarafieldschool.com/api/auth/oauth/<servicio>/callback`.
+- **Activar un servicio.** Un servicio aparece activo en el sitio (`quickSignIn` en `/api/site-data`) solo cuando tiene todas sus claves; si no, sale como «Próximamente». La dirección de regreso que se registra en cada servicio es `https://solarafieldschool.com/api/auth/oauth/<servicio>/callback`. Para probar en tu computadora, abre el sitio con `localhost` y no con `127.0.0.1`: la dirección de regreso tiene que ser igual a la registrada.
   - **Google** (Google Cloud Console → «Google Auth Platform», antes «Pantalla de consentimiento de OAuth»):
     1. Público **Externo** (con «Interno» solo podrían entrar cuentas de @solarafieldschool.com). Nombre «Solara Field School», correo de asistencia info@.
     2. «Desarrollo de la marca»: página principal, `/privacidad.html` y `/condiciones.html` del dominio, y `solarafieldschool.com` como dominio autorizado.
@@ -150,17 +192,45 @@ Entrar sin contraseña con OpenID Connect (`src/lib/oauth.js`, `src/services/Qui
        - En tu computadora: `npm.cmd run server:oauth-keys -- google C:\ruta\client_secret_….json`
        - En Cloudflare: lo mismo con `--remote` (guarda `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` como secretos).
     5. Mientras «Público» diga «Prueba», solo entran los usuarios de prueba que agregues ahí. Para abrirlo a todos: «Publicar app». Con solo nombre, correo y foto de perfil no hace falta la revisión de Google, mientras no subas un logo (el logo sí la pide).
-  - **Microsoft** (Microsoft Entra → Registros de aplicaciones; cuentas de cualquier organización y cuentas personales; plataforma «Web»):
-    - `MICROSOFT_CLIENT_ID`
-    - `MICROSOFT_CLIENT_SECRET`
-    - Se cargan con `npm.cmd run server:oauth-keys -- microsoft` (pregunta el ID y la clave; `--remote` para Cloudflare).
-  - **Apple** (necesita la cuenta pagada de Apple Developer; un «Services ID» con «Sign in with Apple», el dominio verificado y una llave .p8):
-    - `APPLE_CLIENT_ID` (el Services ID)
-    - `APPLE_TEAM_ID`
-    - `APPLE_KEY_ID`
-    - `APPLE_PRIVATE_KEY` (el contenido del .p8)
-    - Apple no acepta `localhost`; se prueba en el dominio.
-  - En tu computadora, Google y Microsoft se prueban poniendo las claves en `server/.dev.vars` y registrando `http://localhost:8787/api/auth/oauth/<servicio>/callback`.
+  - **Microsoft y Apple**: ver la sección siguiente.
+
+### Microsoft y Apple: qué falta
+
+Hoy los dos botones dicen «Próximamente» porque no tienen claves. El código ya está listo: cada botón se activa solo cuando están todas las claves de su servicio. No probado aquí con cuentas reales.
+
+**Microsoft**
+
+1. En [entra.microsoft.com](https://entra.microsoft.com) → «Registros de aplicaciones», crea una app para cuentas de cualquier organización y cuentas personales.
+2. Agrega la plataforma **Web** con estas direcciones de regreso:
+   - `http://localhost:8787/api/auth/oauth/microsoft/callback`
+   - `https://solarafieldschool.com/api/auth/oauth/microsoft/callback`
+3. En «Certificados y secretos», crea un secreto de cliente y copia su **valor** (no su id). Anota cuándo vence: ese día hay que crear otro.
+4. Carga el «Id. de aplicación (cliente)» y el valor del secreto. El comando los pregunta y no muestra el secreto:
+
+   ```powershell
+   npm.cmd run server:oauth-keys -- microsoft
+   npm.cmd run server:oauth-keys -- microsoft --remote
+   ```
+
+   El primero los guarda en tu computadora (`server/.dev.vars`) y el segundo en Cloudflare, como `MICROSOFT_CLIENT_ID` y `MICROSOFT_CLIENT_SECRET`.
+
+**Apple**
+
+Necesita la cuenta pagada de Apple Developer. No acepta `localhost`: solo se puede probar en el dominio publicado.
+
+1. En [developer.apple.com](https://developer.apple.com/account) → «Certificates, Identifiers & Profiles», crea un **App ID** con «Sign in with Apple» y después un **Services ID** unido a él.
+2. En el Services ID, configura «Sign in with Apple» con el dominio `solarafieldschool.com` y esta dirección de regreso: `https://solarafieldschool.com/api/auth/oauth/apple/callback`.
+3. En «Keys», crea una llave con «Sign in with Apple» y descarga el archivo `.p8`. Apple solo lo deja descargar una vez.
+4. Guarda las cuatro claves en Cloudflare. `server:oauth-keys` no carga las de Apple, así que se guardan una por una:
+
+   ```powershell
+   npx.cmd wrangler secret put APPLE_CLIENT_ID --config server/wrangler.jsonc
+   npx.cmd wrangler secret put APPLE_TEAM_ID --config server/wrangler.jsonc
+   npx.cmd wrangler secret put APPLE_KEY_ID --config server/wrangler.jsonc
+   Get-Content C:\ruta\AuthKey.p8 -Raw | npx.cmd wrangler secret put APPLE_PRIVATE_KEY --config server/wrangler.jsonc
+   ```
+
+   `APPLE_CLIENT_ID` es el Services ID, `APPLE_TEAM_ID` el id del equipo, `APPLE_KEY_ID` el de la llave y `APPLE_PRIVATE_KEY` el contenido del `.p8`.
 
 ### Certificados con folio y LinkedIn
 
@@ -213,7 +283,8 @@ Los créditos son descuentos en cursos de Solara. No se pueden pasar a otra pers
 
 | Se gana con | Cuándo lo revisa el servidor |
 | --- | --- |
-| Perfil completo, clases y cursos terminados, 7 días seguidos de estudio | Al guardar el estado del campus (`PUT /api/me/state/:key`). Solo cuentan clases que existen, de cursos con acceso. |
+| Perfil completo, clases y cursos terminados | Al guardar el estado del campus (`PUT /api/me/state/:key`). Solo cuentan clases que existen, de cursos con acceso. |
+| 7 días seguidos de estudio | Al guardar el estado del campus. Los días los anota el navegador, así que hay límites para que nadie los invente: cuentan desde que existe la cuenta, se premia lo de las últimas cuatro semanas (aunque se guarde tarde) y entre un premio y el siguiente pasan al menos 7 días. |
 | Opinión de un curso terminado | `POST /api/me/reviews`. Llega a «Mensajes» del panel con el tema «opinion». |
 | Compra pagada | Un porcentaje de lo pagado. |
 | Invitación (`?ref=CÓDIGO`) | Quien invita y quien llegó invitado reciben su premio con la primera compra pagada del invitado. Una compra gratis no cuenta. |
@@ -224,27 +295,31 @@ Las cantidades se cambian en el panel → Ajustes → Créditos y referidos (aju
 
 ## En tu computadora
 
-Necesitas Node.js 22 o superior y Wrangler (`npm.cmd install -g wrangler`).
+Necesitas Node.js **22.19 o superior** y haber corrido `npm.cmd ci` en la carpeta principal (ver `README.md` → «Instalar y ejecutar desde cero»). `npm.cmd ci` ya instala Wrangler: los comandos usan siempre esa versión, aunque tengas otra en la computadora.
 
 ```powershell
 npm.cmd run server:migrate
 npm.cmd run server:seed
 ```
 
-`server:migrate` crea las tablas. `server:seed` carga los cursos, escuelas y rutas actuales de `site/js/data.js`.
+`server:migrate` crea las tablas; córrelo otra vez cuando el código traiga una migración nueva. `server:seed` carga los cursos, escuelas, rutas y artículos de ejemplo de `site/js/data.js` y `site/js/posts.js`.
 
-Crea el archivo `server/.dev.vars` (no se sube a git) con lo siguiente:
+**Volver a sembrar** no cambia lo que ya existe, pero crea otra vez lo de ejemplo que se haya borrado en el panel. Se le pueden agregar opciones después de `--`:
 
+- `npm.cmd run server:seed -- --demo` agrega los cupones de ejemplo `BIENVENIDA10` y `CAMPO5`.
+- `npm.cmd run server:seed -- --reset` vuelve a los textos, precios y estados del proyecto, y pierde lo cambiado en el panel en esas mismas filas. De cada clase conserva el video, la duración y el orden. En producción (`--remote --reset`) pide escribir «reemplazar».
+
+Crea tu archivo de variables a partir de la plantilla. No se sube a git:
+
+```powershell
+Copy-Item server/.dev.vars.example server/.dev.vars
 ```
-APP_ENV=development
-DEMO_PAYMENTS=true
-SETUP_TOKEN=un-codigo-largo-de-al-menos-24-caracteres
-MAIL_FROM=info@solarafieldschool.com
-```
+
+La plantilla explica cada variable. Las dos que trae activas bastan para empezar: `APP_ENV=development` y `DEMO_PAYMENTS=true`.
 
 `APP_ENV=development` marca tu computadora como entorno local (ver «Entornos»). Sin esa línea, el servidor se comporta como producción.
 
-`MAIL_FROM` es opcional. El enlace de «¿Olvidaste tu contraseña?» siempre aparece en la terminal; además:
+El enlace de «¿Olvidaste tu contraseña?» siempre aparece en la terminal; además:
 
 - Con la clave de Google cargada (`npm.cmd run server:google-key -- archivo.json`, ver «Correo saliente»), el correo **sale de verdad** desde info@ con Gmail. Prueba solo con correos reales que controles.
 - Con `MAIL_PROVIDER=cloudflare` en `.dev.vars`, `wrangler dev` solo simula el correo: no sale a internet y la terminal dice en qué archivo quedó (`server/.wrangler/tmp/email/…/email-html/…html`).
@@ -256,7 +331,7 @@ npm.cmd run server:admin -- --email tu@correo.com --name "Tu nombre"
 npm.cmd run server:dev
 ```
 
-`server:admin` te pide la contraseña en la terminal. Con el servidor iniciado, abre http://127.0.0.1:8787 para ver el sitio y http://127.0.0.1:8787/admin para el panel.
+`server:admin` te pide la contraseña en la terminal. Con el servidor iniciado, abre http://localhost:8787 para ver el sitio y http://localhost:8787/admin para el panel. Usa `localhost` y no `127.0.0.1`: son sesiones distintas, y Google solo acepta la primera.
 
 **Pedidos simulados (solo local).** Para probar Pedidos, Personas, el Resumen y el Excel de ingresos con datos:
 
@@ -264,7 +339,7 @@ npm.cmd run server:dev
 npm.cmd run server:simulate
 ```
 
-Crea 25 personas (`…@simulacion.test`, sin contraseña: no pueden entrar) y 60 pedidos `SIM-0001`… de los últimos 6 meses, con pagos, reembolsos, cupones, pendientes, fallidos y cancelados, y el acceso a los cursos de los pagados. Volver a correrlo reemplaza la simulación anterior. Para borrarla: `npm.cmd run server:simulate -- --clean`. El script se niega a usar `--remote`: nunca toca Cloudflare.
+Crea 25 personas (`…@simulacion.test`, sin contraseña: no pueden entrar) y hasta 60 pedidos `SIM-0001`… (nadie compra dos veces el mismo curso, así que con pocos cursos a la venta salen menos) de los últimos 6 meses, con pagos, reembolsos, cupones, pendientes, fallidos y cancelados, y el acceso a los cursos de los pagados. Volver a correrlo reemplaza la simulación anterior. Para borrarla: `npm.cmd run server:simulate -- --clean`. El script se niega a usar `--remote`: nunca toca Cloudflare.
 
 `DEMO_PAYMENTS=true` muestra «Simular pago aprobado» en lugar de cobrar. Úsalo **solo** en tu computadora.
 
@@ -279,62 +354,80 @@ El comando corre dos tipos de prueba, y ninguno toca la base de `server:dev`:
 - **Pruebas unitarias** (`tests/unit/`): validaciones, permisos y reglas del negocio sobre una base SQLite en memoria con las mismas migraciones.
 - **Prueba de punta a punta** (`tests/run-e2e.mjs`):
   1. Crea una base nueva en `server/.wrangler/test-state`.
-  2. Levanta `wrangler dev` en el puerto 8790.
-  3. Recorre la API completa.
-  4. Borra esa base al terminar.
+  2. Levanta `wrangler dev` en el puerto 8790, con sus propias variables: no lee `server/.dev.vars` ni envía correos.
+  3. Recorre la API (`tests/api-smoke.mjs`) y las páginas para buscadores (`tests/pages-smoke.mjs`). Si una de las dos falla, el resultado es de fallo.
+  4. Apaga el servidor y borra esa base.
 
-Para correr cada tipo por separado, usa `server:test:unit` o `server:test:e2e`.
+Para correr cada tipo por separado, usa `server:test:unit` o `server:test:e2e`. Si el puerto 8790 está ocupado, elige otro:
 
-`npm.cmd run server:smoke` corre la misma prueba de punta a punta contra el servidor que ya está iniciado. Esa sí crea cuentas `@example.test` en tu base local.
+```powershell
+$env:E2E_PORT = '8792'; npm.cmd run server:test:e2e
+```
+
+Las pruebas del sitio (`npm.cmd run test:site`) usan el puerto 8875, que se cambia con `SITE_TEST_PORT`.
+
+`npm.cmd run server:smoke` corre `api-smoke.mjs` contra el servidor que ya está iniciado en el puerto 8787. Esa sí crea cuentas `@example.test`, pedidos y archivos en tu base local. Antes de cambiar nada revisa que el servidor esté preparado y, si no, dice qué le falta.
+
+### Solución de problemas
+
+| Qué pasa | Qué hacer |
+| --- | --- |
+| «Faltan las dependencias del proyecto» | Corre `npm.cmd ci` en la carpeta principal. |
+| El sitio abre, pero crear una cuenta o entrar da error | Faltan las tablas o el catálogo: `npm.cmd run server:migrate` y `npm.cmd run server:seed`. |
+| Se ve el sitio, pero no «Entorno local» arriba | Falta `APP_ENV=development` en `server/.dev.vars`. |
+| Cambiaste `server/.dev.vars` y no se nota | Apaga `server:dev` con `Ctrl + C` y vuelve a iniciarlo. |
+| Google dice que la dirección de regreso no coincide | Abre el sitio con `localhost`, no con `127.0.0.1`. |
+| «Address already in use» o el puerto 8787 ocupado al correr `server:dev` | Ya hay otro `server:dev` abierto: usa ese, o ciérralo con `Ctrl + C` y vuelve a iniciar. |
+| `server:dev` se cierra solo o deja de responder (`workerd`) | Ciérralo con `Ctrl + C` y vuelve a iniciarlo. Si el puerto sigue ocupado, termina `workerd.exe` en el Administrador de tareas. La base de datos local no se pierde. |
+| «El puerto … ya está en uso» en las pruebas | Usa otro con `E2E_PORT`. |
+| Las pruebas del sitio dicen que falta el navegador | `npx.cmd playwright install chromium`. |
+| Wrangler recomienda instalar `cf` | Es un aviso de Cloudflare sobre otra herramienta. Este proyecto no la necesita. |
 
 ## Publicar en producción
 
-Todo se hace con tu cuenta de Cloudflare. Ejecuta los comandos desde la raíz del proyecto.
+Los comandos de esta sección cambian la cuenta real de Cloudflare: **no probados aquí**. Ejecútalos desde la carpeta principal del proyecto, con la cuenta que tiene el dominio (`npx.cmd wrangler login`), y no quites `--config server/wrangler.jsonc`: sin eso actúan sobre la página de mantenimiento.
+
+**Plan de Cloudflare.** El plan gratuito de Workers da [10 ms de procesador por petición](https://developers.cloudflare.com/workers/platform/limits/) y [50 consultas a la base](https://developers.cloudflare.com/d1/platform/limits/). Revisar una contraseña a propósito cuesta procesador, así que podría pasarse de ese límite. Con Workers Paid son 30 segundos y 1000 consultas. No se midió en Cloudflare: decide el plan antes de abrir.
 
 1. **Base de datos.** Crea la base:
 
    ```powershell
-   wrangler d1 create solara
+   npx.cmd wrangler d1 create solara --config server/wrangler.jsonc
    ```
 
-   Copia el `database_id` que muestra en `server/wrangler.jsonc`. Después crea las tablas y carga el catálogo:
+   Copia el `database_id` que muestra en `server/wrangler.jsonc`, en lugar del que tiene solo ceros. Después crea las tablas y carga el catálogo:
 
    ```powershell
-   wrangler d1 migrations apply solara --config server/wrangler.jsonc --remote
+   npx.cmd wrangler d1 migrations apply solara --config server/wrangler.jsonc --remote
    node server/scripts/seed.mjs --remote
    ```
 
-2. **Archivos.** Crea el bucket y copia los videos actuales:
+   Si la base ya tiene datos, haz un respaldo antes de cada migración (ver «Respaldo y reversión»).
+
+2. **Archivos.** Crea el bucket y copia los videos **de muestra**:
 
    ```powershell
-   wrangler r2 bucket create solara-files
+   npx.cmd wrangler r2 bucket create solara-files --config server/wrangler.jsonc
    node server/scripts/upload-videos.mjs --remote
    ```
 
-   Después de copiarlos, los videos se entregan desde R2. Los de `site/media/` quedan solo como respaldo y nunca se entregan sin revisar el acceso.
+   `upload-videos.mjs` copia solo los clips de `site/media/`, que son públicos en GitHub Pages. Los videos de pago se suben desde el panel → Cursos y clases, nunca por esa carpeta.
 
-3. **Secretos.** Nunca van en archivos. Ejecuta cada comando y pega el valor cuando te lo pida:
+3. **Código de instalación** (opcional). Solo hace falta para crear el primer administrador con `POST /api/setup`. Wrangler pide el valor:
 
    ```powershell
-   wrangler secret put SETUP_TOKEN --config server/wrangler.jsonc
-   wrangler secret put PAYPAL_CLIENT_ID --config server/wrangler.jsonc
-   wrangler secret put PAYPAL_SECRET --config server/wrangler.jsonc
-   wrangler secret put PAYPAL_WEBHOOK_ID --config server/wrangler.jsonc
+   npx.cmd wrangler secret put SETUP_TOKEN --config server/wrangler.jsonc
    ```
 
-   `SETUP_TOKEN` es opcional. Las tres claves de PayPal salen de tu cuenta de PayPal Business:
-
-   - Entra en developer.paypal.com → *Apps & Credentials* y crea una app. De ahí salen el Client ID y el Secret.
-   - Usa primero las de *Sandbox* y deja `PAYPAL_ENV` en `"sandbox"`.
-   - Cuando todo funcione, cambia a las de *Live* y pon `PAYPAL_ENV` en `"live"` en `server/wrangler.jsonc`.
-
-4. **Aviso de PayPal (webhook).** En la app de PayPal, agrega un webhook a `https://solarafieldschool.com/api/paypal/webhook` con los eventos `PAYMENT.CAPTURE.COMPLETED` y `PAYMENT.CAPTURE.REFUNDED`. Guarda su id como `PAYPAL_WEBHOOK_ID`. Sirve de respaldo si alguien cierra la ventana justo después de pagar.
+4. **PayPal.** Déjalo apagado hasta tener la cuenta oficial. El sitio funciona sin él: los cursos se ven, pero no se pueden pagar. Cuando exista, sigue «PayPal: qué falta para encenderlo».
 
 5. **Publicar el Worker:**
 
    ```powershell
-   wrangler deploy --config server/wrangler.jsonc
+   npm.cmd run server:deploy
    ```
+
+   Publica una copia de `site/` en la que cada script y estilo lleva su versión en la dirección: así el navegador los guarda y no vuelve a preguntar por ellos en cada página. Con `npm.cmd run server:deploy -- --dry-run` se arma todo sin publicar (esto sí se probó). Hasta hacer el paso «Dominio», el Worker no tiene ninguna dirección pública.
 
 6. **Primer administrador.** Elige una de estas dos formas:
 
@@ -344,12 +437,13 @@ Todo se hace con tu cuenta de Cloudflare. Ejecuta los comandos desde la raíz de
      node server/scripts/create-admin.mjs --email tu@correo.com --name "Tu nombre" --remote
      ```
 
-   - Con el `SETUP_TOKEN`: una sola vez, envía `POST /api/setup` con `{token, email, name, password}`. Deja de funcionar en cuanto existe un administrador.
+   - Con el `SETUP_TOKEN`: una sola vez y ya con el dominio puesto, envía `POST /api/setup` con `{token, email, name, password}`. Deja de funcionar en cuanto existe un administrador.
 
 7. **Dominio.** Hoy solarafieldschool.com apunta al Worker de mantenimiento. Cuando quieras abrir el sitio:
    1. Quita la ruta `custom_domain` de `../wrangler.jsonc` (o borra ese Worker).
    2. Agrega `"routes": [{ "pattern": "solarafieldschool.com", "custom_domain": true }]` a `server/wrangler.jsonc`.
-   3. Vuelve a publicar.
+   3. Vuelve a publicar los dos: `npx.cmd wrangler deploy` (mantenimiento) y `npm.cmd run server:deploy` (la aplicación).
+   4. En el panel de Cloudflare, en el dominio, activa **SSL/TLS → Edge Certificates → Always Use HTTPS**. El servidor ya manda a `https` las páginas, la API y los medios; esto cubre también los estilos y los scripts, que no pasan por él.
 
    El dominio está en la cuenta de Cloudflare de Jeancarlo: el despliegue debe hacerse con esa cuenta o con acceso a ella.
 
@@ -364,8 +458,135 @@ Todo se hace con tu cuenta de Cloudflare. Ejecuta los comandos desde la raíz de
 9. **Antes de abrir al público, revisa:**
    - `APP_ENV` está en `"production"` (lo está por defecto). Así los pagos simulados no existen aunque `DEMO_PAYMENTS` quede activo.
    - En el panel, Ajustes del sitio: el correo de contacto, las cifras de la portada (desmarca «son de ejemplo» solo si son reales), la garantía y el número de clases de vista previa. Por defecto es 0: sin pagar no se ve ninguna clase. Si quieres una clase gratis de muestra, márcala como «Vista previa gratis» en el curso.
-   - Los videos de pago van solo en R2 (`scripts/upload-videos.mjs`), nunca en `site/media/`: lo que esté en `site/` es público en GitHub Pages.
+   - Los videos de pago se subieron desde el panel y ninguno está en `site/media/`: lo que esté en `site/` es público en GitHub Pages.
    - Se publicaron las condiciones de compra y la política de privacidad que menciona la página de pago.
+
+## PayPal: qué falta para encenderlo
+
+**Hoy está apagado a propósito: Solara todavía no tiene cuenta oficial de PayPal.** El código está completo. Sin claves, el sitio no cobra, y el panel → Ajustes del sitio lo muestra sin configurar.
+
+1. **Crea la cuenta** de PayPal Business de la escuela en [paypal.com](https://www.paypal.com/business).
+2. **Crea la app** en [developer.paypal.com](https://developer.paypal.com) → «Apps & Credentials». Ahí están el **Client ID** y el **Secret**, unos de prueba («Sandbox») y otros reales («Live»).
+3. **Prueba en tu computadora** con las claves de **Sandbox**, que no mueven dinero real:
+
+   ```powershell
+   npm.cmd run server:paypal-keys
+   ```
+
+   Quedan en `server/.dev.vars`. Reinicia `server:dev` y paga un curso con una cuenta de prueba de PayPal. Si pones claves reales, el comando no las acepta.
+4. **Carga las claves reales** («Live») en Cloudflare:
+
+   ```powershell
+   npm.cmd run server:paypal-keys -- --remote
+   ```
+
+   El comando:
+   - pide el Client ID y el Secret, sin mostrar el Secret;
+   - comprueba con PayPal que sirven y que son reales: las de prueba no las acepta, porque cualquiera se llevaría los cursos sin pagar;
+   - crea en PayPal el aviso automático (webhook) a `https://solarafieldschool.com/api/paypal/webhook`, o completa el que haya, con sus 8 eventos;
+   - guarda `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET` y `PAYPAL_WEBHOOK_ID` como secretos;
+   - pone `PAYPAL_ENV` en `"live"` en `server/wrangler.jsonc`.
+5. **Publica.** Los pagos se encienden en ese momento:
+
+   ```powershell
+   npm.cmd run server:deploy
+   ```
+
+6. **Comprueba** con una compra real y reembólsala desde el panel. Guarda también el cambio de `server/wrangler.jsonc` en git: si se pierde, la siguiente publicación apaga los pagos.
+
+Los pasos 3 a 6 no se probaron aquí con PayPal real; las reglas del comando sí tienen pruebas (`tests/unit/paypalKeys.test.mjs`).
+
+**Qué falta, según el servidor.** `GET /api/admin/settings` lo dice en `paypal.missing`:
+
+| Código | Qué significa |
+| --- | --- |
+| `client` | Falta el Client ID. |
+| `secret` | Falta el Secret. |
+| `live` | Hay claves, pero `PAYPAL_ENV` sigue en `sandbox`: en producción no se cobra con claves de prueba. |
+| `webhook` | Falta el aviso automático. Se puede cobrar, pero no llegarían los cobros en revisión, los reembolsos ni las disputas hechos en PayPal. |
+
+**Si PayPal no contesta al cobrar,** no se sabe si el cobro se hizo. Mientras tanto:
+
+- el pedido queda pendiente con una nota para el equipo, y no se cancela solo;
+- la persona no puede pagar otra vez los mismos cursos durante 10 minutos; después, si lo intenta, el servidor le pregunta primero a PayPal cómo quedó;
+- la tarea diaria le pregunta a PayPal por los cobros que siguen sin respuesta (hasta 5 cada día) y da el acceso, cierra el pedido o lo deja en revisión.
+
+Si PayPal no deja crear el aviso, el comando guarda lo demás y explica cómo crearlo a mano. Los 8 eventos son `PAYMENT.CAPTURE.COMPLETED`, `.PENDING`, `.DENIED`, `.DECLINED`, `.REFUNDED` y `.REVERSED`, y `CUSTOMER.DISPUTE.CREATED` y `.RESOLVED`.
+
+**Para apagar los pagos otra vez,** pon `PAYPAL_ENV` en `"sandbox"` en `server/wrangler.jsonc` y vuelve a publicar.
+
+## Respaldo y reversión
+
+Los comandos con `--remote`, `time-travel` y `rollback` actúan sobre producción: **no probados aquí**. Sí se probó en una base local exportar, cargar la copia en una base vacía y revertir la migración 0012.
+
+**Antes de cada migración o de un cambio grande,** guarda una copia fuera del proyecto:
+
+```powershell
+npx.cmd wrangler d1 export solara --remote --output C:\respaldos\solara-AAAA-MM-DD.sql --config server/wrangler.jsonc
+```
+
+- **Qué contiene:** todas las tablas, con sus datos y las migraciones aplicadas. Incluye nombres, correos, teléfonos, pedidos y contraseñas protegidas (nunca en texto): guárdala como información privada, nunca en git ni en `site/`.
+- **Qué no contiene:** los videos, imágenes y archivos de R2, ni las claves secretas.
+- **Hazla a una hora tranquila.** Mientras dura, [la base no atiende otras peticiones](https://developers.cloudflare.com/d1/best-practices/import-export-data/).
+- **Para usarla,** cárgala en una base **vacía** con `npx.cmd wrangler d1 execute <base> --remote --file <copia.sql> --config server/wrangler.jsonc`. En la que ya tiene tablas falla.
+
+**R2 no tiene copia.** Si se borra un video o un archivo desde el panel, no se recupera. Guarda los originales en otro lugar.
+
+**Volver la base a un momento anterior (Time Travel).** D1 guarda su historia [7 días en el plan gratuito y 30 en el pagado](https://developers.cloudflare.com/d1/reference/time-travel/), sin configurar nada:
+
+```powershell
+npx.cmd wrangler d1 time-travel info solara --config server/wrangler.jsonc
+npx.cmd wrangler d1 time-travel restore solara --timestamp 2026-12-22T18:00:00Z --config server/wrangler.jsonc
+```
+
+- `info` muestra la marca (bookmark) de este momento: anótala antes de restaurar.
+- `restore` reemplaza la base entera. **Se pierden las cuentas, los pedidos y el avance posteriores a esa hora,** aunque PayPal sí haya cobrado. La hora va en UTC (Costa Rica + 6).
+- Para deshacerlo, restaura con `--bookmark` y la marca que anotaste.
+
+**Volver a una versión anterior del código:**
+
+```powershell
+npx.cmd wrangler deployments list --config server/wrangler.jsonc
+npx.cmd wrangler rollback <version-id> --config server/wrangler.jsonc
+```
+
+Cambia solo el código y el sitio: [la base y los archivos quedan como están](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/).
+
+**Migración 0012** (`0012_indexes_and_details.sql`). Solo agrega índices y columnas con un valor por defecto; no cambia ni borra datos. Lo normal es volver a la versión anterior del código y dejar la base como está, porque lo agregado no le estorba. Quitarla solo hace falta para dejar la base idéntica a antes. **Se pierde lo guardado en esas columnas:** créditos usados en cada pedido, condiciones aceptadas al comprar, lo devuelto en reembolsos parciales, avisos a interesados, los datos para buscadores y las fuentes del blog, y qué cobros esperan respuesta de PayPal (espera a que no quede ninguno). Con el código anterior ya publicado y un respaldo hecho, guarda esto en un archivo y ejecútalo con `npx.cmd wrangler d1 execute solara --remote --file <archivo.sql> --config server/wrangler.jsonc`:
+
+```sql
+DROP INDEX idx_users_created;
+DROP INDEX idx_users_referred_by;
+DROP INDEX idx_orders_user_status;
+DROP INDEX idx_orders_created;
+DROP INDEX idx_orders_capture;
+DROP INDEX idx_orders_coupon;
+DROP INDEX idx_order_items_course;
+DROP INDEX idx_enrollments_order;
+DROP INDEX idx_feedback_user;
+DROP INDEX idx_sessions_expires;
+DROP INDEX idx_lessons_video;
+ALTER TABLE orders DROP COLUMN credits_value_cents;
+ALTER TABLE orders DROP COLUMN keep_access;
+ALTER TABLE orders DROP COLUMN terms_version;
+ALTER TABLE orders DROP COLUMN terms_accepted_at;
+ALTER TABLE orders DROP COLUMN capturing_at;
+ALTER TABLE orders DROP COLUMN refunded_cents;
+ALTER TABLE courses DROP COLUMN lessons_version;
+ALTER TABLE course_leads DROP COLUMN previous_contact;
+ALTER TABLE course_leads DROP COLUMN marketing_opt_in;
+ALTER TABLE course_leads DROP COLUMN notified_at;
+ALTER TABLE posts DROP COLUMN seo_title_es;
+ALTER TABLE posts DROP COLUMN seo_title_en;
+ALTER TABLE posts DROP COLUMN seo_description_es;
+ALTER TABLE posts DROP COLUMN seo_description_en;
+ALTER TABLE posts DROP COLUMN image_alt_es;
+ALTER TABLE posts DROP COLUMN image_alt_en;
+ALTER TABLE posts DROP COLUMN sources;
+DELETE FROM d1_migrations WHERE name = '0012_indexes_and_details.sql';
+```
+
+La última línea hace que `migrations apply` la vuelva a aplicar cuando haga falta.
 
 ## Correo saliente
 
@@ -408,9 +629,17 @@ Ese comando la guarda en `server/.dev.vars` (tu computadora). Con `--remote`, la
 - **Sesiones.**
   - La sesión es una cookie `HttpOnly`, `Secure` y `SameSite=Lax` (`__Host-solara_session`). La base de datos guarda solo el hash del token. Vence a los 30 días.
   - Al cambiar la contraseña, el rol o el estado de una cuenta, se cierran sus sesiones.
-- **Intentos fallidos.** Se permiten 8 cada 15 minutos por correo y por IP, tanto para el acceso como para cupones y mensajes.
+- **Límites de intentos.** Se cuentan cada 15 minutos (`takeAttempt` en `src/lib/auth.js`). «Red» es la conexión de donde llega la petición: un aula completa suele compartirla.
+  - Acceso: 8 fallidos por correo y red, 60 por red, y 50 por correo desde redes donde esa cuenta no tiene una sesión.
+  - Cuentas nuevas: 150 por red, y 8 intentos por red con correos que ya tienen cuenta.
+  - Enlace para recuperar la contraseña: 8 por correo y 60 por red.
+  - Cupones, becas y cambio de contraseña: 8 fallidos.
+  - «Escríbenos» y «Avísame»: 8 envíos por red.
 - **Peticiones desde otros sitios.** Todo cambio exige el mismo origen y la cabecera `X-Solara`, que un formulario de otro sitio no puede enviar.
 - **Política de contenido.** Solo se ejecutan scripts propios y de PayPal. No se permiten scripts en línea.
+- **Cabeceras.** El Worker las pone en la API, los medios y las páginas (`securityHeaders` en `src/lib/http.js`). Los estilos, scripts, íconos y fuentes los entrega Cloudflare sin pasar por el Worker, y sus cabeceras están en `site/_headers`. Si cambias unas, cambia las otras: una prueba revisa que coincidan.
+- **Solo https.** En producción, una dirección con `http://` se abre en `https://`, y los datos enviados por `http://` se rechazan.
+- **Guías de las clases.** En el catálogo público las de pago vienen vacías. A quien tiene el curso le llegan con su cuenta (`GET /api/me` → `guides`).
 - **Precios.**
   - El navegador nunca envía el precio.
   - El servidor arma el pedido con los precios de la base de datos, valida el cupón y comprueba que PayPal cobró exactamente ese total antes de dar acceso.
@@ -423,12 +652,12 @@ Ese comando la guarda en `server/.dev.vars` (tu computadora). Con `--remote`, la
   - Las cuentas con pedidos se desactivan en lugar de borrarse.
   - Los cupones ya usados se desactivan en lugar de borrarse.
 - **Registro.** Cada cambio del panel queda en el registro de cambios (`audit_log`).
-- **Limpieza.** Una tarea diaria borra las sesiones vencidas y los intentos viejos, y cancela los pedidos abandonados.
+- **Limpieza.** Una tarea diaria borra las sesiones vencidas y los intentos viejos, cancela los pedidos abandonados y le pregunta a PayPal por los cobros sin respuesta.
 
 ## Pendiente (fuera de este servidor)
 
 - **Clave de Google para el correo**: el código ya envía el enlace de «¿Olvidaste tu contraseña?» desde info@ con Gmail. Faltan los pasos en Google y cargar la clave (sección «Correo saliente»).
 - **Correo de confirmación de compra**: usar el mismo `sendMail` con una vista nueva en `src/views/mail/`.
-- **Pagos con PayPal**: el código está listo, pero falta crear la cuenta de PayPal y cargar `PAYPAL_CLIENT_ID` y `PAYPAL_CLIENT_SECRET` con `wrangler secret put`.
-- **Mensajes de error en inglés**: los de la API están en español.
-- **Páginas estáticas de cursos nuevos**: los cursos creados desde el panel se ven en `curso.html?curso=<id>`. Para que tengan su propia página estática y entren en el sitemap, hay que correr `npm.cmd run seo:build` con los datos actualizados.
+- **Pagos con PayPal**: falta la cuenta oficial (ver «PayPal: qué falta para encenderlo»).
+- **Inicio con Microsoft y Apple**: faltan sus claves (ver «Microsoft y Apple: qué falta»).
+- **Aviso a los interesados**: cuando un curso ya se puede comprar, el panel dice a quién falta avisar, pero el sitio todavía no envía ese correo.

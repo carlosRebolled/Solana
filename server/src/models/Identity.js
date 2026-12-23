@@ -10,6 +10,8 @@ export const Identity = {
     createStatement: (db, { provider, subject, userId, email }) => db.prepare('INSERT INTO user_identities (provider, subject, user_id, email, last_used_at) VALUES (?, ?, ?, ?, ?)')
         .bind(provider, subject, userId, email ?? null, new Date().toISOString()),
 
+    deleteForUserStatement: (db, userId) => db.prepare('DELETE FROM user_identities WHERE user_id = ?').bind(userId),
+
     touch: (db, provider, subject, email) => db.prepare('UPDATE user_identities SET last_used_at = ?, email = COALESCE(?, email) WHERE provider = ? AND subject = ?')
         .bind(new Date().toISOString(), email ?? null, provider, subject).run()
 };

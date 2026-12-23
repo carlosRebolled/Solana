@@ -15,8 +15,9 @@
         "binding": "ASSETS",
         "not_found_handling": "404-page",
         // El Worker atiende primero todo salvo estilos, scripts y archivos de texto: la API, los
-        // medios (videos protegidos e imágenes subidas) y las páginas (con o sin «.html»).
-        "run_worker_first": ["/*", "!/css/*", "!/js/*", "!/*.css", "!/*.js", "!/*.mjs", "!/*.svg", "!/*.txt", "!/*.xml", "!/*.ico", "!/*.webmanifest"]
+        // medios (videos protegidos e imágenes subidas), las páginas (con o sin «.html») y sitemap.xml.
+        // Las cabeceras de lo que no pasa por el Worker están en site/_headers.
+        "run_worker_first": ["/*", "!/css/*", "!/js/*", "!/*.css", "!/*.js", "!/*.mjs", "!/*.svg", "!/*.txt", "!/*.ico", "!/*.webmanifest"]
     },
     "d1_databases": [
         {

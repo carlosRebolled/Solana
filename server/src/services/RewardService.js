@@ -8,6 +8,8 @@ import { Credit } from '../models/Credit.js';
 import { Setting, SETTING_DEFAULTS } from '../models/Setting.js';
 import { Enrollment } from '../models/Enrollment.js';
 import { Lesson } from '../models/Lesson.js';
+import { Course } from '../models/Course.js';
+import { lessonsOpen } from '../lib/courseSale.js';
 import { User } from '../models/User.js';
 import { Feedback } from '../models/Feedback.js';
 
@@ -40,14 +42,15 @@ const DAY = 864e5;
 const isDay = (key) => /^\d{4}-\d{2}-\d{2}$/.test(key);
 
 // Cada 7 días seguidos de estudio dan un premio. La referencia es el día 7, 14, 21… de cada racha, así
-// el mismo tramo nunca se premia dos veces. No se cuentan días futuros (con un día de margen por la zona horaria).
-export function streakRewards(value, now = new Date()) {
+// el mismo tramo nunca se premia dos veces. No se cuentan días futuros (con un día de margen por la zona horaria)
+// ni anteriores a `since`.
+export function streakRewards(value, now = new Date(), since = '') {
     let activity = {};
     try { activity = JSON.parse(value) ?? {}; } catch { return []; }
     if (typeof activity !== 'object' || Array.isArray(activity)) return [];
     const limit = new Date(now.getTime() + DAY).toISOString().slice(0, 10);
     const days = Object.keys(activity)
-        .filter((key) => isDay(key) && key <= limit && (Number(activity[key]?.lessons) > 0 || Number(activity[key]?.seconds) >= 30))
+        .filter((key) => isDay(key) && key <= limit && key >= since && (Number(activity[key]?.lessons) > 0 || Number(activity[key]?.seconds) >= 30))
         .sort();
     const rewards = [];
     let run = 0;
@@ -61,6 +64,16 @@ export function streakRewards(value, now = new Date()) {
     return rewards;
 }
 
+// Los días de estudio los anota el navegador, así que una lista inventada no puede valer más que estudiar: cuentan solo
+// los días desde que existe la cuenta (con un día de margen por la zona horaria) y entre un premio y el siguiente pasan
+// al menos 7 días. Lo que se guardó tarde también se premia, si es de las últimas cuatro semanas.
+async function newStreaks(env, user, value, now = new Date()) {
+    const day = (time) => new Date(time).toISOString().slice(0, 10);
+    const last = (await Credit.references(env.DB, user.id, 'streak')).sort().at(-1);
+    return streakRewards(value, now, day(Date.parse(user.created_at) - DAY))
+        .filter((key) => key > day(now.getTime() - 28 * DAY) && (!last || Date.parse(key) - Date.parse(last) >= 7 * DAY));
+}
+
 // Revisa el estado que guardó el campus y premia lo nuevo. Devuelve cuántos créditos se ganaron.
 export async function awardForState(env, user, key, value) {
     const rules = await rewardRules(env);
@@ -69,11 +82,11 @@ export async function awardForState(env, user, key, value) {
     const add = (reason, reference, amount) => { if (amount > 0) entries.push({ userId: user.id, reason, reference, amount }); };
 
     if (key === 'solara-demo-profile' && profileComplete(value)) add('profile', '', rules.profile);
-    if (key === 'solara-demo-activity') for (const day of streakRewards(value)) add('streak', day, rules.streak);
+    if (key === 'solara-demo-activity') for (const day of await newStreaks(env, user, value)) add('streak', day, rules.streak);
     if (key === 'solara-demo-progress') {
-        // Solo clases que existen de cursos con acceso; el curso completo cuando están todas.
-        const owned = [...(await Enrollment.courseIds(env.DB, user.id))];
-        const positions = await Lesson.positionsFor(env.DB, owned);
+        // Solo clases que existen, de cursos con acceso y ya abiertos; el curso completo cuando están todas.
+        const owned = await Course.findForSale(env.DB, [...(await Enrollment.courseIds(env.DB, user.id))]);
+        const positions = await Lesson.positionsFor(env.DB, owned.filter((course) => lessonsOpen(course)).map((course) => course.id));
         const done = new Set(progressEntries(value).map(([course, position]) => `${course}:${position}`));
         for (const [course, list] of positions) {
             const finished = list.filter((position) => done.has(`${course}:${position}`));
@@ -94,6 +107,7 @@ async function grant(env, entries) {
 // Opinión de un curso terminado: queda en «Mensajes» del panel y da créditos una vez por curso.
 export async function reviewCourse(env, user, { course, rating, text }) {
     if (!(await Enrollment.exists(env.DB, user.id, course))) throw forbidden('Solo puedes opinar sobre tus cursos.');
+    if (!lessonsOpen(await Course.find(env.DB, course))) throw badRequest('Podrás opinar cuando el curso abra y termines sus clases.', { field: 'course' });
     const [positions, progress] = await Promise.all([Lesson.positionsFor(env.DB, [course]), Lesson.completedFor(env.DB, user.id, course)]);
     const total = positions.get(course)?.length ?? 0;
     if (!total || progress < total) throw badRequest('Termina todas las clases del curso para dejar tu opinión.', { field: 'course' });
@@ -136,19 +150,21 @@ export async function linkReferrer(env, userId, code) {
 // ---------- Pedidos ----------
 
 // Al pagar un pedido: se descuentan los créditos usados, se devuelve el porcentaje de la compra y, si
-// la persona llegó invitada, las dos reciben su premio con su primera compra pagada.
+// la persona llegó invitada, las dos reciben su premio con su primera compra pagada. Van en el mismo lote
+// que marca el pedido como pagado y solo valen si quedó pagado.
 export async function paidOrderStatements(env, order) {
     const db = env.DB;
     const statements = [];
-    if (order.credits_used > 0) statements.push(Credit.addStatement(db, { userId: order.user_id, amount: -order.credits_used, reason: 'spend', reference: order.id, orderId: order.id }));
+    const add = (movement) => statements.push(Credit.addStatement(db, { ...movement, orderId: order.id, orderStatus: 'paid' }));
+    if (order.credits_used > 0) add({ userId: order.user_id, amount: -order.credits_used, reason: 'spend', reference: order.id });
     const rules = await rewardRules(env);
     if (!rules.enabled || order.total_cents <= 0) return statements;
     const cashback = purchaseCredits(rules, order.total_cents);
-    if (cashback > 0) statements.push(Credit.addStatement(db, { userId: order.user_id, amount: cashback, reason: 'purchase', reference: order.id, orderId: order.id }));
+    if (cashback > 0) add({ userId: order.user_id, amount: cashback, reason: 'purchase', reference: order.id });
     const buyer = await User.find(db, order.user_id);
     if (buyer?.referred_by) {
-        if (rules.referrer > 0) statements.push(Credit.addStatement(db, { userId: buyer.referred_by, amount: rules.referrer, reason: 'referrer', reference: buyer.id, orderId: order.id }));
-        if (rules.referred > 0) statements.push(Credit.addStatement(db, { userId: buyer.id, amount: rules.referred, reason: 'referred', reference: 'first', orderId: order.id }));
+        if (rules.referrer > 0) add({ userId: buyer.referred_by, amount: rules.referrer, reason: 'referrer', reference: buyer.id });
+        if (rules.referred > 0) add({ userId: buyer.id, amount: rules.referred, reason: 'referred', reference: 'first' });
     }
     return statements;
 }
@@ -170,12 +186,13 @@ const entry = (row) => ({ id: row.id, amount: row.amount, reason: row.reason, re
 
 // Lo que ve la persona en su campus.
 export async function summaryFor(env, user) {
-    const [rules, balance, history, earned, stats, code, reviewed] = await Promise.all([
+    const [rules, balance, history, earned, stats, code, reviewed, held] = await Promise.all([
         rewardRules(env), Credit.balance(env.DB, user.id), Credit.history(env.DB, user.id, 30),
         Credit.earnedByReason(env.DB, user.id), Credit.referralStats(env.DB, user.id), referralCode(env, user),
-        Credit.references(env.DB, user.id, 'review')
+        Credit.references(env.DB, user.id, 'review'), Credit.held(env.DB, user.id)
     ]);
-    return { rules, balance: Math.max(0, balance), code, invited: stats.invited, rewarded: stats.rewarded, earned, reviewed, history: history.map(entry) };
+    // `held`: apartados en pagos sin terminar (para mostrarlos al volver a pagar esos mismos cursos).
+    return { rules, balance: Math.max(0, balance), held, code, invited: stats.invited, rewarded: stats.rewarded, earned, reviewed, history: history.map(entry) };
 }
 
 // Lo que ve el panel en la ficha de una persona.

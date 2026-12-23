@@ -4,10 +4,11 @@ body.home-ui :focus-visible { outline: 2px solid var(--d-accent); outline-offset
 body.home-ui .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ── Hero ── */
-body.home-ui .home-hero-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; align-items: center; padding-block: 80px; }
+body.home-ui .home-hero { padding-block: 0; }
+body.home-ui .home-hero-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: clamp(40px, 4vw, 64px); align-items: stretch; padding-block: clamp(44px, 3.8vw, 64px); }
 body.home-ui .home-hero-copy { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 body.home-ui .home-hero-copy .d-eyebrow { margin: 0; }
-html:root body.home-ui .home-hero h1 { margin: 0; color: var(--d-text); font: 400 clamp(2.5rem, 4.3vw, 4.5rem)/1.15 var(--d-font-title); letter-spacing: -.025em; text-wrap: balance; }
+html:root body.home-ui .home-hero h1 { margin: 0; color: var(--d-text); font: 400 clamp(2.5rem, 4vw, 4.125rem)/1.14 var(--d-font-title); letter-spacing: -.025em; text-wrap: balance; }
 body.home-ui .home-hero-text { max-width: none; margin: 0; color: var(--d-muted); font: 400 0.9375rem/1.625 var(--d-font); text-wrap: pretty; }
 body.home-ui .home-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding-top: 4px; }
 body.home-ui .home-hero-actions .d-btn { min-height: 46px; }
@@ -19,6 +20,12 @@ body.home-ui .home-facts span { color: var(--d-muted); font: 400 0.75rem/1.4 var
 body.home-ui .home-hero-card { margin: 0; overflow: hidden; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card); box-shadow: var(--d-shadow); }
 body.home-ui .home-hero-card img { display: block; width: 100%; aspect-ratio: 16 / 10; height: auto; object-fit: cover; }
 body.home-ui .home-hero-card figcaption { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px; border-top: 1px solid var(--d-line); background: var(--d-card); }
+/* En computadora la foto mide lo mismo que la columna del texto, sin aire arriba ni abajo. */
+@media (min-width: 1024px) {
+    body.home-ui .home-hero-copy { justify-content: center; }
+    body.home-ui .home-hero-card { display: flex; flex-direction: column; }
+    body.home-ui .home-hero-card img { flex: 1 1 0; min-height: 320px; aspect-ratio: auto; }
+}
 body.home-ui .home-hero-place { display: flex; flex-direction: column; gap: 2px; }
 body.home-ui .home-hero-place strong { color: var(--d-text); font: 500 0.875rem/1.4 var(--d-font); }
 body.home-ui .home-hero-place small { color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); }
@@ -36,6 +43,12 @@ body.home-ui .home-filter { display: flex; flex: none; align-items: center; gap:
 body.home-ui .home-filter button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 12px; background: transparent; color: var(--d-muted); font: 500 0.75rem/1 var(--d-font); cursor: pointer; transition: color .2s, background-color .2s; }
 body.home-ui .home-filter button:hover { color: var(--d-text); }
 body.home-ui .home-filter button[aria-pressed="true"] { background: var(--d-accent); color: var(--d-accent-ink); font-weight: 600; }
+/* Con «Avanzado» son cuatro botones: en los teléfonos angostos van más juntos para caber en una línea. */
+@media (max-width: 480px) {
+    body.home-ui .home-filter { flex-wrap: wrap; max-width: 100%; }
+    body.home-ui .home-filter:has([data-level="Avanzado"]:not([hidden])) { gap: 2px; }
+    body.home-ui .home-filter:has([data-level="Avanzado"]:not([hidden])) button { padding: 0 8px; }
+}
 
 body.home-ui .home-course-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 /* Tarjeta de curso: foto con marco, título en serif, ficha (duración, lecciones, nivel) y precio con flecha. */
@@ -51,7 +64,8 @@ body.home-ui .home-course-body { display: flex; flex: 1; flex-direction: column;
 html:root body.home-ui .card.home-course h3 { margin: 0 0 6px; color: var(--d-text); font: 400 1.3125rem/1.3 var(--d-font-title); letter-spacing: 0; }
 html:root body.home-ui .card.home-course .home-course-label { margin: 0; color: var(--d-muted); font: 600 0.6875rem/1.4 var(--d-font); letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
 html:root body.home-ui .card.home-course .home-course-text { flex: 1; margin: 0; color: var(--d-text); font: 400 0.8125rem/1.6 var(--d-font); opacity: .88; }
-body.home-ui .home-course-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; padding: 12px 0; border-block: 1px solid var(--d-line); }
+/* Cada dato ocupa lo que mide su texto: «Intermediate» no cabe en un tercio de la tarjeta a 320 y a 900 px. */
+body.home-ui .home-course-stats { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; margin: 12px 0 0; padding: 12px 0; border-block: 1px solid var(--d-line); }
 body.home-ui .home-course-stats dt { color: var(--d-muted); font: 400 0.6875rem/1.4 var(--d-font); opacity: .85; }
 body.home-ui .home-course-stats dd { margin: 2px 0 0; color: var(--d-text); font: 600 0.8125rem/1.4 var(--d-font); font-variant-numeric: tabular-nums; }
 body.home-ui .home-course-stats dd.home-course-level { color: var(--d-accent); }
@@ -105,7 +119,7 @@ body.home-ui #home-feedback .feedback-row:first-of-type { grid-template-columns:
 body.home-ui #home-feedback .feedback-field { gap: 6px; color: var(--d-text); font: 500 0.8125rem/1.4 var(--d-font); }
 body.home-ui #home-feedback .feedback-field :is(input, select, textarea) { box-sizing: border-box; min-height: 46px; padding: 10px 16px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-field); color: var(--d-text); font: 400 0.875rem/1.5 var(--d-font); box-shadow: none; }
 body.home-ui #home-feedback .feedback-field textarea { min-height: 120px; padding-block: 12px; }
-body.home-ui #home-feedback .feedback-field ::placeholder { color: color-mix(in srgb, var(--d-muted) 60%, transparent); }
+body.home-ui #home-feedback .feedback-field ::placeholder { color: color-mix(in srgb, var(--d-muted) 90%, transparent); }
 body.home-ui #home-feedback .feedback-field :is(input, select, textarea):focus { border-color: var(--d-accent); outline: 1px solid var(--d-accent); box-shadow: none; }
 body.home-ui #home-feedback .feedback-count { color: var(--d-muted); font: 400 0.6875rem/1.4 var(--d-font); }
 body.home-ui #home-feedback .feedback-check { gap: 10px; color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); }
@@ -134,7 +148,8 @@ body.home-ui #home-feedback .feedback-privacy { margin: -8px 0 0; color: var(--d
     html:root body.home-ui .home-hero h1 { font-size: 2.5rem; }
     html:root body.home-ui .home-head .d-title { font-size: 2rem; }
     body.home-ui .home-facts { gap: 12px; }
-    body.home-ui .home-facts strong { font-size: 1.25rem; overflow-wrap: anywhere; }
+    /* «Certificado» y «Por curso» enteros también en 320 px y con el texto grande. */
+    body.home-ui .home-facts strong { font-size: min(1.25rem, 5.4vw); overflow-wrap: anywhere; }
     body.home-ui .home-hero-card figcaption { padding: 16px; }
     body.home-ui .home-write { padding: 24px 16px; }
     body.home-ui #home-feedback .feedback-row, body.home-ui #home-feedback .feedback-row:first-of-type { grid-template-columns: 1fr; }
@@ -216,7 +231,7 @@ body.home-ui .home-quote-carousel { --quote-pad: calc(max(0px, (100% - 1600px) /
 body.home-ui .home-quote-track { display: grid; grid-auto-columns: clamp(272px, 30vw, 400px); grid-auto-flow: column; gap: 24px; margin: 0; padding: 4px var(--quote-pad) 12px; overflow-x: auto; overscroll-behavior-x: contain; list-style: none; scroll-padding-inline: var(--quote-pad); scroll-snap-type: x mandatory; scrollbar-width: none; }
 body.home-ui .home-quote-track::-webkit-scrollbar { display: none; }
 body.home-ui .home-quote-track:focus-visible { outline: 3px solid var(--d-accent); outline-offset: -3px; }
-body.home-ui .home-quote-card { --quote-bg: var(--q1-bg); --quote-ink: var(--q1-ink); --quote-mark: var(--q1-mark); --quote-shape: var(--q1-shape); position: relative; display: flex; min-height: 420px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--quote-ink) 14%, transparent); border-radius: 24px; background: var(--quote-bg); color: var(--quote-ink); scroll-snap-align: start; }
+body.home-ui .home-quote-card { --quote-bg: var(--q1-bg); --quote-ink: var(--q1-ink); --quote-mark: var(--q1-mark); --quote-shape: var(--q1-shape); position: relative; display: flex; min-height: 350px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--quote-ink) 14%, transparent); border-radius: 24px; background: var(--quote-bg); color: var(--quote-ink); scroll-snap-align: start; }
 body.home-ui .home-quote-card.is-tone-2 { --quote-bg: var(--q2-bg); --quote-ink: var(--q2-ink); --quote-mark: var(--q2-mark); --quote-shape: var(--q2-shape); }
 body.home-ui .home-quote-card.is-tone-3 { --quote-bg: var(--q3-bg); --quote-ink: var(--q3-ink); --quote-mark: var(--q3-mark); --quote-shape: var(--q3-shape); }
 body.home-ui .home-quote-card.is-tone-4 { --quote-bg: var(--q4-bg); --quote-ink: var(--q4-ink); --quote-mark: var(--q4-mark); --quote-shape: var(--q4-shape); }
@@ -255,7 +270,6 @@ html:root[data-a11y-calm] body.home-ui .home-quote-arrow { transition: none; }
     body.home-ui .home-xp-list { padding: 28px 24px; }
     body.home-ui .home-quote-carousel { --quote-pad: 20px; }
     body.home-ui .home-quote-track { grid-auto-columns: 82%; gap: 16px; }
-    body.home-ui .home-quote-card { min-height: 380px; }
     body.home-ui .home-quote-card figure { padding: 26px 24px 24px; }
     body.home-ui .home-quote-arrow { width: 48px; height: 48px; top: calc(50% - 24px); }
 }
@@ -388,7 +402,9 @@ html:root body.home-ui .has-main .home-audience-card:not(.is-main) h3 { font-siz
 @media (min-width: 1025px) {
     body.home-ui .home-audience-grid.has-main { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-rows: auto auto; }
     body.home-ui .home-audience-card.is-main { grid-row: span 2; }
-    body.home-ui .home-audience-card.is-main .home-audience-media img { aspect-ratio: 16 / 10; }
+    /* La foto toma el alto que sobra: la tarjeta principal mide lo mismo que las dos de al lado. */
+    body.home-ui .home-audience-card.is-main .home-audience-media { flex: 1 1 0; min-height: 270px; }
+    body.home-ui .home-audience-card.is-main .home-audience-media img { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
     body.home-ui .home-audience-card.is-main .home-audience-body { padding: 44px 32px 32px; gap: 12px; }
     /* Los secundarios, en horizontal: foto pequeña a la izquierda. */
     body.home-ui .has-main .home-audience-card:not(.is-main) { flex-direction: row; }
@@ -398,3 +414,34 @@ html:root body.home-ui .has-main .home-audience-card:not(.is-main) h3 { font-siz
     body.home-ui .has-main .home-audience-card:not(.is-main) .home-audience-body { padding: 20px 24px; }
 }
 @media (min-width: 641px) and (max-width: 1024px) { body.home-ui .home-audience-card.is-main { grid-column: 1 / -1; } }
+
+/* ── Piezas de todas las páginas públicas (todas cargan este archivo) ── */
+
+/* Menú de la cuenta, debajo de «Mi campus» (ui.js → renderAccountLink). */
+html:root .account-menu { position: absolute; top: calc(100% + 12px); right: 0; z-index: 50; box-sizing: border-box; width: 14rem; max-width: calc(100vw - 40px); padding: 8px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-alt); color: var(--d-text); box-shadow: var(--d-shadow); }
+html:root .account-menu[hidden] { display: none; }
+html:root .account-menu ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+html:root .account-menu li:last-child { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--d-line); }
+html:root .account-menu :is(a, button) { box-sizing: border-box; display: flex; align-items: center; width: 100%; min-height: 44px; margin: 0; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--d-text); font: 500 0.875rem/1.3 var(--d-font); text-align: left; text-decoration: none; cursor: pointer; }
+html:root .account-menu :is(a, button):hover { background: color-mix(in srgb, var(--d-accent) 16%, transparent); }
+html:root .account-menu :is(a, button):focus-visible { outline: 2px solid var(--d-accent); outline-offset: -2px; }
+html:root .account-menu button:disabled { opacity: .6; cursor: default; }
+html:root .account-menu-error { margin: 0; color: var(--d-text); font: 400 0.8125rem/1.45 var(--d-font); }
+html:root .account-menu-error:not(:empty) { margin-top: 6px; padding: 10px 12px; border-left: 3px solid var(--d-accent); background: color-mix(in srgb, var(--d-accent) 10%, transparent); }
+html:root .d-top .d-login .account-caret { width: 12px; height: 12px; margin-right: -4px; transition: rotate .2s; }
+html:root .d-top .d-login[aria-expanded="true"] .account-caret { rotate: 180deg; }
+html:root .d-top.is-tight .d-login .account-caret { display: none; }
+@media (max-width: 620px) { html:root .d-top .d-login .account-caret { display: none; } }
+
+/* «Los pagos se abren pronto» junto al precio (tarjetas) y en la tarjeta de compra. */
+html:root .pay-soon { margin: 0; color: var(--d-accent); font: 500 0.75rem/1.4 var(--d-font); }
+html:root body .buy-soon { padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--d-accent) 45%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--d-accent) 8%, transparent); color: var(--d-text); font: 400 0.8125rem/1.5 var(--d-font); }
+
+/* El catálogo del servidor no cargó. */
+.load-notice { padding: 14px 0; border-bottom: 1px solid var(--d-line-strong); background: var(--d-alt); color: var(--d-text); }
+.load-notice .d-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.load-notice p { margin: 0; font: 500 0.875rem/1.5 var(--d-font); }
+
+/* Dos secciones seguidas del mismo color: menos aire entre ellas. */
+body.home-ui .home-how { padding-bottom: clamp(40px, 3.4vw, 56px); }
+body.home-ui .home-close { padding-block: clamp(40px, 3.4vw, 56px); }

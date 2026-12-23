@@ -89,6 +89,23 @@ test('primera vez: crea la cuenta sin contraseña y pide después los datos que 
     assert.equal(again.user.id, user.id);
 });
 
+test('un código de invitación que no vale se avisa al crear la cuenta; uno que vale no estorba', async () => {
+    const env = createEnv(keys);
+    await seed(env, { users: [{ id: 'beto' }] });
+    await env.DB.prepare("UPDATE users SET referral_code = 'BETO2345' WHERE id = 'beto'").run();
+    const realFetch = globalThis.fetch;
+    try {
+        for (const [ref, notice] of [['NOEXISTE', 'aviso=invitacion&'], ['BETO2345', ''], [null, '']]) {
+            const { state, nonce } = await begin(env, 'google', { ref });
+            const claims = google({ sub: `g-${ref}`, email: `${ref ?? 'sin'}@example.test`.toLowerCase(), nonce });
+            globalThis.fetch = answer(claims);
+            const back = await route(env, 'GET', `/api/auth/oauth/google/callback?code=c&state=${encodeURIComponent(state)}`, { cookie: `__Host-solara_oauth=${state}` });
+            assert.equal(new URL(back.headers.get('Location'), ORIGIN).href, `${ORIGIN}/login.html?${notice}volver=.%2Fpago.html#completar`, String(ref));
+        }
+    } finally { globalThis.fetch = realFetch; }
+    assert.equal((await one(env, "SELECT referred_by FROM users WHERE email = 'beto2345@example.test'")).referred_by, 'beto');
+});
+
 test('el «state» sirve una vez, en este navegador y por 10 minutos', async () => {
     const env = createEnv(keys);
     const { state, nonce } = await begin(env);

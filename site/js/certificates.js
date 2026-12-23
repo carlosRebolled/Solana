@@ -2,6 +2,7 @@
 // Con servidor, los certificados (y su folio) los emite el servidor al completar un curso. En la
 // demostración se muestran con un folio de ejemplo (SFS-DEMO-…) que no tiene validez.
 import { backend, api } from './backend.js';
+import { pauseSync } from './campus-sync.js';
 
 export const ISSUER = 'Solara Field School';
 
@@ -19,29 +20,31 @@ export const demoFolio = (courseId) => `SFS-DEMO-${(String(courseId).toUpperCase
 export const isDemoFolio = (folio) => String(folio).startsWith('SFS-DEMO-');
 
 // «Agregar a mi perfil» de LinkedIn con el curso, Solara como institución emisora, la fecha de
-// emisión, el folio y el enlace de verificación ya llenos. LinkedIn no admite una descripción por
-// este medio: la persona la escribe allí si quiere.
+// emisión (la misma que se ve en el certificado, en hora local), el folio y el enlace de verificación ya
+// llenos. LinkedIn no admite una descripción por este medio: la persona la escribe allí si quiere.
 export function linkedinUrl({ title, folio, issuedAt }) {
     const date = new Date(issuedAt);
     const params = new URLSearchParams({
         startTask: 'CERTIFICATION_NAME',
         name: title,
         organizationName: ISSUER,
-        issueYear: String(date.getUTCFullYear()),
-        issueMonth: String(date.getUTCMonth() + 1),
+        issueYear: String(date.getFullYear()),
+        issueMonth: String(date.getMonth() + 1),
         certUrl: verifyUrl(folio),
         certId: folio
     });
     return `https://www.linkedin.com/profile/add?${params}`;
 }
 
-// Certificados de la cuenta por curso (solo con servidor). null si no se pudieron cargar.
+// Certificados de la cuenta por curso (solo con servidor). null si no se pudieron cargar; si es porque venció la sesión,
+// el campus lo avisa con el enlace para volver a entrar.
 export async function loadCertificates() {
     if (!backend) return null;
     try {
         const { certificates } = await api('GET', '/api/me/certificates');
         return new Map(certificates.map((certificate) => [certificate.course, certificate]));
-    } catch {
+    } catch (error) {
+        if (error.status === 401) pauseSync();
         return null;
     }
 }

@@ -6,8 +6,16 @@ export const Session = {
 
     // La sesión con los datos de su cuenta.
     findWithUser: (db, tokenHash) => db.prepare(`SELECT u.id, u.email, u.full_name, u.first_name, u.last_name, u.role, u.status, u.country, u.language, u.phone, u.profession,
-        u.education_level, u.marketing_opt_in, u.adult_confirmed_at, u.terms_version, u.created_at, s.expires_at, s.last_seen_at
+        u.education_level, u.marketing_opt_in, u.adult_confirmed_at, u.terms_version, u.terms_accepted_at, u.created_at, u.email_verified,
+        -- Solo el comienzo: dice si la cuenta tiene contraseña propia (disabled$…) sin sacar el hash.
+        substr(u.password_hash, 1, 9) AS password_hash, s.expires_at, s.last_seen_at
         FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`).bind(tokenHash).first(),
+
+    // Direcciones con una sesión abierta en la cuenta de ese correo.
+    async ipsForEmail(db, email) {
+        const { results } = await db.prepare('SELECT s.ip FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.email = ?').bind(email).all();
+        return results.map((row) => row.ip ?? '');
+    },
 
     async forUser(db, userId) {
         const { results } = await db.prepare('SELECT created_at, last_seen_at, expires_at, user_agent, ip FROM sessions WHERE user_id = ? ORDER BY created_at DESC').bind(userId).all();
@@ -22,15 +30,19 @@ export const Session = {
 };
 
 export const AuthAttempt = {
-    async countSince(db, bucket, since) {
-        const row = await db.prepare('SELECT COUNT(*) AS total FROM auth_attempts WHERE bucket = ? AND at > ?').bind(bucket, since).first();
-        return row?.total ?? 0;
+    // Anota un intento en cada grupo y devuelve cuántos lleva cada uno, contando este. Va en un solo lote, así las
+    // peticiones enviadas a la vez también se cuentan. De paso borra los de más de un día.
+    async record(db, buckets, since) {
+        const results = await db.batch([
+            AuthAttempt.deleteOlderStatement(db, new Date(Date.now() - 864e5).toISOString()),
+            ...buckets.map((bucket) => db.prepare('INSERT INTO auth_attempts (bucket) VALUES (?)').bind(bucket)),
+            ...buckets.map((bucket) => AuthAttempt.countStatement(db, bucket, since))
+        ]);
+        return results.slice(1 + buckets.length).map((result) => result.results[0].total);
     },
-    // Registra los intentos y de paso borra los de más de un día.
-    record: (db, buckets) => db.batch([
-        ...buckets.map((bucket) => db.prepare('INSERT INTO auth_attempts (bucket) VALUES (?)').bind(bucket)),
-        AuthAttempt.deleteOlderStatement(db, new Date(Date.now() - 864e5).toISOString())
-    ]),
+    countStatement: (db, bucket, since) => db.prepare('SELECT COUNT(*) AS total FROM auth_attempts WHERE bucket = ? AND at > ?').bind(bucket, since),
+    // Quita el último intento de cada grupo.
+    undo: (db, buckets) => db.batch(buckets.map((bucket) => db.prepare('DELETE FROM auth_attempts WHERE id = (SELECT MAX(id) FROM auth_attempts WHERE bucket = ?)').bind(bucket))),
     clear: (db, buckets) => db.batch(buckets.map((bucket) => db.prepare('DELETE FROM auth_attempts WHERE bucket = ?').bind(bucket))),
     deleteOlderStatement: (db, before) => db.prepare('DELETE FROM auth_attempts WHERE at < ?').bind(before)
 };

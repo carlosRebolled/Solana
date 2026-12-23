@@ -1,15 +1,20 @@
 // Pone «?v=<versión>» a los scripts y estilos propios antes de publicar en GitHub Pages:
 //   node scripts/version-assets.mjs <carpeta> <versión>
+// server/scripts/deploy.mjs hace lo mismo al publicar en Cloudflare.
 // GitHub Pages deja que el navegador reuse cada archivo 10 minutos. Sin versión, justo después de
 // publicar, una página nueva podía cargar scripts viejos (y verse con botones que ya no existen).
 // Con la versión en la dirección, cada publicación usa sus propios archivos. Se cambian:
 // - en los .html: src="…js" y href="…css" relativos;
 // - en los .js: los import relativos (`from './x.js'`, `import './x.js'` e `import('./x.js')`), todos con la misma
 //   versión para que cada módulo se cargue una sola vez.
+// También ajusta la página 404, que se muestra en cualquier dirección y por eso lleva <base href="/">: GitHub
+// Pages publica el sitio en /<repositorio>/ (la variable GITHUB_REPOSITORY dice cuál es).
+// Y escribe en cada página el aviso «Versión de demostración», para que no empuje el contenido al aparecer.
 // Solo se usa en la publicación (sobre una copia): los archivos del repositorio no cambian.
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { environment } from '../site/js/environment.js';
 
 const local = (path) => /^\.{1,2}\//.test(path) && !path.includes('?');
 
@@ -26,11 +31,45 @@ export function versionJs(code, version) {
         .replace(/(\bimport\(\s*')([^']+\.js)'/g, (match, start, path) => (local(path) ? `${start}${tag(path)}'` : match));
 }
 
+// Carpeta en la que GitHub Pages publica el sitio: «dueño/Solana» → «/Solana/»; sin repositorio, la raíz.
+export function publishedBase(repository) {
+    const name = repository?.split('/')[1];
+    return name && !name.toLowerCase().endsWith('.github.io') ? `/${name}/` : '/';
+}
+
+export const withBase = (html, base) => html.replace('<base href="/">', () => `<base href="${base}">`);
+
+// Aviso de demostración ya escrito, en el idioma de la página; js/ui.js lo deja en el idioma de la persona.
+export function withDemoBanner(html) {
+    const { tone, title, text } = environment.banner;
+    const spanish = /<html[^>]*\slang="es"/.test(html);
+    const pick = ([es, en]) => (spanish ? es : en);
+    return html.replace(/<body[^>]*>/, (body) => `${body}
+    <div class="env-banner is-${tone}" role="complementary" aria-label="${pick(['Aviso del entorno', 'Environment notice'])}"><strong>${pick(title)}</strong><span>${pick(text)}</span></div>`);
+}
+
 function walk(folder) {
     return readdirSync(folder).flatMap((name) => {
         const path = join(folder, name);
         return statSync(path).isDirectory() ? walk(path) : [path];
     });
+}
+
+// Cambia los archivos de esa carpeta y devuelve cuántos cambió.
+export function versionFolder(dir, version, { base = '/', demo = false } = {}) {
+    const pageFix = (html) => withBase(versionHtml(demo ? withDemoBanner(html) : html, version), base);
+    let changed = 0;
+    for (const file of walk(dir)) {
+        const fix = file.endsWith('.html') ? pageFix : file.endsWith('.js') ? versionJs : null;
+        if (!fix) continue;
+        const before = readFileSync(file, 'utf8');
+        const after = fix(before, version);
+        if (after !== before) {
+            writeFileSync(file, after);
+            changed++;
+        }
+    }
+    return changed;
 }
 
 // Solo al correrlo directo (las pruebas importan las funciones de arriba).
@@ -40,16 +79,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         console.error('Uso: node scripts/version-assets.mjs <carpeta> <versión>');
         process.exit(1);
     }
-    let changed = 0;
-    for (const file of walk(dir)) {
-        const fix = file.endsWith('.html') ? versionHtml : file.endsWith('.js') ? versionJs : null;
-        if (!fix) continue;
-        const before = readFileSync(file, 'utf8');
-        const after = fix(before, version);
-        if (after !== before) {
-            writeFileSync(file, after);
-            changed++;
-        }
-    }
+    const changed = versionFolder(dir, version, { base: publishedBase(process.env.GITHUB_REPOSITORY), demo: true });
     console.log(`Versión ${version} en ${changed} archivos.`);
 }

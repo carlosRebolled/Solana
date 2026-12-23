@@ -21,8 +21,8 @@ export const Course = {
 
     // Datos mínimos para vender o revisar el acceso.
     async findForSale(db, ids) {
-        const placeholders = ids.map(() => '?').join(',');
-        const { results } = await db.prepare(`SELECT id, title_es, price_cents, early_price_cents, launch_date, currency, status FROM courses WHERE id IN (${placeholders})`).bind(...ids).all();
+        const { results } = await db.prepare('SELECT id, title_es, title_en, price_cents, early_price_cents, launch_date, currency, status, lessons_version FROM courses WHERE id IN (SELECT value FROM json_each(?))')
+            .bind(JSON.stringify(ids)).all();
         return results;
     },
 
@@ -36,7 +36,12 @@ export const Course = {
     },
 
     async archivedForUser(db, userId) {
-        const { results } = await db.prepare("SELECT c.* FROM courses c JOIN enrollments e ON e.course_id = c.id WHERE e.user_id = ? AND c.status = 'archived' ORDER BY c.position, c.title_es").bind(userId).all();
+        return (await Course.forUser(db, userId)).filter((course) => course.status === 'archived');
+    },
+
+    // Todos los cursos a los que la persona tiene acceso, en cualquier estado.
+    async forUser(db, userId) {
+        const { results } = await db.prepare('SELECT c.* FROM courses c JOIN enrollments e ON e.course_id = c.id WHERE e.user_id = ? ORDER BY c.position, c.title_es').bind(userId).all();
         return results;
     },
 
@@ -69,9 +74,13 @@ export const Course = {
             .bind(id, ...FIELDS.map((field) => data[field])).run();
     },
 
-    update(db, id, data) {
-        return db.prepare(`UPDATE courses SET ${FIELDS.map((field) => `${field} = ?`).join(', ')}, updated_at = ? WHERE id = ?`)
-            .bind(...FIELDS.map((field) => data[field]), new Date().toISOString(), id).run();
+    // `version`: el updated_at que tenía el formulario. Si alguien guardó después, no cambia nada y devuelve null; si
+    // no, la fecha nueva.
+    async update(db, id, data, version = null) {
+        const now = new Date().toISOString();
+        const result = await db.prepare(`UPDATE courses SET ${FIELDS.map((field) => `${field} = ?`).join(', ')}, updated_at = ? WHERE id = ? AND (? IS NULL OR updated_at = ?)`)
+            .bind(...FIELDS.map((field) => data[field]), now, id, version, version).run();
+        return result.meta.changes ? now : null;
     },
 
     async delete(db, id) {

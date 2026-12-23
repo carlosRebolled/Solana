@@ -7,6 +7,11 @@ export const EDUCATION_LEVELS = ['primaria', 'secundaria', 'tecnico', 'universit
 // Nombre completo a partir del nombre y los apellidos (lo usan certificados, pedidos y el panel).
 export const fullName = (first, last) => [first, last].map((part) => (part ?? '').trim()).filter(Boolean).join(' ');
 
+// Falso en las cuentas del inicio rápido o creadas desde el panel que todavía no eligieron una contraseña.
+export const hasPassword = (row) => (row.password_hash === undefined ? undefined : !String(row.password_hash).startsWith('disabled$'));
+// Busca un texto sin distinguir mayúsculas. No usa LIKE porque D1 limita su patrón a 50 bytes.
+const contains = (column) => `instr(lower(${column}), lower(?1)) > 0`;
+
 export const User = {
     find: (db, id) => db.prepare('SELECT * FROM users WHERE id = ?').bind(id).first(),
     findByEmail: (db, email) => db.prepare('SELECT * FROM users WHERE email = ?').bind(email).first(),
@@ -39,8 +44,8 @@ export const User = {
 
     // Búsqueda paginada del panel, con cursos y gasto de cada persona.
     async search(db, { q, role, limit, offset }) {
-        const filters = ['(u.email LIKE ?1 OR u.full_name LIKE ?1 OR u.phone LIKE ?1)'];
-        const binds = [`%${q}%`];
+        const filters = [`(?1 = '' OR ${['u.email', 'u.full_name', 'u.phone'].map(contains).join(' OR ')})`];
+        const binds = [q];
         if (role) { filters.push('u.role = ?2'); binds.push(role); }
         const where = filters.join(' AND ');
         const [rows, total] = await db.batch([
@@ -83,38 +88,47 @@ export const User = {
                 data.confirm_adult ? 1 : 0, at, data.terms_version, data.terms_version, data.terms_version, at, marketing, at, marketing, at, id);
     },
 
-    // Cambios desde el panel. La fecha de las novedades cambia solo si cambió la preferencia.
+    // Cambios desde el panel. La fecha de las novedades cambia solo si cambió la preferencia. Con otro correo, la
+    // cuenta vuelve a quedar sin confirmar. No cambia nada si dejaría el panel sin administradores activos.
     updateStatement(db, id, data) {
         const at = new Date().toISOString();
         const marketing = data.marketing_opt_in ? 1 : 0;
         return db.prepare(`UPDATE users SET full_name = COALESCE(NULLIF(?, ''), full_name), first_name = ?, last_name = ?, email = ?, role = ?, status = ?, country = ?, phone = ?, profession = ?,
-            education_level = ?, marketing_updated_at = CASE WHEN marketing_opt_in = ? THEN marketing_updated_at ELSE ? END, marketing_opt_in = ?, updated_at = ? WHERE id = ?`)
+            education_level = ?, marketing_updated_at = CASE WHEN marketing_opt_in = ? THEN marketing_updated_at ELSE ? END, marketing_opt_in = ?, updated_at = ?,
+            email_verified = CASE WHEN email = ? THEN email_verified ELSE 0 END WHERE id = ? AND (${data.role === 'admin' && data.status === 'active' ? '1' : User.notLastAdmin})`)
             .bind(fullName(data.first_name, data.last_name), data.first_name, data.last_name, data.email, data.role, data.status, data.country, data.phone, data.profession,
-                data.education_level, marketing, at, marketing, at, id);
+                data.education_level, marketing, at, marketing, at, data.email, id);
     },
+
+    // Condición para UPDATE y DELETE: la cuenta no es administradora activa, o queda otra que sí.
+    notLastAdmin: "role <> 'admin' OR status <> 'active' OR EXISTS (SELECT 1 FROM users other WHERE other.role = 'admin' AND other.status = 'active' AND other.id <> users.id)",
 
     markLogin: (db, id) => db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').bind(new Date().toISOString(), id).run(),
 
     setPasswordStatement:(db, id, hash) => db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').bind(hash, new Date().toISOString(), id),
 
-    promoteToAdmin: (db, id, { first, last }, hash) => db.prepare("UPDATE users SET role = 'admin', status = 'active', full_name = ?, first_name = ?, last_name = ?, password_hash = ?, updated_at = ? WHERE id = ?")
-        .bind(fullName(first, last), first, last, hash, new Date().toISOString(), id).run(),
+    promoteToAdminStatement: (db, id, { first, last }, hash) => db.prepare("UPDATE users SET role = 'admin', status = 'active', email_verified = 1, full_name = ?, first_name = ?, last_name = ?, password_hash = ?, updated_at = ? WHERE id = ?")
+        .bind(fullName(first, last), first, last, hash, new Date().toISOString(), id),
 
-    // Borra la cuenta y suelta las referencias que no se borran en cascada, en un solo lote.
-    destroy: (db, id) => db.batch([
-        db.prepare('UPDATE enrollments SET granted_by = NULL WHERE granted_by = ?').bind(id),
-        db.prepare('UPDATE password_resets SET created_by = NULL WHERE created_by = ?').bind(id),
-        db.prepare('UPDATE media SET uploaded_by = NULL WHERE uploaded_by = ?').bind(id),
-        db.prepare('UPDATE settings SET updated_by = NULL WHERE updated_by = ?').bind(id),
-        db.prepare('UPDATE agreements SET created_by = NULL WHERE created_by = ?').bind(id),
-        db.prepare('DELETE FROM users WHERE id = ?').bind(id)
-    ]),
+    // Borra la cuenta y suelta las referencias que no se borran en cascada, en un solo lote. Devuelve false si era
+    // el único administrador activo.
+    async destroy(db, id) {
+        const results = await db.batch([
+            db.prepare('UPDATE enrollments SET granted_by = NULL WHERE granted_by = ?').bind(id),
+            db.prepare('UPDATE password_resets SET created_by = NULL WHERE created_by = ?').bind(id),
+            db.prepare('UPDATE media SET uploaded_by = NULL WHERE uploaded_by = ?').bind(id),
+            db.prepare('UPDATE settings SET updated_by = NULL WHERE updated_by = ?').bind(id),
+            db.prepare('UPDATE agreements SET created_by = NULL WHERE created_by = ?').bind(id),
+            db.prepare(`DELETE FROM users WHERE id = ? AND (${User.notLastAdmin})`).bind(id)
+        ]);
+        return results.at(-1).meta.changes > 0;
+    },
 
     // Datos de la propia cuenta que ve la persona.
     toPublic: (user) => ({
         id: user.id, email: user.email, name: user.full_name, firstName: user.first_name ?? user.full_name, lastName: user.last_name ?? '', role: user.role,
         country: user.country, language: user.language, phone: user.phone ?? null, profession: user.profession ?? null, education: user.education_level ?? null,
-        marketing: Boolean(user.marketing_opt_in), createdAt: user.created_at
+        marketing: Boolean(user.marketing_opt_in), createdAt: user.created_at, hasPassword: hasPassword(user), emailVerified: Boolean(user.email_verified)
     }),
 
     // Datos que ve el panel.
@@ -123,8 +137,7 @@ export const User = {
         country: row.country, language: row.language, phone: row.phone ?? null, profession: row.profession ?? null, education: row.education_level ?? null,
         marketing: Boolean(row.marketing_opt_in), marketingUpdatedAt: row.marketing_updated_at ?? null, termsVersion: row.terms_version ?? null,
         termsAcceptedAt: row.terms_accepted_at ?? null, adultConfirmedAt: row.adult_confirmed_at ?? null,
-        // Solo si tiene contraseña propia (las cuentas del inicio rápido o creadas desde el panel pueden no tenerla).
-        hasPassword: row.password_hash === undefined ? undefined : !String(row.password_hash).startsWith('disabled$'),
+        hasPassword: hasPassword(row), emailVerified: Boolean(row.email_verified),
         createdAt: row.created_at, lastLoginAt: row.last_login_at, courses: row.course_count, spent: row.spent_cents === undefined ? undefined : row.spent_cents / 100
     })
 };

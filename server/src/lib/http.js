@@ -1,4 +1,5 @@
 // Respuestas, errores y cabeceras de seguridad comunes a toda la API.
+import { inEnglish } from '../views/messages.js';
 
 export class HttpError extends Error {
     constructor(status, code, message, details) {
@@ -14,6 +15,12 @@ export const unauthorized = (message = 'Inicia sesión para continuar.') => new 
 export const forbidden = (message = 'No tienes permiso para esta acción.') => new HttpError(403, 'forbidden', message);
 export const notFound = (message = 'No encontrado.') => new HttpError(404, 'not_found', message);
 export const conflict = (message) => new HttpError(409, 'conflict', message);
+// La acción afecta a otras personas: el panel muestra `message` y, si aceptan, repite la llamada con la cabecera
+// X-Solara-Confirm: 1.
+export const needsConfirmation = (message, details) => new HttpError(409, 'needs_confirmation', message, details);
+export const isConfirmed = (request) => request.headers.get('X-Solara-Confirm') === '1';
+// Otra persona guardó el mismo curso, clase o artículo después de que se abrió el formulario.
+export const stale = () => new HttpError(409, 'stale', 'Alguien cambió esto mientras lo editabas. Vuelve a abrirlo para ver la versión nueva; lo que escribiste sigue aquí para que lo copies.');
 export const tooMany = (message = 'Demasiados intentos. Espera unos minutos.') => new HttpError(429, 'too_many_requests', message);
 
 // Política de contenido: solo scripts propios (y PayPal cuando se activa). Los estilos en línea
@@ -33,6 +40,8 @@ export const contentSecurityPolicy = [
     "frame-ancestors 'none'"
 ].join('; ');
 
+// Los estilos, scripts, íconos y fuentes no pasan por el Worker: site/_headers les pone estas mismas cabeceras (una
+// prueba revisa que coincidan).
 export function securityHeaders(headers = new Headers(), { html = false } = {}) {
     headers.set('X-Content-Type-Options', 'nosniff');
     headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -52,12 +61,13 @@ export function json(data, init = {}) {
     return new Response(JSON.stringify(data), { status: init.status ?? 200, headers });
 }
 
-export function errorResponse(error) {
-    if (error instanceof HttpError) {
-        return json({ error: { code: error.code, message: error.message, ...(error.details ? { details: error.details } : {}) } }, { status: error.status });
-    }
-    console.error('Error inesperado', error?.stack ?? error);
-    return json({ error: { code: 'server_error', message: 'Ocurrió un error en el servidor. Inténtalo de nuevo.' } }, { status: 500 });
+// El mensaje va listo para mostrarse, en el idioma de la página que hizo la petición.
+export function errorResponse(error, request) {
+    const known = error instanceof HttpError;
+    if (!known) console.error('Error inesperado', error?.stack ?? error);
+    const { status, code, message, details } = known ? error : new HttpError(500, 'server_error', 'Ocurrió un error en el servidor. Inténtalo de nuevo.');
+    const english = request?.headers.get('X-Solara-Language') === 'en';
+    return json({ error: { code, message: english ? inEnglish(message) : message, ...(details ? { details } : {}) } }, { status });
 }
 
 // Lee un cuerpo JSON con límite de tamaño.
@@ -68,11 +78,21 @@ export async function readJson(request, maxBytes = 64 * 1024) {
     if (length > maxBytes) throw new HttpError(413, 'payload_too_large', 'El contenido es demasiado grande.');
     const text = await request.text();
     if (text.length > maxBytes) throw new HttpError(413, 'payload_too_large', 'El contenido es demasiado grande.');
-    try {
-        return text ? JSON.parse(text) : {};
-    } catch {
-        throw badRequest('El JSON no es válido.');
-    }
+    let body = {};
+    try { if (text) body = JSON.parse(text); } catch { body = null; }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw badRequest('El JSON no es válido.');
+    return body;
 }
 
 export const clientIp = (request) => request.headers.get('CF-Connecting-IP') ?? request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() ?? '0.0.0.0';
+
+// Red de una dirección, para limitar intentos: la IPv4 completa o los primeros 64 bits de una IPv6, porque una
+// sola conexión de internet puede usar todas las demás direcciones de esa red.
+export function networkOf(ip) {
+    const v4 = ip.match(/\d+\.\d+\.\d+\.\d+$/);
+    if (v4 || !ip.includes(':')) return v4?.[0] ?? ip;
+    const [start, end] = ip.split('::').map((part) => (part ? part.split(':') : []));
+    const groups = end ? [...start, ...Array(Math.max(0, 8 - start.length - end.length)).fill('0'), ...end] : start;
+    return `${groups.slice(0, 4).map((group) => (parseInt(group, 16) || 0).toString(16)).join(':')}::/64`;
+}
+export const clientNetwork = (request) => networkOf(clientIp(request));

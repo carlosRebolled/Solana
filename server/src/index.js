@@ -4,34 +4,38 @@
 //   lo demás  → PageController (sitio estático de site/)
 // Estructura: models/ (datos), requests/ (validación), policies/ (permisos), services/ (reglas del
 // negocio), controllers/ (coordinan y responden). Ver server/README.md.
-import { json, errorResponse, notFound } from './lib/http.js';
+import { errorResponse, HttpError, notFound } from './lib/http.js';
 import { verifySameOrigin } from './middleware/sameOrigin.js';
+import { requireHttps } from './middleware/secureTransport.js';
 import { api, CROSS_ORIGIN_ALLOWED } from './routes.js';
 import { serveMedia } from './controllers/MediaController.js';
 import { servePage } from './controllers/PageController.js';
 import { dailyCleanup } from './services/AdminService.js';
 
-async function handleApi(request, env, url) {
+// `ctx` permite terminar un trabajo después de responder (ctx.waitUntil).
+async function handleApi(request, env, url, ctx) {
     try {
         if (!CROSS_ORIGIN_ALLOWED.has(url.pathname)) verifySameOrigin(request);
         const found = api.match(request.method, url.pathname);
         if (!found) throw notFound('Ruta de la API no encontrada.');
-        if (found.methodNotAllowed) return json({ error: { code: 'method_not_allowed', message: 'Método no permitido.' } }, { status: 405 });
-        return await found.handler(request, env, found.params);
+        if (found.methodNotAllowed) throw new HttpError(405, 'method_not_allowed', 'Método no permitido.');
+        return await found.handler(request, env, found.params, ctx);
     } catch (error) {
-        return errorResponse(error);
+        return errorResponse(error, request);
     }
 }
 
 export default {
-    async fetch(request, env) {
+    async fetch(request, env, ctx) {
         const url = new URL(request.url);
-        if (url.pathname.startsWith('/api/')) return handleApi(request, env, url);
+        const insecure = requireHttps(request, env, url);
+        if (insecure) return insecure;
+        if (url.pathname.startsWith('/api/')) return handleApi(request, env, url, ctx);
         if (url.pathname.startsWith('/media/')) {
             try {
                 return await serveMedia(request, env, url);
             } catch (error) {
-                return errorResponse(error);
+                return errorResponse(error, request);
             }
         }
         return servePage(request, env, url);

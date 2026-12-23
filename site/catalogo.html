@@ -61,9 +61,10 @@
                     <h1 id="catalog-heading" data-en="Learn the skills for your next outing" data-es="Aprende las habilidades para tu próxima salida">Learn the skills for your next outing</h1>
                     <p class="cat-lead" data-en="Browse Solara’s courses by school, path or level. When you enroll in a course, all its lessons and field protocols are unlocked." data-es="Explora los cursos de Solara por escuela, ruta o nivel. Al matricularte en un curso se desbloquean todas sus clases y protocolos de campo.">Browse Solara’s courses by school, path or level. When you enroll in a course, all its lessons and field protocols are unlocked.</p>
                 </div>
-                <form class="cat-filters" id="catalog-filters" role="search" aria-label="Filter courses" data-en-label="Filter courses" data-es-label="Filtrar cursos">
+                <form method="dialog" class="cat-filters" id="catalog-filters" role="search" aria-label="Filter courses" data-en-label="Filter courses" data-es-label="Filtrar cursos">
                     <div class="cat-filter-grid">
                         <label class="cat-field is-search"><span data-en="Search" data-es="Buscar">Search</span><input id="catalog-search" type="search" placeholder="e.g. biodiversity" data-en-placeholder="e.g. biodiversity" data-es-placeholder="Ej. biodiversidad" autocomplete="off"></label>
+                        <button class="cat-toggle" id="catalog-toggle" type="button" aria-expanded="false" aria-controls="catalog-school catalog-path catalog-level catalog-reset catalog-samples catalog-favorites">Filters</button>
                         <label class="cat-field is-school"><span data-en="School" data-es="Escuela">School</span><select id="catalog-school"></select></label>
                         <label class="cat-field"><span data-en="Path" data-es="Ruta">Path</span><select id="catalog-path"></select></label>
                         <label class="cat-field"><span data-en="Level" data-es="Nivel">Level</span><select id="catalog-level"></select></label>
@@ -80,7 +81,7 @@
             <div class="d-wrap cat-wrap">
                 <div class="cat-summary">
                     <p class="result-count cat-count" id="catalog-count" role="status"></p>
-                    <p class="cat-access" data-en="Immediate access with enrollment or agreement" data-es="Acceso inmediato con matrícula o convenio">Immediate access with enrollment or agreement</p>
+                    <p class="cat-access" data-en="Immediate access with enrollment or agreement" data-es="Acceso inmediato con matrícula o convenio" data-soon-en="Payments open soon · Immediate access with an agreement" data-soon-es="Los pagos se abren pronto · Acceso inmediato con convenio">Immediate access with enrollment or agreement</p>
                 </div>
                 <div class="cat-results" id="catalog-results"><div class="sk-rows"><div class="sk-row" aria-hidden="true"><span class="sk-media"></span><span class="sk-lines"><span class="sk-line is-title"></span><span class="sk-line"></span><span class="sk-line is-short"></span></span></div><div class="sk-row" aria-hidden="true"><span class="sk-media"></span><span class="sk-lines"><span class="sk-line is-title"></span><span class="sk-line"></span><span class="sk-line is-short"></span></span></div><div class="sk-row" aria-hidden="true"><span class="sk-media"></span><span class="sk-lines"><span class="sk-line is-title"></span><span class="sk-line"></span><span class="sk-line is-short"></span></span></div></div></div>
                 <noscript data-en="Enable JavaScript to browse the catalog." data-es="Activa JavaScript para explorar el catálogo.">Enable JavaScript to browse the catalog.</noscript>

@@ -1,0 +1,696 @@
+// Portada, catálogo, ficha del curso, carrito, buscador, organizaciones y menú de la cuenta.
+// Lo que depende del servidor (pagos, sesión, catálogo) se prueba con respuestas simuladas: nada sale a internet.
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { SITE_PHOTOS, srcset } from '../../site/js/photos.js';
+import { courses, englishCourses, schools, paths, salesPage, contactInfo, access, rewardRules } from '../../site/js/data.js';
+
+const USER = { id: 'u-1', name: 'Ana Prueba', email: 'ana@ejemplo.com', country: 'CR', createdAt: '2026-12-01T00:00:00Z', missing: [], emailVerified: true, hasPassword: true };
+const PAYPAL = { enabled: true, clientId: 'prueba', currency: 'USD', env: 'sandbox' };
+
+// Lo que responde /api/site-data. Por defecto, los pagos apagados: PayPal todavía sin conectar.
+const siteData = (edit = () => {}, paypal = { enabled: false, clientId: null, currency: 'USD', env: 'sandbox' }) => {
+    const data = structuredClone({
+        courses, englishCourses, schools, paths,
+        settings: { salesPage, contactInfo, access, discountContactEmail: 'support@solarafieldschool.com' },
+        payments: { paypal, demo: false }, rewards: rewardRules, passwordRecovery: true, quickSignIn: []
+    });
+    edit(data);
+    return data;
+};
+const signedIn = (...enrollments) => ({ user: USER, enrollments, purchases: [], state: {}, rewards: null });
+
+// El sitio cree estar en producción. `answers`: { '/api/ruta' o 'POST /api/ruta': respuesta, código o función }.
+async function withServer(page, answers = {}) {
+    const known = { '/api/site-data': siteData(), '/api/me': { user: null }, '/api/posts': { posts: [] }, ...answers };
+    await page.route((url) => !url.pathname.startsWith('/api/'), async (route) => {
+        if (route.request().resourceType() !== 'document') return route.fallback();
+        const response = await route.fetch();
+        return route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="solara-env" content="production">') });
+    });
+    await page.route('**/api/**', (route) => {
+        const { pathname } = new URL(route.request().url());
+        const found = known[`${route.request().method()} ${pathname}`] ?? known[pathname];
+        const answer = typeof found === 'function' ? found(route) : found;
+        if (typeof answer === 'number') return route.fulfill({ status: answer, json: { error: { message: 'El servidor no responde.' } } });
+        return route.fulfill(answer ? { json: answer } : { status: 404, json: { error: { message: 'No existe' } } });
+    });
+    // Para cambiar una respuesta a mitad de la prueba.
+    return (path, answer) => { known[path] = answer; };
+}
+
+// Al terminar una prueba puede quedar una respuesta simulada a medio enviar: no es un error.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
+async function open(page, path) {
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+}
+
+async function setLanguage(page, language) {
+    await page.locator('#settings-toggle').click();
+    await page.locator(`#settings-panel [data-group="language"] [data-value="${language}"]`).click();
+    await page.keyboard.press('Escape');
+}
+
+const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+// Solo lo que se ve: los textos ocultos no cuentan.
+const visibleText = (page) => page.locator('body').evaluate((body) => body.innerText);
+
+test('con servidor, a quien no tiene el curso no se le pide ningún video para saber cuánto dura', async ({ page }) => {
+    // Una clase con la duración guardada y otra que todavía no la tiene; la segunda es la vista previa gratis.
+    const data = siteData(({ courses: [first] }) => Object.assign(first, { durations: [90, null], previews: [false, true] }));
+    await withServer(page, { '/api/site-data': data });
+    const videos = [];
+    page.on('request', (request) => { if (/\.mp4/.test(request.url())) videos.push(request.url().split('/').pop()); });
+    await open(page, '/');
+    await open(page, '/curso.html?curso=campo');
+    expect(videos.filter((name) => name !== 'campo-2.mp4')).toEqual([]);
+    // La que sí puede ver le dice cuánto dura, y se suma a la otra.
+    expect(videos).toContain('campo-2.mp4');
+    await expect(page.locator('#course-duration')).toHaveText(/^1:[45]\d$/);
+});
+
+test.describe('pagos por abrir (servidor sin PayPal)', () => {
+    test('la ficha muestra el precio, dice que los pagos se abren pronto y deja guardar el curso', async ({ page }) => {
+        await withServer(page);
+        await open(page, '/curso.html?curso=campo');
+        const buy = page.locator('#buy-now');
+        await expect(page.locator('#buy-price')).toHaveText('USD 39');
+        await expect(page.locator('#buy-soon')).toHaveText('Los pagos se abren pronto. Todavía no se puede comprar desde el sitio, pero puedes guardar el curso en tu carrito.');
+        await expect(buy).toHaveText('Añadir al carrito');
+        await expect(page.locator('#sticky-action')).toHaveText('Añadir al carrito');
+        await expect(page.locator('#add-course')).toBeHidden();
+        await expect(page.locator('.buy-trust')).toHaveText('El pago será con PayPal · Progreso guardado en tu cuenta');
+        expect(await visibleText(page)).not.toMatch(/Matricularme|Pago seguro|vista previa: puedes/);
+        // Guardarlo abre el carrito, que dice lo mismo y no promete cobrar.
+        await buy.click();
+        const cart = page.locator('#cart-dialog');
+        await expect(cart).toBeVisible();
+        await expect(cart.locator('.muted').first()).toHaveText('Los pagos se abren pronto. Puedes guardar cursos en tu carrito; todavía no se cobra nada.');
+        await expect(cart.locator('.cart-row')).toHaveCount(1);
+        await expect(page.locator('#checkout')).toHaveText('Ver mi pedido');
+        await page.keyboard.press('Escape');
+        await expect(buy).toHaveText('Ver mi carrito');
+        await expect(buy).toBeFocused();
+        await expect(page.locator('#add-course')).toHaveText('En el carrito');
+        // Sin sesión se puede ver el pedido: todavía no hay nada que pagar.
+        await buy.click();
+        await page.locator('#checkout').click();
+        await expect(page).toHaveURL(/\/pago\.html$/);
+        await expect(page.locator('#order-items')).toContainText('Fundamentos de trabajo de campo');
+    });
+
+    test('la portada, el catálogo y Organizaciones no prometen que hoy se puede comprar', async ({ page }) => {
+        await withServer(page);
+        await open(page, '/');
+        // Una nota por curso con precio; «Próximamente» ya dice lo suyo.
+        await expect(page.locator('.home-course .pay-soon')).toHaveText(['Los pagos se abren pronto', 'Los pagos se abren pronto']);
+        await expect(page.locator('.home-assure li').nth(1)).toHaveText('Pagos con PayPal: se abren pronto');
+        const question = page.locator('#faq details', { hasText: '¿Cómo pago?' });
+        await question.locator('summary').click();
+        await expect(question.locator('p')).toContainText('Los pagos se abren pronto: todavía no se puede comprar, pero puedes guardar cursos en tu carrito.');
+        await expect(question.locator('p')).not.toContainText('vista previa');
+        await open(page, '/catalogo.html');
+        await expect(page.locator('.cat-access')).toHaveText('Los pagos se abren pronto · Acceso inmediato con convenio');
+        await expect(page.locator('.course-row .pay-soon')).toHaveCount(2);
+        await open(page, '/organizaciones.html');
+        await expect(page.locator('.org-lead')).toContainText('los pagos en línea se abren pronto');
+        await expect(page.locator('.org-points li').first()).toContainText('Los pagos con PayPal se abren pronto');
+    });
+
+    test('también en inglés, y al cambiar de idioma sin recargar', async ({ page }) => {
+        await withServer(page);
+        await open(page, '/curso.html?curso=campo');
+        await setLanguage(page, 'en');
+        await expect(page.locator('#buy-soon')).toHaveText('Payments open soon. You can’t buy on the site yet, but you can save the course in your cart.');
+        await expect(page.locator('#buy-now')).toHaveText('Add to cart');
+        await expect(page.locator('.buy-trust')).toHaveText('Payment will be with PayPal · Progress saved in your account');
+        await page.locator('#buy-now').click();
+        await expect(page.locator('#cart-dialog .muted').first()).toHaveText('Payments open soon. You can save courses in your cart; nothing is charged yet.');
+        await expect(page.locator('#checkout')).toHaveText('View my order');
+        await open(page, '/');
+        await expect(page.locator('.home-course .pay-soon').first()).toHaveText('Payments open soon');
+        await expect(page.locator('.home-assure li').nth(1)).toHaveText('PayPal payments: opening soon');
+    });
+
+    test('quien ya tiene el curso no ve avisos de pago', async ({ page }) => {
+        await withServer(page, { '/api/me': signedIn({ course: 'campo', source: 'purchase' }, { course: 'biodiversidad', source: 'purchase' }) });
+        await open(page, '/curso.html?curso=campo');
+        await expect(page.locator('#buy-price')).toHaveText('✓ Ya lo tienes');
+        await expect(page.locator('#buy-soon')).toHaveCount(0);
+        await open(page, '/catalogo.html');
+        await expect(page.locator('.course-row .pay-soon')).toHaveCount(0);
+    });
+});
+
+test('PayPal activo: se compra como siempre y no queda ningún texto que diga lo contrario', async ({ page }) => {
+    await withServer(page, { '/api/site-data': siteData(undefined, PAYPAL) });
+    const never = /se abren pronto|todavía no se puede comprar|todavía no están activos|vista previa: puedes/i;
+    await open(page, '/curso.html?curso=campo');
+    await expect(page.locator('#buy-now')).toHaveText(/^Matricularme/);
+    await expect(page.locator('.buy-trust')).toHaveText('Pago seguro con PayPal · Progreso guardado en tu cuenta');
+    expect(await visibleText(page)).not.toMatch(never);
+    await page.locator('#add-course').click();
+    await expect(page.locator('#cart-dialog')).toBeVisible();
+    await expect(page.locator('#cart-dialog .muted').first()).toBeHidden();
+    await expect(page.locator('#checkout')).toHaveText('Ir a pagar');
+    expect(await visibleText(page)).not.toMatch(never);
+    for (const path of ['/', '/catalogo.html', '/organizaciones.html']) {
+        await open(page, path);
+        await page.locator('details').evaluateAll((all) => all.forEach((details) => { details.open = true; }));
+        expect(await visibleText(page), path).not.toMatch(never);
+    }
+});
+
+test('demostración: los textos de pago siguen siendo los de siempre', async ({ page }) => {
+    await open(page, '/curso.html?curso=campo');
+    await expect(page.locator('#buy-now')).toHaveText(/^Matricularme/);
+    await expect(page.locator('.buy-trust')).toHaveText('Pago seguro con PayPal · Progreso guardado en tu cuenta');
+    await expect(page.locator('#buy-soon')).toHaveCount(0);
+    await page.locator('#add-course').click();
+    await expect(page.locator('#cart-dialog .muted').first()).toHaveText('Los pagos todavía no están activos. No se realizará ningún cobro.');
+    await expect(page.locator('#checkout')).toHaveText('Ir a pagar');
+    await open(page, '/');
+    await expect(page.locator('.pay-soon')).toHaveCount(0);
+    const question = page.locator('#faq details', { hasText: '¿Cómo pago?' });
+    await question.locator('summary').click();
+    await expect(question.locator('p')).toContainText('Por ahora el pago está en vista previa: puedes recorrer los pasos, pero no se cobra nada.');
+});
+
+test('catálogo que no carga: se avisa, no se afirma nada de los pagos y se puede volver a intentar', async ({ page }) => {
+    const answer = await withServer(page, { '/api/site-data': 500 });
+    for (const path of ['/', '/catalogo.html', '/curso.html?curso=campo', '/pago.html']) {
+        await open(page, path);
+        await expect(page.locator('.load-notice'), path).toContainText('No pudimos cargar los cursos.');
+        await expect(page.locator('.pay-soon'), path).toHaveCount(0);
+    }
+    // Un curso que no está en los datos fijos: puede existir, así que no se dice «no encontrado».
+    await open(page, '/curso.html?curso=curso-nuevo');
+    await expect(page.locator('#course-missing h1')).toHaveText('No pudimos cargar el curso');
+    await expect(page).toHaveTitle('No pudimos cargar el curso | Solara Field School');
+    // Donde no hay cursos no hace falta el aviso.
+    await open(page, '/privacidad.html');
+    await expect(page.locator('.load-notice')).toHaveCount(0);
+    await open(page, '/catalogo.html');
+    // Hasta que salga el aviso, el sitio puede estar pidiendo el catálogo por segunda vez.
+    await expect(page.locator('.load-notice')).toBeVisible();
+    answer('/api/site-data', siteData());
+    await page.getByRole('button', { name: 'Volver a intentarlo' }).click();
+    await expect(page.locator('.course-row')).toHaveCount(3);
+    await expect(page.locator('.load-notice')).toHaveCount(0);
+});
+
+test.describe('niveles, precios y textos que vienen del servidor', () => {
+    test('nivel Avanzado y precio con centavos se ven igual en todas partes', async ({ page }) => {
+        await withServer(page, { '/api/site-data': siteData((data) => Object.assign(data.courses[0], { level: 'Avanzado', price: 29.5 })) });
+        await open(page, '/curso.html?curso=campo');
+        await expect(page.locator('#course-level')).toHaveText('Avanzado');
+        await expect(page.locator('#buy-price')).toHaveText('USD 29,50');
+        await page.locator('#buy-now').click();
+        await expect(page.locator('.cart-info small')).toHaveText('Avanzado · 2 clases');
+        await expect(page.locator('.cart-total-amount')).toHaveText('USD 29,50');
+        await open(page, '/');
+        await expect(page.locator('.home-course-price').first()).toHaveText('USD 29,50');
+        const level = page.locator('#level-filter [data-level="Avanzado"]');
+        await level.click();
+        await expect(page.locator('.home-course')).toHaveCount(1);
+        await open(page, '/catalogo.html');
+        await page.selectOption('#catalog-level', 'Avanzado');
+        await expect(page.locator('.course-row')).toHaveCount(1);
+        await setLanguage(page, 'en');
+        await expect(page.locator('#catalog-level option')).toHaveText(['All levels', 'Beginner', 'Intermediate', 'Advanced']);
+        await expect(page.locator('.course-row-price')).toHaveText('USD 29.50');
+    });
+
+    test('sin cursos avanzados no se ofrece ese nivel, y uno desconocido no se inventa', async ({ page }) => {
+        await withServer(page, { '/api/site-data': siteData((data) => { data.courses[0].level = 'Otro'; }) });
+        await open(page, '/');
+        await expect(page.locator('#level-filter [data-level="Avanzado"]')).toBeHidden();
+        await open(page, '/catalogo.html');
+        await expect(page.locator('#catalog-level option')).toHaveText(['Todos los niveles', 'Inicial', 'Intermedio']);
+        await open(page, '/curso.html?curso=campo');
+        await expect(page.locator('#course-level')).toHaveText('Nivel por definir');
+    });
+
+    test('los cuatro niveles caben en la portada a 320 px, en los dos idiomas', async ({ page }) => {
+        await withServer(page, { '/api/site-data': siteData((data) => { data.courses[1].level = 'Avanzado'; }) });
+        await page.setViewportSize({ width: 320, height: 700 });
+        await open(page, '/');
+        for (const language of ['es', 'en']) {
+            if (language === 'en') await setLanguage(page, 'en');
+            await expect(page.locator('#level-filter [data-level="Avanzado"]')).toBeVisible();
+            const edges = await page.locator('#level-filter button').evaluateAll((buttons) => buttons.map((button) => Math.round(button.getBoundingClientRect().right)));
+            expect(Math.max(...edges), language).toBeLessThanOrEqual(300);
+            expect(await overflow(page), language).toBe(0);
+        }
+    });
+
+    test('el HTML dentro de un título o una descripción se ve como texto, nunca se ejecuta', async ({ page }) => {
+        const trap = '<img src="x" onerror="window.atrapado = true" data-trampa> "Campo"';
+        await withServer(page, { '/api/site-data': siteData((data) => {
+            for (const text of [data.courses[0], data.englishCourses.campo]) Object.assign(text, { title: trap, description: trap });
+        }) });
+        await open(page, '/curso.html?curso=campo');
+        await page.locator('#buy-now').click();
+        await expect(page.locator('.cart-info strong')).toHaveText(trap);
+        await expect(page.locator('.cart-remove')).toHaveAttribute('aria-label', `Quitar ${trap}`);
+        for (const path of [null, '/', '/catalogo.html']) {
+            if (path) await open(page, path);
+            await expect(page.locator('[data-trampa]')).toHaveCount(0);
+            expect(await page.evaluate(() => window.atrapado)).toBeUndefined();
+        }
+    });
+});
+
+test.describe('beca', () => {
+    const scholarship = async (page, course) => {
+        await withServer(page, { '/api/me': signedIn(), 'POST /api/me/scholarship': { course, institution: 'Colegio Prueba' } });
+        await open(page, `/curso.html?curso=${course}`);
+        await page.locator('#buy-now').click();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#cart-count')).toHaveText('1');
+        await page.locator('#scholarship-toggle').click();
+        await page.fill('#scholarship-code', 'BECA-1');
+        await page.locator('#scholarship-form button').click();
+    };
+
+    test('curso disponible: queda tuyo al momento, sale del carrito y la tarjeta deja de ofrecer la compra', async ({ page }) => {
+        await scholarship(page, 'campo');
+        const next = page.locator('#buy-message a');
+        await expect(page.locator('#buy-message')).toContainText('¡Listo! Tu beca de Colegio Prueba te da acceso a este curso.');
+        await expect(next).toHaveText('Empezar la clase 1');
+        await expect(next).toHaveAttribute('href', './campus.html#curso/campo/1');
+        await expect(next).toBeFocused();
+        await expect(page.locator('#buy-price')).toHaveText('✓ Ya lo tienes');
+        await expect(page.locator('#buy-now')).toHaveText('Empezar la clase 1');
+        await expect(page.locator('#buy-soon')).toHaveCount(0);
+        await expect(page.locator('#scholarship-form')).toBeHidden();
+        await expect(page.locator('#cart-count')).toHaveText('0');
+    });
+
+    test('Early Bird: dice cuándo abren las clases y lleva a «Mis cursos», no a una clase cerrada', async ({ page }) => {
+        await scholarship(page, 'biodiversidad');
+        await expect(page.locator('#buy-message')).toContainText(/Las clases se abren el \d{1,2} de \p{L}+ de \d{4}\./u);
+        await expect(page.locator('#buy-message a')).toHaveText('Ver en mi campus');
+        await expect(page.locator('#buy-message a')).toHaveAttribute('href', './campus.html#cursos');
+        await expect(page.locator('#buy-price')).toHaveText('✓ Reservado');
+    });
+});
+
+test('curso comprado desde otro dispositivo: la ficha y el carrito se ponen al día sin recargar', async ({ page }) => {
+    const answer = await withServer(page, { '/api/me': signedIn() });
+    await open(page, '/curso.html?curso=campo');
+    await page.locator('#buy-now').click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#cart-count')).toHaveText('1');
+    answer('/api/me', signedIn({ course: 'campo', source: 'purchase', order: 'SOL-1' }));
+    await page.evaluate(async () => (await import('./js/backend.js')).refreshAccount());
+    await expect(page.locator('#buy-price')).toHaveText('✓ Ya lo tienes');
+    await expect(page.locator('#course-progress-card')).toContainText('Tu progreso');
+    await expect(page.locator('#cart-count')).toHaveText('0');
+});
+
+test.describe('ficha: tarjeta de avance', () => {
+    const withSample = siteData((data) => { data.courses[0].previews = [true, false]; });
+
+    test('sin el curso y sin clase de muestra, no aparece', async ({ page }) => {
+        await withServer(page);
+        await open(page, '/curso.html?curso=campo');
+        await expect(page.locator('#course-progress-card')).toBeHidden();
+    });
+
+    test('sin el curso, ofrece la clase de muestra y la reproduce en la misma página', async ({ page }) => {
+        await withServer(page, { '/api/site-data': withSample });
+        await open(page, '/curso.html?curso=campo');
+        const card = page.locator('#course-progress-card');
+        await expect(card).toContainText('Clase de muestra');
+        await expect(card).not.toContainText('Tu progreso');
+        await card.getByRole('button', { name: 'Ver clase de muestra' }).click();
+        await expect(page.locator('#lesson-preview video')).toBeVisible();
+        await expect(page).toHaveURL(/curso\.html\?curso=campo$/);
+    });
+
+    test('con el curso, muestra el avance guardado en la cuenta', async ({ page }) => {
+        await withServer(page, { '/api/site-data': withSample, '/api/me': signedIn({ course: 'campo', source: 'purchase' }) });
+        await open(page, '/curso.html?curso=campo');
+        const card = page.locator('#course-progress-card');
+        await expect(card).toContainText('Tu progreso');
+        await expect(card.locator('.cpc-note')).toContainText('Se guarda en tu cuenta.');
+        await expect(card.getByRole('link', { name: 'Empezar clase 1' })).toHaveAttribute('href', './campus.html#curso/campo/1');
+    });
+});
+
+test('curso inexistente: el título de la pestaña cambia con el idioma', async ({ page }) => {
+    await open(page, '/curso.html?curso=no-existe');
+    await expect(page).toHaveTitle('Curso no encontrado | Solara Field School');
+    await setLanguage(page, 'en');
+    await expect(page).toHaveTitle('Course not found | Solara Field School');
+});
+
+test('menú principal: marca la página actual también sin «.html» en la dirección', async ({ page }) => {
+    for (const [path, name] of [['/catalogo', 'Cursos'], ['/catalogo.html', 'Cursos'], ['/organizaciones', 'Organizaciones']]) {
+        await open(page, path);
+        await expect(page.locator('#main-navigation [aria-current="page"]'), path).toHaveText([name]);
+    }
+});
+
+test('portada: «1 disponible» en singular', async ({ page }) => {
+    await withServer(page);
+    await open(page, '/');
+    await expect(page.locator('#results')).toHaveText('3 cursos · 1 disponible');
+});
+
+test('portada en inglés: «Intermediate» cabe en su columna a cualquier ancho', async ({ page }) => {
+    await open(page, '/');
+    await setLanguage(page, 'en');
+    await expect(page.locator('.home-course-level').nth(1)).toContainText('Intermediate');
+    for (const width of [320, 768, 900, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        const cut = await page.locator('.home-course-stats dd').evaluateAll((all) => all.filter((value) => value.scrollWidth > value.clientWidth).map((value) => value.textContent));
+        expect(cut, `${width} px`).toEqual([]);
+        expect(await overflow(page), `${width} px`).toBe(0);
+    }
+});
+
+test('portada: «Certificado» y «Por curso» no se parten en el celular, tampoco con el texto grande', async ({ page }) => {
+    await page.goto('/index.html');
+    for (const language of ['es', 'en']) for (const size of ['normal', 'large', 'xlarge']) for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        const split = await page.evaluate(([lang, text]) => {
+            document.querySelector(`[data-group="language"] [data-value="${lang}"]`).click();
+            document.documentElement.dataset.a11yText = text;
+            return [...document.querySelectorAll('.home-facts strong')].filter((node) => {
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1;
+            }).map((node) => node.textContent);
+        }, [language, size]);
+        expect(split, `${language} ${size} ${width} px`).toEqual([]);
+    }
+});
+
+test('ficha de un curso Próximamente: después de pedir el aviso, el botón lo dice y sigue activo', async ({ page }) => {
+    await withServer(page, { 'POST /api/courses/sendero/notify': { ok: true }, '/api/me': signedIn(), '/api/site-data': siteData((data) => { Object.assign(data.courses.find((course) => course.id === 'sendero'), { state: 'soon', price: null }); }) });
+    await open(page, '/curso.html?curso=sendero');
+    const button = page.locator('#buy-now');
+    await expect(button).toHaveText('Avísame cuando esté disponible');
+    await button.click();
+    await page.locator('#notify-form [name=consent]').check();
+    await page.locator('#notify-form [type=submit]').click();
+    await expect(page.locator('.notify-done')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(button).toHaveText('Te avisaremos cuando abra');
+    await expect(page.locator('#sticky-action')).toHaveText('Te avisaremos');
+    await expect(button).toBeEnabled();
+    await setLanguage(page, 'en');
+    await expect(button).toHaveText('We’ll let you know when it opens');
+    await page.reload();
+    await expect(button).toHaveText('We’ll let you know when it opens');
+});
+
+test('catálogo: fecha estimada con nombre, y sin fecha no se inventa una', async ({ page }) => {
+    await withServer(page);
+    await open(page, '/catalogo.html');
+    await expect(page.locator('.course-row-note')).toHaveText('Fecha estimada: 1 de marzo de 2027.');
+    await page.unrouteAll();
+    await withServer(page, { '/api/site-data': siteData((data) => { data.courses.find((course) => course.id === 'sendero').launchDate = null; }) });
+    await open(page, '/catalogo.html');
+    await expect(page.locator('.course-row-note')).toHaveText('Estamos preparando este curso.');
+});
+
+test('catálogo en el celular: los filtros se abren con un botón y los cursos quedan a la vista', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, '/catalogo.html');
+    const toggle = page.locator('#catalog-toggle');
+    const filters = page.locator('#catalog-school, #catalog-path, #catalog-level, #catalog-reset, .cat-checks');
+    await expect(toggle).toHaveText('Filtros');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    for (const filter of await filters.all()) await expect(filter).toBeHidden();
+    await expect(page.locator('#catalog-search')).toBeVisible();
+    expect(await page.locator('.course-row').first().evaluate((card) => card.getBoundingClientRect().top)).toBeLessThan(844);
+    await toggle.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    for (const filter of await filters.all()) await expect(filter).toBeVisible();
+    // Dice cuántos hay puestos, también en inglés y al volver a la página con ellos en la dirección.
+    await page.selectOption('#catalog-school', 'biodiversidad');
+    await page.selectOption('#catalog-level', 'Intermedio');
+    await expect(toggle).toHaveText('Filtros (2)');
+    await setLanguage(page, 'en');
+    await expect(toggle).toHaveText('Filters (2)');
+    await page.reload();
+    await expect(toggle).toHaveText('Filters (2)');
+    await expect(page.locator('.course-row')).toHaveCount(1);
+    await toggle.click();
+    await page.locator('#catalog-reset').click();
+    await expect(toggle).toHaveText('Filters');
+    // Con pantalla angosta o letra grande el botón baja de línea y nada se sale. En pantallas anchas no hace falta.
+    for (const [width, scale] of [[320, 100], [320, 175], [390, 175], [640, 100]]) {
+        await page.evaluate((value) => localStorage.setItem('solara-a11y', JSON.stringify({ scale: value })), scale);
+        await page.setViewportSize({ width, height: 844 });
+        await open(page, '/catalogo.html');
+        await expect(toggle, `${width} px, letra al ${scale} %`).toBeVisible();
+        expect(await overflow(page), `${width} px, letra al ${scale} %`).toBe(0);
+    }
+    await page.evaluate(() => localStorage.removeItem('solara-a11y'));
+    await page.setViewportSize({ width: 1024, height: 844 });
+    await open(page, '/catalogo.html');
+    await expect(toggle).toBeHidden();
+    for (const filter of await filters.all()) await expect(filter).toBeVisible();
+});
+
+test('catálogo: las escuelas sin cursos dicen «Próximamente» y al elegirlas no parecen un error', async ({ page }) => {
+    await open(page, '/catalogo.html');
+    const school = page.locator('#catalog-school');
+    const soon = schools.filter(({ topic }) => !courses.some((course) => course.topic === topic));
+    expect(soon.length).toBeGreaterThan(0);
+    expect(await school.locator('option', { hasText: 'Próximamente' }).evaluateAll((options) => options.map((option) => option.value))).toEqual(soon.map(({ id }) => id));
+    await school.selectOption(soon[0].id);
+    await expect(page.locator('.cat-empty p').first()).toHaveText('Los cursos de esta escuela llegan pronto.');
+    await setLanguage(page, 'en');
+    await expect(school.locator('option', { hasText: 'Coming soon' })).toHaveCount(soon.length);
+});
+
+test.describe('buscador', () => {
+    test('Escape cierra también desde los botones del panel, y «Cerrar» lo deja cerrado', async ({ page }) => {
+        await open(page, '/catalogo.html');
+        const input = page.locator('#search-input');
+        const panel = page.locator('#search-panel');
+        await input.click();
+        await input.fill('biodiversidad');
+        await expect(panel).toBeVisible();
+        await panel.locator('.d-search-close').focus();
+        await page.keyboard.press('Escape');
+        await expect(panel).toBeHidden();
+        await expect(input).toBeFocused();
+        await input.press('ArrowDown');
+        await expect(panel).toBeVisible();
+        await panel.locator('.d-search-close').click();
+        await expect(panel).toBeHidden();
+        await expect(input).toHaveValue('biodiversidad');
+    });
+
+    test('el texto de ejemplo nunca se corta: si no cabe, dice «Buscar»', async ({ page }) => {
+        await open(page, '/catalogo.html');
+        const input = page.locator('#search-input');
+        const fits = () => input.evaluate((field) => {
+            const pen = document.createElement('canvas').getContext('2d');
+            const style = getComputedStyle(field);
+            pen.font = style.font;
+            return pen.measureText(field.placeholder).width <= field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        });
+        for (const width of [1280, 1024, 900, 768, 390, 320]) {
+            await page.setViewportSize({ width, height: 800 });
+            await expect.poll(fits, { message: `${width} px` }).toBe(true);
+        }
+        await page.setViewportSize({ width: 900, height: 800 });
+        await expect(input).toHaveAttribute('placeholder', 'Buscar');
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await expect(input).toHaveAttribute('placeholder', 'Busca cursos, artículos o temas');
+    });
+
+    test('blog: el texto de ejemplo cabe en cualquier celular, en los dos idiomas', async ({ page }) => {
+        await open(page, '/blog.html');
+        const input = page.locator('#blog-search');
+        const fits = () => input.evaluate((field) => {
+            const pen = document.createElement('canvas').getContext('2d');
+            const style = getComputedStyle(field);
+            pen.font = style.font;
+            return pen.measureText(field.placeholder).width <= field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        });
+        for (const [language, short, long] of [['es', 'Buscar artículos', 'Busca artículos, ideas o guías…'], ['en', 'Search articles', 'Search articles, ideas, guides…']]) {
+            await page.setViewportSize({ width: 1280, height: 800 });
+            await setLanguage(page, language);
+            await expect(input).toHaveAttribute('placeholder', long);
+            for (const width of [390, 360, 320]) {
+                await page.setViewportSize({ width, height: 800 });
+                await expect(input).toHaveAttribute('placeholder', short);
+                await expect.poll(fits, { message: `${language} ${width} px` }).toBe(true);
+            }
+        }
+    });
+});
+
+test.describe('menú de la cuenta', () => {
+    const signIn = async (page, path = '/catalogo.html') => {
+        await page.goto('/privacidad.html');
+        await page.evaluate(() => localStorage.setItem('solara-demo-session', JSON.stringify({ account: 'demo' })));
+        await open(page, path);
+    };
+
+    test('sin sesión, el botón es un enlace a iniciar sesión y no hay menú', async ({ page }) => {
+        await open(page, '/catalogo.html');
+        const link = page.locator('#account-link');
+        await expect(link).toHaveAttribute('href', './login.html');
+        await expect(link).not.toHaveAttribute('aria-expanded');
+        await expect(page.locator('#account-menu')).toBeHidden();
+    });
+
+    test('con teclado: abre, se recorre con flechas, cierra con Escape y al salir con Tab', async ({ page }) => {
+        await signIn(page);
+        const link = page.locator('#account-link');
+        const menu = page.locator('#account-menu');
+        await expect(link).toHaveAttribute('aria-expanded', 'false');
+        await expect(link).toHaveAccessibleName('Mi campus: menú de la cuenta');
+        await link.focus();
+        await page.keyboard.press('Enter');
+        await expect(menu).toBeVisible();
+        await expect(link).toHaveAttribute('aria-expanded', 'true');
+        await expect(menu.getByRole('link')).toHaveText(['Mi campus', 'Mis cursos', 'Mis créditos', 'Pagos y facturación', 'Mi perfil']);
+        await expect(menu.getByRole('link', { name: 'Mi campus' })).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        await expect(menu.getByRole('link', { name: 'Mis cursos' })).toBeFocused();
+        await page.keyboard.press('End');
+        await expect(menu.getByRole('button', { name: 'Cerrar sesión' })).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(menu).toBeHidden();
+        await expect(link).toBeFocused();
+        await page.keyboard.press('Space');
+        await expect(menu.getByRole('link', { name: 'Mi campus' })).toBeFocused();
+        for (let step = 0; step < 6; step += 1) await page.keyboard.press('Tab');
+        await expect(menu).toBeHidden();
+    });
+
+    test('con el ratón: abre, lleva a cada parte del campus y se cierra al hacer clic afuera', async ({ page }) => {
+        await signIn(page, '/blog.html');
+        const link = page.locator('#account-link');
+        const menu = page.locator('#account-menu');
+        await link.click();
+        await expect(menu).toBeVisible();
+        await page.locator('h1').first().click();
+        await expect(menu).toBeHidden();
+        await link.click();
+        await menu.getByRole('link', { name: 'Mis cursos' }).click();
+        await expect(page).toHaveURL(/campus\.html#cursos$/);
+        await open(page, '/blog.html');
+        await link.click();
+        await menu.getByRole('link', { name: 'Mi perfil' }).click();
+        await expect(page).toHaveURL(/campus\.html#perfil$/);
+    });
+
+    test('cabe entero a 320 px, con renglones de 44 px', async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 640 });
+        await signIn(page);
+        await page.locator('#account-link').click();
+        const box = await page.locator('#account-menu').boundingBox();
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(320);
+        expect(await overflow(page)).toBe(0);
+        const heights = await page.locator('#account-menu :is(a, button)').evaluateAll((items) => items.map((item) => item.getBoundingClientRect().height));
+        expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+    });
+
+    test('cerrar sesión: la página queda abierta, ya sin la cuenta', async ({ page }) => {
+        await signIn(page, '/blog.html');
+        await page.locator('#account-link').click();
+        await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+        await expect(page.locator('#account-link')).toHaveText('Iniciar sesión');
+        await expect(page).toHaveURL(/blog\.html$/);
+    });
+
+    test('si no se pudo cerrar, lo dice y la sesión sigue abierta; al volver a intentar, se cierra', async ({ page }) => {
+        const answer = await withServer(page, { '/api/me': signedIn(), 'POST /api/auth/logout': 500 });
+        await open(page, '/catalogo.html');
+        const link = page.locator('#account-link');
+        const button = page.getByRole('button', { name: 'Cerrar sesión' });
+        await link.click();
+        await button.click();
+        await expect(page.locator('#account-menu [role="alert"]')).not.toBeEmpty();
+        await expect(button).toBeEnabled();
+        await expect(link).toHaveText('Mi campus');
+        answer('POST /api/auth/logout', { ok: true });
+        answer('/api/me', { user: null });
+        await button.click();
+        await expect(link).toHaveText('Iniciar sesión');
+    });
+});
+
+test('Ayuda: en un celular, mientras se escribe en un campo queda solo su ícono', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await withServer(page);
+    await page.goto('./login.html#crear');
+    const help = page.locator('.help-bubble');
+    const width = () => help.evaluate((button) => Math.round(button.getBoundingClientRect().width));
+    const whole = await width();
+    await page.locator('#signup-first').focus();
+    await expect.poll(width).toBeLessThan(whole - 30);
+    await expect(help).toHaveAccessibleName('Ayuda');
+    await page.locator('#signup-first').blur();
+    await expect.poll(width).toBe(whole);
+    // En una casilla no hay teclado en pantalla: no cambia.
+    await page.locator('#signup-marketing').focus();
+    expect(await width()).toBe(whole);
+});
+
+test('el aviso del entorno es una zona con nombre, en los dos idiomas', async ({ page }) => {
+    await open(page, '/catalogo.html');
+    await expect(page.getByRole('complementary', { name: 'Aviso del entorno' })).toContainText('Versión de demostración');
+    await setLanguage(page, 'en');
+    await expect(page.getByRole('complementary', { name: 'Environment notice' })).toContainText('Demo version');
+});
+
+test('garantía predeterminada: los mismos 7 días de las condiciones de uso', async ({ page }) => {
+    expect(salesPage.guarantee.days).toBe(7);
+    await open(page, '/condiciones.html');
+    await expect(page.locator('main')).toContainText('dentro de los 7 días naturales después de la compra');
+});
+
+test('organizaciones: un mensaje para cada tipo de organización, sin salirse a 320 px', async ({ page }) => {
+    await open(page, '/organizaciones.html');
+    const kinds = page.locator('.org-kinds li');
+    await expect(kinds.locator('strong')).toHaveText(['Campamentos', 'Centros de naturaleza', 'Organizaciones juveniles', 'Escuelas y colegios']);
+    expect(new Set(await kinds.locator('span').allTextContents()).size).toBe(4);
+    await setLanguage(page, 'en');
+    await expect(kinds.locator('strong')).toHaveText(['Camps', 'Nature centers', 'Youth organizations', 'Schools']);
+    await page.setViewportSize({ width: 320, height: 700 });
+    expect(await overflow(page)).toBe(0);
+});
+
+test('fotos: el celular baja copias livianas y una foto subida desde el panel se usa tal cual', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    const photos = [];
+    page.on('request', (request) => { const { pathname } = new URL(request.url()); if (pathname.endsWith('.jpg')) photos.push(pathname); });
+    for (const path of ['/', '/catalogo.html', '/blog.html', '/cursos/biodiversidad.html']) {
+        photos.length = 0;
+        await page.goto(path, { waitUntil: 'networkidle' });
+        for (const image of await page.locator('main img[srcset]').all()) if (await image.isVisible()) await image.scrollIntoViewIfNeeded();
+        await expect.poll(() => photos.filter((file) => /^\/media\/(480|960)\//.test(file)).length, path).toBeGreaterThan(0);
+        const originals = photos.filter((file) => Object.hasOwn(SITE_PHOTOS, file.slice('/media/'.length, -'.jpg'.length)));
+        expect(originals, `${path}: fotos completas`).toEqual([]);
+    }
+    await withServer(page, { '/api/site-data': siteData((site) => { site.courses[0].image = 'subida-en-el-panel'; }) });
+    await page.route('**/media/subida-en-el-panel.jpg', (route) => route.fulfill({ path: 'site/media/480/field.jpg' }));
+    await page.goto('/catalogo.html');
+    const uploaded = page.locator('.course-row-media img[src="./media/subida-en-el-panel.jpg"]').first();
+    await expect(uploaded).toBeVisible();
+    expect(await uploaded.getAttribute('srcset')).toBeNull();
+    await context.close();
+});
+
+test('portada: las copias escritas en el HTML son las de photos.js', () => {
+    const html = readFileSync(new URL('../../site/index.html', import.meta.url), 'utf8');
+    const found = [...html.matchAll(/src="\.\/media\/([a-z-]+)\.jpg" srcset="([^"]+)"/g)];
+    expect(found.length).toBe(5);
+    for (const [, name, written] of found) expect(written, name).toBe(srcset(name));
+});

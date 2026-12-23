@@ -1,5 +1,6 @@
 // Datos de la cuenta según las políticas 1.0: obligatorios y opcionales al registrarse, lo que la
 // persona aceptó (versión de las condiciones, mayoría de edad y novedades) y cambios desde el panel.
+// También lo que recibe de sus cursos (guías de las clases y cursos que no están disponibles).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -8,7 +9,10 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { createEnv, seed } from '../support/fakes.mjs';
 import { registerRequest, storeUserRequest, updateUserRequest, splitName } from '../../src/requests/people.js';
-import { register } from '../../src/services/AccountService.js';
+import { profile, register } from '../../src/services/AccountService.js';
+import { publicCatalog } from '../../src/services/CatalogService.js';
+import { createSession, currentUser } from '../../src/lib/auth.js';
+import { hashPassword } from '../../src/lib/crypto.js';
 import * as users from '../../src/services/UserService.js';
 import { User, EDUCATION_LEVELS } from '../../src/models/User.js';
 import { TERMS_VERSION } from '../../src/config/legal.js';
@@ -107,4 +111,48 @@ test('cuentas anteriores: el nombre completo se separa en nombre y apellidos', a
         { first_name: 'Ana', last_name: 'Mora Jiménez', marketing_opt_in: 0 },
         { first_name: 'Jefa', last_name: '', marketing_opt_in: 0 }
     ]);
+});
+
+// ---------- Lo que la cuenta recibe de sus cursos ----------
+
+test('la guía de una clase de pago no sale en el catálogo público: llega con la cuenta de quien tiene el curso', async () => {
+    const env = createEnv();
+    await seed(env, {
+        schools: [{ id: 'campo', topic: 'campo' }],
+        courses: [
+            { id: 'campo', topic: 'campo' }, { id: 'viejo', topic: 'campo', status: 'archived' }, { id: 'corregir', topic: 'campo', status: 'draft', title: 'En arreglo' },
+            { id: 'reserva', topic: 'campo', status: 'coming_soon', early_price_cents: 1000, launch_date: '2999-01-01' }
+        ],
+        lessons: ['campo', 'viejo', 'corregir', 'reserva'].flatMap((course) => [1, 2].map((position) => ({ id: `${course}-${position}`, course, position, is_preview: position === 1 ? 1 : 0 }))),
+        users: [{ id: 'ana' }, { id: 'beto' }, { id: 'jefa', role: 'admin' }]
+    });
+    await env.DB.prepare("UPDATE lessons SET guide_es = 'Paso ' || id, guide_en = 'Step ' || id").run();
+    const site = await publicCatalog(env);
+    const guides = (id) => site.courses.find((course) => course.id === id).lessons.map((lesson) => lesson[2]);
+    assert.deepEqual([guides('campo'), site.englishCourses.campo[2].map((lesson) => lesson[2])], [['Paso campo-1', ''], ['Step campo-1', '']]);
+    assert.deepEqual(guides('reserva'), ['', ''], 'antes del lanzamiento no se envía ninguna');
+
+    for (const user of ['ana', 'jefa']) await env.DB.prepare("INSERT INTO enrollments (user_id, course_id, source) SELECT ?, id, 'admin' FROM courses").bind(user).run();
+    const own = async (id) => profile(env, await User.find(env.DB, id));
+    const ana = await own('ana');
+    assert.deepEqual(ana.guides, { campo: { 0: ['Paso campo-1', 'Step campo-1'], 1: ['Paso campo-2', 'Step campo-2'] }, viejo: { 0: ['Paso viejo-1', 'Step viejo-1'], 1: ['Paso viejo-2', 'Step viejo-2'] } });
+    assert.deepEqual(ana.unavailable, [{ id: 'corregir', title: ['En arreglo', 'En arreglo'] }], 'un curso suyo que volvió a borrador se nombra, sin su contenido');
+    assert.ok((await own('jefa')).guides.reserva, 'el equipo la ve antes del lanzamiento');
+    const beto = await own('beto');
+    assert.deepEqual([beto.guides, beto.unavailable], [{}, []]);
+});
+
+test('la cuenta dice si tiene contraseña propia y si confirmó su correo, sin enviar la contraseña', async () => {
+    const env = createEnv();
+    await seed(env, { users: [{ id: 'rapida' }, { id: 'propia', password_hash: await hashPassword('clave-segura-1') }] });
+    await env.DB.prepare("UPDATE users SET email_verified = 1 WHERE id = 'rapida'").run();
+    const session = async (id) => {
+        const cookie = (await createSession(env, new Request('http://localhost/'), id)).split(';')[0];
+        return currentUser(env, new Request('http://localhost/', { headers: { Cookie: cookie } }));
+    };
+    const { user: quick } = await profile(env, await session('rapida'));
+    const { user: own } = await profile(env, await session('propia'));
+    assert.deepEqual([quick.hasPassword, quick.emailVerified, own.hasPassword, own.emailVerified], [false, true, true, false]);
+    assert.equal(/disabled|pbkdf2|password_hash/.test(JSON.stringify([quick, own])), false);
+    assert.ok((await session('propia')).password_hash.length < 10, 'la sesión no lleva la contraseña guardada');
 });

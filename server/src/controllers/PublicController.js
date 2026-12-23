@@ -1,7 +1,8 @@
 // Rutas públicas: estado del servidor, catálogo para el sitio, mensajes «Escríbenos», «Avísame» y cupones.
-import { json, readJson, badRequest, conflict, notFound, clientIp } from '../lib/http.js';
+import { json, readJson, badRequest, conflict, notFound, clientNetwork } from '../lib/http.js';
 import { newId } from '../lib/crypto.js';
-import { currentUser, checkAttempts, recordFailure } from '../lib/auth.js';
+import { bool } from '../lib/validate.js';
+import { currentUser, takeAttempt, undoAttempt } from '../lib/auth.js';
 import { paypalEnabled } from '../lib/paypal.js';
 import { configuredProviders } from '../lib/oauth.js';
 import { Certificate, normalizeFolio } from '../models/Certificate.js';
@@ -54,13 +55,11 @@ export async function sendFeedback(request, env) {
     const body = await readJson(request, 16 * 1024);
     // Campo trampa: los robots suelen llenarlo; las personas no lo ven.
     if (body.website) return json({ ok: true }, { status: 202 });
-    const bucket = [`feedback:${clientIp(request)}`];
-    await checkAttempts(env, bucket);
     const user = await currentUser(env, request);
-    const entry = { id: newId(), ...feedbackRequest(body, user), user_id: user?.id ?? null };
+    const entry = { id: newId(), ...feedbackRequest(body, user) };
+    // Cada mensaje cuenta como «intento» para limitar el envío masivo (8 cada 15 minutos por red).
+    await takeAttempt(env, { [`feedback:${clientNetwork(request)}`]: null });
     await Feedback.create(env.DB, entry);
-    // Cada mensaje cuenta como «intento» para limitar el envío masivo (8 cada 15 minutos por IP).
-    await recordFailure(env, bucket);
     return json({ ok: true, id: entry.id }, { status: 201 });
 }
 
@@ -72,26 +71,23 @@ export async function notifyCourse(request, env, { id }) {
     const course = await Course.find(env.DB, id);
     if (!course || saleOf(course).state === 'hidden') throw notFound('Curso no encontrado.');
     if (saleOf(course).state !== 'soon') throw conflict('Este curso ya se puede comprar.');
-    const bucket = [`lead:${clientIp(request)}`];
-    await checkAttempts(env, bucket);
     const user = await currentUser(env, request);
     const data = leadRequest(body, user);
-    await CourseLead.save(env.DB, { ...data, course_id: id, user_id: user?.id ?? null, consent_at: new Date().toISOString() });
-    // Cuenta como intento para limitar los envíos masivos (8 cada 15 minutos por IP).
-    await recordFailure(env, bucket);
+    // Cuenta como intento para limitar los envíos masivos (8 cada 15 minutos por red).
+    await takeAttempt(env, { [`lead:${clientNetwork(request)}`]: null });
+    await CourseLead.save(env.DB, { ...data, marketing: bool(body.marketing), course_id: id, user_id: user?.email === data.email ? user.id : null, consent_at: new Date().toISOString() });
     return json({ ok: true }, { status: 201 });
 }
 
 // Revisa un código sin revelar cuáles existen: solo dice si sirve y cuánto descuenta.
 export async function checkCoupon(request, env) {
     const body = await readJson(request);
-    const bucket = [`coupon:${clientIp(request)}`];
-    await checkAttempts(env, bucket);
-    const coupon = await findValidCoupon(env, couponCheckRequest(body));
-    if (!coupon) {
-        await recordFailure(env, bucket);
-        throw badRequest('El código de descuento no es válido o ya venció.', { field: 'code' });
-    }
+    const code = couponCheckRequest(body);
+    const limits = { [`coupon:${clientNetwork(request)}`]: null };
+    await takeAttempt(env, limits);
+    const coupon = await findValidCoupon(env, code);
+    if (!coupon) throw badRequest('El código de descuento no es válido o ya venció.', { field: 'code' });
+    await undoAttempt(env, limits);
     return json({ code: coupon.code, kind: coupon.kind, value: Coupon.serialize(coupon).value, label: [coupon.label_es, coupon.label_en] });
 }
 

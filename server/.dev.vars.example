@@ -1,0 +1,42 @@
+# Plantilla de las variables de tu computadora. Cópiala como server/.dev.vars y quita el «#» de lo que vayas a usar:
+#   Copy-Item server/.dev.vars.example server/.dev.vars
+# server/.dev.vars no se sube a git. En producción estas claves no van en un archivo: se guardan en Cloudflare
+# (server/README.md → «Publicar en producción»). Nunca escribas claves reales en esta plantilla.
+
+# ---------- Entorno ----------
+# Sin APP_ENV=development, el servidor se comporta como producción.
+APP_ENV=development
+# «Simular pago aprobado» en lugar de cobrar. Solo tiene efecto en tu computadora.
+DEMO_PAYMENTS=true
+# Código propio de 24 caracteres o más, para crear el primer administrador con POST /api/setup y para
+# «npm.cmd run server:smoke». Si lo creas con «npm.cmd run server:admin», no hace falta.
+#SETUP_TOKEN=
+
+# ---------- Correo de «¿Olvidaste tu contraseña?» ----------
+# Sin nada aquí, el enlace solo aparece en la terminal de «npm.cmd run server:dev».
+# cloudflare = correo simulado: no sale a internet y la terminal dice en qué archivo quedó.
+#MAIL_PROVIDER=cloudflare
+# Clave de Google: la escribe «npm.cmd run server:google-key -- <archivo.json>». Con ella el correo sale DE VERDAD.
+#GOOGLE_SERVICE_ACCOUNT=
+# Correos que tu plan deja enviar en 24 horas (2000 si no se pone). Solo cambia el contador del panel.
+#MAIL_DAILY_LIMIT=
+
+# ---------- Inicio rápido (cada servicio aparece solo con todas sus claves) ----------
+# Las escribe «npm.cmd run server:oauth-keys -- google <archivo.json>» o «npm.cmd run server:oauth-keys -- microsoft».
+#GOOGLE_CLIENT_ID=
+#GOOGLE_CLIENT_SECRET=
+#MICROSOFT_CLIENT_ID=
+#MICROSOFT_CLIENT_SECRET=
+# Apple no acepta localhost: estas cuatro solo sirven en producción.
+#APPLE_CLIENT_ID=
+#APPLE_TEAM_ID=
+#APPLE_KEY_ID=
+#APPLE_PRIVATE_KEY=
+
+# ---------- PayPal: apagado a propósito, todavía no hay cuenta oficial ----------
+# Ver server/README.md → «PayPal: qué falta para encenderlo». Las escribe «npm.cmd run server:paypal-keys», que aquí
+# solo acepta claves de prueba (Sandbox).
+#PAYPAL_CLIENT_ID=
+#PAYPAL_SECRET=
+# sandbox = cuentas de prueba, sin dinero real. En tu computadora no uses live: haría cobros de verdad.
+#PAYPAL_ENV=sandbox

@@ -1,6 +1,10 @@
 // Pruebas del sitio estático `site/` con Playwright: npm run test:site
 import { defineConfig, devices } from '@playwright/test';
 
+// Otro puerto (por ejemplo, para probar dos copias a la vez): SITE_TEST_PORT=8876 npm run test:site
+const port = Number(process.env.SITE_TEST_PORT ?? 8875);
+const origin = `http://127.0.0.1:${port}`;
+
 export default defineConfig({
     testDir: 'tests/e2e',
     timeout: 30_000,
@@ -10,9 +14,9 @@ export default defineConfig({
     // en español, así que empiezan con el español elegido; las de inglés usan test.use({ storageState: … }).
     // La ventana «Invita y gana» de la portada no sale (taparía la portada); se prueba aparte en credits.spec.mjs.
     use: {
-        baseURL: 'http://127.0.0.1:8875', trace: 'off',
-        storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:8875', localStorage: [{ name: 'solara-language', value: '["es"]' }, { name: 'solara-referral-off', value: 'pruebas' }] }] }
+        baseURL: origin, trace: 'off',
+        storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: 'solara-language', value: '["es"]' }, { name: 'solara-referral-off', value: 'pruebas' }] }] }
     },
-    webServer: { command: 'node scripts/serve-site.mjs 8875', url: 'http://127.0.0.1:8875', reuseExistingServer: true },
+    webServer: { command: `node scripts/serve-site.mjs ${port}`, url: origin, reuseExistingServer: process.env.SITE_TEST_REUSE === '1' },
     projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }]
 });

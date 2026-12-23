@@ -8,7 +8,7 @@ import { School, SCHOOL_COLORS, SCHOOL_SHAPES } from '../models/School.js';
 import { LearningPath } from '../models/LearningPath.js';
 import { Media } from '../models/Media.js';
 
-const position = (value) => integer(value ?? 0, { field: 'position', min: 0, max: 10000 });
+const position = (value) => integer(value || 0, { field: 'position', min: 0, max: 10000 });
 const englishOr = (value, fallback, max) => text(value, { field: 'title_en', max }) || fallback;
 
 export const identifier = (body) => slug(body.id);
@@ -78,7 +78,7 @@ export function lessonRequest(body) {
 export function lessonOrderRequest(body, currentIds) {
     const current = new Set(currentIds);
     const order = Array.isArray(body.ids) ? body.ids.map(String) : [];
-    if (order.length !== current.size || new Set(order).size !== order.length || order.some((id) => !current.has(id))) throw badRequest('La lista de clases no coincide con las del curso.');
+    if (order.length !== current.size || new Set(order).size !== order.length || order.some((id) => !current.has(id))) throw badRequest('La lista de clases no coincide con las del curso: alguien la cambió mientras tanto. Ya ves la actual; vuelve a mover la clase.');
     return order;
 }
 

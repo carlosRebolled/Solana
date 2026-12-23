@@ -18,7 +18,7 @@ const { leadsPage, leadsSheets, leadsFileName } = await import('../../site/admin
 const { demoRequest, demoCsv, startSession } = await import('../../site/admin/models/demo/server.js');
 const store = await import('../../site/admin/models/demo/store.js');
 
-const call = (method, path, body) => demoRequest(method, path, body);
+const call = (method, path, body, options) => demoRequest(method, path, body, options);
 const rejects = (promise, status, pattern) => assert.rejects(promise, (error) => error.status === status && (!pattern || pattern.test(error.message)));
 // 18:00 UTC = mediodía en Costa Rica.
 const at = (day) => new Date(`${day}T18:00:00Z`);
@@ -67,6 +67,30 @@ test('cursos del panel: estado calculado, precio anticipado y aviso de videos fa
     assert.match(editor, /name="early_price"[^>]*disabled|disabled[^>]*name="early_price"/, 'el colaborador no cambia precios');
 });
 
+test('cursos: avisa cuando la fecha estimada ya pasó', () => {
+    const soon = (launch_date) => ({ id: 'y', title_es: 'Curso Y', status: 'coming_soon', price: 79, launch_date, lesson_count: 0, video_count: 0, enrollment_count: 0 });
+    const page = (launch_date) => coursePage({ course: soon(launch_date), lessons: [], enrollments: 0, completions: [] }, { schools: [], images: [] });
+    for (const html of [coursesPage({ courses: [soon('2001-01-30')], filter: '' }), page('2001-01-30')]) assert.match(html, /class="adm-late adm-small">La fecha estimada ya pasó\. Actualízala\./);
+    for (const html of [coursesPage({ courses: [soon('2099-01-30'), soon(null)], filter: '' }), page('2099-01-30'), page(null)]) assert.doesNotMatch(html, /ya pasó/);
+    // Un Early Bird que ya se lanzó no es una fecha vencida.
+    assert.doesNotMatch(coursesPage({ courses: [{ ...soon('2001-01-30'), early_price: 49 }], filter: '' }), /ya pasó/);
+});
+
+test('interesados: marca de avisado, permiso de novedades y contacto anterior', () => {
+    const lead = { id: 7, course_id: 'sendero', course_title: 'Sendero', name: 'Ana', email: 'ana@ejemplo.test', phone: '', language: 'es', user_id: null, enrolled: false, created_at: '2026-12-10T15:00:00.000Z', marketing_opt_in: true, previous_contact: '<b>Ana M.</b> · +506 8888-0000', notified_at: null };
+    const html = leadsPage({ leads: [lead], exportUrl: '#' });
+    assert.match(html, /todavía no envía ese correo solo/);
+    assert.match(html, /data-notify aria-label="Marcar avisado a Ana">Marcar avisado/);
+    assert.match(html, /acepta novedades/);
+    assert.match(html, /Antes escribió como: &lt;b&gt;Ana M\./);
+    const done = leadsPage({ leads: [{ ...lead, notified_at: '2026-12-12T18:00:00.000Z' }], exportUrl: '#' });
+    assert.match(done, /Ya avisado el 12 dic 2026/);
+    assert.match(done, />Quitar marca</);
+    const [sheet] = leadsSheets([{ ...lead, notified_at: '2026-12-12T18:00:00.000Z' }]);
+    assert.deepEqual(sheet.columns.slice(8).map((column) => column.title), ['Acepta novedades', 'Avisado el', 'Antes escribió como']);
+    assert.deepEqual(sheet.rows[0].slice(8), ['Sí', '2026-12-12T18:00:00.000Z', lead.previous_contact]);
+});
+
 test('interesados: tabla, filtro por curso, Excel con todo como texto y nombre del archivo', () => {
     const leads = [
         { id: 1, course_id: 'sendero', course_title: 'Lectura del paisaje', name: '<b>Ana</b>', email: 'ana@ejemplo.test', phone: '+506 8888-0000', language: 'es', user_id: null, enrolled: false, created_at: '2026-12-10T15:00:00.000Z' },
@@ -98,6 +122,16 @@ test('demostración: interesados solo para el administrador, con borrar y CSV', 
     assert.ok(leads.every((lead) => lead.course_title && typeof lead.enrolled === 'boolean'));
     const csv = decodeURIComponent(demoCsv('leads').replace('data:text/csv;charset=utf-8,', ''));
     assert.match(csv, /^\uFEFF?Fecha,Nombre,Correo,Teléfono,Curso/);
+    // Marcar y quitar la marca de avisado; el Resumen deja de contarla.
+    const pending = async () => (await call('GET', '/api/admin/stats')).pendingNotices.reduce((sum, item) => sum + item.total, 0);
+    const lead = leads.find((item) => item.course_id === 'sendero');
+    await call('PUT', '/api/admin/courses/sendero', { ...(await call('GET', '/api/admin/courses/sendero')).course, status: 'published', price: 39 });
+    const before = await pending();
+    assert.ok(before > 0, 'el curso ya se puede comprar y hay personas sin avisar');
+    await rejects(call('PUT', `/api/admin/leads/${lead.id}`, {}), 400);
+    assert.ok((await call('PUT', `/api/admin/leads/${lead.id}`, { notified: true })).notified_at);
+    assert.equal(await pending(), before - 1);
+    assert.equal((await call('PUT', `/api/admin/leads/${lead.id}`, { notified: false })).notified_at, null);
     await call('DELETE', `/api/admin/leads/${leads[0].id}`);
     assert.equal((await call('GET', '/api/admin/leads')).leads.length, 2);
     await rejects(call('DELETE', '/api/admin/leads/999'), 404);
@@ -107,12 +141,14 @@ test('demostración: Early Bird con las mismas reglas que el servidor', async ()
     startSession('admin');
     const { courses } = await call('GET', '/api/admin/courses');
     const id = courses[0].id;
-    const base = { ...courses[0], status: 'presale', price: 79, early_price: 49, launch_date: '2099-01-30' };
+    const base = { ...courses[0], updated_at: undefined, status: 'presale', price: 79, early_price: 49, launch_date: '2099-01-30' };
     await rejects(call('PUT', `/api/admin/courses/${id}`, { ...base, early_price: 90 }), 400, /menor que el precio regular/);
     await rejects(call('PUT', `/api/admin/courses/${id}`, { ...base, launch_date: '' }), 400, /fecha de lanzamiento/);
     await rejects(call('PUT', `/api/admin/courses/${id}`, { ...base, launch_date: '2001-01-01' }), 400, /ya pasó/);
     await rejects(call('PUT', `/api/admin/courses/${id}`, { ...base, launch_date: '2099-02-30' }), 400, /año-mes-día/);
-    await call('PUT', `/api/admin/courses/${id}`, base);
+    // Este curso ya tiene estudiantes: hay que confirmar que dejarían de ver sus clases hasta el lanzamiento.
+    await assert.rejects(call('PUT', `/api/admin/courses/${id}`, base), (error) => error.code === 'needs_confirmation' && error.details.students > 0);
+    await call('PUT', `/api/admin/courses/${id}`, base, { confirmed: true });
     const saved = (await call('GET', '/api/admin/courses')).courses.find((course) => course.id === id);
     assert.equal(saved.status, 'coming_soon');
     assert.equal(saved.early_price, 49);

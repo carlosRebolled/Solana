@@ -1,10 +1,11 @@
 // Validación de compras, cupones y reembolsos.
 import { badRequest } from '../lib/http.js';
-import { text, optionalText, email, oneOf, integer, bool, priceToCents, isoDate } from '../lib/validate.js';
+import { text, optionalText, email, oneOf, integer, numeric, bool, onOff, priceToCents, isoDate } from '../lib/validate.js';
 import { COUPON_KINDS, normalizeCode } from '../models/Coupon.js';
 import { ORDER_STATUSES } from '../models/Order.js';
 
 export function checkoutRequest(body, user) {
+    if (body.acceptTerms !== true) throw badRequest('Debes aceptar las condiciones de uso para pagar.', { field: 'acceptTerms' });
     return {
         method: oneOf(body.method, ['paypal', 'demo'], { field: 'method', fallback: 'paypal' }),
         buyer: {
@@ -15,14 +16,18 @@ export function checkoutRequest(body, user) {
         courses: body.courses,
         coupon: body.coupon,
         // Usar los créditos de la cuenta (el servidor decide cuántos, con el tope del panel).
-        useCredits: bool(body.useCredits)
+        useCredits: bool(body.useCredits),
+        acceptTerms: true,
+        // Total que la persona vio en la página, en centavos (opcional): si ya no es ese, no se cobra.
+        expectedTotal: priceToCents(body.expectedTotal, { field: 'expectedTotal' })
     };
 }
 
 // Lista de cursos del carrito: sin repetidos y como máximo 25.
 export function cartIds(courseIds) {
-    if (!Array.isArray(courseIds) || !courseIds.length) throw badRequest('El carrito está vacío.');
-    return [...new Set(courseIds.map((id) => String(id).trim()).filter(Boolean))].slice(0, 25);
+    const ids = Array.isArray(courseIds) ? [...new Set(courseIds.filter((id) => typeof id === 'string').map((id) => id.trim()).filter(Boolean))].slice(0, 25) : [];
+    if (!ids.length) throw badRequest('El carrito está vacío.');
+    return ids;
 }
 
 export function couponCheckRequest(body) {
@@ -39,7 +44,7 @@ export function couponRequest(body) {
         kind, value,
         label_es: text(body.label_es, { field: 'label_es', max: 120 }),
         label_en: text(body.label_en, { field: 'label_en', max: 120 }),
-        active: body.active === undefined ? 1 : bool(body.active) ? 1 : 0,
+        active: onOff(body.active, { field: 'active' }),
         max_uses: integer(body.max_uses, { field: 'max_uses', min: 1, max: 1000000, nullable: true }),
         expires_at: isoDate(body.expires_at, { field: 'expires_at' })
     };
@@ -90,7 +95,7 @@ export function agreementCodeRequest(body) {
 }
 
 function seatsOf(value) {
-    const seats = Number(value);
+    const seats = numeric(value);
     if (!Number.isInteger(seats) || seats < 1 || seats > 10000) throw badRequest('Escribe cuántas becas da el convenio (de 1 a 10 000).', { field: 'seats' });
     return seats;
 }
@@ -105,7 +110,7 @@ export function agreementRequest(body) {
         contact: optionalText(body.contact, { field: 'contact', max: 200 }),
         courses: JSON.stringify([...new Set(courses)]),
         seats: seatsOf(body.seats),
-        active: body.active === undefined ? 1 : bool(body.active) ? 1 : 0,
+        active: onOff(body.active, { field: 'active' }),
         expires_at: isoDate(body.expires_at, { field: 'expires_at' }),
         notes: optionalText(body.notes, { field: 'notes', max: 1000 })
     };

@@ -52,7 +52,7 @@
                     <div class="co-titlebar">
                         <div>
                             <h1 id="checkout-title" data-en="Complete your enrollment" data-es="Completa tu matrícula">Complete your enrollment</h1>
-                            <p class="co-lead" data-en="Review your access details and choose individual payment or a university agreement code." data-es="Revisa tus datos de acceso y elige pago individual o código de convenio universitario.">Review your access details and choose individual payment or a university agreement code.</p>
+                            <p class="co-lead" id="checkout-lead" data-en="Review your access details and choose individual payment or a university agreement code." data-es="Revisa tus datos de acceso y elige pago individual o código de convenio universitario.">Review your access details and choose individual payment or a university agreement code.</p>
                         </div>
                         <ol class="co-steps" aria-label="Enrollment steps" data-en-label="Enrollment steps" data-es-label="Pasos de la matrícula">
                             <li data-done="true"><span class="co-step-mark" aria-hidden="true"></span><span data-en="1. Selection" data-es="1. Selección">1. Selection</span><span class="co-sr" data-en="(done)" data-es="(listo)">(done)</span></li>
@@ -64,22 +64,18 @@
                 </div>
 
                 <div class="co-layout">
-                    <form class="co-form" id="checkout-form" novalidate>
+                    <form method="dialog" class="co-form" id="checkout-form" novalidate>
                         <div class="co-card">
                             <fieldset>
                                 <legend class="co-card-title" data-en="Your details" data-es="Tus datos">Your details</legend>
                                 <div class="co-fields">
-                                    <label class="co-field"><span data-en="Full name" data-es="Nombre completo">Full name</span><input class="co-input" id="buyer-name" name="name" autocomplete="name" required placeholder="Enter your full name" data-en-placeholder="Enter your full name" data-es-placeholder="Escribe tu nombre completo"></label>
+                                    <div class="co-field"><label for="buyer-name" data-en="Full name" data-es="Nombre completo">Full name</label><input class="co-input" id="buyer-name" name="name" autocomplete="name" required placeholder="Enter your full name" data-en-placeholder="Enter your full name" data-es-placeholder="Escribe tu nombre completo"><p class="co-error" id="buyer-name-error"></p></div>
                                     <div class="co-row">
-                                        <label class="co-field"><span data-en="Email for access and receipt" data-es="Correo para el acceso y constancia">Email for access and receipt</span><input class="co-input" id="buyer-email" name="email" type="email" autocomplete="email" required placeholder="name@email.com" data-en-placeholder="name@email.com" data-es-placeholder="nombre@correo.com"></label>
-                                        <label class="co-field"><span data-en="Country" data-es="País">Country</span><select class="co-input" id="buyer-country" name="country" autocomplete="country" required>
-                                            <option value="" data-en="Choose a country" data-es="Elige un país">Choose a country</option>
-                                            <option value="US" data-en="United States" data-es="Estados Unidos" selected>United States</option>
-                                            <option value="CR">Costa Rica</option>
-                                            <option value="MX" data-en="Mexico" data-es="México">Mexico</option>
-                                            <option value="CO">Colombia</option>
-                                            <option value="OTHER" data-en="Other" data-es="Otro">Other</option>
-                                        </select></label>
+                                        <div class="co-field"><label for="buyer-email" data-en="Email for access and receipt" data-es="Correo para el acceso y constancia">Email for access and receipt</label><input class="co-input" id="buyer-email" name="email" type="email" autocomplete="email" required placeholder="name@email.com" data-en-placeholder="name@email.com" data-es-placeholder="nombre@correo.com"><p class="co-error" id="buyer-email-error"></p></div>
+                                        <div class="co-field"><label for="buyer-country" data-en="Country" data-es="País">Country</label><select class="co-input" id="buyer-country" name="country" autocomplete="country" required>
+                                            <!-- pago.js pone la misma lista de países del registro (account-fields.js). -->
+                                            <option value="US" selected>United States</option>
+                                        </select><p class="co-error" id="buyer-country-error"></p></div>
                                     </div>
                                 </div>
                             </fieldset>
@@ -91,16 +87,18 @@
                                 <div class="co-methods">
                                     <label class="co-method"><input type="radio" name="method" value="paypal" checked><span class="co-method-body"><span class="co-method-top"><strong data-en="PayPal or card" data-es="PayPal o tarjeta">PayPal or card</strong><span class="co-method-tag" data-en="Immediate" data-es="Inmediato">Immediate</span></span><small data-en="Your card details are processed securely on PayPal, never on this site." data-es="Los datos de tu tarjeta se procesan de forma segura en PayPal, nunca en este sitio.">Your card details are processed securely on PayPal, never on this site.</small></span></label>
                                     <label class="co-method d-soon" aria-disabled="true"><input type="radio" name="method" value="convenio" disabled aria-describedby="agreement-soon"><span class="co-method-body"><span class="co-method-top"><strong data-en="University agreement or faculty scholarship" data-es="Convenio universitario o beca de cátedra">University agreement or faculty scholarship</strong><span class="co-method-tag is-soon" data-en="Coming soon" data-es="Próximamente">Coming soon</span></span><small data-en="Covers the full amount with the code given by your faculty or teacher." data-es="Exonera el monto total aplicando el código asignado por tu facultad o docente.">Covers the full amount with the code given by your faculty or teacher.</small><small class="d-soon-note" id="agreement-soon" data-en="Not available yet. For now you can only pay with PayPal." data-es="Todavía no está disponible. Por ahora solo se puede pagar con PayPal.">Not available yet. For now you can only pay with PayPal.</small></span></label>
+                                    <p class="co-small" id="scholarship-note" hidden></p>
                                 </div>
                             </fieldset>
                         </div>
 
                         <div class="co-submit">
-                            <label class="co-check"><input id="buyer-terms" type="checkbox" required> <span><span data-en="I accept the" data-es="Acepto las">I accept the</span> <a href="./condiciones.html" target="_blank" rel="noopener" data-en="terms of use" data-es="condiciones de uso">terms of use</a> <span data-en="and the" data-es="y la">and the</span> <a href="./privacidad.html" target="_blank" rel="noopener" data-en="privacy policy" data-es="política de privacidad">privacy policy</a> <span data-en="of Solara Field School." data-es="de Solara Field School.">of Solara Field School.</span></span></label>
+                            <div class="co-terms"><label class="co-check"><input id="buyer-terms" type="checkbox" required> <span><span data-en="I accept the" data-es="Acepto las">I accept the</span> <a href="./condiciones.html" target="_blank" rel="noopener" data-en="terms of use" data-es="condiciones de uso">terms of use</a> <span data-en="and the" data-es="y la">and the</span> <a href="./privacidad.html" target="_blank" rel="noopener" data-en="privacy policy" data-es="política de privacidad">privacy policy</a> <span data-en="of Solara Field School." data-es="de Solara Field School.">of Solara Field School.</span></span></label><p class="co-error" id="buyer-terms-error"></p></div>
                             <div class="form-message co-message" id="checkout-message" role="status" aria-live="polite"></div>
                             <div class="demo-approval co-approval" id="demo-approval" role="status" aria-live="polite" hidden></div>
-                            <button class="d-btn is-primary is-arrow co-pay" id="paypal-button" type="submit"><span id="pay-label">Confirm and pay</span></button>
-                            <p class="co-small" data-en="PayPal will open in a secure window to confirm the payment." data-es="PayPal se abrirá en una ventana segura para confirmar el pago.">PayPal will open in a secure window to confirm the payment.</p>
+                            <div class="co-pay-notice" id="pay-notice" role="status" aria-live="polite" hidden></div>
+                            <button class="d-btn is-primary is-arrow co-pay" id="paypal-button" type="submit" aria-describedby="pay-help" disabled><span id="pay-label">Confirm and pay</span></button>
+                            <p class="co-small" id="pay-help" data-en="PayPal will open in a secure window to confirm the payment." data-es="PayPal se abrirá en una ventana segura para confirmar el pago.">PayPal will open in a secure window to confirm the payment.</p>
                         </div>
                     </form>
 
@@ -108,7 +106,7 @@
                         <div class="co-summary-head"><h2 id="summary-title" class="co-card-title" data-en="Order summary" data-es="Resumen del pedido">Order summary</h2><span class="co-count" id="order-count"></span></div>
                         <ul class="co-items" id="order-items"></ul>
                         <div class="co-tools"><button class="d-link" type="button" id="order-clear" hidden data-en="Empty cart" data-es="Vaciar carrito">Empty cart</button><p class="co-status" id="order-status" role="status"></p></div>
-                        <form class="co-discount" id="discount-form" novalidate>
+                        <form method="dialog" class="co-discount" id="discount-form" novalidate>
                             <label for="discount-code" data-en="Discount code" data-es="Código de descuento">Discount code</label>
                             <div class="co-discount-row">
                                 <input class="co-input" id="discount-code" name="discount" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" placeholder="Enter your code" data-en-placeholder="Enter your code" data-es-placeholder="Escribe tu código" aria-describedby="discount-message">
