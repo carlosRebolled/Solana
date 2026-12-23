@@ -242,6 +242,160 @@ test('interesados: marcar como avisado deja la marca y no mueve el foco de la fi
     await expect(row.locator('[data-notify]')).toHaveText('Quitar marca');
 });
 
+test('«Buscar o ir a…»: Ctrl+K abre secciones, cursos, búsquedas y formularios de crear', async ({ page }) => {
+    await openPanel(page);
+    await page.keyboard.press('Control+k');
+    const box = page.locator('dialog[open]');
+    await box.locator('input').fill('biodiversidad');
+    await expect(box.locator('li a').first()).toContainText('Curso');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/#\/cursos\/biodiversidad$/);
+    await expect(box).toHaveCount(0);
+    await page.locator('#adm-find').click();
+    await box.locator('input').fill('ana');
+    await box.getByRole('link', { name: /en Personas/ }).click();
+    await expect(page).toHaveURL(/#\/personas\?q=ana$/);
+    await expect(page.locator('#user-search [name="q"]')).toHaveValue('ana');
+    await page.locator('#adm-find').click();
+    await box.locator('input').fill('nuevo cupon');
+    await page.keyboard.press('Enter');
+    await expect(box.locator('[name="code"]')).toBeVisible();
+    await expect(page).toHaveURL(/#\/cupones$/);
+});
+
+test('celular: el menú se abre con su botón y se cierra al elegir una sección', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await openPanel(page);
+    await expect(page.locator('#adm-nav')).toBeHidden();
+    await page.locator('#adm-menu').click();
+    await expect(page.locator('#adm-menu')).toHaveAttribute('aria-expanded', 'true');
+    await page.locator('#adm-nav a', { hasText: 'Cupones' }).click();
+    await expect(page.locator('#adm-main h1')).toHaveText('Cupones');
+    await expect(page.locator('#adm-nav')).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test('curso: con cambios sin guardar, «Guardar cambios» queda a la vista hasta guardar o deshacer', async ({ page }) => {
+    await openPanel(page, '#/cursos/campo');
+    const form = page.locator('#course-form');
+    const title = form.locator('[name="title_es"]');
+    const before = await title.inputValue();
+    await expect(form).not.toHaveClass(/is-dirty/);
+    await title.fill('Otro nombre');
+    await expect(form.locator('[type="submit"]')).toBeInViewport({ ratio: 1 });
+    await title.fill(before);
+    await expect(form).not.toHaveClass(/is-dirty/);
+    await title.fill('Otro nombre');
+    await form.locator('[type="submit"]').click();
+    await expect(page.locator('#adm-main h1')).toHaveText('Otro nombre');
+    await expect(page.locator('#course-form')).not.toHaveClass(/is-dirty/);
+});
+
+test('correos: responder un mensaje lo resuelve, queda en el historial y el colaborador no puede enviar', async ({ page }) => {
+    await openPanel(page, '#/mensajes');
+    const card = page.locator('#feedback-list [data-id]').filter({ has: page.locator('[data-reply]') }).first();
+    const id = await card.getAttribute('data-id');
+    await card.locator('[data-reply]').click();
+    const box = page.locator('dialog[open]');
+    await expect(box.locator('[name="to"]')).toHaveAttribute('readonly', '');
+    await expect(box.locator('[name="body"]')).toBeFocused();
+    await box.locator('[type="submit"]').click();
+    await expect(box.locator('.adm-error')).toContainText('Mensaje');
+    await box.locator('[name="body"]').fill('Gracias por escribirnos.');
+    await box.locator('[type="submit"]').click();
+    await expect(box).toHaveCount(0);
+    await expect(page.locator(`[data-id="${id}"]`)).toHaveCount(0);
+    await go(page, '#/correos');
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+    await expect(page.locator('tbody tr')).toContainText('Respuesta');
+    await page.locator('[data-view]').click();
+    await expect(box).toContainText('Gracias por escribirnos.');
+    await box.locator('[data-close]').click();
+    await openPanel(page, '#/mensajes', { role: 'editor' });
+    await expect(page.locator('[data-reply]')).toHaveCount(0);
+    await expect(page.locator('#adm-nav a', { hasText: 'Correos' })).toHaveCount(0);
+});
+
+test('textos: se edita uno de la portada, queda marcado y se puede volver al original', async ({ page }) => {
+    await openPanel(page, '#/textos');
+    const row = page.locator('tr[data-index]', { hasText: 'Habilidades de campo para educadores' });
+    await row.locator('[data-edit]').click();
+    const box = page.locator('dialog[open]');
+    await box.locator('[name="es"]').fill('Título nuevo');
+    await box.locator('[type="submit"]').click();
+    await expect(box).toHaveCount(0);
+    const changed = page.locator('tr[data-index]', { hasText: 'Título nuevo' });
+    await expect(changed).toContainText('Cambiado');
+    await page.locator('#texts-page').selectOption('cambiados');
+    await expect(page.locator('tr[data-index]')).toHaveCount(1);
+    await changed.locator('[data-edit]').click();
+    await box.locator('[data-original]').click();
+    await expect(page.locator('tr[data-index]')).toHaveCount(0);
+});
+
+test('textos: el cambio reemplaza los dos idiomas, también en el texto de «se abren pronto»', async ({ page }) => {
+    await openPanel(page);
+    const result = await page.evaluate(async () => {
+        const { applyTexts, textsOf } = await import(new URL('./js/texts.js', document.baseURI).href);
+        const box = document.createElement('div');
+        box.innerHTML = '<p data-en="Pay" data-es="Paga" data-soon-en="Soon" data-soon-es="Pronto"></p><p data-en="constructor" data-es="Otro"></p>';
+        const keys = textsOf(box).map((text) => text.key);
+        applyTexts(box, { Soon: { es: 'Ya casi', en: 'Almost' } });
+        return [keys, { ...box.firstChild.dataset }, box.lastChild.dataset.es];
+    });
+    expect(result).toEqual([['Pay', 'constructor', 'Soon'], { en: 'Pay', es: 'Paga', soonEn: 'Almost', soonEs: 'Ya casi' }, 'Otro']);
+});
+
+test('listas: el buscador filtra mientras se escribe y sigue después de marcar a una persona', async ({ page }) => {
+    await openPanel(page, '#/interesados');
+    const rows = page.locator('#leads-list tbody tr:visible');
+    await expect(rows).toHaveCount(3);
+    await page.getByLabel('Buscar interesado').fill('SOLIS valeria');
+    await expect(rows).toHaveCount(1);
+    await expect(page.locator('[data-list-count]')).toHaveText('1 de 3');
+    const pending = page.locator('[data-copy-emails]');
+    const before = await pending.innerText();
+    await rows.getByRole('button', { name: /Marcar avisado/ }).click();
+    await expect(pending).not.toHaveText(before);
+    await expect(rows).toHaveCount(1);
+    await page.getByLabel('Buscar interesado').fill('nadie');
+    await expect(page.locator('[data-list-count]')).toHaveText('Nada coincide con lo que escribiste.');
+});
+
+test('blog: «Ver cómo queda» muestra lo escrito sin guardar y sin perderlo', async ({ page }) => {
+    await openPanel(page, '#/blog');
+    await page.locator('#new-post').click();
+    const box = page.locator('dialog[open]');
+    await box.locator('[name="title_es"]').fill('Salida al páramo');
+    await box.locator('[name="body_es"]').fill('## Qué llevar\n\n- Agua\n- Abrigo');
+    await box.getByRole('button', { name: 'Ver cómo queda' }).click();
+    await expect(box.locator('#post-preview h3')).toHaveText('Salida al páramo');
+    await expect(box.locator('#post-preview li')).toHaveText(['Agua', 'Abrigo']);
+    await box.locator('[name="title_es"]').fill('Salida al bosque');
+    await box.locator('[name="title_es"]').blur();
+    await expect(box.locator('#post-preview h3')).toHaveText('Salida al bosque');
+    await box.getByRole('button', { name: 'Ocultar vista previa' }).click();
+    await expect(box.locator('[name="title_es"]')).toHaveValue('Salida al bosque');
+});
+
+test('registro: se filtra por sección y el filtro queda al volver', async ({ page }) => {
+    await openPanel(page, '#/cupones');
+    await page.locator('[data-code] [data-edit]').first().click();
+    await page.locator('dialog[open] [type="submit"]').click();
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    await go(page, '#/registro');
+    await page.getByLabel('Sección').selectOption({ label: 'Pedidos y cupones' });
+    // La lista ya mostraba el cupón: se espera a que la página se pinte otra vez antes de usar el filtro nuevo.
+    await page.locator('#audit-search').evaluate((form) => { form.dataset.before = ''; });
+    await page.locator('#audit-search [type="submit"]').click();
+    await expect(page.locator('#audit-search[data-before]')).toHaveCount(0);
+    await expect(page.locator('td[data-label="Acción"]').first()).toContainText('Editó el cupón');
+    await page.getByLabel('Sección').selectOption({ label: 'Blog' });
+    await page.locator('#audit-search [type="submit"]').click();
+    await expect(page.locator('.adm-empty')).toHaveText('Ningún cambio coincide con la búsqueda.');
+    await expect(page.getByLabel('Sección')).toHaveValue('post');
+});
+
 test('blog: «Ver» abre el artículo también cuando el sitio está en una subcarpeta (GitHub Pages)', async ({ page }) => {
     await openPanel(page, '#/blog');
     const href = await page.locator('[data-post] a', { hasText: 'Ver' }).first().getAttribute('href');

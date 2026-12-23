@@ -125,6 +125,17 @@ test('registro: si quien hizo el cambio ya no tiene cuenta, se ve su correo', as
     assert.deepEqual([row('user.delete').user_label, row('user.delete').full_name], [null, 'Jefa']);
 });
 
+test('registro: se busca por persona, objeto o detalle y se filtra por sección', async () => {
+    const env = await panel();
+    await env.DB.prepare(`INSERT INTO audit_log (user_id, action, target, detail) VALUES ('otra', 'course.update', 'campo', '{"title":"Fundamentos"}'), ('otra', 'lesson.delete', 'campo-1', NULL), ('otra', 'coupon.create', 'VERANO', NULL)`).run();
+    const search = async (params) => (await call(env, SiteController.auditLog, { path: `/api/admin/audit?${new URLSearchParams(params)}` })).entries.map((entry) => entry.action);
+    assert.deepEqual(await search({}), ['coupon.create', 'lesson.delete', 'course.update']);
+    assert.deepEqual(await search({ q: 'FUNDAMENTOS' }), ['course.update']);
+    assert.deepEqual(await search({ area: 'course,lesson' }), ['lesson.delete', 'course.update']);
+    assert.deepEqual(await search({ q: 'verano', area: 'course' }), []);
+    assert.equal((await search({ area: "x') OR 1=1 --" })).length, 3, 'un filtro que no existe no se usa');
+});
+
 test('borrar una cuenta dice cuántos mensajes y avisos con ese correo siguen guardados', async () => {
     const env = await panel();
     await env.DB.batch([
@@ -132,7 +143,7 @@ test('borrar una cuenta dice cuántos mensajes y avisos con ese correo siguen gu
         env.DB.prepare("INSERT INTO feedback (id, kind, message, email) VALUES ('m2', 'queja', 'Hola', 'ANA@example.test')"),
         env.DB.prepare("INSERT INTO course_leads (course_id, name, email, consent_at) VALUES ('pronto', 'Ana', 'ana@example.test', '2026-12-01')")
     ]);
-    assert.deepEqual(await call(env, UserController.destroy, { method: 'DELETE', params: { id: 'ana' } }), { ok: true, remaining: { feedback: 2, leads: 1 } });
+    assert.deepEqual(await call(env, UserController.destroy, { method: 'DELETE', params: { id: 'ana' } }), { ok: true, remaining: { feedback: 2, leads: 1, mails: 0 } });
 });
 
 test('cerrar las sesiones de alguien que no existe o borrar un cupón que no existe responde 404', async () => {

@@ -37,6 +37,8 @@ export const CourseLead = {
         return results;
     },
 
+    find: (db, id) => db.prepare('SELECT * FROM course_leads WHERE id = ?').bind(id).first(),
+
     // `at`: cuándo se le avisó, o null si todavía no.
     async setNotified(db, id, at) {
         const result = await db.prepare('UPDATE course_leads SET notified_at = ? WHERE id = ?').bind(at, id).run();

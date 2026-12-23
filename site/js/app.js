@@ -1,7 +1,8 @@
 import { renderHelpChat } from './help-chat.js';
 import { renderEditorial } from './editorial.js';
 import { hasAccess, continueCourse } from './entitlements.js';
-import { courses, englishCourses, schools, coursesForSchool, findSchool, pageHref, isForSale, saleState } from './data.js';
+import { courses, englishCourses, schools, coursesForSchool, findSchool, pageHref, isForSale, saleState, siteTexts } from './data.js';
+import { applyTexts } from './texts.js';
 import { saleLabel, saleTitleAttr, salePrice, paySoonNote, notifyButton, esc, levelText, usd, videoDuration, getSession, loginToEnrollNotice, pagerButtons } from './ui.js';
 import { favoriteButton } from './favorites.js';
 import { paymentsState } from './site-status.js';
@@ -36,6 +37,7 @@ function renderMetrics() {
 
 // Con los pagos por abrir, los textos que hablan de comprar usan data-soon-* si el elemento lo tiene.
 const soonText = (element, target, attribute) => (paySoon && !target ? element.getAttribute(attribute) : null);
+applyTexts(document, siteTexts);
 const translations = [
     ['data-en', null],
     ['data-en-label', 'aria-label'],

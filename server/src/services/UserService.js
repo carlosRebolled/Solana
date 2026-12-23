@@ -11,6 +11,7 @@ import { PasswordReset } from '../models/Account.js';
 import { Identity } from '../models/Identity.js';
 import { Session } from '../models/Session.js';
 import { Feedback } from '../models/Feedback.js';
+import { SentMail } from '../models/SentMail.js';
 import { CourseLead } from '../models/CourseLead.js';
 
 export const RESET_LINK_HOURS = 72;
@@ -88,7 +89,7 @@ export async function deleteUser(env, id) {
     if (!user) throw notFound('Persona no encontrada.');
     if (user.role === 'admin') await ensureAnotherAdmin(env, id);
     if (await Order.countForUser(env.DB, id)) throw conflict('Esta persona tiene pedidos registrados. Desactiva la cuenta en lugar de borrarla.');
-    const remaining = { feedback: await Feedback.countFor(env.DB, id, user.email), leads: await CourseLead.countForEmail(env.DB, user.email) };
+    const remaining = { feedback: await Feedback.countFor(env.DB, id, user.email), leads: await CourseLead.countForEmail(env.DB, user.email), mails: await SentMail.countForEmail(env.DB, user.email) };
     if (!(await User.destroy(env.DB, id))) throw lastAdmin();
     return { user, remaining };
 }

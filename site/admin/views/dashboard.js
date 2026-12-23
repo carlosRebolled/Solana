@@ -1,17 +1,19 @@
 // Vista del inicio: pendientes, avisos por enviar, cifras, ventas por día, cursos más vistos y últimos pedidos.
 import { esc, money, when, badge, plural, dateText, PROVIDERS } from '../core/format.js';
 import { head, empty } from '../core/html.js';
+import { icon } from '../core/icons.js';
 
-// Avisos de lo que falta antes de abrir el sitio.
+// Avisos de lo que falta antes de abrir el sitio: texto y, si se resuelve en el panel, a dónde ir.
 export function warnings(stats, settings) {
     const list = [];
+    const add = (text, href = '', label = '') => list.push({ text, href, label });
     if (settings) {
-        if (!settings.paypal.enabled) list.push('PayPal está apagado hasta tener la cuenta oficial de la escuela, así que todavía no se puede pagar con dinero real. Los pasos que faltan están en Ajustes, en «Pagos».');
-        else if (settings.paypal.env !== 'live') list.push('PayPal está en modo de pruebas (sandbox): los pagos no son reales.');
-        if (settings.demoPayments) list.push('Los pagos de demostración están activos (DEMO_PAYMENTS = "true"): cualquiera puede desbloquear cursos sin pagar. Desactívalos antes de abrir el sitio.');
-        if (!settings.settings.contactInfo?.email) list.push('Falta el correo de contacto del pie de página (Ajustes del sitio).');
+        if (!settings.paypal.enabled) add('PayPal está apagado hasta tener la cuenta oficial de la escuela, así que todavía no se puede pagar con dinero real. Los pasos que faltan están en Ajustes, en «Pagos».', '#/ajustes', 'Ver los pasos');
+        else if (settings.paypal.env !== 'live') add('PayPal está en modo de pruebas (sandbox): los pagos no son reales.');
+        if (settings.demoPayments) add('Los pagos de demostración están activos (DEMO_PAYMENTS = "true"): cualquiera puede desbloquear cursos sin pagar. Desactívalos antes de abrir el sitio.');
+        if (!settings.settings.contactInfo?.email) add('Falta el correo de contacto del pie de página.', '#/ajustes', 'Agregarlo');
     }
-    if (stats.lessons.total > stats.lessons.withVideo && stats.courses.published) list.push(`${plural(stats.lessons.total - stats.lessons.withVideo, 'clase todavía no tiene', 'clases todavía no tienen')} video.`);
+    if (stats.lessons.total > stats.lessons.withVideo && stats.courses.published) add(`${plural(stats.lessons.total - stats.lessons.withVideo, 'clase todavía no tiene', 'clases todavía no tienen')} video.`, '#/cursos', 'Ver cursos');
     return list;
 }
 
@@ -59,32 +61,39 @@ const salesBlock = (stats, demo) => `<div class="adm-two">
         ${stats.recentOrders.length ? stats.recentOrders.map((row) => `<tr><td data-label="Pedido">${esc(row.id)}</td><td data-label="Persona">${esc(row.full_name)}<br><span class="adm-muted adm-small">${esc(row.email)}</span></td><td data-label="Estado">${badge(row.status)}</td><td data-label="Medio">${esc(PROVIDERS[row.provider])}</td><td class="num" data-label="Total">${money(row.total, row.currency)}</td><td data-label="Fecha">${when(row.created_at)}</td></tr>`).join('') : empty('Todavía no hay pedidos.', 6)}
         </tbody></table></div></section>`;
 
+// Una cifra. Con `href`, toda la tarjeta lleva a su sección.
+function stat(name, label, value, note, { href = '', warn = false } = {}) {
+    const tag = href ? 'a' : 'div';
+    return `<${tag} class="adm-stat${warn ? ' is-warn' : ''}" ${href ? `href="${href}"` : ''}><span class="adm-stat-label">${icon(name)}${label}</span><strong>${value}</strong><small>${note}</small></${tag}>`;
+}
+
 // «2.000» y no «2000»: en español los números de 4 cifras no se agrupan si no se pide.
 const count = (value) => Number(value ?? 0).toLocaleString('es', { useGrouping: 'always' });
 
 // Correos que envió el sitio en las últimas 24 horas frente al límite diario del servicio.
 export function mailStat(mail) {
     if (!mail) return '';
-    if (!mail.configured) return `<div class="adm-stat"><span>Correos enviados (24 h)</span><strong>—</strong><small>El correo saliente no está configurado: «¿Olvidaste tu contraseña?» no envía nada.</small></div>`;
+    if (!mail.configured) return stat('correos', 'Correos enviados (24 h)', '—', 'El correo saliente no está configurado: «¿Olvidaste tu contraseña?» no envía nada.', { href: '#/correos' });
     const failed = mail.failed ? ` · ${count(mail.failed)} no se ${mail.failed === 1 ? 'pudo' : 'pudieron'} enviar` : '';
-    if (!mail.limit) return `<div class="adm-stat"><span>Correos enviados (24 h)</span><strong>${count(mail.sent)}</strong><small>Desde ${esc(mail.from)}${failed}</small></div>`;
+    if (!mail.limit) return stat('correos', 'Correos enviados (24 h)', count(mail.sent), `Desde ${esc(mail.from)}${failed}`, { href: '#/correos' });
     const low = mail.remaining < mail.limit * 0.1;
-    return `<div class="adm-stat${low ? ' is-warn' : ''}"><span>Correos enviados (24 h)</span><strong>${count(mail.sent)} de ${count(mail.limit)}</strong>
-        <small>Quedan ${count(mail.remaining)} · desde ${esc(mail.from)}${failed}</small></div>`;
+    return stat('correos', 'Correos enviados (24 h)', `${count(mail.sent)} de ${count(mail.limit)}`, `Quedan ${count(mail.remaining)} · desde ${esc(mail.from)}${failed}`, { warn: low, href: '#/correos' });
 }
 
-export function dashboardPage({ name, stats, pending, demo = false }) {
+// `actions`: accesos para crear que esta cuenta puede usar (ver core/actions.js).
+export function dashboardPage({ name, stats, pending, actions = [], demo = false }) {
     const courses = stats.courses;
     return `${head(`Hola, ${name.split(' ')[0]}`, 'Resumen de la escuela en los últimos 30 días.')}
-        ${pending.length ? `<div class="adm-card" role="note"><h2>Pendientes</h2><ul>${pending.map((text) => `<li>${esc(text)}</li>`).join('')}</ul></div>` : ''}
+        ${actions.length ? `<nav class="adm-quick" aria-label="Accesos rápidos">${actions.map((action) => `<a class="adm-btn ghost" href="${action.href}">${icon('nuevo')}${esc(action.label)}</a>`).join('')}</nav>` : ''}
+        ${pending.length ? `<section class="adm-card adm-pending"><h2>Pendientes <span class="adm-count-soft">${pending.length}</span></h2><ul>${pending.map(({ text, href, label }) => `<li>${icon('aviso')}<span>${esc(text)}</span>${href ? `<a class="adm-btn ghost sm" href="${href}">${esc(label)}</a>` : ''}</li>`).join('')}</ul></section>` : ''}
         ${noticesCard(stats.pendingNotices)}
         <div class="adm-grid">
-            ${stats.revenue ? `<div class="adm-stat"><span>Ingresos (30 días)</span><strong>${money(stats.revenue.recent)}</strong><small>Total histórico ${money(stats.revenue.total)} · ${plural(stats.revenue.orders, 'pedido', 'pedidos')}</small></div>
-            <div class="adm-stat"><span>Estudiantes</span><strong>${stats.students.total}</strong><small>${plural(stats.students.recent ?? 0, 'nuevo', 'nuevos')} en 30 días</small></div>
-            <div class="adm-stat"><span>Matrículas</span><strong>${stats.enrollments}</strong><small>Accesos a cursos activos</small></div>` : ''}
-            <div class="adm-stat"><span>Cursos publicados</span><strong>${courses.published ?? 0}</strong><small>${courses.coming_soon ?? 0} próximamente · ${plural(courses.draft ?? 0, 'borrador', 'borradores')}</small></div>
-            <div class="adm-stat"><span>Clases con video</span><strong>${stats.lessons.withVideo ?? 0}/${stats.lessons.total}</strong><small>${plural(stats.completedLessons, 'clase completada', 'clases completadas')} por estudiantes</small></div>
-            <div class="adm-stat"><span>Mensajes nuevos</span><strong>${stats.newFeedback}</strong><small><a href="#/mensajes">Ver mensajes</a></small></div>
+            ${stats.revenue ? `${stat('pedidos', 'Ingresos (30 días)', money(stats.revenue.recent), `Total histórico ${money(stats.revenue.total)} · ${plural(stats.revenue.orders, 'pedido', 'pedidos')}`, { href: '#/pedidos' })}
+            ${stat('personas', 'Estudiantes', stats.students.total, `${plural(stats.students.recent ?? 0, 'nuevo', 'nuevos')} en 30 días`, { href: '#/personas?rol=student' })}
+            ${stat('escuelas', 'Matrículas', stats.enrollments, 'Accesos a cursos activos')}` : ''}
+            ${stat('cursos', 'Cursos publicados', courses.published ?? 0, `${courses.coming_soon ?? 0} próximamente · ${plural(courses.draft ?? 0, 'borrador', 'borradores')}`, { href: '#/cursos' })}
+            ${stat('archivos', 'Clases con video', `${stats.lessons.withVideo ?? 0}/${stats.lessons.total}`, `${plural(stats.completedLessons, 'clase completada', 'clases completadas')} por estudiantes`)}
+            ${stat('mensajes', 'Mensajes nuevos', stats.newFeedback, 'Ver mensajes', { href: '#/mensajes' })}
             ${mailStat(stats.mail)}
         </div>
         ${stats.revenue ? salesBlock(stats, demo) : ''}`;

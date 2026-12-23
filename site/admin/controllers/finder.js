@@ -1,0 +1,44 @@
+// Controlador de «Buscar o ir a…» (Ctrl+K): secciones, cursos, «Nuevo…» y búsqueda de personas y pedidos.
+import { can } from '../core/state.js';
+import { dialog, matchesText } from '../core/ui.js';
+import { Courses } from '../models/catalog.js';
+import { CREATE } from '../core/actions.js';
+import { finderBox, finderResults } from '../views/finder.js';
+
+// `sections`: las del menú que esta cuenta puede abrir.
+export function openFinder(sections) {
+    if (document.getElementById('adm-dialog').open) return;
+    const places = [
+        ...sections.map(({ id, label }) => ({ icon: id, label, kind: 'Sección', href: `#/${id}` })),
+        ...CREATE.filter((item) => can(item.permission)).map((item) => ({ icon: 'nuevo', label: item.label, kind: 'Crear', href: item.href }))
+    ];
+    const box = dialog(finderBox(), { guard: false });
+    const input = box.querySelector('input');
+    const list = box.querySelector('#finder-results');
+    const draw = () => {
+        const text = input.value.trim();
+        const found = places.filter((item) => matchesText(`${item.label} ${item.kind} ${item.extra ?? ''}`, text)).slice(0, text ? 8 : places.length);
+        if (text && can('users')) found.push({ icon: 'personas', label: `Buscar «${text}» en Personas`, kind: 'Buscar', href: `#/personas?q=${encodeURIComponent(text)}` });
+        if (text && can('sales')) found.push({ icon: 'pedidos', label: `Buscar «${text}» en Pedidos`, kind: 'Buscar', href: `#/pedidos?q=${encodeURIComponent(text)}` });
+        list.innerHTML = finderResults(found);
+    };
+    const links = () => [...list.querySelectorAll('a')];
+    input.addEventListener('input', draw);
+    // Enter en el campo abre el primer resultado.
+    box.querySelector('form').addEventListener('submit', (event) => { event.preventDefault(); links()[0]?.click(); });
+    // Flechas: del campo a los resultados y entre ellos.
+    box.querySelector('form').addEventListener('keydown', (event) => {
+        if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+        event.preventDefault();
+        const stops = [input, ...links()];
+        stops[(stops.indexOf(document.activeElement) + (event.key === 'ArrowDown' ? 1 : -1) + stops.length) % stops.length].focus();
+    });
+    // La ventana se cierra también cuando el resultado es la sección que ya está abierta.
+    list.addEventListener('click', (event) => { if (event.target.closest('a')) box.close(); });
+    draw();
+    // Los cursos llegan después; si fallan, el buscador sirve igual para lo demás.
+    if (can('catalog')) Courses.all().then((courses) => {
+        places.push(...courses.map((course) => ({ icon: 'cursos', label: course.title_es, extra: `${course.title_en ?? ''} ${course.id}`, kind: 'Curso', href: `#/cursos/${encodeURIComponent(course.id)}` })));
+        if (input.isConnected) draw();
+    }).catch(() => {});
+}

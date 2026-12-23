@@ -1,0 +1,43 @@
+// Modelo de los textos fijos del sitio: los originales se leen de las páginas; los cambios, del ajuste `texts`.
+import { textsOf } from '../../js/texts.js';
+import { Settings } from './site.js';
+
+export const PAGES = [
+    ['index', 'Portada'], ['organizaciones', 'Organizaciones'], ['catalogo', 'Cursos'], ['curso', 'Página de un curso'], ['blog', 'Blog'], ['articulo', 'Artículo del blog'],
+    ['pago', 'Pago'], ['login', 'Entrar y crear cuenta'], ['campus', 'Campus'], ['clase', 'Clase'], ['certificado', 'Certificado'], ['404', 'Página no encontrada']
+];
+
+async function read([page, label]) {
+    const response = await fetch(new URL(page === 'index' ? './' : `./${page}.html`, document.baseURI));
+    // Las páginas de un curso o un artículo responden 404 si no se dice cuál, pero traen sus textos.
+    const texts = textsOf(new DOMParser().parseFromString(await response.text(), 'text/html'));
+    if (!texts.length || !(response.ok || response.status === 404)) throw new Error(`No se pudo leer la página «${label}». Inténtalo de nuevo.`);
+    return texts;
+}
+
+// Un texto repetido en varias páginas (el menú, el pie) sale una sola vez, con la lista de páginas donde está.
+export function merge(pages, changes) {
+    const items = new Map();
+    for (const { page, texts } of pages) {
+        for (const text of texts) {
+            const item = items.get(text.key) ?? { ...text, pages: [] };
+            if (!item.pages.includes(page)) item.pages.push(page);
+            items.set(text.key, item);
+        }
+    }
+    return [...items.values()].map((item) => ({ ...item, change: Object.hasOwn(changes, item.key) ? changes[item.key] : null }));
+}
+
+const current = async () => (await Settings.get()).settings.texts ?? {};
+
+export const Texts = {
+    async all() {
+        const [changes, ...pages] = await Promise.all([current(), ...PAGES.map(async (entry) => ({ page: entry[0], texts: await read(entry) }))]);
+        return merge(pages, changes);
+    },
+    // Se parte de lo último guardado para no pisar lo que otra persona cambió mientras tanto. `value` null: vuelve al original.
+    async save(key, value) {
+        const { [key]: previous, ...rest } = await current();
+        await Settings.save('texts', value ? { ...rest, [key]: value } : rest);
+    }
+};

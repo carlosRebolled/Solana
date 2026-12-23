@@ -1,6 +1,6 @@
 // Controlador de convenios de becas: lista, crear, editar, ver quién las usó y borrar.
 import { refresh } from '../core/events.js';
-import { toast, busy, dialog, openWith, confirmAction } from '../core/ui.js';
+import { toast, busy, dialog, openWith, confirmAction, bindListSearch } from '../core/ui.js';
 import { endOfDay, expiryNote } from '../core/format.js';
 import { Agreements } from '../models/sales.js';
 import { Courses } from '../models/catalog.js';
@@ -9,6 +9,7 @@ import { agreementsPage, agreementForm, agreementDetail } from '../views/agreeme
 export async function index({ el }) {
     const [list, courses] = await Promise.all([Agreements.all(), Courses.all()]);
     el.innerHTML = agreementsPage({ agreements: list, courses });
+    bindListSearch(el);
 
     const edit = (agreement) => dialog(agreementForm(agreement, courses), {
         wide: true,

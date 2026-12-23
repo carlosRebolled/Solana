@@ -1,6 +1,6 @@
 // Controlador de cursos y clases: lista, ficha, formularios, orden y subida de videos.
 import { sessionEnded } from '../core/events.js';
-import { toast, fail, busy, dialog, openWith, confirmAction, submitForm, redraw, reloader, goTo } from '../core/ui.js';
+import { toast, fail, busy, dialog, openWith, confirmAction, submitForm, redraw, reloader, goTo, bindListSearch } from '../core/ui.js';
 import { money } from '../core/format.js';
 import { Courses, Lessons, Schools, Media } from '../models/catalog.js';
 import { can } from '../core/state.js';
@@ -16,6 +16,7 @@ async function formOptions() {
 export async function index({ el, query }) {
     const courses = await Courses.all();
     el.innerHTML = coursesPage({ courses, filter: query.get('estado') ?? '' });
+    bindListSearch(el);
     const button = el.querySelector('#new-course');
     button.addEventListener('click', () => openWith(button, formOptions, openNewCourse));
 }

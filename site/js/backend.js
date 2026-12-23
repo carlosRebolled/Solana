@@ -68,6 +68,7 @@ function applySite(site) {
     Object.assign(data.salesPage, site.settings.salesPage);
     Object.assign(data.contactInfo, site.settings.contactInfo);
     Object.assign(data.access, site.settings.access);
+    Object.assign(data.siteTexts, site.settings.texts);
     data.payments.paypal = site.payments.paypal;
     data.payments.demo = site.payments.demo;
     if (site.rewards) Object.assign(data.rewardRules, site.rewards);

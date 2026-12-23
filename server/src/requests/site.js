@@ -12,6 +12,12 @@ export function pageRequest(url) {
     return { page, pageSize: PAGE_SIZE, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE };
 }
 
+// Filtro del registro de cambios. `area`: con qué empieza la acción, una o varias separadas por comas («course,lesson»).
+export function auditFilterRequest(url) {
+    const area = url.searchParams.get('area') ?? '';
+    return { q: (url.searchParams.get('q') ?? '').trim().slice(0, 120), areas: /^[a-z]+(,[a-z]+){0,9}$/.test(area) ? area.split(',') : [] };
+}
+
 // Con sesión, el mensaje queda en la cuenta y el nombre y el correo que falten salen de ella. Con «Enviar sin correo» el
 // sitio manda `email: null`: eso se respeta y no se guarda de quién es.
 export function feedbackRequest(body, user) {
@@ -55,6 +61,22 @@ export function leadRequest(body, user) {
 export function leadUpdateRequest(body) {
     if (typeof body.notified !== 'boolean') throw badRequest('Indica si ya se avisó a esta persona.', { field: 'notified' });
     return { notified: body.notified };
+}
+
+// Correo escrito en el panel. Con `feedback` o `lead` el destinatario lo pone el servidor (ver MailService). `done` =
+// dejar el mensaje resuelto o al interesado avisado.
+export function mailRequest(body) {
+    const feedback = optionalText(body.feedback, { field: 'feedback', max: 60 });
+    const lead = feedback ? null : integer(body.lead, { field: 'lead', min: 1, nullable: true });
+    return {
+        feedback, lead,
+        to: feedback || lead ? null : email(body.to, { field: 'to' }),
+        name: optionalText(body.name, { field: 'name', max: 160 }),
+        language: oneOf(body.language, ['es', 'en'], { field: 'language', fallback: 'es' }),
+        subject: text(body.subject, { field: 'subject', min: 2, max: 160, required: true }).replace(/\s+/g, ' '),
+        body: text(String(body.body ?? '').replace(/\r\n?/g, '\n'), { field: 'body', min: 2, max: 10000, required: true }),
+        done: bool(body.done)
+    };
 }
 
 export const feedbackUpdateRequest = (body) => ({
@@ -123,7 +145,14 @@ function rating(value) {
 // Forma de cada ajuste. Que la ruta de la portada exista se revisa en AdminService.saveSetting.
 const REWARD_AMOUNTS = ['profile', 'lesson', 'course', 'streak', 'review', 'referrer', 'referred'];
 
+const MAX_TEXTS = 400;
 export const settingRequests = {
+    texts: (value) => {
+        const entries = value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : null;
+        if (!entries || entries.length > MAX_TEXTS || entries.some(([key]) => !key || key.length > 1000)) throw badRequest('Los textos del sitio no son válidos.', { field: 'texts' });
+        const version = (item, field) => text(item?.[field], { field, max: 1000, required: true });
+        return Object.fromEntries(entries.map(([key, item]) => [key, { es: version(item, 'es'), en: version(item, 'en') }]));
+    },
     rewards: (value) => ({
         enabled: bool(value?.enabled),
         creditCents: integer(value?.creditCents, { field: 'creditCents', min: 1, max: 100 }),

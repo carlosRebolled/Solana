@@ -194,7 +194,7 @@ test('borrar un curso con interesados: solo la administración y después de con
 
 test('dos personas editando lo mismo: la segunda recibe el aviso y no borra el cambio de la primera', async () => {
     startSession('admin');
-    const { course, lessons } = await call('GET', '/api/admin/courses/campo');
+    const { course, lessons } = await call('GET', '/api/admin/courses/biodiversidad');
     const [post] = (await call('GET', '/api/admin/posts')).posts;
     const full = await call('GET', `/api/admin/posts/${post.id}`);
     const cases = [[`/api/admin/courses/campo`, { ...course, status: 'archived' }], [`/api/admin/lessons/${lessons[0].id}`, lessons[0]], [`/api/admin/posts/${post.id}`, full]];
@@ -242,7 +242,7 @@ test('archivos del sitio: vienen marcados y «Volver a la original» solo vale p
 test('borrar una cuenta: dice cuántos mensajes y avisos quedan con su correo', async () => {
     startSession('admin');
     const { id } = await call('POST', '/api/admin/users', { email: 'valeria.solis@ejemplo.test', firstName: 'Valeria', lastName: 'Solís' });
-    assert.deepEqual(await call('DELETE', `/api/admin/users/${id}`), { ok: true, remaining: { feedback: 0, leads: 1 } });
+    assert.deepEqual(await call('DELETE', `/api/admin/users/${id}`), { ok: true, remaining: { feedback: 0, leads: 1, mails: 0 } });
 });
 
 test('ajustes: las mismas reglas que el servidor para correos, redes y números', async () => {
@@ -278,11 +278,24 @@ test('datos guardados con la versión anterior: se conserva lo que la persona ca
     const fresh = await import('../../site/admin/models/demo/store.js?version-anterior');
     const data = fresh.load();
     assert.equal(data.courses[0].title_es, 'Título cambiado por mí');
-    assert.deepEqual([data.version, Array.isArray(data.progress)], [12, true]);
+    assert.deepEqual([data.version, Array.isArray(data.progress)], [13, true]);
     // Datos de una versión más vieja: vuelven los de ejemplo.
     localStorage.setItem('solara-demo-admin-data', JSON.stringify({ ...old, version: 10 }));
     const older = await import('../../site/admin/models/demo/store.js?version-mas-vieja');
     assert.notEqual(older.load().courses[0].title_es, 'Título cambiado por mí');
+    store.reset();
+});
+
+test('demostración: el video sigue a su clase, lo nuevo no enlaza al sitio y el registro se filtra', async () => {
+    startSession('admin');
+    store.reset();
+    await call('DELETE', '/api/admin/lessons/biodiversidad-1');
+    const { course, lessons } = await call('GET', '/api/admin/courses/biodiversidad');
+    assert.deepEqual([course.on_site, lessons[0].position, lessons[0].video_url], [true, 1, './media/biodiversidad-2.mp4']);
+    await call('POST', '/api/admin/coupons', { code: 'filtro', kind: 'amount', value: 3 });
+    const audit = async (search) => (await call('GET', `/api/admin/audit?${search}`)).entries.map((entry) => entry.action);
+    assert.deepEqual(await audit('area=coupon'), ['coupon.create']);
+    assert.deepEqual(await audit('q=filtro&area=course'), []);
     store.reset();
 });
 

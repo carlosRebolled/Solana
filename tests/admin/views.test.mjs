@@ -134,7 +134,8 @@ test('inicio: avisa de PayPal, pagos de demostración y clases sin video; ventas
     const settings = { paypal: { enabled: false }, demoPayments: true, settings: { contactInfo: {} } };
     const pending = warnings(stats, settings);
     assert.equal(pending.length, 4);
-    assert.match(pending.join(' '), /3 clases todavía no tienen video/);
+    assert.match(pending.map((item) => item.text).join(' '), /3 clases todavía no tienen video/);
+    assert.match(dashboardPage({ name: 'Ana', stats, pending }), /href="#\/ajustes">Ver los pasos/);
     const editorView = dashboardPage({ name: 'Eva Editora', stats, pending: [] });
     assert.match(editorView, /Hola, Eva/);
     assert.equal(editorView.includes('Ingresos'), false);
@@ -184,7 +185,70 @@ test('ajustes: PayPal apagado se explica con calma y con los pasos que faltan', 
     assert.match(live, /Conectado · pagos reales/);
     assert.doesNotMatch(live, /<ol|a propósito/);
     assert.match(card({ enabled: true, env: 'live', webhook: false, missing: ['webhook'] }), /Lo que falta/);
-    assert.match(warnings({ courses: {}, lessons: { total: 0, withVideo: 0 } }, { paypal: { enabled: false }, settings: { contactInfo: { email: 'a@b.c' } } }).join(), /apagado hasta tener la cuenta oficial/);
+    assert.match(warnings({ courses: {}, lessons: { total: 0, withVideo: 0 } }, { paypal: { enabled: false }, settings: { contactInfo: { email: 'a@b.c' } } })[0].text, /apagado hasta tener la cuenta oficial/);
+});
+
+test('registro: el detalle se lee sin datos técnicos', async () => {
+    const { auditDetail } = await import('../../site/admin/views/site.js');
+    assert.equal(auditDetail('{"price_cents":4900,"status":"published","early_price_cents":null}'), 'Precio: USD 49 · Estado: Publicado · Precio Early Bird: vacío');
+    assert.equal(auditDetail('{"lesson":"1306d975","title":"Clima"}'), 'Nombre: Clima');
+    assert.equal(auditDetail('{"guarantee":{"days":7},"raro":[1,2]}'), 'Garantía: (Días: 7) · raro: 1, 2');
+    assert.deepEqual([auditDetail(null), auditDetail('"a@b.c"'), auditDetail('{"cortado":')], ['', '"a@b.c"', '{"cortado":']);
+});
+
+test('«Buscar o ir a…»: los resultados se escapan y sin resultados lo dice', async () => {
+    const { finderResults } = await import('../../site/admin/views/finder.js');
+    assert.doesNotMatch(finderResults([{ icon: 'cursos', label: evil, kind: 'Curso', href: '#/cursos/a' }]), /<img src=x/);
+    assert.match(finderResults([]), /Nada coincide/);
+});
+
+test('correos: todo se escapa, avisa si no hay servicio y no promete un curso que no está a la venta', async () => {
+    const { mailsPage, mailForm, mailDetail } = await import('../../site/admin/views/mails.js');
+    const { leadMail } = await import('../../site/admin/views/leads.js');
+    const status = { configured: true, from: 'info@x.test' };
+    const mail = { id: 'm1', to_email: evil, to_name: evil, subject: evil, body: evil, sender: evil, created_at: '2026-12-01T10:00:00Z' };
+    const html = mailsPage({ data: { mails: [mail], total: 1, page: 1, pageSize: 50, status }, q: evil }) + mailDetail(mail) + mailForm({ to: evil, name: evil, subject: evil, body: evil, quote: evil, title: evil, fixed: true, done: 'x', from: evil });
+    assert.doesNotMatch(html, /<img src=x/);
+    assert.match(mailsPage({ data: { mails: [], total: 0, page: 1, pageSize: 50, status: { configured: false } }, q: '' }), /id="new-mail" disabled[\s\S]*no está configurado/);
+    const lead = { name: 'Eva Ruiz', course_title: 'Sendero', language: 'es' };
+    assert.match(leadMail(lead, { onSale: true, link: 'https://x.test/c' }).body, /^Hola, Eva:[\s\S]*Ya lo puedes comprar[\s\S]*https:\/\/x\.test\/c$/);
+    assert.doesNotMatch(leadMail(lead, { onSale: false }).body, /comprar/);
+});
+
+test('textos del sitio: uno repetido sale una vez con sus páginas, y todo se escapa', async () => {
+    const { merge } = await import('../../site/admin/models/texts.js');
+    const { textsPage, textForm } = await import('../../site/admin/views/texts.js');
+    const menu = { key: 'Blog', es: 'Blog', soon: false };
+    const items = merge([{ page: 'index', texts: [menu, menu, { key: evil, es: evil, soon: true }] }, { page: 'blog', texts: [menu] }], { [evil]: { es: evil, en: evil }, constructor: { es: 'x', en: 'x' } });
+    assert.deepEqual(items.map((item) => [item.pages.length, Boolean(item.change)]), [[2, false], [1, true]]);
+    const html = textsPage({ items, page: 'index' }) + textForm(items[1]);
+    assert.doesNotMatch(html, /<img src=x/);
+    assert.match(html, /Volver al original/);
+    assert.equal(textsPage({ items, page: 'cambiados' }).match(/data-edit /g).length, 1);
+    assert.equal(textsPage({ items, page: 'blog' }).match(/data-edit /g).length, 1);
+});
+
+test('buscador de listas: sin importar tildes, mayúsculas ni el orden de las palabras', async () => {
+    const { matchesText } = await import('../../site/admin/core/ui.js');
+    assert.ok(matchesText('Observación de Biodiversidad · Próximamente', 'biodiversidad observacion'));
+    assert.ok(matchesText('lo que sea', '  '));
+    assert.ok(!matchesText('Observación', 'campo'));
+});
+
+test('blog: la vista previa muestra el formato y nunca ejecuta lo escrito', async () => {
+    const { postPreview } = await import('../../site/admin/views/blog.js');
+    const html = postPreview({ image: 'field', title_es: '<b>Hola</b>', excerpt_es: 'Resumen', body_es: '## Antes\n\n- Uno\n- Dos\n\n> Consejo\n\n[imagen: trail | Pie]\n\n<script>x</script>', title_en: '', excerpt_en: '', body_en: '' });
+    assert.match(html, /<h4>Antes<\/h4><ul><li>Uno<\/li><li>Dos<\/li><\/ul><p class="adm-preview-note">Consejo/);
+    assert.match(html, /media\/trail\.jpg" alt=""><figcaption>Pie/);
+    assert.doesNotMatch(html, /<script|<b>|Inglés/);
+});
+
+test('interesados: solo se copian los correos que faltan por avisar, sin repetir', async () => {
+    const { pendingEmails } = await import('../../site/admin/views/leads.js');
+    const lead = (email, extra) => ({ email, course_id: 'a', notified_at: null, enrolled: 0, ...extra });
+    const leads = [lead('Ana@x.test'), lead('ana@x.test', { course_id: 'b' }), lead('luis@x.test', { notified_at: '2026-12-01' }), lead('eva@x.test', { enrolled: 1 }), lead('mar@x.test', { course_id: 'b' })];
+    assert.deepEqual(pendingEmails(leads), ['ana@x.test', 'mar@x.test']);
+    assert.deepEqual(pendingEmails(leads, 'a'), ['ana@x.test']);
 });
 
 test('ajustes: la portada dice qué campos todavía no se muestran en el sitio y los conserva', () => {
@@ -197,7 +261,7 @@ test('registro: cada acción que guarda el servidor tiene su texto, y se lee de 
     const dir = new URL('../../server/src/controllers/', import.meta.url);
     const files = readdirSync(dir, { recursive: true }).filter((name) => name.endsWith('.js'));
     const code = files.map((name) => readFileSync(new URL(name.replaceAll('\\', '/'), dir), 'utf8')).join('\n');
-    const actions = new Set([...code.matchAll(/'((?:agreement|certificate|coupon|course|credits|enrollment|feedback|lead|lesson|media|order|path|post|school|settings|setup|user)\.[a-z_.]+)'/g)].map((found) => found[1]));
+    const actions = new Set([...code.matchAll(/'((?:agreement|certificate|coupon|course|credits|enrollment|feedback|lead|lesson|mail|media|order|path|post|school|settings|setup|user)\.[a-z_.]+)'/g)].map((found) => found[1]));
     assert.ok(actions.size > 40, 'se encontraron las acciones en el código');
     assert.deepEqual([...actions].filter((action) => !ACTIONS[action]), []);
     const entry = (extra) => auditPage({ data: { entries: [{ at: '2026-01-01', full_name: null, user_label: 'luis@ejemplo.test (cuenta borrada)', target: 'a1', detail: null, ...extra }], pageSize: 50 }, page: 1 });
@@ -222,6 +286,8 @@ test('menú, acceso, dinero y paginación', () => {
     const nav = navigation([{ id: 'panel', label: 'Resumen' }, { id: 'mensajes', label: 'Mensajes' }], 'mensajes', { mensajes: 3 });
     assert.match(nav, /href="#\/mensajes" aria-current="page"/);
     assert.match(nav, /3 nuevos/);
+    const grouped = navigation([{ id: 'panel', label: 'Resumen' }, { id: 'blog', group: 'Contenido', label: 'Blog' }], 'blog');
+    assert.match(grouped, /role="group" aria-labelledby="nav-group-1"><p id="nav-group-1">Contenido<\/p><a href="#\/blog"/);
     assert.match(loginForm(evil), /&lt;img/);
     assert.equal(money(39), 'USD 39');
     assert.equal(money(70.2), 'USD 70,20');
