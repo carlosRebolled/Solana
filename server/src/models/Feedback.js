@@ -13,7 +13,7 @@ export const Feedback = {
         const where = filters.length ? `WHERE ${filters.map(([column]) => `${column} = ?`).join(' AND ')}` : '';
         const binds = filters.map(([, value]) => value);
         const [rows, total] = await db.batch([
-            db.prepare(`SELECT * FROM feedback ${where} ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`).bind(...binds),
+            db.prepare(`SELECT *, (SELECT MAX(created_at) FROM sent_mails WHERE feedback_id = feedback.id) AS replied_at FROM feedback ${where} ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`).bind(...binds),
             db.prepare(`SELECT COUNT(*) AS total FROM feedback ${where}`).bind(...binds)
         ]);
         return { rows: rows.results, total: total.results[0].total };
@@ -34,6 +34,10 @@ export const Feedback = {
         const row = await db.prepare("SELECT COUNT(*) AS total FROM feedback WHERE status = 'new'").first();
         return row.total;
     },
+
+    find: (db, id) => db.prepare('SELECT * FROM feedback WHERE id = ?').bind(id).first(),
+
+    setStatus: (db, id, status) => db.prepare('UPDATE feedback SET status = ? WHERE id = ?').bind(status, id).run(),
 
     async update(db, id, { status, admin_note }) {
         const result = await db.prepare('UPDATE feedback SET status = ?, admin_note = ? WHERE id = ?').bind(status, admin_note, id).run();

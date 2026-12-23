@@ -1,8 +1,15 @@
 // Vistas del marco del panel: menú lateral, acceso y error al cargar.
 import { esc, plural } from '../core/format.js';
 import { field, head } from '../core/html.js';
+import { icon } from '../core/icons.js';
 
-export const navigation = (sections, current, counts = {}) => sections.map(({ id, label }) => `<a href="#/${id}" ${id === current ? 'aria-current="page"' : ''}><span>${esc(label)}</span>${counts[id] ? `<span class="adm-count" aria-label="${plural(counts[id], 'nuevo', 'nuevos')}">${counts[id]}</span>` : ''}</a>`).join('');
+const navLink = ({ id, label }, current, counts) => `<a href="#/${id}" ${id === current ? 'aria-current="page"' : ''}>${icon(id)}<span>${esc(label)}</span>${counts[id] ? `<span class="adm-count" aria-label="${plural(counts[id], 'nuevo', 'nuevos')}">${counts[id]}</span>` : ''}</a>`;
+
+// Menú por grupos, en el orden de las secciones. Un grupo sin secciones para esta cuenta no aparece.
+export const navigation = (sections, current, counts = {}) => [...new Set(sections.map((section) => section.group))].map((group, index) => {
+    const links = sections.filter((section) => section.group === group).map((section) => navLink(section, current, counts)).join('');
+    return group ? `<div class="adm-nav-group" role="group" aria-labelledby="nav-group-${index}"><p id="nav-group-${index}">${esc(group)}</p>${links}</div>` : links;
+}).join('');
 
 export const loginForm = (message = '') => `<form class="adm-login" id="adm-login" novalidate><h1>Administración de Solara</h1><p class="adm-muted">Entra con una cuenta de administrador o editor.</p>
     ${field('email', 'Correo', '', { type: 'email', required: true, attrs: 'autocomplete="username" autofocus' })}${field('password', 'Contraseña', '', { type: 'password', required: true, attrs: 'autocomplete="current-password"' })}

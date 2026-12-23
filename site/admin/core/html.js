@@ -20,6 +20,9 @@ export const empty = (text, cols) => `<tr><td class="adm-empty" colspan="${cols}
 // Enlace para descargar un CSV. Con servidor, el nombre del archivo lo pone la respuesta; en la demostración, este.
 export const csvLink = (url, name, label = 'Exportar CSV') => `<a class="adm-btn ghost" href="${esc(url)}" download="solara-${name}-${schoolToday()}.csv">${label}</a>`;
 
+// Buscador de una lista que ya está completa en la página (ver bindListSearch en core/ui.js). Con una sola fila no hace falta.
+export const listSearch = (label, total) => (total > 1 ? `<div class="adm-toolbar" role="search"><label class="adm-field"><span>${esc(label)}</span><input type="search" data-list-search autocomplete="off"></label><p class="adm-muted adm-small" data-list-count role="status"></p></div>` : '');
+
 export const slugAttrs = 'pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="60"';
 
 export function pager(data, base) {

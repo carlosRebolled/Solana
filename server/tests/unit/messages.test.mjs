@@ -19,7 +19,7 @@ const ONLY_PANEL = [
     /^El identificador solo admite/, /debe (ser un número entero|estar entre|ser verdadero o falso)/, /no es una fecha válida/, /^Alguien cambió esto mientras/,
     /^Escribe cuántos créditos/, /^El descuento debe ser mayor/, /^El código (solo admite|debe tener)/, /^Escribe la fecha como/, /^La fecha «desde»/, /^Escribe cuántas becas/, /^La lista de cursos/,
     /^Indica si ya se avisó/, /^Escribe la dirección completa de/, /^Escribe la calificación/, /^El video de presentación/, /^Uno de los cursos elegidos ya no existe/,
-    /^Solo se pueden reembolsar/, /^PayPal no está configurado/, /^El ajuste|^No puedes|^El motivo/, /^Si el correo tiene una cuenta/, /^Aviso (demasiado grande|no válido)/, /^Firma de PayPal/, /^PayPal abrió la disputa/, /^Pago repetido:/
+    /^Solo se pueden reembolsar/, /^PayPal no está configurado/, /^El ajuste|^No puedes|^El motivo/, /^Si el correo tiene una cuenta/, /^Aviso (demasiado grande|no válido)/, /^Firma de PayPal/, /^PayPal abrió la disputa/, /^Pago repetido:/, /^Los textos del sitio/
 ];
 
 const CALL = /(?:badRequest|conflict|forbidden|unauthorized|notFound|tooMany|message =|HttpError\(\d+, '\w+',|INVALID =|\?|:)\s*\(?\s*(['`])((?:(?!\1).)*[a-záéíóúñ](?:(?!\1).)*\.)\1/g;

@@ -1,6 +1,6 @@
 // Vistas de ventas: pedidos (lista, detalle y reembolso) y cupones.
 import { esc, money, when, badge, plural, codeBadge, couponDiscount, dateText, schoolDay, PROVIDERS } from '../core/format.js';
-import { field, select, check, formFoot, head, empty, pager, csvLink } from '../core/html.js';
+import { field, select, check, formFoot, head, empty, pager, csvLink, listSearch } from '../core/html.js';
 import { schoolToday } from '../../js/course-sale.js';
 
 // Rebajas del pedido, cada una con su motivo: lo del cupón y lo pagado con créditos.
@@ -58,7 +58,7 @@ export const refundForm = (order, items = []) => `<form novalidate><h2>Reembolsa
     ${formFoot('Reembolsar')}</form>`;
 
 export const couponsPage = ({ coupons }) => `${head('Cupones', 'Códigos de descuento que la persona escribe al pagar. El servidor revisa el código y recalcula el total.', '<button class="adm-btn" type="button" id="new-coupon">Nuevo cupón</button>')}
-    <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>Código</th><th>Descuento</th><th>Estado</th><th class="num">Usos</th><th>Vence</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>
+    ${listSearch('Buscar cupón', coupons.length)}<div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>Código</th><th>Descuento</th><th>Estado</th><th class="num">Usos</th><th>Vence</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>
     ${coupons.length ? coupons.map((coupon) => `<tr data-code="${esc(coupon.code)}"><td data-label="Código"><strong>${esc(coupon.code)}</strong><br><span class="adm-muted adm-small">${esc(coupon.label_es)}</span></td>
         <td data-label="Descuento">${coupon.kind === 'percent' ? `${coupon.value} %` : money(coupon.value)}</td><td data-label="Estado">${codeBadge(coupon, coupon.max_uses, 'Sin usos')}</td>
         <td class="num" data-label="Usos">${coupon.used}${coupon.max_uses ? ` / ${coupon.max_uses}` : ''}</td><td data-label="Vence">${coupon.expires_at ? dateText(schoolDay(coupon.expires_at)) : 'Nunca'}</td>

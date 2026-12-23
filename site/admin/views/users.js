@@ -94,7 +94,7 @@ export function userPage({ data, courses, self }) {
     const { user } = data;
     const owned = new Set(data.enrollments.map((row) => row.course_id));
     const progress = Object.fromEntries(data.progress.map((row) => [row.course_id, row.done]));
-    return `${head(user.name, `${esc(user.email)} · ${badge(user.role)} ${badge(user.status)}`, `<button class="adm-btn ghost" type="button" id="reset-link">Enlace para nueva contraseña</button><button class="adm-btn ghost" type="button" id="revoke-sessions">Cerrar sus sesiones</button>${self ? '' : '<button class="adm-btn danger" type="button" id="delete-user">Borrar cuenta</button>'}`, '<a href="#/personas">← Personas</a>')}
+    return `${head(user.name, `${esc(user.email)} · ${badge(user.role)} ${badge(user.status)}`, `<button class="adm-btn" type="button" id="write-user">Escribir correo</button><button class="adm-btn ghost" type="button" id="reset-link">Enlace para nueva contraseña</button><button class="adm-btn ghost" type="button" id="revoke-sessions">Cerrar sus sesiones</button>${self ? '' : '<button class="adm-btn danger" type="button" id="delete-user">Borrar cuenta</button>'}`, '<a href="#/personas">← Personas</a>')}
         <div class="adm-two">
         <section class="adm-card" id="user-account"><h2>Cuenta</h2><form id="user-form" class="adm-form" novalidate>
             ${field('firstName', 'Nombre', user.firstName ?? user.name, { required: true, attrs: 'maxlength="60"' })}${field('lastName', 'Apellidos', user.lastName ?? '', { required: true, attrs: 'maxlength="80"' })}

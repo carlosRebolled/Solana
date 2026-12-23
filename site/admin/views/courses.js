@@ -1,7 +1,7 @@
 // Vistas de cursos y clases: lista, ficha del curso y formularios.
 import { esc, money, badge, duration, fileSize, plural, COURSE_STATUSES, courseState } from '../core/format.js';
 import { launchText, saleOf, schoolToday } from '../../js/course-sale.js';
-import { field, select, check, formFoot, head, empty, slugAttrs } from '../core/html.js';
+import { field, select, check, formFoot, head, empty, slugAttrs, listSearch } from '../core/html.js';
 import { imagePicker } from './media.js';
 
 // Precio como se ve en el sitio: Próximamente sin precio publicado; Early Bird, anticipado y regular.
@@ -37,7 +37,7 @@ export function coursesPage({ courses, filter }) {
     const count = (key) => (key ? courses.filter((course) => courseState(course) === key).length : courses.length);
     return `${head('Cursos y clases', 'Crea cursos, sube sus videos, fija el precio y decide cuándo se publican.', '<button class="adm-btn" type="button" id="new-course">Nuevo curso</button>')}
         <div class="adm-toolbar" role="group" aria-label="Filtrar por estado">${[['', 'Todos'], ...COURSE_STATUSES].map(([key, text]) => `<a class="adm-btn ${filter === key ? '' : 'ghost'} sm" href="#/cursos${key ? `?estado=${key}` : ''}" ${filter === key ? 'aria-current="true"' : ''}>${esc(text)} (${count(key)})</a>`).join('')}</div>
-        <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th><span class="sr-only">Imagen</span></th><th>Curso</th><th>Estado</th><th class="num">Precio</th><th class="num">Clases</th><th class="num">Estudiantes</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>
+        ${listSearch('Buscar curso', list.length)}<div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th><span class="sr-only">Imagen</span></th><th>Curso</th><th>Estado</th><th class="num">Precio</th><th class="num">Clases</th><th class="num">Estudiantes</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>
         ${list.length ? list.map((course) => `<tr><td data-label="Imagen"><img src="./media/${esc(course.image)}.jpg" alt="" loading="lazy"></td>
             <td data-label="Curso"><a href="#/cursos/${esc(course.id)}"><strong>${esc(course.title_es)}</strong></a><br><span class="adm-muted adm-small">${esc(course.id)}${course.wave ? ` · Ola ${esc(course.wave)}` : ''}</span></td>
             <td data-label="Estado">${badge(courseState(course))}${saleNote(course) ? `<br>${saleNoteHtml(course)}` : ''}</td><td class="num" data-label="Precio">${priceText(course)}</td>
@@ -50,21 +50,22 @@ export function coursesPage({ courses, filter }) {
 // Campos del curso, compartidos por «Nuevo curso» y la ficha.
 // `canPrice`: solo el administrador cambia precios y clases gratis (el servidor lo vuelve a revisar).
 const onlyAdmin = 'Solo el administrador puede cambiarlo.';
-export const courseFields = (course, { schools, images, logos = [], canPrice = true }) => `${field('title_es', 'Título (español)', course.title_es, { required: true, wide: true, attrs: 'maxlength="160"' })}
-    ${field('title_en', 'Título (inglés)', course.title_en, { wide: true, help: 'Si lo dejas vacío se usa el título en español.', attrs: 'maxlength="160"' })}
-    ${field('description_es', 'Descripción (español)', course.description_es, { type: 'textarea', wide: true, attrs: 'maxlength="2000"' })}
-    ${field('description_en', 'Descripción (inglés)', course.description_en, { type: 'textarea', wide: true, attrs: 'maxlength="2000"' })}
+const fieldGroup = (title, fields, pairs = false) => `<fieldset class="adm-group wide"><legend>${title}</legend><div class="adm-form${pairs ? ' is-pairs' : ''}">${fields}</div></fieldset>`;
+export const courseFields = (course, { schools, images, logos = [], canPrice = true }) => `${fieldGroup('Textos', `${field('title_es', 'Título (español)', course.title_es, { required: true, attrs: 'maxlength="160"' })}
+    ${field('title_en', 'Título (inglés)', course.title_en, { help: 'Si lo dejas vacío se usa el título en español.', attrs: 'maxlength="160"' })}
+    ${field('description_es', 'Descripción (español)', course.description_es, { type: 'textarea', attrs: 'maxlength="2000"' })}
+    ${field('description_en', 'Descripción (inglés)', course.description_en, { type: 'textarea', attrs: 'maxlength="2000"' })}
     ${field('audience_es', 'Para quién es (español)', course.audience_es, { attrs: 'maxlength="400"' })}
-    ${field('audience_en', 'Para quién es (inglés)', course.audience_en, { attrs: 'maxlength="400"' })}
-    ${select('topic', 'Escuela', schools.map((school) => [school.topic, school.title_es]), course.topic)}
-    ${select('status', 'Estado', COURSE_STATUSES, course.status ? courseState(course) : 'draft', { help: 'Próximamente: se muestra sin precio, con «Avísame». Early Bird: se vende a precio anticipado y se abre el día del lanzamiento. Disponible: se vende y se ven sus clases. Borrador y archivado: no se muestran.' })}
+    ${field('audience_en', 'Para quién es (inglés)', course.audience_en, { attrs: 'maxlength="400"' })}`, true)}
+    ${fieldGroup('Publicación y precio', `${select('status', 'Estado', COURSE_STATUSES, course.status ? courseState(course) : 'draft', { help: 'Próximamente: se muestra sin precio, con «Avísame». Early Bird: se vende a precio anticipado y se abre el día del lanzamiento. Disponible: se vende y se ven sus clases. Borrador y archivado: no se muestran.' })}
     ${field('price', 'Precio regular (USD)', course.price ?? '', { type: 'number', attrs: `min="0" max="100000" step="0.01" inputmode="decimal"${canPrice ? '' : ' disabled'}`, help: canPrice ? 'Vacío = sin precio (no se vende). 0 = gratis. En Próximamente no se muestra.' : onlyAdmin })}
     ${field('early_price', 'Precio Early Bird (USD)', course.early_price ?? '', { type: 'number', attrs: `min="0" max="100000" step="0.01" inputmode="decimal"${canPrice ? '' : ' disabled'}`, help: canPrice ? 'Solo para Early Bird: menor que el regular. Vale hasta el día del lanzamiento, incluido.' : onlyAdmin })}
-    ${field('launch_date', 'Fecha de lanzamiento', course.launch_date ?? '', { type: 'date', help: 'Early Bird: obligatoria; ese día se abre el curso solo. Próximamente: fecha estimada (opcional). Disponible: no se usa.' })}
+    ${field('launch_date', 'Fecha de lanzamiento', course.launch_date ?? '', { type: 'date', help: 'Early Bird: obligatoria; ese día se abre el curso solo. Próximamente: fecha estimada (opcional). Disponible: no se usa.' })}`)}
+    ${fieldGroup('Portada y lugar en el catálogo', `${select('topic', 'Escuela', schools.map((school) => [school.topic, school.title_es]), course.topic)}
     ${select('level', 'Nivel', [['', 'Sin nivel'], ['Inicial', 'Inicial'], ['Intermedio', 'Intermedio'], ['Avanzado', 'Avanzado']], course.level)}
     ${imagePicker('image', 'Imagen de portada', images, course.image ?? 'forest', { wide: true, logos })}
     ${select('wave', 'Ola de lanzamiento', [['', 'Ninguna'], ['A', 'A · Lanzamiento prioritario'], ['B', 'B · Segunda ola'], ['C', 'C · Expansión']], course.wave)}
-    ${field('position', 'Orden en el catálogo', course.position ?? 0, { type: 'number', attrs: 'min="0" max="10000" step="1"', help: 'Números menores aparecen primero.' })}`;
+    ${field('position', 'Orden en el catálogo', course.position ?? 0, { type: 'number', attrs: 'min="0" max="10000" step="1"', help: 'Números menores aparecen primero.' })}`)}`;
 
 export const newCourseForm = (options) => `<form novalidate><h2>Nuevo curso</h2><div class="adm-form">
     ${field('id', 'Identificador', '', { required: true, wide: true, attrs: `${slugAttrs} autofocus`, help: 'Va en la dirección: /cursos/<identificador>. Solo minúsculas, números y guiones. No se puede cambiar después.' })}
@@ -79,7 +80,7 @@ const lessonRow = (course, lesson, index, total, done) => `<li class="adm-lesson
         <button class="adm-btn ghost sm" type="button" data-move="1" ${index === total - 1 ? 'disabled' : ''} aria-label="Bajar «${esc(lesson.title_es)}»">↓</button>
         <button class="adm-btn ghost sm" type="button" data-edit>Editar</button>
         <label class="adm-btn ghost sm">${lesson.video_key ? 'Cambiar video' : 'Subir video'}<input type="file" class="sr-only" accept="video/mp4" data-upload aria-label="${lesson.video_key ? 'Cambiar video' : 'Subir video'} de «${esc(lesson.title_es)}»"></label>
-        ${lesson.video_key ? `<a class="adm-btn ghost sm" href="./media/${esc(course.id)}-${lesson.position}.mp4" target="_blank" rel="noopener">Ver</a><button class="adm-btn ghost sm" type="button" data-unvideo>Quitar video</button>` : ''}
+        ${lesson.video_key ? `<a class="adm-btn ghost sm" href="${esc(lesson.video_url ?? `./media/${course.id}-${lesson.position}.mp4`)}" target="_blank" rel="noopener">Ver</a><button class="adm-btn ghost sm" type="button" data-unvideo>Quitar video</button>` : ''}
         <button class="adm-btn danger sm" type="button" data-delete>Borrar</button>
     </div></li>`;
 
@@ -93,7 +94,7 @@ export function coursePage({ course, lessons, enrollments, completions }, option
     // Un Early Bird se abre solo: avisa si llegaría el día del lanzamiento con clases sin video.
     const warning = courseState(course) === 'presale' && missing ? `<div class="adm-card" role="note"><h2>Antes del lanzamiento</h2><p>Este curso se abre solo el ${esc(launchText(course.launch_date))}. Faltan videos en ${plural(missing, 'clase', 'clases')}.</p></div>` : '';
     return `${head(course.title_es, `${badge(courseState(course))} · ${priceText(course)} · ${plural(enrollments, 'estudiante', 'estudiantes')}${saleNote(course) ? ` · ${saleNoteHtml(course)}` : ''}`,
-        `${visible ? `<a class="adm-btn ghost" href="./curso.html?curso=${esc(course.id)}" target="_blank" rel="noopener">Ver en el sitio ↗</a>` : ''}<button class="adm-btn danger" type="button" id="delete-course">Borrar</button>`,
+        `${visible && course.on_site !== false ? `<a class="adm-btn ghost" href="./curso.html?curso=${esc(course.id)}" target="_blank" rel="noopener">Ver en el sitio ↗</a>` : ''}<button class="adm-btn danger" type="button" id="delete-course">Borrar</button>`,
         '<a href="#/cursos">← Cursos</a>')}<div id="course-note">${warning}</div>
         <section class="adm-card" id="course-data"><h2>Datos del curso</h2><form id="course-form" novalidate><div class="adm-form">${courseFields(course, options)}</div><p class="adm-error" role="alert"></p><div class="adm-form-foot"><button class="adm-btn" type="submit">Guardar cambios</button></div></form></section>
         <section class="adm-card" id="course-lessons"><div class="adm-head"><div><h2>Clases</h2><p class="adm-muted adm-small">El video se entrega solo a quien compró el curso, salvo las clases de vista previa. Formato MP4 (H.264), hasta 5 GB.</p></div><button class="adm-btn" type="button" id="add-lesson">Agregar clase</button></div>

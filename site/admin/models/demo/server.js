@@ -4,6 +4,8 @@
 // como el panel real, pero no reemplaza al servidor: en desarrollo y producción nunca se carga.
 import { ApiError } from '../api.js';
 import { saleOf, schoolToday } from '../../../js/course-sale.js';
+import { courses as siteCourses } from '../../../js/data.js';
+import { staticPosts } from '../../../js/posts.js';
 import { load, save, newId, sessionUser, startSession, endSession, DEMO_ACCOUNTS } from './store.js';
 
 // ---------- Utilidades ----------
@@ -32,6 +34,7 @@ const ABILITIES = {
     sales: (user) => user?.role === 'admin',
     leads: (user) => user?.role === 'admin',
     users: (user) => user?.role === 'admin',
+    mail: (user) => user?.role === 'admin',
     settings: (user) => user?.role === 'admin',
     audit: (user) => user?.role === 'admin'
 };
@@ -158,6 +161,9 @@ route('GET', '/api/admin/me', () => {
     return { user: { id: user.id, name: user.full_name, email: user.email, role: user.role }, permissions: Object.fromEntries(Object.keys(ABILITIES).map((key) => [key, ABILITIES[key](user)])) };
 });
 
+// Servicio de correo de ejemplo: tres correos del sitio más los que se anoten aquí.
+const mailStatus = (data) => ({ configured: true, provider: 'google', from: 'info@solarafieldschool.com', sent: 3 + data.mails.length, failed: 0, limit: 2000, remaining: 1997 - data.mails.length });
+
 // Inicio
 route('GET', '/api/admin/stats', () => {
     const user = authorize('catalog');
@@ -188,7 +194,7 @@ route('GET', '/api/admin/stats', () => {
             .map((course) => ({ course: course.id, title: course.title_es, total: leads.filter((lead) => lead.course_id === course.id && !lead.notified_at && !lead.enrolled).length }))
             .filter((item) => item.total),
         // En la demostración no se envían correos: el contador muestra un ejemplo fijo.
-        mail: { configured: true, provider: 'google', from: 'info@solarafieldschool.com', sent: 3, failed: 0, limit: 2000, remaining: 1997 },
+        mail: mailStatus(data),
         students: { total: students.length, recent: students.filter((item) => item.created_at > since).length },
         // En la demostración todos los pedidos son de prueba: no cuentan como ingresos reales.
         revenue: { orders: 0, total: 0, recent: 0 },
@@ -224,7 +230,7 @@ const postSummary = (data, post) => ({ id: post.id, status: post.status, topic: 
 route('GET', '/api/admin/posts', () => {
     authorize('blog');
     const data = load();
-    return { posts: [...data.posts].sort((a, b) => String(b.published_at ?? b.created_at).localeCompare(String(a.published_at ?? a.created_at))).map((post) => postSummary(data, post)) };
+    return { posts: [...data.posts].sort((a, b) => String(b.published_at ?? b.created_at).localeCompare(String(a.published_at ?? a.created_at))).map((post) => ({ ...postSummary(data, post), on_site: staticPosts.some((item) => item.id === post.id) })) };
 });
 route('GET', '/api/admin/posts/:id', ({ id }) => { authorize('blog'); return load().posts.find((post) => post.id === id) ?? notFound('Artículo no encontrado.'); });
 route('POST', '/api/admin/posts', (params, body) => {
@@ -313,9 +319,10 @@ route('GET', '/api/admin/courses/:id', ({ id }) => {
     authorize('catalog');
     const data = load();
     const course = data.courses.find((item) => item.id === id) ?? notFound('Curso no encontrado.');
-    const lessons = lessonsOf(data, id).map((lesson) => ({ ...lesson, files: lesson.files ?? [] }));
+    // Aquí el video no cambia de nombre al mover la clase, y lo creado en este navegador no llega al sitio (`on_site`).
+    const lessons = lessonsOf(data, id).map((lesson) => ({ ...lesson, files: lesson.files ?? [], ...(lesson.video_key?.startsWith('static:') && { video_url: `./media/${lesson.video_key.slice(7)}` }) }));
     const completions = lessons.map((lesson) => ({ position: lesson.position, total: data.progress.filter((row) => row.lesson_id === lesson.id).length })).filter((row) => row.total);
-    return { course, lessons, enrollments: studentsOf(data, id), completions };
+    return { course: { ...course, on_site: siteCourses.some((item) => item.id === id) }, lessons, enrollments: studentsOf(data, id), completions };
 });
 route('POST', '/api/admin/courses', (params, body) => {
     const user = authorize('catalog');
@@ -909,7 +916,7 @@ route('DELETE', '/api/admin/users/:id', ({ id }) => {
     commit(admin, 'user.delete', id, { email: user.email });
     // Los mensajes y los avisos que pidió con su correo no son parte de la cuenta: siguen guardados.
     const own = (row) => row.user_id === id || row.email === user.email;
-    return { ok: true, remaining: { feedback: data.feedback.filter(own).length, leads: data.leads.filter((row) => row.email === user.email).length } };
+    return { ok: true, remaining: { feedback: data.feedback.filter(own).length, leads: data.leads.filter((row) => row.email === user.email).length, mails: data.mails.filter((row) => row.to_email === user.email).length } };
 });
 route('POST', '/api/admin/users/:id/enrollments', ({ id }, body) => {
     const admin = authorize('users');
@@ -950,7 +957,8 @@ route('GET', '/api/admin/feedback', (params, body, query) => {
     const topic = query.get('topic') ?? '';
     const rows = [...load().feedback].sort(byDate('created_at')).filter((item) => (!status || item.status === status) && (!topic || item.topic === topic));
     const result = paginate(rows, page(query));
-    return { feedback: result.rows, total: result.total, page: result.page, pageSize: result.pageSize };
+    const replied = (item) => load().mails.find((mail) => mail.feedback_id === item.id)?.created_at ?? null;
+    return { feedback: result.rows.map((item) => ({ ...item, replied_at: replied(item) })), total: result.total, page: result.page, pageSize: result.pageSize };
 });
 route('PUT', '/api/admin/feedback/:id', ({ id }, body) => {
     const user = authorize('feedback');
@@ -964,7 +972,41 @@ route('DELETE', '/api/admin/feedback/:id', ({ id }) => {
     const data = load();
     if (!data.feedback.some((entry) => entry.id === id)) notFound('Mensaje no encontrado.');
     data.feedback = data.feedback.filter((entry) => entry.id !== id);
+    data.mails = data.mails.filter((mail) => mail.feedback_id !== id);
     commit(user, 'feedback.delete', id);
+    return { ok: true };
+});
+
+// Correos: aquí no sale ninguno, solo quedan anotados (el más nuevo, primero).
+route('GET', '/api/admin/mails', (params, body, query) => {
+    authorize('mail');
+    const data = load();
+    const result = paginate(data.mails.filter((mail) => matches(query.get('q') ?? '', mail.to_email, mail.to_name, mail.subject, mail.body)), page(query));
+    return { mails: result.rows, total: result.total, page: result.page, pageSize: result.pageSize, status: mailStatus(data) };
+});
+route('POST', '/api/admin/mails', (params, body) => {
+    const user = authorize('mail');
+    const data = load();
+    const item = body.feedback ? data.feedback.find((entry) => entry.id === body.feedback) ?? notFound('Mensaje no encontrado.') : null;
+    const lead = !item && body.lead ? data.leads.find((entry) => String(entry.id) === String(body.lead)) ?? notFound('Interesado no encontrado.') : null;
+    if (item && !item.email) conflict('Este mensaje se envió sin correo: no hay a dónde responder.');
+    const person = item ?? lead;
+    const mail = {
+        id: newId('m'), user_id: user.id, sender: user.full_name, feedback_id: item?.id ?? null, to_email: person?.email ?? email(body.to, 'to'), to_name: person?.name ?? (text(body.name, 'name', { max: 160 }) || null),
+        subject: text(body.subject, 'subject', { required: true, min: 2, max: 160 }), body: text(body.body, 'body', { required: true, min: 2, max: 10000 }), created_at: now()
+    };
+    data.mails.unshift(mail);
+    if (body.done && item) item.status = 'resolved';
+    if (body.done && lead) lead.notified_at = now();
+    commit(user, 'mail.send', mail.id, { title: mail.subject });
+    return { ok: true, id: mail.id };
+});
+route('DELETE', '/api/admin/mails/:id', ({ id }) => {
+    const user = authorize('mail');
+    const data = load();
+    if (!data.mails.some((mail) => mail.id === id)) notFound('Correo no encontrado.');
+    data.mails = data.mails.filter((mail) => mail.id !== id);
+    commit(user, 'mail.delete', id);
     return { ok: true };
 });
 
@@ -993,6 +1035,12 @@ const rating = (value) => {
     return Math.min(5, Math.max(0, Math.round(number * 10) / 10));
 };
 const settingInput = {
+    texts: (value) => {
+        const entries = value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : null;
+        if (!entries || entries.length > 400 || entries.some(([key]) => !key || key.length > 1000)) fail(400, 'Los textos del sitio no son válidos.', 'texts');
+        const version = (item, field) => text(item?.[field], field, { required: true, max: 1000 });
+        return Object.fromEntries(entries.map(([key, item]) => [key, { es: version(item, 'es'), en: version(item, 'en') }]));
+    },
     rewards: (value) => ({
         enabled: value?.enabled === true,
         creditCents: integer(value?.creditCents, 'creditCents', { min: 1, max: 100 }),
@@ -1030,14 +1078,16 @@ route('PUT', '/api/admin/settings/:key', ({ key }, body) => {
     if (!settingInput[key]) notFound('Ajuste no encontrado.');
     const value = settingInput[key](body.value);
     load().settings[key] = value;
-    commit(user, 'settings.update', key, value);
+    commit(user, 'settings.update', key, key === 'texts' ? { texts: Object.keys(value).length } : value);
     return { ok: true, value };
 });
 
 // Registro
 route('GET', '/api/admin/audit', (params, body, query) => {
     authorize('audit');
-    const result = paginate(load().audit, page(query));
+    const areas = (query.get('area') ?? '').split(',').filter(Boolean);
+    const rows = load().audit.filter((entry) => matches(query.get('q') ?? '', entry.full_name, entry.target, entry.detail) && (!areas.length || areas.includes(entry.action.split('.')[0])));
+    const result = paginate(rows, page(query));
     return { entries: result.rows, page: result.page, pageSize: result.pageSize };
 });
 

@@ -8,7 +8,7 @@ import { saleOf } from '../../../js/course-sale.js';
 const DATA_KEY = 'solara-demo-admin-data';
 const SESSION_KEY = 'solara-demo-admin-session';
 // Subir la versión vuelve a crear los datos de ejemplo guardados en el navegador.
-const VERSION = 12;
+const VERSION = 13;
 
 // Cuentas de demostración del panel. No tienen contraseña: se entra con los botones de la página
 // de acceso, y solo existen en la versión de demostración.
@@ -112,9 +112,10 @@ function seed() {
             { id: 3, course_id: 'sendero', name: 'Emma Clarke', email: 'emma.clarke@example.test', phone: '+1 555 010 2000', language: 'en', user_id: null, consent_at: daysAgo(9), created_at: daysAgo(11), updated_at: daysAgo(9), previous_contact: 'Emma Clark · +1 555 010 1999', marketing_opt_in: false, notified_at: null }
         ],
         media: demoMedia(courses, lessons),
-        settings: { salesPage: structuredClone(site.salesPage), contactInfo: structuredClone(site.contactInfo), access: structuredClone(site.access), discountContactEmail: site.discountContactEmail, rewards: structuredClone(site.rewardRules) },
+        settings: { salesPage: structuredClone(site.salesPage), contactInfo: structuredClone(site.contactInfo), access: structuredClone(site.access), texts: {}, discountContactEmail: site.discountContactEmail, rewards: structuredClone(site.rewardRules) },
         // Movimientos de créditos de ejemplo (credit_ledger): los que usó y ganó Ana con su pedido.
         credits: demoCredits(orders[0]),
+        mails: [],
         audit: [],
         nextId: 1
     };
@@ -158,8 +159,8 @@ export function load() {
     try {
         const saved = JSON.parse(localStorage.getItem(DATA_KEY));
         if (saved?.version === VERSION) cache = saved;
-        // De la 11 a la 12 solo se agregaron datos: lo que la persona ya cambió se conserva.
-        else if (saved?.version === 11 && Array.isArray(saved.courses)) cache = { ...seed(), ...saved, version: VERSION };
+        // Desde la 11 solo se agregaron datos: lo que la persona ya cambió se conserva.
+        else if ([11, 12].includes(saved?.version) && Array.isArray(saved.courses)) cache = { ...seed(), ...saved, version: VERSION };
     } catch { /* datos dañados: se vuelven a crear */ }
     cache ??= seed();
     return cache;

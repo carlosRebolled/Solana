@@ -1,5 +1,6 @@
 // Controlador de personas: búsqueda, alta, ficha, accesos a cursos, sesiones y contraseña.
 import { refresh, sessionEnded } from '../core/events.js';
+import { composeMail } from './mails.js';
 import { session } from '../core/state.js';
 import { plural } from '../core/format.js';
 import { toast, busy, dialog, confirmAction, showLink, formData, submitForm, redraw, reloader, goTo } from '../core/ui.js';
@@ -33,7 +34,8 @@ export async function index({ el, query }) {
 function remainingText(remaining = {}) {
     const items = [
         remaining.feedback ? `${plural(remaining.feedback, 'mensaje', 'mensajes')} en «Mensajes»` : '',
-        remaining.leads ? `${plural(remaining.leads, 'pedido de aviso', 'pedidos de aviso')} en «Interesados»` : ''
+        remaining.leads ? `${plural(remaining.leads, 'pedido de aviso', 'pedidos de aviso')} en «Interesados»` : '',
+        remaining.mails ? `${plural(remaining.mails, 'correo enviado', 'correos enviados')} en «Correos»` : ''
     ].filter(Boolean);
     return items.length ? ` Con ese correo todavía hay ${items.join(' y ')}. Si la persona pidió borrar todos sus datos, bórralos también ahí.` : '';
 }
@@ -90,6 +92,7 @@ export async function show({ el, id }) {
             if (revoke && !(await confirmAction(`El certificado ${folio} aparecerá como «anulado» a quien lo verifique, también en LinkedIn. Puedes volver a validarlo después.`, { label: 'Anular' }))) return;
             return busy(button, async () => { await Certificates.setRevoked(folio, revoke); toast(revoke ? 'Certificado anulado.' : 'Certificado válido de nuevo.'); reload(); });
         }
+        if (button.id === 'write-user') return composeMail(button, { title: `Escribir a ${user.name}`, to: user.email, name: user.name, fixed: true });
         if (button.id === 'reset-link') {
             return busy(button, async () => {
                 const result = await Users.resetLink(id);

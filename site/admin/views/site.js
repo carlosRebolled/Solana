@@ -1,5 +1,5 @@
 // Vistas de mensajes, ajustes del sitio y registro de cambios.
-import { esc, when, badge, dateText, businessDaysAfter, KINDS } from '../core/format.js';
+import { esc, when, money, fileSize, badge, dateText, businessDaysAfter, KINDS } from '../core/format.js';
 import { schoolToday } from '../../js/course-sale.js';
 import { field, select, check, head, empty, pager, csvLink } from '../core/html.js';
 
@@ -15,15 +15,17 @@ function privacyDeadline(item) {
     return `<p class="adm-small"><span class="adm-badge ${late ? 'bad' : 'warn'}">${late ? 'Plazo vencido' : 'Con plazo'}</span> ${late ? 'Había que responder' : 'Responde'} a más tardar el ${dateText(last)}: cinco días hábiles, sin descontar feriados.</p>`;
 }
 
-const feedbackCard = (item) => `<article class="adm-card" data-id="${esc(item.id)}">
+// `canMail`: esta cuenta puede escribir correos desde el panel.
+const feedbackCard = (item, canMail) => `<article class="adm-card" data-id="${esc(item.id)}">
     <div class="adm-head"><div><h2>${esc(KINDS[item.kind])}${item.topic ? ` · ${esc(item.topic)}` : ''}</h2><p class="adm-muted adm-small">${when(item.created_at)} · ${esc(item.name ?? 'Sin nombre')}${item.email ? ` · <a href="mailto:${esc(item.email)}?subject=${encodeURIComponent('Re: tu mensaje a Solara Field School')}">${esc(item.email)}</a>` : ' · sin correo'}${item.page ? ` · desde ${esc(item.page)}` : ''}${item.reference ? ` · ref. ${esc(item.reference)}` : ''}</p></div>${badge(item.status)}</div>
     ${privacyDeadline(item)}<p class="adm-pre">${esc(item.message)}</p>
+    ${canMail && item.email ? `<div class="adm-actions" style="margin-top:12px"><button class="adm-btn" type="button" data-reply>Responder por correo</button>${item.replied_at ? `<span class="adm-muted adm-small">Respondido el ${when(item.replied_at)}</span>` : ''}</div>` : ''}
     <form class="adm-form" style="margin-top:12px">${select('status', 'Estado', [['new', 'Nuevo'], ['read', 'Leído'], ['resolved', 'Resuelto']], item.status === 'new' ? 'read' : item.status)}${field('admin_note', 'Nota interna', item.admin_note ?? '', { attrs: 'maxlength="2000"' })}
     <div class="adm-form-foot wide"><button class="adm-btn danger sm" type="button" data-delete>Borrar</button><button class="adm-btn sm" type="submit">Guardar</button></div></form></article>`;
 
-export const feedbackPage = ({ data, status, exportUrl }) => `${head('Mensajes', 'Preguntas, comentarios, quejas y pedidos de ayuda del formulario «Escríbenos».', csvLink(exportUrl, 'mensajes'))}
+export const feedbackPage = ({ data, status, exportUrl, canMail = false }) => `${head('Mensajes', 'Preguntas, comentarios, quejas y pedidos de ayuda del formulario «Escríbenos».', csvLink(exportUrl, 'mensajes'))}
     <div class="adm-toolbar" role="group" aria-label="Filtrar">${FEEDBACK_FILTERS.map(([key, text]) => `<a class="adm-btn ${status === key ? '' : 'ghost'} sm" href="#/mensajes?estado=${key}" ${status === key ? 'aria-current="true"' : ''}>${text}</a>`).join('')}</div>
-    <div id="feedback-list">${data.feedback.length ? data.feedback.map(feedbackCard).join('') : '<div class="adm-card adm-empty">No hay mensajes aquí.</div>'}</div>${pager(data, `#/mensajes?estado=${status}`)}`;
+    <div id="feedback-list">${data.feedback.length ? data.feedback.map((item) => feedbackCard(item, canMail)).join('') : '<div class="adm-card adm-empty">No hay mensajes aquí.</div>'}</div>${pager(data, `#/mensajes?estado=${status}`)}`;
 
 // ---------- Ajustes ----------
 
@@ -115,7 +117,7 @@ export const ACTIONS = {
     'certificate.revoke': 'Anuló el certificado', 'certificate.restore': 'Volvió a validar el certificado', 'lead.update': 'Cambió la marca de avisado del interesado', 'lead.delete': 'Borró al interesado',
     'user.create': 'Creó la cuenta', 'user.update': 'Editó la cuenta', 'user.delete': 'Borró la cuenta', 'user.sessions.revoke': 'Cerró las sesiones de', 'user.reset_link': 'Generó un enlace de contraseña para',
     'enrollment.grant': 'Dio acceso a', 'enrollment.revoke': 'Quitó acceso a', 'order.refund': 'Reembolsó el pedido', 'feedback.update': 'Actualizó el mensaje', 'feedback.delete': 'Borró el mensaje',
-    'settings.update': 'Cambió el ajuste', 'credits.adjust': 'Ajustó los créditos de', export: 'Exportó', 'setup.admin': 'Instaló el primer administrador'
+    'mail.send': 'Envió el correo', 'mail.delete': 'Borró del historial el correo', 'settings.update': 'Cambió el ajuste', 'credits.adjust': 'Ajustó los créditos de', export: 'Exportó', 'setup.admin': 'Instaló el primer administrador'
 };
 
 // Qué se cambió: primero su nombre, si quedó en el detalle, y en pequeño el identificador interno.
@@ -126,18 +128,51 @@ function auditTarget({ action, target, detail }) {
     return name && name !== target ? `<strong>${esc(name)}</strong><br><span class="adm-muted adm-small">${esc(target ?? '')}</span>` : `<strong>${esc(target ?? '')}</strong>`;
 }
 
+// El detalle se guarda como datos ({"price_cents":4900}) y se lee como «Precio: USD 49». Lo que no está en la lista
+// sale con su nombre interno, para no ocultar nada.
+const DETAIL_NAMES = {
+    title: 'Nombre', title_es: 'Título', title_en: 'Título en inglés', status: 'Estado', price_cents: 'Precio', early_price_cents: 'Precio Early Bird', launch_date: 'Lanzamiento', position: 'Orden', level: 'Nivel', image: 'Imagen', topic: 'Tema', wave: 'Ola',
+    email: 'Correo', full_name: 'Nombre', role: 'Permiso', phone: 'Teléfono', country: 'País', course: 'Curso', courses: 'Cursos', source: 'Origen', amount: 'Cantidad', note: 'Nota', notified: 'Avisado', active: 'Activo', code: 'Código', kind: 'Tipo', value: 'Valor',
+    label_es: 'Texto', max_uses: 'Usos máximos', expires_at: 'Vence', institution: 'Institución', contact: 'Contacto', seats: 'Cupos', notes: 'Notas', rows: 'Filas', from: 'Desde', to: 'Hasta', size: 'Tamaño', folder: 'Carpeta', section: 'Sección', moved: 'Archivos movidos',
+    texts: 'Textos cambiados', imported: 'Archivos', name: 'Nombre', revoke: 'Quitó el acceso', recordOnly: 'Solo registro', paypal: 'Reembolso de PayPal', days: 'Días', enabled: 'Activo', location: 'Lugar', hours: 'Horario', guarantee: 'Garantía'
+};
+const DETAIL_VALUES = { published: 'Publicado', coming_soon: 'Próximamente', draft: 'Borrador', archived: 'Archivado', admin: 'Administrador', editor: 'Colaborador', student: 'Estudiante', new: 'Nuevo', read: 'Leído', resolved: 'Resuelto', percent: 'Porcentaje', scholarship: 'Beca' };
+function detailValue(key, value) {
+    if (value === null || value === '') return 'vacío';
+    if (typeof value === 'boolean') return value ? 'sí' : 'no';
+    if (key.endsWith('_cents')) return money(Number(value) / 100);
+    if (key === 'size') return fileSize(Number(value));
+    if (Array.isArray(value)) return value.length ? value.map((item) => detailValue('', item)).join(', ') : 'ninguno';
+    if (typeof value === 'object') return `(${detailText(value)})`;
+    return DETAIL_VALUES[value] ?? String(value);
+}
+const detailText = (data) => Object.entries(data).map(([key, value]) => `${DETAIL_NAMES[key] ?? key}: ${detailValue(key, value)}`).join(' · ');
+export function auditDetail(detail) {
+    let data = null;
+    try { data = JSON.parse(detail); } catch { /* cortado por largo: se muestra tal cual */ }
+    if (!data || typeof data !== 'object') return detail ?? '';
+    // Los números internos de la clase y del archivo no le dicen nada a quien lee.
+    const { lesson, file, ...shown } = Array.isArray(data) ? { valores: data } : data;
+    return detailText(shown);
+}
+
+// Partes del panel por las que se filtra el registro: con qué empieza la acción de cada una (ver ACTIONS).
+export const AUDIT_AREAS = [['', 'Todo'], ['course,lesson', 'Cursos y clases'], ['school,path', 'Escuelas y rutas'], ['media', 'Archivos'], ['post', 'Blog'], ['user,enrollment,credits,certificate,setup', 'Personas'], ['order,coupon', 'Pedidos y cupones'], ['agreement', 'Convenios'], ['lead', 'Interesados'], ['feedback', 'Mensajes'], ['mail', 'Correos'], ['settings', 'Ajustes'], ['export', 'Descargas']];
+
 // «Más recientes» y «Más antiguos» solo si hay adónde ir.
-function auditPager(data, page) {
+function auditPager(data, page, q, area) {
+    const base = `#/registro?q=${encodeURIComponent(q)}&area=${encodeURIComponent(area)}`;
     const links = [
-        page > 1 ? `<a class="adm-btn ghost sm" href="#/registro?page=${page - 1}">← Más recientes</a>` : '',
-        data.entries.length === data.pageSize ? `<a class="adm-btn ghost sm" href="#/registro?page=${page + 1}">Más antiguos →</a>` : ''
+        page > 1 ? `<a class="adm-btn ghost sm" href="${base}&page=${page - 1}">← Más recientes</a>` : '',
+        data.entries.length === data.pageSize ? `<a class="adm-btn ghost sm" href="${base}&page=${page + 1}">Más antiguos →</a>` : ''
     ].join('');
     return links ? `<nav class="adm-pager" aria-label="Páginas">${links}</nav>` : '';
 }
 
 // `user_label`: correo de quien hizo el cambio, si su cuenta ya se borró.
-export const auditPage = ({ data, page }) => `${head('Registro de cambios', 'Quién cambió qué en el panel. No se puede editar ni borrar desde aquí.')}
+export const auditPage = ({ data, page, q = '', area = '' }) => `${head('Registro de cambios', 'Quién cambió qué en el panel. No se puede editar ni borrar desde aquí.')}
+    <form class="adm-toolbar" id="audit-search" role="search">${field('q', 'Buscar por persona, nombre o detalle', q, { type: 'search', attrs: 'maxlength="120"' })}${select('area', 'Sección', AUDIT_AREAS, area)}<button class="adm-btn" type="submit">Buscar</button></form>
     <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>Fecha</th><th>Persona</th><th>Acción</th><th>Detalle</th><th>IP</th></tr></thead><tbody>
     ${data.entries.length ? data.entries.map((entry) => `<tr><td data-label="Fecha">${when(entry.at)}</td><td data-label="Persona">${esc(entry.full_name ?? entry.user_label ?? '—')}</td><td data-label="Acción">${esc(ACTIONS[entry.action] ?? entry.action)} ${auditTarget(entry)}</td>
-        <td data-label="Detalle"><span class="adm-small adm-muted">${esc((entry.detail ?? '').slice(0, 220))}</span></td><td data-label="IP">${esc(entry.ip ?? '')}</td></tr>`).join('') : empty('Sin cambios registrados.', 5)}
-    </tbody></table></div>${auditPager(data, page)}`;
+        <td data-label="Detalle"><span class="adm-small adm-muted">${esc(auditDetail(entry.detail).slice(0, 300))}</span></td><td data-label="IP">${esc(entry.ip ?? '')}</td></tr>`).join('') : empty(q || area ? 'Ningún cambio coincide con la búsqueda.' : 'Sin cambios registrados.', 5)}
+    </tbody></table></div>${auditPager(data, page, q, area)}`;

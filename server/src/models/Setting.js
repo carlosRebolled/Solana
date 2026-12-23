@@ -12,6 +12,8 @@ export const SETTING_DEFAULTS = {
     contactInfo: { email: 'support@solarafieldschool.com', phone: null, whatsapp: null, location: ['Costa Rica', 'Costa Rica'], hours: null, instagram: null, facebook: null },
     // Sin vista previa: todas las clases quedan bloqueadas hasta comprar (se cambia en el panel → Ajustes).
     access: { freePreviewLessons: 0 },
+    // Textos fijos de las páginas cambiados en el panel: { 'Original en inglés': { es, en } } (ver site/js/texts.js).
+    texts: {},
     discountContactEmail: 'support@solarafieldschool.com',
     // Créditos (no se pueden pasar a otra persona). creditCents: cuánto vale 1 crédito al pagar, en
     // centavos; maxPercent: parte máxima del precio que se paga con créditos. El resto son los créditos

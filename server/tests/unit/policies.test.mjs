@@ -8,8 +8,8 @@ import { lessonAccess } from '../../src/policies/LessonPolicy.js';
 import { findOwnOrder } from '../../src/policies/OrderPolicy.js';
 
 test('roles: el editor gestiona catálogo y mensajes, solo el admin ve ventas, personas y ajustes', () => {
-    assert.deepEqual(permissionsOf({ role: 'admin' }), { catalog: true, pricing: true, blog: true, feedback: true, sales: true, leads: true, users: true, settings: true, audit: true });
-    assert.deepEqual(permissionsOf({ role: 'editor' }), { catalog: true, pricing: false, blog: true, feedback: true, sales: false, leads: false, users: false, settings: false, audit: false });
+    assert.deepEqual(permissionsOf({ role: 'admin' }), { catalog: true, pricing: true, blog: true, feedback: true, sales: true, leads: true, users: true, mail: true, settings: true, audit: true });
+    assert.deepEqual(permissionsOf({ role: 'editor' }), { catalog: true, pricing: false, blog: true, feedback: true, sales: false, leads: false, users: false, mail: false, settings: false, audit: false });
     for (const ability of Object.values(abilities)) {
         assert.equal(ability({ role: 'student' }), false);
         assert.equal(ability(null), false);

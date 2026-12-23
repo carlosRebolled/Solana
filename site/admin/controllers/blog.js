@@ -1,16 +1,17 @@
 // Controlador del blog: lista, escribir, editar y borrar artículos.
 import { refresh } from '../core/events.js';
-import { toast, busy, dialog, openWith, confirmAction } from '../core/ui.js';
+import { toast, busy, dialog, openWith, confirmAction, formData, bindListSearch } from '../core/ui.js';
 import { session } from '../core/state.js';
 import { environment } from '../../js/environment.js';
 import { Posts } from '../models/blog.js';
 import { Courses, Media } from '../models/catalog.js';
-import { blogPage, postForm, imageLine, insertParagraph } from '../views/blog.js';
+import { blogPage, postForm, postPreview, imageLine, insertParagraph } from '../views/blog.js';
 import { bindPickers } from './media.js';
 
 export async function index({ el }) {
     const [posts, courses, images, logos] = await Promise.all([Posts.all(), Courses.all(), Media.imageNames(), Media.logos()]);
     el.innerHTML = blogPage({ posts, me: session.me, demo: !environment.backend });
+    bindListSearch(el);
 
     const edit = (post) => {
         const box = dialog(postForm(post, { images, courses, logos }), {
@@ -23,6 +24,7 @@ export async function index({ el }) {
             }
         });
         setupImageInsert(box.querySelector('form'));
+        setupPreview(box.querySelector('form'));
         bindPickers(box);
     };
 
@@ -37,6 +39,20 @@ export async function index({ el }) {
             await busy(button, async () => { await Posts.remove(post.id); toast('Artículo borrado.'); refresh(); });
         }
     });
+}
+
+// «Ver cómo queda»: se abre dentro de la misma ventana, así no se pierde lo escrito, y sigue lo que se escribe.
+function setupPreview(form) {
+    const button = form.querySelector('[data-preview]');
+    const area = form.querySelector('#post-preview');
+    const draw = () => { if (!area.hidden) area.innerHTML = postPreview(formData(form)); };
+    button.addEventListener('click', () => {
+        area.hidden = !area.hidden;
+        button.setAttribute('aria-expanded', String(!area.hidden));
+        button.textContent = area.hidden ? 'Ver cómo queda' : 'Ocultar vista previa';
+        draw();
+    });
+    form.addEventListener('change', draw);
 }
 
 // «Insertar imagen»: escribe la línea de la imagen en el texto (español o inglés) en el que se escribió

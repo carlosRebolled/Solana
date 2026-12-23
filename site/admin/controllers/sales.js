@@ -1,6 +1,6 @@
 // Controladores de ventas: pedidos (búsqueda, detalle, reembolso) y cupones.
 import { refresh } from '../core/events.js';
-import { toast, busy, dialog, openWith, confirmAction, formData } from '../core/ui.js';
+import { toast, busy, dialog, openWith, confirmAction, formData, bindListSearch } from '../core/ui.js';
 import { endOfDay, expiryNote } from '../core/format.js';
 import { Orders, Coupons, Income } from '../models/sales.js';
 import { environment } from '../../js/environment.js';
@@ -48,6 +48,7 @@ async function downloadIncome(values) {
 export async function coupons({ el }) {
     const list = await Coupons.all();
     el.innerHTML = couponsPage({ coupons: list });
+    bindListSearch(el);
 
     const edit = (coupon) => dialog(couponForm(coupon), {
         onSubmit: async (values) => {

@@ -23,30 +23,42 @@ import * as sales from './controllers/sales.js';
 import * as site from './controllers/site.js';
 import * as blog from './controllers/blog.js';
 import * as leads from './controllers/leads.js';
+import * as texts from './controllers/texts.js';
+import * as mails from './controllers/mails.js';
 import * as agreements from './controllers/agreements.js';
+import { openFinder } from './controllers/finder.js';
 
 const $ = (id) => document.getElementById(id);
 
-// Secciones del menú: permiso que exige y controlador de la lista y de la ficha (#/sección/id).
+// Secciones del menú: grupo en que aparece, permiso que exige y controlador de la lista y de la ficha (#/sección/id).
 const SECTIONS = [
     { id: 'panel', label: 'Resumen', permission: 'catalog', list: dashboard.show },
-    { id: 'cursos', label: 'Cursos y clases', permission: 'catalog', list: courses.index, detail: courses.show },
-    { id: 'escuelas', label: 'Escuelas y rutas', permission: 'catalog', list: schools.index },
-    { id: 'archivos', label: 'Imágenes, videos y logos', permission: 'catalog', list: media.index },
-    { id: 'blog', label: 'Blog', permission: 'blog', list: blog.index },
-    { id: 'personas', label: 'Personas', permission: 'users', list: users.index, detail: users.show },
-    { id: 'pedidos', label: 'Pedidos', permission: 'sales', list: sales.orders },
-    { id: 'cupones', label: 'Cupones', permission: 'sales', list: sales.coupons },
-    { id: 'convenios', label: 'Convenios y becas', permission: 'sales', list: agreements.index },
-    { id: 'interesados', label: 'Interesados', permission: 'leads', list: leads.index },
-    { id: 'mensajes', label: 'Mensajes', permission: 'feedback', list: site.feedback },
-    { id: 'ajustes', label: 'Ajustes del sitio', permission: 'settings', list: site.settings },
-    { id: 'registro', label: 'Registro de cambios', permission: 'audit', list: site.audit }
+    { id: 'cursos', group: 'Contenido', label: 'Cursos y clases', permission: 'catalog', list: courses.index, detail: courses.show },
+    { id: 'escuelas', group: 'Contenido', label: 'Escuelas y rutas', permission: 'catalog', list: schools.index },
+    { id: 'archivos', group: 'Contenido', label: 'Imágenes, videos y logos', permission: 'catalog', list: media.index },
+    { id: 'blog', group: 'Contenido', label: 'Blog', permission: 'blog', list: blog.index },
+    { id: 'personas', group: 'Comunidad', label: 'Personas', permission: 'users', list: users.index, detail: users.show },
+    { id: 'interesados', group: 'Comunidad', label: 'Interesados', permission: 'leads', list: leads.index },
+    { id: 'mensajes', group: 'Comunidad', label: 'Mensajes', permission: 'feedback', list: site.feedback },
+    { id: 'correos', group: 'Comunidad', label: 'Correos', permission: 'mail', list: mails.index },
+    { id: 'pedidos', group: 'Ventas', label: 'Pedidos', permission: 'sales', list: sales.orders },
+    { id: 'cupones', group: 'Ventas', label: 'Cupones', permission: 'sales', list: sales.coupons },
+    { id: 'convenios', group: 'Ventas', label: 'Convenios y becas', permission: 'sales', list: agreements.index },
+    { id: 'textos', group: 'Sitio', label: 'Textos del sitio', permission: 'settings', list: texts.index },
+    { id: 'ajustes', group: 'Sitio', label: 'Ajustes del sitio', permission: 'settings', list: site.settings },
+    { id: 'registro', group: 'Sitio', label: 'Registro de cambios', permission: 'audit', list: site.audit }
 ];
 
 let counts = {};
 
-const renderNav = (current) => { $('adm-nav').innerHTML = navigation(SECTIONS.filter((section) => can(section.permission)), current, counts); };
+const allowed = () => SECTIONS.filter((section) => can(section.permission));
+const renderNav = (current) => { $('adm-nav').innerHTML = navigation(allowed(), current, counts); };
+
+// En el celular el menú se abre con su botón y se cierra al elegir una sección.
+function toggleMenu(open) {
+    $('adm-menu').setAttribute('aria-expanded', String(open));
+    $('adm-nav').classList.toggle('is-open', open);
+}
 
 async function updateBadge() {
     if (!can('feedback')) return;
@@ -65,6 +77,7 @@ async function route() {
     if (name === 'logos') { location.hash = '#/archivos?tipo=logos'; return; }
     const section = SECTIONS.find((item) => item.id === (name || 'panel'));
     renderNav(section?.id);
+    toggleMenu(false);
     if (!section || !can(section.permission)) { location.hash = '#/panel'; return; }
     shown = location.hash;
 
@@ -80,6 +93,12 @@ async function route() {
         trackForms(el);
         document.title = `${section.label} | Administración Solara`;
         el.querySelector('h1')?.focus({ preventScroll: true });
+        // «?nuevo=1» abre el formulario de crear. Se quita de la dirección para que no se abra otra vez al recargar.
+        if (query.has('nuevo')) {
+            history.replaceState(null, '', `#/${section.id}`);
+            shown = location.hash;
+            el.querySelector('[id^="new-"]')?.click();
+        }
     } catch (error) {
         if (error?.status === 401) return showLogin('Tu sesión terminó. Vuelve a entrar.');
         if (!el.isConnected) return;
@@ -175,6 +194,14 @@ if (banner) {
 const drawThemeToggle = () => renderA11yButton(renderThemeToggle($('adm-who')));
 drawThemeToggle();
 document.addEventListener('solara:theme', drawThemeToggle);
+
+$('adm-menu').addEventListener('click', () => toggleMenu($('adm-menu').getAttribute('aria-expanded') !== 'true'));
+$('adm-find').addEventListener('click', () => openFinder(allowed()));
+document.addEventListener('keydown', (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k' || $('adm-shell').hidden) return;
+    event.preventDefault();
+    openFinder(allowed());
+});
 
 $('adm-logout').addEventListener('click', (event) => {
     const videos = courses.uploading().map((upload) => `«${upload.title}»`).join(', ');

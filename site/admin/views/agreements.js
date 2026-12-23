@@ -1,6 +1,6 @@
 // Vistas de convenios de becas con colegios: lista, formulario y quién usó cada beca.
 import { esc, when, codeBadge, dateText, schoolDay, STATUS } from '../core/format.js';
-import { field, check, formFoot, head, empty } from '../core/html.js';
+import { field, check, formFoot, head, empty, listSearch } from '../core/html.js';
 
 const titleOf = (courses, id) => courses.find((course) => course.id === id)?.title_es ?? id;
 const coursesText = (agreement, courses) => (agreement.courses.length ? agreement.courses.map((id) => titleOf(courses, id)).join(', ') : 'Cualquier curso a la venta');
@@ -18,7 +18,7 @@ export function agreementCourses(agreement, courses) {
 }
 
 export const agreementsPage = ({ agreements, courses }) => `${head('Convenios y becas', 'Cada convenio tiene un código que el colegio da a sus estudiantes. Con él, cada estudiante elige un curso y lo recibe gratis, hasta llenar los cupos.', '<button class="adm-btn" type="button" id="new-agreement">Nuevo convenio</button>')}
-    <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>Institución</th><th>Código</th><th>Cursos</th><th class="num">Becas usadas</th><th>Estado</th><th>Vence</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>
+    ${listSearch('Buscar convenio', agreements.length)}<div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>Institución</th><th>Código</th><th>Cursos</th><th class="num">Becas usadas</th><th>Estado</th><th>Vence</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>
     ${agreements.length ? agreements.map((agreement) => `<tr data-agreement="${esc(agreement.id)}"><td data-label="Institución"><strong>${esc(agreement.institution)}</strong>${agreement.contact ? `<br><span class="adm-muted adm-small">${esc(agreement.contact)}</span>` : ''}</td>
         <td data-label="Código"><code class="adm-code">${esc(agreement.code)}</code></td><td data-label="Cursos">${esc(coursesText(agreement, courses))}</td>
         <td class="num" data-label="Becas usadas">${agreement.used} / ${agreement.seats}</td><td data-label="Estado">${codeBadge(agreement, agreement.seats, 'Sin cupos')}</td><td data-label="Vence">${agreement.expires_at ? dateText(schoolDay(agreement.expires_at)) : 'Nunca'}</td>

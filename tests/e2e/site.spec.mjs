@@ -1168,7 +1168,7 @@ test('panel de demostración: el administrador cambia datos (solo en el navegado
     await page.fill('#login-password', 'demostracion');
     await page.locator('#login-form button[type=submit]').click();
     await expect(page.locator('#adm-who')).toContainText('Administrador');
-    await expect(page.locator('#adm-nav a')).toHaveCount(13);
+    await expect(page.locator('#adm-nav a')).toHaveCount(15);
     await expect(page.locator('#adm-nav a', { hasText: 'Convenios y becas' })).toBeVisible();
     await expect(page.locator('#adm-nav a', { hasText: 'Interesados' })).toBeVisible();
     await expect(page.locator('#adm-nav a', { hasText: 'Blog' })).toBeVisible();

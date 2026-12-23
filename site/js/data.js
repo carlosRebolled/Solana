@@ -239,6 +239,8 @@ export const contactInfo = {
 export const feedback = { endpoint: null };
 // Funciones de las cuentas que dependen del servidor (las anuncia /api/site-data).
 // quickSignIn: servicios de inicio rápido activos en el servidor ('google', 'microsoft', 'apple').
+// Textos fijos cambiados en el panel (ver texts.js). En la demostración, ninguno.
+export const siteTexts = {};
 export const accountFeatures = { passwordRecovery: false, quickSignIn: [] };
 
 // Acceso a las clases: sin pago solo se ven las primeras `freePreviewLessons` clases de cada curso
@@ -330,6 +332,6 @@ export const withPath = (href, pathId) => (pathId ? `${href}${href.includes('?')
 // Con servidor: el catálogo, los ajustes y la cuenta salen de la base de datos (ver backend.js).
 // Los módulos que importan data.js esperan a que esto termine, así nunca ven los datos fijos.
 if (backend) {
-    const result = await loadBackend({ courses, englishCourses, schools, paths, salesPage, contactInfo, access, payments, discountCodes, feedback, demoAccount, teachers, accountFeatures, rewardRules });
+    const result = await loadBackend({ courses, englishCourses, schools, paths, salesPage, contactInfo, access, payments, discountCodes, feedback, demoAccount, teachers, accountFeatures, rewardRules, siteTexts });
     if (result.discountEmail !== null) discountContactEmail = result.discountEmail;
 }

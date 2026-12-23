@@ -5,6 +5,32 @@ import { session } from './state.js';
 
 const $ = (id) => document.getElementById(id);
 
+// ---------- Buscador de listas ----------
+
+const plain = (text) => String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// Cada palabra escrita debe estar en la fila, en cualquier orden y sin importar tildes ni mayúsculas.
+export function matchesText(text, search) {
+    const row = plain(text);
+    return plain(search).split(/\s+/).filter(Boolean).every((word) => row.includes(word));
+}
+
+// Une el buscador de listSearch (core/html.js) con las filas de la tabla. Devuelve la función que vuelve a
+// filtrar, para cuando la tabla se dibuja otra vez.
+export function bindListSearch(el) {
+    const input = el.querySelector('[data-list-search]');
+    if (!input) return () => {};
+    const apply = () => {
+        const rows = [...el.querySelectorAll('.adm-table tbody tr')].filter((row) => !row.querySelector('.adm-empty'));
+        // Los botones de cada fila no cuentan: «borrar» encontraría todas.
+        for (const row of rows) row.hidden = !matchesText([...row.cells].filter((cell) => cell.dataset.label !== 'Acciones').map((cell) => cell.textContent).join(' '), input.value);
+        const shown = rows.filter((row) => !row.hidden).length;
+        el.querySelector('[data-list-count]').textContent = !input.value.trim() ? '' : shown ? `${shown} de ${rows.length}` : 'Nada coincide con lo que escribiste.';
+    };
+    input.addEventListener('input', apply);
+    return apply;
+}
+
 // ---------- Avisos ----------
 
 export function toast(message, error = false) {
@@ -102,6 +128,7 @@ export function submitForm(form, action) {
         }
         // Lo enviado ya está guardado; lo que se haya escrito mientras tanto, todavía no.
         if (saved.has(form)) saved.set(form, sent);
+        markDirty(form);
         return true;
     });
 }
@@ -112,6 +139,10 @@ export function submitForm(form, action) {
 let saved = new WeakMap();
 const changed = (form) => saved.has(form) && saved.get(form) !== snapshot(form);
 export const trackForms = (root) => root.querySelectorAll('form:not([role="search"])').forEach((form) => saved.set(form, snapshot(form)));
+
+// Con algo sin guardar, el pie del formulario queda a la vista con «Guardar» (ver .is-dirty en admin.css).
+const markDirty = (form) => { if (form && saved.has(form)) form.classList.toggle('is-dirty', changed(form)); };
+if (globalThis.document?.addEventListener) for (const type of ['input', 'change']) document.addEventListener(type, (event) => markDirty(event.target.closest?.('form')));
 
 export const pageChanged = () => [...$('adm-main').querySelectorAll('form')].some(changed);
 export const hasUnsaved = () => Boolean(suspended) || dialogChanged() || pageChanged();

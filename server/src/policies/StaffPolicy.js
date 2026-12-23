@@ -15,6 +15,8 @@ export const abilities = {
     // Interesados («Avísame»): datos de contacto de personas, solo para el administrador.
     leads: (user) => user?.role === 'admin',
     users: (user) => user?.role === 'admin',
+    // Correos en nombre de la escuela desde el panel: solo el administrador.
+    mail: (user) => user?.role === 'admin',
     settings: (user) => user?.role === 'admin',
     audit: (user) => user?.role === 'admin'
 };

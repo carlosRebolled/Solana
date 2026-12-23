@@ -13,7 +13,7 @@ import { saveSetting, exportRows, toCsv } from '../../services/AdminService.js';
 import { createFirstAdmin } from '../../services/UserService.js';
 import { environmentOf } from '../../config/environment.js';
 import { schoolToday } from '../../lib/courseSale.js';
-import { pageRequest, feedbackFilterRequest, feedbackUpdateRequest, settingRequests } from '../../requests/site.js';
+import { pageRequest, auditFilterRequest, feedbackFilterRequest, feedbackUpdateRequest, settingRequests } from '../../requests/site.js';
 import { setupRequest } from '../../requests/people.js';
 
 // ---------- Mensajes ----------
@@ -58,9 +58,9 @@ export async function putSetting(request, env, { key }) {
     const user = await authorize(env, request, 'settings');
     const validate = settingRequests[key];
     if (!validate) throw notFound('Ajuste no encontrado.');
-    const value = validate((await readJson(request)).value);
+    const value = validate((await readJson(request, 512 * 1024)).value);
     await saveSetting(env, user, key, value);
-    await audit(env, request, user, 'settings.update', key, value);
+    await audit(env, request, user, 'settings.update', key, key === 'texts' ? { texts: Object.keys(value).length } : value);
     return json({ ok: true, value });
 }
 
@@ -68,8 +68,9 @@ export async function putSetting(request, env, { key }) {
 
 export async function auditLog(request, env) {
     await authorize(env, request, 'audit');
-    const page = pageRequest(new URL(request.url));
-    return json({ entries: await AuditLog.page(env.DB, page), page: page.page, pageSize: page.pageSize });
+    const url = new URL(request.url);
+    const page = pageRequest(url);
+    return json({ entries: await AuditLog.page(env.DB, { ...page, ...auditFilterRequest(url) }), page: page.page, pageSize: page.pageSize });
 }
 
 export async function exportCsv(request, env, { kind }) {

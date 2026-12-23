@@ -16,6 +16,7 @@ import * as UserController from './controllers/admin/UserController.js';
 import * as SiteController from './controllers/admin/SiteController.js';
 import * as PostController from './controllers/admin/PostController.js';
 import * as LeadController from './controllers/admin/LeadController.js';
+import * as MailController from './controllers/admin/MailController.js';
 
 // PayPal llama al webhook desde sus servidores: no lleva la cabecera X-Solara y se valida por firma.
 // Apple vuelve del inicio rápido con un formulario desde su sitio: se valida con el «state» y su cookie.
@@ -141,6 +142,9 @@ export const api = new Router()
     .get('/api/admin/feedback', SiteController.feedback)
     .put('/api/admin/feedback/:id', SiteController.updateFeedback)
     .delete('/api/admin/feedback/:id', SiteController.destroyFeedback)
+    .get('/api/admin/mails', MailController.index)
+    .post('/api/admin/mails', MailController.store)
+    .delete('/api/admin/mails/:id', MailController.destroy)
     .get('/api/admin/settings', SiteController.settings)
     .put('/api/admin/settings/:key', SiteController.putSetting)
     .get('/api/admin/audit', SiteController.auditLog)

@@ -588,7 +588,13 @@ DELETE FROM d1_migrations WHERE name = '0012_indexes_and_details.sql';
 
 La última línea hace que `migrations apply` la vuelva a aplicar cuando haga falta.
 
+**Textos del sitio.** El ajuste `texts` guarda los textos fijos cambiados en el panel. Cada uno se reconoce por su original en inglés (`data-en` del HTML), así que si se corrige el HTML hay que volver a editarlo en el panel. Los aplica `site/js/texts.js`.
+
+**Migración 0013** (`0013_sent_mails.sql`). Solo crea la tabla de correos escritos en el panel. Para quitarla (se pierde ese historial): `DROP TABLE sent_mails; DELETE FROM d1_migrations WHERE name = '0013_sent_mails.sql';`.
+
 ## Correo saliente
+
+**Correos desde el panel.** El administrador escribe desde «Correos», responde en «Mensajes», avisa en «Interesados» y escribe desde la ficha de una persona. Usan el mismo servicio y límite que el resto del correo, uno por destinatario, y quedan en `sent_mails` con su texto. Las respuestas llegan a la bandeja de `MAIL_FROM` en Gmail: el permiso actual (`gmail.send`) solo envía y no lee.
 
 Los correos (por ahora, el enlace de «¿Olvidaste tu contraseña?») salen desde **info@solarafieldschool.com** con el Gmail de Google Workspace. El servidor usa una **cuenta de servicio** de Google con un solo permiso, `gmail.send`: puede enviar como info@, pero no leer el correo ni entrar a la cuenta. El código está en `src/lib/mail.js`, y `MAIL_PROVIDER` y `MAIL_FROM` están en `wrangler.jsonc`.
 

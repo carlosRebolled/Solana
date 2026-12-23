@@ -1,9 +1,11 @@
 // Controladores de mensajes, ajustes del sitio y registro de cambios.
 import { refresh } from '../core/events.js';
-import { toast, busy, confirmAction, submitForm, redraw } from '../core/ui.js';
+import { toast, busy, confirmAction, submitForm, redraw, formData } from '../core/ui.js';
 import { environment } from '../../js/environment.js';
 import { Feedback, Settings, Audit, exportUrl } from '../models/site.js';
 import { Schools } from '../models/catalog.js';
+import { can } from '../core/state.js';
+import { composeMail } from './mails.js';
 import { feedbackPage, settingsPage, auditPage } from '../views/site.js';
 
 // `updateBadge` actualiza el contador de mensajes nuevos del menú.
@@ -12,7 +14,7 @@ export async function feedback({ el, query, updateBadge }) {
     const filter = status === 'todos' ? {} : status === 'datos' ? { topic: 'datos personales' } : { status };
     const data = await Feedback.list({ ...filter, page: Number(query.get('page')) || 1 });
     await updateBadge();
-    const options = { data, status, exportUrl: await exportUrl('feedback') };
+    const options = { data, status, exportUrl: await exportUrl('feedback'), canMail: can('mail') };
     el.innerHTML = feedbackPage(options);
 
     // Un mensaje que ya no va en esta lista (se borró o cambió de estado) sale de ella sin tocar los demás:
@@ -38,7 +40,22 @@ export async function feedback({ el, query, updateBadge }) {
         redraw(el, feedbackPage(options), [`[data-id="${CSS.escape(card.dataset.id)}"]`]);
         updateBadge();
     });
+    // Responder: con la casilla marcada el mensaje queda resuelto.
+    function reply(button) {
+        const card = button.closest('[data-id]');
+        const item = data.feedback.find(({ id }) => String(id) === card.dataset.id);
+        const subject = item.language === 'en' ? 'Re: your message to Solara Field School' : 'Re: tu mensaje a Solara Field School';
+        composeMail(button, { title: 'Responder', to: item.email, name: item.name, subject, fixed: true, quote: item.message, done: 'Marcar el mensaje como resuelto', feedback: item.id }, (done) => {
+            item.replied_at = new Date().toISOString();
+            if (done) item.status = 'resolved';
+            if (done && ['new', 'read'].includes(status)) return leave(card);
+            redraw(el, feedbackPage(options), [`[data-id="${CSS.escape(card.dataset.id)}"]`]);
+            updateBadge();
+        });
+    }
     list.addEventListener('click', async (event) => {
+        const answer = event.target.closest('[data-reply]');
+        if (answer) return reply(answer);
         const button = event.target.closest('[data-delete]');
         if (!button) return;
         const card = button.closest('[data-id]');
@@ -80,5 +97,11 @@ export async function settings({ el }) {
 
 export async function audit({ el, query }) {
     const page = Number(query.get('page')) || 1;
-    el.innerHTML = auditPage({ data: await Audit.page(page), page });
+    const [q, area] = [query.get('q') ?? '', query.get('area') ?? ''];
+    el.innerHTML = auditPage({ data: await Audit.page({ page, q, area }), page, q, area });
+    el.querySelector('#audit-search').addEventListener('submit', (event) => {
+        event.preventDefault();
+        const values = formData(event.target);
+        location.hash = `#/registro?q=${encodeURIComponent(values.q)}&area=${encodeURIComponent(values.area)}`;
+    });
 }
