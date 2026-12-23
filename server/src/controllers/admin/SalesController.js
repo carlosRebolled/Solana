@@ -1,12 +1,14 @@
 // Ventas desde el panel: cupones, pedidos y reembolsos. Solo administradores.
 import { json, readJson, notFound, conflict } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
+import { ensureUnchanged } from '../../lib/validate.js';
 import { authorize } from '../../policies/StaffPolicy.js';
 import { Coupon } from '../../models/Coupon.js';
 import { Order } from '../../models/Order.js';
 import { refundFromPanel } from '../../services/OrderService.js';
-import { couponRequest, couponCodeRequest, refundRequest, orderSearchRequest, incomeRequest } from '../../requests/sales.js';
+import { couponRequest, couponCodeRequest, refundRequest, incomeRequest } from '../../requests/sales.js';
 import { pageRequest } from '../../requests/site.js';
+import { orderListRequest } from '../../requests/lists.js';
 
 // ---------- Cupones ----------
 
@@ -21,12 +23,14 @@ export async function saveCoupon(request, env, params) {
     const body = await readJson(request);
     const data = couponRequest(body);
     if (params.code) {
+        const current = await Coupon.find(env.DB, params.code);
+        if (current) ensureUnchanged(body.before, Coupon.serialize(current), Coupon.serialize(data), Object.keys(data));
         if (!(await Coupon.update(env.DB, params.code, data))) throw notFound('Cupón no encontrado.');
         await audit(env, request, user, 'coupon.update', params.code, data);
         return json({ ok: true });
     }
     const code = couponCodeRequest(body);
-    if (await Coupon.exists(env.DB, code)) throw conflict('Ese código ya existe.');
+    if (await Coupon.exists(env.DB, code)) throw conflict('Ese código ya existe.', { field: 'code' });
     await Coupon.create(env.DB, code, data);
     await audit(env, request, user, 'coupon.create', code, data);
     return json({ code }, { status: 201 });
@@ -52,8 +56,8 @@ export async function orders(request, env) {
     await authorize(env, request, 'sales');
     const url = new URL(request.url);
     const page = pageRequest(url);
-    const { rows, total } = await Order.search(env.DB, { ...orderSearchRequest(url), ...page });
-    return json({ orders: rows.map(Order.serialize), total, page: page.page, pageSize: page.pageSize });
+    const { rows, total, sums } = await Order.search(env.DB, { ...orderListRequest(url), ...page });
+    return json({ orders: rows.map(Order.serialize), total, sums, page: page.page, pageSize: page.pageSize });
 }
 
 // Datos para el Excel de ingresos (el archivo se arma en el navegador). Solo administradores.

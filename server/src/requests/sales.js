@@ -2,7 +2,6 @@
 import { badRequest } from '../lib/http.js';
 import { text, optionalText, email, oneOf, integer, numeric, bool, onOff, priceToCents, isoDate } from '../lib/validate.js';
 import { COUPON_KINDS, normalizeCode } from '../models/Coupon.js';
-import { ORDER_STATUSES } from '../models/Order.js';
 
 export function checkoutRequest(body, user) {
     if (body.acceptTerms !== true) throw badRequest('Debes aceptar las condiciones de uso para pagar.', { field: 'acceptTerms' });
@@ -61,11 +60,6 @@ export const refundRequest = (body) => ({
     revoke: body.revoke !== false,
     note: optionalText(body.note, { field: 'note', max: 500 })
 });
-
-export function orderSearchRequest(url) {
-    const status = url.searchParams.get('status');
-    return { q: text(url.searchParams.get('q'), { field: 'q', max: 100 }), status: ORDER_STATUSES.includes(status) ? status : null };
-}
 
 // Rango del reporte de ingresos: fechas AAAA-MM-DD opcionales; «hasta» incluye ese día completo.
 // Sin fechas se entregan todos los pagos.

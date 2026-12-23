@@ -8,7 +8,7 @@ import { saleOf } from '../../../js/course-sale.js';
 const DATA_KEY = 'solara-demo-admin-data';
 const SESSION_KEY = 'solara-demo-admin-session';
 // Subir la versión vuelve a crear los datos de ejemplo guardados en el navegador.
-const VERSION = 13;
+const VERSION = 15;
 
 // Cuentas de demostración del panel. No tienen contraseña: se entra con los botones de la página
 // de acceso, y solo existen en la versión de demostración.
@@ -86,7 +86,7 @@ function seed() {
         version: VERSION,
         courses, lessons, users, orders, enrollments,
         // Clases completadas de ejemplo: una persona ya vio la primera clase de su curso.
-        progress: [{ user_id: 'demo-u2', lesson_id: `${priced[0]?.id}-1` }],
+        progress: [{ user_id: 'demo-u2', lesson_id: `${priced[0]?.id}-1`, completed_at: daysAgo(3) }],
         // Convenio de ejemplo: la beca de «demo-u3» salió de aquí.
         agreements: [{ id: 'demo-a1', institution: 'Colegio Humanístico (ejemplo)', contact: null, code: 'BECA-DEMO24', courses: [], seats: 10, active: 1, expires_at: null, notes: 'Convenio de ejemplo de la demostración.', created_by: 'demo-admin', created_at: daysAgo(10) }],
         agreement_redemptions: [{ agreement_id: 'demo-a1', user_id: 'demo-u3', course_id: published[2] ?? published[0], redeemed_at: daysAgo(4) }],
@@ -96,15 +96,22 @@ function seed() {
         feedback: [
             { id: 'demo-f1', kind: 'pregunta', topic: 'Pagos', reference: null, message: '¿Puedo pagar un curso para todo mi equipo de guías?', name: 'Laura Pérez', email: 'laura@ejemplo.test', page: '/pago.html', status: 'new', admin_note: null, user_id: null, created_at: daysAgo(1) },
             { id: 'demo-f2', kind: 'comentario', topic: 'Clases', reference: published[0], message: 'Me gustó mucho la primera clase. ¿Cuándo salen las demás?', name: 'Ana Mora', email: 'ana.mora@ejemplo.test', page: '/clase.html', status: 'read', admin_note: 'Responder cuando haya fecha de la ola B.', user_id: 'demo-u1', created_at: daysAgo(3) },
-            { id: 'demo-f3', kind: 'ayuda', topic: 'Acceso', reference: null, message: 'No me llega el correo para cambiar la contraseña.', name: 'Luis Vargas', email: 'luis.vargas@ejemplo.test', page: '/login.html', status: 'resolved', admin_note: 'Se le generó un enlace desde Personas.', user_id: 'demo-u2', created_at: daysAgo(9) }
+            { id: 'demo-f3', kind: 'ayuda', topic: 'Acceso', reference: null, message: 'No me llega el correo para cambiar la contraseña.', name: 'Luis Vargas', email: 'luis.vargas@ejemplo.test', page: '/login.html', status: 'resolved', admin_note: 'Se le generó un enlace desde Personas.', user_id: 'demo-u2', created_at: daysAgo(9) },
+            { id: 'demo-f4', kind: 'pregunta', topic: 'Certificado', reference: null, message: '¿El certificado dice cuántas horas tiene el curso? Me lo piden en el trabajo.', name: 'Sofía Rojas', email: 'sofia.rojas@ejemplo.test', page: '/campus.html', status: 'new', admin_note: null, user_id: 'demo-u3', created_at: daysAgo(2) }
         ],
-        posts: staticPosts.map((post, index) => ({
+        posts: [...staticPosts.map((post, index) => ({
             id: post.id, status: 'published', topic: post.topic, image: post.image, course_id: post.course ?? null,
             title_es: post.es[0], title_en: post.en[0], excerpt_es: post.es[1], excerpt_en: post.en[1],
             body_es: post.es[2], body_en: post.en[2],
-            image_alt_es: '', image_alt_en: '', sources: '', seo_title_es: '', seo_title_en: '', seo_description_es: '', seo_description_en: '',
+            image_alt_es: post.alt?.[0] ?? '', image_alt_en: post.alt?.[1] ?? '', sources: '', seo_title_es: '', seo_title_en: '', seo_description_es: '', seo_description_en: '',
             author_id: index % 2 ? 'demo-editor' : 'demo-admin', published_at: `${post.date}T14:00:00.000Z`, created_at: `${post.date}T14:00:00.000Z`, updated_at: `${post.date}T14:00:00.000Z`
-        })),
+        })), {
+            // Un borrador a medias, para que se vea en «Tus artículos» del inicio.
+            id: 'libreta-de-campo', status: 'draft', topic: 'campo', image: 'field', course_id: null, title_es: 'Qué anotar en una libreta de campo', title_en: 'Qué anotar en una libreta de campo', excerpt_es: '', excerpt_en: '',
+            body_es: 'Una libreta sirve si otra persona la puede leer después. Anota la fecha, el lugar y la hora antes que nada.', body_en: '',
+            image_alt_es: '', image_alt_en: '', sources: '', seo_title_es: '', seo_title_en: '', seo_description_es: '', seo_description_en: '',
+            author_id: 'demo-editor', published_at: null, created_at: daysAgo(4), updated_at: daysAgo(1)
+        }],
         // Interesados de ejemplo («Avísame»).
         leads: [
             { id: 1, course_id: 'sendero', name: 'Valeria Solís', email: 'valeria.solis@ejemplo.test', phone: '+506 8800-1234', language: 'es', user_id: null, consent_at: daysAgo(2), created_at: daysAgo(2), updated_at: daysAgo(2), previous_contact: null, marketing_opt_in: true, notified_at: null },
@@ -116,7 +123,17 @@ function seed() {
         // Movimientos de créditos de ejemplo (credit_ledger): los que usó y ganó Ana con su pedido.
         credits: demoCredits(orders[0]),
         mails: [],
-        audit: [],
+        // Notificación de ejemplo a quienes tienen el primer curso publicado: una persona ya la leyó.
+        notifications: [{
+            id: 'demo-n1', kind: 'notice', audience: 'course', course_id: published[0], user_id: null, feedback_id: null, title_es: 'Material nuevo en la primera clase', title_en: 'New material in the first lesson',
+            body_es: 'Agregamos una guía para imprimir. La encuentras en la primera clase.', body_en: 'We added a printable guide. You will find it in the first lesson.', link: `./campus.html#catalogo/${published[0]}`,
+            created_by: 'demo-editor', created_at: daysAgo(3), withdrawn_at: null, recipients: enrollments.filter((row) => row.course_id === published[0]).map((row, index) => ({ user_id: row.user_id, read_at: index ? null : daysAgo(2) }))
+        }],
+        // Lo último que hizo el equipo, del más nuevo al más viejo.
+        audit: [
+            ['editor', 1, 'post.create', 'libreta-de-campo', { title: 'Qué anotar en una libreta de campo' }], ['admin', 2, 'course.update', published[0], { title: courses.find((course) => course.id === published[0]).title_es }],
+            ['editor', 3, 'notification.send', 'demo-n1', { audience: 'course', title: 'Material nuevo en la primera clase' }], ['editor', 5, 'media.image', 'images/field.jpg', null]
+        ].map(([role, days, action, target, detail], index) => ({ id: `demo-log${index}`, at: daysAgo(days), user_id: DEMO_ACCOUNTS[role].id, full_name: DEMO_ACCOUNTS[role].full_name, action, target, detail: detail && JSON.stringify(detail), ip: 'demostración' })),
         nextId: 1
     };
 }
@@ -137,14 +154,14 @@ let cache = null;
 
 // Archivos de ejemplo para «Imágenes y videos» y «Logos»: son los que ya vienen con el sitio, ordenados
 // en carpetas de muestra. Los tamaños son los reales de site/media/.
-const SITE_IMAGES = [['field', 390470, 'Portada del sitio'], ['forest', 402906, 'Portadas de cursos'], ['trail', 442721, 'Portadas de cursos'], ['biodiversity', 323852, 'Portadas de cursos'], ['cartago-grabado', 180711, 'Portada del sitio'], ['pie-paisaje', 117672, 'Pie de página'], ['paisaje-manuel-antonio', 466320, 'Paisajes de Costa Rica'], ['paisaje-arenal', 413440, 'Paisajes de Costa Rica'], ['paisaje-playa-el-jobo', 638073, 'Paisajes de Costa Rica'], ['paisaje-monteverde', 410511, 'Paisajes de Costa Rica'], ['paisaje-corcovado', 366259, 'Paisajes de Costa Rica'], ['paisaje-irazu', 641868, 'Paisajes de Costa Rica'], ['grabado-manuel-antonio', 119149, 'Grabados del inicio de sesión'], ['grabado-arenal', 122545, 'Grabados del inicio de sesión'], ['grabado-playa-el-jobo', 130018, 'Grabados del inicio de sesión'], ['grabado-monteverde', 156060, 'Grabados del inicio de sesión'], ['grabado-corcovado', 126473, 'Grabados del inicio de sesión'], ['grabado-irazu', 134874, 'Grabados del inicio de sesión']];
+const SITE_IMAGES = [['field', 353513, 'Portada del sitio'], ['forest', 674367, 'Portadas de cursos'], ['trail', 774836, 'Portadas de cursos'], ['biodiversity', 293637, 'Portadas de cursos'], ['cartago-grabado', 180711, 'Portada del sitio'], ['pie-paisaje', 185605, 'Pie de página'], ['paisaje-manuel-antonio', 709671, 'Paisajes de Costa Rica'], ['paisaje-arenal', 625350, 'Paisajes de Costa Rica'], ['paisaje-playa-el-jobo', 947245, 'Paisajes de Costa Rica'], ['paisaje-monteverde', 615613, 'Paisajes de Costa Rica'], ['paisaje-corcovado', 573821, 'Paisajes de Costa Rica'], ['paisaje-irazu', 964048, 'Paisajes de Costa Rica'], ['grabado-manuel-antonio', 119149, 'Grabados del inicio de sesión'], ['grabado-arenal', 122545, 'Grabados del inicio de sesión'], ['grabado-playa-el-jobo', 130018, 'Grabados del inicio de sesión'], ['grabado-monteverde', 156060, 'Grabados del inicio de sesión'], ['grabado-corcovado', 126473, 'Grabados del inicio de sesión'], ['grabado-irazu', 134874, 'Grabados del inicio de sesión']];
 const SITE_VIDEOS = { 'campo-1': 223245, 'campo-2': 225121, 'biodiversidad-1': 201411, 'biodiversidad-2': 200825, 'sendero-1': 248430, 'sendero-2': 248327 };
 function demoMedia(courses, lessons) {
     // Todos vienen con el sitio (`site`); `replaced` sería verdadero si se hubieran cambiado desde el panel.
     const item = (key, extra) => ({ key, kind: 'image', content_type: 'image/jpeg', original_name: `Del sitio: ${key.replace(/^(images\/|static:)/, '')}`, site: true, replaced: false, uploader: 'Administración de demostración', created_at: daysAgo(10), ...extra });
     return [
         ...SITE_IMAGES.map(([name, size, folder], index) => item(`images/${name}.jpg`, { section: 'image', url: `/media/${name}.jpg`, size, folder, created_at: daysAgo(30 - index) })),
-        item('logos/solara-flor.png', { section: 'logo', url: '/media/solara-flor.png', content_type: 'image/png', size: 11013, folder: 'Marca', original_name: 'Del sitio: solara-flor.png', created_at: daysAgo(40) }),
+        item('logos/solara-flor.png', { section: 'logo', url: '/media/solara-flor.png', content_type: 'image/png', size: 15664, folder: 'Marca', original_name: 'Del sitio: solara-flor.png', created_at: daysAgo(40) }),
         ...[['carrera', 9254], ['equipo', 13185], ['juego', 16271]].map(([name, size]) => item(`logos/oportunidad-${name}.png`, { section: 'logo', url: `/media/oportunidad-${name}.png`, content_type: 'image/png', size, folder: 'Íconos de la portada', original_name: `Del sitio: oportunidad-${name}.png`, created_at: daysAgo(40) })),
         ...[['compass', 'brujula', 10917], ['leaf', 'hoja', 7943], ['mountain', 'montana', 8056], ['sun', 'sol', 8921], ['people', 'personas', 8270], ['tent', 'carpa', 7405]].map(([shape, name, size]) => item(`logos/icono-${name}.png`, { section: 'logo', url: `/media/iconos/${shape}.png`, content_type: 'image/png', size, folder: 'Íconos de escuelas', original_name: `Del sitio: iconos/${shape}.png`, created_at: daysAgo(40) })),
         ...lessons.filter((lesson) => SITE_VIDEOS[lesson.video_key?.slice(7, -4)]).map((lesson, index) => {
@@ -160,7 +177,7 @@ export function load() {
         const saved = JSON.parse(localStorage.getItem(DATA_KEY));
         if (saved?.version === VERSION) cache = saved;
         // Desde la 11 solo se agregaron datos: lo que la persona ya cambió se conserva.
-        else if ([11, 12].includes(saved?.version) && Array.isArray(saved.courses)) cache = { ...seed(), ...saved, version: VERSION };
+        else if ([11, 12, 13, 14].includes(saved?.version) && Array.isArray(saved.courses)) cache = { ...seed(), ...saved, version: VERSION };
     } catch { /* datos dañados: se vuelven a crear */ }
     cache ??= seed();
     return cache;
@@ -184,20 +201,22 @@ export const newId = (prefix) => {
 
 // ---------- Sesión de demostración ----------
 
+// Sin almacenamiento (los datos del sitio están bloqueados), la sesión dura hasta recargar.
+let unsaved = null;
+const savedRole = () => { try { return localStorage.getItem(SESSION_KEY); } catch { return unsaved; } };
+
 export function sessionUser() {
-    try {
-        const role = localStorage.getItem(SESSION_KEY);
-        return DEMO_ACCOUNTS[role] ? load().users.find((user) => user.id === DEMO_ACCOUNTS[role].id && user.status === 'active') ?? null : null;
-    } catch {
-        return null;
-    }
+    const account = DEMO_ACCOUNTS[savedRole()];
+    return account ? load().users.find((user) => user.id === account.id && user.status === 'active') ?? null : null;
 }
 
 export function startSession(role) {
     if (!DEMO_ACCOUNTS[role]) return;
-    localStorage.setItem(SESSION_KEY, role);
+    unsaved = role;
+    try { localStorage.setItem(SESSION_KEY, role); } catch { /* sin almacenamiento */ }
 }
 
 export function endSession() {
+    unsaved = null;
     try { localStorage.removeItem(SESSION_KEY); } catch { /* sin almacenamiento */ }
 }

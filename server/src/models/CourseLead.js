@@ -1,7 +1,10 @@
 // Modelo CourseLead (tabla course_leads): interesados en un curso Próximamente («Avísame»).
+import { matchesWords, where, words } from './search.js';
 
 // La persona ya tiene ese curso (por su cuenta o por el correo que escribió).
-const ENROLLED = 'EXISTS (SELECT 1 FROM enrollments e WHERE e.course_id = l.course_id AND e.user_id IN (l.user_id, (SELECT u.id FROM users u WHERE u.email = l.email)))';
+export const ENROLLED = 'EXISTS (SELECT 1 FROM enrollments e WHERE e.course_id = l.course_id AND e.user_id IN (l.user_id, (SELECT u.id FROM users u WHERE u.email = l.email)))';
+
+const STATES = { pending: `l.notified_at IS NULL AND NOT ${ENROLLED}`, notified: `l.notified_at IS NOT NULL AND NOT ${ENROLLED}`, enrolled: ENROLLED };
 
 const CONTACT = "trim(course_leads.name || ' · ' || course_leads.phone, ' ·')";
 
@@ -21,6 +24,24 @@ export const CourseLead = {
                 user_id = COALESCE(excluded.user_id, course_leads.user_id), consent_at = excluded.consent_at, updated_at = excluded.consent_at,
                 marketing_opt_in = MAX(course_leads.marketing_opt_in, excluded.marketing_opt_in), notified_at = NULL`)
         .bind(lead.course_id, lead.name, lead.email, lead.phone, lead.language, lead.user_id, lead.consent_at, lead.marketing ? 1 : 0).run(),
+
+    // Los filtros de la lista, para su descarga (leadListRequest en requests/lists.js). `status`: por avisar, avisado o ya
+    // tiene el curso.
+    filter: (data) => where([
+        [data.q, matchesWords(['l.name', 'l.email', 'l.phone', 'c.title_es']), words(data.q)], [data.course, 'l.course_id = ?', data.course], [STATES[data.status], STATES[data.status]],
+        [data.language, 'l.language = ?', data.language], [data.marketing, 'l.marketing_opt_in = 1']
+    ]),
+
+    async count(db) {
+        return (await db.prepare('SELECT COUNT(*) AS total FROM course_leads').first()).total;
+    },
+
+    // Los avisos que pidió una persona con su cuenta o con ese correo, para su ficha.
+    async forPerson(db, userId, email) {
+        const { results } = await db.prepare(`SELECT l.id, l.course_id, c.title_es AS course_title, l.created_at, l.notified_at, ${ENROLLED} AS enrolled FROM course_leads l JOIN courses c ON c.id = l.course_id
+            WHERE l.user_id = ? OR lower(l.email) = lower(?) ORDER BY l.created_at DESC LIMIT 20`).bind(userId, email).all();
+        return results.map((row) => ({ ...row, enrolled: Boolean(row.enrolled) }));
+    },
 
     // Panel: todos, con el título del curso y si la persona ya tiene ese curso.
     async all(db) {
@@ -42,6 +63,12 @@ export const CourseLead = {
     // `at`: cuándo se le avisó, o null si todavía no.
     async setNotified(db, id, at) {
         const result = await db.prepare('UPDATE course_leads SET notified_at = ? WHERE id = ?').bind(at, id).run();
+        return result.meta.changes;
+    },
+
+    // Varios a la vez. Quien ya tenía la marca conserva su fecha. Devuelve cuántos cambiaron.
+    async setManyNotified(db, ids, at) {
+        const result = await db.prepare('UPDATE course_leads SET notified_at = ?1 WHERE id IN (SELECT value FROM json_each(?2)) AND (notified_at IS NULL) = ?3').bind(at, JSON.stringify(ids), at ? 1 : 0).run();
         return result.meta.changes;
     },
 

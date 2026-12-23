@@ -9,7 +9,7 @@ import { slugify } from './slug.js';
 export { backend, account };
 export const courses = [
     {
-        id: 'campo', topic: 'field-studies', title: 'Fundamentos de trabajo de campo', level: 'Inicial', image: 'biodiversity',
+        id: 'campo', topic: 'field-studies', title: 'Fundamentos de trabajo de campo', level: 'Inicial', image: 'forest',
         sale: { status: 'published', price: 39 },
         description: 'Convierte una salida en una observación organizada con un registro que puedas consultar después.',
         lessons: [
@@ -27,7 +27,7 @@ export const courses = [
         ]
     },
     {
-        id: 'sendero', topic: 'field-studies', title: 'Lectura del paisaje', level: 'Inicial', image: 'trail',
+        id: 'sendero', topic: 'field-studies', title: 'Lectura del paisaje', level: 'Inicial', image: 'paisaje-irazu',
         sale: { status: 'coming_soon', price: 39, launch_date: '2027-03-01' },
         description: 'Interpreta las señales del terreno para reconocer cómo cambian el agua, la luz y la vegetación.',
         lessons: [

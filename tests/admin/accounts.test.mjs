@@ -55,7 +55,7 @@ test('lista y alta: país, teléfono y búsqueda; todo texto se escapa', () => {
     const list = usersPage({ data: { users: [{ id: 'u', name: evil, email: 'a@b.c', phone: evil, country: 'MX', role: 'student', status: 'active', courses: 0, spent: 0 }], total: 1, page: 1, pageSize: 50 }, q: '', role: '', exportUrl: '/x' });
     assert.equal(list.includes('<img src=x'), false);
     assert.match(list, /<td data-label="País">México<\/td>/);
-    assert.match(list, /nombre, correo o teléfono/);
+    assert.match(list, /Nombre, correo o teléfono/);
     const form = newUserForm();
     for (const name of ['firstName', 'lastName', 'email', 'country', 'role', 'phone', 'profession', 'education']) assert.match(form, new RegExp(`name="${name}"`), name);
     const page = userPage({ data: detail({ id: 'u', name: evil, firstName: evil, lastName: evil, email: 'a@b.c', role: 'student', status: 'active', profession: evil, phone: evil, termsVersion: evil }), courses: [], self: false });

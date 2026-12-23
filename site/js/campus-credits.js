@@ -1,7 +1,8 @@
 // Créditos en el campus: la sección «Mis créditos», el saldo de la barra lateral y la opinión de los
 // cursos terminados. Los datos vienen de rewards.js (servidor o, en la demostración, este navegador).
 import { tr, esc } from './ui.js';
-import { rules, creditState, tasks, describe, creditsText, creditMoney, inviteCard, number, submitReview, rwIcon, setupInviteCopy } from './rewards.js';
+import { ask } from './ask.js';
+import { rules, creditState, tasks, describe, creditsText, creditMoney, inviteCard, number, submitReview, setupInviteCopy } from './rewards.js';
 
 const svg = (path) => `<svg class="cp-icon" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
 const ICONS = {
@@ -101,7 +102,18 @@ function openReview(course, title, done) {
     </form>`;
     document.body.append(dialog);
     dialog.addEventListener('close', () => dialog.remove());
-    dialog.querySelector('[data-review-cancel]').addEventListener('click', () => dialog.close());
+    // Con algo escrito se pregunta antes de cerrar. Escape llega como tecla y como «cancel» (el botón Atrás de un celular).
+    const leave = async () => {
+        const sure = !dialog.querySelector('#review-text').value.trim() || await ask({
+            icon: 'unsaved', title: tr('Todavía no envías tu opinión', 'You have not sent your review yet'), cancel: tr('Seguir escribiendo', 'Keep writing'),
+            text: tr('Si cierras ahora, se pierde lo que escribiste.', 'If you close now, you will lose what you wrote.'),
+            options: [{ value: true, label: tr('Cerrar sin enviar', 'Close without sending'), tone: 'danger' }]
+        });
+        if (sure) dialog.close();
+    };
+    dialog.querySelector('[data-review-cancel]').addEventListener('click', leave);
+    dialog.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); leave(); } });
+    dialog.addEventListener('cancel', (event) => { if (event.target === dialog) { event.preventDefault(); leave(); } });
     dialog.querySelector('form').addEventListener('submit', async (event) => {
         event.preventDefault();
         const text = dialog.querySelector('#review-text');
@@ -141,4 +153,4 @@ export function setupCreditsUI(afterReview) {
     });
 }
 
-export const earnedToast = (earned) => `${rwIcon('gift')} <strong>+${creditsText(earned)}</strong> · <a href="#creditos">${tr('Ver mis créditos', 'View my credits')}</a>`;
+export const earnedToast = (earned) => ({ title: `+${creditsText(earned)}`, html: `<a href="#creditos">${tr('Ver mis créditos', 'View my credits')}</a>` });

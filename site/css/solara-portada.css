@@ -1,6 +1,6 @@
 /* Diseño de Solara: portada. Ver solara.css para la base y los colores (--d-*). */
 
-body.home-ui :focus-visible { outline: 2px solid var(--d-accent); outline-offset: 2px; }
+body.home-ui :focus-visible { outline: 2px solid var(--d-ring); outline-offset: 2px; }
 body.home-ui .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ── Hero ── */
@@ -29,18 +29,17 @@ body.home-ui .home-hero-card figcaption { display: flex; align-items: center; ju
 body.home-ui .home-hero-place { display: flex; flex-direction: column; gap: 2px; }
 body.home-ui .home-hero-place strong { color: var(--d-text); font: 500 0.875rem/1.4 var(--d-font); }
 body.home-ui .home-hero-place small { color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); }
-body.home-ui .home-hero-tag { flex: none; padding: 4px 12px; border: 1px solid var(--d-line-strong); border-radius: 12px; background: var(--d-bg); color: var(--d-accent); font: 500 0.75rem/1.4 var(--d-font); }
+body.home-ui .home-hero-tag { flex: none; padding: 4px 12px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-tag); background: var(--d-bg); color: var(--d-accent); font: 500 0.75rem/1.4 var(--d-font); }
 
 /* ── Encabezado de cada sección (título a la izquierda, acción a la derecha) ── */
 body.home-ui .home-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 40px; }
 body.home-ui .home-head > div:first-child { flex: 1; max-width: none; }
 body.home-ui .home-head .d-eyebrow { margin-bottom: 8px; }
-html:root body.home-ui .home-head .d-title { font-size: 2.25rem; line-height: 1.25; text-wrap: balance; }
 body.home-ui .home-head .d-lead { margin-top: 8px; font-size: 0.875rem; text-wrap: pretty; }
 
 /* ── Oferta académica ── */
 body.home-ui .home-filter { display: flex; flex: none; align-items: center; gap: 8px; padding: 4px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-card); }
-body.home-ui .home-filter button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 12px; background: transparent; color: var(--d-muted); font: 500 0.75rem/1 var(--d-font); cursor: pointer; transition: color .2s, background-color .2s; }
+body.home-ui .home-filter button { min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--d-radius-sm); background: transparent; color: var(--d-muted); font: 500 0.75rem/1 var(--d-font); cursor: pointer; transition: color .2s, background-color .2s; }
 body.home-ui .home-filter button:hover { color: var(--d-text); }
 body.home-ui .home-filter button[aria-pressed="true"] { background: var(--d-accent); color: var(--d-accent-ink); font-weight: 600; }
 /* Con «Avanzado» son cuatro botones: en los teléfonos angostos van más juntos para caber en una línea. */
@@ -51,36 +50,35 @@ body.home-ui .home-filter button[aria-pressed="true"] { background: var(--d-acce
 }
 
 body.home-ui .home-course-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-/* Tarjeta de curso: foto con marco, título en serif, ficha (duración, lecciones, nivel) y precio con flecha. */
-html:root body.home-ui .card.home-course { position: relative; display: flex; flex-direction: column; overflow: hidden; padding: 0; border: 1px solid var(--d-line); border-radius: var(--d-radius); background: var(--d-card); color: var(--d-text); box-shadow: 0 14px 32px -18px rgba(0, 0, 0, .55); transform: none; transition: border-color .2s, transform .2s; }
-html:root body.home-ui .card.home-course:hover { border-color: color-mix(in srgb, var(--d-accent) 55%, transparent); transform: translateY(-2px); box-shadow: 0 14px 32px -18px rgba(0, 0, 0, .55); }
-body.home-ui .home-course-media { position: relative; margin: 12px 12px 0; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 16px; background: var(--d-line); }
+/* Tarjeta de curso: foto con marco, título en serif, ficha (duración, lecciones, nivel) y precio con «Ver curso». */
+html:root body.home-ui .card.home-course { position: relative; display: flex; flex-direction: column; overflow: hidden; padding: 0; border: 1px solid var(--d-line); border-radius: var(--d-radius); background: var(--d-card); color: var(--d-text); box-shadow: var(--d-shadow-card); transform: none; transition: border-color .2s; }
+html:root body.home-ui .card.home-course:hover { border-color: var(--d-accent); transform: none; box-shadow: var(--d-shadow-card); }
+body.home-ui .home-course-media { position: relative; margin: 12px 12px 0; aspect-ratio: 16 / 10; overflow: hidden; border-radius: var(--d-radius-sm); background: var(--d-line); }
 body.home-ui .home-course-media img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease; }
 html:root body.home-ui .card.home-course:hover .home-course-media img { transform: scale(1.03); }
-@media (prefers-reduced-motion: reduce) { html:root body.home-ui .card.home-course:hover, html:root body.home-ui .card.home-course:hover .home-course-media img { transform: none; } }
-html:root body.home-ui .card.home-course .card-badge { position: absolute; inset: 12px 12px auto auto; width: auto; max-width: calc(100% - 24px); padding: 4px 12px; border: 0; border-radius: 999px; background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.6875rem/1.3 var(--d-font); letter-spacing: .01em; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
+@media (prefers-reduced-motion: reduce) { html:root body.home-ui .card.home-course:hover .home-course-media img { transform: none; } }
+html:root body.home-ui .card.home-course .card-badge { position: absolute; inset: 12px 12px auto auto; width: auto; max-width: calc(100% - 24px); padding: 4px 12px; border: 0; border-radius: var(--d-radius-tag); background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.75rem/1.3 var(--d-font); letter-spacing: .01em; box-shadow: 0 2px 6px var(--d-shade-soft); }
 html:root body.home-ui .card.home-course .card-badge[data-state="soon"] { background: var(--d-muted); color: var(--d-bg); }
-body.home-ui .home-course-body { display: flex; flex: 1; flex-direction: column; gap: 6px; padding: 16px 20px 20px; }
+body.home-ui .home-course-body { container-type: inline-size; display: flex; flex: 1; flex-direction: column; gap: 6px; padding: 16px 20px 20px; }
 html:root body.home-ui .card.home-course h3 { margin: 0 0 6px; color: var(--d-text); font: 400 1.3125rem/1.3 var(--d-font-title); letter-spacing: 0; }
-html:root body.home-ui .card.home-course .home-course-label { margin: 0; color: var(--d-muted); font: 600 0.6875rem/1.4 var(--d-font); letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
+html:root body.home-ui .card.home-course .home-course-label { margin: 0; color: var(--d-muted); font: 600 0.75rem/1.4 var(--d-font); opacity: .85; }
 html:root body.home-ui .card.home-course .home-course-text { flex: 1; margin: 0; color: var(--d-text); font: 400 0.8125rem/1.6 var(--d-font); opacity: .88; }
 /* Cada dato ocupa lo que mide su texto: «Intermediate» no cabe en un tercio de la tarjeta a 320 y a 900 px. */
-body.home-ui .home-course-stats { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; margin: 12px 0 0; padding: 12px 0; border-block: 1px solid var(--d-line); }
-body.home-ui .home-course-stats dt { color: var(--d-muted); font: 400 0.6875rem/1.4 var(--d-font); opacity: .85; }
+body.home-ui .home-course-stats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 12px 0 0; padding: 12px 0; border-block: 1px solid var(--d-line); }
+body.home-ui .home-course-stats dt { color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); opacity: .85; }
 body.home-ui .home-course-stats dd { margin: 2px 0 0; color: var(--d-text); font: 600 0.8125rem/1.4 var(--d-font); font-variant-numeric: tabular-nums; }
 body.home-ui .home-course-stats dd.home-course-level { color: var(--d-accent); }
 /* Abajo: precio (o «Ya lo tienes» / «Próximamente») y el botón. En tarjetas angostas, si no caben juntos,
-   el botón pasa a la línea de abajo en vez de cortar o partir el texto. */
+   el botón pasa a la línea de abajo en vez de cortar o partir el texto; si la tarjeta es muy angosta, a todo el ancho. */
 body.home-ui .home-course-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; margin-top: 10px; }
 body.home-ui .home-course-bottom > :is(.home-course-notify, .home-course-continue) { flex: none; }
+@container (max-width: 250px) { body.home-ui .home-course-bottom > :is(a, button) { flex: 1 1 100%; } }
 body.home-ui .home-course-price-box { display: flex; flex-direction: column; min-width: 0; }
-body.home-ui .home-course-price-label { color: var(--d-muted); font: 400 0.6875rem/1.4 var(--d-font); opacity: .85; }
+body.home-ui .home-course-price-label { color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); opacity: .85; }
 body.home-ui .home-course-price { color: var(--d-text); font: 700 1.25rem/1.25 var(--d-font); font-variant-numeric: tabular-nums; }
 body.home-ui .home-course-price s { color: var(--d-muted); font-size: .8125rem; font-weight: 400; }
-body.home-ui .home-course-link { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: var(--d-accent); color: var(--d-accent-ink); font: 600 1.125rem/1 var(--d-font); text-decoration: none; transition: background-color .2s; }
-body.home-ui .home-course-link:hover { background: var(--d-text); color: var(--d-bg); }
-body.home-ui .home-course-notify { min-height: 36px; padding: 0; border: 0; background: none; color: var(--d-accent); font: 600 0.8125rem/1.3 var(--d-font); text-align: right; cursor: pointer; }
-body.home-ui .home-course-notify:hover { text-decoration: underline; text-underline-offset: 4px; }
+body.home-ui .home-course-link { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 16px; border-radius: var(--d-radius-sm); background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.8125rem/1.2 var(--d-font); text-decoration: none; transition: background-color .2s; }
+body.home-ui .home-course-link:hover { background: var(--d-accent-hover); }
 body.home-ui #course-pages { margin-top: 32px; }
 
 /* ── Bitácora de campo ── */
@@ -104,12 +102,11 @@ body.home-ui .home-accordion p { margin: 12px 0 0; color: var(--d-muted); font: 
 /* ── Escríbenos (formulario de feedback.js) ── */
 body.home-ui .home-write { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: start; padding: 40px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card-alt); scroll-margin-top: 90px; }
 body.home-ui .home-write-head .d-eyebrow { margin-bottom: 12px; }
-html:root body.home-ui .home-write-head .d-title { font-size: 2rem; line-height: 1.25; }
 body.home-ui .home-write-head .d-lead { margin-top: 12px; font-size: 0.875rem; }
 body.home-ui #home-feedback .feedback-form { gap: 20px; color: var(--d-text); font-family: var(--d-font); }
 body.home-ui #home-feedback .feedback-kinds legend { margin-bottom: 8px; color: var(--d-text); font: 500 0.8125rem/1.4 var(--d-font); }
 body.home-ui #home-feedback .feedback-kinds { gap: 8px; }
-body.home-ui #home-feedback .feedback-kind span { min-height: 36px; padding: 0 14px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-field); color: var(--d-text); font: 500 0.75rem/1 var(--d-font); }
+body.home-ui #home-feedback .feedback-kind span { min-height: 36px; padding: 0 14px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-tag); background: var(--d-field); color: var(--d-text); font: 500 0.75rem/1 var(--d-font); }
 body.home-ui #home-feedback .feedback-kind:hover span { border-color: var(--d-accent); }
 body.home-ui #home-feedback .feedback-kind input:checked + span { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); font-weight: 600; }
 body.home-ui #home-feedback .feedback-kind input:focus-visible + span { outline: 2px solid var(--d-accent); outline-offset: 2px; }
@@ -118,17 +115,19 @@ body.home-ui #home-feedback .feedback-row { gap: 16px; }
 body.home-ui #home-feedback .feedback-row:first-of-type { grid-template-columns: minmax(0, 384px) minmax(0, 1fr); }
 body.home-ui #home-feedback .feedback-field { gap: 6px; color: var(--d-text); font: 500 0.8125rem/1.4 var(--d-font); }
 body.home-ui #home-feedback .feedback-field :is(input, select, textarea) { box-sizing: border-box; min-height: 46px; padding: 10px 16px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-field); color: var(--d-text); font: 400 0.875rem/1.5 var(--d-font); box-shadow: none; }
+/* La flecha de «Tema», dibujada como en el catálogo y el pago. */
+body.home-ui #home-feedback .feedback-field select { padding-right: 36px; appearance: none; -webkit-appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--d-muted) 50%), linear-gradient(135deg, var(--d-muted) 50%, transparent 50%); background-position: calc(100% - 20px) 20px, calc(100% - 15px) 20px; background-size: 5px 5px; background-repeat: no-repeat; }
 body.home-ui #home-feedback .feedback-field textarea { min-height: 120px; padding-block: 12px; }
 body.home-ui #home-feedback .feedback-field ::placeholder { color: color-mix(in srgb, var(--d-muted) 90%, transparent); }
 body.home-ui #home-feedback .feedback-field :is(input, select, textarea):focus { border-color: var(--d-accent); outline: 1px solid var(--d-accent); box-shadow: none; }
-body.home-ui #home-feedback .feedback-count { color: var(--d-muted); font: 400 0.6875rem/1.4 var(--d-font); }
+body.home-ui #home-feedback .feedback-count { color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); }
 body.home-ui #home-feedback .feedback-check { gap: 10px; color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); }
 body.home-ui #home-feedback .feedback-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--d-accent); }
 body.home-ui #home-feedback .feedback-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 body.home-ui #home-feedback .feedback-submit { min-height: 44px; padding: 0 24px; border: 0; border-radius: var(--d-radius-btn); background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.875rem/1 var(--d-font); cursor: pointer; }
 body.home-ui #home-feedback .feedback-submit:hover { background: var(--d-accent-hover); }
 body.home-ui #home-feedback .feedback-status { margin: 0; color: var(--d-text); font-size: 0.8125rem; }
-body.home-ui #home-feedback .feedback-privacy { margin: -8px 0 0; color: var(--d-muted); font: 400 0.6875rem/1.5 var(--d-font); }
+body.home-ui #home-feedback .feedback-privacy { margin: -8px 0 0; color: var(--d-muted); font: 400 0.75rem/1.5 var(--d-font); }
 
 /* ── Tableta ── */
 @media (max-width: 1023px) {
@@ -145,9 +144,8 @@ body.home-ui #home-feedback .feedback-privacy { margin: -8px 0 0; color: var(--d
 
 /* ── Celular ── */
 @media (max-width: 640px) {
-    html:root body.home-ui .home-hero h1 { font-size: 2.5rem; }
-    html:root body.home-ui .home-head .d-title { font-size: 2rem; }
-    body.home-ui .home-facts { gap: 12px; }
+    html:root body.home-ui .home-hero h1 { font-size: min(2.5rem, 16vw); } /* con el texto al 175 % ninguna palabra se parte */
+    body.home-ui .home-facts { grid-template-columns: repeat(auto-fit, minmax(5.3rem, 1fr)); gap: 12px; }
     /* «Certificado» y «Por curso» enteros también en 320 px y con el texto grande. */
     body.home-ui .home-facts strong { font-size: min(1.25rem, 5.4vw); overflow-wrap: anywhere; }
     body.home-ui .home-hero-card figcaption { padding: 16px; }
@@ -225,7 +223,7 @@ html:root[data-theme="brown"] body.home-ui .home-testimonials {
     --q3-bg: #5A4336; --q3-ink: #F6EBDD; --q3-mark: #EBB66E; --q3-shape: #664D3E;
     --q4-bg: #C9A27A; --q4-ink: #2A2121; --q4-mark: #4A3426; --q4-shape: #BC946B;
 }
-body.home-ui .home-quotes-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: 32px; }
+body.home-ui .home-quotes-top { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 32px; padding-right: calc(clamp(32px, 4vw, 72px) + 112px); }
 body.home-ui .home-quotes-note { margin: 0; color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
 body.home-ui .home-quote-carousel { --quote-pad: calc(max(0px, (100% - 1600px) / 2) + clamp(32px, 4vw, 72px)); position: relative; }
 body.home-ui .home-quote-track { display: grid; grid-auto-columns: clamp(272px, 30vw, 400px); grid-auto-flow: column; gap: 24px; margin: 0; padding: 4px var(--quote-pad) 12px; overflow-x: auto; overscroll-behavior-x: contain; list-style: none; scroll-padding-inline: var(--quote-pad); scroll-snap-type: x mandatory; scrollbar-width: none; }
@@ -238,20 +236,21 @@ body.home-ui .home-quote-card.is-tone-4 { --quote-bg: var(--q4-bg); --quote-ink:
 body.home-ui .home-quote-shape { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--quote-shape); stroke: var(--quote-shape); stroke-width: 36; stroke-linejoin: round; pointer-events: none; }
 body.home-ui .home-quote-card figure { position: relative; display: flex; flex: 1; flex-direction: column; gap: 14px; margin: 0; padding: 32px 32px 30px; }
 body.home-ui .home-quote-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-body.home-ui .home-quote-mark { height: .62em; color: var(--quote-mark); font: 700 4.5rem/1 var(--d-font-title); user-select: none; }
+body.home-ui .home-quote-mark { height: .62em; color: var(--quote-mark); font: 500 4.5rem/1 var(--d-font-title); user-select: none; }
 body.home-ui .home-quote-badge { padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--quote-ink) 45%, transparent); border-radius: 999px; background: var(--quote-bg); color: var(--quote-ink); font: 600 0.6875rem/1.3 var(--d-font); letter-spacing: .04em; }
 body.home-ui .home-quote-card blockquote { margin: 0; }
-body.home-ui .home-quote-card blockquote p { margin: 0; color: var(--quote-ink); font: 600 clamp(1.3rem, 1.6vw, 1.5rem)/1.28 var(--d-font-title); text-wrap: pretty; }
+body.home-ui .home-quote-card blockquote p { margin: 0; color: var(--quote-ink); font: 500 clamp(1.3rem, 1.6vw, 1.5rem)/1.28 var(--d-font-title); text-wrap: pretty; }
 body.home-ui .home-quote-card figcaption { margin-top: auto; padding-top: 20px; }
 body.home-ui .home-quote-card figcaption strong { display: block; color: var(--quote-ink); font: 700 0.9375rem/1.3 var(--d-font); }
 body.home-ui .home-quote-card figcaption small { display: block; margin-top: 2px; color: var(--quote-ink); font: 400 0.8125rem/1.4 var(--d-font); opacity: .85; }
 /* Flechas redondas encima de las tarjetas; cada una se ve solo si hay más hacia ese lado. */
-body.home-ui .home-quote-arrow { position: absolute; top: calc(50% - 28px); z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--d-accent); box-shadow: 0 6px 18px rgba(0, 0, 0, .25); color: var(--d-accent-ink); cursor: pointer; transition: transform .2s, background-color .2s; }
+/* Arriba a la derecha, junto al título: sobre las tarjetas tapaban la cita. */
+body.home-ui .home-quote-arrow { position: absolute; top: -76px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--d-accent); color: var(--d-accent-ink); cursor: pointer; transition: transform .2s, background-color .2s; }
 body.home-ui .home-quote-arrow[hidden] { display: none; }
 body.home-ui .home-quote-arrow:hover { background: var(--d-accent-hover); transform: scale(1.06); }
 body.home-ui .home-quote-arrow:focus-visible { outline: 3px solid var(--d-accent); outline-offset: 3px; }
-body.home-ui .home-quote-arrow.is-next { right: max(12px, calc(var(--quote-pad) - 28px)); }
-body.home-ui .home-quote-arrow.is-prev { left: max(12px, calc(var(--quote-pad) - 28px)); }
+body.home-ui .home-quote-arrow.is-next { right: var(--quote-pad); }
+body.home-ui .home-quote-arrow.is-prev { right: calc(var(--quote-pad) + 52px); }
 body.home-ui .home-quote-arrow.is-prev svg { transform: scaleX(-1); }
 html:root[data-a11y-calm] body.home-ui .home-quote-arrow { transition: none; }
 
@@ -271,7 +270,9 @@ html:root[data-a11y-calm] body.home-ui .home-quote-arrow { transition: none; }
     body.home-ui .home-quote-carousel { --quote-pad: 20px; }
     body.home-ui .home-quote-track { grid-auto-columns: 82%; gap: 16px; }
     body.home-ui .home-quote-card figure { padding: 26px 24px 24px; }
-    body.home-ui .home-quote-arrow { width: 48px; height: 48px; top: calc(50% - 24px); }
+    body.home-ui .home-quotes-top { padding-right: 116px; }
+    /* Con letra grande, las flechas bajan de renglón: junto al título no cabía la palabra. */
+    html:root[data-a11y-scale] body.home-ui .home-quotes-top { padding-right: 0; margin-bottom: 84px; }
 }
 body.home-ui .home-course[data-state="soon"] .home-course-price { font-size: 1rem; }
 
@@ -283,15 +284,15 @@ body.home-ui .home-assure { display: flex; flex-wrap: wrap; gap: 8px 20px; margi
 body.home-ui .home-assure li { display: inline-flex; align-items: center; gap: 8px; color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
 body.home-ui .home-assure .home-icon { width: 16px; height: 16px; color: var(--d-accent); }
 
-/* Cómo funciona: cuatro pasos unidos por una línea. */
+/* Cómo funciona: cuatro pasos unidos por una línea, que termina en el último ícono. */
 body.home-ui .home-how-head { margin-bottom: 40px; }
 body.home-ui .home-steps { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
-body.home-ui .home-steps::before { content: ""; position: absolute; top: 24px; left: 48px; right: 48px; height: 1px; background: var(--d-line-strong); }
+body.home-ui .home-steps::before { content: ""; position: absolute; top: 24px; left: 48px; right: calc((100% - 72px) / 4); height: 1px; background: var(--d-line-strong); }
 body.home-ui .home-step { position: relative; display: flex; flex-direction: column; gap: 8px; }
-body.home-ui .home-step-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-body.home-ui .home-step-icon { display: inline-grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--d-line-strong); border-radius: 14px; background: var(--d-card); color: var(--d-accent); }
+body.home-ui .home-step-top { display: flex; align-items: center; margin-bottom: 12px; }
+body.home-ui .home-step-icon { display: inline-grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-sm); background: var(--d-card); color: var(--d-accent); }
 body.home-ui .home-step-icon .home-icon { width: 22px; height: 22px; }
-body.home-ui .home-step-number { padding-left: 12px; background: var(--d-bg); color: var(--d-muted); font: 500 0.8125rem/1 var(--d-font); font-variant-numeric: tabular-nums; }
+body.home-ui .home-step-number { padding: 0 12px; background: var(--d-bg); color: var(--d-muted); font: 500 0.8125rem/1 var(--d-font); font-variant-numeric: tabular-nums; }
 html:root body.home-ui .home-step h3 { margin: 0; color: var(--d-text); font: 400 1.25rem/1.3 var(--d-font-title); }
 body.home-ui .home-step p { margin: 0; color: var(--d-muted); font: 400 0.875rem/1.6 var(--d-font); }
 
@@ -303,34 +304,35 @@ body.home-ui .home-features .home-icon { margin-top: 2px; color: var(--d-accent)
 body.home-ui .home-features strong { display: block; color: var(--d-text); font: 500 0.9375rem/1.4 var(--d-font); }
 body.home-ui .home-features span { display: block; margin-top: 4px; color: var(--d-muted); font: 400 0.8125rem/1.55 var(--d-font); }
 
-body.home-ui .home-preview { position: relative; margin: 0; padding: 0 0 56px; }
-body.home-ui .home-preview-window { overflow: hidden; border: 1px solid var(--d-line-strong); border-radius: 16px; background: var(--d-bg); box-shadow: 0 24px 48px -24px rgba(0, 0, 0, .5); }
+/* El aire de abajo es para el certificado: así no tapa la nota de ejemplo. */
+body.home-ui .home-preview { position: relative; margin: 0; padding: 0 0 104px; }
+body.home-ui .home-preview-window { overflow: hidden; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-bg); box-shadow: var(--d-shadow-card); }
 body.home-ui .home-preview-bar { display: flex; align-items: center; gap: 6px; padding: 12px 16px; border-bottom: 1px solid var(--d-line); background: var(--d-card); }
 body.home-ui .home-preview-bar > span { width: 8px; height: 8px; border-radius: 50%; background: var(--d-line-strong); }
 body.home-ui .home-preview-bar em { margin-left: 8px; color: var(--d-muted); font: 500 0.75rem/1 var(--d-font); font-style: normal; }
 body.home-ui .home-preview-body { display: grid; grid-template-columns: 160px 1fr; min-height: 300px; }
 body.home-ui .home-preview-nav { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 16px 12px; border-right: 1px solid var(--d-line); list-style: none; }
-body.home-ui .home-preview-nav li { padding: 8px 12px; border-radius: 8px; color: var(--d-muted); font: 400 0.8125rem/1.3 var(--d-font); }
+body.home-ui .home-preview-nav li { padding: 8px 12px; border-radius: var(--d-radius-xs); color: var(--d-muted); font: 400 0.8125rem/1.3 var(--d-font); }
 body.home-ui .home-preview-nav li.is-on { background: var(--d-card); color: var(--d-text); font-weight: 500; }
 body.home-ui .home-preview-main { display: flex; flex-direction: column; gap: 16px; padding: 24px; }
 body.home-ui .home-preview-kicker { margin: 0; color: var(--d-muted); font: 500 0.75rem/1.3 var(--d-font); }
-body.home-ui .home-preview-course { display: grid; grid-template-columns: 96px 1fr auto; gap: 16px; align-items: center; padding: 12px; border: 1px solid var(--d-line); border-radius: 12px; background: var(--d-card); }
-body.home-ui .home-preview-course img { width: 96px; height: 64px; border-radius: 8px; object-fit: cover; }
+body.home-ui .home-preview-course { display: grid; grid-template-columns: 96px 1fr auto; gap: 16px; align-items: center; padding: 12px; border: 1px solid var(--d-line); border-radius: var(--d-radius-sm); background: var(--d-card); }
+body.home-ui .home-preview-course img { width: 96px; height: 64px; border-radius: var(--d-radius-xs); object-fit: cover; }
 body.home-ui .home-preview-course strong { display: block; color: var(--d-text); font: 400 1.0625rem/1.3 var(--d-font-title); }
 body.home-ui .home-preview-course small { display: block; margin: 2px 0 10px; color: var(--d-muted); font: 400 0.75rem/1.3 var(--d-font); }
-body.home-ui .home-preview-progress { display: block; height: 6px; overflow: hidden; border-radius: 3px; background: var(--d-line-strong); }
-body.home-ui .home-preview-progress > span { display: block; height: 100%; border-radius: 3px; background: var(--d-accent); }
+body.home-ui .home-preview-progress { display: block; height: 6px; overflow: hidden; border-radius: var(--d-radius-tag); background: var(--d-line-strong); }
+body.home-ui .home-preview-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--d-accent); }
 body.home-ui .home-preview-pct { color: var(--d-text); font: 500 0.875rem/1 var(--d-font); font-variant-numeric: tabular-nums; }
-body.home-ui .home-preview-note { max-width: 70%; padding: 12px 16px; border-left: 2px solid var(--d-accent); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--d-card) 70%, transparent); }
-body.home-ui .home-preview-note small { color: var(--d-muted); font: 500 0.6875rem/1.3 var(--d-font); }
+body.home-ui .home-preview-note { max-width: 70%; padding: 12px 16px; border-left: 2px solid var(--d-accent); border-radius: 0 var(--d-radius-xs) var(--d-radius-xs) 0; background: color-mix(in srgb, var(--d-card) 70%, transparent); }
+body.home-ui .home-preview-note small { color: var(--d-muted); font: 500 0.75rem/1.3 var(--d-font); }
 body.home-ui .home-preview-note p { margin: 4px 0 0; color: var(--d-text); font: 400 0.8125rem/1.5 var(--d-font); }
 
-/* Certificado de ejemplo: papel claro sobre la ventana, con los colores de la marca en cualquier modo. */
-body.home-ui .home-cert { position: absolute; right: -8px; bottom: 0; display: flex; flex-direction: column; gap: 4px; width: 264px; padding: 20px; border: 1px solid #D9EE92; border-radius: 12px; background: #F3F5ED; color: #26332F; box-shadow: 0 20px 40px -16px rgba(0, 0, 0, .55); transform: rotate(-2deg); }
+/* Certificado de ejemplo: papel claro sobre la ventana, con el marco verde y la línea café del diploma de verdad (diploma.js). */
+body.home-ui .home-cert { position: absolute; right: -8px; bottom: 0; display: flex; flex-direction: column; gap: 4px; width: 264px; padding: 16px; border: 5px solid #005044; border-radius: 4px; outline: 1px solid rgba(137, 106, 75, .6); outline-offset: -10px; background: #F3F5ED; color: #26332F; box-shadow: var(--d-shadow-deep); transform: rotate(-2deg); }
 body.home-ui .home-cert-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(38, 51, 47, .18); }
-body.home-ui .home-cert-head img { width: 28px; height: 28px; padding: 3px; border-radius: 6px; background: #26332F; }
+body.home-ui .home-cert-head img { width: 28px; height: 28px; padding: 3px; border-radius: var(--d-radius-xs); background: #26332F; }
 body.home-ui .home-cert-head p { margin: 0; font: 400 1rem/1.2 var(--d-font-title); }
-body.home-ui .home-cert-head small { display: block; margin-top: 2px; color: #4A5A55; font: 500 0.6875rem/1.3 var(--d-font); }
+body.home-ui .home-cert-head small { display: block; margin-top: 2px; color: #4A5A55; font: 500 0.75rem/1.3 var(--d-font); }
 body.home-ui .home-cert > small { color: #4A5A55; font: 400 0.75rem/1.3 var(--d-font); }
 body.home-ui .home-cert > strong { font: 400 1.5rem/1.2 var(--d-font-title); }
 body.home-ui .home-cert > span { color: #26332F; font: 500 0.875rem/1.4 var(--d-font); }
@@ -342,7 +344,7 @@ body.home-ui .home-audience-grid { display: grid; grid-template-columns: repeat(
 body.home-ui .home-audience-card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--d-radius); background: var(--d-card); }
 /* Foto arriba, con el ícono montado sobre su borde inferior. */
 body.home-ui .home-audience-media { position: relative; margin: 12px 12px 0; }
-body.home-ui .home-audience-media img { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; border-radius: 12px; object-fit: cover; }
+body.home-ui .home-audience-media img { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; border-radius: var(--d-radius-sm); object-fit: cover; }
 body.home-ui .home-audience-media .home-step-icon { position: absolute; left: 16px; bottom: -24px; background: var(--d-card); }
 body.home-ui .home-audience-body { display: flex; flex: 1; flex-direction: column; gap: 8px; padding: 40px 24px 24px; }
 body.home-ui .home-audience-points { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 0; padding: 16px 0 0; border-top: 1px solid var(--d-line); list-style: none; }
@@ -350,13 +352,14 @@ body.home-ui .home-audience-points li { display: flex; align-items: flex-start; 
 body.home-ui .home-audience-points .home-icon { width: 16px; height: 16px; margin-top: 2px; color: var(--d-accent); }
 body.home-ui .home-audience-link { margin-top: auto; padding-top: 16px; color: var(--d-accent); font: 500 0.875rem/1.4 var(--d-font); text-decoration: none; }
 body.home-ui .home-audience-link::after { content: " →"; }
+body.home-ui .home-audience-link.is-button::after { margin-left: 6px; }
 body.home-ui .home-audience-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 html:root body.home-ui .home-audience-card h3 { margin: 0; color: var(--d-text); font: 400 1.25rem/1.3 var(--d-font-title); }
 body.home-ui .home-audience-card p { margin: 0; color: var(--d-muted); font: 400 0.875rem/1.6 var(--d-font); }
 
-/* Cierre: una tarjeta ancha con la invitación y dos botones. */
-body.home-ui .home-close { padding-block: 64px; }
-body.home-ui .home-close-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 48px; padding: 40px 48px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-hero) url("../media/contornos.svg") right center / 60% auto no-repeat; }
+/* Cierre: una tarjeta ancha con la invitación y dos botones. Las curvas de nivel toman el color de acento de cada modo. */
+body.home-ui .home-close-card { position: relative; isolation: isolate; display: flex; overflow: hidden; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 48px; padding: 40px 48px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-hero); }
+body.home-ui .home-close-card::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--d-accent); -webkit-mask: url("../media/contornos.svg") right center / 60% auto no-repeat; mask: url("../media/contornos.svg") right center / 60% auto no-repeat; }
 body.home-ui .home-close-card > div:first-child { flex: 1 1 420px; }
 body.home-ui .home-close-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 body.home-ui .home-close-actions .d-btn { min-height: 46px; }
@@ -369,10 +372,15 @@ body.home-ui .home-close-actions .d-btn { min-height: 46px; }
 }
 @media (max-width: 640px) {
     body.home-ui .home-steps, body.home-ui .home-features { grid-template-columns: 1fr; }
+    /* Cada paso, con su ícono a la izquierda y el texto al lado. */
+    body.home-ui .home-steps { gap: 20px; }
+    body.home-ui .home-step { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 2px 16px; }
+    body.home-ui .home-step-top { grid-row: 1 / span 2; flex-direction: column; gap: 6px; margin: 0; }
+    body.home-ui .home-step-number { padding: 0; background: none; }
     body.home-ui .home-preview { padding-bottom: 0; }
     body.home-ui .home-preview-body { grid-template-columns: 1fr; min-height: 0; }
     body.home-ui .home-preview-nav { display: none; }
-    body.home-ui .home-preview-main { padding: 16px; }
+    body.home-ui .home-preview-main { padding: 16px 16px 40px; }
     body.home-ui .home-preview-course { grid-template-columns: 64px 1fr auto; gap: 12px; }
     body.home-ui .home-preview-course img { width: 64px; height: 48px; }
     body.home-ui .home-preview-note { max-width: none; }
@@ -393,14 +401,14 @@ html:root body.home-ui .card.home-course .card-badge { inset: 14px auto auto 12p
 html:root body.home-ui .home-audience-card.is-main { border: 2px solid var(--d-accent); box-shadow: 0 18px 40px -24px color-mix(in srgb, var(--d-accent) 55%, transparent); }
 html:root body.home-ui .home-audience-card.is-main h3 { font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2rem); }
 html:root body.home-ui .home-audience-card.is-main p { color: var(--d-text); font-size: 1rem; }
-body.home-ui .home-audience-tag { align-self: flex-start; padding: 4px 12px; border-radius: 999px; background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.75rem/1.3 var(--d-font); letter-spacing: .02em; }
-html:root body.home-ui .home-audience-link.is-button { align-self: flex-start; margin-top: auto; padding: 12px 20px; border-radius: 999px; background: var(--d-accent); color: var(--d-accent-ink); font-weight: 600; }
-html:root body.home-ui .home-audience-link.is-button:hover { text-decoration: none; filter: brightness(1.06); }
-html:root body.home-ui .home-audience-link.is-button:focus-visible { outline: 3px solid var(--d-text); outline-offset: 3px; }
+body.home-ui .home-audience-tag { align-self: flex-start; padding: 4px 12px; border-radius: var(--d-radius-tag); background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.75rem/1.3 var(--d-font); letter-spacing: .02em; }
+html:root body.home-ui .home-audience-link.is-button { display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px; margin-top: 20px; padding: 0 20px; border-radius: var(--d-radius-btn); background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.875rem/1.2 var(--d-font); }
+html:root body.home-ui .home-audience-link.is-button:hover { text-decoration: none; background: var(--d-accent-hover); }
+html:root body.home-ui .home-audience-link.is-button:focus-visible { outline: 2px solid var(--d-ring); outline-offset: 2px; }
 html:root body.home-ui .has-main .home-audience-card:not(.is-main) { background: color-mix(in srgb, var(--d-card) 70%, transparent); }
 html:root body.home-ui .has-main .home-audience-card:not(.is-main) h3 { font-size: 1.125rem; }
 @media (min-width: 1025px) {
-    body.home-ui .home-audience-grid.has-main { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-rows: auto auto; }
+    body.home-ui .home-audience-grid.has-main { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-rows: 1fr 1fr; }
     body.home-ui .home-audience-card.is-main { grid-row: span 2; }
     /* La foto toma el alto que sobra: la tarjeta principal mide lo mismo que las dos de al lado. */
     body.home-ui .home-audience-card.is-main .home-audience-media { flex: 1 1 0; min-height: 270px; }
@@ -422,9 +430,12 @@ html:root .account-menu { position: absolute; top: calc(100% + 12px); right: 0; 
 html:root .account-menu[hidden] { display: none; }
 html:root .account-menu ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 html:root .account-menu li:last-child { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--d-line); }
-html:root .account-menu :is(a, button) { box-sizing: border-box; display: flex; align-items: center; width: 100%; min-height: 44px; margin: 0; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--d-text); font: 500 0.875rem/1.3 var(--d-font); text-align: left; text-decoration: none; cursor: pointer; }
+html:root .account-menu :is(a, button) { box-sizing: border-box; display: flex; align-items: center; width: 100%; min-height: 44px; margin: 0; padding: 8px 12px; border: 0; border-radius: var(--d-radius-xs); background: transparent; color: var(--d-text); font: 500 0.875rem/1.3 var(--d-font); text-align: left; text-decoration: none; cursor: pointer; }
 html:root .account-menu :is(a, button):hover { background: color-mix(in srgb, var(--d-accent) 16%, transparent); }
 html:root .account-menu :is(a, button):focus-visible { outline: 2px solid var(--d-accent); outline-offset: -2px; }
+html:root .account-menu-count { display: grid; place-items: center; box-sizing: border-box; min-width: 1.375rem; height: 1.375rem; margin-left: auto; padding: 0 6px; border-radius: 999px; background: var(--d-accent); color: var(--d-accent-ink); font: 700 0.75rem/1 var(--d-font); }
+html:root .d-top .d-login.has-unread { position: relative; }
+html:root .d-top .d-login.has-unread::after { content: ""; position: absolute; top: -3px; right: -3px; box-sizing: border-box; width: 14px; height: 14px; border: 2px solid var(--d-bg); border-radius: 50%; background: var(--d-warning, #F5C451); }
 html:root .account-menu button:disabled { opacity: .6; cursor: default; }
 html:root .account-menu-error { margin: 0; color: var(--d-text); font: 400 0.8125rem/1.45 var(--d-font); }
 html:root .account-menu-error:not(:empty) { margin-top: 6px; padding: 10px 12px; border-left: 3px solid var(--d-accent); background: color-mix(in srgb, var(--d-accent) 10%, transparent); }
@@ -435,7 +446,7 @@ html:root .d-top.is-tight .d-login .account-caret { display: none; }
 
 /* «Los pagos se abren pronto» junto al precio (tarjetas) y en la tarjeta de compra. */
 html:root .pay-soon { margin: 0; color: var(--d-accent); font: 500 0.75rem/1.4 var(--d-font); }
-html:root body .buy-soon { padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--d-accent) 45%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--d-accent) 8%, transparent); color: var(--d-text); font: 400 0.8125rem/1.5 var(--d-font); }
+html:root body .buy-soon { padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--d-accent) 45%, transparent); border-radius: var(--d-radius-sm); background: color-mix(in srgb, var(--d-accent) 8%, transparent); color: var(--d-text); font: 400 0.8125rem/1.5 var(--d-font); }
 
 /* El catálogo del servidor no cargó. */
 .load-notice { padding: 14px 0; border-bottom: 1px solid var(--d-line-strong); background: var(--d-alt); color: var(--d-text); }

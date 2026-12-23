@@ -27,9 +27,12 @@ const tr = (es, en) => (language === 'en' ? en : es);
 // y no tapa los botones de la barra. Se recalcula al abrir, al cambiar el tamaño y al desplazarse.
 function fitPanel() {
     if (panel.hidden) return;
-    const bar = document.querySelector('.d-top, .campus-top');
+    // La primera barra que se ve: en el aula, la del campus está oculta y no mide nada.
+    const bar = [...document.querySelectorAll('.d-top, .campus-top, .aula-bar')].find((node) => node.getClientRects().length);
     const top = bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
-    const bottom = bubble.getBoundingClientRect().top;
+    // En el campus el botón flotante no se muestra: el panel llega hasta donde termina su caja.
+    const box = bubble.getBoundingClientRect();
+    const bottom = box.height ? box.top : panel.getBoundingClientRect().bottom + 12;
     panel.style.maxHeight = `${Math.max(220, Math.floor(bottom - top - 20))}px`;
 }
 addEventListener('resize', fitPanel);
@@ -64,6 +67,24 @@ document.addEventListener('focusin', ({ target }) => {
 document.addEventListener('focusout', ({ target }) => {
     if (isField(target)) grow = setTimeout(() => widget.classList.remove('is-small'), 500);
 });
+
+// «Ayuda» se ve entero al llegar a la página. Al bajar, o si taparía un texto o un botón, queda solo su ícono pegado al borde
+// (styles.css). En el campus el botón es otro y no cambia.
+if (!document.body.classList.contains('campus-ui')) {
+    let width = 0; // el ancho del botón entero
+    const covers = () => {
+        const right = innerWidth - 16;
+        const top = bubble.getBoundingClientRect().top;
+        return [0, 0.5, 1].some((x) => [4, 22, 40].some((y) => document.elementsFromPoint(right - x * width, top + y)
+            .find((node) => !widget.contains(node))?.matches('main :is(p, li, dt, dd, label, span, strong, small, a, button, input, select, textarea, summary, h1, h2, h3, canvas)')));
+    };
+    const shrink = () => {
+        if (!widget.matches('.is-down, .is-small')) width = bubble.offsetWidth || width;
+        widget.classList.toggle('is-down', scrollY > 240 || covers());
+    };
+    addEventListener('scroll', shrink, { passive: true });
+    new ResizeObserver(shrink).observe(document.body); // llegó el contenido, cambió la letra o el ancho
+}
 
 // Abre el panel de ayuda desde otros botones de la página.
 export function openHelp() {

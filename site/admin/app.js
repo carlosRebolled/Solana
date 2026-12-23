@@ -6,11 +6,12 @@
 //   core/         piezas compartidas (formato, campos, ventanas, estado de la sesión)
 // El servidor revisa los permisos en cada petición: esta página no decide nada de seguridad.
 import { setSession, can, session } from './core/state.js';
-import { STATUS } from './core/format.js';
-import { busy, formData, toast, trackForms, pageChanged, hasUnsaved, confirmLeave, forgetChanges, closeDialog, suspendDialog, resumeDialog } from './core/ui.js';
+import { busy, formData, toast, trackForms, pageChanged, hasUnsaved, confirmLeave, confirmAction, forgetChanges, closeDialog, suspendDialog, resumeDialog } from './core/ui.js';
+import { confirmWith, onOtherAccount } from './models/api.js';
+import { guardLinks } from '../js/ask.js';
 import { Auth } from './models/people.js';
 import { Feedback } from './models/site.js';
-import { navigation, loginForm, loading, loadError, environmentBanner, demoLogin } from './views/layout.js';
+import { navigation, loginForm, loading, loadError, noAccess, accountBadge, environmentBanner, demoLogin } from './views/layout.js';
 import { environment } from '../js/environment.js';
 import { renderThemeToggle } from '../js/theme.js';
 import { renderA11yButton } from '../js/a11y.js';
@@ -21,11 +22,15 @@ import * as media from './controllers/media.js';
 import * as users from './controllers/users.js';
 import * as sales from './controllers/sales.js';
 import * as site from './controllers/site.js';
+import * as messages from './controllers/messages.js';
 import * as blog from './controllers/blog.js';
 import * as leads from './controllers/leads.js';
 import * as texts from './controllers/texts.js';
 import * as mails from './controllers/mails.js';
 import * as agreements from './controllers/agreements.js';
+import * as notifications from './controllers/notifications.js';
+import * as chat from './controllers/chat.js';
+import { startPresence, stopPresence, withCount } from './controllers/chat-presence.js';
 import { openFinder } from './controllers/finder.js';
 
 const $ = (id) => document.getElementById(id);
@@ -39,7 +44,9 @@ const SECTIONS = [
     { id: 'blog', group: 'Contenido', label: 'Blog', permission: 'blog', list: blog.index },
     { id: 'personas', group: 'Comunidad', label: 'Personas', permission: 'users', list: users.index, detail: users.show },
     { id: 'interesados', group: 'Comunidad', label: 'Interesados', permission: 'leads', list: leads.index },
-    { id: 'mensajes', group: 'Comunidad', label: 'Mensajes', permission: 'feedback', list: site.feedback },
+    { id: 'chat', group: 'Comunidad', label: 'Chat', permission: 'chat', list: chat.index, detail: chat.show },
+    { id: 'notificaciones', group: 'Comunidad', label: 'Notificaciones', permission: 'notify', list: notifications.index, detail: notifications.show },
+    { id: 'mensajes', group: 'Comunidad', label: 'Mensajes', permission: 'feedback', list: messages.index },
     { id: 'correos', group: 'Comunidad', label: 'Correos', permission: 'mail', list: mails.index },
     { id: 'pedidos', group: 'Ventas', label: 'Pedidos', permission: 'sales', list: sales.orders },
     { id: 'cupones', group: 'Ventas', label: 'Cupones', permission: 'sales', list: sales.coupons },
@@ -52,7 +59,19 @@ const SECTIONS = [
 let counts = {};
 
 const allowed = () => SECTIONS.filter((section) => can(section.permission));
-const renderNav = (current) => { $('adm-nav').innerHTML = navigation(allowed(), current, counts); };
+// Vuelve a escribir el menú solo si algo cambió, y sin perder el lugar: ni lo desplazado ni la opción donde está el teclado.
+let drawnNav = '';
+function renderNav(current) {
+    const html = navigation(allowed(), current, counts);
+    if (html === drawnNav) return;
+    drawnNav = html;
+    const nav = $('adm-nav');
+    const top = nav.scrollTop;
+    const at = nav.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
+    nav.innerHTML = html;
+    nav.scrollTop = top;
+    if (at) nav.querySelector(`a[href="${at}"]`)?.focus({ preventScroll: true });
+}
 
 // En el celular el menú se abre con su botón y se cierra al elegir una sección.
 function toggleMenu(open) {
@@ -60,10 +79,18 @@ function toggleMenu(open) {
     $('adm-nav').classList.toggle('is-open', open);
 }
 
-async function updateBadge() {
-    if (!can('feedback')) return;
-    try { counts = { mensajes: await Feedback.countNew() }; } catch { /* no es grave */ }
+function setCount(section, total) {
+    counts = { ...counts, [section]: total };
     renderNav(currentSection());
+}
+// `known`: los números de mensajes, si ya se pidieron. Los devuelve para quien también los muestra.
+async function updateBadge(known = null) {
+    if (!can('feedback')) return null;
+    try {
+        const found = known ?? await Feedback.counts();
+        setCount('mensajes', found.new);
+        return found;
+    } catch { return null; /* no es grave */ }
 }
 
 const currentSection = () => location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[0] || 'panel';
@@ -71,31 +98,60 @@ const currentSection = () => location.hash.replace(/^#\/?/, '').split('?')[0].sp
 // Dirección de la vista que está en pantalla.
 let shown = null;
 
-async function route() {
+// Cada página empieza desde arriba. Con «Atrás», o al volver de una ficha a su lista, se sigue donde se estaba. Al filtrar no
+// se mueve (null). De eso se encarga solo el panel: el navegador movería la página antes de que se anote su lugar.
+history.scrollRestoration = 'manual';
+const left = new Map(); // dirección → cuánto se había bajado
+let landing = null; // hasta dónde bajará la vista que todavía carga (null: ya cargó y vale lo que la persona se movió)
+let place = 0; // qué entrada del historial está en pantalla: así se sabe si se tocó «Atrás» o «Adelante», y cuánto
+const pathOf = (hash) => (hash ?? '').split('?')[0];
+const pageOf = (hash) => new URLSearchParams((hash ?? '').split('?')[1] ?? '').get('page') ?? '1';
+function startingPoint(from, to) {
+    if (history.state?.seen) return left.get(to) ?? 0;
+    if (pathOf(from).startsWith(`${pathOf(to)}/`)) return left.get(to) ?? 0;
+    return pathOf(from) === pathOf(to) && pageOf(from) === pageOf(to) ? null : 0;
+}
+
+async function route(start = null) {
+    landing = start;
     const [name = 'panel', id] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').map(decodeURIComponent);
     const query = new URLSearchParams(location.hash.split('?')[1] ?? '');
-    if (name === 'logos') { location.hash = '#/archivos?tipo=logos'; return; }
+    if (name === 'logos') { location.replace('#/archivos?tipo=logos'); return; }
     const section = SECTIONS.find((item) => item.id === (name || 'panel'));
     renderNav(section?.id);
     toggleMenu(false);
-    if (!section || !can(section.permission)) { location.hash = '#/panel'; return; }
+    // En una pantalla baja el menú se desplaza: la sección abierta queda a la vista.
+    $('adm-nav').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+    if (!section) { location.replace('#/panel'); return; }
     shown = location.hash;
+    // Al volver a donde se estaba, el índice de la página no baja a la parte que dice la dirección.
+    if (history.state?.seen && left.has(shown)) query.delete('seccion');
+    place = history.state?.place ?? place + 1;
+    history.replaceState({ ...history.state, seen: true, place }, '');
 
     // Contenedor nuevo en cada vista: así no se acumulan los eventos de vistas anteriores.
     const el = $('adm-main').cloneNode(false);
-    el.innerHTML = loading();
+    el.innerHTML = loading(section.label);
     $('adm-main').replaceWith(el);
+    if (start !== null) scrollTo(0, 0);
+    if (!can(section.permission)) {
+        el.innerHTML = noAccess(section.label);
+        document.title = withCount(`${section.label} | Administración Solara`);
+        return el.querySelector('h1').focus({ preventScroll: true });
+    }
     try {
         const controller = id && section.detail ? section.detail : section.list;
         await controller({ el, id, query, updateBadge });
         // Con una conexión lenta, la persona ya pudo abrir otra sección: esta vista no cambia nada.
         if (!el.isConnected) return;
         trackForms(el);
-        document.title = `${section.label} | Administración Solara`;
+        document.title = withCount(`${section.label} | Administración Solara`);
         el.querySelector('h1')?.focus({ preventScroll: true });
+        if (start) scrollTo(0, start);
+        landing = null;
         // «?nuevo=1» abre el formulario de crear. Se quita de la dirección para que no se abra otra vez al recargar.
         if (query.has('nuevo')) {
-            history.replaceState(null, '', `#/${section.id}`);
+            history.replaceState(history.state, '', `#/${section.id}`);
             shown = location.hash;
             el.querySelector('[id^="new-"]')?.click();
         }
@@ -103,22 +159,39 @@ async function route() {
         if (error?.status === 401) return showLogin('Tu sesión terminó. Vuelve a entrar.');
         if (!el.isConnected) return;
         el.innerHTML = loadError(error?.message);
-        el.querySelector('#adm-retry').addEventListener('click', route);
+        el.querySelector('#adm-retry').addEventListener('click', () => route());
     }
 }
 
-// Cambió la dirección. Si hay algo escrito sin guardar, pregunta antes de dibujar la otra sección; si la
-// persona se queda, vuelve la dirección de lo que tiene en pantalla (replaceState no avisa otra vez).
-function onHashChange() {
+// Cambió la dirección. Si hay algo escrito sin guardar, pregunta antes de dibujar la otra sección. Mientras tanto
+// la dirección sigue siendo la de lo que está en pantalla (replaceState no avisa otra vez).
+async function onHashChange({ oldURL }) {
     if (location.hash === shown || $('adm-shell').hidden) return;
-    if (!confirmLeave()) return history.replaceState(null, '', shown || '#/panel');
+    if (hasUnsaved()) {
+        const target = location.hash;
+        // Se regresa a la entrada de este formulario en el historial, sin borrar las demás: con un enlace es una atrás; con «Atrás»
+        // o «Adelante», las que se movió.
+        const steps = history.state ? place - history.state.place : -1;
+        if (steps) history.go(steps); else history.replaceState(history.state, '', shown);
+        // Otra vez «Atrás» con la pregunta ya abierta: se contesta esa, para no retroceder dos secciones.
+        if (document.querySelector('dialog.ask[open]')) return;
+        if (!(await confirmLeave())) return;
+        forgetChanges();
+        if (steps) history.go(-steps); else location.hash = target;
+        return;
+    }
     forgetChanges();
     closeDialog();
-    route();
+    // El buscador de una lista cambia la dirección sin volver a dibujarla: el lugar se anota con las dos.
+    const y = landing ?? scrollY;
+    left.set(shown, y);
+    left.set(new URL(oldURL).hash, y);
+    route(startingPoint(shown, location.hash));
 }
 
 function showLogin(message = '') {
     suspendDialog();
+    stopPresence();
     $('adm-shell').hidden = true;
     const gate = $('adm-gate');
     gate.hidden = false;
@@ -158,19 +231,41 @@ function showDemoLogin(gate, message) {
     gate.querySelector('[data-demo-role]')?.focus();
 }
 
-async function start() {
+// De quién es la sesión del panel en este navegador: así se enteran las demás pestañas. La del campus es la de site/js/backend.js.
+const ACCOUNT = 'solara-panel-account';
+const CAMPUS_ACCOUNT = 'solara-account';
+const tellTabs = (id) => { try { if (id) localStorage.setItem(ACCOUNT, id); else localStorage.removeItem(ACCOUNT); } catch { /* sin almacenamiento, lo dice el servidor en la próxima consulta */ } };
+
+// En otra pestaña se cerró la sesión o entró otra persona: aquí no quedan a la vista los datos de antes.
+let checking = false;
+async function checkAccount() {
+    if (checking || $('adm-shell').hidden) return;
+    checking = true;
+    try {
+        const { user } = await Auth.me().catch((error) => { if ([401, 403].includes(error.status)) return { user: null }; throw error; });
+        if (user?.id === session.me?.id) return;
+        await start('La sesión se cerró en otra pestaña.', 'En otra pestaña entró una cuenta de estudiante, y el navegador mantiene una sola a la vez. Entra de nuevo con la tuya. Para tener las dos abiertas, usa una ventana de incógnito para una de ellas.');
+        if (!$('adm-shell').hidden) toast(`En otra pestaña entró ${session.me.name}: el panel ya muestra esa cuenta.`, false, 'info');
+    } catch { /* sin conexión: se sabrá en la próxima consulta */ } finally { checking = false; }
+}
+
+// `ended` y `student`: qué decir si ya no hay sesión, o si la que hay es de una cuenta de estudiante.
+async function start(ended = '', student = 'Tu cuenta no tiene permiso para el panel. Entra con una cuenta de administrador o colaborador.') {
     const before = session.me?.id;
     try {
         setSession(await Auth.me());
     } catch (error) {
-        if (error.status === 401) return showLogin();
-        if (error.status === 403) return showLogin('Tu cuenta no tiene permiso para el panel. Entra con una cuenta de administrador.');
+        if (error.status === 401) return showLogin(ended);
+        if (error.status === 403) return showLogin(student);
         return showLogin(error.message);
     }
+    tellTabs(session.me.id);
+    if (before && before !== session.me.id) chat.forgetDrafts();
     $('adm-gate').hidden = true;
     $('adm-shell').hidden = false;
-    $('adm-who').textContent = `${session.me.name} · ${STATUS[session.me.role][0]}`;
+    $('adm-who').innerHTML = accountBadge(session.me);
     await updateBadge();
+    if (can('chat')) startPresence((total) => setCount('chat', total));
     // La sesión venció y volvió a entrar la misma persona: sigue donde estaba, con lo que escribió.
     const same = before === session.me.id && location.hash === shown;
     if ((resumeDialog() || pageChanged()) && same) return toast('Volviste a entrar. Lo que escribiste sigue aquí: guárdalo de nuevo.');
@@ -203,14 +298,16 @@ document.addEventListener('keydown', (event) => {
     openFinder(allowed());
 });
 
-$('adm-logout').addEventListener('click', (event) => {
+$('adm-logout').addEventListener('click', async ({ currentTarget: button }) => {
     const videos = courses.uploading().map((upload) => `«${upload.title}»`).join(', ');
-    if (videos && !confirm(`Todavía se está subiendo el video de ${videos}. Si cierras la sesión, la subida se cancela. ¿Quieres cerrarla?`)) return;
-    if (!confirmLeave()) return;
-    busy(event.currentTarget, async () => {
+    if (videos && !(await confirmAction(`Todavía se está subiendo el video de ${videos}. Si cierras la sesión, la subida se cancela.`, { label: 'Cerrar sesión', title: '¿Cerrar la sesión?' }))) return;
+    if (!(await confirmLeave())) return;
+    busy(button, async () => {
         // Con 401 la sesión ya no existe. Con cualquier otra falla sigue abierta: no se dice lo contrario.
         await Auth.logout().catch((error) => { if (error.status !== 401) throw new Error('No se pudo cerrar la sesión. Revisa tu conexión e inténtalo de nuevo.'); });
         forgetChanges();
+        chat.forgetDrafts();
+        tellTabs(null);
         setSession({ user: null, permissions: {} });
         showLogin('Cerraste sesión.');
     });
@@ -221,11 +318,20 @@ document.querySelector('.adm-skip').addEventListener('click', (event) => {
     ($('adm-shell').hidden ? $('adm-gate').querySelector('input, button') : $('adm-main'))?.focus();
 });
 window.addEventListener('hashchange', onHashChange);
+// Una vista cambió su propia dirección sin volver a dibujarse (keepAddress en core/ui.js).
+window.addEventListener('adm:address', () => { shown = location.hash; });
 // «Volver a cargar» después de guardar. Si en la página quedó algo escrito, no se redibuja: se perdería.
 window.addEventListener('adm:refresh', () => { if (!pageChanged()) route(); });
 // Si el acceso ya está en pantalla no se vuelve a dibujar: borraría lo que la persona escribe ahí.
 window.addEventListener('adm:unauthorized', (event) => { if ($('adm-gate').hidden) showLogin(event.detail); });
-// Cerrar o recargar la pestaña con algo sin guardar o con un video subiendo: el navegador pregunta antes.
+window.addEventListener('storage', ({ key }) => { if (key === null || key === ACCOUNT || key === CAMPUS_ACCOUNT) checkAccount(); });
+window.addEventListener('pageshow', (event) => { if (event.persisted) checkAccount(); }); // «Atrás» a una copia guardada del panel
+onOtherAccount(checkAccount);
+// Un enlace que sale del panel con algo sin guardar: pregunta la ventana propia.
+guardLinks(hasUnsaved, async () => { const free = await confirmLeave(); if (free) forgetChanges(); return free; });
+// Lo que el servidor pide confirmar antes de guardar («3 personas tienen este curso. ¿Cambiarlo?»).
+confirmWith((message) => confirmAction(message, { label: 'Sí, continuar', danger: false, title: 'Confirma este cambio' }));
+// Cerrar o recargar la pestaña con algo sin guardar o con un video subiendo: solo puede preguntar el navegador.
 window.addEventListener('beforeunload', (event) => { if (hasUnsaved() || courses.uploading().length) event.preventDefault(); });
 
 // Demostración: «admin.html?demo=admin» o «?demo=editor» (enlaces de la página de acceso) entra directo.

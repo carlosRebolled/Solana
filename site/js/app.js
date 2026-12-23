@@ -8,6 +8,10 @@ import { favoriteButton } from './favorites.js';
 import { paymentsState } from './site-status.js';
 import { photoAttrs, showPhoto } from './photos.js';
 
+// Ancho de la foto en las tarjetas de curso: una, dos o tres por fila. En el celular ocupa el 83 %, pero se escribe 80vw:
+// en una pantalla ×3 de 390 px así alcanza la copia de 960; con 83vw se pasa por 11 px y baja la de 1280.
+const cardSizes = '(max-width: 639px) 80vw, (max-width: 860px) 43vw, (max-width: 1580px) 28vw, 445px';
+
 // Estado de los pagos (site-status.js): no cambia mientras la página está abierta.
 const payState = paymentsState();
 const paySoon = payState === 'soon';
@@ -42,6 +46,7 @@ const translations = [
     ['data-en', null],
     ['data-en-label', 'aria-label'],
     ['data-en-placeholder', 'placeholder'],
+    ['data-en-alt', 'alt'],
     ['data-en-href', 'href']
 ].flatMap(([attribute, target]) => [...document.querySelectorAll(`[${attribute}]`)].map((element) => ({
     // El HTML está en inglés: data-es* guarda el texto en español y data-en* el inglés.
@@ -160,7 +165,7 @@ function renderCatalog(page = 1) {
     $('course-list').innerHTML = shown.map(courseCard).join('');
     // Si la imagen de un curso no existe, la tarjeta usa una foto general en vez de un hueco roto.
     for (const image of $('course-list').querySelectorAll('.home-course-media img')) {
-        image.addEventListener('error', () => { if (!image.src.endsWith('/media/field.jpg')) showPhoto(image, 'field', '(max-width: 600px) 80vw, 360px'); }, { once: true });
+        image.addEventListener('error', () => { if (!image.src.endsWith('/media/field.jpg')) showPhoto(image, 'field', cardSizes); }, { once: true });
     }
     fillCourseTimes($('course-list'));
     if (pager) {
@@ -170,7 +175,7 @@ function renderCatalog(page = 1) {
 }
 
 // Tarjeta de curso de la portada (diseño «Oferta académica»): foto con el estado de venta, título,
-// descripción, duración, clases y nivel, y abajo el precio por curso con la flecha al curso.
+// descripción, duración, clases y nivel, y abajo el precio por curso con el botón «Ver curso».
 // Próximamente: sin precio, solo «Avísame».
 function courseCard(course) {
     const { title, description } = courseText(course);
@@ -186,11 +191,11 @@ function courseCard(course) {
         ? `<span class="home-course-price-box"><span class="home-course-price-label">${tr('Lanzamiento', 'Launch')}</span><span class="home-course-price">${tr('Próximamente', 'Coming soon')}</span></span>
             ${notifyButton(course, 'home-course-notify')}`
         : `<span class="home-course-price-box"><span class="home-course-price-label">${tr('Pago por curso', 'Pay per course')}</span><span class="home-course-price">${salePrice(course)}</span>${paySoonNote()}</span>
-            <a class="home-course-link" href="${pageHref('course', course.id, language)}" aria-label="${tr('Ver curso', 'View course')}: ${esc(title)}"><span aria-hidden="true">→</span></a>`;
+            <a class="home-course-link" href="${pageHref('course', course.id, language)}" aria-label="${tr('Ver curso', 'View course')}: ${esc(title)}">${tr('Ver curso', 'View course')} <span aria-hidden="true">→</span></a>`;
     return `
         <article class="card home-course" data-available="${course.sample}" data-state="${state}" data-level="${esc(course.level ?? '')}">
             <div class="home-course-media">
-                <img ${photoAttrs(course.image || 'field', '(max-width: 600px) 80vw, 360px')} alt="" width="640" height="400" loading="lazy">
+                <img ${photoAttrs(course.image || 'field', cardSizes)} alt="" width="640" height="400" loading="lazy">
                 <span class="card-badge home-course-state" data-state="${state}"${saleTitleAttr(course)}>${saleLabel(course)}</span>
                 ${favoriteButton(course.id, title)}
             </div>
@@ -216,8 +221,9 @@ function fillCourseTimes(root) {
         Promise.all(course.lessons.map((_, index) => videoDuration(`./media/${course.id}-${index + 1}.mp4`))).then((values) => {
             const total = values.reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0);
             if (!total || !node.isConnected) return;
-            const minutes = Math.max(1, Math.round(total / 60));
-            const time = minutes >= 60 ? `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}` : `${minutes} min`;
+            const minutes = Math.round(total / 60);
+            // Menos de un minuto se dice en segundos, como en la página del curso.
+            const time = Math.round(total) < 60 ? `${Math.round(total)} s` : minutes >= 60 ? `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}` : `${minutes} min`;
             node.textContent = node.dataset.lessons ? `${time} · ${node.dataset.lessons}` : time;
         });
     }
@@ -289,7 +295,7 @@ function renderCourse() {
     $('course-level').textContent = levelText(activeCourse.level);
     $('course-count').textContent = `${lessons.length} ${lessons.length === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}`;
     $('course-price').textContent = saleState(activeCourse) === 'soon' ? tr('Próximamente', 'Coming soon') : currency(activeCourse.price);
-    showPhoto($('course-cover'), activeCourse.image, '(max-width: 1000px) 80vw, 570px');
+    showPhoto($('course-cover'), activeCourse.image, '(max-width: 699px) 80vw, 582px');
     $('course-content').hidden = false;
     renderAddButton();
 }

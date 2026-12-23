@@ -1,5 +1,6 @@
 // Modelo Order (tablas orders y order_items). Todo el dinero va en centavos.
 import { availableCredits } from './Credit.js';
+import { between, matchesWords, where, words } from './search.js';
 
 export const ORDER_STATUSES = ['pending', 'paid', 'failed', 'refunded', 'cancelled'];
 
@@ -7,13 +8,16 @@ export const ORDER_STATUSES = ['pending', 'paid', 'failed', 'refunded', 'cancell
 // es lo que PayPal devolvió de un pedido que sigue pagado.
 const money = (row) => ({ ...row, total: row.total_cents / 100, subtotal: row.subtotal_cents / 100, discount: row.discount_cents / 100, credits_value: (row.credits_value_cents ?? 0) / 100, refunded: (row.refunded_cents ?? 0) / 100 });
 
-// Busca un texto sin distinguir mayúsculas. No usa LIKE porque D1 limita su patrón a 50 bytes.
-const contains = (column) => `instr(lower(${column}), lower(?1)) > 0`;
-
 // Un pedido pendiente con cobro en PayPal: lo está revisando (provider_capture_id) o se pidió y no se sabe cómo quedó
 // (capturing_at). No se cancela solo ni se cobra otro con sus cursos.
 const CHARGING = "status = 'pending' AND (provider_capture_id IS NOT NULL OR capturing_at IS NOT NULL)";
 const NOT_CHARGING = "status = 'pending' AND provider_capture_id IS NULL AND capturing_at IS NULL";
+
+// Estados de la lista que no están guardados como tales (con alias, porque users también tiene `status`).
+const SPECIAL = { review: "o.status = 'pending' AND (o.provider_capture_id IS NOT NULL OR o.capturing_at IS NOT NULL)", partial: "o.status = 'paid' AND o.refunded_cents > 0" };
+const SEARCHED = ['o.id', 'u.email', 'u.full_name', 'o.buyer_name', 'o.buyer_email', 'o.coupon_code', 'o.provider_order_id', 'o.provider_capture_id'];
+const DATES = { created: 'o.created_at', paid: 'o.paid_at', refunded: 'o.refunded_at' };
+const SORTS = { recent: 'o.created_at DESC', oldest: 'o.created_at', total: 'o.total_cents DESC, o.created_at DESC' };
 
 export const Order = {
     find: (db, id) => db.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first(),
@@ -57,17 +61,23 @@ export const Order = {
         return results;
     },
 
-    async search(db, { q, status, limit, offset }) {
-        const filters = [`(${['o.id', 'u.email', 'u.full_name'].map(contains).join(' OR ')})`];
-        const binds = [q];
-        if (status) { filters.push('o.status = ?2'); binds.push(status); }
-        const where = filters.join(' AND ');
-        const [rows, total] = await db.batch([
+    // Filtros de Pedidos y de su descarga (orderListRequest en requests/lists.js).
+    filter: (data) => where([
+        [data.q, matchesWords(SEARCHED), words(data.q)], [SPECIAL[data.status], SPECIAL[data.status]], [data.status && !SPECIAL[data.status], 'o.status = ?', data.status],
+        [data.provider, 'o.provider = ?', data.provider], [data.course, 'EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = o.id AND i.course_id = ?)', data.course],
+        [data.coupon, 'o.coupon_code = ?', data.coupon], [data.note, "coalesce(o.note, '') <> ''"], ...between(DATES[data.date] ?? DATES.created, data)
+    ]),
+
+    // `sums`: lo cobrado de verdad en todo lo que coincide (no solo en la página), por moneda.
+    async search(db, { sort = 'recent', limit, offset, ...data }) {
+        const { where: filter, binds } = Order.filter(data);
+        const [rows, sums] = await db.batch([
             db.prepare(`SELECT o.*, u.full_name, u.email, (SELECT group_concat(title, ' · ') FROM order_items i WHERE i.order_id = o.id) AS items
-                FROM orders o JOIN users u ON u.id = o.user_id WHERE ${where} ORDER BY o.created_at DESC LIMIT ${limit} OFFSET ${offset}`).bind(...binds),
-            db.prepare(`SELECT COUNT(*) AS total FROM orders o JOIN users u ON u.id = o.user_id WHERE ${where}`).bind(...binds)
+                FROM orders o JOIN users u ON u.id = o.user_id ${filter} ORDER BY ${SORTS[sort]}, o.id LIMIT ${limit} OFFSET ${offset}`).bind(...binds),
+            db.prepare(`SELECT o.currency, COUNT(*) AS orders, SUM(CASE WHEN o.status = 'paid' AND o.provider <> 'demo' THEN o.total_cents - o.refunded_cents ELSE 0 END) AS paid_cents
+                FROM orders o JOIN users u ON u.id = o.user_id ${filter} GROUP BY o.currency`).bind(...binds)
         ]);
-        return { rows: rows.results, total: total.results[0].total };
+        return { rows: rows.results, total: sums.results.reduce((sum, row) => sum + row.orders, 0), sums: sums.results.map((row) => ({ currency: row.currency, orders: row.orders, paid: row.paid_cents / 100 })) };
     },
 
     // Ventas reales y de demostración, por separado (cifras del panel). A las reales se les resta lo devuelto en parte.
@@ -76,7 +86,7 @@ export const Order = {
         db.prepare("SELECT COUNT(*) AS orders, COALESCE(SUM(total_cents), 0) AS total FROM orders WHERE status = 'paid' AND provider = 'demo'")
     ],
     dailyStatement: (db, since) => db.prepare("SELECT substr(paid_at, 1, 10) AS day, COUNT(*) AS orders, SUM(total_cents - refunded_cents) AS total FROM orders WHERE status = 'paid' AND provider != 'demo' AND paid_at > ? GROUP BY day ORDER BY day").bind(since),
-    recentStatement: (db) => db.prepare('SELECT o.id, o.status, o.total_cents, o.currency, o.provider, o.created_at, u.full_name, u.email FROM orders o JOIN users u ON u.id = o.user_id ORDER BY o.created_at DESC LIMIT 6'),
+    recentStatement: (db) => db.prepare('SELECT o.id, o.user_id, o.status, o.total_cents, o.currency, o.provider, o.created_at, u.full_name, u.email FROM orders o JOIN users u ON u.id = o.user_id ORDER BY o.created_at DESC LIMIT 6'),
 
     // El pedido y sus líneas se guardan juntos (lote atómico). Con créditos, solo si el saldo alcanza en ese mismo
     // momento: dos pagos empezados a la vez no gastan los mismos. Devuelve false si no alcanzó.
@@ -99,7 +109,8 @@ export const Order = {
         WHERE id = ?1 AND instr(COALESCE(note, ''), ?2) = 0`).bind(id, line).run(),
 
     // Los cambios de estado solo valen desde el estado esperado, así dos avisos simultáneos no se pisan.
-    markFailed: (db, id, note) => db.prepare("UPDATE orders SET status = 'failed', note = ? WHERE id = ? AND status = 'pending'").bind(note, id).run(),
+    markFailedStatement: (db, id, note) => db.prepare("UPDATE orders SET status = 'failed', note = ? WHERE id = ? AND status = 'pending'").bind(note, id),
+    markFailed: (db, id, note) => Order.markFailedStatement(db, id, note).run(),
     markInReview: (db, id, captureId, note) => db.prepare("UPDATE orders SET provider_capture_id = ?, note = ? WHERE id = ? AND status = 'pending'").bind(captureId, note, id).run(),
     cancelIfPending: (db, id) => db.prepare(`UPDATE orders SET status = 'cancelled' WHERE id = ? AND ${NOT_CHARGING}`).bind(id).run(),
     // Se anota justo antes de pedir el cobro. Devuelve false si el pedido ya no está pendiente o si la persona tiene otro
@@ -113,8 +124,8 @@ export const Order = {
     // PayPal no cobró: el pedido se puede volver a intentar o cancelar.
     releaseCapture: (db, id) => db.prepare("UPDATE orders SET capturing_at = NULL WHERE id = ? AND status = 'pending'").bind(id).run(),
     // PayPal devolvió el dinero de un pedido sin entregar. Queda cerrado: un aviso de cobro atrasado ya no lo entrega.
-    markReturned: (db, id, captureId, note) => db.prepare(`UPDATE orders SET status = 'refunded', refunded_at = ?2, provider_capture_id = COALESCE(?3, provider_capture_id), note = ?4
-        WHERE id = ?1 AND status IN ('pending', 'cancelled', 'failed')`).bind(id, new Date().toISOString(), captureId, note).run(),
+    markReturnedStatement: (db, id, captureId, note) => db.prepare(`UPDATE orders SET status = 'refunded', refunded_at = ?2, provider_capture_id = COALESCE(?3, provider_capture_id), note = ?4
+        WHERE id = ?1 AND status IN ('pending', 'cancelled', 'failed')`).bind(id, new Date().toISOString(), captureId, note),
     // Pasa el pedido a pagado solo desde el estado que se leyó (si otra llamada ya lo cambió, no hace nada).
     // Un pedido gratis con cupón, además, solo si al cupón le quedan usos.
     markPaidStatement: (db, id, from, paidAt, captureId) => db.prepare(`UPDATE orders SET status = 'paid', paid_at = ?, provider_capture_id = COALESCE(?, provider_capture_id)

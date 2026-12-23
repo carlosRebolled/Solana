@@ -87,7 +87,7 @@ html:root[data-a11y-colors="contrast"]:not([data-theme="light"]) {
     --d-bg: #000000; --d-alt: #0B0F0E; --d-hero: #000000; --d-card: #0B0F0E; --d-card-alt: #141A18; --d-field: #000000; --d-field-alt: #000000;
     --d-text: #FFFFFF; --d-muted: #FFFFFF; --d-accent: #F2FF5C; --d-accent-hover: #FFFFFF; --d-accent-ink: #000000;
     --d-line: #BFBFBF; --d-line-strong: #FFFFFF; --d-field-line: #FFFFFF; --d-danger: #FF9C9C; --d-success: #6BF09A; --d-warning: #FFC078;
-    --d-glow-1: transparent; --d-glow-2: transparent; --d-shadow: 0 0 0 0 transparent;
+    --d-glow-1: transparent; --d-glow-2: transparent; --d-shadow: 0 0 0 0 transparent; --d-shade: transparent; --d-shade-soft: transparent;
 }
 html:root[data-a11y-colors="contrast"]:not([data-theme="light"]), html:root[data-a11y-colors="contrast"]:not([data-theme="light"]) body { background: #000000; color: #FFFFFF; }
 html:root[data-a11y-colors="contrast"][data-theme="light"] {
@@ -100,7 +100,7 @@ html:root[data-a11y-colors="contrast"][data-theme="light"] {
     --d-bg: #FFFFFF; --d-alt: #F2F2F2; --d-hero: #FFFFFF; --d-card: #F2F2F2; --d-card-alt: #FFFFFF; --d-field: #FFFFFF; --d-field-alt: #FFFFFF;
     --d-text: #000000; --d-muted: #000000; --d-accent: #003A31; --d-accent-hover: #000000; --d-accent-ink: #FFFFFF;
     --d-line: #404040; --d-line-strong: #000000; --d-field-line: #000000; --d-danger: #8A0F0A; --d-success: #0B4F27; --d-warning: #6B3200;
-    --d-glow-1: transparent; --d-glow-2: transparent; --d-shadow: 0 0 0 0 transparent;
+    --d-glow-1: transparent; --d-glow-2: transparent; --d-shadow: 0 0 0 0 transparent; --d-shade: transparent; --d-shade-soft: transparent;
 }
 html:root[data-a11y-colors="contrast"][data-theme="light"], html:root[data-a11y-colors="contrast"][data-theme="light"] body { background: #FFFFFF; color: #000000; }
 html:root[data-a11y-colors="contrast"] a:not(.a11y-dialog *) { text-decoration: underline; }
@@ -120,7 +120,7 @@ html:root[data-a11y-colors="contrast"][data-theme] .help-header h2 { color: inhe
 html:root[data-a11y-colors="contrast"][data-theme] .help-close { border-color: currentColor; color: inherit; }
 html:root[data-a11y-colors="contrast"][data-theme] .theme-menu button[aria-checked="true"] { background: var(--d-accent); color: var(--d-accent-ink); }
 html:root[data-a11y-colors="contrast"] .env-banner { background: var(--d-bg); box-shadow: inset 0 -1px 0 var(--d-line-strong); color: var(--d-text); }
-html:root[data-a11y-colors="contrast"] .fav-btn:not(.is-row, .is-like) { border-color: #FFFFFF; background: #000000; }
+html:root[data-a11y-colors="contrast"] .fav-btn:not(.campus-ui .is-row, .is-like) { border-color: #FFFFFF; background: #000000; }
 
 /* --- Blanco y negro, y corrección para daltonismo (filtros de a11y.js). Sobre <html> el filtro no
    cambia la posición de los elementos fijos. Si se eligen los dos, manda el blanco y negro. --- */

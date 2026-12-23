@@ -6,7 +6,8 @@ import { coursesPage, coursePage, newCourseForm } from '../../site/admin/views/c
 import { usersPage, userPage } from '../../site/admin/views/users.js';
 import { ordersPage, orderDetail, refundForm, refundGuide, couponsPage, couponForm } from '../../site/admin/views/sales.js';
 import { dashboardPage, warnings, mailStat, lastDays, salesChart } from '../../site/admin/views/dashboard.js';
-import { feedbackPage, auditPage, settingsPage, ACTIONS } from '../../site/admin/views/site.js';
+import { auditPage, settingsPage, ACTIONS } from '../../site/admin/views/site.js';
+import { messagesPage } from '../../site/admin/views/messages.js';
 import { blogPage, postForm, imageLine, insertParagraph } from '../../site/admin/views/blog.js';
 import { courseFields, lessonForm, lessonFiles, MAX_LESSON_FILES } from '../../site/admin/views/courses.js';
 import { navigation, loginForm } from '../../site/admin/views/layout.js';
@@ -19,9 +20,9 @@ const course = (extra = {}) => ({ id: 'campo', title_es: 'Campo', status: 'publi
 test('todo texto que viene de la base se escapa (no se puede inyectar HTML)', () => {
     assert.equal(esc(evil), '&lt;img src=x onerror=alert(1)&gt;');
     const pages = [
-        coursesPage({ courses: [course({ title_es: evil })], filter: '' }),
+        coursesPage({ courses: [course({ title_es: evil })], filters: {} }),
         usersPage({ data: { users: [{ id: 'u', name: evil, email: 'a@b.c', role: 'student', status: 'active', courses: 0, spent: 0 }], total: 1, page: 1, pageSize: 50 }, q: evil, role: '', exportUrl: '/x' }),
-        feedbackPage({ data: { feedback: [{ id: 'f', kind: 'queja', message: evil, name: evil, status: 'new', created_at: '2026-01-01' }], total: 1, page: 1, pageSize: 50 }, status: 'new', exportUrl: '/x' }),
+        messagesPage({ data: { feedback: [{ id: 'f', kind: 'queja', message: evil, name: evil, status: 'new', created_at: '2026-01-01' }], total: 1, page: 1, pageSize: 50 }, filters: { estado: 'new' }, exportUrl: '/x' }),
         auditPage({ data: { entries: [{ at: '2026-01-01', full_name: evil, action: 'course.update', target: evil, detail: evil }], pageSize: 50 }, page: 1 }),
         blogPage({ posts: [{ id: 'p', title_es: evil, author_name: evil, topic: 'campo', status: 'draft' }], me: { id: 'x', role: 'admin' } }),
         postForm({ id: 'p', title_es: evil, excerpt_es: evil, body_es: evil, status: 'draft' }, { images: ['field'], courses: [{ id: 'c', title_es: evil }] })
@@ -30,7 +31,7 @@ test('todo texto que viene de la base se escapa (no se puede inyectar HTML)', ()
 });
 
 test('cursos: filtro por estado y contadores', () => {
-    const html = coursesPage({ courses: [course(), course({ id: 'b', status: 'draft' })], filter: 'draft' });
+    const html = coursesPage({ courses: [course(), course({ id: 'b', status: 'draft' })], filters: { estado: 'draft' } });
     assert.match(html, /Todos \(2\)/);
     assert.match(html, /Borrador \(1\)/);
     assert.equal(html.includes('href="#/cursos/campo"'), false, 'el publicado queda fuera del filtro');
@@ -63,7 +64,7 @@ test('mensajes: una solicitud sobre datos personales dice hasta cuándo se respo
     // Jueves por la noche en Costa Rica (ya viernes en UTC): cinco días hábiles llegan al jueves siguiente.
     assert.equal(businessDaysAfter('2026-12-11T04:30:00.000Z', 5), '2026-12-17');
     assert.equal(businessDaysAfter('2026-12-12T18:00:00.000Z', 5), '2026-12-18', 'un sábado empieza a contar el lunes');
-    const card = (extra) => feedbackPage({ data: { feedback: [{ id: 'f', kind: 'ayuda', topic: 'datos personales', message: 'Borren mis datos', status: 'new', created_at: '2026-01-05T15:00:00.000Z', ...extra }], total: 1, page: 1, pageSize: 50 }, status: 'datos', exportUrl: '/x' });
+    const card = (extra) => messagesPage({ data: { feedback: [{ id: 'f', kind: 'ayuda', topic: 'datos personales', message: 'Borren mis datos', status: 'new', created_at: '2026-01-05T15:00:00.000Z', ...extra }], total: 1, page: 1, pageSize: 50 }, filters: { estado: 'datos' }, exportUrl: '/x' });
     assert.match(card(), /Plazo vencido<\/span> Había que responder a más tardar el 12 ene 2026/);
     assert.match(card({ created_at: new Date().toISOString() }), /Con plazo<\/span> Responde a más tardar el /);
     assert.doesNotMatch(card({ status: 'resolved' }), /a más tardar/);
@@ -84,7 +85,7 @@ test('pedidos: lo pagado con créditos se ve aparte del cupón, en la lista y en
     const list = (extra) => ordersPage({ data: { orders: [{ ...order, ...extra }], total: 1, page: 1, pageSize: 50 }, q: '', status: '', exportUrl: '/x' });
     assert.match(list({}), /−USD 3 TRES/);
     assert.match(list({}), /−USD 9 con 900 créditos/);
-    assert.match(list({ discount: 9, coupon_code: null }), /USD 27<br><span class="adm-muted adm-small">−USD 9 con 900 créditos<\/span><\/td>/, 'sin cupón, solo los créditos');
+    assert.match(list({ discount: 9, coupon_code: null }), /USD 27<\/span><br><span class="adm-muted adm-small adm-extra">−USD 9 con 900 créditos<\/span><\/td>/, 'sin cupón, solo los créditos');
     assert.doesNotMatch(list({ discount: 0, credits_used: 0, credits_value: 0, coupon_code: null }), /−USD/);
     const detail = orderDetail({ order, items: [{ title: 'Campo', price: 39, lessons: 8, done: 1 }] });
     assert.match(detail, /Descuento TRES<\/span><span>−USD 3/);
@@ -135,7 +136,7 @@ test('inicio: avisa de PayPal, pagos de demostración y clases sin video; ventas
     const pending = warnings(stats, settings);
     assert.equal(pending.length, 4);
     assert.match(pending.map((item) => item.text).join(' '), /3 clases todavía no tienen video/);
-    assert.match(dashboardPage({ name: 'Ana', stats, pending }), /href="#\/ajustes">Ver los pasos/);
+    assert.match(dashboardPage({ name: 'Ana', stats, pending }), /href="#\/ajustes\?seccion=pagos">Ver los pasos/);
     const editorView = dashboardPage({ name: 'Eva Editora', stats, pending: [] });
     assert.match(editorView, /Hola, Eva/);
     assert.equal(editorView.includes('Ingresos'), false);
@@ -176,6 +177,11 @@ test('ajustes: PayPal apagado se explica con calma y con los pasos que faltan', 
     assert.match(off, /npm\.cmd run server:paypal-keys/);
     assert.match(off, /Client ID\), la clave secreta \(Secret\) y el número del aviso automático \(Webhook ID\)/);
     assert.match(off, /Listo: los pagos se activan solos/);
+    // El comando y los nombres técnicos quedan plegados: los pasos se entienden sin saber de computación.
+    const [plain, technical] = off.split('<summary>Para soporte técnico</summary>');
+    assert.doesNotMatch(plain, /npm|Client ID|Secret|webhook|README/i);
+    assert.match(plain, /<li>Cargar las claves de esa cuenta: pídeselo a quien da soporte técnico\.<\/li>/);
+    assert.match(technical, /secretos del servidor/);
     assert.doesNotMatch(off, /adm-badge (warn|bad)/, 'sin colores de error');
     // Claves de prueba en el sitio publicado.
     const test = card({ enabled: false, env: 'sandbox', webhook: true, missing: ['live'] });
@@ -184,7 +190,8 @@ test('ajustes: PayPal apagado se explica con calma y con los pasos que faltan', 
     const live = card({ enabled: true, env: 'live', webhook: true, missing: [] });
     assert.match(live, /Conectado · pagos reales/);
     assert.doesNotMatch(live, /<ol|a propósito/);
-    assert.match(card({ enabled: true, env: 'live', webhook: false, missing: ['webhook'] }), /Lo que falta/);
+    assert.match(card({ enabled: true, env: 'live', webhook: false, missing: ['webhook'] }), /Lo que falta[\s\S]*<li>Conectar el aviso automático de PayPal: pídeselo/);
+    assert.doesNotMatch(live, /soporte técnico/, 'sin nada pendiente no hay pasos');
     assert.match(warnings({ courses: {}, lessons: { total: 0, withVideo: 0 } }, { paypal: { enabled: false }, settings: { contactInfo: { email: 'a@b.c' } } })[0].text, /apagado hasta tener la cuenta oficial/);
 });
 
@@ -193,7 +200,8 @@ test('registro: el detalle se lee sin datos técnicos', async () => {
     assert.equal(auditDetail('{"price_cents":4900,"status":"published","early_price_cents":null}'), 'Precio: USD 49 · Estado: Publicado · Precio Early Bird: vacío');
     assert.equal(auditDetail('{"lesson":"1306d975","title":"Clima"}'), 'Nombre: Clima');
     assert.equal(auditDetail('{"guarantee":{"days":7},"raro":[1,2]}'), 'Garantía: (Días: 7) · raro: 1, 2');
-    assert.deepEqual([auditDetail(null), auditDetail('"a@b.c"'), auditDetail('{"cortado":')], ['', '"a@b.c"', '{"cortado":']);
+    assert.deepEqual([auditDetail(null), auditDetail('"a@b.c"'), auditDetail('{"cortado":')], ['', 'a@b.c', '{"cortado":']);
+    assert.equal(auditDetail('{"first_name":"Ana","last_name":"Mora"}'), 'Nombre: Ana · Apellidos: Mora');
 });
 
 test('«Buscar o ir a…»: los resultados se escapan y sin resultados lo dice', async () => {
@@ -217,15 +225,15 @@ test('correos: todo se escapa, avisa si no hay servicio y no promete un curso qu
 
 test('textos del sitio: uno repetido sale una vez con sus páginas, y todo se escapa', async () => {
     const { merge } = await import('../../site/admin/models/texts.js');
-    const { textsPage, textForm } = await import('../../site/admin/views/texts.js');
+    const { textsPage, textForm, ALL } = await import('../../site/admin/views/texts.js');
     const menu = { key: 'Blog', es: 'Blog', soon: false };
     const items = merge([{ page: 'index', texts: [menu, menu, { key: evil, es: evil, soon: true }] }, { page: 'blog', texts: [menu] }], { [evil]: { es: evil, en: evil }, constructor: { es: 'x', en: 'x' } });
     assert.deepEqual(items.map((item) => [item.pages.length, Boolean(item.change)]), [[2, false], [1, true]]);
-    const html = textsPage({ items, page: 'index' }) + textForm(items[1]);
+    const html = textsPage({ items, filters: { pagina: 'index' } }) + textForm(items[1]);
     assert.doesNotMatch(html, /<img src=x/);
     assert.match(html, /Volver al original/);
-    assert.equal(textsPage({ items, page: 'cambiados' }).match(/data-edit /g).length, 1);
-    assert.equal(textsPage({ items, page: 'blog' }).match(/data-edit /g).length, 1);
+    assert.equal(textsPage({ items, filters: { pagina: ALL, estado: 'cambiados' } }).match(/data-edit /g).length, 1);
+    assert.equal(textsPage({ items, filters: { pagina: 'blog' } }).match(/data-edit /g).length, 1);
 });
 
 test('buscador de listas: sin importar tildes, mayúsculas ni el orden de las palabras', async () => {
@@ -261,7 +269,7 @@ test('registro: cada acción que guarda el servidor tiene su texto, y se lee de 
     const dir = new URL('../../server/src/controllers/', import.meta.url);
     const files = readdirSync(dir, { recursive: true }).filter((name) => name.endsWith('.js'));
     const code = files.map((name) => readFileSync(new URL(name.replaceAll('\\', '/'), dir), 'utf8')).join('\n');
-    const actions = new Set([...code.matchAll(/'((?:agreement|certificate|coupon|course|credits|enrollment|feedback|lead|lesson|mail|media|order|path|post|school|settings|setup|user)\.[a-z_.]+)'/g)].map((found) => found[1]));
+    const actions = new Set([...code.matchAll(/'((?:agreement|certificate|chat|coupon|course|credits|enrollment|feedback|lead|lesson|mail|media|notification|order|path|post|school|settings|setup|template|user)\.[a-z_.]+)'/g)].map((found) => found[1]));
     assert.ok(actions.size > 40, 'se encontraron las acciones en el código');
     assert.deepEqual([...actions].filter((action) => !ACTIONS[action]), []);
     const entry = (extra) => auditPage({ data: { entries: [{ at: '2026-01-01', full_name: null, user_label: 'luis@ejemplo.test (cuenta borrada)', target: 'a1', detail: null, ...extra }], pageSize: 50 }, page: 1 });
@@ -382,4 +390,13 @@ test('ajustes: contacto del pie con Instagram y Facebook (vacíos no se muestran
     assert.match(html, /name="instagram"[^>]*value="https:\/\/www\.instagram\.com\/solara&quot;&gt;&lt;b&gt;"/);
     assert.match(html, /name="facebook"[^>]*value=""/);
     assert.match(html, /Vacío: el pie no muestra el ícono/);
+});
+
+test('formularios: el error va dentro de la barra de los botones, que siempre está a la vista', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs');
+    for (const folder of ['views', 'core']) for (const file of readdirSync(new URL(`../../site/admin/${folder}/`, import.meta.url))) {
+        const text = readFileSync(new URL(`../../site/admin/${folder}/${file}`, import.meta.url), 'utf8');
+        assert.doesNotMatch(text, /role="alert"><\/p>\s*<div class="adm-form-foot/, `${folder}/${file}: el error quedó fuera de la barra`);
+    }
+    assert.match(newCourseForm({ schools: [], images: [] }), /<div class="adm-form-foot"><p class="adm-error" role="alert"><\/p><button[^>]*data-close/);
 });

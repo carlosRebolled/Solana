@@ -38,14 +38,6 @@ faq.addEventListener('toggle', (event) => {
 const header = $('sales-header');
 addEventListener('scroll', () => { header.dataset.scrolled = String(scrollY > 8); }, { passive: true });
 
-// Texto alternativo en inglés (app.js traduce textos, etiquetas y marcadores de posición).
-function translateAlt() {
-    for (const image of document.querySelectorAll('[data-en-alt]')) {
-        image.dataset.esAlt ??= image.alt;
-        image.alt = tr(image.dataset.esAlt, image.dataset.enAlt);
-    }
-}
-
 // «Oportunidades y experiencias»: títulos con palabras resaltadas (<em>) en el idioma elegido.
 function renderExperiences() {
     $('experiences-motto').innerHTML = tr('Aprende.<br>Vive.<br>Crece.', 'Learn.<br>Experience.<br>Grow.');
@@ -78,7 +70,7 @@ let inView = false;
 function loadSlides() {
     const images = [...$('experiences-slides').querySelectorAll('img')];
     for (const image of calm() ? [images[slide]] : [images[slide], images[(slide + 1) % images.length]]) {
-        if (image && !image.getAttribute('src')) showPhoto(image, image.dataset.file.replace('.jpg', ''), '(max-width: 900px) 95vw, 712px');
+        if (image && !image.getAttribute('src')) showPhoto(image, image.dataset.file.replace('.jpg', ''), '(max-width: 640px) 640px, 940px');
     }
 }
 
@@ -193,8 +185,14 @@ function updateQuoteArrows() {
     const track = box?.querySelector('.home-quote-track');
     if (!track) return;
     const end = track.scrollWidth - track.clientWidth;
-    box.querySelector('.is-prev').hidden = track.scrollLeft <= 2;
-    box.querySelector('.is-next').hidden = track.scrollLeft >= end - 2;
+    const prev = box.querySelector('.is-prev');
+    const next = box.querySelector('.is-next');
+    const focused = document.activeElement;
+    prev.hidden = track.scrollLeft <= 2;
+    next.hidden = track.scrollLeft >= end - 2;
+    // Si se oculta la flecha que tenía el foco, pasa a la otra: quien usa teclado no pierde su lugar.
+    if (focused === next && next.hidden) prev.focus({ preventScroll: true });
+    if (focused === prev && prev.hidden) next.focus({ preventScroll: true });
 }
 addEventListener('resize', updateQuoteArrows);
 
@@ -214,6 +212,5 @@ onLanguage(() => {
     renderSlides();
     renderTestimonial();
     drawFeedback($('home-feedback'), feedbackForm('home'));
-    translateAlt();
 });
 durations.then((values) => { totalSeconds = seconds(values); renderFacts(); });

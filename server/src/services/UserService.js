@@ -1,6 +1,6 @@
 // Cuentas administradas desde el panel: alta, cambios de rol o estado, borrado, accesos a cursos y
 // enlaces para elegir contraseña. Siempre queda al menos un administrador activo.
-import { conflict, notFound } from '../lib/http.js';
+import { HttpError, conflict, notFound } from '../lib/http.js';
 import { newId, randomToken, sha256, hashPassword } from '../lib/crypto.js';
 import { User, hasPassword } from '../models/User.js';
 import { splitName } from '../requests/people.js';
@@ -13,6 +13,8 @@ import { Session } from '../models/Session.js';
 import { Feedback } from '../models/Feedback.js';
 import { SentMail } from '../models/SentMail.js';
 import { CourseLead } from '../models/CourseLead.js';
+import { notice, shownInCampus, withOpening } from './NotificationService.js';
+import * as say from '../views/notifications.js';
 
 export const RESET_LINK_HOURS = 72;
 
@@ -42,15 +44,17 @@ export async function createResetLink(env, origin, userId, createdBy, { hours = 
 }
 
 export async function createUser(env, origin, admin, data) {
-    if (await User.emailTaken(env.DB, data.email)) throw conflict('Ya existe una cuenta con ese correo.');
+    // Con el identificador de la cuenta que ya existe, el panel ofrece abrirla (solo llega aquí quien puede ver personas).
+    const taken = await User.findByEmail(env.DB, data.email);
+    if (taken) throw new HttpError(409, 'conflict', 'Ya existe una cuenta con ese correo.', { user: taken.id, role: taken.role });
     const id = newId();
     // Sin contraseña se guarda una imposible y se entrega un enlace para que la persona elija la suya.
     const passwordHash = data.password ? await hashPassword(data.password) : `disabled$${randomToken(16)}`;
-    await User.create(env.DB, {
+    await env.DB.batch([User.createStatement(env.DB, {
         // El correo lo puso administración: no hay que desconfiar de quién creó la cuenta.
         id, email: data.email, email_verified: true, password_hash: passwordHash, first_name: data.firstName, last_name: data.lastName, role: data.role, country: data.country,
         language: data.language, phone: data.phone, profession: data.profession, education_level: data.education_level
-    });
+    }), ...(data.role === 'student' ? notice(env, { key: `welcome:${id}`, user: id, ...say.welcome() }) : [])]);
     const resetLink = data.password ? null : await createResetLink(env, origin, id, admin.id);
     return { id, resetLink };
 }
@@ -71,7 +75,7 @@ export function needsResetLink(before, data) {
 // con Google, Microsoft o Apple (la del correo nuevo se une sola la primera vez que se usa).
 export async function updateUser(env, id, before, data) {
     if (before.role === 'admin' && (data.role !== 'admin' || data.status !== 'active')) await ensureAnotherAdmin(env, id);
-    if (data.email !== before.email && (await User.emailTaken(env.DB, data.email, { except: id }))) throw conflict('Otra cuenta ya usa ese correo.');
+    if (data.email !== before.email && (await User.emailTaken(env.DB, data.email, { except: id }))) throw conflict('Otra cuenta ya usa ese correo.', { field: 'email' });
     const newEmail = data.email !== before.email;
     const statements = [User.updateStatement(env.DB, id, data)];
     if (data.status !== before.status || data.role !== before.role || newEmail) statements.push(Session.deleteForUserStatement(env.DB, id));
@@ -94,14 +98,28 @@ export async function deleteUser(env, id) {
     return { user, remaining };
 }
 
-export async function grantEnrollment(env, admin, userId, { course, source }) {
-    if (!(await Course.exists(env.DB, course))) throw notFound('Curso no encontrado.');
+// Un curso en borrador todavía no aparece en el campus: se avisa cuando abra (announceOpenCourses).
+export async function grantEnrollment(env, admin, userId, { course: id, source }) {
+    const course = await Course.find(env.DB, id);
+    if (!course) throw notFound('Curso no encontrado.');
     if (!(await User.exists(env.DB, userId))) throw notFound('Persona no encontrada.');
-    if (!(await Enrollment.grant(env.DB, userId, course, source, admin.id))) throw conflict('Esta persona ya tiene acceso a ese curso.');
+    const at = new Date().toISOString();
+    const [granted] = await env.DB.batch([
+        Enrollment.grantStatement(env.DB, userId, id, source, admin.id, at),
+        ...(shownInCampus(course) ? notice(env, { key: `access:${userId}:${id}:${at}`, user: userId, course: id, at, ...say.access(withOpening(course)) }, ['granted', userId, id, at]) : [])
+    ]);
+    if (!granted.meta.changes) throw conflict('Esta persona ya tiene acceso a ese curso.');
 }
 
+// El aviso va antes de quitar el acceso: después ya no se sabría si lo tenía.
 export async function revokeEnrollment(env, userId, courseId) {
-    if (!(await Enrollment.revoke(env.DB, userId, courseId))) throw notFound('Esa persona no tenía acceso a ese curso.');
+    const course = await Course.find(env.DB, courseId);
+    const at = new Date().toISOString();
+    const results = await env.DB.batch([
+        ...(course && shownInCampus(course) ? notice(env, { key: `access_removed:${userId}:${courseId}:${at}`, user: userId, course: courseId, at, ...say.accessRemoved(course) }, ['enrolled', userId, courseId]) : []),
+        Enrollment.revokeStatement(env.DB, userId, courseId)
+    ]);
+    if (!results.at(-1).meta.changes) throw notFound('Esa persona no tenía acceso a ese curso.');
 }
 
 // Primera cuenta de administrador con el secreto SETUP_TOKEN. Deja de funcionar en cuanto existe un

@@ -1,0 +1,257 @@
+// Chat del panel en la demostración: las mismas rutas que el servidor (ChatController y ReplyTemplateController). Junta dos
+// clases de conversaciones: las de ejemplo, que se guardan con los demás datos del panel, y la de verdad que se escribe
+// desde el campus de demostración en este mismo navegador (js/demo-chat.js), que se ve en vivo entre las dos pestañas.
+import { load, save, newId } from './store.js';
+import { demoAccount } from '../../../js/data.js';
+import { readDemoChat, changeDemoChat, addDemoMessage } from '../../../js/demo-chat.js';
+
+const LIVE = 'demo-vivo';
+const [ONLINE_MS, TYPING_MS, HISTORY, MAX] = [75_000, 6_000, 30, 2000];
+const now = () => new Date().toISOString();
+const recent = (at, limit) => Boolean(at) && Date.now() - Date.parse(at) < limit;
+const ago = (days, minutes = 0) => new Date(Date.now() - days * 86_400_000 - minutes * 60_000).toISOString();
+
+// ---------- Ejemplos ----------
+
+function exampleChats(data) {
+    let id = 0;
+    const say = (fromTeam, author, body, at, context = null) => ({ id: (id += 1), fromTeam, author, body, context, at, clientId: `ejemplo-${id}` });
+    const chat = (chatId, userId, messages, extra = {}) => ({
+        id: chatId, userId, status: 'open', assignedTo: null, messages,
+        studentReadId: messages.filter((message) => message.fromTeam).at(-1)?.id ?? 0, teamReadId: messages.at(-1).id, studentSeenAt: null, studentTypingAt: null, teamTypingAt: null, ...extra
+    });
+    const owned = (userId) => data.courses.find((course) => data.enrollments.some((row) => row.user_id === userId && row.course_id === course.id));
+    const lesson = (userId) => { const course = owned(userId); return course ? { type: 'lesson', id: course.id, title: course.title_es, lesson: 1, lessonTitle: data.lessons.find((item) => item.course_id === course.id && item.position === 1)?.title_es ?? null } : null; };
+    const course = (userId) => { const found = owned(userId); return found ? { type: 'course', id: found.id, title: found.title_es, lesson: null } : null; };
+    const team = 'Colaborador de demostración';
+    const [luis, ana, sofia] = [
+        [say(false, 'Luis Vargas', '¿Tengo que ver las clases en orden?', ago(2, 40), course('demo-u2')), say(true, team, 'Hola, Luis. No hace falta: puedes abrir la que quieras. Te recomendamos empezar por la primera.', ago(2, 25)), say(false, 'Luis Vargas', 'Perfecto, muchas gracias.', ago(2, 20)), say(true, team, 'Con gusto. Si te surge otra duda, escribe por aquí.', ago(2, 18))],
+        [say(false, 'Ana Mora Jiménez', 'Hola, tengo una duda con la primera clase.', ago(0, 26), lesson('demo-u1')), say(false, 'Ana Mora Jiménez', '¿Puedo hacer la práctica en el patio de mi casa o tiene que ser en un parque?', ago(0, 25), lesson('demo-u1'))],
+        [say(false, 'Sofía Rojas', 'Hola, ¿dónde cambio la foto de mi perfil?', ago(5, 90)), say(true, team, 'Hola, Sofía. En tu campus, en la sección de tu cuenta, está el botón para cambiarla.', ago(5, 60)), say(false, 'Sofía Rojas', 'Listo, ya la cambié. ¡Gracias!', ago(5, 50))]
+    ];
+    return [
+        chat('demo-ch1', 'demo-u1', ana, { teamReadId: 0 }),
+        chat('demo-ch2', 'demo-u2', luis),
+        chat('demo-ch3', 'demo-u3', sofia, { status: 'closed' })
+    ].filter((item) => data.users.some((user) => user.id === item.userId));
+}
+
+const exampleTemplates = () => [
+    { id: 'demo-t1', title: 'Saludo', language: 'es', body: 'Hola, {nombre}. Gracias por escribirnos. Lo revisamos y te respondemos por aquí.' },
+    { id: 'demo-t2', title: 'Greeting', language: 'en', body: 'Hi, {nombre}. Thank you for writing to us. We will look into it and reply here.' }
+];
+
+// ---------- Rutas ----------
+
+// `tools`: las utilidades de server.js (permisos, validación, registro), para no repetirlas aquí.
+export function chatRoutes({ route, authorize, fail, notFound, conflict, checkUnchanged, commit, text, oneOf, paginate, page, matches, userName, feedbackPerson, lessonsOf, doneBy, ABILITIES }) {
+    const store = () => {
+        const data = load();
+        data.chats ??= exampleChats(data);
+        data.templates ??= exampleTemplates();
+        return data;
+    };
+    // La conversación del campus de demostración, con la misma forma que las de ejemplo. Solo cuando tiene mensajes.
+    const live = () => { const chat = readDemoChat(); return chat.messages.length ? { ...chat, id: LIVE, userId: null } : null; };
+    const chats = (data) => [live(), ...data.chats.filter((chat) => userName(data, chat.userId))].filter(Boolean);
+    const find = (data, id) => chats(data).find((chat) => chat.id === id) ?? notFound('Conversación no encontrada.');
+    // Cambia una conversación donde esté guardada.
+    const change = (id, edit) => {
+        if (id === LIVE) { changeDemoChat(edit); return; }
+        edit(load().chats.find((chat) => chat.id === id));
+        save();
+    };
+
+    const last = (chat) => chat.messages.at(-1);
+    const unread = (chat) => chat.messages.filter((message) => !message.fromTeam && message.id > chat.teamReadId).length;
+    const person = (data, chat) => (chat.userId ? userName(data, chat.userId) : { full_name: 'Estudiante de demostración', status: 'active', created_at: `${demoAccount.memberSince}T12:00:00.000Z` });
+    // Una cuenta desactivada o que pasó al equipo no vería la respuesta: su conversación no espera nada.
+    const reachable = (chat) => { const who = person(load(), chat); return who.status === 'active' && (!chat.userId || who.role === 'student'); };
+    const isWaiting = (chat) => chat.status === 'open' && Boolean(last(chat)) && !last(chat).fromTeam && reachable(chat);
+    const row = (data, user, chat) => {
+        const who = person(data, chat);
+        return {
+            id: chat.id, name: who.full_name, status: chat.status, assignedTo: chat.assignedTo, lastBody: last(chat)?.body.slice(0, 140) ?? '', lastFromTeam: Boolean(last(chat)?.fromTeam), lastAt: last(chat)?.at ?? null,
+            unread: unread(chat), waiting: isWaiting(chat), online: recent(chat.studentSeenAt, ONLINE_MS), active: who.status === 'active',
+            // La del campus de demostración no tiene ficha entre las personas de ejemplo.
+            ...(ABILITIES.users(user) && chat.userId ? { userId: chat.userId, email: who.email } : {})
+        };
+    };
+    // El tema se guarda ya resuelto. Los mensajes del equipo llevan su `clientId`, como en el servidor.
+    const shown = ({ clientId, ...message }) => ({ ...message, context: message.context ?? null, ...(message.fromTeam ? { clientId } : {}) });
+    const body = (value) => {
+        const result = text(String(value ?? '').replace(/\r\n?/g, '\n'), 'body', { max: MAX });
+        return result || fail(400, 'Escribe tu mensaje.', 'body');
+    };
+    const clientKey = (value) => (/^[\w-]{8,64}$/.test(value ?? '') ? value : fail(400, 'Vuelve a cargar la página e inténtalo de nuevo.', 'clientId'));
+    const studentOf = (data, id) => {
+        const who = data.users.find((user) => user.id === id) ?? notFound('Persona no encontrada.');
+        if (who.role !== 'student') conflict('Esta persona es del equipo: no tiene chat en el campus.');
+        if (who.status !== 'active') conflict('Esta cuenta está desactivada: la persona no vería tu mensaje.');
+        return who;
+    };
+    const openWith = (data, userId) => {
+        const found = data.chats.find((chat) => chat.userId === userId);
+        if (found) return found;
+        const chat = { id: newId('ch'), userId, status: 'open', assignedTo: null, messages: [], studentReadId: 0, teamReadId: 0, studentSeenAt: null, studentTypingAt: null, teamTypingAt: null };
+        data.chats.push(chat);
+        return chat;
+    };
+    function reply(data, id, user, message) {
+        if (id === LIVE) {
+            const saved = addDemoMessage({ fromTeam: true, author: user.full_name, ...message });
+            changeDemoChat((chat) => { chat.teamTypingAt = null; });
+            return shown(saved);
+        }
+        const chat = data.chats.find((entry) => entry.id === id);
+        const repeated = chat.messages.find((entry) => entry.fromTeam && entry.clientId === message.clientId);
+        if (repeated) return shown(repeated);
+        const saved = { id: Math.max(0, ...data.chats.flatMap((entry) => entry.messages.map((item) => item.id))) + 1, fromTeam: true, author: user.full_name, context: null, ...message, at: now() };
+        chat.messages.push(saved);
+        chat.teamTypingAt = null;
+        save();
+        return shown(saved);
+    }
+
+    // Cursos de la persona. De la cuenta del campus de demostración no se sabe aquí cuántas clases terminó.
+    function coursesOf(data, chat) {
+        if (chat.userId) return data.enrollments.filter((entry) => entry.user_id === chat.userId).map(({ course_id: id }) => ({ id, title: data.courses.find((course) => course.id === id)?.title_es ?? id, completed: doneBy(data, chat.userId, id), total: lessonsOf(data, id).length }));
+        let bought = [];
+        try { bought = JSON.parse(localStorage.getItem('solara-demo-orders')) ?? []; } catch { /* sin compras guardadas */ }
+        const ids = [...new Set([...demoAccount.purchases, ...bought].filter((order) => order.status === 'paid').map((order) => order.course))];
+        return ids.map((id) => data.courses.find((course) => course.id === id)).filter(Boolean).map((course) => ({ id: course.id, title: course.title_es, completed: null, total: lessonsOf(data, course.id).length }));
+    }
+
+    const STATES = { waiting: isWaiting, open: (chat) => chat.status === 'open', closed: (chat) => chat.status === 'closed', all: () => true };
+
+    route('GET', '/api/admin/chats', (params, sent, query) => {
+        const user = authorize('chat');
+        const data = store();
+        const all = chats(data).filter((chat) => chat.messages.length);
+        const counts = Object.fromEntries(Object.entries(STATES).map(([state, belongs]) => [state, all.filter(belongs).length]));
+        const q = (query.get('q') ?? '').trim();
+        const rows = all.filter(STATES[query.get('state')] ?? STATES.waiting).map((chat) => row(data, user, chat)).filter((item) => matches(q, item.name, item.email)).sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+        const result = paginate(rows, page(query));
+        return { chats: result.rows, total: result.total, page: result.page, pageSize: result.pageSize, waiting: counts.waiting, counts };
+    });
+    route('POST', '/api/admin/chats', (params, sent) => {
+        authorize('chat');
+        authorize('users');
+        const data = store();
+        const chat = openWith(data, studentOf(data, sent.user).id);
+        save();
+        return { id: chat.id };
+    });
+    // Va antes que las rutas con :id, que también coincidirían.
+    route('POST', '/api/admin/chats/presence', (params, sent) => {
+        authorize('chat');
+        // Cada cambio le avisa a la otra pestaña: si ya estaba así, no se vuelve a escribir.
+        const seen = readDemoChat().teamSeenAt;
+        if (sent.available ? !recent(seen, 20_000) : seen) changeDemoChat((chat) => { chat.teamSeenAt = sent.available ? now() : null; });
+        const data = store();
+        const open = chats(data).filter((chat) => chat.status === 'open' && reachable(chat));
+        const latest = open.filter((chat) => isWaiting(chat) && unread(chat)).sort((a, b) => last(b).at.localeCompare(last(a).at))[0];
+        // `message` solo sirve para saber si hay algo más nuevo: aquí es la hora, porque cada clase de conversación numera aparte.
+        return { waiting: open.filter(isWaiting).length, unread: open.reduce((sum, chat) => sum + unread(chat), 0), latest: latest ? { id: latest.id, message: Date.parse(last(latest).at), name: person(data, latest).full_name } : null };
+    });
+    route('GET', '/api/admin/chats/:id', ({ id }, sent, query) => {
+        const user = authorize('chat');
+        const data = store();
+        const chat = find(data, id);
+        const before = Number(query.get('before')) || Infinity;
+        const older = chat.messages.filter((message) => message.id < before);
+        const who = person(data, chat);
+        return {
+            chat: row(data, user, chat), messages: older.slice(-HISTORY).map(shown), more: older.length > HISTORY, studentReadId: chat.studentReadId,
+            student: { name: who.full_name, since: who.created_at, active: who.status === 'active', courses: coursesOf(data, chat), ...(ABILITIES.users(user) && chat.userId ? { id: chat.userId, email: who.email } : {}) }
+        };
+    });
+    route('PUT', '/api/admin/chats/:id', ({ id }, sent) => {
+        const user = authorize('chat');
+        const data = store();
+        const chat = find(data, id);
+        const { name } = row(data, user, chat);
+        const status = sent.status === undefined ? undefined : oneOf(sent.status, ['open', 'closed'], 'status');
+        if (![undefined, null, 'me'].includes(sent.assigned)) fail(400, 'Solo puedes atender tú la conversación o soltarla.', 'assigned');
+        if (status === undefined && sent.assigned === undefined) fail(400, 'Indica qué cambiar en la conversación.');
+        if (status !== undefined && status !== chat.status) {
+            change(id, (saved) => { saved.status = status; });
+            commit(user, status === 'closed' ? 'chat.close' : 'chat.reopen', id, { name });
+        }
+        const mine = sent.assigned === 'me' ? { id: user.id, name: user.full_name } : null;
+        if (sent.assigned !== undefined && (chat.assignedTo?.id ?? null) !== (mine?.id ?? null)) {
+            change(id, (saved) => { saved.assignedTo = mine; });
+            commit(user, mine ? 'chat.assign' : 'chat.release', id, { name });
+        }
+        return { ok: true, chat: row(data, user, find(data, id)) };
+    });
+    route('POST', '/api/admin/chats/:id/messages', ({ id }, sent) => {
+        const user = authorize('chat');
+        const data = store();
+        const message = { body: body(sent.body), clientId: clientKey(sent.clientId) };
+        const chat = find(data, id);
+        if (person(data, chat).status !== 'active') conflict('Esta cuenta está desactivada: la persona no vería tu respuesta.');
+        if (!reachable(chat)) conflict('Esta persona es del equipo: no tiene chat en el campus.');
+        return { message: reply(data, id, user, message) };
+    });
+    route('POST', '/api/admin/chats/:id/sync', ({ id }, sent) => {
+        const user = authorize('chat');
+        const data = store();
+        const before = find(data, id);
+        const upTo = last(before)?.id ?? 0;
+        if (sent.typing || (sent.read && upTo > before.teamReadId)) change(id, (chat) => {
+            if (sent.typing) chat.teamTypingAt = now();
+            if (sent.read) chat.teamReadId = Math.max(chat.teamReadId, upTo);
+        });
+        const chat = find(data, id);
+        return {
+            messages: chat.messages.filter((message) => message.id > (Number(sent.after) || 0)).slice(0, 100).map(shown), studentReadId: chat.studentReadId,
+            studentTyping: recent(chat.studentTypingAt, TYPING_MS), studentOnline: recent(chat.studentSeenAt, ONLINE_MS), chat: row(data, user, chat)
+        };
+    });
+    route('POST', '/api/admin/feedback/:id/replies', ({ id }, sent) => {
+        const user = authorize('feedback');
+        const data = store();
+        const item = data.feedback.find((entry) => entry.id === id) ?? notFound('Mensaje no encontrado.');
+        const who = feedbackPerson(data, item);
+        if (who.role !== 'student') conflict('Quien escribió es del equipo: no tiene chat en el campus.');
+        const message = { body: body(sent.body), clientId: clientKey(sent.clientId ?? crypto.randomUUID()) };
+        const chat = openWith(data, who.id);
+        const saved = reply(data, chat.id, user, { ...message, context: { type: 'feedback', id, title: item.message.slice(0, 140), lesson: null } });
+        if (sent.done) item.status = 'resolved';
+        save();
+        return { chat: chat.id, message: saved };
+    });
+
+    route('GET', '/api/admin/reply-templates', () => {
+        authorize('chat');
+        return { templates: [...store().templates].sort((a, b) => a.title.localeCompare(b.title)) };
+    });
+    const template = (sent) => ({
+        title: text(sent.title, 'title', { required: true, min: 2, max: 80 }), language: oneOf(sent.language, ['es', 'en'], 'language', 'es'), body: text(sent.body, 'body', { required: true, min: 2, max: MAX })
+    });
+    route('POST', '/api/admin/reply-templates', (params, sent) => {
+        authorize('chat');
+        const row = { id: newId('t'), ...template(sent) };
+        store().templates.push(row);
+        save();
+        return { ok: true, id: row.id };
+    });
+    route('PUT', '/api/admin/reply-templates/:id', ({ id }, sent) => {
+        const user = authorize('chat');
+        const row = store().templates.find((entry) => entry.id === id) ?? notFound('Esa respuesta guardada ya no existe.');
+        const data = template(sent);
+        checkUnchanged(sent.before, row, data);
+        Object.assign(row, data);
+        commit(user, 'template.update', id, { title: row.title });
+        return { ok: true };
+    });
+    route('DELETE', '/api/admin/reply-templates/:id', ({ id }) => {
+        const user = authorize('chat');
+        const data = store();
+        const row = data.templates.find((entry) => entry.id === id) ?? notFound('Esa respuesta guardada ya no existe.');
+        data.templates = data.templates.filter((entry) => entry !== row);
+        commit(user, 'template.delete', id, { title: row.title });
+        return { ok: true };
+    });
+}

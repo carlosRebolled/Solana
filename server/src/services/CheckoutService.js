@@ -1,6 +1,8 @@
 // Pago de cursos. El servidor calcula el total, crea la orden en PayPal y solo da acceso cuando
 // PayPal confirma el cobro exacto. El pago de demostración existe solo en desarrollo y con
 // DEMO_PAYMENTS = "true" (ver config/environment.js).
+import { notice } from './NotificationService.js';
+import * as say from '../views/notifications.js';
 import { badRequest, conflict, forbidden, HttpError } from '../lib/http.js';
 import { orderId as newOrderId } from '../lib/crypto.js';
 import { paypalEnabled, createPaypalOrder, capturePaypalOrder, findPaypalOrder } from '../lib/paypal.js';
@@ -153,6 +155,22 @@ export async function captureCheckout(env, order) {
     return { order: order.id, status: 'paid' };
 }
 
+// PayPal rechazó el cobro después, cuando la persona ya no está en la página de pago: se le avisa en su campus. (Si lo
+// rechaza en el momento, la página ya se lo dice.)
+async function paymentRejected(env, order, note) {
+    if (order.status !== 'pending') return;
+    await env.DB.batch([
+        Order.markFailedStatement(env.DB, order.id, note),
+        ...notice(env, { key: `payment_failed:${order.id}`, user: order.user_id, ...say.paymentFailed() }, ['order', order.id, 'failed'])
+    ]);
+}
+
+// PayPal devolvió el dinero antes de entregar los cursos: el pedido se cierra y la persona se entera.
+const paymentReturned = (env, order, captureId) => env.DB.batch([
+    Order.markReturnedStatement(env.DB, order.id, captureId, RETURNED),
+    ...notice(env, { key: `refund:${order.id}`, user: order.user_id, ...say.paymentReturned() }, ['order', order.id, 'refunded'])
+]);
+
 // Le pregunta a PayPal cómo quedó un cobro del que nunca llegó la respuesta final y deja el pedido como corresponde.
 export async function settleCharge(env, order) {
     const result = await findPaypalOrder(env, order.provider_order_id);
@@ -161,9 +179,9 @@ export async function settleCharge(env, order) {
         await Order.releaseCapture(env.DB, order.id);
         await Order.addNote(env.DB, order.id, 'PayPal confirmó que este cobro no se hizo.');
     } else if (capture.status === 'REFUNDED') {
-        await Order.markReturned(env.DB, order.id, capture.id, RETURNED);
+        await paymentReturned(env, order, capture.id);
     } else if (!chargedExactly(capture, order) || ['DECLINED', 'FAILED'].includes(capture.status)) {
-        await Order.markFailed(env.DB, order.id, `PayPal: ${capture.status} ${capture.amount?.value ?? ''}`.trim());
+        await paymentRejected(env, order, `PayPal: ${capture.status} ${capture.amount?.value ?? ''}`.trim());
     } else if (['COMPLETED', 'PARTIALLY_REFUNDED'].includes(capture.status)) {
         await fulfillOrder(env, order.id, { captureId: capture.id, confirmedPayment: true });
         if (capture.status === 'PARTIALLY_REFUNDED') {
@@ -200,7 +218,7 @@ export async function handlePaypalEvent(env, event) {
     }
     if (type === 'PAYMENT.CAPTURE.PENDING' && chargedExactly(resource, order)) await Order.markInReview(env.DB, order.id, resource.id, IN_REVIEW);
     // El cobro que estaba en revisión no pasó: el pedido se cierra y la persona puede volver a pagar.
-    if (type === 'PAYMENT.CAPTURE.DENIED' || type === 'PAYMENT.CAPTURE.DECLINED') await Order.markFailed(env.DB, order.id, 'PayPal rechazó el cobro.');
+    if (type === 'PAYMENT.CAPTURE.DENIED' || type === 'PAYMENT.CAPTURE.DECLINED') await paymentRejected(env, order, 'PayPal rechazó el cobro.');
     return undefined;
 }
 
@@ -232,7 +250,7 @@ async function moneyReturned(env, type, resource) {
     const returned = resource.seller_payable_breakdown?.total_refunded_amount ?? resource.amount;
     const partial = !reversed && amountCents(returned) < order.total_cents;
     if (order.status !== 'paid' && !partial) {
-        await Order.markReturned(env.DB, order.id, captureId, RETURNED);
+        await paymentReturned(env, order, captureId);
     } else if (reversed) {
         await Order.addNote(env.DB, order.id, 'PayPal revirtió este cobro (disputa o contracargo). Revisa el caso en PayPal y decide si corresponde quitar el acceso.');
     } else if (partial) {

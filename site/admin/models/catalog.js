@@ -1,5 +1,9 @@
 // Modelo del catálogo: cursos, clases, escuelas, rutas, archivos y subida de videos.
 import { request, id, query } from './api.js';
+import { SITE_COVERS, mediaThumb, siteTitle } from '../core/site-media.js';
+import { preparePhoto } from '../core/photo-file.js';
+import { thumbUrl } from '../../js/photos.js';
+import { looksLikeMp4 } from '../../js/mp4.js';
 
 export const Courses = {
     all: async () => (await request('GET', '/api/admin/courses')).courses,
@@ -27,17 +31,15 @@ export const Schools = {
         if (!schoolsCache || refresh) schoolsCache = await request('GET', '/api/admin/schools');
         return schoolsCache;
     },
-    save: (school, data) => request(school ? 'PUT' : 'POST', school ? `/api/admin/schools/${id(school.id)}` : '/api/admin/schools', data),
+    // `before`: lo que mostraba el formulario. Si otra persona lo cambió mientras tanto, el servidor avisa y no guarda encima.
+    save: (school, data) => (school ? request('PUT', `/api/admin/schools/${id(school.id)}`, { ...data, before: school }) : request('POST', '/api/admin/schools', data)),
     remove: (schoolId) => request('DELETE', `/api/admin/schools/${id(schoolId)}`)
 };
 
 export const Paths = {
-    save: (path, data) => request(path ? 'PUT' : 'POST', path ? `/api/admin/paths/${id(path.id)}` : '/api/admin/paths', data),
+    save: (path, data) => (path ? request('PUT', `/api/admin/paths/${id(path.id)}`, { ...data, before: path }) : request('POST', '/api/admin/paths', data)),
     remove: (pathId) => request('DELETE', `/api/admin/paths/${id(pathId)}`)
 };
-
-// Imágenes que vienen con el sitio (no están en la lista de archivos subidos).
-const STATIC_IMAGES = ['biodiversity', 'field', 'forest', 'trail'];
 
 export const Media = {
     // { media, folders }: los archivos y las carpetas de Imágenes y Logos (también las vacías).
@@ -52,16 +54,21 @@ export const Media = {
     // Carpetas de una sección (image o logo): crear una vacía o borrarla (sus archivos quedan sin carpeta).
     createFolder: (section, name) => request('POST', '/api/admin/media/folders', { section, name }),
     deleteFolder: (section, name) => request('DELETE', `/api/admin/media/folders${query({ section, name })}`),
-    uploadImage: (name, file, folder = '') => request('POST', `/api/admin/uploads/image${query({ name, folder, filename: file.name.slice(0, 200) })}`, undefined, { raw: file, headers: { 'Content-Type': file.type } }),
+    // Una foto muy grande se reduce antes de enviarla (core/photo-file.js); su nombre original se conserva.
+    async uploadImage(name, file, folder = '') {
+        const photo = await preparePhoto(file);
+        return request('POST', `/api/admin/uploads/image${query({ name, folder, filename: file.name.slice(0, 200) })}`, undefined, { raw: photo, headers: { 'Content-Type': photo.type } });
+    },
     uploadLogo: (name, file, folder = '') => request('POST', `/api/admin/uploads/logo${query({ name, folder, filename: file.name.slice(0, 200) })}`, undefined, { raw: file, headers: { 'Content-Type': file.type } }),
 
-    // Nombres de las portadas disponibles: las del sitio más las subidas.
-    async imageNames() {
+    // Portadas disponibles, las del sitio más las subidas: [{ name, src, label }].
+    async images() {
+        const own = SITE_COVERS.map((name) => ({ name, src: thumbUrl(name) }));
         try {
-            const media = await Media.all();
-            return [...new Set([...STATIC_IMAGES, ...media.filter((item) => item.key.startsWith('images/')).map((item) => item.key.slice(7, -4))])].sort();
+            const found = (await Media.all()).filter((item) => item.section === 'image').map((item) => ({ name: item.key.slice(7, -4), src: mediaThumb(item), label: siteTitle(item.key, item.replaced) || item.key.slice(7, -4) }));
+            return [...new Map([...own, ...found].map((image) => [image.name, image])).values()].sort((a, b) => a.name.localeCompare(b.name));
         } catch {
-            return STATIC_IMAGES;
+            return own;
         }
     },
 
@@ -70,7 +77,7 @@ export const Media = {
         try {
             return (await Media.all()).filter((item) => item.section === 'logo').map((item) => {
                 const file = item.key.slice(6);
-                return { value: `logo:${file}`, label: file, src: `.${item.url}`, name: file.replace(/\.[^.]+$/, '') };
+                return { value: `logo:${file}`, label: siteTitle(item.key) || file, src: mediaThumb(item), name: file.replace(/\.[^.]+$/, '') };
             }).sort((a, b) => a.label.localeCompare(b.label));
         } catch {
             return [];
@@ -81,6 +88,8 @@ export const Media = {
     async uploadVideo(lessonId, file, onProgress) {
         if (file.type && file.type !== 'video/mp4') throw new Error('El video debe estar en formato MP4.');
         if (file.size > 5 * 1024 ** 3) throw new Error('El video debe pesar menos de 5 GB.');
+        // El servidor lo revisa otra vez al terminar; aquí se evita subir algo pesado que no va a servir.
+        if (!looksLikeMp4(new Uint8Array(await file.slice(0, 12).arrayBuffer()))) throw new Error('Este archivo no es un video MP4, aunque su nombre lo diga. La clase sigue como estaba.');
         const seconds = await videoDuration(file);
         const start = await request('POST', '/api/admin/uploads/video', { lessonId, contentType: 'video/mp4', size: file.size });
         const parts = [];

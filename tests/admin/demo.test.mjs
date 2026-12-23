@@ -13,6 +13,7 @@ globalThis.location = { origin: 'https://demo.test', pathname: '/Solana/admin.ht
 
 const { demoRequest, demoCsv, startSession } = await import('../../site/admin/models/demo/server.js');
 const store = await import('../../site/admin/models/demo/store.js');
+const { demoAccount } = await import('../../site/js/data.js');
 
 const call = (method, path, body, options) => demoRequest(method, path, body, options);
 // La misma llamada después de aceptar lo que se pide confirmar.
@@ -115,7 +116,7 @@ test('archivos: en la demostración las carpetas se crean vacías, se llenan de 
 test('blog: el colaborador escribe y publica, pero solo borra sus artículos', async () => {
     startSession('editor');
     const before = (await call('GET', '/api/admin/posts')).posts;
-    assert.equal(before.length, 6, 'artículos de ejemplo');
+    assert.equal(before.length, 7, 'artículos de ejemplo: seis publicados y un borrador');
     await rejects(call('POST', '/api/admin/posts', { id: 'nota', title_es: 'Nota nueva', status: 'published', body_es: 'corto' }), 400, /al menos 20/);
     await call('POST', '/api/admin/posts', { id: 'nota', title_es: 'Nota nueva', status: 'published', topic: 'campo', body_es: 'Un párrafo con suficiente texto.\n\n## Subtítulo\n\nOtro párrafo.' });
     const created = await call('GET', '/api/admin/posts/nota');
@@ -278,11 +279,66 @@ test('datos guardados con la versión anterior: se conserva lo que la persona ca
     const fresh = await import('../../site/admin/models/demo/store.js?version-anterior');
     const data = fresh.load();
     assert.equal(data.courses[0].title_es, 'Título cambiado por mí');
-    assert.deepEqual([data.version, Array.isArray(data.progress)], [13, true]);
+    assert.deepEqual([data.version, Array.isArray(data.progress)], [15, true]);
     // Datos de una versión más vieja: vuelven los de ejemplo.
     localStorage.setItem('solara-demo-admin-data', JSON.stringify({ ...old, version: 10 }));
     const older = await import('../../site/admin/models/demo/store.js?version-mas-vieja');
     assert.notEqual(older.load().courses[0].title_es, 'Título cambiado por mí');
+    store.reset();
+});
+
+test('notificaciones: administración y colaboradores envían; el colaborador no ve nombres ni retira lo ajeno; un doble clic no repite', async () => {
+    startSession('admin');
+    const [course] = (await call('GET', '/api/admin/notifications')).notifications.map((row) => row.course_id);
+    const notice = (extra) => ({ key: 'k1', audience: 'course', course, title_es: 'Aviso', body_es: 'Texto <img src=x>', link: 'course', ...extra });
+    startSession('editor');
+    await rejects(call('POST', '/api/admin/notifications', notice()), 409, /La van a recibir \d+ personas?\. ¿Enviarla\?/);
+    const sent = await confirmed('POST', '/api/admin/notifications', notice());
+    assert.equal((await confirmed('POST', '/api/admin/notifications', notice())).id, sent.id);
+    assert.equal((await call('GET', `/api/admin/notifications/${sent.id}`)).recipients, undefined);
+    await rejects(call('POST', '/api/admin/notifications', notice({ key: 'k2', link: 'https://malo.test' })), 400);
+    await rejects(call('POST', '/api/admin/notifications', notice({ key: 'k3', audience: 'user', email: 'luis.vargas@ejemplo.test', kind: 'news' })), 400, /no aceptó recibir novedades/);
+    startSession('admin');
+    const own = await call('POST', '/api/admin/notifications', notice({ key: 'k4', audience: 'user', email: 'ana.mora@ejemplo.test', link: 'none' }));
+    assert.equal((await call('GET', `/api/admin/notifications/${own.id}`)).recipients[0].name, 'Ana Mora Jiménez');
+    startSession('editor');
+    await rejects(call('GET', `/api/admin/notifications/${own.id}`), 404);
+    await rejects(call('DELETE', `/api/admin/notifications/${own.id}`), 404);
+    await call('DELETE', `/api/admin/notifications/${sent.id}`);
+    assert.equal((await call('GET', '/api/admin/notifications?status=withdrawn')).total, 1);
+    store.reset();
+});
+
+test('notificación para la cuenta del campus de demostración: se envía aunque no esté entre las personas de ejemplo', async () => {
+    startSession('editor');
+    const people = store.load().users.length;
+    const { id } = await call('POST', '/api/admin/notifications', { key: 'c1', audience: 'user', email: demoAccount.email.toUpperCase(), kind: 'news', title_es: 'Hola', body_es: 'Ya está tu material.', link: 'none' });
+    const { notification } = await call('GET', `/api/admin/notifications/${id}`);
+    assert.deepEqual([notification.person_email, notification.people, notification.user_id], [demoAccount.email, 1, null]);
+    // A quien administra tampoco se le ofrece una ficha que no existe.
+    startSession('admin');
+    const seen = await call('GET', `/api/admin/notifications/${id}`);
+    assert.deepEqual([seen.notification.person, seen.notification.user_id, seen.recipients[0].name], ['Estudiante de demostración', null, 'Estudiante de demostración']);
+    assert.equal(store.load().users.length, people);
+    store.reset();
+});
+
+test('responder un mensaje con una notificación: no va a otra persona ni a una cuenta desactivada; si se retira, vuelve a «sin responder»', async () => {
+    startSession('editor');
+    const item = store.load().feedback.find((entry) => entry.id === 'demo-f2');
+    const ana = store.load().users.find((user) => user.id === 'demo-u1');
+    const answer = (key) => call('POST', '/api/admin/notifications', { key, feedback: 'demo-f2', title_es: 'Sobre tu mensaje', body_es: 'Pronto te contamos.', link: 'none' });
+    const unanswered = async () => (await call('GET', '/api/admin/feedback?answered=no')).feedback.some((row) => row.id === 'demo-f2');
+    item.email = 'prima@ejemplo.test';
+    await rejects(answer('r1'), 409, /otro correo/);
+    Object.assign(item, { email: 'Ana.Mora@ejemplo.test' });
+    ana.status = 'disabled';
+    await rejects(answer('r2'), 409, /desactivada/);
+    ana.status = 'active';
+    const { id } = await answer('r3');
+    assert.equal(await unanswered(), false);
+    await call('DELETE', `/api/admin/notifications/${id}`);
+    assert.equal(await unanswered(), true);
     store.reset();
 });
 
@@ -304,6 +360,18 @@ test('las respuestas son copias: cambiar lo que devuelve no modifica los datos g
     const { courses } = await call('GET', '/api/admin/courses');
     courses[0].title_es = 'cambiado a mano';
     assert.notEqual((await call('GET', '/api/admin/courses')).courses[0].title_es, 'cambiado a mano');
+});
+
+test('con los datos del sitio bloqueados se entra igual, hasta recargar', async () => {
+    const real = globalThis.localStorage;
+    const blocked = () => { throw new Error('bloqueado'); };
+    globalThis.localStorage = { getItem: blocked, setItem: blocked, removeItem: blocked };
+    try {
+        startSession('editor');
+        assert.equal((await call('GET', '/api/admin/me')).user.role, 'editor');
+        store.endSession();
+        await rejects(call('GET', '/api/admin/me'), 401);
+    } finally { globalThis.localStorage = real; }
 });
 
 test('archivos: en la demostración no se suben y lo explica', async () => {

@@ -1,8 +1,9 @@
 // Campus (todo menos el aula): cuenta, cursos, certificados, pagos, perfil, avisos y presentación. Casi todo usa el
 // servidor simulado de micampus-server.mjs con el backend.js real; lo que dice «demostración» corre sin servidor.
 import { test, expect } from '@playwright/test';
-import { mockServer, student, owned, paid, certificate, progress } from './micampus-server.mjs';
+import { mockServer, student, owned, paid, certificate, progress, notice } from './micampus-server.mjs';
 import * as site from '../../site/js/data.js';
+import { answerAsk } from './ask.mjs';
 
 const NOTES = 'solara-demo-notes';
 const finished = progress('campo:0', 'campo:1');
@@ -174,6 +175,23 @@ test('catálogo: «Avanzado» filtra y Enter en el buscador no recarga ni borra 
     expect(names).not.toContain(null);
 });
 
+test('catálogo en celular: la foto llena su caja y la etiqueta queda en su esquina; en «Mis cursos» sigue pequeña', async ({ page }) => {
+    await openCampus(page, '#catalogo');
+    for (const width of [360, 390, 640]) {
+        await page.setViewportSize({ width, height: 800 });
+        const cards = await page.locator('#cat-grid .campus-card-media').evaluateAll((nodes) => nodes.map((node) => {
+            const [box, photo, tag] = [node, node.querySelector('img'), node.querySelector('.campus-tag')].map((part) => part.getBoundingClientRect());
+            return { photo: [box.width - photo.width, box.height - photo.height].map(Math.round), tag: [tag.left - box.left, tag.top - box.top].map(Math.round), inside: tag.right <= box.right };
+        }));
+        expect(cards.length).toBeGreaterThan(1);
+        for (const card of cards) expect(card, `${width} px`).toEqual({ photo: [0, 0], tag: [12, 12], inside: true });
+    }
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/campus.html#cursos');
+    const photo = await page.locator('.campus-card .campus-card-media img').first().boundingBox();
+    expect([photo.width, photo.height]).toEqual([88, 88]);
+});
+
 test('los textos con una sola clase van en singular', async ({ page }) => {
     const [first] = site.courses.find((entry) => entry.id === 'campo').lessons;
     await openCampus(page, '#certificados', { site: siteWith('campo', { lessons: [first] }), state: { 'solara-demo-activity': JSON.stringify({ [new Date().toLocaleDateString('en-CA')]: { lessons: 1, seconds: 60 } }) } });
@@ -237,17 +255,30 @@ test('un certificado anulado se ve como anulado, no cuenta y no se puede descarg
 test('el diploma lleva la flor de Solara y un marco grueso verde bosque, y se imprime legible en modo oscuro', async ({ page }) => {
     await openDemo(page, '#certificados', { 'solara-demo-progress': finished['solara-demo-progress'] });
     await page.locator('[data-certificate="campo"]').click();
-    const diploma = page.locator('.certificate');
-    await expect(diploma.locator('img.brand-mark')).toHaveAttribute('src', /solara-flor\.png$/);
-    const look = (locator) => locator.evaluate((node) => { const style = getComputedStyle(node); return { color: style.color, background: style.backgroundColor, border: style.borderTopColor, width: parseFloat(style.borderTopWidth), shadow: style.boxShadow }; });
-    expect(await look(diploma)).toMatchObject({ border: 'rgb(0, 80, 68)', background: 'rgb(243, 245, 237)' });
-    expect((await look(diploma)).width).toBeGreaterThanOrEqual(7);
+    // El diploma va dibujado: se revisan sus colores en el dibujo. `share` = parte de la zona con ese color.
+    const share = (color, [x, y, wide, tall]) => page.locator('.certificate canvas').evaluate((canvas, [rgb, area]) => {
+        const [left, top, width, height] = area.map((part, index) => Math.round(part * (index % 2 ? canvas.height : canvas.width)));
+        const { data } = canvas.getContext('2d').getImageData(left, top, width, height);
+        let same = 0;
+        for (let i = 0; i < data.length; i += 4) if (rgb.every((value, part) => Math.abs(data[i + part] - value) < 14)) same += 1;
+        return same / (data.length / 4);
+    }, [color, [x, y, wide, tall]]);
+    const [forest, lime, paper] = [[0, 80, 68], [217, 238, 146], [243, 245, 237]];
+    await expect.poll(() => share(forest, [0.1, 0.031, 0.8, 0.012]), 'marco verde bosque').toBeGreaterThan(0.95);
+    expect(await share(paper, [0.1, 0.3, 0.05, 0.3]), 'papel claro').toBeGreaterThan(0.6);
+    expect(await share(lime, [0.46, 0.12, 0.08, 0.08]), 'la flor, arriba y al centro').toBeGreaterThan(0.1);
+    const look = (locator) => locator.evaluate((node) => { const style = getComputedStyle(node); return { background: style.backgroundColor, shadow: style.boxShadow }; });
     for (const theme of ['dark', 'black', 'brown', 'light']) {
         await page.emulateMedia({ media: 'print' });
         await page.evaluate((name) => { document.documentElement.dataset.theme = name; }, theme);
-        expect((await look(page.locator('.certificate-name'))).color, theme).toBe('rgb(38, 51, 47)');
         expect(await look(page.locator('.certificate-dialog')), theme).toMatchObject({ background: 'rgb(255, 255, 255)', shadow: 'none' });
+        expect(await share(paper, [0.1, 0.3, 0.05, 0.3]), theme).toBeGreaterThan(0.6);
     }
+    // Una sola hoja carta, acostada. Al cerrar la ventana, lo demás del campus se imprime como siempre.
+    const sheets = async () => { const text = (await page.pdf({ preferCSSPageSize: true })).toString('latin1'); return [text.match(/\/MediaBox \[[^\]]+\]/)[0], text.match(/\/Type \/Page\b/g).length]; };
+    expect(await sheets()).toEqual(['/MediaBox [0 0 792 612]', 1]);
+    await page.keyboard.press('Escape');
+    await expect.poll(() => page.evaluate(() => document.adoptedStyleSheets.length)).toBe(0);
 });
 
 // ── Pagos ────────────────────────────────────────────────────────────────────────────────
@@ -279,6 +310,32 @@ test('un pago simulado en el servidor sí lleva la nota de demostración', async
     await openCampus(page, '#pagos', { purchases: [paid('campo', { demo: true, provider: 'demo' })] });
     await page.locator('[data-receipt]').click();
     await expect(page.locator('.receipt')).toContainText('DEMOSTRACIÓN');
+});
+
+test('el medio de pago sale en el idioma de la página, en la tabla y en el recibo', async ({ page }) => {
+    const purchases = [
+        paid('campo'), paid('biodiversidad', { order: 'SOL-0002', amount: 0, provider: 'free', method: 'Cupón' }),
+        paid('sendero', { order: 'SOL-0003', provider: 'demo', method: 'PayPal (demostración)', demo: true }), paid('campo', { order: 'SOL-0004', provider: 'manual', method: 'Manual' })
+    ];
+    await openCampus(page, '#pagos', { purchases });
+    const cells = page.locator('.pay-table tbody td:nth-of-type(2)');
+    const inReceipt = async (label) => {
+        const texts = [];
+        for (const { order } of purchases) {
+            await page.locator(`[data-receipt="${order}"]`).click();
+            texts.push(await page.locator('.receipt dl > div').filter({ has: page.locator('dt', { hasText: label }) }).locator('dd').textContent());
+            await page.keyboard.press('Escape');
+        }
+        return texts;
+    };
+    const spanish = ['PayPal', 'Cupón', 'PayPal (demostración)', 'Manual'];
+    await expect(cells).toHaveText(spanish);
+    expect(await inReceipt('Medio de pago')).toEqual(spanish);
+    await page.evaluate(() => localStorage.setItem('solara-language', '["en"]'));
+    await page.reload();
+    const english = ['PayPal', 'Coupon', 'PayPal (demo)', 'Manual'];
+    await expect(cells).toHaveText(english);
+    expect(await inReceipt('Payment method')).toEqual(english);
 });
 
 // ── Perfil ───────────────────────────────────────────────────────────────────────────────
@@ -335,21 +392,20 @@ test('perfil: a quien entra con Google, Microsoft o Apple no se le pide una cont
 test('perfil: salir con cambios sin guardar pregunta, y quedarse conserva lo escrito', async ({ page }) => {
     await openCampus(page, '#perfil');
     await page.locator('#profile-bio').fill('Guía de campo');
-    let answer = 'dismiss';
-    let asked = 0;
-    page.on('dialog', (dialog) => { asked += 1; return dialog[answer](); });
+    const answer = await answerAsk(page);
+    answer.accept = false;
     await page.locator('#campus-nav a[data-view="inicio"]').click();
-    await expect.poll(() => asked).toBe(1);
+    await expect.poll(() => answer.asked.length).toBe(1);
     await expect(page).toHaveURL(/#perfil$/);
     await expect(page.locator('#profile-bio')).toHaveValue('Guía de campo');
-    answer = 'accept';
+    answer.accept = true;
     await page.locator('#campus-nav a[data-view="inicio"]').click();
     await expect(page.locator('.campus-hello')).toBeVisible();
     // Sin cambios no se pregunta.
     await page.locator('#campus-user .campus-user-link').click();
     await page.locator('#campus-nav a[data-view="cursos"]').click();
     await expect(page.locator('#view-title')).toHaveText('Mis cursos');
-    expect(asked).toBe(2);
+    expect(answer.asked).toHaveLength(2);
 });
 
 test('con servidor los textos dicen que se guarda en la cuenta; en la demostración, en el navegador', async ({ page, browser }) => {
@@ -361,16 +417,25 @@ test('con servidor los textos dicen que se guarda en la cuenta; en la demostraci
         await expect(page.locator('.campus-page-head .campus-sub')).toContainText('en tu cuenta');
         await expect(main(page)).not.toContainText('en este navegador');
     }
+    for (const [hash, place] of [['#favoritos', '.campus-page-head .campus-sub'], ['#calendario', '#cal-plan .campus-sub']]) {
+        await page.goto(`/campus.html${hash}`);
+        await expect(page.locator(place).first()).toContainText('en tu cuenta');
+    }
     const demo = await browser.newPage({ storageState: { cookies: [], origins: [] } });
     await openDemo(demo, '#perfil', { 'solara-language': '["es"]', 'solara-referral-off': 'pruebas' });
     await expect(demo.locator('#profile-photo-hint')).toContainText('no se sube a ningún servidor');
     await expect(demo.locator('#account-form, #password-form')).toHaveCount(0);
+    for (const [hash, place] of [['#favoritos', '.campus-page-head .campus-sub'], ['#calendario', '#cal-plan .campus-sub']]) {
+        await demo.goto(`/campus.html${hash}`);
+        await expect(demo.locator(place).first()).toContainText('solo en este navegador');
+        await expect(demo.locator(place).first()).not.toContainText('cuenta');
+    }
     await demo.close();
 });
 
 test('borrar la actividad la deja vacía en la cuenta, no como pendiente de subir', async ({ page }) => {
     const server = await openCampus(page, '#progreso', { state: { ...finished, 'solara-demo-log': JSON.stringify([{ type: 'lesson', course: 'campo', lesson: 0, at: Date.now() }]) } });
-    page.on('dialog', (dialog) => dialog.accept());
+    await answerAsk(page);
     await page.locator('#activity-reset').click();
     await expect.poll(() => server.state['solara-demo-log']).toBe('[]');
     expect(JSON.parse(server.state['solara-demo-progress'])).toHaveLength(2);
@@ -379,7 +444,7 @@ test('borrar la actividad la deja vacía en la cuenta, no como pendiente de subi
 // ── Inicio: avisos ───────────────────────────────────────────────────────────────────────
 
 test('avisos del campus: novedades reales de la cuenta, que se pueden ocultar', async ({ page }) => {
-    await openCampus(page, '#inicio', {
+    const server = await openCampus(page, '#inicio', {
         state: finished, certificates: [certificate('campo')],
         rewards: { balance: 30, reviewed: [], earned: {}, history: [{ id: 7, amount: 30, reason: 'course', reference: 'campo', date: new Date().toISOString() }] }
     });
@@ -391,16 +456,85 @@ test('avisos del campus: novedades reales de la cuenta, que se pueden ocultar', 
     await page.reload();
     await expect(page.locator('#stat-certificates')).toContainText('1');
     await expect(notices).toHaveCount(0);
+    // En la misma pestaña entra otra cuenta: a ella no se le oculta nada.
+    server.user = { ...server.user, id: 'cuenta-2' };
+    await page.reload();
+    await expect(notices).toContainText('Certificado emitido');
+});
+
+test('Mis notas: se filtran por tipo y «Nueva nota» lleva al cuaderno del curso en marcha', async ({ page }) => {
+    await openCampus(page, '#notas', { enrollments: [owned('campo'), owned('biodiversidad')], state: { ...progress('campo:0'), [NOTES]: JSON.stringify({ campo: 'Llevar botas' }) } });
+    const kind = (name) => page.locator(`[data-notes-kind="${name}"]`);
+    await kind('marks').click();
+    await expect(kind('marks')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#note-campo')).toBeHidden();
+    await expect(page.locator('#notes-empty')).toContainText('Todavía no tienes marcas de video');
+    await kind('book').click();
+    await expect(page.locator('#note-campo')).toBeVisible();
+    await expect(page.locator('#notes-empty')).toBeHidden();
+    await page.locator('#notes-q').fill('zzz');
+    await expect(page.locator('#notes-empty')).toHaveText('Ninguna nota coincide con la búsqueda.');
+    await page.getByRole('button', { name: 'Nueva nota' }).click();
+    await expect(kind('all')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#notes-q')).toHaveValue('');
+    await expect(page.locator('#note-campo')).toBeFocused();
+});
+
+test('se puede preguntar al equipo por un pedido o un curso, y el curso dice qué falta para terminarlo', async ({ page }) => {
+    await openCampus(page, '#pagos', { state: progress('campo:0') });
+    await expect(page.getByRole('link', { name: /^Preguntar por este pedido/ })).toHaveAttribute('href', '#chat/pedido/SOL-0001');
+    await expect(page.locator('#campus-main').getByRole('link', { name: /^Editar/ })).toHaveAttribute('href', '#perfil');
+    await page.goto('/campus.html#catalogo/campo');
+    await expect(page.getByRole('link', { name: 'Preguntar al equipo' })).toHaveAttribute('href', '#chat/curso/campo');
+    await expect(page.locator('.course-need')).toContainText('Llevas 1 de 2.');
+    await page.goto('/campus.html#certificados');
+    await expect(page.locator('#campus-main').getByRole('link', { name: 'Ver mi historial académico y mi constancia' })).toHaveAttribute('href', '#historial');
+    await page.goto('/campus.html#perfil');
+    await expect(page.locator('#sessions-card')).toBeVisible();
+});
+
+test('quien acaba de llegar ve los primeros pasos y los cursos con matrícula abierta', async ({ page }) => {
+    await openCampus(page, '', { enrollments: [], purchases: [] });
+    await expect(page.locator('.home-steps li')).toHaveCount(4);
+    // Los cursos no tienen fechas de entrega: el calendario muestra los días que eligió la persona.
+    await expect(page.locator('.home-steps li').nth(2)).toContainText('El calendario te muestra los días que elegiste para estudiar.');
+    await expect(page.getByRole('heading', { name: 'Cursos con matrícula abierta' })).toBeVisible();
+    await expect(page.locator('.reco-why')).toHaveCount(0);
+});
+
+test('la Ayuda del campus tiene lugar para escribir y no tapa el encabezado', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await openCampus(page);
+    for (const hash of ['inicio', 'curso/campo/1']) {
+        await page.goto(`/campus.html?en=${hash.length}#${hash}`);
+        await page.locator('.campus-help').click();
+        const [box, bar] = [await page.locator('#solara-help-panel').boundingBox(), await page.locator('.campus-top:visible, .aula-bar:visible').first().boundingBox()];
+        expect(box.height, hash).toBeGreaterThan(500);
+        expect(box.y, hash).toBeGreaterThanOrEqual(bar.y + bar.height);
+    }
+});
+
+test('el menú deja a la vista la sección en la que se está y «Cerrar sesión»', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 657 });
+    await openCampus(page, '#pagos');
+    await expect(page.locator('#campus-nav a[aria-current="page"]')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#campus-logout')).toBeInViewport({ ratio: 1 });
+    const [link, foot] = [await page.locator('#campus-nav a[aria-current="page"]').boundingBox(), await page.locator('.campus-side-foot').boundingBox()];
+    expect(link.y + link.height).toBeLessThanOrEqual(foot.y);
 });
 
 // ── Presentación y teclado ───────────────────────────────────────────────────────────────
 
 test('con la letra más grande nada empuja el campus hacia un lado', async ({ page }) => {
-    await openCampus(page, '#inicio', { state: progress('campo:0') }, { 'solara-a11y': JSON.stringify({ scale: 150 }) });
+    await openCampus(page, '#inicio', {
+        state: { ...progress('campo:0'), 'solara-demo-favorites': JSON.stringify(['campo', 'biodiversidad']) },
+        notices: [notice(2, 'Encuentro en vivo con todo el grupo', { eventOn: '2027-01-28', eventTime: '18:30' })],
+        rewards: { balance: 195, reviewed: [], earned: {}, history: [{ id: 7, amount: 195, reason: 'purchase', reference: 'SOL-20261223-7L6LCX', date: new Date().toISOString() }] }
+    }, { 'solara-a11y': JSON.stringify({ scale: 150 }) });
     for (const [width, scale] of [[1024, 150], [1280, 150], [390, 175], [320, 175]]) {
         await page.setViewportSize({ width, height: 800 });
         await page.evaluate((value) => { localStorage.setItem('solara-a11y', JSON.stringify({ scale: value })); }, scale);
-        for (const hash of ['inicio', 'cursos', 'progreso', 'certificados', 'catalogo', 'favoritos', 'notas', 'perfil', 'creditos', 'pagos']) {
+        for (const hash of ['inicio', 'notificaciones', 'cursos', 'progreso', 'certificados', 'catalogo', 'catalogo/campo', 'favoritos', 'notas', 'perfil', 'creditos', 'pagos', 'curso/campo/1']) {
             await page.goto(`/campus.html?ancho=${width}#${hash}`);
             await expect(page.locator('#view-title')).toBeVisible();
             expect(await overflow(page), `${hash} a ${width} px y ${scale} %`).toBeLessThanOrEqual(1);

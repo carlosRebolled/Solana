@@ -14,6 +14,7 @@ import { createServer } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { schoolToday } from '../site/js/course-sale.js';
+import { shareImage } from '../site/js/photos.js';
 
 const root = resolve('site');
 const data = await import(pathToFileURL(resolve('site/js/data.js')).href);
@@ -73,7 +74,7 @@ function headFor(page, lang) {
         `<meta property="og:title" content="${escapeHtml(page.title)}">`,
         `<meta property="og:description" content="${escapeHtml(page.description)}">`,
         `<meta property="og:url" content="${url}">`,
-        `<meta property="og:image" content="${siteUrl}/media/${page.image}.jpg">`,
+        `<meta property="og:image" content="${siteUrl}/${shareImage(page.image)}">`,
         '<meta name="twitter:card" content="summary_large_image">',
         `<script type="application/ld+json">${JSON.stringify(page.jsonLd).replace(/</g, '\\u003c')}</script>`
     ].map((line) => `    ${line}`).join('\n');

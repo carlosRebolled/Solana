@@ -1,6 +1,7 @@
 // Convenios de becas con colegios desde el panel. Dan acceso gratis: solo administradores.
 import { json, readJson, notFound, conflict } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
+import { ensureUnchanged } from '../../lib/validate.js';
 import { newId, randomBytes } from '../../lib/crypto.js';
 import { authorize } from '../../policies/StaffPolicy.js';
 import { Agreement } from '../../models/Agreement.js';
@@ -30,6 +31,7 @@ export async function save(request, env, params) {
     const data = agreementRequest(body);
     const before = params.id ? await Agreement.find(env.DB, params.id) : null;
     if (params.id && !before) throw notFound('Convenio no encontrado.');
+    if (before) ensureUnchanged(body.before, Agreement.serialize(before), Agreement.serialize(data), Object.keys(data));
     await checkCourses(env, data.courses, before);
     if (params.id) {
         await Agreement.update(env.DB, params.id, data);
@@ -37,7 +39,7 @@ export async function save(request, env, params) {
         return json({ ok: true });
     }
     let code = agreementCodeRequest(body);
-    if (code && (await Agreement.codeExists(env.DB, code))) throw conflict('Ese código ya existe.');
+    if (code && (await Agreement.codeExists(env.DB, code))) throw conflict('Ese código ya existe.', { field: 'code' });
     while (!code || (await Agreement.codeExists(env.DB, code))) code = newCode();
     const id = newId();
     await Agreement.create(env.DB, id, code, data, user.id);

@@ -7,9 +7,17 @@ const round = (value) => Math.round((Number(value) || 0) * 100) / 100;
 const STATUS = { paid: 'Pagado', refunded: 'Reembolsado' };
 const PROVIDER = { paypal: 'PayPal', demo: 'Prueba (sin cobro)', manual: 'Manual', free: 'Gratis (cupón)' };
 
+// Meses y año completos, en días UTC como el informe.
+export function incomeRanges(now = new Date()) {
+    const [year, month] = [now.getUTCFullYear(), now.getUTCMonth()];
+    const day = (...parts) => new Date(Date.UTC(...parts)).toISOString().slice(0, 10);
+    return [['Este mes', day(year, month, 1), day(year, month + 1, 0)], ['Mes pasado', day(year, month - 1, 1), day(year, month, 0)], ['Este año', day(year, 0, 1), day(year, 11, 31)], ['Todo', '', '']];
+}
+
 export const incomeForm = () => `<form novalidate><h2>Descargar ingresos en Excel</h2>
     <p class="adm-muted adm-small">El archivo trae tres hojas: resumen por mes, ingresos por curso y el detalle de cada pago (pagados y reembolsados). Deja las fechas vacías para descargar todo. Cada venta se cuenta el día en que se pagó y cada reembolso, el día en que se devolvió. Los días van en hora UTC: en Costa Rica empiezan a las 6 p. m. del día anterior.</p>
-    <div class="adm-form">${field('from', 'Desde', '', { type: 'date' })}${field('to', 'Hasta (incluye ese día)', '', { type: 'date' })}</div>
+    <div class="adm-actions" role="group" aria-label="Fechas" style="margin-bottom:12px">${incomeRanges().map(([text, from, to]) => `<button class="adm-btn ghost sm" type="button" data-range="${from} ${to}">${text}</button>`).join('')}</div>
+    <div class="adm-form">${field('from', 'Desde', '', { type: 'date', attrs: 'autofocus' })}${field('to', 'Hasta (incluye ese día)', '', { type: 'date' })}</div>
     ${formFoot('Descargar Excel')}</form>`;
 
 // Sin fechas lleva el día de hoy en Costa Rica, como los CSV. Con «desde», el final es el último día que cuenta el

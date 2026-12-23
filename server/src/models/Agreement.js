@@ -1,4 +1,11 @@
 // Modelo Agreement (tablas agreements y agreement_redemptions): convenios de becas con colegios.
+import { progressColumns } from './Account.js';
+import { where } from './search.js';
+
+// Becas usadas, con el avance de cada persona en su curso.
+export const REDEMPTIONS = `(SELECT r.*, a.institution, a.code, u.full_name, u.email, c.title_es AS course_title, ${progressColumns('r.user_id', 'r.course_id')}, d.id AS folio, d.revoked_at
+    FROM agreement_redemptions r JOIN agreements a ON a.id = r.agreement_id JOIN users u ON u.id = r.user_id LEFT JOIN courses c ON c.id = r.course_id
+        LEFT JOIN certificates d ON d.user_id = r.user_id AND d.course_id = r.course_id) s`;
 const FIELDS = ['institution', 'contact', 'courses', 'seats', 'active', 'expires_at', 'notes'];
 const WITH_USED = 'SELECT a.*, (SELECT COUNT(*) FROM agreement_redemptions r WHERE r.agreement_id = a.id) AS used FROM agreements a';
 
@@ -26,15 +33,16 @@ export const Agreement = {
     disable: (db, id) => db.prepare('UPDATE agreements SET active = 0 WHERE id = ?').bind(id).run(),
     delete: (db, id) => db.prepare('DELETE FROM agreements WHERE id = ?').bind(id).run(),
 
-    // Quién usó las becas del convenio, con el curso elegido.
+    // Quién usó las becas del convenio, con el curso elegido y su avance.
     async redemptions(db, id) {
-        const { results } = await db.prepare(`SELECT r.*, u.full_name, u.email, c.title_es AS course_title FROM agreement_redemptions r
-            JOIN users u ON u.id = r.user_id LEFT JOIN courses c ON c.id = r.course_id WHERE r.agreement_id = ? ORDER BY r.redeemed_at DESC`).bind(id).all();
+        const { results } = await db.prepare(`SELECT s.* FROM ${REDEMPTIONS} WHERE s.agreement_id = ? ORDER BY s.redeemed_at DESC`).bind(id).all();
         return results;
     },
 
+    redemptionFilter: (data) => where([[data.agreement, 's.agreement_id = ?', data.agreement]]),
+
     async forUser(db, userId) {
-        const { results } = await db.prepare(`SELECT r.*, a.institution, a.code FROM agreement_redemptions r JOIN agreements a ON a.id = r.agreement_id
+        const { results } = await db.prepare(`SELECT r.*, a.institution, a.code, c.title_es AS course_title FROM agreement_redemptions r JOIN agreements a ON a.id = r.agreement_id LEFT JOIN courses c ON c.id = r.course_id
             WHERE r.user_id = ? ORDER BY r.redeemed_at`).bind(userId).all();
         return results;
     },

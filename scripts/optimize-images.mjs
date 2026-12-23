@@ -1,15 +1,17 @@
-// Reduce el peso de las fotos de site/media/ (lado más largo de 1600 px como máximo, JPEG calidad 0,8).
+// Reduce el peso de los grabados y del pie de página de site/media/ (lado más largo de 2240 px como máximo, JPEG calidad 0,8).
+// No toca las fotos de site/js/photos.js: son las originales de sus copias (scripts/photo-sizes.mjs) y guardarlas otra vez les quita nitidez.
 // Conserva el archivo original si el resultado no pesa menos. Uso: node scripts/optimize-images.mjs
 import { chromium } from '@playwright/test';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { SITE_PHOTOS } from '../site/js/photos.js';
 
 const dir = resolve('site/media');
-const maxWidth = 1600;
+const maxWidth = 2240;
 const quality = 0.8;
 const browser = await chromium.launch();
 const page = await browser.newPage();
-for (const file of (await readdir(dir)).filter((name) => name.endsWith('.jpg'))) {
+for (const file of (await readdir(dir)).filter((name) => name.endsWith('.jpg') && !Object.hasOwn(SITE_PHOTOS, name.slice(0, -4)))) {
     const path = resolve(dir, file);
     const original = await readFile(path);
     const result = await page.evaluate(async ({ data, maxWidth, quality }) => {

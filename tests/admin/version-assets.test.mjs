@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { publishedBase, versionFolder, versionHtml, versionJs, withBase, withDemoBanner } from '../../scripts/version-assets.mjs';
+import { publishedBase, publishedUrl, versionFolder, versionHtml, versionJs, withBase, withDemoBanner, withShareUrl } from '../../scripts/version-assets.mjs';
 
 test('html: versiona los scripts y estilos propios, no los externos ni los que ya tienen versión', () => {
     const html = '<script src="./js/app.js"></script><link rel="stylesheet" href="../css/ui.css"><link href="https://x.com/a.css"><a href="./blog.html">b</a><script src="./js/a.js?v=1"></script>';
@@ -24,6 +24,18 @@ test('404: la base es la carpeta en la que GitHub Pages publica el sitio', () =>
     assert.equal(withBase('<head><base href="/"><title>x</title>', '/Solana/'), '<head><base href="/Solana/"><title>x</title>');
     // La base de las páginas de curso es relativa y no cambia.
     assert.equal(withBase('<head><base href="../">', '/Solana/'), '<head><base href="../">');
+});
+
+test('al compartir un enlace de GitHub Pages, la foto y la dirección son las de esa publicación', () => {
+    assert.deepEqual([publishedUrl('Dueño/Solana'), publishedUrl('dueño/dueño.github.io'), publishedUrl(undefined)], ['https://dueño.github.io/Solana/', 'https://dueño.github.io/', null]);
+    for (const page of ['index', 'blog', 'cursos/campo', 'courses/fieldwork-fundamentals']) {
+        const html = readFileSync(new URL(`../../site/${page}.html`, import.meta.url), 'utf8');
+        const shared = withShareUrl(html, 'https://dueño.github.io/Solana/');
+        assert.match(shared, /og:image" content="https:\/\/dueño\.github\.io\/Solana\/media\/compartir\/[\w-]+\.jpg"/, page);
+        assert.match(shared, /og:url" content="https:\/\/dueño\.github\.io\/Solana\//, page);
+        assert.match(shared, /<link rel="canonical" href="https:\/\/solarafieldschool\.com\//, `${page}: los buscadores siguen en el dominio`);
+        assert.equal(withShareUrl(html, null), html);
+    }
 });
 
 test('aviso de demostración: primero en la página, en su idioma, y solo al publicar en GitHub Pages', () => {

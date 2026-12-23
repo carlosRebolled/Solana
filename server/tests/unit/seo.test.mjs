@@ -76,7 +76,7 @@ test('las etiquetas se escriben escapadas y los datos estructurados no pueden ce
     assert.ok(html.includes('<title>A &quot;b&quot; &lt;/script&gt;&lt;script&gt;x | Online course'));
     assert.equal(html.match(/<\/script>/g).length, 1);
     assert.equal(JSON.parse(html.match(/ld\+json">(.*)<\/script>/)[1])[0].name, 'A "b" </script><script>x');
-    assert.ok(html.includes(`<meta property="og:image" content="${SITE}/media/trail.jpg">`));
+    assert.ok(html.includes(`<meta property="og:image" content="${SITE}/media/compartir/trail.jpg">`));
 });
 
 test('artículo: sus textos para buscadores si los tiene; en inglés cuando existe; un borrador no se encuentra', async () => {

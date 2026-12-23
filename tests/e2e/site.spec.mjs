@@ -120,7 +120,9 @@ test('portada: encabezado del sitio, cursos con filtro por nivel, blog, pregunta
     await expect(page.locator('#course-list .card')).toHaveCount(3);
     await expect(page.locator('#course-pages')).toBeHidden();
     await expect(page.locator('#course-list .card-badge').first()).toHaveText('Disponible');
-    await expect(page.locator('#course-list .card').first().locator('.home-course-time')).toHaveText(/^\d+ min$/);
+    await expect(page.locator('#course-list .card').first().locator('.home-course-time')).toHaveText(/^\d+ (s|min)$/);
+    // La misma duración que dice la página del curso (0:24), sin redondear a un minuto.
+    await expect(page.locator('[data-course-time="campo"]').first()).toHaveText('24 s');
     await expect(page.locator('#course-list .card').first()).toContainText('2 clases');
     // Filtro por nivel.
     await page.locator('#level-filter [data-level="Intermedio"]').click();
@@ -795,6 +797,42 @@ test('ayuda: abre directo «Escríbenos» con pregunta, comentario, queja o ayud
     expect(saved.at(-1)).toMatchObject({ kind: 'queja', reference: 'DEMO-0001', email: 'persona@example.com', page: 'blog.html' });
 });
 
+test('un mensaje a medio escribir sigue en la página siguiente y se borra al enviarlo, sin guardar nombre ni correo', async ({ page }) => {
+    const open = async (path) => { await page.goto(path); await page.locator('.help-bubble').click(); };
+    const form = page.locator('#help-pane-write form');
+    const kept = () => page.evaluate(() => sessionStorage.getItem('solara-feedback-draft'));
+    await open('/blog.html');
+    await form.locator('.feedback-kind', { hasText: 'queja' }).click();
+    await form.locator('[name="reference"]').fill('DEMO-0001');
+    await form.locator('[name="message"]').fill('El video de la segunda clase no carga.');
+    await form.locator('[name="name"]').fill('Ana Solís');
+    await form.locator('[name="email"]').fill('persona@example.com');
+    expect(await kept()).not.toMatch(/Ana|persona@/);
+    await open('/catalogo.html');
+    await expect(form.locator('[name="message"]')).toHaveValue('El video de la segunda clase no carga.');
+    await expect(form.locator('[name="reference"]')).toHaveValue('DEMO-0001');
+    await expect(form.locator('.feedback-submit')).toHaveText('Enviar queja');
+    await expect(form.locator('.feedback-count')).toHaveText('38/1000');
+    await expect(form.locator('[name="email"]')).toHaveValue('');
+    await form.locator('[name="email"]').fill('persona@example.com');
+    await form.locator('.feedback-submit').click();
+    await expect(form.locator('.feedback-status')).toContainText('todavía no se envió a Solara');
+    expect(await kept()).toBeNull();
+    // Lo que se borra a mano tampoco vuelve.
+    await form.locator('[name="message"]').fill('Otra cosa');
+    expect(await kept()).toContain('Otra cosa');
+    await form.locator('[name="message"]').fill('');
+    expect(await kept()).toBeNull();
+    // Al cerrar la sesión de demostración se borra, como con una cuenta de verdad.
+    await form.locator('[name="message"]').fill('Otra cosa');
+    await page.evaluate(() => localStorage.setItem('solara-demo-session', '{"account":"demo"}'));
+    await page.goto('/campus.html');
+    expect(await kept()).toContain('Otra cosa');
+    await page.locator('#campus-logout').click();
+    await page.waitForURL(/login\.html$/);
+    expect(await kept()).toBeNull();
+});
+
 test('portada: bloque «Escríbenos» con las preguntas debajo de su texto, también sin correo', async ({ page }) => {
     await page.goto('/#escribenos');
     const form = page.locator('#home-feedback form');
@@ -829,7 +867,7 @@ test('pie: ilustración con el cielo en degradado, enlaces que existen y ningún
     // La ilustración (volcán, montañas, vacas y plantas) es decorativa y carga entera.
     const art = footer.locator('.d-footer-art img');
     await expect(art).toHaveAttribute('alt', '');
-    await expect.poll(() => art.evaluate((image) => image.complete && image.naturalWidth)).toBe(1493);
+    await expect.poll(() => art.evaluate((image) => image.complete && image.naturalWidth)).toBe(2240);
     // Su cielo blanco toma el degradado que empieza con el color de la sección de arriba.
     const look = await art.evaluate((image) => ({ blend: getComputedStyle(image).mixBlendMode, sky: getComputedStyle(image.parentElement).backgroundImage, above: getComputedStyle(document.querySelector('.home-write-section')).backgroundColor }));
     expect(look.blend).toBe('multiply');
@@ -1123,8 +1161,8 @@ test('carrito: se pueden quitar cursos en la página de pago y en la ventana del
     // Vaciar todo de una vez.
     await page.evaluate(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['campo', 'biodiversidad'])));
     await page.reload();
-    page.once('dialog', (dialog) => dialog.accept());
     await page.locator('#order-clear').click();
+    await page.locator('.ask').getByRole('button', { name: 'Vaciar carrito' }).click();
     await expect(page.locator('#order-items')).toContainText('Tu carrito está vacío');
     await expect(page.locator('#cart-count')).toHaveText('0');
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solara-demo-cart')))).toEqual([]);
@@ -1149,7 +1187,7 @@ test('entorno de demostración (GitHub Pages): aviso visible y cuentas de demost
         await page.locator('#login-form button[type=submit]').click();
         // El panel cambia enseguida la dirección (?demo=…) por la suya: se espera el resultado final.
         await expect(page).toHaveURL(/\/admin\.html#\/panel$/);
-        await expect(page.locator('#adm-who')).toContainText(role === 'admin' ? 'Administrador' : 'Editor');
+        await expect(page.locator('#adm-who')).toContainText(role === 'admin' ? 'Administrador' : 'Colaborador');
     }
     // La sesión de demostración se guarda en el navegador: al salir, el panel ofrece otra vez las cuentas de ejemplo.
     await page.locator('#adm-logout').click();
@@ -1168,7 +1206,7 @@ test('panel de demostración: el administrador cambia datos (solo en el navegado
     await page.fill('#login-password', 'demostracion');
     await page.locator('#login-form button[type=submit]').click();
     await expect(page.locator('#adm-who')).toContainText('Administrador');
-    await expect(page.locator('#adm-nav a')).toHaveCount(15);
+    await expect(page.locator('#adm-nav a')).toHaveCount(17);
     await expect(page.locator('#adm-nav a', { hasText: 'Convenios y becas' })).toBeVisible();
     await expect(page.locator('#adm-nav a', { hasText: 'Interesados' })).toBeVisible();
     await expect(page.locator('#adm-nav a', { hasText: 'Blog' })).toBeVisible();
@@ -1182,9 +1220,12 @@ test('panel de demostración: el administrador cambia datos (solo en el navegado
     await expect(page.locator('[data-code="PRUEBA15"]')).toBeVisible();
     await page.locator('#adm-logout').click();
     await page.locator('[data-demo-role="editor"]').click();
-    await expect(page.locator('#adm-nav a')).toHaveText([/Resumen/, /Cursos/, /Escuelas/, /Imágenes/, /Blog/, /Mensajes/]);
+    await expect(page.locator('#adm-nav a')).toHaveText([/Resumen/, /Cursos/, /Escuelas/, /Imágenes/, /Blog/, /Chat/, /Notificaciones/, /Mensajes/]);
+    // Una sección que no puede abrir lo dice y explica a quién pedirla.
     await page.goto('/admin.html#/personas');
-    await expect(page).toHaveURL(/#\/panel$/);
+    await expect(page.locator('#adm-main h1')).toHaveText('Personas');
+    await expect(page.locator('#adm-main')).toContainText('es solo para la administración');
+    await expect(page.locator('#adm-main table')).toHaveCount(0);
     expect(apiCalls, 'la demostración no llama al servidor').toEqual([]);
 });
 
@@ -1387,6 +1428,7 @@ test('modos negro y café: ninguna página deja restos del verde del modo oscuro
         for (const element of document.querySelectorAll('body *')) {
             const style = getComputedStyle(element);
             if (style.display === 'none' || style.visibility === 'hidden') continue;
+            if (element.matches('.home-cert')) continue; // el certificado de muestra es papel: lleva el marco verde del diploma en todos los modos
             for (const [r, g, b, a] of toRgb(`${style.backgroundColor} ${style.borderTopColor} ${style.color}`)) {
                 if (a > 0.3 && g > r + 30 && g > b + 5 && g < 200) found.push(`${element.tagName}.${element.className}`);
             }
@@ -1455,7 +1497,7 @@ test('blog: artículo completo con fecha, índice, listas, consejo, curso relaci
 });
 
 test('blog: si una imagen del texto no existe, no queda un hueco roto', async ({ page }) => {
-    await page.route('**/media/**/trail.jpg', (route) => route.fulfill({ status: 404, body: '' }));
+    await page.route('**/media/**/trail.*', (route) => route.fulfill({ status: 404, body: '' }));
     await page.goto('/articulo.html?post=cuaderno-de-campo');
     await expect(page.locator('#blog-article h1')).toHaveText('Cómo empezar un cuaderno de campo');
     await page.locator('#seccion-4').scrollIntoViewIfNeeded();
@@ -1622,7 +1664,7 @@ test('curso Próximamente: sin precio y «Avísame» con formulario sin cuenta',
     expect(errors).toEqual([]);
 });
 
-test('panel: los botones caben en su caja y «Cerrar sesión» se ve sin bajar, en computadora y celular', async ({ page }) => {
+test('panel: los botones caben en su caja y «Cerrar sesión» se ve sin bajar; en el celular está dentro del menú', async ({ page }) => {
     for (const [width, height] of [[1366, 768], [390, 844]]) {
         await page.setViewportSize({ width, height });
         await page.goto('/admin.html');
@@ -1639,7 +1681,13 @@ test('panel: los botones caben en su caja y «Cerrar sesión» se ve sin bajar, 
         await page.locator('[data-demo-role=admin]').click();
         await expect(page.locator('.adm-head h1')).toContainText('Hola');
         const logout = page.locator('#adm-logout');
-        if (width > 860) {
+        if (width <= 860) {
+            // Primero la página: el menú, la cuenta y «Cerrar sesión» quedan plegados.
+            await expect(logout).toBeHidden();
+            expect((await page.locator('.adm-side').boundingBox()).height).toBeLessThan(80);
+            await page.locator('#adm-menu').click();
+            await expect(logout).toBeVisible();
+        } else {
             const box = await logout.boundingBox();
             expect(box.y + box.height).toBeLessThanOrEqual(height);
         }
@@ -1776,7 +1824,10 @@ test('portada: cada tarjeta de curso muestra la imagen del curso', async ({ page
     const count = await cards.count();
     expect(count).toBeGreaterThanOrEqual(3);
     await expect(page.locator('#course-list .home-course-media img')).toHaveCount(count);
-    await expect(cards.first().locator('.home-course-media img')).toHaveAttribute('src', './media/biodiversity.jpg');
+    await expect(cards.first().locator('.home-course-media img')).toHaveAttribute('src', './media/forest.jpg');
+    // Ninguna foto se repite entre los cursos.
+    const files = await page.locator('#course-list .home-course-media img').evaluateAll((images) => images.map((image) => image.getAttribute('src')));
+    expect(new Set(files).size).toBe(count);
     for (const image of await page.locator('#course-list .home-course-media img').all()) {
         await image.scrollIntoViewIfNeeded();
         await expect.poll(() => image.evaluate((node) => node.complete && node.naturalWidth > 0)).toBe(true);
@@ -1784,9 +1835,9 @@ test('portada: cada tarjeta de curso muestra la imagen del curso', async ({ page
 });
 
 test('portada: si falta la imagen de un curso, la tarjeta usa una foto general', async ({ page }) => {
-    await page.route('**/media/**/trail.jpg', (route) => route.fulfill({ status: 404, body: '' }));
+    await page.route('**/media/**/paisaje-irazu.*', (route) => route.fulfill({ status: 404, body: '' }));
     await page.goto('/');
-    const image = page.locator('#course-list .home-course-media img[src$="trail.jpg"], #course-list .home-course-media img[src$="field.jpg"]').last();
+    const image = page.locator('#course-list .home-course-media img[src$="paisaje-irazu.jpg"], #course-list .home-course-media img[src$="field.jpg"]').last();
     await image.scrollIntoViewIfNeeded();
     await expect(image).toHaveAttribute('src', './media/field.jpg');
 });
@@ -1857,6 +1908,23 @@ test('portada: testimonios de ejemplo en tarjetas de colores de la marca que se 
     await expect(next).toBeVisible();
     // Nada se sale de la pantalla.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
+});
+
+test('portada: con teclado, al ocultarse una flecha de los testimonios el foco pasa a la otra', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('/');
+        const next = page.getByRole('button', { name: 'Siguiente testimonio' });
+        const prev = page.getByRole('button', { name: 'Testimonio anterior' });
+        await next.focus();
+        for (let step = 0; step < 4 && await next.isVisible(); step += 1) { await page.keyboard.press('Enter'); await page.waitForTimeout(150); }
+        await expect(next).toBeHidden();
+        await expect(prev).toBeFocused();
+        for (let step = 0; step < 4 && await prev.isVisible(); step += 1) { await page.keyboard.press('Enter'); await page.waitForTimeout(150); }
+        await expect(prev).toBeHidden();
+        await expect(next).toBeFocused();
+    }
 });
 
 test('portada: garantías, cómo funciona, campus de ejemplo, para quién y cierre, en orden y en español', async ({ page }) => {

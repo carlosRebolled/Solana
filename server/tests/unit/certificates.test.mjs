@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createEnv, seed } from '../support/fakes.mjs';
 import { saveState } from '../../src/services/AccountService.js';
-import { certificatesFor } from '../../src/services/CertificateService.js';
+import { certificatesFor, setCertificateRevoked } from '../../src/services/CertificateService.js';
 import { redeemScholarship } from '../../src/services/AgreementService.js';
 import { Certificate, newFolio, normalizeFolio } from '../../src/models/Certificate.js';
 import { Agreement } from '../../src/models/Agreement.js';
@@ -67,7 +67,7 @@ test('verificación pública: muestra solo lo impreso; un folio anulado sale com
     assert.deepEqual([certificate.folio, certificate.name, certificate.valid], [folio, 'Ana Mora', true]);
     assert.equal((await call('/api/certificates/SFS-2222-2222')).status, 404);
     assert.equal((await call('/api/certificates/cualquier-cosa')).status, 404);
-    await Certificate.setRevoked(env.DB, folio, new Date().toISOString());
+    await setCertificateRevoked(env, folio, true);
     assert.equal((await (await call(`/api/certificates/${folio}`)).json()).certificate.valid, false);
     // Al borrar la cuenta, su certificado ya no se puede verificar.
     await User.destroy(env.DB, 'ana');

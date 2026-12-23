@@ -117,7 +117,7 @@ function fitHeader() {
     if (!row) return;
     const overflows = () => row.scrollWidth > row.clientWidth + 1
         || [...row.children].some((child) => child.getBoundingClientRect().right > row.getBoundingClientRect().right + 1)
-        || [...row.querySelectorAll('#main-navigation a, .d-settings-btn, .d-login, .d-brand')].some((item) => item.checkVisibility() && item.getClientRects().length > 1);
+        || [...row.querySelectorAll('#main-navigation a, .d-settings-btn, .d-login, .d-brand')].some((item) => item.getClientRects().length > 1);
     const steps = ['is-tight', 'is-compact', 'is-stacked'];
     header.classList.remove(...steps);
     for (const step of steps) if (overflows()) header.classList.add(step);

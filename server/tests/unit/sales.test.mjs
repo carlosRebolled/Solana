@@ -184,7 +184,7 @@ test('«Avísame»: guarda los datos, actualiza si se repite y el panel los list
     // CSV con encabezados claros, solo para el administrador.
     await assert.rejects(call(env, exportCsv, { user: 'editor', params: { kind: 'leads' } }), { status: 403 });
     const csv = await (await call(env, exportCsv, { user: 'admin', params: { kind: 'leads' } })).text();
-    assert.match(csv, /^\uFEFF?Fecha,Nombre,Correo,Teléfono,Curso,Identificador del curso,Idioma,Tiene cuenta,Aceptó que lo contacten,Acepta novedades,Avisado,Antes escribió como\r\n/);
+    assert.match(csv, /^\uFEFF?Fecha,Nombre,Correo,Teléfono,Curso,Identificador del curso,Idioma,Tiene cuenta,Aceptó que lo contacten,Acepta novedades,Avisado,Antes escribió como,Ya tiene el curso\r\n/);
     assert.match(csv, /luis@example\.test/);
 
     // Borrar un interesado (por ejemplo, si lo pide).

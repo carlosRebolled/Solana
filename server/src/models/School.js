@@ -46,12 +46,6 @@ export const School = {
 
     deleteStatement: (db, id) => db.prepare('DELETE FROM schools WHERE id = ?').bind(id),
 
-    // Escuelas cuyo ícono es un logo (shape = 'logo:<archivo>').
-    async logoUsage(db, file) {
-        const row = await db.prepare('SELECT COUNT(*) AS total FROM schools WHERE shape = ?').bind(`logo:${file}`).first();
-        return row.total;
-    },
-
     // Las escuelas con una de las formas del sitio pasan a usar ese logo.
     useLogoForShapeStatement: (db, shape, file) => db.prepare('UPDATE schools SET shape = ? WHERE shape = ?').bind(`logo:${file}`, shape),
 

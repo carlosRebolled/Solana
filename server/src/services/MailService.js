@@ -6,6 +6,8 @@ import { staffMessageMail } from '../views/mail/staffMessage.js';
 import { CourseLead } from '../models/CourseLead.js';
 import { Feedback } from '../models/Feedback.js';
 import { SentMail } from '../models/SentMail.js';
+import { notice } from './NotificationService.js';
+import * as say from '../views/notifications.js';
 
 // Al responder un mensaje o avisar a un interesado, el destinatario sale de la base y no de lo que mande el navegador.
 async function recipient(env, data) {
@@ -13,7 +15,7 @@ async function recipient(env, data) {
         const item = await Feedback.find(env.DB, data.feedback);
         if (!item) throw notFound('Mensaje no encontrado.');
         if (!item.email) throw conflict('Este mensaje se envió sin correo: no hay a dónde responder.');
-        return { to: item.email, name: item.name, language: item.language, quote: item.message };
+        return { to: item.email, name: item.name, language: item.language, quote: item.message, user: item.user_id };
     }
     if (data.lead) {
         const lead = await CourseLead.find(env.DB, data.lead);
@@ -35,7 +37,12 @@ export async function sendStaffMail(env, user, data) {
         await SentMail.delete(env.DB, mail.id);
         throw new HttpError(502, 'mail_failed', 'El correo no salió. Lo que escribiste sigue aquí: inténtalo de nuevo en un momento.');
     }
-    if (data.done && data.feedback) await Feedback.setStatus(env.DB, data.feedback, 'resolved');
+    const after = [
+        ...(data.done && data.feedback ? [Feedback.setStatusStatement(env.DB, data.feedback, 'resolved')] : []),
+        // Solo si escribió con su cuenta: que el correo coincida no prueba que el mensaje sea suyo.
+        ...(person.user ? notice(env, { key: `reply:${mail.id}`, user: person.user, feedback: data.feedback, ...say.reply() }) : [])
+    ];
+    if (after.length) await env.DB.batch(after);
     if (data.done && data.lead) await CourseLead.setNotified(env.DB, data.lead, new Date().toISOString());
     return mail;
 }

@@ -9,6 +9,8 @@ import { LessonFile, MAX_FILES_PER_LESSON } from '../models/LessonFile.js';
 import { newId } from '../lib/crypto.js';
 import { PART_SIZE } from '../requests/uploads.js';
 import { SITE_MEDIA } from '../config/siteMedia.js';
+import { usesOf } from '../../../site/js/media-uses.js';
+import { looksLikeMp4 } from '../../../site/js/mp4.js';
 
 // Borra del bucket y del registro los archivos subidos. Los videos originales del sitio
 // («static:…») no están en R2 y no se tocan.
@@ -42,19 +44,20 @@ export async function storeLogo(env, user, { name, type, ext, bytes, filename, f
 }
 
 // Un logo también puede ser la portada de algo: el sitio lo entrega cuando no hay una imagen con ese mismo nombre.
-async function logoIsCover(env, name) {
+async function hasImageNamed(env, name) {
     const image = `${name}.jpg`;
-    if (SITE_MEDIA.some(([file]) => file === image) || await Media.find(env.DB, `images/${image}`)) return false;
-    return (await Media.imageUsage(env.DB, name)) > 0;
+    return SITE_MEDIA.some(([file]) => file === image) || Boolean(await Media.find(env.DB, `images/${image}`));
 }
 
-// Las imágenes y los logos en uso no se borran.
+// Las imágenes y los logos en uso no se borran: ni la portada de algo, ni el ícono de una escuela, ni una imagen puesta dentro
+// de un artículo.
 export async function deleteMedia(env, key) {
-    if (key.startsWith('images/') && await Media.imageUsage(env.DB, key.slice(7, -4))) throw conflict('Este archivo es la portada de un curso, una escuela o un artículo. Cámbiala antes de borrarlo.');
-    if (key.startsWith('logos/')) {
-        if (await School.logoUsage(env.DB, key.slice(6))) throw conflict('El logo es el ícono de una escuela. Cámbiale el ícono antes de borrarlo.');
-        if (await logoIsCover(env, key.slice(6).replace(/\.[^.]+$/, ''))) throw conflict('Este logo es la portada de un curso, una escuela o un artículo. Cámbiala antes de borrarlo.');
-    }
+    const isLogo = key.startsWith('logos/');
+    const covered = isLogo && await hasImageNamed(env, key.slice(6).replace(/\.[^.]+$/, ''));
+    const used = new Map(usesOf(key, await Media.uses(env.DB), () => covered).map((use) => [use.kind, use]));
+    if (used.has('icon')) throw conflict('El logo es el ícono de una escuela. Cámbiale el ícono antes de borrarlo.');
+    if (['course', 'school', 'post'].some((kind) => used.has(kind))) throw conflict(`Este ${isLogo ? 'logo' : 'archivo'} es la portada de un curso, una escuela o un artículo. Cámbiala antes de borrarlo.`);
+    if (used.has('body')) throw conflict(`Este archivo está dentro del artículo «${used.get('body').title}». Quítalo del texto antes de borrarlo.`);
     if (!(await Media.find(env.DB, key))) throw notFound('Archivo no encontrado.');
     await deleteObjects(env, [key]);
 }
@@ -111,6 +114,12 @@ export async function completeVideo(env, user, { key, lessonId, parts, uploadId,
     const lesson = await Lesson.find(env.DB, lessonId);
     if (!lesson || !key.startsWith(`videos/${lesson.course_id}/${lesson.id}-`)) throw badRequest('El video no corresponde a esta clase.');
     const object = await env.FILES.resumeMultipartUpload(key, uploadId).complete(parts).catch((error) => { throw uploadGone(error); });
+    // Se revisa lo que llegó antes de cambiar el video de la clase: el anterior se borra para siempre.
+    const start = await env.FILES.get(key, { range: { offset: 0, length: 12 } });
+    if (!looksLikeMp4(new Uint8Array(await start.arrayBuffer()))) {
+        await env.FILES.delete(key);
+        throw badRequest('Este archivo no es un video MP4. La clase sigue como estaba.');
+    }
     await env.DB.batch([
         Lesson.setVideoStatement(env.DB, lesson.id, key, duration),
         Media.saveVideoStatement(env.DB, { key, size: object.size, originalName: filename, userId: user.id })

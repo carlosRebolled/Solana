@@ -1,7 +1,7 @@
 // Reglas del catálogo: cursos, clases, escuelas y rutas.
 import { badRequest, conflict, forbidden, needsConfirmation, notFound, stale } from '../lib/http.js';
 import { newId } from '../lib/crypto.js';
-import { alreadySaved } from '../lib/validate.js';
+import { alreadySaved, ensureUnchanged } from '../lib/validate.js';
 import { Course } from '../models/Course.js';
 import { Lesson } from '../models/Lesson.js';
 import { School } from '../models/School.js';
@@ -14,6 +14,7 @@ import { Enrollment } from '../models/Enrollment.js';
 import { LessonProgress } from '../models/Account.js';
 import { abilities } from '../policies/StaffPolicy.js';
 import { lessonsOpen, saleOf, schoolToday } from '../lib/courseSale.js';
+import { courseChanged } from './NotificationService.js';
 
 // Campos que cambiaron, para el registro de cambios.
 const changes = (before, after) => Object.fromEntries(Object.entries(after).filter(([key, value]) => before[key] !== value));
@@ -39,6 +40,12 @@ function checkLessons(data, lessons) {
     if (data.status === 'published' && !lessons) throw badRequest('Agrega al menos una clase antes de publicar el curso.', { field: 'status' });
 }
 
+// Quedar «Disponible» sin precio se puede, pero nadie lo podría comprar: se avisa la primera vez, no en cada cambio.
+function checkPrice(data, before) {
+    const unpriced = (course) => course.status === 'published' && (course.price_cents ?? null) === null;
+    if (unpriced(data) && !unpriced(before)) throw needsConfirmation('Este curso no tiene precio. En el sitio saldrá «Por confirmar» y nadie podrá comprarlo hasta que la administración lo ponga. ¿Publicarlo de todas formas?');
+}
+
 const people = (total) => (total === 1 ? '1 persona' : `${total} personas`);
 
 // Qué ve en su campus quien ya tiene el curso: 2 = sus clases, 1 = que abre pronto (Early Bird), 0 = nada.
@@ -46,23 +53,25 @@ const accessLevel = (course) => (lessonsOpen(course) ? 2 : Number(saleOf(course)
 
 // Un curso nuevo todavía no tiene clases.
 export async function createCourse(env, id, data) {
-    if (await Course.exists(env.DB, id)) throw conflict('Ya existe un curso con ese identificador.');
+    if (await Course.exists(env.DB, id)) throw conflict('Ya existe un curso con ese identificador.', { field: 'id' });
     checkPresale(data, null, 0);
     checkLessons(data, 0);
     await Course.create(env.DB, id, data);
 }
 
-// `version`: el updated_at que tenía el formulario. `confirmed`: ya se avisó a cuántas personas afecta.
+// `version`: el updated_at que tenía el formulario. `confirmed`: ya se avisó a cuántas personas afecta y si queda sin precio.
 export async function updateCourse(env, id, data, { version = null, confirmed = false } = {}) {
     const before = await Course.find(env.DB, id);
     if (!before) throw notFound('Curso no encontrado.');
     const lessons = await Lesson.countForCourse(env.DB, id);
     checkPresale(data, before, lessons);
     checkLessons(data, lessons);
+    if (!confirmed) checkPrice(data, before);
     const students = !confirmed && accessLevel(data) < accessLevel(before) ? await Enrollment.countForCourse(env.DB, id) : 0;
     if (students) throw needsConfirmation(`${people(students)} ${students === 1 ? 'tiene' : 'tienen'} este curso y no ${students === 1 ? 'podría' : 'podrían'} ver sus clases hasta que vuelva a abrir. Si solo quieres dejar de venderlo, archívalo. ¿Cambiarlo de todas formas?`, { students });
     const updated_at = await Course.update(env.DB, id, data, version);
     if (!updated_at && !alreadySaved(before, data)) throw stale();
+    if (updated_at) await courseChanged(env, id, before, data, updated_at);
     return { changed: changes(before, data), updated_at: updated_at ?? before.updated_at };
 }
 
@@ -124,15 +133,17 @@ export const reorderLessons = (env, courseId, orderedIds) => Lesson.arrange(env.
 // ---------- Escuelas ----------
 
 export async function createSchool(env, id, data) {
-    if (await School.exists(env.DB, id) || await School.topicTaken(env.DB, data.topic)) throw conflict('Ya existe una escuela con ese identificador o tema.');
+    const taken = await School.exists(env.DB, id) ? 'id' : await School.topicTaken(env.DB, data.topic) ? 'topic' : null;
+    if (taken) throw conflict('Ya existe una escuela con ese identificador o tema.', { field: taken });
     await School.create(env.DB, id, data);
 }
 
-// Si cambia el tema, los cursos de la escuela se mueven con ella (en el mismo lote).
-export async function updateSchool(env, id, data) {
+// Si cambia el tema, los cursos de la escuela se mueven con ella (en el mismo lote). `shown`: lo que mostraba el formulario.
+export async function updateSchool(env, id, data, shown) {
     const before = await School.find(env.DB, id);
     if (!before) throw notFound('Escuela no encontrada.');
-    if (await School.topicTaken(env.DB, data.topic, { except: id })) throw conflict('Otra escuela ya usa ese tema.');
+    ensureUnchanged(shown, before, data, Object.keys(data));
+    if (await School.topicTaken(env.DB, data.topic, { except: id })) throw conflict('Otra escuela ya usa ese tema.', { field: 'topic' });
     await env.DB.batch([School.updateStatement(env.DB, id, data), Course.moveTopicStatement(env.DB, before.topic, data.topic)]);
 }
 
@@ -146,11 +157,13 @@ export async function deleteSchool(env, id) {
 // ---------- Rutas ----------
 
 export async function createPath(env, id, data) {
-    if (await LearningPath.exists(env.DB, id)) throw conflict('Ya existe una ruta con ese identificador.');
+    if (await LearningPath.exists(env.DB, id)) throw conflict('Ya existe una ruta con ese identificador.', { field: 'id' });
     await LearningPath.create(env.DB, id, data);
 }
 
-export async function updatePath(env, id, data) {
+export async function updatePath(env, id, data, shown) {
+    const before = (await LearningPath.all(env.DB)).find((path) => path.id === id);
+    if (before) ensureUnchanged(shown, before, LearningPath.cast(data), Object.keys(data));
     if (!(await LearningPath.update(env.DB, id, data))) throw notFound('Ruta no encontrada.');
 }
 

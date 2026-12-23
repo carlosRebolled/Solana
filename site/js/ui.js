@@ -1,6 +1,7 @@
 // Utilidades compartidas por las páginas con el sistema visual nuevo.
 import { courses, englishCourses, contactInfo, footerColumns, payments, findCourse, teachersForCourse, pageHref, pageUrl, withPath, findSchool as findSchoolEntry, backend, account, saleState } from './data.js';
-import { logout } from './backend.js';
+import { logout, setUnread, forgetWriting } from './backend.js';
+import { ask } from './ask.js';
 import { environment } from './environment.js';
 import { renderThemeToggle } from './theme.js';
 import { renderA11yButton } from './a11y.js';
@@ -215,7 +216,7 @@ export function courseCardUI(course, { pathId } = {}) {
     // Próximamente: todavía no hay ficha del curso; la tarjeta solo ofrece «Avísame».
     if (saleState(course) === 'soon') {
         return `<article class="course-card-ui is-soon">
-        <figure><img ${photoAttrs(course.image, '(max-width: 600px) 80vw, 280px')} alt="" loading="lazy" width="560" height="315">
+        <figure><img ${photoAttrs(course.image, '(max-width: 640px) 80vw, 340px')} alt="" loading="lazy" width="560" height="315">
             <span class="status" data-state="soon">${saleLabel(course)}</span></figure>
         <div class="course-card-body">
             <h3>${esc(title)}</h3>
@@ -228,7 +229,7 @@ export function courseCardUI(course, { pathId } = {}) {
     const mine = hasAccess(course.id) ? continueCourse(course) : null;
     const href = mine ? mine.href : withPath(link('course', course.id), pathId);
     return `<div class="fav-host">${favoriteButton(course.id, title, 'is-row')}<a class="course-card-ui${mine ? ' is-owned' : ''}" href="${esc(href)}">
-        <figure><img ${photoAttrs(course.image, '(max-width: 600px) 80vw, 280px')} alt="" loading="lazy" width="560" height="315">
+        <figure><img ${photoAttrs(course.image, '(max-width: 640px) 80vw, 340px')} alt="" loading="lazy" width="560" height="315">
             <span class="status ${course.sample ? 'is-sample' : ''}${mine ? ' is-owned' : ''}" data-state="${saleState(course)}"${mine ? '' : saleTitleAttr(course)}>${mine ? mine.status : saleLabel(course)}</span></figure>
         <div class="course-card-body">
             <h3>${esc(title)}</h3>
@@ -408,7 +409,7 @@ export function renderFooter() {
     footer.classList.add('d-footer');
     // A mitad del fundido del modo de color no se mira: el observador de arriba lo hace al terminar.
     if (!fading() || !footer.style.getPropertyValue('--foot-top')) footer.style.setProperty('--foot-top', colorAbove(footer));
-    footer.innerHTML = `<div class="d-footer-art" aria-hidden="true"><img src="./media/pie-paisaje.jpg" alt="" width="1493" height="400" loading="lazy" decoding="async"></div>
+    footer.innerHTML = `<div class="d-footer-art" aria-hidden="true"><img src="./media/pie-paisaje.jpg" alt="" width="2240" height="600" loading="lazy" decoding="async"></div>
     <div class="d-wrap d-footer-main">
         <nav class="d-footer-links" aria-label="${tr('Pie de página', 'Footer')}">${columns}</nav>
         <div class="d-footer-circles">${circles}</div>
@@ -514,13 +515,19 @@ export function startDemoSession() {
 export async function endSession() {
     if (!backend) {
         try { localStorage.removeItem(sessionKey); } catch { /* sin almacenamiento */ }
+        forgetWriting();
         return true;
     }
     try {
         await logout();
     } catch (error) {
         if (error.code !== 'unsaved') throw error;
-        if (!confirm(`${error.message} ${tr('¿Cerrar la sesión de todas formas? Esos cambios se pierden.', 'Sign out anyway? Those changes will be lost.')}`)) return false;
+        const sure = await ask({
+            icon: 'warn', title: tr('¿Cerrar la sesión de todas formas?', 'Sign out anyway?'), cancel: tr('Quedarme', 'Stay'),
+            text: `${error.message} ${tr('Si la cierras ahora, esos cambios se pierden.', 'If you sign out now, those changes will be lost.')}`,
+            options: [{ value: true, label: tr('Cerrar sesión', 'Sign out'), tone: 'danger' }]
+        });
+        if (!sure) return false;
         await logout({ force: true });
     }
     return true;
@@ -544,11 +551,34 @@ function openAccountMenu(open, { focus = true } = {}) {
     else $('account-link').focus();
 }
 
+// Notificaciones sin leer del campus: número en el menú de la cuenta, y un punto en su botón, que también lo dice en su nombre.
+// `accountName`: el nombre del botón sin el número.
+let accountName = '';
+const unreadCount = () => (account.unread ? ` <span class="account-menu-count"><span aria-hidden="true">${account.unread > 99 ? '99+' : account.unread}</span><span class="sr-only">${tr(`${account.unread} sin leer`, `${account.unread} unread`)}</span></span>` : '');
+function paintUnread() {
+    accountMenu.querySelector('[data-account-unread]')?.replaceChildren(document.createRange().createContextualFragment(`${tr('Notificaciones', 'Notifications')}${unreadCount()}`));
+    const link = accountMenu.previousElementSibling;
+    if (!link) return;
+    const waiting = getSession() ? account.unread : 0;
+    link.classList.toggle('has-unread', waiting > 0);
+    link.setAttribute('aria-label', waiting ? `${accountName}, ${tr(`${waiting} sin leer`, `${waiting} unread`)}` : accountName);
+}
+addEventListener('solara:notifications', paintUnread);
+addEventListener('solara:account', paintUnread);
+
+// Demostración: sin servidor, el número sale de lo guardado en este navegador.
+async function countDemoUnread() {
+    if (backend || !getSession() || !$('account-link')) return;
+    const { demoInbox } = await import('./campus-inbox-demo.js');
+    setUnread((await demoInbox.list()).unread);
+}
+
 function drawAccountMenu() {
     accountMenu.setAttribute('aria-label', tr('Menú de la cuenta', 'Account menu'));
     accountMenu.innerHTML = `<ul>
         <li><a href="./campus.html">${tr('Mi campus', 'My campus')}</a></li>
         <li><a href="./campus.html#cursos">${tr('Mis cursos', 'My courses')}</a></li>
+        <li><a href="./campus.html#notificaciones" data-account-unread>${tr('Notificaciones', 'Notifications')}${unreadCount()}</a></li>
         <li><a href="./campus.html#creditos">${tr('Mis créditos', 'My credits')}</a></li>
         <li><a href="./campus.html#pagos">${tr('Pagos y facturación', 'Payments and billing')}</a></li>
         <li><a href="./campus.html#perfil">${tr('Mi perfil', 'My profile')}</a></li>
@@ -633,7 +663,8 @@ function renderAccountLink() {
     const label = session ? tr('Mi campus', 'My campus') : tr('Iniciar sesión', 'Sign in');
     const name = session ? tr('Mi campus: menú de la cuenta', 'My campus: account menu') : label;
     // Si no cambió ni la sesión ni el idioma no se vuelve a dibujar: el menú puede estar abierto.
-    if (link.getAttribute('aria-label') === name) return;
+    if (accountName === name) return;
+    accountName = name;
     link.href = session ? './campus.html' : './login.html';
     link.innerHTML = `${personIcon}<span class="account-label">${label}</span>${session ? accountCaret : ''}`;
     link.setAttribute('aria-label', name);
@@ -644,6 +675,7 @@ function renderAccountLink() {
     openAccountMenu(false, { focus: false });
     if (session) {
         drawAccountMenu();
+        paintUnread();
         link.setAttribute('role', 'button');
         link.setAttribute('aria-expanded', 'false');
         link.setAttribute('aria-controls', accountMenu.id);
@@ -735,8 +767,9 @@ onLanguage(drawThemeToggle);
 document.addEventListener('solara:theme', drawThemeToggle);
 onLanguage(renderFooter);
 onLanguage(renderAccountLink);
-addEventListener('storage', ({ key }) => { if (key === sessionKey) renderAccountLink(); });
+addEventListener('storage', ({ key }) => { if (key === sessionKey) { renderAccountLink(); countDemoUnread().catch(() => {}); } });
 addEventListener('solara:account', renderAccountLink);
+countDemoUnread().catch(() => { /* sin el número, el menú funciona igual */ });
 onLanguage(renderHtmlTranslations);
 markCurrentPage();
 setupMobileMenu();

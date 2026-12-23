@@ -1,34 +1,46 @@
 // Controladores de ventas: pedidos (búsqueda, detalle, reembolso) y cupones.
 import { refresh } from '../core/events.js';
-import { toast, busy, dialog, openWith, confirmAction, formData, bindListSearch } from '../core/ui.js';
+import { toast, busy, dialog, openWith, confirmAction, startList, bindFilters, bindListSearch, bindRowMenus, bindCopy } from '../core/ui.js';
+import { readFilters } from '../core/filters.js';
 import { endOfDay, expiryNote } from '../core/format.js';
 import { Orders, Coupons, Income } from '../models/sales.js';
 import { environment } from '../../js/environment.js';
 import { xlsx, XLSX_TYPE } from '../core/xlsx.js';
 import { incomeForm, incomeSheets, incomeFileName, incomeToast } from '../views/income.js';
 import { exportUrl } from '../models/site.js';
-import { ordersPage, orderDetail, refundForm, couponsPage, couponForm } from '../views/sales.js';
+import { Courses } from '../models/catalog.js';
+import { composeMail } from './mails.js';
+import { ordersPage, orderDetail, orderQuery, refundForm, couponsPage, couponForm, ORDER_FILTERS } from '../views/sales.js';
 
 export async function orders({ el, query }) {
-    const q = query.get('q') ?? '';
-    const status = query.get('estado') ?? '';
-    const data = await Orders.search({ q, status, page: Number(query.get('page')) || 1 });
-    el.innerHTML = ordersPage({ data, q, status, exportUrl: await exportUrl('orders') });
+    startList(el, 'Pedidos');
+    const filters = readFilters(query, ORDER_FILTERS);
+    const [data, courses, csv] = await Promise.all([Orders.search({ ...orderQuery(filters), page: Number(query.get('page')) || 1 }), Courses.all(), exportUrl('orders', orderQuery(filters))]);
+    el.innerHTML = ordersPage({ data, filters, courses, exportUrl: csv });
 
-    el.querySelector('#income-excel').addEventListener('click', () => dialog(incomeForm(), { onSubmit: downloadIncome, guard: false }));
-    el.querySelector('#order-search').addEventListener('submit', (event) => {
-        event.preventDefault();
-        const values = formData(event.target);
-        location.hash = `#/pedidos?q=${encodeURIComponent(values.q)}&estado=${encodeURIComponent(values.estado)}`;
-    });
+    el.querySelector('#income-excel').addEventListener('click', openIncome);
     el.querySelector('tbody').addEventListener('click', (event) => {
         const button = event.target.closest('button');
         const id = event.target.closest('[data-order]')?.dataset.order;
         if (!button || !id) return;
+        const order = data.orders.find((item) => item.id === id);
+        if (button.matches('[data-write]')) return composeMail(button, { title: `Escribir a ${order.full_name}`, to: order.email, name: order.full_name, subject: `Tu pedido ${order.id}`, fixed: true });
+        if (button.matches('[data-detail]')) return openWith(button, () => Orders.find(id), (detail) => dialog(orderDetail(detail)));
         // El detalle trae el avance en cada curso, que hace falta para decidir un reembolso.
-        openWith(button, () => Orders.find(id), (detail) => (button.matches('[data-detail]') ? dialog(orderDetail(detail)) : dialog(refundForm(detail.order, detail.items), {
+        if (button.matches('[data-refund]')) return openWith(button, () => Orders.find(id), (detail) => dialog(refundForm(detail.order, detail.items), {
             onSubmit: async (values) => { await Orders.refund(id, values); toast('Reembolso registrado.'); refresh(); }
-        })));
+        }));
+    });
+    bindRowMenus(el);
+    bindFilters(el, 'pedidos');
+}
+
+// Las fechas se pueden escribir o elegir con un botón («Este mes»).
+function openIncome() {
+    const form = dialog(incomeForm(), { onSubmit: downloadIncome, guard: false }).querySelector('form');
+    form.addEventListener('click', (event) => {
+        const range = event.target.closest('[data-range]')?.dataset.range.split(' ');
+        if (range) [form.elements.from.value, form.elements.to.value] = range;
     });
 }
 
@@ -45,12 +57,12 @@ async function downloadIncome(values) {
     toast(incomeToast(data.orders));
 }
 
-export async function coupons({ el }) {
+export async function coupons({ el, query }) {
+    startList(el, 'Cupones');
     const list = await Coupons.all();
-    el.innerHTML = couponsPage({ coupons: list });
-    bindListSearch(el);
+    el.innerHTML = couponsPage({ coupons: list, state: query.get('estado') ?? '' });
 
-    const edit = (coupon) => dialog(couponForm(coupon), {
+    const edit = (coupon, copy) => dialog(couponForm(coupon, copy), {
         onSubmit: async (values) => {
             await Coupons.save(coupon, { ...values, expires_at: endOfDay(values.expires_at) });
             toast(`Cupón guardado.${expiryNote(values.expires_at)}`);
@@ -62,9 +74,16 @@ export async function coupons({ el }) {
         const button = event.target.closest('button');
         const code = event.target.closest('[data-code]')?.dataset.code;
         if (!button || !code) return;
-        if (button.matches('[data-edit]')) return edit(list.find((item) => item.code === code));
-        if (await confirmAction(`Se borrará el cupón ${code}. Si ya se usó en pedidos, solo se desactiva.`, { label: 'Borrar cupón' })) {
+        const coupon = list.find((item) => item.code === code);
+        if (button.matches('[data-edit]')) return edit(coupon);
+        if (button.matches('[data-copy-coupon]')) return edit(null, coupon);
+        if (button.matches('[data-delete]') && await confirmAction(`Se borrará el cupón ${code}. Si ya se usó en pedidos, solo se desactiva.`, { label: 'Borrar cupón', title: '¿Borrar el cupón?' })) {
             await busy(button, async () => { const result = await Coupons.remove(code); toast(result.disabled ? 'Cupón desactivado (ya tenía usos).' : 'Cupón borrado.'); refresh(); });
         }
     });
+    bindRowMenus(el);
+    bindCopy(el);
+    if (!list.length) return;
+    bindListSearch(el);
+    bindFilters(el, 'cupones');
 }

@@ -1,5 +1,6 @@
 // Validación de datos que llegan del navegador. Todo lo que entra se limpia y se limita aquí.
-import { badRequest } from './http.js';
+import { badRequest, stale } from './http.js';
+import { changedMeanwhile } from '../../../site/js/changed-meanwhile.js';
 
 export function text(value, { field, min = 0, max = 500, required = false, trim = true } = {}) {
     if (value === undefined || value === null) {
@@ -65,6 +66,10 @@ export const version = (value) => (typeof value === 'string' && value ? value.sl
 // ¿Lo que se manda ya es lo guardado? Pasa cuando se corta la conexión justo después de guardar y se intenta otra vez:
 // no es un choque con otra persona. Los datos que no vienen (undefined) no cuentan.
 export const alreadySaved = (row, data) => Object.entries(data).every(([key, value]) => value === undefined || row[key] === value);
+// Lo mismo para lo que no lleva esa fecha: el formulario manda en `before` lo que mostraba al abrirse (ver changedMeanwhile).
+export function ensureUnchanged(before, current, next, keys) {
+    if (changedMeanwhile(before, current, next, keys)) throw stale();
+}
 
 export function slug(value, { field = 'id' } = {}) {
     const result = text(value, { field, min: 2, max: 60, required: true }).toLowerCase();

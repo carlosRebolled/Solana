@@ -39,6 +39,10 @@ body.adm { margin: 0; font: 15px/1.5 Inter, system-ui, -apple-system, "Segoe UI"
 html:root[data-a11y-text="large"] { --adm-zoom: 1.15; }
 html:root[data-a11y-text="xlarge"] { --adm-zoom: 1.3; }
 html:root[data-a11y-scale] { --adm-zoom: calc(1 + (var(--a11y-scale, 1) - 1) * .8); }
+/* Las ventanas y los avisos del sitio miden en rem y en vw: ya crecen con la letra. Con el zoom encima crecían dos veces y se
+   salían de la pantalla. El aviso del entorno conserva el zoom, porque su alto se mide así para la barra lateral. */
+body.adm > :is(.ask, .a11y-dialog, .adm-toasts), .adm-dialog > .adm-toasts { zoom: calc(1 / var(--adm-zoom, 1)); }
+body.adm > .env-banner { font-size: 13.5px; }
 
 .adm-shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100vh; }
 .adm-side { position: sticky; top: var(--env-banner-h, 0px); height: calc(100dvh / var(--adm-zoom, 1) - var(--env-banner-h, 0px)); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; background: var(--color-section); border-right: 1px solid var(--color-border-soft); }
@@ -77,7 +81,12 @@ html:root[data-theme="light"] .adm-brand img { filter: brightness(.45) saturate(
 .adm-head h1 { margin: 0; font-size: 26px; line-height: 1.2; overflow-wrap: anywhere; }
 /* El título recibe el foco al cambiar de sección para que el lector de pantalla lo anuncie: no es un botón. */
 .adm-head h1:focus { outline: none; }
-.adm-head p { margin: 4px 0 0; }
+.adm-head p { margin: 4px 0 0; max-width: 75ch; }
+.adm .adm-head h2 { margin: 0; }
+/* Con un subtítulo largo, el botón principal se queda junto al título. */
+.adm-head > div:not(.adm-actions) { flex: 1 1 360px; min-width: 0; }
+.adm-head > .adm-actions { flex: none; max-width: 100%; }
+.adm-head:has(> .adm-avatar) { align-items: flex-start; }
 .adm-crumb { font-size: 13px; margin-bottom: 6px; }
 .adm h2 { font-size: 18px; margin: 0 0 12px; }
 .adm h3 { font-size: 15px; margin: 0 0 6px; }
@@ -85,6 +94,7 @@ html:root[data-theme="light"] .adm-brand img { filter: brightness(.45) saturate(
 .adm-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 7px 14px; border-radius: 8px; border: 1px solid transparent; background: var(--color-accent); color: var(--color-accent-ink); font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap; }
 .adm-btn:hover { filter: brightness(1.06); }
 .adm-btn[disabled] { opacity: .55; cursor: not-allowed; }
+[inert] > .adm-head .adm-btn[disabled], [inert] > .adm-bar .adm-btn[disabled] { opacity: 1; }
 .adm-btn.ghost { background: transparent; color: var(--color-text-primary); border-color: var(--color-border); }
 .adm-btn.ghost:hover { background: var(--color-hover); }
 .adm-btn.danger { background: transparent; color: var(--color-error); border-color: color-mix(in srgb, var(--color-error) 60%, transparent); }
@@ -116,25 +126,118 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-pending li > .adm-icon { color: var(--color-accent); }
 .adm-two { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
 .adm-two > * { min-width: 0; }
+.adm-two:has(> .adm-column) { align-items: start; }
 
 /* «relative»: sin eso, los textos solo para lectores de pantalla se salen de la tabla y ensanchan la página. */
 .adm-table-wrap { position: relative; overflow-x: auto; border: 1px solid var(--color-border-soft); border-radius: 12px; background: var(--color-surface); }
-.adm-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.adm-table th, .adm-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--color-border-soft); vertical-align: middle; }
+.adm-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+.adm-table th, .adm-table td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--color-border-soft); line-height: 1.4; vertical-align: middle; }
 .adm-table th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--color-text-muted); font-weight: 600; background: var(--color-section); }
 .adm-table tr:last-child td { border-bottom: 0; }
-.adm-table tbody tr:hover { background: var(--color-hover); }
+.adm-table tbody tr:hover > td { background: var(--color-hover); }
+.adm-table .nowrap { white-space: nowrap; }
+/* Dos renglones como máximo: las filas quedan de alto parejo. El texto completo va en su ventana o en el title. */
+.adm-clip { min-width: 112px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* El descuento de un pedido: un código de cupón muy largo se parte en vez de ensanchar la tabla. */
+.adm-extra { display: inline-block; min-width: 96px; overflow-wrap: anywhere; }
+.adm-table td.is-actions { width: 1%; }
+.adm-table td.is-actions .adm-actions { flex-wrap: nowrap; justify-content: flex-end; }
+.adm-table td.is-check, .adm-table th.is-check { width: 1%; padding-right: 0; }
+.adm-table td.is-check input, .adm-table th.is-check input { display: block; width: 18px; height: 18px; margin: 0; accent-color: var(--color-accent); }
+/* Desde este ancho del contenido caben todas las tablas: el encabezado se queda arriba al bajar. */
+@container (max-width: 1040px) { .adm-table th, .adm-table td { padding-inline: 9px; } }
+@container (min-width: 930px) {
+    .adm-table-wrap:has(> .adm-table.stack) { overflow: visible; }
+    .adm-table.stack thead th { position: sticky; top: var(--env-banner-h, 0px); z-index: 2; }
+    .adm-table.stack thead th:first-child { border-top-left-radius: 11px; }
+    .adm-table.stack thead th:last-child { border-top-right-radius: 11px; }
+    .adm-table tbody tr:last-child > td:first-child { border-bottom-left-radius: 11px; }
+    .adm-table tbody tr:last-child > td:last-child { border-bottom-right-radius: 11px; }
+}
 .adm-table td.num, .adm-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .adm-table img { width: 56px; height: 38px; object-fit: cover; border-radius: 6px; display: block; }
 .adm-empty { padding: 28px; text-align: center; color: var(--color-text-muted); }
+.adm-table td.adm-empty { padding: 36px 20px; text-align: center; }
+.adm-empty > .adm-icon { width: 30px; height: 30px; margin-bottom: 8px; color: var(--color-accent); }
+.adm-empty > p { max-width: 52ch; margin: 0 auto 12px; }
+.adm-empty > p:last-child { margin-bottom: 0; }
+/* Mientras llega una lista. */
+.adm-skeleton { display: grid; gap: 1px; border: 1px solid var(--color-border-soft); border-radius: 12px; overflow: hidden; background: var(--color-border-soft); }
+.adm-skeleton > span { display: block; height: 56px; background: linear-gradient(90deg, var(--color-surface-raised) 0 0) 16px 50% / 28% 12px no-repeat, linear-gradient(90deg, var(--color-surface-raised) 0 0) 58% 50% / 18% 12px no-repeat, var(--color-surface); }
+.adm-skeleton > span:nth-of-type(2n) { background-size: 21% 12px, 24% 12px, auto; }
+.adm-skeleton > span:first-of-type { height: 38px; }
+@media (prefers-reduced-motion: no-preference) { .adm-skeleton > span { animation: adm-wait 1.4s ease-in-out infinite alternate; } @keyframes adm-wait { to { opacity: .55; } } }
 
-.adm-badge { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; background: var(--color-surface-raised); color: var(--color-text-secondary); white-space: nowrap; }
-.adm-badge.ok { background: var(--color-lime); color: var(--color-text-primary); }
-.adm-badge.warn { background: var(--color-sun); color: var(--color-text-primary); }
-.adm-badge.bad { background: var(--color-error-surface); color: var(--color-error); }
-.adm-badge.info { background: var(--color-sky); color: var(--color-text-primary); }
+/* Personas: iniciales, nombre y correo. */
+.adm-person { display: flex; align-items: center; gap: 10px; min-width: 190px; }
+.adm-person > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.adm-avatar { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, var(--tone, #A8CBB9) 22%, var(--color-background)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-text-primary) 14%, transparent); color: var(--color-text-primary); font-size: 12px; font-weight: 700; }
+.adm-avatar.is-big { width: 56px; height: 56px; font-size: 20px; }
+
+/* Estados: un punto de color, un borde y el texto. El color nunca es la única pista. */
+.adm-badge { --dot: var(--color-text-muted); display: inline-block; max-width: 100%; padding: 0 9px 0 8px; border: 1px solid color-mix(in srgb, var(--dot) 45%, transparent); border-radius: 99px; background: color-mix(in srgb, var(--dot) 14%, var(--color-background)); color: var(--color-text-primary); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.adm-badge::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--dot); vertical-align: 1px; }
+.adm-badge.ok { --dot: var(--d-success); }
+.adm-badge.warn { --dot: var(--d-warning); }
+.adm-badge.bad { --dot: var(--d-danger); }
+.adm-badge.info { --dot: var(--color-accent); }
+/* Con los colores del sistema (alto contraste de Windows) el punto se dibuja con el color del texto. */
+@media (forced-colors: active) { .adm-badge::before { background: CanvasText; forced-color-adjust: none; } .adm-avatar { border: 1px solid; } }
 
 .adm-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
+/* Barra de filtros de las listas (core/filters.js): filtros rápidos, buscador, listas desplegables y «Más filtros». */
+.adm-bar { display: grid; gap: 10px; margin-bottom: 12px; }
+.adm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.adm a.adm-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 12px; border: 1px solid var(--color-border); border-radius: 99px; background: transparent; color: var(--color-text-secondary); font-size: 13px; font-weight: 600; line-height: 1.3; text-decoration: none; }
+.adm a.adm-chip:hover { background: var(--color-hover); color: var(--color-text-primary); }
+.adm a.adm-chip[aria-current="true"] { border-color: transparent; background: var(--color-accent); color: var(--color-accent-ink); }
+.adm a.adm-chip.is-zero { border-style: dashed; color: var(--color-text-muted); font-weight: 500; }
+.adm a.adm-chip.is-tag { min-height: 28px; padding: 2px 10px; background: var(--color-surface-raised); color: var(--color-text-primary); overflow-wrap: anywhere; }
+.adm a.adm-chip.is-tag > [aria-hidden] { font-size: 16px; line-height: 1; }
+.adm-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.adm-search { position: relative; flex: 1 1 220px; min-width: 0; max-width: 420px; --field-pad: 36px; }
+.adm-search .adm-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--color-text-muted); pointer-events: none; }
+.adm-filter { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; color: var(--color-text-secondary); font-size: 13px; font-weight: 600; }
+.adm-filter > span { flex: none; }
+.adm-filter > select, .adm-filter > input { min-width: 0; font-size: 14px; font-weight: 400; }
+.adm-filter > select { max-width: 200px; }
+.adm-more > summary { display: inline-flex; align-items: center; min-height: 34px; padding: 0 4px; border-radius: 6px; color: var(--color-accent); font-size: 13px; font-weight: 600; cursor: pointer; }
+.adm-more > summary::marker { content: none; }
+.adm-more > summary::-webkit-details-marker { display: none; }
+.adm-more > summary::after { content: ""; width: 7px; height: 7px; margin: -4px 2px 0 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.adm-more[open] > summary::after { margin-top: 3px; transform: rotate(225deg); }
+.adm-more[open] { flex: 1 1 100%; }
+.adm-more-body { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 8px; padding: 12px 14px; border: 1px solid var(--color-border-soft); border-radius: 10px; background: var(--color-surface); }
+.adm-result { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 30px; margin-bottom: 10px; font-size: 14px; }
+.adm-result > p { margin: 0; }
+.adm-result > [data-result] { font-weight: 600; font-variant-numeric: tabular-nums; }
+.adm-result .adm-link { align-self: center; }
+/* Acciones sobre las filas marcadas. */
+.adm-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 14px; border: 1px solid var(--color-border-soft); border-radius: 10px; background: var(--color-surface); }
+.adm-bulk > p { margin: 0; }
+.adm-bulk.is-on { position: sticky; top: calc(var(--env-banner-h, 0px) + 8px); z-index: 4; border-color: var(--color-accent); background: var(--color-surface-raised); box-shadow: var(--shadow-raised); }
+/* Menú «⋯» de una fila (popover del navegador; lo coloca bindRowMenus). */
+/* Copiar un código. */
+.adm-copy-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-left: 2px; border: 0; border-radius: 6px; background: none; color: var(--color-text-muted); vertical-align: middle; cursor: pointer; }
+.adm-copy-btn:hover { background: var(--color-hover); color: var(--color-text-primary); }
+.adm-dots { min-width: 34px; padding-inline: 6px; }
+.adm-menu { position: fixed; inset: auto; margin: 0; min-width: 190px; max-width: calc(100vw - 16px); padding: 6px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface-raised); color: var(--color-text-primary); box-shadow: var(--shadow-raised); }
+.adm-menu:popover-open { display: grid; gap: 2px; }
+.adm-menu > .adm-btn { justify-content: flex-start; width: 100%; min-height: 38px; border-color: transparent; text-align: left; white-space: normal; }
+.adm-menu-note { max-width: 260px; margin: 0; padding: 6px 10px; color: var(--color-text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.adm-menu .adm-media-move { margin: 0; padding: 4px 10px 8px; }
+/* Datos principales de una ficha y avance de un curso. */
+.adm-facts { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 18px; }
+.adm-facts > div { flex: 1 1 150px; min-width: min-content; max-width: 100%; padding: 12px 16px; border: 1px solid var(--color-border-soft); border-radius: 12px; background: var(--color-surface); }
+.adm-facts dt { color: var(--color-text-muted); font-size: 13px; }
+.adm-facts dd { margin: 2px 0 0; font-size: 18px; font-weight: 700; overflow-wrap: break-word; }
+.adm-facts dd small { display: block; color: var(--color-text-muted); font-size: 12px; font-weight: 500; }
+.adm-meter { display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.adm-meter > .adm-meter-track { flex: 1 1 60px; max-width: 160px; }
+.adm-meter small { flex: none; color: var(--color-text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
+.adm-meter-track { display: block; height: 7px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--color-accent) 20%, var(--color-surface)); }
+.adm-meter-track > span { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); }
+@media (forced-colors: active) { .adm-meter-track { border: 1px solid; } .adm-meter-track > span { background: CanvasText; forced-color-adjust: none; } }
 .adm-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .adm-field > span { font-size: 13px; font-weight: 600; color: var(--color-text-secondary); }
 .adm-field small { color: var(--color-text-muted); font-size: 12px; overflow-wrap: anywhere; }
@@ -144,9 +247,12 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-file-name { overflow-wrap: anywhere; }
 .adm-file-pick { margin-bottom: 6px; }
 .adm input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .adm select, .adm textarea {
-    width: 100%; min-height: 38px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--color-background); color: var(--color-text-primary); font: inherit;
+    width: 100%; min-height: 38px; padding: 7px 10px 7px var(--field-pad, 10px); border-radius: 8px; border: 1px solid var(--color-border); background: var(--color-background); color: var(--color-text-primary); font: inherit;
 }
 .adm textarea { min-height: 84px; resize: vertical; }
+/* Un campo que esta cuenta no puede cambiar se ve distinto, pero se lee igual de bien. */
+.adm-form input:disabled, .adm-form select:disabled, .adm-form textarea:disabled { border-style: dashed; background: transparent; color: var(--color-text-muted); -webkit-text-fill-color: currentColor; opacity: 1; cursor: not-allowed; }
+.adm ::placeholder { color: var(--color-text-muted); opacity: 1; }
 .adm input[aria-invalid="true"], .adm select[aria-invalid="true"], .adm textarea[aria-invalid="true"] { border-color: var(--color-error); }
 .adm-form { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
 .adm-form .wide { grid-column: 1 / -1; }
@@ -178,7 +284,9 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-check { display: flex; gap: 8px; align-items: center; }
 .adm-check input { width: 18px; height: 18px; accent-color: var(--color-accent); }
 .adm-form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 16px; }
-.adm-form-foot > .adm-error { margin: 0 auto 0 0; }
+/* El error, en su propio renglón encima de los botones. Vacío no ocupa lugar, pero sigue ahí para que el lector de pantalla lo anuncie. */
+.adm-form-foot > :is(.adm-error, .adm-note) { flex: 1 1 100%; order: -1; margin: 0; }
+.adm-form-foot > .adm-error:empty { flex: 0 0 0; margin-right: -8px; }
 .adm-error { color: var(--color-error); font-size: 14px; margin: 8px 0 0; }
 /* Fecha estimada que ya pasó. */
 .adm-late { color: var(--color-error); font-weight: 600; }
@@ -186,9 +294,55 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-steps li { margin-bottom: 6px; overflow-wrap: anywhere; }
 
 .adm-lessons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.adm-lesson { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--color-border-soft); border-radius: 10px; background: var(--color-background); }
-.adm-lesson .pos { font-weight: 700; color: var(--color-text-muted); text-align: center; }
-.adm-lesson strong { display: block; }
+.adm-lesson { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--color-border-soft); border-radius: 10px; background: var(--color-background); }
+.adm-lesson .pos { min-width: 20px; font-weight: 700; color: var(--color-text-muted); text-align: center; font-variant-numeric: tabular-nums; }
+.adm-lesson strong { display: block; overflow-wrap: anywhere; }
+.adm-lesson > .adm-actions { flex-wrap: nowrap; }
+.adm-lesson-move { display: inline-flex; align-items: center; gap: 2px; }
+.adm-lesson-move .adm-btn { width: 30px; padding: 0; border-color: transparent; }
+.adm-lesson-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; }
+
+/* Página larga (ficha de un curso, Ajustes): índice de sus partes, fijo a la izquierda. Donde no cabe, una fila que se desliza. */
+.adm-sections { --index-top: calc(var(--env-banner-h, 0px) + 12px); }
+.adm-index { position: sticky; top: var(--env-banner-h, 0px); z-index: 6; display: flex; gap: 6px; margin: 0 0 14px; padding: 8px 2px; overflow-x: auto; background: var(--color-background); scrollbar-width: thin; }
+.adm-index a { flex: none; display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 12px; border: 1px solid var(--color-border-soft); border-radius: 8px; color: var(--color-text-secondary); font-size: 14px; font-weight: 600; line-height: 1.3; text-decoration: none; }
+.adm-index a:hover { background: var(--color-hover); color: var(--color-text-primary); }
+.adm-index a[aria-current="true"] { border-color: var(--color-accent); background: var(--color-surface-raised); color: var(--color-text-primary); }
+.adm-index-warn { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--d-warning); }
+@media (forced-colors: active) { .adm-index-warn { background: CanvasText; forced-color-adjust: none; } }
+.adm-sections [data-part] { scroll-margin-top: calc(var(--env-banner-h, 0px) + 70px); }
+.adm-sections [data-part] :is(h2, legend):focus { outline: none; }
+.adm-sections-body { min-width: 0; }
+@container (min-width: 820px) {
+    .adm-sections { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: start; }
+    .adm-index { top: var(--index-top); flex-direction: column; gap: 2px; margin: 0; padding: 0; overflow: visible; background: none; }
+    .adm-index a { border-color: transparent; }
+    .adm-index a > span:first-child { flex: 1; min-width: 0; }
+    .adm-index a[aria-current="true"] { border-color: transparent; box-shadow: inset 3px 0 0 var(--color-accent); }
+    .adm-sections [data-part] { scroll-margin-top: var(--index-top); }
+}
+@container (min-width: 901px) {
+    .adm-table.is-courses td.is-main { width: 30%; }
+    .is-courses td[data-label="Clases"] .adm-small { display: block; white-space: nowrap; }
+}
+/* Guía de páginas de «Textos del sitio»: en pantalla angosta la reemplaza una lista desplegable. */
+.is-guide > .adm-index { display: none; }
+.is-guide .adm-index small { display: block; color: var(--color-text-secondary); font-size: 12px; font-weight: 500; }
+.adm-guide-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 10px; }
+.adm-guide-title h2 { margin: 0; }
+.adm-guide-select { margin-bottom: 14px; }
+.adm-table.is-texts td.is-main { overflow-wrap: anywhere; }
+.adm-more-rows { margin: 14px 0; text-align: center; }
+.adm-table td.is-cover { width: 1%; }
+.adm-path-courses { margin: 0; padding-left: 20px; }
+@container (min-width: 820px) {
+    .is-guide > .adm-index { display: flex; max-height: calc(100vh - var(--index-top) - 12px); overflow-y: auto; }
+    .adm-guide-select { display: none; }
+}
+/* Lo que le falta a un curso, con enlace a donde se resuelve. */
+.adm-lacks { display: flex; flex-wrap: wrap; gap: 4px; min-width: 120px; }
+.adm-lacks a { text-decoration: none; }
+.adm-lacks a:hover .adm-badge { background: var(--color-hover); text-decoration: underline; text-underline-offset: 2px; }
 .adm-progress { height: 8px; border-radius: 99px; background: var(--color-surface-raised); overflow: hidden; margin-top: 6px; }
 .adm-progress span { display: block; height: 100%; background: var(--color-accent); width: 0; transition: width .2s; }
 
@@ -201,22 +355,41 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-bars i { width: 100%; max-width: 24px; background: var(--color-accent); border-radius: 4px 4px 0 0; }
 .adm-chart-days { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; }
 .adm-chart-data summary { margin-bottom: 8px; color: var(--color-accent); font-size: 13px; cursor: pointer; }
+/* Gráficas de core/charts.js. */
+.adm-plot { margin: 0; }
+.adm-plot-read { margin: 0 0 14px; color: var(--color-text-secondary); font-size: 13px; }
+.adm-plot-body { position: relative; padding-left: 64px; }
+.adm-plot-y small { position: absolute; left: 0; transform: translateY(50%); color: var(--color-text-muted); font-size: 12px; }
+.adm-plot svg { display: block; overflow: hidden; }
+.adm-plot .grid { stroke: var(--color-border-soft); stroke-width: 1; }
+.adm-plot .bar { fill: var(--color-accent); }
+.adm-plot .hit { fill: transparent; }
+.adm-plot .is-on .hit { fill: var(--color-hover); }
+.adm-plot .adm-chart-days { padding-left: 64px; }
+.adm-rank { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.adm-rank li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+.adm-rank .adm-meter-track { grid-column: 1 / -1; }
+.adm-spark { display: block; margin-top: 8px; color: var(--color-accent); }
 .adm-list { list-style: none; margin: 0; padding: 0; }
 .adm-list li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--color-border-soft); }
 /* Sin esto, la etiqueta se estira a lo alto cuando el texto de al lado ocupa dos renglones. */
 .adm-list li > .adm-badge { align-self: center; }
+.adm-list li > .adm-btn, .adm-list li > .adm-actions { flex: none; align-self: center; }
+/* Una etiqueta larga pasa a dos renglones antes que ensanchar la página (320 a 360 px). */
+.adm-list li { flex-wrap: wrap; }
+.adm-list li > :first-child { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.adm-list .adm-badge { white-space: normal; }
 .adm-list li:last-child { border-bottom: 0; }
 
 .adm-gate { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
 .adm-login { width: min(460px, 100%); background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 14px; }
 .adm-login h1 { margin: 0; font-size: 22px; }
 
-/* Los clics pasan de largo: un aviso nunca impide usar el botón que tiene debajo. Con una ventana abierta sale arriba,
-   porque los botones de la ventana están al final. */
-.adm-toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 60; max-width: min(420px, calc(100vw - 32px)); pointer-events: none; }
+/* Avisos emergentes (css/toasts.css). Los clics pasan de largo, menos en la equis: un aviso nunca impide usar el botón que
+   tiene debajo. Con una ventana abierta salen arriba, porque los botones de la ventana están al final. */
+.adm-toasts { --toast-bg: var(--color-surface-raised); --toast-ink: var(--color-text-primary); --toast-soft: var(--color-text-secondary); --toast-line: var(--color-border); --toast-mark: var(--color-accent); --toast-mark-ink: var(--color-accent-ink); --toast-alarm: var(--color-error); right: 16px; bottom: 16px; }
 .adm-dialog .adm-toasts { top: 16px; bottom: auto; }
-.adm-toast { padding: 12px 14px; border-radius: 10px; background: var(--color-surface-raised); border: 1px solid var(--color-border); box-shadow: var(--shadow-raised); }
-.adm-toast.error { border-color: var(--color-error); color: var(--color-error); }
+.adm-toasts > .adm-toast { pointer-events: none; }
 
 /* El alto va en % y no en vh: con el texto agrandado, vh crece y los botones de abajo quedarían fuera de la pantalla. */
 .adm-dialog { width: min(640px, calc(100vw - 24px)); max-height: calc(100% - 40px); border: 1px solid var(--color-border); border-radius: 14px; padding: 0; background: var(--color-surface); color: var(--color-text-primary); }
@@ -255,19 +428,40 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
    texto agrandado). */
 .adm-main { container-type: inline-size; }
 @container (max-width: 900px) {
-    .adm-lesson { grid-template-columns: 34px minmax(0, 1fr); }
-    .adm-lesson > .adm-actions { grid-column: 1 / -1; }
+    .adm-lesson { grid-template-columns: auto minmax(0, 1fr); }
+    .adm-lesson > .adm-actions { grid-column: 1 / -1; flex-wrap: wrap; }
     .adm-table.stack thead { display: none; }
-    .adm-table.stack tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); column-gap: 32px; padding: 10px 12px; border-bottom: 1px solid var(--color-border-soft); }
-    .adm-table.stack td.adm-empty { grid-column: 1 / -1; }
-    /* Cada celda: la etiqueta a la izquierda y el contenido junto a la derecha (nombre y correo no se separan). */
-    .adm-table.stack td { display: block; padding: 4px 0; border: 0; text-align: right; overflow-wrap: anywhere; }
-    .adm-table.stack td::before { content: attr(data-label); float: left; margin-right: 12px; font-weight: 600; color: var(--color-text-muted); text-align: left; }
-    .adm-table.stack td::after { content: ""; display: block; clear: both; }
-    .adm-table.stack td:not([data-label])::before, .adm-table.stack td.adm-empty::before { content: none; }
-    .adm-table.stack td.num { text-align: right; }
+    /* Cada fila es una tarjeta compacta: arriba lo principal y su estado; debajo, los demás datos uno al lado del otro. */
+    .adm-table.stack tr { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 14px; padding: 12px; border-bottom: 1px solid var(--color-border-soft); }
+    .adm-table.stack tbody tr:last-child { border-bottom: 0; }
+    .adm-table.stack tbody tr:hover > td { background: none; }
+    .adm-table.stack td { flex: 0 1 auto; min-width: 0; max-width: 100%; padding: 0; border: 0; font-size: 13px; overflow-wrap: anywhere; }
+    .adm-table.stack td.num { text-align: left; }
+    .adm-table.stack td::before { content: attr(data-label); margin-right: 6px; font-weight: 500; color: var(--color-text-muted); }
+    .adm-table.stack :is(td.is-main, td.is-state, td.is-actions, td.is-check, td.adm-empty, td:not([data-label]))::before { content: none; }
+    .adm-table.stack td.is-main { order: -2; flex: 1 1 max(55%, 180px); font-size: 15px; }
+    .adm-table.stack tr:not(:has(> td.is-state)) > td.is-main { flex-basis: 100%; }
+    .adm-table.stack td.is-state { order: -1; }
+    .adm-table.stack td.is-check { order: -3; flex: none; width: auto; }
+    /* La portada va a la izquierda del nombre. */
+    .adm-table.stack td.is-cover { order: -3; flex: none; width: auto; }
+    .adm-table.stack td.is-cover::before { content: none; }
+    .adm-table.stack tr > td.is-cover + td.is-main { flex: 1 1 calc(100% - 90px); }
+    .adm-lacks { display: inline-flex; min-width: 0; vertical-align: middle; }
+    /* Lo principal y su estado van solos en el primer renglón; un dato vacío no se muestra. */
+    .adm-table.stack tr:has(> td.is-state)::after { content: ''; order: -1; flex: 1 1 100%; }
+    .adm-table.stack td:has(> .adm-none:only-child) { display: none; }
+    .adm-table.stack td.is-wide { flex: 1 1 100%; }
+    .adm-table.stack td.is-actions { flex: 1 1 100%; width: auto; }
+    .adm-table.stack td.is-actions .adm-actions { flex-wrap: wrap; justify-content: flex-start; margin-top: 4px; }
+    .adm-table.stack td.adm-empty { flex: 1 1 100%; padding: 28px 12px; text-align: center; }
+    .adm-person { min-width: 0; }
+    .adm-clip { display: inline; }
+    .adm-clip + .adm-clip { display: block; }
 }
 /* Celular con el texto muy agrandado: los botones largos pasan a dos renglones. */
+/* En el celular las flechas van una sobre otra: el nombre de la clase se queda con el ancho. */
+@container (max-width: 480px) { .adm-lesson-move { flex-direction: column; } }
 @container (max-width: 260px) { .adm-btn, .adm-badge { white-space: normal; } }
 @media (prefers-reduced-motion: reduce) { .adm-progress span { transition: none; } }
 .adm .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -282,7 +476,7 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-tabs a[aria-current="page"] { border-color: var(--color-accent); color: var(--color-text-primary); }
 .adm-count-soft { min-width: 20px; padding: 0 6px; border-radius: 99px; background: var(--color-surface-raised); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; text-align: center; }
 .adm-media { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; align-items: start; }
-.adm-folders { position: sticky; top: 12px; padding: 12px; border: 1px solid var(--color-border-soft); border-radius: 12px; background: var(--color-background); }
+.adm-folders { position: sticky; top: calc(var(--env-banner-h, 0px) + 12px); padding: 12px; border: 1px solid var(--color-border-soft); border-radius: 12px; background: var(--color-background); }
 .adm-folders ul { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .adm-folders a { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; color: var(--color-text-secondary); text-decoration: none; overflow-wrap: anywhere; }
 .adm-folders a::before { content: ""; flex: none; width: 14px; height: 11px; margin-right: 2px; border: 1.5px solid currentColor; border-radius: 2px 2px 3px 3px; opacity: .6; }
@@ -318,7 +512,8 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-pick-thumb.is-logo img { padding: 8px; object-fit: contain; }
 .adm-pick-text { display: flex; flex-direction: column; gap: 2px; font-size: 13px; overflow-wrap: anywhere; }
 .adm-pick-text small { color: var(--color-text-secondary); }
-.adm-media-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 12px 12px; margin-top: auto; }
+.adm-media-uses { margin-top: 4px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; color: var(--color-text-secondary); }
+.adm-media-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 12px 12px; margin-top: auto; }
 @media (max-width: 760px) {
     .adm-media { grid-template-columns: minmax(0, 1fr); }
     .adm-folders { position: static; }
@@ -335,11 +530,15 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-picker-preview.is-logo { width: 40px; padding: 4px; background: repeating-conic-gradient(rgba(127, 127, 127, .16) 0 25%, transparent 0 50%) 0 0 / 10px 10px; }
 .adm-picker-preview.is-logo img { object-fit: contain; }
 .adm-picker-upload { flex: none; white-space: nowrap; }
+/* La portada de un curso se ve grande, con la forma que tiene en el catálogo. */
+.adm-picker.is-large .adm-picker-preview:not(.is-logo) { width: min(280px, 100%); height: auto; aspect-ratio: 16 / 10; border-radius: 10px; }
+.adm-picker.is-large .adm-picker-row { align-items: flex-end; }
+.adm-picker.is-large .adm-picker-row select { flex: 1 1 200px; }
 .adm-picker [data-picker-status] { color: var(--color-text-muted); font-size: 12px; }
 .adm-note { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--color-border-soft); border-left: 3px solid var(--color-accent); border-radius: 8px; background: var(--color-surface); color: var(--color-text-secondary); }
 
 /* Convenios: código y lista de cursos que cubre. */
-.adm-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .875rem; letter-spacing: .03em; }
+.adm-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; letter-spacing: .03em; }
 .adm-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 6px 16px; margin: 0; padding: 10px 12px; border: 1px solid var(--color-border-soft, #ccc); }
 .adm-choices legend { padding: 0 4px; font-weight: 600; }
 .adm-choices > small { grid-column: 1 / -1; }

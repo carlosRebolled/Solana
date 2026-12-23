@@ -99,7 +99,7 @@ test('carpetas: dentro de una, agregar varias de una vez o borrarla; cada archiv
     // En cada tarjeta, la lista de carpetas con la suya elegida y «+ Nueva carpeta…». Ya no hay que escribir.
     const page = mediaPage({ media, folders: saved, section: 'image' });
     const bosque = page.split('data-key="images/bosque.jpg"')[1].split('</li>')[0];
-    assert.match(bosque, /<select data-move aria-label="Carpeta de «bosque.jpg»">/);
+    assert.match(bosque, /<select data-move aria-label="Carpeta de «Bosque»">/);
     assert.match(bosque, /<option value="" >Sin carpeta<\/option>/);
     assert.match(bosque, /<option value="Cursos" selected>Cursos<\/option>/);
     assert.match(bosque, /<option value="Vacía" >Vacía<\/option>/, 'también las carpetas vacías');
@@ -121,15 +121,15 @@ test('carpetas: dentro de una, agregar varias de una vez o borrarla; cada archiv
     assert.doesNotMatch(full, /type="submit"/);
 
     // Carpeta nueva desde la lista de un archivo: avisa que se moverá ahí.
-    assert.match(folderForm('image', media[2]), /«suelta.jpg» se moverá a esta carpeta/);
+    assert.match(folderForm('image', media[2]), /«Suelta» se moverá a esta carpeta/);
     assert.match(folderForm('logo'), /Por ejemplo «Aliados»/);
     assert.match(folderForm('image'), /type="submit">Crear carpeta/);
 });
 
 test('selectores: miniatura de la portada, logos como ícono y «Subir nueva» sin viajar con el formulario', () => {
     const image = imagePicker('image', 'Imagen', ['field', 'forest'], 'forest');
-    assert.match(image, /<option value="forest" data-src="\.\/media\/forest\.jpg" selected>/);
-    assert.match(image, /<img src="\.\/media\/forest\.jpg"/);
+    assert.match(image, /<option value="forest" data-src="\.\/media\/480\/forest\.webp" selected>Selva con neblina/);
+    assert.match(image, /<img src="\.\/media\/480\/forest\.webp"/, 'la copia liviana');
     assert.match(image, /Subir nueva<input type="file"[^>]*data-picker-upload/);
     assert.doesNotMatch(image.split('data-picker-upload')[0].split('<label class="adm-btn').pop(), /name=/);
     const logos = [{ value: 'logo:solara.png', label: 'solara.png', src: './media/logos/solara.png' }];
@@ -153,9 +153,9 @@ test('selectores: nombre del archivo subido sin tildes ni espacios, y sin pisar 
 test('archivos: «Reemplazar» en cada imagen o logo; los videos llevan a su clase', () => {
     const logos = mediaPage({ media, section: 'logo' });
     // El campo de archivo se puede alcanzar con el tabulador (no lleva «hidden») y dice qué archivo cambia.
-    assert.match(logos, /Reemplazar<input type="file" class="sr-only" accept="image\/png,image\/webp,image\/jpeg" data-replace aria-label="Reemplazar «solara.png»">/);
+    assert.match(logos, /Reemplazar<input type="file" class="sr-only" accept="image\/png,image\/webp,image\/jpeg" data-replace aria-label="Reemplazar «Solara»">/);
     const videos = mediaPage({ media: [{ ...media[4], course_id: 'campo' }], section: 'video' });
-    assert.match(videos, /href="#\/cursos\/campo">Cambiar en la clase/);
+    assert.match(videos, /href="#\/cursos\/campo\?seccion=clases">Cambiar en la clase/);
 });
 
 test('archivos: lo que viene con el sitio no se borra; si se reemplazó, puede volver a la versión original', () => {

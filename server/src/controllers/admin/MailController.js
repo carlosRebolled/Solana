@@ -5,14 +5,17 @@ import { mailStatus } from '../../lib/mail.js';
 import { authorize } from '../../policies/StaffPolicy.js';
 import { SentMail } from '../../models/SentMail.js';
 import { sendStaffMail } from '../../services/MailService.js';
-import { auditFilterRequest, mailRequest, pageRequest } from '../../requests/site.js';
+import { mailRequest, pageRequest } from '../../requests/site.js';
+import { mailListRequest } from '../../requests/lists.js';
 
+// Con «only=status», solo si el servicio está listo (la ventana de escribir no necesita la lista).
 export async function index(request, env) {
     await authorize(env, request, 'mail');
     const url = new URL(request.url);
+    if (url.searchParams.get('only') === 'status') return json({ status: await mailStatus(env) });
     const page = pageRequest(url);
-    const { rows, total } = await SentMail.page(env.DB, { q: auditFilterRequest(url).q, ...page });
-    return json({ mails: rows, total, page: page.page, pageSize: page.pageSize, status: await mailStatus(env) });
+    const [{ rows, total }, senders, status] = await Promise.all([SentMail.page(env.DB, { ...mailListRequest(url), ...page }), SentMail.senders(env.DB), mailStatus(env)]);
+    return json({ mails: rows, total, senders, page: page.page, pageSize: page.pageSize, status });
 }
 
 export async function store(request, env) {

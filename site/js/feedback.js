@@ -3,7 +3,8 @@
 // DEMOSTRACIÓN: Solara todavía no tiene un canal para recibir mensajes. Mientras `feedback.endpoint`
 // (data.js) sea null, el mensaje se valida y se guarda solo en este navegador, y se avisa que no se
 // envió. Con un endpoint real (por ejemplo, un Worker propio) se envía por POST en JSON.
-import { backend, feedback, mailboxes } from './data.js';
+import { account, backend, feedback, mailboxes } from './data.js';
+import { FEEDBACK_DRAFT } from './backend.js';
 
 const storeKey = 'solara-demo-feedback';
 const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es');
@@ -123,17 +124,31 @@ function syncForm(form) {
     form.elements.email.disabled = form.elements.anonymous.checked;
 }
 
-// Dibuja `html` (con un feedbackForm) en `box` sin perder lo que la persona ya escribió ni sus errores. Se usa
-// al cambiar de idioma, que vuelve a dibujar el formulario completo.
+// Lo escrito y sin enviar se conserva al pasar a otra página, mientras la pestaña siga abierta: se borra al enviarlo y al cerrar
+// sesión. El nombre y el correo no se guardan.
+const MESSAGE = ['kind', 'topic', 'reference', 'message'];
+const drafts = () => { try { return JSON.parse(sessionStorage.getItem(FEEDBACK_DRAFT)) ?? {}; } catch { return {}; } };
+function keepDraft({ dataset: { feedback: id }, elements }) {
+    const { [id]: old, ...rest } = drafts();
+    const written = elements.message.value.trim() || elements.reference.value.trim();
+    const kept = written ? { ...rest, [id]: Object.fromEntries(MESSAGE.map((name) => [name, elements[name].value])) } : rest;
+    try {
+        if (Object.keys(kept).length) sessionStorage.setItem(FEEDBACK_DRAFT, JSON.stringify(kept)); else sessionStorage.removeItem(FEEDBACK_DRAFT);
+    } catch { /* sin almacenamiento dura lo que la página */ }
+}
+
+// Dibuja `html` (con un feedbackForm) en `box` sin perder lo que la persona ya escribió ni sus errores: al cambiar de idioma se
+// vuelve a dibujar el formulario completo, y al llegar de otra página se retoma lo que quedó sin enviar.
 export function drawFeedback(box, html) {
     const before = box.querySelector('form[data-feedback]');
     box.innerHTML = html;
-    if (!before) return;
     const form = box.querySelector('form[data-feedback]');
-    for (const name of ['kind', 'topic', 'reference', 'message', 'name', 'email']) form.elements[name].value = before.elements[name].value;
-    form.elements.anonymous.checked = before.elements.anonymous.checked;
+    const kept = before ? null : drafts()[form.dataset.feedback];
+    if (!before && !kept) return;
+    for (const name of before ? [...MESSAGE, 'name', 'email'] : MESSAGE) form.elements[name].value = before ? before.elements[name].value : kept[name] ?? '';
+    if (before) form.elements.anonymous.checked = before.elements.anonymous.checked;
     syncForm(form);
-    if (before.querySelector('[aria-invalid]')) validate(form);
+    if (before?.querySelector('[aria-invalid]')) validate(form);
 }
 
 // Deja elegido un tema (por ejemplo, desde la política de privacidad).
@@ -148,12 +163,14 @@ document.addEventListener('change', (event) => {
     if (!form) return;
     if (['kind', 'topic', 'anonymous'].includes(event.target.name)) syncForm(form);
     if (event.target.name === 'anonymous' && event.target.checked) showError(form, 'email', null);
+    keepDraft(form);
 });
 document.addEventListener('input', (event) => {
     const form = event.target.closest('form[data-feedback]');
     if (!form) return;
     if (event.target.name === 'message') syncForm(form);
     if (event.target.matches('[aria-invalid]')) validate(form);
+    keepDraft(form);
 });
 document.addEventListener('submit', async (event) => {
     const form = event.target.closest('form[data-feedback]');
@@ -186,9 +203,11 @@ document.addEventListener('submit', async (event) => {
         const result = await deliver(entry);
         form.reset();
         syncForm(form);
+        keepDraft(form);
         status.dataset.tone = 'done';
         status.textContent = result === 'demo'
             ? tr('✓ Mensaje listo. Es una demostración: quedó guardado en este navegador y todavía no se envió a Solara.', '✓ Message ready. This is a demo: it was saved in this browser and has not been sent to Solara yet.')
+            : entry.email && account.user ? tr('✓ Recibimos tu mensaje. Te responderemos por correo o en el chat de tu campus.', '✓ We received your message. We will reply by email or in your campus chat.')
             : entry.email ? tr('✓ Recibimos tu mensaje. Te responderemos al correo que dejaste.', '✓ We received your message. We will reply to the email you left.')
             : tr('✓ Recibimos tu mensaje. Como no dejaste correo, no podremos responderte.', '✓ We received your message. Since you left no email, we will not be able to reply.');
     } catch {

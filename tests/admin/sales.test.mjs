@@ -50,12 +50,12 @@ test('cursos del panel: estado calculado, precio anticipado y aviso de videos fa
     assert.equal(courseState({ status: 'coming_soon', price: 79 }), 'coming_soon');
 
     const row = (course) => ({ id: 'x', title_es: 'Curso X', topic: 'field-studies', position: 1, lesson_count: 2, video_count: 1, enrollment_count: 0, ...course });
-    const list = coursesPage({ courses: [row(future), row({ id: 'y', status: 'coming_soon', price: 79, launch_date: '2099-05-01' })], filter: '' });
+    const list = coursesPage({ courses: [row(future), row({ id: 'y', status: 'coming_soon', price: 79, launch_date: '2099-05-01' })], filters: {} });
     assert.match(list, /Early Bird \(preventa\)/);
     assert.match(list, /USD\s?49|49/);
     assert.match(list, /Sin publicar/, 'Próximamente no muestra precio');
     assert.match(list, /Fecha estimada: 1 de mayo de 2099/);
-    assert.equal((coursesPage({ courses: [row(future), row({ id: 'y', status: 'coming_soon' })], filter: 'presale' }).match(/<tr><td data-label="Imagen"/g) ?? []).length, 1);
+    assert.equal((coursesPage({ courses: [row(future), row({ id: 'y', status: 'coming_soon' })], filters: { estado: 'presale' } }).match(/<td class="is-cover" data-label="Imagen"/g) ?? []).length, 1);
 
     const detail = { course: row(future), lessons: [{ id: 'l1', position: 1, title_es: 'Uno', video_key: 'a.mp4' }, { id: 'l2', position: 2, title_es: 'Dos', video_key: null }], enrollments: 0, completions: [] };
     const page = coursePage(detail, { schools: [], images: [], canPrice: true });
@@ -70,10 +70,10 @@ test('cursos del panel: estado calculado, precio anticipado y aviso de videos fa
 test('cursos: avisa cuando la fecha estimada ya pasó', () => {
     const soon = (launch_date) => ({ id: 'y', title_es: 'Curso Y', status: 'coming_soon', price: 79, launch_date, lesson_count: 0, video_count: 0, enrollment_count: 0 });
     const page = (launch_date) => coursePage({ course: soon(launch_date), lessons: [], enrollments: 0, completions: [] }, { schools: [], images: [] });
-    for (const html of [coursesPage({ courses: [soon('2001-01-30')], filter: '' }), page('2001-01-30')]) assert.match(html, /class="adm-late adm-small">La fecha estimada ya pasó\. Actualízala\./);
-    for (const html of [coursesPage({ courses: [soon('2099-01-30'), soon(null)], filter: '' }), page('2099-01-30'), page(null)]) assert.doesNotMatch(html, /ya pasó/);
+    for (const html of [coursesPage({ courses: [soon('2001-01-30')], filters: {} }), page('2001-01-30')]) assert.match(html, /class="adm-late adm-small">La fecha estimada ya pasó\. Actualízala\./);
+    for (const html of [coursesPage({ courses: [soon('2099-01-30'), soon(null)], filters: {} }), page('2099-01-30'), page(null)]) assert.doesNotMatch(html, /ya pasó/);
     // Un Early Bird que ya se lanzó no es una fecha vencida.
-    assert.doesNotMatch(coursesPage({ courses: [{ ...soon('2001-01-30'), early_price: 49 }], filter: '' }), /ya pasó/);
+    assert.doesNotMatch(coursesPage({ courses: [{ ...soon('2001-01-30'), early_price: 49 }], filters: {} }), /ya pasó/);
 });
 
 test('interesados: marca de avisado, permiso de novedades y contacto anterior', () => {
@@ -81,13 +81,13 @@ test('interesados: marca de avisado, permiso de novedades y contacto anterior', 
     const html = leadsPage({ leads: [lead], exportUrl: '#' });
     assert.match(html, /todavía no envía ese correo solo/);
     assert.match(html, /data-notify aria-label="Marcar avisado a Ana">Marcar avisado/);
-    assert.match(html, /acepta novedades/);
+    assert.match(html, /<td data-label="Datos">[^\n]*Acepta novedades/);
     assert.match(html, /Antes escribió como: &lt;b&gt;Ana M\./);
     const done = leadsPage({ leads: [{ ...lead, notified_at: '2026-12-12T18:00:00.000Z' }], exportUrl: '#' });
     assert.match(done, /Ya avisado el 12 dic 2026/);
     assert.match(done, />Quitar marca</);
     const [sheet] = leadsSheets([{ ...lead, notified_at: '2026-12-12T18:00:00.000Z' }]);
-    assert.deepEqual(sheet.columns.slice(8).map((column) => column.title), ['Acepta novedades', 'Avisado el', 'Antes escribió como']);
+    assert.deepEqual(sheet.columns.slice(7).map((column) => column.title), ['Ya tiene el curso', 'Acepta novedades', 'Avisado el', 'Antes escribió como']);
     assert.deepEqual(sheet.rows[0].slice(8), ['Sí', '2026-12-12T18:00:00.000Z', lead.previous_contact]);
 });
 
@@ -98,7 +98,7 @@ test('interesados: tabla, filtro por curso, Excel con todo como texto y nombre d
     ];
     const html = leadsPage({ leads, exportUrl: '/api/admin/export/leads' });
     assert.doesNotMatch(html, /<b>Ana<\/b>/, 'escapa el texto');
-    assert.match(html, /Ya compró/);
+    assert.match(html, /adm-badge ok">Ya tiene el curso/);
     assert.match(html, /href="\/api\/admin\/export\/leads" download/);
     assert.match(html, /Todos \(2\)/);
     assert.equal((leadsPage({ leads, course: 'campo', exportUrl: '#' }).match(/<tr data-lead/g) ?? []).length, 1);

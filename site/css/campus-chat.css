@@ -1,0 +1,188 @@
+/* Campus: chat con el equipo (botón flotante, ventana y sección #chat). js/campus-chat.js mueve la misma conversación
+   (.chat-box) de la ventana a la sección. Colores: las variables --d-* de cada modo. */
+html:root body.campus-ui :is(.chat-panel, .chat-box, .chat-launcher, .chat-page) [hidden], html:root body.campus-ui .chat-panel[hidden] { display: none; }
+
+/* ── Botón ── */
+html:root body.campus-ui .chat-launcher { position: fixed; right: max(1.25rem, env(safe-area-inset-right)); bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + var(--campus-tabbar-h, 0px)); z-index: 22; display: inline-flex; align-items: center; gap: 0.5rem; min-height: 3rem; margin: 0; padding: 0 1.25rem 0 1rem; border: 0; border-radius: 999px; background: var(--d-accent); color: var(--d-accent-ink); box-shadow: 0 10px 28px -8px rgb(0 0 0 / .45); font: 600 0.9375rem/1 var(--d-font); cursor: pointer; }
+html:root body.campus-ui .chat-launcher.is-down { box-sizing: border-box; justify-content: center; width: 3rem; height: 3rem; min-height: 0; padding: 0; }
+html:root body.campus-ui .chat-launcher.is-down .chat-launcher-text { display: none; }
+html:root body.campus-ui .chat-launcher:hover { background: var(--d-accent-hover); }
+html:root body.campus-ui .chat-launcher:focus-visible { outline: 2px solid var(--d-text); outline-offset: 3px; }
+html:root body.campus-ui .chat-launcher-icon { display: grid; }
+html:root body.campus-ui .chat-launcher .cp-icon { width: 1.375rem; height: 1.375rem; }
+html:root body.campus-ui .chat-badge { position: absolute; top: -0.375rem; right: -0.25rem; box-sizing: border-box; display: grid; place-items: center; min-width: 1.5rem; height: 1.5rem; padding: 0 0.375rem; border: 2px solid var(--d-bg); border-radius: 999px; background: var(--d-text); color: var(--d-bg); font: 700 0.75rem/1 var(--d-font); }
+/* En la sección #chat la conversación ya está a la vista, y el formulario «Escríbenos» usa esta misma esquina. */
+html:root body.campus-ui:has(.chat-slot, .help-panel:not([hidden])) .chat-launcher { display: none; }
+html:root body.campus-ui.has-chat .help-chat { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--campus-tabbar-h, 0px)); }
+/* Sin la burbuja «Ayuda» en el campus, help-chat.js no tiene de dónde medir y el formulario quedaba de 220 px: aquí usa el alto libre. */
+html:root body.campus-ui.has-chat .help-panel { max-height: calc(100dvh - var(--chat-top, 4rem) - var(--campus-tabbar-h, 0px) - 2rem) !important; }
+/* Al final de la página, el botón no tapa el pie. */
+html:root body.campus-ui.has-chat .campus-foot { padding-bottom: 5.25rem; }
+html:root body.campus-ui.has-chat:has(.chat-slot) .campus-foot { padding-bottom: 2rem; }
+
+/* ── Ventana ── */
+html:root body.campus-ui .chat-panel { position: fixed; right: max(1.25rem, env(safe-area-inset-right)); bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + var(--campus-tabbar-h, 0px) + 3.75rem); z-index: 34; box-sizing: border-box; display: flex; width: 24rem; max-width: calc(100vw - 2.5rem); height: 36rem; max-height: calc(100dvh - var(--chat-top, 4rem) - var(--campus-tabbar-h, 0px) - 5.75rem); overflow: hidden; border: 1px solid var(--d-line-strong); border-radius: var(--c-r, 1.25rem); background: var(--d-bg); box-shadow: 0 24px 60px -16px rgb(0 0 0 / .5); }
+html:root body.campus-ui .chat-panel.is-sheet { inset: 0; top: var(--chat-shift, 0); bottom: auto; z-index: 58; width: 100%; max-width: none; height: var(--chat-view, 100dvh); max-height: none; border: 0; border-radius: 0; box-shadow: none; }
+html.has-chat-sheet { overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+    html:root body.campus-ui .chat-panel { animation: chat-in 200ms cubic-bezier(.2, .8, .2, 1); transform-origin: 100% 100%; }
+    @keyframes chat-in { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+}
+
+/* ── Conversación ── */
+html:root body.campus-ui .chat-box { box-sizing: border-box; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; color: var(--d-text); font: 400 0.9375rem/1.5 var(--d-font); }
+html:root body.campus-ui .chat-head { display: flex; flex: none; align-items: center; gap: 0.75rem; padding: 0.875rem 0.75rem 0.875rem 1rem; border-bottom: 1px solid var(--d-line); background: var(--d-alt); }
+html:root body.campus-ui .chat-mark { display: grid; flex: none; place-items: center; align-self: flex-start; width: 2.5rem; height: 2.5rem; border: 1px solid var(--d-line-strong); border-radius: 50%; background: var(--d-bg); }
+html:root body.campus-ui .chat-mark img { width: 1.625rem; height: 1.625rem; object-fit: contain; }
+html:root[data-theme="light"] body.campus-ui .chat-mark img { filter: brightness(.45) saturate(1.4) hue-rotate(40deg); }
+html:root body.campus-ui .chat-who { flex: 1; min-width: 0; }
+html:root body.campus-ui .chat-who h2 { margin: 0; color: var(--d-text); font: 600 1rem/1.3 var(--d-font); letter-spacing: 0; }
+html:root body.campus-ui .chat-state { margin: 0.125rem 0 0; color: var(--d-muted); font: 400 0.75rem/1.45 var(--d-font); }
+html:root body.campus-ui .chat-state[data-online="true"] { display: flex; align-items: center; gap: 0.375rem; color: var(--d-text); font-weight: 600; }
+html:root body.campus-ui .chat-state[data-online="true"]::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--d-success, var(--d-accent)); }
+html:root body.campus-ui .chat-tool { display: grid; flex: none; place-items: center; align-self: flex-start; width: 2.25rem; height: 2.25rem; margin: 0; padding: 0; border: 0; border-radius: var(--c-r-s, 0.625rem); background: transparent; color: var(--d-muted); cursor: pointer; }
+html:root body.campus-ui .chat-tool + .chat-tool { margin-left: -0.625rem; }
+html:root body.campus-ui .chat-tool:hover { background: color-mix(in srgb, var(--d-text) 10%, transparent); color: var(--d-text); }
+html:root body.campus-ui .chat-strip { flex: none; margin: 0; padding: 0.625rem 1rem; border-bottom: 1px solid var(--d-line); background: color-mix(in srgb, var(--d-accent) 12%, var(--d-bg)); color: var(--d-text); font: 400 0.75rem/1.45 var(--d-font); }
+html:root body.campus-ui .chat-strip.is-problem { background: color-mix(in srgb, var(--d-danger) 14%, var(--d-bg)); }
+
+html:root body.campus-ui .chat-middle { position: relative; display: flex; flex: 1; min-height: 0; }
+html:root body.campus-ui .chat-log { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; padding: 1rem; scrollbar-width: thin; }
+html:root body.campus-ui .chat-log:focus-visible { outline-offset: -2px; }
+html:root body.campus-ui .chat-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+html:root body.campus-ui .chat-list > li { margin: 0; }
+html:root body.campus-ui .chat-older { display: block; margin: 0 auto 0.75rem; padding: 0.5rem 1rem; border: 1px solid var(--d-line-strong); border-radius: 999px; background: transparent; color: var(--d-text); font: 500 0.75rem/1.2 var(--d-font); cursor: pointer; }
+html:root body.campus-ui .chat-older:hover { border-color: var(--d-accent); }
+html:root body.campus-ui .chat-day { align-self: center; margin: 0.75rem 0 0.25rem; color: var(--d-muted); font: 500 0.75rem/1.4 var(--d-font); }
+html:root body.campus-ui .chat-day:first-child { margin-top: 0; }
+html:root body.campus-ui .chat-day span::first-letter { text-transform: uppercase; }
+html:root body.campus-ui .chat-item { display: flex; flex-direction: column; align-items: flex-start; max-width: min(85%, 34rem); margin-top: 0.5rem; }
+html:root body.campus-ui .chat-item.is-first { margin-top: 0.875rem; }
+html:root body.campus-ui .chat-item.is-mine { align-self: flex-end; align-items: flex-end; }
+html:root body.campus-ui .chat-main { min-width: 0; max-width: 100%; }
+html:root body.campus-ui .chat-name { display: block; margin: 0 0 0.25rem 0.25rem; color: var(--d-text); font: 600 0.75rem/1.4 var(--d-font); }
+html:root body.campus-ui .chat-bubble { box-sizing: border-box; padding: 0.625rem 0.875rem; border: 1px solid var(--d-line); border-radius: 0.25rem 1.125rem 1.125rem 1.125rem; background: var(--d-card); color: var(--d-text); overflow-wrap: anywhere; }
+html:root[data-theme="dark"] body.campus-ui .chat-bubble, html:root:not([data-theme]) body.campus-ui .chat-bubble { background: var(--d-alt); }
+html:root body.campus-ui .chat-item.is-mine .chat-bubble { border-color: transparent; border-radius: 1.125rem 0.25rem 1.125rem 1.125rem; background: var(--d-accent); color: var(--d-accent-ink); }
+html:root body.campus-ui .chat-item:not(.is-first).is-team .chat-bubble { border-top-left-radius: 1.125rem; }
+html:root body.campus-ui .chat-item:not(.is-first).is-mine .chat-bubble { border-top-right-radius: 1.125rem; }
+html:root body.campus-ui .chat-item.is-failed .chat-bubble { border-color: var(--d-danger); background: transparent; color: var(--d-text); }
+html:root body.campus-ui .chat-bubble p { margin: 0; white-space: pre-wrap; text-wrap-style: auto; }
+html:root body.campus-ui .chat-bubble a { color: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+html:root body.campus-ui .chat-bubble a:focus-visible { outline-color: currentColor; }
+html:root body.campus-ui .chat-bubble .chat-about { margin-bottom: 0.375rem; padding-bottom: 0.375rem; border-bottom: 1px solid color-mix(in srgb, currentColor 30%, transparent); font: 500 0.75rem/1.45 var(--d-font); white-space: normal; }
+html:root body.campus-ui .chat-meta { margin: 0.25rem 0.25rem 0; color: var(--d-muted); font: 400 0.6875rem/1.45 var(--d-font); }
+html:root body.campus-ui .chat-item.is-mine .chat-meta { text-align: right; }
+html:root body.campus-ui .chat-meta:empty { display: none; }
+html:root body.campus-ui .chat-receipt::before { content: "· "; }
+html:root body.campus-ui .chat-failed { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--d-text); font-weight: 600; }
+html:root body.campus-ui .chat-failed .cp-icon { width: 0.875rem; height: 0.875rem; color: var(--d-danger); }
+html:root body.campus-ui .chat-meta button { min-height: 1.75rem; margin: 0; padding: 0 0.25rem; border: 0; background: none; color: var(--d-accent); font: 600 0.75rem/1.2 var(--d-font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+html:root body.campus-ui .chat-meta small { display: block; font-size: 0.75rem; }
+html:root body.campus-ui .chat-closed { align-self: center; max-width: 26rem; margin: 1rem 0 0; }
+html:root body.campus-ui .chat-closed p { margin: 0; padding: 0.625rem 0.875rem; border: 1px dashed var(--d-line-strong); border-radius: var(--c-r-m, 0.875rem); color: var(--d-muted); font: 400 0.8125rem/1.5 var(--d-font); text-align: center; }
+html:root body.campus-ui .chat-jump { position: absolute; bottom: 0.625rem; left: 50%; display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2.25rem; padding: 0 0.875rem; border: 1px solid var(--d-line-strong); border-radius: 999px; background: var(--d-alt); color: var(--d-text); box-shadow: 0 8px 20px -8px rgb(0 0 0 / .5); font: 600 0.75rem/1 var(--d-font); white-space: nowrap; transform: translateX(-50%); cursor: pointer; }
+html:root body.campus-ui .chat-jump .cp-icon { width: 1rem; height: 1rem; color: var(--d-accent); }
+html:root body.campus-ui .chat-typing { flex: none; margin: 0; padding: 0 1.25rem 0.375rem; color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); }
+html:root body.campus-ui .chat-typing:empty { padding: 0; }
+
+/* Sin mensajes, cargando, con una falla o en una cuenta del equipo. */
+html:root body.campus-ui .chat-empty { display: grid; gap: 0.625rem; justify-items: center; max-width: 24rem; margin: 0 auto; padding: 0.5rem 0; text-align: center; }
+html:root body.campus-ui .chat-empty-mark { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: color-mix(in srgb, var(--d-accent) 16%, transparent); color: var(--d-accent); }
+html:root body.campus-ui .chat-empty-mark .cp-icon { width: 1.5rem; height: 1.5rem; }
+html:root body.campus-ui .chat-empty h3 { margin: 0; color: var(--d-text); font: 400 1.375rem/1.25 var(--d-font-title); }
+html:root body.campus-ui .chat-empty p { margin: 0; color: var(--d-muted); font: 400 0.8125rem/1.55 var(--d-font); }
+html:root body.campus-ui .chat-empty .chat-empty-ask { margin-top: 0.25rem; color: var(--d-text); font-weight: 600; }
+html:root body.campus-ui .chat-empty .chat-topics { justify-content: center; }
+html:root body.campus-ui .chat-topics { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+html:root body.campus-ui .chat-topics button { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.5rem; margin: 0; padding: 0.375rem 0.875rem; border: 1px solid var(--d-line-strong); border-radius: 999px; background: var(--d-alt); color: var(--d-text); font: 500 0.8125rem/1.25 var(--d-font); text-align: left; cursor: pointer; }
+html:root body.campus-ui .chat-topics button:hover { border-color: var(--d-accent); }
+html:root body.campus-ui .chat-topics .cp-icon { width: 1rem; height: 1rem; color: var(--d-accent); }
+html:root body.campus-ui .chat-loading { display: grid; gap: 0.75rem; }
+html:root body.campus-ui .chat-loading > span:not(.sr-only) { width: 62%; height: 3rem; border-radius: 1.125rem; background: color-mix(in srgb, var(--d-text) 9%, transparent); }
+html:root body.campus-ui .chat-loading > span:nth-of-type(3) { justify-self: end; width: 48%; }
+
+/* ── Escribir ── */
+html:root body.campus-ui .chat-form { flex: none; display: grid; gap: 0.5rem; margin: 0; padding: 0.75rem 1rem 0.625rem; border-top: 1px solid var(--d-line); background: var(--d-alt); }
+html:root body.campus-ui .is-sheet .chat-form { padding-bottom: max(0.625rem, env(safe-area-inset-bottom)); }
+html:root body.campus-ui .chat-chip { justify-self: start; display: inline-flex; align-items: center; gap: 0.25rem; min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0; padding: 0.125rem 0.125rem 0.125rem 0.75rem; border: 1px solid var(--d-line-strong); border-radius: 1rem; background: color-mix(in srgb, var(--d-accent) 12%, transparent); color: var(--d-text); font: 400 0.75rem/1.4 var(--d-font); }
+html:root body.campus-ui .chat-chip span { min-width: 0; overflow-wrap: anywhere; }
+html:root body.campus-ui .chat-chip strong { font-weight: 600; }
+html:root body.campus-ui .chat-chip button { display: grid; flex: none; place-items: center; width: 1.75rem; height: 1.75rem; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--d-muted); cursor: pointer; }
+html:root body.campus-ui .chat-chip button:hover { background: color-mix(in srgb, var(--d-text) 12%, transparent); color: var(--d-text); }
+html:root body.campus-ui .chat-chip .cp-icon { width: 0.875rem; height: 0.875rem; }
+html:root body.campus-ui .chat-field { display: flex; align-items: flex-end; gap: 0.375rem; padding: 0.25rem 0.25rem 0.25rem 0.875rem; border: 1px solid var(--d-field-line, var(--d-line-strong)); border-radius: 1.375rem; background: var(--d-bg); }
+html:root body.campus-ui .chat-field:focus-within { border-color: var(--d-accent); box-shadow: 0 0 0 1px var(--d-accent); }
+html:root body.campus-ui .chat-field textarea { box-sizing: border-box; flex: 1; min-width: 0; min-height: 2.25rem; max-height: min(9rem, 26dvh); margin: 0; padding: 0.4375rem 0; border: 0; border-radius: 0; outline: 0; background: transparent; color: var(--d-text); box-shadow: none; font: 400 max(1rem, 16px)/1.4 var(--d-font); resize: none; overflow-y: auto; scrollbar-width: thin; }
+html:root body.campus-ui .chat-field textarea::placeholder { color: var(--d-muted); opacity: 1; }
+html:root body.campus-ui .chat-send { display: grid; flex: none; place-items: center; width: 2.25rem; height: 2.25rem; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--d-accent); color: var(--d-accent-ink); cursor: pointer; }
+html:root body.campus-ui .chat-send:hover { background: var(--d-accent-hover); }
+html:root body.campus-ui .chat-send:disabled { background: color-mix(in srgb, var(--d-text) 12%, transparent); color: var(--d-muted); cursor: default; }
+html:root body.campus-ui .chat-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.125rem 0.75rem; color: var(--d-muted); font: 400 0.6875rem/1.5 var(--d-font); }
+html:root body.campus-ui .chat-letters:empty { display: none; }
+html:root body.campus-ui .chat-letters { color: var(--d-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+html:root body.campus-ui .chat-letters[data-over="true"] { color: var(--d-danger); }
+html:root body.campus-ui .chat-link { min-height: 1.5rem; margin: 0; padding: 0; border: 0; background: none; color: var(--d-accent); font: 500 0.75rem/1.4 var(--d-font); text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@media (hover: none) and (pointer: coarse) { html:root body.campus-ui .chat-hint { display: none; } }
+html:root body.campus-ui .is-sheet :is(.chat-tool, .chat-send) { width: min(2.75rem, 48px); height: min(2.75rem, 48px); }
+html:root body.campus-ui .is-sheet .chat-tool + .chat-tool { margin-left: -0.5rem; }
+html:root body.campus-ui .is-sheet .chat-field textarea { min-height: 2.75rem; padding-block: 0.6875rem; }
+html:root body.campus-ui .is-sheet :is(.chat-meta button, .chat-link) { min-height: 2.25rem; }
+/* En la hoja ancha (letra muy grande en computadora) las líneas no se alargan de más. */
+html:root body.campus-ui .is-sheet :is(.chat-list, .chat-form > *) { box-sizing: border-box; width: 100%; max-width: 52rem; margin-inline: auto; }
+html:root body.campus-ui .is-sheet .chat-form > .chat-chip { width: auto; margin-inline: 0; }
+/* En un celular con la letra muy grande: el nombre, el estado y lo que se escribe usan todo el ancho. */
+html:root body.campus-ui .chat-box { container: chat-box / inline-size; }
+@container chat-box (max-width: 17rem) {
+    html:root body.campus-ui .chat-mark { display: none; }
+    html:root body.campus-ui .chat-head { gap: 0.25rem; padding-block: 0.625rem; }
+    html:root body.campus-ui .chat-form { gap: 0.375rem; padding-block: 0.5rem; }
+    html:root body.campus-ui .chat-log { padding: 0.75rem; }
+    html:root body.campus-ui .chat-item { max-width: 94%; }
+    html:root body.campus-ui .chat-field textarea { font-size: 0.875rem; }
+}
+
+/* Aviso «El equipo te respondió». */
+html:root body.campus-ui .chat-toast-open { margin: 0; padding: 0.125rem 0; border: 0; background: none; color: var(--toast-mark); font: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* ── Sección #chat ── */
+html:root body.campus-ui .chat-page { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; align-items: start; gap: 1.5rem; }
+html:root body.campus-ui .chat-slot { box-sizing: border-box; display: flex; height: clamp(22rem, calc(100dvh - var(--env-banner-h, 0px) - 16rem), 48rem); overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--c-r, 1.25rem); background: var(--d-bg); }
+html:root body.campus-ui .chat-slot .chat-tool, html:root body.campus-ui .chat-slot .chat-foot .chat-link { display: none; }
+html:root body.campus-ui .chat-slot .chat-log { padding: 1.25rem 1.5rem; }
+html:root body.campus-ui .chat-slot :is(.chat-head, .chat-form, .chat-strip) { padding-inline: 1.5rem; }
+html:root body.campus-ui .chat-side { display: grid; gap: 1.5rem; }
+html:root body.campus-ui .chat-side-box { box-sizing: border-box; padding: 1.25rem; border: 1px solid var(--d-line); border-radius: var(--c-r, 1.25rem); background: var(--d-alt); }
+html:root body.campus-ui .chat-side-box h2 { margin: 0; color: var(--d-text); font: 400 1.25rem/1.25 var(--d-font-title); }
+html:root body.campus-ui .chat-side-box p { margin: 0.375rem 0 0.875rem; color: var(--d-muted); font: 400 0.8125rem/1.5 var(--d-font); }
+html:root body.campus-ui .chat-side .chat-topics { display: grid; }
+html:root body.campus-ui .chat-side .chat-topics button { width: 100%; border-radius: var(--c-r-s, 0.625rem); background: transparent; }
+html:root body.campus-ui .chat-expect { display: grid; gap: 0.875rem; margin: 0.875rem 0 0; padding: 0; list-style: none; color: var(--d-text); font: 400 0.8125rem/1.5 var(--d-font); }
+html:root body.campus-ui .chat-expect li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.625rem; }
+html:root body.campus-ui .chat-expect .cp-icon { margin-top: 0.0625rem; color: var(--d-accent); }
+html:root body.campus-ui .chat-expect .chat-link { font-size: inherit; }
+/* Angosto o con letra grande: los temas y qué esperar van debajo. Los rem de una consulta de contenedor siguen a la letra elegida. */
+html:root body.campus-ui .campus-main:has(.chat-page) { container: chat-page / inline-size; }
+/* Con los temas al lado no hace falta repetirlos en la conversación vacía. */
+@container chat-page (min-width: 50.01rem) {
+    html:root body.campus-ui .chat-slot .chat-empty :is(.chat-topics, .chat-empty-ask) { display: none; }
+    html:root body.campus-ui .chat-slot .chat-empty { align-content: center; min-height: 18rem; }
+}
+@container chat-page (max-width: 50rem) {
+    html:root body.campus-ui .chat-page { grid-template-columns: minmax(0, 1fr); }
+    html:root body.campus-ui #chat-quick { display: none; }
+}
+@container chat-page (max-width: 34rem) {
+    /* En el celular la conversación llega hasta abajo sin bajar la página: lo que dice la frase del título también está en «Qué esperar». */
+    html:root body.campus-ui .campus-page-head:has(+ .chat-page) .campus-sub { display: none; }
+    html:root body.campus-ui .chat-slot { height: clamp(24rem, calc(100dvh - var(--env-banner-h, 0px) - var(--campus-tabbar-h, 0px) - 12.5rem), 40rem); }
+    html:root body.campus-ui .chat-slot :is(.chat-log, .chat-head, .chat-form, .chat-strip) { padding-inline: 1rem; }
+}
+
+@media (max-width: 640px) {
+    html:root body.campus-ui .chat-launcher { right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--campus-tabbar-h, 0px)); justify-content: center; width: 3.25rem; min-height: 3.25rem; padding: 0; }
+    html:root body.campus-ui .chat-launcher-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media print { html:root body.campus-ui :is(.chat-launcher, .chat-panel) { display: none; } }
+
+@media (forced-colors: active) { html:root body.campus-ui .chat-launcher { border: 1px solid; } }

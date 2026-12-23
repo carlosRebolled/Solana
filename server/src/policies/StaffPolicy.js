@@ -11,12 +11,16 @@ export const abilities = {
     // Blog: el administrador y los colaboradores escriben y publican artículos.
     blog: (user) => ['admin', 'editor'].includes(user?.role),
     feedback: (user) => ['admin', 'editor'].includes(user?.role),
+    // Chat del campus: cualquiera del equipo responde a los estudiantes.
+    chat: (user) => ['admin', 'editor'].includes(user?.role),
     sales: (user) => user?.role === 'admin',
     // Interesados («Avísame»): datos de contacto de personas, solo para el administrador.
     leads: (user) => user?.role === 'admin',
     users: (user) => user?.role === 'admin',
     // Correos en nombre de la escuela desde el panel: solo el administrador.
     mail: (user) => user?.role === 'admin',
+    // Notificaciones del campus: las envían el administrador y los colaboradores.
+    notify: (user) => ['admin', 'editor'].includes(user?.role),
     settings: (user) => user?.role === 'admin',
     audit: (user) => user?.role === 'admin'
 };

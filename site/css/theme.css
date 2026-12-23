@@ -365,3 +365,65 @@ body.ui p.eyebrow-tag { font-size: .8rem; font-weight: 700; }
 html.theme-fading, html.theme-fading *:not(.seg-thumb), html.theme-fading *::before, html.theme-fading *::after {
     transition: background-color 400ms ease, color 400ms ease, border-color 400ms ease, fill 400ms ease, stroke 400ms ease, box-shadow 400ms ease !important;
 }
+
+/* ── Encuadre de las fotos del sitio: la parte que se conserva cuando la caja las recorta (por su nombre; las que se suben en el panel van centradas). En los videos, solo mientras se ve la portada ── */
+img[src$="/media/field.jpg"], :is(.aula-stage, .pl-stage):not([data-started]) video[poster*="/field."] { object-position: 50% 85%; }
+img[src$="/media/forest.jpg"], :is(.aula-stage, .pl-stage):not([data-started]) video[poster*="/forest."] { object-position: 50% 40%; }
+img[src$="/media/trail.jpg"], :is(.aula-stage, .pl-stage):not([data-started]) video[poster*="/trail."] { object-position: 50% 18%; }
+img[src$="/media/biodiversity.jpg"], :is(.aula-stage, .pl-stage):not([data-started]) video[poster*="/biodiversity."] { object-position: 50% 70%; }
+img[src$="/media/paisaje-manuel-antonio.jpg"], :is(.aula-stage, .pl-stage):not([data-started]) video[poster*="/paisaje-manuel-antonio."] { object-position: 62% 50%; }
+img[src$="/media/paisaje-arenal.jpg"], :is(.aula-stage, .pl-stage):not([data-started]) video[poster*="/paisaje-arenal."] { object-position: 50% 60%; }
+img[src$="/media/paisaje-playa-el-jobo.jpg"], :is(.aula-stage, .pl-stage):not([data-started]) video[poster*="/paisaje-playa-el-jobo."] { object-position: 72% 55%; }
+img[src$="/media/paisaje-monteverde.jpg"], :is(.aula-stage, .pl-stage):not([data-started]) video[poster*="/paisaje-monteverde."] { object-position: 50% 80%; }
+img[src$="/media/paisaje-corcovado.jpg"], :is(.aula-stage, .pl-stage):not([data-started]) video[poster*="/paisaje-corcovado."] { object-position: 22% 75%; }
+img[src$="/media/paisaje-irazu.jpg"], :is(.aula-stage, .pl-stage):not([data-started]) video[poster*="/paisaje-irazu."] { object-position: 55% 35%; }
+
+/* ── Ventana propia para preguntar (js/ask.js): reemplaza el aviso genérico del navegador en el sitio, el campus y el panel.
+   El campus y el sitio dan sus colores con --d-*; el panel, con --color-*. ── */
+.ask {
+    --ask-bg: var(--d-card, var(--color-surface-raised)); --ask-ink: var(--d-text, var(--color-text-primary)); --ask-soft: var(--d-muted, var(--color-text-secondary));
+    --ask-line: var(--d-line-strong, var(--color-border)); --ask-mark: var(--d-accent, var(--color-accent)); --ask-mark-ink: var(--d-accent-ink, var(--color-accent-ink)); --ask-alarm: var(--d-danger, var(--color-error));
+    box-sizing: border-box; width: min(32rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); margin: auto; padding: 0; overflow: auto; overscroll-behavior: contain;
+    border: 1px solid var(--ask-line); border-radius: 1.5rem; background: var(--ask-bg); color: var(--ask-ink); box-shadow: 0 2.5rem 5.5rem -1.5rem rgb(0 0 0 / .6); text-align: start;
+}
+.ask::backdrop { background: rgb(6 18 15 / .6); backdrop-filter: blur(4px); }
+.ask-top { height: 4.75rem; background: #005044 url('../media/contornos.svg') 50% 38% / 130% auto; }
+/* El aro del ícono hereda el fondo de la ventana, que cambia con cada tema. */
+.ask-body { position: relative; padding: 0 1.75rem 1.5rem; background: inherit; }
+.ask-icon { display: block; box-sizing: border-box; width: 4.25rem; height: 4.25rem; margin: -2.25rem 0 .625rem -.375rem; padding: .375rem; border-radius: 50%; background: inherit; }
+.ask-icon svg { box-sizing: border-box; display: block; width: 100%; height: 100%; padding: .8125rem; border-radius: 50%; background: #D9EE92; color: #005044; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ask[data-tone="danger"] .ask-icon svg { background: var(--ask-alarm); color: var(--ask-bg); }
+html:root .ask h2 { margin: 0; color: var(--ask-ink); font-size: 1.5rem; line-height: 1.2; text-wrap: balance; }
+html:root .ask p { margin: .625rem 0 0; color: color-mix(in srgb, var(--ask-soft) 65%, var(--ask-ink)); font-size: .9375rem; line-height: 1.55; text-wrap: pretty; overflow-wrap: anywhere; }
+.ask-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .625rem; margin-top: 1.625rem; }
+.ask-btn { box-sizing: border-box; min-height: 2.75rem; margin: 0; padding: .625rem 1.125rem; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--ask-ink); font: inherit; font-size: .875rem; font-weight: 600; line-height: 1.25; cursor: pointer; }
+.ask-btn.is-cancel { border-color: var(--ask-line); }
+.ask-btn.is-cancel:hover { background: color-mix(in srgb, var(--ask-ink) 9%, transparent); }
+.ask-btn.is-primary { background: var(--ask-mark); color: var(--ask-mark-ink); }
+.ask-btn.is-primary:hover { background: color-mix(in srgb, var(--ask-mark) 88%, var(--ask-ink)); }
+/* Con «Guardar» al lado, lo que pierde algo queda en texto; si es la única acción, es el botón lleno. */
+.ask-btn.is-danger { color: color-mix(in srgb, var(--ask-alarm) 45%, var(--ask-ink)); }
+.ask-btn.is-danger:hover { background: color-mix(in srgb, var(--ask-alarm) 14%, transparent); }
+.ask[data-tone="danger"] .ask-btn.is-danger { background: var(--ask-alarm); color: var(--ask-bg); }
+.ask[data-tone="danger"] .ask-btn.is-danger:hover { background: color-mix(in srgb, var(--ask-alarm) 86%, var(--ask-ink)); }
+.ask-btn:focus-visible { outline: 2px solid var(--ask-ink); outline-offset: 2px; }
+/* En el teléfono sale desde abajo, con los botones a todo lo ancho y el recomendado de primero. */
+@media (max-width: 560px) {
+    .ask { width: 100vw; max-height: calc(100dvh - 1.5rem); margin: auto 0 0; border-width: 1px 0 0; border-radius: 1.5rem 1.5rem 0 0; }
+    .ask-top { height: 4rem; }
+    .ask-body { padding: 0 1.25rem max(1.25rem, env(safe-area-inset-bottom)); }
+    .ask-actions { flex-direction: column-reverse; }
+    .ask-btn { width: 100%; min-height: 3rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .ask[open] { animation: ask-in 260ms cubic-bezier(.2, .8, .2, 1); }
+    .ask[open]::backdrop { animation: ask-fade 200ms ease-out; }
+}
+@keyframes ask-in { from { opacity: 0; transform: translateY(1.25rem) scale(.975); } }
+@keyframes ask-fade { from { opacity: 0; } }
+@media print { .ask { display: none; } }
+
+/* Alto contraste de Windows: sin colores de fondo, lo elegido (un filtro, una pestaña, la sección abierta) se marca con un borde. */
+@media (forced-colors: active) {
+    :is([aria-pressed="true"], [aria-selected="true"], [aria-current]:not([aria-current="false"])):not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
+}

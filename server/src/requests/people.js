@@ -166,7 +166,3 @@ export const grantEnrollmentRequest = (body) => ({
     course: String(body.course ?? '')
 });
 
-export function userSearchRequest(url) {
-    const role = url.searchParams.get('role');
-    return { q: text(url.searchParams.get('q'), { field: 'q', max: 100 }), role: USER_ROLES.includes(role) ? role : null };
-}

@@ -13,6 +13,7 @@ import { countries } from './account-fields.js';
 import { setFieldError } from './field-error.js';
 import { launchText } from './course-sale.js';
 import { photoAttrs } from './photos.js';
+import { ask } from './ask.js';
 
 const loginHref = () => `./login.html?volver=${encodeURIComponent('./pago.html')}`;
 
@@ -68,8 +69,29 @@ let serverTotal = null;
 let unconfirmed = null;
 // Mientras se espera la respuesta del servidor, el botón no se puede volver a tocar.
 let busy = false;
-// Se acaba de confirmar un pedido: con el carrito ya vacío no hace falta decir si los pagos están abiertos.
-let confirmed = false;
+// Se acaba de confirmar un pedido ('done') o PayPal lo está revisando ('review'). Con el carrito ya vacío no queda nada que llenar
+// ni que pagar: la página pasa al último paso, con lo que se abrió y a dónde seguir.
+let finished = '';
+const ENDINGS = {
+    done: [['Tu matrícula está lista', 'Your enrollment is ready'], ['Tus cursos y tu recibo ya están en tu campus.', 'Your courses and your receipt are now in your campus.']],
+    review: [['Recibimos tu pago', 'We received your payment'], ['PayPal lo está revisando. Te damos acceso apenas lo confirme.', 'PayPal is reviewing it. We’ll give you access as soon as they confirm it.']]
+};
+let start = null; // el título y el texto con los que abrió la página
+function renderStep(ending) {
+    const heading = [$('checkout-title'), $('checkout-lead')];
+    if (ending) start ??= heading.map((node) => [node.dataset.es, node.dataset.en]);
+    if (start) heading.forEach((node, index) => setText(node, ...(ending ? ENDINGS[ending] : start)[index]));
+    document.querySelector('.co-page').classList.toggle('is-over', Boolean(ending));
+    const [, pay, access] = document.querySelectorAll('.co-steps li');
+    pay.toggleAttribute('data-done', Boolean(ending));
+    setText(pay.querySelector('[data-es]'), `${ending ? '2. ' : ''}Datos y pago`, `${ending ? '2. ' : ''}Details and payment`);
+    pay.querySelector('.co-step-mark').textContent = ending ? '' : '2'; // ya hecho lleva el visto, como el primero
+    pay.querySelector('.co-sr')?.toggleAttribute('hidden', !ending); // no está en una copia de la página de antes
+    for (const [step, now] of [[pay, !ending], [access, Boolean(ending)]]) {
+        step.toggleAttribute('data-current', now);
+        if (now) step.setAttribute('aria-current', 'step'); else step.removeAttribute('aria-current');
+    }
+}
 const orderKey = () => JSON.stringify([cartIds(), discount?.code ?? null, useCredits]);
 
 // El pedido, en centavos. El total definitivo lo calcula el servidor (OrderService.priceCart); esta es la misma cuenta.
@@ -132,6 +154,7 @@ function renderSummary() {
     $('discount-code').disabled = !list.length;
     $('discount-apply').disabled = !list.length;
     renderPayment(list, order.total);
+    renderStep(list.length || noCatalog ? '' : finished);
 }
 
 // Los cursos que ya son de la persona salen del carrito, y se le dice.
@@ -158,7 +181,7 @@ let shownNotice = '';
 
 // Botón principal y, encima, por qué todavía no se puede usar (o qué va a pasar si se toca).
 function renderPayment(list, total) {
-    const free = backend && ((list.length > 0 && total === 0) || (confirmed && !list.length));
+    const free = backend && ((list.length > 0 && total === 0) || (Boolean(finished) && !list.length));
     const off = paymentsOff && !free;
     const button = $('paypal-button');
     $('pay-label').textContent = off ? tr('Los pagos abren pronto', 'Payments open soon')
@@ -334,6 +357,7 @@ $('checkout-form').addEventListener('input', ({ target }) => {
 $('checkout-form').addEventListener('submit', (event) => {
     event.preventDefault();
     if ($('paypal-button').disabled || !confirmForm()) return;
+    finished = ''; // el recuadro de abajo pasa a ser el de este pedido
     if (backend) { startBackendCheckout(); return; }
     // Sin cuenta configurada no se abre PayPal: solo se informa. Los datos del formulario no se guardan.
     if (!payments.paypal.enabled) {
@@ -435,8 +459,13 @@ $('order-items').addEventListener('click', (event) => {
     write('order-status', () => tr(`Quitaste «${title()}» del carrito.`, `You removed “${title()}” from the cart.`));
     ($('order-items').querySelector('[data-remove-item]') ?? $('order-items').querySelector('a'))?.focus();
 });
-$('order-clear').addEventListener('click', () => {
-    if (!confirm(tr('¿Quitar todos los cursos del carrito?', 'Remove every course from the cart?'))) return;
+$('order-clear').addEventListener('click', async () => {
+    const sure = await ask({
+        icon: 'delete', title: tr('¿Vaciar el carrito?', 'Empty your cart?'),
+        text: tr('Se quitan todos los cursos que elegiste. Puedes volver a agregarlos cuando quieras.', 'Every course you picked is removed. You can add them again at any time.'),
+        options: [{ value: true, label: tr('Vaciar carrito', 'Empty cart'), tone: 'danger' }]
+    });
+    if (!sure) return;
     saveCart([]);
     discount = null;
     showDiscountMessage('', false);
@@ -599,11 +628,11 @@ async function refreshPrices() {
 }
 
 // Saca del carrito los cursos de un pedido y deja lista la página para otro.
-function closeOrder(ids) {
+function closeOrder(ids, ending = 'done') {
     saveCart(cartIds().filter((id) => !ids.includes(id)));
     discount = null;
     useCredits = false;
-    confirmed = true;
+    finished = ending;
     $('discount-code').value = '';
     showDiscountMessage('', false);
     renderSummary();
@@ -622,7 +651,7 @@ function finish({ order, courses: ids, total }) {
 
 // PayPal retuvo el cobro para revisarlo: el acceso llega cuando lo confirme.
 function showInReview({ order, courses: ids }) {
-    closeOrder(ids);
+    closeOrder(ids, 'review');
     updateAccount();
     const titles = () => courses.filter((course) => ids.includes(course.id)).map((course) => `<li><strong>${esc(courseText(course).title)}</strong></li>`);
     showBox(() => `<p class="demo-approved">${tr('Recibimos tu pago y PayPal lo está revisando.', 'We received your payment and PayPal is reviewing it.')}</p>

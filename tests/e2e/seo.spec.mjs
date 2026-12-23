@@ -8,6 +8,8 @@ import { join, resolve } from 'node:path';
 import { courseLevel, lastChange } from '../../scripts/build-seo.mjs';
 import { publishedBase, withBase, withDemoBanner } from '../../scripts/version-assets.mjs';
 import { schoolToday } from '../../site/js/course-sale.js';
+import { SITE_PHOTOS } from '../../site/js/photos.js';
+import { staticPosts } from '../../site/js/posts.js';
 
 const origin = `http://127.0.0.1:${process.env.SITE_TEST_PORT ?? 8875}`;
 
@@ -30,6 +32,31 @@ test('cada curso tiene su página en español e inglés con el contenido en el H
             for (const [, json] of html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)) expect(() => JSON.parse(json), where).not.toThrow();
         }
     }
+});
+
+test('todas las copias de fotos que piden las páginas existen (si falla: npm run seo:build)', () => {
+    for (const file of readdirSync('site', { recursive: true }).filter((name) => name.endsWith('.html'))) {
+        const html = readFileSync(resolve('site', file), 'utf8');
+        const asked = [...html.matchAll(/\ssrcset="([^"]+)"/g)].flatMap(([, list]) => list.split(',').map((copy) => copy.trim().split(' ')[0].replace(/^\.\//, '')));
+        const shared = [...html.matchAll(/og:image" content="https:\/\/solarafieldschool\.com\/([^"]+)"/g)].map(([, path]) => path);
+        for (const path of [...asked, ...shared]) expect(existsSync(resolve('site', path)), `${file}: ${path}`).toBe(true);
+    }
+});
+
+test('las copias .jpg anteriores siguen: las pide una página que quedó abierta desde antes de publicar', () => {
+    const older = { 480: Object.keys(SITE_PHOTOS), 960: Object.keys(SITE_PHOTOS), 1280: Object.keys(SITE_PHOTOS).filter((name) => !['forest', 'trail'].includes(name)) };
+    const missing = Object.entries(older).flatMap(([width, names]) => names.map((name) => `site/media/${width}/${name}.jpg`)).filter((path) => !existsSync(resolve(path)));
+    expect(missing).toEqual([]);
+});
+
+test('ninguna página pública anuncia cursos que no existen', () => {
+    // Temas de escuelas que siguen en «Próximamente»: no hay ningún curso.
+    const absent = /risk management|forest school|camp counselor|outdoor stem|youth leadership/i;
+    for (const file of readdirSync('site').filter((name) => name.endsWith('.html'))) {
+        const described = [...readFileSync(resolve('site', file), 'utf8').matchAll(/<meta (?:name|property)="(?:og:)?description" content="([^"]*)">/g)].map(([, text]) => text);
+        for (const text of described) expect(text, file).not.toMatch(absent);
+    }
+    expect(readFileSync(resolve('site/catalogo.html'), 'utf8')).toContain('courses in fieldwork, biodiversity observation and landscape reading');
 });
 
 test('las páginas estáticas están al día con su plantilla (si falla: npm run seo:build)', () => {
@@ -232,7 +259,8 @@ test('el ícono de la pestaña es la flor de Solara, la misma del encabezado', a
         for (let index = 3; index < a.length; index += 4) largest = Math.max(largest, Math.abs(a[index] - b[index]));
         return largest;
     }, [icon.match(/href="(data:image\/png;base64,[^"]+)"/)[1], `data:image/png;base64,${flower}`]);
-    expect(difference, 'silueta distinta a la de la marca').toBeLessThan(8);
+    // La del ícono va a 128 px (basta para una pestaña) y la de la marca a 512: solo cambian los bordes. Con otra flor la diferencia pasa de 200.
+    expect(difference, 'silueta distinta a la de la marca').toBeLessThan(40);
     // Todas las páginas lo usan.
     for (const name of readdirSync(resolve('site')).filter((file) => file.endsWith('.html'))) expect(readFileSync(resolve('site', name), 'utf8'), name).toMatch(/<link rel="icon" href="\.\/favicon\.svg"/);
 });
@@ -249,6 +277,13 @@ test('las páginas públicas tienen título, descripción e imagen para comparti
         expect(meta('twitter:card'), name).toBe('summary_large_image');
     }
     expect(readFileSync(resolve('site/index.html'), 'utf8').match(/<meta name="description" content="([^"]*)">/)[1].length).toBeLessThanOrEqual(160);
+});
+
+test('cada artículo del sitio describe su foto en los dos idiomas', () => {
+    for (const post of staticPosts) {
+        expect(post.alt, post.id).toHaveLength(2);
+        for (const text of post.alt) expect(text.length, post.id).toBeGreaterThan(10);
+    }
 });
 
 test('el catálogo y los cursos conservan el título escrito para los buscadores', async ({ page }) => {
@@ -330,15 +365,20 @@ test('recién publicado: con la página anterior del campus en la caché, el cam
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.addInitScript(() => localStorage.setItem('solara-demo-session', JSON.stringify({ account: 'demo' })));
-    // La página anterior no tenía el lugar para el aviso de guardado.
+    // La página anterior no tenía el lugar para el aviso de guardado, la campana, la ventana de la bandeja ni la barra del celular.
+    const NEW = [/ id="campus-sync"/, /<button class="campus-bell"[\s\S]*?<\/button>/, /<nav class="campus-tabbar"[\s\S]*?<\/nav>/, /<dialog class="campus-inbox"[\s\S]*?<\/dialog>/];
     await page.route(/campus\.html/, async (route) => {
         const response = await route.fetch();
-        return route.fulfill({ response, body: (await response.text()).replace(/ id="campus-sync"/, '') });
+        const html = await response.text();
+        for (const part of NEW) expect(html).toMatch(part);
+        return route.fulfill({ response, body: NEW.reduce((text, part) => text.replace(part, ''), html) });
     });
-    await page.goto('/campus.html');
-    await page.waitForLoadState('networkidle');
-    expect(errors).toEqual([]);
-    await expect(page.locator('#campus-main h1, #campus-main h2').first()).toBeVisible();
+    for (const section of ['inicio', 'notificaciones', 'chat', 'curso/campo/0']) {
+        await page.goto(`/campus.html?ver=${section}#${section}`);
+        await page.waitForLoadState('networkidle');
+        expect(errors, section).toEqual([]);
+        await expect(page.locator('#campus-main h1, #campus-main h2').first(), section).toBeVisible();
+    }
 });
 
 test('recién publicado: con la página anterior en la caché, el catálogo y el pago funcionan', async ({ page }) => {
@@ -476,19 +516,19 @@ for (const [name, route, selector, files] of [
     ['inicio de sesión', '/login.html', '.auth-stamp-photos img', ['cartago-grabado.jpg', 'grabado-manuel-antonio.jpg', 'grabado-arenal.jpg']]
 ]) {
     test(`${name}: las fotos que se alternan se descargan de una en una`, async ({ page }) => {
-        const asked = [];
-        page.on('request', (request) => { const file = request.url().split('/').pop(); if (/^(paisaje-|grabado-|cartago-grabado)/.test(file)) asked.push(file); });
+        // Solo cuentan las de este grupo: otras tarjetas de la portada usan los mismos paisajes. Sin «src» no hay descarga.
+        const asked = () => page.locator(selector).evaluateAll((images) => images.filter((image) => image.getAttribute('src') || image.srcset).map((image) => image.dataset.file));
         await page.goto(route);
         // Sin esperar a que la foto deje de moverse (su acercamiento lento dura hasta que cambia).
         await page.locator(selector).first().evaluate((image) => image.scrollIntoView({ block: 'center' }));
-        await expect.poll(() => [...new Set(asked)]).toEqual(files.slice(0, 2));
+        await expect.poll(asked).toEqual(files.slice(0, 2));
         // Al pasar a la segunda, pide la tercera.
         await expect(page.locator(`${selector}.is-active`)).toHaveAttribute('data-file', files[1], { timeout: 9000 });
-        await expect.poll(() => [...new Set(asked)]).toEqual(files);
+        await expect.poll(asked).toEqual(files);
     });
 
     test(`${name}: si la foto siguiente no carga, se sigue con la que viene después`, async ({ page }) => {
-        await page.route(`**/media/**/${files[1]}`, (route) => route.fulfill({ status: 404, body: '' }));
+        await page.route(`**/media/**/${files[1].replace('.jpg', '.*')}`, (route) => route.fulfill({ status: 404, body: '' }));
         await page.goto(route);
         await page.locator(selector).first().scrollIntoViewIfNeeded();
         await expect(page.locator(`${selector}[data-file="${files[1]}"]`)).toHaveCount(0);
@@ -505,9 +545,8 @@ test('con «reducir movimiento» solo se descarga la foto que se ve', async ({ b
     await page.locator('.auth-stamp').scrollIntoViewIfNeeded();
     await page.waitForLoadState('networkidle');
     expect([...new Set(asked)]).toEqual(['cartago-grabado.jpg']);
-    asked.length = 0;
     await page.goto(`${origin}/`);
     await page.locator('#experiencias').scrollIntoViewIfNeeded();
-    await expect.poll(() => [...new Set(asked)]).toEqual(['paisaje-manuel-antonio.jpg']);
+    await expect.poll(() => page.locator('#experiences-slides img').evaluateAll((images) => images.filter((image) => image.getAttribute('src') || image.srcset).map((image) => image.dataset.file))).toEqual(['paisaje-manuel-antonio.jpg']);
     await page.close();
 });

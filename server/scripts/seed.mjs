@@ -5,7 +5,7 @@
 //   node server/scripts/seed.mjs --remote        → lo carga en la base de producción
 //   --demo   agrega los cupones de demostración (BIENVENIDA10 y CAMPO5)
 //   --reset  reemplaza lo que ya exista con el mismo identificador (sin --reset no pisa cambios del panel). De cada
-//            clase conserva el video, la duración y el orden. Con --remote pide confirmar.
+//            clase conserva el video, la duración y el orden, y no repite avisos del campus. Con --remote pide confirmar.
 // Volver a sembrar crea otra vez lo de ejemplo que se haya borrado en el panel (por ejemplo, un artículo del blog).
 import { writeFileSync, existsSync, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -31,8 +31,9 @@ function mp4Duration(file) {
 
 const q = (value) => (value === null || value === undefined ? 'NULL' : typeof value === 'number' ? String(value) : `'${String(value).replace(/'/g, "''")}'`);
 const KEYS = { schools: 'id', courses: 'id', lessons: 'id', paths: 'id', settings: 'key', coupons: 'code', posts: 'id' };
-// Lo que cambia en el panel al subir un video o mover una clase: --reset no lo toca, para no desconectar videos.
-const KEPT = { lessons: ['position', 'video_key', 'duration_s'] };
+// Lo que cambia en el panel al subir un video o mover una clase, y cuándo se avisó cada cosa en el campus: --reset no lo
+// toca, para no desconectar videos ni repetir avisos.
+const KEPT = { courses: ['open_notice_at'], lessons: ['position', 'video_key', 'duration_s', 'announced_at'] };
 
 // SQL de una fila. Con `reset` primero actualiza la que ya exista y después agrega la que falte. No se usa REPLACE
 // porque borraría la fila y, en cascada, las clases y matrículas que dependen de ella; ni un UPSERT, porque falla si
@@ -49,6 +50,7 @@ function rowSql(table, row, reset) {
 // Devuelve el SQL de cada fila de la siembra.
 export function seedRows({ demo = false, reset = false } = {}) {
     const rows = [];
+    const now = new Date().toISOString();
     const insert = (table, row) => rows.push(rowSql(table, row, reset));
 
     data.schools.forEach((school, position) => insert('schools', {
@@ -64,9 +66,10 @@ export function seedRows({ demo = false, reset = false } = {}) {
         // cual, sin calcularlo con la fecha de hoy.
         const sale = course.sale;
         const example = Boolean(sale);
+        const status = sale?.status ?? (course.sample ? 'published' : 'coming_soon');
         insert('courses', {
             id: course.id, topic: course.topic,
-            status: sale?.status ?? (course.sample ? 'published' : 'coming_soon'),
+            status,
             level: course.level ?? null,
             price_cents: cents(sale ? sale.price : course.price),
             early_price_cents: cents(sale?.early_price),
@@ -75,7 +78,9 @@ export function seedRows({ demo = false, reset = false } = {}) {
             description_es: course.description, description_en: english[1],
             audience_es: course.audience?.[0] ?? '', audience_en: course.audience?.[1] ?? '',
             wave: course.wave ?? null,
-            position: example ? index : 100 + (course.number ?? index)
+            position: example ? index : 100 + (course.number ?? index),
+            // Ya nace abierto: sin esta fecha, la tarea diaria le avisaría «ya abrió» a quien lo compre el primer día.
+            open_notice_at: status === 'published' ? now : null
         });
         course.lessons.forEach(([title, summary], lessonIndex) => {
             const file = `${course.id}-${lessonIndex + 1}.mp4`;
@@ -85,7 +90,8 @@ export function seedRows({ demo = false, reset = false } = {}) {
                 title_es: title, title_en: english[2]?.[lessonIndex]?.[0] ?? title,
                 summary_es: summary, summary_en: english[2]?.[lessonIndex]?.[1] ?? summary,
                 video_key: hasVideo ? `static:${file}` : null, is_preview: 0,
-                duration_s: hasVideo ? mp4Duration(join(root, 'site', 'media', file)) : null
+                duration_s: hasVideo ? mp4Duration(join(root, 'site', 'media', file)) : null,
+                announced_at: hasVideo && status === 'published' ? now : null
             });
         });
     });
@@ -98,6 +104,7 @@ export function seedRows({ demo = false, reset = false } = {}) {
 
     // Artículos de ejemplo del blog, publicados (se pueden editar o borrar desde el panel → Blog).
     blog.staticPosts.forEach((post) => insert('posts', {
+        ...(post.alt && { image_alt_es: post.alt[0], image_alt_en: post.alt[1] }),
         id: post.id, status: 'published', topic: post.topic, image: post.image, course_id: post.course ?? null,
         title_es: post.es[0], title_en: post.en[0], excerpt_es: post.es[1], excerpt_en: post.en[1],
         body_es: post.es[2], body_en: post.en[2],

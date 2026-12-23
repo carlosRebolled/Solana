@@ -1,0 +1,208 @@
+// Listas del panel en la demostración, con los mismos filtros, órdenes y descargas que el servidor
+// (server/src/requests/lists.js y server/src/models/).
+import { load, sessionUser } from './store.js';
+import { toCsv } from '../../../js/csv.js';
+import { matchesText } from '../../core/text.js';
+
+const DAY = 864e5;
+const newest = (field) => (a, b) => String(b[field] ?? '').localeCompare(String(a[field] ?? ''));
+const byName = (a, b) => a.full_name.localeCompare(b.full_name, 'es');
+const paidNet = (order) => (order.status === 'paid' ? order.total - (order.refunded ?? 0) : 0);
+const sum = (rows, value) => Math.round(rows.reduce((total, row) => total + value(row), 0) * 100) / 100;
+// Teléfono también sin espacios ni guiones, para encontrarlo escrito de las dos formas.
+const phoneText = (phone) => `${phone ?? ''} ${String(phone ?? '').replace(/[\s()-]/g, '')}`;
+
+// Días de Costa Rica (UTC−6), con el último incluido. Si vienen al revés, se cambian.
+function between(get, value) {
+    const days = [get('from'), get('to')].map((day) => (/^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) ? day : ''));
+    const [from, to] = days[0] && days[1] && days[0] > days[1] ? days.reverse() : days;
+    if (!from && !to) return true;
+    return Boolean(value) && (!from || value >= `${from}T06:00:00.000Z`) && (!to || value < new Date(Date.parse(`${to}T06:00:00Z`) + DAY).toISOString());
+}
+
+// `tools`: las utilidades de server.js (permisos, páginas, filas).
+export function listRoutes({ route, authorize, fail, notFound, commit, paginate, page, userName, userRow, orderRow, leadRows, lessonsOf, doneBy, mailStatus, agreementRow, feedbackRows, ABILITIES }) {
+    const title = (data, id) => data.courses.find((course) => course.id === id)?.title_es ?? null;
+    const progressOf = (data, userId, courseId) => {
+        const ids = new Set(lessonsOf(data, courseId).map((lesson) => lesson.id));
+        const dates = data.progress.filter((row) => row.user_id === userId && ids.has(row.lesson_id)).map((row) => row.completed_at).filter(Boolean);
+        return { done: doneBy(data, userId, courseId), lessons: ids.size, last_at: dates.sort().at(-1) ?? null };
+    };
+    const reader = (query) => (name) => (query.get(name) ?? '').trim();
+    const list = (rows, query, key) => { const result = paginate(rows, page(query)); return { [key]: result.rows, total: result.total, page: result.page, pageSize: result.pageSize }; };
+
+    // ---------- Filas que coinciden ----------
+
+    function orders(data, get) {
+        const special = { review: (order) => order.status === 'pending' && order.provider_capture_id, partial: (order) => order.status === 'paid' && order.refunded > 0 };
+        const status = get('status');
+        const date = { paid: 'paid_at', refunded: 'refunded_at' }[get('date')] ?? 'created_at';
+        const rows = data.orders.filter((order) => (!status || (special[status] ? special[status](order) : order.status === status)) && (!get('provider') || order.provider === get('provider'))
+            && (!get('course') || order.items.some((item) => item.course_id === get('course'))) && (!get('coupon') || order.coupon_code === get('coupon').toUpperCase()) && (get('note') !== '1' || order.note) && between(get, order[date]))
+            .map((order) => orderRow(data, order)).filter((order) => matchesText([order.id, order.email, order.full_name, order.items, order.coupon_code, order.note, order.provider_capture_id].join(' '), get('q')));
+        const sorts = { oldest: (a, b) => newest('created_at')(b, a), total: (a, b) => b.total - a.total };
+        return rows.sort(sorts[get('sort')] ?? newest('created_at'));
+    }
+
+    const seenOf = (user) => user.last_login_at ?? null;
+    // Lo que hizo en el panel una persona del equipo, en los últimos 30 días.
+    function workOf(data, id) {
+        const since = new Date(Date.now() - 30 * DAY).toISOString();
+        const posts = data.posts.filter((post) => post.author_id === id);
+        return { changes: data.audit.filter((entry) => entry.user_id === id && entry.at >= since && entry.action !== 'export').length, posts: posts.filter((post) => post.status === 'published').length, drafts: posts.filter((post) => post.status === 'draft').length };
+    }
+    function users(data, get) {
+        const [role, course, access] = [get('role'), get('course'), get('access')];
+        const has = (user, id) => data.enrollments.some((row) => row.user_id === user.id && (!id || row.course_id === id));
+        const before = ['30', '90'].includes(access) ? new Date(Date.now() - Number(access) * DAY).toISOString() : '';
+        const rows = data.users.filter((user) => (!role || (role === 'team' ? user.role !== 'student' : user.role === role)) && (!get('status') || user.status === get('status')) && (!get('country') || user.country === get('country'))
+            && (!course || (course === 'none' ? !has(user) : has(user, course))) && (access !== 'never' || !seenOf(user)) && (!before || (seenOf(user) && seenOf(user) < before)) && (get('marketing') !== '1' || user.marketing_opt_in)
+            && between(get, user.created_at) && matchesText([user.email, user.full_name, phoneText(user.phone)].join(' '), get('q')));
+        const spent = (user) => sum(data.orders.filter((order) => order.user_id === user.id), paidNet);
+        const count = (user) => data.enrollments.filter((row) => row.user_id === user.id).length;
+        const sorts = { name: byName, seen: newest('last_login_at'), spent: (a, b) => spent(b) - spent(a), courses: (a, b) => count(b) - count(a) };
+        return rows.sort(sorts[get('sort')] ?? newest('created_at'));
+    }
+
+    const leads = (data, get) => leadRows(data).filter((lead) => (!get('course') || lead.course_id === get('course')) && (!get('language') || lead.language === get('language')) && (get('marketing') !== '1' || lead.marketing_opt_in)
+        && (!get('status') || get('status') === (lead.enrolled ? 'enrolled' : lead.notified_at ? 'notified' : 'pending')) && matchesText([lead.name, lead.email, phoneText(lead.phone), lead.course_title].join(' '), get('q')));
+
+    // Avance de cada estudiante de un curso, igual que Enrollment.students del servidor.
+    function students(data, get, id) {
+        const days = ['7', '30'].includes(get('days')) ? Number(get('days')) : 14;
+        const since = new Date(Date.now() - days * DAY).toISOString();
+        const rows = data.enrollments.filter((row) => row.course_id === id).map((row) => {
+            const user = userName(data, row.user_id);
+            const progress = progressOf(data, row.user_id, id);
+            const state = !progress.done ? 'not_started' : progress.done >= progress.lessons ? 'finished' : progress.last_at >= since ? 'active' : 'stalled';
+            return { id: row.user_id, full_name: user?.full_name ?? '', email: user?.email ?? '', status: user?.status, source: row.source, granted_at: row.granted_at, ...progress, folio: null, revoked_at: null, state };
+        });
+        const totals = { total: rows.length, not_started: 0, active: 0, stalled: 0, finished: 0 };
+        for (const row of rows) totals[row.state] += 1;
+        const sorts = { name: byName, progress: (a, b) => b.done - a.done, last: newest('last_at') };
+        return { days, totals, rows: rows.filter((row) => (!get('state') || row.state === get('state')) && matchesText(`${row.full_name} ${row.email}`, get('q'))).sort(sorts[get('sort')] ?? newest('granted_at')) };
+    }
+
+    const redemptions = (data, id) => data.agreement_redemptions.filter((row) => !id || row.agreement_id === id).map((row) => {
+        const agreement = data.agreements.find((item) => item.id === row.agreement_id);
+        const user = userName(data, row.user_id);
+        return { ...row, institution: agreement?.institution ?? '', code: agreement?.code ?? '', full_name: user?.full_name ?? '', email: user?.email ?? '', course_title: title(data, row.course_id) ?? row.course_id, ...progressOf(data, row.user_id, row.course_id), folio: null, revoked_at: null };
+    }).sort(newest('redeemed_at'));
+
+    // Nombre de hoy de lo que se cambió (AuditLog.TARGET_NAME del servidor).
+    function targetName(data, { action, target }) {
+        const area = action.split('.')[0];
+        const find = (rows, field) => rows?.find((row) => String(row.id) === String(target))?.[field] ?? null;
+        const names = {
+            user: () => find(data.users, 'full_name'), course: () => title(data, target), lesson: () => title(data, target) ?? find(data.lessons, 'title_es'), school: () => find(data.schools, 'title_es'), path: () => find(data.paths, 'title_es'),
+            post: () => find(data.posts, 'title_es'), lead: () => find(data.leads, 'name'), feedback: () => find(data.feedback, 'name'), mail: () => find(data.mails, 'to_name') ?? find(data.mails, 'to_email'), agreement: () => find(data.agreements, 'institution'),
+            notification: () => find(data.notifications, 'title_es'), chat: () => userName(data, data.chats?.find((chat) => chat.id === target)?.userId)?.full_name ?? null
+        };
+        return ({ ...names, enrollment: names.user, credits: names.user, media: names.course }[area])?.() ?? null;
+    }
+
+    // ---------- Rutas ----------
+
+    route('GET', '/api/admin/orders', (params, body, query) => {
+        authorize('sales');
+        const rows = orders(load(), reader(query));
+        const sums = [...new Set(rows.map((order) => order.currency))].map((currency) => { const own = rows.filter((order) => order.currency === currency); return { currency, orders: own.length, paid: sum(own.filter((order) => order.provider !== 'demo'), paidNet) }; });
+        return { ...list(rows, query, 'orders'), sums };
+    });
+    route('GET', '/api/admin/users', (params, body, query) => {
+        authorize('users');
+        const data = load();
+        const get = reader(query);
+        const rows = users(data, get).map((user) => ({ ...userRow(data, user), seenAt: seenOf(user), ...(get('role') === 'team' ? { work: workOf(data, user.id) } : {}) }));
+        return { ...list(rows, query, 'users'), accounts: data.users.length, countries: [...new Set(data.users.map((user) => user.country).filter(Boolean))].sort() };
+    });
+    route('GET', '/api/admin/leads', () => { authorize('leads'); const rows = leadRows(load()); return { leads: rows, total: rows.length }; });
+    route('PUT', '/api/admin/leads', (params, body) => {
+        const user = authorize('leads');
+        const { ids, notified } = body;
+        if (!Array.isArray(ids) || !ids.length || ids.length > 200 || !ids.every((id) => Number.isInteger(id) && id > 0)) fail(400, 'Marca de 1 a 200 personas de la lista.', 'ids');
+        if (typeof notified !== 'boolean') fail(400, 'Indica si ya se avisó a estas personas.', 'notified');
+        const at = notified ? new Date().toISOString() : null;
+        const rows = load().leads.filter((lead) => ids.includes(lead.id) && Boolean(lead.notified_at) !== notified);
+        for (const lead of rows) lead.notified_at = at;
+        if (rows.length) commit(user, 'lead.update', rows.length === 1 ? '1 persona' : `${rows.length} personas`, { notified });
+        return { ok: true, changed: rows.length, notified_at: at };
+    });
+    route('GET', '/api/admin/coupons', () => {
+        authorize('sales');
+        const data = load();
+        return { coupons: [...data.coupons].sort(newest('created_at')).map((coupon) => { const own = data.orders.filter((order) => order.coupon_code === coupon.code); return { ...coupon, orders: own.length, sold: sum(own.filter((order) => order.provider !== 'demo'), paidNet) }; }) };
+    });
+    route('GET', '/api/admin/agreements/:id', ({ id }) => {
+        authorize('sales');
+        const data = load();
+        return { agreement: agreementRow(data, data.agreements.find((item) => item.id === id) ?? notFound('Convenio no encontrado.')), redemptions: redemptions(data, id) };
+    });
+    // Correos: aquí no sale ninguno, solo quedan anotados (el más nuevo, primero).
+    route('GET', '/api/admin/mails', (params, body, query) => {
+        authorize('mail');
+        const data = load();
+        const get = reader(query);
+        if (get('only') === 'status') return { status: mailStatus(data) };
+        const rows = data.mails.filter((mail) => (!get('type') || Boolean(mail.feedback_id) === (get('type') === 'reply')) && (!get('sender') || mail.user_id === get('sender')) && between(get, mail.created_at) && matchesText([mail.to_email, mail.to_name, mail.subject, mail.body].join(' '), get('q')));
+        const senders = data.users.filter((user) => data.mails.some((mail) => mail.user_id === user.id)).sort(byName).map(({ id, full_name: name }) => ({ id, name }));
+        return { ...list(rows, query, 'mails'), senders, status: mailStatus(data) };
+    });
+    route('GET', '/api/admin/audit', (params, body, query) => {
+        authorize('audit');
+        const data = load();
+        const get = reader(query);
+        const areas = get('area').split(',').filter(Boolean);
+        const rows = data.audit.filter((entry) => (!areas.length || areas.includes(entry.action.split('.')[0])) && (!get('user') || entry.user_id === get('user')) && between(get, entry.at))
+            .map((entry) => ({ ...entry, target_name: targetName(data, entry) })).filter((entry) => matchesText([entry.full_name, entry.target, entry.target_name, entry.detail].join(' '), get('q')));
+        return { ...list(rows, query, 'entries'), people: data.users.filter((user) => data.audit.some((entry) => entry.user_id === user.id)).sort(byName).map(({ id, full_name: name }) => ({ id, name })) };
+    });
+    route('GET', '/api/admin/courses/:id/students', ({ id }, body, query) => {
+        const user = authorize('catalog');
+        const data = load();
+        const course = data.courses.find((item) => item.id === id) ?? notFound('Curso no encontrado.');
+        const { days, totals, rows } = students(data, reader(query), id);
+        return { course: { id, title: course.title_es }, totals, days, ...(ABILITIES.users(user) ? list(rows, query, 'students') : {}) };
+    });
+
+    // ---------- Descargas ----------
+
+    // Permiso y columnas, iguales y en el mismo orden que en server/src/models/Report.js.
+    const PROGRESS = ['Clases completadas', 'Clases del curso', 'Última clase'];
+    const progressCells = (row) => ({ 'Clases completadas': row.done, 'Clases del curso': row.lessons, 'Última clase': row.last_at, Certificado: row.folio });
+    const EXPORTS = {
+        users: ['users', ['id', 'email', 'full_name', 'first_name', 'last_name', 'role', 'status', 'country', 'phone', 'profession', 'education_level', 'language', 'marketing_opt_in', 'terms_version', 'terms_accepted_at', 'adult_confirmed_at', 'created_at', 'last_login_at'],
+            (data, get) => users(data, get).map((user) => ({ language: 'es', marketing_opt_in: 0, ...user }))],
+        orders: ['sales', ['id', 'status', 'provider', 'email', 'buyer_name', 'buyer_country', 'subtotal', 'discount', 'total', 'currency', 'coupon_code', 'provider_capture_id', 'created_at', 'paid_at', 'refunded_at', 'courses', 'credits_used', 'credits_value', 'refunded', 'terms_version', 'terms_accepted_at'],
+            (data, get) => orders(data, get).map((order) => ({ ...order, buyer_name: order.full_name, buyer_country: userName(data, order.user_id)?.country, courses: data.orders.find((row) => row.id === order.id).items.map((item) => item.course_id).join(' ') }))],
+        enrollments: ['users', ['email', 'full_name', 'course_id', 'source', 'order_id', 'granted_at'],
+            (data, get) => { const found = new Map(users(data, get).map((user) => [user.id, user])); return data.enrollments.filter((row) => found.has(row.user_id)).map((row) => ({ ...row, email: found.get(row.user_id).email, full_name: found.get(row.user_id).full_name })); }],
+        leads: ['leads', ['Fecha', 'Nombre', 'Correo', 'Teléfono', 'Curso', 'Identificador del curso', 'Idioma', 'Tiene cuenta', 'Aceptó que lo contacten', 'Acepta novedades', 'Avisado', 'Antes escribió como', 'Ya tiene el curso'],
+            (data, get) => leads(data, get).map((lead) => ({
+                Fecha: lead.created_at, Nombre: lead.name, Correo: lead.email, 'Teléfono': lead.phone, Curso: lead.course_title, 'Identificador del curso': lead.course_id, Idioma: lead.language === 'en' ? 'Inglés' : 'Español', 'Tiene cuenta': lead.user_id ? 'Sí' : 'No',
+                'Aceptó que lo contacten': lead.consent_at, 'Acepta novedades': lead.marketing_opt_in ? 'Sí' : 'No', Avisado: lead.notified_at, 'Antes escribió como': lead.previous_contact, 'Ya tiene el curso': lead.enrolled ? 'Sí' : 'No'
+            }))],
+        feedback: ['feedback', ['created_at', 'kind', 'status', 'topic', 'reference', 'name', 'email', 'page', 'message', 'admin_note'], (data, get) => feedbackRows(data, sessionUser(), get)],
+        students: ['users', ['Nombre', 'Correo', ...PROGRESS, 'Acceso desde', 'Origen', 'Certificado'],
+            (data, get) => students(data, get, get('course')).rows.map((row) => ({ Nombre: row.full_name, Correo: row.email, ...progressCells(row), 'Acceso desde': row.granted_at, Origen: { purchase: 'Compra', admin: 'Dado por el equipo', scholarship: 'Beca', free: 'Gratis' }[row.source] ?? row.source }))],
+        scholarships: ['sales', ['Institución', 'Código', 'Nombre', 'Correo', 'Curso', 'Beca usada', ...PROGRESS, 'Certificado'],
+            (data, get) => redemptions(data, get('agreement')).map((row) => ({ 'Institución': row.institution, 'Código': row.code, Nombre: row.full_name, Correo: row.email, Curso: row.course_title, 'Beca usada': row.redeemed_at, ...progressCells(row) }))]
+    };
+    // Las descargas van de la fila más vieja a la más nueva, como en el servidor.
+    const DATES = { users: 'created_at', orders: 'created_at', enrollments: 'granted_at', leads: 'Fecha', feedback: 'created_at', students: 'Acceso desde', scholarships: 'Beca usada' };
+    function csv(kind, filters = {}) {
+        const [ability, columns, rows] = EXPORTS[kind];
+        if (!ABILITIES[ability](sessionUser())) return '#';
+        const found = [...rows(load(), (name) => String(filters[name] === true ? '1' : filters[name] ?? ''))].sort((a, b) => newest(DATES[kind])(b, a));
+        return `data:text/csv;charset=utf-8,${encodeURIComponent(toCsv(found, columns))}`;
+    }
+
+    // Lo que agrega la ficha de una persona: su avance, sus correos, los cursos que pidió y, si es del equipo, su trabajo.
+    const personExtras = (data, user) => ({
+        progress: data.courses.map((course) => ({ course_id: course.id, ...progressOf(data, user.id, course.id) })).filter((row) => row.done || data.enrollments.some((item) => item.user_id === user.id && item.course_id === row.course_id)),
+        mails: data.mails.filter((mail) => mail.to_email.toLowerCase() === user.email.toLowerCase()).slice(0, 20),
+        leads: leadRows(data).filter((lead) => lead.user_id === user.id || lead.email.toLowerCase() === user.email.toLowerCase()).slice(0, 20),
+        ...(user.role === 'student' ? {} : { work: { ...workOf(data, user.id), recent: data.audit.filter((entry) => entry.user_id === user.id).slice(0, 10).map((entry) => ({ ...entry, target_name: targetName(data, entry) })) } })
+    });
+    return { csv, personExtras };
+}

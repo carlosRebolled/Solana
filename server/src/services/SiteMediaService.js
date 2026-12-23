@@ -8,6 +8,7 @@ import { storeImage, storeLogo } from './MediaService.js';
 import { Media, describe } from '../models/Media.js';
 import { MediaFolder } from '../models/MediaFolder.js';
 import { School } from '../models/School.js';
+import { usesOf } from '../../../site/js/media-uses.js';
 
 // Nombre que se guarda con el archivo original; al reemplazarlo desde el panel queda el del archivo nuevo.
 const ORIGINAL = 'Del sitio: ';
@@ -19,6 +20,13 @@ const siteEntry = (key) => SITE_MEDIA.find(([, original]) => variants(original).
 export async function siteImageReplaced(env, key) {
     const image = await Media.find(env.DB, key);
     return Boolean(image) && !image.original_name?.startsWith(ORIGINAL);
+}
+
+// Lo mismo para un archivo de site/media/ (una foto o un logo, con cualquier extensión). null si no viene con el sitio.
+export async function siteFileReplaced(env, file) {
+    const key = SITE_MEDIA.find(([name]) => name === file)?.[1];
+    if (!key) return null;
+    return (await Media.originalNames(env.DB, variants(key))).some((name) => !name?.startsWith(ORIGINAL));
 }
 
 async function missingFiles(env) {
@@ -94,8 +102,12 @@ export async function mediaLibrary(env, origin, user) {
     }));
     // `site`: viene con el sitio. `replaced`: se cambió desde el panel (se puede volver a la original).
     const saved = await Media.all(env.DB, SITE_MEDIA.flatMap(([, key]) => variants(key)));
-    const files = saved
-        .map((item) => (siteEntry(item.key) ? { ...item, site: true, replaced: !item.original_name?.startsWith(ORIGINAL) } : item));
+    // `uses`: dónde se usa cada imagen o logo (portadas, íconos y dentro de los artículos).
+    const [uses, images] = [await Media.uses(env.DB), new Set(saved.map((item) => item.key))];
+    const files = saved.map((item) => ({
+        ...item, ...(siteEntry(item.key) ? { site: true, replaced: !item.original_name?.startsWith(ORIGINAL) } : {}),
+        ...(item.section === 'video' ? {} : { uses: usesOf(item.key, uses, (name) => images.has(`images/${name}.jpg`)) })
+    }));
     // `hidden`: los más antiguos, que no caben en la lista.
     return { media: [...files, ...videos], imported, hidden: Math.max(0, await Media.count(env.DB) - saved.length) };
 }

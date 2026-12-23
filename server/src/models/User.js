@@ -1,4 +1,6 @@
 // Modelo User (tabla users). Los correos se comparan sin distinguir mayúsculas (COLLATE NOCASE).
+import { between, digits, matchesWords, where, words } from './search.js';
+
 export const USER_ROLES = ['student', 'editor', 'admin'];
 export const USER_STATUSES = ['active', 'disabled'];
 // Último nivel educativo alcanzado (opcional). Las mismas claves están en site/js/account-fields.js.
@@ -9,8 +11,11 @@ export const fullName = (first, last) => [first, last].map((part) => (part ?? ''
 
 // Falso en las cuentas del inicio rápido o creadas desde el panel que todavía no eligieron una contraseña.
 export const hasPassword = (row) => (row.password_hash === undefined ? undefined : !String(row.password_hash).startsWith('disabled$'));
-// Busca un texto sin distinguir mayúsculas. No usa LIKE porque D1 limita su patrón a 50 bytes.
-const contains = (column) => `instr(lower(${column}), lower(?1)) > 0`;
+// Última visita: la sesión que se usó más recientemente o, si ya se cerraron todas, la última vez que entró.
+const SEEN = "NULLIF(max(coalesce(u.last_login_at, ''), coalesce((SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id), '')), '')";
+// Lo que hizo en el panel una persona del equipo; el «?» es desde cuándo contar los cambios.
+const WORK = "(SELECT COUNT(*) FROM audit_log a WHERE a.user_id = u.id AND a.at >= ? AND a.action <> 'export') AS changes, (SELECT COUNT(*) FROM posts p WHERE p.author_id = u.id AND p.status = 'published') AS posts, (SELECT COUNT(*) FROM posts p WHERE p.author_id = u.id AND p.status = 'draft') AS drafts";
+const SORTS = { recent: 'u.created_at DESC', name: 'u.full_name COLLATE NOCASE', seen: 'seen_at DESC', spent: 'spent_cents DESC', courses: 'course_count DESC' };
 
 export const User = {
     find: (db, id) => db.prepare('SELECT * FROM users WHERE id = ?').bind(id).first(),
@@ -42,20 +47,37 @@ export const User = {
         return row.total;
     },
 
-    // Búsqueda paginada del panel, con cursos y gasto de cada persona.
-    async search(db, { q, role, limit, offset }) {
-        const filters = [`(?1 = '' OR ${['u.email', 'u.full_name', 'u.phone'].map(contains).join(' OR ')})`];
-        const binds = [q];
-        if (role) { filters.push('u.role = ?2'); binds.push(role); }
-        const where = filters.join(' AND ');
+    // Filtros de Personas y de su descarga (userListRequest en requests/lists.js).
+    filter: (data) => where([
+        [data.q, matchesWords(['u.email', 'u.full_name', 'u.phone', digits('u.phone')]), words(data.q)],
+        [data.role === 'team', "u.role <> 'student'"], [data.role && data.role !== 'team', 'u.role = ?', data.role], [data.status, 'u.status = ?', data.status], [data.country, 'u.country = ?', data.country],
+        [data.course === 'none', 'NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = u.id)'],
+        [data.course && data.course !== 'none', 'EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = u.id AND e.course_id = ?)', data.course],
+        [data.access === 'never', `${SEEN} IS NULL`], [data.seenBefore, `${SEEN} < ?`, data.seenBefore], [data.marketing, 'u.marketing_opt_in = 1'], ...between('u.created_at', data)
+    ]),
+
+    // Búsqueda paginada del panel, con cursos, lo que pagó de verdad (sin lo devuelto ni los pedidos de prueba) y su última
+    // visita. Con el rol «team», también lo que hizo en el panel desde `workSince`.
+    async search(db, { sort = 'recent', workSince = '', limit, offset, ...data }) {
+        const { where: filter, binds } = User.filter(data);
+        const team = data.role === 'team';
         const [rows, total] = await db.batch([
-            db.prepare(`SELECT u.*, (SELECT COUNT(*) FROM enrollments e WHERE e.user_id = u.id) AS course_count,
-                (SELECT COALESCE(SUM(total_cents), 0) FROM orders o WHERE o.user_id = u.id AND o.status = 'paid') AS spent_cents
-                FROM users u WHERE ${where} ORDER BY u.created_at DESC LIMIT ${limit} OFFSET ${offset}`).bind(...binds),
-            db.prepare(`SELECT COUNT(*) AS total FROM users u WHERE ${where}`).bind(...binds)
+            db.prepare(`SELECT u.*, ${SEEN} AS seen_at, (SELECT COUNT(*) FROM enrollments e WHERE e.user_id = u.id) AS course_count,
+                (SELECT COALESCE(SUM(total_cents - refunded_cents), 0) FROM orders o WHERE o.user_id = u.id AND o.status = 'paid' AND o.provider <> 'demo') AS spent_cents${team ? `, ${WORK}` : ''}
+                FROM users u ${filter} ORDER BY ${SORTS[sort]}, u.id LIMIT ${limit} OFFSET ${offset}`).bind(...(team ? [workSince] : []), ...binds),
+            db.prepare(`SELECT COUNT(*) AS total FROM users u ${filter}`).bind(...binds)
         ]);
         return { rows: rows.results, total: total.results[0].total };
     },
+
+    // Cuántas cuentas hay y de qué países (para la lista desplegable).
+    async overview(db) {
+        const { results } = await db.prepare('SELECT country, COUNT(*) AS total FROM users GROUP BY country ORDER BY country').all();
+        return { accounts: results.reduce((sum, row) => sum + row.total, 0), countries: results.map((row) => row.country).filter(Boolean) };
+    },
+
+    // Cambios, artículos y borradores de una persona del equipo.
+    work: (db, id, since) => db.prepare(`SELECT ${WORK} FROM users u WHERE u.id = ?`).bind(since, id).first(),
 
     studentStatement: (db, since) => db.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN created_at > ? THEN 1 ELSE 0 END) AS recent FROM users WHERE role = 'student'").bind(since),
 
@@ -138,6 +160,6 @@ export const User = {
         marketing: Boolean(row.marketing_opt_in), marketingUpdatedAt: row.marketing_updated_at ?? null, termsVersion: row.terms_version ?? null,
         termsAcceptedAt: row.terms_accepted_at ?? null, adultConfirmedAt: row.adult_confirmed_at ?? null,
         hasPassword: hasPassword(row), emailVerified: Boolean(row.email_verified),
-        createdAt: row.created_at, lastLoginAt: row.last_login_at, courses: row.course_count, spent: row.spent_cents === undefined ? undefined : row.spent_cents / 100
+        createdAt: row.created_at, lastLoginAt: row.last_login_at, seenAt: row.seen_at ?? row.last_login_at ?? null, ...(row.changes === undefined ? {} : { work: { changes: row.changes, posts: row.posts, drafts: row.drafts } }), courses: row.course_count, spent: row.spent_cents === undefined ? undefined : row.spent_cents / 100
     })
 };

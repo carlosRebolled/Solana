@@ -2,6 +2,9 @@
 // con acceso, con un folio que cualquiera puede verificar en /certificado.html.
 import { Certificate, newFolio } from '../models/Certificate.js';
 import { lessonsOpen } from '../lib/courseSale.js';
+import { notFound } from '../lib/http.js';
+import { notice } from './NotificationService.js';
+import * as say from '../views/notifications.js';
 
 // Emite los certificados que falten (puede no haber ninguno). Un Early Bird que todavía no abre no cuenta: sus clases
 // no se pudieron ver. Devuelve los nuevos.
@@ -13,8 +16,26 @@ export async function issueCertificates(env, user) {
         id: newFolio(), userId: user.id, courseId: course.id, holderName: user.full_name,
         titleEs: course.title_es, titleEn: course.title_en, lessons: course.total, issuedAt
     }));
-    await env.DB.batch(rows.map((row) => Certificate.createStatement(env.DB, row)));
+    await env.DB.batch(rows.flatMap((row) => [
+        Certificate.createStatement(env.DB, row),
+        ...notice(env, { key: `certificate:${row.id}`, user: user.id, course: row.courseId, at: issuedAt, ...say.certificate(row) }, ['certificate', row.id, null])
+    ]));
     return rows;
+}
+
+// Anularlo o volver a darlo por válido. Repetir lo mismo no cambia la fecha ni avisa otra vez.
+export async function setCertificateRevoked(env, folio, revoked) {
+    const row = await Certificate.find(env.DB, folio);
+    if (!row) throw notFound('Certificado no encontrado.');
+    if (Boolean(row.revoked_at) === revoked) return;
+    const at = revoked ? new Date().toISOString() : null;
+    await env.DB.batch([
+        Certificate.setRevokedStatement(env.DB, folio, at),
+        ...notice(env, {
+            key: revoked ? `certificate_revoked:${folio}:${at}` : `certificate_restored:${folio}:${row.revoked_at}`,
+            user: row.user_id, course: row.course_id, ...(revoked ? say.certificateRevoked(row) : say.certificateRestored(row))
+        }, ['certificate', folio, at])
+    ]);
 }
 
 // Certificados de la persona (emite antes los que falten, por ejemplo de cursos terminados antes de

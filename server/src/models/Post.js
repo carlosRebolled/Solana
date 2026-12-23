@@ -12,9 +12,10 @@ const valuesOf = (data) => FIELDS.map((field) => (data[field] === undefined ? ''
 export const Post = {
     find: (db, id) => db.prepare('SELECT * FROM posts WHERE id = ?').bind(id).first(),
 
-    // Panel: todos, con el nombre de quien lo escribió (sin el texto completo).
+    // Panel: todos, con el nombre de quien lo escribió (sin el texto completo). `missing_en`: falta el título o el texto en inglés.
     async all(db) {
-        const { results } = await db.prepare(`SELECT p.id, p.status, p.topic, p.image, p.course_id, p.title_es, p.author_id, p.published_at, p.updated_at, u.full_name AS author_name
+        const { results } = await db.prepare(`SELECT p.id, p.status, p.topic, p.image, p.course_id, p.title_es, p.author_id, p.published_at, p.updated_at, u.full_name AS author_name,
+                (trim(coalesce(p.title_en, '')) = '' OR trim(coalesce(p.body_en, '')) = '') AS missing_en
             FROM posts p LEFT JOIN users u ON u.id = p.author_id ORDER BY COALESCE(p.published_at, p.created_at) DESC`).all();
         return results;
     },

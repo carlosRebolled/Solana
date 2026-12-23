@@ -1,51 +1,251 @@
 // Interacciones comunes de la interfaz: avisos, ventanas, confirmaciones, formularios y cambios sin guardar.
 import { esc } from './format.js';
-import { sessionEnded } from './events.js';
+import { refresh, sessionEnded } from './events.js';
 import { session } from './state.js';
+import { matchesText } from './text.js';
+import { listUrl } from './filters.js';
+import { listLoading } from './html.js';
+import { showToast } from '../../js/toasts.js';
+import { ask, askUnsaved, submitAndWait } from '../../js/ask.js';
 
 const $ = (id) => document.getElementById(id);
 
-// ---------- Buscador de listas ----------
+// ---------- Listas: volver a donde se estaba ----------
 
-const plain = (text) => String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export { matchesText };
 
-// Cada palabra escrita debe estar en la fila, en cualquier orden y sin importar tildes ni mayúsculas.
-export function matchesText(text, search) {
-    const row = plain(text);
-    return plain(search).split(/\s+/).filter(Boolean).every((word) => row.includes(word));
+// Dirección de cada lista tal como se dejó (filtros, búsqueda y página), para los enlaces «← Personas» de las fichas.
+const places = {};
+const placeOf = (hash = location.hash) => hash.replace(/^#\/?/, '').split('?')[0];
+const remember = () => { places[placeOf()] = location.hash; };
+export const listHref = (section) => places[section] ?? `#/${section}`;
+
+// Lo que se escribe en el buscador queda en la dirección sin volver a pedir la lista. `from` es la dirección con la que se
+// dibujó la página: si la sesión vence, se vuelve a ella para retomar la ventana que quedó a medias (ver suspendDialog).
+let typed = null;
+function keepSearch(el, text) {
+    const [path, query = ''] = location.hash.split('?');
+    const withSearch = (link) => {
+        const [base, filters = ''] = link.split('?');
+        const params = new URLSearchParams(filters);
+        if (text) params.set('q', text); else params.delete('q');
+        params.delete('page');
+        return `${base}${params.size ? `?${params}` : ''}`;
+    };
+    const to = withSearch(`${path}?${query}`);
+    typed = { from: typed?.to === location.hash ? typed.from : location.hash, to };
+    history.replaceState(history.state, '', to);
+    remember();
+    // Los filtros rápidos conservan lo escrito.
+    for (const link of el.querySelectorAll('a.adm-chip[href^="#/"]')) link.setAttribute('href', withSearch(link.getAttribute('href')));
 }
 
-// Une el buscador de listSearch (core/html.js) con las filas de la tabla. Devuelve la función que vuelve a
-// filtrar, para cuando la tabla se dibuja otra vez.
+// ---------- Buscador de listas ----------
+
+// Une el buscador de una lista que ya está completa en la página (listSearch en core/html.js o filterBar con `live`) con las
+// filas de la tabla. Devuelve la función que vuelve a filtrar, para cuando la tabla se dibuja otra vez.
 export function bindListSearch(el) {
+    remember();
     const input = el.querySelector('[data-list-search]');
     if (!input) return () => {};
     const apply = () => {
+        const count = el.querySelector('[data-list-count]');
         const rows = [...el.querySelectorAll('.adm-table tbody tr')].filter((row) => !row.querySelector('.adm-empty'));
-        // Los botones de cada fila no cuentan: «borrar» encontraría todas.
-        for (const row of rows) row.hidden = !matchesText([...row.cells].filter((cell) => cell.dataset.label !== 'Acciones').map((cell) => cell.textContent).join(' '), input.value);
+        // Los botones de cada fila no cuentan: «borrar» encontraría todas. Una fila puede decir en qué se busca (data-search).
+        for (const row of rows) row.hidden = !matchesText(row.dataset.search ?? [...row.cells].filter((cell) => cell.dataset.label !== 'Acciones').map((cell) => cell.textContent).join(' '), input.value);
         const shown = rows.filter((row) => !row.hidden).length;
-        el.querySelector('[data-list-count]').textContent = !input.value.trim() ? '' : shown ? `${shown} de ${rows.length}` : 'Nada coincide con lo que escribiste.';
+        // Sin nada escrito se ve la cuenta completa, si la vista la trae («12 interesados»).
+        count.dataset.whole ??= count.textContent;
+        count.textContent = !input.value.trim() ? count.dataset.whole : shown ? `${shown} de ${rows.length}` : 'Nada coincide con lo que escribiste.';
+        el.dispatchEvent(new CustomEvent('adm:filtered', { detail: { shown, total: rows.length } }));
     };
-    input.addEventListener('input', apply);
+    input.addEventListener('input', () => { apply(); keepSearch(el, input.value.trim()); });
+    // Al volver a la lista, lo que se había escrito sigue ahí.
+    input.value ||= new URLSearchParams(location.hash.split('?')[1] ?? '').get('q') ?? '';
+    if (input.value) apply();
+    // Tocar la misma sección en el menú quita lo escrito: la dirección ya no lo trae y la página no se vuelve a dibujar.
+    const onHash = () => {
+        if (!el.isConnected) return window.removeEventListener('hashchange', onHash);
+        if (input.value && !new URLSearchParams(location.hash.split('?')[1] ?? '').get('q')) { input.value = ''; apply(); }
+    };
+    window.addEventListener('hashchange', onHash);
     return apply;
 }
 
+// ---------- Filtros ----------
+
+// Dónde dejar el cursor cuando la lista se vuelva a dibujar con otros filtros.
+let wanted = null;
+// Encabezado y barra de la última lista dibujada, para que no desaparezcan mientras llega la misma con otros filtros.
+let frame = { place: '', html: '' };
+
+// Se llama al empezar el controlador de una lista: deja a la vista su título (y su barra, si solo cambió un filtro) con
+// renglones grises debajo. Nada de esto se puede tocar: se reemplaza al llegar los datos.
+export function startList(el, title) {
+    const same = frame.place === placeOf();
+    el.innerHTML = listLoading(title, same ? frame.html : '');
+    if (!same) return;
+    const query = new URLSearchParams(location.hash.split('?')[1] ?? '');
+    for (const control of el.querySelectorAll('button, input, select')) {
+        control.disabled = true;
+        if (control.type === 'checkbox') control.checked = query.has(control.name);
+        else if (control.name) control.value = query.get(control.name) ?? '';
+    }
+}
+
+// Une la barra de filtros (filterBar en core/filters.js) con la dirección: las listas desplegables y las casillas se aplican
+// al cambiar; el texto y las fechas, al enviar. Cambiar un filtro vuelve a la primera página. Va al final del controlador.
+export function bindFilters(el, section) {
+    remember();
+    const form = el.querySelector('form[data-filters]');
+    frame = { place: placeOf(), html: `${el.querySelector('.adm-head').outerHTML}${el.querySelector('.adm-bar').outerHTML}` };
+    const apply = (goal) => {
+        const hash = listUrl(section, Object.fromEntries(new FormData(form)));
+        if (hash === location.hash) return;
+        wanted = { section, ...goal };
+        location.hash = hash;
+    };
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        apply(document.activeElement?.name && form.contains(document.activeElement) ? { name: document.activeElement.name } : { result: true });
+    });
+    form.addEventListener('change', (event) => { if (event.target.matches('select, input[type="checkbox"]')) apply({ name: event.target.name }); });
+    el.addEventListener('click', (event) => {
+        const link = event.target.closest('.adm-chips a, .adm-result a, .adm-pager a, .adm-empty a');
+        if (link) wanted = { section, [link.closest('.adm-chips') ? 'chip' : 'result']: true };
+    });
+    // «/» lleva al buscador, si no se está escribiendo.
+    el.addEventListener('keydown', (event) => {
+        if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || event.target.closest('input, select, textarea, [contenteditable]')) return;
+        event.preventDefault();
+        form.elements.q.focus();
+        form.elements.q.select();
+    });
+    const goal = wanted;
+    wanted = null;
+    // Al cambiar de sección el cursor va al título (ver route en app.js). Aquí la sección es la misma: vuelve a donde estaba,
+    // justo después, y se lee en voz alta cuántos hay.
+    if (goal?.section === section) setTimeout(() => {
+        if (!el.isConnected) return;
+        const result = el.querySelector('[data-result]');
+        const control = goal.name ? form.elements.namedItem(goal.name) : goal.chip ? el.querySelector('.adm-chips [aria-current]') : result;
+        control?.closest?.('details')?.setAttribute('open', '');
+        (control ?? result)?.focus();
+        if (control?.type === 'search') control.setSelectionRange(control.value.length, control.value.length);
+        if (control !== result && result) result.textContent = String(result.textContent);
+    });
+}
+
+// ---------- Páginas largas con índice ----------
+
+// Cambia la dirección sin volver a dibujar la página. app.js la toma como la de lo que está en pantalla.
+export function keepAddress(hash) {
+    if (location.hash === hash) return;
+    history.replaceState(history.state, '', hash);
+    window.dispatchEvent(new Event('adm:address'));
+}
+
+// Índice de una página larga (sections en core/html.js): lleva a cada parte sin volver a dibujar (no se pierde lo escrito),
+// marca la que se está viendo y, al entrar con «?seccion=…», baja a esa. Devuelve la función que vuelve a marcar, para
+// cuando el índice se dibuja otra vez.
+export function bindSections(el, wanted = '') {
+    const partOf = (key) => el.querySelector(`[data-part="${CSS.escape(key)}"]`);
+    const links = () => [...el.querySelectorAll('.adm-index [data-section]')];
+    let chosen = null; // la que se eligió vale mientras no se mueva la página a mano: una corta al final no llega arriba
+    const mark = (key) => {
+        for (const link of links()) {
+            const on = link.dataset.section === key;
+            if (on === (link.getAttribute('aria-current') === 'true')) continue;
+            if (on) link.setAttribute('aria-current', 'true'); else link.removeAttribute('aria-current');
+            // En el celular el índice es una fila que se desliza: la marcada queda a la vista.
+            const row = link.parentElement;
+            if (on && row.scrollWidth > row.clientWidth) row.scrollTo({ left: link.offsetLeft - row.offsetLeft - 16 });
+        }
+    };
+    const update = () => {
+        const keys = links().map((link) => link.dataset.section);
+        const limit = Math.max(140, innerHeight * 0.3);
+        const passed = keys.filter((key) => (partOf(key)?.getBoundingClientRect().top ?? Infinity) <= limit);
+        const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2 && scrollY > 0;
+        mark(chosen ?? (atEnd ? keys.at(-1) : passed.at(-1) ?? keys[0]));
+    };
+    const show = (key) => {
+        const part = partOf(key);
+        if (!part) return;
+        chosen = key;
+        part.scrollIntoView({ block: 'start' });
+        const title = part.querySelector('h2, legend') ?? part;
+        title.tabIndex = -1;
+        title.focus({ preventScroll: true });
+        mark(key);
+    };
+    el.addEventListener('click', (event) => {
+        const link = event.target.closest('.adm-index [data-section], a[data-goto]');
+        if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        keepAddress(link.getAttribute('href'));
+        show(link.dataset.section ?? link.dataset.goto);
+    });
+    const free = () => { chosen = null; };
+    const onScroll = () => {
+        if (el.isConnected) return update();
+        window.removeEventListener('scroll', onScroll);
+        for (const type of ['wheel', 'touchmove', 'keydown']) window.removeEventListener(type, free);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    for (const type of ['wheel', 'touchmove', 'keydown']) window.addEventListener(type, free, { passive: true });
+    update();
+    // Después de que app.js lleve el cursor al título.
+    if (wanted) setTimeout(() => { if (el.isConnected) show(wanted); });
+    return update;
+}
+
+// ---------- Menú «⋯» de cada fila ----------
+
+// Coloca el menú (rowMenu en core/html.js) junto a su botón, siempre dentro de la pantalla. Se mide y se divide entre la
+// ampliación porque el texto agrandado usa zoom (a11y.css). Al elegir algo se cierra, antes de que actúe el botón: así la
+// ventana que se abra devuelve el cursor al «⋯».
+export function bindRowMenus(root) {
+    function place(menu) {
+        const button = root.querySelector(`[popovertarget="${CSS.escape(menu.id)}"]`).getBoundingClientRect();
+        if (button.bottom < 0 || button.top > innerHeight) return menu.hidePopover();
+        Object.assign(menu.style, { left: '0px', top: '0px' });
+        const box = menu.getBoundingClientRect();
+        const zoom = box.width / menu.offsetWidth;
+        const left = Math.max(8, Math.min(button.right - box.width, innerWidth - box.width - 8));
+        const top = button.bottom + box.height + 12 > innerHeight ? Math.max(8, button.top - box.height - 4) : button.bottom + 4;
+        Object.assign(menu.style, { left: `${(left - box.left) / zoom}px`, top: `${(top - box.top) / zoom}px` });
+    }
+    root.addEventListener('toggle', (event) => { if (event.newState === 'open' && event.target.matches?.('.adm-menu')) place(event.target); }, true);
+    root.addEventListener('click', (event) => { if (event.target.closest('button, a')) event.target.closest('.adm-menu:popover-open')?.hidePopover(); }, true);
+    // Al bajar por la lista, el menú sigue a su botón y se cierra cuando el botón ya no se ve.
+    const onScroll = () => {
+        if (!root.isConnected) return window.removeEventListener('scroll', onScroll);
+        const menu = root.querySelector('.adm-menu:popover-open');
+        if (menu) place(menu);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+}
+
+// Copiar un código (copyButton en core/html.js).
+export const bindCopy = (root) => root.addEventListener('click', async (event) => {
+    const text = event.target.closest('[data-copy]')?.dataset.copy;
+    if (!text) return;
+    try { await navigator.clipboard.writeText(text); toast(`Copiado: ${text}`); } catch { toast(`No se pudo copiar. El código es ${text}.`, true); }
+});
+
 // ---------- Avisos ----------
 
-export function toast(message, error = false) {
-    const item = document.createElement('div');
-    item.className = `adm-toast${error ? ' error' : ''}`;
-    item.textContent = message;
-    $('adm-toasts').append(item);
-    // Los avisos largos se quedan más tiempo para que se alcancen a leer.
-    setTimeout(() => item.remove(), Math.max(error ? 7000 : 3500, String(message).length * 60));
+// `tone`: done (se hizo), error o info (ni lo uno ni lo otro). Ver site/js/toasts.js.
+export function toast(message, error = false, tone = error ? 'error' : 'done') {
+    showToast($('adm-toasts'), { html: esc(message), tone, seconds: Math.max(error ? 8 : 5, String(message).length * 0.07), className: `adm-toast${error ? ' error' : ''}`, closeLabel: 'Cerrar aviso' });
 }
 
 // Decir que no a una confirmación no es una falla: se avisa sin color de error.
 export function fail(error) {
     if (error?.status === 401) return sessionEnded();
-    toast(error?.message ?? 'Algo salió mal.', error?.code !== 'cancelled');
+    if (error?.shown) return; // ya se lee en su formulario
+    toast(error?.message ?? 'Algo salió mal.', error?.code !== 'cancelled', error?.code === 'cancelled' ? 'info' : 'error');
 }
 
 // Ejecuta una acción con el botón desactivado mientras espera. Los errores se muestran como aviso.
@@ -114,20 +314,25 @@ function clearFormError(form) {
     if (box) box.textContent = '';
 }
 
-// Envía un formulario de la página (no de una ventana): bloquea su botón y, si algo falla, lo muestra
-// junto al campo y en un aviso. Devuelve true si se guardó.
+const inView = (node) => { const place = node?.getBoundingClientRect(); return Boolean(place?.height) && place.top >= 0 && place.bottom <= innerHeight; };
+
+// Envía un formulario de la página (no de una ventana): bloquea su botón y, si algo falla, marca el campo y lo dice junto al
+// botón. El aviso emergente sale solo si ese texto no está a la vista: repetido, taparía el botón. Devuelve true si se guardó.
 export function submitForm(form, action) {
     const sent = snapshot(form);
+    const values = formData(form);
     clearFormError(form);
     return busy(form.querySelector('[type="submit"]'), async () => {
         try {
-            await action(formData(form), form);
+            await action(values, form);
         } catch (error) {
-            if (error?.status !== 401 && error?.code !== 'cancelled') throw Object.assign(new Error(showFormError(form, error)), { status: error?.status });
-            throw error;
+            if (error?.status === 401 || error?.code === 'cancelled') throw error;
+            const message = showFormError(form, error);
+            throw Object.assign(new Error(message), { status: error?.status, code: error?.code, shown: inView(form.querySelector('.adm-error')) });
         }
         // Lo enviado ya está guardado; lo que se haya escrito mientras tanto, todavía no.
         if (saved.has(form)) saved.set(form, sent);
+        drawn.set(form, values);
         markDirty(form);
         return true;
     });
@@ -137,8 +342,35 @@ export function submitForm(form, action) {
 
 // Formularios de la página con la foto de lo que tenían al dibujarse. Los de búsqueda no guardan nada.
 let saved = new WeakMap();
+const drawn = new WeakMap(); // los datos de cada formulario al dibujarse
 const changed = (form) => saved.has(form) && saved.get(form) !== snapshot(form);
-export const trackForms = (root) => root.querySelectorAll('form:not([role="search"])').forEach((form) => saved.set(form, snapshot(form)));
+export const trackForms = (root) => root.querySelectorAll('form:not([role="search"])').forEach((form) => { saved.set(form, snapshot(form)); drawn.set(form, formData(form)); });
+
+// Solo lo que se cambió desde que se dibujó el formulario. En una ficha que lleva rato abierta, otra persona pudo cambiar lo
+// demás: si se manda todo, vuelve a como estaba (un rol que se quitó, una cuenta que se suspendió).
+export const editedData = (form) => Object.fromEntries(Object.entries(formData(form)).filter(([name, value]) => JSON.stringify(value) !== JSON.stringify(drawn.get(form)?.[name])));
+
+// Otra persona guardó este mismo formulario mientras tanto. `fresh` es el formulario con lo guardado ahora: lo que aquí no se
+// tocó toma el valor nuevo y lo escrito se queda. Devuelve los datos que cambiaron: cómo se llaman en pantalla y, si aquí se había
+// escrito otra cosa, qué puso la otra persona (null si no): al guardar otra vez, eso se reemplaza.
+export function bringNew(form, fresh) {
+    const [before, now, mine] = [drawn.get(form) ?? {}, formData(fresh), formData(form)];
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const names = Object.keys(now).filter((name) => !same(now[name], before[name]));
+    for (const name of names) {
+        if (!same(mine[name], before[name])) continue;
+        const [input, source] = [form.elements.namedItem(name), fresh.elements.namedItem(name)];
+        if (input.type === 'checkbox') input.checked = source.checked; else input.value = source.value;
+    }
+    drawn.set(form, now);
+    saved.set(form, snapshot(fresh));
+    markDirty(form);
+    return names.map((name) => {
+        const label = form.elements.namedItem(name).labels?.[0];
+        const kept = !same(mine[name], before[name]) && !same(mine[name], now[name]);
+        return { name: (label?.querySelector('span') ?? label)?.textContent.trim() ?? name, other: kept ? String(now[name]).trim() : null };
+    });
+}
 
 // Con algo sin guardar, el pie del formulario queda a la vista con «Guardar» (ver .is-dirty en admin.css).
 const markDirty = (form) => { if (form && saved.has(form)) form.classList.toggle('is-dirty', changed(form)); };
@@ -147,8 +379,20 @@ if (globalThis.document?.addEventListener) for (const type of ['input', 'change'
 export const pageChanged = () => [...$('adm-main').querySelectorAll('form')].some(changed);
 export const hasUnsaved = () => Boolean(suspended) || dialogChanged() || pageChanged();
 
-// Antes de cambiar de sección o de cerrar la sesión. true = se puede salir.
-export const confirmLeave = () => !hasUnsaved() || confirm('Hay cambios sin guardar. ¿Quieres salir y perder lo que escribiste?');
+const spanish = (text) => text; // el panel solo está en español
+// «Guardar y salir» se ofrece solo si el botón del formulario de verdad dice «Guardar»: nunca para enviar un correo o un aviso.
+const canSave = (form) => /^guardar/i.test(form?.querySelector('[type="submit"]')?.textContent.trim() ?? '');
+
+// Antes de cambiar de sección o de cerrar la sesión: pregunta y, si la persona quiere, guarda. true = se puede salir.
+export async function confirmLeave() {
+    if (!hasUnsaved()) return true;
+    const forms = [...(dialogChanged() ? [current.form] : []), ...[...$('adm-main').querySelectorAll('form')].filter(changed)];
+    const [form] = forms;
+    const answer = await askUnsaved({ text: 'Si sales ahora, se pierde lo que escribiste aquí.', save: !suspended && forms.length === 1 && canSave(form) }, spanish);
+    if (answer !== 'save') return answer === 'leave';
+    await submitAndWait(form);
+    return !form.isConnected || !hasUnsaved();
+}
 
 // Deja de cuidar lo escrito: ya se guardó, se borró o la persona aceptó perderlo.
 export function forgetChanges() {
@@ -212,10 +456,14 @@ let prepared = false;
 
 const dialogChanged = () => Boolean(current?.form) && current.start !== snapshot(current.form);
 
-// Cierra la ventana. Si hay algo escrito sin guardar pregunta antes, con confirm() del navegador:
-// confirmAction reemplazaría el formulario que se quiere cuidar.
-export function closeDialog() {
-    if (dialogChanged() && !confirm('Hay cambios sin guardar. ¿Quieres cerrar y perder lo que escribiste?')) return false;
+// Cierra la ventana. Si hay algo escrito sin guardar pregunta antes, encima de ella. Devuelve si se cerró.
+export async function closeDialog() {
+    if (dialogChanged()) {
+        const { form } = current;
+        const answer = await askUnsaved({ text: 'Si cierras esta ventana, se pierde lo que escribiste.', save: canSave(form), closing: true }, spanish);
+        if (answer === 'save') await submitAndWait(form); // si se guarda, la ventana se cierra sola
+        if (answer !== 'leave') return !$('adm-dialog').open;
+    }
     $('adm-dialog').close();
     return true;
 }
@@ -247,7 +495,8 @@ function dialogBox() {
 
 // Ventana modal. Con `onSubmit`, envía su formulario y muestra el error del servidor junto al campo.
 // `guard: false` = no pregunta al cerrar (formularios que no guardan nada).
-export function dialog(html, { onSubmit, onClose, wide = false, guard = true } = {}) {
+// `onStale`: otra persona cambió lo mismo. La página de atrás trae los datos nuevos, para verlos al abrir la ventana otra vez.
+export function dialog(html, { onSubmit, onClose, onStale = refresh, wide = false, guard = true } = {}) {
     const box = dialogBox();
     // Los avisos se dibujan dentro de la ventana abierta (si no, quedarían detrás). Vuelven a la página
     // antes de cambiar el contenido para no perderse con él.
@@ -281,6 +530,7 @@ export function dialog(html, { onSubmit, onClose, wide = false, guard = true } =
             } catch (error) {
                 if (error?.status === 401) return sessionEnded();
                 if (error?.code === 'cancelled') return fail(error);
+                if (error?.code === 'stale') onStale();
                 showFormError(form, error);
             } finally {
                 submit.disabled = false;
@@ -292,10 +542,11 @@ export function dialog(html, { onSubmit, onClose, wide = false, guard = true } =
 }
 
 // Pide lo que necesita una ventana y después la abre con `open(datos)`. Si mientras tanto la persona
-// cambió de sección o abrió otra ventana, no la abre: borraría lo que ya está escribiendo.
+// cambió de sección o abrió otra ventana, no la abre: borraría lo que ya está escribiendo. Un botón de la ventana
+// abierta sí puede cambiarla por otra.
 export async function openWith(button, load, open) {
     const data = await busy(button, load);
-    if (data && button.isConnected && !$('adm-dialog').open) open(data);
+    if (data && button.isConnected && (!$('adm-dialog').open || $('adm-dialog').contains(button))) open(data);
 }
 
 // La sesión venció. Una ventana con algo escrito se guarda tal cual, sin destruirla, para retomarla.
@@ -305,6 +556,8 @@ export function suspendDialog() {
     if (dialogChanged()) {
         suspended = Object.assign(current, { account: session.me?.id });
         current = null;
+        // La página de atrás es la misma aunque se haya escrito en su buscador: con su dirección, app.js la reconoce al volver.
+        if (typed?.to === location.hash) history.replaceState(history.state, '', typed.from);
     }
     box.close();
 }
@@ -325,16 +578,10 @@ export function resumeDialog() {
     return true;
 }
 
-// Pregunta antes de una acción. No usar con una ventana abierta: la reemplaza (ahí, confirm()).
-export function confirmAction(message, { label = 'Confirmar', danger = true } = {}) {
-    return new Promise((resolve) => {
-        let accepted = false;
-        const box = dialog(`<div class="adm-dialog-body"><h2>¿Seguro?</h2><p id="adm-dialog-text">${esc(message)}</p>
-            <div class="adm-form-foot"><button class="adm-btn ghost" type="button" data-close>Cancelar</button><button class="adm-btn ${danger ? 'danger' : ''}" type="button" data-ok>${esc(label)}</button></div></div>`,
-        { onClose: () => resolve(accepted) });
-        box.setAttribute('aria-describedby', 'adm-dialog-text');
-        box.querySelector('[data-ok]').addEventListener('click', () => { accepted = true; box.close(); });
-    });
+// Pregunta antes de una acción. Se abre encima de lo que haya y no lo cierra. `title` dice qué va a pasar («¿Borrar el cupón?»).
+export async function confirmAction(message, { label = 'Confirmar', danger = true, title = '¿Seguro?' } = {}) {
+    const icon = /^(borrar|quitar)/i.test(label) ? 'delete' : danger ? 'warn' : 'question';
+    return (await ask({ icon, title, text: message, options: [{ value: true, label, tone: danger ? 'danger' : 'primary' }] })) === true;
 }
 
 export function showLink(title, text, link) {

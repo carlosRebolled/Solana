@@ -1,0 +1,125 @@
+// Controlador de «Mensajes»: leer, responder (en el chat o por correo), pasar a la administración y resolver.
+import { refresh } from '../core/events.js';
+import { readFilters } from '../core/filters.js';
+import { toast, busy, fail, confirmAction, submitForm, redraw, trackForms, dialog, bindFilters } from '../core/ui.js';
+import { can } from '../core/state.js';
+import { Feedback, exportUrl } from '../models/site.js';
+import { Chats } from '../models/chat.js';
+import { composeMail } from './mails.js';
+import { messagesPage, messageQuery, belongs, chatReplyForm } from '../views/messages.js';
+
+const FILTERS = ['estado', 'q', 'tipo', 'respuesta'];
+
+// `updateBadge` actualiza el contador del menú y devuelve cuántos hay de cada uno.
+export async function index({ el, query, updateBadge }) {
+    const filters = readFilters(query, FILTERS);
+    const data = await Feedback.list({ ...messageQuery(filters), page: Number(query.get('page')) || 1 });
+    const options = { data, filters, exportUrl: await exportUrl('feedback', messageQuery(filters)), canMail: can('mail'), canChat: can('chat'), canUsers: can('users'), open: new Set([query.get('abrir')]) };
+    el.innerHTML = messagesPage(options);
+    updateBadge(data.counts);
+
+    const list = el.querySelector('#feedback-list');
+    const itemOf = (row) => data.feedback.find(({ id }) => String(id) === row.dataset.id);
+    list.addEventListener('toggle', (event) => { if (event.target.matches('.adm-msg')) options.open[event.target.open ? 'add' : 'delete'](event.target.dataset.id); }, true);
+
+    // Lo que se escribió en la nota. Si no se tocó, no se manda: con esta página abierta, otra persona pudo dejar otra.
+    const noteOf = (row) => { const field = row.querySelector('[name="admin_note"]'); return field.value === field.defaultValue ? undefined : field.value.trim(); };
+    // Se manda solo lo que cambió en esta página: con ella abierta, otra persona pudo escribir la nota o resolver el mensaje.
+    async function update(item, { status = item.status, admin_note = item.admin_note ?? '' }) {
+        const data = { ...(status === item.status ? {} : { status }), ...(admin_note === (item.admin_note ?? '') ? {} : { admin_note }) };
+        if (!Object.keys(data).length) return;
+        const before = { status: item.status, admin_note: item.admin_note };
+        // Si la nota cambió mientras tanto, el error la muestra; al guardar otra vez, ya se sabe qué se reemplaza.
+        const { item: saved } = await Feedback.update(item.id, { ...data, before }).catch((error) => { Object.assign(item, error.details?.current); throw error; });
+        Object.assign(item, saved);
+    }
+    // Una nota escrita sin guardar se guarda con el cambio que se hizo en ese mensaje: así no se pierde al dibujarlo otra vez.
+    async function saveNote(row, item) {
+        await update(item, { admin_note: noteOf(row) });
+        trackForms(row); // ya no queda nada sin guardar aquí
+    }
+
+    // Después de un cambio: el mensaje se dibuja otra vez, o sale de la lista si ya no es de este filtro. Los demás no se
+    // tocan: en ellos puede haber una nota a medio escribir.
+    async function changed(row, item) {
+        // Si la nota no se pudo guardar (otra persona escribió otra), se dice por qué y el mensaje no se dibuja otra vez: se perdería.
+        if (!(await saveNote(row, item).then(() => true, (error) => { fail(error); return false; }))) return updateBadge();
+        if (belongs(item, filters)) redraw(el, messagesPage(options), [`.adm-msg[data-id="${CSS.escape(row.dataset.id)}"]`]);
+        else leave(row, item);
+        const counts = await updateBadge();
+        if (!counts || !el.isConnected) return;
+        data.counts = counts;
+        redraw(el, messagesPage(options), ['.adm-chips']);
+    }
+    function leave(row, item) {
+        const next = row.nextElementSibling ?? row.previousElementSibling;
+        // Las ventanas devuelven el cursor un momento después de cerrarse: si quedó suelto, también va al siguiente.
+        const focused = row.contains(document.activeElement) || document.activeElement === document.body || document.getElementById('adm-dialog').contains(document.activeElement);
+        row.remove();
+        data.feedback = data.feedback.filter((other) => other !== item);
+        data.total -= 1;
+        if (!next) return refresh();
+        redraw(el, messagesPage(options), ['.adm-result']);
+        if (focused) setTimeout(() => next.querySelector('summary').focus());
+    }
+
+    list.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const row = event.target.closest('[data-id]');
+        const item = itemOf(row);
+        let wanted = '';
+        if (!(await submitForm(event.target, async ({ status }) => { wanted = status; await update(item, { status, admin_note: noteOf(row) }); }))) return;
+        if (item.status === wanted) toast('Mensaje actualizado.');
+        else toast('Guardado. El mensaje sigue resuelto: otra persona del equipo ya lo resolvió.', false, 'info');
+        changed(row, item);
+    });
+
+    const replyByMail = (button, row, item) => composeMail(button, {
+        title: 'Responder', to: item.email, name: item.name, subject: item.language === 'en' ? 'Re: your message to Solara Field School' : 'Re: tu mensaje a Solara Field School', fixed: true, quote: item.message, done: 'Marcar el mensaje como resuelto', feedback: item.id
+    }, (done) => {
+        item.replied_at = new Date().toISOString();
+        if (done) item.status = 'resolved';
+        changed(row, item);
+    });
+
+    function replyInChat(row, item) {
+        const clientId = crypto.randomUUID(); // un doble clic no la envía dos veces
+        dialog(chatReplyForm(item), {
+            onSubmit: async ({ body, done }) => {
+                if (!body.trim()) throw Object.assign(new Error('Escribe la respuesta.'), { details: { field: 'body' } });
+                const sent = await Chats.replyFeedback(item.id, { body, done, clientId });
+                Object.assign(item, { answered_at: new Date().toISOString(), chat_id: sent.chat?.id ?? item.chat_id, status: done ? 'resolved' : item.status });
+                toast(done ? 'Respuesta enviada y mensaje resuelto.' : 'Respuesta enviada.');
+                changed(row, item);
+            }
+        });
+    }
+
+    list.addEventListener('click', async (event) => {
+        const button = event.target.closest('button');
+        if (!button || button.type === 'submit') return;
+        const row = button.closest('[data-id]');
+        const item = itemOf(row);
+        if (button.matches('[data-chat]')) return replyInChat(row, item);
+        if (button.matches('[data-reply]')) return replyByMail(button, row, item);
+        if (button.matches('[data-status]')) return busy(button, async () => {
+            await update(item, { status: button.dataset.status, admin_note: noteOf(row) });
+            if (item.status !== button.dataset.status) toast('Otra persona del equipo ya resolvió este mensaje.', false, 'info');
+            else toast({ read: 'El mensaje quedó como leído.', resolved: 'Mensaje resuelto.' }[item.status]);
+            await changed(row, item);
+        });
+        if (button.matches('[data-escalate]')) return busy(button, async () => {
+            item.escalated_at = (await Feedback.escalate(item.id, button.dataset.escalate === 'yes')).escalated_at;
+            toast(item.escalated_at ? 'Listo: la administración lo ve en su inicio y en «Para la administración».' : 'El mensaje ya no está entre los de la administración.');
+            await changed(row, item);
+        });
+        if (!button.matches('[data-delete]') || !(await confirmAction('Se borrará el mensaje. Esto no se puede deshacer.', { label: 'Borrar mensaje', title: '¿Borrar el mensaje?' }))) return;
+        if (!(await busy(button, async () => { await Feedback.remove(item.id); return true; }))) return;
+        toast('Mensaje borrado.');
+        leave(row, item);
+        updateBadge();
+    });
+    // Desde el inicio se abre directo un mensaje (?abrir=<id>).
+    if (query.get('abrir')) setTimeout(() => list.querySelector('.adm-msg[open]')?.scrollIntoView({ block: 'center' }));
+    bindFilters(el, 'mensajes');
+}

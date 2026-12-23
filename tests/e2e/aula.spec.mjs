@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { mergeState } from '../../server/src/lib/stateMerge.js';
 import { test, expect } from '@playwright/test';
 import * as site from '../../site/js/data.js';
+import { answerAsk } from './ask.mjs';
 
 const source = (path) => readFileSync(new URL(`../../site/${path}`, import.meta.url), 'utf8');
 
@@ -90,7 +91,7 @@ test.describe('aula en la demostración', () => {
         await page.keyboard.type('En el aula');
         await expect.poll(() => stored(page, 'solara-demo-notes')).toEqual({ campo: 'En el aula' });
         const other = await context.newPage();
-        other.on('dialog', (dialog) => dialog.accept()); // salir del perfil con cambios pregunta
+        await answerAsk(other); // salir del perfil con cambios pregunta
         await other.goto('/campus.html#notas');
         const card = other.locator('#note-campo');
         await expect(card).toHaveValue('En el aula');
@@ -319,6 +320,35 @@ test.describe('aula con servidor', () => {
         await expect(page.locator('#certificate-dialog')).toBeVisible({ timeout: 8000 });
         await expect(page.locator('.certificate-folio')).toContainText('SFS-7K3Q-X9M2');
         expect(server.calls.indexOf('PUT /api/me/state/solara-demo-progress')).toBeLessThan(server.calls.lastIndexOf('GET /api/me/certificates'));
+    });
+
+    test('al completar la última clase, «Siguiente» pasa a «Ver mi certificado» sin recargar ni perder el foco', async ({ page }) => {
+        const server = await withServer(page, { state: progress('campo:0') });
+        await page.goto('/campus.html#curso/campo/2');
+        const actions = page.locator('.ws-actions');
+        const next = actions.locator('.is-next');
+        await expect(next).toHaveText('Siguiente');
+        await expect(next).toHaveAttribute('aria-disabled', 'true');
+        await page.locator('#ws-complete').press('Enter');
+        await expect(next).toHaveText('Ver mi certificado');
+        await expect(next).toHaveAttribute('href', '#certificados');
+        await expect(next).not.toHaveAttribute('aria-disabled');
+        await expect(page.locator('#ws-complete')).toBeFocused();
+        await page.locator('#ws-complete').press('Enter');
+        await expect(next).toHaveText('Siguiente');
+        await expect(next).toHaveAttribute('aria-disabled', 'true');
+        // Si se completa desde otro dispositivo, «Anterior» conserva el foco (el temario tiene un enlace a la misma clase).
+        await expect.poll(() => server.state['solara-demo-progress']).toBe('["campo:0"]');
+        const previous = actions.locator('[data-step="prev"]');
+        await previous.focus();
+        await fromElsewhere(page, server, { 'solara-demo-progress': ['campo:0', 'campo:1'] });
+        await expect(next).toHaveText('Ver mi certificado');
+        await expect(previous).toBeFocused();
+        await actions.locator('.aula-ask').click();
+        await expect(page.locator('#chat-panel')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await next.click();
+        await expect(page.locator('#view-title')).toHaveText('Certificados');
     });
 
     test('un certificado anulado no se ofrece como disponible', async ({ page }) => {
@@ -632,4 +662,20 @@ test.describe('fechas de la cuenta', () => {
         const link = new URL(await page.locator('.btn-linkedin').first().getAttribute('href'));
         expect([link.searchParams.get('issueYear'), link.searchParams.get('issueMonth')]).toEqual(['2026', '12']);
     });
+});
+
+test('aula: el temario queda a la vista al bajar y «Preguntar al equipo» abre el chat sobre esta clase, sin salir del video', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await withServer(page);
+    await page.goto('/campus.html#curso/campo/1');
+    await expect(page.locator('#view-title')).toBeVisible();
+    // El video y sus controles caben en la pantalla sin bajar.
+    const player = await page.locator('#aula-player').boundingBox();
+    expect(player.y + player.height).toBeLessThanOrEqual(900);
+    await page.evaluate(() => scrollTo(0, 400));
+    await expect(page.locator('#outline-title')).toBeInViewport();
+    await page.getByRole('link', { name: 'Preguntar al equipo' }).click();
+    await expect(page).toHaveURL(/#curso\/campo\/1$/);
+    await expect(page.locator('#chat-panel')).toBeVisible();
+    await expect(page.locator('[data-chat="about"]')).toHaveText('Sobre: Fundamentos de trabajo de campo · Clase 1');
 });
