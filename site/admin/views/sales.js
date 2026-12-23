@@ -3,55 +3,60 @@ import { esc, money, day, clock, when, orderBadge, plural, codeBadge, codeState,
 import { field, select, check, formFoot, head, empty, noMatches, pager, csvLink, person, rowMenu, copyButton } from '../core/html.js';
 import { exportLabel, filterBar, filterCheck, filterDate, filterSelect, filterSummary, hasFilters, listUrl, moreFilters, searchLabel } from '../core/filters.js';
 import { schoolToday } from '../../js/course-sale.js';
+import { tr, inLang, named, locale } from '../core/language.js';
+
+const CREDITS = tr(['crédito', 'créditos'], ['credit', 'credits']);
 
 // Rebajas del pedido, cada una con su motivo: lo del cupón y lo pagado con créditos.
 const discounts = (order) => [
     couponDiscount(order) > 0 ? `−${money(couponDiscount(order), order.currency)} ${esc(order.coupon_code ?? '')}` : '',
-    order.credits_value > 0 ? `−${money(order.credits_value, order.currency)} con ${plural(order.credits_used, 'crédito', 'créditos')}` : ''
+    order.credits_value > 0 ? `−${money(order.credits_value, order.currency)} ${tr('con', 'with')} ${plural(order.credits_used, ...CREDITS)}` : ''
 ].filter(Boolean);
 
 // Filtros de Pedidos, con el nombre que llevan en la dirección. `orderQuery` los pasa a los del servidor.
 export const ORDER_FILTERS = ['q', 'estado', 'medio', 'curso', 'cupon', 'nota', 'fecha', 'desde', 'hasta', 'orden'];
 export const orderQuery = (filters) => ({ q: filters.q, status: filters.estado, provider: filters.medio, course: filters.curso, coupon: filters.cupon, note: filters.nota, date: filters.fecha, from: filters.desde, to: filters.hasta, sort: filters.orden });
-const ORDER_STATES = [['', 'Todos'], ['paid', 'Pagados'], ['pending', 'Pendientes'], ['review', 'En revisión de PayPal'], ['partial', 'Con reembolso parcial'], ['refunded', 'Reembolsados'], ['failed', 'Fallidos'], ['cancelled', 'Cancelados']];
-const ORDER_DATES = [['', 'en que se hizo el pedido'], ['paid', 'en que se pagó'], ['refunded', 'en que se reembolsó']];
+const ORDER_STATES = [['', tr('Todos', 'All')], ['paid', tr('Pagados', 'Paid')], ['pending', tr('Pendientes', 'Pending')], ['review', tr('En revisión de PayPal', 'Under review by PayPal')], ['partial', tr('Con reembolso parcial', 'Partially refunded')], ['refunded', tr('Reembolsados', 'Refunded')], ['failed', tr('Fallidos', 'Failed')], ['cancelled', tr('Cancelados', 'Cancelled')]];
+const ORDER_DATES = [['', tr('en que se hizo el pedido', 'the order was placed')], ['paid', tr('en que se pagó', 'it was paid')], ['refunded', tr('en que se reembolsó', 'it was refunded')]];
 const nameIn = (options, value) => options.find(([key]) => key === value)?.[1] ?? '';
-const courseName = (courses, id) => courses.find((course) => course.id === id)?.title_es ?? id;
-export const courseOptions = (courses) => courses.map((course) => [course.id, course.title_es]).sort((a, b) => a[1].localeCompare(b[1], 'es'));
+const courseName = (courses, id) => inLang(courses.find((course) => course.id === id)) || id;
+export const courseOptions = (courses) => courses.map((course) => [course.id, inLang(course)]).sort((a, b) => a[1].localeCompare(b[1], locale()));
 
 function orderFilters(filters, courses) {
-    const more = `${filterSelect('medio', 'Medio de pago', [['', 'Todos'], ...Object.entries(PROVIDERS)], filters.medio)}
-        <label class="adm-filter"><span>Cupón</span><input name="cupon" value="${esc(filters.cupon)}" maxlength="40" autocomplete="off" size="12"></label>
-        ${filterSelect('fecha', 'Día', ORDER_DATES, filters.fecha)}${filterDate('desde', 'Desde', filters.desde)}${filterDate('hasta', 'Hasta', filters.hasta)}${filterCheck('nota', 'Con notas de PayPal o del equipo', filters.nota)}<button class="adm-btn ghost sm" type="submit">Aplicar</button>`;
-    return filterBar({ id: 'order-search', label: 'Buscar pedidos', hint: 'Pedido, persona, cupón o cobro', q: filters.q,
-        selects: filterSelect('estado', 'Estado', ORDER_STATES, filters.estado) + filterSelect('curso', 'Curso', [['', 'Todos'], ...courseOptions(courses)], filters.curso) + filterSelect('orden', 'Orden', [['', 'Más recientes'], ['oldest', 'Más antiguos'], ['total', 'Mayor total']], filters.orden),
+    const more = `${filterSelect('medio', tr('Medio de pago', 'Payment method'), [['', tr('Todos', 'All')], ...Object.entries(PROVIDERS)], filters.medio)}
+        <label class="adm-filter"><span>${tr('Cupón', 'Coupon')}</span><input name="cupon" value="${esc(filters.cupon)}" maxlength="40" autocomplete="off" size="12"></label>
+        ${filterSelect('fecha', tr('Día', 'Day'), ORDER_DATES, filters.fecha)}${filterDate('desde', tr('Desde', 'From'), filters.desde)}${filterDate('hasta', tr('Hasta', 'To'), filters.hasta)}${filterCheck('nota', tr('Con notas de PayPal o del equipo', 'With notes from PayPal or the team'), filters.nota)}<button class="adm-btn ghost sm" type="submit">${tr('Aplicar', 'Apply')}</button>`;
+    return filterBar({ id: 'order-search', label: tr('Buscar pedidos', 'Search orders'), hint: tr('Pedido, persona, cupón o cobro', 'Order, person, coupon or charge'), q: filters.q,
+        selects: filterSelect('estado', tr('Estado', 'Status'), ORDER_STATES, filters.estado) + filterSelect('curso', tr('Curso', 'Course'), [['', tr('Todos', 'All')], ...courseOptions(courses)], filters.curso) + filterSelect('orden', tr('Orden', 'Sort by'), [['', tr('Más recientes', 'Newest first')], ['oldest', tr('Más antiguos', 'Oldest first')], ['total', tr('Mayor total', 'Highest total')]], filters.orden),
         more: moreFilters(filters, ['medio', 'cupon', 'fecha', 'desde', 'hasta', 'nota'], more) });
 }
 const orderLabels = (courses) => ({
-    q: searchLabel, estado: (value) => nameIn(ORDER_STATES, value), curso: (value) => courseName(courses, value), medio: (value) => PROVIDERS[value], cupon: (value) => `Cupón ${value.toUpperCase()}`,
-    fecha: (value) => (value ? `Día ${nameIn(ORDER_DATES, value)}` : ''), desde: (value) => `Desde ${dateText(value)}`, hasta: (value) => `Hasta ${dateText(value)}`, nota: 'Con notas'
+    q: searchLabel, estado: (value) => nameIn(ORDER_STATES, value), curso: (value) => courseName(courses, value), medio: (value) => PROVIDERS[value], cupon: (value) => tr(`Cupón ${value.toUpperCase()}`, `Coupon ${value.toUpperCase()}`),
+    fecha: (value) => (value ? `${tr('Día', 'Day')} ${nameIn(ORDER_DATES, value)}` : ''), desde: (value) => tr(`Desde ${dateText(value)}`, `From ${dateText(value)}`), hasta: (value) => tr(`Hasta ${dateText(value)}`, `To ${dateText(value)}`), nota: tr('Con notas', 'With notes')
 });
 // Lo cobrado de todo lo que coincide, no solo de esta página.
-const orderSums = (sums = []) => sums.filter((row) => row.paid > 0).map((row) => `${money(row.paid, row.currency)} cobrados`).join(' y ');
+const orderSums = (sums = []) => sums.filter((row) => row.paid > 0).map((row) => `${money(row.paid, row.currency)} ${tr('cobrados', 'collected')}`).join(tr(' y ', ' and '));
 
 // Una fila: arriba quién y su pedido. La primera línea de la nota sale aquí porque avisa de disputas y revisiones de PayPal.
 function orderRow(order) {
-    const note = order.note?.split('\n')[0].trim();
-    const extra = [...discounts(order), order.refunded > 0 ? `−${money(order.refunded, order.currency)} devueltos` : ''].filter(Boolean);
-    const menu = rowMenu(order.id, `pedido ${order.id}`, `<button class="adm-btn ghost sm" type="button" data-detail>Ver el detalle</button><button class="adm-btn ghost sm" type="button" data-write>Escribir a la persona</button><a class="adm-btn ghost sm" href="#/personas/${esc(order.user_id)}">Ver su ficha</a>${order.status === 'paid' ? '<button class="adm-btn danger sm" type="button" data-refund>Reembolsar</button>' : ''}`);
-    return `<tr data-order="${esc(order.id)}"><td class="is-main" data-label="Persona">${person({ name: order.full_name, email: order.email, href: `#/personas/${encodeURIComponent(order.user_id)}` })}</td>
-        <td data-label="Pedido"><button class="adm-link nowrap" type="button" data-detail aria-label="Detalle del pedido ${esc(order.id)}">${esc(order.id)}</button><br><span class="adm-muted adm-small">${esc(PROVIDERS[order.provider])}</span></td><td data-label="Cursos"><span class="adm-clip" title="${esc(order.items)}">${esc(order.items)}</span>${note ? `<span class="adm-muted adm-small adm-clip" title="${esc(order.note)}">${esc(note)}</span>` : ''}</td>
-        <td class="is-state" data-label="Estado">${orderBadge(order)}</td><td class="num" data-label="Total"><span class="nowrap">${money(order.total, order.currency)}</span>${extra.map((text) => `<br><span class="adm-muted adm-small adm-extra">${text}</span>`).join('')}</td>
-        <td data-label="Fecha"><span class="nowrap">${day(order.created_at)}</span> <span class="adm-muted adm-small nowrap">${clock(order.created_at)}</span></td>
-        <td class="is-actions" data-label="Acciones"><div class="adm-actions">${menu}</div></td></tr>`;
+    const fullNote = named(order, 'note');
+    const note = fullNote?.split('\n')[0].trim();
+    const extra = [...discounts(order), order.refunded > 0 ? `−${money(order.refunded, order.currency)} ${tr('devueltos', 'refunded')}` : ''].filter(Boolean);
+    const menu = rowMenu(order.id, tr(`pedido ${order.id}`, `order ${order.id}`), `<button class="adm-btn ghost sm" type="button" data-detail>${tr('Ver el detalle', 'View details')}</button><button class="adm-btn ghost sm" type="button" data-write>${tr('Escribir a la persona', 'Write to this person')}</button><a class="adm-btn ghost sm" href="#/personas/${esc(order.user_id)}">${tr('Ver su ficha', 'View profile')}</a>${order.status === 'paid' ? `<button class="adm-btn danger sm" type="button" data-refund>${tr('Reembolsar', 'Refund')}</button>` : ''}`);
+    const items = named(order, 'items');
+    return `<tr data-order="${esc(order.id)}"><td class="is-main" data-label="${tr('Persona', 'Person')}">${person({ name: order.full_name, email: order.email, href: `#/personas/${encodeURIComponent(order.user_id)}` })}</td>
+        <td data-label="${tr('Pedido', 'Order')}"><button class="adm-link nowrap" type="button" data-detail aria-label="${tr('Detalle del pedido', 'Details of order')} ${esc(order.id)}">${esc(order.id)}</button><br><span class="adm-muted adm-small">${esc(PROVIDERS[order.provider])}</span></td><td data-label="${tr('Cursos', 'Courses')}"><span class="adm-clip" title="${esc(items)}">${esc(items)}</span>${note ? `<span class="adm-muted adm-small adm-clip" title="${esc(fullNote)}">${esc(note)}</span>` : ''}</td>
+        <td class="is-state" data-label="${tr('Estado', 'Status')}">${orderBadge(order)}</td><td class="num" data-label="Total"><span class="nowrap">${money(order.total, order.currency)}</span>${extra.map((text) => `<br><span class="adm-muted adm-small adm-extra">${text}</span>`).join('')}</td>
+        <td data-label="${tr('Fecha', 'Date')}"><span class="nowrap">${day(order.created_at)}</span> <span class="adm-muted adm-small nowrap">${clock(order.created_at)}</span></td>
+        <td class="is-actions" data-label="${tr('Acciones', 'Actions')}"><div class="adm-actions">${menu}</div></td></tr>`;
 }
 
 export const ordersPage = ({ data, q = '', status = '', filters: given = {}, courses = [], exportUrl }) => {
     const filters = { ...Object.fromEntries(ORDER_FILTERS.map((name) => [name, ''])), q, estado: status, ...given };
-    return `${head('Pedidos', 'Compras de cursos: qué se pagó, qué falta y qué se devolvió.', `${csvLink(exportUrl, 'pedidos', exportLabel(filters, data.total))}<button class="adm-btn" type="button" id="income-excel">Descargar ingresos (Excel)</button>`)}
-    ${orderFilters(filters, courses)}${filterSummary({ section: 'pedidos', filters, labels: orderLabels(courses), ...data, one: 'pedido', many: 'pedidos', note: orderSums(data.sums) ? `<span title="Sin lo devuelto ni los pedidos de prueba">${orderSums(data.sums)}</span>` : '' })}
-    <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>Persona</th><th>Pedido</th><th>Cursos</th><th>Estado</th><th class="num">Total</th><th>Fecha</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>
-    ${data.orders.length ? data.orders.map(orderRow).join('') : hasFilters(filters) ? noMatches(7, '#/pedidos') : empty('Todavía no hay pedidos. Aparecen aquí cuando alguien compra un curso.', 7, { name: 'pedidos' })}
+    return `${head(tr('Pedidos', 'Orders'), tr('Compras de cursos: qué se pagó, qué falta y qué se devolvió.', 'Course purchases: what was paid, what is pending and what was refunded.'), `${csvLink(exportUrl, tr('pedidos', 'orders'), exportLabel(filters, data.total))}<button class="adm-btn" type="button" id="income-excel">${tr('Descargar ingresos (Excel)', 'Download income (Excel)')}</button>`)}
+    ${orderFilters(filters, courses)}${filterSummary({ section: 'pedidos', filters, labels: orderLabels(courses), ...data, one: tr('pedido', 'order'), many: tr('pedidos', 'orders'), note: orderSums(data.sums) ? `<span title="${tr('Sin lo devuelto ni los pedidos de prueba', 'Doesn’t include refunds or test orders')}">${orderSums(data.sums)}</span>` : '' })}
+    <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>${tr('Persona', 'Person')}</th><th>${tr('Pedido', 'Order')}</th><th>${tr('Cursos', 'Courses')}</th><th>${tr('Estado', 'Status')}</th><th class="num">Total</th><th>${tr('Fecha', 'Date')}</th><th><span class="sr-only">${tr('Acciones', 'Actions')}</span></th></tr></thead><tbody>
+    ${data.orders.length ? data.orders.map(orderRow).join('') : hasFilters(filters) ? noMatches(7, '#/pedidos') : empty(tr('Todavía no hay pedidos. Aparecen aquí cuando alguien compra un curso.', 'There are no orders yet. They show up here when someone buys a course.'), 7, { name: 'pedidos' })}
     </tbody></table></div>${pager(data, listUrl('pedidos', filters))}`;
 };
 
@@ -64,60 +69,60 @@ export function refundGuide(order, items = [], today = schoolToday()) {
     if (order.status !== 'paid' || !order.paid_at || !(order.total > 0)) return '';
     const paid = schoolDay(order.paid_at);
     const days = Math.max(0, Math.round((Date.parse(today) - Date.parse(paid)) / 86400000));
-    const since = days === 0 ? 'Se pagó hoy' : `Se pagó hace ${plural(days, 'día', 'días')}`;
+    const since = days === 0 ? tr('Se pagó hoy', 'Paid today') : tr(`Se pagó hace ${plural(days, 'día', 'días')}`, `Paid ${plural(days, 'day', 'days')} ago`);
     const progress = items.map((item) => {
         const known = Number.isInteger(item.lessons) && Number.isInteger(item.done);
         const share = known && item.lessons ? item.done / item.lessons * 100 : 0;
-        return `<li><span>${esc(item.title)}</span><span>${known ? `${item.done} de ${plural(item.lessons, 'clase completada', 'clases completadas')}: <strong>${Math.floor(share)} %</strong> (${share < GUARANTEE.percent ? `menos del ${GUARANTEE.percent} %` : `${GUARANTEE.percent} % o más`})` : 'No se pudo medir el avance'}</span></li>`;
+        return `<li><span>${esc(named(item))}</span><span>${known ? `${tr(`${item.done} de ${plural(item.lessons, 'clase completada', 'clases completadas')}`, `${item.done} of ${plural(item.lessons, 'lesson completed', 'lessons completed')}`)}: <strong>${Math.floor(share)}${tr(' %', '%')}</strong> (${share < GUARANTEE.percent ? tr(`menos del ${GUARANTEE.percent} %`, `less than ${GUARANTEE.percent}%`) : tr(`${GUARANTEE.percent} % o más`, `${GUARANTEE.percent}% or more`)})` : tr('No se pudo medir el avance', 'Progress could not be measured')}</span></li>`;
     });
-    return `<section class="adm-note"><h3>Antes de reembolsar</h3>
-        <p>${since} (${dateText(paid)}): ${days <= GUARANTEE.days ? `está dentro de los ${GUARANTEE.days} días de la garantía` : `ya pasaron los ${GUARANTEE.days} días de la garantía. Cuenta el día en que la persona lo pidió, no el de hoy`}.</p>
+    return `<section class="adm-note"><h3>${tr('Antes de reembolsar', 'Before you refund')}</h3>
+        <p>${since} (${dateText(paid)}): ${days <= GUARANTEE.days ? tr(`está dentro de los ${GUARANTEE.days} días de la garantía`, `still within the ${GUARANTEE.days}-day guarantee`) : tr(`ya pasaron los ${GUARANTEE.days} días de la garantía. Cuenta el día en que la persona lo pidió, no el de hoy`, `the ${GUARANTEE.days}-day guarantee period is over. What counts is the day the person asked for the refund, not today`)}.</p>
         ${progress.length ? `<ul class="adm-list">${progress.join('')}</ul>` : ''}
-        <p class="adm-muted adm-small">La garantía devuelve el dinero si la persona lo pide dentro de los ${GUARANTEE.days} días naturales después de la compra y completó menos del ${GUARANTEE.percent} % del curso. Aparte se revisan los derechos que da la ley (en Costa Rica, ocho días hábiles para retractarse), los cobros dobles y las fallas. La decisión es tuya.</p></section>`;
+        <p class="adm-muted adm-small">${tr(`La garantía devuelve el dinero si la persona lo pide dentro de los ${GUARANTEE.days} días naturales después de la compra y completó menos del ${GUARANTEE.percent} % del curso. Aparte se revisan los derechos que da la ley (en Costa Rica, ocho días hábiles para retractarse), los cobros dobles y las fallas. La decisión es tuya.`, `The guarantee refunds the money if the person asks within ${GUARANTEE.days} calendar days of the purchase and has completed less than ${GUARANTEE.percent}% of the course. Rights given by law (in Costa Rica, eight business days to withdraw from the purchase), double charges and technical failures are reviewed separately. The decision is yours.`)}</p></section>`;
 }
 
 export function orderDetail({ order: o, items }) {
-    return `<div class="adm-dialog-body"><h2>Pedido ${esc(o.id)}</h2>
-        <ul class="adm-list">${items.map((item) => `<li><span>${esc(item.title)}</span><strong>${money(item.price, o.currency)}</strong></li>`).join('')}
-        <li><span>Subtotal</span><span>${money(o.subtotal, o.currency)}</span></li>${couponDiscount(o) > 0 ? `<li><span>Descuento ${esc(o.coupon_code ?? '')}</span><span>−${money(couponDiscount(o), o.currency)}</span></li>` : ''}${o.credits_value > 0 ? `<li><span>Pagado con ${plural(o.credits_used, 'crédito', 'créditos')}</span><span>−${money(o.credits_value, o.currency)}</span></li>` : ''}<li><strong>Total</strong><strong>${money(o.total, o.currency)}</strong></li></ul>
-        <p class="adm-small">Estado ${orderBadge(o)} · ${esc(PROVIDERS[o.provider])}<br>Comprador: ${esc(o.buyer_name ?? o.full_name)} · ${esc(o.buyer_email ?? o.email)} ${o.buyer_country ? `· ${esc(o.buyer_country)}` : ''}<br>
-        Creado ${when(o.created_at)}${o.paid_at ? ` · pagado ${when(o.paid_at)}` : ''}${o.refunded_at ? ` · reembolsado ${when(o.refunded_at)}` : ''}<br>
-        ${o.provider_order_id ? `Orden${o.provider === 'paypal' ? ' PayPal' : ''}: ${esc(o.provider_order_id)}<br>` : ''}${o.provider_capture_id ? `${o.provider === 'paypal' ? 'Cobro PayPal' : 'Cobro de prueba'}: ${esc(o.provider_capture_id)}<br>` : ''}
-        ${o.terms_accepted_at ? `Aceptó las condiciones${o.terms_version ? ` (versión ${esc(o.terms_version)})` : ''} el ${when(o.terms_accepted_at)}` : ''}</p>${o.note ? `<p class="adm-pre">${esc(o.note)}</p>` : ''}
+    return `<div class="adm-dialog-body"><h2>${tr('Pedido', 'Order')} ${esc(o.id)}</h2>
+        <ul class="adm-list">${items.map((item) => `<li><span>${esc(named(item))}</span><strong>${money(item.price, o.currency)}</strong></li>`).join('')}
+        <li><span>Subtotal</span><span>${money(o.subtotal, o.currency)}</span></li>${couponDiscount(o) > 0 ? `<li><span>${tr('Descuento', 'Discount')} ${esc(o.coupon_code ?? '')}</span><span>−${money(couponDiscount(o), o.currency)}</span></li>` : ''}${o.credits_value > 0 ? `<li><span>${tr('Pagado con', 'Paid with')} ${plural(o.credits_used, ...CREDITS)}</span><span>−${money(o.credits_value, o.currency)}</span></li>` : ''}<li><strong>Total</strong><strong>${money(o.total, o.currency)}</strong></li></ul>
+        <p class="adm-small">${tr('Estado', 'Status')} ${orderBadge(o)} · ${esc(PROVIDERS[o.provider])}<br>${tr('Comprador', 'Buyer')}: ${esc(o.buyer_name ?? o.full_name)} · ${esc(o.buyer_email ?? o.email)} ${o.buyer_country ? `· ${esc(o.buyer_country)}` : ''}<br>
+        ${tr('Creado', 'Placed')} ${when(o.created_at)}${o.paid_at ? ` · ${tr('pagado', 'paid')} ${when(o.paid_at)}` : ''}${o.refunded_at ? ` · ${tr('reembolsado', 'refunded')} ${when(o.refunded_at)}` : ''}<br>
+        ${o.provider_order_id ? `${o.provider === 'paypal' ? tr('Orden PayPal', 'PayPal order') : tr('Orden', 'Order reference')}: ${esc(o.provider_order_id)}<br>` : ''}${o.provider_capture_id ? `${o.provider === 'paypal' ? tr('Cobro PayPal', 'PayPal charge') : tr('Cobro de prueba', 'Test charge')}: ${esc(o.provider_capture_id)}<br>` : ''}
+        ${o.terms_accepted_at ? `${tr('Aceptó las condiciones', 'Accepted the terms')}${o.terms_version ? ` (${tr('versión', 'version')} ${esc(o.terms_version)})` : ''} ${tr('el', 'on')} ${when(o.terms_accepted_at)}` : ''}</p>${o.note ? `<p class="adm-pre">${esc(named(o, 'note'))}</p>` : ''}
         ${refundGuide(o, items)}
-        <div class="adm-form-foot"><button class="adm-btn ghost" type="button" data-close>Cerrar</button><a class="adm-btn ghost" href="#/personas/${esc(o.user_id)}">Ver su ficha</a></div></div>`;
+        <div class="adm-form-foot"><button class="adm-btn ghost" type="button" data-close>${tr('Cerrar', 'Close')}</button><a class="adm-btn ghost" href="#/personas/${esc(o.user_id)}">${tr('Ver su ficha', 'View profile')}</a></div></div>`;
 }
 
-export const refundForm = (order, items = []) => `<form novalidate><h2>Reembolsar ${esc(order.id)}</h2><p>Total: <strong>${money(order.total, order.currency)}</strong> · ${esc(PROVIDERS[order.provider])}</p>
-    ${order.provider === 'paypal' ? '<p class="adm-muted adm-small">Se devolverá el dinero por PayPal. Si ya lo devolviste desde PayPal, marca «Solo registrar».</p>' : '<p class="adm-muted adm-small">Este pedido no pasó por PayPal: solo se registra el reembolso.</p>'}
-    ${refundGuide(order, items)}${order.credits_used > 0 ? `<p class="adm-muted adm-small">Al reembolsar vuelven a su cuenta los ${plural(order.credits_used, 'crédito', 'créditos')} que usó y se quitan los que ganó con este pedido.</p>` : ''}
-    ${order.refunded > 0 ? `<p class="adm-note">PayPal ya devolvió ${money(order.refunded, order.currency)} de este pedido.</p>` : ''}<div class="adm-form">${check('revoke', 'Quitar el acceso a los cursos del pedido', true)}${order.provider === 'paypal' ? check('recordOnly', 'Solo registrar (el dinero ya se devolvió por fuera)', false) : ''}${field('note', 'Nota interna', '', { type: 'textarea', wide: true, attrs: 'maxlength="500"' })}</div>
-    ${formFoot('Reembolsar')}</form>`;
+export const refundForm = (order, items = []) => `<form novalidate><h2>${tr('Reembolsar', 'Refund')} ${esc(order.id)}</h2><p>Total: <strong>${money(order.total, order.currency)}</strong> · ${esc(PROVIDERS[order.provider])}</p>
+    <p class="adm-muted adm-small">${order.provider === 'paypal' ? tr('Se devolverá el dinero por PayPal. Si ya lo devolviste desde PayPal, marca «Solo registrar».', 'The money will be returned through PayPal. If you already returned it from PayPal, check “Record only”.') : tr('Este pedido no pasó por PayPal: solo se registra el reembolso.', 'This order didn’t go through PayPal: the refund is only recorded.')}</p>
+    ${refundGuide(order, items)}${order.credits_used > 0 ? `<p class="adm-muted adm-small">${tr(`Al reembolsar vuelven a su cuenta los ${plural(order.credits_used, 'crédito', 'créditos')} que usó y se quitan los que ganó con este pedido.`, `When you refund the order, the ${plural(order.credits_used, 'credit this person used goes', 'credits this person used go')} back to their account, and any credits earned with this order are removed.`)}</p>` : ''}
+    ${order.refunded > 0 ? `<p class="adm-note">${tr(`PayPal ya devolvió ${money(order.refunded, order.currency)} de este pedido.`, `PayPal has already returned ${money(order.refunded, order.currency)} of this order.`)}</p>` : ''}<div class="adm-form">${check('revoke', tr('Quitar el acceso a los cursos del pedido', 'Remove access to the courses in this order'), true)}${order.provider === 'paypal' ? check('recordOnly', tr('Solo registrar (el dinero ya se devolvió por fuera)', 'Record only (the money was already returned outside the panel)'), false) : ''}${field('note', tr('Nota interna', 'Internal note'), '', { type: 'textarea', wide: true, attrs: 'maxlength="500"' })}</div>
+    ${formFoot(tr('Reembolsar', 'Refund'))}</form>`;
 
 // Estado de los códigos (codeState en core/format.js), también para los convenios.
-export const codeChips = (section, list, state, limit, full) => [['', 'Todos'], ['active', 'Activos'], ['expiring', 'Por vencer'], ['expired', 'Vencidos'], ['full', full], ['inactive', 'Inactivos']]
-    .map(([key, text]) => ({ href: listUrl(section, { estado: key }), text, count: list.filter((item) => !key || codeState(item, item[limit]) === key).length, on: state === key }))
-    .filter((item) => item.count || item.on || item.text === 'Todos');
+export const codeChips = (section, list, state, limit, full) => [['', tr('Todos', 'All')], ['active', tr('Activos', 'Active')], ['expiring', tr('Por vencer', 'Expiring soon')], ['expired', tr('Vencidos', 'Expired')], ['full', full], ['inactive', tr('Inactivos', 'Inactive')]]
+    .map(([key, text]) => ({ key, href: listUrl(section, { estado: key }), text, count: list.filter((item) => !key || codeState(item, item[limit]) === key).length, on: state === key }))
+    .filter((item) => item.count || item.on || !item.key);
 
 export const couponsPage = ({ coupons, state = '' }) => {
     const list = coupons.filter((coupon) => !state || codeState(coupon, coupon.max_uses) === state);
-    return `${head('Cupones', 'Códigos de descuento que la persona escribe al pagar. El servidor revisa el código y recalcula el total.', '<button class="adm-btn" type="button" id="new-coupon">Nuevo cupón</button>')}
-    ${coupons.length ? filterBar({ label: 'Buscar cupón', hint: 'Código o texto', chips: codeChips('cupones', coupons, state, 'max_uses', 'Sin usos'), hidden: { estado: state }, live: true }) + filterSummary({ section: 'cupones', filters: { estado: state }, total: list.length, one: 'cupón', many: 'cupones', live: true }) : ''}
-    <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>Código</th><th>Descuento</th><th>Estado</th><th class="num">Usos</th><th class="num">Vendido con él</th><th>Vence</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>
-    ${list.length ? list.map((coupon) => `<tr data-code="${esc(coupon.code)}"><td class="is-main" data-label="Código"><strong>${esc(coupon.code)}</strong>${copyButton(coupon.code, `el código ${coupon.code}`)}${coupon.label_es ? `<br><span class="adm-muted adm-small">${esc(coupon.label_es)}</span>` : ''}</td>
-        <td data-label="Descuento">${coupon.kind === 'percent' ? `${coupon.value} %` : money(coupon.value)}</td><td class="is-state" data-label="Estado">${codeBadge(coupon, coupon.max_uses, 'Sin usos')}</td>
-        <td class="num" data-label="Usos">${coupon.used}${coupon.max_uses ? ` / ${coupon.max_uses}` : ''}</td><td class="num" data-label="Vendido con él">${coupon.orders ? `<a href="${esc(listUrl('pedidos', { cupon: coupon.code, estado: 'paid' }))}" title="${plural(coupon.orders, 'pedido pagado', 'pedidos pagados')}">${money(coupon.sold)}</a>` : '<span class="adm-muted">—</span>'}</td><td data-label="Vence">${coupon.expires_at ? dateText(schoolDay(coupon.expires_at)) : 'Nunca'}</td>
-        <td class="is-actions" data-label="Acciones"><div class="adm-actions"><button class="adm-btn ghost sm" type="button" data-edit>Editar</button>${rowMenu(`cupon-${coupon.code}`, `cupón ${coupon.code}`, `<a class="adm-btn ghost sm" href="${esc(listUrl('pedidos', { cupon: coupon.code }))}">Ver sus pedidos</a><button class="adm-btn ghost sm" type="button" data-copy-coupon>Duplicar</button><button class="adm-btn danger sm" type="button" data-delete>Borrar</button>`)}</div></td></tr>`).join('') : state ? noMatches(7, '#/cupones') : empty('Todavía no hay cupones. Crea el primero para una campaña o un grupo.', 7, { name: 'cupones' })}
+    return `${head(tr('Cupones', 'Coupons'), tr('Códigos de descuento que la persona escribe al pagar. El servidor revisa el código y recalcula el total.', 'Discount codes that people type at checkout. The server checks the code and recalculates the total.'), `<button class="adm-btn" type="button" id="new-coupon">${tr('Nuevo cupón', 'New coupon')}</button>`)}
+    ${coupons.length ? filterBar({ label: tr('Buscar cupón', 'Search coupons'), hint: tr('Código o texto', 'Code or text'), chips: codeChips('cupones', coupons, state, 'max_uses', tr('Sin usos', 'No uses left')), hidden: { estado: state }, live: true }) + filterSummary({ section: 'cupones', filters: { estado: state }, total: list.length, one: tr('cupón', 'coupon'), many: tr('cupones', 'coupons'), live: true }) : ''}
+    <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>${tr('Código', 'Code')}</th><th>${tr('Descuento', 'Discount')}</th><th>${tr('Estado', 'Status')}</th><th class="num">${tr('Usos', 'Uses')}</th><th class="num">${tr('Vendido con él', 'Sold with it')}</th><th>${tr('Vence', 'Expires')}</th><th><span class="sr-only">${tr('Acciones', 'Actions')}</span></th></tr></thead><tbody>
+    ${list.length ? list.map((coupon) => `<tr data-code="${esc(coupon.code)}"><td class="is-main" data-label="${tr('Código', 'Code')}"><strong>${esc(coupon.code)}</strong>${copyButton(coupon.code, tr(`el código ${coupon.code}`, `the code ${coupon.code}`))}${inLang(coupon, 'label') ? `<br><span class="adm-muted adm-small">${esc(inLang(coupon, 'label'))}</span>` : ''}</td>
+        <td data-label="${tr('Descuento', 'Discount')}">${coupon.kind === 'percent' ? `${coupon.value}${tr(' %', '%')}` : money(coupon.value)}</td><td class="is-state" data-label="${tr('Estado', 'Status')}">${codeBadge(coupon, coupon.max_uses, tr('Sin usos', 'No uses left'))}</td>
+        <td class="num" data-label="${tr('Usos', 'Uses')}">${coupon.used}${coupon.max_uses ? ` / ${coupon.max_uses}` : ''}</td><td class="num" data-label="${tr('Vendido con él', 'Sold with it')}">${coupon.orders ? `<a href="${esc(listUrl('pedidos', { cupon: coupon.code, estado: 'paid' }))}" title="${plural(coupon.orders, ...tr(['pedido pagado', 'pedidos pagados'], ['paid order', 'paid orders']))}">${money(coupon.sold)}</a>` : '<span class="adm-muted">—</span>'}</td><td data-label="${tr('Vence', 'Expires')}">${coupon.expires_at ? dateText(schoolDay(coupon.expires_at)) : tr('Nunca', 'Never')}</td>
+        <td class="is-actions" data-label="${tr('Acciones', 'Actions')}"><div class="adm-actions"><button class="adm-btn ghost sm" type="button" data-edit>${tr('Editar', 'Edit')}</button>${rowMenu(`cupon-${coupon.code}`, tr(`cupón ${coupon.code}`, `coupon ${coupon.code}`), `<a class="adm-btn ghost sm" href="${esc(listUrl('pedidos', { cupon: coupon.code }))}">${tr('Ver sus pedidos', 'View its orders')}</a><button class="adm-btn ghost sm" type="button" data-copy-coupon>${tr('Duplicar', 'Duplicate')}</button><button class="adm-btn danger sm" type="button" data-delete>${tr('Borrar', 'Delete')}</button>`)}</div></td></tr>`).join('') : state ? noMatches(7, '#/cupones') : empty(tr('Todavía no hay cupones. Crea el primero para una campaña o un grupo.', 'There are no coupons yet. Create the first one for a campaign or a group.'), 7, { name: 'cupones' })}
     </tbody></table></div>`;
 };
 
 // `copy`: datos de otro cupón para empezar uno nuevo parecido.
 export const couponForm = (saved, copy = null) => couponFields(saved ?? copy, Boolean(saved));
-const couponFields = (coupon, editing) => `<form novalidate><h2>${editing ? `Editar ${esc(coupon.code)}` : 'Nuevo cupón'}</h2><div class="adm-form">
-    ${editing ? '' : field('code', 'Código', '', { required: true, attrs: 'maxlength="40" autofocus style="text-transform:uppercase"', help: 'Letras, números y guiones. Se guarda en mayúsculas.' })}
-    ${select('kind', 'Tipo', [['percent', 'Porcentaje'], ['amount', 'Monto fijo (USD)']], coupon?.kind ?? 'percent')}
-    ${field('value', 'Valor', coupon?.value ?? '', { type: 'number', required: true, attrs: 'min="0.01" step="0.01"', help: 'Porcentaje de 1 a 100, o monto en dólares.' })}
-    ${field('label_es', 'Texto que ve la persona (español)', coupon?.label_es, { attrs: 'maxlength="120"' })}${field('label_en', 'Texto (inglés)', coupon?.label_en, { attrs: 'maxlength="120"' })}
-    ${field('max_uses', 'Usos máximos', coupon?.max_uses ?? '', { type: 'number', attrs: 'min="1" step="1"', help: 'Vacío = sin límite.' })}
-    ${field('expires_at', 'Vence', schoolDay(coupon?.expires_at), { type: 'date', help: 'Vale hasta el final de ese día en Costa Rica. Vacío = no vence.' })}
-    <div class="wide">${check('active', 'Activo', coupon ? coupon.active : true)}</div></div>${formFoot()}</form>`;
+const couponFields = (coupon, editing) => `<form novalidate><h2>${editing ? `${tr('Editar', 'Edit')} ${esc(coupon.code)}` : tr('Nuevo cupón', 'New coupon')}</h2><div class="adm-form">
+    ${editing ? '' : field('code', tr('Código', 'Code'), '', { required: true, attrs: 'maxlength="40" autofocus style="text-transform:uppercase"', help: tr('Letras, números y guiones. Se guarda en mayúsculas.', 'Letters, numbers and hyphens. It is saved in capital letters.') })}
+    ${select('kind', tr('Tipo', 'Type'), [['percent', tr('Porcentaje', 'Percentage')], ['amount', tr('Monto fijo (USD)', 'Fixed amount (USD)')]], coupon?.kind ?? 'percent')}
+    ${field('value', tr('Valor', 'Value'), coupon?.value ?? '', { type: 'number', required: true, attrs: 'min="0.01" step="0.01"', help: tr('Porcentaje de 1 a 100, o monto en dólares.', 'A percentage from 1 to 100, or an amount in dollars.') })}
+    ${field('label_en', tr('Texto que ve la persona (inglés)', 'Text people see (English)'), coupon?.label_en, { attrs: 'maxlength="120"' })}${field('label_es', tr('Texto (español)', 'Text (Spanish)'), coupon?.label_es, { attrs: 'maxlength="120"' })}
+    ${field('max_uses', tr('Usos máximos', 'Maximum uses'), coupon?.max_uses ?? '', { type: 'number', attrs: 'min="1" step="1"', help: tr('Vacío = sin límite.', 'Empty = no limit.') })}
+    ${field('expires_at', tr('Vence', 'Expires on'), schoolDay(coupon?.expires_at), { type: 'date', help: tr('Vale hasta el final de ese día en Costa Rica. Vacío = no vence.', 'Valid until the end of that day in Costa Rica. Empty = never expires.') })}
+    <div class="wide">${check('active', tr('Activo', 'Active'), coupon ? coupon.active : true)}</div></div>${formFoot()}</form>`;

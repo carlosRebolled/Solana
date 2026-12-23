@@ -1,12 +1,13 @@
 import { saleOf, schoolToday } from '../../js/course-sale.js';
+import { tr, locale } from './language.js';
 
 // Formato de datos para mostrar: escapar texto, dinero, fechas, duraciones y nombres de estados.
 export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-export const money = (value, currency = 'USD') => (value === null || value === undefined ? '—' : `${currency} ${new Intl.NumberFormat('es', { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).format(value)}`);
-export const day = (iso) => (iso ? new Intl.DateTimeFormat('es', { dateStyle: 'medium' }).format(new Date(iso)) : '—');
-export const when = (iso) => (iso ? new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '—');
-export const clock = (iso) => (iso ? new Intl.DateTimeFormat('es', { timeStyle: 'short' }).format(new Date(iso)) : '');
-// «1 estudiante», «3 estudiantes».
+export const money = (value, currency = 'USD') => (value === null || value === undefined ? '—' : `${currency} ${new Intl.NumberFormat(locale(), { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).format(value)}`);
+export const day = (iso) => (iso ? new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(new Date(iso)) : '—');
+export const when = (iso) => (iso ? new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '—');
+export const clock = (iso) => (iso ? new Intl.DateTimeFormat(locale(), { timeStyle: 'short' }).format(new Date(iso)) : '');
+// «1 estudiante», «3 estudiantes»: plural(total, ...tr(['estudiante', 'estudiantes'], ['student', 'students'])).
 export const plural = (total, one, many) => `${total} ${Number(total) === 1 ? one : many}`;
 
 // Vencimiento de cupones y convenios: valen hasta el final del día elegido en Costa Rica (UTC−6). El
@@ -14,7 +15,7 @@ export const plural = (total, one, many) => `${total} ${Number(total) === 1 ? on
 export const endOfDay = (date) => (date ? `${date}T23:59:59-06:00` : '');
 export const schoolDay = (iso) => (iso ? schoolToday(new Date(iso)) : '');
 // Aviso al guardar un código con una fecha que ya pasó: queda guardado, pero nadie lo puede usar.
-export const expiryNote = (date) => (date && date < schoolToday() ? ' Ojo: la fecha de vencimiento ya pasó y el código no se puede usar.' : '');
+export const expiryNote = (date) => (date && date < schoolToday() ? tr(' Ojo: la fecha de vencimiento ya pasó y el código no se puede usar.', ' Note: the expiry date has already passed, so the code can’t be used.') : '');
 // Último día de un plazo en días hábiles (de lunes a viernes; los feriados no se descuentan), según el día en Costa Rica.
 export function businessDaysAfter(iso, days) {
     const date = new Date(`${schoolDay(iso)}T00:00:00Z`);
@@ -25,19 +26,19 @@ export function businessDaysAfter(iso, days) {
     return date.toISOString().slice(0, 10);
 }
 // Fecha sin hora («2026-12-31») → «31 dic 2026», igual en cualquier zona horaria.
-export const dateText = (date) => (date ? new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`)) : '—');
+export const dateText = (date) => (date ? new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`)) : '—');
 
 export const duration = (seconds) => (seconds ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : '—');
 export const fileSize = (bytes) => (bytes > 1024 ** 2 ? `${(bytes / 1024 ** 2).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`);
 
 // [texto, clase de color] de cada estado, rol o tipo.
 export const STATUS = {
-    draft: ['Borrador', ''], coming_soon: ['Próximamente', 'info'], presale: ['Early Bird (preventa)', 'info'], published: ['Disponible', 'ok'], archived: ['Archivado', 'warn'],
-    pending: ['Pendiente', 'warn'], paid: ['Pagado', 'ok'], failed: ['Fallido', 'bad'], refunded: ['Reembolsado', 'bad'], cancelled: ['Cancelado', ''],
-    new: ['Nuevo', 'warn'], read: ['Leído', 'info'], resolved: ['Resuelto', 'ok'],
-    active: ['Activa', 'ok'], disabled: ['Desactivada', 'bad'],
+    draft: [tr('Borrador', 'Draft'), ''], coming_soon: [tr('Próximamente', 'Coming soon'), 'info'], presale: [tr('Early Bird (preventa)', 'Early Bird (presale)'), 'info'], published: [tr('Disponible', 'Available'), 'ok'], archived: [tr('Archivado', 'Archived'), 'warn'],
+    pending: [tr('Pendiente', 'Pending'), 'warn'], paid: [tr('Pagado', 'Paid'), 'ok'], failed: [tr('Fallido', 'Failed'), 'bad'], refunded: [tr('Reembolsado', 'Refunded'), 'bad'], cancelled: [tr('Cancelado', 'Cancelled'), ''],
+    new: [tr('Nuevo', 'New'), 'warn'], read: [tr('Leído', 'Read'), 'info'], resolved: [tr('Resuelto', 'Resolved'), 'ok'],
+    active: [tr('Activa', 'Active'), 'ok'], disabled: [tr('Desactivada', 'Deactivated'), 'bad'],
     // Los roles van sin color: no son un estado bueno ni malo.
-    student: ['Estudiante', ''], editor: ['Colaborador', ''], admin: ['Administrador', '']
+    student: [tr('Estudiante', 'Student'), ''], editor: [tr('Colaborador', 'Collaborator'), ''], admin: [tr('Administrador', 'Administrator'), '']
 };
 export const COURSE_STATUSES = ['draft', 'coming_soon', 'presale', 'published', 'archived'].map((key) => [key, STATUS[key][0]]);
 
@@ -52,9 +53,9 @@ export function courseState(course, now = new Date()) {
 // La rebaja de un pedido (`discount`) junta lo del cupón y lo que se pagó con créditos: esta es la parte del cupón.
 export const couponDiscount = (order) => Math.round(((Number(order.discount) || 0) - (Number(order.credits_value) || 0)) * 100) / 100;
 
-export const PROVIDERS = { paypal: 'PayPal', demo: 'Demostración', manual: 'Manual', free: 'Gratis (cupón)' };
-export const SOURCES = { purchase: 'Compra', admin: 'Dado por admin', scholarship: 'Beca', free: 'Gratis' };
-export const KINDS = { pregunta: 'Pregunta', comentario: 'Comentario', queja: 'Queja', ayuda: 'Ayuda' };
+export const PROVIDERS = { paypal: 'PayPal', demo: tr('Demostración', 'Demo'), manual: tr('Manual', 'Manual'), free: tr('Gratis (cupón)', 'Free (coupon)') };
+export const SOURCES = { purchase: tr('Compra', 'Purchase'), admin: tr('Dado por admin', 'Given by the team'), scholarship: tr('Beca', 'Scholarship'), free: tr('Gratis', 'Free') };
+export const KINDS = { pregunta: tr('Pregunta', 'Question'), comentario: tr('Comentario', 'Comment'), queja: tr('Queja', 'Complaint'), ayuda: tr('Ayuda', 'Help') };
 
 // Etiqueta de estado: un punto de color y su texto. `kind`: ok, warn, bad, info o nada (neutra).
 export const pill = (text, kind = '') => `<span class="adm-badge${kind ? ` ${kind}` : ''}">${esc(text)}</span>`;
@@ -63,9 +64,9 @@ export const badge = (key) => pill(STATUS[key]?.[0] ?? key, STATUS[key]?.[1]);
 // Estado de un pedido como hay que atenderlo: una devolución parcial sigue «pagada» en la base, y un pendiente puede ser un
 // cobro que PayPal revisa o alguien que no terminó de pagar.
 export function orderBadge(order) {
-    if (order.status === 'paid' && order.refunded > 0) return pill('Reembolso parcial', 'warn');
+    if (order.status === 'paid' && order.refunded > 0) return pill(tr('Reembolso parcial', 'Partial refund'), 'warn');
     if (order.status !== 'pending') return badge(order.status);
-    return order.provider_capture_id || order.capturing_at ? pill('PayPal lo está revisando', 'info') : pill('Pago sin terminar', 'warn');
+    return order.provider_capture_id || order.capturing_at ? pill(tr('PayPal lo está revisando', 'PayPal is reviewing it'), 'info') : pill(tr('Pago sin terminar', 'Payment not finished'), 'warn');
 }
 
 // Iniciales de una persona para su círculo.
@@ -73,13 +74,13 @@ export const initials = (name) => String(name ?? '').trim().split(/\s+/).filter(
 // Un correo largo se parte antes de la arroba y no a media palabra.
 export const emailText = (email) => esc(email).replace('@', '<wbr>@');
 
-// «Chrome en Windows» a partir del texto técnico del navegador. El orden importa: Edge y Opera también dicen «Chrome».
+// «Chrome en Windows» o «Chrome on Windows», a partir del texto técnico del navegador. El orden importa: Edge y Opera también dicen «Chrome».
 const BROWSERS = [['Edg', 'Edge'], ['OPR/', 'Opera'], ['SamsungBrowser', 'Samsung Internet'], ['Firefox', 'Firefox'], ['FxiOS', 'Firefox'], ['CriOS', 'Chrome'], ['Chrome', 'Chrome'], ['Safari', 'Safari']];
 const SYSTEMS = [['iPhone', 'iPhone'], ['iPad', 'iPad'], ['Android', 'Android'], ['Windows', 'Windows'], ['CrOS', 'Chromebook'], ['Mac OS X', 'Mac'], ['Linux', 'Linux']];
 export function deviceName(agent) {
     const find = (list) => list.find(([mark]) => String(agent ?? '').includes(mark))?.[1];
     const [browser, system] = [find(BROWSERS), find(SYSTEMS)];
-    return browser && system ? `${browser} en ${system}` : browser ?? system ?? 'Navegador desconocido';
+    return browser && system ? tr(`${browser} en ${system}`, `${browser} on ${system}`) : browser ?? system ?? tr('Navegador desconocido', 'Unknown browser');
 }
 
 // Estado de un código (cupón o convenio): inactive, expired, full, expiring (vence en 7 días o menos) o active. Lo usan la
@@ -95,6 +96,6 @@ export function codeState({ active, expires_at: expires, used = 0 }, limit, now 
 // Etiqueta de un código. «Activo» solo si de verdad se puede usar hoy: `limit` son los
 // usos o becas que da (vacío = sin límite) y `full`, lo que se dice cuando ya no quedan.
 export function codeBadge(code, limit, full) {
-    const [text, kind] = { inactive: ['Inactivo', ''], expired: ['Vencido', 'warn'], full: [full, 'warn'], expiring: ['Activo, por vencer', 'warn'], active: ['Activo', 'ok'] }[codeState(code, limit)];
+    const [text, kind] = { inactive: [tr('Inactivo', 'Inactive'), ''], expired: [tr('Vencido', 'Expired'), 'warn'], full: [full, 'warn'], expiring: [tr('Activo, por vencer', 'Active, expiring soon'), 'warn'], active: [tr('Activo', 'Active'), 'ok'] }[codeState(code, limit)];
     return pill(text, kind);
 }

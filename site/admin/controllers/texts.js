@@ -3,6 +3,7 @@ import { environment } from '../../js/environment.js';
 import { refresh } from '../core/events.js';
 import { toast, busy, dialog, startList, keepAddress } from '../core/ui.js';
 import { listUrl, readFilters } from '../core/filters.js';
+import { tr } from '../core/language.js';
 import { Texts, PAGES } from '../models/texts.js';
 import { textsPage, textsList, textForm, TEXT_FILTERS, ALL, FIRST_ROWS } from '../views/texts.js';
 
@@ -10,7 +11,7 @@ import { textsPage, textsList, textForm, TEXT_FILTERS, ALL, FIRST_ROWS } from '.
 let whole = '';
 
 export async function index({ el, query }) {
-    startList(el, 'Textos del sitio');
+    startList(el, tr('Textos del sitio', 'Site texts'));
     const items = await Texts.all();
     const filters = readFilters(query, TEXT_FILTERS);
     // «#/textos?pagina=cambiados» era la dirección de lo cambiado en todo el sitio.
@@ -44,9 +45,9 @@ export async function index({ el, query }) {
             wide: true,
             onSubmit: ({ es, en }) => {
                 const same = es.trim() === item.es && en.trim() === item.key;
-                return save(same ? null : { es, en }, 'Texto guardado.');
+                return save(same ? null : { es, en }, tr('Texto guardado.', 'Text saved.'));
             }
         });
-        box.querySelector('[data-original]')?.addEventListener('click', (click) => busy(click.currentTarget, async () => { await save(null, 'El texto volvió al original.'); box.close(); }));
+        box.querySelector('[data-original]')?.addEventListener('click', (click) => busy(click.currentTarget, async () => { await save(null, tr('El texto volvió al original.', 'The original text is back.')); box.close(); }));
     });
 }

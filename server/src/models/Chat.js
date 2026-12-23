@@ -115,7 +115,7 @@ export const Chat = {
 
     // Cursos de la persona, con cuántas clases terminó de cada uno.
     async coursesOf(db, userId) {
-        const { results } = await db.prepare(`SELECT c.id, c.title_es AS title, (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS total,
+        const { results } = await db.prepare(`SELECT c.id, c.title_es AS title, c.title_en, (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS total,
                 (SELECT COUNT(*) FROM lesson_progress p JOIN lessons l ON l.course_id = p.course_id AND l.position = p.position WHERE p.user_id = e.user_id AND p.course_id = c.id) AS completed
             FROM enrollments e JOIN courses c ON c.id = e.course_id WHERE e.user_id = ? ORDER BY e.granted_at DESC`).bind(userId).all();
         return results;

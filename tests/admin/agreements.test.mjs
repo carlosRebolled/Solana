@@ -1,5 +1,6 @@
 // Convenios de becas y certificados en el panel: vistas (con todo el texto escapado) y el servidor de
 // demostración, que valida lo mismo que la API real.
+import './es.mjs';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 

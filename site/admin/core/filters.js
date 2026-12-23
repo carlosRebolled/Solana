@@ -2,6 +2,7 @@
 // cambiar, no perder el cursor, volver a la lista) está en bindFilters, en core/ui.js.
 import { esc } from './format.js';
 import { icon } from './icons.js';
+import { tr } from './language.js';
 
 const isSet = (value) => value !== '' && value !== null && value !== undefined && value !== false;
 
@@ -32,17 +33,17 @@ export const filterCheck = (name, label, value) => `<label class="adm-check"><in
 // Filtros que no hacen falta todos los días: quedan guardados en «Más filtros» y se abren solos si alguno está puesto.
 export function moreFilters(filters, names, html) {
     const used = names.filter((name) => isSet(filters[name])).length;
-    return `<details class="adm-more"${used ? ' open' : ''}><summary>Más filtros${used ? ` (${used})` : ''}</summary><div class="adm-more-body">${html}</div></details>`;
+    return `<details class="adm-more"${used ? ' open' : ''}><summary>${tr('Más filtros', 'More filters')}${used ? ` (${used})` : ''}</summary><div class="adm-more-body">${html}</div></details>`;
 }
 
 // `chips`: filtros rápidos (ver chip). `selects`: HTML de las listas desplegables; `more`, el de moreFilters. `hidden`: filtros
 // que manejan las fichas y que el formulario debe conservar. `live`: la lista ya está completa en la página y se filtra al
 // escribir (bindListSearch).
 export const filterBar = ({ id = '', label, hint = '', q = '', chips = [], selects = '', more = '', hidden = {}, live = false }) => `<div class="adm-bar">
-    ${chips.length ? `<nav class="adm-chips" aria-label="Filtros rápidos">${chips.map(chip).join('')}</nav>` : ''}
+    ${chips.length ? `<nav class="adm-chips" aria-label="${tr('Filtros rápidos', 'Quick filters')}">${chips.map(chip).join('')}</nav>` : ''}
     <form class="adm-filters"${id ? ` id="${esc(id)}"` : ''} role="search" data-filters>${Object.entries(hidden).filter(([, value]) => isSet(value)).map(([name, value]) => `<input type="hidden" name="${esc(name)}" value="${esc(value)}">`).join('')}
         <label class="adm-search"><span class="sr-only">${esc(label)}</span>${icon('buscar')}<input type="search" name="q" value="${esc(q)}" placeholder="${esc(hint)}" maxlength="100" autocomplete="off" enterkeyhint="search"${live ? ' data-list-search' : ''}></label>
-        ${selects}${live ? '' : '<button class="adm-btn ghost sm" type="submit">Buscar</button>'}${more}</form></div>`;
+        ${selects}${live ? '' : `<button class="adm-btn ghost sm" type="submit">${tr('Buscar', 'Search')}</button>`}${more}</form></div>`;
 
 // Cuántos hay y qué filtros están puestos, cada uno con su enlace para quitarlo. `labels`: { nombre: texto o función que
 // recibe el valor }. Un filtro sin texto (o con texto vacío) no sale. `note`: HTML ya escapado, por ejemplo una suma.
@@ -51,14 +52,14 @@ export function filterSummary({ section, filters, labels = {}, total = 0, page =
     const tags = Object.entries(labels).filter(([name]) => isSet(filters[name])).map(([name, label]) => [name, typeof label === 'function' ? label(filters[name]) : label]).filter(([, text]) => text);
     const first = (page - 1) * pageSize + 1;
     const last = Math.min(page * pageSize, total);
-    const range = pageSize && total > pageSize && first <= total ? `${first}–${last} de ` : '';
+    const range = pageSize && total > pageSize && first <= total ? `${first}–${last} ${tr('de', 'of')} ` : '';
     return `<div class="adm-result"><p role="status" tabindex="-1" data-result${live ? ' data-list-count' : ''}>${range}${esc(total)} ${esc(Number(total) === 1 ? one : many)}</p>${note ? `<p class="adm-muted">${note}</p>` : ''}
-        ${tags.map(([name, text]) => `<a class="adm-chip is-tag" href="${esc(listUrl(section, { ...filters, [name]: '' }))}">${esc(text)}<span aria-hidden="true">×</span><span class="sr-only">: quitar este filtro</span></a>`).join('')}
-        ${tags.length ? `<a class="adm-link adm-small" href="${esc(listUrl(section, filters.orden ? { orden: filters.orden } : {}))}">Quitar filtros</a>` : ''}</div>`;
+        ${tags.map(([name, text]) => `<a class="adm-chip is-tag" href="${esc(listUrl(section, { ...filters, [name]: '' }))}">${esc(text)}<span aria-hidden="true">×</span><span class="sr-only">: ${tr('quitar este filtro', 'remove this filter')}</span></a>`).join('')}
+        ${tags.length ? `<a class="adm-link adm-small" href="${esc(listUrl(section, filters.orden ? { orden: filters.orden } : {}))}">${tr('Quitar filtros', 'Clear filters')}</a>` : ''}</div>`;
 }
 
 // Etiquetas de los filtros de fecha y del buscador, iguales en todas las listas.
-export const searchLabel = (value) => `Busca: ${value}`;
+export const searchLabel = (value) => tr(`Busca: ${value}`, `Search: ${value}`);
 
 // Texto del botón que descarga: con filtros dice cuántas filas trae.
-export const exportLabel = (filters, total) => (hasFilters(filters) ? `Descargar ${total === 1 ? 'esta fila' : `estas ${total} filas`} (CSV)` : 'Exportar CSV');
+export const exportLabel = (filters, total) => (hasFilters(filters) ? tr(`Descargar ${total === 1 ? 'esta fila' : `estas ${total} filas`} (CSV)`, `Download ${total === 1 ? 'this row' : `these ${total} rows`} (CSV)`) : tr('Exportar CSV', 'Export CSV'));

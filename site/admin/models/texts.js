@@ -1,18 +1,21 @@
 // Modelo de los textos fijos del sitio: los originales se leen de las páginas; los cambios, del ajuste `texts`.
 import { textsOf } from '../../js/texts.js';
 import { changedMeanwhile, STALE_TEXT } from '../../js/changed-meanwhile.js';
+import { inEnglish } from '../../js/server-messages.js';
+import { tr } from '../core/language.js';
 import { Settings } from './site.js';
 
 export const PAGES = [
-    ['index', 'Portada'], ['organizaciones', 'Organizaciones'], ['catalogo', 'Cursos'], ['curso', 'Página de un curso'], ['blog', 'Blog'], ['articulo', 'Artículo del blog'],
-    ['pago', 'Pago'], ['login', 'Entrar y crear cuenta'], ['campus', 'Campus'], ['clase', 'Clase'], ['certificado', 'Certificado'], ['404', 'Página no encontrada']
+    ['index', tr('Portada', 'Home page')], ['organizaciones', tr('Organizaciones', 'Organizations')], ['catalogo', tr('Cursos', 'Courses')], ['curso', tr('Página de un curso', 'Course page')],
+    ['blog', 'Blog'], ['articulo', tr('Artículo del blog', 'Blog post')], ['pago', tr('Pago', 'Checkout')], ['login', tr('Entrar y crear cuenta', 'Sign in and create an account')],
+    ['campus', 'Campus'], ['clase', tr('Clase', 'Lesson')], ['certificado', tr('Certificado', 'Certificate')], ['404', tr('Página no encontrada', 'Page not found')]
 ];
 
 async function read([page, label]) {
     const response = await fetch(new URL(page === 'index' ? './' : `./${page}.html`, document.baseURI));
     // Las páginas de un curso o un artículo responden 404 si no se dice cuál, pero traen sus textos.
     const texts = textsOf(new DOMParser().parseFromString(await response.text(), 'text/html'));
-    if (!texts.length || !(response.ok || response.status === 404)) throw new Error(`No se pudo leer la página «${label}». Inténtalo de nuevo.`);
+    if (!texts.length || !(response.ok || response.status === 404)) throw new Error(tr(`No se pudo leer la página «${label}». Inténtalo de nuevo.`, `The “${label}” page could not be read. Try again.`));
     return texts;
 }
 
@@ -40,7 +43,7 @@ export const Texts = {
     // al original. `before`: lo que mostraba la ventana; si este mismo texto ya es otro, no se reemplaza sin verlo.
     async save(key, value, before) {
         const { [key]: now = null, ...rest } = await current();
-        if (changedMeanwhile(before, now, value)) throw Object.assign(new Error(STALE_TEXT), { status: 409, code: 'stale' });
+        if (changedMeanwhile(before, now, value)) throw Object.assign(new Error(tr(STALE_TEXT, inEnglish(STALE_TEXT))), { status: 409, code: 'stale' });
         await Settings.save('texts', value ? { ...rest, [key]: value } : rest);
     }
 };

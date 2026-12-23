@@ -64,6 +64,6 @@ export const feedbackReplyRequest = (body) => ({ ...messageRequest({ ...body, co
 
 export const templateRequest = (body) => ({
     title: text(body.title, { field: 'title', min: 2, max: 80, required: true }).replace(/\s+/g, ' '),
-    language: oneOf(body.language, ['es', 'en'], { field: 'language', fallback: 'es' }),
+    language: oneOf(body.language, ['es', 'en'], { field: 'language', fallback: 'en' }),
     body: text(String(body.body ?? '').replace(/\r\n?/g, '\n'), { field: 'body', min: 2, max: MAX_MESSAGE, required: true })
 });

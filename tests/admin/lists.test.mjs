@@ -1,4 +1,5 @@
 // Listas del panel: filtros, fichas y acciones que se ven, y las mismas reglas en la demostración.
+import './es.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -161,6 +162,29 @@ test('demostración: filtra, ordena y descarga como el servidor', async () => {
     await assert.rejects(call('PUT', '/api/admin/leads', { ids: [], notified: true }), (error) => error.status === 400);
     assert.equal(decodeURIComponent(demoCsv('orders', { status: 'pending' })).split('\r\n').length, 2, 'encabezado y un pedido');
     await assert.rejects(call('POST', '/api/admin/users', { email: 'ana.mora@ejemplo.test', firstName: 'Ana', lastName: 'Mora' }), (error) => error.status === 409 && error.details.user === 'demo-u1');
+});
+
+test('demostración: se busca por el título en los dos idiomas y la descarga sale en el del panel', async () => {
+    const { useLanguage } = await import('../../site/admin/core/language.js');
+    startSession('admin');
+    const find = async (path, key) => (await call('GET', `/api/admin/${path}`))[key].map((row) => row.id);
+    assert.deepEqual(await find('orders?q=fieldwork', 'orders'), await find('orders?q=fundamentos', 'orders'));
+    assert.ok((await find('orders?q=fieldwork', 'orders')).length);
+    assert.equal((await call('GET', '/api/admin/audit?q=new%20material')).entries[0].target_name_en, 'New material in the first lesson');
+    const [order] = (await call('GET', '/api/admin/orders?q=DEMO-1002')).orders;
+    assert.deepEqual([order.items, order.items_en], ['Fundamentos de trabajo de campo', 'Fieldwork fundamentals']);
+    const csv = (kind, filters) => decodeURIComponent(demoCsv(kind, filters)).split('\r\n');
+    assert.match(csv('leads', { q: 'reading the landscape' })[1], /Lectura del paisaje,sendero,(Inglés|Español),No/);
+    const [spanish, rows] = [csv('students', { course: 'campo' })[0], csv('leads').length];
+    useLanguage('en');
+    try {
+        assert.match(csv('leads')[0], /Date,Name,Email,Phone,Course,/);
+        assert.match(csv('leads', { q: 'lectura' })[1], /Reading the landscape,sendero,(English|Spanish),No/);
+        assert.match(csv('students', { course: 'campo' }).join(), /,Purchase,/);
+        assert.equal(csv('leads').length, rows);
+        assert.doesNotMatch(csv('students', { course: 'campo' }).concat(csv('scholarships'), csv('leads')).join().replace(/Sofía|Jiménez|Solís/g, ''), /[áéíóúñ]/);
+        assert.equal(csv('students', { course: 'campo' })[0].split(',').length, spanish.split(',').length);
+    } finally { useLanguage('es'); }
 });
 
 test('demostración: colaboración ve los totales de un curso, sin nombres ni descarga', async () => {

@@ -3,6 +3,7 @@
 import { session } from '../core/state.js';
 import { sessionEnded } from '../core/events.js';
 import { esc } from '../core/format.js';
+import { tr } from '../core/language.js';
 import { showToast } from '../../js/toasts.js';
 import { Chats } from '../models/chat.js';
 
@@ -25,7 +26,7 @@ export async function setAvailable(available) {
 }
 export const setViewing = (chatId) => { viewing = chatId; };
 
-// «(2) Chat | Administración Solara».
+// «(2) Chat | Solara Admin».
 export const withCount = (title) => `${waiting ? `(${waiting}) ` : ''}${title.replace(/^\(\d+\) /, '')}`;
 export function setWaiting(total) {
     if (!onCount || total === waiting) return;
@@ -44,8 +45,8 @@ function hear({ waiting: total, latest }) {
     remember('latest', latest.message);
     if (known === null || latest.id === viewing) return;
     showToast(document.getElementById('adm-toasts'), {
-        title: `Mensaje nuevo de ${esc(latest.name)}`, html: `<a href="#/chat/${encodeURIComponent(latest.id)}">Abrir la conversación</a>`,
-        tone: 'bell', key: `chat-${latest.id}`, seconds: 10, className: 'adm-toast', closeLabel: 'Cerrar aviso'
+        title: tr(`Mensaje nuevo de ${esc(latest.name)}`, `New message from ${esc(latest.name)}`), html: `<a href="#/chat/${encodeURIComponent(latest.id)}">${tr('Abrir la conversación', 'Open the conversation')}</a>`,
+        tone: 'bell', key: `chat-${latest.id}`, seconds: 10, className: 'adm-toast', closeLabel: tr('Cerrar aviso', 'Dismiss')
     });
 }
 

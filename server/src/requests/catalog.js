@@ -2,16 +2,20 @@
 // valores permitidos y que existan los registros a los que se hace referencia. Las reglas que
 // dependen del estado (por ejemplo, publicar solo con clases) están en los servicios.
 import { badRequest } from '../lib/http.js';
-import { text, oneOf, integer, bool, slug, priceToCents } from '../lib/validate.js';
+import { text, bilingual, oneOf, integer, bool, slug, priceToCents } from '../lib/validate.js';
+import { slugify } from '../../../site/js/slug.js';
 import { COURSE_STATUSES, COURSE_LEVELS, COURSE_WAVES, Course } from '../models/Course.js';
 import { School, SCHOOL_COLORS, SCHOOL_SHAPES } from '../models/School.js';
 import { LearningPath } from '../models/LearningPath.js';
 import { Media } from '../models/Media.js';
 
 const position = (value) => integer(value || 0, { field: 'position', min: 0, max: 10000 });
-const englishOr = (value, fallback, max) => text(value, { field: 'title_en', max }) || fallback;
+// Los formularios tienen el inglés primero, pero basta con el título en un idioma. Los demás textos se guardan como llegan: el
+// sitio en español usa el inglés donde falta (CatalogService) y el panel puede decir qué traducción falta.
+const title = (body, min = 3) => bilingual(body, 'title', { min, max: 160, required: true });
 
-export const identifier = (body) => slug(body.id);
+// Identificador de un curso, una escuela, una ruta o un artículo nuevo. Si el formulario no trae uno, sale del título en inglés.
+export const identifier = (body) => slug(body.id || (typeof body.title_en === 'string' ? slugify(body.title_en).slice(0, 60).replace(/-$/, '') : body.id));
 
 // Día en formato año-mes-día (2026-01-30), o null si viene vacío.
 function day(value, field) {
@@ -39,10 +43,8 @@ function saleRequest(body) {
 }
 
 export async function courseRequest(db, body) {
-    const title_es = text(body.title_es, { field: 'title_es', min: 3, max: 160, required: true });
     return {
-        title_es,
-        title_en: englishOr(body.title_en, title_es, 160),
+        ...title(body),
         description_es: text(body.description_es, { field: 'description_es', max: 2000 }),
         description_en: text(body.description_en, { field: 'description_en', max: 2000 }),
         audience_es: text(body.audience_es, { field: 'audience_es', max: 400 }),
@@ -60,10 +62,8 @@ export async function courseRequest(db, body) {
 const guide = (value, field) => text(typeof value === 'string' ? value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join('\n') : value, { field, max: 3000 });
 
 export function lessonRequest(body) {
-    const title_es = text(body.title_es, { field: 'title_es', min: 2, max: 160, required: true });
     return {
-        title_es,
-        title_en: englishOr(body.title_en, title_es, 160),
+        ...title(body, 2),
         summary_es: text(body.summary_es, { field: 'summary_es', max: 1000 }),
         summary_en: text(body.summary_en, { field: 'summary_en', max: 1000 }),
         // Guía para practicar: un paso por línea, sin líneas vacías.
@@ -92,11 +92,9 @@ async function schoolIcon(db, value) {
 }
 
 export async function schoolRequest(db, body) {
-    const title_es = text(body.title_es, { field: 'title_es', min: 3, max: 160, required: true });
     return {
         topic: slug(body.topic, { field: 'topic' }),
-        title_es,
-        title_en: englishOr(body.title_en, title_es, 160),
+        ...title(body),
         description_es: text(body.description_es, { field: 'description_es', max: 1000 }),
         description_en: text(body.description_en, { field: 'description_en', max: 1000 }),
         image: slug(body.image || 'forest', { field: 'image' }),
@@ -108,7 +106,7 @@ export async function schoolRequest(db, body) {
 
 // `selfId` es la ruta que se edita: no puede requerirse a sí misma.
 export async function pathRequest(db, body, selfId) {
-    const title_es = text(body.title_es, { field: 'title_es', min: 3, max: 160, required: true });
+    const names = title(body);
     const [courseIds, pathIds, schoolIds] = await Promise.all([Course.ids(db), LearningPath.ids(db), School.ids(db)]);
     const list = (value) => (Array.isArray(value) ? [...new Set(value.map(String))] : []);
     const course_ids = list(body.course_ids);
@@ -118,8 +116,7 @@ export async function pathRequest(db, body, selfId) {
     const school_id = body.school_id ? String(body.school_id) : null;
     if (school_id && !schoolIds.includes(school_id)) throw badRequest('La escuela no existe.', { field: 'school_id' });
     return {
-        school_id, title_es,
-        title_en: englishOr(body.title_en, title_es, 160),
+        school_id, ...names,
         description_es: text(body.description_es, { field: 'description_es', max: 1000 }),
         description_en: text(body.description_en, { field: 'description_en', max: 1000 }),
         requires: JSON.stringify(requires), course_ids: JSON.stringify(course_ids),

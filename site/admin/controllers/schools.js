@@ -4,6 +4,7 @@ import { toast, busy, dialog, confirmAction, bindRowMenus } from '../core/ui.js'
 import { Courses, Schools, Paths, Media } from '../models/catalog.js';
 import { schoolsPage, schoolForm, pathForm } from '../views/schools.js';
 import { bindPickers } from './media.js';
+import { tr, inLang } from '../core/language.js';
 
 export async function index({ el }) {
     const [{ schools, paths }, courses, images, logos] = await Promise.all([Schools.all({ refresh: true }), Courses.all(), Media.images(), Media.logos()]);
@@ -12,11 +13,11 @@ export async function index({ el }) {
 
     const editSchool = (school) => bindPickers(dialog(schoolForm(school, images, logos), {
         wide: true,
-        onSubmit: async (data) => { await Schools.save(school, data); toast('Escuela guardada.'); refresh(); }
+        onSubmit: async (data) => { await Schools.save(school, data); toast(tr('Escuela guardada.', 'School saved.')); refresh(); }
     }));
     const editPath = (path) => dialog(pathForm(path, { schools, paths, courses }), {
         wide: true,
-        onSubmit: async (data) => { await Paths.save(path, data); toast('Ruta guardada.'); refresh(); }
+        onSubmit: async (data) => { await Paths.save(path, data); toast(tr('Ruta guardada.', 'Path saved.')); refresh(); }
     });
 
     el.querySelector('#new-school').addEventListener('click', () => editSchool());
@@ -29,11 +30,11 @@ export async function index({ el }) {
         if (schoolRow) {
             const school = schools.find((item) => item.id === schoolRow.dataset.school);
             if (button.matches('[data-edit]')) return editSchool(school);
-            if (button.matches('[data-delete]') && (await confirmAction(`Se borrará la escuela «${school.title_es}».`, { label: 'Borrar escuela', title: '¿Borrar la escuela?' }))) await busy(button, async () => { await Schools.remove(school.id); toast('Escuela borrada.'); refresh(); });
+            if (button.matches('[data-delete]') && (await confirmAction(tr(`Se borrará la escuela «${inLang(school)}».`, `The school “${inLang(school)}” will be deleted.`), { label: tr('Borrar escuela', 'Delete school'), title: tr('¿Borrar la escuela?', 'Delete the school?') }))) await busy(button, async () => { await Schools.remove(school.id); toast(tr('Escuela borrada.', 'School deleted.')); refresh(); });
             return;
         }
         const path = paths.find((item) => item.id === pathRow.dataset.path);
         if (button.matches('[data-edit]')) return editPath(path);
-        if (button.matches('[data-delete]') && (await confirmAction(`Se borrará la ruta «${path.title_es}».`, { label: 'Borrar ruta', title: '¿Borrar la ruta?' }))) await busy(button, async () => { await Paths.remove(path.id); toast('Ruta borrada.'); refresh(); });
+        if (button.matches('[data-delete]') && (await confirmAction(tr(`Se borrará la ruta «${inLang(path)}».`, `The path “${inLang(path)}” will be deleted.`), { label: tr('Borrar ruta', 'Delete path'), title: tr('¿Borrar la ruta?', 'Delete the path?') }))) await busy(button, async () => { await Paths.remove(path.id); toast(tr('Ruta borrada.', 'Path deleted.')); refresh(); });
     });
 }

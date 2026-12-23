@@ -1665,11 +1665,14 @@ test('curso Próximamente: sin precio y «Avísame» con formulario sin cuenta',
 });
 
 test('panel: los botones caben en su caja y «Cerrar sesión» se ve sin bajar; en el celular está dentro del menú', async ({ page }) => {
-    for (const [width, height] of [[1366, 768], [390, 844]]) {
+    // Sin idioma elegido abre en inglés; el español se elige en la misma tarjeta.
+    for (const [width, height, hello] of [[1366, 768, 'Hi'], [1366, 768, 'Hola'], [390, 844, 'Hi'], [390, 844, 'Hola']]) {
         await page.setViewportSize({ width, height });
         await page.goto('/admin.html');
         await page.evaluate(() => localStorage.clear());
         await page.reload();
+        if (hello === 'Hola') await page.getByRole('button', { name: 'Español' }).click();
+        await expect(page.locator('html')).toHaveAttribute('lang', hello === 'Hola' ? 'es' : 'en');
         // Entrada: las dos cuentas de demostración dentro de la tarjeta; «Volver a los datos» con estilo de enlace.
         const card = await page.locator('#adm-demo-login').boundingBox();
         for (const button of await page.locator('[data-demo-role]').all()) {
@@ -1679,7 +1682,7 @@ test('panel: los botones caben en su caja y «Cerrar sesión» se ve sin bajar; 
         expect(await page.locator('#adm-demo-reset').evaluate((node) => getComputedStyle(node).textDecorationLine)).toContain('underline');
 
         await page.locator('[data-demo-role=admin]').click();
-        await expect(page.locator('.adm-head h1')).toContainText('Hola');
+        await expect(page.locator('.adm-head h1')).toContainText(hello);
         const logout = page.locator('#adm-logout');
         if (width <= 860) {
             // Primero la página: el menú, la cuenta y «Cerrar sesión» quedan plegados.
@@ -1694,6 +1697,8 @@ test('panel: los botones caben en su caja y «Cerrar sesión» se ve sin bajar; 
         // Los botones del pie tienen la misma altura.
         const heights = await page.locator('.adm-side-foot > a.adm-btn, #adm-logout').evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().height)));
         expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(2);
+        const tight = await page.locator('.adm-side-foot > a.adm-btn, #adm-logout, .adm-side .adm-lang button').evaluateAll((nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth).map((node) => node.textContent.trim()));
+        expect(tight, `letras que no caben a ${width} px`).toEqual([]);
         await logout.click();
     }
 });
@@ -2373,7 +2378,8 @@ test('inicio de sesión: el sello conserva su diseño y alterna grabados de luga
     await expect(images).toHaveCount(7);
     // Todos los grabados existen. Al abrir solo se descargan el que se ve y el que sigue.
     for (const image of await images.all()) expect((await page.request.get(`/media/${await image.getAttribute('data-file')}`)).status()).toBe(200);
-    for (const index of [0, 1]) await expect.poll(() => images.nth(index).evaluate((node) => { node.loading = 'eager'; return node.complete && node.naturalWidth; })).toBe(640);
+    // Las nuevas miden tres veces el ancho del sello: al encogerlas no salen rayas que no están en el dibujo.
+    for (const [index, width] of [640, 780].entries()) await expect.poll(() => images.nth(index).evaluate((node) => { node.loading = 'eager'; return node.complete && node.naturalWidth; })).toBe(width);
     expect(await images.evaluateAll((nodes) => nodes.filter((node) => node.hasAttribute('src')).length)).toBeLessThan(7);
     // El marco ocupa lo mismo que la imagen de antes: 304 × 352 el sello en computadora.
     expect(await stamp.evaluate((node) => [node.offsetWidth, node.offsetHeight])).toEqual([304, 352]);

@@ -1,12 +1,13 @@
 // Contenido del panel: qué le falta a cada curso, blog, nombres y usos de las imágenes, textos del sitio, ajustes y escuelas.
+import './es.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { imagesInText, mediaUses, usesOf } from '../../site/js/media-uses.js';
 import { fitWithin, smallPhotoText } from '../../site/admin/core/photo-file.js';
 import { SITE_COVERS, imageLabel, mediaThumb, sitePlace, siteTitle } from '../../site/admin/core/site-media.js';
-import { coverCounts, pendingDetail, pendingOf } from '../../site/admin/core/course-missing.js';
-import { coursePage, coursesPage } from '../../site/admin/views/courses.js';
-import { blogPage, postForm } from '../../site/admin/views/blog.js';
+import { coverCounts, needsTranslation, pendingDetail, pendingOf } from '../../site/admin/core/course-missing.js';
+import { courseFields, coursePage, coursesPage, lessonForm } from '../../site/admin/views/courses.js';
+import { blogPage, imageLine, postForm, postPreview } from '../../site/admin/views/blog.js';
 import { filterMedia, mediaName, mediaPage, usesText } from '../../site/admin/views/media.js';
 import { ALL, textsList, textsPage, textsShown } from '../../site/admin/views/texts.js';
 import { settingsPage } from '../../site/admin/views/site.js';
@@ -29,6 +30,28 @@ test('cursos: lo que falta se dice con palabras y lleva a la parte donde se resu
     assert.deepEqual(pendingDetail(bad, covers).map((item) => item.part), ['clases', 'textos', 'portada', 'publicacion']);
     assert.match(pendingDetail(bad, covers)[0].text, /Falta el video de 2 clases/);
     assert.equal(pendingDetail(course({ lessons_no_english: 1 }), coverCounts([course()]))[0].part, 'clases', 'si lo que falta es de una clase, lleva a las clases');
+});
+
+test('traducción por revisar: falta un idioma, cualquiera de los dos, o el título es igual en ambos', () => {
+    assert.equal(needsTranslation({ title_es: 'Campo', title_en: 'Field' }), false);
+    for (const row of [{ title_es: 'Campo', title_en: '' }, { title_en: 'Field' }, { title_es: 'Field', title_en: 'Field' }]) assert.equal(needsTranslation(row), true);
+    const both = { title_es: 'Campo', title_en: 'Field' };
+    assert.equal(needsTranslation({ ...both, description_en: 'Solo en inglés' }, 'description'), true);
+    assert.equal(needsTranslation({ ...both, description_es: 'Solo en español', description_en: '' }, 'description'), true);
+    assert.equal(needsTranslation({ ...both, description_es: '', description_en: null }, 'description'), false, 'sin descripción en ninguno no hay nada que traducir');
+    assert.match(coursesPage({ courses: [course({ title_en: 'Campo' })], filters: {} }), /Revisar traducción<\/span>/);
+});
+
+test('el inglés va primero y es el obligatorio en cursos, clases, escuelas, rutas y artículos', () => {
+    const forms = { curso: courseFields({}, { schools: [], images: [] }), clase: lessonForm(null), escuela: schoolForm(null, []), ruta: pathForm(null, { schools: [], paths: [], courses: [] }), 'artículo': postForm(null, { images: [], courses: [] }) };
+    for (const [name, html] of Object.entries(forms)) {
+        const names = [...html.matchAll(/ name="([a-z_]+)_(en|es)"/g)].map(([, field, lang]) => [field, lang]);
+        assert.ok(names.length >= 4, name);
+        for (const field of new Set(names.map(([key]) => key))) assert.deepEqual(names.filter(([key]) => key === field).map(([, lang]) => lang), ['en', 'es'], `${name}: ${field}`);
+        assert.match(html, /name="title_en"[^>]* required /, name);
+        assert.doesNotMatch(html, /name="title_es"[^>]* required /, name);
+        assert.match(html, /name="title_es"[^>]*><small>[^<]*Si lo dejas vacío, [^<]*en inglés/, name);
+    }
 });
 
 test('cursos: filtros por estado, escuela y lo que falta, juntos; cada falta enlaza a su parte', () => {
@@ -82,13 +105,28 @@ test('blog: filtros por estado, tema, autor e inglés; el menú de borrar solo d
     assert.deepEqual(rows({ orden: 'titulo' })[1], 'tres');
     const html = blogPage({ posts, me });
     assert.equal(html.includes(evil), false);
-    assert.equal(count(html, /Sin inglés<\/span>/g), 1);
+    assert.equal(count(html, /Revisar traducción<\/span>/g), 1);
+    // También si lo que falta es el español: al guardar, el título en inglés copia al otro.
+    const same = post({ title_es: 'Birds', title_en: 'Birds' });
+    assert.match(blogPage({ posts: [same], me, filters: { falta: 'ingles' } }), /data-post="uno"/);
+    assert.match(blogPage({ posts: [post({ title_en: 'Birds at dawn' })], me }), /data-search="Uno Birds at dawn /, 'se busca por los dos títulos');
     assert.equal(count(html, /data-delete/g), 1, 'solo el suyo');
     assert.equal(count(blogPage({ posts, me: { id: 'jefa', role: 'admin' } }), /data-delete/g), 3);
     assert.match(blogPage({ posts, me, filters: { estado: 'draft', autor: 'ana' } }), /Nada coincide con estos filtros/);
     assert.match(blogPage({ posts: [], me }), /Todavía no hay artículos/);
     assert.match(postForm(post(), { images: ['field'], courses: [], other: evil }), /Este artículo lo escribió &lt;img/);
     assert.doesNotMatch(postForm(post(), { images: ['field'], courses: [] }), /lo escribió/);
+});
+
+test('blog: la vista previa empieza en inglés y cada idioma completa lo que le falta con el otro', () => {
+    const langs = (html) => [...html.matchAll(/<article lang="(..)">/g)].map(([, lang]) => lang);
+    const both = postPreview({ image: 'field', title_en: 'Birds', title_es: 'Aves', excerpt_en: '', excerpt_es: 'Resumen', body_en: 'Text', body_es: '' });
+    assert.deepEqual(langs(both), ['en', 'es']);
+    assert.match(both, /<h3>Birds<\/h3><p><strong>Resumen<\/strong><\/p><p>Text<\/p>[\s\S]*<h3>Aves<\/h3><p><strong>Resumen<\/strong><\/p><p>Text<\/p>/);
+    assert.deepEqual(langs(postPreview({ image: 'field', title_en: 'Birds' })), ['en']);
+    assert.deepEqual(langs(postPreview({ image: 'field', title_es: 'Aves' })), ['es']);
+    assert.deepEqual(langs(postPreview({ image: 'field' })), ['en']);
+    assert.equal(imageLine('field', 'Pie', 'image'), '[image: field | Pie]');
 });
 
 // ---------- Imágenes ----------
@@ -191,7 +229,7 @@ test('escuelas y rutas: en su orden, con enlace a sus cursos y lo que no se ve e
     assert.equal(html.includes(evil), false);
     assert.deepEqual([...html.matchAll(/data-school="([^"]+)"/g)].map(([, id]) => id), ['a', 'b']);
     assert.match(html, /href="#\/cursos\?escuela=aves"[^>]*>2</);
-    assert.equal(count(html, /Falta el nombre en inglés/g), 1);
+    assert.equal(count(html, /Revisar traducción<\/span>/g), 1);
     assert.match(html, /<a href="#\/cursos\/nuevo">Nuevo<\/a> <span class="adm-muted">\(borrador, no se ve\)/);
     assert.match(html, /Todavía sin cursos/);
     assert.equal(count(html, /data-edit/g), 4);

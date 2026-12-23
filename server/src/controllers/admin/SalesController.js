@@ -9,6 +9,7 @@ import { refundFromPanel } from '../../services/OrderService.js';
 import { couponRequest, couponCodeRequest, refundRequest, incomeRequest } from '../../requests/sales.js';
 import { pageRequest } from '../../requests/site.js';
 import { orderListRequest } from '../../requests/lists.js';
+import { noteInEnglish } from '../../views/messages.js';
 
 // ---------- Cupones ----------
 
@@ -52,12 +53,16 @@ export async function destroyCoupon(request, env, { code }) {
 
 // ---------- Pedidos ----------
 
+// Un pedido como lo muestra el panel. La nota trae lo que anotó el servidor, en español, y lo que escribió el equipo: en
+// `note_en`, las líneas del servidor van en inglés y las demás quedan como están.
+const shown = (order) => ({ ...Order.serialize(order), note_en: order.note ? noteInEnglish(order.note) : null });
+
 export async function orders(request, env) {
     await authorize(env, request, 'sales');
     const url = new URL(request.url);
     const page = pageRequest(url);
     const { rows, total, sums } = await Order.search(env.DB, { ...orderListRequest(url), ...page });
-    return json({ orders: rows.map(Order.serialize), total, sums, page: page.page, pageSize: page.pageSize });
+    return json({ orders: rows.map(shown), total, sums, page: page.page, pageSize: page.pageSize });
 }
 
 // Datos para el Excel de ingresos (el archivo se arma en el navegador). Solo administradores.
@@ -73,7 +78,7 @@ export async function showOrder(request, env, { id }) {
     await authorize(env, request, 'sales');
     const order = await Order.findWithBuyer(env.DB, id);
     if (!order) throw notFound('Pedido no encontrado.');
-    return json({ order: Order.serialize(order), items: (await Order.itemsWithProgress(env.DB, id)).map(Order.serializeItem) });
+    return json({ order: shown(order), items: (await Order.itemsWithProgress(env.DB, id)).map(Order.serializeItem) });
 }
 
 export async function refund(request, env, { id }) {

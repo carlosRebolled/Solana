@@ -21,28 +21,28 @@ test('enviar a un curso: cuenta a las personas, enseña cómo se verá, confirma
 
     // Lo que falta se dice junto al campo, antes de preguntar nada.
     await form.locator('[type="submit"]').click();
-    await expect(form.locator('.adm-error')).toHaveText('Escribe el título, de 3 letras o más.');
-    await expect(form.locator('[name="title_es"]')).toBeFocused();
+    await expect(form.locator('.adm-error')).toHaveText('Escribe el título en inglés, de 3 letras o más.');
+    await expect(form.locator('[name="title_en"]')).toBeFocused();
 
-    await form.locator('[name="title_es"]').fill('Sesión en vivo');
-    await form.locator('[name="body_es"]').fill('Nos vemos <b>el jueves</b>.');
-    const preview = form.locator('[data-preview]');
-    await expect(preview.locator('.adm-notice-title')).toHaveText('Sesión en vivo');
-    await expect(preview.locator('.adm-notice-body')).toHaveText('Nos vemos <b>el jueves</b>.');
-    await expect(form.locator('label', { has: page.locator('[name="title_es"]') }).locator('.adm-letters')).toHaveText('14 de 120');
-
-    // Al escribir en inglés, la vista previa pasa a inglés; lo que falte se lee en español.
-    await form.getByText('También en inglés (opcional)').click();
     await form.locator('[name="title_en"]').fill('Live session');
+    await form.locator('[name="body_en"]').fill('See you <b>on Thursday</b>.');
+    const preview = form.locator('[data-preview]');
     await expect(preview.locator('.adm-notice-title')).toHaveText('Live session');
-    await expect(preview.locator('.adm-notice-body')).toContainText('Nos vemos');
-    await expect(form.locator('[data-preview-note]')).toHaveText('Lo que no escribas en inglés se lee en español.');
+    await expect(preview.locator('.adm-notice-body')).toHaveText('See you <b>on Thursday</b>.');
+    await expect(form.locator('label', { has: page.locator('[name="title_en"]') }).locator('.adm-letters')).toHaveText('12 de 120');
+
+    // Al escribir en español, la vista previa pasa a español; lo que falte se lee en inglés.
+    await form.getByText('También en español (opcional)').click();
+    await form.locator('[name="title_es"]').fill('Sesión en vivo');
+    await expect(preview.locator('.adm-notice-title')).toHaveText('Sesión en vivo');
+    await expect(preview.locator('.adm-notice-body')).toContainText('See you');
+    await expect(form.locator('[data-preview-note]')).toHaveText('Lo que no escribas en español se lee en inglés.');
     await form.getByText('Tiene fecha: ponerla en su calendario').click();
     await form.locator('[name="event_on"]').fill('2099-01-28');
     await form.locator('[name="event_time"]').fill('18:30');
-    await expect(preview.locator('.adm-notice-event')).toContainText('January 28, 2099, 6:30');
-    await form.getByRole('button', { name: 'Español', exact: true }).click();
     await expect(preview.locator('.adm-notice-event')).toContainText('28 de enero de 2099');
+    await form.getByRole('button', { name: 'Inglés', exact: true }).click();
+    await expect(preview.locator('.adm-notice-event')).toContainText('January 28, 2099, 6:30');
 
     // Decir que no a la pregunta deja todo como estaba.
     answer.accept = false;
@@ -80,8 +80,8 @@ test('enviar a una persona por su correo y «Enviar otra igual» desde el detall
     const form = box(page).locator('form');
     await expect(form.locator('[name="email"]')).toHaveValue(email);
     await form.locator('[name="email"]').fill('nadie@example.test');
-    await form.locator('[name="title_es"]').fill('Tu certificado');
-    await form.locator('[name="body_es"]').fill('Ya lo puedes descargar.');
+    await form.locator('[name="title_en"]').fill('Tu certificado');
+    await form.locator('[name="body_en"]').fill('Ya lo puedes descargar.');
     await form.locator('[name="link"]').selectOption('certificates');
     await form.locator('[type="submit"]').click();
     await expect(form.locator('.adm-error')).toHaveText('No hay una cuenta activa con ese correo.');
@@ -97,7 +97,7 @@ test('enviar a una persona por su correo y «Enviar otra igual» desde el detall
     await page.getByRole('button', { name: 'Enviar otra igual' }).click();
     await expect(box(page)).toBeVisible();
     await expect(form.locator('[name="email"]')).toHaveValue(email);
-    await expect(form.locator('[name="body_es"]')).toHaveValue('Ya lo puedes descargar.');
+    await expect(form.locator('[name="body_en"]')).toHaveValue('Ya lo puedes descargar.');
     await expect(form.locator('[name="link"]')).toHaveValue('certificates');
     await page.keyboard.press('Escape');
     await expect(box(page)).toBeHidden();

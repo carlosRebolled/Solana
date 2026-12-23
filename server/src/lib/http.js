@@ -62,13 +62,18 @@ export function json(data, init = {}) {
     return new Response(JSON.stringify(data), { status: init.status ?? 200, headers });
 }
 
+// Idioma de la página que hizo la petición. Si no lo dice, inglés.
+export const languageOf = (request) => (request.headers.get('X-Solara-Language') === 'es' ? 'es' : 'en');
+
+// Idioma de los mensajes de error: el código los escribe en español y van en inglés solo si la página lo pide.
+export const errorLanguage = (request) => (request?.headers.get('X-Solara-Language') === 'en' ? 'en' : 'es');
+
 // El mensaje va listo para mostrarse, en el idioma de la página que hizo la petición.
 export function errorResponse(error, request) {
     const known = error instanceof HttpError;
     if (!known) console.error('Error inesperado', error?.stack ?? error);
     const { status, code, message, details } = known ? error : new HttpError(500, 'server_error', 'Ocurrió un error en el servidor. Inténtalo de nuevo.');
-    const english = request?.headers.get('X-Solara-Language') === 'en';
-    return json({ error: { code, message: english ? inEnglish(message) : message, ...(details ? { details } : {}) } }, { status });
+    return json({ error: { code, message: errorLanguage(request) === 'en' ? inEnglish(message) : message, ...(details ? { details } : {}) } }, { status });
 }
 
 // Lee un cuerpo JSON con límite de tamaño.

@@ -1,28 +1,43 @@
 import { thumbUrl } from '../../js/photos.js';
+import { tr } from './language.js';
 
 // Nombre para personas de cada imagen y logo que viene con el sitio, y en qué parte de las páginas se ve.
 // Las portadas que se eligen en el panel no van aquí: esas las dice `uses` (site/js/media-uses.js).
-const PLACES = { 'manuel-antonio': 'Manuel Antonio', arenal: 'volcán Arenal', 'playa-el-jobo': 'playa El Jobo', monteverde: 'Monteverde', corcovado: 'Corcovado', irazu: 'volcán Irazú' };
-const SHAPES = { brujula: 'brújula', hoja: 'hoja', montana: 'montaña', sol: 'sol', personas: 'personas', carpa: 'carpa' };
+const PLACES = { 'manuel-antonio': 'Manuel Antonio', arenal: tr('volcán Arenal', 'Arenal Volcano'), 'playa-el-jobo': tr('playa El Jobo', 'El Jobo Beach'), monteverde: 'Monteverde', corcovado: 'Corcovado', irazu: tr('volcán Irazú', 'Irazú Volcano') };
+const SHAPES = { brujula: tr('brújula', 'compass'), hoja: tr('hoja', 'leaf'), montana: tr('montaña', 'mountain'), sol: tr('sol', 'sun'), personas: tr('personas', 'people'), carpa: tr('carpa', 'tent') };
 const each = (names, make) => Object.fromEntries(Object.entries(names).map(([key, name]) => make(key, name)));
 
 // Clave sin extensión (un logo la puede cambiar al reemplazarlo) → [nombre, dónde se ve, si el nombre describe la foto original].
 const SITE_MEDIA = {
-    'images/field': ['Portada del sitio', 'Foto grande del inicio'],
-    'images/forest': ['Selva con neblina', 'Muestra del campus, en el inicio', true],
-    'images/trail': ['Quebrada entre helechos', '', true],
-    'images/biodiversity': ['Bosque con musgo', '', true],
-    'images/cartago-grabado': ['Grabado de Cartago', 'Sello del inicio de sesión'],
-    'images/pie-paisaje': ['Paisaje del pie de página', 'Al final de todas las páginas'],
-    ...each(PLACES, (key, name) => [`images/paisaje-${key}`, [`Paisaje: ${name}`, 'Fotos que se alternan en el inicio']]),
-    ...each(PLACES, (key, name) => [`images/grabado-${key}`, [`Grabado: ${name}`, 'Sello del inicio de sesión']]),
-    'logos/solara-flor': ['Flor de Solara', 'Arriba y al pie de todas las páginas'],
-    'logos/oportunidad-carrera': ['Ícono «Experiencia práctica»', 'Lista de experiencias del inicio'],
-    'logos/oportunidad-equipo': ['Ícono «Capacita a tu equipo»', 'Lista de experiencias del inicio'],
-    'logos/oportunidad-juego': ['Ícono «Aprende haciendo»', 'Lista de experiencias del inicio'],
-    ...each(SHAPES, (key, name) => [`logos/icono-${key}`, [`Ícono de escuela: ${name}`, '']])
+    'images/field': [tr('Portada del sitio', 'Site cover'), tr('Foto grande del inicio', 'Large photo on the home page')],
+    'images/forest': [tr('Selva con neblina', 'Misty rainforest'), tr('Muestra del campus, en el inicio', 'Campus preview on the home page'), true],
+    'images/trail': [tr('Quebrada entre helechos', 'Stream among ferns'), '', true],
+    'images/biodiversity': [tr('Bosque con musgo', 'Mossy forest'), '', true],
+    'images/cartago-grabado': [tr('Grabado de Cartago', 'Cartago engraving'), tr('Sello del inicio de sesión', 'Stamp on the sign-in page')],
+    'images/pie-paisaje': [tr('Paisaje del pie de página', 'Footer landscape'), tr('Al final de todas las páginas', 'At the bottom of every page')],
+    ...each(PLACES, (key, name) => [`images/paisaje-${key}`, [tr(`Paisaje: ${name}`, `Landscape: ${name}`), tr('Fotos que se alternan en el inicio', 'Rotating photos on the home page')]]),
+    ...each(PLACES, (key, name) => [`images/grabado-${key}`, [tr(`Grabado: ${name}`, `Engraving: ${name}`), tr('Sello del inicio de sesión', 'Stamp on the sign-in page')]]),
+    'logos/solara-flor': [tr('Flor de Solara', 'Solara flower'), tr('Arriba y al pie de todas las páginas', 'At the top and bottom of every page')],
+    'logos/oportunidad-carrera': [tr('Ícono «Experiencia práctica»', 'Icon: Practical experience'), tr('Lista de experiencias del inicio', 'List of experiences on the home page')],
+    'logos/oportunidad-equipo': [tr('Ícono «Capacita a tu equipo»', 'Icon: Train your team'), tr('Lista de experiencias del inicio', 'List of experiences on the home page')],
+    'logos/oportunidad-juego': [tr('Ícono «Aprende haciendo»', 'Icon: Learn by doing'), tr('Lista de experiencias del inicio', 'List of experiences on the home page')],
+    ...each(SHAPES, (key, name) => [`logos/icono-${key}`, [tr(`Ícono de escuela: ${name}`, `School icon: ${name}`), '']])
 };
 const entry = (key) => SITE_MEDIA[key.replace(/\.[^.]+$/, '')];
+
+// Carpetas en las que el servidor ordena esos archivos (server/src/config/siteMedia.js): [nombre guardado, en inglés].
+// Las demás se llaman como las escribió el equipo.
+export const SITE_FOLDERS = {
+    home: ['Portada del sitio', 'Site home page'], courses: ['Portadas de cursos', 'Course covers'], footer: ['Pie de página', 'Footer'], landscapes: ['Paisajes de Costa Rica', 'Costa Rican landscapes'],
+    signIn: ['Grabados del inicio de sesión', 'Sign-in page engravings'], brand: ['Marca', 'Brand'], homeIcons: ['Íconos de la portada', 'Home page icons'], schoolIcons: ['Íconos de escuelas', 'School icons']
+};
+// Nombre de una carpeta para mostrar, en el idioma del panel. En la dirección y al guardar va siempre el nombre guardado.
+export function folderLabel(name) {
+    const names = Object.values(SITE_FOLDERS).find(([saved]) => saved === name);
+    return names ? tr(...names) : name;
+}
+// Los nombres con los que se lee una carpeta: el suyo o, si es del sitio, los de los dos idiomas.
+export const folderNames = (name) => Object.values(SITE_FOLDERS).find((pair) => pair.includes(name)) ?? [name];
 
 // Fotos del sitio que se ofrecen como portada aunque no se pueda leer la lista de archivos.
 export const SITE_COVERS = ['biodiversity', 'field', 'forest', 'trail', ...Object.keys(PLACES).map((key) => `paisaje-${key}`)];

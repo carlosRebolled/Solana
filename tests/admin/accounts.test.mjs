@@ -1,6 +1,7 @@
 // Datos de la cuenta según las políticas 1.0 en el panel: la ficha muestra y edita nombre,
 // apellidos, país, teléfono, profesión, nivel educativo y novedades, y lo que la persona aceptó;
 // el servidor de demostración valida lo mismo que la API real.
+import './es.mjs';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 

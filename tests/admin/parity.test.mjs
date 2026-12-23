@@ -1,8 +1,10 @@
 // La demostración debe parecerse al servidor: mismas direcciones y mismas columnas en los CSV.
+import './es.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { EXPORTS } from '../../server/src/models/Report.js';
+import { useLanguage } from '../../site/admin/core/language.js';
 
 const memory = new Map();
 globalThis.localStorage = { getItem: (key) => memory.get(key) ?? null, setItem: (key, value) => memory.set(key, String(value)), removeItem: (key) => memory.delete(key) };
@@ -23,10 +25,14 @@ test('cada dirección del panel en el servidor existe en la demostración', () =
     assert.deepEqual(server.filter((route) => !demo.has(route) && !apart.includes(route)), []);
 });
 
-test('los CSV de la demostración traen las mismas columnas, en el mismo orden', () => {
-    startSession('admin');
-    for (const kind of Object.keys(EXPORTS)) {
-        const csv = decodeURIComponent(demoCsv(kind).split(',').slice(1).join(','));
-        assert.deepEqual(csv.replace(/^\uFEFF/, '').split('\r\n')[0].split(','), EXPORTS[kind].columns, kind);
+test('los CSV de la demostración traen las mismas columnas, en el mismo orden y en los dos idiomas', (t) => {
+    t.after(() => useLanguage('es'));
+    for (const language of ['es', 'en']) {
+        useLanguage(language);
+        startSession('admin');
+        for (const kind of Object.keys(EXPORTS)) {
+            const csv = decodeURIComponent(demoCsv(kind).split(',').slice(1).join(','));
+            assert.deepEqual(csv.replace(/^\uFEFF/, '').split('\r\n')[0].split(','), EXPORTS[kind][language].columns, `${kind} (${language})`);
+        }
     }
 });

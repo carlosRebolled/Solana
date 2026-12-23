@@ -1,4 +1,5 @@
 // Chat del panel: lo que se ve (views/chat.js), cada cuánto se pregunta y el «servidor» de la demostración.
+import './es.mjs';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 

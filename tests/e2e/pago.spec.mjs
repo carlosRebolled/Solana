@@ -566,6 +566,7 @@ test.describe('acceso', () => {
     test('el mensaje sale debajo del campo, unido a él, y se quita al corregirlo', async ({ page }) => {
         await mockServer(page, { user: null });
         await page.goto('/login.html');
+        await page.waitForLoadState('networkidle');
         await submit(page);
         const email = page.locator('#login-email');
         await expect(email).toBeFocused();

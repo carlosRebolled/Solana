@@ -3,10 +3,11 @@
 import { load, sessionUser } from './store.js';
 import { toCsv } from '../../../js/csv.js';
 import { matchesText } from '../../core/text.js';
+import { tr, lang, named, locale } from '../../core/language.js';
 
 const DAY = 864e5;
 const newest = (field) => (a, b) => String(b[field] ?? '').localeCompare(String(a[field] ?? ''));
-const byName = (a, b) => a.full_name.localeCompare(b.full_name, 'es');
+const byName = (a, b) => a.full_name.localeCompare(b.full_name, locale());
 const paidNet = (order) => (order.status === 'paid' ? order.total - (order.refunded ?? 0) : 0);
 const sum = (rows, value) => Math.round(rows.reduce((total, row) => total + value(row), 0) * 100) / 100;
 // Teléfono también sin espacios ni guiones, para encontrarlo escrito de las dos formas.
@@ -21,8 +22,7 @@ function between(get, value) {
 }
 
 // `tools`: las utilidades de server.js (permisos, páginas, filas).
-export function listRoutes({ route, authorize, fail, notFound, commit, paginate, page, userName, userRow, orderRow, leadRows, lessonsOf, doneBy, mailStatus, agreementRow, feedbackRows, ABILITIES }) {
-    const title = (data, id) => data.courses.find((course) => course.id === id)?.title_es ?? null;
+export function listRoutes({ route, authorize, fail, notFound, commit, paginate, page, userName, userRow, orderRow, leadRows, titles, lessonsOf, doneBy, mailStatus, agreementRow, feedbackRows, ABILITIES }) {
     const progressOf = (data, userId, courseId) => {
         const ids = new Set(lessonsOf(data, courseId).map((lesson) => lesson.id));
         const dates = data.progress.filter((row) => row.user_id === userId && ids.has(row.lesson_id)).map((row) => row.completed_at).filter(Boolean);
@@ -39,7 +39,7 @@ export function listRoutes({ route, authorize, fail, notFound, commit, paginate,
         const date = { paid: 'paid_at', refunded: 'refunded_at' }[get('date')] ?? 'created_at';
         const rows = data.orders.filter((order) => (!status || (special[status] ? special[status](order) : order.status === status)) && (!get('provider') || order.provider === get('provider'))
             && (!get('course') || order.items.some((item) => item.course_id === get('course'))) && (!get('coupon') || order.coupon_code === get('coupon').toUpperCase()) && (get('note') !== '1' || order.note) && between(get, order[date]))
-            .map((order) => orderRow(data, order)).filter((order) => matchesText([order.id, order.email, order.full_name, order.items, order.coupon_code, order.note, order.provider_capture_id].join(' '), get('q')));
+            .map((order) => orderRow(data, order)).filter((order) => matchesText([order.id, order.email, order.full_name, order.items, order.items_en, order.coupon_code, order.note, order.provider_capture_id].join(' '), get('q')));
         const sorts = { oldest: (a, b) => newest('created_at')(b, a), total: (a, b) => b.total - a.total };
         return rows.sort(sorts[get('sort')] ?? newest('created_at'));
     }
@@ -65,7 +65,7 @@ export function listRoutes({ route, authorize, fail, notFound, commit, paginate,
     }
 
     const leads = (data, get) => leadRows(data).filter((lead) => (!get('course') || lead.course_id === get('course')) && (!get('language') || lead.language === get('language')) && (get('marketing') !== '1' || lead.marketing_opt_in)
-        && (!get('status') || get('status') === (lead.enrolled ? 'enrolled' : lead.notified_at ? 'notified' : 'pending')) && matchesText([lead.name, lead.email, phoneText(lead.phone), lead.course_title].join(' '), get('q')));
+        && (!get('status') || get('status') === (lead.enrolled ? 'enrolled' : lead.notified_at ? 'notified' : 'pending')) && matchesText([lead.name, lead.email, phoneText(lead.phone), lead.course_title, lead.course_title_en].join(' '), get('q')));
 
     // Avance de cada estudiante de un curso, igual que Enrollment.students del servidor.
     function students(data, get, id) {
@@ -86,17 +86,21 @@ export function listRoutes({ route, authorize, fail, notFound, commit, paginate,
     const redemptions = (data, id) => data.agreement_redemptions.filter((row) => !id || row.agreement_id === id).map((row) => {
         const agreement = data.agreements.find((item) => item.id === row.agreement_id);
         const user = userName(data, row.user_id);
-        return { ...row, institution: agreement?.institution ?? '', code: agreement?.code ?? '', full_name: user?.full_name ?? '', email: user?.email ?? '', course_title: title(data, row.course_id) ?? row.course_id, ...progressOf(data, row.user_id, row.course_id), folio: null, revoked_at: null };
+        return { ...row, institution: agreement?.institution ?? '', code: agreement?.code ?? '', full_name: user?.full_name ?? '', email: user?.email ?? '', ...titles(data, row.course_id, 'course_title'), ...progressOf(data, row.user_id, row.course_id), folio: null, revoked_at: null };
     }).sort(newest('redeemed_at'));
 
-    // Nombre de hoy de lo que se cambió (AuditLog.TARGET_NAME del servidor).
-    function targetName(data, { action, target }) {
+    // Nombre de hoy de lo que se cambió, en los dos idiomas (AuditLog.TARGET_NAME del servidor). Sin título en inglés, el español.
+    const targetNames = (data, entry) => { const name = targetName(data, entry, 'es'); return { target_name: name, target_name_en: targetName(data, entry, 'en') || name }; };
+    function targetName(data, { action, target }, language) {
         const area = action.split('.')[0];
+        const title = `title_${language}`;
         const find = (rows, field) => rows?.find((row) => String(row.id) === String(target))?.[field] ?? null;
+        // Una clase va con su curso: «Curso · Clase».
+        const lessonName = () => { const lesson = data.lessons.find((row) => row.id === target); return lesson ? `${data.courses.find((course) => course.id === lesson.course_id)?.[title]} · ${lesson[title]}` : null; };
         const names = {
-            user: () => find(data.users, 'full_name'), course: () => title(data, target), lesson: () => title(data, target) ?? find(data.lessons, 'title_es'), school: () => find(data.schools, 'title_es'), path: () => find(data.paths, 'title_es'),
-            post: () => find(data.posts, 'title_es'), lead: () => find(data.leads, 'name'), feedback: () => find(data.feedback, 'name'), mail: () => find(data.mails, 'to_name') ?? find(data.mails, 'to_email'), agreement: () => find(data.agreements, 'institution'),
-            notification: () => find(data.notifications, 'title_es'), chat: () => userName(data, data.chats?.find((chat) => chat.id === target)?.userId)?.full_name ?? null
+            user: () => find(data.users, 'full_name'), course: () => find(data.courses, title), lesson: () => find(data.courses, title) ?? lessonName(), school: () => find(data.schools, title), path: () => find(data.paths, title),
+            post: () => find(data.posts, title), lead: () => find(data.leads, 'name'), feedback: () => find(data.feedback, 'name'), mail: () => find(data.mails, 'to_name') ?? find(data.mails, 'to_email'), agreement: () => find(data.agreements, 'institution'),
+            notification: () => find(data.notifications, title), chat: () => userName(data, data.chats?.find((chat) => chat.id === target)?.userId)?.full_name ?? null
         };
         return ({ ...names, enrollment: names.user, credits: names.user, media: names.course }[area])?.() ?? null;
     }
@@ -154,7 +158,7 @@ export function listRoutes({ route, authorize, fail, notFound, commit, paginate,
         const get = reader(query);
         const areas = get('area').split(',').filter(Boolean);
         const rows = data.audit.filter((entry) => (!areas.length || areas.includes(entry.action.split('.')[0])) && (!get('user') || entry.user_id === get('user')) && between(get, entry.at))
-            .map((entry) => ({ ...entry, target_name: targetName(data, entry) })).filter((entry) => matchesText([entry.full_name, entry.target, entry.target_name, entry.detail].join(' '), get('q')));
+            .map((entry) => ({ ...entry, ...targetNames(data, entry) })).filter((entry) => matchesText([entry.full_name, entry.target, entry.target_name, entry.target_name_en, entry.detail].join(' '), get('q')));
         return { ...list(rows, query, 'entries'), people: data.users.filter((user) => data.audit.some((entry) => entry.user_id === user.id)).sort(byName).map(({ id, full_name: name }) => ({ id, name })) };
     });
     route('GET', '/api/admin/courses/:id/students', ({ id }, body, query) => {
@@ -162,31 +166,40 @@ export function listRoutes({ route, authorize, fail, notFound, commit, paginate,
         const data = load();
         const course = data.courses.find((item) => item.id === id) ?? notFound('Curso no encontrado.');
         const { days, totals, rows } = students(data, reader(query), id);
-        return { course: { id, title: course.title_es }, totals, days, ...(ABILITIES.users(user) ? list(rows, query, 'students') : {}) };
+        return { course: { id, title: course.title_es, title_en: course.title_en }, totals, days, ...(ABILITIES.users(user) ? list(rows, query, 'students') : {}) };
     });
 
     // ---------- Descargas ----------
 
-    // Permiso y columnas, iguales y en el mismo orden que en server/src/models/Report.js.
+    // Permiso y columnas, iguales y en el mismo orden que en server/src/models/Report.js. Cada fila usa el encabezado en español
+    // como clave; en inglés cambia al escribir el archivo. Los que ya son nombres técnicos (created_at) quedan igual.
+    const ENGLISH_HEADERS = {
+        Fecha: 'Date', Nombre: 'Name', Correo: 'Email', 'Teléfono': 'Phone', Curso: 'Course', 'Identificador del curso': 'Course ID', Idioma: 'Language', 'Tiene cuenta': 'Has an account',
+        'Aceptó que lo contacten': 'Agreed to be contacted', 'Acepta novedades': 'Opted in to news', Avisado: 'Notified', 'Antes escribió como': 'Previously signed up as', 'Ya tiene el curso': 'Already has the course',
+        'Clases completadas': 'Lessons completed', 'Clases del curso': 'Lessons in the course', 'Última clase': 'Last lesson', Certificado: 'Certificate', 'Acceso desde': 'Access since', Origen: 'Source',
+        'Institución': 'Institution', 'Código': 'Code', 'Beca usada': 'Scholarship used'
+    };
+    const yesNo = (value) => (value ? tr('Sí', 'Yes') : 'No');
+    const SOURCES = () => ({ purchase: tr('Compra', 'Purchase'), admin: tr('Dado por el equipo', 'Given by the team'), scholarship: tr('Beca', 'Scholarship'), free: tr('Gratis', 'Free') });
     const PROGRESS = ['Clases completadas', 'Clases del curso', 'Última clase'];
     const progressCells = (row) => ({ 'Clases completadas': row.done, 'Clases del curso': row.lessons, 'Última clase': row.last_at, Certificado: row.folio });
     const EXPORTS = {
         users: ['users', ['id', 'email', 'full_name', 'first_name', 'last_name', 'role', 'status', 'country', 'phone', 'profession', 'education_level', 'language', 'marketing_opt_in', 'terms_version', 'terms_accepted_at', 'adult_confirmed_at', 'created_at', 'last_login_at'],
-            (data, get) => users(data, get).map((user) => ({ language: 'es', marketing_opt_in: 0, ...user }))],
+            (data, get) => users(data, get).map((user) => ({ language: lang(), marketing_opt_in: 0, ...user }))],
         orders: ['sales', ['id', 'status', 'provider', 'email', 'buyer_name', 'buyer_country', 'subtotal', 'discount', 'total', 'currency', 'coupon_code', 'provider_capture_id', 'created_at', 'paid_at', 'refunded_at', 'courses', 'credits_used', 'credits_value', 'refunded', 'terms_version', 'terms_accepted_at'],
             (data, get) => orders(data, get).map((order) => ({ ...order, buyer_name: order.full_name, buyer_country: userName(data, order.user_id)?.country, courses: data.orders.find((row) => row.id === order.id).items.map((item) => item.course_id).join(' ') }))],
         enrollments: ['users', ['email', 'full_name', 'course_id', 'source', 'order_id', 'granted_at'],
             (data, get) => { const found = new Map(users(data, get).map((user) => [user.id, user])); return data.enrollments.filter((row) => found.has(row.user_id)).map((row) => ({ ...row, email: found.get(row.user_id).email, full_name: found.get(row.user_id).full_name })); }],
         leads: ['leads', ['Fecha', 'Nombre', 'Correo', 'Teléfono', 'Curso', 'Identificador del curso', 'Idioma', 'Tiene cuenta', 'Aceptó que lo contacten', 'Acepta novedades', 'Avisado', 'Antes escribió como', 'Ya tiene el curso'],
             (data, get) => leads(data, get).map((lead) => ({
-                Fecha: lead.created_at, Nombre: lead.name, Correo: lead.email, 'Teléfono': lead.phone, Curso: lead.course_title, 'Identificador del curso': lead.course_id, Idioma: lead.language === 'en' ? 'Inglés' : 'Español', 'Tiene cuenta': lead.user_id ? 'Sí' : 'No',
-                'Aceptó que lo contacten': lead.consent_at, 'Acepta novedades': lead.marketing_opt_in ? 'Sí' : 'No', Avisado: lead.notified_at, 'Antes escribió como': lead.previous_contact, 'Ya tiene el curso': lead.enrolled ? 'Sí' : 'No'
+                Fecha: lead.created_at, Nombre: lead.name, Correo: lead.email, 'Teléfono': lead.phone, Curso: named(lead, 'course_title'), 'Identificador del curso': lead.course_id, Idioma: lead.language === 'en' ? tr('Inglés', 'English') : tr('Español', 'Spanish'), 'Tiene cuenta': yesNo(lead.user_id),
+                'Aceptó que lo contacten': lead.consent_at, 'Acepta novedades': yesNo(lead.marketing_opt_in), Avisado: lead.notified_at, 'Antes escribió como': lead.previous_contact, 'Ya tiene el curso': yesNo(lead.enrolled)
             }))],
         feedback: ['feedback', ['created_at', 'kind', 'status', 'topic', 'reference', 'name', 'email', 'page', 'message', 'admin_note'], (data, get) => feedbackRows(data, sessionUser(), get)],
         students: ['users', ['Nombre', 'Correo', ...PROGRESS, 'Acceso desde', 'Origen', 'Certificado'],
-            (data, get) => students(data, get, get('course')).rows.map((row) => ({ Nombre: row.full_name, Correo: row.email, ...progressCells(row), 'Acceso desde': row.granted_at, Origen: { purchase: 'Compra', admin: 'Dado por el equipo', scholarship: 'Beca', free: 'Gratis' }[row.source] ?? row.source }))],
+            (data, get) => students(data, get, get('course')).rows.map((row) => ({ Nombre: row.full_name, Correo: row.email, ...progressCells(row), 'Acceso desde': row.granted_at, Origen: SOURCES()[row.source] ?? row.source }))],
         scholarships: ['sales', ['Institución', 'Código', 'Nombre', 'Correo', 'Curso', 'Beca usada', ...PROGRESS, 'Certificado'],
-            (data, get) => redemptions(data, get('agreement')).map((row) => ({ 'Institución': row.institution, 'Código': row.code, Nombre: row.full_name, Correo: row.email, Curso: row.course_title, 'Beca usada': row.redeemed_at, ...progressCells(row) }))]
+            (data, get) => redemptions(data, get('agreement')).map((row) => ({ 'Institución': row.institution, 'Código': row.code, Nombre: row.full_name, Correo: row.email, Curso: named(row, 'course_title'), 'Beca usada': row.redeemed_at, ...progressCells(row) }))]
     };
     // Las descargas van de la fila más vieja a la más nueva, como en el servidor.
     const DATES = { users: 'created_at', orders: 'created_at', enrollments: 'granted_at', leads: 'Fecha', feedback: 'created_at', students: 'Acceso desde', scholarships: 'Beca usada' };
@@ -194,7 +207,9 @@ export function listRoutes({ route, authorize, fail, notFound, commit, paginate,
         const [ability, columns, rows] = EXPORTS[kind];
         if (!ABILITIES[ability](sessionUser())) return '#';
         const found = [...rows(load(), (name) => String(filters[name] === true ? '1' : filters[name] ?? ''))].sort((a, b) => newest(DATES[kind])(b, a));
-        return `data:text/csv;charset=utf-8,${encodeURIComponent(toCsv(found, columns))}`;
+        const headers = columns.map((column) => tr(column, ENGLISH_HEADERS[column] ?? column));
+        const lines = found.map((row) => Object.fromEntries(columns.map((column, index) => [headers[index], row[column]])));
+        return `data:text/csv;charset=utf-8,${encodeURIComponent(toCsv(lines, headers))}`;
     }
 
     // Lo que agrega la ficha de una persona: su avance, sus correos, los cursos que pidió y, si es del equipo, su trabajo.
@@ -202,7 +217,7 @@ export function listRoutes({ route, authorize, fail, notFound, commit, paginate,
         progress: data.courses.map((course) => ({ course_id: course.id, ...progressOf(data, user.id, course.id) })).filter((row) => row.done || data.enrollments.some((item) => item.user_id === user.id && item.course_id === row.course_id)),
         mails: data.mails.filter((mail) => mail.to_email.toLowerCase() === user.email.toLowerCase()).slice(0, 20),
         leads: leadRows(data).filter((lead) => lead.user_id === user.id || lead.email.toLowerCase() === user.email.toLowerCase()).slice(0, 20),
-        ...(user.role === 'student' ? {} : { work: { ...workOf(data, user.id), recent: data.audit.filter((entry) => entry.user_id === user.id).slice(0, 10).map((entry) => ({ ...entry, target_name: targetName(data, entry) })) } })
+        ...(user.role === 'student' ? {} : { work: { ...workOf(data, user.id), recent: data.audit.filter((entry) => entry.user_id === user.id).slice(0, 10).map((entry) => ({ ...entry, ...targetNames(data, entry) })) } })
     });
-    return { csv, personExtras };
+    return { csv, personExtras, targetNames };
 }

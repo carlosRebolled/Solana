@@ -1,5 +1,5 @@
 // Archivos del panel: portadas, videos de clase (subida por partes) y la lista de archivos.
-import { json, readJson } from '../../lib/http.js';
+import { errorLanguage, json, readJson } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
 import { authorize } from '../../policies/StaffPolicy.js';
 import { Media } from '../../models/Media.js';
@@ -99,7 +99,7 @@ export async function restoreMedia(request, env) {
 export async function destroy(request, env) {
     const user = await authorize(env, request, 'catalog');
     const key = mediaKey(new URL(request.url).searchParams.get('key'));
-    await media.deleteMedia(env, key);
+    await media.deleteMedia(env, key, errorLanguage(request));
     await audit(env, request, user, 'media.delete', key);
     return json({ ok: true });
 }

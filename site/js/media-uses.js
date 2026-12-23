@@ -6,13 +6,13 @@ const MARK = /^[ \t]*\[(?:imagen|image):[ \t]*([a-z0-9]+(?:-[a-z0-9]+)*)[ \t]*(?
 export const imagesInText = (text) => [...String(text ?? '').matchAll(MARK)].map(([, name]) => name.toLowerCase());
 
 // Filas tal como salen de la base: cursos (image), escuelas (image, shape) y artículos (image, body_es, body_en). Devuelve
-// [{ kind, id, title, image }] o, para el ícono de una escuela, [{ kind: 'icon', id, title, logo }].
+// [{ kind, id, title, title_en, image }] o, para el ícono de una escuela, [{ kind: 'icon', id, title, title_en, logo }].
 export function mediaUses({ courses = [], schools = [], posts = [] }) {
-    const cover = (kind) => ({ id, title_es: title, image }) => ({ kind, id, title, image });
+    const cover = (kind) => ({ id, title_es: title, title_en, image }) => ({ kind, id, title, title_en, image });
     return [
         ...courses.map(cover('course')), ...schools.map(cover('school')), ...posts.map(cover('post')),
-        ...posts.flatMap(({ id, title_es: title, body_es, body_en }) => [...new Set([...imagesInText(body_es), ...imagesInText(body_en)])].map((image) => ({ kind: 'body', id, title, image }))),
-        ...schools.filter(({ shape }) => String(shape ?? '').startsWith('logo:')).map(({ id, title_es: title, shape }) => ({ kind: 'icon', id, title, logo: shape.slice(5) }))
+        ...posts.flatMap(({ id, title_es: title, title_en, body_es, body_en }) => [...new Set([...imagesInText(body_es), ...imagesInText(body_en)])].map((image) => ({ kind: 'body', id, title, title_en, image }))),
+        ...schools.filter(({ shape }) => String(shape ?? '').startsWith('logo:')).map(({ id, title_es: title, title_en, shape }) => ({ kind: 'icon', id, title, title_en, logo: shape.slice(5) }))
     ];
 }
 

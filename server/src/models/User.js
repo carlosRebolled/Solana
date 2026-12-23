@@ -89,7 +89,7 @@ export const User = {
         return db.prepare(`INSERT INTO users (id, email, password_hash, full_name, first_name, last_name, role, country, language, phone, profession, education_level,
             terms_version, terms_accepted_at, adult_confirmed_at, marketing_opt_in, marketing_updated_at, email_verified) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
             .bind(user.id, user.email, user.password_hash, fullName(user.first_name, user.last_name) || user.email.split('@')[0], user.first_name ?? '', user.last_name ?? '',
-                user.role ?? 'student', user.country ?? null, user.language ?? 'es', user.phone ?? null, user.profession ?? null, user.education_level ?? null,
+                user.role ?? 'student', user.country ?? null, user.language ?? 'en', user.phone ?? null, user.profession ?? null, user.education_level ?? null,
                 consent?.termsVersion ?? null, consent ? at : null, consent?.adult ? at : null, consent?.marketing ? 1 : 0, consent ? at : null, user.email_verified ? 1 : 0);
     },
 

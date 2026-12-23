@@ -306,8 +306,8 @@ test('demostración: lo que el equipo le escribe a la cuenta del campus llega a 
     await form.locator('.adm-choice', { hasText: 'Una persona' }).click();
     const email = (await form.locator('[data-when="user"] small').innerText()).match(/\S+@\S+\.\w+/)[0];
     await form.locator('[name="email"]').fill(email);
-    await form.locator('[name="title_es"]').fill('Tu material ya está');
-    await form.locator('[name="body_es"]').fill('Lo encuentras en tu curso.');
+    await form.locator('[name="title_en"]').fill('Tu material ya está');
+    await form.locator('[name="body_en"]').fill('Lo encuentras en tu curso.');
     await form.locator('[type="submit"]').click();
     await page.locator('dialog.ask[open] .is-primary').click();
     await expect(page.locator('.adm-notices tbody tr').first()).toContainText(email);

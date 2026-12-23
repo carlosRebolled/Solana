@@ -51,13 +51,15 @@ async function hasImageNamed(env, name) {
 
 // Las imágenes y los logos en uso no se borran: ni la portada de algo, ni el ícono de una escuela, ni una imagen puesta dentro
 // de un artículo.
-export async function deleteMedia(env, key) {
+// `language`: el del mensaje de error, para nombrar en ese idioma el artículo que usa el archivo.
+export async function deleteMedia(env, key, language = 'es') {
     const isLogo = key.startsWith('logos/');
     const covered = isLogo && await hasImageNamed(env, key.slice(6).replace(/\.[^.]+$/, ''));
     const used = new Map(usesOf(key, await Media.uses(env.DB), () => covered).map((use) => [use.kind, use]));
     if (used.has('icon')) throw conflict('El logo es el ícono de una escuela. Cámbiale el ícono antes de borrarlo.');
     if (['course', 'school', 'post'].some((kind) => used.has(kind))) throw conflict(`Este ${isLogo ? 'logo' : 'archivo'} es la portada de un curso, una escuela o un artículo. Cámbiala antes de borrarlo.`);
-    if (used.has('body')) throw conflict(`Este archivo está dentro del artículo «${used.get('body').title}». Quítalo del texto antes de borrarlo.`);
+    const post = used.get('body');
+    if (post) throw conflict(`Este archivo está dentro del artículo «${language === 'en' ? post.title_en || post.title : post.title}». Quítalo del texto antes de borrarlo.`);
     if (!(await Media.find(env.DB, key))) throw notFound('Archivo no encontrado.');
     await deleteObjects(env, [key]);
 }

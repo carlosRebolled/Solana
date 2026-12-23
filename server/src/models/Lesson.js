@@ -53,7 +53,7 @@ export const Lesson = {
     async guidesFor(db, courseIds) {
         const { results } = await db.prepare("SELECT course_id, position, guide_es, guide_en FROM lessons WHERE course_id IN (SELECT value FROM json_each(?)) AND guide_es || guide_en <> ''").bind(JSON.stringify(courseIds)).all();
         const guides = {};
-        for (const row of results) (guides[row.course_id] ??= {})[row.position - 1] = [row.guide_es, row.guide_en];
+        for (const row of results) (guides[row.course_id] ??= {})[row.position - 1] = [row.guide_es || row.guide_en, row.guide_en];
         return guides;
     },
 

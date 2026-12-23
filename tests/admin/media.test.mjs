@@ -1,4 +1,5 @@
 // «Imágenes, videos y logos»: carpetas, filtros, pestañas y formularios.
+import './es.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mediaPage, filterMedia, foldersOf, mediaHref, uploadForm, folderForm, addToFolderForm, NO_FOLDER, NEW_FOLDER, imagePicker, iconPicker, uploadName } from '../../site/admin/views/media.js';

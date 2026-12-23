@@ -6,13 +6,14 @@ import { Leads } from '../models/leads.js';
 import { exportUrl } from '../models/site.js';
 import { xlsx, XLSX_TYPE } from '../core/xlsx.js';
 import { can } from '../core/state.js';
+import { tr, named } from '../core/language.js';
 import { courseState, plural } from '../core/format.js';
 import { Courses } from '../models/catalog.js';
 import { composeMail } from './mails.js';
 import { leadsPage, leadsBulk, leadsShown, leadMail, leadQuery, pendingEmails, leadsSheets, leadsFileName, LEAD_FILTERS } from '../views/leads.js';
 
 export async function index({ el, query }) {
-    startList(el, 'Interesados');
+    startList(el, tr('Interesados', 'Waitlist'));
     const filters = readFilters(query, LEAD_FILTERS);
     let [{ leads, total }, csv] = await Promise.all([Leads.list(), exportUrl('leads', leadQuery(filters))]);
     const canMail = can('mail');
@@ -63,7 +64,9 @@ export async function index({ el, query }) {
         picked.clear();
         copied = [];
         update();
-        toast(!changed ? 'No hubo nada que cambiar.' : notified ? `${plural(changed, 'persona quedó', 'personas quedaron')} con la marca de avisado.` : `Se quitó la marca a ${plural(changed, 'persona', 'personas')}.`);
+        toast(!changed ? tr('No hubo nada que cambiar.', 'There was nothing to change.')
+            : notified ? tr(`${plural(changed, 'persona quedó', 'personas quedaron')} con la marca de avisado.`, `${plural(changed, 'person is', 'people are')} now marked as notified.`)
+                : tr(`Se quitó la marca a ${plural(changed, 'persona', 'personas')}.`, `The mark was removed from ${plural(changed, 'person', 'people')}.`));
         el.querySelector('#leads-bulk button')?.focus({ preventScroll: true });
     }
     async function write(button, lead) {
@@ -73,7 +76,7 @@ export async function index({ el, query }) {
         const onSale = ['published', 'presale'].includes(found && courseState(found)) && (found.price ?? null) !== null;
         // En esta computadora el enlace sería «localhost», que a la otra persona no le abre.
         const link = ['localhost', '127.0.0.1'].includes(location.hostname) ? '' : new URL(`./curso.html?curso=${encodeURIComponent(lead.course_id)}`, location.href).href;
-        composeMail(button, { title: `Escribir a ${lead.name}`, to: lead.email, name: lead.name, ...leadMail(lead, { onSale, link }), fixed: true, done: onSale && !lead.notified_at ? 'Marcar como avisado' : '', lead: lead.id }, async (done) => {
+        composeMail(button, { title: tr(`Escribir a ${lead.name}`, `Write to ${lead.name}`), to: lead.email, name: lead.name, ...leadMail(lead, { onSale, link }), fixed: true, done: onSale && !lead.notified_at ? tr('Marcar como avisado', 'Mark as notified') : '', lead: lead.id }, async (done) => {
             if (!done) return;
             ({ leads } = await Leads.list());
             update();
@@ -88,13 +91,13 @@ export async function index({ el, query }) {
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-        toast(`Excel descargado con ${list.length} ${list.length === 1 ? 'interesado' : 'interesados'}.`);
+        toast(tr(`Excel descargado con ${plural(list.length, 'interesado', 'interesados')}.`, `Excel file downloaded with ${plural(list.length, 'person', 'people')} on the waitlist.`));
     });
     el.addEventListener('click', async (event) => {
         if (event.target.closest('[data-copy-emails]')) {
             const list = visible().filter((lead) => !lead.notified_at && !lead.enrolled);
             const emails = pendingEmails(list).join(', ');
-            try { await navigator.clipboard.writeText(emails); toast('Correos copiados. Pégalos en «CCO» y, al terminar, marca que ya les escribiste.'); } catch { toast(`Correos: ${emails}`); }
+            try { await navigator.clipboard.writeText(emails); toast(tr('Correos copiados. Pégalos en «CCO» y, al terminar, marca que ya les escribiste.', 'Email addresses copied. Paste them in “BCC” and, when you’re done, mark that you’ve written to them.')); } catch { toast(`${tr('Correos', 'Email addresses')}: ${emails}`); }
             copied = list.map((lead) => lead.id);
             return drawBulk();
         }
@@ -119,11 +122,11 @@ export async function index({ el, query }) {
             if (!next) return;
             ({ leads } = next);
             update();
-            toast(lead.notified_at ? `Se quitó la marca de ${lead.name}.` : `${lead.name} quedó con la marca de avisado.`);
+            toast(lead.notified_at ? tr(`Se quitó la marca de ${lead.name}.`, `The mark was removed from ${lead.name}.`) : tr(`${lead.name} quedó con la marca de avisado.`, `${lead.name} is now marked as notified.`));
             return;
         }
-        if (!(await confirmAction(`Se borrarán los datos de ${lead.name} (${lead.email}) para «${lead.course_title}». No se puede deshacer.`, { label: 'Borrar', title: '¿Borrar sus datos?' }))) return;
-        await busy(button, async () => { await Leads.remove(id); toast('Interesado borrado.'); refresh(); });
+        if (!(await confirmAction(tr(`Se borrarán los datos de ${lead.name} (${lead.email}) para «${lead.course_title}». No se puede deshacer.`, `The data of ${lead.name} (${lead.email}) for “${named(lead, 'course_title')}” will be deleted. This can’t be undone.`), { label: tr('Borrar', 'Delete'), title: tr('¿Borrar sus datos?', 'Delete their data?') }))) return;
+        await busy(button, async () => { await Leads.remove(id); toast(tr('Interesado borrado.', 'Deleted from the waitlist.')); refresh(); });
     });
     el.addEventListener('change', (event) => {
         if (!event.target.matches('[data-pick-one]')) return;

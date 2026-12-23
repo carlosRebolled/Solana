@@ -1,6 +1,6 @@
 // Chat del campus, del lado del equipo: lo atienden administración y colaboradores. Un colaborador ve el nombre y los
 // cursos de quien escribe, nunca su correo ni su cuenta, y no puede empezar una conversación.
-import { json, readJson } from '../../lib/http.js';
+import { json, languageOf, readJson } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
 import { abilities, authorize } from '../../policies/StaffPolicy.js';
 import { Chat } from '../../models/Chat.js';
@@ -21,7 +21,7 @@ export async function index(request, env) {
 
 export async function show(request, env, { id }) {
     const user = await authorize(env, request, 'chat');
-    return json(await teamChat(env, user, id, { before: beforeRequest(new URL(request.url)) }));
+    return json(await teamChat(env, user, id, { before: beforeRequest(new URL(request.url)), language: languageOf(request) }));
 }
 
 export async function store(request, env) {
@@ -40,13 +40,13 @@ export async function update(request, env, { id }) {
 
 export async function reply(request, env, { id }) {
     const user = await authorize(env, request, 'chat');
-    const { message, repeated } = await replyInChat(env, user, id, messageRequest(await readJson(request)));
+    const { message, repeated } = await replyInChat(env, user, id, messageRequest(await readJson(request)), languageOf(request));
     return json({ message }, { status: repeated ? 200 : 201 });
 }
 
 export async function sync(request, env, { id }) {
     const user = await authorize(env, request, 'chat');
-    return json(await syncTeam(env, user, id, syncRequest(await readJson(request))));
+    return json(await syncTeam(env, user, id, syncRequest(await readJson(request)), languageOf(request)));
 }
 
 // La manda cada 30 s el panel abierto: dice si esta persona está disponible y trae lo que espera respuesta.
@@ -58,6 +58,6 @@ export async function presence(request, env) {
 
 export async function replyFeedback(request, env, { id }) {
     const user = await authorize(env, request, 'feedback');
-    const { repeated, ...sent } = await replyToFeedback(env, user, id, feedbackReplyRequest(await readJson(request)));
+    const { repeated, ...sent } = await replyToFeedback(env, user, id, feedbackReplyRequest(await readJson(request)), languageOf(request));
     return json(sent, { status: repeated ? 200 : 201 });
 }

@@ -12,7 +12,7 @@ export async function index(request, env, { id }) {
     const course = await Course.find(env.DB, id);
     if (!course) throw notFound('Curso no encontrado.');
     const filters = { ...studentListRequest(url), course: id };
-    const body = { course: { id, title: course.title_es }, totals: await Enrollment.studentTotals(env.DB, id, filters.since), days: filters.days };
+    const body = { course: { id, title: course.title_es, title_en: course.title_en }, totals: await Enrollment.studentTotals(env.DB, id, filters.since), days: filters.days };
     if (!abilities.users(user)) return json(body);
     const page = pageRequest(url);
     const { rows, total } = await Enrollment.students(env.DB, { ...filters, ...page });

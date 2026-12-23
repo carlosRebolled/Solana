@@ -3,10 +3,11 @@ import { refresh } from '../core/events.js';
 import { readFilters } from '../core/filters.js';
 import { toast, busy, fail, confirmAction, submitForm, redraw, trackForms, dialog, bindFilters } from '../core/ui.js';
 import { can } from '../core/state.js';
+import { tr } from '../core/language.js';
 import { Feedback, exportUrl } from '../models/site.js';
 import { Chats } from '../models/chat.js';
 import { composeMail } from './mails.js';
-import { messagesPage, messageQuery, belongs, chatReplyForm } from '../views/messages.js';
+import { messagesPage, messageQuery, belongs, chatReplyForm, replySubject } from '../views/messages.js';
 
 const FILTERS = ['estado', 'q', 'tipo', 'respuesta'];
 
@@ -69,13 +70,13 @@ export async function index({ el, query, updateBadge }) {
         const item = itemOf(row);
         let wanted = '';
         if (!(await submitForm(event.target, async ({ status }) => { wanted = status; await update(item, { status, admin_note: noteOf(row) }); }))) return;
-        if (item.status === wanted) toast('Mensaje actualizado.');
-        else toast('Guardado. El mensaje sigue resuelto: otra persona del equipo ya lo resolvió.', false, 'info');
+        if (item.status === wanted) toast(tr('Mensaje actualizado.', 'Message updated.'));
+        else toast(tr('Guardado. El mensaje sigue resuelto: otra persona del equipo ya lo resolvió.', 'Saved. The message stays resolved: someone else on the team already resolved it.'), false, 'info');
         changed(row, item);
     });
 
     const replyByMail = (button, row, item) => composeMail(button, {
-        title: 'Responder', to: item.email, name: item.name, subject: item.language === 'en' ? 'Re: your message to Solara Field School' : 'Re: tu mensaje a Solara Field School', fixed: true, quote: item.message, done: 'Marcar el mensaje como resuelto', feedback: item.id
+        title: tr('Responder', 'Reply'), to: item.email, name: item.name, subject: replySubject(item), fixed: true, quote: item.message, done: tr('Marcar el mensaje como resuelto', 'Mark the message as resolved'), feedback: item.id
     }, (done) => {
         item.replied_at = new Date().toISOString();
         if (done) item.status = 'resolved';
@@ -86,10 +87,10 @@ export async function index({ el, query, updateBadge }) {
         const clientId = crypto.randomUUID(); // un doble clic no la envía dos veces
         dialog(chatReplyForm(item), {
             onSubmit: async ({ body, done }) => {
-                if (!body.trim()) throw Object.assign(new Error('Escribe la respuesta.'), { details: { field: 'body' } });
+                if (!body.trim()) throw Object.assign(new Error(tr('Escribe la respuesta.', 'Write the reply.')), { details: { field: 'body' } });
                 const sent = await Chats.replyFeedback(item.id, { body, done, clientId });
                 Object.assign(item, { answered_at: new Date().toISOString(), chat_id: sent.chat?.id ?? item.chat_id, status: done ? 'resolved' : item.status });
-                toast(done ? 'Respuesta enviada y mensaje resuelto.' : 'Respuesta enviada.');
+                toast(done ? tr('Respuesta enviada y mensaje resuelto.', 'Reply sent and message resolved.') : tr('Respuesta enviada.', 'Reply sent.'));
                 changed(row, item);
             }
         });
@@ -104,18 +105,18 @@ export async function index({ el, query, updateBadge }) {
         if (button.matches('[data-reply]')) return replyByMail(button, row, item);
         if (button.matches('[data-status]')) return busy(button, async () => {
             await update(item, { status: button.dataset.status, admin_note: noteOf(row) });
-            if (item.status !== button.dataset.status) toast('Otra persona del equipo ya resolvió este mensaje.', false, 'info');
-            else toast({ read: 'El mensaje quedó como leído.', resolved: 'Mensaje resuelto.' }[item.status]);
+            if (item.status !== button.dataset.status) toast(tr('Otra persona del equipo ya resolvió este mensaje.', 'Someone else on the team already resolved this message.'), false, 'info');
+            else toast({ read: tr('El mensaje quedó como leído.', 'Message marked as read.'), resolved: tr('Mensaje resuelto.', 'Message resolved.') }[item.status]);
             await changed(row, item);
         });
         if (button.matches('[data-escalate]')) return busy(button, async () => {
             item.escalated_at = (await Feedback.escalate(item.id, button.dataset.escalate === 'yes')).escalated_at;
-            toast(item.escalated_at ? 'Listo: la administración lo ve en su inicio y en «Para la administración».' : 'El mensaje ya no está entre los de la administración.');
+            toast(item.escalated_at ? tr('Listo: la administración lo ve en su inicio y en «Para la administración».', 'Done: administrators see it in their overview and under “For administrators”.') : tr('El mensaje ya no está entre los de la administración.', 'The message is no longer with the administrators.'));
             await changed(row, item);
         });
-        if (!button.matches('[data-delete]') || !(await confirmAction('Se borrará el mensaje. Esto no se puede deshacer.', { label: 'Borrar mensaje', title: '¿Borrar el mensaje?' }))) return;
+        if (!button.matches('[data-delete]') || !(await confirmAction(tr('Se borrará el mensaje. Esto no se puede deshacer.', 'The message will be deleted. This can’t be undone.'), { label: tr('Borrar mensaje', 'Delete message'), title: tr('¿Borrar el mensaje?', 'Delete the message?') }))) return;
         if (!(await busy(button, async () => { await Feedback.remove(item.id); return true; }))) return;
-        toast('Mensaje borrado.');
+        toast(tr('Mensaje borrado.', 'Message deleted.'));
         leave(row, item);
         updateBadge();
     });

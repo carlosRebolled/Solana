@@ -1,5 +1,6 @@
 // Venta de cursos en el panel: Early Bird (preventa) en el formulario y la lista de cursos, la regla de
 // fechas compartida (site/js/course-sale.js) y la sección «Interesados» (vista, Excel y demostración).
+import './es.mjs';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 

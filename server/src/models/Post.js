@@ -12,18 +12,21 @@ const valuesOf = (data) => FIELDS.map((field) => (data[field] === undefined ? ''
 export const Post = {
     find: (db, id) => db.prepare('SELECT * FROM posts WHERE id = ?').bind(id).first(),
 
-    // Panel: todos, con el nombre de quien lo escribió (sin el texto completo). `missing_en`: falta el título o el texto en inglés.
+    // Panel: todos, con el nombre de quien lo escribió (sin el texto completo). `missing_en` y `missing_es`: falta el título
+    // o el texto en ese idioma.
     async all(db) {
-        const { results } = await db.prepare(`SELECT p.id, p.status, p.topic, p.image, p.course_id, p.title_es, p.author_id, p.published_at, p.updated_at, u.full_name AS author_name,
-                (trim(coalesce(p.title_en, '')) = '' OR trim(coalesce(p.body_en, '')) = '') AS missing_en
+        const { results } = await db.prepare(`SELECT p.id, p.status, p.topic, p.image, p.course_id, p.title_es, p.title_en, p.author_id, p.published_at, p.updated_at, u.full_name AS author_name,
+                (trim(coalesce(p.title_en, '')) = '' OR trim(coalesce(p.body_en, '')) = '') AS missing_en,
+                (trim(p.title_es) = '' OR trim(coalesce(p.body_es, '')) = '') AS missing_es
             FROM posts p LEFT JOIN users u ON u.id = p.author_id ORDER BY COALESCE(p.published_at, p.created_at) DESC`).all();
         return results;
     },
 
-    // Sitio: solo los publicados, del más reciente al más antiguo.
+    // Sitio: solo los publicados, del más reciente al más antiguo. Lo que falte en español se lee en inglés (al revés lo hace
+    // el sitio: editorial.js).
     async published(db) {
         const { results } = await db.prepare(`SELECT id, ${SHOWN.join(', ')}, published_at, updated_at FROM posts WHERE status = 'published' ORDER BY published_at DESC LIMIT 200`).all();
-        return results;
+        return results.map((post) => ({ ...post, body_es: post.body_es || post.body_en, excerpt_es: post.excerpt_es || post.excerpt_en, image_alt_es: post.image_alt_es || post.image_alt_en }));
     },
 
     findPublished: (db, id) => db.prepare("SELECT * FROM posts WHERE id = ? AND status = 'published'").bind(id).first(),

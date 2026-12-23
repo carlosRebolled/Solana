@@ -47,4 +47,4 @@ Respeta las capas de `server/src/` descritas en `server/README.md` → «Arquite
 - **Sin secretos en `site/`.** Nunca van contraseñas ni claves de PayPal; los secretos van con `wrangler secret put`.
 - **Dominio.** solarafieldschool.com está en la cuenta de Cloudflare de Jeancarlo.
 - **Colores.** Los de la marca están en `docs/marca/manual-de-color.pdf` (paleta, combinaciones y contrastes).
-- **Idioma.** Textos para personas en español, claros y sin jerga.
+- **Idioma.** El inglés es el principal en el sitio, el campus y el panel; el español es opcional y se elige con un clic. Todo texto para personas va en los dos, claro y sin jerga: `tr('español', 'inglés')` en JavaScript, `data-es` y `data-en` en HTML. Los comentarios, la documentación y los nombres de las pruebas van en español.

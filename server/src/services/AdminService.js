@@ -35,7 +35,7 @@ const RECENT = 6;
 async function recentWork(db, user) {
     if (!abilities.audit(user)) return AuditLog.recentFor(db, user.id, RECENT);
     const rows = await AuditLog.page(db, { limit: RECENT, offset: 0 });
-    return rows.map(({ id, at, action, target, target_name, detail, full_name, user_label }) => ({ id, at, action, target, target_name, detail, author: full_name ?? user_label }));
+    return rows.map(({ id, at, action, target, target_name, target_name_en, detail, full_name, user_label }) => ({ id, at, action, target, target_name, target_name_en, detail, author: full_name ?? user_label }));
 }
 
 // Cifras del inicio del panel. Las de ventas solo se calculan para quien puede verlas.
@@ -65,7 +65,7 @@ export async function dashboard(env, user) {
     const waiting = (await CourseLead.pending(db)).filter((course) => ['available', 'presale'].includes(saleOf(course).state) && saleOf(course).price_cents !== null);
     return {
         ...base,
-        pendingNotices: waiting.map((course) => ({ course: course.id, title: course.title_es, total: course.total })),
+        pendingNotices: waiting.map((course) => ({ course: course.id, title: course.title_es, title_en: course.title_en, total: course.total })),
         students: students.results[0],
         // Los pagos de demostración se cuentan aparte para no inflar las ventas reales.
         revenue: { orders: paid.orders, total: paid.total / 100, recent: paid.recent / 100 },
@@ -93,7 +93,7 @@ export const workSince = () => new Date(Date.now() - 30 * DAY).toISOString();
 // Lo que hizo en el panel una persona del equipo.
 async function teamWork(db, id) {
     const [counts, recent] = await Promise.all([User.work(db, id, workSince()), AuditLog.page(db, { user: id, limit: 10, offset: 0 })]);
-    return { ...counts, recent: recent.map(({ id: entry, at, action, target, target_name, detail }) => ({ id: entry, at, action, target, target_name, detail })) };
+    return { ...counts, recent: recent.map(({ id: entry, at, action, target, target_name, target_name_en, detail }) => ({ id: entry, at, action, target, target_name, target_name_en, detail })) };
 }
 
 export async function userDetail(env, id) {
@@ -134,10 +134,10 @@ export async function saveSetting(env, user, key, value) {
 
 // ---------- Exportaciones CSV (site/js/csv.js) ----------
 
-// Con los mismos filtros que la lista. Los mensajes los filtra su propio modelo.
-export async function exportRows(env, kind, filters = {}) {
+// Con los mismos filtros que la lista. Los mensajes los filtra su propio modelo. `language`: el de los encabezados y valores.
+export async function exportRows(env, kind, filters = {}, language = 'es') {
     if (kind === 'feedback' && Object.keys(usedFilters(filters)).length) return (await Feedback.page(env.DB, { ...filters, limit: -1, offset: 0 })).rows;
-    return Report.rows(env.DB, kind, filters);
+    return Report.rows(env.DB, kind, filters, language);
 }
 
 // ---------- Limpieza diaria (cron) ----------

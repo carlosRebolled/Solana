@@ -3,7 +3,7 @@ import { progressColumns } from './Account.js';
 import { where } from './search.js';
 
 // Becas usadas, con el avance de cada persona en su curso.
-export const REDEMPTIONS = `(SELECT r.*, a.institution, a.code, u.full_name, u.email, c.title_es AS course_title, ${progressColumns('r.user_id', 'r.course_id')}, d.id AS folio, d.revoked_at
+export const REDEMPTIONS = `(SELECT r.*, a.institution, a.code, u.full_name, u.email, c.title_es AS course_title, c.title_en AS course_title_en, ${progressColumns('r.user_id', 'r.course_id')}, d.id AS folio, d.revoked_at
     FROM agreement_redemptions r JOIN agreements a ON a.id = r.agreement_id JOIN users u ON u.id = r.user_id LEFT JOIN courses c ON c.id = r.course_id
         LEFT JOIN certificates d ON d.user_id = r.user_id AND d.course_id = r.course_id) s`;
 const FIELDS = ['institution', 'contact', 'courses', 'seats', 'active', 'expires_at', 'notes'];
@@ -42,7 +42,7 @@ export const Agreement = {
     redemptionFilter: (data) => where([[data.agreement, 's.agreement_id = ?', data.agreement]]),
 
     async forUser(db, userId) {
-        const { results } = await db.prepare(`SELECT r.*, a.institution, a.code, c.title_es AS course_title FROM agreement_redemptions r JOIN agreements a ON a.id = r.agreement_id LEFT JOIN courses c ON c.id = r.course_id
+        const { results } = await db.prepare(`SELECT r.*, a.institution, a.code, c.title_es AS course_title, c.title_en AS course_title_en FROM agreement_redemptions r JOIN agreements a ON a.id = r.agreement_id LEFT JOIN courses c ON c.id = r.course_id
             WHERE r.user_id = ? ORDER BY r.redeemed_at`).bind(userId).all();
         return results;
     },

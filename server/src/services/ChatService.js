@@ -20,8 +20,8 @@ const noticeKey = (chatId) => `chat:${chatId}`;
 // ---------- Lo que se muestra ----------
 
 // Convierte los mensajes guardados en lo que ve cada lado. El tema se resuelve aquí: si ya no existe, no se muestra.
-// `side`: 'student' no recibe quién del equipo respondió.
-async function present(env, rows, side, language = 'es') {
+// `side`: 'student' no recibe quién del equipo respondió. `language`: en qué idioma van los nombres de cursos y clases.
+async function present(env, rows, side, language = 'en') {
     const parsed = new Map([...new Set(rows.map((row) => row.context).filter(Boolean))].map((code) => [code, parseContext(code)]));
     const themes = [...parsed.values()].filter(Boolean);
     const of = (...types) => themes.filter((item) => types.includes(item.type));
@@ -136,9 +136,9 @@ export async function syncStudent(env, user, { after, read, typing }, language) 
 
 // ---------- Equipo ----------
 
-export async function teamChat(env, staff, id, { before }) {
+export async function teamChat(env, staff, id, { before, language }) {
     const row = await findChat(env, id);
-    const [history, courses] = await Promise.all([page(env, id, before, 'team'), Chat.coursesOf(env.DB, row.user_id)]);
+    const [history, courses] = await Promise.all([page(env, id, before, 'team', language), Chat.coursesOf(env.DB, row.user_id)]);
     return {
         chat: chatRow(staff, row), ...history, studentReadId: row.student_read_id,
         student: { name: row.name, since: row.since, active: row.account_status === 'active', courses, ...(abilities.users(staff) ? { id: row.user_id, email: row.email } : {}) }
@@ -164,23 +164,23 @@ async function sendAsTeam(env, staff, { userId, chat = null, body, context = '',
     return { row, repeated: !saved.meta.changes };
 }
 
-export async function replyInChat(env, staff, id, data) {
+export async function replyInChat(env, staff, id, data, language) {
     const chat = await findChat(env, id);
     if (chat.account_status !== 'active') throw conflict('Esta cuenta está desactivada: la persona no vería tu respuesta.');
     if (isStaff({ role: chat.account_role })) throw conflict('Esta persona es del equipo: no tiene chat en el campus.');
     const { row, repeated } = await sendAsTeam(env, staff, { ...data, userId: chat.user_id, chat, context: '' });
-    return { message: (await present(env, [row], 'team'))[0], repeated };
+    return { message: (await present(env, [row], 'team', language))[0], repeated };
 }
 
 // Responde un mensaje del formulario dentro del chat de quien lo escribió (ver feedbackPerson).
-export async function replyToFeedback(env, staff, id, { body, clientId, done }) {
+export async function replyToFeedback(env, staff, id, { body, clientId, done }, language) {
     const person = await feedbackPerson(env, id);
     if (isStaff(person)) throw conflict('Quien escribió es del equipo: no tiene chat en el campus.');
     const { row, repeated } = await sendAsTeam(env, staff, { userId: person.id, body, clientId, context: `feedback:${id}` }, done ? [Feedback.setStatusStatement(env.DB, id, 'resolved')] : []);
-    return { chat: row.chat_id, message: (await present(env, [row], 'team'))[0], repeated };
+    return { chat: row.chat_id, message: (await present(env, [row], 'team', language))[0], repeated };
 }
 
-export async function syncTeam(env, staff, id, { after, read, typing }) {
+export async function syncTeam(env, staff, id, { after, read, typing }, language) {
     const found = await findChat(env, id);
     const rows = await Chat.messagesAfter(env.DB, id, { after, limit: SYNC_SIZE });
     const upTo = seenUpTo(after, rows);
@@ -189,7 +189,7 @@ export async function syncTeam(env, staff, id, { after, read, typing }) {
         ...(typing ? [Chat.typingStatement(env.DB, id, 'team')] : [])
     ];
     if (statements.length) await env.DB.batch(statements);
-    const [messages, row] = await Promise.all([present(env, rows, 'team'), statements.length ? findChat(env, id) : found]);
+    const [messages, row] = await Promise.all([present(env, rows, 'team', language), statements.length ? findChat(env, id) : found]);
     return { messages, studentReadId: row.student_read_id, studentTyping: isRecent(row.student_typing_at, TYPING_MS), studentOnline: isRecent(row.student_seen_at, ONLINE_MS), chat: chatRow(staff, row) };
 }
 

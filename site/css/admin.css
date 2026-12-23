@@ -67,12 +67,19 @@ html:root[data-theme="light"] .adm-brand img { filter: brightness(.45) saturate(
 /* Pie del menú, compacto para que quepa en pantallas bajas:
      quién entró
      [modo de color] [accesibilidad] [Ver el sitio ↗]
+     [English | Español]
      [Cerrar sesión]                                     */
 .adm-side-foot { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 8px 0; border-top: 1px solid var(--color-border-soft); }
 .adm-side-foot > p { flex: 1 1 100%; }
 .adm-side-foot > .adm-btn { font-size: 13px; }
 .adm-side-foot > a.adm-btn { flex: 1 1 0; min-width: 0; min-height: 40px; padding-inline: 8px; }
 .adm-side-foot > #adm-logout { flex: 1 1 100%; }
+/* Idioma del panel: «English | Español». El elegido se marca con fondo, borde y peso, no solo con color. */
+.adm-lang { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--color-border-soft); border-radius: 10px; }
+.adm-lang button { min-height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--color-text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
+.adm-lang button:hover { background: var(--color-hover); }
+.adm-lang button[aria-pressed="true"] { background: var(--color-surface-raised); color: var(--color-text-primary); font-weight: 700; box-shadow: inset 0 0 0 1px var(--color-border-soft); }
+.adm-login .adm-lang { align-self: flex-end; min-width: 190px; }
 .adm-side-foot p { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 
 .adm-main { padding: 28px clamp(16px, 3vw, 40px) 60px; min-width: 0; }
@@ -263,6 +270,7 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 /* Hay algo sin guardar: el botón acompaña al bajar. */
 .adm-main form.is-dirty > .adm-form-foot { position: sticky; bottom: 12px; z-index: 5; padding: 10px 14px; border: 1px solid var(--color-accent); border-radius: 10px; background: var(--color-surface-raised); }
 .adm-main form.is-dirty > .adm-form-foot::before { content: "Hay cambios sin guardar"; margin-right: auto; font-size: 13px; font-weight: 600; }
+:root:lang(en) .adm-main form.is-dirty > .adm-form-foot::before { content: "You have unsaved changes"; }
 /* Buscar o ir a… */
 .adm-finder ul { list-style: none; margin: 12px 0 0; padding: 0; max-height: 46vh; overflow-y: auto; }
 .adm-finder li a { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 8px; color: var(--color-text-primary); text-decoration: none; }
@@ -323,7 +331,7 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 }
 @container (min-width: 901px) {
     .adm-table.is-courses td.is-main { width: 30%; }
-    .is-courses td[data-label="Clases"] .adm-small { display: block; white-space: nowrap; }
+    .is-courses td.is-lessons .adm-small { display: block; white-space: nowrap; }
 }
 /* Guía de páginas de «Textos del sitio»: en pantalla angosta la reemplaza una lista desplegable. */
 .is-guide > .adm-index { display: none; }
@@ -423,6 +431,8 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
     /* En pantallas angostas: quién entró en su línea y debajo los cuatro botones en una fila. */
     .adm-side-foot { flex-direction: row; flex-wrap: wrap; align-items: center; }
     .adm-side-foot > a.adm-btn, .adm-side-foot > #adm-logout { flex: 0 1 auto; padding-inline: 14px; }
+    .adm-side-foot > .adm-lang { flex: 0 1 190px; }
+    .adm-lang button { min-height: 40px; }
 }
 /* Donde no caben las tablas y las clases en una fila (según el ancho del contenido, sin el menú, y también con el
    texto agrandado). */

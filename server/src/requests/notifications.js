@@ -1,6 +1,6 @@
 // Validación de las notificaciones: la bandeja de cada persona y los envíos del equipo.
 import { badRequest } from '../lib/http.js';
-import { text, optionalText, email, oneOf, bool, isoDate, slug } from '../lib/validate.js';
+import { text, bilingual, optionalText, email, oneOf, bool, isoDate, slug } from '../lib/validate.js';
 import { schoolToday } from '../lib/courseSale.js';
 import { AUDIENCES, FILTERS, TEAM_KINDS } from '../models/Notification.js';
 
@@ -59,14 +59,14 @@ export function noticeRequest(body) {
     const audience = feedback ? 'user' : oneOf(body.audience, AUDIENCES, { field: 'audience' });
     const course = audience === 'course' || body.link === 'course' ? slug(body.course, { field: 'course' }) : null;
     if (!KEY.test(body.key ?? '')) throw badRequest('Vuelve a abrir el formulario e inténtalo de nuevo.', { field: 'key' });
-    const title_es = text(body.title_es, { field: 'title_es', min: 3, max: 120, required: true }).replace(/\s+/g, ' ');
-    const body_es = lines(body.body_es, { field: 'body_es', min: 3, max: 1000, required: true });
+    // Basta con un idioma: quien tiene el sitio en el otro recibe ese mismo texto.
+    const title = bilingual(body, 'title', { min: 3, max: 120, required: true, read: (value, options) => text(value, options).replace(/\s+/g, ' ') });
+    const message = bilingual(body, 'body', { min: 3, max: 1000, required: true, read: lines });
     return {
         key: body.key, feedback, audience, course,
         kind: feedback ? 'answer' : oneOf(body.kind, TEAM_KINDS.filter((kind) => kind !== 'answer'), { field: 'kind', fallback: 'notice' }),
         email: audience === 'user' && !feedback ? email(body.email) : null,
-        title_es, title_en: text(body.title_en, { field: 'title_en', max: 120 }).replace(/\s+/g, ' ') || title_es,
-        body_es, body_en: lines(body.body_en, { field: 'body_en', max: 1000 }) || body_es,
+        ...title, ...message,
         ...eventRequest(body),
         link: LINKS[oneOf(body.link, LINK_KEYS, { field: 'link', fallback: 'none' })](course),
         done: bool(body.done)

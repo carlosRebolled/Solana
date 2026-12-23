@@ -1,5 +1,6 @@
 // Conexión del panel con el servidor (site/admin/models/api.js), con un servidor simulado: errores con su código,
 // confirmaciones que pide el servidor, falta de internet y páginas que ya no existen.
+import './es.mjs';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
