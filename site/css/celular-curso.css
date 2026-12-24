@@ -1,0 +1,239 @@
+/* ── La página de cada curso en el celular (640 px o menos) ── la ficha: foto, título, compra, datos, ventajas, lo que incluye y otros
+   cursos. El encabezado, el menú, el pie y las ventanas están en celular-sitio.css, que va antes y explica las reglas. La compra va antes
+   que los datos: course.js mueve las piezas, para que se lean y se recorran con el teclado en el orden en que se ven. */
+html:root body.course-ui {
+    --cd-cap: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 5 10 4.5L12 14 2 9.5 12 5ZM6 11.5V16c0 1.4 2.7 2.8 6 2.8s6-1.4 6-2.8v-4.5M22 9.5V15'/%3E%3C/svg%3E");
+    --cd-share: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5'/%3E%3C/svg%3E");
+    --cd-file: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11.5M7.5 11l4.5 4.5 4.5-4.5M5 20h14'/%3E%3C/svg%3E");
+    --cd-pace: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E");
+    --cd-do: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h8M15.5 4.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4L15.5 4.5Z'/%3E%3C/svg%3E");
+    --cd-seal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='9' r='5.5'/%3E%3Cpath d='M8.8 13.6 7.5 21l4.5-2.6 4.5 2.6-1.3-7.4'/%3E%3C/svg%3E");
+}
+
+/* ── Orden de la ficha ── una columna. Lo único que cambia de lugar con estilos es la foto, que sube encima del título. */
+html:root body.course-ui #main .cd-hero { overflow: visible; padding: 0 0 12px; border: 0; background: var(--d-bg); }
+html:root body.course-ui #main .cd-hero .course-hero-grid { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+html:root body.course-ui #main :is(.cd-summary, .course-hero-side) { display: contents; }
+
+/* Dónde está el curso: un renglón que se desliza si no cabe. */
+html:root body.course-ui #main #course-breadcrumbs { order: -2; flex-wrap: nowrap; gap: 0; margin: -6px calc(var(--m-gutter) * -1) 0; padding: 0 var(--m-gutter); overflow-x: auto; scrollbar-width: none; font: 500 0.8125rem/1.3 var(--d-font); white-space: nowrap; }
+html:root body.course-ui #main #course-breadcrumbs::-webkit-scrollbar { display: none; }
+html:root body.course-ui #main #course-breadcrumbs li { display: flex; flex: none; align-items: center; }
+html:root body.course-ui #main #course-breadcrumbs li + li::before { content: ""; width: 14px; height: 14px; margin: 0 4px; background: var(--d-muted); -webkit-mask: var(--m-next) center / contain no-repeat; mask: var(--m-next) center / contain no-repeat; }
+html:root body.course-ui #main #course-breadcrumbs a { display: flex; align-items: center; min-width: 44px; min-height: 44px; color: var(--d-muted); }
+
+/* ── Foto o vista previa ── baja y de lado a lado; se funde con el fondo. Con el video puesto, toma su forma. */
+html:root body.course-ui #main .lesson-preview { order: -1; height: clamp(190px, 54vw, 240px); margin: 0 calc(var(--m-gutter) * -1); aspect-ratio: auto; background: var(--d-bg); }
+html:root body.course-ui #main .lesson-preview:is([data-state="loading"], [data-state="ready"]) { height: 56.25vw; } /* 16:9 en vw: Safari calculaba la proporción sin contar los márgenes y cortaba los controles del video */
+html:root body.course-ui #main .lesson-preview::before { content: none; }
+html:root body.course-ui #main .lesson-preview img { object-position: 50% 45%; -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent); mask-image: linear-gradient(180deg, #000 62%, transparent); }
+html:root body.course-ui #main .lesson-preview video { border-radius: 0; }
+html:root body.course-ui #main .lesson-preview .play span { width: 60px; height: 60px; }
+html:root body.course-ui #main .lesson-preview .preview-caption { right: var(--m-gutter); bottom: 14px; left: var(--m-gutter); max-width: 100%; padding: 5px 12px; border-color: transparent; border-radius: 16px; }
+html:root body.course-ui #main .lesson-preview .preview-error { right: var(--m-gutter); bottom: 10px; left: var(--m-gutter); padding: 12px 14px; border-color: var(--d-line-strong); border-radius: var(--m-r-s); font: 500 0.875rem/1.45 var(--d-font); }
+html:root body.course-ui #main .postmark { right: 10px; bottom: 6px; width: 152px; height: 106px; }
+html:root body.course-ui #main .cd-calendar { top: 12px; bottom: auto; left: var(--m-gutter); max-width: calc(100% - var(--m-gutter) * 2); min-height: 44px; padding: 6px 16px 6px 13px; border-color: transparent; border-radius: 22px; font: 600 0.8125rem/1.25 var(--d-font); }
+
+/* ── Título ── estado, nombre y una frase. */
+html:root body.course-ui #main .cd-tags { display: block; margin: 12px 0 0; }
+html:root body.course-ui #main #course-status { display: block; padding: 0; border: 0; border-radius: 0; background: none; font: 600 0.8125rem/1.4 var(--d-font); }
+html:root body.course-ui #main #course-title { margin: 4px 0 0; font-size: min(1.875rem, 8.6vw); line-height: 1.15; }
+html:root body.course-ui #main #course-description { margin: 8px 0 0; font: 400 1rem/1.5 var(--d-font); text-wrap: pretty; }
+html:root body.course-ui #main #course-audience { margin: 6px 0 0; font: 400 0.875rem/1.5 var(--d-font); }
+
+/* ── Compra ── una sola superficie: el precio, el botón, y en filas la beca, el carrito y compartir. */
+html:root body.course-ui #main .buy-card { gap: 0; margin: 18px 0 0; padding: 18px 16px 0; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.course-ui #main .cd-price-row { display: contents; }
+/* El precio, el de siempre tachado y la etiqueta en un renglón; la nota, debajo. */
+html:root body.course-ui #main .buy-card .buy-price { display: flex; flex: none; flex-flow: row wrap; align-items: baseline; gap: 2px 8px; color: var(--d-muted); font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.course-ui #main .buy-card #buy-price { order: -3; font: 600 min(1.75rem, 9vw)/1.2 var(--d-font); letter-spacing: -.02em; }
+html:root body.course-ui #main .buy-card #buy-price-note { display: contents; font: inherit; }
+html:root body.course-ui #main .buy-card .buy-regular { order: -2; margin: 0; font-size: 1rem; }
+html:root body.course-ui #main .buy-card .buy-badge { order: -1; align-self: center; margin: 0; text-transform: none; }
+html:root body.course-ui #main .buy-card[data-owned="true"] #buy-price { flex: 0 0 100%; font: 600 1.0625rem/1.4 var(--d-font); letter-spacing: 0; }
+html:root body.course-ui #main .buy-card .d-btn.is-primary:not(.is-small) { min-height: 52px; }
+html:root body.course-ui #main .buy-card #buy-now { margin-top: 14px; text-wrap: balance; }
+html:root body.course-ui #main .buy-card #buy-now.has-bell::before { width: 20px; height: 20px; }
+html:root body.course-ui #main .buy-card #buy-notify { margin-top: 8px; padding-inline: 12px; background: none; font-size: 0.875rem; }
+html:root body.course-ui #main .buy-card .buy-soon { margin: 12px 0 0; padding: 12px 14px; border: 0; border-radius: var(--m-r-s); background: var(--m-soft); color: var(--d-text); font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.course-ui #main .buy-card .buy-trust { order: 1; margin: 10px 0 0; font: 400 0.75rem/1.5 var(--d-font); text-align: center; }
+html:root body.course-ui #main .buy-card .buy-trust span:not(.solo-amplio) { display: block; } /* cada frase en su renglón, sin el punto que las une */
+html:root body.course-ui #main .solo-amplio { display: none; }
+/* «Próximamente» ya lo dice el renglón de arriba del título. */
+html:root body.course-ui #main .buy-card[data-state="soon"] #buy-price { display: none; }
+
+/* Lo que se contesta sale junto a lo que se tocó: comprar, la beca o, si no, al final. */
+html:root body.course-ui #main .buy-card #buy-message { order: 8; margin: 0 0 16px; padding: 12px 14px; border: 0; border-radius: var(--m-r-s); background: var(--m-soft); font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.course-ui #main .buy-card #buy-message[data-place="buy"] { order: 1; margin: 14px 0 0; }
+html:root body.course-ui #main .buy-card #buy-message[data-place="scholarship"] { order: 6; }
+html:root body.course-ui #main .buy-card #buy-message .enroll-login-actions { margin-top: 12px; }
+html:root body.course-ui #main .buy-card #buy-message > .d-btn { display: none; } /* repite el botón de la tarjeta, que está justo encima */
+html:root body.course-ui #main .buy-card #buy-message .d-btn { flex: 1 1 8rem; min-height: 44px; padding-inline: 12px; font-size: 0.9375rem; }
+
+/* La beca: qué da y, al tocar la fila, el campo para el código. */
+html:root body.course-ui #main .buy-card .cd-deal { order: 3; position: relative; display: block; margin: 16px -16px 0; padding: 14px 52px 0 66px; border: 0; border-top: 1px solid var(--d-line); border-radius: 0; background: none; color: var(--d-text); font: 500 0.9375rem/1.35 var(--d-font); }
+html:root body.course-ui #main .buy-card .cd-deal::before { content: ""; position: absolute; top: 14px; left: 16px; width: 36px; height: 36px; border-radius: 12px; background: var(--m-soft); }
+html:root body.course-ui #main .buy-card .cd-deal::after { content: ""; position: absolute; top: 22px; left: 24px; width: 20px; height: 20px; background: var(--d-accent); -webkit-mask: var(--cd-cap) center / contain no-repeat; mask: var(--cd-cap) center / contain no-repeat; }
+html:root body.course-ui #main .buy-card[data-owned="true"] .cd-deal { display: none; }
+html:root body.course-ui #main .buy-card #scholarship-toggle { order: 4; position: relative; display: block; width: calc(100% + 32px); max-width: none; min-height: 0; margin: 0 -16px; padding: 2px 52px 14px 66px; border: 0; border-radius: 0; background: none; color: var(--d-accent); font: 600 0.8125rem/1.4 var(--d-font); text-align: left; }
+html:root body.course-ui #main .buy-card #scholarship-toggle::before { content: ""; position: absolute; top: -12px; right: 16px; width: 20px; height: 20px; background: var(--d-muted); -webkit-mask: var(--m-next) center / contain no-repeat; mask: var(--m-next) center / contain no-repeat; rotate: 90deg; }
+html:root body.course-ui #main .buy-card #scholarship-toggle[aria-expanded="true"]::before { rotate: -90deg; }
+html:root body.course-ui #main .buy-card #scholarship-toggle::after { content: ""; position: absolute; inset: -40px 0 0; } /* se toca la fila entera */
+html:root body.course-ui #main .buy-card #scholarship-form { order: 5; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0 0 16px; }
+html:root body.course-ui #main .buy-card #scholarship-form label { font: 600 0.875rem/1.4 var(--d-font); }
+html:root body.course-ui #main .cd-scholarship-row { flex-wrap: wrap; gap: 10px; }
+html:root body.course-ui #main .cd-scholarship-row input { flex: 1 1 9rem; min-height: 48px; padding: 10px 14px; border-radius: var(--m-r-s); background: var(--d-bg); font-size: max(1rem, 16px); }
+html:root body.course-ui #main .buy-card .cd-scholarship-row .d-btn { flex: 1 1 auto; width: auto; min-height: 48px; border-radius: var(--m-r-s); font-size: 0.9375rem; }
+
+/* Carrito y compartir: dos mitades de la última fila. */
+html:root body.course-ui #main .cd-card-links { order: 7; flex-wrap: nowrap; gap: 0; margin: 0 -16px; border-top: 1px solid var(--d-line); }
+html:root body.course-ui #main .buy-card:is([data-owned="true"], [data-for-sale="false"]) .cd-card-links { margin-top: 16px; }
+html:root body.course-ui #main .cd-card-links .cd-cart-link { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: max-content; min-height: 52px; padding: 6px; color: var(--d-text); font: 600 min(0.875rem, 5vw)/1.25 var(--d-font); text-decoration: none; }
+html:root body.course-ui #main .cd-card-links .cd-cart-link + .cd-cart-link { border-left: 1px solid var(--d-line); }
+html:root body.course-ui #main .buy-card:is([data-owned="true"], [data-for-sale="false"]) .cd-share-link, html:root body.course-ui #main .cd-cart-link[hidden] + .cd-share-link { border-left: 0; }
+html:root body.course-ui #main .buy-card[data-owned="true"] #add-course { display: none; }
+html:root body.course-ui #main .cd-card-links .cd-cart-link::before { content: ""; flex: none; width: 20px; height: 20px; background: var(--d-accent); -webkit-mask: var(--d-icon-bag) center / contain no-repeat; mask: var(--d-icon-bag) center / contain no-repeat; }
+html:root body.course-ui #main .cd-card-links .cd-share-link::before { -webkit-mask-image: var(--cd-share); mask-image: var(--cd-share); }
+html:root body.course-ui #main .cd-card-links #add-course:disabled { color: var(--d-muted); }
+html:root body.course-ui #main .cd-card-links #add-course:disabled::before { background: var(--d-muted); }
+html:root body.course-ui #main .cd-card-links .cd-cart-link:focus-visible, html:root body.course-ui #main .buy-card #scholarship-toggle:focus-visible { outline-offset: -3px; }
+
+/* «Tu progreso», dentro de la misma tarjeta y encima del botón, que ya dice con qué clase sigues; la clase de muestra, en su fila. */
+html:root body.course-ui #main .buy-card .course-progress-card { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; margin: 8px 0 0; padding: 0; border: 0; border-radius: 0; background: none; }
+html:root body.course-ui #main .buy-card .cpc-body { display: contents; }
+html:root body.course-ui #main .buy-card .cpc-label { display: none; }
+html:root body.course-ui #main .buy-card .cpc-body strong { grid-area: 1 / 1; font: 500 0.9375rem/1.4 var(--d-font); }
+html:root body.course-ui #main .buy-card .cd-ring { grid-area: 1 / 2; width: auto; height: auto; border: 0; border-radius: 0; background: none; font: 600 0.9375rem/1.4 var(--d-font); }
+html:root body.course-ui #main .buy-card .cpl-bar { grid-row: 2; height: 8px; background: var(--d-line); }
+html:root body.course-ui #main .buy-card .cpc-body small { grid-area: 3 / 1 / auto / -1; font: 400 0.875rem/1.45 var(--d-font); }
+html:root body.course-ui #main .buy-card .cpc-note { margin: -6px 0 0; font: 400 0.8125rem/1.5 var(--d-font); }
+html:root body.course-ui #main .buy-card[data-owned="true"]:has(.course-progress-card:not([hidden])) #buy-price-note, html:root body.course-ui #main .buy-card[data-owned="true"] .cpc-actions { display: none; }
+html:root body.course-ui #main .buy-card .course-progress-card[data-status="sample"] { order: 2; grid-template-columns: 36px minmax(0, 1fr); gap: 12px 14px; margin: 16px -16px 0; padding: 14px 16px 16px; border-top: 1px solid var(--d-line); }
+html:root body.course-ui #main .buy-card:has(.course-progress-card[data-status="sample"]) .cd-deal { margin-top: 0; }
+html:root body.course-ui #main .buy-card .course-progress-card[data-status="sample"] .cpc-body { display: grid; }
+html:root body.course-ui #main .buy-card .course-progress-card[data-status="sample"] :is(.cd-ring, .cpc-body, .cpc-body strong, .cpc-body small) { grid-area: auto; }
+html:root body.course-ui #main .buy-card .course-progress-card[data-status="sample"] .cd-ring { align-self: start; width: 36px; height: 36px; border-radius: 12px; background: var(--m-soft); color: var(--d-accent); }
+html:root body.course-ui #main .buy-card .course-progress-card[data-status="sample"] .cpc-label { display: block; letter-spacing: 0; text-transform: none; }
+html:root body.course-ui #main .buy-card .course-progress-card[data-status="sample"] .cpc-actions .d-btn { min-height: 44px; border: 1px solid var(--d-line-strong); background: none; color: var(--d-text); font-size: 0.9375rem; }
+
+/* ── Datos ── cuatro, de dos en dos, separados por líneas finas. */
+html:root body.course-ui #main #course-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; margin: 20px 0 0; border-block: 1px solid var(--d-line); }
+html:root body.course-ui #main #course-stats > div { padding: 12px 12px 12px 0; border: 0; border-radius: 0; background: none; }
+html:root body.course-ui #main #course-stats dt { color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
+html:root body.course-ui #main #course-stats dd { margin: 1px 0 0; color: var(--d-text); font: 600 min(1rem, 6.4vw)/1.35 var(--d-font); }
+html:root body.course-ui #main #course-stats dd small { display: block; color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
+
+/* ── Ventajas ── tres renglones con su ícono. */
+html:root body.course-ui #main .hero-points { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 20px 0 0; padding: 0; border: 0; }
+html:root body.course-ui #main .hero-points li { --cd-icon: var(--cd-pace); grid-template-columns: 36px minmax(0, 1fr); gap: 0 14px; }
+html:root body.course-ui #main .hero-points li:nth-child(2) { --cd-icon: var(--cd-do); }
+html:root body.course-ui #main .hero-points li:nth-child(3) { --cd-icon: var(--cd-seal); }
+html:root body.course-ui #main .hero-points li::before { content: ""; grid-area: 1 / 1 / span 2 / 2; width: 36px; height: 36px; border-radius: 12px; background: var(--m-soft); }
+html:root body.course-ui #main .hero-points li::after { content: ""; grid-area: 1 / 1 / span 2 / 2; width: 20px; height: 20px; margin: 8px; background: var(--d-accent); -webkit-mask: var(--cd-icon) center / contain no-repeat; mask: var(--cd-icon) center / contain no-repeat; }
+html:root body.course-ui #main .hero-points :is(strong, span) { grid-column: 2; }
+html:root body.course-ui #main .hero-points strong { font: 600 0.9375rem/1.35 var(--d-font); }
+html:root body.course-ui #main .hero-points span { margin-top: 1px; font: 400 0.8125rem/1.45 var(--d-font); }
+
+/* ── Mientras el curso no abre ── una lectura, en una fila. */
+html:root body.course-ui #main .cd-wait { margin: 20px 0 0; }
+html:root body.course-ui #main .cd-wait-card { grid-template-columns: 80px minmax(0, 1fr) 20px; gap: 14px; padding: 14px 16px 14px 14px; border-color: var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.course-ui #main .cd-wait-card::after { content: ""; width: 20px; height: 20px; background: var(--d-muted); -webkit-mask: var(--m-next) center / contain no-repeat; mask: var(--m-next) center / contain no-repeat; }
+html:root body.course-ui #main .cd-wait-media { width: 80px; height: 80px; min-height: 0; border-radius: 14px; }
+html:root body.course-ui #main .cd-wait-text strong { font: 400 1.125rem/1.25 var(--d-font-title); }
+html:root body.course-ui #main .cd-wait-text > span { display: none; }
+
+/* ── Lo que incluye ── el título sobre el fondo y una sola lista; el programa en PDF es su última fila. */
+html:root body.course-ui #main .cd-includes { gap: 0; margin: 28px 0 0; padding: 0; border: 0; border-radius: 0; background: none; }
+html:root body.course-ui #main .buy-includes-title { margin: 0 0 12px; font: 400 min(1.5rem, 8.5vw)/1.2 var(--d-font-title); letter-spacing: -.015em; }
+html:root body.course-ui #main .buy-includes { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; border: 1px solid var(--d-line); border-bottom: 0; border-radius: var(--m-r) var(--m-r) 0 0; background: var(--d-alt); font: 400 0.9375rem/1.45 var(--d-font); }
+html:root body.course-ui #main .buy-includes li { grid-template-columns: 18px minmax(0, 1fr); gap: 12px; }
+html:root body.course-ui #main .buy-includes li::before { width: 18px; height: 18px; margin-top: calc(.725em - 9px); } /* al centro del primer renglón, con cualquier tamaño de letra */
+html:root body.course-ui #main .cd-includes #course-syllabus { justify-content: flex-start; gap: 12px; width: 100%; min-height: 54px; padding: 8px 16px; border: 1px solid var(--d-line); border-radius: 0 0 var(--m-r) var(--m-r); background: var(--d-alt); color: var(--d-accent); font: 600 0.9375rem/1.3 var(--d-font); text-align: left; }
+html:root body.course-ui #main .cd-includes #course-syllabus::before { content: ""; flex: none; width: 20px; height: 20px; margin-left: -1px; background: currentColor; -webkit-mask: var(--cd-file) center / contain no-repeat; mask: var(--cd-file) center / contain no-repeat; }
+
+/* ── Cursos relacionados ── como en la portada: una lista, con la foto pequeña al lado. */
+html:root body.course-ui #main #relacionados { padding: 16px 0 24px; border: 0; background: var(--d-bg); }
+html:root body.course-ui #main #relacionados .section-head { align-items: center; gap: 0 16px; margin: 0 0 6px; }
+html:root body.course-ui #main #relacionados h2 { font: 400 min(1.5rem, 8.5vw)/1.2 var(--d-font-title); letter-spacing: -.015em; }
+html:root body.course-ui #main #relacionados .d-more { display: inline-flex; align-items: center; min-height: 44px; font: 600 0.875rem/1.3 var(--d-font); }
+html:root body.course-ui #main #related-courses { display: block; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.course-ui #main #related-courses > * + * { border-top: 1px solid var(--d-line); }
+html:root body.course-ui #main #related-courses .course-card-ui { display: grid; grid-template-columns: min(96px, 27vw) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0 14px; height: auto; padding: 16px; border-radius: 0; background: none; }
+html:root body.course-ui #main #related-courses a.course-card-ui { border: 0; }
+html:root body.course-ui #main #related-courses article.course-card-ui { border-width: 0; }
+html:root body.course-ui #main #related-courses > article + article, html:root body.course-ui #main #related-courses > .fav-host + article { border-top-width: 1px; }
+html:root body.course-ui #main #related-courses figure { display: contents; }
+html:root body.course-ui #main #related-courses figure img { grid-area: 1 / 1 / -1 / 2; width: 100%; height: 0; min-height: 100%; border-radius: 14px; }
+html:root body.course-ui #main #related-courses .status { position: static; grid-area: 1 / 2; justify-self: start; margin: 0 26px 2px 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--d-accent); font: 600 0.75rem/1.5 var(--d-font); }
+html:root body.course-ui #main #related-courses .status[data-state="soon"] { color: var(--d-muted); }
+html:root body.course-ui #main #related-courses .course-card-body { position: relative; grid-area: 2 / 2; gap: 0; padding: 0; }
+html:root body.course-ui #main #related-courses h3 { font: 400 min(1.125rem, 7vw)/1.3 var(--d-font-title); }
+html:root body.course-ui #main #related-courses .course-meta { gap: 0; margin: 4px 0 0; font: 400 0.8125rem/1.5 var(--d-font); }
+html:root body.course-ui #main #related-courses .course-meta li:not(:last-child)::after { content: "·"; margin: 0 6px; }
+/* El precio, o con qué clase sigues, en su propio renglón. */
+html:root body.course-ui #main #related-courses a .course-meta li:last-child { flex: 0 0 100%; margin-top: 6px; color: var(--d-text); font: 600 1rem/1.3 var(--d-font); }
+html:root body.course-ui #main #related-courses a .course-meta li:nth-last-child(2)::after { content: none; }
+html:root body.course-ui #main #related-courses .course-meta s { font-size: 0.75rem; font-weight: 400; }
+html:root body.course-ui #main #related-courses .course-continue { color: var(--d-accent); font: 600 0.8125rem/1.5 var(--d-font); }
+html:root body.course-ui #main #related-courses .teacher { display: none; }
+html:root body.course-ui #main #related-courses a.course-card-ui .course-card-body::after { content: ""; position: absolute; right: -2px; bottom: 0; width: 20px; height: 20px; margin: 0; padding: 0; border-radius: 0; background: var(--d-muted); -webkit-mask: var(--m-next) center / contain no-repeat; mask: var(--m-next) center / contain no-repeat; }
+html:root body.course-ui #main #related-courses a.is-owned .course-card-body::after { content: none; }
+html:root body.course-ui #main #related-courses .notify-btn { gap: 6px; min-height: 44px; margin: 0 0 -10px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--d-accent); font: 600 0.8125rem/1.3 var(--d-font); }
+html:root body.course-ui #main #related-courses .notify-box { width: 20px; height: 20px; background: none; color: inherit; }
+html:root body.course-ui #main #related-courses .fav-btn { top: 3px; right: 4px; left: auto; width: 44px; height: 44px; border-color: transparent; background: none; color: var(--d-muted); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:root body.course-ui #main #related-courses .fav-btn[aria-pressed="true"] { color: #ff8a8a; }
+html:root[data-theme="light"] body.course-ui #main #related-courses .fav-btn[aria-pressed="true"] { color: #b3261e; }
+
+/* ── El curso no existe, o no cargó ── */
+html:root body.course-ui #main .page-missing { overflow: visible; padding: 20px 0 32px; background: var(--d-bg); }
+html:root body.course-ui #main .page-missing-grid { gap: 32px; }
+html:root body.course-ui #main .page-missing-copy { flex: 1 1 100%; gap: 8px; }
+html:root body.course-ui #main .page-missing h1 { font-size: min(1.875rem, 8.6vw); line-height: 1.15; }
+html:root body.course-ui #main .page-missing p { font: 400 1rem/1.5 var(--d-font); }
+html:root body.course-ui #main .page-missing-actions { gap: 8px; width: 100%; margin-top: 12px; }
+html:root body.course-ui #main .page-missing-actions .d-btn { flex: 1 1 auto; }
+html:root body.course-ui #main .page-missing-stamp { width: 184px; }
+
+/* ── Descargar el programa ── la ventana que pide nombre y correo, igual que «Avísame» (celular-sitio.css): una hoja que sube desde abajo. */
+html:root body.course-ui > #syllabus-dialog { inset: auto 0 var(--keyboard, 0px); width: 100%; max-width: none; max-height: calc(var(--seen, 100dvh) - 28px); margin: 0; padding: 0 0 var(--m-safe); overflow: hidden auto; overscroll-behavior: contain; border: 0; border-top: 1px solid var(--d-line); border-radius: 24px 24px 0 0; background: var(--d-bg); color: var(--d-text); box-shadow: 0 -12px 40px rgb(0 0 0 / .3); }
+html:root body.course-ui > #syllabus-dialog::backdrop { background: rgb(0 20 17 / .62); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:root body.course-ui > #syllabus-dialog .dialog-heading { position: sticky; top: 0; z-index: 2; align-items: center; gap: 10px; min-height: 44px; margin: 0; padding: 16px 8px 8px var(--m-gutter); border: 0; background: var(--d-bg); }
+html:root body.course-ui > #syllabus-dialog .dialog-heading::before { content: ""; position: absolute; top: 8px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 99px; background: var(--d-line-strong); }
+html:root body.course-ui > #syllabus-dialog .dialog-heading h2 { min-width: 0; font: 400 min(1.375rem, 8vw)/1.2 var(--d-font-title); letter-spacing: -.01em; }
+html:root body.course-ui > #syllabus-dialog .dialog-heading form { flex: none; margin: 0 0 0 auto; }
+html:root body.course-ui > #syllabus-dialog .dialog-heading button { display: grid; place-content: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; font-size: 0; }
+html:root body.course-ui > #syllabus-dialog .dialog-heading button::before { content: ""; width: 24px; height: 24px; background: currentColor; -webkit-mask: var(--m-close) center / contain no-repeat; mask: var(--m-close) center / contain no-repeat; }
+html:root body.course-ui > #syllabus-dialog > p.muted { margin: 0; padding: 0 var(--m-gutter); color: var(--d-muted); font: 400 0.9375rem/1.5 var(--d-font); }
+html:root body.course-ui > #syllabus-dialog:has(.notify-done) > p.muted { display: none; } /* ya no hay nada que pedir */
+html:root body.course-ui > #syllabus-dialog .notify-form { gap: 16px; margin: 0; padding: 20px var(--m-gutter) 16px; }
+html:root body.course-ui > #syllabus-dialog .notify-form .muted { margin: 0; color: var(--d-muted); font: 400 0.8125rem/1.5 var(--d-font); }
+html:root body.course-ui > #syllabus-dialog .field { display: grid; gap: 8px; }
+html:root body.course-ui > #syllabus-dialog .field span { color: var(--d-text); font: 600 0.875rem/1.4 var(--d-font); }
+html:root body.course-ui > #syllabus-dialog .field input { min-width: 0; height: auto; min-height: 48px; padding: 10px 14px; border-radius: var(--m-r-s); background-color: var(--d-alt); font: 400 max(1rem, 16px)/1.4 var(--d-font); }
+html:root body.course-ui > #syllabus-dialog .check-field { gap: 12px; color: var(--d-text); font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.course-ui > #syllabus-dialog .check-field input { width: 22px; height: 22px; margin: 0; }
+html:root body.course-ui > #syllabus-dialog .notify-form > .d-btn { width: 100%; min-height: 52px; border-radius: var(--m-btn); font: 600 1rem/1.2 var(--d-font); }
+html:root body.course-ui > #syllabus-dialog .notify-done { position: relative; margin: 0; padding: 72px 0 8px; font: 500 1rem/1.45 var(--d-font); text-align: center; }
+html:root body.course-ui > #syllabus-dialog .notify-done::before { content: ""; position: absolute; top: 0; left: calc(50% - 28px); width: 56px; height: 56px; border-radius: 18px; background: var(--m-soft); }
+html:root body.course-ui > #syllabus-dialog .notify-done::after { content: ""; position: absolute; top: 14px; left: calc(50% - 14px); width: 28px; height: 28px; background: var(--d-accent); -webkit-mask: var(--cd-file) center / contain no-repeat; mask: var(--cd-file) center / contain no-repeat; }
+@media (prefers-reduced-motion: no-preference) {
+    html:root:not([data-a11y-calm]) body.course-ui > #syllabus-dialog[open] { animation: m-sube 280ms cubic-bezier(.05, .7, .1, 1); }
+    html:root:not([data-a11y-calm]) body.course-ui > #syllabus-dialog[open]::backdrop { animation: m-aparece 200ms ease-out; }
+}
+
+/* ── Barra de compra ── de la misma mano que la barra del campus. Mientras se escribe no está. */
+html:root body.course-ui { --cd-bar: calc(68px + var(--m-safe)); }
+html:root body.course-ui #sticky-buy { min-height: var(--cd-bar); padding: 0 0 var(--m-safe); border-top: 1px solid var(--d-line); background: var(--d-alt); box-shadow: none; }
+html:root body.course-ui #sticky-buy .sticky-buy-inner { gap: 14px; min-height: 67px; padding: 8px var(--m-gutter); }
+html:root body.course-ui #sticky-buy .sticky-buy-inner > div { flex: 1 1 0; display: grid; gap: 1px; }
+html:root body.course-ui #sticky-buy strong { max-width: none; color: var(--d-muted); font: 400 0.8125rem/1.35 var(--d-font); }
+html:root body.course-ui #sticky-buy span { color: var(--d-text); font: 600 min(1rem, 4.4vw)/1.3 var(--d-font); }
+html:root body.course-ui #sticky-buy .d-btn { min-height: 48px; padding: 8px min(20px, 5vw); border-radius: var(--m-btn); font: 600 0.9375rem/1.2 var(--d-font); }
+/* Con la letra agrandada, el nombre del curso deja su lugar al precio, que se ve entero. */
+html:root:is([data-a11y-scale], [data-a11y-text]) body.course-ui #sticky-buy strong { display: none; }
+html:root:is([data-a11y-scale], [data-a11y-text]) body.course-ui #sticky-buy span { font-size: min(1rem, 5.6vw); }
+html:root:is([data-a11y-scale], [data-a11y-text]) body.course-ui #sticky-buy .d-btn { max-width: 60vw; font-size: min(0.9375rem, 5.2vw); white-space: normal; }
+html:root body.course-ui:has(#sticky-buy[data-visible="true"]) :is(.back-to-top, .help-chat:not(:has(.help-panel:not([hidden])))) { bottom: calc(var(--cd-bar) + 12px); }
+html:root body.course-ui:has(#course-content:not([hidden])) #site-footer.d-footer { padding-bottom: var(--cd-bar); } /* al final de la página siempre está */
+html:root:has(body.course-ui #sticky-buy[data-visible="true"]) { scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+html:root[data-keyboard] body.course-ui #sticky-buy { display: none; }

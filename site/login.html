@@ -19,18 +19,25 @@
     <link rel="stylesheet" href="./css/solara-catalogo.css">
     <link rel="stylesheet" href="./css/solara-blog.css">
     <link rel="stylesheet" href="./css/solara-cuenta.css">
+    <link rel="stylesheet" href="./css/celular-sitio.css" media="screen and (max-width: 640px)">
+    <link rel="stylesheet" href="./css/celular-login.css" media="screen and (max-width: 640px)">
     <script type="module" src="./js/login.js"></script>
     <script type="module" src="./js/app.js"></script>
+    <script type="module" src="./js/celular-sitio.js"></script>
 </head>
 <body class="ui auth-ui" data-title-en="Sign in | Solara Field School" data-title-es="Iniciar sesión | Solara Field School">
     <a class="skip" href="#main" data-en="Skip to content" data-es="Ir al contenido">Skip to content</a>
-    <header class="top d-top">
+    <header class="top d-top" id="sales-header">
         <div class="d-wrap d-nav">
             <a class="brand d-brand" href="./"><img src="./media/solara-flor.png" alt="" width="32" height="32"><span>solara<small>Field School · Cartago</small></span></a>
             <nav id="main-navigation" aria-label="Main navigation" data-en-label="Main navigation" data-es-label="Principal">
                 <a href="./catalogo.html" data-en="Courses" data-es="Cursos">Courses</a>
                 <a href="./blog.html" data-en="Blog" data-es="Blog">Blog</a>
                 <a href="./organizaciones.html" data-en="Organizations" data-es="Organizaciones">Organizations</a>
+                <!-- Solo en el celular: lo que en la computadora está en los botones de arriba (celular-sitio.js). -->
+                <button class="solo-celular" id="menu-search" type="button" data-en="Search" data-es="Buscar">Search</button>
+                <button class="solo-celular" id="menu-settings" type="button" data-en="Settings" data-es="Configuración">Settings</button>
+                <button class="solo-celular" id="menu-account" type="button" role="link" data-en="Sign in" data-es="Iniciar sesión">Sign in</button>
             </nav>
             <div class="nav-actions">
                 <button class="d-icon-btn" id="open-cart" type="button"><span data-en="Cart" data-es="Carrito">Cart</span> <span id="cart-count">0</span></button>
@@ -62,6 +69,8 @@
                     <img class="auth-flower" src="./media/solara-flor.png" alt="" width="36" height="36">
                     <h1 id="auth-title" data-en="Sign in" data-es="Iniciar sesión">Sign in</h1>
                     <p class="auth-lead" data-en="Your courses, notes and certificates in one place." data-es="Tus cursos, notas y certificados en un solo lugar.">Your courses, notes and certificates in one place.</p>
+                    <!-- Solo en el celular: pasar de entrar a registrarse sin buscar el enlace del final (login.js). -->
+                    <div class="auth-tabs solo-celular" id="auth-tabs" role="group" aria-label="Your account" data-en-label="Your account" data-es-label="Tu cuenta"><button type="button" data-tab="login" aria-pressed="true" data-en="Sign in" data-es="Entrar">Sign in</button><button type="button" data-tab="signup" aria-pressed="false" data-en="Sign up" data-es="Registrarte">Sign up</button></div>
 
                     <form method="dialog" class="auth-form" id="login-form" novalidate>
                         <label class="auth-field"><span data-en="Your email" data-es="Tu correo">Your email</span><input class="auth-input" id="login-email" type="email" autocomplete="username" required placeholder="name@email.com" data-en-placeholder="name@email.com" data-es-placeholder="nombre@correo.com"></label>

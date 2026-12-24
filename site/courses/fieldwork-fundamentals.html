@@ -35,18 +35,25 @@
     <link rel="stylesheet" href="./css/solara-catalogo.css">
     <link rel="stylesheet" href="./css/solara-blog.css">
     <link rel="stylesheet" href="./css/solara-cuenta.css">
+    <link rel="stylesheet" href="./css/celular-sitio.css" media="screen and (max-width: 640px)">
+    <link rel="stylesheet" href="./css/celular-curso.css" media="screen and (max-width: 640px)">
     <script type="module" src="./js/course.js"></script>
     <script type="module" src="./js/app.js"></script>
+    <script type="module" src="./js/celular-sitio.js"></script>
 </head>
 <body class="ui course-ui" data-course="campo">
     <a class="skip" href="#main" data-en="Skip to content" data-es="Ir al contenido">Skip to content</a>
-    <header class="top d-top">
+    <header class="top d-top" id="sales-header">
         <div class="d-wrap d-nav">
             <a class="brand d-brand" href="./"><img src="./media/solara-flor.png" alt="" width="32" height="32"><span>solara<small>Field School · Cartago</small></span></a>
             <nav id="main-navigation" aria-label="Main navigation" data-en-label="Main navigation" data-es-label="Principal">
                 <a href="./catalogo.html" data-en="Courses" data-es="Cursos">Courses</a>
                 <a href="./blog.html" data-en="Blog" data-es="Blog">Blog</a>
                 <a href="./organizaciones.html" data-en="Organizations" data-es="Organizaciones">Organizations</a>
+                <!-- Solo en el celular: lo que en la computadora está en los botones de arriba (celular-sitio.js). -->
+                <button class="solo-celular" id="menu-search" type="button" data-en="Search" data-es="Buscar">Search</button>
+                <button class="solo-celular" id="menu-settings" type="button" data-en="Settings" data-es="Configuración">Settings</button>
+                <button class="solo-celular" id="menu-account" type="button" role="link" data-en="Sign in" data-es="Iniciar sesión">Sign in</button>
             </nav>
             <div class="nav-actions">
                 <button class="d-icon-btn" id="open-cart" type="button" data-count="0"><span data-en="Cart" data-es="Carrito">Cart</span> <span id="cart-count">0</span></button>
@@ -113,13 +120,15 @@
                             <button class="d-btn is-ghost cd-chair" id="scholarship-toggle" type="button" aria-expanded="false" aria-controls="scholarship-form" data-en="I have a scholarship code" data-es="Tengo un código de beca">I have a scholarship code</button>
                             <form method="dialog" class="cd-scholarship" id="scholarship-form" novalidate="" hidden="">
                                 <label for="scholarship-code" data-en="Code from your school or institution" data-es="Código de tu colegio o institución">Code from your school or institution</label>
-                                <div class="cd-scholarship-row"><input id="scholarship-code" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="BECA-XXXXXX" style="text-transform:uppercase"><button class="d-btn is-primary" type="submit" data-en="Use scholarship" data-es="Usar beca">Use scholarship</button></div>
+                                <div class="cd-scholarship-row"><input id="scholarship-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" maxlength="40" placeholder="BECA-XXXXXX" style="text-transform:uppercase"><button class="d-btn is-primary" type="submit" data-en="Use scholarship" data-es="Usar beca">Use scholarship</button></div>
                             </form>
                             <div class="cd-card-links"><button class="cd-cart-link" id="add-course" type="button">Add to cart</button><button class="cd-cart-link cd-share-link" id="share-course" type="button" data-en="Share" data-es="Compartir">Share</button></div>
                             <p class="form-message" id="buy-message" role="status" aria-live="polite"></p>
-                            <p class="buy-trust" data-en="Secure payment with PayPal · Progress saved in your account" data-es="Pago seguro con PayPal · Progreso guardado en tu cuenta">Secure payment with PayPal · Progress saved in your account</p>
+                            <p class="buy-trust"><span data-en="Secure payment with PayPal" data-es="Pago seguro con PayPal">Secure payment with PayPal</span><span class="solo-amplio"> · </span><span data-en="Progress saved in your account" data-es="Progreso guardado en tu cuenta">Progress saved in your account</span></p>
                         </div>
                     </div>
+                    <!-- Solo en el celular: aquí pasan los datos y las ventajas, para que la compra vaya antes (course.js). -->
+                    <div class="solo-celular" id="course-more"></div>
                     <div class="cd-includes">
                         <h2 class="buy-includes-title" data-en="This course includes" data-es="Este curso incluye">This course includes</h2>
                         <ul class="buy-includes" id="buy-includes"><li><span id="buy-duration">2 video lessons (0:24 of guided training)</span></li><li>Certificate of completion</li><li>Access from your browser, on computer or phone</li><li>Lessons in Spanish with support text in Spanish and English</li></ul>

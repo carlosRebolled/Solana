@@ -44,6 +44,7 @@ const heading = $('auth-title');
 const lead = card.querySelector('.auth-lead');
 const foot = card.querySelector('.auth-foot');
 const backButton = $('auth-back');
+const tabs = $('auth-tabs');
 // Estos textos los escribe este archivo en cada idioma (no el traductor general de data-en).
 for (const node of [heading, lead, backButton]) node.removeAttribute('data-en');
 
@@ -63,22 +64,22 @@ const passwordField = (id, label, attrs) => `<div class="auth-field"><label for=
 // Lista desplegable; la primera opción vacía obliga a elegir (o deja el campo opcional en blanco).
 const selectField = (id, label, options, { required = false, placeholder, selected }) => `<label class="auth-field"><span>${label}</span><select class="auth-input" id="${id}" ${required ? 'required' : ''}>
     <option value="">${placeholder}</option>${options.map(([value, es, en]) => `<option value="${value}"${value === selected ? ' selected' : ''}>${tr(es, en)}</option>`).join('')}</select></label>`;
-const emailField = (autocomplete) => field('login-email', tr('Tu correo', 'Your email'), `type="email" autocomplete="${autocomplete}" required placeholder="${tr('nombre@correo.com', 'name@email.com')}"`);
+const emailField = (autocomplete) => field('login-email', tr('Tu correo', 'Your email'), `type="email" autocomplete="${autocomplete}" autocapitalize="none" spellcheck="false" enterkeyhint="${mode === 'forgot' ? 'send' : 'next'}" required placeholder="${tr('nombre@correo.com', 'name@email.com')}"`);
 
 // Campos de «Crear cuenta» y «Completa tus datos» (políticas 1.0).
-const nameFields = () => `<div class="auth-pair">${field('signup-first', tr('Nombre', 'First name'), 'type="text" autocomplete="given-name" required minlength="2" maxlength="60"')}
-    ${field('signup-last', tr('Apellidos', 'Last name'), 'type="text" autocomplete="family-name" required minlength="2" maxlength="80"')}</div>`;
+const nameFields = () => `<div class="auth-pair">${field('signup-first', tr('Nombre', 'First name'), 'type="text" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" required minlength="2" maxlength="60"')}
+    ${field('signup-last', tr('Apellidos', 'Last name'), 'type="text" autocomplete="family-name" autocapitalize="words" enterkeyhint="next" required minlength="2" maxlength="80"')}</div>`;
 // Teléfono: país con bandera y código (+506, +52…) y aparte el número.
 const phoneField = () => `<div class="auth-field"><label for="signup-phone">${tr('Teléfono o WhatsApp', 'Phone or WhatsApp')}</label>
     <span class="auth-phone"><select class="auth-input" id="signup-phone-code" aria-label="${tr('País del teléfono', 'Phone country')}">${phoneOptions('US', tr)}</select>
-    <input class="auth-input" id="signup-phone" type="tel" autocomplete="tel-national" inputmode="tel" maxlength="20"></span></div>`;
+    <input class="auth-input" id="signup-phone" type="tel" autocomplete="tel-national" inputmode="tel" enterkeyhint="next" maxlength="20"></span></div>`;
 const phoneValue = () => joinPhone($('signup-phone-code').value, $('signup-phone').value);
 // El campo dice cuántos dígitos lleva el número en el país elegido.
 const showPhoneDigits = () => { if ($('signup-phone')) $('signup-phone').placeholder = tr(...phoneDigits($('signup-phone-code').value)); };
 const countryField = () => selectField('signup-country', tr('País de residencia', 'Country of residence'), countries, { required: true, placeholder: tr('Elige tu país', 'Choose your country'), selected: 'US' });
 const optionalFields = () => `<fieldset class="auth-optional"><legend>${tr('Opcional: nos ayuda a conocerte y mejorar los cursos', 'Optional: helps us know you and improve the courses')}</legend>
     ${phoneField()}
-    ${field('signup-profession', tr('Profesión u ocupación', 'Profession or occupation'), 'type="text" autocomplete="organization-title" maxlength="80"')}
+    ${field('signup-profession', tr('Profesión u ocupación', 'Profession or occupation'), 'type="text" autocomplete="organization-title" enterkeyhint="done" maxlength="80"')}
     ${selectField('signup-education', tr('Último nivel educativo', 'Highest level of education'), educationLevels, { placeholder: tr('Prefiero no decirlo', 'Prefer not to say') })}
 </fieldset>`;
 const consentFields = ({ adult, terms }) => `${adult ? `<label class="auth-check"><input id="signup-adult" type="checkbox" required> <span>${tr('Confirmo que soy mayor de 18 años.', 'I confirm I am 18 or older.')}</span></label>` : ''}
@@ -119,7 +120,7 @@ function renderQuickSignIn() {
     const active = demo ? [] : accountFeatures.quickSignIn ?? [];
     const box = $('auth-social');
     box.querySelector('.auth-social-row').innerHTML = QUICK.map(([id, name, icon]) => (active.includes(id)
-        ? `<a class="auth-social-btn" href="${esc(quickHref(id))}" data-quick="${id}">${icon}<span>${name}</span></a>`
+        ? `<a class="auth-social-btn" href="${esc(quickHref(id))}" data-quick="${id}">${icon}<span><span class="solo-celular">${tr('Continuar con', 'Continue with')} </span>${name}</span></a>`
         : `<button class="auth-social-btn d-soon" type="button" aria-disabled="true" data-soon="${name}" aria-label="${esc(tr(`${name} (próximamente)`, `${name} (coming soon)`))}">${icon}<span>${name}</span></button>`)).join('');
     const soon = QUICK.filter(([id]) => !active.includes(id)).map(([, name]) => name);
     const note = box.querySelector('.auth-soon-note');
@@ -156,10 +157,15 @@ function render() {
         complete: tr('Antes de seguir necesitamos estos datos, como piden nuestras condiciones. Lo opcional puedes dejarlo en blanco.', 'Before you continue we need these details, as our terms require. You can leave the optional ones blank.'),
         ready: explanations[explanation]?.()
     }[mode];
+    // En el celular, al registrarse, una frase más corta.
+    if (mode === 'signup') lead.innerHTML = `<span class="solo-amplio">${lead.textContent}</span><span class="solo-celular">${tr('Tus cursos, tu progreso y tus recibos, en cualquier dispositivo.', 'Your courses, progress and receipts, on any device.')}</span>`;
     backButton.hidden = ['login', 'signup', 'complete', 'ready'].includes(mode);
     backButton.textContent = mode === 'reset' ? tr('Volver', 'Back') : tr('Volver a iniciar sesión', 'Back to sign in');
     $('auth-social').hidden = !(mode === 'login' || mode === 'signup');
     renderQuickSignIn();
+    tabs.hidden = !(mode === 'login' || mode === 'signup');
+    for (const tab of tabs.children) tab.setAttribute('aria-pressed', String(tab.dataset.tab === mode));
+    card.dataset.view = mode;
 
     const fresh = document.createElement('form');
     fresh.className = 'auth-form';
@@ -167,7 +173,7 @@ function render() {
     fresh.noValidate = true;
     fresh.innerHTML = {
         login: `${emailField('username')}
-            ${passwordField('login-password', tr('Contraseña', 'Password'), `autocomplete="current-password" required placeholder="${tr('Tu contraseña', 'Your password')}"`)}
+            ${passwordField('login-password', tr('Contraseña', 'Password'), `autocomplete="current-password" enterkeyhint="go" required placeholder="${tr('Tu contraseña', 'Your password')}"`)}
             <div class="auth-row">
                 <a href="#recuperar" id="forgot-link">${tr('¿Olvidaste tu contraseña?', 'Forgot your password?')}</a></div>`,
         forgot: emailField('email'),
@@ -177,7 +183,7 @@ function render() {
         signup: `${demo ? `<p class="auth-demo-note" role="note">${tr('Demostración: puedes ver y llenar el formulario, pero aquí no se crea ninguna cuenta ni se guarda nada. Para ver el campus, entra con la cuenta de demostración.', 'Demo: you can see and fill in the form, but no account is created and nothing is saved here. To see the campus, sign in with the demo account.')}</p>` : ''}${nameFields()}
             ${emailField('email')}
             ${countryField()}
-            ${passwordField('login-password', tr('Contraseña', 'Password'), 'autocomplete="new-password" required minlength="10" aria-describedby="password-hint"')}
+            ${passwordField('login-password', tr('Contraseña', 'Password'), 'autocomplete="new-password" enterkeyhint="done" required minlength="10" aria-describedby="password-hint"')}
             ${passwordMeter()}
             ${optionalFields()}
             ${consentFields({ adult: true, terms: true })}`,
@@ -187,8 +193,8 @@ function render() {
             ${countryField()}
             ${optionalFields()}
             ${consentFields({ adult: account.user?.missing?.includes('adult'), terms: account.user?.missing?.includes('terms') })}`,
-        reset: `${passwordField('login-password', tr('Nueva contraseña', 'New password'), 'autocomplete="new-password" required minlength="10" aria-describedby="password-hint"')}
-            ${passwordField('login-password-2', tr('Confirmar contraseña', 'Confirm password'), 'autocomplete="new-password" required minlength="10"')}
+        reset: `${passwordField('login-password', tr('Nueva contraseña', 'New password'), 'autocomplete="new-password" enterkeyhint="next" required minlength="10" aria-describedby="password-hint"')}
+            ${passwordField('login-password-2', tr('Confirmar contraseña', 'Confirm password'), 'autocomplete="new-password" enterkeyhint="go" required minlength="10"')}
             ${passwordMeter()}${matchNote()}`,
         ready: ''
     }[mode];
@@ -221,7 +227,7 @@ function render() {
             : `<span>${tr('¿Ya tienes cuenta?', 'Already have an account?')}</span> ${link('login', tr('Inicia sesión', 'Sign in'))}`;
 }
 
-const say = (text, isError, input) => formMessage(form, text, isError, input);
+const say = (text, isError, input) => { formMessage(form, text, isError, input); showSubmit(); };
 const invalid = (input, text) => say(text, true, input);
 
 // Campo del formulario que corresponde a cada dato que revisa el servidor (error.details.field).
@@ -234,7 +240,7 @@ function showFailure(error) {
     if (mode === 'login' && error.status === 401) $('login-password').focus();
 }
 
-function switchTo(next, why = null) {
+function switchTo(next, why = null, focus = true) {
     mode = next;
     notice = null;
     explanation = why;
@@ -245,6 +251,9 @@ function switchTo(next, why = null) {
         history.replaceState(null, '', `${location.pathname}${location.search}${{ signup: '#crear', forgot: '#recuperar', complete: '#completar' }[next] ?? ''}`);
     }
     render();
+    // En el celular se llega desde el final de un formulario largo, y Safari no sube solo hasta el campo.
+    if (matchMedia('(max-width: 640px)').matches && heading.getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: 'instant' });
+    if (!focus) return;
     if (mode !== 'ready') return form.querySelector('input')?.focus();
     // Sin campos, se empieza por el título para que el lector de pantalla lea la explicación.
     heading.tabIndex = -1;
@@ -357,11 +366,15 @@ function demoSubmit(password) {
 
 // Pide el enlace para elegir contraseña. El servidor responde lo mismo exista o no la cuenta.
 async function requestLink(email, button) {
+    delete form.dataset.sent;
     button.disabled = true;
     say(tr('Un momento…', 'One moment…'));
     try {
         await api('POST', '/api/auth/forgot', { email: email.value });
         say(tr('Si el correo tiene una cuenta, te enviamos un enlace para elegir una contraseña nueva. Vence en 1 hora.', 'If the email has an account, we sent you a link to choose a new password. It expires in 1 hour.'));
+        // En el celular el aviso lleva un sobre y el botón ofrece enviar otro (css/celular-login.css).
+        form.dataset.sent = '';
+        button.innerHTML = `<span class="solo-amplio">${tr('Enviar enlace de recuperación', 'Send recovery link')}</span><span class="solo-celular">${tr('Enviar otro enlace', 'Send another link')}</span>`;
         button.disabled = false;
     } catch (error) {
         showFailure(error);
@@ -415,6 +428,12 @@ card.addEventListener('click', (event) => {
         if (soon.classList.contains('d-soon')) say(tr(`Próximamente podrás entrar con ${soon.dataset.soon}. Por ahora usa tu correo.`, `Signing in with ${soon.dataset.soon} is coming soon. For now use your email.`));
         return;
     }
+    // En el celular, las dos pestañas de arriba: sin llevar el foco al primer campo, para que el teclado no tape el formulario nuevo.
+    const tab = event.target.closest('[data-tab]');
+    if (tab) {
+        if (tab.dataset.tab !== mode) switchTo(tab.dataset.tab, null, false);
+        return;
+    }
     const switcher = event.target.closest('[data-mode]');
     if (switcher) {
         event.preventDefault();
@@ -422,6 +441,37 @@ card.addEventListener('click', (event) => {
         return;
     }
     if (event.target.closest('#auth-back')) switchTo('login');
+});
+
+// Celular: con el teclado abierto, la página sube lo justo para ver, junto con el campo, el botón principal. Si no caben los dos,
+// lo que va debajo del campo (su error o los requisitos de la contraseña) y, si tampoco, el campo entero.
+const root = document.documentElement;
+function showSubmit() {
+    const field = document.activeElement?.closest('#login-form .auth-field');
+    if (!field || !root.hasAttribute('data-keyboard')) return;
+    let help = field.closest('.auth-pair') ?? field;
+    while (help.nextElementSibling?.matches('.auth-message:not(:empty), .pw-meter')) help = help.nextElementSibling;
+    const view = window.visualViewport;
+    const [start, tall] = view ? [view.offsetTop, view.height] : [0, innerHeight];
+    // Mientras se escribe, arriba solo queda fijo el aviso de la demostración: el encabezado sube con la página.
+    const top = Math.max(start, parseFloat(root.style.getPropertyValue('--env-banner-h')) || 0);
+    const move = [form.querySelector('[type="submit"]'), help, field].map((node) => node.getBoundingClientRect().bottom + 8 - (start + tall)).find((distance) => field.getBoundingClientRect().top - distance >= top);
+    if (move > 0) scrollBy({ top: move, behavior: 'instant' });
+}
+// Un momento después: el teléfono primero acerca el campo por su cuenta.
+let showing = 0;
+const showSubmitSoon = () => { clearTimeout(showing); showing = setTimeout(showSubmit, 90); };
+new MutationObserver(showSubmitSoon).observe(root, { attributes: true, attributeFilter: ['data-keyboard'] });
+window.visualViewport?.addEventListener('resize', showSubmitSoon);
+for (const type of ['focusin', 'input']) card.addEventListener(type, showSubmitSoon);
+// La tecla «siguiente» pasa al otro campo y «listo» cierra el teclado; sin esto, las dos enviarían el formulario a medias.
+card.addEventListener('keydown', (event) => {
+    const hint = event.target.getAttribute('enterkeyhint');
+    if (event.key !== 'Enter' || event.isComposing || !root.hasAttribute('data-keyboard') || !['next', 'done'].includes(hint)) return;
+    event.preventDefault();
+    const fields = [...form.querySelectorAll('input.auth-input')];
+    if (hint === 'done') event.target.blur();
+    else fields[fields.indexOf(event.target) + 1]?.focus();
 });
 
 onLanguage(render);

@@ -1,0 +1,272 @@
+/* ── Lo común de las páginas del sitio en el celular (640 px o menos) ────────────────────────────────────
+   Encabezado, menú, buscador, configuración, pie, ayuda y ventanas de la portada, el catálogo, los cursos, el pago y el inicio de
+   sesión. Lo propio de cada una está en celular-portada.css, celular-catalogo.css, celular-curso.css, celular-pago.css y
+   celular-login.css, que van después de esta.
+   La misma idea que el campus (celular-campus.css): una columna, una sola superficie por lista, fotos pequeñas, botones grandes y
+   aire. Se carga con media="screen and (max-width: 640px)": en la tableta, en la computadora y al imprimir no cambia nada.
+   Los márgenes van en px, para que la letra grande no se coma el ancho; la letra, en rem. Los selectores llevan el id de su zona
+   (#sales-header, #main, #site-footer…) para ganarle a las hojas de siempre sin repetir clases. */
+
+/* ── Medidas ── las del campus. */
+html:root body.ui {
+    --m-gutter: 16px; --m-r: 20px; --m-r-s: 12px; --m-btn: 14px; --m-top-h: 56px; --m-search-h: 56px;
+    --m-safe: env(safe-area-inset-bottom, 0px);
+    --m-soft: color-mix(in srgb, var(--d-accent) 14%, transparent); /* fondo de los íconos */
+    --m-next: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 5 7 7-7 7'/%3E%3C/svg%3E");
+    --m-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 6 12 12M18 6 6 18'/%3E%3C/svg%3E");
+    -webkit-tap-highlight-color: transparent;
+}
+html:root body.ui .d-wrap { padding-inline: var(--m-gutter); }
+
+/* ── Aviso del entorno (demostración o local) ── un renglón delgado: el texto completo sigue para el lector de pantalla. */
+html:root body.ui > .env-banner { flex-wrap: nowrap; padding: 3px 16px; font: 600 min(0.75rem, 3.6vw)/1.5 var(--d-font); }
+html:root body.ui > .env-banner strong { font-weight: 600; letter-spacing: 0; }
+html:root body.ui > .env-banner span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ── Encabezado ── la marca y cuatro botones en una fila de 56 px; debajo, buscar. Al bajar solo queda la primera: la de buscar se
+   desvanece y deja pasar los toques, sin cambiar el alto (así la página no salta). El fondo lo pinta ::before: arriba, detrás de las dos;
+   al bajar, solo detrás de la primera. */
+html:root body.ui #sales-header { border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; }
+html:root body.ui #sales-header::before { content: ""; position: absolute; inset: 0 0 auto; z-index: -1; box-sizing: border-box; height: 100%; background: var(--d-bg); }
+html:root body.ui #sales-header[data-scrolled="true"]:not(:has(.d-search:is(:focus-within, .is-open)))::before { height: var(--m-top-h); border-bottom: 1px solid var(--d-line); }
+html:root body.ui #sales-header .d-nav { flex-wrap: wrap; gap: 0; min-height: 0; padding: 0 var(--m-gutter); }
+html:root body.ui #sales-header .d-nav > * { pointer-events: auto; }
+html:root body.ui #sales-header .d-nav:not(:has(> .d-search))::after { content: ""; order: 10; flex: 0 0 100%; height: var(--m-search-h); }
+html:root body.ui #sales-header .d-brand { flex: 1 1 0; gap: 10px; min-width: 0; height: var(--m-top-h); font: 500 min(1.3125rem, 7vw)/1 var(--d-font-title); }
+html:root body.ui #sales-header .d-brand small { display: none; }
+html:root body.ui #sales-header .d-brand img { width: 30px; height: 30px; }
+html:root body.ui #sales-header .nav-actions { gap: 8px; height: var(--m-top-h); }
+/* Miden 36 px, pero se tocan como de 44. */
+html:root body.ui #sales-header .nav-actions > :is(#open-cart, #settings-toggle, #account-link, #navigation-toggle) { position: relative; flex: none; width: 36px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--d-text); }
+html:root body.ui #sales-header .nav-actions > :is(#open-cart, #settings-toggle, #account-link, #navigation-toggle)::after { content: ""; position: absolute; inset: -4px; width: auto; height: auto; border: 0; border-radius: 50%; background: none; }
+html:root body.ui #sales-header :is(.d-settings-text, .account-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html:root body.ui #sales-header .d-settings-icon { width: 22px; height: 22px; }
+html:root body.ui #sales-header #open-cart::before { width: 24px; height: 24px; }
+html:root body.ui #sales-header #cart-count { top: -1px; right: -3px; min-width: 18px; height: 18px; box-shadow: 0 0 0 2px var(--d-bg); font-size: 11px; }
+html:root body.ui #sales-header .nav-actions > #account-link { background: var(--d-accent); color: var(--d-accent-ink); }
+html:root body.ui #sales-header #account-link svg { width: 20px; height: 20px; }
+html:root body.ui #sales-header #account-link .account-caret { display: none; }
+html:root body.ui #sales-header .d-login.has-unread::before { content: ""; position: absolute; top: -3px; right: -3px; box-sizing: border-box; width: 14px; height: 14px; border: 2px solid var(--d-bg); border-radius: 50%; background: var(--d-warning, #F5C451); }
+/* «Menú» se dibuja como tres rayas y, abierto, como una equis; su nombre sigue para quien no ve la pantalla. */
+html:root body.ui #sales-header .nav-actions > #navigation-toggle { font-size: 0; }
+html:root body.ui #sales-header #navigation-toggle::before { content: ""; width: 26px; height: 26px; background: currentColor; -webkit-mask: var(--m-menu) center / contain no-repeat; mask: var(--m-menu) center / contain no-repeat; --m-menu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round'%3E%3Cpath d='M4 7.5h16M4 12h16M4 16.5h16'/%3E%3C/svg%3E"); }
+html:root body.ui #sales-header #navigation-toggle[aria-expanded="true"]::before { --m-menu: var(--m-close); }
+
+/* Lo de atrás, oscurecido mientras hay una hoja abierta: tocarlo la cierra (ui.js y settings.js). */
+html:root body.ui #sales-header:has(#navigation-toggle[aria-expanded="true"], #settings-toggle[aria-expanded="true"])::after { content: ""; position: fixed; inset: 0; z-index: -2; background: rgb(0 20 17 / .62); pointer-events: auto; }
+html:root body.ui #sales-header:has(#settings-toggle[aria-expanded="true"])::after { z-index: 1; }
+
+/* ── Menú ── una hoja a todo el ancho, debajo de la fila de arriba: las páginas en grande, luego buscar y configuración, y la cuenta. */
+html:root body.ui #sales-header #main-navigation { position: absolute; top: var(--m-top-h); right: 0; left: 0; z-index: 2; display: none; flex-direction: column; align-items: stretch; gap: 0; box-sizing: border-box; max-height: calc(100dvh - var(--m-top-h) - var(--env-banner-h, 0px)); margin: 0; padding: 4px var(--m-gutter) 20px; overflow-y: auto; overscroll-behavior: contain; border: 0; border-bottom: 1px solid var(--d-line); border-radius: 0 0 24px 24px; background: var(--d-bg); box-shadow: 0 24px 40px rgb(0 0 0 / .25); }
+html:root body.ui #sales-header:has(#navigation-toggle[aria-expanded="true"]) #main-navigation { display: flex; }
+html:root body.ui #sales-header #main-navigation > :is(a, button) { display: flex; flex: none; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 8px 0; border: 0; border-bottom: 1px solid var(--d-line); border-radius: 0; background: none; color: var(--d-text); font: 400 1.375rem/1.25 var(--d-font-title); letter-spacing: -.01em; text-align: left; text-decoration: none; cursor: pointer; }
+html:root body.ui #sales-header #main-navigation > a[aria-current="page"] { color: var(--d-accent); }
+html:root body.ui #sales-header #main-navigation > :is(a, #menu-search, #menu-settings)::after { content: ""; flex: none; width: 20px; height: 20px; margin-left: auto; background: var(--d-muted); -webkit-mask: var(--m-next) center / contain no-repeat; mask: var(--m-next) center / contain no-repeat; }
+html:root body.ui #sales-header #main-navigation > :is(#menu-search, #menu-settings) { min-height: 52px; font: 500 1rem/1.3 var(--d-font); letter-spacing: 0; }
+html:root body.ui #sales-header #main-navigation > :is(#menu-search, #menu-settings)::before { content: ""; flex: none; width: 22px; height: 22px; background: var(--d-accent); -webkit-mask: var(--m-icon) center / contain no-repeat; mask: var(--m-icon) center / contain no-repeat; }
+html:root body.ui #sales-header #menu-search { --m-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.8-3.8'/%3E%3C/svg%3E"); }
+html:root body.ui #sales-header #menu-settings { --m-icon: var(--d-icon-gear); }
+html:root body.ui #sales-header #main-navigation > #menu-settings { border-bottom: 0; }
+html:root body.ui #sales-header #main-navigation > #menu-account { justify-content: center; min-height: 50px; margin-top: 8px; padding: 10px 20px; border: 0; border-radius: var(--m-btn); background: var(--d-accent); color: var(--d-accent-ink); font: 600 1rem/1.2 var(--d-font); letter-spacing: 0; text-align: center; }
+
+/* ── Buscador ── su fila y, al tocarla, la pantalla entera: el campo arriba y los resultados debajo. */
+html:root body.ui #sales-header .d-search { position: static; order: 10; flex: 0 0 100%; box-sizing: border-box; min-width: 0; height: var(--m-search-h); padding: 0 0 10px; }
+html:root body.ui #sales-header .d-search-field { height: 46px; padding: 0 10px 0 16px; border-radius: 999px; background: var(--d-alt); box-shadow: none; }
+html:root body.ui #sales-header .d-search-field svg { width: 18px; height: 18px; }
+html:root body.ui #sales-header .d-search-field input { font-size: max(1rem, 16px); }
+html:root body.ui #sales-header .d-search-field input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; background: var(--d-text); -webkit-mask: var(--m-close) center / 20px no-repeat; mask: var(--m-close) center / 20px no-repeat; }
+html:root body.ui #sales-header :is(.d-search-key, .d-search-hint, .d-search-mark, .d-search-num, .d-search-close kbd, .d-search-enter) { display: none; }
+html:root body.ui #sales-header[data-scrolled="true"] .d-search:not(:focus-within, .is-open) { opacity: 0; pointer-events: none; }
+html:root body.ui #sales-header .d-search-panel { top: 100%; right: 0; left: 0; box-sizing: border-box; width: auto; height: calc(var(--seen, 100dvh) - var(--m-top-h) - var(--m-search-h)); max-height: none; padding: 4px var(--m-gutter) calc(24px + var(--m-safe)); overscroll-behavior: contain; border: 0; border-radius: 0; background: var(--d-bg); box-shadow: none; }
+html:root body.ui #sales-header .d-search-head { padding: 0 0 8px; }
+html:root body.ui #sales-header .d-search-title { color: var(--d-muted); font: 600 0.8125rem/1.4 var(--d-font); letter-spacing: 0; }
+html:root body.ui #sales-header .d-search-empty { padding: 0 0 16px; color: var(--d-text); font: 400 0.9375rem/1.5 var(--d-font); }
+html:root body.ui #sales-header .d-search-list { display: block; overflow: hidden; border: 1px solid var(--d-line); border-radius: 16px; background: var(--d-alt); }
+html:root body.ui #sales-header .d-search-list:empty { display: none; }
+html:root body.ui #sales-header .d-search-list li + li { border-top: 1px solid var(--d-line); }
+html:root body.ui #sales-header .d-search-row { display: grid; grid-template-columns: minmax(0, 1fr) 18px; align-content: center; align-items: center; gap: 2px 12px; box-sizing: border-box; min-height: 60px; padding: 10px 16px; border-radius: 0; font: 500 0.9375rem/1.35 var(--d-font); }
+html:root body.ui #sales-header .d-search-kind { grid-column: 1; max-width: none; color: var(--d-muted); font: 400 0.8125rem/1.35 var(--d-font); text-align: left; }
+html:root body.ui #sales-header .d-search-row::after { content: ""; grid-area: 1 / 2 / span 2 / 3; width: 18px; height: 18px; background: var(--d-muted); -webkit-mask: var(--m-next) center / contain no-repeat; mask: var(--m-next) center / contain no-repeat; }
+@media (hover: none) { html:root body.ui #sales-header li:first-child > .d-search-row[aria-selected="true"] { background: transparent; } } /* con el dedo no hay una fila elegida */
+html:root body.ui #sales-header .d-search-foot { flex-wrap: nowrap; gap: 10px; margin: 16px 0 0; padding: 0; border: 0; }
+html:root body.ui #sales-header :is(.d-search-close, .d-search-submit) { flex: 1 1 0; justify-content: center; min-width: 0; min-height: 48px; margin: 0; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--m-btn); font: 600 0.9375rem/1.2 var(--d-font); }
+html:root body.ui #sales-header .d-search-close { border-color: var(--d-line-strong); color: var(--d-text); }
+
+/* ── Configuración ── una hoja que sube desde abajo, con lo mismo que en el menú del campus. */
+html:root body.ui #sales-header #settings-panel { position: fixed; inset: auto 0 0; z-index: 2; gap: 20px; box-sizing: border-box; width: auto; max-width: none; max-height: calc(100dvh - 28px); padding: 0 var(--m-gutter) calc(16px + var(--m-safe)); overflow: hidden auto; overscroll-behavior: contain; border: 0; border-top: 1px solid var(--d-line); border-radius: 24px 24px 0 0; background: var(--d-bg); box-shadow: 0 -12px 40px rgb(0 0 0 / .3); }
+html:root body.ui #sales-header #settings-panel[hidden] { display: none; }
+html:root body.ui #settings-panel .d-settings-head { position: sticky; top: 0; z-index: 2; min-height: 44px; margin: 0 calc(var(--m-gutter) * -1) -12px; padding: 16px 8px 4px var(--m-gutter); background: var(--d-bg); font: 400 min(1.375rem, 8vw)/1.2 var(--d-font-title); letter-spacing: -.01em; }
+html:root body.ui #settings-panel .d-settings-close { display: grid; place-content: center; width: 44px; height: 44px; border-radius: 50%; color: var(--d-text); font-size: 0; }
+html:root body.ui #settings-panel .d-settings-row { gap: 8px; }
+html:root body.ui #settings-panel .d-settings-row[hidden] { display: none; }
+html:root body.ui #settings-panel .d-settings-label { color: var(--d-muted); font: 500 0.8125rem/1.4 var(--d-font); letter-spacing: 0; text-transform: none; }
+html:root body.ui #settings-panel .d-segment { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(4.25rem, 100% / var(--count, 2) - 12px)), 1fr)); background: var(--d-alt); }
+html:root body.ui #settings-panel .d-segment button { min-height: 40px; font: 500 0.8125rem/1.2 var(--d-font); }
+html:root body.ui #settings-panel .d-range { grid-template-columns: auto minmax(0, 1fr) auto; margin-top: 4px; }
+html:root body.ui #settings-panel .d-range input { min-height: 40px; }
+html:root body.ui #settings-panel .d-range-value { grid-column: 1 / -1; font-size: 0.8125rem; text-align: center; }
+html:root body.ui #settings-panel .d-settings-toggles { gap: 0; padding: 0; border-block: 1px solid var(--d-line); }
+html:root body.ui #settings-panel .d-switch { min-height: 48px; font-size: 0.9375rem; }
+html:root body.ui #settings-panel .d-switch + .d-switch { border-top: 1px solid var(--d-line); }
+html:root body.ui #settings-panel .d-switch-badge { padding: 4px 12px; font-size: 0.8125rem; }
+html:root body.ui #settings-panel .d-settings-foot { justify-content: flex-start; gap: 0 24px; margin-top: -8px; }
+html:root body.ui #settings-panel .d-link { min-height: 44px; font-size: 0.875rem; font-weight: 600; text-align: left; }
+
+/* Menú de la cuenta: debajo de su botón, con filas para el pulgar. */
+html:root body.ui #sales-header .account-menu { top: calc(100% - 4px); width: min(17rem, 100vw - 32px); max-width: none; padding: 6px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); box-shadow: 0 16px 40px rgb(0 0 0 / .35); }
+html:root body.ui #sales-header .account-menu ul { gap: 0; }
+html:root body.ui #sales-header .account-menu :is(a, button) { min-height: 48px; padding: 8px 14px; border-radius: 14px; font: 500 0.9375rem/1.3 var(--d-font); }
+
+/* ── Títulos y botones ── */
+html:root body.ui #main .d-eyebrow { margin: 0 0 4px; color: var(--d-accent); font: 600 0.8125rem/1.4 var(--d-font); letter-spacing: 0; text-transform: none; }
+html:root body.ui #main .d-title { font-size: min(1.5rem, 8.5vw); line-height: 1.2; }
+html:root body.ui #main .d-lead { margin: 8px 0 0; font: 400 0.9375rem/1.5 var(--d-font); }
+html:root body.ui #main .d-btn { box-sizing: border-box; min-height: 50px; padding: 10px 20px; border-radius: var(--m-btn); font: 600 1rem/1.2 var(--d-font); }
+html:root body.ui #main .d-btn.is-arrow::after { width: 1rem; height: 1rem; }
+
+/* ── Pie ── la ilustración, baja; los enlaces en dos columnas y lo demás en pequeño. */
+html:root body.ui #site-footer .d-footer-art img { height: max(118px, 27vw); margin-block: -1px; } /* un punto de más por lado: así no asoma una línea en el borde */
+html:root body.ui #site-footer .d-footer-main { gap: 16px; padding-block: 4px 16px; }
+html:root body.ui #site-footer .d-footer-col h2 { margin: 0 0 2px; padding: 0; border: 0; color: var(--foot-muted); font: 600 0.8125rem/1.6 var(--d-font); }
+html:root body.ui #site-footer .d-footer-col ul { gap: 0 16px; }
+html:root body.ui #site-footer .d-footer-col a { display: flex; align-items: center; min-width: 0; min-height: 44px; overflow-wrap: anywhere; font: 400 min(0.875rem, 5.4vw)/1.25 var(--d-font); }
+html:root body.ui #site-footer .d-footer-col:nth-child(3) { grid-column: 1 / -1; }
+html:root body.ui #site-footer .d-footer-col:nth-child(3) ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* «Escríbenos» y el correo ya están en sus listas: aquí sobran los dos círculos y el segundo enlace al formulario. */
+html:root body.ui #site-footer :is(.d-footer-circles, .d-footer-contact li:has(.d-footer-write)) { display: none; }
+html:root body.ui #site-footer .d-footer-contact { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; padding-top: 12px; border-top: 1px solid var(--foot-line); }
+html:root body.ui #site-footer .d-footer-contact strong { font: 600 0.9375rem/1.5 var(--d-font); }
+html:root body.ui #site-footer .d-footer-contact ul { display: contents; }
+html:root body.ui #site-footer .d-footer-contact li { flex-direction: row-reverse; color: var(--foot-muted); font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.ui #site-footer .d-footer-contact li:has(a) { flex: 1 1 100%; justify-content: flex-end; }
+html:root body.ui #site-footer .d-footer-contact li a { display: flex; align-items: center; min-height: 44px; }
+html:root body.ui #site-footer .d-footer-bottom { gap: 4px; padding-top: 14px; }
+html:root body.ui #site-footer .d-footer-brand { display: none; }
+html:root body.ui #site-footer .d-footer-small { gap: 0 20px; }
+html:root body.ui #site-footer :is(.d-footer-settings, .d-footer-small-link) { display: inline-flex; align-items: center; min-height: 44px; }
+html:root body.ui #site-footer :is(.d-footer-note, .d-footer-legal) { font: 400 0.75rem/1.5 var(--d-font); }
+
+/* ── Ayuda ── una hoja a todo el ancho, como en el campus; mientras está abierta, su botón no se ve. */
+html:root body.ui .help-chat:has(.help-panel:not([hidden])) { right: 0; bottom: var(--keyboard, 0px); left: 0; z-index: 41; display: block; }
+html:root body.ui .help-chat:has(.help-panel:not([hidden]))::before { content: ""; position: fixed; inset: 0; z-index: -1; background: rgb(0 20 17 / .62); }
+html:root body.ui .help-chat:has(.help-panel:not([hidden])) .help-bubble { display: none; }
+html:root body.ui .help-chat .help-bubble .help-icon { width: 18.4px; height: 13.6px; } /* en px: con la letra grande se salía de su círculo */
+html:root body.ui .help-panel { box-sizing: border-box; width: 100%; max-height: calc(var(--seen, 100dvh) - var(--env-banner-h, 0px) - 24px) !important; padding-bottom: var(--m-safe); border-width: 1px 0 0; border-radius: 24px 24px 0 0; background: var(--d-bg); color: var(--d-text); box-shadow: 0 -12px 40px rgb(0 0 0 / .35); }
+html:root body.ui .help-panel .help-header { position: sticky; top: 0; z-index: 1; padding: 16px 8px 8px var(--m-gutter); border: 0; background: var(--d-bg); }
+html:root body.ui .help-panel .help-header h2 { color: var(--d-text); font: 400 min(1.375rem, 8vw)/1.2 var(--d-font-title); letter-spacing: -.01em; }
+html:root body.ui .help-panel .help-close { display: grid; place-content: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--d-text); font-size: 0; }
+html:root body.ui .help-panel .help-body { padding: 4px var(--m-gutter) var(--m-gutter); }
+html:root body.ui .help-panel .help-intro { margin: 0 0 16px; color: var(--d-muted); font: 400 0.9375rem/1.5 var(--d-font); }
+
+/* ── Ventanas ── carrito, «Avísame», accesibilidad y recomendar: una hoja que sube desde abajo, igual que en el campus. */
+html:root body.ui > :is(#cart-dialog, #notify-dialog, #a11y-dialog, #referral-dialog) { inset: auto 0 var(--keyboard, 0px); box-sizing: border-box; width: 100%; min-width: 0; max-width: none; height: auto; max-height: calc(var(--seen, 100dvh) - 28px); margin: 0; padding: 0 0 var(--m-safe); overflow: hidden auto; overscroll-behavior: contain; border: 0; border-top: 1px solid var(--d-line); border-radius: 24px 24px 0 0; background: var(--d-bg); color: var(--d-text); box-shadow: 0 -12px 40px rgb(0 0 0 / .3); font-family: var(--d-font); }
+html:root body.ui > :is(#cart-dialog, #notify-dialog, #a11y-dialog, #referral-dialog)::backdrop { background: rgb(0 20 17 / .62); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* La rayita de arriba: dice que es una hoja. */
+html:root body.ui :is(#settings-panel .d-settings-head, #cart-dialog .dialog-heading, #notify-dialog .dialog-heading, #a11y-dialog .a11y-head, .help-panel .help-header)::before { content: ""; position: absolute; top: 8px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 99px; background: var(--d-line-strong); }
+/* Título y cerrar, siempre a la vista al bajar. */
+html:root body.ui > :is(#cart-dialog, #notify-dialog) .dialog-heading { position: sticky; top: 0; z-index: 2; align-items: center; gap: 10px; min-height: 44px; margin: 0; padding: 16px 8px 8px var(--m-gutter); border: 0; background: var(--d-bg); }
+html:root body.ui > :is(#cart-dialog, #notify-dialog) .dialog-heading h2 { min-width: 0; margin: 0; color: var(--d-text); font: 400 min(1.375rem, 8vw)/1.2 var(--d-font-title); letter-spacing: -.01em; }
+html:root body.ui > :is(#cart-dialog, #notify-dialog) .dialog-heading form { flex: none; margin: 0 0 0 auto; }
+html:root body.ui > :is(#cart-dialog, #notify-dialog) .dialog-heading button { display: grid; place-content: center; width: 44px; min-width: 0; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--d-text); font-size: 0; }
+html:root body.ui :is(#settings-panel .d-settings-close, #cart-dialog .dialog-heading button, #notify-dialog .dialog-heading button, #a11y-dialog .a11y-close, .help-panel .help-close)::before { content: ""; width: 24px; height: 24px; background: currentColor; -webkit-mask: var(--m-close) center / contain no-repeat; mask: var(--m-close) center / contain no-repeat; }
+/* Campos: 48 px y letra de 16 px o más, para que el teléfono no acerque la página al escribir. */
+html:root body.ui > :is(#cart-dialog, #notify-dialog) :is(input:not([type="checkbox"]), select) { box-sizing: border-box; min-width: 0; height: auto; min-height: 48px; padding: 10px 14px; border-radius: var(--m-r-s); background-color: var(--d-alt); font: 400 max(1rem, 16px)/1.4 var(--d-font); }
+
+/* Carrito: los cursos en una lista, el código, la suma y, siempre a la vista, el total y el botón. */
+html:root body.ui > #cart-dialog > p.muted:not(#checkout-status) { margin: 4px var(--m-gutter) 0; padding: 0; border: 0; background: none; font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.ui > #cart-dialog #cart-items { margin: 16px var(--m-gutter) 0; }
+html:root body.ui > #cart-dialog .cart-list { gap: 0; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.ui > #cart-dialog .cart-row { grid-template-columns: 64px minmax(0, 1fr) 44px; gap: 14px; padding: 14px 8px 14px 14px; border: 0; border-radius: 0; background: none; }
+html:root body.ui > #cart-dialog .cart-row + .cart-row { border-top: 1px solid var(--d-line); }
+html:root body.ui > #cart-dialog .cart-thumb { width: 64px; height: 64px; border: 0; border-radius: 14px; }
+html:root body.ui > #cart-dialog .cart-info strong { font: 600 0.9375rem/1.35 var(--d-font); }
+html:root body.ui > #cart-dialog .cart-info small { font-size: 0.8125rem; }
+html:root body.ui > #cart-dialog .cart-price { font: 600 0.9375rem/1.3 var(--d-font); }
+html:root body.ui > #cart-dialog .cart-remove { grid-column: 3; justify-content: center; justify-self: end; gap: 0; width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; font-size: 0; }
+html:root body.ui > #cart-dialog .cart-remove::before { width: 20px; height: 20px; }
+html:root body.ui > #cart-dialog .cart-code { margin-top: 20px; }
+html:root body.ui > #cart-dialog .cart-code label { color: var(--d-text); font: 600 0.875rem/1.4 var(--d-font); }
+html:root body.ui > #cart-dialog .cart-code button { min-height: 48px; padding: 0 18px; border-radius: var(--m-r-s); font: 600 0.9375rem/1.2 var(--d-font); }
+html:root body.ui > #cart-dialog .cart-code small { font-size: 0.8125rem; line-height: 1.5; }
+html:root body.ui > #cart-dialog .cart-sums div { padding: 3px 0; font-size: 0.875rem; }
+/* Vacío: la frase y el botón para elegir un curso; el total y el pago no hacen falta. */
+html:root body.ui > #cart-dialog .cart-empty { padding: 8px 0 16px; font: 400 0.9375rem/1.5 var(--d-font); }
+html:root body.ui > #cart-dialog .cart-empty a { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 52px; margin-top: 14px; padding: 8px 20px; border-radius: var(--m-btn); background: var(--d-accent); color: var(--d-accent-ink); font: 600 1rem/1.2 var(--d-font); text-decoration: none; }
+html:root body.ui > #cart-dialog:has(.cart-empty) .dialog-footer { display: none; }
+html:root body.ui > #cart-dialog .dialog-footer { position: sticky; bottom: 0; z-index: 1; gap: 12px; margin: 16px 0 0; padding: 14px var(--m-gutter) 16px; border-top: 1px solid var(--d-line); background: var(--d-bg); }
+html:root body.ui > #cart-dialog #cart-total { font: 600 0.9375rem/1.2 var(--d-font); }
+html:root body.ui > #cart-dialog #checkout { min-height: 52px; border-radius: var(--m-btn); font: 600 1rem/1.2 var(--d-font); }
+html:root body.ui > #cart-dialog #checkout-status { margin: -4px var(--m-gutter) 16px; font: 400 0.8125rem/1.5 var(--d-font); }
+html:root body.ui > #cart-dialog #checkout-status:empty { display: none; }
+
+/* «Avísame» */
+html:root body.ui > #notify-dialog > p.muted { margin: 0; padding: 0 var(--m-gutter); color: var(--d-muted); font: 400 0.9375rem/1.5 var(--d-font); }
+html:root body.ui > #notify-dialog .notify-form { gap: 16px; margin: 0; padding: 20px var(--m-gutter) 16px; }
+html:root body.ui > #notify-dialog .field { display: grid; gap: 8px; }
+html:root body.ui > #notify-dialog .field :is(label, span) { color: var(--d-text); font: 600 0.875rem/1.4 var(--d-font); }
+html:root body.ui > #notify-dialog .notify-phone { grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); gap: 8px; }
+html:root[data-a11y-scale] body.ui > #notify-dialog .notify-phone { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 374px) { html:root body.ui > #notify-dialog .notify-phone { grid-template-columns: minmax(0, 1fr); } }
+html:root body.ui > #notify-dialog .notify-phone select { padding-right: 32px; }
+html:root body.ui > #notify-dialog .check-field { gap: 12px; color: var(--d-text); font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.ui > #notify-dialog .check-field input { width: 22px; height: 22px; margin: 0; }
+html:root body.ui > #notify-dialog .notify-form > .d-btn { width: 100%; min-height: 52px; border-radius: var(--m-btn); font: 600 1rem/1.2 var(--d-font); }
+/* Listo: la campana y la frase, al centro. */
+html:root body.ui > #notify-dialog .notify-done { position: relative; margin: 20px var(--m-gutter) 24px; padding-top: 72px; font: 500 1rem/1.45 var(--d-font); text-align: center; }
+html:root body.ui > #notify-dialog .notify-done::before { content: ""; position: absolute; top: 0; left: calc(50% - 28px); width: 56px; height: 56px; border-radius: 18px; background: var(--m-soft); }
+html:root body.ui > #notify-dialog .notify-done::after { content: ""; position: absolute; top: 14px; left: calc(50% - 14px); width: 28px; height: 28px; background: var(--d-accent); -webkit-mask: var(--d-icon-bell) center / contain no-repeat; mask: var(--d-icon-bell) center / contain no-repeat; }
+
+/* Accesibilidad: las mismas superficies, y cada ajuste en su fila. */
+html:root body.ui > #a11y-dialog { --a11y-bg: var(--d-bg); --a11y-ink: var(--d-text); --a11y-muted: var(--d-muted); --a11y-line: var(--d-line-strong); --a11y-accent: var(--d-accent); --a11y-accent-ink: var(--d-accent-ink); padding: 0; }
+html:root body.ui > #a11y-dialog .a11y-form { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 0 var(--m-gutter); }
+html:root body.ui > #a11y-dialog .a11y-head { position: sticky; top: 0; z-index: 2; margin: 0 calc(var(--m-gutter) * -1) -16px; padding: 16px 8px 8px var(--m-gutter); background: var(--d-bg); }
+html:root body.ui > #a11y-dialog .a11y-head h2 { font: 400 min(1.375rem, 8vw)/1.2 var(--d-font-title); }
+html:root body.ui > #a11y-dialog .a11y-close { display: grid; place-content: center; width: 44px; height: 44px; border: 0; font-size: 0; }
+html:root body.ui > #a11y-dialog :is(.a11y-intro, .a11y-help) { font-size: 0.875rem; line-height: 1.5; }
+html:root body.ui > #a11y-dialog .a11y-section { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 0; border: 0; }
+html:root body.ui > #a11y-dialog .a11y-section h3 { color: var(--d-text); font: 400 min(1.1875rem, 7vw)/1.3 var(--d-font-title); letter-spacing: 0; text-transform: none; }
+html:root body.ui > #a11y-dialog .a11y-choice { gap: 0; }
+html:root body.ui > #a11y-dialog .a11y-choice legend { font-size: 0.875rem; font-weight: 600; }
+html:root body.ui > #a11y-dialog :is(.a11y-profiles, .a11y-options) { gap: 8px; }
+html:root body.ui > #a11y-dialog .a11y-choice > small { margin-top: 10px; }
+html:root body.ui > #a11y-dialog :is(.a11y-profile, .a11y-options span) { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 6px 16px; background: var(--d-alt); font-size: 0.9375rem; }
+html:root body.ui > #a11y-dialog :is(.a11y-profile[aria-pressed="true"], .a11y-options input:checked + span) { background: var(--d-accent); }
+html:root body.ui > #a11y-dialog .a11y-switch { gap: 14px; padding: 12px 16px; border: 1px solid var(--d-line); border-radius: var(--m-btn); background: var(--d-alt); }
+html:root body.ui > #a11y-dialog .a11y-switch input { width: 22px; height: 22px; }
+html:root body.ui > #a11y-dialog small { font-size: 0.8125rem; line-height: 1.45; }
+html:root body.ui > #a11y-dialog .a11y-foot { position: sticky; bottom: 0; z-index: 2; margin: 0 calc(var(--m-gutter) * -1); padding: 12px var(--m-gutter) calc(12px + var(--m-safe)); border-top: 1px solid var(--d-line); background: var(--d-bg); }
+html:root body.ui > #a11y-dialog .a11y-foot > button { flex: 1; min-width: 0; min-height: 48px; border-radius: var(--m-btn); font-size: min(0.9375rem, 5vw); line-height: 1.25; }
+
+/* Recomendar: el aviso de créditos. */
+html:root body.ui > #referral-dialog .rw-card { gap: 16px; padding: 16px var(--m-gutter) 12px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html:root body.ui > #referral-dialog .rw-close { top: 24px; right: 24px; width: 44px; height: 44px; }
+/* El enlace en su renglón y el botón debajo, sin otra caja alrededor. */
+html:root body.ui > #referral-dialog .rw-link { gap: 10px; padding: 0; border-radius: 0; background: none; }
+html:root body.ui > #referral-dialog .rw-link .rw-url { flex: 1 1 0; }
+html:root body.ui > #referral-dialog .rw-link .rw-button { min-height: 52px; border-radius: var(--m-btn); font: 600 1rem/1.2 var(--d-font); }
+html:root body.ui > #referral-dialog .rw-later { min-height: 44px; margin-top: -10px; }
+
+/* Entrar para guardar un favorito: una tarjeta abajo, a todo el ancho, en el lugar de los dos botones que flotan. */
+html:root body.ui :is(.back-to-top, .help-chat):has(~ #fav-login) { visibility: hidden; }
+html:root body.ui > #fav-login { right: var(--m-gutter); bottom: max(16px, var(--m-safe)); left: var(--m-gutter); box-sizing: border-box; width: auto; padding: 16px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.ui > #fav-login .d-btn { flex: 1 1 8rem; box-sizing: border-box; min-height: 48px; padding: 8px 16px; border-radius: var(--m-btn); font: 600 0.9375rem/1.2 var(--d-font); }
+
+/* En el pago, mientras debajo pasa el total o el botón de pagar (js/celular-sitio.js). Con el tabulador se sigue llegando a ellos. */
+html:root body.ui[data-clear] :is(.back-to-top, .help-bubble):not(:focus-visible) { opacity: 0; pointer-events: none; }
+
+/* ── Movimiento ── corto y suave. */
+@media (prefers-reduced-motion: no-preference) {
+    html:root:not([data-a11y-calm]) body.ui #sales-header .d-search { transition: opacity 160ms ease-out; }
+    html:root:not([data-a11y-calm]) body.ui #sales-header:has(#navigation-toggle[aria-expanded="true"]) #main-navigation { animation: m-baja 180ms ease-out; }
+    html:root:not([data-a11y-calm]) body.ui #sales-header #settings-panel:not([hidden]) { animation: m-sube 280ms cubic-bezier(.05, .7, .1, 1); }
+    html:root:not([data-a11y-calm]) body.ui > :is(#cart-dialog, #notify-dialog, #a11y-dialog, #referral-dialog)[open] { animation: m-sube 280ms cubic-bezier(.05, .7, .1, 1); }
+    html:root:not([data-a11y-calm]) body.ui > :is(#cart-dialog, #notify-dialog, #a11y-dialog, #referral-dialog)[open]::backdrop { animation: m-aparece 200ms ease-out; }
+}
+@keyframes m-sube { from { transform: translateY(35%); opacity: 0; } }
+@keyframes m-baja { from { transform: translateY(-8px); opacity: 0; } }
+@keyframes m-aparece { from { opacity: 0; } }
+
+/* ── Con el teclado abierto (js/phone-keyboard.js) ── las ventanas quedan encima de él y los botones flotantes no estorban. */
+html:root[data-keyboard] body.ui { --m-safe: 0px; }
+html:root[data-keyboard] body.ui :is(.back-to-top, .help-bubble) { visibility: hidden; }
+html:root[data-keyboard] body.ui :is(dialog, .help-panel) :is(input, textarea) { scroll-margin-block: 5.5rem 16px; }
