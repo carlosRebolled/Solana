@@ -454,6 +454,8 @@ test('chat en un celular con la letra al 175 %: nada se sale y se puede escribir
     expect(await page.locator('.chat-log').evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
     await page.goto('/campus.html#curso/campo/1');
     await launcher(page).click();
+    // La ventana sube desde abajo: se mide cuando ya llegó.
+    await panel(page).evaluate((node) => Promise.all(node.getAnimations().map((motion) => motion.finished)));
     const box = await page.locator('.chat-send').boundingBox();
     expect(box.x + box.width).toBeLessThanOrEqual(390);
     expect(box.y + box.height).toBeLessThanOrEqual(844);
