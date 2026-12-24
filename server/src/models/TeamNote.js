@@ -1,5 +1,5 @@
-// Modelo TeamNote (tabla team_notes): notas del equipo sobre un mensaje, una conversación, un curso o un artículo. No hay notas
-// sobre una persona, y ninguna sale hacia el campus.
+// Modelo TeamNote (tabla team_notes): notas del equipo sobre un mensaje, una conversación, un curso o un artículo. Las de
+// una persona van aparte (PersonNote.js), y ninguna sale hacia el campus.
 const COLUMN = { feedback: 'feedback_id', chat: 'chat_id', course: 'course_id', post: 'post_id' };
 export const NOTE_TYPES = Object.keys(COLUMN);
 

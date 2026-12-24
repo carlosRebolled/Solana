@@ -255,7 +255,7 @@ test('reembolso: muestra días, avance y garantía antes de confirmar', async ({
     await page.locator('[data-order="DEMO-1002"] [data-refund]').click();
     await expect(box(page)).toContainText('Se pagó hace 12 días');
     await expect(box(page)).toContainText('1 de 2 clases completadas: 50 %');
-    await expect(box(page)).toContainText('La decisión es tuya');
+    await expect(box(page)).toContainText('o con más de la mitad de un curso completado');
     await box(page).locator('[type="submit"]').click();
     await expect(page.locator('[data-order="DEMO-1002"]')).toContainText('Reembolsado');
 });

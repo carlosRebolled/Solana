@@ -1,6 +1,7 @@
 // El aula con el panel al lado: notas sobre el video, temario en forma de sendero, un aviso a la vez y el cierre de la clase y del
 // curso. Lo demás del aula (avance, servidor, certificados) está en aula.spec.mjs.
 import { test, expect } from '@playwright/test';
+import { passExam } from './examen.mjs';
 
 const open = async (page, { hash = '#curso/campo/1', progress = [], items = {}, lang = 'es', size = null } = {}) => {
     if (size) await page.setViewportSize(size);
@@ -138,13 +139,16 @@ test('al terminar el curso sale una sola ventana con el certificado, el sello, l
     await open(page, { hash: '#curso/campo/2', progress: ['campo:0'] });
     await expect(page.locator('.campus-toast')).toHaveCount(1);
     await page.locator('.toast-close').click();
+    await passExam(page);
+    await page.reload();
+    await expect(page.locator('#ws-complete')).toBeVisible();
     await finish(page);
     const dialog = page.locator('#finish-dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('h2')).toHaveText('Terminaste Fundamentos de trabajo de campo');
     await expect(dialog.locator('canvas')).toBeVisible();
     await expect(dialog.locator('.ps-visa')).toContainText('Fundamentos de trabajo de campo');
-    await expect(dialog).toContainText('Te quedan 3 tareas por entregar. No cambian tu certificado.');
+    await expect(dialog).toContainText('Te quedan 2 tareas por entregar. No cambian tu certificado.');
     await expect(dialog).toContainText('Ganaste');
     await expect(dialog.locator('.fin-next a')).toHaveAttribute('href', /^#catalogo\//);
     await expect(page.locator('.campus-toast')).toHaveCount(0);

@@ -92,6 +92,7 @@ async function ensureStillPayable(env, order) {
     if (ids.some((id) => owned.has(id))) problem = 'Ya tienes acceso a uno de los cursos de este pedido. No se hizo ningún cobro: vuelve a pagar solo los cursos que te faltan.';
     else if (onSale.length < ids.length) problem = 'Uno de los cursos de este pedido ya no está a la venta. No se hizo ningún cobro: quítalo del carrito y vuelve a intentarlo.';
     else if (coupon && coupon.max_uses !== null && coupon.used >= coupon.max_uses) problem = 'El código de descuento ya no tiene usos disponibles. No se hizo ningún cobro: revisa el total y vuelve a intentarlo.';
+    else if (coupon && await Coupon.usedBy(env.DB, coupon.code, order.user_id)) problem = 'Ya usaste este código de descuento en otra compra. No se hizo ningún cobro: quítalo y vuelve a intentarlo.';
     if (!problem) return;
     await Order.releaseCapture(env.DB, order.id);
     await Order.cancelIfPending(env.DB, order.id);
@@ -236,9 +237,8 @@ async function disputeNotice(env, type, resource) {
     }
 }
 
-// Dinero que PayPal devolvió. Un reembolso completo quita el acceso, como «Reembolsar» del panel. Uno
-// parcial, o un cobro que PayPal revirtió (disputa o contracargo), solo queda anotado en el pedido para que
-// administración decida qué hacer con el acceso.
+// Dinero que PayPal devolvió. Un reembolso completo quita el acceso, como «Reembolsar» del panel. Un cobro que PayPal
+// revirtió (la persona ganó la disputa o el contracargo) cuenta igual. Uno parcial solo queda anotado en el pedido.
 async function moneyReturned(env, type, resource) {
     const captureId = resource.links?.find((link) => link.rel === 'up')?.href?.split('/').pop();
     // Si el aviso del cobro todavía no llegó, el pedido no tiene su número: se busca por la referencia que lleva el aviso.
@@ -252,7 +252,8 @@ async function moneyReturned(env, type, resource) {
     if (order.status !== 'paid' && !partial) {
         await paymentReturned(env, order, captureId);
     } else if (reversed) {
-        await Order.addNote(env.DB, order.id, 'PayPal revirtió este cobro (disputa o contracargo). Revisa el caso en PayPal y decide si corresponde quitar el acceso.');
+        await refundOrder(env, order.id, { revoke: true });
+        await Order.addNote(env.DB, order.id, 'PayPal revirtió este cobro (disputa o contracargo): cuenta como reembolso y se quitó el acceso.');
     } else if (partial) {
         const access = order.status === 'paid' ? ' El acceso sigue activo.' : '';
         await Order.setPartialRefund(env.DB, order.id, amountCents(returned));

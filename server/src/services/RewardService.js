@@ -121,7 +121,7 @@ export async function reviewCourse(env, user, { course, rating, text, publish = 
         await takeAttempt(env, { [`review:${user.id}`]: 10 });
     }
     const signed = publish ? signature : 'none';
-    const name = { first: user.first_name, last: user.last_name, full: user.full_name };
+    const name = { first: user.first_name, last: user.last_name, full: user.full_name, profession: user.profession };
     await env.DB.batch([
         CourseReview.saveStatement(env.DB, { id: newId(), user_id: user.id, course_id: course, rating, body: text, language, publish, signature: signed, signed_as: signName(name, signed), at: new Date().toISOString() }),
         // Si solo cambió el permiso o la firma, el equipo ya tiene ese mensaje.
@@ -163,11 +163,21 @@ export async function referralCode(env, user) {
 }
 
 // Al crear la cuenta con un enlace de invitación. Un código que no existe se ignora sin error.
+// Nadie se invita a sí mismo con otra cuenta: el mismo teléfono, o el mismo correo escrito de otra forma (Gmail no distingue los
+// puntos, y lo que va después de «+» llega al mismo buzón).
+function mailbox(email) {
+    const [name, domain] = String(email ?? '').toLowerCase().split('@');
+    const plain = name.split('+')[0];
+    return ['gmail.com', 'googlemail.com'].includes(domain) ? `${plain.replaceAll('.', '')}@gmail.com` : `${plain}@${domain}`;
+}
+const digits = (phone) => String(phone ?? '').replace(/\D/g, '');
+export const samePerson = (a, b) => mailbox(a?.email) === mailbox(b?.email) || (digits(a?.phone).length >= 7 && digits(a?.phone) === digits(b?.phone));
+
 export async function linkReferrer(env, userId, code) {
     const clean = normalizeReferral(code);
     if (!clean) return;
-    const referrer = await Credit.findByCode(env.DB, clean);
-    if (referrer && referrer.status === 'active' && referrer.id !== userId) await Credit.setReferrer(env.DB, userId, referrer.id);
+    const [referrer, person] = await Promise.all([Credit.findByCode(env.DB, clean), User.find(env.DB, userId)]);
+    if (referrer && referrer.status === 'active' && referrer.id !== userId && !samePerson(referrer, person)) await Credit.setReferrer(env.DB, userId, referrer.id);
 }
 
 // ---------- Pedidos ----------

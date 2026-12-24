@@ -234,6 +234,15 @@ export function chatRoutes({ route, authorize, fail, notFound, conflict, checkUn
         if (!reachable(chat)) conflict('Esta persona es del equipo: no tiene chat en el campus.');
         return { message: reply(data, id, user, message) };
     });
+    // En la demostración el archivo no se guarda: queda su nombre.
+    route('POST', '/api/admin/chats/:id/files', ({ id }, sent, query) => {
+        const user = authorize('chat');
+        const data = store();
+        const chat = find(data, id);
+        if (person(data, chat).status !== 'active') conflict('Esta cuenta está desactivada: la persona no vería tu respuesta.');
+        const name = body(query.get('filename'));
+        return { message: { ...reply(data, id, user, { body: name, clientId: clientKey(query.get('clientId')) }), file: { id: null, name, size: Number(query.get('size')) || 0 } } };
+    });
     route('POST', '/api/admin/chats/:id/sync', ({ id }, sent) => {
         const user = authorize('chat');
         const data = store();

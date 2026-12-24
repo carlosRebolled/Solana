@@ -1,5 +1,5 @@
-// Los seis lugares de Costa Rica que tienen foto (paisaje-<lugar>.jpg) y lámina grabada (grabado-<lugar>.jpg). Una sola lista
-// para las fotos de la portada y la página «Practica: lee un paisaje».
+// Los seis lugares de Costa Rica que tienen foto (paisaje-<lugar>.jpg) y lámina grabada (grabado-<lugar>.jpg). Es la lista
+// de las fotos de la portada.
 // Las fotos son de Wikimedia Commons con licencia CC0. Fotos y láminas se cambian en el panel («Imágenes y videos»).
 
 export const LANDSCAPES = [
@@ -10,6 +10,3 @@ export const LANDSCAPES = [
     { id: 'corcovado', es: 'Parque Nacional Corcovado, península de Osa', en: 'Corcovado National Park, Osa Peninsula', short: ['Corcovado', 'Corcovado'], by: 'Bernard Gagnon' },
     { id: 'irazu', es: 'Volcán Irazú, Cartago', en: 'Irazú Volcano, Cartago', short: ['Volcán Irazú', 'Irazú Volcano'], by: 'Bernard Gagnon' }
 ];
-
-// El lugar de una foto («paisaje-irazu» → Irazú); con otra foto, nada.
-export const landscapeOf = (image) => LANDSCAPES.find(({ id }) => image === `paisaje-${id}`);

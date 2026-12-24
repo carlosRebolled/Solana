@@ -73,6 +73,9 @@ export const Feedback = {
     // Resuelto por cualquier camino (respuesta, correo, aviso o a mano), deja de esperar a la administración.
     resolveStatements: (db, id, userId) => [Feedback.setStatusStatement(db, id, 'resolved'), ...TeamHandoff.settleStatements(db, 'feedback', id, { userId })],
 
+    // Mensajes sin resolver con los que llegó una opinión de un curso.
+    openReviews: async (db, { user_id, course_id }) => (await db.prepare("SELECT id FROM feedback WHERE user_id = ? AND topic = 'opinion' AND reference = ? AND status <> 'resolved'").bind(user_id, course_id).all()).results.map((row) => row.id),
+
     // `userId`: quién lo guarda, por si con esto queda resuelto.
     async update(db, id, { status, admin_note }, userId) {
         await db.batch([db.prepare('UPDATE feedback SET status = ?, admin_note = ? WHERE id = ?').bind(status, admin_note, id), ...(status === 'resolved' ? Feedback.resolveStatements(db, id, userId) : [])]);

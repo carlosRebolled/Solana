@@ -26,4 +26,4 @@ export function publishedPosts() {
     })();
     return loading;
 }
-export const postHref = (id) => `./articulo.html?post=${encodeURIComponent(id)}`;
+export { postLink as postHref } from './posts.js';

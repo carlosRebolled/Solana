@@ -2,6 +2,7 @@
 // Funciones puras: reciben los pedidos de /api/admin/income y devuelven HTML o la descripción de las hojas.
 import { field, formFoot } from '../core/html.js';
 import { schoolToday } from '../../js/course-sale.js';
+import { schoolDay } from '../../js/school-time.js';
 import { dateText } from '../core/format.js';
 import { tr, named, locale } from '../core/language.js';
 
@@ -9,15 +10,15 @@ const round = (value) => Math.round((Number(value) || 0) * 100) / 100;
 const STATUS = { paid: tr('Pagado', 'Paid'), refunded: tr('Reembolsado', 'Refunded') };
 const PROVIDER = { paypal: 'PayPal', demo: tr('Prueba (sin cobro)', 'Test (no charge)'), manual: 'Manual', free: tr('Gratis (cupón)', 'Free (coupon)') };
 
-// Meses y año completos, en días UTC como el informe.
+// Meses y año completos, en días de Costa Rica como el informe.
 export function incomeRanges(now = new Date()) {
-    const [year, month] = [now.getUTCFullYear(), now.getUTCMonth()];
+    const [year, month] = schoolDay(now).split('-').map((part, index) => Number(part) - index).slice(0, 2);
     const day = (...parts) => new Date(Date.UTC(...parts)).toISOString().slice(0, 10);
     return [[tr('Este mes', 'This month'), day(year, month, 1), day(year, month + 1, 0)], [tr('Mes pasado', 'Last month'), day(year, month - 1, 1), day(year, month, 0)], [tr('Este año', 'This year'), day(year, 0, 1), day(year, 11, 31)], [tr('Todo', 'All time'), '', '']];
 }
 
 export const incomeForm = () => `<form novalidate><h2>${tr('Descargar ingresos en Excel', 'Download income in Excel')}</h2>
-    <p class="adm-muted adm-small">${tr('El archivo trae tres hojas: resumen por mes, ingresos por curso y el detalle de cada pago (pagados y reembolsados). Deja las fechas vacías para descargar todo. Cada venta se cuenta el día en que se pagó y cada reembolso, el día en que se devolvió. Los días van en hora UTC: en Costa Rica empiezan a las 6 p. m. del día anterior.', 'The file has three sheets: a summary by month, income by course and the details of each payment (paid and refunded). Leave the dates empty to download everything. Each sale counts on the day it was paid, and each refund on the day it was returned. Days are in UTC time: in Costa Rica they start at 6 PM the day before.')}</p>
+    <p class="adm-muted adm-small">${tr('El archivo trae tres hojas: resumen por mes, ingresos por curso y el detalle de cada pago (pagados y reembolsados). Deja las fechas vacías para descargar todo. Cada venta se cuenta el día en que se pagó y cada reembolso, el día en que se devolvió. Los días son los de Costa Rica.', 'The file has three sheets: a summary by month, income by course and the details of each payment (paid and refunded). Leave the dates empty to download everything. Each sale counts on the day it was paid, and each refund on the day it was returned. Days are in UTC time: in Costa Rica they start at 6 PM the day before.')}</p>
     <div class="adm-actions" role="group" aria-label="${tr('Fechas', 'Dates')}" style="margin-bottom:12px">${incomeRanges().map(([text, from, to]) => `<button class="adm-btn ghost sm" type="button" data-range="${from} ${to}">${text}</button>`).join('')}</div>
     <div class="adm-form">${field('from', tr('Desde', 'From'), '', { type: 'date', attrs: 'autofocus' })}${field('to', tr('Hasta (incluye ese día)', 'To (includes that day)'), '', { type: 'date' })}</div>
     ${formFoot(tr('Descargar Excel', 'Download Excel'))}</form>`;
@@ -39,7 +40,7 @@ function reportTitle({ from, to }, generatedAt) {
 // ellas, y el reembolso, si se devolvió en ellas. Si PayPal devolvió solo una parte, el pedido sigue pagado y esa
 // parte se resta en la fecha del pago.
 function amounts(order, { from, to }) {
-    const inRange = (iso) => (!from || iso.slice(0, 10) >= from) && (!to || iso.slice(0, 10) <= to);
+    const inRange = (iso) => (!from || schoolDay(new Date(iso)) >= from) && (!to || schoolDay(new Date(iso)) <= to);
     const sold = inRange(order.paid_at);
     const returned = order.status === 'refunded' && inRange(order.refunded_at || order.paid_at);
     const charged = sold ? round(order.total) : 0;
@@ -68,8 +69,9 @@ export function incomeSheets({ orders = [], from = null, to = null }, { includeT
     // Resumen por mes y moneda. El reembolso se cuenta en el mes en que se devolvió el dinero.
     const months = new Map();
     const month = (iso, currency) => {
-        const key = `${iso.slice(0, 7)} ${currency}`;
-        if (!months.has(key)) months.set(key, { month: iso.slice(0, 7), currency, payments: 0, gross: 0, discount: 0, refunds: 0 });
+        const month = schoolDay(new Date(iso)).slice(0, 7);
+        const key = `${month} ${currency}`;
+        if (!months.has(key)) months.set(key, { month, currency, payments: 0, gross: 0, discount: 0, refunds: 0 });
         return months.get(key);
     };
     for (const order of real) {

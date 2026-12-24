@@ -185,3 +185,11 @@ html:root body.campus-ui .campus-main:has(.chat-page) { container: chat-page / i
 @media print { html:root body.campus-ui :is(.chat-launcher, .chat-panel) { display: none; } }
 
 @media (forced-colors: active) { html:root body.campus-ui .chat-launcher { border: 1px solid; } }
+
+/* Quién responde, y los archivos del chat */
+html:root body.campus-ui .chat-who h2 small { display: block; color: var(--d-muted); font: 400 0.75rem/1.35 var(--d-font); }
+html:root body.campus-ui .chat-clip { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; color: var(--d-accent); cursor: pointer; }
+html:root body.campus-ui .chat-clip:focus-within { outline: 2px solid var(--d-accent); outline-offset: 2px; }
+html:root body.campus-ui .chat-file { display: inline-flex; gap: 0.5rem; align-items: center; color: inherit; overflow-wrap: anywhere; }
+html:root body.campus-ui a.chat-file { text-decoration: underline; text-underline-offset: 3px; }
+html:root body.campus-ui .chat-file svg { flex: none; width: 1.125rem; height: 1.125rem; }

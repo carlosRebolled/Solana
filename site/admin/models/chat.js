@@ -10,6 +10,8 @@ export const Chats = {
     // `before`: los mensajes anteriores a ese.
     find: (chatId, before) => request('GET', path(chatId, before ? query({ before }) : '')),
     send: (chatId, { body, clientId }) => request('POST', path(chatId, '/messages'), { body, clientId }),
+    // El archivo va en el cuerpo; el mensaje es su nombre.
+    sendFile: (chatId, file, clientId) => request('POST', path(chatId, `/files${query({ filename: file.name, clientId, ...(environment.backend ? {} : { size: file.size }) })}`), undefined, { raw: file, headers: { 'Content-Type': 'application/octet-stream' } }),
     sync: (chatId, { after, read, typing }) => request('POST', path(chatId, '/sync'), { after, read, typing }),
     change: (chatId, data) => request('PUT', path(chatId), data),
     // Abre la conversación con una persona, o encuentra la que ya tiene (permiso «users»).

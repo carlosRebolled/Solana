@@ -37,6 +37,12 @@ const ENVIRONMENTS = {
     }
 };
 
+// El sitio y el campus abren en inglés y el español se elige en «Configuración». Con false se quita esa opción y todo se ve solo en
+// inglés (los textos siguen guardados en los dos idiomas). El panel del equipo no depende de esto. Con la opción apagada, el español se
+// puede revisar en la consola del navegador: localStorage.setItem('solara-spanish', '1').
+const OFFER_SPANISH = true;
+export const offersSpanish = OFFER_SPANISH || (() => { try { return localStorage.getItem('solara-spanish') === '1'; } catch { return false; } })();
+
 const declared = typeof document === 'undefined' ? null : document.querySelector('meta[name="solara-env"]')?.content;
 
 export const environment = ENVIRONMENTS[declared] ?? ENVIRONMENTS.demo;

@@ -90,7 +90,7 @@ await step('mover y borrar clases en un curso de 101: el avance, las marcas y lo
 await step('la guía de una clase de pago solo llega a quien tiene el curso', async () => {
     const shown = ok(await anon.call('GET', '/api/site-data')).courses.find((entry) => entry.id === courseId);
     assert.equal(shown.lessons[0][2] || '', '');
-    assert.deepEqual(ok(await student.call('GET', '/api/me')).guides[courseId], { 0: ['Paso uno', 'Step one'] });
+    assert.deepEqual(ok(await student.call('GET', '/api/me')).guides[courseId], { 0: ['Paso uno', 'Step one', '', ''] });
 });
 
 await step('dos personas del equipo editan el mismo curso: la segunda recibe un aviso y no pisa lo de la primera', async () => {
@@ -135,13 +135,14 @@ await step('buscadores: artículos publicados, borradores y mapa del sitio', asy
     const post = { title_es: 'Aves de «altura»', title_en: 'Highland birds', topic: 'campo', excerpt_es: 'Resumen', body_es: 'Un texto con más de veinte caracteres.', body_en: 'More than twenty characters here.', seo_title_en: 'Birds & hills' };
     ok(await admin.call('POST', '/api/admin/posts', { id: `aves-${stamp}`, status: 'published', ...post }), 201);
     ok(await admin.call('POST', '/api/admin/posts', { id: `borrador-${stamp}`, status: 'draft', ...post }), 201);
-    const { text } = await page(`/articulo?post=aves-${stamp}`);
+    const { text } = await page(`/articles/aves-${stamp}`);
+    assert.ok((await page(`/articulo?post=aves-${stamp}`, 301)).headers.get('location').endsWith(`/articles/aves-${stamp}`), 'la dirección larga lleva a la corta');
     assert.equal(pick(text, /<title>([^<]+)</), 'Birds &amp; hills | Solara Field School');
     assert.equal(structured(text)[0]['@type'], 'BlogPosting');
-    for (const id of [`borrador-${stamp}`, 'no-existe']) assert.match((await page(`/articulo?post=${id}`, 404)).text, /content="noindex"/);
+    for (const id of [`borrador-${stamp}`, 'no-existe']) assert.match((await page(`/articles/${id}`, 404)).text, /content="noindex"/);
     const map = await page('/sitemap.xml');
     assert.match(map.headers.get('content-type'), /xml/);
-    for (const address of [`/articulo?post=aves-${stamp}`, `/curso?curso=${courseId}`, '/cursos/campo', '/courses/fieldwork-fundamentals']) assert.ok(map.text.includes(`<loc>${site}${address}</loc>`), address);
+    for (const address of [`/articles/aves-${stamp}`, `/curso?curso=${courseId}`, '/cursos/campo', '/courses/fieldwork-fundamentals']) assert.ok(map.text.includes(`<loc>${site}${address}</loc>`), address);
     assert.equal(map.text.includes(`borrador-${stamp}`), false);
 });
 

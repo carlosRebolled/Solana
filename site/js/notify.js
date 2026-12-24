@@ -33,7 +33,7 @@ function form(course, payments) {
             <label class="check-field"><input name="consent" type="checkbox" required> <span>${tr('Acepto que Solara me contacte sobre este curso.', 'I agree that Solara may contact me about this course.')}</span></label>
             <label class="check-field"><input name="marketing" type="checkbox"> <span>${tr('Al enviar este formulario acepto que Solara me contacte para fines promocionales, o publicitarios.', 'By submitting this form I agree that Solara may contact me for promotional or advertising purposes.')} ${tr('(opcional)', '(optional)')}</span></label>
             <p class="form-message" id="notify-message" role="status" aria-live="polite"></p>
-            <button class="d-btn is-primary" type="submit">${tr('Avísame', 'Notify me')}</button>
+            <button class="d-btn is-primary has-bell" type="submit">${tr('Avísame', 'Notify me')}</button>
         </form>`;
 }
 

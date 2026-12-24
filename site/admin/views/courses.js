@@ -158,7 +158,7 @@ function lessonRow(course, lesson, index, total, reach) {
     return `<li class="adm-lesson" data-id="${esc(lesson.id)}">
     <span class="lesson-stop${lesson.video_key ? ' has-video' : ''}"><span class="pos">${lesson.position}</span></span>
     <span class="adm-lesson-move">${total > 1 ? `<span class="work-grip" data-grip title="${tr('Arrastra para ordenar', 'Drag to reorder')}" aria-hidden="true">${icon('mover')}</span>` : ''}<button class="adm-btn ghost sm" type="button" data-move="-1" ${index === 0 ? 'disabled' : ''} aria-label="${tr(`Subir «${title}»`, `Move “${title}” up`)}">${UP}</button><button class="adm-btn ghost sm" type="button" data-move="1" ${index === total - 1 ? 'disabled' : ''} aria-label="${tr(`Bajar «${title}»`, `Move “${title}” down`)}">${DOWN}</button></span>
-    <div><strong>${title}</strong><span class="adm-lesson-facts">${pill(video, lesson.video_key ? 'ok' : 'warn')}${untranslated(lesson) ? pill(MISSING.ingles, 'warn') : ''}<span class="adm-muted adm-small">${facts.join(' · ')}</span></span>${reached}
+    <div><strong>${title}</strong><span class="adm-lesson-facts">${lesson.status === 'draft' ? pill(tr('Borrador', 'Draft')) : ''}${pill(video, lesson.video_key ? 'ok' : 'warn')}${untranslated(lesson) ? pill(MISSING.ingles, 'warn') : ''}<span class="adm-muted adm-small">${facts.join(' · ')}</span></span>${reached}
         <div class="adm-progress" role="progressbar" aria-label="${tr(`Subiendo el video de «${title}»`, `Uploading the video for “${title}”`)}" aria-valuemin="0" aria-valuemax="100" hidden><span></span></div></div>
     <div class="adm-actions">
         <button class="adm-btn ghost sm" type="button" data-edit aria-label="${tr(`Editar «${title}»`, `Edit “${title}”`)}">${tr('Editar', 'Edit')}</button>
@@ -177,10 +177,11 @@ export const COURSE_PARTS = ['.adm-head', '#course-facts', '#course-note', '.adm
 export function coursePage({ course, lessons, enrollments, completions }, options) {
     const { canPrice = true, canNotify = false, canWork = false, canSee = true, workCount = '…', courses = [], back = '#/cursos' } = options;
     const base = `#/cursos/${encodeURIComponent(course.id)}`;
+    const open = lessons.filter((lesson) => lesson.status !== 'draft'); // las que ven los estudiantes
     const withVideo = lessons.filter((lesson) => lesson.video_key).length;
-    const missing = lessons.length - withVideo;
+    const missing = open.filter((lesson) => !lesson.video_key).length;
     const seconds = lessons.reduce((total, lesson) => total + (lesson.duration_s ?? 0), 0);
-    const now = { ...course, lesson_count: lessons.length, video_count: withVideo, lessons_no_english: lessons.filter(untranslated).length };
+    const now = { ...course, lesson_count: open.length, video_count: open.filter((lesson) => lesson.video_key).length, lessons_no_english: lessons.filter(untranslated).length };
     const lacks = pendingDetail(now, coverCounts([...courses.filter((item) => item.id !== course.id), now]), canPrice);
     // Un Early Bird se abre solo: avisa si llegaría el día del lanzamiento con clases sin video.
     const warning = courseState(course) === 'presale' && missing ? `<div class="adm-card" role="note"><h2>${tr('Antes del lanzamiento', 'Before the launch')}</h2><p>${esc(tr(`Este curso se abre solo el ${launchText(course.launch_date)}. Faltan videos en ${plural(missing, 'clase', 'clases')}.`, `This course opens on its own on ${launchText(course.launch_date, 'en')}. ${plural(missing, 'lesson has', 'lessons have')} no video yet.`))}</p></div>` : '';
@@ -219,12 +220,15 @@ export const lessonFiles = (lesson) => {
 };
 
 export const lessonForm = (lesson, { canPrice = true } = {}) => `<form novalidate class="lesson-form"><h2>${lesson ? tr('Editar clase', 'Edit lesson') : tr('Nueva clase', 'New lesson')}</h2><div class="post-body"><div class="adm-form">
+    ${select('status', tr('Estado', 'Status'), [['published', tr('Publicada: la ven los estudiantes', 'Published: students can see it')], ['draft', tr('Borrador: solo la ve el equipo', 'Draft: only the team can see it')]], lesson?.status ?? 'published', { wide: true, help: tr('Los borradores van siempre al final de la lista y no cuentan en el avance.', 'Drafts always go at the end of the list and don’t count toward progress.') })}
     ${field('title_en', tr('Título (inglés)', 'Title (English)'), lesson?.title_en, { required: true, wide: true, attrs: 'maxlength="160" autofocus' })}
     ${field('title_es', tr('Título (español)', 'Title (Spanish)'), lesson?.title_es, { wide: true, attrs: 'maxlength="160"', help: tr('Si lo dejas vacío, se usa el título en inglés.', 'If you leave it empty, the English title is used.') })}
     ${field('summary_en', tr('Descripción (inglés)', 'Description (English)'), lesson?.summary_en, { type: 'textarea', wide: true, attrs: 'maxlength="1000"', help: tr('Se ve arriba de la pestaña «Descripción y guía» y en el temario.', 'It appears at the top of the “Description and guide” tab and in the syllabus.') })}
     ${field('summary_es', tr('Descripción (español)', 'Description (Spanish)'), lesson?.summary_es, { type: 'textarea', wide: true, attrs: 'maxlength="1000"' })}
     ${field('guide_en', tr('Guía para practicar (inglés)', 'Practice guide (English)'), lesson?.guide_en, { type: 'textarea', wide: true, attrs: 'maxlength="3000" rows="5"', help: tr('Un paso por línea. Si la dejas vacía, el campus muestra los pasos de siempre (ver la clase, anotar ideas y aplicarlo).', 'One step per line. If you leave it empty, the campus shows the usual steps (watch the lesson, write down ideas and apply them).') })}
     ${field('guide_es', tr('Guía para practicar (español)', 'Practice guide (Spanish)'), lesson?.guide_es, { type: 'textarea', wide: true, attrs: 'maxlength="3000" rows="5"', help: tr('Un paso por línea. Si la dejas vacía, se usa la guía en inglés.', 'One step per line. If you leave it empty, the English guide is used.') })}
+    ${field('exercise_en', tr('Ejercicio de cuaderno (inglés)', 'Notebook exercise (English)'), lesson?.exercise_en, { type: 'textarea', wide: true, attrs: 'maxlength="2000" rows="3"', help: tr('Con él termina la clase. Si lo dejas vacío, el campus propone uno general: observar diez minutos y anotar.', 'The lesson ends with it. If you leave it empty, the campus suggests a general one: ten minutes of observation and notes.') })}
+    ${field('exercise_es', tr('Ejercicio de cuaderno (español)', 'Notebook exercise (Spanish)'), lesson?.exercise_es, { type: 'textarea', wide: true, attrs: 'maxlength="2000" rows="3"' })}
     ${select('video_language', tr('Idioma en que se habla en el video', 'Language spoken in the video'), [['', tr('Sin indicar', 'Not set')], ...CAPTION_LANGUAGES.map((language) => [language, languageName(language)])], lesson?.video_language ?? '', { wide: true, help: tr('Se dice debajo del video en el campus y decide si los subtítulos salen puestos.', 'The campus says it below the video, and uses it to decide whether subtitles start on.') })}
     ${learningBlocks(lesson)}
     <div class="wide"><span class="adm-label">${tr('Archivos de la clase', 'Lesson files')}</span>${lessonFiles(lesson)}</div>

@@ -22,11 +22,11 @@ export async function publicCatalog(env) {
     ]);
     const preview = previewCount(settings);
     await attachExtras(env, [...byCourse.values()].flat());
-    // La guía para practicar es parte de la clase: aquí va solo la de las clases de muestra. Las demás llegan con la
+    // La guía para practicar y el ejercicio de cuaderno son parte de la clase: aquí van solo los de las clases de muestra. Las demás llegan con la
     // cuenta de quien tiene el curso (ownCourses).
     for (const course of courses) {
         for (const [position, lesson] of (byCourse.get(course.id) ?? []).entries()) {
-            if (!lessonsOpen(course) || !(lesson.is_preview || position < preview)) Object.assign(lesson, { guide_es: '', guide_en: '' });
+            if (!lessonsOpen(course) || !(lesson.is_preview || position < preview)) Object.assign(lesson, { guide_es: '', guide_en: '', exercise_es: '', exercise_en: '' });
         }
     }
     const publicIds = new Set(courses.map((course) => course.id));
@@ -55,7 +55,7 @@ export async function publicCatalog(env) {
 export async function archivedCoursesFor(env, userId) {
     const courses = await Course.archivedForUser(env.DB, userId);
     if (!courses.length) return { courses: [], englishCourses: {} };
-    const lessons = await Promise.all(courses.map((course) => Lesson.forCourse(env.DB, course.id)));
+    const lessons = await Promise.all(courses.map((course) => Lesson.forCourse(env.DB, course.id, { open: true })));
     await attachExtras(env, lessons.flat());
     return {
         courses: courses.map((course, index) => ({ ...courseEntry(course, lessons[index], 0), archived: true })),
@@ -68,7 +68,7 @@ export async function archivedCoursesFor(env, userId) {
 export async function coursePreview(env, id) {
     const course = await Course.find(env.DB, id);
     if (!course) return null;
-    const lessons = await Lesson.forCourse(env.DB, id);
+    const lessons = await Lesson.forCourse(env.DB, id, { open: true });
     await attachExtras(env, lessons);
     const status = ['draft', 'archived'].includes(course.status) ? (course.launch_date ? 'coming_soon' : 'published') : course.status;
     const entry = courseEntry({ ...course, status }, lessons, previewCount(await Setting.all(env.DB)));
@@ -112,8 +112,8 @@ function courseEntry(course, own, preview, number) {
         title: course.title_es,
         description: either(course.description_es, course.description_en),
         audience: course.audience_es || course.audience_en ? pair(course.audience_es, course.audience_en) : undefined,
-        // [título, resumen, guía para practicar (un paso por línea)]
-        lessons: own.map((lesson) => [lesson.title_es, either(lesson.summary_es, lesson.summary_en), either(lesson.guide_es, lesson.guide_en)]),
+        // [título, resumen, guía para practicar (un paso por línea), ejercicio de cuaderno]
+        lessons: own.map((lesson) => [lesson.title_es, either(lesson.summary_es, lesson.summary_en), either(lesson.guide_es, lesson.guide_en), either(lesson.exercise_es, lesson.exercise_en)]),
         // Cambia cuando una clase cambia de número (ver Lesson.arrange).
         lessonsVersion: course.lessons_version,
         files: own.map((lesson) => (lesson.files ?? []).map(fileEntry)),
@@ -142,4 +142,4 @@ function saleFields(course) {
 }
 
 // La guía va como está: si falta en inglés, el sitio usa la española (campus.js y player.js).
-const englishEntry = (course, own) => [course.title_en, either(course.description_en, course.description_es), own.map((lesson) => [lesson.title_en, either(lesson.summary_en, lesson.summary_es), lesson.guide_en ?? ''])];
+const englishEntry = (course, own) => [course.title_en, either(course.description_en, course.description_es), own.map((lesson) => [lesson.title_en, either(lesson.summary_en, lesson.summary_es), lesson.guide_en ?? '', lesson.exercise_en ?? ''])];

@@ -120,6 +120,9 @@ test.describe('con la cuenta de demostración', () => {
         const dialog = page.locator('#review-dialog');
         await expect(dialog.getByRole('heading', { name: '¿Qué te pareció el curso?' })).toBeVisible();
         await dialog.getByRole('button', { name: 'Enviar opinión' }).click();
+        await expect(dialog.locator('#review-error')).toHaveText('Elige cuántas estrellas le das.', 'ninguna viene marcada');
+        await dialog.locator('[name="rating"][value="5"]').check({ force: true });
+        await dialog.getByRole('button', { name: 'Enviar opinión' }).click();
         await expect(dialog.locator('#review-error')).toHaveText('Escribe al menos 10 caracteres.');
         // Con algo escrito, Escape y «Cancelar» preguntan antes de perderlo.
         const box = page.locator('dialog.ask[open]');
@@ -135,6 +138,7 @@ test.describe('con la cuenta de demostración', () => {
         await expect(dialog).toHaveCount(0);
         await expect(box).toHaveCount(0);
         await review.click();
+        await dialog.locator('[name="rating"][value="5"]').check({ force: true });
         await dialog.locator('#review-text').fill('Muy práctico y con buenos ejemplos de campo.');
         await dialog.getByRole('button', { name: 'Enviar opinión' }).click();
         await expect(dialog).toHaveCount(0);

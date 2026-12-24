@@ -27,6 +27,8 @@ const contextCode = (context) => context && [context.type, context.id, ...(conte
 const server = {
     load: (before) => api('GET', `/api/me/chat${before ? `?before=${before}` : ''}`, undefined, { timeout: 15_000 }),
     send: ({ body, context, clientId }) => api('POST', '/api/me/chat/messages', { body, context: contextCode(context), clientId }, { timeout: 20_000 }),
+    // El archivo va en el cuerpo; el mensaje es su nombre.
+    sendFile: ({ clientId, upload }) => api('POST', `/api/me/chat/files?${new URLSearchParams({ filename: upload.name, clientId })}`, undefined, { raw: upload, timeout: 120_000 }),
     sync: (body) => api('POST', '/api/me/chat/sync', body, { timeout: 15_000 })
 };
 const recent = (at, limit) => Boolean(at) && Date.now() - Date.parse(at) < limit;
@@ -45,6 +47,12 @@ const demo = {
         if (!readDemoChat().messages.some((saved) => saved.clientId === clientId)) throw Object.assign(new Error(''), { status: 0 });
         changeDemoChat((saved) => { saved.studentTypingAt = null; });
         return { message: forMe(message), online: demoFacts(readDemoChat()).online };
+    },
+    // Aquí no se guarda el archivo: queda su nombre en la conversación.
+    async sendFile({ body, clientId, upload }) {
+        const sent = await demo.send({ body, context: null, clientId });
+        changeDemoChat((saved) => { const row = saved.messages.find((message) => message.clientId === clientId); if (row) row.file = { id: null, name: upload.name, size: upload.size }; });
+        return { ...sent, message: { ...sent.message, file: { id: null, name: upload.name, size: upload.size } } };
     },
     async sync({ after, read, typing }) {
         const before = readDemoChat();
@@ -65,10 +73,10 @@ const source = backend ? server : demo;
 const owner = () => account.user?.id ?? 'demo';
 export function saveDraft() {
     if (backend && !account.user) return; // con la sesión cerrada, un envío que termina tarde no vuelve a dejar el texto
-    const empty = !chat.draft && !chat.context && !chat.pending.length;
+    const empty = !chat.draft && !chat.context && !chat.pending.some((item) => !item.upload);
     try {
         if (empty) sessionStorage.removeItem(DRAFT);
-        else sessionStorage.setItem(DRAFT, JSON.stringify({ owner: owner(), draft: chat.draft, context: chat.context, pending: chat.pending }));
+        else sessionStorage.setItem(DRAFT, JSON.stringify({ owner: owner(), draft: chat.draft, context: chat.context, pending: chat.pending.filter((item) => !item.upload) }));
     } catch { /* sin almacenamiento: dura lo que la página */ }
 }
 export function restoreDraft() {
@@ -227,6 +235,11 @@ export function send(body, context) {
     chat.pending.push(item);
     dispatch(item);
 }
+export function sendFile(file) {
+    const item = { clientId: newId(), body: file.name, context: null, at: new Date().toISOString(), state: 'sending', error: '', upload: file };
+    chat.pending.push(item);
+    dispatch(item);
+}
 export function retry(clientId) {
     const item = chat.pending.find((entry) => entry.clientId === clientId);
     if (item?.state === 'failed') dispatch(item);
@@ -244,7 +257,7 @@ function dispatch(item) {
 }
 async function deliver(item) {
     try {
-        const result = await source.send(item);
+        const result = await (item.upload ? source.sendFile(item) : source.send(item));
         add([{ ...result.message, clientId: item.clientId }]);
         // El servidor devolvió el mismo mensaje sin su clave: igual ya no está pendiente.
         chat.pending = chat.pending.filter((entry) => entry !== item);

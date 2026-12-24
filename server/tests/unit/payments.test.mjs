@@ -416,15 +416,15 @@ test('un reembolso parcial en PayPal queda anotado una vez y no quita el acceso;
     assert.equal(await hasAccess(env, 'campo'), false);
 });
 
-test('una disputa queda anotada para que administración decida', async () => {
+test('un contracargo que ganó la persona cuenta como reembolso y quita el acceso', async () => {
     const env = await shop({ ...PAYPAL });
     fakePaypal();
     const { order: id } = await pay(env);
     await captureCheckout(env, await order(env, id));
     await handlePaypalEvent(env, refundEvent('PAYMENT.CAPTURE.REVERSED', '39.00'));
     assert.match((await order(env, id)).note, /disputa o contracargo/);
-    assert.equal((await order(env, id)).status, 'paid');
-    assert.ok(await hasAccess(env, 'campo'));
+    assert.equal((await order(env, id)).status, 'refunded');
+    assert.equal(await hasAccess(env, 'campo'), false);
 });
 
 test('un reembolso del panel que conserva el acceso se respeta cuando llega el aviso de PayPal', async () => {

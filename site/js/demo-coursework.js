@@ -48,7 +48,7 @@ const SURVEY = [
 ];
 const assignment = (id, position, days, extra) => ({
     id, course_id: COURSE, lesson_id: null, lesson: null, position, status: 'published', instructions_es: '', instructions_en: '', due_kind: 'none', due_on: null, due_days: null, accept_late: 1, attempts: null, pass_grade: null,
-    show_answers: 'submit', allow_text: 0, allow_files: 0, file_types: [], questions: [], questions_version: 1, sample: { published: 8, due: days }, ...extra
+    show_answers: 'exhausted', allow_text: 0, allow_files: 0, file_types: [], questions: [], questions_version: 1, sample: { published: 8, due: days }, ...extra
 });
 // Los puntos de Luis salen de calificar sus respuestas, como en una entrega de verdad.
 const LUIS = { contexto: 'a', lluvia: true, mochila: ['a', 'c', 'd'], lapiz: 'lápiz', tormenta: 'b' };

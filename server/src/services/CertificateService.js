@@ -1,4 +1,4 @@
-// Certificados de finalización: se emiten en el servidor al completar todas las clases de un curso
+// Certificados de finalización: se emiten en el servidor al completar todas las clases de un curso y aprobar sus exámenes,
 // con acceso, con un folio que cualquiera puede verificar en /certificado.html.
 import { Certificate, newFolio } from '../models/Certificate.js';
 import { lessonsOpen } from '../lib/courseSale.js';

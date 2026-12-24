@@ -9,6 +9,7 @@
 // finalización). Cada sugerencia lleva a una página que existe; si un artículo no está publicado, su
 // sugerencia no se muestra. No promete empleo ni certificaciones oficiales.
 import { courses, englishCourses, schools, paths, backend, pageHref, isForSale } from './data.js';
+import { postLink as postHref } from './posts.js';
 import { fitPlaceholder } from './fit-placeholder.js';
 
 const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es');
@@ -36,8 +37,6 @@ const PAGES = [
         words: 'organizacion campamento campamentos centro naturaleza escuela colegio programa juvenil jovenes capacitacion capacitar personal equipo staff consejeros counselors instructores educadores diseno programas curriculo director camp school nature center youth training team design' },
     { title: ['Todos los cursos', 'All courses'], href: './catalogo.html',
         words: 'catalogo cursos curso cortos en linea online certificado finalizacion precio experiencia practica estudiante graduado courses short certificate completion price hands-on student graduate' },
-    { title: ['Practica: lee un paisaje', 'Practice: read a landscape'], href: './practica.html',
-        words: 'practica ejercicio gratis paisaje foto lamina grabado observar mirar terreno agua luz sombra volcan playa bosque arenal irazu corcovado monteverde manuel antonio el jobo costa rica practice exercise free landscape photo engraving observe land water light shade volcano beach forest' },
     { title: ['Verificar un certificado', 'Verify a certificate'], href: './certificado.html',
         words: 'verificar comprobar validar folio numero autentico valido constancia diploma verify check validate number genuine valid authentic credential' },
     { title: ['Blog', 'Blog'], href: './blog.html', words: 'blog articulos guias consejos articles guides tips' },
@@ -80,7 +79,6 @@ function loadPosts() {
     })();
     return postsLoading;
 }
-const postHref = (id) => `./articulo.html?post=${encodeURIComponent(id)}`;
 
 // Todo lo que se puede encontrar, con su título en el idioma actual.
 function entries() {

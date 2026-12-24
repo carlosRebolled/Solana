@@ -114,7 +114,7 @@ function paintList() {
     patch(part('summary'), esc(summaryText()));
     patch(part('filters'), filtersHtml());
     patch(part('list'), listBody());
-    patch(part('note'), work.phase === 'ready' && work.list.length ? tr('Las tareas son para practicar y recibir comentarios: no cambian tu certificado ni tus créditos.', 'Assignments are for practice and feedback: they don’t change your certificate or your credits.') : '');
+    patch(part('note'), work.phase === 'ready' && work.list.length ? tr('Los quizzes son exámenes: hay que aprobarlos para el certificado y el sello del pasaporte. Las demás tareas son para practicar.', 'Quizzes are exams: you need to pass them for your certificate and passport stamp. Other assignments are for practice.') : '');
 }
 
 // ---------- #tarea/<id> ----------
@@ -349,7 +349,7 @@ function tabsHtml(course) {
     return sideTab('work', course, `${tr('Tareas', 'Assignments')}${left ? ` <span class="tab-count">${left}<span class="sr-only"> ${tr('por hacer', 'to do')}</span></span>` : ''}`);
 }
 const outlineRow = (item) => `<li><a href="${taskHref(item)}" data-key="outline-${esc(item.id)}">${glyph(item.submittedAt && !item.pending ? 'tick' : item.kind)}<span><strong>${esc(titleOf(item))}</strong><small>${[kindName(item.kind), item.grade !== null ? `${item.grade}/100` : groupOf(item) === 'todo' ? dueText(item).text : stateOf(item)[0]].join(' · ')}</small></span></a></li>`;
-const outlineHtml = (course) => (courseWork(course).length ? `<header><h2>${tr('Tareas del curso', 'Course assignments')}</h2><p class="muted">${tr('No cambian tu certificado ni tus créditos.', 'They don’t change your certificate or your credits.')}</p></header><ul class="work-outline-list">${courseWork(course).map(outlineRow).join('')}</ul>` : '');
+const outlineHtml = (course) => (courseWork(course).length ? `<header><h2>${tr('Tareas del curso', 'Course assignments')}</h2><p class="muted">${tr('Los quizzes cuentan para el certificado; las demás tareas, no.', 'Quizzes count toward the certificate; other assignments don’t.')}</p></header><ul class="work-outline-list">${courseWork(course).map(outlineRow).join('')}</ul>` : '');
 // Las de una clase, debajo de ella; con `null`, las que son de todo el curso, al final.
 export const lessonWork = (course, lesson) => { const own = courseWork(course, lesson); return own.length ? `<ul class="work-outline-list ${lesson === null ? 'is-after' : 'is-under'}" aria-label="${lesson === null ? tr('Tareas de todo el curso', 'Assignments for the whole course') : tr('Tareas de esta clase', 'Assignments for this lesson')}">${own.map(outlineRow).join('')}</ul>` : ''; };
 // Al terminar el video: la primera tarea de esa clase que falta entregar.

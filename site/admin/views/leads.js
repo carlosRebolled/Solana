@@ -43,6 +43,8 @@ export function leadsBulk({ picked = 0, shown = 0, pending = 0, copied = 0, canN
 
 // `course`: identificador del curso para filtrar ('' = todos). `picked`: identificadores de las filas marcadas. `total`: cuántos
 // hay en la base (la lista trae hasta 5 000).
+import { peopleTabs } from './newsletter.js';
+
 export function leadsPage({ leads, course = '', filters: given = {}, exportUrl, canMail = false, picked = new Set(), copied = 0, total = leads.length, paymentsOpen = true }) {
     const filters = { estado: '', curso: course, idioma: '', novedades: '', q: '', ...given };
     const courses = [...new Map(leads.map((lead) => [lead.course_id, named(lead, 'course_title')]))].sort((a, b) => a[1].localeCompare(b[1], locale()));
@@ -62,6 +64,7 @@ export function leadsPage({ leads, course = '', filters: given = {}, exportUrl, 
     };
     return `${head(tr('Interesados', 'Waitlist'), tr('Pidieron que les avisemos cuando un curso esté disponible; no necesitan cuenta. El sitio todavía no envía ese correo solo: envíalo desde aquí, a una persona o a todos los pendientes de un curso.', 'People who asked us to notify them when a course is available; they don’t need an account. The site doesn’t send that email on its own yet: send it from here, to one person or to everyone waiting for a course.'),
         `${csvLink(exportUrl, tr('interesados', 'waitlist'), exportLabel(filters, list.length))}<button class="adm-btn" type="button" id="leads-excel" ${list.length ? '' : 'disabled'}>${tr('Descargar Excel', 'Download Excel')}</button>`)}
+        ${peopleTabs('')}
         ${leads.length ? `${filterBar({ label: tr('Buscar interesados', 'Search the waitlist'), hint: tr('Nombre, correo o teléfono', 'Name, email or phone'), q: filters.q, live: true, hidden: { estado: filters.estado },
         chips: STATE_CHIPS.map(([key, text]) => ({ href: listUrl('interesados', { ...filters, estado: key }), text, count: count({ estado: key }), on: filters.estado === key })),
         selects: `${courses.length > 1 || filters.curso ? filterSelect('curso', tr('Curso', 'Course'), [['', tr('Todos', 'All')], ...courses.map(([id, title]) => [id, `${title} (${count({ curso: id })})`])], filters.curso) : ''}${filterSelect('idioma', tr('Idioma', 'Language'), [['', tr('Todos', 'All')], ...['es', 'en'].map((code) => [code, language(code)])], filters.idioma)}${filterCheck('novedades', tr('Acepta novedades', 'Opted in to news'), filters.novedades)}` })}

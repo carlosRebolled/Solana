@@ -71,7 +71,7 @@ export function courseWorkBlock(data, course, problem = '') {
 // Una tarea nueva, con los valores de entrada de cada tipo.
 export const blankWork = (kind) => ({
     id: null, kind, status: 'draft', title_es: '', title_en: '', instructions_es: '', instructions_en: '', lesson_id: null, due_kind: 'none', due_on: null, due_days: null, accept_late: true,
-    attempts: kind === 'quiz' ? 3 : null, pass_grade: null, show_answers: 'submit', allow_text: kind === 'written' || kind === 'field', allow_files: kind === 'written' || kind === 'field', file_types: kind === 'field' ? [...PHOTO_EXTENSIONS, 'pdf'] : [], questions: [], delivered: 0, drafts: 0
+    attempts: kind === 'quiz' ? 3 : null, pass_grade: null, show_answers: 'exhausted', allow_text: kind === 'written' || kind === 'field', allow_files: kind === 'written' || kind === 'field', file_types: kind === 'field' ? [...PHOTO_EXTENSIONS, 'pdf'] : [], questions: [], delivered: 0, drafts: 0
 });
 
 // Los archivos se eligen por familia: nadie piensa en «odt».
@@ -222,7 +222,7 @@ function settingsPart(work, lessons) {
         <label class="adm-check wide" data-late ${work.due_kind === 'none' ? 'hidden' : ''}><input type="checkbox" name="accept_late" ${work.accept_late ? 'checked' : ''}><span>${tr('Recibir entregas tardías, marcadas «Fuera de fecha»', 'Accept late submissions, marked “Late”')}</span></label>
         ${quiz ? `${select('attempts', tr('Intentos', 'Attempts'), ATTEMPTS, work.attempts ?? '', { help: tr('Cuenta la mejor nota.', 'The best grade counts.') })}` : ''}
         ${work.kind === 'questionnaire' ? '' : field('pass_grade', tr('Nota mínima', 'Passing grade'), work.pass_grade ?? '', { type: 'number', attrs: 'min="1" max="100" step="1" inputmode="numeric" placeholder="—"', help: tr('Opcional, de 1 a 100.', 'Optional, 1 to 100.') })}
-        ${quiz ? select('show_answers', tr('Mostrar las respuestas correctas', 'Show the correct answers'), [['submit', tr('Al entregar', 'After submitting')], ['exhausted', tr('Al usar todos los intentos', 'After the last attempt')], ['never', tr('Nunca', 'Never')]], work.show_answers, { wide: true }) : ''}</div>`;
+        ${quiz ? select('show_answers', tr('Mostrar las respuestas correctas', 'Show the correct answers'), [['exhausted', tr('Al usar todos los intentos', 'After the last attempt')], ['never', tr('Nunca', 'Never')]], work.show_answers, { wide: true }) : ''}</div>`;
 }
 
 const editorMenu = (work) => (work.id ? rowMenu('tarea', inLang(work), `<button class="adm-btn ghost sm" type="button" data-act="duplicate">${tr('Duplicar', 'Duplicate')}</button>${work.status === 'draft' ? '' : `<button class="adm-btn ghost sm" type="button" data-act="draft">${tr('Pasar a borrador', 'Move back to draft')}</button>`}${work.status === 'archived' ? '' : `<button class="adm-btn ghost sm" type="button" data-act="archive">${tr('Archivar', 'Archive')}</button>`}${work.delivered ? '' : `<button class="adm-btn danger sm" type="button" data-act="delete">${tr('Borrar', 'Delete')}</button>`}`) : '');

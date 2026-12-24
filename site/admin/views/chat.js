@@ -1,11 +1,13 @@
 // Vista del chat con los estudiantes: la lista de conversaciones, la que está abierta y las respuestas guardadas.
-import { esc, plural } from '../core/format.js';
+import { esc, fileSize, plural } from '../core/format.js';
 import { field, select, head, emptyArt } from '../core/html.js';
 import { icon } from '../core/icons.js';
+import { FILE_EXTENSIONS } from '../../js/coursework-rules.js';
 import { handoffBand } from './team.js';
 import { tr, lang, locale, named } from '../core/language.js';
 
 export const MAX_MESSAGE = 2000;
+const ACCEPT = FILE_EXTENSIONS.map((ext) => `.${ext}`).join(',');
 const COUNT_FROM = 1800; // desde aquí se dice cuántas letras quedan
 const TOGETHER = 5 * 60_000; // mensajes seguidos de la misma persona que se dibujan juntos
 
@@ -20,6 +22,7 @@ const svg = (paths) => `<svg class="chat-icon" viewBox="0 0 24 24" aria-hidden="
 const ICONS = {
     back: svg('<path d="M14.5 5.5 8 12l6.5 6.5"/>'),
     send: svg('<path d="M4.5 12 20 4.5 15 20l-3.4-6.4Z"/><path d="M11.6 13.6 20 4.5"/>'),
+    clip: svg('<path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/>'),
     saved: svg('<path d="M4 5.5h16v11h-9l-4.5 3.5v-3.5H4Z"/><path d="M8 9.5h8M8 12.8h5"/>'),
     seen: svg('<path d="m2.5 12.5 4.5 4.5L16 7.5M11.5 16l1 1 9-9.5"/>'),
     sent: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
@@ -176,6 +179,12 @@ function theme(context, links) {
 const themeKey = (context) => (context ? `${context.type}:${context.id}:${context.lesson ?? ''}` : '');
 
 const text = (body) => esc(body).replace(/\n/g, '<br>');
+// Un archivo se ve con su nombre y su peso, y se descarga. En la demostración no hay nada que bajar.
+const content = ({ body, file }) => {
+    if (!file) return text(body);
+    const inside = `${ICONS.clip}<span>${esc(file.name)}${file.size ? ` <small>${fileSize(file.size)}</small>` : ''}</span>`;
+    return file.id ? `<a class="chat-file" href="./api/chat-files/${encodeURIComponent(file.id)}" download>${inside}</a>` : `<span class="chat-file">${inside}</span>`;
+};
 
 function pendingMessage(item) {
     const failed = item.state === 'failed';
@@ -201,7 +210,7 @@ export function chatMessages({ messages, pending = [], more = false, loadingMore
         const mark = message.id === lastSeen ? `<span class="chat-mark">${ICONS.seen}${tr('Visto', 'Seen')}</span>` : message.id === lastSent && !(message.id <= studentReadId) ? `<span class="chat-mark">${ICONS.sent}${tr('Enviado', 'Sent')}</span>` : '';
         const ends = !follows(message, after) || after.id === unreadFrom;
         return `${newDay ? `<li class="chat-day"><span>${esc(dayTitle(message.at, now))}</span></li>` : ''}${message.id === unreadFrom ? `<li class="chat-day is-new"><span>${tr('Mensajes nuevos', 'New messages')}</span></li>` : ''}
-            <li class="chat-message ${message.fromTeam ? 'is-team' : 'is-student'}${joined ? ' is-joined' : ''}${message.id >= freshFrom ? ' is-fresh' : ''}">${about}<div class="chat-bubble"><span class="sr-only">${message.fromTeam ? esc(message.author ?? tr('Equipo', 'Team')) : esc(name)}: </span>${text(message.body)}</div>
+            <li class="chat-message ${message.fromTeam ? 'is-team' : 'is-student'}${joined ? ' is-joined' : ''}${message.id >= freshFrom ? ' is-fresh' : ''}">${about}<div class="chat-bubble"><span class="sr-only">${message.fromTeam ? esc(message.author ?? tr('Equipo', 'Team')) : esc(name)}: </span>${content(message)}</div>
             ${ends || mark ? `<p class="chat-meta">${ends ? `${message.fromTeam ? `<span>${esc(message.author ?? tr('Equipo', 'Team'))}</span>` : ''}<time datetime="${esc(message.at)}" title="${esc(fullDate(message.at))}">${esc(hour(message.at))}</time>` : ''}${mark}</p>` : ''}</li>`;
     });
     if (!parts.length && !pending.length) return `<div class="chat-blank"><p class="adm-muted">${tr(`Todavía no hay mensajes. Escribe el primero: ${esc(firstName(name))} lo recibe en su campus.`, `There are no messages yet. Write the first one: ${esc(firstName(name))} will get it in their campus.`)}</p></div>`;
@@ -219,6 +228,7 @@ export function counterText(length) {
 
 export const composer = ({ name, active, draft = '' }) => (active ? `<div class="chat-composer"><div class="chat-saved" id="chat-saved" hidden></div>
         <button class="chat-tool" type="button" id="chat-saved-open" aria-expanded="false" aria-controls="chat-saved" aria-label="${tr('Respuestas guardadas', 'Saved replies')}" title="${tr('Respuestas guardadas', 'Saved replies')}">${ICONS.saved}</button>
+        <label class="chat-tool" title="${tr('Adjuntar un archivo', 'Attach a file')}">${ICONS.clip}<input type="file" class="sr-only" id="chat-file" accept="${ACCEPT}" aria-label="${tr('Adjuntar un archivo (hasta 20 MB)', 'Attach a file (up to 20 MB)')}"></label>
         <textarea id="chat-text" rows="1" aria-label="${tr('Escribe a', 'Write to')} ${esc(firstName(name))}" aria-describedby="chat-hint chat-count" placeholder="${tr('Escribe a', 'Write to')} ${esc(firstName(name))}…">${esc(draft)}</textarea>
         <button class="chat-send" type="button" id="chat-send" aria-label="${tr('Enviar', 'Send')}" title="${tr('Enviar', 'Send')}">${ICONS.send}</button>
         <p class="chat-foot"><span id="chat-hint">${tr('Enter envía · Mayús + Enter baja de línea', 'Enter sends · Shift + Enter adds a new line')}</span><span id="chat-count" role="status"></span></p></div>`

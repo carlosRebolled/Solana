@@ -183,3 +183,10 @@ a.chat-theme:hover { border-color: var(--color-accent); background: var(--color-
 }
 @keyframes chat-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes chat-dot { 30% { transform: translateY(-4px); opacity: .55; } 60% { transform: none; } }
+
+/* Archivos del chat */
+.chat-tool:focus-within { outline: 2px solid var(--color-focus, currentColor); outline-offset: 2px; }
+.chat-tool[aria-busy="true"] { opacity: .5; pointer-events: none; }
+.chat-file { display: inline-flex; gap: 8px; align-items: center; color: inherit; overflow-wrap: anywhere; }
+a.chat-file { text-decoration: underline; text-underline-offset: 3px; }
+.chat-file .chat-icon { flex: none; width: 18px; height: 18px; }

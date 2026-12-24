@@ -2,6 +2,7 @@
 // guardadas.
 import { badRequest } from '../lib/http.js';
 import { text, oneOf, bool } from '../lib/validate.js';
+import { workFileRequest } from './coursework.js';
 import { CHAT_STATES } from '../models/Chat.js';
 
 export const MAX_MESSAGE = 2000;
@@ -40,6 +41,13 @@ export function bodyRequest(value) {
 export function messageRequest(body) {
     if (typeof body.clientId !== 'string' || !CLIENT_ID.test(body.clientId)) throw badRequest('Vuelve a cargar la página e inténtalo de nuevo.', { field: 'clientId' });
     return { body: bodyRequest(body.body), clientId: body.clientId, context: contextRequest(body.context) };
+}
+
+// Un archivo en el cuerpo de la petición, con ?filename= y ?clientId=. El mensaje es el nombre del archivo.
+export async function fileMessageRequest(request) {
+    const params = new URL(request.url).searchParams;
+    const file = await workFileRequest(request);
+    return { ...messageRequest({ body: file.name, clientId: params.get('clientId'), context: null }), file };
 }
 
 export const syncRequest = (body) => ({ after: messageId(body.after, 0), read: bool(body.read), typing: bool(body.typing) });

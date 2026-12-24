@@ -34,6 +34,7 @@ export async function store(request, env) {
     const data = await courseRequest(env.DB, body);
     // El colaborador crea el curso sin precio (no se vende) hasta que el administrador lo ponga.
     if (!abilities.pricing(user)) Object.assign(data, { price_cents: null, early_price_cents: null });
+    if (!abilities.pricing(user)) catalog.ensurePriced(data);
     await catalog.createCourse(env, id, data);
     await audit(env, request, user, 'course.create', id, { title: data.title_es, status: data.status });
     return json({ id }, { status: 201 });
@@ -55,6 +56,7 @@ export async function update(request, env, { id }) {
         const before = await Course.find(env.DB, id);
         data.price_cents = before?.price_cents ?? null;
         data.early_price_cents = data.presale ? before?.early_price_cents ?? null : null;
+        if (before) catalog.ensurePriced(data, before);
     }
     const { changed, updated_at } = await catalog.updateCourse(env, id, data, { version: version(body.updated_at), confirmed: isConfirmed(request) });
     await audit(env, request, user, 'course.update', id, changed);
@@ -92,7 +94,7 @@ export async function updateLesson(request, env, { id }) {
     const data = lessonRequest(body);
     // El colaborador no puede volver gratis una clase: se conserva lo que tenía.
     if (!abilities.pricing(user)) data.is_preview = (await Lesson.find(env.DB, id))?.is_preview ?? 0;
-    const saved = await catalog.updateLesson(env, id, data, { version: version(body.updated_at) });
+    const saved = await catalog.updateLesson(env, id, data, { version: version(body.updated_at), confirmed: isConfirmed(request) });
     await audit(env, request, user, 'lesson.update', id, { title: data.title_es });
     return json({ ok: true, ...saved });
 }

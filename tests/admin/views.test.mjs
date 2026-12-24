@@ -73,11 +73,11 @@ test('mensajes: una solicitud sobre datos personales dice hasta cuándo se respo
     assert.match(card(), /href="#\/mensajes\?estado=datos" aria-current="true">Datos personales/);
 });
 
-test('pedidos: solo los pagados se pueden reembolsar; «Solo registrar» solo con PayPal', () => {
+test('pedidos: solo los pagados se pueden reembolsar; «Solo registrar» en los que cobraron dinero', () => {
     const order = { id: 'SOL-1', user_id: 'u', full_name: 'Ana', email: 'a@b.c', items: 'Campo', status: 'paid', provider: 'demo', total: 39, currency: 'USD', created_at: '2026-01-01' };
     const html = ordersPage({ data: { orders: [order, { ...order, id: 'SOL-2', status: 'refunded' }], total: 2, page: 1, pageSize: 50 }, q: '', status: '', exportUrl: '/x' });
     assert.equal(html.match(/data-refund/g).length, 1);
-    assert.equal(refundForm(order).includes('recordOnly'), false);
+    assert.equal(refundForm({ ...order, total: 0 }).includes('recordOnly'), false);
     assert.equal(refundForm({ ...order, provider: 'paypal' }).includes('recordOnly'), true);
 });
 
@@ -96,7 +96,7 @@ test('pedidos: lo pagado con créditos se ve aparte del cupón, en la lista y en
     assert.match(refundForm(order), /vuelven a su cuenta los 900 créditos/);
 });
 
-test('reembolso: días desde el pago y avance por curso junto a la garantía, sin decidir', () => {
+test('reembolso: días desde el pago y avance por curso junto a la garantía', () => {
     const order = { status: 'paid', total: 39, paid_at: '2026-12-10T18:00:00Z' };
     const items = [{ title: evil, lessons: 8, done: 1 }, { title: 'Dos', lessons: 4, done: 1 }, { title: 'Sin dato' }];
     const html = refundGuide(order, items, '2026-12-17');
@@ -104,7 +104,7 @@ test('reembolso: días desde el pago y avance por curso junto a la garantía, si
     assert.match(html, /1 de 8 clases completadas: <strong>12 %<\/strong> \(menos del 25 %\)/);
     assert.match(html, /1 de 4 clases completadas: <strong>25 %<\/strong> \(25 % o más\)/);
     assert.match(html, /No se pudo medir el avance/);
-    assert.match(html, /La decisión es tuya/);
+    assert.match(html, /el panel no reembolsa/);
     assert.doesNotMatch(html, /<img src=x/);
     assert.match(refundGuide(order, items, '2026-12-18'), /hace 8 días .*ya pasaron los 7 días/);
     // 11 de diciembre a las 3 a. m. UTC todavía es 10 en Costa Rica.

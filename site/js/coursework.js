@@ -114,6 +114,8 @@ export const pendingWork = () => work.list.filter((item) => item.pending);
 export const courseWork = (course, lesson) => work.list.filter((item) => item.course === course && (lesson === undefined || item.lesson === lesson)).sort((a, b) => a.position - b.position);
 // Cuántas hay de cada tipo en un curso y cuántas ya entregó: [{ kind, total, done }], solo los tipos que tiene.
 export const courseSections = (course) => KINDS.map((kind) => { const own = courseWork(course).filter((item) => item.kind === kind); return { kind, total: own.length, done: own.filter((item) => item.submittedAt).length }; }).filter((section) => section.total);
+// Exámenes: los quizzes publicados. Hay que aprobarlos todos (o entregarlos calificados, si no piden nota mínima) para el certificado.
+export const examsLeft = (course) => courseWork(course).filter((item) => item.kind === 'quiz' && (item.state !== 'graded' || item.passed === false));
 export const titleOf = (item) => tr(item.titleEs, item.titleEn);
 export const courseTitle = (id) => { const course = findCourse(id); return tr(course?.title, englishCourses[id]?.[0] ?? course?.title) ?? id; };
 

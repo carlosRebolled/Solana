@@ -9,7 +9,7 @@ export const SETTING_DEFAULTS = {
         guarantee: { days: 7, demo: false }
     },
     // Correo de ayuda (alias de info@ en Google Workspace); se cambia en el panel → Ajustes → Contacto.
-    contactInfo: { email: 'support@solarafieldschool.com', phone: null, whatsapp: null, location: ['Costa Rica', 'Costa Rica'], hours: null, instagram: null, facebook: null },
+    contactInfo: { email: 'support@solarafieldschool.com', phone: null, whatsapp: null, location: ['Costa Rica', 'Costa Rica'], hours: null, instagram: null, facebook: null, tiktok: null, linkedin: null },
     // Sin vista previa: todas las clases quedan bloqueadas hasta comprar (se cambia en el panel → Ajustes).
     access: { freePreviewLessons: 0 },
     // Textos fijos de las páginas cambiados en el panel: { 'Original en inglés': { es, en } } (ver site/js/texts.js).

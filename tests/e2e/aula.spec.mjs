@@ -198,7 +198,7 @@ test.describe('aula en la demostración', () => {
         // Uno que volvió a Próximamente no promete un día: solo la fecha estimada.
         await page.goto('/campus.html#curso/sendero/1');
         await expect(page.locator('.aula-closed-box strong')).toHaveText('Próximamente');
-        await expect(page.locator('.aula-closed-box p')).toContainText('Fecha estimada: 1 de marzo de 2027.');
+        await expect(page.locator('.aula-closed-box p')).toContainText('Tu matrícula se conserva');
     });
 
     test('la nota no se pierde al salir enseguida', async ({ page }) => {

@@ -211,9 +211,9 @@ test('ajustes: índice de temas, cada uno dice qué cambia en el sitio y lo apag
     }
     assert.equal(count(html, /<form data-key=/g), 5, 'cada tema conserva su formulario');
     assert.match(html, /<dt>Pagos con PayPal<\/dt><dd><a [^>]*>Apagados/);
-    assert.match(html, /Correo, Teléfono, WhatsApp, Instagram y Facebook/);
+    assert.match(html, /Correo, Teléfono, WhatsApp, Instagram, Facebook, TikTok y LinkedIn/);
     assert.match(html, /Falta el correo/);
-    const full = page({ access: { freePreviewLessons: 1 }, contactInfo: { email: 'a@b.c', phone: '1', whatsapp: '1', instagram: 'x', facebook: 'x' }, rewards: { enabled: false } }, { enabled: true, env: 'live', webhook: true, missing: [] });
+    const full = page({ access: { freePreviewLessons: 1 }, contactInfo: { email: 'a@b.c', phone: '1', whatsapp: '1', instagram: 'x', facebook: 'x', tiktok: 'x', linkedin: 'x' }, rewards: { enabled: false } }, { enabled: true, env: 'live', webhook: true, missing: [] });
     assert.match(full, /1 clase gratis por curso/);
     assert.match(full, /Nada: está completo/);
     assert.match(full, /<dt>Créditos y referidos<\/dt><dd><a [^>]*>Apagados/);

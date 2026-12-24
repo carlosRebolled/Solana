@@ -1,4 +1,6 @@
 // Textos de los avisos automáticos del campus, en los dos idiomas. Solo texto: el campus lo escapa al mostrarlo.
+import { CHAT_HOST } from '../../../site/js/chat-host.js';
+
 const day = (date, language) => new Intl.DateTimeFormat(language, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
 // «A», «B» y «C»; de cinco en adelante, los tres primeros y cuántos más.
 function quoted(titles, language) {
@@ -179,7 +181,7 @@ export function chat(body) {
     const start = body.replace(/\s+/g, ' ').trim();
     const letters = [...start]; // por letras: cortar por unidades partiría un emoji
     const text = letters.length > 160 ? `${letters.slice(0, 159).join('').trimEnd()}…` : start;
-    return { kind: 'chat', link: './campus.html#chat', title_es: 'Equipo Solara te respondió en el chat', title_en: 'The Solara team replied in the chat', body_es: text, body_en: text };
+    return { kind: 'chat', link: './campus.html#chat', title_es: `${CHAT_HOST.name} te respondió en el chat`, title_en: `${CHAT_HOST.name} replied in the chat`, body_es: text, body_en: text };
 }
 
 // La cambió administración desde el panel, no la persona.

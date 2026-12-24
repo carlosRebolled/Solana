@@ -10,7 +10,6 @@ import { openNotify } from './notify.js';
 import { backend, account, api } from './backend.js';
 import { catalogFailed, paymentsSoon } from './site-status.js';
 import { posterUrl, photoAttrs } from './photos.js';
-import { landscapeOf } from './landscapes.js';
 import { postmark } from './postmark.js';
 import { publishedPosts, postHref } from './post-list.js';
 import { dayFile } from './calendar-file.js';
@@ -96,7 +95,7 @@ function renderHero() {
     $('course-opens').textContent = course.launchDate ? shortDate(course.launchDate, language()).text : '';
     // El mismo dato de «Este curso incluye»; de un curso en preparación todavía no se dice.
     $('stat-language').hidden = state() === 'soon';
-    $('course-language').innerHTML = course.sample ? `${tr('Español', 'Spanish')} <small>${tr('con textos en inglés', 'with English text')}</small>` : `${tr('Español', 'English')} <small>${tr('e inglés', 'and Spanish')}</small>`;
+    $('course-language').innerHTML = course.sample ? `${tr('Español', 'Spanish')} <small>${tr('con textos en inglés', 'with English text')}</small>` : tr('Inglés', 'English');
     renderOpening();
     $('preview-play').hidden = !course.sample || Boolean($('lesson-preview').querySelector('video'));
     $('preview-play').querySelector('span').innerHTML = icons.play;
@@ -133,17 +132,15 @@ function renderOpening() {
     });
 }
 
-// Curso por abrir: el artículo del blog que va con el curso y, si su foto es de un paisaje con lámina, la práctica con ese lugar.
-// Sin ninguno de los dos, el bloque no sale. Con los pagos por abrir, la tarjeta de compra crece con sus avisos: en pantallas anchas la
+// Curso por abrir: el artículo del blog que va con el curso.
+// Sin artículo, el bloque no sale. Con los pagos por abrir, la tarjeta de compra crece con sus avisos: en pantallas anchas la
 // lectura ocupa ese alto junto a ella («is-beside»), para que «Este curso incluye» no se estire con renglones vacíos.
 async function renderWait() {
     const list = $('course-wait');
     const beside = notYet();
     const post = state() === 'soon' || beside ? (await publishedPosts()).find((entry) => entry.course === course.id) : null;
-    const place = state() === 'soon' ? landscapeOf(course.image) : null;
     const item = (href, image, kicker, title, text) => `<li><a class="cd-wait-card" href="${esc(href)}">${image}<span class="cd-wait-text"><small>${esc(kicker)}</small><strong>${esc(title)}</strong><span>${esc(text)}</span></span></a></li>`;
-    list.innerHTML = `${place ? item(`./practica.html?lugar=${place.id}`, `<span class="cd-wait-media is-pair"><img ${photoAttrs(course.image, '280px')} alt="" width="280" height="187" loading="lazy"><img src="./media/grabado-${place.id}.jpg" alt="" width="280" height="280" loading="lazy"></span>`,
-        tr('Practica mientras esperas', 'Practice while you wait'), tr('Practica: lee un paisaje', 'Practice: read a landscape'), tr('Una foto, su lámina grabada y tres preguntas para entrenar la mirada.', 'A photo, its engraving and three questions to train your eye.')) : ''}${post ? item(postHref(post.id), `<span class="cd-wait-media"><img ${photoAttrs(post.image, '280px')} alt="" width="280" height="187" loading="lazy"></span>`,
+    list.innerHTML = `${post ? item(postHref(post.id), `<span class="cd-wait-media"><img ${photoAttrs(post.image, '280px')} alt="" width="280" height="187" loading="lazy"></span>`,
         tr(`Lee mientras esperas · ${post.es.minutes} min`, `Read while you wait · ${post.en.minutes} min`), post[language()].title, post[language()].excerpt) : ''}`;
     list.classList.toggle('is-beside', beside);
     list.hidden = !list.childElementCount;
@@ -254,9 +251,10 @@ function renderPaySoon() {
     $('buy-soon').innerHTML = `<strong>${tr('Los pagos se abren pronto.', 'Payments open soon.')}</strong> ${tr('Todavía no se puede comprar desde el sitio, pero puedes guardar el curso en tu carrito.', 'You can’t buy on the site yet, but you can save the course in your cart.')}`;
     // Quien quiere comprar y todavía no puede deja su correo con la misma ventana de «Avísame». Un curso gratis no espera a los pagos.
     if (!$('buy-notify') && course.price > 0) {
-        $('buy-now').insertAdjacentHTML('afterend', '<button class="d-btn is-ghost" id="buy-notify" type="button"></button>');
+        $('buy-now').insertAdjacentHTML('afterend', '<button class="d-btn is-ghost has-bell" id="buy-notify" type="button"></button>');
         $('buy-notify').addEventListener('click', () => openNotify(course, language(), { payments: true }));
     }
+    $('buy-notify')?.classList.toggle('is-on', notifiedCourses().has(course.id));
     if ($('buy-notify')) $('buy-notify').textContent = notifiedCourses().has(course.id) ? tr('Te escribiremos cuando abran los pagos', 'We’ll contact you when payments open') : tr('Avísame cuando pueda matricularme', 'Tell me when I can enroll');
     // El botón principal ya dice «Añadir al carrito»: el enlace de abajo vuelve cuando el curso está guardado.
     $('add-course').hidden = !inCart();
@@ -290,6 +288,11 @@ function renderBuyCard() {
     $('sticky-title').textContent = title;
     $('sticky-price').textContent = current.sticky;
     $('sticky-action').textContent = current.stickyButton;
+    // «Notifícame»: los dos botones llevan la campana, o una marca si ya pidió el aviso.
+    for (const button of [$('buy-now'), $('sticky-action')]) {
+        button.classList.toggle('has-bell', state() === 'soon');
+        button.classList.toggle('is-on', state() === 'soon' && notifiedCourses().has(course.id));
+    }
     renderPaySoon();
 }
 
@@ -303,6 +306,7 @@ function showMessage(draw, isError = false) {
 
 // Beca por convenio: el colegio da un código; con él, la persona obtiene este curso gratis.
 function setupScholarship() {
+    $('course-syllabus').addEventListener('click', async () => (await import('./syllabus.js')).openSyllabus(course));
     const toggle = $('scholarship-toggle');
     const form = $('scholarship-form');
     const input = $('scholarship-code');

@@ -44,7 +44,7 @@ export function courseworkRoutes({ route, authorize, fail, reject, notFound, con
     // La misma validación que server/src/requests/coursework.js.
     function input(body, courseId, current = null) {
         const kind = oneOf(body.kind ?? current?.kind, KINDS, 'kind');
-        const all = { due_kind: 'none', accept_late: 1, show_answers: 'submit', allow_text: 1, allow_files: 1, file_types: [], questions: [], ...current, ...body };
+        const all = { due_kind: 'none', accept_late: 1, show_answers: (body.attempts ?? current?.attempts) ? 'exhausted' : 'never', allow_text: 1, allow_files: 1, file_types: [], questions: [], ...current, ...body };
         const lesson = all.lesson_id ? lessonsOf(load(), courseId).find((row) => row.id === all.lesson_id) ?? fail(400, 'Esa clase ya no está en el curso. Elige otra.', 'lesson_id') : null;
         const dueKind = oneOf(all.due_kind, DUE_KINDS, 'due_kind');
         const work = !hasQuestions(kind);

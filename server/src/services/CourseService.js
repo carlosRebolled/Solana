@@ -47,6 +47,10 @@ function checkLessons(data, lessons) {
 }
 
 // Quedar «Disponible» sin precio se puede, pero nadie lo podría comprar: se avisa la primera vez, no en cada cambio.
+// Quien no puede poner precios no puede publicar sin uno.
+export function ensurePriced(data, before = null) {
+    if (data.status === 'published' && (data.price_cents ?? null) === null && before?.status !== 'published') throw forbidden('Este curso todavía no tiene precio. La administración tiene que ponerlo antes de publicarlo.');
+}
 function checkPrice(data, before) {
     const unpriced = (course) => course.status === 'published' && (course.price_cents ?? null) === null;
     if (unpriced(data) && !unpriced(before)) throw needsConfirmation('Este curso no tiene precio. En el sitio saldrá «Por confirmar» y nadie podrá comprarlo hasta que la administración lo ponga. ¿Publicarlo de todas formas?');
@@ -123,10 +127,20 @@ export async function deleteCourse(env, id, { user = null, confirmed = false } =
 
 // ---------- Clases ----------
 
+// Los borradores van al final: si el curso tiene alguno, se vuelve a numerar (el avance sigue a su clase). Devuelve el número de `id`.
+async function settleDrafts(env, courseId, id) {
+    const lessons = await Lesson.forCourse(env.DB, courseId);
+    const first = lessons.findIndex((lesson) => lesson.status === 'draft');
+    const mixed = first >= 0 && lessons.slice(first).some((lesson) => lesson.status !== 'draft');
+    if (mixed) await Lesson.arrange(env.DB, courseId, lessons.map((lesson) => lesson.id), { mayBeEmpty: true });
+    return mixed ? (await Lesson.find(env.DB, id)).position : lessons.find((lesson) => lesson.id === id).position;
+}
+
 export async function createLesson(env, courseId, data) {
     if (!(await Course.exists(env.DB, courseId))) throw notFound('Curso no encontrado.');
     const id = newId();
-    return { id, position: await Lesson.create(env.DB, id, courseId, data) };
+    await Lesson.create(env.DB, id, courseId, data);
+    return { id, position: await settleDrafts(env, courseId, id) };
 }
 
 // Copia de una clase al final del mismo curso, con su guía y sus preguntas de práctica; sin video, subtítulos ni archivos.
@@ -136,12 +150,26 @@ export async function duplicateLesson(env, id, { pricing }) {
     const copy = newId();
     const titles = copyTitles(lesson);
     await env.DB.batch([Lesson.copyStatement(env.DB, copy, { from: id, courseId: lesson.course_id, titles, preview: pricing }), LessonQuestion.copyStatement(env.DB, id, copy)]);
+    await settleDrafts(env, lesson.course_id, copy);
     return { id: copy, course: lesson.course_id, title: titles.title_es };
 }
 
-export async function updateLesson(env, id, data, { version = null } = {}) {
+// Pasar una clase a borrador la esconde: un curso a la venta conserva al menos una publicada, y se avisa si alguien ya la completó.
+async function ensureCanHide(env, lesson, confirmed) {
+    const course = await Course.find(env.DB, lesson.course_id);
+    if (['available', 'presale'].includes(saleOf(course).state) && await Lesson.countForCourse(env.DB, lesson.course_id) < 2) throw conflict('Un curso a la venta necesita al menos una clase publicada.');
+    const students = confirmed ? 0 : await LessonProgress.countAt(env.DB, lesson.course_id, lesson.position);
+    if (students) throw needsConfirmation(`${people(students)} ya ${students === 1 ? 'completó' : 'completaron'} esta clase. En borrador deja de verse y de contar en su avance hasta que la publiques otra vez. ¿Pasarla a borrador?`, { students });
+}
+
+export async function updateLesson(env, id, data, { version = null, confirmed = false } = {}) {
+    const before = await Lesson.find(env.DB, id);
+    if (before?.status === 'published' && data.status === 'draft') await ensureCanHide(env, before, confirmed);
     const updated_at = await Lesson.update(env.DB, id, data, version);
-    if (updated_at) return { updated_at };
+    if (updated_at) {
+        if (data.status && data.status !== before.status) await settleDrafts(env, before.course_id, id);
+        return { updated_at };
+    }
     const lesson = await Lesson.find(env.DB, id);
     if (!lesson) throw notFound('Clase no encontrada.');
     // Sin duración en el formulario se conserva la que tenía.
@@ -158,7 +186,8 @@ export async function deleteLesson(env, id, { confirmed = false } = {}) {
     const rest = await Lesson.idsForCourse(env.DB, lesson.course_id, { except: id });
     const mayBeEmpty = !['available', 'presale'].includes(saleOf(course).state);
     const last = () => conflict('Un curso a la venta necesita al menos una clase.');
-    if (!rest.length && !mayBeEmpty) throw last();
+    const open = await Lesson.countForCourse(env.DB, lesson.course_id);
+    if (!mayBeEmpty && lesson.status === 'published' && open < 2) throw last();
     const students = confirmed ? 0 : await LessonProgress.countAt(env.DB, lesson.course_id, lesson.position);
     if (students) throw needsConfirmation(`${people(students)} ya ${students === 1 ? 'completó' : 'completaron'} esta clase. Si la borras, se quita de su avance junto con las marcas que hicieron en el video. ¿Borrarla de todas formas?`, { students });
     const files = await LessonFile.keysForLesson(env.DB, id);

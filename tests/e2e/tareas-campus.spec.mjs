@@ -147,6 +147,9 @@ test('si el servidor contesta sin la lista, el aula y el inicio siguen funcionan
 
 test('el quiz se responde solo con el teclado, se repasa y enseña qué era y por qué', async ({ page }) => {
     await demo(page, '#tarea/demo-w1');
+    // Con un solo intento, al entregar ya se ven las respuestas: con más, salen al terminar el último.
+    await page.evaluate(async () => { const { changeDemoWork } = await import(new URL('./js/demo-coursework.js', location.origin).href); changeDemoWork((data) => { data.assignments.find((row) => row.id === 'demo-w1').attempts = 1; }); });
+    await page.reload();
     await main(page).getByRole('button', { name: 'Empezar' }).press('Enter');
     await expect(page.locator('#quiz-title')).toBeFocused();
     await page.keyboard.press('1');

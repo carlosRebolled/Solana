@@ -30,8 +30,8 @@ export const Course = {
     // resumen está solo en uno (needsTranslation en site/admin/core/course-missing.js).
     async allWithCounts(db) {
         const { results } = await db.prepare(`SELECT c.*,
-                (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lesson_count,
-                (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id AND l.video_key IS NOT NULL) AS video_count,
+                (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id AND l.status = 'published') AS lesson_count,
+                (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id AND l.status = 'published' AND l.video_key IS NOT NULL) AS video_count,
                 (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id AND (l.title_en = l.title_es OR l.title_es = '' OR l.title_en = '' OR (l.summary_es = '') <> (l.summary_en = ''))) AS lessons_no_english,
                 (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id) AS enrollment_count
             FROM courses c ORDER BY c.position, c.title_es`).all();

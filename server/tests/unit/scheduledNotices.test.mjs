@@ -178,7 +178,7 @@ test('programado: fechas que no sirven y el máximo que puede esperar', async ()
 
 test('migración 0018: queda igual si la base ya tenía las siguientes, y se puede quitar', () => {
     const folder = new URL('../../migrations/', import.meta.url);
-    const files = readdirSync(folder).filter((file) => file.endsWith('.sql')).sort();
+    const files = readdirSync(folder).filter((file) => file.endsWith('.sql') && file < '0022').sort(); // la 0022 ya cambia esta tabla
     const shape = (list) => {
         const db = new DatabaseSync(':memory:');
         for (const file of list) db.exec(readFileSync(new URL(file, folder), 'utf8'));

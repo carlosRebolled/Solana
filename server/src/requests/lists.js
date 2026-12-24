@@ -3,6 +3,7 @@
 import { ORDER_STATUSES } from '../models/Order.js';
 import { USER_ROLES, USER_STATUSES } from '../models/User.js';
 import { FEEDBACK_KINDS, FEEDBACK_STATUSES, PRIVACY_TOPIC, ORGANIZATIONS_TOPIC } from '../models/Feedback.js';
+import { POST_TOPICS } from '../models/Post.js';
 import { REVIEW_VIEWS } from '../models/CourseReview.js';
 import { badRequest } from '../lib/http.js';
 
@@ -81,6 +82,10 @@ export function studentListRequest(url, now = new Date()) {
 
 // Becas de un convenio, para su descarga.
 export const scholarshipListRequest = (url) => ({ agreement: code(url, 'agreement') });
+
+// Boletín y programas pedidos, para su descarga.
+export const subscriberListRequest = (url) => ({ q: read(url, 'q'), status: choice(url, 'status', ['active', 'left']), interest: choice(url, 'interest', POST_TOPICS) });
+export const syllabusListRequest = (url) => ({ q: read(url, 'q'), course: code(url, 'course') });
 
 // Marcar a varios interesados a la vez: de 1 a 200 números distintos.
 export function leadsUpdateRequest(body) {

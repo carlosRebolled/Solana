@@ -198,11 +198,6 @@ html:root .d-article .article-body:not(.legal-body) { font-size: 1.0625rem; line
 @media (min-width: 901px) { html:root .d-article .article-body:not(.legal-body) { font-size: 1.125rem; } }
 @media (min-width: 1400px) { html:root .d-article .article-body:not(.legal-body) { font-size: 1.1875rem; } }
 html:root .d-article .article-body:not(.legal-body) :is(section > p, section > ul, section > ol) { max-width: 48rem; }
-/* «Practica con una foto»: enlace a practica.html desde el artículo que explica cómo leer un paisaje. */
-html:root .d-article .article-body .article-practice { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 18px; align-items: center; max-width: 48rem; box-sizing: border-box; margin: 0 0 32px; padding: 12px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-card); font: 400 0.9375rem/1.5 var(--d-font); opacity: 1; }
-html:root .d-article .article-practice img { display: block; width: 96px; height: 96px; border-radius: var(--d-radius-sm); }
-html:root .d-article .article-practice a { display: block; margin-bottom: 4px; color: var(--d-accent); font: 400 1.25rem/1.3 var(--d-font-title); }
-html:root .d-article .article-practice a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 html:root .d-article .article-body section { margin: 0 0 32px; scroll-margin-top: 96px; }
 html:root .d-article .article-body p { margin: 0 0 16px; opacity: .92; }
 html:root .d-article .article-body section h2 { margin: 0 0 12px; color: var(--d-text); font: 400 clamp(1.625rem, 2.6vw, 1.875rem)/1.25 var(--d-font-title); letter-spacing: -.01em; }
@@ -371,3 +366,14 @@ html:root .verify-facts dd { margin: 0; font-weight: 600; text-align: right; }
 html:root .verify-folio { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 html:root .verify-note { font-size: 0.8125rem; color: var(--d-muted); }
 @media (max-width: 480px) { html:root .verify-row { flex-direction: column; } html:root .verify-facts div { flex-direction: column; gap: 0.125rem; } html:root .verify-facts dd { text-align: left; } }
+
+/* Formulario del boletín: dos columnas de datos, la casilla y el botón. */
+html:root .d-blog .blog-newsletter { align-items: start; }
+.blog-newsletter-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+.blog-newsletter-fields label { display: grid; gap: 6px; color: var(--d-muted); font: 500 0.8125rem/1.35 var(--d-font); }
+.blog-newsletter-fields .is-wide { grid-column: 1 / -1; }
+html:root .d-blog .blog-newsletter-fields :is(input, select) { box-sizing: border-box; width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-alt); color: var(--d-text); font: 400 0.9375rem/1.4 var(--d-font); }
+html:root .d-blog .blog-newsletter-fields [aria-invalid="true"] { border-color: var(--d-danger, var(--d-accent)); box-shadow: inset 0 0 0 1px var(--d-danger, var(--d-accent)); }
+.blog-newsletter-consent { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; color: var(--d-text); font: 400 0.8125rem/1.5 var(--d-font); }
+.blog-newsletter-consent input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--d-accent); }
+@media (max-width: 560px) { .blog-newsletter-fields { grid-template-columns: 1fr; } }

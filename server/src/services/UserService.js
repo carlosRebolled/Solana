@@ -12,6 +12,7 @@ import { Identity } from '../models/Identity.js';
 import { Session, AuthAttempt } from '../models/Session.js';
 import { Feedback } from '../models/Feedback.js';
 import { SentMail } from '../models/SentMail.js';
+import { Subscriber } from '../models/Subscriber.js';
 import { CourseLead } from '../models/CourseLead.js';
 import { notice, shownInCampus, withOpening } from './NotificationService.js';
 import { sweepFiles } from './CourseWorkService.js';
@@ -117,7 +118,7 @@ export async function deleteUser(env, id) {
     if (!user) throw notFound('Persona no encontrada.');
     if (user.role === 'admin') await ensureAnotherAdmin(env, id);
     if (await Order.countForUser(env.DB, id)) throw conflict('Esta persona tiene pedidos registrados. Desactiva la cuenta en lugar de borrarla.');
-    const remaining = { feedback: await Feedback.countFor(env.DB, id, user.email), leads: await CourseLead.countForEmail(env.DB, user.email), mails: await SentMail.countForEmail(env.DB, user.email) };
+    const remaining = { feedback: await Feedback.countFor(env.DB, id, user.email), leads: await CourseLead.countForEmail(env.DB, user.email), newsletter: await Subscriber.countForEmail(env.DB, user.email), mails: await SentMail.countForEmail(env.DB, user.email) };
     if (!(await User.destroy(env.DB, id))) throw lastAdmin();
     await sweepFiles(env); // lo que entregó en las tareas
     return { user, remaining };

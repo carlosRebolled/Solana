@@ -1,6 +1,7 @@
 // Documentos del campus: la miniatura de cada diploma, la ventana para verlo en grande, y sus descargas en PDF o como
 // imagen; también el recibo y el historial académico. El dibujo está en diploma.js y statements.js, que se cargan solo
 // cuando hacen falta.
+import { offersSpanish } from './environment.js';
 import { $, tr, lang, esc } from './ui.js';
 import { saveFile } from './save-file.js';
 
@@ -52,7 +53,7 @@ export async function openDiploma(dataFor, id, { icon, toast }) {
         const data = dataFor(id, language);
         $('certificate-body').innerHTML = `<figure class="certificate is-diploma">${canvasFor(id, '').replace(/ role="img" aria-label=""/, ' aria-hidden="true"')}${diplomaText(data)}</figure>
             <div class="certificate-tools">
-                <div class="certificate-language" role="group" aria-label="${tr('Idioma del certificado', 'Certificate language')}">${languages.map(([key, label]) => `<button type="button" data-diploma-language="${key}" lang="${key}" aria-pressed="${key === language}">${label}</button>`).join('')}</div>
+                <div class="certificate-language"${offersSpanish ? '' : ' hidden'} role="group" aria-label="${tr('Idioma del certificado', 'Certificate language')}">${languages.map(([key, label]) => `<button type="button" data-diploma-language="${key}" lang="${key}" aria-pressed="${key === language}">${label}</button>`).join('')}</div>
                 <p class="certificate-actions">
                     <button class="btn btn-outline btn-small" type="button" id="certificate-print">${icon('printer')} ${tr('Imprimir', 'Print')}</button>
                     <button class="btn btn-outline btn-small" type="button" id="certificate-image">${icon('photo')} ${tr('Guardar imagen', 'Save image')}</button>

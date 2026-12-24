@@ -1,11 +1,12 @@
 // Pruebas funcionales, responsive y de accesibilidad básica del sitio público.
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
+import { passExam } from './examen.mjs';
 
 const routes = [
     '/', '/catalogo.html', '/catalogo.html?escuela=biodiversidad', '/catalogo.html?ruta=observador-de-campo',
     '/curso.html?curso=campo', '/curso.html?curso=sendero', '/curso.html?curso=no-existe',
-    '/pago.html', '/login.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/privacidad.html', '/condiciones.html', '/organizaciones.html', '/practica.html', '/certificado.html', '/certificado.html?folio=SFS-2222-2222'
+    '/pago.html', '/login.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/privacidad.html', '/condiciones.html', '/organizaciones.html', '/certificado.html', '/certificado.html?folio=SFS-2222-2222'
 ];
 
 const viewports = [[1920, 1080], [1440, 900], [1366, 768], [1024, 768], [768, 1024], [430, 932], [390, 844], [375, 667]];
@@ -536,7 +537,8 @@ test('campus: al iniciar sesión se abre el campus con su propia navegación y e
     await expect(page.locator('#stat-watched')).toHaveText(/^\d+:\d{2}$/);
 
     // Espacio de clase dentro del campus: reproductor, completar, siguiente y temario lateral.
-    await page.goto('/campus.html#curso/campo/2');
+    await passExam(page);
+    await page.goto('/campus.html?ir=1#curso/campo/2');
     await expect(page.locator('#view-title')).toHaveText('Tu cuaderno de campo');
     await expect(page.locator('#ws-player')).toHaveAttribute('src', './media/campo-2.mp4');
     await expect(page.locator('.ws-lessons a[aria-current="step"]')).toContainText('Tu cuaderno de campo');
@@ -860,7 +862,7 @@ test('pie: mismo pie en todas las páginas, con «Configuración»', async ({ pa
     for (const route of ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/login.html', '/pago.html']) {
         await page.goto(route);
         await expect(page.locator('#site-footer .d-footer-col h2'), route).toHaveText(['Cursos', 'Solara', 'Ayuda']);
-        await expect(page.locator('#site-footer .d-footer-links a'), route).toHaveText(['Fundamentos de trabajo de campo', 'Observación de biodiversidad', 'Lectura del paisaje', 'Todos los cursos', 'Practica: lee un paisaje', 'Cómo funciona', 'Para quién es', 'Organizaciones', 'El campus por dentro', 'Blog', 'Preguntas frecuentes', 'Escríbenos', 'Verificar un certificado', 'Mi campus', 'Iniciar sesión']);
+        await expect(page.locator('#site-footer .d-footer-links a'), route).toHaveText(['Fundamentos de trabajo de campo', 'Observación de biodiversidad', 'Lectura del paisaje', 'Todos los cursos', 'Cómo funciona', 'Para quién es', 'Organizaciones', 'El campus por dentro', 'Blog', 'Preguntas frecuentes', 'Escríbenos', 'Verificar un certificado', 'Mi campus', 'Iniciar sesión']);
         await expect(page.locator('#site-footer .d-footer-contact'), route).toContainText('Costa Rica');
         await expect(page.locator('#site-footer .d-footer-art img'), route).toHaveAttribute('src', './media/pie-paisaje.jpg');
     }
@@ -1572,7 +1574,7 @@ test('campus: la barra lateral no se sale de lado ni se corta abajo, con el avis
 // para que la prueba no dependa del día en que se corre.
 async function sendero(page, fields) {
     await page.route('**/js/data.js', async (route) => {
-        const body = readFileSync(new URL('../../site/js/data.js', import.meta.url), 'utf8').replace("sale: { status: 'coming_soon', price: 39, launch_date: '2027-03-01' },", `sale: ${fields},`);
+        const body = readFileSync(new URL('../../site/js/data.js', import.meta.url), 'utf8').replace("sale: { status: 'coming_soon', price: 39 },", `sale: ${fields},`);
         await route.fulfill({ body, contentType: 'text/javascript' });
     });
 }
@@ -1956,7 +1958,7 @@ test('portada: garantías, cómo funciona, campus de ejemplo, para quién y cier
     await expect(page.locator('#preview-note')).toContainText('no una acreditación profesional oficial');
     await expect(page.locator('.home-audience-card h3')).toHaveCount(3);
     await expect(page.locator('#close-title')).toHaveText('Empieza con un curso');
-    const order = await page.evaluate(() => ['experiencias', 'como-funciona', 'cursos', 'campus-virtual', 'para-quien', 'blog', 'testimonios', 'close-title', 'escribenos']
+    const order = await page.evaluate(() => ['cursos', 'experiencias', 'como-funciona', 'campus-virtual', 'para-quien', 'blog', 'testimonios', 'close-title', 'escribenos']
         .map((id) => document.getElementById(id).getBoundingClientRect().top + scrollY));
     expect(order).toEqual([...order].sort((a, b) => a - b));
     await page.locator('.home-close-actions a', { hasText: 'Ver los cursos' }).click();
@@ -2018,7 +2020,8 @@ test('certificados: folio de ejemplo, LinkedIn solo con cuentas reales y verific
     await demoLogin(page);
     await expect(page).toHaveURL(/campus/);
     await page.evaluate(() => localStorage.setItem('solara-demo-progress', JSON.stringify(['campo:0', 'campo:1'])));
-    await page.goto('/campus.html#certificados');
+    await passExam(page);
+    await page.goto('/campus.html?ir=1#certificados');
     const card = page.locator('.campus-cert').first();
     await expect(card.locator('.cert-folio')).toHaveText('SFS-DEMO-CAMP');
     await expect(card.locator('.btn-linkedin')).toHaveAttribute('aria-disabled', 'true');
@@ -2199,11 +2202,12 @@ test('portada: el público principal (estudiantes y recién graduados) va primer
     expect(main.width * main.height).toBeGreaterThan(other.width * other.height * 1.5);
 });
 
-test('cursos que no han salido: botón «Notify me» con casilla, que abre el aviso', async ({ page }) => {
+test('cursos que no han salido: botón «Notify me» con campana, que abre el aviso', async ({ page }) => {
     await page.goto('/catalogo.html');
     const button = page.locator('.course-row.is-soon [data-notify]').first();
     await expect(button).toHaveClass(/notify-btn/);
-    await expect(button.locator('.notify-box svg')).toHaveCount(1);
+    // La campana de verdad se dibuja: es una máscara con su imagen, no un cuadro vacío.
+    expect(await button.locator('.notify-box').evaluate((box) => { const look = getComputedStyle(box, '::before'); return look.maskImage.includes('svg') && parseFloat(look.width) > 10; })).toBe(true);
     await expect(button.locator('.notify-text')).toHaveText(/Notify me|Avísame/);
     await button.click();
     await expect(page.locator('#notify-dialog')).toBeVisible();

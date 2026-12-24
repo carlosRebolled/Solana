@@ -3,7 +3,7 @@
 import { test, expect } from '@playwright/test';
 
 const themes = ['dark', 'light', 'black', 'brown'];
-const PUBLIC = ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/organizaciones.html', '/practica.html', '/certificado.html', '/login.html', '/pago.html', '/privacidad.html', '/condiciones.html'];
+const PUBLIC = ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/organizaciones.html', '/certificado.html', '/login.html', '/pago.html', '/privacidad.html', '/condiciones.html'];
 
 // Deja elegidos el modo, los ajustes de accesibilidad y el idioma antes de abrir la página.
 const prefer = (page, { theme = 'dark', a11y = null, lang = 'es' } = {}) => page.addInitScript(({ theme, a11y, lang }) => {
@@ -91,7 +91,7 @@ for (const theme of themes) {
             ['/', ['#home-feedback input[type="text"], #home-feedback input[type="email"]', '#home-feedback textarea']],
             ['/catalogo.html', ['.cat-field input', '.cat-field select', '.d-search-field']],
             ['/login.html', ['#login-email']],
-            ['/blog.html', ['.blog-search', '.blog-newsletter-row input']],
+            ['/blog.html', ['.blog-search', '.blog-newsletter-fields input']],
             ['/certificado.html', ['.verify-row input']]
         ]) {
             await open(page, route);

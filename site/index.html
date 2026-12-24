@@ -5,14 +5,14 @@
     <script src="./js/theme-init.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Online courses in fieldwork, biodiversity and landscape reading for students and early-career outdoor educators. Pay per course, certificate of completion.">
-    <title>Solara Field School | Outdoor and environmental education courses from Costa Rica</title>
+    <title>Solara Field School | Outdoor education courses</title>
     <!-- seo -->
     <link rel="canonical" href="https://solarafieldschool.com/">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Solara Field School">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="es_CR">
-    <meta property="og:title" content="Solara Field School | Outdoor and environmental education courses from Costa Rica">
+    <meta property="og:title" content="Solara Field School | Outdoor education courses">
     <meta property="og:description" content="Online courses in fieldwork, biodiversity and landscape reading for students and early-career outdoor educators. Pay per course, certificate of completion.">
     <meta property="og:url" content="https://solarafieldschool.com/">
     <meta property="og:image" content="https://solarafieldschool.com/media/compartir/forest.jpg">
@@ -38,7 +38,7 @@
     <script type="module" src="./js/app.js"></script>
     <script type="module" src="./js/referral.js"></script>
 </head>
-<body class="ui sales-page home-ui" data-title-en="Solara Field School | Outdoor and environmental education courses from Costa Rica" data-title-es="Solara Field School | Cursos de educación ambiental y al aire libre desde Costa Rica">
+<body class="ui sales-page home-ui" data-title-en="Solara Field School | Outdoor education courses" data-title-es="Solara Field School | Cursos de educación ambiental y al aire libre desde Costa Rica">
     <a class="skip" href="#main" data-en="Skip to content" data-es="Ir al contenido">Skip to content</a>
 
     <!-- Encabezado del sitio: enlaces, buscar, idioma, acceso y carrito. -->
@@ -89,11 +89,30 @@
                 <figure class="home-hero-card">
                     <!-- Imagen: salida de campo en un bosque húmedo. -->
                     <img src="./media/field.jpg" srcset="./media/480/field.webp 480w, ./media/960/field.webp 960w, ./media/1280/field.webp 1280w, ./media/1400/field.webp 1400w" sizes="(max-width: 640px) 80vw, (max-width: 1023px) 92vw, 740px" alt="Field trip in a humid forest" data-en-alt="Field trip in a humid forest" data-es-alt="Salida de campo en un bosque húmedo" width="1600" height="1067" fetchpriority="high">
-                    <figcaption>
-                        <span class="home-hero-place"><strong data-en="Cartago Field Station" data-es="Estación de Campo Cartago">Cartago Field Station</strong><small data-en="Guided walks in cloud forest and upper watershed" data-es="Recorridos guiados en bosque nuboso y cuenca alta">Guided walks in cloud forest and upper watershed</small></span>
-                        <span class="home-hero-tag" data-en="2026 cycle" data-es="Ciclo 2026">2026 cycle</span>
-                    </figcaption>
                 </figure>
+            </div>
+        </section>
+
+        <!-- Oferta académica: cursos reales del catálogo con filtro por nivel (las tarjetas las dibuja app.js) -->
+        <section class="d-section home-courses" id="cursos" aria-labelledby="catalog-title">
+            <div class="d-wrap">
+                <div class="home-head">
+                    <div>
+                        <p class="d-eyebrow" data-en="Professional education" data-es="Formación profesional">Professional education</p>
+                        <h2 class="d-title" id="catalog-title" data-en="Short courses for future outdoor and environmental educators" data-es="Cursos cortos para futuros educadores ambientales y al aire libre">Short courses for future outdoor and environmental educators</h2>
+                        <p class="d-lead" data-en="Preparing an outing, observing biodiversity, reading the landscape: each course combines video lessons with protocols you can use in your next field practice." data-es="Preparar una salida, observar la biodiversidad, leer el paisaje: cada curso combina clases en video con protocolos que puedes usar en tu próxima práctica de campo.">Preparing an outing, observing biodiversity, reading the landscape: each course combines video lessons with protocols you can use in your next field practice.</p>
+                    </div>
+                    <div class="home-filter" id="level-filter" role="group" aria-label="Filter by level" data-en-label="Filter by level" data-es-label="Filtrar por nivel">
+                        <button type="button" data-level="" aria-pressed="true" data-en="All" data-es="Todos">All</button>
+                        <button type="button" data-level="Inicial" aria-pressed="false" data-en="Beginner" data-es="Inicial">Beginner</button>
+                        <button type="button" data-level="Intermedio" aria-pressed="false" data-en="Intermediate" data-es="Intermedio">Intermediate</button>
+                        <button type="button" data-level="Avanzado" aria-pressed="false" data-en="Advanced" data-es="Avanzado" hidden>Advanced</button>
+                    </div>
+                </div>
+                <p id="results" class="sr-only" role="status"></p>
+                <div class="home-course-grid" id="course-list"><div class="sk-card" aria-hidden="true"><span class="sk-media"></span><span class="sk-line is-title"></span><span class="sk-line"></span><span class="sk-line is-short"></span></div><div class="sk-card" aria-hidden="true"><span class="sk-media"></span><span class="sk-line is-title"></span><span class="sk-line"></span><span class="sk-line is-short"></span></div><div class="sk-card" aria-hidden="true"><span class="sk-media"></span><span class="sk-line is-title"></span><span class="sk-line"></span><span class="sk-line is-short"></span></div></div>
+                <nav class="sales-pages" id="course-pages" aria-label="Course pages" data-en-label="Course pages" data-es-label="Páginas de cursos" hidden></nav>
+                <noscript data-en="Enable JavaScript to browse courses and watch lessons." data-es="Activa JavaScript para explorar los cursos y reproducir las lecciones.">Enable JavaScript to browse courses and watch lessons.</noscript>
             </div>
         </section>
 
@@ -112,7 +131,6 @@
                             <h2 class="home-xp-title" id="experiences-title" data-rich-en="*Learn* real-world skills *through* hands-on *experiences.*" data-rich-es="*Aprende* habilidades reales *con* experiencias *prácticas.*"><em>Learn</em> real-world skills <em>through</em> hands-on <em>experiences.</em></h2>
                             <span class="home-xp-bar" aria-hidden="true"></span>
                         </div>
-                        <a class="home-xp-practice" id="experiences-practice" href="./practica.html" data-en="Practice with this landscape" data-es="Practica con este paisaje">Practice with this landscape</a>
                     </div>
                     <div class="home-xp-list">
                         <p class="home-xp-heading" id="experiences-heading" data-rich-en="Our educational *opportunities*&#10;and *experiences*" data-rich-es="Nuestras *oportunidades*&#10;y *experiencias* educativas">Our educational <em>opportunities</em> <span>and <em>experiences</em></span></p>
@@ -160,28 +178,6 @@
             </div>
         </section>
 
-        <!-- Oferta académica: cursos reales del catálogo con filtro por nivel (las tarjetas las dibuja app.js) -->
-        <section class="d-section home-courses" id="cursos" aria-labelledby="catalog-title">
-            <div class="d-wrap">
-                <div class="home-head">
-                    <div>
-                        <p class="d-eyebrow" data-en="Professional education" data-es="Formación profesional">Professional education</p>
-                        <h2 class="d-title" id="catalog-title" data-en="Short courses for future outdoor and environmental educators" data-es="Cursos cortos para futuros educadores ambientales y al aire libre">Short courses for future outdoor and environmental educators</h2>
-                        <p class="d-lead" data-en="Preparing an outing, observing biodiversity, reading the landscape: each course combines video lessons with protocols you can use in your next field practice." data-es="Preparar una salida, observar la biodiversidad, leer el paisaje: cada curso combina clases en video con protocolos que puedes usar en tu próxima práctica de campo.">Preparing an outing, observing biodiversity, reading the landscape: each course combines video lessons with protocols you can use in your next field practice.</p>
-                    </div>
-                    <div class="home-filter" id="level-filter" role="group" aria-label="Filter by level" data-en-label="Filter by level" data-es-label="Filtrar por nivel">
-                        <button type="button" data-level="" aria-pressed="true" data-en="All" data-es="Todos">All</button>
-                        <button type="button" data-level="Inicial" aria-pressed="false" data-en="Beginner" data-es="Inicial">Beginner</button>
-                        <button type="button" data-level="Intermedio" aria-pressed="false" data-en="Intermediate" data-es="Intermedio">Intermediate</button>
-                        <button type="button" data-level="Avanzado" aria-pressed="false" data-en="Advanced" data-es="Avanzado" hidden>Advanced</button>
-                    </div>
-                </div>
-                <p id="results" class="sr-only" role="status"></p>
-                <div class="home-course-grid" id="course-list"><div class="sk-card" aria-hidden="true"><span class="sk-media"></span><span class="sk-line is-title"></span><span class="sk-line"></span><span class="sk-line is-short"></span></div><div class="sk-card" aria-hidden="true"><span class="sk-media"></span><span class="sk-line is-title"></span><span class="sk-line"></span><span class="sk-line is-short"></span></div><div class="sk-card" aria-hidden="true"><span class="sk-media"></span><span class="sk-line is-title"></span><span class="sk-line"></span><span class="sk-line is-short"></span></div></div>
-                <nav class="sales-pages" id="course-pages" aria-label="Course pages" data-en-label="Course pages" data-es-label="Páginas de cursos" hidden></nav>
-                <noscript data-en="Enable JavaScript to browse courses and watch lessons." data-es="Activa JavaScript para explorar los cursos y reproducir las lecciones.">Enable JavaScript to browse courses and watch lessons.</noscript>
-            </div>
-        </section>
 
         <!-- Vista del campus: qué recibe quien compra. Es una vista de ejemplo dibujada en código, con datos de muestra. -->
         <section class="d-section is-alt home-inside" id="campus-virtual" aria-labelledby="inside-title">

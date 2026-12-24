@@ -1,6 +1,7 @@
 // Bandeja de notificaciones del campus: la campana, su ventana y la sección #notificaciones. Usa el servidor simulado de
 // micampus-server.mjs con el backend.js real; lo que dice «demostración» corre sin servidor.
 import { test, expect } from '@playwright/test';
+import { passExam } from './examen.mjs';
 import { mockServer, notice, progress } from './micampus-server.mjs';
 
 // Los avisos con fecha llevan al día de este dispositivo: el resultado no debe depender de la computadora que prueba.
@@ -318,6 +319,8 @@ test('demostración: lo que el equipo le escribe a la cuenta del campus llega a 
 test('demostración: sale de lo que se hizo en este navegador y se recuerda qué se leyó y qué se borró', async ({ page }) => {
     await store(page, { 'solara-demo-session': JSON.stringify({ account: 'demo' }), ...progress('campo:0', 'campo:1') });
     await page.goto('/campus.html#notificaciones');
+    await passExam(page);
+    await page.reload();
     await expect(row(box(page), 'Bienvenida al campus virtual')).toBeVisible();
     await expect(row(box(page), 'Terminaste «Fundamentos de trabajo de campo»')).toBeVisible();
     await expect(box(page)).toContainText('En esta demostración');

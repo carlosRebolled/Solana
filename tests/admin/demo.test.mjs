@@ -246,7 +246,7 @@ test('archivos del sitio: vienen marcados y «Volver a la original» solo vale p
 test('borrar una cuenta: dice cuántos mensajes y avisos quedan con su correo', async () => {
     startSession('admin');
     const { id } = await call('POST', '/api/admin/users', { email: 'valeria.solis@ejemplo.test', firstName: 'Valeria', lastName: 'Solís' });
-    assert.deepEqual(await call('DELETE', `/api/admin/users/${id}`), { ok: true, remaining: { feedback: 0, leads: 1, mails: 0 } });
+    assert.deepEqual(await call('DELETE', `/api/admin/users/${id}`), { ok: true, remaining: { feedback: 0, leads: 1, newsletter: 0, mails: 0 } });
 });
 
 test('ajustes: las mismas reglas que el servidor para correos, redes y números', async () => {
@@ -282,7 +282,7 @@ test('datos guardados con la versión anterior: se conserva lo que la persona ca
     const fresh = await import('../../site/admin/models/demo/store.js?version-anterior');
     const data = fresh.load();
     assert.equal(data.courses[0].title_es, 'Título cambiado por mí');
-    assert.deepEqual([data.version, data.language, Array.isArray(data.progress)], [16, 'es', true]);
+    assert.deepEqual([data.version, data.language, Array.isArray(data.progress)], [17, 'es', true]);
     // Datos de una versión más vieja: vuelven los de ejemplo.
     localStorage.setItem('solara-demo-admin-data', JSON.stringify({ ...old, version: 10 }));
     const older = await import('../../site/admin/models/demo/store.js?version-mas-vieja');

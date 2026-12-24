@@ -40,7 +40,7 @@ function accountForm(user) {
                 ${field('account-profession', `${tr('Profesión u ocupación', 'Profession or occupation')}${optional()}`, text('account-profession', user.profession, 'autocomplete="organization-title" maxlength="80"'))}
             </div>
             <div class="profile-field">
-                <label class="profile-check"><input id="account-marketing" type="checkbox" aria-describedby="account-marketing-hint" ${user.marketing ? 'checked' : ''}> <span>${tr('Quiero recibir por correo novedades, cursos nuevos y promociones.', 'I want to receive news, new courses and offers by email.')}</span></label>
+                <label class="profile-check"><input id="account-marketing" type="checkbox" aria-describedby="account-marketing-hint" ${user.marketing ? 'checked' : ''}> <span>${tr('Quiero recibir por correo y en el campus novedades, cursos nuevos y promociones.', 'I want to receive news, new courses and offers by email and in the campus.')}</span></label>
                 <p class="profile-hint" id="account-marketing-hint">${tr('Para darte de baja, quita la marca y guarda, o escribe a', 'To unsubscribe, untick the box and save, or email')} ${supportLink()}. ${tr('Los correos sobre tu cuenta y tus pagos te llegan igual.', 'You still get emails about your account and payments.')}</p>
             </div>
             <div class="profile-actions">

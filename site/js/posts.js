@@ -13,11 +13,26 @@
 //     opcional; también vale «[image: …]»).
 // Las fuentes van aparte, una por línea (parseSources).
 
+import { environment } from './environment.js';
+
 export const topics = {
     campo: ['Trabajo de campo', 'Fieldwork'],
     biodiversidad: ['Biodiversidad', 'Biodiversity'],
-    educacion: ['Educación', 'Education']
+    educacion: ['Educación', 'Education'],
+    habilidades: ['Habilidades al aire libre', 'Outdoor skills'],
+    liderazgo: ['Liderazgo juvenil', 'Youth leadership'],
+    campamentos: ['Gestión de campamentos', 'Camp management']
 };
+
+// Dirección corta en inglés de los artículos de ejemplo (/articles/<nombre>). Los que se escriben en el panel usan la suya.
+const ADDRESSES = {
+    'cuaderno-de-campo': 'field-notebook', 'observar-sin-dejar-huella': 'leave-no-trace', 'observar-biodiversidad': 'observing-biodiversity',
+    'leer-el-paisaje': 'reading-the-landscape', 'preparar-gira-educativa': 'planning-a-field-trip', 'salida-de-campo-segura': 'safe-field-trips'
+};
+export const addressOfPost = (id) => ADDRESSES[id] ?? id;
+// Con servidor, /articles/<nombre>; la demostración no tiene quien la atienda y usa la página de siempre.
+export const postLink = (id) => (environment.backend ? `./articles/${encodeURIComponent(addressOfPost(id))}` : `./articulo.html?post=${encodeURIComponent(id)}`);
+export const postAtAddress = (name) => Object.keys(ADDRESSES).find((id) => ADDRESSES[id] === name) ?? name;
 
 // Del más reciente al más antiguo: el primero es el destacado del blog.
 export const staticPosts = [
@@ -377,7 +392,7 @@ Present the question when you arrive, not before, so the place sparks curiosity.
 Ask each team to present their answer and the evidence behind it. Write on the board where they agree and where they don't. Differences are valuable: they show the question had more than one answer, or that another trip is needed to settle it. Finish with a new question that came up during the trip, so the next outing already has a starting point.`]
     },
     {
-        id: 'salida-de-campo-segura', topic: 'campo', image: 'paisaje-manuel-antonio', alt: ['Playa en el Parque Nacional Manuel Antonio', 'Beach in Manuel Antonio National Park'], course: 'campo', date: '2026-11-12',
+        id: 'salida-de-campo-segura', topic: 'habilidades', image: 'paisaje-manuel-antonio', alt: ['Playa en el Parque Nacional Manuel Antonio', 'Beach in Manuel Antonio National Park'], course: 'campo', date: '2026-11-12',
         es: ['Lista para una salida de campo segura', 'Qué revisar antes, durante y después de salir al campo, ya sea sin compañía o con un grupo. Una lista práctica para que la única sorpresa sea lo que observes.', `Una salida de campo bien preparada se disfruta más y se aprende más. La mayoría de los problemas, como perderse, quedarse sin agua o mojarse sin abrigo, se evitan con unos minutos de preparación. Esta lista te sirve tanto si sales sin compañía como si llevas un grupo.
 
 ## Antes de salir

@@ -30,5 +30,7 @@ export const Users = {
     revokeSessions: (userId) => request('POST', `/api/admin/users/${id(userId)}/sessions/revoke`),
     resetLink: (userId) => request('POST', `/api/admin/users/${id(userId)}/reset-link`),
     setPassword: (userId, password) => request('PUT', `/api/admin/users/${id(userId)}/password`, { password }),
+    addNote: (userId, body) => request('POST', `/api/admin/users/${id(userId)}/notes`, { body }),
+    removeNote: (userId, note) => request('DELETE', `/api/admin/users/${id(userId)}/notes/${id(note)}`),
     adjustCredits: (userId, data) => request('POST', `/api/admin/users/${id(userId)}/credits`, data)
 };

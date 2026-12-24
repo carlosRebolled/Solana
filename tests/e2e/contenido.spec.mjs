@@ -196,7 +196,7 @@ test.describe('boletín', () => {
     test('el error queda unido al campo y se quita al corregirlo', async ({ page }) => {
         await page.goto('/blog.html');
         const email = page.locator('#newsletter-email');
-        await expect(page.locator('.blog-newsletter .d-soon-note')).toHaveText('Demostración: todavía no enviamos correos.');
+        await page.locator('#blog-newsletter [name="name"]').fill('Ana Mora');
         await page.getByRole('button', { name: 'Suscribirme' }).click();
         await expect(email).toHaveAttribute('aria-invalid', 'true');
         await expect(email).toHaveAccessibleDescription('Escribe un correo válido.');
@@ -204,18 +204,23 @@ test.describe('boletín', () => {
         await expect(email).not.toHaveAttribute('aria-invalid');
         await expect(email).toHaveAccessibleDescription('');
         await page.getByRole('button', { name: 'Suscribirme' }).click();
-        await expect(page.locator('#newsletter-message')).toHaveText('Gracias. Es una demostración: tu correo no se guardó ni se envió.');
+        await expect(page.locator('#newsletter-message')).toHaveText('Marca la casilla para que podamos escribirte.');
+        await page.locator('#blog-newsletter [name="consent"]').check();
+        await page.getByRole('button', { name: 'Suscribirme' }).click();
+        await expect(page.locator('#newsletter-message')).toHaveText('Gracias. Es una demostración: tus datos no se guardaron ni se enviaron.');
     });
 
-    test('con servidor dice «Próximamente», no que es una demostración', async ({ page }) => {
+    test('con servidor guarda los datos de la persona', async ({ page }) => {
         await withServer(page);
+        let sent;
+        await page.route('**/api/newsletter', (route) => { sent = route.request().postDataJSON(); return route.fulfill({ status: 201, contentType: 'application/json', body: '{"ok":true}' }); });
         await page.goto('/blog.html');
-        await expect(page.locator('.blog-newsletter .d-soon-note')).toHaveText('Próximamente: todavía no enviamos correos.');
+        await page.locator('#blog-newsletter [name="name"]').fill('Ana Mora');
+        await page.locator('#blog-newsletter [name="consent"]').check();
         await page.locator('#newsletter-email').fill('persona@example.com');
         await page.getByRole('button', { name: 'Suscribirme' }).click();
-        await expect(page.locator('#newsletter-message')).toHaveText('Próximamente: el boletín todavía no está activo y tu correo no se guardó.');
-        await setLanguage(page, 'en');
-        await expect(page.locator('.blog-newsletter .d-soon-note')).toHaveText('Coming soon: we don’t send emails yet.');
+        await expect(page.locator('#newsletter-message')).toHaveText('¡Listo! Ya estás en la lista del boletín.');
+        expect([sent.name, sent.email, sent.consent]).toEqual(['Ana Mora', 'persona@example.com', true]);
     });
 });
 

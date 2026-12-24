@@ -156,7 +156,7 @@ export async function sendTeamNotice(env, staff, data, { confirmed = false } = {
     const key = `team:${data.key}`;
     const { title_es, title_en, body_es, body_en, link, kind, event_on, event_time, segment, idle_days } = data;
     const results = await env.DB.batch([
-        ...notice(env, { key, kind, user, course: data.course, feedback: data.feedback, by: staff.id, audience: user ? 'user' : data.audience, title_es, title_en, body_es, body_en, link, event_on, event_time, segment, idle_days }, [], { people: recipientsOf(data) }),
+        ...notice(env, { key, kind, user, course: data.course, feedback: data.feedback, by: staff.id, sender_name: kind === 'answer' ? null : staff.full_name, audience: user ? 'user' : data.audience, title_es, title_en, body_es, body_en, link, event_on, event_time, segment, idle_days }, [], { people: recipientsOf(data) }),
         ...(data.feedback && data.done ? Feedback.resolveStatements(env.DB, data.feedback, staff.id) : [])
     ]);
     const row = await Notification.findByKey(env.DB, key);

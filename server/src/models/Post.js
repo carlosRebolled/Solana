@@ -3,7 +3,7 @@ import { notesOf } from './TeamNote.js';
 
 export const POST_STATUSES = ['draft', 'published'];
 // Mismos temas que las píldoras de blog.html (site/js/posts.js).
-export const POST_TOPICS = ['campo', 'biodiversidad', 'educacion'];
+export const POST_TOPICS = ['campo', 'biodiversidad', 'educacion', 'habilidades', 'liderazgo', 'campamentos'];
 
 // Lo que muestra el sitio de cada artículo (además del id y la fecha).
 const SHOWN = ['topic', 'image', 'course_id', 'title_es', 'title_en', 'excerpt_es', 'excerpt_en', 'body_es', 'body_en', 'seo_title_es', 'seo_title_en', 'seo_description_es', 'seo_description_en', 'image_alt_es', 'image_alt_en', 'sources'];

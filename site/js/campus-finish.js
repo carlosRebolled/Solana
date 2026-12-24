@@ -6,7 +6,7 @@ import { calm } from './motion.js';
 import { isForSale } from './data.js';
 import { photoAttrs } from './photos.js';
 import { creditsText } from './rewards.js';
-import { courseWork } from './coursework.js';
+import { courseWork, examsLeft, titleOf } from './coursework.js';
 import { nextOnPaths, saleSummary } from './campus-trail.js';
 import { diplomaPreview, paintDiplomas } from './campus-papers.js';
 import { reviewBlock } from './campus-credits.js';
@@ -46,7 +46,7 @@ export function lessonEnd({ item, index, href, countdown, finished, extras }) {
     const last = index === item.total - 1;
     const all = !left.length && (last || finished);
     const [title, action] = all
-        ? [tr('Terminaste todas las clases del curso.', 'You finished every lesson of the course.'), `<a class="btn btn-primary btn-small" href="#certificados">${tr('Ver mi certificado', 'See my certificate')}</a>`]
+        ? [tr('Terminaste todas las clases del curso.', 'You finished every lesson of the course.'), examsLeft(item.id).length ? `<a class="btn btn-primary btn-small" href="#tareas/${encodeURIComponent(examsLeft(item.id)[0].id)}">${tr('Ir al examen', 'Go to the exam')}</a>` : `<a class="btn btn-primary btn-small" href="#certificados">${tr('Ver mi certificado', 'See my certificate')}</a>`]
         : last ? [left.length === 1 ? tr(`Te falta la clase ${left[0] + 1}`, `You still have lesson ${left[0] + 1} to finish`) : tr(`Te faltan ${left.length} clases`, `You still have ${left.length} lessons to finish`), go(left[0], tr(`Ir a la clase ${left[0] + 1}`, `Go to lesson ${left[0] + 1}`))]
             : [titleOf(index + 1), go(index + 1, tr('Ir a la siguiente clase', 'Go to the next lesson'))];
     const over = all ? '' : last ? (left.length === 1 ? titleOf(left[0]) : '') : tr('Sigue', 'Up next');
@@ -84,6 +84,8 @@ const paper = ({ id, tools, failed }) => {
     const cert = tools.certificateOf(id);
     const { title } = tools.items().find((item) => item.id === id).text;
     if (cert && !cert.revoked) return `<button class="fin-paper" type="button" data-certificate="${esc(id)}" aria-label="${tr('Ver el certificado en grande', 'See the certificate full size')}">${diplomaPreview(id, title)}</button>`;
+    const [exam] = examsLeft(id);
+    if (exam) return `<div class="fin-paper is-waiting"><span class="fin-wait">${tools.icon('award')}</span><p>${tr('Te falta aprobar un examen para recibir tu certificado:', 'You still need to pass an exam to get your certificate:')} <a href="#tareas/${encodeURIComponent(exam.id)}">${esc(titleOf(exam))}</a></p></div>`;
     return `<div class="fin-paper is-waiting"><span class="fin-wait">${tools.icon('award')}</span><p role="status">${failed ? tr('Tu certificado está tardando más de lo normal. Lo encontrarás en «Certificados».', 'Your certificate is taking longer than usual. You will find it in “Certificates”.') : tr('Estamos preparando tu certificado…', 'We’re preparing your certificate…')}</p></div>`;
 };
 function actions({ id, tools }) {
@@ -107,9 +109,9 @@ function follow({ id, tools }) {
         <div><p class="fin-over">${next.over}</p><strong>${esc(title)}</strong>${next.text ? `<small>${next.text}</small>` : ''}</div>
         <a class="btn btn-outline btn-small" href="${next.href}">${next.action}<span class="sr-only">: ${esc(title)}</span></a></div>`;
 }
-// Las tareas no cambian el certificado, pero siguen esperando: se dice en un renglón, después de lo importante.
+// Los exámenes que faltan se dicen en lugar del certificado; las demás tareas no lo cambian y van en un renglón.
 function workLine({ id }) {
-    const left = courseWork(id).filter((item) => item.pending).length;
+    const left = courseWork(id).filter((item) => item.pending && item.kind !== 'quiz').length;
     return left ? `<p class="fin-work">${left === 1 ? tr('Te queda 1 tarea por entregar. No cambia tu certificado.', 'You still have 1 assignment to turn in. It doesn’t change your certificate.') : tr(`Te quedan ${left} tareas por entregar. No cambian tu certificado.`, `You still have ${left} assignments to turn in. They don’t change your certificate.`)} <a href="#tareas/${encodeURIComponent(id)}">${tr('Ver tareas', 'See assignments')}</a></p>` : '';
 }
 

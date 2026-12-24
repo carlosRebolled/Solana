@@ -157,7 +157,7 @@ test('borrar una cuenta dice cuántos mensajes y avisos con ese correo siguen gu
         env.DB.prepare("INSERT INTO feedback (id, kind, message, email) VALUES ('m2', 'queja', 'Hola', 'ANA@example.test')"),
         env.DB.prepare("INSERT INTO course_leads (course_id, name, email, consent_at) VALUES ('pronto', 'Ana', 'ana@example.test', '2026-12-01')")
     ]);
-    assert.deepEqual(await call(env, UserController.destroy, { method: 'DELETE', params: { id: 'ana' } }), { ok: true, remaining: { feedback: 2, leads: 1, mails: 0 } });
+    assert.deepEqual(await call(env, UserController.destroy, { method: 'DELETE', params: { id: 'ana' } }), { ok: true, remaining: { feedback: 2, leads: 1, newsletter: 0, mails: 0 } });
 });
 
 test('cerrar las sesiones de alguien que no existe o borrar un cupón que no existe responde 404', async () => {

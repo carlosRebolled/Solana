@@ -5,6 +5,7 @@
 // Con servidor, las matrículas y los pagos vienen de la cuenta (`account`), que también guarda lo demás.
 import { demoAccount, englishCourses, findCourse, courses, schools, isForSale, saleState, backend, account, mailboxes } from './data.js';
 import * as server from './backend.js';
+import { postLink } from './posts.js';
 import { purchases, freeAccess } from './entitlements.js';
 import { $, t, tr, lang, esc, courseText, levelText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, endSession, ring, teacherName, price, salePrice, saleLabel, saleTitleAttr, daysToLaunch, notifyButton } from './ui.js';
 import { launchText } from './course-sale.js';
@@ -21,6 +22,7 @@ import { cropPhoto, photoProblem } from './photo-crop.js';
 import { accountSections, setupAccountUI } from './campus-account.js';
 import { creditsView, creditsChip, reviewBlock, setupCreditsUI, earnedToast } from './campus-credits.js';
 import { watchCredits, rules, tasks, creditState, creditsText, number as creditNumber } from './rewards.js';
+import { examsLeft, titleOf } from './coursework.js';
 import { verifyUrl, linkedinUrl, demoFolio, normalizeFolio, loadCertificates } from './certificates.js';
 import { drawProgressCard, shareOrDownload } from './progress-card.js';
 import { readFavorites, favoriteButton, postKey, loadPostTitles } from './favorites.js';
@@ -36,7 +38,7 @@ import { chatView, chatReady, setupChat, chatButton } from './campus-chat.js';
 import { setupCalls, callsReady } from './campus-calls.js';
 import { inboxView, inboxReady, inboxRow, setupInbox, checkInbox, latestNotices, inboxSettled, bellButton } from './campus-inbox.js';
 import { videoLine } from './lesson-extras.js';
-import { lessonSteps } from './lesson-steps.js';
+import { lessonExercise, lessonSteps } from './lesson-steps.js';
 import { captionsButton, hasCaptions, seekVideo, setupCaptions, transcriptPanel } from './campus-captions.js';
 import { hasPractice, practiceInvite, practicePanel, practiceTab, setupPractice } from './campus-practice.js';
 import { diplomaPreview, paintDiplomas, openDiploma, downloadDiplomas, downloadStatement } from './campus-papers.js';
@@ -645,7 +647,7 @@ async function refreshCertificates({ tries = 5 } = {}) {
         const loaded = await loadCertificates();
         if (run !== certRun) return;
         const list = loaded ?? issued;
-        const missing = library().some((item) => item.status === 'done' && !list?.has(item.id));
+        const missing = library().some((item) => item.status === 'done' && !examsLeft(item.id).length && !list?.has(item.id));
         const last = attempt >= tries || (loaded && !missing);
         const status = !loaded ? 'failed' : !missing ? 'ready' : last ? 'slow' : 'loading';
         const changed = status !== certStatus || Boolean(list) !== Boolean(issued) || JSON.stringify([...(list ?? [])]) !== JSON.stringify([...(issued ?? [])]);
@@ -689,6 +691,7 @@ document.addEventListener('click', (event) => {
 
 // Certificado de un curso terminado: el del servidor, o uno de ejemplo en la demostración.
 function certificateOf(item) {
+    if (!backend && examsLeft(item.id).length) return null;
     if (!backend) return { folio: demoFolio(item.id), name: userName(), issuedAt: new Date().toISOString(), demo: true, revoked: false };
     const row = issued?.get(item.id);
     return row ? { ...row, demo: false } : null;
@@ -726,6 +729,8 @@ const homeDoneText = (items) => (validCertificates(items) === 0
 
 const certsRetry = () => `<button class="btn btn-outline btn-small" type="button" data-certs-retry>${tr('Volver a intentarlo', 'Try again')}</button>`;
 function certificateActions(item, cert) {
+    const exams = !cert && item ? examsLeft(item.id) : [];
+    if (exams.length) return `<p class="cert-wait">${tr('Ya completaste las clases. Para recibir el certificado, aprueba:', 'You completed the lessons. To get the certificate, pass:')} ${exams.map((exam) => `<a href="#tareas/${encodeURIComponent(exam.id)}">${esc(titleOf(exam))}</a>`).join(', ')}</p>`;
     if (!cert && certStatus === 'failed' && server.isExpired()) return `<p class="cert-wait" role="status">${tr('Tu sesión venció. Entra de nuevo para ver tu certificado.', 'Your session expired. Sign in again to see your certificate.')} ${signInLink()}</p>`;
     if (!cert && certStatus === 'failed') return `<p class="cert-wait" role="status">${tr('No pudimos consultar tu certificado. Revisa tu conexión.', 'We couldn’t check your certificate. Check your connection.')}</p>${certsRetry()}`;
     if (!cert && certStatus === 'slow') return `<p class="cert-wait" role="status">${tr('Tu certificado está tardando más de lo normal. Tus clases ya están guardadas: vuelve a intentarlo en unos minutos.', 'Your certificate is taking longer than usual. Your lessons are saved: try again in a few minutes.')}</p>${certsRetry()}`;
@@ -779,7 +784,7 @@ function certificatesView(items) {
     const lessonsTotal = items.reduce((sum, item) => sum + item.total, 0);
     const overall = Math.round((pending.reduce((sum, item) => sum + item.completed, 0) / (pending.reduce((sum, item) => sum + item.total, 0) || 1)) * 100); // solo de los cursos que faltan
     return `<div class="campus-page-head"><h1 id="view-title">${tr('Certificados', 'Certificates')}</h1>
-            <p class="campus-sub">${tr('Al completar todas las clases de un curso se desbloquea su certificado de finalización. No es una acreditación profesional oficial.', 'Completing every lesson of a course unlocks its certificate of completion. It is not an official professional accreditation.')}</p>
+            <p class="campus-sub">${tr('Al completar todas las clases de un curso y aprobar sus exámenes se desbloquea su certificado de finalización. No es una acreditación profesional oficial.', 'Completing every lesson of a course and passing its exams unlocks its certificate of completion. It is not an official professional accreditation.')}</p>
             <p class="campus-page-links"><a class="campus-more" href="#historial">${tr('Ver mi historial académico y mi constancia', 'See my academic record and letter')} ${icon('arrow')}</a></p></div>
         <dl class="campus-stats is-three">
             ${statCard(tr('Certificados disponibles', 'Certificates available'), valid ?? '—', 'award')}
@@ -855,7 +860,7 @@ function favoritesView(items) {
             note: mine ? tr('Ya es tuyo · Seguir', 'Already yours · Continue') : isForSale(course) ? salePrice(course) : tr('Próximamente', 'Coming soon') });
     }).join('');
     const postCards = posts.map((post) => card({ id: postKey(post.id), title: tr(post.es, post.en), about: tr(post.aboutEs, post.aboutEn), image: post.image, few: posts.length < 3,
-        href: `./articulo.html?post=${encodeURIComponent(post.id)}`, note: tr('Leer artículo', 'Read article') })).join('');
+        href: postLink(post.id), note: tr('Leer artículo', 'Read article') })).join('');
     const empty = (text, href, link, art) => (art ? plateState({ art, text, href, link }) : `<div class="campus-empty is-row"><p>${text}</p><a class="btn btn-outline btn-small" href="${href}">${link}</a></div>`);
     return `<div class="campus-page-head"><h1 id="view-title">${tr('Mis favoritos', 'My favorites')}</h1>
             <p class="campus-sub">${backend ? tr('Los cursos y artículos que marcaste con el corazón. Se guardan en tu cuenta.', 'The courses and articles you marked with the heart. They are saved to your account.')
@@ -946,6 +951,7 @@ function profileView(items) {
 
 // Pasos «Para practicar» de la clase: los que escribió el equipo en el panel (uno por línea) o,
 // si no hay, los de siempre. En inglés, si falta la guía en inglés, se usa la de español.
+const exerciseOf = (course, index) => lessonExercise((lang() === 'en' ? englishCourses[course.id]?.[2]?.[index]?.[3] : '') || course.lessons[index]?.[3], tr);
 function lessonGuide(course, index) {
     const own = (lang() === 'en' ? englishCourses[course.id]?.[2]?.[index]?.[2] : '') || course.lessons[index]?.[2] || '';
     return lessonSteps(own, tr);
@@ -1083,6 +1089,11 @@ function courseView(items, id, requested) {
                             <h3>${tr('Para practicar', 'To practice')}</h3>
                             <ol>${steps.map((step) => `<li>${esc(step)}</li>`).join('')}</ol>
                             <a class="campus-more" href="#salidas/nueva/${encodeURIComponent(item.id)}">${tr('Anotar una salida', 'Log an outing')} ${icon('arrow')}</a>
+                        </div>
+                        <div class="aula-box aula-exercise">
+                            <h3>${icon('notes')} ${tr('En tu cuaderno de campo', 'In your field notebook')}</h3>
+                            ${exerciseOf(item.course, index).split('\n').filter((line) => line.trim()).map((line) => `<p>${esc(line)}</p>`).join('')}
+                            <button class="campus-more" type="button" data-write-exercise>${tr('Escribirlo en mis notas', 'Write it in my notes')} ${icon('arrow')}</button>
                         </div>
                         ${files.length ? `<div class="aula-box aula-files">
                             <h3>${tr('Archivos de la clase', 'Lesson files')}</h3>
@@ -1622,7 +1633,7 @@ function announceLesson(id, { ended = false } = {}) {
     const after = library().find((entry) => entry.id === id);
     const finished = after.status === 'done';
     const cert = finished ? certificateOf(after) : null;
-    if (finished && !cert) loadCertificate();
+    if (finished && !cert && !examsLeft(id).length) loadCertificate();
     if (finished && celebrate(id)) {
         openFinish(id, { icon, items: library, opensText, diplomaData, certificateOf: (course) => { const item = library().find((entry) => entry.id === course); return item?.status === 'done' ? certificateOf(item) : null; } }, moment);
         moment.until = Infinity;
@@ -1911,6 +1922,11 @@ function setupTabs(root, route) {
         if (target === undefined) return;
         event.preventDefault();
         select(tabs[(target + tabs.length) % tabs.length], true);
+    });
+    root.addEventListener('click', (event) => {
+        if (!event.target.closest('[data-write-exercise]')) return;
+        root.selectTab('ws-notas');
+        $('ws-note')?.focus();
     });
     if (route.time) pickTab('notes');
 }

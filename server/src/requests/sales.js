@@ -63,7 +63,7 @@ export const refundRequest = (body) => ({
     note: optionalText(body.note, { field: 'note', max: 500 })
 });
 
-// Rango del reporte de ingresos: fechas AAAA-MM-DD opcionales; «hasta» incluye ese día completo.
+// Rango del reporte de ingresos: fechas AAAA-MM-DD opcionales; «hasta» incluye ese día completo. Son días de Costa Rica (UTC−6).
 // Sin fechas se entregan todos los pagos.
 export function incomeRequest(url) {
     const read = (name) => {
@@ -75,8 +75,8 @@ export function incomeRequest(url) {
     const from = read('from');
     const to = read('to');
     if (from && to && from > to) throw badRequest('La fecha «desde» no puede ser después de «hasta».', { field: 'from' });
-    const nextDay = to && new Date(Date.parse(`${to}T00:00:00Z`) + 86400000).toISOString();
-    return { from, to, fromIso: from ? `${from}T00:00:00.000Z` : null, beforeIso: nextDay };
+    const nextDay = to && new Date(Date.parse(`${to}T06:00:00Z`) + 86400000).toISOString();
+    return { from, to, fromIso: from ? `${from}T06:00:00.000Z` : null, beforeIso: nextDay };
 }
 
 // ---------- Convenios de becas ----------

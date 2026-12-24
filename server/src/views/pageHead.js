@@ -1,5 +1,6 @@
 // Lo que leen los buscadores y las redes de una página: título, descripción, dirección, imagen y datos estructurados.
 // Sin base de datos ni HTTP: recibe los datos con el formato del sitio (site/js/data.js).
+import { addressOfPost } from '../../../site/js/posts.js';
 import { shareImage } from '../../../site/js/photos.js';
 
 export const SITE = 'https://solarafieldschool.com';
@@ -45,7 +46,7 @@ export function articleHead(post) {
     const lang = post.body_en ? 'en' : 'es';
     // El mismo orden que site/js/editorial.js: el sitio abre en inglés y usa el español donde falte la traducción.
     const title = post.title_en || post.title_es;
-    const url = `${SITE}/articulo?post=${post.id}`;
+    const url = `${SITE}/articles/${addressOfPost(post.id)}`;
     const description = clip(post.seo_description_en || post.excerpt_en || post.seo_description_es || post.excerpt_es || title);
     return {
         type: 'article', lang, url, image: post.image, description, title: `${post.seo_title_en || post.title_en || post.seo_title_es || post.title_es} | ${NAME}`,

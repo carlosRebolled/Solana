@@ -1,4 +1,6 @@
 // Chat del campus: funciones que devuelven el HTML de cada pieza. Todo texto de personas pasa por `esc`.
+import { CHAT_HOST } from './chat-host.js';
+import { fileSize } from './lesson-content.js';
 import { backend, account, findCourse } from './data.js';
 import { tr, esc, t, courseText } from './ui.js';
 
@@ -7,6 +9,7 @@ const ICONS = {
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
     down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
     expand: '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>',
+    clip: '<path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/>',
     send: '<path d="M4.5 12 20 4.5 15 20l-3.4-6.4Z"/><path d="M11.6 13.6 20 4.5"/>',
     form: '<path d="M6 3h8l4 4v14H6Z"/><path d="M14 3v4h4M9 12h6M9 16h4"/>',
     people: '<circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M15.5 5.3a3.5 3.5 0 0 1 0 6.4M18 15c1.9.8 3 2.5 3.5 5"/>',
@@ -122,6 +125,11 @@ export const loadingBox = () => `<div class="chat-loading" role="status"><span c
 // ── Mensajes ───────────────────────────────────────────────────────────────────────────────
 // Lista de piezas { key, className, main, meta }. Van por separado para cambiar solo lo que cambió: así un lector de
 // pantalla lee cada mensaje una vez y no lo repite cuando pasa de «Enviado» a «Visto».
+// Un archivo se ve con su nombre y su peso, y se descarga. En la demostración no hay nada que bajar.
+function attachment(file) {
+    const inside = `${icon('clip')}<span>${esc(file.name)}${file.size ? ` <small>${fileSize(file.size)}</small>` : ''}</span>`;
+    return file.id ? `<a class="chat-file" href="./api/chat-files/${encodeURIComponent(file.id)}" download>${inside}</a>` : `<span class="chat-file">${inside}</span>`;
+}
 export function pieces(chat, owned) {
     const list = [...chat.messages, ...chat.pending.map((item) => ({ ...item, fromTeam: false, pending: true }))];
     const lastMine = list.findLast((message) => !message.fromTeam && !message.pending);
@@ -142,7 +150,7 @@ export function pieces(chat, owned) {
         result.push({
             key: message.clientId ?? `m-${message.id}`,
             className: `chat-item${message.fromTeam ? ' is-team' : ' is-mine'}${first ? ' is-first' : ''}${message.state === 'failed' ? ' is-failed' : ''}`,
-            main: `${first && message.fromTeam ? `<strong class="chat-name">${tr('Equipo Solara', 'Solara Team')}</strong>` : `<span class="sr-only">${message.fromTeam ? tr('Equipo Solara:', 'Solara Team:') : tr('Tú:', 'You:')} </span>`}<div class="chat-bubble">${about}<p dir="auto">${linkify(message.body)}</p></div>`,
+            main: `${first && message.fromTeam ? `<strong class="chat-name">${esc(CHAT_HOST.name)}</strong>` : `<span class="sr-only">${message.fromTeam ? `${esc(CHAT_HOST.name)}:` : tr('Tú:', 'You:')} </span>`}<div class="chat-bubble">${about}${message.file ? attachment(message.file) : `<p dir="auto">${linkify(message.body)}</p>`}</div>`,
             meta: state
         });
         before = message;
@@ -160,7 +168,7 @@ export const page = () => `<div class="campus-page-head"><h1 id="view-title">${t
             <section class="chat-side-box call-card" id="call-card" aria-labelledby="call-title"></section>
             <section class="chat-side-box"><h2>${tr('Qué esperar', 'What to expect')}</h2>
                 <ul class="chat-expect">
-                    <li>${icon('people')}<span>${backend ? tr('Te responde una persona del equipo de Solara.', 'Someone from the Solara team replies to you.') : `${tr('En esta demostración nadie recibe tus mensajes: puedes responder tú desde el panel de demostración.', 'In this demo nobody receives your messages: you can reply yourself from the demo admin panel.')} <a href="./admin.html#/chat" target="_blank" rel="noopener">${tr('Abrir el panel en otra pestaña', 'Open the panel in another tab')}</a>`}</span></li>
+                    <li>${icon('people')}<span>${backend ? tr(`Te responde ${CHAT_HOST.name}, ${CHAT_HOST.role[0]}, con el equipo de Solara.`, `${CHAT_HOST.name}, ${CHAT_HOST.role[1]}, and the Solara team reply to you.`) : `${tr('En esta demostración nadie recibe tus mensajes: puedes responder tú desde el panel de demostración.', 'In this demo nobody receives your messages: you can reply yourself from the demo admin panel.')} <a href="./admin.html#/chat" target="_blank" rel="noopener">${tr('Abrir el panel en otra pestaña', 'Open the panel in another tab')}</a>`}</span></li>
                     ${backend ? `<li>${icon('clock')}<span>${responseTime()}.</span></li>
                     <li>${icon('bell')}<span>${tr('Si no estás aquí cuando respondamos, te llega una notificación al campus.', 'If you’re not here when we reply, you get a notification in the campus.')}</span></li>` : ''}
                     <li>${icon('form')}<span>${tr('¿Es un comentario o una queja?', 'Is it a comment or a complaint?')} <button type="button" class="chat-link" data-chat-form>${tr('Usa el formulario', 'Use the form')}</button></span></li>

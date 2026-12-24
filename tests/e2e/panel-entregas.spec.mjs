@@ -221,7 +221,7 @@ test('un quiz con respuesta abierta se califica por puntos; las fotos se ven y s
     await openPanel(page, 'admin');
     const [quiz, field] = await page.evaluate(async () => {
         const { Assignments } = await import('/admin/models/coursework.js');
-        const base = { status: 'published', title_en: '', instructions_es: '', instructions_en: '', lesson_id: null, due_kind: 'none', due_on: null, due_days: null, accept_late: true, attempts: 2, pass_grade: null, show_answers: 'submit', allow_text: false, allow_files: false, file_types: [], questions: [] };
+        const base = { status: 'published', title_en: '', instructions_es: '', instructions_en: '', lesson_id: null, due_kind: 'none', due_on: null, due_days: null, accept_late: true, attempts: 2, pass_grade: null, show_answers: 'exhausted', allow_text: false, allow_files: false, file_types: [], questions: [] };
         const one = await Assignments.create('campo', { ...base, kind: 'quiz', title_es: 'Con respuesta abierta', questions: [{ id: 'a', type: 'boolean', text_es: 'Llueve', text_en: '', points: 1, answer: true }, { id: 'b', type: 'open', text_es: 'Explica', text_en: '', points: 3 }] });
         const two = await Assignments.create('campo', { ...base, kind: 'field', title_es: 'Fotos del sendero', attempts: null, allow_files: true, allow_text: true });
         return [one.id, two.id];

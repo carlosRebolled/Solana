@@ -23,6 +23,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # Si una prueba falla, no se publica.
+      - run: npm ci
+      - run: npm run server:test:unit
+      - run: npm run test:admin
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:site
       - uses: actions/configure-pages@v5
       # Cada publicación pide sus propios scripts y estilos (?v=<commit>): así el navegador no mezcla
       # una página nueva con archivos viejos que guardó de la publicación anterior.

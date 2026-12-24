@@ -16,7 +16,7 @@ const listed = (kinds) => kinds.map((kind) => `'${kind}'`).join(', ');
 const GROUP_SQL = { team: `n.kind IN (${listed(GROUPS.team)})`, courses: `n.kind IN (${listed(GROUPS.courses)})`, account: `n.kind NOT IN (${listed([...GROUPS.team, ...GROUPS.courses])})` };
 export const FILTERS = ['unread', ...Object.keys(GROUP_SQL)];
 
-const FIELDS = ['id', 'event_key', 'kind', 'audience', 'user_id', 'course_id', 'feedback_id', 'title_es', 'title_en', 'body_es', 'body_en', 'link', 'event_on', 'event_time', 'created_by', 'created_at', 'segment', 'idle_days'];
+const FIELDS = ['id', 'event_key', 'kind', 'audience', 'user_id', 'course_id', 'feedback_id', 'title_es', 'title_en', 'body_es', 'body_en', 'link', 'event_on', 'event_time', 'created_by', 'created_at', 'segment', 'idle_days', 'sender_name'];
 
 // El aviso se guarda solo si el hecho quedó guardado en ese mismo lote. Los datos de cada condición van en `values`.
 const WHEN = {
@@ -72,7 +72,7 @@ const PEOPLE = {
 const VISIBLE = 'user_id = ? AND hidden_at IS NULL';
 
 // Lo que muestra el panel de cada una: curso, quién la envió, a quién y cuántas personas la recibieron y la leyeron.
-const LISTED = `SELECT n.*, c.title_es AS course_title, c.title_en AS course_title_en, a.full_name AS author, p.full_name AS person, p.email AS person_email,
+const LISTED = `SELECT n.*, c.title_es AS course_title, c.title_en AS course_title_en, coalesce(a.full_name, n.sender_name) AS author, p.full_name AS person, p.email AS person_email,
         (SELECT COUNT(*) FROM notification_recipients r WHERE r.notification_id = n.id) AS people,
         (SELECT COUNT(read_at) FROM notification_recipients r WHERE r.notification_id = n.id) AS reads
     FROM notifications n LEFT JOIN courses c ON c.id = n.course_id LEFT JOIN users a ON a.id = n.created_by LEFT JOIN users p ON p.id = n.user_id`;
@@ -82,7 +82,7 @@ export const Notification = {
     // Como `id` es nuevo en cada llamada, si el aviso ya existía no se agrega a nadie. Uno sin destinatarios no se guarda.
     // `only`: [nombre en PEOPLE, ...datos] si le llega solo a una parte de `audience`.
     statements(db, data, { when = null, values = [], before = null, only = null } = {}) {
-        const row = { user_id: null, course_id: null, feedback_id: null, link: null, event_on: null, event_time: null, created_by: null, segment: null, idle_days: null, ...data };
+        const row = { user_id: null, course_id: null, feedback_id: null, link: null, event_on: null, event_time: null, created_by: null, segment: null, idle_days: null, sender_name: null, ...data };
         return [
             db.prepare(`INSERT OR IGNORE INTO notifications (${FIELDS.join(', ')}) SELECT ${FIELDS.map(() => '?').join(', ')} WHERE ${when ? WHEN[when] : '1'}`)
                 .bind(...FIELDS.map((field) => row[field]), ...values),
@@ -209,9 +209,9 @@ export const Notification = {
 
     deleteOlderStatement: (db, before) => db.prepare('DELETE FROM notifications WHERE created_at < ?').bind(before),
 
-    // Lo que ve la persona: nunca quién del equipo la escribió ni la clave interna.
+    // Lo que ve la persona: nunca la clave interna. `sender`: quién firma un aviso del equipo (los automáticos no llevan).
     toPublic: (row) => ({
-        id: row.id, kind: row.kind, titleEs: row.title_es, titleEn: row.title_en, bodyEs: row.body_es, bodyEn: row.body_en,
+        id: row.id, kind: row.kind, titleEs: row.title_es, titleEn: row.title_en, bodyEs: row.body_es, bodyEn: row.body_en, ...(row.sender_name ? { sender: row.sender_name } : {}),
         group: Object.keys(GROUPS).find((name) => GROUPS[name].includes(row.kind)) ?? 'account',
         link: row.link, course: row.course_id, eventOn: row.event_on, eventTime: row.event_time, date: row.created_at, read: Boolean(row.read_at)
     })

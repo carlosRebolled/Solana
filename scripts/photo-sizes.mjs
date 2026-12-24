@@ -11,7 +11,7 @@ import { mkdir, readFile, stat } from 'node:fs/promises';
 import { SITE_PHOTOS, copyWidths } from '../site/js/photos.js';
 
 // Las copias grandes solo las piden las pantallas de alta densidad, donde la compresión se nota menos.
-const quality = (width) => (width <= 480 ? 82 : width <= 960 ? 80 : width <= 1400 ? 74 : 70);
+const quality = (width) => (width <= 480 ? 74 : width <= 960 ? 64 : width <= 1400 ? 54 : 48);
 const kb = async (file) => Math.round((await stat(file)).size / 1024);
 
 // La parte importante de cada foto (la misma que usa el sitio al recortarla).

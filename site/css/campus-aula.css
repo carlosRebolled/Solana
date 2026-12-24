@@ -572,3 +572,9 @@ html:root body.campus-ui .fin-next:not(:has(img)) { grid-template-rows: none; al
     html:root body.campus-ui .aula #ws-notas:has(#ws-note:placeholder-shown):not(:has(.mark-item)) { display: none !important; }
     html:root body.campus-ui .aula .ws-main { padding-top: 1.25rem; }
 }
+
+/* El ejercicio de cuaderno con el que termina la clase: ocupa toda la fila */
+html:root body.campus-ui .aula-exercise { grid-column: 1 / -1; }
+html:root body.campus-ui .aula-exercise h3 { display: flex; gap: 0.5rem; align-items: center; }
+html:root body.campus-ui .aula-exercise h3 svg { flex: none; width: 1.25rem; height: 1.25rem; }
+html:root body.campus-ui .aula-exercise .campus-more { padding: 0; border: 0; background: none; cursor: pointer; }
