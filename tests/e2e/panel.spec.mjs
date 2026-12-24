@@ -375,6 +375,20 @@ test('textos: el cambio reemplaza los dos idiomas, también en el texto de «se 
     expect(result).toEqual([['Pay', 'constructor', 'Soon'], { en: 'Pay', es: 'Paga', soonEn: 'Almost', soonEs: 'Ya casi' }, 'Otro']);
 });
 
+test('textos: al cambiar una frase larga, en el celular se ve esa y no la corta de antes', async ({ page }) => {
+    await openPanel(page);
+    const result = await page.evaluate(async () => {
+        const { applyTexts, textsOf } = await import(new URL('./js/texts.js', document.baseURI).href);
+        const html = '<p class="solo-amplio" data-en="Long" data-es="Larga"></p><p class="solo-celular" data-short data-en="Short" data-es="Corta"></p>';
+        const after = (texts) => { const box = document.createElement('div'); box.innerHTML = html; applyTexts(box, texts); return [...box.children].map((node) => `${node.dataset.es} ${node.className}`.trim()); };
+        const box = document.createElement('div');
+        box.innerHTML = html;
+        const own = { es: 'Mía', en: 'Mine' };
+        return [textsOf(box).map((text) => Boolean(text.phone)), after({ Long: own }), after({ Short: own }), after({ Long: own, Short: { es: 'Mía corta', en: 'Mine, short' } })];
+    });
+    expect(result).toEqual([[false, true], ['Mía'], ['Larga solo-amplio', 'Mía solo-celular'], ['Mía solo-amplio', 'Mía corta solo-celular']]);
+});
+
 test('listas: el buscador filtra mientras se escribe y sigue después de marcar a una persona', async ({ page }) => {
     await openPanel(page, '#/interesados');
     const rows = page.locator('#leads-list tbody tr:visible');

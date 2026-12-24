@@ -43,7 +43,7 @@ const openDemo = async (page, hash = '') => {
     await page.goto(`/campus.html${hash}`);
     await expect(page.locator('#view-title')).toBeVisible();
 };
-// En el aula el botón está en la barra de la clase; en lo demás, flotando.
+// En el aula el botón está en la barra de la clase; en lo demás, flotando. En un celular no flota: la sección se abre en la barra de abajo.
 const launcher = (page) => page.locator(':is(.chat-launcher, [data-chat-toggle]):visible');
 const panel = (page) => page.locator('#chat-panel');
 const text = (page) => page.locator('#chat-text');
@@ -407,9 +407,23 @@ test('chat: «Enviar un comentario o una queja» abre el formulario de siempre e
     await expect(launcher(page)).toBeFocused();
 });
 
-test('chat en un celular: ocupa la pantalla, lo de atrás queda fuera y se cierra al ir a otra sección', async ({ page }) => {
+test('chat en un celular: en la barra de abajo está la sección, con el número de lo que falta leer', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    const { chat } = await openCampus(page, '#cursos', { messages: [mine(1, 'Hola', { context: { type: 'course', id: 'campo', title: 'Fundamentos', lesson: null } })] });
+    await openCampus(page, '#cursos', { messages: [team(1, 'Hola'), team(2, '¿Cómo vas?')] });
+    await expect(launcher(page)).toHaveCount(0);
+    const tab = page.locator('#campus-tab-chat');
+    await expect(tab).toContainText('2');
+    await tab.click();
+    await expect(page).toHaveURL(/#chat$/);
+    await expect(items(page)).toHaveCount(2);
+    await expect(text(page)).toBeInViewport({ ratio: 1 });
+    await expect(panel(page)).toBeHidden();
+    await expect(tab).not.toContainText('2');
+});
+
+test('chat en un celular, dentro de una clase: ocupa la pantalla, lo de atrás queda fuera y se cierra al ir a otra clase', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { chat } = await openCampus(page, '#curso/campo/2', { messages: [mine(1, 'Hola', { context: { type: 'lesson', id: 'campo', title: 'Fundamentos', lesson: 1 } })] });
     await expect(launcher(page)).toHaveAccessibleName('Chat con el equipo');
     await launcher(page).click();
     await expect.poll(() => panel(page).boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });
@@ -423,6 +437,7 @@ test('chat en un celular: ocupa la pantalla, lo de atrás queda fuera y se cierr
     expect(chat.sent).toHaveLength(1);
     await items(page).first().locator('.chat-about a').click();
     await expect(panel(page)).toBeHidden();
+    await expect(page).toHaveURL(/#curso\/campo\/1$/);
     await expect(page.locator('.workspace.aula')).toBeVisible();
     expect(await page.evaluate(() => document.querySelector('.campus-shell').inert)).toBe(false);
     await launcher(page).click();
@@ -437,7 +452,7 @@ test('chat en un celular con la letra al 175 %: nada se sale y se puede escribir
     await expect(text(page)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     expect(await page.locator('.chat-log').evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
-    await page.goto('/campus.html#inicio');
+    await page.goto('/campus.html#curso/campo/1');
     await launcher(page).click();
     const box = await page.locator('.chat-send').boundingBox();
     expect(box.x + box.width).toBeLessThanOrEqual(390);

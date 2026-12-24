@@ -46,6 +46,7 @@ import { plate, plateState } from './campus-plate.js';
 import { nextOnPaths, trailSection } from './campus-trail.js';
 import { finishCard, waitingCard, arrange } from './campus-home.js';
 import { setupSearch, openSearch } from './campus-search.js';
+import { isPhone, paintPhoneTop, paintPhoneMenu, holdPage, setupPhone } from './campus-celular.js';
 import { popsUp } from './campus-popups.js';
 import { setupSideMenu } from './campus-menu.js';
 import { courseStrip, lessonWork, outlineLessons, outlineNotes, outlinePanel, outlineTabs, pickTab, refreshTask, todoBox, todoSize, workInvite } from './campus-assignments.js';
@@ -135,6 +136,8 @@ const ICONS = {
     tick: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     theater: '<path d="M3 5h18v11H3Z"/><path d="M8 20h8M12 16v4"/>',
     expand: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+    back10: '<path d="M12 5a8 8 0 1 1-7.75 6"/><path d="m14.7 2.2-2.9 2.8 2.9 2.8"/><text x="12.1" y="15.7" text-anchor="middle">10</text>',
+    forward10: '<path d="M12 5a8 8 0 1 0 7.75 6"/><path d="m9.3 2.2 2.9 2.8-2.9 2.8"/><text x="11.8" y="15.7" text-anchor="middle">10</text>',
     lock: '<rect x="4" y="10" width="16" height="11"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
     printer: '<path d="M7 8V3h10v5M7 18H4V9h16v9h-3"/><path d="M7 14h10v7H7Z"/>',
     photo: '<rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/>',
@@ -501,26 +504,28 @@ function homeView(items) {
         </dl>`;
     const mine = `<section class="campus-box home-courses" aria-labelledby="your-courses-title">
             <div class="campus-section-head is-tight"><h2 id="your-courses-title">${tr('Tus cursos', 'Your courses')}</h2><a class="campus-more" href="#cursos">${tr('Ver todos', 'View all')} ${icon('arrow')}</a></div>
-            ${items.length ? `<div class="campus-list">${sorted.map((item) => courseCard(item)).join('')}</div>` : emptyState({ icon: 'book', title: resting.length ? tr('Tus cursos están en pausa', 'Your courses are on hold') : tr('Aquí van tus cursos', 'Your courses go here'), text: resting.length ? tr('Cuando vuelvan a estar disponibles, aparecerán aquí.', 'They will show up here once they are available again.') : tr('Cuando te matricules en un curso, aparecerá aquí.', 'Once you enroll in a course, it will show up here.') })}
+            ${items.length ? `<div class="campus-list">${sorted.slice(0, isPhone() ? 3 : undefined).map((item) => courseCard(item)).join('')}</div>` : emptyState({ icon: 'book', title: resting.length ? tr('Tus cursos están en pausa', 'Your courses are on hold') : tr('Aquí van tus cursos', 'Your courses go here'), text: resting.length ? tr('Cuando vuelvan a estar disponibles, aparecerán aquí.', 'They will show up here once they are available again.') : tr('Cuando te matricules en un curso, aparecerá aquí.', 'Once you enroll in a course, it will show up here.') })}
         </section>`;
     const feed = `<section class="campus-box home-feed" aria-labelledby="feed-title"><div class="campus-section-head is-tight"><h2 id="feed-title">${tr('Actividad reciente', 'Recent activity')}</h2><a class="campus-more" href="#progreso">${tr('Mi progreso', 'My progress')} ${icon('arrow')}</a></div>${activityList(5)}</section>`;
     const forYou = picks.length ? `<section class="campus-box" aria-labelledby="for-you-title">
             <div class="campus-section-head is-tight"><div><h2 id="for-you-title">${suggestionsTitle(picks)}</h2><p class="muted campus-sub">${picks[0].path ? tr('Lo que sigue en tu ruta y otros cursos de los mismos temas. Guárdalos para tenerlos a mano.', 'What comes next on your path, and other courses on the same topics. Save them to keep them close.') : picks[0].because ? tr('Cursos del catálogo con los mismos temas que estás estudiando. Guárdalos para tenerlos a mano.', 'Catalog courses on the topics you are studying. Save them to keep them close.') : tr('Mira el temario y guarda los que te interesen.', 'Look at the syllabus and save the ones you like.')}</p></div><a class="campus-more" href="#catalogo">${tr('Explorar el catálogo', 'Browse the catalog')} ${icon('arrow')}</a></div>
             <div class="reco-grid" data-count="${picks.length}">${picks.map(recoCard).join('')}</div>
         </section>` : '';
-    const rail = `<div class="home-rail">${place.todo === 'rail' ? todoBox() : ''}${weekCard(items)}
-            <div class="home-stamps">
+    const stamps = `<div class="home-stamps">
             <section class="campus-box" aria-labelledby="badges-title"><div class="campus-section-head is-tight"><h2 id="badges-title">${tr('Pasaporte de campo', 'Field passport')}</h2>${passportLink(badgeState)}</div>
                 ${passportStrip(badgeState)}</section>
-            </div>${!fresh && place.feed === 'rail' ? feed : ''}</div>`;
+            </div>`;
+    const rail = `<div class="home-rail">${place.todo === 'rail' ? todoBox() : ''}${weekCard(items)}
+            ${stamps}${!fresh && place.feed === 'rail' ? feed : ''}</div>`;
 
-    const hello = `<div class="home-top"><section class="campus-box campus-hello">
+    const top = `<section class="campus-box campus-hello">
             <div class="campus-hello-row">
                 <div><p class="campus-eyebrow">${day(new Date())}</p>
-                    <h1 id="view-title">${greeting()}, ${esc(userName())}</h1>
+                    <h1 id="view-title">${greeting()}, ${esc(isPhone() ? userName().split(' ')[0] : userName())}</h1>
                     <p class="muted">${done ? `${tr('Llevas', 'You have done')} ${doneOf({ completed: done, total: lessons })}. ${tr('Sigue a tu ritmo.', 'Keep your own pace.')}` : `${tr('Todavía no empiezas ninguna clase.', 'You have not started any lesson yet.')}${resume ? ` ${tr('Te dejamos la primera lista.', 'The first one is ready for you.')}` : ''}`}</p></div>
                 ${ring(percent, 84)}
             </div>
+            ${isPhone() ? `<div class="campus-chips-row">${streakChip()}${creditsChip()}</div>` : ''}
             ${resume ? `<article class="campus-resume">
                 <img ${photoAttrs(resume.item.course.image, '(max-width: 700px) 80vw, 360px')} alt="" width="520" height="300">
                 <div class="campus-resume-body">
@@ -535,8 +540,17 @@ function homeView(items) {
                 : finished ? finishView(items)
                 : resting.length ? plateState({ art: 'monteverde', title: tr('Tus cursos están en pausa', 'Your courses are on hold'), heading: 'h2', text: tr('Tus cursos no están disponibles por ahora, pero siguen en tu cuenta.', 'Your courses are not available right now, but they are still in your account.'), href: '#cursos', link: tr('Ver mis cursos', 'View my courses') })
                 : plateState({ art: 'arenal', title: tr('Elige tu primer curso', 'Choose your first course'), heading: 'h2', text: tr('Todavía no tienes cursos. Mira el temario y elige uno para empezar.', 'You don’t have any courses yet. Look at the syllabus and pick one to get started.'), href: '#catalogo', link: tr('Ver el catálogo', 'Browse the catalog') })}
-        </section>
-        <div class="campus-news" id="campus-news">${newsDrawn = newsSection(items)}</div></div>`;
+        </section>`;
+    const news = `<div class="campus-news" id="campus-news">${newsDrawn = newsSection(items)}</div>`;
+    // En el celular va todo en una columna: primero seguir la clase y lo que hay que hacer; después la semana, las novedades y el
+    // resto. El orden de la página es el mismo que se ve, también para el teclado y el lector de pantalla. La actividad reciente
+    // no se repite aquí: está completa en «Mi progreso».
+    if (isPhone()) {
+        const order = fresh ? [top, forYou, steps, todoBox(), weekCard(items), news, stamps, stats] : [top, todoBox(), steps, weekCard(items), news, mine, trail, stamps, stats, forYou];
+        return `<div class="campus-home is-phone" data-state="${fresh ? 'new' : finished ? 'done' : 'studying'}">${order.join('')}</div>`;
+    }
+    const hello = `<div class="home-top">${top}
+        ${news}</div>`;
     // Quien acaba de llegar ve primero qué puede estudiar; las cifras en cero y las listas vacías van al final.
     if (fresh) {
         return `<div class="campus-home" data-state="new">${hello}
@@ -813,7 +827,7 @@ function certificatesView(items) {
             <div><h2 id="verify-title">${tr('Verificador de folio', 'Certificate number checker')}</h2>
                 <p class="muted">${tr('Revisa si un certificado de Solara Field School es auténtico con el folio que aparece en él.', 'Check whether a Solara Field School certificate is genuine using the number printed on it.')}</p></div>
             <form class="campus-verify-form" id="verify-form" novalidate><label class="sr-only" for="verify-code">${tr('Folio del certificado', 'Certificate number')}</label>
-                <input id="verify-code" type="text" autocomplete="off" spellcheck="false" maxlength="20" placeholder="SFS-XXXX-XXXX" aria-describedby="verify-msg">
+                <input id="verify-code" type="text" autocomplete="off" autocapitalize="characters" enterkeyhint="go" spellcheck="false" maxlength="20" placeholder="SFS-XXXX-XXXX" aria-describedby="verify-msg">
                 <button class="btn btn-outline" type="submit">${icon('qr')} ${tr('Verificar folio', 'Check number')}</button>
                 <p class="form-message" id="verify-msg" role="status" aria-live="polite"></p></form>
         </section>`;
@@ -888,6 +902,8 @@ function profileView(items) {
             ${hint ? `<p class="profile-hint" id="${id}-hint">${hint}</p>` : ''}
             <p class="profile-error" id="${id}-error" hidden></p>
         </div>`;
+    // Dónde queda la foto. En el celular no se ofrece arrastrarla al cuadro: con el dedo se elige con el botón.
+    const cropped = backend ? tr('Se recorta en este navegador y se guarda en tu cuenta.', 'It is cropped in this browser and saved to your account.') : tr('Se recorta en este navegador y no se sube a ningún servidor.', 'It is cropped in this browser and not uploaded to any server.');
     return `<div class="campus-page-head is-row"><div><h1 id="view-title">${tr('Mi perfil', 'My profile')}</h1>
             <p class="campus-sub">${backend ? tr('Cómo apareces en el campus, los datos de tu cuenta y tu contraseña.', 'How you appear in the campus, your account details and your password.') : tr('Cómo apareces en el campus y en tus certificados.', 'How you appear in the campus and on your certificates.')}</p></div>
 </div>
@@ -901,12 +917,12 @@ function profileView(items) {
                             <button class="btn btn-outline btn-small" type="button" id="profile-photo-pick" aria-describedby="profile-photo-hint">${profile.photo ? tr('Cambiar foto', 'Change photo') : tr('Subir foto', 'Upload photo')}</button>
                             <input id="profile-photo-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
                             <button class="link-btn" type="button" id="profile-photo-remove" ${profile.photo ? '' : 'hidden'}>${tr('Quitar foto', 'Remove photo')}</button>
-                            <p class="profile-hint" id="profile-photo-hint">${tr('JPG, PNG, WebP o GIF de hasta 8 MB. También puedes arrastrarla al cuadro.', 'JPG, PNG, WebP or GIF up to 8 MB. You can also drop it on the square.')} ${backend ? tr('Se recorta en este navegador y se guarda en tu cuenta.', 'It is cropped in this browser and saved to your account.') : tr('Se recorta en este navegador y no se sube a ningún servidor.', 'It is cropped in this browser and not uploaded to any server.')}</p>
+                            <p class="profile-hint" id="profile-photo-hint"><span class="solo-amplio">${tr('JPG, PNG, WebP o GIF de hasta 8 MB. También puedes arrastrarla al cuadro.', 'JPG, PNG, WebP or GIF up to 8 MB. You can also drop it on the square.')} ${cropped}</span><span class="solo-celular">${tr('JPG, PNG, WebP o GIF de hasta 8 MB.', 'JPG, PNG, WebP or GIF up to 8 MB.')} ${cropped}</span></p>
                         </div>
                         <p class="profile-error" id="profile-photo-error" role="alert" hidden></p></div>
                 </div>
                 <h2 id="profile-id-title">${tr('Datos personales', 'Personal details')}</h2>
-                ${field('profile-name', tr('Nombre completo', 'Full name'), `<input id="profile-name" name="name" type="text" maxlength="60" autocomplete="name" value="${esc(profile.name || userName())}" placeholder="${tr('Tu nombre', 'Your name')}" aria-describedby="profile-name-hint">`, backend ? tr('Así aparece en tu saludo y en tus recibos. El nombre de tus certificados se cambia más abajo, en «Datos de la cuenta».', 'Shown in your greeting and on your receipts. The name on your certificates is changed below, in “Account details”.') : tr('Así aparece en tu saludo y en tus certificados.', 'Shown in your greeting and on your certificates.'))}
+                ${field('profile-name', tr('Nombre completo', 'Full name'), `<input id="profile-name" name="name" type="text" maxlength="60" autocomplete="name" autocapitalize="words" value="${esc(profile.name || userName())}" placeholder="${tr('Tu nombre', 'Your name')}" aria-describedby="profile-name-hint">`, backend ? tr('Así aparece en tu saludo y en tus recibos. El nombre de tus certificados se cambia más abajo, en «Datos de la cuenta».', 'Shown in your greeting and on your receipts. The name on your certificates is changed below, in “Account details”.') : tr('Así aparece en tu saludo y en tus certificados.', 'Shown in your greeting and on your certificates.'))}
                 ${field('profile-role', tr('Cómo te describes', 'How you describe yourself'), `<input id="profile-role" name="role" type="text" maxlength="60" value="${esc(profile.role)}" placeholder="${tr('Ej.: Docente de ciencias, guía de campamento', 'E.g. Science teacher, camp guide')}">`)}
                 <div class="profile-row">
                     ${field('profile-email', tr('Correo electrónico', 'Email'), `<input id="profile-email" name="email" type="email" maxlength="120" autocomplete="email" value="${esc(profile.email)}" aria-describedby="profile-email-hint" required>`, `${tr('Aparece en tus recibos.', 'Shown on your receipts.')}${backend ? ` ${tr('No cambia el correo con el que entras.', 'It does not change the email you sign in with.')}` : ''}`)}
@@ -975,9 +991,10 @@ const closedStage = (item) => `<section class="aula-player" id="aula-player" ari
 // valiendo si después se agregó una clase al curso.
 function certificateBox(item) {
     const cert = backend || item.status === 'done' ? certificateOf(item) : null;
-    if (cert?.revoked) return `<div class="ws-cert is-revoked"><strong>${tr('Certificado anulado', 'Certificate revoked')}</strong><span>${tr('Ya no es válido. Escríbenos si crees que es un error.', 'It is no longer valid. Write to us if you think this is a mistake.')}</span></div>`;
-    if (cert || item.status === 'done') return `<div class="ws-cert is-ready"><strong>${tr('Certificado disponible', 'Certificate available')}</strong><button class="btn btn-primary btn-small" type="button" data-certificate="${item.id}">${tr('Ver certificado', 'View certificate')}</button></div>`;
-    return `<div class="ws-cert"><strong>${tr('Certificado', 'Certificate')}</strong><span>${tr('Se desbloquea al completar', 'Unlocks after')} ${count(item.total - item.completed, 'clase más', 'clases más', 'more lesson', 'more lessons')}</span></div>`;
+    const station = icon('award', 'solo-celular'); // en el celular es la última estación del temario
+    if (cert?.revoked) return `<div class="ws-cert is-revoked">${station}<strong>${tr('Certificado anulado', 'Certificate revoked')}</strong><span>${tr('Ya no es válido. Escríbenos si crees que es un error.', 'It is no longer valid. Write to us if you think this is a mistake.')}</span></div>`;
+    if (cert || item.status === 'done') return `<div class="ws-cert is-ready">${station}<strong>${tr('Certificado disponible', 'Certificate available')}</strong><button class="btn btn-primary btn-small" type="button" data-certificate="${item.id}">${tr('Ver certificado', 'View certificate')}</button></div>`;
+    return `<div class="ws-cert">${station}<strong>${tr('Certificado', 'Certificate')}</strong><span>${tr('Se desbloquea al completar', 'Unlocks after')} ${count(item.total - item.completed, 'clase más', 'clases más', 'more lesson', 'more lessons')}</span></div>`;
 }
 
 // Espacio de clase: reproductor, acciones de la clase, pestañas de detalle y temario lateral.
@@ -1014,8 +1031,8 @@ function courseView(items, id, requested) {
     return `<div class="workspace aula" data-course="${item.id}" data-lesson="${index}" data-closed="${closed}" data-theater="${Boolean(prefs.theater && !closed)}">
         <header class="aula-bar">
             <div class="aula-bar-start">
-                <a class="aula-back" href="#cursos">${icon('back')}<span>${tr('Mis cursos', 'My courses')}</span></a>
-                <span class="aula-course"><img ${photoAttrs(item.course.image, '42px')} alt="" width="28" height="28"><span>${esc(item.text.title)}</span></span>
+                <a class="aula-back" href="#cursos">${icon('back', 'solo-amplio')}${icon('chevronLeft', 'solo-celular')}<span>${tr('Mis cursos', 'My courses')}</span></a>
+                <span class="aula-course"><strong class="solo-celular" aria-hidden="true">${lessonOf}</strong><img ${photoAttrs(item.course.image, '42px')} alt="" width="28" height="28"><span>${esc(item.text.title)}</span></span>
             </div>
             <div class="aula-bar-end">
                 <div class="aula-progress"><span id="aula-progress-text">${doneOf(item)} · ${item.percent}%</span>
@@ -1047,8 +1064,8 @@ function courseView(items, id, requested) {
                     <div class="aula-buttons">
                         <div>
                             <button class="aula-btn" type="button" id="ws-play" title="${tr('Atajo: K', 'Shortcut: K')}"><span id="ws-play-icon">${icon('playFill')}</span><span id="ws-play-label">${tr('Reproducir', 'Play')}</span></button>
-                            <button class="aula-btn is-skip" type="button" data-skip="-10" title="${tr('Atajo: J', 'Shortcut: J')}" aria-label="${tr('Retroceder 10 segundos', 'Back 10 seconds')}"><span aria-hidden="true">−10</span></button>
-                            <button class="aula-btn is-skip" type="button" data-skip="10" title="${tr('Atajo: L', 'Shortcut: L')}" aria-label="${tr('Adelantar 10 segundos', 'Forward 10 seconds')}"><span aria-hidden="true">+10</span></button>
+                            <button class="aula-btn is-skip" type="button" data-skip="-10" title="${tr('Atajo: J', 'Shortcut: J')}" aria-label="${tr('Retroceder 10 segundos', 'Back 10 seconds')}">${icon('back10', 'solo-celular')}<span class="solo-amplio" aria-hidden="true">−10</span></button>
+                            <button class="aula-btn is-skip" type="button" data-skip="10" title="${tr('Atajo: L', 'Shortcut: L')}" aria-label="${tr('Adelantar 10 segundos', 'Forward 10 seconds')}">${icon('forward10', 'solo-celular')}<span class="solo-amplio" aria-hidden="true">+10</span></button>
                             <button class="aula-btn" type="button" id="ws-speed" data-speed="${speed}" aria-label="${tr('Velocidad', 'Speed')}: ${String(speed).replace('.', tr(',', '.'))}×">${String(speed).replace('.', tr(',', '.'))}×</button>
                             <button class="aula-btn" type="button" id="ws-mute" aria-pressed="false" aria-label="${tr('Silenciar', 'Mute')}">${icon('volume')}</button>
                             ${captionsButton(item.course, index)}
@@ -1145,7 +1162,7 @@ function courseView(items, id, requested) {
                     <label class="sr-only" for="mark-text">${tr('Nota en el minuto actual del video', 'Note at the current time of the video')}</label>
                     <div class="mark-form-row">
                         <div class="aula-note-field"><span id="mark-time" aria-hidden="true">0:00</span>
-                            <input id="mark-text" type="text" maxlength="280" autocomplete="off" placeholder="${tr('¿Qué viste?', 'What did you see?')}"></div>
+                            <input id="mark-text" type="text" maxlength="280" autocomplete="off" enterkeyhint="done" placeholder="${tr('¿Qué viste?', 'What did you see?')}"></div>
                         <button class="aula-save" type="submit" id="mark-save">${tr('Guardar nota', 'Save note')}</button>
                     </div>
                 </form>`}
@@ -1166,17 +1183,23 @@ const readCart = () => { try { return JSON.parse(localStorage.getItem(cartKey)) 
 const schoolOf = (course) => schools.find((school) => school.topic === course.topic);
 let catalogState = { q: '', school: '', level: '', available: false };
 
+// La etiqueta sobre la foto (en la tarjeta y, en el celular, también en la ficha) y cuándo abre.
+const catalogBadge = (course, owned, extra = '') => {
+    const state = owned ? 'owned' : isForSale(course) ? 'open' : 'soon';
+    const badge = { owned: tr('En tu cuenta', 'In your account'), open: saleState(course) === 'presale' ? saleLabel(course) : tr('Matrícula abierta', 'Enrollment open'), soon: tr('Próximamente', 'Coming soon') }[state];
+    return `<span class="campus-tag cat-badge${extra}" data-state="${state}"${state === 'open' ? saleTitleAttr(course) : ''}>${badge}</span>`;
+};
+// Solo un Early Bird promete el día; en «Próximamente» la fecha es estimada.
+const opensWhen = (course) => (saleState(course) === 'presale' ? launchText(course.launchDate, lang()) : course.launchDate ? esc(new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' }).format(new Date(`${course.launchDate}T12:00`))) : tr('Por confirmar', 'To be confirmed'));
+
 function catalogCard(course, items) {
     const owned = items.find((item) => item.id === course.id);
     const text = courseText(course);
     const school = schoolOf(course);
     const waits = owned && Boolean(opensText(course));
     const state = owned ? 'owned' : isForSale(course) ? 'open' : 'soon';
-    const badge = { owned: tr('En tu cuenta', 'In your account'), open: saleState(course) === 'presale' ? saleLabel(course) : tr('Matrícula abierta', 'Enrollment open'), soon: tr('Próximamente', 'Coming soon') }[state];
     const label = { owned: tr('Tu avance', 'Your progress'), open: tr('Matrícula', 'Enrollment'), soon: tr('Apertura', 'Opening') }[waits ? 'soon' : state];
-    // Solo un Early Bird promete el día; en «Próximamente» la fecha es estimada.
-    const opening = saleState(course) === 'presale' ? launchText(course.launchDate, lang()) : course.launchDate ? esc(new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' }).format(new Date(`${course.launchDate}T12:00`))) : tr('Por confirmar', 'To be confirmed');
-    const value = waits || state === 'soon' ? opening : owned ? `${owned.percent}%` : salePrice(course);
+    const value = waits || state === 'soon' ? opensWhen(course) : owned ? `${owned.percent}%` : salePrice(course);
     const actions = waits || (owned && !owned.total)
         ? `<a class="btn btn-outline btn-small is-wide" href="${catalogHref(course.id)}">${tr('Ver temario', 'View syllabus')}<span class="sr-only"> · ${esc(text.title)}</span></a>`
         : owned ? `<a class="btn btn-outline btn-small" href="${catalogHref(course.id)}">${tr('Ver temario', 'View syllabus')}</a><a class="btn btn-primary btn-small" href="${playerHref(course.id, owned.next)}">${actionLabel(owned.status)}<span class="sr-only"> ${esc(text.title)}</span></a>`
@@ -1184,7 +1207,7 @@ function catalogCard(course, items) {
             ? `<a class="btn btn-outline btn-small" href="${catalogHref(course.id)}">${tr('Ver temario', 'View syllabus')}</a><button class="btn btn-primary btn-small" type="button" data-enroll="${course.id}">${tr('Matricularme', 'Enroll')}<span class="sr-only"> · ${esc(text.title)}</span></button>`
             : notifyButton(course, 'btn btn-outline btn-small is-wide');
     return `<article class="cat-card" data-state="${state}" data-title="${esc(text.title)}">
-        <div class="campus-card-media"><img ${photoAttrs(course.image, '(max-width: 700px) 80vw, 360px')} alt="" width="400" height="225" loading="lazy"><span class="cat-marks">${owned ? '' : saveButton(course.id, { compact: true })}${favoriteButton(course.id, text.title)}</span><span class="campus-tag cat-badge" data-state="${state}"${state === 'open' ? saleTitleAttr(course) : ''}>${badge}</span></div>
+        <div class="campus-card-media"><img ${photoAttrs(course.image, '(max-width: 700px) 80vw, 360px')} alt="" width="400" height="225" loading="lazy"><span class="cat-marks">${owned ? '' : saveButton(course.id, { compact: true })}${favoriteButton(course.id, text.title)}</span>${catalogBadge(course, owned)}</div>
         <div class="cat-card-body">
             <p class="campus-eyebrow">${esc(school ? t(school.title) : '')}</p>
             <h3><a href="${catalogHref(course.id)}">${esc(text.title)}</a></h3>
@@ -1207,7 +1230,7 @@ function catalogList(items) {
             && (!catalogState.level || course.level === catalogState.level)
             && (!catalogState.available || isForSale(course));
     });
-    return { list, html: list.length ? list.map((course) => catalogCard(course, items)).join('') : `<p class="campus-empty">${tr('Ningún curso coincide con los filtros.', 'No course matches the filters.')}</p>` };
+    return { list, html: list.length ? list.map((course) => catalogCard(course, items)).join('') : `<p class="campus-empty">${tr('Ningún curso coincide con los filtros.', 'No course matches the filters.')}</p><button class="btn btn-outline solo-celular" type="button" data-cat-clear>${tr('Quitar filtros', 'Clear filters')}</button>` };
 }
 
 function catalogView(items, id) {
@@ -1218,7 +1241,7 @@ function catalogView(items, id) {
             <h1 id="view-title">${tr('Catálogo académico', 'Course catalog')}</h1>
             <p class="campus-sub">${tr('Todos los cursos de Solara. Matricúlate sin salir del campus.', 'Every Solara course. Enroll without leaving the campus.')}</p></div></div>
         <form class="campus-box cat-filters" id="cat-filters" role="search" aria-label="${tr('Filtrar el catálogo', 'Filter the catalog')}">
-            <label class="cat-field is-wide"><span>${tr('Buscar', 'Search')}</span><span class="cat-search">${icon('search')}<input id="cat-q" type="search" value="${esc(catalogState.q)}" placeholder="${tr('Nombre o tema del curso', 'Course name or topic')}" autocomplete="off"></span></label>
+            <label class="cat-field is-wide"><span>${tr('Buscar', 'Search')}</span><span class="cat-search">${icon('search')}<input id="cat-q" type="search" enterkeyhint="search" value="${esc(catalogState.q)}" placeholder="${tr('Nombre o tema del curso', 'Course name or topic')}" autocomplete="off"></span></label>
             <label class="cat-field"><span>${tr('Escuela', 'School')}</span><select id="cat-school"><option value="">${tr('Todas', 'All')}</option>${schools.map((school) => `<option value="${school.topic}" ${catalogState.school === school.topic ? 'selected' : ''}>${esc(t(school.title))}</option>`).join('')}</select></label>
             <label class="cat-field"><span>${tr('Nivel', 'Level')}</span><select id="cat-level"><option value="">${tr('Todos', 'All')}</option><option value="Inicial" ${catalogState.level === 'Inicial' ? 'selected' : ''}>${tr('Inicial', 'Beginner')}</option><option value="Intermedio" ${catalogState.level === 'Intermedio' ? 'selected' : ''}>${tr('Intermedio', 'Intermediate')}</option><option value="Avanzado" ${catalogState.level === 'Avanzado' ? 'selected' : ''}>${tr('Avanzado', 'Advanced')}</option></select></label>
             <label class="cat-check"><input id="cat-available" type="checkbox" ${catalogState.available ? 'checked' : ''}> ${tr('Solo con matrícula abierta', 'Only open for enrollment')}</label>
@@ -1245,11 +1268,12 @@ function courseDetailView(items, id) {
             : `${notifyButton(course, 'btn btn-primary')}${saveButton(id)}`;
     return `<ol class="breadcrumbs"><li><a href="#catalogo">${tr('Catálogo académico', 'Course catalog')}</a></li><li>${esc(text.title)}</li></ol>
         <article class="cat-detail">
-            <img ${photoAttrs(course.image, '(max-width: 600px) 540px, (max-width: 1000px) 94vw, 540px')} alt="" width="640" height="360">
+            <img ${photoAttrs(course.image, '(max-width: 600px) 540px, (max-width: 1000px) 94vw, 540px')} alt="" width="640" height="360">${catalogBadge(course, owned, ' solo-celular')}
             <div class="cat-detail-body">
                 <p class="campus-eyebrow">${esc(school ? t(school.title) : '')}</p>
                 <h1 id="view-title">${esc(text.title)}</h1>
                 <p class="muted">${esc(text.description)}</p>
+                ${!owned && course.launchDate ? `<p class="cat-opening solo-celular">${icon('clock')}<span>${saleState(course) === 'presale' ? tr('Las clases abren el', 'Lessons open on') : tr('Apertura estimada:', 'Estimated opening:')} ${opensWhen(course)}</span></p>` : ''}
                 <dl class="sheet-stats">
                     <div><dt>${tr('Nivel', 'Level')}</dt><dd>${levelText(course.level)}</dd></div>
                     <div><dt>${tr('Clases', 'Lessons')}</dt><dd>${course.lessons.length}</dd></div>
@@ -1331,7 +1355,7 @@ function paymentsView(items) {
                     <td data-label="${tr('Monto', 'Amount')}"><strong>${purchase.amount ? money(purchase.amount) : tr('Sin costo', 'Free')}</strong></td>
                     <td data-label="${tr('Estado', 'Status')}"><span class="campus-tag is-outline"${purchase.status === 'refunded' ? ' data-status="soon"' : ''}>${paymentStatus(purchase)}</span></td>
                     <td><button class="campus-link-btn" type="button" data-receipt="${esc(purchase.order)}">${icon('eye')} ${tr('Ver recibo', 'View receipt')}<span class="sr-only"> ${esc(purchase.order)}</span></button>
-                        <a class="campus-link-btn" href="#chat/pedido/${encodeURIComponent(purchase.order)}">${icon('chat')} ${tr('Preguntar por este pedido', 'Ask about this order')}<span class="sr-only"> ${esc(purchase.order)}</span></a></td>
+                        <a class="campus-link-btn" href="#chat/pedido/${encodeURIComponent(purchase.order)}">${icon('chat')} <span>${tr('Preguntar', 'Ask')}<span class="pay-ask"> ${tr('por este pedido', 'about this order')}</span></span><span class="sr-only"> ${esc(purchase.order)}</span></a></td>
                 </tr>`).join('')}</tbody>
                 <tfoot><tr><th scope="row" colspan="3">${tr('Total', 'Total')}</th><td colspan="3">${money(totalPaid)}</td></tr></tfoot>
             </table></div>` : emptyState({ icon: 'card', art: 'playa-el-jobo', title: tr('Todavía no tienes pagos.', 'You have no payments yet.'), text: tr('Cuando te matricules en un curso, su recibo queda aquí para verlo o descargarlo.', 'When you enroll in a course, its receipt stays here to view or download.'), href: '#catalogo', link: tr('Ver el catálogo', 'Browse the catalog') })}
@@ -1421,17 +1445,19 @@ document.addEventListener('click', (event) => {
     toast(tr('Esta función estará disponible próximamente.', 'This feature is coming soon.'));
 });
 
-// «Ayuda» del pie abre el panel de ayuda del sitio (su burbuja flotante se oculta en el campus).
-// Al cerrarlo, el foco vuelve a este botón.
-let helpWatched = false;
+// «Ayuda», del pie o del menú del celular, abre el panel de ayuda del sitio (su burbuja flotante se oculta en el campus).
+// Al cerrarlo, el foco vuelve al botón que lo abrió; si fue el del menú, que ya se cerró, a «Menú».
+let helpOpener = null;
 document.addEventListener('click', (event) => {
-    if (!event.target.closest('.campus-help') || helpWatched) return;
+    const opener = event.target.closest('.campus-help, .campus-side-rows [data-open-help]');
     const panel = $('solara-help-panel');
-    if (!panel) return;
-    helpWatched = true;
+    if (!opener || !panel) return;
+    const watched = Boolean(helpOpener);
+    helpOpener = opener;
+    if (watched) return;
     new MutationObserver(() => {
         const lost = !document.activeElement || document.activeElement === document.body || panel.contains(document.activeElement);
-        if (panel.hidden && lost) document.querySelector('.campus-help')?.focus();
+        if (panel.hidden && lost) { if (helpOpener.closest('.campus-help')) helpOpener.focus(); else focusMenu(); }
     }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
 });
 
@@ -1444,14 +1470,29 @@ document.addEventListener('input', (event) => {
     $('cat-grid').innerHTML = html;
     $('cat-count').textContent = `${list.length} ${list.length === 1 ? tr('curso', 'course') : tr('cursos', 'courses')}`;
 });
+// «Quitar filtros», solo en el celular: ahí las pastillas se deslizan y la que filtra puede quedar fuera de la vista.
+document.addEventListener('click', (event) => {
+    if (!event.target.closest('[data-cat-clear]')) return;
+    for (const id of ['cat-q', 'cat-school', 'cat-level']) $(id).value = '';
+    $('cat-available').checked = false;
+    $('cat-q').dispatchEvent(new Event('input', { bubbles: true }));
+    $('view-title')?.focus();
+});
 
+const sectionNames = () => ({ chat: tr('Chat con el equipo', 'Chat with the team'), notificaciones: tr('Notificaciones', 'Notifications'), ...Object.fromEntries(Object.entries(UNIVERSITY).map(([id, section]) => [id, section.name()])), inicio: tr('Inicio', 'Home'), cursos: tr('Mis cursos', 'My courses'), progreso: tr('Mi progreso', 'My progress'), certificados: tr('Certificados', 'Certificates'), favoritos: tr('Mis favoritos', 'My favorites'), notas: tr('Mis notas', 'My notes'), perfil: tr('Mi perfil', 'My profile'), creditos: tr('Mis créditos', 'My credits'), catalogo: tr('Catálogo académico', 'Course catalog'), pagos: tr('Pagos y facturación', 'Payments and billing'), curso: tr('Mis cursos', 'My courses') });
 // Migas de pan en la barra superior.
 function renderCrumbs(route) {
-    const names = { chat: tr('Chat con el equipo', 'Chat with the team'), notificaciones: tr('Notificaciones', 'Notifications'), ...Object.fromEntries(Object.entries(UNIVERSITY).map(([id, section]) => [id, section.name()])), inicio: tr('Inicio', 'Home'), cursos: tr('Mis cursos', 'My courses'), progreso: tr('Mi progreso', 'My progress'), certificados: tr('Certificados', 'Certificates'), favoritos: tr('Mis favoritos', 'My favorites'), notas: tr('Mis notas', 'My notes'), perfil: tr('Mi perfil', 'My profile'), creditos: tr('Mis créditos', 'My credits'), catalogo: tr('Catálogo académico', 'Course catalog'), pagos: tr('Pagos y facturación', 'Payments and billing'), curso: tr('Mis cursos', 'My courses') };
+    const names = sectionNames();
     $('campus-crumbs').innerHTML = `<a href="./index.html" class="campus-crumb-home">${tr('Página principal', 'Main page')}</a><span aria-hidden="true">/</span><span>${tr('Campus virtual', 'Virtual campus')}</span><span aria-hidden="true">/</span><strong>${names[route.view]}</strong>`;
 }
 
 // ── Montaje ───────────────────────────────────────────────────────────────────────────────
+
+// La racha de estudio. En la computadora va arriba; en el celular, en Inicio y en el menú (sin `main`, para no repetir el id).
+function streakChip({ main = false } = {}) {
+    const streak = streaks();
+    return `<a class="campus-streak"${main ? ' id="campus-streak"' : ''} href="#progreso" data-active="${streak.today}" title="${tr('Racha de estudio', 'Study streak')}">${icon('flame')} ${streak.current}<span class="sr-only"> ${tr('días de racha', 'day streak')}</span></a>`;
+}
 
 function renderSidebar(items, route) {
     for (const anchor of document.querySelectorAll('#campus-nav a, #campus-tabbar a')) {
@@ -1467,9 +1508,9 @@ function renderSidebar(items, route) {
         <small>${opensText(item.course) || `${statusLabel(item.status)} · ${item.percent}%`}</small><span>${esc(item.text.title)}</span></a></li>`).join('');
     // Sin cursos no hay nada que seguir: el rótulo solo no dice nada.
     $('campus-side-courses').parentElement.hidden = !items.length;
-    const streak = streaks();
-    $('campus-user').innerHTML = `<a class="campus-streak" id="campus-streak" href="#progreso" data-active="${streak.today}" title="${tr('Racha de estudio', 'Study streak')}">${icon('flame')} ${streak.current}<span class="sr-only"> ${tr('días de racha', 'day streak')}</span></a>${creditsChip()}
+    $('campus-user').innerHTML = `${streakChip({ main: true })}${creditsChip({ main: true })}
         <a class="campus-user-link" href="#perfil" ${route.view === 'perfil' ? 'aria-current="page"' : ''}>${avatar()}<span class="campus-user-name">${esc(userName())}</span><span class="sr-only"> · ${tr('Mi perfil', 'My profile')}</span></a>`;
+    paintPhoneMenu({ avatar: avatar(), name: userName(), chips: streakChip() + creditsChip(), current: route.view === 'perfil' });
 }
 
 // No se pudo consultar la cuenta (falla del servidor o sin red). No es lo mismo que no tener sesión: en vez de
@@ -1530,6 +1571,7 @@ function render({ focus = false, refresh = true } = {}) {
     if (route.view === 'notificaciones') inboxReady(route);
     if (!backend) checkInbox();
     UNIVERSITY[route.view]?.ready?.(items, route, tools);
+    paintPhoneTop(route, sectionNames());
     const routeKey = location.hash.split('/').slice(0, 3).join('/');
     if (focus || (previousView !== null && previousView !== routeKey)) {
         $('view-title')?.setAttribute('tabindex', '-1');
@@ -1553,8 +1595,7 @@ function whenLanguageReady(run) {
 const creditsToast = (earned) => setTimeout(() => whenLanguageReady(() => {
     const { html, title } = earnedToast(earned);
     if (popsUp('creditos') && !joinCredits(earned)) toast(html, { tone: 'credits', title });
-    const chip = $('campus-credits');
-    if (chip) chip.outerHTML = creditsChip();
+    for (const chip of document.querySelectorAll('.campus-credits')) chip.outerHTML = creditsChip({ main: chip.id === 'campus-credits' });
 }), 0);
 const checkCredits = watchCredits(creditsToast);
 setupCreditsUI((earned) => { render(); if (earned > 0) creditsToast(earned); });
@@ -1926,6 +1967,7 @@ function setupTabs(root, route) {
     root.addEventListener('click', (event) => {
         if (!event.target.closest('[data-write-exercise]')) return;
         root.selectTab('ws-notas');
+        if (isPhone()) root.showSide?.(); // con el panel cerrado no se veía qué pasó
         $('ws-note')?.focus();
     });
     if (route.time) pickTab('notes');
@@ -2125,6 +2167,9 @@ function markProfileDirty() {
     drafts.add('profile-form');
     $('profile-discard').disabled = false;
     $('profile-status').textContent = tr('Tienes cambios sin guardar.', 'You have unsaved changes.');
+    // En el celular aparece la barra de guardar: si tapa el campo en el que se escribe, la página se acomoda.
+    const field = isPhone() && document.activeElement?.closest('#profile-form :is(input, select, textarea)');
+    if (field && field.getBoundingClientRect().bottom > $('profile-save').parentElement.getBoundingClientRect().top) field.scrollIntoView({ block: 'nearest' });
 }
 document.addEventListener('input', (event) => {
     const form = event.target.closest('#profile-form');
@@ -2375,20 +2420,24 @@ setupSearch({
 });
 setupSideMenu();
 
-// Barra lateral en móvil: se abre como panel y se cierra con Escape, el fondo o al navegar.
+// Barra lateral en móvil: se abre como panel (en el celular, a pantalla completa) y se cierra con Escape, el fondo o al navegar.
 const menuButtons = [...document.querySelectorAll('[aria-controls="campus-side"]')];
 let menuOpener = null;
 const setMenu = (open) => {
     for (const button of menuButtons) button.setAttribute('aria-expanded', String(open));
     document.body.classList.toggle('campus-menu-open', open);
-    $('campus-backdrop').hidden = !open;
-    if (open) $('campus-side').querySelector('a')?.focus();
+    $('campus-backdrop').hidden = !open || isPhone();
+    holdPage(open);
+    if (open) ((isPhone() && $('campus-side-title')) || $('campus-side').querySelector('a'))?.focus();
 };
+const focusMenu = () => { const shown = (button) => button?.getClientRects().length; (shown(menuOpener) ? menuOpener : menuButtons.find(shown) ?? $('campus-menu')).focus(); };
 for (const button of menuButtons) button.addEventListener('click', () => { menuOpener = button; setMenu(button.getAttribute('aria-expanded') !== 'true'); });
 $('campus-backdrop').addEventListener('click', () => setMenu(false));
 document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && document.body.classList.contains('campus-menu-open')) { setMenu(false); (menuOpener ?? $('campus-menu')).focus(); }
+    if (event.key === 'Escape' && document.body.classList.contains('campus-menu-open') && !document.querySelector('dialog[open]')) { setMenu(false); focusMenu(); }
 });
+// Al pasar a medida de celular o dejar de tenerla (al girar la pantalla), solo Inicio cambia de orden.
+setupPhone({ setMenu, focusMenu, resized: () => { if (!getSession()) return; if ($('campus-main').dataset.view === 'inicio') render({ refresh: false }); else paintPhoneTop(readRoute(), sectionNames()); } });
 // El alto del encabezado (con la letra grande o en el celular ocupa dos renglones), para que los avisos salgan debajo.
 new ResizeObserver(([entry]) => {
     const { height } = entry.target.getBoundingClientRect();

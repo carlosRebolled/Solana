@@ -28,6 +28,10 @@ export const kindPlural = (kind) => ({ quiz: tr('Quizzes', 'Quizzes'), questionn
 const number = (value) => new Intl.NumberFormat(tr('es-CR', 'en-US'), { maximumFractionDigits: 2 }).format(value);
 export const points = (value) => (value === 1 ? tr('1 punto', '1 point') : `${number(value)} ${tr('puntos', 'points')}`);
 export const outOf = (value, max) => tr(`${number(value)} de ${points(max)}`, `${number(value)} of ${points(max)}`);
+// Varios datos en un renglón, separados por un punto. En el celular el punto no se separa del dato anterior: así ningún renglón
+// empieza en él. La computadora conserva el texto en una sola pieza, para que no se mueva.
+export const joinDots = (html) => (html.includes(' · ') ? `<span class="solo-amplio">${html}</span><span class="solo-celular">${html.replaceAll(' · ', '&nbsp;· ')}</span>` : html);
+export const dotted = (list) => joinDots(list.filter(Boolean).join(' · '));
 export const wordsText = (total) => count(total, 'palabra', 'palabras', 'word', 'words');
 export const fileWeight = (bytes) => (bytes >= 1048576 ? `${number(Math.round(bytes / 104857.6) / 10)} MB` : `${number(Math.max(1, Math.round(bytes / 1024)))} KB`);
 

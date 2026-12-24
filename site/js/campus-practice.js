@@ -4,6 +4,7 @@
 import { tr, lang, esc } from './ui.js';
 import { calm } from './motion.js';
 import { store } from './campus-activity.js';
+import { isPhone } from './campus-celular.js';
 import { answerPractice, loadPractice, practiceCount } from './lesson-extras.js';
 import { MARKS, minute, practiceCard } from './practice-card.js';
 
@@ -61,7 +62,11 @@ export function setupPractice(root, course, index, { seek, leaveEnd }) {
     function draw({ focus = false } = {}) {
         if (!list?.length) { box.innerHTML = `<p class="practica-wait">${tr('Esta clase ya no tiene preguntas.', 'This lesson no longer has questions.')}</p>`; return; }
         box.innerHTML = current() ? questionHtml(current()) : summaryHtml();
-        if (focus) box.querySelector('.ficha-prompt')?.focus({ preventScroll: true });
+        if (!focus) return;
+        box.querySelector('.ficha-prompt')?.focus({ preventScroll: true });
+        // En el celular la ficha que sigue puede empezar más arriba de lo que se ve: se vuelve a su principio.
+        const tabs = root.querySelector('.ws-tabs');
+        if (isPhone() && box.getBoundingClientRect().top < parseFloat(getComputedStyle(tabs).scrollMarginTop)) tabs.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' });
     }
 
     function questionHtml(question) {

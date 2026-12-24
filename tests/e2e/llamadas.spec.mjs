@@ -144,13 +144,19 @@ test('llamadas: la que falta confirmar sale en el calendario y lo dice, pero no 
 
 test('llamadas: en un celular, desde la ventana del chat se llega a la tarjeta y nada se sale', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
-    await openCampus(page, {}, '');
-    await page.locator('.chat-launcher').click();
-    await page.getByRole('link', { name: 'Agendar una llamada' }).click();
+    await openCampus(page, {}, '#curso/campo/1');
+    await page.locator('[data-chat-toggle]').click();
+    await page.locator('#chat-panel').getByRole('link', { name: 'Agendar una llamada' }).click();
     await expect(title(page)).toBeFocused();
     await expect(title(page)).toBeInViewport();
     await card(page).getByRole('button', { name: 'Ver más horarios' }).click();
-    await expect(card(page).locator('.call-month table')).toBeVisible();
+    // En lugar del mes, los días con horas libres en una fila que se desliza.
+    const days = card(page).locator('.call-days button');
+    await expect(card(page).locator('.call-month table')).toBeHidden();
+    await expect(days).toHaveCount(4);
+    await days.last().click();
+    await expect(days.last()).toHaveAttribute('aria-pressed', 'true');
+    await expect(days.last()).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 

@@ -35,16 +35,26 @@ faq.addEventListener('toggle', (event) => {
     if (!event.target.open) return;
     for (const other of faq.querySelectorAll('details[open]')) if (other !== event.target) other.open = false;
 }, true);
+// En el celular empiezan todas cerradas: la lista se ve entera de un vistazo.
+if (matchMedia('(max-width: 640px)').matches) faq.querySelector('details[open]')?.removeAttribute('open');
 
 // Cabecera: se marca al hacer scroll.
 const header = $('sales-header');
 addEventListener('scroll', () => { header.dataset.scrolled = String(scrollY > 8); }, { passive: true });
 
+// Celular: buscar, «Configuración» y la cuenta están también al final del menú (index.html) y abren lo mismo que los de arriba.
+$('navigation-toggle').addEventListener('click', () => { $('menu-account').textContent = document.querySelector('#account-link .account-label').textContent; });
+$('menu-account').addEventListener('click', () => { location.href = $('account-link').href; });
+$('menu-search').addEventListener('click', () => $('search-input')?.focus());
+// Un momento después: el toque que cierra el menú también cerraría el panel (settings.js).
+$('menu-settings').addEventListener('click', () => setTimeout(() => $('settings-toggle').click()));
+
 // «Oportunidades y experiencias»: títulos con palabras resaltadas (<em>) en el idioma elegido.
 function renderExperiences() {
     for (const id of ['experiences-motto', 'experiences-title', 'experiences-heading']) {
         const title = $(id);
-        title.innerHTML = richTitle(tr(title.dataset.richEs, title.dataset.richEn), { band: id === 'experiences-heading' });
+        // Con un espacio antes de cada salto: en el celular la frase va en un solo renglón.
+        title.innerHTML = richTitle(tr(title.dataset.richEs, title.dataset.richEn), { band: id === 'experiences-heading' }).replace(/<br>/g, ' <br>');
     }
 }
 

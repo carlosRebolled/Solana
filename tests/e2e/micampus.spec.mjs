@@ -545,17 +545,22 @@ test('con la letra más grande nada empuja el campus hacia un lado', async ({ pa
     }
 });
 
-test('en celular, el menú cerrado no recibe el foco: después de «Ir al contenido» sigue «Menú»', async ({ page }) => {
+test('en el celular, el menú cerrado no recibe el foco, y al abrirlo lo de atrás tampoco', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await openCampus(page);
     const skip = page.locator('.skip');
     await skip.focus();
     expect(await contrast(skip)).toBeGreaterThan(4.5);
     await page.keyboard.press('Tab');
-    await expect(page.locator('#campus-menu')).toBeFocused();
+    await expect(page.locator('.campus-top-home')).toBeFocused(); // después de «Ir al contenido» sigue la barra de arriba
+    await page.locator('#campus-more').focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('#campus-side')).toBeVisible();
     await expect.poll(() => page.evaluate(() => Boolean(document.activeElement.closest('#campus-side')))).toBe(true);
+    expect(await page.locator('.campus-body').evaluate((node) => node.inert)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#campus-more')).toBeFocused();
+    expect(await page.locator('.campus-body').evaluate((node) => node.inert)).toBe(false);
 });
 
 test('los días que faltan de la semana y el avatar salvia se leen bien', async ({ page }) => {

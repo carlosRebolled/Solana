@@ -109,6 +109,10 @@ const person = () => {
     const name = displayName(t(demoAccount.name));
     return { name, photo, color, initials: initials(name), since: demoAccount.memberSince ? `${demoAccount.memberSince}T12:00` : null };
 };
+// Los dos renglones al pie de la hoja de datos, como en un pasaporte de verdad. Son un adorno y salen solo en el celular.
+const CODE = 32;
+const codeLine = (text) => `<span>${esc(text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/[^A-Z0-9<]+/g, '<').padEnd(CODE, '<').slice(0, CODE))}</span>`;
+const codeLines = ({ name, since }) => `<p class="ps-code solo-celular" aria-hidden="true">${codeLine(`P<SFS<${name}`)}${codeLine(`${since ? since.slice(0, 10).replaceAll('-', '') : 'SOLARA<'}CRI<<Cartago<Costa Rica`)}</p>`;
 
 export function passportView(items) {
     const who = person();
@@ -138,6 +142,7 @@ export function passportView(items) {
                         <h2 id="passport-owner">${esc(who.name)}</h2>
                         <dl>${facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
                     </div>
+                    ${codeLines(who)}
                 </div>
                 <ul class="ps-stamps" aria-label="${tr('Sellos 1 a 4', 'Stamps 1 to 4')}">${stamps.slice(0, 4).map(stampItem).join('')}</ul>
                 <span class="ps-folio" aria-hidden="true">1</span>

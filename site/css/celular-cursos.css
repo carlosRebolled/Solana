@@ -1,0 +1,296 @@
+/* ── Mis cursos, Catálogo, la ficha de un curso, Favoritos y Materiales, en el celular (640 px o menos) ──
+   Lo que comparten todas las secciones está en celular-campus.css. Aquí: fotos bajas, una sola superficie por lista, los datos en un
+   renglón y los filtros como pastillas que se deslizan con el dedo. */
+html:root body.campus-ui {
+    --m-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E");
+    --m-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='m6 6 12 12M18 6 6 18'/%3E%3C/svg%3E");
+}
+/* «Early Bird · 37 días»: el reloj, separado del punto. */
+html:root body.campus-ui #campus-main:not([data-view="inicio"]) .campus-tag .sale-countdown { margin-left: 0.3em; }
+/* Al tocar una fila o una tarjeta, se aclara: así se nota que respondió. */
+html:root body.campus-ui #campus-main:not([data-view="inicio"]) :is(.campus-card:has(h3 a:active), .cat-card:has(h3 a:active), .fav-card:has(> a:active), #saved-list .campus-next-row:has(> a:active), .mat-row:has(> .btn:active, summary:active), .mat-sheet-links a:active, .work-strip a:active) { background: color-mix(in srgb, var(--d-accent) 9%, var(--d-alt)); }
+
+/* ── Mis cursos ── */
+html:root body.campus-ui #campus-main[data-view="cursos"] .campus-page-head > .campus-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin-bottom: -20px; }
+html:root body.campus-ui #campus-main #course-filters button span { min-width: 0; }
+/* «Ordenar»: un renglón discreto a la derecha. El campo llega hasta debajo de su nombre, para que todo se toque. */
+html:root body.campus-ui #campus-main[data-view="cursos"] .campus-select { position: relative; display: flex; flex-wrap: nowrap; align-items: center; justify-self: end; gap: 6px; max-width: 100%; overflow: hidden; border-radius: 10px; font: 400 0.875rem/1.3 var(--d-font); }
+html:root body.campus-ui #campus-main[data-view="cursos"] .campus-select > span { flex: none; }
+html:root body.campus-ui #campus-main[data-view="cursos"] .campus-select select { appearance: none; -webkit-appearance: none; field-sizing: content; box-sizing: border-box; flex: 0 1 auto; min-width: 0; max-width: none; min-height: 44px; margin-left: -6rem; padding: 0 22px 0 6rem; border: 0; border-radius: 0; background: transparent; color: var(--d-text); font-weight: 500; font-family: var(--d-font); text-overflow: ellipsis; cursor: pointer; }
+html:root body.campus-ui #campus-main[data-view="cursos"] .campus-select::after { content: ""; position: absolute; top: calc(50% - 9px); right: 0; width: 18px; height: 18px; background: var(--d-accent); -webkit-mask: var(--m-down) center / contain no-repeat; mask: var(--m-down) center / contain no-repeat; pointer-events: none; }
+/* Con un solo curso no hay nada que ordenar; sin cursos, tampoco que filtrar. */
+html:root body.campus-ui #campus-main[data-view="cursos"]:not(:has(.campus-card + .campus-card)) .campus-select { display: none; }
+html:root body.campus-ui #campus-main[data-view="cursos"]:not(:has(.campus-card + .campus-card)) .campus-toolbar { margin-bottom: -12px; }
+html:root body.campus-ui #campus-main[data-view="cursos"]:not(:has(.campus-card)) .campus-toolbar, html:root body.campus-ui #campus-main #campus-course-grid:not(:has(> :not([hidden]))) { display: none; }
+
+/* La tarjeta (aquí y donde salga con su botón): foto de 88 px con el estado, la escuela y el nombre a su lado; debajo la clase que
+   sigue, el avance y el botón; al pie, las cuentas. En Inicio es una fila (celular-campus.css). */
+html:root body.campus-ui #campus-main:not([data-view="inicio"]) .campus-card { grid-template-columns: 88px minmax(0, 1fr); grid-template-rows: max-content max-content 1fr; gap: 0 14px; padding: 16px; }
+html:root body.campus-ui #campus-main:not([data-view="inicio"]) .campus-card .campus-card-media img { grid-column: 1; grid-row: 1 / span 3; width: 88px; height: 88px; aspect-ratio: 1; border-radius: 14px; }
+html:root body.campus-ui #campus-main:not([data-view="inicio"]) .campus-card .campus-tag { grid-column: 2; grid-row: 1; margin: 0 0 4px; }
+html:root body.campus-ui #campus-main:not([data-view="inicio"]) .campus-card .campus-eyebrow { grid-column: 2; grid-row: 2; overflow: hidden; color: var(--d-muted); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+html:root body.campus-ui #campus-main:not([data-view="inicio"]) .campus-card h3 { grid-column: 2; grid-row: 3; margin: 3px 0 0; font: 400 min(1.125rem, 7vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main:not([data-view="inicio"]) .campus-card .campus-card-next { margin: 14px 0 0; font-size: 0.8125rem; line-height: 1.4; }
+html:root body.campus-ui #campus-main:not([data-view="inicio"]) .campus-card .campus-card-next strong { display: block; font: 500 0.9375rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main:not([data-view="inicio"]) .campus-card .campus-card-progress { gap: 6px 12px; margin: 10px 0 0; font-size: 0.8125rem; }
+/* Con la franja de abajo, que ya dice cuántas clases van, la barra y su % van en un solo renglón. */
+html:root body.campus-ui #campus-main:not([data-view="inicio"]) .campus-card:has(> .work-strip:not(:empty)) .campus-card-progress > span:first-child { display: none; }
+html:root body.campus-ui #campus-main:not([data-view="inicio"]) .campus-card:has(> .work-strip:not(:empty)) .campus-card-progress .cpl-bar { grid-column: 1; grid-row: 1; }
+html:root body.campus-ui #campus-main:not([data-view="inicio"]) .campus-card[data-status="new"]:has(.campus-opens) .campus-card-progress { display: none; }
+html:root body.campus-ui #campus-main:not([data-view="inicio"]) .campus-card .campus-card-foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin: 14px 0 0; }
+html:root body.campus-ui #campus-main:not([data-view="inicio"]) .campus-card .campus-card-meta { display: none; } /* el nivel y el certificado están en la ficha */
+html:root body.campus-ui #campus-main:not([data-view="inicio"]) .campus-card .btn { width: 100%; min-height: 48px; padding-inline: 12px; font-size: 0.9375rem; }
+html:root body.campus-ui #campus-main .campus-opens { font-size: 0.875rem; }
+html:root body.campus-ui #campus-main .campus-opens .cp-icon { width: 18px; height: 18px; }
+
+/* Clases, quizzes, cuestionarios y trabajos: el número y debajo su nombre, en una franja. Cada uno lleva a lo suyo. */
+html:root body.campus-ui #campus-main .work-strip:not(:empty) { position: relative; z-index: 1; margin: 16px -16px -16px; overflow-wrap: normal; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .work-strip ul { display: flex; flex-wrap: nowrap; gap: 0; padding: 0 6px; background: transparent; }
+html:root body.campus-ui #campus-main .work-strip li { flex: 1 1 auto; min-width: min-content; background: transparent; }
+html:root body.campus-ui #campus-main .work-strip ul:has(> :nth-child(5)) { flex-wrap: wrap; }
+html:root body.campus-ui #campus-main .work-strip ul:has(> :nth-child(5)) li { flex-basis: 30%; }
+html:root body.campus-ui #campus-main .work-strip li:nth-child(n) a { flex-direction: column; overflow-wrap: normal; justify-content: flex-start; gap: 2px; min-height: 56px; box-sizing: border-box; padding: 10px 4px; color: var(--d-muted); font: 400 0.75rem/1.3 var(--d-font); text-align: center; }
+html:root body.campus-ui #campus-main .work-strip strong { order: -1; color: var(--d-text); font: 600 0.9375rem/1.3 var(--d-font); }
+html:root body.campus-ui #campus-main .work-strip [data-done] strong { color: var(--d-accent); }
+html:root body.campus-ui #campus-main .work-strip span { flex: none; max-width: 100%; }
+html:root[data-a11y-scale] body.campus-ui #campus-main .work-strip ul { flex-wrap: wrap; }
+html:root[data-a11y-scale] body.campus-ui #campus-main .work-strip ul:nth-child(n) li { flex-basis: 40%; min-width: 0; }
+html:root[data-a11y-scale] body.campus-ui #campus-main .work-strip ul:nth-child(n) a { font-size: min(0.75rem, 5.4vw); }
+
+/* Los que ahora no se pueden abrir y los guardados: una lista, una fila para cada uno. */
+html:root body.campus-ui #campus-main #resting-title { margin: 0; font: 400 min(1.375rem, 8.5vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main .campus-resting { display: block; overflow: hidden; margin: 14px 0 0; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main .campus-resting li { gap: 14px; min-height: 60px; box-sizing: border-box; padding: 12px 16px; border: 0; background: transparent; font-size: 0.9375rem; }
+html:root body.campus-ui #campus-main .campus-resting li + li { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .campus-resting .cp-icon { flex: none; box-sizing: border-box; width: 36px; height: 36px; padding: 9px; border-radius: 12px; background: var(--m-soft); color: var(--d-accent); }
+html:root body.campus-ui #campus-main[data-view="cursos"] > .campus-section-head { margin-bottom: -16px; } /* el título, cerca de su lista */
+html:root body.campus-ui #campus-main #saved-list { container-type: inline-size; display: block; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main #saved-list li + li { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main #saved-list .campus-next-row { position: relative; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 12px 8px 12px 16px; border: 0; border-radius: 0; background: transparent; }
+html:root body.campus-ui #campus-main #saved-list .campus-next-row > a { position: static; grid-template-columns: 56px minmax(0, 1fr); gap: 14px; padding: 0; }
+html:root body.campus-ui #campus-main #saved-list .campus-next-row > a::after { content: ""; position: absolute; inset: 0; }
+html:root body.campus-ui #campus-main #saved-list img { width: 56px; height: 56px; border-radius: 14px; }
+html:root body.campus-ui #campus-main #saved-list strong { font: 500 0.9375rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main #saved-list small { font-size: 0.8125rem; line-height: 1.4; }
+html:root body.campus-ui #campus-main #saved-list .btn { position: relative; z-index: 1; padding: 0 8px; border: 0; background: transparent; color: var(--d-accent); font-size: 0.8125rem; }
+@container (max-width: 14rem) { /* con la letra grande, «Quitar» baja */
+    html:root body.campus-ui #campus-main #saved-list .campus-next-row { grid-template-columns: minmax(0, 1fr); gap: 0; padding-bottom: 4px; }
+    html:root body.campus-ui #campus-main #saved-list .btn { justify-self: start; margin-left: 62px; }
+}
+/* Sin guardados: el sello más chico, al lado de la frase. */
+html:root body.campus-ui #campus-main[data-view="cursos"] .campus-section-head + .has-plate { display: grid; grid-template-columns: 80px minmax(0, 1fr); justify-items: stretch; gap: 0 16px; padding: 16px; text-align: left; }
+html:root body.campus-ui #campus-main[data-view="cursos"] .campus-section-head + .has-plate > div { display: contents; }
+html:root body.campus-ui #campus-main[data-view="cursos"] .campus-section-head + .has-plate .plate { grid-row: 1 / span 2; width: 80px; height: 90px; }
+html:root body.campus-ui #campus-main[data-view="cursos"] .campus-section-head + .has-plate .plate-paper > span { display: none; }
+html:root body.campus-ui #campus-main[data-view="cursos"] .campus-section-head + .has-plate .plate-title { align-self: end; margin: 0 0 2px; font: 600 0.9375rem/1.35 var(--d-font); letter-spacing: 0; }
+html:root body.campus-ui #campus-main[data-view="cursos"] .campus-section-head + .has-plate p { align-self: start; margin: 0; font-size: 0.875rem; line-height: 1.45; }
+html:root body.campus-ui #campus-main[data-view="cursos"] .campus-section-head + .has-plate .btn { grid-column: 1 / -1; border-color: var(--d-line-strong); background: transparent; color: var(--d-text); }
+
+/* Cursos para elegir (aquí y en las secciones que todavía están vacías): los mismos de «Para ti» en Inicio, en una fila que se desliza. */
+html:root body.campus-ui #campus-main > .campus-section-head:has(+ :is(.reco-grid, .campus-list)) { margin-bottom: -16px; }
+html:root body.campus-ui #campus-main > .reco-grid .campus-bookmark { width: 44px; height: 44px; margin: -10px -10px -8px 0; }
+
+/* ── Catálogo ── */
+html:root body.campus-ui #campus-main[data-view="catalogo"] .campus-page-head .campus-eyebrow { display: none; } /* repite el título */
+/* Lo que se busca, arriba; debajo, los filtros en pastillas que se deslizan. El buscador no se mueve con ellas (sticky). */
+html:root body.campus-ui #campus-main[data-view="catalogo"] { container: catalogo / inline-size; }
+html:root body.campus-ui #campus-main .cat-filters { display: grid; grid-template-columns: repeat(3, max-content) minmax(0, 1fr); align-items: center; gap: 10px 8px; margin: -12px calc(var(--m-gutter) * -1) -14px; padding: 4px var(--m-gutter); overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: var(--m-gutter); scrollbar-width: none; }
+html:root body.campus-ui #campus-main .cat-filters::-webkit-scrollbar { display: none; }
+html:root body.campus-ui #campus-main .cat-field.is-wide { position: sticky; left: 0; z-index: 1; grid-column: 1 / -1; width: calc(100vw - var(--m-gutter) * 2); width: 100cqw; }
+html:root body.campus-ui #campus-main .cat-field.is-wide > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html:root body.campus-ui #campus-main .cat-search .cp-icon { left: 16px; width: 20px; height: 20px; }
+html:root body.campus-ui #campus-main .cat-field.is-wide .cat-search input { min-height: 48px; padding: 0 16px 0 46px; border-radius: 999px; }
+html:root body.campus-ui #campus-main .cat-filters > :is(.cat-field:not(.is-wide), .cat-check) { position: relative; display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 40px; overflow: hidden; border: 1px solid var(--d-line); border-radius: 999px; background: var(--d-alt); color: var(--d-text); font: 500 0.875rem/1.2 var(--d-font); letter-spacing: 0; text-transform: none; white-space: nowrap; }
+html:root body.campus-ui #campus-main .cat-filters > .cat-field:not(.is-wide) { padding: 0 0 0 16px; }
+html:root body.campus-ui #campus-main .cat-filters > .cat-field:not(.is-wide) > span { color: var(--d-muted); font-weight: 400; }
+html:root body.campus-ui #campus-main .cat-filters > .cat-field:not(.is-wide) > span::after, html:root body.campus-ui #campus-main[data-view="cursos"] .campus-select > span::after { content: ":"; }
+html:root body.campus-ui #campus-main .cat-filters > .cat-field:not(.is-wide) select { appearance: none; -webkit-appearance: none; field-sizing: content; width: auto; max-width: calc(6rem + min(13rem, 48vw)); min-height: 38px; margin-left: -6rem; padding: 0 34px 0 6rem; border: 0; border-radius: 0; background: transparent; font-weight: 500; font-family: var(--d-font); text-overflow: ellipsis; cursor: pointer; }
+@supports not (field-sizing: content) { html:root body.campus-ui #campus-main .cat-filters > .cat-field:not(.is-wide) select { width: calc(6rem + 5.75rem); } }
+html:root body.campus-ui #campus-main .cat-filters > .cat-field:not(.is-wide)::after { content: ""; position: absolute; top: calc(50% - 8px); right: 13px; width: 16px; height: 16px; background: var(--d-accent); -webkit-mask: var(--m-down) center / contain no-repeat; mask: var(--m-down) center / contain no-repeat; pointer-events: none; }
+html:root body.campus-ui #campus-main .cat-filters > .cat-check { gap: 8px; padding: 0 16px 0 12px; }
+html:root body.campus-ui #campus-main .cat-check input { width: 20px; height: 20px; }
+html:root body.campus-ui #campus-main .cat-filters > .cat-field:has(option:checked:not([value=""])), html:root body.campus-ui #campus-main .cat-filters > .cat-check:has(input:checked) { border-color: var(--d-accent); background: color-mix(in srgb, var(--d-accent) 14%, var(--d-alt)); }
+html:root body.campus-ui #campus-main :is(.cat-filters > .cat-field:not(.is-wide), .campus-select):has(select:focus-visible) { outline: 2px solid var(--d-accent); outline-offset: 1px; }
+html:root body.campus-ui #campus-main :is(.cat-filters > .cat-field:not(.is-wide), .campus-select) select:focus-visible { outline: 0; box-shadow: none; }
+html:root body.campus-ui #campus-main .cat-count { margin: 0 0 -16px; font-size: 0.875rem; }
+
+/* La tarjeta: foto baja, nombre, dos renglones, un renglón de datos con el precio o la fecha, y los botones. La foto y el nombre abren la ficha. */
+html:root body.campus-ui #campus-main .cat-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr)); gap: 16px; }
+html:root body.campus-ui #campus-main .cat-card { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto auto; padding: 0 16px 16px; border-radius: var(--m-r); }
+html:root body.campus-ui #campus-main .cat-card :is(.cat-card-body, .cat-foot) { display: contents; }
+html:root body.campus-ui #campus-main .cat-card :is(.campus-card-media, .campus-eyebrow, h3, p.muted, .cat-card-actions) { grid-column: 1 / -1; min-width: 0; }
+html:root body.campus-ui #campus-main .cat-card .campus-card-media { height: 152px; margin: 0 -16px; aspect-ratio: auto; }
+html:root body.campus-ui #campus-main .cat-card .campus-card-media .campus-tag { top: 12px; left: 12px; max-width: calc(100% - 24px); min-height: 0; }
+html:root body.campus-ui #campus-main .cat-card h3 a::after { content: ""; position: absolute; inset: 0; }
+html:root body.campus-ui #campus-main .cat-marks { top: 4px; right: 4px; z-index: 1; gap: 0; }
+/* Guardar y el corazón: un círculo de 36 px que se toca en 44. */
+html:root body.campus-ui #campus-main :is(.cat-marks .campus-bookmark, .cat-marks .fav-btn, .fav-card .fav-btn) { isolation: isolate; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; }
+html:root body.campus-ui #campus-main .cat-marks :is(.campus-bookmark, .fav-btn) { position: relative; inset: auto; }
+html:root body.campus-ui #campus-main .cat-marks svg { width: 20px; height: 20px; }
+html:root body.campus-ui #campus-main :is(.cat-marks .campus-bookmark, .cat-marks .fav-btn, .fav-card .fav-btn)::before { content: ""; position: absolute; inset: 4px; z-index: -1; border-radius: 50%; background: color-mix(in srgb, var(--d-alt) 90%, transparent); }
+html:root body.campus-ui #campus-main .cat-card .campus-eyebrow { overflow: hidden; margin-top: 14px; color: var(--d-muted); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+html:root body.campus-ui #campus-main .cat-card h3 { margin-top: 3px; font: 400 min(1.3125rem, 7.6vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main .cat-card p.muted { display: -webkit-box; overflow: hidden; align-self: start; margin-top: 6px; font-size: 0.875rem; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+html:root body.campus-ui #campus-main .cat-card .cat-meta { align-self: center; margin-top: 12px; color: var(--d-muted); font: 400 0.8125rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main .cat-card .cat-price { flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 0 8px; min-height: 0; margin: 12px 0 0 12px; font-size: 0.8125rem; text-align: right; }
+html:root body.campus-ui #campus-main .cat-card[data-state="open"] .cat-price > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* «Matrícula»: el precio y el botón ya lo dicen */
+html:root body.campus-ui #campus-main .cat-card .cat-price strong { font: 400 1.25rem/1.2 var(--d-font-title); overflow-wrap: normal; }
+html:root body.campus-ui #campus-main .cat-card :is(.is-date.cat-price, [data-state="soon"] .cat-price) strong { font-size: min(1.125rem, 5vw); }
+html:root body.campus-ui #campus-main .cat-card .cat-price strong s { margin-left: 6px; font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main .cat-card .cat-card-actions { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+html:root body.campus-ui #campus-main .cat-card .cat-card-actions > * { flex: 1 1 100%; width: auto; padding-inline: 12px; text-align: center; }
+html:root body.campus-ui #campus-main .cat-card .cat-card-actions > .btn:not(.is-wide) { flex: 1 1 0; min-width: max-content; } /* de a dos; si no caben, uno debajo del otro */
+@container catalogo (max-width: 16.5rem) { /* con la letra grande, el precio en su propio renglón y las marcas al pie de la foto */
+    html:root body.campus-ui #campus-main .cat-card :is(.cat-meta, .cat-price) { grid-column: 1 / -1; }
+    html:root body.campus-ui #campus-main .cat-card .cat-price { justify-content: flex-start; margin: 4px 0 0; text-align: left; }
+    html:root body.campus-ui #campus-main .cat-card :is(.is-date.cat-price, [data-state="soon"] .cat-price) strong { font-size: 1.125rem; }
+    html:root body.campus-ui #campus-main .cat-marks { top: auto; bottom: 4px; }
+}
+@container catalogo (min-width: 36rem) { html:root body.campus-ui #campus-main .cat-card:last-child:nth-child(odd) { grid-column: 1 / -1; } } /* de a dos por fila: la última sin pareja, a todo el ancho */
+/* Sin resultados: la frase y «Quitar filtros», en una sola superficie. */
+html:root body.campus-ui #campus-main .cat-grid:has(> .campus-empty) { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 24px 16px 16px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); text-align: center; }
+html:root body.campus-ui #campus-main .cat-grid > .campus-empty { padding: 0; border: 0; border-radius: 0; background: transparent; }
+
+/* ── Ficha de un curso ── */
+html:root body.campus-ui #campus-main .breadcrumbs { display: none; } /* la barra de arriba ya vuelve al catálogo */
+html:root body.campus-ui #campus-main .cat-detail { position: relative; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+html:root body.campus-ui #campus-main .cat-detail > img { width: calc(100% + var(--m-gutter) * 2); max-width: none; height: 184px; margin: -8px calc(var(--m-gutter) * -1) 0; border-radius: 0; aspect-ratio: auto; }
+html:root body.campus-ui #campus-main .cat-detail > .cat-badge { position: absolute; top: 164px; left: 0; min-height: 0; transform: translateY(-100%); } /* 12 px sobre el borde de la foto */
+html:root body.campus-ui #campus-main .cat-opening { display: flex; align-items: flex-start; gap: 8px; margin: 14px 0 0; color: var(--d-text); font: 500 0.875rem/1.45 var(--d-font); }
+html:root body.campus-ui #campus-main .cat-opening .cp-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--d-accent); }
+html:root body.campus-ui #campus-main .cat-detail-body { gap: 0; }
+html:root body.campus-ui #campus-main .cat-detail-body h1 { margin-top: 4px; }
+html:root body.campus-ui #campus-main .cat-detail-body > p.muted { margin: 8px 0 0; font-size: 0.9375rem; line-height: 1.5; }
+/* Lo principal (matricularse o seguir) va antes que los datos. */
+html:root body.campus-ui #campus-main .cat-detail .cat-actions { order: 1; gap: 10px; margin-top: 18px; }
+html:root body.campus-ui #campus-main .cat-detail .cat-actions > * { flex: 1 1 auto; margin: 0; }
+html:root body.campus-ui #campus-main .cat-detail .cat-actions > :first-child { flex-basis: 100%; }
+html:root body.campus-ui #campus-main .cat-detail .cat-actions > .btn { padding-inline: 14px; }
+html:root body.campus-ui #campus-main .cat-detail .cat-actions > .btn:first-child { min-height: 52px; font-size: 1rem; }
+html:root body.campus-ui #campus-main .cat-detail .cat-actions > [data-save] { min-height: 48px; border: 1px solid var(--d-line-strong); background: transparent; color: var(--d-text); font-size: 0.9375rem; }
+html:root body.campus-ui #campus-main .cat-detail .notify-btn { justify-content: center; border-radius: var(--m-btn); }
+html:root body.campus-ui #campus-main .cat-detail .cat-status { order: 1; margin-top: 10px; font-size: 0.875rem; }
+html:root body.campus-ui #campus-main .cat-detail .sheet-stats { order: 2; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, 40%)), 1fr)); gap: 1px; overflow: hidden; margin: 24px 0 0; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-line) padding-box; }
+html:root body.campus-ui #campus-main .cat-detail .sheet-stats > div { display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; min-width: 0; padding: 14px 16px; border: 0; border-radius: 0; background: var(--d-alt); }
+html:root body.campus-ui #campus-main .cat-detail .sheet-stats dd { order: -1; margin: 0; color: var(--d-text); font: 400 min(1.1875rem, 5.4vw)/1.25 var(--d-font-title); }
+html:root[data-a11y-scale] body.campus-ui #campus-main .cat-detail .sheet-stats dd { font-size: min(1.1875rem, 8vw); }
+html:root body.campus-ui #campus-main .cat-detail .sheet-stats dd s { color: var(--d-muted); font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main .cat-detail .sheet-stats dt { color: var(--d-muted); font: 400 0.8125rem/1.35 var(--d-font); letter-spacing: 0; text-transform: none; }
+
+/* Lo que falta para terminar y el plan de estudios: el título sobre el fondo y debajo una lista. */
+html:root body.campus-ui #campus-main[data-view="catalogo"] .campus-panel { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+html:root body.campus-ui #campus-main[data-view="catalogo"] .campus-section-head .muted { flex: none; font-size: 0.875rem; }
+html:root body.campus-ui #campus-main[data-view="catalogo"] .need-title { margin: 0 0 12px; font: 400 min(1.375rem, 8.5vw)/1.2 var(--d-font-title); letter-spacing: -.01em; }
+html:root body.campus-ui #campus-main[data-view="catalogo"] :is(.need-list, .cat-syllabus) { display: block; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main[data-view="catalogo"] :is(.need-list, .cat-syllabus) li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 14px; padding: 14px 16px; border: 0; border-radius: 0; background: transparent; }
+html:root body.campus-ui #campus-main[data-view="catalogo"] :is(.need-list, .cat-syllabus) li + li { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main[data-view="catalogo"] .need-icon { width: 28px; height: 28px; }
+html:root body.campus-ui #campus-main[data-view="catalogo"] .cat-syllabus .check-mark { width: 28px; height: 28px; font-size: min(0.8125rem, 15px); }
+html:root body.campus-ui #campus-main[data-view="catalogo"] :is(.need-icon, .check-mark) .cp-icon { width: 18px; height: 18px; }
+html:root body.campus-ui #campus-main[data-view="catalogo"] .cat-syllabus .check-mark:has(.cp-icon) { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); } /* clase completada */
+html:root body.campus-ui #campus-main[data-view="catalogo"] :is(.need-list, .cat-syllabus) strong { font: 600 0.9375rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main[data-view="catalogo"] :is(.need-list p, .cat-syllabus small) { display: block; margin-top: 2px; font-size: 0.8125rem; line-height: 1.5; }
+html:root body.campus-ui #campus-main[data-view="catalogo"] .campus-empty.is-block { display: grid; gap: 16px; padding: 28px 16px 16px; text-align: center; }
+html:root body.campus-ui #campus-main[data-view="catalogo"] .campus-empty.is-block p { margin: 0; }
+html:root body.campus-ui #campus-main[data-view="catalogo"] .campus-empty.is-block .btn { box-sizing: border-box; width: 100%; }
+
+/* ── Favoritos ── de a dos por fila: así varias fotos no hacen una torre. Una sola, o la última sin pareja, va a todo el ancho. */
+html:root body.campus-ui #campus-main .fav-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(7.75rem, 34%)), 1fr)); gap: 12px; }
+html:root body.campus-ui #campus-main .fav-grid > :only-child { grid-column: 1 / -1; }
+@media (max-width: 519px) { html:root body.campus-ui #campus-main .fav-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (min-width: 520px) { html:root body.campus-ui #campus-main .fav-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(7.75rem, 26%)), 1fr)); } }
+html:root body.campus-ui #campus-main .fav-card { border-radius: 18px; background: var(--d-alt); }
+html:root body.campus-ui #campus-main .fav-card > a { align-content: start; height: 100%; outline: 0; }
+html:root body.campus-ui #campus-main .fav-card:has(> a:focus-visible) { outline: 2px solid var(--d-accent); outline-offset: 2px; }
+html:root body.campus-ui #campus-main .fav-card img { height: 96px; aspect-ratio: auto; }
+html:root body.campus-ui #campus-main .fav-card .fav-card-body { gap: 4px; padding: 12px 14px 14px; }
+html:root body.campus-ui #campus-main .fav-card .fav-card-body strong { font: 600 0.9375rem/1.3 var(--d-font); }
+html:root body.campus-ui #campus-main .fav-card .fav-card-about { display: none; }
+html:root body.campus-ui #campus-main .fav-card .fav-btn { top: 4px; right: 4px; }
+html:root body.campus-ui #campus-main:is([data-view="favoritos"], [data-view="materiales"]) .campus-empty.is-row > .btn { flex: 1 1 100%; }
+
+/* ── Materiales ── */
+/* La hoja de campo: una miniatura del papel al lado de su nombre; debajo, lo que se puede hacer con ella. */
+html:root body.campus-ui #campus-main .mat-sheet { overflow: visible; }
+html:root body.campus-ui #campus-main .mat-sheet-grid { display: grid; grid-template-columns: 104px minmax(0, 1fr); grid-template-rows: max-content 1fr; gap: 0 16px; align-items: start; padding: 16px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main .mat-sheet-text { display: contents; }
+html:root body.campus-ui #campus-main .mat-sheet-text .plate { display: none; }
+html:root body.campus-ui #campus-main .mat-sheet-stage { grid-column: 1; grid-row: 1 / span 2; order: 0; display: block; padding: 0; background: transparent; }
+html:root body.campus-ui #campus-main .mat-sheet-stage ul { display: none; }
+html:root body.campus-ui #campus-main .mat-sheet-text h2 { grid-column: 2; grid-row: 1; font: 400 min(1.375rem, 8vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main .mat-sheet-text .campus-sub { grid-column: 2; grid-row: 2; margin: 6px 0 0; }
+html:root body.campus-ui #campus-main .mat-sheet-text .cal-actions { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 10px; max-width: none; margin: 16px 0 0; }
+html:root body.campus-ui #campus-main .mat-sheet-text .cal-actions .btn { flex: 1 1 auto; min-height: 48px; }
+html:root body.campus-ui #campus-main .mat-sheet-links { grid-column: 1 / -1; justify-items: stretch; gap: 0; max-width: none; margin: 16px -16px -16px; }
+html:root body.campus-ui #campus-main .mat-sheet-links .campus-more { justify-content: space-between; gap: 12px; min-height: 48px; box-sizing: border-box; padding: 8px 16px; border-top: 1px solid var(--d-line); color: var(--d-text); font-weight: 500; }
+html:root body.campus-ui #campus-main .mat-sheet-links .campus-more::after { content: none; }
+html:root body.campus-ui #campus-main .mat-sheet-links .cp-icon { flex: none; color: var(--d-accent); }
+
+@container hoja (max-width: 16.5rem) { /* con la letra grande, la frase va debajo de la miniatura */
+    html:root body.campus-ui #campus-main .mat-sheet-stage { grid-row: 1; }
+    html:root body.campus-ui #campus-main .mat-sheet-text h2 { align-self: center; }
+    html:root body.campus-ui #campus-main .mat-sheet-text .campus-sub { grid-column: 1 / -1; margin-top: 14px; }
+}
+
+html:root body.campus-ui #campus-main .mat-filters { gap: 12px; }
+html:root body.campus-ui #campus-main .mat-search { max-width: none; }
+html:root body.campus-ui #campus-main .mat-search .cp-icon { left: 16px; width: 20px; height: 20px; }
+html:root body.campus-ui #campus-main .mat-search input { min-height: 48px; padding: 0 16px 0 46px; border-radius: 999px; }
+html:root body.campus-ui #campus-main :is(.cat-search, .mat-search) input:placeholder-shown { text-overflow: ellipsis; }
+html:root body.campus-ui #campus-main #mat-results { gap: 24px; margin-top: -14px; }
+html:root body.campus-ui #campus-main #mat-results > .campus-count { margin-bottom: -8px; }
+html:root body.campus-ui #campus-main #mat-results > .campus-count + .campus-empty { margin-top: -4px; }
+/* Una fila para cada archivo: se toca entera para bajarlo; la clase, para ir a ella. Las guías se abren ahí mismo. */
+html:root body.campus-ui #campus-main .mat-list { overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main .mat-row { position: relative; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 0 14px; min-height: 64px; box-sizing: border-box; padding: 12px 8px 12px 16px; }
+html:root body.campus-ui #campus-main .mat-row:first-child { padding-top: 12px; }
+html:root body.campus-ui #campus-main .mat-row:last-child { padding-bottom: 12px; }
+html:root body.campus-ui #campus-main .mat-icon { width: 36px; height: 36px; border: 0; border-radius: 12px; background: var(--m-soft); }
+html:root body.campus-ui #campus-main .mat-icon .cp-icon { width: 20px; height: 20px; }
+html:root body.campus-ui #campus-main .mat-row strong { font-weight: 500; line-height: 1.35; }
+html:root body.campus-ui #campus-main .mat-row small { display: grid; justify-items: start; margin-top: 2px; line-height: 1.45; } /* la clase y, debajo, el tipo y el tamaño */
+html:root body.campus-ui #campus-main .mat-row > .btn { position: static; grid-column: 3; gap: 0; box-sizing: border-box; width: 44px; min-width: 0; height: 44px; min-height: 0; padding: 0; border: 0; background: transparent; color: var(--d-accent); font-size: 0; }
+html:root body.campus-ui #campus-main .mat-row > .btn .cp-icon { flex: none; width: 22px; height: 22px; }
+html:root body.campus-ui #campus-main .mat-row > .btn::after { content: ""; position: absolute; inset: 0; }
+html:root body.campus-ui #campus-main .mat-lesson { position: relative; z-index: 1; margin: -6px -4px; padding: 6px 4px; } /* se toca de más */
+html:root body.campus-ui #campus-main .mat-lesson:focus-visible { outline-offset: -2px; }
+html:root body.campus-ui #campus-main .mat-row:has(.mat-guide) > div { grid-column: 2 / -1; }
+@container (max-width: 12rem) { /* con la letra más grande en el teléfono más angosto, el nombre necesita ese lugar */
+    html:root body.campus-ui #campus-main .mat-row { grid-template-columns: minmax(0, 1fr) auto; }
+    html:root body.campus-ui #campus-main .mat-row > .mat-icon { display: none; }
+    html:root body.campus-ui #campus-main .mat-row:nth-child(n) > :is(div, .btn) { grid-column: auto; }
+    html:root body.campus-ui #campus-main .mat-row:has(.mat-guide) > div { grid-column: 1 / -1; }
+}
+html:root body.campus-ui #campus-main .mat-guide summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 0 12px 0 0; list-style: none; }
+html:root body.campus-ui #campus-main .mat-guide summary::-webkit-details-marker { display: none; }
+html:root body.campus-ui #campus-main .mat-guide summary::before { content: ""; position: absolute; inset: 0 0 auto; height: 62px; }
+html:root body.campus-ui #campus-main .mat-guide summary::after { content: ""; flex: none; width: 20px; height: 20px; margin-top: 9px; background: var(--d-accent); -webkit-mask: var(--m-down) center / contain no-repeat; mask: var(--m-down) center / contain no-repeat; }
+html:root body.campus-ui #campus-main .mat-guide[open] summary::after { transform: rotate(180deg); }
+html:root body.campus-ui #campus-main .mat-guide ol { gap: 8px; margin: 8px 12px 12px 0; padding-left: 1.375rem; font-size: 0.875rem; line-height: 1.5; }
+html:root body.campus-ui #campus-main[data-view="materiales"] .cal-none { margin: 10px 0 0; padding: 0 2px; line-height: 1.5; }
+html:root body.campus-ui #campus-main[data-view="materiales"] .campus-section-head + .cal-none { margin-top: -6px; }
+
+/* ── «Avísame» ── la ventana que sube desde abajo, con sus campos grandes. */
+html:root body.campus-ui > dialog#notify-dialog { padding: 0 var(--m-gutter) calc(20px + var(--m-safe)); }
+html:root body.campus-ui > #notify-dialog .dialog-heading { position: sticky; top: 0; z-index: 2; align-items: center; gap: 12px; min-height: 44px; margin: 0 calc(var(--m-gutter) * -1); padding: 16px 8px 8px var(--m-gutter); background: var(--d-bg); }
+html:root body.campus-ui > #notify-dialog .dialog-heading::before { content: ""; position: absolute; top: 8px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 99px; background: var(--d-line-strong); }
+html:root body.campus-ui > #notify-dialog .dialog-heading h2 { min-width: 0; margin: 0; font: 400 min(1.375rem, 8vw)/1.2 var(--d-font-title); letter-spacing: -.01em; }
+html:root body.campus-ui > #notify-dialog .dialog-heading form { flex: none; margin: 0; }
+html:root body.campus-ui > #notify-dialog .dialog-heading button { display: grid; place-items: center; box-sizing: border-box; width: 44px; min-width: 0; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--d-text); font-size: 0; }
+html:root body.campus-ui > #notify-dialog .dialog-heading button::before { content: ""; width: 24px; height: 24px; background: currentColor; -webkit-mask: var(--m-close) center / contain no-repeat; mask: var(--m-close) center / contain no-repeat; }
+html:root body.campus-ui > #notify-dialog > p.muted { margin: 0; color: var(--d-muted); font-size: 0.875rem; line-height: 1.5; }
+html:root body.campus-ui > #notify-dialog .notify-form { gap: 14px; margin: 18px 0 0; }
+html:root body.campus-ui > #notify-dialog .field { display: grid; gap: 6px; margin: 0; }
+html:root body.campus-ui > #notify-dialog :is(.field > span, .field > label) { color: var(--d-text); font: 500 0.875rem/1.35 var(--d-font); }
+html:root body.campus-ui > #notify-dialog .field :is(input, select) { box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; padding: 0 14px; border-radius: var(--m-r-s); background-color: var(--d-alt); }
+html:root body.campus-ui > #notify-dialog .notify-phone { grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); gap: 8px; }
+html:root body.campus-ui > #notify-dialog .notify-phone select { padding-right: 4px; }
+html:root[data-a11y-scale] body.campus-ui > #notify-dialog .notify-phone { grid-template-columns: minmax(0, 1fr); }
+html:root body.campus-ui > #notify-dialog .check-field { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; margin: 0; padding: 2px 0; font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.campus-ui > #notify-dialog .check-field input { width: 22px; height: 22px; margin: 0; }
+html:root body.campus-ui > #notify-dialog .form-message { margin: 0; font-size: 0.875rem; }
+html:root body.campus-ui > #notify-dialog .form-message:empty { display: none; }
+html:root body.campus-ui > #notify-dialog .notify-form > button { width: 100%; min-height: 52px; margin: 2px 0 0; border-radius: var(--m-btn); font: 600 1rem/1.2 var(--d-font); }
+html:root body.campus-ui > #notify-dialog .notify-done { position: relative; margin: 6px 0 8px; padding-top: 72px; font: 500 1rem/1.45 var(--d-font); text-align: center; }
+html:root body.campus-ui > #notify-dialog .notify-done::before { content: ""; position: absolute; top: 0; left: calc(50% - 28px); width: 56px; height: 56px; border-radius: 18px; background: var(--m-soft); }
+html:root body.campus-ui > #notify-dialog .notify-done::after { content: ""; position: absolute; top: 14px; left: calc(50% - 14px); width: 28px; height: 28px; background: var(--d-accent); -webkit-mask: var(--d-icon-bell) center / contain no-repeat; mask: var(--d-icon-bell) center / contain no-repeat; }

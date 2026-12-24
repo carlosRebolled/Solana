@@ -22,7 +22,8 @@ export function courseRequirements(item, { cert = null, opens = '' } = {}) {
 // La lista ya dibujada. `icon` y `opensText` son los del campus; `heading`, la etiqueta del título (o '' para no ponerlo).
 export function requirementsList(item, { icon, opensText = () => '', cert = null, heading = 'h3' }) {
     const need = courseRequirements(item, { cert, opens: opensText(item.course) });
-    const step = (state, title, text) => `<li data-state="${state}"><span class="need-icon">${icon(state === 'done' ? 'check' : state === 'info' ? 'doc' : 'circle')}</span><div><strong>${title}${state === 'info' ? '' : `<span class="sr-only"> (${state === 'done' ? tr('listo', 'done') : tr('pendiente', 'pending')})</span>`}</strong><p class="muted">${text}</p></div></li>`;
+    // `same`: dice lo mismo en todos los cursos sin terminar; en el celular, el historial lo muestra una sola vez.
+    const step = (state, title, text, same = false) => `<li data-state="${state}"${same ? ' class="need-same"' : ''}><span class="need-icon">${icon(state === 'done' ? 'check' : state === 'info' ? 'doc' : 'circle')}</span><div><strong>${title}${state === 'info' ? '' : `<span class="sr-only"> (${state === 'done' ? tr('listo', 'done') : tr('pendiente', 'pending')})</span>`}</strong><p class="muted">${text}</p></div></li>`;
     const links = need.missing.slice(0, 3).map(({ index, title }) => `<a href="#curso/${encodeURIComponent(item.id)}/${index + 1}">${index + 1}. ${esc(title)}</a>`);
     const rest = need.missing.length - links.length;
     const lessons = !need.total ? tr('Este curso todavía no tiene clases publicadas.', 'This course has no published lessons yet.')
@@ -35,8 +36,8 @@ export function requirementsList(item, { icon, opensText = () => '', cert = null
     return `<div class="need">${heading ? `<${heading} class="need-title">${tr('Qué necesitas para terminar', 'What you need to finish')}</${heading}>` : ''}
         <ul class="need-list">
             ${step(need.lessonsDone ? 'done' : 'pending', need.total ? tr(`Completar ${need.total === 1 ? 'la clase' : `las ${need.total} clases`}`, `Complete ${need.total === 1 ? 'the lesson' : `all ${need.total} lessons`}`) : tr('Completar las clases', 'Complete the lessons'), lessons)}
-            ${step(need.finished ? 'done' : 'pending', tr('Recibir tu certificado', 'Get your certificate'), certificate)}
-            ${step('info', tr('Sin examen final', 'No final exam'), `${tr('Las tareas del curso son para practicar: no hacen falta para el certificado.', 'Course assignments are for practice: you don’t need them for the certificate.')}${cert ? '' : ` ${tr('El certificado saldrá a nombre de', 'The certificate will be issued to')} <b>${esc(holder())}</b>. <a class="need-check" href="#perfil">${tr('Revisar mi nombre', 'Check my name')}</a>`}`)}
+            ${step(need.finished ? 'done' : 'pending', tr('Recibir tu certificado', 'Get your certificate'), certificate, !cert && !need.lessonsDone)}
+            ${step('info', tr('Sin examen final', 'No final exam'), `${tr('Las tareas del curso son para practicar: no hacen falta para el certificado.', 'Course assignments are for practice: you don’t need them for the certificate.')}${cert ? '' : ` ${tr('El certificado saldrá a nombre de', 'The certificate will be issued to')} <b>${esc(holder())}</b>. <a class="need-check" href="#perfil">${tr('Revisar mi nombre', 'Check my name')}</a>`}`, !cert)}
         </ul></div>`;
 }
 

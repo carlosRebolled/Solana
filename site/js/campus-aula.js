@@ -3,6 +3,7 @@
 // La página la arma campus.js; el final de la clase y del curso, campus-finish.js. Estilos: css/campus-aula.css.
 import { $, tr, esc, courseText, levelText, formatDuration } from './ui.js';
 import { calm } from './motion.js';
+import { isPhone } from './campus-celular.js';
 import { updateMark, readMarks, savePrefs } from './campus-activity.js';
 import { pickTab } from './campus-assignments.js';
 import { STAMP_PLACES } from './stamp-places.js';
@@ -68,16 +69,21 @@ export function setupAula(root, { player, course, index, save, icon }) {
     // otra vez, o Escape, lo baja.
     function openSide() {
         const stage = root.querySelector('.aula-stage, .aula-closed');
-        const edge = stage ? stage.getBoundingClientRect().bottom + scrollY : 0;
+        const place = stage?.getBoundingClientRect();
+        // Si el video ya está fijo arriba (css/celular-aula.css), el panel llega hasta él y la página no se mueve.
+        const { position, top } = stage ? getComputedStyle(stage) : {};
+        const pinned = position === 'sticky' && scrollY > 0 && Math.abs(place.top - parseFloat(top)) < 2;
+        const edge = !stage ? 0 : pinned ? place.bottom : place.bottom + scrollY;
         side.style.setProperty('--sheet-top', `${Math.round(Math.min(edge, innerHeight * 0.5))}px`);
         side.dataset.open = 'true';
-        scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
+        if (!pinned) scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
     }
+    root.showSide = () => { if (!sideBySide.matches) { openSide(); expanded(); } };
     side.querySelector('.ws-side-tabs').addEventListener('click', (event) => {
         const tab = event.target.closest('[role="tab"]');
         if (!tab || sideBySide.matches) return;
         if (side.dataset.open === 'true' && tab.getAttribute('aria-selected') === 'true') side.dataset.open = 'false'; else openSide();
-        setTimeout(expanded, 0); // cuando la pestaña ya cambió (campus-assignments.js)
+        setTimeout(() => { expanded(); if (isPhone()) startAt(); }, 0); // cuando la pestaña ya cambió (campus-assignments.js)
     });
     side.querySelector('[data-side-close]').addEventListener('click', () => { closeSide(); side.querySelector('[role="tab"][aria-selected="true"]')?.focus(); });
     side.addEventListener('keydown', (event) => {
@@ -98,6 +104,13 @@ export function setupAula(root, { player, course, index, save, icon }) {
         if (row && box.scrollHeight > box.clientHeight) box.scrollTop = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight / 3;
     }
     keepInView();
+    // En el celular el panel estaba cerrado: se acomoda al abrirlo. Todo empieza desde arriba, salvo un temario largo.
+    const startAt = () => {
+        const box = root.querySelector('.ws-side-body');
+        box.scrollTop = 0;
+        const row = root.querySelector('#outline-lessons:not([hidden]) [aria-current="step"]');
+        if (row?.getBoundingClientRect().bottom > box.getBoundingClientRect().bottom) keepInView();
+    };
 
     if (!player) { root.note = () => { pickTab('notes'); if (!sideBySide.matches) openSide(); $('ws-note').focus({ preventScroll: true }); }; return; }
 
@@ -106,6 +119,9 @@ export function setupAula(root, { player, course, index, save, icon }) {
         const ask = event.target.closest('.aula-ask');
         if (ask) ask.dataset.chatDraft = player.currentTime >= 1 ? tr(`En el minuto ${clock(player.currentTime)} del video: `, `At ${clock(player.currentTime)} of the video: `) : '';
     }, true);
+    // En el celular, «Ver el minuto» y la transcripción dejan el video fijo arriba (css/celular-aula.css) en vez de llevar la página
+    // hasta él: así no se pierde lo que se estaba leyendo.
+    root.addEventListener('click', (event) => { if (isPhone() && event.target.closest('[data-minute], [data-line]')) Object.assign(root.querySelector('.aula-stage').dataset, { started: 'true', playing: 'true' }); }, true);
 
     // ── Escribir detiene el video; al guardar sigue, si venía andando ──
     let carryOn = false;
@@ -120,6 +136,8 @@ export function setupAula(root, { player, course, index, save, icon }) {
         holdVideo();
         quick.hidden = false;
         $('quick-time').textContent = clock(player.currentTime);
+        // En el celular, con el video fijo arriba, la nota quedaría detrás de él.
+        if (quick.getBoundingClientRect().top < root.querySelector('.aula-stage').getBoundingClientRect().bottom - 1) scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
         quickText.focus({ preventScroll: true });
     }
     function closeQuick() {
@@ -239,7 +257,7 @@ export function setupMarkEditing({ changed }) {
         if (!mark) return;
         row.classList.add('is-editing');
         row.querySelector('.mark-text').insertAdjacentHTML('afterend', `<form class="mark-edit"><label class="sr-only" for="mark-edit-text">${tr('Corregir la nota del minuto', 'Edit the note at')} ${clock(mark.time)}</label>
-            <input id="mark-edit-text" type="text" maxlength="280" autocomplete="off" value="${esc(mark.text)}"><button class="aula-save" type="submit">${tr('Guardar', 'Save')}</button><button class="mark-edit-cancel" type="button" data-mark-cancel>${tr('Cancelar', 'Cancel')}</button></form>`);
+            <input id="mark-edit-text" type="text" maxlength="280" autocomplete="off" enterkeyhint="done" value="${esc(mark.text)}"><button class="aula-save" type="submit">${tr('Guardar', 'Save')}</button><button class="mark-edit-cancel" type="button" data-mark-cancel>${tr('Cancelar', 'Cancel')}</button></form>`);
         const input = row.querySelector('input');
         input.focus();
         input.setSelectionRange(input.value.length, input.value.length);

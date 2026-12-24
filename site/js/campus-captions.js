@@ -35,7 +35,7 @@ export function transcriptPanel(course, index) {
     return `<section class="ws-panel texto" id="ws-texto" role="tabpanel" aria-labelledby="tab-ws-texto" tabindex="0" hidden>
         <h2 class="sr-only">${tr('Transcripción', 'Transcript')}</h2>
         <div class="texto-bar">
-            <label class="texto-search"><span class="sr-only">${tr('Buscar en la transcripción', 'Search the transcript')}</span><input type="search" id="texto-q" autocomplete="off" placeholder="${tr('Buscar en la transcripción', 'Search the transcript')}"></label>
+            <label class="texto-search"><span class="sr-only">${tr('Buscar en la transcripción', 'Search the transcript')}</span><input type="search" id="texto-q" enterkeyhint="search" autocomplete="off" placeholder="${tr('Buscar en la transcripción', 'Search the transcript')}"></label>
             <p class="texto-count" id="texto-count" role="status"></p>
             ${languages.length > 1 ? `<div class="texto-lang" role="group" aria-label="${tr('Idioma de la transcripción', 'Transcript language')}">${languages.map((language, position) => `<button type="button" data-texto="${language}" lang="${language}" aria-pressed="${position === 0}">${title(language)}</button>`).join('')}</div>` : ''}
         </div>

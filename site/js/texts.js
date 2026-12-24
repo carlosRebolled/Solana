@@ -5,13 +5,23 @@ const VERSIONS = [['data-en', 'data-es'], ['data-soon-en', 'data-soon-es'], ['da
 
 export function applyTexts(root, texts) {
     if (!Object.keys(texts).length) return;
+    const changed = new Set();
     for (const [en, es] of VERSIONS) {
         for (const element of root.querySelectorAll(`[${en}]`)) {
             const original = element.getAttribute(en);
             if (!Object.hasOwn(texts, original)) continue;
             element.setAttribute(en, texts[original].en);
             element.setAttribute(es, texts[original].es);
+            changed.add(element);
         }
+    }
+    // En el celular, una frase larga puede llevar al lado su versión corta (`data-short`). Si en el panel se cambió la larga y la
+    // corta no, la corta diría otra cosa: en el celular se ve también la larga.
+    for (const short of root.querySelectorAll('[data-short]')) {
+        const long = short.previousElementSibling;
+        if (!changed.has(long) || changed.has(short)) continue;
+        long.classList.remove('solo-amplio');
+        short.remove();
     }
 }
 
@@ -32,8 +42,9 @@ function placeOf(element) {
 }
 
 // Textos de una página, en el orden en que salen. `soon`: el que se ve mientras PayPal no esté activo. `rich`: título con resaltados.
+// `phone`: solo sale en el celular.
 export function textsOf(root) {
     return VERSIONS.flatMap(([en, es]) => [...root.querySelectorAll(`[${en}][${es}]`)]
         .filter((element) => !element.closest(WRITTEN))
-        .map((element) => ({ key: element.getAttribute(en), es: element.getAttribute(es), soon: en === 'data-soon-en', ...(en === 'data-rich-en' ? { rich: true } : {}), place: placeOf(element) })));
+        .map((element) => ({ key: element.getAttribute(en), es: element.getAttribute(es), soon: en === 'data-soon-en', ...(en === 'data-rich-en' ? { rich: true } : {}), ...(element.closest('.solo-celular') ? { phone: true } : {}), place: placeOf(element) })));
 }

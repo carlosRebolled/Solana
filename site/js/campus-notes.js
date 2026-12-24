@@ -83,7 +83,7 @@ export function notesView(items) {
             <div class="campus-chips" id="notes-kinds" role="group" aria-label="${tr('Tipo de nota', 'Note type')}">
                 ${kinds.map(([kind, label, total]) => `<button type="button" data-notes-kind="${kind}" aria-pressed="${kind === 'all'}">${label} <span>${total}</span></button>`).join('')}
             </div>
-            <label class="campus-filter"><span class="sr-only">${tr('Buscar en mis notas', 'Search my notes')}</span>${icon('search')}<input id="notes-q" type="search" placeholder="${tr('Filtrar por texto', 'Filter by text')}" autocomplete="off"></label>
+            <label class="campus-filter"><span class="sr-only">${tr('Buscar en mis notas', 'Search my notes')}</span>${icon('search')}<input id="notes-q" type="search" enterkeyhint="search" placeholder="${tr('Filtrar por texto', 'Filter by text')}" autocomplete="off"></label>
         </div>
         ${items.length ? '' : plateState({ art: 'corcovado', title: tr('Tu cuaderno está por empezar', 'Your notebook is about to start'), text: tr('Cuando te matricules en un curso, aquí tendrás su cuaderno de campo y tus marcas en los videos.', 'Once you enroll in a course, its field notebook and your video marks will be here.'), href: '#catalogo', link: tr('Ver el catálogo', 'Browse the catalog') })}
         <div class="notes-list" id="notes-list" data-kind="all">${books.map((entry) => notebook(entry.item, { ...entry, art: entry === withoutMarks })).join('')}

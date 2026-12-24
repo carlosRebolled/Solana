@@ -263,6 +263,16 @@ test('textos del sitio: uno repetido sale una vez con sus páginas, y todo se es
     assert.equal(textsPage({ items, filters: { pagina: 'blog' } }).match(/data-edit /g).length, 1);
 });
 
+test('textos del sitio: se avisa cuál sale solo en el celular; si además sale en la computadora, no', async () => {
+    const { merge } = await import('../../site/admin/models/texts.js');
+    const { textsPage, textForm } = await import('../../site/admin/views/texts.js');
+    const [short, search] = [{ key: 'Short', es: 'Corto', soon: false, phone: true }, { key: 'Search', es: 'Buscar', soon: false }];
+    const items = merge([{ page: 'index', texts: [short, { ...search, phone: true }, search] }], {});
+    assert.equal(textsPage({ items, filters: { pagina: 'index' } }).match(/Solo en el celular/g).length, 1);
+    assert.match(textForm(items[0]), /Solo sale en el celular/);
+    assert.doesNotMatch(textForm(items[1]), /celular/);
+});
+
 test('buscador de listas: sin importar tildes, mayúsculas ni el orden de las palabras', async () => {
     const { matchesText } = await import('../../site/admin/core/ui.js');
     assert.ok(matchesText('Observación de Biodiversidad · Próximamente', 'biodiversidad observacion'));

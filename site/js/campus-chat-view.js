@@ -22,7 +22,8 @@ const ICONS = {
     up: '<path d="m6 14.5 6-6 6 6"/>',
     bolt: '<path d="M13 3 5 13.5h6L10.5 21 19 10h-6.2Z"/>',
     more: '<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>',
-    warn: '<path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.5M12 17h.01"/>'
+    warn: '<path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.5M12 17h.01"/>',
+    phone: '<path d="M7 3.8h2.8l1.5 4.2-2.1 1.7a11.6 11.6 0 0 0 5.1 5.1l1.7-2.1 4.2 1.5V17a2.2 2.2 0 0 1-2.4 2.2A15.6 15.6 0 0 1 4.8 6.2 2.2 2.2 0 0 1 7 3.8Z"/>'
 };
 export const icon = (name) => `<svg class="cp-icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -88,6 +89,8 @@ export const topics = () => [
     { id: 'otra', icon: 'more', label: tr('Otra cosa', 'Something else'), start: tr('Hola, tengo una consulta: ', 'Hi, I have a question: ') }
 ];
 export const topicList = () => `<ul class="chat-topics">${topics().map((topic) => `<li><button type="button" data-chat-topic="${topic.id}">${icon(topic.icon)}<span>${topic.label}</span></button></li>`).join('')}</ul>`;
+// En el celular, los mismos temas en una fila que se desliza encima de donde se escribe; al final, el formulario de comentarios y quejas.
+export const topicPills = () => `${topics().map((topic) => `<button type="button" data-chat-topic="${topic.id}">${icon(topic.icon)}<span>${topic.label}</span></button>`).join('')}<button type="button" data-chat-form>${icon('form')}<span>${tr('Comentario o queja', 'Comment or complaint')}</span></button>`;
 
 // ── Estado del equipo ──────────────────────────────────────────────────────────────────────
 // «En línea ahora» solo si el servidor lo dice. Nunca un nombre ni un tiempo inventado.
@@ -97,8 +100,10 @@ export function stateText(chat) {
     if (!backend) return tr('Ahora no hay nadie conectado.', 'Nobody is online right now.');
     return tr('Ahora no hay nadie conectado. Deja tu mensaje: te respondemos aquí y te llegará una notificación.', 'Nobody is online right now. Leave your message: we’ll reply here and you’ll get a notification.');
 }
+// En el celular la cabecera y el aviso miden un renglón: va solo el comienzo, y lo demás está en «Qué esperar».
+export const stateStart = (text) => text.slice(0, text.indexOf('. ') + 1) || text;
 export const responseTime = () => tr('Buscamos responder en dos días hábiles', 'We aim to reply within two business days');
-export const demoNote = () => tr('Demostración: los mensajes se quedan en este navegador y nadie más los recibe. Con el panel de demostración abierto en otra pestaña, se ven en vivo.', 'Demo: messages stay in this browser and nobody else receives them. With the demo admin panel open in another tab, you can see them live.');
+export const demoNote = () => `<span class="solo-amplio">${tr('Demostración: los mensajes se quedan en este navegador y nadie más los recibe. Con el panel de demostración abierto en otra pestaña, se ven en vivo.', 'Demo: messages stay in this browser and nobody else receives them. With the demo admin panel open in another tab, you can see them live.')}</span><span class="solo-celular">${tr('Demostración: los mensajes se quedan en este navegador', 'Demo: messages stay in this browser')}</span>`;
 
 export const emptyBox = () => `<div class="chat-empty">
     <span class="chat-empty-mark" aria-hidden="true">${icon('chat')}</span>
