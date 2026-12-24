@@ -1,0 +1,574 @@
+/* ── El aula (#curso/<curso>/<clase>) ─────────────────────────────────────────────────────────────
+   Pantalla enfocada, con su propia barra. A la izquierda, el video y debajo el detalle de la clase; a la derecha, el panel con el
+   temario, las tareas y las notas, a la vista mientras corre el video. En un celular las pestañas del panel son la barra de abajo
+   y el panel sube hasta el borde del video. La página está en js/campus.js; sus piezas, en js/campus-aula.js y js/campus-finish.js.
+   Los colores son los del campus (--d-* y --c-*). También se coloca aquí la pila de avisos emergentes de todo el campus. */
+
+/* ---------- Página ---------- */
+html:root body.campus-ui :is(.aula, .finish-dialog, .course-door) .btn { letter-spacing: 0; text-transform: none; }
+html:root body.campus-ui.campus-aula { --aula-top: calc(var(--env-banner-h, 0px) + 4rem); --aula-dock: 0px; }
+html:root body.campus-ui.campus-aula .campus-shell { grid-template-columns: minmax(0, 1fr); background: var(--d-bg); }
+html:root body.campus-ui.campus-aula :is(.campus-side, .campus-top, .campus-backdrop) { display: none; }
+html:root body.campus-ui.campus-aula .campus-main { display: block; max-width: none; padding: 0; }
+html:root body.campus-ui.campus-aula .campus-foot { max-width: none; margin: 0; padding: 1.25rem 1.5rem; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui .aula { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 0; align-items: stretch; }
+html:root body.campus-ui .aula .cp-icon { flex: none; width: 1rem; height: 1rem; }
+html:root body.campus-ui .aula .ws-main { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1.25rem; min-width: 0; padding: 1.25rem 1.5rem 2rem; }
+html:root body.campus-ui .aula .ws-main > * { min-width: 0; }
+
+/* ---------- Barra ---------- */
+html:root body.campus-ui .aula-bar { position: sticky; top: var(--env-banner-h, 0px); z-index: 24; grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4rem; box-sizing: border-box; padding: 0.5rem 1.5rem; border-bottom: 1px solid var(--d-line); background: var(--d-alt); container-type: inline-size; }
+html:root body.campus-ui .aula-bar-start, html:root body.campus-ui .aula-bar-end { display: flex; align-items: center; gap: 1rem; min-width: 0; }
+html:root body.campus-ui .aula-bar-end { flex: none; }
+html:root body.campus-ui .aula-back { display: inline-flex; flex: none; align-items: center; gap: 0.5rem; min-height: 2.25rem; color: var(--d-accent); font: 500 0.8125rem var(--d-font); text-decoration: none; }
+html:root body.campus-ui .aula-back:hover { color: var(--d-text); }
+html:root body.campus-ui .aula-course { display: flex; align-items: center; gap: 0.625rem; min-width: 0; padding-left: 1rem; border-left: 1px solid var(--d-line-strong); color: var(--d-text); font: 500 0.8125rem var(--d-font); }
+html:root body.campus-ui .aula-course img { flex: none; width: 1.75rem; height: 1.75rem; border-radius: var(--c-r-s); object-fit: cover; }
+html:root body.campus-ui .aula-course span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:root body.campus-ui .aula-progress { display: flex; align-items: center; gap: 0.75rem; color: var(--d-muted); font: 400 0.8125rem var(--d-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html:root body.campus-ui .aula-meter { position: absolute; inset: auto 0 0; display: block; width: 100%; height: 3px; overflow: hidden; background: color-mix(in srgb, var(--d-text) 14%, transparent); }
+html:root body.campus-ui .aula-meter span { display: block; height: 100%; background: var(--d-accent); }
+html:root body.campus-ui .aula-complete { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; margin: 0; padding: 0.5rem 0.875rem; border: 1px solid var(--d-accent); border-radius: var(--c-r-s); background: var(--d-bg); color: var(--d-accent); font: 600 0.8125rem/1.2 var(--d-font); letter-spacing: 0; text-transform: none; cursor: pointer; transition: background 120ms ease-out, color 120ms ease-out; }
+html:root body.campus-ui .aula-complete:hover, html:root body.campus-ui .aula-complete[aria-pressed="true"] { background: var(--d-accent); color: var(--d-accent-ink); }
+html:root body.campus-ui .aula-opens { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--d-accent); font: 600 0.8125rem var(--d-font); }
+html:root body.campus-ui .aula-bar .campus-bell { width: 2.25rem; height: 2.25rem; }
+html:root body.campus-ui .aula-bar .campus-bell .cp-icon { width: 1.125rem; height: 1.125rem; }
+html:root body.campus-ui .aula-search { position: relative; }
+/* El chat va en la barra: flotando caía sobre el temario y, en el celular, sobre la guía. Su ventana sale de ahí. */
+html:root body.campus-ui.campus-aula .chat-launcher, html:root body.campus-ui:not(.has-chat) .aula-chat { display: none; }
+html:root body.campus-ui.campus-aula .chat-panel:not(.is-sheet) { top: calc(var(--chat-top, 4rem) + 0.75rem); bottom: auto; max-height: calc(100dvh - var(--chat-top, 4rem) - 2rem); transform-origin: 100% 0; }
+html:root body.campus-ui .aula-user { display: flex; text-decoration: none; }
+html:root body.campus-ui .aula-user .campus-avatar { width: 2rem; height: 2rem; border-radius: 50%; font-size: 0.75rem; }
+
+/* ---------- Reproductor ---------- */
+html:root body.campus-ui .aula-player { position: relative; width: 100%; box-sizing: border-box; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--c-r); background: var(--d-alt); container-type: inline-size; }
+/* Ocupa todo el ancho de la columna, sin dejar los controles fuera de la pantalla. */
+html:root body.campus-ui .aula-stage, html:root body.campus-ui .aula-closed { width: 100%; max-height: max(13rem, calc(100dvh - var(--aula-top) - 11.5rem)); aspect-ratio: 16 / 9; }
+html:root body.campus-ui .aula-stage { position: relative; overflow: hidden; background: #111; }
+html:root body.campus-ui .aula-stage video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border-radius: 0; background: #111; object-fit: contain; cursor: pointer; }
+/* Antes de empezar, la foto llena el cuadro; el video no se recorta nunca. */
+html:root body.campus-ui .aula-stage:not([data-started]) video { object-fit: cover; }
+html:root body.campus-ui .aula-stage::after { content: ''; position: absolute; inset: 30% 0 0; background: linear-gradient(to top, rgb(0 32 27 / .9), rgb(0 32 27 / .45) 55%, transparent); pointer-events: none; transition: opacity 200ms ease-out; }
+html:root body.campus-ui .aula-stage[data-started]::after { opacity: 0; }
+/* La portada: el número y el nombre de la clase. */
+html:root body.campus-ui .aula-cover { position: absolute; inset: auto 0 0; z-index: 1; display: flex; align-items: flex-end; gap: clamp(0.75rem, 2.5cqi, 1.75rem); box-sizing: border-box; padding: clamp(0.875rem, 3cqi, 2.25rem); color: #F3F5ED; pointer-events: none; }
+html:root body.campus-ui .aula-cover-no { color: #D9EE92; font: 400 clamp(3.25rem, 15cqi, 9.5rem)/.72 var(--d-font-title); font-variant-numeric: lining-nums; letter-spacing: -.03em; }
+html:root body.campus-ui .aula-cover-title { max-width: 22em; font: 400 clamp(1.125rem, 3.6cqi, 2.25rem)/1.15 var(--d-font-title); text-wrap: balance; }
+html:root body.campus-ui .aula-stage[data-started] .aula-cover { display: none; }
+/* Celular con la letra al máximo: el botón de reproducir quedaba encima del título, que se repite justo debajo. */
+@container (max-width: 15rem) { html:root body.campus-ui .aula-cover-title { display: none; } }
+html:root body.campus-ui .aula-tags { position: absolute; inset: 0.875rem 0.875rem auto; z-index: 1; display: flex; justify-content: space-between; gap: 1rem; pointer-events: none; }
+html:root body.campus-ui .aula-tag, html:root body.campus-ui .aula-pill { padding: 0.25rem 0.625rem; border-radius: var(--c-r-s); background: rgb(17 34 30 / .88); color: #F3F5ED; font: 500 0.75rem var(--d-font); font-variant-numeric: tabular-nums; }
+html:root body.campus-ui .aula-pill { margin-left: auto; }
+html:root body.campus-ui .aula-stage:not([data-started]) .aula-tag { display: none; }
+html:root body.campus-ui .aula-big-play { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; width: 4.25rem; height: 4.25rem; margin: auto; padding: 0; border: 0; border-radius: 50%; background: #D9EE92; color: #005044; box-shadow: 0 12px 30px rgb(0 0 0 / .35); cursor: pointer; transition: background 120ms ease-out; }
+html:root body.campus-ui .aula-big-play:hover { background: #C8DF7E; }
+html:root body.campus-ui .aula-big-play .cp-icon { width: 2rem; height: 2rem; stroke: none; }
+html:root body.campus-ui .aula-stage[data-playing="true"] .aula-big-play { visibility: hidden; }
+html:root body.campus-ui .aula-stage[data-playing="true"] .aula-tags { opacity: 0; }
+html:root body.campus-ui .aula-stage[data-playing="true"]:hover .aula-tags { opacity: 1; }
+
+html:root body.campus-ui .aula-controls { display: grid; gap: 0.5rem; padding: 0.625rem 1rem 0.875rem; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui .aula-scrub { display: flex; align-items: center; gap: 0.75rem; color: var(--d-muted); font: 400 0.8125rem var(--d-font); font-variant-numeric: tabular-nums; }
+html:root body.campus-ui #ws-time { color: var(--d-accent); }
+html:root body.campus-ui .aula-track { position: relative; display: flex; flex: 1; min-width: 0; }
+/* La línea mide 8 px, pero la barra ocupa 28 px de alto para acertarle con el dedo. */
+html:root body.campus-ui #ws-seek { flex: 1; width: 100%; min-width: 0; height: 1.75rem; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+html:root body.campus-ui #ws-seek::-webkit-slider-runnable-track { box-sizing: border-box; height: 0.5rem; border: 1px solid var(--d-line); border-radius: 999px; background: linear-gradient(to right, var(--d-accent) var(--fill, 0%), var(--d-bg) 0) no-repeat; }
+html:root body.campus-ui #ws-seek::-moz-range-track { box-sizing: border-box; height: 0.5rem; border: 1px solid var(--d-line); border-radius: 999px; background: linear-gradient(to right, var(--d-accent) var(--fill, 0%), var(--d-bg) 0) no-repeat; }
+html:root body.campus-ui #ws-seek::-webkit-slider-thumb { width: 0.75rem; height: 1rem; margin-top: calc(-0.25rem - 1px); border: 0; border-radius: 0.25rem; background: var(--d-text); -webkit-appearance: none; appearance: none; }
+html:root body.campus-ui #ws-seek::-moz-range-thumb { width: 0.75rem; height: 1rem; border: 0; border-radius: 0.25rem; background: var(--d-text); }
+/* Una nota es un punto sobre la línea, con borde para que se vea en los dos tramos. */
+html:root body.campus-ui .aula-dots { position: absolute; inset: 0; pointer-events: none; }
+html:root body.campus-ui .aula-dots i { position: absolute; top: calc(50% - 0.375rem); width: 0.75rem; height: 0.75rem; margin-left: -0.375rem; box-sizing: border-box; border: 2px solid var(--d-alt); border-radius: 50%; background: var(--d-text); }
+html:root body.campus-ui .aula-peek { position: absolute; bottom: 100%; z-index: 3; display: grid; gap: 0.125rem; width: max-content; max-width: 16rem; padding: 0.375rem 0.625rem; border: 1px solid var(--d-line-strong); border-radius: var(--c-r-s); background: var(--d-bg); color: var(--d-text); font: 400 0.8125rem/1.35 var(--d-font); translate: -50%; pointer-events: none; }
+html:root body.campus-ui .aula-peek[hidden] { display: none; }
+html:root body.campus-ui .aula-peek strong { color: var(--d-accent); font-weight: 600; }
+html:root body.campus-ui .aula-peek span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+html:root body.campus-ui .aula-buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+html:root body.campus-ui .aula-buttons > div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+html:root body.campus-ui .aula-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; min-width: 2.25rem; min-height: 2.25rem; margin: 0; padding: 0.375rem 0.75rem; border: 1px solid var(--d-line-strong); border-radius: var(--c-r-s); background: var(--d-bg); color: var(--d-text); font: 500 0.8125rem/1.2 var(--d-font); font-variant-numeric: tabular-nums; letter-spacing: 0; text-transform: none; cursor: pointer; transition: border-color 120ms ease-out; }
+html:root body.campus-ui .aula-btn:hover { border-color: var(--d-accent); }
+html:root body.campus-ui .aula-btn .cp-icon { color: var(--d-accent); }
+html:root body.campus-ui .aula-btn:is(.is-skip, #ws-mute, #ws-keys, #ws-theater, #ws-full) { padding-inline: 0.5rem; }
+html:root body.campus-ui #ws-play { min-width: 6.25rem; }
+html:root body.campus-ui #ws-play-icon { display: inline-flex; }
+html:root body.campus-ui #ws-play-icon .cp-icon { stroke: none; }
+html:root body.campus-ui .aula-btn[aria-pressed="true"] { border-color: var(--d-accent); background: color-mix(in srgb, var(--d-accent) 16%, var(--d-bg)); }
+/* El clic en «Atajos» no sirve en una pantalla que solo se toca. */
+@media (hover: none) and (pointer: coarse) {
+    html:root body.campus-ui #ws-keys { display: none; }
+}
+/* Pantalla completa: el video, los controles y la nota rápida. */
+html:root body.campus-ui .aula-player:fullscreen { display: flex; flex-direction: column; border: 0; border-radius: 0; }
+html:root body.campus-ui .aula-player:fullscreen .aula-stage { flex: 1; min-height: 0; max-height: none; aspect-ratio: auto; }
+
+/* La nota rápida, entre el video y sus controles. */
+html:root body.campus-ui .aula-quick { display: flex; align-items: center; gap: 0.5rem; padding: 0.625rem 1rem; border-top: 1px solid var(--d-line); background: color-mix(in srgb, var(--d-accent) 12%, var(--d-alt)); }
+html:root body.campus-ui .aula-quick[hidden] { display: none; }
+html:root body.campus-ui .aula-quick-time { flex: none; color: var(--d-accent); font: 600 0.875rem var(--d-font); font-variant-numeric: tabular-nums; }
+html:root body.campus-ui .aula-quick input { flex: 1 1 8rem; min-width: 0; min-height: 2.5rem; box-sizing: border-box; margin: 0; padding: 0 0.75rem; border: 1px solid var(--d-line-strong); border-radius: var(--c-r-s); background: var(--d-bg); color: var(--d-text); font: 400 1rem var(--d-font); }
+html:root body.campus-ui .aula-quick input::placeholder { color: var(--d-muted); opacity: 1; }
+html:root body.campus-ui .aula-save { flex: none; min-height: 2.5rem; margin: 0; padding: 0.5rem 1rem; border: 1px solid var(--d-accent); border-radius: var(--c-r-s); background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.8125rem/1.2 var(--d-font); letter-spacing: 0; text-transform: none; cursor: pointer; }
+html:root body.campus-ui .aula-save:hover { border-color: var(--d-accent-hover); background: var(--d-accent-hover); color: var(--d-accent-ink); }
+html:root body.campus-ui .aula-quick .aula-btn { min-height: 2.5rem; }
+
+/* Clases que todavía no abren: la foto del curso y la fecha en lugar del video. */
+html:root body.campus-ui .aula-closed { position: relative; display: grid; place-items: center; box-sizing: border-box; padding: 1rem; }
+html:root body.campus-ui .aula-closed img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+html:root body.campus-ui .aula-closed-box { position: relative; display: grid; justify-items: center; gap: 0.5rem; box-sizing: border-box; max-width: 26rem; padding: 1.25rem 1.5rem; border: 1px solid var(--d-line-strong); border-radius: var(--c-r-m); background: var(--d-alt); color: var(--d-text); text-align: center; }
+html:root body.campus-ui .aula-closed-box .cp-icon { width: 1.5rem; height: 1.5rem; color: var(--d-accent); }
+html:root body.campus-ui .aula-closed-box strong { font: 400 1.375rem/1.25 var(--d-font-title); }
+html:root body.campus-ui .aula-closed-box p { margin: 0; color: var(--d-muted); font: 400 0.8125rem/1.5 var(--d-font); }
+
+html:root body.campus-ui .aula .ws-resume { margin: 0; border: 1px solid var(--d-line); border-radius: var(--c-r-m); background: var(--d-alt); color: var(--d-text); font-size: 0.8125rem; }
+
+/* ---------- El final de la clase, dentro del video ---------- */
+html:root body.campus-ui .aula-stage:has(.ws-ended:not([hidden])) { display: grid; container-type: inline-size; }
+html:root body.campus-ui .aula-stage:has(.ws-ended:not([hidden])) :is(.aula-big-play, .aula-tags, .aula-subs, .aula-cover) { display: none; }
+html:root body.campus-ui .aula-stage:has(.cierre) { max-height: none; min-height: max(13rem, min(56.25cqi, calc(100dvh - var(--aula-top) - 11.5rem))); aspect-ratio: auto; }
+html:root body.campus-ui .aula .ws-ended { position: relative; z-index: 2; display: grid; place-items: center; box-sizing: border-box; min-width: 0; margin: 0; padding: clamp(0.75rem, 3cqi, 2rem); border: 0; border-radius: 0; background: rgb(0 32 27 / .72); color: #F3F5ED; font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.campus-ui .aula .ws-ended[hidden] { display: none; }
+html:root body.campus-ui .aula .ws-ended[data-kind="error"] { align-content: center; gap: 0.875rem; background: rgb(0 32 27 / .92); text-align: center; }
+html:root body.campus-ui .aula .ws-ended[data-kind="error"] a { color: #D9EE92; }
+html:root body.campus-ui .aula .ws-ended[data-kind="error"] .btn { border-color: #D9EE92; background: transparent; color: #D9EE92; }
+html:root body.campus-ui .cierre { --p-paper: #F3F5ED; --p-ink: #005044; --p-soft: #3C5B53; --p-line: rgb(0 80 68 / .24); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(0.875rem, 3cqi, 1.75rem); box-sizing: border-box; width: min(100%, 38rem); padding: clamp(0.875rem, 3cqi, 1.75rem); border-radius: 4px; background: var(--p-paper); color: var(--p-ink); box-shadow: 0 24px 48px -20px rgb(0 0 0 / .7); }
+html:root body.campus-ui .cierre-stamp { position: relative; width: clamp(4.75rem, 24cqi, 10rem); rotate: -2deg; filter: drop-shadow(0 6px 8px rgb(0 40 34 / .35)); }
+html:root body.campus-ui .cierre-stamp .ps-stamp { --ps-paper: #FFF; --ps-ink: #005044; }
+html:root body.campus-ui .cierre-no { position: absolute; right: 9%; bottom: 7%; display: grid; place-items: center; min-width: 1.75rem; height: 1.75rem; box-sizing: border-box; padding: 0 0.375rem; background: #FFF; color: #005044; font: 500 1.25rem/1 var(--d-font-title); font-variant-numeric: lining-nums; }
+html:root body.campus-ui .cierre-text { display: grid; justify-items: start; gap: 0.375rem; min-width: 0; }
+html:root body.campus-ui .cierre-text p { margin: 0; }
+html:root body.campus-ui .cierre-top { display: flex; flex-wrap: wrap; gap: 0 0.75rem; color: var(--p-soft); font: 500 0.8125rem/1.5 var(--d-font); font-variant-numeric: tabular-nums; }
+html:root body.campus-ui .cierre-top strong { color: var(--p-ink); font-weight: 650; }
+html:root body.campus-ui .cierre-earned { color: #8E3415; font-weight: 600; }
+html:root body.campus-ui .cierre-earned[hidden] { display: none; }
+html:root body.campus-ui .cierre-over { color: var(--p-soft); font: 400 0.8125rem/1.4 var(--d-font); }
+html:root body.campus-ui .cierre-title { font: 400 clamp(1.1875rem, 3.6cqi, 1.625rem)/1.2 var(--d-font-title); overflow-wrap: anywhere; text-wrap: balance; }
+html:root body.campus-ui .cierre-actions, html:root body.campus-ui .cierre-extras { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.875rem; margin-top: 0.375rem; }
+html:root body.campus-ui .cierre .btn { border-color: var(--p-ink); background: var(--p-ink); color: var(--p-paper); font-size: 0.875rem; }
+html:root body.campus-ui .cierre .btn:hover { border-color: #003D34; background: #003D34; color: var(--p-paper); }
+html:root body.campus-ui .cierre .btn-outline { background: transparent; color: var(--p-ink); }
+html:root body.campus-ui .cierre .btn-outline:hover { background: rgb(0 80 68 / .08); color: var(--p-ink); }
+html:root body.campus-ui .cierre .ws-countdown { color: var(--p-soft); font-size: 0.8125rem; font-weight: 500; }
+html:root body.campus-ui .cierre .ws-countdown strong { min-width: 1ch; color: var(--p-ink); font-variant-numeric: tabular-nums; }
+html:root body.campus-ui .cierre .link-btn { color: var(--p-ink); }
+html:root body.campus-ui .cierre :focus-visible { outline: 3px solid var(--p-ink); outline-offset: 2px; }
+html:root body.campus-ui .cierre-extras { width: 100%; padding-top: 0.625rem; border-top: 1px solid var(--p-line); color: var(--p-soft); font-size: 0.8125rem; }
+
+/* ---------- Título de la clase ---------- */
+html:root body.campus-ui .aula .ws-lesson-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.875rem 1.5rem; margin: 0; }
+html:root body.campus-ui .ws-lesson-name { flex: 1 1 18rem; min-width: 0; }
+html:root body.campus-ui .aula .ws-lesson-head .campus-eyebrow { margin: 0; color: var(--d-accent); font: 600 0.8125rem var(--d-font); letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+html:root body.campus-ui .aula .ws-lesson-head h1 { margin: 0.125rem 0 0; font: 400 clamp(1.5rem, 1.2rem + 1vw, 2rem)/1.2 var(--d-font-title); text-wrap: balance; }
+html:root body.campus-ui .aula .ws-language { margin: 0.25rem 0 0; font-size: 0.8125rem; }
+html:root body.campus-ui .aula .ws-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+html:root body.campus-ui .aula-step { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; min-height: 2.5rem; box-sizing: border-box; padding: 0.5rem 0.875rem; border: 1px solid var(--d-line-strong); border-radius: var(--c-r-s); background: var(--d-alt); color: var(--d-text); font: 500 0.8125rem/1.2 var(--d-font); text-decoration: none; transition: border-color 120ms ease-out, background 120ms ease-out; }
+html:root body.campus-ui .aula-step:hover { border-color: var(--d-accent); }
+html:root body.campus-ui .aula-step.is-next { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); font-weight: 600; }
+html:root body.campus-ui .aula-step.is-next:hover { border-color: var(--d-accent-hover); background: var(--d-accent-hover); color: var(--d-accent-ink); }
+html:root body.campus-ui .aula-step[aria-disabled="true"] { opacity: .4; pointer-events: none; }
+
+/* ---------- Detalle de la clase ---------- */
+html:root body.campus-ui .aula-work { overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--c-r); background: var(--d-alt); }
+html:root body.campus-ui .aula .ws-tabs { display: flex; gap: 0.25rem; margin: 0; padding: 0 0.75rem; border-bottom: 1px solid var(--d-line); overflow: visible; }
+html:root body.campus-ui .aula :is(.ws-tabs, .ws-side-tabs) [role="tab"] { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-width: 0; min-height: 3rem; margin: 0; padding: 0.5rem 0.75rem; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--d-muted); font: 500 0.8125rem/1.2 var(--d-font); letter-spacing: 0; text-transform: none; cursor: pointer; }
+html:root body.campus-ui .aula :is(.ws-tabs, .ws-side-tabs) [role="tab"]:hover { background: transparent; color: var(--d-text); }
+html:root body.campus-ui .aula :is(.ws-tabs, .ws-side-tabs) [role="tab"][aria-selected="true"] { box-shadow: inset 0 -2px 0 var(--d-accent); color: var(--d-accent); font-weight: 600; }
+html:root body.campus-ui .aula :is(.ws-tabs, .ws-side-tabs) [role="tab"]:focus-visible { outline-offset: -3px; }
+html:root body.campus-ui .aula .tab-count { display: inline-grid; place-items: center; min-width: 1.25rem; height: 1.25rem; box-sizing: border-box; margin: 0; padding: 0 0.3125rem; border-radius: 999px; background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.75rem/1 var(--d-font); }
+html:root body.campus-ui .tab-slim { display: none; }
+html:root body.campus-ui .aula .ws-panel { padding: 1.5rem; color: var(--d-muted); font: 400 0.875rem/1.6 var(--d-font); }
+html:root body.campus-ui .aula-lead { max-width: 46rem; margin: 0; color: var(--d-text); font-size: 1rem; }
+html:root body.campus-ui .aula-boxes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-top: 1.25rem; }
+html:root body.campus-ui .aula-boxes:has(.aula-files) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+html:root body.campus-ui .aula-box { min-width: 0; padding: 1.25rem; border: 1px solid var(--d-line); border-radius: var(--c-r-m); background: color-mix(in srgb, var(--d-bg) 45%, var(--d-alt)); }
+html:root body.campus-ui .aula-box h3 { margin: 0 0 0.75rem; color: var(--d-text); font: 400 1.1875rem/1.3 var(--d-font-title); }
+html:root body.campus-ui .aula-box :is(ol, p) { margin: 0; color: var(--d-text); font-size: 0.875rem; line-height: 1.55; }
+/* Los pasos, uno al lado del otro mientras quepan; el último renglón se reparte lo que sobra. */
+html:root body.campus-ui .aula-steps ol { display: flex; flex-wrap: wrap; gap: 1rem 1.75rem; padding: 0; list-style: none; counter-reset: paso; }
+html:root body.campus-ui .aula-steps li { display: grid; flex: 1 1 14rem; grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem; align-items: start; counter-increment: paso; }
+html:root body.campus-ui .aula-steps li::before { content: counter(paso); color: var(--d-accent); font: 400 1.75rem/1 var(--d-font-title); font-variant-numeric: lining-nums; }
+html:root body.campus-ui .aula-files ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.625rem; font-size: 0.875rem; }
+html:root body.campus-ui .aula-files li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+html:root body.campus-ui .aula-files :is(a, .aula-file) { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; color: var(--d-text); font-weight: 600; text-underline-offset: 3px; overflow-wrap: anywhere; }
+html:root body.campus-ui .aula-files a { text-decoration: underline; }
+html:root body.campus-ui .aula-files .cp-icon { color: var(--d-accent); }
+html:root body.campus-ui .aula-files .aula-files-note { margin-top: 0.75rem; color: var(--d-muted); }
+html:root body.campus-ui .aula .sheet-stats { margin: 1.25rem 0 1rem; }
+html:root body.campus-ui .aula-links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0; }
+
+/* ---------- Panel: temario, tareas y notas ---------- */
+html:root body.campus-ui .aula .ws-outline { position: relative; inset: auto; display: block; max-height: none; box-sizing: border-box; padding: 0; border: 0; border-left: 1px solid var(--d-line); border-radius: 0; background: var(--d-alt); overflow: visible; }
+html:root body.campus-ui .ws-side { position: sticky; top: var(--aula-top); display: flex; flex-direction: column; height: calc(100dvh - var(--aula-top)); }
+html:root body.campus-ui .ws-side-head { display: flex; flex: none; border-bottom: 1px solid var(--d-line); }
+html:root body.campus-ui .ws-side-close { display: none; }
+html:root body.campus-ui .ws-side-tabs { display: flex; flex: 1; min-width: 0; }
+html:root body.campus-ui .ws-side-tabs .work-tabs { display: contents; }
+html:root body.campus-ui .aula .ws-side-tabs [role="tab"] { flex: 1 1 auto; padding-inline: 0.5rem; }
+html:root body.campus-ui .aula .ws-side-tabs [role="tab"] > span { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 0.375rem; min-width: 0; }
+html:root body.campus-ui .ws-side-body { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--d-line-strong) transparent; }
+html:root body.campus-ui .ws-side-body > :not([hidden]) { flex: none; box-sizing: border-box; }
+html:root body.campus-ui .ws-side-body header { display: block; padding: 0; border: 0; }
+html:root body.campus-ui .aula .ws-side-body h2 { margin: 0; font: 400 1.25rem/1.3 var(--d-font-title); }
+html:root body.campus-ui .aula .ws-side-body header p { margin: 0.125rem 0 0; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+html:root body.campus-ui #outline-lessons:not([hidden]), html:root body.campus-ui .work-outline:not([hidden]) { display: grid; gap: 1rem; padding: 1.25rem; }
+
+/* Si todavía no se sabe cuánto dura, no se pone nada. */
+html:root body.campus-ui #ws-duration:not(:empty)::before { content: ' · '; white-space: pre; }
+html:root body.campus-ui .lesson-time:empty + .lesson-sep { display: none; }
+
+/* El temario es un sendero: una estación por clase, las tareas en su lugar y el certificado al final. */
+html:root body.campus-ui .ws-trail { position: relative; --rail: 1.875rem; }
+html:root body.campus-ui .aula .ws-lessons { display: block; }
+html:root body.campus-ui .aula .ws-lessons > li { position: relative; }
+html:root body.campus-ui .aula .ws-lessons > li::before, html:root body.campus-ui .ws-loose:not(:empty)::before { content: ''; position: absolute; top: 1.25rem; bottom: -1.25rem; left: calc(var(--rail) / 2 - 1px); border-left: 2px dashed var(--d-line-strong); }
+html:root body.campus-ui .aula .ws-lessons > li:has(> a[data-done="true"])::before { border-left: 2px solid var(--d-accent); }
+html:root body.campus-ui .aula .ws-lessons a { position: relative; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); align-items: start; gap: 0.75rem; padding: 0.625rem 0.5rem 0.625rem 0; border: 0; border-radius: var(--c-r-s); background: none; box-shadow: none; color: var(--d-text); font-weight: 400; text-decoration: none; }
+html:root body.campus-ui .ws-station { display: grid; place-items: center; width: var(--rail); height: var(--rail); box-sizing: border-box; border: 2px solid var(--d-line-strong); border-radius: 50%; background: var(--d-alt); color: var(--d-text); font: 500 0.9375rem/1 var(--d-font-title); font-variant-numeric: lining-nums tabular-nums; transition: border-color 120ms ease-out; }
+html:root body.campus-ui .ws-station .cp-icon { width: 0.9375rem; height: 0.9375rem; stroke-width: 2.4; }
+html:root body.campus-ui .ws-lessons a:hover .ws-station { border-color: var(--d-accent); }
+html:root body.campus-ui .ws-lessons a[data-done="true"] .ws-station { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); }
+html:root body.campus-ui .ws-lessons a[aria-current="step"] .ws-station { border-color: var(--d-accent); outline: 2px solid var(--d-accent); outline-offset: 2px; }
+html:root body.campus-ui .aula .ws-lesson-title { font: 500 0.875rem/1.4 var(--d-font); overflow-wrap: anywhere; }
+html:root body.campus-ui .aula .ws-lessons a:hover:not([aria-current]) { background: linear-gradient(to right, transparent calc(var(--rail) / 2), color-mix(in srgb, var(--d-text) 7%, transparent) 0); }
+html:root body.campus-ui .aula .ws-lessons a[aria-current="step"] { background: linear-gradient(to right, transparent calc(var(--rail) / 2), color-mix(in srgb, var(--d-accent) 14%, transparent) 0); }
+html:root body.campus-ui .aula .ws-lessons a[aria-current="step"] .ws-lesson-title { font-weight: 650; }
+html:root body.campus-ui .aula .ws-lesson-meta { display: block; margin-top: 0.125rem; color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); font-variant-numeric: tabular-nums; }
+html:root body.campus-ui .aula .ws-lesson-meta .lesson-time { color: inherit; font-size: inherit; }
+html:root body.campus-ui .ws-loose { position: relative; }
+html:root body.campus-ui .ws-loose:empty { display: none; }
+html:root body.campus-ui .aula .work-outline-list:is(.is-under, .is-after) { position: relative; display: grid; gap: 0; margin: 0; padding: 0 0 0.25rem; border: 0; }
+html:root body.campus-ui .aula .work-outline-list:is(.is-under, .is-after) a { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); gap: 0.75rem; padding: 0.375rem 0.5rem 0.375rem 0; border: 0; background: none; }
+html:root body.campus-ui .aula .work-outline-list:is(.is-under, .is-after) .cp-icon { justify-self: center; width: 1.375rem; height: 1.375rem; box-sizing: border-box; margin: 0; padding: 0.1875rem; border-radius: 50%; background: var(--d-alt); }
+html:root body.campus-ui .aula .work-outline-list :is(strong, small) { font-size: 0.8125rem; }
+html:root body.campus-ui .aula .ws-cert { position: relative; display: grid; gap: 0.25rem; margin: 0.5rem 0 0; padding: 0.875rem 1rem; border: 1px dashed var(--d-line-strong); border-radius: var(--c-r-m); background: var(--d-alt); font-size: 0.8125rem; }
+html:root body.campus-ui .aula .ws-cert span { color: var(--d-muted); }
+html:root body.campus-ui .aula .ws-cert.is-ready { gap: 0.625rem; border: 1px solid var(--d-accent); }
+html:root body.campus-ui .aula .ws-cert.is-ready .btn { justify-self: stretch; font-size: 0.875rem; letter-spacing: 0; text-transform: none; }
+html:root body.campus-ui .aula .ws-cert.is-revoked { border: 1px solid var(--d-danger, var(--d-text)); color: var(--d-text); }
+html:root body.campus-ui .aula .ws-switch { display: flex; align-items: center; gap: 0.625rem; color: var(--d-muted); font: 400 0.8125rem var(--d-font); cursor: pointer; }
+html:root body.campus-ui .aula .ws-switch input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0; }
+
+/* Cuando el temario es corto, la lámina llena lo que sobra; si no cabe entera, no sale. */
+html:root body.campus-ui .ws-side-body > .ws-plate { flex: 1 1 0; min-height: 0; overflow: hidden; container-type: size; }
+html:root body.campus-ui .ws-plate figure { display: none; position: relative; height: 100%; margin: 0; }
+html:root body.campus-ui .ws-plate img { display: block; width: 100%; height: 100%; object-fit: cover; }
+html:root body.campus-ui .ws-plate figcaption { position: absolute; left: 0; bottom: 0; padding: 0.375rem 1.25rem 0.375rem 1.25rem; background: var(--d-alt); color: var(--d-text); font: 400 0.9375rem/1.3 var(--d-font-title); }
+@container (min-height: 9rem) {
+    html:root body.campus-ui .ws-plate figure { display: block; }
+}
+html:root body.campus-ui .ws-side-body:has(> #ws-notas:not([hidden])) > .ws-plate { display: none; }
+
+/* Las notas son una hoja del cuaderno: el minuto en el margen y lo escrito sobre los renglones. */
+html:root body.campus-ui .aula .ws-notes { --h-paper: #F3F5ED; --h-ink: #005044; --h-soft: #3C5B53; --h-line: rgb(0 80 68 / .2); --h-pencil: #8E3415; --minute: 3.75rem; background: var(--h-paper); color: var(--h-ink); }
+html:root body.campus-ui .aula .ws-notes:not([hidden]) { display: flex; flex: 1 0 auto; flex-direction: column; padding: 1.25rem 0 0; }
+html:root body.campus-ui .aula .ws-notes > :is(header, .campus-quiet, .ws-note-label, .sheet-note-status) { padding-inline: 1.25rem; }
+html:root body.campus-ui .aula .ws-notes :is(h2, .muted, .campus-quiet, .ws-note-label, .sheet-note-status, .sheet-note-status *) { color: var(--h-ink); }
+html:root body.campus-ui .aula .ws-notes :is(.muted, .campus-quiet, .sheet-note-status) { color: var(--h-soft); }
+html:root body.campus-ui .ws-notes :focus-visible { outline-color: var(--h-ink); }
+html:root body.campus-ui .aula .ws-notes .mark-form { grid-template-columns: minmax(0, 1fr); margin: 1rem 1.25rem; }
+html:root body.campus-ui .aula .ws-notes .mark-form-row { display: flex; flex-flow: row wrap; gap: 0.5rem; }
+html:root body.campus-ui .aula-note-field { display: flex; flex: 1 1 12rem; align-items: stretch; min-width: 0; border: 1px solid var(--h-soft); border-radius: var(--c-r-s); background: #FFF; }
+html:root body.campus-ui .aula-note-field:focus-within { border-color: var(--h-ink); box-shadow: 0 0 0 2px var(--h-ink); }
+html:root body.campus-ui #mark-time { display: grid; place-items: center; flex: none; padding: 0 0.625rem; border-right: 1px solid var(--h-line); color: var(--h-pencil); font: 600 0.8125rem var(--d-font); font-variant-numeric: tabular-nums; }
+html:root body.campus-ui .aula .aula-note-field input { flex: 1; min-width: 0; min-height: 2.5rem; margin: 0; padding: 0 0.625rem; border: 0; background: transparent; color: var(--h-ink); font: 400 0.9375rem var(--d-font); box-shadow: none; }
+html:root body.campus-ui .aula .aula-note-field input::placeholder, html:root body.campus-ui #ws-note::placeholder { color: var(--h-soft); opacity: 1; }
+html:root body.campus-ui .aula .aula-note-field input:focus { outline: 0; box-shadow: none; }
+html:root body.campus-ui .ws-notes .aula-save { border-color: var(--h-ink); background: var(--h-ink); color: var(--h-paper); }
+html:root body.campus-ui .ws-notes .aula-save:hover { border-color: #003D34; background: color-mix(in srgb, var(--h-ink) 84%, #000); color: var(--h-paper); }
+html:root body.campus-ui .ws-notes .mark-form .aula-save { flex: 1 1 auto; }
+html:root body.campus-ui .aula .ws-notes .mark-list { gap: 0; margin: 0; border-top: 1px solid var(--h-line); }
+html:root body.campus-ui .aula .ws-notes .mark-item { display: grid; grid-template-columns: var(--minute) minmax(0, 1fr); align-items: start; gap: 0; padding: 0; border: 0; border-bottom: 1px solid var(--h-line); border-radius: 0; background: linear-gradient(to right, transparent calc(var(--minute) - 1px), color-mix(in srgb, var(--h-pencil) 45%, transparent) 0 var(--minute), transparent 0); }
+html:root body.campus-ui .ws-notes .mark-item[data-fresh] { background-color: rgb(217 238 146 / .65); }
+html:root body.campus-ui .aula .ws-notes .mark-time { grid-row: 1 / span 2; display: block; border: 0; box-sizing: border-box; min-height: 2.75rem; padding: 0.75rem 0.5rem 0 0; border-radius: 0; background: none; color: var(--h-pencil); font: 600 0.8125rem/1.35 var(--d-font); font-variant-numeric: tabular-nums; text-align: right; text-decoration: none; }
+html:root body.campus-ui .aula .ws-notes .mark-time:hover { text-decoration: underline; text-underline-offset: 3px; }
+html:root body.campus-ui .ws-notes .mark-time .cp-icon { display: none; }
+html:root body.campus-ui .ws-notes .mark-text { padding: 0.6875rem 1.25rem 0 0.75rem; color: var(--h-ink); font: 400 0.9375rem/1.45 var(--d-font); }
+html:root body.campus-ui .mark-tools { display: inline-flex; gap: 0.25rem; }
+html:root body.campus-ui .mark-tools .icon-btn { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; margin: 0; padding: 0; border: 0; border-radius: var(--c-r-s); background: transparent; }
+html:root body.campus-ui .mark-tools .cp-icon { width: 1rem; height: 1rem; }
+html:root body.campus-ui .ws-notes .mark-tools { grid-column: 2; gap: 0; padding: 0 0 0.125rem 0.125rem; }
+html:root body.campus-ui .ws-notes .mark-tools .icon-btn { color: var(--h-soft); }
+html:root body.campus-ui .ws-notes .mark-tools .icon-btn:hover { background: rgb(0 80 68 / .1); color: var(--h-ink); }
+html:root body.campus-ui .mark-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.75rem; grid-column: 2; padding: 0.375rem 0.75rem 0.625rem; }
+html:root body.campus-ui .mark-edit input { flex: 1 1 100%; box-sizing: border-box; min-width: 0; min-height: 2.5rem; margin: 0; padding: 0 0.625rem; border: 1px solid var(--h-soft, var(--d-line-strong)); border-radius: var(--c-r-s); background: var(--d-bg); color: var(--d-text); font: 400 0.9375rem var(--d-font); }
+html:root body.campus-ui .ws-notes .mark-edit input { background: #FFF; color: var(--h-ink); }
+html:root body.campus-ui .mark-edit .aula-save { min-height: 2.25rem; }
+html:root body.campus-ui .mark-edit-cancel { min-height: 2.25rem; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: 600 0.8125rem var(--d-font); letter-spacing: 0; text-decoration: underline; text-transform: none; text-underline-offset: 3px; cursor: pointer; }
+html:root body.campus-ui .mark-item.is-editing :is(.mark-text, .mark-tools) { display: none; }
+/* Sobre el papel, sin la caja del tema: en oscuro, café y negro el aviso quedaba gris sobre verde y no se leía. */
+html:root body.campus-ui .ws-notes .campus-quiet { margin: 0; padding-block: 0.25rem 1rem; border: 0; border-radius: 0; background: none; }
+html:root body.campus-ui .ws-notes .campus-quiet[hidden] { display: none; }
+html:root body.campus-ui .aula .ws-note-label { margin: 0; padding-block: 1.25rem 0.375rem; font: 400 1.125rem/1.3 var(--d-font-title); }
+html:root body.campus-ui .ws-notes #ws-note { flex: 1 1 8.75rem; min-height: 8.75rem; box-sizing: border-box; margin: 0; padding: 0 1.25rem; border: 0; border-block: 1px solid var(--h-line); border-radius: 0; background: repeating-linear-gradient(transparent 0 calc(1.75rem - 1px), var(--h-line) 0 1.75rem) local; box-shadow: none; color: var(--h-ink); font: 400 0.9375rem/1.75rem var(--d-font); resize: none; }
+html:root body.campus-ui .ws-notes #ws-note:focus { outline: 2px solid var(--h-ink); outline-offset: -2px; box-shadow: none; }
+html:root body.campus-ui .ws-notes .sheet-note-status { margin: 0; padding-block: 0.5rem 0.875rem; }
+
+/* ---------- Solo el video y mis notas ---------- */
+@media (min-width: 901px), (min-width: 640px) and (max-height: 500px) and (orientation: landscape) {
+    html:root body.campus-ui .aula[data-theater="true"] { grid-template-columns: minmax(0, 1fr); }
+    html:root body.campus-ui .aula[data-theater="true"] .ws-outline { display: none; }
+    html:root body.campus-ui:has(.aula[data-theater="true"]) :is(.chat-launcher, html:root body.campus-ui .campus-toasts > :not([data-tone="error"])) { display: none; }
+}
+
+/* ---------- Tamaños ---------- */
+@media (min-width: 1600px) {
+    html:root body.campus-ui .aula { grid-template-columns: minmax(0, 1fr) 26rem; }
+}
+@media (max-width: 1100px) {
+    html:root body.campus-ui #aula-progress-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+    html:root body.campus-ui .aula { grid-template-columns: minmax(0, 1fr) 19rem; }
+}
+/* La barra se queda con lo que cabe, también con la letra al máximo (la consulta sigue al tamaño de letra). */
+@container (max-width: 42rem) {
+    html:root body.campus-ui .aula-course, html:root body.campus-ui .aula-opens { display: none; }
+}
+@container (max-width: 27rem) {
+    html:root body.campus-ui .aula-back span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    html:root body.campus-ui .aula-complete span { max-width: 5.5rem; text-align: left; }
+    html:root body.campus-ui .aula-complete[aria-pressed="true"] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    html:root body.campus-ui .aula-bar-end { gap: 0.625rem; }
+}
+@container (max-width: 22rem) { html:root body.campus-ui .aula-bar-end { gap: 0.4375rem; } }
+@container (max-width: 19rem) {
+    html:root body.campus-ui .aula-complete span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    html:root body.campus-ui .aula-bar-end { gap: 0.5rem; }
+    html:root body.campus-ui .aula-back .cp-icon { width: 1.25rem; height: 1.25rem; }
+}
+/* Celular angosto con la letra al máximo: seis cosas en la barra caben más juntas. */
+@container (max-width: 14rem) {
+    html:root body.campus-ui .aula-bar > * { gap: 0.25rem; }
+    html:root body.campus-ui .aula-bar-start { margin-left: -0.5rem; }
+    html:root body.campus-ui .aula-bar-end { margin-right: -0.5rem; }
+    html:root body.campus-ui .aula-bar :is(.campus-bell, .aula-complete) { box-sizing: border-box; width: 1.75rem; min-width: 0; height: 1.75rem; min-height: 0; padding: 0; justify-content: center; }
+    html:root body.campus-ui .aula-user .campus-avatar { width: 1.75rem; height: 1.75rem; }
+    html:root body.campus-ui .aula-bar .campus-bell .inbox-count { top: -0.6875rem; right: auto; left: 50%; transform: translateX(-50%); }
+}
+@container (max-width: 12rem) { html:root body.campus-ui .aula-bar > * { gap: 0.125rem; } }
+
+/* ---------- Celular y tableta: el panel sube desde abajo ---------- */
+@media (max-width: 900px) and (orientation: portrait), (max-width: 900px) and (min-height: 501px), (max-width: 639px) {
+    html:root body.campus-ui.campus-aula { --aula-dock: calc(3.5rem + env(safe-area-inset-bottom)); }
+    html:root:has(body.campus-ui.campus-aula) { --campus-tabbar-h: calc(3.5rem + env(safe-area-inset-bottom)); }
+    html:root body.campus-ui .aula { grid-template-columns: minmax(0, 1fr); }
+    html:root body.campus-ui .aula-bar { padding: 0.5rem 1rem; }
+    html:root body.campus-ui .aula .ws-main { gap: 1rem; padding: 0 0 1.5rem; }
+    html:root body.campus-ui .aula .ws-main > :not(.aula-player) { margin-inline: 1rem; }
+    /* El video va de borde a borde y se queda arriba. */
+    html:root body.campus-ui .aula-player { border-width: 0 0 1px; border-radius: 0; }
+    html:root body.campus-ui .aula-stage, html:root body.campus-ui .aula-closed { max-height: max(13rem, 60dvh); }
+    html:root body.campus-ui .aula-controls { padding: 0.375rem 1rem 0.75rem; }
+    html:root body.campus-ui .aula-quick { flex-wrap: wrap; padding: 0.625rem 1rem; }
+    html:root body.campus-ui .aula-quick .aula-save, html:root body.campus-ui .aula-quick .aula-btn { flex: 1; }
+    html:root body.campus-ui .aula-quick input { flex-basis: calc(100% - 4rem); }
+    html:root body.campus-ui #ws-theater { display: none; }
+    html:root body.campus-ui.campus-aula .campus-foot { padding: 1.25rem 1rem calc(1.25rem + var(--aula-dock)); }
+
+    html:root body.campus-ui .aula .ws-outline { position: fixed; inset: auto 0 0; z-index: 23; border: 0; border-top: 1px solid var(--d-line-strong); }
+    html:root body.campus-ui .ws-side { position: static; flex-direction: column-reverse; height: auto; }
+    html:root body.campus-ui .ws-side-head { min-height: 3.5rem; padding-bottom: env(safe-area-inset-bottom); border: 0; }
+    html:root body.campus-ui .ws-side-body { display: none; }
+    html:root body.campus-ui .ws-outline[data-open="true"] .ws-side { height: calc(100dvh - var(--sheet-top, 40dvh)); }
+    html:root body.campus-ui .ws-outline[data-open="true"] .ws-side-body { display: flex; }
+    html:root body.campus-ui .ws-outline[data-open="true"] .ws-side-head { border-top: 1px solid var(--d-line-strong); }
+    html:root body.campus-ui .ws-outline[data-open="true"] .ws-side-close { display: grid; place-items: center; flex: none; width: 3rem; height: auto; margin: 0; border: 0; border-left: 1px solid var(--d-line); border-radius: 0; background: transparent; color: var(--d-text); }
+    html:root body.campus-ui .aula .ws-side-tabs [role="tab"] { flex-direction: column; gap: 0.1875rem; min-height: 3.5rem; padding: 0.375rem 0.25rem; font-size: min(0.75rem, 4.6vw); }
+    html:root body.campus-ui .aula .ws-side-tabs [role="tab"] .cp-icon { width: 1.25rem; height: 1.25rem; }
+    html:root body.campus-ui .aula .ws-side-tabs [role="tab"] .tab-count { min-width: 1.0625rem; height: 1.0625rem; font-size: 0.6875rem; }
+    /* Cerrado, ninguna pestaña está abierta: se ven como botones. */
+    html:root body.campus-ui .aula .ws-outline:not([data-open="true"]) .ws-side-tabs [role="tab"] { box-shadow: none; color: var(--d-text); font-weight: 500; }
+    html:root body.campus-ui .aula .ws-side-tabs [role="tab"] .cp-icon { color: var(--d-accent); }
+    html:root body.campus-ui .aula .ws-side-tabs [role="tab"][aria-selected="true"] { box-shadow: inset 0 2px 0 var(--d-accent); }
+    html:root body.campus-ui:has(.ws-outline[data-open="true"]) .chat-launcher { display: none; }
+    html:root body.campus-ui .aula .aula-note-field input, html:root body.campus-ui .ws-notes #ws-note, html:root body.campus-ui .mark-edit input { font-size: 1rem; }
+}
+@media (max-width: 640px) {
+    html:root body.campus-ui .aula .ws-tabs { gap: 0; padding: 0; }
+    html:root body.campus-ui .aula .ws-tabs [role="tab"] { flex: 1 1 auto; gap: 0.25rem; padding-inline: 0.375rem; }
+    html:root body.campus-ui .aula-tag { display: none; }
+    html:root body.campus-ui .tab-wide { display: none; }
+    html:root body.campus-ui .tab-slim { display: inline; }
+    html:root body.campus-ui .aula .ws-panel { padding: 1rem; }
+    html:root body.campus-ui .aula-box { padding: 1rem; }
+    html:root body.campus-ui .aula-boxes:has(.aula-files) { grid-template-columns: minmax(0, 1fr); }
+    html:root body.campus-ui .aula-closed-box { padding: 1rem; }
+    html:root body.campus-ui .aula-closed-box strong { font-size: 1.125rem; }
+    html:root body.campus-ui .aula-buttons { gap: 0.375rem; }
+    html:root body.campus-ui .aula-buttons > div { flex: 1 1 auto; gap: 0.375rem; }
+    html:root body.campus-ui .aula-buttons .aula-btn { flex: 1 1 auto; padding-inline: 0.375rem; }
+    html:root body.campus-ui .aula .ws-lesson-name { flex-basis: 100%; }
+    html:root body.campus-ui .aula .ws-actions { width: 100%; }
+    html:root body.campus-ui .aula .ws-actions > a { flex: 1 1 8rem; }
+    /* «Preguntar al equipo» en su renglón; Anterior y Siguiente, juntos. */
+    html:root body.campus-ui .aula .ws-actions > .aula-ask { flex-basis: 100%; }
+}
+/* ---------- Celular acostado: todo en la pantalla ---------- */
+@media (min-width: 640px) and (max-height: 500px) and (orientation: landscape) {
+    html:root body.campus-ui.campus-aula { --aula-top: calc(var(--env-banner-h, 0px) + 2.75rem); }
+    html:root body.campus-ui .aula { grid-template-columns: minmax(0, 1fr) clamp(15rem, 34vw, 20rem); }
+    html:root body.campus-ui .aula-bar { min-height: 2.75rem; padding: 0.25rem 0.75rem; }
+    html:root body.campus-ui .aula-bar .aula-complete { min-height: 2rem; padding-block: 0.25rem; }
+    html:root body.campus-ui .aula-bar .campus-bell { width: 2rem; height: 2rem; }
+    html:root body.campus-ui .aula .ws-main { gap: 0.875rem; padding: 0 0 1rem; }
+    html:root body.campus-ui .aula .ws-main > :not(.aula-player) { margin-inline: 0.75rem; }
+    html:root body.campus-ui .aula-player { border-width: 0 0 1px; border-radius: 0; }
+    html:root body.campus-ui .aula-stage, html:root body.campus-ui .aula-closed { max-height: calc(100dvh - var(--aula-top) - 3.25rem); min-height: 8rem; aspect-ratio: auto; height: 100dvh; }
+    html:root body.campus-ui .aula-stage:has(.cierre) { height: auto; min-height: calc(100dvh - var(--aula-top) - 3.25rem); }
+    html:root body.campus-ui .aula-controls { display: flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.75rem; }
+    html:root body.campus-ui .aula-scrub { flex: 1; min-width: 6rem; gap: 0.375rem; }
+    html:root body.campus-ui .aula-buttons, html:root body.campus-ui .aula-buttons > div { flex-wrap: nowrap; gap: 0.25rem; }
+    html:root body.campus-ui .aula-buttons .aula-btn { min-width: 2.25rem; padding-inline: 0.375rem; }
+    html:root body.campus-ui .aula-buttons :is(.is-skip, html:root body.campus-ui #ws-speed, html:root body.campus-ui #ws-mute, html:root body.campus-ui #ws-play-label, html:root body.campus-ui #ws-note-at > span, html:root body.campus-ui #ws-captions > span:not(.aula-cc)) { display: none; }
+    html:root body.campus-ui #ws-play { min-width: 2.25rem; }
+    html:root body.campus-ui .aula-quick { padding: 0.375rem 0.75rem; }
+    html:root body.campus-ui .aula .ws-side-tabs [role="tab"] { min-height: 2.5rem; padding-inline: 0.25rem; }
+    html:root body.campus-ui .aula .ws-side-tabs [role="tab"] > .cp-icon { display: none; }
+    html:root body.campus-ui #outline-lessons:not([hidden]), html:root body.campus-ui .work-outline:not([hidden]) { padding: 0.75rem; }
+}
+
+/* ---------- Un curso que todavía no es suyo ---------- */
+html:root body.campus-ui .course-door { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--c-r); background: var(--d-alt); }
+html:root body.campus-ui .course-door > img { display: block; width: 100%; height: 100%; min-height: 20rem; object-fit: cover; }
+html:root body.campus-ui .course-door-text { display: grid; align-content: center; justify-items: start; gap: 0.75rem; min-width: 0; padding: clamp(1.25rem, 3vw, 2.5rem); }
+html:root body.campus-ui .course-door-text > p { margin: 0; color: var(--d-text); font: 400 0.9375rem/1.6 var(--d-font); }
+html:root body.campus-ui .course-door h1 { margin: 0; font: 400 clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem)/1.15 var(--d-font-title); overflow-wrap: anywhere; text-wrap: balance; }
+html:root body.campus-ui .course-door-text > .course-door-state { color: var(--d-accent); font-weight: 600; }
+html:root body.campus-ui .course-door-text > .course-door-meta { color: var(--d-muted); }
+html:root body.campus-ui .course-door-actions .btn-small { border-color: var(--d-line-strong); background: transparent; color: var(--d-text); }
+html:root body.campus-ui .course-door-actions .btn-small:hover { border-color: var(--d-accent); }
+html:root body.campus-ui .course-door-actions, html:root body.campus-ui .course-door-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; }
+html:root body.campus-ui .course-door-plan { margin-top: 1.5rem; }
+html:root body.campus-ui .course-door-plan h2 { margin: 0 0 1rem; font: 400 1.375rem/1.3 var(--d-font-title); }
+html:root body.campus-ui .course-door-plan ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem 2rem; margin: 0; padding: 0; list-style: none; }
+html:root body.campus-ui .course-door-plan li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; padding-top: 1rem; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui .course-door-no { min-width: 1.5rem; color: var(--d-accent); font: 400 2rem/1 var(--d-font-title); font-variant-numeric: lining-nums; }
+html:root body.campus-ui .course-door-plan :is(strong, small) { display: block; }
+html:root body.campus-ui .course-door-plan strong { font: 500 0.9375rem/1.4 var(--d-font); }
+html:root body.campus-ui .course-door-plan small { margin-top: 0.125rem; color: var(--d-muted); font: 400 0.8125rem/1.5 var(--d-font); }
+@media (max-width: 900px) {
+    html:root body.campus-ui .course-door { grid-template-columns: minmax(0, 1fr); }
+    html:root body.campus-ui .course-door > img { min-height: 0; aspect-ratio: 16 / 9; }
+    html:root body.campus-ui .course-door-actions .btn { width: 100%; }
+}
+
+/* ---------- Avisos emergentes ---------- */
+/* Abajo a la izquierda, donde empieza el contenido: no tapan el encabezado, los botones de la derecha ni, en el aula, el video. */
+html:root body.campus-ui.campus-aula .campus-toasts { width: min(30rem, calc(100vw - 2rem)); }
+html:root body.campus-ui .campus-toasts { container-type: inline-size; inset: auto auto calc(1.25rem + var(--campus-sync-h, 0px)) calc(min(16rem, 34vw) + 1.5rem); }
+html:root body.campus-ui.campus-aula .campus-toasts { left: 1.5rem; }
+/* En el chat, abajo está el cuadro para escribir. */
+html:root body.campus-ui:has(.campus-main[data-view="chat"]) .campus-toasts { inset: calc(var(--env-banner-h, 0px) + var(--campus-top-h, 4rem) + 0.75rem) 1.25rem auto auto; }
+@media (max-width: 900px) {
+    /* Encima de la barra de abajo y a la izquierda del botón del chat. */
+    html:root body.campus-ui .campus-toasts, html:root body.campus-ui.campus-aula .campus-toasts { left: 1rem; bottom: calc(var(--campus-tabbar-h, 0px) + 0.875rem + var(--campus-sync-h, 0px)); width: min(25rem, calc(100vw - 2rem)); }
+    html:root body.campus-ui.has-chat .campus-toasts { width: min(25rem, calc(100vw - 6rem)); }
+    /* Con el panel abierto o el celular acostado no queda sitio abajo: sale sobre la barra de la clase. */
+    html:root body.campus-ui.campus-aula:has(.ws-outline[data-open="true"]) .campus-toasts { top: 0.25rem; bottom: auto; width: calc(100vw - 2rem); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+    html:root body.campus-ui.campus-aula .campus-toasts { top: 0.25rem; bottom: auto; }
+}
+/* Una computadora con poca altura: abajo están los controles del video. Sale sobre la barra, entre el curso y los botones. */
+@media (min-width: 901px) and (max-height: 860px) {
+    html:root body.campus-ui.campus-aula .campus-toasts { inset: calc(var(--env-banner-h, 0px) + 0.375rem) 26.75rem auto auto; width: min(26rem, 34vw); }
+}
+/* Ahí va en uno o dos renglones, para no llegar al video. */
+@media (max-width: 900px) {
+    html:root body.campus-ui.campus-aula:has(.ws-outline[data-open="true"]) .campus-toasts > * { padding: 0.375rem 0.5rem; }
+    html:root body.campus-ui.campus-aula:has(.ws-outline[data-open="true"]) .toast-icon { width: 1.75rem; height: 1.75rem; }
+    html:root body.campus-ui.campus-aula:has(.ws-outline[data-open="true"]) .toast-art { width: 2.25rem; }
+    html:root body.campus-ui.campus-aula:has(.ws-outline[data-open="true"]) .toast-body { display: block; font-size: 0.8125rem; line-height: 1.35; }
+    html:root body.campus-ui.campus-aula:has(.ws-outline[data-open="true"]) .toast-title { margin-right: 0.5rem; }
+}
+@media (max-height: 500px) and (orientation: landscape), (min-width: 901px) and (max-height: 860px) {
+    html:root body.campus-ui.campus-aula .campus-toasts > * { padding: 0.375rem 0.5rem; }
+    html:root body.campus-ui.campus-aula .toast-icon { width: 1.75rem; height: 1.75rem; }
+    html:root body.campus-ui.campus-aula .toast-art { width: 2.25rem; }
+    html:root body.campus-ui.campus-aula .toast-body { display: block; font-size: 0.8125rem; line-height: 1.35; }
+    html:root body.campus-ui.campus-aula .toast-title { margin-right: 0.5rem; }
+}
+
+/* Con la letra muy grande en un celular no caben el ícono y el texto: manda el texto. */
+@container (max-width: 16rem) {
+    html:root body.campus-ui .campus-toasts :is(.toast-icon, .toast-art) { display: none; }
+    html:root body.campus-ui .campus-toasts > * { grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem; padding: 0.5rem; }
+    html:root body.campus-ui .campus-toasts .toast-body { overflow-wrap: break-word; }
+}
+
+/* ---------- Curso terminado ---------- */
+html:root body.campus-ui .finish-dialog { box-sizing: border-box; width: min(58rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); margin: auto; padding: 0; overflow: auto; border: 1px solid var(--d-line-strong); border-radius: var(--c-r); background: var(--d-alt); color: var(--d-text); }
+html:root body.campus-ui .finish-dialog::backdrop { background: rgb(0 20 17 / .72); }
+html:root body.campus-ui .fin-body { position: relative; container-type: inline-size; }
+html:root body.campus-ui .fin-close { position: absolute; top: 0.75rem; right: 0.75rem; z-index: 2; }
+html:root body.campus-ui .fin-main { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); align-items: center; gap: 2rem; padding: 2rem; background: var(--d-bg); }
+html:root body.campus-ui .fin-paper { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 4px; background: #F3F5ED; box-shadow: 0 20px 40px -18px rgb(0 0 0 / .6); cursor: zoom-in; }
+html:root body.campus-ui .fin-paper canvas { display: block; width: 100%; height: auto; border-radius: 4px; }
+html:root body.campus-ui .fin-paper.is-waiting { display: grid; place-content: center; justify-items: center; gap: 0.75rem; padding: 1.5rem; aspect-ratio: 11 / 8.5; background: transparent; border: 2px dashed var(--d-line-strong); box-shadow: none; text-align: center; cursor: default; }
+html:root body.campus-ui .fin-paper.is-waiting p { max-width: 20rem; margin: 0; }
+html:root body.campus-ui .fin-wait .cp-icon { width: 2rem; height: 2rem; color: var(--d-accent); }
+html:root body.campus-ui .fin-text { display: grid; justify-items: start; gap: 0.625rem; min-width: 0; }
+html:root body.campus-ui .fin-text p { margin: 0; }
+html:root body.campus-ui .fin-over { margin: 0; color: var(--d-muted); font: 500 0.8125rem/1.4 var(--d-font); }
+html:root body.campus-ui .finish-dialog h2 { margin: 0; padding-right: 1rem; font: 400 clamp(1.625rem, 4.4cqi, 2.25rem)/1.15 var(--d-font-title); overflow-wrap: anywhere; text-wrap: balance; }
+html:root body.campus-ui .finish-dialog h2:focus { outline: 0; }
+html:root body.campus-ui .fin-earned { color: var(--d-accent); font-weight: 600; }
+html:root body.campus-ui .fin-actions { display: flex; flex-wrap: wrap; gap: 0.625rem; margin-top: 0.5rem; }
+html:root body.campus-ui .fin-actions .btn { font-size: 0.875rem; }
+html:root body.campus-ui .fin-work { color: var(--d-text); font-size: 0.875rem; line-height: 1.5; }
+html:root body.campus-ui .fin-more { display: grid; grid-template-columns: minmax(0, 17fr) minmax(0, 9fr); gap: 2rem; padding: 1.5rem 2rem 2rem; }
+html:root body.campus-ui .fin-more:not(:has(.fin-stamps:not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
+html:root body.campus-ui .fin-stamps h3 { margin: 0 0 0.875rem; font: 400 1.1875rem/1.3 var(--d-font-title); }
+html:root body.campus-ui .fin-stamps ul { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin: 0 0 0.875rem; padding: 0.375rem; list-style: none; }
+html:root body.campus-ui .fin-stamps li { flex: 1 1 12rem; }
+html:root body.campus-ui .fin-stamps li:has(.ps-stamp) { flex: 0 1 7rem; }
+html:root body.campus-ui .fin-stamps .ps-stamp { filter: drop-shadow(0 8px 10px rgb(0 0 0 / .35)); rotate: 1.5deg; }
+html:root body.campus-ui .fin-more > [data-finish="next"] { display: grid; }
+html:root body.campus-ui .fin-next { display: grid; grid-template-rows: minmax(7rem, 1fr); align-content: end; gap: 0.75rem; }
+html:root body.campus-ui .fin-next img { width: 100%; height: 100%; min-height: 7rem; border-radius: var(--c-r-m); object-fit: cover; }
+html:root body.campus-ui .fin-next :is(strong, small) { display: block; }
+html:root body.campus-ui .fin-next strong { font: 400 1.1875rem/1.3 var(--d-font-title); overflow-wrap: anywhere; }
+html:root body.campus-ui .fin-next small { margin-top: 0.125rem; color: var(--d-muted); font-size: 0.8125rem; }
+html:root body.campus-ui .fin-next .btn { justify-self: start; }
+html:root body.campus-ui .fin-next:not(:has(img)) { grid-template-rows: none; align-content: start; }
+/* La visa y dos sellos no caben en una fila: la visa va sola arriba y los sellos, juntos debajo. */
+@container (max-width: 54rem) {
+    html:root body.campus-ui .fin-stamps ul:has(li:nth-child(3)) li:first-child { flex-basis: 100%; }
+}
+@container (max-width: 40rem) {
+    html:root body.campus-ui .fin-main { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding: 1.25rem; }
+    html:root body.campus-ui .fin-more { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding: 1.25rem; }
+    html:root body.campus-ui .fin-main > [data-finish="paper"] { padding-right: 2.75rem; }
+    html:root body.campus-ui .fin-actions, html:root body.campus-ui .fin-actions .btn, html:root body.campus-ui .fin-next .btn { width: 100%; }
+    /* Con la letra al máximo, las palabras largas caben enteras. */
+    html:root body.campus-ui .finish-dialog h2 { padding-right: 0; font-size: min(1.625rem, 10.5cqi); }
+}
+
+/* ---------- Movimiento, solo para quien lo quiere ---------- */
+@media (prefers-reduced-motion: no-preference) {
+    html:root:not([data-a11y-calm]) body.campus-ui .cierre { animation: aula-sube 260ms ease-out; }
+    html:root:not([data-a11y-calm]) body.campus-ui .cierre-stamp { animation: aula-sello 420ms 160ms cubic-bezier(.2, 1.3, .4, 1) backwards; }
+    html:root:not([data-a11y-calm]) body.campus-ui .finish-dialog[data-enter] { animation: aula-sube 280ms ease-out; }
+    html:root:not([data-a11y-calm]) body.campus-ui .finish-dialog[data-enter] .fin-stamps li { animation: aula-sello 460ms 320ms cubic-bezier(.2, 1.3, .4, 1) backwards; }
+    html:root:not([data-a11y-calm]) body.campus-ui .ws-outline[data-open="true"] .ws-side-body { animation: aula-sube 200ms ease-out; }
+    html:root:not([data-a11y-calm]) body.campus-ui .ws-notes .mark-item { transition: background-color 900ms ease-out; }
+    @keyframes aula-sube { from { opacity: 0; transform: translateY(0.75rem); } }
+    @keyframes aula-sello { from { opacity: 0; scale: 1.35; rotate: 6deg; } }
+}
+@media (forced-colors: active) {
+    html:root body.campus-ui .aula-dots i { background: Highlight; forced-color-adjust: none; }
+    html:root body.campus-ui .aula-meter span { background: Highlight; forced-color-adjust: none; }
+}
+
+/* ---------- En papel ---------- la guía, el temario y las notas; sin el reproductor ni los botones. */
+@media print {
+    html:root body.campus-ui .aula :is(.ws-side-head, .ws-plate, .mark-tools, .mark-form, .campus-quiet) { display: none; }
+    html:root body.campus-ui .aula { display: block; }
+    html:root body.campus-ui .aula .ws-outline { position: static; border: 0; background: none; }
+    html:root body.campus-ui .ws-side { position: static; display: block; height: auto; }
+    html:root body.campus-ui .ws-side-body { display: block; overflow: visible; }
+    html:root body.campus-ui .aula #ws-notas, html:root body.campus-ui .aula #outline-lessons { display: block !important; background: none; }
+    html:root body.campus-ui .aula #ws-notas:has(#ws-note:placeholder-shown):not(:has(.mark-item)) { display: none !important; }
+    html:root body.campus-ui .aula .ws-main { padding-top: 1.25rem; }
+}

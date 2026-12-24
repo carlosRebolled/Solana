@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <script src="./js/theme-init.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Train your eye with six places in Costa Rica: look at a photo, answer three questions and slide to its engraving to see the lines of the land. Free, no account.">
+    <title>Practice: read a landscape | Solara Field School</title>
+    <!-- seo -->
+    <link rel="canonical" href="https://solarafieldschool.com/practica">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Solara Field School">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:locale:alternate" content="es_CR">
+    <meta property="og:title" content="Practice: read a landscape | Solara Field School">
+    <meta property="og:description" content="Train your eye with six places in Costa Rica: look at a photo, answer three questions and slide to its engraving to see the lines of the land. Free, no account.">
+    <meta property="og:url" content="https://solarafieldschool.com/practica">
+    <meta property="og:image" content="https://solarafieldschool.com/media/compartir/paisaje-irazu.jpg">
+    <meta name="twitter:card" content="summary_large_image">
+    <!-- /seo -->
+    <link rel="stylesheet" href="./fonts/fonts.css">
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./css/styles.css">
+    <link rel="stylesheet" href="./css/theme.css">
+    <link rel="stylesheet" href="./css/a11y.css">
+    <link rel="stylesheet" href="./css/solara.css">
+    <link rel="stylesheet" href="./css/solara-portada.css">
+    <link rel="stylesheet" href="./css/solara-curso.css">
+    <link rel="stylesheet" href="./css/solara-catalogo.css">
+    <link rel="stylesheet" href="./css/solara-blog.css">
+    <link rel="stylesheet" href="./css/solara-cuenta.css">
+    <link rel="stylesheet" href="./css/solara-practica.css">
+    <script type="module" src="./js/ui.js"></script>
+    <script type="module" src="./js/app.js"></script>
+    <script type="module" src="./js/practica.js"></script>
+</head>
+<body class="editorial-page practice-page" data-title-es="Practica: lee un paisaje | Solara Field School" data-title-en="Practice: read a landscape | Solara Field School">
+    <a class="skip" href="#main" data-en="Skip to content" data-es="Ir al contenido">Skip to content</a>
+    <header class="top d-top">
+        <div class="d-wrap d-nav">
+            <a class="brand d-brand" href="./"><img src="./media/solara-flor.png" alt="" width="32" height="32"><span>solara<small>Field School · Cartago</small></span></a>
+            <nav id="main-navigation" aria-label="Main navigation" data-en-label="Main navigation" data-es-label="Principal">
+                <a href="./catalogo.html" data-en="Courses" data-es="Cursos">Courses</a>
+                <a href="./blog.html" data-en="Blog" data-es="Blog">Blog</a>
+                <a href="./organizaciones.html" data-en="Organizations" data-es="Organizaciones">Organizations</a>
+            </nav>
+            <div class="nav-actions">
+                <button class="d-icon-btn" id="open-cart" type="button"><span data-en="Cart" data-es="Carrito">Cart</span> <span id="cart-count">0</span></button>
+                <button class="d-settings-btn" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel"><span class="d-settings-icon" aria-hidden="true"></span><span class="d-settings-text">Settings</span></button>
+                <a class="d-login" id="account-link" href="./login.html"><span class="account-label">Sign in</span></a>
+                <button class="d-menu-btn mobile-menu" id="navigation-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" data-en="Menu" data-es="Menú">Menu</button>
+                <div class="d-settings" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden><select id="language"><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></div>
+            </div>
+        </div>
+    </header>
+    <!-- Practica: lee un paisaje. Seis lugares con su foto y su lámina grabada (landscapes.js), tres preguntas con pistas y una nota
+         que se guarda solo en este navegador (practica.js). Las pistas son preguntas para mirar: no afirman nada de cada lugar. -->
+    <main class="pr-main" id="main">
+        <section class="pr-hero" aria-labelledby="practice-title">
+            <div class="d-wrap">
+                <p class="d-eyebrow" data-en="Free practice · No account needed" data-es="Práctica gratis · Sin crear cuenta">Free practice · No account needed</p>
+                <h1 id="practice-title" data-en="Practice: read a landscape" data-es="Practica: lee un paisaje">Practice: read a landscape</h1>
+                <p class="pr-lead" data-en="Look at the photo, answer three questions and slide to its engraving: without color, the lines of the land stand out." data-es="Mira la foto, responde tres preguntas y desliza hasta su lámina grabada: sin el color, las líneas del terreno quedan a la vista.">Look at the photo, answer three questions and slide to its engraving: without color, the lines of the land stand out.</p>
+            </div>
+        </section>
+        <section class="pr-work" aria-labelledby="places-title">
+            <div class="d-wrap">
+                <div class="pr-places-head">
+                    <h2 id="places-title" data-en="Choose a place" data-es="Elige un lugar">Choose a place</h2>
+                    <p data-en="Places in Costa Rica to train your eye. They are not Solara course sites." data-es="Lugares de Costa Rica para entrenar la mirada. No son sedes de cursos de Solara.">Places in Costa Rica to train your eye. They are not Solara course sites.</p>
+                </div>
+                <ul class="pr-places" id="places"></ul>
+                <div class="pr-grid">
+                    <figure class="pr-figure">
+                        <div class="pr-stage" id="stage">
+                            <img class="pr-photo" id="stage-photo" alt="" width="780" height="780" fetchpriority="high">
+                            <img class="pr-engraving" id="stage-engraving" alt="" width="780" height="780">
+                            <span class="pr-line" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></span>
+                            <input class="pr-range" id="reveal" type="range" min="0" max="100" value="0" step="1" aria-label="How much of the engraving is showing" data-en-label="How much of the engraving is showing" data-es-label="Cuánto se ve de la lámina grabada">
+                        </div>
+                        <div class="pr-ends">
+                            <button type="button" data-reveal="100" data-en="Engraving" data-es="Lámina">Engraving</button>
+                            <span data-en="Slide over the image" data-es="Desliza sobre la imagen">Slide over the image</span>
+                            <button type="button" data-reveal="0" data-en="Photo" data-es="Foto">Photo</button>
+                        </div>
+                        <figcaption id="stage-caption"></figcaption>
+                    </figure>
+                    <form class="pr-notes" id="notes" aria-labelledby="notes-title">
+                        <div class="pr-notes-head">
+                            <h2 id="notes-title" data-en="Read what you see" data-es="Lee lo que ves">Read what you see</h2>
+                            <p data-en="First write what the photo tells you. Then open the clues and compare. There is no single right answer." data-es="Primero escribe lo que te dice la foto. Después abre las pistas y compara. No hay una sola respuesta correcta.">First write what the photo tells you. Then open the clues and compare. There is no single right answer.</p>
+                        </div>
+                        <ol class="pr-steps">
+                    <li class="pr-step">
+                        <h3><span aria-hidden="true">1</span><label for="note-1" data-en="What shape does the land have?" data-es="¿Qué forma tiene el terreno?">What shape does the land have?</label></h3>
+                        <textarea id="note-1" data-note="0" rows="2" maxlength="600" placeholder="High parts, low parts, slopes…" data-en-placeholder="High parts, low parts, slopes…" data-es-placeholder="Partes altas, partes bajas, pendientes…"></textarea>
+                        <details class="pr-clues">
+                            <summary data-en="Clues" data-es="Pistas">Clues</summary>
+                            <ul>
+                                <li data-en="Where are the highest and lowest parts?" data-es="¿Dónde están las partes más altas y las más bajas?">Where are the highest and lowest parts?</li>
+                                <li data-en="Is the slope steep, gentle, or is the ground flat?" data-es="¿La pendiente es fuerte, suave, o el terreno es plano?">Is the slope steep, gentle, or is the ground flat?</li>
+                                <li data-en="If you drew arrows, which way would the land go down?" data-es="Si dibujaras flechas, ¿hacia dónde bajaría el terreno?">If you drew arrows, which way would the land go down?</li>
+                            </ul>
+                        </details>
+                    </li>
+                    <li class="pr-step">
+                        <h3><span aria-hidden="true">2</span><label for="note-2" data-en="Where would water run?" data-es="¿Por dónde correría el agua?">Where would water run?</label></h3>
+                        <textarea id="note-2" data-note="1" rows="2" maxlength="600" placeholder="The lowest path, marks on the ground…" data-en-placeholder="The lowest path, marks on the ground…" data-es-placeholder="El camino más bajo, marcas en el suelo…"></textarea>
+                        <details class="pr-clues">
+                            <summary data-en="Clues" data-es="Pistas">Clues</summary>
+                            <ul>
+                                <li data-en="What is the lowest path your eyes can follow?" data-es="¿Cuál es el camino más bajo que puedes seguir con la vista?">What is the lowest path your eyes can follow?</li>
+                                <li data-en="Do you see grooves, bare soil or darker patches?" data-es="¿Ves surcos, suelo desnudo o partes más oscuras?">Do you see grooves, bare soil or darker patches?</li>
+                                <li data-en="Where could leaves, sand or branches pile up?" data-es="¿Dónde se podrían juntar hojas, arena o ramas?">Where could leaves, sand or branches pile up?</li>
+                            </ul>
+                        </details>
+                    </li>
+                    <li class="pr-step">
+                        <h3><span aria-hidden="true">3</span><label for="note-3" data-en="What changes between light and shade?" data-es="¿Qué cambia entre la luz y la sombra?">What changes between light and shade?</label></h3>
+                        <textarea id="note-3" data-note="2" rows="2" maxlength="600" placeholder="Plants, soil, colors…" data-en-placeholder="Plants, soil, colors…" data-es-placeholder="Plantas, suelo, colores…"></textarea>
+                        <details class="pr-clues">
+                            <summary data-en="Clues" data-es="Pistas">Clues</summary>
+                            <ul>
+                                <li data-en="Which part gets direct sun, and which is in shade?" data-es="¿Qué parte recibe sol directo y cuál está en sombra?">Which part gets direct sun, and which is in shade?</li>
+                                <li data-en="Are the plants different from one to the other?" data-es="¿Las plantas son distintas entre una y otra?">Are the plants different from one to the other?</li>
+                                <li data-en="What would look different at another time of day?" data-es="¿Qué se vería distinto a otra hora del día?">What would look different at another time of day?</li>
+                            </ul>
+                        </details>
+                    </li>
+                        </ol>
+                        <div class="pr-notes-foot">
+                            <p data-en="Your notes are saved only in this browser." data-es="Tus notas se guardan solo en este navegador.">Your notes are saved only in this browser.</p>
+                            <button class="d-btn is-ghost is-small" id="notes-clear" type="button" hidden data-en="Clear my notes" data-es="Borrar mis notas">Clear my notes</button>
+                            <p class="pr-status" id="notes-status" role="status"></p>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+        <section class="pr-more" id="practice-more" aria-labelledby="more-title" hidden>
+            <div class="d-wrap">
+                <h2 class="d-title" id="more-title" data-en="Keep training your eye" data-es="Sigue entrenando la mirada">Keep training your eye</h2>
+                <ul class="pr-cards" id="more-cards"></ul>
+            </div>
+        </section>
+        <noscript><div class="d-wrap"><p data-en="Enable JavaScript to use this practice." data-es="Activa JavaScript para usar esta práctica.">Enable JavaScript to use this practice.</p></div></noscript>
+    </main>
+    <footer class="site-footer" id="site-footer">
+        <noscript><div class="container footer-legal"><a href="./catalogo.html">Courses</a><a href="./blog.html">Blog</a></div></noscript>
+    </footer>
+
+    <dialog class="cart-dialog" id="cart-dialog" aria-labelledby="cart-title">
+        <div class="dialog-heading"><h2 id="cart-title" data-en="Your cart" data-es="Tu carrito">Your cart</h2><form method="dialog"><button class="button outline" aria-label="Close cart" data-en-label="Close cart" data-es-label="Cerrar carrito" data-en="Close" data-es="Cerrar">Close</button></form></div>
+        <p class="muted" data-en="Payments are not active yet. No charge will be made." data-es="Los pagos todavía no están activos. No se realizará ningún cobro.">Payments are not active yet. No charge will be made.</p>
+        <div id="cart-items"></div>
+        <div class="dialog-footer"><strong id="cart-total"></strong><button class="button dark" id="checkout" type="button" data-en="Go to payment" data-es="Ir a pagar">Go to payment</button></div>
+        <p id="checkout-status" class="muted" role="status"></p>
+    </dialog>
+</body>
+</html>

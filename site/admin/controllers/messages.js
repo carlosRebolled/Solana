@@ -6,22 +6,40 @@ import { can } from '../core/state.js';
 import { tr } from '../core/language.js';
 import { Feedback, exportUrl } from '../models/site.js';
 import { Chats } from '../models/chat.js';
+import { Handoffs } from '../models/team.js';
 import { composeMail } from './mails.js';
+import { handBack, mountDesk, passOn } from './team.js';
+import { index as reviewsIndex } from './reviews.js';
 import { messagesPage, messageQuery, belongs, chatReplyForm, replySubject } from '../views/messages.js';
 
-const FILTERS = ['estado', 'q', 'tipo', 'respuesta'];
+const FILTERS = ['estado', 'q', 'tipo', 'respuesta', 'mensaje'];
 
 // `updateBadge` actualiza el contador del menú y devuelve cuántos hay de cada uno.
 export async function index({ el, query, updateBadge }) {
+    if (query.get('ver') === 'opiniones') return reviewsIndex({ el, query });
     const filters = readFilters(query, FILTERS);
     const data = await Feedback.list({ ...messageQuery(filters), page: Number(query.get('page')) || 1 });
-    const options = { data, filters, exportUrl: await exportUrl('feedback', messageQuery(filters)), canMail: can('mail'), canChat: can('chat'), canUsers: can('users'), open: new Set([query.get('abrir')]) };
+    const options = { data, filters, exportUrl: await exportUrl('feedback', messageQuery(filters)), canMail: can('mail'), canChat: can('chat'), canUsers: can('users'), open: new Set([query.get('abrir') || filters.mensaje]) };
+    const aside = { aside: !options.canMail };
     el.innerHTML = messagesPage(options);
     updateBadge(data.counts);
 
     const list = el.querySelector('#feedback-list');
     const itemOf = (row) => data.feedback.find(({ id }) => String(id) === row.dataset.id);
-    list.addEventListener('toggle', (event) => { if (event.target.matches('.adm-msg')) options.open[event.target.open ? 'add' : 'delete'](event.target.dataset.id); }, true);
+    // Lo que el equipo tiene anotado se dibuja al abrir cada mensaje.
+    const targetOf = (item) => ({ type: 'feedback', id: item.id, name: item.name || tr('Esta persona', 'This person') });
+    function drawDesk(row) {
+        const slot = row?.querySelector('[data-desk-slot]');
+        const item = row && itemOf(row);
+        if (!slot || slot.childElementCount || !item?.desk) return;
+        mountDesk(slot, targetOf(item), item.desk, { onChange: (desk) => { item.desk = desk; } });
+    }
+    list.addEventListener('toggle', (event) => {
+        if (!event.target.matches('.adm-msg')) return;
+        options.open[event.target.open ? 'add' : 'delete'](event.target.dataset.id);
+        if (event.target.open) drawDesk(event.target);
+    }, true);
+    for (const row of list.querySelectorAll('.adm-msg[open]')) drawDesk(row);
 
     // Lo que se escribió en la nota. Si no se tocó, no se manda: con esta página abierta, otra persona pudo dejar otra.
     const noteOf = (row) => { const field = row.querySelector('[name="admin_note"]'); return field.value === field.defaultValue ? undefined : field.value.trim(); };
@@ -45,7 +63,11 @@ export async function index({ el, query, updateBadge }) {
     async function changed(row, item) {
         // Si la nota no se pudo guardar (otra persona escribió otra), se dice por qué y el mensaje no se dibuja otra vez: se perdería.
         if (!(await saveNote(row, item).then(() => true, (error) => { fail(error); return false; }))) return updateBadge();
-        if (belongs(item, filters)) redraw(el, messagesPage(options), [`.adm-msg[data-id="${CSS.escape(row.dataset.id)}"]`]);
+        if (belongs(item, filters, aside)) {
+            const mark = `.adm-msg[data-id="${CSS.escape(row.dataset.id)}"]`;
+            redraw(el, messagesPage(options), [mark]);
+            drawDesk(el.querySelector(mark));
+        }
         else leave(row, item);
         const counts = await updateBadge();
         if (!counts || !el.isConnected) return;
@@ -101,6 +123,7 @@ export async function index({ el, query, updateBadge }) {
         if (!button || button.type === 'submit') return;
         const row = button.closest('[data-id]');
         const item = itemOf(row);
+        if (button.matches('[data-seen]')) return busy(button, async () => { await Handoffs.seen(button.dataset.seen); item.desk.handoff.seen = true; await changed(row, item); });
         if (button.matches('[data-chat]')) return replyInChat(row, item);
         if (button.matches('[data-reply]')) return replyByMail(button, row, item);
         if (button.matches('[data-status]')) return busy(button, async () => {
@@ -110,9 +133,13 @@ export async function index({ el, query, updateBadge }) {
             await changed(row, item);
         });
         if (button.matches('[data-escalate]')) return busy(button, async () => {
-            item.escalated_at = (await Feedback.escalate(item.id, button.dataset.escalate === 'yes')).escalated_at;
-            toast(item.escalated_at ? tr('Listo: la administración lo ve en su inicio y en «Para la administración».', 'Done: administrators see it in their overview and under “For administrators”.') : tr('El mensaje ya no está entre los de la administración.', 'The message is no longer with the administrators.'));
-            await changed(row, item);
+            const moved = async (answer, resolved = false) => { Object.assign(item, { escalated_at: answer.escalated_at, desk: answer.desk ?? item.desk, ...(resolved ? { status: 'resolved' } : {}) }); await changed(row, item); };
+            if (button.dataset.escalate === 'yes') return passOn(targetOf(item), moved);
+            const { handoff } = item.desk ?? {};
+            if (can('mail') && handoff?.open && !handoff.mine) return handBack(targetOf(item), handoff, moved);
+            const answer = await Handoffs.settle('feedback', item.id);
+            toast(tr('El mensaje ya no está entre los de la administración.', 'The message is no longer with the administrators.'));
+            return moved(answer);
         });
         if (!button.matches('[data-delete]') || !(await confirmAction(tr('Se borrará el mensaje. Esto no se puede deshacer.', 'The message will be deleted. This can’t be undone.'), { label: tr('Borrar mensaje', 'Delete message'), title: tr('¿Borrar el mensaje?', 'Delete the message?') }))) return;
         if (!(await busy(button, async () => { await Feedback.remove(item.id); return true; }))) return;

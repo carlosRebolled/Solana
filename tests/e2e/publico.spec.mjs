@@ -106,7 +106,7 @@ test.describe('pagos por abrir (servidor sin PayPal)', () => {
         await open(page, '/');
         // Una nota por curso con precio; «Próximamente» ya dice lo suyo.
         await expect(page.locator('.home-course .pay-soon')).toHaveText(['Los pagos se abren pronto', 'Los pagos se abren pronto']);
-        await expect(page.locator('.home-assure li').nth(1)).toHaveText('Pagos con PayPal: se abren pronto');
+        await expect(page.locator('.home-assure li').nth(1)).toHaveText('PayPal: se abre pronto');
         const question = page.locator('#faq details', { hasText: '¿Cómo pago?' });
         await question.locator('summary').click();
         await expect(question.locator('p')).toContainText('Los pagos se abren pronto: todavía no se puede comprar, pero puedes guardar cursos en tu carrito.');
@@ -117,6 +117,27 @@ test.describe('pagos por abrir (servidor sin PayPal)', () => {
         await open(page, '/organizaciones.html');
         await expect(page.locator('.org-lead')).toContainText('los pagos en línea se abren pronto');
         await expect(page.locator('.org-points li').first()).toContainText('Los pagos con PayPal se abren pronto');
+    });
+
+    test('la ficha ofrece qué leer mientras tanto en computadora; en el celular no, y si ya es tuyo tampoco', async ({ page }) => {
+        const answer = await withServer(page, { '/api/posts': { posts: [{ id: 'cuaderno-de-campo', topic: 'campo', image: 'field', course_id: 'campo', title_es: 'Cómo empezar un cuaderno de campo', excerpt_es: 'Qué anotar.', body_es: 'Texto.', published_at: '2026-12-15' }] } });
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await open(page, '/curso.html?curso=campo');
+        await expect(page.locator('#course-wait')).toBeVisible();
+        await expect(page.locator('#course-wait a')).not.toHaveCount(0);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(page.locator('#course-wait')).toBeHidden();
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await expect(page.locator('#course-wait')).toBeVisible();
+        answer('/api/me', signedIn({ course: 'campo', source: 'purchase' }));
+        await page.reload();
+        await expect(page.locator('#buy-price')).toHaveText('✓ Ya lo tienes');
+        await expect(page.locator('#course-wait')).toBeHidden();
+    });
+
+    test('la descripción de Organizaciones no promete una compra que todavía no se puede hacer', async ({ page }) => {
+        await page.goto('/organizaciones.html');
+        for (const tag of ['meta[name="description"]', 'meta[property="og:description"]']) await expect(page.locator(tag)).not.toHaveAttribute('content', /today|hoy/i);
     });
 
     test('también en inglés, y al cambiar de idioma sin recargar', async ({ page }) => {
@@ -131,7 +152,7 @@ test.describe('pagos por abrir (servidor sin PayPal)', () => {
         await expect(page.locator('#checkout')).toHaveText('View my order');
         await open(page, '/');
         await expect(page.locator('.home-course .pay-soon').first()).toHaveText('Payments open soon');
-        await expect(page.locator('.home-assure li').nth(1)).toHaveText('PayPal payments: opening soon');
+        await expect(page.locator('.home-assure li').nth(1)).toHaveText('PayPal: opening soon');
     });
 
     test('quien ya tiene el curso no ve avisos de pago', async ({ page }) => {
@@ -466,7 +487,9 @@ test('catálogo: las escuelas sin cursos dicen «Próximamente» y al elegirlas 
     expect(soon.length).toBeGreaterThan(0);
     expect(await school.locator('option', { hasText: 'Próximamente' }).evaluateAll((options) => options.map((option) => option.value))).toEqual(soon.map(({ id }) => id));
     await school.selectOption(soon[0].id);
-    await expect(page.locator('.cat-empty p').first()).toHaveText('Los cursos de esta escuela llegan pronto.');
+    // La cabecera de la escuela lo dice; no sale el aviso de «ningún curso coincide».
+    await expect(page.locator('.cat-school')).toContainText('Todavía sin cursos abiertos');
+    await expect(page.locator('.cat-empty')).toHaveCount(0);
     await setLanguage(page, 'en');
     await expect(school.locator('option', { hasText: 'Coming soon' })).toHaveCount(soon.length);
 });
@@ -488,6 +511,31 @@ test.describe('buscador', () => {
         await panel.locator('.d-search-close').click();
         await expect(panel).toBeHidden();
         await expect(input).toHaveValue('biodiversidad');
+    });
+
+    test('se encuentra dónde verificar un certificado y dónde usar una beca, en los dos idiomas', async ({ page }) => {
+        await open(page, '/organizaciones.html');
+        await expect(page.locator('.org-points a[href="./certificado.html"]')).toHaveText('Verificar un certificado');
+        await expect(page.locator('#site-footer a[href="./certificado.html"]')).toHaveText('Verificar un certificado');
+        const input = page.locator('#search-input');
+        const first = page.locator('#search-option-0');
+        await input.click();
+        for (const word of ['verify', 'verificar', 'folio', 'certificate', 'certificado']) {
+            await input.fill(word);
+            await expect(first, word).toHaveAttribute('href', './certificado.html');
+        }
+        for (const word of ['scholarship', 'beca', 'becas']) {
+            await input.fill(word);
+            await expect(first, word).toHaveAttribute('href', /#beca$/);
+        }
+        // Buscar el curso no trae la beca.
+        await input.fill('campo');
+        await expect(page.locator('#search-panel .d-search-row[href$="#beca"]')).toHaveCount(0);
+        // Sin sesión, la ficha dice que primero hay que entrar.
+        await input.fill('beca');
+        await first.click();
+        await expect(page.locator('#buy-message')).toContainText('Para usar tu beca, primero inicia sesión.');
+        await expect(page.locator('#scholarship-toggle')).toBeInViewport();
     });
 
     test('el texto de ejemplo nunca se corta: si no cabe, dice «Buscar»', async ({ page }) => {
@@ -759,10 +807,11 @@ test('portada: las copias escritas en el HTML son las de photos.js', () => {
 test('celular de alta densidad: las tarjetas bajan la copia de 960 px, no la de 1280', async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, reducedMotion: 'reduce' });
     const page = await context.newPage();
-    for (const [path, cards] of [['/', '.home-course-media img, .editorial-card .post-media img'], ['/blog.html', '.editorial-card .post-media img'], ['/catalogo.html', '.course-row-media img']]) {
+    for (const [path, cards] of [['/', '.home-course-media img[srcset], .editorial-card .post-media img'], ['/blog.html', '.editorial-card .post-media img'], ['/catalogo.html', '.course-row-media img[srcset]']]) {
         await open(page, path);
         const images = page.locator(cards);
-        expect(await images.count(), path).toBeGreaterThan(2);
+        // Las láminas de los cursos por abrir tienen un solo tamaño (780 px, unos 170 KB): no cuentan aquí.
+        expect(await images.count(), path).toBeGreaterThan(1);
         for (const image of await images.all()) {
             await image.scrollIntoViewIfNeeded();
             await expect.poll(() => image.evaluate((node) => node.complete && node.currentSrc.split('/media/')[1]), path).toMatch(/^960\//);

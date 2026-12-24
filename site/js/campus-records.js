@@ -36,7 +36,7 @@ export function requirementsList(item, { icon, opensText = () => '', cert = null
         <ul class="need-list">
             ${step(need.lessonsDone ? 'done' : 'pending', need.total ? tr(`Completar ${need.total === 1 ? 'la clase' : `las ${need.total} clases`}`, `Complete ${need.total === 1 ? 'the lesson' : `all ${need.total} lessons`}`) : tr('Completar las clases', 'Complete the lessons'), lessons)}
             ${step(need.finished ? 'done' : 'pending', tr('Recibir tu certificado', 'Get your certificate'), certificate)}
-            ${step('info', tr('Sin examen', 'No exam'), `${tr('Tampoco hay tareas que entregar.', 'There is nothing to hand in either.')}${cert ? '' : ` ${tr('El certificado saldrá a nombre de', 'The certificate will be issued to')} <b>${esc(holder())}</b>. <a class="need-check" href="#perfil">${tr('Revisar mi nombre', 'Check my name')}</a>`}`)}
+            ${step('info', tr('Sin examen final', 'No final exam'), `${tr('Las tareas del curso son para practicar: no hacen falta para el certificado.', 'Course assignments are for practice: you don’t need them for the certificate.')}${cert ? '' : ` ${tr('El certificado saldrá a nombre de', 'The certificate will be issued to')} <b>${esc(holder())}</b>. <a class="need-check" href="#perfil">${tr('Revisar mi nombre', 'Check my name')}</a>`}`)}
         </ul></div>`;
 }
 
@@ -93,7 +93,7 @@ function body() {
     const items = tools.items();
     const sources = tools.sources();
     const rows = recordRows(items, sources);
-    if (!rows.length) return emptyBox(tr('Tu historial empieza con tu primer curso. Cuando te matricules, aquí quedarán la fecha, tu avance y tu certificado.', 'Your record starts with your first course. Once you enroll, the date, your progress and your certificate will be kept here.'), '#catalogo', tr('Ver el catálogo', 'View the catalog'));
+    if (!rows.length) return emptyBox(tr('Tu historial empieza con tu primer curso. Cuando te matricules, aquí quedarán la fecha, tu avance y tu certificado.', 'Your record starts with your first course. Once you enroll, the date, your progress and your certificate will be kept here.'), '#catalogo', tr('Ver el catálogo', 'View the catalog'), 'cartago');
     const sum = totals(rows);
     const withHours = rows.some((row) => row.seconds !== null);
     const labels = [tr('Matrícula', 'Enrolled'), tr('Avance', 'Progress'), ...(withHours ? [tr('Horas de clase', 'Lesson hours')] : []), tr('Estado', 'Status'), tr('Certificado', 'Certificate')];
@@ -155,7 +155,7 @@ export function recordDocument(rows) {
         summary: [[String(sum.courses), tr('Cursos', 'Courses')], [String(sum.lessons), tr('Clases completadas', 'Lessons completed')], ...(sum.seconds === null ? [] : [[hours(sum.seconds), tr('Horas de clase vistas', 'Lesson hours seen')]]), [String(sum.certificates), tr('Certificados vigentes', 'Valid certificates')]],
         columns: columns.map(([label, width], index) => ({ label, width, ...(index === columns.length - 1 ? { align: 'right' } : {}) })),
         rows: rows.map((row) => [row.level ? `${row.title} · ${row.level}` : row.title, [dateText(row), sourceText(row)].filter(Boolean).join(' · '), lessonsText(row), ...(withHours ? [row.seconds === null ? '—' : hours(row.seconds)] : []), statusText(row), row.cert ? `${row.cert.folio}${row.cert.demo ? '' : ` ${day(row.cert.issuedAt)}`}` : '—']),
-        notes: [`${DISCLAIMER()} ${tr('Cada estudiante marca sus clases al terminarlas; los cursos no tienen examen.', 'Students mark each lesson when they finish it; courses have no exam.')}${withHours ? ` ${tr('Las horas son la duración de los videos de cada curso.', 'Hours are the length of each course’s videos.')}` : ''}`,
+        notes: [`${DISCLAIMER()} ${tr('Cada estudiante marca sus clases al terminarlas; los cursos no tienen examen final.', 'Students mark each lesson when they finish it; courses have no final exam.')}${withHours ? ` ${tr('Las horas son la duración de los videos de cada curso.', 'Hours are the length of each course’s videos.')}` : ''}`,
             ...(rows.some((row) => row.cert && !row.cert.demo) ? [tr(`Cada certificado se comprueba con su folio en ${location.host}/certificado.`, `Each certificate can be verified with its number at ${location.host}/certificado.`)] : [])],
         ...shared()
     };

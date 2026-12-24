@@ -1,9 +1,10 @@
 // Vistas de personas: lista, ficha y alta de cuenta.
 import { esc, money, day, when, clock, badge, orderBadge, pill, plural, dateText, deviceName, emailText, courseState, STATUS, SOURCES, KINDS, PROVIDERS } from '../core/format.js';
-import { avatar, field, select, check, factRow, formFoot, head, empty, noMatches, pager, csvLink, person, rowMenu } from '../core/html.js';
-import { exportLabel, filterBar, filterCheck, filterDate, filterSelect, filterSummary, hasFilters, listUrl, moreFilters, searchLabel } from '../core/filters.js';
+import { avatar, field, select, check, factRow, formFoot, head, empty, noMatches, pager, downloadMenu, person, rowMenu } from '../core/html.js';
+import { exportNote, filterBar, filterCheck, filterDate, filterSelect, filterSummary, hasFilters, listUrl, moreFilters, searchLabel } from '../core/filters.js';
 import { meter } from '../core/charts.js';
 import { auditDetail, auditPhrase } from './site.js';
+import { accessChoice, passwordSection, rolePassword } from './passwords.js';
 import { tr, pick, inLang, named, locale } from '../core/language.js';
 import { countries, educationLevels } from '../../js/account-fields.js';
 
@@ -26,7 +27,7 @@ export function signInMethods(user, identities = []) {
     const items = [];
     if (user.hasPassword !== false) items.push(`<li><span>${tr('Correo y contraseña', 'Email and password')}</span><span>${tr('Sí', 'Yes')}</span></li>`);
     for (const identity of identities) items.push(`<li><span>${esc(PROVIDER_NAMES[identity.provider] ?? identity.provider)}</span><span>${esc(identity.email ?? '')}${identity.last_used_at ? ` · ${tr('último uso', 'last used')} ${when(identity.last_used_at)}` : ''}</span></li>`);
-    if (!items.length) items.push(`<li class="adm-muted">${tr('Todavía no eligió contraseña. Usa «Enlace para nueva contraseña» si la necesita.', 'They haven’t chosen a password yet. Use “Link for a new password” if they need one.')}</li>`);
+    if (!items.length) items.push(`<li class="adm-muted">${tr('Todavía no eligió contraseña. Puedes ponérsela en «Contraseña».', 'They haven’t chosen a password yet. You can set one under “Password”.')}</li>`);
     return `<ul class="adm-list" id="sign-in-list">${items.join('')}</ul>`;
 }
 
@@ -87,7 +88,7 @@ export function usersPage({ data, q = '', role = '', filters: given = {}, course
     const filters = { ...Object.fromEntries(USER_FILTERS.map((name) => [name, ''])), q, rol: role, ...given };
     const team = filters.rol === 'team';
     const all = data.accounts ?? data.total;
-    return `${head(tr('Personas', 'People'), tr(`${plural(all, 'cuenta', 'cuentas')} de estudiantes y del equipo.`, `${plural(all, 'account', 'accounts')} for students and the team.`), `${csvLink(exportUrl, tr('personas', 'people'), exportLabel(filters, data.total))}${accessUrl ? csvLink(accessUrl, tr('accesos', 'access'), hasFilters(filters) ? tr('Descargar sus accesos', 'Download their course access') : tr('Descargar accesos', 'Download course access')) : ''}<button class="adm-btn ghost" type="button" data-new-team>${tr('Nuevo colaborador', 'New collaborator')}</button><button class="adm-btn" type="button" id="new-user">${tr('Nueva cuenta', 'New account')}</button>`)}
+    return `${head(tr('Personas', 'People'), tr(`${plural(all, 'cuenta', 'cuentas')} de estudiantes y del equipo.`, `${plural(all, 'account', 'accounts')} for students and the team.`), `${downloadMenu([{ kind: 'users', name: tr('Personas', 'People'), file: tr('personas', 'people'), url: exportUrl, query: userQuery(filters) }, ...(accessUrl ? [{ kind: 'enrollments', name: tr('Accesos a cursos', 'Course access'), file: tr('accesos', 'access'), url: accessUrl, query: userQuery(filters) }] : [])], exportNote(filters, data.total))}<button class="adm-btn ghost" type="button" data-new-team>${tr('Nuevo colaborador', 'New collaborator')}</button><button class="adm-btn" type="button" id="new-user">${tr('Nueva cuenta', 'New account')}</button>`)}
     ${userFilters(filters, courses, data.countries ?? [])}${filterSummary({ section: 'personas', filters, labels: userLabels(courses), ...data, one: tr('cuenta', 'account'), many: tr('cuentas', 'accounts') })}
     <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>${tr('Persona', 'Person')}</th><th>${tr('País', 'Country')}</th><th>${tr('Rol', 'Role')}</th><th>${tr('Cuenta', 'Account')}</th>${team ? `<th class="num">${tr('Cambios (30 días)', 'Changes (30 days)')}</th><th class="num">${tr('Artículos', 'Posts')}</th>` : `<th class="num">${tr('Cursos', 'Courses')}</th><th class="num">${tr('Pagado', 'Paid')}</th>`}<th>${tr('Alta', 'Joined')}</th><th>${tr('Última visita', 'Last visit')}</th></tr></thead><tbody>
     ${data.users.length ? data.users.map((user) => userRow(user, team)).join('') : hasFilters(filters) ? noMatches(8, '#/personas') : empty(tr('No hay cuentas.', 'There are no accounts.'), 8, { name: 'personas' })}
@@ -96,14 +97,14 @@ export function usersPage({ data, q = '', role = '', filters: given = {}, course
 
 const ROLE_OPTIONS = ['student', 'editor', 'admin'].map((key) => [key, STATUS[key][0]]);
 // Qué puede hacer cada rol del equipo (StaffPolicy.js en el servidor).
-const ROLE_HELP = tr('Colaborador: cursos, archivos, escuelas, blog, chat, mensajes y notificaciones. No ve ventas, personas ni ajustes. Administrador: todo.', 'Collaborator: courses, files, schools, blog, chat, messages and notifications. Can’t see sales, people or settings. Administrator: everything.');
+const ROLE_HELP = tr('Colaborador: cursos, tareas y entregas, archivos, escuelas, blog, chat, llamadas, mensajes y notificaciones. No ve ventas, personas ni ajustes. Administrador: todo.', 'Collaborator: courses, assignments and submissions, files, schools, blog, chat, calls, messages and notifications. Can’t see sales, people or settings. Administrator: everything.');
 
-export const newUserForm = (role = 'student') => `<form novalidate><h2>${role === 'editor' ? tr('Nuevo colaborador', 'New collaborator') : tr('Nueva cuenta', 'New account')}</h2><div class="adm-form">
+export const newUserForm = (role = 'student', { demo = false } = {}) => `<form novalidate><h2>${role === 'editor' ? tr('Nuevo colaborador', 'New collaborator') : tr('Nueva cuenta', 'New account')}</h2><div class="adm-form">
     ${field('firstName', tr('Nombre', 'First name'), '', { required: true, attrs: 'maxlength="60" autofocus' })}${field('lastName', tr('Apellidos', 'Last name'), '', { required: true, attrs: 'maxlength="80"' })}
     ${field('email', tr('Correo', 'Email address'), '', { type: 'email', required: true })}${select('country', tr('País de residencia', 'Country of residence'), countryOptions(''), '')}
-    ${select('role', tr('Rol', 'Role'), ROLE_OPTIONS, role, { help: ROLE_HELP })}
+    ${select('role', tr('Rol', 'Role'), ROLE_OPTIONS, role, { help: ROLE_HELP, wide: true })}
+    ${accessChoice(demo)}
     ${detailFields()}
-    <p class="wide adm-muted adm-small">${tr('No escribas una contraseña por la persona: se crea un enlace (válido 72 horas) para que ella elija la suya. Envíaselo por un canal de confianza.', 'Don’t set a password for them: a link is created (valid for 72 hours) so they can choose their own. Send it to them through a channel you trust.')}</p>
     </div>${formFoot(role === 'editor' ? tr('Crear colaborador', 'Create collaborator') : tr('Crear cuenta', 'Create account'))}</form>`;
 
 // Texto para mandarle el enlace a una cuenta nueva, en el idioma del panel (todavía no se sabe el de la persona). `panel`: dirección del panel, para quien es del equipo.
@@ -150,7 +151,7 @@ export function creditsSection(credits = {}) {
 }
 
 // La ficha se vuelve a dibujar por tarjetas (ver controllers/users.js): cada una se busca con su selector.
-export const USER_PARTS = ['.adm-head', '#user-facts', '#user-work', '#user-mails', '#user-leads', '#user-account', '#user-access', '#user-orders', '#credits-card', '#certificates-card', '#user-sessions', '#user-messages'];
+export const USER_PARTS = ['.adm-head', '#user-facts', '#user-work', '#user-mails', '#user-leads', '#user-account', '#user-password', '#user-access', '#user-orders', '#credits-card', '#certificates-card', '#user-sessions', '#user-messages'];
 
 // Avance en un curso: «6 de 8 clases», su barra y la última vez que completó una.
 export function courseProgress(row) {
@@ -191,28 +192,30 @@ export function userPage({ data, courses, self, back = '#/personas', canChat = f
         <div id="user-facts">${factRow([[tr('Última visita', 'Last visit'), seen ? when(seen) : tr('Nunca entró', 'Never signed in')], [tr('Cursos', 'Courses'), esc(data.enrollments.length)], [tr('Pagado', 'Paid'), paid.length ? [...new Set(paid.map((order) => order.currency))].map((currency) => money(paid.filter((order) => order.currency === currency).reduce((sum, order) => sum + order.total - (order.refunded ?? 0), 0), currency)).join(' + ') : '—'], [tr('Créditos', 'Credits'), esc(data.credits?.balance ?? 0)], [tr('Cuenta desde', 'Joined'), day(user.createdAt)]])}</div>
         ${workSection(user, data.work)}
         <div class="adm-two">
-        <section class="adm-card" id="user-account"><h2>${tr('Cuenta', 'Account')}</h2><form id="user-form" class="adm-form" novalidate>
+        <div class="adm-column"><section class="adm-card" id="user-account"><h2>${tr('Cuenta', 'Account')}</h2><form id="user-form" class="adm-form" novalidate>
             ${field('firstName', tr('Nombre', 'First name'), user.firstName ?? user.name, { required: true, attrs: 'maxlength="60"' })}${field('lastName', tr('Apellidos', 'Last name'), user.lastName ?? '', { required: true, attrs: 'maxlength="80"' })}
             ${field('email', tr('Correo', 'Email address'), user.email, { type: 'email', required: true, help: data.identities?.length ? tr('Si lo cambias, ya no podrá entrar con el Google, Microsoft o Apple del correo anterior.', 'If you change it, they will no longer be able to sign in with the Google, Microsoft or Apple account from the old email address.') : '' })}${select('country', tr('País de residencia', 'Country of residence'), countryOptions(user.country), user.country ?? '')}
             ${select('role', tr('Rol', 'Role'), ROLE_OPTIONS, user.role, { attrs: self ? 'disabled' : '', help: user.role === 'student' ? '' : ROLE_HELP })}
             ${select('status', tr('Estado', 'Status'), [['active', tr('Activa', 'Active')], ['disabled', tr('Desactivada (no puede entrar)', 'Deactivated (can’t sign in)')]], user.status, { attrs: self ? 'disabled' : '' })}
+            ${rolePassword(self)}
             ${detailFields(user)}
             <div class="wide">${check('marketing', tr('Acepta recibir novedades y promociones por correo', 'Agrees to receive news and offers by email'), user.marketing)}<small class="adm-muted adm-small">${tr('Quítalo si la persona pide no recibir más correos de promoción. Queda la fecha del cambio.', 'Clear this if the person asks not to receive any more promotional emails. The date of the change is kept.')}</small></div>
             <div class="wide"><h3 class="adm-small">${tr('Lo que aceptó al registrarse', 'What they accepted when they signed up')}</h3>${consentList(user)}</div>
             <div class="wide"><h3 class="adm-small">${tr('Cómo entra', 'How they sign in')}</h3>${signInMethods(user, data.identities)}</div>
             <p class="adm-muted adm-small wide">${tr('Alta', 'Joined')} ${day(user.createdAt)} · ${tr('último inicio de sesión', 'last sign-in')}: ${when(user.lastLoginAt)}${self ? tr(' · Es tu cuenta: no puedes cambiar tu propio rol ni desactivarla.', ' · This is your account: you can’t change your own role or deactivate it.') : ''}</p>
             <div class="adm-form-foot wide"><p class="adm-error" role="alert"></p><button class="adm-btn" type="submit">${tr('Guardar', 'Save')}</button></div></form></section>
-        <div class="adm-column"><section class="adm-card" id="user-access"><h2>${tr('Acceso a cursos', 'Course access')}</h2>
+        ${sessionsSection(data.sessions)}</div>
+        <div class="adm-column">${passwordSection(user, { self, demo, identities: data.identities })}
+        <section class="adm-card" id="user-access"><h2>${tr('Acceso a cursos', 'Course access')}</h2>
             <ul class="adm-list" id="enrollment-list">${data.enrollments.length ? data.enrollments.map((row) => `<li data-course="${esc(row.course_id)}"><span><a href="#/cursos/${esc(row.course_id)}">${esc(named(row))}</a><br><span class="adm-muted adm-small">${esc(SOURCES[row.source])}${row.order_id ? ` · ${esc(row.order_id)}` : ''}${row.granted_by_name ? ` · ${tr('por', 'by')} ${esc(row.granted_by_name)}` : ''} · ${tr('desde el', 'since')} ${day(row.granted_at)}</span><br>${courseProgress(progress[row.course_id])}</span><button class="adm-btn danger sm" type="button" data-revoke>${tr('Quitar', 'Remove')}</button></li>`).join('') : `<li class="adm-muted">${tr('Sin cursos.', 'No courses.')}</li>`}</ul>
-            <form id="grant-form" class="adm-toolbar" style="margin-top:14px">${select('course', tr('Dar acceso a', 'Give access to'), courses.filter((course) => !owned.has(course.id)).map((course) => [course.id, `${inLang(course)} (${STATUS[courseState(course)][0]})`]), '')}${select('source', tr('Motivo', 'Reason'), [['admin', tr('Acceso manual', 'Manual access')], ['scholarship', tr('Beca', 'Scholarship')], ['free', tr('Gratis', 'Free')]], 'admin')}<button class="adm-btn" type="submit">${tr('Dar acceso', 'Give access')}</button></form>
+            <form id="grant-form" novalidate class="adm-toolbar" style="margin-top:14px">${select('course', tr('Dar acceso a', 'Give access to'), courses.filter((course) => !owned.has(course.id)).map((course) => [course.id, `${inLang(course)} (${STATUS[courseState(course)][0]})`]), '')}${select('source', tr('Motivo', 'Reason'), [['admin', tr('Acceso manual', 'Manual access')], ['scholarship', tr('Beca', 'Scholarship')], ['free', tr('Gratis', 'Free')]], 'admin')}<button class="adm-btn" type="submit">${tr('Dar acceso', 'Give access')}</button></form>
         </section>
         <section class="adm-card" id="user-messages"><h2>${tr('Mensajes que envió', 'Messages they sent')}</h2>${data.feedback.length ? `<p class="adm-small"><a href="${esc(listUrl('mensajes', { estado: 'todos', q: user.email }))}">${tr('Verlos en «Mensajes»', 'View them in “Messages”')}</a></p>` : ''}<ul class="adm-list">${data.feedback.length ? data.feedback.map((item) => `<li><span>${esc(item.message)}<br><span class="adm-muted adm-small">${esc(KINDS[item.kind])} · ${day(item.created_at)}</span></span>${badge(item.status)}</li>`).join('') : `<li class="adm-muted">${tr('Ninguno.', 'None.')}</li>`}</ul></section>
-        ${mailsSection(user, data.mails)}${leadsSection(data.leads)}</div></div>
+        ${mailsSection(user, data.mails)}${leadsSection(data.leads)}
+        ${certificatesSection(data.certificates, data.scholarships)}</div></div>
         <section class="adm-card" id="user-orders"><h2>${tr('Pedidos', 'Orders')}</h2><div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>${tr('Pedido', 'Order')}</th><th>${tr('Estado', 'Status')}</th><th>${tr('Medio', 'Method')}</th><th class="num">Total</th><th>${tr('Fecha', 'Date')}</th></tr></thead><tbody>
             ${data.orders.length ? data.orders.map((order) => `<tr><td class="is-main" data-label="${tr('Pedido', 'Order')}"><button class="adm-link" type="button" data-order-detail="${esc(order.id)}">${esc(order.id)}</button></td><td class="is-state" data-label="${tr('Estado', 'Status')}">${orderBadge(order)}</td><td data-label="${tr('Medio', 'Method')}">${esc(PROVIDERS[order.provider])}</td><td class="num" data-label="Total">${money(order.total, order.currency)}</td><td data-label="${tr('Fecha', 'Date')}">${when(order.created_at)}</td></tr>`).join('') : empty(tr('Sin pedidos.', 'No orders.'), 5)}
         </tbody></table></div></section>
         ${creditsSection(data.credits)}
-        ${certificatesSection(data.certificates, data.scholarships)}
-        ${sessionsSection(data.sessions)}
         <p class="adm-small"><a href="${esc(listUrl('registro', { q: user.id }))}">${tr('Ver en el registro los cambios hechos a esta cuenta', 'View the changes made to this account in the activity log')}</a></p>`;
 }

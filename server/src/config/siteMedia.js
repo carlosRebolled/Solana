@@ -25,6 +25,8 @@ export const SITE_MEDIA = [
     ['grabado-monteverde.jpg', 'images/grabado-monteverde.jpg', 'Grabados del inicio de sesión'],
     ['grabado-corcovado.jpg', 'images/grabado-corcovado.jpg', 'Grabados del inicio de sesión'],
     ['grabado-irazu.jpg', 'images/grabado-irazu.jpg', 'Grabados del inicio de sesión'],
+    // La flor de Solara grabada (scripts/engrave-flower.mjs): el sello «Todo tu campus» del pasaporte de campo (campus-passport.js).
+    ['grabado-flor.jpg', 'images/grabado-flor.jpg', 'Grabados del inicio de sesión'],
     ['solara-flor.png', 'logos/solara-flor.png', 'Marca'],
     ['oportunidad-carrera.png', 'logos/oportunidad-carrera.png', 'Íconos de la portada'],
     ['oportunidad-equipo.png', 'logos/oportunidad-equipo.png', 'Íconos de la portada'],

@@ -24,6 +24,7 @@ const kinds = () => [
 // Tema de las solicitudes sobre datos personales (política de privacidad → «Tus derechos»). El panel →
 // Mensajes muestra este valor tal cual.
 export const PRIVACY_TOPIC = 'datos personales';
+const orgHint = () => tr('Cuéntanos qué tipo de organización es, cuántas personas son y qué les interesa.', 'Tell us the kind of organization, how many people and what interests you.');
 // En la demostración el mensaje no sale del navegador: ahí se da el correo, que sí llega.
 const privacyHint = () => (endpoint()
     ? tr('Dinos si quieres ver, corregir o borrar tus datos, y pon el correo de tu cuenta. Respondemos en un máximo de cinco días hábiles.', 'Tell us whether you want to see, correct or delete your data, and enter your account email. We answer within five business days at most.')
@@ -98,7 +99,8 @@ function validate(form) {
     return errors;
 }
 
-async function deliver(entry) {
+// También lo usa el formulario de Organizaciones (org-form.js).
+export async function deliver(entry) {
     if (endpoint()) {
         // X-Solara: el servidor rechaza los envíos de otros sitios que no llevan esta cabecera.
         const response = await fetch(endpoint(), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Solara': '1' }, body: JSON.stringify(entry) });
@@ -114,7 +116,7 @@ async function deliver(entry) {
 // Lo que depende de lo elegido o escrito: la pista, el botón, el campo del pedido, el contador y el correo.
 function syncForm(form) {
     const kind = kinds().find((item) => item.id === form.elements.kind.value) ?? kinds()[0];
-    const hint = form.elements.topic.value === PRIVACY_TOPIC ? privacyHint() : kind.hint;
+    const hint = form.elements.topic.value === PRIVACY_TOPIC ? privacyHint() : form.elements.topic.value === 'instituciones' ? orgHint() : kind.hint;
     // Un lector de pantalla lee la pista cada vez que se escribe en ella: solo se toca si es otra.
     const hintBox = form.querySelector('.feedback-hint');
     if (hintBox.textContent !== hint) hintBox.textContent = hint;

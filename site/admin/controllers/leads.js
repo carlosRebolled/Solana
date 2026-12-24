@@ -1,7 +1,7 @@
 // Controlador de interesados: lista con filtros, marca de «ya avisado» (de una en una o a varias), descarga (Excel y CSV) y borrado.
 import { refresh } from '../core/events.js';
-import { toast, busy, redraw, confirmAction, startList, bindListSearch, bindFilters, bindRowMenus } from '../core/ui.js';
-import { exportLabel, readFilters } from '../core/filters.js';
+import { toast, busy, redraw, confirmAction, startList, keepAddress, bindListSearch, bindFilters, bindRowMenus } from '../core/ui.js';
+import { exportLabel, listUrl, readFilters } from '../core/filters.js';
 import { Leads } from '../models/leads.js';
 import { exportUrl } from '../models/site.js';
 import { xlsx, XLSX_TYPE } from '../core/xlsx.js';
@@ -10,17 +10,22 @@ import { tr, named } from '../core/language.js';
 import { courseState, plural } from '../core/format.js';
 import { Courses } from '../models/catalog.js';
 import { composeMail } from './mails.js';
+import { saveFile } from '../../js/save-file.js';
+import { notifyEveryone } from './lead-mails.js';
 import { leadsPage, leadsBulk, leadsShown, leadMail, leadQuery, pendingEmails, leadsSheets, leadsFileName, LEAD_FILTERS } from '../views/leads.js';
+
+// Que el curso salga a la venta no basta: con los pagos apagados todavía nadie lo puede comprar.
+const buyable = (course, paymentsOpen) => paymentsOpen && ['published', 'presale'].includes(course && courseState(course)) && (course.price ?? null) !== null;
 
 export async function index({ el, query }) {
     startList(el, tr('Interesados', 'Waitlist'));
     const filters = readFilters(query, LEAD_FILTERS);
-    let [{ leads, total }, csv] = await Promise.all([Leads.list(), exportUrl('leads', leadQuery(filters))]);
+    let [{ leads, total, paymentsOpen }, csv] = await Promise.all([Leads.list(), exportUrl('leads', leadQuery(filters))]);
     const canMail = can('mail');
     // Filas marcadas y, después de copiar correos, a quiénes corresponden.
     const picked = new Set();
     let copied = [];
-    const draw = () => leadsPage({ leads, total, filters, exportUrl: csv, canMail, picked, copied: copied.length });
+    const draw = () => leadsPage({ leads, total, filters, exportUrl: csv, canMail, picked, copied: copied.length, paymentsOpen });
     el.innerHTML = draw();
     if (!leads.length) return;
     const search = bindListSearch(el);
@@ -31,7 +36,7 @@ export async function index({ el, query }) {
 
     function drawBulk() {
         const list = visible();
-        redraw(el, leadsBulk({ picked: picked.size, shown: list.length, pending: pendingEmails(list).length, copied: copied.length }), ['#leads-bulk']);
+        redraw(el, leadsBulk({ picked: picked.size, shown: list.length, pending: pendingEmails(list).length, copied: copied.length, canNotify: canMail }), ['#leads-bulk']);
     }
     // Lo que se descarga es lo que se ve. Al escribir, las filas que ya no se ven dejan de estar marcadas.
     let turn = 0;
@@ -73,7 +78,7 @@ export async function index({ el, query }) {
         const all = await busy(button, () => Courses.all());
         if (!all) return;
         const found = all.find((item) => item.id === lead.course_id);
-        const onSale = ['published', 'presale'].includes(found && courseState(found)) && (found.price ?? null) !== null;
+        const onSale = buyable(found, paymentsOpen);
         // En esta computadora el enlace sería «localhost», que a la otra persona no le abre.
         const link = ['localhost', '127.0.0.1'].includes(location.hostname) ? '' : new URL(`./curso.html?curso=${encodeURIComponent(lead.course_id)}`, location.href).href;
         composeMail(button, { title: tr(`Escribir a ${lead.name}`, `Write to ${lead.name}`), to: lead.email, name: lead.name, ...leadMail(lead, { onSale, link }), fixed: true, done: onSale && !lead.notified_at ? tr('Marcar como avisado', 'Mark as notified') : '', lead: lead.id }, async (done) => {
@@ -83,17 +88,28 @@ export async function index({ el, query }) {
         });
     }
 
+    // Avisar de una vez a todos los pendientes: solo de cursos que ya se pueden comprar.
+    async function writeAll(button, course = '') {
+        const all = await busy(button, () => Courses.all());
+        if (!all) return;
+        const ready = leads.filter((lead) => (!course || lead.course_id === course) && !lead.notified_at && !lead.enrolled && buyable(all.find((item) => item.id === lead.course_id), paymentsOpen));
+        if (!ready.length) return toast(paymentsOpen ? tr('Todavía no hay a quién avisar: esos cursos no se pueden comprar aún.', 'There’s nobody to notify yet: those courses can’t be bought yet.') : tr('Los pagos todavía están apagados: nadie puede comprar el curso. Avísales cuando los enciendas.', 'Payments are still off, so nobody can buy the course. Notify them once you turn payments on.'), false, 'info');
+        return notifyEveryone(button, { leads: ready, course, onDone: async () => { ({ leads } = await Leads.list()); picked.clear(); copied = []; update(); } });
+    }
+    // Desde el Resumen: «#/interesados?curso=aves&avisar=1».
+    if (query.get('avisar') && canMail) {
+        keepAddress(listUrl('interesados', { ...filters }));
+        setTimeout(() => { const button = el.querySelector('[data-notify-all]'); if (button) writeAll(button, filters.curso); });
+    }
+
     el.querySelector('#leads-excel').addEventListener('click', () => {
         const list = visible();
         const file = new Blob([xlsx(leadsSheets(list))], { type: XLSX_TYPE });
-        const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: leadsFileName() });
-        document.body.append(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+        saveFile(file, leadsFileName());
         toast(tr(`Excel descargado con ${plural(list.length, 'interesado', 'interesados')}.`, `Excel file downloaded with ${plural(list.length, 'person', 'people')} on the waitlist.`));
     });
     el.addEventListener('click', async (event) => {
+        if (event.target.closest('[data-notify-all]')) return writeAll(event.target.closest('button'), filters.curso);
         if (event.target.closest('[data-copy-emails]')) {
             const list = visible().filter((lead) => !lead.notified_at && !lead.enrolled);
             const emails = pendingEmails(list).join(', ');

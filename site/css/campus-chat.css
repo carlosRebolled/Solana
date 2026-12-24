@@ -18,7 +18,7 @@ html:root body.campus-ui.has-chat .help-chat { bottom: calc(max(1rem, env(safe-a
 html:root body.campus-ui.has-chat .help-panel { max-height: calc(100dvh - var(--chat-top, 4rem) - var(--campus-tabbar-h, 0px) - 2rem) !important; }
 /* Al final de la página, el botón no tapa el pie. */
 html:root body.campus-ui.has-chat .campus-foot { padding-bottom: 5.25rem; }
-html:root body.campus-ui.has-chat:has(.chat-slot) .campus-foot { padding-bottom: 2rem; }
+html:root body.campus-ui.has-chat:has(.chat-slot) .campus-foot { padding-right: 2rem; padding-bottom: 2rem; }
 
 /* ── Ventana ── */
 html:root body.campus-ui .chat-panel { position: fixed; right: max(1.25rem, env(safe-area-inset-right)); bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + var(--campus-tabbar-h, 0px) + 3.75rem); z-index: 34; box-sizing: border-box; display: flex; width: 24rem; max-width: calc(100vw - 2.5rem); height: 36rem; max-height: calc(100dvh - var(--chat-top, 4rem) - var(--campus-tabbar-h, 0px) - 5.75rem); overflow: hidden; border: 1px solid var(--d-line-strong); border-radius: var(--c-r, 1.25rem); background: var(--d-bg); box-shadow: 0 24px 60px -16px rgb(0 0 0 / .5); }
@@ -103,7 +103,7 @@ html:root body.campus-ui .chat-loading > span:not(.sr-only) { width: 62%; height
 html:root body.campus-ui .chat-loading > span:nth-of-type(3) { justify-self: end; width: 48%; }
 
 /* ── Escribir ── */
-html:root body.campus-ui .chat-form { flex: none; display: grid; gap: 0.5rem; margin: 0; padding: 0.75rem 1rem 0.625rem; border-top: 1px solid var(--d-line); background: var(--d-alt); }
+html:root body.campus-ui .chat-form { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; margin: 0; padding: 0.75rem 1rem 0.625rem; border-top: 1px solid var(--d-line); background: var(--d-alt); }
 html:root body.campus-ui .is-sheet .chat-form { padding-bottom: max(0.625rem, env(safe-area-inset-bottom)); }
 html:root body.campus-ui .chat-chip { justify-self: start; display: inline-flex; align-items: center; gap: 0.25rem; min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0; padding: 0.125rem 0.125rem 0.125rem 0.75rem; border: 1px solid var(--d-line-strong); border-radius: 1rem; background: color-mix(in srgb, var(--d-accent) 12%, transparent); color: var(--d-text); font: 400 0.75rem/1.4 var(--d-font); }
 html:root body.campus-ui .chat-chip span { min-width: 0; overflow-wrap: anywhere; }
@@ -140,6 +140,8 @@ html:root body.campus-ui .chat-box { container: chat-box / inline-size; }
     html:root body.campus-ui .chat-log { padding: 0.75rem; }
     html:root body.campus-ui .chat-item { max-width: 94%; }
     html:root body.campus-ui .chat-field textarea { font-size: 0.875rem; }
+    html:root body.campus-ui .chat-quick { padding-inline: 0.375rem; font-size: 0.6875rem; }
+    html:root body.campus-ui .chat-quick .cp-icon:first-child { display: none; }
 }
 
 /* Aviso «El equipo te respondió». */
@@ -147,7 +149,7 @@ html:root body.campus-ui .chat-toast-open { margin: 0; padding: 0.125rem 0; bord
 
 /* ── Sección #chat ── */
 html:root body.campus-ui .chat-page { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; align-items: start; gap: 1.5rem; }
-html:root body.campus-ui .chat-slot { box-sizing: border-box; display: flex; height: clamp(22rem, calc(100dvh - var(--env-banner-h, 0px) - 16rem), 48rem); overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--c-r, 1.25rem); background: var(--d-bg); }
+html:root body.campus-ui .chat-slot { box-sizing: border-box; display: flex; height: clamp(calc(22rem - var(--campus-sync-h, 0px)), calc(100dvh - var(--env-banner-h, 0px) - 16rem - var(--campus-sync-h, 0px)), 48rem); overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--c-r, 1.25rem); background: var(--d-bg); }
 html:root body.campus-ui .chat-slot .chat-tool, html:root body.campus-ui .chat-slot .chat-foot .chat-link { display: none; }
 html:root body.campus-ui .chat-slot .chat-log { padding: 1.25rem 1.5rem; }
 html:root body.campus-ui .chat-slot :is(.chat-head, .chat-form, .chat-strip) { padding-inline: 1.5rem; }
@@ -155,27 +157,24 @@ html:root body.campus-ui .chat-side { display: grid; gap: 1.5rem; }
 html:root body.campus-ui .chat-side-box { box-sizing: border-box; padding: 1.25rem; border: 1px solid var(--d-line); border-radius: var(--c-r, 1.25rem); background: var(--d-alt); }
 html:root body.campus-ui .chat-side-box h2 { margin: 0; color: var(--d-text); font: 400 1.25rem/1.25 var(--d-font-title); }
 html:root body.campus-ui .chat-side-box p { margin: 0.375rem 0 0.875rem; color: var(--d-muted); font: 400 0.8125rem/1.5 var(--d-font); }
-html:root body.campus-ui .chat-side .chat-topics { display: grid; }
-html:root body.campus-ui .chat-side .chat-topics button { width: 100%; border-radius: var(--c-r-s, 0.625rem); background: transparent; }
 html:root body.campus-ui .chat-expect { display: grid; gap: 0.875rem; margin: 0.875rem 0 0; padding: 0; list-style: none; color: var(--d-text); font: 400 0.8125rem/1.5 var(--d-font); }
 html:root body.campus-ui .chat-expect li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.625rem; }
 html:root body.campus-ui .chat-expect .cp-icon { margin-top: 0.0625rem; color: var(--d-accent); }
 html:root body.campus-ui .chat-expect .chat-link { font-size: inherit; }
-/* Angosto o con letra grande: los temas y qué esperar van debajo. Los rem de una consulta de contenedor siguen a la letra elegida. */
+/* Angosto o con letra grande: la tarjeta de las llamadas y qué esperar van debajo. Los rem de una consulta de contenedor siguen a la letra elegida. */
 html:root body.campus-ui .campus-main:has(.chat-page) { container: chat-page / inline-size; }
-/* Con los temas al lado no hace falta repetirlos en la conversación vacía. */
 @container chat-page (min-width: 50.01rem) {
-    html:root body.campus-ui .chat-slot .chat-empty :is(.chat-topics, .chat-empty-ask) { display: none; }
     html:root body.campus-ui .chat-slot .chat-empty { align-content: center; min-height: 18rem; }
 }
 @container chat-page (max-width: 50rem) {
     html:root body.campus-ui .chat-page { grid-template-columns: minmax(0, 1fr); }
-    html:root body.campus-ui #chat-quick { display: none; }
 }
 @container chat-page (max-width: 34rem) {
     /* En el celular la conversación llega hasta abajo sin bajar la página: lo que dice la frase del título también está en «Qué esperar». */
     html:root body.campus-ui .campus-page-head:has(+ .chat-page) .campus-sub { display: none; }
-    html:root body.campus-ui .chat-slot { height: clamp(24rem, calc(100dvh - var(--env-banner-h, 0px) - var(--campus-tabbar-h, 0px) - 12.5rem), 40rem); }
+    html:root body.campus-ui .chat-slot { height: clamp(24rem, calc(100dvh - var(--env-banner-h, 0px) - var(--campus-tabbar-h, 0px) - 12.5rem - var(--campus-sync-h, 0px)), 40rem); }
+    /* Sin mensajes todavía: la caja mide lo que pide la bienvenida, así los temas no quedan detrás de donde se escribe. */
+    html:root body.campus-ui .chat-slot:has(.chat-empty) { height: auto; min-height: 24rem; }
     html:root body.campus-ui .chat-slot :is(.chat-log, .chat-head, .chat-form, .chat-strip) { padding-inline: 1rem; }
 }
 

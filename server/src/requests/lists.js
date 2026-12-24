@@ -2,7 +2,8 @@
 // vieja o escrita a mano muestra la lista sin ese filtro.
 import { ORDER_STATUSES } from '../models/Order.js';
 import { USER_ROLES, USER_STATUSES } from '../models/User.js';
-import { FEEDBACK_KINDS, FEEDBACK_STATUSES, PRIVACY_TOPIC } from '../models/Feedback.js';
+import { FEEDBACK_KINDS, FEEDBACK_STATUSES, PRIVACY_TOPIC, ORGANIZATIONS_TOPIC } from '../models/Feedback.js';
+import { REVIEW_VIEWS } from '../models/CourseReview.js';
 import { badRequest } from '../lib/http.js';
 
 const DAY = 864e5;
@@ -24,6 +25,10 @@ export function dayRange(url) {
     if (from && to && from > to) [from, to] = [to, from];
     return { from, to, fromIso: from && `${from}T06:00:00.000Z`, beforeIso: to && new Date(Date.parse(`${to}T06:00:00Z`) + DAY).toISOString() };
 }
+
+// Periodo de las cifras del Resumen: 7, 30 o 90 días. Cualquier otra cosa vale 30, como antes.
+export const PERIODS = [7, 30, 90];
+export const periodRequest = (url) => PERIODS.find((days) => String(days) === read(url, 'days')) ?? 30;
 
 const daysAgo = (days, now) => new Date(now.getTime() - days * DAY).toISOString();
 
@@ -51,6 +56,9 @@ export const leadListRequest = (url) => ({
     q: read(url, 'q'), course: code(url, 'course'), status: choice(url, 'status', ['pending', 'notified', 'enrolled']), language: choice(url, 'language', ['es', 'en']), marketing: flag(url, 'marketing')
 });
 
+// Opiniones de cursos: por revisar, publicadas, retiradas o sin permiso para publicarse.
+export const reviewListRequest = (url) => ({ q: read(url, 'q'), view: choice(url, 'view', REVIEW_VIEWS), course: code(url, 'course') });
+
 export const mailListRequest = (url) => ({ q: read(url, 'q'), type: choice(url, 'type', ['reply', 'other']), sender: code(url, 'sender'), ...dayRange(url) });
 
 // `area`: con qué empieza la acción, una o varias separadas por comas («course,lesson»).
@@ -61,7 +69,7 @@ export function auditListRequest(url) {
 
 // `open`: nuevos y leídos («Por atender»). `escalated`: los que esperan a la administración.
 export const feedbackListRequest = (url) => ({
-    q: read(url, 'q'), status: choice(url, 'status', [...FEEDBACK_STATUSES, 'open']), topic: choice(url, 'topic', [PRIVACY_TOPIC]), kind: choice(url, 'kind', FEEDBACK_KINDS), answered: choice(url, 'answered', ['yes', 'no']), escalated: flag(url, 'escalated')
+    q: read(url, 'q'), status: choice(url, 'status', [...FEEDBACK_STATUSES, 'open']), topic: choice(url, 'topic', [PRIVACY_TOPIC, ORGANIZATIONS_TOPIC]), kind: choice(url, 'kind', FEEDBACK_KINDS), answered: choice(url, 'answered', ['yes', 'no']), escalated: flag(url, 'escalated'), id: code(url, 'id')
 });
 
 export const STUDENT_STATES = ['not_started', 'active', 'stalled', 'finished'];

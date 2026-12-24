@@ -1,0 +1,218 @@
+/* Panel: trabajo en equipo (tareas y agenda, notas, lo que se pasa a la administración) y el chat sin conversación abierta.
+   Vistas: admin/views/team.js, tasks.js, dashboard-team.js y blank/chatHandoff de chat.js. */
+
+/* ── Tareas ── */
+.team-tasks { list-style: none; margin: 0; padding: 0; }
+.team-task { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 10px; align-items: start; padding: 9px 0; border-top: 1px solid var(--color-border-soft); }
+.team-task:first-child { border-top: 0; }
+/* La casilla se ve de 22 px y se toca en 40. */
+.team-check { display: grid; place-items: center; width: 40px; height: 40px; margin: -9px -9px -9px -9px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--color-accent-ink); cursor: pointer; }
+.team-check svg { width: 22px; height: 22px; border: 2px solid var(--color-text-muted); border-radius: 7px; fill: none; stroke: transparent; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.team-check:hover svg { border-color: var(--color-accent); stroke: var(--color-text-muted); }
+.team-check[aria-checked="true"] svg { border-color: var(--color-accent); background: var(--color-accent); stroke: currentColor; }
+.team-task-title { display: block; max-width: 100%; padding: 0; border: 0; background: none; color: var(--color-text-primary); font: inherit; font-weight: 600; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.team-task-title:hover { color: var(--color-accent); text-decoration: underline; text-underline-offset: 3px; }
+.team-task.is-done .team-task-title { color: var(--color-text-muted); font-weight: 500; text-decoration: line-through; }
+.team-task-detail { display: -webkit-box; overflow: hidden; margin: 2px 0 0; color: var(--color-text-secondary); font-size: 14px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.team-task-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 14px; margin: 3px 0 0; color: var(--color-text-muted); font-size: 13px; }
+.team-task-facts:empty { display: none; }
+.team-due, .team-link { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.team-due .adm-icon, .team-link .adm-icon { width: 16px; height: 16px; }
+.team-due.is-late { color: var(--color-error); font-weight: 600; }
+.team-due.is-soon { color: var(--color-accent); font-weight: 600; }
+.adm a.team-link { color: var(--color-text-secondary); text-decoration: none; }
+.adm a.team-link:hover { color: var(--color-accent); text-decoration: underline; }
+.team-link > span { overflow: hidden; text-overflow: ellipsis; }
+.team-task > .adm-avatar { width: 28px; height: 28px; font-size: 11px; }
+
+/* ── Agenda del equipo ── */
+.team-main > .adm-chips { margin-bottom: 14px; }
+.team-group + .team-group { margin-top: 20px; }
+.adm .team-group > h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 14px; color: var(--color-text-secondary); }
+#team-list > .adm-pager { margin-top: 12px; }
+.team-none { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 20px 32px; padding: 14px 6px; }
+.team-none > div { flex: 1 1 240px; max-width: 380px; }
+.adm .team-none h2 { margin: 0 0 6px; }
+.team-none p { margin: 0 0 14px; }
+
+.agenda-head, .agenda-nav, .agenda-list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.adm .agenda h2 { margin: 0; font-size: 16px; }
+.agenda-nav strong { min-width: 118px; font-size: 14px; text-align: center; }
+.agenda-nav .adm-btn { min-width: 36px; min-height: 36px; padding: 0; }
+.agenda-head { flex-wrap: wrap; }
+.agenda-month { width: 100%; margin: 12px 0 4px; border-collapse: collapse; table-layout: fixed; }
+.agenda-month th { padding: 0 0 6px; color: var(--color-text-muted); font-size: 12px; font-weight: 600; text-align: center; }
+.agenda-month td { height: 44px; padding: 1px; text-align: center; vertical-align: top; }
+.agenda-cell { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; width: 100%; min-height: 42px; padding: 5px 0 4px; border: 0; border-radius: 9px; background: none; color: var(--color-text-secondary); font: inherit; font-size: 13px; line-height: 1.4; }
+button.agenda-cell { background: var(--color-surface-raised); color: var(--color-text-primary); font-weight: 600; cursor: pointer; }
+button.agenda-cell:hover { box-shadow: inset 0 0 0 1px var(--color-accent); }
+button.agenda-cell[aria-pressed="true"] { background: var(--color-accent); color: var(--color-accent-ink); }
+.is-outside .agenda-cell { color: var(--color-text-muted); }
+.is-outside button.agenda-cell { background: none; box-shadow: inset 0 0 0 1px var(--color-border-soft); }
+.is-today .agenda-number { min-width: 22px; padding: 0 4px; border-radius: 99px; box-shadow: 0 0 0 1.5px var(--color-accent); }
+button.agenda-cell[aria-pressed="true"] .agenda-number { box-shadow: none; }
+.agenda-dots { display: flex; gap: 3px; }
+/* Cada cosa con su forma, además de su color: apertura (lleno), aviso (rombo), artículo (anillo), tarea (raya) y llamada (cuadro). */
+.agenda-dots i, .agenda-key i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--color-accent); }
+i.is-notice { border-radius: 1px; transform: rotate(45deg) scale(.86); background: var(--color-error); }
+i.is-post { border: 2px solid var(--color-text-secondary); background: none; }
+i.is-task { width: 10px; height: 4px; align-self: center; border-radius: 2px; background: var(--color-text-secondary); }
+i.is-call { border-radius: 2px; background: var(--color-text-primary); }
+button.agenda-cell[aria-pressed="true"] i { border-color: currentColor; }
+button.agenda-cell[aria-pressed="true"] i:not(.is-post) { background: currentColor; }
+.agenda-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; color: var(--color-text-muted); font-size: 12px; }
+.agenda-key span { display: inline-flex; align-items: center; gap: 6px; }
+.agenda-list { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--color-border-soft); }
+.agenda-list-head { min-height: 30px; margin-bottom: 2px; }
+.agenda-list p { margin: 4px 0 0; }
+.adm .agenda-day h3 { margin: 12px 0 2px; color: var(--color-text-muted); font-size: 13px; font-weight: 600; }
+.agenda-list ul { list-style: none; margin: 0 -8px; padding: 0; }
+.agenda-list li > :is(a, button) { display: flex; align-items: center; gap: 11px; width: 100%; padding: 7px 8px; border: 0; border-radius: 9px; background: none; color: var(--color-text-primary); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.adm .agenda-list li > a { color: var(--color-text-primary); }
+.agenda-list li > :is(a, button):hover { background: var(--color-hover); }
+.agenda-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--color-surface-raised); color: var(--color-text-secondary); }
+.agenda-icon.is-course { background: var(--color-accent); color: var(--color-accent-ink); }
+.agenda-icon .adm-icon { width: 19px; height: 19px; }
+.agenda-text { min-width: 0; }
+.agenda-text strong { display: block; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.agenda-text small { display: block; color: var(--color-text-muted); font-size: 12.5px; }
+.agenda-list li.is-done strong { color: var(--color-text-muted); text-decoration: line-through; }
+
+@container (min-width: 960px) {
+    /* Con pocos pendientes la lista va a todo el ancho y la agenda debajo: a su lado quedaría un hueco. */
+    .team-page:not(:has([data-few])) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(330px, 384px); gap: 22px; align-items: start; }
+}
+/* La agenda se acomoda a su propio ancho: si le sobra, el mes (con los artículos sin fecha) va al lado de lo que viene. */
+.agenda { container-type: inline-size; }
+@container (min-width: 640px) {
+    .agenda-body { display: grid; grid-template: auto 1fr / minmax(290px, 5fr) minmax(0, 6fr); gap: 0 36px; }
+    .agenda-list:not(.agenda-drafts) { grid-area: 1 / 2 / span 2; margin-top: 0; padding-top: 0; border-top: 0; }
+    .agenda-drafts { grid-area: 2 / 1; }
+    .is-few > .agenda-when { grid-row: 1 / span 2; }
+    .is-few > .agenda-list:not(.agenda-drafts) { grid-row: 1; }
+    .is-few > .agenda-drafts { grid-area: 2 / 2; }
+    .agenda-month td { height: 56px; }
+    .agenda-cell { min-height: 54px; }
+}
+
+/* ── Ventanas ── */
+.adm-form-foot > .team-foot-first { order: -1; margin-right: auto; }
+.team-about { margin: 0 0 14px; color: var(--color-text-secondary); font-size: 14px; }
+.team-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px 24px; margin: 14px 0; }
+.team-facts dt { color: var(--color-text-muted); font-size: 13px; }
+.team-facts dd { margin: 0; font-weight: 600; }
+.team-reasons { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin: 0 0 16px; padding: 0; border: 0; }
+.team-reasons legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
+.team-reason { display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px; border: 1px solid var(--color-border-soft); border-radius: 10px; cursor: pointer; }
+.team-reason:hover { background: var(--color-hover); }
+.team-reason:has(:checked) { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.team-reason:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.team-reason input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--color-accent); }
+.team-reason small { display: block; color: var(--color-text-muted); font-size: 13px; line-height: 1.35; }
+
+/* ── Notas y tareas de algo ── */
+.team-desk > section + section { margin-top: 18px; }
+.team-desk-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-bottom: 8px; }
+.adm .team-desk-head h3 { margin: 0; font-size: 15px; }
+.team-desk-head > span { font-size: 13px; }
+.team-desk-head > .adm-btn { align-self: center; margin-left: auto; }
+.team-desk-head > .adm-btn .adm-icon { width: 15px; height: 15px; }
+.team-notes { list-style: none; margin: 0 0 10px; padding: 0; }
+.team-note { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 7px 0; }
+.team-note > .adm-avatar { width: 28px; height: 28px; font-size: 11px; }
+.adm .team-note p { margin: 0; }
+.team-note-by { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 13px; }
+.team-note-by time { font-size: 12.5px; }
+.team-note-body { color: var(--color-text-primary); font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; }
+.team-note-remove { min-width: 28px; min-height: 24px; margin: -2px -4px -2px auto; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--color-text-muted); font-size: 18px; line-height: 1; cursor: pointer; }
+.team-note-remove:hover { background: var(--color-hover); color: var(--color-error); }
+.team-note-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: end; }
+.adm .team-note-form textarea { display: block; width: 100%; min-height: 40px; max-height: 160px; padding: 8px 12px; line-height: 1.45; resize: none; field-sizing: content; }
+.team-note-form .adm-btn { min-height: 40px; }
+.team-note-form .adm-error { grid-column: 1 / -1; margin: 0; }
+.team-note-form .adm-error:empty { display: none; }
+.adm-dialog .team-note-form { padding: 0; }
+.adm button.team-note-mark { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 1px 4px; border: 0; border-radius: 6px; background: none; color: var(--color-text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
+.team-note-mark:hover { background: var(--color-hover); color: var(--color-accent); }
+.team-note-mark .adm-icon { width: 15px; height: 15px; }
+
+/* Lo que pasó con la administración. */
+.team-band { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 16px; padding: 10px 14px; border-radius: 10px; background: var(--color-surface-raised); font-size: 14px; }
+.team-band > .adm-icon { flex: none; width: 20px; height: 20px; color: var(--color-accent); }
+.team-band > div { flex: 1 1 190px; min-width: 0; }
+.adm .team-band p { margin: 0; }
+.team-band .adm-muted { color: var(--color-text-secondary); }
+.team-band-quote { color: var(--color-text-secondary); overflow-wrap: anywhere; }
+
+/* ── Mensajes: a la derecha, lo del equipo ── */
+.adm-msg-main > p { margin: 0 0 12px; overflow-wrap: anywhere; }
+.adm-msg-main > .adm-pre { max-width: 75ch; font-size: 15px; line-height: 1.6; }
+.adm-msg-side { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--color-border-soft); }
+.adm-msg-main > .adm-actions { justify-content: flex-start; }
+@container (min-width: 960px) {
+    .adm-msg-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 28px; }
+    .adm-msg-side { margin: 0; padding: 0 0 0 28px; border-top: 0; border-left: 1px solid var(--color-border-soft); }
+}
+
+/* ── Inicio: van con las demás tarjetas de trabajo (.adm-work en admin-resumen.css) ── */
+#work-tasks > p:last-child { margin: 8px 0 0; }
+
+/* ── Sello grabado (core/stamp.js) en lo que todavía no tiene nada ── */
+:is(.chat-rest-main, .team-none) > .adm-stamp { width: 176px; margin: 4px; transform: rotate(-2deg); }
+
+/* ── Chat ── */
+.chat-rest { display: flex; flex-direction: column; gap: 26px; width: min(560px, 100% - 40px); margin: auto; padding: 24px 0; }
+.chat-rest-main { display: flex; flex-wrap: wrap; align-items: center; gap: 22px 28px; }
+.chat-rest-main > div { flex: 1 1 250px; min-width: 0; }
+.adm .chat-rest h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.3; }
+.chat-rest blockquote { display: -webkit-box; overflow: hidden; margin: 0 0 6px; color: var(--color-text-secondary); -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow-wrap: anywhere; }
+.chat-rest p { margin: 0 0 14px; }
+.chat-rest-more { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--color-border-soft); }
+.chat-rest-more li { border-top: 1px solid var(--color-border-soft); }
+.chat-rest-more li > * { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 6px; border: 0; background: none; color: var(--color-text-primary); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.adm .chat-rest-more a { color: var(--color-text-primary); }
+.chat-rest-more li > :hover { background: var(--color-hover); }
+.chat-rest-more .adm-icon { color: var(--color-accent); }
+.chat-rest-more strong { margin-left: auto; }
+
+#chat-handoff > .team-band { margin: 0; padding: 9px 16px; border-bottom: 1px solid var(--color-border-soft); border-radius: 0; }
+/* Cede alto antes de que se corte el campo de escribir. */
+.chat-desk { flex: 0 1 auto; min-height: 0; max-height: 46%; padding: 14px 16px 16px; overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--color-border-soft); background: var(--color-surface); scrollbar-width: thin; }
+.chat-actions .adm-icon { width: 16px; height: 16px; }
+.chat-toggle-phone { display: none; }
+@container (min-width: 1080px) {
+    .chat-open.has-desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 330px); grid-template-rows: auto auto minmax(0, 1fr) auto; }
+    .has-desk > :is(.chat-head, #chat-handoff) { grid-column: 1 / -1; }
+    .has-desk > .chat-log { grid-column: 1; grid-row: 3; }
+    .has-desk > .chat-below { grid-column: 1; grid-row: 4; min-width: 0; }
+    .has-desk > .chat-desk { grid-column: 2; grid-row: 3 / span 2; max-height: none; border-bottom: 0; border-left: 1px solid var(--color-border-soft); }
+}
+@container (max-width: 760px) {
+    .chat-toggle-wide { display: none; }
+    .chat-toggle-phone { display: inline; }
+    .chat-take { min-height: 40px; }
+    .chat-desk { max-height: 62%; }
+    .chat-about.is-open { max-height: 330px; }
+}
+/* Teléfono con la letra agrandada. */
+@container (max-width: 300px) {
+    .team-task > .adm-avatar { display: none; }
+    .agenda-month th { font-size: 10px; }
+    .agenda-nav { width: 100%; }
+    .agenda-nav strong { min-width: 0; }
+    .team-note-remove { margin-left: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .team-check svg, .agenda-cell { transition: background-color .14s, border-color .14s, box-shadow .14s; }
+}
+@media (forced-colors: active) { .agenda-dots i, .agenda-key i, .team-check[aria-checked="true"] svg { forced-color-adjust: none; } }
+
+/* ── Bitácora de lo hecho (dashboard-team.js) ── */
+.team-week { margin: -4px 0 12px; font-weight: 600; }
+.team-log > section { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 0 16px; padding: 10px 0; border-top: 1px solid var(--color-border-soft); }
+.adm .team-log h3 { margin: 3px 0 0; color: var(--color-text-muted); font-size: 13px; }
+.team-log ul { list-style: none; margin: 0; padding: 0; }
+.team-log li { display: flex; align-items: flex-start; gap: 10px; padding: 3px 0; overflow-wrap: anywhere; }
+.team-log .adm-icon { width: 18px; height: 18px; margin-top: 2px; color: var(--color-accent); }
+.adm .team-log a { color: var(--color-text-primary); text-underline-offset: 3px; }
+@container (max-width: 640px) { .team-log > section { grid-template-columns: minmax(0, 1fr); } }

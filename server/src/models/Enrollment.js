@@ -7,13 +7,23 @@ export const ENROLLMENT_SOURCES = ['purchase', 'admin', 'scholarship', 'free'];
 export const STUDENTS = `(SELECT u.id, u.full_name, u.email, u.status, u.language, e.source, e.granted_at, ${progressColumns('e.user_id', 'e.course_id')}, c.id AS folio, c.revoked_at
     FROM enrollments e JOIN users u ON u.id = e.user_id LEFT JOIN certificates c ON c.user_id = e.user_id AND c.course_id = e.course_id WHERE e.course_id = ?) s`;
 // Cómo va cada uno. El «?» es desde cuándo cuenta como «avanzando»; quien no completa una clase desde antes está detenido.
-const STATE = "CASE WHEN s.done = 0 THEN 'not_started' WHEN s.done >= s.lessons THEN 'finished' WHEN s.last_at >= ? THEN 'active' ELSE 'stalled' END";
+// La usa también Notification para avisar solo a una parte del curso.
+export const stateSql = (since) => `CASE WHEN s.done = 0 THEN 'not_started' WHEN s.done >= s.lessons THEN 'finished' WHEN s.last_at >= ${since} THEN 'active' ELSE 'stalled' END`;
+const STATE = stateSql('?');
+// La clase que le sigue a cada persona: la primera que no ha completado (vacío si ya las hizo todas). `user` y `course` son columnas.
+const nextPosition = (user, course) => `(SELECT MIN(l.position) FROM lessons l WHERE l.course_id = ${course}
+    AND NOT EXISTS (SELECT 1 FROM lesson_progress p WHERE p.user_id = ${user} AND p.course_id = l.course_id AND p.position = l.position))`;
 const STUDENT_SORTS = { recent: 's.granted_at DESC', name: 's.full_name COLLATE NOCASE', progress: 's.done DESC', last: 's.last_at DESC' };
 
 export const Enrollment = {
     async exists(db, userId, courseId) {
         if (!userId) return false;
         return Boolean(await db.prepare('SELECT 1 AS ok FROM enrollments WHERE user_id = ? AND course_id = ?').bind(userId, courseId).first());
+    },
+
+    // Cuándo obtuvo el curso, o null si no lo tiene.
+    async grantedAt(db, userId, courseId) {
+        return (await db.prepare('SELECT granted_at FROM enrollments WHERE user_id = ? AND course_id = ?').bind(userId, courseId).first())?.granted_at ?? null;
     },
 
     async courseIds(db, userId) {
@@ -44,7 +54,7 @@ export const Enrollment = {
     async students(db, { course, sort = 'recent', limit, offset, ...data }) {
         const { where: filter, binds } = Enrollment.studentFilter(data);
         const [rows, total] = await db.batch([
-            db.prepare(`SELECT s.*, ${STATE} AS state FROM ${STUDENTS} ${filter} ORDER BY ${STUDENT_SORTS[sort]}, s.id LIMIT ${limit} OFFSET ${offset}`).bind(data.since, course, ...binds),
+            db.prepare(`SELECT s.*, ${STATE} AS state, ${nextPosition('s.id', '?')} AS next_position FROM ${STUDENTS} ${filter} ORDER BY ${STUDENT_SORTS[sort]}, s.id LIMIT ${limit} OFFSET ${offset}`).bind(data.since, course, course, ...binds),
             db.prepare(`SELECT COUNT(*) AS total FROM ${STUDENTS} ${filter}`).bind(course, ...binds)
         ]);
         return { rows: rows.results, total: total.results[0].total };
@@ -58,6 +68,17 @@ export const Enrollment = {
         return totals;
     },
 
+    // Cada clase del curso, con cuántos de sus estudiantes la completaron y cuántos de los detenidos la tienen como siguiente. Sin nombres.
+    async lessonReach(db, course, since) {
+        const [lessons, waiting] = await db.batch([
+            db.prepare(`SELECT l.id, l.position, l.title_es, l.title_en, (SELECT COUNT(*) FROM lesson_progress p JOIN enrollments e ON e.user_id = p.user_id AND e.course_id = p.course_id
+                WHERE p.course_id = l.course_id AND p.position = l.position) AS done FROM lessons l WHERE l.course_id = ? ORDER BY l.position`).bind(course),
+            db.prepare(`SELECT ${nextPosition('s.id', '?')} AS position, COUNT(*) AS total FROM ${STUDENTS} WHERE ${STATE} = 'stalled' GROUP BY 1`).bind(course, course, since)
+        ]);
+        const stopped = new Map(waiting.results.map((row) => [row.position, row.total]));
+        return lessons.results.map((row) => ({ ...row, waiting: stopped.get(row.position) ?? 0 }));
+    },
+
     // No cambia nada si la persona ya tenía acceso.
     grantStatement: (db, userId, courseId, source, grantedBy, at) => db.prepare('INSERT OR IGNORE INTO enrollments (user_id, course_id, source, granted_by, granted_at) VALUES (?, ?, ?, ?, ?)').bind(userId, courseId, source, grantedBy, at),
     revokeStatement: (db, userId, courseId) => db.prepare('DELETE FROM enrollments WHERE user_id = ? AND course_id = ?').bind(userId, courseId),
@@ -69,7 +90,8 @@ export const Enrollment = {
         return new Set(results.map((row) => row.course_id));
     },
 
-    countStatement: (db) => db.prepare('SELECT COUNT(*) AS total FROM enrollments'),
+    // `recent` y `previous`: accesos dados desde `since` y en el periodo anterior, desde `before` (los que siguen vigentes).
+    countStatement: (db, since, before = since) => db.prepare('SELECT COUNT(*) AS total, COUNT(CASE WHEN granted_at > ?1 THEN 1 END) AS recent, COUNT(CASE WHEN granted_at > ?2 AND granted_at <= ?1 THEN 1 END) AS previous FROM enrollments').bind(since, before),
     topCoursesStatement: (db) => db.prepare('SELECT e.course_id AS id, c.title_es AS title, c.title_en, COUNT(*) AS total FROM enrollments e JOIN courses c ON c.id = e.course_id GROUP BY e.course_id ORDER BY total DESC LIMIT 5'),
 
     // El acceso de una compra: solo si el pedido quedó pagado (va en el mismo lote que lo marca).

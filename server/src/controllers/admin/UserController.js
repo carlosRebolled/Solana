@@ -3,14 +3,14 @@ import { json, readJson, notFound } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
 import { createSession } from '../../lib/auth.js';
 import { authorize } from '../../policies/StaffPolicy.js';
-import { ensureCanUpdate, ensureCanDelete } from '../../policies/UserPolicy.js';
+import { ensureCanUpdate, ensureCanDelete, ensureCanSetPassword } from '../../policies/UserPolicy.js';
 import { User } from '../../models/User.js';
 import { Session } from '../../models/Session.js';
 import { setCertificateRevoked } from '../../services/CertificateService.js';
 import * as users from '../../services/UserService.js';
 import { userDetail, workSince } from '../../services/AdminService.js';
 import * as rewards from '../../services/RewardService.js';
-import { storeUserRequest, updateUserRequest, grantEnrollmentRequest, creditAdjustRequest } from '../../requests/people.js';
+import { storeUserRequest, updateUserRequest, setPasswordRequest, optionalPasswordRequest, grantEnrollmentRequest, creditAdjustRequest } from '../../requests/people.js';
 import { pageRequest } from '../../requests/site.js';
 import { userListRequest } from '../../requests/lists.js';
 
@@ -41,12 +41,16 @@ export async function update(request, env, { id }) {
     const admin = await authorize(env, request, 'users');
     const before = await User.find(env.DB, id);
     if (!before) throw notFound('Persona no encontrada.');
-    const data = updateUserRequest(await readJson(request), before);
+    const body = await readJson(request);
+    const data = updateUserRequest(body, before);
+    const password = optionalPasswordRequest(body);
     ensureCanUpdate(admin, id, data);
-    const changed = await users.updateUser(env, id, before, data);
-    const reason = users.needsResetLink(before, data);
+    if (password) ensureCanSetPassword(admin, id);
+    const changed = await users.updateUser(env, id, before, data, { password });
+    const reason = password ? null : users.needsResetLink(before, data);
     const resetLink = reason ? await users.createResetLink(env, origin(request), id, admin.id) : null;
     await audit(env, request, admin, 'user.update', id, changed);
+    if (password) await audit(env, request, admin, 'user.password', id);
     // Al cambiar su propio correo se cierran sus otras sesiones; en este dispositivo sigue, para que vea el enlace.
     const headers = id === admin.id && changed.email ? { 'Set-Cookie': await createSession(env, request, id) } : {};
     return json({ ok: true, ...(resetLink ? { resetLink, reason, email: data.email, expiresInHours: users.RESET_LINK_HOURS } : {}) }, { headers });
@@ -88,6 +92,15 @@ export async function revokeSessions(request, env, { id }) {
     if (!(await User.exists(env.DB, id))) throw notFound('Persona no encontrada.');
     await Session.deleteForUser(env.DB, id);
     await audit(env, request, admin, 'user.sessions.revoke', id);
+    return json({ ok: true });
+}
+
+// Contraseña nueva para otra persona, sin enlace. Ni la respuesta ni el registro la traen: solo quién la cambió y a quién.
+export async function setPassword(request, env, { id }) {
+    const admin = await authorize(env, request, 'users');
+    ensureCanSetPassword(admin, id);
+    await users.setPassword(env, id, setPasswordRequest(await readJson(request)));
+    await audit(env, request, admin, 'user.password', id);
     return json({ ok: true });
 }
 

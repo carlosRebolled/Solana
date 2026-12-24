@@ -47,10 +47,17 @@ const exampleTemplates = (tr) => [
 ];
 lazyExamples({ chats: exampleChats, templates: exampleTemplates });
 
+// Nombre de quien habla en una conversación, o null si ya no existe. Lo usa team.js.
+export function chatPerson(data, id) {
+    if (id === LIVE) return readDemoChat().messages.length ? tr('Estudiante de demostración', 'Student Demo') : null;
+    const chat = data.chats.find((item) => item.id === id);
+    return data.users.find((user) => user.id === chat?.userId)?.full_name ?? null;
+}
+
 // ---------- Rutas ----------
 
 // `tools`: las utilidades de server.js (permisos, validación, registro), para no repetirlas aquí.
-export function chatRoutes({ route, authorize, fail, notFound, conflict, checkUnchanged, commit, text, oneOf, paginate, page, matches, userName, feedbackPerson, titles, lessonsOf, doneBy, ABILITIES }) {
+export function chatRoutes({ route, authorize, fail, notFound, conflict, checkUnchanged, commit, text, oneOf, paginate, page, matches, userName, feedbackPerson, titles, lessonsOf, doneBy, team, ABILITIES }) {
     const store = () => {
         withExamples('chats');
         withExamples('templates');
@@ -73,11 +80,14 @@ export function chatRoutes({ route, authorize, fail, notFound, conflict, checkUn
     // Una cuenta desactivada o que pasó al equipo no vería la respuesta: su conversación no espera nada.
     const reachable = (chat) => { const who = person(load(), chat); return who.status === 'active' && (!chat.userId || who.role === 'student'); };
     const isWaiting = (chat) => chat.status === 'open' && Boolean(last(chat)) && !last(chat).fromTeam && reachable(chat);
+    const passedAt = (chat) => team.passedAt('chat', chat.id);
+    // Lo que se pasó a la administración ya no espera a quien no lo atiende.
+    const waitsFor = (user) => (chat) => isWaiting(chat) && !(team.aside(user) && passedAt(chat));
     const row = (data, user, chat) => {
         const who = person(data, chat);
         return {
             id: chat.id, name: who.full_name, status: chat.status, assignedTo: chat.assignedTo && { ...chat.assignedTo, name: accountName(chat.assignedTo.name) }, lastBody: last(chat)?.body.slice(0, 140) ?? '', lastFromTeam: Boolean(last(chat)?.fromTeam), lastAt: last(chat)?.at ?? null,
-            unread: unread(chat), waiting: isWaiting(chat), online: recent(chat.studentSeenAt, ONLINE_MS), active: who.status === 'active',
+            unread: unread(chat), waiting: waitsFor(user)(chat), escalatedAt: passedAt(chat), notes: team.notesOf('chat', chat.id).length, online: recent(chat.studentSeenAt, ONLINE_MS), active: who.status === 'active',
             // La del campus de demostración no tiene ficha entre las personas de ejemplo.
             ...(ABILITIES.users(user) && chat.userId ? { userId: chat.userId, email: who.email } : {})
         };
@@ -138,17 +148,22 @@ export function chatRoutes({ route, authorize, fail, notFound, conflict, checkUn
         return ids.filter((id) => data.courses.some((course) => course.id === id)).map((id) => ({ id, ...titles(data, id), completed: null, total: lessonsOf(data, id).length }));
     }
 
-    const STATES = { waiting: isWaiting, open: (chat) => chat.status === 'open', closed: (chat) => chat.status === 'closed', all: () => true };
+    const STATES = {
+        waiting: isWaiting, open: (chat) => chat.status === 'open', closed: (chat) => chat.status === 'closed', all: () => true,
+        escalated: (chat) => chat.status === 'open' && Boolean(passedAt(chat))
+    };
 
     route('GET', '/api/admin/chats', (params, sent, query) => {
         const user = authorize('chat');
         const data = store();
         const all = chats(data).filter((chat) => chat.messages.length);
-        const counts = Object.fromEntries(Object.entries(STATES).map(([state, belongs]) => [state, all.filter(belongs).length]));
+        const states = { ...STATES, waiting: waitsFor(user) };
+        const counts = Object.fromEntries(Object.entries(states).map(([state, belongs]) => [state, all.filter(belongs).length]));
         const q = (query.get('q') ?? '').trim();
-        const rows = all.filter(STATES[query.get('state')] ?? STATES.waiting).map((chat) => row(data, user, chat)).filter((item) => matches(q, item.name, item.email)).sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+        const rows = all.filter(states[query.get('state')] ?? states.waiting).map((chat) => row(data, user, chat)).filter((item) => matches(q, item.name, item.email)).sort((a, b) => b.lastAt.localeCompare(a.lastAt));
         const result = paginate(rows, page(query));
-        return { chats: result.rows, total: result.total, page: result.page, pageSize: result.pageSize, waiting: counts.waiting, counts };
+        const next = all.filter(states.waiting).sort((a, b) => last(a).at.localeCompare(last(b).at))[0];
+        return { chats: result.rows, total: result.total, page: result.page, pageSize: result.pageSize, waiting: counts.waiting, counts, next: next ? row(data, user, next) : null };
     });
     route('POST', '/api/admin/chats', (params, sent) => {
         authorize('chat');
@@ -160,13 +175,14 @@ export function chatRoutes({ route, authorize, fail, notFound, conflict, checkUn
     });
     // Va antes que las rutas con :id, que también coincidirían.
     route('POST', '/api/admin/chats/presence', (params, sent) => {
-        authorize('chat');
+        const waits = waitsFor(authorize('chat'));
         // Cada cambio le avisa a la otra pestaña: si ya estaba así, no se vuelve a escribir.
         const seen = readDemoChat().teamSeenAt;
         if (sent.available ? !recent(seen, 20_000) : seen) changeDemoChat((chat) => { chat.teamSeenAt = sent.available ? now() : null; });
         const data = store();
-        const open = chats(data).filter((chat) => chat.status === 'open' && reachable(chat));
-        const latest = open.filter((chat) => isWaiting(chat) && unread(chat)).sort((a, b) => last(b).at.localeCompare(last(a).at))[0];
+        const open = chats(data).filter((chat) => chat.status === 'open' && reachable(chat) && (waits(chat) || !isWaiting(chat)));
+        // Los ejemplos cuentan en el número del menú, pero no se anuncian: sus fechas se arman en cada carga y saldría un aviso cada vez.
+        const latest = open.filter((chat) => isWaiting(chat) && unread(chat) && !last(chat).clientId?.startsWith('ejemplo-')).sort((a, b) => last(b).at.localeCompare(last(a).at))[0];
         // `message` solo sirve para saber si hay algo más nuevo: aquí es la hora, porque cada clase de conversación numera aparte.
         return { waiting: open.filter(isWaiting).length, unread: open.reduce((sum, chat) => sum + unread(chat), 0), latest: latest ? { id: latest.id, message: Date.parse(last(latest).at), name: person(data, latest).full_name } : null };
     });
@@ -178,7 +194,7 @@ export function chatRoutes({ route, authorize, fail, notFound, conflict, checkUn
         const older = chat.messages.filter((message) => message.id < before);
         const who = person(data, chat);
         return {
-            chat: row(data, user, chat), messages: older.slice(-HISTORY).map(shown), more: older.length > HISTORY, studentReadId: chat.studentReadId,
+            chat: row(data, user, chat), messages: older.slice(-HISTORY).map(shown), more: older.length > HISTORY, studentReadId: chat.studentReadId, desk: team.deskOf(user, 'chat', id),
             student: { name: who.full_name, since: who.created_at, active: who.status === 'active', courses: coursesOf(data, chat), ...(ABILITIES.users(user) && chat.userId ? { id: chat.userId, email: who.email } : {}) }
         };
     });
@@ -192,6 +208,7 @@ export function chatRoutes({ route, authorize, fail, notFound, conflict, checkUn
         if (status === undefined && sent.assigned === undefined) fail(400, 'Indica qué cambiar en la conversación.');
         if (status !== undefined && status !== chat.status) {
             change(id, (saved) => { saved.status = status; });
+            if (status === 'closed') team.settle(user, 'chat', id);
             commit(user, status === 'closed' ? 'chat.close' : 'chat.reopen', id, { name });
         }
         const mine = sent.assigned === 'me' ? { id: user.id, name: user.full_name } : null;
@@ -200,6 +217,13 @@ export function chatRoutes({ route, authorize, fail, notFound, conflict, checkUn
             commit(user, mine ? 'chat.assign' : 'chat.release', id, { name });
         }
         return { ok: true, chat: row(data, user, find(data, id)) };
+    });
+    route('PUT', '/api/admin/chats/:id/escalation', ({ id }, sent) => {
+        const user = authorize('chat');
+        const data = store();
+        const { name } = row(data, user, find(data, id));
+        team.handOff(user, 'chat', id, sent, { reopen: () => change(id, (chat) => { chat.status = 'open'; }), detail: { name } });
+        return { chat: row(data, user, find(data, id)), desk: team.deskOf(user, 'chat', id) };
     });
     route('POST', '/api/admin/chats/:id/messages', ({ id }, sent) => {
         const user = authorize('chat');
@@ -234,7 +258,7 @@ export function chatRoutes({ route, authorize, fail, notFound, conflict, checkUn
         const message = { body: body(sent.body), clientId: clientKey(sent.clientId ?? crypto.randomUUID()) };
         const chat = openWith(data, who.id);
         const saved = reply(data, chat.id, user, { ...message, context: { type: 'feedback', id, title: item.message.slice(0, 140), lesson: null } });
-        if (sent.done) item.status = 'resolved';
+        if (sent.done) team.resolve(user, item);
         save();
         return { chat: chat.id, message: saved };
     });

@@ -5,6 +5,10 @@ import { Course } from '../models/Course.js';
 import { Post } from '../models/Post.js';
 import { articleHead, courseHead, SITE } from '../views/pageHead.js';
 import { slugify } from '../../../site/js/slug.js';
+import { currentFaq, faqChanged, faqData, faqHtml } from '../../../site/js/home-content.js';
+import { Setting } from '../models/Setting.js';
+import { canPay } from '../lib/buyable.js';
+import { environmentOf } from '../config/environment.js';
 
 // Curso o artículo que no existe o ya no se muestra al público.
 const MISSING = { missing: true };
@@ -28,6 +32,15 @@ export async function coursePage(env, id, fixed = null) {
         // Lo que está escrito en la página fija y pudo cambiar en el panel, por el id de su elemento.
         texts: { 'course-title': title, 'course-description': description, ...prices(course, lang) }
     };
+}
+
+// Preguntas de la portada: las del panel y con la respuesta que vale hoy (con o sin pagos), para quien no usa JavaScript y para los
+// buscadores. `blocks`: HTML por el id de su elemento. Con pagos simulados y sin cambios se queda lo que trae la página.
+export async function homePage(env) {
+    const settings = await Setting.all(env.DB);
+    const questions = currentFaq(settings);
+    const paySoon = !canPay(env);
+    return { blocks: { 'faq-data': faqData(questions, { paySoon }), ...(faqChanged(settings) || !environmentOf(env).demoPayments ? { faq: faqHtml(questions, { paySoon }) } : {}) } };
 }
 
 // El mismo texto que pone el sitio (price en site/js/ui.js).

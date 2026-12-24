@@ -2,7 +2,8 @@
 // más usado de accesibilidad (tamaño del texto, alto contraste y detener animaciones). Los demás
 // ajustes siguen en la ventana completa de accesibilidad (a11y.js), que se abre desde el panel.
 // El idioma se cambia con el <select id="language"> de siempre, que queda dentro del panel y oculto.
-import { THEMES, calm, currentTheme, setTheme } from './theme.js';
+import { THEMES, currentTheme, setTheme } from './theme.js';
+import { calm } from './motion.js';
 import { readSettings, saveSettings, openA11yDialog, setA11yLanguage, SCALE, TEXT_SCALE } from './a11y.js';
 
 const THEME_NAMES = { dark: ['Oscuro', 'Dark'], black: ['Negro', 'Black'], brown: ['Café', 'Brown'], light: ['Claro', 'Light'] };
@@ -130,6 +131,9 @@ export function renderSettings(pick = (pair) => pair[0]) {
     const button = $('settings-toggle');
     const panel = $('settings-panel');
     if (!button || !panel) return false;
+    // Si se publica una versión nueva con la página abierta, puede llegar otra copia de este archivo: el panel ya dibujado lo atiende la
+    // primera. Con las dos, un clic lo abriría y lo cerraría a la vez.
+    if (panel.querySelector('[data-close]')) wired = true;
     setA11yLanguage(pick);
     button.querySelector('.d-settings-text')?.replaceChildren(pick(['Configuración', 'Settings']));
     button.setAttribute('aria-label', pick(['Configuración: idioma, modo de color y accesibilidad', 'Settings: language, color mode and accessibility']));

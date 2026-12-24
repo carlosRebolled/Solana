@@ -192,3 +192,11 @@ test('la API devuelve el valor unido solo si cambió, y rechaza a la página de 
     assert.throws(() => stateRequest({ value: '[]', base: 5 }), { status: 400 });
     assert.throws(() => stateRequest({ value: '{roto', base: '[]' }), { status: 400 });
 });
+
+test('calendario: un pendiente marcado en un dispositivo y movido de día en el otro sigue hecho', () => {
+    const entry = (date, ...done) => JSON.stringify([{ id: 'a', kind: 'todo', title: 'Comprar botas', date, color: 'lilac', ...(done.length ? { done } : {}) }]);
+    const merge = (base, mine, theirs) => JSON.parse(mergeState('solara-demo-calendar', { base, mine, theirs }))[0];
+    const [open, ready, moved, both] = [entry('2027-01-10'), entry('2027-01-10', '2027-01-10'), entry('2027-01-12'), entry('2027-01-12', '2027-01-12')];
+    for (const result of [merge(open, ready, moved), merge(open, moved, ready)]) assert.deepEqual([result.date, result.done], ['2027-01-12', ['2027-01-12']]);
+    for (const result of [merge(ready, open, both), merge(ready, both, open)]) assert.deepEqual([result.date, result.done], ['2027-01-12', undefined], 'y si se desmarcó, queda sin hacer');
+});

@@ -52,9 +52,9 @@ export const Certificate = {
         lessons: row.lessons, issuedAt: row.issued_at, revoked: Boolean(row.revoked_at), revokedAt: row.revoked_at ?? null
     }),
 
-    // Lo que ve cualquiera que verifica el folio: lo impreso en el certificado, nada más (ni correo ni cuenta).
+    // Lo que ve cualquiera que verifica el folio: lo impreso en el certificado y el id del curso, para enlazar su ficha. Ni correo ni cuenta.
     toVerification: (row) => ({
-        folio: row.id, name: row.holder_name, titleEs: row.course_title_es, titleEn: row.course_title_en,
+        folio: row.id, course: row.course_id, name: row.holder_name, titleEs: row.course_title_es, titleEn: row.course_title_en,
         lessons: row.lessons, issuedAt: row.issued_at, valid: !row.revoked_at
     })
 };

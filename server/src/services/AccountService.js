@@ -2,6 +2,7 @@
 import { notice } from './NotificationService.js';
 import * as say from '../views/notifications.js';
 import { Notification } from '../models/Notification.js';
+import { sendDueNotices } from './ScheduledNoticeService.js';
 import { Chat } from '../models/Chat.js';
 import { isStaff } from '../policies/StaffPolicy.js';
 import { badRequest, conflict, forbidden, networkOf, tooMany, unauthorized, HttpError } from '../lib/http.js';
@@ -99,7 +100,7 @@ export async function login(env, network, { email, password }) {
 export async function profile(env, user) {
     const [enrollments, purchases, state, archived, rewards, own, unread, chatUnread] = await Promise.all([
         Enrollment.forUser(env.DB, user.id), purchasesFor(env, user.id), UserState.forUser(env.DB, user.id), archivedCoursesFor(env, user.id), summaryFor(env, user), ownCourses(env, user),
-        Notification.unread(env.DB, user.id), isStaff(user) ? 0 : Chat.unreadForUser(env.DB, user.id)
+        sendDueNotices(env).then(() => Notification.unread(env.DB, user.id)), isStaff(user) ? 0 : Chat.unreadForUser(env.DB, user.id)
     ]);
     return {
         user: publicUser(user),
@@ -188,7 +189,7 @@ export async function changePassword(env, user, { current, password }) {
     const limits = { [`password:${user.id}`]: null };
     await takeAttempt(env, limits);
     const row = await User.find(env.DB, user.id);
-    if (!(await verifyPassword(current, row.password_hash))) throw unauthorized('La contraseña actual no es correcta.');
+    if (!(await verifyPassword(current, row.password_hash))) throw unauthorized('La contraseña actual no es correcta.', { field: 'current' });
     await undoAttempt(env, limits);
     await env.DB.batch(await newPasswordStatements(env, user.id, password));
 }

@@ -22,7 +22,7 @@ const WITHOUT_ENGLISH = [
     ['server/src/lib/mail.js', /^(GOOGLE_SERVICE_ACCOUNT no es|Al JSON de la cuenta de servicio|Google no dio permiso|Gmail rechazó)/]
 ];
 // Datos de ejemplo de la demostración (conversaciones y mensajes inventados): de estos archivos cuentan solo los errores.
-const SAMPLE_DATA = ['site/admin/models/demo/chat.js', 'site/admin/models/demo/store.js'];
+const SAMPLE_DATA = ['site/admin/models/demo/chat.js', 'site/admin/models/demo/store.js', 'site/admin/models/demo/team.js', 'site/admin/models/demo/calls.js'];
 
 const messagesIn = (file) => (SAMPLE_DATA.includes(file) ? read(file).split('\n').filter((line) => /\b(fail|needsConfirmation)\(/.test(line)).flatMap(sentences) : sentences(read(file)))
     .filter((message) => !WITHOUT_ENGLISH.some(([place, pattern]) => file.startsWith(place) && pattern.test(message)));

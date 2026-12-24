@@ -3,6 +3,9 @@ import { badRequest } from '../lib/http.js';
 import { text, bilingual, optionalText, email, oneOf, bool, isoDate, slug } from '../lib/validate.js';
 import { schoolToday } from '../lib/courseSale.js';
 import { AUDIENCES, FILTERS, TEAM_KINDS } from '../models/Notification.js';
+import { IDLE_DAYS, NOTICE_AHEAD, SEGMENTS, scheduleMoment, usesDays } from '../../../site/js/schedule-rules.js';
+import { schoolDay } from '../../../site/js/call-rules.js';
+import { scheduled } from './blog.js';
 
 export const INBOX_SIZE = 20;
 const ID = /^[a-z0-9]{6,12}-[\w-]{6,40}$/;
@@ -52,6 +55,21 @@ function eventRequest(body) {
     return { event_on, event_time };
 }
 
+// A qué parte del curso va: null = a todos sus estudiantes. Los días solo cuentan para «avanzando» y «se detuvo».
+function segmentRequest(audience, read) {
+    const segment = audience === 'course' && read('segment') ? oneOf(read('segment'), SEGMENTS, { field: 'segment' }) : null;
+    return { segment, idle_days: segment && usesDays(segment) ? Number(oneOf(String(read('days') || 14), IDLE_DAYS.map(String), { field: 'days' })) : null };
+}
+
+// Cuándo sale: null = ahora. La respuesta a un mensaje nunca se programa.
+export function sendAtRequest(body, data) {
+    if (body.when !== 'later' || data.feedback) return null;
+    const moment = dateRequest(body);
+    if (data.event_on && data.event_on < schoolDay(moment)) throw badRequest('El aviso saldría después de la fecha que anuncia. Elige un día antes.', { field: 'publish_on' });
+    return moment;
+}
+const dateRequest = (body) => scheduled(() => scheduleMoment(body.publish_on, body.publish_time, { ahead: NOTICE_AHEAD }));
+
 // `key`: la pone el formulario al abrirse, para que un doble clic no la envíe dos veces. Con `feedback`, la persona la
 // pone el servidor (ver NotificationService).
 export function noticeRequest(body) {
@@ -63,7 +81,7 @@ export function noticeRequest(body) {
     const title = bilingual(body, 'title', { min: 3, max: 120, required: true, read: (value, options) => text(value, options).replace(/\s+/g, ' ') });
     const message = bilingual(body, 'body', { min: 3, max: 1000, required: true, read: lines });
     return {
-        key: body.key, feedback, audience, course,
+        key: body.key, feedback, audience, course, ...segmentRequest(audience, (name) => body[name]),
         kind: feedback ? 'answer' : oneOf(body.kind, TEAM_KINDS.filter((kind) => kind !== 'answer'), { field: 'kind', fallback: 'notice' }),
         email: audience === 'user' && !feedback ? email(body.email) : null,
         ...title, ...message,
@@ -88,6 +106,7 @@ export function historyRequest(url, user) {
 
 export const audienceRequest = (url) => ({
     audience: oneOf(url.searchParams.get('audience'), ['all', 'course'], { field: 'audience' }),
+    ...segmentRequest(url.searchParams.get('audience'), (name) => url.searchParams.get(name)),
     course: url.searchParams.get('audience') === 'course' ? slug(url.searchParams.get('course'), { field: 'course' }) : null,
-    news: url.searchParams.get('kind') === 'news'
+    kind: url.searchParams.get('kind') === 'news' ? 'news' : 'notice'
 });

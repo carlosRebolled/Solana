@@ -6,9 +6,13 @@
 // que la persona escribió o cambió se conserva (ver `translate`).
 import * as site from '../../../js/data.js';
 import { staticPosts } from '../../../js/posts.js';
-import { saleOf } from '../../../js/course-sale.js';
+import { saleOf, schoolToday } from '../../../js/course-sale.js';
+import { resetDemoWork } from '../../../js/demo-coursework.js';
+import { resetDemoCalls } from '../../../js/demo-calls.js';
+import { clearDemoLearning } from '../../../js/demo-learning.js';
 import { lang } from '../../core/language.js';
 import { SITE_FOLDERS } from '../../core/site-media.js';
+import { plusDays, schoolMoment } from '../../../js/call-rules.js';
 
 const DATA_KEY = 'solara-demo-admin-data';
 const SESSION_KEY = 'solara-demo-admin-session';
@@ -31,7 +35,9 @@ const demoPlace = (tr) => tr('demostración', 'demo');
 export const demoIp = () => demoPlace(speak(lang()));
 
 const now = () => new Date().toISOString();
-const daysAgo = (days) => new Date(Date.now() - days * 864e5).toISOString();
+// Las fechas de ejemplo salen todas de la misma hora: así dos cosas creadas «el mismo día» no cambian de orden entre una carga y otra.
+const LOADED = Date.now();
+const daysAgo = (days) => new Date(LOADED - days * 864e5).toISOString();
 
 // Estudiante de ejemplo registrado con las condiciones 1.0.
 function student(id, email, first, last, country, { phone = null, profession = null, education = null, marketing = false, days, login }) {
@@ -171,7 +177,7 @@ let cache = null;
 // Archivos de ejemplo para «Imágenes y videos» y «Logos»: son los que ya vienen con el sitio, ordenados
 // en carpetas de muestra. Los tamaños son los reales de site/media/.
 const demoFolders = (tr) => Object.fromEntries(Object.entries(SITE_FOLDERS).map(([key, names]) => [key, tr(...names)]));
-const SITE_IMAGES = [['field', 353513, 'home'], ['forest', 674367, 'courses'], ['trail', 774836, 'courses'], ['biodiversity', 293637, 'courses'], ['cartago-grabado', 180711, 'home'], ['pie-paisaje', 185605, 'footer'], ['paisaje-manuel-antonio', 709671, 'landscapes'], ['paisaje-arenal', 625350, 'landscapes'], ['paisaje-playa-el-jobo', 947245, 'landscapes'], ['paisaje-monteverde', 615613, 'landscapes'], ['paisaje-corcovado', 573821, 'landscapes'], ['paisaje-irazu', 964048, 'landscapes'], ['grabado-manuel-antonio', 141305, 'signIn'], ['grabado-arenal', 148435, 'signIn'], ['grabado-playa-el-jobo', 151247, 'signIn'], ['grabado-monteverde', 227423, 'signIn'], ['grabado-corcovado', 153618, 'signIn'], ['grabado-irazu', 174718, 'signIn']];
+const SITE_IMAGES = [['field', 353513, 'home'], ['forest', 674367, 'courses'], ['trail', 774836, 'courses'], ['biodiversity', 293637, 'courses'], ['cartago-grabado', 180711, 'home'], ['pie-paisaje', 185605, 'footer'], ['paisaje-manuel-antonio', 709671, 'landscapes'], ['paisaje-arenal', 625350, 'landscapes'], ['paisaje-playa-el-jobo', 947245, 'landscapes'], ['paisaje-monteverde', 615613, 'landscapes'], ['paisaje-corcovado', 573821, 'landscapes'], ['paisaje-irazu', 964048, 'landscapes'], ['grabado-manuel-antonio', 141305, 'signIn'], ['grabado-arenal', 148435, 'signIn'], ['grabado-playa-el-jobo', 151247, 'signIn'], ['grabado-monteverde', 227423, 'signIn'], ['grabado-corcovado', 153618, 'signIn'], ['grabado-irazu', 174718, 'signIn'], ['grabado-flor', 170309, 'signIn']];
 const SITE_VIDEOS = { 'campo-1': 223245, 'campo-2': 225121, 'biodiversidad-1': 201411, 'biodiversidad-2': 200825, 'sendero-1': 248430, 'sendero-2': 248327 };
 function demoMedia(tr, courses, lessons) {
     const folders = demoFolders(tr);
@@ -273,6 +279,9 @@ export function save() {
 
 // Vuelve a los datos de ejemplo del principio.
 export function reset() {
+    resetDemoWork(); // las tareas y las entregas se guardan aparte
+    clearDemoLearning();
+    resetDemoCalls();
     cache = seed(speak(lang()));
     save();
 }
@@ -304,3 +313,25 @@ export function endSession() {
     unsaved = null;
     try { localStorage.removeItem(SESSION_KEY); } catch { /* sin almacenamiento */ }
 }
+
+// Opiniones de ejemplo de quienes terminaron un curso (home.js).
+lazyExamples({
+    // Un aviso de ejemplo que espera su fecha.
+    scheduled_notices: (tr, data) => {
+        const course = data.courses.find((item) => item.status === 'published')?.id ?? null;
+        return !course ? [] : [{
+            id: 'demo-s1', key: 'demo-s1', kind: 'notice', audience: 'course', course_id: course, user_id: null, segment: 'not_started', idle_days: null,
+            title_es: 'Ejemplo: tu curso te espera', title_en: 'Example: your course is waiting', body_es: 'Todavía no has empezado. La primera clase ya está abierta.', body_en: 'You haven’t started yet. The first lesson is already open.',
+            link: `./campus.html#catalogo/${course}`, event_on: null, event_time: null, send_at: schoolMoment(plusDays(schoolToday(), 4), '08:00'), created_by: 'demo-editor', created_at: daysAgo(1), updated_at: daysAgo(1), sent_at: null, notification_id: null, canceled_at: null
+        }];
+    },
+    reviews: (tr, data) => {
+        const [one, two = one] = data.courses.filter((course) => course.status === 'published').map((course) => course.id);
+        const review = (id, user_id, course_id, rating, body, extra) => ({ id, user_id, course_id, rating, body, language: tr('es', 'en'), publish_ok: true, signature: 'short', status: 'new', decided_by: null, decided_at: null, rewarded: true, ...extra });
+        return [
+            review('demo-r1', 'demo-u1', one, 5, tr('Ejemplo: ahora sé qué anotar en cada salida y por qué. La guía para imprimir me acompaña siempre.', 'Example: I now know what to write down on every outing, and why. The printable guide always comes with me.'), { signed_as: 'Ana M.', created_at: daysAgo(3), updated_at: daysAgo(3) }),
+            review('demo-r2', 'demo-u2', two, 4, tr('Ejemplo: muy claro y al grano. Me habría gustado una clase más sobre aves.', 'Example: very clear and to the point. I would have liked one more lesson about birds.'), { signature: 'full', signed_as: 'Luis Vargas', status: 'published', decided_by: 'demo-admin', decided_at: daysAgo(5), created_at: daysAgo(6), updated_at: daysAgo(6) }),
+            review('demo-r3', 'demo-u3', one, 3, tr('Ejemplo: el contenido es bueno, pero el audio de la segunda clase se oye bajo.', 'Example: the content is good, but the audio in the second lesson is quiet.'), { publish_ok: false, signature: 'none', signed_as: '', created_at: daysAgo(1), updated_at: daysAgo(1) })
+        ];
+    }
+});

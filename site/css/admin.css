@@ -51,8 +51,9 @@ body.adm > .env-banner { font-size: 13.5px; }
 /* La flor es clara: en el modo claro se oscurece, igual que en el campus. */
 html:root[data-theme="light"] .adm-brand img { filter: brightness(.45) saturate(1.4) hue-rotate(40deg); }
 .adm-brand small { display: block; font-weight: 500; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-text-muted); }
-/* En pantallas bajas se desplaza solo la lista: «Cerrar sesión» queda siempre a la vista. */
-#adm-nav { flex: 1 1 auto; min-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; margin-inline: -4px; padding: 2px 4px; scrollbar-width: thin; }
+/* En pantallas bajas se desplaza solo la lista: «Cerrar sesión» queda siempre a la vista. Los dos primeros fondos tapan la sombra cuando
+   ya no hay más hacia ese lado; los otros dos son la sombra. */
+#adm-nav { background: linear-gradient(var(--color-section) 40%, transparent) 50% 0 / 100% 44px no-repeat local, linear-gradient(transparent, var(--color-section) 60%) 50% 100% / 100% 44px no-repeat local, linear-gradient(rgb(0 0 0 / .3), transparent) 50% 0 / 100% 12px no-repeat scroll, linear-gradient(transparent, rgb(0 0 0 / .3)) 50% 100% / 100% 12px no-repeat scroll; flex: 1 1 auto; min-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; margin-inline: -4px; padding: 2px 4px; scrollbar-width: thin; }
 .adm-icon { flex: none; }
 .adm-nav-group { display: flex; flex-direction: column; gap: 1px; }
 .adm-nav-group > p { margin: 3px 8px 0; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--color-text-muted); }
@@ -62,24 +63,26 @@ html:root[data-theme="light"] .adm-brand img { filter: brightness(.45) saturate(
 #adm-nav a { display: flex; align-items: center; gap: 8px; padding: 2px 8px; font-size: 14px; border-radius: 8px; color: var(--color-text-secondary); text-decoration: none; }
 #adm-nav a > span:not(.adm-count) { flex: 1; min-width: 0; }
 #adm-nav a:hover { background: var(--color-hover); }
-#adm-nav a[aria-current="page"] { background: var(--color-surface-raised); color: var(--color-text-primary); font-weight: 600; box-shadow: inset 3px 0 0 var(--color-accent); }
+#adm-nav a[aria-current="page"] { background: var(--color-surface-raised); color: var(--color-text-primary); text-shadow: .3px 0 0 currentColor; box-shadow: inset 3px 0 0 var(--color-accent); }
 .adm-count { min-width: 22px; padding: 0 6px; border-radius: 99px; background: var(--color-accent); color: var(--color-accent-ink); font-size: 12px; font-weight: 700; text-align: center; }
 /* Pie del menú, compacto para que quepa en pantallas bajas:
-     quién entró
-     [modo de color] [accesibilidad] [Ver el sitio ↗]
-     [English | Español]
-     [Cerrar sesión]                                     */
-.adm-side-foot { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 8px 0; border-top: 1px solid var(--color-border-soft); }
+     quién entró                       [cerrar sesión]
+     [modo de color] [accesibilidad] [English | Español]  */
+.adm-side-foot { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0 0; border-top: 1px solid var(--color-border-soft); }
 .adm-side-foot > p { flex: 1 1 100%; }
 .adm-side-foot > .adm-btn { font-size: 13px; }
-.adm-side-foot > a.adm-btn { flex: 1 1 0; min-width: 0; min-height: 40px; padding-inline: 8px; }
-.adm-side-foot > #adm-logout { flex: 1 1 100%; }
+.adm-side-foot > #adm-logout { flex: none; width: 40px; min-height: 40px; padding: 0; border-radius: 50%; }
+/* «Ver el sitio», junto al logo. */
+.adm-side > .adm-site { position: absolute; top: 14px; right: 14px; width: 34px; min-height: 34px; padding: 0; border-color: transparent; }
+.adm-site > .adm-icon, #adm-logout > .adm-icon { width: 18px; height: 18px; }
 /* Idioma del panel: «English | Español». El elegido se marca con fondo, borde y peso, no solo con color. */
-.adm-lang { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--color-border-soft); border-radius: 10px; }
-.adm-lang button { min-height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--color-text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
+.adm-lang { flex: 1 1 90px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--color-border-soft); border-radius: 10px; }
+.adm-lang button { min-height: 34px; padding: 0 3px; border: 0; border-radius: 8px; background: none; color: var(--color-text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
 .adm-lang button:hover { background: var(--color-hover); }
 .adm-lang button[aria-pressed="true"] { background: var(--color-surface-raised); color: var(--color-text-primary); font-weight: 700; box-shadow: inset 0 0 0 1px var(--color-border-soft); }
-.adm-login .adm-lang { align-self: flex-end; min-width: 190px; }
+.adm-side-foot > .adm-lang { min-width: 0; margin-left: -2px; }
+.adm-side-foot > .adm-lang > button { padding: 0; font-size: 12.5px; }
+.adm-login .adm-lang { flex: none; align-self: flex-end; min-width: min(190px, 100%); }
 .adm-side-foot p { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 
 .adm-main { padding: 28px clamp(16px, 3vw, 40px) 60px; min-width: 0; }
@@ -126,7 +129,7 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-stat small { color: var(--color-text-muted); }
 .adm-stat.is-warn { border-color: var(--color-error); }
 .adm-stat.is-warn strong { color: var(--color-error); }
-.adm-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+
 .adm-pending ul { list-style: none; margin: 0; padding: 0; }
 .adm-pending li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--color-border-soft); }
 .adm-pending li > span { flex: 1; min-width: 0; }
@@ -239,8 +242,9 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-facts dt { color: var(--color-text-muted); font-size: 13px; }
 .adm-facts dd { margin: 2px 0 0; font-size: 18px; font-weight: 700; overflow-wrap: break-word; }
 .adm-facts dd small { display: block; color: var(--color-text-muted); font-size: 12px; font-weight: 500; }
-.adm-meter { display: flex; align-items: center; gap: 10px; min-width: 120px; }
-.adm-meter > .adm-meter-track { flex: 1 1 60px; max-width: 160px; }
+/* Si la barra no entra junto a su número con al menos 56 px, el número pasa al renglón de abajo: más corta ya no se lee. */
+.adm-meter { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 120px; }
+.adm-meter > .adm-meter-track { flex: 1 1 56px; min-width: 56px; max-width: 160px; }
 .adm-meter small { flex: none; color: var(--color-text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
 .adm-meter-track { display: block; height: 7px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--color-accent) 20%, var(--color-surface)); }
 .adm-meter-track > span { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); }
@@ -287,6 +291,8 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-preview h4 { margin-top: 20px; font-size: 1.1rem; }
 .adm-preview figure { margin: 0 0 14px; }
 .adm-preview-note { padding: 10px 14px; border-left: 3px solid currentColor; }
+.adm-preview-checks { margin: 0 0 14px; padding: 0; list-style: none; }
+.adm-preview-checks label { display: flex; gap: 10px; align-items: baseline; }
 .adm-insert-row { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(160px, 2fr) auto; gap: 8px; align-items: center; }
 @media (max-width: 640px) { .adm-insert-row { grid-template-columns: 1fr; } }
 .adm-check { display: flex; gap: 8px; align-items: center; }
@@ -355,13 +361,6 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-progress span { display: block; height: 100%; background: var(--color-accent); width: 0; transition: width .2s; }
 
 /* Ventas por día: una columna por día, con el mayor monto arriba y las fechas del primer y el último día abajo. */
-.adm-chart { margin: 14px 0; }
-.adm-chart small { color: var(--color-text-muted); font-size: 12px; }
-.adm-bars { display: flex; gap: 2px; height: 120px; border-top: 1px solid var(--color-border-soft); border-bottom: 1px solid var(--color-border); }
-.adm-bars span { flex: 1; display: flex; align-items: flex-end; justify-content: center; }
-.adm-bars span:hover { background: var(--color-hover); }
-.adm-bars i { width: 100%; max-width: 24px; background: var(--color-accent); border-radius: 4px 4px 0 0; }
-.adm-chart-days { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; }
 .adm-chart-data summary { margin-bottom: 8px; color: var(--color-accent); font-size: 13px; cursor: pointer; }
 /* Gráficas de core/charts.js. */
 .adm-plot { margin: 0; }
@@ -373,7 +372,6 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-plot .bar { fill: var(--color-accent); }
 .adm-plot .hit { fill: transparent; }
 .adm-plot .is-on .hit { fill: var(--color-hover); }
-.adm-plot .adm-chart-days { padding-left: 64px; }
 .adm-rank { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .adm-rank li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
 .adm-rank .adm-meter-track { grid-column: 1 / -1; }
@@ -389,8 +387,9 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-list .adm-badge { white-space: normal; }
 .adm-list li:last-child { border-bottom: 0; }
 
-.adm-gate { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
-.adm-login { width: min(460px, 100%); background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 14px; }
+.adm-gate { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 20px; }
+.adm-login { width: min(460px, 100%); background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 14px; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .adm-gate { padding: 14px; } .adm-login { padding: 20px; } }
 .adm-login h1 { margin: 0; font-size: 22px; }
 
 /* Avisos emergentes (css/toasts.css). Los clics pasan de largo, menos en la equis: un aviso nunca impide usar el botón que
@@ -406,6 +405,7 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm input[readonly] { opacity: .8; }
 .adm-dialog h2 { margin-bottom: 14px; }
 /* «Guardar» y «Cancelar» quedan a la vista en los formularios largos. */
+.adm-form-foot > .adm-btn { max-width: 100%; white-space: normal; }
 .adm-dialog form > .adm-form-foot { position: sticky; bottom: 0; z-index: 5; margin: 16px -22px -22px; padding: 12px 22px; border-top: 1px solid var(--color-border-soft); background: var(--color-surface); }
 .adm-copy { display: flex; gap: 8px; }
 .adm-copy input { flex: 1; }
@@ -430,7 +430,7 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
     .adm-pending li > .adm-btn { margin-left: 30px; }
     /* En pantallas angostas: quién entró en su línea y debajo los cuatro botones en una fila. */
     .adm-side-foot { flex-direction: row; flex-wrap: wrap; align-items: center; }
-    .adm-side-foot > a.adm-btn, .adm-side-foot > #adm-logout { flex: 0 1 auto; padding-inline: 14px; }
+
     .adm-side-foot > .adm-lang { flex: 0 1 190px; }
     .adm-lang button { min-height: 40px; }
 }

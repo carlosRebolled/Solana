@@ -4,6 +4,7 @@ import { json, readJson, notFound } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
 import { authorize } from '../../policies/StaffPolicy.js';
 import { CourseLead } from '../../models/CourseLead.js';
+import { canPay } from '../../lib/buyable.js';
 import { integer } from '../../lib/validate.js';
 import { leadUpdateRequest } from '../../requests/site.js';
 import { leadsUpdateRequest } from '../../requests/lists.js';
@@ -11,7 +12,8 @@ import { leadsUpdateRequest } from '../../requests/lists.js';
 export async function index(request, env) {
     await authorize(env, request, 'leads');
     const [leads, total] = await Promise.all([CourseLead.all(env.DB), CourseLead.count(env.DB)]);
-    return json({ leads, total });
+    // Con los pagos apagados, a nadie se le puede decir que ya puede comprar.
+    return json({ leads, total, paymentsOpen: canPay(env) });
 }
 
 // El sitio todavía no envía el aviso: el equipo escribe a la persona y lo marca aquí.

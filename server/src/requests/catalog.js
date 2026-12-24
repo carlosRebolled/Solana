@@ -70,7 +70,9 @@ export function lessonRequest(body) {
         guide_es: guide(body.guide_es, 'guide_es'),
         guide_en: guide(body.guide_en, 'guide_en'),
         is_preview: bool(body.is_preview) ? 1 : 0,
-        duration_s: integer(body.duration_s, { field: 'duration_s', min: 0, max: 86400, nullable: true })
+        duration_s: integer(body.duration_s, { field: 'duration_s', min: 0, max: 86400, nullable: true }),
+        // En qué idioma se habla en el video. Vacío = sin indicar; si no viene, se queda como estaba.
+        video_language: body.video_language === undefined ? undefined : oneOf(body.video_language, ['es', 'en'], { field: 'video_language', fallback: null })
     };
 }
 

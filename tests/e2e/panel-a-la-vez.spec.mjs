@@ -32,11 +32,11 @@ test('mensajes: resolver uno no borra la nota que otra persona acaba de dejar, y
     const note = row('demo-f2').locator('[name="admin_note"]');
     await note.fill('Avisarle el lunes');
     await other(page, 'PUT', '/api/admin/feedback/demo-f2', { status: 'resolved', admin_note: 'Avisada' });
-    await row('demo-f2').locator('[type="submit"]').click();
-    await expect(row('demo-f2').locator('.adm-error')).toContainText('Otra persona guardó esta nota mientras escribías: «Avisada»');
+    await row('demo-f2').locator('.adm-msg-note [type="submit"]').click();
+    await expect(row('demo-f2').locator('.adm-msg-note .adm-error')).toContainText('Otra persona guardó esta nota mientras escribías: «Avisada»');
     await expect(note).toHaveValue('Avisarle el lunes');
     await note.fill('Avisada. Llamar el lunes');
-    await row('demo-f2').locator('[type="submit"]').click();
+    await row('demo-f2').locator('.adm-msg-note [type="submit"]').click();
     // En la casilla seguía «Leído»: se explica por qué no quedó así.
     await expect(toast(page, 'Guardado. El mensaje sigue resuelto: otra persona del equipo ya lo resolvió.')).toBeVisible();
     expect(await saved('demo-f2'), 'sigue resuelto').toMatchObject({ status: 'resolved', admin_note: 'Avisada. Llamar el lunes' });

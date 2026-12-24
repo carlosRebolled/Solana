@@ -8,13 +8,19 @@ import { School } from '../models/School.js';
 import { LearningPath } from '../models/LearningPath.js';
 import { Setting } from '../models/Setting.js';
 import { deleteObjects } from './MediaService.js';
+import { LessonQuestion } from '../models/LessonQuestion.js';
+import { Assignment } from '../models/Assignment.js';
+import { copyId, copyTitles } from '../../../site/js/copy-rules.js';
 import { LessonFile } from '../models/LessonFile.js';
 import { CourseLead } from '../models/CourseLead.js';
 import { Enrollment } from '../models/Enrollment.js';
 import { LessonProgress } from '../models/Account.js';
+import { Submission } from '../models/Submission.js';
+import { ScheduledNotice } from '../models/ScheduledNotice.js';
 import { abilities } from '../policies/StaffPolicy.js';
 import { lessonsOpen, saleOf, schoolToday } from '../lib/courseSale.js';
 import { courseChanged } from './NotificationService.js';
+import { sweepFiles } from './CourseWorkService.js';
 
 // Campos que cambiaron, para el registro de cambios.
 const changes = (before, after) => Object.fromEntries(Object.entries(after).filter(([key, value]) => before[key] !== value));
@@ -59,6 +65,25 @@ export async function createCourse(env, id, data) {
     await Course.create(env.DB, id, data);
 }
 
+// Copia de un curso, siempre en borrador, todo o nada: sus textos, su portada, sus clases con guía y preguntas de práctica, y sus
+// tareas en borrador. Nunca pasan los videos, los subtítulos, los archivos, los estudiantes, las ventas ni las notas del equipo.
+// `pricing`: quien copia puede poner precios; si no, la copia queda sin precio y sin clases gratis.
+export async function duplicateCourse(env, id, { user, pricing }) {
+    const course = await Course.find(env.DB, id);
+    if (!course) throw notFound('Curso no encontrado.');
+    let turn = 1;
+    while (await Course.exists(env.DB, copyId(id, turn))) turn += 1;
+    const copy = copyId(id, turn);
+    const titles = copyTitles(course);
+    const lessons = (await Lesson.idsForCourse(env.DB, id)).map((lesson) => [lesson, newId()]);
+    await env.DB.batch([
+        Course.createStatement(env.DB, copy, { ...course, ...titles, status: 'draft', price_cents: pricing ? course.price_cents : null, early_price_cents: null, launch_date: null }),
+        ...lessons.flatMap(([from, to], index) => [Lesson.copyStatement(env.DB, to, { from, courseId: copy, position: index + 1, preview: pricing }), LessonQuestion.copyStatement(env.DB, from, to)]),
+        Assignment.copyCourseStatement(env.DB, id, copy, lessons, user.id, new Date().toISOString())
+    ]);
+    return { id: copy, title: titles.title_es };
+}
+
 // `version`: el updated_at que tenía el formulario. `confirmed`: ya se avisó a cuántas personas afecta y si queda sin precio.
 export async function updateCourse(env, id, data, { version = null, confirmed = false } = {}) {
     const before = await Course.find(env.DB, id);
@@ -75,10 +100,15 @@ export async function updateCourse(env, id, data, { version = null, confirmed = 
     return { changed: changes(before, data), updated_at: updated_at ?? before.updated_at };
 }
 
-// Los cursos con ventas o estudiantes no se borran: se archivan. Si hay personas esperando su aviso, solo los borra la
+// Los cursos con ventas o estudiantes no se borran: se archivan. Tampoco los que tienen tareas entregadas, aunque a esas personas
+// ya se les haya quitado el acceso: igual que una tarea con entregas. Si hay personas esperando su aviso, solo los borra la
 // administración (es quien ve esos datos) y después de confirmarlo.
 export async function deleteCourse(env, id, { user = null, confirmed = false } = {}) {
     if (await Course.salesCount(env.DB, id)) throw conflict('Este curso tiene ventas o estudiantes. Archívalo en lugar de borrarlo.');
+    if (await Submission.deliveredInCourse(env.DB, id)) throw conflict('Este curso tiene tareas entregadas. Archívalo en lugar de borrarlo.');
+    // Con el curso se irían también los avisos que todavía no salen, incluso uno para todos los estudiantes que solo enlaza a él.
+    const notices = await ScheduledNotice.waitingForCourse(env.DB, id);
+    if (notices) throw conflict(notices === 1 ? 'Este curso tiene 1 aviso programado. Cancélalo en Notificaciones antes de borrarlo.' : `Este curso tiene ${notices} avisos programados. Cancélalos en Notificaciones antes de borrarlo.`);
     const leads = await CourseLead.countForCourse(env.DB, id);
     const waiting = `${people(leads)} ${leads === 1 ? 'espera' : 'esperan'} el aviso de este curso`;
     if (leads && !abilities.leads(user)) throw forbidden(`${waiting}. Solo la administración puede borrarlo; tú puedes archivarlo.`);
@@ -88,6 +118,7 @@ export async function deleteCourse(env, id, { user = null, confirmed = false } =
     if (!(await Course.delete(env.DB, id))) throw notFound('Curso no encontrado.');
     await deleteObjects(env, videos);
     if (files.length) await env.FILES.delete(files);
+    await sweepFiles(env); // los de sus tareas
 }
 
 // ---------- Clases ----------
@@ -96,6 +127,16 @@ export async function createLesson(env, courseId, data) {
     if (!(await Course.exists(env.DB, courseId))) throw notFound('Curso no encontrado.');
     const id = newId();
     return { id, position: await Lesson.create(env.DB, id, courseId, data) };
+}
+
+// Copia de una clase al final del mismo curso, con su guía y sus preguntas de práctica; sin video, subtítulos ni archivos.
+export async function duplicateLesson(env, id, { pricing }) {
+    const lesson = await Lesson.find(env.DB, id);
+    if (!lesson) throw notFound('Clase no encontrada.');
+    const copy = newId();
+    const titles = copyTitles(lesson);
+    await env.DB.batch([Lesson.copyStatement(env.DB, copy, { from: id, courseId: lesson.course_id, titles, preview: pricing }), LessonQuestion.copyStatement(env.DB, id, copy)]);
+    return { id: copy, course: lesson.course_id, title: titles.title_es };
 }
 
 export async function updateLesson(env, id, data, { version = null } = {}) {

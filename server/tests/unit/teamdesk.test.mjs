@@ -109,7 +109,7 @@ test('pasar a la administración: lo hace un colaborador, se puede deshacer y re
     assert.deepEqual(await list(env, '?escalated=1'), []);
     await pass('edi', 'm3', true);
     assert.equal((await pass('jefa', 'm3', false)).escalated_at, null);
-    assert.deepEqual((await env.DB.prepare("SELECT action, target FROM audit_log WHERE action IN ('feedback.escalate', 'feedback.release') ORDER BY id").all()).results.map((row) => `${row.action} ${row.target}`), ['feedback.escalate m1', 'feedback.escalate m3', 'feedback.release m3']);
+    assert.deepEqual((await env.DB.prepare("SELECT action, target FROM audit_log WHERE action IN ('feedback.escalate', 'feedback.return') ORDER BY id").all()).results.map((row) => `${row.action} ${row.target}`), ['feedback.escalate m1', 'feedback.escalate m3', 'feedback.return m3']);
 });
 
 test('borrar una solicitud de datos personales sin resolver pide confirmar y deja dicho qué era, sin datos de la persona', async () => {
@@ -130,7 +130,7 @@ test('inicio: el colaborador ve lo suyo, sin ventas ni IP; la administración, l
     await run(env, "INSERT INTO audit_log (user_id, action, target) VALUES ('edi', 'export', 'feedback')");
     const [edi, jefa] = [await api(env, 'edi', 'GET', '/api/admin/stats'), await api(env, 'jefa', 'GET', '/api/admin/stats')];
     assert.deepEqual(edi.recent.map((row) => [row.action, 'ip' in row, 'author' in row]), [['feedback.escalate', false, false]]);
-    assert.deepEqual([edi.revenue, edi.mail, edi.messages.open, edi.newFeedback], [undefined, undefined, 4, 3]);
+    assert.deepEqual([edi.revenue, edi.mail, edi.messages.open, edi.newFeedback], [undefined, undefined, 3, 2], 'lo que pasó a la administración ya no le cuenta');
     assert.deepEqual(jefa.recent.map((row) => [row.action, row.author, 'ip' in row]), [['export', 'Edi', false], ['feedback.delete', 'Otra', false], ['feedback.escalate', 'Edi', false]]);
 });
 

@@ -15,6 +15,8 @@ import { orderDetail } from '../views/sales.js';
 import { mailDetail } from '../views/mails.js';
 import { exportUrl } from '../models/site.js';
 import { usersPage, userPage, userQuery, newUserForm, invitation, accountCreated, accountExists, USER_FILTERS, USER_PARTS } from '../views/users.js';
+import { forgetPasswords } from '../core/password-field.js';
+import { accountData, bindAccessChoice, bindPersonPasswords, showPassword, showSavedPassword } from './passwords.js';
 
 export async function index({ el, query }) {
     startList(el, tr('Personas', 'People'));
@@ -32,17 +34,20 @@ export async function index({ el, query }) {
     bindFilters(el, 'personas');
 }
 
-// Crea la cuenta y deja listo el mensaje para mandarle su enlace. La cuenta queda en el idioma del panel, el mismo del mensaje:
+// Crea la cuenta con su contraseña o, si se eligió un enlace, deja listo el mensaje para mandárselo. La cuenta queda en el idioma del panel, el mismo del mensaje:
 // después la persona elige el suyo en el sitio.
 function createAccount(role) {
-    const box = dialog(newUserForm(role), {
-        onSubmit: async (values, form) => {
+    const box = dialog(newUserForm(role, { demo: !environment.backend }), {
+        onClose: () => forgetPasswords(form),
+        onSubmit: async (all, form) => {
+            const values = accountData(all);
             const created = await Users.create({ ...values, language: lang() }).catch((error) => {
                 if (error.details?.user) form.querySelector('.adm-error').insertAdjacentHTML('afterend', `<p class="adm-note" data-exists>${accountExists(error.details)}</p>`);
                 throw error;
             });
             refresh();
             const name = `${values.firstName} ${values.lastName}`.trim();
+            if (values.password) return showPassword({ ...values, name, created: true });
             const message = invitation({ ...values, resetLink: created.resetLink, panel: new URL(environment.backend ? '/admin' : './admin.html', location.href).href });
             const done = dialog(accountCreated({ name, body: message.body, canMail: can('mail') }));
             done.querySelector('[data-copy-invite]').addEventListener('click', async () => {
@@ -52,6 +57,7 @@ function createAccount(role) {
         }
     });
     const form = box.querySelector('form');
+    bindAccessChoice(form);
     form.addEventListener('submit', () => form.querySelector('[data-exists]')?.remove(), true);
     form.elements.role.addEventListener('change', () => { form.querySelector('h2').textContent = form.elements.role.value === 'editor' ? tr('Nuevo colaborador', 'New collaborator') : tr('Nueva cuenta', 'New account'); });
 }
@@ -85,14 +91,16 @@ export async function show({ el, id }) {
         data = next;
         redraw(el, userPage({ data, ...options }), USER_PARTS);
     });
+    bindPersonPasswords(el, () => ({ ...data.user, identities: data.identities }), reload);
 
     el.addEventListener('submit', async (event) => {
         const form = event.target;
         event.preventDefault();
         if (form.id === 'user-form') {
             let result;
-            if (!(await submitForm(form, async (values) => { result = { email: values.email, ...await Users.update(id, editedData(form)) }; }))) return;
+            if (!(await submitForm(form, async (values) => { result = { email: values.email, values, ...await Users.update(id, editedData(form)) }; }))) return;
             toast(tr('Cuenta guardada.', 'Account saved.'));
+            if (result.values.password) showSavedPassword(data.user, result.values);
             reload();
             if (result.resetLink && self) showLink(tr('Elige tu contraseña', 'Choose your password'), tr(`Tu cuenta no tiene contraseña y, con el cambio de correo, dejó de servir tu entrada con Google, Microsoft o Apple. Guarda este enlace y ábrelo para elegirla antes de cerrar la sesión. Vence en ${result.expiresInHours} horas y sirve una sola vez.`, `Your account has no password and, after the email address change, you can no longer sign in with Google, Microsoft or Apple. Save this link and open it to choose a password before you sign out. It expires in ${result.expiresInHours} hours and works only once.`), result.resetLink);
             else if (result.resetLink) showLink(tr('Enlace para elegir contraseña', 'Link to choose a password'), `${LINK_REASONS[result.reason] ?? ''} ${tr(`Envía este enlace a ${result.email}. Vence en ${result.expiresInHours} horas y sirve una sola vez.`, `Send this link to ${result.email}. It expires in ${result.expiresInHours} hours and works only once.`)}`.trim(), result.resetLink);
@@ -135,7 +143,7 @@ export async function show({ el, id }) {
             return busy(button, async () => { await Users.update(id, { status: suspend ? 'disabled' : 'active' }); toast(suspend ? tr('Acceso suspendido.', 'Access suspended.') : tr('Acceso devuelto.', 'Access restored.')); reload(); });
         }
         if (button.id === 'write-user') return composeMail(button, { title: tr(`Escribir a ${user.name}`, `Write to ${user.name}`), to: user.email, name: user.name, fixed: true }, reload);
-        if (button.id === 'reset-link') {
+        if (button.matches('#reset-link, [data-reset-link]')) {
             return busy(button, async () => {
                 const result = await Users.resetLink(id);
                 showLink(tr('Enlace para nueva contraseña', 'Link for a new password'), tr(`Envíalo a ${user.email}. Vence en ${result.expiresInHours} horas y sirve una sola vez. Su contraseña actual sigue funcionando hasta que lo use.`, `Send it to ${user.email}. It expires in ${result.expiresInHours} hours and works only once. Their current password keeps working until they use it.`), result.resetLink);

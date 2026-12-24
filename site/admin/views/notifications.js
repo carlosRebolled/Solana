@@ -1,11 +1,13 @@
 // Vistas de «Notificaciones»: lo enviado a la bandeja del campus, el detalle de cada una y la ventana para enviar otra.
-import { esc, when, pill } from '../core/format.js';
+import { esc, when, pill, plural } from '../core/format.js';
 import { field, select, formFoot, head, empty, noMatches, pager, person, rowMenu, factRow } from '../core/html.js';
 import { filterBar, filterSummary, filterSelect, listUrl, hasFilters, searchLabel } from '../core/filters.js';
 import { meter } from '../core/charts.js';
 import { icon } from '../core/icons.js';
 import { launchText, schoolToday } from '../../js/course-sale.js';
 import { tr, lang, inLang, named } from '../core/language.js';
+import { IDLE_DAYS, NOTICE_AHEAD } from '../../js/schedule-rules.js';
+import { postmark, scheduleFields, scheduleShort, untilText } from './schedule.js';
 
 export const TITLE_MAX = 120;
 export const BODY_MAX = 1000;
@@ -27,14 +29,22 @@ const KIND_NAMES = {
     purchase: tr('Compra', 'Purchase'), payment_failed: tr('Pago no completado', 'Payment not completed'), refund: tr('Reembolso', 'Refund'), access: tr('Acceso a un curso', 'Access to a course'), access_removed: tr('Acceso retirado', 'Access removed'),
     scholarship: tr('Beca', 'Scholarship'), certificate: tr('Certificado', 'Certificate'), certificate_revoked: tr('Certificado anulado', 'Certificate revoked'), certificate_restored: tr('Certificado restablecido', 'Certificate restored'),
     credits: tr('Créditos', 'Credits'), referral: tr('Créditos por invitar', 'Referral credits'), password: tr('Cambio de contraseña', 'Password change'), course_open: tr('Curso abierto', 'Course open'), course_date: tr('Cambio de fecha', 'Date change'),
-    course_available: tr('Curso disponible', 'Course available'), lessons: tr('Clases nuevas', 'New lessons')
+    course_available: tr('Curso disponible', 'Course available'), lessons: tr('Clases nuevas', 'New lessons'),
+    assignment: tr('Tarea nueva', 'New assignment'), assignment_due: tr('Tarea que vence mañana', 'Assignment due tomorrow'), assignment_graded: tr('Tarea calificada', 'Assignment graded'), assignment_returned: tr('Tarea devuelta', 'Assignment returned')
 };
 export const kindName = (kind) => KIND_NAMES[kind] ?? tr('Aviso del sitio', 'Site notice');
 const byTeam = (row) => ['notice', 'news', 'answer'].includes(row.kind);
 export const canRepeat = (row) => ['notice', 'news'].includes(row.kind);
 
+// A qué parte del curso, como se lee en una frase: «Estudiantes de «X» que no han empezado».
+export const segmentText = (segment, days) => ({
+    not_started: tr('que no han empezado', 'who haven’t started'), active: tr(`que avanzaron en los últimos ${days} días`, `who made progress in the last ${days} days`),
+    stalled: tr(`sin avanzar hace ${days} días`, `with no progress in ${days} days`), finished: tr('que ya lo terminaron', 'who have finished')
+}[segment] ?? '');
+
 export function audienceText(row) {
     const course = named(row, 'course_title');
+    if (row.audience === 'course' && course && row.segment) return tr(`Estudiantes de «${course}» ${segmentText(row.segment, row.idle_days)}`, `Students in “${course}” ${segmentText(row.segment, row.idle_days)}`);
     if (row.audience === 'all') return tr('Todos los estudiantes', 'All students');
     if (row.audience === 'course') return course ? tr(`Estudiantes de «${course}»`, `Students in “${course}”`) : tr('Estudiantes de un curso que ya no existe', 'Students in a course that no longer exists');
     if (row.audience === 'leads') return course ? tr(`Interesados en «${course}»`, `Waitlist for “${course}”`) : tr('Interesados en un curso que ya no existe', 'Waitlist for a course that no longer exists');
@@ -110,12 +120,30 @@ const NONE = {
     automaticas: tr('El sitio todavía no ha enviado ninguna por su cuenta. Lo hace cuando alguien compra, termina un curso o recibe una beca.', 'The site hasn’t sent any on its own yet. It does so when someone makes a purchase, finishes a course or receives a scholarship.')
 };
 
-export function noticesPage({ data, filters, isAdmin = false, demo = false }) {
+// ---------- Los que esperan su fecha ----------
+
+// Cada uno con su matasellos de borde punteado: el mismo que confirma que quedó programado.
+function scheduledCard(row, isAdmin) {
+    const title = esc(inLang(row));
+    const nobody = Boolean(row.sent_at);
+    const mine = isAdmin || row.mine;
+    const actions = nobody || !mine ? '' : `<button class="adm-btn ghost sm" type="button" data-move aria-label="${tr(`Cambiar la fecha de «${title}»`, `Change the date of “${title}”`)}">${tr('Cambiar la fecha', 'Change the date')}</button>`;
+    const more = [canRepeat(row) ? `<button class="adm-btn ghost sm" type="button" data-repeat>${repeatText}</button>` : '', nobody || !mine ? '' : `<button class="adm-btn danger sm" type="button" data-cancel>${tr('Cancelar el envío', 'Cancel it')}</button>`].join('');
+    return `<li class="sched-card${nobody ? ' is-none' : ''}" data-scheduled="${esc(row.id)}">${postmark(row.send_at, { ahead: !nobody })}
+        <div><strong>${title}</strong><p>${nobody ? tr('Llegó su hora, pero ya no había a quién enviarla.', 'Its time came, but there was no one left to send it to.') : `<time datetime="${esc(row.send_at)}">${esc(scheduleShort(row.send_at))}</time> · ${esc(untilText(row.send_at))}`}</p>
+        <p class="adm-muted adm-small">${esc(audienceText(row))} · ${esc(authorOf(row))}</p></div>
+        <div class="adm-actions">${actions}${more ? rowMenu(`programada-${row.id}`, inLang(row), more) : ''}</div></li>`;
+}
+export const scheduledList = (rows, isAdmin) => (rows.length ? `<section class="adm-card sched-list" aria-labelledby="sched-title"><div class="adm-head"><div><h2 id="sched-title">${tr('Programadas', 'Scheduled')}</h2>
+    <p class="adm-muted adm-small">${tr('Salen solas, a la hora de Costa Rica. A quién le llega cada una se decide en ese momento.', 'They go out on their own, in Costa Rica time. Who gets each one is decided at that moment.')}</p></div></div><ul>${rows.map((row) => scheduledCard(row, isAdmin)).join('')}</ul></section>` : '');
+
+export function noticesPage({ data, filters, scheduled = [], isAdmin = false, demo = false }) {
     const link = (extra) => listUrl('notificaciones', { ...filters, ...extra });
     const rows = data.notifications;
     const other = hasFilters({ ...filters, ver: '' });
     const newButton = `<button class="adm-btn" type="button" id="new-notice">${tr('Nueva notificación', 'New notification')}</button>`;
     return `${head(tr('Notificaciones', 'Notifications'), `${tr('Avisos que llegan a la campana del campus de cada estudiante. No se envían por correo.', 'Notices that show up under the bell in each student’s campus. They aren’t sent by email.')}${demo ? ` ${tr('En la demostración, solo se ven en este navegador.', 'In the demo, they can only be seen in this browser.')}` : ''}`, newButton)}
+        ${scheduledList(scheduled, isAdmin)}
         ${filterBar({ label: tr('Buscar en las notificaciones', 'Search notifications'), hint: tr('Título o texto', 'Title or text'), q: filters.q, chips: originsFor(isAdmin).map(([slug, , text]) => ({ href: link({ ver: slug }), text, on: filters.ver === slug })), hidden: { ver: filters.ver },
         selects: filterSelect('para', tr('Para', 'To'), [['', tr('Cualquiera', 'Anyone')], ...Object.entries(TO).map(([key, [, text]]) => [key, text])], filters.para) + filterSelect('estado', tr('Estado', 'Status'), [['', tr('Todas', 'All')], ...Object.entries(STATE).map(([key, [, text]]) => [key, text])], filters.estado) })}
         ${filterSummary({ section: 'notificaciones', filters, total: data.total, page: data.page, pageSize: data.pageSize, one: tr('notificación', 'notification'), many: tr('notificaciones', 'notifications'),
@@ -162,9 +190,12 @@ export function noticeForm({ data, courses, demo = '' }) {
         <p class="adm-muted">${tr(`Llega a la campana del campus. No se envía por correo${demo ? ' y, en la demostración, solo se ve en este navegador' : ''}.`, `It shows up under the bell in the campus. It isn’t sent by email${demo ? ' and, in the demo, it can only be seen in this browser' : ''}.`)}</p>
         <div class="adm-compose"><div class="adm-form">
             <fieldset class="adm-audience wide"><legend>${tr('¿A quién?', 'Who is it for?')}</legend><div>${Object.values(TO).map(([key, text]) => `<label class="adm-choice"><input type="radio" name="audience" value="${key}"${data.audience === key ? ' checked' : ''}><span>${text}</span></label>`).join('')}</div></fieldset>
-            <div class="wide" data-when="course">${select('course', tr('Curso', 'Course'), [pickCourse, ...list], data.course)}</div>
+            <div class="wide notice-part" data-when="course">${select('course', tr('Curso', 'Course'), [pickCourse, ...list], data.course)}
+                ${select('segment', tr('¿A quiénes del curso?', 'Which of its students?'), [['', tr('A todos', 'All of them')], ['not_started', tr('Los que no han empezado', 'Those who haven’t started')], ['active', tr('Los que van avanzando', 'Those making progress')], ['stalled', tr('Los que se detuvieron', 'Those who stopped')], ['finished', tr('Los que ya terminaron', 'Those who have finished')]], data.segment)}
+                <div data-when="days">${select('days', tr('¿En cuánto tiempo?', 'Over how long?'), IDLE_DAYS.map((days) => [String(days), plural(days, ...tr(['día', 'días'], ['day', 'days']))]), String(data.days || 14))}</div></div>
             <div class="wide" data-when="user">${field('email', tr('Correo de su cuenta', 'Their account email address'), data.email, { type: 'email', attrs: 'autocomplete="off" inputmode="email"', help: demo ? tr(`La cuenta del campus de demostración es ${demo}.`, `The demo campus account is ${demo}.`) : tr('El correo con el que entra al campus. Si no hay una cuenta activa con él, te lo diremos al enviar.', 'The email address they use to sign in to the campus. If no active account uses it, we’ll tell you when you send.') })}</div>
             <p class="adm-reach wide" data-reach role="status"></p>
+            <p class="wide notice-help" data-when="help"><button class="adm-btn ghost sm" type="button" data-suggest>${tr('Escribir un texto de ejemplo', 'Write a sample text')}</button> <span class="adm-muted adm-small">${tr('Un punto de partida en los dos idiomas: cámbialo como quieras.', 'A starting point in both languages: change it as you like.')}</span></p>
             ${select('kind', tr('¿Qué es?', 'What is it?'), [['notice', tr('Aviso: algo de sus cursos o su cuenta', 'Notice: about their courses or their account')], ['news', tr('Novedad: promoción o noticia', 'News: a promotion or an announcement')]], data.kind, { wide: true, help: tr('Las novedades solo les llegan a quienes aceptaron recibirlas.', 'News only reaches people who agreed to receive it.') })}
             ${words('title_en', tr('Título en inglés', 'Title in English'), data.title_en, TITLE_MAX, { required: true })}
             ${words('body_en', tr('Texto en inglés', 'Text in English'), data.body_en, BODY_MAX, { area: true, required: true })}
@@ -176,6 +207,8 @@ export function noticeForm({ data, courses, demo = '' }) {
                 ${field('event_on', tr('Día', 'Day'), data.event_on, { type: 'date', attrs: `min="${schoolToday()}"` })}${field('event_time', tr('Hora (opcional)', 'Time (optional)'), data.event_time, { type: 'time' })}</div></details>
             ${select('link', tr('Al tocarla se abre', 'Tapping it opens'), LINKS.map(([key, text]) => [key, text]), data.link, { wide: true })}
             <div class="wide" data-when="link-course">${select('link_course', tr('¿Qué curso?', 'Which course?'), [pickCourse, ...list], data.course)}</div>
+            <fieldset class="adm-audience wide"><legend>${tr('¿Cuándo sale?', 'When does it go out?')}</legend><div>${[['now', tr('Ahora', 'Now')], ['later', tr('En una fecha', 'On a date')]].map(([key, text]) => `<label class="adm-choice"><input type="radio" name="when" value="${key}"${(data.when || 'now') === key ? ' checked' : ''}><span>${text}</span></label>`).join('')}</div></fieldset>
+            <div class="wide sched-when" data-when="later">${scheduleFields('', ['publish_on', 'publish_time'], { ahead: NOTICE_AHEAD })}</div><p class="sched-says wide" data-says role="status" hidden></p>
         </div>
         <section class="adm-compose-preview" aria-label="${tr('Vista previa', 'Preview')}"><div class="adm-row-between"><h3>${tr('Así la verá', 'What they’ll see')}</h3>${languages('en')}</div><div data-preview></div><p class="adm-muted adm-small" data-preview-note></p></section></div>
         ${formFoot(tr('Enviar notificación', 'Send notification'))}</form>`;

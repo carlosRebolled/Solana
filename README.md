@@ -86,6 +86,8 @@ Si el puerto de `test:site` está ocupado, las pruebas se detienen y lo dicen: e
 | La página de mantenimiento (`cloudflare/private-site.js`) | [solarafieldschool.com](https://solarafieldschool.com) | `npx.cmd wrangler deploy`, que desde la carpeta principal usa el `wrangler.jsonc` de la raíz |
 | La aplicación completa (`site/` y `server/`) | Todavía en ningún lado | `npm.cmd run server:deploy`, después de los pasos de [`server/README.md`](server/README.md) → «Publicar en producción» |
 
+- Al publicar, en GitHub Pages o en Cloudflare, `scripts/version-assets.mjs` pone la versión a cada archivo y anuncia en el campus y el panel los módulos que van a hacer falta, para que lleguen juntos. También quita los comentarios del código de la copia publicada (en el repositorio siguen): eran una cuarta parte de lo que bajaba cada página.
+- En `js/theme-init.js` queda escrita la versión publicada. Si el navegador todavía tiene guardada una página de la publicación anterior, se recarga sola una vez.
 - Un push a `main` no abre el sitio en solarafieldschool.com: ese dominio muestra la página de mantenimiento, que responde «Fuera de línea» a todo. Para abrirlo, sigue el paso «Dominio» de esa misma sección.
 - Escribe siempre `--config server/wrangler.jsonc` en los comandos de la aplicación. Sin eso, actúan sobre la página de mantenimiento.
 - Con `--dry-run` al final se arma todo y se muestra qué subiría, sin publicar nada: `npm.cmd run server:deploy -- --dry-run`.
@@ -101,6 +103,9 @@ El inglés es el idioma principal: el sitio, el campus y el panel abren en ingl�
 | --- | --- | --- |
 | Cursos (título, nivel, descripción, lecciones) | Cursos y clases | `site/js/data.js`: `courses` (español) y `englishCourses` (inglés), con el mismo `id` |
 | Precio y estado de venta | Cursos y clases (solo administración) | `site/js/data.js`: `sale` de cada curso, con `status` (`published` o `coming_soon`), `price`, `early_price` y `launch_date`, en USD |
+| Subtítulos, idioma del video y preguntas de práctica | Cursos y clases → la clase. Cada ventana guarda al momento | Las preguntas de ejemplo: `site/js/demo-learning.js` |
+| Tareas de un curso (quizzes, cuestionarios, trabajos y actividades de campo) | Cursos y clases → el curso → Tareas | Las de ejemplo: `site/js/demo-coursework.js` |
+| Práctica «Lee un paisaje» (preguntas y pistas) | Textos del sitio | `site/practica.html` y `site/js/landscapes.js` |
 | Videos de las lecciones | Cursos y clases → la clase | Solo los de muestra: `site/media/<id del curso>-<número de lección>.mp4`, por ejemplo `campo-1.mp4` |
 | Fotos de cursos y escuelas | Imágenes, videos y logos | `site/media/<image>.jpg`, según el campo `image` del curso o la escuela |
 | Escuelas | Escuelas y rutas | `site/js/data.js`: `schools`, con `id`, `topic`, título y descripción. El `topic` une cada curso con su escuela |
@@ -108,12 +113,14 @@ El inglés es el idioma principal: el sitio, el campus y el panel abren en ingl�
 | Ruta que presenta la portada | Ajustes del sitio → Portada | `site/js/data.js`: `path` de `salesPage`. Las cifras de `salesPage` (estudiantes, calificación y garantía) se guardan, pero hoy el sitio no las muestra |
 | Promociones | Cupones, o precio Early Bird en el curso | `site/js/data.js`: `discountCodes`, solo para la demostración |
 | Créditos y referidos | Ajustes del sitio → Créditos y referidos | `site/js/data.js`: `rewardRules` |
-| Artículos del blog | Blog | `site/js/posts.js`: título, resumen y texto en `es` y `en`, tema, foto y curso relacionado |
+| Artículos del blog | Blog. Un renglón que empieza con `- [ ] ` es un punto que quien lee puede marcar; las marcas se quedan en su navegador | `site/js/posts.js`: título, resumen y texto en `es` y `en`, tema, foto y curso relacionado |
 | Temas del blog | — | `site/js/posts.js`: `topics`, y los botones `data-topic` de `site/blog.html` |
 | Datos de contacto del pie | Ajustes del sitio → Contacto | `site/js/data.js`: `contactInfo`. Los correos por tema (ayuda, legal y privacidad) están en `mailboxes` |
-| Preguntas frecuentes | — | `site/index.html`, sección `id="preguntas"` |
+| Preguntas frecuentes | Textos del sitio → Preguntas | Las originales: `site/js/home-content.js`, y el mismo texto en `site/index.html`, sección `id="preguntas"` (una prueba los compara) |
+| Formulario de Organizaciones | Los mensajes llegan a Mensajes, filtro «Organizaciones» | `site/js/org-form.js` |
 | Formulario «Escríbenos» y botón «Ayuda» | Los mensajes llegan a Mensajes | `site/js/feedback.js` (el formulario, también en la sección `id="escribenos"` de la portada) y `site/js/help-chat.js` (el botón) |
-| Testimonios de ejemplo y enlaces del pie | — | `site/js/data.js`: `testimonials` y `footerColumns` |
+| Testimonios de la portada | Textos del sitio → Testimonios. Las opiniones reales se publican en Mensajes → Opiniones de cursos; con una publicada, los de ejemplo dejan de salir | Los de ejemplo: `site/js/home-content.js` |
+| Enlaces del pie | — | `site/js/data.js`: `footerColumns` |
 | Condiciones de uso y privacidad | — | `site/js/legal.js`. Al cambiar el texto, cambia su fecha (`UPDATED`). Con una versión nueva de las condiciones, cambia también `VERSION` ahí y en `server/src/config/legal.js` |
 | Colores y letras | — | `site/css/solara.css`: variables `--d-…` de cada modo (oscuro, claro, negro y café) |
 
@@ -121,11 +128,61 @@ Después de cambiar `site/js/data.js`, corre `npm.cmd run seo:build` (ver «Busc
 
 Los archivos que pongas en `site/` quedan públicos al publicar. No guardes ahí videos de pago, borradores ni datos privados. Cloudflare rechaza archivos de más de 25 MiB en `site/`.
 
+## Cómo están hechos el sitio y el campus
+
+**Reglas compartidas.** Lo que deben decidir igual el servidor y el navegador está una sola vez en `site/js/`, sin tocar la página: `call-rules.js` (llamadas), `coursework-rules.js` (tareas), `schedule-rules.js` (avisos programados) y `school-time.js` (el día y la hora de Costa Rica). Si una animación debe quedarse quieta lo dice `calm()` de `motion.js`, que mira el sistema y «Detener animaciones».
+
+**Ficha del curso** (`site/js/course.js`). Tiene tres estados. Disponible: duración e idioma de las clases. Preventa: matasellos con la fecha y «Agregar a mi calendario», que baja un `.ics` hecho en el navegador. Próximamente: fecha estimada, la práctica con el lugar de su foto y el artículo del blog de ese curso, si hay alguno.
+
+**Láminas y fotos.** `site/js/landscapes.js` es la única lista de los seis paisajes, y `site/js/stamp-places.js`, la de los sellos grabados. Foto y lámina van en pareja: si en el panel se cambia una, hay que cambiar la otra o dejan de calzar en la práctica.
+
+**Catálogo** (`site/js/catalog.js` y `catalog-guide.js`). El sendero sale de la primera ruta con dos cursos o más, o de la ruta elegida. La cabecera de una escuela sale al filtrar por ella. Si no tiene cursos, ofrece artículos del blog.
+
+**Practica: lee un paisaje** (`site/practica.html`). No usa el servidor: las notas quedan en ese navegador, en `solara-paisajes`.
+
+**Inicio del campus** (`site/js/campus.js`, `homeView`). Tiene tres estados: sin cursos, estudiando y todo terminado. `campus-home.js` decide en qué columna va cada caja para que las dos terminen parejas; si una cambia mucho de alto, se ajusta su número en `HEIGHT`. `campus-trail.js` dibuja las rutas empezadas y dice qué curso sigue.
+
+**Buscador del campus** (`site/js/campus-search.js`). Las secciones salen del menú lateral. Para que una se encuentre con otras palabras, se agregan en `SECTIONS`, en los dos idiomas.
+
+**Aula** (`#curso/<id>/<clase>`). El video va a la izquierda y, al lado, un panel con tres pestañas: Clases (el temario como sendero, con las tareas en su lugar y el certificado al final), Tareas y Notas. En el celular esas pestañas son la barra de abajo.
+
+- **Notas.** «Anotar» o la tecla `B` detienen el video, guardan la nota en ese minuto y lo siguen. Cada nota es un punto en la barra del video, se corrige con el lápiz y se puede preguntar por ella al equipo.
+- **Solo el video y mis notas.** Un botón junto a pantalla completa, o la tecla `T`. Se recuerda en las preferencias de la cuenta.
+- **Al terminar.** La clase cierra con una tarjeta dentro del video. Al completar el curso sale una sola ventana con el certificado, los sellos nuevos, las tareas que faltan y el curso que sigue.
+- **Archivos.** `campus-aula.js` tiene las piezas del aula y `campus-finish.js`, el cierre de una clase y de un curso. Todos sus estilos están en `campus-aula.css`, que va después de `campus-calendario.css` y también fija el lugar de los avisos del campus.
+- **Avisos** (`toasts.js`). En el aula y en el celular salen de uno en uno: los que no urgen hacen fila (`data-max="1"`) y `quietToasts` los guarda mientras hay una ventana importante. Lo que avisa solo (créditos, logros, bandeja) sale de uno en uno en todo el campus. Mientras se ve «sin conexión» o «tu sesión venció», `--campus-sync-h` guarda su alto para que nada quede encima.
+- **Chat.** Dentro de una clase su botón va en la barra de arriba, junto a la campana. En las demás secciones flota en la esquina.
+
+**Tareas del campus** (`#tareas`, `#tareas/<curso>/<tipo>` y `#tarea/<id>`). La lista las agrupa en Por hacer, Devueltas, En revisión y Calificadas. También salen en «Mis cursos», en el temario del aula, en «Tus pendientes» del inicio, en el calendario y en el buscador. Todo se guarda solo: sin conexión o con la sesión vencida queda en el navegador y pasa a la cuenta después.
+
+- `campus-assignments.js`: la lista, la página de una tarea y las piezas que aparecen en otras partes.
+- `campus-quiz.js`: quiz y cuestionario, una pregunta por pantalla. `campus-written.js`: la hoja para escribir, los archivos y el comprobante.
+- `campus-work-kit.js`: iconos, fechas y nombres que comparten. Los datos y el guardado están en `coursework.js`.
+
+**Calendario del campus** (`#calendario` y `#calendario/AAAA-MM-DD`). Cada estudiante agrega notas, eventos y pendientes: un clic en el día, el título y Enter. Se repiten, se cambian, se mueven (arrastrando o con Mayús + flechas) y se deshacen con Ctrl + Z. Junto a ellos salen las tareas, las llamadas, las aperturas de cursos, los avisos con fecha, el plan de estudio y los días en que se estudió.
+
+- `planner-rules.js`: qué es una anotación válida, cómo se repite y cómo se cambia un día o los que siguen. No toca la página.
+- `campus-planner.js`: guarda y deshace. `campus-planner-form.js`: la ventana para escribir, que en el teléfono sube desde abajo.
+- `campus-calendar-views.js`: tipos, iconos y colores. `campus-calendar.js`: une las fechas, dibuja mes, semana y lista, y exporta el `.ics`.
+- Otra parte del campus agrega fechas con `addDates('nombre', () => [...])` de `campus-dates.js`. En una llamada, «Entrar» sale solo si su enlace empieza con `https://` y no ha terminado.
+
+**Mis salidas** (`#salidas` y `#salidas/<id>`). Registro de salidas de campo. Cada una es una doble página de cuaderno: fecha, horas, lugar escrito a mano, clima, lo observado, medidas, ideas y una pregunta para la próxima visita. Se guarda mientras se escribe y no usa fotos ni ubicación. Sale también en el calendario y en el buscador.
+
+- **PDF e impresión.** Cada salida usa la hoja de campo de la escuela. El «Registro de campo» junta las salidas elegidas en un solo documento y dice que Solara no lo verificó.
+- **Archivos.** `outing-rules.js` tiene las cuentas, `campus-outings-store.js` guarda, `campus-outings.js` es la pantalla y `outing-sheet.js`, el PDF. Estilos en `campus-cuaderno.css`.
+
+**Mis notas** (`#notas`, `site/js/campus-notes.js`). El cuaderno de cada curso se abre en dos hojas: lo escrito y las marcas de los videos. Los cuadernos en blanco esperan en una lista. Las notas del calendario se ven aquí con un enlace a su día; no se copian. Todo se baja en PDF, completo o por curso, y en `.txt`.
+
+**Hoja de campo** (`site/js/field-sheet.js`). Está en Materiales y, con `article-sheet.js`, al final de los dos artículos del blog que la explican.
+
+**Letra agrandada en el campus.** Los cortes por ancho de pantalla no crecen con la letra. Por eso seis secciones miden sus columnas con el contenedor `seccion` (final de `solara-campus.css`).
+
 ## Pagos
 
 **PayPal está apagado a propósito: todavía no hay cuenta oficial y no se cobra nada.** El código ya está listo; qué falta para encenderlo está en [`server/README.md`](server/README.md) → «PayPal: qué falta para encenderlo».
 
 - **En la demostración**, `site/pago.html` muestra el pedido completo y el botón «Simular pago aprobado». No se abre PayPal, y los datos del formulario no se envían ni se guardan.
+- **Con los pagos apagados**, la página de pago guarda el carrito y ofrece «Avísame cuando pueda matricularme»; esas personas aparecen en el panel → Interesados. Al poner las claves de PayPal vuelve sola la página completa (`site/js/checkout-stages.js`).
 - **Con el servidor**, el total se calcula con los precios de la base de datos, nunca con lo que envía el navegador, y el acceso se da solo cuando PayPal confirma el cobro.
 - **Las claves** nunca van en `site/` ni en el código. En Cloudflare se guardan como secretos: `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET` y `PAYPAL_WEBHOOK_ID`.
 - **Antes de cobrar** hacen falta los precios definitivos y publicar las condiciones de compra, la política de privacidad y la de reembolsos (hoy `condiciones.html` y `privacidad.html` tienen puntos «Por confirmar»). Los videos de pago se suben desde el panel: los de `site/media/` son públicos.

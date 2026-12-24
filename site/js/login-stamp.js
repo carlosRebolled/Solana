@@ -5,16 +5,10 @@
 // Se detiene con la pestaña oculta y con «reducir movimiento» (queda Cartago).
 // Solo se descargan la imagen que se ve y la que sigue, para no traer las siete al abrir la página.
 import { tr, onLanguage } from './ui.js';
+import { calm } from './motion.js';
+import { STAMP_PLACES } from './stamp-places.js';
 
-export const STAMP_PLACES = [
-    { file: 'cartago-grabado.jpg', es: 'Cartago', en: 'Cartago' },
-    { file: 'grabado-manuel-antonio.jpg', es: 'Manuel Antonio', en: 'Manuel Antonio' },
-    { file: 'grabado-arenal.jpg', es: 'Volcán Arenal', en: 'Arenal Volcano' },
-    { file: 'grabado-playa-el-jobo.jpg', es: 'Playa El Jobo', en: 'El Jobo Beach' },
-    { file: 'grabado-monteverde.jpg', es: 'Monteverde', en: 'Monteverde' },
-    { file: 'grabado-corcovado.jpg', es: 'Corcovado', en: 'Corcovado' },
-    { file: 'grabado-irazu.jpg', es: 'Volcán Irazú', en: 'Irazú Volcano' }
-];
+export { STAMP_PLACES };
 const STAMP_MS = 6000; // igual que SLIDE_MS de sales.js (portada)
 
 const stamp = document.querySelector('.auth-stamp');
@@ -37,7 +31,6 @@ if (stamp && first) {
 
     let current = 0;
     let timer = 0;
-    const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-a11y-calm');
     // La imagen que se ve y la siguiente (con «reducir movimiento», solo la que se ve).
     const load = () => {
         const images = [...frame.children];
@@ -66,5 +59,6 @@ if (stamp && first) {
         timer = setInterval(next, STAMP_MS);
     };
     document.addEventListener('visibilitychange', schedule);
+    document.addEventListener('solara:a11y', schedule); // «Detener animaciones»
     onLanguage(() => { show(current); schedule(); });
 }

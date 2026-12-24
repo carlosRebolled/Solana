@@ -24,7 +24,9 @@ test('pedidos: los filtros se aplican al elegirlos, quedan en la dirección y se
     await expect(page).toHaveURL(/#\/pedidos\?estado=paid$/);
     await expect(rows(page)).toHaveCount(2);
     await expect(page.getByRole('combobox', { name: 'Estado', exact: true }), 'el cursor sigue en el filtro').toBeFocused();
-    await expect(page.getByRole('link', { name: 'Descargar estas 2 filas (CSV)' })).toBeVisible();
+    await page.getByRole('button', { name: 'Descargar', exact: true }).click();
+    await expect(page.locator('#download-menu')).toContainText('Las 2 filas que ves con estos filtros');
+    await page.keyboard.press('Escape');
 
     // Buscar no distingue tildes ni mayúsculas y se suma al filtro.
     await page.getByLabel('Buscar pedidos').fill('ana JIMENEZ');
@@ -73,10 +75,22 @@ test('menú de una fila: se abre y se cierra con el teclado y devuelve el cursor
 
 test('descarga: el CSV trae solo lo que se filtró', async ({ page }) => {
     await openPanel(page, '#/pedidos?estado=pending');
-    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Descargar esta fila (CSV)' }).click()]);
+    await page.getByRole('button', { name: 'Descargar', exact: true }).click();
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'CSV' }).click()]);
     const lines = (await readFile(await file.path(), 'utf8')).split('\r\n');
     expect(lines).toHaveLength(2);
-    expect(lines[1]).toMatch(/^DEMO-1003,pending/);
+    expect(lines[1]).toMatch(/^DEMO-1003,Pendiente/);
+});
+
+test('descarga: el Excel trae las mismas filas y encabezados para personas', async ({ page }) => {
+    await openPanel(page, '#/pedidos?estado=pending');
+    await page.getByRole('button', { name: 'Descargar', exact: true }).click();
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Excel (.xlsx)' }).click()]);
+    expect(file.suggestedFilename()).toMatch(/^solara-pedidos-\d{4}-\d\d-\d\d\.xlsx$/);
+    const text = (await readFile(await file.path())).toString('utf8');
+    for (const part of ['Filtros: Pendientes', 'Datos de ejemplo de la demostración', 'Medio de pago', 'DEMO-1003', 'Pendiente']) expect(text).toContain(part);
+    expect(text).not.toContain('DEMO-1002');
+    await expect(page.locator('.adm-toast')).toContainText('Excel descargado con 1 fila.');
 });
 
 test('personas: «Equipo» muestra su trabajo y la ficha vuelve a la lista como estaba', async ({ page }) => {
@@ -100,6 +114,7 @@ test('nuevo colaborador: deja listo el mensaje con su enlace y avisa si el corre
     await form.locator('[name="firstName"]').fill('Irene');
     await form.locator('[name="lastName"]').fill('Campos');
     await form.locator('[name="country"]').selectOption('CR');
+    await form.getByText('Que la persona la elija con un enlace').click();
     await form.locator('[name="email"]').fill('ana.mora@ejemplo.test');
     await form.locator('[type="submit"]').click();
     await expect(form.locator('[data-exists]')).toContainText('Ya existe una cuenta de estudiante con ese correo.');

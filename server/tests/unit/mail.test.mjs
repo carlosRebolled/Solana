@@ -9,7 +9,7 @@ import { environmentOf } from '../../src/config/environment.js';
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const ACCOUNT = JSON.stringify({ type: 'service_account', client_email: 'solara-correo@proyecto.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
 const googleEnv = (extra = {}) => ({ APP_ENV: 'production', MAIL_PROVIDER: 'google', MAIL_FROM: 'info@solarafieldschool.com', GOOGLE_SERVICE_ACCOUNT: ACCOUNT, ...extra });
-const message = { to: 'carlos@gmail.com', subject: 'Elige una nueva contraseña — Solara Field School', text: 'Hola, Carlos: https://x.test/login.html?restablecer=abc', html: '<p>Hola, Carlos</p>' };
+const message = { to: 'carlos@gmail.com', subject: 'Elige una nueva contraseña para Solara Field School', text: 'Hola, Carlos: https://x.test/login.html?restablecer=abc', html: '<p>Hola, Carlos</p>' };
 
 const fromB64url = (value) => Buffer.from(value.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
 let calls;

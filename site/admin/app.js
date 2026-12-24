@@ -5,8 +5,8 @@
 //   controllers/  piden datos al modelo, muestran la vista y responden a los botones
 //   core/         piezas compartidas (formato, campos, ventanas, estado de la sesión)
 // El servidor revisa los permisos en cada petición: esta página no decide nada de seguridad.
-import { setSession, can, session } from './core/state.js';
-import { busy, formData, toast, trackForms, pageChanged, hasUnsaved, confirmLeave, confirmAction, forgetChanges, closeDialog, suspendDialog, resumeDialog } from './core/ui.js';
+import { setSession, can, session, mixed } from './core/state.js';
+import { busy, fail, formData, toast, trackForms, pageChanged, hasUnsaved, confirmLeave, confirmAction, forgetChanges, closeDialog, suspendDialog, resumeDialog } from './core/ui.js';
 import { confirmWith, onOtherAccount } from './models/api.js';
 import { guardLinks } from '../js/ask.js';
 import { Auth } from './models/people.js';
@@ -16,46 +16,67 @@ import { tr, lang, pick, saveLanguage } from './core/language.js';
 import { environment } from '../js/environment.js';
 import { renderThemeToggle } from '../js/theme.js';
 import { renderA11yButton } from '../js/a11y.js';
-import * as dashboard from './controllers/dashboard.js';
-import * as courses from './controllers/courses.js';
-import * as schools from './controllers/schools.js';
-import * as media from './controllers/media.js';
-import * as users from './controllers/users.js';
-import * as sales from './controllers/sales.js';
-import * as site from './controllers/site.js';
-import * as messages from './controllers/messages.js';
-import * as blog from './controllers/blog.js';
-import * as leads from './controllers/leads.js';
-import * as texts from './controllers/texts.js';
-import * as mails from './controllers/mails.js';
-import * as agreements from './controllers/agreements.js';
-import * as notifications from './controllers/notifications.js';
-import * as chat from './controllers/chat.js';
-import { startPresence, stopPresence, withCount } from './controllers/chat-presence.js';
-import { openFinder } from './controllers/finder.js';
+import { forgetWritten, startPresence, stopPresence, withCount } from './controllers/chat-presence.js';
+import { bindDownloads } from './core/download.js';
+import { clearDrafts } from './core/drafts.js';
 
 const $ = (id) => document.getElementById(id);
 
-// Secciones del menú: grupo en que aparece, permiso que exige y controlador de la lista y de la ficha (#/sección/id).
+// Secciones del menú: grupo en que aparece, permiso que exige y controlador (`open`) con lo que dibuja la lista y la ficha (#/sección/id).
+// Cada controlador, con sus vistas, se pide la primera vez que se abre su sección: juntos pesan más que todo lo demás del panel.
 const SECTIONS = [
-    { id: 'panel', label: tr('Resumen', 'Overview'), permission: 'catalog', list: dashboard.show },
-    { id: 'cursos', group: tr('Contenido', 'Content'), label: tr('Cursos y clases', 'Courses and lessons'), permission: 'catalog', list: courses.index, detail: courses.show },
-    { id: 'escuelas', group: tr('Contenido', 'Content'), label: tr('Escuelas y rutas', 'Schools and paths'), permission: 'catalog', list: schools.index },
-    { id: 'archivos', group: tr('Contenido', 'Content'), label: tr('Imágenes, videos y logos', 'Images, videos and logos'), permission: 'catalog', list: media.index },
-    { id: 'blog', group: tr('Contenido', 'Content'), label: 'Blog', permission: 'blog', list: blog.index },
-    { id: 'personas', group: tr('Comunidad', 'Community'), label: tr('Personas', 'People'), permission: 'users', list: users.index, detail: users.show },
-    { id: 'interesados', group: tr('Comunidad', 'Community'), label: tr('Interesados', 'Waitlist'), permission: 'leads', list: leads.index },
-    { id: 'chat', group: tr('Comunidad', 'Community'), label: 'Chat', permission: 'chat', list: chat.index, detail: chat.show },
-    { id: 'notificaciones', group: tr('Comunidad', 'Community'), label: tr('Notificaciones', 'Notifications'), permission: 'notify', list: notifications.index, detail: notifications.show },
-    { id: 'mensajes', group: tr('Comunidad', 'Community'), label: tr('Mensajes', 'Messages'), permission: 'feedback', list: messages.index },
-    { id: 'correos', group: tr('Comunidad', 'Community'), label: tr('Correos', 'Emails'), permission: 'mail', list: mails.index },
-    { id: 'pedidos', group: tr('Ventas', 'Sales'), label: tr('Pedidos', 'Orders'), permission: 'sales', list: sales.orders },
-    { id: 'cupones', group: tr('Ventas', 'Sales'), label: tr('Cupones', 'Coupons'), permission: 'sales', list: sales.coupons },
-    { id: 'convenios', group: tr('Ventas', 'Sales'), label: tr('Convenios y becas', 'Agreements and scholarships'), permission: 'sales', list: agreements.index },
-    { id: 'textos', group: tr('Sitio', 'Site'), label: tr('Textos del sitio', 'Site texts'), permission: 'settings', list: texts.index },
-    { id: 'ajustes', group: tr('Sitio', 'Site'), label: tr('Ajustes del sitio', 'Site settings'), permission: 'settings', list: site.settings },
-    { id: 'registro', group: tr('Sitio', 'Site'), label: tr('Registro de cambios', 'Activity log'), permission: 'audit', list: site.audit }
+    { id: 'panel', label: tr('Resumen', 'Overview'), permission: 'catalog', open: () => import('./controllers/dashboard.js'), list: 'show' },
+    { id: 'tareas', label: tr('Agenda del equipo', 'Team agenda'), permission: 'team', open: () => import('./controllers/tasks.js'), list: 'index' },
+    { id: 'cursos', group: tr('Contenido', 'Content'), label: tr('Cursos y clases', 'Courses and lessons'), permission: 'catalog', open: () => import('./controllers/courses.js'), list: 'index', detail: 'show' },
+    { id: 'entregas', group: tr('Contenido', 'Content'), label: tr('Entregas', 'Submissions'), permission: 'coursework', open: () => import('./controllers/submissions.js'), list: 'index', detail: 'show' },
+    { id: 'escuelas', group: tr('Contenido', 'Content'), label: tr('Escuelas y rutas', 'Schools and paths'), permission: 'catalog', open: () => import('./controllers/schools.js'), list: 'index' },
+    { id: 'archivos', group: tr('Contenido', 'Content'), label: tr('Imágenes, videos y logos', 'Images, videos and logos'), permission: 'catalog', open: () => import('./controllers/media.js'), list: 'index' },
+    { id: 'blog', group: tr('Contenido', 'Content'), label: 'Blog', permission: 'blog', open: () => import('./controllers/blog.js'), list: 'index' },
+    { id: 'personas', group: tr('Comunidad', 'Community'), label: tr('Personas', 'People'), permission: 'users', open: () => import('./controllers/users.js'), list: 'index', detail: 'show' },
+    { id: 'interesados', group: tr('Comunidad', 'Community'), label: tr('Interesados', 'Waitlist'), permission: 'leads', open: () => import('./controllers/leads.js'), list: 'index' },
+    { id: 'chat', group: tr('Comunidad', 'Community'), label: 'Chat', permission: 'chat', open: () => import('./controllers/chat.js'), list: 'index', detail: 'show' },
+    { id: 'llamadas', group: tr('Comunidad', 'Community'), label: tr('Llamadas', 'Calls'), permission: 'calls', open: () => import('./controllers/calls.js'), list: 'index', detail: 'show' },
+    { id: 'notificaciones', group: tr('Comunidad', 'Community'), label: tr('Notificaciones', 'Notifications'), permission: 'notify', open: () => import('./controllers/notifications.js'), list: 'index', detail: 'show' },
+    { id: 'mensajes', group: tr('Comunidad', 'Community'), label: tr('Mensajes', 'Messages'), permission: 'feedback', open: () => import('./controllers/messages.js'), list: 'index' },
+    { id: 'correos', group: tr('Comunidad', 'Community'), label: tr('Correos', 'Emails'), permission: 'mail', open: () => import('./controllers/mails.js'), list: 'index' },
+    { id: 'pedidos', group: tr('Ventas', 'Sales'), label: tr('Pedidos', 'Orders'), permission: 'sales', open: () => import('./controllers/sales.js'), list: 'orders' },
+    { id: 'cupones', group: tr('Ventas', 'Sales'), label: tr('Cupones', 'Coupons'), permission: 'sales', open: () => import('./controllers/sales.js'), list: 'coupons' },
+    { id: 'convenios', group: tr('Ventas', 'Sales'), label: tr('Convenios y becas', 'Agreements and scholarships'), short: tr('Convenios', 'Agreements'), permission: 'sales', open: () => import('./controllers/agreements.js'), list: 'index' },
+    { id: 'textos', group: tr('Sitio', 'Site'), label: tr('Textos del sitio', 'Site texts'), permission: 'settings', open: () => import('./controllers/texts.js'), list: 'index' },
+    { id: 'ajustes', group: tr('Sitio', 'Site'), label: tr('Ajustes del sitio', 'Site settings'), permission: 'settings', open: () => import('./controllers/site.js'), list: 'settings' },
+    { id: 'registro', group: tr('Sitio', 'Site'), label: tr('Registro de cambios', 'Activity log'), permission: 'audit', open: () => import('./controllers/site.js'), list: 'audit' }
 ];
+
+// Los controladores ya pedidos, para preguntarles algo sin esperar (un video subiendo).
+const opened = {};
+// Trae una parte del panel. Si no llega, lo dice en el idioma de la persona. Algunos navegadores recuerdan que un archivo falló y no lo
+// piden otra vez: por eso, a la segunda, «Reintentar» recarga la página (`stuck`).
+let missed = 0;
+const stuck = () => missed > 1 && navigator.onLine;
+async function bring(name, open) {
+    if (opened[name]) return opened[name];
+    let part;
+    try {
+        part = await open();
+        missed = 0;
+    } catch {
+        missed += 1;
+        throw new Error(tr('No se pudo abrir esta parte del panel. Revisa tu conexión e inténtalo de nuevo.', 'This part of the panel couldn’t be opened. Check your connection and try again.'));
+    }
+    if (mixed()) return renew();
+    opened[name] = part;
+    return part;
+}
+// Se publicó una versión nueva con el panel abierto y lo que acaba de llegar es de esa versión: se recarga para no mezclarlas. Si hay algo
+// a medias, o si la página se acaba de recargar y no bastó, se dice y lo decide la persona.
+const justReloaded = () => performance.now() < 60_000 && performance.getEntriesByType('navigation')[0]?.type === 'reload';
+function renew() {
+    if (hasUnsaved() || uploading().length || justReloaded()) throw new Error(tr('Hay una versión nueva del panel. Guarda lo que tengas a medias y recarga la página.', 'There’s a new version of the panel. Save anything you’re in the middle of and reload the page.'));
+    reloading = true;
+    location.reload();
+    return new Promise(() => { /* la página se va */ });
+}
+const controllerOf = (section) => bring(section.id, section.open);
 
 let counts = {};
 
@@ -89,12 +110,28 @@ async function updateBadge(known = null) {
     if (!can('feedback')) return null;
     try {
         const found = known ?? await Feedback.counts();
-        setCount('mensajes', found.new);
+        // El mismo número que «Por atender», la lista con la que se abre Mensajes, y que «Te esperan» del inicio.
+        setCount('mensajes', found.open);
         return found;
     } catch { return null; /* no es grave */ }
 }
 
+// Lo que otra persona del equipo ya atendió, o lo que llegó mientras tanto: al cambiar de sección los números se piden de nuevo, como mucho
+// una vez por minuto. El chat y las llamadas se revisan solos.
+let counted = 0;
+async function watchCounts() {
+    counted = Date.now();
+    try {
+        const [{ watchTasks }, { watchSubmissions }] = await Promise.all([import('./controllers/team.js'), import('./controllers/submissions.js')]);
+        watchTasks((total) => setCount('tareas', total));
+        watchSubmissions((total) => setCount('entregas', total));
+    } catch { /* sin los números, el menú funciona igual */ }
+}
+const watchCalls = () => import('./controllers/calls.js').then((calls) => calls.watchCalls((total) => setCount('llamadas', total)), () => { /* lo mismo */ });
+const recount = () => { if (Date.now() - counted < 60_000) return; watchCounts(); updateBadge(); };
+
 const currentSection = () => location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[0] || 'panel';
+const sectionOf = (name) => SECTIONS.find((section) => section.id === name);
 
 // Dirección de la vista que está en pantalla.
 let shown = null;
@@ -115,12 +152,15 @@ function startingPoint(from, to) {
 
 const titleOf = (section) => `${section.label} | ${tr('Administración Solara', 'Solara Admin')}`;
 
+// Una dirección copiada a medias («%E0%A4») no se puede leer: se busca tal cual y la sección dice que no existe.
+const readable = (text) => { try { return decodeURIComponent(text); } catch { return text; } };
+
 async function route(start = null) {
     landing = start;
-    const [name = 'panel', id] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').map(decodeURIComponent);
+    const [name = 'panel', id] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').map(readable);
     const query = new URLSearchParams(location.hash.split('?')[1] ?? '');
     if (name === 'logos') { location.replace('#/archivos?tipo=logos'); return; }
-    const section = SECTIONS.find((item) => item.id === (name || 'panel'));
+    const section = sectionOf(name || 'panel');
     renderNav(section?.id);
     toggleMenu(false);
     // En una pantalla baja el menú se desplaza: la sección abierta queda a la vista.
@@ -143,8 +183,10 @@ async function route(start = null) {
         return el.querySelector('h1').focus({ preventScroll: true });
     }
     try {
-        const controller = id && section.detail ? section.detail : section.list;
-        await controller({ el, id, query, updateBadge });
+        const controller = await controllerOf(section);
+        // Mientras llegaba, la persona ya pudo abrir otra sección.
+        if (!el.isConnected) return;
+        await controller[id && section.detail ? section.detail : section.list]({ el, id, query, updateBadge });
         // Con una conexión lenta, la persona ya pudo abrir otra sección: esta vista no cambia nada.
         if (!el.isConnected) return;
         trackForms(el);
@@ -162,7 +204,9 @@ async function route(start = null) {
         if (error?.status === 401) return showLogin(tr('Tu sesión terminó. Vuelve a entrar.', 'Your session ended. Sign in again.'));
         if (!el.isConnected) return;
         el.innerHTML = loadError(error?.message);
-        el.querySelector('#adm-retry').addEventListener('click', () => route());
+        document.title = withCount(titleOf(section));
+        el.querySelector('h1').focus({ preventScroll: true });
+        el.querySelector('#adm-retry').addEventListener('click', () => { if (stuck() || mixed()) location.reload(); else route(); });
     }
 }
 
@@ -185,6 +229,7 @@ async function onHashChange({ oldURL }) {
     }
     forgetChanges();
     closeDialog();
+    recount();
     // El buscador de una lista cambia la dirección sin volver a dibujarla: el lugar se anota con las dos.
     const y = landing ?? scrollY;
     left.set(shown, y);
@@ -234,6 +279,9 @@ function showDemoLogin(gate, message) {
     gate.querySelector('[data-demo-role]')?.focus();
 }
 
+// Lo que se escribía en el chat: lo guardado y, si la sección se abrió, lo que tiene en memoria.
+const forgetChat = () => { forgetWritten(); opened.chat?.forgetDrafts(); };
+
 // De quién es la sesión del panel en este navegador: así se enteran las demás pestañas. La del campus es la de site/js/backend.js.
 const ACCOUNT = 'solara-panel-account';
 const CAMPUS_ACCOUNT = 'solara-account';
@@ -255,6 +303,8 @@ async function checkAccount() {
 // `ended` y `student`: qué decir si ya no hay sesión, o si la que hay es de una cuenta de estudiante.
 async function start(ended = '', student = tr('Tu cuenta no tiene permiso para el panel. Entra con una cuenta de administrador o colaborador.', 'Your account can’t use the panel. Sign in with an administrator or collaborator account.')) {
     const before = session.me?.id;
+    // La sección que se va a ver se pide a la vez que la sesión, no después.
+    sectionOf(currentSection())?.open().catch(() => { /* lo dirá route() */ });
     try {
         setSession(await Auth.me());
     } catch (error) {
@@ -263,18 +313,22 @@ async function start(ended = '', student = tr('Tu cuenta no tiene permiso para e
         return showLogin(error.message);
     }
     tellTabs(session.me.id);
-    if (before && before !== session.me.id) chat.forgetDrafts();
+    if (before && before !== session.me.id) forgetChat();
+    clearDrafts(localStorage, session.me.id, { expired: true });
     $('adm-gate').hidden = true;
     $('adm-shell').hidden = false;
     $('adm-who').innerHTML = accountBadge(session.me);
     await updateBadge();
     if (can('chat')) startPresence((total) => setCount('chat', total));
+    // Los números del menú se piden después de la sección: es lo que la persona vino a ver.
+    // El buscador se deja listo entonces: con Ctrl+K se escribe enseguida y no se pierde ninguna letra.
+    const watch = () => { if ($('adm-shell').hidden) return; watchCounts(); watchCalls(); finderFile().catch(() => { /* se pide de nuevo al abrirlo */ }); };
     // La sesión venció y volvió a entrar la misma persona: sigue donde estaba, con lo que escribió.
     const same = before === session.me.id && location.hash === shown;
-    if ((resumeDialog() || pageChanged()) && same) return toast(tr('Volviste a entrar. Lo que escribiste sigue aquí: guárdalo de nuevo.', 'You’re signed in again. What you wrote is still here: save it again.'));
+    if ((resumeDialog() || pageChanged()) && same) { watch(); return toast(tr('Volviste a entrar. Lo que escribiste sigue aquí: guárdalo de nuevo.', 'You’re signed in again. What you wrote is still here: save it again.')); }
     forgetChanges();
     closeDialog();
-    route();
+    route().finally(watch);
 }
 
 // La copia de GitHub Pages ya trae un aviso escrito (scripts/version-assets.mjs): queda solo el del entorno en que se abre.
@@ -289,7 +343,7 @@ if (banner) {
 }
 
 // Botones de modo claro / oscuro y de accesibilidad en la barra lateral, junto a quién está conectado.
-const drawThemeToggle = () => renderA11yButton(renderThemeToggle($('adm-who'), pick), pick);
+const drawThemeToggle = () => renderA11yButton(renderThemeToggle($('adm-logout'), pick), pick);
 drawThemeToggle();
 document.addEventListener('solara:theme', drawThemeToggle);
 
@@ -297,6 +351,7 @@ document.addEventListener('solara:theme', drawThemeToggle);
 if (lang() === 'es') {
     for (const element of document.querySelectorAll('[data-es]')) element.textContent = element.dataset.es;
     for (const element of document.querySelectorAll('[data-es-label]')) element.setAttribute('aria-label', element.dataset.esLabel);
+    for (const element of document.querySelectorAll('[data-es-title]')) element.title = element.dataset.esTitle;
     document.title = document.body.dataset.titleEs;
 }
 
@@ -313,17 +368,24 @@ async function changeLanguage(value) {
 $('adm-lang').outerHTML = languageSwitch();
 document.addEventListener('click', (event) => { const button = event.target.closest('[data-language]'); if (button?.closest('.adm-lang')) changeLanguage(button.dataset.language); });
 
+bindDownloads(document.body);
 $('adm-menu').addEventListener('click', () => toggleMenu($('adm-menu').getAttribute('aria-expanded') !== 'true'));
-$('adm-find').addEventListener('click', () => openFinder(allowed()));
+const finderFile = () => import('./controllers/finder.js');
+// Con la red lenta, la sesión pudo cerrarse antes de que llegaran: ahí no se abre nada sobre la página de acceso.
+const openFinder = () => bring('finder', finderFile).then((finder) => { if (!$('adm-shell').hidden) finder.openFinder(allowed()); }).catch(fail);
+$('adm-find').addEventListener('click', openFinder);
+// «Mi cuenta»: en el menú y en la propia ficha de Personas.
+document.addEventListener('click', (event) => { const button = event.target.closest('[data-account]'); if (button) bring('passwords', () => import('./controllers/passwords.js')).then(({ openAccount }) => { if (!$('adm-shell').hidden) openAccount(button); }).catch(fail); });
 document.addEventListener('keydown', (event) => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k' || $('adm-shell').hidden) return;
     event.preventDefault();
-    openFinder(allowed());
+    openFinder();
 });
 
+const uploading = () => opened.cursos?.uploading() ?? [];
 // Con un video subiendo, pregunta antes de algo que lo cancela. `label` es la acción («Cerrar sesión»).
 async function finishUploads(effect, label, title = tr(`¿${label}?`, `${label}?`)) {
-    const videos = courses.uploading().map((upload) => tr(`«${upload.title}»`, `“${upload.title}”`)).join(', ');
+    const videos = uploading().map((upload) => tr(`«${upload.title}»`, `“${upload.title}”`)).join(', ');
     return !videos || confirmAction(`${tr(`Todavía se está subiendo el video de ${videos}.`, `The video for ${videos} is still uploading.`)} ${effect}`, { label, title });
 }
 
@@ -334,7 +396,8 @@ $('adm-logout').addEventListener('click', async ({ currentTarget: button }) => {
         // Con 401 la sesión ya no existe. Con cualquier otra falla sigue abierta: no se dice lo contrario.
         await Auth.logout().catch((error) => { if (error.status !== 401) throw new Error(tr('No se pudo cerrar la sesión. Revisa tu conexión e inténtalo de nuevo.', 'We couldn’t sign you out. Check your connection and try again.')); });
         forgetChanges();
-        chat.forgetDrafts();
+        forgetChat();
+        clearDrafts(localStorage, session.me.id);
         tellTabs(null);
         setSession({ user: null, permissions: {} });
         showLogin(tr('Cerraste sesión.', 'You signed out.'));
@@ -360,7 +423,7 @@ guardLinks(hasUnsaved, async () => { const free = await confirmLeave(); if (free
 // Lo que el servidor pide confirmar antes de guardar («3 personas tienen este curso. ¿Cambiarlo?»).
 confirmWith((message) => confirmAction(message, { label: tr('Sí, continuar', 'Yes, continue'), danger: false, title: tr('Confirma este cambio', 'Confirm this change') }));
 // Cerrar o recargar la pestaña con algo sin guardar o con un video subiendo: solo puede preguntar el navegador.
-window.addEventListener('beforeunload', (event) => { if (!reloading && (hasUnsaved() || courses.uploading().length)) event.preventDefault(); });
+window.addEventListener('beforeunload', (event) => { if (!reloading && (hasUnsaved() || uploading().length)) event.preventDefault(); });
 
 // Demostración: «admin.html?demo=admin» o «?demo=editor» (enlaces de la página de acceso) entra directo.
 const demoRole = new URLSearchParams(location.search).get('demo');

@@ -136,6 +136,38 @@ export function lessons(course, total, first) {
     };
 }
 
+// ---------- Tareas de los cursos ----------
+const work = (row) => `./campus.html#tarea/${row.id}`;
+
+export const assignmentNew = (row) => ({
+    kind: 'assignment', link: work(row),
+    title_es: `Tarea nueva en «${row.course_title}»`, title_en: `New assignment in “${row.course_title_en}”`,
+    body_es: row.title_es, body_en: row.title_en
+});
+
+export const assignmentDue = (row) => ({
+    kind: 'assignment_due', link: work(row),
+    title_es: `«${row.title_es}» vence mañana`, title_en: `“${row.title_en}” is due tomorrow`,
+    body_es: 'Todavía no la entregas.', body_en: 'You have not submitted it yet.'
+});
+
+// `grade` es null en un cuestionario: el equipo lo leyó, pero no lleva nota.
+export function assignmentGraded(row, { grade, feedback }) {
+    const [es, en] = [[], []];
+    if (grade !== null) { es.push(`Nota: ${grade} de 100.`); en.push(`Grade: ${grade} out of 100.`); }
+    if (feedback) { es.push('El equipo te dejó un comentario.'); en.push('The team left you a comment.'); }
+    return {
+        kind: 'assignment_graded', link: work(row), title_es: grade === null ? `Leímos «${row.title_es}»` : `Calificamos «${row.title_es}»`, title_en: grade === null ? `We read “${row.title_en}”` : `“${row.title_en}” has been graded`,
+        body_es: es.join(' ') || 'Gracias por tus respuestas.', body_en: en.join(' ') || 'Thank you for your answers.'
+    };
+}
+
+export const assignmentReturned = (row) => ({
+    kind: 'assignment_returned', link: work(row),
+    title_es: `Te devolvimos «${row.title_es}» para corregir`, title_en: `“${row.title_en}” was returned for changes`,
+    body_es: 'Lee el comentario del equipo, haz los cambios y entrégala de nuevo.', body_en: 'Read the team’s comment, make the changes and submit it again.'
+});
+
 export const reply = () => ({
     kind: 'reply', link: null,
     title_es: 'Respondimos tu mensaje', title_en: 'We replied to your message',
@@ -149,6 +181,13 @@ export function chat(body) {
     const text = letters.length > 160 ? `${letters.slice(0, 159).join('').trimEnd()}…` : start;
     return { kind: 'chat', link: './campus.html#chat', title_es: 'Equipo Solara te respondió en el chat', title_en: 'The Solara team replied in the chat', body_es: text, body_en: text };
 }
+
+// La cambió administración desde el panel, no la persona.
+export const passwordByTeam = () => ({
+    kind: 'password', link: './campus.html#perfil',
+    title_es: 'El equipo de Solara cambió tu contraseña', title_en: 'The Solara team changed your password',
+    body_es: 'Cámbiala por una tuya aquí, en tu perfil. Si no pediste el cambio, escríbenos.', body_en: 'Change it to one of your own here, in your profile. If you did not ask for this, write to us.'
+});
 
 export const password = () => ({
     kind: 'password', link: './campus.html#perfil',

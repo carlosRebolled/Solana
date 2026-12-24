@@ -241,8 +241,11 @@ test('clases nuevas: un aviso por curso y día, sin las que no tienen video ni l
     assert.deepEqual((await box(env, 'ana')).slice(1).map((row) => row.title_es), ['Clase nueva en «Diseño de campo»']);
 });
 
+// Con los pagos apagados nadie puede comprar: el aviso espera (la última prueba de este bloque).
+const PAYMENTS = { PAYPAL_CLIENT_ID: 'id', PAYPAL_SECRET: 'clave', PAYPAL_ENV: 'live' };
+
 test('«Avísame»: al salir a la venta avisa a quien lo pidió con su cuenta; un correo sin confirmar no', async () => {
-    const env = await school();
+    const env = Object.assign(await school(), PAYMENTS);
     await run(env, "UPDATE users SET email_verified = 1 WHERE id = 'beto'");
     await run(env, `INSERT INTO course_leads (course_id, name, email, user_id, consent_at) VALUES ('pronto', 'Ana', 'ana@example.test', 'ana', '2026-01-01'),
         ('pronto', 'Beto', 'beto@example.test', NULL, '2026-01-01'), ('pronto', 'Edi', 'edi@example.test', NULL, '2026-01-01'), ('pronto', 'Nadie', 'nadie@example.test', NULL, '2026-01-01')`);
@@ -255,7 +258,7 @@ test('«Avísame»: al salir a la venta avisa a quien lo pidió con su cuenta; u
 });
 
 test('«Avísame»: disponible sin precio todavía no se puede comprar; avisa una vez, cuando ya lo tiene', async () => {
-    const env = await school();
+    const env = Object.assign(await school(), PAYMENTS);
     await run(env, "UPDATE courses SET price_cents = NULL WHERE id = 'pronto'");
     await run(env, "INSERT INTO course_leads (course_id, name, email, user_id, consent_at) VALUES ('pronto', 'Ana', 'ana@example.test', 'ana', '2026-01-01')");
     const change = async (changes) => catalog.updateCourse(env, 'pronto', { ...await form(env, 'pronto', { price: null }), ...changes }, { confirmed: true });
@@ -265,6 +268,20 @@ test('«Avísame»: disponible sin precio todavía no se puede comprar; avisa un
     assert.deepEqual(await kinds(env, 'ana'), ['course_available']);
     await change({ price_cents: 4500 });
     assert.deepEqual(await kinds(env, 'ana'), ['course_available'], 'cambiar el precio no repite el aviso');
+});
+
+test('«Avísame» con los pagos apagados: espera al día en que se encienden y avisa una sola vez', async () => {
+    const env = await school();
+    await run(env, "INSERT INTO course_leads (course_id, name, email, user_id, consent_at) VALUES ('pronto', 'Ana', 'ana@example.test', 'ana', '2026-01-01')");
+    await save(env, 'pronto', { status: 'published' });
+    await dailyNotices(env);
+    assert.deepEqual(await kinds(env, 'ana'), [], 'todavía nadie puede comprarlo');
+    Object.assign(env, PAYMENTS);
+    await dailyNotices(env);
+    await dailyNotices(env);
+    await run(env, "UPDATE notifications SET event_key = 'otro-dia' WHERE kind = 'course_available'");
+    await dailyNotices(env);
+    assert.deepEqual(await kinds(env, 'ana'), ['course_available']);
 });
 
 test('base nueva sembrada: lo que ya estaba abierto no se anuncia; una clase agregada después, sí', async () => {

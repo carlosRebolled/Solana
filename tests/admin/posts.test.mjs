@@ -3,6 +3,7 @@ import './es.mjs';
 import { test } from 'node:test';
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { parseBody, parseSources, blockText, staticPosts, topics } from '../../site/js/posts.js';
+import { checkItems, checkKeys } from '../../site/js/checklist.js';
 
 test('parseBody: párrafos, subtítulos, listas, pasos numerados y notas', () => {
     const sections = parseBody([
@@ -34,6 +35,31 @@ test('parseBody: párrafos, subtítulos, listas, pasos numerados y notas', () =>
     // Texto viejo (solo párrafos y subtítulos) se lee igual que antes.
     deepEqual(parseBody('## Uno\n\nA\n\nB'), [['Uno', ['A', 'B']]]);
     deepEqual(parseBody(''), []);
+});
+
+test('parseBody: listas que se marcan', () => {
+    deepEqual(parseBody('- [ ] Agua\n- [x] Lápiz\n- [] Abrigo\n- Una viñeta normal\n- [enlace] tampoco'), [['', [
+        { list: 'check', items: ['Agua', 'Lápiz', 'Abrigo'] },
+        { list: 'ul', items: ['Una viñeta normal', '[enlace] tampoco'] }
+    ]]]);
+    // Para contar palabras y buscar, solo cuenta el texto: ni los corchetes ni la marca.
+    equal(blockText(parseBody('- [ ] Agua\n- [ ] Lápiz')[0][1][0]), 'Agua Lápiz');
+});
+
+test('listas que se marcan: cada punto tiene una clave que resiste el cambio de idioma y cambia con su texto', () => {
+    const post = staticPosts.find(({ id }) => id === 'salida-de-campo-segura');
+    const [es, en] = [checkItems(parseBody(post.es[2])), checkItems(parseBody(post.en[2]))];
+    equal(es.length, 16);
+    const keys = checkKeys(es, en);
+    deepEqual(checkKeys(en, es), keys);
+    equal(new Set(keys).size, keys.length);
+    // Si se corrige un punto, solo ese pierde su marca.
+    const changed = checkKeys(['Otra cosa', ...es.slice(1)], en);
+    ok(changed[0] !== keys[0]);
+    deepEqual(changed.slice(1), keys.slice(1));
+    // Con distinta cantidad de puntos por idioma cada lista va por su lado, y dos puntos iguales no comparten marca.
+    deepEqual(checkKeys(['a', 'b'], ['a']), checkKeys(['a', 'b']));
+    equal(new Set(checkKeys(['a', 'a', 'b'])).size, 3);
 });
 
 test('parseBody: imágenes dentro del texto', () => {

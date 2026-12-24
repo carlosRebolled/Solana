@@ -63,8 +63,8 @@ test('verificación pública: muestra solo lo impreso; un folio anulado sale com
     };
     const ok = await call(`/api/certificates/${folio.toLowerCase().replaceAll('-', '')}`);
     const { certificate } = await ok.json();
-    assert.deepEqual(Object.keys(certificate).sort(), ['folio', 'issuedAt', 'lessons', 'name', 'titleEn', 'titleEs', 'valid']);
-    assert.deepEqual([certificate.folio, certificate.name, certificate.valid], [folio, 'Ana Mora', true]);
+    assert.deepEqual(Object.keys(certificate).sort(), ['course', 'folio', 'issuedAt', 'lessons', 'name', 'titleEn', 'titleEs', 'valid']);
+    assert.deepEqual([certificate.folio, certificate.course, certificate.name, certificate.valid], [folio, 'campo', 'Ana Mora', true]);
     assert.equal((await call('/api/certificates/SFS-2222-2222')).status, 404);
     assert.equal((await call('/api/certificates/cualquier-cosa')).status, 404);
     await setCertificateRevoked(env, folio, true);

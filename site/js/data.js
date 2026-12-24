@@ -4,6 +4,7 @@
 
 import { backend, account, loadBackend } from './backend.js';
 import { saleOf } from './course-sale.js';
+import { previewing, loadPreview } from './course-preview.js';
 import { slugify } from './slug.js';
 
 export { backend, account };
@@ -124,29 +125,8 @@ export const teachers = [
     { id: 'naturalista', initials: 'EA', name: ['Educación ambiental', 'Environmental education'], role: ['Perfil por publicar', 'Profile coming soon'], courses: ['biodiversidad'] }
 ];
 
-// Testimonios de EJEMPLO: no son personas reales. Se muestran con la etiqueta «Ejemplo».
-export const testimonials = [
-    {
-        role: ['Coordinación académica', 'Academic coordinator'], context: ['Colegio de secundaria', 'Secondary school'], image: 'field',
-        quote: ['«El grupo volvió con preguntas propias y un cuaderno que pudimos revisar en clase.»', '“The group came back with their own questions and a notebook we could review in class.”'],
-        label: ['Resultado', 'Outcome'], result: ['Gira educativa', 'Field trip']
-    },
-    {
-        role: ['Estudiante', 'Student'], context: ['Curso de biodiversidad', 'Biodiversity course'], image: 'biodiversity',
-        quote: ['«Aprendí a comparar dos recorridos sin quedarme solo con la primera impresión.»', '“I learned to compare two walks instead of sticking to my first impression.”'],
-        label: ['Aprendió a', 'Learned to'], result: ['Comparar observaciones', 'Compare observations']
-    },
-    {
-        role: ['Familia', 'Family'], context: ['Programa vacacional', 'Holiday program'], image: 'forest',
-        quote: ['«Sabíamos en todo momento quién acompañaba al grupo y qué actividad tocaba.»', '“We always knew who was with the group and what activity came next.”'],
-        label: ['Valoró', 'Valued'], result: ['Supervisión clara', 'Clear supervision']
-    },
-    {
-        role: ['Joven CIT', 'CIT participant'], context: ['Ruta de liderazgo', 'Leadership pathway'], image: 'trail',
-        quote: ['«Coordinar un tramo del sendero me ayudó a escuchar más al equipo.»', '“Leading part of the trail helped me listen more to the team.”'],
-        label: ['Practicó', 'Practiced'], result: ['Liderazgo de grupo', 'Group leadership']
-    }
-];
+// Testimonios de EJEMPLO: están en home-content.js, que también usa el panel.
+export { testimonials } from './home-content.js';
 
 export const goals = [
     ['Observar mejor', 'Observe more closely'], ['Liderar un grupo', 'Lead a group'], ['Diseñar salidas', 'Design outings'],
@@ -241,6 +221,8 @@ export const feedback = { endpoint: null };
 // quickSignIn: servicios de inicio rápido activos en el servidor ('google', 'microsoft', 'apple').
 // Textos fijos cambiados en el panel (ver texts.js). En la demostración, ninguno.
 export const siteTexts = {};
+// Testimonios cambiados en el panel (null: los de ejemplo de arriba) y opiniones publicadas, para la portada. Los pone backend.js.
+export const homeQuotes = { testimonials: null, reviews: [] };
 export const accountFeatures = { passwordRecovery: false, quickSignIn: [] };
 
 // Acceso a las clases: sin pago solo se ven las primeras `freePreviewLessons` clases de cada curso
@@ -266,7 +248,7 @@ export const footerColumns = [
     {
         title: ['Cursos', 'Courses'],
         courses: true,
-        links: [[['Todos los cursos', 'All courses'], './catalogo.html']]
+        links: [[['Todos los cursos', 'All courses'], './catalogo.html'], [['Practica: lee un paisaje', 'Practice: read a landscape'], './practica.html']]
     },
     {
         title: ['Solara', 'Solara'],
@@ -283,6 +265,7 @@ export const footerColumns = [
         links: [
             [['Preguntas frecuentes', 'Questions'], './#preguntas'],
             [['Escríbenos', 'Write to us'], './#escribenos'],
+            [['Verificar un certificado', 'Verify a certificate'], './certificado.html'],
             [['Mi campus', 'My campus'], './campus.html'],
             [['Iniciar sesión', 'Sign in'], './login.html']
         ]
@@ -300,8 +283,6 @@ export const saleState = (course) => course?.state ?? (course?.sample ? 'availab
 export const isForSale = (course) => Boolean(course) && !course.archived && course.price !== null && course.price !== undefined && ['presale', 'available'].includes(saleState(course));
 export const findSchool = (id) => schools.find((school) => school.id === (schoolAliases[id] ?? id));
 export const findPath = (id) => paths.find((path) => path.id === id);
-export const coursesForSchool = (school) => courses.filter((course) => course.topic === school.topic);
-export const pathsForSchool = (school) => paths.filter((path) => path.school === school.id || path.courses.some((id) => findCourse(id)?.topic === school.topic));
 export const pathsForCourse = (id) => paths.filter((path) => path.courses.includes(id));
 export const teachersForCourse = (id) => teachers.filter((teacher) => teacher.courses.includes(id));
 
@@ -332,6 +313,7 @@ export const withPath = (href, pathId) => (pathId ? `${href}${href.includes('?')
 // Con servidor: el catálogo, los ajustes y la cuenta salen de la base de datos (ver backend.js).
 // Los módulos que importan data.js esperan a que esto termine, así nunca ven los datos fijos.
 if (backend) {
-    const result = await loadBackend({ courses, englishCourses, schools, paths, salesPage, contactInfo, access, payments, discountCodes, feedback, demoAccount, teachers, accountFeatures, rewardRules, siteTexts });
+    const result = await loadBackend({ courses, englishCourses, schools, paths, salesPage, contactInfo, access, payments, discountCodes, feedback, demoAccount, teachers, accountFeatures, rewardRules, siteTexts, homeQuotes });
     if (result.discountEmail !== null) discountContactEmail = result.discountEmail;
 }
+if (previewing) await loadPreview({ courses, englishCourses });

@@ -4,9 +4,11 @@ import { json, languageOf, readJson } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
 import { abilities, authorize } from '../../policies/StaffPolicy.js';
 import { Chat } from '../../models/Chat.js';
-import { changeChat, chatRow, openChatWith, replyInChat, replyToFeedback, syncTeam, teamChat } from '../../services/ChatService.js';
+import { changeChat, chatRow, findChat, openChatWith, replyInChat, replyToFeedback, syncTeam, teamChat } from '../../services/ChatService.js';
 import { beforeRequest, changeRequest, feedbackReplyRequest, listRequest, messageRequest, openRequest, syncRequest } from '../../requests/chat.js';
 import { pageRequest } from '../../requests/site.js';
+import { handoffRequest } from '../../requests/team.js';
+import { deskOf, handOff, setsAside } from '../../services/TeamService.js';
 import { bool } from '../../lib/validate.js';
 
 const AUDIT = { closed: 'chat.close', reopened: 'chat.reopen', assigned: 'chat.assign', released: 'chat.release' };
@@ -15,8 +17,8 @@ export async function index(request, env) {
     const user = await authorize(env, request, 'chat');
     const url = new URL(request.url);
     const page = pageRequest(url);
-    const { rows, total, counts } = await Chat.page(env.DB, { ...listRequest(url), byEmail: abilities.users(user), ...page });
-    return json({ chats: rows.map((row) => chatRow(user, row)), total, page: page.page, pageSize: page.pageSize, waiting: counts.waiting, counts });
+    const { rows, total, counts, next } = await Chat.page(env.DB, { ...listRequest(url), byEmail: abilities.users(user), aside: setsAside(user), ...page });
+    return json({ chats: rows.map((row) => chatRow(user, row)), total, page: page.page, pageSize: page.pageSize, waiting: counts.waiting, counts, next: next && chatRow(user, next) });
 }
 
 export async function show(request, env, { id }) {
@@ -38,6 +40,16 @@ export async function update(request, env, { id }) {
     return json({ ok: true, chat });
 }
 
+// «Pasar a la administración» una conversación, retomarla o devolverla con una respuesta (igual que un mensaje).
+export async function escalate(request, env, { id }) {
+    const user = await authorize(env, request, 'chat');
+    const data = handoffRequest(await readJson(request));
+    const { name } = await findChat(env, id);
+    const { action, detail } = await handOff(env, user, 'chat', id, data);
+    if (action) await audit(env, request, user, `chat.${action}`, id, { name, ...detail });
+    return json({ chat: chatRow(user, await findChat(env, id)), desk: await deskOf(env, user, 'chat', id) });
+}
+
 export async function reply(request, env, { id }) {
     const user = await authorize(env, request, 'chat');
     const { message, repeated } = await replyInChat(env, user, id, messageRequest(await readJson(request)), languageOf(request));
@@ -53,7 +65,7 @@ export async function sync(request, env, { id }) {
 export async function presence(request, env) {
     const user = await authorize(env, request, 'chat');
     await Chat.setPresence(env.DB, user.id, bool((await readJson(request)).available));
-    return json(await Chat.pulse(env.DB));
+    return json(await Chat.pulse(env.DB, setsAside(user)));
 }
 
 export async function replyFeedback(request, env, { id }) {

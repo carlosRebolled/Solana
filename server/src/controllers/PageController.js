@@ -3,7 +3,7 @@
 // el catálogo y las cuentas de la base de datos; sin ella (GitHub Pages) el sitio es demostración.
 import { json, securityHeaders } from '../lib/http.js';
 import { environmentOf } from '../config/environment.js';
-import { articlePage, courseForEnglishPage, coursePage, sitemap } from '../services/SeoService.js';
+import { articlePage, courseForEnglishPage, coursePage, homePage, sitemap } from '../services/SeoService.js';
 import { headTags } from '../views/pageHead.js';
 
 class EnvironmentMeta {
@@ -18,7 +18,12 @@ const HEAD = ['link[rel="canonical"]', 'meta[property^="og:"]', 'meta[name="twit
 const TEXT = ['title', 'meta[name="description"]'];
 
 // Escribe en la página lo que hay ahora en la base (ver SeoService).
-function writePage(rewriter, { missing, head, texts = {} }) {
+function writePage(rewriter, { missing, head, texts = {}, blocks = null }) {
+    // La portada conserva su encabezado: solo cambian sus preguntas.
+    if (blocks) {
+        for (const [id, html] of Object.entries(blocks)) rewriter.on(`#${id}`, { element: (element) => { element.setInnerContent(html, { html: true }); } });
+        return rewriter;
+    }
     for (const selector of missing ? HEAD : [...HEAD, ...TEXT]) rewriter.on(`head > ${selector}`, { element: (element) => { element.remove(); } });
     const tags = missing ? ['<meta name="robots" content="noindex">'] : headTags(head);
     rewriter.on('head', { element: (element) => { element.append(tags.map((tag) => `    ${tag}\n`).join(''), { html: true }); } });
@@ -26,11 +31,12 @@ function writePage(rewriter, { missing, head, texts = {} }) {
     return rewriter;
 }
 
-// Páginas con datos de la base: un artículo, la ficha general y las páginas fijas de los cursos.
-const FROM_DATABASE = /^\/(?:articulo|curso|cursos\/[a-z0-9-]+|courses\/[a-z0-9-]+)$/;
+// Páginas con datos de la base: la portada, un artículo, la ficha general y las páginas fijas de los cursos.
+const FROM_DATABASE = /^\/(?:|articulo|curso|cursos\/[a-z0-9-]+|courses\/[a-z0-9-]+)$/;
 
 // Datos de la página, o null para dejarla como está.
 async function databasePage(env, url, html) {
+    if (url.pathname === '/') return homePage(env);
     if (url.pathname === '/articulo') return articlePage(env, url.searchParams.get('post'));
     if (url.pathname !== '/curso') {
         // El curso de una página fija va escrito en <body data-course="…">.
@@ -110,8 +116,11 @@ async function serveLivePage(env, url, response) {
     headers.delete('ETag');
     const text = await response.text();
     if (map) return new Response(await orNull(sitemap(env, text)) ?? text, { headers });
-    const page = await orNull(databasePage(env, url, text));
-    if (page?.missing) headers.set('X-Robots-Tag', 'noindex');
+    // La vista previa de un curso sin publicar: la página sale vacía y el curso llega después, con el permiso del equipo (course-preview.js).
+    const preview = url.pathname === '/curso' && url.searchParams.get('previa') === '1';
+    const page = preview ? null : await orNull(databasePage(env, url, text));
+    if (preview || page?.missing) headers.set('X-Robots-Tag', 'noindex');
+    if (preview) headers.set('Cache-Control', 'no-store');
     const rewriter = new HTMLRewriter().on('head', new EnvironmentMeta(environmentOf(env).name));
     return (page ? writePage(rewriter, page) : rewriter).transform(new Response(text, { status: page?.missing ? 404 : 200, headers }));
 }

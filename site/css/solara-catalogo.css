@@ -39,6 +39,62 @@ body.catalog-ui .cat-summary { display: flex; flex-wrap: wrap; align-items: cent
 body.catalog-ui .cat-summary p { margin: 0; }
 body.catalog-ui .cat-count { color: var(--d-accent); font: 500 0.8125rem/1.4 var(--d-font); font-variant-numeric: tabular-nums; }
 body.catalog-ui .cat-access { color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); }
+/* Un bloque sin nada que mostrar no ocupa lugar. */
+body.catalog-ui :is(.cat-guide, .cat-results, .cat-more-schools):empty { display: none; }
+body.catalog-ui .cat-access[hidden] { display: none; }
+body.catalog-ui .cat-band { scroll-margin-top: 60px; }
+body.catalog-ui .cat-kicker { margin: 0; color: var(--d-accent); font: 600 0.75rem/1.4 var(--d-font); }
+
+/* ── El sendero de una ruta: paradas numeradas unidas por un camino ── */
+body.catalog-ui .cat-trail { position: relative; isolation: isolate; display: grid; overflow: hidden; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 24px 48px; align-items: center; padding: 28px 32px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card-alt); }
+body.catalog-ui .cat-trail::before { content: ""; position: absolute; inset: 0; z-index: -2; opacity: .6; background: var(--d-accent); -webkit-mask: url("../media/contornos.svg") right center / cover no-repeat, linear-gradient(90deg, transparent 25%, #000 100%); mask: url("../media/contornos.svg") right center / cover no-repeat, linear-gradient(90deg, transparent 25%, #000 100%); -webkit-mask-composite: source-in; mask-composite: intersect; pointer-events: none; }
+body.catalog-ui .cat-trail-copy { display: grid; gap: 6px; min-width: 0; }
+body.catalog-ui .cat-trail-copy h2 { margin: 0; color: var(--d-text); font: 400 1.75rem/1.2 var(--d-font-title); letter-spacing: -.015em; text-wrap: balance; }
+body.catalog-ui .cat-trail-copy p:not(.cat-kicker) { margin: 0; color: var(--d-muted); font: 400 0.875rem/1.6 var(--d-font); }
+body.catalog-ui .cat-trail-more a { color: var(--d-accent); }
+body.catalog-ui .cat-stops { --gap: 20px; display: grid; grid-template-columns: repeat(var(--stops), minmax(0, 1fr)); gap: var(--gap); margin: 0; padding: 0; list-style: none; }
+body.catalog-ui .cat-stop { position: relative; min-width: 0; margin: 0; }
+body.catalog-ui .cat-stop:nth-child(even) { padding-top: 22px; }
+body.catalog-ui .cat-way { position: absolute; top: 0; left: 40px; z-index: -1; width: calc(100% + var(--gap) - 40px); height: 62px; overflow: visible; }
+body.catalog-ui .cat-way path { fill: none; stroke: var(--d-accent); stroke-width: 2.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+body.catalog-ui .cat-way.is-far path { stroke: var(--d-muted); stroke-dasharray: 1 8; }
+body.catalog-ui .cat-stop a { display: grid; justify-items: start; gap: 4px; color: var(--d-text); text-decoration: none; }
+body.catalog-ui .cat-stop b { display: grid; place-items: center; width: 40px; height: 40px; box-sizing: border-box; margin-bottom: 4px; border: 2px dashed var(--d-muted); border-radius: 50%; background: var(--d-alt); color: var(--d-text); font: 600 0.9375rem/1 var(--d-font); font-variant-numeric: tabular-nums; transition: transform .2s; }
+body.catalog-ui .cat-stop.is-open b { border: 2px solid var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); }
+body.catalog-ui .cat-stop strong { font: 400 1.125rem/1.25 var(--d-font-title); }
+body.catalog-ui .cat-stop a:hover strong { color: var(--d-accent); }
+body.catalog-ui .cat-stop a:hover b { transform: scale(1.06); }
+body.catalog-ui .cat-stop span { color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
+body.catalog-ui .cat-stop.is-mine span { color: var(--d-accent); font-weight: 600; }
+body.catalog-ui :is(.cat-stop, .cat-reads, .cat-schools) a:focus-visible { border-radius: var(--d-radius-xs); outline: 2px solid var(--d-accent); outline-offset: 4px; }
+
+/* ── Cabecera de la escuela elegida ── */
+body.catalog-ui .cat-school { display: grid; overflow: hidden; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card-alt); }
+body.catalog-ui .cat-school:not(:has(.cat-school-photo)) { grid-template-columns: minmax(0, 1fr); }
+/* La foto llena su lado sin dar el alto: las verticales estiraban la tarjeta. */
+body.catalog-ui .cat-school-photo { position: relative; min-height: 240px; background: var(--d-line); }
+body.catalog-ui .cat-school-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+body.catalog-ui .cat-school-copy { display: grid; gap: 12px; align-content: center; padding: 32px 36px; }
+body.catalog-ui .cat-school-copy h2 { display: flex; align-items: center; gap: 12px; margin: 0; color: var(--d-text); font: 400 2rem/1.2 var(--d-font-title); letter-spacing: -.015em; }
+body.catalog-ui .cat-school-copy > p:not(.cat-kicker) { margin: 0; color: var(--d-muted); font: 400 0.9375rem/1.6 var(--d-font); }
+body.catalog-ui .cat-school-copy .d-btn { justify-self: start; margin-top: 4px; }
+body.catalog-ui .cat-reads { margin: 4px 0; padding: 0; border-top: 1px solid var(--d-line); list-style: none; }
+body.catalog-ui .cat-reads li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin: 0; padding: 11px 0; border-bottom: 1px solid var(--d-line); color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
+body.catalog-ui .cat-reads a { color: var(--d-text); font: 400 1.0625rem/1.3 var(--d-font-title); text-decoration: none; }
+body.catalog-ui .cat-reads a:hover { color: var(--d-accent); text-decoration: underline; text-underline-offset: 4px; }
+
+/* ── Las demás escuelas ── La última fila reparte su ancho entre las que queden. */
+body.catalog-ui .cat-schools { display: grid; gap: 20px; }
+body.catalog-ui .cat-schools h2 { margin: 0; color: var(--d-text); font: 400 1.5rem/1.25 var(--d-font-title); }
+body.catalog-ui .cat-schools ul { display: flex; flex-wrap: wrap; gap: 16px; margin: 0; padding: 0; list-style: none; }
+body.catalog-ui .cat-schools li { display: flex; flex: 1 1 calc(33.333% - 16px); min-width: min(100%, 280px); margin: 0; }
+body.catalog-ui .cat-schools a { box-sizing: border-box; display: grid; flex: 1; grid-template-columns: 76px minmax(0, 1fr); gap: 16px; align-items: center; padding: 10px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-card-alt); color: var(--d-text); text-decoration: none; transition: border-color .2s; }
+body.catalog-ui .cat-schools a:hover { border-color: var(--d-accent); }
+body.catalog-ui .cat-schools img { display: block; width: 76px; height: 76px; border-radius: var(--d-radius-sm); object-fit: cover; }
+body.catalog-ui .cat-schools a > span { display: grid; gap: 4px; min-width: 0; }
+body.catalog-ui .cat-schools strong { font: 400 1.0625rem/1.25 var(--d-font-title); text-wrap: balance; }
+body.catalog-ui .cat-schools small { color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
+
 body.catalog-ui .cat-results { display: flex; flex-direction: column; gap: 48px; }
 
 body.catalog-ui .cat-group { display: flex; flex-direction: column; gap: 24px; margin: 0; padding: 0; }
@@ -65,7 +121,6 @@ body.catalog-ui .course-row > .course-row-media { display: block; flex: none; wi
 body.catalog-ui .course-row .course-row-media img { display: block; width: 100%; height: 100%; min-height: 0; max-height: none; margin: 0; border-radius: 0; object-fit: cover; transition: transform .3s; }
 body.catalog-ui .course-row:has(a.course-row-media):hover .course-row-media img { transform: scale(1.03); }
 body.catalog-ui .course-row > .fav-btn.is-row { top: 20px; right: auto; left: calc(var(--foto) - 32px); }
-body.catalog-ui .course-row.is-soon .course-row-media img { opacity: .9; }
 body.catalog-ui .course-row-body { display: flex; flex: 1; flex-direction: column; align-items: stretch; gap: 8px; padding: 6px 8px 4px 0; min-width: 0; align-self: stretch; }
 body.catalog-ui .course-row.is-soon .course-row-body { align-items: flex-start; }
 body.catalog-ui .course-row-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; width: 100%; }
@@ -86,6 +141,11 @@ body.catalog-ui .course-row-more { display: inline-flex; flex: none; align-items
 body.catalog-ui .course-row-more:hover { background: var(--d-accent-hover); }
 body.catalog-ui .course-row-text { display: -webkit-box; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--d-muted); font: 400 0.8125rem/1.55 var(--d-font); }
 @media (max-width: 640px) { body.catalog-ui .course-row-text { display: none; } }
+/* La foto llena el alto de la tarjeta sin darlo (las verticales la estiraban). */
+@media (min-width: 641px) {
+    body.catalog-ui .course-row > .course-row-media { position: relative; align-self: stretch; aspect-ratio: auto; min-height: 126px; }
+    body.catalog-ui .course-row .course-row-media img { position: absolute; inset: 0; }
+}
 body.catalog-ui .course-row-note { margin: 0; color: var(--d-muted); font: 400 0.75rem/1.5 var(--d-font); }
 body.catalog-ui .course-row :is(a, button):focus-visible, body.catalog-ui .cat-more:focus-visible, body.catalog-ui :is(.cat-reset, .cat-toggle):focus-visible, body.catalog-ui .cat-crumbs a:focus-visible { outline: 2px solid var(--d-accent); outline-offset: 2px; }
 
@@ -97,10 +157,34 @@ body.catalog-ui .cat-empty p { margin: 0; color: var(--d-muted); font: 400 0.875
 @media (max-width: 1024px) {
     body.catalog-ui .cat-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     body.catalog-ui .cat-reset { justify-self: start; }
+    body.catalog-ui .cat-empty .cat-reset { justify-self: center; }
 }
 @media (max-width: 900px) {
     body.catalog-ui .course-row-grid { grid-template-columns: 1fr; }
+    body.catalog-ui .cat-trail { grid-template-columns: minmax(0, 1fr); }
 }
+/* Sendero en vertical: en el celular y en las rutas de más de cuatro cursos. */
+@media (max-width: 640px) {
+    body.catalog-ui .cat-trail { padding: 22px 20px; }
+    body.catalog-ui .cat-stops { grid-template-columns: minmax(0, 1fr); --gap: 18px; }
+    body.catalog-ui .cat-stop:nth-child(n) { padding-top: 0; }
+    body.catalog-ui .cat-stop a { grid-template-columns: 40px minmax(0, 1fr); gap: 2px 14px; }
+    body.catalog-ui .cat-stop b { grid-row: span 2; margin: 0; }
+    body.catalog-ui .cat-way { display: none; }
+    body.catalog-ui .cat-stop:not(:last-child)::before { content: ""; position: absolute; top: 40px; bottom: calc(var(--gap) * -1); left: 19px; z-index: -1; border-left: 2.5px dotted var(--d-muted); }
+    body.catalog-ui .cat-stop.is-open:not(:last-child)::before { border-left-style: solid; border-color: var(--d-accent); }
+    /* En el celular primero se ven los cursos y después su ruta. */
+    body.catalog-ui .cat-guide:has(.cat-trail) { order: 1; }
+    body.catalog-ui .cat-more-schools { order: 2; }
+    body.catalog-ui .cat-schools li { flex-basis: 100%; }
+    body.catalog-ui .cat-school { grid-template-columns: minmax(0, 1fr); }
+    body.catalog-ui .cat-school-photo { min-height: 180px; }
+    body.catalog-ui .cat-school-copy { padding: 22px 20px; }
+    body.catalog-ui .cat-school-copy h2 { font-size: 1.625rem; }
+}
+body.catalog-ui .cat-trail.is-long .cat-stops { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+body.catalog-ui .cat-trail.is-long .cat-stop:nth-child(n) { padding-top: 0; }
+body.catalog-ui .cat-trail.is-long .cat-way { display: none; }
 /* Celular */
 @media (max-width: 640px) {
     body.catalog-ui .cat-hero { padding: 32px 0; }
@@ -119,6 +203,7 @@ body.catalog-ui .cat-empty p { margin: 0; color: var(--d-muted); font: 400 0.875
     body.catalog-ui .cat-band .cat-wrap { gap: 24px; }
     body.catalog-ui .cat-group-head { flex-direction: column; align-items: flex-start; gap: 8px; }
     body.catalog-ui .cat-group-head h2 { font-size: 1.75rem; }
+    body.catalog-ui .cat-school-photo { order: 0; }
     body.catalog-ui .course-row { flex-direction: column; }
     body.catalog-ui .course-row > .course-row-media { width: 100%; }
     body.catalog-ui .course-row > .fav-btn.is-row { right: 20px; left: auto; }

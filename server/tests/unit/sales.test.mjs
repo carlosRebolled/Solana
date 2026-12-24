@@ -166,7 +166,13 @@ test('«Avísame»: guarda los datos, actualiza si se repite y el panel los list
     assert.equal((await notify('pronto', { consent: true }, 'ana')).status, 201);
     // Campo trampa: se responde bien pero no se guarda nada.
     assert.equal((await notify('pronto', { name: 'Robot', email: 'robot@example.test', consent: true, website: 'x' })).status, 202);
+    // Un curso a la venta solo se avisa mientras los pagos están apagados: con ellos ya se puede comprar.
+    const PAYMENTS = { PAYPAL_CLIENT_ID: 'id', PAYPAL_SECRET: 'clave', PAYPAL_ENV: 'live' };
+    Object.assign(env, PAYMENTS);
     await assert.rejects(notify('early', { name: 'Luis', email: 'luis@example.test', consent: true }), { status: 409 });
+    for (const key of Object.keys(PAYMENTS)) delete env[key];
+    assert.equal((await notify('early', { name: 'Eva', email: 'eva@example.test', consent: true })).status, 201);
+    await env.DB.prepare("DELETE FROM course_leads WHERE email = 'eva@example.test'").run();
     await assert.rejects(notify('borrador', { name: 'Luis', email: 'luis@example.test', consent: true }), { status: 404 });
 
     await assert.rejects(call(env, LeadController.index, { user: 'editor' }), { status: 403 });

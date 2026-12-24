@@ -14,7 +14,7 @@ export const hasPassword = (row) => (row.password_hash === undefined ? undefined
 // Última visita: la sesión que se usó más recientemente o, si ya se cerraron todas, la última vez que entró.
 const SEEN = "NULLIF(max(coalesce(u.last_login_at, ''), coalesce((SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id), '')), '')";
 // Lo que hizo en el panel una persona del equipo; el «?» es desde cuándo contar los cambios.
-const WORK = "(SELECT COUNT(*) FROM audit_log a WHERE a.user_id = u.id AND a.at >= ? AND a.action <> 'export') AS changes, (SELECT COUNT(*) FROM posts p WHERE p.author_id = u.id AND p.status = 'published') AS posts, (SELECT COUNT(*) FROM posts p WHERE p.author_id = u.id AND p.status = 'draft') AS drafts";
+const WORK = "(SELECT COUNT(*) FROM audit_log a WHERE a.user_id = u.id AND a.at >= ? AND a.action <> 'export') AS changes, (SELECT COUNT(*) FROM posts p WHERE p.author_id = u.id AND p.status = 'published' AND (p.published_at IS NULL OR p.published_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))) AS posts, (SELECT COUNT(*) FROM posts p WHERE p.author_id = u.id AND p.status = 'draft') AS drafts";
 const SORTS = { recent: 'u.created_at DESC', name: 'u.full_name COLLATE NOCASE', seen: 'seen_at DESC', spent: 'spent_cents DESC', courses: 'course_count DESC' };
 
 export const User = {
@@ -79,7 +79,8 @@ export const User = {
     // Cambios, artículos y borradores de una persona del equipo.
     work: (db, id, since) => db.prepare(`SELECT ${WORK} FROM users u WHERE u.id = ?`).bind(since, id).first(),
 
-    studentStatement: (db, since) => db.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN created_at > ? THEN 1 ELSE 0 END) AS recent FROM users WHERE role = 'student'").bind(since),
+    // `recent`: cuentas nuevas desde `since`; `previous`: las del periodo anterior, desde `before`.
+    studentStatement: (db, since, before = since) => db.prepare("SELECT COUNT(*) AS total, COUNT(CASE WHEN created_at > ?1 THEN 1 END) AS recent, COUNT(CASE WHEN created_at > ?2 AND created_at <= ?1 THEN 1 END) AS previous FROM users WHERE role = 'student'").bind(since, before),
 
     // `consent`: solo en el registro desde el sitio (versión de las condiciones, mayoría de edad y novedades).
     // Sin nombre (inicio rápido sin datos), el nombre completo provisional es la parte del correo antes de la @.

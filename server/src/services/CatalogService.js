@@ -2,6 +2,8 @@
 import { Course } from '../models/Course.js';
 import { Lesson } from '../models/Lesson.js';
 import { LessonFile } from '../models/LessonFile.js';
+import { LessonCaption } from '../models/LessonCaption.js';
+import { LessonQuestion } from '../models/LessonQuestion.js';
 import { School } from '../models/School.js';
 import { LearningPath } from '../models/LearningPath.js';
 import { Setting, previewCount } from '../models/Setting.js';
@@ -19,7 +21,7 @@ export async function publicCatalog(env) {
         Course.visible(env.DB), Lesson.forVisibleCourses(env.DB), School.all(env.DB), LearningPath.all(env.DB), Setting.all(env.DB)
     ]);
     const preview = previewCount(settings);
-    await attachFiles(env, [...byCourse.values()].flat());
+    await attachExtras(env, [...byCourse.values()].flat());
     // La guía para practicar es parte de la clase: aquí va solo la de las clases de muestra. Las demás llegan con la
     // cuenta de quien tiene el curso (ownCourses).
     for (const course of courses) {
@@ -54,11 +56,23 @@ export async function archivedCoursesFor(env, userId) {
     const courses = await Course.archivedForUser(env.DB, userId);
     if (!courses.length) return { courses: [], englishCourses: {} };
     const lessons = await Promise.all(courses.map((course) => Lesson.forCourse(env.DB, course.id)));
-    await attachFiles(env, lessons.flat());
+    await attachExtras(env, lessons.flat());
     return {
         courses: courses.map((course, index) => ({ ...courseEntry(course, lessons[index], 0), archived: true })),
         englishCourses: Object.fromEntries(courses.map((course, index) => [course.id, englishEntry(course, lessons[index])]))
     };
+}
+
+// La ficha de un curso como quedaría al publicarlo, con lo que tiene hoy: solo para el equipo. Un borrador con fecha de lanzamiento se ve
+// como Próximamente o Early Bird; sin ella, como disponible (y si todavía no tiene precio, `price` va vacío).
+export async function coursePreview(env, id) {
+    const course = await Course.find(env.DB, id);
+    if (!course) return null;
+    const lessons = await Lesson.forCourse(env.DB, id);
+    await attachExtras(env, lessons);
+    const status = ['draft', 'archived'].includes(course.status) ? (course.launch_date ? 'coming_soon' : 'published') : course.status;
+    const entry = courseEntry({ ...course, status }, lessons, previewCount(await Setting.all(env.DB)));
+    return { course: { ...entry, previews: entry.previews.map((open, index) => open && Boolean(lessons[index].video_key)), preview: course.status }, english: englishEntry(course, lessons) };
 }
 
 // Lo que falta en el catálogo público y sí le toca a esta persona: las guías de sus cursos abiertos, el título de los
@@ -73,10 +87,12 @@ export async function ownCourses(env, user) {
     };
 }
 
-// Pone en cada clase la lista de sus archivos (sin la clave de R2: se descargan por /api/lesson-files/<id>).
-async function attachFiles(env, lessons) {
-    const files = await LessonFile.forLessons(env.DB, lessons.map((lesson) => lesson.id));
-    for (const lesson of lessons) lesson.files = files.get(lesson.id) ?? [];
+// Pone en cada clase la lista de sus archivos (sin la clave de R2: se descargan por /api/lesson-files/<id>), en qué idiomas
+// tiene subtítulos y cuántas preguntas de práctica. El contenido se pide aparte, con el permiso de la clase.
+async function attachExtras(env, lessons) {
+    const ids = lessons.map((lesson) => lesson.id);
+    const [files, captions, questions] = await Promise.all([LessonFile.forLessons(env.DB, ids), LessonCaption.forLessons(env.DB, ids), LessonQuestion.countsFor(env.DB, ids)]);
+    for (const lesson of lessons) Object.assign(lesson, { files: files.get(lesson.id) ?? [], captions: captions.get(lesson.id) ?? [], questions: questions.get(lesson.id) ?? 0 });
 }
 
 const fileEntry = (file) => ({ id: file.id, name: file.name, size: file.size });
@@ -102,6 +118,11 @@ function courseEntry(course, own, preview, number) {
         lessonsVersion: course.lessons_version,
         files: own.map((lesson) => (lesson.files ?? []).map(fileEntry)),
         durations: own.map((lesson) => lesson.duration_s ?? null),
+        // Idioma del video (o null), si es uno de los de muestra que vinieron con el sitio, subtítulos y práctica de cada clase.
+        videoLanguages: own.map((lesson) => lesson.video_language ?? null),
+        sampleVideos: own.map((lesson) => Boolean(lesson.video_key?.startsWith('static:'))),
+        captions: own.map((lesson) => (lesson.captions ?? []).map((caption) => caption.language)),
+        practice: own.map((lesson) => lesson.questions ?? 0),
         previews: own.map((lesson, position) => Boolean(lesson.is_preview) || position < preview)
     };
 }

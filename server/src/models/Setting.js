@@ -14,6 +14,9 @@ export const SETTING_DEFAULTS = {
     access: { freePreviewLessons: 0 },
     // Textos fijos de las páginas cambiados en el panel: { 'Original en inglés': { es, en } } (ver site/js/texts.js).
     texts: {},
+    // Preguntas frecuentes y testimonios de la portada (ver site/js/home-content.js). null: los que trae el sitio.
+    faq: null,
+    testimonials: null,
     discountContactEmail: 'support@solarafieldschool.com',
     // Créditos (no se pueden pasar a otra persona). creditCents: cuánto vale 1 crédito al pagar, en
     // centavos; maxPercent: parte máxima del precio que se paga con créditos. El resto son los créditos
@@ -24,8 +27,6 @@ export const SETTING_DEFAULTS = {
         referrer: 500, referred: 500
     }
 };
-
-export const SETTING_KEYS = Object.keys(SETTING_DEFAULTS);
 
 // Cuántas clases de cada curso se ven sin comprar.
 export const previewCount = (settings) => Math.max(0, Number(settings.access?.freePreviewLessons) || 0);
@@ -40,7 +41,8 @@ export const Setting = {
         return settings;
     },
 
-    save: (db, key, value, userId) => db.prepare(`INSERT INTO settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?)
+    save: (db, key, value, userId) => Setting.saveStatement(db, key, value, userId).run(),
+    saveStatement: (db, key, value, userId) => db.prepare(`INSERT INTO settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?)
         ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`)
-        .bind(key, JSON.stringify(value), new Date().toISOString(), userId).run()
+        .bind(key, JSON.stringify(value), new Date().toISOString(), userId)
 };

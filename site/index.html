@@ -19,6 +19,8 @@
     <meta name="twitter:card" content="summary_large_image">
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"EducationalOrganization","name":"Solara Field School","url":"https://solarafieldschool.com","logo":"https://solarafieldschool.com/favicon.svg","description":"Outdoor, environmental and experiential education from Costa Rica: short online courses for future educators and, soon, training and program design for organizations.","address":{"@type":"PostalAddress","addressCountry":"CR"},"areaServed":["CR","US"]}</script>
     <!-- /seo -->
+    <!-- Las preguntas de la portada para los buscadores: salen de site/js/home-content.js. Con servidor, las del panel. -->
+    <script type="application/ld+json" id="faq-data">{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"en","mainEntity":[{"@type":"Question","name":"Do the courses give a certificate?","acceptedAnswer":{"@type":"Answer","text":"Yes. When you finish each course you get a certificate of completion from Solara Field School. It is not an official professional accreditation."}},{"@type":"Question","name":"Can my organization train its team with Solara?","acceptedAnswer":{"@type":"Answer","text":"Today each person buys their own course and follows it from a phone or computer. Staff training and program design for camps, nature centers, schools and youth programs are coming soon: write to us and we will tell you more."}},{"@type":"Question","name":"Do I need previous fieldwork experience?","acceptedAnswer":{"@type":"Answer","text":"No. The beginner courses go from planning before the outing to writing your first structured record."}},{"@type":"Question","name":"How do I pay?","acceptedAnswer":{"@type":"Answer","text":"You pay for each course separately, with PayPal or card through PayPal. Each payment unlocks only the course you bought; there are no memberships or subscriptions."}}]}</script>
     <link rel="stylesheet" href="./fonts/fonts.css">
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./css/styles.css">
@@ -75,11 +77,11 @@
                          data-soon-* es el texto que se ve mientras PayPal no esté activo en el servidor (app.js). -->
                     <ul class="home-assure" aria-label="What you can count on" data-en-label="What you can count on" data-es-label="Con qué puedes contar">
                         <li><svg class="home-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg><span data-en="Pay only for the course you choose" data-es="Pagas solo el curso que eliges">Pay only for the course you choose</span></li>
-                        <li><svg class="home-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span data-en="Checkout with PayPal" data-es="Pago con PayPal" data-soon-en="PayPal payments: opening soon" data-soon-es="Pagos con PayPal: se abren pronto">Checkout with PayPal</span></li>
+                        <li><svg class="home-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span data-en="Checkout with PayPal" data-es="Pago con PayPal" data-soon-en="PayPal: opening soon" data-soon-es="PayPal: se abre pronto">Checkout with PayPal</span></li>
                         <li><svg class="home-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span data-en="Access as soon as you pay" data-es="Acceso en cuanto pagas">Access as soon as you pay</span></li>
                     </ul>
                     <ul class="home-facts" aria-label="Course facts" data-en-label="Course facts" data-es-label="Datos de los cursos">
-                        <li><strong data-lesson-count>—</strong><span data-en="video lessons" data-es="clases en video">video lessons</span></li>
+                        <li><strong data-course-count>—</strong><span data-en="short courses" data-es="cursos cortos">short courses</span></li>
                         <li><strong data-en="Per course" data-es="Por curso">Per course</strong><span data-en="no subscriptions" data-es="sin suscripciones">no subscriptions</span></li>
                         <li><strong data-en="Certificate" data-es="Certificado">Certificate</strong><span data-en="of completion" data-es="de finalización">of completion</span></li>
                     </ul>
@@ -105,14 +107,15 @@
                         <div class="home-xp-slides" id="experiences-slides" aria-hidden="true"></div>
                         <p class="home-xp-place" id="experiences-place" aria-live="off"></p>
                         <button class="home-xp-pause" id="experiences-pause" type="button" hidden></button>
-                        <p class="home-xp-motto" id="experiences-motto">Learn.<br>Experience.<br>Grow.</p>
+                        <p class="home-xp-motto" id="experiences-motto" data-rich-en="Learn.&#10;Experience.&#10;Grow." data-rich-es="Aprende.&#10;Vive.&#10;Crece.">Learn.<br>Experience.<br>Grow.</p>
                         <div class="home-xp-statement">
-                            <h2 class="home-xp-title" id="experiences-title"><em>Learn</em> real-world skills <em>through</em> hands-on <em>experiences.</em></h2>
+                            <h2 class="home-xp-title" id="experiences-title" data-rich-en="*Learn* real-world skills *through* hands-on *experiences.*" data-rich-es="*Aprende* habilidades reales *con* experiencias *prácticas.*"><em>Learn</em> real-world skills <em>through</em> hands-on <em>experiences.</em></h2>
                             <span class="home-xp-bar" aria-hidden="true"></span>
                         </div>
+                        <a class="home-xp-practice" id="experiences-practice" href="./practica.html" data-en="Practice with this landscape" data-es="Practica con este paisaje">Practice with this landscape</a>
                     </div>
                     <div class="home-xp-list">
-                        <p class="home-xp-heading" id="experiences-heading">Our educational <em>opportunities</em> <span>and <em>experiences</em></span></p>
+                        <p class="home-xp-heading" id="experiences-heading" data-rich-en="Our educational *opportunities*&#10;and *experiences*" data-rich-es="Nuestras *oportunidades*&#10;y *experiencias* educativas">Our educational <em>opportunities</em> <span>and <em>experiences</em></span></p>
                         <ol class="home-xp-items">
                             <li><img src="./media/oportunidad-carrera.png" alt="" width="48" height="48" loading="lazy"><span class="home-xp-number">01.</span><span class="home-xp-line" aria-hidden="true"></span><strong data-en="Gain practical experience." data-es="Gana experiencia práctica.">Gain practical experience.</strong></li>
                             <li><img src="./media/oportunidad-equipo.png" alt="" width="48" height="48" loading="lazy"><span class="home-xp-number">02.</span><span class="home-xp-line" aria-hidden="true"></span><strong data-en="Train your team." data-es="Capacita a tu equipo.">Train your team.</strong></li>
@@ -136,7 +139,7 @@
                     <li class="home-step">
                         <span class="home-step-top"><span class="home-step-icon"><svg class="home-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span class="home-step-number">01</span></span>
                         <h3 data-en="Choose a course" data-es="Elige un curso">Choose a course</h3>
-                        <p data-en="Read what you will learn, who it is for and the price before you pay." data-es="Lee qué aprenderás, para quién es y el precio antes de pagar.">Read what you will learn, who it is for and the price before you pay.</p>
+                        <p data-en="See what it covers, its level and the price before you pay." data-es="Mira de qué trata, su nivel y su precio antes de pagar.">See what it covers, its level and the price before you pay.</p>
                     </li>
                     <li class="home-step">
                         <span class="home-step-top"><span class="home-step-icon"><svg class="home-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span><span class="home-step-number">02</span></span>
@@ -308,7 +311,10 @@
         <section class="d-section home-testimonials" id="testimonios" aria-labelledby="testimonials-title">
             <div class="d-wrap home-quotes-top">
                 <h2 class="d-title" id="testimonials-title" data-en="Testimonials" data-es="Testimonios">Testimonials</h2>
-                <p class="home-quotes-note" data-en="Sample testimonials: not from real people yet." data-es="Testimonios de ejemplo: todavía no son de personas reales.">Sample testimonials: not from real people yet.</p>
+                <p class="home-quotes-note" data-quotes="example" data-en="Sample testimonials: not from real people yet." data-es="Testimonios de ejemplo: todavía no son de personas reales.">Sample testimonials: not from real people yet.</p>
+                <!-- Una u otra nota, según lo que haya (sales.js → renderTestimonial). -->
+                <p class="home-quotes-real" data-quotes="real" data-en="From people who learned with Solara, shared with their permission." data-es="De personas que aprendieron con Solara, publicado con su permiso." hidden>From people who learned with Solara, shared with their permission.</p>
+                <p class="home-quotes-real" data-quotes="rewarded" data-en="Some of these reviews earned course credits, whatever rating they gave." data-es="Algunas de estas opiniones sumaron créditos para cursos, sin importar la nota que dieron." hidden>Some of these reviews earned course credits, whatever rating they gave.</p>
             </div>
             <div class="home-quote-carousel" id="testimonial"></div>
             <noscript><div class="d-wrap" data-en="Enable JavaScript to read the testimonials." data-es="Activa JavaScript para leer los testimonios.">Enable JavaScript to read the testimonials.</div></noscript>

@@ -23,3 +23,11 @@ export async function shareFile(blob, name, { text = '' } = {}) {
     saveFile(blob, name);
     return 'downloaded';
 }
+
+/** Descarga lo que el servidor ya entrega como archivo adjunto, sin salir de la página. */
+export function saveLink(href, name) {
+    const link = Object.assign(document.createElement('a'), { href, download: name });
+    document.body.append(link);
+    link.click();
+    link.remove();
+}

@@ -70,6 +70,19 @@ test.describe('con la cuenta de demostración', () => {
         const dialog = page.locator('#referral-dialog');
         await expect(dialog).toBeVisible({ timeout: 4000 });
         await expect(dialog.locator('.rw-url')).toHaveText(/\?ref=DEMO2026$/);
+        // El botón va con el color de acción de la marca, no en blanco, también con el tema oscuro.
+        for (const theme of ['dark', 'light', 'black', 'brown']) {
+            const [button, accent] = await dialog.getByRole('button', { name: 'Copiar enlace' }).evaluate((node, name) => {
+                document.documentElement.dataset.theme = name;
+                node.style.transition = 'none';
+                const probe = node.parentElement.appendChild(document.createElement('i'));
+                probe.style.background = 'var(--d-accent)';
+                const colors = [getComputedStyle(node).backgroundColor, getComputedStyle(probe).backgroundColor];
+                probe.remove();
+                return colors;
+            }, theme);
+            expect(button, theme).toBe(accent);
+        }
         await dialog.getByRole('button', { name: 'Copiar enlace' }).click();
         await expect(dialog.locator('.rw-copied')).toContainText('Enlace copiado');
         expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\?ref=DEMO2026$/);

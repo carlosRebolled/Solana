@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 const routes = [
     '/', '/catalogo.html', '/catalogo.html?escuela=biodiversidad', '/catalogo.html?ruta=observador-de-campo',
     '/curso.html?curso=campo', '/curso.html?curso=sendero', '/curso.html?curso=no-existe',
-    '/pago.html', '/login.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/privacidad.html', '/condiciones.html', '/organizaciones.html', '/certificado.html', '/certificado.html?folio=SFS-2222-2222'
+    '/pago.html', '/login.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/privacidad.html', '/condiciones.html', '/organizaciones.html', '/practica.html', '/certificado.html', '/certificado.html?folio=SFS-2222-2222'
 ];
 
 const viewports = [[1920, 1080], [1440, 900], [1366, 768], [1024, 768], [768, 1024], [430, 932], [390, 844], [375, 667]];
@@ -253,7 +253,9 @@ test('carrito: lleva a la página de pago con PayPal en vista previa, sin cobrar
 
 test('pago: con el carrito vacío no se puede pagar', async ({ page }) => {
     await page.goto('/pago.html');
-    await expect(page.locator('#order-items .empty')).toBeVisible();
+    await expect(page.locator('#checkout-lead')).toContainText('Tu carrito está vacío.');
+    await expect(page.locator('#empty-cart')).toBeVisible();
+    await expect(page.locator('#paypal-button')).toBeHidden();
     await expect(page.locator('#paypal-button')).toBeDisabled();
 });
 
@@ -472,8 +474,9 @@ test('organizaciones: página propia con lo que es cierto hoy, lo que viene marc
     await expect(page.locator('.org-pill')).toHaveText(['Próximamente', 'Próximamente']);
     await expect(page.locator('.org-points li')).toHaveCount(4);
     await expect(page.locator('.org-mail')).toHaveAttribute('href', /^mailto:support@solarafieldschool\.com\?subject=/);
-    // «Escríbenos» abre el chat de ayuda sin salir de la página.
-    await page.locator('.org-hero [data-open-help]').click();
+    // «Escríbenos» abre el chat de ayuda sin salir de la página, con el tema ya elegido.
+    await page.locator('.org-contact [data-open-help]').click();
+    await expect(page.locator('#help-pane-write [name="topic"]')).toHaveValue('instituciones');
     await expect(page.locator('.help-bubble')).toHaveAttribute('aria-expanded', 'true');
     await expect(page).toHaveURL(/\/organizaciones\.html$/);
     await setLanguage(page, 'en');
@@ -542,6 +545,9 @@ test('campus: al iniciar sesión se abre el campus con su propia navegación y e
     await expect(page.locator('#ws-complete')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#outline-progress')).toHaveText('2 de 2 clases completadas');
     await expect(page.locator('#aula-progress-text')).toHaveText('2 de 2 clases · 100%');
+    // Era la última: sale la ventana del curso terminado.
+    await expect(page.locator('#finish-dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(page.locator('.ws-cert button[data-certificate="campo"]')).toBeVisible();
     await page.locator('.ws-actions [data-step="prev"]').click();
     await expect(page).toHaveURL(/#curso\/campo\/1$/);
@@ -563,13 +569,14 @@ test('campus: al iniciar sesión se abre el campus con su propia navegación y e
     await page.locator('[data-filter="done"]').click();
     await expect(page.locator('#campus-course-grid .campus-card:visible')).toHaveCount(1);
     await page.fill('#campus-q', 'cuaderno');
-    await expect(page.locator('#campus-results a')).toHaveCount(1);
-    await page.locator('#campus-results a').click();
+    // La clase que se llama así va primero; las tareas que lo nombran, después.
+    await expect(page.locator('#campus-results a').first()).toHaveAttribute('href', '#curso/campo/2');
+    await page.locator('#campus-results a').first().click();
     await expect(page).toHaveURL(/#curso\/campo\/2$/);
 
     // Curso sin acceso y cierre de sesión.
     await page.goto('/campus.html#curso/sendero');
-    await expect(page.locator('.campus-empty')).toContainText('no está en tu cuenta');
+    await expect(page.locator('#campus-main')).toContainText('no está en tu cuenta');
     await page.locator('#campus-logout').click();
     await expect(page).toHaveURL(/login.html/);
 });
@@ -658,7 +665,8 @@ test('campus: meta semanal, marcas con tiempo, recomendaciones, logros y atajos'
     await page.keyboard.press('Enter');
     await expect(page.locator('#mark-list .mark-item')).toHaveCount(1);
     await expect(page.locator('#tab-ws-notas .tab-count')).toHaveText('1');
-    await expect(page.locator('.campus-toast').last()).toContainText('Buena observación');
+    // En el aula los avisos salen de uno en uno: el logro espera a que se quite el que ya estaba.
+    await expect(page.locator('.campus-toast').last()).toContainText('Buena observación', { timeout: 15_000 });
     // Velocidad guardada: el botón pasa por 1,25× y 1,5×.
     await page.locator('#ws-speed').click();
     await page.locator('#ws-speed').click();
@@ -676,7 +684,7 @@ test('campus: meta semanal, marcas con tiempo, recomendaciones, logros y atajos'
     await page.locator('#campus-nav a[data-view="progreso"]').click();
     await expect(page.locator('#view-title')).toHaveText('Mi progreso');
     await expect(page.locator('.heatmap .heat[data-level]:not([data-level="0"])')).toHaveCount(1);
-    await expect(page.locator('.badge-tile[data-earned="true"]')).not.toHaveCount(0);
+    await expect(page.locator('[aria-labelledby="all-badges-title"] [data-stamp]')).not.toHaveCount(0);
     await expect(page.locator('.campus-feed li').first()).toContainText('Completaste');
     await expect(page.locator('#campus-streak')).toContainText('1');
     // Mis notas: la marca aparece, se busca y enlaza al minuto del video.
@@ -852,7 +860,7 @@ test('pie: mismo pie en todas las páginas, con «Configuración»', async ({ pa
     for (const route of ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/login.html', '/pago.html']) {
         await page.goto(route);
         await expect(page.locator('#site-footer .d-footer-col h2'), route).toHaveText(['Cursos', 'Solara', 'Ayuda']);
-        await expect(page.locator('#site-footer .d-footer-links a'), route).toHaveText(['Fundamentos de trabajo de campo', 'Observación de biodiversidad', 'Lectura del paisaje', 'Todos los cursos', 'Cómo funciona', 'Para quién es', 'Organizaciones', 'El campus por dentro', 'Blog', 'Preguntas frecuentes', 'Escríbenos', 'Mi campus', 'Iniciar sesión']);
+        await expect(page.locator('#site-footer .d-footer-links a'), route).toHaveText(['Fundamentos de trabajo de campo', 'Observación de biodiversidad', 'Lectura del paisaje', 'Todos los cursos', 'Practica: lee un paisaje', 'Cómo funciona', 'Para quién es', 'Organizaciones', 'El campus por dentro', 'Blog', 'Preguntas frecuentes', 'Escríbenos', 'Verificar un certificado', 'Mi campus', 'Iniciar sesión']);
         await expect(page.locator('#site-footer .d-footer-contact'), route).toContainText('Costa Rica');
         await expect(page.locator('#site-footer .d-footer-art img'), route).toHaveAttribute('src', './media/pie-paisaje.jpg');
     }
@@ -999,6 +1007,7 @@ test('páginas legales: privacidad y condiciones en los dos idiomas, enlazadas d
     await expect(page.locator('#legal .legal-body section').filter({ hasText: 'Para pedir una devolución' })).toContainText('Para pedir una devolución, escribe a support@solarafieldschool.com o usa el formulario «Escríbenos» con el curso o el número de pedido.');
 
     // La casilla del pago enlaza las dos páginas en otra pestaña, para no perder lo escrito.
+    await page.evaluate(() => localStorage.setItem('solara-demo-cart', '["campo"]'));
     await page.goto('/pago.html');
     const accept = page.locator('label:has(#buyer-terms)');
     await expect(accept).toHaveText('Acepto las condiciones de uso y la política de privacidad de Solara Field School.');
@@ -1206,8 +1215,9 @@ test('panel de demostración: el administrador cambia datos (solo en el navegado
     await page.fill('#login-password', 'demostracion');
     await page.locator('#login-form button[type=submit]').click();
     await expect(page.locator('#adm-who')).toContainText('Administrador');
-    await expect(page.locator('#adm-nav a')).toHaveCount(17);
-    await expect(page.locator('#adm-nav a', { hasText: 'Convenios y becas' })).toBeVisible();
+    await expect(page.locator('#adm-nav a')).toHaveCount(20);
+    // En el menú va el nombre corto, para que quepa en un renglón; el completo es el título de la página.
+    await expect(page.locator('#adm-nav a[href="#/convenios"]')).toContainText('Convenios');
     await expect(page.locator('#adm-nav a', { hasText: 'Interesados' })).toBeVisible();
     await expect(page.locator('#adm-nav a', { hasText: 'Blog' })).toBeVisible();
     await page.goto('/admin.html#/cupones');
@@ -1220,7 +1230,7 @@ test('panel de demostración: el administrador cambia datos (solo en el navegado
     await expect(page.locator('[data-code="PRUEBA15"]')).toBeVisible();
     await page.locator('#adm-logout').click();
     await page.locator('[data-demo-role="editor"]').click();
-    await expect(page.locator('#adm-nav a')).toHaveText([/Resumen/, /Cursos/, /Escuelas/, /Imágenes/, /Blog/, /Chat/, /Notificaciones/, /Mensajes/]);
+    await expect(page.locator('#adm-nav a')).toHaveText([/Resumen/, /Agenda del equipo/, /Cursos/, /Entregas/, /Escuelas/, /Imágenes/, /Blog/, /Chat/, /Llamadas/, /Notificaciones/, /Mensajes/]);
     // Una sección que no puede abrir lo dice y explica a quién pedirla.
     await page.goto('/admin.html#/personas');
     await expect(page.locator('#adm-main h1')).toHaveText('Personas');
@@ -1531,12 +1541,12 @@ test('campus: la barra lateral no se sale de lado ni se corta abajo, con el avis
         const side = page.locator('#campus-side');
         const box = await side.evaluate((node) => { node.scrollTop = node.scrollHeight; return { overflow: node.scrollWidth - node.clientWidth }; });
         expect(box.overflow, `${width}px: sin barra de desplazamiento de lado`).toBeLessThanOrEqual(0);
-        // «Configuración» abajo y «Cerrar sesión» debajo, los dos visibles completos.
+        // «Configuración» abajo y «Cerrar sesión» debajo (al lado, si la pantalla es baja), los dos visibles completos.
         const settings = await page.locator('#settings-toggle').boundingBox();
         const logout = await page.locator('#campus-logout').boundingBox();
         expect(settings.y, `${width}px`).toBeGreaterThanOrEqual(0);
         expect(logout.y + logout.height, `${width}px: «Cerrar sesión» dentro de la pantalla`).toBeLessThanOrEqual(height);
-        expect(logout.y).toBeGreaterThan(settings.y);
+        expect(width < 900 ? logout.y > settings.y : logout.x >= settings.x + settings.width, `${width}px: no se enciman`).toBe(true);
         // El panel de «Configuración» se abre hacia arriba (encima del botón) y se ve completo.
         await page.locator('#settings-toggle').click();
         await expect(page.locator('#settings-panel')).toBeVisible();
@@ -1631,7 +1641,9 @@ test('curso Próximamente: sin precio y «Avísame» con formulario sin cuenta',
     await expect(page.locator('#buy-price-note')).toContainText('Fecha estimada: 1 de marzo de 2099');
     await expect(page.locator('#buy-card')).not.toContainText('USD');
     // Sin ficha: no hay preguntas ni carrito; solo «Avísame».
-    for (const id of ['#add-course', '#buy-includes', '#course-stats']) await expect(page.locator(id)).toBeHidden();
+    for (const id of ['#add-course', '#buy-includes', '#preview-play']) await expect(page.locator(id)).toBeHidden();
+    // Los datos que sí se saben (nivel, clases y fecha estimada) quedan a la vista.
+    await expect(page.locator('#course-stats')).toContainText('1 mar 2099');
     await expect(page.locator('#buy-now')).toHaveText('Avísame cuando esté disponible');
     await page.locator('#buy-now').click();
 
@@ -1682,7 +1694,7 @@ test('panel: los botones caben en su caja y «Cerrar sesión» se ve sin bajar; 
         expect(await page.locator('#adm-demo-reset').evaluate((node) => getComputedStyle(node).textDecorationLine)).toContain('underline');
 
         await page.locator('[data-demo-role=admin]').click();
-        await expect(page.locator('.adm-head h1')).toContainText(hello);
+        await expect(page.locator('#adm-main h1')).toContainText(hello);
         const logout = page.locator('#adm-logout');
         if (width <= 860) {
             // Primero la página: el menú, la cuenta y «Cerrar sesión» quedan plegados.
@@ -1695,9 +1707,9 @@ test('panel: los botones caben en su caja y «Cerrar sesión» se ve sin bajar; 
             expect(box.y + box.height).toBeLessThanOrEqual(height);
         }
         // Los botones del pie tienen la misma altura.
-        const heights = await page.locator('.adm-side-foot > a.adm-btn, #adm-logout').evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().height)));
+        const heights = await page.locator('.adm-side-foot > #adm-logout, .adm-side-foot .theme-toggle').evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().height)));
         expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(2);
-        const tight = await page.locator('.adm-side-foot > a.adm-btn, #adm-logout, .adm-side .adm-lang button').evaluateAll((nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth).map((node) => node.textContent.trim()));
+        const tight = await page.locator('.adm-site, #adm-logout, .adm-side .adm-lang button').evaluateAll((nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth).map((node) => node.textContent.trim()));
         expect(tight, `letras que no caben a ${width} px`).toEqual([]);
         await logout.click();
     }

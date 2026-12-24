@@ -2,6 +2,10 @@
    Diseño de Solara: cabecera con buscador y temas, destacado sobre fondo bosque, lista en banda carbón
    y boletín. Solo variables --d-* (ver solara.css). */
 
+/* Antes de que llegue el contenido (artículo o certificado), el pie queda fuera de la pantalla y no salta. Sin JavaScript no
+   se reserva nada: ahí sale el aviso. */
+@media (scripting: enabled) { :is(#blog-article, #verify):empty { min-height: 100vh; } }
+
 /* ── Tarjetas de artículo (en cualquier página) ── */
 html:root .editorial-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 /* En el blog la última fila queda siempre llena: con dos artículos, más anchos; con uno, a todo el ancho con la foto al lado. */
@@ -132,14 +136,30 @@ html:root .d-blog .blog-newsletter-row input[aria-invalid="true"] { border-color
 html:root .d-blog .blog-newsletter-message { margin: 10px 0 0; color: var(--d-accent); font: 500 0.8125rem/1.5 var(--d-font); }
 html:root .d-blog .blog-newsletter-message:empty { display: none; }
 
-/* ── Página de un artículo ── */
+/* ── Artículo o curso que no existe (editorial.js y curso.html): qué pasó, dos salidas y un sello grabado ── */
+html:root .page-missing { padding: clamp(48px, 6vw, 96px) 0; border-bottom: 0; }
+html:root .page-missing[hidden] { display: none; }
+.page-missing-grid { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 40px clamp(40px, 6vw, 96px); }
+.page-missing-copy { display: flex; flex: 1 1 24rem; flex-direction: column; align-items: flex-start; gap: 16px; min-width: 0; }
+html:root .page-missing h1 { max-width: none; margin: 0; color: var(--d-text); font: 400 clamp(2.25rem, 4.6vw, 3.25rem)/1.12 var(--d-font-title); letter-spacing: -.02em; text-wrap: balance; }
+html:root .page-missing p { max-width: 34rem; margin: 0; color: var(--d-muted); font: 400 1.0625rem/1.65 var(--d-font); }
+.page-missing-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+/* El mismo papel dentado del sello del inicio de sesión; siempre claro y con tinta verde, en los cuatro modos. */
+.page-missing-stamp { --paper: #f3f5ed; --ink: var(--stamp-ink, #005044); box-sizing: border-box; flex: none; width: 272px; margin: 0 clamp(0px, 5vw, 80px) 0 0; padding: 8px; background: radial-gradient(circle, transparent 4.5px, var(--paper) 5px) -8px -8px / 16px 16px round; filter: drop-shadow(0 18px 28px rgb(0 0 0 / .3)); transform: rotate(2.5deg); }
+.page-missing-stamp > span { display: block; padding: 12px 12px 10px; background: var(--paper); color: var(--ink); }
+.page-missing-stamp img { display: block; width: 100%; height: auto; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
+.page-missing-stamp figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 8px; font: 400 0.75rem/1.3 var(--d-font); }
+.page-missing-stamp b { font: 400 1.0625rem/1.2 var(--d-font-title); }
+.page-missing-stamp i { font-style: normal; }
+/* Rótulo de las láminas: en negro y café la tinta es neutra, como el resto de esos modos. */
+:root[data-theme="black"] { --stamp-ink: #1f1f1f; }
+:root[data-theme="brown"] { --stamp-ink: #3a2a22; }
+@media (max-width: 680px) { .page-missing-stamp { width: 208px; margin-inline: auto; } }
+
 /* ── Página de un artículo ──
    Cabecera oscura; foto y texto sobre el fondo principal, con índice y curso relacionado a la derecha
    (fijos al bajar); «Sigue leyendo» sobre el fondo alterno. */
 .d-article .article-wrap { max-width: 1600px; }
-/* Mientras llega el artículo se guarda su lugar: así el pie no aparece arriba y salta al cargar. Sin
-   JavaScript no se reserva, para que se vea el aviso. */
-@media (scripting: enabled) { #blog-article:empty { min-height: 100vh; } }
 html:root .d-article .article-head { max-width: none; margin: 0; padding: var(--d-section) 0; border-bottom: 1px solid var(--d-line); background: var(--d-hero); }
 .d-article .article-head .article-wrap { display: flex; flex-direction: column; gap: 24px; }
 .d-article .article-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
@@ -178,6 +198,11 @@ html:root .d-article .article-body:not(.legal-body) { font-size: 1.0625rem; line
 @media (min-width: 901px) { html:root .d-article .article-body:not(.legal-body) { font-size: 1.125rem; } }
 @media (min-width: 1400px) { html:root .d-article .article-body:not(.legal-body) { font-size: 1.1875rem; } }
 html:root .d-article .article-body:not(.legal-body) :is(section > p, section > ul, section > ol) { max-width: 48rem; }
+/* «Practica con una foto»: enlace a practica.html desde el artículo que explica cómo leer un paisaje. */
+html:root .d-article .article-body .article-practice { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 18px; align-items: center; max-width: 48rem; box-sizing: border-box; margin: 0 0 32px; padding: 12px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-card); font: 400 0.9375rem/1.5 var(--d-font); opacity: 1; }
+html:root .d-article .article-practice img { display: block; width: 96px; height: 96px; border-radius: var(--d-radius-sm); }
+html:root .d-article .article-practice a { display: block; margin-bottom: 4px; color: var(--d-accent); font: 400 1.25rem/1.3 var(--d-font-title); }
+html:root .d-article .article-practice a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 html:root .d-article .article-body section { margin: 0 0 32px; scroll-margin-top: 96px; }
 html:root .d-article .article-body p { margin: 0 0 16px; opacity: .92; }
 html:root .d-article .article-body section h2 { margin: 0 0 12px; color: var(--d-text); font: 400 clamp(1.625rem, 2.6vw, 1.875rem)/1.25 var(--d-font-title); letter-spacing: -.01em; }
@@ -314,7 +339,18 @@ html:root .verify-page .verify-grid { display: grid; grid-template-columns: minm
 html:root .verify-page .verify-grid:not(:has(> .verify-sample)) { grid-template-columns: minmax(0, 1fr); }
 .verify-ask { display: grid; gap: 28px; min-width: 0; }
 .verify-sample { aspect-ratio: 11 / 8.5; }
+.verify-sample:empty { border: 1px solid var(--d-line); border-radius: 4px; background: var(--d-card); }
 .verify-sample canvas { display: block; width: 100%; height: auto; border-radius: 4px; box-shadow: var(--d-shadow-deep); }
+/* Con un folio que existe: sus datos y, al lado, el certificado de verdad. */
+html:root .verify-page .verify-grid.is-found { grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); }
+html:root .verify-page .verify-grid.is-found:not(:has(> .verify-paper)) { grid-template-columns: minmax(0, 1fr); }
+.verify-paper { aspect-ratio: 11 / 8.5; }
+.verify-paper canvas { display: block; width: 100%; height: auto; border-radius: 4px; box-shadow: var(--d-shadow-deep); }
+html:root .verify-page .verify-again { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); gap: 1.25rem clamp(40px, 4vw, 64px); align-items: center; }
+html:root .verify-page .verify-again h2 { margin: 0; font-size: 1.75rem; }
+html:root .verify-page .verify-again form { width: 100%; max-width: none; }
+html:root .verify-result .verify-course { justify-self: start; margin-bottom: 0.75rem; }
+@media (max-width: 1024px) { html:root .verify-page :is(.verify-grid.is-found, .verify-again) { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1024px) { html:root .verify-page .verify-grid { grid-template-columns: minmax(0, 1fr); } .verify-sample { width: 100%; max-width: 640px; } }
 html:root .verify-form { display: grid; gap: 0.5rem; max-width: 36rem; }
 html:root .verify-form label { font-weight: 600; }

@@ -29,5 +29,6 @@ export const Users = {
     revoke: (userId, courseId) => request('DELETE', `/api/admin/users/${id(userId)}/enrollments/${id(courseId)}`),
     revokeSessions: (userId) => request('POST', `/api/admin/users/${id(userId)}/sessions/revoke`),
     resetLink: (userId) => request('POST', `/api/admin/users/${id(userId)}/reset-link`),
+    setPassword: (userId, password) => request('PUT', `/api/admin/users/${id(userId)}/password`, { password }),
     adjustCredits: (userId, data) => request('POST', `/api/admin/users/${id(userId)}/credits`, data)
 };

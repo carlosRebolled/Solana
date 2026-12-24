@@ -59,11 +59,12 @@
     </header>
 
     <main id="main">
-        <div class="container page-hero" id="course-missing" hidden="">
+        <section class="page-missing d-hero" id="course-missing" hidden=""><div class="d-wrap page-missing-grid"><div class="page-missing-copy">
             <h1 data-en="Course not found" data-es="Curso no encontrado">Course not found</h1>
             <p data-en="Check the link or choose a course from the catalog." data-es="Revisa el enlace o elige un curso del catálogo.">Check the link or choose a course from the catalog.</p>
-            <p><a class="btn btn-primary" href="./catalogo.html" data-en="Browse courses" data-es="Explorar cursos">Browse courses</a></p>
-        </div>
+            <div class="page-missing-actions"><a class="d-btn is-primary" href="./catalogo.html" data-en="Browse courses" data-es="Explorar cursos">Browse courses</a><a class="d-btn is-ghost" href="./blog.html" data-en="Read the blog" data-es="Leer el blog">Read the blog</a></div></div>
+            <figure class="page-missing-stamp" aria-hidden="true"><span><img src="./media/grabado-arenal.jpg" alt="" width="220" height="220" loading="lazy"><figcaption><b data-en="Arenal Volcano" data-es="Volcán Arenal">Arenal Volcano</b><i>Costa Rica</i></figcaption></span></figure></div>
+        </section>
         <div id="course-content" data-sale-state="available">
             <!-- Cabecera del curso y tarjeta de matrícula -->
             <section class="course-hero-ui d-hero cd-hero">
@@ -82,8 +83,10 @@
                         <dl class="course-facts" id="course-stats">
                             <div><dt data-en="Level" data-es="Nivel">Level</dt><dd id="course-level">Beginner</dd></div>
                             <div><dt data-en="Lessons" data-es="Clases">Lessons</dt><dd id="course-count">2 lessons</dd></div>
-                            <div><dt data-en="Length" data-es="Duración">Length</dt><dd id="course-duration">0:24</dd></div>
-                            <div><dt data-en="Rating" data-es="Valoración">Rating</dt><dd id="course-rating">None yet</dd></div>
+                            <div id="stat-length"><dt data-en="Length" data-es="Duración">Length</dt><dd id="course-duration">0:24</dd></div>
+                            <!-- Antes de abrir no hay duración: esta casilla dice cuándo se abre (course.js). -->
+                            <div id="stat-opens" hidden=""><dt><span id="opens-sure" data-en="Opens" data-es="Se abre">Opens</span><span id="opens-maybe" data-en="Opens (estimated)" data-es="Se abre (estimado)" hidden="">Opens (estimated)</span></dt><dd id="course-opens"></dd></div>
+                            <div id="stat-language"><dt data-en="Language" data-es="Idioma">Language</dt><dd id="course-language">Spanish <small>with English text</small></dd></div>
                         </dl>
                         <span id="course-price" hidden="">USD&nbsp;39</span>
                         <div class="course-progress-card" id="course-progress-card" hidden=""></div>
@@ -92,6 +95,8 @@
                             <li><strong data-en="Learn by doing" data-es="Aprende haciendo">Learn by doing</strong><span data-en="Every lesson ends with a hands-on notebook exercise." data-es="Cada clase cierra con un ejercicio práctico en libreta.">Every lesson ends with a hands-on notebook exercise.</span></li>
                             <li><strong data-en="Digital certificate" data-es="Constancia digital">Digital certificate</strong><span data-en="A certificate of completion to show in your course." data-es="Certificado de finalización para presentar en tu cátedra.">A certificate of completion to show in your course.</span></li>
                         </ul>
+                        <!-- Curso por abrir: qué leer y qué practicar mientras tanto (course.js) -->
+                        <ul class="cd-wait" id="course-wait" hidden=""></ul>
                     </div>
                     <div class="course-hero-side">
                         <div class="lesson-preview" id="lesson-preview" data-state="idle">
@@ -111,7 +116,7 @@
                                 <label for="scholarship-code" data-en="Code from your school or institution" data-es="Código de tu colegio o institución">Code from your school or institution</label>
                                 <div class="cd-scholarship-row"><input id="scholarship-code" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="BECA-XXXXXX" style="text-transform:uppercase"><button class="d-btn is-primary" type="submit" data-en="Use scholarship" data-es="Usar beca">Use scholarship</button></div>
                             </form>
-                            <button class="cd-cart-link" id="add-course" type="button">Add to cart</button>
+                            <div class="cd-card-links"><button class="cd-cart-link" id="add-course" type="button">Add to cart</button><button class="cd-cart-link cd-share-link" id="share-course" type="button" data-en="Share" data-es="Compartir">Share</button></div>
                             <p class="form-message" id="buy-message" role="status" aria-live="polite"></p>
                             <p class="buy-trust" data-en="Secure payment with PayPal · Progress saved in your account" data-es="Pago seguro con PayPal · Progreso guardado en tu cuenta">Secure payment with PayPal · Progress saved in your account</p>
                         </div>
@@ -130,6 +135,7 @@
             <span class="status" data-state="soon">Coming soon</span></figure>
         <div class="course-card-body">
             <h3>Reading the landscape</h3>
+            <ul class="course-meta"><li>Beginner</li><li>2 lessons</li><li>Opens (estimated): March 1, 2027</li></ul>
             <button class="btn btn-primary btn-small notify-btn" type="button" data-notify="sendero" aria-label="Notify me when available: Reading the landscape"><span class="notify-box" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5 10 17.5 19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg></span><span class="notify-text">Notify me</span></button>
         </div>
     </article><div class="fav-host"><button class="fav-btn is-row" type="button" data-favorite="biodiversidad" data-title="Observing biodiversity" aria-pressed="false" aria-label="Add “Observing biodiversity” to favorites" title="Add to favorites"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.8 4 7.4 4c2 0 3.5 1.1 4.6 2.7C13.1 5.1 14.6 4 16.6 4c3.6 0 5.8 3.6 4.6 7.1-1.7 4.8-9.2 9.4-9.2 9.4Z" fill="var(--fav-fill, none)" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path></svg></button><a class="course-card-ui" href="./courses/observing-biodiversity.html">
@@ -159,13 +165,13 @@
     <div class="d-wrap d-footer-main">
         <nav class="d-footer-links" aria-label="Footer"><div class="d-footer-col">
             <h2>Courses</h2>
-            <ul><li><a href="./courses/fieldwork-fundamentals.html">Fieldwork fundamentals</a></li><li><a href="./courses/observing-biodiversity.html">Observing biodiversity</a></li><li><a href="./courses/reading-the-landscape.html">Reading the landscape</a></li><li><a href="./catalogo.html">All courses</a></li></ul>
+            <ul><li><a href="./courses/fieldwork-fundamentals.html">Fieldwork fundamentals</a></li><li><a href="./courses/observing-biodiversity.html">Observing biodiversity</a></li><li><a href="./courses/reading-the-landscape.html">Reading the landscape</a></li><li><a href="./catalogo.html">All courses</a></li><li><a href="./practica.html">Practice: read a landscape</a></li></ul>
         </div><div class="d-footer-col">
             <h2>Solara</h2>
             <ul><li><a href="./#como-funciona">How it works</a></li><li><a href="./#para-quien">Who it is for</a></li><li><a href="./organizaciones.html">Organizations</a></li><li><a href="./#campus-virtual">Inside the campus</a></li><li><a href="./blog.html">Blog</a></li></ul>
         </div><div class="d-footer-col">
             <h2>Help</h2>
-            <ul><li><a href="./#preguntas">Questions</a></li><li><a href="./#escribenos">Write to us</a></li><li><a href="./campus.html">My campus</a></li><li><a href="./login.html">Sign in</a></li></ul>
+            <ul><li><a href="./#preguntas">Questions</a></li><li><a href="./#escribenos">Write to us</a></li><li><a href="./certificado.html">Verify a certificate</a></li><li><a href="./campus.html">My campus</a></li><li><a href="./login.html">Sign in</a></li></ul>
         </div></nav>
         <div class="d-footer-circles"><a class="d-footer-circle" href="./#escribenos" data-open-help="" aria-label="Send us a message"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-8l-4.5 3.5V16.5H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.5Z"></path><path d="M8 10.5h.01M12 10.5h.01M16 10.5h.01"></path></svg></a><a class="d-footer-circle" href="mailto:support@solarafieldschool.com" aria-label="Email: support@solarafieldschool.com"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2"></rect><path d="m4.5 7 7.5 6 7.5-6"></path></svg></a></div>
         <address class="d-footer-contact">

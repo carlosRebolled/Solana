@@ -8,7 +8,7 @@
 // la persona que estudia o recién se graduó (experiencia práctica, cursos cortos con certificado de
 // finalización). Cada sugerencia lleva a una página que existe; si un artículo no está publicado, su
 // sugerencia no se muestra. No promete empleo ni certificaciones oficiales.
-import { courses, englishCourses, schools, paths, backend, pageHref } from './data.js';
+import { courses, englishCourses, schools, paths, backend, pageHref, isForSale } from './data.js';
 import { fitPlaceholder } from './fit-placeholder.js';
 
 const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es');
@@ -36,6 +36,10 @@ const PAGES = [
         words: 'organizacion campamento campamentos centro naturaleza escuela colegio programa juvenil jovenes capacitacion capacitar personal equipo staff consejeros counselors instructores educadores diseno programas curriculo director camp school nature center youth training team design' },
     { title: ['Todos los cursos', 'All courses'], href: './catalogo.html',
         words: 'catalogo cursos curso cortos en linea online certificado finalizacion precio experiencia practica estudiante graduado courses short certificate completion price hands-on student graduate' },
+    { title: ['Practica: lee un paisaje', 'Practice: read a landscape'], href: './practica.html',
+        words: 'practica ejercicio gratis paisaje foto lamina grabado observar mirar terreno agua luz sombra volcan playa bosque arenal irazu corcovado monteverde manuel antonio el jobo costa rica practice exercise free landscape photo engraving observe land water light shade volcano beach forest' },
+    { title: ['Verificar un certificado', 'Verify a certificate'], href: './certificado.html',
+        words: 'verificar comprobar validar folio numero autentico valido constancia diploma verify check validate number genuine valid authentic credential' },
     { title: ['Blog', 'Blog'], href: './blog.html', words: 'blog articulos guias consejos articles guides tips' },
     { title: ['Preguntas frecuentes', 'Frequently asked questions'], href: './#preguntas',
         words: 'preguntas frecuentes dudas pago pagar certificado devolucion reembolso duracion cuanto dura questions faq payment refund certificate how long' },
@@ -92,6 +96,12 @@ function entries() {
             body: normalize([course.description, descriptionEn, course.level, ...(course.lessons ?? []).flat(), ...lessonsEn.flat(), 'curso course certificado certificate'].join(' '))
         });
     }
+    // Un código de beca se escribe en la ficha del curso: cada resultado la abre con esa caja a la vista (course.js, «#beca»).
+    for (const course of courses.filter(isForSale)) {
+        const title = [`Usar una beca en ${course.title}`, `Use a scholarship for ${englishCourses[course.id]?.[0] ?? course.title}`];
+        list.push({ kind: tr('Beca', 'Scholarship'), title: pick(title), href: `${pageHref('course', course.id, lang())}#beca`, rank: 2, only: /^(beca|schol)/,
+            head: 'beca becas becado codigo scholarship scholarships code', body: 'colegio institucion convenio gratis usar school institution free use' });
+    }
     for (const school of schools) {
         list.push({ kind: tr('Área', 'Area'), title: pick(school.title), href: `./catalogo.html?escuela=${school.id}`, rank: 2,
             head: normalize(school.title.join(' ')), body: normalize(school.description.join(' ')) });
@@ -116,6 +126,7 @@ export function search(query, limit = 6) {
     const words = terms(query);
     if (!words.length) return [];
     const scored = entries()
+        .filter((entry) => !entry.only || words.some((word) => entry.only.test(word)))
         .map((entry) => {
             let found = 0;
             let score = 0;

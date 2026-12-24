@@ -1,7 +1,8 @@
 // Vista del chat con los estudiantes: la lista de conversaciones, la que está abierta y las respuestas guardadas.
 import { esc, plural } from '../core/format.js';
-import { field, select, head } from '../core/html.js';
+import { field, select, head, emptyArt } from '../core/html.js';
 import { icon } from '../core/icons.js';
+import { handoffBand } from './team.js';
 import { tr, lang, locale, named } from '../core/language.js';
 
 export const MAX_MESSAGE = 2000;
@@ -9,7 +10,9 @@ const COUNT_FROM = 1800; // desde aquí se dice cuántas letras quedan
 const TOGETHER = 5 * 60_000; // mensajes seguidos de la misma persona que se dibujan juntos
 
 // Filtros de la lista: [dirección, estado en el servidor, nombre].
-export const FILTERS = [['sin-responder', 'waiting', tr('Sin responder', 'Unanswered')], ['abiertas', 'open', tr('Abiertas', 'Open')], ['cerradas', 'closed', tr('Cerradas', 'Closed')], ['todas', 'all', tr('Todas', 'All')]];
+export const FILTERS = [['sin-responder', 'waiting', tr('Sin responder', 'Unanswered')], ['abiertas', 'open', tr('Abiertas', 'Open')], ['cerradas', 'closed', tr('Cerradas', 'Closed')], ['administracion', 'escalated', tr('Con la administración', 'With administrators')], ['todas', 'all', tr('Todas', 'All')]];
+// Lo que se pasó a la administración, según quién lo mira. `answers`: esta cuenta es de la administración.
+const passedTo = (answers) => (answers ? tr('Para la administración', 'For administrators') : FILTERS[3][2]);
 export const stateOf = (slug) => FILTERS.find((filter) => filter[0] === slug)?.[1] ?? null;
 export const slugOf = (state) => FILTERS.find((filter) => filter[1] === state)?.[0] ?? FILTERS[0][0];
 
@@ -69,40 +72,52 @@ export const availability = (available) => `<button class="chat-switch" type="bu
     <i aria-hidden="true"></i><span><strong>${available ? tr('Disponible', 'Available') : tr('No disponible', 'Not available')}</strong><small id="chat-available-note">${available ? tr('El campus dice «En línea ahora» mientras tengas el panel abierto.', 'The campus says “Online now” while you have the panel open.') : tr('No cuentas como en línea. Los mensajes te llegan igual.', 'You don’t show as online. You still get the messages.')}</small></span></button>`;
 
 const filterLink = (base, state, counts) => ([slug, key, label]) => `<a class="chat-filter" href="${base}?estado=${slug}"${key === state ? ' aria-current="true"' : ''}>${label}${counts ? ` <span>${counts[key]}</span>` : ''}</a>`;
-export const filters = ({ id, state, counts }) => FILTERS.map(filterLink(id ? `#/chat/${encodeURIComponent(id)}` : '#/chat', state, counts)).join('');
+// El filtro de la administración sale solo si tiene algo.
+export const filters = ({ id, state, counts, answers = false }) => FILTERS.filter(([, key]) => key !== 'escalated' || counts?.escalated || key === state).map(([slug, key, label]) => [slug, key, key === 'escalated' ? passedTo(answers) : label]).map(filterLink(id ? `#/chat/${encodeURIComponent(id)}` : '#/chat', state, counts)).join('');
 
 // Quién del equipo la lleva.
 const handledBy = ({ name }) => tr(`Atiende ${esc(name ?? 'alguien del equipo')}`, `Handled by ${esc(name ?? 'someone on the team')}`);
 
-const row = (chat, active, now) => `<li><a class="chat-row${chat.waiting ? ' is-waiting' : ''}" href="#/chat/${encodeURIComponent(chat.id)}" data-row="${esc(chat.id)}"${chat.id === active ? ' aria-current="true"' : ''}>${avatar(chat.name, chat.online)}
+const row = (chat, active, now, answers) => `<li><a class="chat-row${chat.waiting ? ' is-waiting' : ''}" href="#/chat/${encodeURIComponent(chat.id)}" data-row="${esc(chat.id)}"${chat.id === active ? ' aria-current="true"' : ''}>${avatar(chat.name, chat.online)}
     <span class="chat-row-name">${esc(chat.name)}${chat.online ? `<span class="sr-only">, ${tr('en línea', 'online')}</span>` : ''}</span><time datetime="${esc(chat.lastAt)}" title="${esc(chat.lastAt ? fullDate(chat.lastAt) : '')}">${esc(shortTime(chat.lastAt, now))}</time>
     <span class="chat-row-text">${chat.lastFromTeam ? tr('Equipo: ', 'Team: ') : ''}${esc(chat.lastBody)}</span>${chat.unread ? `<span class="chat-unread">${chat.unread}<span class="sr-only"> ${tr('sin leer', 'unread')}</span></span>` : chat.waiting ? `<span class="chat-dot"><span class="sr-only">${tr('Sin responder', 'Unanswered')}</span></span>` : ''}
-    ${chat.assignedTo || chat.status === 'closed' ? `<span class="chat-row-note">${[chat.status === 'closed' ? tr('Cerrada', 'Closed') : '', chat.assignedTo ? handledBy(chat.assignedTo) : ''].filter(Boolean).join(' · ')}</span>` : ''}</a></li>`;
+    ${chat.assignedTo || chat.escalatedAt || chat.notes || chat.status === 'closed' ? `<span class="chat-row-note">${[chat.status === 'closed' ? tr('Cerrada', 'Closed') : '', chat.escalatedAt ? passedTo(answers) : '', chat.assignedTo ? handledBy(chat.assignedTo) : '', chat.notes ? plural(chat.notes, ...tr(['nota', 'notas'], ['note', 'notes'])) : ''].filter(Boolean).join(' · ')}</span>` : ''}</a></li>`;
 
 function emptyList({ id, state, q, counts }) {
     if (q) return `<p class="chat-list-empty">${tr(`Nadie coincide con «${esc(q)}»${state === 'all' ? '' : ' en este filtro'}.`, `Nobody matches “${esc(q)}”${state === 'all' ? '' : ' in this filter'}.`)}</p>`;
     if (!counts.all) return `<p class="chat-list-empty">${tr('Todavía no hay conversaciones. Cuando un estudiante escriba desde su campus, aparece aquí.', 'There are no conversations yet. When a student writes from their campus, it shows up here.')}</p>`;
-    const text = { waiting: tr('Nadie espera respuesta.', 'Nobody is waiting for a reply.'), open: tr('No hay conversaciones abiertas.', 'There are no open conversations.'), closed: tr('No hay conversaciones cerradas.', 'There are no closed conversations.') }[state];
+    const text = { waiting: tr('Nadie espera respuesta.', 'Nobody is waiting for a reply.'), open: tr('No hay conversaciones abiertas.', 'There are no open conversations.'), closed: tr('No hay conversaciones cerradas.', 'There are no closed conversations.'),
+        escalated: tr('No hay conversaciones esperando a la administración.', 'No conversations are waiting for an administrator.') }[state];
     const next = state === 'waiting' && counts.open ? ['abiertas', tr(`Ver las abiertas (${counts.open})`, `View open ones (${counts.open})`)] : ['todas', tr(`Ver todas (${counts.all})`, `View all (${counts.all})`)];
     return `<p class="chat-list-empty">${text}<br><a href="${id ? `#/chat/${encodeURIComponent(id)}` : '#/chat'}?estado=${next[0]}">${next[1]}</a></p>`;
 }
 
-export function chatList({ list, id = null, state, q = '', now = new Date() }) {
+export function chatList({ list, id = null, state, q = '', answers = false, now = new Date() }) {
     if (!list) return `<p class="chat-list-empty">${tr('Cargando…', 'Loading…')}</p>`;
     if (!list.chats.length) return emptyList({ id, state, q, counts: list.counts });
-    return `<ul>${list.chats.map((chat) => row(chat, id, now)).join('')}</ul>${list.total > list.chats.length ? `<button class="adm-btn ghost sm" type="button" id="chat-more-rows">${tr('Ver más', 'Show more')} (${list.total - list.chats.length})</button>` : ''}`;
+    return `<ul>${list.chats.map((chat) => row(chat, id, now, answers)).join('')}</ul>${list.total > list.chats.length ? `<button class="adm-btn ghost sm" type="button" id="chat-more-rows">${tr('Ver más', 'Show more')} (${list.total - list.chats.length})</button>` : ''}`;
 }
 
 const searchText = (byEmail) => (byEmail ? tr('Buscar por nombre o correo', 'Search by name or email address') : tr('Buscar por nombre', 'Search by name'));
 
-export const chatPage = ({ id = null, state, q = '', list = null, available, byEmail }) => `${head('Chat', tr('Dudas de los estudiantes, en vivo.', 'Questions from students, live.'), availability(available))}
+export const chatPage = ({ id = null, state, q = '', list = null, available, byEmail, answers = false }) => `${head('Chat', tr('Dudas de los estudiantes, en vivo.', 'Questions from students, live.'), availability(available))}
     <div class="chat${id ? ' is-open' : ''}"><section class="chat-side" aria-label="${tr('Conversaciones', 'Conversations')}">
-        <nav class="chat-filters" id="chat-filters" aria-label="${tr('Filtrar conversaciones', 'Filter conversations')}">${filters({ id, state, counts: list?.counts })}</nav>
+        <nav class="chat-filters" id="chat-filters" aria-label="${tr('Filtrar conversaciones', 'Filter conversations')}">${filters({ id, state, counts: list?.counts, answers })}</nav>
         <form role="search" id="chat-search"><label><span class="sr-only">${searchText(byEmail)}</span>${icon('buscar')}<input type="search" name="q" value="${esc(q)}" placeholder="${searchText(byEmail)}" maxlength="120" autocomplete="off"></label></form>
-        <div class="chat-list" id="chat-list">${chatList({ list, id, state, q })}</div></section>
-    <section class="chat-open" id="chat-open" aria-label="${tr('Conversación', 'Conversation')}">${id ? `<p class="chat-blank adm-muted">${tr('Cargando…', 'Loading…')}</p>` : blank()}</section><p class="sr-only" id="chat-says" role="status"></p></div>`;
+        <div class="chat-list" id="chat-list">${chatList({ list, id, state, q, answers })}</div></section>
+    <section class="chat-open" id="chat-open" aria-label="${tr('Conversación', 'Conversation')}">${id || !list ? `<p class="chat-blank adm-muted">${tr('Cargando…', 'Loading…')}</p>` : blank({ list })}</section><p class="sr-only" id="chat-says" role="status"></p></div>`;
 
-const blank = () => `<div class="chat-blank">${icon('chat')}<h2>${tr('Elige una conversación', 'Choose a conversation')}</h2><p class="adm-muted">${tr('Aquí la lees y la respondes. Tu respuesta le llega al estudiante a su campus.', 'Read it and reply to it here. Your reply reaches the student in their campus.')}</p></div>`;
+// Sin ninguna abierta: la que lleva más tiempo esperando y lo demás por atender. `messages`: mensajes del formulario sin atender (null si no los ve).
+export function blank({ list, messages = null, now = new Date() }) {
+    const { next, counts } = list;
+    const main = next ? `<h2>${tr(`${esc(next.name)} es quien más ha esperado`, `${esc(next.name)} has waited the longest`)}</h2>
+        <blockquote>${esc(tr(`«${next.lastBody}»`, `“${next.lastBody}”`))}</blockquote><p class="adm-muted adm-small">${esc(dayTitle(next.lastAt, now))}, ${esc(hour(next.lastAt))}</p>
+        <a class="adm-btn" href="#/chat/${encodeURIComponent(next.id)}">${tr('Abrir la conversación', 'Open the conversation')}</a>`
+        : `<h2>${counts.all ? tr('Nadie espera respuesta', 'Nobody is waiting for a reply') : tr('Todavía no hay conversaciones', 'No conversations yet')}</h2><p class="adm-muted">${counts.all ? tr('Elige una conversación de la lista para leerla o seguirla.', 'Choose a conversation from the list to read it or pick it up again.') : tr('Mientras tanto, puedes dejar listas las respuestas que más vas a usar.', 'In the meantime, you can prepare the replies you’ll use most.')}</p>`;
+    return `<div class="chat-rest"><div class="chat-rest-main">${emptyArt('chat')}<div>${main}</div></div>
+        <ul class="chat-rest-more">${messages ? `<li><a href="#/mensajes">${icon('mensajes')}<span>${tr('Mensajes del formulario por atender', 'Form messages to handle')}</span><strong>${messages}</strong></a></li>` : ''}
+            <li><button type="button" id="chat-rest-saved">${icon('chat')}<span>${tr('Respuestas guardadas', 'Saved replies')}</span></button></li></ul></div>`;
+}
 
 // La conversación pedida no se pudo mostrar.
 export const chatProblem = ({ missing, message, state }) => `<div class="chat-blank">${icon('chat')}<h2>${missing ? tr('Esta conversación ya no existe', 'This conversation no longer exists') : tr('No se pudo abrir la conversación', 'The conversation couldn’t be opened')}</h2>
@@ -119,18 +134,32 @@ const presenceLine = ({ chat, student, typing }) => (typing ? `<span class="chat
     : tr(`Estudiante desde ${esc(monthYear(student.since))}`, `Student since ${esc(monthYear(student.since))}`));
 
 // Encabezado: con quién se habla y qué se puede hacer. `details`: si están a la vista sus cursos (y, en el teléfono, los botones).
-export function chatHead({ chat, student, typing = false, me, details = false, state, profile }) {
+// `desk`: cuántas notas y tareas tiene. `notes`: si están a la vista. `canPass`: puede pasarla a la administración.
+export function chatHead({ chat, student, typing = false, me, details = false, state, profile, desk = 0, notes = false, canPass = false, canCall = false }) {
     const mine = chat.assignedTo?.id === me;
     const closed = chat.status === 'closed';
+    const take = `<button class="adm-btn ghost sm${chat.assignedTo ? '' : ' chat-take'}" type="button" data-chat="${mine ? 'release' : 'take'}" title="${mine ? tr('Deja la conversación libre para el equipo', 'Leave the conversation free for the team') : tr('El equipo ve que esta conversación la llevas tú', 'The team sees that you’re handling this conversation')}">${mine ? tr('Soltar', 'Release') : tr('Atender yo', 'I’ll take it')}</button>`;
     return `<a class="chat-back" href="#/chat?estado=${slugOf(state)}" aria-label="${tr('Volver a las conversaciones', 'Back to conversations')}">${ICONS.back}</a>${avatar(student.name, chat.online)}
         <div class="chat-who"><h2 id="chat-name" tabindex="-1">${esc(student.name)}</h2><p>${presenceLine({ chat, student, typing })}</p></div>
-        <button class="adm-btn ghost sm chat-details-toggle" type="button" id="chat-details" aria-expanded="${details}" aria-controls="chat-about">${ICONS.info}<span>${plural(student.courses.length, ...tr(['curso', 'cursos'], ['course', 'courses']))}</span><span class="sr-only"> ${tr('y opciones de la conversación', 'and conversation options')}</span></button>
+        ${chat.assignedTo ? '' : take}
+        <button class="adm-btn ghost sm chat-details-toggle" type="button" id="chat-details" aria-expanded="${details}" aria-controls="chat-about">${ICONS.info}<span class="chat-toggle-wide">${plural(student.courses.length, ...tr(['curso', 'cursos'], ['course', 'courses']))}</span><span class="chat-toggle-phone">${tr('Opciones', 'Options')}</span><span class="sr-only chat-toggle-wide"> ${tr('y opciones de la conversación', 'and conversation options')}</span></button>
         <div class="chat-about${details ? ' is-open' : ''}" id="chat-about">
             <div class="chat-courses">${student.email ? `<p class="adm-small">${esc(student.email)}</p>` : ''}${student.courses.length ? `<ul>${student.courses.map(courseItem).join('')}</ul>` : `<p class="adm-muted adm-small">${tr('Todavía no tiene cursos.', 'No courses yet.')}</p>`}</div>
             <div class="chat-actions">${chat.assignedTo && !mine ? `<span class="adm-muted adm-small">${handledBy(chat.assignedTo)}</span>` : ''}
-                <button class="adm-btn ghost sm" type="button" data-chat="${mine ? 'release' : 'take'}" title="${mine ? tr('Deja la conversación libre para el equipo', 'Leave the conversation free for the team') : tr('El equipo ve que esta conversación la llevas tú', 'The team sees that you’re handling this conversation')}">${mine ? tr('Soltar', 'Release') : tr('Atender yo', 'I’ll take it')}</button>
+                ${chat.assignedTo ? take : ''}
+                <button class="adm-btn ghost sm" type="button" id="chat-notes" aria-expanded="${notes}" aria-controls="chat-desk">${icon('notas')}${tr('Notas y pendientes', 'Notes and to-dos')}${desk ? ` <span class="adm-count-soft">${desk}</span>` : ''}</button>
+                ${canCall && student.active !== false ? `<button class="adm-btn ghost sm" type="button" data-chat="call">${icon('llamadas')}${tr('Proponer llamada', 'Suggest a call')}</button>` : ''}
+                ${canPass && !closed && !chat.escalatedAt ? `<button class="adm-btn ghost sm" type="button" data-chat="pass">${tr('Pasar a la administración', 'Pass to administrators')}</button>` : ''}
                 <button class="adm-btn ghost sm" type="button" data-chat="${closed ? 'reopen' : 'close'}" title="${closed ? tr('Vuelve a «Abiertas»', 'Moves back to “Open”') : tr('Pasa a «Cerradas». Si vuelve a escribir, se abre sola', 'Moves to “Closed”. If they write again, it reopens on its own')}">${closed ? tr('Reabrir', 'Reopen') : tr('Cerrar', 'Close')}<span class="sr-only"> ${tr('la conversación', 'the conversation')}</span></button>
                 ${profile ? `<a class="adm-btn ghost sm" href="#/personas/${encodeURIComponent(profile)}">${tr('Ver su ficha', 'View profile')}</a>` : ''}</div></div>`;
+}
+
+// Lo que pasó entre el equipo y la administración con esta conversación, a la vista de los dos.
+export function chatHandoff({ chat, desk, answers = false }) {
+    const band = handoffBand(desk?.handoff, { passed: Boolean(chat.escalatedAt), answers, compact: true });
+    if (!chat.escalatedAt || !band) return band;
+    const theirs = answers && desk?.handoff && !desk.handoff.mine;
+    return band.replace(/<\/div>$/, `<button class="adm-btn ghost sm" type="button" data-chat="${theirs ? 'return' : 'retake'}">${theirs ? tr('Devolver al equipo', 'Hand it back') : tr('Retomar', 'Take back')}</button></div>`);
 }
 
 // De qué curso, clase, pedido o mensaje habla. `links`: a qué secciones puede ir quien mira.
@@ -199,7 +228,8 @@ export const composer = ({ name, active, draft = '' }) => (active ? `<div class=
 export const chatNotice = ({ closed, offline, name, active }) => `${offline ? `<p class="chat-note is-warn" role="status">${tr('Sin conexión. Lo que escribas se queda aquí y seguimos intentando.', 'No connection. What you write stays here and we’ll keep trying.')}</p>` : ''}${closed && active
     ? `<p class="chat-note">${tr(`Conversación cerrada. Si ${esc(firstName(name))} escribe, se vuelve a abrir sola.`, `This conversation is closed. If ${esc(firstName(name))} writes, it reopens on its own.`)}</p>` : ''}`;
 
-export const conversation = ({ data, name, draft }) => `<header class="chat-head" id="chat-head"></header>
+export const conversation = ({ data, name, draft }) => `<header class="chat-head" id="chat-head"></header><div id="chat-handoff"></div>
+    <aside class="chat-desk" id="chat-desk" aria-label="${tr('Notas y pendientes del equipo', 'Team notes and to-dos')}" hidden></aside>
     <div class="chat-log" id="chat-log" role="region" aria-label="${tr('Mensajes con', 'Messages with')} ${esc(name)}" tabindex="0"></div>
     <div class="chat-below"><button class="chat-jump" type="button" id="chat-jump" hidden>${ICONS.down}<span></span></button><div id="chat-notice"></div>${composer({ name, active: data.student.active, draft })}</div>`;
 

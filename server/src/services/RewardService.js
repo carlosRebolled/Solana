@@ -4,6 +4,7 @@
 import { notice } from './NotificationService.js';
 import * as say from '../views/notifications.js';
 import { badRequest, forbidden, notFound } from '../lib/http.js';
+import { takeAttempt } from '../lib/auth.js';
 import { newId, randomBytes } from '../lib/crypto.js';
 import { progressEntries } from '../lib/progress.js';
 import { Credit } from '../models/Credit.js';
@@ -14,6 +15,8 @@ import { Course } from '../models/Course.js';
 import { lessonsOpen } from '../lib/courseSale.js';
 import { User } from '../models/User.js';
 import { Feedback } from '../models/Feedback.js';
+import { CourseReview } from '../models/CourseReview.js';
+import { signName } from '../../../site/js/home-content.js';
 
 export const rulesOf = (settings) => ({ ...SETTING_DEFAULTS.rewards, ...(settings?.rewards ?? {}) });
 export const rewardRules = async (env) => rulesOf(await Setting.all(env.DB));
@@ -106,20 +109,38 @@ async function grant(env, entries) {
     return results.reduce((sum, result, index) => sum + (result.meta.changes > 0 ? entries[index].amount : 0), 0);
 }
 
-// Opinión de un curso terminado: queda en «Mensajes» del panel y da créditos una vez por curso.
-export async function reviewCourse(env, user, { course, rating, text }) {
+// Opinión de un curso terminado: queda en «Mensajes» del panel y da créditos una vez por curso. Con el permiso de la persona
+// (`publish`) y su firma, administración puede publicarla en la portada. Se puede enviar otra vez para cambiarla o para quitar el
+// permiso: eso se atiende siempre, aunque ya no tenga el curso o se hayan sumado clases.
+export async function reviewCourse(env, user, { course, rating, text, publish = false, signature = 'none', language = user.language }) {
+    const before = await CourseReview.find(env.DB, user.id, course);
+    const same = before?.rating === rating && before.body === text;
+    if (!same) {
+        await ensureFinished(env, user, course);
+        // Cada versión nueva le llega al equipo como un mensaje más.
+        await takeAttempt(env, { [`review:${user.id}`]: 10 });
+    }
+    const signed = publish ? signature : 'none';
+    const name = { first: user.first_name, last: user.last_name, full: user.full_name };
+    await env.DB.batch([
+        CourseReview.saveStatement(env.DB, { id: newId(), user_id: user.id, course_id: course, rating, body: text, language, publish, signature: signed, signed_as: signName(name, signed), at: new Date().toISOString() }),
+        // Si solo cambió el permiso o la firma, el equipo ya tiene ese mensaje.
+        ...(same ? [] : [Feedback.createStatement(env.DB, {
+            id: newId(), kind: 'comentario', topic: 'opinion', reference: course,
+            message: `${'★'.repeat(rating)}${'☆'.repeat(5 - rating)} ${text}`,
+            name: user.full_name, email: user.email, page: 'campus', language, user_id: user.id
+        })])
+    ]);
+    const rules = await rewardRules(env);
+    return { earned: rules.enabled ? await grant(env, [{ userId: user.id, reason: 'review', reference: course, amount: rules.review }]) : 0 };
+}
+
+async function ensureFinished(env, user, course) {
     if (!(await Enrollment.exists(env.DB, user.id, course))) throw forbidden('Solo puedes opinar sobre tus cursos.');
     if (!lessonsOpen(await Course.find(env.DB, course))) throw badRequest('Podrás opinar cuando el curso abra y termines sus clases.', { field: 'course' });
     const [positions, progress] = await Promise.all([Lesson.positionsFor(env.DB, [course]), Lesson.completedFor(env.DB, user.id, course)]);
     const total = positions.get(course)?.length ?? 0;
     if (!total || progress < total) throw badRequest('Termina todas las clases del curso para dejar tu opinión.', { field: 'course' });
-    await Feedback.create(env.DB, {
-        id: newId(), kind: 'comentario', topic: 'opinion', reference: course,
-        message: `${'★'.repeat(rating)}${'☆'.repeat(5 - rating)} ${text}`,
-        name: user.full_name, email: user.email, page: 'campus', language: user.language, user_id: user.id
-    });
-    const rules = await rewardRules(env);
-    return { earned: rules.enabled ? await grant(env, [{ userId: user.id, reason: 'review', reference: course, amount: rules.review }]) : 0 };
 }
 
 // ---------- Referidos ----------
@@ -192,13 +213,13 @@ const entry = (row) => ({ id: row.id, amount: row.amount, reason: row.reason, re
 
 // Lo que ve la persona en su campus.
 export async function summaryFor(env, user) {
-    const [rules, balance, history, earned, stats, code, reviewed, held] = await Promise.all([
+    const [rules, balance, history, earned, stats, code, reviewed, held, reviews] = await Promise.all([
         rewardRules(env), Credit.balance(env.DB, user.id), Credit.history(env.DB, user.id, 30),
         Credit.earnedByReason(env.DB, user.id), Credit.referralStats(env.DB, user.id), referralCode(env, user),
-        Credit.references(env.DB, user.id, 'review'), Credit.held(env.DB, user.id)
+        Credit.references(env.DB, user.id, 'review'), Credit.held(env.DB, user.id), CourseReview.forUser(env.DB, user.id)
     ]);
     // `held`: apartados en pagos sin terminar (para mostrarlos al volver a pagar esos mismos cursos).
-    return { rules, balance: Math.max(0, balance), held, code, invited: stats.invited, rewarded: stats.rewarded, earned, reviewed, history: history.map(entry) };
+    return { rules, balance: Math.max(0, balance), held, code, invited: stats.invited, rewarded: stats.rewarded, earned, reviewed: [...new Set([...reviewed, ...reviews.map((review) => review.course)])], reviews, history: history.map(entry) };
 }
 
 // Lo que ve el panel en la ficha de una persona.

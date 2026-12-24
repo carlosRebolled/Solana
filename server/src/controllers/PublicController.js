@@ -12,7 +12,9 @@ import { Feedback } from '../models/Feedback.js';
 import { Post } from '../models/Post.js';
 import { Course } from '../models/Course.js';
 import { CourseLead } from '../models/CourseLead.js';
+import { CourseReview } from '../models/CourseReview.js';
 import { saleOf } from '../lib/courseSale.js';
+import { isBuyable } from '../lib/buyable.js';
 import { publicCatalog } from '../services/CatalogService.js';
 import { findValidCoupon } from '../services/OrderService.js';
 import { rulesOf } from '../services/RewardService.js';
@@ -26,7 +28,7 @@ export async function health(request, env) {
 
 // Catálogo y ajustes que el sitio usa en lugar de los datos fijos de data.js.
 export async function siteData(request, env) {
-    const [catalog, couponsAvailable] = await Promise.all([publicCatalog(env), Coupon.anyActive(env.DB)]);
+    const [catalog, couponsAvailable, reviews] = await Promise.all([publicCatalog(env), Coupon.anyActive(env.DB), CourseReview.published(env.DB)]);
     const paypal = paypalEnabled(env);
     const environment = environmentOf(env);
     return json({
@@ -36,6 +38,8 @@ export async function siteData(request, env) {
             demo: environment.demoPayments
         },
         couponsAvailable,
+        // Opiniones con permiso y revisadas, para la portada. No salen en la ficha del curso.
+        reviews,
         // Reglas de los créditos (para la ventana de invitación y el pago). No incluye datos de nadie.
         rewards: rulesOf(catalog.settings),
         environment: environment.name,
@@ -63,14 +67,14 @@ export async function sendFeedback(request, env) {
     return json({ ok: true, id: entry.id }, { status: 201 });
 }
 
-// «Avísame»: guarda los datos de contacto de alguien interesado en un curso Próximamente, tenga o
-// no cuenta. Responde igual si el correo ya estaba (no revela quién se anotó antes).
+// «Avísame»: guarda los datos de contacto de alguien interesado en un curso que todavía no se puede comprar (Próximamente, o a la
+// venta con los pagos apagados), tenga o no cuenta. Responde igual si el correo ya estaba (no revela quién se anotó antes).
 export async function notifyCourse(request, env, { id }) {
     const body = await readJson(request, 8 * 1024);
     if (body.website) return json({ ok: true }, { status: 202 });
     const course = await Course.find(env.DB, id);
     if (!course || saleOf(course).state === 'hidden') throw notFound('Curso no encontrado.');
-    if (saleOf(course).state !== 'soon') throw conflict('Este curso ya se puede comprar.');
+    if (isBuyable(env, course)) throw conflict('Este curso ya se puede comprar.');
     const user = await currentUser(env, request);
     const data = leadRequest(body, user);
     // Cuenta como intento para limitar los envíos masivos (8 cada 15 minutos por red).

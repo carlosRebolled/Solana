@@ -1,6 +1,6 @@
 // Botón «Subir» abajo a la izquierda (el de Ayuda va a la derecha). Aparece al bajar por la página y
 // lleva arriba de golpe. Solo en las páginas con el encabezado del sitio, no en el campus ni el panel.
-import { calm } from './theme.js';
+import { calm } from './motion.js';
 
 const SHOW_AFTER = 600;
 

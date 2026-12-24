@@ -16,6 +16,8 @@ const ICONS = {
     card: '<rect x="2" y="5" width="20" height="14"/><path d="M2 10h20"/>',
     award: '<circle cx="12" cy="9" r="6"/><path d="m8.5 13.8-1.5 7.2 5-3 5 3-1.5-7.2"/>',
     person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+    up: '<path d="m6 14.5 6-6 6 6"/>',
+    bolt: '<path d="M13 3 5 13.5h6L10.5 21 19 10h-6.2Z"/>',
     more: '<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>',
     warn: '<path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.5M12 17h.01"/>'
 };
@@ -149,14 +151,13 @@ export function pieces(chat, owned) {
     return result;
 }
 
-// Sección #chat: la conversación en grande y, al lado, temas para empezar y qué esperar.
+// Sección #chat: la conversación en grande y, al lado, la tarjeta de las llamadas (campus-calls.js) y qué esperar.
 export const page = () => `<div class="campus-page-head"><h1 id="view-title">${tr('Chat con el equipo', 'Chat with the team')}</h1>
         <p class="campus-sub">${tr('Pregunta lo que necesites sobre tus cursos, tus pagos o tu cuenta. La conversación se queda aquí para cuando la quieras volver a leer.', 'Ask anything about your courses, payments or account. The conversation stays here whenever you want to read it again.')}</p></div>
     <div class="chat-page">
         <section class="chat-slot" id="chat-slot" aria-labelledby="chat-title"></section>
-        <aside class="chat-side" aria-label="${tr('Ayuda para escribir', 'Help with your message')}">
-            <section class="chat-side-box" id="chat-quick"><h2>${tr('Preguntas rápidas', 'Quick questions')}</h2>
-                <p>${tr('Elige un tema y te dejamos listo el comienzo del mensaje.', 'Pick a topic and we’ll start the message for you.')}</p>${topicList()}</section>
+        <aside class="chat-side" aria-label="${tr('Llamadas y qué esperar', 'Calls and what to expect')}">
+            <section class="chat-side-box call-card" id="call-card" aria-labelledby="call-title"></section>
             <section class="chat-side-box"><h2>${tr('Qué esperar', 'What to expect')}</h2>
                 <ul class="chat-expect">
                     <li>${icon('people')}<span>${backend ? tr('Te responde una persona del equipo de Solara.', 'Someone from the Solara team replies to you.') : `${tr('En esta demostración nadie recibe tus mensajes: puedes responder tú desde el panel de demostración.', 'In this demo nobody receives your messages: you can reply yourself from the demo admin panel.')} <a href="./admin.html#/chat" target="_blank" rel="noopener">${tr('Abrir el panel en otra pestaña', 'Open the panel in another tab')}</a>`}</span></li>

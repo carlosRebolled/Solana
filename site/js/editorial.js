@@ -2,13 +2,18 @@
 // publicados desde el panel (/api/posts); sin servidor (demostración), los de ejemplo de posts.js.
 // Todo texto se escapa: los artículos los escriben personas desde el panel.
 import { pageHref, backend, findCourse, englishCourses, saleState, siteUrl } from './data.js';
-import { esc, salePrice, pagerButtons, reducedMotion, setTitle } from './ui.js';
+import { esc, salePrice, pagerButtons, setTitle } from './ui.js';
+import { calm } from './motion.js';
 import { topics, staticPosts, parseBody, blockText, parseSources } from './posts.js';
 import { favoriteButton, postKey } from './favorites.js';
 import { hasAccess, continueCourse } from './entitlements.js';
 import { schoolToday, launchText } from './course-sale.js';
 import { photoAttrs } from './photos.js';
 import { fitPlaceholder } from './fit-placeholder.js';
+import { shareLink, shareNotice } from './share-link.js';
+import { checkItems, checkKeys, startChecklist } from './checklist.js';
+import { followIndex, placeFigure, printArticle } from './article-tools.js';
+import { sheetCard, startSheetCard } from './article-sheet.js';
 
 // Formato común: { id, topic, image, course, date, es: [título, resumen, secciones], en: [...] }, donde
 // cada sección es [subtítulo, bloques[]] (ver parseBody en posts.js). Además: `alt`, texto alternativo de la
@@ -136,15 +141,40 @@ function filterPosts() {
     if (!results) return;
     const term = normalize(byId('blog-search').value.trim());
     const topic = activeTopic;
+    // Con una búsqueda o un tema, el destacado no se queda arriba estorbando: si coincide, sale en la lista como los demás.
+    const filtered = Boolean(term || topic);
+    document.querySelector('.blog-featured-band').hidden = filtered && posts.length > 0;
     const matching = posts.filter((post, index) =>
-        (term || topic || index > 0) &&
+        (filtered || index > 0) &&
         (!topic || post.topic === topic) &&
         haystack.get(post.id).includes(term)
     );
-    results.innerHTML = matching.map((post, index) => card(post, inLastRow(index, matching.length) ? 'wide' : '')).join('');
+    results.innerHTML = matching.length || !filtered || !posts.length
+        ? matching.map((post, index) => card(post, inLastRow(index, matching.length) ? 'wide' : '')).join('')
+        : nothingFound(byId('blog-search').value.trim());
     byId('blog-results').textContent = matching.length
         ? tr(`${matching.length} ${matching.length === 1 ? 'artículo' : 'artículos'}`, `${matching.length} ${matching.length === 1 ? 'article' : 'articles'}`)
-        : emptyListText(Boolean(term || topic));
+        : emptyListText(filtered);
+}
+
+// Nada coincide: qué se buscó, cómo volver a verlo todo y los temas que sí tienen artículos con esa búsqueda o, si no hay, todos.
+function nothingFound(text) {
+    const withPosts = Object.keys(topics).filter((topic) => topic !== activeTopic && posts.some((post) => post.topic === topic));
+    const words = normalize(text);
+    const elsewhere = text && activeTopic ? withPosts.filter((topic) => posts.some((post) => post.topic === topic && haystack.get(post.id).includes(words))) : [];
+    const shown = elsewhere.length ? elsewhere : withPosts;
+    const title = !text ? tr(`Todavía no hay artículos de ${topicName(activeTopic)}`, `No articles about ${topicName(activeTopic)} yet`)
+        : activeTopic ? tr(`Nada sobre «${text}» en ${topicName(activeTopic)}`, `Nothing about “${text}” in ${topicName(activeTopic)}`)
+        : tr(`Nada sobre «${text}»`, `Nothing about “${text}”`);
+    const help = elsewhere.length ? tr('Sí lo encontramos en otro tema:', 'We did find it in another topic:')
+        : text ? tr('Prueba con otra palabra o mira un tema:', 'Try another word, or look at a topic:')
+        : tr('Mira otro tema:', 'Look at another topic:');
+    return `<div class="blog-nothing">
+        <img src="./media/grabado-arenal.jpg" alt="" width="160" height="160">
+        <div><h3>${esc(title)}</h3><p>${help}</p>
+            <div class="blog-nothing-actions">${shown.map((topic) => `<button class="d-btn is-ghost" type="button" data-pick-topic="${topic}"${elsewhere.length ? ' data-keep-search' : ''}>${esc(topicName(topic))}</button>`).join('')}
+                <button class="d-btn is-primary" type="button" data-clear-search>${text ? tr('Borrar la búsqueda', 'Clear search') : tr('Ver todos los artículos', 'See all articles')}</button></div></div>
+    </div>`;
 }
 
 // La portada muestra los artículos de 3 en 3, con números para pasar de bloque.
@@ -165,7 +195,7 @@ byId('home-post-pages')?.addEventListener('click', (event) => {
     homePage = Number(button.dataset.page);
     renderHomePosts();
     const section = byId('blog');
-    if (section && section.getBoundingClientRect().top < 0) section.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    if (section && section.getBoundingClientRect().top < 0) section.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
     byId('home-post-pages').querySelector('[aria-current="page"]')?.focus({ preventScroll: true });
 });
 
@@ -185,6 +215,7 @@ export function renderEditorial(locale) {
         if (backend && note) note.textContent = tr('Próximamente: todavía no enviamos correos.', 'Coming soon: we don’t send emails yet.');
     }
     if (!article) return;
+    stopReading();
 
     const id = new URLSearchParams(location.search).get('post');
     const post = posts.find((entry) => entry.id === id);
@@ -193,10 +224,12 @@ export function renderEditorial(locale) {
         setTitle(heading);
         // Un artículo que no existe no debe salir en los buscadores; un fallo al cargar es pasajero.
         if (!loadFailed) headTag('meta[name="robots"]', 'meta', { name: 'robots', content: 'noindex' });
-        article.innerHTML = `<header class="article-head d-hero"><div class="d-wrap article-wrap">${backLink()}<h1>${heading}</h1>
-            <p class="article-intro">${loadFailed
+        article.innerHTML = `<section class="page-missing d-hero"><div class="d-wrap page-missing-grid"><div class="page-missing-copy">${backLink()}<h1>${heading}</h1>
+            <p>${loadFailed
                 ? tr('Puede ser un problema pasajero. Inténtalo de nuevo.', 'It may be a temporary problem. Please try again.')
-                : tr('Puede que se haya movido o que el enlace esté incompleto.', 'It may have moved, or the link may be incomplete.')}</p>${loadFailed ? `<p>${retryButton()}</p>` : ''}</div></header>`;
+                : tr('Puede que se haya movido o que el enlace esté incompleto.', 'It may have moved, or the link may be incomplete.')}</p>
+            <div class="page-missing-actions">${loadFailed ? retryButton() : ''}<a class="d-btn is-primary" href="./blog.html">${tr('Ver todos los artículos', 'See all articles')}</a><a class="d-btn is-ghost" href="./catalogo.html">${tr('Ver los cursos', 'See the courses')}</a></div></div>
+            <figure class="page-missing-stamp" aria-hidden="true"><span><img src="./media/grabado-corcovado.jpg" alt="" width="220" height="220"><figcaption><b>Corcovado</b><i>Costa Rica</i></figcaption></span></figure></div></section>`;
         return;
     }
 
@@ -206,6 +239,9 @@ export function renderEditorial(locale) {
     if (description) headTag('meta[name="description"]', 'meta', { name: 'description' }).content = description;
     headTag('link[rel="canonical"]', 'link', { rel: 'canonical', href: `${siteUrl}/articulo?post=${encodeURIComponent(id)}` });
     const date = timeTag(post.date);
+    // Las claves de los puntos para marcar, en el orden en que se dibujan.
+    const keys = checkKeys(checkItems(sections), checkItems(post[language === 'en' ? 'es' : 'en'][2]));
+    const nextKey = keys.values();
     // Cada subtítulo lleva un ancla (seccion-1, seccion-2…) para el índice.
     let count = 0;
     const anchored = sections.map(([heading, blocks]) => [heading, blocks, heading ? `seccion-${++count}` : '']);
@@ -227,6 +263,7 @@ export function renderEditorial(locale) {
                 <div class="article-share">
                     ${favoriteButton(postKey(post.id), title, 'article-action is-like', { withText: true })}
                     <button class="article-action" type="button" data-copy-link>${shareIcon}<span>${tr('Compartir', 'Share')}</span></button>
+                    <button class="article-action" type="button" data-print>${printIcon}<span>${tr('Imprimir', 'Print')}</span></button>
                     <span role="status" data-copy-status></span>
                 </div>
             </div>
@@ -235,11 +272,14 @@ export function renderEditorial(locale) {
             <img class="article-cover" ${photoAttrs(post.image, '(max-width: 1580px) 92vw, 1456px')} width="1040" height="585" alt="${esc(post.alt[language])}" fetchpriority="high">
             <div class="article-layout">
                 <div class="article-body">
-                    ${anchored.map(([heading, blocks, anchor]) => `<section${anchor ? ` id="${anchor}"` : ''}>${heading ? `<h2>${esc(heading)}</h2>` : ''}${blocks.map(renderBlock).join('')}</section>`).join('')}
+                    ${anchored.map(([heading, blocks, anchor]) => `<section${anchor ? ` id="${anchor}"` : ''}>${heading ? `<h2>${esc(heading)}</h2>` : ''}${blocks.map((block) => renderBlock(block, nextKey)).join('')}</section>`).join('')}
+                    ${id === 'leer-el-paisaje' ? `<p class="article-practice"><img src="./media/grabado-irazu.jpg" alt="" width="96" height="96" loading="lazy"><span><a href="./practica.html?lugar=irazu">${tr('Practica con una foto', 'Practice with a photo')}</a>${tr('Responde estas preguntas frente a seis lugares de Costa Rica y compara con las pistas.', 'Answer these questions in front of six places in Costa Rica and compare with the clues.')}</span></p>` : ''}
+                    ${sheetCard(id)}
                     ${sourcesSection(post.sources)}
                 </div>
-                ${headings.length >= 2 || course ? `<aside class="article-side">
+                ${headings.length >= 2 || course || keys.length ? `<aside class="article-side">
                     ${headings.length >= 2 ? `<nav class="article-toc" aria-label="${tr('En este artículo', 'In this article')}"><p class="article-toc-title">${tr('En este artículo', 'In this article')}</p><ol>${headings.map(([heading, , anchor]) => `<li><a href="#${anchor}">${esc(heading)}</a></li>`).join('')}</ol></nav>` : ''}
+                    ${keys.length ? checklistCard() : ''}
                     ${course ? `<div class="article-course" role="complementary" aria-label="${tr('Curso relacionado', 'Related course')}">
                         <p class="article-course-top"><span class="article-course-chip">${tr('Curso relacionado', 'Related course')}</span><span>${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}</span></p>
                         <h2>${esc(courseTitle(course))}</h2><p class="article-course-text">${esc(courseDescription(course))}</p>
@@ -249,6 +289,7 @@ export function renderEditorial(locale) {
                     </div>` : ''}
                 </aside>` : ''}
             </div>
+            <p class="article-print-foot">${esc(location.href.split('#')[0])}</p>
         </div></section>
         ${related.length ? `<section class="article-more related-posts" aria-labelledby="related-title"><div class="d-wrap article-wrap">
             <div class="article-more-head"><h2 id="related-title">${tr('Sigue leyendo', 'Keep reading')}</h2><a href="./blog.html">${tr('Ver todos los artículos', 'View all articles')} <span aria-hidden="true">→</span></a></div>
@@ -257,8 +298,22 @@ export function renderEditorial(locale) {
     // Si una imagen del texto no existe (se borró o el nombre está mal escrito), no queda un hueco roto.
     for (const image of article.querySelectorAll('.article-figure img')) {
         image.addEventListener('error', () => image.closest('figure').remove(), { once: true });
+        placeFigure(image);
     }
+    const stops = [followIndex(article), startChecklist(article, id, keys, tr), startSheetCard(language)];
+    stopReading = () => stops.forEach((stop) => stop());
 }
+
+// Apaga lo que sigue la lectura (índice y casillas) del artículo que está dibujado, antes de dibujarlo otra vez.
+let stopReading = () => {};
+
+// Cuántos puntos de la lista llevas, para quitar las marcas y para imprimirla. Los textos los pone checklist.js.
+const checklistCard = () => `<section class="article-checklist" data-checklist aria-label="${tr('Tu lista', 'Your checklist')}">
+        <p class="article-checklist-count" role="status" data-checklist-count></p>
+        <span class="article-checklist-bar" aria-hidden="true" data-checklist-bar></span>
+        <p class="article-checklist-note">${tr('Tus marcas se quedan en este navegador.', 'Your marks stay in this browser.')}</p>
+        <p class="article-checklist-tools"><button type="button" data-checklist-clear></button><button type="button" data-print>${tr('Imprimir', 'Print')}</button></p>
+    </section>`;
 
 // Etiqueta de la cabecera de la página. En la demostración la crea este archivo; con servidor puede venir
 // ya escrita en el HTML y se usa esa, para no repetirla.
@@ -272,17 +327,21 @@ function sourcesSection(sources) {
     return `<section class="article-sources" aria-labelledby="sources-title"><h2 id="sources-title">${tr('Fuentes', 'Sources')}</h2><ul>${sources.map((parts) => `<li>${parts.map(part).join('')}</li>`).join('')}</ul></section>`;
 }
 
+const printIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 9V3.5h10V9M7 17.5H4.5a1.5 1.5 0 0 1-1.5-1.5v-5A2 2 0 0 1 5 9h14a2 2 0 0 1 2 2v5a1.5 1.5 0 0 1-1.5 1.5H17M7 14.5h10v6H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const shareIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 8a3 3 0 1 0-2.8-4M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm12 7a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.6 13.5l6.8 4M15.4 6.5l-6.8 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
-// Tarjeta de «Sigue leyendo»: tema, minutos de lectura, título, resumen y «Leer artículo →».
+// Tarjeta de «Sigue leyendo»: foto (vacía para el lector de pantalla: el título ya la nombra), tema, minutos de lectura, título, resumen y «Leer artículo →».
 function relatedCard(post) {
     const [title, excerpt] = post[language];
     const href = `./articulo.html?post=${encodeURIComponent(post.id)}`;
     return `<article class="article-more-card">
+        <img class="article-more-photo" ${photoAttrs(post.image, '(max-width: 680px) 84vw, (max-width: 1024px) 44vw, 220px')} width="352" height="352" alt="" loading="lazy">
+        <div class="article-more-copy">
         <p class="article-more-meta"><span class="article-more-topic">${esc(topicName(post.topic))}</span><span>${minutes(post)}</span></p>
         <h3><a href="${href}">${esc(title)}</a></h3>
         <p>${esc(excerpt)}</p>
         <span class="article-more-link" aria-hidden="true">${tr('Leer artículo', 'Read article')} →</span>
+        </div>
     </article>`;
 }
 
@@ -290,27 +349,25 @@ const backLink = () => `<a class="article-back" href="./blog.html">${tr('Volver 
 const courseTitle = (course) => (language === 'en' ? englishCourses[course.id]?.[0] : null) ?? course.title;
 const courseDescription = (course) => (language === 'en' ? englishCourses[course.id]?.[1] : null) ?? course.description ?? '';
 
-// Un bloque del texto → HTML, con todo el texto escapado. Las listas solo pueden ser ul u ol (parseBody).
-function renderBlock(block) {
+// Un bloque del texto → HTML, con todo el texto escapado. Las listas solo pueden ser ul, ol o check
+// (parseBody). `nextKey`: de dónde sale la clave de cada punto para marcar.
+function renderBlock(block, nextKey) {
     if (typeof block === 'string') return `<p>${esc(block)}</p>`;
     if (block.note !== undefined) return `<p class="article-note" role="note">${esc(block.note)}</p>`;
     // El pie de foto la describe; sin pie, la imagen es decorativa (alt vacío).
     if (block.image !== undefined) return `<figure class="article-figure"><img ${photoAttrs(block.image, '(max-width: 900px) 80vw, 760px')} width="960" height="600" alt="" loading="lazy">${block.caption ? `<figcaption>${esc(block.caption)}</figcaption>` : ''}</figure>`;
+    if (block.list === 'check') return `<ul class="article-checks">${block.items.map((item) => `<li><label><input type="checkbox" data-check="${nextKey.next().value}"><span>${esc(item)}</span></label></li>`).join('')}</ul>`;
     const tag = block.list === 'ol' ? 'ol' : 'ul';
     return `<${tag}>${block.items.map((item) => `<li>${esc(item)}</li>`).join('')}</${tag}>`;
 }
 
-// Copiar el enlace del artículo (sin el #sección).
+// Compartir el artículo (sin el #sección): menú del teléfono o, en computadora, copiar el enlace.
 byId('blog-article')?.addEventListener('click', async (event) => {
+    if (event.target.closest('[data-print]')) { printArticle(byId('blog-article')); return; }
     if (!event.target.closest('[data-copy-link]')) return;
-    const status = byId('blog-article').querySelector('[data-copy-status]');
     const link = location.href.split('#')[0];
-    try {
-        await navigator.clipboard.writeText(link);
-        status.textContent = tr('Enlace copiado.', 'Link copied.');
-    } catch {
-        status.textContent = tr(`Copia este enlace: ${link}`, `Copy this link: ${link}`);
-    }
+    const result = await shareLink(link, byId('blog-article').querySelector('h1').textContent);
+    byId('blog-article').querySelector('[data-copy-status]').textContent = shareNotice(result, link, tr);
 });
 
 byId('blog-search')?.addEventListener('input', filterPosts);
@@ -318,14 +375,26 @@ if (byId('blog-search')) fitPlaceholder(byId('blog-search'), () => [tr('Busca ar
 byId('blog-search-form')?.addEventListener('submit', (event) => {
     event.preventDefault();
     filterPosts();
-    byId('articulos').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    byId('articulos').scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' });
 });
 byId('blog-topics')?.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-topic]');
     if (!button) return;
-    activeTopic = button.dataset.topic;
-    for (const item of byId('blog-topics').querySelectorAll('button')) item.setAttribute('aria-pressed', String(item === button));
+    chooseTopic(button.dataset.topic);
+});
+function chooseTopic(topic) {
+    activeTopic = topic;
+    for (const item of byId('blog-topics').querySelectorAll('button')) item.setAttribute('aria-pressed', String(item.dataset.topic === topic));
     filterPosts();
+}
+// Botones del aviso «Nada sobre…». El aviso desaparece al usarlos, así que el foco pasa a lo que quedó elegido.
+byId('blog-posts')?.addEventListener('click', ({ target }) => {
+    const pick = target.closest('[data-pick-topic]');
+    if (!pick && !target.closest('[data-clear-search]')) return;
+    if (!pick || !('keepSearch' in pick.dataset)) byId('blog-search').value = '';
+    chooseTopic(pick?.dataset.pickTopic ?? '');
+    if (pick) byId('blog-topics').querySelector('[aria-pressed="true"]').focus();
+    else byId('blog-search').focus();
 });
 
 // Boletín: todavía no existe. Valida el correo, pero no lo guarda ni lo envía, y lo dice.

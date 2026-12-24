@@ -1,13 +1,22 @@
 // 25–29 · Ficha de curso. app.js gestiona el reproductor, el progreso y el carrito;
 // este módulo añade el hero, el temario por clases, la vista previa, el equipo y las opiniones.
 import { courses, findCourse, findPath, pathsForCourse, schools, waves, isForSale, saleState } from './data.js';
-import { $, t, tr, esc, params, courseText, lessonVideo, videoDuration, formatDuration, icons, onLanguage, setTitle, readProgress, reducedMotion, link, price, levelText, courseCardUI, getSession, loginToEnrollNotice, notifiedCourses } from './ui.js';
+import { $, t, tr, esc, params, courseText, lessonVideo, videoDuration, formatDuration, icons, onLanguage, setTitle, readProgress, link, price, levelText, courseCardUI, getSession, loginToEnrollNotice, notifiedCourses } from './ui.js';
+import { calm } from './motion.js';
 import { isLessonUnlocked, hasAccess, continueCourse } from './entitlements.js';
-import { launchText } from './course-sale.js';
+import { launchText, shortDate } from './course-sale.js';
+import { courseVideoLine } from './lesson-extras.js';
 import { openNotify } from './notify.js';
 import { backend, account, api } from './backend.js';
 import { catalogFailed, paymentsSoon } from './site-status.js';
-import { posterUrl } from './photos.js';
+import { posterUrl, photoAttrs } from './photos.js';
+import { landscapeOf } from './landscapes.js';
+import { postmark } from './postmark.js';
+import { publishedPosts, postHref } from './post-list.js';
+import { dayFile } from './calendar-file.js';
+import { saveFile } from './save-file.js';
+import { shareLink, shareNotice } from './share-link.js';
+import { previewing, preview } from './course-preview.js';
 
 const course = findCourse(document.body.dataset.course ?? params.get('curso'));
 // Estado de venta (Próximamente, Early Bird o Disponible) y fecha de lanzamiento en el idioma actual.
@@ -78,20 +87,66 @@ function renderHero() {
     $('course-status').textContent = { available: tr('Curso disponible', 'Course available'), presale: `Early Bird · ${tr('se abre el', 'opens on')} ${launch()}`, soon: `${tr('Próximamente', 'Coming soon')}${wave}` }[state()];
     $('course-audience').hidden = !course.audience;
     $('course-audience').textContent = course.audience ? `${tr('Dirigido a', 'For')}: ${t(course.audience)}` : '';
-    $('course-rating').textContent = tr('Aún no hay', 'None yet');
     $('course-level').textContent = course.level ? levelText(course.level) : tr('Por definir', 'To be defined');
+    // Sin clases abiertas no hay duración ni nada que reproducir: se dice cuándo abre.
+    $('stat-length').hidden = !course.sample;
+    $('stat-opens').hidden = course.sample || !course.launchDate;
+    $('opens-sure').hidden = state() === 'soon';
+    $('opens-maybe').hidden = state() !== 'soon';
+    $('course-opens').textContent = course.launchDate ? shortDate(course.launchDate, language()).text : '';
+    // El mismo dato de «Este curso incluye»; de un curso en preparación todavía no se dice.
+    $('stat-language').hidden = state() === 'soon';
+    $('course-language').innerHTML = course.sample ? `${tr('Español', 'Spanish')} <small>${tr('con textos en inglés', 'with English text')}</small>` : `${tr('Español', 'English')} <small>${tr('e inglés', 'and Spanish')}</small>`;
+    renderOpening();
+    $('preview-play').hidden = !course.sample || Boolean($('lesson-preview').querySelector('video'));
     $('preview-play').querySelector('span').innerHTML = icons.play;
     // Sin pago, la primera clase también está bloqueada (salvo que sea vista previa gratis).
     const open = course.sample && isLessonUnlocked(course, 0);
-    $('preview-play').setAttribute('aria-label', open ? tr(`Reproducir la primera clase de ${title}`, `Play the first lesson of ${title}`) : course.sample ? tr('Clase bloqueada: compra el curso para verla', 'Locked lesson: buy the course to watch it') : tr('Vista previa no disponible', 'Preview not available'));
-    $('preview-caption').innerHTML = open ? `${marks.play}${tr('Vista previa: primera clase', 'Preview: first lesson')}` : course.sample ? `${marks.lock}${tr('Las clases se desbloquean al comprar el curso', 'Lessons unlock when you buy the course')}` : tr('Vista previa no disponible todavía', 'Preview not available yet');
+    $('preview-play').setAttribute('aria-label', open ? tr(`Reproducir la primera clase de ${title}`, `Play the first lesson of ${title}`) : tr('Clase bloqueada: compra el curso para verla', 'Locked lesson: buy the course to watch it'));
+    $('preview-caption').innerHTML = open ? `${marks.play}${tr('Vista previa: primera clase', 'Preview: first lesson')}` : `${marks.lock}${tr('Las clases se desbloquean al comprar el curso', 'Lessons unlock when you buy the course')}`;
+    if (!course.sample) $('preview-caption').hidden = true;
     if (course.sample) {
         Promise.all(course.lessons.map((_, index) => videoDuration(lessonVideo(course, index)))).then((values) => {
             $('course-duration').textContent = values.every(Number.isFinite) ? formatDuration(values.reduce((sum, value) => sum + value, 0)) : '—';
         });
-    } else {
-        $('course-duration').textContent = tr('Por definir', 'To be defined');
     }
+}
+
+// Early Bird: sobre la foto va el matasellos con el día en que se abren las clases y un botón para guardarlo en el calendario.
+// Una fecha estimada no lleva ni lo uno ni lo otro: parecería segura.
+function renderOpening() {
+    const preview = $('lesson-preview');
+    preview.querySelectorAll('.postmark, .cd-calendar').forEach((node) => node.remove());
+    if (state() !== 'presale') return;
+    const label = tr(`Las clases se abren el ${launch()}`, `Lessons open on ${launch()}`);
+    preview.insertAdjacentHTML('beforeend', `<button class="cd-calendar" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v4.6M9.7 15.3h4.6"/></svg>${tr('Agregar a mi calendario', 'Add to my calendar')}</button>${postmark({ date: shortDate(course.launchDate, language()), top: tr('ABRE EL CURSO', 'LESSONS OPEN'), label })}`);
+    preview.querySelector('.cd-calendar').addEventListener('click', () => {
+        const { title } = courseText(course);
+        const url = new URL(link('course', course.id), document.baseURI).href;
+        const file = dayFile({
+            id: `apertura-${course.id}`, date: course.launchDate, url,
+            title: tr(`Se abre el curso: ${title}`, `Course opens: ${title}`),
+            text: tr(`Ese día se abren las clases en tu campus. Si la fecha cambia, este evento no se entera: confírmala en ${url}`, `Lessons open in your campus that day. If the date changes, this event will not update: check it at ${url}`)
+        });
+        saveFile(new Blob([file], { type: 'text/calendar;charset=utf-8' }), `solara-${course.id}.ics`);
+        showMessage(() => esc(tr('Archivo descargado. Ábrelo para agregar la fecha a tu calendario.', 'File downloaded. Open it to add the date to your calendar.')));
+    });
+}
+
+// Curso por abrir: el artículo del blog que va con el curso y, si su foto es de un paisaje con lámina, la práctica con ese lugar.
+// Sin ninguno de los dos, el bloque no sale. Con los pagos por abrir, la tarjeta de compra crece con sus avisos: en pantallas anchas la
+// lectura ocupa ese alto junto a ella («is-beside»), para que «Este curso incluye» no se estire con renglones vacíos.
+async function renderWait() {
+    const list = $('course-wait');
+    const beside = notYet();
+    const post = state() === 'soon' || beside ? (await publishedPosts()).find((entry) => entry.course === course.id) : null;
+    const place = state() === 'soon' ? landscapeOf(course.image) : null;
+    const item = (href, image, kicker, title, text) => `<li><a class="cd-wait-card" href="${esc(href)}">${image}<span class="cd-wait-text"><small>${esc(kicker)}</small><strong>${esc(title)}</strong><span>${esc(text)}</span></span></a></li>`;
+    list.innerHTML = `${place ? item(`./practica.html?lugar=${place.id}`, `<span class="cd-wait-media is-pair"><img ${photoAttrs(course.image, '280px')} alt="" width="280" height="187" loading="lazy"><img src="./media/grabado-${place.id}.jpg" alt="" width="280" height="280" loading="lazy"></span>`,
+        tr('Practica mientras esperas', 'Practice while you wait'), tr('Practica: lee un paisaje', 'Practice: read a landscape'), tr('Una foto, su lámina grabada y tres preguntas para entrenar la mirada.', 'A photo, its engraving and three questions to train your eye.')) : ''}${post ? item(postHref(post.id), `<span class="cd-wait-media"><img ${photoAttrs(post.image, '280px')} alt="" width="280" height="187" loading="lazy"></span>`,
+        tr(`Lee mientras esperas · ${post.es.minutes} min`, `Read while you wait · ${post.en.minutes} min`), post[language()].title, post[language()].excerpt) : ''}`;
+    list.classList.toggle('is-beside', beside);
+    list.hidden = !list.childElementCount;
 }
 
 // 28 · LessonPreview: carga el video bajo demanda, con estado de carga y mensaje de error.
@@ -99,10 +154,6 @@ function setupPreview() {
     const preview = $('lesson-preview');
     $('preview-play').addEventListener('click', () => {
         preview.querySelector('.preview-error')?.remove();
-        if (!course.sample) {
-            preview.insertAdjacentHTML('beforeend', `<p class="preview-error" role="status">${tr('Este curso todavía no tiene videos. Puedes revisar su temario.', 'This course has no videos yet. You can check its syllabus.')}</p>`);
-            return;
-        }
         if (!isLessonUnlocked(course, 0)) {
             preview.insertAdjacentHTML('beforeend', `<p class="preview-error" role="status">${tr('Esta clase se desbloquea al comprar el curso.', 'This lesson unlocks when you buy the course.')}</p>`);
             return;
@@ -132,7 +183,7 @@ function setupPreview() {
         const playing = preview.querySelector('video');
         if (playing) playing.play().catch(() => {});
         else $('preview-play').click();
-        preview.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+        preview.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
         preview.querySelector('video')?.focus({ preventScroll: true });
     });
 }
@@ -198,9 +249,15 @@ function notYetOffer() {
     return { ...offer(), button, stickyButton: button };
 }
 function renderPaySoon() {
-    if (!notYet()) { $('buy-soon')?.remove(); $('add-course').hidden = false; return; }
+    if (!notYet()) { $('buy-soon')?.remove(); $('buy-notify')?.remove(); $('add-course').hidden = false; return; }
     if (!$('buy-soon')) $('buy-now').insertAdjacentHTML('beforebegin', '<p class="pay-soon buy-soon" id="buy-soon"></p>');
     $('buy-soon').innerHTML = `<strong>${tr('Los pagos se abren pronto.', 'Payments open soon.')}</strong> ${tr('Todavía no se puede comprar desde el sitio, pero puedes guardar el curso en tu carrito.', 'You can’t buy on the site yet, but you can save the course in your cart.')}`;
+    // Quien quiere comprar y todavía no puede deja su correo con la misma ventana de «Avísame». Un curso gratis no espera a los pagos.
+    if (!$('buy-notify') && course.price > 0) {
+        $('buy-now').insertAdjacentHTML('afterend', '<button class="d-btn is-ghost" id="buy-notify" type="button"></button>');
+        $('buy-notify').addEventListener('click', () => openNotify(course, language(), { payments: true }));
+    }
+    if ($('buy-notify')) $('buy-notify').textContent = notifiedCourses().has(course.id) ? tr('Te escribiremos cuando abran los pagos', 'We’ll contact you when payments open') : tr('Avísame cuando pueda matricularme', 'Tell me when I can enroll');
     // El botón principal ya dice «Añadir al carrito»: el enlace de abajo vuelve cuando el curso está guardado.
     $('add-course').hidden = !inCart();
     document.querySelector('.buy-trust').textContent = tr('El pago será con PayPal · Progreso guardado en tu cuenta', 'Payment will be with PayPal · Progress saved in your account');
@@ -219,12 +276,12 @@ function renderBuyCard() {
     $('buy-now').textContent = current.button;
     const lessons = course.lessons.length;
     $('buy-includes').innerHTML = [
-        course.sample ? `<span id="buy-duration">${lessons} ${tr('clases en video', 'video lessons')}</span>` : `${lessons} ${tr('temas en el temario', 'syllabus topics')}`,
+        course.sample ? `<span id="buy-duration">${lessons} ${tr('clases en video', 'video lessons')}</span>` : `${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}`,
         ...(state() === 'presale' ? [esc(tr(`Acceso a todas las clases el ${launch()}`, `Access to every lesson on ${launch()}`))] : []),
         ...(course.sample ? [] : [tr('Formato: curso asíncrono, a tu ritmo', 'Format: self-paced course')]),
         tr('Certificado de finalización', 'Certificate of completion'),
         tr('Acceso desde el navegador, en computadora o celular', 'Access from your browser, on computer or phone'),
-        course.sample ? tr('Clases en español con textos de apoyo en español e inglés', 'Lessons in Spanish with support text in Spanish and English') : tr('Disponible en español e inglés', 'Available in Spanish and English'),
+        courseVideoLine(course),
         ...(course.wave ? [t(waves[course.wave])] : [])
     ].map((item) => `<li>${item}</li>`).join('');
     totalVideo().then((seconds) => {
@@ -297,7 +354,11 @@ function setupScholarship() {
             button.disabled = false;
         }
     });
-    if (location.hash === '#beca' && getSession() && forSale()) open();
+    // Se llega con «#beca» al volver de iniciar sesión y desde el buscador: sin cuenta, dice que primero hay que entrar.
+    if (location.hash === '#beca' && !owned() && forSale()) {
+        if (getSession()) open(); else toggle.click();
+        toggle.scrollIntoView({ block: 'center' });
+    }
 }
 const scholarshipLogin = () => `./login.html?volver=${encodeURIComponent(`./curso.html?curso=${course.id}#beca`)}`;
 
@@ -326,7 +387,7 @@ function buyNow() {
     if (!getSession()) {
         showMessage(loginToEnrollNotice);
         const message = $('buy-message');
-        message.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        message.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
         message.querySelector('a').focus({ preventScroll: true });
         return;
     }
@@ -354,12 +415,30 @@ function setupStickyBuy() {
     }).observe($('buy-card'));
 }
 
+// Vista previa del equipo: una franja arriba lo dice, y nada se puede comprar ni compartir.
+const inPreview = previewing && preview.result === 'ok';
+function renderPreview() {
+    let ribbon = document.querySelector('.cd-preview');
+    if (!ribbon) {
+        ribbon = Object.assign(document.createElement('aside'), { className: 'cd-preview' });
+        $('main').prepend(ribbon);
+    }
+    ribbon.setAttribute('aria-label', tr('Vista previa', 'Preview'));
+    ribbon.innerHTML = `<div class="d-wrap"><p><strong>${tr('Vista previa', 'Preview')}</strong> ${course.preview === 'draft' ? tr('Este curso es un borrador: solo el equipo ve esta página.', 'This course is a draft: only the team can see this page.') : tr('Solo el equipo ve esta página.', 'Only the team can see this page.')}</p><a class="d-btn is-ghost is-small" href="./admin.html#/cursos/${encodeURIComponent(course.id)}">${tr('Volver al panel', 'Back to the admin panel')}</a></div>`;
+    if (state() === 'available' && course.price === null) { $('buy-price').textContent = tr('Precio por definir', 'Price not set yet'); $('sticky-price').textContent = tr('Precio por definir', 'Price not set yet'); }
+    for (const id of ['add-course', 'share-course', 'scholarship-toggle', 'scholarship-form', 'buy-soon', 'buy-notify']) $(id)?.setAttribute('hidden', '');
+    for (const id of ['buy-now', 'sticky-action']) $(id).disabled = true;
+    document.querySelector('.buy-trust').textContent = tr('En la vista previa el botón no funciona.', 'The button doesn’t work in the preview.');
+}
+
 function render() {
     renderHero();
+    renderWait();
     renderBuyCard();
     if (drawMessage) $('buy-message').innerHTML = drawMessage();
     renderRelated();
     renderProgressCard();
+    if (inPreview) renderPreview();
 }
 
 if (course) {
@@ -367,17 +446,41 @@ if (course) {
     setupPreview();
     setupStickyBuy();
     setupScholarship();
+    $('share-course').addEventListener('click', async () => {
+        const url = location.href.split('#')[0];
+        const result = await shareLink(url, courseText(course).title);
+        if (shareNotice(result, url, tr)) showMessage(() => esc(shareNotice(result, url, tr)));
+    });
     // El progreso cambia en el aula del campus (otra pestaña): la tarjeta se actualiza sola.
     addEventListener('storage', ({ key }) => { if (key === 'solara-demo-progress') renderProgressCard(); });
     // Con servidor, lo hecho en otro dispositivo: el avance, o un curso que ahora ya es tuyo. La vista previa no se toca.
     addEventListener('solara:state', renderProgressCard);
-    addEventListener('solara:account', () => { renderBuyCard(); renderProgressCard(); });
+    addEventListener('solara:account', inPreview ? render : () => { renderWait(); renderBuyCard(); renderProgressCard(); });
     // Con los pagos por abrir, el botón de la tarjeta depende de lo que haya en el carrito.
-    addEventListener('solara:cart', renderBuyCard);
-    addEventListener('solara:notified', renderBuyCard);
-    addEventListener('storage', ({ key }) => { if (key === 'solara-demo-cart') renderBuyCard(); });
+    addEventListener('solara:cart', inPreview ? render : renderBuyCard);
+    addEventListener('solara:notified', inPreview ? render : renderBuyCard);
+    addEventListener('storage', ({ key }) => { if (key === 'solara-demo-cart') (inPreview ? render : renderBuyCard)(); });
 } else {
     onLanguage(() => setTitle(tr('Curso no encontrado', 'Course not found')));
+}
+
+// La vista previa no se pudo abrir: se dice por qué.
+if (!course && previewing) {
+    const texts = {
+        denied: ['Esta vista previa es solo para el equipo', 'This preview is only for the team', 'Entra al panel con tu cuenta y ábrela desde el curso.', 'Sign in to the admin panel and open it from the course.'],
+        missing: ['No encontramos esta vista previa', 'We couldn’t find this preview', 'Ábrela desde el curso, en el panel.', 'Open it from the course, in the admin panel.'],
+        failed: ['No pudimos cargar la vista previa', 'We couldn’t load the preview', 'Vuelve a intentarlo en un momento.', 'Try again in a moment.']
+    }[preview.result] ?? [];
+    onLanguage(() => {
+        const missing = $('course-missing');
+        const title = tr(texts[0], texts[1]);
+        setTitle(title);
+        missing.querySelector('h1').textContent = title;
+        missing.querySelector('p').textContent = tr(texts[2], texts[3]);
+        const link = missing.querySelector('.page-missing-actions a');
+        link.href = './admin.html#/cursos';
+        link.textContent = tr('Ir al panel', 'Go to the admin panel');
+    });
 }
 
 // Si lo que falló fue la carga del catálogo, no se sabe si el curso existe: se dice eso.

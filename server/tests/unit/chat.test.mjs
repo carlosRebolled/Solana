@@ -58,7 +58,7 @@ test('recorrido completo: la persona escribe, el equipo responde y cada lado sab
     const id = await chatOf(env, 'ana');
 
     const list = await api(env, 'edi', 'GET', '/api/admin/chats?state=waiting');
-    assert.deepEqual([list.total, list.waiting, list.counts], [1, 1, { waiting: 1, open: 1, closed: 0, all: 1 }]);
+    assert.deepEqual([list.total, list.waiting, list.counts], [1, 1, { waiting: 1, open: 1, closed: 0, all: 1, escalated: 0 }]);
     assert.deepEqual([list.chats[0].name, list.chats[0].unread, list.chats[0].waiting, list.chats[0].lastFromTeam], ['Ana Mora', 1, true, false]);
     assert.deepEqual(await presence(env, 'edi'), { status: 200, waiting: 1, unread: 1, latest: { id, message: sent.message.id, name: 'Ana Mora' } });
 
@@ -330,7 +330,7 @@ test('cuenta desactivada o que pasó al equipo: no espera respuesta ni se le pue
         await run(env, `UPDATE users SET ${change} WHERE id = 'ana'`);
         assert.deepEqual(await presence(env, 'edi'), { status: 200, waiting: 0, unread: 0, latest: null }, change);
         const list = await api(env, 'edi', 'GET', '/api/admin/chats?state=waiting');
-        assert.deepEqual([list.total, list.counts], [0, { waiting: 0, open: 1, closed: 0, all: 1 }], change);
+        assert.deepEqual([list.total, list.counts], [0, { waiting: 0, open: 1, closed: 0, all: 1, escalated: 0 }], change);
         const reply = await answer(env, 'edi', id, 'Nadie lo verá');
         assert.equal(reply.status, 409, change);
         assert.match(reply.error.message, reason);

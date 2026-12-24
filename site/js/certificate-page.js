@@ -1,14 +1,15 @@
 // Verificar un certificado (certificado.html?folio=SFS-XXXX-XXXX). Es la página pública que enlaza
-// LinkedIn: muestra solo lo impreso en el certificado (nombre, curso, clases y fecha), nunca el correo.
+// LinkedIn: muestra solo lo impreso en el certificado (nombre, curso, clases y fecha), nunca el correo. Con un folio que existe se ve
+// ese certificado; la muestra (con «sin validez») queda solo para enseñar dónde buscar el número.
 import { backend } from './backend.js';
-import { courses, englishCourses, demoAccount } from './data.js';
+import { courses, englishCourses, demoAccount, pageHref } from './data.js';
 import { $, tr, t, esc, lang, onLanguage, readProgress } from './ui.js';
 import { displayName } from './profile.js';
 import { normalizeFolio, demoFolio, isDemoFolio, verifyCertificate, verifyUrl } from './certificates.js';
 
 const root = $('verify');
 let folio = normalizeFolio(new URLSearchParams(location.search).get('folio'));
-let result = null; // { state: 'valid' | 'revoked' | 'missing' | 'error' | 'demo', certificate }
+let result = folio ? { state: 'loading' } : null; // { state: 'valid' | 'revoked' | 'missing' | 'error' | 'demo', certificate }
 
 const day = (value) => new Intl.DateTimeFormat(lang() === 'en' ? 'en-US' : 'es-CR', { dateStyle: 'long' }).format(new Date(value));
 
@@ -19,7 +20,7 @@ function demoLookup(id) {
     const done = readProgress();
     const course = courses.find((item) => demoFolio(item.id) === id && item.lessons.length && item.lessons.every((_, index) => done.has(`${item.id}:${index}`)));
     if (!course) return { state: 'missing' };
-    return { state: 'demo', certificate: { folio: id, name: displayName(t(demoAccount.name)), titleEs: course.title, titleEn: englishCourses[course.id]?.[0] ?? course.title, lessons: course.lessons.length, issuedAt: new Date().toISOString() } };
+    return { state: 'demo', certificate: { folio: id, course: course.id, name: displayName(t(demoAccount.name)), titleEs: course.title, titleEn: englishCourses[course.id]?.[0] ?? course.title, lessons: course.lessons.length, issuedAt: new Date().toISOString() } };
 }
 
 async function check() {
@@ -49,6 +50,8 @@ function resultView() {
             ${backend ? '' : `<p>${tr('Esta es la versión de demostración: solo se pueden revisar los folios de ejemplo (SFS-DEMO-…) de los cursos que la cuenta de demostración terminó en este navegador.', 'This is the demo: only the sample numbers (SFS-DEMO-…) of the courses the demo account finished in this browser can be checked.')}</p>`}</div>`;
     }
     const c = result.certificate;
+    // El curso puede haber salido del catálogo: entonces no hay a dónde llevar.
+    const course = courses.find((item) => item.id === c.course && !item.archived);
     const status = {
         valid: [tr('Certificado auténtico', 'Genuine certificate'), tr('Este certificado lo emitió Solara Field School y es válido.', 'This certificate was issued by Solara Field School and is valid.'), 'is-good'],
         revoked: [tr('Certificado anulado', 'Revoked certificate'), tr('Solara Field School emitió este certificado, pero lo anuló. Ya no es válido.', 'Solara Field School issued this certificate but revoked it. It is no longer valid.'), 'is-bad'],
@@ -64,12 +67,29 @@ function resultView() {
             <div><dt>${tr('Folio', 'Number')}</dt><dd class="verify-folio">${esc(c.folio)}</dd></div>
             <div><dt>${tr('Institución', 'Issued by')}</dt><dd>Solara Field School</dd></div>
         </dl>
+        ${course ? `<a class="d-btn is-ghost verify-course" href="${esc(pageHref('course', course.id, lang()))}">${tr('Ver este curso', 'See this course')}</a>` : ''}
         <p class="verify-note">${tr('Es un certificado de finalización: confirma que la persona completó todas las clases del curso. No es una acreditación profesional oficial.', 'This is a certificate of completion: it confirms the person completed every lesson of the course. It is not an official professional accreditation.')}</p></div>`;
+}
+
+// El certificado de verdad, con los datos que devolvió el folio.
+let drawing = 0;
+async function drawCertificate() {
+    const box = root.querySelector('.verify-paper');
+    const c = result.certificate;
+    const turn = ++drawing;
+    try {
+        const { drawDiploma } = await import('./diploma.js');
+        const canvas = document.createElement('canvas');
+        await drawDiploma({ language: lang(), name: c.name, title: tr(c.titleEs, c.titleEn || c.titleEs), lessons: c.lessons, issuedAt: c.issuedAt, folio: c.folio, verify: verifyUrl(c.folio), state: result.state }, { canvas, pixels: 1900 });
+        if (turn !== drawing || !box.isConnected) return;
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', tr(`Certificado de ${c.name}`, `Certificate of ${c.name}`));
+        box.replaceChildren(canvas);
+    } catch { box.remove(); } // sin el dibujo, los datos usan todo el ancho
 }
 
 // Muestra del diploma con «SFS-XXXX-XXXX» para saber dónde buscar el folio. La dibuja el mismo código del certificado de verdad
 // (diploma.js), con su marca de agua «sin validez». Si no se puede dibujar, no queda un hueco: el formulario usa todo el ancho.
-let drawing = 0;
 async function drawSample() {
     const box = root.querySelector('.verify-sample');
     const course = courses.find((item) => item.id === 'campo') ?? courses[0];
@@ -99,21 +119,23 @@ function render() {
     const field = $('verify-code');
     const typed = field?.value ?? folio ?? '';
     const invalid = field?.hasAttribute('aria-invalid');
-    root.innerHTML = `<header class="article-head"><div class="d-wrap article-wrap verify-grid">
-            <div class="verify-ask">
-            <div class="article-titles"><h1>${tr('Verificar un certificado', 'Verify a certificate')}</h1>
-            <p class="article-intro">${tr('Escribe el folio que aparece en el certificado para comprobar que lo emitió Solara Field School.', 'Enter the number printed on the certificate to check that Solara Field School issued it.')}</p></div>
-            <form class="verify-form" id="verify-form" novalidate>
+    const title = `<h1>${tr('Verificar un certificado', 'Verify a certificate')}</h1>`;
+    const found = Boolean(result?.certificate);
+    const form = `<form class="verify-form" id="verify-form" novalidate>
                 <label for="verify-code">${tr('Folio del certificado', 'Certificate number')}</label>
-                <div class="verify-row"><input id="verify-code" type="text" autocomplete="off" spellcheck="false" maxlength="20" placeholder="SFS-XXXX-XXXX" value="${esc(typed)}" aria-describedby="verify-msg"${invalid ? ' aria-invalid="true"' : ''}>
+                <div class="verify-row"><input id="verify-code" type="text" autocomplete="off" spellcheck="false" maxlength="20" placeholder="SFS-XXXX-XXXX" value="${esc(found && typed === folio ? '' : typed)}" aria-describedby="verify-msg"${invalid ? ' aria-invalid="true"' : ''}>
                 <button class="d-btn is-primary" type="submit">${tr('Verificar', 'Verify')}</button></div>
                 <p class="form-message" id="verify-msg" role="status" aria-live="polite">${invalid ? folioHelp() : ''}</p>
-            </form>
-            </div>
-            <div class="verify-sample"></div>
-        </div></header>
-        ${result ? `<section class="article-reading"><div class="d-wrap article-wrap">${resultView()}</div></section>` : ''}`;
-    drawSample();
+            </form>`;
+    // Con un certificado, el resultado va de primero y el diploma al lado (debajo, en el celular). Sin él, el formulario y la muestra.
+    root.innerHTML = found
+        ? `<header class="article-head"><div class="d-wrap article-wrap verify-grid is-found"><div class="verify-ask"><div class="article-titles">${title}</div>${resultView()}</div><div class="verify-paper"></div></div></header>
+        <section class="article-reading"><div class="d-wrap article-wrap verify-again"><h2>${tr('Verificar otro certificado', 'Verify another certificate')}</h2>${form}</div></section>`
+        : `<header class="article-head"><div class="d-wrap article-wrap verify-grid"><div class="verify-ask"><div class="article-titles">${title}
+            <p class="article-intro">${tr('Escribe el folio que aparece en el certificado para comprobar que lo emitió Solara Field School.', 'Enter the number printed on the certificate to check that Solara Field School issued it.')}</p></div>
+            ${form}${resultView()}</div><div class="verify-sample"></div></div></header>`;
+    // Mientras se revisa el folio no se enseña la muestra: diría «sin validez» justo antes de un certificado que sí vale.
+    if (found) drawCertificate(); else if (result?.state !== 'loading') drawSample();
     $('verify-form').addEventListener('submit', (event) => {
         event.preventDefault();
         const next = normalizeFolio($('verify-code').value);

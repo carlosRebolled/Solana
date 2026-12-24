@@ -1,6 +1,6 @@
 // Vistas de escuelas y rutas de aprendizaje.
 import { esc, plural, courseState, STATUS } from '../core/format.js';
-import { field, select, formFoot, head, empty, rowMenu, slugAttrs } from '../core/html.js';
+import { addressField, field, select, formFoot, head, empty, rowMenu, slugAttrs } from '../core/html.js';
 import { listUrl } from '../core/filters.js';
 import { MISSING, needsTranslation } from '../core/course-missing.js';
 import { tr, inLang, locale } from '../core/language.js';
@@ -36,22 +36,22 @@ export function schoolsPage({ schools, paths, courses }) {
         </tbody></table></div></section>`;
 }
 
+const ADDRESS = tr('Sale del nombre; cámbiala si quieres. Solo minúsculas, números y guiones. No se puede cambiar después.', 'It comes from the name; change it if you like. Lowercase letters, numbers and hyphens only. It can’t be changed later.');
+const TOPIC = [tr('Tema', 'Topic'), tr('Clave interna que une la escuela con sus cursos (por ejemplo field-studies).', 'Internal key that links the school to its courses (for example, field-studies).')];
 export const schoolForm = (school, images, logos = []) => `<form novalidate><h2>${school ? tr('Editar escuela', 'Edit school') : tr('Nueva escuela', 'New school')}</h2><div class="adm-form">
-    ${school ? '' : field('id', tr('Identificador', 'ID'), '', { required: true, attrs: `${slugAttrs} autofocus`, help: tr('Minúsculas, números y guiones.', 'Lowercase letters, numbers and hyphens.') })}
-    ${field('topic', tr('Tema', 'Topic'), school?.topic, { required: true, attrs: slugAttrs, help: tr('Clave interna que une la escuela con sus cursos (por ejemplo field-studies).', 'Internal key that links the school to its courses (for example, field-studies).') })}
-    ${field('title_en', tr('Nombre (inglés)', 'Name (English)'), school?.title_en, { required: true, wide: true, attrs: 'maxlength="160"' })}${field('title_es', tr('Nombre (español)', 'Name (Spanish)'), school?.title_es, { wide: true, attrs: 'maxlength="160"', help: tr('Si lo dejas vacío, se usa el nombre en inglés.', 'If you leave it empty, the English name is used.') })}
+    ${field('title_en', tr('Nombre (inglés)', 'Name (English)'), school?.title_en, { required: true, wide: true, attrs: `maxlength="160"${school ? '' : ' autofocus'}` })}${field('title_es', tr('Nombre (español)', 'Name (Spanish)'), school?.title_es, { wide: true, attrs: 'maxlength="160"', help: tr('Si lo dejas vacío, se usa el nombre en inglés.', 'If you leave it empty, the English name is used.') })}
     ${field('description_en', tr('Descripción (inglés)', 'Description (English)'), school?.description_en, { type: 'textarea', wide: true })}${field('description_es', tr('Descripción (español)', 'Description (Spanish)'), school?.description_es, { type: 'textarea', wide: true })}
     ${imagePicker('image', tr('Imagen', 'Image'), images, school?.image ?? 'forest', { wide: true, logos, large: true })}
     ${iconPicker(school?.shape, logos)}
     ${select('color', tr('Color', 'Color'), COLORS, school?.color)}
-    ${field('position', tr('Orden', 'Order'), school?.position ?? 0, { type: 'number', attrs: 'min="0" step="1"', help: tr('El número menor sale primero.', 'The lowest number comes first.') })}</div>${formFoot()}</form>`;
+    ${field('position', tr('Orden', 'Order'), school?.position ?? 0, { type: 'number', attrs: 'min="0" step="1"', help: tr('El número menor sale primero.', 'The lowest number comes first.') })}
+    ${school ? field('topic', TOPIC[0], school.topic, { required: true, attrs: slugAttrs, help: TOPIC[1] }) : `${addressField(tr('Dirección (opcional)', 'Address (optional)'), ADDRESS)}${addressField(TOPIC[0], TOPIC[1], { name: 'topic' })}`}</div>${formFoot()}</form>`;
 
 export const pathForm = (path, { schools, paths, courses }) => `<form novalidate><h2>${path ? tr('Editar ruta', 'Edit path') : tr('Nueva ruta', 'New path')}</h2><div class="adm-form">
-    ${path ? '' : field('id', tr('Identificador', 'ID'), '', { required: true, attrs: `${slugAttrs} autofocus` })}
     ${select('school_id', tr('Escuela', 'School'), [['', tr('Ninguna', 'None')], ...schools.map((school) => [school.id, inLang(school)])], path?.school_id)}
     ${field('position', tr('Orden', 'Order'), path?.position ?? 0, { type: 'number', attrs: 'min="0" step="1"' })}
-    ${field('title_en', tr('Nombre (inglés)', 'Name (English)'), path?.title_en, { required: true, wide: true, attrs: 'maxlength="160"' })}${field('title_es', tr('Nombre (español)', 'Name (Spanish)'), path?.title_es, { wide: true, attrs: 'maxlength="160"', help: tr('Si lo dejas vacío, se usa el nombre en inglés.', 'If you leave it empty, the English name is used.') })}
+    ${field('title_en', tr('Nombre (inglés)', 'Name (English)'), path?.title_en, { required: true, wide: true, attrs: `maxlength="160"${path ? '' : ' autofocus'}` })}${field('title_es', tr('Nombre (español)', 'Name (Spanish)'), path?.title_es, { wide: true, attrs: 'maxlength="160"', help: tr('Si lo dejas vacío, se usa el nombre en inglés.', 'If you leave it empty, the English name is used.') })}
     ${field('description_en', tr('Descripción (inglés)', 'Description (English)'), path?.description_en, { type: 'textarea', wide: true })}${field('description_es', tr('Descripción (español)', 'Description (Spanish)'), path?.description_es, { type: 'textarea', wide: true })}
     <label class="adm-field wide"><span>${tr('Cursos de la ruta', 'Courses in the path')}</span><select name="course_ids" multiple size="8">${courses.map((course) => `<option value="${esc(course.id)}" ${path?.course_ids.includes(course.id) ? 'selected' : ''}>${esc(inLang(course))} (${esc(STATUS[courseState(course)][0])})</option>`).join('')}</select><small>${tr('Ctrl o Cmd + clic para elegir varios. Solo se muestran en el sitio los publicados o próximamente.', 'Ctrl or Cmd + click to choose several. The site only shows the ones that are available or coming soon.')}</small></label>
     <label class="adm-field wide"><span>${tr('Rutas previas recomendadas', 'Recommended prerequisite paths')}</span><select name="requires" multiple size="4">${paths.filter((item) => item.id !== path?.id).map((item) => `<option value="${esc(item.id)}" ${path?.requires.includes(item.id) ? 'selected' : ''}>${esc(inLang(item))}</option>`).join('')}</select></label>
-    </div>${formFoot()}</form>`;
+    ${path ? '' : addressField(tr('Dirección (opcional)', 'Address (optional)'), ADDRESS, { wide: true })}</div>${formFoot()}</form>`;

@@ -22,7 +22,6 @@ export const educationLevels = [
 
 // Nombre en español de un país o nivel; si el código no está en la lista, el código tal cual.
 export const countryName = (code) => countries.find(([key]) => key === code)?.[1] ?? code ?? '';
-export const educationName = (key) => educationLevels.find(([id]) => id === key)?.[1] ?? key ?? '';
 
 // Códigos telefónicos para el campo «Teléfono o WhatsApp»: se elige el país (con su bandera) y se
 // escribe solo el número. Varios países comparten el +1; por eso cada opción va por país.

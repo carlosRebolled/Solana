@@ -22,6 +22,7 @@ import { Order } from '../../src/models/Order.js';
 import { Post } from '../../src/models/Post.js';
 import { User } from '../../src/models/User.js';
 import * as AgreementController from '../../src/controllers/admin/AgreementController.js';
+import * as DashboardController from '../../src/controllers/admin/DashboardController.js';
 import * as LeadController from '../../src/controllers/admin/LeadController.js';
 import * as PostController from '../../src/controllers/admin/PostController.js';
 import * as SalesController from '../../src/controllers/admin/SalesController.js';
@@ -43,6 +44,7 @@ async function panel() {
     return env;
 }
 
+const addEditor = (env) => env.DB.prepare("INSERT INTO users (id, email, full_name, role, password_hash) VALUES ('editora', 'editora@example.test', 'Eva Editora', 'editor', 'x')").run();
 const one = (env, sql, ...binds) => env.DB.prepare(sql).bind(...binds).first();
 const call = async (env, handler, { method = 'GET', path = '/', body, params = {}, user = 'jefa', headers = {} } = {}) => {
     const cookie = (await createSession(env, new Request('http://localhost/'), user)).split(';')[0];
@@ -106,6 +108,15 @@ test('mensajes: se pueden ver solo las solicitudes sobre datos personales, en cu
     assert.deepEqual(await ids('?topic=campo'), ['d1', 'd2', 'otro'], 'otro tema no filtra');
 });
 
+test('mensajes: se pueden ver solo los de organizaciones', async () => {
+    const env = await panel();
+    await env.DB.batch([
+        env.DB.prepare("INSERT INTO feedback (id, kind, message, topic) VALUES ('o1', 'pregunta', 'Personas: De 11 a 30', 'instituciones')"),
+        env.DB.prepare("INSERT INTO feedback (id, kind, message, topic) VALUES ('otro', 'ayuda', 'No abre', 'campus')")
+    ]);
+    assert.deepEqual((await call(env, SiteController.feedback, { path: '/?topic=instituciones' })).feedback.map((item) => item.id), ['o1']);
+});
+
 test('buscar un correo largo o con tildes no falla, y «%» no trae a todo el mundo', async () => {
     const env = await panel();
     await env.DB.prepare("INSERT INTO orders (id, user_id, status, provider, subtotal_cents, total_cents) VALUES ('p1', 'larga', 'paid', 'paypal', 3900, 3900)").run();
@@ -162,7 +173,7 @@ test('CSV: siempre trae los encabezados y no deja pasar fórmulas', async () => 
     const env = await panel();
     const csv = (kind) => call(env, SiteController.exportCsv, { params: { kind } });
     for (const kind of ['leads', 'feedback', 'orders', 'enrollments']) assert.equal((await csv(kind)).trim().split('\r\n').length, 1, `${kind}: solo encabezados`);
-    assert.match(await csv('orders'), /^\uFEFF?id,status,provider,email,buyer_name,/);
+    assert.match(await csv('orders'), /^\uFEFF?Pedido,Estado,Medio de pago,Correo,Comprador,/);
     for (const formula of ['=1+1', ' =1+1', '＝1+1', '＋1', '－1', '＠x', '\n=1', '\t=1']) assert.ok(csvCell(formula).replace(/^"/, '').startsWith("'"), JSON.stringify(formula));
     assert.equal(csvCell('Ana = Mora'), 'Ana = Mora');
     // En un Excel en español, que separa por «;», después de un «;», una tabulación o un salto de línea empieza otra celda.
@@ -278,6 +289,50 @@ test('los CSV llevan un nombre en español con el día de Costa Rica', async () 
         const response = await SiteController.exportCsv(new Request('http://localhost/', { headers: { Cookie: cookie } }), env, { kind });
         assert.equal(response.headers.get('Content-Disposition'), `attachment; filename="solara-${name}-${schoolToday()}.csv"`);
     }
+});
+
+test('Excel: la misma descarga con ?format=rows trae columnas con su tipo, palabras de cada idioma y queda en el registro', async () => {
+    const env = await panel();
+    await addEditor(env);
+    await env.DB.prepare("INSERT INTO orders (id, user_id, status, provider, buyer_country, subtotal_cents, discount_cents, total_cents, paid_at) VALUES ('SOL-1', 'ana', 'paid', 'paypal', 'US', 3900, 0, 3900, '2026-12-01T15:00:00.000Z')").run();
+    await env.DB.prepare("INSERT INTO order_items (order_id, course_id, title, price_cents) VALUES ('SOL-1', 'campo', 'Campo', 3900)").run();
+    await env.DB.prepare("INSERT INTO feedback (id, kind, message, status, topic) VALUES ('m1', 'queja', '=1+1', 'new', 'pagos'), ('m2', 'pregunta', 'Hola', 'resolved', NULL)").run();
+    const table = (kind, query = '', user = 'jefa') => call(env, SiteController.exportCsv, { path: `/?format=rows&${query}`, params: { kind }, user });
+    const orders = await table('orders', 'lang=en');
+    assert.equal(orders.file, 'orders');
+    const cell = (data, title, row = 0) => data.rows[row][data.columns.findIndex((column) => column.title === title)];
+    assert.deepEqual(['Status', 'Payment method', 'Country', 'Total', 'Course IDs'].map((title) => cell(orders, title)), ['Paid', 'PayPal', 'United States', 39, 'campo']);
+    assert.deepEqual(['Total', 'Payment date', 'Order'].map((title) => orders.columns.find((column) => column.title === title).type), ['money', 'date', 'text']);
+    const people = await table('users', 'q=ana');
+    assert.deepEqual(['Rol', 'Estado de la cuenta', 'Acepta novedades'].map((title) => cell(people, title)), ['Estudiante', 'Activa', 'No']);
+    assert.equal((await table('feedback', 'kind=queja&lang=en')).rows.length, 1, 'respeta los filtros de la lista');
+    const complaint = await table('feedback', 'kind=queja&lang=en');
+    assert.deepEqual(['Type', 'Topic', 'Status', 'Message'].map((title) => cell(complaint, title)), ['Complaint', 'Payments and pricing', 'New', '=1+1']);
+    const { detail } = await one(env, "SELECT detail FROM audit_log WHERE action = 'export' ORDER BY id DESC LIMIT 1");
+    assert.deepEqual(JSON.parse(detail), { rows: 1, kind: 'queja', format: 'xlsx' });
+    for (const kind of ['users', 'orders', 'enrollments', 'leads', 'scholarships']) await assert.rejects(table(kind, '', 'editora'), status(403), kind);
+    assert.equal((await table('feedback', '', 'editora')).rows.length, 2, 'colaboración baja solo lo que ya podía ver');
+});
+
+test('Resumen: 7, 30 o 90 días, cada cifra con la del periodo anterior', async () => {
+    const env = await panel();
+    await addEditor(env);
+    const ago = (days) => new Date(Date.now() - days * 864e5).toISOString();
+    const order = (id, provider, days, cents) => env.DB.prepare("INSERT INTO orders (id, user_id, status, provider, subtotal_cents, total_cents, paid_at) VALUES (?, 'ana', 'paid', ?, ?, ?, ?)").bind(id, provider, cents, cents, ago(days)).run();
+    await order('A', 'paypal', 2, 3900); await order('B', 'paypal', 10, 3000); await order('C', 'paypal', 40, 1000); await order('D', 'demo', 3, 9900); await order('E', 'paypal', 100, 500);
+    await env.DB.prepare('UPDATE users SET created_at = ?').bind(ago(35)).run();
+    await env.DB.prepare("INSERT INTO enrollments (user_id, course_id, source, granted_at) VALUES ('ana', 'campo', 'purchase', ?)").bind(ago(5)).run();
+    const stats = (query = '', user = 'jefa') => call(env, DashboardController.stats, { path: `/${query}`, user });
+    const month = await stats();
+    assert.equal(month.days, 30, 'sin pedir nada, 30 días como siempre');
+    assert.deepEqual(month.revenue, { orders: 4, total: 84, recent: 69, recentOrders: 2, previous: 10, previousOrders: 1 });
+    assert.deepEqual([month.students.recent, month.students.previous, month.access], [0, 2, { recent: 1, previous: 0 }]);
+    const week = await stats('?days=7');
+    assert.deepEqual([week.days, week.revenue.recent, week.revenue.previous, week.daily.length], [7, 39, 30, 1]);
+    const quarter = await stats('?days=90');
+    assert.deepEqual([quarter.revenue.recent, quarter.revenue.previous, quarter.daily.length], [79, 5, 3]);
+    assert.equal((await stats('?days=365')).days, 30);
+    assert.equal('revenue' in (await stats('?days=7', 'editora')), false, 'colaboración sigue sin ver ventas');
 });
 
 // ---------- Ventas ----------

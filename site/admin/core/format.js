@@ -34,7 +34,7 @@ export const fileSize = (bytes) => (bytes > 1024 ** 2 ? `${(bytes / 1024 ** 2).t
 // [texto, clase de color] de cada estado, rol o tipo.
 export const STATUS = {
     draft: [tr('Borrador', 'Draft'), ''], coming_soon: [tr('Próximamente', 'Coming soon'), 'info'], presale: [tr('Early Bird (preventa)', 'Early Bird (presale)'), 'info'], published: [tr('Disponible', 'Available'), 'ok'], archived: [tr('Archivado', 'Archived'), 'warn'],
-    pending: [tr('Pendiente', 'Pending'), 'warn'], paid: [tr('Pagado', 'Paid'), 'ok'], failed: [tr('Fallido', 'Failed'), 'bad'], refunded: [tr('Reembolsado', 'Refunded'), 'bad'], cancelled: [tr('Cancelado', 'Cancelled'), ''],
+    pending: [tr('Pendiente', 'Pending'), 'warn'], paid: [tr('Pagado', 'Paid'), 'ok'], failed: [tr('Fallido', 'Failed'), 'bad'], refunded: [tr('Reembolsado', 'Refunded'), 'bad'], cancelled: [tr('Cancelado', 'Canceled'), ''],
     new: [tr('Nuevo', 'New'), 'warn'], read: [tr('Leído', 'Read'), 'info'], resolved: [tr('Resuelto', 'Resolved'), 'ok'],
     active: [tr('Activa', 'Active'), 'ok'], disabled: [tr('Desactivada', 'Deactivated'), 'bad'],
     // Los roles van sin color: no son un estado bueno ni malo.

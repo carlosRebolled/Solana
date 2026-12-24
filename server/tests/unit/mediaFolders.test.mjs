@@ -226,7 +226,7 @@ test('sitio: sus imágenes y logos se traen al panel una sola vez, y las escuela
     assert.deepEqual([all.find((item) => item.key === 'images/field.jpg').folder, all.find((item) => item.key === 'logos/solara-flor.png').section], ['Portada del sitio', 'logo']);
     // Las fotos de Costa Rica de la portada quedan juntas en su carpeta, para cambiarlas desde el panel.
     assert.ok(asked.includes('/media/paisaje-arenal.jpg') && asked.includes('/media/grabado-arenal.jpg'));
-    assert.equal(all.filter((item) => item.folder === 'Grabados del inicio de sesión').length, 6);
+    assert.equal(all.filter((item) => item.folder === 'Grabados del inicio de sesión').length, 7);
     assert.deepEqual(all.filter((item) => item.folder === 'Paisajes de Costa Rica').map((item) => item.key).sort(), ['arenal', 'corcovado', 'irazu', 'manuel-antonio', 'monteverde', 'playa-el-jobo'].map((name) => `images/paisaje-${name}.jpg`));
     assert.equal((await db.DB.prepare("SELECT shape FROM schools WHERE id = 'campo'").first()).shape, 'logo:icono-carpa.png');
     const again = await importSiteMedia(db, 'https://solara.test', user);

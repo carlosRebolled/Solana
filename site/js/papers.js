@@ -69,12 +69,13 @@ export function sheet({ width, height, pixels, canvas = document.createElement('
 export const toBlob = (canvas, type, quality) => new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('canvas'))), type, quality));
 
 // PDF con una página por hoja, a 300 puntos por pulgada para que se imprima nítida. `draws`: funciones que reciben
-// { pixelsPerInch } y devuelven su hoja; se dibuja una a la vez para no llenar la memoria del teléfono.
-export async function papersPdf(draws, details) {
+// { pixelsPerInch } y devuelven su hoja; se dibuja una a la vez para no llenar la memoria del teléfono. Un documento de muchas hojas
+// puede pedir menos puntos por pulgada, para que no pese demasiado.
+export async function papersPdf(draws, details, pixelsPerInch = 300) {
     const points = 72 / 100;
     const pages = [];
     for (const draw of draws) {
-        const paper = await draw({ pixelsPerInch: 300 });
+        const paper = await draw({ pixelsPerInch });
         const jpeg = new Uint8Array(await (await toBlob(paper.canvas, 'image/jpeg', 0.93)).arrayBuffer());
         pages.push({
             jpeg, pixels: [paper.canvas.width, paper.canvas.height], size: [paper.width * points, paper.height * points],

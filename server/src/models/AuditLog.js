@@ -11,7 +11,12 @@ const namesIn = (title, nameless, course = `(SELECT ${title('t')} FROM courses t
     lead: `(SELECT t.name || ' · ' || ${title('c')} FROM course_leads t JOIN courses c ON c.id = t.course_id WHERE t.id = CAST(a.target AS INTEGER) AND a.target NOT GLOB '*[^0-9]*')`,
     feedback: `(SELECT coalesce(nullif(t.name, ''), t.email, '${nameless}') FROM feedback t WHERE t.id = a.target)`, mail: "(SELECT coalesce(nullif(t.to_name, ''), t.to_email) FROM sent_mails t WHERE t.id = a.target)",
     agreement: '(SELECT t.institution FROM agreements t WHERE t.id = a.target)', certificate: '(SELECT t.holder_name FROM certificates t WHERE t.id = a.target)',
-    chat: '(SELECT u.full_name FROM chats t JOIN users u ON u.id = t.user_id WHERE t.id = a.target)', notification: `(SELECT ${title('t')} FROM notifications t WHERE t.id = a.target)`, template: '(SELECT t.title FROM reply_templates t WHERE t.id = a.target)'
+    // Al ordenarlas, lo que se cambió es el curso.
+    assignment: `coalesce(${course}, (SELECT ${title('c')} || ' · ' || ${title('t')} FROM assignments t JOIN courses c ON c.id = t.course_id WHERE t.id = a.target))`,
+    submission: `(SELECT u.full_name || ' · ' || ${title('t')} FROM submissions s JOIN users u ON u.id = s.user_id JOIN assignments t ON t.id = s.assignment_id WHERE s.id = a.target)`,
+    call: '(SELECT u.full_name FROM calls t JOIN users u ON u.id = t.user_id WHERE t.id = a.target)',
+    review: `(SELECT u.full_name || ' · ' || ${title('c')} FROM course_reviews r JOIN users u ON u.id = r.user_id JOIN courses c ON c.id = r.course_id WHERE r.id = a.target)`,
+    chat: '(SELECT u.full_name FROM chats t JOIN users u ON u.id = t.user_id WHERE t.id = a.target)', notification: `(SELECT ${title('t')} FROM notifications t WHERE t.id = a.target)`, template: '(SELECT t.title FROM reply_templates t WHERE t.id = a.target)', task: '(SELECT t.title FROM team_tasks t WHERE t.id = a.target)'
 });
 const AREA = "substr(a.action, 1, instr(a.action || '.', '.') - 1)";
 const targetName = (names) => `CASE ${AREA} ${Object.entries(names).map(([area, sql]) => `WHEN '${area}' THEN ${sql}`).join(' ')} END`;
@@ -24,7 +29,7 @@ export const AuditLog = {
 
     // Lo último que hizo una persona, para su inicio: sin su IP y sin las descargas.
     async recentFor(db, userId, limit) {
-        const { results } = await db.prepare(`SELECT a.id, a.at, a.action, a.target, a.detail, ${TARGET_NAME} AS target_name, ${TARGET_NAME_EN} AS target_name_en FROM audit_log a WHERE a.user_id = ? AND a.action <> 'export' ORDER BY a.id DESC LIMIT ?`).bind(userId, limit).all();
+        const { results } = await db.prepare(`SELECT a.id, a.at, a.action, a.target, a.detail, ${TARGET_NAME} AS target_name, ${TARGET_NAME_EN} AS target_name_en FROM audit_log a WHERE a.user_id = ? AND a.action NOT IN ('export', 'media.import') ORDER BY a.id DESC LIMIT ?`).bind(userId, limit).all();
         return results;
     },
 

@@ -5,7 +5,7 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&
 
 const TEXTS = {
     es: {
-        subject: 'Elige una nueva contraseña — Solara Field School',
+        subject: 'Elige una nueva contraseña para Solara Field School',
         hello: (name) => `Hola, ${name}:`,
         intro: 'Alguien pidió cambiar la contraseña de tu cuenta en Solara Field School. Para elegir una nueva, abre este enlace:',
         button: 'Elegir mi contraseña',
@@ -14,7 +14,7 @@ const TEXTS = {
         help: '¿Necesitas ayuda? Escribe a support@solarafieldschool.com.'
     },
     en: {
-        subject: 'Choose a new password — Solara Field School',
+        subject: 'Choose a new password for Solara Field School',
         hello: (name) => `Hi ${name},`,
         intro: 'Someone asked to change the password of your Solara Field School account. To choose a new one, open this link:',
         button: 'Choose my password',

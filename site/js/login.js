@@ -135,7 +135,7 @@ let notice = null;
 function quickError(reason) {
     const texts = {
         unavailable: tr('Ese inicio rápido todavía no está activo. Entra con tu correo y contraseña.', 'That quick sign-in is not active yet. Sign in with your email and password.'),
-        cancelled: tr('Cancelaste el inicio de sesión. Puedes intentarlo de nuevo o entrar con tu correo.', 'You cancelled the sign-in. You can try again or use your email.'),
+        cancelled: tr('Cancelaste el inicio de sesión. Puedes intentarlo de nuevo o entrar con tu correo.', 'You canceled the sign-in. You can try again or use your email.'),
         expired: tr('El inicio de sesión venció o empezó en otra ventana. Vuelve a intentarlo.', 'The sign-in expired or started in another window. Please try again.'),
         email_unverified: tr('Ya hay una cuenta con ese correo, pero el servicio no confirmó que el correo es tuyo. Inicia sesión con tu contraseña.', 'There is already an account with that email, but the service did not confirm the email is yours. Sign in with your password.'),
         no_email: tr('El servicio no compartió tu correo. Permite compartirlo o crea la cuenta con tu correo y una contraseña.', 'The service did not share your email. Allow it, or create the account with your email and a password.'),
@@ -149,7 +149,7 @@ function render() {
     heading.textContent = titles[mode];
     setTitle(titles[mode]);
     lead.textContent = {
-        login: tr('Accede a tus bitácoras, rutas y proyectos en cualquier momento — todo conectado en un solo lugar.', 'Access your logbooks, paths and projects at any time — all connected in one place.'),
+        login: tr('Tus cursos, notas y certificados en un solo lugar.', 'Your courses, notes and certificates in one place.'),
         signup: tr('Con tu cuenta, tus cursos, tu progreso y tus recibos quedan guardados y los ves desde cualquier dispositivo.', 'With an account, your courses, progress and receipts are saved and available on any device.'),
         forgot: tr('Ingresa el correo asociado a tu cuenta de Solara y te enviaremos un enlace para restablecer tu acceso.', 'Enter the email linked to your Solara account and we will send you a link to restore your access.'),
         reset: tr('Crea una nueva contraseña de al menos 10 caracteres, con letras y números, para proteger tu cuenta.', 'Create a new password of at least 10 characters, with letters and numbers, to protect your account.'),

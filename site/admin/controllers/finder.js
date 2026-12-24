@@ -12,7 +12,7 @@ export function openFinder(sections) {
     if (document.getElementById('adm-dialog').open) return;
     const places = [
         ...sections.map(({ id, label }) => ({ icon: id, label, kind: tr('Sección', 'Section'), href: `#/${id}` })),
-        ...CREATE.filter((item) => can(item.permission)).map((item) => ({ icon: item.icon ?? 'nuevo', label: item.label, kind: item.icon ? tr('Acción', 'Action') : tr('Crear', 'Create'), href: item.href }))
+        ...CREATE.filter((item) => can(item.permission)).map((item) => ({ icon: item.create ? 'nuevo' : item.icon, label: item.label, kind: item.create ? tr('Crear', 'Create') : tr('Acción', 'Action'), href: item.href }))
     ];
     const box = dialog(finderBox(), { guard: false });
     const input = box.querySelector('input');

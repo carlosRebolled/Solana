@@ -1,6 +1,6 @@
 // Estado comercial de un curso y precio que se cobra hoy. Es la única regla de venta: la usan el
 // catálogo, el pago y el acceso a las clases. (La versión de demostración del sitio repite la misma
-// regla en site/js/data.js → saleOf.)
+// regla en site/js/course-sale.js → saleOf.)
 //
 //   soon       Próximamente: sin precio publicado, solo «Avísame».
 //   presale    Early Bird: precio anticipado hasta el día del lanzamiento; las clases se abren ese día.
@@ -8,9 +8,10 @@
 //              todavía vale el precio anticipado; desde el día siguiente, el regular.
 //   hidden     Borrador o archivado: no se vende.
 
+import { schoolDay as schoolToday } from '../../../site/js/school-time.js';
+
 // Las fechas son días de Costa Rica (UTC−6, sin horario de verano).
-const SCHOOL_OFFSET_MS = -6 * 60 * 60 * 1000;
-export const schoolToday = (now = new Date()) => new Date(now.getTime() + SCHOOL_OFFSET_MS).toISOString().slice(0, 10);
+export { schoolToday };
 
 // Las clases se pueden ver hoy: el curso está disponible, o archivado para quien ya lo tiene. En un Early Bird, no
 // hasta el día del lanzamiento. La usan los certificados, los créditos y las opiniones.

@@ -14,6 +14,7 @@ const ICONS = {
 };
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 let open = null; // la pregunta que está a la vista: { mark, answer, finish }
+let count = 0; // cada ventana con sus propios id: si una pregunta sigue a otra, las dos están en la página un instante
 
 export function ask({ title, text = '', options, cancel = '', icon = 'question' }) {
     // Una sola a la vez. Si es la misma (dos toques seguidos), se responde con la que ya está abierta.
@@ -22,13 +23,14 @@ export function ask({ title, text = '', options, cancel = '', icon = 'question' 
     open?.finish(null);
     const risky = !options.some((option) => (option.tone ?? 'primary') === 'primary');
     const box = document.createElement('dialog');
+    const id = `ask-${count += 1}`;
     box.className = 'ask';
     box.dataset.tone = risky ? 'danger' : 'primary';
     box.setAttribute('role', 'alertdialog');
-    box.setAttribute('aria-labelledby', 'ask-title');
-    if (text) box.setAttribute('aria-describedby', 'ask-text');
+    box.setAttribute('aria-labelledby', `${id}-title`);
+    if (text) box.setAttribute('aria-describedby', `${id}-text`);
     box.innerHTML = `<div class="ask-top"></div>
-        <div class="ask-body"><span class="ask-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS[icon] ?? ICONS.question}</svg></span><h2 id="ask-title">${esc(title)}</h2>${text ? `<p id="ask-text">${esc(text)}</p>` : ''}
+        <div class="ask-body"><span class="ask-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS[icon] ?? ICONS.question}</svg></span><h2 id="${id}-title">${esc(title)}</h2>${text ? `<p id="${id}-text">${esc(text)}</p>` : ''}
         <div class="ask-actions"><button class="ask-btn is-cancel" type="button" data-answer="">${esc(cancel || (document.documentElement.lang === 'en' ? 'Cancel' : 'Cancelar'))}</button>${options.map((option, index) => `<button class="ask-btn is-${option.tone ?? 'primary'}" type="button" data-answer="${index}">${esc(option.label)}</button>`).join('')}</div></div>`;
     const asked = { mark };
     open = asked;

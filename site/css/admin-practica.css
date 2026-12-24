@@ -1,0 +1,37 @@
+/* Panel: subtítulos y preguntas de práctica de una clase (views/learning.js). La ficha de la vista previa es la del campus y
+   trae sus estilos de campus-practica.css. */
+.adm-learn { display: grid; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
+.adm-learn > li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 10px; border: 1px solid var(--color-border-soft); border-radius: 8px; }
+.adm-learn > li > span:not([class]) { display: flex; flex: 1 1 220px; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+.adm-learn.is-questions strong { flex: 1 1 100%; font-weight: 600; overflow-wrap: anywhere; }
+.adm-learn-actions { display: flex; gap: 6px; }
+.adm-learn-warn { margin: 0; color: var(--color-error); font-weight: 600; }
+.adm-learn .adm-learn-warn { flex: 1 1 100%; }
+[data-learn] > .adm-btn { margin-bottom: 8px; }
+[data-learn] > small { display: block; font-size: 12px; }
+
+.adm-learn-split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.adm-learn-split textarea[name="text"] { font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.adm-learn-split .adm-file-pick { margin-bottom: 12px; }
+.adm-learn-split .adm-form.is-pairs { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }
+.adm-learn-preview { position: sticky; top: 16px; display: grid; gap: 10px; min-width: 0; padding: 14px; border: 1px solid var(--color-border-soft); border-radius: 10px; background: var(--color-section); }
+.adm-learn-preview > h3 { margin: 0; font-size: 15px; }
+.adm-learn-preview > p { margin: 0; }
+.adm-learn-preview > ol { max-height: 340px; margin: 0; padding: 0; overflow-y: auto; list-style: none; border-top: 1px solid var(--color-border-soft); }
+.adm-learn-preview > ol > li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 8px; padding: 7px 2px; border-bottom: 1px solid var(--color-border-soft); font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; }
+.adm-learn-preview > ol > li > span:first-child { color: var(--color-accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+.adm-learn-views { display: flex; flex-wrap: wrap; gap: 6px; }
+.adm-learn-views .adm-btn[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
+.adm-learn-preview.practica { container: practica / inline-size; }
+.adm-learn-kinds { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.adm-learn-options { display: grid; gap: 10px; margin: 0 0 10px; padding: 0; list-style: none; }
+.adm-learn-options > li { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 8px 14px; padding: 10px 12px; border: 1px solid var(--color-border-soft); border-radius: 8px; }
+.adm-learn-options > li:has(input:checked) { border-color: var(--color-accent); }
+.adm-learn-right { display: flex; grid-row: 1; grid-column: 1 / -1; min-height: 30px; padding-right: 80px; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.adm-learn-right input, .adm-learn-kinds input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-accent); }
+.adm-learn-options .adm-btn { grid-row: 1; grid-column: -2 / -1; justify-self: end; }
+@media (max-width: 760px) {
+    .adm-learn-split { grid-template-columns: minmax(0, 1fr); }
+    .adm-learn-preview { position: static; }
+    .adm-learn-actions { flex: 1 1 100%; }
+}

@@ -2,11 +2,10 @@
 // esa clase; las imágenes subidas desde el panel salen de R2 y las demás del sitio estático.
 import { json } from '../lib/http.js';
 import { currentUser } from '../lib/auth.js';
-import { fromBucket, fromAssets } from '../lib/streaming.js';
+import { asDownload, fromBucket, fromAssets } from '../lib/streaming.js';
 import { lessonAccess } from '../policies/LessonPolicy.js';
 import { LessonFile } from '../models/LessonFile.js';
 import { siteImageReplaced, siteFileReplaced } from '../services/SiteMediaService.js';
-import { securityHeaders } from '../lib/http.js';
 
 const IMAGE = /^[a-z0-9]+(?:-[a-z0-9]+)*\.(?:jpg|jpeg|png|webp|svg)$/;
 // Copias livianas de las fotos del sitio (site/js/photos.js): /media/480/field.webp, /media/1400/field.webp, y la que sale
@@ -86,11 +85,5 @@ export async function downloadLessonFile(request, env, { id }) {
     if (!allowed) return denied(reason);
     const object = await env.FILES.get(file.key);
     if (!object) return error(404, 'not_found', 'No se encontró el archivo.');
-    const headers = securityHeaders(new Headers());
-    headers.set('Content-Type', file.content_type);
-    headers.set('Content-Length', String(file.size));
-    headers.set('Content-Disposition', `attachment; filename="${file.name.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(file.name)}`);
-    headers.set('Cache-Control', 'private, no-store');
-    headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
-    return new Response(object.body, { headers });
+    return asDownload(object, file);
 }

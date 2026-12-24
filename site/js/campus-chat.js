@@ -4,7 +4,9 @@
 import { backend, account } from './data.js';
 import { tr, esc, getSession, onLanguage } from './ui.js';
 import { openHelp } from './help-chat.js';
+import { popsUp } from './campus-popups.js';
 import { LIMIT, chat, connect, load, loadOlder, plan, typed, send, retry, discard, saveDraft, restoreDraft, watchDemo } from './campus-chat-store.js';
+import { setupQuick } from './campus-quick.js';
 import { icon, topics, page, pieces, stateText, demoNote, emptyBox, failedBox, staffBox, loadingBox, readContext, sameContext, contextLabel } from './campus-chat-view.js';
 
 const NEAR = 60; // a esta distancia del final se cuenta como leyendo lo último
@@ -16,6 +18,7 @@ let opener = null; // a dónde vuelve el foco al cerrar
 let missed = 0; // mensajes que llegaron mientras se leía más arriba
 let dismissed = null; // tema que la persona quitó o ya envió: no se vuelve a poner solo
 let appliedHash = '';
+let quick = null; // «Preguntas rápidas» (campus-quick.js)
 let place = null; // por dónde iba quien lee mensajes de más arriba (null: abajo, en lo último)
 const el = (name) => box.querySelector(`[data-chat="${name}"]`);
 
@@ -37,7 +40,7 @@ export function setupChat(campusTools) {
     onLanguage(() => { texts(); draw({ first: true }); });
     let seen = account.chatUnread;
     addEventListener('solara:chat', () => {
-        if (account.chatUnread > seen && !isOpen()) announce(account.chatUnread);
+        if (account.chatUnread > seen && !isOpen() && popsUp('equipo')) announce(account.chatUnread);
         seen = account.chatUnread;
         count();
     });
@@ -72,18 +75,26 @@ export function chatReady(route) {
 }
 
 // Abre el chat desde cualquier botón del campus. `context`: «course:<id>», «lesson:<id>:<n>», «order:<id>» o el objeto.
-export function openChat({ context = null } = {}) {
+// `draft`: cómo empieza el mensaje («At 0:34 of the video: »). Solo se pone con el cuadro vacío, y se quita si no se siguió escribiendo.
+let started = '';
+export function openChat({ context = null, draft = '' } = {}) {
     if (!box) return;
     const about = context && readContext(context);
     if (about) setContext(about);
+    if (!chat.draft.trim() || (started && chat.draft.trim() === started.trim())) {
+        if (draft || chat.draft) { chat.draft = draft; saveDraft(); el('text').value = draft; measure(); }
+        started = draft;
+    }
     if (inSection()) el('text').focus(); else setOpen(true, { suggested: !about });
 }
 document.addEventListener('click', (event) => {
+    const toggle = event.target.closest('[data-chat-toggle]');
+    if (toggle && box) { if (panel.hidden) openChat(); else setOpen(false); return; }
     const button = event.target.closest('[data-open-chat]');
     if (!button || !box) return;
     event.preventDefault();
     button.closest('.toast-stack > *')?.closeToast?.();
-    openChat({ context: button.dataset.openChat || null });
+    openChat({ context: button.dataset.openChat || null, draft: button.dataset.chatDraft ?? '' });
 });
 
 // ── Armado ─────────────────────────────────────────────────────────────────────────────────
@@ -111,11 +122,14 @@ function build() {
             <p class="chat-chip" data-chat="chip" hidden><span data-chat="about"></span><button type="button" data-chat="unchip">${icon('close')}</button></p>
             <div class="chat-field">
                 <label class="sr-only" for="chat-text" data-chat="label"></label>
-                <textarea id="chat-text" data-chat="text" rows="1" enterkeyhint="send" aria-describedby="chat-hint chat-count"></textarea>
-                <button class="chat-send" type="submit" data-chat="send">${icon('send')}</button>
+                <textarea id="chat-text" data-chat="text" rows="1" enterkeyhint="send" aria-describedby="chat-hint chat-count" aria-controls="chat-quick-list" aria-haspopup="listbox" aria-autocomplete="list"></textarea>
+                <div class="chat-field-row"><button class="chat-quick" type="button" data-chat="quick" aria-haspopup="listbox" aria-expanded="false" aria-controls="chat-quick-list">${icon('bolt')}<span></span>${icon('up')}</button>
+                    <button class="chat-send" type="submit" data-chat="send">${icon('send')}</button></div>
+                <ul class="chat-quick-list" id="chat-quick-list" role="listbox" data-chat="topics" hidden></ul>
+                <span class="sr-only" role="status" data-chat="found"></span>
             </div>
             <div class="chat-foot"><span id="chat-hint" class="chat-hint" data-chat="hint"></span><span id="chat-count" class="chat-letters" data-chat="count" role="status"></span>
-                <button type="button" class="chat-link" data-chat-form data-chat="feedback"></button></div>
+                <a class="chat-link chat-call" href="#chat/llamada" data-chat="call"></a><button type="button" class="chat-link" data-chat-form data-chat="feedback"></button></div>
         </form>`;
     panel = document.createElement('div');
     panel.className = 'chat-panel';
@@ -133,15 +147,25 @@ function build() {
     document.body.append(panel, launcher);
 
     launcher.addEventListener('click', () => (panel.hidden ? openChat() : setOpen(false)));
-    // Al bajar por la página queda solo el ícono, para tapar lo menos posible de lo que se lee.
-    const shrink = () => launcher.classList.toggle('is-down', scrollY > 240);
+    // Al bajar por la página queda solo el ícono, para tapar lo menos posible de lo que se lee. En el celular se quita al bajar
+    // y vuelve al subir o al llegar al final (css/campus-inicio.css); con mensajes sin leer se queda.
+    let before = scrollY;
+    const shrink = () => {
+        launcher.classList.toggle('is-down', scrollY > 240);
+        const end = innerHeight + scrollY > document.documentElement.scrollHeight - 160;
+        if (Math.abs(scrollY - before) < 12 && !end) return;
+        launcher.classList.toggle('is-away', scrollY > before && scrollY > 120 && !end && panel.hidden);
+        before = scrollY;
+    };
     addEventListener('scroll', shrink, { passive: true });
+    addEventListener('hashchange', () => launcher.classList.remove('is-away'));
     shrink();
     el('close').addEventListener('click', () => setOpen(false));
     el('older').addEventListener('click', loadOlder);
     el('jump').addEventListener('click', () => { toEnd(); el('text').focus({ preventScroll: true }); });
     el('unchip').addEventListener('click', () => { dismissed = chat.context; setContext(null); el('text').focus(); });
     el('form').addEventListener('submit', (event) => { event.preventDefault(); submit(); });
+    quick = setupQuick({ text: el('text'), button: el('quick'), list: el('topics'), status: el('found'), choose: startWith });
     el('text').addEventListener('input', () => { chat.draft = el('text').value; saveDraft(); measure(); typed(); });
     el('text').addEventListener('keydown', (event) => {
         // Enter envía y Mayús + Enter baja de línea. Al elegir una palabra del teclado (acentos, otros idiomas) no se envía.
@@ -197,6 +221,7 @@ function texts() {
     el('label').textContent = tr('Tu mensaje', 'Your message');
     el('text').placeholder = tr('Escribe tu mensaje…', 'Write your message…');
     el('hint').textContent = tr('Enter envía · Mayús + Enter baja de línea', 'Enter sends · Shift + Enter adds a line');
+    quick.texts();
     el('feedback').textContent = tr('Enviar un comentario o una queja', 'Send a comment or a complaint');
     count();
 }
@@ -306,12 +331,13 @@ function suggest() {
     setContext(here);
 }
 
-function startWith(id) {
+// `replace`: lo escrito era solo la palabra con la que se buscó el tema.
+function startWith(id, { replace = false } = {}) {
     const list = topics();
     const { start } = list.find((topic) => topic.id === id);
     // Lo escrito se conserva: solo se cambia el comienzo que haya puesto otro tema.
     const before = list.find((topic) => chat.draft.startsWith(topic.start.trimEnd()));
-    const rest = (before ? chat.draft.slice(before.start.trimEnd().length) : chat.draft).trimStart();
+    const rest = replace ? '' : (before ? chat.draft.slice(before.start.trimEnd().length) : chat.draft).trimStart();
     chat.draft = start + rest;
     saveDraft();
     const text = el('text');
@@ -325,6 +351,7 @@ function submit() {
     const body = chat.draft.trim();
     if (!body || body.length > LIMIT || chat.staff) return;
     const { context } = chat;
+    quick.close();
     chat.draft = '';
     chat.context = null;
     if (context) dismissed = context;
@@ -345,7 +372,13 @@ function begin(from = null) {
     if (from !== null) el('log').scrollTop = from;
 }
 
+// En el aula el botón flotante caía sobre el temario o la guía: ahí va en la barra de la clase, junto a la campana (campus-aula.css
+// esconde el flotante). El botón a la vista es a donde vuelve el foco.
+export const chatButton = () => `<button class="campus-bell aula-chat" type="button" data-chat-toggle aria-expanded="${Boolean(panel) && !panel.hidden}" aria-controls="chat-panel" aria-label="${chatName()}">${icon('chat')}<span class="inbox-count" data-chat-count aria-hidden="true"${account.chatUnread ? '' : ' hidden'}>${account.chatUnread > 9 ? '9+' : account.chatUnread || 0}</span></button>`;
+const shownButton = () => (launcher.getClientRects().length ? launcher : document.querySelector('[data-chat-toggle]') ?? launcher);
+
 function setOpen(open, { focus = true, suggested = false } = {}) {
+    if (!open) quick.close();
     if (open === !panel.hidden) { if (open && focus) el('text').focus(); return; }
     const had = panel.contains(document.activeElement);
     if (open) {
@@ -355,7 +388,7 @@ function setOpen(open, { focus = true, suggested = false } = {}) {
         move(panel);
     }
     panel.hidden = !open;
-    launcher.setAttribute('aria-expanded', String(open));
+    for (const button of [launcher, ...document.querySelectorAll('[data-chat-toggle]')]) button.setAttribute('aria-expanded', String(open));
     fit();
     count();
     if (open) {
@@ -363,7 +396,7 @@ function setOpen(open, { focus = true, suggested = false } = {}) {
         begin();
         if (focus) (chat.staff ? el('close') : el('text')).focus({ preventScroll: true });
     } else if (focus && (had || document.activeElement === document.body)) {
-        const back = opener?.isConnected && opener !== document.body && opener.getClientRects().length ? opener : launcher;
+        const back = opener?.isConnected && opener !== document.body && opener.getClientRects().length ? opener : shownButton();
         back.focus({ preventScroll: true });
     }
 }
@@ -392,13 +425,17 @@ function fit() {
 }
 
 // Número sin leer en el botón, y en su nombre para quien no lo ve.
+function chatName() {
+    const total = account.chatUnread;
+    const unread = total === 1 ? tr('1 mensaje sin leer', '1 unread message') : tr(`${total} mensajes sin leer`, `${total} unread messages`);
+    return `${!panel || panel.hidden ? tr('Chat con el equipo', 'Chat with the team') : tr('Cerrar el chat', 'Close chat')}${total ? `, ${unread}` : ''}`;
+}
 function count() {
     const total = account.chatUnread;
     const badge = launcher.querySelector('.chat-badge');
     badge.hidden = !total;
     badge.textContent = !total ? '' : total > 9 ? '9+' : String(total);
-    const unread = total === 1 ? tr('1 mensaje sin leer', '1 unread message') : tr(`${total} mensajes sin leer`, `${total} unread messages`);
-    launcher.setAttribute('aria-label', `${panel.hidden ? tr('Chat con el equipo', 'Chat with the team') : tr('Cerrar el chat', 'Close chat')}${total ? `, ${unread}` : ''}`);
+    for (const button of [launcher, ...document.querySelectorAll('[data-chat-toggle]')]) button.setAttribute('aria-label', chatName());
 }
 
 function announce(total) {
@@ -409,7 +446,7 @@ function announce(total) {
 // El formulario de siempre (help-chat.js). Al cerrarlo, el foco vuelve a donde se abrió.
 function openForm(from) {
     const help = document.getElementById('solara-help-panel');
-    const back = panel.contains(from) ? launcher : from;
+    const back = panel.contains(from) ? shownButton() : from;
     setOpen(false, { focus: false });
     openHelp();
     const watch = new MutationObserver(() => {

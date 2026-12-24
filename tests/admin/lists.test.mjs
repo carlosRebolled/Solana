@@ -127,7 +127,7 @@ test('estudiantes de un curso: con permiso, sus nombres; sin él, solo los total
     const students = [{ id: 'u1', full_name: EVIL, email: 'a@b.c', status: 'active', source: 'purchase', granted_at: '2026-12-01T15:00:00.000Z', done: 1, lessons: 4, last_at: '2026-12-02T15:00:00.000Z', folio: 'SOL-1', state: 'active' }];
     const base = { course: { id: 'campo', title: 'Campo' }, totals, days: 14 };
     const full = studentsPage({ data: { ...base, students, ...page(students) }, filters: { avance: 'avanzando' }, exportUrl: '/x', canMail: true, canNotify: true });
-    assert.match(full, /href="#\/notificaciones\?nuevo=1&amp;curso=campo"/);
+    assert.match(full, /href="#\/notificaciones\?nuevo=1&amp;curso=campo&amp;parte=active&amp;dias=14"/);
     assert.match(full, /1 de 4 clases/);
     assert.match(full, /Sin avanzar hace 14 días \(0\)/);
     assert.doesNotMatch(full, /<img src=x/);

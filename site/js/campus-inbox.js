@@ -6,6 +6,7 @@ import { backend, account } from './data.js';
 import { api, isExpired, setUnread, tellOtherTabs, refreshAccount, INBOX_SEEN } from './backend.js';
 import { launchText } from './course-sale.js';
 import { dayKey } from './campus-activity.js';
+import { popsUp, popupGroup, popupsButton, setupPopups } from './campus-popups.js';
 import { demoInbox, onDemoInbox, setupDemoInbox } from './campus-inbox-demo.js';
 
 const PANEL = 8; // cuántas muestra la ventana de la campana
@@ -13,7 +14,9 @@ const EVERY = 60_000;
 const ICON_OF = {
     notice: 'megaphone', news: 'megaphone', answer: 'chat', reply: 'chat', chat: 'chat', course_open: 'book', course_date: 'calendar', course_available: 'cap', lessons: 'playFill', access: 'book',
     access_removed: 'lock', scholarship: 'cap', certificate: 'award', certificate_revoked: 'award', certificate_restored: 'award', purchase: 'card', payment_failed: 'card', refund: 'cash',
-    credits: 'coin', referral: 'coin', password: 'shield', welcome: 'bell', opens: 'calendar'
+    credits: 'coin', referral: 'coin', password: 'shield', welcome: 'bell', opens: 'calendar', week: 'flag', profile: 'pencil',
+    call_confirmed: 'calendar', call_changed: 'calendar', call_proposed: 'calendar', call_cancelled: 'calendar', call_today: 'calendar',
+    assignment: 'book', assignment_due: 'calendar', assignment_graded: 'award', assignment_returned: 'chat'
 };
 
 let tools = null; // { icon, ago, toast, inboxChanged }
@@ -194,12 +197,15 @@ function announce(fresh, first) {
     if (backend && arrived.some((item) => item.kind === 'chat')) refreshAccount().catch(() => { /* se pone al día al volver */ });
     const list = arrived.filter((item) => item.kind !== 'chat');
     if (!list.length) return;
+    // Lo que la persona pidió que no salte en pantalla llega igual a la bandeja, y se dice en voz alta si la tiene abierta.
+    if (!panel().open && !inSection()) list.splice(0, list.length, ...list.filter((item) => !popupGroup(item) || popsUp(popupGroup(item))));
+    if (!list.length) return;
     const text = list.length === 1 ? textOf(list[0]).title : tr(`Tienes ${list.length} notificaciones nuevas.`, `You have ${list.length} new notifications.`);
     // Con la bandeja a la vista ya se ve llegar: solo se dice en voz alta.
     if (panel().open || inSection()) { setTimeout(() => say(`${tr('Nueva notificación', 'New notification')}: ${text}`), 0); return; }
     const [only] = list;
     const link = list.length === 1 ? `<a href="${esc(hrefOf(only))}" data-inbox-open="${esc(only.id)}">${esc(text)}</a>` : `<a href="#notificaciones">${esc(text)}</a>`;
-    tools.toast(link, { tone: 'bell', key: 'bandeja', title: tr('Nueva notificación', 'New notification'), seconds: 10 });
+    tools.toast(link, { tone: 'bell', key: 'bandeja', title: tr('Nueva notificación', 'New notification'), seconds: 10, kinds: list.map((item) => item.kind) });
 }
 
 // ── Lo que se ve ───────────────────────────────────────────────────────────────────────────
@@ -290,7 +296,7 @@ function sectionList() {
         ${page.next ? `<div class="inbox-more">${page.more === 'failed' ? `<p role="alert">${tr('No pudimos traer las anteriores.', 'We couldn’t load the earlier ones.')}</p>` : ''}<button class="btn btn-outline btn-small" type="button" data-inbox-more ${page.more === 'loading' ? 'aria-busy="true"' : ''}>${page.more === 'loading' ? tr('Cargando…', 'Loading…') : tr('Ver anteriores', 'Show earlier')}</button></div>` : ''}`;
 }
 const sectionHtml = () => `<div class="campus-page-head is-row"><div><h1 id="view-title" tabindex="-1">${tr('Notificaciones', 'Notifications')}</h1>
-            <p class="campus-sub">${tr('Lo que te escribe el equipo de Solara y las novedades de tus cursos, tu cuenta y tus pagos.', 'Messages from the Solara team and news about your courses, account and payments.')}${backend ? '' : ` ${tr('En esta demostración salen de lo que haces en este navegador.', 'In this demo they come from what you do in this browser.')}`}</p></div>${readAllButton()}</div>
+            <p class="campus-sub">${tr('Lo que te escribe el equipo de Solara y las novedades de tus cursos, tu cuenta y tus pagos.', 'Messages from the Solara team and news about your courses, account and payments.')}${backend ? '' : ` ${tr('En esta demostración salen de lo que haces en este navegador.', 'In this demo they come from what you do in this browser.')}`}</p></div><div class="inbox-head-actions">${readAllButton()}${popupsButton(tools.icon)}</div></div>
         <div class="campus-chips" id="inbox-filters" role="group" aria-label="${tr('Filtrar las notificaciones', 'Filter notifications')}">${filters().map(([name, label, total]) => `<button type="button" data-inbox-filter="${name}" aria-pressed="${name === filter}">${label} <span>${total}</span></button>`).join('')}</div>
         <div class="campus-box inbox-box">${sectionList()}</div>`;
 export const inboxView = () => `<div class="inbox-page" id="inbox-section">${sectionHtml()}</div><p class="sr-only" role="status" data-inbox-live></p>`;
@@ -373,6 +379,7 @@ function closePanel({ focus = true } = {}) {
 export function setupInbox(shared) {
     if (!getSession() || (backend && !account.user)) return;
     tools = shared;
+    setupPopups();
     // Recién publicado el sitio, el navegador puede traer la página anterior del campus, que no tiene esta ventana.
     if (!panel()) document.body.insertAdjacentHTML('beforeend', '<dialog class="campus-inbox" id="campus-inbox" aria-labelledby="inbox-title"><div class="inbox-panel"></div><p class="sr-only" role="status" data-inbox-live></p></dialog>');
     panel().addEventListener('close', () => { for (const bell of document.querySelectorAll('[data-inbox-toggle]')) bell.setAttribute('aria-expanded', 'false'); });

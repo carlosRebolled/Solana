@@ -4,6 +4,7 @@
 // código de la demostración, aquí en Node, para poder cortar la red, vencer la sesión o demorar una subida.
 import { test, expect } from '@playwright/test';
 import { answerAsk } from './ask.mjs';
+import { NO_HOURS, cleanHours } from '../../site/js/call-rules.js';
 
 const memory = new Map();
 globalThis.localStorage = { getItem: (key) => memory.get(key) ?? null, setItem: (key, value) => memory.set(key, String(value)), removeItem: (key) => memory.delete(key) };
@@ -142,7 +143,7 @@ test('mensajes: guardar uno no borra la nota que se escribe en otro', async ({ p
     for (const index of [0, 1]) await cards.nth(index).locator('summary').click();
     await cards.nth(1).locator('[name="admin_note"]').fill('Nota a medias');
     await cards.nth(0).locator('[name="admin_note"]').fill('Respondido');
-    await cards.nth(0).locator('[type="submit"]').click();
+    await cards.nth(0).locator('.adm-msg-note [type="submit"]').click();
     await expect(page.locator('.adm-toast', { hasText: 'Mensaje actualizado.' })).toBeVisible();
     await expect(cards.nth(0).locator('[name="admin_note"]')).toHaveValue('Respondido');
     await expect(cards.nth(1).locator('[name="admin_note"]')).toHaveValue('Nota a medias');
@@ -194,7 +195,7 @@ test('formularios: el error marca el campo con el nombre que se ve; un número v
     const before = await course.inputValue();
     await course.fill('');
     await rewards.locator('[type="submit"]').click();
-    await expect(rewards.locator('.adm-error')).toContainText('Escribe un número en «Créditos: Cada curso terminado»');
+    await expect(rewards.locator('.adm-error')).toContainText('Escribe un número en «Cada curso terminado»');
     await expect(course).toBeFocused();
     await go(page, '#/panel');
     await go(page, '#/ajustes');
@@ -634,6 +635,37 @@ const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), 
 test.describe('con servidor', () => {
     // El servidor simulado guarda sus datos en este proceso: una prueba a la vez.
     test.describe.configure({ mode: 'default' });
+
+    test('llamadas: la primera vez, con guardar las horas ya se pueden elegir; sin la casilla, dice que falta publicarlo', async ({ page }) => {
+        const server = await openWithServer(page);
+        const sent = [];
+        server.before = async (key, route) => {
+            if (!key.endsWith(' /api/admin/calls/hours')) return false;
+            const hours = key.startsWith('PUT') ? route.request().postDataJSON().hours : null;
+            try { if (hours) sent.push(cleanHours(hours)); } catch (problem) { await route.fulfill({ status: 400, json: { error: { code: 'bad_request', message: problem.message, details: { field: 'week' } } } }); return true; }
+            await route.fulfill({ json: { hours: hours ?? NO_HOURS, updated_at: hours ? '2026-12-23T12:00:00.000Z' : null, slots: [] } });
+            return true;
+        };
+        await page.evaluate(() => { location.hash = '#/llamadas?ver=horario'; });
+        const publish = page.locator('#call-hours [name="open"]');
+        const save = page.getByRole('button', { name: 'Guardar horario' });
+        await expect(publish).toBeChecked();
+        await expect(page.locator('#call-preview')).toContainText('Agrega las horas de un día');
+        // Sin horas no hay nada que publicar.
+        await save.click();
+        await expect(page.locator('#call-hours .adm-error')).toContainText('Agrega las horas de al menos un día');
+        await page.locator('[data-weekday="1"] [data-range-add]').click();
+        await expect(page.locator('#call-preview')).toContainText('horas libres');
+        await save.click();
+        await expect(page.locator('.adm-toast', { hasText: 'Horario guardado y publicado.' })).toBeVisible();
+        expect(sent.at(-1)).toMatchObject({ open: true, week: { 1: [['09:00', '12:00']] } });
+        await publish.uncheck();
+        await save.click();
+        await expect(page.locator('.adm-toast', { hasText: 'Horario guardado, pero sin publicar.' })).toBeVisible();
+        expect(sent.at(-1).open).toBe(false);
+        // Ya guardado sin publicar, la casilla no se marca sola.
+        await expect(publish).not.toBeChecked();
+    });
 
     test('cambiar el correo de quien entra con Google: explica por qué hay que darle un enlace', async ({ page }) => {
         const server = await openWithServer(page);

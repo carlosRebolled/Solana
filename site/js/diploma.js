@@ -8,14 +8,14 @@ const HEIGHT = 850;
 const CENTER = WIDTH / 2;
 const { paper: PAPER, ink: INK, soft: SOFT, forest: FOREST, lime: LIME, brown: BROWN } = COLORS;
 
-const words = {
-    es: { kicker: 'Certificado de finalización', certify: 'Se certifica que', completed: 'completó todas las clases del curso', lessons: 'Clases', lesson: (n) => `${n} ${n === 1 ? 'clase' : 'clases'}`, issued: 'Fecha de emisión', folio: 'Folio', verify: 'Verifica este certificado', note: 'Certificado de finalización. No es una acreditación profesional oficial.', demo: 'Demostración · sin validez', pending: 'En emisión', file: 'solara-certificado', locale: 'es-CR' },
-    en: { kicker: 'Certificate of completion', certify: 'This certifies that', completed: 'completed every lesson of the course', lessons: 'Lessons', lesson: (n) => `${n} ${n === 1 ? 'lesson' : 'lessons'}`, issued: 'Issue date', folio: 'Number', verify: 'Verify this certificate', note: 'Certificate of completion. It is not an official professional accreditation.', demo: 'Demo · not valid', pending: 'Being issued', file: 'solara-certificate', locale: 'en-US' }
+export const words = {
+    es: { kicker: 'Certificado de finalización', certify: 'Se certifica que', completed: 'completó todas las clases del curso', lessons: 'Clases', lesson: (n) => `${n} ${n === 1 ? 'clase' : 'clases'}`, issued: 'Fecha de emisión', folio: 'Folio', verify: 'Verifica este certificado', note: 'Certificado de finalización. No es una acreditación profesional oficial.', demo: 'Demostración · sin validez', revoked: 'Anulado', pending: 'En emisión', file: 'solara-certificado', locale: 'es-CR' },
+    en: { kicker: 'Certificate of completion', certify: 'This certifies that', completed: 'completed every lesson of the course', lessons: 'Lessons', lesson: (n) => `${n} ${n === 1 ? 'lesson' : 'lessons'}`, issued: 'Issue date', folio: 'Number', verify: 'Verify this certificate', note: 'Certificate of completion. It is not an official professional accreditation.', demo: 'Demo · not valid', revoked: 'Revoked', pending: 'Being issued', file: 'solara-certificate', locale: 'en-US' }
 };
-const longDate = (value, language) => new Intl.DateTimeFormat(words[language].locale, { dateStyle: 'long' }).format(new Date(value));
+export const longDate = (value, language) => new Intl.DateTimeFormat(words[language].locale, { dateStyle: 'long' }).format(new Date(value));
 
 // Curvas de nivel de un mapa, muy tenues: la marca de agua del papel.
-function contours(ctx, cx, cy, first, step, count, phase) {
+export function contours(ctx, cx, cy, first, step, count, phase) {
     for (let ring = 0; ring < count; ring++) {
         const base = first + ring * step * (1 + ring * 0.035);
         ctx.beginPath();
@@ -46,7 +46,7 @@ function notched(ctx, inset, radius) {
 }
 
 // Sello con el borde ondulado, el nombre de la escuela alrededor y la flor al centro.
-function seal(ctx, x, y, radius, image) {
+export function seal(ctx, x, y, radius, image) {
     const waves = 40;
     ctx.beginPath();
     for (let point = 0; point <= waves * 8; point++) {
@@ -99,7 +99,7 @@ function qr(paper, url, left, top, side) {
 
 /**
  * Dibuja el diploma. `data`: { language, name, title, lessons, issuedAt, folio, verify, state }. `state` es 'valid',
- * 'demo' (marca de agua: no tiene validez) o 'pending' (todavía sin folio). `pixels` es el ancho del dibujo.
+ * 'demo' (marca de agua: no tiene validez), 'revoked' (cruzado con «Anulado») o 'pending' (todavía sin folio). `pixels` es el ancho del dibujo.
  */
 export async function drawDiploma(data, { pixels = 1650, canvas } = {}) {
     const text = words[data.language];
@@ -178,6 +178,26 @@ export async function drawDiploma(data, { pixels = 1650, canvas } = {}) {
         ctx.fillText(text.demo.toUpperCase(), 0, 0, 1040);
         ctx.restore();
         paper.texts.push({ text: text.demo, x: 100, y: 450, size: 40 });
+    }
+    // El mismo rótulo que le pone el campus a un certificado anulado.
+    if (data.state === 'revoked') {
+        const label = text.revoked.toUpperCase();
+        ctx.save();
+        ctx.translate(CENTER, 430);
+        ctx.rotate(-0.175);
+        ctx.font = `600 64px ${SANS}`;
+        if ('letterSpacing' in ctx) ctx.letterSpacing = '9px';
+        const wide = ctx.measureText(label).width + 90;
+        ctx.fillStyle = PAPER;
+        ctx.strokeStyle = '#B3261E';
+        ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.roundRect(-wide / 2, -56, wide, 112, 18); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#B3261E';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, 4, 4);
+        ctx.restore();
+        paper.texts.push({ text: text.revoked, x: 100, y: 450, size: 40 });
     }
     return paper;
 }

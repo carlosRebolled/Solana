@@ -137,10 +137,14 @@ test('mensajes: la colaboradora responde en el chat, pasa otro a la administraci
     await guest.locator('summary').click();
     await guest.locator('[name="admin_note"]').fill('Pide factura');
     await guest.locator('[data-escalate="yes"]').click();
-    // La nota que estaba escrita se guarda con el cambio y el mensaje sigue abierto.
+    await box(page).getByText('Un pago').click();
+    await box(page).locator('[type="submit"]').click();
+    // La nota que estaba escrita se guarda con el cambio, y el mensaje pasa de «Por atender» a «Con la administración».
+    await expect(guest).toHaveCount(0);
+    await page.locator('.adm-chips a', { hasText: 'Con la administración (1)' }).click();
+    await guest.locator('summary').click();
     await expect(guest.locator('[data-escalate="no"]')).toBeVisible();
     await expect(guest.locator('[name="admin_note"]')).toHaveValue('Pide factura');
-    await expect(page.locator('.adm-chips a', { hasText: 'Para la administración (1)' })).toBeVisible();
 
     await openPanel(page, 'admin');
     await page.locator('.adm-pending li', { hasText: 'espera a la administración' }).getByRole('link').click();
@@ -151,7 +155,9 @@ test('mensajes: la colaboradora responde en el chat, pasa otro a la administraci
 
 test('inicio: cada rol ve lo que tiene por hacer; «Qué puedes hacer aquí» recuerda si se cerró', async ({ page }) => {
     await openPanel(page, 'editor');
-    for (const title of ['Chats sin responder', 'Mensajes por atender', 'Cursos por completar', 'Tus artículos', 'Lo último que hiciste']) await expect(page.locator('#adm-main h2', { hasText: title })).toBeVisible();
+    for (const title of ['Te esperan', 'Tus artículos', 'Lo último que hiciste']) await expect(page.locator('#adm-main h2', { hasText: title })).toBeVisible();
+    // Cada asunto, con su cuenta y su enlace. Lo que está al día se dice en un renglón, sin una caja vacía.
+    for (const [id, text] of [['chats', 'Chats sin responder'], ['messages', 'Mensajes por atender'], ['courses', /Cursos por completar|Todos los cursos tienen/]]) await expect(page.locator(`#work-${id}`)).toContainText(text);
     await expect(page.locator('#adm-main')).not.toContainText('Ingresos');
     await expect(page.locator('#adm-who')).toContainText('Colaborador');
     const guide = page.locator('#role-guide');
@@ -163,7 +169,7 @@ test('inicio: cada rol ve lo que tiene por hacer; «Qué puedes hacer aquí» re
     await expect(guide).toBeVisible();
     await expect(guide).not.toHaveAttribute('open', '');
     // Desde el inicio se abre directo el mensaje.
-    await page.locator('#work-messages .adm-todo a').first().click();
+    await page.locator('#work-waiting .adm-todo a[href^="#/mensajes"]').first().click();
     await expect(page.locator('.adm-msg[open]')).toHaveCount(1);
 
     await openPanel(page, 'admin');

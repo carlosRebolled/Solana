@@ -3,12 +3,14 @@
 // velocidad, paso automático a la siguiente, modo cine, ventana flotante, pantalla completa,
 // «Reanudar» donde quedaste y atajos de teclado. DEMOSTRACIÓN: el progreso, las posiciones, las
 // marcas y las notas son los de este navegador (los mismos que usa el campus).
-import { demoAccount, findCourse, isForSale, saleState, backend, payments } from './data.js';
+import { findCourse, isForSale, saleState, backend, payments } from './data.js';
 import { $, tr, esc, price, courseText, levelText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, ring } from './ui.js';
+import { calm } from './motion.js';
 import { hasAccess, isLessonUnlocked } from './entitlements.js';
 import { store, recordLesson, addWatchSeconds, readPosition, savePosition, readMarks, addMark, removeMark, readPrefs, savePrefs, onLeave } from './campus-activity.js';
 import { connection } from './backend.js';
 import { openingDate, videoProblem, fileSize } from './lesson-content.js';
+import { videoLine } from './lesson-extras.js';
 import { refreshNotes, noteHint, paintNoteStatus } from './notebook.js';
 import { posterUrl } from './photos.js';
 
@@ -25,6 +27,9 @@ const icon = {
     volume: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     muted: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="m16 9 5 6m0-6-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     mark: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    tick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    remove: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     theater: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
     pip: '<svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor"/></svg>',
@@ -78,7 +83,7 @@ function renderLocked() {
     // Un Early Bird se reserva: pagar no abre sus clases hasta el día del lanzamiento.
     const opens = saleState(course) === 'presale' ? openingDate(course) : '';
     center.innerHTML = `<div class="pl-lock">
-            <span class="pl-lock-icon" aria-hidden="true">🔒</span>
+            <span class="pl-lock-icon" aria-hidden="true">${icon.lock}</span>
             <h2>${tr('Esta clase está bloqueada', 'This lesson is locked')}</h2>
             <p>${!isForSale(course)
                 ? tr('El curso todavía no está a la venta.', 'The course is not on sale yet.')
@@ -153,17 +158,17 @@ function renderPage() {
         ${files.length ? `<h2>${tr('Archivos de la clase', 'Lesson files')}</h2>
         <ul class="pl-files">${files.map((file) => `<li><a class="pl-link" href="./api/lesson-files/${encodeURIComponent(file.id)}" download>${esc(file.name)}</a> <span class="pl-muted">${fileSize(file.size)}</span></li>`).join('')}</ul>` : ''}
         <h2>${tr('Sobre el curso', 'About the course')}</h2><p class="pl-muted">${esc(text().description)}</p>
-        ${lang() === 'en' ? '<p class="pl-muted">Sample video in Spanish. The lesson text is available in English.</p>' : ''}`;
+        ${videoLine(course, index) ? `<p class="pl-muted">${videoLine(course, index)}</p>` : ''}`;
     $('outline-ring').innerHTML = ring(percent, 56);
     $('outline-meta').textContent = `${completed} ${tr('de', 'of')} ${lessonCount(total)} ${total === 1 ? tr('completada', 'completed') : tr('completadas', 'completed')}`;
     const marks = readMarks().filter((mark) => mark.course === courseId);
     $('outline').innerHTML = lessons.map(([lessonTitle], position) => {
         const count = marks.filter((mark) => mark.lesson === position).length;
         const at = readPosition(courseId, position);
-        const meta = [count ? `✎ ${count}` : '', !done[position] && at > 3 ? `${tr('vas en', 'at')} ${clock(at)}` : ''].filter(Boolean).join(' · ');
+        const meta = [count ? tr(`${count} ${count === 1 ? 'nota' : 'notas'}`, `${count} ${count === 1 ? 'note' : 'notes'}`) : '', !done[position] && at > 3 ? `${tr('vas en', 'at')} ${clock(at)}` : ''].filter(Boolean).join(' · ');
         const locked = !lessonOpen(position);
         return `<li><a href="${lessonUrl(position)}" data-done="${done[position]}" data-locked="${locked}" ${position === index ? 'aria-current="step"' : ''}>
-            <span class="pl-check" aria-hidden="true">${locked ? '🔒' : done[position] ? '✓' : position + 1}</span>${locked ? `<span class="sr-only">${tr('Bloqueada:', 'Locked:')} </span>` : ''}
+            <span class="pl-check" aria-hidden="true">${locked ? icon.lock : done[position] ? icon.tick : position + 1}</span>${locked ? `<span class="sr-only">${tr('Bloqueada:', 'Locked:')} </span>` : ''}
             <span class="pl-lesson-name">${done[position] ? `<span class="sr-only">${tr('Completada:', 'Completed:')} </span>` : ''}${esc(lessonTitle)}${meta ? `<small>${meta}</small>` : ''}</span>
             <small class="pl-lesson-time" data-lesson-time="${position}">—</small></a></li>`;
     }).join('');
@@ -184,7 +189,7 @@ function renderComplete() {
     const done = isDone(index);
     const button = $('lesson-complete');
     button.setAttribute('aria-pressed', String(done));
-    button.textContent = done ? `✓ ${tr('Completada', 'Completed')}` : tr('Marcar como completada', 'Mark as complete');
+    button.innerHTML = done ? `${icon.tick} ${tr('Completada', 'Completed')}` : tr('Marcar como completada', 'Mark as complete');
     button.classList.toggle('is-primary', !done);
 }
 
@@ -207,7 +212,7 @@ function renderMarks() {
     $('mark-list').innerHTML = marks.map((mark) => `<li data-mark="${mark.id}">
         <button class="pl-mark-time" type="button" data-seek="${mark.time}" aria-label="${tr('Ir a', 'Go to')} ${clock(mark.time)}">${clock(mark.time)}</button>
         <span>${esc(mark.text)}</span>
-        <button class="pl-mark-remove" type="button" data-remove="${mark.id}" aria-label="${tr('Borrar marca', 'Delete mark')} ${clock(mark.time)}">✕</button></li>`).join('');
+        <button class="pl-mark-remove" type="button" data-remove="${mark.id}" aria-label="${tr('Borrar marca', 'Delete mark')} ${clock(mark.time)}">${icon.remove}</button></li>`).join('');
     $('mark-empty').hidden = marks.length > 0;
     $('notes-count').hidden = !marks.length;
     $('notes-count').textContent = marks.length;
@@ -230,13 +235,13 @@ $('mark-form').addEventListener('submit', (event) => {
     input.value = '';
     renderMarks();
     renderPage();
-    flash(`✎ ${clock(mark.time)}`);
+    flash(`${tr('Nota en', 'Note at')} ${clock(mark.time)}`);
     announce(tr(`Marca guardada en ${clock(mark.time)}.`, `Mark saved at ${clock(mark.time)}.`));
     stage.focus({ preventScroll: true });
 });
 $('mark-list').addEventListener('click', (event) => {
     const seek = event.target.closest('[data-seek]');
-    if (seek) { video.currentTime = Number(seek.dataset.seek); video.play().catch(() => {}); stage.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    if (seek) { video.currentTime = Number(seek.dataset.seek); video.play().catch(() => {}); stage.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' }); }
     const remove = event.target.closest('[data-remove]');
     if (remove) { removeMark(remove.dataset.remove); renderMarks(); renderPage(); announce(tr('Marca borrada.', 'Mark deleted.')); }
 });
@@ -478,24 +483,24 @@ function renderEnded() {
     const locked = course.lessons.map((_, position) => position).filter((position) => !lessonOpen(position));
     if (locked.length && (isLast || !lessonOpen(index + 1))) {
         node.hidden = false;
-        node.innerHTML = `<p class="pl-ended-kicker">✓ ${tr('Terminaste la vista previa', 'You finished the preview')}</p>
+        node.innerHTML = `<p class="pl-ended-kicker">${icon.tick} ${tr('Terminaste la vista previa', 'You finished the preview')}</p>
             <h2>${tr('Desbloquea el curso completo', 'Unlock the full course')}</h2>
             <p class="pl-countdown">${locked.length === 1 ? tr('1 clase más te espera', '1 more lesson is waiting') : `${locked.length} ${tr('clases más te esperan', 'more lessons are waiting')}`}</p>
-            <div class="pl-ended-actions">${!isForSale(course) ? '' : `<a class="pl-action is-primary" href="${lessonUrl(isLast ? locked[0] : index + 1)}">🔒 ${tr('Desbloquear', 'Unlock')} · ${price(course.price)}</a>`}
+            <div class="pl-ended-actions">${!isForSale(course) ? '' : `<a class="pl-action is-primary" href="${lessonUrl(isLast ? locked[0] : index + 1)}">${icon.lock} ${tr('Desbloquear', 'Unlock')} · ${price(course.price)}</a>`}
             <button class="pl-action" type="button" data-replay>${tr('Volver a ver', 'Watch again')}</button></div>`;
         node.querySelector('a, button')?.focus();
         return;
     }
     node.hidden = false;
     if (isLast) {
-        node.innerHTML = `<p class="pl-ended-kicker">✓ ${tr('Terminaste el curso', 'You finished the course')}</p>
+        node.innerHTML = `<p class="pl-ended-kicker">${icon.tick} ${tr('Terminaste el curso', 'You finished the course')}</p>
             <h2>${esc(text().title)}</h2>
             <div class="pl-ended-actions">${owned ? `<a class="pl-action is-primary" href="./campus.html#certificados">${tr('Ver mi certificado', 'View my certificate')}</a>` : `<a class="pl-action is-primary" href="./campus.html#catalogo/${encodeURIComponent(courseId)}">${tr('Ver el curso en el catálogo', 'View the course in the catalog')}</a>`}
             <button class="pl-action" type="button" data-replay>${tr('Volver a ver', 'Watch again')}</button></div>`;
     } else {
         const [nextTitle] = text().lessons[index + 1];
         const autoplay = readPrefs().autoplay;
-        node.innerHTML = `<p class="pl-ended-kicker">✓ ${tr('Clase completada', 'Lesson completed')}</p>
+        node.innerHTML = `<p class="pl-ended-kicker">${icon.tick} ${tr('Clase completada', 'Lesson completed')}</p>
             <p class="pl-ended-next">${tr('Siguiente', 'Up next')}: ${tr('Clase', 'Lesson')} ${index + 2}</p>
             <h2>${esc(nextTitle)}</h2>
             ${autoplay ? `<p class="pl-countdown">${tr('Empieza en', 'Starting in')} <strong id="count">5</strong> s</p>` : ''}

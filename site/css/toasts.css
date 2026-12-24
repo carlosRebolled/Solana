@@ -23,4 +23,5 @@
 .toast-time { position: absolute; right: 0; bottom: 0; left: 0; height: 3px; background: var(--toast-mark); opacity: .7; transform-origin: left; }
 .toast-stack [data-tone="error"] .toast-time { background: var(--toast-alarm); }
 @media (prefers-reduced-motion: reduce) { .toast-time { display: none; } }
+html[data-a11y-calm] .toast-time { display: none; } /* «Detener animaciones»: la raya no se acorta; el aviso se cierra igual */
 @media print { .toast-stack { display: none; } }
