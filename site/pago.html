@@ -20,18 +20,25 @@
     <link rel="stylesheet" href="./css/solara-blog.css">
     <link rel="stylesheet" href="./css/solara-cuenta.css">
     <link rel="stylesheet" href="./css/solara-pago.css">
+    <link rel="stylesheet" href="./css/celular-sitio.css" media="screen and (max-width: 640px)">
+    <link rel="stylesheet" href="./css/celular-pago.css" media="screen and (max-width: 640px)">
     <script type="module" src="./js/pago.js"></script>
     <script type="module" src="./js/app.js"></script>
+    <script type="module" src="./js/celular-sitio.js"></script>
 </head>
 <body class="ui checkout-ui" data-title-en="Enrollment and Payment | Solara Field School" data-title-es="Matrícula y pago | Solara Field School">
     <a class="skip" href="#main" data-en="Skip to content" data-es="Ir al contenido">Skip to content</a>
-    <header class="top d-top">
+    <header class="top d-top" id="sales-header">
         <div class="d-wrap d-nav">
             <a class="brand d-brand" href="./"><img src="./media/solara-flor.png" alt="" width="32" height="32"><span>solara<small>Field School · Cartago</small></span></a>
             <nav id="main-navigation" aria-label="Main navigation" data-en-label="Main navigation" data-es-label="Principal">
                 <a href="./catalogo.html" data-en="Courses" data-es="Cursos">Courses</a>
                 <a href="./blog.html" data-en="Blog" data-es="Blog">Blog</a>
                 <a href="./organizaciones.html" data-en="Organizations" data-es="Organizaciones">Organizations</a>
+                <!-- Solo en el celular: lo que en la computadora está en los botones de arriba (celular-sitio.js). -->
+                <button class="solo-celular" id="menu-search" type="button" data-en="Search" data-es="Buscar">Search</button>
+                <button class="solo-celular" id="menu-settings" type="button" data-en="Settings" data-es="Configuración">Settings</button>
+                <button class="solo-celular" id="menu-account" type="button" role="link" data-en="Sign in" data-es="Iniciar sesión">Sign in</button>
             </nav>
             <div class="nav-actions">
                 <button class="d-icon-btn" id="open-cart" type="button"><span data-en="Cart" data-es="Carrito">Cart</span> <span id="cart-count">0</span></button>
@@ -75,7 +82,7 @@
                         <form method="dialog" class="co-discount" id="discount-form" novalidate>
                             <label for="discount-code" data-en="Discount code" data-es="Código de descuento">Discount code</label>
                             <div class="co-discount-row">
-                                <input class="co-input" id="discount-code" name="discount" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" placeholder="Enter your code" data-en-placeholder="Enter your code" data-es-placeholder="Escribe tu código" aria-describedby="discount-message">
+                                <input class="co-input" id="discount-code" name="discount" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" maxlength="32" placeholder="Enter your code" data-en-placeholder="Enter your code" data-es-placeholder="Escribe tu código" aria-describedby="discount-message">
                                 <button class="d-btn is-ghost co-apply" id="discount-apply" type="submit" data-en="Apply" data-es="Aplicar">Apply</button>
                             </div>
                             <p class="co-discount-message" id="discount-message" role="status" aria-live="polite"></p>
@@ -102,9 +109,9 @@
                             <fieldset>
                                 <legend class="co-card-title" id="details-title" data-en="Your details" data-es="Tus datos">Your details</legend>
                                 <div class="co-fields">
-                                    <div class="co-field"><label for="buyer-name" data-en="Full name" data-es="Nombre completo">Full name</label><input class="co-input" id="buyer-name" name="name" autocomplete="name" required placeholder="Enter your full name" data-en-placeholder="Enter your full name" data-es-placeholder="Escribe tu nombre completo"><p class="co-error" id="buyer-name-error"></p></div>
+                                    <div class="co-field"><label for="buyer-name" data-en="Full name" data-es="Nombre completo">Full name</label><input class="co-input" id="buyer-name" name="name" autocomplete="name" autocapitalize="words" spellcheck="false" enterkeyhint="next" required placeholder="Enter your full name" data-en-placeholder="Enter your full name" data-es-placeholder="Escribe tu nombre completo"><p class="co-error" id="buyer-name-error"></p></div>
                                     <div class="co-row">
-                                        <div class="co-field"><label for="buyer-email" id="buyer-email-label" data-en="Email for access and receipt" data-es="Correo para el acceso y constancia">Email for access and receipt</label><input class="co-input" id="buyer-email" name="email" type="email" autocomplete="email" required placeholder="name@email.com" data-en-placeholder="name@email.com" data-es-placeholder="nombre@correo.com"><p class="co-error" id="buyer-email-error"></p></div>
+                                        <div class="co-field"><label for="buyer-email" id="buyer-email-label" data-en="Email for access and receipt" data-es="Correo para el acceso y constancia">Email for access and receipt</label><input class="co-input" id="buyer-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="go" required placeholder="name@email.com" data-en-placeholder="name@email.com" data-es-placeholder="nombre@correo.com"><p class="co-error" id="buyer-email-error"></p></div>
                                         <div class="co-field co-unless-soon"><label for="buyer-country" data-en="Country" data-es="País">Country</label><select class="co-input" id="buyer-country" name="country" autocomplete="country" required>
                                             <!-- pago.js pone la misma lista de países del registro (account-fields.js). -->
                                             <option value="US" selected>United States</option>

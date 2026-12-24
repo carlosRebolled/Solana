@@ -341,9 +341,11 @@ test('en la demostración, la página de un curso muestra el aviso y su alto se 
     const banner = page.locator('.env-banner.is-demo');
     await expect(banner).toHaveCount(1);
     await expect(banner).toContainText('Versión de demostración');
-    // En una pantalla angosta el aviso ocupa más líneas: la medida lo sigue.
-    await page.setViewportSize({ width: 320, height: 800 });
-    await expect.poll(() => page.evaluate(() => parseFloat(document.documentElement.style.getPropertyValue('--env-banner-h')) === document.querySelector('.env-banner').offsetHeight && document.querySelector('.env-banner').offsetHeight > 40)).toBe(true);
+    // El aviso mide distinto en cada pantalla (en el celular es un renglón): la medida lo sigue.
+    for (const width of [1280, 660, 320]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect.poll(() => page.evaluate(() => { const tall = document.querySelector('.env-banner').offsetHeight; return tall > 16 && parseFloat(document.documentElement.style.getPropertyValue('--env-banner-h')) === tall; }), `${width} px`).toBe(true);
+    }
 });
 
 test('copia de GitHub Pages: con el aviso ya escrito, cada página muestra uno solo, también el panel', async ({ page }) => {

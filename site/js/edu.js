@@ -18,7 +18,7 @@ export function courseRow(course, { pathId } = {}) {
     if (state === 'soon') {
         const date = course.launchDate && launchText(course.launchDate, lang());
         return `<article class="course-row is-soon">
-        <div class="course-row-media"><img ${photoAttrs(course.image, '(max-width: 640px) 80vw, 320px')} alt="" width="176" height="110" loading="lazy"></div>
+        <div class="course-row-media"><img ${photoAttrs(course.image, '(max-width: 640px) 176px, 320px')} alt="" width="176" height="110" loading="lazy"></div>
         ${favoriteButton(course.id, title, 'is-row')}
         <div class="course-row-body">
             ${top}
@@ -34,7 +34,7 @@ export function courseRow(course, { pathId } = {}) {
     // Ya es tuyo: en vez del precio, «Ya lo tienes» y un enlace para seguir con la clase.
     const mine = hasAccess(course.id) ? continueCourse(course) : null;
     return `<article class="course-row${mine ? ' is-owned' : ''}">
-        <a class="course-row-media" href="${href}" tabindex="-1" aria-hidden="true"><img ${photoAttrs(course.image, '(max-width: 640px) 80vw, 320px')} alt="" width="176" height="110" loading="lazy"></a>
+        <a class="course-row-media" href="${href}" tabindex="-1" aria-hidden="true"><img ${photoAttrs(course.image, '(max-width: 640px) 176px, 320px')} alt="" width="176" height="110" loading="lazy"></a>
         ${favoriteButton(course.id, title, 'is-row')}
         <div class="course-row-body">
             ${top}

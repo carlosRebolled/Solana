@@ -30,18 +30,25 @@
     <link rel="stylesheet" href="./css/solara-catalogo.css">
     <link rel="stylesheet" href="./css/solara-blog.css">
     <link rel="stylesheet" href="./css/solara-cuenta.css">
+    <link rel="stylesheet" href="./css/celular-sitio.css" media="screen and (max-width: 640px)">
+    <link rel="stylesheet" href="./css/celular-catalogo.css" media="screen and (max-width: 640px)">
     <script type="module" src="./js/catalog.js"></script>
     <script type="module" src="./js/app.js"></script>
+    <script type="module" src="./js/celular-sitio.js"></script>
 </head>
 <body class="ui catalog-ui" data-title-en="Outdoor Education Course Catalog | Solara Field School" data-title-es="Catálogo de cursos de educación al aire libre | Solara Field School">
     <a class="skip" href="#main" data-en="Skip to content" data-es="Ir al contenido">Skip to content</a>
-    <header class="top d-top">
+    <header class="top d-top" id="sales-header">
         <div class="d-wrap d-nav">
             <a class="brand d-brand" href="./"><img src="./media/solara-flor.png" alt="" width="32" height="32"><span>solara<small>Field School · Cartago</small></span></a>
             <nav id="main-navigation" aria-label="Main navigation" data-en-label="Main navigation" data-es-label="Principal">
                 <a href="./catalogo.html" data-en="Courses" data-es="Cursos">Courses</a>
                 <a href="./blog.html" data-en="Blog" data-es="Blog">Blog</a>
                 <a href="./organizaciones.html" data-en="Organizations" data-es="Organizaciones">Organizations</a>
+                <!-- Solo en el celular: lo que en la computadora está en los botones de arriba (celular-sitio.js). -->
+                <button class="solo-celular" id="menu-search" type="button" data-en="Search" data-es="Buscar">Search</button>
+                <button class="solo-celular" id="menu-settings" type="button" data-en="Settings" data-es="Configuración">Settings</button>
+                <button class="solo-celular" id="menu-account" type="button" role="link" data-en="Sign in" data-es="Iniciar sesión">Sign in</button>
             </nav>
             <div class="nav-actions">
                 <button class="d-icon-btn" id="open-cart" type="button"><span data-en="Cart" data-es="Carrito">Cart</span> <span id="cart-count">0</span></button>
@@ -59,11 +66,12 @@
                 <div class="cat-intro">
                     <ol class="breadcrumbs cat-crumbs"><li><a href="./" data-en="Home" data-es="Inicio">Home</a></li><li aria-current="page" data-en="Courses" data-es="Cursos">Courses</li></ol>
                     <h1 id="catalog-heading" data-en="Learn the skills for your next outing" data-es="Aprende las habilidades para tu próxima salida">Learn the skills for your next outing</h1>
-                    <p class="cat-lead" data-en="Browse Solara’s courses by school, path or level. When you enroll in a course, all its lessons and field protocols are unlocked." data-es="Explora los cursos de Solara por escuela, ruta o nivel. Al matricularte en un curso se desbloquean todas sus clases y protocolos de campo.">Browse Solara’s courses by school, path or level. When you enroll in a course, all its lessons and field protocols are unlocked.</p>
+                    <p class="cat-lead solo-amplio" data-en="Browse Solara’s courses by school, path or level. When you enroll in a course, all its lessons and field protocols are unlocked." data-es="Explora los cursos de Solara por escuela, ruta o nivel. Al matricularte en un curso se desbloquean todas sus clases y protocolos de campo.">Browse Solara’s courses by school, path or level. When you enroll in a course, all its lessons and field protocols are unlocked.</p>
+                    <p class="cat-lead solo-celular" data-short data-en="Enroll in a course and all its lessons and field protocols are unlocked." data-es="Al matricularte en un curso se desbloquean todas sus clases y protocolos de campo.">Enroll in a course and all its lessons and field protocols are unlocked.</p>
                 </div>
                 <form method="dialog" class="cat-filters" id="catalog-filters" role="search" aria-label="Filter courses" data-en-label="Filter courses" data-es-label="Filtrar cursos">
                     <div class="cat-filter-grid">
-                        <label class="cat-field is-search"><span data-en="Search" data-es="Buscar">Search</span><input id="catalog-search" type="search" placeholder="e.g. biodiversity" data-en-placeholder="e.g. biodiversity" data-es-placeholder="Ej. biodiversidad" autocomplete="off"></label>
+                        <label class="cat-field is-search"><span class="solo-amplio" data-en="Search" data-es="Buscar">Search</span><span class="solo-celular" data-en="What do you want to learn?" data-es="¿Qué quieres aprender?">What do you want to learn?</span><input id="catalog-search" type="search" enterkeyhint="search" placeholder="e.g. biodiversity" data-en-placeholder="e.g. biodiversity" data-es-placeholder="Ej. biodiversidad" autocomplete="off"></label>
                         <button class="cat-toggle" id="catalog-toggle" type="button" aria-expanded="false" aria-controls="catalog-school catalog-path catalog-level catalog-reset catalog-samples catalog-favorites">Filters</button>
                         <label class="cat-field is-school"><span data-en="School" data-es="Escuela">School</span><select id="catalog-school"></select></label>
                         <label class="cat-field"><span data-en="Path" data-es="Ruta">Path</span><select id="catalog-path"></select></label>
@@ -74,6 +82,8 @@
                         <label class="cat-check"><input id="catalog-samples" type="checkbox"> <span data-en="Only available courses" data-es="Solo cursos disponibles">Only available courses</span></label>
                         <label class="cat-check"><input id="catalog-favorites" type="checkbox"> <span data-en="Only my favorites ♥" data-es="Solo mis favoritos ♥">Only my favorites ♥</span></label>
                     </div>
+                    <!-- Solo en el celular: cierra los filtros y deja a la vista lo que salió (catalog.js escribe cuántos). -->
+                    <button class="cat-done solo-celular" id="catalog-done" type="button">View courses</button>
                 </form>
             </div>
         </section>

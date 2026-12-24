@@ -70,6 +70,24 @@ function renderProgressCard() {
         <p class="cpc-note">${backend ? tr('Se guarda en tu cuenta.', 'Saved in your account.') : tr('Se guarda en este navegador.', 'Saved in this browser.')} <a href="./campus.html#progreso">${tr('Hoja de progreso', 'Progress sheet')}</a></p>`;
 }
 
+const phone = matchMedia('screen and (max-width: 640px)');
+// En el celular la compra va antes que los datos y las ventajas, y «Tu progreso» dentro de su tarjeta: así se ve, así se recorre
+// con el teclado y así lo lee un lector de pantalla. Las piezas se mueven, no se dibujan otra vez: lo escrito no se pierde.
+function arrange() {
+    const [summary, more, card] = [document.querySelector('.cd-summary'), $('course-more'), $('course-progress-card')];
+    const focused = document.activeElement;
+    const after = [$('course-stats'), $('course-price'), card, document.querySelector('.hero-points'), $('course-wait')];
+    if (!phone.matches) {
+        if ($('course-stats').parentElement !== summary) summary.append(...after);
+    } else {
+        if ($('course-stats').parentElement !== more) more.append(...after);
+        // Con el curso ya tuyo, el avance queda encima de su botón; la clase de muestra, después de comprar.
+        const [place, next] = hasAccess(course.id) ? ['buy-now', $('buy-now')] : ['scholarship-toggle', $('scholarship-toggle')];
+        if (card.nextElementSibling?.id !== place) next.before(card);
+    }
+    if (focused !== document.activeElement) focused.focus({ preventScroll: true });
+}
+
 function renderHero() {
     // Próximamente: la ficha solo muestra lo básico y «Avísame» (ver ui.css).
     $('course-content').dataset.saleState = state();
@@ -128,7 +146,7 @@ function renderOpening() {
             text: tr(`Ese día se abren las clases en tu campus. Si la fecha cambia, este evento no se entera: confírmala en ${url}`, `Lessons open in your campus that day. If the date changes, this event will not update: check it at ${url}`)
         });
         saveFile(new Blob([file], { type: 'text/calendar;charset=utf-8' }), `solara-${course.id}.ics`);
-        showMessage(() => esc(tr('Archivo descargado. Ábrelo para agregar la fecha a tu calendario.', 'File downloaded. Open it to add the date to your calendar.')));
+        showMessage(() => esc(tr('Archivo descargado. Ábrelo para agregar la fecha a tu calendario.', 'File downloaded. Open it to add the date to your calendar.')), false, 'buy');
     });
 }
 
@@ -258,7 +276,7 @@ function renderPaySoon() {
     if ($('buy-notify')) $('buy-notify').textContent = notifiedCourses().has(course.id) ? tr('Te escribiremos cuando abran los pagos', 'We’ll contact you when payments open') : tr('Avísame cuando pueda matricularme', 'Tell me when I can enroll');
     // El botón principal ya dice «Añadir al carrito»: el enlace de abajo vuelve cuando el curso está guardado.
     $('add-course').hidden = !inCart();
-    document.querySelector('.buy-trust').textContent = tr('El pago será con PayPal · Progreso guardado en tu cuenta', 'Payment will be with PayPal · Progress saved in your account');
+    document.querySelector('.buy-trust span').textContent = tr('El pago será con PayPal', 'Payment will be with PayPal');
 }
 
 function renderBuyCard() {
@@ -297,11 +315,22 @@ function renderBuyCard() {
 }
 
 // Mensaje de la tarjeta de compra. `draw` devuelve su HTML: así se escribe otra vez si cambia el idioma.
+// `place` dice de qué botón es ('buy' o 'scholarship'): en el celular sale junto a él (celular-curso.css).
 let drawMessage = null;
-function showMessage(draw, isError = false) {
+function showMessage(draw, isError = false, place = '') {
     drawMessage = draw;
+    $('buy-message').dataset.place = place;
     $('buy-message').innerHTML = draw ? draw() : '';
     $('buy-message').classList.toggle('is-error', isError);
+    if (draw && phone.matches) reveal($('buy-message'));
+}
+
+// En el celular la respuesta puede quedar debajo de la pantalla, del teclado o de la barra de compra: se baja lo justo para verla.
+function reveal(node) {
+    const [box, view] = [node.getBoundingClientRect(), window.visualViewport];
+    const floor = (view ? view.offsetTop + view.height : innerHeight) - $('sticky-buy').offsetHeight - 16;
+    const below = Math.min(box.bottom - floor, box.top - 72); // sin meterla debajo del encabezado
+    if (below > 0) scrollBy({ top: below, behavior: calm() ? 'auto' : 'smooth' });
 }
 
 // Beca por convenio: el colegio da un código; con él, la persona obtiene este curso gratis.
@@ -318,7 +347,7 @@ function setupScholarship() {
         if (!getSession()) {
             showMessage(() => `<span class="enroll-login"><strong>${esc(tr('Para usar tu beca, primero inicia sesión.', 'To use your scholarship, please sign in first.'))}</strong>
                 ${esc(backend ? tr('Si todavía no tienes cuenta, créala: es gratis.', 'If you don’t have an account yet, create one: it’s free.') : '')}
-                <span class="enroll-login-actions"><a class="d-btn is-primary is-small" href="${scholarshipLogin()}">${esc(tr('Iniciar sesión', 'Sign in'))}</a>${backend ? `<a class="d-btn is-ghost is-small" href="${scholarshipLogin()}#crear">${esc(tr('Crear cuenta', 'Create account'))}</a>` : ''}</span></span>`);
+                <span class="enroll-login-actions"><a class="d-btn is-primary is-small" href="${scholarshipLogin()}">${esc(tr('Iniciar sesión', 'Sign in'))}</a>${backend ? `<a class="d-btn is-ghost is-small" href="${scholarshipLogin()}#crear">${esc(tr('Crear cuenta', 'Create account'))}</a>` : ''}</span></span>`, false, 'scholarship');
             return;
         }
         open();
@@ -329,16 +358,16 @@ function setupScholarship() {
         input.removeAttribute('aria-invalid');
         if (code.length < 4) {
             input.setAttribute('aria-invalid', 'true');
-            showMessage(() => esc(tr('Escribe el código de beca que te dio tu colegio.', 'Enter the scholarship code your school gave you.')), true);
+            showMessage(() => esc(tr('Escribe el código de beca que te dio tu colegio.', 'Enter the scholarship code your school gave you.')), true, 'scholarship');
             return input.focus();
         }
         if (!backend) {
-            showMessage(() => tr('En la demostración no se pueden usar becas. Con las cuentas reales, aquí escribes el código que te dio tu colegio y el curso queda en tu campus sin pagar.', 'Scholarships cannot be used in the demo. With real accounts, you enter the code your school gave you here and the course is added to your campus at no cost.'));
+            showMessage(() => tr('En la demostración no se pueden usar becas. Con las cuentas reales, aquí escribes el código que te dio tu colegio y el curso queda en tu campus sin pagar.', 'Scholarships cannot be used in the demo. With real accounts, you enter the code your school gave you here and the course is added to your campus at no cost.'), false, 'scholarship');
             return;
         }
         const button = form.querySelector('button');
         button.disabled = true;
-        showMessage(() => tr('Un momento…', 'One moment…'));
+        showMessage(() => tr('Un momento…', 'One moment…'), false, 'scholarship');
         try {
             const result = await api('POST', '/api/me/scholarship', { code, course: course.id });
             // El curso ya es tuyo: la tarjeta deja de ofrecer la compra y app.js actualiza el carrito.
@@ -349,10 +378,11 @@ function setupScholarship() {
             const next = () => continueCourse(course);
             const opens = () => (state() === 'presale' ? tr(` Las clases se abren el ${launch()}.`, ` Lessons open on ${launch()}.`) : '');
             showMessage(() => `<strong>${esc(tr(`¡Listo! Tu beca de ${result.institution} te da acceso a este curso.`, `Done! Your scholarship from ${result.institution} gives you access to this course.`) + opens())}</strong>
-                <a class="d-btn is-primary is-small" href="${esc(next().href)}">${esc(next().label)}</a>`);
-            $('buy-message').querySelector('a').focus({ preventScroll: true });
+                <a class="d-btn is-primary is-small" href="${esc(next().href)}">${esc(next().label)}</a>`, false, 'buy');
+            // En el celular ese enlace no sale: el botón de la tarjeta, justo encima, ya es el mismo (celular-curso.css).
+            (phone.matches ? $('buy-now') : $('buy-message').querySelector('a')).focus({ preventScroll: true });
         } catch (error) {
-            showMessage(() => esc(error.message), true);
+            showMessage(() => esc(error.message), true, 'scholarship');
             if (error.details?.field === 'code') { input.setAttribute('aria-invalid', 'true'); input.focus(); }
         } finally {
             button.disabled = false;
@@ -389,7 +419,7 @@ function buyNow() {
     } catch { /* sin almacenamiento: el carrito no se guarda */ }
     // Para matricularse hay que tener sesión: primero se avisa, con el curso ya en el carrito.
     if (!getSession()) {
-        showMessage(loginToEnrollNotice);
+        showMessage(loginToEnrollNotice, false, 'buy');
         const message = $('buy-message');
         message.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
         message.querySelector('a').focus({ preventScroll: true });
@@ -405,18 +435,26 @@ function renderRelated() {
     $('related-courses').innerHTML = others.slice(0, 4).map((entry) => courseCardUI(entry)).join('');
 }
 
-// La barra fija aparece cuando la tarjeta de compra sale de la pantalla.
+// La barra fija aparece cuando la tarjeta de compra sale de la pantalla; en el celular, donde la tarjeta es larga, cuando sale su botón.
 function setupStickyBuy() {
     const bar = $('sticky-buy');
     $('sticky-action').addEventListener('click', buyNow);
     $('buy-now').addEventListener('click', buyNow);
     if (!('IntersectionObserver' in window)) return;
-    new IntersectionObserver(([entry]) => {
-        const show = !entry.isIntersecting;
+    const seen = new Map();
+    const update = () => {
+        const show = !seen.get($(phone.matches ? 'buy-now' : 'buy-card'));
         bar.dataset.visible = String(show);
         bar.setAttribute('aria-hidden', String(!show));
         $('sticky-action').tabIndex = show ? 0 : -1;
-    }).observe($('buy-card'));
+    };
+    // Si la página va lenta llegan varios avisos juntos: vale el último (con el primero, la barra se quedaba puesta al abrir).
+    const watch = new IntersectionObserver((entries) => {
+        for (const entry of entries) seen.set(entry.target, entry.isIntersecting);
+        update();
+    });
+    for (const id of ['buy-card', 'buy-now']) watch.observe($(id));
+    phone.addEventListener('change', update);
 }
 
 // Vista previa del equipo: una franja arriba lo dice, y nada se puede comprar ni compartir.
@@ -432,7 +470,7 @@ function renderPreview() {
     if (state() === 'available' && course.price === null) { $('buy-price').textContent = tr('Precio por definir', 'Price not set yet'); $('sticky-price').textContent = tr('Precio por definir', 'Price not set yet'); }
     for (const id of ['add-course', 'share-course', 'scholarship-toggle', 'scholarship-form', 'buy-soon', 'buy-notify']) $(id)?.setAttribute('hidden', '');
     for (const id of ['buy-now', 'sticky-action']) $(id).disabled = true;
-    document.querySelector('.buy-trust').textContent = tr('En la vista previa el botón no funciona.', 'The button doesn’t work in the preview.');
+    document.querySelector('.buy-trust').innerHTML = `<span>${tr('En la vista previa el botón no funciona.', 'The button doesn’t work in the preview.')}</span>`;
 }
 
 function render() {
@@ -442,6 +480,7 @@ function render() {
     if (drawMessage) $('buy-message').innerHTML = drawMessage();
     renderRelated();
     renderProgressCard();
+    arrange();
     if (inPreview) renderPreview();
 }
 
@@ -459,7 +498,8 @@ if (course) {
     addEventListener('storage', ({ key }) => { if (key === 'solara-demo-progress') renderProgressCard(); });
     // Con servidor, lo hecho en otro dispositivo: el avance, o un curso que ahora ya es tuyo. La vista previa no se toca.
     addEventListener('solara:state', renderProgressCard);
-    addEventListener('solara:account', inPreview ? render : () => { renderWait(); renderBuyCard(); renderProgressCard(); });
+    addEventListener('solara:account', inPreview ? render : () => { renderWait(); renderBuyCard(); renderProgressCard(); arrange(); });
+    phone.addEventListener('change', arrange);
     // Con los pagos por abrir, el botón de la tarjeta depende de lo que haya en el carrito.
     addEventListener('solara:cart', inPreview ? render : renderBuyCard);
     addEventListener('solara:notified', inPreview ? render : renderBuyCard);

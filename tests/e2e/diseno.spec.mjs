@@ -224,7 +224,7 @@ test('encabezado: en el celular los botones no tocan el borde y en pantallas muy
     for (const width of [320, 390, 620]) {
         await page.setViewportSize({ width, height: 800 });
         await open(page, '/catalogo.html');
-        const gap = await page.evaluate(() => { const top = document.querySelector('.d-top').getBoundingClientRect().top; return Math.min(...[...document.querySelectorAll('.d-nav > *')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().top - top)); });
+        const gap = await page.evaluate(() => { const top = document.querySelector('.d-top').getBoundingClientRect().top; return Math.min(...[...document.querySelectorAll('.d-brand img, .d-nav .nav-actions > *, .d-nav .d-search-field')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().top - top)); });
         expect(gap, `${width} px`).toBeGreaterThanOrEqual(8);
     }
     for (const [width, height] of [[320, 256], [844, 390]]) {

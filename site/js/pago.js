@@ -91,6 +91,7 @@ function renderStep(stage) {
     if (start) heading.forEach((node, index) => setText(node, ...(ENDINGS[stage] ?? WAITING[stage] ?? start)[index]));
     const classes = document.querySelector('.co-page').classList;
     classes.toggle('is-over', ending);
+    classes.toggle('is-review', stage === 'review'); // en el celular, un reloj en lugar del visto
     classes.toggle('is-empty', stage === 'empty');
     classes.toggle('is-soon', stage === 'soon');
     const current = stage === 'empty' ? 0 : ending ? 2 : 1;
@@ -182,8 +183,10 @@ function renderSummary() {
     const order = totals(list);
     renderCredits(order);
     const lessonsText = (count) => tr(`${count} ${count === 1 ? 'clase' : 'clases'}`, `${count} ${count === 1 ? 'lesson' : 'lessons'}`);
+    // Un Early Bird se paga hoy y sus clases abren después: en el celular se dice también aquí.
+    const opensText = (course) => (saleState(course) === 'presale' && course.launchDate ? `<small class="solo-celular">${esc(tr(`Abre el ${launchText(course.launchDate, 'es')}`, `Opens ${launchText(course.launchDate, 'en')}`))}</small>` : '');
     $('order-items').innerHTML = list.length
-        ? list.map((course) => `<li class="co-item"><img ${photoAttrs(course.image, '72px')} alt="" width="64" height="48"><span class="co-item-text"><strong>${esc(courseText(course).title)}</strong><small>${esc(levelText(course.level))} · ${esc(lessonsText(course.lessons?.length ?? 0))}</small></span><span class="co-item-price">${esc(money(cents(course.price)))}</span>
+        ? list.map((course) => `<li class="co-item"><img ${photoAttrs(course.image, '72px')} alt="" width="64" height="48"><span class="co-item-text"><strong>${esc(courseText(course).title)}</strong><small>${esc(levelText(course.level))} · ${esc(lessonsText(course.lessons?.length ?? 0))}</small>${opensText(course)}</span><span class="co-item-price">${esc(money(cents(course.price)))}</span>
             <button class="co-remove" type="button" data-remove-item="${course.id}" aria-label="${tr('Quitar del carrito:', 'Remove from cart:')} ${esc(courseText(course).title)}" title="${tr('Quitar', 'Remove')}"></button></li>`).join('')
         : noCatalog ? `<li class="empty">${tr('No pudimos cargar los cursos de tu carrito.', 'We couldn’t load the courses in your cart.')}</li>`
         : `<li class="empty">${tr('Tu carrito está vacío.', 'Your cart is empty.')} <a href="./catalogo.html">${tr('Ver cursos', 'Browse courses')}</a></li>`;
@@ -387,10 +390,21 @@ function markFields() {
     say(failed.length ? () => `${failed.length > 1 ? `${tr('Revisa los campos marcados.', 'Check the highlighted fields.')} ` : ''}${fieldChecks[failed[0]][1]()}` : '', failed.length > 0);
     return failed[0];
 }
+// Lleva al campo con error. Con el teclado del celular abierto, lo sube para que él y su mensaje se vean encima.
+function goToField(id) {
+    $(id).focus();
+    if (document.documentElement.hasAttribute('data-keyboard')) $(id).scrollIntoView({ block: 'nearest' });
+}
+// La tecla «siguiente» del celular pasa del nombre al correo; sin esto enviaría el pedido a medias.
+$('buyer-name').addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing || !document.documentElement.hasAttribute('data-keyboard')) return;
+    event.preventDefault();
+    goToField('buyer-email');
+});
 // Revisa el formulario antes de pagar; si falta algo, lleva a ese campo.
 function confirmForm() {
     const failed = markFields();
-    if (failed) $(failed).focus();
+    if (failed) goToField(failed);
     return !failed;
 }
 
@@ -415,7 +429,7 @@ async function sendNotice() {
     if (button.disabled) return;
     write('soon-message', '');
     const failed = checkNotice();
-    if (failed) { $(failed).focus(); return; }
+    if (failed) { goToField(failed); return; }
     button.disabled = true;
     try {
         await askForNotice(items(), buyer());
@@ -424,7 +438,7 @@ async function sendNotice() {
         $('soon-done').focus();
     } catch (error) {
         const field = { ...serverFields, consent: 'soon-consent' }[error.details?.field];
-        if (field) { showFieldError(field, error.message); $(field).focus(); }
+        if (field) { showFieldError(field, error.message); goToField(field); }
         // Los pagos abrieron con la página abierta: al recargar sale el pago completo.
         else write('soon-message', error.status === 409 ? `${error.message} ${tr('Recarga la página para matricularte.', 'Reload the page to enroll.')}` : error.message);
     } finally {
@@ -478,6 +492,13 @@ document.addEventListener('click', (event) => {
     showApproved(() => tr('Pago aprobado (demostración).', 'Payment approved (demo).'), created.map((entry) => ({ course: courses.find((course) => course.id === entry.course), order: entry.order })));
 });
 
+// Pedido terminado: el foco va al paso que sigue. En el celular la página se acorta de golpe y Safari se queda en el pie: se sube
+// para que lo primero que se lea sea que el pago está hecho.
+function showEnding() {
+    $('demo-approval').querySelector('a').focus();
+    if (matchMedia('(max-width: 640px)').matches) scrollTo({ top: 0, behavior: 'instant' });
+}
+
 // Pago aprobado: qué cursos se abrieron y cuáles quedaron reservados (un Early Bird abre sus clases el día del
 // lanzamiento, así que no se ofrece empezarlo). `entries`: [{ course, order? }].
 function showApproved(title, entries) {
@@ -485,13 +506,13 @@ function showApproved(title, entries) {
     const reserved = entries.filter(({ course }) => saleState(course) === 'presale');
     const open = entries.filter((entry) => !reserved.includes(entry));
     const opens = (course) => tr(`Reservado: las clases se abren el ${launchText(course.launchDate, 'es')}.`, `Pre-ordered: lessons open on ${launchText(course.launchDate, 'en')}.`);
-    showBox(() => `<p class="demo-approved">✓ ${esc(title())}${open.length ? ` ${tr('Se desbloquearon:', 'Unlocked:')}` : ''}</p>
+    showBox(() => `<p class="demo-approved"><span class="solo-amplio">✓ </span>${esc(title()).replace(/\S+-\S+/, '<span class="co-nowrap">$&</span>')}${open.length ? ` ${tr('Se desbloquearon:', 'Unlocked:')}` : ''}</p>
         ${open.length ? `<ul>${open.map((entry) => line(entry)).join('')}</ul>` : ''}
         ${reserved.length ? `<ul>${reserved.map((entry) => line(entry, `<br>${esc(opens(entry.course))}`)).join('')}</ul>` : ''}
         <div class="demo-actions">${open.length ? `<a class="btn btn-primary btn-small" href="${esc(continueCourse(open[0].course).href)}">${tr('Empezar a ver', 'Start watching')}</a>` : ''}
         <a class="btn ${open.length ? 'btn-outline' : 'btn-primary'} btn-small" href="./campus.html#cursos">${tr('Ir a mis cursos', 'Go to my courses')}</a>
         <a class="btn btn-outline btn-small" href="./campus.html#pagos">${tr('Ver mi recibo', 'View my receipt')}</a></div>`);
-    $('demo-approval').querySelector('a').focus();
+    showEnding();
 }
 
 function showDiscountMessage(text, isError) {
@@ -506,14 +527,14 @@ $('discount-form').addEventListener('submit', (event) => {
     const code = normalizeCode($('discount-code').value);
     if (!code) {
         showDiscountMessage(() => tr('Escribe un código de descuento.', 'Enter a discount code.'), true);
-        $('discount-code').focus();
+        goToField('discount-code');
         return;
     }
     if (backend) { checkCouponOnServer(code); return; }
     const found = discountCodes.find((entry) => entry.code === code);
     if (!found) {
         showDiscountMessage(() => tr(`El código «${code}» no es válido o ya venció.`, `The code “${code}” is not valid or has expired.`), true);
-        $('discount-code').focus();
+        goToField('discount-code');
         return;
     }
     discount = found;
@@ -582,7 +603,7 @@ async function checkCouponOnServer(code) {
         renderSummary();
     } catch (error) {
         showDiscountMessage(error.message, true);
-        $('discount-code').focus();
+        goToField('discount-code');
     } finally {
         $('discount-apply').disabled = !items().length;
     }
@@ -707,10 +728,10 @@ async function explainRejection(error) {
     say(error.message, true);
     if (field === 'coupon') {
         showDiscountMessage(error.message, true);
-        $('discount-code').focus();
+        goToField('discount-code');
     } else if (serverFields[field]) {
         showFieldError(serverFields[field], error.message);
-        $(serverFields[field]).focus();
+        goToField(serverFields[field]);
     }
 }
 
@@ -755,7 +776,7 @@ function showInReview({ order, courses: ids }) {
         <ul>${titles().join('')}</ul>
         <div class="demo-actions"><a class="btn btn-primary btn-small" href="./campus.html#cursos">${tr('Ir a mis cursos', 'Go to my courses')}</a>
         <a class="btn btn-outline btn-small" href="./#escribenos">${tr('Escríbenos', 'Write to us')}</a></div>`);
-    $('demo-approval').querySelector('a').focus();
+    showEnding();
 }
 
 // ---------- Pagos sin confirmar ----------
