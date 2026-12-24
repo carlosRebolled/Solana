@@ -81,7 +81,7 @@ html:root[data-theme="brown"] { --d-field-line: #9A8878; }
 
 /* Zonas que en el diseño original eran verde bosque con texto claro (encabezado, pie, banner y
    barra lateral del campus): conservan su paleta original, pero con el verde oscuro del sitio. */
-:root:not([data-theme="light"]) .site-header, :root:not([data-theme="light"]) .site-footer, :root:not([data-theme="light"]) .promo-banner, :root:not([data-theme="light"]) .top, :root:not([data-theme="light"]) .campus-side {
+:root:not([data-theme="light"]) .site-footer, :root:not([data-theme="light"]) .top, :root:not([data-theme="light"]) .campus-side {
     --natural-white: #F3F5ED;
     --deep-charcoal: #005044;
     --forest-green: #26332F;
@@ -96,7 +96,7 @@ html:root[data-theme="brown"] { --d-field-line: #9A8878; }
     --earth: #E3C9A8;
     color: #F3F5ED;
 }
-:root:not([data-theme="light"]) .top, :root:not([data-theme="light"]) .site-header { background: #005044; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #005044); }
+:root:not([data-theme="light"]) .top { background: #005044; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #005044); }
 :root:not([data-theme="light"]) .site-footer, :root:not([data-theme="light"]) .campus-side { background: #26332F; }
 :root:not([data-theme="light"]) .site-footer { border-top: 1px solid color-mix(in srgb, #F3F5ED 14%, #005044); }
 :root:not([data-theme="light"]) .campus-nav a[aria-current="page"] { background: #D9EE92; color: #005044; }
@@ -113,29 +113,7 @@ html:root[data-theme="brown"] { --d-field-line: #9A8878; }
 :root:not([data-theme="light"]) .help-panel { background: #005044; color: #F3F5ED; border-color: color-mix(in srgb, #F3F5ED 18%, #005044); }
 
 /* Pie: datos de contacto en todas las páginas (también en el blog, que no carga ui.css) */
-.footer-contact { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 40px; margin-bottom: 8px; padding: 24px 0; border-top: 1px solid color-mix(in srgb, #F3F5ED 16%, #26332F); color: #F3F5ED; }
-.footer-contact h3 { margin: 0; color: color-mix(in srgb, #F3F5ED 86%, #26332F); font: 650 .875rem/20px system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: normal; }
-.footer-contact dl { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 0; }
-.footer-contact dl div { display: grid; gap: 2px; }
-.footer-contact dt { color: color-mix(in srgb, #F3F5ED 74%, #26332F); font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-.footer-contact dd { margin: 0; font-size: .9rem; }
-.footer-contact a { color: #F3F5ED; text-underline-offset: 3px; }
-.footer-contact a:hover { color: #D9EE92; }
-.footer-pending { color: color-mix(in srgb, #F3F5ED 74%, #26332F); font-style: italic; }
-.footer-write { margin-left: auto; min-height: 40px; padding: 0 18px; border: 1px solid color-mix(in srgb, #F3F5ED 35%, #26332F); border-radius: 999px; background: transparent; color: #F3F5ED; font: 700 .88rem system-ui, -apple-system, 'Segoe UI', sans-serif; cursor: pointer; transition: background-color 160ms, border-color 160ms; }
-.footer-write:hover { border-color: #F3F5ED; background: color-mix(in srgb, #F3F5ED 10%, transparent); }
-.footer-write:active { transform: translateY(1px); }
-.footer-write:focus-visible { outline: 3px solid #D9EE92; outline-offset: 3px; }
 .footer:has(.footer-contact-wrap) { flex-wrap: wrap; }
-.footer-contact-wrap { flex-basis: 100%; }
-@media (max-width: 720px) {
-    .footer-contact { flex-direction: column; align-items: flex-start; }
-    .footer-write { margin-left: 0; }
-}
-
-.footer-link-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: .875rem; text-align: left; cursor: pointer; }
-.footer-link-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
-.footer-link-btn:focus-visible { outline: 3px solid #D9EE92; outline-offset: 3px; }
 
 /* Aviso de entorno (site/environment.js): «Versión de demostración» en GitHub Pages y «Entorno local»
    en tu computadora. En producción no se muestra. Va arriba de todo, en todas las páginas. */
@@ -201,13 +179,13 @@ html:root[data-theme="black"] {
 html:root[data-theme="black"] { background: #1A1A1A; }
 html:root[data-theme="black"] body { background: #1A1A1A; }
 html:root[data-theme="black"] ::selection { color: #1A1A1A; }
-html:root[data-theme="black"] .site-header, html:root[data-theme="black"] .site-footer, html:root[data-theme="black"] .promo-banner, html:root[data-theme="black"] .top, html:root[data-theme="black"] .campus-side {
+html:root[data-theme="black"] .site-footer, html:root[data-theme="black"] .top, html:root[data-theme="black"] .campus-side {
     --deep-charcoal: #1A1A1A;
     --forest-green: #111111;
     --ink: #1A1A1A;
     --forest: #111111;
 }
-html:root[data-theme="black"] .top, html:root[data-theme="black"] .site-header { background: #1A1A1A; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #1A1A1A); }
+html:root[data-theme="black"] .top { background: #1A1A1A; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #1A1A1A); }
 html:root[data-theme="black"] .site-footer, html:root[data-theme="black"] .campus-side { background: #111111; }
 html:root[data-theme="black"] .site-footer { border-top: 1px solid color-mix(in srgb, #F3F5ED 14%, #1A1A1A); }
 html:root[data-theme="black"] .campus-nav a[aria-current="page"] { color: #1A1A1A; }
@@ -226,11 +204,7 @@ html:root[data-theme="black"] .sales-page {
     --s-line: color-mix(in srgb, #F3F5ED 18%, #1A1A1A);
     --s-muted: color-mix(in srgb, #F3F5ED 74%, #1A1A1A);
 }
-html:root[data-theme="black"] .sales-page .sales-top { background: #1A1A1A; }
 /* La banda final no queda en verde: usa el gris del modo negro (y el café en el modo café). */
-html:root:is([data-theme="black"], [data-theme="brown"]) .sales-final { background: var(--s-surface); }
-html:root:is([data-theme="black"], [data-theme="brown"]) .sales-final p { color: var(--s-muted); }
-html:root:is([data-theme="black"], [data-theme="brown"]) .sales-final .sales-btn.is-ghost { border-color: color-mix(in srgb, var(--s-text) 55%, transparent); }
 html:root[data-theme="black"] .player-page {
     --p-ink: #1A1A1A;
     --p-bg: #1A1A1A;
@@ -299,12 +273,10 @@ html:root[data-theme="brown"] :is(.site-header, .site-footer, .promo-banner, .to
     --sage: #CDB9A4;
     color: #F6EBDD;
 }
-html:root[data-theme="brown"] .top, html:root[data-theme="brown"] .site-header { background: #2A2121; border-bottom: 1px solid color-mix(in srgb, #F6EBDD 14%, #2A2121); }
+html:root[data-theme="brown"] .top { background: #2A2121; border-bottom: 1px solid color-mix(in srgb, #F6EBDD 14%, #2A2121); }
 html:root[data-theme="brown"] .site-footer, html:root[data-theme="brown"] .campus-side { background: #231B1B; }
 html:root[data-theme="brown"] .site-footer { border-top: 1px solid color-mix(in srgb, #F6EBDD 14%, #2A2121); }
 html:root[data-theme="brown"] .campus-nav a[aria-current="page"] { background: #EBB66E; color: #2A2121; }
-html:root[data-theme="brown"] .footer-contact, html:root[data-theme="brown"] .footer-contact a { color: #F6EBDD; }
-html:root[data-theme="brown"] .footer-contact a:hover { color: #EBB66E; }
 html:root[data-theme="brown"] :is(.theme-toggle, .footer-write, .footer-link-btn, .theme-menu button):focus-visible { outline-color: #EBB66E; }
 /* Ventanas, paneles y menús: el café suave de relleno. */
 html:root[data-theme="brown"] .ui dialog, html:root[data-theme="brown"] dialog { background: #3B2F2F; color: #F6EBDD; }
@@ -330,7 +302,6 @@ html:root[data-theme="brown"] .sales-page {
     --s-accent-press: color-mix(in srgb, #EBB66E 84%, #2A2121);
     --s-ink: #2A2121;
 }
-html:root[data-theme="brown"] .sales-page .sales-top { background: #2A2121; }
 html:root[data-theme="brown"] .player-page {
     --p-bg: #2A2121;
     --p-panel: #3B2F2F;
@@ -340,9 +311,6 @@ html:root[data-theme="brown"] .player-page {
     --p-accent: #EBB66E;
     --p-ink: #2A2121;
 }
-html:root[data-theme="brown"] .sales-video-caption { background: rgb(42 33 33 / .88); color: #F6EBDD; }
-html:root[data-theme="brown"] .sales-video::after { background: rgb(42 33 33 / .3); }
-html:root[data-theme="brown"] .sales-video:hover::after { background: rgb(42 33 33 / .18); }
 
 /* ── Misma línea visual en todas las páginas ──────────────────────────────────────────────────────
    La portada marca el estilo: títulos en letra con serifa sin negrita y botones redondeados. */
@@ -353,8 +321,6 @@ body.ui :is(.course-card-body, .course-row, .path-course, .pricing-card) h3,
 }
 .button, .blog-topics button, .editorial-featured .editorial-read { border-radius: 999px; }
 .button { padding-inline: 1.15rem; }
-/* Video del curso: fondo negro detrás del video, nunca una franja clara a los lados. */
-.course-player-ui video, .focus-player video { background: #000; }
 /* Iniciales del docente: el color de texto que va sobre el color de acento. */
 body .teacher-avatar { color: var(--color-accent-ink); }
 /* Etiqueta pequeña sobre los títulos («Curso disponible»): mismo tamaño que en la portada. */
@@ -383,13 +349,14 @@ img[src$="/media/paisaje-irazu.jpg"], :is(.aula-stage, .pl-stage):not([data-star
 .ask {
     --ask-bg: var(--d-card, var(--color-surface-raised)); --ask-ink: var(--d-text, var(--color-text-primary)); --ask-soft: var(--d-muted, var(--color-text-secondary));
     --ask-line: var(--d-line-strong, var(--color-border)); --ask-mark: var(--d-accent, var(--color-accent)); --ask-mark-ink: var(--d-accent-ink, var(--color-accent-ink)); --ask-alarm: var(--d-danger, var(--color-error));
-    box-sizing: border-box; width: min(32rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); margin: auto; padding: 0; overflow: auto; overscroll-behavior: contain;
+    box-sizing: border-box; width: min(34rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); margin: auto; padding: 0; overflow: auto; overscroll-behavior: contain;
     border: 1px solid var(--ask-line); border-radius: 1.5rem; background: var(--ask-bg); color: var(--ask-ink); box-shadow: 0 2.5rem 5.5rem -1.5rem rgb(0 0 0 / .6); text-align: start;
 }
 .ask::backdrop { background: rgb(6 18 15 / .6); backdrop-filter: blur(4px); }
 .ask-top { height: 4.75rem; background: #005044 url('../media/contornos.svg') 50% 38% / 130% auto; }
 /* El aro del ícono hereda el fondo de la ventana, que cambia con cada tema. */
-.ask-body { position: relative; padding: 0 1.75rem 1.5rem; background: inherit; }
+/* flow-root: sin él, el margen negativo del ícono sube la caja entera y tapa media franja. */
+.ask-body { display: flow-root; position: relative; padding: 0 1.75rem 1.5rem; background: inherit; }
 .ask-icon { display: block; box-sizing: border-box; width: 4.25rem; height: 4.25rem; margin: -2.25rem 0 .625rem -.375rem; padding: .375rem; border-radius: 50%; background: inherit; }
 .ask-icon svg { box-sizing: border-box; display: block; width: 100%; height: 100%; padding: .8125rem; border-radius: 50%; background: #D9EE92; color: #005044; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .ask[data-tone="danger"] .ask-icon svg { background: var(--ask-alarm); color: var(--ask-bg); }

@@ -11,6 +11,12 @@ export function ensureCanSee(user, row) {
     if (!TEAM_KINDS.includes(row.kind) || row.audience === 'user') throw notFound('Notificación no encontrada.');
 }
 
+// Un aviso programado: cualquiera del equipo ve los de grupo; lo cambia o lo cancela quien lo programó o la administración.
+export function ensureCanChangeScheduled(user, row) {
+    if (!row || (!seesAll(user) && row.audience === 'user' && row.created_by !== user.id)) throw notFound('Notificación no encontrada.');
+    if (!seesAll(user) && row.created_by !== user.id) throw forbidden('Solo puedes cambiar los avisos que programaste.');
+}
+
 export function ensureCanWithdraw(user, row) {
     ensureCanSee(user, row);
     if (!seesAll(user) && row.created_by !== user.id) throw forbidden('Solo puedes retirar las notificaciones que enviaste.');

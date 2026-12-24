@@ -2,8 +2,9 @@
 // equipo. Lo leído y lo que falta por leer salen de los números de mensaje que vio cada lado, no de un contador.
 import { newId } from '../lib/crypto.js';
 import { matchesWords, where, words } from './search.js';
+import { notesOf } from './TeamNote.js';
 
-export const CHAT_STATES = ['waiting', 'open', 'closed', 'all'];
+export const CHAT_STATES = ['waiting', 'open', 'closed', 'all', 'escalated'];
 // «En línea» y «escribiendo…» son señales recientes: pasado este tiempo sin otra, dejan de valer.
 export const ONLINE_MS = 75e3;
 export const TYPING_MS = 6e3;
@@ -16,10 +17,12 @@ export const isRecent = (at, ms) => Boolean(at) && at > ago(ms);
 const REACHABLE = "EXISTS (SELECT 1 FROM users s WHERE s.id = c.user_id AND s.role = 'student' AND s.status = 'active')";
 // Lo último lo escribió la persona y nadie le ha respondido.
 const WAITING = `c.status = 'open' AND c.last_from_team = 0 AND c.last_message_id > 0 AND ${REACHABLE}`;
-const STATE_SQL = { waiting: WAITING, open: "c.status = 'open' AND c.last_message_id > 0", closed: "c.status = 'closed' AND c.last_message_id > 0", all: 'c.last_message_id > 0' };
+const STATE_SQL = { waiting: WAITING, open: "c.status = 'open' AND c.last_message_id > 0", closed: "c.status = 'closed' AND c.last_message_id > 0", all: 'c.last_message_id > 0', escalated: "c.status = 'open' AND c.escalated_at IS NOT NULL" };
+// Con `aside`, lo que se pasó a la administración ya no espera: es para quien no lo atiende.
+const stateSql = (name, aside) => (aside && name === 'waiting' ? `${WAITING} AND c.escalated_at IS NULL` : STATE_SQL[name]);
 const UNREAD = '(SELECT COUNT(*) FROM chat_messages x WHERE x.chat_id = c.id AND x.from_team = 0 AND x.id > c.team_read_id)';
 const LISTED = `SELECT c.*, ${WAITING} AS waiting, ${UNREAD} AS unread, u.full_name AS name, u.email, u.status AS account_status, u.role AS account_role, u.created_at AS since, a.full_name AS assigned_name,
-        substr(m.body, 1, 140) AS last_body
+        substr(m.body, 1, 140) AS last_body, ${notesOf('chat', 'c', 'COUNT(*)')} AS notes
     FROM chats c JOIN users u ON u.id = c.user_id LEFT JOIN users a ON a.id = c.assigned_to LEFT JOIN chat_messages m ON m.id = c.last_message_id`;
 // Cada lado: su columna de lo leído, la de «escribiendo…» y quién escribe los mensajes que le faltan por leer.
 const SIDE = {
@@ -83,24 +86,26 @@ export const Chat = {
 
     // ---------- Equipo ----------
 
-    // `byEmail`: también busca en el correo (solo quien puede ver las cuentas).
-    async page(db, { state, q, byEmail, limit, offset }) {
-        const { where: filter, binds } = where([[true, STATE_SQL[state]], [q, matchesWords(byEmail ? ['u.full_name', 'u.email'] : ['u.full_name']), words(q)]]);
-        const [rows, total, counts] = await db.batch([
+    // `byEmail`: también busca en el correo (solo quien puede ver las cuentas). `next`: la que lleva más tiempo esperando.
+    async page(db, { state, q, byEmail, aside = false, limit, offset }) {
+        const { where: filter, binds } = where([[true, stateSql(state, aside)], [q, matchesWords(byEmail ? ['u.full_name', 'u.email'] : ['u.full_name']), words(q)]]);
+        const [rows, total, counts, next] = await db.batch([
             db.prepare(`${LISTED} ${filter} ORDER BY c.last_at DESC, c.last_message_id DESC LIMIT ${limit} OFFSET ${offset}`).bind(...binds),
             db.prepare(`SELECT COUNT(*) AS total FROM chats c JOIN users u ON u.id = c.user_id ${filter}`).bind(...binds),
-            db.prepare(`SELECT ${CHAT_STATES.map((name) => `COUNT(CASE WHEN ${STATE_SQL[name]} THEN 1 END) AS "${name}"`).join(', ')} FROM chats c`)
+            db.prepare(`SELECT ${CHAT_STATES.map((name) => `COUNT(CASE WHEN ${stateSql(name, aside)} THEN 1 END) AS "${name}"`).join(', ')} FROM chats c`),
+            db.prepare(`${LISTED} WHERE ${stateSql('waiting', aside)} ORDER BY c.last_at, c.last_message_id LIMIT 1`)
         ]);
-        return { rows: rows.results, total: total.results[0].total, counts: counts.results[0] };
+        return { rows: rows.results, total: total.results[0].total, counts: counts.results[0], next: next.results[0] ?? null };
     },
 
     // Lo que trae la señal del panel: cuántas conversaciones esperan respuesta, cuántos mensajes nadie ha leído y de quién
     // es el más nuevo (para avisarlo).
-    async pulse(db) {
+    async pulse(db, aside = false) {
+        const waits = stateSql('waiting', aside);
         const [counts, latest] = await db.batch([
-            db.prepare(`SELECT COUNT(CASE WHEN ${WAITING} THEN 1 END) AS waiting, COALESCE(SUM(${UNREAD}), 0) AS unread FROM chats c WHERE c.status = 'open' AND ${REACHABLE}`),
+            db.prepare(`SELECT COUNT(CASE WHEN ${waits} THEN 1 END) AS waiting, COALESCE(SUM(${UNREAD}), 0) AS unread FROM chats c WHERE c.status = 'open' AND ${REACHABLE} ${aside ? 'AND c.escalated_at IS NULL' : ''}`),
             db.prepare(`SELECT c.id, c.last_message_id AS message, u.full_name AS name FROM chats c JOIN users u ON u.id = c.user_id
-                WHERE ${WAITING} AND c.last_message_id > c.team_read_id ORDER BY c.last_message_id DESC LIMIT 1`)
+                WHERE ${waits} AND c.last_message_id > c.team_read_id ORDER BY c.last_message_id DESC LIMIT 1`)
         ]);
         return { ...counts.results[0], latest: latest.results[0] ?? null };
     },

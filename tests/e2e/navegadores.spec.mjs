@@ -64,9 +64,25 @@ test('iPhone con unos años: cada sección del campus abre sin fallos', async ({
     await page.addInitScript(oldSafari);
     await page.addInitScript(() => localStorage.setItem('solara-demo-session', JSON.stringify({ account: 'demo' })));
     await page.goto('/campus.html');
-    for (const section of ['notificaciones', 'cursos', 'calendario', 'progreso', 'historial', 'certificados', 'catalogo', 'materiales', 'favoritos', 'notas', 'chat', 'perfil', 'creditos', 'inicio']) {
+    for (const section of ['notificaciones', 'cursos', 'tareas', 'tarea/demo-w1', 'calendario', 'progreso', 'pasaporte', 'historial', 'certificados', 'catalogo', 'materiales', 'favoritos', 'notas', 'chat', 'perfil', 'creditos', 'inicio']) {
         await page.evaluate((name) => { location.hash = name; }, section);
         await expect(page.locator('main h1:visible').first()).toBeVisible();
     }
+    expect(errors).toEqual([]);
+});
+
+test('iPhone con unos años: el aula, sus notas y el cierre del curso funcionan sin fallos', async ({ page }) => {
+    const errors = watch(page);
+    await page.addInitScript(oldSafari);
+    await page.addInitScript(() => { localStorage.setItem('solara-demo-session', JSON.stringify({ account: 'demo' })); if (!localStorage.getItem('solara-demo-progress')) localStorage.setItem('solara-demo-progress', '["campo:0"]'); });
+    await page.goto('/campus.html#curso/campo/2');
+    await page.locator('#outline-tab-lessons').click();
+    await page.locator('#tab-ws-notas').click();
+    await page.locator('#mark-text').fill('Una nota');
+    await page.locator('#mark-save').click();
+    await expect(page.locator('#mark-list .mark-item')).toHaveCount(1);
+    await page.locator('[data-side-close]').click();
+    await page.locator('#ws-complete').click();
+    await expect(page.locator('#finish-dialog')).toBeVisible();
     expect(errors).toEqual([]);
 });

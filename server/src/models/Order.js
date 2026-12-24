@@ -84,9 +84,13 @@ export const Order = {
         return { rows: rows.results, total: sums.results.reduce((sum, row) => sum + row.orders, 0), sums: sums.results.map((row) => ({ currency: row.currency, orders: row.orders, paid: row.paid_cents / 100 })) };
     },
 
-    // Ventas reales y de demostración, por separado (cifras del panel). A las reales se les resta lo devuelto en parte.
-    salesStatements: (db, since) => [
-        db.prepare("SELECT COUNT(*) AS orders, COALESCE(SUM(total_cents - refunded_cents), 0) AS total, COALESCE(SUM(CASE WHEN paid_at > ? THEN total_cents - refunded_cents ELSE 0 END), 0) AS recent FROM orders WHERE status = 'paid' AND provider != 'demo'").bind(since),
+    // Ventas reales y de demostración, por separado (cifras del panel). A las reales se les resta lo devuelto en parte. `recent`: desde
+    // `since`; `previous`: entre `before` y `since`, el periodo anterior con el que se compara.
+    salesStatements: (db, since, before = since) => [
+        db.prepare(`SELECT COUNT(*) AS orders, COALESCE(SUM(total_cents - refunded_cents), 0) AS total, COALESCE(SUM(CASE WHEN paid_at > ?1 THEN total_cents - refunded_cents ELSE 0 END), 0) AS recent,
+                COUNT(CASE WHEN paid_at > ?1 THEN 1 END) AS recent_orders, COALESCE(SUM(CASE WHEN paid_at > ?2 AND paid_at <= ?1 THEN total_cents - refunded_cents ELSE 0 END), 0) AS previous,
+                COUNT(CASE WHEN paid_at > ?2 AND paid_at <= ?1 THEN 1 END) AS previous_orders
+            FROM orders WHERE status = 'paid' AND provider != 'demo'`).bind(since, before),
         db.prepare("SELECT COUNT(*) AS orders, COALESCE(SUM(total_cents), 0) AS total FROM orders WHERE status = 'paid' AND provider = 'demo'")
     ],
     dailyStatement: (db, since) => db.prepare("SELECT substr(paid_at, 1, 10) AS day, COUNT(*) AS orders, SUM(total_cents - refunded_cents) AS total FROM orders WHERE status = 'paid' AND provider != 'demo' AND paid_at > ? GROUP BY day ORDER BY day").bind(since),

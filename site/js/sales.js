@@ -1,15 +1,17 @@
-// Portada: datos reales del hero (clases y minutos de video de la ruta «Primeros pasos en el
+// Portada: datos reales del hero (cursos y minutos de video de la ruta «Primeros pasos en el
 // campo»), preguntas frecuentes, «Para organizaciones» (próximamente) y el formulario
 // «Escríbenos». Las tarjetas de cursos y su filtro por nivel los dibuja app.js; los artículos del
 // blog, editorial.js. Cada curso se paga por separado: no hay membresías ni «acceso anual».
-import { findPath, findCourse, salesPage, testimonials } from './data.js';
+import { findPath, findCourse, salesPage, testimonials, homeQuotes as published } from './data.js';
+import { homeQuotes, richTitle } from './home-content.js';
 import { feedbackForm, drawFeedback } from './feedback.js';
 import { $, tr, t, esc, lessonVideo, videoDuration, onLanguage } from './ui.js';
+import { calm } from './motion.js';
 import { showPhoto } from './photos.js';
+import { LANDSCAPES } from './landscapes.js';
 
 const path = findPath(salesPage.path);
 const courses = path.courses.map(findCourse).filter(Boolean);
-const lessonCount = courses.reduce((sum, course) => sum + course.lessons.length, 0);
 const durations = Promise.all(courses.flatMap((course) => course.lessons.map((_, index) => videoDuration(lessonVideo(course, index)))));
 const seconds = (list) => list.reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0);
 
@@ -23,7 +25,7 @@ function minutesText(total) {
 
 let totalSeconds = 0;
 function renderFacts() {
-    for (const node of document.querySelectorAll('[data-lesson-count]')) node.textContent = lessonCount;
+    for (const node of document.querySelectorAll('[data-course-count]')) node.textContent = courses.length;
     for (const node of document.querySelectorAll('[data-total-duration]')) node.textContent = minutesText(totalSeconds);
 }
 
@@ -40,27 +42,20 @@ addEventListener('scroll', () => { header.dataset.scrolled = String(scrollY > 8)
 
 // «Oportunidades y experiencias»: títulos con palabras resaltadas (<em>) en el idioma elegido.
 function renderExperiences() {
-    $('experiences-motto').innerHTML = tr('Aprende.<br>Vive.<br>Crece.', 'Learn.<br>Experience.<br>Grow.');
-    $('experiences-title').innerHTML = tr('<em>Aprende</em> habilidades reales <em>con</em> experiencias <em>prácticas.</em>', '<em>Learn</em> real-world skills <em>through</em> hands-on <em>experiences.</em>');
-    $('experiences-heading').innerHTML = tr('Nuestras <em>oportunidades</em> <span>y <em>experiencias</em> educativas</span>', 'Our educational <em>opportunities</em> <span>and <em>experiences</em></span>');
+    for (const id of ['experiences-motto', 'experiences-title', 'experiences-heading']) {
+        const title = $(id);
+        title.innerHTML = richTitle(tr(title.dataset.richEs, title.dataset.richEn), { band: id === 'experiences-heading' });
+    }
 }
 
 // Fondo del bloque: fotos de lugares reales de Costa Rica que se alternan con un fundido y un zoom
 // lento (como un GIF, pero más liviano y nítido). Cada foto dice qué lugar es y quién la tomó.
-// Son de Wikimedia Commons con licencia CC0 (uso libre). Los archivos están en site/media/ y se pueden
+// Son de Wikimedia Commons con licencia CC0 (uso libre). La lista está en landscapes.js; los archivos, en site/media/, y se pueden
 // reemplazar en el panel («Imágenes y videos» → «Portada: paisajes de Costa Rica»).
 // Con «reducir movimiento» se queda la primera foto, sin zoom ni cambios.
 // Solo se descargan la foto que se ve y la que sigue (juntas, las seis pesan casi 3 MB), y en celulares, sus copias livianas (photos.js).
-export const XP_SLIDES = [
-    { file: 'paisaje-manuel-antonio.jpg', es: 'Parque Nacional Manuel Antonio', en: 'Manuel Antonio National Park', by: 'Bernard Gagnon' },
-    { file: 'paisaje-arenal.jpg', es: 'Volcán Arenal', en: 'Arenal Volcano', by: 'Bernard Gagnon' },
-    { file: 'paisaje-playa-el-jobo.jpg', es: 'Playa El Jobo, Guanacaste', en: 'El Jobo Beach, Guanacaste', by: 'Y2358' },
-    { file: 'paisaje-monteverde.jpg', es: 'Bosque nuboso de Monteverde', en: 'Monteverde cloud forest', by: 'Isabella Jusková' },
-    { file: 'paisaje-corcovado.jpg', es: 'Parque Nacional Corcovado, península de Osa', en: 'Corcovado National Park, Osa Peninsula', by: 'Bernard Gagnon' },
-    { file: 'paisaje-irazu.jpg', es: 'Volcán Irazú, Cartago', en: 'Irazú Volcano, Cartago', by: 'Bernard Gagnon' }
-];
+export const XP_SLIDES = LANDSCAPES.map((place) => ({ ...place, file: `paisaje-${place.id}.jpg` }));
 const SLIDE_MS = 6000;
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let slide = 0;
 let slideTimer = 0;
 let paused = false;
@@ -70,7 +65,7 @@ let inView = false;
 function loadSlides() {
     const images = [...$('experiences-slides').querySelectorAll('img')];
     for (const image of calm() ? [images[slide]] : [images[slide], images[(slide + 1) % images.length]]) {
-        if (image && !image.getAttribute('src')) showPhoto(image, image.dataset.file.replace('.jpg', ''), '(max-width: 640px) 640px, 940px');
+        if (image && !image.getAttribute('src')) showPhoto(image, image.dataset.file.replace('.jpg', ''), '(max-width: 640px) 800px, 940px');
     }
 }
 
@@ -83,6 +78,8 @@ function showSlide(index) {
     loadSlides();
     const current = XP_SLIDES.find((item) => item.file === images[slide].dataset.file);
     $('experiences-place').innerHTML = current ? `<strong>${esc(tr(current.es, current.en))}</strong> <span>${esc(tr('Foto', 'Photo'))}: ${esc(current.by)}</span>` : '';
+    // «Practica con este paisaje» abre el lugar que se está viendo. Es un enlace aparte del pie de foto: así no pierde el foco al cambiar.
+    if (current) $('experiences-practice').href = `./practica.html?lugar=${current.id}`;
 }
 
 // Pasa a la siguiente cuando ya se descargó: con una conexión lenta se queda la actual, no un hueco.
@@ -136,6 +133,7 @@ function renderSlides() {
             inView = true;
         }
         document.addEventListener('visibilitychange', scheduleSlides);
+        document.addEventListener('solara:a11y', scheduleSlides); // «Detener animaciones»
     }
     showSlide(slide);
     drawPause();
@@ -144,7 +142,7 @@ function renderSlides() {
 
 // Testimonios: tarjetas de colores que se deslizan de lado; las flechas avanzan una tarjeta. Los cuatro
 // tonos salen del modo de color elegido (solara-portada.css → --q1 … --q4), así combinan con el fondo.
-// Son de ejemplo: la nota y cada tarjeta lo dicen. Cada tono tiene su forma de fondo (decorativa).
+// Los de ejemplo lo dicen en la nota y en cada tarjeta; en cuanto hay una opinión publicada o un testimonio real, solo salen los reales. Cada tono tiene su forma de fondo (decorativa).
 const QUOTE_SHAPES = [
     '<path d="M236 -40 H440 V300 L338 262 C318 254 306 238 302 216 Z"/>',
     '<path d="M96 480 L168 336 C178 316 198 308 220 314 L440 372 V480 Z"/>',
@@ -152,22 +150,42 @@ const QUOTE_SHAPES = [
     '<path d="M276 -40 H440 V236 L356 196 C336 186 326 168 326 146 Z"/>'
 ];
 const ARROW = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-// Las citas de data.js traen «» o “”: la comilla grande de la tarjeta ya las indica.
-const bareQuote = (text) => text.replace(/^[«“"]\s*/, '').replace(/\s*[»”"]$/, '');
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.2 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8Z"/></svg>';
+const stars = (rating) => `<span class="home-quote-stars" role="img" aria-label="${tr(`${rating} de 5 estrellas`, `${rating} out of 5 stars`)}">${[1, 2, 3, 4, 5].map((n) => `<i${n <= rating ? ' class="is-on"' : ''}>${STAR}</i>`).join('')}</span>`;
+// Las largas llevan letra más pequeña y, si aun así son muchas líneas, «Leer completa».
+const LONG = 170;
+const VERY_LONG = 420;
+
+// Lo que cambia de una tarjeta: una opinión publicada (en el idioma en que se escribió), un testimonio real o uno de ejemplo.
+function quoteParts(item) {
+    if (item.review) {
+        const { rating, text, language, name, course } = item.review;
+        return { mark: stars(rating), text, language, who: name || tr('Estudiante de Solara', 'Solara student'), context: t(course) };
+    }
+    const own = (value) => tr(value.es, value.en);
+    return { mark: item.example ? `<span class="home-quote-badge">${tr('Ejemplo', 'Example')}</span>` : '', text: own(item.quote), who: own(item.who), context: own(item.context) };
+}
 
 function renderTestimonial() {
     const box = $('testimonial');
-    if (!box || !testimonials.length) return;
+    if (!box) return;
+    const { real, rewarded, items } = homeQuotes({ samples: testimonials, ...published });
+    $('testimonios').hidden = !items.length;
+    for (const note of document.querySelectorAll('[data-quotes]')) note.hidden = { example: real, real: !real, rewarded: !rewarded }[note.dataset.quotes];
+    if (!items.length) return;
+    // Con una, dos o tres tarjetas, se reparten todo el ancho: así no queda un hueco a la derecha.
     box.innerHTML = `
-        <ul class="home-quote-track" tabindex="0" aria-label="${tr('Testimonios de ejemplo. Desliza o usa las flechas para ver más.', 'Sample testimonials. Swipe or use the arrows to see more.')}">
-            ${testimonials.map((item, index) => {
+        <ul class="home-quote-track" data-count="${items.length}" tabindex="0" aria-label="${real ? tr('Opiniones. Desliza o usa las flechas para ver más.', 'Reviews. Swipe or use the arrows to see more.') : tr('Testimonios de ejemplo. Desliza o usa las flechas para ver más.', 'Sample testimonials. Swipe or use the arrows to see more.')}">
+            ${items.map((item, index) => {
                 const tone = index % QUOTE_SHAPES.length;
-                return `<li class="home-quote-card is-tone-${tone + 1}">
+                const { mark, text, language, who, context } = quoteParts(item);
+                const size = text.length > VERY_LONG ? ' is-long is-cut' : text.length > LONG ? ' is-long' : '';
+                return `<li class="home-quote-card is-tone-${tone + 1}${size}">
                 <svg class="home-quote-shape" viewBox="0 0 400 440" preserveAspectRatio="none" aria-hidden="true" focusable="false">${QUOTE_SHAPES[tone]}</svg>
                 <figure>
-                    <div class="home-quote-top"><span class="home-quote-mark" aria-hidden="true">“</span><span class="home-quote-badge">${tr('Ejemplo', 'Example')}</span></div>
-                    <blockquote><p>${esc(bareQuote(t(item.quote)))}</p></blockquote>
-                    <figcaption><strong>${esc(t(item.role))}</strong><small>${esc(t(item.context))}</small></figcaption>
+                    <div class="home-quote-top"><span class="home-quote-mark" aria-hidden="true">“</span>${mark}</div>
+                    <blockquote><p${language ? ` lang="${esc(language)}"` : ''}>${esc(text)}</p>${size.includes('is-cut') ? `<button class="home-quote-more" type="button" aria-expanded="false">${tr('Leer completa', 'Read it all')}</button>` : ''}</blockquote>
+                    <figcaption><strong>${esc(who)}</strong>${context ? `<small>${esc(context)}</small>` : ''}</figcaption>
                 </figure>
             </li>`;
             }).join('')}
@@ -197,12 +215,19 @@ function updateQuoteArrows() {
 addEventListener('resize', updateQuoteArrows);
 
 $('testimonial')?.addEventListener('click', (event) => {
+    const more = event.target.closest('.home-quote-more');
+    if (more) {
+        const open = more.closest('li').classList.toggle('is-open');
+        more.setAttribute('aria-expanded', String(open));
+        more.textContent = open ? tr('Leer menos', 'Read less') : tr('Leer completa', 'Read it all');
+        return;
+    }
     const button = event.target.closest('[data-step]');
     if (!button) return;
     const track = $('testimonial').querySelector('.home-quote-track');
     const card = track.querySelector('.home-quote-card');
     const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
-    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.documentElement.hasAttribute('data-a11y-calm');
+    const smooth = !calm();
     track.scrollBy({ left: Number(button.dataset.step) * (card.offsetWidth + gap), behavior: smooth ? 'smooth' : 'auto' });
 });
 

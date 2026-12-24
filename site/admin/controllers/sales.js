@@ -11,6 +11,7 @@ import { exportUrl } from '../models/site.js';
 import { Courses } from '../models/catalog.js';
 import { composeMail } from './mails.js';
 import { tr } from '../core/language.js';
+import { saveFile } from '../../js/save-file.js';
 import { ordersPage, orderDetail, orderQuery, refundForm, couponsPage, couponForm, ORDER_FILTERS } from '../views/sales.js';
 
 export async function orders({ el, query }) {
@@ -50,11 +51,7 @@ async function downloadIncome(values) {
     const data = await Income.get({ from: values.from, to: values.to });
     // En la demostración todos los pedidos son de prueba: ahí sí se suman para que el reporte tenga cifras.
     const file = new Blob([xlsx(incomeSheets(data, { includeTests: !environment.backend }))], { type: XLSX_TYPE });
-    const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: incomeFileName(data) });
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    saveFile(file, incomeFileName(data));
     toast(incomeToast(data.orders));
 }
 

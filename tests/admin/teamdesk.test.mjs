@@ -123,6 +123,31 @@ test('inicio de quien colabora: lo que tiene por hacer, lo último que hizo y qu
     assert.match(free, /Nadie espera respuesta en el chat[\s\S]*No hay mensajes por atender[\s\S]*Todos los cursos[\s\S]*Todavía no has escrito artículos/);
 });
 
+test('inicio: junto a los mensajes por atender se dice cuántos son nuevos, que es lo que cuenta el menú', () => {
+    const page = (counts) => dashboardPage({ name: 'Eva', stats: { ...stats, recent: [] }, pending: [], work: { ...work, messages: { feedback: [message()], counts } }, permissions: partnerPermissions });
+    assert.match(page({ open: 3, new: 2 }), /Mensajes por atender<\/strong>[^/]*>3<\/span> <small class="adm-muted">2 nuevos; el resto, leídos sin resolver</);
+    assert.match(page({ open: 3, new: 0 }), /ya leídos, sin resolver</);
+    assert.doesNotMatch(page({ open: 2, new: 2 }), /sin resolver/);
+});
+
+test('inicio: quién pidió una llamada y para cuándo, y si falta publicar el horario', () => {
+    const calls = { open: false, counts: { waiting: 2 }, calls: [
+        { id: 'c 1', status: 'requested', name: evil, start: '2026-12-28T16:00:00Z', options: [] }, { id: 'c2', status: 'proposed', name: 'Quien debe contestar', options: [] },
+        { id: 'c3', status: 'requested', name: 'Luz Mora', start: null, options: ['2026-12-28T16:00:00Z', '2026-12-29T16:00:00Z'] }] };
+    const page = (given) => dashboardPage({ name: 'Eva', stats: { ...stats, recent: [] }, pending: warnings(stats, null, given), work: { ...work, calls: given }, permissions: { ...partnerPermissions, calls: true } });
+    const html = page(calls);
+    // La hora es la de Costa Rica, seis horas menos que UTC.
+    assert.match(html, /Llamadas por confirmar<\/strong> <span class="adm-count-soft">2<\/span>[\s\S]*href="#\/llamadas\/c%201"[\s\S]*lun, 28 dic, 10:00[\s\S]*Luz Mora[\s\S]*Propone 2 horas/);
+    assert.doesNotMatch(html, /Quien debe contestar/);
+    assert.equal(html.includes('<img src=x'), false);
+    assert.match(html, /El horario de llamadas no está publicado[\s\S]*#\/llamadas\?ver=horario">Publicar el horario/);
+    const quiet = page({ open: true, counts: { waiting: 0 }, calls: [] });
+    assert.match(quiet, /No hay llamadas por confirmar/);
+    assert.doesNotMatch(quiet, /horario de llamadas no está publicado/);
+    // Sin ese permiso, o si no se pudieron leer, no se dice nada de llamadas.
+    assert.doesNotMatch(page(null), /lamadas por confirmar|horario de llamadas/);
+});
+
 test('«Qué puedes hacer aquí» sale de los permisos y no aparece para quien puede todo', () => {
     assert.match(guide(partnerPermissions), /Responder a los estudiantes en el chat[\s\S]*Lo hace la administración[\s\S]*Poner precios/);
     assert.doesNotMatch(guide({ ...partnerPermissions, chat: false }), /Responder a los estudiantes en el chat/);
@@ -159,4 +184,12 @@ test('notificaciones automáticas: dicen a quién le llegaron y no «Una persona
     assert.equal(audienceText({ ...row, course_title: null }), 'Interesados en un curso que ya no existe');
     assert.match(noticesPage({ data: listOf([row]), filters: { ver: '', q: '', para: '', estado: '' }, isAdmin: true }), />Automática</);
     assert.match(noticePage({ notification: row, recipients: [] }, { isAdmin: true }), /El sitio, de forma automática/);
+});
+
+test('mensajes: «Organizaciones» muestra solo ese tema y dice si no hay ninguno', () => {
+    assert.deepEqual(messageQuery({ estado: 'organizaciones', q: '', tipo: '', respuesta: '' }), { topic: 'instituciones', q: '', kind: '', answered: '' });
+    assert.equal(belongs(message({ topic: 'instituciones' }), { estado: 'organizaciones' }), true);
+    assert.equal(belongs(message({ topic: 'campus' }), { estado: 'organizaciones' }), false);
+    const html = inbox([], { filters: { estado: 'organizaciones', q: '', tipo: '', respuesta: '' } });
+    assert.match(html, /Ninguna organización ha escrito todavía\./);
 });

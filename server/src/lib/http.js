@@ -12,7 +12,7 @@ export class HttpError extends Error {
 }
 
 export const badRequest = (message, details) => new HttpError(400, 'bad_request', message, details);
-export const unauthorized = (message = 'Inicia sesión para continuar.') => new HttpError(401, 'unauthorized', message);
+export const unauthorized = (message = 'Inicia sesión para continuar.', details) => new HttpError(401, 'unauthorized', message, details);
 export const forbidden = (message = 'No tienes permiso para esta acción.') => new HttpError(403, 'forbidden', message);
 export const notFound = (message = 'No encontrado.') => new HttpError(404, 'not_found', message);
 export const conflict = (message, details) => new HttpError(409, 'conflict', message, details);
@@ -85,7 +85,9 @@ export async function readJson(request, maxBytes = 64 * 1024) {
     const text = await request.text();
     if (text.length > maxBytes) throw new HttpError(413, 'payload_too_large', 'El contenido es demasiado grande.');
     let body = {};
-    try { if (text) body = JSON.parse(text); } catch { body = null; }
+    // Sin «toString» ni «valueOf»: con uno que no es función, convertir ese objeto a texto o a número daría un error del servidor.
+    const plain = (key, value) => (key === 'toString' || key === 'valueOf' ? undefined : value);
+    try { if (text) body = JSON.parse(text, plain); } catch { body = null; }
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw badRequest('El JSON no es válido.');
     return body;
 }

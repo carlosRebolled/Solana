@@ -65,7 +65,8 @@ test('cursos del panel: estado calculado, precio anticipado y aviso de videos fa
     assert.match(page, /name="early_price"[^>]*value="49"/);
     assert.match(page, /name="launch_date"[^>]*type="date"|type="date"[^>]*name="launch_date"/);
     const editor = coursePage(detail, { schools: [], images: [], canPrice: false });
-    assert.match(editor, /name="early_price"[^>]*disabled|disabled[^>]*name="early_price"/, 'el colaborador no cambia precios');
+    assert.match(editor, /data-datum="early_price"><span>[^<]*<\/span><strong>USD\s?49</, 'el colaborador ve el precio como dato');
+    assert.doesNotMatch(editor, /name="early_price"/, 'el colaborador no cambia precios');
 });
 
 test('cursos: avisa cuando la fecha estimada ya pasó', () => {

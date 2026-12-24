@@ -39,11 +39,12 @@ export function moreFilters(filters, names, html) {
 // `chips`: filtros rápidos (ver chip). `selects`: HTML de las listas desplegables; `more`, el de moreFilters. `hidden`: filtros
 // que manejan las fichas y que el formulario debe conservar. `live`: la lista ya está completa en la página y se filtra al
 // escribir (bindListSearch).
+const putOn = (html) => (html.match(/<option value="[^"]+" selected|<input type="checkbox"[^>]* checked|<input type="date"[^>]* value="[^"]+"/g) ?? []).length;
 export const filterBar = ({ id = '', label, hint = '', q = '', chips = [], selects = '', more = '', hidden = {}, live = false }) => `<div class="adm-bar">
     ${chips.length ? `<nav class="adm-chips" aria-label="${tr('Filtros rápidos', 'Quick filters')}">${chips.map(chip).join('')}</nav>` : ''}
     <form class="adm-filters"${id ? ` id="${esc(id)}"` : ''} role="search" data-filters>${Object.entries(hidden).filter(([, value]) => isSet(value)).map(([name, value]) => `<input type="hidden" name="${esc(name)}" value="${esc(value)}">`).join('')}
         <label class="adm-search"><span class="sr-only">${esc(label)}</span>${icon('buscar')}<input type="search" name="q" value="${esc(q)}" placeholder="${esc(hint)}" maxlength="100" autocomplete="off" enterkeyhint="search"${live ? ' data-list-search' : ''}></label>
-        ${selects}${live ? '' : `<button class="adm-btn ghost sm" type="submit">${tr('Buscar', 'Search')}</button>`}${more}</form></div>`;
+        ${selects || more ? `<button class="adm-btn ghost sm adm-filter-toggle" type="button" data-filter-toggle aria-expanded="false">${icon('filtros')}${tr('Filtros', 'Filters')}${putOn(selects + more) ? ` (${putOn(selects + more)})` : ''}</button>` : ''}${selects}${live ? '' : `<button class="adm-btn ghost sm" type="submit">${tr('Buscar', 'Search')}</button>`}${more}</form></div>`;
 
 // Cuántos hay y qué filtros están puestos, cada uno con su enlace para quitarlo. `labels`: { nombre: texto o función que
 // recibe el valor }. Un filtro sin texto (o con texto vacío) no sale. `note`: HTML ya escapado, por ejemplo una suma.
@@ -60,6 +61,9 @@ export function filterSummary({ section, filters, labels = {}, total = 0, page =
 
 // Etiquetas de los filtros de fecha y del buscador, iguales en todas las listas.
 export const searchLabel = (value) => tr(`Busca: ${value}`, `Search: ${value}`);
+
+// Lo que dice el menú «Descargar»: cuántas filas trae el archivo y si son las de los filtros puestos.
+export const exportNote = (filters, total) => (hasFilters(filters) ? tr(`${total === 1 ? 'La fila' : `Las ${total} filas`} que ves con estos filtros`, `The ${total === 1 ? 'row' : `${total} rows`} matching your filters`) : tr('La lista completa', 'The full list'));
 
 // Texto del botón que descarga: con filtros dice cuántas filas trae.
 export const exportLabel = (filters, total) => (hasFilters(filters) ? tr(`Descargar ${total === 1 ? 'esta fila' : `estas ${total} filas`} (CSV)`, `Download ${total === 1 ? 'this row' : `these ${total} rows`} (CSV)`) : tr('Exportar CSV', 'Export CSV'));

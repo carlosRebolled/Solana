@@ -1,8 +1,10 @@
 // 16–18 · Catálogo: filtros sincronizados con la URL y cursos agrupados por escuela.
 import { courses, schools, paths, findCourse, findPath } from './data.js';
-import { $, t, tr, esc, courseText, levelText, onLanguage, link } from './ui.js';
+import { $, t, tr, esc, courseText, levelText, onLanguage } from './ui.js';
 import { courseRow } from './edu.js';
 import { readFavorites, signedIn } from './favorites.js';
+import { trail, pathCourses, schoolHeader, schoolTiles } from './catalog-guide.js';
+import { publishedPosts } from './post-list.js';
 
 // El formulario solo filtra en la página: Enter no debe recargarla.
 document.getElementById('catalog-filters')?.addEventListener('submit', (event) => event.preventDefault());
@@ -28,6 +30,7 @@ function writeUrl() {
 
 const listed = courses.filter((course) => !course.archived);
 // Escuelas que todavía no tienen ningún curso: se ofrecen igual, marcadas «Próximamente».
+const openFirst = (a, b) => Number(b.sample) - Number(a.sample); // primero los que ya tienen clases
 const comingSoon = (school) => !listed.some((course) => course.topic === school.topic);
 
 function renderOptions() {
@@ -37,6 +40,15 @@ function renderOptions() {
     $('catalog-level').innerHTML = `<option value="">${tr('Todos los niveles', 'All levels')}</option><option value="Inicial">${levelText('Inicial')}</option><option value="Intermedio">${levelText('Intermedio')}</option>${listed.some((course) => course.level === 'Avanzado') ? `<option value="Avanzado">${levelText('Avanzado')}</option>` : ''}`;
     $('catalog-school').value = keep.school;
     $('catalog-path').value = keep.path;
+}
+
+// Artículos para la cabecera de una escuela sin cursos: se piden la primera vez que hacen falta.
+let posts = null;
+function readPosts() {
+    if (posts) return posts;
+    posts = [];
+    publishedPosts().then((list) => { posts = list; if (list.length) render(); });
+    return posts;
 }
 
 function render() {
@@ -63,15 +75,25 @@ function render() {
     // Recién publicado, el navegador puede tener guardada por unos minutos la página anterior, sin este botón.
     if ($('catalog-toggle')) $('catalog-toggle').textContent = `${tr('Filtros', 'Filters')}${used ? ` (${used})` : ''}`;
     $('catalog-count').textContent = `${matching.length} ${matching.length === 1 ? tr('curso', 'course') : tr('cursos', 'courses')}`;
+    // «Acceso inmediato…» no aplica si no hay ningún curso a la vista.
+    document.querySelector('.cat-access').hidden = !matching.length;
     writeUrl();
+
+    // Arriba de la lista: la cabecera de la escuela elegida o el sendero de la ruta (sin filtros, la primera que tenga camino).
+    const school = schools.find((entry) => entry.id === schoolId);
+    const trails = paths.filter((entry) => pathCourses(entry).length > 1);
+    const shownPath = path ?? (active ? null : trails[0]);
+    $('catalog-guide').innerHTML = school ? schoolHeader(school, comingSoon(school) ? readPosts() : []) : shownPath ? trail(shownPath, trails.filter((entry) => entry !== shownPath)) : '';
+    $('catalog-guide').querySelector('.cat-school-photo img')?.addEventListener('error', (event) => event.target.parentElement.remove(), { once: true });
+    $('catalog-schools').innerHTML = !active || school || !matching.length ? schoolTiles(school) : '';
+    // La escuela todavía no tiene cursos: su cabecera ya lo dice, no hace falta otro aviso.
+    if (school && comingSoon(school)) { $('catalog-results').innerHTML = ''; return; }
 
     if (!matching.length) {
         const none = favorites && !signedIn()
             ? `${tr('Inicia sesión para ver tus favoritos.', 'Sign in to see your favorites.')} <a href="./login.html?volver=${encodeURIComponent('./catalogo.html?favoritos=1')}">${tr('Iniciar sesión', 'Sign in')}</a>`
             : favorites && !favorites.size
             ? tr('Todavía no tienes favoritos. Toca el corazón de un curso para guardarlo aquí.', 'You have no favorites yet. Tap the heart on a course to save it here.')
-            : schoolId && comingSoon(schools.find((school) => school.id === schoolId))
-            ? tr('Los cursos de esta escuela llegan pronto.', 'Courses in this school are coming soon.')
             : tr('No hay cursos con estos filtros.', 'No courses match these filters.');
         $('catalog-results').innerHTML = `<div class="empty-state cat-empty"><p>${none}</p>
             <button class="cat-reset" type="button" data-reset>${tr('Quitar filtros', 'Clear filters')}</button></div>`;
@@ -79,13 +101,17 @@ function render() {
     }
     // Con una ruta elegida, se respeta su orden; si no, se agrupa por escuela.
     if (path) {
-        $('catalog-results').innerHTML = `<section class="course-section cat-group"><div class="cat-group-head"><h2>${esc(t(path.title))}</h2></div>
+        $('catalog-results').innerHTML = `<section class="course-section cat-group">${school ? '' : `<div class="cat-group-head"><h2>${tr('Cursos de la ruta', 'Courses in this path')}</h2></div>`}
             <div class="course-row-grid">${path.courses.map(findCourse).filter((course) => matching.includes(course)).map((course) => courseRow(course, { pathId: path.id })).join('')}</div></section>`;
         return;
     }
+    // Con una escuela elegida, su nombre ya está en la cabecera.
+    if (school) {
+        $('catalog-results').innerHTML = `<section class="course-section cat-group" aria-labelledby="school-title"><div class="course-row-grid">${matching.sort(openFirst).map((course) => courseRow(course)).join('')}</div></section>`;
+        return;
+    }
     $('catalog-results').innerHTML = schools.map((school) => {
-        // Primero los cursos que ya tienen clases, luego los que están en preparación.
-        const list = matching.filter((course) => course.topic === school.topic).sort((a, b) => Number(b.sample) - Number(a.sample));
+        const list = matching.filter((course) => course.topic === school.topic).sort(openFirst);
         if (!list.length) return '';
         return `<section class="course-section cat-group" aria-labelledby="group-${school.id}">
             <div class="cat-group-head"><h2 id="group-${school.id}">${school.logo ? `<img class="cat-school-logo" src="${esc(school.logo)}" alt="" width="40" height="40" loading="lazy">` : ''}${esc(t(school.title))}</h2><a class="cat-more" href="${`./catalogo.html?escuela=${school.id}`}">${tr('Ver escuela', 'View school')} <span aria-hidden="true">→</span></a></div>

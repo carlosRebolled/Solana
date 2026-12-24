@@ -140,6 +140,7 @@ async function render(browser, origin, page, lang) {
 // Páginas principales del sitemap, con los archivos que guardan su contenido.
 const MAIN = {
     '': ['index.html', 'js/data.js'], catalogo: ['catalogo.html', 'js/data.js'], organizaciones: ['organizaciones.html'],
+    practica: ['practica.html', 'js/practica.js', 'js/landscapes.js'],
     blog: ['blog.html', 'js/posts.js'], privacidad: ['privacidad.html', 'js/legal.js'], condiciones: ['condiciones.html', 'js/legal.js']
 };
 

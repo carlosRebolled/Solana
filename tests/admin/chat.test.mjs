@@ -25,7 +25,7 @@ const at = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute).toIS
 const message = (id, fromTeam, body, when, extra = {}) => ({ id, fromTeam, body, at: when, context: null, author: fromTeam ? 'Marta Jefa' : 'Ana Mora', ...extra });
 const chat = (extra = {}) => ({ id: 'c1', name: 'Ana Mora', status: 'open', assignedTo: null, lastBody: 'Hola', lastFromTeam: false, lastAt: at(23, 14), unread: 2, waiting: true, online: false, active: true, ...extra });
 const student = { name: 'Ana Mora', since: at(1, 8), active: true, courses: [{ id: 'campo', title: 'Diseño de campo', completed: 1, total: 4 }] };
-const list = (chats, counts = { waiting: 1, open: 2, closed: 1, all: 3 }) => ({ chats, total: chats.length, counts });
+const list = (chats, counts = { waiting: 1, open: 2, closed: 1, all: 3, escalated: 0 }) => ({ chats, total: chats.length, counts });
 
 test('todo lo que escriben las personas sale escapado', () => {
     const bad = '<img src=x onerror=alert(1)>"\'';
@@ -118,7 +118,7 @@ const send = (id, body, clientId = crypto.randomUUID()) => call('POST', `/api/ad
 
 test('demostración: conversaciones de ejemplo con sus filtros, y el colaborador sin correos', async () => {
     const all = await call('GET', '/api/admin/chats?state=all');
-    assert.deepEqual([all.chats.length, all.counts], [3, { waiting: 1, open: 2, closed: 1, all: 3 }]);
+    assert.deepEqual([all.chats.length, all.counts], [3, { waiting: 1, open: 2, closed: 1, all: 3, escalated: 0 }]);
     assert.ok(all.chats.every((row) => row.userId && row.email));
     assert.equal((await call('GET', '/api/admin/chats?state=all&q=ana.mora@')).total, 1);
     startSession('editor');
@@ -152,6 +152,8 @@ test('demostración: responder, no repetir un envío, atender y cerrar (queda en
 test('demostración: la conversación del campus de este navegador aparece en vivo y se responde', async () => {
     await call('POST', '/api/admin/chats/presence', { available: true });
     assert.ok(readDemoChat().teamSeenAt, 'el campus sabe que hay alguien');
+    const quiet = await call('POST', '/api/admin/chats/presence', { available: true });
+    assert.deepEqual([quiet.waiting, quiet.latest], [1, null], 'la de ejemplo cuenta en el menú, pero no saca un aviso en cada carga');
     assert.equal((await call('GET', '/api/admin/chats?state=all')).total, 3, 'sin mensajes todavía no sale');
     const [sent] = [addDemoMessage({ fromTeam: false, body: 'Hola desde el campus', context: { type: 'course', id: 'campo', title: 'Diseño', lesson: null }, clientId: 'campus-0001' })];
     const pulse = await call('POST', '/api/admin/chats/presence', { available: true });
@@ -190,7 +192,7 @@ test('demostración: una cuenta desactivada o que pasó al equipo no espera resp
         Object.assign(ana, change);
         const pulse = await call('POST', '/api/admin/chats/presence', { available: true });
         assert.deepEqual([pulse.waiting, pulse.unread, pulse.latest], [0, 0, null]);
-        assert.deepEqual((await call('GET', '/api/admin/chats?state=waiting')).counts, { waiting: 0, open: 2, closed: 1, all: 3 });
+        assert.deepEqual((await call('GET', '/api/admin/chats?state=waiting')).counts, { waiting: 0, open: 2, closed: 1, all: 3, escalated: 0 });
         await rejects(send('demo-ch1', 'Hola'), 409, reason);
         Object.assign(ana, back);
     }

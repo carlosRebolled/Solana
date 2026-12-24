@@ -72,10 +72,8 @@ export const Course = {
         return orders.results[0].total + enrollments.results[0].total;
     },
 
-    create(db, id, data) {
-        return db.prepare(`INSERT INTO courses (id, ${FIELDS.join(', ')}) VALUES (?, ${FIELDS.map(() => '?').join(', ')})`)
-            .bind(id, ...FIELDS.map((field) => data[field])).run();
-    },
+    createStatement: (db, id, data) => db.prepare(`INSERT INTO courses (id, ${FIELDS.join(', ')}) VALUES (?, ${FIELDS.map(() => '?').join(', ')})`).bind(id, ...FIELDS.map((field) => data[field])),
+    create: (db, id, data) => Course.createStatement(db, id, data).run(),
 
     // `version`: el updated_at que tenía el formulario. Si alguien guardó después, no cambia nada y devuelve null; si
     // no, la fecha nueva.

@@ -4,6 +4,7 @@ import { tr, t } from './ui.js';
 import { account, backend, demoAccount } from './data.js';
 import { displayName } from './profile.js';
 import { purchases } from './entitlements.js';
+import { plateState } from './campus-plate.js';
 
 const locale = () => tr('es-CR', 'en-US');
 export const atNoon = (key) => new Date(`${key}T12:00`);
@@ -22,7 +23,16 @@ export function hours(seconds) {
 
 // El mismo nombre que llevan los certificados.
 export const holder = () => (backend ? account.user?.name ?? '' : displayName(t(demoAccount.name)));
-export const emptyBox = (text, href, label) => `<div class="campus-empty is-row"><p>${text}</p><a class="btn btn-primary btn-small" href="${href}">${label}</a></div>`;
+// `art`: una lámina grabada al lado (campus-plate.js); una por página.
+export const emptyBox = (text, href, label, art = '') => (art ? plateState({ art, text, href, link: label }) : `<div class="campus-empty is-row"><p>${text}</p><a class="btn btn-primary btn-small" href="${href}">${label}</a></div>`);
+
+// Entrar de nuevo y volver a la misma página del campus.
+export const signInHref = () => `./login.html?volver=${encodeURIComponent(`./campus.html${location.hash}`)}`;
+// Un cuadro que crece con lo escrito, sin barra propia: la página se lee entera.
+export function grow(area) {
+    area.style.minHeight = '0';
+    area.style.minHeight = `${area.scrollHeight}px`;
+}
 
 // Desde cuándo y cómo tiene la persona un curso: { at (Date o null), source }. null si no lo tiene.
 export function accessOf(id) {

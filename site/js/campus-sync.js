@@ -9,8 +9,8 @@
 // de un curso cambiaron de orden con esta página abierta), `solara:state` (llegó algo de otro dispositivo) y
 // `solara:credits` (créditos ganados con lo que se guardó). Al cerrar la página avisa antes de enviar con `solara:leaving`,
 // para que las pantallas anoten lo último (ver onLeave en campus-activity.js).
-const LISTS = ['solara-demo-progress', 'solara-demo-marks', 'solara-demo-saved', 'solara-demo-log', 'solara-demo-favorites'];
-const OBJECTS = ['solara-demo-notes', 'solara-demo-last', 'solara-demo-activity', 'solara-demo-goal', 'solara-demo-positions', 'solara-demo-prefs', 'solara-demo-badges', 'solara-demo-profile'];
+const LISTS = ['solara-demo-progress', 'solara-demo-marks', 'solara-demo-saved', 'solara-demo-log', 'solara-demo-favorites', 'solara-demo-calendar', 'solara-demo-outings'];
+const OBJECTS = ['solara-demo-notes', 'solara-demo-last', 'solara-demo-activity', 'solara-demo-goal', 'solara-demo-positions', 'solara-demo-prefs', 'solara-demo-badges', 'solara-demo-profile', 'solara-demo-practice'];
 const KEYS = [...LISTS, ...OBJECTS];
 const PROGRESS = 'solara-demo-progress';
 // Cambian cada pocos segundos mientras se ve un video: se envían más espaciadas (o antes, junto con otro cambio).

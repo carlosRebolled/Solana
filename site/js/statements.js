@@ -12,14 +12,18 @@ const RULE = 'rgba(38, 51, 47, .16)';
 /**
  * data: { language, title, kicker, facts: [[dato, valor]], columns: [{ label, width (de 0 a 1), align }], rows: [[texto]],
  *         intro: [párrafo] (antes de la tabla), total: [dato, valor], summary: [[cifra, dato]], notes: [texto],
- *         stamp (texto cruzado), footer, page (es, en) }
+ *         stamp (texto cruzado), footer, page (es, en) }. Una celda vacía lleva una raya; una con null, nada.
  * Los renglones que no caben siguen en otra página, con el mismo encabezado.
  */
 export async function statementPdf(data) {
-    const image = await paperParts(JSON.stringify([data.facts, data.rows]));
+    return papersPdf(await statementPages(data), { title: data.title, subject: data.subject ?? data.title, keywords: data.keywords ?? '', language: data.language });
+}
+
+// Solo sus hojas, para juntarlas con otras en un mismo PDF (outing-sheet.js, campus-notes.js).
+export async function statementPages(data) {
+    const image = await paperParts(JSON.stringify([data.title, data.facts, data.rows]));
     const pages = split(data);
-    const draw = (part, index) => ({ pixelsPerInch }) => drawPage(data, part, { index, count: pages.length, image, pixels: pixelsPerInch * WIDTH / 100 });
-    return papersPdf(pages.map(draw), { title: data.title, subject: data.subject ?? data.title, keywords: data.keywords ?? '', language: data.language });
+    return pages.map((part, index) => ({ pixelsPerInch }) => drawPage(data, part, { index, count: pages.length, image, pixels: pixelsPerInch * WIDTH / 100 }));
 }
 
 const ROW = 15; // alto de cada línea de texto de la tabla
@@ -31,7 +35,7 @@ const [INTRO_ROW, INTRO_GAP] = [23, 13];
 function split(data) {
     const ruler = sheet({ width: WIDTH, height: HEIGHT, pixels: 85 });
     const sizes = widths(data.columns);
-    const rows = data.rows.map((row) => row.map((cell, index) => ruler.wrap(cell || '—', { size: 11.5, weight: index ? 400 : 600, max: sizes[index] - 14 })));
+    const rows = data.rows.map((row) => row.map((cell, index) => ruler.wrap(cell === null ? '' : cell || '—', { size: 11.5, weight: index ? 400 : 600, max: sizes[index] - 14 })));
     const factLines = Math.ceil(data.facts.length / 2);
     const intro = (data.intro ?? []).reduce((sum, text) => sum + ruler.wrap(text, INTRO).length * INTRO_ROW + INTRO_GAP, 0);
     const first = 220 + factLines * 48 + (data.summary?.length ? 92 : 0) + 34 + intro;

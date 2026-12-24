@@ -66,6 +66,12 @@ export const CourseLead = {
         return result.meta.changes;
     },
 
+    // Aparta a una persona antes de escribirle: si otra sesión ya le avisó, o ya tiene el curso, devuelve false y no se le escribe.
+    async claim(db, id, at) {
+        const result = await db.prepare(`UPDATE course_leads AS l SET notified_at = ? WHERE l.id = ? AND l.notified_at IS NULL AND NOT ${ENROLLED}`).bind(at, id).run();
+        return result.meta.changes > 0;
+    },
+
     // Varios a la vez. Quien ya tenía la marca conserva su fecha. Devuelve cuántos cambiaron.
     async setManyNotified(db, ids, at) {
         const result = await db.prepare('UPDATE course_leads SET notified_at = ?1 WHERE id IN (SELECT value FROM json_each(?2)) AND (notified_at IS NULL) = ?3').bind(at, JSON.stringify(ids), at ? 1 : 0).run();

@@ -60,7 +60,7 @@ html:root[data-a11y-text="xlarge"] body.adm { zoom: 1.3; }
 html:root[data-a11y-scale] { font-size: calc(var(--a11y-scale, 1) * 100%); }
 html:root[data-a11y-scale] body.adm { zoom: calc(1 + (var(--a11y-scale, 1) - 1) * .8); }
 /* En el celular, una palabra larga de un título agrandado se parte en lugar de salirse de la pantalla. */
-@media (max-width: 480px) { html:root:is([data-a11y-text], [data-a11y-scale]) :is(h1, h2, h3) { overflow-wrap: anywhere; } }
+@media (max-width: 480px) { html:root:is([data-a11y-text], [data-a11y-scale]) :is(h1, h2, h3) { overflow-wrap: anywhere; hyphens: auto; hyphenate-limit-chars: 10 4 4; } }
 
 /* --- Lectura fácil (dislexia): letra sencilla, más espacio y renglones más separados. --- */
 html:root[data-a11y-readable] body, html:root[data-a11y-readable] body *:not(svg, svg *, code, pre, kbd) {

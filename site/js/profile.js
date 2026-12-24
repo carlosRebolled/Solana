@@ -54,12 +54,6 @@ export function saveProfile(profile) {
     } catch { return false; }
 }
 
-// Vacío en vez de quitar la clave, para que el borrado también llegue a los demás dispositivos de la cuenta.
-export function resetProfile() {
-    localStorage.setItem(profileKey, '{}');
-    dispatchEvent(new CustomEvent('solara:profile'));
-}
-
 // Nombre que se muestra: el del perfil o, si está vacío, el de la cuenta de demostración.
 export const displayName = (fallback) => readProfile().name.trim() || fallback;
 

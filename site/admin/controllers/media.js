@@ -215,6 +215,7 @@ export function bindPickers(root) {
                 (select.querySelector(`optgroup[label="${isLogo ? PICKER_GROUPS.logo : PICKER_GROUPS.image}"]`) ?? select).append(option);
                 select.value = value;
                 show();
+                select.dispatchEvent(new Event('change', { bubbles: true })); // la vista previa y el borrador lo siguen
                 status.textContent = `${tr(`Listo: «${option.textContent}» quedó elegido. Guarda el formulario para usarlo.`, `Done: “${option.textContent}” is selected. Save the form to use it.`)}${small ? ` ${small}` : ''}`;
             } catch (error) {
                 status.textContent = error?.message ?? tr('No se pudo subir el archivo.', 'The file could not be uploaded.');
@@ -225,4 +226,5 @@ export function bindPickers(root) {
             }
         });
     }
+    return root;
 }

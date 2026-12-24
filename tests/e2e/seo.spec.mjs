@@ -77,7 +77,7 @@ test('el sitemap lista todas las páginas y cada una existe', () => {
     const sitemap = readFileSync(resolve('site/sitemap.xml'), 'utf8');
     const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url);
     // Páginas principales: portada, catálogo, blog y las dos páginas legales; cada una con su archivo.
-    const main = ['', 'catalogo', 'organizaciones', 'blog', 'privacidad', 'condiciones'];
+    const main = ['', 'catalogo', 'organizaciones', 'practica', 'blog', 'privacidad', 'condiciones'];
     expect(urls.length).toBe(main.length + all.length * 2);
     for (const name of main) {
         expect(urls).toContain(`https://solarafieldschool.com/${name}`);
@@ -266,7 +266,7 @@ test('el ícono de la pestaña es la flor de Solara, la misma del encabezado', a
 });
 
 test('las páginas públicas tienen título, descripción e imagen para compartir', () => {
-    for (const name of ['index', 'catalogo', 'organizaciones', 'blog', 'privacidad', 'condiciones']) {
+    for (const name of ['index', 'catalogo', 'organizaciones', 'practica', 'blog', 'privacidad', 'condiciones']) {
         const html = readFileSync(resolve(`site/${name}.html`), 'utf8');
         const meta = (key) => html.match(new RegExp(`<meta (?:name|property)="${key}" content="([^"]*)">`))?.[1];
         const canonical = html.match(/<link rel="canonical" href="([^"]*)">/)[1];
@@ -442,7 +442,7 @@ test('un curso que ya no está en el catálogo no muestra su precio ni el botón
     await expect(page).toHaveTitle('Curso no encontrado | Solara Field School');
     for (const id of ['course-content', 'buy-now', 'course-price', 'sticky-buy']) await expect(page.locator(`#${id}`), id).toBeHidden();
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
-    await expect(page.locator('#course-missing a')).toHaveAttribute('href', './catalogo.html');
+    await expect(page.locator('#course-missing a').first()).toHaveAttribute('href', './catalogo.html');
 });
 
 test('la canónica de curso.html sigue el idioma y no apunta a cursos que no existen', async ({ page }) => {

@@ -58,7 +58,7 @@ body.home-ui .home-course-media img { display: block; width: 100%; height: 100%;
 html:root body.home-ui .card.home-course:hover .home-course-media img { transform: scale(1.03); }
 @media (prefers-reduced-motion: reduce) { html:root body.home-ui .card.home-course:hover .home-course-media img { transform: none; } }
 html:root body.home-ui .card.home-course .card-badge { position: absolute; inset: 12px 12px auto auto; width: auto; max-width: calc(100% - 24px); padding: 4px 12px; border: 0; border-radius: var(--d-radius-tag); background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.75rem/1.3 var(--d-font); letter-spacing: .01em; box-shadow: 0 2px 6px var(--d-shade-soft); }
-html:root body.home-ui .card.home-course .card-badge[data-state="soon"] { background: var(--d-muted); color: var(--d-bg); }
+html:root body.home-ui .card.home-course .card-badge[data-state="soon"] { background: var(--d-muted); color: var(--d-bg); box-shadow: 0 0 0 1.5px var(--d-bg), 0 2px 6px var(--d-shade-soft); } /* con borde: va sobre una lámina clara */
 body.home-ui .home-course-body { container-type: inline-size; display: flex; flex: 1; flex-direction: column; gap: 6px; padding: 16px 20px 20px; }
 html:root body.home-ui .card.home-course h3 { margin: 0 0 6px; color: var(--d-text); font: 400 1.3125rem/1.3 var(--d-font-title); letter-spacing: 0; }
 html:root body.home-ui .card.home-course .home-course-label { margin: 0; color: var(--d-muted); font: 600 0.75rem/1.4 var(--d-font); opacity: .85; }
@@ -80,6 +80,37 @@ body.home-ui .home-course-price s { color: var(--d-muted); font-size: .8125rem; 
 body.home-ui .home-course-link { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 16px; border-radius: var(--d-radius-sm); background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.8125rem/1.2 var(--d-font); text-decoration: none; transition: background-color .2s; }
 body.home-ui .home-course-link:hover { background: var(--d-accent-hover); }
 body.home-ui #course-pages { margin-top: 32px; }
+
+/* Con el filtro de nivel pueden quedar una o dos tarjetas: ocupan toda la fila, y acostadas si hay ancho para la foto al lado. */
+@media (min-width: 861px) {
+    body.home-ui .home-course-grid:has(> .home-course:nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    body.home-ui .home-course-grid:has(> .home-course:only-child) { grid-template-columns: minmax(0, 1fr); }
+    html:root body.home-ui .home-course-grid > .home-course:only-child { flex-direction: row; }
+    body.home-ui .home-course-grid > .home-course:only-child .home-course-media { flex: 0 0 42%; margin: 12px 0 12px 12px; aspect-ratio: auto; min-height: 300px; }
+    body.home-ui .home-course-grid > .home-course:only-child .home-course-media img { position: absolute; inset: 0; }
+    body.home-ui .home-course-grid > .home-course:only-child .home-course-body { padding: 28px 32px 24px; }
+    html:root body.home-ui .home-course-grid > .card.home-course:only-child h3 { font-size: 1.75rem; }
+    html:root body.home-ui .home-course-grid > .card.home-course:only-child .home-course-text { font-size: 0.9375rem; }
+}
+@media (min-width: 1200px) {
+    html:root body.home-ui .home-course-grid > .home-course:first-child:nth-last-child(2), html:root body.home-ui .home-course-grid > .home-course:nth-child(2):last-child { flex-direction: row; }
+    body.home-ui .home-course-grid > .home-course:is(:first-child:nth-last-child(2), :nth-child(2):last-child) .home-course-media { flex: 0 0 42%; margin: 12px 0 12px 12px; aspect-ratio: auto; min-height: 300px; }
+    body.home-ui .home-course-grid > .home-course:is(:first-child:nth-last-child(2), :nth-child(2):last-child) .home-course-media img { position: absolute; inset: 0; }
+}
+/* En el celular solo la primera tarjeta va grande. Las demás llevan la foto a la izquierda, con el estado, el título y el texto al
+   lado, y los datos y el precio debajo, a todo el ancho. «Descripción» sobra ahí: el texto se entiende solo. */
+@media (max-width: 640px) {
+    html:root body.home-ui .home-course-grid > .card.home-course:nth-child(n+2) { display: grid; grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: auto auto 1fr auto auto; gap: 6px 14px; padding: 12px 16px 16px 12px; }
+    body.home-ui .home-course-grid > :nth-child(n+2) :is(.home-course-media, .home-course-body) { display: contents; }
+    body.home-ui .home-course-grid > :nth-child(n+2) .home-course-media img { grid-area: 1 / 1 / 4 / 2; height: 100%; min-height: 136px; max-height: 200px; border-radius: var(--d-radius-sm); }
+    html:root body.home-ui .home-course-grid > .card.home-course:nth-child(n+2) .card-badge { position: static; grid-area: 1 / 2; justify-self: start; align-self: start; margin-top: 4px; max-width: 100%; white-space: normal; }
+    body.home-ui .home-course-grid > :nth-child(n+2) .fav-btn { top: 18px; right: auto; left: 82px; width: 36px; height: 36px; }
+    html:root body.home-ui .home-course-grid > .card.home-course:nth-child(n+2) h3 { grid-area: 2 / 2; margin: 2px 0 0; font-size: 1.1875rem; }
+    html:root body.home-ui .home-course-grid > .card.home-course:nth-child(n+2) .home-course-label { display: none; }
+    html:root body.home-ui .home-course-grid > .card.home-course:nth-child(n+2) .home-course-text { grid-area: 3 / 2; line-height: 1.5; }
+    body.home-ui .home-course-grid > :nth-child(n+2) .home-course-stats { grid-area: 4 / 1 / 5 / -1; margin-top: 6px; }
+    body.home-ui .home-course-grid > :nth-child(n+2) .home-course-bottom { grid-area: 5 / 1 / 6 / -1; margin-top: 4px; }
+}
 
 /* ── Bitácora de campo ── */
 body.home-ui .home-blog-all { flex: none; background: var(--d-bg); }
@@ -141,6 +172,13 @@ body.home-ui #home-feedback .feedback-privacy { margin: -8px 0 0; color: var(--d
 @media (min-width: 640px) and (max-width: 860px) {
     body.home-ui .home-course-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (min-width: 641px) and (max-width: 860px) {
+    /* De dos en dos (tableta): si el último queda solo en su fila, la llena acostado, como al filtrar. */
+    body.home-ui .home-course-grid > .home-course:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    html:root body.home-ui .home-course-grid > .home-course:last-child:nth-child(odd) { flex-direction: row; }
+    body.home-ui .home-course-grid > .home-course:last-child:nth-child(odd) .home-course-media { flex: 0 0 42%; margin: 12px 0 12px 12px; aspect-ratio: auto; min-height: 240px; }
+    body.home-ui .home-course-grid > .home-course:last-child:nth-child(odd) .home-course-media img { position: absolute; inset: 0; }
+}
 
 /* ── Celular ── */
 @media (max-width: 640px) {
@@ -171,6 +209,12 @@ body.home-ui .home-xp-place:empty { display: none; }
 body.home-ui .home-xp-place span { opacity: .75; }
 body.home-ui .home-xp-place span::before { content: "· "; }
 body.home-ui .home-xp-pause { position: absolute; right: 20px; bottom: 20px; z-index: 1; display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid rgba(243, 245, 237, .5); border-radius: 50%; background: rgba(10, 20, 18, .55); color: #F3F5ED; cursor: pointer; }
+/* «Practica con este paisaje»: junto a la pausa; en pantallas angostas, debajo del título. */
+body.home-ui .home-xp-practice { position: absolute; right: 68px; bottom: 20px; z-index: 1; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; box-sizing: border-box; padding: 4px 14px; border: 1px solid rgba(243, 245, 237, .5); border-radius: 18px; background: rgba(10, 20, 18, .55); color: #F3F5ED; font: 600 0.8125rem/1.2 var(--d-font); text-decoration: none; }
+body.home-ui .home-xp-practice::after { content: ""; flex: none; width: 14px; height: 14px; background: currentColor; -webkit-mask: var(--d-icon-arrow) center / contain no-repeat; mask: var(--d-icon-arrow) center / contain no-repeat; }
+body.home-ui .home-xp-practice:hover { background: rgba(10, 20, 18, .8); color: #D9EE92; }
+body.home-ui .home-xp-practice:focus-visible { outline: 3px solid #D9EE92; outline-offset: 2px; }
+body.home-ui .home-xp-pause[hidden] + .home-xp-motto ~ .home-xp-practice { right: 20px; }
 body.home-ui .home-xp-pause:hover { background: rgba(10, 20, 18, .8); }
 body.home-ui .home-xp-pause:focus-visible { outline: 3px solid #D9EE92; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
@@ -224,7 +268,7 @@ html:root[data-theme="brown"] body.home-ui .home-testimonials {
     --q4-bg: #C9A27A; --q4-ink: #2A2121; --q4-mark: #4A3426; --q4-shape: #BC946B;
 }
 body.home-ui .home-quotes-top { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 32px; padding-right: calc(clamp(32px, 4vw, 72px) + 112px); }
-body.home-ui .home-quotes-note { margin: 0; color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
+body.home-ui :is(.home-quotes-note, .home-quotes-real) { margin: 0; color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
 body.home-ui .home-quote-carousel { --quote-pad: calc(max(0px, (100% - 1600px) / 2) + clamp(32px, 4vw, 72px)); position: relative; }
 body.home-ui .home-quote-track { display: grid; grid-auto-columns: clamp(272px, 30vw, 400px); grid-auto-flow: column; gap: 24px; margin: 0; padding: 4px var(--quote-pad) 12px; overflow-x: auto; overscroll-behavior-x: contain; list-style: none; scroll-padding-inline: var(--quote-pad); scroll-snap-type: x mandatory; scrollbar-width: none; }
 body.home-ui .home-quote-track::-webkit-scrollbar { display: none; }
@@ -243,6 +287,21 @@ body.home-ui .home-quote-card blockquote p { margin: 0; color: var(--quote-ink);
 body.home-ui .home-quote-card figcaption { margin-top: auto; padding-top: 20px; }
 body.home-ui .home-quote-card figcaption strong { display: block; color: var(--quote-ink); font: 700 0.9375rem/1.3 var(--d-font); }
 body.home-ui .home-quote-card figcaption small { display: block; margin-top: 2px; color: var(--quote-ink); font: 400 0.8125rem/1.4 var(--d-font); opacity: .85; }
+/* Opiniones publicadas: estrellas en vez de la etiqueta «Ejemplo». Las largas, con letra más pequeña y recortadas hasta que se abren. */
+body.home-ui :is(.home-quotes-note, .home-quotes-real)[hidden] { display: none; }
+body.home-ui :is(.home-quotes-note, .home-quotes-real) + .home-quotes-real { margin-top: -4px; }
+body.home-ui .home-quote-stars { display: inline-flex; gap: 2px; padding-top: 4px; }
+body.home-ui .home-quote-stars svg { display: block; width: 18px; height: 18px; fill: none; stroke: var(--quote-ink); stroke-width: 1.6; stroke-linejoin: round; }
+body.home-ui .home-quote-stars .is-on svg { fill: var(--quote-ink); }
+body.home-ui .home-quote-card.is-long blockquote p { font: 400 1.0625rem/1.5 var(--d-font); }
+body.home-ui .home-quote-card.is-cut:not(.is-open) blockquote p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 8; }
+body.home-ui .home-quote-more { min-height: 44px; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--quote-ink); font: 700 0.9375rem/1.3 var(--d-font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+body.home-ui .home-quote-more:focus-visible { outline: 3px solid var(--quote-ink); outline-offset: 3px; border-radius: 4px; }
+@media (min-width: 900px) {
+    body.home-ui .home-quote-track:is([data-count="1"], [data-count="2"], [data-count="3"]) { grid-auto-columns: minmax(0, 1fr); }
+    body.home-ui .home-quote-track[data-count="1"] .home-quote-card { min-height: 280px; }
+    body.home-ui .home-quote-track[data-count="1"] blockquote { max-width: 60ch; }
+}
 /* Flechas redondas encima de las tarjetas; cada una se ve solo si hay más hacia ese lado. */
 /* Arriba a la derecha, junto al título: sobre las tarjetas tapaban la cita. */
 body.home-ui .home-quote-arrow { position: absolute; top: -76px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--d-accent); color: var(--d-accent-ink); cursor: pointer; transition: transform .2s, background-color .2s; }
@@ -258,6 +317,7 @@ html:root[data-a11y-calm] body.home-ui .home-quote-arrow { transition: none; }
     body.home-ui .home-xp { grid-template-columns: 1fr; }
     /* El lugar de la foto pasa abajo (junto a la pausa) para no tapar el lema. */
     body.home-ui .home-xp .home-xp-brand { padding-bottom: 84px; }
+    body.home-ui .home-xp-practice { position: static; align-self: flex-start; margin-top: -36px; }
     body.home-ui .home-xp-place { top: auto; right: 68px; bottom: 20px; left: 20px; max-width: none; width: fit-content; border-radius: 12px; text-align: left; }
     body.home-ui .home-xp-place span { display: block; }
     body.home-ui .home-xp-place span::before { content: none; }
@@ -266,9 +326,13 @@ html:root[data-a11y-calm] body.home-ui .home-quote-arrow { transition: none; }
 }
 @media (max-width: 640px) {
     body.home-ui .home-xp-brand { gap: 40px; min-height: 0; padding: 28px 24px; }
+    body.home-ui .home-xp-practice { margin-top: -16px; margin-bottom: calc((1rem - 16px) * 5); } /* con la letra grande deja sitio al nombre del lugar */
+    /* Con la letra grande, «experiencias» cabe entera. */
+    html:root body.home-ui .home-xp .home-xp-title { font-size: min(2.125rem, 10.5vw); }
     body.home-ui .home-xp-list { padding: 28px 24px; }
     body.home-ui .home-quote-carousel { --quote-pad: 20px; }
     body.home-ui .home-quote-track { grid-auto-columns: 82%; gap: 16px; }
+    body.home-ui .home-quote-track[data-count="1"] { grid-auto-columns: 100%; }
     body.home-ui .home-quote-card figure { padding: 26px 24px 24px; }
     body.home-ui .home-quotes-top { padding-right: 116px; }
     /* Con letra grande, las flechas bajan de renglón: junto al título no cabía la palabra. */
@@ -359,7 +423,8 @@ body.home-ui .home-audience-card p { margin: 0; color: var(--d-muted); font: 400
 
 /* Cierre: una tarjeta ancha con la invitación y dos botones. Las curvas de nivel toman el color de acento de cada modo. */
 body.home-ui .home-close-card { position: relative; isolation: isolate; display: flex; overflow: hidden; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 48px; padding: 40px 48px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-hero); }
-body.home-ui .home-close-card::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--d-accent); -webkit-mask: url("../media/contornos.svg") right center / 60% auto no-repeat; mask: url("../media/contornos.svg") right center / 60% auto no-repeat; }
+/* Dos máscaras cruzadas: el dibujo y un fundido hacia el texto. Con una sola, el dibujo terminaba en un corte recto. */
+body.home-ui .home-close-card::before { --fade: linear-gradient(90deg, transparent 30%, #000 78%); content: ""; position: absolute; inset: 0; z-index: -1; background: var(--d-accent); -webkit-mask: url("../media/contornos.svg") right center / cover no-repeat, var(--fade); mask: url("../media/contornos.svg") right center / cover no-repeat, var(--fade); -webkit-mask-composite: source-in; mask-composite: intersect; }
 body.home-ui .home-close-card > div:first-child { flex: 1 1 420px; }
 body.home-ui .home-close-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 body.home-ui .home-close-actions .d-btn { min-height: 46px; }
@@ -387,12 +452,25 @@ body.home-ui .home-close-actions .d-btn { min-height: 46px; }
     body.home-ui .home-cert { position: relative; right: auto; width: auto; margin: -24px 16px 0; transform: rotate(-1deg); }
     body.home-ui .home-preview-note-label { max-width: none; }
     body.home-ui .home-close-card { padding: 28px 24px; }
+    body.home-ui .home-close-card::before { --fade: linear-gradient(180deg, transparent 25%, #000 90%); }
     body.home-ui .home-audience-body { padding: 36px 20px 20px; }
 }
 /* Con el texto grande nada se sale a lo ancho. */
 body.home-ui .home-preview, body.home-ui .home-preview-course > div, body.home-ui .home-step, body.home-ui .home-features li > div { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 640px) { body.home-ui .home-cert { transform: none; } }
-@media (max-width: 640px) { body.home-ui .home-audience-grid { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+    body.home-ui .home-audience-grid { grid-template-columns: 1fr; }
+    /* Las tarjetas segunda y tercera, compactas: foto a la izquierda del título y del texto. */
+    body.home-ui .has-main .home-audience-card:not(.is-main) { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 6px 14px; padding: 12px 16px 16px 12px; }
+    body.home-ui .has-main .home-audience-card:not(.is-main) :is(.home-audience-media, .home-audience-body) { display: contents; }
+    body.home-ui .has-main .home-audience-card:not(.is-main) .home-step-icon { display: none; }
+    body.home-ui .has-main .home-audience-card:not(.is-main) .home-audience-media img { grid-area: 1 / 1 / 3 / 2; height: 100%; min-height: 120px; max-height: 220px; aspect-ratio: auto; }
+    body.home-ui .has-main .home-audience-card:not(.is-main) h3 { grid-area: 1 / 2; margin-top: 4px; }
+    body.home-ui .has-main .home-audience-card:not(.is-main) p { grid-area: 2 / 2; font-size: 0.8125rem; }
+    body.home-ui .has-main .home-audience-card:not(.is-main) :is(.home-audience-points, .home-audience-link) { grid-column: 1 / -1; }
+    body.home-ui .has-main .home-audience-card:not(.is-main) .home-audience-points { padding-top: 12px; }
+    body.home-ui .has-main .home-audience-card:not(.is-main) .home-audience-link { padding-top: 6px; }
+}
 /* Con el corazón de favoritos arriba a la derecha, el estado del curso pasa a la izquierda. */
 html:root body.home-ui .card.home-course .card-badge { inset: 14px auto auto 12px; max-width: calc(100% - 80px); }
 

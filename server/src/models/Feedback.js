@@ -1,10 +1,14 @@
 // Modelo Feedback (tabla feedback): mensajes del formulario «Escríbenos».
 import { matchesWords, where, words } from './search.js';
+import { TeamHandoff } from './TeamHandoff.js';
+import { notesOf, notesText } from './TeamNote.js';
 
 export const FEEDBACK_KINDS = ['pregunta', 'comentario', 'queja', 'ayuda'];
 export const FEEDBACK_STATUSES = ['new', 'read', 'resolved'];
 // Tema de las solicitudes para ver, corregir o borrar datos personales (site/js/feedback.js).
 export const PRIVACY_TOPIC = 'datos personales';
+// Tema del formulario de Organizaciones (site/js/org-form.js) y de «Escuelas e instituciones» en «Escríbenos».
+export const ORGANIZATIONS_TOPIC = 'instituciones';
 
 // Respuestas que ya tuvo un mensaje: por correo, y en el campus (una notificación sin retirar o el chat de quien escribió).
 const MAILED = '(SELECT MAX(created_at) FROM sent_mails WHERE feedback_id = feedback.id)';
@@ -16,33 +20,41 @@ const ANSWERED = `coalesce(${MAILED}, ${IN_CAMPUS})`;
 const REACH = `coalesce((SELECT CASE WHEN u.role <> 'student' THEN 'staff' WHEN u.status <> 'active' THEN 'disabled'
     WHEN lower(u.email) = lower(coalesce(feedback.email, '')) THEN 'chat' ELSE 'other' END FROM users u WHERE u.id = feedback.user_id), 'guest')`;
 
+// Lo que se pasó a la administración y sigue ahí. Con `aside` ya no cuenta como pendiente: es para quien no lo atiende.
+const NOT_PASSED = 'escalated_at IS NULL';
+
 export const Feedback = {
-    create: (db, entry) => db.prepare('INSERT INTO feedback (id, kind, topic, reference, message, name, email, page, language, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(entry.id, entry.kind, entry.topic, entry.reference, entry.message, entry.name, entry.email, entry.page, entry.language, entry.user_id).run(),
+    create: (db, entry) => Feedback.createStatement(db, entry).run(),
+    createStatement: (db, entry) => db.prepare('INSERT INTO feedback (id, kind, topic, reference, message, name, email, page, language, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(entry.id, entry.kind, entry.topic, entry.reference, entry.message, entry.name, entry.email, entry.page, entry.language, entry.user_id),
+
+    // Filtros de Mensajes y de su descarga (feedbackListRequest en requests/lists.js).
+    filter: ({ q = '', status = null, topic = null, kind = null, answered = null, escalated = false, aside = false, id = null } = {}) => where([
+        [status === 'open' || escalated, "status <> 'resolved'"], [status && status !== 'open', 'status = ?', status], [topic, 'topic = ?', topic], [kind, 'kind = ?', kind],
+        [id, 'id = ?', id], [escalated, 'escalated_at IS NOT NULL'], [aside && !escalated && ['open', 'new', 'read'].includes(status), NOT_PASSED],
+        [answered, `${ANSWERED} IS ${answered === 'yes' ? 'NOT ' : ''}NULL`], [q, matchesWords(['name', 'email', 'message', 'topic', 'reference', 'admin_note', notesOf('feedback', 'feedback', "group_concat(body, ' ')")]), words(q)]
+    ]),
 
     // `status` admite también `open`: lo que falta por resolver. Lo pendiente sale del más antiguo al más nuevo (es lo que más
     // espera y lo que vence antes); lo demás, al revés. `replied_at`: último correo; `answered_at`: última respuesta en el campus.
-    async page(db, { q = '', status = null, topic = null, kind = null, answered = null, escalated = false, limit, offset }) {
-        const { where: filter, binds } = where([
-            [status === 'open' || escalated, "status <> 'resolved'"], [status && status !== 'open', 'status = ?', status], [topic, 'topic = ?', topic], [kind, 'kind = ?', kind],
-            [escalated, 'escalated_at IS NOT NULL'], [answered, `${ANSWERED} IS ${answered === 'yes' ? 'NOT ' : ''}NULL`], [q, matchesWords(['name', 'email', 'message', 'topic', 'reference', 'admin_note']), words(q)]
-        ]);
+    async page(db, { q = '', status = null, topic = null, kind = null, answered = null, escalated = false, aside = false, id = null, limit, offset }) {
+        const { where: filter, binds } = Feedback.filter({ q, status, topic, kind, answered, escalated, aside, id });
         const order = status === 'open' || topic || escalated ? "status = 'resolved', created_at" : 'created_at DESC';
         const [rows, total, counts] = await db.batch([
-            db.prepare(`SELECT *, ${MAILED} AS replied_at, ${IN_CAMPUS} AS answered_at, ${REACH} AS reach, (SELECT id FROM chats WHERE chats.user_id = feedback.user_id) AS chat_id
+            db.prepare(`SELECT *, ${MAILED} AS replied_at, ${IN_CAMPUS} AS answered_at, ${REACH} AS reach, (SELECT id FROM chats WHERE chats.user_id = feedback.user_id) AS chat_id, ${notesText('feedback', 'feedback')} AS team_notes
                 FROM feedback ${filter} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}`).bind(...binds),
             db.prepare(`SELECT COUNT(*) AS total FROM feedback ${filter}`).bind(...binds),
-            Feedback.countsStatement(db)
+            Feedback.countsStatement(db, aside)
         ]);
         return { rows: rows.results, total: total.results[0].total, counts: counts.results[0] };
     },
 
     // Cuántos hay de cada uno, y desde cuándo espera el más antiguo sin resolver.
-    countsStatement: (db) => db.prepare(`SELECT COUNT(*) AS total, COUNT(CASE WHEN status = 'new' THEN 1 END) AS new, COUNT(CASE WHEN status = 'read' THEN 1 END) AS read,
-        COUNT(CASE WHEN status <> 'resolved' THEN 1 END) AS open, COUNT(CASE WHEN status = 'resolved' THEN 1 END) AS resolved,
+    countsStatement: (db, aside = false, mine = aside ? `AND ${NOT_PASSED}` : '') => db.prepare(`SELECT COUNT(*) AS total, COUNT(CASE WHEN status = 'new' ${mine} THEN 1 END) AS new, COUNT(CASE WHEN status = 'read' ${mine} THEN 1 END) AS read,
+        COUNT(CASE WHEN status <> 'resolved' ${mine} THEN 1 END) AS open, COUNT(CASE WHEN status = 'resolved' THEN 1 END) AS resolved,
         COUNT(CASE WHEN status <> 'resolved' AND topic = '${PRIVACY_TOPIC}' THEN 1 END) AS privacy, COUNT(CASE WHEN status <> 'resolved' AND escalated_at IS NOT NULL THEN 1 END) AS escalated,
-        MIN(CASE WHEN status <> 'resolved' THEN created_at END) AS oldest FROM feedback`),
-    counts: (db) => Feedback.countsStatement(db).first(),
+        MIN(CASE WHEN status <> 'resolved' ${mine} THEN created_at END) AS oldest FROM feedback`),
+    counts: (db, aside) => Feedback.countsStatement(db, aside).first(),
 
     async recentForUser(db, userId) {
         const { results } = await db.prepare('SELECT id, kind, status, created_at, substr(message, 1, 140) AS message FROM feedback WHERE user_id = ? ORDER BY created_at DESC LIMIT 20').bind(userId).all();
@@ -58,17 +70,12 @@ export const Feedback = {
     find: (db, id) => db.prepare('SELECT * FROM feedback WHERE id = ?').bind(id).first(),
 
     setStatusStatement: (db, id, status) => db.prepare('UPDATE feedback SET status = ? WHERE id = ?').bind(status, id),
-    setStatus: (db, id, status) => Feedback.setStatusStatement(db, id, status).run(),
+    // Resuelto por cualquier camino (respuesta, correo, aviso o a mano), deja de esperar a la administración.
+    resolveStatements: (db, id, userId) => [Feedback.setStatusStatement(db, id, 'resolved'), ...TeamHandoff.settleStatements(db, 'feedback', id, { userId })],
 
-    async update(db, id, { status, admin_note }) {
-        const result = await db.prepare('UPDATE feedback SET status = ?, admin_note = ? WHERE id = ?').bind(status, admin_note, id).run();
-        return result.meta.changes;
-    },
-
-    // «Pasar a la administración»: aparte del estado, porque un mensaje leído puede seguir esperando a la administración.
-    async escalate(db, id, at) {
-        const result = await db.prepare('UPDATE feedback SET escalated_at = ? WHERE id = ?').bind(at, id).run();
-        return result.meta.changes;
+    // `userId`: quién lo guarda, por si con esto queda resuelto.
+    async update(db, id, { status, admin_note }, userId) {
+        await db.batch([db.prepare('UPDATE feedback SET status = ?, admin_note = ? WHERE id = ?').bind(status, admin_note, id), ...(status === 'resolved' ? Feedback.resolveStatements(db, id, userId) : [])]);
     },
 
     async delete(db, id) {

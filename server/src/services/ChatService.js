@@ -11,6 +11,8 @@ import { Notification } from '../models/Notification.js';
 import { Order } from '../models/Order.js';
 import { User } from '../models/User.js';
 import { feedbackPerson, notice } from './NotificationService.js';
+import { deskOf, setsAside } from './TeamService.js';
+import { TeamHandoff } from '../models/TeamHandoff.js';
 import { HISTORY_SIZE, SYNC_SIZE, parseContext } from '../requests/chat.js';
 import * as say from '../views/notifications.js';
 
@@ -49,7 +51,8 @@ async function present(env, rows, side, language = 'en') {
 // Fila del panel. El correo y la cuenta, solo con el permiso de personas.
 export const chatRow = (staff, row) => ({
     id: row.id, name: row.name, status: row.status, assignedTo: row.assigned_to ? { id: row.assigned_to, name: row.assigned_name } : null,
-    lastBody: row.last_body ?? '', lastFromTeam: Boolean(row.last_from_team), lastAt: row.last_at, unread: row.unread, waiting: Boolean(row.waiting),
+    lastBody: row.last_body ?? '', lastFromTeam: Boolean(row.last_from_team), lastAt: row.last_at, unread: row.unread, waiting: Boolean(row.waiting) && !(row.escalated_at && setsAside(staff)),
+    escalatedAt: row.escalated_at, notes: row.notes,
     online: isRecent(row.student_seen_at, ONLINE_MS), active: row.account_status === 'active',
     ...(abilities.users(staff) ? { userId: row.user_id, email: row.email } : {})
 });
@@ -138,9 +141,9 @@ export async function syncStudent(env, user, { after, read, typing }, language) 
 
 export async function teamChat(env, staff, id, { before, language }) {
     const row = await findChat(env, id);
-    const [history, courses] = await Promise.all([page(env, id, before, 'team', language), Chat.coursesOf(env.DB, row.user_id)]);
+    const [history, courses, desk] = await Promise.all([page(env, id, before, 'team', language), Chat.coursesOf(env.DB, row.user_id), deskOf(env, staff, 'chat', id)]);
     return {
-        chat: chatRow(staff, row), ...history, studentReadId: row.student_read_id,
+        chat: chatRow(staff, row), ...history, studentReadId: row.student_read_id, desk,
         student: { name: row.name, since: row.since, active: row.account_status === 'active', courses, ...(abilities.users(staff) ? { id: row.user_id, email: row.email } : {}) }
     };
 }
@@ -176,7 +179,7 @@ export async function replyInChat(env, staff, id, data, language) {
 export async function replyToFeedback(env, staff, id, { body, clientId, done }, language) {
     const person = await feedbackPerson(env, id);
     if (isStaff(person)) throw conflict('Quien escribió es del equipo: no tiene chat en el campus.');
-    const { row, repeated } = await sendAsTeam(env, staff, { userId: person.id, body, clientId, context: `feedback:${id}` }, done ? [Feedback.setStatusStatement(env.DB, id, 'resolved')] : []);
+    const { row, repeated } = await sendAsTeam(env, staff, { userId: person.id, body, clientId, context: `feedback:${id}` }, done ? Feedback.resolveStatements(env.DB, id, staff.id) : []);
     return { chat: row.chat_id, message: (await present(env, [row], 'team', language))[0], repeated };
 }
 
@@ -208,6 +211,8 @@ export async function changeChat(env, staff, id, { status, assigned }) {
     const chat = await findChat(env, id);
     const done = [];
     if (status !== undefined && await Chat.setStatus(env.DB, id, status)) done.push(status === 'closed' ? 'closed' : 'reopened');
+    // Cerrada ya no espera a la administración: quien la pasó lo ve en su inicio.
+    if (done.includes('closed') && chat.escalated_at) await env.DB.batch(TeamHandoff.settleStatements(env.DB, 'chat', id, { userId: staff.id }));
     if (assigned !== undefined && await Chat.assign(env.DB, id, assigned ? staff.id : null)) done.push(assigned ? 'assigned' : 'released');
     return { done, name: chat.name, chat: chatRow(staff, await findChat(env, id)) };
 }

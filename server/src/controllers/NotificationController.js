@@ -3,6 +3,7 @@ import { json, readJson, notFound } from '../lib/http.js';
 import { requireUser } from '../lib/auth.js';
 import { Notification } from '../models/Notification.js';
 import { schoolToday } from '../lib/courseSale.js';
+import { sendDueNotices } from '../services/ScheduledNoticeService.js';
 import { INBOX_SIZE, changeRequest, inboxRequest, readAllRequest } from '../requests/notifications.js';
 
 const missing = () => notFound('Notificación no encontrada.');
@@ -16,6 +17,7 @@ const withUnread = async (env, user, data = {}) => json({ ok: true, ...data, unr
 export async function index(request, env) {
     const user = await requireUser(env, request);
     const { dates, ...search } = inboxRequest(new URL(request.url));
+    await sendDueNotices(env); // los avisos programados que ya cumplieron su hora
     // El calendario pide todas las que tienen fecha, desde el primer día del mes pasado.
     if (dates) return json({ notifications: (await Notification.dated(env.DB, user.id, monthBefore(schoolToday()))).map(Notification.toPublic) });
     const [rows, counts] = await Promise.all([

@@ -1,0 +1,139 @@
+/* ── Lectura del blog (blog.html y articulo.html) ──
+   El índice que marca dónde vas, las listas que se marcan, las fotos verticales junto al texto, «Sigue leyendo» con foto, el aviso
+   de una búsqueda sin resultados y la hoja impresa. Se carga después de solara-blog.css. Solo variables --d-* (ver solara.css). */
+
+/* ── Índice: un sendero con estaciones ── la recorrida queda llena; la de ahora, con su anillo. */
+html:root .d-article .article-toc ol { gap: 0; }
+html:root .d-article .article-toc li { position: relative; margin: 0; padding: 0 0 18px 28px; }
+html:root .d-article .article-toc li:last-child { padding-bottom: 0; }
+.d-article .article-toc li::before { content: ""; position: absolute; top: .3em; left: 1px; z-index: 1; box-sizing: border-box; width: 11px; height: 11px; border: 1.5px solid var(--d-muted); border-radius: 50%; background: var(--d-card); }
+.d-article .article-toc li:not(:last-child)::after { content: ""; position: absolute; top: calc(.3em + 15px); bottom: calc(4px - .3em); left: 5.75px; border-left: 1.5px dotted var(--d-muted); }
+.d-article .article-toc li.is-read::before, .d-article .article-toc li:has(> [aria-current])::before { border-color: var(--d-accent); background: var(--d-accent); }
+.d-article .article-toc li:has(> [aria-current])::before { box-shadow: 0 0 0 3px var(--d-card), 0 0 0 4.5px var(--d-accent); }
+.d-article .article-toc li.is-read::after { border-left-color: var(--d-accent); }
+html:root .d-article .article-toc a[aria-current="true"] { font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) { html:not([data-a11y-calm]) .d-article .article-toc li::before { transition: background-color .2s, border-color .2s, box-shadow .2s; } }
+
+/* ── Listas que se marcan ── toda la línea se puede tocar. */
+html:root .d-article .article-body .article-checks { display: grid; gap: 2px; padding: 0; list-style: none; }
+html:root .d-article .article-body .article-checks li { margin: 0; padding: 0; }
+.d-article .article-checks label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; margin-inline: -10px; padding: 7px 10px; border-radius: var(--d-radius-sm); cursor: pointer; }
+.d-article .article-checks label:hover { background: color-mix(in srgb, var(--d-text) 6%, transparent); }
+.d-article .article-checks input { appearance: none; -webkit-appearance: none; box-sizing: border-box; display: grid; place-items: center; width: 24px; height: 24px; margin: .2em 0 0; border: 1.5px solid var(--d-muted); border-radius: 7px; background: var(--d-field-alt, var(--d-card)); cursor: pointer; }
+.d-article .article-checks input::before { content: ""; width: 12px; height: 6px; margin-top: -4px; border-bottom: 2.5px solid var(--d-accent-ink); border-left: 2.5px solid var(--d-accent-ink); transform: rotate(-45deg); opacity: 0; }
+.d-article .article-checks input:checked { border-color: var(--d-accent); background: var(--d-accent); }
+.d-article .article-checks input:checked::before { opacity: 1; }
+.d-article .article-checks input:focus-visible { outline: 2px solid var(--d-accent); outline-offset: 3px; }
+.d-article .article-checks input:checked + span { color: var(--d-muted); }
+
+.d-article .article-checklist { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 16px; align-items: baseline; padding: 20px 24px; border: 1px solid var(--d-line); border-radius: var(--d-radius); background: var(--d-card); }
+html:root .d-article .article-checklist p { margin: 0; }
+html:root .d-article .article-checklist-count { color: var(--d-text); font: 600 1rem/1.4 var(--d-font); font-variant-numeric: tabular-nums; }
+.d-article .article-checklist.is-done .article-checklist-count { color: var(--d-accent); }
+.d-article .article-checklist-bar { grid-column: 1 / -1; order: 1; height: 6px; overflow: hidden; border-radius: 3px; background: color-mix(in srgb, var(--d-text) 16%, transparent); }
+.d-article .article-checklist-bar::before { content: ""; display: block; height: 100%; border-radius: inherit; background: var(--d-accent); transform: scaleX(var(--done, 0)); transform-origin: left; }
+@media (prefers-reduced-motion: no-preference) { html:not([data-a11y-calm]) .d-article .article-checklist-bar::before { transition: transform .25s ease-out; } }
+html:root .d-article .article-checklist-note { grid-column: 1 / -1; order: 2; color: var(--d-muted); font: 400 0.8125rem/1.5 var(--d-font); }
+.d-article .article-checklist-tools { display: flex; gap: 6px 16px; }
+.d-article .article-checklist-tools button { min-height: 24px; padding: 0; border: 0; background: none; color: var(--d-accent); font: 600 0.8125rem/1.4 var(--d-font); cursor: pointer; }
+.d-article .article-checklist-tools button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.d-article .article-checklist-tools [aria-disabled="true"] { color: var(--d-muted); cursor: default; text-decoration: none; }
+
+/* ── Foto vertical: a un lado, con su pie debajo, y el texto corre junto a ella ── */
+@media (min-width: 901px) {
+    .d-article .article-body:not(.legal-body) { display: flow-root; }
+    html:root .d-article .article-figure.is-tall { display: block; float: right; width: min(42%, 19rem); margin: 8px max(0px, calc(100% - 48rem)) 20px 36px; }
+    html:root .d-article .article-figure.is-tall img { width: 100%; max-height: none; aspect-ratio: 4 / 5; object-fit: cover; }
+    html:root .d-article .article-figure.is-tall figcaption { margin-top: 10px; }
+    /* Junto a la foto, los recuadros y las listas ocupan solo lo que queda libre. */
+    html:root .d-article .article-body :is(.article-note, .article-checks) { display: flow-root; }
+}
+
+/* ── «Sigue leyendo»: cada tarjeta con la foto de su artículo ── */
+.d-article .article-more-card { flex-direction: row; gap: 0; padding: 12px; }
+.d-article .article-more-photo { flex: none; align-self: stretch; box-sizing: border-box; width: 176px; height: auto; min-height: 176px; border-radius: var(--d-radius-sm); object-fit: cover; }
+.d-article .article-more-copy { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 0; padding: 12px 12px 12px 24px; }
+.d-article .article-more-copy > p:not(.article-more-meta) { flex: 1; margin: 0; color: var(--d-muted); font: 400 0.8125rem/1.6 var(--d-font); }
+@media (max-width: 1024px) {
+    .d-article .article-more-card { flex-direction: column; }
+    .d-article .article-more-photo { width: 100%; min-height: 0; aspect-ratio: 16 / 9; }
+    .d-article .article-more-copy { padding: 16px 12px 12px; }
+}
+
+/* ── Búsqueda del blog sin resultados ── */
+.d-blog .blog-nothing { grid-column: 1 / -1 !important; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: center; padding: 24px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card-alt); }
+.d-blog .blog-nothing img { display: block; width: 160px; height: 160px; border-radius: var(--d-radius-sm); object-fit: cover; }
+html:root .d-blog .blog-nothing h3 { margin: 0; color: var(--d-text); font: 400 1.625rem/1.25 var(--d-font-title); overflow-wrap: anywhere; }
+.d-blog .blog-nothing p { margin: 6px 0 16px; color: var(--d-muted); font: 400 0.9375rem/1.6 var(--d-font); }
+.d-blog .blog-nothing-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ── Celular y tableta angosta ── */
+@media (max-width: 900px) {
+    .d-article .article-checklist { position: sticky; top: calc(var(--top-bar, 107px) + 8px); z-index: 5; order: -1; gap: 10px 16px; padding: 12px 16px; border-radius: var(--d-radius-btn); box-shadow: var(--d-shadow-card); }
+    html:root .d-article .article-checklist-note { display: none; }
+    /* Al saltar a una sección, su subtítulo queda debajo de la barra del sitio y de la cuenta de la lista. */
+    html:root .d-article .article-body section:has(~ section .article-checks, .article-checks), html:root .d-article .article-body section:has(.article-checks) ~ section { scroll-margin-top: calc(var(--top-bar, 107px) + 88px); }
+}
+@media (max-width: 680px) {
+    .d-blog .blog-nothing { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .d-blog .blog-nothing img { width: 104px; height: 104px; }
+}
+
+/* ── Hoja impresa ── tinta oscura sobre papel, sin menús, foto de portada ni recomendaciones. En los cuatro modos sale igual. */
+.d-article .article-print-foot { display: none; }
+@media print {
+    @page { margin: 16mm 15mm; }
+    html:root body.editorial-page:has(.d-article) { background: #fff; }
+    html:root body.editorial-page:has(.d-article) > :not(main) { display: none !important; }
+    html:root .d-article { --d-text: #16201c; --d-muted: #46524d; --d-accent: #00503f; --d-accent-ink: #fff; --d-bg: #fff; --d-alt: #fff; --d-card: #fff; --d-card-alt: #fff; --d-hero: #fff; --d-line: #b9c2bd; --d-line-strong: #8b9791; min-height: 0; background: #fff; color: #16201c; }
+    html:root .d-article :is(.article-back, .article-share, .article-cover, .article-side, .article-more, .article-practice) { display: none !important; }
+    html:root .d-article .d-wrap { max-width: none; padding: 0; }
+    html:root .d-article :is(.article-head, .article-reading) { padding: 0; border: 0; background: none; }
+    html:root .d-article .article-head::before, html:root .d-article .article-head::after { content: none; }
+    html:root .d-article :is(.article-head, .article-reading) .article-wrap { display: block; }
+    html:root .d-article .article-head { padding-bottom: 5mm; border-bottom: 1px solid var(--d-line); }
+    html:root .d-article .article-top { justify-content: flex-start; margin-bottom: 3mm; }
+    html:root .d-article .article-meta .post-chip { padding: 0; background: none; color: var(--d-accent); }
+    html:root .d-article .article-head h1 { font-size: 24pt; }
+    html:root .d-article .article-intro { margin-top: 2mm; font-size: 11.5pt; line-height: 1.5; }
+    html:root .d-article .article-titles { display: block; }
+    html:root .d-article .article-author { margin-top: 3mm; padding: 0; border: 0; }
+    html:root .d-article .article-byline .post-avatar { display: none; }
+    html:root .d-article .article-layout { display: block; padding-top: 6mm; }
+    html:root .d-article .article-body:not(.legal-body) { font-size: 11pt; line-height: 1.5; }
+    html:root .d-article .article-body:not(.legal-body) :is(section > p, section > ul, section > ol) { max-width: none; opacity: 1; }
+    html:root .d-article .article-body section { margin-bottom: 5mm; }
+    html:root .d-article .article-body section h2 { margin-bottom: 2mm; font-size: 15pt; break-after: avoid; }
+    html:root .d-article .article-body p { margin-bottom: 2.5mm; orphans: 3; widows: 3; }
+    html:root .d-article .article-body :is(li, .article-note, .article-figure) { break-inside: avoid; }
+    html:root .d-article .article-body .article-note { margin: 4mm 0; padding: 1mm 0 1mm 5mm; border-left: 2pt solid var(--d-accent); font-size: 12.5pt; }
+    html:root .d-article .article-figure { margin: 4mm 0; }
+    html:root .d-article .article-figure img { max-height: 75mm; }
+    html:root .d-article .article-body { display: flow-root; }
+    html:root .d-article .article-figure.is-tall { display: block; float: right; width: 52mm; margin: 1mm 0 4mm 8mm; }
+    html:root .d-article .article-figure.is-tall img { width: 100%; max-height: none; aspect-ratio: 4 / 5; object-fit: cover; }
+    html:root .d-article .article-figure figcaption { margin-top: 2mm; font-size: 9pt; }
+    html:root .d-article .article-body .article-checks { gap: 0; }
+    .d-article .article-checks label { gap: 4mm; margin: 0; padding: 1mm 0; }
+    /* El cuadro y la marca van con bordes: los fondos no se imprimen si la persona no lo pide. */
+    .d-article .article-checks input { width: 4.4mm; height: 4.4mm; margin-top: .6mm; border: 1pt solid #16201c !important; border-radius: 1mm; background: none !important; }
+    .d-article .article-checks input::before { width: 2.4mm; height: 1.2mm; margin-top: -.6mm; border-color: #16201c; border-width: 0 0 1.4pt 1.4pt; }
+    .d-article .article-checks input:checked + span { color: inherit; }
+    html:root .d-article .article-print-foot { display: block; margin: 8mm 0 0; padding-top: 3mm; border-top: 1px solid var(--d-line); color: var(--d-muted); font-size: 9pt; overflow-wrap: anywhere; }
+}
+
+/* La hoja de campo al final de los artículos que la explican (article-sheet.js). */
+html:root .d-article .article-body .article-sheet { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem 2rem; align-items: center; box-sizing: border-box; max-width: 48rem; margin: 0 0 2.5rem; padding: 1.5rem; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-card); }
+html:root .d-article .article-sheet > div { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+html:root .d-article .article-sheet canvas { display: block; flex: none; box-sizing: border-box; width: min(11rem, 80%); height: auto; aspect-ratio: 850 / 1100; border-radius: 3px; background: #FFF; box-shadow: 0 1px 2px rgb(0 0 0 / .25), 0 14px 24px -16px rgb(0 0 0 / .6); transform: rotate(-1.5deg); }
+html:root .d-article .article-sheet canvas[hidden] { display: none; }
+html:root .d-article .article-body .article-sheet h2 { margin: 0 0 0.5rem; padding: 0; border: 0; color: var(--d-text); font: 400 1.5rem/1.25 var(--d-font-title); }
+html:root .d-article .article-body .article-sheet p { max-width: none; margin: 0 0 1rem; color: var(--d-text); font: 400 1rem/1.6 var(--d-font); }
+html:root .d-article .article-body .article-sheet .article-sheet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin: 0; }
+html:root .d-article .article-sheet-actions a { color: var(--d-accent); font-weight: 600; text-underline-offset: 4px; }
+html:root .d-article .article-sheet-button { min-height: 2.75rem; margin: 0; padding: 0 1.25rem; border: 0; border-radius: var(--d-radius-sm); background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.9375rem/1.3 var(--d-font); cursor: pointer; }
+html:root .d-article .article-sheet-button:hover { background: var(--d-accent-hover); }
+html:root .d-article .article-sheet [aria-busy="true"] { opacity: .65; cursor: progress; }
+html:root .d-article .article-body .article-sheet .article-sheet-status { margin: 0.5rem 0 0; font-size: 0.875rem; }
+html:root .d-article .article-body .article-sheet .article-sheet-status:empty { display: none; }
+@media print { html:root .d-article .article-body .article-sheet { display: none; } }

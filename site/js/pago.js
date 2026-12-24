@@ -14,6 +14,7 @@ import { setFieldError } from './field-error.js';
 import { launchText } from './course-sale.js';
 import { photoAttrs } from './photos.js';
 import { ask } from './ask.js';
+import { emptyCart, alreadyAsked, askForNotice } from './checkout-stages.js';
 
 const loginHref = () => `./login.html?volver=${encodeURIComponent('./pago.html')}`;
 
@@ -76,21 +77,64 @@ const ENDINGS = {
     done: [['Tu matrícula está lista', 'Your enrollment is ready'], ['Tus cursos y tu recibo ya están en tu campus.', 'Your courses and your receipt are now in your campus.']],
     review: [['Recibimos tu pago', 'We received your payment'], ['PayPal lo está revisando. Te damos acceso apenas lo confirme.', 'PayPal is reviewing it. We’ll give you access as soon as they confirm it.']]
 };
+// Antes de eso, dos momentos sin nada que pagar todavía: el carrito vacío ('empty') y los pagos apagados ('soon').
+const WAITING = {
+    empty: [['Elige un curso para matricularte', 'Choose a course to enroll'], ['Tu carrito está vacío. Agrega un curso y sigues aquí mismo.', 'Your cart is empty. Add a course and carry on right here.']],
+    soon: [['Los pagos abren pronto', 'Payments open soon'], ['Todavía no se puede pagar en el sitio. Tu carrito queda guardado en este navegador; déjanos tu correo y te escribimos cuando puedas matricularte.', 'You can’t pay on the site yet. Your cart stays saved in this browser; leave your email and we’ll write to you when you can enroll.']]
+};
+const STEPS = [['Selección', 'Selection'], ['Datos y pago', 'Details and payment']];
 let start = null; // el título y el texto con los que abrió la página
-function renderStep(ending) {
+function renderStep(stage) {
+    const ending = Boolean(ENDINGS[stage]);
     const heading = [$('checkout-title'), $('checkout-lead')];
-    if (ending) start ??= heading.map((node) => [node.dataset.es, node.dataset.en]);
-    if (start) heading.forEach((node, index) => setText(node, ...(ending ? ENDINGS[ending] : start)[index]));
-    document.querySelector('.co-page').classList.toggle('is-over', Boolean(ending));
-    const [, pay, access] = document.querySelectorAll('.co-steps li');
-    pay.toggleAttribute('data-done', Boolean(ending));
-    setText(pay.querySelector('[data-es]'), `${ending ? '2. ' : ''}Datos y pago`, `${ending ? '2. ' : ''}Details and payment`);
-    pay.querySelector('.co-step-mark').textContent = ending ? '' : '2'; // ya hecho lleva el visto, como el primero
-    pay.querySelector('.co-sr')?.toggleAttribute('hidden', !ending); // no está en una copia de la página de antes
-    for (const [step, now] of [[pay, !ending], [access, Boolean(ending)]]) {
-        step.toggleAttribute('data-current', now);
-        if (now) step.setAttribute('aria-current', 'step'); else step.removeAttribute('aria-current');
+    if (stage) start ??= heading.map((node) => [node.dataset.es, node.dataset.en]);
+    if (start) heading.forEach((node, index) => setText(node, ...(ENDINGS[stage] ?? WAITING[stage] ?? start)[index]));
+    const classes = document.querySelector('.co-page').classList;
+    classes.toggle('is-over', ending);
+    classes.toggle('is-empty', stage === 'empty');
+    classes.toggle('is-soon', stage === 'soon');
+    const current = stage === 'empty' ? 0 : ending ? 2 : 1;
+    document.querySelectorAll('.co-steps li').forEach((step, index) => {
+        const done = index < current;
+        step.toggleAttribute('data-done', done);
+        step.toggleAttribute('data-current', index === current);
+        if (index === current) step.setAttribute('aria-current', 'step'); else step.removeAttribute('aria-current');
+        step.querySelector('.co-step-mark').textContent = done ? '' : index + 1; // ya hecho lleva el visto
+        if (STEPS[index]) setText(step.querySelector('[data-es]'), ...STEPS[index].map((text) => (done ? `${index + 1}. ${text}` : text)));
+        step.querySelector('.co-sr')?.toggleAttribute('hidden', !done); // no está en una copia de la página de antes
+    });
+}
+
+// Carrito vacío: en lugar del formulario y los totales en cero, los cursos a la venta para agregar uno. El aviso de lo que se acaba
+// de quitar se muda con la lista, porque el resumen no se ve.
+function renderEmpty(on) {
+    if (!$('empty-cart')) return; // una copia de la página de antes
+    $('empty-cart').hidden = !on;
+    $('empty-cart-list').innerHTML = on ? emptyCart() : '';
+    if (on) $('empty-cart').prepend($('order-status')); else document.querySelector('.co-tools').append($('order-status'));
+}
+
+// Pagos apagados: los mismos campos de nombre y correo sirven para pedir el aviso; el método de pago queda plegado.
+let soonNow = false;
+let askAgain = false; // ya había pedido el aviso y quiere cambiar los datos
+function renderSoon(on, list) {
+    const card = $('soon-done');
+    if (!card) return;
+    if (on !== soonNow) {
+        soonNow = on;
+        $('how-to-pay').open = !on;
+        $('soon-button').type = on ? 'submit' : 'button'; // con «Intro» se envía el que se ve
+        setText($('details-title'), ...(on ? ['¿A dónde te escribimos?', 'Where should we write to you?'] : ['Tus datos', 'Your details']));
+        setText($('buyer-email-label'), ...(on ? ['Correo electrónico', 'Email'] : ['Correo para el acceso y constancia', 'Email for access and receipt']));
+        (on ? $('soon-scholarship') : $('pay-methods')).append($('scholarship-note'));
     }
+    if (!on) return;
+    const asked = alreadyAsked(list) && !askAgain;
+    document.querySelector('.co-page').classList.toggle('is-asked', asked);
+    card.hidden = !asked;
+    card.innerHTML = asked ? `<p><strong>${tr('Listo: te escribiremos cuando puedas matricularte.', 'Done: we’ll write to you when you can enroll.')}</strong></p>
+        <p>${esc(new Intl.ListFormat(tr('es', 'en')).format(list.map((course) => courseText(course).title)))}</p>
+        <button class="d-link" type="button" id="soon-again">${tr('Usar otro correo', 'Use another email')}</button>` : '';
 }
 const orderKey = () => JSON.stringify([cartIds(), discount?.code ?? null, useCredits]);
 
@@ -154,7 +198,11 @@ function renderSummary() {
     $('discount-code').disabled = !list.length;
     $('discount-apply').disabled = !list.length;
     renderPayment(list, order.total);
-    renderStep(list.length || noCatalog ? '' : finished);
+    // Sin sesión cargada o con un pago por confirmar se queda la página completa: ahí está el aviso con lo que hay que hacer.
+    const stage = notLoaded || unconfirmed ? '' : !list.length ? finished || 'empty' : paymentsOff && order.total > 0 ? 'soon' : '';
+    renderStep(stage);
+    renderEmpty(stage === 'empty');
+    renderSoon(stage === 'soon', list);
 }
 
 // Los cursos que ya son de la persona salen del carrito, y se le dice.
@@ -231,7 +279,8 @@ function renderBackendNote(free) {
     note.classList.toggle('is-warning', notLoaded === 'account');
     if (notLoaded === 'account') { note.innerHTML = loadProblem(); return; }
     // Si no cargaron los cursos, ya se dice en el resumen y junto al botón.
-    note.hidden = noCatalog || free || (payments.paypal.enabled && !payments.demo);
+    // Con un pedido por pagar y los pagos apagados, lo dicen el título y la tarjeta.
+    note.hidden = noCatalog || free || (paymentsOff && items().length > 0) || (payments.paypal.enabled && !payments.demo);
     note.textContent = payments.paypal.enabled
         ? tr('Modo de pruebas activo: además de PayPal puedes simular un pago aprobado.', 'Test mode is on: besides PayPal you can simulate an approved payment.')
         : payments.demo
@@ -253,7 +302,6 @@ function setText(node, es, en) {
     Object.assign(node.dataset, { es, en });
     node.textContent = tr(es, en);
 }
-if (backend) setText($('checkout-lead'), 'Revisa tus datos y los cursos de tu matrícula.', 'Review your details and the courses in your enrollment.');
 if (paymentsOff || noCatalog) {
     const option = document.querySelector('.co-method input[value="paypal"]');
     const method = option.closest('.co-method');
@@ -354,8 +402,46 @@ $('checkout-form').addEventListener('input', ({ target }) => {
     say('');
 });
 
+// Pagos apagados: pide el aviso con el nombre y el correo del formulario.
+function checkNotice() {
+    const checks = [...['buyer-name', 'buyer-email'].map((id) => [id, ...fieldChecks[id]]),
+        ['soon-consent', (input) => input.checked, () => tr('Marca la casilla para que podamos escribirte.', 'Tick the box so we can write to you.')]];
+    const failed = checks.filter(([id, valid]) => !valid($(id)));
+    for (const [id, valid, text] of checks) showFieldError(id, valid($(id)) ? '' : text());
+    return failed[0]?.[0];
+}
+async function sendNotice() {
+    const button = $('soon-button');
+    if (button.disabled) return;
+    write('soon-message', '');
+    const failed = checkNotice();
+    if (failed) { $(failed).focus(); return; }
+    button.disabled = true;
+    try {
+        await askForNotice(items(), buyer());
+        askAgain = false;
+        renderSummary();
+        $('soon-done').focus();
+    } catch (error) {
+        const field = { ...serverFields, consent: 'soon-consent' }[error.details?.field];
+        if (field) { showFieldError(field, error.message); $(field).focus(); }
+        // Los pagos abrieron con la página abierta: al recargar sale el pago completo.
+        else write('soon-message', error.status === 409 ? `${error.message} ${tr('Recarga la página para matricularte.', 'Reload the page to enroll.')}` : error.message);
+    } finally {
+        button.disabled = false;
+    }
+}
+$('soon-consent')?.addEventListener('change', ({ target }) => { if (target.checked) showFieldError('soon-consent', ''); });
+document.addEventListener('click', ({ target }) => {
+    if (!target.closest('#soon-again')) return;
+    askAgain = true;
+    renderSummary();
+    $('buyer-email').focus();
+});
+
 $('checkout-form').addEventListener('submit', (event) => {
     event.preventDefault();
+    if (soonNow) { sendNotice(); return; }
     if ($('paypal-button').disabled || !confirmForm()) return;
     finished = ''; // el recuadro de abajo pasa a ser el de este pedido
     if (backend) { startBackendCheckout(); return; }
@@ -457,7 +543,17 @@ $('order-items').addEventListener('click', (event) => {
     saveCart(next);
     renderSummary();
     write('order-status', () => tr(`Quitaste «${title()}» del carrito.`, `You removed “${title()}” from the cart.`));
-    ($('order-items').querySelector('[data-remove-item]') ?? $('order-items').querySelector('a'))?.focus();
+    ($('order-items').querySelector('[data-remove-item]') ?? firstToAdd())?.focus();
+});
+const firstToAdd = () => $('empty-cart-list')?.querySelector('[data-add-item]') ?? $('empty-cart-list')?.querySelector('a') ?? $('order-items').querySelector('a');
+// Con el carrito vacío, «Agregar»: vuelve el formulario con ese curso.
+$('empty-cart')?.addEventListener('click', ({ target }) => {
+    const id = target.closest('[data-add-item]')?.dataset.addItem;
+    if (!id) return;
+    saveCart([...readCart(), id]);
+    renderSummary();
+    write('order-status', () => tr(`Agregaste «${courseText(courses.find((course) => course.id === id)).title}».`, `You added “${courseText(courses.find((course) => course.id === id)).title}”.`));
+    $('buyer-name').focus();
 });
 $('order-clear').addEventListener('click', async () => {
     const sure = await ask({
@@ -471,7 +567,7 @@ $('order-clear').addEventListener('click', async () => {
     showDiscountMessage('', false);
     renderSummary();
     write('order-status', () => tr('Vaciaste el carrito.', 'You emptied the cart.'));
-    $('order-items').querySelector('a')?.focus();
+    firstToAdd()?.focus();
 });
 
 // ---------- Pago con servidor ----------
@@ -559,7 +655,7 @@ async function renderPaypalButtons() {
             onCancel: () => {
                 // Al cancelarlo, el servidor libera los créditos apartados.
                 if (currentOrder) api('POST', `/api/checkout/${encodeURIComponent(currentOrder.order)}/cancel`).then(updateAccount).catch(() => { /* se libera al volver a pagar */ });
-                say(() => tr('Cancelaste el pago. No se cobró nada.', 'You cancelled the payment. Nothing was charged.'));
+                say(() => tr('Cancelaste el pago. No se cobró nada.', 'You canceled the payment. Nothing was charged.'));
             },
             onError: () => {
                 if (rejection) { explainRejection(rejection); return; }
@@ -746,7 +842,8 @@ onLanguage(() => {
     renderSummary();
     for (const [id, text] of written) if (typeof text === 'function') $(id).textContent = text();
     if (drawBox && !$('demo-approval').hidden) $('demo-approval').innerHTML = drawBox();
-    if (document.querySelector('#checkout-form [aria-invalid]')) markFields();
+    if (!document.querySelector('#checkout-form [aria-invalid]')) return;
+    if (soonNow) checkNotice(); else markFields();
 });
 addEventListener('solara:cart', (event) => { if (event.detail?.from !== 'checkout') renderSummary(); });
 addEventListener('solara:account', renderSummary);

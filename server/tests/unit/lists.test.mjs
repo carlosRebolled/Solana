@@ -158,7 +158,9 @@ test('estudiantes de un curso: cómo va cada uno; el colaborador solo ve los tot
     assert.deepEqual((await list('q=pena&sort=name')).total, 1);
     assert.deepEqual((await list('sort=progress')).students[0].id, 'ana');
     const seen = await list('q=ana', 'editor');
-    assert.deepEqual(Object.keys(seen).sort(), ['course', 'days', 'totals'], 'sin nombres ni correos');
+    assert.deepEqual(Object.keys(seen).sort(), ['course', 'days', 'lessons', 'totals'], 'sin nombres ni correos');
+    assert.deepEqual(seen.lessons.map((row) => [row.position, row.done, row.waiting]), [[1, 3, 0], [2, 2, 0], [3, 1, 1]], 'cuántas personas completaron cada clase y dónde se detuvieron');
+    assert.deepEqual(all.students.map((row) => row.next_position), [1, 3, 2, null]);
     await assert.rejects(call(env, StudentController.index, { user: 'ana', params: { id: 'aves' } }), { status: 403 });
     await assert.rejects(call(env, StudentController.index, { params: { id: 'nada' } }), { status: 404 });
 });

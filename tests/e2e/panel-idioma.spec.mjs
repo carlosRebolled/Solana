@@ -29,8 +29,8 @@ const go = async (page, hash) => { await page.evaluate((value) => { location.has
 const dialog = (page) => page.locator('#adm-dialog');
 
 const SECTIONS = {
-    admin: { panel: 'Hi', cursos: 'Courses and lessons', escuelas: 'Schools and paths', archivos: 'Images, videos and logos', blog: 'Blog', personas: 'People', interesados: 'Waitlist', chat: 'Chat', notificaciones: 'Notifications', mensajes: 'Messages', correos: 'Emails', pedidos: 'Orders', cupones: 'Coupons', convenios: 'Agreements and scholarships', textos: 'Site texts', ajustes: 'Site settings', registro: 'Activity log' },
-    editor: { panel: 'Hi', cursos: 'Courses and lessons', escuelas: 'Schools and paths', archivos: 'Images, videos and logos', blog: 'Blog', chat: 'Chat', notificaciones: 'Notifications', mensajes: 'Messages' }
+    admin: { panel: 'Hi', tareas: 'Team agenda', cursos: 'Courses and lessons', entregas: 'Submissions', escuelas: 'Schools and paths', archivos: 'Images, videos and logos', blog: 'Blog', personas: 'People', interesados: 'Waitlist', chat: 'Chat', llamadas: 'Calls', notificaciones: 'Notifications', mensajes: 'Messages', correos: 'Emails', pedidos: 'Orders', cupones: 'Coupons', convenios: 'Agreements and scholarships', textos: 'Site texts', ajustes: 'Site settings', registro: 'Activity log' },
+    editor: { panel: 'Hi', tareas: 'Team agenda', cursos: 'Courses and lessons', entregas: 'Submissions', escuelas: 'Schools and paths', archivos: 'Images, videos and logos', blog: 'Blog', chat: 'Chat', llamadas: 'Calls', notificaciones: 'Notifications', mensajes: 'Messages' }
 };
 for (const [role, sections] of Object.entries(SECTIONS)) {
     test(`el panel abre en inglés para ${role === 'admin' ? 'quien administra' : 'quien colabora'}: menú, secciones y fichas`, async ({ page }) => {
@@ -114,7 +114,7 @@ test('corregir solo el inglés de algo sin traducir pregunta por el español', a
     await page.goto('/admin.html?demo=admin');
     await expect(page.locator('#adm-main h1')).toContainText('Hi');
     await go(page, '#/escuelas');
-    const question = page.locator('dialog.ask');
+    const question = page.locator('dialog.ask[open]');
     const field = (name) => dialog(page).locator(`[name="title_${name}"]`);
     const save = () => dialog(page).locator('[type="submit"]').click();
     const edit = async (title) => { await page.locator('[data-school]', { hasText: title }).locator('[data-edit]').first().click(); await expect(field('en')).toHaveValue(title); };
@@ -160,9 +160,11 @@ test('ficha de un curso escrito solo en español: al traducir el título se pued
     await expect(title('es')).toHaveValue('Suelos vivos');
     await title('en').fill('Living soils');
     await page.locator('.adm-side a[href="#/blog"]').click();
-    const question = page.locator('dialog.ask');
+    const question = page.locator('dialog.ask[open]');
     await question.getByRole('button', { name: 'Save and leave' }).click();
     await expect(question).toContainText('The Spanish still says “Suelos vivos”.');
+    // La segunda pregunta se anuncia con su título, no con el de la que se acaba de cerrar.
+    await expect(question).not.toHaveAccessibleName('You have unsaved changes');
     await question.getByRole('button', { name: 'Leave it' }).click();
     await expect(page.locator('#adm-main h1')).toHaveText('Blog');
     await go(page, '#/cursos/suelos-vivos');

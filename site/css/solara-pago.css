@@ -1,0 +1,70 @@
+/* ── Pago: carrito vacío y pagos apagados ── (checkout-stages.js y pago.js). Se carga después de solara-cuenta.css. pago.js pone
+   .is-empty o .is-soon en .co-page; sin ellas la página es la de siempre. */
+body.checkout-ui .co-page:not(.is-soon) .co-if-soon, body.checkout-ui .co-page.is-soon :is(.co-unless-soon, .co-submit) { display: none; }
+body.checkout-ui .co-page.is-empty .co-layout { display: none; }
+
+/* Carrito vacío: los cursos a la venta, con la foto arriba y «Agregar» a la mano. */
+body.checkout-ui .co-empty { display: grid; gap: 20px; margin-top: 32px; }
+body.checkout-ui .co-empty[hidden] { display: none; }
+body.checkout-ui .co-empty > .co-status { font-size: 0.875rem; }
+body.checkout-ui .co-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 24px; margin: 0; padding: 0; list-style: none; }
+body.checkout-ui .co-pick { position: relative; display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; padding: 12px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card); }
+body.checkout-ui .co-pick:hover { border-color: var(--d-accent); }
+body.checkout-ui .co-pick > img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--d-radius-sm); object-fit: cover; }
+body.checkout-ui .co-pick-copy { display: flex; flex: 1; flex-direction: column; gap: 10px; padding: 18px 12px 10px; }
+body.checkout-ui .co-pick p { margin: 0; }
+body.checkout-ui .co-pick-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
+body.checkout-ui .co-pick-state { padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--d-accent) 40%, transparent); border-radius: var(--d-radius-tag); color: var(--d-accent); font-weight: 600; }
+body.checkout-ui .co-pick-state[data-state="presale"] { background: var(--d-accent); color: var(--d-accent-ink); }
+body.checkout-ui .co-pick-state svg { width: 13px; height: 13px; vertical-align: -2px; }
+html:root body.checkout-ui .co-pick h3 { margin: 0; font: 400 1.5rem/1.25 var(--d-font-title); }
+body.checkout-ui .co-pick h3 a { color: var(--d-text); text-decoration: none; }
+body.checkout-ui .co-pick h3 a:hover { color: var(--d-accent); }
+body.checkout-ui .co-pick-text { flex: 1; color: var(--d-muted); font: 400 0.875rem/1.55 var(--d-font); }
+body.checkout-ui .co-pick-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 6px !important; padding-top: 14px; border-top: 1px solid var(--d-line); }
+body.checkout-ui .co-pick-foot strong { color: var(--d-text); font: 700 1.125rem/1.3 var(--d-font); font-variant-numeric: tabular-nums; }
+body.checkout-ui .co-pick-foot small { display: block; margin-top: 2px; color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
+body.checkout-ui .co-pick-foot s { margin-left: 4px; color: var(--d-muted); font-size: 0.875rem; font-weight: 400; }
+/* Un solo curso: acostado, para no dejar media fila vacía. */
+@media (min-width: 760px) {
+    body.checkout-ui .co-picks.is-single .co-pick { flex-direction: row; gap: 12px; }
+    body.checkout-ui .co-picks.is-single .co-pick > img { flex: 0 0 46%; width: 46%; aspect-ratio: auto; min-height: 260px; }
+}
+body.checkout-ui .co-more { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 20px 0 0; color: var(--d-muted); font: 400 0.8125rem/1.5 var(--d-font); }
+body.checkout-ui .co-nothing p { margin: 10px 0 0; color: var(--d-muted); font: 400 0.9375rem/1.6 var(--d-font); }
+body.checkout-ui .co-nothing .co-more { margin-top: 20px; }
+
+/* Pagos apagados: una tarjeta para dejar el correo, con una lámina delgada arriba, y «Cómo vas a pagar» plegado. */
+body.checkout-ui .is-soon .co-form > .co-card:first-child { overflow: hidden; }
+body.checkout-ui .co-soon-art { position: relative; height: 148px; margin: -28px -28px 24px; border-bottom: 1px solid var(--d-line); }
+body.checkout-ui .co-soon-art img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; }
+body.checkout-ui .co-soon-art figcaption { position: absolute; left: 14px; bottom: 12px; padding: 3px 10px; border-radius: var(--d-radius-xs); background: #f3f5ed; color: var(--stamp-ink, #005044); font: 500 0.75rem/1.4 var(--d-font); }
+body.checkout-ui .co-soon { display: grid; gap: 14px; margin-top: 20px; }
+body.checkout-ui .co-soon-ask { display: grid; gap: 14px; }
+body.checkout-ui .co-soon-ask .co-check { font-size: 0.8125rem; }
+body.checkout-ui .co-soon-message { margin: 0; color: var(--d-text); font: 500 0.8125rem/1.5 var(--d-font); }
+body.checkout-ui .co-soon-message:empty, body.checkout-ui .co-soon-done[hidden] { display: none; }
+body.checkout-ui .co-soon-done { padding: 16px 18px; border: 1px solid var(--d-accent); border-radius: var(--d-radius-btn); background: color-mix(in srgb, var(--d-accent) 8%, transparent); color: var(--d-text); font: 400 0.875rem/1.55 var(--d-font); outline: none; }
+body.checkout-ui .co-soon-done p { margin: 0 0 6px; }
+body.checkout-ui .co-soon-done .d-link { font-size: 0.8125rem; }
+body.checkout-ui .co-soon-scholarship { padding-top: 14px; border-top: 1px solid var(--d-line); }
+body.checkout-ui .co-soon-scholarship:not(:has(> :not([hidden]))) { display: none; }
+/* Ya lo pidió: quedan la respuesta y las salidas, sin volver a pedir los datos. */
+body.checkout-ui .is-soon.is-asked .co-form > .co-card:first-child > fieldset, body.checkout-ui .is-soon.is-asked .co-soon-ask { display: none; }
+body.checkout-ui .is-soon.is-asked .co-soon { margin-top: 0; }
+body.checkout-ui .is-soon .co-row { grid-template-columns: minmax(0, 1fr); }
+
+body.checkout-ui .co-how summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none; }
+body.checkout-ui .co-how summary::-webkit-details-marker { display: none; }
+body.checkout-ui .co-how summary::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 4px; border-right: 2px solid var(--d-accent); border-bottom: 2px solid var(--d-accent); transform: translateY(-2px) rotate(45deg); }
+body.checkout-ui .co-how[open] summary::after { transform: translateY(2px) rotate(-135deg); }
+body.checkout-ui .co-how summary:focus-visible { outline: 2px solid var(--d-accent); outline-offset: 6px; border-radius: 4px; }
+body.checkout-ui .is-soon .co-how { padding-block: 20px; }
+body.checkout-ui .is-soon .co-how legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 680px) { body.checkout-ui .co-soon-art { height: 116px; } }
+/* En una sola columna, la tarjeta va antes del resumen. */
+@media (max-width: 1023px) { body.checkout-ui .is-soon .co-form { order: -1; } }
+/* Con la letra al 175 % en un celular angosto: el total baja de renglón y el correo se parte, en vez de salirse de la tarjeta. */
+body.checkout-ui .co-totals > .co-total { flex-wrap: wrap; }
+body.checkout-ui .co-totals > .co-total dd { margin-left: auto; }
+body.checkout-ui .co-page a[href^="mailto:"] { overflow-wrap: anywhere; }

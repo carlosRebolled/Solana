@@ -1,13 +1,17 @@
 // Lecturas y operaciones del panel que combinan varias tablas: cifras del inicio, ficha de un curso o
 // de una persona, ajustes, exportaciones y limpieza diaria.
 import { Notification } from '../models/Notification.js';
+import { ScheduledNotice } from '../models/ScheduledNotice.js';
 import { badRequest, notFound } from '../lib/http.js';
 import { abilities } from '../policies/StaffPolicy.js';
 import { Course } from '../models/Course.js';
 import { Lesson } from '../models/Lesson.js';
 import { LessonFile } from '../models/LessonFile.js';
+import { LessonCaption } from '../models/LessonCaption.js';
+import { LessonQuestion } from '../models/LessonQuestion.js';
 import { LearningPath } from '../models/LearningPath.js';
 import { Feedback } from '../models/Feedback.js';
+import { setsAside } from './TeamService.js';
 import { Enrollment } from '../models/Enrollment.js';
 import { Order } from '../models/Order.js';
 import { User } from '../models/User.js';
@@ -21,13 +25,15 @@ import { Identity, OAuthState } from '../models/Identity.js';
 import { Certificate } from '../models/Certificate.js';
 import { Agreement } from '../models/Agreement.js';
 import { SentMail } from '../models/SentMail.js';
-import { usedFilters } from '../requests/lists.js';
 import { mailStatus } from '../lib/mail.js';
 import { paypalEnabled } from '../lib/paypal.js';
+import { canPay } from '../lib/buyable.js';
+import { withoutFaqTexts } from '../../../site/js/home-content.js';
 import { adminSummary } from './RewardService.js';
 import { settleCharge } from './CheckoutService.js';
 import { CourseLead } from '../models/CourseLead.js';
 import { saleOf } from '../lib/courseSale.js';
+import { Submission } from '../models/Submission.js';
 
 const DAY = 864e5;
 
@@ -38,39 +44,44 @@ async function recentWork(db, user) {
     return rows.map(({ id, at, action, target, target_name, target_name_en, detail, full_name, user_label }) => ({ id, at, action, target, target_name, target_name_en, detail, author: full_name ?? user_label }));
 }
 
-// Cifras del inicio del panel. Las de ventas solo se calculan para quien puede verlas.
-export async function dashboard(env, user) {
+// Cifras del inicio del panel. Las de ventas solo se calculan para quien puede verlas. `days`: cuántos días cuentan los ingresos,
+// las cuentas y los accesos nuevos; cada cifra trae también la del periodo anterior, igual de largo.
+export async function dashboard(env, user, days = 30) {
     const db = env.DB;
-    const since30 = new Date(Date.now() - 30 * DAY).toISOString();
-    const [courses, lessons, messages, completedLessons, recent] = await Promise.all([
-        Course.countByStatus(db), Lesson.publishedVideoStats(db), Feedback.counts(db), LessonProgress.count(db), recentWork(db, user)
+    const [since, before] = [1, 2].map((times) => new Date(Date.now() - times * days * DAY).toISOString());
+    const [courses, lessons, messages, completedLessons, recent, coursework] = await Promise.all([
+        Course.countByStatus(db), Lesson.publishedVideoStats(db), Feedback.counts(db, setsAside(user)), LessonProgress.count(db), recentWork(db, user), Submission.waiting(db)
     ]);
     // `messages`: cuántos esperan respuesta y desde cuándo. `recent`: lo último que hizo esta persona o, con el permiso del
-    // registro, todo el equipo.
-    const base = { courses, lessons, newFeedback: messages.new, messages, completedLessons, recent };
+    // registro, todo el equipo. `coursework`: cuántas entregas faltan por revisar y desde cuándo.
+    const base = { coursework, courses, lessons, newFeedback: messages.new, messages, completedLessons, recent };
     if (!abilities.sales(user)) return base;
     // Correos de las últimas 24 horas frente al límite diario (solo administración).
     base.mail = await mailStatus(env);
 
     const [students, revenue, demoRevenue, enrollments, daily, topCourses, recentOrders] = await db.batch([
-        User.studentStatement(db, since30),
-        ...Order.salesStatements(db, since30),
-        Enrollment.countStatement(db),
-        Order.dailyStatement(db, since30),
+        User.studentStatement(db, since, before),
+        ...Order.salesStatements(db, since, before),
+        Enrollment.countStatement(db, since, before),
+        Order.dailyStatement(db, since),
         Enrollment.topCoursesStatement(db),
         Order.recentStatement(db)
     ]);
     const paid = revenue.results[0];
-    // Cursos que ya se pueden comprar y tienen interesados a los que todavía no se les avisó.
+    // Cursos a la venta con interesados a los que todavía no se les avisó. Si `paymentsOpen` es falso nadie puede pagar todavía: no
+    // hay que avisarles, sino esperar a que se enciendan los pagos.
     const waiting = (await CourseLead.pending(db)).filter((course) => ['available', 'presale'].includes(saleOf(course).state) && saleOf(course).price_cents !== null);
     return {
         ...base,
+        days,
+        paymentsOpen: canPay(env),
         pendingNotices: waiting.map((course) => ({ course: course.id, title: course.title_es, title_en: course.title_en, total: course.total })),
         students: students.results[0],
         // Los pagos de demostración se cuentan aparte para no inflar las ventas reales.
-        revenue: { orders: paid.orders, total: paid.total / 100, recent: paid.recent / 100 },
+        revenue: { orders: paid.orders, total: paid.total / 100, recent: paid.recent / 100, recentOrders: paid.recent_orders, previous: paid.previous / 100, previousOrders: paid.previous_orders },
         demoRevenue: { orders: demoRevenue.results[0].orders, total: demoRevenue.results[0].total / 100 },
         enrollments: enrollments.results[0].total,
+        access: { recent: enrollments.results[0].recent, previous: enrollments.results[0].previous },
         daily: daily.results.map((row) => ({ day: row.day, orders: row.orders, total: row.total / 100 })),
         topCourses: topCourses.results,
         recentOrders: recentOrders.results.map((row) => ({ ...row, total: row.total_cents / 100 }))
@@ -83,8 +94,9 @@ export async function courseDetail(env, id) {
     const [lessons, enrollments, completions] = await Promise.all([
         Lesson.forCourse(env.DB, id), Enrollment.countForCourse(env.DB, id), LessonProgress.completionsForCourse(env.DB, id)
     ]);
-    const files = await LessonFile.forLessons(env.DB, lessons.map((lesson) => lesson.id));
-    return { course: Course.serialize(course), lessons: lessons.map((lesson) => ({ ...lesson, files: files.get(lesson.id) ?? [] })), enrollments, completions };
+    const ids = lessons.map((lesson) => lesson.id);
+    const [files, captions, questions] = await Promise.all([LessonFile.forLessons(env.DB, ids), LessonCaption.forLessons(env.DB, ids), LessonQuestion.countsFor(env.DB, ids)]);
+    return { course: Course.serialize(course), lessons: lessons.map((lesson) => ({ ...lesson, files: files.get(lesson.id) ?? [], captions: captions.get(lesson.id) ?? [], questions: questions.get(lesson.id) ?? 0 })), enrollments, completions };
 }
 
 // Desde cuándo se cuenta el trabajo de una persona del equipo: los últimos 30 días.
@@ -129,16 +141,15 @@ export async function userDetail(env, id) {
 // La ruta de la portada debe existir (regla que depende del estado; la forma la revisa el request).
 export async function saveSetting(env, user, key, value) {
     if (key === 'salesPage' && !(await LearningPath.exists(env.DB, value.path))) throw badRequest('La ruta de la portada no existe.', { field: 'path' });
-    await Setting.save(env.DB, key, value, user.id);
+    // Las preguntas tenían sus textos entre los del sitio: al guardarlas como lista, o al volver a las originales, esos cambios ya no cuentan.
+    const texts = key === 'faq' ? [Setting.saveStatement(env.DB, 'texts', withoutFaqTexts((await Setting.all(env.DB)).texts), user.id)] : [];
+    await env.DB.batch([Setting.saveStatement(env.DB, key, value, user.id), ...texts]);
 }
 
-// ---------- Exportaciones CSV (site/js/csv.js) ----------
+// ---------- Descargas (site/js/csv.js y, en Excel, site/admin/core/xlsx.js) ----------
 
-// Con los mismos filtros que la lista. Los mensajes los filtra su propio modelo. `language`: el de los encabezados y valores.
-export async function exportRows(env, kind, filters = {}, language = 'es') {
-    if (kind === 'feedback' && Object.keys(usedFilters(filters)).length) return (await Feedback.page(env.DB, { ...filters, limit: -1, offset: 0 })).rows;
-    return Report.rows(env.DB, kind, filters, language);
-}
+// Con los mismos filtros que la lista. `language`: el de los encabezados y valores.
+export const exportRows = (env, kind, filters = {}, language = 'es') => Report.rows(env.DB, kind, filters, language);
 
 // ---------- Limpieza diaria (cron) ----------
 
@@ -158,6 +169,7 @@ export async function dailyCleanup(env) {
         Order.cancelAbandonedStatement(env.DB, day),
         // El contador del panel solo mira 24 horas; se guardan 90 días por si hay que revisar algo.
         MailLog.deleteOlderStatement(env.DB, new Date(Date.now() - 90 * DAY).toISOString()),
+        ScheduledNotice.deleteOlderStatement(env.DB, new Date(Date.now() - 365 * DAY).toISOString()),
         Notification.deleteOlderStatement(env.DB, new Date(Date.now() - 365 * DAY).toISOString())
     ]);
 }

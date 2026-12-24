@@ -9,14 +9,18 @@ import { looksLikeMp4 } from '../../js/mp4.js';
 export const Courses = {
     all: async () => (await request('GET', '/api/admin/courses')).courses,
     find: (courseId) => request('GET', `/api/admin/courses/${id(courseId)}`),
+    preview: (courseId) => request('GET', `/api/admin/courses/${id(courseId)}/preview`),
     create: (data) => request('POST', '/api/admin/courses', data),
     update: (courseId, data) => request('PUT', `/api/admin/courses/${id(courseId)}`, data),
+    // Copia en borrador: devuelve { id }.
+    duplicate: (courseId) => request('POST', `/api/admin/courses/${id(courseId)}/duplicate`),
     remove: (courseId) => request('DELETE', `/api/admin/courses/${id(courseId)}`)
 };
 
 export const Lessons = {
     create: (courseId, data) => request('POST', `/api/admin/courses/${id(courseId)}/lessons`, data),
     update: (lessonId, data) => request('PUT', `/api/admin/lessons/${id(lessonId)}`, data),
+    duplicate: (lessonId) => request('POST', `/api/admin/lessons/${id(lessonId)}/duplicate`),
     remove: (lessonId) => request('DELETE', `/api/admin/lessons/${id(lessonId)}`),
     reorder: (courseId, ids) => request('PUT', `/api/admin/courses/${id(courseId)}/lessons/order`, { ids }),
     removeVideo: (lessonId) => request('DELETE', `/api/admin/lessons/${id(lessonId)}/video`),

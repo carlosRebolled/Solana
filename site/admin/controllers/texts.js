@@ -4,6 +4,8 @@ import { refresh } from '../core/events.js';
 import { toast, busy, dialog, startList, keepAddress } from '../core/ui.js';
 import { listUrl, readFilters } from '../core/filters.js';
 import { tr } from '../core/language.js';
+import { index as homeIndex } from './home-content.js';
+import { KINDS } from '../views/home-content.js';
 import { Texts, PAGES } from '../models/texts.js';
 import { textsPage, textsList, textForm, TEXT_FILTERS, ALL, FIRST_ROWS } from '../views/texts.js';
 
@@ -11,6 +13,7 @@ import { textsPage, textsList, textForm, TEXT_FILTERS, ALL, FIRST_ROWS } from '.
 let whole = '';
 
 export async function index({ el, query }) {
+    if (KINDS[query.get('ver')]) return homeIndex({ el, query });
     startList(el, tr('Textos del sitio', 'Site texts'));
     const items = await Texts.all();
     const filters = readFilters(query, TEXT_FILTERS);

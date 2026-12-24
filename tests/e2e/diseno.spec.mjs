@@ -3,7 +3,7 @@
 import { test, expect } from '@playwright/test';
 
 const themes = ['dark', 'light', 'black', 'brown'];
-const PUBLIC = ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/organizaciones.html', '/certificado.html', '/login.html', '/pago.html', '/privacidad.html', '/condiciones.html'];
+const PUBLIC = ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/organizaciones.html', '/practica.html', '/certificado.html', '/login.html', '/pago.html', '/privacidad.html', '/condiciones.html'];
 
 // Deja elegidos el modo, los ajustes de accesibilidad y el idioma antes de abrir la página.
 const prefer = (page, { theme = 'dark', a11y = null, lang = 'es' } = {}) => page.addInitScript(({ theme, a11y, lang }) => {
@@ -372,6 +372,7 @@ for (const [width, scale] of [[1440, 1], [390, 2]]) {
 
 test('pago: el resumen va antes del formulario en el celular y a su derecha en computadora', async ({ page }) => {
     await prefer(page);
+    await page.addInitScript(() => localStorage.setItem('solara-demo-cart', '["campo"]')); // vacío, en su lugar salen los cursos
     await open(page, '/pago.html');
     const boxes = () => Promise.all(['.co-summary', '#checkout-form'].map((selector) => page.locator(selector).boundingBox()));
     await page.setViewportSize({ width: 390, height: 844 });

@@ -1,0 +1,247 @@
+/* Campus: inicio, menú lateral, buscador, estados vacíos con lámina, sendero y avisos. Se carga de última.
+   Colores: las variables --d-* de cada modo; el papel de las láminas es siempre claro, como el del inicio de sesión. */
+
+/* ── Inicio: primera caja ── */
+html:root body.campus-ui .campus-hello { position: relative; isolation: isolate; overflow: hidden; }
+/* Curvas de nivel, como la tapa de un cuaderno de campo: se borran hacia el texto. */
+html:root body.campus-ui .campus-hello::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--d-accent); opacity: .85; pointer-events: none;
+    -webkit-mask: url('../media/contornos.svg') right -6rem top -9rem / 46rem no-repeat, linear-gradient(90deg, transparent 30%, #000 75%); -webkit-mask-composite: source-in;
+    mask: url('../media/contornos.svg') right -6rem top -9rem / 46rem no-repeat, linear-gradient(90deg, transparent 30%, #000 75%); mask-composite: intersect; }
+@media (min-width: 641px) {
+    /* La foto llena el alto del texto; no lo decide ella. */
+    html:root body.campus-ui .campus-resume > img { height: 0; min-height: 100%; }
+}
+/* Terminado: el certificado como una hoja sobre la mesa, lo logrado y, abajo, el curso que sigue. */
+html:root body.campus-ui .campus-resume.is-finish { grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+html:root body.campus-ui .finish-paper { display: grid; place-items: center; padding: 1.25rem 0 1.25rem 1.25rem; }
+html:root body.campus-ui .finish-paper canvas { display: block; width: 100%; height: auto; border-radius: 3px; box-shadow: 0 10px 24px -6px rgb(0 0 0 / .45); transform: rotate(-1deg); }
+html:root body.campus-ui .campus-resume-body #home-done, html:root body.campus-ui #home-waiting .muted { margin: 0; font-size: 0.875rem; line-height: 1.5; }
+html:root body.campus-ui .finish-actions { display: flex; flex-wrap: wrap; gap: 0.625rem; margin: 0.25rem 0 0; }
+html:root body.campus-ui .finish-actions .btn { margin: 0; }
+html:root body.campus-ui .finish-next { display: grid; grid-column: 1 / -1; grid-template-columns: 4rem minmax(0, 1fr) auto; align-items: center; gap: 0.75rem 1rem; padding: 0.875rem 1.25rem; border-top: 1px solid var(--d-line); background: color-mix(in srgb, var(--d-bg) 45%, var(--d-alt)); }
+html:root body.campus-ui .campus-resume .finish-next img { width: 4rem; height: 3.25rem; min-height: 0; border-radius: var(--c-r-s); object-fit: cover; }
+html:root body.campus-ui .finish-next strong { display: block; margin-top: 0.125rem; color: var(--d-text); font: 400 1.125rem/1.3 var(--d-font-title); }
+html:root body.campus-ui .finish-next small { display: block; margin-top: 0.125rem; color: var(--d-muted); font: 400 0.8125rem/1.45 var(--d-font); }
+html:root body.campus-ui .finish-next .campus-eyebrow { font-size: 0.6875rem; letter-spacing: .08em; }
+
+/* ── Inicio: reparto ── La última caja de cada columna llega hasta donde llega la otra. */
+html:root body.campus-ui :is(.home-main, .home-rail) { display: flex; flex-direction: column; align-content: normal; }
+html:root body.campus-ui .home-main > *, html:root body.campus-ui .home-rail > * { flex: none; min-width: 0; }
+html:root body.campus-ui .home-rail > :last-child, html:root body.campus-ui .home-main > :is(.home-courses, .home-steps:last-child) { flex: 1 0 auto; }
+html:root body.campus-ui .home-courses { display: flex; flex-direction: column; }
+html:root body.campus-ui .home-courses > .campus-list { flex: 1; align-content: stretch; }
+html:root body.campus-ui .home-stamps { display: grid; }
+html:root body.campus-ui :is(.home-stamps > .campus-box, .home-feed) { display: flex; flex-direction: column; }
+html:root body.campus-ui :is(.home-stamps > .campus-box, .home-feed) > :last-child, html:root body.campus-ui .home-courses > .campus-empty { flex: 1; }
+@media (min-width: 901px) { html:root body.campus-ui .campus-notices .inbox-list { grid-auto-rows: 1fr; align-content: stretch; } }
+html:root body.campus-ui .campus-home[data-state="new"] > .campus-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--c-r); background: var(--d-alt); }
+html:root body.campus-ui .campus-home[data-state="new"] > .campus-stats > div { padding: 1rem 1.25rem; border: 0; border-left: 1px solid var(--d-line); border-radius: 0; background: transparent; }
+html:root body.campus-ui .campus-home[data-state="new"] > .campus-stats > div:first-child { border-left: 0; }
+html:root body.campus-ui .campus-home[data-state="new"] > .campus-stats dt { color: var(--d-muted); letter-spacing: 0; text-transform: none; }
+html:root body.campus-ui .campus-home[data-state="new"] > .campus-stats dd { margin-top: 0.375rem; font-size: 1.625rem; }
+/* De a dos o de a tres, sin dejar un lugar vacío en la fila. */
+html:root body.campus-ui .campus-main .reco-grid:has(> :nth-child(2):last-child) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+html:root body.campus-ui .home-main .reco-grid[data-count="3"] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+html:root body.campus-ui .reco-why.is-path { color: var(--d-accent); }
+html:root body.campus-ui .reco-why.is-path strong { color: inherit; }
+/* Cifras: el número queda a la misma altura aunque un rótulo ocupe dos renglones. */
+html:root body.campus-ui .campus-stats > div { display: grid; align-content: space-between; }
+/* «Lo nuevo»: dos renglones, para que la fecha se lea entera. */
+html:root body.campus-ui .campus-notices .inbox-message { -webkit-line-clamp: 2; }
+html:root body.campus-ui .campus-notices .inbox-item[data-kind="opens"] .inbox-message { -webkit-line-clamp: 3; }
+
+/* Tu meta con fecha, en «Tu semana». */
+html:root body.campus-ui .week-target { display: flex; gap: 0.625rem; grid-column: 1 / -1; margin: 0; padding: 0.75rem 0.875rem; border-radius: var(--c-r-s); background: color-mix(in srgb, var(--d-accent) 12%, transparent); color: var(--d-text); font: 400 0.8125rem/1.5 var(--d-font); overflow-wrap: anywhere; }
+html:root body.campus-ui .week-target .cp-icon { margin-top: 0.0625rem; color: var(--d-accent); }
+html:root body.campus-ui .week-target a { font-weight: 600; white-space: nowrap; }
+
+/* ── Tu sendero ── una estación por curso: continuo lo andado, punteado lo que falta. */
+html:root body.campus-ui .home-trail { container-type: inline-size; }
+html:root body.campus-ui .trail-path + .trail-path { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui .home-trail .campus-section-head.is-tight { margin-bottom: 0.25rem; }
+html:root body.campus-ui .home-trail .campus-sub { margin: 0 0 1.25rem; }
+html:root body.campus-ui .trail { display: grid; margin: 0; padding: 0; list-style: none; }
+html:root body.campus-ui .trail li { position: relative; display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 0.875rem; padding-bottom: 1.25rem; }
+html:root body.campus-ui .trail li:last-child { padding-bottom: 0; }
+html:root body.campus-ui .trail li:not(:last-child)::before { content: ""; position: absolute; top: 2.5rem; bottom: 0; left: calc(1.25rem - 1px); border-left: 2px dashed var(--d-line-strong); }
+html:root body.campus-ui .trail li[data-state="done"]::before { border-left: 2px solid var(--d-accent); }
+html:root body.campus-ui .trail-stop { display: grid; place-items: center; box-sizing: border-box; width: 2.5rem; height: 2.5rem; border: 2px solid var(--d-line-strong); border-radius: 50%; background: var(--d-alt); color: var(--d-text); font: 400 1.0625rem/1 var(--d-font-title); }
+html:root body.campus-ui .trail li[data-state="done"] .trail-stop { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); }
+html:root body.campus-ui .trail li:is([data-state="here"], [data-state="own"]) .trail-stop { border-color: var(--d-accent); color: var(--d-accent); }
+html:root body.campus-ui .trail li[data-state="here"] .trail-stop, html:root body.campus-ui .trail:not(:has([data-state="here"])) li[data-state="next"] .trail-stop { box-shadow: 0 0 0 4px color-mix(in srgb, var(--d-accent) 20%, transparent); }
+html:root body.campus-ui .trail li[data-state="next"] .trail-stop { border-color: var(--d-accent); }
+html:root body.campus-ui .trail-stop .cp-icon { stroke-width: 2.2; }
+html:root body.campus-ui .trail strong { display: block; color: var(--d-text); font: 400 1.125rem/1.3 var(--d-font-title); }
+html:root body.campus-ui .trail small { display: block; margin-top: 0.1875rem; color: var(--d-muted); font: 400 0.8125rem/1.45 var(--d-font); }
+html:root body.campus-ui .trail .campus-more { min-height: 1.75rem; }
+@container (min-width: 34rem) {
+    html:root body.campus-ui .trail:not([data-long]) { grid-template-columns: repeat(calc(var(--stops) - 1), minmax(0, 1fr)) fit-content(13rem); } /* la última estación llega al borde: sin un hueco al final */
+    html:root body.campus-ui .trail:not([data-long]) li { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0.625rem; padding: 0 1.25rem 0 0; }
+    html:root body.campus-ui .trail:not([data-long]) li:last-child { padding-right: 0; }
+    html:root body.campus-ui .trail:not([data-long]) li:not(:last-child)::before { top: calc(1.25rem - 1px); right: 0.5rem; bottom: auto; left: 3rem; border-top: 2px dashed var(--d-line-strong); border-left: 0; }
+    html:root body.campus-ui .trail:not([data-long]) li[data-state="done"]::before { border-top: 2px solid var(--d-accent) !important; }
+}
+
+/* ── Listas vacías con lámina ── el papel dentado del sello del inicio de sesión. Medidas en px y múltiplos del diente
+   (10 px), para que salgan parejos a cualquier tamaño de letra. */
+html:root body.campus-ui .plate { position: relative; box-sizing: border-box; display: block; flex: none; width: 130px; height: 150px; padding: 6px; background: radial-gradient(circle at 5px 5px, transparent 2.7px, #F1F4EA 3.2px) -5px -5px / 10px 10px; filter: drop-shadow(0 5px 9px rgb(0 0 0 / .26)); transform: rotate(-2deg); }
+html:root body.campus-ui .plate-paper { box-sizing: border-box; display: flex; flex-direction: column; gap: 5px; height: 100%; padding: 5px 5px 3px; background: #F1F4EA; color: #17372C; }
+html:root body.campus-ui .plate img { box-sizing: border-box; display: block; width: 100%; min-height: 0; flex: 1; border: 1px solid rgb(23 55 44 / .22); object-fit: cover; }
+html:root body.campus-ui .plate-paper > span { overflow: hidden; font: 600 9px/1.2 var(--d-font); letter-spacing: .05em; text-align: center; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+html:root body.campus-ui .campus-empty.has-plate { display: flex; align-items: center; gap: 1rem 1.75rem; padding: 1.25rem 1.5rem; border-style: solid; border-color: var(--d-line); }
+html:root body.campus-ui .campus-empty.has-plate[hidden] { display: none; }
+html:root body.campus-ui .has-plate > div { flex: 1 1 12rem; min-width: 0; }
+html:root body.campus-ui .has-plate .plate-title { display: block; margin: 0 0 0.25rem; color: var(--d-text); font: 400 1.375rem/1.25 var(--d-font-title); letter-spacing: -.01em; }
+html:root body.campus-ui .campus-main .has-plate p { max-width: 34rem; margin: 0; color: var(--d-muted); font: 400 0.9375rem/1.55 var(--d-font); }
+html:root body.campus-ui .has-plate .btn { margin-top: 1rem; }
+html:root body.campus-ui .campus-hello .has-plate { background: color-mix(in srgb, var(--d-bg) 60%, var(--d-alt)); }
+@media (max-width: 640px) {
+    html:root body.campus-ui .plate { width: 100px; height: 120px; }
+    html:root body.campus-ui .plate-paper { gap: 4px; padding: 4px 4px 2px; }
+    html:root body.campus-ui .plate-paper > span { font-size: 8px; letter-spacing: .02em; }
+    html:root body.campus-ui .campus-empty.has-plate { flex-wrap: wrap; gap: 1rem; padding: 1rem; }
+    html:root body.campus-ui .has-plate .plate-title { font-size: 1.25rem; }
+}
+
+/* ── Menú lateral ── en pantallas bajas los enlaces se acercan y el pie ocupa un renglón. */
+@media (min-width: 901px) and (max-height: 64rem) {
+    html:root body.campus-ui .campus-nav { gap: 0; padding-block: 0.75rem 0.25rem; }
+    html:root body.campus-ui .campus-nav a { min-height: 2rem; padding-block: 0.25rem; }
+    html:root body.campus-ui .campus-nav-label { margin: 0.625rem 0 0.125rem; }
+    html:root body.campus-ui .campus-side-foot { display: flex; flex-flow: row wrap; align-items: center; gap: 0.25rem 0.5rem; padding: 0.5rem 0.75rem; }
+    html:root body.campus-ui .campus-settings-btn { width: auto; min-height: 2.25rem; padding-inline: 0.5rem; gap: 0.375rem; font-size: 0.75rem; }
+    html:root body.campus-ui .campus-logout { width: auto; min-height: 2.25rem; padding: 0; gap: 0.375rem; font-size: 0.75rem; white-space: nowrap; }
+    html:root body.campus-ui .campus-settings-btn .d-settings-icon { flex: none; }
+    html:root:lang(es) body.campus-ui .campus-logout .cp-icon { display: none; } /* en español los dos textos llenan el renglón */
+    html:root body.campus-ui .campus-side-foot .campus-settings { flex: 1 1 100%; }
+    html:root body.campus-ui .campus-side-foot .campus-settings-btn { flex: 1 1 auto; width: auto; } /* con letra grande, «Cerrar sesión» baja de renglón en vez de encimarse */
+}
+@media (min-width: 901px) and (max-height: 54rem) {
+    html:root body.campus-ui .campus-nav { padding-block: 0.5rem 0; }
+    html:root body.campus-ui .campus-nav a { min-height: 1.75rem; padding-block: 0.125rem; font-size: 0.8125rem; }
+    html:root body.campus-ui .campus-nav-label { margin: 0.375rem 0 0; font-size: 0.6875rem; }
+}
+@media (min-width: 901px) and (max-height: 47rem) {
+    html:root body.campus-ui .campus-nav a { min-height: 1.5625rem; padding-block: 0; }
+    html:root body.campus-ui .campus-nav-label { margin-top: 0.1875rem; }
+}
+/* Queda algo más abajo: se desvanece hacia el pie y una flecha lo dice. */
+html:root body.campus-ui .campus-side > .campus-side-more { position: sticky; bottom: var(--side-foot-h, 3.25rem); z-index: 1; flex: none; height: 0; pointer-events: none; }
+html:root body.campus-ui .campus-side-more[hidden] { display: none; }
+html:root body.campus-ui .campus-side-more::before { content: ""; position: absolute; inset: auto 0 0; height: 2.75rem; background: linear-gradient(to top, var(--d-alt) 25%, transparent); }
+html:root body.campus-ui .campus-side-more button { position: absolute; bottom: 0.25rem; left: 50%; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; margin-left: -0.875rem; padding: 0; border: 1px solid var(--d-line-strong); border-radius: 50%; background: var(--d-alt); color: var(--d-accent); cursor: pointer; pointer-events: auto; }
+html:root body.campus-ui .campus-side-more button:hover { border-color: var(--d-accent); }
+html:root body.campus-ui .campus-side-more .cp-icon { width: 1rem; height: 1rem; }
+html:root body.campus-ui .campus-side:has(.campus-side-more:not([hidden])) .campus-side-foot { box-shadow: none; }
+
+/* ── Botón «Chat» ── un círculo con su propio carril: nunca queda encima de un enlace. */
+@media (min-width: 901px) {
+    html:root body.campus-ui .chat-launcher { box-sizing: border-box; justify-content: center; width: 3rem; height: 3rem; min-height: 0; padding: 0; }
+    html:root body.campus-ui .chat-launcher .chat-launcher-text { position: absolute; display: block; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (min-width: 901px) and (max-width: 1760px) {
+    html:root body.campus-ui.has-chat:not(.campus-aula):not(:has(.chat-slot)) :is(.campus-main, .campus-foot) { padding-right: 5.25rem; }
+    html:root body.campus-ui.has-chat:not(.campus-aula):not(:has(.chat-slot)) .campus-foot { padding-bottom: 2rem; }
+}
+@media (max-width: 900px) {
+    html:root body.campus-ui .chat-launcher.is-away:not(:has(.chat-badge:not([hidden])), :focus-visible) { visibility: hidden; opacity: 0; transform: translateY(1rem); }
+    @media (prefers-reduced-motion: no-preference) { html:root body.campus-ui .chat-launcher { transition: opacity 160ms ease-out, transform 160ms ease-out, visibility 160ms; } }
+}
+
+/* ── Buscador ── un solo anillo, en la caja. */
+html:root body.campus-ui .campus-search:focus-within:has(input:focus-visible) { outline: 2px solid var(--d-accent); outline-offset: -1px; }
+html:root body.campus-ui .campus-search input:focus-visible { outline: 0; }
+html:root body.campus-ui .campus-results { max-height: min(32rem, calc(100dvh - var(--env-banner-h, 0px) - 6rem)); overflow-y: auto; padding: 0.5rem; }
+@media (min-width: 641px) { html:root body.campus-ui .campus-top .campus-results { inset-inline: auto 0; width: max(100%, 26rem); max-width: calc(100vw - 2rem); box-sizing: border-box; } }
+html:root body.campus-ui .campus-results section + section { margin-top: 0.375rem; padding-top: 0.375rem; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui .campus-results h2 { display: flex; align-items: center; gap: 0.5rem; margin: 0; padding: 0.375rem 0.625rem 0.125rem; color: var(--d-muted); font: 600 0.75rem/1.4 var(--d-font); letter-spacing: 0; }
+html:root body.campus-ui .campus-results h2 .cp-icon { width: 1rem; height: 1rem; }
+html:root body.campus-ui .campus-results ul { padding: 0; }
+html:root body.campus-ui .campus-results a { padding: 0.4375rem 0.625rem; overflow-wrap: anywhere; }
+html:root body.campus-ui .campus-results a strong { font-weight: 600; }
+html:root body.campus-ui .campus-results a small { color: var(--d-muted); font-size: 0.75rem; }
+html:root body.campus-ui .campus-results > p:not(.sr-only) { padding: 0.75rem 0.625rem; color: var(--d-text); font-size: 0.875rem; line-height: 1.5; }
+html:root body.campus-ui .campus-results > p a { display: inline; padding: 0; color: var(--d-accent); font-size: inherit; text-decoration: underline; }
+html:root body.campus-ui .search-catalog { display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 2.5rem; margin-top: 0.375rem; padding: 0.375rem 0.625rem; border: 0; border-top: 1px solid var(--d-line); background: transparent; color: var(--d-accent); font: 600 0.8125rem/1.35 var(--d-font); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+html:root body.campus-ui .search-catalog:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* Encima de la clase. */
+html:root body.campus-ui .campus-search-dialog { box-sizing: border-box; width: min(40rem, calc(100vw - 2rem)); max-height: none; margin: 12dvh auto auto; padding: 0; overflow: visible; border: 0; background: transparent; }
+html:root body.campus-ui .campus-search-dialog::backdrop { background: rgb(0 0 0 / .6); }
+html:root body.campus-ui .campus-search-dialog .campus-search { box-sizing: border-box; width: 100%; max-width: none; min-height: 3.25rem; padding: 0 1rem; background: var(--d-alt); }
+html:root body.campus-ui .campus-search-dialog .campus-search input { min-height: 3rem; font-size: 1rem; }
+html:root body.campus-ui .campus-search-dialog .campus-results { max-height: calc(88dvh - 6rem); }
+
+/* ── Catálogo: guardar y me gusta, sobre la foto ── */
+html:root body.campus-ui .cat-marks { position: absolute; top: 0.625rem; right: 0.625rem; z-index: 1; display: flex; gap: 0.375rem; }
+html:root body.campus-ui .cat-marks :is(.campus-bookmark, .fav-btn) { position: static; box-sizing: border-box; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; margin: 0; padding: 0; border: 1px solid var(--d-line-strong); border-radius: var(--c-r-s); background: var(--d-alt); color: var(--d-text); backdrop-filter: none; }
+html:root body.campus-ui .cat-marks :is(.campus-bookmark, .fav-btn)[aria-pressed="true"] { border-color: var(--d-accent); color: var(--d-accent); }
+html:root body.campus-ui .cat-marks .fav-btn svg { width: 1.125rem; height: 1.125rem; }
+html:root body.campus-ui .cat-marks .fav-btn[aria-pressed="true"] { --fav-fill: currentColor; }
+/* Datos de la ficha: los que quepan por fila, sin cortar palabras. */
+html:root body.campus-ui .cat-detail .sheet-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8rem, 40%)), 1fr)); }
+html:root body.campus-ui .cat-detail .sheet-stats > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+/* ── Créditos: los movimientos, debajo del saldo ── */
+html:root body.campus-ui .credits-top { align-items: stretch; }
+html:root body.campus-ui .credits-top > * { align-self: stretch; box-sizing: border-box; }
+html:root body.campus-ui .credits-side { display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; }
+html:root body.campus-ui .credits-side > :last-child { flex: 1; }
+html:root body.campus-ui .credit-history li { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+html:root body.campus-ui .credit-more summary { padding: 0.75rem 0 0; color: var(--d-accent); font: 600 0.8125rem/1.5 var(--d-font); cursor: pointer; }
+
+/* ── Notificaciones: qué salta en pantalla ── */
+html:root body.campus-ui .inbox-head-actions { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+html:root body.campus-ui .popups-body { padding: 1.25rem 1.5rem 1.5rem; background: var(--d-alt); color: var(--d-text); font: 400 0.875rem/1.55 var(--d-font); }
+html:root body.campus-ui .popups-body p { margin: 0; }
+html:root body.campus-ui .popups-body ul { display: grid; gap: 0.625rem; margin: 1rem 0; padding: 0; list-style: none; }
+html:root body.campus-ui .popups-body label { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem 0.875rem; border: 1px solid var(--d-line); border-radius: var(--c-r-m); background: color-mix(in srgb, var(--d-bg) 60%, var(--d-alt)); cursor: pointer; }
+html:root body.campus-ui .popups-body label:hover { border-color: var(--d-accent); }
+html:root body.campus-ui .popups-body input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0.0625rem 0 0; accent-color: var(--d-accent); }
+html:root body.campus-ui .popups-body strong { display: block; font-weight: 600; }
+html:root body.campus-ui .popups-body small { color: var(--d-muted); font-size: 0.8125rem; }
+html:root body.campus-ui .popups-status { min-height: 1.5rem; padding-top: 0.5rem; color: var(--d-accent); font-weight: 600; }
+
+/* ── Celular ── */
+@media (max-width: 640px) {
+    html:root body.campus-ui .campus-stats.is-three > div:last-child { grid-column: 1 / -1; }
+    html:root body.campus-ui .campus-resume.is-finish { grid-template-columns: minmax(0, 1fr); }
+    html:root body.campus-ui .finish-paper { padding: 1.25rem 1.25rem 0; }
+    html:root body.campus-ui .finish-next { grid-template-columns: 4rem minmax(0, 1fr); padding: 1rem; }
+    html:root body.campus-ui .finish-next .btn { grid-column: 1 / -1; }
+    html:root body.campus-ui .campus-notices .inbox-item:is([data-kind="opens"], [data-kind="week"]) .inbox-message { display: -webkit-box; }
+    html:root body.campus-ui .campus-home[data-state="new"] > .campus-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    html:root body.campus-ui .campus-home[data-state="new"] > .campus-stats > div:nth-child(odd) { border-left: 0; }
+    html:root body.campus-ui .campus-home[data-state="new"] > .campus-stats > div:nth-child(n + 3) { border-top: 1px solid var(--d-line); }
+    /* Con la letra grande: por el ancho en rem, que sí sigue el tamaño elegido. Con letra normal no cambia nada. */
+    html:root body.campus-ui :is(.campus-home, .home-top) { grid-template-columns: minmax(0, 1fr); }
+    html:root body.campus-ui .home-top > * { min-width: 0; }
+    html:root body.campus-ui .campus-hello-row { flex-wrap: wrap; }
+    html:root body.campus-ui .campus-hello-row > div { flex: 1 1 10rem; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+    html:root body.campus-ui .campus-main :is(.campus-list, .reco-grid) { container-type: inline-size; }
+    html:root body.campus-ui .week-goal > div { flex: 1 1 9rem; }
+    html:root body.campus-ui .campus-notices .inbox-meta time { white-space: nowrap; }
+}
+@container (max-width: 15rem) {
+    html:root body.campus-ui .campus-main .campus-card { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+    html:root body.campus-ui .campus-main .campus-card :is(.campus-card-media img, .campus-card-media .campus-tag, .campus-eyebrow, h3) { grid-column: 1; grid-row: auto; }
+    html:root body.campus-ui .campus-main .campus-card .campus-card-media img { width: 100%; height: auto; aspect-ratio: 16 / 7; }
+    html:root body.campus-ui .campus-main .reco-card { flex-direction: column; align-items: stretch; }
+    html:root body.campus-ui .campus-main .reco-card .campus-card-media { flex: none; width: 100%; height: auto; aspect-ratio: 16 / 7; }
+}
+@container inicio (max-width: 19rem) {
+    html:root body.campus-ui .campus-home .campus-stats { grid-template-columns: minmax(0, 1fr) !important; }
+    html:root body.campus-ui .campus-home .campus-stats > div + div { border-top: 1px solid var(--d-line); border-left: 0; }
+    html:root body.campus-ui .campus-resume-body { padding: 1rem; }
+    html:root body.campus-ui .campus-resume-body h2 { font-size: 1.25rem; hyphens: auto; hyphenate-limit-chars: 10 4 4; }
+    html:root body.campus-ui .finish-next { grid-template-columns: minmax(0, 1fr); }
+    html:root body.campus-ui .week-goal > div { min-width: 0; }
+    html:root body.campus-ui .finish-actions .btn { font-size: 0.6875rem; }
+    html:root body.campus-ui .campus-notices .inbox-item { grid-template-columns: minmax(0, 1fr) auto; }
+    html:root body.campus-ui .campus-notices .inbox-icon { display: none; }
+    html:root body.campus-ui .campus-notices .inbox-title { -webkit-line-clamp: 4; }
+    html:root body.campus-ui .week-days { gap: 0.125rem; }
+    html:root body.campus-ui .week-days li { padding-inline: 0; font-size: 0.5rem; }
+    html:root body.campus-ui .trail li { gap: 0.625rem; }
+    html:root body.campus-ui .trail strong { font-size: 1rem; }
+    html:root body.campus-ui .campus-resume-body .btn { padding-inline: 0.75rem; letter-spacing: 0; }
+}

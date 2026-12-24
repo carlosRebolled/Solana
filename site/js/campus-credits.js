@@ -2,7 +2,8 @@
 // cursos terminados. Los datos vienen de rewards.js (servidor o, en la demostración, este navegador).
 import { tr, esc } from './ui.js';
 import { ask } from './ask.js';
-import { rules, creditState, tasks, describe, creditsText, creditMoney, inviteCard, number, submitReview, setupInviteCopy } from './rewards.js';
+import { rules, creditState, tasks, describe, creditsText, creditMoney, inviteCard, number, submitReview, accountName, setupInviteCopy } from './rewards.js';
+import { signName } from './home-content.js';
 
 const svg = (path) => `<svg class="cp-icon" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
 const ICONS = {
@@ -38,6 +39,21 @@ function taskRow(task) {
     </li>`;
 }
 
+// Los movimientos van debajo del saldo: los tres últimos a la vista y el resto, a un toque.
+function historyBox(history) {
+    const row = (entry) => `<li>
+                    <span class="credit-history-text">${esc(describe(entry))}<small>${esc(day(entry.date))}</small></span>
+                    <strong class="credit-history-amount" data-sign="${entry.amount < 0 ? 'minus' : 'plus'}">${entry.amount > 0 ? '+' : '−'}${number(Math.abs(entry.amount))}</strong>
+                </li>`;
+    const shown = history.length > 4 ? 3 : history.length;
+    const rest = history.slice(shown);
+    return `<section class="campus-box" aria-labelledby="credits-history-title">
+            <div class="campus-section-head is-tight"><h2 id="credits-history-title">${tr('Movimientos', 'Activity')}</h2><span class="campus-count">${history.length}</span></div>
+            ${history.length ? `<ol class="credit-history">${history.slice(0, shown).map(row).join('')}</ol>` : `<p class="campus-quiet">${tr('Aquí verás cada crédito que ganes o uses.', 'Every credit you earn or use shows up here.')}</p>`}
+            ${rest.length ? `<details class="credit-more"><summary>${tr(`Ver ${rest.length} movimientos anteriores`, `Show ${rest.length} earlier movements`)}</summary><ol class="credit-history">${rest.map(row).join('')}</ol></details>` : ''}
+        </section>`;
+}
+
 // Sección «Mis créditos».
 export function creditsView() {
     setupInviteCopy();
@@ -49,7 +65,7 @@ export function creditsView() {
         ${!rules.enabled ? `<p class="campus-notice" role="status">${tr('El programa de créditos está en pausa. Tus créditos se guardan y podrás usarlos cuando vuelva.', 'The credits program is paused. Your credits are kept and you can use them when it returns.')}</p>` : ''}
         ${state.demo ? `<p class="campus-notice">${tr('Demostración: los créditos se calculan en este navegador y no tienen valor real.', 'Demo: credits are calculated in this browser and have no real value.')}</p>` : ''}
         <div class="credits-top">
-            <section class="campus-box credits-balance" aria-labelledby="credits-balance-title">
+            <div class="credits-side"><section class="campus-box credits-balance" aria-labelledby="credits-balance-title">
                 <h2 id="credits-balance-title" class="campus-eyebrow">${tr('Tu saldo', 'Your balance')}</h2>
                 <p class="credits-amount"><strong id="credits-balance">${number(usable)}</strong> ${tr('créditos', 'credits')}</p>
                 <p class="credits-value">${tr(`Equivalen a ${creditMoney(usable)} de descuento.`, `Worth ${creditMoney(usable)} in discounts.`)}</p>
@@ -58,24 +74,27 @@ export function creditsView() {
                 ${state.code ? `<dl class="credits-referrals"><div><dt>${tr('Amigos que se registraron', 'Friends who signed up')}</dt><dd>${number(state.invited)}</dd></div>
                     <div><dt>${tr('Amigos que compraron', 'Friends who bought')}</dt><dd>${number(state.rewarded)}</dd></div></dl>` : ''}
             </section>
+            ${historyBox(history)}</div>
             <section class="credits-invite" id="invitar" aria-labelledby="credits-invite-title">${inviteCard({ code: state.code, titleId: 'credits-invite-title' })}</section>
         </div>
         <section class="campus-box" aria-labelledby="credits-tasks-title">
             <div class="campus-section-head is-tight"><h2 id="credits-tasks-title">${tr('Cómo ganar créditos', 'How to earn credits')}</h2></div>
             <ul class="credit-tasks">${tasks(state).map(taskRow).join('')}</ul>
-        </section>
-        <section class="campus-box" aria-labelledby="credits-history-title">
-            <div class="campus-section-head is-tight"><h2 id="credits-history-title">${tr('Movimientos', 'Activity')}</h2><span class="campus-count">${history.length}</span></div>
-            ${history.length ? `<ol class="credit-history">${history.map((row) => `<li>
-                    <span class="credit-history-text">${esc(describe(row))}<small>${esc(day(row.date))}</small></span>
-                    <strong class="credit-history-amount" data-sign="${row.amount < 0 ? 'minus' : 'plus'}">${row.amount > 0 ? '+' : '−'}${number(Math.abs(row.amount))}</strong>
-                </li>`).join('')}</ol>` : `<p class="campus-quiet">${tr('Aquí verás cada crédito que ganes o uses.', 'Every credit you earn or use shows up here.')}</p>`}
         </section>`;
 }
 
-// Debajo de cada certificado: botón para opinar (una vez por curso) o el agradecimiento.
+const reviewOf = (course) => creditState().reviews?.find((review) => review.course === course) ?? null;
+const reviewNote = ({ publish, status }) => (status === 'published' ? tr('Se ve en la portada de Solara.', 'It is on Solara’s home page.')
+    : !publish ? tr('Solo la lee el equipo de Solara.', 'Only the Solara team reads it.')
+    : status === 'new' ? tr('Diste permiso para publicarla: Solara la revisa antes.', 'You gave permission to publish it: Solara reviews it first.') : tr('Diste permiso para publicarla. Ahora no se muestra en la portada.', 'You gave permission to publish it. It is not on the home page right now.'));
+
+// Debajo de cada certificado: botón para opinar o, si ya opinó, el agradecimiento, qué pasa con su opinión y cómo cambiarla.
 export function reviewBlock(item) {
-    if (creditState().reviewed?.includes(item.id)) return `<p class="cert-reviewed">${icon('check')} ${tr('Gracias por tu opinión.', 'Thanks for your review.')}</p>`;
+    if (creditState().reviewed?.includes(item.id)) {
+        const review = reviewOf(item.id);
+        return `<div class="cert-review"><p class="cert-reviewed">${icon('check')} ${tr('Gracias por tu opinión.', 'Thanks for your review.')}</p>${review ? `<p class="cert-review-note">${reviewNote(review)}</p>` : ''}
+            <button class="cert-review-edit" type="button" data-review="${esc(item.id)}" data-title="${esc(item.text.title)}">${review ? tr('Cambiar mi opinión o el permiso', 'Change my review or permission') : tr('Escribirla otra vez', 'Write it again')}</button></div>`;
+    }
     const reward = rules.enabled && rules.review > 0 ? tr(` y gana ${creditsText(rules.review)}`, ` and earn ${creditsText(rules.review)}`) : '';
     return `<button class="btn btn-outline" type="button" data-review="${esc(item.id)}" data-title="${esc(item.text.title)}">${icon('star')} ${tr('Opina sobre el curso', 'Review the course')}${reward}</button>`;
 }
@@ -83,28 +102,37 @@ export function reviewBlock(item) {
 // Ventana para opinar. `done(earned)` se llama al enviarla.
 function openReview(course, title, done) {
     document.getElementById('review-dialog')?.remove();
+    const before = reviewOf(course);
+    const [signature, name] = [before?.publish ? before.signature : 'short', accountName()];
     const dialog = document.createElement('dialog');
     dialog.id = 'review-dialog';
     dialog.className = 'review-dialog';
     dialog.setAttribute('aria-labelledby', 'review-title');
-    const stars = [1, 2, 3, 4, 5].map((value) => `<label class="review-star"><input type="radio" name="rating" value="${value}" ${value === 5 ? 'checked' : ''}>
+    const stars = [1, 2, 3, 4, 5].map((value) => `<label class="review-star"><input type="radio" name="rating" value="${value}" ${value === (before?.rating ?? 5) ? 'checked' : ''}>
         <span aria-hidden="true">★</span><span class="sr-only">${value} ${value === 1 ? tr('estrella', 'star') : tr('estrellas', 'stars')}</span></label>`).join('');
     dialog.innerHTML = `<form class="review-form" method="dialog" novalidate>
         <h2 id="review-title">${tr('¿Qué te pareció el curso?', 'What did you think of the course?')}</h2>
         <p class="muted">${esc(title)}</p>
         <fieldset class="review-stars"><legend>${tr('Tu calificación', 'Your rating')}</legend>${stars}</fieldset>
         <label class="review-label" for="review-text">${tr('Cuéntanos qué te sirvió y qué mejorarías', 'Tell us what helped and what you’d improve')}</label>
-        <textarea id="review-text" rows="4" maxlength="1000" required aria-describedby="review-hint review-error"></textarea>
-        <p class="profile-hint" id="review-hint">${tr('Al menos 10 caracteres. La leerá el equipo de Solara; no se publica con tu nombre sin preguntarte.', 'At least 10 characters. The Solara team will read it; it won’t be published with your name without asking you.')}</p>
+        <textarea id="review-text" rows="4" maxlength="1000" required aria-describedby="review-hint review-error">${esc(before?.text ?? '')}</textarea>
+        <p class="profile-hint" id="review-hint">${tr('Al menos 10 caracteres. La leerá el equipo de Solara. Solo se publica si marcas la casilla.', 'At least 10 characters. The Solara team will read it. It is only published if you tick the box.')}</p>
+        <label class="review-consent"><input type="checkbox" name="publish"${before?.publish ? ' checked' : ''}> <span>${tr('Solara puede publicar mi opinión en su página de inicio.', 'Solara may publish my review on its home page.')} <small>${tr('Opcional. Puedes cambiarlo cuando quieras.', 'Optional. You can change this any time.')}</small></span></label>
+        <fieldset class="review-sign"${before?.publish ? '' : ' hidden'}><legend>${tr('Cómo quieres firmarla', 'How to sign it')}</legend>
+            ${[['full', signName(name, 'full'), tr('Nombre completo', 'Full name')], ['short', signName(name, 'short'), tr('Nombre e inicial', 'First name and initial')], ['none', tr('Estudiante de Solara', 'Solara student'), tr('Sin tu nombre', 'Without your name')]]
+                .map(([value, sample, label]) => `<label><input type="radio" name="signature" value="${value}"${value === signature ? ' checked' : ''}> <span>${esc(sample)} <small>${label}</small></span></label>`).join('')}
+        </fieldset>
         <p class="profile-error" id="review-error" role="alert" hidden></p>
         <div class="review-actions"><button class="btn btn-outline" type="button" data-review-cancel>${tr('Cancelar', 'Cancel')}</button>
-            <button class="btn btn-primary" type="submit">${tr('Enviar opinión', 'Send review')}</button></div>
+            <button class="btn btn-primary" type="submit">${before ? tr('Guardar', 'Save') : tr('Enviar opinión', 'Send review')}</button></div>
     </form>`;
     document.body.append(dialog);
     dialog.addEventListener('close', () => dialog.remove());
+    const [consent, signing] = [dialog.querySelector('[name="publish"]'), dialog.querySelector('.review-sign')];
+    consent.addEventListener('change', () => { signing.hidden = !consent.checked; });
     // Con algo escrito se pregunta antes de cerrar. Escape llega como tecla y como «cancel» (el botón Atrás de un celular).
     const leave = async () => {
-        const sure = !dialog.querySelector('#review-text').value.trim() || await ask({
+        const sure = [before?.text ?? '', ''].includes(dialog.querySelector('#review-text').value.trim()) || await ask({
             icon: 'unsaved', title: tr('Todavía no envías tu opinión', 'You have not sent your review yet'), cancel: tr('Seguir escribiendo', 'Keep writing'),
             text: tr('Si cierras ahora, se pierde lo que escribiste.', 'If you close now, you will lose what you wrote.'),
             options: [{ value: true, label: tr('Cerrar sin enviar', 'Close without sending'), tone: 'danger' }]
@@ -129,7 +157,7 @@ function openReview(course, title, done) {
         const button = dialog.querySelector('button[type="submit"]');
         button.disabled = true;
         try {
-            const earned = await submitReview(course, rating, text.value.trim());
+            const earned = await submitReview(course, rating, text.value.trim(), { publish: consent.checked, signature: signing.querySelector(':checked')?.value });
             dialog.close();
             done(earned);
         } catch (problem) {

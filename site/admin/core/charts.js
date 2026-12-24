@@ -12,17 +12,19 @@ export function ticks(max) {
     return Array.from({ length: Math.ceil(max / size - 1e-9) + 1 }, (_, index) => Math.round(index * size * 100) / 100);
 }
 
-// Una columna por fila. `rows`: [{ label, value, text }]; `text` es lo que se lee («14 dic 2026: USD 98 · 2 pedidos»).
-export function bars({ id, rows, label, format }) {
+// Una columna por fila. `rows`: [{ label, value, text, tick }]; `text` es lo que se lee («14 dic 2026: USD 98 · 2 pedidos») y `tick`,
+// si su fecha se escribe debajo. `none`: qué decir encima del eje cuando todo está en cero.
+export function bars({ id, rows, label, format, none = '' }) {
+    const blank = !rows.some((row) => row.value > 0);
     const scale = ticks(Math.max(0, ...rows.map((row) => row.value)));
     const top = scale.at(-1) || 1;
     const slot = 100 / rows.length;
     const best = rows.reduce((high, row, index) => (row.value > rows[high].value ? index : high), 0);
-    return `<figure class="adm-plot" id="${esc(id)}"><p class="adm-plot-read" role="status" data-plot-read>${esc(rows[best]?.text)}</p>
+    return `<figure class="adm-plot${blank ? ' is-blank' : ''}" id="${esc(id)}"><p class="adm-plot-read" role="status" data-plot-read>${esc(blank ? '' : rows[best]?.text)}</p>
         <div class="adm-plot-body"><div class="adm-plot-y" aria-hidden="true">${scale.map((value) => `<small style="bottom:${pct((value / top) * 100)}">${esc(format(value))}</small>`).join('')}</div>
-        <svg width="100%" height="170" role="img" tabindex="0" aria-label="${esc(label)}">${scale.map((value) => { const y = pct(100 - (value / top) * 100); return `<line class="grid" x1="0" x2="100%" y1="${y}" y2="${y}"/>`; }).join('')}
+        ${blank && none ? `<p class="adm-plot-none">${esc(none)}</p>` : ''}<svg width="100%" height="170" role="img" tabindex="0" aria-label="${esc(label)}">${scale.map((value) => { const y = pct(100 - (value / top) * 100); return `<line class="grid" x1="0" x2="100%" y1="${y}" y2="${y}"/>`; }).join('')}
             ${rows.map((row, index) => { const height = (row.value / top) * 100; return `<g data-point="${index}" data-text="${esc(row.text)}"><rect class="hit" x="${pct(index * slot)}" y="0" width="${pct(slot)}" height="100%"/>${row.value > 0 ? `<rect class="bar" x="${pct((index + 0.14) * slot)}" y="${pct(100 - height)}" width="${pct(slot * 0.72)}" height="${pct(height + 5)}" rx="4"/>` : ''}</g>`; }).join('')}</svg></div>
-        <div class="adm-chart-days"><small>${esc(rows[0]?.label)}</small><small>${esc(rows.at(-1)?.label)}</small></div></figure>`;
+        <div class="adm-plot-x" aria-hidden="true">${rows.map((row, index) => (row.tick ? `<small style="left:${pct((index + 0.5) * slot)}">${esc(row.label)}</small>` : '')).join('')}</div></figure>`;
 }
 
 // Avance de algo sobre un total: «3 de 5 clases con video».

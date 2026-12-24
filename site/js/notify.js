@@ -10,14 +10,19 @@ import { formMessage, clearCorrected } from './field-error.js';
 
 const DIALOG_ID = 'notify-dialog';
 
-function form(course) {
+// `payments`: el curso ya está a la venta, pero los pagos siguen apagados.
+const intro = (title, payments) => (payments
+    ? [tr('Avísame cuando pueda matricularme', 'Tell me when I can enroll'), tr(`Te escribiremos cuando se abran los pagos y puedas comprar «${title}». No necesitas crear una cuenta y no se cobra nada.`, `We’ll contact you when payments open and you can buy “${title}”. You don’t need an account and nothing is charged.`)]
+    : [tr('Avísame cuando esté disponible', 'Notify me when it’s available'), tr(`Te escribiremos cuando «${title}» se pueda comprar. No necesitas crear una cuenta.`, `We’ll contact you when “${title}” is available to buy. You don’t need an account.`)]);
+
+function form(course, payments) {
     const user = backend ? account.user : null;
-    const { title } = courseText(course);
+    const [title, lead] = intro(courseText(course).title, payments);
     // El teléfono empieza con el código del país de la cuenta; si no hay, con el de Estados Unidos.
     const country = phoneCodes.some(([iso]) => iso === user?.country) ? user.country : 'US';
-    return `<div class="dialog-heading"><h2 id="notify-title">${tr('Avísame cuando esté disponible', 'Notify me when it’s available')}</h2>
-            <form method="dialog"><button class="button outline" aria-label="${tr('Cerrar', 'Close')}">${tr('Cerrar', 'Close')}</button></form></div>
-        <p class="muted">${esc(tr(`Te escribiremos cuando «${title}» se pueda comprar. No necesitas crear una cuenta.`, `We’ll contact you when “${title}” is available to buy. You don’t need an account.`))}</p>
+    return `<div class="dialog-heading"><h2 id="notify-title">${title}</h2>
+            <form method="dialog"><button class="d-btn is-ghost is-small" aria-label="${tr('Cerrar', 'Close')}">${tr('Cerrar', 'Close')}</button></form></div>
+        <p class="muted">${esc(lead)}</p>
         <form class="notify-form" id="notify-form" novalidate>
             <label class="field"><span>${tr('Nombre', 'Name')}</span><input name="name" autocomplete="name" maxlength="100" required value="${esc(user?.name ?? '')}"></label>
             <label class="field"><span>${tr('Correo electrónico', 'Email')}</span><input name="email" type="email" autocomplete="email" maxlength="254" required value="${esc(user?.email ?? '')}"></label>
@@ -28,7 +33,7 @@ function form(course) {
             <label class="check-field"><input name="consent" type="checkbox" required> <span>${tr('Acepto que Solara me contacte sobre este curso.', 'I agree that Solara may contact me about this course.')}</span></label>
             <label class="check-field"><input name="marketing" type="checkbox"> <span>${tr('Al enviar este formulario acepto que Solara me contacte para fines promocionales, o publicitarios.', 'By submitting this form I agree that Solara may contact me for promotional or advertising purposes.')} ${tr('(opcional)', '(optional)')}</span></label>
             <p class="form-message" id="notify-message" role="status" aria-live="polite"></p>
-            <button class="btn btn-primary" type="submit">${tr('Avísame', 'Notify me')}</button>
+            <button class="d-btn is-primary" type="submit">${tr('Avísame', 'Notify me')}</button>
         </form>`;
 }
 
@@ -51,12 +56,12 @@ document.addEventListener('click', (event) => {
     openNotify(course, document.documentElement.lang === 'en' ? 'en' : 'es');
 });
 
-export function openNotify(course, language = 'es') {
+export function openNotify(course, language = 'es', { payments = false } = {}) {
     document.getElementById(DIALOG_ID)?.remove();
     const dialog = Object.assign(document.createElement('dialog'), { id: DIALOG_ID, className: 'cart-dialog notify-dialog' });
     dialog.setAttribute('aria-labelledby', 'notify-title');
     dialog.lang = language;
-    dialog.innerHTML = form(course);
+    dialog.innerHTML = form(course, payments);
     document.body.append(dialog);
     dialog.addEventListener('close', () => dialog.remove());
     const element = dialog.querySelector('#notify-form');
@@ -77,7 +82,7 @@ export function openNotify(course, language = 'es') {
                 markNotified(course.id);
             }
             element.innerHTML = `<p class="notify-done" tabindex="-1">${backend
-                ? tr('¡Listo! Te avisaremos cuando el curso esté disponible.', 'Done! We’ll let you know when the course is available.')
+                ? payments ? tr('¡Listo! Te escribiremos en cuanto puedas matricularte.', 'Done! We’ll contact you as soon as you can enroll.') : tr('¡Listo! Te avisaremos cuando el curso esté disponible.', 'Done! We’ll let you know when the course is available.')
                 : tr('Es una demostración: tus datos no se guardaron ni se enviaron.', 'This is a demo: your details were not saved or sent.')}</p>`;
             // El botón enviado ya no existe: el foco pasa a la respuesta, así el lector de pantalla la lee.
             element.querySelector('.notify-done').focus();

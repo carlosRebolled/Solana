@@ -9,15 +9,22 @@ import { Course } from '../models/Course.js';
 import { Lesson } from '../models/Lesson.js';
 import { User } from '../models/User.js';
 import { Feedback } from '../models/Feedback.js';
+import { Assignment } from '../models/Assignment.js';
+import { CourseLead } from '../models/CourseLead.js';
+import { isBuyable } from '../lib/buyable.js';
+import { isOpen, opensOn } from '../policies/CourseWorkPolicy.js';
+import { addDays, schoolDay } from '../../../site/js/coursework-rules.js';
+import { REMIND_DAYS, isReminder } from '../../../site/js/schedule-rules.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 // Hora en UTC a la que empieza un día en Costa Rica: a esa hora abre un Early Bird.
 const dayStart = (date) => `${date}T06:00:00.000Z`;
 
-// `only`: ['order', id, 'paid'] y las demás condiciones de Notification (WHEN). `before`: solo quien ya tenía el curso.
-export const notice = (env, { key, user = null, course = null, feedback = null, by = null, audience = 'user', at = new Date().toISOString(), ...content }, only = [], { before = null } = {}) => Notification.statements(env.DB, {
+// `only`: ['order', id, 'paid'] y las demás condiciones de Notification (WHEN). `before`: solo quien ya tenía el curso. `people`: ['due', …],
+// si le llega solo a una parte (PEOPLE).
+export const notice = (env, { key, user = null, course = null, feedback = null, by = null, audience = 'user', at = new Date().toISOString(), ...content }, only = [], { before = null, people = null } = {}) => Notification.statements(env.DB, {
     id: timedId(), event_key: key, audience, user_id: user, course_id: course, feedback_id: feedback, created_by: by, created_at: at, ...content
-}, { when: only[0] ?? null, values: only.slice(1), before });
+}, { when: only[0] ?? null, values: only.slice(1), before, only: people });
 
 // Curso con `opens`: la fecha en que se abren sus clases, si es un Early Bird que todavía no abre.
 export const withOpening = (course) => ({ ...course, opens: saleOf(course).state === 'presale' ? course.launch_date : null });
@@ -53,23 +60,41 @@ export async function announceNewLessons(env) {
     return courses.length;
 }
 
+// Cada uno por su cuenta: si uno falla, los demás salen igual. «Vence mañana» no tendría otro día para enviarse.
 export async function dailyNotices(env) {
-    await announceOpenCourses(env);
-    await announceNewLessons(env);
+    for (const work of [announceOpenCourses, announceNewLessons, announceDueTomorrow, announcePaymentsOpen]) await work(env).catch((error) => console.error('Tarea diaria', work.name, error));
+}
+
+// Quien pidió «Avísame» mientras los pagos estaban apagados se entera el día que se encienden: una sola vez por persona y curso.
+export async function announcePaymentsOpen(env) {
+    for (const course of (await CourseLead.pending(env.DB)).filter((row) => isBuyable(env, row))) {
+        await env.DB.batch(notice(env, { key: `payments_open:${course.id}:${schoolToday()}`, audience: 'leads', course: course.id, ...say.courseAvailable(course) }, [], { people: ['untold'] }));
+    }
+}
+
+// Tareas de los cursos que vencen mañana, solo a quien no las ha entregado. Una vez por tarea y fecha.
+export async function announceDueTomorrow(env) {
+    const tomorrow = addDays(schoolToday(), 1);
+    const tasks = (await Assignment.published(env.DB)).filter((row) => isOpen(row) && (row.due_kind === 'date' ? row.due_on === tomorrow : row.due_kind === 'days'))
+        .map((row) => ({ id: row.id, course: row.course_id, row, start: [schoolDay(row.published_at), opensOn(row)].filter(Boolean).sort().at(-1), days: row.due_kind === 'days' ? row.due_days : null }));
+    if (!tasks.length) return;
+    const due = await Notification.dueOn(env.DB, tasks.map(({ row, ...task }) => task), tomorrow);
+    for (const { id, course, row, start, days } of tasks) {
+        if (due.has(id)) await env.DB.batch(notice(env, { key: `assignment_due:${id}:${tomorrow}`, audience: 'course', course, ...say.assignmentDue(row) }, ['published', id], { people: ['due', id, start, days, tomorrow] }));
+    }
 }
 
 // Lo que hay que avisar después de guardar un curso.
 export async function courseChanged(env, id, before, after, updatedAt) {
     if (lessonsOpen(after)) await announceOpenCourses(env, id);
     else if (before.open_notice_at) await Course.setOpenNoticeStatement(env.DB, id, null).run();
-    const [was, now] = [saleOf(before), saleOf(after)];
+    const now = saleOf(after);
     const statements = [];
     if (now.state === 'presale' && before.launch_date !== after.launch_date) {
         statements.push(...notice(env, { key: `course_date:${id}:${updatedAt}`, audience: 'course', course: id, ...say.courseDate(after, after.launch_date) }));
     }
-    // Disponible sin precio todavía no se puede comprar: se avisa cuando lo tenga.
-    const onSale = (sale) => ['presale', 'available'].includes(sale.state) && sale.price_cents !== null;
-    if (onSale(now) && !onSale(was) && before.status !== 'archived') {
+    // Disponible sin precio, o con los pagos apagados, todavía no se puede comprar: se avisa cuando se pueda (announcePaymentsOpen).
+    if (isBuyable(env, after) && !isBuyable(env, before) && before.status !== 'archived') {
         statements.push(...notice(env, { key: `course_available:${id}:${schoolToday()}`, audience: 'leads', course: id, ...say.courseAvailable({ id, ...after }) }));
     }
     if (statements.length) await env.DB.batch(statements);
@@ -77,7 +102,7 @@ export async function courseChanged(env, id, before, after, updatedAt) {
 
 // ---------- Envíos del equipo ----------
 
-const students = (total) => (total === 1 ? '1 persona' : `${total} personas`);
+export const students = (total) => (total === 1 ? '1 persona' : `${total} personas`);
 
 // A quién se le responde en el campus un mensaje del formulario: la cuenta con la que se escribió, y solo si dejó ese mismo
 // correo (en una computadora compartida pudo escribir otra persona). La usa también el chat.
@@ -91,8 +116,27 @@ export async function feedbackPerson(env, id) {
     return person;
 }
 
-async function resolve(env, data) {
-    if (data.course && !(await Course.exists(env.DB, data.course))) throw badRequest('Ese curso ya no existe. Vuelve a cargar la página.', { field: 'course' });
+const daysAgo = (days) => new Date(Date.now() - days * DAY).toISOString();
+// A quiénes, de una parte del curso o de todo el grupo, con los datos que pide PEOPLE en Notification.
+export const recipientsOf = ({ segment, idle_days }) => (segment ? ['segment', segment, daysAgo(idle_days ?? 14), isReminder(segment) ? daysAgo(REMIND_DAYS) : null] : null);
+
+// { people, skipped }: a cuántas personas les llegaría ahora y a cuántas no porque ya se les recordó esta semana.
+export async function countPeople(env, { audience, course, kind, segment, idle_days }) {
+    const news = kind === 'news';
+    if (!segment) return { people: await Notification.audienceCount(env.DB, { audience, course, news }), skipped: 0 };
+    const [, state, since, recent] = recipientsOf({ segment, idle_days });
+    return Notification.segmentCount(env.DB, { course, news, segment: state, since, recent });
+}
+
+export function ensureOpenFor(segment, course, at = null) {
+    if (segment && !lessonsOpen(course, at ? new Date(at) : undefined)) throw badRequest('Las clases de este curso no están abiertas: todavía nadie puede avanzar. Avisa a todos sus estudiantes.', { field: 'segment' });
+}
+
+// Comprueba el curso y la persona. `at`: cuándo sale, si se programa.
+export async function resolveNotice(env, data, at = null) {
+    const course = data.course ? await Course.find(env.DB, data.course) : null;
+    if (data.course && !course) throw badRequest('Ese curso ya no existe. Vuelve a cargar la página.', { field: 'course' });
+    ensureOpenFor(data.segment, course, at);
     if (data.feedback) return { user: (await feedbackPerson(env, data.feedback)).id };
     if (data.audience !== 'user') return { user: null };
     const person = await User.findByEmail(env.DB, data.email);
@@ -103,17 +147,21 @@ async function resolve(env, data) {
 
 // Devuelve { row, people, repeated }. Un segundo clic manda la misma `key`: no se envía otra vez.
 export async function sendTeamNotice(env, staff, data, { confirmed = false } = {}) {
-    const { user } = await resolve(env, data);
-    const people = user ? 1 : await Notification.audienceCount(env.DB, { audience: data.audience, course: data.course, news: data.kind === 'news' });
+    const { user } = await resolveNotice(env, data);
+    const { people, skipped } = user ? { people: 1 } : await countPeople(env, data);
+    const told = () => badRequest(`A todas esas personas ya se les recordó este curso en los últimos ${REMIND_DAYS} días.`, { field: 'segment' });
+    if (!people && skipped) throw told();
     if (!people) throw badRequest('Nadie recibiría esta notificación: elige otro destino.', { field: 'audience' });
     if (!user && !confirmed) throw needsConfirmation(`La van a recibir ${students(people)}. ¿Enviarla?`, { people });
     const key = `team:${data.key}`;
-    const { title_es, title_en, body_es, body_en, link, kind, event_on, event_time } = data;
+    const { title_es, title_en, body_es, body_en, link, kind, event_on, event_time, segment, idle_days } = data;
     const results = await env.DB.batch([
-        ...notice(env, { key, kind, user, course: data.course, feedback: data.feedback, by: staff.id, audience: user ? 'user' : data.audience, title_es, title_en, body_es, body_en, link, event_on, event_time }),
-        ...(data.feedback && data.done ? [Feedback.setStatusStatement(env.DB, data.feedback, 'resolved')] : [])
+        ...notice(env, { key, kind, user, course: data.course, feedback: data.feedback, by: staff.id, audience: user ? 'user' : data.audience, title_es, title_en, body_es, body_en, link, event_on, event_time, segment, idle_days }, [], { people: recipientsOf(data) }),
+        ...(data.feedback && data.done ? Feedback.resolveStatements(env.DB, data.feedback, staff.id) : [])
     ]);
-    return { row: await Notification.findByKey(env.DB, key), people: results[1].meta.changes || people, repeated: !results[0].meta.changes };
+    const row = await Notification.findByKey(env.DB, key);
+    if (!row) throw told(); // otra persona del equipo se lo recordó en ese mismo instante
+    return { row, people: results[1].meta.changes || people, repeated: !results[0].meta.changes };
 }
 
 export async function withdrawNotice(env, staff, row) {

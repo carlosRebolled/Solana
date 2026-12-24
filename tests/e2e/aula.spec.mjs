@@ -57,6 +57,7 @@ test.describe('aula en la demostración', () => {
         await expect(page.locator('#ws-complete')).toHaveText('Marcar como completada');
         expect(await playing(page)).toEqual({ same: true, playing: true });
         // Lo que se completa en otra pestaña también se ve, y el foco se queda donde estaba.
+        await page.locator('#outline-tab-lessons').click();
         await page.locator('.ws-lessons a').nth(1).focus();
         const other = await context.newPage();
         await other.goto('/privacidad.html');
@@ -158,9 +159,10 @@ test.describe('aula en la demostración', () => {
         await expect(page.locator('#ws-play-label')).toHaveText('Reproducir');
         // El temario no dice «Reproduciendo» de un video en pausa.
         await expect(page.locator('.ws-lessons a[aria-current="step"]')).toContainText('Clase actual');
-        // «/» busca en el campus aunque el aula no muestre el buscador.
+        // «/» abre el buscador del campus encima de la clase, sin salir de ella.
         await page.keyboard.press('/');
-        await expect(page).toHaveURL(/#cursos$/);
+        await expect(page.locator('#campus-search-dialog')).toBeVisible();
+        await expect(page).toHaveURL(/#curso\/campo\/1$/);
         await expect(page.locator('#campus-q')).toBeFocused();
         await expect(page.locator('#campus-q')).toHaveValue('');
     });
@@ -179,6 +181,9 @@ test.describe('aula en la demostración', () => {
         await page.locator('#tab-ws-notas').click();
         await page.locator('#ws-note').fill('Llevar binoculares');
         await expect(page.locator('[data-note-status="biodiversidad"]')).toHaveText('Nota guardada en este navegador.');
+        // En el celular las notas suben desde abajo: Escape las cierra.
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#ws-note')).toBeHidden();
         // Los atajos del video no hacen nada; los demás sí.
         await page.locator('#view-title').click();
         await page.keyboard.press('m');
@@ -312,6 +317,9 @@ test.describe('aula con servidor', () => {
         await expect(page.locator('.ws-cert')).toContainText('1 clase más');
         ready = false;
         await page.locator('#ws-complete').click();
+        // La ventana del curso terminado no promete un certificado que todavía no llega.
+        await expect(page.locator('#finish-dialog')).toContainText('Estamos preparando tu certificado');
+        await page.keyboard.press('Escape');
         await page.locator('.ws-cert button').click();
         await expect(page.locator('.campus-toast', { hasText: 'Estamos emitiendo tu certificado' })).toBeVisible({ timeout: 8000 });
         await expect(page.locator('#certificate-dialog')).toBeHidden();
@@ -333,6 +341,9 @@ test.describe('aula con servidor', () => {
         await expect(next).toHaveText('Ver mi certificado');
         await expect(next).toHaveAttribute('href', '#certificados');
         await expect(next).not.toHaveAttribute('aria-disabled');
+        // Al cerrar la ventana del curso terminado, el foco vuelve al botón.
+        await expect(page.locator('#finish-dialog')).toBeVisible();
+        await page.keyboard.press('Escape');
         await expect(page.locator('#ws-complete')).toBeFocused();
         await page.locator('#ws-complete').press('Enter');
         await expect(next).toHaveText('Siguiente');

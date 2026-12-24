@@ -1,0 +1,100 @@
+/* Panel: opiniones de cursos, preguntas y testimonios de la portada, textos por parte de la página y aviso a los pendientes. */
+
+/* ---------- Pestañas de una sección ---------- */
+.adm-tabs a { min-height: 44px; }
+.adm-tabs a:not([aria-current]):hover { border-color: var(--color-border); color: var(--color-text-primary); }
+
+/* ---------- Opiniones ---------- */
+.adm-review-layout { display: grid; gap: 18px; align-items: start; }
+.adm-review-layout > * { min-width: 0; margin: 0; }
+.adm-reviews { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.adm-review { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; }
+.adm-review header { display: flex; align-items: flex-start; gap: 10px; }
+.adm-review header > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.adm-review header strong, .adm-review header span.adm-small { display: block; }
+.adm-review header > .adm-badge { flex: none; }
+.adm-review blockquote { margin: 0; overflow-wrap: anywhere; }
+.adm-review p { margin: 0; }
+.adm-review .adm-actions { margin-top: auto; padding-top: 4px; }
+.adm-stars { display: inline-flex; gap: 2px; }
+.adm-stars svg { display: block; width: 18px; height: 18px; fill: none; stroke: var(--color-accent); stroke-width: 1.6; stroke-linejoin: round; }
+.adm-stars .is-on svg { fill: var(--color-accent); }
+.adm-averages h2 { margin: 0; }
+.adm-averages .adm-list { margin-top: 8px; }
+@media (min-width: 1200px) { .adm-review-layout:has(.adm-averages) { grid-template-columns: minmax(0, 1fr) 320px; } }
+
+/* ---------- Preguntas y testimonios ---------- */
+.adm-home-layout { display: grid; gap: 18px; align-items: start; }
+.adm-home-layout > .adm-card { min-width: 0; margin: 0; }
+.adm-home-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; margin-bottom: 12px; }
+.adm-home-head h2, .adm-home-head p { margin: 0; }
+.adm-home-head p { margin-top: 4px; max-width: 65ch; }
+.adm-home-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--color-border-soft); }
+.adm-home-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--color-border-soft); }
+.adm-home-move { display: grid; gap: 4px; }
+.adm-btn.adm-move { justify-content: center; width: 36px; min-height: 32px; padding: 0; }
+.adm-home-text { min-width: 0; overflow-wrap: anywhere; }
+.adm-home-text p { margin: 2px 0 0; }
+.adm-home-text > p:not(.adm-muted) { display: -webkit-box; overflow: hidden; color: var(--color-text-secondary); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.adm-home-text .adm-badge { margin-top: 6px; }
+.adm-home-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.adm-home-foot p { flex: 1 1 200px; margin: 0; }
+.adm-home-looks { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-bottom: 14px; }
+.adm-toggle { display: inline-flex; }
+.adm-toggle .adm-btn { border-radius: 0; }
+.adm-toggle .adm-btn:first-child { border-radius: 8px 0 0 8px; }
+.adm-toggle .adm-btn:last-child { margin-left: -1px; border-radius: 0 8px 8px 0; }
+.adm-toggle .adm-btn[aria-pressed="true"] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-ink); }
+/* Como las preguntas de la portada (.home-accordion). */
+.adm-faq { border-top: 1px solid var(--color-border-soft); }
+.adm-faq details { border-bottom: 1px solid var(--color-border-soft); }
+.adm-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 10px 0; font-weight: 600; cursor: pointer; list-style: none; overflow-wrap: anywhere; }
+.adm-faq summary::-webkit-details-marker { display: none; }
+.adm-faq summary::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 4px; border: solid var(--color-accent); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); }
+.adm-faq details[open] summary::after { transform: rotate(225deg) translate(-2px, -2px); }
+.adm-faq p { margin: 0; padding: 0 0 14px; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+/* Tarjetas en los tonos de la portada (solara-portada.css → --q1 … --q4). */
+.adm-quote-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.adm-quote-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 16px; border: 1px solid var(--color-border-soft); border-radius: 16px; background: #005044; color: #F3F5ED; overflow-wrap: anywhere; }
+.adm-quote-card[data-tone="2"] { background: #A8CBB9; color: #1E2A26; }
+.adm-quote-card[data-tone="3"] { background: #26332F; color: #F3F5ED; }
+.adm-quote-card[data-tone="4"] { background: #2F6B5E; color: #F3F5ED; }
+.adm-quote-card p { margin: 0 0 8px; font-size: 16px; line-height: 1.4; }
+.adm-quote-card strong { margin-top: auto; }
+.adm-quote-card small { font-size: 13px; }
+.adm-quote-badge { align-self: flex-start; margin-bottom: 6px; padding: 2px 9px; border: 1px solid currentColor; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.adm-home-live { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--color-border-soft); }
+.adm-home-live h3 { margin: 0 0 8px; font-size: 15px; }
+.adm-home-live [data-live] { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 16px; }
+.adm-home-live [data-live] > div { min-width: 0; }
+/* Según el ancho que de verdad queda para la sección: con la letra al 175 %, la pantalla mide lo mismo y las dos columnas ya no caben. */
+@container (min-width: 880px) {
+    .adm-home-layout { grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); }
+    .adm-home-preview { position: sticky; top: 18px; }
+}
+@media (max-width: 640px) {
+    .adm-home-item { grid-template-columns: auto minmax(0, 1fr); }
+    .adm-home-item > .adm-actions { grid-column: 2; }
+    .adm-home-item .adm-btn { min-height: 44px; }
+    .adm-btn.adm-move { width: 44px; min-height: 44px; }
+    .adm-toggle .adm-btn, .adm-home-looks .adm-check { min-height: 44px; }
+    .adm-home-foot .adm-btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* ---------- Textos por parte de la página ---------- */
+.adm-table .adm-text-group th { padding: 18px 12px 8px; background: transparent; border-bottom: 1px solid var(--color-border-soft); color: var(--color-text-primary); font-size: 15px; font-weight: 700; letter-spacing: 0; text-align: left; text-transform: none; }
+.adm-text-group th > span { margin-right: 12px; }
+.adm-text-group small { margin-left: 4px; color: var(--color-text-muted); font-weight: 500; }
+
+/* ---------- Aviso a todos los pendientes ---------- */
+.adm-mailing-mails { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; margin-bottom: 14px; }
+.adm-mailing-mail { min-width: 0; }
+.adm-mailing-mail h3 { margin: 0 0 6px; font-size: 15px; }
+/* El correo llega siempre sobre blanco, con el tema que sea (staffMessage.js). */
+.adm-mailing-mail > div { padding: 16px; border: 1px solid var(--color-border-soft); border-radius: 12px; background: #FFFFFF; color: #1F2A24; overflow-wrap: anywhere; }
+.adm-mailing-mail > div p { margin: 10px 0 0; padding: 0; background: none; color: inherit; }
+.adm-mailing-mail .adm-mailing-sign { margin-top: 16px; color: #005044; font-weight: 700; }
+.adm-mailing progress { display: block; width: 100%; height: 12px; margin: 6px 0 12px; accent-color: var(--color-accent); }
+.adm-mailing .adm-list span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .adm-table .adm-text-group th { padding: 16px 0 4px; border-bottom: 0; } }
+@media (min-width: 700px) { .adm-home-form .adm-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

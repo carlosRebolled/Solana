@@ -91,7 +91,9 @@ function askToSignIn(button) {
 
 document.addEventListener('click', (event) => {
     const button = event.target.closest('[data-favorite]');
-    if (!button) return;
+    // Si se publica una versión nueva con la página abierta, puede haber dos copias de este archivo: el clic lo atiende solo la primera (si no,
+    // una guarda el favorito y la otra lo quita).
+    if (!button || event.defaultPrevented) return;
     event.preventDefault();
     event.stopPropagation();
     if (!signedIn()) return askToSignIn(button);
@@ -110,13 +112,13 @@ document.addEventListener('click', (event) => {
     announce(on ? tr(`«${title}» está en tus favoritos.`, `“${title}” is in your favorites.`) : tr(`Quitaste «${title}» de tus favoritos.`, `You removed “${title}” from your favorites.`));
 });
 
-// Artículos del blog para la sección «Favoritos» del campus: { id, image, es, en } (títulos).
+// Artículos del blog para la sección «Favoritos» del campus: título y resumen en los dos idiomas.
 export async function loadPostTitles() {
-    if (!backend) return staticPosts.map((post) => ({ id: post.id, image: post.image, es: post.es[0], en: post.en[0] }));
+    if (!backend) return staticPosts.map((post) => ({ id: post.id, image: post.image, es: post.es[0], en: post.en[0], aboutEs: post.es[1], aboutEn: post.en[1] }));
     try {
         const response = await fetch('/api/posts', { credentials: 'same-origin', headers: { 'X-Solara': '1' } });
         if (!response.ok) return [];
-        return (await response.json()).posts.map((post) => ({ id: post.id, image: post.image, es: post.title_es, en: post.title_en || post.title_es }));
+        return (await response.json()).posts.map((post) => ({ id: post.id, image: post.image, es: post.title_es, en: post.title_en || post.title_es, aboutEs: post.excerpt_es, aboutEn: post.excerpt_en || post.excerpt_es }));
     } catch {
         return [];
     }

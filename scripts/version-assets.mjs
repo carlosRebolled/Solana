@@ -9,12 +9,16 @@
 //   versión para que cada módulo se cargue una sola vez.
 // También ajusta la página 404, que se muestra en cualquier dirección y por eso lleva <base href="/">: GitHub
 // Pages publica el sitio en /<repositorio>/ (la variable GITHUB_REPOSITORY dice cuál es).
+// En el campus y el panel, que se dibujan con JavaScript, anuncia los módulos que se van a usar (`modulepreload`): el navegador los pide
+// juntos, en vez de descubrirlos por capas.
+// En js/theme-init.js escribe la versión, para que una página guardada de la publicación anterior se note y se recargue.
+// Y quita los comentarios de los scripts y los estilos: son para quien edita el código, y eran una cuarta parte de lo que bajaba cada página.
 // Y escribe en cada página el aviso «Versión de demostración», para que no empuje el contenido al aparecer.
 // La foto y la dirección que leen WhatsApp y las redes (og:image y og:url) pasan a ser las de GitHub Pages: con las del dominio,
 // un enlace de la demostración se comparte sin foto mientras el dominio no esté abierto.
 // Solo se usa en la publicación (sobre una copia): los archivos del repositorio no cambian.
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { environment } from '../site/js/environment.js';
 
@@ -32,6 +36,13 @@ export function versionJs(code, version) {
         .replace(/(\bimport\s*')([^']+\.js)'/g, (match, start, path) => (local(path) ? `${start}${tag(path)}'` : match))
         .replace(/(\bimport\(\s*')([^']+\.js)'/g, (match, start, path) => (local(path) ? `${start}${tag(path)}'` : match));
 }
+
+// En los .js se quitan los comentarios que ocupan toda su línea; en los .css, todos menos los de licencia («/*!»). Lo que hace el archivo no cambia.
+export const leanJs = (code) => code.replace(/^[ \t]*\/\/.*\r?\n/gm, '');
+export const leanCss = (code) => code.replace(/\/\*(?!!)[^]*?\*\//g, '').replace(/\n\s*\n/g, '\n');
+
+// La versión, escrita en theme-init.js: con ella nota si lo pidió una página de otra publicación.
+const ownVersion = (code, version) => code.replace("var version = '';", `var version = '${version}';`);
 
 // Carpeta en la que GitHub Pages publica el sitio: «dueño/Solana» → «/Solana/»; sin repositorio, la raíz.
 export function publishedBase(repository) {
@@ -54,6 +65,20 @@ export function withDemoBanner(html) {
     <div class="env-banner is-${tone}" role="complementary" aria-label="${pick(['Aviso del entorno', 'Environment notice'])}"><strong>${pick(title)}</strong><span>${pick(text)}</span></div>`);
 }
 
+// Páginas que no enseñan nada hasta que cargan sus módulos.
+const DRAWN = ['campus.html', 'admin.html'];
+const STATIC_IMPORT = /^(?:import|export)\s(?:[^;'"]*?\sfrom\s+)?'(\.{1,2}\/[^'"]+)'/gm;
+
+// Anuncia los módulos que una página carga de entrada, sin los que se piden al usarlos (`import('./x.js')`).
+export function withModules(html, folder) {
+    const scripts = [...html.matchAll(/<script type="module" src="(\.{1,2}\/[^"?]+)"><\/script>/g)].map(([, src]) => resolve(folder, src));
+    const files = new Set(scripts);
+    // Un Set se recorre también por lo que se le agrega en el camino.
+    for (const file of files) for (const [, ref] of readFileSync(file, 'utf8').matchAll(STATIC_IMPORT)) files.add(resolve(dirname(file), ref));
+    const links = [...files].filter((file) => !scripts.includes(file)).map((file) => `<link rel="modulepreload" href="./${relative(folder, file).replaceAll('\\', '/')}">`);
+    return html.replace(/[ \t]*<script type="module"/, (tag) => `    ${links.join('')}\n${tag}`);
+}
+
 function walk(folder) {
     return readdirSync(folder).flatMap((name) => {
         const path = join(folder, name);
@@ -65,11 +90,13 @@ function walk(folder) {
 export function versionFolder(dir, version, { base = '/', demo = false, url = null } = {}) {
     const pageFix = (html) => withShareUrl(withBase(versionHtml(demo ? withDemoBanner(html) : html, version), base), url);
     let changed = 0;
+    // Antes que lo demás: los módulos se siguen por sus direcciones, todavía sin versión.
+    for (const page of DRAWN.map((name) => join(dir, name)).filter((path) => existsSync(path))) writeFileSync(page, withModules(readFileSync(page, 'utf8'), dir));
     for (const file of walk(dir)) {
-        const fix = file.endsWith('.html') ? pageFix : file.endsWith('.js') ? versionJs : null;
+        const fix = file.endsWith('.html') ? pageFix : file.endsWith('.js') ? (code) => ownVersion(versionJs(leanJs(code), version), version) : file.endsWith('.css') ? leanCss : null;
         if (!fix) continue;
         const before = readFileSync(file, 'utf8');
-        const after = fix(before, version);
+        const after = fix(before);
         if (after !== before) {
             writeFileSync(file, after);
             changed++;

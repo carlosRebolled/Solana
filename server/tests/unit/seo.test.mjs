@@ -69,6 +69,16 @@ test('un curso oculto da 404 también a quien solo pide las cabeceras, y al redi
     assert.deepEqual(await to('/curso-campo'), [301, 'https://solara.test/cursos/campo']);
 });
 
+test('vista previa de un curso: la página abre sin datos del borrador, sin buscadores y sin guardarse', async (t) => {
+    globalThis.HTMLRewriter = class { on() { return this; } transform(response) { return response; } };
+    t.after(() => { delete globalThis.HTMLRewriter; });
+    const env = await school();
+    env.ASSETS = { fetch: async () => new Response('<body>', { headers: { 'Content-Type': 'text/html' } }) };
+    const ask = (path) => servePage(new Request(`https://solara.test${path}`), env, new URL(`https://solara.test${path}`));
+    const [draft, preview] = [await ask('/curso?curso=borrador'), await ask('/curso?curso=borrador&previa=1')];
+    assert.deepEqual([draft.status, preview.status, preview.headers.get('X-Robots-Tag'), preview.headers.get('Cache-Control'), await preview.text()], [404, 200, 'noindex', 'no-store', '<body>']);
+});
+
 test('las etiquetas se escriben escapadas y los datos estructurados no pueden cerrar su bloque', async () => {
     const env = await school();
     await env.DB.prepare("UPDATE courses SET title_en = 'A \"b\" </script><script>x' WHERE id = 'campo'").run();

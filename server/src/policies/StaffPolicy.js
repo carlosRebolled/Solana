@@ -13,6 +13,8 @@ export const abilities = {
     feedback: (user) => ['admin', 'editor'].includes(user?.role),
     // Chat del campus: cualquiera del equipo responde a los estudiantes.
     chat: (user) => ['admin', 'editor'].includes(user?.role),
+    // Llamadas con estudiantes: el horario en que se atiende y cada llamada.
+    calls: (user) => ['admin', 'editor'].includes(user?.role),
     sales: (user) => user?.role === 'admin',
     // Interesados («Avísame»): datos de contacto de personas, solo para el administrador.
     leads: (user) => user?.role === 'admin',
@@ -21,6 +23,10 @@ export const abilities = {
     mail: (user) => user?.role === 'admin',
     // Notificaciones del campus: las envían el administrador y los colaboradores.
     notify: (user) => ['admin', 'editor'].includes(user?.role),
+    // Tareas de los cursos: crearlas y calificar lo que entregan.
+    coursework: (user) => ['admin', 'editor'].includes(user?.role),
+    // Tareas, agenda y notas internas: las comparte todo el equipo.
+    team: (user) => ['admin', 'editor'].includes(user?.role),
     settings: (user) => user?.role === 'admin',
     audit: (user) => user?.role === 'admin'
 };

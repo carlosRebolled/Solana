@@ -6,6 +6,7 @@ import { matchesText } from './text.js';
 import { listUrl } from './filters.js';
 import { listLoading } from './html.js';
 import { tr, locale } from './language.js';
+import { dropDraft } from './drafts.js';
 import { showToast } from '../../js/toasts.js';
 import { ask, askUnsaved, submitAndWait } from '../../js/ask.js';
 
@@ -106,6 +107,9 @@ export function bindFilters(el, section) {
         wanted = { section, ...goal };
         location.hash = hash;
     };
+    // En el celular los filtros van plegados (admin-resumen.css): primero se ve la lista.
+    const toggle = form.querySelector('[data-filter-toggle]');
+    toggle?.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(form.classList.toggle('is-open'))));
     form.addEventListener('submit', (event) => {
         event.preventDefault();
         apply(document.activeElement?.name && form.contains(document.activeElement) ? { name: document.activeElement.name } : { result: true });
@@ -242,6 +246,11 @@ export function toast(message, error = false, tone = error ? 'error' : 'done') {
     showToast($('adm-toasts'), { html: esc(message), tone, seconds: Math.max(error ? 8 : 5, String(message).length * 0.07), className: `adm-toast${error ? ' error' : ''}`, closeLabel: tr('Cerrar aviso', 'Dismiss') });
 }
 
+// Un aviso con una imagen y HTML ya escapado, por ejemplo un enlace a lo que se acaba de publicar.
+export function toastCard({ title, html = '', art = '', seconds = 9 }) {
+    showToast($('adm-toasts'), { title, html, art, tone: 'done', seconds, className: 'adm-toast', closeLabel: tr('Cerrar aviso', 'Dismiss') });
+}
+
 // Decir que no a una confirmación no es una falla: se avisa sin color de error.
 export function fail(error) {
     if (error?.status === 401) return sessionEnded();
@@ -335,6 +344,7 @@ export function submitForm(form, action) {
         // Lo enviado ya está guardado; lo que se haya escrito mientras tanto, todavía no.
         if (saved.has(form)) saved.set(form, sent);
         drawn.set(form, values);
+        dropDraft(form, values);
         markDirty(form);
         return true;
     });
@@ -412,9 +422,10 @@ const canSave = (form) => /^(guardar|save)\b/i.test(form?.querySelector('[type="
 // Antes de cambiar de sección o de cerrar la sesión: pregunta y, si la persona quiere, guarda. true = se puede salir.
 export async function confirmLeave() {
     if (!hasUnsaved()) return true;
-    const forms = [...(dialogChanged() ? [current.form] : []), ...[...$('adm-main').querySelectorAll('form')].filter(changed)];
+    const forms = [...(overChanged() ? [over.form] : []), ...(formChanged() ? [current.form] : []), ...[...$('adm-main').querySelectorAll('form')].filter(changed)];
     const [form] = forms;
     const answer = await askUnsaved({ text: tr('Si sales ahora, se pierde lo que escribiste aquí.', 'If you leave now, you’ll lose what you wrote here.'), save: !suspended && forms.length === 1 && canSave(form) }, tr);
+    if (answer === 'leave') forms.forEach((item) => dropDraft(item));
     if (answer !== 'save') return answer === 'leave';
     await submitAndWait(form);
     return !form.isConnected || !hasUnsaved();
@@ -424,6 +435,7 @@ export async function confirmLeave() {
 export function forgetChanges() {
     saved = new WeakMap();
     if (current) current.form = null;
+    closeSheet();
 }
 
 // Cambia de sección después de guardar o borrar, sin preguntar por lo que quedó en la página anterior.
@@ -480,7 +492,11 @@ let current = null;
 let suspended = null;
 let prepared = false;
 
-const dialogChanged = () => Boolean(current?.form) && current.start !== snapshot(current.form);
+// `over`: ventana que se abrió encima (ver sheet): { box, form, start }.
+let over = null;
+const overChanged = () => Boolean(over) && over.start !== snapshot(over.form);
+const formChanged = () => Boolean(current?.form) && current.start !== snapshot(current.form);
+const dialogChanged = () => overChanged() || formChanged();
 
 // Cierra la ventana. Si hay algo escrito sin guardar pregunta antes, encima de ella. Devuelve si se cerró.
 export async function closeDialog() {
@@ -489,6 +505,7 @@ export async function closeDialog() {
         const answer = await askUnsaved({ text: tr('Si cierras esta ventana, se pierde lo que escribiste.', 'If you close this window, you’ll lose what you wrote.'), save: canSave(form), closing: true }, tr);
         if (answer === 'save') await submitAndWait(form); // si se guarda, la ventana se cierra sola
         if (answer !== 'leave') return !$('adm-dialog').open;
+        dropDraft(form);
     }
     $('adm-dialog').close();
     return true;
@@ -528,6 +545,7 @@ export function dialog(html, { onSubmit, onClose, onStale = refresh, wide = fals
     // antes de cambiar el contenido para no perderse con él.
     if (current) endDialog();
     suspended = null;
+    box.classList.remove('is-split');
     box.style.width = wide ? 'min(860px, calc(100vw - 24px))' : '';
     box.innerHTML = html;
     // El título de la ventana es su nombre para los lectores de pantalla.
@@ -553,6 +571,7 @@ export function dialog(html, { onSubmit, onClose, onStale = refresh, wide = fals
             try {
                 if (!(await askAboutSpanish(form))) return;
                 await onSubmit(formData(form), form);
+                dropDraft(form);
                 opened.form = null;
                 if (current === opened) box.close();
             } catch (error) {
@@ -581,12 +600,15 @@ export async function openWith(button, load, open) {
 export function suspendDialog() {
     const box = $('adm-dialog');
     if (!box.open) return;
+    const above = over;
+    over?.box.close();
     if (dialogChanged()) {
-        suspended = Object.assign(current, { account: session.me?.id });
+        suspended = Object.assign(current, { account: session.me?.id, above });
         current = null;
         // La página de atrás es la misma aunque se haya escrito en su buscador: con su dirección, app.js la reconoce al volver.
         if (typed?.to === location.hash) history.replaceState(history.state, '', typed.from);
     }
+    if (suspended?.above) over = null; else closeSheet();
     box.close();
 }
 
@@ -597,13 +619,66 @@ export function resumeDialog() {
     if (!kept) return false;
     const box = dialogBox();
     if (kept.account !== session.me?.id) {
+        kept.above?.box.remove();
         box.innerHTML = '';
         return false;
     }
     current = kept;
     box.showModal();
     box.append($('adm-toasts'));
+    over = kept.above ?? null;
+    over?.box.showModal();
     return true;
+}
+
+// Ventana encima de la ventana abierta, para algo que se guarda aparte: la de abajo sigue como estaba, con lo que tenga
+// escrito. Al guardar se cierra y llama a `onSaved`. Si hay algo sin guardar, pregunta antes de cerrarse.
+export function sheet(html, { onSubmit, onSaved = () => {}, wide = false } = {}) {
+    const box = document.createElement('dialog');
+    box.className = 'adm-dialog';
+    if (wide) box.style.width = 'min(1040px, calc(100vw - 24px))';
+    box.setAttribute('aria-labelledby', 'adm-sheet-title');
+    box.innerHTML = html;
+    box.querySelector('h2').id = 'adm-sheet-title';
+    document.body.append(box);
+    box.showModal();
+    const form = box.querySelector('form');
+    drawn.set(form, formData(form));
+    const mine = { box, form, start: snapshot(form) };
+    over = mine;
+    const leave = async () => {
+        if (over !== mine) return;
+        const answer = overChanged() ? await askUnsaved({ text: tr('Si cierras esta ventana, se pierde lo que escribiste.', 'If you close this window, you’ll lose what you wrote.'), save: true, closing: true }, tr) : 'leave';
+        if (answer === 'save') return submitAndWait(form);
+        if (answer === 'leave' && over === mine) closeSheet();
+    };
+    box.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', leave));
+    const onEscape = (event) => { if (event.target.type === 'file') return; event.preventDefault(); leave(); };
+    box.addEventListener('keydown', (event) => { event.stopPropagation(); if (event.key === 'Escape' && !event.isComposing) onEscape(event); });
+    box.addEventListener('cancel', onEscape);
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const submit = form.querySelector('[type="submit"]');
+        clearFormError(form);
+        submit.disabled = true;
+        try {
+            if (!(await askAboutSpanish(form))) return;
+            await onSubmit(formData(form), form);
+            if (over === mine) closeSheet();
+            onSaved();
+        } catch (error) {
+            if (error?.status === 401) return sessionEnded();
+            showFormError(form, error);
+        } finally { submit.disabled = false; }
+    });
+    (box.querySelector('[autofocus]') ?? box.querySelector('input, select, textarea, button'))?.focus();
+    return box;
+}
+function closeSheet() {
+    const box = over?.box;
+    over = null;
+    if (box?.open) box.close(); // devuelve el cursor a donde estaba
+    box?.remove();
 }
 
 // Pregunta antes de una acción. Se abre encima de lo que haya y no lo cierra. `title` dice qué va a pasar («¿Borrar el cupón?»).

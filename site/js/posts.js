@@ -6,6 +6,7 @@
 //   - párrafos separados por una línea en blanco;
 //   - «## » al inicio de una línea: subtítulo;
 //   - «- » al inicio de cada línea: lista con viñetas;
+//   - «- [ ] » al inicio de cada línea: lista que se marca (las marcas viven en el navegador de quien lee, ver checklist.js);
 //   - «1. », «2. »… al inicio de cada línea: pasos numerados;
 //   - «> » al inicio de la línea: nota destacada (un consejo o un aviso);
 //   - «[imagen: nombre | pie de foto]» sola en su línea: una imagen de «Imágenes y videos» (el pie es
@@ -381,21 +382,21 @@ Ask each team to present their answer and the evidence behind it. Write on the b
 
 ## Antes de salir
 
-- Revisa el pronóstico del tiempo y la hora a la que oscurece.
-- Infórmate sobre el lugar: si necesitas permiso, los horarios, si se cobra la entrada y si hay zonas cerradas.
-- Cuéntale a alguien a dónde vas, por dónde vas a ir y a qué hora piensas volver.
-- Carga el teléfono y, si puedes, lleva una batería extra. No cuentes con tener señal.
-- Si vas con un grupo, ten a mano la lista de participantes, sus contactos de emergencia y cualquier condición de salud que debas conocer.
+- [ ] Revisa el pronóstico del tiempo y la hora a la que oscurece.
+- [ ] Infórmate sobre el lugar: si necesitas permiso, los horarios, si se cobra la entrada y si hay zonas cerradas.
+- [ ] Cuéntale a alguien a dónde vas, por dónde vas a ir y a qué hora piensas volver.
+- [ ] Carga el teléfono y, si puedes, lleva una batería extra. No cuentes con tener señal.
+- [ ] Si vas con un grupo, ten a mano la lista de participantes, sus contactos de emergencia y cualquier condición de salud que debas conocer.
 
 ## Qué llevar
 
-1. Agua suficiente para todo el recorrido, y un poco más.
-2. Algo de comer que no se dañe con el calor.
-3. Ropa para la lluvia y una capa de abrigo, aunque el día empiece soleado.
-4. Calzado cerrado con buen agarre.
-5. Protector solar, gorra y repelente.
-6. Un botiquín básico y tus medicamentos personales.
-7. Tu cuaderno de campo, un lápiz y una bolsa para protegerlo.
+- [ ] Agua suficiente para todo el recorrido, y un poco más.
+- [ ] Algo de comer que no se dañe con el calor.
+- [ ] Ropa para la lluvia y una capa de abrigo, aunque el día empiece soleado.
+- [ ] Calzado cerrado con buen agarre.
+- [ ] Protector solar, gorra y repelente.
+- [ ] Un botiquín básico y tus medicamentos personales.
+- [ ] Tu cuaderno de campo, un lápiz y una bolsa para protegerlo.
 
 ## Durante el recorrido
 
@@ -409,26 +410,29 @@ Observa a los animales desde lejos, no les des comida y no intentes tocarlos. Re
 
 ## Al volver
 
-Confirma que todas las personas regresaron y avisa a quien sabía de tu salida. Revisa si alguien tiene picaduras, raspones o garrapatas. Por último, anota en tu cuaderno qué funcionó y qué cambiarías: esa nota hará mejor tu próxima salida.`],
+- [ ] Confirma que todas las personas regresaron.
+- [ ] Avisa a quien sabía de tu salida.
+- [ ] Revisa si alguien tiene picaduras, raspones o garrapatas.
+- [ ] Anota en tu cuaderno qué funcionó y qué cambiarías: esa nota hará mejor tu próxima salida.`],
         en: ['Checklist for a safe field outing', 'What to check before, during and after heading out, whether you go on your own or with a group. A practical list so the only surprise is what you observe.', `A well-prepared field outing is more enjoyable and you learn more. Most problems, like getting lost, running out of water or getting soaked without a jacket, can be avoided with a few minutes of preparation. This list works whether you go on your own or lead a group.
 
 ## Before you go
 
-- Check the weather forecast and what time it gets dark.
-- Find out about the place: whether you need a permit, opening hours, entrance fees and closed areas.
-- Tell someone where you're going, which route you'll take and when you plan to be back.
-- Charge your phone and bring a spare battery if you can. Don't count on having signal.
-- If you're with a group, keep the list of participants, their emergency contacts and any health conditions you should know about at hand.
+- [ ] Check the weather forecast and what time it gets dark.
+- [ ] Find out about the place: whether you need a permit, opening hours, entrance fees and closed areas.
+- [ ] Tell someone where you're going, which route you'll take and when you plan to be back.
+- [ ] Charge your phone and bring a spare battery if you can. Don't count on having signal.
+- [ ] If you're with a group, keep the list of participants, their emergency contacts and any health conditions you should know about at hand.
 
 ## What to bring
 
-1. Enough water for the whole route, plus a little extra.
-2. Snacks that won't spoil in the heat.
-3. Rain gear and a warm layer, even if the day starts sunny.
-4. Closed shoes with good grip.
-5. Sunscreen, a cap and insect repellent.
-6. A basic first-aid kit and your personal medication.
-7. Your field notebook, a pencil and a bag to protect it.
+- [ ] Enough water for the whole route, plus a little extra.
+- [ ] Snacks that won't spoil in the heat.
+- [ ] Rain gear and a warm layer, even if the day starts sunny.
+- [ ] Closed shoes with good grip.
+- [ ] Sunscreen, a cap and insect repellent.
+- [ ] A basic first-aid kit and your personal medication.
+- [ ] Your field notebook, a pencil and a bag to protect it.
 
 ## On the trail
 
@@ -442,21 +446,26 @@ Observe animals from a distance, don't feed them and don't try to touch them. Ch
 
 ## When you get back
 
-Make sure everyone is back and let the person who knew about your outing know. Check for bites, scrapes or ticks. Finally, write in your notebook what worked and what you'd change: that note will make your next outing better.`]
+- [ ] Make sure everyone is back.
+- [ ] Let the person who knew about your outing know.
+- [ ] Check for bites, scrapes or ticks.
+- [ ] Write in your notebook what worked and what you'd change: that note will make your next outing better.`]
     }
 ];
 
 // Una línea de lista: «- texto» (viñeta) o «1. texto» (paso numerado).
 const BULLET = /^[-•]\s+/;
+// «- [ ] texto»: un punto para marcar. Una «x» entre los corchetes también vale, pero no lo deja marcado: eso lo decide quien lee.
+const CHECK = /^[-•]\s+\[[ xX]?\]\s+/;
 const NUMBER = /^\d{1,2}[.)]\s+/;
 const NOTE = /^>\s?/;
 // Una imagen: «[imagen: nombre]» o «[imagen: nombre | pie de foto]». El nombre es el de la imagen en el
 // panel (minúsculas, números y guiones), así que solo puede apuntar a ./media/<nombre>.jpg.
 const IMAGE = /^\[(?:imagen|image):\s*([a-z0-9]+(?:-[a-z0-9]+)*)\s*(?:\|\s*(.*?)\s*)?\]$/i;
-const kindOf = (line) => (IMAGE.test(line) ? 'image' : BULLET.test(line) ? 'ul' : NUMBER.test(line) ? 'ol' : NOTE.test(line) ? 'note' : 'p');
+const kindOf = (line) => (IMAGE.test(line) ? 'image' : CHECK.test(line) ? 'check' : BULLET.test(line) ? 'ul' : NUMBER.test(line) ? 'ol' : NOTE.test(line) ? 'note' : 'p');
 
 // Texto del panel → secciones [subtítulo, bloques[]] del artículo. Un bloque es un párrafo (texto) o
-// { list: 'ul' | 'ol', items }, { note: texto } o { image: nombre, caption }. Nunca devuelve HTML: quien lo muestra escapa el texto.
+// { list: 'ul' | 'ol' | 'check', items }, { note: texto } o { image: nombre, caption }. Nunca devuelve HTML: quien lo muestra escapa el texto.
 export function parseBody(text) {
     const sections = [];
     let current = null;
@@ -491,6 +500,7 @@ function toBlock({ kind, lines }) {
         const [, name, caption] = lines[0].match(IMAGE);
         return { image: name.toLowerCase(), caption: caption ?? '' };
     }
+    if (kind === 'check') return { list: 'check', items: lines.map((line) => line.replace(CHECK, '')) };
     if (kind === 'ul') return { list: 'ul', items: lines.map((line) => line.replace(BULLET, '')) };
     if (kind === 'ol') return { list: 'ol', items: lines.map((line) => line.replace(NUMBER, '')) };
     if (kind === 'note') return { note: lines.map((line) => line.replace(NOTE, '')).join(' ') };

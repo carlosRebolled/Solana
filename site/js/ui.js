@@ -38,7 +38,6 @@ export function pagerButtons(current, pages, tr) {
         <ol>${Array.from({ length: pages }, (_, index) => `<li><button class="page-dot" type="button" data-page="${index + 1}" aria-label="${pageLabel(index + 1)}" ${index + 1 === current ? 'aria-current="page"' : ''}>${index + 1}</button></li>`).join('')}</ol>
         <button class="page-step" type="button" data-page="${current + 1}" ${current === pages ? 'disabled' : ''} aria-label="${tr('Página siguiente', 'Next page')}">→</button>`;
 }
-export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const escapes = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => escapes[char]);
@@ -95,14 +94,6 @@ export function formatDuration(seconds) {
     const total = Math.round(seconds);
     return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
-export function fillDurations(root = document) {
-    for (const node of root.querySelectorAll('[data-duration-src]')) {
-        videoDuration(node.dataset.durationSrc).then((seconds) => {
-            const text = formatDuration(seconds);
-            if (text) node.textContent = text;
-        });
-    }
-}
 
 // Anillo de progreso en SVG (trazo sólido, sin degradados).
 export function ring(percent, size = 64) {
@@ -130,16 +121,6 @@ export const teacherName = (courseId) => {
     return teacher ? t(teacher.name) : tr('Equipo Solara', 'Solara team');
 };
 
-// Ilustraciones propias para cada escuela (formas geométricas simples).
-const shapes = {
-    compass: '<circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="8"/><path d="M60 22 72 60 60 98 48 60Z" fill="currentColor"/><circle cx="60" cy="60" r="7" fill="#F3F5ED"/>',
-    leaf: '<path d="M18 102C18 50 52 18 104 18c0 52-32 86-86 84Z" fill="currentColor"/><path d="M26 94 88 32" stroke="#F3F5ED" stroke-width="6" stroke-linecap="round"/>',
-    mountain: '<path d="M6 104 44 36l22 34 14-20 34 54Z" fill="currentColor"/><path d="M44 36 54 54 44 50 34 54Z" fill="#F3F5ED"/><circle cx="92" cy="26" r="12" fill="currentColor"/>',
-    sun: '<circle cx="60" cy="60" r="26" fill="currentColor"/><g stroke="currentColor" stroke-width="8" stroke-linecap="round"><path d="M60 8v14M60 98v14M8 60h14M98 60h14M23 23l10 10M87 87l10 10M97 23 87 33M33 87 23 97"/></g>',
-    people: '<circle cx="38" cy="38" r="16" fill="currentColor"/><circle cx="82" cy="38" r="16" fill="currentColor"/><path d="M8 104c0-24 14-40 30-40s30 16 30 40ZM52 104c0-24 14-40 30-40s30 16 30 40Z" fill="currentColor"/>',
-    tent: '<path d="M60 14 8 104h104Z" fill="currentColor"/><path d="M60 50 38 104h44Z" fill="#F3F5ED"/><path d="M60 14V4" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>'
-};
-export const shapeSvg = (name) => `<svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">${shapes[name] ?? shapes.compass}</svg>`;
 export const icons = {
     prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -211,6 +192,13 @@ export const notifyButton = (course, className = 'btn btn-primary btn-small') =>
     return `<button class="${className} notify-btn${on ? ' is-on' : ''}" type="button" data-notify="${esc(course.id)}" aria-label="${tr('Avísame cuando esté disponible', 'Notify me when available')}: ${esc(courseText(course).title)}">${NOTIFY_ICON}<span class="notify-text">${on ? tr('Te avisaremos', 'We’ll notify you') : tr('Avísame', 'Notify me')}</span></button>`;
 };
 
+// Lo que ya se sabe de un curso por abrir: nivel, clases y cuándo se espera.
+export const soonFacts = (course) => {
+    const lessons = course.lessons.length;
+    const date = course.launchDate && launchText(course.launchDate, lang());
+    return `<ul class="course-meta">${[course.level && levelText(course.level), lessons && `${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}`, date && tr(`Se abre (estimado): ${date}`, `Opens (estimated): ${date}`)].filter(Boolean).map((text) => `<li>${esc(text)}</li>`).join('')}</ul>`;
+};
+
 export function courseCardUI(course, { pathId } = {}) {
     const { title } = courseText(course);
     // Próximamente: todavía no hay ficha del curso; la tarjeta solo ofrece «Avísame».
@@ -220,6 +208,7 @@ export function courseCardUI(course, { pathId } = {}) {
             <span class="status" data-state="soon">${saleLabel(course)}</span></figure>
         <div class="course-card-body">
             <h3>${esc(title)}</h3>
+            ${soonFacts(course)}
             ${notifyButton(course)}
         </div>
     </article>`;
@@ -238,75 +227,6 @@ export function courseCardUI(course, { pathId } = {}) {
             <p class="teacher">${esc(teacherName(course.id))}</p>
         </div>
     </a></div>`;
-}
-
-// Carrusel horizontal: botones, arrastre con ratón, teclado y límites.
-export function setupCarousel(track, prev, next) {
-    if (!track || track.dataset.carousel) return;
-    track.dataset.carousel = 'true';
-    const step = () => {
-        const item = track.firstElementChild;
-        const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
-        return item ? item.getBoundingClientRect().width + gap : track.clientWidth * .8;
-    };
-    const update = () => {
-        const end = track.scrollWidth - track.clientWidth;
-        if (prev) prev.disabled = track.scrollLeft <= 2;
-        if (next) next.disabled = track.scrollLeft >= end - 2;
-    };
-    const move = (direction) => track.scrollBy({ left: direction * step(), behavior: reducedMotion() ? 'auto' : 'smooth' });
-    prev?.addEventListener('click', () => move(-1));
-    next?.addEventListener('click', () => move(1));
-    track.addEventListener('scroll', update, { passive: true });
-    addEventListener('resize', update);
-    track.addEventListener('keydown', (event) => {
-        if (event.key === 'ArrowRight') { event.preventDefault(); move(1); }
-        if (event.key === 'ArrowLeft') { event.preventDefault(); move(-1); }
-    });
-    let start = null;
-    track.addEventListener('pointerdown', (event) => {
-        if (event.pointerType !== 'mouse' || event.button !== 0) return;
-        start = { x: event.clientX, left: track.scrollLeft, moved: false };
-    });
-    addEventListener('pointermove', (event) => {
-        if (!start) return;
-        const delta = event.clientX - start.x;
-        if (Math.abs(delta) > 4) {
-            start.moved = true;
-            track.classList.add('is-dragging');
-            track.scrollLeft = start.left - delta;
-        }
-    });
-    addEventListener('pointerup', () => {
-        if (!start) return;
-        const moved = start.moved;
-        start = null;
-        track.classList.remove('is-dragging');
-        if (moved) {
-            const width = step();
-            track.scrollTo({ left: Math.round(track.scrollLeft / width) * width, behavior: reducedMotion() ? 'auto' : 'smooth' });
-            track.addEventListener('click', (event) => event.preventDefault(), { capture: true, once: true });
-        }
-    });
-    update();
-    return update;
-}
-
-export function setupReveal(root = document) {
-    const items = root.querySelectorAll('.reveal:not(.is-visible)');
-    if (!('IntersectionObserver' in window) || reducedMotion()) {
-        items.forEach((item) => item.classList.add('is-visible'));
-        return;
-    }
-    const observer = new IntersectionObserver((entries) => {
-        for (const entry of entries) {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('is-visible');
-                observer.unobserve(entry.target);
-            }
-        }
-    }, { rootMargin: '0px 0px -8% 0px' });
-    items.forEach((item) => observer.observe(item));
 }
 
 // «Escríbenos»: abre el chat de ayuda si la página lo tiene; si no, el enlace lleva a «Escríbenos».

@@ -2,8 +2,24 @@
 import { badRequest } from '../lib/http.js';
 import { text, bilingual, oneOf, slug } from '../lib/validate.js';
 import { Course } from '../models/Course.js';
+import { POST_AHEAD, ScheduleProblem, scheduleMoment } from '../../../site/js/schedule-rules.js';
 import { POST_STATUSES, POST_TOPICS } from '../models/Post.js';
 
+// Reglas de fechas compartidas con el panel: su problema se responde como un dato que hay que corregir.
+export function scheduled(work) {
+    try { return work(); } catch (error) {
+        if (error instanceof ScheduleProblem) throw badRequest(error.message, { field: error.field });
+        throw error;
+    }
+}
+
+// Lo que se eligió en «Estado»: `state` (draft, published o scheduled) y, si se programó, `moment`: cuándo sale.
+export function publishingRequest(body) {
+    const state = oneOf(body.status, [...POST_STATUSES, 'scheduled'], { field: 'status', fallback: 'draft' });
+    return { state, moment: state === 'scheduled' ? scheduled(() => scheduleMoment(body.publish_on, body.publish_time, { ahead: POST_AHEAD })) : null };
+}
+
+// Los campos del artículo. Uno programado se guarda como publicado, con su fecha por delante (publishingRequest).
 // El título y el texto pueden venir solo en un idioma. Sin título en español se usa el inglés; sin título en inglés se guarda
 // vacío, porque el sitio y los buscadores ya usan el español donde falta (site/js/editorial.js y views/pageHead.js). Un texto solo
 // en inglés se guarda así y Post.published lo muestra también en español.
@@ -11,7 +27,7 @@ export async function postRequest(db, body) {
     const { title_es } = bilingual(body, 'title', { min: 3, max: 160, required: true });
     const course_id = text(body.course_id, { field: 'course_id', max: 80 }) || null;
     if (course_id && !(await Course.exists(db, course_id))) throw badRequest('El curso relacionado no existe.', { field: 'course_id' });
-    const status = oneOf(body.status, POST_STATUSES, { field: 'status', fallback: 'draft' });
+    const status = publishingRequest(body).state === 'draft' ? 'draft' : 'published';
     const body_es = text(body.body_es, { field: 'body_es', max: 20000 });
     const body_en = text(body.body_en, { field: 'body_en', max: 20000 });
     if (status === 'published' && Math.max(body_en.length, body_es.length) < 20) throw badRequest('Para publicar, escribe el texto del artículo (al menos 20 caracteres).', { field: 'body_en' });

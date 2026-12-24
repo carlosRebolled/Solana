@@ -1,20 +1,22 @@
 // Modelo Notification (tablas notifications y notification_recipients): avisos de la bandeja del campus. El texto se
 // guarda una vez; cada persona a la que le llega tiene su fila, con cuándo la leyó y cuándo la borró.
 import { matchesWords, where, words } from './search.js';
+import { progressColumns } from './Account.js';
+import { stateSql } from './Enrollment.js';
 
 // Las que escribe el equipo: aviso del servicio, novedad o promoción (solo a quien las aceptó) y respuesta a un mensaje.
 export const TEAM_KINDS = ['notice', 'news', 'answer'];
 export const AUDIENCES = ['all', 'course', 'user'];
 // Filtros de la bandeja. Lo que no está en ninguno (compras, créditos, contraseña…) es de la cuenta.
 export const GROUPS = {
-    team: [...TEAM_KINDS, 'reply', 'chat'],
-    courses: ['course_open', 'course_date', 'course_available', 'lessons', 'access', 'access_removed', 'scholarship', 'certificate', 'certificate_revoked', 'certificate_restored']
+    team: [...TEAM_KINDS, 'reply', 'chat', 'call_confirmed', 'call_changed', 'call_proposed', 'call_cancelled', 'call_today'],
+    courses: ['course_open', 'course_date', 'course_available', 'lessons', 'access', 'access_removed', 'scholarship', 'certificate', 'certificate_revoked', 'certificate_restored', 'assignment', 'assignment_due', 'assignment_graded', 'assignment_returned']
 };
 const listed = (kinds) => kinds.map((kind) => `'${kind}'`).join(', ');
 const GROUP_SQL = { team: `n.kind IN (${listed(GROUPS.team)})`, courses: `n.kind IN (${listed(GROUPS.courses)})`, account: `n.kind NOT IN (${listed([...GROUPS.team, ...GROUPS.courses])})` };
 export const FILTERS = ['unread', ...Object.keys(GROUP_SQL)];
 
-const FIELDS = ['id', 'event_key', 'kind', 'audience', 'user_id', 'course_id', 'feedback_id', 'title_es', 'title_en', 'body_es', 'body_en', 'link', 'event_on', 'event_time', 'created_by', 'created_at'];
+const FIELDS = ['id', 'event_key', 'kind', 'audience', 'user_id', 'course_id', 'feedback_id', 'title_es', 'title_en', 'body_es', 'body_en', 'link', 'event_on', 'event_time', 'created_by', 'created_at', 'segment', 'idle_days'];
 
 // El aviso se guarda solo si el hecho quedó guardado en ese mismo lote. Los datos de cada condición van en `values`.
 const WHEN = {
@@ -24,13 +26,31 @@ const WHEN = {
     redeemed: 'EXISTS (SELECT 1 FROM agreement_redemptions WHERE agreement_id = ? AND user_id = ? AND course_id = ? AND redeemed_at = ?)',
     certificate: 'EXISTS (SELECT 1 FROM certificates WHERE id = ? AND revoked_at IS ?)',
     credited: 'EXISTS (SELECT 1 FROM credit_ledger WHERE user_id = ? AND reason = ? AND reference = ? AND order_id = ?)',
-    opened: 'EXISTS (SELECT 1 FROM courses WHERE id = ? AND open_notice_at = ?)'
+    opened: 'EXISTS (SELECT 1 FROM courses WHERE id = ? AND open_notice_at = ?)',
+    called: 'EXISTS (SELECT 1 FROM calls WHERE id = ? AND status = ? AND updated_at = ?)',
+    scheduled: 'EXISTS (SELECT 1 FROM scheduled_notices WHERE id = ? AND sent_at = ?)',
+    published: "EXISTS (SELECT 1 FROM assignments WHERE id = ? AND status = 'published')",
+    // Quien ya no tiene el curso no podría abrir la tarea: no se le avisa.
+    reviewed: 'EXISTS (SELECT 1 FROM submissions s JOIN assignments a ON a.id = s.assignment_id JOIN enrollments e ON e.user_id = s.user_id AND e.course_id = a.course_id WHERE s.id = ? AND s.graded_at = ?)'
 };
 
 // A quién le llega. Las cuentas desactivadas no cuentan; las novedades van solo a quien las aceptó.
 const ACCEPTS = "u.status = 'active' AND (n.kind <> 'news' OR u.marketing_opt_in = 1)";
+// A quien tiene el curso (`e`) la tarea le vence ese día y no la ha entregado. Con «N días» (`days`), que cuentan desde que obtuvo el
+// curso y nunca antes de `start`: la misma cuenta de dueOn en site/js/coursework-rules.js.
+const dueSql = ({ id, start, days, day }) => `(${days} IS NULL OR date(max(date(e.granted_at, '-6 hours'), ${start}), '+' || ${days} || ' days') = ${day})
+            AND NOT EXISTS (SELECT 1 FROM submissions s WHERE s.assignment_id = ${id} AND s.user_id = e.user_id AND s.status <> 'draft')`;
+// Quienes van así en un curso, y si ya se les recordó hace poco (`recent` = desde cuándo). Los tres son «?N» o columnas de la consulta.
+const inSegment = ({ course, since }) => `(SELECT s.user_id, ${stateSql(since)} AS state FROM (SELECT e.user_id, ${progressColumns('e.user_id', 'e.course_id')} FROM enrollments e WHERE e.course_id = ${course}) s)`;
+const reminded = ({ course, recent }) => `EXISTS (SELECT 1 FROM notifications o JOIN notification_recipients r ON r.notification_id = o.id
+    WHERE o.course_id = ${course} AND o.created_at >= ${recent} AND o.segment IN ('not_started', 'stalled') AND o.withdrawn_at IS NULL AND r.user_id = u.id)`;
 const PEOPLE = {
     user: 'SELECT n.id, n.user_id FROM notifications n WHERE n.id = ?1',
+    // Una persona, si al salir el aviso todavía puede recibirlo.
+    one: `SELECT n.id, u.id FROM notifications n JOIN users u ON u.id = n.user_id AND ${ACCEPTS} WHERE n.id = ?1`,
+    // ?2: cómo van; ?3: desde cuándo cuenta como «avanzando»; ?4: a quien ya se le recordó desde esa fecha no se le repite (null = no importa).
+    segment: `SELECT n.id, u.id FROM notifications n JOIN ${inSegment({ course: '(SELECT course_id FROM notifications WHERE id = ?1)', since: '?3' })} g ON g.state = ?2
+        JOIN users u ON u.id = g.user_id AND ${ACCEPTS} WHERE n.id = ?1 AND (?4 IS NULL OR NOT ${reminded({ course: 'n.course_id', recent: '?4' })})`,
     all: `SELECT n.id, u.id FROM notifications n JOIN users u ON u.role = 'student' AND ${ACCEPTS} WHERE n.id = ?1`,
     // ?2: solo quien ya tenía el curso antes de esa fecha (null = todos).
     course: `SELECT n.id, u.id FROM notifications n JOIN enrollments e ON e.course_id = n.course_id AND (?2 IS NULL OR e.granted_at < ?2)
@@ -38,7 +58,15 @@ const PEOPLE = {
     // Quien pidió «Avísame» con su cuenta (o con su correo ya confirmado) y todavía no tiene el curso.
     leads: `SELECT DISTINCT n.id, u.id FROM notifications n JOIN course_leads l ON l.course_id = n.course_id
         JOIN users u ON (u.id = l.user_id OR (u.email = l.email AND u.email_verified = 1)) AND ${ACCEPTS}
-        WHERE n.id = ?1 AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = u.id AND e.course_id = n.course_id)`
+        WHERE n.id = ?1 AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = u.id AND e.course_id = n.course_id)`,
+    // De ellos, a quienes todavía no se les ha dicho (ni aquí ni por correo) que ese curso ya se puede comprar.
+    untold: `SELECT DISTINCT n.id, u.id FROM notifications n JOIN course_leads l ON l.course_id = n.course_id AND l.notified_at IS NULL
+        JOIN users u ON (u.id = l.user_id OR (u.email = l.email AND u.email_verified = 1)) AND ${ACCEPTS}
+        WHERE n.id = ?1 AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = u.id AND e.course_id = n.course_id)
+            AND NOT EXISTS (SELECT 1 FROM notification_recipients r JOIN notifications o ON o.id = r.notification_id WHERE r.user_id = u.id AND o.id <> n.id AND o.course_id = n.course_id AND o.kind = 'course_available')`,
+    // Quienes no han entregado la tarea ?2 y les vence el día ?5.
+    due: `SELECT n.id, u.id FROM notifications n JOIN enrollments e ON e.course_id = n.course_id JOIN users u ON u.id = e.user_id AND ${ACCEPTS}
+        WHERE n.id = ?1 AND ${dueSql({ id: '?2', start: '?3', days: '?4', day: '?5' })}`
 };
 
 const VISIBLE = 'user_id = ? AND hidden_at IS NULL';
@@ -52,14 +80,24 @@ const LISTED = `SELECT n.*, c.title_es AS course_title, c.title_en AS course_tit
 export const Notification = {
     // Sentencias para sumar al lote del hecho: el aviso (si el hecho quedó guardado y no se avisó antes) y a quién le llega.
     // Como `id` es nuevo en cada llamada, si el aviso ya existía no se agrega a nadie. Uno sin destinatarios no se guarda.
-    statements(db, data, { when = null, values = [], before = null } = {}) {
-        const row = { user_id: null, course_id: null, feedback_id: null, link: null, event_on: null, event_time: null, created_by: null, ...data };
+    // `only`: [nombre en PEOPLE, ...datos] si le llega solo a una parte de `audience`.
+    statements(db, data, { when = null, values = [], before = null, only = null } = {}) {
+        const row = { user_id: null, course_id: null, feedback_id: null, link: null, event_on: null, event_time: null, created_by: null, segment: null, idle_days: null, ...data };
         return [
             db.prepare(`INSERT OR IGNORE INTO notifications (${FIELDS.join(', ')}) SELECT ${FIELDS.map(() => '?').join(', ')} WHERE ${when ? WHEN[when] : '1'}`)
                 .bind(...FIELDS.map((field) => row[field]), ...values),
-            db.prepare(`INSERT INTO notification_recipients (notification_id, user_id) ${PEOPLE[row.audience]}`).bind(row.id, ...(row.audience === 'course' ? [before] : [])),
-            ...(row.audience === 'user' ? [] : [db.prepare('DELETE FROM notifications WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM notification_recipients WHERE notification_id = ?1)').bind(row.id)])
+            db.prepare(`INSERT INTO notification_recipients (notification_id, user_id) ${PEOPLE[only?.[0] ?? row.audience]}`).bind(row.id, ...(only ? only.slice(1) : row.audience === 'course' ? [before] : [])),
+            ...(row.audience === 'user' && !only ? [] : [db.prepare('DELETE FROM notifications WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM notification_recipients WHERE notification_id = ?1)').bind(row.id)])
         ];
+    },
+
+    // De estas tareas ([{ id, course, start, days }]), las que a alguien le vencen el día `day`: solo para ellas se arma un aviso, y la
+    // tarea diaria no hace más consultas con cada tarea que se publica.
+    async dueOn(db, tasks, day) {
+        const task = (field) => `json_extract(t.value, '$.${field}')`;
+        const { results } = await db.prepare(`SELECT ${task('id')} AS id FROM json_each(?1) t WHERE EXISTS (SELECT 1 FROM enrollments e JOIN users u ON u.id = e.user_id AND u.status = 'active'
+            WHERE e.course_id = ${task('course')} AND ${dueSql({ id: task('id'), start: task('start'), days: task('days'), day: '?2' })})`).bind(JSON.stringify(tasks), day).all();
+        return new Set(results.map((row) => row.id));
     },
 
     // ---------- Bandeja de cada persona: siempre con su user_id ----------
@@ -115,7 +153,8 @@ export const Notification = {
 
     // Un aviso que se renueva (hay respuestas nuevas en el chat): se quita el anterior en el mismo lote que guarda el nuevo,
     // que así sube al principio y vuelve a estar sin leer.
-    forgetStatement: (db, key) => db.prepare('DELETE FROM notifications WHERE event_key = ?').bind(key),
+    // `only`: la misma condición del aviso nuevo, para no perder el anterior si el hecho no quedó guardado.
+    forgetStatement: (db, key, only = []) => db.prepare(`DELETE FROM notifications WHERE event_key = ?${only.length ? ` AND ${WHEN[only[0]]}` : ''}`).bind(key, ...only.slice(1)),
     // Marcarlo como leído cuando la persona ya vio lo que avisaba.
     readByKeyStatement: (db, userId, key) => db.prepare(`UPDATE notification_recipients SET read_at = ? WHERE ${VISIBLE} AND read_at IS NULL
         AND notification_id = (SELECT id FROM notifications WHERE event_key = ?)`).bind(new Date().toISOString(), userId, key),
@@ -132,6 +171,13 @@ export const Notification = {
             ? await db.prepare(`SELECT COUNT(*) AS total FROM users u WHERE u.role = 'student' AND ${accepts}`).first()
             : await db.prepare(`SELECT COUNT(*) AS total FROM enrollments e JOIN users u ON u.id = e.user_id AND ${accepts} WHERE e.course_id = ?`).bind(course).first();
         return row.total;
+    },
+
+    // Lo mismo para una parte del curso: a cuántas les llegaría y a cuántas no, porque ya se les recordó hace poco.
+    async segmentCount(db, { course, news = false, segment, since, recent = null }) {
+        const row = await db.prepare(`SELECT COUNT(*) AS total, COUNT(CASE WHEN ?4 IS NOT NULL AND ${reminded({ course: '?1', recent: '?4' })} THEN 1 END) AS skipped
+            FROM ${inSegment({ course: '?1', since: '?3' })} g JOIN users u ON u.id = g.user_id AND u.status = 'active'${news ? ' AND u.marketing_opt_in = 1' : ''} WHERE g.state = ?2`).bind(course, segment, since, recent).first();
+        return { people: row.total - row.skipped, skipped: row.skipped };
     },
 
     // Historial. `team`: las que escribió el equipo (false = las automáticas, null = todas); `by`: solo las de esa persona o las

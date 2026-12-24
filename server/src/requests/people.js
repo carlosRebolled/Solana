@@ -113,6 +113,10 @@ export function loginRequest(body) {
 
 export const changePasswordRequest = (body) => ({ current: String(body.current ?? ''), password: password(body.password, { field: 'password' }) });
 
+// La que administración le pone a otra persona. Al guardar su cuenta es opcional: vacía no cambia nada.
+export const setPasswordRequest = (body) => password(body.password);
+export const optionalPasswordRequest = (body) => (body.password ? password(body.password) : null);
+
 export const forgotPasswordRequest = (body) => email(body.email);
 
 export const resetPasswordRequest = (body) => ({ token: text(body.token, { field: 'token', max: 100, required: true }), password: password(body.password) });

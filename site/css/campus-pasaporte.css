@@ -1,0 +1,222 @@
+/* Pasaporte de campo (site/js/campus-passport.js): la libreta abierta, los sellos perforados, las visas de curso, la tira
+   de sellos del inicio y de «Mi progreso», y el sello en grande. Las hojas toman el color del tema, como un álbum; el
+   sello es siempre de papel claro y tinta verde, igual que el del inicio de sesión. */
+.campus-ui { --ps-paper: #F3F5ED; --ps-ink: #005044; --ps-post: #6A4628; --ps-page: var(--d-alt); --ps-cover: color-mix(in srgb, var(--d-hero) 72%, #000); --ps-fold: rgb(0 0 0 / .42); --ps-lift: rgb(0 0 0 / .5); }
+html[data-theme="light"] .campus-ui { --ps-cover: #005044; --ps-page: #E6ECDD; --ps-fold: rgb(0 80 68 / .22); --ps-lift: rgb(0 50 42 / .32); }
+
+/* ── Sello ── El borde perforado: una capa medio cuadro más grande que el sello, con un hueco en cada cuadro; al
+   recortarla quedan medios círculos en los cuatro lados, sin importar el ancho (`round` ajusta la cuadrícula). */
+.ps-stamp { --tooth: 14px; position: relative; display: block; box-sizing: border-box; padding: calc(var(--tooth) / 2); overflow: hidden; color: var(--ps-ink); text-align: left; }
+.ps-stamp::before { content: ""; position: absolute; inset: calc(var(--tooth) / -2); background: radial-gradient(circle, transparent calc(var(--tooth) * .29), var(--ps-paper) calc(var(--tooth) * .32)) 0 0 / var(--tooth) var(--tooth) round; }
+.ps-paper { position: relative; display: flex; flex-direction: column; box-sizing: border-box; height: 100%; padding: 8px 10px 9px; background: var(--ps-paper); }
+.ps-photo { position: relative; display: block; }
+.ps-stamp img { display: block; box-sizing: border-box; width: 100%; height: auto; aspect-ratio: 1; border: 1px solid color-mix(in srgb, var(--ps-ink) 22%, transparent); object-fit: cover; }
+.ps-name { margin-top: 0.625rem; font: 500 1.1875rem/1.15 var(--d-font-title); letter-spacing: -.01em; text-wrap: balance; }
+.ps-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.5rem; margin-top: auto; padding-top: 0.375rem; font: 600 0.6875rem/1.3 var(--d-font); letter-spacing: .05em; text-transform: uppercase; }
+.ps-no { font: 400 1.375rem/1 var(--d-font-title); letter-spacing: -.01em; }
+
+/* Matasellos: el papel claro de atrás deja leer la fecha también sobre un grabado oscuro. */
+.ps-mark { position: absolute; top: -5%; width: 40.5%; height: auto; overflow: visible; color: var(--ps-post); }
+.ps-photo::after { content: ""; position: absolute; z-index: 0; top: -5%; width: 40.5%; aspect-ratio: 1; border-radius: 50%; background: color-mix(in srgb, var(--ps-paper) 82%, transparent); }
+.ps-mark { z-index: 1; }
+.ps-photo[data-corner="left"] .ps-mark { left: -5%; rotate: -11deg; }
+.ps-photo[data-corner="left"]::after { left: -5%; }
+.ps-photo[data-corner="right"]::after { right: -5%; }
+.ps-photo[data-corner="right"] .ps-mark { right: -5%; rotate: 12deg; }
+.ps-mark-ring { font: 600 10.5px var(--d-font); letter-spacing: .05em; }
+.ps-mark-day { font: 600 17px var(--d-font); }
+.ps-mark-year { font: 500 13px var(--d-font); letter-spacing: .06em; }
+
+/* ── Libreta ── */
+.ps-book { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; padding: 10px; border-radius: 18px; background: var(--ps-cover); box-shadow: 0 30px 60px -30px var(--ps-lift), inset 0 0 0 1px rgb(255 255 255 / .06); }
+.ps-page { position: relative; isolation: isolate; box-sizing: border-box; display: grid; grid-template-rows: auto 1fr; gap: 1.5rem; min-width: 0; padding: 1.75rem 1.75rem 2.75rem; overflow: hidden; background: var(--ps-page); color: var(--d-text); }
+.ps-page:nth-child(1) { border-radius: 10px 3px 3px 10px; box-shadow: inset -34px 0 34px -34px var(--ps-fold), inset -1px 0 0 var(--ps-fold); }
+.ps-page:nth-child(2) { grid-template-rows: 1fr auto; border-radius: 3px 10px 10px 3px; box-shadow: inset 34px 0 34px -34px var(--ps-fold); }
+.ps-page.is-wide { grid-column: 1 / -1; margin-top: 8px; border-radius: 10px; }
+/* Curvas de nivel, apenas marcadas, como la marca de agua del papel. */
+.ps-page::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--d-accent); opacity: .4; -webkit-mask: url("../media/contornos.svg") 0 0 / 190% auto; mask: url("../media/contornos.svg") 0 0 / 190% auto; }
+.ps-page:nth-child(2)::before { -webkit-mask-position: 100% 100%; mask-position: 100% 100%; }
+.ps-folio { position: absolute; bottom: 0.875rem; left: 1.75rem; color: var(--d-muted); font: 400 0.9375rem/1 var(--d-font-title); }
+.ps-page:nth-child(2) .ps-folio { right: 1.75rem; left: auto; }
+
+/* Con la letra grande, los datos bajan debajo de la foto y los sellos van de uno en uno. */
+.ps-owner { display: flex; flex-wrap: wrap; gap: 1rem 1.375rem; align-items: center; min-height: 11.5rem; }
+.ps-owner-text { flex: 1 1 11rem; min-width: 0; }
+.ps-portrait { display: grid; place-items: center; box-sizing: border-box; flex: none; width: 8.25rem; aspect-ratio: 4 / 5; overflow: hidden; border: 6px solid var(--ps-paper); border-radius: 3px; background: #005044; color: #F3F5ED; box-shadow: 0 10px 20px -12px var(--ps-lift); font: 400 2.75rem/1 var(--d-font-title); }
+.ps-portrait[data-color="earth"] { background: #896A4B; color: #fff; }
+.ps-portrait[data-color="sage"] { background: #A8CBB9; color: #26332F; }
+.ps-portrait[data-color="charcoal"] { background: #26332F; }
+.ps-portrait img { width: 100%; height: 100%; object-fit: cover; }
+.ps-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.625rem; margin: 0; color: var(--d-accent); font: 600 0.75rem/1.4 var(--d-font); letter-spacing: .1em; text-transform: uppercase; }
+.ps-demo { padding: 0.0625rem 0.5rem; border: 1px solid currentColor; border-radius: 99px; font-size: 0.6875rem; }
+html:root body.campus-ui .ps-owner h2 { margin: 0.25rem 0 0.75rem; font: 400 1.875rem/1.1 var(--d-font-title); letter-spacing: -.015em; overflow-wrap: anywhere; }
+.ps-owner dl { display: grid; gap: 0; margin: 0; }
+.ps-owner dl > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; padding: 0.375rem 0; border-top: 1px solid var(--d-line); }
+.ps-owner dt { color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
+.ps-owner dd { margin: 0; color: var(--d-text); font: 600 0.8125rem/1.4 var(--d-font); }
+
+.ps-stamps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, 40%)), 1fr)); grid-auto-rows: 1fr; gap: 1.25rem; margin: 0; padding: 0; list-style: none; }
+.ps-stamps > li { display: grid; min-width: 0; }
+.ps-open { display: block; box-sizing: border-box; width: 100%; margin: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ps-stamps .ps-open { filter: drop-shadow(0 8px 10px var(--ps-lift)); }
+.ps-stamps .ps-open > .ps-stamp { height: 100%; }
+.ps-open:focus-visible { outline: 3px solid var(--d-ring); outline-offset: 4px; }
+
+/* El lugar de un sello que falta: del mismo tamaño, con qué hacer para ganarlo. */
+.ps-slot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; box-sizing: border-box; min-height: 15rem; padding: 1.25rem 1rem 3.375rem; border: 2px dashed var(--d-line-strong); border-radius: 6px; color: var(--d-text); text-align: center; position: relative; }
+.ps-slot-icon { display: grid; flex: none; place-items: center; width: 3.5rem; height: 3.5rem; border: 1px dashed var(--d-line-strong); border-radius: 50%; color: var(--d-accent); }
+.ps-slot-icon .cp-icon { width: 1.5rem; height: 1.5rem; }
+.ps-slot strong { margin-top: 0.25rem; font: 500 1.1875rem/1.2 var(--d-font-title); }
+.ps-slot-todo { color: var(--d-muted); font: 400 0.8125rem/1.45 var(--d-font); text-wrap: balance; }
+.ps-slot-foot { position: absolute; right: 1rem; bottom: 0.875rem; left: 1rem; display: flex; align-items: center; gap: 0.625rem; color: var(--d-text); font: 600 0.75rem/1 var(--d-font); font-variant-numeric: tabular-nums; }
+.ps-slot-foot .ps-no { color: var(--d-muted); }
+.ps-bar { display: block; flex: 1; height: 5px; overflow: hidden; border-radius: 99px; background: var(--d-line); }
+.ps-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--d-accent); }
+
+/* ── Visas ── sello de goma, solo letras. */
+.ps-visas { display: grid; align-content: center; gap: 0.875rem; min-height: 11.5rem; }
+html:root body.campus-ui .ps-visas h2 { margin: 0; font: 400 1.375rem/1.2 var(--d-font-title); }
+.ps-visas ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin: 0; padding: 0; list-style: none; }
+.ps-visas ul[data-one="true"] { grid-template-columns: minmax(0, 1fr); }
+.ps-page.is-wide .ps-visas ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.ps-visas li { display: grid; min-width: 0; }
+.ps-visa { --ink: var(--d-accent); display: grid; align-content: center; justify-items: center; gap: 0.25rem; box-sizing: border-box; min-height: 7.75rem; padding: 0.875rem 1rem; border: 2px solid var(--ink); border-radius: 12px; outline: 1px solid var(--ink); outline-offset: -7px; color: var(--ink); text-align: center; text-decoration: none; rotate: -1.4deg; }
+.ps-visa[data-tilt="1"] { rotate: 1.2deg; border-radius: 40px; }
+.ps-visa[data-tilt="1"]::before { content: none; }
+.ps-visa[data-tilt="2"] { rotate: -.6deg; border-radius: 4px; }
+.ps-visa-top { font: 600 0.6875rem/1.3 var(--d-font); letter-spacing: .12em; text-transform: uppercase; }
+.ps-visa strong { font: 500 1.25rem/1.15 var(--d-font-title); text-wrap: balance; }
+.ps-visa-date { font: 600 0.8125rem/1.35 var(--d-font); }
+.ps-visa-folio { font: 500 0.75rem/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; }
+.ps-visa:focus-visible { outline: 3px solid var(--d-ring); outline-offset: 3px; }
+.ps-visa.is-pending { border: 2px dashed var(--d-line-strong); outline: 0; color: var(--d-text); rotate: none; border-radius: 6px; }
+.ps-visa.is-pending .ps-visa-date { color: var(--d-muted); font-weight: 400; }
+.ps-visa.is-pending .ps-visa-top { color: var(--d-accent); }
+.ps-visa.is-pending .ps-bar { flex: none; width: min(100%, 12rem); margin-top: 0.375rem; }
+.ps-visa.is-pending:hover { border-color: var(--d-accent); }
+
+/* ── Tira de sellos ── inicio y «Mi progreso». */
+.ps-strip { display: grid; gap: 1rem; }
+.ps-strip ul { display: grid; grid-template-columns: repeat(var(--ps-cells), minmax(0, 1fr)); gap: 0.875rem; margin: 0; padding: 0; list-style: none; }
+.ps-strip li { min-width: 0; }
+.ps-strip li strong { display: block; margin-top: 0.5rem; color: var(--d-text); font: 600 0.8125rem/1.3 var(--d-font); text-wrap: balance; }
+.ps-strip li small { display: block; margin-top: 0.125rem; color: var(--d-muted); font: 400 0.75rem/1.35 var(--d-font); }
+.ps-stamp.is-mini { --tooth: 10px; }
+.ps-stamp.is-mini .ps-paper { padding: 3px; }
+.ps-strip .ps-stamp { filter: drop-shadow(0 5px 7px var(--ps-lift)); }
+.ps-hole { display: grid; place-items: center; box-sizing: border-box; width: 100%; aspect-ratio: 1; border: 2px dashed var(--d-line-strong); border-radius: 4px; color: var(--d-muted); }
+.ps-next { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.5rem 0.875rem; overflow: hidden; align-items: center; box-sizing: border-box; padding: 0.875rem; border: 1px dashed var(--d-line-strong); border-radius: var(--c-r-m); background: color-mix(in srgb, var(--d-bg) 60%, var(--d-alt)); }
+.ps-next .ps-slot-icon { width: 2.625rem; height: 2.625rem; }
+html:root body.campus-ui .ps-next p { display: grid; gap: 0.125rem; margin: 0; color: var(--d-text); }
+.ps-next-label { color: var(--d-accent); font: 600 0.75rem/1.4 var(--d-font); }
+.ps-next strong { font: 600 0.9375rem/1.3 var(--d-font); }
+.ps-next small { color: var(--d-muted); font: 400 0.8125rem/1.45 var(--d-font); }
+.ps-next-count { align-self: start; color: var(--d-text); font: 600 0.75rem/1 var(--d-font); font-variant-numeric: tabular-nums; }
+.ps-next .ps-bar { position: absolute; right: 0; bottom: 0; left: 0; border-radius: 0; }
+/* En «Mi progreso» hay más ancho: el que sigue va al lado de los sellos. */
+.campus-main[data-view="progreso"] .ps-strip ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.125rem; }
+@media (min-width: 701px) { .campus-main[data-view="progreso"] .ps-strip ul { grid-template-columns: repeat(var(--ps-cells), minmax(0, 1fr)); } }
+@media (min-width: 1200px) {
+    .campus-main[data-view="progreso"] .ps-strip { grid-template-columns: minmax(0, 1fr) minmax(15rem, 18rem); gap: 1.75rem; }
+    .campus-main[data-view="progreso"] .ps-next { align-content: center; padding: 1.25rem; }
+}
+
+/* ── Días de estudio ── (campus-days.js) casillas cuadradas y, al lado, los datos. Si no caben, bajan. */
+.days-row { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: stretch; }
+.days-map { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+html:root body.campus-ui .days-row .heatmap-wrap { justify-content: start; grid-template-columns: auto auto; }
+html:root body.campus-ui .days-row .heatmap-rows { grid-template-rows: 1.25rem repeat(7, 1.375rem); row-gap: 0.3125rem; font-size: 0.75rem; line-height: 1.375rem; }
+html:root body.campus-ui .days-row .heatmap-grid { gap: 0.3125rem; min-width: 0; }
+html:root body.campus-ui .days-row :is(.heatmap, .heat-months) { grid-template-columns: repeat(16, 1.375rem); gap: 0.3125rem; font-size: 0.75rem; }
+html:root body.campus-ui .days-row .heat-col { grid-template-rows: repeat(7, 1.375rem); gap: 0.3125rem; }
+html:root body.campus-ui .days-row .heatmap .heat { height: 1.375rem; border-radius: 5px; }
+html:root body.campus-ui .days-row .heat[data-before="true"] { opacity: .4; }
+html:root body.campus-ui .days-row .heat[data-soon="true"] { background: transparent; border: 1px dashed var(--d-line-strong); box-shadow: none; }
+html:root body.campus-ui .days-row .heat[data-plan="true"] { background: radial-gradient(circle, var(--d-accent) 3px, transparent 3.5px); }
+.days-facts { display: grid; flex: 1 1 10.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(9.5rem, 40%)), 1fr)); gap: 1.125rem 1.5rem; align-content: center; min-width: 0; margin: 0; padding-left: 1.5rem; border-left: 1px solid var(--d-line); }
+.days-facts .is-wide { grid-column: 1 / -1; }
+.days-facts dt { color: var(--d-muted); font: 500 0.75rem/1.4 var(--d-font); }
+.days-facts dd { margin: 0.25rem 0 0; color: var(--d-text); font: 400 1.5rem/1.2 var(--d-font-title); overflow-wrap: anywhere; }
+.days-facts small { display: block; margin-top: 0.25rem; color: var(--d-muted); font: 400 0.8125rem/1.45 var(--d-font); }
+.days-facts a { color: var(--d-accent); font-weight: 600; text-underline-offset: 3px; }
+@media (min-width: 1001px) and (max-width: 1260px) { .days-facts { gap: 0.75rem; } .days-facts dd { margin-top: 0.125rem; font-size: 1.125rem; } .days-facts small { margin-top: 0.125rem; font-size: 0.75rem; } }
+@media (max-width: 1000px) { .days-facts { flex-basis: 100%; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(6.5rem, 40%)), 1fr)); padding: 1.25rem 0 0; border-top: 1px solid var(--d-line); border-left: 0; } }
+
+/* ── Compartir un certificado ── (certificate-card.js) */
+.cert-share-body { position: relative; display: grid; gap: 1.25rem; padding: 1.75rem; }
+html:root body.campus-ui .cert-share h2 { padding-right: 2.5rem; font-size: 1.75rem; }
+.cert-share figure { margin: 0; }
+.cert-share canvas { display: block; width: 100%; height: auto; border-radius: 6px; box-shadow: 0 0 0 1px var(--d-line); }
+.cert-share-texts { display: grid; margin: 0; }
+.cert-share-texts > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.125rem 1.25rem; align-items: center; padding: 0.75rem 0; border-top: 1px solid var(--d-line); }
+.cert-share-texts dt { color: var(--d-muted); font: 500 0.75rem/1.4 var(--d-font); }
+.cert-share-texts dd { grid-column: 1; margin: 0; color: var(--d-text); font: 400 0.9375rem/1.5 var(--d-font); overflow-wrap: anywhere; }
+.cert-share-texts .btn { grid-row: 1 / span 2; grid-column: 2; }
+@media (max-width: 560px) { .cert-share-body { padding: 1.25rem; } .cert-share-texts > div { grid-template-columns: minmax(0, 1fr); } .cert-share-texts .btn { grid-row: auto; grid-column: 1; justify-self: start; margin-top: 0.5rem; } }
+/* Tres cifras en dos columnas (celular): la tercera usa todo el renglón. */
+@media (max-width: 480px) { html:root body.campus-ui .campus-stats.is-three > :nth-child(3):last-child { grid-column: 1 / -1; } }
+
+/* El sello del aviso emergente. */
+.toast-art { display: block; width: 3.5rem; filter: drop-shadow(0 3px 5px rgb(0 0 0 / .35)); }
+.toast-art .ps-stamp.is-mini { --tooth: 7px; }
+
+/* ── Sello en grande ── */
+.ps-dialog { box-sizing: border-box; width: min(47rem, calc(100% - 24px)); max-width: none; max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow: auto; border: 1px solid var(--d-line-strong); border-radius: 20px; background: var(--d-card); color: var(--d-text); }
+.ps-dialog::backdrop { background: rgb(0 0 0 / .62); }
+.ps-dialog-body { position: relative; display: grid; grid-template-columns: minmax(0, 20.5rem) minmax(0, 1fr); gap: 2.25rem; align-items: center; padding: 2.25rem; }
+.ps-dialog-close { position: absolute; top: 0.75rem; right: 0.75rem; }
+.ps-stamp.is-big { --tooth: 18px; filter: drop-shadow(0 18px 26px var(--ps-lift)); }
+.is-big .ps-paper { padding: 14px 16px 15px; }
+.is-big .ps-name { margin-top: 0.875rem; font-size: 1.625rem; }
+.is-big .ps-foot { margin-top: 0.375rem; font-size: 0.75rem; }
+.is-big .ps-no { font-size: 1.875rem; }
+html:root body.campus-ui .ps-dialog h2 { margin: 0; font: 400 2rem/1.15 var(--d-font-title); letter-spacing: -.015em; outline: 0; }
+html:root body.campus-ui .ps-dialog-text p { margin: 0.625rem 0 0; color: var(--d-text); font: 400 0.9375rem/1.55 var(--d-font); }
+html:root body.campus-ui .ps-dialog-text .ps-dialog-date { margin-top: 0.25rem; color: var(--d-muted); font-size: 0.8125rem; }
+.ps-dialog-actions { display: grid; gap: 0.625rem; margin-top: 1.5rem; }
+.ps-dialog-steps { display: grid; grid-template-columns: 2.25rem 1fr 2.25rem; align-items: center; margin-top: 1.25rem; color: var(--d-muted); font: 400 0.8125rem/1 var(--d-font); text-align: center; }
+.ps-dialog .icon-btn { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; }
+
+/* ── Angosto ── las dos hojas quedan una sobre otra, con el doblez en medio. */
+@media (max-width: 1000px) {
+    .ps-book { grid-template-columns: minmax(0, 1fr); }
+    .ps-page:nth-child(1) { border-radius: 10px 10px 3px 3px; box-shadow: inset 0 -30px 30px -30px var(--ps-fold), inset 0 -1px 0 var(--ps-fold); }
+    .ps-page:nth-child(2) { border-radius: 3px 3px 10px 10px; box-shadow: inset 0 30px 30px -30px var(--ps-fold); }
+}
+@media (min-width: 1001px) and (max-width: 1260px) { .ps-page { padding-inline: 1.25rem; } .ps-stamps { gap: 1rem; } .ps-portrait { width: 6.5rem; font-size: 2.25rem; } .ps-owner { gap: 1rem; } .ps-owner-text { flex-basis: 10rem; } }
+@media (max-width: 1000px) and (min-width: 701px) { .ps-stamps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.875rem; } }
+@media (max-width: 700px) {
+    .ps-book { margin-inline: -6px; padding: 6px; }
+    .ps-page { padding: 1.125rem 0.875rem 2.5rem; }
+    .ps-folio { left: 0.875rem; }
+    .ps-page:nth-child(2) .ps-folio { right: 0.875rem; }
+    .ps-stamps, .ps-visas ul { gap: 0.75rem; }
+    .ps-stamp { --tooth: 11px; }
+    .ps-paper { padding: 5px 6px 7px; }
+    .ps-name { font-size: 1.0625rem; }
+    .ps-no { font-size: 1.1875rem; }
+    .ps-foot { font-size: 0.625rem; letter-spacing: .03em; }
+    .ps-owner { gap: 0.875rem; min-height: 0; }
+    .ps-portrait { width: 6rem; border-width: 4px; font-size: 2rem; }
+    html:root body.campus-ui .ps-owner h2 { font-size: 1.5rem; }
+    .ps-slot { min-height: 13rem; padding: 1rem 0.625rem 3rem; }
+    .ps-slot-foot { right: 0.75rem; left: 0.75rem; }
+    .ps-visas { min-height: 0; }
+    .ps-visas ul { grid-template-columns: minmax(0, 1fr); }
+    .ps-visa { min-height: 6.5rem; }
+    .ps-dialog-body { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding: 1.5rem 1.25rem; }
+    .ps-dialog-body > .ps-stamp { justify-self: center; width: min(100%, 17rem); }
+    .ps-dialog-close { top: 0.375rem; right: 0.375rem; }
+    .ps-dialog-text { text-align: center; }
+    .ps-dialog-actions { margin-top: 1rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html:not([data-a11y-calm]) .ps-stamps .ps-open, html:not([data-a11y-calm]) .ps-strip .ps-open .ps-stamp { transition: translate 180ms ease-out, rotate 180ms ease-out; }
+    html:not([data-a11y-calm]) .ps-stamps .ps-open:hover { translate: 0 -4px; rotate: -.8deg; }
+    html:not([data-a11y-calm]) .ps-strip .ps-open:hover .ps-stamp { translate: 0 -3px; }
+    /* Al abrir un sello cae su matasellos. */
+    html:not([data-a11y-calm]) .ps-dialog[open] .ps-mark { animation: ps-press 360ms cubic-bezier(.2, .9, .3, 1.1) 120ms backwards; }
+    @keyframes ps-press { from { opacity: 0; scale: 1.5; } to { opacity: 1; scale: 1; } }
+}
+@media (forced-colors: active) { .ps-stamp { border: 1px solid; } .ps-bar { border: 1px solid; } .ps-bar > span { background: Highlight; forced-color-adjust: none; } }

@@ -8,12 +8,15 @@ import { readLog, dayKey } from './campus-activity.js';
 import { creditState, rules } from './rewards.js';
 import { demoFolio } from './certificates.js';
 import { readDemoChat, DEMO_CHAT_KEY } from './demo-chat.js';
+import { demoWorkNotices, DEMO_WORK_KEY } from './demo-coursework.js';
+import { demoCallNotices, DEMO_CALLS_KEY } from './demo-calls.js';
+import { demoStudent } from './coursework.js';
 
 const KEY = 'solara-demo-notifications';
 const PANEL_DATA = 'solara-demo-admin-data';
 const SIZE = 20;
-const TEAM = ['notice', 'news', 'answer', 'reply', 'chat'];
-const COURSES = ['course_open', 'certificate'];
+const TEAM = ['notice', 'news', 'answer', 'reply', 'chat', 'call_confirmed', 'call_changed', 'call_proposed', 'call_cancelled', 'call_today'];
+const COURSES = ['course_open', 'certificate', 'assignment', 'assignment_due', 'assignment_graded', 'assignment_returned'];
 
 // `at`: cuándo se vio por primera vez cada hecho que no trae su hora.
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
@@ -68,13 +71,19 @@ function facts() {
         });
     }
     // Lo que se envió desde el panel de demostración de este navegador (el envío de ejemplo que trae el panel, no).
-    for (const row of read(PANEL_DATA, {})?.notifications ?? []) {
-        if (row.id === 'demo-n1' || row.withdrawn_at || !(row.audience === 'all' || (row.audience === 'user' && row.user_id === demoAccount.id) || (row.audience === 'course' && owned.some((item) => item.id === row.course_id)))) continue;
+    // Los programados que ya cumplieron su hora también, aunque nadie haya vuelto a abrir el panel.
+    const panel = read(PANEL_DATA, {});
+    const due = (panel?.scheduled_notices ?? []).filter((row) => !row.sent_at && !row.canceled_at && row.send_at <= new Date().toISOString()).map((row) => ({ ...row, created_at: row.send_at }));
+    // Un aviso para una parte del curso llega aquí solo si esta persona va así; sin fechas en la demostración, quien lo empezó cuenta como que avanza.
+    const going = (item) => (item.completed === 0 ? 'not_started' : item.completed >= item.total ? 'finished' : 'active');
+    for (const row of [...(panel?.notifications ?? []), ...due]) {
+        if (row.id === 'demo-n1' || row.withdrawn_at || !(row.audience === 'all' || (row.audience === 'user' && row.user_id === demoAccount.id) || (row.audience === 'course' && owned.some((item) => item.id === row.course_id && (!row.segment || row.segment === going(item)))))) continue;
         rows.push({ id: row.id, kind: row.kind, link: row.link, course: row.course_id, date: row.created_at, titleEs: row.title_es, titleEn: row.title_en, bodyEs: row.body_es, bodyEn: row.body_en, eventOn: row.event_on, eventTime: row.event_time });
     }
     const chat = readDemoChat();
     const answer = chat.messages.filter((message) => message.fromTeam).at(-1);
     if (answer) rows.push({ id: `chat:${answer.id}`, kind: 'chat', link: '#chat', date: answer.at, known: chat.studentReadId >= answer.id, titleEs: 'Equipo Solara te respondió en el chat', titleEn: 'The Solara team replied in the chat', bodyEs: answer.body.slice(0, 160), bodyEn: answer.body.slice(0, 160) });
+    rows.push(...demoWorkNotices(demoStudent(), titles), ...demoCallNotices());
     return rows;
 }
 
@@ -109,5 +118,5 @@ export const demoInbox = {
 };
 // Cambió algo en otra pestaña: el panel envió una, el chat respondió, se terminó una clase o se leyó una.
 export function onDemoInbox(run) {
-    addEventListener('storage', ({ key }) => { if (key === null || [KEY, PANEL_DATA, DEMO_CHAT_KEY, 'solara-demo-orders', 'solara-demo-progress', 'solara-demo-credits'].includes(key)) run(); });
+    addEventListener('storage', ({ key }) => { if (key === null || [KEY, PANEL_DATA, DEMO_CHAT_KEY, DEMO_WORK_KEY, DEMO_CALLS_KEY, 'solara-demo-orders', 'solara-demo-progress', 'solara-demo-credits'].includes(key)) run(); });
 }

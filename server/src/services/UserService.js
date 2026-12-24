@@ -1,5 +1,5 @@
 // Cuentas administradas desde el panel: alta, cambios de rol o estado, borrado, accesos a cursos y
-// enlaces para elegir contraseña. Siempre queda al menos un administrador activo.
+// contraseñas (ponerla o entregar un enlace para elegirla). Siempre queda al menos un administrador activo.
 import { HttpError, conflict, notFound } from '../lib/http.js';
 import { newId, randomToken, sha256, hashPassword } from '../lib/crypto.js';
 import { User, hasPassword } from '../models/User.js';
@@ -9,11 +9,12 @@ import { Order } from '../models/Order.js';
 import { Enrollment } from '../models/Enrollment.js';
 import { PasswordReset } from '../models/Account.js';
 import { Identity } from '../models/Identity.js';
-import { Session } from '../models/Session.js';
+import { Session, AuthAttempt } from '../models/Session.js';
 import { Feedback } from '../models/Feedback.js';
 import { SentMail } from '../models/SentMail.js';
 import { CourseLead } from '../models/CourseLead.js';
 import { notice, shownInCampus, withOpening } from './NotificationService.js';
+import { sweepFiles } from './CourseWorkService.js';
 import * as say from '../views/notifications.js';
 
 export const RESET_LINK_HOURS = 72;
@@ -23,13 +24,18 @@ async function ensureAnotherAdmin(env, id) {
     if (!(await User.countActiveAdmins(env.DB, { except: id }))) throw lastAdmin();
 }
 
+// Otra contraseña: se cierran las sesiones y se anulan los enlaces pendientes.
+const newPasswordStatements = (env, userId, hash) => [
+    User.setPasswordStatement(env.DB, userId, hash),
+    Session.deleteForUserStatement(env.DB, userId),
+    PasswordReset.voidForUserStatement(env.DB, userId)
+];
+
 // Todo lo que permite entrar a una cuenta: contraseña, sesiones abiertas, enlaces pendientes y cuentas de Google,
 // Microsoft o Apple. Se cierra junto cuando la cuenta pasa a manos de quien demostró ser su dueño. `hash` es la
 // contraseña nueva; sin ella, la cuenta queda sin contraseña hasta que la persona elija una.
 export const takeOverStatements = (env, userId, hash = `disabled$${randomToken(16)}`) => [
-    User.setPasswordStatement(env.DB, userId, hash),
-    Session.deleteForUserStatement(env.DB, userId),
-    PasswordReset.voidForUserStatement(env.DB, userId),
+    ...newPasswordStatements(env, userId, hash),
     Identity.deleteForUserStatement(env.DB, userId)
 ];
 
@@ -70,17 +76,35 @@ export function needsResetLink(before, data) {
     return data.email !== before.email && !hasPassword(before) ? 'email' : null;
 }
 
+// Contraseña nueva que administración le pone a otra persona: cierra sus sesiones y anula los enlaces pendientes. Con el
+// correo sin confirmar, la cuenta la pudo abrir otra persona: tampoco sirve ya su entrada con Google, Microsoft o Apple.
+// Quien es estudiante lo ve en la campana de su campus. Se olvidan los intentos fallidos: quien pide otra contraseña casi
+// siempre viene de equivocarse varias veces, y con la espera de 15 minutos la nueva tampoco le abriría.
+const givenPasswordStatements = (env, user, hash, { role, email } = user) => [
+    ...(user.email_verified ? newPasswordStatements : takeOverStatements)(env, user.id, hash),
+    AuthAttempt.clearForUserStatement(env.DB, { id: user.id, email }),
+    ...(role === 'student' ? notice(env, { key: `password:${user.id}:${newId()}`, user: user.id, ...say.passwordByTeam() }) : [])
+];
+
+export async function setPassword(env, id, password) {
+    const user = await User.find(env.DB, id);
+    if (!user) throw notFound('Persona no encontrada.');
+    await env.DB.batch(givenPasswordStatements(env, user, await hashPassword(password)));
+}
+
 // Al cambiar el rol, el estado o el correo se cierran las sesiones de la cuenta para que aplique de inmediato. Con
 // otro correo, además, deja de servir lo que dependía del anterior: los enlaces que se le habían enviado y la entrada
-// con Google, Microsoft o Apple (la del correo nuevo se une sola la primera vez que se usa).
-export async function updateUser(env, id, before, data) {
+// con Google, Microsoft o Apple (la del correo nuevo se une sola la primera vez que se usa). `password`: la que administración
+// pone en el mismo paso; con ella no hace falta entregar un enlace.
+export async function updateUser(env, id, before, data, { password = null } = {}) {
     if (before.role === 'admin' && (data.role !== 'admin' || data.status !== 'active')) await ensureAnotherAdmin(env, id);
     if (data.email !== before.email && (await User.emailTaken(env.DB, data.email, { except: id }))) throw conflict('Otra cuenta ya usa ese correo.', { field: 'email' });
     const newEmail = data.email !== before.email;
     const statements = [User.updateStatement(env.DB, id, data)];
     if (data.status !== before.status || data.role !== before.role || newEmail) statements.push(Session.deleteForUserStatement(env.DB, id));
     if (newEmail) statements.push(PasswordReset.voidForUserStatement(env.DB, id), Identity.deleteForUserStatement(env.DB, id));
-    if (joinsTeamUnverified(before, data)) statements.push(...takeOverStatements(env, id));
+    if (password) statements.push(...givenPasswordStatements(env, before, await hashPassword(password), data));
+    else if (joinsTeamUnverified(before, data)) statements.push(...takeOverStatements(env, id));
     const [saved] = await env.DB.batch(statements);
     if (!saved.meta.changes) throw lastAdmin();
     return Object.fromEntries(Object.entries(data).filter(([key, value]) => before[key] !== value));
@@ -95,6 +119,7 @@ export async function deleteUser(env, id) {
     if (await Order.countForUser(env.DB, id)) throw conflict('Esta persona tiene pedidos registrados. Desactiva la cuenta en lugar de borrarla.');
     const remaining = { feedback: await Feedback.countFor(env.DB, id, user.email), leads: await CourseLead.countForEmail(env.DB, user.email), mails: await SentMail.countForEmail(env.DB, user.email) };
     if (!(await User.destroy(env.DB, id))) throw lastAdmin();
+    await sweepFiles(env); // lo que entregó en las tareas
     return { user, remaining };
 }
 

@@ -7,6 +7,7 @@ import { Course } from '../../models/Course.js';
 import { Lesson } from '../../models/Lesson.js';
 import * as catalog from '../../services/CourseService.js';
 import { courseDetail } from '../../services/AdminService.js';
+import { coursePreview } from '../../services/CatalogService.js';
 import { courseRequest, lessonRequest, lessonOrderRequest, identifier } from '../../requests/catalog.js';
 
 export async function index(request, env) {
@@ -19,6 +20,13 @@ export async function show(request, env, { id }) {
     return json(await courseDetail(env, id));
 }
 
+export async function preview(request, env, { id }) {
+    await authorize(env, request, 'catalog');
+    const found = await coursePreview(env, id);
+    if (!found) throw notFound('Curso no encontrado.');
+    return json(found);
+}
+
 export async function store(request, env) {
     const user = await authorize(env, request, 'catalog');
     const body = await readJson(request);
@@ -29,6 +37,13 @@ export async function store(request, env) {
     await catalog.createCourse(env, id, data);
     await audit(env, request, user, 'course.create', id, { title: data.title_es, status: data.status });
     return json({ id }, { status: 201 });
+}
+
+export async function duplicate(request, env, { id }) {
+    const user = await authorize(env, request, 'catalog');
+    const copy = await catalog.duplicateCourse(env, id, { user, pricing: abilities.pricing(user) });
+    await audit(env, request, user, 'course.duplicate', copy.id, { title: copy.title, from: id });
+    return json({ id: copy.id }, { status: 201 });
 }
 
 export async function update(request, env, { id }) {
@@ -62,6 +77,13 @@ export async function storeLesson(request, env, { id }) {
     const lesson = await catalog.createLesson(env, id, data);
     await audit(env, request, user, 'lesson.create', id, { lesson: lesson.id, title: data.title_es });
     return json(lesson, { status: 201 });
+}
+
+export async function duplicateLesson(request, env, { id }) {
+    const user = await authorize(env, request, 'catalog');
+    const copy = await catalog.duplicateLesson(env, id, { pricing: abilities.pricing(user) });
+    await audit(env, request, user, 'lesson.duplicate', copy.course, { lesson: copy.id, title: copy.title, from: id });
+    return json({ id: copy.id }, { status: 201 });
 }
 
 export async function updateLesson(request, env, { id }) {

@@ -1,7 +1,9 @@
 // Validación de mensajes «Escríbenos», ajustes del sitio, estado del campus y paginación.
 import { badRequest } from '../lib/http.js';
 import { text, optionalText, email, oneOf, integer, numeric, bool } from '../lib/validate.js';
-import { FEEDBACK_KINDS, FEEDBACK_STATUSES, PRIVACY_TOPIC } from '../models/Feedback.js';
+import { FEEDBACK_KINDS, FEEDBACK_STATUSES } from '../models/Feedback.js';
+import { SIGNATURES } from '../models/CourseReview.js';
+import { MAX_QUESTIONS, MAX_TESTIMONIALS } from '../../../site/js/home-content.js';
 
 // Video público de la portada: solo letras y guiones (las clases de pago llevan número).
 export const INTRO_VIDEO = /^\.\/media\/[a-z]+(?:-[a-z]+)*\.mp4$/;
@@ -29,11 +31,20 @@ export function feedbackRequest(body, user) {
     };
 }
 
-// Opinión de un curso terminado, desde el campus.
+// Opinión de un curso terminado, desde el campus. `publish`: permiso para publicarla en la portada, con esa firma.
 export const reviewRequest = (body) => ({
     course: text(body.course, { field: 'course', max: 80, required: true }),
     rating: integer(body.rating, { field: 'rating', min: 1, max: 5 }),
-    text: text(body.text, { field: 'text', min: 10, max: 1000, required: true })
+    text: text(body.text, { field: 'text', min: 10, max: 1000, required: true }),
+    publish: bool(body.publish),
+    signature: oneOf(body.signature, SIGNATURES, { field: 'signature', fallback: 'none' }),
+    ...(['es', 'en'].includes(body.language) ? { language: body.language } : {})
+});
+
+// Publicarla en la portada o retirarla. `updated_at`: la fecha de la opinión que se leyó, para no publicar otra versión sin verla.
+export const reviewDecisionRequest = (body) => ({
+    status: oneOf(body.status, ['published', 'hidden'], { field: 'status' }),
+    updated_at: text(body.updated_at, { field: 'updated_at', max: 40, required: true })
 });
 
 // «Avísame» de un curso Próximamente. No pide cuenta; con sesión, los datos que falten salen de ella.
@@ -69,7 +80,9 @@ export function mailRequest(body) {
         language: oneOf(body.language, ['es', 'en'], { field: 'language', fallback: 'en' }),
         subject: text(body.subject, { field: 'subject', min: 2, max: 160, required: true }).replace(/\s+/g, ' '),
         body: text(String(body.body ?? '').replace(/\r\n?/g, '\n'), { field: 'body', min: 2, max: 10000, required: true }),
-        done: bool(body.done)
+        done: bool(body.done),
+        // Aviso a varios interesados: solo si falta avisarle y el curso ya se puede comprar.
+        once: Boolean(lead) && bool(body.once)
     };
 }
 
@@ -81,13 +94,12 @@ export function feedbackUpdateRequest(body) {
     return data;
 }
 
-export const feedbackEscalateRequest = (body) => bool(body.escalated);
-
 // Claves del campus que se guardan en el servidor (las mismas que usa el navegador).
 export const STATE_KEYS = new Set([
     'solara-demo-progress', 'solara-demo-notes', 'solara-demo-last', 'solara-demo-activity', 'solara-demo-goal',
     'solara-demo-positions', 'solara-demo-marks', 'solara-demo-saved', 'solara-demo-prefs', 'solara-demo-log',
-    'solara-demo-badges', 'solara-demo-profile', 'solara-demo-favorites'
+    'solara-demo-badges', 'solara-demo-profile', 'solara-demo-favorites', 'solara-demo-practice',
+    'solara-demo-calendar', 'solara-demo-outings'
 ]);
 export const MAX_STATE_BYTES = 300 * 1024; // la foto de perfil recortada ocupa unos 40 KB
 export const MAX_STATE_BODY = 1024 * 1024; // el valor y su base, escritos como texto JSON
@@ -144,6 +156,19 @@ function rating(value) {
 const REWARD_AMOUNTS = ['profile', 'lesson', 'course', 'streak', 'review', 'referrer', 'referred'];
 
 const MAX_TEXTS = 400;
+// Un texto en los dos idiomas ({ es, en }). Basta con escribir uno: el que falte copia al otro.
+function bothTexts(value, field, { min = 0, max, required = true }) {
+    const [en, es] = ['en', 'es'].map((language) => text(value?.[language], { field: `${field}_${language}`, min, max }));
+    if (!en && !es) return required ? text('', { field: `${field}_en`, required: true }) : null;
+    return { es: es || en, en: en || es };
+}
+// Una lista de la portada, o null para volver a la original.
+function homeList(value, { field, max, tooMany }, item) {
+    if (value === null || value === undefined) return null;
+    if (!Array.isArray(value)) throw badRequest('La lista no es válida.', { field });
+    if (value.length > max) throw badRequest(tooMany, { field });
+    return value.map(item);
+}
 export const settingRequests = {
     texts: (value) => {
         const entries = value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : null;
@@ -155,6 +180,17 @@ export const settingRequests = {
             return [key, { es: es || en, en: en || es }];
         }));
     },
+    faq: (value) => {
+        const list = homeList(value, { field: 'faq', max: MAX_QUESTIONS, tooMany: 'Ya hay demasiadas preguntas. Quita una antes de agregar otra.' }, (item) => ({
+            q: bothTexts(item?.q, 'q', { min: 5, max: 200 }), a: bothTexts(item?.a, 'a', { min: 5, max: 1000 }), soon: bothTexts(item?.soon, 'soon', { max: 1000, required: false })
+        }));
+        if (list && !list.length) throw badRequest('Deja al menos una pregunta: el menú y el buscador del sitio llevan ahí.', { field: 'faq' });
+        return list;
+    },
+    // `example`: solo se quita si quien lo guarda dice que es de una persona real que dio permiso.
+    testimonials: (value) => homeList(value, { field: 'testimonials', max: MAX_TESTIMONIALS, tooMany: 'Ya hay demasiados testimonios. Quita uno antes de agregar otro.' }, (item) => ({
+        quote: bothTexts(item?.quote, 'quote', { min: 10, max: 400 }), who: bothTexts(item?.who, 'who', { min: 2, max: 80 }), context: bothTexts(item?.context, 'context', { max: 80, required: false }) ?? { es: '', en: '' }, example: item?.example !== false
+    })),
     rewards: (value) => ({
         enabled: bool(value?.enabled),
         creditCents: integer(value?.creditCents, { field: 'creditCents', min: 1, max: 100 }),

@@ -43,7 +43,8 @@ const openDemo = async (page, hash = '') => {
     await page.goto(`/campus.html${hash}`);
     await expect(page.locator('#view-title')).toBeVisible();
 };
-const launcher = (page) => page.locator('.chat-launcher');
+// En el aula el botón está en la barra de la clase; en lo demás, flotando.
+const launcher = (page) => page.locator(':is(.chat-launcher, [data-chat-toggle]):visible');
 const panel = (page) => page.locator('#chat-panel');
 const text = (page) => page.locator('#chat-text');
 const items = (page) => page.locator('.chat-item');
@@ -379,11 +380,12 @@ test('chat: la sección #chat muestra la conversación en grande, con qué esper
     await expect(page.locator('#chat-slot #chat-text')).toBeVisible();
     await expect(launcher(page)).toBeHidden();
     await expect(panel(page)).toBeHidden();
-    await expect(page.locator('.chat-side')).toContainText('Preguntas rápidas');
-    await expect(page.locator('[data-chat-topic]:visible')).toHaveCount(5); // al lado, sin repetirlos en la conversación vacía
+    await expect(page.locator('.chat-side #call-card')).toContainText('Agenda una llamada'); // la tarjeta, en tests/e2e/llamadas.spec.mjs
+    await expect(page.locator('.chat-side')).not.toContainText('Preguntas rápidas'); // ahora van dentro del cuadro de texto
+    await expect(page.locator('[data-chat-topic]:visible')).toHaveCount(5); // en la conversación vacía
     await expect(page.locator('.chat-side')).toContainText('Buscamos responder en dos días hábiles');
     await expect(page.locator('.chat-side a')).toHaveCount(0); // el enlace al panel es solo de la demostración
-    await page.locator('.chat-side [data-chat-topic="pagos"]').click();
+    await page.locator('.chat-empty [data-chat-topic="pagos"]').click();
     await expect(text(page)).toHaveValue('Tengo una pregunta sobre un pago o una factura: ');
     // El formulario de siempre sigue a un toque, y al cerrarlo el foco vuelve.
     await page.getByRole('button', { name: 'Usa el formulario' }).click();
@@ -424,7 +426,7 @@ test('chat en un celular: ocupa la pantalla, lo de atrás queda fuera y se cierr
     await expect(page.locator('.workspace.aula')).toBeVisible();
     expect(await page.evaluate(() => document.querySelector('.campus-shell').inert)).toBe(false);
     await launcher(page).click();
-    await page.getByRole('button', { name: 'Cerrar el chat' }).first().click();
+    await panel(page).getByRole('button', { name: 'Cerrar el chat' }).first().click();
     await expect(launcher(page)).toBeFocused();
 });
 
@@ -519,5 +521,6 @@ test('demostración: dice que los mensajes no salen del navegador y se ven en vi
     await page.keyboard.press('Escape');
     await panelDoes("demo.addDemoMessage({ fromTeam: true, author: 'Colaborador', body: 'Otra respuesta', clientId: 'panel-0002' })");
     await expect(launcher(page).locator('.chat-badge')).toHaveText('1');
-    await expect(page.locator('.campus-toast', { hasText: 'El equipo te respondió' })).toBeVisible();
+    // Espera su turno detrás del aviso de créditos: no salen dos a la vez.
+    await expect(page.locator('.campus-toast', { hasText: 'El equipo te respondió' })).toBeVisible({ timeout: 15_000 });
 });

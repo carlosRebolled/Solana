@@ -4,6 +4,8 @@ import { toast, busy, dialog, confirmAction, bindRowMenus } from '../core/ui.js'
 import { Courses, Schools, Paths, Media } from '../models/catalog.js';
 import { schoolsPage, schoolForm, pathForm } from '../views/schools.js';
 import { bindPickers } from './media.js';
+import { bindAddress } from '../core/address.js';
+import { keepDraft } from '../core/drafts.js';
 import { tr, inLang } from '../core/language.js';
 
 export async function index({ el }) {
@@ -11,14 +13,16 @@ export async function index({ el }) {
     el.innerHTML = schoolsPage({ schools, paths, courses });
     bindRowMenus(el);
 
-    const editSchool = (school) => bindPickers(dialog(schoolForm(school, images, logos), {
+    // Lo nuevo toma su dirección del nombre, y lo escrito queda en borrador hasta guardar.
+    const ready = (box, name) => { const form = box.querySelector('form'); bindAddress(form); keepDraft(form, { name }); };
+    const editSchool = (school) => ready(bindPickers(dialog(schoolForm(school, images, logos), {
         wide: true,
         onSubmit: async (data) => { await Schools.save(school, data); toast(tr('Escuela guardada.', 'School saved.')); refresh(); }
-    }));
-    const editPath = (path) => dialog(pathForm(path, { schools, paths, courses }), {
+    })), `school:${school?.id ?? 'new'}`);
+    const editPath = (path) => ready(dialog(pathForm(path, { schools, paths, courses }), {
         wide: true,
         onSubmit: async (data) => { await Paths.save(path, data); toast(tr('Ruta guardada.', 'Path saved.')); refresh(); }
-    });
+    }), `path:${path?.id ?? 'new'}`);
 
     el.querySelector('#new-school').addEventListener('click', () => editSchool());
     el.querySelector('#new-path').addEventListener('click', () => editPath());

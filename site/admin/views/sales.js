@@ -1,7 +1,7 @@
 // Vistas de ventas: pedidos (lista, detalle y reembolso) y cupones.
 import { esc, money, day, clock, when, orderBadge, plural, codeBadge, codeState, couponDiscount, dateText, schoolDay, PROVIDERS } from '../core/format.js';
-import { field, select, check, formFoot, head, empty, noMatches, pager, csvLink, person, rowMenu, copyButton } from '../core/html.js';
-import { exportLabel, filterBar, filterCheck, filterDate, filterSelect, filterSummary, hasFilters, listUrl, moreFilters, searchLabel } from '../core/filters.js';
+import { field, select, check, formFoot, head, empty, noMatches, pager, downloadMenu, person, rowMenu, copyButton } from '../core/html.js';
+import { exportNote, filterBar, filterCheck, filterDate, filterSelect, filterSummary, hasFilters, listUrl, moreFilters, searchLabel } from '../core/filters.js';
 import { schoolToday } from '../../js/course-sale.js';
 import { tr, inLang, named, locale } from '../core/language.js';
 
@@ -16,7 +16,7 @@ const discounts = (order) => [
 // Filtros de Pedidos, con el nombre que llevan en la dirección. `orderQuery` los pasa a los del servidor.
 export const ORDER_FILTERS = ['q', 'estado', 'medio', 'curso', 'cupon', 'nota', 'fecha', 'desde', 'hasta', 'orden'];
 export const orderQuery = (filters) => ({ q: filters.q, status: filters.estado, provider: filters.medio, course: filters.curso, coupon: filters.cupon, note: filters.nota, date: filters.fecha, from: filters.desde, to: filters.hasta, sort: filters.orden });
-const ORDER_STATES = [['', tr('Todos', 'All')], ['paid', tr('Pagados', 'Paid')], ['pending', tr('Pendientes', 'Pending')], ['review', tr('En revisión de PayPal', 'Under review by PayPal')], ['partial', tr('Con reembolso parcial', 'Partially refunded')], ['refunded', tr('Reembolsados', 'Refunded')], ['failed', tr('Fallidos', 'Failed')], ['cancelled', tr('Cancelados', 'Cancelled')]];
+const ORDER_STATES = [['', tr('Todos', 'All')], ['paid', tr('Pagados', 'Paid')], ['pending', tr('Pendientes', 'Pending')], ['review', tr('En revisión de PayPal', 'Under review by PayPal')], ['partial', tr('Con reembolso parcial', 'Partially refunded')], ['refunded', tr('Reembolsados', 'Refunded')], ['failed', tr('Fallidos', 'Failed')], ['cancelled', tr('Cancelados', 'Canceled')]];
 const ORDER_DATES = [['', tr('en que se hizo el pedido', 'the order was placed')], ['paid', tr('en que se pagó', 'it was paid')], ['refunded', tr('en que se reembolsó', 'it was refunded')]];
 const nameIn = (options, value) => options.find(([key]) => key === value)?.[1] ?? '';
 const courseName = (courses, id) => inLang(courses.find((course) => course.id === id)) || id;
@@ -37,6 +37,14 @@ const orderLabels = (courses) => ({
 // Lo cobrado de todo lo que coincide, no solo de esta página.
 const orderSums = (sums = []) => sums.filter((row) => row.paid > 0).map((row) => `${money(row.paid, row.currency)} ${tr('cobrados', 'collected')}`).join(tr(' y ', ' and '));
 
+// Lo que se lee primero de un pedido: quién, cómo está, cuánto y cuándo. Son las mismas celdas aquí y en «Últimos pedidos» del Resumen.
+export const orderCells = (order) => ({
+    person: `<td class="is-main" data-label="${tr('Persona', 'Person')}">${person({ name: order.full_name, email: order.email, href: order.user_id ? `#/personas/${encodeURIComponent(order.user_id)}` : '' })}</td>`,
+    state: `<td class="is-state" data-label="${tr('Estado', 'Status')}">${orderBadge(order)}</td>`,
+    total: `<span class="nowrap">${money(order.total, order.currency)}</span>`,
+    date: `<td data-label="${tr('Fecha', 'Date')}"><span class="nowrap">${day(order.created_at)}</span> <span class="adm-muted adm-small nowrap">${clock(order.created_at)}</span></td>`
+});
+
 // Una fila: arriba quién y su pedido. La primera línea de la nota sale aquí porque avisa de disputas y revisiones de PayPal.
 function orderRow(order) {
     const fullNote = named(order, 'note');
@@ -44,16 +52,17 @@ function orderRow(order) {
     const extra = [...discounts(order), order.refunded > 0 ? `−${money(order.refunded, order.currency)} ${tr('devueltos', 'refunded')}` : ''].filter(Boolean);
     const menu = rowMenu(order.id, tr(`pedido ${order.id}`, `order ${order.id}`), `<button class="adm-btn ghost sm" type="button" data-detail>${tr('Ver el detalle', 'View details')}</button><button class="adm-btn ghost sm" type="button" data-write>${tr('Escribir a la persona', 'Write to this person')}</button><a class="adm-btn ghost sm" href="#/personas/${esc(order.user_id)}">${tr('Ver su ficha', 'View profile')}</a>${order.status === 'paid' ? `<button class="adm-btn danger sm" type="button" data-refund>${tr('Reembolsar', 'Refund')}</button>` : ''}`);
     const items = named(order, 'items');
-    return `<tr data-order="${esc(order.id)}"><td class="is-main" data-label="${tr('Persona', 'Person')}">${person({ name: order.full_name, email: order.email, href: `#/personas/${encodeURIComponent(order.user_id)}` })}</td>
+    const cells = orderCells(order);
+    return `<tr data-order="${esc(order.id)}">${cells.person}
         <td data-label="${tr('Pedido', 'Order')}"><button class="adm-link nowrap" type="button" data-detail aria-label="${tr('Detalle del pedido', 'Details of order')} ${esc(order.id)}">${esc(order.id)}</button><br><span class="adm-muted adm-small">${esc(PROVIDERS[order.provider])}</span></td><td data-label="${tr('Cursos', 'Courses')}"><span class="adm-clip" title="${esc(items)}">${esc(items)}</span>${note ? `<span class="adm-muted adm-small adm-clip" title="${esc(fullNote)}">${esc(note)}</span>` : ''}</td>
-        <td class="is-state" data-label="${tr('Estado', 'Status')}">${orderBadge(order)}</td><td class="num" data-label="Total"><span class="nowrap">${money(order.total, order.currency)}</span>${extra.map((text) => `<br><span class="adm-muted adm-small adm-extra">${text}</span>`).join('')}</td>
-        <td data-label="${tr('Fecha', 'Date')}"><span class="nowrap">${day(order.created_at)}</span> <span class="adm-muted adm-small nowrap">${clock(order.created_at)}</span></td>
+        ${cells.state}<td class="num" data-label="Total">${cells.total}${extra.map((text) => `<br><span class="adm-muted adm-small adm-extra">${text}</span>`).join('')}</td>
+        ${cells.date}
         <td class="is-actions" data-label="${tr('Acciones', 'Actions')}"><div class="adm-actions">${menu}</div></td></tr>`;
 }
 
 export const ordersPage = ({ data, q = '', status = '', filters: given = {}, courses = [], exportUrl }) => {
     const filters = { ...Object.fromEntries(ORDER_FILTERS.map((name) => [name, ''])), q, estado: status, ...given };
-    return `${head(tr('Pedidos', 'Orders'), tr('Compras de cursos: qué se pagó, qué falta y qué se devolvió.', 'Course purchases: what was paid, what is pending and what was refunded.'), `${csvLink(exportUrl, tr('pedidos', 'orders'), exportLabel(filters, data.total))}<button class="adm-btn" type="button" id="income-excel">${tr('Descargar ingresos (Excel)', 'Download income (Excel)')}</button>`)}
+    return `${head(tr('Pedidos', 'Orders'), tr('Compras de cursos: qué se pagó, qué falta y qué se devolvió.', 'Course purchases: what was paid, what is pending and what was refunded.'), `${downloadMenu([{ kind: 'orders', name: tr('Pedidos', 'Orders'), file: tr('pedidos', 'orders'), url: exportUrl, query: orderQuery(filters) }], exportNote(filters, data.total))}<button class="adm-btn" type="button" id="income-excel">${tr('Descargar ingresos (Excel)', 'Download income (Excel)')}</button>`)}
     ${orderFilters(filters, courses)}${filterSummary({ section: 'pedidos', filters, labels: orderLabels(courses), ...data, one: tr('pedido', 'order'), many: tr('pedidos', 'orders'), note: orderSums(data.sums) ? `<span title="${tr('Sin lo devuelto ni los pedidos de prueba', 'Doesn’t include refunds or test orders')}">${orderSums(data.sums)}</span>` : '' })}
     <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>${tr('Persona', 'Person')}</th><th>${tr('Pedido', 'Order')}</th><th>${tr('Cursos', 'Courses')}</th><th>${tr('Estado', 'Status')}</th><th class="num">Total</th><th>${tr('Fecha', 'Date')}</th><th><span class="sr-only">${tr('Acciones', 'Actions')}</span></th></tr></thead><tbody>
     ${data.orders.length ? data.orders.map(orderRow).join('') : hasFilters(filters) ? noMatches(7, '#/pedidos') : empty(tr('Todavía no hay pedidos. Aparecen aquí cuando alguien compra un curso.', 'There are no orders yet. They show up here when someone buys a course.'), 7, { name: 'pedidos' })}

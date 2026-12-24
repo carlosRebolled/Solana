@@ -9,7 +9,7 @@ globalThis.location = { origin: 'https://demo.test', pathname: '/admin.html', ha
 
 const { demoRequest, startSession } = await import('../../site/admin/models/demo/server.js');
 const { useLanguage } = await import('../../site/admin/core/language.js');
-const views = Object.fromEntries(await Promise.all(['agreements', 'blog', 'courses', 'dashboard', 'income', 'layout', 'leads', 'media', 'sales', 'schools', 'site', 'students', 'users']
+const views = Object.fromEntries(await Promise.all(['agreements', 'blog', 'courses', 'coursework', 'dashboard', 'income', 'layout', 'leads', 'media', 'sales', 'schools', 'site', 'students', 'submissions', 'users']
     .map(async (name) => [name, await import(`../../site/admin/views/${name}.js`)])));
 const get = (path) => demoRequest('GET', `/api/admin/${path}`);
 
@@ -25,6 +25,28 @@ function inEnglish(name, html) {
     assert.equal(found && `${name}: …${text.slice(Math.max(0, found.index - 40), found.index + 60)}…`, null);
     assert.doesNotMatch(text, /undefined|\[object|NaN/, name);
 }
+
+test('en inglés: tareas del curso y entregas', async () => {
+    startSession('admin');
+    const { coursework, submissions } = views;
+    const data = await get('courses/campo/assignments');
+    inEnglish('bloque de tareas', coursework.courseWorkBlock(data, 'campo'));
+    inEnglish('curso sin tareas', coursework.courseWorkBlock({ assignments: [], students: 0 }, 'campo'));
+    const context = { course: { id: 'campo', title_es: 'Fundamentos', title_en: 'Fundamentals' }, lessons: [], students: 2, open: true, mode: 'en' };
+    for (const kind of ['quiz', 'questionnaire', 'written', 'field']) inEnglish(`editor vacío: ${kind}`, coursework.editorPage(coursework.blankWork(kind), context));
+    for (const { id } of data.assignments) {
+        const { assignment } = await get(`assignments/${id}`);
+        const opened = new Set(assignment.questions.map((question) => question.id));
+        inEnglish(`editor: ${id}`, coursework.editorPage(assignment, { ...context, opened }).replace(/data-accepted[^<]*/g, ''));
+        inEnglish(`vista previa: ${id}`, coursework.previewSheet(assignment, { language: 'en' }));
+        if (assignment.questions.length) inEnglish(`pegar: ${id}`, coursework.pasteResult(assignment.questions.map((question) => ({ options: [], accepted: [], ...question })), assignment.kind, 40).replace(/lápiz[^<]*/g, ''));
+    }
+    inEnglish('pegar', coursework.pasteForm('quiz') + coursework.previewBox(coursework.blankWork('quiz')));
+    const queue = await get('submissions?status=all');
+    inEnglish('entregas', submissions.queuePage({ data: queue }));
+    inEnglish('entregas vacías', submissions.queuePage({ data: { ...queue, submissions: [], total: 0, totals: { pending: 0, returned: 0, graded: 0, all: 0 } } }));
+    for (const { id } of queue.submissions) inEnglish(`entrega: ${id}`, submissions.reviewPage(await get(`submissions/${id}`), { demo: true }).replace(/lápiz[^<]*/g, ''));
+});
 
 test('en inglés: cursos, escuelas, archivos y blog', async () => {
     startSession('admin');

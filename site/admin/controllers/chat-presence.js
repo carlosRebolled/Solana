@@ -8,6 +8,9 @@ import { showToast } from '../../js/toasts.js';
 import { Chats } from '../models/chat.js';
 
 const EVERY = 30_000;
+// Lo que se escribe en cada conversación (chat.js) dura lo que la pestaña. Se borra desde aquí al cerrar la sesión, aunque esa sección no se haya abierto.
+export const WRITTEN = 'solara-panel-chat';
+export const forgetWritten = () => { try { sessionStorage.removeItem(WRITTEN); } catch { /* sin almacenamiento */ } };
 let timer = null;
 let onCount = null; // null = nadie entró al panel
 let waiting = null; // todavía no se sabe
@@ -43,7 +46,8 @@ function hear({ waiting: total, latest }) {
     if (!latest) { if (known === null) remember('latest', 0); return; }
     if (known !== null && latest.message <= Number(known)) return;
     remember('latest', latest.message);
-    if (known === null || latest.id === viewing) return;
+    // En la sección del chat la lista ya se actualiza sola: el aviso taparía lo que se está leyendo.
+    if (known === null || latest.id === viewing || /^#\/chat\b/.test(location.hash)) return;
     showToast(document.getElementById('adm-toasts'), {
         title: tr(`Mensaje nuevo de ${esc(latest.name)}`, `New message from ${esc(latest.name)}`), html: `<a href="#/chat/${encodeURIComponent(latest.id)}">${tr('Abrir la conversación', 'Open the conversation')}</a>`,
         tone: 'bell', key: `chat-${latest.id}`, seconds: 10, className: 'adm-toast', closeLabel: tr('Cerrar aviso', 'Dismiss')

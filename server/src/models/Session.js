@@ -55,5 +55,7 @@ export const AuthAttempt = {
     // Quita el último intento de cada grupo.
     undo: (db, buckets) => db.batch(buckets.map((bucket) => db.prepare('DELETE FROM auth_attempts WHERE id = (SELECT MAX(id) FROM auth_attempts WHERE bucket = ?)').bind(bucket))),
     clear: (db, buckets) => db.batch(buckets.map((bucket) => db.prepare('DELETE FROM auth_attempts WHERE bucket = ?').bind(bucket))),
+    // Todos los de una cuenta: entrar con ese correo (desde cualquier red) y escribir la contraseña actual.
+    clearForUserStatement: (db, { id, email }) => db.prepare("DELETE FROM auth_attempts WHERE bucket IN ('login:' || ?1, 'password:' || ?2) OR substr(bucket, 1, length(?1) + 7) = 'login:' || ?1 || ':'").bind(email, id),
     deleteOlderStatement: (db, before) => db.prepare('DELETE FROM auth_attempts WHERE at < ?').bind(before)
 };

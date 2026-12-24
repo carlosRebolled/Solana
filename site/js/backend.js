@@ -2,6 +2,7 @@
 // (desarrollo local y producción, ver environment.js) aquí se cargan el catálogo, los ajustes y la
 // cuenta reales. En la demostración de GitHub Pages todo sigue con los datos fijos de data.js.
 import { environment } from './environment.js';
+import { forgetAdminDrafts } from './admin-drafts.js';
 import { applyState, clearCampus, confirmedSends, flush, hasUnsaved, isExpired, pauseSync, startSync } from './campus-sync.js';
 
 export { flush, isExpired };
@@ -69,6 +70,7 @@ function applySite(site) {
     Object.assign(data.contactInfo, site.settings.contactInfo);
     Object.assign(data.access, site.settings.access);
     Object.assign(data.siteTexts, site.settings.texts);
+    Object.assign(data.homeQuotes, { testimonials: site.settings.testimonials ?? null, reviews: site.reviews ?? [] });
     data.payments.paypal = site.payments.paypal;
     data.payments.demo = site.payments.demo;
     if (site.rewards) Object.assign(data.rewardRules, site.rewards);
@@ -121,7 +123,9 @@ export const INBOX_SEEN = 'solara-inbox-seen';
 // Lo escrito sin enviar en el chat (campus-chat-store.js) y en «Escríbenos» (feedback.js): vive en la pestaña.
 export const CHAT_DRAFT = 'solara-chat-draft';
 export const FEEDBACK_DRAFT = 'solara-feedback-draft';
-export const forgetWriting = () => { try { for (const key of [CHAT_DRAFT, FEEDBACK_DRAFT]) sessionStorage.removeItem(key); } catch { /* sin almacenamiento no hay nada que borrar */ } };
+// Lo escrito en una tarea que la cuenta todavía no confirmó (coursework.js): queda en el navegador aunque se cierre la página.
+export const WORK_DRAFTS = 'solara-work-drafts';
+export const forgetWriting = () => { try { for (const key of [CHAT_DRAFT, FEEDBACK_DRAFT]) sessionStorage.removeItem(key); localStorage.removeItem(WORK_DRAFTS); } catch { /* sin almacenamiento no hay nada que borrar */ } };
 const CART = 'solara-demo-cart';
 const DEMO_ONLY = ['solara-demo-orders', 'solara-demo-session'];
 const owner = () => { try { return localStorage.getItem(OWNER); } catch { return null; } };
@@ -271,14 +275,19 @@ export async function loadBackend(data) {
     return { loaded: connection.site, discountEmail };
 }
 
+// Otras partes que guardan por su cuenta (coursework.js): `save` termina de guardar y devuelve si no quedó nada sin guardar.
+const savers = new Set();
+export const beforeLogout = (save) => { savers.add(save); };
+
 // Termina cuando el servidor confirmó el cierre. Si falla, la sesión sigue abierta y lanza el error para mostrarlo. Si queda
 // algo sin guardar en la cuenta (la sesión venció o no se aceptó un cambio), al cerrar se perdería: lanza un error con
 // `code: 'unsaved'`, para preguntar, y con `force` cierra de todas formas.
 export async function logout({ force = false } = {}) {
     if (!force) {
+        const kept = (await Promise.all([...savers].map((save) => save()))).every(Boolean);
         await flush();
         if (hasUnsaved()) await flush(); // lo que cambió mientras se enviaba
-        if (hasUnsaved()) {
+        if (hasUnsaved() || !kept) {
             await api('GET', '/api/me', undefined, { timeout: 15_000 }); // sin conexión tampoco se puede cerrar: ese es el aviso
             throw failure(isExpired()
                 ? tr('Tu sesión venció y hay cambios que no se guardaron en tu cuenta. Si entras de nuevo, se guardan.', 'Your session expired and some changes were not saved to your account. If you sign in again, they will be saved.')
@@ -286,8 +295,10 @@ export async function logout({ force = false } = {}) {
         }
     }
     await api('POST', '/api/auth/logout', undefined, { timeout: 15_000 });
+    const { id } = account.user ?? {};
     account.user = null;
     try {
+        if (id) forgetAdminDrafts(localStorage, id);
         // Primero el dueño: es lo que hace que las demás pestañas se vuelvan a cargar.
         for (const key of [OWNER, CHANGED, EARNED, INBOX_SEEN, CART, ...DEMO_ONLY]) localStorage.removeItem(key);
         clearCampus();

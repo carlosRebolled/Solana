@@ -7,7 +7,7 @@ const [WIDTH, HEIGHT, LEFT, RIGHT] = [850, 1100, 60, 790];
 const { ink: INK, soft: SOFT, forest: FOREST, lime: LIME, sage: SAGE } = COLORS;
 const RULE = 'rgba(38, 51, 47, .28)';
 
-const TEXTS = {
+export const TEXTS = {
     es: {
         title: 'Hoja de campo', lead: 'Llena la parte de arriba antes de anotar: así podrás comparar esta visita con la próxima.',
         date: 'Fecha', start: 'Hora de inicio', end: 'Hora de cierre', place: 'Lugar', placeHint: 'sendero, punto de referencia o coordenadas', weather: 'Clima', skies: ['Soleado', 'Nublado', 'Lluvia', 'Viento'],

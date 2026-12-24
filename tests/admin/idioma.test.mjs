@@ -54,6 +54,7 @@ const ON_PURPOSE = {
     'core/site-media.js': [/^El Jobo Beach$/, /^Irazú Volcano$/, ...Object.values(SITE_FOLDERS).map(([saved]) => new RegExp(`^${saved}$`))],
     'core/ui.js': [/^«…»$/], // comillas del lado en español
     'views/agreements.js': [/BECA-7K3Q9M/], // ejemplo de código
+    'views/coursework.js': [/^Español$/], // el botón para escribir o mirar la tarea en español
     'views/layout.js': [/^Español$/], // el botón para cambiar de idioma
     'views/leads.js': [/^Sobre «…»$/, /^Nos pediste que te avisáramos/], // correo para quien usa el sitio en español
     'views/mails.js': [/“Correo saliente”/], // título del README del servidor

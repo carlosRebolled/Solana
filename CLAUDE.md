@@ -9,7 +9,7 @@
 - **`demo`:** GitHub Pages, sin servidor. Aviso «Versión de demostración».
   - Cuenta de estudiante de demostración.
   - Panel con «Administrador» y «Colaborador» de demostración, que usa `site/admin/models/demo/` con datos de ejemplo guardados en el navegador.
-  - Nunca se conecta a datos reales. Si agregas una ruta a la API del panel, agrégala también en `models/demo/server.js`.
+  - Nunca se conecta a datos reales. Si agregas una ruta a la API del panel, agrégala también en `models/demo/` (una prueba lo revisa).
 - **`development`:** tu computadora, con `APP_ENV=development` en `server/.dev.vars`. Cuentas reales y base de datos local, sin cuenta de demostración.
 - **`production`:** Cloudflare, con `APP_ENV: "production"`, que es el valor por defecto. Sin demostración ni pagos simulados.
 
@@ -32,7 +32,13 @@ Respeta las capas de `server/src/` descritas en `server/README.md` → «Arquite
 - **Modelo.** `models/` tiene las llamadas a la API.
 - **Vista.** `views/` tiene funciones puras que devuelven HTML y escapan todo texto con `esc`.
 - **Controlador.** `controllers/` une modelo y vista y maneja los eventos.
-- **Arranque.** `app.js` hace las rutas y el acceso.
+- **Arranque.** `app.js` hace las rutas y el acceso. Cada sección se carga al abrirla: su línea en `SECTIONS` lleva `open: () => import('./controllers/x.js')`, sin importarla arriba.
+- **Ventanas.** `dialog()` abre una ventana y `sheet()` pone un formulario encima sin perder lo escrito en la de abajo (`core/ui.js`).
+- **Ordenar arrastrando.** `bindDragOrder` de `core/drag-order.js` sirve para cualquier lista, junto con sus flechas para el teclado.
+- **Descargas.** Una lista nueva declara sus columnas en `site/js/export-columns.js` y usa `downloadMenu` de `core/html.js`: así tiene CSV y Excel.
+- **Borradores.** `keepDraft(form, { name })` de `core/drafts.js` guarda en el navegador lo escrito en un formulario largo, por cuenta y hasta tres por formulario. Se borra al guardar, al salir sin guardar, al cerrar la sesión (también desde el campus, `site/js/admin-drafts.js`) o a los 14 días.
+- **Fechas.** `scheduleFields` y `postmark` de `views/schedule.js` sirven para todo lo que se programa.
+- **Lo que está vacío.** Usa `emptyArt` de `core/html.js`, con el sello grabado de su sección (`core/stamp.js`).
 - **Pruebas.** Cada vista nueva lleva su prueba en `tests/admin/` (`npm.cmd run test:admin`).
 
 ## Ramas

@@ -1,12 +1,14 @@
 import { renderHelpChat } from './help-chat.js';
 import { renderEditorial } from './editorial.js';
 import { hasAccess, continueCourse } from './entitlements.js';
-import { courses, englishCourses, schools, coursesForSchool, findSchool, pageHref, isForSale, saleState, siteTexts } from './data.js';
+import { courses, englishCourses, schools, pageHref, isForSale, saleState, siteTexts } from './data.js';
 import { applyTexts } from './texts.js';
 import { saleLabel, saleTitleAttr, salePrice, paySoonNote, notifyButton, esc, levelText, usd, videoDuration, getSession, loginToEnrollNotice, pagerButtons } from './ui.js';
+import { calm } from './motion.js';
 import { favoriteButton } from './favorites.js';
 import { paymentsState } from './site-status.js';
 import { photoAttrs, showPhoto } from './photos.js';
+import { shortDate } from './course-sale.js';
 
 // Ancho de la foto en las tarjetas de curso: una, dos o tres por fila. En el celular ocupa el 83 %, pero se escribe 80vw:
 // en una pantalla ×3 de 390 px así alcanza la copia de 960; con 83vw se pasa por 11 px y baja la de 1280.
@@ -135,7 +137,6 @@ function renderFeaturedCourse() {
         </div>`;
 }
 
-const reducedMotionPref = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Portada: 6 cursos por página con paginación numerada (en otras páginas se muestran todos).
 // La portada muestra los cursos de 3 en 3; las demás listas, de 6 en 6.
 const coursesPerPage = document.body.classList.contains('home-ui') ? 3 : 6;
@@ -183,6 +184,9 @@ function courseCard(course) {
     const lessons = course.lessons.length;
     const lessonsText = `${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}`;
     const stat = (label, value, extra = '') => `<div><dt>${esc(label)}</dt><dd${extra}>${value}</dd></div>`;
+    // La duración solo se sabe cuando hay clases abiertas; antes, la casilla dice cuándo se abren (y si falta la fecha, no sale).
+    const time = course.sample ? stat(tr('Duración', 'Length'), '—', ` class="home-course-time" data-course-time="${esc(course.id)}"`)
+        : course.launchDate ? stat(state === 'soon' ? tr('Se abre (estimado)', 'Opens (est.)') : tr('Se abre', 'Opens'), esc(shortDate(course.launchDate, language).text)) : '';
     const mine = state !== 'soon' && hasAccess(course.id) ? continueCourse(course) : null;
     const bottom = mine
         ? `<span class="home-course-price-box"><span class="home-course-price-label">${tr('En tu campus', 'In your campus')}</span><span class="home-course-price is-owned">${mine.status}</span></span>
@@ -204,7 +208,7 @@ function courseCard(course) {
                 <p class="home-course-label">${tr('Descripción', 'Description')}</p>
                 <p class="home-course-text">${esc(description)}</p>
                 <dl class="home-course-stats">
-                    ${stat(tr('Duración', 'Length'), '—', ` class="home-course-time" data-course-time="${esc(course.id)}"`)}
+                    ${time}
                     ${stat(tr('Lecciones', 'Lessons'), esc(lessonsText))}
                     ${stat(tr('Nivel', 'Level'), esc(levelText(course.level)), ' class="home-course-level"')}
                 </dl>
@@ -257,7 +261,7 @@ if (rail) {
     for (const [id, direction] of [['schools-prev', -1], ['schools-next', 1]]) {
         $(id).addEventListener('click', () => rail.scrollBy({
             left: direction * rail.clientWidth * .7,
-            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+            behavior: calm() ? 'instant' : 'smooth'
         }));
     }
 }
@@ -357,7 +361,7 @@ $('course-pages')?.addEventListener('click', (event) => {
     if (!button || button.disabled) return;
     renderCatalog(Number(button.dataset.page));
     const section = $('cursos');
-    if (section && section.getBoundingClientRect().top < 0) section.scrollIntoView({ behavior: reducedMotionPref() ? 'auto' : 'smooth', block: 'start' });
+    if (section && section.getBoundingClientRect().top < 0) section.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
     ($('course-pages').querySelector('[aria-current="page"]') ?? $('course-list').querySelector('a'))?.focus({ preventScroll: true });
 });
 $('level')?.addEventListener('change', renderCatalog);

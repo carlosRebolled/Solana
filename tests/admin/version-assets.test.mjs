@@ -1,10 +1,10 @@
 // Publicación en GitHub Pages: cada script y estilo propio lleva la versión de la publicación.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { publishedBase, publishedUrl, versionFolder, versionHtml, versionJs, withBase, withDemoBanner, withShareUrl } from '../../scripts/version-assets.mjs';
+import { leanCss, leanJs, publishedBase, publishedUrl, versionFolder, versionHtml, versionJs, withBase, withDemoBanner, withShareUrl } from '../../scripts/version-assets.mjs';
 
 test('html: versiona los scripts y estilos propios, no los externos ni los que ya tienen versión', () => {
     const html = '<script src="./js/app.js"></script><link rel="stylesheet" href="../css/ui.css"><link href="https://x.com/a.css"><a href="./blog.html">b</a><script src="./js/a.js?v=1"></script>';
@@ -59,4 +59,46 @@ test('aviso de demostración: primero en la página, en su idioma, y solo al pub
 test('js: versiona los tres tipos de import con la misma versión', () => {
     const code = "import { a } from './a.js';\nimport './b.js';\nconst c = await import('../c.js');\nimport x from 'paquete';";
     assert.equal(versionJs(code, 'abc'), "import { a } from './a.js?v=abc';\nimport './b.js?v=abc';\nconst c = await import('../c.js?v=abc');\nimport x from 'paquete';");
+});
+
+test('campus y panel: al publicar se anuncian juntos los módulos de entrada, con la versión de su import y sin los que se piden al usarlos', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'solara-modulos-'));
+    try {
+        mkdirSync(join(dir, 'js'));
+        writeFileSync(join(dir, 'campus.html'), '<head>\n    <script type="module" src="./js/a.js"></script>\n</head>');
+        writeFileSync(join(dir, 'blog.html'), '<head>\n    <script type="module" src="./js/a.js"></script>\n</head>');
+        writeFileSync(join(dir, 'js/a.js'), "import { b } from './b.js';\nexport { c } from './c.js';\nconst later = () => import('./d.js');\n");
+        writeFileSync(join(dir, 'js/b.js'), "import { c } from './c.js';\nimport './a.js';\n");
+        for (const name of ['c', 'd']) writeFileSync(join(dir, `js/${name}.js`), 'export const c = 1;\n');
+        versionFolder(dir, 'abc');
+        assert.equal(readFileSync(join(dir, 'campus.html'), 'utf8'), '<head>\n    <link rel="modulepreload" href="./js/b.js?v=abc"><link rel="modulepreload" href="./js/c.js?v=abc">\n    <script type="module" src="./js/a.js?v=abc"></script>\n</head>');
+        assert.doesNotMatch(readFileSync(join(dir, 'blog.html'), 'utf8'), /modulepreload/, 'las páginas que ya traen su contenido escrito no lo necesitan');
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('theme-init.js se publica con su versión, que compara con la que pide la página', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'solara-version-'));
+    try {
+        writeFileSync(join(dir, 'theme-init.js'), readFileSync(new URL('../../site/js/theme-init.js', import.meta.url)));
+        versionFolder(dir, 'abc');
+        assert.match(readFileSync(join(dir, 'theme-init.js'), 'utf8'), /var version = 'abc';/);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// esbuild viene con wrangler. Sin espacios ni comentarios, cada archivo tiene que quedar igual antes y después.
+test('al publicar se quitan los comentarios, y ningún script ni estilo cambia lo que hace', async () => {
+    assert.equal(leanJs("// una\nconst a = 'https://x.com'; // dos\n    // tres\nconst b = 2;\n"), "const a = 'https://x.com'; // dos\nconst b = 2;\n");
+    assert.equal(leanCss('/* uno */\n.a { color: red; /* dos */ }\n\n/* tres\n   cuatro */\n.b { top: 0; }\n').replace(/\s+/g, ' ').trim(), '.a { color: red; } .b { top: 0; }');
+    // Una licencia («/*!») se publica: la de las letras debe ir con ellas.
+    assert.equal(leanCss('/*! licencia */\n/* nota */\n.a { top: 0; }'), '/*! licencia */\n.a { top: 0; }');
+    assert.match(leanCss(readFileSync(new URL('../../site/fonts/fonts.css', import.meta.url), 'utf8')), /^\/\*![^*]*Open Font License/);
+    const { transformSync } = await import('esbuild');
+    const site = new URL('../../site/', import.meta.url);
+    const files = readdirSync(site, { recursive: true }).filter((name) => /\.(js|css)$/.test(name));
+    assert.ok(files.length > 150);
+    for (const name of files) {
+        const [code, loader, lean] = [readFileSync(new URL(name.replaceAll('\\', '/'), site), 'utf8'), ...(name.endsWith('.js') ? ['js', leanJs] : ['css', leanCss])];
+        const shape = (text) => transformSync(text, { loader, minifyWhitespace: true, legalComments: 'none' }).code;
+        assert.equal(shape(lean(code)), shape(code), name);
+    }
 });

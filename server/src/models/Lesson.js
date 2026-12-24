@@ -15,6 +15,8 @@ const ofObject = (field) => `CASE WHEN j.type = 'object' THEN json_extract(j.val
 const items = `(SELECT json_group_array(json(CASE WHEN m.old IS NULL THEN j.value ELSE json_set(j.value, '$.lesson', m.new) END))
     FROM json_each(user_state.value) j LEFT JOIN moved m ON ${ofObject('course')} = ?2 AND ${ofObject('lesson')} = m.old
     WHERE j.type = 'object' AND (${KEPT}))`;
+// Lo mismo en un objeto, donde la clave (la pregunta) no cambia y el curso y la clase van dentro de cada valor.
+const entries = items.replace('json_group_array(', 'json_group_object(j.key, ');
 // Lo que el campus guarda por número de clase: [clave, valor nuevo, qué filas].
 const CAMPUS = [
     ['progress', `(SELECT json_group_array(CASE WHEN m.old IS NULL THEN j.value ELSE ?2 || ':' || m.new END)
@@ -23,6 +25,7 @@ const CAMPUS = [
         FROM json_each(user_state.value) j LEFT JOIN moved m ON j.key = ?2 || ':' || m.old WHERE ${KEPT})`, shaped('object')],
     ['marks', items, shaped('array')],
     ['log', items, shaped('array')],
+    ['practice', entries, shaped('object')],
     ['last', "json_set(value, '$.lesson', COALESCE((SELECT new FROM moved WHERE old = json_extract(user_state.value, '$.lesson')), 0))", `${shaped('object')} AND CASE WHEN json_valid(value) THEN json_extract(value, '$.course') END = ?2`]
 ];
 
@@ -95,17 +98,23 @@ export const Lesson = {
 
     // Va al final del curso. Devuelve su posición (se calcula al insertar, así dos clases creadas a la vez no chocan).
     async create(db, id, courseId, data) {
-        const row = await db.prepare(`INSERT INTO lessons (id, course_id, position, title_es, title_en, summary_es, summary_en, guide_es, guide_en, is_preview, duration_s)
-            SELECT ?1, ?2, COALESCE(MAX(position), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 FROM lessons WHERE course_id = ?2 RETURNING position`)
-            .bind(id, courseId, data.title_es, data.title_en, data.summary_es, data.summary_en, data.guide_es ?? '', data.guide_en ?? '', data.is_preview, data.duration_s).first();
+        const row = await db.prepare(`INSERT INTO lessons (id, course_id, position, title_es, title_en, summary_es, summary_en, guide_es, guide_en, is_preview, duration_s, video_language)
+            SELECT ?1, ?2, COALESCE(MAX(position), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11 FROM lessons WHERE course_id = ?2 RETURNING position`)
+            .bind(id, courseId, data.title_es, data.title_en, data.summary_es, data.summary_en, data.guide_es ?? '', data.guide_en ?? '', data.is_preview, data.duration_s, data.video_language ?? null).first();
         return row.position;
     },
+
+    // Copia de una clase, sin su video ni sus archivos. `courseId`: el curso donde queda; `titles`: el nombre de la copia (si no viene,
+    // el mismo); `position`: su número (si no viene, al final). `preview`: si puede seguir siendo de vista previa.
+    copyStatement: (db, id, { from, courseId, titles = null, position = null, preview = false }) => db.prepare(`INSERT INTO lessons (id, course_id, position, title_es, title_en, summary_es, summary_en, guide_es, guide_en, is_preview, video_language)
+        SELECT ?1, ?2, COALESCE(?3, (SELECT COALESCE(MAX(position), 0) + 1 FROM lessons WHERE course_id = ?2)), COALESCE(?4, title_es), COALESCE(?5, title_en), summary_es, summary_en, guide_es, guide_en, CASE WHEN ?6 THEN is_preview ELSE 0 END, video_language FROM lessons WHERE id = ?7`)
+        .bind(id, courseId, position, titles?.title_es ?? null, titles?.title_en ?? null, Number(preview), from),
 
     // `version`: igual que en Course.update. El video no cambia updated_at: se sube aparte y no está en el formulario.
     async update(db, id, data, version = null) {
         const now = new Date().toISOString();
-        const result = await db.prepare('UPDATE lessons SET title_es = ?, title_en = ?, summary_es = ?, summary_en = ?, guide_es = ?, guide_en = ?, is_preview = ?, duration_s = COALESCE(?, duration_s), updated_at = ? WHERE id = ? AND (? IS NULL OR updated_at = ?)')
-            .bind(data.title_es, data.title_en, data.summary_es, data.summary_en, data.guide_es ?? '', data.guide_en ?? '', data.is_preview, data.duration_s, now, id, version, version).run();
+        const result = await db.prepare('UPDATE lessons SET title_es = ?, title_en = ?, summary_es = ?, summary_en = ?, guide_es = ?, guide_en = ?, is_preview = ?, duration_s = COALESCE(?, duration_s), video_language = CASE WHEN ? THEN ? ELSE video_language END, updated_at = ? WHERE id = ? AND (? IS NULL OR updated_at = ?)')
+            .bind(data.title_es, data.title_en, data.summary_es, data.summary_en, data.guide_es ?? '', data.guide_en ?? '', data.is_preview, data.duration_s, Number(data.video_language !== undefined), data.video_language ?? null, now, id, version, version).run();
         return result.meta.changes ? now : null;
     },
 

@@ -7,7 +7,7 @@ import { Settings } from './site.js';
 
 export const PAGES = [
     ['index', tr('Portada', 'Home page')], ['organizaciones', tr('Organizaciones', 'Organizations')], ['catalogo', tr('Cursos', 'Courses')], ['curso', tr('Página de un curso', 'Course page')],
-    ['blog', 'Blog'], ['articulo', tr('Artículo del blog', 'Blog post')], ['pago', tr('Pago', 'Checkout')], ['login', tr('Entrar y crear cuenta', 'Sign in and create an account')],
+    ['practica', tr('Practica: lee un paisaje', 'Practice: read a landscape')], ['blog', 'Blog'], ['articulo', tr('Artículo del blog', 'Blog post')], ['pago', tr('Pago', 'Checkout')], ['login', tr('Entrar y crear cuenta', 'Sign in and create an account')],
     ['campus', 'Campus'], ['clase', tr('Clase', 'Lesson')], ['certificado', tr('Certificado', 'Certificate')], ['404', tr('Página no encontrada', 'Page not found')]
 ];
 
@@ -24,8 +24,10 @@ export function merge(pages, changes) {
     const items = new Map();
     for (const { page, texts } of pages) {
         for (const text of texts) {
-            const item = items.get(text.key) ?? { ...text, pages: [] };
+            const item = items.get(text.key) ?? { ...text, pages: [], places: {} };
             if (!item.pages.includes(page)) item.pages.push(page);
+            // En qué parte de cada página sale: la primera, si se repite.
+            item.places[page] ??= text.place;
             items.set(text.key, item);
         }
     }

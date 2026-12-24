@@ -6,12 +6,16 @@ import { sessionEnded } from '../core/events.js';
 import { plural } from '../core/format.js';
 import { busy, confirmAction, dialog, fail, toast } from '../core/ui.js';
 import { Chats, Templates } from '../models/chat.js';
-import { isAvailable, setAvailable, setViewing, setWaiting } from './chat-presence.js';
+import { Feedback } from '../models/site.js';
+import { Handoffs, Notes } from '../models/team.js';
+import { deskCount } from '../views/team.js';
+import { WRITTEN, forgetWritten, isAvailable, setAvailable, setViewing, setWaiting } from './chat-presence.js';
+import { handBack, mountDesk, passOn } from './team.js';
+import { suggestCall } from './calls.js';
 import * as view from '../views/chat.js';
 
 const TYPING_EVERY = 4_000;
 const LIST_EVERY = 10_000;
-const STORE = 'solara-panel-chat';
 
 // Cada cuánto se pregunta: seguido mientras se conversa, menos cuando no pasa nada, y poco si nadie toca la página.
 export const nextSync = ({ now, activity, touched }) => (now - touched > 5 * 60_000 ? 30_000 : now - activity < 2 * 60_000 ? 3_000 : 10_000);
@@ -26,12 +30,12 @@ let timer = null;
 
 function remember() {
     if (memory?.owner === session.me.id) return memory;
-    memory = { owner: session.me.id, state: 'waiting', q: '', list: null, pages: 1, scroll: 0, open: new Map(), written: new Map() };
+    memory = { owner: session.me.id, state: 'waiting', q: '', list: null, pages: 1, scroll: 0, open: new Map(), written: new Map(), notes: false };
     try {
-        const saved = JSON.parse(sessionStorage.getItem(STORE));
+        const saved = JSON.parse(sessionStorage.getItem(WRITTEN));
         // Lo que se estaba enviando al cerrar quizá llegó: si ya está en la conversación, se quita al cargarla.
         if (saved?.owner === memory.owner) memory.written = new Map(saved.written.map(([id, item]) => [id, { ...item, pending: item.pending.map((one) => ({ ...one, state: 'failed' })) }]));
-        else sessionStorage.removeItem(STORE);
+        else sessionStorage.removeItem(WRITTEN);
     } catch { /* sin nada guardado */ }
     return memory;
 }
@@ -42,12 +46,12 @@ function writtenIn(id) {
 }
 function keep() {
     const written = [...memory.written].filter(([, item]) => item.draft || item.pending.length);
-    try { if (written.length) sessionStorage.setItem(STORE, JSON.stringify({ owner: memory.owner, written })); else sessionStorage.removeItem(STORE); } catch { /* sin almacenamiento: dura lo que la página */ }
+    try { if (written.length) sessionStorage.setItem(WRITTEN, JSON.stringify({ owner: memory.owner, written })); else sessionStorage.removeItem(WRITTEN); } catch { /* sin almacenamiento: dura lo que la página */ }
 }
 // Al cerrar la sesión no queda nada escrito en este navegador.
 export function forgetDrafts() {
     memory = null;
-    try { sessionStorage.removeItem(STORE); } catch { /* sin almacenamiento */ }
+    forgetWritten();
 }
 
 const $ = (id) => live.el.querySelector(`#${id}`);
@@ -77,11 +81,12 @@ async function open({ el, query, id = null }) {
     live = page;
     touched = Date.now();
     setViewing(id);
-    el.innerHTML = view.chatPage({ id, state, q: saved.q, list: saved.list, available: isAvailable(), byEmail: can('users') });
+    el.innerHTML = view.chatPage({ id, state, q: saved.q, list: saved.list, available: isAvailable(), byEmail: can('users'), answers: can('mail') });
     $('chat-list').scrollTop = saved.scroll;
     bindPage(page);
     // La que ya se había abierto se ve de inmediato y después se pone al día.
     if (id && saved.open.has(id)) drawConversation(page, saved.open.get(id));
+    if (!id && can('feedback')) Feedback.counts().then((counts) => { page.messages = counts.open; if (alive(page)) drawRest(page); }, () => { /* sin la cifra, lo demás sale igual */ });
     await Promise.all([loadList(page), id ? loadConversation(page) : null]);
     if (!alive(page)) return;
     poke(page);
@@ -104,14 +109,19 @@ async function loadList(page) {
     // La que se está atendiendo no desaparece de la lista al responderla: sale cuando se pasa a otra.
     const before = memory.list?.chats.findIndex((chat) => chat.id === page.id) ?? -1;
     if (page.id && before >= 0 && !q && !seen.has(page.id)) chats.splice(Math.min(before, chats.length), 0, page.data?.chat ?? memory.list.chats[before]);
-    memory.list = { chats, total: Math.max(loaded[0].total, chats.length), counts: loaded[0].counts };
+    memory.list = { chats, total: Math.max(loaded[0].total, chats.length), counts: loaded[0].counts, next: loaded[0].next };
     page.listAt = Date.now();
     setWaiting(loaded[0].waiting);
     drawList(page);
 }
 function drawList(page) {
-    put($('chat-filters'), view.filters({ id: page.id, state: memory.state, counts: memory.list?.counts }));
-    put($('chat-list'), view.chatList({ list: memory.list, id: page.id, state: memory.state, q: memory.q }));
+    put($('chat-filters'), view.filters({ id: page.id, state: memory.state, counts: memory.list?.counts, answers: can('mail') }));
+    put($('chat-list'), view.chatList({ list: memory.list, id: page.id, state: memory.state, q: memory.q, answers: can('mail') }));
+    drawRest(page);
+}
+// Sin ninguna abierta.
+function drawRest(page) {
+    if (!page.id && memory.list) put($('chat-open'), view.blank({ list: memory.list, messages: page.messages ?? null }));
 }
 // Lo último que se supo de una conversación, sin esperar a la próxima vez que se pida la lista.
 function updateRow(page, chat) {
@@ -159,6 +169,9 @@ function drawConversation(page, data) {
         if (!data.chat.unread) page.unreadFrom = 0;
         bindConversation(page);
         grow();
+        const target = { type: 'chat', id: page.id, name };
+        page.desk = mountDesk($('chat-desk'), target, data.desk, { onChange: (desk) => { page.data.desk = desk; updateRow(page, { ...page.data.chat, notes: desk.notes.length }); drawHead(page); } });
+        showNotes(page, memory.notes);
     }
     drawHead(page);
     drawMessages(page, { to: first ? 'start' : 'stay' });
@@ -166,8 +179,24 @@ function drawConversation(page, data) {
 
 function drawHead(page) {
     const { chat, student } = page.data;
-    put($('chat-head'), view.chatHead({ chat, student, typing: page.typing, me: session.me.id, details: page.details, state: memory.state, profile: can('users') ? student.id : null }));
+    put($('chat-head'), view.chatHead({ chat, student, typing: page.typing, me: session.me.id, details: page.details, state: memory.state, profile: can('users') ? student.id : null, canCall: can('calls'), desk: deskCount(page.data.desk), notes: !$('chat-desk').hidden, canPass: !can('mail') }));
+    put($('chat-handoff'), view.chatHandoff({ chat, desk: page.data.desk, answers: can('mail') }));
     put($('chat-notice'), view.chatNotice({ closed: chat.status === 'closed', offline: page.offline, name: student.name, active: student.active }));
+}
+
+// Notas y tareas: al lado de la conversación, o encima si no hay ancho. Quedan como se dejaron al pasar a otra.
+function showNotes(page, open) {
+    memory.notes = open;
+    $('chat-desk').hidden = !open;
+    $('chat-open').classList.toggle('has-desk', open);
+}
+// Otra persona del equipo escribió una nota, o la conversación cambió de manos.
+async function freshDesk(page) {
+    const desk = await Notes.of('chat', page.id).catch(() => null);
+    if (!desk || !alive(page)) return;
+    page.data.desk = desk;
+    page.desk.draw(desk);
+    drawHead(page);
 }
 
 const atEnd = () => { const log = $('chat-log'); return log.scrollHeight - log.scrollTop - log.clientHeight < 80; };
@@ -275,8 +304,10 @@ async function sync(page) {
     const fresh = merge(data, answer.messages);
     settle(page.id, answer.messages);
     data.studentReadId = answer.studentReadId;
+    const moved = answer.chat.escalatedAt !== data.chat.escalatedAt || answer.chat.notes !== data.desk.notes.length;
     data.chat = answer.chat;
     if (!alive(page)) return false;
+    if (moved) freshDesk(page);
     const theirs = fresh.filter((message) => !message.fromTeam);
     if (fresh.length || answer.studentTyping) page.activity = Date.now();
     page.typing = answer.studentTyping;
@@ -419,6 +450,7 @@ function bindPage(page) {
         memory.pages += 1;
         busy(event.target, () => loadList(page));
     });
+    $('chat-open').addEventListener('click', (event) => { const button = event.target.closest('#chat-rest-saved'); if (button) busy(button, manageTemplates); });
     let wait = null;
     const search = () => {
         clearTimeout(wait);
@@ -446,6 +478,23 @@ const CHANGES = {
     close: [{ status: 'closed' }, tr('Conversación cerrada.', 'Conversation closed.'), 'reopen'], reopen: [{ status: 'open' }, tr('Conversación abierta de nuevo.', 'Conversation reopened.'), 'close']
 };
 
+// Pasarla a la administración, devolverla con una respuesta o retomarla.
+function handOver(page, button) {
+    const target = { type: 'chat', id: page.id, name: page.data.student.name };
+    const apply = ({ chat, desk }) => {
+        if (!alive(page)) return;
+        page.data.desk = desk;
+        updateRow(page, chat);
+        page.desk.draw(desk);
+        drawHead(page);
+        page.listAt = 0;
+        poke(page);
+    };
+    if (button.dataset.chat === 'pass') return passOn(target, apply);
+    if (button.dataset.chat === 'return') return handBack(target, page.data.desk.handoff, apply);
+    return busy(button, async () => { apply(await Handoffs.settle('chat', page.id)); toast(tr('La conversación está otra vez con el equipo.', 'The conversation is back with the team.')); });
+}
+
 function bindConversation(page) {
     const box = $('chat-open');
     const log = $('chat-log');
@@ -456,6 +505,15 @@ function bindConversation(page) {
         const { pending } = writtenIn(page.id);
         const item = pending.find((entry) => entry.clientId === (button.dataset.retry ?? button.dataset.discard));
         if (button.id === 'chat-details') { page.details = !page.details; drawHead(page); }
+        else if (button.id === 'chat-notes') {
+            showNotes(page, $('chat-desk').hidden);
+            // En el teléfono las notas toman el lugar de las opciones: las dos juntas no dejan ver la conversación.
+            if (memory.notes && box.querySelector('.chat-toggle-phone').offsetParent) page.details = false;
+            drawHead(page);
+            if (memory.notes && matchMedia('(pointer: fine)').matches) $('chat-desk').querySelector('textarea').focus();
+        } else if (button.closest('#chat-handoff') && button.dataset.seen) busy(button, async () => { await Handoffs.seen(button.dataset.seen); await freshDesk(page); });
+        else if (['pass', 'return', 'retake'].includes(button.dataset.chat)) handOver(page, button);
+        else if (button.dataset.chat === 'call') busy(button, () => suggestCall({ chat: page.id, name: page.data.student.name }));
         else if (button.id === 'chat-earlier') loadEarlier(page);
         else if (button.id === 'chat-jump') { page.missed = 0; log.scrollTop = log.scrollHeight; log.focus({ preventScroll: true }); poke(page); }
         else if (button.id === 'chat-send') send(page);

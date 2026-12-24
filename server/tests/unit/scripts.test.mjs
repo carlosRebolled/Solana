@@ -83,7 +83,8 @@ test('--reset en producción pide escribir «reemplazar»; cualquier otra respue
 });
 
 // La guía (server/README.md → «Respaldo y reversión») se copia y se pega en una base real: se prueba tal como está escrita.
-for (const [last, added, what] of [['0012_indexes_and_details.sql', 28, '17 columnas y 11 índices'], ['0014_notifications.sql', 27, '2 tablas (22 columnas), 3 índices y 2 columnas'], ['0015_chat.sql', 33, '4 tablas (29 columnas), 3 índices y 1 columna']]) test(`revertir la migración ${last.slice(0, 4)}: los pasos de la guía dejan la base como antes y se puede volver a aplicar`, () => {
+for (const [last, added, what] of [['0012_indexes_and_details.sql', 28, '17 columnas y 11 índices'], ['0014_notifications.sql', 27, '2 tablas (22 columnas), 3 índices y 2 columnas'], ['0015_chat.sql', 33, '4 tablas (29 columnas), 3 índices y 1 columna'],
+    ['0016_lesson_practice.sql', 24, '2 tablas (22 columnas), 1 índice y 1 columna'], ['0017_team_desk.sql', 41, '3 tablas (31 columnas), 9 índices y 1 columna'], ['0018_scheduled_notices.sql', 27, '1 tabla (23 columnas), 2 índices y 2 columnas'], ['0019_reviews.sql', 16, '1 tabla (14 columnas) y 2 índices'], ['0020_course_work.sql', 63, '4 tablas (56 columnas), 6 índices y 1 disparador'], ['0021_calls.sql', 32, '2 tablas (29 columnas) y 3 índices']]) test(`revertir la migración ${last.slice(0, 4)}: los pasos de la guía dejan la base como antes y se puede volver a aplicar`, () => {
     const folder = new URL('../../migrations/', import.meta.url);
     const sqlite = new DatabaseSync(':memory:');
     const apply = (file) => sqlite.exec(readFileSync(new URL(file, folder), 'utf8'));
@@ -102,4 +103,15 @@ for (const [last, added, what] of [['0012_indexes_and_details.sql', 28, '17 colu
     assert.equal(sqlite.prepare('SELECT count(*) AS total FROM d1_migrations').get().total, 0);
     apply(last);
     assert.deepEqual(shape(), after);
+});
+
+test('revertir las tareas y las llamadas se lleva sus avisos, que en el sitio anterior no abrirían nada, y deja los demás', () => {
+    const sqlite = new DatabaseSync(':memory:');
+    const folder = new URL('../../migrations/', import.meta.url);
+    sqlite.exec('CREATE TABLE d1_migrations (name TEXT)');
+    readdirSync(folder).filter((file) => file.endsWith('.sql')).sort().forEach((file) => sqlite.exec(readFileSync(new URL(file, folder), 'utf8')));
+    const kinds = ['assignment', 'assignment_due', 'assignment_graded', 'assignment_returned', 'call_today', 'call_confirmed', 'chat', 'notice'];
+    for (const kind of kinds) sqlite.prepare("INSERT INTO notifications (id, event_key, kind, audience, title_es, title_en, created_at) VALUES (?1, ?1, ?1, 'all', 'x', 'x', '2026-12-23')").run(kind);
+    for (const number of ['0020', '0021']) sqlite.exec(readFileSync(new URL('../../README.md', import.meta.url), 'utf8').split(`**Migración ${number}**`)[1].match(/```sql\r?\n([\s\S]*?)```/)[1]);
+    assert.deepEqual(sqlite.prepare('SELECT kind FROM notifications ORDER BY kind').all().map((row) => row.kind), ['chat', 'notice']);
 });

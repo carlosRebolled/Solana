@@ -52,7 +52,7 @@ export function articleHead(post) {
         jsonLd: [{
             '@context': 'https://schema.org', '@type': 'BlogPosting',
             headline: title, description, image: `${SITE}/media/${post.image}.jpg`, inLanguage: lang, mainEntityOfPage: url,
-            datePublished: post.published_at, dateModified: post.updated_at,
+            datePublished: post.published_at, dateModified: post.published_at > post.updated_at ? post.published_at : post.updated_at,
             author: school, publisher: { ...school, logo: { '@type': 'ImageObject', url: `${SITE}/media/solara-flor.png` } }
         }, breadcrumbs(lang, [['Blog', `${SITE}/blog`], [title, url]])]
     };

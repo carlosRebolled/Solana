@@ -2,15 +2,14 @@
 // junto al carrito (junto al idioma donde no hay carrito, y en la barra del panel). Al presionarlo
 // se abre un menú pequeño para escoger el modo. La elección se guarda en el navegador y
 // theme-init.js la aplica antes de pintar la página. Los colores están en theme.css.
+import { calm } from './motion.js';
+
 const KEY = 'solara-theme';
 const root = () => document.documentElement;
 
 export const THEMES = ['dark', 'black', 'brown', 'light'];
 const valid = (theme) => (THEMES.includes(theme) ? theme : 'dark');
 export const currentTheme = () => valid(root().dataset.theme);
-
-// Sin animación si la persona pidió menos movimiento (en su sistema o en «Detener animaciones»).
-export const calm = () => root().hasAttribute('data-a11y-calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Cambia el modo con una transición suave: los colores se funden en menos de medio segundo, sin
 // bloquear la página (se puede tocar otro modo enseguida; cuenta el último). No se usa una animación

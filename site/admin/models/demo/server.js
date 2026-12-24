@@ -8,6 +8,8 @@ import { ApiError } from '../api.js';
 import { saleOf, schoolToday } from '../../../js/course-sale.js';
 import { courses as siteCourses, demoAccount } from '../../../js/data.js';
 import { staticPosts } from '../../../js/posts.js';
+import { POST_AHEAD, ScheduleProblem, publishedAt, scheduleMoment } from '../../../js/schedule-rules.js';
+import { copyId, copyTitles } from '../../../js/copy-rules.js';
 import { mediaUses, usesOf } from '../../../js/media-uses.js';
 import { slugify } from '../../../js/slug.js';
 import { noteInEnglish } from '../../../js/server-messages.js';
@@ -15,9 +17,17 @@ import { changedMeanwhile, STALE_TEXT } from '../../../js/changed-meanwhile.js';
 import { load, save, newId, sessionUser, startSession, endSession, demoIp, DEMO_ACCOUNTS } from './store.js';
 import { tr, lang, inLang, locale } from '../../core/language.js';
 import { needsTranslation } from '../../core/course-missing.js';
-import { chatRoutes } from './chat.js';
+import { callRoutes } from './calls.js';
+import { chatPerson, chatRoutes } from './chat.js';
+import { courseworkRoutes } from './coursework.js';
 import { feedbackCounts, feedbackRoutes } from './feedback.js';
+import { noticeRoutes } from './notices.js';
 import { listRoutes } from './lists.js';
+import { copyDemoQuestions, learningOf, learningRoutes } from './learning.js';
+import { teamRoutes } from './team.js';
+import { passwordRoutes } from './passwords.js';
+import { homeDetail, homeRoutes } from './home.js';
+import { withoutFaqTexts } from '../../../js/home-content.js';
 
 // ---------- Utilidades ----------
 
@@ -48,11 +58,14 @@ const ABILITIES = {
     blog: (user) => ['admin', 'editor'].includes(user?.role),
     feedback: (user) => ['admin', 'editor'].includes(user?.role),
     chat: (user) => ['admin', 'editor'].includes(user?.role),
+    calls: (user) => ['admin', 'editor'].includes(user?.role),
     sales: (user) => user?.role === 'admin',
     leads: (user) => user?.role === 'admin',
     users: (user) => user?.role === 'admin',
     mail: (user) => user?.role === 'admin',
     notify: (user) => ['admin', 'editor'].includes(user?.role),
+    coursework: (user) => ['admin', 'editor'].includes(user?.role),
+    team: (user) => ['admin', 'editor'].includes(user?.role),
     settings: (user) => user?.role === 'admin',
     audit: (user) => user?.role === 'admin'
 };
@@ -205,7 +218,7 @@ route('POST', '/api/auth/login', () => fail(403, 'En la versión de demostració
 route('POST', '/api/auth/logout', () => { endSession(); return { ok: true }; });
 route('GET', '/api/admin/me', () => {
     const user = authorize('catalog');
-    return { user: { id: user.id, name: user.full_name, email: user.email, role: user.role }, permissions: Object.fromEntries(Object.keys(ABILITIES).map((key) => [key, ABILITIES[key](user)])) };
+    return { user: { id: user.id, name: user.full_name, email: user.email, role: user.role, hasPassword: true }, permissions: Object.fromEntries(Object.keys(ABILITIES).map((key) => [key, ABILITIES[key](user)])) };
 });
 
 // Servicio de correo de ejemplo: tres correos del sitio más los que se anoten aquí.
@@ -213,19 +226,23 @@ const mailStatus = (data) => ({ configured: true, provider: 'google', from: 'inf
 
 // Inicio
 // Lo último que hizo esta persona o, con el permiso del registro, todo el equipo (como en AdminService).
-const recentWork = (data, user) => data.audit.filter((entry) => ABILITIES.audit(user) || (entry.user_id === user.id && entry.action !== 'export')).slice(0, 6)
+const recentWork = (data, user) => data.audit.filter((entry) => ABILITIES.audit(user) || (entry.user_id === user.id && !['export', 'media.import'].includes(entry.action))).slice(0, 6)
     .map((entry) => { const { id, at, action, target, detail, full_name: author } = entry; return { id, at, action, target, ...lists.targetNames(data, entry), detail, ...(ABILITIES.audit(user) ? { author } : {}) }; });
-route('GET', '/api/admin/stats', () => {
+route('GET', '/api/admin/stats', (params, body, query) => {
     const user = authorize('catalog');
+    const days = [7, 90].find((value) => String(value) === query.get('days')) ?? 30;
     const data = load();
     const published = new Set(data.courses.filter((course) => course.status === 'published').map((course) => course.id));
     const publishedLessons = data.lessons.filter((lesson) => published.has(lesson.course_id));
     const counts = {};
     for (const course of data.courses) counts[course.status] = (counts[course.status] ?? 0) + 1;
-    const base = { courses: counts, lessons: { total: publishedLessons.length, withVideo: publishedLessons.filter((lesson) => lesson.video_key).length }, newFeedback: feedbackCounts(data.feedback).new, messages: feedbackCounts(data.feedback), completedLessons: data.progress.length, recent: recentWork(data, user) };
+    const base = { coursework: coursework.waiting(), courses: counts, lessons: { total: publishedLessons.length, withVideo: publishedLessons.filter((lesson) => lesson.video_key).length }, newFeedback: feedbackCounts(data.feedback, team.aside(user)).new, messages: feedbackCounts(data.feedback, team.aside(user)), completedLessons: data.progress.length, recent: recentWork(data, user) };
     if (!ABILITIES.sales(user)) return base;
-    const since = new Date(Date.now() - 30 * 864e5).toISOString();
+    const [since, before] = [1, 2].map((times) => new Date(Date.now() - times * days * 864e5).toISOString());
+    // Cuántas filas son de este periodo y cuántas del anterior, por su fecha.
+    const split = (rows, field) => ({ recent: rows.filter((row) => row[field] > since).length, previous: rows.filter((row) => row[field] > before && row[field] <= since).length });
     const paid = data.orders.filter((order) => order.status === 'paid');
+    const earlier = paid.filter((order) => order.paid_at > before && order.paid_at <= since);
     const daily = {};
     for (const order of paid.filter((item) => item.paid_at > since)) {
         const day = order.paid_at.slice(0, 10);
@@ -240,16 +257,19 @@ route('GET', '/api/admin/stats', () => {
     return {
         ...base,
         // Cursos que ya se pueden comprar y tienen interesados a los que todavía no se les avisó.
+        paymentsOpen: true,
         pendingNotices: data.courses.filter((course) => onSale(course) && saleOf(course).price !== null).sort(byTitle)
             .map((course) => ({ course: course.id, ...titles(data, course.id), total: leads.filter((lead) => lead.course_id === course.id && !lead.notified_at && !lead.enrolled).length }))
             .filter((item) => item.total),
         // En la demostración no se envían correos: el contador muestra un ejemplo fijo.
         mail: mailStatus(data),
-        students: { total: students.length, recent: students.filter((item) => item.created_at > since).length },
+        days,
+        students: { total: students.length, ...split(students, 'created_at') },
         // En la demostración todos los pedidos son de prueba: no cuentan como ingresos reales.
-        revenue: { orders: 0, total: 0, recent: 0 },
-        demoRevenue: { orders: paid.length, total: paid.reduce((sum, order) => sum + order.total, 0) },
+        revenue: { orders: 0, total: 0, recent: 0, recentOrders: 0, previous: 0, previousOrders: 0 },
+        demoRevenue: { orders: paid.length, total: paid.reduce((sum, order) => sum + order.total, 0), previous: earlier.reduce((sum, order) => sum + order.total, 0), previousOrders: earlier.length },
         enrollments: data.enrollments.length,
+        access: split(data.enrollments, 'granted_at'),
         daily: Object.values(daily).sort((a, b) => a.day.localeCompare(b.day)),
         topCourses: Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, total]) => ({ id, ...titles(data, id), total })),
         recentOrders: [...data.orders].sort(byDate('created_at')).slice(0, 6).map((order) => orderRow(data, order))
@@ -259,14 +279,17 @@ route('GET', '/api/admin/stats', () => {
 // Blog (mismas reglas que server/src/controllers/admin/PostController.js)
 // Sin título en español se usa el inglés; sin título en inglés se guarda vacío, porque el sitio ya usa el español donde falta.
 const POST_TOPICS = ['campo', 'biodiversidad', 'educacion'];
+const scheduled = (work) => { try { return work(); } catch (error) { if (error instanceof ScheduleProblem) fail(400, error.message, error.field); throw error; } };
 function postInput(data, body) {
-    const status = oneOf(body.status, ['draft', 'published'], 'status', 'draft');
+    const state = oneOf(body.status, ['draft', 'published', 'scheduled'], 'status', 'draft');
+    const status = state === 'draft' ? 'draft' : 'published';
+    const moment = state === 'scheduled' ? scheduled(() => scheduleMoment(body.publish_on, body.publish_time, { ahead: POST_AHEAD })) : null;
     const topic = oneOf(body.topic, POST_TOPICS, 'topic', 'educacion');
     const course_id = body.course_id || null;
     if (course_id && !data.courses.some((course) => course.id === course_id)) fail(400, 'El curso relacionado no existe.', 'course_id');
     const [body_en, body_es] = [text(body.body_en, 'body_en', { max: 20000 }), text(body.body_es, 'body_es', { max: 20000 })];
     if (status === 'published' && Math.max(body_en.length, body_es.length) < 20) fail(400, 'Para publicar, escribe el texto del artículo (al menos 20 caracteres).', 'body_en');
-    return {
+    return { state, moment, input: {
         status, topic, image: slug(body.image || 'field', 'image'), course_id,
         title_es: bilingual(body, 'title', { required: true, min: 3, max: 160 }).title_es, title_en: text(body.title_en, 'title_en', { max: 160 }),
         excerpt_es: text(body.excerpt_es, 'excerpt_es', { max: 400 }), excerpt_en: text(body.excerpt_en, 'excerpt_en', { max: 400 }),
@@ -275,11 +298,11 @@ function postInput(data, body) {
         seo_description_es: text(body.seo_description_es, 'seo_description_es', { max: 170 }), seo_description_en: text(body.seo_description_en, 'seo_description_en', { max: 170 }),
         image_alt_es: text(body.image_alt_es, 'image_alt_es', { max: 200 }), image_alt_en: text(body.image_alt_en, 'image_alt_en', { max: 200 }),
         sources: text(body.sources, 'sources', { max: 4000 })
-    };
+    } };
 }
 // Falta el título o el texto en ese idioma (1 o 0).
 const lacks = (post, language) => Number(!post[`title_${language}`]?.trim() || !post[`body_${language}`]?.trim());
-const postSummary = (data, post) => ({ id: post.id, status: post.status, topic: post.topic, image: post.image, course_id: post.course_id, title_es: post.title_es, title_en: post.title_en, author_id: post.author_id, author_name: userName(data, post.author_id)?.full_name ?? null, published_at: post.published_at, updated_at: post.updated_at, missing_en: lacks(post, 'en'), missing_es: lacks(post, 'es') });
+const postSummary = (data, post) => ({ id: post.id, status: post.status, topic: post.topic, image: post.image, course_id: post.course_id, title_es: post.title_es, title_en: post.title_en, author_id: post.author_id, author_name: userName(data, post.author_id)?.full_name ?? null, published_at: post.published_at, updated_at: post.updated_at, missing_en: lacks(post, 'en'), missing_es: lacks(post, 'es'), notes: team.notesOf('post', post.id).length });
 route('GET', '/api/admin/posts', () => {
     authorize('blog');
     const data = load();
@@ -290,21 +313,33 @@ route('POST', '/api/admin/posts', (params, body) => {
     const user = authorize('blog');
     const data = load();
     const id = identifier(body);
-    const input = postInput(data, body);
+    const { state, moment, input } = postInput(data, body);
     if (data.posts.some((post) => post.id === id)) conflict('Ya existe un artículo con ese identificador.', 'id');
-    data.posts.push({ id, ...input, author_id: user.id, published_at: input.status === 'published' ? now() : null, created_at: now(), updated_at: now() });
-    commit(user, 'post.create', id, { title: input.title_es, status: input.status });
-    return { id };
+    const published_at = publishedAt(null, state, moment);
+    data.posts.push({ id, ...input, author_id: user.id, published_at, created_at: now(), updated_at: now() });
+    commit(user, 'post.create', id, { title: input.title_es, status: state, ...(moment ? { publish_at: moment } : {}) });
+    return { id, published_at };
 });
 route('PUT', '/api/admin/posts/:id', ({ id }, body) => {
     const user = authorize('blog');
     const data = load();
     const post = data.posts.find((item) => item.id === id) ?? notFound('Artículo no encontrado.');
-    const input = postInput(data, body);
+    const { state, moment, input } = postInput(data, body);
     checkVersion(post, body);
-    Object.assign(post, input, { published_at: input.status === 'published' ? (post.published_at ?? now()) : post.published_at, updated_at: now() });
-    commit(user, 'post.update', id, { title: input.title_es, status: input.status });
-    return { ok: true, updated_at: post.updated_at };
+    Object.assign(post, input, { published_at: scheduled(() => publishedAt(post, state, moment)), updated_at: now() });
+    commit(user, 'post.update', id, { title: input.title_es, status: state, ...(moment ? { publish_at: moment } : {}) });
+    return { ok: true, updated_at: post.updated_at, published_at: post.published_at };
+});
+route('POST', '/api/admin/posts/:id/duplicate', ({ id }) => {
+    const user = authorize('blog');
+    const post = load().posts.find((item) => item.id === id) ?? notFound('Artículo no encontrado.');
+    let turn = 1;
+    while (load().posts.some((item) => item.id === copyId(id, turn))) turn += 1;
+    const copy = copyId(id, turn);
+    const names = copyTitles(post);
+    load().posts.push({ ...post, ...names, id: copy, status: 'draft', author_id: user.id, published_at: null, created_at: now(), updated_at: now() });
+    commit(user, 'post.duplicate', copy, { title: names.title_es, from: id });
+    return { id: copy };
 });
 route('DELETE', '/api/admin/posts/:id', ({ id }) => {
     const user = authorize('blog');
@@ -372,9 +407,30 @@ route('GET', '/api/admin/courses/:id', ({ id }) => {
     const data = load();
     const course = data.courses.find((item) => item.id === id) ?? notFound('Curso no encontrado.');
     // Aquí el video no cambia de nombre al mover la clase, y lo creado en este navegador no llega al sitio (`on_site`).
-    const lessons = lessonsOf(data, id).map((lesson) => ({ ...lesson, files: lesson.files ?? [], ...(lesson.video_key?.startsWith('static:') && { video_url: `./media/${lesson.video_key.slice(7)}` }) }));
+    const lessons = lessonsOf(data, id).map((lesson) => ({ ...lesson, video_language: lesson.video_language === undefined && lesson.video_key?.startsWith('static:') ? 'es' : lesson.video_language ?? null, files: lesson.files ?? [], ...learningOf(lesson.id), ...(lesson.video_key?.startsWith('static:') && { video_url: `./media/${lesson.video_key.slice(7)}` }) }));
     const completions = lessons.map((lesson) => ({ position: lesson.position, total: data.progress.filter((row) => row.lesson_id === lesson.id).length })).filter((row) => row.total);
     return { course: { ...course, on_site: siteCourses.some((item) => item.id === id) }, lessons, enrollments: studentsOf(data, id), completions };
+});
+// Lo mismo que CatalogService.coursePreview, con las clases de este navegador.
+route('GET', '/api/admin/courses/:id/preview', ({ id }) => {
+    authorize('catalog');
+    const data = load();
+    const course = data.courses.find((item) => item.id === id) ?? notFound('Curso no encontrado.');
+    const lessons = lessonsOf(data, id);
+    const either = (a, b) => a || b || '';
+    const status = ['draft', 'archived'].includes(course.status) ? (course.launch_date ? 'coming_soon' : 'published') : course.status;
+    const sale = saleOf({ ...course, status });
+    return {
+        course: {
+            id, topic: course.topic, level: course.level, wave: course.wave ?? undefined, image: course.image, preview: course.status,
+            state: sale.state, price: sale.state === 'soon' ? null : sale.price ?? null, regularPrice: sale.regular !== sale.price ? sale.regular ?? undefined : undefined, launchDate: sale.launch ?? undefined, sample: sale.state === 'available',
+            title: course.title_es, description: either(course.description_es, course.description_en), audience: course.audience_es || course.audience_en ? [either(course.audience_es, course.audience_en), either(course.audience_en, course.audience_es)] : undefined,
+            lessons: lessons.map((lesson) => [lesson.title_es, either(lesson.summary_es, lesson.summary_en), either(lesson.guide_es, lesson.guide_en)]), files: lessons.map(() => []), captions: lessons.map(() => []),
+            videoLanguages: lessons.map(() => null), sampleVideos: lessons.map((lesson) => Boolean(lesson.video_key?.startsWith('static:'))), durations: lessons.map((lesson) => lesson.duration_s ?? null),
+            previews: lessons.map((lesson) => Boolean(lesson.is_preview && lesson.video_key))
+        },
+        english: [course.title_en, either(course.description_en, course.description_es), lessons.map((lesson) => [lesson.title_en, either(lesson.summary_en, lesson.summary_es), lesson.guide_en ?? ''])]
+    };
 });
 route('POST', '/api/admin/courses', (params, body) => {
     const user = authorize('catalog');
@@ -388,6 +444,34 @@ route('POST', '/api/admin/courses', (params, body) => {
     data.courses.push({ id, ...input, updated_at: now() });
     commit(user, 'course.create', id, { title: input.title_es });
     return { id };
+});
+// Las mismas partes que copia CourseService en el servidor; las tareas las pasa coursework.js.
+const copyLesson = (user, lesson, change) => {
+    const copy = { ...structuredClone(lesson), id: newId('l'), video_key: null, duration_s: null, files: [], is_preview: ABILITIES.pricing(user) ? lesson.is_preview : 0, updated_at: now(), ...change };
+    load().lessons.push(copy);
+    copyDemoQuestions(lesson.id, copy.id);
+    return copy;
+};
+route('POST', '/api/admin/courses/:id/duplicate', ({ id }) => {
+    const user = authorize('catalog');
+    const data = load();
+    const course = data.courses.find((item) => item.id === id) ?? notFound('Curso no encontrado.');
+    let turn = 1;
+    while (data.courses.some((item) => item.id === copyId(id, turn))) turn += 1;
+    const copy = copyId(id, turn);
+    const titles = copyTitles(course);
+    data.courses.push({ ...structuredClone(course), ...titles, id: copy, status: 'draft', price: ABILITIES.pricing(user) ? course.price : null, early_price: null, launch_date: null, updated_at: now() });
+    coursework.copyCourse(user, id, copy, lessonsOf(data, id).map((lesson) => [lesson.id, copyLesson(user, lesson, { course_id: copy }).id]));
+    commit(user, 'course.duplicate', copy, { title: titles.title_es, from: id });
+    return { id: copy };
+});
+route('POST', '/api/admin/lessons/:id/duplicate', ({ id }) => {
+    const user = authorize('catalog');
+    const data = load();
+    const lesson = data.lessons.find((item) => item.id === id) ?? notFound('Clase no encontrada.');
+    const copy = copyLesson(user, lesson, { ...copyTitles(lesson), position: lessonsOf(data, lesson.course_id).length + 1 });
+    commit(user, 'lesson.duplicate', lesson.course_id, { title: copy.title_es, from: id });
+    return { id: copy.id };
 });
 route('PUT', '/api/admin/courses/:id', ({ id }, body, query, confirmed) => {
     const user = authorize('catalog');
@@ -411,7 +495,10 @@ route('DELETE', '/api/admin/courses/:id', ({ id }, body, query, confirmed) => {
     const user = authorize('catalog');
     const data = load();
     if (data.enrollments.some((row) => row.course_id === id) || data.orders.some((order) => order.items.some((item) => item.course_id === id))) conflict('Este curso tiene ventas o estudiantes. Archívalo en lugar de borrarlo.');
+    if (coursework.delivered(id)) conflict('Este curso tiene tareas entregadas. Archívalo en lugar de borrarlo.');
     if (!data.courses.some((course) => course.id === id)) notFound('Curso no encontrado.');
+    const planned = notices.waitingFor(id);
+    if (planned) conflict(planned === 1 ? 'Este curso tiene 1 aviso programado. Cancélalo en Notificaciones antes de borrarlo.' : `Este curso tiene ${planned} avisos programados. Cancélalos en Notificaciones antes de borrarlo.`);
     const leads = data.leads.filter((lead) => lead.course_id === id).length;
     const waiting = `${people(leads)} ${leads === 1 ? 'espera' : 'esperan'} el aviso de este curso`;
     if (leads && !ABILITIES.leads(user)) fail(403, `${waiting}. Solo la administración puede borrarlo; tú puedes archivarlo.`);
@@ -419,6 +506,7 @@ route('DELETE', '/api/admin/courses/:id', ({ id }, body, query, confirmed) => {
     data.leads = data.leads.filter((lead) => lead.course_id !== id);
     data.courses = data.courses.filter((course) => course.id !== id);
     data.lessons = data.lessons.filter((lesson) => lesson.course_id !== id);
+    coursework.forgetCourse(id);
     commit(user, 'course.delete', id);
     return { ok: true };
 });
@@ -427,7 +515,8 @@ route('DELETE', '/api/admin/courses/:id', ({ id }, body, query, confirmed) => {
 const guideText = (value, field) => text(String(value ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join('\n'), field, { max: 3000 });
 const lessonInput = (body) => ({
     ...bilingual(body, 'title', { required: true, min: 2, max: 160 }), summary_es: text(body.summary_es, 'summary_es', { max: 1000 }), summary_en: text(body.summary_en, 'summary_en', { max: 1000 }),
-    guide_es: guideText(body.guide_es, 'guide_es'), guide_en: guideText(body.guide_en, 'guide_en'), is_preview: body.is_preview ? 1 : 0
+    guide_es: guideText(body.guide_es, 'guide_es'), guide_en: guideText(body.guide_en, 'guide_en'), is_preview: body.is_preview ? 1 : 0,
+    ...(body.video_language !== undefined && { video_language: body.video_language ? oneOf(body.video_language, ['es', 'en'], 'video_language') : null })
 });
 route('POST', '/api/admin/courses/:id/lessons', ({ id }, body) => {
     const user = authorize('catalog');
@@ -534,7 +623,7 @@ route('POST', '/api/admin/media/restore', (params, body) => {
 });
 route('POST', '/api/admin/uploads/image', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
 route('POST', '/api/admin/uploads/video', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
-route('POST', '/api/admin/uploads/video/abort', () => ({ ok: true }));
+route('POST', '/api/admin/uploads/video/abort', () => { authorize('catalog'); return { ok: true }; });
 route('POST', '/api/admin/uploads/logo', () => { authorize('catalog'); return fail(400, NO_UPLOADS); });
 // Las carpetas sí funcionan en la demostración (se guardan en este navegador): mover uno o varios
 // archivos, crear una carpeta vacía y borrarla (sus archivos quedan en «Sin carpeta»).
@@ -900,6 +989,8 @@ function phoneNumber(value) {
 }
 const educationLevel = (value) => oneOf(value, EDUCATION_LEVELS, 'education', null);
 const personName = (first, last) => `${first} ${last}`.trim();
+// Contraseñas y «Mi cuenta» (passwords.js).
+const passwords = passwordRoutes({ route, authorize, fail, notFound, commit, now });
 
 route('POST', '/api/admin/users', (params, body) => {
     const admin = authorize('users');
@@ -910,13 +1001,13 @@ route('POST', '/api/admin/users', (params, body) => {
     const user = {
         id: newId('u'), email: address, full_name: personName(first, last), first_name: first, last_name: last, role: oneOf(body.role, ROLES, 'role', 'student'),
         status: 'active', country: countryCode(body.country), phone: phoneNumber(body.phone), profession: text(body.profession, 'profession', { max: 80 }) || null,
-        education_level: educationLevel(body.education), marketing_opt_in: 0, created_at: now(), last_login_at: null, has_password: false, email_verified: true
+        education_level: educationLevel(body.education), marketing_opt_in: 0, created_at: now(), last_login_at: null, has_password: passwords.optional(body.password), email_verified: true
     };
     const taken = data.users.find((item) => item.email === address);
     if (taken) reject(409, 'conflict', 'Ya existe una cuenta con ese correo.', { field: 'email', user: taken.id, role: taken.role });
     data.users.push(user);
     commit(admin, 'user.create', user.id, { email: address, role: user.role });
-    return { id: user.id, resetLink: demoLink() };
+    return { id: user.id, resetLink: user.has_password ? null : demoLink() };
 });
 route('PUT', '/api/admin/users/:id', ({ id }, body) => {
     const admin = authorize('users');
@@ -932,15 +1023,18 @@ route('PUT', '/api/admin/users/:id', ({ id }, body) => {
         profession: keep('profession', user.profession, (value) => text(value, 'profession', { max: 80 }) || null), education_level: keep('education', user.education_level, educationLevel),
         marketing_opt_in: marketing, ...(marketing !== (user.marketing_opt_in ? 1 : 0) ? { marketing_updated_at: now() } : {})
     };
+    const withPassword = passwords.optional(body.password);
     if (id === admin.id && (next.role !== 'admin' || next.status !== 'active')) fail(403, 'No puedes quitarte el rol de administrador ni desactivar tu propia cuenta.');
+    if (withPassword) passwords.notOwn(admin, id);
     if (user.role === 'admin' && (next.role !== 'admin' || next.status !== 'active') && !otherActiveAdmins(data, id)) conflict('Debe quedar al menos un administrador activo.');
     if (data.users.some((item) => item.email === next.email && item.id !== id)) conflict('Otra cuenta ya usa ese correo.', 'email');
     // Igual que needsResetLink del servidor: por qué hay que entregar un enlace para elegir contraseña.
     const newEmail = next.email !== user.email;
     const joinsTeam = user.role === 'student' && next.role !== 'student' && user.email_verified === false;
-    const reason = joinsTeam ? 'team' : newEmail && user.has_password === false ? 'email' : null;
-    Object.assign(user, next, newEmail ? { email_verified: false } : {}, joinsTeam ? { has_password: false } : {});
+    const reason = withPassword ? null : joinsTeam ? 'team' : newEmail && user.has_password === false ? 'email' : null;
+    Object.assign(user, next, newEmail ? { email_verified: false } : {}, withPassword ? { has_password: true } : joinsTeam ? { has_password: false } : {});
     commit(admin, 'user.update', id, next);
+    if (withPassword) commit(admin, 'user.password', id);
     return { ok: true, ...(reason ? { resetLink: demoLink(), reason, email: next.email, expiresInHours: 72 } : {}) };
 });
 route('DELETE', '/api/admin/users/:id', ({ id }) => {
@@ -955,6 +1049,7 @@ route('DELETE', '/api/admin/users/:id', ({ id }) => {
     for (const list of ['enrollments', 'progress', 'credits', 'agreement_redemptions']) data[list] = data[list].filter((row) => row.user_id !== id);
     data.notifications = data.notifications.filter((row) => row.user_id !== id);
     for (const row of data.notifications) row.recipients = row.recipients.filter((person) => person.user_id !== id);
+    coursework.forgetPerson(id);
     commit(admin, 'user.delete', id, { email: user.email });
     // Los mensajes y los avisos que pidió con su correo no son parte de la cuenta: siguen guardados.
     const own = (row) => row.user_id === id || row.email === user.email;
@@ -992,11 +1087,24 @@ route('POST', '/api/admin/users/:id/reset-link', ({ id }) => {
     return { resetLink: demoLink(), expiresInHours: 72 };
 });
 
+// Tareas, agenda, notas y lo que se pasa a la administración (team.js). Lo usan los mensajes, el chat y el blog.
+const team = teamRoutes({ route, authorize, fail, notFound, checkVersion, commit, text, oneOf, paginate, page, userName, chatPerson, isStaff: (user) => ABILITIES.team(user), ABILITIES });
+
 // Mensajes de «Escríbenos» (feedback.js).
-const feedbackRows = feedbackRoutes({ route, authorize, notFound, reject, needsConfirmation, commit, text, oneOf, paginate, page, matches, userName, ABILITIES });
+const feedbackRows = feedbackRoutes({ route, authorize, notFound, reject, needsConfirmation, commit, text, oneOf, paginate, page, matches, userName, team, ABILITIES });
 
 // Chat con los estudiantes y respuestas guardadas (chat.js).
-chatRoutes({ route, authorize, fail, notFound, conflict, checkUnchanged, commit, text, oneOf, paginate, page, matches, userName, feedbackPerson, titles, lessonsOf, doneBy, ABILITIES });
+chatRoutes({ route, authorize, fail, notFound, conflict, checkUnchanged, commit, text, oneOf, paginate, page, matches, userName, feedbackPerson, titles, lessonsOf, doneBy, team, ABILITIES });
+
+// Llamadas con estudiantes y el horario en que se atienden (calls.js).
+callRoutes({ route, authorize, fail, reject, notFound, conflict, needsConfirmation, stale, commit, text, oneOf, paginate, page, matches, ABILITIES });
+
+// Tareas de los cursos y entregas (coursework.js).
+const coursework = courseworkRoutes({ route, authorize, fail, reject, notFound, conflict, needsConfirmation, stale, checkVersion, commit, newId, text, bilingual, integer, oneOf, onOff, paginate, page, matches, userName, titles, lessonsOf, studentsOf, ABILITIES });
+// Subtítulos y preguntas de práctica de cada clase (learning.js).
+learningRoutes({ route, authorize, fail, notFound, conflict, checkVersion, stale, commit });
+// Opiniones, preguntas y testimonios de la portada (home.js).
+const homeInput = homeRoutes({ route, authorize, fail, notFound, conflict, stale, commit, now, text, paginate, page, matches, userName, titles, ABILITIES });
 
 route('POST', '/api/admin/mails', (params, body) => {
     const user = authorize('mail');
@@ -1005,13 +1113,19 @@ route('POST', '/api/admin/mails', (params, body) => {
     const lead = !item && body.lead ? data.leads.find((entry) => String(entry.id) === String(body.lead)) ?? notFound('Interesado no encontrado.') : null;
     if (item && !item.email) conflict('Este mensaje se envió sin correo: no hay a dónde responder.');
     const person = item ?? lead;
+    // El mismo aviso a varias personas: a nadie le llega dos veces.
+    if (lead && body.once) {
+        const course = data.courses.find((entry) => entry.id === lead.course_id);
+        if (!onSale(course) || saleOf(course).price === null) conflict('Este curso todavía no se puede comprar, así que no se envió el aviso.');
+        if (leadRows(data).find((entry) => entry.id === lead.id).enrolled || lead.notified_at) reject(409, 'already_notified', 'A esta persona ya se le avisó o ya tiene el curso.');
+    }
     const mail = {
         id: newId('m'), user_id: user.id, sender: user.full_name, feedback_id: item?.id ?? null, to_email: person?.email ?? email(body.to, 'to'), to_name: person?.name ?? (text(body.name, 'name', { max: 160 }) || null),
         subject: text(body.subject, 'subject', { required: true, min: 2, max: 160 }), body: text(body.body, 'body', { required: true, min: 2, max: 10000 }), created_at: now()
     };
     data.mails.unshift(mail);
-    if (body.done && item) item.status = 'resolved';
-    if (body.done && lead) lead.notified_at = now();
+    if (body.done && item) team.resolve(user, item);
+    if ((body.done || body.once) && lead) lead.notified_at = now();
     commit(user, 'mail.send', mail.id, { title: mail.subject });
     return { ok: true, id: mail.id };
 });
@@ -1043,8 +1157,10 @@ function noticeFor(user, id) {
     if (!row || (user.role !== 'admin' && row.audience === 'user' && row.created_by !== user.id)) notFound('Notificación no encontrada.');
     return row;
 }
+const notices = noticeRoutes({ route, authorize, fail, notFound, conflict, needsConfirmation, commit, oneOf, onDate: scheduled, people, peopleOf: noticePeople, rowOf: noticeRow, lessonsOf, userName });
 route('GET', '/api/admin/notifications', (params, body, query) => {
     const user = authorize('notify');
+    notices.sendDue();
     const data = load();
     const [audience, status] = [query.get('audience') ?? '', query.get('status') ?? ''];
     const origin = query.get('origin') ?? '';
@@ -1056,7 +1172,9 @@ route('GET', '/api/admin/notifications', (params, body, query) => {
 });
 route('GET', '/api/admin/notifications/audience', (params, body, query) => {
     authorize('notify');
-    return { people: noticePeople(load(), { audience: oneOf(query.get('audience'), ['all', 'course'], 'audience'), course: query.get('course'), news: query.get('kind') === 'news' }).length };
+    const audience = oneOf(query.get('audience'), ['all', 'course'], 'audience');
+    const { list, skipped } = notices.recipients({ audience, course: query.get('course'), kind: query.get('kind'), ...notices.segmentOf(audience, (name) => query.get(name)) });
+    return { people: list.length, skipped };
 });
 route('POST', '/api/admin/notifications', (params, body, query, isConfirmed) => {
     const user = authorize('notify');
@@ -1072,9 +1190,12 @@ route('POST', '/api/admin/notifications', (params, body, query, isConfirmed) => 
     const event_time = text(body.event_time, 'event_time', { max: 5 }) || null;
     if (event_on && (!/^\d{4}-\d{2}-\d{2}$/.test(event_on) || event_on < schoolToday())) fail(400, 'Esa fecha ya pasó.', 'event_on');
     if (event_time && !event_on) fail(400, 'Elige también el día.', 'event_on');
+    const part = notices.segmentOf(audience, (name) => body[name]);
+    const moment = body.when === 'later' && !item ? notices.sendAt(body, event_on) : null;
     const repeated = data.notifications.find((row) => row.key === body.key);
     if (repeated) return { ok: true, id: repeated.id, people: repeated.recipients.length };
     if (course && !data.courses.some((row) => row.id === course)) fail(400, 'Ese curso ya no existe. Vuelve a cargar la página.', 'course');
+    notices.ensureOpen(course, part.segment, moment ?? undefined);
     let list;
     if (audience === 'user') {
         const person = writer ?? data.users.find((row) => row.email === email(body.email) && row.status === 'active') ?? (email(body.email) === CAMPUS.email ? CAMPUS : null);
@@ -1082,16 +1203,19 @@ route('POST', '/api/admin/notifications', (params, body, query, isConfirmed) => 
         if (kind === 'news' && !person.marketing_opt_in) fail(400, 'Esta persona no aceptó recibir novedades. Mándalo como aviso solo si es sobre su cuenta o sus cursos.', 'kind');
         list = [person];
     } else {
-        list = noticePeople(data, { audience, course, news: kind === 'news' });
-        if (!list.length) fail(400, 'Nadie recibiría esta notificación: elige otro destino.', 'audience');
-        if (!isConfirmed) needsConfirmation(`La van a recibir ${people(list.length)}. ¿Enviarla?`, { people: list.length });
+        const found = notices.recipients({ audience, course, kind, ...part });
+        list = found.list;
+        if (!moment && !list.length && found.skipped) fail(400, 'A todas esas personas ya se les recordó este curso en los últimos 7 días.', 'segment');
+        if (!moment && !list.length) fail(400, 'Nadie recibiría esta notificación: elige otro destino.', 'audience');
+        if (!moment && !isConfirmed) needsConfirmation(`La van a recibir ${people(list.length)}. ¿Enviarla?`, { people: list.length });
     }
     const row = {
-        id: newId('n'), key: body.key, kind, audience, course_id: course, user_id: audience === 'user' ? list[0].id : null, feedback_id: item?.id ?? null,
+        id: newId('n'), key: body.key, kind, audience, course_id: course, user_id: audience === 'user' ? list[0].id : null, feedback_id: item?.id ?? null, ...part,
         ...says, link, event_on, event_time, created_by: user.id, created_at: now(), withdrawn_at: null, recipients: list.map((person) => ({ user_id: person.id, read_at: null }))
     };
+    if (moment) return notices.schedule(user, row, moment, list, isConfirmed);
     data.notifications.unshift(row);
-    if (body.done && item) item.status = 'resolved';
+    if (body.done && item) team.resolve(user, item);
     commit(user, 'notification.send', row.id, { audience, course, kind, people: list.length, title: says.title_es });
     return { ok: true, id: row.id, people: list.length };
 });
@@ -1115,7 +1239,7 @@ route('DELETE', '/api/admin/notifications/:id', ({ id }) => {
 // Ajustes
 route('GET', '/api/admin/settings', () => {
     authorize('settings');
-    return { settings: load().settings, defaults: {}, paypal: { enabled: false, env: 'sandbox', webhook: false, missing: ['client', 'secret', 'webhook'] }, demoPayments: false, environment: 'demo' };
+    return { settings: { faq: null, testimonials: null, ...load().settings }, defaults: {}, paypal: { enabled: false, env: 'sandbox', webhook: false, missing: ['client', 'secret', 'webhook'] }, demoPayments: false, environment: 'demo' };
 });
 // Forma de cada ajuste, igual que settingRequests del servidor (server/src/requests/site.js).
 const optionalText = (value, field, max) => text(value, field, { max }) || null;
@@ -1138,6 +1262,7 @@ const rating = (value) => {
     return Math.min(5, Math.max(0, Math.round(number * 10) / 10));
 };
 const settingInput = {
+    ...homeInput,
     texts: (value) => {
         const entries = value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : null;
         if (!entries || entries.length > 400 || entries.some(([key]) => !key || key.length > 1000)) fail(400, 'Los textos del sitio no son válidos.', 'texts');
@@ -1185,12 +1310,14 @@ route('PUT', '/api/admin/settings/:key', ({ key }, body) => {
     const value = settingInput[key](body.value);
     if (changedMeanwhile(body.before, load().settings[key], value)) stale();
     load().settings[key] = value;
-    commit(user, 'settings.update', key, key === 'texts' ? { texts: Object.keys(value).length } : value);
+    // Igual que saveSetting del servidor: los textos sueltos de las preguntas dejan de contar.
+    if (key === 'faq') load().settings.texts = withoutFaqTexts(load().settings.texts);
+    commit(user, 'settings.update', key, homeInput[key] ? homeDetail(key, value) : key === 'texts' ? { texts: Object.keys(value).length } : value);
     return { ok: true, value };
 });
 
 // Listas con filtros, descargas y estudiantes de un curso (lists.js).
-const lists = listRoutes({ route, authorize, fail, notFound, commit, paginate, page, userName, userRow, orderRow, leadRows, titles, lessonsOf, doneBy, mailStatus, agreementRow, feedbackRows, ABILITIES });
+const lists = listRoutes({ route, authorize, fail, notFound, commit, paginate, page, userName, userRow, orderRow, leadRows, titles, lessonsOf, doneBy, mailStatus, agreementRow, feedbackRows, coursework, team, ABILITIES });
 
 // ---------- Entrada ----------
 

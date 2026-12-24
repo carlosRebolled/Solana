@@ -7,7 +7,11 @@ import { loadCertificates, demoFolio } from './certificates.js';
 import { calendarView, repaintCalendar, setupCalendar } from './campus-calendar.js';
 import { recordView, repaintRecord, setupRecords, measureVideos } from './campus-records.js';
 import { materialsView, paintFieldSheet, setupMaterials } from './campus-materials.js';
+import { outingsView, outingsReady, setupOutings } from './campus-outings.js';
+import { notesView, notesReady, setupNotes } from './campus-notes.js';
 import { setupSessions } from './campus-sessions.js';
+import { WORK, setupAssignments } from './campus-assignments.js';
+import { passportView, repaintPassport, setupPassport } from './campus-passport.js';
 
 export { requirementsList, courseRequirements } from './campus-records.js';
 export { sessionsCard, setupSessions } from './campus-sessions.js';
@@ -53,6 +57,7 @@ async function refresh() {
     await loadSources();
     repaintCalendar(calendarSources());
     repaintRecord();
+    repaintPassport();
 }
 
 export const UNIVERSITY = {
@@ -61,15 +66,23 @@ export const UNIVERSITY = {
         name: () => tr('Historial académico', 'Academic record'), view: (items) => recordView(items),
         ready(items) { if (backend) refresh(); else measureVideos(items).then((changed) => { if (changed) repaintRecord(); }); }
     },
-    materiales: { name: () => tr('Materiales', 'Materials'), view: (items) => materialsView(items), ready: () => { paintFieldSheet().catch(() => { /* sin la vista previa la hoja igual se descarga */ }); } }
+    pasaporte: { name: () => tr('Pasaporte de campo', 'Field passport'), view: (items) => passportView(items), ready: () => { if (backend) refresh(); } },
+    materiales: { name: () => tr('Materiales', 'Materials'), view: (items) => materialsView(items), ready: () => { paintFieldSheet().catch(() => { /* sin la vista previa la hoja igual se descarga */ }); } },
+    notas: { name: () => tr('Mis notas', 'My notes'), view: (items) => notesView(items), ready: notesReady },
+    salidas: { name: () => tr('Mis salidas', 'My outings'), view: (items, route) => outingsView(items, route), ready: outingsReady },
+    ...WORK
 };
 
 export function setupUniversity(shared) {
-    tools = { ...shared, sources, loadSources };
+    tools = { ...shared, sources, loadSources, calendarSources };
     setupCalendar(tools);
     setupRecords(tools);
     setupMaterials(tools);
+    setupOutings(tools);
+    setupNotes(tools);
     setupSessions(tools);
+    setupPassport(tools);
+    setupAssignments(tools);
     document.addEventListener('click', (event) => {
         if (event.target.closest('[data-uni-print]')) print();
         if (event.target.closest('[data-uni-retry]')) { if (certState === 'failed') certState = 'loading'; refresh().then(() => $('view-title')?.focus({ preventScroll: true })); }

@@ -12,6 +12,9 @@ import { serveMedia } from './controllers/MediaController.js';
 import { servePage } from './controllers/PageController.js';
 import { dailyCleanup } from './services/AdminService.js';
 import { dailyNotices } from './services/NotificationService.js';
+import { sendDueNotices } from './services/ScheduledNoticeService.js';
+import { sweepFiles } from './services/CourseWorkService.js';
+import { announceTodayCalls } from './services/CallService.js';
 
 // `ctx` permite terminar un trabajo después de responder (ctx.waitUntil).
 async function handleApi(request, env, url, ctx) {
@@ -44,6 +47,6 @@ export default {
 
     // Tarea diaria (cron en wrangler.jsonc). Si una parte falla, la otra se hace igual y el error queda en los registros.
     async scheduled(event, env) {
-        for (const work of [dailyCleanup, dailyNotices]) await work(env).catch((error) => console.error('Tarea diaria', work.name, error));
+        for (const work of [dailyCleanup, dailyNotices, sendDueNotices, sweepFiles, announceTodayCalls]) await work(env).catch((error) => console.error('Tarea diaria', work.name, error));
     }
 };

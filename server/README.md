@@ -83,15 +83,17 @@ El panel también separa modelo, vista y controlador. Corre en el navegador y ha
 
 | Capa | Carpeta | Qué hace | Qué no hace |
 | --- | --- | --- | --- |
-| Modelo | `models/` (`api.js`, `blog.js`, `catalog.js`, `leads.js`, `people.js`, `sales.js`, `site.js`) | Todas las llamadas a la API, una función por operación. | No arma HTML. |
+| Modelo | `models/` (uno por tema: `catalog.js`, `people.js`, `calls.js`… sobre `api.js`) | Todas las llamadas a la API, una función por operación. | No arma HTML. |
 | Vista | `views/` (una por sección) | Funciones que reciben datos y devuelven HTML. Todo texto se escapa. | No llaman a la API ni manejan eventos. |
 | Controlador | `controllers/` (uno por sección) | Pide datos al modelo, muestra la vista y responde a los botones y formularios. | No escribe HTML largo ni URLs de la API. |
 | Compartido | `core/` | Formato de dinero y fechas, campos de formulario, ventanas, avisos y estado de la sesión. | — |
-| Arranque | `app.js` | Acceso, menú y rutas: cada sección (`#/cursos`, `#/personas`…) va a su controlador. | — |
+| Arranque | `app.js` | Acceso, menú y rutas: cada sección (`#/cursos`, `#/personas`…) va a su controlador, que se carga al abrirla. | No importa controladores de secciones de forma fija. |
+
+Para agregar una sección: su controlador va en `controllers/`, y `SECTIONS` de `app.js` dice su permiso, cómo se carga (`open: () => import('./controllers/x.js')`) y qué funciones dibujan la lista y la ficha (`list`, `detail`). La dirección del `import()` va escrita completa y con comillas simples: al publicar se le agrega la versión. Si se publica una versión nueva mientras alguien tiene el panel abierto, la sección que abra después llegaría con piezas de las dos versiones: `app.js` lo nota (`mixed()` de `core/state.js`) y recarga la página, o lo avisa si hay algo a medio escribir.
 
 Las vistas no dependen del navegador, así que se prueban con `npm.cmd run test:admin` (`tests/admin/`).
 
-**En la versión de demostración** (GitHub Pages, sin servidor), `models/api.js` no usa la red: las mismas llamadas las responde `models/demo/`.
+**En la versión de demostración** (GitHub Pages, sin servidor), `models/api.js` no usa la red: las mismas llamadas las responde `models/demo/`. Cada dirección pide ahí el mismo permiso que en el servidor: `tests/admin/parity.test.mjs` compara las dos listas.
 
 - `store.js` tiene los datos de ejemplo, armados a partir de `site/js/data.js` y guardados solo en el navegador.
 - `server.js` atiende las mismas rutas con los mismos permisos por rol.
@@ -103,10 +105,14 @@ Las vistas no dependen del navegador, así que se prueban con `npm.cmd run test:
 | Rol | Qué puede hacer |
 | --- | --- |
 | **admin** | Todo. |
-| **editor** (en el panel, «Colaborador») | Catálogo (cursos, clases, videos, imágenes, escuelas y rutas), blog, chat con los estudiantes, notificaciones y mensajes. No cambia precios ni marca clases como vista previa gratis. En el blog solo borra sus propios artículos y solo retira las notificaciones que envió. No ve ventas, cuentas de personas, interesados, correos, ajustes ni el registro. |
+| **editor** (en el panel, «Colaborador») | Catálogo (cursos, clases, videos, subtítulos, preguntas de práctica, imágenes, escuelas y rutas), tareas de los cursos y sus entregas, blog, chat con los estudiantes, notificaciones, mensajes y la agenda del equipo. No cambia precios ni marca clases como vista previa gratis. En el blog solo borra sus propios artículos y solo retira las notificaciones que envió. En las entregas y en el equipo ve nombres, nunca correos. No ve ventas, cuentas de personas, interesados, correos, ajustes ni el registro. |
 | **student** | Su propio campus. |
 
 Los permisos están en `src/policies/StaffPolicy.js`, y el panel los recibe en `/api/admin/me`. Una sección sin permiso no sale en el menú; si se abre por un enlace, explica que hay que pedírsela a la administración.
+
+**Inicio del panel** (`GET /api/admin/dashboard?days=7|30|90`, 30 si no se pide otro). Ingresos, estudiantes y matrículas traen lo del periodo y lo del anterior de igual largo. El panel compara con cantidades, no con porcentajes; si antes no hubo nada, lo dice. Solo la administración recibe estas cifras.
+
+**Descargas en CSV y Excel.** `GET /api/admin/export/:tipo` entrega el CSV. Con `?format=rows` entrega columnas y filas en JSON, y el panel arma el Excel en el navegador (`site/admin/core/download.js` con `core/xlsx.js`). Los dos respetan los filtros de la lista, piden el mismo permiso y quedan en el registro de cambios. Los encabezados salen en el idioma de quien descarga y están en `site/js/export-columns.js`.
 
 **Notificaciones** (panel → Notificaciones, permiso `notify`). Llegan a la bandeja del campus, nunca por correo.
 
@@ -125,6 +131,14 @@ Los permisos están en `src/policies/StaffPolicy.js`, y el panel los recibe en `
 | **Disponible** | Precio regular; botón «Comprar ahora». | Sí, con acceso inmediato. |
 
 Early Bird tiene una sola fecha, la de lanzamiento. El precio anticipado vale hasta ese día, incluido; al día siguiente vuelve el regular. Las fechas son días de Costa Rica. En la base se guarda como `coming_soon` con `early_price_cents` y `launch_date` (migración 0004). La regla está en `src/lib/courseSale.js` y su copia para el navegador en `site/js/course-sale.js`. Las promociones se hacen con cupones.
+
+### Programar, duplicar y ver antes de publicar
+
+- **Artículos programados.** Un artículo publicado con fecha futura no sale en el sitio, el buscador ni el mapa hasta esa hora de Costa Rica. No hace falta ninguna tarea: se decide al consultarlo.
+- **Avisos programados** (`ScheduledNoticeService.js`, tabla de `0018_scheduled_notices.sql`). Salen cuando alguien abre su bandeja, su cuenta o la lista del panel después de la hora, y a más tardar con la tarea diaria. A quién le toca se decide al enviarlo. Hasta 90 días adelante y 30 en espera. Si uno falla, los demás salen igual. Un curso con avisos por salir no se borra (409): primero se cancelan en Notificaciones.
+- **Avisar a una parte del curso.** Quienes no han empezado, van avanzando, se detuvieron (7, 14 o 30 días) o terminaron. Un recordatorio no le llega a la misma persona más de una vez cada 7 días por curso. Tampoco se puede programar para un día en que el curso todavía no esté abierto.
+- **Duplicar.** Un curso, una clase o un artículo se copian siempre en borrador, sin ventas, estudiantes, videos, subtítulos ni archivos. El precio solo lo copia quien puede ponerlo.
+- **Vista previa.** `curso.html?curso=<id>&previa=1` pide `GET /api/admin/courses/:id/preview` (permiso `catalog`). El borrador no sale en `/api/site-data`.
 
 ### Páginas para buscadores
 
@@ -160,7 +174,9 @@ El campus lee y escribe en el navegador, y `site/js/campus-sync.js` envía cada 
 - **Dos dispositivos a la vez.** Cada envío dice de qué valor partió, y `src/lib/stateMerge.js` lo une con lo guardado:
   - lo que se agregó se suma y lo que se quitó se respeta;
   - si los dos cambiaron lo mismo, vale el último en guardar;
-  - de las notas quedan las líneas de los dos, y el tiempo de estudio se suma.
+  - de las notas quedan las líneas de los dos, y el tiempo de estudio se suma;
+  - si los dos cambiaron la misma anotación del calendario, se une dato por dato y se suman los días marcados como hechos;
+  - las salidas de campo (`solara-demo-outings`) también se unen dato por dato, y sus dos textos largos, como las notas. Lo unido puede pasar del límite que hay al escribir; no se corta.
 - **Si la respuesta se pierde.** El navegador recuerda qué alcanzó a enviar y repite ese mismo envío, así que nada se suma dos veces. Hay un caso raro sin cubrir: si justo entonces otro dispositivo guarda tiempo de estudio, ese tramo puede contarse doble.
 - **Clases que cambian de número.** El avance se guarda por número de clase. Al mover o borrar clases en el panel, el servidor renumera lo guardado y sube `courses.lessons_version`. Una página abierta desde antes no puede marcar una clase por otra: recibe 409 `lessons_changed` y pide volver a cargar.
 - **Aviso en la página.** El evento `solara:sync` dice cómo va: `saving`, `saved`, `offline`, `expired` (hay que volver a entrar), `rejected` (el servidor no aceptó el cambio, por ejemplo una nota demasiado larga) o `outdated` (las clases cambiaron de orden: hay que volver a cargar la página).
@@ -276,6 +292,8 @@ Migración 0011, `src/models/Certificate.js` y `src/services/CertificateService.
   LinkedIn no admite una descripción por este medio. Para que salga el logo de Solara hace falta el número de su página de empresa en LinkedIn (`organizationId`), que todavía no está.
 - **Demostración.** Folio de ejemplo `SFS-DEMO-…` sin validez, y «Agregar a LinkedIn» queda apagado.
 
+**Verificar y compartir.** La página de verificación dibuja el certificado con los datos del folio; si se anuló, sale cruzado con «Anulado». La muestra con «sin validez» queda solo para enseñar dónde está el número. La respuesta trae además el id del curso, para enlazar su ficha; no trae correo ni cuenta. En Certificados, «Compartir» crea una imagen de 1200 × 630 (`site/js/certificate-card.js`). Las etiquetas para redes son iguales para todos los folios, así que el enlace pegado no revela el nombre.
+
 ### Cursos favoritos
 
 El corazón de las tarjetas de curso y de los artículos del blog guarda la lista en `solara-demo-favorites` (el id del curso, o `post:<id>` para un artículo). Es una clave más del estado del campus (`STATE_KEYS`) y se copia a la cuenta como el resto.
@@ -328,7 +346,83 @@ Una conversación por estudiante (`src/services/ChatService.js`, tablas de `0015
 - **Qué ve un colaborador.** El nombre, los cursos y el avance de quien escribe. El correo, la ficha y empezar una conversación nueva son solo de administración. El estudiante ve «Equipo Solara», nunca quién respondió.
 - **De qué se pregunta.** Un mensaje puede llevar un curso, una clase, un pedido o un mensaje del formulario. El servidor revisa que sea de esa persona.
 - **Responder un mensaje del formulario** (`POST /api/admin/feedback/:id/replies`): llega al chat de la cuenta con la que se escribió, y solo si dejó ese mismo correo.
-- **Registro de cambios.** Quedan anotados cerrar, reabrir, atender, soltar y editar o borrar una respuesta guardada. Lo que se conversa, no.
+- **Registro de cambios.** Quedan anotados cerrar, reabrir, atender, soltar, pasar a la administración, devolver, retomar, las notas del equipo y editar o borrar una respuesta guardada. Lo que se conversa, no.
+- **Sin ninguna conversación abierta,** el panel ofrece la que lleva más tiempo esperando, los mensajes del formulario por atender y las respuestas guardadas.
+
+### Llamadas con el equipo
+
+El equipo publica su horario en el panel → **Llamadas** (`#/llamadas?ver=horario`) y cada estudiante elige una hora libre, o propone hasta tres, desde `campus.html#chat`. Permiso `calls`, de administración y colaboradores; quien colabora no ve correos. Tablas de `0021_calls.sql`.
+
+- **Una sola cuenta.** El horario, las horas libres, los estados y los textos de los avisos salen de `site/js/call-rules.js`, que usan el servidor, la demostración y las pantallas. `src/services/CallService.js` hace los cambios.
+- **Horas.** El horario se escribe en hora de Costa Rica. Lo demás se guarda en UTC, y cada persona lo ve en la hora de su dispositivo, con la zona escrita.
+- **Dos personas por la misma hora.** Se revisa en la misma instrucción que guarda la llamada. Quien llega después recibe 409 con `reason: "taken"`, y su campus vuelve a pedir las horas libres.
+- **Estados.** `requested` (si eligió una hora libre, queda apartada), `proposed` (el equipo propuso fechas; no se apartan), `confirmed`, `done`, `missed` y `cancelled`. Cada persona tiene como mucho una en curso.
+- **Cambiar una confirmada** la deja otra vez por confirmar, salvo que el horario confirme solo. Quitar horas del horario no cancela las llamadas ya puestas.
+- **Sin horario publicado,** el campus lo dice y solo deja proponer una hora.
+- **Avisos en la campana.** Confirmada, cambiada, propuesta, cancelada y, el mismo día, «hoy es tu llamada». No se envían correos.
+- **Qué se guarda.** El teléfono, solo si la persona pide que la llamen, y la zona horaria de su dispositivo. Si el equipo propone una llamada por teléfono, el número del perfil lo ve solo quien estudia; pasa al equipo cuando acepta la fecha.
+
+### Opiniones de cursos
+
+Al terminar un curso, cada estudiante deja una nota y un texto, y decide si se puede publicar y con qué firma: nombre completo, nombre e inicial o sin nombre. La casilla del permiso viene sin marcar.
+
+- **Una por persona y curso** (`course_reviews`). Sigue llegando el mensaje al equipo, y los créditos se dan una sola vez.
+- **Publicar** es solo de administración, una por una, en Mensajes → **Opiniones de cursos** (`PUT /api/admin/reviews/:id`). Quien colabora las lee. Queda en el registro.
+- **Cambiar la nota, el texto, la firma o el permiso** la devuelve a «por revisar», también si la persona cambió el nombre de su cuenta. Quitar el nombre (firmar sin él) no. Al quitar el permiso, sale de la portada en ese momento.
+- **Límite.** Hasta 10 versiones nuevas por persona cada 15 minutos.
+- **Dónde salen.** Solo en la portada. No van en la página del curso ni en los datos para buscadores. `/api/site-data` lleva las publicadas con la firma elegida y nada más de la cuenta.
+- **Las de antes** de esta tabla quedan solo en Mensajes: nadie había dado ese permiso.
+
+### Preguntas y testimonios de la portada
+
+Se editan en el panel → Textos del sitio (ajustes `faq` y `testimonials`). Vacíos significa «los originales», que están en `site/js/home-content.js` y usan el sitio, el servidor, el panel y la demostración. `SeoService.homePage` entrega `/` con las preguntas ya puestas en el HTML y en los datos para buscadores.
+
+### Avisar a quienes esperan un curso
+
+- **Quién puede pedirlo.** «Avísame» acepta los cursos Próximamente y, mientras los pagos estén apagados, también los que están a la venta. `src/lib/buyable.js` dice qué se puede comprar hoy: en venta, con precio y con los pagos encendidos.
+- **A todos de una vez.** En Interesados y en el Resumen se escribe a todas las personas pendientes de un curso. Sale un correo por persona, y el servidor la aparta antes de enviar (`CourseLead.claim`): nadie recibe dos. Si el curso todavía no se puede comprar, responde 409.
+- **En el campus.** Cuando el curso se puede comprar, la tarea diaria avisa una vez a quien tenga cuenta.
+
+### Trabajo en equipo
+
+Panel → **Agenda del equipo** (`#/tareas`), y dentro de cada mensaje, conversación, curso y artículo. Permiso `team`, de administración y colaboradores. Las reglas están en `src/services/TeamService.js` y las tablas en `0017_team_desk.sql`. Nada de esto sale hacia el campus ni manda correos.
+
+- **Pendientes.** Título, detalle, fecha, responsable y un enlace opcional a un curso, artículo, mensaje o conversación. Cualquiera asigna uno a cualquiera y puede marcarlo como hecho; cada quien edita y borra los suyos, y la administración, todos. Sin responsable, son de todo el equipo. El número del menú es lo pendiente de cada quien.
+- **Agenda** (`GET /api/admin/agenda`, hasta 100 días). Aperturas de cursos, avisos con fecha, artículos, llamadas y pendientes, con el día de Costa Rica. Los borradores sin fecha salen aparte.
+- **Notas del equipo.** Con autor y fecha, sobre un mensaje, una conversación, un curso o un artículo. A propósito, no hay notas sobre una persona. Se borran con aquello de lo que hablan. La nota fija de los mensajes (`feedback.admin_note`) sigue igual.
+- **Pasar a la administración.** Con motivo (un pago, un precio, datos personales u otra cosa) y una línea opcional. A quien colabora deja de contarle como pendiente; la administración lo ve en su inicio y lo devuelve con una respuesta, que quien lo pasó lee en el suyo. Resolver el mensaje o cerrar la conversación también cierra el relevo, y pasar algo resuelto lo vuelve a abrir.
+- **Registro de cambios.** Quedan anotados crear, editar, terminar, reabrir y borrar pendientes; dejar y borrar notas (sin su texto); y pasar, devolver y retomar (con el motivo, sin la nota).
+
+### Subtítulos y práctica de cada clase
+
+- **Idioma del video** (`lessons.video_language`: `es`, `en` o vacío). El campus lo dice debajo del video. Si el video está en otro idioma que la página y hay subtítulos en el de la página, salen puestos la primera vez; después manda lo que elija la persona.
+- **Subtítulos** (`lesson_captions`, uno por clase e idioma). El panel acepta `.vtt` y `.srt` y guarda siempre WebVTT limpio: hasta 200 KB, 2000 líneas y 500 letras por línea. También son la transcripción del aula. Se entregan con el mismo permiso que el video.
+- **Preguntas de práctica** (`lesson_questions`, hasta 10 por clase). De 2 a 4 opciones o abiertas, en los dos idiomas. La respuesta correcta nunca viaja con la pregunta: llega al contestar.
+- **Lo de cada estudiante** va en el estado del campus (`solara-demo-practice`). Lo que se escribe en una pregunta abierta no se envía ni se guarda. El equipo solo ve cuántas personas respondieron y cuántas acertaron a la primera. Si cambia el tipo, la opción correcta o el número de opciones, las cuentas vuelven a cero.
+- La práctica no da créditos ni cambia el certificado.
+- El servidor, el panel y la demostración comparten las reglas: `site/js/webvtt.js` y `site/js/practice-rules.js`.
+
+### Tareas de los cursos
+
+Quizzes, cuestionarios, trabajos escritos y actividades de campo (`src/services/CourseWorkService.js`, tablas de `0020_course_work.sql`). Las crean y califican administración y colaboradores (permiso `coursework`).
+
+- **Una sola cuenta.** La nota, la fecha de entrega y el estado se calculan en `site/js/coursework-rules.js`, que usan el servidor, la demostración y las pantallas.
+- **Quién las ve.** Quien tiene el curso y ya abrió. Una tarea ajena o en borrador responde que no existe. El equipo las ve como las verá quien estudia, pero no entrega.
+- **Respuestas correctas.** No salen del servidor antes de entregar. Después, según lo que eligió el equipo: al entregar, al agotar los intentos o nunca.
+- **Fechas.** Vencen al terminar el día en Costa Rica. «N días» cuenta desde que la persona obtuvo el curso, pero nunca antes de publicar la tarea ni de que abran las clases.
+- **Intentos y versiones.** Cada entrega es una fila de `submissions`, con una copia de las preguntas. En un quiz vale la mejor nota. Lo demás se puede cambiar hasta que el equipo lo califica; si lo devuelve, la versión devuelta queda en el historial.
+- **Entregar una sola vez.** El navegador manda una clave (`client_id`) y repetir el envío devuelve la misma entrega. La base solo admite un borrador por persona y tarea.
+- **Archivos.** Hasta 5 por entrega, de 20 MB cada uno. Se revisa el contenido, no solo la extensión. Los descargan su dueño y, ya entregados, el equipo; siempre como descarga.
+- **Nada queda suelto en R2.** Al borrar una cuenta, un curso, una tarea o una entrega, la base anota en `file_trash` los archivos que ya nadie usa y el servidor los borra. Si algo falla, lo termina la tarea diaria.
+- **Avisos en la campana.** Tarea nueva (si se marca al publicar), calificada, devuelta y «vence mañana» (solo a quien no ha entregado). No se envían correos.
+- **Borrar.** Una tarea con entregas no se borra: se archiva. Quien entregó la sigue viendo.
+- **Certificado y créditos.** Las tareas no los cambian.
+- **En el panel.** Se crean en la ficha del curso → **Tareas del curso** y se califican en **Entregas** (`#/entregas`). El editor está en `#/cursos/<curso>/tareas/<id>`. Si un texto está en un solo idioma, el servidor lo copia al otro y el editor lo marca como pendiente de traducir.
+- **Pegar varias preguntas** (`site/admin/core/question-text.js`). Un bloque por pregunta: `*` opción correcta, `-` otra opción, `=` respuesta corta válida, `>` explicación, `(2)` sus puntos, `1-5: Poca, Mucha` una escala e `inglés | español` los dos idiomas.
+
+### Pasaporte de campo y días de estudio
+
+Los ocho logros del campus (`site/js/campus-activity.js`) se ven como sellos de una libreta (`#pasaporte`), cada uno con su lámina y un matasellos con la fecha en que se ganó. Cada curso terminado deja una «visa» con el folio de su certificado. Los sellos y la libreta se guardan o comparten como imagen, que se dibuja en el navegador y no se envía a ningún servidor. Es un recuerdo, no un documento, y la página lo dice. En **Mi progreso**, `site/js/campus-days.js` arma el mapa de 16 semanas de estudio.
 
 ## En tu computadora
 
@@ -651,6 +745,65 @@ ALTER TABLE feedback DROP COLUMN escalated_at;
 DELETE FROM d1_migrations WHERE name = '0015_chat.sql';
 ```
 
+**Migración 0016** (`0016_lesson_practice.sql`). Solo agrega los subtítulos, las preguntas de práctica y el idioma de cada video. El código anterior funciona con ella puesta, así que lo normal es dejarla. Para quitarla (se pierden los subtítulos, las preguntas y sus cuentas):
+
+```sql
+DROP TABLE lesson_questions;
+DROP TABLE lesson_captions;
+ALTER TABLE lessons DROP COLUMN video_language;
+DELETE FROM d1_migrations WHERE name = '0016_lesson_practice.sql';
+```
+
+**Migración 0017** (`0017_team_desk.sql`). Solo agrega los pendientes, las notas del equipo, los relevos a la administración y la marca «Pasado a la administración» de las conversaciones. Los mensajes que ya estaban pasados conservan su marca. Para quitarla (se pierden esos pendientes, notas y relevos), primero la versión anterior del código y después:
+
+```sql
+DROP TABLE team_handoffs;
+DROP TABLE team_notes;
+DROP TABLE team_tasks;
+ALTER TABLE chats DROP COLUMN escalated_at;
+DELETE FROM d1_migrations WHERE name = '0017_team_desk.sql';
+```
+
+**Migración 0018** (`0018_scheduled_notices.sql`). Solo agrega los avisos programados y, en las notificaciones, a qué parte del curso se enviaron. El código anterior funciona con ella puesta. Para quitarla (se pierden los avisos que todavía no salieron; los enviados se conservan):
+
+```sql
+DROP TABLE scheduled_notices;
+DROP INDEX idx_notifications_reminders;
+ALTER TABLE notifications DROP COLUMN idle_days;
+ALTER TABLE notifications DROP COLUMN segment;
+DELETE FROM d1_migrations WHERE name = '0018_scheduled_notices.sql';
+```
+
+**Migración 0019** (`0019_reviews.sql`). Solo agrega las opiniones de cursos con su permiso y su firma. Para quitarla (se pierden los permisos y lo publicado; los mensajes con cada opinión se quedan), primero la versión anterior del código y después:
+
+```sql
+DROP TABLE course_reviews;
+DELETE FROM d1_migrations WHERE name = '0019_reviews.sql';
+```
+
+**Migración 0020** (`0020_course_work.sql`). Solo agrega las tareas de los cursos y sus entregas. Para quitarla (se borran las tareas, sus avisos en el campus y todo lo entregado: respalda antes la base y la carpeta `submissions/` de R2), primero la versión anterior del código y después:
+
+```sql
+DELETE FROM notifications WHERE kind = 'assignment' OR kind LIKE 'assignment\_%' ESCAPE '\';
+DROP TRIGGER submission_files_trash;
+DROP TABLE submission_files;
+DROP TABLE submissions;
+DROP TABLE assignments;
+DROP TABLE file_trash;
+DELETE FROM d1_migrations WHERE name = '0020_course_work.sql';
+```
+
+Al final, borra de R2 lo que empiece por `submissions/`.
+
+**Migración 0021** (`0021_calls.sql`). Solo agrega el horario del equipo y las llamadas. Para quitarla (se pierden el horario y todas las llamadas, también las confirmadas), primero la versión anterior del código y después:
+
+```sql
+DELETE FROM notifications WHERE kind LIKE 'call\_%' ESCAPE '\';
+DROP TABLE calls;
+DROP TABLE call_hours;
+DELETE FROM d1_migrations WHERE name = '0021_calls.sql';
+```
+
 ## Correo saliente
 
 **Correos desde el panel.** El administrador escribe desde «Correos», responde en «Mensajes», avisa en «Interesados» y escribe desde la ficha de una persona. Usan el mismo servicio y límite que el resto del correo, uno por destinatario, y quedan en `sent_mails` con su texto. Las respuestas llegan a la bandeja de `MAIL_FROM` en Gmail: el permiso actual (`gmail.send`) solo envía y no lee.
@@ -691,6 +844,11 @@ Ese comando la guarda en `server/.dev.vars` (tu computadora). Con `--remote`, la
 ## Cómo funciona la seguridad
 
 - **Contraseñas.** Se guardan con PBKDF2-SHA256, 100 000 iteraciones y sal aleatoria. Nunca se guardan en texto.
+- **Contraseñas desde el panel.** Una persona administradora puede poner la de otra sin enviar un enlace: al crear la cuenta, en la tarjeta «Contraseña» de su ficha (`PUT /api/admin/users/:id/password`) o al darle un rol del equipo, en el mismo «Guardar».
+  - Sigue las mismas reglas que en el campus. Se cierran las sesiones de esa persona, dejan de servir sus enlaces pendientes y se olvidan sus intentos fallidos. Un estudiante recibe un aviso en su campana.
+  - El registro anota `user.password` con quién y a quién. La contraseña no aparece en el registro, en las respuestas ni en los correos.
+  - La propia se cambia siempre con la contraseña actual, en **Mi cuenta** (el recuadro con el nombre, en el menú del panel). La ruta de otras personas responde 403 si se usa con la cuenta de quien pregunta.
+  - «Generar» arma cuatro palabras cortas y cuatro cifras con el azar criptográfico del navegador (`site/admin/core/passphrase.js`). El enlace para que la persona elija la suya se conserva como segunda opción.
 - **Sesiones.**
   - La sesión es una cookie `HttpOnly`, `Secure` y `SameSite=Lax` (`__Host-solara_session`). La base de datos guarda solo el hash del token. Vence a los 30 días.
   - Al cambiar la contraseña, el rol o el estado de una cuenta, se cierran sus sesiones.
@@ -702,6 +860,7 @@ Ese comando la guarda en `server/.dev.vars` (tu computadora). Con `--remote`, la
   - Cupones, becas y cambio de contraseña: 8 fallidos.
   - «Escríbenos» y «Avísame»: 8 envíos por red.
   - Chat del campus: 60 mensajes por cuenta.
+  - Práctica de las clases: 300 respuestas por cuenta. Tareas: 30 entregas y 60 archivos subidos por cuenta.
   - Notificaciones del equipo: 20 envíos por cuenta. Preguntar a cuántas personas llega no cuenta.
 - **Peticiones desde otros sitios.** Todo cambio exige el mismo origen y la cabecera `X-Solara`, que un formulario de otro sitio no puede enviar.
 - **Política de contenido.** Solo se ejecutan scripts propios y de PayPal. No se permiten scripts en línea.
@@ -716,11 +875,11 @@ Ese comando la guarda en `server/.dev.vars` (tu computadora). Con `--remote`, la
 - **Subidas.** Las imágenes se revisan por su contenido, no por la extensión. Los videos se suben por partes a R2 (hasta 5 GB) y solo los sube personal autorizado. Al terminar se leen sus primeros bytes: si no es un MP4, se borra y la clase sigue con el video que tenía.
 - **Protecciones del panel.** Ningún administrador puede quitarse su propio rol, y siempre queda al menos un administrador activo.
 - **Datos que no se borran.**
-  - Los cursos con ventas se archivan en lugar de borrarse.
+  - Los cursos con ventas, estudiantes o tareas entregadas se archivan en lugar de borrarse.
   - Las cuentas con pedidos se desactivan en lugar de borrarse.
   - Los cupones ya usados se desactivan en lugar de borrarse.
 - **Registro.** Cada cambio del panel queda en el registro de cambios (`audit_log`).
-- **Limpieza y avisos.** Una tarea diaria (00:10 de Costa Rica) borra las sesiones vencidas, los intentos viejos y las notificaciones de hace más de 12 meses, cancela los pedidos abandonados y le pregunta a PayPal por los cobros sin respuesta. También avisa en el campus cuando abre un curso o hay clases nuevas.
+- **Limpieza y avisos.** Una tarea diaria (00:10 de Costa Rica) borra las sesiones vencidas, los intentos viejos y las notificaciones de hace más de 12 meses, cancela los pedidos abandonados y le pregunta a PayPal por los cobros sin respuesta. También avisa en el campus cuando abre un curso, hay clases nuevas o una tarea vence al día siguiente, y termina de borrar los archivos de entregas que ya nadie usa.
 
 ## Pendiente (fuera de este servidor)
 

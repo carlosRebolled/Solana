@@ -2,7 +2,8 @@
 // Con servidor, todo lo decide el servidor: aquí solo se muestra lo que manda /api/me (`account.rewards`).
 // DEMOSTRACIÓN (GitHub Pages): se calcula en este navegador con las mismas reglas y no tiene valor real.
 // Los créditos no se pueden pasar a otra persona ni cambiar por dinero.
-import { backend, account, rewardRules, findCourse } from './data.js';
+import { backend, account, rewardRules, findCourse, demoAccount } from './data.js';
+import { signName } from './home-content.js';
 import { api, EARNED } from './backend.js';
 import { tr, esc, courseText } from './ui.js';
 import { ownedIds, purchases } from './entitlements.js';
@@ -120,13 +121,14 @@ function demoState() {
         balance: Math.max(0, ledger.reduce((sum, row) => sum + row.amount, 0)),
         code: 'DEMO2026', invited: 0, rewarded: 0, earned,
         reviewed: Object.keys(read(reviewsKey, {})),
+        reviews: Object.entries(read(reviewsKey, {})).map(([course, row]) => ({ course, rating: row.rating, text: row.text, publish: Boolean(row.publish), signature: row.signature ?? 'none', status: row.status ?? 'new' })),
         history: [...ledger].reverse().slice(0, 30)
     };
 }
 
 // ---------- Estado de la cuenta ----------
 
-const empty = () => ({ rules, balance: 0, code: null, invited: 0, rewarded: 0, earned: {}, reviewed: [], history: [] });
+const empty = () => ({ rules, balance: 0, code: null, invited: 0, rewarded: 0, earned: {}, reviewed: [], reviews: [], history: [] });
 
 // Saldo, código, tareas hechas y movimientos de la cuenta con sesión.
 export function creditState() {
@@ -157,14 +159,21 @@ export function watchCredits(notify) {
     return () => { const earned = syncDemo(); if (earned > 0) notify(earned); return earned; };
 }
 
-// Opinión de un curso terminado. Devuelve los créditos ganados.
-export async function submitReview(course, rating, text) {
+// Nombre de la cuenta, para mostrar cómo quedaría la firma de una opinión.
+export const accountName = () => (backend ? { first: account.user?.firstName, last: account.user?.lastName, full: account.user?.name } : { full: tr(...demoAccount.name) });
+
+// Opinión de un curso terminado, con su permiso para publicarla y su firma. Devuelve los créditos ganados.
+export async function submitReview(course, rating, text, { publish = false, signature = 'none' } = {}) {
     if (backend) {
-        const result = await api('POST', '/api/me/reviews', { course, rating, text });
+        const result = await api('POST', '/api/me/reviews', { course, rating, text, publish, signature, language: tr('es', 'en') });
         await refreshCredits();
         return result.earned ?? 0;
     }
-    write(reviewsKey, { ...read(reviewsKey, {}), [course]: { rating, text, date: new Date().toISOString() } });
+    const before = read(reviewsKey, {})[course];
+    // Igual que el servidor: si no cambian el texto, la nota ni el permiso, y la firma es la misma o se quita, sigue revisada.
+    const signed = publish ? signName(accountName(), signature) : '';
+    const status = before?.publish && publish && before.rating === rating && before.text === text && [before.signed_as, ''].includes(signed) ? before.status ?? 'new' : 'new';
+    write(reviewsKey, { ...read(reviewsKey, {}), [course]: { rating, text, publish, signature: publish ? signature : 'none', signed_as: signed, status, language: tr('es', 'en'), date: new Date().toISOString() } });
     return syncDemo();
 }
 

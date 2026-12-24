@@ -387,7 +387,7 @@ test('CSV de demostración: se arma en el navegador y escapa fórmulas', async (
     startSession('admin');
     await call('PUT', '/api/admin/feedback/demo-f1', { status: 'read', admin_note: '=HYPERLINK("x")' });
     const csv = decodeURIComponent(demoCsv('feedback').replace('data:text/csv;charset=utf-8,', ''));
-    assert.match(csv, /^﻿created_at,/);
+    assert.match(csv, /^﻿Fecha,Tipo,Estado,/);
     assert.match(csv, /"'=HYPERLINK\(""x""\)"/);
 });
 

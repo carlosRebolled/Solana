@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { coursesPage, coursePage, newCourseForm } from '../../site/admin/views/courses.js';
 import { usersPage, userPage } from '../../site/admin/views/users.js';
 import { ordersPage, orderDetail, refundForm, refundGuide, couponsPage, couponForm } from '../../site/admin/views/sales.js';
-import { dashboardPage, warnings, mailStat, lastDays, salesChart } from '../../site/admin/views/dashboard.js';
+import { dashboardPage, warnings, mailStat, lastDays, salesChart, compared, todayLine } from '../../site/admin/views/dashboard.js';
 import { auditPage, settingsPage, ACTIONS } from '../../site/admin/views/site.js';
 import { messagesPage } from '../../site/admin/views/messages.js';
 import { blogPage, postForm, imageLine, insertParagraph } from '../../site/admin/views/blog.js';
@@ -47,7 +47,7 @@ test('ficha del curso: botones de orden en los extremos desactivados y enlace al
     assert.match(html, /data-move="-1" disabled/);
     assert.match(html, /1:15/);
     assert.match(html, /4 la completaron/);
-    assert.match(coursePage({ course: course(), lessons, enrollments: 1, completions: [{ position: 1, total: 1 }] }, { schools: [], images: [] }), /· 1 persona la completó</);
+    assert.match(coursePage({ course: course(), lessons, enrollments: 1, completions: [{ position: 1, total: 1 }] }, { schools: [], images: [] }), />1 persona la completó, de 1</);
     assert.match(html, /\.\/media\/campo-1\.mp4/);
     assert.match(html, /Ver en el sitio/);
     assert.match(newCourseForm({ schools: [], images: [] }), /name="id"/);
@@ -162,9 +162,35 @@ test('inicio: la gráfica trae todos los días, sus fechas, el mayor monto y una
     assert.equal(lastDays([{ day: '2026-11-22', orders: 1, total: 5 }], now).length, 31, 'el primer día parcial sale si tuvo ventas');
     const html = salesChart(daily, now);
     assert.match(html, /USD 70,50 en 3 pedidos\. El día más alto fue el 10 dic 2026, con USD 50\./);
-    assert.match(html, /<small>23 nov<\/small><small>22 dic<\/small>/);
+    // Debajo va una fecha por semana, contada desde hoy.
+    assert.deepEqual([...html.matchAll(/<small style="left:[^"]+">([^<]+)<\/small>/g)].map((found) => found[1]), ['24 nov', '1 dic', '8 dic', '15 dic', 'Hoy']);
     assert.equal(html.match(/<tr><td>/g).length, 2);
     assert.match(salesChart([], now), /Todavía no hay ventas/);
+    assert.equal(salesChart(daily, now, 7).match(/data-point=/g).length, 7);
+    const quarter = salesChart([...daily, { day: '2026-12-21', orders: 1, total: 9.5 }], now, 90);
+    assert.equal(quarter.match(/data-point=/g).length, 13, 'con 90 días, una columna por semana');
+    assert.match(quarter, /Del 16 dic 2026 al 22 dic 2026: USD 30 en 2 pedidos/);
+});
+
+test('Resumen: compara con el periodo anterior en dólares o personas, y si antes no hubo nada lo dice', () => {
+    const read = (recent, previous) => compared(recent, previous, 7, (value) => `USD ${value}`, 'ventas').replace(/<[^>]+>/g, '');
+    assert.deepEqual([read(90, 40), read(40, 90), read(5, 5), read(5, 0), read(0, 0)], ['USD 50 más que en los 7 días anteriores', 'USD 50 menos que en los 7 días anteriores', 'Igual que en los 7 días anteriores', 'En los 7 días anteriores no hubo ventas', 'Tampoco hubo ventas en los 7 días anteriores']);
+    const stats = { days: 7, courses: { published: 2 }, lessons: { total: 1, withVideo: 1 }, newFeedback: 0, completedLessons: 0, revenue: { orders: 1, total: 39, recent: 39, previous: 0 }, demoRevenue: { orders: 0, total: 0 }, students: { total: 3, recent: 1, previous: 3 }, enrollments: 2, access: { recent: 1, previous: 1 }, daily: [], recentOrders: [], topCourses: [], recent: [] };
+    const html = dashboardPage({ name: 'Ana', stats, pending: [], today: '2026-12-22' });
+    assert.match(html, /martes, 22 de diciembre de 2026/);
+    assert.match(html, /Ingresos \(7 días\)/);
+    assert.match(html, /data-days="7" aria-pressed="true"/);
+    assert.equal(html.includes('%<'), false, 'nada de porcentajes');
+});
+
+test('Resumen: la frase de arriba dice lo que de verdad hay', () => {
+    const line = (chats, open, extra = {}) => todayLine({ stats: extra, work: { chats: { total: chats }, messages: { counts: { open } }, courses: [{}] } });
+    assert.equal(line(2, 1), '2 chats y 1 mensaje esperan respuesta. 1 curso tiene algo por completar.');
+    assert.equal(line(1, 0), '1 chat espera respuesta. 1 curso tiene algo por completar.');
+    assert.equal(line(0, 0, { revenue: {}, students: { recent: 0 } }), 'Nadie está esperando respuesta. Ninguna cuenta nueva de estudiante en 30 días.');
+    const calls = (chats, open, waiting) => todayLine({ stats: {}, work: { chats: { total: chats }, messages: { counts: { open } }, calls: { counts: { waiting } } } });
+    assert.equal(calls(2, 1, 3), '2 chats, 1 mensaje y 3 llamadas esperan respuesta.');
+    assert.equal(calls(0, 0, 1), '1 llamada espera respuesta.');
 });
 
 test('ajustes: PayPal apagado se explica con calma y con los pasos que faltan', () => {
@@ -294,7 +320,7 @@ test('blog: campos para buscadores, texto de la portada y fuentes, con sus lími
 test('menú, acceso, dinero y paginación', () => {
     const nav = navigation([{ id: 'panel', label: 'Resumen' }, { id: 'mensajes', label: 'Mensajes' }], 'mensajes', { mensajes: 3 });
     assert.match(nav, /href="#\/mensajes" aria-current="page"/);
-    assert.match(nav, /3 nuevos/);
+    assert.match(nav, /3 por atender/);
     const grouped = navigation([{ id: 'panel', label: 'Resumen' }, { id: 'blog', group: 'Contenido', label: 'Blog' }], 'blog');
     assert.match(grouped, /role="group" aria-labelledby="nav-group-1"><p id="nav-group-1">Contenido<\/p><a href="#\/blog"/);
     assert.match(loginForm(evil), /&lt;img/);
@@ -326,6 +352,7 @@ test('inicio: correos enviados en 24 horas frente al límite diario', () => {
     assert.match(mailStat({ ...mail, configured: false }), /no está configurado/);
     assert.match(mailStat({ ...mail, limit: null, remaining: null }), /<strong>12<\/strong>/);
     assert.match(mailStat({ ...mail, from: evil }), /&lt;img/);
+    assert.match(mailStat({ ...mail, from: 'info@escuela.org' }), /info@<wbr>escuela<wbr>\.org/, 'en el celular se parte después de la arroba o antes de «.org»');
     assert.equal(mailStat(undefined), '', 'el colaborador no lo ve');
 });
 
@@ -360,8 +387,9 @@ test('blog: «Insertar imagen» ofrece las imágenes y no se guarda como campo d
 
 test('cursos: el colaborador ve el precio y la vista previa, pero no los puede cambiar', () => {
     const options = { schools: [{ topic: 'campo', title_es: 'Campo' }], images: ['field'] };
-    assert.match(courseFields({ price: 39 }, { ...options, canPrice: false }), /name="price"[^>]*disabled/);
-    assert.doesNotMatch(courseFields({ price: 39 }, options), /name="price"[^>]*disabled/);
+    assert.match(courseFields({ price: 39 }, { ...options, canPrice: false }), /data-datum="price"><span>[^<]*<\/span><strong>USD\s?39</);
+    assert.doesNotMatch(courseFields({ price: 39 }, { ...options, canPrice: false }), /name="price"/);
+    assert.match(courseFields({ price: 39 }, options), /name="price"[^>]*value="39"/);
     assert.doesNotMatch(lessonForm({ title_es: 'Uno', is_preview: 0 }, { canPrice: false }), /name="is_preview"/);
     assert.match(lessonForm({ title_es: 'Uno', is_preview: 0 }), /name="is_preview"/);
 });

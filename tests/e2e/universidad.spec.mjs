@@ -56,7 +56,7 @@ test('calendario: apertura del curso reservado, aviso con fecha y matrícula, ca
     await expect(page.locator('#campus-main')).not.toContainText('sendero');
     await page.locator('[data-cal-month="-1"]').click();
     await expect(page.locator('#cal-title')).toHaveText('Noviembre de 2026');
-    await day(page, '2026-11-04').click();
+    await day(page, '2026-11-04').click({ position: { x: 14, y: 14 } }); // en el número: la ficha abre su propio detalle
     await expect(page.locator('#cal-day')).toContainText('Fundamentos de trabajo de campo');
     await expect(page.locator('.cal-zone')).toContainText('son de Costa Rica, la misma zona');
 });
@@ -183,7 +183,7 @@ test('otra zona horaria: el aviso cambia de hora y de día, y el calendario lo e
     await open(page, '#calendario', { ...both, routes: dated(notice()) });
     await expect(day(page, '2026-12-29')).toHaveAttribute('aria-label', /Salida a la reserva/);
     await expect(page.locator('#cal-agenda')).toContainText(/1:30\sa\.\sm\./);
-    await expect(page.locator('.cal-zone')).toContainText('Europe/Madrid');
+    await expect(page.locator('.cal-zone')).toContainText('Madrid (GMT+1)');
     await context.close();
 });
 
@@ -227,7 +227,8 @@ test('requisitos: dice qué clases faltan, con su enlace, y el nombre del certif
     const need = page.locator('.rec-needs li').first();
     await expect(need).toContainText('Llevas 1 de 2. Te falta:');
     await expect(need.getByRole('link', { name: /^2\. / })).toHaveAttribute('href', '#curso/campo/2');
-    await expect(need).toContainText('Sin examen');
+    await expect(need).toContainText('Sin examen final');
+    await expect(need).toContainText('Las tareas del curso son para practicar: no hacen falta para el certificado.');
     await expect(need).toContainText('Ana Solís');
 });
 

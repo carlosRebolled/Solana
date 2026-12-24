@@ -2,6 +2,9 @@
 // la respuesta lleva la traducción. Los usan el servidor (server/src/views/messages.js) y la demostración del panel, que responde
 // lo mismo sin servidor (site/admin/models/api.js). server/tests/unit/messages.test.mjs falla si falta alguno.
 
+import { PROBLEMS } from './coursework-rules.js';
+import { PROBLEMS as CALL_PROBLEMS } from './call-rules.js';
+
 // Notas que el servidor deja en un pedido. Van aparte porque el equipo escribe en la misma nota, y lo suyo no se traduce.
 const NOTES = {
     'PayPal está revisando este cobro. El acceso se da solo cuando PayPal lo confirme.': 'PayPal is reviewing this charge. Access is given automatically once PayPal confirms it.',
@@ -31,6 +34,8 @@ const NOTE_PATTERNS = [
 
 const ENGLISH = {
     ...NOTES,
+    ...Object.fromEntries(Object.values(CALL_PROBLEMS)), // llamadas con el equipo (call-rules.js)
+    ...Object.fromEntries(Object.values(PROBLEMS)), // tareas de los cursos (coursework-rules.js)
     // Generales
     'Ocurrió un error en el servidor. Inténtalo de nuevo.': 'Something went wrong on our side. Please try again.',
     'No encontrado.': 'Not found.',
@@ -288,7 +293,85 @@ const ENGLISH = {
     // Instalación
     'Configura el secreto SETUP_TOKEN (24 caracteres o más) para crear el primer administrador.': 'Set the SETUP_TOKEN secret (24 characters or more) to create the first administrator.',
     'Código de instalación incorrecto.': 'The setup code is incorrect.',
-    'Ya existe un administrador. Inicia sesión.': 'There is already an administrator. Sign in.'
+    'Ya existe un administrador. Inicia sesión.': 'There is already an administrator. Sign in.',
+    // Tareas de los cursos (tareas-servidor). Lo que se puede saber antes de enviar está en coursework-rules.js → PROBLEMS.
+    'Tarea no encontrada.': 'Assignment not found.',
+    'Eres parte del equipo: puedes ver la tarea, pero no entregarla.': 'You’re part of the team: you can view the assignment, but not submit it.',
+    'Esta tarea ya se entregó desde otra pestaña u otro dispositivo. Vuelve a abrirla para ver cómo quedó.': 'This assignment was already submitted from another tab or device. Open it again to see how it looks.',
+    'El equipo cambió las preguntas mientras respondías. Revisa tus respuestas y entrega otra vez.': 'The team changed the questions while you were answering. Check your answers and submit again.',
+    'Las respuestas no son válidas. Vuelve a cargar la página.': 'The answers are not valid. Reload the page.',
+    'El texto no es válido. Vuelve a cargar la página.': 'The text is not valid. Reload the page.',
+    'Tu texto puede tener hasta 60 000 letras. Si es más largo, súbelo como archivo.': 'Your text can have up to 60,000 characters. If it’s longer, upload it as a file.',
+    'Esa clase ya no está en el curso. Elige otra.': 'That lesson is no longer in the course. Choose another one.',
+    'Las preguntas no son válidas. Vuelve a cargar la página.': 'The questions are not valid. Reload the page.',
+    'Los tipos de archivo no son válidos.': 'The file types are not valid.',
+    'La lista de tareas no coincide con las del curso: alguien la cambió mientras tanto. Vuelve a cargar la página.': 'The list of assignments doesn’t match the course: someone changed it in the meantime. Reload the page.',
+    'Ya hay personas trabajando en esta tarea: no se puede cambiar su tipo. Crea otra.': 'People are already working on this assignment, so its type can’t be changed. Create another one.',
+    'Este curso tiene tareas entregadas. Archívalo en lugar de borrarlo.': 'This course has submitted assignments. Archive it instead of deleting it.',
+    'Esta tarea ya tiene entregas. Archívala en lugar de borrarla.': 'This assignment already has submissions. Archive it instead of deleting it.',
+    'Entrega no encontrada. Quizá la persona entregó una versión nueva.': 'Submission not found. The person may have submitted a new version.',
+    'No puedes calificar tu propia entrega.': 'You can’t grade your own submission.',
+    'Un quiz no se devuelve: califícalo y, si hace falta, dale más intentos.': 'A quiz can’t be returned: grade it and, if needed, allow more attempts.',
+    'Falta poner los puntos de alguna pregunta abierta.': 'One of the open questions still needs points.',
+    'La persona ya entregó una versión nueva de este trabajo. Revisa esa.': 'The person already submitted a new version of this work. Review that one.',
+    'Escribe qué hay que corregir.': 'Write what needs to be changed.',
+    'Escribe la nota, del 0 al 100.': 'Enter the grade, from 0 to 100.',
+    // contenido: subtítulos y práctica de cada clase
+    'Los subtítulos pesan demasiado: el máximo es 200 KB.': 'The subtitles are too large: the limit is 200 KB.',
+    'Hay demasiados subtítulos: el máximo por clase es 2000.': 'There are too many subtitles: the limit is 2,000 per lesson.',
+    'No encontramos subtítulos con su tiempo. Usa un archivo .vtt o .srt, o pega su contenido completo.': 'We couldn’t find any subtitles with their times. Use a .vtt or .srt file, or paste its full contents.',
+    'Falta el texto de los subtítulos.': 'The subtitle text is missing.',
+    'Esta clase no tiene subtítulos en ese idioma.': 'This lesson has no subtitles in that language.',
+    'Pregunta no encontrada.': 'Question not found.',
+    'Las preguntas de esta clase cambiaron mientras tanto. Ya ves las actuales; vuelve a moverla.': 'The questions in this lesson changed in the meantime. You now see the current ones; move it again.',
+    'Elige una de las opciones.': 'Choose one of the options.',
+    'Di si la sabías o si quieres repasarla.': 'Say whether you knew it or want to review it.',
+    'Elige el tipo de pregunta.': 'Choose the type of question.',
+    'Escribe la pregunta.': 'Write the question.',
+    'Una pregunta lleva de 2 a 4 opciones.': 'A question has 2 to 4 options.',
+    'Escribe el texto de cada opción, o quita la que sobra.': 'Write the text of every option, or remove the extra one.',
+    'Dos opciones dicen lo mismo.': 'Two options say the same thing.',
+    'Marca cuál es la opción correcta.': 'Mark which option is correct.',
+    'Escribe la respuesta para comparar.': 'Write the answer to compare with.',
+    'El minuto del video no es válido. Escríbelo como 2:14.': 'The video time is not valid. Write it like 2:14.',
+    // equipo: pendientes, agenda, notas y lo que se pasa a la administración
+    'Ese pendiente ya no existe.': 'That to-do no longer exists.',
+    'Solo puedes cambiar los pendientes que creaste. Sí puedes marcarlo como hecho.': 'You can only change to-dos you created. You can still mark this one as done.',
+    'Esa persona ya no es del equipo. Elige otra.': 'That person is no longer on the team. Choose someone else.',
+    'Eso ya no existe. Quita el enlace o elige otro.': 'That no longer exists. Remove the link or choose another one.',
+    'Eso ya no existe. Vuelve a cargar la página.': 'That no longer exists. Reload the page.',
+    'La agenda muestra hasta 100 días seguidos.': 'The agenda shows up to 100 days in a row.',
+    'Escribe la nota.': 'Write the note.',
+    'Esa nota ya no existe.': 'That note no longer exists.',
+    'Solo puedes borrar las notas que escribiste.': 'You can only delete notes you wrote.',
+    'Esa respuesta ya no existe.': 'That reply no longer exists.',
+    // claves: contraseñas del equipo dentro del panel
+    'Tu propia contraseña se cambia en «Mi cuenta», con la contraseña actual.': 'Your own password is changed in “My account”, with your current password.',
+    // llamadas
+    'Llamada no encontrada.': 'Call not found.',
+    'Tu cuenta es del equipo: las llamadas se atienden desde el panel.': 'Your account is on the team: calls are handled from the admin panel.',
+    'A esa hora ya hay otra llamada. ¿Confirmarla de todas formas?': 'There’s already another call at that time. Confirm it anyway?',
+    // panel-cursos
+    'Elige el día en que sale.': 'Choose the day it goes out.',
+    'Este aviso ya salió o ya se había cancelado. Vuelve a cargar la página.': 'This notification already went out or was already canceled. Reload the page.',
+    'Solo puedes cambiar los avisos que programaste.': 'You can only change the notifications you scheduled.',
+    'El aviso saldría después de la fecha que anuncia. Elige un día antes.': 'The notification would go out after the date it announces. Choose an earlier day.',
+    'Las clases de este curso no están abiertas: todavía nadie puede avanzar. Avisa a todos sus estudiantes.': 'This course’s lessons aren’t open, so nobody can make progress yet. Notify all of its students instead.',
+    'Si saliera ahora, no le llegaría a nadie. ¿Programarla de todas formas?': 'If it went out now, it wouldn’t reach anyone. Schedule it anyway?',
+    'Esa hora ya pasó en Costa Rica. Elige una que todavía no llegue.': 'That time has already passed in Costa Rica. Choose a later one.',
+    'Este artículo ya está publicado. Para programarlo, pásalo antes a borrador.': 'This post is already published. To schedule it, change it to a draft first.',
+    'Esta cuenta no puede recibir la propuesta: está desactivada o es del equipo.': 'This account can’t receive the suggestion: it’s disabled or belongs to the team.',
+    'Esta persona ya tiene una llamada pendiente. Ábrela para cambiarla.': 'This person already has a call pending. Open it to change it.',
+    'Hay 1 llamada fuera del horario nuevo. No se cancela: sigue en pie hasta que la cambies o la canceles. ¿Guardar el horario?': '1 call falls outside the new schedule. It won’t be canceled: it stands until you change or cancel it. Save the schedule?',
+    // Portada y opiniones (portada-panel)
+    'Opinión no encontrada.': 'Review not found.',
+    'Esta persona no dio permiso para publicar su opinión.': 'This person did not give permission to publish their review.',
+    'La lista no es válida.': 'The list is not valid.',
+    'Ya hay demasiadas preguntas. Quita una antes de agregar otra.': 'There are already too many questions. Remove one before adding another.',
+    'Ya hay demasiados testimonios. Quita uno antes de agregar otro.': 'There are already too many testimonials. Remove one before adding another.',
+    'Deja al menos una pregunta: el menú y el buscador del sitio llevan ahí.': 'Keep at least one question: the menu and the site search lead there.',
+    'Este curso todavía no se puede comprar, así que no se envió el aviso.': 'This course can’t be bought yet, so the message was not sent.',
+    'A esta persona ya se le avisó o ya tiene el curso.': 'This person was already notified or already has the course.'
 };
 
 // Con un número adelante: la frase para una persona o para varias.
@@ -325,7 +408,24 @@ const PATTERNS = [
     [/^Este archivo está dentro del artículo «(.+)»\. Quítalo del texto antes de borrarlo\.$/, 'This file is inside the post “$1”. Remove it from the text before deleting it.'],
     [/^Ya hay una carpeta «(.+)»\.$/, 'There is already a folder called “$1”.'],
     [/^Cada clase admite hasta (\d+) archivos\. Quita uno antes de subir otro\.$/, (match, total) => `Each lesson can have up to ${total} ${total === '1' ? 'file' : 'files'}. Remove one before uploading another.`],
-    [/^Escribe la dirección completa de (.+), por ejemplo (\S+), o déjala vacía\.$/, 'Enter the full $1 address, for example $2, or leave it empty.']
+    [/^Escribe la dirección completa de (.+), por ejemplo (\S+), o déjala vacía\.$/, 'Enter the full $1 address, for example $2, or leave it empty.'],
+    // Tareas de los cursos (tareas-servidor)
+    [/^(\d+) personas? (?:empezó|empezaron) esta tarea y todavía no la entregan?\. Si la borras, se pierde lo que (?:escribió|escribieron)\. ¿Borrarla de todas formas\?$/, people('started this assignment and hasn’t submitted it yet', 'started this assignment and haven’t submitted it yet', '. If you delete it, what they wrote is lost. Delete it anyway?')],
+    [/^Pregunta (\d+): (.+)$/, (match, number, problem) => `Question ${number}: ${inEnglish(problem)}`],
+    // contenido: subtítulos y práctica de cada clase
+    [/^Revisa el tiempo de la línea (\d+): va como (.+)\.$/, 'Check the time on line $1: it should look like $2.'],
+    [/^En la línea (\d+), el subtítulo termina antes de empezar\.$/, 'On line $1, the subtitle ends before it starts.'],
+    [/^La línea (\d+) empieza antes que el subtítulo anterior\. Deben ir en orden\.$/, 'Line $1 starts before the previous subtitle. They must be in order.'],
+    [/^El subtítulo de la línea (\d+) es muy largo: hasta (\d+) letras\.$/, 'The subtitle on line $1 is too long: up to $2 characters.'],
+    [/^Cada clase admite hasta (\d+) preguntas\. Quita una antes de agregar otra\.$/, (match, total) => `Each lesson can have up to ${total} ${total === '1' ? 'question' : 'questions'}. Remove one before adding another.`],
+    // llamadas
+    [/^Hay (\d+) llamadas fuera del horario nuevo\. No se cancelan: siguen en pie hasta que las cambies o las canceles\. ¿Guardar el horario\?$/, '$1 calls fall outside the new schedule. They won’t be canceled: they stand until you change or cancel them. Save the schedule?'],
+    // panel-cursos
+    [/^A todas esas personas ya se les recordó este curso en los últimos (\d+) días\.$/, 'All of those people were already reminded about this course in the last $1 days.'],
+    [/^Si saliera ahora, la recibirían? (\d+) personas?\. ¿Programarla\?$/, people('would get it', 'would get it', ' if it went out now. Schedule it?')],
+    [/^Ya hay (\d+) avisos programados\. Cancela alguno o espera a que salgan\.$/, 'There are already $1 scheduled notifications. Cancel one or wait for them to go out.'],
+    [/^Elige una fecha dentro de los próximos (\d+) días\.$/, 'Choose a date within the next $1 days.'],
+    [/^Este curso tiene (\d+) avisos? programados?\. Cancélalos? en Notificaciones antes de borrarlo\.$/, (match, total) => `This course has ${total === '1' ? '1 scheduled notification' : `${total} scheduled notifications`}. Cancel ${total === '1' ? 'it' : 'them'} in Notifications before deleting the course.`]
 ];
 
 function translate(message, phrases, patterns) {

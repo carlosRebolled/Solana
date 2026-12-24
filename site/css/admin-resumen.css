@@ -1,0 +1,156 @@
+/* El Resumen del panel y lo que comparte con las demás secciones: el sello grabado, las descargas y los filtros plegados.
+   Va después de admin.css y admin-comunidad.css, y mide por el ancho del contenido (.adm-main es un contenedor). */
+
+/* ---------- Sello grabado (core/stamp.js) ---------- */
+/* Papel y tinta como el del inicio de sesión, con su borde dentado. */
+.adm-stamp { --paper: #F3F5ED; --ink: #005044; flex: none; display: block; width: 124px; padding: 6px; background: radial-gradient(circle at 50% 50%, transparent 2.6px, var(--paper) 2.9px) -5px -5px / 10px 10px round; }
+.adm-stamp > span { display: block; padding: 7px 7px 5px; background: var(--paper); color: var(--ink); }
+.adm-stamp img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent); }
+.adm-stamp-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-top: 4px; font-size: 9.5px; font-weight: 600; line-height: 1.2; }
+.adm-stamp-foot > b { font-size: 11px; font-weight: 500; }
+html:root[data-theme="light"] .adm-stamp { filter: drop-shadow(0 1px 2px rgb(38 51 47 / .28)); }
+
+/* ---------- La hoja de hoy ---------- */
+.adm-today { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 18px; padding: 18px 26px 18px 24px; overflow: hidden; border: 1px solid var(--color-border-soft); border-radius: 12px; background: var(--color-surface); }
+.adm-today::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--color-text-primary); opacity: .45; -webkit-mask: url("../media/contornos.svg") right 30% / 460px auto; mask: url("../media/contornos.svg") right 30% / 460px auto; }
+.adm-today::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--color-surface) 22%, transparent 62%); }
+.adm-today > div { min-width: 0; }
+.adm-today-date { margin: 0 0 6px; color: var(--color-text-secondary); font-size: 14px; }
+.adm-today-date::first-letter { text-transform: uppercase; }
+.adm-today h1 { margin: 0; font-size: clamp(26px, 3.4cqi, 36px); line-height: 1.15; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.adm-today h1:focus { outline: none; }
+#today-line { max-width: 62ch; margin: 8px 0 0; color: var(--color-text-secondary); }
+.adm-today > .adm-stamp { transform: rotate(2.5deg); }
+@container (max-width: 300px) { .adm-today > .adm-stamp { display: none; } }
+@container (max-width: 559px) { .adm-today { align-items: flex-start; gap: 14px; padding: 16px 16px 16px 18px; } .adm-today > .adm-stamp { width: 92px; padding: 5px; } .adm-today .adm-stamp-foot > b { display: none; } }
+
+/* ---------- Accesos rápidos ---------- */
+/* Todos en una fila si caben; si no, en dos completas; en el celular, una fila que se desliza. */
+.adm-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.adm .adm-quick > a { flex: 1 1 calc(33% - 8px); min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 12px 8px 11px; border: 1px solid var(--color-border-soft); border-radius: 12px; background: var(--color-surface); color: var(--color-text-primary); font-size: 13px; font-weight: 600; line-height: 1.25; text-align: center; text-decoration: none; }
+.adm .adm-quick > a:hover { border-color: var(--color-accent); background: var(--color-surface-raised); }
+.adm-quick > a > .adm-icon { width: 22px; height: 22px; color: var(--color-accent); }
+.adm-quick > a > span { max-width: 100%; margin-block: auto; overflow-wrap: break-word; }
+/* Son 6 o 11: de 6 en 6 ninguno queda solo, a todo el ancho, en el segundo renglón. */
+@container (min-width: 600px) { .adm .adm-quick > a { flex-basis: calc(16.6% - 8px); } }
+@container (min-width: 930px) { .adm-quick { flex-wrap: nowrap; } .adm .adm-quick > a { flex: 1 1 0; } }
+@container (max-width: 559px) {
+    .adm-quick:has(> :nth-child(5)) { flex-wrap: nowrap; margin-inline: -16px; padding: 2px 16px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 16px; scrollbar-width: none; }
+    .adm .adm-quick:has(> :nth-child(5)) > a { flex: 0 0 104px; scroll-snap-align: start; }
+    .adm .adm-quick:not(:has(> :nth-child(5))) > a { flex: 1 1 calc(50% - 8px); }
+}
+
+/* ---------- Lo que hay por hacer ---------- */
+/* «Te esperan» ocupa todo el ancho y reparte sus filas en columnas parejas. Las demás tarjetas, también las del equipo (#team-cards), se
+   reparten las filas de abajo: las que caben de lado a lado, y la última fila siempre llena. */
+.adm-alerts { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 18px; }
+.adm-alerts > .adm-card { flex: 1 1 380px; min-width: 0; margin: 0; }
+.adm-alerts > .adm-card > :last-child { margin-bottom: 0; }
+.adm-alerts li { flex-wrap: wrap; }
+.adm .adm-alerts li > span { flex: 1 1 230px; }
+.adm-work { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 18px; }
+.adm-work .adm-card { flex: 1 1 330px; min-width: 0; margin: 0; container-type: inline-size; }
+.adm-work :is(#work-waiting, #work-handoffs, #work-returned) { flex-basis: 100%; }
+#team-cards { display: contents; }
+.adm-work .adm-todo:has(> :nth-child(2)) { columns: 2 380px; column-gap: 32px; }
+.adm-work .adm-todo > li { break-inside: avoid; }
+.adm-todo > li > small { flex: none; display: grid; justify-items: end; color: var(--color-text-secondary); font-size: 12px; line-height: 1.4; }
+.adm-todo > li > small > time { color: var(--color-text-muted); }
+:is(.adm-work-card, #recent-work) h2 { display: flex; align-items: center; gap: 8px; }
+:is(.adm-work-card, #recent-work) h2 > .adm-icon { color: var(--color-accent); }
+.adm-work-card > p { margin: 0 0 8px; }
+.adm-kinds { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 0 0 12px; padding: 0; list-style: none; font-size: 14px; }
+.adm-kinds > li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.adm-kinds .adm-icon { color: var(--color-accent); }
+#work-waiting > p { margin: 0 0 12px; }
+.adm-row-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: color-mix(in srgb, var(--color-accent) 14%, var(--color-background)); color: var(--color-accent); }
+.adm-row-icon > .adm-icon { width: 17px; height: 17px; }
+/* Lo que está al día: un renglón al pie, no una caja vacía. */
+.adm-calm { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 0; padding: 0; list-style: none; color: var(--color-text-secondary); font-size: 14px; }
+.adm-todo + .adm-calm { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--color-border-soft); }
+.adm-calm > li { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.adm-calm .adm-icon { width: 18px; height: 18px; margin-top: 2px; color: var(--color-accent); }
+
+/* ---------- Cifras y ventas ---------- */
+.adm-period { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; margin: 26px 0 12px; }
+.adm .adm-period > h2 { margin: 0; }
+.adm-stat small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.45; }
+.adm-trend.is-up { color: var(--color-accent); font-weight: 600; }
+.adm-trend > svg { margin-right: 5px; vertical-align: -1px; }
+.adm-trend.is-down { color: var(--color-text-primary); font-weight: 600; }
+.adm-trend.is-down > svg { transform: scaleY(-1); }
+@container (min-width: 720px) {
+    .adm-grid.is-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .adm-grid.is-four > .is-wide { grid-column: span 2; }
+}
+/* La gráfica crece hasta el alto de lo que tiene al lado. */
+#daily-sales { display: flex; flex-direction: column; }
+#daily-sales > p { margin: 0 0 6px; }
+#daily-sales > .adm-plot { flex: 1; display: flex; flex-direction: column; min-height: 238px; }
+#daily-sales .adm-plot-body { flex: 1; min-height: 170px; }
+#daily-sales .adm-plot-body > svg { position: absolute; inset: 0 0 0 64px; width: calc(100% - 64px); height: 100%; }
+#daily-sales > .adm-chart-data { margin-top: 12px; }
+.adm-plot-x { position: relative; height: 18px; margin: 6px 0 0 64px; }
+.adm-plot-x > small { position: absolute; transform: translateX(-50%); color: var(--color-text-muted); font-size: 12px; white-space: nowrap; }
+.adm-plot-x > small:last-child { transform: translateX(-82%); }
+.adm-plot-none { position: absolute; inset: 0 0 0 64px; z-index: 1; display: grid; place-items: center; margin: 0; padding: 0 12px; color: var(--color-text-secondary); text-align: center; }
+.adm-plot.is-blank .adm-plot-y small:not(:first-child) { display: none; }
+@container (max-width: 480px) { .adm-plot-x > small:nth-last-child(even) { display: none; } }
+
+/* ---------- Listas donde no caben como tabla ---------- */
+/* Con sitio de sobra (el contenido a 1100 px, o más ancho y con letra grande) cada fila usa todo su ancho: arriba quién, cómo está y qué se puede
+   hacer; debajo, los demás datos seguidos. En el celular, los botones siguen al final. */
+@container (min-width: 560px) and (max-width: 900px) {
+    .adm-table.stack tr::after { content: ""; order: -1; flex: 1 1 100%; }
+    .adm-table.stack tr:has(> td.adm-empty)::after { content: none; }
+    .adm-table.stack tr > td.is-main, .adm-table.stack tr:not(:has(> td.is-state)) > td.is-main, .adm-table.stack tr > td.is-cover + td.is-main { flex: 1 1 200px; }
+    .adm-table.stack td.is-state { max-width: 40%; }
+    .adm-table.stack td.is-actions { order: -1; flex: none; }
+    .adm-table.stack td.is-actions .adm-actions { flex-wrap: nowrap; justify-content: flex-end; margin-top: 0; }
+    .adm-table.stack td.is-wide { flex: 0 1 auto; }
+}
+
+/* ---------- Casillas ---------- */
+/* Con los colores de la marca y de cada tema. Con los colores del sistema (alto contraste) se quedan las del navegador. */
+@media not (forced-colors: active) {
+    .adm :is(input[type="checkbox"], input[type="radio"]) { -webkit-appearance: none; appearance: none; flex: none; display: inline-grid; place-content: center; width: 20px; height: 20px; margin: 0; border: 1.5px solid var(--color-text-muted); border-radius: 6px; background: var(--color-surface); color: var(--color-accent-ink); cursor: pointer; }
+    .adm input[type="radio"] { border-radius: 50%; }
+    .adm :is(input[type="checkbox"], input[type="radio"]):hover { border-color: var(--color-accent); }
+    .adm :is(input[type="checkbox"], input[type="radio"]):is(:checked, [type="checkbox"]:indeterminate) { border-color: var(--color-accent); background: var(--color-accent); }
+    .adm input[type="checkbox"]:checked::before { content: ""; width: 5px; height: 10px; margin-top: -2px; border: solid currentColor; border-width: 0 2.2px 2.2px 0; transform: rotate(45deg); }
+    .adm input[type="checkbox"]:indeterminate::before { content: ""; width: 10px; height: 2.2px; border: 0; margin: 0; background: currentColor; transform: none; }
+    .adm input[type="radio"]:checked::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .adm :is(input[type="checkbox"], input[type="radio"]):disabled { border-style: dashed; background: transparent; color: var(--color-text-muted); cursor: not-allowed; }
+}
+
+/* ---------- Ficha de una persona ---------- */
+/* Los campos parejos por arriba, aunque uno traiga ayuda debajo; el botón, a la altura de los campos. */
+#credits-form { align-items: flex-start; }
+#credits-form > .adm-field { flex: 1 1 220px; }
+#credits-form > .adm-field:first-child { flex: 0 1 260px; }
+#credits-form > .adm-btn { margin-top: 23px; }
+
+/* ---------- Menú «Descargar» ---------- */
+.adm-btn > .adm-icon { flex: none; }
+.adm-menu > .adm-menu-note:first-child { padding: 6px 14px 4px; }
+.adm-menu-title { margin: 8px 14px 0; color: var(--color-text-secondary); font-size: 12px; font-weight: 700; }
+#download-menu { min-width: 230px; }
+
+/* ---------- Secciones que todavía no tienen nada ---------- */
+.chat-blank > .adm-stamp { width: 170px; margin: 0 auto 18px; transform: rotate(-2deg); }
+.adm-empty > .adm-stamp { width: 140px; margin: 4px auto 16px; transform: rotate(-2deg); }
+.adm-empty > .adm-stamp + p { font-size: 15px; color: var(--color-text-secondary); }
+
+/* ---------- Filtros en el celular ---------- */
+/* Primero la lista: las fichas van en una fila que se desliza y lo demás se abre con «Filtros». */
+.adm-filter-toggle { display: none; }
+@container (max-width: 640px) {
+    .adm-bar > .adm-chips { flex-wrap: nowrap; margin-inline: -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; scroll-padding-inline: 16px; }
+    .adm-bar > .adm-chips > a { flex: none; }
+    .adm-filters > .adm-search { flex: 1 1 150px; max-width: none; }
+    .adm .adm-filter-toggle { display: inline-flex; min-height: 40px; }
+    .adm-filters:not(.is-open):has(> .adm-filter-toggle) > :is(.adm-filter, .adm-check, .adm-more) { display: none; }
+    .adm-filters:has(> .adm-filter-toggle) > button[type="submit"] { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+    .adm-filters > .adm-filter { flex: 1 1 100%; justify-content: space-between; }
+    .adm-filters > .adm-filter > select { flex: 0 1 60%; max-width: 60%; }
+}

@@ -7,9 +7,11 @@ import * as QuickSignInController from './controllers/QuickSignInController.js';
 import * as AgreementController from './controllers/admin/AgreementController.js';
 import * as CheckoutController from './controllers/CheckoutController.js';
 import * as MediaController from './controllers/MediaController.js';
+import * as LearningController from './controllers/LearningController.js';
 import * as DashboardController from './controllers/admin/DashboardController.js';
 import * as CourseController from './controllers/admin/CourseController.js';
 import * as UploadController from './controllers/admin/UploadController.js';
+import * as TeamLearningController from './controllers/admin/LearningController.js';
 import * as SchoolController from './controllers/admin/SchoolController.js';
 import * as SalesController from './controllers/admin/SalesController.js';
 import * as UserController from './controllers/admin/UserController.js';
@@ -20,9 +22,15 @@ import * as LeadController from './controllers/admin/LeadController.js';
 import * as MailController from './controllers/admin/MailController.js';
 import * as NotificationController from './controllers/NotificationController.js';
 import * as TeamNoticeController from './controllers/admin/NotificationController.js';
+import * as CallController from './controllers/CallController.js';
+import * as TeamCallController from './controllers/admin/CallController.js';
 import * as ChatController from './controllers/ChatController.js';
 import * as TeamChatController from './controllers/admin/ChatController.js';
+import * as TeamController from './controllers/admin/TeamController.js';
 import * as ReplyTemplateController from './controllers/admin/ReplyTemplateController.js';
+import * as CourseWorkController from './controllers/CourseWorkController.js';
+import * as TeamCourseWorkController from './controllers/admin/CourseWorkController.js';
+import * as ReviewController from './controllers/admin/ReviewController.js';
 
 // PayPal llama al webhook desde sus servidores: no lleva la cabecera X-Solara y se valida por firma.
 // Apple vuelve del inicio rápido con un formulario desde su sitio: se valida con el «state» y su cookie.
@@ -38,6 +46,9 @@ export const api = new Router()
     .get('/api/posts', PublicController.posts)
     .post('/api/courses/:id/notify', PublicController.notifyCourse)
     .get('/api/lesson-files/:id', MediaController.downloadLessonFile)
+    .get('/api/courses/:id/lessons/:position/captions/:language', LearningController.captions)
+    .get('/api/courses/:id/lessons/:position/questions', LearningController.questions)
+    .post('/api/lesson-questions/:id/answer', LearningController.answer)
 
     // Cuenta propia
     .post('/api/auth/register', AccountController.register)
@@ -65,6 +76,17 @@ export const api = new Router()
     .get('/api/me/chat', ChatController.show)
     .post('/api/me/chat/messages', ChatController.store)
     .post('/api/me/chat/sync', ChatController.sync)
+    .get('/api/me/calls', CallController.show)
+    .post('/api/me/calls', CallController.store)
+    .put('/api/me/calls/:id', CallController.update)
+    .delete('/api/me/calls/:id', CallController.destroy)
+    .get('/api/me/assignments', CourseWorkController.index)
+    .get('/api/me/assignments/:id', CourseWorkController.show)
+    .put('/api/me/assignments/:id/draft', CourseWorkController.saveDraft)
+    .post('/api/me/assignments/:id/files', CourseWorkController.uploadFile)
+    .delete('/api/me/assignments/:id/files/:file', CourseWorkController.removeFile)
+    .post('/api/me/assignments/:id/submit', CourseWorkController.submit)
+    .get('/api/submission-files/:id', CourseWorkController.download)
 
     // Pagos
     .post('/api/checkout', CheckoutController.createCheckout)
@@ -81,13 +103,37 @@ export const api = new Router()
     .get('/api/admin/courses', CourseController.index)
     .post('/api/admin/courses', CourseController.store)
     .get('/api/admin/courses/:id', CourseController.show)
+    .get('/api/admin/courses/:id/preview', CourseController.preview)
     .put('/api/admin/courses/:id', CourseController.update)
     .delete('/api/admin/courses/:id', CourseController.destroy)
+    .post('/api/admin/courses/:id/duplicate', CourseController.duplicate)
+    .post('/api/admin/lessons/:id/duplicate', CourseController.duplicateLesson)
     .get('/api/admin/courses/:id/students', StudentController.index)
     .post('/api/admin/courses/:id/lessons', CourseController.storeLesson)
     .put('/api/admin/courses/:id/lessons/order', CourseController.reorderLessons)
     .put('/api/admin/lessons/:id', CourseController.updateLesson)
     .delete('/api/admin/lessons/:id', CourseController.destroyLesson)
+
+    // Panel: tareas de los cursos y entregas
+    .get('/api/admin/courses/:id/assignments', TeamCourseWorkController.index)
+    .post('/api/admin/courses/:id/assignments', TeamCourseWorkController.store)
+    .put('/api/admin/courses/:id/assignments/order', TeamCourseWorkController.reorder)
+    .get('/api/admin/assignments/:id', TeamCourseWorkController.show)
+    .put('/api/admin/assignments/:id', TeamCourseWorkController.update)
+    .delete('/api/admin/assignments/:id', TeamCourseWorkController.destroy)
+    .post('/api/admin/assignments/:id/duplicate', TeamCourseWorkController.duplicate)
+    .get('/api/admin/submissions', TeamCourseWorkController.submissions)
+    .get('/api/admin/submissions/:id', TeamCourseWorkController.submission)
+    .put('/api/admin/submissions/:id/grade', TeamCourseWorkController.review)
+    // Panel: subtítulos y preguntas de práctica de cada clase
+    .get('/api/admin/lessons/:id/captions/:language', TeamLearningController.showCaptions)
+    .put('/api/admin/lessons/:id/captions/:language', TeamLearningController.saveCaptions)
+    .delete('/api/admin/lessons/:id/captions/:language', TeamLearningController.removeCaptions)
+    .get('/api/admin/lessons/:id/questions', TeamLearningController.questions)
+    .post('/api/admin/lessons/:id/questions', TeamLearningController.storeQuestion)
+    .put('/api/admin/lessons/:id/questions/order', TeamLearningController.reorderQuestions)
+    .put('/api/admin/questions/:id', TeamLearningController.updateQuestion)
+    .delete('/api/admin/questions/:id', TeamLearningController.destroyQuestion)
 
     // Panel: archivos
     .delete('/api/admin/lessons/:id/video', UploadController.removeVideo)
@@ -121,6 +167,7 @@ export const api = new Router()
     .get('/api/admin/posts/:id', PostController.show)
     .put('/api/admin/posts/:id', PostController.update)
     .delete('/api/admin/posts/:id', PostController.destroy)
+    .post('/api/admin/posts/:id/duplicate', PostController.duplicate)
 
     // Panel: cupones y pedidos
     .get('/api/admin/coupons', SalesController.coupons)
@@ -150,21 +197,40 @@ export const api = new Router()
     .get('/api/admin/users/:id', UserController.show)
     .put('/api/admin/users/:id', UserController.update)
     .delete('/api/admin/users/:id', UserController.destroy)
+    .put('/api/admin/users/:id/password', UserController.setPassword)
     .post('/api/admin/users/:id/enrollments', UserController.grantEnrollment)
     .delete('/api/admin/users/:id/enrollments/:course', UserController.revokeEnrollment)
     .post('/api/admin/users/:id/sessions/revoke', UserController.revokeSessions)
     .post('/api/admin/users/:id/reset-link', UserController.createResetLink)
     .post('/api/admin/users/:id/credits', UserController.adjustCredits)
 
+    // Panel: tareas, agenda y notas del equipo
+    .get('/api/admin/desk', TeamController.desk)
+    .get('/api/admin/agenda', TeamController.calendar)
+    .get('/api/admin/tasks', TeamController.tasks)
+    .post('/api/admin/tasks', TeamController.storeTask)
+    .put('/api/admin/tasks/:id', TeamController.updateTask)
+    .put('/api/admin/tasks/:id/done', TeamController.finishTask)
+    .delete('/api/admin/tasks/:id', TeamController.destroyTask)
+    .get('/api/admin/notes', TeamController.notes)
+    .post('/api/admin/notes', TeamController.storeNote)
+    .delete('/api/admin/notes/:id', TeamController.destroyNote)
+    .put('/api/admin/handoffs/:id/seen', TeamController.seeHandoff)
     // Panel: chat del campus y respuestas guardadas
     .get('/api/admin/chats', TeamChatController.index)
     .post('/api/admin/chats', TeamChatController.store)
     .post('/api/admin/chats/presence', TeamChatController.presence)
     .get('/api/admin/chats/:id', TeamChatController.show)
     .put('/api/admin/chats/:id', TeamChatController.update)
+    .put('/api/admin/chats/:id/escalation', TeamChatController.escalate)
     .post('/api/admin/chats/:id/messages', TeamChatController.reply)
     .post('/api/admin/chats/:id/sync', TeamChatController.sync)
     .post('/api/admin/feedback/:id/replies', TeamChatController.replyFeedback)
+    .get('/api/admin/calls', TeamCallController.index)
+    .post('/api/admin/calls', TeamCallController.store)
+    .get('/api/admin/calls/hours', TeamCallController.hours)
+    .put('/api/admin/calls/hours', TeamCallController.putHours)
+    .put('/api/admin/calls/:id', TeamCallController.update)
     .get('/api/admin/reply-templates', ReplyTemplateController.index)
     .post('/api/admin/reply-templates', ReplyTemplateController.store)
     .put('/api/admin/reply-templates/:id', ReplyTemplateController.update)
@@ -174,6 +240,9 @@ export const api = new Router()
     .get('/api/admin/notifications', TeamNoticeController.index)
     .post('/api/admin/notifications', TeamNoticeController.store)
     .get('/api/admin/notifications/audience', TeamNoticeController.audience)
+    .get('/api/admin/notifications/scheduled', TeamNoticeController.scheduled)
+    .put('/api/admin/notifications/scheduled/:id', TeamNoticeController.reschedule)
+    .delete('/api/admin/notifications/scheduled/:id', TeamNoticeController.unschedule)
     .get('/api/admin/notifications/:id', TeamNoticeController.show)
     .delete('/api/admin/notifications/:id', TeamNoticeController.destroy)
 
@@ -182,6 +251,8 @@ export const api = new Router()
     .put('/api/admin/feedback/:id', SiteController.updateFeedback)
     .put('/api/admin/feedback/:id/escalation', SiteController.escalateFeedback)
     .delete('/api/admin/feedback/:id', SiteController.destroyFeedback)
+    .get('/api/admin/reviews', ReviewController.index)
+    .put('/api/admin/reviews/:id', ReviewController.update)
     .get('/api/admin/mails', MailController.index)
     .post('/api/admin/mails', MailController.store)
     .delete('/api/admin/mails/:id', MailController.destroy)

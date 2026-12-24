@@ -9,8 +9,10 @@
 //
 // `course` usa precios en dólares: { status, price, early_price, launch_date }.
 
+import { schoolDay as schoolToday } from './school-time.js';
+
 // Las fechas son días de Costa Rica (UTC−6, sin horario de verano).
-export const schoolToday = (now = new Date()) => new Date(now.getTime() - 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
+export { schoolToday };
 
 export function saleOf(course, now = new Date()) {
     const today = schoolToday(now);
@@ -22,6 +24,15 @@ export function saleOf(course, now = new Date()) {
     if (early === null || !launch || regular === null) return { state: 'soon', price: null, regular: null, launch };
     if (today < launch) return { state: 'presale', price: early, regular, launch };
     return { state: 'available', price: today === launch ? early : regular, regular, launch };
+}
+
+// La misma fecha, corta, para casillas y matasellos: { day: '30', month: 'ene', year: '2027', text: '30 ene 2027' }.
+export function shortDate(value, language = 'es') {
+    const english = language === 'en';
+    const date = new Date(`${value}T00:00:00Z`);
+    const [day, year] = [String(date.getUTCDate()), String(date.getUTCFullYear())];
+    const month = new Intl.DateTimeFormat(english ? 'en-US' : 'es-CR', { month: 'short', timeZone: 'UTC' }).format(date).replace('.', '');
+    return { day, month, year, text: english ? `${month} ${day}, ${year}` : `${day} ${month} ${year}` };
 }
 
 // Fecha «2027-01-30» → «30 de enero de 2027» (o «January 30, 2027»).

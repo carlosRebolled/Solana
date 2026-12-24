@@ -1,6 +1,18 @@
 // Entrega de archivos por partes (cabecera Range) desde R2 o desde el sitio estático.
 import { securityHeaders } from './http.js';
 
+// Un archivo de R2 como descarga (materiales de una clase, entregas): el navegador nunca lo abre como página del sitio.
+// `file`: { name, content_type, size }.
+export function asDownload(object, file) {
+    const headers = securityHeaders(new Headers());
+    headers.set('Content-Type', file.content_type);
+    headers.set('Content-Length', String(file.size));
+    headers.set('Content-Disposition', `attachment; filename="${file.name.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(file.name)}`);
+    headers.set('Cache-Control', 'private, no-store');
+    headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
+    return new Response(object.body, { headers });
+}
+
 // Respuesta desde R2 con soporte de rangos (los reproductores piden el video por partes).
 export async function fromBucket(env, request, key, cacheControl) {
     const object = request.method === 'HEAD'

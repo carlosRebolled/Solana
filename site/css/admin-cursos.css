@@ -1,0 +1,203 @@
+/* Hacer cursos y artículos en el panel: borradores que se guardan solos, escribir y programar un artículo, la ficha del curso y sus
+   vistas previas. Las vistas están en site/admin/views/{blog,courses,lesson-preview,schedule}.js y core/drafts.js. */
+
+/* ---------- Borradores ---------- */
+.adm-draft { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--color-accent); border-radius: 12px; background: var(--color-surface-raised); }
+.adm-draft > .adm-icon { flex: none; width: 22px; height: 22px; color: var(--color-accent); }
+.adm-draft > div:not(.adm-actions) { flex: 1 1 240px; min-width: 0; }
+.adm-draft strong, .adm-draft small { display: block; }
+.adm-draft small { color: var(--color-text-secondary); font-size: 13px; }
+.adm-draft-note { display: flex; align-items: center; gap: 6px; margin: 0 auto 0 0; color: var(--color-text-muted); font-size: 13px; }
+.adm-draft-note[hidden] { display: none; }
+.adm-draft-note .adm-icon { flex: none; width: 16px; height: 16px; }
+/* Con el borrador guardado, el pie ya lo dice: no hace falta el otro aviso. */
+.adm-main form.has-draft.is-dirty > .adm-form-foot:has(.adm-draft-note:not([hidden]))::before { content: none; }
+@media (max-width: 640px) { .adm-draft-note { flex: 1 1 100%; } }
+
+/* ---------- Escribir un artículo ---------- */
+.adm .post-form [name="title_en"] { min-height: 48px; font-size: 18px; font-weight: 600; }
+.adm .post-form textarea[name^="body_"] { font-size: 16px; line-height: 1.6; }
+.post-body { display: grid; gap: 18px; }
+.post-fields { min-width: 0; }
+.adm-preview.post-preview { margin: 0; background: var(--color-background); }
+.adm-dialog.is-split { width: min(1320px, calc(100vw - 24px)) !important; }
+.post-form .adm-form-foot > [data-preview] { margin-left: 0; }
+@media (min-width: 1000px) {
+    .is-split .post-body { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+    .is-split .post-preview { position: sticky; top: 14px; max-height: calc(100vh - 170px); overflow-y: auto; }
+}
+/* La portada elegida, arriba con su lista y su botón: sin el hueco que quedaba encima. */
+.adm-picker.is-large .adm-picker-row { align-items: flex-start; }
+
+/* ---------- Elegir cuándo sale ---------- */
+.sched-when { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 14px; }
+.sched-when[hidden] { display: none; }
+.sched-says { margin: 0; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--color-accent) 12%, var(--color-background)); font-weight: 600; }
+.sched-form .sched-says { margin: 14px 0 0; }
+.sched-form .adm-small { margin: 10px 0 0; }
+.sched-says.is-bad { background: var(--color-error-surface); }
+.adm-form-foot > .sched-stop { margin-right: auto; }
+.adm-form-foot > .adm-btn.danger.ghost { background: none; }
+.sched-mark { display: block; }
+.adm-toast .toast-art:has(.sched-mark) { width: 92px; height: 64px; border: 0; border-radius: 0; background: none; color: var(--toast-mark, currentColor); transform: rotate(-6deg); }
+.post-form .adm-field:has(> [name="status"]) { grid-column: 1 / -1; }
+.post-form p.wide { margin: 0; }
+
+/* ---------- Ficha del curso ---------- */
+/* Un dato que esta cuenta ve pero no cambia: sin caja de campo. */
+.adm-datum { align-content: start; padding-left: 12px; border-left: 2px solid var(--color-border-soft); }
+.adm-datum > strong { min-height: 26px; font-size: 18px; font-weight: 700; }
+
+/* La portada, sus campos y, al lado, la tarjeta como saldrá en el catálogo. */
+.cover-split { display: grid; gap: 18px 24px; }
+.cat-preview { min-width: 0; }
+.cat-preview > div > p { margin: 8px 0 0; }
+.cat-card { max-width: 340px; overflow: hidden; border: 1px solid var(--color-border-soft); border-radius: 14px; background: var(--color-surface-raised); }
+.cat-card figure { position: relative; margin: 0; aspect-ratio: 16 / 9; background: var(--color-background); }
+.cat-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cat-card-state { position: absolute; top: 10px; left: 10px; padding: 3px 10px; border-radius: 99px; background: #26332F; color: #F3F5ED; font-size: 12px; font-weight: 700; }
+.cat-card-state.is-on { background: #D9EE92; color: #26332F; }
+.cat-card > div { padding: 14px 16px 16px; }
+.cat-card h4 { margin: 0; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
+.cat-card ul { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; padding: 0; list-style: none; color: var(--color-text-secondary); font-size: 13px; }
+.cat-card-notify { display: inline-block; margin-top: 10px; padding: 6px 14px; border: 1px solid var(--color-accent); border-radius: 8px; font-size: 13px; font-weight: 600; }
+@container (min-width: 760px) {
+    .cover-split { grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); align-items: start; }
+}
+.adm-dialog .post-form, .adm-dialog .course-new { container-type: inline-size; }
+
+/* Lo que falta para publicar el curso, como un sendero con paradas. */
+#course-lacks .adm-head { margin-bottom: 14px; }
+.course-trail { display: flex; margin: 0; padding: 2px 0 4px; list-style: none; overflow-x: auto; scrollbar-width: thin; }
+.course-trail > li { position: relative; flex: 1 0 142px; min-width: 0; padding-right: 14px; }
+.course-trail > li:not(:last-child)::before { content: ""; position: absolute; top: 14px; right: 4px; left: 36px; border-top: 2px dashed var(--color-border); }
+.course-trail > li.is-done:not(:last-child)::before { border-top-style: solid; border-color: var(--color-accent); }
+.adm .stop { position: relative; display: grid; gap: 8px; color: var(--color-text-primary); text-decoration: none; }
+.stop-sign { display: grid; place-items: center; width: 30px; height: 30px; border: 2px dashed var(--d-warning, #C9A47D); border-radius: 50%; background: var(--color-surface); }
+.is-done .stop-sign { border: 2px solid var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
+.is-theirs .stop-sign { border-color: var(--color-border); }
+.stop-sign .adm-icon { width: 17px; height: 17px; }
+.stop strong, .stop small { display: block; }
+.stop strong { font-size: 14px; }
+.is-open .stop strong { text-decoration: underline; text-underline-offset: 3px; }
+.is-open .stop:hover .stop-sign { background: var(--color-hover); }
+.stop small { color: var(--color-text-secondary); font-size: 12.5px; line-height: 1.4; }
+
+/* Las clases, unidas por el sendero. La estación va llena si la clase tiene video. */
+#lesson-list { padding-left: 46px; }
+#lesson-list .adm-lesson { position: relative; }
+.lesson-stop { position: absolute; top: 0; bottom: 0; left: -47px; display: grid; place-items: center; width: 34px; }
+.lesson-stop::before { content: ""; position: absolute; top: -5px; bottom: -5px; left: 16px; border-left: 2px solid var(--color-border); }
+#lesson-list .adm-lesson:first-child .lesson-stop::before { top: 50%; }
+#lesson-list .adm-lesson:last-child .lesson-stop::before { bottom: 50%; }
+#lesson-list .adm-lesson:only-child .lesson-stop::before { content: none; }
+#lesson-list .pos { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border: 2px dashed var(--d-warning, #C9A47D); border-radius: 50%; background: var(--color-surface); color: var(--color-text-primary); font-size: 14px; }
+#lesson-list .has-video .pos { border: 2px solid var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
+.lesson-reach { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 7px; }
+.lesson-reach .adm-meter-track { flex: 0 1 180px; min-width: 90px; }
+.lesson-reach small { color: var(--color-text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
+@container (max-width: 480px) { #lesson-list { padding-left: 30px; } .lesson-stop { left: -31px; width: 26px; } .lesson-stop::before { left: 12px; } #lesson-list .pos { width: 26px; height: 26px; font-size: 13px; } }
+
+/* ---------- La clase como la verá el estudiante ---------- */
+.see-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-bottom: 12px; }
+.see-bar .adm-label { margin: 0; }
+.see-langs { display: inline-flex; border: 1px solid var(--color-border); border-radius: 9px; overflow: hidden; }
+.see-langs button { min-height: 32px; padding: 4px 12px; border: 0; background: none; color: var(--color-text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
+.see-langs button[aria-pressed="true"] { background: var(--color-accent); color: var(--color-accent-ink); font-weight: 600; }
+.see-langs button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; }
+.adm .see-lesson, .adm-preview .see-lesson { max-width: none; margin: 0; line-height: 1.6; }
+.see-lesson video, .see-novideo { display: grid; place-items: center; align-content: center; gap: 8px; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; background: #17211E; color: #C9D6CF; font-size: 14px; text-align: center; }
+.see-novideo .adm-icon { width: 30px; height: 30px; }
+.see-place { margin: 12px 0 2px; color: var(--color-text-secondary); font-size: 13px; }
+.see-lesson h3 { margin: 0 0 6px; font-size: 22px; line-height: 1.25; overflow-wrap: anywhere; }
+.see-lesson h4 { margin: 16px 0 6px; font-size: 15px; }
+.see-lesson p { margin: 0 0 8px; }
+.see-lead { font-size: 16px; white-space: pre-line; }
+.see-lesson ol { margin: 0 0 12px; padding-left: 22px; }
+.see-files { margin: 0; padding: 0; list-style: none; }
+.see-files li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 0; }
+.see-note { margin: 12px 0 8px; }
+.see-viewer > .adm-form-foot { position: sticky; bottom: 0; z-index: 5; margin: 16px -22px -22px; padding: 12px 22px; border-top: 1px solid var(--color-border-soft); background: var(--color-surface); }
+.see-gap { flex: 1; }
+@media (max-width: 640px) { .see-gap { display: none; } .see-viewer .adm-btn { flex: 1 1 40%; } }
+/* La foto a la izquierda; la lista y «Subir nueva», una sobre otra a su derecha. */
+.cover-split .adm-form.is-pairs { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }
+@container (min-width: 480px) {
+    .cover-split .adm-picker.is-large .adm-picker-row { display: grid; grid-template-columns: minmax(0, 250px) minmax(0, 1fr); grid-template-rows: auto 1fr; justify-items: start; }
+    .cover-split .adm-picker.is-large .adm-picker-preview { grid-row: 1 / 3; }
+}
+
+/* ---------- Avisos: una parte del curso y los programados ---------- */
+.notice-part { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 14px; }
+.notice-part[hidden], .notice-part > [hidden] { display: none; }
+.notice-help { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
+.notice-help[hidden] { display: none; }
+.sched-list { margin-bottom: 20px; }
+.sched-list .adm-head { margin-bottom: 8px; }
+.sched-list ul { margin: 0; padding: 0; list-style: none; }
+.sched-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 18px; padding: 12px 0; border-top: 1px solid var(--color-border-soft); }
+.sched-card:last-child { padding-bottom: 0; }
+.sched-card p { margin: 2px 0 0; }
+.sched-card > .sched-mark { color: var(--color-accent); transform: rotate(-4deg); }
+.sched-card.is-none > .sched-mark { color: var(--color-text-secondary); }
+@container (max-width: 620px) {
+    .sched-card { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+    .sched-card > .sched-mark { width: 66px; height: 46px; }
+    .sched-card > .adm-actions { grid-column: 1 / -1; }
+}
+/* Con la letra muy grande, el matasellos va arriba y el texto usa todo el ancho. */
+@container (max-width: 15rem) { .sched-card { grid-template-columns: minmax(0, 1fr); } }
+/* Punto de un aviso programado en el calendario del equipo: un rombo hueco. El del aviso con fecha es el mismo, lleno. */
+i.is-scheduled { border: 2px solid var(--color-accent); border-radius: 1px; background: none; transform: rotate(45deg) scale(.86); }
+button.agenda-cell[aria-pressed="true"] i.is-scheduled { border-color: currentColor; background: none; }
+
+/* ---------- Avance por clase ---------- */
+.adm-table-wrap ~ .reach-card { margin-top: 22px; }
+.reach-days { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 18px; font-size: 14px; }
+.reach-days > span { font-weight: 600; }
+.reach-stop { margin: 10px 0 0; font-weight: 600; }
+.reach-none { margin: 14px 0 0; }
+.reach { margin-top: 16px; }
+.reach ol { margin: 0; padding: 0; list-style: none; }
+.reach li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 12px; padding: 7px 0; font-size: 14px; }
+.reach-name { min-width: 0; overflow-wrap: anywhere; }
+.reach-name b { color: var(--color-text-secondary); font-weight: 600; }
+.reach-count { grid-column: 2; grid-row: 1; color: var(--color-text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
+.reach-bar { grid-column: 1 / -1; height: 8px; border-radius: 99px; background: linear-gradient(var(--color-accent), var(--color-accent)) 0 / var(--w) 100% no-repeat, color-mix(in srgb, var(--color-accent) 20%, var(--color-surface)); }
+.reach-dot, .reach-land { display: none; }
+/* Con sitio, el perfil: el terreno baja donde se queda la gente. */
+@container (min-width: 700px) {
+    .reach.is-profile { position: relative; }
+    .is-profile .reach-land { display: block; position: absolute; top: 28px; right: 0; left: 0; height: 130px; border-bottom: 1px solid var(--color-border); }
+    .reach-land svg { display: block; width: 100%; height: 100%; overflow: visible; }
+    .reach-land polygon { fill: color-mix(in srgb, var(--color-accent) 16%, transparent); }
+    .reach-land polyline { fill: none; stroke: var(--color-accent); stroke-width: 2.5px; stroke-linejoin: round; }
+    .is-profile ol { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+    .is-profile li { position: relative; display: block; padding: 168px 6px 0; text-align: center; font-size: 13px; line-height: 1.35; }
+    .is-profile .reach-bar { display: none; }
+    .is-profile .reach-dot { display: block; position: absolute; top: var(--y); left: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid var(--color-surface); border-radius: 50%; background: var(--color-accent); }
+    .is-profile .reach-count { position: absolute; top: calc(var(--y) - 27px); left: 0; right: 0; }
+    .is-profile .reach-name b { display: block; }
+}
+@media (forced-colors: active) { .reach-bar { border: 1px solid; forced-color-adjust: none; } }
+
+/* El borrador en el editor de tareas, que va en dos columnas. */
+.work-editor > :is(.adm-draft, .adm-draft-clash) { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 900px) { .work-foot > .adm-draft-note { flex: 1 1 100%; } }
+
+/* ---------- Ajustes ---------- */
+/* Un solo campo: el campo, su explicación y «Guardar» en un renglón. */
+@container (min-width: 620px) {
+    .adm-form.is-one { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+    .is-one > .adm-field { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); column-gap: 18px; align-items: center; }
+    .is-one > .adm-field > span { grid-column: 1 / -1; }
+    .is-one > .adm-field > small { margin: 0; }
+    .is-one > .adm-form-foot { grid-column: 2; margin: 25px 0 0; }
+    .is-one > .adm-form-foot > .adm-error { flex: 0 1 auto; }
+}
+/* La tarea a la izquierda y sus créditos a la derecha. */
+.adm-pricelist { clear: both; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); column-gap: 36px; }
+.adm-pricelist > .adm-field { display: grid; grid-template-columns: minmax(0, 1fr) 104px; align-items: center; gap: 14px; margin: 0; padding: 8px 0; border-bottom: 1px solid var(--color-border-soft); }
+.adm-pricelist > .adm-field > span { margin: 0; }
+.adm-pricelist input { text-align: right; font-variant-numeric: tabular-nums; }
+.adm-four { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 14px; }

@@ -2,6 +2,7 @@
 import { esc, emailText, initials } from './format.js';
 import { icon } from './icons.js';
 import { tr } from './language.js';
+import { stamp, SECTION_STAMP } from './stamp.js';
 import { schoolToday } from '../../js/course-sale.js';
 
 export const field = (name, label, value = '', { type = 'text', help = '', wide = false, required = false, attrs = '' } = {}) => `<label class="adm-field${wide ? ' wide' : ''}"><span>${esc(label)}</span>${type === 'textarea'
@@ -22,7 +23,9 @@ export const formFoot = (label = tr('Guardar', 'Save')) => `<div class="adm-form
 export const head = (title, subtitle = '', actions = '', crumb = '', before = '') => `<div class="adm-head">${before}<div>${crumb ? `<div class="adm-crumb">${crumb}</div>` : ''}<h1 tabindex="-1">${esc(title)}</h1>${subtitle ? `<p class="adm-muted">${subtitle}</p>` : ''}</div><div class="adm-actions">${actions}</div></div>`;
 
 // Tabla sin filas. `name`: ícono de la sección; `action`: HTML de un botón o enlace para salir de ahí.
-export const empty = (text, cols, { name = '', action = '' } = {}) => `<tr><td class="adm-empty" colspan="${cols}">${name ? icon(name) : ''}<p>${esc(text)}</p>${action}</td></tr>`;
+// `name`: el ícono; si es una sección que todavía no tiene nada, lleva su sello grabado (core/stamp.js).
+export const emptyArt = (name) => (SECTION_STAMP[name] === undefined ? (name ? icon(name) : '') : stamp(SECTION_STAMP[name]));
+export const empty = (text, cols, { name = '', action = '' } = {}) => `<tr><td class="adm-empty" colspan="${cols}">${emptyArt(name)}<p>${esc(text)}</p>${action}</td></tr>`;
 // Con filtros puestos: no es que no haya nada, es que nada coincide.
 export const noMatches = (cols, href) => empty(tr('Nada coincide con estos filtros.', 'Nothing matches these filters.'), cols, { name: 'buscar', action: `<a class="adm-btn ghost sm" href="${esc(href)}">${tr('Quitar filtros', 'Clear filters')}</a>` });
 
@@ -41,6 +44,14 @@ const COPY = '<svg class="adm-icon" viewBox="0 0 24 24" width="15" height="15" f
 const DOTS = '<svg class="adm-icon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
 export const rowMenu = (id, label, items) => `<button class="adm-btn ghost sm adm-dots" type="button" popovertarget="menu-${esc(id)}" data-menu aria-label="${tr('Más acciones', 'More actions')}: ${esc(label)}">${DOTS}</button><div class="adm-menu" id="menu-${esc(id)}" popover>${items}</div>`;
 
+// Menú «Descargar» de una lista: Excel (lo arma core/download.js) y CSV, con los filtros puestos. `parts`: [{ kind, name, file, url,
+// query }], una por archivo; `name` se lee en el menú y nombra la hoja. `note`: qué filas trae.
+export function downloadMenu(parts, note) {
+    const items = parts.map(({ kind, name, file, url, query = {} }) => `${parts.length > 1 ? `<p class="adm-menu-title">${esc(name)}</p>` : ''}<button class="adm-btn ghost" type="button" data-excel="${esc(kind)}" data-name="${esc(name)}" data-query="${esc(JSON.stringify(query))}">Excel (.xlsx)${parts.length > 1 ? `<span class="sr-only">: ${esc(name)}</span>` : ''}</button>
+        <a class="adm-btn ghost" href="${esc(url)}" download="solara-${esc(file)}-${schoolToday()}.csv">CSV${parts.length > 1 ? `<span class="sr-only">: ${esc(name)}</span>` : ''}</a>`).join('');
+    return `<button class="adm-btn ghost" type="button" popovertarget="download-menu" data-menu>${icon('descargar')}${tr('Descargar', 'Download')}</button><div class="adm-menu" id="download-menu" popover><p class="adm-menu-note">${esc(note)}</p>${items}</div>`;
+}
+
 // Datos principales de una ficha, en una fila. `facts`: [nombre, HTML ya escapado].
 export const factRow = (facts) => `<dl class="adm-facts">${facts.map(([name, value]) => `<div><dt>${esc(name)}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
 
@@ -52,13 +63,13 @@ export const sections = (label, base, items, content) => `<div class="adm-sectio
 // Enlace para descargar un CSV. Con servidor, el nombre del archivo lo pone la respuesta; en la demostración, este.
 export const csvLink = (url, name, label = tr('Exportar CSV', 'Export CSV')) => `<a class="adm-btn ghost" href="${esc(url)}" download="solara-${name}-${schoolToday()}.csv">${label}</a>`;
 
-// Buscador de una lista que ya está completa en la página (ver bindListSearch en core/ui.js). Con una sola fila no hace falta.
-export const listSearch = (label, total) => (total > 1 ? `<div class="adm-toolbar" role="search"><label class="adm-field"><span>${esc(label)}</span><input type="search" data-list-search autocomplete="off"></label><p class="adm-muted adm-small" data-list-count role="status"></p></div>` : '');
-
 // Botón de copiar un código: lo atiende bindCopy, en core/ui.js.
 export const copyButton = (text, label = text) => `<button class="adm-copy-btn" type="button" data-copy="${esc(text)}" aria-label="${tr('Copiar', 'Copy')} ${esc(label)}">${COPY}</button>`;
 
 export const slugAttrs = 'pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="60"';
+
+// Dirección de algo nuevo: opcional, sale del título (core/address.js). `help`: dónde se usa.
+export const addressField = (label, help, { name = 'id', wide = false } = {}) => field(name, label, '', { wide, attrs: `${slugAttrs} data-from-title autocomplete="off" spellcheck="false"`, help });
 
 export function pager(data, base) {
     const pages = Math.max(1, Math.ceil((data.total ?? 0) / data.pageSize));
