@@ -26,6 +26,7 @@ export function merge(pages, changes) {
         for (const text of texts) {
             const item = items.get(text.key) ?? { ...text, pages: [], places: {} };
             if (!item.pages.includes(page)) item.pages.push(page);
+            if (!text.phone) delete item.phone; // también sale fuera del celular
             // En qué parte de cada página sale: la primera, si se repite.
             item.places[page] ??= text.place;
             items.set(text.key, item);

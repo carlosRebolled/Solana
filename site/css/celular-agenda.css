@@ -1,0 +1,431 @@
+/* ── Campus en el celular (640 px o menos): Calendario y Tareas ─────────────────────────────────────────
+   Calendario: primero el mes, en una sola superficie; debajo, el día elegido, lo pendiente y lo que viene, cada uno en su lista.
+   «Agregar» es el botón redondo que acompaña al pulgar. Tareas: la que vence primero, destacada; las demás, en una lista por grupo.
+   Cada tarea se responde sobre su papel, con el botón principal siempre a mano. Las medidas y lo compartido, en celular-campus.css. */
+
+html:root body.campus-ui :is(#campus-main, .cal-box) :is(.cal-meta, .plan-list p, .work-about small, .work-first-meta, .work-eyebrow, .review-answer, .fix dd) { text-wrap: balance; } /* tipo · curso · clase: renglones parejos */
+
+/* ══ Calendario ══ */
+html:root body.campus-ui #campus-main .cal-layout { display: flex; flex-direction: column; gap: var(--m-gap); }
+html:root body.campus-ui #campus-main :is(.cal-side, .cal-side-group) { display: flex; flex-direction: column; gap: var(--m-gap); }
+html:root body.campus-ui #campus-main .cal-layout[data-view="list"] :is(.cal-side:has(#cal-tray[hidden]), .cal-side-group:first-child) { display: none; }
+
+/* ── Barra: el mes, las flechas y la vista ── */
+html:root body.campus-ui #campus-main .cal-month { margin-inline: calc(var(--m-gutter) * -1); padding: 0 var(--m-gutter); }
+html:root body.campus-ui #campus-main .cal-month > :is(.cal-bar, #cal-legend) { padding-inline: 0; }
+html:root body.campus-ui #campus-main .cal-bar { gap: 12px; margin: 0 0 12px; }
+html:root body.campus-ui #campus-main .cal-bar h2 { flex: 999 1 7.5rem; font: 400 min(1.375rem, 8.5vw)/1.2 var(--d-font-title); text-wrap: balance; }
+html:root body.campus-ui #campus-main .cal-nav { flex: 1 0 auto; justify-content: space-between; gap: 2px; margin: 0 -12px 0 0; } /* con la letra grande baja a su propio renglón y lo llena */
+html:root body.campus-ui #campus-main .cal-nav .campus-icon-btn { width: 44px; height: 44px; border-radius: 50%; color: var(--d-text); }
+html:root body.campus-ui #campus-main .cal-nav .campus-icon-btn .cp-icon { width: 24px; height: 24px; }
+html:root body.campus-ui #campus-main .cal-nav .btn { min-height: 44px; margin: 0; padding: 0 16px; border-radius: 999px; font: 600 0.875rem/1.2 var(--d-font); }
+html:root body.campus-ui #campus-main .cal-views { flex: 1 1 100%; gap: 4px; padding: 4px; border-color: var(--d-line); border-radius: var(--m-btn); background: var(--d-alt); }
+html:root body.campus-ui #campus-main .cal-views button { flex: 1 1 0; min-height: 44px; padding: 0 6px; border-radius: 10px; font: 600 min(0.875rem, 5vw)/1.2 var(--d-font); }
+html:root body.campus-ui #campus-main .cal-new { display: none; } /* en el celular, el botón redondo */
+
+/* ── Agregar ── acompaña al pulgar mientras se ven las fechas y se queda al final de ellas. */
+html:root body.campus-ui #campus-main .cal-fab { position: var(--m-stick); bottom: calc(var(--campus-tabbar-h) + 16px); z-index: 4; display: grid; flex: none; place-items: center; align-self: flex-end; width: 56px; height: 56px; margin: -20px 0 -8px; padding: 0; border: 0; border-radius: 50%; background: var(--d-accent); color: var(--d-accent-ink); box-shadow: 0 10px 24px -8px rgb(0 0 0 / .55); cursor: pointer; }
+html:root body.campus-ui #campus-main .cal-fab .cp-icon { width: 26px; height: 26px; stroke-width: 2; }
+html:root body.campus-ui #campus-main .cal-fab:focus-visible { outline: 2px solid var(--d-text); outline-offset: 3px; }
+html:root body.campus-ui #campus-main .cal-layout[data-view="week"] .cal-fab { display: none; } /* cada día tiene el suyo, y este los taparía */
+
+/* ── Mes ── días grandes; un punto por cada cosa. Hoy, el círculo lleno; el elegido, su casilla. */
+html:root body.campus-ui #campus-main #cal-grid:has(> .cal-grid) { --cal-chips: 0; display: block; min-height: 0; padding: 8px 5px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main .cal-grid { border-spacing: 0; }
+html:root body.campus-ui #campus-main .cal-grid th { height: 30px; padding: 0; color: var(--d-muted); font: 600 min(0.75rem, 3.75vw)/1 var(--d-font); text-transform: capitalize; vertical-align: middle; }
+html:root body.campus-ui #campus-main .cal-grid td { height: min(52px, 294px / var(--weeks, 5)); }
+html:root body.campus-ui #campus-main .cal-grid [data-cal-day] { align-items: flex-start; justify-content: center; min-height: 0; padding: 4px 0 0; border: 0; border-radius: 14px; background: transparent; }
+html:root body.campus-ui #campus-main :is(.cal-grid, .cal-week) .cal-number { width: min(32px, 100%); height: 32px; border-radius: 50%; font: 500 min(0.9375rem, 5vw)/1 var(--d-font); }
+html:root body.campus-ui #campus-main .cal-grid [data-outside] .cal-number { color: color-mix(in srgb, var(--d-text) 62%, var(--d-alt)); font-weight: 400; }
+html:root body.campus-ui #campus-main :is(.cal-grid, .cal-week) [data-today] .cal-number { background: var(--d-accent); color: var(--d-accent-ink); font-weight: 700; }
+html:root body.campus-ui #campus-main :is(.cal-grid, .cal-week) [data-cal-day][aria-pressed="true"] { background: var(--m-soft); box-shadow: inset 0 0 0 1.5px var(--d-accent); }
+html:root body.campus-ui #campus-main .cal-events { top: auto; right: 2px; bottom: 6px; left: 2px; display: flex; justify-content: center; gap: 3px; overflow: visible; pointer-events: none; }
+html:root body.campus-ui #campus-main .cal-events .cal-event { display: block; width: 6px; height: 6px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--tone); pointer-events: none; }
+html:root body.campus-ui #campus-main .cal-events .cal-event[data-kind="estimate"] { border: 1px dashed var(--tone); background: none; }
+html:root body.campus-ui #campus-main .cal-events .cal-event[data-tone="plan"] { border: 1.5px solid var(--tone); border-radius: 2px; background: none; }
+html:root body.campus-ui #campus-main .cal-events :is(.cal-event[hidden], .cal-event > *, .cal-more) { display: none; }
+html:root body.campus-ui #campus-main .cal-events .cal-mark.is-studied { position: static; display: block; width: 6px; height: 6px; border-radius: 2px; }
+html:root body.campus-ui #campus-main .cal-grid td:has(.is-studied)::after { content: none; }
+
+/* ── Qué se ve ── una fila de pastillas que se desliza. */
+html:root body.campus-ui #campus-main .cal-filters { flex-wrap: nowrap; gap: 8px; margin: 12px calc(var(--m-gutter) * -1) 0; padding: 2px var(--m-gutter); overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: var(--m-gutter); scrollbar-width: none; }
+html:root body.campus-ui #campus-main .cal-filters::-webkit-scrollbar { display: none; }
+html:root body.campus-ui #campus-main .cal-filters button { flex: none; gap: 8px; min-height: 40px; padding: 0 14px 0 12px; border: 1px solid var(--d-line); border-radius: 999px; background: var(--d-alt); font: 500 0.8125rem/1.2 var(--d-font); }
+html:root body.campus-ui #campus-main .cal-filters .cp-icon { width: 16px; height: 16px; }
+html:root body.campus-ui #campus-main .cal-filters button[aria-pressed="false"] { border: 1px dashed var(--d-line-strong); background: transparent; }
+html:root body.campus-ui #campus-main .cal-filters .cal-show-all { padding-inline: 6px; border-color: transparent; background: transparent; font-weight: 600; }
+html:root body.campus-ui #campus-main .cal-month > .cal-zone { gap: 8px; margin: 12px 0 0; padding: 0 72px 0 0; font-size: 0.75rem; line-height: 1.45; } /* a la derecha pasa el botón redondo */
+
+/* ── El día, lo pendiente y lo que viene ── cada lista en su superficie; la fila entera se toca. */
+html:root body.campus-ui #campus-main .cal-side h2 { font: 400 min(1.375rem, 8.5vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main .cal-day-head { gap: 2px 12px; margin: 0 0 12px; }
+html:root body.campus-ui #campus-main #cal-next-title { margin: 0 0 12px; }
+html:root body.campus-ui #campus-main .cal-day-head small { font: 500 0.8125rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main #cal-tray .cal-day-head { justify-content: flex-start; gap: 8px; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-rows { display: block; margin: 0; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row { position: relative; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 0 14px; box-sizing: border-box; min-height: 60px; padding: 12px 16px; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row.has-side { grid-template-columns: 36px minmax(0, 1fr) auto; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row + .cal-row { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row .cal-row-icon { align-self: start; width: 36px; height: 36px; border-radius: 12px; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row .cal-row-icon .cp-icon { width: 20px; height: 20px; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row .cal-check { position: relative; z-index: 1; align-self: start; width: 44px; height: 44px; margin: -4px; border-radius: 12px; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row .cal-check .cp-icon { width: 24px; height: 24px; border-radius: 8px; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row .cal-check:hover { background: transparent; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row .cal-check:not([aria-checked="true"]):hover { color: transparent; } /* al tocar, el dedo la dejaría marcada a medias */
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row strong { font: 500 0.9375rem/1.35 var(--d-font); }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row .cal-open { min-height: 0; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row .cal-open::after { content: ""; position: absolute; inset: 0; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row .cal-open:focus-visible { outline: 0; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row:has(.cal-open:focus-visible) { outline: 2px solid var(--d-accent); outline-offset: -3px; border-radius: var(--m-r-s); }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row .cal-meta { margin-top: 1px; font-size: 0.8125rem; line-height: 1.4; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row .cal-text { margin-top: 6px; font-size: 0.875rem; line-height: 1.5; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row .cal-actions { gap: 0 20px; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row:not(.has-side) .cal-actions { margin-bottom: -8px; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row .cal-actions > :is(button, .btn) { position: relative; z-index: 1; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row .cal-actions > a:is(.campus-more, .campus-icon-btn) { position: static; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row .cal-actions > a:is(.campus-more, .campus-icon-btn)::after { content: ""; position: absolute; inset: 0; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row.has-side .cal-actions { grid-column: 3; margin: 0 -10px 0 -4px; }
+html:root body.campus-ui :is(#campus-main, .cal-box) .cal-row.has-side .cal-actions > a.campus-icon-btn { width: 24px; height: 44px; margin-right: 6px; color: var(--d-muted); }
+/* La fila entera ya abre lo mismo: el lápiz no se ve, pero sigue ahí para el teclado y el lector de pantalla. */
+html:root body.campus-ui #campus-main .cal-row .cal-actions > [data-cal-edit] { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+html:root body.campus-ui #campus-main .cal-row:has([data-cal-edit]:focus-visible) { outline: 2px solid var(--d-accent); outline-offset: -3px; border-radius: var(--m-r-s); }
+html:root body.campus-ui #campus-main .cal-row.is-brief .cal-actions > a + [data-ics] { display: none; } /* sigue en el detalle del día */
+html:root body.campus-ui #campus-main :is(#cal-tray > .cal-rows, .cal-list .cal-rows, .cal-agenda) { overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+/* El día elegido: sus cosas y, como última fila, agregar. */
+html:root body.campus-ui #campus-main #cal-day > :is(.cal-rows, .cal-none) { margin: 0; border: 1px solid var(--d-line); border-bottom: 0; border-radius: var(--m-r) var(--m-r) 0 0; background: var(--d-alt); }
+html:root body.campus-ui #campus-main :is(#cal-day, #cal-agenda) > .cal-none { padding: 16px; font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.campus-ui #campus-main #cal-agenda > .cal-none { margin: 0; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main #cal-day .cal-add { gap: 14px; min-height: 60px; margin: 0; padding: 12px 16px; border: 1px solid var(--d-line); border-radius: 0 0 var(--m-r) var(--m-r); background: var(--d-alt); color: var(--d-accent); font: 600 0.9375rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main #cal-day .cal-add .cp-icon { box-sizing: border-box; flex: none; width: 36px; height: 36px; padding: 8px; border-radius: 12px; background: var(--m-soft); }
+html:root body.campus-ui #campus-main .cal-hint { display: none; } /* con el dedo no se arrastra ni hay teclas */
+html:root body.campus-ui #campus-main :is(.cal-all, #cal-tray > .campus-link-btn) { margin-top: 4px; }
+html:root body.campus-ui #campus-main .cal-agenda { display: block; margin: 0; }
+html:root body.campus-ui #campus-main .cal-agenda > li, html:root body.campus-ui #campus-main .cal-agenda > li + li { padding: 0; }
+html:root body.campus-ui #campus-main .cal-agenda > li + li { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .cal-agenda h3 { padding: 12px 16px 0; color: var(--d-muted); font: 600 0.8125rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .cal-agenda h3 small { font: 400 0.8125rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .cal-agenda .cal-rows { margin: 0; }
+html:root body.campus-ui #campus-main .cal-agenda .cal-row { min-height: 52px; padding-block: 8px 12px; border: 0; }
+html:root body.campus-ui #campus-main .cal-agenda .cal-row + .cal-row { padding-top: 4px; }
+html:root body.campus-ui #campus-main .cal-problem { margin: 0 0 12px; padding: 12px 16px; border: 1px solid var(--d-line); border-radius: 16px; background: var(--d-alt); font: 400 0.875rem/1.5 var(--d-font); }
+
+/* ── Semana ── una sola hoja: el día, lo suyo y agregar. */
+html:root body.campus-ui #campus-main .cal-week { display: block; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main .cal-col { display: grid; grid-template-columns: 48px minmax(0, 1fr) 44px; grid-template-rows: none; align-items: start; gap: 0 10px; min-height: 0; padding: 8px 6px 8px 8px; border: 0; border-radius: 0; background: none; cursor: default; }
+html:root body.campus-ui #campus-main .cal-col + .cal-col { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .cal-week [data-cal-day] { align-content: center; gap: 2px; min-height: 56px; padding: 0; border: 0; border-radius: 14px; }
+html:root body.campus-ui #campus-main .cal-weekday { font: 500 min(0.75rem, 4vw)/1.2 var(--d-font); text-transform: capitalize; }
+html:root body.campus-ui #campus-main .cal-cards { gap: 6px; align-self: center; }
+html:root body.campus-ui #campus-main .cal-card { min-height: 44px; padding: 8px 12px; border-radius: 10px; }
+html:root body.campus-ui #campus-main .cal-card strong { font: 600 0.875rem/1.35 var(--d-font); -webkit-line-clamp: 2; line-clamp: 2; }
+html:root body.campus-ui #campus-main .cal-card-kind { font-size: 0.75rem; }
+html:root body.campus-ui #campus-main .cal-card-full { display: inline; }
+html:root body.campus-ui #campus-main .cal-card-short { display: none; }
+html:root body.campus-ui #campus-main .cal-studied { font-size: 0.75rem; }
+html:root body.campus-ui #campus-main .cal-col-add { width: 44px; height: 44px; margin-top: 6px; border-radius: 50%; opacity: 1; }
+html:root body.campus-ui #campus-main .cal-col-add .cp-icon { width: 20px; height: 20px; }
+
+/* ── Lista ── el día como título; debajo, lo suyo. */
+html:root body.campus-ui #campus-main .cal-list { gap: 24px; }
+html:root body.campus-ui #campus-main .cal-list > li { display: block; padding: 0; border: 0; }
+html:root body.campus-ui #campus-main .cal-list h3 { align-items: center; gap: 12px; margin: 0 0 10px; }
+html:root body.campus-ui #campus-main .cal-list-number { display: grid; place-items: center; box-sizing: border-box; min-width: 40px; height: 40px; font: 400 1.5rem/1 var(--d-font-title); }
+html:root body.campus-ui #campus-main .cal-list [data-today] .cal-list-number { padding: 0; border-radius: 50%; font-size: min(1.25rem, 22px); }
+html:root body.campus-ui #campus-main .cal-list-day { font: 600 0.9375rem/1.3 var(--d-font); }
+html:root body.campus-ui #campus-main .cal-list-day small { font: 400 0.8125rem/1.3 var(--d-font); }
+html:root body.campus-ui #campus-main .cal-earlier { max-width: 100%; margin: 0 0 8px; text-align: left; white-space: normal; }
+html:root body.campus-ui #campus-main .cal-empty-actions { display: grid; gap: 10px; margin-top: 16px; }
+html:root body.campus-ui #campus-main .cal-empty-actions .btn { width: 100%; margin: 0; }
+
+/* ── Escribir, y el detalle de una fecha ── una hoja que sube desde abajo, como la campana. */
+html:root body.campus-ui dialog.cal-box.is-sheet { bottom: var(--keyboard, 0px); max-height: min(88dvh, var(--seen, 100dvh) - 12px); border: 0; border-top: 1px solid var(--d-line); border-radius: 24px 24px 0 0; background: var(--d-bg); box-shadow: 0 -12px 40px rgb(0 0 0 / .3); overscroll-behavior: contain; }
+html:root body.campus-ui dialog.cal-box.is-sheet::backdrop { background: rgb(0 20 17 / .62); }
+@media (prefers-reduced-motion: no-preference) {
+    html:root:not([data-a11y-calm]) body.campus-ui dialog.cal-box.is-sheet { animation: m-sube 280ms cubic-bezier(.05, .7, .1, 1); }
+    html:root:not([data-a11y-calm]) body.campus-ui dialog.cal-box.is-sheet::backdrop { animation: m-aparece 200ms ease-out; }
+}
+/* El título y cerrar siguen a la vista al bajar. */
+html:root body.campus-ui dialog.cal-box.is-sheet header { position: sticky; top: 0; z-index: 2; min-height: 44px; padding: 16px 8px 4px var(--m-gutter); background: var(--d-bg); }
+html:root body.campus-ui dialog.cal-box.is-sheet header::before { content: ""; position: absolute; top: 8px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 99px; background: var(--d-line-strong); }
+html:root body.campus-ui dialog.cal-box.is-sheet header :is(h2, p) { font: 400 min(1.375rem, 8vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui dialog.cal-box.is-sheet header .campus-icon-btn { flex: none; border-radius: 50%; color: var(--d-text); }
+html:root body.campus-ui dialog.cal-box.is-sheet .cal-form-body { gap: 16px; padding: 8px var(--m-gutter) 16px; }
+html:root body.campus-ui dialog.cal-box.is-sheet .cal-kinds { gap: 4px; padding: 4px; border-color: var(--d-line); border-radius: var(--m-btn); background: var(--d-alt); }
+html:root body.campus-ui dialog.cal-box.is-sheet .cal-kinds span { flex-direction: column; gap: 4px; min-height: 60px; padding: 0 4px; border-radius: 10px; font: 600 min(0.8125rem, 4vw)/1.2 var(--d-font); }
+html:root body.campus-ui dialog.cal-box.is-sheet .cal-kinds .cp-icon { width: 20px; height: 20px; }
+html:root body.campus-ui dialog.cal-box.is-sheet .cal-field { gap: 6px; font: 600 0.875rem/1.35 var(--d-font); }
+html:root body.campus-ui dialog.cal-box.is-sheet .cal-field :is(input, select, textarea) { min-height: 48px; padding: 0 14px; border-radius: var(--m-r-s); background: var(--d-alt); font: 400 max(1rem, 16px)/1.3 var(--d-font); }
+html:root body.campus-ui dialog.cal-box.is-sheet .cal-field textarea { padding: 12px 14px; line-height: 1.5; }
+html:root body.campus-ui dialog.cal-box.is-sheet .cal-field .cal-title-input { min-height: 56px; font-size: max(1.125rem, 18px); font-weight: 500; }
+html:root body.campus-ui dialog.cal-box.is-sheet .cal-when { gap: 12px; }
+html:root body.campus-ui dialog.cal-box.is-sheet .cal-when .campus-link-btn { margin-block: -6px; font-size: 0.9375rem; }
+html:root body.campus-ui dialog.cal-box.is-sheet .cal-form-more { gap: 16px; }
+html:root body.campus-ui dialog.cal-box.is-sheet .cal-pair { gap: 12px; }
+html:root body.campus-ui dialog.cal-box.is-sheet .cal-colors legend { margin: 0 0 6px; font: 600 0.875rem/1.35 var(--d-font); }
+html:root body.campus-ui dialog.cal-box.is-sheet .cal-colors > div { justify-content: space-between; gap: 4px; }
+html:root body.campus-ui dialog.cal-box.is-sheet .cal-colors label > span { width: 44px; height: 44px; border-width: 6px; }
+html:root body.campus-ui dialog.cal-box.is-sheet .cal-colors input:checked + span { border: 0; box-shadow: inset 0 0 0 5px var(--d-bg), 0 0 0 2px var(--tone); }
+html:root body.campus-ui dialog.cal-box.is-sheet .cal-form-problem { font-size: 0.875rem; }
+html:root body.campus-ui dialog.cal-box.is-sheet footer { position: var(--m-stick); justify-content: center; gap: 4px 24px; padding: 12px var(--m-gutter) max(16px, var(--m-safe)); border-top: 1px solid var(--d-line); background: var(--d-bg); }
+html:root body.campus-ui dialog.cal-box.is-sheet .btn { min-height: 48px; border-radius: var(--m-btn); font: 600 0.9375rem/1.25 var(--d-font); letter-spacing: 0; text-transform: none; }
+html:root body.campus-ui dialog.cal-box.is-sheet footer [type="submit"] { flex: 1 1 100%; order: -1; min-height: 52px; margin: 0; border-radius: var(--m-btn); font: 600 1rem/1.25 var(--d-font); }
+html:root body.campus-ui dialog.cal-box.is-sheet footer .campus-link-btn { min-height: 44px; font-size: 0.9375rem; }
+html:root body.campus-ui :is(#campus-main, .cal-box).cal-peek .cal-rows { padding: 0 0 max(20px, var(--m-safe)); }
+/* El detalle: lo que se puede hacer, en botones a todo el ancho; el primero, el principal. */
+html:root body.campus-ui :is(#campus-main, .cal-box).cal-peek .cal-row { align-items: start; padding-top: 8px; }
+html:root body.campus-ui :is(#campus-main, .cal-box).cal-peek .cal-row .cal-actions { display: grid; grid-column: 1 / -1; gap: 10px; margin: 20px 0 0; }
+html:root body.campus-ui :is(#campus-main, .cal-box).cal-peek .cal-row .cal-actions > * { position: static; display: flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; padding: 0 16px; border: 1px solid var(--d-line-strong); border-radius: var(--m-btn); background: transparent; color: var(--d-text); font: 600 0.9375rem/1.25 var(--d-font); text-align: center; text-decoration: none; }
+html:root body.campus-ui :is(#campus-main, .cal-box).cal-peek .cal-row .cal-actions > a:first-child { min-height: 52px; border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); font-size: 1rem; }
+html:root body.campus-ui :is(#campus-main, .cal-box).cal-peek .cal-row .cal-actions > a::after { content: none; }
+/* Con poca altura (el teléfono acostado o el teclado abierto), lo de alrededor se encoge para que se vea lo que se escribe. */
+html:root[data-keyboard] body.campus-ui dialog.cal-box.is-sheet .cal-kinds span { flex-direction: row; min-height: 40px; }
+@media (max-height: 480px) {
+    html:root body.campus-ui dialog.cal-box.is-sheet { --m-stick: static; }
+    html:root body.campus-ui dialog.cal-box.is-sheet .cal-kinds span { flex-direction: row; min-height: 40px; }
+}
+
+/* ── Plan de estudio ── lo guardado en su tarjeta; el formulario, en la suya, con los siete días en una fila. */
+html:root body.campus-ui #campus-main .cal-plan { gap: 16px; }
+html:root body.campus-ui #campus-main .plan-list { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+html:root body.campus-ui #campus-main .plan-list li { display: block; padding: 16px; border-radius: var(--m-r); }
+html:root body.campus-ui #campus-main .plan-list strong { font: 600 1rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main .plan-list p { margin-top: 4px; font: 400 0.875rem/1.5 var(--d-font); }
+/* Lo que se puede hacer con el plan: columnas iguales; con la letra grande, una debajo de otra. */
+html:root body.campus-ui #campus-main .plan-list .cal-actions { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; align-items: stretch; gap: 0; margin: 14px -8px -8px; padding-top: 6px; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .plan-list .cal-actions .campus-link-btn { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; min-height: 56px; padding: 8px 4px; font: 600 0.8125rem/1.25 var(--d-font); text-align: center; text-decoration: none; }
+html:root body.campus-ui #campus-main .plan-list .cal-actions .cp-icon { flex: none; width: 20px; height: 20px; }
+html:root[data-a11y-scale] body.campus-ui #campus-main .plan-list .cal-actions { grid-auto-flow: row; }
+html:root[data-a11y-scale] body.campus-ui #campus-main .plan-list .cal-actions .campus-link-btn { flex-direction: row; gap: 10px; min-height: 44px; }
+html:root body.campus-ui #campus-main .cal-plan .campus-empty .btn { width: 100%; }
+html:root body.campus-ui #campus-main .plan-form { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 16px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main .plan-form :is(.plan-field, legend) { font: 600 0.875rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main .plan-field { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+html:root body.campus-ui #campus-main .plan-field :is(input, select) { min-width: 0; min-height: 48px; padding: 0 12px; border-radius: var(--m-r-s); background: color-mix(in srgb, var(--d-bg) 55%, var(--d-alt)); font: 400 max(1rem, 16px)/1.3 var(--d-font); }
+html:root body.campus-ui #campus-main .cal-days legend { margin-bottom: 6px; }
+html:root body.campus-ui #campus-main .cal-days > div { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; margin-inline: -4px; }
+html:root body.campus-ui #campus-main .cal-days .interest-chip { position: relative; display: grid; place-items: center; min-height: 48px; }
+html:root body.campus-ui #campus-main .cal-days .interest-chip input { inset: 0; width: 100%; height: 100%; }
+html:root body.campus-ui #campus-main .cal-days .interest-chip > span { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; overflow: hidden; border: 0; clip-path: inset(50%); white-space: nowrap; }
+html:root body.campus-ui #campus-main .cal-days .interest-chip > b { display: grid; place-items: center; box-sizing: border-box; width: min(42px, 100% - 4px); aspect-ratio: 1; border: 1.5px solid var(--d-line-strong); border-radius: 50%; color: var(--d-text); font: 600 min(0.875rem, 4.4vw)/1 var(--d-font); }
+html:root body.campus-ui #campus-main .cal-days input:checked ~ b { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); }
+html:root body.campus-ui #campus-main .cal-days input:focus-visible ~ b { outline: 2px solid var(--d-text); outline-offset: 2px; }
+html:root body.campus-ui #campus-main .plan-row { grid-template-columns: repeat(auto-fit, minmax(max(5.25rem, 40%), 1fr)); gap: 18px 12px; }
+html:root body.campus-ui #campus-main .plan-row > :nth-child(3) { grid-column: 1 / -1; }
+html:root body.campus-ui #campus-main .plan-form p { font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.campus-ui #campus-main .plan-save { display: grid; gap: 8px; }
+html:root body.campus-ui #campus-main .plan-save .btn { width: 100%; min-height: 52px; font-size: 1rem; }
+html:root body.campus-ui #campus-main #plan-status:empty { display: none; }
+html:root body.campus-ui #campus-main #plan-status { text-align: center; }
+
+/* ══ Tareas ══ */
+/* Lo que se queda pegado encima de la barra de abajo. Con la letra grande o el teléfono acostado taparía lo que se lee: vuelve a su lugar. */
+html:root body.campus-ui #campus-main .work-page { --w-stick: var(--m-stick); }
+html:root[data-a11y-scale] body.campus-ui #campus-main .work-page { --w-stick: static; }
+@media (max-height: 480px) { html:root body.campus-ui #campus-main .work-page { --w-stick: static; } }
+html:root body.campus-ui #campus-main .work-page .campus-page-head > .campus-toolbar:not(:has(*)) { display: none; }
+html:root body.campus-ui #campus-main .work-groups > .campus-section-head { margin-bottom: -16px; }
+html:root body.campus-ui #campus-main[data-view="tareas"] .work-page { gap: var(--m-gap); }
+html:root body.campus-ui #campus-main .work-page .campus-select { width: 100%; }
+html:root body.campus-ui #campus-main .work-groups { gap: var(--m-gap); }
+html:root body.campus-ui #campus-main .work-group { overflow: visible; }
+html:root body.campus-ui #campus-main .work-group > h2 { gap: 8px; margin: 0 0 12px; padding: 0; font: 400 min(1.375rem, 8.5vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main .work-total { font: 500 0.8125rem/1.4 var(--d-font); }
+/* La que vence primero: la tarjeta destacada, como la de Inicio. */
+html:root body.campus-ui #campus-main .work-first { position: relative; isolation: isolate; display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 2px 14px; overflow: hidden; padding: 16px; border: 1px solid var(--d-line); border-radius: 24px; background: var(--d-alt); }
+html:root body.campus-ui #campus-main .work-first::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--d-accent); opacity: .2; pointer-events: none; -webkit-mask: url("../media/contornos.svg") right -8rem top -10rem / 34rem no-repeat; mask: url("../media/contornos.svg") right -8rem top -10rem / 34rem no-repeat; }
+html:root body.campus-ui #campus-main .work-first > img { grid-row: 1 / span 2; align-self: start; width: 84px; height: 84px; min-height: 0; border-radius: 16px; }
+html:root body.campus-ui #campus-main .work-first > div { display: contents; }
+html:root body.campus-ui #campus-main .work-first .work-due { align-self: end; font: 600 0.8125rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .work-first h3 { align-self: start; font: 400 min(1.3125rem, 7.6vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main .work-first h3 a::after { content: ""; position: absolute; inset: 0; }
+html:root body.campus-ui #campus-main .work-first h3 a:focus-visible { outline: 0; }
+html:root body.campus-ui #campus-main .work-first:has(h3 a:focus-visible) { outline: 2px solid var(--d-accent); outline-offset: 2px; }
+html:root body.campus-ui #campus-main .work-first .work-first-meta { grid-column: 1 / -1; margin-top: 10px; font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.campus-ui #campus-main .work-first .btn { grid-column: 1 / -1; width: 100%; min-height: 52px; margin-top: 14px; font-size: 1rem; }
+html:root body.campus-ui #campus-main .work-first:not(:last-child) { margin-bottom: 12px; }
+/* Las demás: una lista. */
+html:root body.campus-ui #campus-main .work-list > li:not(.work-first) { overflow: hidden; border: solid var(--d-line); border-width: 0 1px 1px; background: var(--d-alt); }
+html:root body.campus-ui #campus-main .work-list > li:not(.work-first):is(:first-child, .work-first + li) { border-top-width: 1px; border-top-left-radius: var(--m-r); border-top-right-radius: var(--m-r); }
+html:root body.campus-ui #campus-main .work-list > li:not(.work-first):last-child { border-bottom-left-radius: var(--m-r); border-bottom-right-radius: var(--m-r); }
+html:root body.campus-ui #campus-main .work-row { grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; box-sizing: border-box; min-height: 64px; padding: 14px 16px; border: 0; }
+html:root body.campus-ui #campus-main .work-row > .work-kind { grid-row: 1 / span 2; align-self: start; width: 36px; height: 36px; border-radius: 12px; background: var(--m-soft); color: var(--d-accent); }
+html:root body.campus-ui #campus-main .work-row > .work-kind .cp-icon { width: 20px; height: 20px; }
+html:root body.campus-ui #campus-main .work-row > .work-about { grid-column: 2 / -1; }
+html:root body.campus-ui #campus-main .work-about strong { font: 500 0.9375rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main .work-row small { margin-top: 1px; font: 400 0.8125rem/1.4 var(--d-font); }
+/* Cuándo vence y cuánto vale; a la derecha, cómo va. El punto queda a la izquierda del segundo dato: si baja de renglón, no se ve. */
+html:root body.campus-ui #campus-main .work-row > .work-when { display: flex; flex-wrap: wrap; grid-column: 2; align-items: baseline; gap: 0 14px; overflow: hidden; }
+html:root body.campus-ui #campus-main .work-row .work-due { font: 500 0.8125rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .work-row > .work-when small { position: relative; margin: 0; }
+html:root body.campus-ui #campus-main .work-row > .work-when small::before { content: "·"; position: absolute; right: calc(100% + 5px); }
+html:root body.campus-ui #campus-main .work-row > .work-state { display: flex; flex-wrap: wrap; grid-column: 3; align-items: center; justify-content: flex-end; gap: 4px 10px; }
+html:root body.campus-ui #campus-main .work-row .work-grade { font-size: 1.375rem; }
+/* Con nota (o con la letra grande), en su propio renglón. */
+html:root body.campus-ui #campus-main .work-row:has(.work-grade) > .work-when { grid-column: 2 / -1; }
+html:root body.campus-ui #campus-main .work-row:has(.work-grade) > .work-state { grid-column: 2 / -1; justify-content: flex-start; margin-top: 4px; }
+html:root[data-a11y-scale] body.campus-ui #campus-main .work-row > :is(.work-when, .work-state) { grid-column: 2 / -1; justify-content: flex-start; }
+html:root body.campus-ui #campus-main .work-page .work-chip { padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); font: 600 0.75rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .work-page .work-chip::before { content: none; }
+html:root body.campus-ui #campus-main .work-foot-note { font: 400 0.8125rem/1.5 var(--d-font); }
+
+/* ── Una tarea ── «‹ Tareas» ya está en la barra de arriba. */
+html:root body.campus-ui #campus-main .work-page.is-task { gap: 20px; }
+html:root body.campus-ui #campus-main .work-back { display: none; }
+html:root body.campus-ui #campus-main .work-head { gap: 6px; }
+html:root body.campus-ui #campus-main .work-eyebrow { align-items: start; gap: 8px; }
+html:root body.campus-ui #campus-main .work-eyebrow .cp-icon { flex: none; width: 18px; height: 18px; }
+html:root body.campus-ui #campus-main .work-facts { gap: 6px 16px; margin: 4px 0 0; font: 400 0.875rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .work-facts li { gap: 6px; }
+html:root body.campus-ui #campus-main .work-page:is([data-mode="question"], [data-mode="review"]) { gap: 14px; }
+html:root body.campus-ui #campus-main .work-page:is([data-mode="question"], [data-mode="review"]) [data-part="facts"] { display: none; } /* al responder, lo que importa es la pregunta */
+html:root body.campus-ui #campus-main .work-page:is([data-mode="question"], [data-mode="review"]) h1 { font-size: min(1.25rem, 7vw); }
+html:root body.campus-ui #campus-main .work-grid { gap: var(--m-gap); }
+html:root body.campus-ui #campus-main .work-main { display: flex; flex-direction: column; gap: 16px; }
+html:root body.campus-ui #campus-main .work-side { gap: var(--m-gap); }
+html:root body.campus-ui #campus-main .work-alert-box { gap: 8px 12px; padding: 14px 16px; border-color: var(--d-line); border-radius: 16px; }
+html:root body.campus-ui #campus-main .work-alert-box:is([data-tone="soon"], [data-tone="late"]) { border-color: var(--w-warn); }
+html:root body.campus-ui #campus-main .work-alert-box > .cp-icon { flex: none; align-self: start; width: 22px; height: 22px; }
+html:root body.campus-ui #campus-main .work-alert-box p { flex: 1 1 60%; font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.campus-ui #campus-main .work-alert-box .btn { flex: 1 1 100%; margin: 4px 0 0; }
+html:root body.campus-ui #campus-main .work-note { padding: 16px; border-color: var(--d-line); border-radius: var(--m-r); }
+html:root body.campus-ui #campus-main .work-note[data-tone="returned"] { order: -1; border-color: var(--w-warn); } /* lo que hay que corregir va primero */
+html:root body.campus-ui #campus-main .work-note h2 { margin: 0 0 8px; font: 400 1.1875rem/1.3 var(--d-font-title); }
+
+/* ── El papel ── */
+html:root body.campus-ui #campus-main .hoja { display: flex; flex-direction: column; overflow: clip; border-radius: 16px; }
+html:root body.campus-ui #campus-main .hoja-head { gap: 2px 10px; padding: 14px 16px 12px; font-size: 0.8125rem; }
+html:root:not([data-a11y-scale]) body.campus-ui #campus-main .hoja-head:has(.hoja-worth) { flex-wrap: nowrap; }
+html:root body.campus-ui #campus-main .hoja-worth { flex: none; }
+html:root body.campus-ui #campus-main .hoja-body { gap: 18px; padding: 18px 16px 20px; }
+html:root body.campus-ui #campus-main .hoja .hoja-title { font-size: min(1.3125rem, 7.5vw); }
+html:root body.campus-ui #campus-main .hoja-foot { gap: 10px 20px; padding: 0 16px 16px; }
+html:root body.campus-ui #campus-main .hoja .hoja-btn { flex: 1 1 100%; min-height: 52px; border-radius: var(--m-btn); font: 600 1rem/1.25 var(--d-font); }
+html:root body.campus-ui #campus-main .hoja .hoja-link { min-height: 44px; font-size: 0.875rem; }
+html:root body.campus-ui #campus-main .hoja .hoja-link[hidden] { display: none; }
+html:root body.campus-ui #campus-main .hoja-facts { gap: 10px; padding-top: 16px; font-size: 0.875rem; line-height: 1.5; }
+/* Portada: «Empezar» siempre a la vista. */
+html:root body.campus-ui #campus-main .hoja.is-cover .hoja-foot { position: var(--w-stick); bottom: var(--campus-tabbar-h); z-index: 1; padding: 12px 16px 16px; border-top: 1px solid var(--h-line); background: var(--h-paper); }
+/* Guía de preguntas: un sendero que se desliza; la de ahora queda a la vista. */
+html:root body.campus-ui #campus-main .quiz-map ol { flex-wrap: nowrap; gap: 0; margin-inline: calc(var(--m-gutter) * -1); padding: 6px var(--m-gutter); overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: var(--m-gutter); scrollbar-width: none; }
+html:root body.campus-ui #campus-main .quiz-map ol::-webkit-scrollbar { display: none; }
+html:root body.campus-ui #campus-main .quiz-map li { flex: none; }
+html:root body.campus-ui #campus-main .quiz-map:not([data-long]) li:not(:last-child)::after { flex: none; width: 14px; margin-inline: 3px; }
+html:root body.campus-ui #campus-main .quiz-map[data-long] ol { gap: 8px; }
+html:root body.campus-ui #campus-main .quiz-map button { position: relative; min-width: 36px; height: 36px; font: 600 min(0.875rem, 16px)/1 var(--d-font); }
+html:root body.campus-ui #campus-main .quiz-map button::after { content: ""; position: absolute; inset: -6px -4px; } /* miden 36 px, pero se tocan como de 44 */
+html:root body.campus-ui #campus-main .quiz-map .is-end { gap: 6px; padding: 0 14px 0 12px; }
+html:root body.campus-ui #campus-main .quiz-keys { display: none; }
+/* Respuestas: bloques grandes, a todo el ancho. */
+html:root body.campus-ui #campus-main .hoja-options { gap: 10px; border: 0; }
+html:root body.campus-ui #campus-main .hoja-option { gap: 14px; min-height: 56px; padding: 10px 14px 10px 12px; border: 1.5px solid var(--h-line); border-radius: 14px; font: 400 1rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .hoja-option:hover:not(:has(input:checked)) { background: transparent; } /* el dedo la dejaría pintada, como elegida */
+html:root body.campus-ui #campus-main .hoja-option:has(input:checked) { border-color: var(--h-ink); }
+html:root body.campus-ui #campus-main .hoja-options[data-type="scale"] { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; max-width: none; }
+html:root body.campus-ui #campus-main [data-type="scale"] .hoja-option { min-height: 56px; padding: 0; border-radius: 14px; }
+html:root body.campus-ui #campus-main [data-type="scale"] .hoja-key { font-size: 1.125rem; }
+html:root body.campus-ui #campus-main .scale-ends { max-width: none; margin-bottom: -8px; }
+html:root body.campus-ui #campus-main .hoja-write { font: 600 0.875rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .hoja .hoja-write input { min-height: 52px; padding: 4px 12px; border-radius: 10px 10px 0 0; font-size: max(1.0625rem, 16px); }
+html:root body.campus-ui #campus-main .hoja .hoja-write textarea { min-height: 12rem; padding: 0 4px; font-size: max(1.0625rem, 16px); }
+html:root body.campus-ui #campus-main .hoja-count { margin-top: -10px; }
+/* Al responder y al repasar, encima de la barra de abajo: volver (la flecha) y seguir. Borrar y lo guardado salen al llegar al final. */
+html:root body.campus-ui #campus-main .work-page:is([data-mode="question"], [data-mode="review"]) .hoja-foot { position: var(--w-stick); bottom: var(--campus-tabbar-h); z-index: 1; gap: 4px 10px; padding: 12px 16px; border-top: 1px solid var(--h-line); background: var(--h-paper); }
+html:root body.campus-ui #campus-main .work-page:is([data-mode="question"], [data-mode="review"]) .hoja-foot:has(.hoja-link:not([hidden]), .hoja-saved:not(:empty)) { bottom: calc(var(--campus-tabbar-h) - 40px); padding-bottom: 4px; }
+html:root body.campus-ui #campus-main .work-page:is([data-mode="question"], [data-mode="review"]) .hoja-foot > .hoja-btn:not(.is-quiet) { flex: 1 1 calc(100% - 62px); min-width: 0; padding-inline: 12px; }
+html:root body.campus-ui #campus-main .work-page:is([data-mode="question"], [data-mode="review"]) .hoja-foot > .hoja-btn.is-quiet { flex: 0 0 52px; order: -1; gap: 0; padding: 0; font-size: 0; } /* solo la flecha; el nombre lo dice el lector de pantalla */
+html:root body.campus-ui #campus-main .work-page:is([data-mode="question"], [data-mode="review"]) .hoja-foot > .hoja-btn.is-quiet .cp-icon { width: 22px; height: 22px; }
+html:root body.campus-ui #campus-main .hoja-foot > .hoja-btn.is-quiet:disabled { display: none; }
+html:root body.campus-ui #campus-main .hoja-saved { min-height: 44px; margin-left: auto; }
+html:root body.campus-ui #campus-main .hoja-saved:empty { display: none; }
+/* Repaso */
+html:root body.campus-ui #campus-main .review-list li { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 4px 10px; padding: 12px 0; }
+html:root body.campus-ui #campus-main .review-list .hoja-link { margin-block: -11px; }
+html:root[data-a11y-scale] body.campus-ui #campus-main .review-list li { grid-template-columns: 1.5rem minmax(0, 1fr); }
+html:root[data-a11y-scale] body.campus-ui #campus-main .review-list .hoja-link { grid-column: 2; justify-self: start; margin-block: 0 -8px; }
+html:root body.campus-ui #campus-main .review-list li[data-missing] { box-shadow: -13px 0 0 var(--h-paper), -16px 0 0 var(--h-pencil); }
+/* La nota y la corrección */
+html:root body.campus-ui #campus-main .result-top { flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 12px; text-align: center; }
+html:root body.campus-ui #campus-main .result-top > div { flex: none; width: 100%; }
+html:root body.campus-ui #campus-main .hoja-comment { padding: 14px 16px; border-radius: 0 12px 12px 0; font: 400 0.9375rem/1.6 var(--d-font); }
+html:root body.campus-ui #campus-main .fix-group { gap: 8px; }
+html:root body.campus-ui #campus-main .fix { grid-template-columns: 24px minmax(0, 1fr); gap: 6px 10px; padding: 16px 0; }
+html:root body.campus-ui #campus-main .fix h3 { font-size: 1.125rem; line-height: 1.35; }
+html:root body.campus-ui #campus-main .fix dl { gap: 10px; }
+html:root body.campus-ui #campus-main .fix dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; font-size: 0.9375rem; line-height: 1.5; }
+html:root body.campus-ui #campus-main .fix dt { font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main .fix-word { grid-column: 2; font-size: 0.875rem; }
+html:root body.campus-ui #campus-main .fix-why { font-size: 0.875rem; line-height: 1.55; }
+
+/* ── Escribir ── el papel, de borde a borde. */
+html:root body.campus-ui #campus-main .hoja.is-sheet { margin-inline: calc(var(--m-gutter) * -1); border-radius: 0; box-shadow: none; }
+html:root body.campus-ui #campus-main .hoja.is-sheet .hoja-head { gap: 4px 20px; padding: 14px 16px 12px 40px; }
+html:root body.campus-ui #campus-main .sheet-who { flex-direction: column; gap: 0; font: 400 1.0625rem/1.3 var(--d-font-title); }
+html:root body.campus-ui #campus-main .sheet-who small { font: 400 0.75rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .hoja .sheet-text { min-height: 20rem; padding: 0 16px 2rem 40px; background: linear-gradient(90deg, transparent 28px, color-mix(in srgb, var(--h-pencil) 45%, transparent) 28px 29.5px, transparent 29.5px), repeating-linear-gradient(transparent 0 calc(2rem - 1px), var(--h-line) calc(2rem - 1px) 2rem) local; font-size: max(1.0625rem, 16px); }
+/* Al escribir, la línea de arriba se marca; el papel llega a las orillas y un borde completo se cortaría. */
+html:root body.campus-ui #campus-main .hoja.is-sheet:has(.sheet-text:focus-visible) { outline: 0; }
+html:root body.campus-ui #campus-main .hoja .sheet-text:focus-visible { box-shadow: inset 0 2px 0 var(--h-ink); }
+html:root body.campus-ui #campus-main .sheet-foot { justify-content: space-between; padding: 12px 16px 12px 40px; }
+html:root body.campus-ui #campus-main .hoja.is-sheet .hoja-saved { min-height: 0; margin-left: 0; }
+
+/* Lo que hay que hacer */
+html:root body.campus-ui #campus-main .work-brief { overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main .work-brief summary { min-height: 52px; box-sizing: border-box; padding: 12px 16px; font: 600 1rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main .work-brief[open] summary { padding-bottom: 8px; }
+html:root body.campus-ui #campus-main .work-prose { padding: 0 16px 16px; font: 400 0.9375rem/1.6 var(--d-font); }
+
+/* Archivos: la lista y, al final, cómo agregar otro. */
+html:root body.campus-ui #campus-main .work-files { gap: 0; }
+html:root body.campus-ui #campus-main .work-files .campus-section-head { margin: 12px 0 12px; }
+html:root body.campus-ui #campus-main .work-files h2 { font: 400 min(1.375rem, 8.5vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main .only-mouse { display: none; }
+html:root body.campus-ui #campus-main .only-touch { display: revert; }
+html:root body.campus-ui #campus-main .btn.only-touch { display: inline-flex; }
+html:root body.campus-ui #campus-main .work-files .file-list { border: 1px solid var(--d-line); border-bottom: 0; border-radius: var(--m-r) var(--m-r) 0 0; background: var(--d-alt); }
+html:root body.campus-ui #campus-main .file-list li { flex-wrap: nowrap; gap: 12px; padding: 12px 8px 12px 16px; }
+html:root body.campus-ui #campus-main .file-about { flex: 1 1 0; order: 0; }
+html:root body.campus-ui #campus-main .hoja .file-list li { padding-inline: 0; }
+html:root body.campus-ui #campus-main .file-thumb { width: 48px; height: 48px; border-radius: 12px; font: 700 0.75rem/1 var(--d-font); }
+html:root body.campus-ui #campus-main .file-about small { font: 400 0.8125rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .file-list .campus-icon-btn { flex: none; }
+html:root body.campus-ui #campus-main .file-drop { gap: 16px 12px; padding: 16px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main .file-list:not(:empty) + .file-drop { border-top: 0; border-radius: 0 0 var(--m-r) var(--m-r); }
+html:root body.campus-ui #campus-main .file-drop-icon { align-self: start; width: 36px; height: 36px; border-radius: 12px; background: var(--m-soft); }
+html:root body.campus-ui #campus-main .file-drop-icon .cp-icon { width: 20px; height: 20px; }
+html:root body.campus-ui #campus-main .file-drop > div:not(.file-buttons) { flex: 1 1 60%; }
+html:root body.campus-ui #campus-main .file-drop p { font: 500 0.9375rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .file-drop .muted { font: 400 0.8125rem/1.45 var(--d-font); }
+html:root body.campus-ui #campus-main .file-buttons { flex: 1 1 100%; gap: 10px; }
+html:root body.campus-ui #campus-main .file-buttons label { flex: 1 1 9.5rem; min-height: 48px; padding-inline: 10px; font-size: 0.875rem; }
+/* Cerrada y sin nada entregado: el papel y los archivos vacíos invitarían a escribir en vano. */
+html:root body.campus-ui #campus-main .work-page:has(.work-alert-box[data-tone="late"]):not(:has(.work-send)) :is(.hoja.is-sheet:has(.sheet-text:placeholder-shown), .work-files:has(.file-list:empty)) { display: none; }
+
+/* Entregar: siempre encima de la barra de abajo. */
+html:root body.campus-ui #campus-main .work-send { position: var(--w-stick); bottom: var(--campus-tabbar-h); z-index: 3; gap: 8px 12px; margin-inline: calc(var(--m-gutter) * -1); padding: 12px var(--m-gutter); border-top: 1px solid var(--d-line); background: var(--d-bg); }
+html:root body.campus-ui #campus-main .work-send > div { flex: 1 1 auto; }
+html:root body.campus-ui #campus-main .work-send-what { font: 500 0.8125rem/1.4 var(--d-font); white-space: nowrap; }
+html:root body.campus-ui #campus-main .work-send .btn { flex: 1 1 auto; min-height: 52px; margin: 0; padding-inline: 20px; font-size: 1rem; }
+
+/* Comprobante */
+html:root body.campus-ui #campus-main .hoja .postmark { width: 9.5rem; }
+html:root body.campus-ui #campus-main .receipt-text { max-height: none; overflow: visible; font-size: max(1rem, 16px); }
+
+/* Al lado de la tarea: datos, qué hacer y entregas anteriores. */
+html:root body.campus-ui #campus-main .work-side .campus-box { padding: 0; }
+html:root body.campus-ui #campus-main .work-side h2 { margin: 0 0 12px; font: 400 min(1.375rem, 8.5vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main .work-card dl { gap: 0; margin: 0 0 12px; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main .work-card dl > div { padding: 12px 16px; }
+html:root body.campus-ui #campus-main .work-card dl > div + div { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .work-card dt { font: 400 0.8125rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .work-card dd { font: 500 0.9375rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .work-card dd small { font: 400 0.8125rem/1.45 var(--d-font); }
+html:root body.campus-ui #campus-main .work-demo { margin: 0 0 12px; padding: 0; border: 0; font: 400 0.8125rem/1.5 var(--d-font); }
+html:root body.campus-ui #campus-main .work-history ol { overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main .work-history button { min-height: 60px; padding: 10px 16px; font: 500 0.9375rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main .work-history button small { font: 400 0.8125rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .work-history [aria-current="true"] { padding-left: 16px; background: var(--m-soft); box-shadow: inset 3px 0 0 var(--d-accent); }
+
+/* ── Cuando algo falta ── */
+html:root body.campus-ui #campus-main :is([data-work-list], [data-work-page]) .campus-problem { gap: 8px; padding: 20px 16px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main :is([data-work-list], [data-work-page]) .campus-problem .btn { width: 100%; margin-top: 8px; }
+html:root body.campus-ui #campus-main .work-page .sk-row { border-radius: var(--m-r); }

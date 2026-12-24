@@ -14,11 +14,13 @@ import { atNoon, day, capital, count, addDays, emptyBox, accessOf } from './camp
 import { plate } from './campus-plate.js';
 import { STAMP_PLACES } from './stamp-places.js';
 import { extraDates } from './campus-dates.js';
+import { joinDots } from './campus-work-kit.js';
 import { startCoursework, pendingWork, titleOf, courseTitle as workCourse } from './coursework.js';
 import { KIND_NAMES } from './coursework-rules.js';
 import { PLANNER_KEY, readEntries, findEntry, undoLast, canUndo } from './campus-planner.js';
 import { occurrences, nextTime, isDone, repeatRule, shiftDay } from './planner-rules.js';
-import { KINDS, GROUPS, setupViews, sign, clock, inDays, fullDay, spoken, chip, card, row, studiedRow, legend, addButton, icsButton, isOwn, toneOf } from './campus-calendar-views.js';
+import { KINDS, GROUPS, setupViews, sign, clock, inDays, fullDay, spoken, chip, card, row as plainRow, studiedRow, legend, addButton, icsButton, isOwn, toneOf } from './campus-calendar-views.js';
+import { isPhone } from './campus-celular.js';
 import { setupPlannerForm, openForm, closeForm, formOpen, formDirty, showBeside, removeOwn, markOwn, moveOwn } from './campus-planner-form.js';
 
 const DAY = /^\d{4}-\d\d-\d\d$/;
@@ -284,9 +286,12 @@ function weekBoard() {
     }).join('')}</ol>`;
 }
 
+// Los datos de cada fila, sin puntos sueltos en el celular (joinDots en campus-work-kit.js).
+const spaced = (html) => html.replace(/(?<=<p class="cal-meta">).*?(?=<\/p>)/s, joinDots);
+const row = (event, options) => spaced(plainRow(event, options));
 const rowOptions = () => ({ courseTitle: (id) => (findCourse(id) ? courseText(findCourse(id)).title : '') });
 const rowOf = (event) => row(event, { ...rowOptions(), exportable: (sure(event) && event.date >= dayKey()) || event.kind === 'plan' });
-function dayRows(key, events, activity) { return [...events.map(rowOf), ...(studied(activity[key]) ? [studiedRow(studyFacts(activity[key]))] : [])]; }
+function dayRows(key, events, activity) { return [...events.map(rowOf), ...(studied(activity[key]) ? [spaced(studiedRow(studyFacts(activity[key])))] : [])]; }
 
 function monthList() {
     const weeks = monthWeeks(...shown).flat().filter((entry) => !entry.outside).map((entry) => entry.key);
@@ -382,11 +387,11 @@ function planBox() {
     const plan = draft ?? plans.find((entry) => entry.course === first) ?? cleanPlan(first, null);
     return `<section class="campus-box cal-plan" id="cal-plan" aria-labelledby="plan-title">${head}
         ${plans.length ? `<ul class="plan-list">${plans.map((entry) => { const live = livePlans().find((one) => one.course === entry.course); return `<li class="campus-sub-box"><div><strong>${esc(planTitle(entry))}</strong>
-            <p class="muted">${capital(list(entry.days.map((value) => weekdayName(value))))} · ${timeOf(entry.time)} · ${entry.minutes} min${entry.until ? ` · ${tr(`Meta: ${esc(day(entry.until))}`, `Goal: ${esc(day(entry.until))}`)}` : ''}</p>${live ? `<p class="muted">${tr(`Con una clase por sesión terminas hacia el ${day(planDays(live, live.pending).at(-1))}.`, `At one lesson per session you finish around ${day(planDays(live, live.pending).at(-1))}.`)}</p>` : `<p class="muted">${tr('Sin clases pendientes: ya no sale en el calendario.', 'No pending lessons: it no longer shows on the calendar.')}</p>`}</div>
+            <p class="muted">${joinDots(`${capital(list(entry.days.map((value) => weekdayName(value))))} · ${timeOf(entry.time)} · ${entry.minutes} min${entry.until ? ` · ${tr(`Meta: ${esc(day(entry.until))}`, `Goal: ${esc(day(entry.until))}`)}` : ''}`)}</p>${live ? `<p class="muted">${tr(`Con una clase por sesión terminas hacia el ${day(planDays(live, live.pending).at(-1))}.`, `At one lesson per session you finish around ${day(planDays(live, live.pending).at(-1))}.`)}</p>` : `<p class="muted">${tr('Sin clases pendientes: ya no sale en el calendario.', 'No pending lessons: it no longer shows on the calendar.')}</p>`}</div>
             <p class="cal-actions">${live ? `${icsButton(`plan:${entry.course}`, planTitle(entry))}<button class="campus-link-btn" type="button" data-plan-edit="${esc(entry.course)}">${tools.icon('pencil')} ${tr('Cambiar', 'Change')}<span class="sr-only">: ${esc(planTitle(entry))}</span></button>` : ''}<button class="campus-link-btn" type="button" data-plan-remove="${esc(entry.course)}">${tools.icon('trash')} ${tr('Quitar', 'Remove')}<span class="sr-only">: ${esc(planTitle(entry))}</span></button></p></li>`; }).join('')}</ul>` : ''}
         <form id="plan-form" class="plan-form" novalidate>
             <label class="plan-field">${tr('Curso', 'Course')}<select name="course">${choices.map(([id, title]) => `<option value="${esc(id)}"${id === plan.course ? ' selected' : ''}>${esc(title)}</option>`).join('')}</select></label>
-            <fieldset class="cal-days" aria-describedby="plan-hint"><legend>${tr('Días', 'Days')}</legend><div>${WEEK.map((value) => `<label class="interest-chip"><input type="checkbox" name="days" value="${value}"${plan.days.includes(value) ? ' checked' : ''}><span>${capital(weekdayName(value))}</span></label>`).join('')}</div></fieldset>
+            <fieldset class="cal-days" aria-describedby="plan-hint"><legend>${tr('Días', 'Days')}</legend><div>${WEEK.map((value) => `<label class="interest-chip"><input type="checkbox" name="days" value="${value}"${plan.days.includes(value) ? ' checked' : ''}><span>${capital(weekdayName(value))}</span><b class="solo-celular" aria-hidden="true">${capital(weekdayName(value, 'narrow'))}</b></label>`).join('')}</div></fieldset>
             <div class="plan-row"><label class="plan-field">${tr('Hora', 'Time')}<input type="time" name="time" value="${plan.time}" required></label>
                 <label class="plan-field">${tr('Duración', 'Length')}<select name="minutes">${LENGTHS.map((n) => `<option value="${n}"${plan.minutes === n ? ' selected' : ''}>${n} min</option>`).join('')}</select></label>
                 <label class="plan-field">${tr('Quiero terminar a más tardar el (opcional)', 'I want to finish by (optional)')}<input type="date" name="until" value="${plan.until ?? ''}" min="${dayKey()}"></label></div>
@@ -416,7 +421,7 @@ export function calendarView(items, route, sources) {
     queueMicrotask(fit);
     requestAnimationFrame(watchSize);
     return `<div class="campus-page-head is-row"><div><h1 id="view-title">${tr('Calendario', 'Calendar')}</h1>
-            <p class="campus-sub">${tr('Tus notas, eventos y pendientes, junto a tus tareas, tus llamadas y las fechas de tus cursos.', 'Your notes, events and to-dos, next to your assignments, calls and course dates.')}</p></div>
+            <p class="campus-sub"><span class="solo-amplio">${tr('Tus notas, eventos y pendientes, junto a tus tareas, tus llamadas y las fechas de tus cursos.', 'Your notes, events and to-dos, next to your assignments, calls and course dates.')}</span><span class="solo-celular">${tr('Lo tuyo, tus tareas y las fechas de tus cursos.', 'Your own plans, assignments and course dates.')}</span></p></div>
             <div class="uni-actions"><button class="btn btn-outline btn-small" type="button" data-uni-print>${tools.icon('printer')} ${tr('Imprimir', 'Print')}</button>
                 <button class="btn btn-outline btn-small" type="button" data-ics="all">${tools.icon('download')} ${tr('Llevar a mi calendario', 'Add to my calendar')}</button></div></div>
         <div class="uni-wrap"><div class="cal-layout" id="cal-layout" data-view="${view()}">
@@ -438,6 +443,7 @@ export function calendarView(items, route, sources) {
                 <div class="cal-side-group"><section class="campus-box" id="cal-tray" aria-labelledby="cal-tray-title"${trayItems().length ? '' : ' hidden'}>${trayPanel()}</section>
                     <section class="campus-box" id="cal-next" aria-labelledby="cal-next-title"><h2 id="cal-next-title" tabindex="-1">${tr('Próximas fechas', 'Upcoming dates')}</h2><div id="cal-agenda">${agenda()}</div></section></div>
             </div>
+            <button class="cal-fab solo-celular" type="button" data-cal-add="" data-key="fab" aria-label="${tr('Agregar', 'Add')}">${sign('plus')}</button>
             ${planBox()}
         </div></div>`;
 }
@@ -577,7 +583,7 @@ function peekDay() {
     if (missing > 0) scrollBy({ top: missing, behavior: calm() ? 'auto' : 'smooth' });
 }
 
-// Una fecha que no es propia, vista desde su ficha: su detalle, al lado.
+// Una fecha que no es propia, vista desde su ficha: su detalle, al lado (en el celular, una hoja desde abajo).
 let peek = null;
 function closePeek(focus = false) {
     if (!peek) return;
@@ -590,16 +596,18 @@ function closePeek(focus = false) {
 function openPeek(id, date, anchor) {
     const event = (agendaOf(date, date).get(date) ?? []).find((entry) => entry.id === id);
     if (!event) return;
+    const low = isPhone();
     const box = document.createElement('dialog');
-    box.className = 'cal-box cal-peek';
+    box.className = `cal-box cal-peek${low ? ' is-sheet' : ''}`;
     box.setAttribute('aria-label', event.title);
     box.innerHTML = `<header><p>${fullDay(date)}</p><button class="campus-icon-btn" type="button" data-peek-close aria-label="${tr('Cerrar', 'Close')}">${sign('close')}</button></header><ul class="cal-rows">${rowOf(event)}</ul>`;
     document.body.append(box);
     peek = { box, back: anchor.matches('button') ? anchor : dayAt(date) ?? anchor, outside: (press) => { if (!box.contains(press.target)) closePeek(); } };
-    showBeside(box, anchor);
+    if (low) box.showModal(); else showBeside(box, anchor);
     document.addEventListener('pointerdown', peek.outside, true);
     box.addEventListener('keydown', (press) => { if (press.key === 'Escape') { press.stopPropagation(); closePeek(true); } });
-    box.addEventListener('click', (press) => { if (press.target.closest('[data-peek-close]')) closePeek(true); else if (press.target.closest('a[href^="#"]')) closePeek(); });
+    box.addEventListener('cancel', (press) => { press.preventDefault(); closePeek(true); });
+    box.addEventListener('click', (press) => { if (press.target.closest('[data-peek-close]') || (low && press.target === box)) closePeek(true); else if (press.target.closest('a[href^="#"]')) closePeek(); });
     box.querySelector('a, button').focus({ preventScroll: true });
 }
 

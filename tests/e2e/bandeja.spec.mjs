@@ -245,7 +245,7 @@ test('en el aula también está la campana', async ({ page }) => {
 test.describe('en el celular', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
-    test('es una hoja desde abajo, la barra lleva a las secciones y «Más» abre el menú', async ({ page }) => {
+    test('es una hoja desde abajo, la barra lleva a las secciones y «Menú» abre lo demás', async ({ page }) => {
         await open(page, '', { notices: some(), chatUnread: 3 });
         await bell(page).click();
         await expect(panel(page)).toBeVisible();
@@ -258,19 +258,19 @@ test.describe('en el celular', () => {
         await bar.getByRole('link', { name: 'Cursos' }).click();
         await expect(page).toHaveURL(/#cursos$/);
         await expect(bar.getByRole('link', { name: 'Cursos' })).toHaveAttribute('aria-current', 'page');
-        const more = bar.getByRole('button', { name: 'Más' });
+        // El chat tiene su lugar en la barra, con los mensajes sin leer: por eso no hay un botón flotante encima de la página.
+        await expect(bar.getByRole('link', { name: 'Chat' }).locator('.inbox-count')).toHaveText('3');
+        await expect(page.locator('.chat-launcher')).toBeHidden();
+        const more = bar.getByRole('button', { name: 'Menú' });
         await more.click();
         await expect(more).toHaveAttribute('aria-expanded', 'true');
         await expect(page.locator('#campus-nav a[data-view="chat"] .inbox-count')).toHaveText('3');
         await page.keyboard.press('Escape');
         await expect(more).toBeFocused();
-        // La barra no tapa el botón del chat ni el final de la página.
-        const [chat, area] = [await page.locator('.chat-launcher').boundingBox(), await bar.boundingBox()];
-        expect(chat.y + chat.height).toBeLessThanOrEqual(area.y);
+        // La barra no tapa el final de la página.
         await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-        const foot = await page.locator('.campus-help').boundingBox();
+        const [foot, area] = [await page.locator('.campus-help').boundingBox(), await bar.boundingBox()];
         expect(foot.y + foot.height).toBeLessThanOrEqual(area.y);
-        expect(foot.x + foot.width).toBeLessThanOrEqual(chat.x);
     });
 });
 

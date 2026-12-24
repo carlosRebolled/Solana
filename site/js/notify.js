@@ -24,7 +24,7 @@ function form(course, payments) {
             <form method="dialog"><button class="d-btn is-ghost is-small" aria-label="${tr('Cerrar', 'Close')}">${tr('Cerrar', 'Close')}</button></form></div>
         <p class="muted">${esc(lead)}</p>
         <form class="notify-form" id="notify-form" novalidate>
-            <label class="field"><span>${tr('Nombre', 'Name')}</span><input name="name" autocomplete="name" maxlength="100" required value="${esc(user?.name ?? '')}"></label>
+            <label class="field"><span>${tr('Nombre', 'Name')}</span><input name="name" autocomplete="name" autocapitalize="words" maxlength="100" required value="${esc(user?.name ?? '')}"></label>
             <label class="field"><span>${tr('Correo electrónico', 'Email')}</span><input name="email" type="email" autocomplete="email" maxlength="254" required value="${esc(user?.email ?? '')}"></label>
             <div class="field"><label for="notify-phone">${tr('Teléfono o WhatsApp (opcional)', 'Phone or WhatsApp (optional)')}</label>
                 <div class="notify-phone"><select name="phoneCode" aria-label="${tr('País del teléfono', 'Phone country')}">${phoneOptions(country, tr)}</select>

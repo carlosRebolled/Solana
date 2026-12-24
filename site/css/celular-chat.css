@@ -1,0 +1,296 @@
+/* ── Chat con el equipo y llamadas en el celular ────────────────────────────────────────────────────────
+   Como una aplicación de mensajes: la conversación llena la pantalla entre las dos barras, de borde a borde, y al bajar la página
+   siguen «Agenda una llamada» y «Qué esperar». La ventana que se abre en las demás páginas se ve igual y ocupa toda la pantalla: es la
+   misma conversación (.chat-box), que js/campus-chat.js pasa de #chat-panel a #chat-slot, y por eso sus reglas nombran a las dos. */
+
+/* ── La sección ── */
+html:root body.campus-ui #campus-main[data-view="chat"] { container: none; gap: 0; padding-top: 0; }
+/* La barra de arriba ya dice «Chat con el equipo»: el título queda para el lector de pantalla (de 1 px, la barra lo muestra sola). */
+html:root body.campus-ui #campus-main[data-view="chat"] .campus-page-head { position: absolute; }
+html:root body.campus-ui #campus-main[data-view="chat"] .campus-page-head .campus-sub { display: none; }
+html:root body.campus-ui #campus-main[data-view="chat"] h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Aquí el título de la barra se ve siempre: tiene que caber entero, también en un teléfono angosto, en inglés o con la letra grande. */
+html:root body.campus-ui:has(#campus-main[data-view="chat"]) .campus-top .campus-top-title { font-size: min(1.1875rem, 4.8vw); }
+@media (max-width: 345px) {
+    html:root body.campus-ui:has(#campus-main[data-view="chat"]) .campus-top .campus-top-home > img { display: none; }
+    html:root body.campus-ui:has(#campus-main[data-view="chat"]) .campus-top .campus-top-title { left: var(--m-gutter); }
+}
+html:root body.campus-ui #campus-main .chat-page { display: block; }
+/* svh y no dvh: al bajar la página la barra del navegador se esconde, y la conversación no puede cambiar de alto a media lectura. */
+html:root body.campus-ui #campus-main .chat-slot { height: calc(100vh - var(--env-banner-h, 0px) - var(--campus-top-h, 56px) - var(--campus-tabbar-h, 64px) - var(--campus-sync-h, 0px)); min-height: 280px; margin: 0 calc(var(--m-gutter) * -1); border: 0; border-bottom: 1px solid var(--d-line); border-radius: 0; background: var(--d-bg); }
+@supports (height: 100svh) {
+    html:root body.campus-ui #campus-main .chat-slot { height: calc(100svh - var(--env-banner-h, 0px) - var(--campus-top-h, 56px) - var(--campus-tabbar-h, 64px) - var(--campus-sync-h, 0px)); }
+}
+/* Con el teclado abierto la conversación usa todo lo que se ve, como la ventana. El hueco en la página se conserva. */
+html:root body.campus-ui #campus-main .chat-slot.has-keyboard > .chat-box { position: fixed; top: var(--chat-shift, 0); right: 0; left: 0; z-index: 58; height: var(--chat-view, 100dvh); background: var(--d-bg); }
+
+/* ── La ventana ── */
+html:root body.campus-ui #chat-panel { background: var(--d-bg); }
+@media (prefers-reduced-motion: no-preference) {
+    html:root:not([data-a11y-calm]) body.campus-ui #chat-panel { animation: chat-sube 240ms cubic-bezier(.05, .7, .1, 1); transform-origin: 50% 100%; }
+    @keyframes chat-sube { from { transform: translateY(40px); opacity: 0; } }
+}
+
+/* ── Cabecera ── quién atiende, si hay alguien conectado y la llamada. */
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-head { box-sizing: border-box; gap: 10px; min-height: 56px; padding: 7px var(--m-gutter); background: var(--d-bg); }
+html:root body.campus-ui #chat-panel .chat-head { padding-right: 6px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-mark { position: relative; align-self: center; width: 40px; height: 40px; border: 0; background: var(--m-soft); color: var(--d-accent); font: 600 min(0.875rem, 18px)/1 var(--d-font); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-mark img { display: none; } /* la flor ya está justo encima, en la barra: aquí van las iniciales de quien atiende */
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-head:has(.chat-state[data-online="true"]) .chat-mark::after { content: ""; position: absolute; right: 0; bottom: 0; width: 10px; height: 10px; border: 2px solid var(--d-bg); border-radius: 50%; background: var(--d-success, var(--d-accent)); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-who h2 { overflow: hidden; font: 600 min(0.9375rem, 5.2vw)/1.3 var(--d-font); text-overflow: ellipsis; white-space: nowrap; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-who h2 small { display: none; }
+/* Del estado va solo el comienzo (.chat-now): lo demás está en «Qué esperar». */
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-state { display: none; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-now { margin: 1px 0 0; color: var(--d-muted); font: 400 0.75rem/1.35 var(--d-font); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-now:empty { display: none; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-state[data-online="true"] + .chat-now { color: var(--d-accent); font-weight: 600; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-call-pill { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-width: 44px; min-height: 36px; padding: 0 12px; border: 1px solid var(--d-line-strong); border-radius: 999px; background: transparent; color: var(--d-text); font: 600 0.8125rem/1.2 var(--d-font); text-decoration: none; white-space: nowrap; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-call-pill[hidden] { display: none; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-call-pill::after { content: ""; position: absolute; inset: -5px -2px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-call-pill .cp-icon { width: 18px; height: 18px; color: var(--d-accent); }
+/* El equipo propuso fechas y falta elegir una: es lo que toca hacer. */
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-call-pill[data-status="proposed"] { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-call-pill[data-status="proposed"] .cp-icon { color: inherit; }
+/* En la ventana, y en un teléfono angosto o con la letra grande, la llamada es solo su ícono: el nombre y el estado caben en un renglón.
+   «Elige la fecha» conserva sus palabras mientras se pueda, y para que quepa sale el círculo de las iniciales. */
+html:root body.campus-ui #chat-panel .chat-call-pill { width: 44px; min-height: 44px; padding: 0; border-color: transparent; }
+html:root body.campus-ui #chat-panel .chat-call-pill::after { content: none; }
+html:root body.campus-ui #chat-panel .chat-call-pill .cp-icon { width: 22px; height: 22px; }
+html:root body.campus-ui #chat-panel .chat-call-pill > span { display: none; }
+html:root body.campus-ui #chat-panel .chat-head { gap: 4px; }
+html:root body.campus-ui #chat-panel .chat-who { padding-left: 6px; }
+@container chat-box (max-width: 26rem) { html:root body.campus-ui #chat-slot .chat-head:has(.chat-call-pill[data-status="proposed"]) .chat-mark { display: none; } }
+@container chat-box (max-width: 23.25rem) { html:root body.campus-ui #chat-slot .chat-call-pill:not([data-status="proposed"]) > span { display: none; } }
+@container chat-box (max-width: 21rem) {
+    html:root body.campus-ui #chat-slot .chat-call-pill > span, html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-mark { display: none; }
+    html:root body.campus-ui #chat-panel .chat-who { padding-left: 0; }
+}
+html:root body.campus-ui #chat-panel .chat-tool { align-self: center; width: 44px; height: 44px; margin: 0; border-radius: 50%; color: var(--d-text); }
+html:root body.campus-ui #chat-panel .chat-tool .cp-icon { width: 24px; height: 24px; }
+html:root body.campus-ui #chat-panel .chat-tool[data-chat="expand"] { display: none; } /* ya ocupa toda la pantalla */
+
+/* Avisos: un renglón discreto. Solo una falla se nota. */
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-strip { padding: 6px var(--m-gutter); border: 0; background: transparent; color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); text-align: center; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-strip.is-problem { padding-block: 10px; background: color-mix(in srgb, var(--d-danger) 16%, var(--d-bg)); color: var(--d-text); font-size: 0.8125rem; }
+
+/* ── Mensajes ── una conversación corta queda abajo, junto a donde se escribe. En la sección, al llegar al final sigue la página. */
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-log { display: flex; flex-direction: column; box-sizing: border-box; padding: 12px var(--m-gutter) 14px; scrollbar-width: none; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-log::-webkit-scrollbar { display: none; }
+html:root body.campus-ui #chat-slot:not(.has-keyboard) .chat-log { overscroll-behavior: auto; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-log > * { flex: none; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-log > [data-chat="note"]:not(:empty) { margin-block: auto; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-log > .chat-list { width: 100%; margin-top: auto; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-older { position: relative; align-self: center; min-height: 40px; margin: 2px 0 14px; padding: 0 18px; border-color: var(--d-line); background: var(--d-alt); color: var(--d-accent); font: 600 0.8125rem/1.2 var(--d-font); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-older::after { content: ""; position: absolute; inset: -3px 0; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-day { margin: 18px 0 6px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-day:first-child { margin-top: 0; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-item { position: relative; max-width: 86%; margin-top: 4px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-item.is-first { margin-top: 14px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-day + .chat-item { margin-top: 6px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-name { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* quien responde está en la cabecera */
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-bubble { padding: 9px 14px; border-radius: 6px 20px 20px; font-size: 0.9375rem; line-height: 1.45; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-item.is-mine .chat-bubble { border-radius: 20px 6px 20px 20px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-item:not(.is-first) .chat-bubble { border-radius: 20px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-bubble .chat-about { margin-bottom: 7px; padding-bottom: 7px; font-size: 0.8125rem; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-meta { margin: 4px 14px 0; font: 400 0.75rem/1.4 var(--d-font); }
+/* Varios seguidos de la misma persona: la hora se ve en el último; en los demás la dice el lector de pantalla. */
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-item:not(.is-failed):has(+ .chat-item:not(.is-first)) .chat-meta:not(:has(.chat-receipt)) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Un archivo: su ícono en un cuadro, el nombre y debajo cuánto pesa. */
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-bubble:has(.chat-file) { padding: 8px 16px 8px 8px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-bubble:has(.chat-file) .chat-about { margin: 4px 0 8px 6px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-file { display: flex; gap: 12px; min-height: 44px; font: 500 0.9375rem/1.35 var(--d-font); text-decoration: none; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-file .cp-icon { box-sizing: border-box; width: 44px; height: 44px; padding: 11px; border-radius: 14px; background: color-mix(in srgb, currentColor 13%, transparent); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-file small { display: block; margin-top: 1px; font: 400 0.8125rem/1.35 var(--d-font); opacity: .82; }
+/* No se envió: qué pasó y las dos salidas, fáciles de tocar. */
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-item.is-failed .chat-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 4px; margin-right: 4px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-failed { gap: 6px; margin-right: 4px; font-size: 0.8125rem; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-failed .cp-icon { width: 16px; height: 16px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-meta button { min-height: 44px; padding: 0 10px; font: 600 0.8125rem/1.2 var(--d-font); text-decoration: none; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-meta small { flex: 1 1 100%; margin: -6px 10px 6px 0; font-size: 0.75rem; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-closed { align-self: stretch; max-width: none; margin-top: 18px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-closed p { padding: 12px 16px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--d-text) 7%, transparent); color: var(--d-text); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-jump { bottom: 10px; min-height: 40px; padding: 0 16px 0 12px; border: 0; background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.8125rem/1 var(--d-font); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-jump::after { content: ""; position: absolute; inset: -3px 0; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-jump .cp-icon { width: 18px; height: 18px; color: inherit; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-typing { display: flex; align-items: center; gap: 8px; padding: 0 var(--m-gutter) 10px; font: 400 0.8125rem/1.4 var(--d-font); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-typing:empty { padding: 0; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-typing:not(:empty)::before { content: ""; width: 26px; height: 8px; background: radial-gradient(circle at 50% 50%, var(--d-accent) 3px, transparent 3.5px) 0 0 / 9px 8px repeat-x; }
+@media (prefers-reduced-motion: no-preference) {
+    html:root:not([data-a11y-calm]) body.campus-ui :is(#chat-slot, #chat-panel) .chat-typing:not(:empty)::before { -webkit-mask: linear-gradient(90deg, #000 40%, rgb(0 0 0 / .3) 50%, #000 60%) 100% 0 / 300% 100%; mask: linear-gradient(90deg, #000 40%, rgb(0 0 0 / .3) 50%, #000 60%) 100% 0 / 300% 100%; animation: chat-puntos 1.4s linear infinite; }
+    @keyframes chat-puntos { to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+    /* Lo último que llega sube un poco. */
+    html:root:not([data-a11y-calm]) body.campus-ui :is(#chat-slot, #chat-panel) .chat-item:last-child { animation: chat-llega 180ms ease-out; }
+    @keyframes chat-llega { from { transform: translateY(8px); opacity: 0; } }
+}
+
+/* ── Sin mensajes ── los temas, en una lista; con mensajes, son las pastillas de encima de donde se escribe. */
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty { justify-items: stretch; gap: 6px; max-width: 26rem; padding: 4px 0; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty-mark { justify-self: center; width: 52px; height: 52px; margin-bottom: 6px; background: var(--m-soft); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty h3 { font: 400 min(1.5rem, 9vw)/1.2 var(--d-font-title); text-wrap: balance; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty p { font-size: 0.875rem; line-height: 1.5; text-wrap: balance; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty .chat-empty-ask { margin: 14px 2px 4px; color: var(--d-text); font: 600 0.875rem/1.4 var(--d-font); text-align: left; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty .chat-topics { display: block; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-topics li + li { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-topics button { gap: 14px; box-sizing: border-box; width: 100%; min-height: 48px; padding: 6px 16px; border: 0; border-radius: 0; background: transparent; font: 500 0.9375rem/1.3 var(--d-font); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-topics .cp-icon { flex: none; width: 22px; height: 22px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-topics button:focus-visible { outline-offset: -3px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty > .btn { justify-self: center; min-height: 48px; margin-top: 12px; padding: 10px 24px; border-radius: var(--m-btn); font: 600 0.9375rem/1.2 var(--d-font); letter-spacing: 0; text-transform: none; }
+
+/* En una pantalla baja, el espacio es para los temas: lo que dice la frase también está en «Qué esperar». */
+@media (max-height: 740px) {
+    html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty-mark { display: none; }
+    html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-strip:not([hidden]) ~ .chat-middle .chat-empty:has(.chat-topics) h3 + p { display: none; }
+}
+@media (max-height: 640px) { html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty:has(.chat-topics) h3 + p { display: none; } }
+@container chat-box (max-width: 17rem) { html:root body.campus-ui :is(#chat-slot, #chat-panel) :is(.chat-empty-mark, .chat-empty:has(.chat-topics) h3 + p) { display: none; } }
+
+/* ── Escribir ── un renglón que crece, con adjuntar y enviar. */
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-form { display: flex; flex-direction: column; gap: 8px; padding: 8px var(--m-gutter) 10px; background: var(--d-bg); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-form[hidden] { display: none; }
+html:root body.campus-ui #chat-panel .chat-form { padding-bottom: calc(10px + var(--m-safe)); }
+html:root body.campus-ui #chat-panel.has-keyboard .chat-form { padding-bottom: 10px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-pills { display: flex; gap: 8px; width: auto; max-width: none; margin: 0 calc(var(--m-gutter) * -1); padding: 2px var(--m-gutter); overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: var(--m-gutter); scrollbar-width: none; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-pills::-webkit-scrollbar { display: none; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-pills button { display: inline-flex; flex: none; align-items: center; gap: 7px; box-sizing: border-box; min-height: 40px; margin: 0; padding: 0 14px 0 11px; border: 1px solid var(--d-line); border-radius: 999px; background: var(--d-alt); color: var(--d-text); font: 500 0.8125rem/1.2 var(--d-font); white-space: nowrap; cursor: pointer; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-pills .cp-icon { width: 18px; height: 18px; color: var(--d-accent); }
+/* Con un tema puesto o algo escrito ya no hacen falta: el lugar es para los mensajes. */
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-box:has(#chat-text:not(:placeholder-shown), .chat-chip:not([hidden]), .chat-loading) .chat-pills { display: none; }
+/* Con la conversación vacía los temas están arriba, en la lista. En la ventana queda la del formulario de comentarios: ahí no se ve
+   «Qué esperar», que también lleva a él. Con el teclado abierto la lista no cabe, y los temas vuelven a ser las pastillas. */
+html:root body.campus-ui #chat-slot:not(.has-keyboard) .chat-box[data-empty="true"] .chat-pills, html:root body.campus-ui #chat-panel:not(.has-keyboard) .chat-box[data-empty="true"] .chat-pills [data-chat-topic] { display: none; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel).has-keyboard :is(.chat-empty-mark, .chat-empty-ask, .chat-topics) { display: none; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-field { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; align-items: end; padding: 1px 1px 1px 16px; border-color: var(--d-line-strong); border-radius: 24px; background: var(--d-alt); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-field textarea { min-height: 44px; padding: 11px 0; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-field textarea::placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* vacío mide siempre un renglón */
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-field-row { display: contents; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-quick { display: none; } /* son las pastillas */
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-clip { width: 44px; height: 44px; color: var(--d-muted); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-clip .cp-icon { width: 22px; height: 22px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-send { position: relative; width: 38px; height: 38px; margin: 0 3px 3px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-send::after { content: ""; position: absolute; inset: -3px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-send .cp-icon { width: 20px; height: 20px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-send:disabled { background: transparent; }
+/* «Enter envía…» no sirve con el teclado del teléfono, y la llamada está en la cabecera: del pie queda solo cuántas letras faltan. */
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-foot { display: none; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-foot:has(.chat-letters:not(:empty)) { display: flex; justify-content: flex-end; padding: 0 8px; font-size: 0.75rem; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-foot > :not(.chat-letters) { display: none; }
+/* El rojo no se lee en letra tan chica sobre el verde: va en un punto al lado. */
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-letters[data-over="true"] { color: var(--d-text); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-letters[data-over="true"]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--d-danger); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-chip { display: flex; justify-self: stretch; align-self: stretch; justify-content: space-between; gap: 8px; width: auto; margin: 0; padding: 0 0 0 14px; border: 0; border-radius: 14px; background: var(--m-soft); font: 400 0.8125rem/1.35 var(--d-font); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-chip[hidden] { display: none; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-chip span { padding-block: 8px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-chip button { width: 44px; height: 44px; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-chip .cp-icon { width: 18px; height: 18px; }
+/* Temas parecidos a lo que se escribe. */
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-quick-list { bottom: calc(100% + 8px); left: -1px; width: calc(100% + 2px); padding: 6px; border-radius: 18px; background: var(--d-alt); }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-quick-list[hidden] { display: none; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-quick-list li { min-height: 48px; padding: 6px 12px; border-radius: 12px; font-size: 0.9375rem; }
+
+/* ── Debajo de la conversación: la llamada y qué esperar ── */
+/* El alto mínimo deja sitio para que #chat/llamada suba la tarjeta hasta arriba aunque todavía esté cargando. */
+html:root body.campus-ui #campus-main .chat-side { container: chat-side / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 36px; box-sizing: border-box; min-height: calc(100vh - 230px); padding-top: 28px; }
+html:root body.campus-ui #campus-main .chat-side-box { padding: 0; border: 0; border-radius: 0; background: transparent; }
+html:root body.campus-ui #campus-main .chat-side-box h2 { font: 400 min(1.375rem, 8.5vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main .chat-expect { display: block; overflow: hidden; margin: 12px 0 0; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); font: 400 0.875rem/1.45 var(--d-font); }
+html:root body.campus-ui #campus-main .chat-expect li { grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 14px; padding: 12px 16px; }
+html:root body.campus-ui #campus-main .chat-expect li + li { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .chat-expect .cp-icon { box-sizing: border-box; width: 36px; height: 36px; margin: 0; padding: 8px; border-radius: 12px; background: var(--m-soft); }
+html:root body.campus-ui #campus-main .chat-expect .chat-link { position: relative; min-height: 0; font: 600 0.875rem/1.45 var(--d-font); text-decoration: none; }
+html:root body.campus-ui #campus-main .chat-expect .chat-link::after { content: ""; position: absolute; inset: -14px -8px; }
+
+/* ── La llamada ── */
+html:root body.campus-ui #call-card .call-kicker { margin: 0 0 2px; font: 600 0.8125rem/1.4 var(--d-font); }
+html:root body.campus-ui #call-card .call-card-head > p:last-child:not(.call-kicker) { margin: 6px 0 0; font-size: 0.875rem; }
+/* Las fechas: una lista. «Ver más horarios» es su última fila. */
+html:root body.campus-ui #call-card .call-boxes { display: block; overflow: hidden; margin: 14px 0 0; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #call-card .call-box { gap: 14px; min-height: 64px; padding: 10px 16px; border: 0; border-radius: 0; color: var(--d-muted); }
+html:root body.campus-ui #call-card .call-box + .call-box { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #call-card .call-box:has(:checked) { background: color-mix(in srgb, var(--d-accent) 10%, transparent); box-shadow: none; }
+html:root body.campus-ui #call-card .call-box:has(:focus-visible) { outline-offset: -3px; }
+html:root body.campus-ui #call-card .call-box input { width: 24px; height: 24px; }
+html:root body.campus-ui #call-card .call-box input:checked { border-width: 7px; }
+html:root body.campus-ui #call-card .call-box-text { gap: 1px; }
+html:root body.campus-ui #call-card .call-box-text strong { color: var(--d-text); font: 600 1rem/1.3 var(--d-font); }
+html:root body.campus-ui #call-card .call-box.is-taken .call-box-text strong { color: inherit; }
+html:root body.campus-ui #call-card .call-boxes:has(+ .call-link) { border-bottom: 0; border-radius: var(--m-r) var(--m-r) 0 0; }
+html:root body.campus-ui #call-card .call-boxes + .call-link { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: 100%; min-height: 52px; margin: 0; padding: 8px 16px; border: 1px solid var(--d-line); border-radius: 0 0 var(--m-r) var(--m-r); background: var(--d-alt); font: 600 0.9375rem/1.3 var(--d-font); text-decoration: none; }
+html:root body.campus-ui #call-card .call-boxes + .call-link::after { content: ""; width: 9px; height: 9px; margin-right: 3px; border: solid var(--d-muted); border-width: 2px 2px 0 0; rotate: 45deg; }
+/* Acciones: una llena, las demás de contorno o de texto. */
+html:root body.campus-ui #call-card .call-main { min-height: 52px; margin: 16px 0 0; padding: 10px 20px; border-radius: var(--m-btn); font: 600 1rem/1.25 var(--d-font); }
+html:root body.campus-ui #call-card .call-wide { min-height: 48px; margin: 10px 0 0; border-radius: var(--m-btn); font: 600 0.9375rem/1.25 var(--d-font); }
+html:root body.campus-ui #call-card .call-link { min-height: 44px; margin: 8px auto 0; padding: 0 16px; font: 600 0.875rem/1.3 var(--d-font); text-decoration: none; }
+html:root body.campus-ui #call-card .call-zone { justify-content: center; gap: 6px; margin: 14px 0 0; font: 400 0.8125rem/1.45 var(--d-font); }
+html:root body.campus-ui #call-card .call-zone .cp-icon { width: 16px; height: 16px; margin-top: 1px; }
+html:root body.campus-ui #call-card .call-example { font-size: 0.8125rem; }
+html:root body.campus-ui #call-card .call-text { font-size: 0.9375rem; }
+html:root body.campus-ui #call-card .call-problem { padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--d-danger) 16%, transparent); font-size: 0.875rem; }
+html:root body.campus-ui #call-card .call-problem:empty { display: none; }
+html:root body.campus-ui #call-card .call-note { margin: 14px 0 0; padding: 14px 16px; border-radius: 16px; font-size: 0.875rem; }
+html:root body.campus-ui #call-card .call-note.is-warn { border: 1px solid color-mix(in srgb, var(--d-danger) 60%, transparent); background: color-mix(in srgb, var(--d-danger) 16%, transparent); }
+html:root body.campus-ui #call-card .call-note p { margin-top: 3px; font-size: 0.875rem; }
+/* Más horarios: los días en una fila que se desliza y, debajo, las horas del que se eligió. */
+html:root body.campus-ui #call-card .call-month { display: none; }
+html:root body.campus-ui #call-card .call-days { display: flex; gap: 8px; margin: 14px calc(var(--m-gutter) * -1) 0; padding: 2px var(--m-gutter); overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: var(--m-gutter); scrollbar-width: none; }
+html:root body.campus-ui #call-card .call-days::-webkit-scrollbar { display: none; }
+html:root body.campus-ui #call-card .call-days button { display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-sizing: border-box; min-width: 62px; min-height: 76px; margin: 0; padding: 8px 6px; border: 1px solid var(--d-line); border-radius: 18px; background: var(--d-alt); color: var(--d-muted); font: 500 0.75rem/1.25 var(--d-font); cursor: pointer; }
+html:root body.campus-ui #call-card .call-days span::first-letter { text-transform: uppercase; }
+html:root body.campus-ui #call-card .call-days strong { color: var(--d-text); font: 400 1.5rem/1.1 var(--d-font-title); font-variant-numeric: lining-nums; }
+html:root body.campus-ui #call-card .call-days button[aria-pressed="true"] { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); }
+html:root body.campus-ui #call-card .call-days button[aria-pressed="true"] strong { color: inherit; }
+html:root body.campus-ui #call-card :is(.call-times, .call-how, .call-suggest) { margin: 20px 0 0; }
+html:root body.campus-ui #call-card :is(.call-times, .call-how, .call-suggest) legend, html:root body.campus-ui #call-card .call-field > span { margin: 0 0 8px; font: 600 0.875rem/1.4 var(--d-font); }
+html:root body.campus-ui #call-card .call-times > div { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(100px, 5.5rem)), 1fr)); gap: 8px; max-height: none; margin: 0; padding: 0; overflow: visible; }
+html:root body.campus-ui #call-card :is(.call-times, .call-how) label > span { min-height: 48px; padding: 6px 8px; border-color: var(--d-line); border-radius: var(--m-btn); background: var(--d-alt); font: 500 0.9375rem/1.25 var(--d-font); }
+html:root body.campus-ui #call-card :is(.call-times, .call-how) input:checked + span { border-color: var(--d-accent); background: var(--d-accent); box-shadow: none; color: var(--d-accent-ink); font-weight: 600; }
+html:root body.campus-ui #call-card .call-how input:checked + span .cp-icon { color: inherit; }
+/* Proponer una hora y contar de qué se trata */
+html:root body.campus-ui #call-card .call-suggest { grid-template: auto auto / minmax(0, 1.1fr) minmax(0, 1fr); grid-auto-flow: column; gap: 0 10px; }
+html:root body.campus-ui #call-card .call-suggest > span { margin: 0 0 4px; color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
+@container chat-side (max-width: 17rem) {
+    html:root body.campus-ui #call-card .call-suggest { grid-template: none / minmax(0, 1fr); grid-auto-flow: row; }
+    html:root body.campus-ui #call-card .call-suggest > input + span { margin-top: 10px; }
+}
+html:root body.campus-ui #call-card :is(select, textarea, input[type="date"], input[type="time"], input[type="tel"]) { min-height: 48px; padding: 10px 14px; border-color: var(--d-line-strong); border-radius: var(--m-r-s); background: var(--d-alt); font: 400 max(1rem, 16px)/1.4 var(--d-font); }
+html:root body.campus-ui #call-card .call-field select { padding-right: 40px; appearance: none; background: linear-gradient(45deg, transparent 50%, var(--d-muted) 50%) calc(100% - 21px) 50% / 6px 6px no-repeat, linear-gradient(135deg, var(--d-muted) 50%, transparent 50%) calc(100% - 15px) 50% / 6px 6px no-repeat, var(--d-alt); }
+html:root body.campus-ui #call-card input:is([type="date"], [type="time"]) { padding-right: 10px; -webkit-appearance: none; appearance: none; }
+html:root body.campus-ui #call-card input::-webkit-date-and-time-value { text-align: left; } /* el iPhone lo centra */
+html:root body.campus-ui #call-card textarea { min-height: 104px; }
+html:root body.campus-ui #call-card .call-field { margin: 20px 0 0; }
+html:root body.campus-ui #call-card .call-field small { margin-top: 6px; font-size: 0.8125rem; }
+html:root body.campus-ui #call-card .call-how > div { gap: 8px; }
+html:root body.campus-ui #call-card .call-chosen { gap: 14px; margin: 14px 0 0; padding: 14px 16px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #call-card .call-chosen > .cp-icon { box-sizing: border-box; align-self: flex-start; width: 40px; height: 40px; padding: 9px; border-radius: 12px; background: var(--m-soft); }
+html:root body.campus-ui #call-card .call-chosen strong { font: 600 1rem/1.35 var(--d-font); }
+html:root body.campus-ui #call-card .call-chosen span { color: var(--d-muted); }
+
+/* La llamada pedida y la confirmada: un pase. Mientras falta confirmarla, con el borde punteado. */
+html:root body.campus-ui #call-card .call-pass { position: relative; margin: 16px 0 0; padding-bottom: 16px; border: 1px solid var(--d-line); border-radius: 24px; background: var(--d-alt); }
+html:root body.campus-ui #call-card .call-pass > :is(.call-zone, .call-about, .call-note) { margin: 14px 19px 0; }
+html:root body.campus-ui #call-card .call-pass > .call-zone { justify-content: flex-start; gap: 12px; font-size: 0.875rem; }
+html:root body.campus-ui #call-card .call-pass > .call-zone .cp-icon { width: 20px; height: 20px; margin: 0; }
+html:root body.campus-ui #call-card .call-pass > .call-zone + .call-about { margin-top: 12px; }
+html:root body.campus-ui #call-card .call-pass > .call-note { padding: 14px 0 0; border-top: 1px solid var(--d-line); border-radius: 0; background: transparent; }
+html:root body.campus-ui #call-card .call-pass.is-waiting { border: 1.5px dashed var(--d-line-strong); }
+html:root body.campus-ui #call-card .call-pass .call-chosen { margin: 0; padding: 18px 18px 2px; border: 0; border-radius: 0; background: transparent; }
+html:root body.campus-ui #call-card .call-ticket { position: relative; isolation: isolate; gap: 4px; margin: -1px -1px 0; padding: 22px 20px 24px; border-radius: 24px 24px 0 0; }
+html:root body.campus-ui #call-card .call-ticket::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: currentColor; opacity: .16; pointer-events: none;
+    -webkit-mask: url('../media/contornos.svg') right -9rem top -12rem / 34rem no-repeat; mask: url('../media/contornos.svg') right -9rem top -12rem / 34rem no-repeat; }
+/* Las dos muescas del pase. */
+html:root body.campus-ui #call-card .call-ticket::after { content: ""; position: absolute; right: 0; bottom: -9px; left: 0; height: 18px; background: radial-gradient(circle at 0 50%, var(--d-bg) 8.5px, transparent 9px) 0 0 / 50% 100% no-repeat, radial-gradient(circle at 100% 50%, var(--d-bg) 8.5px, transparent 9px) 100% 0 / 50% 100% no-repeat; }
+html:root body.campus-ui #call-card .call-ticket strong { font: 400 min(1.75rem, 8.8vw)/1.12 var(--d-font-title); letter-spacing: -.015em; text-wrap: balance; }
+html:root body.campus-ui #call-card .call-ticket span { font: 500 1.0625rem/1.4 var(--d-font); }
+html:root body.campus-ui #call-card .call-ticket em { justify-self: start; margin-top: 10px; padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); font: 600 0.8125rem/1.4 var(--d-font); }
+html:root body.campus-ui #call-card .call-about { gap: 12px; font-size: 0.9375rem; }
+html:root body.campus-ui #call-card .call-about li { gap: 12px; }
+html:root body.campus-ui #call-card .call-about .cp-icon { width: 20px; height: 20px; }
+html:root body.campus-ui #call-card .call-tools { gap: 0 8px; margin-top: 8px; }
+html:root body.campus-ui #call-card .call-tools button { min-height: 44px; padding: 0 14px; color: var(--d-accent); font: 600 0.875rem/1.3 var(--d-font); text-decoration: none; }
+html:root body.campus-ui #call-card .call-tools [data-call-cancel] { color: var(--d-text); }
+html:root body.campus-ui #call-card .call-loading { gap: 0; overflow: hidden; margin-top: 14px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #call-card .call-loading > span:not(.sr-only) { height: 64px; border-radius: 0; background: linear-gradient(color-mix(in srgb, var(--d-text) 12%, transparent) 0 0) 54px 50% / 45% 14px no-repeat, radial-gradient(circle at 28px 50%, color-mix(in srgb, var(--d-text) 12%, transparent) 11.5px, transparent 12px); }
+html:root body.campus-ui #call-card .call-loading > span:not(.sr-only) ~ span { border-top: 1px solid var(--d-line); }
+
+/* ── Avisos que saltan ── debajo de la cabecera: ni tapan donde se escribe ni la llamada y el cerrar. */
+html:root body.campus-ui:has(#campus-main[data-view="chat"]) #campus-toasts { inset: calc(var(--env-banner-h, 0px) + var(--campus-top-h, 56px) + max(56px, 3.5rem) + 8px) var(--m-gutter) auto; width: auto; }
+html:root.has-chat-sheet body.campus-ui #campus-toasts { inset: calc(max(56px, 3.5rem) + 8px) var(--m-gutter) auto; width: auto; }

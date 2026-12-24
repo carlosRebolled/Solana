@@ -4,7 +4,7 @@
 import { tr, lang, esc } from './ui.js';
 import { write } from './coursework.js';
 import { countWords, isAnswered, LIMITS } from './coursework-rules.js';
-import { glyph, points, outOf, shortDate, moment, wordsText, prose } from './campus-work-kit.js';
+import { dotted, joinDots, glyph, points, outOf, shortDate, moment, wordsText, prose } from './campus-work-kit.js';
 
 const say = (item, name) => (lang() === 'en' ? item[`${name}_en`] : item[`${name}_es`]) || item[`${name}_es`] || item[`${name}_en`] || '';
 const list = (task) => task.assignment.questionList;
@@ -125,7 +125,7 @@ function reviewView(task, state) {
         <div class="hoja-body"><h2 class="hoja-title" id="quiz-title" tabindex="-1">${tr('Revisa antes de entregar', 'Check before you submit')}</h2><p class="hoja-note">${note}</p>
             <ol class="review-list">${questions.map((question, index) => {
                 const text = answerText(question, task.answers[question.id]);
-                return `<li${missing.has(question.id) ? ' data-missing' : ''}><span class="review-no" aria-hidden="true">${index + 1}</span><div><p>${esc(say(question, 'text'))}</p><p class="review-answer"${text ? '' : ' data-blank'}>${text ? esc(text) : tr('Sin responder', 'Not answered')}</p></div>
+                return `<li${missing.has(question.id) ? ' data-missing' : ''}><span class="review-no" aria-hidden="true">${index + 1}</span><div><p>${esc(say(question, 'text'))}</p><p class="review-answer"${text ? '' : ' data-blank'}>${text ? joinDots(esc(text)) : tr('Sin responder', 'Not answered')}</p></div>
                     <button class="hoja-link" type="button" data-step="${index}" data-key="review-${index}">${text ? tr('Cambiar', 'Change') : tr('Responder', 'Answer')}<span class="sr-only"> ${tr('pregunta', 'question')} ${index + 1}</span></button></li>`;
             }).join('')}</ol><p class="hoja-problem" data-problem role="alert"></p></div>
         <footer class="hoja-foot"><button class="hoja-btn" type="button" data-submit data-key="submit"${editable(task) ? '' : ' disabled'}>${isQuiz(task) ? tr('Entregar el quiz', 'Submit the quiz') : tr('Enviar mis respuestas', 'Send my answers')}</button>
@@ -156,12 +156,12 @@ function correction(question, index, sent) {
     // Se tacha solo lo que estaba mal: en una de varias, lo acertado queda igual.
     const several = question.type === 'multiple' && Array.isArray(solution?.answer) && Array.isArray(answer);
     const given = !text ? tr('La dejaste en blanco', 'You left it blank')
-        : several ? choicesOf(question).filter((option) => answer.includes(option.id)).map((option) => (solution.answer.includes(option.id) ? esc(option.label) : `<del>${esc(option.label)}</del>`)).join(' · ')
-            : tone === 'wrong' && question.type !== 'multiple' ? `<del>${esc(text)}</del>` : esc(text);
+        : several ? dotted(choicesOf(question).filter((option) => answer.includes(option.id)).map((option) => (solution.answer.includes(option.id) ? esc(option.label) : `<del>${esc(option.label)}</del>`)))
+            : tone === 'wrong' && question.type !== 'multiple' ? `<del>${esc(text)}</del>` : joinDots(esc(text));
     return `<li class="fix"${tone ? ` data-mark="${tone}"` : ''}><span class="fix-no" aria-hidden="true">${index + 1}</span>
         <div class="fix-body"><h3>${esc(say(question, 'text'))}</h3>
             <dl><div><dt>${tr('Tu respuesta', 'Your answer')}</dt><dd>${given}</dd></div>
-            ${right && tone !== 'right' ? `<div class="is-right"><dt>${tr('La correcta', 'Correct answer')}</dt><dd>${esc(right)}</dd></div>` : ''}</dl>
+            ${right && tone !== 'right' ? `<div class="is-right"><dt>${tr('La correcta', 'Correct answer')}</dt><dd>${joinDots(esc(right))}</dd></div>` : ''}</dl>
             ${why ? `<p class="fix-why">${esc(why)}</p>` : ''}</div>
         ${word ? `<p class="fix-word">${glyph(sign)}${word}</p>` : ''}</li>`;
 }

@@ -6,10 +6,12 @@ import { backend, account } from './data.js';
 import { tr, esc, getSession, onLanguage } from './ui.js';
 import { openHelp } from './help-chat.js';
 import { popsUp } from './campus-popups.js';
+import { initials } from './profile.js';
+import { isPhone } from './campus-celular.js';
 import { LIMIT, chat, connect, load, loadOlder, plan, typed, send, sendFile, retry, discard, saveDraft, restoreDraft, watchDemo } from './campus-chat-store.js';
 import { FILE_EXTENSIONS, PROBLEMS, fileProblem } from './coursework-rules.js';
 import { setupQuick } from './campus-quick.js';
-import { icon, topics, page, pieces, stateText, demoNote, emptyBox, failedBox, staffBox, loadingBox, readContext, sameContext, contextLabel } from './campus-chat-view.js';
+import { icon, topics, topicPills, page, pieces, stateText, stateStart, demoNote, emptyBox, failedBox, staffBox, loadingBox, readContext, sameContext, contextLabel } from './campus-chat-view.js';
 
 const NEAR = 60; // a esta distancia del final se cuenta como leyendo lo último
 let tools = null;
@@ -105,8 +107,9 @@ function build() {
     box.className = 'chat-box';
     box.innerHTML = `
         <header class="chat-head">
-            <span class="chat-mark" aria-hidden="true"><img src="./media/solara-flor.png" alt="" width="28" height="28"></span>
-            <div class="chat-who"><h2 id="chat-title"></h2><p class="chat-state" data-chat="state" role="status"></p></div>
+            <span class="chat-mark" aria-hidden="true"><img src="./media/solara-flor.png" alt="" width="28" height="28"><span class="solo-celular">${initials(CHAT_HOST.name)}</span></span>
+            <div class="chat-who"><h2 id="chat-title"></h2><p class="chat-state" data-chat="state" role="status"></p><p class="chat-now solo-celular" data-chat="now" role="status"></p></div>
+            <a class="chat-call-pill solo-celular" href="#chat/llamada" data-chat-call>${icon('phone')}<span></span></a>
             <a class="chat-tool" data-chat="expand" href="#chat">${icon('expand')}</a>
             <button class="chat-tool" data-chat="close" type="button">${icon('close')}</button>
         </header>
@@ -121,6 +124,7 @@ function build() {
         </div>
         <p class="chat-typing" data-chat="typing" role="status"></p>
         <form class="chat-form" data-chat="form" novalidate>
+            <div class="chat-pills solo-celular" role="group" data-chat="pills"></div>
             <p class="chat-chip" data-chat="chip" hidden><span data-chat="about"></span><button type="button" data-chat="unchip">${icon('close')}</button></p>
             <div class="chat-field">
                 <label class="sr-only" for="chat-text" data-chat="label"></label>
@@ -166,6 +170,7 @@ function build() {
     el('close').addEventListener('click', () => setOpen(false));
     el('older').addEventListener('click', loadOlder);
     el('jump').addEventListener('click', () => { toEnd(); el('text').focus({ preventScroll: true }); });
+    el('send').addEventListener('pointerdown', (event) => event.preventDefault()); // al enviar con el dedo, el teclado no se cierra y se vuelve a abrir
     el('unchip').addEventListener('click', () => { dismissed = chat.context; setContext(null); el('text').focus(); });
     el('file').addEventListener('change', (event) => attach(event.currentTarget));
     el('form').addEventListener('submit', (event) => { event.preventDefault(); submit(); });
@@ -228,6 +233,8 @@ function texts() {
     el('text').placeholder = tr('Escribe tu mensaje…', 'Write your message…');
     el('hint').textContent = tr('Enter envía · Mayús + Enter baja de línea', 'Enter sends · Shift + Enter adds a line');
     quick.texts();
+    el('pills').setAttribute('aria-label', tr('Preguntas rápidas', 'Quick questions'));
+    el('pills').innerHTML = topicPills();
     el('feedback').textContent = tr('Enviar un comentario o una queja', 'Send a comment or a complaint');
     count();
 }
@@ -257,10 +264,12 @@ function draw({ first = false, older = false, mine = false, arrived = 0 } = {}) 
     if (state.textContent !== said) state.textContent = said;
     state.dataset.online = String(chat.phase === 'ready' && chat.online && !chat.staff);
     state.hidden = chat.staff || !said;
+    const now = state.hidden ? '' : stateStart(said);
+    if (el('now').textContent !== now) el('now').textContent = now;
     const strip = el('strip');
     strip.hidden = chat.staff || (backend && !(ready && chat.problem));
     strip.classList.toggle('is-problem', Boolean(ready && chat.problem));
-    strip.textContent = ready && chat.problem ? chat.problem : backend ? '' : demoNote();
+    strip.innerHTML = ready && chat.problem ? esc(chat.problem) : backend ? '' : demoNote();
     const typing = ready && chat.typing ? tr('El equipo está escribiendo…', 'The team is typing…') : '';
     if (el('typing').textContent !== typing) el('typing').textContent = typing;
 
@@ -391,7 +400,8 @@ function begin(from = null) {
 // En el aula el botón flotante caía sobre el temario o la guía: ahí va en la barra de la clase, junto a la campana (campus-aula.css
 // esconde el flotante). El botón a la vista es a donde vuelve el foco.
 export const chatButton = () => `<button class="campus-bell aula-chat" type="button" data-chat-toggle aria-expanded="${Boolean(panel) && !panel.hidden}" aria-controls="chat-panel" aria-label="${chatName()}">${icon('chat')}<span class="inbox-count" data-chat-count aria-hidden="true"${account.chatUnread ? '' : ' hidden'}>${account.chatUnread > 9 ? '9+' : account.chatUnread || 0}</span></button>`;
-const shownButton = () => (launcher.getClientRects().length ? launcher : document.querySelector('[data-chat-toggle]') ?? launcher);
+// En el celular el chat está en la barra de abajo.
+const shownButton = () => [launcher, document.querySelector('[data-chat-toggle]'), document.getElementById('campus-tab-chat')].find((node) => node?.getClientRects().length) ?? document.querySelector('[data-chat-toggle]') ?? launcher;
 
 function setOpen(open, { focus = true, suggested = false } = {}) {
     if (!open) quick.close();
@@ -424,12 +434,25 @@ function fit() {
     const bar = [...document.querySelectorAll('.campus-top, .aula-bar')].find((node) => node.getClientRects().length);
     const top = Math.max(0, bar?.getBoundingClientRect().bottom ?? 0);
     const free = innerHeight - top - launcher.offsetHeight;
-    const sheet = innerWidth < Math.max(640, 28 * rem) || free < 22 * rem;
+    const sheet = innerWidth < Math.max(641, 28 * rem) || free < 22 * rem;
     panel.classList.toggle('is-sheet', sheet);
     document.documentElement.style.setProperty('--chat-top', `${Math.round(top)}px`);
     // Con el teclado del celular abierto, la hoja usa solo lo que se ve.
-    panel.style.setProperty('--chat-view', `${Math.round(window.visualViewport?.height ?? innerHeight)}px`);
-    panel.style.setProperty('--chat-shift', `${Math.round(window.visualViewport?.offsetTop ?? 0)}px`);
+    const view = window.visualViewport;
+    const section = slot();
+    for (const node of [panel, section]) {
+        node?.style.setProperty('--chat-view', `${Math.round(view?.height ?? innerHeight)}px`);
+        node?.style.setProperty('--chat-shift', `${Math.round(view?.offsetTop ?? 0)}px`);
+    }
+    // Y en la sección #chat, mientras se escribe, la conversación se queda con todo lo que se ve; al cerrar el teclado vuelve a su lugar.
+    const keyboard = isPhone() && Boolean(view) && innerHeight - view.height * view.scale > 120;
+    panel.classList.toggle('has-keyboard', keyboard);
+    if (section) {
+        const before = section.classList.contains('has-keyboard');
+        const now = keyboard && (before || section.contains(document.activeElement));
+        section.classList.toggle('has-keyboard', now);
+        if (before && !now) scrollTo({ top: 0 });
+    }
     const covers = sheet && !panel.hidden;
     if (covers) panel.setAttribute('aria-modal', 'true'); else panel.removeAttribute('aria-modal');
     document.documentElement.classList.toggle('has-chat-sheet', covers);

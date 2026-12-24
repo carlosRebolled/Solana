@@ -8,6 +8,7 @@ import { findWork } from './campus-assignments.js';
 import { courseMaterials } from './campus-materials.js';
 import { findOutings } from './campus-outings.js';
 import { readEntries } from './campus-planner.js';
+import { isPhone } from './campus-celular.js';
 
 const MAX = 8;
 const plain = (value) => String(value ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -109,10 +110,15 @@ function around(text, asked) {
     return `${from ? '…' : ''}${flat.slice(from, from + 80)}${flat.length > from + 80 ? '…' : ''}`;
 }
 
+// En el celular la ventana ocupa la pantalla: antes de escribir ofrece a dónde ir, con lo que no está en la barra de abajo.
+const FIRST = ['tareas', 'notas', 'catalogo', 'certificados', 'pagos'];
+const start = () => `<section aria-labelledby="search-start"><h2 id="search-start">${tools.icon('compass')}${tr('Ir a una sección', 'Go to a section')}</h2>
+    <ul>${sections().filter(({ href }) => FIRST.includes(href.slice(1))).map((row) => `<li><a href="${esc(row.href)}"><strong>${esc(row.title)}</strong><small>${esc(row.meta)}</small></a></li>`).join('')}</ul></section>`;
+
 function draw() {
     const query = $('campus-q').value.trim();
     const box = $('campus-results');
-    if (!query) { box.hidden = true; box.innerHTML = ''; return; }
+    if (!query) { box.hidden = !(isPhone() && dialog().open); box.innerHTML = box.hidden ? '' : start(); return; }
     const groups = words(query).length ? find(query) : [];
     const total = groups.reduce((sum, group) => sum + group.rows.length, 0);
     const inCatalog = `<button class="search-catalog" type="button" data-search-catalog>${tools.icon('search')}<span>${tr(`Buscar «${esc(query)}» en el catálogo`, `Search the catalog for “${esc(query)}”`)}</span></button>`;
@@ -125,7 +131,7 @@ function draw() {
 
 function clear() { $('campus-q').value = ''; draw(); }
 
-// ── Encima de la clase ── la misma barra se muda a una ventana mientras se usa y después vuelve a su lugar.
+// ── Encima de la página ── dentro de una clase y en el celular, la misma barra se muda a una ventana mientras se usa y después vuelve a su lugar.
 const dialog = () => $('campus-search-dialog');
 let place = null; // el lugar de la barra en el encabezado
 function openOver() {
@@ -134,14 +140,20 @@ function openOver() {
     place ??= Object.assign(document.createElement('span'), { hidden: true });
     const form = $('campus-search');
     form.replaceWith(place);
-    dialog().append(form);
+    dialog().prepend(form);
     dialog().setAttribute('aria-label', tr('Buscar en el campus', 'Search the campus'));
     dialog().showModal();
+    if (isPhone()) { $('campus-q').placeholder = tr('Buscar en el campus', 'Search the campus'); draw(); } // la frase larga no cabe
     $('campus-q').focus();
 }
-const putBack = () => { if (place?.isConnected) { clear(); place.replaceWith($('campus-search')); } };
+const putBack = () => {
+    if (!place?.isConnected) return;
+    clear();
+    place.replaceWith($('campus-search'));
+    $('campus-q').placeholder = tr($('campus-q').dataset.esPlaceholder, $('campus-q').dataset.enPlaceholder);
+};
 export function openSearch() {
-    if (document.body.classList.contains('campus-aula')) openOver(); else $('campus-q').focus();
+    if (document.body.classList.contains('campus-aula') || isPhone()) openOver(); else $('campus-q').focus();
 }
 
 export function setupSearch(shared) {
@@ -175,7 +187,7 @@ export function setupSearch(shared) {
     });
     document.addEventListener('click', (event) => {
         if (event.target.closest('[data-open-search]')) openSearch();
-        else if (event.target === dialog()) dialog().close();
+        else if (event.target.closest('#campus-search-close') || (event.target === dialog() && !isPhone())) dialog().close(); // en el celular ocupa la pantalla: se cierra con su botón
         else if (!event.target.closest('#campus-search')) $('campus-results').hidden = true;
     });
     dialog().addEventListener('close', putBack);

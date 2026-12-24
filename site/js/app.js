@@ -230,6 +230,7 @@ function fillCourseTimes(root) {
             // Menos de un minuto se dice en segundos, como en la página del curso.
             const time = Math.round(total) < 60 ? `${Math.round(total)} s` : minutes >= 60 ? `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}` : `${minutes} min`;
             node.textContent = node.dataset.lessons ? `${time} · ${node.dataset.lessons}` : time;
+            node.dataset.ready = ''; // en el celular la duración no sale hasta que se sabe (celular-portada.css)
         });
     }
 }

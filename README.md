@@ -141,6 +141,17 @@ Los archivos que pongas en `site/` quedan públicos al publicar. No guardes ahí
 
 **Buscador del campus** (`site/js/campus-search.js`). Las secciones salen del menú lateral. Para que una se encuentre con otras palabras, se agregan en `SECTIONS`, en los dos idiomas.
 
+**Portada y campus en el celular.** Con 640 px de ancho o menos tienen su propio diseño, como el de una aplicación: una columna, fotos pequeñas, barra de abajo y menú a pantalla completa. De 641 px en adelante, y al imprimir, no cambia nada.
+
+- **Hojas de estilo.** Se cargan al final de la página con `media="screen and (max-width: 640px)"`. `celular-campus.css` tiene lo que todo comparte (medidas, barras, menú, buscador, ventanas), Inicio y Notificaciones. Las demás van por zona: `-cursos`, `-logros`, `-agenda`, `-chat`, `-cuenta`, `-aula` y `-portada`. Un cambio que sea solo del celular va ahí, no en las hojas de siempre.
+- **Cómo se escriben.** Cada selector lleva el id de su zona (`#campus-main`, `#campus-side`…) para ganarle a las hojas de siempre. Los márgenes van en px y la letra en rem: así la letra agrandada no se come el ancho.
+- **Marcado.** Lo que existe solo en el celular lleva la clase `solo-celular`, y lo que ahí sobra, `solo-amplio`.
+- **Frases cortas.** Una frase larga de la portada puede llevar al lado su versión corta para el celular, con `data-short`. En «Textos del sitio» sale con el aviso «Solo en el celular». Si en el panel se cambia la larga y no la corta, en el celular se ve la larga.
+- **`campus-celular.js`** maneja la barra de arriba (volver, y el título al bajar) y el menú. Al girar el teléfono solo se vuelve a dibujar Inicio; las demás secciones se acomodan con CSS para no perder lo que se está escribiendo.
+- **Ventanas.** Todo `<dialog>` del campus sale en el celular como una hoja que sube desde abajo.
+- **Teclado del celular** (`phone-keyboard.js`). Al abrirse tapa media pantalla sin que la página lo sepa. Mientras se escribe, `<html>` lleva `data-keyboard` y las medidas `--keyboard` (lo que tapa abajo) y `--seen` (lo que queda a la vista). La barra de abajo se esconde, las ventanas suben encima del teclado y lo que se pega abajo vuelve a su lugar. Una barra nueva pegada abajo usa `position: var(--m-stick)`; un campo nuevo lleva su `type` y su `enterkeyhint`.
+- **Pruebas.** `tests/e2e/celular.spec.mjs`.
+
 **Aula** (`#curso/<id>/<clase>`). El video va a la izquierda y, al lado, un panel con tres pestañas: Clases (el temario como sendero, con las tareas en su lugar y el certificado al final), Tareas y Notas. En el celular esas pestañas son la barra de abajo.
 
 - **Notas.** «Anotar» o la tecla `B` detienen el video, guardan la nota en ese minuto y lo siguen. Cada nota es un punto en la barra del video, se corrige con el lápiz y se puede preguntar por ella al equipo.

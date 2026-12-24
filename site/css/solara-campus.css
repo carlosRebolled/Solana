@@ -790,6 +790,10 @@ html:root body.campus-ui .campus-nav-label { margin-top: 0.875rem; }
 html:root body.campus-ui .campus-nav a { min-height: 2.25rem; }
 html:root body.campus-ui .campus-side-courses { margin-bottom: 1rem; }
 
+/* ── Solo en el celular ── El campus tiene su propio diseño hasta 640 px (css/celular-*.css). Lo que solo sirve ahí lleva esta clase
+   y no se ve en la tableta, en la computadora ni al imprimir; «solo-amplio» es lo contrario. */
+@media not screen and (max-width: 640px) { html:root body.campus-ui .solo-celular { display: none !important; } }
+
 /* ── Barra de abajo en el celular ── */
 html:root body.campus-ui .campus-tabbar { display: none; }
 @media (max-width: 900px) {

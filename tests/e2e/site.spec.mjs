@@ -625,17 +625,20 @@ test('campus: el aula de clase tiene su cabecera, controles propios y temario', 
     await expect(page.locator('body')).not.toHaveClass(/campus-aula/);
 });
 
-test('campus: en móvil la barra lateral se abre como panel y sin desbordamiento', async ({ page }) => {
+test('campus: en el celular «Menú» abre la navegación a pantalla completa y nada se desborda', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 760 });
     await page.goto('/login.html');
     await demoLogin(page);
     await expect(page).toHaveURL(/campus.html/);
     await page.waitForLoadState('networkidle');
     await expect(page.locator('#campus-side')).not.toBeInViewport();
-    await page.locator('#campus-menu').click();
-    await expect(page.locator('#campus-side')).toBeInViewport();
+    await expect(page.locator('#campus-menu')).toBeHidden(); // en el celular el menú se abre desde la barra de abajo
+    await page.locator('#campus-more').click();
+    const bar = await page.locator('#campus-tabbar').boundingBox();
+    await expect.poll(async () => { const box = await page.locator('#campus-side').boundingBox(); return [box.x, box.width, Math.round(box.y + box.height)]; }).toEqual([0, 375, Math.round(bar.y)]);
     await page.keyboard.press('Escape');
-    await expect(page.locator('#campus-menu')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#campus-more')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#campus-side')).not.toBeInViewport();
     for (const hash of ['#inicio', '#cursos', '#progreso', '#certificados', '#notas', '#perfil', '#curso/biodiversidad/1']) {
         await page.goto('/campus.html' + hash);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
@@ -1054,7 +1057,7 @@ test('campus: catálogo y pagos dentro del campus, sin enlaces que regresen al s
     // «Volver a la página principal», que es explícito (la sesión sigue abierta).
     await expect(page.locator('.campus-nav-label')).toHaveText(['Aprendizaje', 'Recursos', 'Cuenta']);
     await expect(page.locator('#campus-site-link')).toHaveText('Volver a la página principal');
-    const external = await page.$$eval('#campus-side a:not(#campus-site-link), #campus-main a', (links) => links.map((link) => link.getAttribute('href')).filter((href) => href && !href.startsWith('#') && !href.startsWith('./clase.html')));
+    const external = await page.$$eval('#campus-side a:not(#campus-site-link, .solo-celular a), #campus-main a', (links) => links.map((link) => link.getAttribute('href')).filter((href) => href && !href.startsWith('#') && !href.startsWith('./clase.html')));
     expect(external).toEqual([]);
     await expect(page.locator('#campus-crumbs')).toContainText('Inicio');
     // Catálogo académico con filtros.
@@ -1539,8 +1542,10 @@ test('campus: la barra lateral no se sale de lado ni se corta abajo, con el avis
         await page.setViewportSize({ width, height });
         await page.goto('/campus.html');
         await expect(page.locator('#campus-logout')).toBeAttached();
-        if (width < 900) await page.locator('[aria-controls="campus-side"]').first().click();
+        const phone = width <= 640;
+        if (width < 900) await page.locator('[aria-controls="campus-side"]:visible').first().click();
         const side = page.locator('#campus-side');
+        await side.evaluate((node) => Promise.all(node.getAnimations().map((motion) => motion.finished))); // en el celular sube desde abajo: se mide ya quieta
         const box = await side.evaluate((node) => { node.scrollTop = node.scrollHeight; return { overflow: node.scrollWidth - node.clientWidth }; });
         expect(box.overflow, `${width}px: sin barra de desplazamiento de lado`).toBeLessThanOrEqual(0);
         // «Configuración» abajo y «Cerrar sesión» debajo (al lado, si la pantalla es baja), los dos visibles completos.
@@ -1549,13 +1554,14 @@ test('campus: la barra lateral no se sale de lado ni se corta abajo, con el avis
         expect(settings.y, `${width}px`).toBeGreaterThanOrEqual(0);
         expect(logout.y + logout.height, `${width}px: «Cerrar sesión» dentro de la pantalla`).toBeLessThanOrEqual(height);
         expect(width < 900 ? logout.y > settings.y : logout.x >= settings.x + settings.width, `${width}px: no se enciman`).toBe(true);
-        // El panel de «Configuración» se abre hacia arriba (encima del botón) y se ve completo.
+        // El panel de «Configuración» se abre hacia arriba (encima del botón; en el celular, debajo, empujando lo que sigue) y se ve completo.
         await page.locator('#settings-toggle').click();
         await expect(page.locator('#settings-panel')).toBeVisible();
         await side.evaluate((node) => { node.scrollTop = node.scrollHeight; });
         const panel = await page.locator('#settings-panel').boundingBox();
         const button = await page.locator('#settings-toggle').boundingBox();
-        expect(panel.y + panel.height, `${width}px: el panel queda encima del botón`).toBeLessThanOrEqual(button.y + 1);
+        if (phone) expect(panel.y, `${width}px: el panel queda debajo del botón`).toBeGreaterThanOrEqual(button.y + button.height - 1);
+        else expect(panel.y + panel.height, `${width}px: el panel queda encima del botón`).toBeLessThanOrEqual(button.y + 1);
         expect(await side.evaluate((node) => node.scrollWidth - node.clientWidth), `${width}px`).toBeLessThanOrEqual(0);
         const options = page.locator('#settings-panel [data-group="theme"] button');
         await expect(options).toHaveCount(4);

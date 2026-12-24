@@ -82,10 +82,13 @@ function more(data, ui) {
     const cells = Array.from({ length: 42 }, (_, index) => { const date = new Date(start); date.setUTCDate(start.getUTCDate() + index); return date.toISOString().slice(0, 10); });
     const rows = Array.from({ length: 6 }, (_, week) => cells.slice(week * 7, week * 7 + 7)).filter((week) => week.some((value) => value.startsWith(month)));
     const cell = (value) => (!value.startsWith(month) ? '<td></td>' : days.has(value) ? `<td><button type="button" data-call-day="${value}" aria-pressed="${value === day}" aria-label="${esc(utc({ weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${value}T00:00:00Z`)))}">${Number(value.slice(8))}</button></td>` : `<td><span>${Number(value.slice(8))}</span></td>`);
+    // En el celular, en lugar del mes: los días con horas libres, en una fila que se desliza.
+    const named = (value, options) => esc(utc(options).format(new Date(`${value}T00:00:00Z`)));
+    const strip = `<div class="call-days solo-celular" role="group" aria-label="${tr('Días con horas libres', 'Days with open times')}">${all.map((value) => `<button type="button" data-call-day="${value}" aria-pressed="${value === day}" aria-label="${named(value, { weekday: 'long', day: 'numeric', month: 'long' })}"><span>${named(value, { weekday: 'short' })}</span><strong>${Number(value.slice(8))}</strong><span>${named(value, { month: 'short' })}</span></button>`).join('')}</div>`;
     const at = months.indexOf(month);
     const turn = (index, name, text) => `<button class="call-turn" type="button" data-call-month="${months[index] ?? ''}"${months[index] ? '' : ' disabled'} aria-label="${text}">${icon(name)}</button>`;
     const title = utc({ month: 'long', year: 'numeric' }).format(first);
-    return `${head(tr('Más horarios', 'More times'))}
+    return `${head(tr('Más horarios', 'More times'))}${strip}
         <div class="call-month"><div class="call-month-head">${turn(at - 1, 'back', tr('Mes anterior', 'Previous month'))}<strong role="status">${esc(title.charAt(0).toUpperCase() + title.slice(1))}</strong>${turn(at + 1, 'next', tr('Mes siguiente', 'Next month'))}</div>
             <table><thead><tr>${cells.slice(0, 7).map((value) => `<th scope="col"><abbr title="${esc(utc({ weekday: 'long' }).format(new Date(`${value}T00:00:00Z`)))}">${esc(utc({ weekday: 'narrow' }).format(new Date(`${value}T00:00:00Z`)))}</abbr></th>`).join('')}</tr></thead><tbody>${rows.map((week) => `<tr>${week.map(cell).join('')}</tr>`).join('')}</tbody></table></div>
         <fieldset class="call-times"><legend>${esc(dayText(days.get(day)[0]))}</legend><div>${days.get(day).map((slot) => `<label><input type="radio" name="call-start" value="${esc(slot)}"${slot === ui.chosen ? ' checked' : ''}><span>${esc(clock(slot))}</span></label>`).join('')}</div></fieldset>
@@ -98,7 +101,7 @@ function times(ui) {
     const label = [tr('Primera opción', 'First option'), tr('Segunda (opcional)', 'Second (optional)'), tr('Tercera (opcional)', 'Third (optional)')];
     const today = dayIn(Date.now(), deviceZone());
     const last = dayIn(Date.now() + LIMITS.suggestDays * 864e5, deviceZone());
-    const row = (index) => `<fieldset class="call-suggest"><legend>${label[index]}</legend><input type="date" data-call-date="${index}" value="${esc(ui.dates[index]?.day ?? '')}" min="${today}" max="${last}" aria-label="${tr('Día', 'Day')}"${index ? '' : ' required'}><input type="time" data-call-time="${index}" value="${esc(ui.dates[index]?.time ?? '')}" step="300" aria-label="${tr('Hora', 'Time')}"${index ? '' : ' required'}></fieldset>`;
+    const row = (index) => `<fieldset class="call-suggest"><legend>${label[index]}</legend><span class="solo-celular" aria-hidden="true">${tr('Día', 'Day')}</span><input type="date" data-call-date="${index}" value="${esc(ui.dates[index]?.day ?? '')}" min="${today}" max="${last}" aria-label="${tr('Día', 'Day')}"${index ? '' : ' required'}><span class="solo-celular" aria-hidden="true">${tr('Hora', 'Time')}</span><input type="time" data-call-time="${index}" value="${esc(ui.dates[index]?.time ?? '')}" step="300" aria-label="${tr('Hora', 'Time')}"${index ? '' : ' required'}></fieldset>`;
     return `<form data-call-form="suggest" novalidate>${[0, 1, 2].slice(0, OPTIONS_MAX).map(row).join('')}${zone(Date.now())}${problem(ui.error)}${primary('type="submit"', tr('Continuar', 'Continue'))}</form>`;
 }
 function suggest(data, ui) {
@@ -129,7 +132,7 @@ const tools = (ui, change = true) => `<div class="call-tools">${change ? `<butto
 
 function requested(call, ui) {
     return `${head(tr('Estamos confirmando tu llamada', 'We’re confirming your call'), backend ? tr('Te avisamos en la campana cuando el equipo la confirme.', 'You’ll get a notification in the campus when the team confirms it.') : tr('En esta demostración la confirmas tú, desde el panel de demostración.', 'In this demo you confirm it yourself, from the demo admin panel.'), mine())}
-        ${chosenLine(call.start, call.options.map((option) => option.start))}${zone(call.start ?? call.options[0].start)}${about(call)}${problem(ui.error)}${tools(ui)}`;
+        <div class="call-pass is-waiting">${chosenLine(call.start, call.options.map((option) => option.start))}${zone(call.start ?? call.options[0].start)}${about(call)}</div>${problem(ui.error)}${tools(ui)}`;
 }
 function proposed(call, ui) {
     const free = call.options.filter((option) => option.free);
@@ -142,8 +145,8 @@ function confirmed(call, ui) {
     const join = call.channel === 'phone' ? `<p class="call-text">${call.phone ? tr(`Te llamamos al ${esc(call.phone)}.`, `We’ll call you at ${esc(call.phone)}.`) : tr('El equipo no tiene tu teléfono. Escríbelo con «Cambiar» o en el chat.', 'The team doesn’t have your phone number. Add it with “Change” or in the chat.')}</p>`
         : call.link ? `<a class="btn btn-primary call-main" href="${esc(call.link)}" target="_blank" rel="noopener noreferrer">${icon('video')}${tr('Entrar a la llamada', 'Join the call')}<span class="sr-only"> ${tr('(se abre en otra pestaña)', '(opens in a new tab)')}</span></a>` : `<p class="call-text">${tr('El enlace para entrar aparece aquí cuando el equipo lo agregue.', 'The link to join shows up here when the team adds it.')}</p>`;
     return `${head(tr('Tu llamada con el equipo', 'Your call with the team'), '', mine())}
-        <div class="call-ticket"><strong>${esc(dayText(call.start))}</strong><span>${esc(timeText(call.start, call.end))}</span>${until ? `<em data-call-until>${esc(until)}</em>` : ''}</div>
-        ${zone(call.start)}${about(call)}${teamMessage(call)}${problem(ui.error)}${join}
+        <div class="call-pass"><div class="call-ticket"><strong>${esc(dayText(call.start))}</strong><span>${esc(timeText(call.start, call.end))}</span>${until ? `<em data-call-until>${esc(until)}</em>` : ''}</div>
+        ${zone(call.start)}${about(call)}${teamMessage(call)}</div>${problem(ui.error)}${join}
         <button class="call-wide" type="button" data-call-ics>${icon('calendar')}<span>${tr('Agregar a mi calendario', 'Add to my calendar')}</span></button>${tools(ui)}`;
 }
 

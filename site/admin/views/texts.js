@@ -56,7 +56,7 @@ function groupTitle({ place, rows }, page) {
 function row(item, index, page) {
     const [es, en] = [item.change?.es ?? item.es, item.change?.en ?? item.key];
     return `<tr data-index="${index}"><td class="is-main" data-label="${tr('Texto', 'Text')}"><strong>${esc(plain(tr(es, en), item))}</strong><br><span class="adm-muted adm-small" lang="${tr('en', 'es')}">${esc(plain(tr(en, es), item))}</span></td>
-    <td data-label="${tr('Dónde se ve', 'Where it appears')}">${item.change ? `${pill(tr('Cambiado', 'Changed'), 'ok')} ` : ''}<span class="adm-muted adm-small">${esc(where(item, page))}${item.soon ? `<br>${tr('Mientras PayPal no esté activo', 'While PayPal is off')}` : ''}</span></td>
+    <td data-label="${tr('Dónde se ve', 'Where it appears')}">${item.change ? `${pill(tr('Cambiado', 'Changed'), 'ok')} ` : ''}<span class="adm-muted adm-small">${esc(where(item, page))}${item.soon ? `<br>${tr('Mientras PayPal no esté activo', 'While PayPal is off')}` : ''}${item.phone ? `<br>${tr('Solo en el celular', 'Phones only')}` : ''}</span></td>
     <td class="is-actions" data-label="${tr('Acciones', 'Actions')}"><div class="adm-actions"><button class="adm-btn ghost sm" type="button" data-edit aria-label="${tr('Editar', 'Edit')}: ${esc(tr(item.es, item.key))}">${tr('Editar', 'Edit')}</button></div></td></tr>`;
 }
 
@@ -103,7 +103,7 @@ export function textsPage({ items, filters: given = {}, limit, demo = false }) {
 
 // Primero el inglés, el idioma principal del sitio. Los dos hacen falta: cada texto se muestra en los dos.
 export const textForm = (item) => `<form novalidate><h2>${tr('Editar texto', 'Edit text')}</h2>
-    <p class="adm-muted adm-small">${tr('Se ve en', 'Appears on')}: ${esc(item.pages.map((page) => NAMES[page]).join(', '))}.${item.soon ? tr(' Es el texto que sale mientras PayPal no esté activo.', ' This is the text shown while PayPal is off.') : ''}${item.rich ? tr(' Lo que va entre *asteriscos* sale resaltado, y cada renglón nuevo parte el título.', ' Words between *asterisks* are highlighted, and each new line breaks the title.') : ''}</p>
+    <p class="adm-muted adm-small">${tr('Se ve en', 'Appears on')}: ${esc(item.pages.map((page) => NAMES[page]).join(', '))}.${item.soon ? tr(' Es el texto que sale mientras PayPal no esté activo.', ' This is the text shown while PayPal is off.') : ''}${item.phone ? tr(' Solo sale en el celular.', ' It appears on phones only.') : ''}${item.rich ? tr(' Lo que va entre *asteriscos* sale resaltado, y cada renglón nuevo parte el título.', ' Words between *asterisks* are highlighted, and each new line breaks the title.') : ''}</p>
     <div class="adm-form">${field('en', tr('Inglés', 'English'), item.change?.en ?? item.key, { type: 'textarea', required: true, wide: true, attrs: 'maxlength="1000" rows="4" lang="en" autofocus' })}
     ${field('es', tr('Español', 'Spanish'), item.change?.es ?? item.es, { type: 'textarea', required: true, wide: true, attrs: 'maxlength="1000" rows="4" lang="es"' })}</div>
     ${item.change ? `<p class="adm-muted adm-small">Original: <span lang="en">${esc(item.key)}</span> / <span lang="es">${esc(item.es)}</span></p>` : ''}

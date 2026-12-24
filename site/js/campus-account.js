@@ -26,8 +26,8 @@ function accountForm(user) {
             <div class="profile-card-head"><h2 id="account-form-title">${tr('Datos de la cuenta', 'Account details')}</h2>
                 <p class="profile-hint">${tr('Los datos de tu registro. Entras con', 'The details you signed up with. You sign in with')} <strong>${esc(user.email)}</strong>.</p></div>
             <div class="profile-row">
-                ${field('account-first', tr('Nombre', 'First name'), text('account-first', user.firstName, 'autocomplete="given-name" maxlength="60" required aria-describedby="account-name-hint"'))}
-                ${field('account-last', tr('Apellidos', 'Last name'), text('account-last', user.lastName, 'autocomplete="family-name" maxlength="80" required aria-describedby="account-name-hint"'))}
+                ${field('account-first', tr('Nombre', 'First name'), text('account-first', user.firstName, 'autocomplete="given-name" autocapitalize="words" maxlength="60" required aria-describedby="account-name-hint"'))}
+                ${field('account-last', tr('Apellidos', 'Last name'), text('account-last', user.lastName, 'autocomplete="family-name" autocapitalize="words" maxlength="80" required aria-describedby="account-name-hint"'))}
             </div>
             <p class="profile-hint" id="account-name-hint">${tr('Nombre para certificados:', 'Name for certificates:')} <strong id="account-certificate-name">${esc(user.name)}</strong>. ${tr('Sale en los que obtengas desde ahora; los ya emitidos no cambian. Si alguno tiene un error, escribe a', 'It is used on the ones you earn from now on; those already issued do not change. If one has a mistake, email')} ${supportLink()}.</p>
             <div class="profile-row">

@@ -11,7 +11,7 @@ import { extraDates } from './campus-dates.js';
 import { day, signInHref } from './campus-kit.js';
 import { work, onWork, startCoursework, loadWork, pendingWork, courseWork, courseSections, titleOf, courseTitle, openTask, taskOf, closeTask, retrySave, submitTask } from './coursework.js';
 import { KINDS, hasQuestions, problemText, isAnswered } from './coursework-rules.js';
-import { chip, clockTime, dueClock, dueText, glyph, kindName, kindPlural, patch, points, prose, shortDate } from './campus-work-kit.js';
+import { chip, clockTime, dotted, dueClock, dueText, glyph, kindName, kindPlural, patch, points, prose, shortDate } from './campus-work-kit.js';
 import { attemptLine, editable, quizClick, quizInput, quizKeys, quizScreen, quizStart, quizSync, quizView, shownOf } from './campus-quiz.js';
 import { confirmWork, setupDrop, showPhotos, writtenChange, writtenClick, writtenInput, writtenScreen, writtenStart, writtenSync, writtenView } from './campus-written.js';
 
@@ -56,19 +56,19 @@ function row(item) {
     const again = item.kind === 'quiz' && item.state === 'graded' && item.canWork ? (item.left === null ? tr('Puedes repetirlo', 'You can take it again') : item.left === 1 ? tr('Te queda 1 intento', '1 attempt left') : tr(`Te quedan ${item.left} intentos`, `${item.left} attempts left`)) : worth(item);
     return `<li><a class="work-row" href="${taskHref(item)}" data-key="${esc(item.id)}" data-group="${group}">
         <span class="work-kind">${glyph(item.kind)}</span>
-        <span class="work-about"><strong>${esc(titleOf(item))}</strong><small>${[kindName(item.kind), courseTitle(item.course), lessonText(item)].filter(Boolean).map(esc).join(' · ')}</small></span>
+        <span class="work-about"><strong>${esc(titleOf(item))}</strong><small>${dotted([kindName(item.kind), courseTitle(item.course), lessonText(item)].map(esc))}</small></span>
         <span class="work-when">${when}<small>${again}</small></span>
         <span class="work-state">${item.grade !== null ? `<span class="work-grade">${item.grade}<small>/100</small></span>` : ''}${chip(...stateOf(item))}</span></a></li>`;
 }
 // La primera por hacer, con su foto y un botón: lo que conviene abrir ahora.
 function featured(item) {
     const due = dueText(item);
-    const facts = [item.questions ? (item.questions === 1 ? tr('1 pregunta', '1 question') : tr(`${item.questions} preguntas`, `${item.questions} questions`)) : '', worth(item), item.kind === 'quiz' ? (item.left === null ? tr('intentos sin límite', 'unlimited attempts') : item.left === 1 ? tr('te queda 1 intento', '1 attempt left') : tr(`te quedan ${item.left} intentos`, `${item.left} attempts left`)) : ''].filter(Boolean).join(' · ');
+    const facts = dotted([item.questions ? (item.questions === 1 ? tr('1 pregunta', '1 question') : tr(`${item.questions} preguntas`, `${item.questions} questions`)) : '', worth(item), item.kind === 'quiz' ? (item.left === null ? tr('intentos sin límite', 'unlimited attempts') : item.left === 1 ? tr('te queda 1 intento', '1 attempt left') : tr(`te quedan ${item.left} intentos`, `${item.left} attempts left`)) : '']);
     const started = item.hasDraft;
     const verb = started ? tr('Seguir', 'Continue') : item.kind === 'quiz' ? tr('Empezar el quiz', 'Start the quiz') : item.kind === 'questionnaire' ? tr('Responder', 'Answer it') : tr('Empezar', 'Start');
     return `<li class="work-first"><img ${photoAttrs(findCourse(item.course)?.image ?? '', '(max-width: 700px) 90vw, 300px')} alt="" width="400" height="260">
         <div><p class="work-due" data-tone="${due.tone}">${due.text}</p><h3><a href="${taskHref(item)}" data-key="${esc(item.id)}">${esc(titleOf(item))}</a></h3>
-            <p class="work-first-meta">${[kindName(item.kind), courseTitle(item.course), lessonText(item)].filter(Boolean).map(esc).join(' · ')}<br>${facts}</p>
+            <p class="work-first-meta">${dotted([kindName(item.kind), courseTitle(item.course), lessonText(item)].map(esc))}<br>${facts}</p>
             <a class="btn btn-primary" href="${taskHref(item)}" tabindex="-1" aria-hidden="true">${verb} ${glyph('next')}</a></div></li>`;
 }
 function listBody() {
@@ -229,7 +229,7 @@ function paintTask({ focus = '' } = {}) {
     root.dataset.kind = assignment.kind;
     root.dataset.mode = state.mode;
     $('view-title').textContent = titleOf(assignment);
-    patch(part('eyebrow'), `<p class="campus-eyebrow work-eyebrow">${glyph(assignment.kind)}${kindName(assignment.kind)} · ${esc(courseTitle(assignment.course))}</p>`);
+    patch(part('eyebrow'), `<p class="campus-eyebrow work-eyebrow">${glyph(assignment.kind)}<span>${dotted([kindName(assignment.kind), esc(courseTitle(assignment.course))])}</span></p>`);
     patch(part('facts'), factsHtml(task));
     patch(part('alert'), alertHtml(task));
     patch(part('side'), sideHtml(task, state));
@@ -241,6 +241,9 @@ function paintTask({ focus = '' } = {}) {
         main.innerHTML = `${!quiz && asked ? `<details class="campus-box work-brief"${state.mode === 'edit' ? ' open' : ''}><summary>${tr('Qué hay que hacer', 'What to do')}</summary><div class="work-prose">${prose(asked)}</div></details>` : ''}${(quiz ? quizView : writtenView)(task, state)}`;
         main.dataset.drawn = 'true';
         screen = now;
+        // En el celular la guía de preguntas es una fila que se desliza: la que se contesta queda a la vista.
+        const step = main.querySelector('.quiz-map [aria-current]')?.closest('li');
+        if (step) step.parentElement.scrollLeft += step.getBoundingClientRect().left - step.parentElement.getBoundingClientRect().left - (step.parentElement.clientWidth - step.offsetWidth) / 2;
         if (same) main.querySelector(same)?.focus({ preventScroll: true });
         if (page.problem) { const place = main.querySelector('[data-problem]'); if (place) place.textContent = page.problem; page.problem = ''; }
     }

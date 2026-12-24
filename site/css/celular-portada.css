@@ -1,0 +1,559 @@
+/* ── Página principal en el celular (640 px o menos) ─────────────────────────────────────────────────────
+   La misma idea que el campus (celular-campus.css): una columna, una sola superficie por lista (nada de cajas dentro de cajas),
+   fotos pequeñas, botones grandes y aire. La página la carga con media="screen and (max-width: 640px)": en la tableta, en la
+   computadora y al imprimir no cambia nada.
+   Medidas: los márgenes van en px, para que la letra grande no se coma el ancho; la letra, en rem. Los selectores llevan el id de
+   su zona (#sales-header, #main, #site-footer…) para ganarle a las hojas de siempre sin repetir clases. */
+
+/* ── Medidas ── las del campus. */
+html:root body.home-ui {
+    --m-gutter: 16px; --m-r: 20px; --m-r-s: 12px; --m-btn: 14px; --m-top-h: 56px; --m-search-h: 56px;
+    --m-safe: env(safe-area-inset-bottom, 0px);
+    --m-soft: color-mix(in srgb, var(--d-accent) 14%, transparent); /* fondo de los íconos */
+    --m-next: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 5 7 7-7 7'/%3E%3C/svg%3E");
+    --m-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 6 12 12M18 6 6 18'/%3E%3C/svg%3E");
+    -webkit-tap-highlight-color: transparent;
+}
+html:root body.home-ui .d-wrap { padding-inline: var(--m-gutter); }
+
+/* ── Aviso del entorno (demostración o local) ── un renglón delgado: el texto completo sigue para el lector de pantalla. */
+html:root body.home-ui > .env-banner { flex-wrap: nowrap; padding: 3px 16px; font: 600 min(0.75rem, 3.6vw)/1.5 var(--d-font); }
+html:root body.home-ui > .env-banner strong { font-weight: 600; letter-spacing: 0; }
+html:root body.home-ui > .env-banner span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ── Encabezado ── la marca y cuatro botones en una fila de 56 px; debajo, buscar. Al bajar solo queda la primera: la de buscar se
+   desvanece y deja pasar los toques, sin cambiar el alto (así la página no salta). El fondo lo pinta ::before: arriba, detrás de las dos;
+   al bajar, solo detrás de la primera. */
+html:root body.home-ui #sales-header { border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; }
+html:root body.home-ui #sales-header::before { content: ""; position: absolute; inset: 0 0 auto; z-index: -1; box-sizing: border-box; height: 100%; background: var(--d-bg); }
+html:root body.home-ui #sales-header[data-scrolled="true"]:not(:has(.d-search:is(:focus-within, .is-open)))::before { height: var(--m-top-h); border-bottom: 1px solid var(--d-line); }
+html:root body.home-ui #sales-header .d-nav { flex-wrap: wrap; gap: 0; min-height: 0; padding: 0 var(--m-gutter); }
+html:root body.home-ui #sales-header .d-nav > * { pointer-events: auto; }
+html:root body.home-ui #sales-header .d-nav:not(:has(> .d-search))::after { content: ""; order: 10; flex: 0 0 100%; height: var(--m-search-h); }
+html:root body.home-ui #sales-header .d-brand { flex: 1 1 0; gap: 10px; min-width: 0; height: var(--m-top-h); font: 500 min(1.3125rem, 7vw)/1 var(--d-font-title); }
+html:root body.home-ui #sales-header .d-brand small { display: none; }
+html:root body.home-ui #sales-header .d-brand img { width: 30px; height: 30px; }
+html:root body.home-ui #sales-header .nav-actions { gap: 8px; height: var(--m-top-h); }
+/* Miden 36 px, pero se tocan como de 44. */
+html:root body.home-ui #sales-header .nav-actions > :is(#open-cart, #settings-toggle, #account-link, #navigation-toggle) { position: relative; flex: none; width: 36px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--d-text); }
+html:root body.home-ui #sales-header .nav-actions > :is(#open-cart, #settings-toggle, #account-link, #navigation-toggle)::after { content: ""; position: absolute; inset: -4px; width: auto; height: auto; border: 0; border-radius: 50%; background: none; }
+html:root body.home-ui #sales-header :is(.d-settings-text, .account-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html:root body.home-ui #sales-header .d-settings-icon { width: 22px; height: 22px; }
+html:root body.home-ui #sales-header #open-cart::before { width: 24px; height: 24px; }
+html:root body.home-ui #sales-header #cart-count { top: -1px; right: -3px; min-width: 18px; height: 18px; box-shadow: 0 0 0 2px var(--d-bg); font-size: 11px; }
+html:root body.home-ui #sales-header .nav-actions > #account-link { background: var(--d-accent); color: var(--d-accent-ink); }
+html:root body.home-ui #sales-header #account-link svg { width: 20px; height: 20px; }
+html:root body.home-ui #sales-header #account-link .account-caret { display: none; }
+html:root body.home-ui #sales-header .d-login.has-unread::before { content: ""; position: absolute; top: -3px; right: -3px; box-sizing: border-box; width: 14px; height: 14px; border: 2px solid var(--d-bg); border-radius: 50%; background: var(--d-warning, #F5C451); }
+/* «Menú» se dibuja como tres rayas y, abierto, como una equis; su nombre sigue para quien no ve la pantalla. */
+html:root body.home-ui #sales-header .nav-actions > #navigation-toggle { font-size: 0; }
+html:root body.home-ui #sales-header #navigation-toggle::before { content: ""; width: 26px; height: 26px; background: currentColor; -webkit-mask: var(--m-menu) center / contain no-repeat; mask: var(--m-menu) center / contain no-repeat; --m-menu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round'%3E%3Cpath d='M4 7.5h16M4 12h16M4 16.5h16'/%3E%3C/svg%3E"); }
+html:root body.home-ui #sales-header #navigation-toggle[aria-expanded="true"]::before { --m-menu: var(--m-close); }
+
+/* Lo de atrás, oscurecido mientras hay una hoja abierta: tocarlo la cierra (ui.js y settings.js). */
+html:root body.home-ui #sales-header:has(#navigation-toggle[aria-expanded="true"], #settings-toggle[aria-expanded="true"])::after { content: ""; position: fixed; inset: 0; z-index: -2; background: rgb(0 20 17 / .62); pointer-events: auto; }
+html:root body.home-ui #sales-header:has(#settings-toggle[aria-expanded="true"])::after { z-index: 1; }
+
+/* ── Menú ── una hoja a todo el ancho, debajo de la fila de arriba: las páginas en grande, luego buscar y configuración, y la cuenta. */
+html:root body.home-ui #sales-header #main-navigation { position: absolute; top: var(--m-top-h); right: 0; left: 0; z-index: 2; display: none; flex-direction: column; align-items: stretch; gap: 0; box-sizing: border-box; max-height: calc(100dvh - var(--m-top-h) - var(--env-banner-h, 0px)); margin: 0; padding: 4px var(--m-gutter) 20px; overflow-y: auto; overscroll-behavior: contain; border: 0; border-bottom: 1px solid var(--d-line); border-radius: 0 0 24px 24px; background: var(--d-bg); box-shadow: 0 24px 40px rgb(0 0 0 / .25); }
+html:root body.home-ui #sales-header:has(#navigation-toggle[aria-expanded="true"]) #main-navigation { display: flex; }
+html:root body.home-ui #sales-header #main-navigation > :is(a, button) { display: flex; flex: none; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 8px 0; border: 0; border-bottom: 1px solid var(--d-line); border-radius: 0; background: none; color: var(--d-text); font: 400 1.375rem/1.25 var(--d-font-title); letter-spacing: -.01em; text-align: left; text-decoration: none; cursor: pointer; }
+html:root body.home-ui #sales-header #main-navigation > a[aria-current="page"] { color: var(--d-accent); }
+html:root body.home-ui #sales-header #main-navigation > :is(a, #menu-search, #menu-settings)::after { content: ""; flex: none; width: 20px; height: 20px; margin-left: auto; background: var(--d-muted); -webkit-mask: var(--m-next) center / contain no-repeat; mask: var(--m-next) center / contain no-repeat; }
+html:root body.home-ui #sales-header #main-navigation > :is(#menu-search, #menu-settings) { min-height: 52px; font: 500 1rem/1.3 var(--d-font); letter-spacing: 0; }
+html:root body.home-ui #sales-header #main-navigation > :is(#menu-search, #menu-settings)::before { content: ""; flex: none; width: 22px; height: 22px; background: var(--d-accent); -webkit-mask: var(--m-icon) center / contain no-repeat; mask: var(--m-icon) center / contain no-repeat; }
+html:root body.home-ui #sales-header #menu-search { --m-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.8-3.8'/%3E%3C/svg%3E"); }
+html:root body.home-ui #sales-header #menu-settings { --m-icon: var(--d-icon-gear); }
+html:root body.home-ui #sales-header #main-navigation > #menu-settings { border-bottom: 0; }
+html:root body.home-ui #sales-header #main-navigation > #menu-account { justify-content: center; min-height: 50px; margin-top: 8px; padding: 10px 20px; border: 0; border-radius: var(--m-btn); background: var(--d-accent); color: var(--d-accent-ink); font: 600 1rem/1.2 var(--d-font); letter-spacing: 0; text-align: center; }
+
+/* ── Buscador ── su fila y, al tocarla, la pantalla entera: el campo arriba y los resultados debajo. */
+html:root body.home-ui #sales-header .d-search { position: static; order: 10; flex: 0 0 100%; box-sizing: border-box; min-width: 0; height: var(--m-search-h); padding: 0 0 12px; }
+html:root body.home-ui #sales-header .d-search-field { height: 44px; padding: 0 10px 0 16px; border-radius: 999px; background: var(--d-alt); box-shadow: none; }
+html:root body.home-ui #sales-header .d-search-field svg { width: 18px; height: 18px; }
+html:root body.home-ui #sales-header .d-search-field input { font-size: max(1rem, 16px); }
+html:root body.home-ui #sales-header .d-search-field input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; background: var(--d-text); -webkit-mask: var(--m-close) center / 20px no-repeat; mask: var(--m-close) center / 20px no-repeat; }
+html:root body.home-ui #sales-header :is(.d-search-key, .d-search-hint, .d-search-mark, .d-search-num, .d-search-close kbd, .d-search-enter) { display: none; }
+html:root body.home-ui #sales-header[data-scrolled="true"] .d-search:not(:focus-within, .is-open) { opacity: 0; pointer-events: none; }
+html:root body.home-ui #sales-header .d-search-panel { top: 100%; right: 0; left: 0; box-sizing: border-box; width: auto; height: calc(var(--seen, 100dvh) - var(--m-top-h) - var(--m-search-h)); max-height: none; padding: 4px var(--m-gutter) calc(24px + var(--m-safe)); overscroll-behavior: contain; border: 0; border-radius: 0; background: var(--d-bg); box-shadow: none; }
+html:root body.home-ui #sales-header .d-search-head { padding: 0 0 8px; }
+html:root body.home-ui #sales-header .d-search-title { color: var(--d-muted); font: 600 0.8125rem/1.4 var(--d-font); letter-spacing: 0; }
+html:root body.home-ui #sales-header .d-search-empty { padding: 0 0 16px; color: var(--d-text); font: 400 0.9375rem/1.5 var(--d-font); }
+html:root body.home-ui #sales-header .d-search-list { display: block; overflow: hidden; border: 1px solid var(--d-line); border-radius: 16px; background: var(--d-alt); }
+html:root body.home-ui #sales-header .d-search-list:empty { display: none; }
+html:root body.home-ui #sales-header .d-search-list li + li { border-top: 1px solid var(--d-line); }
+html:root body.home-ui #sales-header .d-search-row { display: grid; grid-template-columns: minmax(0, 1fr) 18px; align-content: center; align-items: center; gap: 2px 12px; box-sizing: border-box; min-height: 60px; padding: 10px 16px; border-radius: 0; font: 500 0.9375rem/1.35 var(--d-font); }
+html:root body.home-ui #sales-header .d-search-kind { grid-column: 1; max-width: none; color: var(--d-muted); font: 400 0.8125rem/1.35 var(--d-font); text-align: left; }
+html:root body.home-ui #sales-header .d-search-row::after { content: ""; grid-area: 1 / 2 / span 2 / 3; width: 18px; height: 18px; background: var(--d-muted); -webkit-mask: var(--m-next) center / contain no-repeat; mask: var(--m-next) center / contain no-repeat; }
+@media (hover: none) { html:root body.home-ui #sales-header li:first-child > .d-search-row[aria-selected="true"] { background: transparent; } } /* con el dedo no hay una fila elegida */
+html:root body.home-ui #sales-header .d-search-foot { flex-wrap: nowrap; gap: 10px; margin: 16px 0 0; padding: 0; border: 0; }
+html:root body.home-ui #sales-header :is(.d-search-close, .d-search-submit) { flex: 1 1 0; justify-content: center; min-width: 0; min-height: 48px; margin: 0; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--m-btn); font: 600 0.9375rem/1.2 var(--d-font); }
+html:root body.home-ui #sales-header .d-search-close { border-color: var(--d-line-strong); color: var(--d-text); }
+
+/* ── Configuración ── una hoja que sube desde abajo, con lo mismo que en el menú del campus. */
+html:root body.home-ui #sales-header #settings-panel { position: fixed; inset: auto 0 0; z-index: 2; gap: 20px; box-sizing: border-box; width: auto; max-width: none; max-height: calc(100dvh - 28px); padding: 0 var(--m-gutter) calc(16px + var(--m-safe)); overflow: hidden auto; overscroll-behavior: contain; border: 0; border-top: 1px solid var(--d-line); border-radius: 24px 24px 0 0; background: var(--d-bg); box-shadow: 0 -12px 40px rgb(0 0 0 / .3); }
+html:root body.home-ui #sales-header #settings-panel[hidden] { display: none; }
+html:root body.home-ui #settings-panel .d-settings-head { position: sticky; top: 0; z-index: 2; min-height: 44px; margin: 0 calc(var(--m-gutter) * -1) -12px; padding: 16px 8px 4px var(--m-gutter); background: var(--d-bg); font: 400 min(1.375rem, 8vw)/1.2 var(--d-font-title); letter-spacing: -.01em; }
+html:root body.home-ui #settings-panel .d-settings-close { display: grid; place-content: center; width: 44px; height: 44px; border-radius: 50%; color: var(--d-text); font-size: 0; }
+html:root body.home-ui #settings-panel .d-settings-row { gap: 8px; }
+html:root body.home-ui #settings-panel .d-settings-row[hidden] { display: none; }
+html:root body.home-ui #settings-panel .d-settings-label { color: var(--d-muted); font: 500 0.8125rem/1.4 var(--d-font); letter-spacing: 0; text-transform: none; }
+html:root body.home-ui #settings-panel .d-segment { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(4.25rem, 100% / var(--count, 2) - 12px)), 1fr)); background: var(--d-alt); }
+html:root body.home-ui #settings-panel .d-segment button { min-height: 40px; font: 500 0.8125rem/1.2 var(--d-font); }
+html:root body.home-ui #settings-panel .d-range { grid-template-columns: auto minmax(0, 1fr) auto; margin-top: 4px; }
+html:root body.home-ui #settings-panel .d-range input { min-height: 40px; }
+html:root body.home-ui #settings-panel .d-range-value { grid-column: 1 / -1; font-size: 0.8125rem; text-align: center; }
+html:root body.home-ui #settings-panel .d-settings-toggles { gap: 0; padding: 0; border-block: 1px solid var(--d-line); }
+html:root body.home-ui #settings-panel .d-switch { min-height: 48px; font-size: 0.9375rem; }
+html:root body.home-ui #settings-panel .d-switch + .d-switch { border-top: 1px solid var(--d-line); }
+html:root body.home-ui #settings-panel .d-switch-badge { padding: 4px 12px; font-size: 0.8125rem; }
+html:root body.home-ui #settings-panel .d-settings-foot { justify-content: flex-start; gap: 0 24px; margin-top: -8px; }
+html:root body.home-ui #settings-panel .d-link { min-height: 44px; font-size: 0.875rem; font-weight: 600; text-align: left; }
+
+/* Menú de la cuenta: debajo de su botón, con filas para el pulgar. */
+html:root body.home-ui #sales-header .account-menu { top: calc(100% - 4px); width: min(17rem, 100vw - 32px); max-width: none; padding: 6px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); box-shadow: 0 16px 40px rgb(0 0 0 / .35); }
+html:root body.home-ui #sales-header .account-menu ul { gap: 0; }
+html:root body.home-ui #sales-header .account-menu :is(a, button) { min-height: 48px; padding: 8px 14px; border-radius: 14px; font: 500 0.9375rem/1.3 var(--d-font); }
+
+/* ── Secciones ── el título sobre el fondo de la página y debajo su lista. */
+html:root body.home-ui #main .d-section { padding: 16px 0; border: 0; background: var(--d-bg); }
+html:root body.home-ui #main :is(section[id], #escribenos, #preguntas) { scroll-margin-top: calc(var(--m-top-h) - 2px); }
+html:root body.home-ui #main .d-eyebrow { margin: 0 0 4px; color: var(--d-accent); font: 600 0.8125rem/1.4 var(--d-font); letter-spacing: 0; text-transform: none; }
+html:root body.home-ui #main .d-title { font-size: min(1.5rem, 8.5vw); line-height: 1.2; }
+html:root body.home-ui #main .d-lead { margin: 8px 0 0; font: 400 0.9375rem/1.5 var(--d-font); }
+html:root body.home-ui #main h3 { text-wrap: balance; }
+html:root body.home-ui #main .home-head { display: block; margin: 0 0 14px; }
+html:root body.home-ui #main .d-btn { box-sizing: border-box; min-height: 50px; padding: 10px 20px; border-radius: var(--m-btn); font: 600 1rem/1.2 var(--d-font); }
+
+/* La flecha de «Ver curso», «Ver los cursos» y «Leer artículo», igual a la del botón principal. */
+html:root body.home-ui #main .d-btn.is-arrow::after { width: 1rem; height: 1rem; }
+html:root body.home-ui #main .home-course-link > span, html:root body.home-ui #main .home-audience-link::after, html:root body.home-ui #main .editorial-read::after { content: ""; display: inline-block; flex: none; width: 1rem; height: 1rem; margin: 0; background: currentColor; -webkit-mask: var(--d-icon-arrow) center / contain no-repeat; mask: var(--d-icon-arrow) center / contain no-repeat; font-size: 0; }
+
+/* ── Inicio ── la foto, baja y de lado a lado, se funde con el fondo; debajo, qué es Solara y el botón. */
+html:root body.home-ui #main .home-hero { overflow: visible; border: 0; background: var(--d-bg); }
+html:root body.home-ui #main .home-hero-grid { display: flex; flex-direction: column; gap: 0; padding-block: 0 10px; }
+html:root body.home-ui #main .home-hero-card { order: -1; margin: 0 calc(var(--m-gutter) * -1); border: 0; border-radius: 0; background: none; box-shadow: none; }
+html:root body.home-ui #main .home-hero-card img { height: 200px; aspect-ratio: auto; object-position: 50% 62%; -webkit-mask-image: linear-gradient(180deg, #000 48%, transparent); mask-image: linear-gradient(180deg, #000 48%, transparent); }
+html:root body.home-ui #main .home-hero-copy { position: relative; gap: 0; margin-top: -26px; }
+html:root body.home-ui #main .home-hero-copy .d-eyebrow { margin: 0 0 6px; font-size: clamp(0.75rem, 3.3vw, 0.8125rem); }
+html:root body.home-ui #main .home-hero h1 { font-size: min(2.125rem, 9vw); line-height: 1.12; letter-spacing: -.02em; }
+html:root body.home-ui #main .home-hero-text { margin: 10px 0 0; font: 400 1rem/1.5 var(--d-font); text-wrap: balance; }
+html:root body.home-ui #main .solo-amplio { display: none; }
+html:root body.home-ui #main .home-hero-actions { display: grid; gap: 2px; margin: 18px 0 0; padding: 0; }
+html:root body.home-ui #main .home-hero-actions .d-btn { width: 100%; min-height: 52px; }
+html:root body.home-ui #main :is(.home-hero-actions, .home-close-actions) .d-btn.is-ghost { min-height: 44px; border-color: transparent; background: none; color: var(--d-accent); font: 600 0.9375rem/1.2 var(--d-font); }
+/* «Pagas solo el curso que eliges» ya lo dice la franja de abajo («Por curso · sin suscripciones»). */
+html:root body.home-ui #main .home-assure { justify-content: center; gap: 4px 14px; margin: 6px 0 0; }
+html:root body.home-ui #main .home-assure li { gap: 6px; font: 400 0.75rem/1.5 var(--d-font); }
+html:root body.home-ui #main .home-assure li:first-child { display: none; }
+/* Tres datos en una franja, separados por líneas finas. */
+html:root body.home-ui #main .home-facts { display: flex; gap: 0; margin: 20px 0 0; padding: 14px 0; border-block: 1px solid var(--d-line); }
+html:root body.home-ui #main .home-facts li { flex: 1 1 auto; gap: 4px; padding: 0 12px; }
+html:root body.home-ui #main .home-facts li:first-child { padding-left: 0; }
+html:root body.home-ui #main .home-facts li:last-child { padding-right: 0; }
+html:root body.home-ui #main .home-facts li + li { border-left: 1px solid var(--d-line); }
+html:root body.home-ui #main .home-facts strong { font-size: min(1.25rem, 5.2vw); line-height: 1.1; white-space: nowrap; }
+html:root body.home-ui #main .home-facts span { font-size: min(0.8125rem, 3.4vw); line-height: 1.3; }
+/* Con la letra agrandada van uno por renglón; en tres columnas no podrían crecer. */
+html:root:is([data-a11y-scale], [data-a11y-text]) body.home-ui #main .home-facts { display: block; padding: 0; }
+html:root:is([data-a11y-scale], [data-a11y-text]) body.home-ui #main .home-facts li { flex-flow: row wrap; align-items: baseline; gap: 0 10px; padding: 10px 0; }
+html:root:is([data-a11y-scale], [data-a11y-text]) body.home-ui #main .home-facts li + li { border-top: 1px solid var(--d-line); border-left: 0; }
+html:root:is([data-a11y-scale], [data-a11y-text]) body.home-ui #main .home-facts strong { font-size: min(1.25rem, 8vw); }
+html:root:is([data-a11y-scale], [data-a11y-text]) body.home-ui #main .home-facts span { font-size: 0.8125rem; }
+
+/* ── Cursos ── una sola superficie: el primero con su foto arriba; los demás, en fila. */
+html:root body.home-ui #main .home-courses :is(.d-eyebrow, .d-lead) { display: none; }
+html:root body.home-ui #main #level-filter { flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; border: 0; border-radius: 0; background: none; }
+html:root body.home-ui #main #level-filter button { min-height: 40px; padding: 0 min(16px, 4vw); border: 1px solid var(--d-line); border-radius: 999px; color: var(--d-text); font: 500 0.875rem/1.2 var(--d-font); }
+html:root body.home-ui #main #level-filter button[aria-pressed="true"] { border-color: transparent; color: var(--d-accent-ink); font-weight: 600; }
+html:root body.home-ui #main #level-filter > .seg-thumb { border-radius: 999px; }
+html:root body.home-ui #main :is(#course-list, #home-posts, .home-audience-grid) { display: block; overflow: hidden; margin: 0; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.home-ui #main :is(#course-list, #home-posts):empty { display: none; }
+html:root body.home-ui #main .card.home-course { position: relative; display: block; overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html:root body.home-ui #main .card.home-course + .card.home-course { border-top: 1px solid var(--d-line); }
+html:root body.home-ui #main .home-course-media { height: 164px; margin: 0; aspect-ratio: auto; border-radius: 0; }
+html:root body.home-ui #main .card.home-course .card-badge { inset: 12px auto auto 12px; max-width: calc(100% - 84px); padding: 5px 11px; box-shadow: none; letter-spacing: 0; }
+html:root body.home-ui #main .fav-btn { top: 8px; right: 8px; width: 44px; height: 44px; }
+html:root body.home-ui #main .home-course-body { position: static; gap: 0; padding: 14px 16px 16px; container-type: normal; }
+html:root body.home-ui #main .card.home-course h3 { margin: 0; font: 400 1.25rem/1.25 var(--d-font-title); }
+/* Toda la tarjeta lleva a la página del curso; el corazón y el botón quedan encima. */
+html:root body.home-ui #main .home-course-title { color: inherit; text-decoration: none; }
+html:root body.home-ui #main .home-course-title::after { content: ""; position: absolute; inset: 0; }
+html:root body.home-ui #main .card.home-course :is(.home-course-label, .home-course-price-label) { display: none; }
+html:root body.home-ui #main .card.home-course .home-course-text { display: -webkit-box; flex: none; overflow: hidden; margin: 6px 0 0; color: var(--d-muted); font: 400 0.875rem/1.5 var(--d-font); opacity: 1; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+/* Duración, clases y nivel en un renglón; si el curso todavía no abre, la fecha va sola en el primero. */
+html:root body.home-ui #main .home-course-stats { justify-content: flex-start; gap: 0; margin: 8px 0 0; padding: 0; border: 0; }
+html:root body.home-ui #main .home-course-stats > div { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; color: var(--d-muted); font: 400 0.8125rem/1.5 var(--d-font); }
+html:root body.home-ui #main .home-course-stats > div:not(:last-child)::after { content: "·"; margin: 0 6px 0 2px; }
+html:root body.home-ui #main .home-course-stats > div:has(.home-course-time:not([data-ready])) { display: none; } /* la duración, cuando ya se sabe */
+html:root body.home-ui #main .home-course-stats dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html:root body.home-ui #main .home-course-stats dd { margin: 0; color: inherit; font: inherit; }
+html:root body.home-ui #main .home-course-stats > div:first-child:nth-last-child(n+3):not(:has(.home-course-time)) { flex: 0 0 100%; }
+html:root body.home-ui #main .home-course-stats > div:first-child:nth-last-child(n+3):not(:has(.home-course-time))::after { content: none; }
+html:root body.home-ui #main .home-course-stats > div:first-child:nth-last-child(n+3):not(:has(.home-course-time)) dt { position: static; width: auto; height: auto; overflow: visible; clip-path: none; color: inherit; font: inherit; opacity: 1; }
+html:root body.home-ui #main .home-course-stats > div:first-child:nth-last-child(n+3):not(:has(.home-course-time)) dd { color: var(--d-text); font-weight: 500; }
+html:root body.home-ui #main .home-course-bottom { gap: 4px 12px; margin: 14px 0 0; }
+html:root body.home-ui #main .home-course-price { font: 600 1.375rem/1.2 var(--d-font); }
+html:root body.home-ui #main .home-course-price s { font-size: 0.875rem; }
+html:root body.home-ui #main .home-course-price.is-owned { font-size: 0.9375rem; }
+html:root body.home-ui #main .home-course-bottom > :is(a, button) { position: relative; z-index: 1; flex: none; box-sizing: border-box; min-height: 48px; padding: 8px 20px; border-radius: var(--m-btn); font: 600 0.9375rem/1.2 var(--d-font); }
+html:root body.home-ui #main .home-course-notify .notify-box { width: 20px; height: 20px; background: none; color: inherit; }
+/* «Próximamente» ya lo dice la etiqueta: queda solo «Avísame». */
+html:root body.home-ui #main .home-course[data-state="soon"] .home-course-price-box { display: none; }
+html:root body.home-ui #main .home-course:first-child .home-course-notify { flex: 1; }
+
+/* Del segundo en adelante: foto pequeña a la izquierda y, al lado, estado, nombre, datos, precio y acción. */
+html:root body.home-ui #main .card.home-course:nth-child(n+2) { display: grid; grid-template-columns: min(96px, 27vw) minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr); gap: 0 14px; padding: 16px; }
+html:root body.home-ui #main .home-course:nth-child(n+2) :is(.home-course-media, .home-course-body) { display: contents; }
+html:root body.home-ui #main .home-course:nth-child(n+2) .home-course-media img { grid-area: 1 / 1 / -1 / 2; width: 100%; height: 0; min-height: 100%; max-height: none; border-radius: 14px; }
+html:root body.home-ui #main .card.home-course:nth-child(n+2) .card-badge { position: static; grid-area: 1 / 2; justify-self: start; max-width: none; margin: 0 26px 2px 0; padding: 0; background: none; color: var(--d-accent); font: 600 0.75rem/1.5 var(--d-font); }
+html:root body.home-ui #main .card.home-course:nth-child(n+2) .card-badge[data-state="soon"] { box-shadow: none; color: var(--d-muted); }
+html:root body.home-ui #main :is(.home-course, .editorial-card):nth-child(n+2) .fav-btn { top: 3px; right: 4px; left: auto; border-color: transparent; background: none; color: var(--d-muted); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:root body.home-ui #main :is(.home-course, .editorial-card):nth-child(n+2) .fav-btn[aria-pressed="true"] { color: #ff8a8a; }
+html:root[data-theme="light"] body.home-ui #main :is(.home-course, .editorial-card):nth-child(n+2) .fav-btn[aria-pressed="true"] { color: #b3261e; }
+html:root body.home-ui #main .card.home-course:nth-child(n+2) h3 { grid-area: 2 / 2; font-size: min(1.125rem, 7vw); line-height: 1.3; }
+html:root body.home-ui #main .card.home-course:nth-child(n+2) .home-course-text { display: none; }
+html:root body.home-ui #main .home-course:nth-child(n+2) .home-course-stats { grid-area: 3 / 2; margin: 4px 0 0; }
+html:root body.home-ui #main .home-course:nth-child(n+2) .home-course-bottom { grid-area: 4 / 2; align-self: end; margin: 8px 0 0; }
+html:root body.home-ui #main .home-course:nth-child(n+2) .home-course-price { font-size: 1rem; }
+html:root body.home-ui #main .home-course:nth-child(n+2) .home-course-price s { font-size: 0.75rem; }
+html:root body.home-ui #main .home-course:nth-child(n+2) .home-course-bottom > :is(a, button) { flex: 0 1 auto; justify-content: flex-start; gap: 6px; min-width: 0; max-width: 100%; min-height: 44px; margin-block: -10px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--d-accent); font-size: 0.8125rem; }
+
+/* ── Oportunidades ── un panel: la foto con el título encima y las tres experiencias en filas. */
+html:root body.home-ui #main .home-xp { display: block; border-radius: var(--m-r); box-shadow: none; }
+html:root body.home-ui #main .home-xp-brand { box-sizing: border-box; justify-content: flex-end; gap: 6px; min-height: 204px; padding: 12px 16px 14px; }
+html:root body.home-ui #main .home-xp-brand::after { background: linear-gradient(180deg, rgb(10 20 18 / .4), rgb(10 20 18 / .24) 30%, rgb(10 20 18 / .7) 62%, rgb(10 20 18 / .92)); } /* el lema y el título se leen sobre cualquier foto */
+html:root body.home-ui #main .home-xp-motto { margin-top: 12px; padding: 0; border-radius: 0; background: none; box-shadow: none; font: 600 0.875rem/1.4 var(--d-font); }
+html:root body.home-ui #main .home-xp-motto br { display: none; }
+html:root body.home-ui #main .home-xp .home-xp-title { font: 500 max(min(1.5rem, 6.2vw), min(1.2rem, 8.5vw))/1.2 var(--d-font-title); letter-spacing: -.01em; text-wrap: balance; }
+html:root body.home-ui #main .home-xp-bar { display: none; }
+html:root body.home-ui #main .home-xp-place { position: static; align-self: flex-start; max-width: calc(100% - 48px); margin: 0 0 auto -4px; padding: 6px 12px; border-radius: 12px; }
+html:root body.home-ui #main .home-xp-pause { top: 8px; right: 8px; bottom: auto; width: 44px; height: 44px; }
+html:root body.home-ui #main .home-xp-list { gap: 0; padding: 0; }
+html:root body.home-ui #main .home-xp-heading { padding: 14px 16px; font: 600 1rem/1.4 var(--d-font); letter-spacing: 0; text-transform: none; }
+html:root body.home-ui #main .home-xp-heading > span { display: inline; margin: 0; padding: 0; background: none; }
+html:root body.home-ui #main .home-xp-items { gap: 0; }
+html:root body.home-ui #main .home-xp-items li { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-rows: auto; gap: 14px; min-height: 58px; box-sizing: border-box; padding: 8px 16px; border-top: 1px solid rgb(243 245 237 / .16); border-radius: 0; background: none; }
+html:root body.home-ui #main .home-xp-items img { grid-area: 1 / 1; width: 40px; height: 40px; }
+html:root body.home-ui #main .home-xp-items strong { grid-area: 1 / 2; font: 600 0.9375rem/1.35 var(--d-font); letter-spacing: 0; text-transform: none; }
+html:root body.home-ui #main .home-xp-number { grid-area: 1 / 3; font: 500 0.8125rem/1 var(--d-font); }
+html:root body.home-ui #main .home-xp-line { display: none; }
+
+/* ── Cómo funciona ── un sendero de cuatro pasos. */
+html:root body.home-ui #main .home-steps { display: block; }
+html:root body.home-ui #main .home-step { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 2px 16px; padding: 0 0 16px; }
+html:root body.home-ui #main .home-step:last-child { padding-bottom: 0; }
+html:root body.home-ui #main .home-step:not(:last-child)::before { content: ""; position: absolute; top: 49px; bottom: 5px; left: 21px; border-left: 2px dashed var(--d-line-strong); }
+html:root body.home-ui #main .home-step-top { grid-row: 1 / span 2; align-items: flex-start; margin: 0; }
+html:root body.home-ui #main .home-step-icon { box-sizing: border-box; width: 44px; height: 44px; border-radius: 50%; background: var(--d-alt); }
+html:root body.home-ui #main .home-step-icon .home-icon { width: 20px; height: 20px; }
+html:root body.home-ui #main .home-step-number { display: none; }
+html:root body.home-ui #main .home-step h3 { padding-top: 2px; font: 600 1rem/1.35 var(--d-font); }
+html:root body.home-ui #main .home-step p { font: 400 0.875rem/1.5 var(--d-font); text-wrap: balance; }
+
+/* ── El campus ── una franja: primero un teléfono con el campus y el certificado (y su aclaración); luego las cuatro ventajas y el botón. */
+html:root body.home-ui #main .home-inside { margin: 16px 0; padding: 26px 0; border-block: 1px solid var(--d-line); background: var(--d-alt); }
+html:root body.home-ui #main .home-inside-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+html:root body.home-ui #main :is(.home-inside-copy, .home-preview) { display: contents; }
+html:root body.home-ui #main .home-inside :is(.d-eyebrow, .d-title, .d-lead) { grid-column: 1; }
+html:root body.home-ui #main .home-inside .d-eyebrow { grid-row: 1; }
+html:root body.home-ui #main .home-inside .d-title { grid-row: 2; }
+html:root body.home-ui #main .home-inside .d-lead { grid-row: 3; }
+html:root body.home-ui #main .home-preview-note-label { grid-row: 5; margin: 2px 0 0; font: 400 0.75rem/1.5 var(--d-font); }
+html:root body.home-ui #main .home-features { grid-row: 6; display: block; margin: 10px 0 0; }
+html:root body.home-ui #main .home-inside-cta { grid-row: 7; width: 100%; margin-top: 12px; }
+html:root body.home-ui #main .home-features li { gap: 14px; padding: 11px 0; }
+html:root body.home-ui #main .home-features li + li { border-top: 1px solid var(--d-line); }
+html:root body.home-ui #main .home-features .home-icon { box-sizing: border-box; width: 36px; height: 36px; margin: 1px 0 0; padding: 8px; border-radius: 12px; background: var(--m-soft); }
+html:root body.home-ui #main .home-features strong { font: 600 0.9375rem/1.35 var(--d-font); }
+html:root body.home-ui #main .home-features span { margin-top: 2px; font: 400 0.8125rem/1.45 var(--d-font); text-wrap: balance; }
+/* El teléfono: marco, isla y la pantalla de Inicio; abajo se desvanece. Él y el certificado son un dibujo (el lector de pantalla se
+   los salta): su letra va en px y no crece con la de la página, para que no se tapen uno al otro. */
+html:root body.home-ui #main .home-preview-window { --phone: color-mix(in srgb, var(--d-text) 24%, var(--d-bg)); position: relative; grid-row: 4; grid-column: 1; align-self: start; justify-self: start; box-sizing: border-box; width: 224px; height: 256px; margin: 18px 0 0 max(10px, 50% - 192px); border: 6px solid var(--phone); border-bottom: 0; border-radius: 34px 34px 0 0; background: var(--d-bg); box-shadow: none; -webkit-mask-image: linear-gradient(180deg, #000 80%, transparent); mask-image: linear-gradient(180deg, #000 80%, transparent); }
+html:root body.home-ui #main .home-preview-bar { gap: 6px; padding: 30px 14px 4px; border: 0; background: none; }
+html:root body.home-ui #main .home-preview-bar > span { display: none; }
+html:root body.home-ui #main .home-preview-bar > span:first-child { position: absolute; top: 8px; left: calc(50% - 30px); display: block; width: 60px; height: 15px; border-radius: 99px; background: var(--phone); }
+html:root body.home-ui #main .home-preview-bar em { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--d-text); font: 500 16px/1.2 var(--d-font-title); }
+html:root body.home-ui #main .home-preview-bar em::before { content: ""; width: 20px; height: 20px; background: url("../media/solara-flor.png") center / contain no-repeat; }
+html:root[data-theme="light"] body.home-ui #main .home-preview-bar em::before { filter: brightness(.45) saturate(1.4) hue-rotate(40deg); }
+html:root body.home-ui #main .home-preview-body { display: block; min-height: 0; }
+html:root body.home-ui #main .home-preview-main { gap: 8px; padding: 8px 14px 0; }
+html:root body.home-ui #main .home-preview-kicker { font-size: 12px; }
+html:root body.home-ui #main .home-preview-course { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 10px; align-items: end; padding: 0 12px 12px; overflow: hidden; border-radius: 16px; background: var(--d-alt); }
+html:root body.home-ui #main .home-preview-course img { grid-column: 1 / -1; width: calc(100% + 24px); max-width: none; height: 76px; margin: 0 -12px; border-radius: 0; }
+html:root body.home-ui #main .home-preview-course strong { font-size: 15px; line-height: 1.2; }
+html:root body.home-ui #main .home-preview-course small { margin: 2px 0 8px; font-size: 12px; }
+html:root body.home-ui #main .home-preview-pct { display: none; } /* ya lo dice la barra, y el certificado la tapa */
+html:root body.home-ui #main .home-cert { position: relative; grid-row: 4; grid-column: 1; align-self: end; justify-self: start; gap: 2px; width: 184px; margin: 0 0 14px min(100% - 182px, 50% + 8px); padding: 12px 12px 14px; border-width: 4px; outline-offset: -8px; transform: rotate(3deg); }
+html:root body.home-ui #main .home-cert-head { gap: 8px; margin-bottom: 6px; padding-bottom: 8px; }
+html:root body.home-ui #main .home-cert-head img { width: 24px; height: 24px; }
+html:root body.home-ui #main .home-cert-head p { font-size: 13px; }
+html:root body.home-ui #main .home-cert small { font-size: 12px; line-height: 1.2; }
+html:root body.home-ui #main .home-cert > strong { font-size: 20px; }
+html:root body.home-ui #main .home-cert > span { font: 500 12px/1.35 var(--d-font); }
+
+/* ── Para quién ── tres filas con foto pequeña y una frase; toda la fila se toca. */
+html:root body.home-ui #main .home-audience .home-head { margin-bottom: 14px; }
+html:root body.home-ui #main .home-audience-card.home-audience-card { position: relative; display: grid; grid-template-columns: 80px minmax(0, 1fr); align-content: center; gap: 0 14px; padding: 14px 16px; overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html:root body.home-ui #main .home-audience-card + .home-audience-card { border-top: 1px solid var(--d-line); }
+html:root body.home-ui #main .home-audience-card :is(.home-audience-media, .home-audience-body) { display: contents; }
+html:root body.home-ui #main .home-audience-card .home-audience-media img { grid-area: 1 / 1 / span 4 / 2; width: 80px; height: 80px; min-height: 0; max-height: none; aspect-ratio: auto; border-radius: 14px; }
+html:root body.home-ui #main .home-audience-card :is(.home-step-icon, .home-audience-points) { display: none; }
+html:root body.home-ui #main .home-audience-card :is(.home-audience-tag, h3, p, .home-audience-link) { grid-area: auto / 2; }
+html:root body.home-ui #main .home-audience-tag { justify-self: start; margin: 0 0 2px; padding: 0; background: none; color: var(--d-accent); font: 600 0.75rem/1.4 var(--d-font); letter-spacing: 0; }
+html:root body.home-ui #main .home-audience-card h3 { margin: 0; font: 400 1.125rem/1.25 var(--d-font-title); }
+html:root body.home-ui #main .home-audience-card p { margin: 4px 0 0; color: var(--d-muted); font: 400 0.875rem/1.45 var(--d-font); }
+html:root body.home-ui #main .home-audience-card .home-audience-link { display: block; min-height: 0; margin: 6px 0 0; padding: 0; border-radius: 0; background: none; color: var(--d-accent); font: 600 0.875rem/1.35 var(--d-font); text-decoration: none; }
+html:root body.home-ui #main .home-audience-card .home-audience-link::after { margin: 0 0 0 8px; vertical-align: -3px; }
+html:root body.home-ui #main .home-audience-card .home-audience-link::before { content: ""; position: absolute; inset: 0; }
+
+/* ── Blog ── el primero con su foto arriba; los demás, en fila. */
+html:root body.home-ui #main .home-blog .d-lead { display: none; }
+html:root body.home-ui #main .home-blog-all { justify-content: flex-start; min-height: 44px; margin: -2px 0 -8px; padding: 0; border: 0; background: none; color: var(--d-accent); font: 600 0.875rem/1.3 var(--d-font); }
+html:root body.home-ui #main .editorial-card { overflow: visible; border: 0; border-radius: 0; background: none; }
+html:root body.home-ui #main .editorial-card + .editorial-card { border-top: 1px solid var(--d-line); }
+html:root body.home-ui #main .editorial-card .post-media { height: 152px; margin: 0; border-radius: 0; }
+html:root body.home-ui #main .editorial-card .post-media img { height: 100%; aspect-ratio: auto; }
+html:root body.home-ui #main .editorial-card .post-top { gap: 0; padding: 14px 16px 0; }
+html:root body.home-ui #main .editorial-card .editorial-meta { justify-content: flex-start; gap: 0; font: 400 0.8125rem/1.4 var(--d-font); }
+html:root body.home-ui #main .editorial-card .post-chip { padding: 0; background: none; font: 600 0.8125rem/1.4 var(--d-font); }
+html:root body.home-ui #main .editorial-card:first-child .post-chip::after { content: "·"; margin: 0 6px; color: var(--d-muted); }
+html:root body.home-ui #main .editorial-card h3 { margin-top: 4px; font: 400 1.25rem/1.25 var(--d-font-title); }
+html:root body.home-ui #main .editorial-card .post-excerpt { margin-top: 6px; font: 400 0.875rem/1.5 var(--d-font); -webkit-line-clamp: 4; }
+html:root:is([data-a11y-scale], [data-a11y-text]) body.home-ui #main :is(.home-course .home-course-text, .editorial-card .post-excerpt) { -webkit-line-clamp: none; }
+html:root body.home-ui #main .editorial-card .post-foot { flex-wrap: wrap; gap: 4px 12px; padding: 12px 16px 16px; border: 0; }
+html:root body.home-ui #main .editorial-card .post-date { font-size: 0.8125rem; }
+html:root body.home-ui #main .editorial-card .editorial-read { gap: 8px; font: 600 0.875rem/1.3 var(--d-font); white-space: nowrap; }
+html:root body.home-ui #main .editorial-card:not(:first-child) > a { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: start; gap: 0 14px; padding: 14px 16px; }
+html:root body.home-ui #main .editorial-card:not(:first-child) .post-media { width: 80px; height: 80px; border-radius: 14px; }
+html:root body.home-ui #main .editorial-card:not(:first-child) .post-top { display: flex; flex-direction: column; padding: 0; }
+html:root body.home-ui #main .editorial-card:not(:first-child) .fav-btn { top: 1px; }
+html:root body.home-ui #main .editorial-card:not(:first-child) .editorial-meta { display: contents; }
+html:root body.home-ui #main .editorial-card:not(:first-child) .post-chip { padding-right: 32px; }
+html:root body.home-ui #main .editorial-card:not(:first-child) h3 { margin-top: 2px; font-size: 1.125rem; line-height: 1.3; }
+html:root body.home-ui #main .editorial-card:not(:first-child) .post-stamp { order: 1; margin-top: 4px; font: 400 0.8125rem/1.4 var(--d-font); }
+html:root body.home-ui #main .editorial-card:not(:first-child) :is(.post-excerpt, .post-foot) { display: none; }
+html:root body.home-ui #main .sales-pages { margin-top: 16px; }
+html:root body.home-ui #main .sales-pages .page-step { align-content: center; font-size: 0; }
+html:root body.home-ui #main .sales-pages .page-step::before { content: ""; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--m-next) center / contain no-repeat; mask: var(--m-next) center / contain no-repeat; }
+html:root body.home-ui #main .sales-pages .page-step:first-child::before { rotate: 180deg; }
+/* En lugar de las tarjetas: todavía no hay artículos, o no cargaron. */
+html:root body.home-ui #main #home-posts > :is(.muted, .blog-error) { margin: 0; padding: 18px 16px; font: 400 0.9375rem/1.5 var(--d-font); }
+html:root body.home-ui #main .blog-error p { font-size: 0.9375rem; line-height: 1.5; }
+html:root body.home-ui #main :is(.blog-error, .load-notice) .d-btn { min-height: 44px; padding: 8px 18px; font-size: 0.875rem; }
+
+/* ── Testimonios ── tarjetas que se deslizan, con la siguiente asomada. */
+html:root body.home-ui #main .home-quotes-top { gap: 4px; margin-bottom: 16px; padding-right: 124px; }
+html:root body.home-ui #main .home-quote-carousel { --quote-pad: var(--m-gutter); }
+html:root body.home-ui #main .home-quote-track { grid-auto-columns: min(304px, 84%); gap: 12px; padding: 2px var(--quote-pad) 4px; }
+html:root body.home-ui #main .home-quote-track[data-count="1"] { grid-auto-columns: 100%; }
+html:root body.home-ui #main .home-quote-card { min-height: 0; border-radius: var(--m-r); }
+html:root body.home-ui #main .home-quote-card figure { gap: 10px; padding: 18px 18px 16px; }
+html:root body.home-ui #main .home-quote-mark { font-size: 3.25rem; }
+html:root body.home-ui #main .home-quote-badge { font-size: 0.75rem; letter-spacing: 0; }
+html:root body.home-ui #main .home-quote-card blockquote p { font-size: 1.1875rem; line-height: 1.35; }
+html:root body.home-ui #main .home-quote-card.is-long blockquote p { font: 400 0.9375rem/1.5 var(--d-font); }
+html:root body.home-ui #main .home-quote-card figcaption { padding-top: 10px; }
+html:root body.home-ui #main .home-quote-arrow { top: -60px; }
+/* Con la letra agrandada, el título ocupa todo el ancho y las flechas van en su propio renglón. */
+html:root:is([data-a11y-scale], [data-a11y-text]) body.home-ui #main .home-quotes-top { margin-bottom: 72px; padding-right: 0; }
+
+/* ── Cierre ── */
+html:root body.home-ui #main .home-close-card { display: block; padding: 24px 16px 10px; border: 1px solid var(--d-line); border-radius: 24px; background: var(--d-alt); }
+html:root body.home-ui #main .home-close-card::before { opacity: .2; -webkit-mask: url("../media/contornos.svg") right -8rem top -10rem / 34rem no-repeat; mask: url("../media/contornos.svg") right -8rem top -10rem / 34rem no-repeat; }
+html:root body.home-ui #main .home-close-actions { display: grid; gap: 2px; margin-top: 18px; }
+html:root body.home-ui #main .home-close-actions .d-btn { width: 100%; }
+
+/* ── Preguntas y «Escríbenos» ── primero las preguntas, en una sola lista; después, el formulario con su título encima. */
+html:root body.home-ui #main .home-write { display: block; padding: 0; border: 0; border-radius: 0; background: none; }
+html:root body.home-ui #main .home-write-head { display: flex; flex-direction: column; }
+html:root body.home-ui #main .home-write-head > .d-lead { display: none; } /* lo dicen los cuatro motivos del formulario */
+html:root body.home-ui #main .home-write-faq { order: -1; margin: 0 0 36px; padding: 0; border: 0; }
+html:root body.home-ui #main .home-write-faq-title { margin: 0 0 14px; font: 400 min(1.5rem, 8.5vw)/1.2 var(--d-font-title); letter-spacing: -.015em; }
+html:root body.home-ui #main .home-accordion { display: block; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.home-ui #main .home-accordion details { padding: 0; border: 0; border-radius: 0; background: none; }
+html:root body.home-ui #main .home-accordion details + details { border-top: 1px solid var(--d-line); }
+html:root body.home-ui #main .home-accordion summary { align-items: center; justify-content: space-between; gap: 14px; box-sizing: border-box; min-height: 56px; padding: 12px 16px; font: 500 0.9375rem/1.4 var(--d-font); }
+html:root body.home-ui #main .home-accordion summary::before { content: none; }
+html:root body.home-ui #main .home-accordion summary::after { content: ""; flex: none; width: 20px; height: 20px; background: var(--d-muted); -webkit-mask: var(--m-next) center / contain no-repeat; mask: var(--m-next) center / contain no-repeat; rotate: 90deg; }
+html:root body.home-ui #main .home-accordion details[open] > summary::after { rotate: -90deg; }
+html:root body.home-ui #main .home-accordion summary:focus-visible { outline-offset: -3px; }
+html:root body.home-ui #main .home-accordion p { margin: -2px 0 0; padding: 0 16px 16px; font: 400 0.875rem/1.55 var(--d-font); }
+html:root body.home-ui #main #home-feedback { margin-top: 16px; }
+/* El mismo formulario vive aquí y en la ayuda que flota. */
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-form { gap: 16px; color: var(--d-text); }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) :is(.feedback-hint, .feedback-count, .feedback-privacy) { color: var(--d-muted); }
+/* Los cuatro motivos, de dos en dos (uno por renglón con la letra muy grande), con su círculo de opción. */
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, 50% - 4px)), 1fr)); gap: 8px; }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-kinds legend { margin-bottom: 8px; font: 600 0.875rem/1.4 var(--d-font); }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-kind { display: flex; }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-kind span { box-sizing: border-box; justify-content: flex-start; gap: 10px; width: 100%; min-height: 56px; padding: 8px 12px; border-radius: var(--m-btn); background: var(--d-alt); font: 500 0.875rem/1.3 var(--d-font); }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-kind span::before { content: ""; flex: none; box-sizing: border-box; width: 18px; height: 18px; border: 1.5px solid var(--d-line-strong); border-radius: 50%; }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-kind input:checked + span { background: var(--d-accent); font-weight: 600; }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-kind input:checked + span::before { content: ""; border: 5px solid var(--d-accent-ink); }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-hint { margin-top: -6px; font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.home-ui #main #home-feedback :is(.feedback-row, .feedback-row:first-of-type) { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-field { gap: 8px; font: 600 0.875rem/1.4 var(--d-font); }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-field :is(input, select, textarea) { min-height: 48px; padding: 10px 14px; border-radius: var(--m-r-s); background-color: var(--d-alt); font: 400 max(1rem, 16px)/1.5 var(--d-font); }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-field select { padding-right: 36px; font-size: max(16px, min(1rem, 5.6vw)); }
+/* La flecha de «Tema» y la del país, como en el perfil del campus. */
+html:root body.home-ui :is(#main #home-feedback .feedback-field, .help-panel .feedback-field, #notify-dialog .notify-phone) select { appearance: none; -webkit-appearance: none; background-image: linear-gradient(45deg, transparent calc(50% - 1px), var(--d-accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)), linear-gradient(-45deg, transparent calc(50% - 1px), var(--d-accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); background-position: right 21px center, right 15px center; background-repeat: no-repeat; background-size: 7px 7px; text-overflow: ellipsis; }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-field textarea { height: 108px; min-height: 108px; padding-block: 12px; }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-count { margin-top: -2px; font: 400 0.8125rem/1.4 var(--d-font); }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-check { min-height: 44px; margin-top: -4px; gap: 12px; color: var(--d-text); font: 400 0.875rem/1.45 var(--d-font); }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-check input { flex: none; width: 22px; height: 22px; }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-submit { width: 100%; min-height: 50px; border-radius: var(--m-btn); font: 600 1rem/1.2 var(--d-font); }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-actions { row-gap: 0; }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-error { font: 600 0.8125rem/1.45 var(--d-font); }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-status { flex-basis: 100%; font-size: 0.875rem; }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-status:not(:empty) { margin-top: 12px; }
+html:root body.home-ui :is(#main #home-feedback, .help-panel) .feedback-privacy { margin: -4px 0 0; font: 400 0.8125rem/1.5 var(--d-font); }
+
+/* ── Mientras cargan los cursos y los artículos ── la misma forma que van a tener. */
+html:root body.home-ui #main .sk-card { gap: 10px; min-height: 0; padding: 0 16px 18px; border: 0; border-radius: 0; }
+html:root body.home-ui #main .sk-card + .sk-card { border-top: 1px solid var(--d-line); }
+html:root body.home-ui #main .sk-card:first-child .sk-media { height: 164px; margin: 0 -16px 6px; aspect-ratio: auto; border-radius: 0; }
+html:root body.home-ui #main .sk-card:nth-child(n+2) { grid-template-columns: min(96px, 27vw) minmax(0, 1fr); align-content: center; gap: 12px 14px; padding: 16px; }
+html:root body.home-ui #main .sk-card:nth-child(n+2) .sk-media { grid-area: 1 / 1 / span 3 / 2; height: 112px; aspect-ratio: auto; border-radius: 14px; }
+
+/* ── Pie ── la ilustración, baja; los enlaces en dos columnas y lo demás en pequeño. */
+html:root body.home-ui #site-footer .d-footer-art img { height: max(118px, 27vw); margin-block: -1px; } /* un punto de más por lado: así no asoma una línea en el borde */
+html:root body.home-ui #site-footer .d-footer-main { gap: 16px; padding-block: 4px 16px; }
+html:root body.home-ui #site-footer .d-footer-col h2 { margin: 0 0 2px; padding: 0; border: 0; color: var(--foot-muted); font: 600 0.8125rem/1.6 var(--d-font); }
+html:root body.home-ui #site-footer .d-footer-col ul { gap: 0 16px; }
+html:root body.home-ui #site-footer .d-footer-col a { display: flex; align-items: center; min-width: 0; min-height: 44px; overflow-wrap: anywhere; font: 400 0.875rem/1.25 var(--d-font); }
+html:root body.home-ui #site-footer .d-footer-col:nth-child(3) { grid-column: 1 / -1; }
+html:root body.home-ui #site-footer .d-footer-col:nth-child(3) ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* «Escríbenos» y el correo ya están en sus listas: aquí sobran los dos círculos y el segundo enlace al formulario. */
+html:root body.home-ui #site-footer :is(.d-footer-circles, .d-footer-contact li:has(.d-footer-write)) { display: none; }
+html:root body.home-ui #site-footer .d-footer-contact { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; padding-top: 12px; border-top: 1px solid var(--foot-line); }
+html:root body.home-ui #site-footer .d-footer-contact strong { font: 600 0.9375rem/1.5 var(--d-font); }
+html:root body.home-ui #site-footer .d-footer-contact ul { display: contents; }
+html:root body.home-ui #site-footer .d-footer-contact li { flex-direction: row-reverse; color: var(--foot-muted); font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.home-ui #site-footer .d-footer-contact li:has(a) { flex: 1 1 100%; justify-content: flex-end; }
+html:root body.home-ui #site-footer .d-footer-contact li a { display: flex; align-items: center; min-height: 44px; }
+html:root body.home-ui #site-footer .d-footer-bottom { gap: 4px; padding-top: 14px; }
+html:root body.home-ui #site-footer .d-footer-brand { display: none; }
+html:root body.home-ui #site-footer .d-footer-small { gap: 0 20px; }
+html:root body.home-ui #site-footer :is(.d-footer-settings, .d-footer-small-link) { display: inline-flex; align-items: center; min-height: 44px; }
+html:root body.home-ui #site-footer :is(.d-footer-note, .d-footer-legal) { font: 400 0.75rem/1.5 var(--d-font); }
+
+/* ── Ayuda ── una hoja a todo el ancho, como en el campus; mientras está abierta, su botón no se ve. */
+html:root body.home-ui .help-chat:has(.help-panel:not([hidden])) { right: 0; bottom: var(--keyboard, 0px); left: 0; z-index: 41; display: block; }
+html:root body.home-ui .help-chat:has(.help-panel:not([hidden]))::before { content: ""; position: fixed; inset: 0; z-index: -1; background: rgb(0 20 17 / .62); }
+html:root body.home-ui .help-chat:has(.help-panel:not([hidden])) .help-bubble { display: none; }
+html:root body.home-ui .help-panel { box-sizing: border-box; width: 100%; max-height: calc(var(--seen, 100dvh) - var(--env-banner-h, 0px) - 24px) !important; padding-bottom: var(--m-safe); border-width: 1px 0 0; border-radius: 24px 24px 0 0; background: var(--d-bg); color: var(--d-text); box-shadow: 0 -12px 40px rgb(0 0 0 / .35); }
+html:root body.home-ui .help-panel .help-header { position: sticky; top: 0; z-index: 1; padding: 16px 8px 8px var(--m-gutter); border: 0; background: var(--d-bg); }
+html:root body.home-ui .help-panel .help-header h2 { color: var(--d-text); font: 400 min(1.375rem, 8vw)/1.2 var(--d-font-title); letter-spacing: -.01em; }
+html:root body.home-ui .help-panel .help-close { display: grid; place-content: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--d-text); font-size: 0; }
+html:root body.home-ui .help-panel .help-body { padding: 4px var(--m-gutter) var(--m-gutter); }
+html:root body.home-ui .help-panel .help-intro { margin: 0 0 16px; color: var(--d-muted); font: 400 0.9375rem/1.5 var(--d-font); }
+
+/* ── Ventanas ── carrito, «Avísame», accesibilidad y recomendar: una hoja que sube desde abajo, igual que en el campus. */
+html:root body.home-ui > :is(#cart-dialog, #notify-dialog, #a11y-dialog, #referral-dialog) { inset: auto 0 var(--keyboard, 0px); box-sizing: border-box; width: 100%; min-width: 0; max-width: none; height: auto; max-height: calc(var(--seen, 100dvh) - 28px); margin: 0; padding: 0 0 var(--m-safe); overflow: hidden auto; overscroll-behavior: contain; border: 0; border-top: 1px solid var(--d-line); border-radius: 24px 24px 0 0; background: var(--d-bg); color: var(--d-text); box-shadow: 0 -12px 40px rgb(0 0 0 / .3); font-family: var(--d-font); }
+html:root body.home-ui > :is(#cart-dialog, #notify-dialog, #a11y-dialog, #referral-dialog)::backdrop { background: rgb(0 20 17 / .62); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* La rayita de arriba: dice que es una hoja. */
+html:root body.home-ui :is(#settings-panel .d-settings-head, #cart-dialog .dialog-heading, #notify-dialog .dialog-heading, #a11y-dialog .a11y-head, .help-panel .help-header)::before { content: ""; position: absolute; top: 8px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 99px; background: var(--d-line-strong); }
+/* Título y cerrar, siempre a la vista al bajar. */
+html:root body.home-ui > :is(#cart-dialog, #notify-dialog) .dialog-heading { position: sticky; top: 0; z-index: 2; align-items: center; gap: 10px; min-height: 44px; margin: 0; padding: 16px 8px 8px var(--m-gutter); border: 0; background: var(--d-bg); }
+html:root body.home-ui > :is(#cart-dialog, #notify-dialog) .dialog-heading h2 { min-width: 0; margin: 0; color: var(--d-text); font: 400 min(1.375rem, 8vw)/1.2 var(--d-font-title); letter-spacing: -.01em; }
+html:root body.home-ui > :is(#cart-dialog, #notify-dialog) .dialog-heading form { flex: none; margin: 0 0 0 auto; }
+html:root body.home-ui > :is(#cart-dialog, #notify-dialog) .dialog-heading button { display: grid; place-content: center; width: 44px; min-width: 0; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--d-text); font-size: 0; }
+html:root body.home-ui :is(#settings-panel .d-settings-close, #cart-dialog .dialog-heading button, #notify-dialog .dialog-heading button, #a11y-dialog .a11y-close, .help-panel .help-close)::before { content: ""; width: 24px; height: 24px; background: currentColor; -webkit-mask: var(--m-close) center / contain no-repeat; mask: var(--m-close) center / contain no-repeat; }
+/* Campos: 48 px y letra de 16 px o más, para que el teléfono no acerque la página al escribir. */
+html:root body.home-ui > :is(#cart-dialog, #notify-dialog) :is(input:not([type="checkbox"]), select) { box-sizing: border-box; min-width: 0; height: auto; min-height: 48px; padding: 10px 14px; border-radius: var(--m-r-s); background-color: var(--d-alt); font: 400 max(1rem, 16px)/1.4 var(--d-font); }
+
+/* Carrito: los cursos en una lista, el código, la suma y, siempre a la vista, el total y el botón. */
+html:root body.home-ui > #cart-dialog > p.muted:not(#checkout-status) { margin: 4px var(--m-gutter) 0; padding: 0; border: 0; background: none; font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.home-ui > #cart-dialog #cart-items { margin: 16px var(--m-gutter) 0; }
+html:root body.home-ui > #cart-dialog .cart-list { gap: 0; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.home-ui > #cart-dialog .cart-row { grid-template-columns: 64px minmax(0, 1fr) 44px; gap: 14px; padding: 14px 8px 14px 14px; border: 0; border-radius: 0; background: none; }
+html:root body.home-ui > #cart-dialog .cart-row + .cart-row { border-top: 1px solid var(--d-line); }
+html:root body.home-ui > #cart-dialog .cart-thumb { width: 64px; height: 64px; border: 0; border-radius: 14px; }
+html:root body.home-ui > #cart-dialog .cart-info strong { font: 600 0.9375rem/1.35 var(--d-font); }
+html:root body.home-ui > #cart-dialog .cart-info small { font-size: 0.8125rem; }
+html:root body.home-ui > #cart-dialog .cart-price { font: 600 0.9375rem/1.3 var(--d-font); }
+html:root body.home-ui > #cart-dialog .cart-remove { grid-column: 3; justify-content: center; justify-self: end; gap: 0; width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; font-size: 0; }
+html:root body.home-ui > #cart-dialog .cart-remove::before { width: 20px; height: 20px; }
+html:root body.home-ui > #cart-dialog .cart-code { margin-top: 20px; }
+html:root body.home-ui > #cart-dialog .cart-code label { color: var(--d-text); font: 600 0.875rem/1.4 var(--d-font); }
+html:root body.home-ui > #cart-dialog .cart-code button { min-height: 48px; padding: 0 18px; border-radius: var(--m-r-s); font: 600 0.9375rem/1.2 var(--d-font); }
+html:root body.home-ui > #cart-dialog .cart-code small { font-size: 0.8125rem; line-height: 1.5; }
+html:root body.home-ui > #cart-dialog .cart-sums div { padding: 3px 0; font-size: 0.875rem; }
+/* Vacío: la frase y el botón para elegir un curso; el total y el pago no hacen falta. */
+html:root body.home-ui > #cart-dialog .cart-empty { padding: 8px 0 16px; font: 400 0.9375rem/1.5 var(--d-font); }
+html:root body.home-ui > #cart-dialog .cart-empty a { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 52px; margin-top: 14px; padding: 8px 20px; border-radius: var(--m-btn); background: var(--d-accent); color: var(--d-accent-ink); font: 600 1rem/1.2 var(--d-font); text-decoration: none; }
+html:root body.home-ui > #cart-dialog:has(.cart-empty) .dialog-footer { display: none; }
+html:root body.home-ui > #cart-dialog .dialog-footer { position: sticky; bottom: 0; z-index: 1; gap: 12px; margin: 16px 0 0; padding: 14px var(--m-gutter) 16px; border-top: 1px solid var(--d-line); background: var(--d-bg); }
+html:root body.home-ui > #cart-dialog #cart-total { font: 600 0.9375rem/1.2 var(--d-font); }
+html:root body.home-ui > #cart-dialog #checkout { min-height: 52px; border-radius: var(--m-btn); font: 600 1rem/1.2 var(--d-font); }
+html:root body.home-ui > #cart-dialog #checkout-status { margin: -4px var(--m-gutter) 16px; font: 400 0.8125rem/1.5 var(--d-font); }
+html:root body.home-ui > #cart-dialog #checkout-status:empty { display: none; }
+
+/* «Avísame» */
+html:root body.home-ui > #notify-dialog > p.muted { margin: 0; padding: 0 var(--m-gutter); color: var(--d-muted); font: 400 0.9375rem/1.5 var(--d-font); }
+html:root body.home-ui > #notify-dialog .notify-form { gap: 16px; margin: 0; padding: 20px var(--m-gutter) 16px; }
+html:root body.home-ui > #notify-dialog .field { display: grid; gap: 8px; }
+html:root body.home-ui > #notify-dialog .field :is(label, span) { color: var(--d-text); font: 600 0.875rem/1.4 var(--d-font); }
+html:root body.home-ui > #notify-dialog .notify-phone { grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); gap: 8px; }
+html:root[data-a11y-scale] body.home-ui > #notify-dialog .notify-phone { grid-template-columns: minmax(0, 1fr); }
+html:root body.home-ui > #notify-dialog .notify-phone select { padding-right: 32px; }
+html:root body.home-ui > #notify-dialog .check-field { gap: 12px; color: var(--d-text); font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.home-ui > #notify-dialog .check-field input { width: 22px; height: 22px; margin: 0; }
+html:root body.home-ui > #notify-dialog .notify-form > .d-btn { width: 100%; min-height: 52px; border-radius: var(--m-btn); font: 600 1rem/1.2 var(--d-font); }
+/* Listo: la campana y la frase, al centro. */
+html:root body.home-ui > #notify-dialog .notify-done { position: relative; margin: 20px var(--m-gutter) 24px; padding-top: 72px; font: 500 1rem/1.45 var(--d-font); text-align: center; }
+html:root body.home-ui > #notify-dialog .notify-done::before { content: ""; position: absolute; top: 0; left: calc(50% - 28px); width: 56px; height: 56px; border-radius: 18px; background: var(--m-soft); }
+html:root body.home-ui > #notify-dialog .notify-done::after { content: ""; position: absolute; top: 14px; left: calc(50% - 14px); width: 28px; height: 28px; background: var(--d-accent); -webkit-mask: var(--d-icon-bell) center / contain no-repeat; mask: var(--d-icon-bell) center / contain no-repeat; }
+
+/* Accesibilidad: las mismas superficies, y cada ajuste en su fila. */
+html:root body.home-ui > #a11y-dialog { --a11y-bg: var(--d-bg); --a11y-ink: var(--d-text); --a11y-muted: var(--d-muted); --a11y-line: var(--d-line-strong); --a11y-accent: var(--d-accent); --a11y-accent-ink: var(--d-accent-ink); padding: 0; }
+html:root body.home-ui > #a11y-dialog .a11y-form { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 0 var(--m-gutter); }
+html:root body.home-ui > #a11y-dialog .a11y-head { position: sticky; top: 0; z-index: 2; margin: 0 calc(var(--m-gutter) * -1) -16px; padding: 16px 8px 8px var(--m-gutter); background: var(--d-bg); }
+html:root body.home-ui > #a11y-dialog .a11y-head h2 { font: 400 min(1.375rem, 8vw)/1.2 var(--d-font-title); }
+html:root body.home-ui > #a11y-dialog .a11y-close { display: grid; place-content: center; width: 44px; height: 44px; border: 0; font-size: 0; }
+html:root body.home-ui > #a11y-dialog :is(.a11y-intro, .a11y-help) { font-size: 0.875rem; line-height: 1.5; }
+html:root body.home-ui > #a11y-dialog .a11y-section { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 0; border: 0; }
+html:root body.home-ui > #a11y-dialog .a11y-section h3 { color: var(--d-text); font: 400 min(1.1875rem, 7vw)/1.3 var(--d-font-title); letter-spacing: 0; text-transform: none; }
+html:root body.home-ui > #a11y-dialog .a11y-choice { gap: 0; }
+html:root body.home-ui > #a11y-dialog .a11y-choice legend { font-size: 0.875rem; font-weight: 600; }
+html:root body.home-ui > #a11y-dialog :is(.a11y-profiles, .a11y-options) { gap: 8px; }
+html:root body.home-ui > #a11y-dialog .a11y-choice > small { margin-top: 10px; }
+html:root body.home-ui > #a11y-dialog :is(.a11y-profile, .a11y-options span) { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 6px 16px; background: var(--d-alt); font-size: 0.9375rem; }
+html:root body.home-ui > #a11y-dialog :is(.a11y-profile[aria-pressed="true"], .a11y-options input:checked + span) { background: var(--d-accent); }
+html:root body.home-ui > #a11y-dialog .a11y-switch { gap: 14px; padding: 12px 16px; border: 1px solid var(--d-line); border-radius: var(--m-btn); background: var(--d-alt); }
+html:root body.home-ui > #a11y-dialog .a11y-switch input { width: 22px; height: 22px; }
+html:root body.home-ui > #a11y-dialog small { font-size: 0.8125rem; line-height: 1.45; }
+html:root body.home-ui > #a11y-dialog .a11y-foot { position: sticky; bottom: 0; z-index: 2; margin: 0 calc(var(--m-gutter) * -1); padding: 12px var(--m-gutter) calc(12px + var(--m-safe)); border-top: 1px solid var(--d-line); background: var(--d-bg); }
+html:root body.home-ui > #a11y-dialog .a11y-foot > button { flex: 1; min-width: 0; min-height: 48px; border-radius: var(--m-btn); font-size: min(0.9375rem, 5vw); line-height: 1.25; }
+
+/* Recomendar: el aviso de créditos. */
+html:root body.home-ui > #referral-dialog .rw-card { gap: 16px; padding: 16px var(--m-gutter) 12px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html:root body.home-ui > #referral-dialog .rw-close { top: 24px; right: 24px; width: 44px; height: 44px; }
+/* El enlace en su renglón y el botón debajo, sin otra caja alrededor. */
+html:root body.home-ui > #referral-dialog .rw-link { gap: 10px; padding: 0; border-radius: 0; background: none; }
+html:root body.home-ui > #referral-dialog .rw-link .rw-url { flex: 1 1 0; }
+html:root body.home-ui > #referral-dialog .rw-link .rw-button { min-height: 52px; border-radius: var(--m-btn); font: 600 1rem/1.2 var(--d-font); }
+html:root body.home-ui > #referral-dialog .rw-later { min-height: 44px; margin-top: -10px; }
+
+/* Entrar para guardar un favorito: una tarjeta abajo, a todo el ancho, en el lugar de los dos botones que flotan. */
+html:root body.home-ui :is(.back-to-top, .help-chat):has(~ #fav-login) { visibility: hidden; }
+html:root body.home-ui > #fav-login { right: var(--m-gutter); bottom: max(16px, var(--m-safe)); left: var(--m-gutter); box-sizing: border-box; width: auto; padding: 16px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.home-ui > #fav-login .d-btn { flex: 1 1 8rem; box-sizing: border-box; min-height: 48px; padding: 8px 16px; border-radius: var(--m-btn); font: 600 0.9375rem/1.2 var(--d-font); }
+
+/* ── Movimiento ── corto y suave. */
+@media (prefers-reduced-motion: no-preference) {
+    html:root:not([data-a11y-calm]) body.home-ui #sales-header .d-search { transition: opacity 160ms ease-out; }
+    html:root:not([data-a11y-calm]) body.home-ui #sales-header:has(#navigation-toggle[aria-expanded="true"]) #main-navigation { animation: m-baja 180ms ease-out; }
+    html:root:not([data-a11y-calm]) body.home-ui #sales-header #settings-panel:not([hidden]) { animation: m-sube 280ms cubic-bezier(.05, .7, .1, 1); }
+    html:root:not([data-a11y-calm]) body.home-ui > :is(#cart-dialog, #notify-dialog, #a11y-dialog, #referral-dialog)[open] { animation: m-sube 280ms cubic-bezier(.05, .7, .1, 1); }
+    html:root:not([data-a11y-calm]) body.home-ui > :is(#cart-dialog, #notify-dialog, #a11y-dialog, #referral-dialog)[open]::backdrop { animation: m-aparece 200ms ease-out; }
+}
+@keyframes m-sube { from { transform: translateY(35%); opacity: 0; } }
+@keyframes m-baja { from { transform: translateY(-8px); opacity: 0; } }
+@keyframes m-aparece { from { opacity: 0; } }
+
+/* ── Con el teclado abierto (js/phone-keyboard.js) ── las ventanas quedan encima de él y los botones flotantes no estorban. */
+html:root[data-keyboard] body.home-ui { --m-safe: 0px; }
+html:root[data-keyboard] body.home-ui :is(.back-to-top, .help-bubble) { visibility: hidden; }
+html:root[data-keyboard] body.home-ui :is(dialog, .help-panel) :is(input, textarea) { scroll-margin-block: 5.5rem 16px; }

@@ -1,0 +1,313 @@
+/* ── Campus en el celular: Mi progreso, Pasaporte de campo, Historial académico y Certificados ──────────────
+   Sigue las medidas de celular-campus.css: el título sobre el fondo y, debajo, una sola superficie. El sello, el certificado y la
+   hoja de datos del pasaporte son papel: conservan sus colores en los cuatro modos. Aquí van también las ventanas que se abren
+   desde estas secciones: el sello, el certificado y compartir (la opinión del curso y el recibo los viste la base). */
+
+/* ── Lo que comparten ── tres datos en una fila; si la letra es grande y no caben, el último baja y usa el renglón entero. */
+html:root body.campus-ui #campus-main:is([data-view="historial"], [data-view="certificados"]) .campus-stats.is-three { display: flex; flex-wrap: wrap; }
+html:root body.campus-ui #campus-main:is([data-view="historial"], [data-view="certificados"]) .campus-stats.is-three > div { flex: 1 1 5.75rem; padding: 14px 8px 14px min(14px, 3.4vw); }
+html:root body.campus-ui #campus-main:is([data-view="historial"], [data-view="certificados"]) .campus-stats.is-three dt { font-size: max(0.75rem, min(0.8125rem, 3.6vw)); }
+
+/* El fondo de las barras de los sellos, como el de las demás del campus: con el color de las líneas, en alto contraste una barra vacía parecería llena. */
+html:root body.campus-ui #campus-main:is([data-view="progreso"], [data-view="pasaporte"]) .ps-bar { background: color-mix(in srgb, var(--d-muted) 22%, transparent); }
+
+/* ── Mi progreso ── */
+/* Días de estudio: el mapa se desliza y abre en lo más reciente; los días de la semana quedan fijos a la izquierda. */
+html:root body.campus-ui #campus-main[data-view="progreso"] [aria-labelledby="heat-title"] > .campus-section-head { flex-flow: column nowrap; align-items: flex-start; gap: 2px; }
+html:root body.campus-ui #campus-main[data-view="progreso"] [aria-labelledby="heat-title"] > .campus-section-head .campus-count { font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main[data-view="progreso"] [aria-labelledby="heat-title"] > .campus-sub-box { overflow: hidden; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .days-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .days-map { --cell: 30px; --between: 4px; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .heatmap-wrap { grid-template-columns: 2.125rem max-content; gap: 0; margin: -4px -16px 0 0; padding: 4px 0; overscroll-behavior-x: contain; scrollbar-width: none; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .heatmap-wrap::-webkit-scrollbar { display: none; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .heatmap-rows { position: sticky; left: 0; z-index: 2; grid-row: 1; grid-column: 1 / -1; justify-self: start; box-sizing: border-box; grid-template-rows: 1.25rem repeat(7, var(--cell)); row-gap: var(--between); width: 2.125rem; margin: 0; background: var(--d-alt); line-height: var(--cell); }
+html:root body.campus-ui #campus-main[data-view="progreso"] .heatmap-rows::after { content: ""; position: absolute; top: 0; bottom: 0; left: 100%; width: 12px; background: linear-gradient(to right, var(--d-alt), transparent); pointer-events: none; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .heatmap-grid { grid-row: 1; grid-column: 2; gap: var(--between); margin-right: 16px; }
+html:root body.campus-ui #campus-main[data-view="progreso"] :is(.heatmap, .heat-months) { grid-template-columns: repeat(16, var(--cell)); gap: var(--between); }
+html:root body.campus-ui #campus-main[data-view="progreso"] .heat-col { grid-template-rows: repeat(7, var(--cell)); gap: var(--between); }
+html:root body.campus-ui #campus-main[data-view="progreso"] .heatmap .heat { position: relative; height: var(--cell); border-radius: 8px; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .heatmap .heat::after { content: ""; position: absolute; inset: calc(var(--between) / -2); } /* entre un día y otro no queda un hueco que no responda */
+/* El día elegido (al abrir, hoy) lleva un aro: es el que se lee debajo. */
+html:root body.campus-ui #campus-main[data-view="progreso"] .heatmap .heat[tabindex="0"] { outline: 2px solid var(--d-accent); outline-offset: 1px; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .heatmap .heat:focus { outline-color: var(--d-text); }
+html:root body.campus-ui #campus-main[data-view="progreso"] .heat-foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+html:root body.campus-ui #campus-main[data-view="progreso"] #heat-detail { padding: 10px 14px; border-radius: 12px; background: var(--m-soft); font: 500 0.875rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main[data-view="progreso"] .heat-legend { justify-content: flex-end; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .heat-legend .heat { width: 12px; height: 12px; border-radius: 4px; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .days-facts { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, 40%)), 1fr)); gap: 1px; align-content: stretch; margin: 16px -16px -16px; padding: 0; border: 0; border-top: 1px solid var(--d-line); background: var(--d-line) padding-box; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .days-facts > div { padding: 14px 16px; background: var(--d-alt); }
+html:root body.campus-ui #campus-main[data-view="progreso"] .days-facts dt { font: 400 0.8125rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main[data-view="progreso"] .days-facts dd { margin: 2px 0 0; font: 400 1.125rem/1.3 var(--d-font-title); text-wrap: balance; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .days-facts small { margin-top: 2px; font-size: 0.8125rem; line-height: 1.4; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .days-facts a { position: relative; text-decoration: none; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .days-facts a::after { content: ""; position: absolute; inset: -14px -12px; }
+
+/* Avance por curso: una sola lista; toda la fila lleva a la clase que sigue. */
+html:root body.campus-ui #campus-main[data-view="progreso"] .campus-course-bars { display: block; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main[data-view="progreso"] .campus-course-bars > li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 16px; border: 0; border-radius: 0; background: transparent; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .campus-course-bars > li + li { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main[data-view="progreso"] .campus-course-bars > li > div:first-child { gap: 2px; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .campus-course-bars .campus-eyebrow { display: none; } /* el estado ya lo dicen la barra y el porcentaje */
+html:root body.campus-ui #campus-main[data-view="progreso"] .campus-course-bars a { text-decoration: none; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .campus-course-bars a::after { content: ""; position: absolute; inset: 0; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .campus-course-bars a:focus-visible { outline: 0; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .campus-course-bars a:focus-visible::after { outline: 3px solid var(--d-ring); outline-offset: -4px; border-radius: var(--m-r); }
+html:root body.campus-ui #campus-main[data-view="progreso"] .campus-course-bars a strong { font: 600 0.9375rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main[data-view="progreso"] .campus-course-bars small { font-size: 0.8125rem; line-height: 1.4; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .campus-course-total { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .campus-course-total > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+html:root body.campus-ui #campus-main[data-view="progreso"] .campus-course-total .cpl-bar { grid-row: 1; grid-column: 1; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .campus-course-total strong { grid-row: 1; grid-column: 2; min-width: 2.25rem; color: var(--d-text); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Pasaporte: los sellos de tres en tres sobre una sola tarjeta y, al pie, el que sigue. */
+html:root body.campus-ui #campus-main[data-view="progreso"] .campus-section-head > div > .campus-sub { display: none; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .ps-strip { gap: 18px; padding: 16px; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main[data-view="progreso"] .ps-strip ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px min(14px, 3.4vw); }
+html:root body.campus-ui #campus-main[data-view="progreso"] .ps-strip li strong { font-size: min(max(0.75rem, min(0.8125rem, 3.7vw)), 6.1vw); } /* «observación» no se parte ni con la letra más grande */
+html:root body.campus-ui #campus-main[data-view="progreso"] .ps-hole { border: 1.5px dashed color-mix(in srgb, var(--d-line-strong) 65%, transparent); }
+html:root[data-a11y-scale] body.campus-ui #campus-main[data-view="progreso"] .ps-strip ul { grid-template-columns: repeat(auto-fit, minmax(min(45%, max(88px, 4.7rem)), 1fr)); }
+html:root body.campus-ui #campus-main[data-view="progreso"] .ps-next { gap: 0 14px; margin: 0 -16px -16px; padding: 14px 16px 16px; border: 0; border-top: 1px solid var(--d-line); border-radius: 0; background: transparent; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .ps-next-count { display: contents; font-size: 0.8125rem; text-align: right; }
+html:root body.campus-ui #campus-main[data-view="progreso"] .ps-next .ps-bar { position: relative; grid-row: 3; grid-column: 1 / -1; height: 6px; margin-top: 14px; border-radius: 99px; }
+@media (min-width: 520px) {
+    html:root body.campus-ui #campus-main[data-view="progreso"] .ps-strip ul { grid-template-columns: repeat(var(--ps-cells), minmax(0, 1fr)); }
+}
+
+/* Borrar la actividad: al final y discreto. */
+html:root body.campus-ui #campus-main .campus-reset { display: grid; justify-items: start; gap: 2px; margin: 20px 0 0; padding: 0 2px; border: 0; }
+html:root body.campus-ui #campus-main .campus-reset small { font-size: 0.8125rem; line-height: 1.5; }
+html:root body.campus-ui #campus-main .campus-reset .btn { min-height: 44px; padding: 8px 0; border: 0; background: transparent; color: var(--d-muted); text-align: left; }
+
+/* ── Pasaporte de campo ── una sola libreta: la hoja de datos arriba y, debajo del doblez cosido, los sellos y las visas. */
+html:root body.campus-ui #campus-main .ps-book { margin-inline: -8px; padding: 8px; border-radius: 24px; box-shadow: 0 24px 44px -26px var(--ps-lift), inset 0 0 0 1px rgb(255 255 255 / .07); }
+html:root[data-a11y-colors="contrast"] body.campus-ui #campus-main .ps-book { box-shadow: 0 0 0 1px var(--d-line-strong); }
+html:root body.campus-ui #campus-main .ps-page { gap: 18px; padding: 18px 16px 46px; }
+html:root body.campus-ui #campus-main .ps-page:nth-child(1) { border-radius: 16px 16px 0 0; box-shadow: inset 0 -26px 26px -28px var(--ps-fold), inset 0 -1px 0 var(--ps-fold); }
+html:root body.campus-ui #campus-main .ps-page:nth-child(2) { border-radius: 0; box-shadow: inset 0 26px 26px -28px var(--ps-fold); }
+html:root body.campus-ui #campus-main .ps-page:last-child { border-radius: 0 0 16px 16px; }
+html:root body.campus-ui #campus-main .ps-page.is-wide { margin: 0; box-shadow: inset 0 26px 26px -28px var(--ps-fold), inset 0 1px 0 var(--ps-fold); }
+/* La costura del doblez, donde se juntan dos hojas. */
+html:root body.campus-ui #campus-main .ps-page + .ps-page::after { content: ""; position: absolute; top: 0; right: 10px; left: 10px; height: 2px; background: repeating-linear-gradient(to right, color-mix(in srgb, var(--d-text) 34%, transparent) 0 14px, transparent 14px 22px); }
+html:root body.campus-ui #campus-main .ps-page .ps-folio { right: 0; bottom: 16px; left: 0; font-size: 16px; text-align: center; }
+
+/* La hoja de datos: papel claro, la foto a la izquierda, los datos con su etiqueta encima y los dos renglones de código al pie. */
+html:root body.campus-ui #campus-main .ps-owner { position: relative; isolation: isolate; display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: start; gap: 0 16px; min-height: 0; margin: -18px -16px 4px; padding: 14px 16px 0; overflow: hidden; border-radius: 16px 16px 0 0; background: var(--ps-paper); color: var(--ps-ink); box-shadow: inset 0 -22px 22px -24px rgb(0 50 42 / .5); }
+html:root body.campus-ui #campus-main .ps-owner::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ps-ink); opacity: 1; -webkit-mask: url('../media/contornos.svg') 60% 30% / 200% auto; mask: url('../media/contornos.svg') 60% 30% / 200% auto; pointer-events: none; }
+html:root body.campus-ui #campus-main .ps-owner::after { content: ""; position: absolute; top: 46px; right: -34px; z-index: -1; width: 168px; height: 168px; background: url('../media/solara-flor.png') center / contain no-repeat; opacity: .3; pointer-events: none; }
+html:root body.campus-ui #campus-main .ps-owner-text { display: contents; }
+html:root body.campus-ui #campus-main .ps-kicker { grid-column: 1 / -1; flex-wrap: nowrap; gap: 8px; margin: 0 0 16px; color: var(--ps-ink); font: 600 0.75rem/1.4 var(--d-font); letter-spacing: .1em; }
+html:root[data-a11y-scale] body.campus-ui #campus-main .ps-kicker { flex-wrap: wrap; font-size: min(0.75rem, 4.4vw); }
+html:root body.campus-ui #campus-main .ps-kicker::before { content: ""; flex: none; width: 22px; height: 22px; background: url('../media/solara-flor.png') center / contain no-repeat; filter: brightness(.42) saturate(1.5) hue-rotate(48deg); }
+html:root body.campus-ui #campus-main .ps-portrait { grid-row: 2 / span 2; grid-column: 1; width: 104px; border: 0; border-radius: 4px; box-shadow: 0 0 0 3px var(--ps-paper), 0 0 0 4px color-mix(in srgb, var(--ps-ink) 45%, transparent); font-size: 40px; }
+html:root body.campus-ui #campus-main .ps-owner h2 { grid-row: 2; grid-column: 2; margin: -2px 0 10px; color: var(--ps-ink); font: 400 min(1.5rem, 7.4vw)/1.1 var(--d-font-title); }
+html:root body.campus-ui #campus-main .ps-owner dl { grid-row: 3; grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+html:root body.campus-ui #campus-main .ps-owner dl > div { display: block; flex: 0 1 auto; padding: 0; border: 0; }
+html:root body.campus-ui #campus-main .ps-owner dl > div:first-child:not(:nth-last-child(2)) { flex-basis: 100%; }
+html:root body.campus-ui #campus-main .ps-owner dt { color: color-mix(in srgb, var(--ps-ink) 78%, var(--ps-post)); font: 500 0.75rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main .ps-owner dd { color: #26332F; font: 600 0.9375rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main .ps-demo { margin-left: auto; padding: 1px 8px; border: 1.5px solid currentColor; border-radius: 5px; color: var(--ps-post); font-size: 0.75rem; letter-spacing: .02em; text-transform: none; }
+html:root body.campus-ui #campus-main .ps-code { display: grid; gap: 2px; grid-column: 1 / -1; container-type: inline-size; margin: 16px -16px 0; padding: 10px 16px 14px; border-top: 1px solid color-mix(in srgb, var(--ps-ink) 22%, transparent); background: color-mix(in srgb, var(--ps-ink) 6%, var(--ps-paper)); color: #26332F; font: 500 clamp(13px, 2.6vw, 17px)/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+html:root body.campus-ui #campus-main .ps-code span { display: block; overflow: hidden; letter-spacing: calc(100cqi / 32 - 1ch); white-space: nowrap; }
+
+/* Los sellos, de dos en dos y parejos. El que falta es solo su lugar en la hoja: más suave. */
+html:root body.campus-ui #campus-main .ps-stamps { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7rem, 40%)), 1fr)); gap: 14px 12px; }
+html:root[data-a11y-scale] body.campus-ui #campus-main .ps-stamps { grid-auto-rows: auto; }
+html:root body.campus-ui #campus-main .ps-stamps .ps-foot { font: 500 0.75rem/1.3 var(--d-font); letter-spacing: 0; text-transform: none; }
+html:root body.campus-ui #campus-main .ps-stamps .ps-open { filter: drop-shadow(0 6px 8px var(--ps-lift)); }
+html:root body.campus-ui #campus-main .ps-slot { justify-content: flex-start; gap: 4px; min-height: 0; padding: 22px 10px calc(24px + 1.375rem); border: 1.5px dashed color-mix(in srgb, var(--d-line-strong) 70%, transparent); border-radius: 6px; }
+html:root body.campus-ui #campus-main .ps-slot .ps-slot-icon { width: 44px; height: 44px; margin-bottom: 4px; border: 0; background: var(--m-soft); color: var(--d-muted); }
+html:root body.campus-ui #campus-main .ps-slot strong { margin: 0; color: var(--d-text); font: 400 1.0625rem/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main .ps-slot-todo { font-size: 0.8125rem; line-height: 1.4; }
+html:root body.campus-ui #campus-main .ps-slot-foot { right: 12px; bottom: 12px; left: 12px; gap: 8px; color: var(--d-muted); font-size: 0.75rem; }
+@media (min-width: 560px) {
+    html:root:not([data-a11y-scale]) body.campus-ui #campus-main .ps-stamps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    html:root:not([data-a11y-scale]) body.campus-ui #campus-main .ps-visas ul:not([data-one="true"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Visas */
+html:root body.campus-ui #campus-main .ps-visas { gap: 14px; min-height: 0; }
+html:root body.campus-ui #campus-main .ps-visas h2 { font: 400 min(1.375rem, 8.5vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main .ps-visas ul { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+html:root body.campus-ui #campus-main .ps-visa { min-height: 104px; padding: 14px 18px; }
+html:root body.campus-ui #campus-main .ps-visa .ps-visa-top { font-size: 0.75rem; letter-spacing: .08em; }
+html:root body.campus-ui #campus-main .ps-visa.is-pending { min-height: 92px; border: 1.5px dashed color-mix(in srgb, var(--d-line-strong) 70%, transparent); }
+html:root body.campus-ui #campus-main .ps-visa.is-pending strong { color: var(--d-text); font-weight: 400; }
+html:root body.campus-ui #campus-main .ps-visa.is-pending .ps-visa-top { letter-spacing: 0; text-transform: none; }
+
+/* ── Historial académico ── */
+html:root body.campus-ui #campus-main[data-view="historial"] .uni-actions { display: flex; flex-wrap: nowrap; gap: 8px; margin: 0 calc(var(--m-gutter) * -1); padding: 2px var(--m-gutter); overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: var(--m-gutter); scrollbar-width: none; }
+html:root body.campus-ui #campus-main[data-view="historial"] .uni-actions::-webkit-scrollbar { display: none; }
+html:root body.campus-ui #campus-main[data-view="historial"] .uni-actions > .btn { flex: none; min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: 0.875rem; white-space: nowrap; }
+html:root body.campus-ui #campus-main[data-view="historial"] .uni-actions > .btn-primary { order: -1; }
+html:root body.campus-ui #campus-main[data-view="historial"] > .campus-quiet { margin-top: -12px; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main[data-view="historial"] .uni-stack { gap: var(--m-gap); }
+html:root body.campus-ui #campus-main[data-view="historial"] .uni-stack > .campus-quiet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; padding: 14px 16px 4px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); color: var(--d-text); }
+
+/* Tus cursos: cada uno con su avance y, debajo, sus datos en dos columnas (la etiqueta encima del dato). */
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-table { display: block; box-sizing: border-box; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-table tr { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px 16px; padding: 16px; border: 0; }
+html:root[data-a11y-scale] body.campus-ui #campus-main[data-view="historial"] .rec-table tr { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7rem, 40%)), 1fr)); }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-table tr + tr { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-table :is(th, td) { display: block; min-width: 0; padding: 0; }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-table tbody th { grid-column: 1 / -1; order: -2; font: 600 1rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-table small { font-size: 0.8125rem; line-height: 1.4; }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-table td::before { display: block; margin-bottom: 1px; font: 400 0.8125rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-table td > div { font: 500 0.875rem/1.4 var(--d-font); overflow-wrap: anywhere; text-wrap: balance; }
+/* El avance, la tercera casilla: el dato a la derecha y la barra a todo el ancho. */
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-table td:nth-child(3) { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto; order: -1; align-items: baseline; gap: 6px 12px; }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-table td:nth-child(3):not(:has(.rec-progress)) { display: none; } /* un curso que ya no está no tiene avance que mostrar */
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-table :is(td:nth-child(3) > div, .rec-progress) { display: contents; }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-progress > span:first-child { font: 600 0.8125rem/1.4 var(--d-font); text-align: right; }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-progress .cpl-bar { grid-column: 1 / -1; }
+/* Sin horas que mostrar, el certificado queda solo en su renglón: su etiqueta va al lado. */
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-table td:last-child:nth-child(odd) { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 0 12px; }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-table .campus-tag { padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--d-accent); font: 600 0.875rem/1.4 var(--d-font); text-align: left; }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-table .campus-tag[data-status="soon"] { color: var(--d-text); font-weight: 500; }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-table td .muted { font-weight: 400; }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-folio { position: relative; white-space: normal; }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-folio::after { content: ""; position: absolute; inset: -14px -8px; }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-note { margin: 12px 0 0; padding: 0 2px; line-height: 1.5; }
+
+/* Qué te falta: una lista de filas cortas; lo que es igual en todos los cursos se lee una sola vez, al final. */
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-needs { display: block; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-needs > li { padding: 14px 16px; border: 0; border-radius: 0; background: transparent; }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-needs > li + li { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-needs > li:has(~ li .need-same) .need-same { display: none; }
+html:root body.campus-ui #campus-main[data-view="historial"] .rec-needs h3 { margin: 0 0 8px; font: 600 0.9375rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main[data-view="historial"] .need-list { gap: 12px; }
+html:root body.campus-ui #campus-main[data-view="historial"] .need-list li { position: relative; gap: 10px; }
+html:root body.campus-ui #campus-main[data-view="historial"] .need-list strong { font: 500 0.875rem/1.45 var(--d-font); }
+html:root body.campus-ui #campus-main[data-view="historial"] .need-list p { line-height: 1.5; }
+html:root body.campus-ui #campus-main[data-view="historial"] .need-list p a { position: relative; font-weight: 600; text-decoration: none; }
+html:root body.campus-ui #campus-main[data-view="historial"] .need-list .need-same p a { display: inline-block; }
+html:root body.campus-ui #campus-main[data-view="historial"] .need-list p a::after { content: ""; position: absolute; inset: -12px -8px; }
+html:root body.campus-ui #campus-main[data-view="historial"] .need-list .need-same { margin: 2px -16px 0; padding: 14px 16px 0; border-top: 1px solid var(--d-line); }
+
+/* Constancia: una lista con el botón de descargar a la derecha; la primera fila es la de todos los cursos. */
+html:root body.campus-ui #campus-main .rec-letters-box > .campus-section-head { flex-flow: column nowrap; align-items: stretch; gap: 12px; }
+html:root body.campus-ui #campus-main .rec-letters-box > .campus-section-head > .btn { flex-direction: row-reverse; justify-content: space-between; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0 0 -12px; padding: 8px 16px; border: 1px solid var(--d-line); border-radius: var(--m-r) var(--m-r) 0 0; background: var(--d-alt); color: var(--d-accent); font-size: 0.9375rem; text-align: left; }
+html:root body.campus-ui #campus-main .rec-letters-box > .campus-section-head > .btn .cp-icon { width: 22px; height: 22px; margin-right: 1px; }
+html:root body.campus-ui #campus-main .rec-letters { display: block; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main .rec-letters-box > .campus-section-head:has(> .btn) + .rec-letters { border-top: 0; border-radius: 0 0 var(--m-r) var(--m-r); }
+html:root body.campus-ui #campus-main .rec-letters > li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 0 12px; padding: 10px 6px 10px 16px; border: 0; border-radius: 0; background: transparent; }
+html:root body.campus-ui #campus-main .rec-letters > li + li { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .rec-letters strong { font: 500 0.9375rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main .rec-letters small { margin-top: 1px; font-size: 0.8125rem; line-height: 1.4; }
+/* El nombre del botón lo sigue leyendo el lector de pantalla; a la vista queda la flecha, y toda la fila se toca. */
+html:root body.campus-ui #campus-main .rec-letters .btn { width: 44px; min-height: 44px; gap: 0; padding: 0; border: 0; background: transparent; color: var(--d-accent); font-size: 0; }
+html:root body.campus-ui #campus-main .rec-letters .btn .cp-icon { width: 22px; height: 22px; }
+html:root body.campus-ui #campus-main .rec-letters .btn::after { content: ""; position: absolute; inset: 0; }
+
+/* ── Certificados ── */
+html:root body.campus-ui #campus-main[data-view="certificados"] .campus-page-links { margin: 10px 0 0; }
+html:root body.campus-ui #campus-main[data-view="certificados"] .campus-page-links .campus-more { display: inline-block; line-height: 1.4; }
+html:root body.campus-ui #campus-main[data-view="certificados"] .campus-page-links .cp-icon { display: inline-block; margin-left: 2px; vertical-align: -3px; }
+/* El certificado se luce arriba, sobre las curvas de nivel; debajo, sus datos y qué hacer con él. Tocar el papel también lo abre. */
+html:root body.campus-ui #campus-main[data-view="certificados"] .campus-section-head:has(> .btn) { flex-flow: column nowrap; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+html:root body.campus-ui #campus-main[data-view="certificados"] .campus-section-head > .btn { min-height: 44px; padding: 8px 18px; border-radius: 999px; }
+html:root body.campus-ui #campus-main .campus-certs { gap: 16px; }
+html:root body.campus-ui #campus-main .campus-certs li.campus-cert { position: relative; display: block; padding: 0; overflow: hidden; border: 1px solid var(--d-line); border-radius: 24px; background: var(--d-alt); }
+html:root body.campus-ui #campus-main .cert-paper { isolation: isolate; padding: 16px 14px 18px; background: color-mix(in srgb, var(--d-bg) 45%, var(--d-alt)); }
+html:root[data-theme="light"] body.campus-ui #campus-main .cert-paper { background: color-mix(in srgb, var(--d-accent) 20%, var(--d-alt)); } /* en el modo claro el papel necesita un fondo más oscuro para resaltar */
+html:root body.campus-ui #campus-main .cert-paper::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--d-accent); opacity: .2; pointer-events: none; -webkit-mask: url('../media/contornos.svg') center / 34rem no-repeat; mask: url('../media/contornos.svg') center / 34rem no-repeat; }
+html:root body.campus-ui #campus-main .cert-paper .cert-canvas { border-radius: 4px; box-shadow: 0 1px 2px rgb(0 0 0 / .2), 0 14px 26px -14px rgb(0 0 0 / .6); }
+html:root body.campus-ui #campus-main .cert-side { gap: 0; padding: 16px 16px 0; }
+html:root body.campus-ui #campus-main .cert-state { padding: 4px 12px 4px 8px; }
+html:root body.campus-ui #campus-main .cert-side h3 { margin: 10px 0 0; color: var(--d-text); font: 400 min(1.5rem, 8vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main .cert-facts { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7rem, 40%)), 1fr)); gap: 12px 16px; margin: 14px 0 0; padding: 0; border: 0; }
+html:root body.campus-ui #campus-main .cert-facts div { display: block; font-size: 0.875rem; line-height: 1.4; }
+html:root body.campus-ui #campus-main .cert-facts dt { font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main .cert-facts dd { font-weight: 500; text-align: left; overflow-wrap: anywhere; }
+html:root body.campus-ui #campus-main .cert-facts .cert-folio { font-size: 0.8125rem; letter-spacing: 0; line-height: 1.5; }
+html:root body.campus-ui #campus-main .cert-actions { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.75rem, 40%)), 1fr)); gap: 10px; margin: 18px 0 16px; }
+html:root body.campus-ui #campus-main .cert-actions > :not([data-certificate], [data-certificate-share]) { grid-column: 1 / -1; }
+html:root body.campus-ui #campus-main .cert-actions .btn { position: static; padding-inline: 8px; }
+html:root body.campus-ui #campus-main .cert-actions .btn-primary { min-height: 52px; font-size: 1rem; }
+html:root:not([data-a11y-scale]) body.campus-ui #campus-main .cert-actions > :is([data-certificate], [data-certificate-share]) { gap: 8px; padding-inline: 4px; font-size: clamp(0.875rem, 3.9vw, 0.9375rem); } /* «Ver en grande» cabe en un renglón desde 360 px */
+html:root body.campus-ui #campus-main .cert-actions [data-certificate]::after { content: ""; position: absolute; inset: 0 0 auto; aspect-ratio: 1100 / 850; cursor: zoom-in; }
+/* Lo demás son filas: un ícono y su nombre, de lado a lado de la tarjeta. */
+html:root body.campus-ui #campus-main :is(.cert-actions > :is(.btn-linkedin, [data-copy-verify]), .cert-side > [data-review]) { justify-content: flex-start; gap: 14px; box-sizing: border-box; width: auto; min-height: 52px; margin: 0 -16px; padding: 8px 16px; border: 0; border-top: 1px solid var(--d-line); border-radius: 0; background: transparent; color: var(--d-text); font: 500 0.9375rem/1.35 var(--d-font); text-align: left; }
+html:root body.campus-ui #campus-main :is(.cert-actions > :is(.btn-linkedin, [data-copy-verify]), .cert-side > [data-review]) .cp-icon { flex: none; width: 22px; height: 22px; color: var(--d-accent); }
+html:root body.campus-ui #campus-main .cert-actions:has(> [data-copy-verify]) { margin-bottom: 0; }
+html:root body.campus-ui #campus-main .cert-actions > .btn-linkedin { margin-top: 6px; }
+html:root body.campus-ui #campus-main .cert-actions > [data-copy-verify] { margin-top: -10px; }
+html:root body.campus-ui #campus-main .cert-actions > .btn-linkedin.d-soon { opacity: .6; }
+html:root body.campus-ui #campus-main .cert-actions > .d-soon-note { margin: -20px 0 0 36px; padding-bottom: 14px; font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main .cert-revoked { padding: 12px 14px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--d-danger) 13%, transparent); }
+html:root body.campus-ui #campus-main .cert-side > .cert-review { display: grid; justify-items: start; margin: 0 -16px; padding: 14px 16px 6px; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .cert-side .cert-reviewed { margin: 0; }
+html:root body.campus-ui #campus-main .cert-side .cert-review-note { font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main .cert-side .cert-review-edit { text-decoration: none; }
+
+/* En progreso: una lista; toda la fila lleva a la clase que sigue. */
+html:root body.campus-ui #campus-main .campus-cert-next { display: block; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main .campus-cert-next > li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 14px 16px; border: 0; border-radius: 0; background: transparent; }
+html:root body.campus-ui #campus-main .campus-cert-next > li + li { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .campus-cert-next li > div { gap: 2px; }
+html:root body.campus-ui #campus-main .campus-cert-next .campus-eyebrow { order: 1; color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .campus-cert-next strong { font: 600 0.9375rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main .campus-cert-next small { display: none; } /* repite, en cada curso, lo que ya dice el encabezado */
+html:root body.campus-ui #campus-main .campus-cert-next .cpl-bar { order: 2; margin-top: 8px; }
+html:root body.campus-ui #campus-main .campus-cert-next .btn { justify-self: start; min-height: 0; padding: 4px 0; border: 0; background: transparent; color: var(--d-accent); font-size: 0.875rem; }
+html:root body.campus-ui #campus-main .campus-cert-next .btn::after { content: ""; position: absolute; inset: 0; }
+
+/* Verificador de folio */
+html:root body.campus-ui #campus-main .campus-verify { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+html:root body.campus-ui #campus-main .campus-verify h2 { font: 400 min(1.375rem, 8.5vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main .campus-verify p.muted { margin: 6px 0 0; font-size: 0.875rem; line-height: 1.5; }
+html:root body.campus-ui #campus-main .campus-verify-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 16px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main .campus-verify-form label { position: static; width: auto; height: auto; margin: 0 0 6px; overflow: visible; clip-path: none; color: var(--d-text); font: 600 0.8125rem/1.4 var(--d-font); white-space: normal; }
+html:root body.campus-ui #campus-main .campus-verify-form input { width: 100%; box-sizing: border-box; min-height: 52px; background: var(--d-bg); font-size: min(1rem, 7.6vw); letter-spacing: .04em; }
+html:root body.campus-ui #campus-main .campus-verify-form input[aria-invalid="true"] { border-color: var(--d-danger); }
+html:root body.campus-ui #campus-main .campus-verify-form .btn { width: 100%; margin-top: 12px; }
+html:root body.campus-ui #campus-main .campus-verify-form .form-message { order: 0; margin: 10px 0 0; line-height: 1.45; }
+
+/* ── Ventanas ── la base las vuelve hojas que suben desde abajo; aquí va lo propio de las de esta zona. */
+/* Un aviso (imagen descargada, enlace copiado) sale arriba: abajo taparía los botones de la hoja. */
+html:root body.campus-ui > :is(#stamp-dialog, #certificate-dialog, #certificate-share) .campus-toasts { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
+
+/* El sello en grande */
+html:root body.campus-ui > :is(#stamp-dialog, #certificate-share).ps-dialog > :is(.ps-dialog-body, .cert-share-body) { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 28px var(--m-gutter) 20px; }
+html:root body.campus-ui > :is(#stamp-dialog, #certificate-share).ps-dialog > :is(.ps-dialog-body, .cert-share-body)::before { content: ""; position: absolute; top: 8px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 99px; background: var(--d-line-strong); }
+html:root body.campus-ui > :is(#stamp-dialog, #certificate-share).ps-dialog .icon-btn.ps-dialog-close { top: 12px; right: 8px; z-index: 1; }
+html:root body.campus-ui > #stamp-dialog.ps-dialog .ps-dialog-body > .ps-stamp { justify-self: center; width: min(62vw, 256px, 36dvh); margin-bottom: 4px; }
+html:root body.campus-ui > #stamp-dialog.ps-dialog h2 { font-size: min(1.75rem, 9vw); }
+html:root body.campus-ui > #stamp-dialog.ps-dialog .ps-dialog-text p { margin-top: 6px; line-height: 1.5; text-wrap: balance; }
+html:root body.campus-ui > #stamp-dialog.ps-dialog .ps-dialog-text .ps-dialog-date { margin-top: 4px; }
+html:root body.campus-ui > #stamp-dialog.ps-dialog .ps-dialog-actions { gap: 10px; margin-top: 20px; }
+html:root body.campus-ui > #stamp-dialog.ps-dialog .ps-dialog-steps { grid-template-columns: 44px 1fr 44px; margin-top: 12px; font-size: 0.875rem; }
+html:root body.campus-ui > #stamp-dialog.ps-dialog .ps-dialog-steps .icon-btn { width: 44px; height: 44px; border: 1px solid var(--d-line-strong); border-radius: 50%; background: transparent; }
+
+/* El certificado, a pantalla completa: el papel en medio y las acciones abajo, donde llega el pulgar. */
+html:root body.campus-ui > #certificate-dialog.certificate-dialog[open]:has(.is-diploma) { inset: 0; display: flex; flex-direction: column; max-height: none; padding-top: env(safe-area-inset-top); border: 0; border-radius: 0; box-shadow: none; }
+html:root body.campus-ui > #certificate-dialog.certificate-dialog:has(.is-diploma) > .section-dialog-head { flex: none; padding: 6px 8px 6px var(--m-gutter); }
+html:root body.campus-ui > #certificate-dialog.certificate-dialog:has(.is-diploma) > .section-dialog-head::before { display: none; }
+html:root body.campus-ui > #certificate-dialog.certificate-dialog > .certificate-body:has(.is-diploma) { display: flex; flex: 1; flex-direction: column; padding: 0 var(--m-gutter) 20px; }
+html:root body.campus-ui > #certificate-dialog .certificate.is-diploma { position: relative; isolation: isolate; display: grid; flex: 1; align-content: center; margin: 0 calc(var(--m-gutter) * -1); padding: 20px 12px; overflow: hidden; background: color-mix(in srgb, var(--d-alt) 55%, var(--d-bg)); }
+html:root[data-theme="light"] body.campus-ui > #certificate-dialog .certificate.is-diploma { background: color-mix(in srgb, var(--d-accent) 20%, var(--d-alt)); }
+html:root body.campus-ui > #certificate-dialog .certificate.is-diploma::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--d-accent); opacity: .16; pointer-events: none; -webkit-mask: url('../media/contornos.svg') center / 44rem no-repeat; mask: url('../media/contornos.svg') center / 44rem no-repeat; }
+html:root body.campus-ui > #certificate-dialog .certificate.is-diploma canvas { box-shadow: 0 2px 4px rgb(0 0 0 / .2), 0 24px 44px -20px rgb(0 0 0 / .7); }
+html:root body.campus-ui > #certificate-dialog.certificate-dialog .certificate-actions .btn { gap: 8px; padding-inline: 8px; }
+html:root body.campus-ui > #certificate-dialog .certificate-language { border-color: var(--d-line); background: var(--d-alt); }
+html:root body.campus-ui > #certificate-dialog .certificate-language > button { min-height: 44px; font-size: 0.875rem; }
+
+/* Compartir el certificado, cuando el teléfono no tiene su propio menú para compartir imágenes. */
+html:root body.campus-ui > #certificate-share.ps-dialog h2 { padding-right: 48px; font-size: min(1.375rem, 8vw); line-height: 1.25; }
+html:root body.campus-ui > #certificate-share.ps-dialog canvas { border-radius: 10px; }
+html:root body.campus-ui > #certificate-share.ps-dialog .cert-share-texts { overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui > #certificate-share.ps-dialog .cert-share-texts > div { gap: 2px; padding: 14px 16px 4px; }
+html:root body.campus-ui > #certificate-share.ps-dialog .cert-share-texts > div:first-child { border-top: 0; }
+html:root body.campus-ui > #certificate-share.ps-dialog .cert-share-texts dt { font-size: 0.8125rem; }
+html:root body.campus-ui > #certificate-share.ps-dialog .cert-share-texts dd { font-size: 0.875rem; }
+html:root body.campus-ui > #certificate-share.ps-dialog .cert-share-texts .btn { min-height: 44px; margin: 0; padding: 0; border: 0; background: transparent; color: var(--d-accent); font-size: 0.875rem; }
+
+/* El teléfono acostado: casi no hay alto, así que el sello o el papel quedan a un lado, enteros, y los botones al otro. */
+@media (min-width: 480px) and (max-height: 480px) {
+    html:root body.campus-ui > #stamp-dialog.ps-dialog > .ps-dialog-body { grid-template-columns: 200px minmax(0, 1fr); gap: 24px; }
+    html:root body.campus-ui > #stamp-dialog.ps-dialog .ps-dialog-body > .ps-stamp { width: 200px; }
+    html:root body.campus-ui > #certificate-dialog.certificate-dialog > .certificate-body:has(.is-diploma) { display: grid; grid-template-columns: minmax(0, 1fr) max(200px, 11rem); gap: 0 16px; padding-bottom: 0; }
+    html:root body.campus-ui > #certificate-dialog .certificate.is-diploma { justify-items: center; margin-right: 0; padding-block: 12px; }
+    html:root body.campus-ui > #certificate-dialog .certificate.is-diploma canvas { width: min(100%, (100dvh - 84px) * 1100 / 850); }
+    html:root body.campus-ui > #certificate-dialog .is-diploma + .certificate-tools { align-self: center; margin: 0; padding: 12px 0; }
+    html:root body.campus-ui > #certificate-share.ps-dialog canvas { justify-self: center; width: min(100%, 110dvh); }
+}

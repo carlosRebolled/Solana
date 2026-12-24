@@ -2,7 +2,10 @@
 // cursos terminados. Los datos vienen de rewards.js (servidor o, en la demostración, este navegador).
 import { tr, esc } from './ui.js';
 import { ask } from './ask.js';
-import { rules, creditState, tasks, describe, creditsText, creditMoney, inviteCard, number, submitReview, accountName, setupInviteCopy } from './rewards.js';
+import { calm } from './motion.js';
+import { isPhone } from './campus-celular.js';
+import { shareLink, shareNotice } from './share-link.js';
+import { rules, creditState, tasks, describe, creditsText, creditMoney, inviteCard, number, submitReview, accountName, setupInviteCopy, referralLink } from './rewards.js';
 import { signName } from './home-content.js';
 
 const svg = (path) => `<svg class="cp-icon" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
@@ -19,11 +22,11 @@ const ICONS = {
 const icon = (name) => svg(ICONS[name] ?? '');
 const day = (value) => (value ? new Intl.DateTimeFormat(tr('es-CR', 'en-US'), { dateStyle: 'medium' }).format(new Date(value)) : '');
 
-// Saldo en la barra lateral, junto a la racha.
-export function creditsChip() {
+// Saldo junto a la racha: arriba y, en el celular, en Inicio y en el menú. `main`: el de arriba, el único con id.
+export function creditsChip({ main = false } = {}) {
     if (!rules.enabled && !creditState().balance) return '';
     const { balance } = creditState();
-    return `<a class="campus-credits" id="campus-credits" href="#creditos" title="${tr('Mis créditos', 'My credits')}">${icon('coin')} ${number(balance)}<span class="sr-only"> ${tr('créditos', 'credits')}</span></a>`;
+    return `<a class="campus-credits"${main ? ' id="campus-credits"' : ''} href="#creditos" title="${tr('Mis créditos', 'My credits')}">${icon('coin')} ${number(balance)}<span class="sr-only"> ${tr('créditos', 'credits')}</span></a>`;
 }
 
 function taskRow(task) {
@@ -54,6 +57,9 @@ function historyBox(history) {
         </section>`;
 }
 
+// En el celular el enlace se manda con el menú del teléfono (WhatsApp, correo, lo que tenga). En pantallas anchas se copia.
+const shareButton = (code) => (code ? `<button class="btn btn-primary rw-share solo-celular" type="button" data-share-invite="${esc(referralLink(code))}">${tr('Compartir mi enlace', 'Share my link')}</button>` : '');
+
 // Sección «Mis créditos».
 export function creditsView() {
     setupInviteCopy();
@@ -75,7 +81,7 @@ export function creditsView() {
                     <div><dt>${tr('Amigos que compraron', 'Friends who bought')}</dt><dd>${number(state.rewarded)}</dd></div></dl>` : ''}
             </section>
             ${historyBox(history)}</div>
-            <section class="credits-invite" id="invitar" aria-labelledby="credits-invite-title">${inviteCard({ code: state.code, titleId: 'credits-invite-title' })}</section>
+            <section class="credits-invite" id="invitar" aria-labelledby="credits-invite-title">${inviteCard({ code: state.code, titleId: 'credits-invite-title', footer: shareButton(state.code) })}</section>
         </div>
         <section class="campus-box" aria-labelledby="credits-tasks-title">
             <div class="campus-section-head is-tight"><h2 id="credits-tasks-title">${tr('Cómo ganar créditos', 'How to earn credits')}</h2></div>
@@ -184,7 +190,24 @@ export function setupCreditsUI(afterReview) {
     document.addEventListener('click', (event) => {
         const button = event.target.closest('[data-review]');
         if (button) openReview(button.dataset.review, button.dataset.title, afterReview);
+        const share = event.target.closest('[data-share-invite]');
+        if (share) sendInvite(share);
+        // En el celular la invitación queda más arriba, en la misma página: la tarea «Invita a un amigo» lleva hasta ella.
+        const card = isPhone() && event.target.closest('a[href="#creditos/invitar"]') && document.getElementById('invitar');
+        if (!card) return;
+        event.preventDefault();
+        card.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
+        const title = card.querySelector('h2');
+        title.tabIndex = -1;
+        title.focus({ preventScroll: true });
     });
+}
+
+async function sendInvite(button) {
+    const url = button.dataset.shareInvite;
+    const result = await shareLink(url, tr('Te invito a Solara Field School', 'Join me at Solara Field School'));
+    const status = button.closest('.rw-card')?.querySelector('.rw-copied');
+    if (status) status.textContent = shareNotice(result, url, tr);
 }
 
 export const earnedToast = (earned) => ({ title: `+${creditsText(earned)}`, html: `<a href="#creditos">${tr('Ver mis créditos', 'View my credits')}</a>` });

@@ -10,6 +10,7 @@ import { fold, icsMoment, icsText } from './calendar-file.js';
 import { addDates, datesChanged } from './campus-dates.js';
 import { demoStudentCalls, onDemoCalls } from './demo-calls.js';
 import { CallProblem, PROBLEMS, TOPICS, cleanOptions, dayIn } from './call-rules.js';
+import { isPhone } from './campus-celular.js';
 import { card, dayText, deviceZone, shortText, timeText, untilText } from './campus-calls-view.js';
 
 const PATH = '/api/me/calls';
@@ -72,13 +73,22 @@ function draw({ focus = '' } = {}) {
     const html = card(calls, ui);
     if (html !== drawn || !root.firstElementChild) {
         const active = root.contains(document.activeElement) ? document.activeElement : null;
+        const days = root.querySelector('.call-days')?.scrollLeft;
         const mark = active && ['name', 'data-call-date', 'data-call-time', 'data-call-day', 'data-call-month', 'data-call-step'].map((name) => (active.hasAttribute(name) ? `[${name}="${CSS.escape(active.getAttribute(name))}"]${active.type === 'radio' ? `[value="${CSS.escape(active.value)}"]` : ''}` : '')).find(Boolean);
         root.innerHTML = html;
         drawn = html;
-        if (mark && !focus) root.querySelector(mark)?.focus({ preventScroll: true });
+        showDay(root.querySelector('.call-days'), days);
+        // Los días están dos veces: en el mes y, en el celular, en la fila que se desliza. Vale el que se ve.
+        if (mark && !focus) [...root.querySelectorAll(mark)].find((node) => node.getClientRects().length)?.focus({ preventScroll: true });
         else if (active && !focus && !root.contains(document.activeElement)) root.querySelector('#call-title')?.focus({ preventScroll: true });
     }
     if (focus === '#call-title') reveal(); else if (focus) root.querySelector(focus)?.focus();
+}
+// La fila de días del celular sigue por donde iba; recién abierta, muestra el día elegido.
+function showDay(row, from) {
+    if (!row) return;
+    const day = row.querySelector('[aria-pressed="true"]');
+    row.scrollLeft = from ?? (day ? day.offsetLeft - row.offsetLeft - 16 : 0);
 }
 // Lleva el cursor al título y, si no se ve, la página baja o sube hasta dejarlo debajo de la barra de arriba.
 function reveal(always = false) {
@@ -91,12 +101,17 @@ function reveal(always = false) {
     box().style.scrollMarginTop = `${Math.round(bar) + 12}px`;
     box().scrollIntoView({ block: 'start' });
 }
-// El enlace al pie del chat: en la ventana y en pantallas angostas la tarjeta no está al lado.
+// El enlace al pie del chat: en la ventana y en pantallas angostas la tarjeta no está al lado. En el celular va en la cabecera, en
+// una o dos palabras; su nombre completo lo dice el lector de pantalla.
 function foot() {
-    for (const link of document.querySelectorAll('[data-chat="call"]')) {
-        const call = calls.data?.call;
+    const call = calls.data?.call;
+    const text = call?.status === 'confirmed' ? tr(`Tu llamada: ${shortText(call.start)}`, `Your call: ${shortText(call.start)}`) : call?.status === 'proposed' ? tr('Elige la fecha de tu llamada', 'Pick a date for your call') : call ? tr('Ver tu llamada', 'View your call') : tr('Agendar una llamada', 'Schedule a call');
+    for (const link of document.querySelectorAll('[data-chat="call"], [data-chat-call]')) {
         link.hidden = Boolean(calls.data?.staff);
-        link.textContent = call?.status === 'confirmed' ? tr(`Tu llamada: ${shortText(call.start)}`, `Your call: ${shortText(call.start)}`) : call?.status === 'proposed' ? tr('Elige la fecha de tu llamada', 'Pick a date for your call') : call ? tr('Ver tu llamada', 'View your call') : tr('Agendar una llamada', 'Schedule a call');
+        if (!link.hasAttribute('data-chat-call')) { link.textContent = text; continue; }
+        link.dataset.status = call?.status ?? '';
+        link.setAttribute('aria-label', text);
+        link.lastElementChild.textContent = call?.status === 'proposed' ? tr('Elige la fecha', 'Pick a date') : call ? tr('Tu llamada', 'Your call') : tr('Llamada', 'Call');
     }
 }
 const go = (step, error = '') => { ui.step = step; ui.error = error; draw({ focus: error ? '' : '#call-title' }); };
@@ -172,6 +187,9 @@ export function callFile(call, now = new Date()) {
 }
 
 function onClick(event) {
+    // Tocar «Agendar una llamada» en el celular, estando ya en #chat/llamada, no cambia la dirección: hay que llevar a la tarjeta igual.
+    const here = event.target.closest('a[href="#chat/llamada"]');
+    if (here && isPhone() && location.hash === '#chat/llamada') setTimeout(() => reveal(true), 0);
     const button = event.target.closest('button');
     if (!button || !box()?.contains(button)) return;
     const { data } = calls;

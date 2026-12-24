@@ -1,0 +1,456 @@
+/* ── Campus en el celular: tu cuenta y tu cuaderno ── Mi perfil, Mis créditos, Pagos y facturación, Mis notas y Mis salidas.
+   Sigue la base (celular-campus.css): el título sobre el fondo, una sola superficie por lista y los márgenes en px. La página la
+   carga solo hasta 640 px: la tableta, la computadora y lo impreso no cambian. El papel (.hoja) conserva sus colores (--h-*). */
+
+/* ══ Lo que comparten ══ */
+/* La lista de siempre: una superficie, filas separadas por una línea. */
+html:root body.campus-ui #campus-main :is(.credit-tasks, .credit-history, .pay-list, .pay-billing, .session-list, .campus-mini-stats, .out-list), html:root body.campus-ui #campus-main :is(.notes-blank, .notes-days) > ul { display: block; overflow: hidden; margin: 0; padding: 0; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); list-style: none; }
+/* Una tarjeta principal por pantalla: las mismas curvas de nivel de Inicio. */
+html:root body.campus-ui #campus-main :is(.profile-preview, .credits-balance) { position: relative; isolation: isolate; overflow: hidden; border: 1px solid var(--d-line); border-radius: 24px; background: var(--d-alt); }
+html:root body.campus-ui #campus-main :is(.profile-preview, .credits-balance)::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--d-accent); opacity: .2; pointer-events: none;
+    -webkit-mask: url('../media/contornos.svg') right -8rem top -10rem / 34rem no-repeat; mask: url('../media/contornos.svg') right -8rem top -10rem / 34rem no-repeat; }
+/* Listas para elegir: la misma flecha en todos los teléfonos. */
+html:root body.campus-ui #campus-main[data-view] :is(.profile-field, .out-course) select { appearance: none; padding-right: 40px; background-image: linear-gradient(45deg, transparent calc(50% - 1px), var(--d-accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)), linear-gradient(-45deg, transparent calc(50% - 1px), var(--d-accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); background-position: right 21px center, right 15px center; background-size: 7px 7px; background-repeat: no-repeat; text-overflow: ellipsis; }
+
+/* La fila que se toca se aclara entera, y con el teclado su marca queda por dentro de la lista, que recorta lo que se sale. */
+html:root body.campus-ui #campus-main :is(.credit-task:has(a:active), .notes-blank li:has(button:active), .campus-mini-stats + p:has(a:active), .campus-stats > div:has(a:active)) { background: color-mix(in srgb, var(--d-accent) 9%, var(--d-alt)); }
+html:root body.campus-ui #campus-main :is(.out-row, .notes-day, .credit-more > summary):focus-visible { outline-offset: -4px; border-radius: 16px; }
+html:root body.campus-ui #campus-main :is(a.credit-task-go, .notes-blank li button, .campus-mini-stats + p a, .campus-stats dd > a):focus-visible { outline: 0; }
+html:root body.campus-ui #campus-main :is(a.credit-task-go, .notes-blank li button, .campus-mini-stats + p a, .campus-stats dd > a):focus-visible::after { outline: 2px solid var(--d-accent); outline-offset: -4px; border-radius: 16px; }
+
+/* ══ Mi perfil ══ */
+/* Una sola columna. Las cajas se abren para que la barra de guardar acompañe todo el formulario, no solo la primera parte. */
+html:root body.campus-ui #campus-main .profile-form { display: flex; flex-direction: column; align-items: stretch; gap: 20px; }
+html:root body.campus-ui #campus-main #profile-form > :is(.profile-identity, .profile-aside) { display: contents; }
+html:root body.campus-ui #campus-main .profile-card { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+html:root body.campus-ui #campus-main .profile-card h2 { margin: 0; font: 400 min(1.375rem, 8.5vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main #profile-form :is(#profile-id-title, .profile-card:not(.profile-identity)) { margin-top: 12px; }
+
+/* Cómo apareces: la foto, el nombre y cómo te describes. */
+html:root body.campus-ui #campus-main .profile-preview { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 0 16px; padding: 16px; }
+html:root body.campus-ui #campus-main .profile-photo { grid-row: 1 / span 2; align-self: center; border-radius: 50%; }
+html:root body.campus-ui #campus-main .profile-preview .campus-avatar.is-large { width: 72px; height: 72px; font-size: 26px; }
+html:root body.campus-ui #campus-main :is(.profile-preview-text, .profile-photo-actions) { display: contents; }
+html:root body.campus-ui #campus-main .profile-preview-name { align-self: end; font: 400 min(1.375rem, 8vw)/1.2 var(--d-font-title); overflow-wrap: anywhere; }
+html:root body.campus-ui #campus-main .profile-preview #profile-preview-role { align-self: start; margin: 4px 0 0; font-size: 0.875rem; line-height: 1.4; overflow-wrap: anywhere; }
+html:root body.campus-ui #campus-main .profile-photo-actions > * { grid-column: 1 / -1; }
+html:root body.campus-ui #campus-main #profile-photo-pick { margin-top: 16px; }
+html:root body.campus-ui #campus-main #profile-photo-remove { justify-self: center; min-height: 44px; padding: 0 16px; font: 600 0.875rem/1.3 var(--d-font); text-decoration: none; }
+html:root body.campus-ui #campus-main #profile-photo-remove[hidden] { display: none; }
+html:root body.campus-ui #campus-main .profile-preview .profile-hint { margin-top: 10px; }
+html:root body.campus-ui #campus-main .profile-preview .profile-error { grid-column: 1 / -1; margin-top: 10px; }
+
+/* Campos: el nombre encima, 48 px para tocar y la ayuda debajo. */
+html:root body.campus-ui #campus-main .profile-field { gap: 6px; }
+html:root body.campus-ui #campus-main :is(.profile-field > label:not(.profile-check), .profile-colors legend) { font: 600 0.875rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main :is(#profile-form, .profile-form > form) :is(input, select, textarea) { scroll-margin-block: 128px 210px; } /* con su nombre a la vista y por encima de la barra de guardar */
+html:root body.campus-ui #campus-main .profile-field input:placeholder-shown { text-overflow: ellipsis; }
+html:root body.campus-ui #campus-main .profile-field textarea { min-height: 124px; line-height: 1.5; }
+html:root body.campus-ui #campus-main .profile-hint { font-size: 0.8125rem; line-height: 1.5; }
+html:root body.campus-ui #campus-main .profile-error { font-size: 0.8125rem; line-height: 1.45; }
+html:root body.campus-ui #campus-main .profile-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+html:root body.campus-ui #campus-main .profile-colors { gap: 14px; }
+html:root body.campus-ui #campus-main .profile-colors legend { margin-bottom: 10px; }
+html:root body.campus-ui #campus-main .color-swatch > span[aria-hidden] { width: 44px; height: 44px; border-radius: 50%; font-size: 14px; }
+html:root body.campus-ui #campus-main .color-swatch input:checked + span { box-shadow: 0 0 0 3px var(--d-bg), 0 0 0 5px var(--d-text); }
+
+/* Intereses */
+html:root body.campus-ui #campus-main .profile-interests { gap: 8px; }
+html:root body.campus-ui #campus-main .interest-chip span { box-sizing: border-box; min-height: 44px; padding: 8px 16px; border-color: var(--d-line); border-radius: 999px; background: var(--d-alt); font: 500 0.875rem/1.3 var(--d-font); }
+html:root body.campus-ui #campus-main .interest-chip input:checked + span { border-color: var(--d-accent); background: var(--d-accent); font-weight: 600; }
+
+/* La meta, la velocidad y el paso automático: tres filas de una lista, con su valor a la derecha. */
+html:root body.campus-ui #campus-main #profile-form .profile-row.is-ruled { display: block; overflow: hidden; padding: 0; border: 1px solid var(--d-line); border-bottom: 0; border-radius: var(--m-r) var(--m-r) 0 0; background: var(--d-alt); }
+html:root body.campus-ui #campus-main .is-ruled .profile-field { display: grid; grid-template-columns: minmax(0, 1fr) clamp(88px, 5rem, 108px); align-items: center; gap: 2px 16px; padding: 12px 16px; }
+html:root body.campus-ui #campus-main .is-ruled .profile-field + .profile-field { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .is-ruled .profile-field > label { grid-column: 1; font: 500 0.9375rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main .is-ruled .profile-field > .profile-hint { grid-column: 1; }
+html:root body.campus-ui #campus-main .is-ruled .profile-field > :is(input, select) { grid-column: 2; grid-row: 1; box-sizing: border-box; width: 100%; background-color: color-mix(in srgb, var(--d-bg) 55%, var(--d-alt)); }
+html:root body.campus-ui #campus-main .is-ruled .profile-field:has(.profile-hint) > :is(input, select) { grid-row: 1 / span 2; }
+html:root body.campus-ui #campus-main .is-ruled .profile-field > input { text-align: center; }
+html:root body.campus-ui #campus-main .is-ruled .profile-field > .profile-error { grid-column: 1 / -1; margin-top: 6px; }
+html:root body.campus-ui #campus-main .profile-check { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; box-sizing: border-box; padding: 12px 16px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); font: 500 0.9375rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .is-ruled + .profile-check { margin-top: -20px; border-radius: 0 0 var(--m-r) var(--m-r); }
+/* La casilla se ve como un interruptor: se acierta sin mirar. */
+html:root body.campus-ui #campus-main .profile-check input[type="checkbox"] { appearance: none; box-sizing: border-box; flex: none; order: 1; width: 52px; height: 32px; min-height: 0; margin: 0; padding: 0; border: 1.5px solid var(--d-line-strong); border-radius: 999px; background: radial-gradient(circle, var(--d-muted) 9px, transparent 10px) -10px 50% / 100% 100% no-repeat; cursor: pointer; }
+html:root body.campus-ui #campus-main .profile-check input[type="checkbox"]:checked { border-color: var(--d-accent); background: var(--d-accent) radial-gradient(circle, var(--d-accent-ink) 11px, transparent 12px) 10px 50% / 100% 100% no-repeat; }
+html:root body.campus-ui #campus-main .profile-check input[type="checkbox"]:focus-visible { outline: 2px solid var(--d-accent); outline-offset: 3px; }
+
+/* Guardar: a todo el ancho al final de lo que se edita y, si hay cambios, siempre a la vista encima de la barra de abajo. */
+html:root body.campus-ui #campus-main .profile-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 16px; margin: 0; padding: 0; border: 0; }
+html:root body.campus-ui #campus-main .profile-actions > * { grid-column: 1 / -1; }
+html:root body.campus-ui #campus-main .profile-actions .btn-primary { width: 100%; min-height: 52px; font-size: 1rem; }
+html:root body.campus-ui #campus-main .profile-status { margin: 0; font-size: 0.8125rem; line-height: 1.4; }
+html:root body.campus-ui #campus-main .profile-actions > .profile-status { margin-top: 10px; text-align: center; }
+html:root body.campus-ui #campus-main .profile-status:empty { display: none; }
+html:root body.campus-ui #campus-main #profile-form .profile-actions { order: 1; margin-top: 4px; }
+html:root body.campus-ui #campus-main #profile-form .profile-account { order: 2; }
+html:root body.campus-ui #campus-main #profile-discard { min-height: 44px; margin-right: -12px; padding: 0 12px; border: 0; background: transparent; color: var(--d-accent); font-size: 0.875rem; }
+html:root body.campus-ui #campus-main #profile-discard:disabled { display: none; }
+html:root body.campus-ui #campus-main #profile-form:has(#profile-discard:enabled) .profile-actions { position: var(--m-stick); bottom: calc(var(--campus-tabbar-h) + var(--campus-sync-h, 0px)); z-index: 5; margin-inline: calc(var(--m-gutter) * -1); padding: 4px var(--m-gutter) 12px; border-top: 1px solid var(--d-line); background: var(--d-bg); box-shadow: 0 -10px 24px -8px rgb(0 0 0 / .28); }
+html:root body.campus-ui #campus-main #profile-form:has(#profile-discard:enabled) .profile-status { grid-column: 1; grid-row: 1; margin: 0; text-align: left; }
+html:root body.campus-ui #campus-main #profile-form:has(#profile-discard:enabled) #profile-discard { grid-column: 2; grid-row: 1; }
+html:root body.campus-ui:has(#profile-discard:enabled) .campus-toasts { bottom: calc(var(--campus-tabbar-h, 0px) + var(--campus-sync-h, 0px) + 124px); } /* los avisos saltan por encima de la barra de guardar */
+/* Con el teléfono acostado hay poca altura: la barra de guardar ocupa un solo renglón. */
+@media (max-height: 480px) {
+    html:root body.campus-ui #campus-main :is(#profile-form, .profile-form > form) :is(input, select, textarea) { scroll-margin-block: 96px 140px; }
+    html:root body.campus-ui #campus-main #profile-form:has(#profile-discard:enabled) .profile-actions { grid-template-columns: minmax(0, 1fr) auto auto; padding-block: 8px; }
+    html:root body.campus-ui #campus-main #profile-form:has(#profile-discard:enabled) #profile-save { grid-column: 3; grid-row: 1; width: auto; min-height: 44px; }
+    html:root body.campus-ui:has(#profile-discard:enabled) .campus-toasts { bottom: calc(var(--campus-tabbar-h, 0px) + var(--campus-sync-h, 0px) + 72px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html:root:not([data-a11y-calm]) body.campus-ui #campus-main #profile-form:has(#profile-discard:enabled) .profile-actions { animation: m-aparece 180ms ease-out; }
+    html:root:not([data-a11y-calm]) body.campus-ui #campus-main .profile-check input[type="checkbox"] { transition: background-position 160ms ease-out, background-color 160ms ease-out, border-color 160ms ease-out; }
+    html:root:not([data-a11y-calm]) body.campus-ui #campus-main .credit-more > summary::after { transition: transform 160ms ease-out; }
+}
+
+/* Cuenta: dos datos y el camino a los pagos, en filas. */
+html:root body.campus-ui #campus-main .campus-mini-stats { border-bottom: 0; border-radius: var(--m-r) var(--m-r) 0 0; }
+html:root body.campus-ui #campus-main .campus-mini-stats > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; padding: 14px 16px; border: 0; border-radius: 0; background: transparent; }
+html:root body.campus-ui #campus-main .campus-mini-stats > div + div { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .campus-mini-stats dt { color: var(--d-muted); font: 400 0.875rem/1.4 var(--d-font); letter-spacing: 0; text-transform: none; }
+html:root body.campus-ui #campus-main .campus-mini-stats dd { margin: 0; font: 500 0.9375rem/1.4 var(--d-font); overflow-wrap: break-word; }
+html:root body.campus-ui #campus-main .profile-account p { font-size: 0.8125rem; line-height: 1.55; }
+html:root body.campus-ui #campus-main .campus-mini-stats + p { position: relative; margin-top: -20px; padding: 14px 44px 14px 16px; border: 1px solid var(--d-line); border-radius: 0 0 var(--m-r) var(--m-r); background: var(--d-alt); color: var(--d-text); }
+html:root body.campus-ui #campus-main .campus-mini-stats + p::after { content: ""; position: absolute; top: calc(50% - 4px); right: 20px; width: 7px; height: 7px; border: solid var(--d-muted); border-width: 1.75px 1.75px 0 0; transform: rotate(45deg); }
+html:root body.campus-ui #campus-main .campus-mini-stats + p { font-size: 0; } /* a la vista queda el enlace; el lector de pantalla lee la frase entera */
+html:root body.campus-ui #campus-main .campus-mini-stats + p a { color: var(--d-text); font: 500 0.9375rem/1.4 var(--d-font); text-decoration: none; }
+html:root body.campus-ui #campus-main .campus-mini-stats + p a::after { content: ""; position: absolute; inset: 0; }
+
+/* Con cuenta real: los datos del registro, la contraseña y dónde está abierta. */
+html:root body.campus-ui #campus-main .profile-form > form.profile-card, html:root body.campus-ui #campus-main #password-none { margin-top: 12px; }
+html:root body.campus-ui #campus-main .profile-card-head { gap: 6px; }
+html:root body.campus-ui #campus-main #password-none { gap: 4px; }
+html:root body.campus-ui #campus-main :is(#password-none, #sessions-list) > p { margin: 0; }
+html:root body.campus-ui #campus-main .profile-phone { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 8px; }
+html:root body.campus-ui #campus-main .profile-field > .profile-check + .profile-hint { padding: 0 2px; }
+html:root body.campus-ui #campus-main .link-btn { min-height: 44px; font: 600 0.875rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .profile-actions .link-btn { margin-top: 6px; text-align: center; }
+html:root body.campus-ui #campus-main .profile-actions > span.profile-hint { margin-top: 10px; text-align: center; }
+/* La ayuda para elegir la contraseña aparece al empezar a escribirla. */
+html:root body.campus-ui #campus-main .pw-meter { gap: 8px; margin-top: -10px; font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main .profile-field:has(#password-new:invalid:not(:focus)) + .pw-meter { display: none; }
+html:root body.campus-ui #campus-main .pw-match { margin-top: -12px; font-size: 0.8125rem; }
+
+html:root body.campus-ui #campus-main #sessions-list { gap: 12px; }
+html:root body.campus-ui #campus-main .session-list li { grid-template-columns: 36px minmax(0, 1fr); gap: 0 14px; padding: 14px 16px; }
+html:root body.campus-ui #campus-main .session-list li + li { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .session-list li:has(> .btn) { padding-bottom: 4px; }
+html:root body.campus-ui #campus-main .session-icon { display: grid; align-self: start; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--m-soft); color: var(--d-accent); }
+html:root body.campus-ui #campus-main .session-icon .cp-icon { width: 20px; height: 20px; }
+html:root body.campus-ui #campus-main .session-list small { display: block; margin-top: 1px; font-size: 0.8125rem; line-height: 1.45; }
+html:root body.campus-ui #campus-main .session-list li > .btn { grid-column: 2; justify-self: start; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--d-accent); font: 600 0.8125rem/1.3 var(--d-font); }
+html:root body.campus-ui #campus-main .session-actions { display: grid; gap: 4px; }
+html:root body.campus-ui #campus-main .session-actions > * { justify-content: center; width: 100%; }
+
+/* ══ Mis créditos ══ */
+html:root body.campus-ui #campus-main[data-view="creditos"] .campus-page-head { gap: 0; }
+html:root body.campus-ui #campus-main .campus-notice { margin: 0; }
+html:root body.campus-ui #campus-main :is(.credits-top, .credits-side) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--m-gap); margin: 0; min-width: 0; }
+/* El saldo */
+html:root body.campus-ui #campus-main .credits-balance { display: block; padding: 20px; }
+html:root body.campus-ui #campus-main .credits-balance h2.campus-eyebrow { color: var(--d-muted); font: 500 0.875rem/1.4 var(--d-font); letter-spacing: 0; text-transform: none; }
+html:root body.campus-ui #campus-main .credits-amount { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin: 6px 0 0; color: var(--d-text); font: 400 1.125rem/1.3 var(--d-font-title); }
+html:root body.campus-ui #campus-main .credits-amount strong { display: block; font: 400 min(3.5rem, 21vw)/1.1 var(--d-font-title); letter-spacing: -.02em; }
+html:root body.campus-ui #campus-main .credits-value { margin: 6px 0 0; font: 600 0.9375rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .credits-balance > .muted { margin: 4px 0 0; font-size: 0.8125rem; line-height: 1.5; }
+html:root body.campus-ui #campus-main .credits-balance > .btn { width: 100%; margin: 18px 0 0; min-height: 52px; font-size: 1rem; text-align: center; }
+html:root body.campus-ui #campus-main .credits-referrals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; width: auto; margin: 20px -20px -20px; padding: 0; border-top: 1px solid var(--d-line); background: color-mix(in srgb, var(--d-bg) 35%, transparent); }
+html:root body.campus-ui #campus-main .credits-referrals > div { display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; padding: 14px 16px 16px 20px; }
+html:root body.campus-ui #campus-main .credits-referrals > div + div { padding-left: 16px; border-left: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .credits-referrals dt { font: 400 0.8125rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main .credits-referrals dd { order: -1; margin: 0; font: 400 1.5rem/1.2 var(--d-font-title); }
+
+/* Movimientos: los últimos y, en la misma lista, los anteriores plegados. */
+html:root body.campus-ui #campus-main .credit-history li { flex-wrap: nowrap; align-items: center; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .credit-history li:first-child { border-top: 0; }
+html:root body.campus-ui #campus-main .credit-history-text { flex: 1 1 0; min-width: 0; font: 400 0.9375rem/1.4 var(--d-font); overflow-wrap: anywhere; }
+html:root body.campus-ui #campus-main .credit-history-text small { margin-top: 1px; font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main .credit-history-amount { font: 600 0.9375rem/1.4 var(--d-font); white-space: nowrap; }
+html:root body.campus-ui #campus-main .credit-history:has(+ .credit-more) { border-bottom: 0; border-radius: var(--m-r) var(--m-r) 0 0; }
+html:root body.campus-ui #campus-main .credit-more { overflow: hidden; margin: 0; border: 1px solid var(--d-line); border-radius: 0 0 var(--m-r) var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main .credit-more > summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; box-sizing: border-box; padding: 10px 16px; font: 600 0.875rem/1.35 var(--d-font); list-style: none; }
+html:root body.campus-ui #campus-main .credit-more > summary::-webkit-details-marker { display: none; }
+html:root body.campus-ui #campus-main .credit-more > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin: -4px 4px 0 12px; border: solid currentColor; border-width: 0 1.75px 1.75px 0; transform: rotate(45deg); }
+html:root body.campus-ui #campus-main .credit-more[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+html:root body.campus-ui #campus-main .credit-more > .credit-history { border-width: 1px 0 0; border-radius: 0; }
+
+/* Invita y gana: qué se gana, los tres pasos y el enlace. */
+html:root body.campus-ui #campus-main .credits-invite { scroll-margin-top: calc(var(--m-top-h) + var(--env-banner-h, 0px) + 12px); }
+html:root body.campus-ui #campus-main .rw-card { gap: 0; padding: 20px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main .rw-hero { min-height: 72px; padding: 0 88px 0 0; overflow: visible; border-radius: 0; background: transparent; }
+html:root body.campus-ui #campus-main .rw-pill { display: block; min-height: 0; padding: 0; background: transparent; color: var(--d-accent); font: 600 0.8125rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .rw-card .rw-title { max-width: none; margin: 2px 0 0; font: 400 min(1.375rem, 8.5vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main .rw-sub { max-width: none; margin-top: 4px; font-size: 0.875rem; line-height: 1.4; }
+html:root body.campus-ui #campus-main .rw-mark { top: 50%; right: -4px; width: 76px; height: 76px; filter: none; }
+html:root[data-theme="light"] body.campus-ui #campus-main .rw-mark { filter: brightness(.45) saturate(1.4) hue-rotate(40deg); }
+html:root body.campus-ui #campus-main .rw-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* los pasos y el enlace se entienden solos */
+html:root body.campus-ui #campus-main .rw-steps { gap: 0; margin: 14px 0 0; }
+html:root body.campus-ui #campus-main .rw-steps li { gap: 14px; padding: 10px 0; border-top: 1px solid var(--d-line); font-size: 0.875rem; line-height: 1.45; }
+html:root body.campus-ui #campus-main .rw-steps strong { font-weight: 600; }
+html:root body.campus-ui #campus-main .rw-icon { width: 20px; height: 20px; color: var(--d-accent); }
+html:root body.campus-ui #campus-main .rw-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; min-height: 52px; box-sizing: border-box; margin-top: 6px; padding: 3px 3px 3px 14px; border: 1px solid var(--d-line-strong); border-radius: var(--m-btn); background: color-mix(in srgb, var(--d-bg) 55%, var(--d-alt)); }
+html:root body.campus-ui #campus-main .rw-link .rw-icon { display: none; }
+html:root body.campus-ui #campus-main .rw-url { font-size: 0.875rem; }
+html:root body.campus-ui #campus-main .rw-card .rw-link .rw-button { width: auto; min-height: 44px; padding: 0 14px; border-radius: 11px; font: 600 0.875rem/1.2 var(--d-font); }
+html:root body.campus-ui #campus-main .rw-card:has(.rw-share) .rw-link .rw-button { background: transparent; color: var(--d-accent); }
+html:root body.campus-ui #campus-main .rw-copied { margin: 8px 0 0; font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main .rw-share { width: 100%; min-height: 52px; margin-top: 10px; font-size: 1rem; }
+html:root body.campus-ui #campus-main .rw-fine { order: 1; margin: 14px 0 0; font-size: 0.75rem; line-height: 1.5; }
+
+/* Cómo ganar créditos: la fila entera lleva a hacerlo. Arriba, la tarea y lo que se gana; debajo, a todo el ancho, en qué consiste. */
+html:root body.campus-ui #campus-main .credit-task { position: relative; grid-template-columns: 36px minmax(0, 1fr) auto 16px; align-items: start; justify-items: start; gap: 0 14px; padding: 14px 16px; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .credit-task:first-child { border-top: 0; }
+html:root body.campus-ui #campus-main .credit-task-icon { grid-row: 1 / span 3; width: 36px; height: 36px; border: 0; border-radius: 12px; background: var(--m-soft); }
+html:root body.campus-ui #campus-main .credit-task-icon .cp-icon { width: 20px; height: 20px; }
+html:root body.campus-ui #campus-main :is(.credit-task-text, .credit-task-amount) { display: contents; font: 600 0.9375rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main .credit-task-text strong { grid-column: 2; grid-row: 1; font: inherit; }
+html:root body.campus-ui #campus-main .credit-task-text small { grid-column: 2 / -1; grid-row: 2; margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.45; }
+html:root body.campus-ui #campus-main .credit-task-amount small { grid-column: 2 / -1; grid-row: 3; margin: 4px 0 0; color: var(--d-text); font: 500 0.75rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .credit-task-go { position: static; grid-column: 4; grid-row: 1; justify-self: end; justify-content: end; min-width: 0; min-height: 0; width: 16px; height: 1.25rem; padding: 0; border: 0; border-radius: 0; color: var(--d-muted); font-size: 0; }
+html:root body.campus-ui #campus-main a.credit-task-go::before { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 1.75px 1.75px 0 0; transform: rotate(45deg); }
+html:root body.campus-ui #campus-main a.credit-task-go::after { content: ""; position: absolute; inset: 0; }
+html:root body.campus-ui #campus-main .credit-task-go.is-done { color: var(--d-accent); }
+html:root body.campus-ui #campus-main .credit-task-go.is-done .cp-icon { flex: none; width: 20px; height: 20px; }
+
+/* Con la letra grande, el enlace de invitación ocupa su renglón. */
+@container seccion (max-width: 17rem) {
+    html:root body.campus-ui #campus-main .rw-link { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 10px 14px 2px; }
+    html:root body.campus-ui #campus-main .rw-card .rw-link .rw-button { justify-self: start; padding: 0; }
+    html:root body.campus-ui #campus-main .profile-phone { grid-template-columns: minmax(0, 1fr); }
+}
+/* Y en los teléfonos más angostos, lo que se gana baja al último renglón: así no se parte el nombre de la tarea. */
+@container seccion (max-width: 11rem) {
+    html:root body.campus-ui #campus-main .credit-task-text strong { grid-column: 2 / 4; }
+    html:root body.campus-ui #campus-main .credit-task-amount { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; grid-column: 2 / -1; grid-row: 3; padding-top: 4px; }
+    html:root body.campus-ui #campus-main .credit-task-amount small { margin: 0; }
+}
+
+/* ══ Pagos y facturación ══ */
+html:root body.campus-ui #campus-main .campus-stats > div:has(dd > a) { position: relative; }
+html:root body.campus-ui #campus-main[data-view="pagos"] .campus-stats dd { font-size: min(1.5rem, 6.4vw); } /* un monto entero en un renglón */
+@container seccion (max-width: 17rem) { html:root body.campus-ui #campus-main[data-view="pagos"] .campus-stats dd { font-size: min(1.5rem, 10vw); } }
+html:root body.campus-ui #campus-main .campus-stats dd > a { color: inherit; text-decoration: none; }
+html:root body.campus-ui #campus-main .campus-stats dd > a::after { content: ""; position: absolute; inset: 0; }
+/* Cursos del carrito y de acceso gratuito */
+html:root body.campus-ui #campus-main .pay-list li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; padding: 12px 16px; border-top: 1px solid var(--d-line); font: 500 0.9375rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main .pay-list li:first-child { border-top: 0; }
+html:root body.campus-ui #campus-main .pay-list img { grid-row: 1 / span 2; width: 56px; height: 56px; border-radius: 14px; }
+html:root body.campus-ui #campus-main .pay-list li > :is(span, strong) { grid-column: 2; min-width: 0; }
+html:root body.campus-ui #campus-main .pay-list li > span { align-self: end; }
+html:root body.campus-ui #campus-main .pay-list li > strong { align-self: start; color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .pay-list .icon-btn { grid-column: 3; grid-row: 1 / span 2; width: 44px; height: 44px; margin-right: -12px; color: var(--d-muted); }
+html:root body.campus-ui #campus-main .pay-pending > .campus-section-head > strong { flex: none; font: 600 1rem/1.3 var(--d-font); }
+html:root body.campus-ui #campus-main #pay-now { width: 100%; min-height: 52px; margin-top: 12px; font-size: 1rem; }
+/* Método y datos de facturación */
+html:root body.campus-ui #campus-main .campus-two .campus-section-head .campus-sub { margin-top: 2px; font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main .campus-two .campus-section-head:has(.campus-link-btn) { align-items: flex-start; }
+html:root body.campus-ui #campus-main .campus-section-head > .campus-link-btn { flex: none; margin: -8px 0; font-weight: 600; }
+html:root body.campus-ui #campus-main .pay-method-box { grid-template-columns: 36px minmax(0, 1fr); gap: 0 14px; padding: 14px 16px 4px; }
+html:root body.campus-ui #campus-main .pay-method-icon { align-self: start; width: 36px; height: 36px; border: 0; border-radius: 12px; background: var(--m-soft); }
+html:root body.campus-ui #campus-main .pay-method-icon .cp-icon { width: 20px; height: 20px; }
+html:root body.campus-ui #campus-main .pay-method-box strong { font: 600 0.9375rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main .pay-method-box small { margin-top: 2px; font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main .pay-method-box .campus-soon-wrap { grid-column: 2; flex-flow: row wrap; align-items: center; gap: 0 10px; }
+html:root body.campus-ui #campus-main .pay-billing { padding: 0; }
+html:root body.campus-ui #campus-main .pay-billing > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; padding: 13px 16px; }
+html:root body.campus-ui #campus-main .pay-billing > div + div { border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .pay-billing dt { font: 400 0.875rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .pay-billing dd { min-width: 0; margin: 0; font: 500 0.9375rem/1.4 var(--d-font); }
+
+/* Pedidos: una sola lista. Curso y número a la izquierda, monto y estado a la derecha, y las dos acciones en un renglón. */
+html:root body.campus-ui #campus-main .table-wrap:has(.pay-table) { overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); container: pedidos / inline-size; }
+html:root body.campus-ui #campus-main .pay-table { font: 400 0.875rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main .pay-table :is(th, td) { display: block; padding: 0; border: 0; }
+html:root body.campus-ui #campus-main .pay-table tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 4px; margin: 0; padding: 16px 16px 6px; border: 0; border-top: 1px solid var(--d-line); border-radius: 0; }
+html:root body.campus-ui #campus-main .pay-table tbody tr:first-child { border-top: 0; }
+/* El nombre de cada dato queda para el lector de pantalla: aquí se entienden por su lugar. */
+html:root body.campus-ui #campus-main .pay-table :is(th, td)[data-label] { position: relative; }
+html:root body.campus-ui #campus-main .pay-table :is(th, td)[data-label]::before { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html:root body.campus-ui #campus-main .pay-table tbody th { grid-column: 1 / span 2; grid-row: 1; padding-right: 12px; font: 600 0.9375rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main .pay-table tbody th small { margin-top: 2px; font-size: 0.8125rem; line-height: 1.4; }
+html:root body.campus-ui #campus-main .pay-table tbody td:nth-child(4) { grid-column: 3; grid-row: 1; justify-self: end; font-size: 0.9375rem; line-height: 1.35; text-align: right; }
+html:root body.campus-ui #campus-main .pay-table tbody td:is(:nth-child(1), :nth-child(3)) { grid-row: 2; align-self: center; color: var(--d-muted); font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main .pay-table tbody td:nth-child(1)::after { content: "·"; margin-left: 4px; }
+html:root body.campus-ui #campus-main .pay-table tbody td:nth-child(3) { grid-column: 2; }
+html:root body.campus-ui #campus-main .pay-table tbody td:nth-child(5) { grid-column: 3; grid-row: 2; justify-self: end; }
+html:root body.campus-ui #campus-main .pay-table tbody td:nth-child(6) { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 0 24px; margin-top: 2px; }
+html:root body.campus-ui #campus-main .pay-table td > .campus-link-btn { width: auto; font: 600 0.8125rem/1.3 var(--d-font); }
+html:root body.campus-ui #campus-main .pay-ask { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html:root body.campus-ui #campus-main .pay-table tfoot tr { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 14px 16px; border: 0; border-top: 1px solid var(--d-line); border-radius: 0; background: color-mix(in srgb, var(--d-bg) 35%, transparent); }
+html:root body.campus-ui #campus-main .pay-table tfoot :is(th, td) { font: 600 0.9375rem/1.4 var(--d-font); }
+html:root body.campus-ui #campus-main :is(.pay-help, .pay-note) { margin: 12px 2px 0; font-size: 0.8125rem; line-height: 1.55; }
+
+/* Con la letra grande no caben el curso y el monto juntos: cada dato baja a su renglón. */
+@container pedidos (max-width: 16rem) {
+    html:root body.campus-ui #campus-main .pay-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+    html:root body.campus-ui #campus-main .pay-table tbody :is(th, td) { flex: 1 1 100%; }
+    html:root body.campus-ui #campus-main .pay-table tbody th { padding: 0; }
+    html:root body.campus-ui #campus-main .pay-table tbody td:nth-child(4) { order: 1; flex: 1 0 auto; text-align: left; }
+    html:root body.campus-ui #campus-main .pay-table tbody td:nth-child(5) { order: 1; flex: none; }
+    html:root body.campus-ui #campus-main .pay-table tbody td:is(:nth-child(1), :nth-child(3)) { order: 2; }
+    html:root body.campus-ui #campus-main .pay-table tbody td:nth-child(6) { order: 3; }
+    html:root body.campus-ui #campus-main .pay-table tbody td:nth-child(1)::after { content: none; }
+    html:root body.campus-ui #campus-main .pay-table tfoot tr { flex-wrap: wrap; gap: 0 16px; }
+}
+
+/* ══ El cuaderno ══ Donde se escribe, el papel va de borde a borde: lo escrito queda alineado con el título y usa todo el ancho.
+   Donde solo se asoma (la última salida, el ejemplo) es una tarjeta más de la página. */
+html:root body.campus-ui #campus-main .book { --row: 30px; margin-inline: calc(var(--m-gutter) * -1); border-radius: 0; }
+html:root[data-a11y-scale] body.campus-ui #campus-main .book { --row: 1.75rem; }
+html:root body.campus-ui #campus-main .book-page { gap: 20px; padding: 18px 16px 20px; }
+html:root body.campus-ui #campus-main .book :is(dt, .book-fact > label, .book-sky legend) { font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main .book .book-fact > label small { font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main .book :is(textarea.book-lines, .book-fact > :is(input, select)):focus { border-radius: 6px; } /* el borde de lo que se escribe, sin esquinas duras */
+
+/* ══ Mis notas ══ */
+html:root body.campus-ui #campus-main .campus-notes-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+html:root body.campus-ui #campus-main .campus-filter { box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; padding: 0 14px; border: 1px solid var(--d-line-strong); border-radius: var(--m-r-s); background: var(--d-alt); }
+html:root body.campus-ui #campus-main .campus-filter .cp-icon { flex: none; width: 20px; height: 20px; }
+html:root body.campus-ui #campus-main .campus-filter input { min-height: 46px; }
+html:root body.campus-ui #campus-main .notes-list { gap: var(--m-gap); }
+html:root body.campus-ui #campus-main .notes-book { scroll-margin-block: calc(var(--m-top-h) + var(--env-banner-h, 0px) + 16px) 16px; } /* «Nueva nota» llega con el título a la vista */
+/* Título y accesos en un renglón */
+html:root body.campus-ui #campus-main .notes-book > header { align-items: center; gap: 0 16px; margin: 0 0 8px; }
+html:root body.campus-ui #campus-main .notes-book > header h2 { flex: 1 1 8.5rem; min-width: 0; font: 400 min(1.25rem, 8vw)/1.2 var(--d-font-title); overflow-wrap: break-word; }
+html:root body.campus-ui #campus-main .notes-tools { flex: none; flex-wrap: nowrap; gap: 18px; } /* si no caben junto al título, bajan los dos */
+html:root body.campus-ui #campus-main .notes-tools .campus-link-btn { gap: 4px; font-weight: 600; }
+html:root body.campus-ui #campus-main .notes-book .book-page { gap: 12px; padding-bottom: 16px; }
+html:root body.campus-ui #campus-main .notes-book .book-lines { height: calc(var(--row) * 5); min-height: calc(var(--row) * 5); padding-bottom: var(--row); }
+/* Comienzos: una fila que se desliza */
+html:root body.campus-ui #campus-main .notes-foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+html:root body.campus-ui #campus-main .notes-foot > span { flex-wrap: nowrap; gap: 8px; margin-inline: -16px; padding: 2px 16px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+html:root body.campus-ui #campus-main .notes-foot > span::-webkit-scrollbar { display: none; }
+html:root body.campus-ui #campus-main .notes-foot button { flex: none; min-height: 44px; padding: 0 16px 0 12px; border-color: var(--h-line); border-radius: 999px; background: var(--h-tint); font-size: 0.875rem; }
+/* Marcas de los videos: el minuto y sus botones arriba, lo escrito debajo a todo el ancho. */
+html:root body.campus-ui #campus-main .notes-book .mark-item { grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding: 4px 0 12px; }
+html:root body.campus-ui #campus-main .notes-book .mark-time { justify-self: start; min-height: 44px; font-size: 0.9375rem; }
+html:root body.campus-ui #campus-main .notes-book .mark-tools { display: flex; grid-column: 2; grid-row: 1; margin: 0 -12px 0 0; }
+html:root body.campus-ui #campus-main .notes-book .mark-tools .icon-btn { width: 44px; height: 44px; }
+html:root body.campus-ui #campus-main .notes-book .mark-text { grid-column: 1 / -1; grid-row: 2; padding: 0; line-height: 1.45; }
+html:root body.campus-ui #campus-main .notes-book .mark-edit { grid-column: 1 / -1; gap: 8px 20px; padding: 2px 0 4px; }
+html:root body.campus-ui #campus-main .notes-book .mark-edit input { min-height: 48px; padding-inline: 12px; border-radius: var(--m-r-s); background: var(--h-paper); color: var(--h-ink); }
+html:root body.campus-ui #campus-main .notes-book .mark-edit .aula-save { min-height: 44px; padding-inline: 22px; border-color: var(--h-ink); border-radius: 999px; background: var(--h-ink); color: var(--h-paper); font-size: 0.875rem; }
+html:root body.campus-ui #campus-main .notes-book .mark-edit .mark-edit-cancel { min-height: 44px; font-size: 0.875rem; text-decoration: none; }
+html:root body.campus-ui #campus-main .notes-hint.has-plate { grid-template-columns: 72px minmax(0, 1fr); align-items: start; gap: 14px; }
+html:root body.campus-ui #campus-main .notes-hint .plate { width: 72px; height: 88px; }
+html:root body.campus-ui #campus-main .notes-hint .plate-paper > span { display: none; } /* en este tamaño el nombre no cabe; es de adorno */
+html:root body.campus-ui #campus-main .notes-book .notes-hint h3 { font-size: 1.125rem; }
+html:root body.campus-ui #campus-main .notes-book .notes-hint p { margin: 4px 0 2px; font-size: 0.875rem; line-height: 1.5; }
+html:root body.campus-ui #campus-main .notes-hint a { min-height: 44px; }
+/* Cuadernos en blanco, notas del calendario y salidas: listas. */
+html:root body.campus-ui #campus-main :is(.notes-blank, .notes-days) { gap: 12px; }
+html:root body.campus-ui #campus-main .notes-blank h2 { font: 400 min(1.375rem, 8.5vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main .notes-blank li { position: relative; flex-wrap: nowrap; gap: 16px; min-height: 52px; box-sizing: border-box; padding: 4px 16px; border-top: 1px solid var(--d-line); font: 500 0.9375rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main .notes-blank li:first-child { border-top: 0; }
+html:root body.campus-ui #campus-main .notes-blank li > span { min-width: 0; padding: 8px 0; }
+html:root body.campus-ui #campus-main .notes-blank li button { font-size: 0.8125rem; font-weight: 600; }
+html:root body.campus-ui #campus-main .notes-blank li button::after { content: ""; position: absolute; inset: 0; }
+html:root body.campus-ui #campus-main .notes-day { position: relative; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 14px; padding: 12px 16px 12px 28px; border-left: 0; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .notes-days li:first-child .notes-day { border-top: 0; }
+html:root body.campus-ui #campus-main .notes-day::before { content: ""; position: absolute; top: 14px; bottom: 14px; left: 14px; width: 4px; border-radius: 99px; background: var(--tone, var(--d-accent)); }
+html:root body.campus-ui #campus-main .notes-day small { overflow: hidden; font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main .notes-day .notes-go { grid-column: 2; grid-row: 1; }
+html:root body.campus-ui #campus-main .notes-days > button { justify-content: center; }
+html:root body.campus-ui #campus-main .notes-outings { gap: 14px; padding: 14px 16px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.campus-ui #campus-main .notes-outings > .cp-icon:first-child { box-sizing: border-box; width: 36px; height: 36px; padding: 8px; border-radius: 12px; background: var(--m-soft); }
+html:root body.campus-ui #campus-main .notes-outings strong { font: 600 0.9375rem/1.35 var(--d-font); }
+html:root body.campus-ui #campus-main .notes-outings small { display: block; margin-top: 1px; font-size: 0.8125rem; line-height: 1.45; }
+
+/* ══ Mis salidas ══ */
+html:root body.campus-ui #campus-main .out-results { gap: var(--m-gap); }
+html:root body.campus-ui #campus-main .out-results > .campus-count { margin: 0 0 -12px; }
+html:root body.campus-ui #campus-main .out-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+html:root body.campus-ui #campus-main .out-bar .out-sum { font: 500 0.875rem/1.45 var(--d-font); }
+html:root body.campus-ui #campus-main .out-course select { width: 100%; min-height: 48px; padding-left: 14px; border-radius: var(--m-r-s); background-color: var(--d-alt); }
+html:root body.campus-ui #campus-main .out-asked { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 12px 12px; padding: 14px 16px 16px; border: 1px solid var(--d-line); border-radius: var(--m-r); font-size: 0.9375rem; }
+html:root body.campus-ui #campus-main .out-asked > .cp-icon { width: 20px; height: 20px; margin-top: 2px; }
+html:root body.campus-ui #campus-main .out-asked > :is(.btn, .campus-more) { grid-column: 1 / -1; }
+
+/* La última página se asoma, como una entrada de diario: el día y las horas, el lugar, el clima y lo primero que se anotó. La hoja
+   entera está a un toque, en cualquier parte del papel. Los nombres de los datos quedan para el lector de pantalla. */
+html:root body.campus-ui #campus-main .out-latest { --h-ink: #005044; --h-paper: #F3F5ED; position: relative; } /* el enlace está fuera de la hoja: necesita sus colores */
+html:root[data-theme="light"] body.campus-ui #campus-main .out-latest { --h-paper: #FCFDF9; }
+html:root body.campus-ui #campus-main :is(.out-latest, .out-example) .book { margin-inline: 0; border-radius: 14px; }
+html:root[data-theme="black"] body.campus-ui #campus-main .out-latest { --h-ink: #1A1A1A; }
+html:root[data-theme="brown"] body.campus-ui #campus-main .out-latest { --h-ink: #2A2121; --h-paper: #F6EBDD; }
+html:root body.campus-ui #campus-main .out-latest > .campus-section-head { margin-bottom: 12px; }
+html:root body.campus-ui #campus-main .out-latest :is(.book-page.is-right, .is-measures, .book-fact:has(dd > span[aria-hidden])) { display: none; }
+html:root body.campus-ui #campus-main .out-latest :is(dt, h3, .book-hint) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html:root body.campus-ui #campus-main .out-latest .book-page.is-left { gap: 12px; padding: 18px 20px calc(20px + 2.25rem); background: none; box-shadow: none; }
+html:root body.campus-ui #campus-main .out-latest .book-facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0; }
+html:root body.campus-ui #campus-main .out-latest .book-fact { flex: none; }
+html:root body.campus-ui #campus-main .out-latest .book-fact dd { min-height: 0; padding: 0; border: 0; color: var(--h-soft); font: 400 0.8125rem/1.5 var(--d-font); }
+html:root body.campus-ui #campus-main .out-latest .book-fact:is(:nth-child(2), :nth-child(3)) dd::before { content: "·"; margin-inline: 6px; }
+html:root body.campus-ui #campus-main .out-latest .book-fact:nth-child(2):not(:has(dd > span[aria-hidden])) + .book-fact dd::before { content: "–"; margin-inline: 4px; }
+html:root body.campus-ui #campus-main .out-latest .book-fact:is(.is-wide, .book-sky) { flex: 1 1 100%; }
+html:root body.campus-ui #campus-main .out-latest .book-fact.is-wide dd { padding-top: 2px; color: var(--h-ink); font: 400 min(1.5rem, 9vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main .out-latest .book-sky dd { padding-top: 8px; color: var(--h-ink); }
+html:root body.campus-ui #campus-main .out-latest .book-lines:not(.is-short) { min-height: 0; max-height: calc(var(--row) * 4); -webkit-mask: linear-gradient(#000 calc(var(--row) * 2.4), transparent calc(var(--row) * 4)); mask: linear-gradient(#000 calc(var(--row) * 2.4), transparent calc(var(--row) * 4)); }
+html:root body.campus-ui #campus-main .out-latest .book-column::after { content: none; }
+html:root body.campus-ui #campus-main .out-latest .campus-section-head > .campus-more { position: absolute; z-index: 2; inset: calc(1.65rem + 12px) 0 0; align-items: flex-end; justify-content: center; margin: 0; padding: 0 16px 18px; border-radius: 14px; background: linear-gradient(var(--h-paper), var(--h-paper)) bottom / 100% calc(20px + 2.25rem) no-repeat; text-align: center; color: var(--h-ink); }
+html:root body.campus-ui #campus-main .out-latest .campus-section-head > .campus-more::after { content: none; }
+
+/* Las demás, por año: el día grande, el lugar y una línea. */
+html:root body.campus-ui #campus-main .out-older { gap: var(--m-gap); }
+html:root body.campus-ui #campus-main .out-year > h2 { margin: 0 0 12px; font: 400 min(1.375rem, 8.5vw)/1.2 var(--d-font-title); }
+html:root body.campus-ui #campus-main .out-row { grid-template-columns: 44px minmax(0, 1fr) auto; align-items: start; gap: 2px 14px; padding: 14px 16px; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui #campus-main .out-about { display: contents; } /* así los datos y lo escrito usan también el ancho de debajo del clima */
+html:root body.campus-ui #campus-main .out-list > li:first-child .out-row { border-top: 0; }
+html:root body.campus-ui #campus-main .out-list > li:last-child .out-row { border-bottom: 0; }
+html:root body.campus-ui #campus-main .out-date { grid-row: 1 / span 3; justify-items: center; padding: 0; border: 0; font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main .out-date b { font-size: min(1.625rem, 34px); white-space: nowrap; }
+html:root body.campus-ui #campus-main .out-about strong { grid-column: 2; font: 600 0.9375rem/1.35 var(--d-font); overflow-wrap: anywhere; }
+html:root body.campus-ui #campus-main .out-about small { grid-column: 2 / -1; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:root body.campus-ui #campus-main .out-line { display: block; grid-column: 2 / -1; margin: 0; overflow: hidden; color: var(--d-text); font-size: 0.875rem; text-overflow: ellipsis; white-space: nowrap; }
+@container anio (max-width: 16rem) { html:root body.campus-ui #campus-main .out-about small { white-space: normal; } } /* con la letra grande no se corta la hora */
+html:root body.campus-ui #campus-main .out-next { display: none; } /* la pregunta está en la página y, si quedó pendiente, arriba */
+html:root body.campus-ui #campus-main .out-sky { grid-column: 3; grid-row: 1; gap: 4px; }
+html:root body.campus-ui #campus-main .out-sky .cp-icon { width: 20px; height: 20px; }
+html:root body.campus-ui #campus-main .out-privacy { font-size: 0.8125rem; }
+html:root body.campus-ui #campus-main .out-full { padding: 14px 16px; border-radius: 16px; font-size: 0.875rem; line-height: 1.5; }
+
+/* El ejemplo de quien empieza: la página entera, pero sin renglones de sobra. */
+html:root body.campus-ui #campus-main .out-example > .campus-sub { margin: 0 0 8px; font-size: 0.875rem; line-height: 1.5; }
+html:root body.campus-ui #campus-main .out-example .book-page { gap: 16px; }
+html:root body.campus-ui #campus-main .out-example .book-lines { flex: none; min-height: 0; }
+html:root body.campus-ui #campus-main .out-example .is-left .book-facts { grid-template-columns: 1.3fr 1fr 1fr; gap: 12px 14px; }
+html:root body.campus-ui #campus-main .out-example .is-left .book-fact:first-child { grid-column: auto; }
+
+/* ── Una salida abierta ── */
+html:root body.campus-ui #campus-main .out-head > div > .campus-more { display: none; } /* volver ya está en la barra de arriba */
+html:root body.campus-ui #campus-main .out-head h1 { margin-top: 0; }
+html:root body.campus-ui #campus-main .out-form .book .book-fact > :is(input, select) { min-height: 44px; font-size: max(1rem, 16px); }
+/* La fecha, las horas y el curso se ven como los demás datos también en el iPhone, que los dibuja a su manera. */
+html:root body.campus-ui #campus-main .out-form .book .book-fact > :is(select, [type="date"], [type="time"]) { -webkit-appearance: none; appearance: none; }
+html:root body.campus-ui #campus-main .out-form .book input::-webkit-date-and-time-value { text-align: left; }
+html:root body.campus-ui #campus-main .out-form .book .book-fact > select { padding-right: 28px; background: linear-gradient(45deg, transparent calc(50% - 1px), var(--h-ink) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)) right 10px center / 7px 7px no-repeat, linear-gradient(-45deg, transparent calc(50% - 1px), var(--h-ink) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)) right 4px center / 7px 7px no-repeat; }
+html:root body.campus-ui #campus-main .out-form .is-right .book-facts { grid-template-columns: minmax(0, 1fr); }
+html:root body.campus-ui #campus-main .out-form .is-right .book-fact.is-wide { grid-column: 1 / -1; }
+html:root body.campus-ui #campus-main fieldset.book-sky > div { gap: 8px; margin-top: 8px; overflow: visible; border: 0; border-radius: 0; }
+html:root body.campus-ui #campus-main fieldset.book-sky label + label { border-left: 0; }
+html:root body.campus-ui #campus-main fieldset.book-sky label > span { flex-direction: column; gap: 4px; min-height: 68px; padding: 8px 4px; border: 1.5px solid var(--h-line); border-radius: 14px; font: 500 0.8125rem/1.2 var(--d-font); }
+html:root body.campus-ui #campus-main fieldset.book-sky input:checked + span { border-color: var(--h-ink); }
+html:root body.campus-ui #campus-main fieldset.book-sky .cp-icon { width: 26px; height: 26px; }
+html:root body.campus-ui #campus-main .out-form textarea.book-lines:not(.is-short) { height: calc(var(--row) * 6); padding-bottom: var(--row); } /* siempre queda un renglón libre debajo de lo escrito */
+html:root body.campus-ui #campus-main .book-measures input { min-height: 48px; font-size: max(1rem, 16px); }
+html:root body.campus-ui #campus-main .out-steps .campus-more { min-height: 44px; }
+
+/* ══ Ventanas ══ la hoja que sube es de la base; aquí, lo de adentro. */
+html:root body.campus-ui > #photo-dialog .photo-zoom input { min-height: 44px; }
+/* Recibo con varios cursos: cada uno en su renglón, con su precio a la derecha. */
+html:root body.campus-ui > #certificate-dialog .receipt dd:has(.receipt-items) { flex: 1 1 100%; }
+html:root body.campus-ui > #certificate-dialog .receipt-items { gap: 6px; margin-top: 4px; }
+html:root body.campus-ui > #certificate-dialog .receipt-items li { align-items: baseline; }
+html:root body.campus-ui > #certificate-dialog .receipt-items li > span:first-child { flex: 1 1 min(9rem, 100%); }
+/* Registro de campo: elegir salidas con filas grandes. */
+html:root body.campus-ui > .out-record .out-record-body { gap: 14px; }
+html:root body.campus-ui > .out-record .out-record-body > p:first-child { font-size: 0.875rem; line-height: 1.5; }
+html:root body.campus-ui > .out-record .out-pick-head .campus-link-btn { min-height: 44px; font-size: 0.875rem; }
+html:root body.campus-ui > .out-record .out-pick { max-height: max(15rem, 42dvh); margin: -10px 0 0; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); overscroll-behavior: contain; }
+html:root body.campus-ui > .out-record :is(.out-pick label, .out-full-pages) { gap: 14px; min-height: 52px; box-sizing: border-box; padding: 10px 16px; }
+html:root body.campus-ui > .out-record .out-full-pages { padding-block: 0; }
+html:root body.campus-ui > .out-record :is(.out-pick, .out-full-pages) input { width: 24px; height: 24px; }
+html:root body.campus-ui > .out-record .out-pick strong { font: 600 0.9375rem/1.35 var(--d-font); }
+html:root body.campus-ui > .out-record .btn { width: 100%; min-height: 52px; font-size: 1rem; }

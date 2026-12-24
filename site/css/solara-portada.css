@@ -527,3 +527,6 @@ html:root body .buy-soon { padding: 12px 14px; border: 1px solid color-mix(in sr
 /* Dos secciones seguidas del mismo color: menos aire entre ellas. */
 body.home-ui .home-how { padding-bottom: clamp(40px, 3.4vw, 56px); }
 body.home-ui .home-close { padding-block: clamp(40px, 3.4vw, 56px); }
+
+/* Solo en el celular (hasta 640 px, css/celular-portada.css): lo que lleva esta clase no aparece en pantallas grandes ni al imprimir. */
+@media not screen and (max-width: 640px) { html:root body.home-ui .solo-celular { display: none !important; } }
