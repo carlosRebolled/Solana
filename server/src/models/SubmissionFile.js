@@ -31,7 +31,7 @@ export const SubmissionFile = {
     keepStatement: (db, key) => db.prepare('DELETE FROM file_trash WHERE key = ?1 AND EXISTS (SELECT 1 FROM submission_files WHERE key = ?1)').bind(key),
     release: (db, key) => db.prepare('UPDATE file_trash SET held_until = NULL WHERE key = ?').bind(key).run(),
     async trash(db, now, limit) {
-        const { results } = await db.prepare('SELECT key FROM file_trash t WHERE (held_until IS NULL OR held_until < ?) AND NOT EXISTS (SELECT 1 FROM submission_files f WHERE f.key = t.key) LIMIT ?').bind(now, limit).all();
+        const { results } = await db.prepare('SELECT key FROM file_trash t WHERE (held_until IS NULL OR held_until < ?) AND NOT EXISTS (SELECT 1 FROM submission_files f WHERE f.key = t.key) AND NOT EXISTS (SELECT 1 FROM chat_files c WHERE c.storage_key = t.key) LIMIT ?').bind(now, limit).all();
         return results.map((row) => row.key);
     },
     forget: (db, keys) => db.prepare('DELETE FROM file_trash WHERE key IN (SELECT value FROM json_each(?))').bind(JSON.stringify(keys)).run()

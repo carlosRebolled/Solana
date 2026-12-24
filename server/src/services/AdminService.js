@@ -25,6 +25,8 @@ import { Identity, OAuthState } from '../models/Identity.js';
 import { Certificate } from '../models/Certificate.js';
 import { Agreement } from '../models/Agreement.js';
 import { SentMail } from '../models/SentMail.js';
+import { responseTimes } from '../models/ResponseTime.js';
+import { PersonNote } from '../models/PersonNote.js';
 import { mailStatus } from '../lib/mail.js';
 import { paypalEnabled } from '../lib/paypal.js';
 import { canPay } from '../lib/buyable.js';
@@ -58,6 +60,8 @@ export async function dashboard(env, user, days = 30) {
     if (!abilities.sales(user)) return base;
     // Correos de las últimas 24 horas frente al límite diario (solo administración).
     base.mail = await mailStatus(env);
+    // Cuánto tarda el equipo en responder, en el mismo periodo.
+    base.response = await responseTimes(db, since);
 
     const [students, revenue, demoRevenue, enrollments, daily, topCourses, recentOrders] = await db.batch([
         User.studentStatement(db, since, before),
@@ -111,11 +115,11 @@ async function teamWork(db, id) {
 export async function userDetail(env, id) {
     const user = await User.find(env.DB, id);
     if (!user) throw notFound('Persona no encontrada.');
-    const [enrollments, orders, sessions, progress, feedback, credits, identities, certificates, scholarships, mails, leads, work] = await Promise.all([
+    const [enrollments, orders, sessions, progress, feedback, credits, identities, certificates, scholarships, mails, leads, work, notes] = await Promise.all([
         Enrollment.forUserDetailed(env.DB, id), Order.forUser(env.DB, id), Session.forUser(env.DB, id),
         LessonProgress.forUser(env.DB, id), Feedback.recentForUser(env.DB, id), adminSummary(env, id), Identity.forUser(env.DB, id),
         Certificate.forUser(env.DB, id), Agreement.forUser(env.DB, id), SentMail.forEmail(env.DB, user.email), CourseLead.forPerson(env.DB, id, user.email),
-        user.role === 'student' ? null : teamWork(env.DB, id)
+        user.role === 'student' ? null : teamWork(env.DB, id), PersonNote.forUser(env.DB, id)
     ]);
     const seen = sessions.reduce((last, session) => (session.last_seen_at > last ? session.last_seen_at : last), user.last_login_at ?? '');
     return {
@@ -134,6 +138,8 @@ export async function userDetail(env, id) {
         // Correos que le envió el equipo y cursos de los que pidió aviso.
         mails,
         leads,
+        // Notas internas del equipo: la persona no las ve.
+        notes,
         ...(work ? { work } : {})
     };
 }
@@ -154,6 +160,16 @@ export const exportRows = (env, kind, filters = {}, language = 'es') => Report.r
 // ---------- Limpieza diaria (cron) ----------
 
 // Sesiones vencidas, intentos viejos, enlaces vencidos y pedidos pendientes de más de un día.
+// Mensajes, chats, notas y llamadas se guardan 24 meses, como dice la política de privacidad. Los archivos del chat se borran después de R2
+// (sweepFiles). Las opiniones publicadas y los correos enviados no entran aquí.
+const KEEP_CONVERSATIONS = 730 * DAY;
+const oldConversations = (db, before) => [
+    db.prepare('INSERT OR IGNORE INTO file_trash (key) SELECT f.storage_key FROM chat_files f JOIN chats c ON c.id = f.chat_id WHERE f.created_at < ?1 OR c.last_at < ?1').bind(before),
+    ...['chat_messages', 'feedback', 'team_notes', 'person_notes'].map((table) => db.prepare(`DELETE FROM ${table} WHERE created_at < ?`).bind(before)),
+    db.prepare('DELETE FROM chats WHERE last_at < ?').bind(before),
+    db.prepare('DELETE FROM calls WHERE active = 0 AND updated_at < ?').bind(before)
+];
+
 export async function dailyCleanup(env) {
     const now = new Date().toISOString();
     const day = new Date(Date.now() - DAY).toISOString();
@@ -170,6 +186,7 @@ export async function dailyCleanup(env) {
         // El contador del panel solo mira 24 horas; se guardan 90 días por si hay que revisar algo.
         MailLog.deleteOlderStatement(env.DB, new Date(Date.now() - 90 * DAY).toISOString()),
         ScheduledNotice.deleteOlderStatement(env.DB, new Date(Date.now() - 365 * DAY).toISOString()),
-        Notification.deleteOlderStatement(env.DB, new Date(Date.now() - 365 * DAY).toISOString())
+        Notification.deleteOlderStatement(env.DB, new Date(Date.now() - 365 * DAY).toISOString()),
+        ...oldConversations(env.DB, new Date(Date.now() - KEEP_CONVERSATIONS).toISOString())
     ]);
 }

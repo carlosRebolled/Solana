@@ -14,8 +14,7 @@ export async function index({ el, id, query }) {
     const filters = readFilters(query, STUDENT_FILTERS);
     const withNames = can('users');
     const [data, csv] = await Promise.all([Students.list(id, { ...studentQuery(filters), page: Number(query.get('page')) || 1 }), withNames ? exportUrl('students', { ...studentQuery(filters), course: id }) : '']);
-    el.innerHTML = studentsPage({ data, filters, exportUrl: csv, canMail: can('mail'), canNotify: can('notify') });
-    if (!withNames) return;
+    el.innerHTML = studentsPage({ data, filters, exportUrl: csv, canMail: can('mail'), canNotify: can('notify'), canPeople: withNames });
 
     el.querySelector('tbody').addEventListener('click', (event) => {
         const button = event.target.closest('button');

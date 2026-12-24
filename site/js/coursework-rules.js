@@ -13,7 +13,7 @@ export const ASSIGNMENT_STATUSES = ['draft', 'published', 'archived'];
 // Cómo va una persona con una tarea.
 export const STATES = ['todo', 'draft', 'submitted', 'returned', 'graded'];
 export const DUE_KINDS = ['none', 'date', 'days'];
-export const SHOW_ANSWERS = ['submit', 'exhausted', 'never'];
+export const SHOW_ANSWERS = ['exhausted', 'never'];
 export const hasQuestions = (kind) => kind === 'quiz' || kind === 'questionnaire';
 
 export const LIMITS = {
@@ -79,7 +79,7 @@ export const PROBLEMS = {
     accepted_none: ['Escribe al menos una respuesta válida.', 'Write at least one accepted answer.'],
     type: ['Ese tipo de pregunta no se usa en esta tarea.', 'That question type isn’t used in this assignment.'],
     points_none: ['Un quiz necesita al menos una pregunta con puntos.', 'A quiz needs at least one question worth points.'],
-    answers_never: ['Sin límite de intentos no hay un último intento: muestra las respuestas al entregar o nunca.', 'With unlimited attempts there is no last attempt: show the answers after submitting or never.'],
+    answers_never: ['Sin límite de intentos no hay un último intento: pon un límite o elige no mostrar las respuestas.', 'With unlimited attempts there is no last attempt: set a limit or choose not to show the answers.'],
     delivery_none: ['Elige qué se entrega: un texto, archivos o las dos cosas.', 'Choose what to hand in: text, files or both.'],
     due_missing: ['Elige la fecha de entrega.', 'Choose the due date.'],
     days_missing: ['Escribe cuántos días hay para entregar.', 'Enter how many days there are to hand it in.'],
@@ -349,8 +349,7 @@ export function progressOf(assignment, rows, { granted = null, opens = null, now
 // Si ya se pueden mostrar las respuestas correctas de lo entregado.
 export function revealed(assignment, progress) {
     if (assignment.kind !== 'quiz' || !progress.used || assignment.show_answers === 'never') return false;
-    if (assignment.show_answers === 'submit') return true;
-    // «Al agotar los intentos»: ya no le queda ninguno, o la fecha pasó y no se reciben más.
+    // Solo al final: ya no le queda ninguno, o la fecha pasó y no se reciben más.
     return progress.reason === 'attempts' || progress.reason === 'late';
 }
 

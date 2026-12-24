@@ -83,9 +83,9 @@ export function homeQuotes({ samples = testimonials, testimonials = null, review
     return { real: true, rewarded: reviews.some((review) => review.rewarded), items: [...reviews.map((review) => ({ review })), ...real] };
 }
 
-// Cómo firma una persona su opinión: «Ana Mora», «Ana M.» o nada. Sin apellido aparte, la inicial es la de la segunda palabra.
-export function signName({ first = '', last = '', full = '' }, signature) {
-    if (signature === 'full') return String(full || `${first ?? ''} ${last ?? ''}`).trim();
+// Cómo firma una persona su opinión: «Ana Mora, Bióloga» (la profesión, si la dio en su perfil), «Ana M.» o nada. Sin apellido aparte, la inicial es la de la segunda palabra.
+export function signName({ first = '', last = '', full = '', profession = '' }, signature) {
+    if (signature === 'full') return [full || `${first ?? ''} ${last ?? ''}`, profession].map((part) => String(part ?? '').trim()).filter(Boolean).join(', ');
     if (signature !== 'short') return '';
     const [one = '', two = ''] = String(full).trim().split(/\s+/);
     const [name, initial] = last ? [String(first).trim() || one, String(last).trim()] : [one, two];

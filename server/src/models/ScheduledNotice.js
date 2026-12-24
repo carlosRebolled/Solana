@@ -1,9 +1,9 @@
 // Modelo ScheduledNotice (tabla scheduled_notices): avisos del equipo que esperan su fecha. Al salir se vuelven una notificación.
 import { SCHEDULED_MAX } from '../../../site/js/schedule-rules.js';
 
-const FIELDS = ['id', 'form_key', 'kind', 'audience', 'user_id', 'course_id', 'segment', 'idle_days', 'title_es', 'title_en', 'body_es', 'body_en', 'link', 'event_on', 'event_time', 'send_at', 'created_by', 'created_at', 'updated_at'];
+const FIELDS = ['id', 'form_key', 'kind', 'audience', 'user_id', 'course_id', 'segment', 'idle_days', 'title_es', 'title_en', 'body_es', 'body_en', 'link', 'event_on', 'event_time', 'send_at', 'created_by', 'created_at', 'updated_at', 'sender_name'];
 const WAITING = 'sent_at IS NULL AND canceled_at IS NULL';
-const LISTED = `SELECT s.*, c.title_es AS course_title, c.title_en AS course_title_en, a.full_name AS author, p.full_name AS person, p.email AS person_email
+const LISTED = `SELECT s.*, c.title_es AS course_title, c.title_en AS course_title_en, coalesce(a.full_name, s.sender_name) AS author, p.full_name AS person, p.email AS person_email
     FROM scheduled_notices s LEFT JOIN courses c ON c.id = s.course_id LEFT JOIN users a ON a.id = s.created_by LEFT JOIN users p ON p.id = s.user_id`;
 
 export const ScheduledNotice = {

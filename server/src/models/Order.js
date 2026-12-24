@@ -34,8 +34,8 @@ export const Order = {
 
     // Con las clases de cada curso y cuántas completó quien compró (para decidir un reembolso).
     async itemsWithProgress(db, id) {
-        const { results } = await db.prepare(`SELECT i.*, ${TITLE_EN} AS title_en, (SELECT COUNT(*) FROM lessons l WHERE l.course_id = i.course_id) AS lessons,
-                (SELECT COUNT(*) FROM lesson_progress p JOIN lessons l ON l.course_id = p.course_id AND l.position = p.position WHERE p.user_id = o.user_id AND p.course_id = i.course_id) AS done
+        const { results } = await db.prepare(`SELECT i.*, ${TITLE_EN} AS title_en, (SELECT COUNT(*) FROM lessons l WHERE l.course_id = i.course_id AND l.status = 'published') AS lessons,
+                (SELECT COUNT(*) FROM lesson_progress p JOIN lessons l ON l.course_id = p.course_id AND l.position = p.position AND l.status = 'published' WHERE p.user_id = o.user_id AND p.course_id = i.course_id) AS done
             FROM order_items i JOIN orders o ON o.id = i.order_id LEFT JOIN courses c ON c.id = i.course_id WHERE i.order_id = ?`).bind(id).all();
         return results;
     },
@@ -93,7 +93,17 @@ export const Order = {
             FROM orders WHERE status = 'paid' AND provider != 'demo'`).bind(since, before),
         db.prepare("SELECT COUNT(*) AS orders, COALESCE(SUM(total_cents), 0) AS total FROM orders WHERE status = 'paid' AND provider = 'demo'")
     ],
-    dailyStatement: (db, since) => db.prepare("SELECT substr(paid_at, 1, 10) AS day, COUNT(*) AS orders, SUM(total_cents - refunded_cents) AS total FROM orders WHERE status = 'paid' AND provider != 'demo' AND paid_at > ? GROUP BY day ORDER BY day").bind(since),
+    // Avance de quien compró en cada curso del pedido, y si ya tiene su certificado: decide si se puede reembolsar.
+    async itemProgress(db, id) {
+        const { results } = await db.prepare(`SELECT i.course_id, (SELECT COUNT(*) FROM lessons l WHERE l.course_id = i.course_id AND l.status = 'published') AS lessons,
+                (SELECT COUNT(*) FROM lesson_progress p JOIN lessons l ON l.course_id = p.course_id AND l.position = p.position AND l.status = 'published' WHERE p.user_id = o.user_id AND p.course_id = i.course_id) AS done,
+                EXISTS (SELECT 1 FROM certificates c WHERE c.user_id = o.user_id AND c.course_id = i.course_id AND c.revoked_at IS NULL) AS certified
+            FROM order_items i JOIN orders o ON o.id = i.order_id WHERE i.order_id = ?`).bind(id).all();
+        return results;
+    },
+
+    // Por día de Costa Rica (UTC−6).
+    dailyStatement: (db, since) => db.prepare("SELECT date(paid_at, '-6 hours') AS day, COUNT(*) AS orders, SUM(total_cents - refunded_cents) AS total FROM orders WHERE status = 'paid' AND provider != 'demo' AND paid_at > ? GROUP BY day ORDER BY day").bind(since),
     recentStatement: (db) => db.prepare('SELECT o.id, o.user_id, o.status, o.total_cents, o.currency, o.provider, o.created_at, u.full_name, u.email FROM orders o JOIN users u ON u.id = o.user_id ORDER BY o.created_at DESC LIMIT 6'),
 
     // El pedido y sus líneas se guardan juntos (lote atómico). Con créditos, solo si el saldo alcanza en ese mismo

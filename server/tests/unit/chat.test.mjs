@@ -262,7 +262,7 @@ test('bandeja: un solo aviso sin leer por conversación, que se renueva y se mar
     await answer(env, 'jefa', id, `Segunda\ncon   más ${'texto '.repeat(60)}`);
     const [notice, ...rest] = await inbox(env, 'ana');
     assert.equal(rest.length, 0);
-    assert.deepEqual([notice.title_es, notice.link, notice.read_at, notice.body_es.startsWith('Segunda con más texto'), notice.body_es.length <= 160], ['Equipo Solara te respondió en el chat', './campus.html#chat', null, true, true]);
+    assert.deepEqual([notice.title_es, notice.link, notice.read_at, notice.body_es.startsWith('Segunda con más texto'), notice.body_es.length <= 160], ['Jose Ángel Zamora te respondió en el chat', './campus.html#chat', null, true, true]);
     assert.doesNotMatch(JSON.stringify(notice), /Edi|Marta/);
     assert.equal((await api(env, 'ana', 'GET', '/api/me/notifications?filter=team')).notifications.length, 1);
 

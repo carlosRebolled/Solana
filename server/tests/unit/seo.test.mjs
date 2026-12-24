@@ -96,7 +96,7 @@ test('artículo: sus textos para buscadores si los tiene; en inglés cuando exis
     await add('birds', { status: 'published', title_en: 'Highland birds', body_en: 'Text', excerpt_es: 'Resumen', seo_title_en: 'Birds of Costa Rica', seo_description_es: 'Solo en español' });
     await add('oculto', { status: 'draft' });
     const spanish = (await articlePage(env, 'aves')).head;
-    assert.deepEqual([spanish.lang, spanish.title, spanish.description, spanish.url], ['es', 'Aves de altura | Solara Field School', 'Resumen', `${SITE}/articulo?post=aves`]);
+    assert.deepEqual([spanish.lang, spanish.title, spanish.description, spanish.url], ['es', 'Aves de altura | Solara Field School', 'Resumen', `${SITE}/articles/aves`]);
     const english = (await articlePage(env, 'birds')).head;
     assert.deepEqual([english.lang, english.title, english.description], ['en', 'Birds of Costa Rica | Solara Field School', 'Solo en español']);
     const [article] = english.jsonLd;
@@ -121,10 +121,10 @@ test('mapa del sitio: suma artículos y cursos del panel, y quita los que ya no 
     await env.DB.prepare("INSERT INTO posts (id, status, title_es, published_at, updated_at) VALUES ('aves', 'published', 'Aves', '2026-12-01', '2026-12-05T10:00:00Z'), ('oculto', 'draft', 'Oculto', NULL, '2026-12-05')").run();
     const xml = await sitemap(env, read('sitemap.xml'));
     const addresses = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, address]) => address.replace(SITE, ''));
-    assert.ok(['/', '/catalogo', '/cursos/campo', '/courses/fieldwork-fundamentals', '/curso?curso=nuevo', '/curso?curso=pronto', '/articulo?post=aves'].every((address) => addresses.includes(address)), addresses.join(' '));
+    assert.ok(['/', '/catalogo', '/cursos/campo', '/courses/fieldwork-fundamentals', '/curso?curso=nuevo', '/curso?curso=pronto', '/articles/aves'].every((address) => addresses.includes(address)), addresses.join(' '));
     assert.equal(addresses.some((address) => /sendero|reading-the-landscape|viejo|borrador|oculto/.test(address)), false, 'sin los que no están en la base o no se muestran');
     assert.equal(new Set(addresses).size, addresses.length);
-    assert.match(xml, /post=aves<\/loc>\n {4}<lastmod>2026-12-05<\/lastmod>/);
+    assert.match(xml, /articles\/aves<\/loc>\n {4}<lastmod>2026-12-05<\/lastmod>/);
     assert.match(xml, /<\/url>\n<\/urlset>\n$/);
 });
 

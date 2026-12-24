@@ -5,6 +5,7 @@ import { esc, money, when, day, pill, plural, dateText, PROVIDERS } from '../cor
 import { empty, avatar } from '../core/html.js';
 import { stamp, stampOfDay } from '../core/stamp.js';
 import { schoolToday } from '../../js/course-sale.js';
+import { schoolDay } from '../../js/school-time.js';
 import { orderCells } from './sales.js';
 import { icon } from '../core/icons.js';
 import { bars, rankBars, sparkline } from '../core/charts.js';
@@ -42,11 +43,11 @@ const noticesCard = (notices, paymentsOpen = true) => (notices?.length ? `<secti
         <p>${paymentsOpen ? tr('Estos cursos ya se pueden comprar y hay personas que pidieron que les avisaran. El sitio todavía no envía ese correo solo: envíalo a todas de una vez desde «Interesados».', 'These courses are now on sale and some people asked to be told. The site doesn’t send that email on its own yet: send it to all of them at once from “Waitlist”.') : tr('Estas personas quieren comprar y dejaron su correo. Avísales cuando enciendas los pagos.', 'These people want to buy and left their email. Notify them once you turn payments on.')}</p>
         <ul class="adm-list">${notices.map((notice) => `<li><a href="#/interesados?curso=${encodeURIComponent(notice.course)}">${esc(named(notice))}</a><strong>${plural(notice.total, ...tr(['persona', 'personas'], ['person', 'people']))}</strong>${paymentsOpen ? `<a class="adm-btn ghost sm" href="#/interesados?curso=${encodeURIComponent(notice.course)}&avisar=1">${tr('Avisar a todos', 'Notify everyone')}</a>` : ''}</li>`).join('')}</ul></section>` : '');
 
-// Los últimos 7, 30 o 90 días en orden, también los que no tuvieron ventas. Son días UTC, como los agrupa el
+// Los últimos 7, 30 o 90 días en orden, también los que no tuvieron ventas. Son días de Costa Rica, como los agrupa el
 // servidor; el día en que empieza el periodo solo se cuenta en parte y sale únicamente si tuvo ventas.
 export function lastDays(daily, now = Date.now(), length = 30) {
     const found = new Map(daily.map((row) => [row.day, row]));
-    return Array.from({ length: length + 1 }, (_, index) => new Date(now - (length - index) * 86400000).toISOString().slice(0, 10))
+    return Array.from({ length: length + 1 }, (_, index) => schoolDay(new Date(now - (length - index) * 86400000)))
         .filter((date, index) => index || found.has(date))
         .map((date) => found.get(date) ?? { day: date, orders: 0, total: 0 });
 }
@@ -74,7 +75,7 @@ export function salesChart(daily, now = Date.now(), length = 30) {
             <details class="adm-chart-data"><summary>${tr('Ver las ventas por día en una tabla', 'View the sales per day in a table')}</summary>
                 <table class="adm-table"><thead><tr><th>${tr('Día', 'Day')}</th><th class="num">${tr('Pedidos', 'Orders')}</th><th class="num">${tr('Ventas', 'Sales')}</th></tr></thead><tbody>
                 ${days.filter((row) => row.orders).map((row) => `<tr><td>${dateText(row.day)}</td><td class="num">${row.orders}</td><td class="num">${money(row.total)}</td></tr>`).join('')}
-                </tbody></table><p class="adm-muted adm-small">${tr('Los días que no salen no tuvieron ventas. Cada día empieza a las 6 p. m. del día anterior en Costa Rica (hora UTC).', 'Days that aren’t listed had no sales. Each day starts at 6 PM on the previous day in Costa Rica (UTC time).')}</p></details>`;
+                </tbody></table><p class="adm-muted adm-small">${tr('Los días que no salen no tuvieron ventas. Los días son los de Costa Rica.', 'Days that aren’t listed had no sales. Days follow Costa Rica time.')}</p></details>`;
 }
 
 // ---------- Lo que hay por hacer ----------
@@ -228,6 +229,16 @@ export function mailStat(mail) {
     return stat('correos', title, `${count(mail.sent)} ${tr('de', 'of')} ${count(mail.limit)}`, `${tr(`Quedan ${count(mail.remaining)} · desde`, `${count(mail.remaining)} left · from`)} ${from}${failed}`, { warn: low, href: '#/correos' });
 }
 
+// Cuánto tarda el equipo: la mitad de las respuestas salió en ese tiempo o menos (server/src/models/ResponseTime.js).
+const lapse = (hours) => (hours < 1 ? tr(`${Math.max(1, Math.round(hours * 60))} min`, `${Math.max(1, Math.round(hours * 60))} min`) : hours < 48 ? `${count(Math.round(hours * 10) / 10)} h` : plural(Math.round(hours / 24), ...tr(['día', 'días'], ['day', 'days'])));
+export function responseStat(response, days) {
+    if (!response) return '';
+    const { chat, messages } = response;
+    const line = (name, part) => (part.answered ? `${name}: ${lapse(part.hours)} (${part.answered})` : `${name}: ${tr('sin respuestas', 'no replies')}`);
+    const first = chat.answered ? chat : messages;
+    return stat('chat', tr(`Tiempo de respuesta (${days} días)`, `Response time (${days} days)`), first.answered ? lapse(first.hours) : '—', `${line(tr('Chat', 'Chat'), chat)}<br>${line(tr('Mensajes', 'Messages'), messages)}`);
+}
+
 // Una frase con lo que de verdad hay hoy, en lugar de explicar para qué sirve la página.
 export function todayLine({ work = {}, stats, days = 30 }) {
     const [chats, messages, calls] = [work.chats?.total ?? 0, work.messages?.counts.open ?? 0, work.calls?.counts.waiting ?? 0];
@@ -268,6 +279,7 @@ export function dashboardPage({ name, stats, pending, actions = [], demo = false
             ${stat('archivos', tr('Clases con video', 'Lessons with video'), `${stats.lessons.withVideo ?? 0} ${tr('de', 'of')} ${stats.lessons.total}`, `${plural(stats.completedLessons, ...tr(['clase completada', 'clases completadas'], ['lesson completed', 'lessons completed']))} ${tr('por estudiantes', 'by students')}`)}
             ${stat('mensajes', tr('Mensajes nuevos', 'New messages'), stats.newFeedback, tr('Ver los nuevos', 'View the new ones'), { href: '#/mensajes?estado=new' })}
             ${mailStat(stats.mail)}
+            ${responseStat(stats.response, days)}
         </div>
         ${sales ? salesBlock(stats, demo, recent, days) : guide(permissions, guideOpen)}`;
 }

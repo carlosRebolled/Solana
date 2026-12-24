@@ -440,7 +440,7 @@ await step('admin: dar y quitar acceso, desactivar cuenta', async () => {
     const video = await student.call('GET', `/media/${courseId}-2.mp4`);
     assert.equal(video.status, 200);
     const guides = async () => (await student.call('GET', '/api/me')).data.guides[courseId];
-    assert.deepEqual(await guides(), { 1: ['Paso uno\nPaso dos', 'Step one'] }, 'con acceso llega la guía de la clase');
+    assert.deepEqual(await guides(), { 1: ['Paso uno\nPaso dos', 'Step one', '', ''] }, 'con acceso llega la guía de la clase');
     const revoke = await admin.call('DELETE', `/api/admin/users/${studentId}/enrollments/${courseId}`);
     assert.equal(revoke.status, 200);
     assert.equal(await guides(), undefined);
@@ -582,7 +582,9 @@ await step('admin: reembolso quita el acceso', async () => {
     const detail = await admin.call('GET', `/api/admin/orders/${order}`);
     assert.deepEqual([detail.data.order.total, detail.data.items.map((item) => item.course_id).sort()], [70.2, ['campo', 'sendero']]);
     assert.equal((await admin.call('GET', '/api/admin/orders/NO-EXISTE')).status, 404);
-    const r = await admin.call('POST', `/api/admin/orders/${order}/refund`, { revoke: true });
+    // Ya avanzó más de lo que permite la regla: solo se puede anotar una devolución hecha por fuera.
+    assert.equal((await admin.call('POST', `/api/admin/orders/${order}/refund`, { revoke: true })).status, 409);
+    const r = await admin.call('POST', `/api/admin/orders/${order}/refund`, { revoke: true, recordOnly: true });
     assert.equal(r.status, 200, JSON.stringify(r.data));
     const video = await student.call('GET', '/media/campo-2.mp4');
     assert.equal(video.status, 403);

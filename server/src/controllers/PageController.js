@@ -5,6 +5,8 @@ import { json, securityHeaders } from '../lib/http.js';
 import { environmentOf } from '../config/environment.js';
 import { articlePage, courseForEnglishPage, coursePage, homePage, sitemap } from '../services/SeoService.js';
 import { headTags } from '../views/pageHead.js';
+import { offersSpanish } from '../../../site/js/environment.js';
+import { addressOfPost, postAtAddress } from '../../../site/js/posts.js';
 
 class EnvironmentMeta {
     constructor(name) { this.name = name; }
@@ -32,16 +34,22 @@ function writePage(rewriter, { missing, head, texts = {}, blocks = null }) {
 }
 
 // Páginas con datos de la base: la portada, un artículo, la ficha general y las páginas fijas de los cursos.
-const FROM_DATABASE = /^\/(?:|articulo|curso|cursos\/[a-z0-9-]+|courses\/[a-z0-9-]+)$/;
+// Un artículo se abre en /articles/<nombre>; articulo.html es su plantilla.
+const ARTICLE = /^\/articles\/([a-z0-9-]+)$/;
+const FROM_DATABASE = /^\/(?:|articles\/[a-z0-9-]+|curso|cursos\/[a-z0-9-]+|courses\/[a-z0-9-]+)$/;
 
 // Datos de la página, o null para dejarla como está.
 async function databasePage(env, url, html) {
     if (url.pathname === '/') return homePage(env);
-    if (url.pathname === '/articulo') return articlePage(env, url.searchParams.get('post'));
+    const article = url.pathname.match(ARTICLE);
+    if (article) return articlePage(env, postAtAddress(article[1]));
     if (url.pathname !== '/curso') {
         // El curso de una página fija va escrito en <body data-course="…">.
         const id = html.match(/ data-course="([a-z0-9-]+)"/)?.[1];
-        return id ? coursePage(env, id, { lang: url.pathname.startsWith('/courses/') ? 'en' : 'es', path: url.pathname }) : null;
+        const lang = url.pathname.startsWith('/courses/') ? 'en' : 'es';
+        // Mientras el sitio esté solo en inglés, la página en español apunta a la de inglés, como la escribe build-seo.mjs.
+        const english = lang === 'es' && !offersSpanish && html.match(/hreflang="en" href="https?:\/\/[^/"]+([^"]+)"/)?.[1];
+        return id ? coursePage(env, id, { lang, path: english || url.pathname }) : null;
     }
     const id = url.searchParams.get('curso') ?? '';
     const page = await coursePage(env, id);
@@ -62,6 +70,8 @@ const orNull = (work) => work.catch((error) => {
 // - Cursos creados desde el panel, que no tienen página estática: a la ficha general (302). En inglés el nombre
 //   sale del título: servePage lo busca antes en la base y aquí queda el catálogo como último recurso.
 export function missingPageRedirect(pathname) {
+    // «Practica: lee un paisaje» se quitó del sitio: sus enlaces viejos van a los cursos.
+    if (/^\/practica(?:\.html)?$/.test(pathname)) return { to: '/catalogo.html', status: 302 };
     const old = pathname.match(/^\/(curso|course)-([a-z0-9-]+?)(?:\.html)?$/);
     if (old) return { to: `/${old[1] === 'curso' ? 'cursos' : 'courses'}/${old[2]}`, status: 301 };
     const course = pathname.match(/^\/cursos\/([a-z0-9-]+?)(?:\.html)?$/);
@@ -85,10 +95,19 @@ export async function servePage(request, env, url) {
     try { decoded = decodeURIComponent(url.pathname); } catch { /* ruta mal codificada */ }
     if (/\.(mp4|m4v|webm|mov)$/i.test(decoded)) return json({ error: { code: 'not_found', message: 'No encontrado.' } }, { status: 404 });
 
+    // Los enlaces de antes (articulo.html?post=…) siguen llevando a su artículo, para siempre.
+    const old = /^\/articulo(?:\.html)?$/.test(url.pathname) && url.searchParams.get('post');
+    if (old && /^[a-z0-9-]+$/.test(old)) {
+        const target = new URL(url);
+        target.pathname = `/articles/${addressOfPost(old)}`;
+        target.searchParams.delete('post');
+        return Response.redirect(target.href, 301);
+    }
+
     // Con datos de la base, el navegador no puede reutilizar una copia vieja: se pide sin sus condiciones de caché. Y
     // siempre completa, también si solo piden las cabeceras (HEAD): el contenido dice de qué curso es.
     const live = FROM_DATABASE.test(url.pathname) || url.pathname === '/sitemap.xml';
-    const response = await env.ASSETS.fetch(live ? new Request(url) : request);
+    const response = await env.ASSETS.fetch(live ? new Request(ARTICLE.test(url.pathname) ? new URL('/articulo', url) : url) : request);
     if (response.status === 404) {
         const english = url.pathname.match(/^\/courses\/([a-z0-9-]+?)(?:\.html)?$/);
         const id = english && await orNull(courseForEnglishPage(env, english[1]));
@@ -122,5 +141,7 @@ async function serveLivePage(env, url, response) {
     if (preview || page?.missing) headers.set('X-Robots-Tag', 'noindex');
     if (preview) headers.set('Cache-Control', 'no-store');
     const rewriter = new HTMLRewriter().on('head', new EnvironmentMeta(environmentOf(env).name));
+    // La plantilla está en la raíz: así sus enlaces «./…» siguen llevando ahí.
+    if (ARTICLE.test(url.pathname)) rewriter.on('head', { element: (head) => { head.prepend('<base href="/">', { html: true }); } });
     return (page ? writePage(rewriter, page) : rewriter).transform(new Response(text, { status: page?.missing ? 404 : 200, headers }));
 }

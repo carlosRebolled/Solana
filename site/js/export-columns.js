@@ -4,6 +4,7 @@
 // Cada columna: [encabezado en español, encabezado en inglés, tipo]. El tipo lo usa el Excel (site/admin/core/xlsx.js): date,
 // money, int o, sin nada, texto.
 import { countries, educationLevels } from './account-fields.js';
+import { topics } from './posts.js';
 
 export const COLUMNS = {
     users: {
@@ -21,6 +22,13 @@ export const COLUMNS = {
     },
     enrollments: {
         email: ['Correo', 'Email'], full_name: ['Nombre', 'Name'], course_name: ['Curso', 'Course'], course_id: ['Identificador del curso', 'Course ID'], source: ['Origen', 'Source'], order_id: ['Pedido', 'Order'], granted_at: ['Acceso desde', 'Access since', 'date']
+    },
+    subscribers: {
+        email: ['Correo', 'Email'], name: ['Nombre', 'Name'], country: ['País', 'Country'], profession: ['Profesión u ocupación', 'Profession or occupation'], interest: ['Tema que le interesa', 'Topic of interest'],
+        language: ['Idioma', 'Language'], source: ['Dónde se suscribió', 'Signed up on'], status: ['Estado', 'Status'], consent_at: ['Aceptó recibirlo', 'Agreed to receive it', 'date'], created_at: ['Fecha', 'Date', 'date']
+    },
+    syllabus: {
+        created_at: ['Fecha', 'Date', 'date'], name: ['Nombre', 'Name'], email: ['Correo', 'Email'], course_name: ['Curso', 'Course'], course_id: ['Identificador del curso', 'Course ID'], language: ['Idioma', 'Language'], marketing: ['Pidió el boletín', 'Asked for the newsletter']
     },
     feedback: {
         created_at: ['Fecha', 'Date', 'date'], kind: ['Tipo', 'Type'], status: ['Estado', 'Status'], topic: ['Tema', 'Topic'], reference: ['Referencia', 'Reference'], name: ['Nombre', 'Name'], email: ['Correo', 'Email'],
@@ -47,6 +55,10 @@ export const WORDS = {
         provider: { paypal: ['PayPal', 'PayPal'], demo: ['Demostración', 'Demo'], manual: ['Manual', 'Manual'], free: ['Gratis (cupón)', 'Free (coupon)'] }
     },
     enrollments: { source: { purchase: ['Compra', 'Purchase'], admin: ['Dado por el equipo', 'Given by the team'], scholarship: ['Beca', 'Scholarship'], free: ['Gratis', 'Free'] } },
+    subscribers: {
+        country: words(countries), language: LANGUAGES, interest: topics, source: { blog: ['Blog', 'Blog'], syllabus: ['Al pedir un programa', 'Syllabus request'] }, status: { active: ['Suscrito', 'Subscribed'], left: ['De baja', 'Unsubscribed'] }
+    },
+    syllabus: { language: LANGUAGES },
     feedback: {
         kind: { pregunta: ['Pregunta', 'Question'], comentario: ['Comentario', 'Comment'], queja: ['Queja', 'Complaint'], ayuda: ['Ayuda', 'Help'] }, status: { new: ['Nuevo', 'New'], read: ['Leído', 'Read'], resolved: ['Resuelto', 'Resolved'] },
         topic: { cursos: ['Cursos y clases', 'Courses and lessons'], campus: ['Cuenta y campus', 'Account and campus'], pagos: ['Pagos y precios', 'Payments and pricing'], programas: ['Programas de campo', 'Field programs'], instituciones: ['Escuelas e instituciones', 'Schools and institutions'], 'datos personales': ['Datos personales', 'Personal data'], opinion: ['Opinión de un curso', 'Course review'], otro: ['Otro', 'Other'] }

@@ -41,7 +41,7 @@ export function trail(path, others = []) {
 
 // Temas del blog que van con cada escuela (el tema es el mismo en la demostración y en la base). Una escuela que no esté aquí
 // muestra los artículos más nuevos.
-const READS = { 'field-studies': 'campo', biodiversity: 'biodiversidad', 'outdoor-skills': 'campo', 'experiential-education': 'educacion', 'youth-leadership': 'educacion', 'camp-management': 'educacion' };
+const READS = { 'field-studies': 'campo', biodiversity: 'biodiversidad', 'outdoor-skills': 'habilidades', 'experiential-education': 'educacion', 'youth-leadership': 'liderazgo', 'camp-management': 'campamentos' };
 const newest = (a, b) => String(b.date).localeCompare(String(a.date));
 export function readsFor(school, posts) {
     const match = (post) => post.topic === READS[school.topic];

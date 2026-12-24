@@ -32,11 +32,12 @@ export function agendaRequest(url) {
 }
 
 export const noteTargetRequest = (source) => ({ type: oneOf(source.type, NOTE_TYPES, { field: 'type' }), id: text(source.id, { field: 'id', max: 80, required: true }) });
-export function noteRequest(body) {
-    const note = lines(body.body);
+export function noteBody(value) {
+    const note = lines(value);
     if (typeof note !== 'string' || !note.trim()) throw badRequest('Escribe la nota.', { field: 'note' });
-    return { ...noteTargetRequest(body), body: text(note, { field: 'note', max: 1000, required: true }) };
+    return text(note, { field: 'note', max: 1000, required: true });
 }
+export const noteRequest = (body) => { const note = noteBody(body.body); return { ...noteTargetRequest(body), body: note }; };
 
 // Pasar a la administración ({ escalated: true, reason, note }) o dejar de esperarla ({ escalated: false, answer, done }).
 export const handoffRequest = (body) => ({

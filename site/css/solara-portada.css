@@ -210,11 +210,6 @@ body.home-ui .home-xp-place span { opacity: .75; }
 body.home-ui .home-xp-place span::before { content: "· "; }
 body.home-ui .home-xp-pause { position: absolute; right: 20px; bottom: 20px; z-index: 1; display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid rgba(243, 245, 237, .5); border-radius: 50%; background: rgba(10, 20, 18, .55); color: #F3F5ED; cursor: pointer; }
 /* «Practica con este paisaje»: junto a la pausa; en pantallas angostas, debajo del título. */
-body.home-ui .home-xp-practice { position: absolute; right: 68px; bottom: 20px; z-index: 1; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; box-sizing: border-box; padding: 4px 14px; border: 1px solid rgba(243, 245, 237, .5); border-radius: 18px; background: rgba(10, 20, 18, .55); color: #F3F5ED; font: 600 0.8125rem/1.2 var(--d-font); text-decoration: none; }
-body.home-ui .home-xp-practice::after { content: ""; flex: none; width: 14px; height: 14px; background: currentColor; -webkit-mask: var(--d-icon-arrow) center / contain no-repeat; mask: var(--d-icon-arrow) center / contain no-repeat; }
-body.home-ui .home-xp-practice:hover { background: rgba(10, 20, 18, .8); color: #D9EE92; }
-body.home-ui .home-xp-practice:focus-visible { outline: 3px solid #D9EE92; outline-offset: 2px; }
-body.home-ui .home-xp-pause[hidden] + .home-xp-motto ~ .home-xp-practice { right: 20px; }
 body.home-ui .home-xp-pause:hover { background: rgba(10, 20, 18, .8); }
 body.home-ui .home-xp-pause:focus-visible { outline: 3px solid #D9EE92; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
@@ -317,7 +312,6 @@ html:root[data-a11y-calm] body.home-ui .home-quote-arrow { transition: none; }
     body.home-ui .home-xp { grid-template-columns: 1fr; }
     /* El lugar de la foto pasa abajo (junto a la pausa) para no tapar el lema. */
     body.home-ui .home-xp .home-xp-brand { padding-bottom: 84px; }
-    body.home-ui .home-xp-practice { position: static; align-self: flex-start; margin-top: -36px; }
     body.home-ui .home-xp-place { top: auto; right: 68px; bottom: 20px; left: 20px; max-width: none; width: fit-content; border-radius: 12px; text-align: left; }
     body.home-ui .home-xp-place span { display: block; }
     body.home-ui .home-xp-place span::before { content: none; }
@@ -326,7 +320,6 @@ html:root[data-a11y-calm] body.home-ui .home-quote-arrow { transition: none; }
 }
 @media (max-width: 640px) {
     body.home-ui .home-xp-brand { gap: 40px; min-height: 0; padding: 28px 24px; }
-    body.home-ui .home-xp-practice { margin-top: -16px; margin-bottom: calc((1rem - 16px) * 5); } /* con la letra grande deja sitio al nombre del lugar */
     /* Con la letra grande, «experiencias» cabe entera. */
     html:root body.home-ui .home-xp .home-xp-title { font-size: min(2.125rem, 10.5vw); }
     body.home-ui .home-xp-list { padding: 28px 24px; }

@@ -59,8 +59,6 @@ html:root body.course-ui .cd-wait-card:hover strong { color: var(--d-accent); }
 html:root body.course-ui .cd-wait-media { position: relative; display: block; overflow: hidden; aspect-ratio: 16 / 10; border-radius: var(--d-radius-sm); background: var(--d-line); }
 html:root body.course-ui .cd-wait-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 /* La mitad en foto y la mitad en lámina, como la práctica. Las dos salen del mismo cuadro. */
-html:root body.course-ui .cd-wait-media.is-pair img + img { clip-path: inset(0 0 0 50%); }
-html:root body.course-ui .cd-wait-media.is-pair::after { content: ""; position: absolute; inset: 0 calc(50% - 1px); background: #F3F5ED; }
 html:root body.course-ui .cd-wait-text { display: grid; gap: 3px; min-width: 0; }
 html:root body.course-ui .cd-wait-text small { color: var(--d-accent); font: 600 0.75rem/1.4 var(--d-font); }
 html:root body.course-ui .cd-wait-text strong { color: var(--d-text); font: 400 1.25rem/1.25 var(--d-font-title); transition: color .2s; }

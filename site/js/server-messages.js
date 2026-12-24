@@ -14,6 +14,7 @@ const NOTES = {
     'PayPal ya devolvió una parte de este cobro. Revisa el monto en PayPal.': 'PayPal already returned part of this charge. Check the amount in PayPal.',
     'PayPal rechazó el cobro.': 'PayPal declined the charge.',
     'PayPal confirmó el cobro.': 'PayPal confirmed the charge.',
+    'PayPal revirtió este cobro (disputa o contracargo): cuenta como reembolso y se quitó el acceso.': 'PayPal reversed this charge (dispute or chargeback): it counts as a refund and access was removed.',
     'PayPal revirtió este cobro (disputa o contracargo). Revisa el caso en PayPal y decide si corresponde quitar el acceso.': 'PayPal reversed this charge (dispute or chargeback). Check the case in PayPal and decide whether access should be removed.',
     'El código de descuento llegó a su límite de usos.': 'The discount code reached its usage limit.',
     'Pago repetido: la persona ya tenía estos cursos. Revisa si corresponde reembolsar.': 'Duplicate payment: the person already had these courses. Check whether it should be refunded.',
@@ -35,6 +36,10 @@ const NOTE_PATTERNS = [
 const ENGLISH = {
     ...NOTES,
     ...Object.fromEntries(Object.values(CALL_PROBLEMS)), // llamadas con el equipo (call-rules.js)
+    'Este curso todavía no tiene precio. La administración tiene que ponerlo antes de publicarlo.': 'This course doesn’t have a price yet. An administrator has to set it before it can be published.',
+    'Suscripción no encontrada.': 'Subscription not found.',
+    'Solicitud no encontrada.': 'Request not found.',
+    'Marca la casilla para que podamos escribirte.': 'Tick the box so we can email you.',
     ...Object.fromEntries(Object.values(PROBLEMS)), // tareas de los cursos (coursework-rules.js)
     // Generales
     'Ocurrió un error en el servidor. Inténtalo de nuevo.': 'Something went wrong on our side. Please try again.',
@@ -94,6 +99,10 @@ const ENGLISH = {
     'Tu campus se está guardando desde otro dispositivo. Inténtalo de nuevo.': 'Your campus is being saved from another device. Try again.',
     'Solo puedes opinar sobre tus cursos.': 'You can only review your own courses.',
     'Podrás opinar cuando el curso abra y termines sus clases.': 'You can leave a review once the course opens and you finish its lessons.',
+    'Ya usaste este código de descuento. Cada código sirve una vez por persona.': 'You already used this discount code. Each code works once per person.',
+    'Ya usaste este código de descuento en otra compra. No se hizo ningún cobro: quítalo y vuelve a intentarlo.': 'You already used this discount code on another purchase. You were not charged: remove it and try again.',
+    'Esta persona ya tiene el certificado de un curso de este pedido, así que no se puede reembolsar. Si corresponde devolverlo por ley, por un cobro doble o por una falla, devuelve el dinero por fuera y marca «Solo registrar».': 'This person already has the certificate for a course in this order, so it can’t be refunded. If the law requires it, or it was a double charge or a technical failure, return the money outside the panel and check “Record only”.',
+    'Esta persona ya completó más de la mitad de un curso de este pedido, así que no se puede reembolsar. Si corresponde devolverlo por ley, por un cobro doble o por una falla, devuelve el dinero por fuera y marca «Solo registrar».': 'This person has already completed more than half of a course in this order, so it can’t be refunded. If the law requires it, or it was a double charge or a technical failure, return the money outside the panel and check “Record only”.',
     'Termina todas las clases del curso para dejar tu opinión.': 'Finish every lesson in the course to leave your review.',
     'No encontramos un certificado con ese folio. Revisa que esté bien escrito.': 'We couldn’t find a certificate with that number. Check that it’s spelled correctly.',
     // Clases, videos y archivos
@@ -342,6 +351,7 @@ const ENGLISH = {
     'Eso ya no existe. Vuelve a cargar la página.': 'That no longer exists. Reload the page.',
     'La agenda muestra hasta 100 días seguidos.': 'The agenda shows up to 100 days in a row.',
     'Escribe la nota.': 'Write the note.',
+    'Un curso a la venta necesita al menos una clase publicada.': 'A course that’s on sale needs at least one published lesson.',
     'Esa nota ya no existe.': 'That note no longer exists.',
     'Solo puedes borrar las notas que escribiste.': 'You can only delete notes you wrote.',
     'Esa respuesta ya no existe.': 'That reply no longer exists.',
@@ -402,6 +412,7 @@ const PATTERNS = [
     [/^(\d+) personas? esperan? el aviso de este curso\. Solo la administración puede borrarlo; tú puedes archivarlo\.$/, people('is', 'are', ' waiting to be notified about this course. Only an administrator can delete it; you can archive it.')],
     [/^(\d+) personas? esperan? el aviso de este curso\. Si lo borras, también se borran sus datos de contacto y no se pueden recuperar\. ¿Borrarlo de todas formas\?$/, people('is', 'are', ' waiting to be notified about this course. If you delete it, their contact details are deleted too and can’t be recovered. Delete it anyway?')],
     [/^(\d+) personas? ya complet(?:ó|aron) esta clase\. Si la borras, se quita de su avance junto con las marcas que hicieron en el video\. ¿Borrarla de todas formas\?$/, people('has', 'have', ' already completed this lesson. If you delete it, it’s removed from their progress along with the marks they made on the video. Delete it anyway?')],
+    [/^(\d+) personas? ya complet(?:ó|aron) esta clase\. En borrador deja de verse y de contar en su avance hasta que la publiques otra vez\. ¿Pasarla a borrador\?$/, people('has', 'have', ' already completed this lesson. As a draft it’s hidden and stops counting toward their progress until you publish it again. Move it to drafts?')],
     [/^La van a recibir (\d+) personas?\. ¿Enviarla\?$/, (match, total) => `${total === '1' ? '1 person' : `${total} people`} will receive it. Send it?`],
     [/^Otra persona guardó esta nota mientras escribías: «([\s\S]+)»\. Junta las dos y guarda otra vez\.$/, 'Someone else saved this note while you were writing: “$1”. Combine the two and save again.'],
     // Panel: archivos y redes

@@ -16,7 +16,9 @@ import { Submission } from '../models/Submission.js';
 import { SubmissionFile } from '../models/SubmissionFile.js';
 import { assignmentRequest, gradeRequest } from '../requests/coursework.js';
 import { LIMITS, PROBLEMS, byDue, cleanAnswers, cleanMarks, cleanText, deliveryProblem, detailView, draftView, fileProblem, fileView, gradeAnswers, hasQuestions, isPast, maxPoints, progressOf, summaryView } from '../../../site/js/coursework-rules.js';
+import { User } from '../models/User.js';
 import { notice } from './NotificationService.js';
+import { issueCertificates } from './CertificateService.js';
 import * as say from '../views/notifications.js';
 
 const HOUR = 36e5;
@@ -159,7 +161,12 @@ export async function submitWork(env, user, id, data) {
         // El mismo envío llegó dos veces y el otro ganó: el navegador puso el mismo `client_id`.
         if (!/UNIQUE/i.test(String(error?.message))) throw error;
     }
-    if (saved) { await sweepFiles(env); return answer(row.id, false); }
+    if (saved) {
+        // Aprobar el último examen puede dar el certificado.
+        if (row.status === 'graded') await issueCertificates(env, user);
+        await sweepFiles(env);
+        return answer(row.id, false);
+    }
 
     await undo();
     const now = await open(env, user, id);
@@ -320,5 +327,6 @@ export async function reviewSubmission(env, staff, id, { action, points, feedbac
         if (now.updated_at !== (version ?? row.updated_at)) throw stale();
         throw conflict('La persona ya entregó una versión nueva de este trabajo. Revisa esa.');
     }
+    if (quiz && review.status === 'graded') await issueCertificates(env, await User.find(env.DB, row.user_id));
     return { row, assignment, review };
 }

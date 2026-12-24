@@ -23,7 +23,8 @@ let kept = 0;
 // Si algo falla lanza un Error con `message` listo para mostrar en el idioma de la página, `status` (0 = sin conexión),
 // `code` y `details`. Opciones: `keepalive` (sigue enviándose si se cierra la página), `timeout` en milisegundos y `cache`
 // (la de fetch: 'reload' no usa la copia que guardó el navegador).
-export async function api(method, path, body, { keepalive = false, timeout, cache } = {}) {
+export async function api(method, path, body, { keepalive = false, timeout, cache, raw } = {}) {
+    // `raw`: un archivo, que va tal cual en el cuerpo.
     const text = body === undefined ? undefined : JSON.stringify(body);
     const size = keepalive ? new Blob([text]).size : 0;
     const keep = keepalive && kept + size <= KEEPALIVE_LIMIT;
@@ -32,12 +33,12 @@ export async function api(method, path, body, { keepalive = false, timeout, cach
     let data = null;
     try {
         response = await fetch(path, {
-            method, body: text, credentials: 'same-origin', keepalive: keep, cache, signal: timeout ? AbortSignal.timeout?.(timeout) : undefined,
+            method, body: raw ?? text, credentials: 'same-origin', keepalive: keep, cache, signal: timeout ? AbortSignal.timeout?.(timeout) : undefined,
             headers: {
                 'X-Solara': '1',
                 'X-Solara-Language': tr('es', 'en'),
                 ...(account.user ? { 'X-Solara-Account': account.user.id } : {}),
-                ...(text === undefined ? {} : { 'Content-Type': 'application/json' })
+                ...(raw ? { 'Content-Type': 'application/octet-stream' } : text === undefined ? {} : { 'Content-Type': 'application/json' })
             }
         });
         if ((response.headers.get('Content-Type') ?? '').includes('json')) data = await response.json();
@@ -99,13 +100,13 @@ function applyAccount(me) {
     // Cursos archivados que la persona compró: no salen en el catálogo, pero siguen en su campus.
     for (const course of me.archivedCourses?.courses ?? []) if (!courses.some((entry) => entry.id === course.id)) courses.push(course);
     Object.assign(englishCourses, me.archivedCourses?.englishCourses ?? {});
-    // Guías de las clases de sus cursos: el catálogo público solo trae las de las clases de muestra.
+    // Guías y ejercicios de las clases de sus cursos: el catálogo público solo trae los de las clases de muestra.
     for (const [id, guides] of Object.entries(me.guides ?? {})) {
         const spanish = courses.find((course) => course.id === id)?.lessons;
         const english = englishCourses[id]?.[2];
-        for (const [index, [es, en]] of Object.entries(guides)) {
-            if (spanish?.[index]) spanish[index][2] = es;
-            if (english?.[index]) english[index][2] = en;
+        for (const [index, [es, en, taskEs, taskEn]] of Object.entries(guides)) {
+            if (spanish?.[index]) [spanish[index][2], spanish[index][3]] = [es, taskEs];
+            if (english?.[index]) [english[index][2], english[index][3]] = [en, taskEn];
         }
     }
 }

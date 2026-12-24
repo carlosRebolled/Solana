@@ -135,7 +135,7 @@ test('la guía de una clase de pago no sale en el catálogo público: llega con 
     for (const user of ['ana', 'jefa']) await env.DB.prepare("INSERT INTO enrollments (user_id, course_id, source) SELECT ?, id, 'admin' FROM courses").bind(user).run();
     const own = async (id) => profile(env, await User.find(env.DB, id));
     const ana = await own('ana');
-    assert.deepEqual(ana.guides, { campo: { 0: ['Paso campo-1', 'Step campo-1'], 1: ['Paso campo-2', 'Step campo-2'] }, viejo: { 0: ['Paso viejo-1', 'Step viejo-1'], 1: ['Paso viejo-2', 'Step viejo-2'] } });
+    assert.deepEqual(ana.guides, { campo: { 0: ['Paso campo-1', 'Step campo-1', '', ''], 1: ['Paso campo-2', 'Step campo-2', '', ''] }, viejo: { 0: ['Paso viejo-1', 'Step viejo-1', '', ''], 1: ['Paso viejo-2', 'Step viejo-2', '', ''] } });
     assert.deepEqual(ana.unavailable, [{ id: 'corregir', title: ['En arreglo', 'En arreglo'] }], 'un curso suyo que volvió a borrador se nombra, sin su contenido');
     assert.ok((await own('jefa')).guides.reserva, 'el equipo la ve antes del lanzamiento');
     const beto = await own('beto');

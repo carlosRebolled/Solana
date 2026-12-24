@@ -7,7 +7,7 @@ import { Settings } from './site.js';
 
 export const PAGES = [
     ['index', tr('Portada', 'Home page')], ['organizaciones', tr('Organizaciones', 'Organizations')], ['catalogo', tr('Cursos', 'Courses')], ['curso', tr('Página de un curso', 'Course page')],
-    ['practica', tr('Practica: lee un paisaje', 'Practice: read a landscape')], ['blog', 'Blog'], ['articulo', tr('Artículo del blog', 'Blog post')], ['pago', tr('Pago', 'Checkout')], ['login', tr('Entrar y crear cuenta', 'Sign in and create an account')],
+    ['blog', 'Blog'], ['articulo', tr('Artículo del blog', 'Blog post')], ['pago', tr('Pago', 'Checkout')], ['login', tr('Entrar y crear cuenta', 'Sign in and create an account')],
     ['campus', 'Campus'], ['clase', tr('Clase', 'Lesson')], ['certificado', tr('Certificado', 'Certificate')], ['404', tr('Página no encontrada', 'Page not found')]
 ];
 

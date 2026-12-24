@@ -238,11 +238,11 @@ test('estudiantes de un curso: desde la ficha del curso, con su avance y a quié
     await expect(box(page).locator('[name="course"]')).toHaveValue('campo');
 });
 
-test('colaboración: de un curso ve cuántos avanzan, sin nombres ni descarga', async ({ page }) => {
+test('colaboración: de un curso ve los nombres y el avance, sin correos ni descarga', async ({ page }) => {
     await openPanel(page, '#/cursos/campo/estudiantes', { role: 'editor' });
-    await expect(page.locator('.adm-facts')).toContainText('Sin empezar');
-    await expect(page.locator('#adm-main')).toContainText('solo los ve la administración');
-    await expect(page.locator('#adm-main table, #adm-main a[download]')).toHaveCount(0);
+    await expect(page.locator('#adm-main table tbody tr').first()).toBeVisible();
+    await expect(page.locator('#adm-main table')).not.toContainText('@');
+    await expect(page.locator('#adm-main a[download]')).toHaveCount(0);
 });
 
 test('registro: por persona, con enlace a lo que cambió', async ({ page }) => {

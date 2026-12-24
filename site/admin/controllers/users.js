@@ -67,6 +67,7 @@ function remainingText(remaining = {}) {
     const items = [
         remaining.feedback ? tr(`${plural(remaining.feedback, 'mensaje', 'mensajes')} en «Mensajes»`, `${plural(remaining.feedback, 'message', 'messages')} in “Messages”`) : '',
         remaining.leads ? tr(`${plural(remaining.leads, 'pedido de aviso', 'pedidos de aviso')} en «Interesados»`, `${plural(remaining.leads, 'request', 'requests')} in “Waitlist”`) : '',
+        remaining.newsletter ? tr(`${plural(remaining.newsletter, 'registro', 'registros')} en «Interesados → Boletín» o «Programas pedidos»`, `${plural(remaining.newsletter, 'entry', 'entries')} in “Waitlist → Newsletter” or “Syllabus requests”`) : '',
         remaining.mails ? tr(`${plural(remaining.mails, 'correo enviado', 'correos enviados')} en «Correos»`, `${plural(remaining.mails, 'sent email', 'sent emails')} in “Emails”`) : ''
     ].filter(Boolean);
     if (!items.length) return '';
@@ -109,6 +110,7 @@ export async function show({ el, id }) {
             if (!form.elements.course.value) return toast(tr('Ya tiene acceso a todos los cursos.', 'They already have access to every course.'), true);
             if (await submitForm(form, (values) => Users.grant(id, values))) { toast(tr('Acceso dado.', 'Access given.')); reload(); }
         }
+        if (form.id === 'note-form' && await submitForm(form, (values) => Users.addNote(id, values.note))) { toast(tr('Nota guardada.', 'Note saved.')); reload(); }
         if (form.id === 'credits-form' && await submitForm(form, (values) => Users.adjustCredits(id, { amount: Number(values.amount), note: values.note }))) {
             toast(tr('Créditos ajustados.', 'Credits adjusted.'));
             reload();
@@ -118,6 +120,10 @@ export async function show({ el, id }) {
         const button = event.target.closest('button');
         if (!button) return;
         const { user } = data;
+        if (button.matches('[data-delete-note]')) {
+            if (!(await confirmAction(tr('La nota deja de estar para todo el equipo.', 'The note will be gone for the whole team.'), { label: tr('Borrar la nota', 'Delete note') }))) return;
+            return busy(button, async () => { await Users.removeNote(id, button.closest('[data-note]').dataset.note); toast(tr('Nota borrada.', 'Note deleted.')); reload(); });
+        }
         if (button.matches('[data-revoke]')) {
             const course = button.closest('[data-course]').dataset.course;
             if (!(await confirmAction(tr('La persona dejará de ver las clases pagadas de este curso. No se devuelve dinero: para eso usa «Reembolsar» en Pedidos.', 'The person will no longer see the paid lessons of this course. No money is returned: for that, use “Refund” in Orders.'), { label: tr('Quitar acceso', 'Remove access'), title: tr('¿Quitar el acceso?', 'Remove access?') }))) return;

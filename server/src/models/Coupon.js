@@ -13,6 +13,11 @@ export const Coupon = {
         return Boolean(await db.prepare('SELECT 1 FROM coupons WHERE code = ?').bind(code).first());
     },
 
+    // Un código sirve una sola vez por persona: cuenta los pedidos que sí pagó.
+    async usedBy(db, code, userId) {
+        return Boolean(await db.prepare("SELECT 1 FROM orders WHERE coupon_code = ? AND user_id = ? AND status = 'paid' LIMIT 1").bind(code, userId).first());
+    },
+
     async anyActive(db) {
         const { results } = await db.prepare('SELECT 1 FROM coupons WHERE active = 1 LIMIT 1').all();
         return results.length > 0;

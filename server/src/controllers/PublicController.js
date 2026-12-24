@@ -12,6 +12,7 @@ import { Feedback } from '../models/Feedback.js';
 import { Post } from '../models/Post.js';
 import { Course } from '../models/Course.js';
 import { CourseLead } from '../models/CourseLead.js';
+import { Subscriber, SyllabusRequest } from '../models/Subscriber.js';
 import { CourseReview } from '../models/CourseReview.js';
 import { saleOf } from '../lib/courseSale.js';
 import { isBuyable } from '../lib/buyable.js';
@@ -20,6 +21,7 @@ import { findValidCoupon } from '../services/OrderService.js';
 import { rulesOf } from '../services/RewardService.js';
 import { environmentOf } from '../config/environment.js';
 import { feedbackRequest, leadRequest } from '../requests/site.js';
+import { newsletterRequest, syllabusRequest } from '../requests/newsletter.js';
 import { couponCheckRequest } from '../requests/sales.js';
 
 export async function health(request, env) {
@@ -80,6 +82,32 @@ export async function notifyCourse(request, env, { id }) {
     // Cuenta como intento para limitar los envíos masivos (8 cada 15 minutos por red).
     await takeAttempt(env, { [`lead:${clientNetwork(request)}`]: null });
     await CourseLead.save(env.DB, { ...data, marketing: bool(body.marketing), course_id: id, user_id: user?.email === data.email ? user.id : null, consent_at: new Date().toISOString() });
+    return json({ ok: true }, { status: 201 });
+}
+
+// Boletín del blog: guarda los datos de quien se suscribe. Responde igual si el correo ya estaba (no revela quién está suscrito).
+export async function subscribe(request, env) {
+    const body = await readJson(request, 8 * 1024);
+    if (body.website) return json({ ok: true }, { status: 202 });
+    const data = newsletterRequest(body);
+    await takeAttempt(env, { [`newsletter:${clientNetwork(request)}`]: null });
+    await Subscriber.saveStatement(env.DB, { ...data, id: newId(), source: 'blog', at: new Date().toISOString() }).run();
+    return json({ ok: true }, { status: 201 });
+}
+
+// Programa de un curso en PDF: guarda quién lo pidió; el archivo lo arma el navegador (site/js/syllabus.js).
+export async function requestSyllabus(request, env, { id }) {
+    const body = await readJson(request, 8 * 1024);
+    if (body.website) return json({ ok: true }, { status: 202 });
+    const course = await Course.find(env.DB, id);
+    if (!course || saleOf(course).state === 'hidden') throw notFound('Curso no encontrado.');
+    const data = syllabusRequest(body);
+    await takeAttempt(env, { [`syllabus:${clientNetwork(request)}`]: null });
+    const at = new Date().toISOString();
+    await env.DB.batch([
+        SyllabusRequest.saveStatement(env.DB, { ...data, id: newId(), course_id: id, at }),
+        ...(data.marketing ? [Subscriber.saveStatement(env.DB, { ...data, id: newId(), source: 'syllabus', at })] : [])
+    ]);
     return json({ ok: true }, { status: 201 });
 }
 

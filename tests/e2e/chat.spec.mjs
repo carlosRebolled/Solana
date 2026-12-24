@@ -177,7 +177,7 @@ test('chat: la respuesta llega sola, con «escribiendo…» y el estado de verda
     chat.typing = false;
     chat.messages.push(team(2, '¡Hola, Ana! ¿En qué te ayudo?', { at: at(0) }));
     await expect(items(page).last()).toContainText('¡Hola, Ana! ¿En qué te ayudo?', soon);
-    await expect(items(page).last()).toContainText('Equipo Solara');
+    await expect(items(page).last()).toContainText('Jose Ángel Zamora');
     await expect(page.locator('.chat-typing')).toBeEmpty();
     await expect.poll(() => chat.studentReadId, soon).toBe(2);
     await expect(launcher(page).locator('.chat-badge')).toBeHidden();
@@ -360,7 +360,7 @@ test('chat: la ventana no tapa la barra de arriba, Escape devuelve el foco y se 
     await expect(text(page)).toBeFocused();
     await expect(launcher(page)).toHaveAttribute('aria-expanded', 'true');
     await expect(panel(page)).toHaveAttribute('role', 'dialog');
-    await expect(panel(page)).toHaveAccessibleName('Equipo Solara');
+    await expect(panel(page)).toHaveAccessibleName(/^Jose Ángel Zamora/);
     const [window, bar, button] = [await panel(page).boundingBox(), await page.locator('.campus-top').boundingBox(), await launcher(page).boundingBox()];
     expect(window.y).toBeGreaterThanOrEqual(bar.y + bar.height);
     expect(window.y + window.height).toBeLessThanOrEqual(button.y);

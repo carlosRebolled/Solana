@@ -49,7 +49,7 @@ export const Credit = {
         return results;
     },
 
-    findByCode: (db, code) => db.prepare("SELECT id, status FROM users WHERE referral_code = ?").bind(code).first(),
+    findByCode: (db, code) => db.prepare("SELECT id, status, email, phone FROM users WHERE referral_code = ?").bind(code).first(),
     setCode: (db, userId, code) => db.prepare('UPDATE users SET referral_code = ? WHERE id = ? AND referral_code IS NULL').bind(code, userId).run(),
     setReferrer: (db, userId, referrerId) => db.prepare('UPDATE users SET referred_by = ? WHERE id = ? AND referred_by IS NULL AND id != ?').bind(referrerId, userId, referrerId).run(),
 

@@ -97,7 +97,7 @@ Si el puerto de `test:site` está ocupado, las pruebas se detienen y lo dicen: e
 
 Con el servidor, casi todo se cambia en el panel `/admin`. Los archivos de `site/` tienen los textos fijos de las páginas y los datos de la demostración, que también son los que se cargan la primera vez en la base de datos.
 
-El inglés es el idioma principal: el sitio, el campus y el panel abren en inglés, y el español se elige con un clic. Cada texto visible está en los dos idiomas; actualiza siempre los dos. En las páginas HTML el texto va en inglés, con sus dos versiones en `data-en` y `data-es`. En JavaScript van en pareja, `[español, inglés]` o `tr('español', 'inglés')`. El panel usa `tr()` de `site/admin/core/language.js`, y `npm.cmd run test:admin` avisa si un texto se quedó solo en español.
+El inglés es el idioma principal: el sitio, el campus y el panel abren en inglés, y el español se elige en «Configuración». `OFFER_SPANISH`, en `site/js/environment.js`, apaga esa opción en el sitio y el campus. Cada texto visible está en los dos idiomas; actualiza siempre los dos. En las páginas HTML el texto va en inglés, con sus dos versiones en `data-en` y `data-es`. En JavaScript van en pareja, `[español, inglés]` o `tr('español', 'inglés')`. El panel usa `tr()` de `site/admin/core/language.js`, y `npm.cmd run test:admin` avisa si un texto se quedó solo en español.
 
 | Contenido | En el panel | En los archivos |
 | --- | --- | --- |
@@ -105,7 +105,6 @@ El inglés es el idioma principal: el sitio, el campus y el panel abren en ingl�
 | Precio y estado de venta | Cursos y clases (solo administración) | `site/js/data.js`: `sale` de cada curso, con `status` (`published` o `coming_soon`), `price`, `early_price` y `launch_date`, en USD |
 | Subtítulos, idioma del video y preguntas de práctica | Cursos y clases → la clase. Cada ventana guarda al momento | Las preguntas de ejemplo: `site/js/demo-learning.js` |
 | Tareas de un curso (quizzes, cuestionarios, trabajos y actividades de campo) | Cursos y clases → el curso → Tareas | Las de ejemplo: `site/js/demo-coursework.js` |
-| Práctica «Lee un paisaje» (preguntas y pistas) | Textos del sitio | `site/practica.html` y `site/js/landscapes.js` |
 | Videos de las lecciones | Cursos y clases → la clase | Solo los de muestra: `site/media/<id del curso>-<número de lección>.mp4`, por ejemplo `campo-1.mp4` |
 | Fotos de cursos y escuelas | Imágenes, videos y logos | `site/media/<image>.jpg`, según el campo `image` del curso o la escuela |
 | Escuelas | Escuelas y rutas | `site/js/data.js`: `schools`, con `id`, `topic`, título y descripción. El `topic` une cada curso con su escuela |
@@ -137,8 +136,6 @@ Los archivos que pongas en `site/` quedan públicos al publicar. No guardes ahí
 **Láminas y fotos.** `site/js/landscapes.js` es la única lista de los seis paisajes, y `site/js/stamp-places.js`, la de los sellos grabados. Foto y lámina van en pareja: si en el panel se cambia una, hay que cambiar la otra o dejan de calzar en la práctica.
 
 **Catálogo** (`site/js/catalog.js` y `catalog-guide.js`). El sendero sale de la primera ruta con dos cursos o más, o de la ruta elegida. La cabecera de una escuela sale al filtrar por ella. Si no tiene cursos, ofrece artículos del blog.
-
-**Practica: lee un paisaje** (`site/practica.html`). No usa el servidor: las notas quedan en ese navegador, en `solara-paisajes`.
 
 **Inicio del campus** (`site/js/campus.js`, `homeView`). Tiene tres estados: sin cursos, estudiando y todo terminado. `campus-home.js` decide en qué columna va cada caja para que las dos terminen parejas; si una cambia mucho de alto, se ajusta su número en `HEIGHT`. `campus-trail.js` dibuja las rutas empezadas y dice qué curso sigue.
 

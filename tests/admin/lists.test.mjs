@@ -187,11 +187,11 @@ test('demostración: se busca por el título en los dos idiomas y la descarga sa
     } finally { useLanguage('es'); }
 });
 
-test('demostración: colaboración ve los totales de un curso, sin nombres ni descarga', async () => {
+test('demostración: colaboración ve quién estudia un curso y su avance, sin correos ni descarga', async () => {
     startSession('editor');
     const data = await call('GET', '/api/admin/courses/campo/students');
     assert.ok(data.totals.total > 0);
-    assert.equal(data.students, undefined);
+    assert.ok(data.students.length && data.students.every((row) => row.full_name && row.email === undefined));
     assert.equal(demoCsv('students', { course: 'campo' }), '#');
 });
 

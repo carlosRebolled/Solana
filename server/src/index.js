@@ -14,6 +14,7 @@ import { dailyCleanup } from './services/AdminService.js';
 import { dailyNotices } from './services/NotificationService.js';
 import { sendDueNotices } from './services/ScheduledNoticeService.js';
 import { sweepFiles } from './services/CourseWorkService.js';
+import { sendNoticeMails } from './services/NoticeMailService.js';
 import { announceTodayCalls } from './services/CallService.js';
 
 // `ctx` permite terminar un trabajo después de responder (ctx.waitUntil).
@@ -23,7 +24,10 @@ async function handleApi(request, env, url, ctx) {
         const found = api.match(request.method, url.pathname);
         if (!found) throw notFound('Ruta de la API no encontrada.');
         if (found.methodNotAllowed) throw new HttpError(405, 'method_not_allowed', 'Método no permitido.');
-        return await found.handler(request, env, found.params, ctx);
+        const response = await found.handler(request, env, found.params, ctx);
+        // Lo que se acaba de guardar pudo dejar un aviso que también va por correo: se envía después de responder.
+        if (request.method !== 'GET' && response.ok) ctx?.waitUntil?.(sendNoticeMails(env).catch((error) => console.error('Correos automáticos', error)));
+        return response;
     } catch (error) {
         return errorResponse(error, request);
     }
@@ -47,6 +51,6 @@ export default {
 
     // Tarea diaria (cron en wrangler.jsonc). Si una parte falla, la otra se hace igual y el error queda en los registros.
     async scheduled(event, env) {
-        for (const work of [dailyCleanup, dailyNotices, sendDueNotices, sweepFiles, announceTodayCalls]) await work(env).catch((error) => console.error('Tarea diaria', work.name, error));
+        for (const work of [dailyCleanup, dailyNotices, sendDueNotices, sweepFiles, announceTodayCalls, sendNoticeMails]) await work(env).catch((error) => console.error('Tarea diaria', work.name, error));
     }
 };

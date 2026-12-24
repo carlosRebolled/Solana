@@ -65,7 +65,7 @@ test('quiz: la respuesta correcta no sale antes de entregar, y después según l
 
     const never = await create(env, { ...QUIZ, show_answers: 'never' });
     assert.doesNotMatch(JSON.stringify(await submit(env, 'ana', never, { answers: { a: 'x' } })), clues);
-    const now = await create(env, QUIZ);
+    const now = await create(env, { ...QUIZ, attempts: 1 });
     assert.equal((await submit(env, 'ana', now, { answers: { a: 'x' } })).submissions[0].solutions.a.explain_es, 'PISTA-EXPLICACIÓN');
 });
 
@@ -88,7 +88,7 @@ test('nadie se pone la nota: lo que mande el navegador de más no cuenta', async
 
 test('la nota de un quiz se calcula con las preguntas que respondió, aunque cambien después', async () => {
     const env = await school();
-    const id = await create(env, QUIZ);
+    const id = await create(env, { ...QUIZ, attempts: 1 });
     const page = await detail(env, 'ana', id);
     await submit(env, 'ana', id, { answers: { a: 'x' } });
     const changed = [{ ...QUIZ.questions[0], options: [{ id: 'x', text_es: 'A', correct: false }, { id: 'y', text_es: 'B', correct: true }] }];

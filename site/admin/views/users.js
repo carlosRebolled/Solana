@@ -151,7 +151,12 @@ export function creditsSection(credits = {}) {
 }
 
 // La ficha se vuelve a dibujar por tarjetas (ver controllers/users.js): cada una se busca con su selector.
-export const USER_PARTS = ['.adm-head', '#user-facts', '#user-work', '#user-mails', '#user-leads', '#user-account', '#user-password', '#user-access', '#user-orders', '#credits-card', '#certificates-card', '#user-sessions', '#user-messages'];
+// Notas internas sobre la persona: las lee la administración, nunca quien estudia.
+export const notesSection = (notes = []) => `<section class="adm-card" id="user-notes"><h2>${tr('Notas del equipo', 'Team notes')}</h2><p class="adm-muted adm-small">${tr('Solo se ven en el panel. La persona no las ve.', 'They only appear in the admin panel. The person can’t see them.')}</p>
+    ${notes.length ? `<ul class="adm-list">${notes.map((note) => `<li data-note="${esc(note.id)}"><span>${esc(note.body).replaceAll('\n', '<br>')}<br><span class="adm-muted adm-small">${esc(note.author ?? tr('Una cuenta borrada', 'A deleted account'))} · ${when(note.created_at)}</span></span><button class="adm-btn ghost sm" type="button" data-delete-note>${tr('Borrar', 'Delete')}</button></li>`).join('')}</ul>` : ''}
+    <form id="note-form" novalidate>${field('note', tr('Nota nueva', 'New note'), '', { type: 'textarea', attrs: 'maxlength="1000" rows="2"' })}<div class="adm-form-foot"><p class="adm-error" role="alert"></p><button class="adm-btn ghost" type="submit">${tr('Guardar la nota', 'Save note')}</button></div></form></section>`;
+
+export const USER_PARTS = ['#user-notes', '.adm-head', '#user-facts', '#user-work', '#user-mails', '#user-leads', '#user-account', '#user-password', '#user-access', '#user-orders', '#credits-card', '#certificates-card', '#user-sessions', '#user-messages'];
 
 // Avance en un curso: «6 de 8 clases», su barra y la última vez que completó una.
 export function courseProgress(row) {
@@ -204,7 +209,7 @@ export function userPage({ data, courses, self, back = '#/personas', canChat = f
             <div class="wide"><h3 class="adm-small">${tr('Cómo entra', 'How they sign in')}</h3>${signInMethods(user, data.identities)}</div>
             <p class="adm-muted adm-small wide">${tr('Alta', 'Joined')} ${day(user.createdAt)} · ${tr('último inicio de sesión', 'last sign-in')}: ${when(user.lastLoginAt)}${self ? tr(' · Es tu cuenta: no puedes cambiar tu propio rol ni desactivarla.', ' · This is your account: you can’t change your own role or deactivate it.') : ''}</p>
             <div class="adm-form-foot wide"><p class="adm-error" role="alert"></p><button class="adm-btn" type="submit">${tr('Guardar', 'Save')}</button></div></form></section>
-        ${sessionsSection(data.sessions)}</div>
+        ${notesSection(data.notes)}${sessionsSection(data.sessions)}</div>
         <div class="adm-column">${passwordSection(user, { self, demo, identities: data.identities })}
         <section class="adm-card" id="user-access"><h2>${tr('Acceso a cursos', 'Course access')}</h2>
             <ul class="adm-list" id="enrollment-list">${data.enrollments.length ? data.enrollments.map((row) => `<li data-course="${esc(row.course_id)}"><span><a href="#/cursos/${esc(row.course_id)}">${esc(named(row))}</a><br><span class="adm-muted adm-small">${esc(SOURCES[row.source])}${row.order_id ? ` · ${esc(row.order_id)}` : ''}${row.granted_by_name ? ` · ${tr('por', 'by')} ${esc(row.granted_by_name)}` : ''} · ${tr('desde el', 'since')} ${day(row.granted_at)}</span><br>${courseProgress(progress[row.course_id])}</span><button class="adm-btn danger sm" type="button" data-revoke>${tr('Quitar', 'Remove')}</button></li>`).join('') : `<li class="adm-muted">${tr('Sin cursos.', 'No courses.')}</li>`}</ul>

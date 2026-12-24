@@ -157,7 +157,8 @@ const matches = (q, ...values) => !q || values.some((value) => String(value ?? '
 
 const courseRow = (data, course) => {
     const lessons = data.lessons.filter((lesson) => lesson.course_id === course.id);
-    return { ...course, lesson_count: lessons.length, video_count: lessons.filter((lesson) => lesson.video_key).length, enrollment_count: studentsOf(data, course.id),
+    const open = lessons.filter((lesson) => lesson.status !== 'draft'); // las que ve quien estudia
+    return { ...course, lesson_count: open.length, video_count: open.filter((lesson) => lesson.video_key).length, enrollment_count: studentsOf(data, course.id),
         lessons_no_english: lessons.filter((lesson) => needsTranslation(lesson, 'summary')).length };
 };
 const byTitle = (a, b) => inLang(a).localeCompare(inLang(b), locale());
@@ -165,6 +166,9 @@ const sortCourses = (a, b) => a.position - b.position || byTitle(a, b);
 // Nombre de un curso como lo manda el servidor: en español y, al lado, en inglés. Con `name`, course_title y course_title_en.
 const titles = (data, id, name = 'title') => { const course = data.courses.find((item) => item.id === id); return { [name]: course?.title_es ?? id, [`${name}_en`]: course?.title_en ?? id }; };
 const lessonsOf = (data, courseId) => data.lessons.filter((lesson) => lesson.course_id === courseId).sort((a, b) => a.position - b.position);
+// Las que ve quien estudia. Un borrador va siempre después de ellas y no cuenta para vender el curso ni para el avance.
+const openLessonsOf = (data, courseId) => lessonsOf(data, courseId).filter((lesson) => lesson.status !== 'draft');
+const settleDrafts = (data, courseId) => { const own = lessonsOf(data, courseId); renumber(data, courseId, [...own.filter((lesson) => lesson.status !== 'draft'), ...own.filter((lesson) => lesson.status === 'draft')].map((lesson) => lesson.id)); };
 const renumber = (data, courseId, ids) => ids.forEach((id, index) => { data.lessons.find((lesson) => lesson.id === id).position = index + 1; });
 // La cuenta con la que se entra al campus de demostración no tiene ficha entre las personas de ejemplo, pero se le puede escribir.
 const CAMPUS = { id: demoAccount.id, email: demoAccount.email, get full_name() { return tr('Estudiante de demostración', 'Student Demo'); }, marketing_opt_in: 1 };
@@ -181,7 +185,7 @@ const people = (total) => (total === 1 ? '1 persona' : `${total} personas`);
 const studentsOf = (data, courseId) => data.enrollments.filter((row) => row.course_id === courseId).length;
 const onSale = (course) => ['available', 'presale'].includes(saleOf(course).state);
 // Cuántas clases de un curso completó una persona.
-const doneBy = (data, userId, courseId) => lessonsOf(data, courseId).filter((lesson) => data.progress.some((row) => row.user_id === userId && row.lesson_id === lesson.id)).length;
+const doneBy = (data, userId, courseId) => openLessonsOf(data, courseId).filter((lesson) => data.progress.some((row) => row.user_id === userId && row.lesson_id === lesson.id)).length;
 
 // Igual que User.toAdmin del servidor.
 const userRow = (data, user) => ({
@@ -245,7 +249,7 @@ route('GET', '/api/admin/stats', (params, body, query) => {
     const earlier = paid.filter((order) => order.paid_at > before && order.paid_at <= since);
     const daily = {};
     for (const order of paid.filter((item) => item.paid_at > since)) {
-        const day = order.paid_at.slice(0, 10);
+        const day = schoolToday(new Date(order.paid_at));
         daily[day] ??= { day, orders: 0, total: 0 };
         daily[day].orders += 1;
         daily[day].total += order.total;
@@ -256,6 +260,8 @@ route('GET', '/api/admin/stats', (params, body, query) => {
     const leads = leadRows(data);
     return {
         ...base,
+        // Cuánto tarda el equipo en responder: cifras de ejemplo.
+        response: { chat: { answered: 6, hours: 1.5 }, messages: { answered: 4, hours: 9 } },
         // Cursos que ya se pueden comprar y tienen interesados a los que todavía no se les avisó.
         paymentsOpen: true,
         pendingNotices: data.courses.filter((course) => onSale(course) && saleOf(course).price !== null).sort(byTitle)
@@ -278,7 +284,7 @@ route('GET', '/api/admin/stats', (params, body, query) => {
 
 // Blog (mismas reglas que server/src/controllers/admin/PostController.js)
 // Sin título en español se usa el inglés; sin título en inglés se guarda vacío, porque el sitio ya usa el español donde falta.
-const POST_TOPICS = ['campo', 'biodiversidad', 'educacion'];
+const POST_TOPICS = ['campo', 'biodiversidad', 'educacion', 'habilidades', 'liderazgo', 'campamentos'];
 const scheduled = (work) => { try { return work(); } catch (error) { if (error instanceof ScheduleProblem) fail(400, error.message, error.field); throw error; } };
 function postInput(data, body) {
     const state = oneOf(body.status, ['draft', 'published', 'scheduled'], 'status', 'draft');
@@ -416,7 +422,7 @@ route('GET', '/api/admin/courses/:id/preview', ({ id }) => {
     authorize('catalog');
     const data = load();
     const course = data.courses.find((item) => item.id === id) ?? notFound('Curso no encontrado.');
-    const lessons = lessonsOf(data, id);
+    const lessons = openLessonsOf(data, id);
     const either = (a, b) => a || b || '';
     const status = ['draft', 'archived'].includes(course.status) ? (course.launch_date ? 'coming_soon' : 'published') : course.status;
     const sale = saleOf({ ...course, status });
@@ -425,11 +431,11 @@ route('GET', '/api/admin/courses/:id/preview', ({ id }) => {
             id, topic: course.topic, level: course.level, wave: course.wave ?? undefined, image: course.image, preview: course.status,
             state: sale.state, price: sale.state === 'soon' ? null : sale.price ?? null, regularPrice: sale.regular !== sale.price ? sale.regular ?? undefined : undefined, launchDate: sale.launch ?? undefined, sample: sale.state === 'available',
             title: course.title_es, description: either(course.description_es, course.description_en), audience: course.audience_es || course.audience_en ? [either(course.audience_es, course.audience_en), either(course.audience_en, course.audience_es)] : undefined,
-            lessons: lessons.map((lesson) => [lesson.title_es, either(lesson.summary_es, lesson.summary_en), either(lesson.guide_es, lesson.guide_en)]), files: lessons.map(() => []), captions: lessons.map(() => []),
+            lessons: lessons.map((lesson) => [lesson.title_es, either(lesson.summary_es, lesson.summary_en), either(lesson.guide_es, lesson.guide_en), either(lesson.exercise_es, lesson.exercise_en)]), files: lessons.map(() => []), captions: lessons.map(() => []),
             videoLanguages: lessons.map(() => null), sampleVideos: lessons.map((lesson) => Boolean(lesson.video_key?.startsWith('static:'))), durations: lessons.map((lesson) => lesson.duration_s ?? null),
             previews: lessons.map((lesson) => Boolean(lesson.is_preview && lesson.video_key))
         },
-        english: [course.title_en, either(course.description_en, course.description_es), lessons.map((lesson) => [lesson.title_en, either(lesson.summary_en, lesson.summary_es), lesson.guide_en ?? ''])]
+        english: [course.title_en, either(course.description_en, course.description_es), lessons.map((lesson) => [lesson.title_en, either(lesson.summary_en, lesson.summary_es), lesson.guide_en ?? '', lesson.exercise_en ?? ''])]
     };
 });
 route('POST', '/api/admin/courses', (params, body) => {
@@ -438,6 +444,7 @@ route('POST', '/api/admin/courses', (params, body) => {
     const id = identifier(body);
     const input = courseInput(data, body);
     if (!ABILITIES.pricing(user)) Object.assign(input, { price: null, early_price: null });
+    if (!ABILITIES.pricing(user) && input.status === 'published') fail(403, 'Este curso todavía no tiene precio. La administración tiene que ponerlo antes de publicarlo.');
     if (data.courses.some((course) => course.id === id)) conflict('Ya existe un curso con ese identificador.', 'id');
     checkPresale(input, null, 0);
     checkLessons(input, 0);
@@ -470,6 +477,7 @@ route('POST', '/api/admin/lessons/:id/duplicate', ({ id }) => {
     const data = load();
     const lesson = data.lessons.find((item) => item.id === id) ?? notFound('Clase no encontrada.');
     const copy = copyLesson(user, lesson, { ...copyTitles(lesson), position: lessonsOf(data, lesson.course_id).length + 1 });
+    settleDrafts(data, lesson.course_id);
     commit(user, 'lesson.duplicate', lesson.course_id, { title: copy.title_es, from: id });
     return { id: copy.id };
 });
@@ -479,7 +487,8 @@ route('PUT', '/api/admin/courses/:id', ({ id }, body, query, confirmed) => {
     const course = data.courses.find((item) => item.id === id) ?? notFound('Curso no encontrado.');
     const input = courseInput(data, body);
     if (!ABILITIES.pricing(user)) Object.assign(input, { price: course.price, early_price: input.presale ? course.early_price ?? null : null });
-    const lessons = lessonsOf(data, id).length;
+    if (!ABILITIES.pricing(user) && input.status === 'published' && input.price === null && course.status !== 'published') fail(403, 'Este curso todavía no tiene precio. La administración tiene que ponerlo antes de publicarlo.');
+    const lessons = openLessonsOf(data, id).length;
     checkPresale(input, course, lessons);
     checkLessons(input, lessons);
     const unpriced = (item) => item.status === 'published' && (item.price ?? null) === null;
@@ -515,7 +524,9 @@ route('DELETE', '/api/admin/courses/:id', ({ id }, body, query, confirmed) => {
 const guideText = (value, field) => text(String(value ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join('\n'), field, { max: 3000 });
 const lessonInput = (body) => ({
     ...bilingual(body, 'title', { required: true, min: 2, max: 160 }), summary_es: text(body.summary_es, 'summary_es', { max: 1000 }), summary_en: text(body.summary_en, 'summary_en', { max: 1000 }),
-    guide_es: guideText(body.guide_es, 'guide_es'), guide_en: guideText(body.guide_en, 'guide_en'), is_preview: body.is_preview ? 1 : 0,
+    guide_es: guideText(body.guide_es, 'guide_es'), guide_en: guideText(body.guide_en, 'guide_en'),
+    ...(body.exercise_es !== undefined && { exercise_es: text(body.exercise_es, 'exercise_es', { max: 2000 }) }), ...(body.exercise_en !== undefined && { exercise_en: text(body.exercise_en, 'exercise_en', { max: 2000 }) }),
+    ...(body.status !== undefined && { status: oneOf(body.status, ['published', 'draft'], 'status') }), is_preview: body.is_preview ? 1 : 0,
     ...(body.video_language !== undefined && { video_language: body.video_language ? oneOf(body.video_language, ['es', 'en'], 'video_language') : null })
 });
 route('POST', '/api/admin/courses/:id/lessons', ({ id }, body) => {
@@ -525,6 +536,7 @@ route('POST', '/api/admin/courses/:id/lessons', ({ id }, body) => {
     const lesson = { id: newId('l'), course_id: id, position: lessonsOf(data, id).length + 1, video_key: null, duration_s: null, files: [], ...lessonInput(body), updated_at: now() };
     if (!ABILITIES.pricing(user)) lesson.is_preview = 0;
     data.lessons.push(lesson);
+    settleDrafts(data, id);
     commit(user, 'lesson.create', id, { title: lesson.title_es });
     return { id: lesson.id, position: lesson.position };
 });
@@ -536,16 +548,24 @@ route('PUT', '/api/admin/courses/:id/lessons/order', ({ id }, body) => {
     const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
     if (ids.length !== current.length || new Set(ids).size !== ids.length || ids.some((item) => !current.includes(item))) fail(400, 'La lista de clases no coincide con las del curso: alguien la cambió mientras tanto. Ya ves la actual; vuelve a mover la clase.');
     renumber(data, id, ids);
+    settleDrafts(data, id);
     commit(user, 'lesson.reorder', id);
     return { ok: true };
 });
-route('PUT', '/api/admin/lessons/:id', ({ id }, body) => {
+route('PUT', '/api/admin/lessons/:id', ({ id }, body, query, confirmed) => {
     const user = authorize('catalog');
-    const lesson = load().lessons.find((item) => item.id === id) ?? notFound('Clase no encontrada.');
+    const data = load();
+    const lesson = data.lessons.find((item) => item.id === id) ?? notFound('Clase no encontrada.');
     const input = lessonInput(body);
     if (!ABILITIES.pricing(user)) input.is_preview = lesson.is_preview;
     checkVersion(lesson, body);
+    if (input.status === 'draft' && lesson.status !== 'draft') {
+        if (onSale(data.courses.find((course) => course.id === lesson.course_id)) && openLessonsOf(data, lesson.course_id).length < 2) conflict('Un curso a la venta necesita al menos una clase publicada.');
+        const students = confirmed ? 0 : data.progress.filter((row) => row.lesson_id === id).length;
+        if (students) needsConfirmation(`${people(students)} ya ${students === 1 ? 'completó' : 'completaron'} esta clase. En borrador deja de verse y de contar en su avance hasta que la publiques otra vez. ¿Pasarla a borrador?`, { students });
+    }
     Object.assign(lesson, input, { updated_at: now() });
+    settleDrafts(data, lesson.course_id);
     commit(user, 'lesson.update', id, { title: lesson.title_es });
     return { ok: true, updated_at: lesson.updated_at };
 });
@@ -555,7 +575,7 @@ route('DELETE', '/api/admin/lessons/:id', ({ id }, body, query, confirmed) => {
     const data = load();
     const lesson = data.lessons.find((item) => item.id === id) ?? notFound('Clase no encontrada.');
     const rest = lessonsOf(data, lesson.course_id).filter((item) => item.id !== id).map((item) => item.id);
-    if (!rest.length && onSale(data.courses.find((course) => course.id === lesson.course_id))) conflict('Un curso a la venta necesita al menos una clase.');
+    if ((lesson.status === 'draft' ? 1 : openLessonsOf(data, lesson.course_id).length) < 2 && lesson.status !== 'draft' && onSale(data.courses.find((course) => course.id === lesson.course_id))) conflict('Un curso a la venta necesita al menos una clase.');
     const students = confirmed ? 0 : data.progress.filter((row) => row.lesson_id === id).length;
     if (students) needsConfirmation(`${people(students)} ya ${students === 1 ? 'completó' : 'completaron'} esta clase. Si la borras, se quita de su avance junto con las marcas que hicieron en el video. ¿Borrarla de todas formas?`, { students });
     data.progress = data.progress.filter((row) => row.lesson_id !== id);
@@ -884,9 +904,9 @@ route('GET', '/api/admin/income', (params, body, query) => {
     const from = read('from');
     const to = read('to');
     if (from && to && from > to) fail(400, 'La fecha «desde» no puede ser después de «hasta».', 'from');
-    const before = to && new Date(Date.parse(`${to}T00:00:00Z`) + 86400000).toISOString();
+    const before = to && new Date(Date.parse(`${to}T06:00:00Z`) + 86400000).toISOString();
     // También los que se pagaron antes y se reembolsaron en estas fechas.
-    const inRange = (iso) => Boolean(iso) && (!from || iso >= `${from}T00:00:00.000Z`) && (!before || iso < before);
+    const inRange = (iso) => Boolean(iso) && (!from || iso >= `${from}T06:00:00.000Z`) && (!before || iso < before);
     const orders = data.orders
         .filter((order) => ['paid', 'refunded'].includes(order.status) && order.paid_at && (inRange(order.paid_at) || inRange(order.refunded_at)))
         .sort((a, b) => a.paid_at.localeCompare(b.paid_at) || a.id.localeCompare(b.id))
@@ -905,7 +925,7 @@ route('GET', '/api/admin/orders/:id', ({ id }) => {
     const order = data.orders.find((item) => item.id === id) ?? notFound('Pedido no encontrado.');
     const buyer = userName(data, order.user_id);
     // Con las clases de cada curso y cuántas completó quien compró, para decidir un reembolso.
-    const items = orderItems(data, order).map((item) => ({ ...item, lessons: lessonsOf(data, item.course_id).length, done: doneBy(data, order.user_id, item.course_id) }));
+    const items = orderItems(data, order).map((item) => ({ ...item, lessons: openLessonsOf(data, item.course_id).length, done: doneBy(data, order.user_id, item.course_id) }));
     return { order: { ...orderRow(data, order), buyer_name: buyer?.full_name, buyer_email: buyer?.email }, items };
 });
 route('POST', '/api/admin/orders/:id/refund', ({ id }, body) => {
@@ -913,6 +933,12 @@ route('POST', '/api/admin/orders/:id/refund', ({ id }, body) => {
     const data = load();
     const order = data.orders.find((item) => item.id === id) ?? notFound('Pedido no encontrado.');
     if (order.status !== 'paid') conflict('Solo se pueden reembolsar pedidos pagados.');
+    // La misma regla que ensureRefundable en OrderService.
+    if (!body.recordOnly && order.total > 0) for (const { course_id } of orderItems(data, order)) {
+        const [total, done] = [openLessonsOf(data, course_id).length, doneBy(data, order.user_id, course_id)];
+        if (total && done === total) conflict('Esta persona ya tiene el certificado de un curso de este pedido, así que no se puede reembolsar. Si corresponde devolverlo por ley, por un cobro doble o por una falla, devuelve el dinero por fuera y marca «Solo registrar».');
+        if (done * 2 > total) conflict('Esta persona ya completó más de la mitad de un curso de este pedido, así que no se puede reembolsar. Si corresponde devolverlo por ley, por un cobro doble o por una falla, devuelve el dinero por fuera y marca «Solo registrar».');
+    }
     order.status = 'refunded';
     order.refunded_at = now();
     if (body.note) order.note = text(body.note, 'note', { max: 500 });
@@ -949,8 +975,28 @@ route('GET', '/api/admin/users/:id', ({ id }) => {
             return { ...row, institution: agreement?.institution ?? '', code: agreement?.code ?? '', ...titles(data, row.course_id, 'course_title') };
         }),
         // Avance, correos, cursos que pidió y trabajo en el panel (lists.js).
-        ...lists.personExtras(data, user)
+        ...lists.personExtras(data, user),
+        notes: personNotes(data, id)
     };
+});
+// Notas internas sobre una persona: las lee el equipo, nunca la persona.
+const personNotes = (data, id) => (data.personNotes ?? []).filter((note) => note.user_id === id).sort((a, b) => b.id - a.id).map((note) => ({ ...note, author: userName(data, note.author_id)?.full_name ?? null }));
+route('POST', '/api/admin/users/:id/notes', ({ id }, body) => {
+    const user = authorize('users');
+    const data = load();
+    if (!data.users.some((item) => item.id === id)) notFound('Persona no encontrada.');
+    const note = text(body.body, 'note', { max: 1000 }) || fail(400, 'Escribe la nota.', 'note');
+    data.personNotes = [...(data.personNotes ?? []), { id: Math.max(0, ...(data.personNotes ?? []).map((item) => item.id)) + 1, user_id: id, body: note, author_id: user.id, created_at: now() }];
+    commit(user, 'person.note', id);
+    return { notes: personNotes(data, id) };
+});
+route('DELETE', '/api/admin/users/:id/notes/:note', ({ id, note }) => {
+    const user = authorize('users');
+    const data = load();
+    if (!(data.personNotes ?? []).some((item) => String(item.id) === note && item.user_id === id)) notFound('Esa nota ya no existe.');
+    data.personNotes = data.personNotes.filter((item) => String(item.id) !== note);
+    commit(user, 'person.unnote', id);
+    return { notes: personNotes(data, id) };
 });
 // Créditos (igual que RewardService.adminSummary y adjustCredits del servidor).
 const addCredits = (data, row) => data.credits.push({ id: newId('c'), order_id: null, note: null, created_at: now(), ...row });
@@ -1053,7 +1099,7 @@ route('DELETE', '/api/admin/users/:id', ({ id }) => {
     commit(admin, 'user.delete', id, { email: user.email });
     // Los mensajes y los avisos que pidió con su correo no son parte de la cuenta: siguen guardados.
     const own = (row) => row.user_id === id || row.email === user.email;
-    return { ok: true, remaining: { feedback: data.feedback.filter(own).length, leads: data.leads.filter((row) => row.email === user.email).length, mails: data.mails.filter((row) => row.to_email === user.email).length } };
+    return { ok: true, remaining: { feedback: data.feedback.filter(own).length, leads: data.leads.filter((row) => row.email === user.email).length, newsletter: [...data.subscribers, ...data.syllabus].filter((row) => row.email === user.email).length, mails: data.mails.filter((row) => row.to_email === user.email).length } };
 });
 route('POST', '/api/admin/users/:id/enrollments', ({ id }, body) => {
     const admin = authorize('users');
@@ -1094,7 +1140,7 @@ const team = teamRoutes({ route, authorize, fail, notFound, checkVersion, commit
 const feedbackRows = feedbackRoutes({ route, authorize, notFound, reject, needsConfirmation, commit, text, oneOf, paginate, page, matches, userName, team, ABILITIES });
 
 // Chat con los estudiantes y respuestas guardadas (chat.js).
-chatRoutes({ route, authorize, fail, notFound, conflict, checkUnchanged, commit, text, oneOf, paginate, page, matches, userName, feedbackPerson, titles, lessonsOf, doneBy, team, ABILITIES });
+chatRoutes({ route, authorize, fail, notFound, conflict, checkUnchanged, commit, text, oneOf, paginate, page, matches, userName, feedbackPerson, titles, lessonsOf: openLessonsOf, doneBy, team, ABILITIES });
 
 // Llamadas con estudiantes y el horario en que se atienden (calls.js).
 callRoutes({ route, authorize, fail, reject, notFound, conflict, needsConfirmation, stale, commit, text, oneOf, paginate, page, matches, ABILITIES });
@@ -1157,7 +1203,7 @@ function noticeFor(user, id) {
     if (!row || (user.role !== 'admin' && row.audience === 'user' && row.created_by !== user.id)) notFound('Notificación no encontrada.');
     return row;
 }
-const notices = noticeRoutes({ route, authorize, fail, notFound, conflict, needsConfirmation, commit, oneOf, onDate: scheduled, people, peopleOf: noticePeople, rowOf: noticeRow, lessonsOf, userName });
+const notices = noticeRoutes({ route, authorize, fail, notFound, conflict, needsConfirmation, commit, oneOf, onDate: scheduled, people, peopleOf: noticePeople, rowOf: noticeRow, lessonsOf: openLessonsOf, userName });
 route('GET', '/api/admin/notifications', (params, body, query) => {
     const user = authorize('notify');
     notices.sendDue();
@@ -1288,7 +1334,9 @@ const settingInput = {
         location: pair(value?.location, 'location', 80),
         hours: value?.hours?.[0] || value?.hours?.[1] ? pair(value.hours, 'hours', 120) : null,
         instagram: socialUrl(value?.instagram, 'instagram', 'Instagram', 'instagram.com'),
-        facebook: socialUrl(value?.facebook, 'facebook', 'Facebook', 'facebook.com')
+        facebook: socialUrl(value?.facebook, 'facebook', 'Facebook', 'facebook.com'),
+        tiktok: socialUrl(value?.tiktok, 'tiktok', 'TikTok', 'tiktok.com'),
+        linkedin: socialUrl(value?.linkedin, 'linkedin', 'LinkedIn', 'linkedin.com')
     }),
     salesPage: (value) => {
         // El video de presentación es público y nunca puede ser una clase de pago.
@@ -1317,7 +1365,7 @@ route('PUT', '/api/admin/settings/:key', ({ key }, body) => {
 });
 
 // Listas con filtros, descargas y estudiantes de un curso (lists.js).
-const lists = listRoutes({ route, authorize, fail, notFound, commit, paginate, page, userName, userRow, orderRow, leadRows, titles, lessonsOf, doneBy, mailStatus, agreementRow, feedbackRows, coursework, team, ABILITIES });
+const lists = listRoutes({ route, authorize, fail, notFound, commit, paginate, page, userName, userRow, orderRow, leadRows, titles, lessonsOf: openLessonsOf, doneBy, mailStatus, agreementRow, feedbackRows, coursework, team, ABILITIES });
 
 // ---------- Entrada ----------
 

@@ -11,6 +11,8 @@ export async function lessonAccess(env, user, courseId, position) {
     const lesson = await Lesson.findByPosition(env.DB, courseId, position);
     if (!lesson) return { lesson: null, allowed: false, reason: 'not_found' };
     if (isStaff(user)) return { lesson, allowed: true };
+    // Una clase en borrador no existe para quien estudia.
+    if (lesson.status === 'draft') return { lesson: null, allowed: false, reason: 'not_found' };
     // Un curso archivado ya no se vende, pero quien lo compró conserva el acceso.
     if (lesson.course_status === 'archived' && user && await Enrollment.exists(env.DB, user.id, courseId)) return { lesson, allowed: true };
     const sale = saleOf({ status: lesson.course_status, price_cents: lesson.course_price_cents, early_price_cents: lesson.course_early_price_cents, launch_date: lesson.course_launch_date });

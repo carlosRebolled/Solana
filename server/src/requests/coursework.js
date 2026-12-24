@@ -30,7 +30,7 @@ export function ensurePublishable(data) {
 // `lessons`: los ids de las clases del curso. Un borrador se guarda a medias; para publicar tiene que estar completa.
 export function assignmentRequest(body, { current = null, lessons = [] } = {}) {
     const kind = oneOf(body.kind ?? current?.kind, KINDS, { field: 'kind' });
-    const all = { due_kind: 'none', accept_late: 1, show_answers: 'submit', allow_text: 1, allow_files: 1, file_types: [], questions: [], ...current, ...body };
+    const all = { due_kind: 'none', accept_late: 1, show_answers: (body.attempts ?? current?.attempts) ? 'exhausted' : 'never', allow_text: 1, allow_files: 1, file_types: [], questions: [], ...current, ...body };
     const lesson = all.lesson_id || null;
     if (lesson && !lessons.includes(lesson)) throw badRequest('Esa clase ya no está en el curso. Elige otra.', { field: 'lesson_id' });
     const due_kind = oneOf(all.due_kind, DUE_KINDS, { field: 'due_kind' });

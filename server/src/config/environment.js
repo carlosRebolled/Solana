@@ -17,7 +17,9 @@ const ENVIRONMENTS = {
         // En tu computadora el sitio se abre con http://.
         requiresHttps: false,
         // Sin servicio de correo: el enlace para elegir contraseña se muestra en la terminal.
-        recoveryDelivery: 'console'
+        recoveryDelivery: 'console',
+        // Los correos automáticos no salen, para no escribirle a nadie por una prueba. Para probarlos: AUTO_MAILS = "true" en .dev.vars.
+        sendsAutoMails: false
     },
     production: {
         name: 'production',
@@ -30,7 +32,9 @@ const ENVIRONMENTS = {
         // Por correo (Cloudflare Email Service). Solo si el binding EMAIL existe y MAIL_FROM tiene
         // un remitente del dominio activado; si no, la recuperación queda desactivada y el
         // administrador genera el enlace desde «Personas».
-        recoveryDelivery: 'email'
+        recoveryDelivery: 'email',
+        // Compra, apertura de un curso, llamada confirmada y certificado (NoticeMailService).
+        sendsAutoMails: true
     }
 };
 
@@ -49,6 +53,7 @@ export function environmentOf(env) {
         passwordRecovery: base.recoveryDelivery === 'email' && !mailConfigured(env) ? null : base.recoveryDelivery,
         // Si además se envía el correo. En desarrollo, con MAIL_FROM en .dev.vars, `wrangler dev`
         // lo simula: no sale a internet, se muestra en la terminal y se guarda en un archivo.
+        autoMails: mailConfigured(env) && (base.sendsAutoMails ? env.AUTO_MAILS !== 'false' : env.AUTO_MAILS === 'true'),
         recoveryMail: mailConfigured(env) && (base.recoveryDelivery === 'email' || base.name === 'development')
     };
 }

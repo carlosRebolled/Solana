@@ -2,6 +2,7 @@
 // más usado de accesibilidad (tamaño del texto, alto contraste y detener animaciones). Los demás
 // ajustes siguen en la ventana completa de accesibilidad (a11y.js), que se abre desde el panel.
 // El idioma se cambia con el <select id="language"> de siempre, que queda dentro del panel y oculto.
+import { offersSpanish } from './environment.js';
 import { THEMES, currentTheme, setTheme } from './theme.js';
 import { calm } from './motion.js';
 import { readSettings, saveSettings, openA11yDialog, setA11yLanguage, SCALE, TEXT_SCALE } from './a11y.js';
@@ -30,7 +31,7 @@ function draw() {
     if (language) language.remove();
     panel.innerHTML = `<div class="d-settings-head"><span id="settings-title">${pick(['Configuración', 'Settings'])}</span>
         <button class="d-settings-close" type="button" data-close aria-label="${pick(['Cerrar configuración', 'Close settings'])}">×</button></div>
-        <div class="d-settings-row"><span class="d-settings-label" id="settings-language">${pick(['Idioma', 'Language'])}</span>
+        <div class="d-settings-row"${offersSpanish ? '' : ' hidden'}><span class="d-settings-label" id="settings-language">${pick(['Idioma', 'Language'])}</span>
             ${segment('language', [['en', 'English'], ['es', 'Español']], language?.value ?? 'en', pick(['Idioma', 'Language']))}
             <label class="sr-only" for="language">${pick(['Idioma', 'Language'])}</label><span data-language-slot hidden></span></div>
         <div class="d-settings-row"><span class="d-settings-label">${pick(['Modo de color', 'Color mode'])}</span>
@@ -136,7 +137,7 @@ export function renderSettings(pick = (pair) => pair[0]) {
     if (panel.querySelector('[data-close]')) wired = true;
     setA11yLanguage(pick);
     button.querySelector('.d-settings-text')?.replaceChildren(pick(['Configuración', 'Settings']));
-    button.setAttribute('aria-label', pick(['Configuración: idioma, modo de color y accesibilidad', 'Settings: language, color mode and accessibility']));
+    button.setAttribute('aria-label', offersSpanish ? pick(['Configuración: idioma, modo de color y accesibilidad', 'Settings: language, color mode and accessibility']) : 'Settings: color mode and accessibility');
     panel.setAttribute('aria-label', pick(['Configuración de idioma, modo de color y accesibilidad', 'Language, color mode and accessibility settings']));
     draw();
     fitHeader();

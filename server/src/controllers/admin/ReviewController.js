@@ -3,6 +3,7 @@ import { conflict, json, notFound, readJson, stale } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
 import { abilities, authorize } from '../../policies/StaffPolicy.js';
 import { CourseReview } from '../../models/CourseReview.js';
+import { Feedback } from '../../models/Feedback.js';
 import { reviewDecisionRequest, pageRequest } from '../../requests/site.js';
 import { reviewListRequest } from '../../requests/lists.js';
 
@@ -24,6 +25,8 @@ export async function update(request, env, { id }) {
     if (status === 'published' && !review.publish_ok) throw conflict('Esta persona no dio permiso para publicar su opinión.');
     const at = new Date().toISOString();
     if (!(await CourseReview.decide(env.DB, id, { status, updatedAt: updated_at, userId: user.id, at }))) throw stale();
+    // Publicarla es la respuesta: el mensaje con el que llegó al equipo queda resuelto.
+    if (status === 'published') for (const message of await Feedback.openReviews(env.DB, review)) await env.DB.batch(Feedback.resolveStatements(env.DB, message, user.id));
     await audit(env, request, user, status === 'published' ? 'review.publish' : 'review.hide', id, { course: review.course_id });
     return json({ ok: true, status, decided_at: at });
 }

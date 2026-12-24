@@ -13,7 +13,7 @@ export const TEXT_FILTERS = ['pagina', 'estado', 'q'];
 export const ALL = 'todas';
 export const FIRST_ROWS = 40;
 // Páginas que se abren solas; las demás piden un curso, un artículo o una cuenta.
-const OPEN = { index: './', organizaciones: './organizaciones.html', catalogo: './catalogo.html', practica: './practica.html', blog: './blog.html', login: './login.html' };
+const OPEN = { index: './', organizaciones: './organizaciones.html', catalogo: './catalogo.html', blog: './blog.html', login: './login.html' };
 
 const listNames = (pages) => (pages.length > 3 ? tr(`${NAMES[pages[0]]} y ${pages.length - 1} páginas más`, `${NAMES[pages[0]]} and ${pages.length - 1} more pages`) : pages.map((page) => NAMES[page]).join(', '));
 function where(item, page) {

@@ -18,7 +18,7 @@ export async function scheduleNotice(env, staff, data, moment, { confirmed = fal
     const { title_es, title_en, body_es, body_en, link, kind, event_on, event_time, segment, idle_days, audience, course } = data;
     const created = await ScheduledNotice.create(env.DB, {
         id: timedId(), form_key: data.key, kind, audience, user_id: user, course_id: course, segment, idle_days, title_es, title_en, body_es, body_en, link, event_on, event_time,
-        send_at: moment, created_by: staff.id, created_at: now, updated_at: now
+        send_at: moment, created_by: staff.id, sender_name: staff.full_name, created_at: now, updated_at: now
     });
     const row = await ScheduledNotice.findByKey(env.DB, data.key);
     if (!row) throw conflict(`Ya hay ${SCHEDULED_MAX} avisos programados. Cancela alguno o espera a que salgan.`);
@@ -40,7 +40,7 @@ async function send(env, row) {
     const { kind, title_es, title_en, body_es, body_en, link, event_on, event_time, segment, idle_days } = row;
     await env.DB.batch([
         ScheduledNotice.sentStatement(env.DB, row.id, now),
-        ...(useful ? notice(env, { key, kind, audience: row.audience, user: row.user_id, course: row.course_id, by: row.created_by, at: now, title_es, title_en, body_es, body_en, link, event_on, event_time, segment, idle_days },
+        ...(useful ? notice(env, { key, kind, audience: row.audience, user: row.user_id, course: row.course_id, by: row.created_by, sender_name: row.sender_name, at: now, title_es, title_en, body_es, body_en, link, event_on, event_time, segment, idle_days },
             ['scheduled', row.id, now], { people: row.audience === 'user' ? ['one'] : recipientsOf(row) }) : []),
         ScheduledNotice.linkStatement(env.DB, row.id, key)
     ]);

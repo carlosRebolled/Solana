@@ -103,12 +103,12 @@ export function reviewBlock(item) {
 function openReview(course, title, done) {
     document.getElementById('review-dialog')?.remove();
     const before = reviewOf(course);
-    const [signature, name] = [before?.publish ? before.signature : 'short', accountName()];
+    const [signature, name] = [before?.publish ? before.signature : 'full', accountName()];
     const dialog = document.createElement('dialog');
     dialog.id = 'review-dialog';
     dialog.className = 'review-dialog';
     dialog.setAttribute('aria-labelledby', 'review-title');
-    const stars = [1, 2, 3, 4, 5].map((value) => `<label class="review-star"><input type="radio" name="rating" value="${value}" ${value === (before?.rating ?? 5) ? 'checked' : ''}>
+    const stars = [1, 2, 3, 4, 5].map((value) => `<label class="review-star"><input type="radio" name="rating" value="${value}" ${value === before?.rating ? 'checked' : ''}>
         <span aria-hidden="true">★</span><span class="sr-only">${value} ${value === 1 ? tr('estrella', 'star') : tr('estrellas', 'stars')}</span></label>`).join('');
     dialog.innerHTML = `<form class="review-form" method="dialog" novalidate>
         <h2 id="review-title">${tr('¿Qué te pareció el curso?', 'What did you think of the course?')}</h2>
@@ -119,7 +119,7 @@ function openReview(course, title, done) {
         <p class="profile-hint" id="review-hint">${tr('Al menos 10 caracteres. La leerá el equipo de Solara. Solo se publica si marcas la casilla.', 'At least 10 characters. The Solara team will read it. It is only published if you tick the box.')}</p>
         <label class="review-consent"><input type="checkbox" name="publish"${before?.publish ? ' checked' : ''}> <span>${tr('Solara puede publicar mi opinión en su página de inicio.', 'Solara may publish my review on its home page.')} <small>${tr('Opcional. Puedes cambiarlo cuando quieras.', 'Optional. You can change this any time.')}</small></span></label>
         <fieldset class="review-sign"${before?.publish ? '' : ' hidden'}><legend>${tr('Cómo quieres firmarla', 'How to sign it')}</legend>
-            ${[['full', signName(name, 'full'), tr('Nombre completo', 'Full name')], ['short', signName(name, 'short'), tr('Nombre e inicial', 'First name and initial')], ['none', tr('Estudiante de Solara', 'Solara student'), tr('Sin tu nombre', 'Without your name')]]
+            ${[['full', signName(name, 'full'), tr('Nombre completo y profesión', 'Full name and profession')], ['short', signName(name, 'short'), tr('Nombre e inicial', 'First name and initial')], ['none', tr('Estudiante de Solara', 'Solara student'), tr('Sin tu nombre', 'Without your name')]]
                 .map(([value, sample, label]) => `<label><input type="radio" name="signature" value="${value}"${value === signature ? ' checked' : ''}> <span>${esc(sample)} <small>${label}</small></span></label>`).join('')}
         </fieldset>
         <p class="profile-error" id="review-error" role="alert" hidden></p>
@@ -146,7 +146,13 @@ function openReview(course, title, done) {
         event.preventDefault();
         const text = dialog.querySelector('#review-text');
         const error = dialog.querySelector('#review-error');
-        const rating = Number(dialog.querySelector('input[name="rating"]:checked')?.value ?? 5);
+        const rating = Number(dialog.querySelector('input[name="rating"]:checked')?.value ?? 0);
+        if (!rating) {
+            error.hidden = false;
+            error.textContent = tr('Elige cuántas estrellas le das.', 'Choose how many stars you give it.');
+            dialog.querySelector('input[name="rating"]').focus();
+            return;
+        }
         if (text.value.trim().length < 10) {
             error.hidden = false;
             error.textContent = tr('Escribe al menos 10 caracteres.', 'Write at least 10 characters.');

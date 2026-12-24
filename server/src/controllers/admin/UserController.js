@@ -4,6 +4,9 @@ import { audit } from '../../lib/audit.js';
 import { createSession } from '../../lib/auth.js';
 import { authorize } from '../../policies/StaffPolicy.js';
 import { ensureCanUpdate, ensureCanDelete, ensureCanSetPassword } from '../../policies/UserPolicy.js';
+import { ensureCanDeleteNote } from '../../policies/TeamPolicy.js';
+import { PersonNote } from '../../models/PersonNote.js';
+import { noteBody } from '../../requests/team.js';
 import { User } from '../../models/User.js';
 import { Session } from '../../models/Session.js';
 import { setCertificateRevoked } from '../../services/CertificateService.js';
@@ -22,6 +25,26 @@ export async function index(request, env) {
     const page = pageRequest(url);
     const [{ rows, total }, overview] = await Promise.all([User.search(env.DB, { ...userListRequest(url), workSince: workSince(), ...page }), User.overview(env.DB)]);
     return json({ users: rows.map(User.toAdmin), total, ...overview, page: page.page, pageSize: page.pageSize });
+}
+
+// Notas internas. En el registro queda sobre quién se escribió, no lo que dice.
+export async function storeNote(request, env, { id }) {
+    const user = await authorize(env, request, 'users');
+    const body = noteBody((await readJson(request)).body);
+    if (!(await User.find(env.DB, id))) throw notFound('Persona no encontrada.');
+    await PersonNote.create(env.DB, { userId: id, authorId: user.id, body });
+    await audit(env, request, user, 'person.note', id);
+    return json({ notes: await PersonNote.forUser(env.DB, id) }, { status: 201 });
+}
+
+export async function destroyNote(request, env, { id, note }) {
+    const user = await authorize(env, request, 'users');
+    const row = await PersonNote.find(env.DB, note);
+    if (!row || row.user_id !== id) throw notFound('Esa nota ya no existe.');
+    ensureCanDeleteNote(user, row);
+    await PersonNote.delete(env.DB, note);
+    await audit(env, request, user, 'person.unnote', id);
+    return json({ notes: await PersonNote.forUser(env.DB, id) });
 }
 
 export async function show(request, env, { id }) {

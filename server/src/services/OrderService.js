@@ -57,6 +57,7 @@ export async function priceCart(env, user, courseIds, couponCode, network = 'sin
         coupon = await findValidCoupon(env, couponCode);
         if (!coupon) throw badRequest('El código de descuento no es válido o ya venció.', { field: 'coupon' });
         await undoAttempt(env, limits);
+        if (user?.id && await Coupon.usedBy(env.DB, coupon.code, user.id)) throw badRequest('Ya usaste este código de descuento. Cada código sirve una vez por persona.', { field: 'coupon' });
     }
     const couponOff = couponDiscount(coupon, subtotal);
     let credits = 0;
@@ -136,12 +137,21 @@ export async function refundOrder(env, orderId, { revoke = true } = {}) {
     ]);
 }
 
+// No se devuelve un curso que ya dio su certificado o del que se completó más de la mitad. Un derecho de ley, un cobro doble o una
+// falla se atienden por fuera y se anotan con «Solo registrar».
+async function ensureRefundable(env, orderId) {
+    const items = await Order.itemProgress(env.DB, orderId);
+    if (items.some((item) => item.certified)) throw conflict('Esta persona ya tiene el certificado de un curso de este pedido, así que no se puede reembolsar. Si corresponde devolverlo por ley, por un cobro doble o por una falla, devuelve el dinero por fuera y marca «Solo registrar».');
+    if (items.some((item) => item.lessons && item.done * 2 > item.lessons)) throw conflict('Esta persona ya completó más de la mitad de un curso de este pedido, así que no se puede reembolsar. Si corresponde devolverlo por ley, por un cobro doble o por una falla, devuelve el dinero por fuera y marca «Solo registrar».');
+}
+
 // Reembolso desde el panel. Con PayPal activo, el dinero se devuelve por PayPal; con «Solo registrar»
 // (o en pedidos manuales) solo se registra.
 export async function refundFromPanel(env, orderId, { recordOnly, revoke, note }) {
     const order = await Order.find(env.DB, orderId);
     if (!order) throw notFound('Pedido no encontrado.');
     if (order.status !== 'paid') throw conflict('Solo se pueden reembolsar pedidos pagados.');
+    if (!recordOnly && order.total_cents > 0) await ensureRefundable(env, orderId);
     let paypalRefund = null;
     if (!recordOnly && order.provider === 'paypal' && order.total_cents > 0) {
         if (!paypalEnabled(env) || !order.provider_capture_id) throw new HttpError(503, 'payments_unavailable', 'PayPal no está configurado: haz el reembolso en PayPal y vuelve a intentarlo con «Solo registrar».');

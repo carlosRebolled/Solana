@@ -18,6 +18,7 @@ import { leadsPage, leadsBulk, leadsShown, leadMail, leadQuery, pendingEmails, l
 const buyable = (course, paymentsOpen) => paymentsOpen && ['published', 'presale'].includes(course && courseState(course)) && (course.price ?? null) !== null;
 
 export async function index({ el, query }) {
+    if (['boletin', 'programas'].includes(query.get('ver'))) return (await import('./newsletter.js')).index({ el, query });
     startList(el, tr('Interesados', 'Waitlist'));
     const filters = readFilters(query, LEAD_FILTERS);
     let [{ leads, total, paymentsOpen }, csv] = await Promise.all([Leads.list(), exportUrl('leads', leadQuery(filters))]);

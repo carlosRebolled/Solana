@@ -4,7 +4,9 @@
 import { pageHref, backend, findCourse, englishCourses, saleState, siteUrl } from './data.js';
 import { esc, salePrice, pagerButtons, setTitle } from './ui.js';
 import { calm } from './motion.js';
-import { topics, staticPosts, parseBody, blockText, parseSources } from './posts.js';
+import { countries } from './account-fields.js';
+import { api } from './backend.js';
+import { topics, postLink, postAtAddress, staticPosts, parseBody, blockText, parseSources } from './posts.js';
 import { favoriteButton, postKey } from './favorites.js';
 import { hasAccess, continueCourse } from './entitlements.js';
 import { schoolToday, launchText } from './course-sale.js';
@@ -101,7 +103,7 @@ function card(post, variant = '') {
         : `${author()}<span class="editorial-read">${featured ? `${tr('Leer artículo', 'Read article')}${arrowIcon}` : tr('Leer', 'Read')}</span>`;
     return `<article class="editorial-card${featured ? ' editorial-featured' : ''}${home ? ' is-home' : ''}">
         ${favoriteButton(postKey(post.id), title)}
-        <a href="./articulo.html?post=${encodeURIComponent(post.id)}">
+        <a href="${postLink(post.id)}">
             <figure class="post-media">
                 <img ${photoAttrs(post.image, photoSizes[variant] ?? photoSizes.home)} width="640" height="400" alt="" ${featured ? 'fetchpriority="high"' : 'loading="lazy"'}>
                 ${featured ? `<span class="post-flag">${starIcon}${tr('Destacado', 'Featured')}</span>` : ''}
@@ -210,14 +212,12 @@ export function renderEditorial(locale) {
         document.title = 'Blog | Solara Field School';
         featured.innerHTML = posts[0] ? card(posts[0], 'featured') : emptyBlog();
         filterPosts();
-        // El texto del HTML es el de la demostración; con servidor, el boletín está «Próximamente».
-        const note = document.querySelector('.blog-newsletter .d-soon-note');
-        if (backend && note) note.textContent = tr('Próximamente: todavía no enviamos correos.', 'Coming soon: we don’t send emails yet.');
+        fillNewsletter();
     }
     if (!article) return;
     stopReading();
 
-    const id = new URLSearchParams(location.search).get('post');
+    const id = new URLSearchParams(location.search).get('post') ?? postAtAddress(decodeURIComponent(location.pathname.split('/').pop()));
     const post = posts.find((entry) => entry.id === id);
     if (!post) {
         const heading = loadFailed ? tr('No pudimos cargar el artículo', 'We could not load the article') : tr('Artículo no encontrado', 'Article not found');
@@ -273,7 +273,6 @@ export function renderEditorial(locale) {
             <div class="article-layout">
                 <div class="article-body">
                     ${anchored.map(([heading, blocks, anchor]) => `<section${anchor ? ` id="${anchor}"` : ''}>${heading ? `<h2>${esc(heading)}</h2>` : ''}${blocks.map((block) => renderBlock(block, nextKey)).join('')}</section>`).join('')}
-                    ${id === 'leer-el-paisaje' ? `<p class="article-practice"><img src="./media/grabado-irazu.jpg" alt="" width="96" height="96" loading="lazy"><span><a href="./practica.html?lugar=irazu">${tr('Practica con una foto', 'Practice with a photo')}</a>${tr('Responde estas preguntas frente a seis lugares de Costa Rica y compara con las pistas.', 'Answer these questions in front of six places in Costa Rica and compare with the clues.')}</span></p>` : ''}
                     ${sheetCard(id)}
                     ${sourcesSection(post.sources)}
                 </div>
@@ -333,7 +332,7 @@ const shareIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"
 // Tarjeta de «Sigue leyendo»: foto (vacía para el lector de pantalla: el título ya la nombra), tema, minutos de lectura, título, resumen y «Leer artículo →».
 function relatedCard(post) {
     const [title, excerpt] = post[language];
-    const href = `./articulo.html?post=${encodeURIComponent(post.id)}`;
+    const href = postLink(post.id);
     return `<article class="article-more-card">
         <img class="article-more-photo" ${photoAttrs(post.image, '(max-width: 680px) 84vw, (max-width: 1024px) 44vw, 220px')} width="352" height="352" alt="" loading="lazy">
         <div class="article-more-copy">
@@ -397,27 +396,50 @@ byId('blog-posts')?.addEventListener('click', ({ target }) => {
     else byId('blog-search').focus();
 });
 
-// Boletín: todavía no existe. Valida el correo, pero no lo guarda ni lo envía, y lo dice.
-const newsletterValid = () => byId('newsletter-email').checkValidity() && byId('newsletter-email').value.trim() !== '';
-// El mensaje de error queda unido al campo, así se vuelve a leer al regresar a él; al corregirlo, se quita.
-function newsletterError(on) {
-    const input = byId('newsletter-email');
-    for (const [name, value] of [['aria-invalid', 'true'], ['aria-describedby', 'newsletter-message']]) {
-        if (on) input.setAttribute(name, value);
-        else input.removeAttribute(name);
+// Boletín: guarda los datos de quien se suscribe (/api/newsletter). En la demostración se valida igual, pero no se guarda nada.
+const newsletter = byId('blog-newsletter');
+// Las listas se llenan en el idioma de la página, sin perder lo elegido.
+function fillNewsletter() {
+    if (!newsletter) return;
+    for (const [name, options] of [['country', countries.map(([code, es, en]) => [code, tr(es, en)])], ['interest', Object.entries(topics).map(([key, names]) => [key, tr(...names)])]]) {
+        const select = newsletter.elements[name];
+        const chosen = select.value;
+        select.innerHTML = [['', tr('Elige una opción', 'Choose an option')], ...options].map(([value, text]) => `<option value="${esc(value)}">${esc(text)}</option>`).join('');
+        select.value = chosen;
     }
 }
-byId('blog-newsletter')?.addEventListener('submit', (event) => {
+// Lo mismo que revisa el servidor, para avisar antes de enviar.
+function newsletterProblem({ name, email, consent }) {
+    if (name.value.trim().length < 2) return [name, tr('Escribe tu nombre.', 'Enter your name.')];
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) return [email, tr('Escribe un correo válido.', 'Enter a valid email.')];
+    return consent.checked ? null : [consent, tr('Marca la casilla para que podamos escribirte.', 'Tick the box so we can email you.')];
+}
+// El mensaje de error queda unido al campo, así se vuelve a leer al regresar a él; al corregirlo, se quita.
+function newsletterError(input, message = '') {
+    for (const field of newsletter.querySelectorAll('[aria-invalid]')) { field.removeAttribute('aria-invalid'); field.removeAttribute('aria-describedby'); }
+    if (input) { input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', 'newsletter-message'); input.focus(); }
+    byId('newsletter-message').textContent = message;
+}
+newsletter?.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const valid = newsletterValid();
-    newsletterError(!valid);
-    byId('newsletter-message').textContent = !valid ? tr('Escribe un correo válido.', 'Enter a valid email.')
-        : backend ? tr('Próximamente: el boletín todavía no está activo y tu correo no se guardó.', 'Coming soon: the newsletter is not active yet, and your email was not saved.')
-        : tr('Gracias. Es una demostración: tu correo no se guardó ni se envió.', 'Thank you. This is a demo: your email was not saved or sent.');
-    if (valid) byId('newsletter-email').value = '';
+    const fields = newsletter.elements;
+    const wrong = newsletterProblem(fields);
+    if (wrong) return newsletterError(...wrong);
+    newsletterError(null);
+    const button = newsletter.querySelector('button[type=submit]');
+    button.disabled = true;
+    try {
+        if (backend) {
+            const values = Object.fromEntries(['name', 'email', 'country', 'profession', 'interest', 'website'].map((name) => [name, fields[name].value.trim()]));
+            await api('POST', '/api/newsletter', { ...values, consent: true, language });
+        }
+        newsletter.reset();
+        byId('newsletter-message').textContent = backend ? tr('¡Listo! Ya estás en la lista del boletín.', 'Done! You’re on the newsletter list.')
+            : tr('Gracias. Es una demostración: tus datos no se guardaron ni se enviaron.', 'Thank you. This is a demo: your details were not saved or sent.');
+    } catch (error) {
+        newsletterError(fields[error.details?.field] ?? null, error.message);
+    } finally { button.disabled = false; }
 });
-byId('newsletter-email')?.addEventListener('input', (event) => {
-    if (!event.target.hasAttribute('aria-invalid') || !newsletterValid()) return;
-    newsletterError(false);
-    byId('newsletter-message').textContent = '';
+newsletter?.addEventListener('input', ({ target }) => {
+    if (target.hasAttribute('aria-invalid') && newsletterProblem(newsletter.elements)?.[0] !== target) newsletterError(null);
 });

@@ -237,8 +237,8 @@ test('curso creado solo en inglés: el sitio en español lo muestra completo, co
     await run(env, "UPDATE courses SET status = 'published' WHERE id = 'night-birds'");
     const site = await (await worker.fetch(new Request('http://localhost/api/site-data'), env, {})).json();
     const course = site.courses.find((item) => item.id === 'night-birds');
-    assert.deepEqual([course.title, course.description, course.audience, course.lessons], ['Night birds', 'Owls and more.', ['Beginners', 'Beginners'], [['Listen', 'At dusk.', 'Go outside.']]]);
-    assert.deepEqual(site.englishCourses['night-birds'], ['Night birds', 'Owls and more.', [['Listen', 'At dusk.', 'Go outside.']]]);
+    assert.deepEqual([course.title, course.description, course.audience, course.lessons], ['Night birds', 'Owls and more.', ['Beginners', 'Beginners'], [['Listen', 'At dusk.', 'Go outside.', '']]]);
+    assert.deepEqual(site.englishCourses['night-birds'], ['Night birds', 'Owls and more.', [['Listen', 'At dusk.', 'Go outside.', '']]]);
 });
 
 test('curso, clase, escuela y ruta escritos solo en español: el sitio en inglés los muestra con el texto en español', async () => {
@@ -248,7 +248,7 @@ test('curso, clase, escuela y ruta escritos solo en español: el sitio en inglé
     await run(env, "UPDATE schools SET description_es = 'Trabajo afuera.', description_en = '' WHERE id = 'campo'");
     await run(env, "INSERT INTO paths (id, school_id, title_es, title_en, description_es) VALUES ('r1', 'campo', 'Ruta', 'Path', 'Paso a paso.')");
     const site = await (await worker.fetch(new Request('http://localhost/api/site-data'), env, {})).json();
-    assert.deepEqual(site.englishCourses.campo, ['Field design', 'Para empezar.', [['Measuring', 'Con cinta.', '']]]);
+    assert.deepEqual(site.englishCourses.campo, ['Field design', 'Para empezar.', [['Measuring', 'Con cinta.', '', '']]]);
     assert.deepEqual(site.courses.find((item) => item.id === 'campo').audience, ['Principiantes', 'Principiantes']);
     assert.deepEqual([site.schools[0].description, site.paths[0].description], [['Trabajo afuera.', 'Trabajo afuera.'], ['Paso a paso.', 'Paso a paso.']]);
 });

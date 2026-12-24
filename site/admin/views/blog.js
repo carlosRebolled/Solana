@@ -3,15 +3,15 @@ import { esc, day, pill, plural } from '../core/format.js';
 import { icon } from '../core/icons.js';
 import { addressField, field, fieldGroup, select, head, empty, noMatches, rowMenu } from '../core/html.js';
 import { filterBar, filterSelect, filterSummary, hasFilters, listUrl } from '../core/filters.js';
-import { parseBody } from '../../js/posts.js';
+import { parseBody, topics } from '../../js/posts.js';
 import { imagePicker } from './media.js';
 import { imageLabel } from '../core/site-media.js';
 import { MISSING } from '../core/course-missing.js';
-import { tr, inLang, locale } from '../core/language.js';
+import { tr, pick, inLang, locale } from '../core/language.js';
 import { POST_AHEAD, isLive, isWaiting, postState } from '../../js/schedule-rules.js';
 import { scheduleFields, scheduleShort, untilText } from './schedule.js';
 
-export const POST_TOPICS = [['campo', tr('Trabajo de campo', 'Fieldwork')], ['biodiversidad', tr('Biodiversidad', 'Biodiversity')], ['educacion', tr('Educación', 'Education')]];
+export const POST_TOPICS = Object.entries(topics).map(([key, names]) => [key, pick(names)]);
 const POST_STATUS = { draft: [tr('Borrador', 'Draft'), ''], published: [tr('Publicado', 'Published'), 'ok'], scheduled: [tr('Programado', 'Scheduled'), 'info'] };
 const topicName = (key) => POST_TOPICS.find(([value]) => value === key)?.[1] ?? key;
 const statusBadge = (key) => pill(POST_STATUS[key]?.[0] ?? key, POST_STATUS[key]?.[1]);

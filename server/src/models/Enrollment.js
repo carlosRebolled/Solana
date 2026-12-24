@@ -11,7 +11,7 @@ export const STUDENTS = `(SELECT u.id, u.full_name, u.email, u.status, u.languag
 export const stateSql = (since) => `CASE WHEN s.done = 0 THEN 'not_started' WHEN s.done >= s.lessons THEN 'finished' WHEN s.last_at >= ${since} THEN 'active' ELSE 'stalled' END`;
 const STATE = stateSql('?');
 // La clase que le sigue a cada persona: la primera que no ha completado (vacío si ya las hizo todas). `user` y `course` son columnas.
-const nextPosition = (user, course) => `(SELECT MIN(l.position) FROM lessons l WHERE l.course_id = ${course}
+const nextPosition = (user, course) => `(SELECT MIN(l.position) FROM lessons l WHERE l.course_id = ${course} AND l.status = 'published'
     AND NOT EXISTS (SELECT 1 FROM lesson_progress p WHERE p.user_id = ${user} AND p.course_id = l.course_id AND p.position = l.position))`;
 const STUDENT_SORTS = { recent: 's.granted_at DESC', name: 's.full_name COLLATE NOCASE', progress: 's.done DESC', last: 's.last_at DESC' };
 
@@ -49,7 +49,8 @@ export const Enrollment = {
     },
 
     // Filtros de los estudiantes de un curso y de su descarga (studentListRequest en requests/lists.js).
-    studentFilter: (data) => where([[data.q, matchesWords(['s.full_name', 's.email']), words(data.q)], [data.state, `${STATE} = ?`, data.since, data.state]]),
+    // `emails`: falso si quien busca no puede ver correos; entonces tampoco encuentra por ellos.
+    studentFilter: (data) => where([[data.q, matchesWords(data.emails === false ? ['s.full_name'] : ['s.full_name', 's.email']), words(data.q)], [data.state, `${STATE} = ?`, data.since, data.state]]),
 
     async students(db, { course, sort = 'recent', limit, offset, ...data }) {
         const { where: filter, binds } = Enrollment.studentFilter(data);
@@ -72,7 +73,7 @@ export const Enrollment = {
     async lessonReach(db, course, since) {
         const [lessons, waiting] = await db.batch([
             db.prepare(`SELECT l.id, l.position, l.title_es, l.title_en, (SELECT COUNT(*) FROM lesson_progress p JOIN enrollments e ON e.user_id = p.user_id AND e.course_id = p.course_id
-                WHERE p.course_id = l.course_id AND p.position = l.position) AS done FROM lessons l WHERE l.course_id = ? ORDER BY l.position`).bind(course),
+                WHERE p.course_id = l.course_id AND p.position = l.position) AS done FROM lessons l WHERE l.course_id = ? AND l.status = 'published' ORDER BY l.position`).bind(course),
             db.prepare(`SELECT ${nextPosition('s.id', '?')} AS position, COUNT(*) AS total FROM ${STUDENTS} WHERE ${STATE} = 'stalled' GROUP BY 1`).bind(course, course, since)
         ]);
         const stopped = new Map(waiting.results.map((row) => [row.position, row.total]));

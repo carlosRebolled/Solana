@@ -124,7 +124,7 @@ test('ingresos: la venta cuenta el día en que se pagó y el reembolso el día e
     assert.equal(included(2), 'Sí');
     assert.equal(payments.rows[2][payments.columns.findIndex((column) => column.title === 'Del descuento, con créditos')], 7);
     assert.match(summary.note, /UTC/);
-    assert.match(incomeForm(), /hora UTC/);
+    assert.match(incomeForm(), /días son los de Costa Rica/);
 });
 
 test('ingresos: nombre del archivo, formulario y botón en Pedidos', () => {

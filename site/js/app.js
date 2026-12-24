@@ -9,6 +9,7 @@ import { favoriteButton } from './favorites.js';
 import { paymentsState } from './site-status.js';
 import { photoAttrs, showPhoto } from './photos.js';
 import { shortDate } from './course-sale.js';
+import { offersSpanish } from './environment.js';
 
 // Ancho de la foto en las tarjetas de curso: una, dos o tres por fila. En el celular ocupa el 83 %, pero se escribe 80vw:
 // en una pantalla ×3 de 390 px así alcanza la copia de 960; con 83vw se pasa por 11 px y baja la de 1280.
@@ -204,7 +205,7 @@ function courseCard(course) {
                 ${favoriteButton(course.id, title)}
             </div>
             <div class="home-course-body">
-                <h3>${esc(title)}</h3>
+                <h3><a class="home-course-title" href="${pageHref('course', course.id, language)}">${esc(title)}</a></h3>
                 <p class="home-course-label">${tr('Descripción', 'Description')}</p>
                 <p class="home-course-text">${esc(description)}</p>
                 <dl class="home-course-stats">
@@ -483,8 +484,9 @@ const goToAlternate = (lang) => {
     return true;
 };
 const storedLanguage = readSet('solara-language');
-const savedLanguage = storedLanguage.size ? (storedLanguage.has('en') ? 'en' : 'es') : (pageLanguage ?? 'en');
+const savedLanguage = !offersSpanish ? 'en' : storedLanguage.size ? (storedLanguage.has('en') ? 'en' : 'es') : (pageLanguage ?? 'en');
 $('language').value = savedLanguage;
+$('language').hidden = !offersSpanish;
 language = savedLanguage;
 $('language').addEventListener('change', () => {
     language = $('language').value;

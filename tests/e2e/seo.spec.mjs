@@ -77,7 +77,7 @@ test('el sitemap lista todas las páginas y cada una existe', () => {
     const sitemap = readFileSync(resolve('site/sitemap.xml'), 'utf8');
     const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url);
     // Páginas principales: portada, catálogo, blog y las dos páginas legales; cada una con su archivo.
-    const main = ['', 'catalogo', 'organizaciones', 'practica', 'blog', 'privacidad', 'condiciones'];
+    const main = ['', 'catalogo', 'organizaciones', 'blog', 'privacidad', 'condiciones'];
     expect(urls.length).toBe(main.length + all.length * 2);
     for (const name of main) {
         expect(urls).toContain(`https://solarafieldschool.com/${name}`);
@@ -142,7 +142,7 @@ test('la portada conserva su título y los enlaces del catálogo van a páginas 
 // El público es de Estados Unidos: el HTML de las páginas principales está en inglés y el sitio abre
 // en inglés si la persona no eligió idioma. El español queda en el selector «Configuración».
 test('el HTML de las páginas principales está en inglés, con el español guardado en data-es', () => {
-    const titles = { index: 'Solara Field School | Outdoor and environmental education', catalogo: 'Outdoor Education Course Catalog', blog: 'Blog | Solara Field School' };
+    const titles = { index: 'Solara Field School | Outdoor education courses', catalogo: 'Outdoor Education Course Catalog', blog: 'Blog | Solara Field School' };
     for (const [name, title] of Object.entries(titles)) {
         const html = readFileSync(resolve('site', `${name}.html`), 'utf8');
         expect(html, name).toContain('<html lang="en">');
@@ -165,7 +165,7 @@ test.describe('sin idioma elegido', () => {
         await page.goto('/');
         await expect(page.locator('html')).toHaveAttribute('lang', 'en');
         await expect(page.locator('#hero-title')).toHaveText('Field skills for outdoor and environmental educators');
-        await expect(page).toHaveTitle('Solara Field School | Outdoor and environmental education courses from Costa Rica');
+        await expect(page).toHaveTitle('Solara Field School | Outdoor education courses');
         await expect(page.locator('.d-settings-text')).toHaveText('Settings');
         await page.waitForLoadState('networkidle');
         await page.locator('#settings-toggle').click();
@@ -266,7 +266,7 @@ test('el ícono de la pestaña es la flor de Solara, la misma del encabezado', a
 });
 
 test('las páginas públicas tienen título, descripción e imagen para compartir', () => {
-    for (const name of ['index', 'catalogo', 'organizaciones', 'practica', 'blog', 'privacidad', 'condiciones']) {
+    for (const name of ['index', 'catalogo', 'organizaciones', 'blog', 'privacidad', 'condiciones']) {
         const html = readFileSync(resolve(`site/${name}.html`), 'utf8');
         const meta = (key) => html.match(new RegExp(`<meta (?:name|property)="${key}" content="([^"]*)">`))?.[1];
         const canonical = html.match(/<link rel="canonical" href="([^"]*)">/)[1];

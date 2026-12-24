@@ -15,6 +15,7 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { schoolToday } from '../site/js/course-sale.js';
 import { shareImage } from '../site/js/photos.js';
+import { offersSpanish } from '../site/js/environment.js';
 
 const root = resolve('site');
 const data = await import(pathToFileURL(resolve('site/js/data.js')).href);
@@ -57,6 +58,10 @@ function breadcrumbs(lang, items) {
     };
 }
 
+// La dirección que deben mostrar los buscadores. Mientras el sitio esté solo en inglés, la página en español (que se conserva para los
+// enlaces viejos y lleva a la de inglés al abrirla) apunta a la de inglés y no va en el sitemap.
+const canonical = (page, lang) => pageUrl(page.kind, page.id, offersSpanish ? lang : 'en');
+
 // Metadatos que se insertan en <head> de la página generada.
 function headFor(page, lang) {
     const other = lang === 'en' ? 'es' : 'en';
@@ -64,7 +69,7 @@ function headFor(page, lang) {
     return [
         `<title>${escapeHtml(page.title)}</title>`,
         `<meta name="description" content="${escapeHtml(page.description)}">`,
-        `<link rel="canonical" href="${url}">`,
+        `<link rel="canonical" href="${canonical(page, lang)}">`,
         `<link rel="alternate" hreflang="${lang}" href="${url}" data-file="${pageFile(page.kind, page.id, lang)}">`,
         `<link rel="alternate" hreflang="${other}" href="${pageUrl(page.kind, page.id, other)}" data-file="${pageFile(page.kind, page.id, other)}">`,
         `<link rel="alternate" hreflang="x-default" href="${pageUrl(page.kind, page.id, 'en')}">`,
@@ -73,7 +78,7 @@ function headFor(page, lang) {
         `<meta property="og:locale" content="${lang === 'en' ? 'en_US' : 'es_CR'}">`,
         `<meta property="og:title" content="${escapeHtml(page.title)}">`,
         `<meta property="og:description" content="${escapeHtml(page.description)}">`,
-        `<meta property="og:url" content="${url}">`,
+        `<meta property="og:url" content="${canonical(page, lang)}">`,
         `<meta property="og:image" content="${siteUrl}/${shareImage(page.image)}">`,
         '<meta name="twitter:card" content="summary_large_image">',
         `<script type="application/ld+json">${JSON.stringify(page.jsonLd).replace(/</g, '\\u003c')}</script>`
@@ -82,7 +87,7 @@ function headFor(page, lang) {
 
 async function render(browser, origin, page, lang) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: lang === 'en' ? 'en-US' : 'es-CR' });
-    await context.addInitScript(() => localStorage.clear());
+    await context.addInitScript(() => { localStorage.clear(); localStorage.setItem('solara-spanish', '1'); });
     const tab = await context.newPage();
     await tab.goto(origin + page.template, { waitUntil: 'networkidle' });
     // La plantilla viene en inglés y guarda el español en data-es*. Se elige el idioma de la página
@@ -140,7 +145,6 @@ async function render(browser, origin, page, lang) {
 // Páginas principales del sitemap, con los archivos que guardan su contenido.
 const MAIN = {
     '': ['index.html', 'js/data.js'], catalogo: ['catalogo.html', 'js/data.js'], organizaciones: ['organizaciones.html'],
-    practica: ['practica.html', 'js/practica.js', 'js/landscapes.js'],
     blog: ['blog.html', 'js/posts.js'], privacidad: ['privacidad.html', 'js/legal.js'], condiciones: ['condiciones.html', 'js/legal.js']
 };
 
@@ -191,12 +195,14 @@ async function build() {
         }
         for (const { file, html } of pages) await writeFile(resolve(root, file), html);
         // sitemap.xml con las páginas principales y todas las generadas, con sus alternativas de idioma.
-        const entry = (loc, date, alternates = []) => `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${date}</lastmod>\n${alternates.map(([lang, href]) => `    <xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`).join('\n')}${alternates.length ? '\n' : ''}  </url>`;
+        // `id`: el curso, para que el servidor quite del mapa los que ya no se muestran (SeoService.sitemap).
+        const entry = (loc, date, alternates = [], id = '') => `  <url>${id ? `<!-- curso: ${id} -->` : ''}\n    <loc>${loc}</loc>\n    <lastmod>${date}</lastmod>\n${alternates.map(([lang, href]) => `    <xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`).join('\n')}${alternates.length ? '\n' : ''}  </url>`;
         const main = Object.entries(MAIN).map(([page, files]) => entry(`${siteUrl}/${page}`, lastChange(files)));
-        const generated = pages.map(({ page, lang, file }) => entry(pageUrl(page.kind, page.id, lang), lastChange([file]), [['es', pageUrl(page.kind, page.id, 'es')], ['en', pageUrl(page.kind, page.id, 'en')]]));
+        const listed = pages.filter(({ lang }) => offersSpanish || lang === 'en');
+        const generated = listed.map(({ page, lang, file }) => entry(pageUrl(page.kind, page.id, lang), lastChange([file]), offersSpanish ? [['es', pageUrl(page.kind, page.id, 'es')], ['en', pageUrl(page.kind, page.id, 'en')]] : [], page.id));
         const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${[...main, ...generated].join('\n')}\n</urlset>\n`;
         await writeFile(resolve(root, 'sitemap.xml'), sitemap);
-        console.log(`Generadas ${pages.length} páginas y sitemap.xml (${main.length + pages.length} direcciones).`);
+        console.log(`Generadas ${pages.length} páginas y sitemap.xml (${main.length + listed.length} direcciones).`);
     } finally {
         await browser.close();
         server.kill();

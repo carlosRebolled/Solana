@@ -1,5 +1,6 @@
 // Opiniones con permiso, preguntas y testimonios de la portada, aviso a los pendientes y pagos apagados, en el navegador.
 import { test, expect } from '@playwright/test';
+import { passExam } from './examen.mjs';
 import { answerAsk } from './ask.mjs';
 import { mockServer } from './pago-server.mjs';
 
@@ -125,12 +126,14 @@ test('campus: la opinión lleva permiso sin marcar y firma; llega a la revisión
         localStorage.setItem('solara-demo-session', JSON.stringify({ account: 'demo' }));
         localStorage.setItem('solara-demo-progress', JSON.stringify(Array.from({ length: count }, (_, index) => `campo:${index}`)));
     }, lessons);
+    await passExam(page);
     await page.goto('/campus.html?ir=1#certificados');
     await page.getByRole('button', { name: /Opina sobre el curso/ }).click();
     const dialog = page.locator('#review-dialog');
     const consent = dialog.locator('[name="publish"]');
     await expect(consent).not.toBeChecked();
     await expect(dialog.locator('.review-sign')).toBeHidden();
+    await dialog.locator('[name="rating"][value="5"]').check({ force: true });
     await dialog.locator('#review-text').fill('Muy práctico y con buenos ejemplos.');
     await consent.check();
     await expect(dialog.locator('.review-sign')).toBeVisible();

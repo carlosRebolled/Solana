@@ -1,6 +1,7 @@
 // Lo que el campus tiene de universidad: calendario con plan de estudio, historial académico, constancia de matrícula,
 // materiales, requisitos para terminar, sesiones abiertas e impresión. Con el servidor simulado de micampus-server.mjs.
 import { test, expect } from '@playwright/test';
+import { passExam } from './examen.mjs';
 import { readFileSync } from 'node:fs';
 import * as site from '../../site/js/data.js';
 import { mockServer, owned, paid, certificate, progress } from './micampus-server.mjs';
@@ -244,6 +245,8 @@ test('historial: si los certificados no cargan se avisa, y no se entrega un PDF 
 
 test('demostración: el documento sale con el sello «sin validez»', async ({ page }) => {
     await openDemo(page, '#historial', { 'solara-demo-progress': JSON.stringify(['campo:0', 'campo:1']) });
+    await passExam(page);
+    await page.reload();
     await expect(page.locator('.rec-table')).toContainText('SFS-DEMO-CAMP');
     const text = await pdfText(await downloadBy(page, page.locator('[data-letter="campo"]')));
     expect(text.toLowerCase()).toContain('sin validez');

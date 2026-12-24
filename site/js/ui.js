@@ -172,8 +172,8 @@ export const paySoonText = () => tr('Los pagos se abren pronto', 'Payments open 
 export const paySoonNote = () => (paymentsSoon() ? `<p class="pay-soon">${paySoonText()}</p>` : '');
 
 // Botón «Avísame» de un curso Próximamente; notify.js abre el formulario.
-// «Notify me» de los cursos que todavía no salen: casilla con check y texto corto. Si la persona ya
-// pidió el aviso (con servidor), dice «Te avisaremos». Lo que abre la ventana está en notify.js.
+// «Notify me» de los cursos que todavía no salen: campana y texto corto. Si la persona ya pidió el aviso, la campana
+// cambia por una marca y dice «Te avisaremos». Lo que abre la ventana está en notify.js.
 const NOTIFIED_KEY = 'solara-notified';
 export const notifiedCourses = () => { try { return new Set(JSON.parse(localStorage.getItem(NOTIFIED_KEY) ?? '[]')); } catch { return new Set(); } };
 export function markNotified(id) {
@@ -186,7 +186,7 @@ export function markNotified(id) {
     }
     dispatchEvent(new CustomEvent('solara:notified')); // la página del curso cambia su botón
 }
-const NOTIFY_ICON = '<span class="notify-box" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5 10 17.5 19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+const NOTIFY_ICON = '<span class="notify-box" aria-hidden="true"></span>';
 export const notifyButton = (course, className = 'btn btn-primary btn-small') => {
     const on = notifiedCourses().has(course.id);
     return `<button class="${className} notify-btn${on ? ' is-on' : ''}" type="button" data-notify="${esc(course.id)}" aria-label="${tr('Avísame cuando esté disponible', 'Notify me when available')}: ${esc(courseText(course).title)}">${NOTIFY_ICON}<span class="notify-text">${on ? tr('Te avisaremos', 'We’ll notify you') : tr('Avísame', 'Notify me')}</span></button>`;
@@ -248,7 +248,9 @@ const FOOTER_ICONS = {
     pin: footerIcon('<path d="M12 20.5s-6-5.3-6-10.2a6 6 0 0 1 12 0c0 4.9-6 10.2-6 10.2Z"/><circle cx="12" cy="10.3" r="2.2"/>'),
     clock: footerIcon('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
     instagram: footerIcon('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="3.8"/><path d="M17 7h.01"/>'),
-    facebook: footerIcon('<path d="M14.5 8.5H17v-4h-2.5A4 4 0 0 0 10.5 8.5V11H8v4h2.5v6h4v-6H17l.5-4h-3V9a.5.5 0 0 1 .5-.5Z"/>')
+    facebook: footerIcon('<path d="M14.5 8.5H17v-4h-2.5A4 4 0 0 0 10.5 8.5V11H8v4h2.5v6h4v-6H17l.5-4h-3V9a.5.5 0 0 1 .5-.5Z"/>'),
+    tiktok: footerIcon('<path d="M14 3.5v11.2a3.8 3.8 0 1 1-3.8-3.8"/><path d="M14 3.5c.3 2.9 2.2 4.7 5 5"/>'),
+    linkedin: footerIcon('<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 10.5V16M8 7.6v.1M12 16v-5.5M12 13a2.2 2.2 0 0 1 4.4 0v3"/>')
 };
 
 // Color de lo que queda justo encima del pie: baja por los elementos que llegan hasta el borde de abajo
@@ -312,7 +314,9 @@ export function renderFooter() {
         `<a class="d-footer-circle" href="./#escribenos" data-open-help aria-label="${tr('Escríbenos un mensaje', 'Send us a message')}">${FOOTER_ICONS.message}</a>`,
         info.email && `<a class="d-footer-circle" href="mailto:${esc(info.email)}" aria-label="${tr('Correo', 'Email')}: ${esc(info.email)}">${FOOTER_ICONS.mail}</a>`,
         info.instagram && external(info.instagram, 'Instagram', FOOTER_ICONS.instagram),
-        info.facebook && external(info.facebook, 'Facebook', FOOTER_ICONS.facebook)
+        info.facebook && external(info.facebook, 'Facebook', FOOTER_ICONS.facebook),
+        info.tiktok && external(info.tiktok, 'TikTok', FOOTER_ICONS.tiktok),
+        info.linkedin && external(info.linkedin, 'LinkedIn', FOOTER_ICONS.linkedin)
     ].filter(Boolean).join('');
     const contact = [
         info.location && [esc(t(info.location)), FOOTER_ICONS.pin],

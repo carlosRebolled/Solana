@@ -9,6 +9,7 @@ import { Enrollment, STUDENTS } from './Enrollment.js';
 import { Agreement, REDEMPTIONS } from './Agreement.js';
 import { Submission } from './Submission.js';
 import { Feedback } from './Feedback.js';
+import { Subscriber, SyllabusRequest } from './Subscriber.js';
 import { where } from './search.js';
 import { notesText } from './TeamNote.js';
 import { COLUMNS, TYPES, WORDS } from '../../../site/js/export-columns.js';
@@ -59,6 +60,10 @@ export const EXPORTS = {
             ['Idioma', "CASE l.language WHEN 'en' THEN 'Inglés' ELSE 'Español' END", 'Language', "CASE l.language WHEN 'en' THEN 'English' ELSE 'Spanish' END"], yesNo('Tiene cuenta', 'l.user_id IS NOT NULL', 'Has an account'),
             ['Aceptó que lo contacten', 'l.consent_at', 'Agreed to be contacted'], yesNo('Acepta novedades', 'l.marketing_opt_in', 'Opted in to news'), ['Avisado', 'l.notified_at', 'Notified'],
             ['Antes escribió como', 'l.previous_contact', 'Previously signed up as'], yesNo('Ya tiene el curso', ENROLLED, 'Already has the course')] }),
+    // Boletín del blog y programas pedidos: listos para subirlos a la herramienta con que se envía el boletín.
+    subscribers: report({ ability: 'leads', files: ['boletin', 'newsletter'], tables: 'subscribers s', order: 's.created_at', filter: Subscriber.filter, columns: from('subscribers', 's') }),
+    syllabus: report({ ability: 'leads', files: ['programas', 'syllabus-requests'], tables: 'syllabus_requests r JOIN courses c ON c.id = r.course_id', order: 'r.created_at', filter: SyllabusRequest.filter,
+        columns: from('syllabus', 'r', { course_name: ['c.title_es', "coalesce(nullif(c.title_en, ''), c.title_es)"], marketing: ["CASE WHEN r.marketing THEN 'Sí' ELSE 'No' END", "CASE WHEN r.marketing THEN 'Yes' ELSE 'No' END"] }) }),
     feedback: report({ ability: 'feedback', files: ['mensajes', 'messages'], tables: 'feedback', order: 'created_at', filter: Feedback.filter, columns: from('feedback', 'feedback', { team_notes: notesText('feedback', 'feedback') }) }),
     // Estudiantes de un curso (`course`), con su avance.
     students: report({ ability: 'users', files: ['estudiantes', 'students'], tables: STUDENTS, order: 's.granted_at', columns: [['Nombre', 's.full_name', 'Name'], ['Correo', 's.email', 'Email'], ...PROGRESS.slice(0, 3), ['Acceso desde', 's.granted_at', 'Access since'],

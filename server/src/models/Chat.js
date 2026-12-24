@@ -30,6 +30,10 @@ const SIDE = {
     team: { read: 'team_read_id', typing: 'team_typing_at', from: 0 }
 };
 
+// Un mensaje con quién lo escribió y, si lo tiene, su archivo.
+const MESSAGE = 'm.*, a.full_name AS author, f.id AS file_id, f.name AS file_name, f.size AS file_size';
+const EXTRAS = 'LEFT JOIN users a ON a.id = m.user_id LEFT JOIN chat_files f ON f.message_id = m.id';
+
 export const Chat = {
     find: (db, id) => db.prepare(`${LISTED} WHERE c.id = ?`).bind(id).first(),
     forUser: (db, userId) => db.prepare('SELECT * FROM chats WHERE user_id = ?').bind(userId).first(),
@@ -51,17 +55,17 @@ export const Chat = {
         ];
     },
 
-    findByClientId: (db, userId, clientId, fromTeam) => db.prepare(`SELECT m.*, a.full_name AS author FROM chat_messages m JOIN chats c ON c.id = m.chat_id LEFT JOIN users a ON a.id = m.user_id
+    findByClientId: (db, userId, clientId, fromTeam) => db.prepare(`SELECT ${MESSAGE} FROM chat_messages m JOIN chats c ON c.id = m.chat_id ${EXTRAS}
         WHERE c.user_id = ? AND m.client_id = ? AND m.from_team = ?`).bind(userId, clientId, fromTeam ? 1 : 0).first(),
 
     // Los últimos `limit` antes de `before` (o los más nuevos), de viejo a nuevo.
     async messagesBefore(db, chatId, { before = null, limit }) {
-        const { results } = await db.prepare(`SELECT m.*, a.full_name AS author FROM chat_messages m LEFT JOIN users a ON a.id = m.user_id
+        const { results } = await db.prepare(`SELECT ${MESSAGE} FROM chat_messages m ${EXTRAS}
             WHERE m.chat_id = ? AND (? IS NULL OR m.id < ?) ORDER BY m.id DESC LIMIT ?`).bind(chatId, before, before, limit).all();
         return results.reverse();
     },
     async messagesAfter(db, chatId, { after, limit }) {
-        const { results } = await db.prepare(`SELECT m.*, a.full_name AS author FROM chat_messages m LEFT JOIN users a ON a.id = m.user_id
+        const { results } = await db.prepare(`SELECT ${MESSAGE} FROM chat_messages m ${EXTRAS}
             WHERE m.chat_id = ? AND m.id > ? ORDER BY m.id LIMIT ?`).bind(chatId, after, limit).all();
         return results;
     },
@@ -120,8 +124,8 @@ export const Chat = {
 
     // Cursos de la persona, con cuántas clases terminó de cada uno.
     async coursesOf(db, userId) {
-        const { results } = await db.prepare(`SELECT c.id, c.title_es AS title, c.title_en, (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS total,
-                (SELECT COUNT(*) FROM lesson_progress p JOIN lessons l ON l.course_id = p.course_id AND l.position = p.position WHERE p.user_id = e.user_id AND p.course_id = c.id) AS completed
+        const { results } = await db.prepare(`SELECT c.id, c.title_es AS title, c.title_en, (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id AND l.status = 'published') AS total,
+                (SELECT COUNT(*) FROM lesson_progress p JOIN lessons l ON l.course_id = p.course_id AND l.position = p.position AND l.status = 'published' WHERE p.user_id = e.user_id AND p.course_id = c.id) AS completed
             FROM enrollments e JOIN courses c ON c.id = e.course_id WHERE e.user_id = ? ORDER BY e.granted_at DESC`).bind(userId).all();
         return results;
     },

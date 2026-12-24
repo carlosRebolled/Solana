@@ -2,6 +2,9 @@
 import { badRequest, conflict, forbidden, notFound } from '../lib/http.js';
 import { takeAttempt, undoAttempt } from '../lib/auth.js';
 import { abilities, isStaff } from '../policies/StaffPolicy.js';
+import { newId } from '../lib/crypto.js';
+import { ChatFile } from '../models/ChatFile.js';
+import { SubmissionFile } from '../models/SubmissionFile.js';
 import { Chat, ONLINE_MS, TYPING_MS, isRecent } from '../models/Chat.js';
 import { Course, VISIBLE_STATUSES } from '../models/Course.js';
 import { Enrollment } from '../models/Enrollment.js';
@@ -41,7 +44,7 @@ async function present(env, rows, side, language = 'en') {
         return { ...item, title: title(course), ...(item.lesson ? { lessonTitle: title(names.lessons.find((row) => row.course_id === item.id && row.position === item.lesson)) } : {}) };
     };
     return rows.map((row) => ({
-        id: row.id, fromTeam: Boolean(row.from_team), body: row.body, context: theme(row.context), at: row.created_at,
+        id: row.id, fromTeam: Boolean(row.from_team), body: row.body, context: theme(row.context), at: row.created_at, ...(row.file_id ? { file: { id: row.file_id, name: row.file_name, size: row.file_size } } : {}),
         // El propio lado reconoce sus envíos: así no dibuja dos veces uno que llega antes que su respuesta.
         ...(Boolean(row.from_team) === (side === 'team') ? { clientId: row.client_id } : {}),
         ...(side === 'team' ? { author: row.author ?? null } : {})
@@ -72,7 +75,7 @@ async function ensureOwnContext(env, user, code) {
     if (!item) return;
     const own = {
         course: async () => VISIBLE_STATUSES.includes((await Course.find(env.DB, item.id))?.status) || Enrollment.exists(env.DB, user.id, item.id),
-        lesson: async () => Boolean(await Lesson.findByPosition(env.DB, item.id, item.lesson)) && own.course(),
+        lesson: async () => (await Lesson.findByPosition(env.DB, item.id, item.lesson))?.status === 'published' && own.course(),
         order: async () => (await Order.find(env.DB, item.id))?.user_id === user.id,
         feedback: async () => (await Feedback.find(env.DB, item.id))?.user_id === user.id
     };
@@ -93,8 +96,25 @@ async function page(env, chatId, before, side, language) {
     return { messages: await present(env, rows.slice(-HISTORY_SIZE), side, language), more: rows.length > HISTORY_SIZE };
 }
 
+// Sube el archivo y devuelve las sentencias que lo unen a su mensaje. La clave queda anotada antes de subir: si algo se corta, la tarea
+// diaria borra lo que haya quedado (ver sweepFiles).
+async function keepChatFile(env, chat, file, clientId, fromTeam) {
+    const key = `chat/${chat.id}/${newId()}.${file.ext}`;
+    await SubmissionFile.hold(env.DB, key, new Date(Date.now() + 36e5).toISOString());
+    await env.FILES.put(key, file.bytes, { httpMetadata: { contentType: file.type } });
+    return [ChatFile.createStatement(env.DB, { id: newId(), chatId: chat.id, clientId, fromTeam, name: file.name, type: file.type, size: file.size, key, at: new Date().toISOString() }), ChatFile.keepStatement(env.DB, key)];
+}
+
+// Lo descargan la persona de esa conversación y el equipo. Para los demás no existe.
+export async function findChatFile(env, user, id) {
+    const file = await ChatFile.find(env.DB, id);
+    if (file && (file.user_id === user.id || abilities.chat(user))) return file;
+    throw notFound('Archivo no encontrado.');
+}
+
 // Devuelve { message, online, repeated }.
-export async function sendAsStudent(env, user, { body, context, clientId }, language) {
+// `file`: el archivo que se manda (el mensaje es su nombre); viene de workFileRequest.
+export async function sendAsStudent(env, user, { body, context, clientId, file = null }, language) {
     if (isStaff(user)) throw forbidden('Tu cuenta es del equipo: responde desde el panel.');
     const result = async (row, repeated) => ({ message: (await present(env, [row], 'student', language))[0], online: await Chat.teamOnline(env.DB), repeated });
     const find = () => Chat.findByClientId(env.DB, user.id, clientId, false);
@@ -103,7 +123,9 @@ export async function sendAsStudent(env, user, { body, context, clientId }, lang
     const attempt = { [`chat:${user.id}`]: MESSAGES_PER_WINDOW };
     await takeAttempt(env, attempt);
     await ensureOwnContext(env, user, context);
-    const [, saved] = await env.DB.batch([Chat.openStatement(env.DB, user.id), ...Chat.messageStatements(env.DB, { userId: user.id, fromTeam: false, authorId: user.id, body, context, clientId })]);
+    await Chat.openStatement(env.DB, user.id).run();
+    const stored = file && await keepChatFile(env, await Chat.forUser(env.DB, user.id), file, clientId, false);
+    const [saved] = await env.DB.batch([...Chat.messageStatements(env.DB, { userId: user.id, fromTeam: false, authorId: user.id, body, context, clientId }), ...(stored ?? [])]);
     // Dos envíos iguales a la vez: el segundo no guardó nada.
     if (!saved.meta.changes) await undoAttempt(env, attempt);
     const row = await find();
@@ -150,15 +172,16 @@ export async function teamChat(env, staff, id, { before, language }) {
 
 // Guarda un mensaje del equipo. Siempre queda un aviso en la bandeja de la persona: uno por conversación, que se renueva con
 // cada respuesta; si tiene el chat a la vista, su siguiente sync lo marca leído. `after`: otras sentencias para el mismo lote.
-async function sendAsTeam(env, staff, { userId, chat = null, body, context = '', clientId }, after = []) {
+async function sendAsTeam(env, staff, { userId, chat = null, body, context = '', clientId, file = null }, after = []) {
     const find = () => Chat.findByClientId(env.DB, userId, clientId, true);
     const before = await find();
     if (before) return { row: before, repeated: true };
     if (!chat) await Chat.openStatement(env.DB, userId).run();
     const current = chat ?? await Chat.forUser(env.DB, userId);
     const key = noticeKey(current.id);
+    const stored = file ? await keepChatFile(env, current, file, clientId, true) : [];
     const [saved] = await env.DB.batch([
-        ...Chat.messageStatements(env.DB, { userId, fromTeam: true, authorId: staff.id, body, context, clientId }),
+        ...Chat.messageStatements(env.DB, { userId, fromTeam: true, authorId: staff.id, body, context, clientId }), ...stored,
         Notification.forgetStatement(env.DB, key), ...notice(env, { key, user: userId, ...say.chat(body) }),
         ...after
     ]);

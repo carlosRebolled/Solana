@@ -9,6 +9,7 @@ import { Chats, Templates } from '../models/chat.js';
 import { Feedback } from '../models/site.js';
 import { Handoffs, Notes } from '../models/team.js';
 import { deskCount } from '../views/team.js';
+import { PROBLEMS, fileProblem } from '../../js/coursework-rules.js';
 import { WRITTEN, forgetWritten, isAvailable, setAvailable, setViewing, setWaiting } from './chat-presence.js';
 import { handBack, mountDesk, passOn } from './team.js';
 import { suggestCall } from './calls.js';
@@ -336,6 +337,24 @@ function send(page) {
     deliver(page, item);
     input.focus();
 }
+// Un archivo sale apenas se elige. No queda guardado en el navegador: si falla, se elige otra vez.
+async function sendFile(page, input) {
+    const [file] = input.files;
+    input.value = '';
+    if (!file) return;
+    const problem = fileProblem(file, { file_types: [] });
+    if (problem) { toast(tr(...PROBLEMS[problem]), true); return; }
+    const { data, id } = page;
+    const label = input.closest('label');
+    label.setAttribute('aria-busy', 'true');
+    toast(tr(`Enviando «${file.name}»…`, `Sending “${file.name}”…`));
+    try {
+        const { message } = await Chats.sendFile(id, file, crypto.randomUUID());
+        const [fresh] = merge(data, [message]);
+        if (alive(page)) { page.activity = Date.now(); page.unreadFrom = 0; drawMessages(page, { to: 'end', freshFrom: fresh?.id }); page.listAt = 0; poke(page); }
+    } catch (error) { if (error.status === 401) sessionEnded(); else fail(error); }
+    label.removeAttribute('aria-busy');
+}
 // De a uno y en orden: así llegan como se escribieron.
 function deliver(page, item) {
     Object.assign(item, { state: 'sending', error: '' });
@@ -557,6 +576,7 @@ function bindConversation(page) {
         if (alive(page)) drawJump(page);
     }).observe(log);
     if (!input) return;
+    $('chat-file').addEventListener('change', (event) => sendFile(page, event.currentTarget));
     input.addEventListener('input', () => {
         writtenIn(page.id).draft = input.value;
         keep();

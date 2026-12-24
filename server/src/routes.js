@@ -19,6 +19,7 @@ import * as SiteController from './controllers/admin/SiteController.js';
 import * as PostController from './controllers/admin/PostController.js';
 import * as StudentController from './controllers/admin/StudentController.js';
 import * as LeadController from './controllers/admin/LeadController.js';
+import * as SubscriberController from './controllers/admin/SubscriberController.js';
 import * as MailController from './controllers/admin/MailController.js';
 import * as NotificationController from './controllers/NotificationController.js';
 import * as TeamNoticeController from './controllers/admin/NotificationController.js';
@@ -45,6 +46,8 @@ export const api = new Router()
     .get('/api/certificates/:folio', PublicController.verifyCertificate)
     .get('/api/posts', PublicController.posts)
     .post('/api/courses/:id/notify', PublicController.notifyCourse)
+    .post('/api/courses/:id/syllabus', PublicController.requestSyllabus)
+    .post('/api/newsletter', PublicController.subscribe)
     .get('/api/lesson-files/:id', MediaController.downloadLessonFile)
     .get('/api/courses/:id/lessons/:position/captions/:language', LearningController.captions)
     .get('/api/courses/:id/lessons/:position/questions', LearningController.questions)
@@ -75,6 +78,8 @@ export const api = new Router()
     .delete('/api/me/notifications/:id', NotificationController.destroy)
     .get('/api/me/chat', ChatController.show)
     .post('/api/me/chat/messages', ChatController.store)
+    .post('/api/me/chat/files', ChatController.storeFile)
+    .get('/api/chat-files/:id', ChatController.download)
     .post('/api/me/chat/sync', ChatController.sync)
     .get('/api/me/calls', CallController.show)
     .post('/api/me/calls', CallController.store)
@@ -190,6 +195,10 @@ export const api = new Router()
     .put('/api/admin/leads', LeadController.updateMany)
     .put('/api/admin/leads/:id', LeadController.update)
     .delete('/api/admin/leads/:id', LeadController.destroy)
+    .get('/api/admin/subscribers', SubscriberController.index)
+    .put('/api/admin/subscribers/:id', SubscriberController.update)
+    .delete('/api/admin/subscribers/:id', SubscriberController.destroy)
+    .delete('/api/admin/syllabus/:id', SubscriberController.destroySyllabus)
 
     // Panel: personas
     .get('/api/admin/users', UserController.index)
@@ -203,6 +212,8 @@ export const api = new Router()
     .post('/api/admin/users/:id/sessions/revoke', UserController.revokeSessions)
     .post('/api/admin/users/:id/reset-link', UserController.createResetLink)
     .post('/api/admin/users/:id/credits', UserController.adjustCredits)
+    .post('/api/admin/users/:id/notes', UserController.storeNote)
+    .delete('/api/admin/users/:id/notes/:note', UserController.destroyNote)
 
     // Panel: tareas, agenda y notas del equipo
     .get('/api/admin/desk', TeamController.desk)
@@ -224,6 +235,7 @@ export const api = new Router()
     .put('/api/admin/chats/:id', TeamChatController.update)
     .put('/api/admin/chats/:id/escalation', TeamChatController.escalate)
     .post('/api/admin/chats/:id/messages', TeamChatController.reply)
+    .post('/api/admin/chats/:id/files', TeamChatController.replyFile)
     .post('/api/admin/chats/:id/sync', TeamChatController.sync)
     .post('/api/admin/feedback/:id/replies', TeamChatController.replyFeedback)
     .get('/api/admin/calls', TeamCallController.index)

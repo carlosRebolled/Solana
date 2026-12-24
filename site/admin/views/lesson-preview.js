@@ -2,7 +2,7 @@
 import { esc, duration, fileSize, plural } from '../core/format.js';
 import { icon } from '../core/icons.js';
 import { tr } from '../core/language.js';
-import { lessonSteps } from '../../js/lesson-steps.js';
+import { lessonExercise, lessonSteps } from '../../js/lesson-steps.js';
 import { languageName } from './learning.js';
 
 const OTHER = { es: 'en', en: 'es' };
@@ -22,6 +22,7 @@ function studentView(lesson, { language, place, course, video }, tr) {
         <h3>${esc(textIn(lesson, 'title', language) || tr('Título de la clase', 'Lesson title'))}</h3>${line ? `<p class="adm-muted adm-small">${line}</p>` : ''}
         ${summary ? `<p class="see-lead">${esc(summary)}</p>` : ''}
         <h4>${tr('Para practicar', 'To practice')}</h4><ol>${lessonSteps(textIn(lesson, 'guide', language), tr).map((step) => `<li>${esc(step)}</li>`).join('')}</ol>
+        <h4>${tr('En tu cuaderno de campo', 'In your field notebook')}</h4><p>${esc(lessonExercise(textIn(lesson, 'exercise', language), tr)).replaceAll('\n', '<br>')}</p>
         ${files.length ? `<h4>${tr('Archivos de la clase', 'Lesson files')}</h4><ul class="see-files">${files.map((file) => `<li>${icon('blog')}<span>${esc(file.name)}</span> <span class="adm-muted adm-small">${fileSize(file.size)}</span></li>`).join('')}</ul>` : ''}
         ${lesson.questions ? `<p class="adm-muted adm-small">${tr(`En la pestaña «Práctica»: ${plural(lesson.questions, 'pregunta', 'preguntas')}.`, `In the “Practice” tab: ${plural(lesson.questions, 'question', 'questions')}.`)}</p>` : ''}
         </article>`;

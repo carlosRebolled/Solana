@@ -4,6 +4,7 @@ import { publicCatalog } from './CatalogService.js';
 import { Course } from '../models/Course.js';
 import { Post } from '../models/Post.js';
 import { articleHead, courseHead, SITE } from '../views/pageHead.js';
+import { addressOfPost } from '../../../site/js/posts.js';
 import { slugify } from '../../../site/js/slug.js';
 import { currentFaq, faqChanged, faqData, faqHtml } from '../../../site/js/home-content.js';
 import { Setting } from '../models/Setting.js';
@@ -64,14 +65,14 @@ export async function sitemap(env, xml) {
     const shown = new Set(courses.map((course) => course.id));
     const fixed = new Set();
     const kept = xml.replace(/ *<url>[\s\S]*?<\/url>\n?/g, (entry) => {
-        const id = entry.match(/\/cursos\/([a-z0-9-]+)"/)?.[1];
+        const id = entry.match(/<!-- curso: ([a-z0-9-]+) -->/)?.[1];
         if (id) fixed.add(id);
         return !id || shown.has(id) ? entry : '';
     });
     const entry = (address, date) => `  <url>\n    <loc>${address}</loc>\n    <lastmod>${date.slice(0, 10)}</lastmod>\n  </url>\n`;
     const added = [
         ...courses.filter((course) => !fixed.has(course.id)).map((course) => entry(generalPage(course.id), course.updated_at)),
-        ...posts.map((post) => entry(`${SITE}/articulo?post=${post.id}`, post.updated_at))
+        ...posts.map((post) => entry(`${SITE}/articles/${addressOfPost(post.id)}`, post.updated_at))
     ];
     return kept.replace('</urlset>', `${added.join('')}</urlset>`);
 }

@@ -160,7 +160,7 @@ export function watchCredits(notify) {
 }
 
 // Nombre de la cuenta, para mostrar cómo quedaría la firma de una opinión.
-export const accountName = () => (backend ? { first: account.user?.firstName, last: account.user?.lastName, full: account.user?.name } : { full: tr(...demoAccount.name) });
+export const accountName = () => (backend ? { first: account.user?.firstName, last: account.user?.lastName, full: account.user?.name, profession: account.user?.profession } : { full: tr(...demoAccount.name) });
 
 // Opinión de un curso terminado, con su permiso para publicarla y su firma. Devuelve los créditos ganados.
 export async function submitReview(course, rating, text, { publish = false, signature = 'none' } = {}) {

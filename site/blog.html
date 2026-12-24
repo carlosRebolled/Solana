@@ -71,6 +71,9 @@
                     <button type="button" data-topic="campo" aria-pressed="false" data-en="Fieldwork" data-es="Trabajo de campo">Fieldwork</button>
                     <button type="button" data-topic="biodiversidad" aria-pressed="false" data-en="Biodiversity" data-es="Biodiversidad">Biodiversity</button>
                     <button type="button" data-topic="educacion" aria-pressed="false" data-en="Education" data-es="Educación">Education</button>
+                    <button type="button" data-topic="habilidades" aria-pressed="false" data-en="Outdoor skills" data-es="Habilidades al aire libre">Outdoor skills</button>
+                    <button type="button" data-topic="liderazgo" aria-pressed="false" data-en="Youth leadership" data-es="Liderazgo juvenil">Youth leadership</button>
+                    <button type="button" data-topic="campamentos" aria-pressed="false" data-en="Camp management" data-es="Gestión de campamentos">Camp management</button>
                 </div>
             </div>
         </section>
@@ -93,14 +96,18 @@
                         <p class="blog-eyebrow" data-en="Field newsletter" data-es="Boletín de campo">Field newsletter</p>
                         <h2 id="newsletter-title" data-en="New guides and ideas for your next outing." data-es="Nuevas guías e ideas para tu próxima salida.">New guides and ideas for your next outing.</h2>
                         <p class="blog-newsletter-note" data-en="A monthly summary for students and teachers. No unnecessary emails." data-es="Resumen mensual para estudiantes y docentes. Sin correos innecesarios.">A monthly summary for students and teachers. No unnecessary emails.</p>
-                        <p class="d-soon-note" data-en="Demo: we don’t send emails yet." data-es="Demostración: todavía no enviamos correos.">Demo: we don’t send emails yet.</p>
                     </div>
                     <form method="dialog" id="blog-newsletter" novalidate>
-                        <label class="sr-only" for="newsletter-email" data-en="Email" data-es="Correo electrónico">Email</label>
-                        <div class="blog-newsletter-row">
-                            <input id="newsletter-email" type="email" autocomplete="email" placeholder="you@university.edu" data-en-placeholder="you@university.edu" data-es-placeholder="tu@universidad.edu" required>
-                            <button class="blog-newsletter-btn" type="submit" data-en="Subscribe" data-es="Suscribirme">Subscribe</button>
+                        <div class="blog-newsletter-fields">
+                            <label><span data-en="Name" data-es="Nombre">Name</span><input name="name" autocomplete="name" maxlength="100" required></label>
+                            <label><span data-en="Email" data-es="Correo electrónico">Email</span><input id="newsletter-email" name="email" type="email" autocomplete="email" maxlength="254" required></label>
+                            <label><span data-en="Country (optional)" data-es="País (opcional)">Country (optional)</span><select name="country" autocomplete="country"></select></label>
+                            <label><span data-en="Profession (optional)" data-es="Profesión (opcional)">Profession (optional)</span><input name="profession" autocomplete="organization-title" maxlength="80"></label>
+                            <label class="is-wide"><span data-en="Topic you’re most interested in (optional)" data-es="Tema que más te interesa (opcional)">Topic you’re most interested in (optional)</span><select name="interest"></select></label>
                         </div>
+                        <label class="notify-trap" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+                        <label class="blog-newsletter-consent"><input name="consent" type="checkbox" required> <span data-en="I agree to receive the Solara newsletter by email. I can unsubscribe at any time." data-es="Acepto recibir el boletín de Solara por correo. Puedo darme de baja cuando quiera.">I agree to receive the Solara newsletter by email. I can unsubscribe at any time.</span></label>
+                        <button class="blog-newsletter-btn" type="submit" data-en="Subscribe" data-es="Suscribirme">Subscribe</button>
                         <p class="blog-newsletter-message" id="newsletter-message" role="status"></p>
                     </form>
                 </section>

@@ -78,8 +78,6 @@ function showSlide(index) {
     loadSlides();
     const current = XP_SLIDES.find((item) => item.file === images[slide].dataset.file);
     $('experiences-place').innerHTML = current ? `<strong>${esc(tr(current.es, current.en))}</strong> <span>${esc(tr('Foto', 'Photo'))}: ${esc(current.by)}</span>` : '';
-    // «Practica con este paisaje» abre el lugar que se está viendo. Es un enlace aparte del pie de foto: así no pierde el foco al cambiar.
-    if (current) $('experiences-practice').href = `./practica.html?lugar=${current.id}`;
 }
 
 // Pasa a la siguiente cuando ya se descargó: con una conexión lenta se queda la actual, no un hueco.

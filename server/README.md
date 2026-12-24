@@ -804,6 +804,23 @@ DROP TABLE call_hours;
 DELETE FROM d1_migrations WHERE name = '0021_calls.sql';
 ```
 
+**Migración 0022** (`0022_team_decisions.sql`). Agrega el boletín, los programas pedidos, las notas de una persona, los archivos del chat, los correos automáticos ya enviados, el borrador y el ejercicio de cada clase, y a nombre de quién sale un aviso. También pasa a seis los temas del blog. Lo más seguro para deshacerla es volver al respaldo de antes. Sin respaldo, primero la versión anterior del código y después (se pierde todo lo escrito en esas tablas):
+
+```sql
+DELETE FROM lessons WHERE status = 'draft'; -- o publícalas antes: la versión anterior mostraría los borradores
+DELETE FROM chat_files; -- sus claves pasan a file_trash
+DROP TABLE chat_files; DROP TABLE person_notes; DROP TABLE notice_mails; DROP TABLE syllabus_requests; DROP TABLE subscribers;
+ALTER TABLE lessons DROP COLUMN status; ALTER TABLE lessons DROP COLUMN exercise_es; ALTER TABLE lessons DROP COLUMN exercise_en;
+ALTER TABLE notifications DROP COLUMN sender_name; ALTER TABLE scheduled_notices DROP COLUMN sender_name;
+DELETE FROM d1_migrations WHERE name = '0022_team_decisions.sql';
+```
+
+Los temas del blog y las respuestas de los cuestionarios se quedan como están: la versión anterior los lee igual, salvo los artículos con un tema nuevo.
+
+## Correos automáticos
+
+Salen por correo, además del campus, cuatro avisos: compra, apertura de un curso, llamada confirmada y certificado (`services/NoticeMailService.js`). Se envían después de cada cambio y en la tarea diaria, uno por persona, y lo que falla se reintenta durante dos días. Siempre dejan 50 correos libres del límite diario. En `development` están apagados; la variable `AUTO_MAILS` los enciende o los apaga.
+
 ## Correo saliente
 
 **Correos desde el panel.** El administrador escribe desde «Correos», responde en «Mensajes», avisa en «Interesados» y escribe desde la ficha de una persona. Usan el mismo servicio y límite que el resto del correo, uno por destinatario, y quedan en `sent_mails` con su texto. Las respuestas llegan a la bandeja de `MAIL_FROM` en Gmail: el permiso actual (`gmail.send`) solo envía y no lee.

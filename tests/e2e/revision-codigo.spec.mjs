@@ -1,5 +1,6 @@
 // Lo corregido en la revisión del código: el movimiento se detiene con el ajuste propio del sitio y no solo con el del sistema.
 import { expect, test } from '@playwright/test';
+import { passExam } from './examen.mjs';
 
 const start = (page, extra = {}) => page.addInitScript((values) => { for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value); }, { 'solara-referral-off': '1', ...extra });
 
@@ -83,6 +84,8 @@ test('sitio: si llega otra copia de las piezas porque se publicó una versión n
 test('campus: compartir un certificado no trae otra vez las piezas del campus, que con una versión nueva atenderían cada clic dos veces', async ({ page }) => {
     await start(page, { 'solara-demo-session': '{"account":"demo"}', 'solara-demo-progress': '["campo:0","campo:1"]' });
     await page.goto('/campus.html#certificados');
+    await passExam(page);
+    await page.reload();
     const share = page.locator('[data-certificate-share="campo"]');
     await expect(share).toBeVisible();
     // Lo que entrega el sitio justo después de publicar: cada archivo pide los suyos con la versión nueva.

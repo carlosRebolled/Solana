@@ -7,6 +7,8 @@ export const STOPPED_MIN = 3; // personas detenidas, para decir en qué clase se
 
 // `lessons`: las clases en orden; `completions`: [{ position, total }]; `enrollments`: cuántas personas tienen el curso.
 export function courseReach({ lessons, completions, enrollments }) {
+    // Un borrador no lo ve quien estudia: no puede ser donde se detuvo.
+    lessons = lessons.filter((lesson) => lesson.status !== 'draft');
     const done = new Map(completions.map((row) => [row.position, row.total]));
     // Alguien puede haber perdido el acceso después de completar una clase: el total nunca es menor que lo hecho.
     const total = Math.max(enrollments, 0, ...lessons.map((lesson) => done.get(lesson.position) ?? 0));

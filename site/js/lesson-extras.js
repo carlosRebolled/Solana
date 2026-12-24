@@ -34,7 +34,7 @@ export function courseVideoLine(course) {
     const lessons = course.lessons.map((_, index) => index);
     if (course.sample && lessons.every((index) => isSampleVideo(course, index))) return tr('Clases en español con textos de apoyo en español e inglés', 'Lessons in Spanish with support text in Spanish and English');
     const spoken = lessons.map((index) => (isSampleVideo(course, index) ? null : videoLanguage(course, index)));
-    if (!lessons.length || spoken.includes(null)) return tr('Textos de las clases en español e inglés', 'Lesson texts in Spanish and English');
+    if (!lessons.length || spoken.includes(null)) return tr('Clases en inglés', 'Lessons in English');
     const captions = ['es', 'en'].filter((language) => lessons.every((index) => captionLanguages(course, index).includes(language)));
     const videos = names(new Set(spoken));
     return captions.length ? tr(`Videos en ${videos}, con subtítulos en ${names(captions)}`, `Videos in ${videos}, with subtitles in ${names(captions)}`) : tr(`Videos en ${videos}`, `Videos in ${videos}`);

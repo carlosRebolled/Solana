@@ -4,6 +4,7 @@
 import { $, tr } from './ui.js';
 import { backend, api, flush } from './backend.js';
 import { loadCertificates, demoFolio } from './certificates.js';
+import { examsLeft } from './coursework.js';
 import { calendarView, repaintCalendar, setupCalendar } from './campus-calendar.js';
 import { recordView, repaintRecord, setupRecords, measureVideos } from './campus-records.js';
 import { materialsView, paintFieldSheet, setupMaterials } from './campus-materials.js';
@@ -35,7 +36,7 @@ function demoNotices(items) {
 function sources() {
     if (backend) return { certificates: [...(certificates?.values() ?? [])], certState, notices: notices ?? [], problem };
     const items = tools.items();
-    return { certificates: items.filter((item) => item.status === 'done').map((item) => ({ folio: demoFolio(item.id), course: item.id, lessons: item.total, demo: true, revoked: false })), certState, notices: demoNotices(items), problem: false };
+    return { certificates: items.filter((item) => item.status === 'done' && !examsLeft(item.id).length).map((item) => ({ folio: demoFolio(item.id), course: item.id, lessons: item.total, demo: true, revoked: false })), certState, notices: demoNotices(items), problem: false };
 }
 let loading = null;
 function loadSources() {

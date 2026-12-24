@@ -87,8 +87,11 @@ function walk(folder) {
 }
 
 // Cambia los archivos de esa carpeta y devuelve cuántos cambió.
+// La copia de demostración no sale en buscadores: la página oficial es la del dominio.
+export const hidden = (html) => (/<meta name="robots"/.test(html) ? html.replace(/(<meta name="robots" content=")[^"]*/, '$1noindex') : html.replace(/<head>/, '<head>\n    <meta name="robots" content="noindex">'));
+
 export function versionFolder(dir, version, { base = '/', demo = false, url = null } = {}) {
-    const pageFix = (html) => withShareUrl(withBase(versionHtml(demo ? withDemoBanner(html) : html, version), base), url);
+    const pageFix = (html) => withShareUrl(withBase(versionHtml(demo ? withDemoBanner(hidden(html)) : html, version), base), url);
     let changed = 0;
     // Antes que lo demás: los módulos se siguen por sus direcciones, todavía sin versión.
     for (const page of DRAWN.map((name) => join(dir, name)).filter((path) => existsSync(path))) writeFileSync(page, withModules(readFileSync(page, 'utf8'), dir));

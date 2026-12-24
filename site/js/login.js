@@ -83,7 +83,7 @@ const optionalFields = () => `<fieldset class="auth-optional"><legend>${tr('Opci
 </fieldset>`;
 const consentFields = ({ adult, terms }) => `${adult ? `<label class="auth-check"><input id="signup-adult" type="checkbox" required> <span>${tr('Confirmo que soy mayor de 18 años.', 'I confirm I am 18 or older.')}</span></label>` : ''}
     ${terms ? `<label class="auth-check"><input id="signup-terms" type="checkbox" required> <span>${tr('Acepto las <a href="./condiciones.html" target="_blank" rel="noopener">condiciones de uso</a> y la <a href="./privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.', 'I accept the <a href="./condiciones.html" target="_blank" rel="noopener">terms of use</a> and the <a href="./privacidad.html" target="_blank" rel="noopener">privacy policy</a>.')}</span></label>` : ''}
-    <label class="auth-check"><input id="signup-marketing" type="checkbox"> <span>${tr('Quiero recibir por correo novedades, cursos nuevos y promociones. Puedo darme de baja cuando quiera.', 'I want to receive news, new courses and offers by email. I can unsubscribe at any time.')}</span></label>`;
+    <label class="auth-check"><input id="signup-marketing" type="checkbox"> <span>${tr('Quiero recibir por correo y en el campus novedades, cursos nuevos y promociones. Puedo darme de baja cuando quiera.', 'I want to receive news, new courses and offers by email and in the campus. I can unsubscribe at any time.')}</span></label>`;
 
 // «Completa tus datos» empieza con lo que la cuenta ya tiene.
 let prefilled = false;

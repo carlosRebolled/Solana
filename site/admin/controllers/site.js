@@ -19,7 +19,7 @@ const bothLanguages = (es, en) => [es || en, en || es];
 // Cada formulario de ajustes se convierte a la forma que espera el servidor.
 const SETTING_SHAPES = {
     access: (v) => ({ freePreviewLessons: numberOf(v, 'freePreviewLessons') }),
-    contactInfo: (v) => ({ email: v.email || null, phone: v.phone || null, whatsapp: v.whatsapp || null, location: bothLanguages(v.location_es, v.location_en), hours: v.hours_es || v.hours_en ? bothLanguages(v.hours_es, v.hours_en) : null, instagram: v.instagram || null, facebook: v.facebook || null }),
+    contactInfo: (v) => ({ email: v.email || null, phone: v.phone || null, whatsapp: v.whatsapp || null, location: bothLanguages(v.location_es, v.location_en), hours: v.hours_es || v.hours_en ? bothLanguages(v.hours_es, v.hours_en) : null, instagram: v.instagram || null, facebook: v.facebook || null, tiktok: v.tiktok || null, linkedin: v.linkedin || null }),
     salesPage: (v) => ({ path: v.path, introVideo: v.introVideo, students: { value: numberOf(v, 'students'), demo: v.demo }, rating: { value: numberOf(v, 'rating'), reviews: numberOf(v, 'reviews'), demo: v.demo }, guarantee: { days: numberOf(v, 'guarantee'), demo: v.demo } }),
     discountContactEmail: (v) => v.email,
     rewards: (v) => ({

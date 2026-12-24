@@ -25,15 +25,17 @@ export const Certificate = {
         return results;
     },
 
-    // Cursos con acceso y todas sus clases completadas que todavía no tienen certificado.
+    // Cursos con acceso, todas sus clases completadas y sus exámenes (los quizzes publicados) aprobados, que todavía no tienen certificado.
     async pendingFor(db, userId) {
         const { results } = await db.prepare(`SELECT c.id, c.title_es, c.title_en, c.status, c.price_cents, c.early_price_cents, c.launch_date, COUNT(l.position) AS total,
                 SUM(CASE WHEN p.position IS NULL THEN 0 ELSE 1 END) AS done
             FROM enrollments e
             JOIN courses c ON c.id = e.course_id
-            JOIN lessons l ON l.course_id = c.id
+            JOIN lessons l ON l.course_id = c.id AND l.status = 'published'
             LEFT JOIN lesson_progress p ON p.user_id = e.user_id AND p.course_id = l.course_id AND p.position = l.position
             WHERE e.user_id = ? AND NOT EXISTS (SELECT 1 FROM certificates x WHERE x.user_id = e.user_id AND x.course_id = e.course_id)
+                AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.course_id = c.id AND a.kind = 'quiz' AND a.status = 'published' AND NOT EXISTS (
+                    SELECT 1 FROM submissions s WHERE s.assignment_id = a.id AND s.user_id = e.user_id AND s.status = 'graded' AND s.grade >= COALESCE(a.pass_grade, 0)))
             GROUP BY c.id, c.title_es, c.title_en
             HAVING total > 0 AND done = total`).bind(userId).all();
         return results;

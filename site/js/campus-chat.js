@@ -1,11 +1,13 @@
 // Chat del campus con el equipo de Solara: el botón flotante con su ventana y la sección #chat. Hay una sola conversación
 // en la página: es la misma pieza, que pasa de la ventana a la sección, así no se pierde nada de lo escrito.
 // La conversación y su ritmo están en campus-chat-store.js, y el HTML, en campus-chat-view.js.
+import { CHAT_HOST } from './chat-host.js';
 import { backend, account } from './data.js';
 import { tr, esc, getSession, onLanguage } from './ui.js';
 import { openHelp } from './help-chat.js';
 import { popsUp } from './campus-popups.js';
-import { LIMIT, chat, connect, load, loadOlder, plan, typed, send, retry, discard, saveDraft, restoreDraft, watchDemo } from './campus-chat-store.js';
+import { LIMIT, chat, connect, load, loadOlder, plan, typed, send, sendFile, retry, discard, saveDraft, restoreDraft, watchDemo } from './campus-chat-store.js';
+import { FILE_EXTENSIONS, PROBLEMS, fileProblem } from './coursework-rules.js';
 import { setupQuick } from './campus-quick.js';
 import { icon, topics, page, pieces, stateText, demoNote, emptyBox, failedBox, staffBox, loadingBox, readContext, sameContext, contextLabel } from './campus-chat-view.js';
 
@@ -124,6 +126,7 @@ function build() {
                 <label class="sr-only" for="chat-text" data-chat="label"></label>
                 <textarea id="chat-text" data-chat="text" rows="1" enterkeyhint="send" aria-describedby="chat-hint chat-count" aria-controls="chat-quick-list" aria-haspopup="listbox" aria-autocomplete="list"></textarea>
                 <div class="chat-field-row"><button class="chat-quick" type="button" data-chat="quick" aria-haspopup="listbox" aria-expanded="false" aria-controls="chat-quick-list">${icon('bolt')}<span></span>${icon('up')}</button>
+                    <label class="chat-clip" data-chat="clip">${icon('clip')}<input class="sr-only" type="file" data-chat="file" accept="${FILE_EXTENSIONS.map((ext) => `.${ext}`).join(',')}"></label>
                     <button class="chat-send" type="submit" data-chat="send">${icon('send')}</button></div>
                 <ul class="chat-quick-list" id="chat-quick-list" role="listbox" data-chat="topics" hidden></ul>
                 <span class="sr-only" role="status" data-chat="found"></span>
@@ -164,6 +167,7 @@ function build() {
     el('older').addEventListener('click', loadOlder);
     el('jump').addEventListener('click', () => { toEnd(); el('text').focus({ preventScroll: true }); });
     el('unchip').addEventListener('click', () => { dismissed = chat.context; setContext(null); el('text').focus(); });
+    el('file').addEventListener('change', (event) => attach(event.currentTarget));
     el('form').addEventListener('submit', (event) => { event.preventDefault(); submit(); });
     quick = setupQuick({ text: el('text'), button: el('quick'), list: el('topics'), status: el('found'), choose: startWith });
     el('text').addEventListener('input', () => { chat.draft = el('text').value; saveDraft(); measure(); typed(); });
@@ -211,12 +215,14 @@ function build() {
 }
 
 function texts() {
-    box.querySelector('#chat-title').textContent = tr('Equipo Solara', 'Solara Team');
+    box.querySelector('#chat-title').innerHTML = `${CHAT_HOST.name} <small>${tr(...CHAT_HOST.role)}</small>`;
     const name = (node, text) => { node.setAttribute('aria-label', text); node.title = text; };
     name(el('expand'), tr('Abrir en grande', 'Open full view'));
     name(el('close'), tr('Cerrar el chat', 'Close chat'));
     name(el('unchip'), tr('Quitar el tema', 'Remove the topic'));
     name(el('send'), tr('Enviar mensaje', 'Send message'));
+    el('clip').title = tr('Adjuntar un archivo (hasta 20 MB)', 'Attach a file (up to 20 MB)');
+    el('file').setAttribute('aria-label', el('clip').title);
     el('log').setAttribute('aria-label', tr('Mensajes', 'Messages'));
     el('label').textContent = tr('Tu mensaje', 'Your message');
     el('text').placeholder = tr('Escribe tu mensaje…', 'Write your message…');
@@ -345,6 +351,16 @@ function startWith(id, { replace = false } = {}) {
     measure();
     text.focus();
     text.setSelectionRange(text.value.length, text.value.length);
+}
+
+// Un archivo sale apenas se elige.
+function attach(input) {
+    const [file] = input.files;
+    input.value = '';
+    if (!file || chat.staff) return;
+    const problem = fileProblem(file, { file_types: [] });
+    if (problem) { tools.toast(tr(...PROBLEMS[problem])); return; }
+    sendFile(file);
 }
 
 function submit() {

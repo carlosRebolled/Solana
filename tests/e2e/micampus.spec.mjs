@@ -1,6 +1,7 @@
 // Campus (todo menos el aula): cuenta, cursos, certificados, pagos, perfil, avisos y presentación. Casi todo usa el
 // servidor simulado de micampus-server.mjs con el backend.js real; lo que dice «demostración» corre sin servidor.
 import { test, expect } from '@playwright/test';
+import { passExam } from './examen.mjs';
 import { mockServer, student, owned, paid, certificate, progress, notice } from './micampus-server.mjs';
 import * as site from '../../site/js/data.js';
 import { answerAsk } from './ask.mjs';
@@ -254,6 +255,8 @@ test('un certificado anulado se ve como anulado, no cuenta y no se puede descarg
 
 test('el diploma lleva la flor de Solara y un marco grueso verde bosque, y se imprime legible en modo oscuro', async ({ page }) => {
     await openDemo(page, '#certificados', { 'solara-demo-progress': finished['solara-demo-progress'] });
+    await passExam(page);
+    await page.reload();
     await page.locator('[data-certificate="campo"]').click();
     // El diploma va dibujado: se revisan sus colores en el dibujo. `share` = parte de la zona con ese color.
     const share = (color, [x, y, wide, tall]) => page.locator('.certificate canvas').evaluate((canvas, [rgb, area]) => {

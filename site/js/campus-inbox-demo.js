@@ -10,7 +10,7 @@ import { demoFolio } from './certificates.js';
 import { readDemoChat, DEMO_CHAT_KEY } from './demo-chat.js';
 import { demoWorkNotices, DEMO_WORK_KEY } from './demo-coursework.js';
 import { demoCallNotices, DEMO_CALLS_KEY } from './demo-calls.js';
-import { demoStudent } from './coursework.js';
+import { demoStudent, examsLeft } from './coursework.js';
 
 const KEY = 'solara-demo-notifications';
 const PANEL_DATA = 'solara-demo-admin-data';
@@ -53,7 +53,7 @@ function facts() {
             });
         }
     }
-    for (const { id } of owned.filter((item) => item.status === 'done')) {
+    for (const { id } of owned.filter((item) => item.status === 'done' && !examsLeft(item.id).length)) {
         const at = readLog().find((event) => event.type === 'lesson' && event.course === id)?.at;
         rows.push({
             id: `certificado:${id}`, kind: 'certificate', link: '#certificados', course: id, date: at ? new Date(at).toISOString() : null, titleEs: `Terminaste «${titles(id).es}»`, titleEn: `You finished “${titles(id).en}”`,
@@ -82,7 +82,7 @@ function facts() {
     }
     const chat = readDemoChat();
     const answer = chat.messages.filter((message) => message.fromTeam).at(-1);
-    if (answer) rows.push({ id: `chat:${answer.id}`, kind: 'chat', link: '#chat', date: answer.at, known: chat.studentReadId >= answer.id, titleEs: 'Equipo Solara te respondió en el chat', titleEn: 'The Solara team replied in the chat', bodyEs: answer.body.slice(0, 160), bodyEn: answer.body.slice(0, 160) });
+    if (answer) rows.push({ id: `chat:${answer.id}`, kind: 'chat', link: '#chat', date: answer.at, known: chat.studentReadId >= answer.id, titleEs: 'Jose Ángel Zamora te respondió en el chat', titleEn: 'Jose Ángel Zamora replied in the chat', bodyEs: answer.body.slice(0, 160), bodyEn: answer.body.slice(0, 160) });
     rows.push(...demoWorkNotices(demoStudent(), titles), ...demoCallNotices());
     return rows;
 }

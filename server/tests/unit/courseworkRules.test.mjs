@@ -127,10 +127,10 @@ test('cómo va: cada estado, qué cuenta como pendiente y por qué no se puede e
     assert.equal(see({ ...work, status: 'archived' }, [sent(1)]).reason, 'closed');
 });
 
-test('las respuestas se muestran cuando el equipo lo decidió', () => {
+test('las respuestas se muestran solo al terminar los intentos', () => {
     const now = '2026-12-20T18:00:00.000Z';
     const shows = (extra, rows) => { const task = assignment({ attempts: 2, ...extra }); return revealed(task, progressOf(task, rows, { now })); };
-    assert.deepEqual([shows({}, []), shows({}, [sent(1)]), shows({ show_answers: 'never' }, [sent(1), sent(2)])], [false, true, false]);
+    assert.deepEqual([shows({}, []), shows({}, [sent(1)]), shows({ show_answers: 'never' }, [sent(1), sent(2)])], [false, false, false], 'con intentos por delante no se muestran');
     assert.deepEqual([shows({ show_answers: 'exhausted' }, [sent(1)]), shows({ show_answers: 'exhausted' }, [sent(1), sent(2)])], [false, true]);
     assert.equal(shows({ show_answers: 'exhausted', due_kind: 'date', due_on: '2026-12-01', accept_late: 0 }, [sent(1)]), true, 'ya no puede hacer otro intento');
     const solved = solutions(quizQuestions());

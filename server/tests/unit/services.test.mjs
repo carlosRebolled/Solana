@@ -305,8 +305,8 @@ test('ingresos para el Excel: solo pagados y reembolsados, por fecha de pago, y 
         await env.DB.prepare("INSERT INTO orders (id, user_id, subtotal_cents, discount_cents, total_cents, provider, status, paid_at, coupon_code, buyer_country) VALUES (?, 'ana', 7800, 780, 7020, 'paypal', ?, ?, 'DIEZ', 'CR')").bind(id, status, paidAt).run();
         for (const course of items) await env.DB.prepare('INSERT INTO order_items (order_id, course_id, title, price_cents) VALUES (?, ?, ?, 3900)').bind(id, course, course.toUpperCase()).run();
     };
-    await add('SOL-E1', 'paid', '2026-01-31T23:59:00.000Z', ['campo', 'aves']);
-    await add('SOL-E2', 'refunded', '2026-02-01T00:00:00.000Z', ['campo']);
+    await add('SOL-E1', 'paid', '2026-02-01T05:59:00.000Z', ['campo', 'aves']);
+    await add('SOL-E2', 'refunded', '2026-02-01T06:00:00.000Z', ['campo']);
     await add('SOL-E3', 'pending', null, ['aves']);
     await add('SOL-E4', 'failed', null, ['aves']);
     const call = async (path, user) => {
@@ -323,7 +323,7 @@ test('ingresos para el Excel: solo pagados y reembolsados, por fecha de pago, y 
     assert.deepEqual(first.items.map((item) => [item.course_id, item.price]), [['aves', 39], ['campo', 39]]);
     assert.equal(first.email.includes('@'), true);
 
-    // «Hasta» incluye todo ese día; «desde» empieza a medianoche (UTC).
+    // «Hasta» incluye todo ese día; «desde» empieza a medianoche en Costa Rica (6 a. m. UTC).
     assert.deepEqual((await (await call('/api/admin/income?to=2026-01-31', 'admin')).json()).orders.map((order) => order.id), ['SOL-E1']);
     assert.deepEqual((await (await call('/api/admin/income?from=2026-02-01', 'admin')).json()).orders.map((order) => order.id), ['SOL-E2']);
     assert.equal((await one(env, "SELECT action, target FROM audit_log WHERE target = 'income' ORDER BY rowid DESC")).action, 'export');

@@ -431,7 +431,7 @@ test('ficha de un curso Próximamente: después de pedir el aviso, el botón lo 
 });
 
 test('catálogo: fecha estimada con nombre, y sin fecha no se inventa una', async ({ page }) => {
-    await withServer(page);
+    await withServer(page, { '/api/site-data': siteData((data) => { data.courses.find((course) => course.id === 'sendero').launchDate = '2027-03-01'; }) });
     await open(page, '/catalogo.html');
     await expect(page.locator('.course-row-note')).toHaveText('Fecha estimada: 1 de marzo de 2027.');
     await page.unrouteAll();

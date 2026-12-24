@@ -20,7 +20,7 @@ export const courses = [
     },
     {
         id: 'biodiversidad', topic: 'biodiversity', title: 'Observación de biodiversidad', level: 'Intermedio', image: 'biodiversity',
-        sale: { status: 'coming_soon', price: 49, early_price: 29, launch_date: '2027-01-30' },
+        sale: { status: 'coming_soon', price: 39, early_price: 29, launch_date: '2027-01-30' },
         description: 'Aprende a describir la diversidad de un lugar y a comparar lo que encuentras en distintos recorridos.',
         lessons: [
             ['Mirar a distintas escalas', 'Compara lo que ves en el suelo con lo que encuentras en el dosel.'],
@@ -29,7 +29,7 @@ export const courses = [
     },
     {
         id: 'sendero', topic: 'field-studies', title: 'Lectura del paisaje', level: 'Inicial', image: 'paisaje-irazu',
-        sale: { status: 'coming_soon', price: 39, launch_date: '2027-03-01' },
+        sale: { status: 'coming_soon', price: 39 },
         description: 'Interpreta las señales del terreno para reconocer cómo cambian el agua, la luz y la vegetación.',
         lessons: [
             ['Las pistas del terreno', 'Identifica pendientes y puntos bajos para seguir el recorrido del agua.'],
@@ -209,7 +209,9 @@ export const contactInfo = {
     location: ['Costa Rica', 'Costa Rica'],
     hours: null,
     instagram: null,
-    facebook: null
+    facebook: null,
+    tiktok: null,
+    linkedin: null
 };
 
 // Mensajes del formulario «Escríbenos» (preguntas, comentarios, quejas y ayuda).
@@ -248,7 +250,7 @@ export const footerColumns = [
     {
         title: ['Cursos', 'Courses'],
         courses: true,
-        links: [[['Todos los cursos', 'All courses'], './catalogo.html'], [['Practica: lee un paisaje', 'Practice: read a landscape'], './practica.html']]
+        links: [[['Todos los cursos', 'All courses'], './catalogo.html']]
     },
     {
         title: ['Solara', 'Solara'],

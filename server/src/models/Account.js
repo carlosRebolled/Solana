@@ -33,9 +33,9 @@ const PROGRESS = 'solara-demo-progress';
 
 // Avance de una persona en un curso, para ponerlo en un SELECT: clases completadas, última y total del curso. Solo cuentan
 // las clases que existen (una borrada deja su avance). `user` y `course` son columnas de la consulta.
-export const progressColumns = (user, course) => `(SELECT COUNT(*) FROM lesson_progress p JOIN lessons l ON l.course_id = p.course_id AND l.position = p.position WHERE p.user_id = ${user} AND p.course_id = ${course}) AS done,
-    (SELECT MAX(p.completed_at) FROM lesson_progress p JOIN lessons l ON l.course_id = p.course_id AND l.position = p.position WHERE p.user_id = ${user} AND p.course_id = ${course}) AS last_at,
-    (SELECT COUNT(*) FROM lessons l WHERE l.course_id = ${course}) AS lessons`;
+export const progressColumns = (user, course) => `(SELECT COUNT(*) FROM lesson_progress p JOIN lessons l ON l.course_id = p.course_id AND l.position = p.position AND l.status = 'published' WHERE p.user_id = ${user} AND p.course_id = ${course}) AS done,
+    (SELECT MAX(p.completed_at) FROM lesson_progress p JOIN lessons l ON l.course_id = p.course_id AND l.position = p.position AND l.status = 'published' WHERE p.user_id = ${user} AND p.course_id = ${course}) AS last_at,
+    (SELECT COUNT(*) FROM lessons l WHERE l.course_id = ${course} AND l.status = 'published') AS lessons`;
 
 export const LessonProgress = {
     // Deja la tabla igual que la lista guardada en user_state (van en el mismo lote que la cambia). Las clases que ya
@@ -45,7 +45,7 @@ export const LessonProgress = {
             (SELECT j.value FROM user_state s, json_each(s.value) j WHERE s.user_id = ?1 AND s.key = '${PROGRESS}')`).bind(userId),
         db.prepare(`INSERT OR IGNORE INTO lesson_progress (user_id, course_id, position)
             SELECT ?1, l.course_id, l.position FROM user_state s, json_each(s.value) j
-                JOIN lessons l ON l.course_id = substr(j.value, 1, instr(j.value, ':') - 1) AND j.value = l.course_id || ':' || (l.position - 1)
+                JOIN lessons l ON l.course_id = substr(j.value, 1, instr(j.value, ':') - 1) AND j.value = l.course_id || ':' || (l.position - 1) AND l.status = 'published'
             WHERE s.user_id = ?1 AND s.key = '${PROGRESS}'`).bind(userId)
     ],
     async count(db) {

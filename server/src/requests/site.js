@@ -207,7 +207,9 @@ export const settingRequests = {
         location: pair(value?.location, 'location', 80),
         hours: value?.hours && (value.hours[0] || value.hours[1]) ? pair(value.hours, 'hours', 120) : null,
         instagram: socialUrl(value?.instagram, 'instagram', 'Instagram', 'instagram.com'),
-        facebook: socialUrl(value?.facebook, 'facebook', 'Facebook', 'facebook.com')
+        facebook: socialUrl(value?.facebook, 'facebook', 'Facebook', 'facebook.com'),
+        tiktok: socialUrl(value?.tiktok, 'tiktok', 'TikTok', 'tiktok.com'),
+        linkedin: socialUrl(value?.linkedin, 'linkedin', 'LinkedIn', 'linkedin.com')
     }),
     salesPage: (value) => {
         // Video de presentación (público): vacío o ./media/<nombre>.mp4 con solo letras y guiones, para que

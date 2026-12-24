@@ -17,7 +17,7 @@ import { plusDays, schoolMoment } from '../../../js/call-rules.js';
 const DATA_KEY = 'solara-demo-admin-data';
 const SESSION_KEY = 'solara-demo-admin-session';
 // Subir la versión vuelve a crear los datos de ejemplo guardados en el navegador.
-const VERSION = 16;
+const VERSION = 17;
 
 // Elige entre los dos textos de cada ejemplo. Los ejemplos se arman con esto y no con `tr` de core/language.js porque, al
 // cambiar de idioma, hacen falta los dos juegos a la vez.
@@ -140,6 +140,12 @@ function seed(tr) {
             { id: 2, course_id: 'biodiversidad', name: 'Luis Vargas', email: 'luis.vargas@ejemplo.test', phone: '', language: tr('es', 'en'), user_id: 'demo-u2', consent_at: daysAgo(6), created_at: daysAgo(6), updated_at: daysAgo(6), previous_contact: null, marketing_opt_in: false, notified_at: null },
             { id: 3, course_id: 'sendero', name: 'Emma Clarke', email: 'emma.clarke@example.test', phone: '+1 555 010 2000', language: 'en', user_id: null, consent_at: daysAgo(9), created_at: daysAgo(11), updated_at: daysAgo(9), previous_contact: 'Emma Clark · +1 555 010 1999', marketing_opt_in: false, notified_at: null }
         ],
+        // Boletín del blog y programas pedidos, de ejemplo.
+        subscribers: [
+            { id: 'demo-s1', email: 'emma.clarke@example.test', name: 'Emma Clarke', country: 'US', profession: tr('Docente', 'Teacher'), interest: 'educacion', language: 'en', source: 'blog', status: 'active', consent_at: daysAgo(3), created_at: daysAgo(3) },
+            { id: 'demo-s2', email: 'luis.vargas@ejemplo.test', name: 'Luis Vargas', country: 'CR', profession: '', interest: 'biodiversidad', language: tr('es', 'en'), source: 'syllabus', status: 'active', consent_at: daysAgo(6), created_at: daysAgo(6) }
+        ],
+        syllabus: [{ id: 'demo-p1', course_id: 'biodiversidad', name: 'Luis Vargas', email: 'luis.vargas@ejemplo.test', language: tr('es', 'en'), marketing: true, created_at: daysAgo(6) }],
         media: demoMedia(tr, courses, lessons),
         settings: { salesPage: structuredClone(site.salesPage), contactInfo: structuredClone(site.contactInfo), access: structuredClone(site.access), texts: {}, discountContactEmail: site.discountContactEmail, rewards: structuredClone(site.rewardRules) },
         // Movimientos de créditos de ejemplo (credit_ledger): los que usó y ganó Ana con su pedido.

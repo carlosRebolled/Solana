@@ -5,7 +5,7 @@ import { audit } from '../../lib/audit.js';
 import { abilities, authorize } from '../../policies/StaffPolicy.js';
 import { Chat } from '../../models/Chat.js';
 import { changeChat, chatRow, findChat, openChatWith, replyInChat, replyToFeedback, syncTeam, teamChat } from '../../services/ChatService.js';
-import { beforeRequest, changeRequest, feedbackReplyRequest, listRequest, messageRequest, openRequest, syncRequest } from '../../requests/chat.js';
+import { beforeRequest, changeRequest, feedbackReplyRequest, fileMessageRequest, listRequest, messageRequest, openRequest, syncRequest } from '../../requests/chat.js';
 import { pageRequest } from '../../requests/site.js';
 import { handoffRequest } from '../../requests/team.js';
 import { deskOf, handOff, setsAside } from '../../services/TeamService.js';
@@ -53,6 +53,12 @@ export async function escalate(request, env, { id }) {
 export async function reply(request, env, { id }) {
     const user = await authorize(env, request, 'chat');
     const { message, repeated } = await replyInChat(env, user, id, messageRequest(await readJson(request)), languageOf(request));
+    return json({ message }, { status: repeated ? 200 : 201 });
+}
+
+export async function replyFile(request, env, { id }) {
+    const user = await authorize(env, request, 'chat');
+    const { message, repeated } = await replyInChat(env, user, id, await fileMessageRequest(request), languageOf(request));
     return json({ message }, { status: repeated ? 200 : 201 });
 }
 
