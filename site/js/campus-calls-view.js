@@ -11,6 +11,10 @@ const ICONS = {
     back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>', next: '<path d="M9.5 5.5 16 12l-6.5 6.5"/>', clock: '<circle cx="12" cy="12" r="8.7"/><path d="M12 7.2V12l3.2 2"/>',
     people: '<circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M15.5 5.3a3.5 3.5 0 0 1 0 6.4M18 15c1.9.8 3 2.5 3.5 5"/>'
 };
+const TOPIC_ICONS = {
+    course: '<path d="M12 6.2C9.6 4.6 6.4 4.3 3.5 5v13.5c2.9-.7 6.1-.4 8.5 1.2 2.4-1.6 5.6-1.9 8.5-1.2V5c-2.9-.7-6.1-.4-8.5 1.2Zm0 0v13.5"/>', payments: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"/><path d="M9 8h6M9 12h6"/>',
+    certificate: '<circle cx="12" cy="9" r="6"/><path d="m8.5 13.8-1.5 7.2 5-3 5 3-1.5-7.2"/>', account: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>', other: '<path d="M4 5h16v12h-9l-5 4v-4H4Z"/>'
+};
 const icon = (name) => `<svg class="cp-icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
 export const deviceZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } };
@@ -37,10 +41,19 @@ export function untilText(start, end, now = Date.now()) {
 // ---------- Piezas ----------
 
 const head = (title, small = '', kicker = tr('Agenda una llamada', 'Schedule a call')) => `<div class="call-card-head"><p class="call-kicker">${kicker}</p><h2 id="call-title" tabindex="-1">${title}</h2>${small ? `<p>${small}</p>` : ''}</div>`;
+// Después de elegir la fecha, una pregunta por paso. `how` (video o teléfono) sale solo si hay algo que contestar.
+export const stepsOf = (data) => ['details', ...(data.channels.length > 1 || data.channels[0] === 'phone' ? ['how'] : []), 'note'];
+export const channelOf = (data, ui) => (data.channels.includes(ui.channel) ? ui.channel : data.channels[0]);
+function askHead(data, ui, title) {
+    const [at, total] = [stepsOf(data).indexOf(ui.step) + 2, stepsOf(data).length + 1];
+    return `<div class="call-card-head"><div class="st-progress"><p class="st-count" id="call-count">${tr(`Paso ${at} de ${total}`, `Step ${at} of ${total}`)}</p><div class="st-bar" aria-hidden="true"><i style="transform:scaleX(${at / total})"></i></div></div>
+        <h2 id="call-title" tabindex="-1" aria-describedby="call-count">${title}</h2></div>`;
+}
 const wide = (step, text) => `<button class="call-wide" type="button" data-call-step="${step}">${icon('calendar')}<span>${text}</span></button>`;
-const primary = (attrs, text, busy) => `<button class="btn btn-primary call-main" ${attrs}${busy ? ' disabled aria-busy="true"' : ''}>${text}</button>`;
+// `busy`: lo que se está haciendo ('send' o 'cancel'). Solo el botón que se tocó dice que trabaja; los demás esperan apagados.
+const primary = (attrs, text, busy) => `<button class="btn btn-primary call-main${busy === 'send' ? ' is-working' : ''}" ${attrs}${busy ? ' disabled' : ''}${busy === 'send' ? ' aria-busy="true"' : ''}>${busy === 'send' ? tr('Enviando…', 'Sending…') : text}</button>`;
 const zone = (value) => `<p class="call-zone">${icon('clock')}<span>${tr('Horas en tu zona:', 'Times in your time zone:')} ${esc(zoneName(value, deviceZone()))}</span></p>`;
-const problem = (error) => `<p class="call-problem" role="alert">${error ? esc(error) : ''}</p>`;
+const problem = (error) => `<p class="call-problem" id="call-problem" role="alert">${error ? esc(error) : ''}</p>`;
 const link = (attrs, text) => `<button class="call-link" type="button" ${attrs}>${text}</button>`;
 // Los tres cuadros: círculo, día de la semana, fecha y hora. `taken`: la ocupó otra persona mientras se decidía.
 const boxes = (options, chosen, label) => `<fieldset class="call-boxes"><legend class="sr-only">${label}</legend>${options.map(({ start, free = true }) => `<label class="call-box${free ? '' : ' is-taken'}"><input type="radio" name="call-start" value="${esc(start)}"${start === chosen ? ' checked' : ''}${free ? '' : ' disabled'}><span class="call-box-text"><strong>${esc(weekdayText(start))}</strong><span>${esc(dateText(start))} · ${esc(clock(start))}</span>${free ? '' : `<small>${tr('Ya no está libre', 'No longer available')}</small>`}</span></label>`).join('')}</fieldset>`;
@@ -110,17 +123,32 @@ function suggest(data, ui) {
         ${data.slots.length ? link('data-call-step="pick"', tr('Volver', 'Back')) : link('data-call-keep', tr('Dejar la llamada como está', 'Keep the call as it is'))}`;
 }
 
+const goOn = () => primary('type="submit"', tr('Continuar', 'Continue'));
+const back = (to) => link(`data-call-step="${to}"`, tr('Volver', 'Back'));
+const picked = (ui) => chosenLine(ui.options.length ? null : ui.chosen, ui.options);
 function details(data, ui) {
+    return `${askHead(data, ui, tr('¿De qué quieres hablar?', 'What would you like to talk about?'))}${picked(ui)}
+        <form data-call-form="details" novalidate><fieldset class="st-step call-topics" aria-labelledby="call-title"><div class="st-cards">${Object.entries(TOPICS).map(([key, names]) => `<label class="st-card"><svg viewBox="0 0 24 24" aria-hidden="true">${TOPIC_ICONS[key] ?? TOPIC_ICONS.other}</svg><span>${esc(said(names))}</span><input type="radio" name="topic" value="${key}"${key === ui.topic ? ' checked' : ''}></label>`).join('')}</div></fieldset>
+            ${problem(ui.error)}${goOn()}</form>
+        ${back(ui.options.length ? 'suggest' : 'pick')}`;
+}
+function how(data, ui) {
+    const channel = channelOf(data, ui);
+    return `${askHead(data, ui, data.channels.length > 1 ? tr('¿Cómo prefieres hablar?', 'How would you like to talk?') : tr('¿A qué número te llamamos?', 'What number should we call?'))}
+        <form data-call-form="how" novalidate>
+            ${data.channels.length > 1 ? `<fieldset class="call-how"><legend class="sr-only">${tr('Cómo prefieres hablar', 'How you’d like to talk')}</legend><div>${data.channels.map((key) => `<label><input type="radio" name="channel" value="${key}"${key === channel ? ' checked' : ''}><span>${icon(key)}${key === 'phone' ? tr('Por teléfono', 'Phone call') : esc(said(CHANNEL_NAMES[key]))}</span></label>`).join('')}</div></fieldset>` : ''}
+            ${channel === 'phone' ? `<label class="call-field"><span>${tr('Teléfono, con código de país', 'Phone number, with country code')}</span><input type="tel" name="phone" value="${esc(ui.phone ?? data.phone ?? '')}" maxlength="25" autocomplete="tel" placeholder="+1 305 555 0100" aria-describedby="call-problem"${ui.wrong === 'phone' ? ' aria-invalid="true"' : ''} required><small>${tr('Lo usamos solo para esta llamada.', 'We only use it for this call.')}</small></label>` : ''}
+            ${problem(ui.error)}${goOn()}</form>
+        ${back('details')}`;
+}
+function note(data, ui) {
     const auto = ui.options.length === 0 && data.confirm === 'auto';
-    const channel = data.channels.includes(ui.channel) ? ui.channel : data.channels[0];
-    return `${head(tr('Cuéntanos de qué se trata', 'Tell us what it’s about'))}${chosenLine(ui.options.length ? null : ui.chosen, ui.options)}
-        <form data-call-form="details" novalidate>
-            <label class="call-field"><span>${tr('Tema', 'Topic')}</span><select name="topic">${Object.entries(TOPICS).map(([key, names]) => `<option value="${key}"${key === ui.topic ? ' selected' : ''}>${esc(said(names))}</option>`).join('')}</select></label>
-            ${data.channels.length > 1 ? `<fieldset class="call-how"><legend>${tr('Cómo prefieres hablar', 'How you’d like to talk')}</legend><div>${data.channels.map((key) => `<label><input type="radio" name="channel" value="${key}"${key === channel ? ' checked' : ''}><span>${icon(key)}${key === 'phone' ? tr('Por teléfono', 'Phone call') : esc(said(CHANNEL_NAMES[key]))}</span></label>`).join('')}</div></fieldset>` : ''}
-            ${channel === 'phone' ? `<label class="call-field"><span>${tr('Teléfono, con código de país', 'Phone number, with country code')}</span><input type="tel" name="phone" value="${esc(ui.phone ?? data.phone ?? '')}" maxlength="25" autocomplete="tel" placeholder="+1 305 555 0100" required><small>${tr('Lo usamos solo para esta llamada.', 'We only use it for this call.')}</small></label>` : ''}
+    const channel = channelOf(data, ui);
+    return `${askHead(data, ui, tr('¿Quieres contarnos algo antes?', 'Anything we should know first?'))}${picked(ui)}${about({ channel, topic: ui.topic, phone: channel === 'phone' ? ui.phone ?? data.phone : '' })}
+        <form data-call-form="note" novalidate>
             <label class="call-field"><span>${tr('Nota (opcional)', 'Note (optional)')}</span><textarea name="note" rows="3" maxlength="${LIMITS.note}" placeholder="${tr('Lo que quieras contarnos antes', 'Anything you’d like us to know first')}">${esc(ui.note)}</textarea></label>
             ${problem(ui.error)}${primary('type="submit"', auto ? tr('Agendar la llamada', 'Schedule the call') : ui.changing ? tr('Pedir el cambio', 'Request the change') : tr('Pedir la llamada', 'Request the call'), ui.busy)}</form>
-        ${link(`data-call-step="${ui.options.length ? 'suggest' : 'pick'}"`, tr('Volver', 'Back'))}`;
+        ${back(stepsOf(data).at(-2))}`;
 }
 
 // ---------- Con una llamada ----------
@@ -128,7 +156,7 @@ function details(data, ui) {
 const mine = () => tr('Llamadas', 'Calls');
 const about = (call) => `<ul class="call-about"><li>${icon(call.channel)}<span>${esc(said(CHANNEL_NAMES[call.channel]))}${call.phone ? `, ${esc(call.phone)}` : ''}</span></li><li>${icon('people')}<span>${esc(said(TOPICS[call.topic]))}</span></li></ul>`;
 const teamMessage = (call) => (call.message ? `<div class="call-note"><strong>${tr('Mensaje del equipo', 'Message from the team')}</strong><p>${esc(call.message)}</p></div>` : '');
-const tools = (ui, change = true) => `<div class="call-tools">${change ? `<button type="button" data-call-change${ui.busy ? ' disabled' : ''}>${tr('Cambiar', 'Change')}</button>` : ''}<button type="button" data-call-cancel${ui.busy ? ' disabled' : ''}>${tr('Cancelar la llamada', 'Cancel the call')}</button></div>`;
+const tools = (ui, change = true) => `<div class="call-tools">${change ? `<button type="button" data-call-change${ui.busy ? ' disabled' : ''}>${tr('Cambiar', 'Change')}</button>` : ''}<button type="button" data-call-cancel${ui.busy ? ' disabled' : ''}${ui.busy === 'cancel' ? ' class="is-working" aria-busy="true"' : ''}>${ui.busy === 'cancel' ? tr('Cancelando…', 'Canceling…') : tr('Cancelar la llamada', 'Cancel the call')}</button></div>`;
 
 function requested(call, ui) {
     return `${head(tr('Estamos confirmando tu llamada', 'We’re confirming your call'), backend ? tr('Te avisamos en la campana cuando el equipo la confirme.', 'You’ll get a notification in the campus when the team confirms it.') : tr('En esta demostración la confirmas tú, desde el panel de demostración.', 'In this demo you confirm it yourself, from the demo admin panel.'), mine())}
@@ -157,6 +185,6 @@ export function card({ phase, data, problem: failure }, ui) {
     if (data.call && !ui.changing) return { requested, proposed, confirmed }[data.call.status](data.call, ui);
     if (ui.step === 'more' && data.slots.length) return more(data, ui);
     if (ui.step === 'suggest' && (data.slots.length || ui.changing)) return suggest(data, ui);
-    if (ui.step === 'details' && (ui.options.length || ui.chosen)) return details(data, ui);
+    if (stepsOf(data).includes(ui.step) && (ui.options.length || ui.chosen)) return { details, how, note }[ui.step](data, ui);
     return pick(data, ui);
 }

@@ -4,6 +4,7 @@
 import { offersSpanish } from './environment.js';
 import { $, tr, lang, esc } from './ui.js';
 import { saveFile } from './save-file.js';
+import { imageText, making, pdfText } from './campus-kit.js';
 
 const drawing = () => import('./diploma.js');
 
@@ -63,15 +64,11 @@ export async function openDiploma(dataFor, id, { icon, toast }) {
         const canvas = $('certificate-body').querySelector('canvas');
         const { drawDiploma, diplomaImage, diplomaFile } = await drawing();
         await drawDiploma(data, { canvas, pixels: 1650 });
-        const run = (action) => async (event) => {
-            const button = event.currentTarget;
-            button.setAttribute('aria-busy', 'true');
-            try { await action(); } catch { toast(tr('No se pudo crear el archivo. Vuelve a intentarlo.', 'The file could not be created. Please try again.'), { tone: 'error' }); } finally { button.removeAttribute('aria-busy'); }
-        };
-        $('certificate-pdf').addEventListener('click', run(() => downloadDiplomas([data], toast)));
-        $('certificate-image').addEventListener('click', run(async () => { saveFile(await diplomaImage(data), diplomaFile([data], 'png')); toast(tr('Imagen descargada.', 'Image downloaded.'), { tone: 'done' }); }));
+        const run = (text, action) => (event) => making(event.currentTarget, text, action, toast);
+        $('certificate-pdf').addEventListener('click', run(pdfText(), () => downloadDiplomas([data], toast)));
+        $('certificate-image').addEventListener('click', run(imageText(), async () => { saveFile(await diplomaImage(data), diplomaFile([data], 'png')); toast(tr('Imagen descargada.', 'Image downloaded.'), { tone: 'done' }); }));
         // Al imprimir se dibuja con más detalle que en pantalla.
-        $('certificate-print').addEventListener('click', run(async () => { await drawDiploma(data, { canvas, pixels: 3300 }); print(); }));
+        $('certificate-print').addEventListener('click', run(tr('Preparando la hoja…', 'Preparing the page…'), async () => { await drawDiploma(data, { canvas, pixels: 3300 }); print(); }));
         for (const button of $('certificate-body').querySelectorAll('[data-diploma-language]')) button.addEventListener('click', async () => { language = button.dataset.diplomaLanguage; await draw(); $('certificate-body').querySelector(`[data-diploma-language="${language}"]`)?.focus(); });
     };
     const ready = draw();

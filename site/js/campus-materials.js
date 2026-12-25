@@ -4,7 +4,8 @@ import { englishCourses } from './data.js';
 import { $, tr, lang, esc } from './ui.js';
 import { fileSize, lessonsClosed } from './lesson-content.js';
 import { saveFile } from './save-file.js';
-import { count, emptyBox } from './campus-kit.js';
+import { count, emptyBox, making, pdfText } from './campus-kit.js';
+import { clearField } from './feel.js';
 import { plate } from './campus-plate.js';
 
 // Tipos por extensión (las que acepta el panel: LESSON_FILE_TYPES en server/src/requests/uploads.js).
@@ -116,16 +117,12 @@ export function setupMaterials(shared) {
     document.addEventListener('click', async (event) => {
         const type = event.target.closest('[data-mat-type]');
         if (type) { filter.type = type.dataset.matType; refresh(); }
-        if (event.target.closest('[data-mat-clear]')) { filter = { q: '', type: 'all' }; $('mat-q').value = ''; refresh(); $('mat-q').focus(); }
+        if (event.target.closest('[data-mat-clear]')) { filter = { q: '', type: 'all' }; clearField($('mat-q')); }
         const button = event.target.closest('#field-sheet-pdf');
-        if (!button || button.getAttribute('aria-busy') === 'true') return;
-        button.setAttribute('aria-busy', 'true');
-        try {
+        if (button) await making(button, pdfText(), async () => {
             const { fieldSheetPdf } = await import('./field-sheet.js');
             saveFile(await fieldSheetPdf(lang()), tr('solara-hoja-de-campo.pdf', 'solara-field-sheet.pdf'));
             tools.toast(tr('Hoja de campo descargada en PDF.', 'Field sheet downloaded as a PDF.'), { tone: 'done' });
-        } catch {
-            tools.toast(tr('No se pudo crear el archivo. Vuelve a intentarlo.', 'The file could not be created. Please try again.'), { tone: 'error' });
-        } finally { button.removeAttribute('aria-busy'); }
+        }, tools.toast);
     });
 }

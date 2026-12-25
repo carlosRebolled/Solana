@@ -9,6 +9,7 @@ import { courseMaterials } from './campus-materials.js';
 import { findOutings } from './campus-outings.js';
 import { readEntries } from './campus-planner.js';
 import { isPhone } from './campus-celular.js';
+import { clearField } from './feel.js';
 
 const MAX = 8;
 const plain = (value) => String(value ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -167,7 +168,7 @@ export function setupSearch(shared) {
     form.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
             // Dentro de la ventana, la primera vez borra lo escrito y la segunda la cierra.
-            if ($('campus-q').value) { event.preventDefault(); clear(); $('campus-q').focus(); }
+            if ($('campus-q').value) { event.preventDefault(); clearField($('campus-q')); }
             return;
         }
         if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;

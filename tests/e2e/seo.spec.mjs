@@ -368,7 +368,7 @@ test('recién publicado: con la página anterior del campus en la caché, el cam
     page.on('pageerror', (error) => errors.push(error.message));
     await page.addInitScript(() => localStorage.setItem('solara-demo-session', JSON.stringify({ account: 'demo' })));
     // La página anterior no tenía el lugar para el aviso de guardado, la campana, la ventana de la bandeja ni la barra del celular.
-    const NEW = [/ id="campus-sync"/, /<button class="campus-bell"[\s\S]*?<\/button>/, /<nav class="campus-tabbar"[\s\S]*?<\/nav>/, /<dialog class="campus-inbox"[\s\S]*?<\/dialog>/];
+    const NEW = [/ id="campus-sync"/, /<button class="campus-bell"[\s\S]*?<\/button>/, /<nav class="campus-tabbar"[\s\S]*?<\/nav>/, /<dialog class="campus-inbox[^"]*"[\s\S]*?<\/dialog>/];
     await page.route(/campus\.html/, async (route) => {
         const response = await route.fetch();
         const html = await response.text();

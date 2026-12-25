@@ -5,6 +5,7 @@ import { courseRow } from './edu.js';
 import { readFavorites, signedIn } from './favorites.js';
 import { trail, pathCourses, schoolHeader, schoolTiles } from './catalog-guide.js';
 import { publishedPosts } from './post-list.js';
+import { clearField, popNumber } from './feel.js';
 
 // El formulario solo filtra en la página: Enter no debe recargarla.
 document.getElementById('catalog-filters')?.addEventListener('submit', (event) => event.preventDefault());
@@ -71,15 +72,18 @@ function render() {
     });
     const active = term || schoolId || pathId || level || samples || favorites;
     $('catalog-reset').disabled = !active;
-    // El botón «Filtros» del celular dice cuántos hay puestos: el buscador no cuenta, porque siempre está a la vista.
-    const used = [schoolId, pathId, level, samples, favorites].filter(Boolean).length;
+    // El botón dice cuántos hay puestos de los que guarda: el buscador, y en la computadora también la escuela, siempre están a la vista.
+    const used = [phone.matches && schoolId, pathId, level, samples, favorites].filter(Boolean).length;
     // Recién publicado, el navegador puede tener guardada por unos minutos la página anterior, sin este botón.
     if ($('catalog-toggle')) {
-        $('catalog-toggle').textContent = `${tr('Filtros', 'Filters')}${used ? ` (${used})` : ''}`;
+        $('catalog-toggle').textContent = `${phone.matches ? tr('Filtros', 'Filters') : tr('Más filtros', 'More filters')}${used ? ` (${used})` : ''}`;
         $('catalog-toggle').classList.toggle('is-used', used > 0);
     }
     if ($('catalog-done')) $('catalog-done').textContent = matching.length ? tr(`Ver ${matching.length} ${matching.length === 1 ? 'curso' : 'cursos'}`, `View ${matching.length} ${matching.length === 1 ? 'course' : 'courses'}`) : tr('Cerrar los filtros', 'Close filters');
-    $('catalog-count').textContent = `${matching.length} ${matching.length === 1 ? tr('curso', 'course') : tr('cursos', 'courses')}`;
+    if (!$('catalog-count').firstElementChild) $('catalog-count').innerHTML = '<span></span> <span></span>';
+    const [amount, noun] = $('catalog-count').children;
+    popNumber(amount, String(matching.length));
+    noun.textContent = matching.length === 1 ? tr('curso', 'course') : tr('cursos', 'courses');
     // «Acceso inmediato…» no aplica si no hay ningún curso a la vista.
     document.querySelector('.cat-access').hidden = !matching.length;
     writeUrl();
@@ -89,7 +93,8 @@ function render() {
     const trails = paths.filter((entry) => pathCourses(entry).length > 1);
     const shownPath = path ?? (active ? null : trails[0]);
     $('catalog-guide').innerHTML = school ? schoolHeader(school, comingSoon(school) ? readPosts() : []) : shownPath ? trail(shownPath, trails.filter((entry) => entry !== shownPath)) : '';
-    $('catalog-guide').classList.toggle('is-chosen', Boolean(path)); // en el celular, la ruta elegida va antes que sus cursos
+    // Lo elegido (una ruta o una escuela) va antes que sus cursos; la ruta que solo se sugiere, después.
+    if (path || school) $('catalog-results').before($('catalog-guide')); else $('catalog-results').after($('catalog-guide'));
     $('catalog-guide').querySelector('.cat-school-photo img')?.addEventListener('error', (event) => event.target.parentElement.remove(), { once: true });
     $('catalog-schools').innerHTML = !active || school || !matching.length ? schoolTiles(school) : '';
     // La escuela todavía no tiene cursos: su cabecera ya lo dice, no hace falta otro aviso.
@@ -100,9 +105,11 @@ function render() {
             ? `${tr('Inicia sesión para ver tus favoritos.', 'Sign in to see your favorites.')} <a href="./login.html?volver=${encodeURIComponent('./catalogo.html?favoritos=1')}">${tr('Iniciar sesión', 'Sign in')}</a>`
             : favorites && !favorites.size
             ? tr('Todavía no tienes favoritos. Toca el corazón de un curso para guardarlo aquí.', 'You have no favorites yet. Tap the heart on a course to save it here.')
+            : term ? esc(tr(`No encontramos cursos sobre «${$('catalog-search').value.trim()}»${used || schoolId ? ' con estos filtros' : ''}.`, `We found no courses about “${$('catalog-search').value.trim()}”${used || schoolId ? ' with these filters' : ''}.`))
             : tr('No hay cursos con estos filtros.', 'No courses match these filters.');
         $('catalog-results').innerHTML = `<div class="empty-state cat-empty"><p>${none}</p>
-            <button class="cat-reset" type="button" data-reset>${tr('Quitar filtros', 'Clear filters')}</button></div>`;
+            <button class="cat-reset" type="button" data-reset>${term && !used && !schoolId ? tr('Ver todos los cursos', 'View all courses') : tr('Quitar filtros', 'Clear filters')}</button>
+            ${favorites ? '' : `<a class="cat-more" href="./#escribenos" data-open-help data-help-topic="cursos">${tr('Cuéntanos qué quieres aprender', 'Tell us what you want to learn')}</a>`}</div>`;
         return;
     }
     // Con una ruta elegida, se respeta su orden; si no, se agrupa por escuela.
@@ -135,18 +142,26 @@ function reset() {
     $(phone.matches ? 'catalog-toggle' : 'catalog-search')?.focus();
 }
 
-// «Limpiar»: en la computadora va junto a los campos; en el celular, al final, al lado de «Ver N cursos». Se mueve de verdad, para que
-// el tabulador y el lector de pantalla lleguen en el mismo orden en que se ve.
-const placeReset = () => {
-    if (phone.matches) $('catalog-done')?.before($('catalog-reset'));
-    else document.querySelector('.cat-filter-grid').append($('catalog-reset'));
+const schoolField = document.querySelector('.cat-field.is-school');
+// En la computadora: buscador, escuela, «Más filtros» y «Limpiar», y debajo lo que se abre. En el celular, «Filtros» va junto al buscador y
+// «Limpiar» al final, al lado de «Ver N cursos». Se mueven de verdad, para que el tabulador y el lector de pantalla lleguen en el mismo
+// orden en que se ve.
+const place = () => {
+    const [toggle, reset] = [$('catalog-toggle'), $('catalog-reset')];
+    if (phone.matches) { if (toggle) schoolField.before(toggle); $('catalog-done')?.before(reset); }
+    else schoolField.after(...[toggle, reset].filter(Boolean));
 };
-placeReset();
-phone.addEventListener('change', placeReset);
+place();
+phone.addEventListener('change', () => { place(); render(); });
 
-const showFilters = (open) => $('catalog-toggle').setAttribute('aria-expanded', String($('catalog-filters').classList.toggle('is-open', open)));
+function showFilters(open) {
+    const shown = $('catalog-filters').classList.toggle('is-open', open);
+    $('catalog-toggle')?.setAttribute('aria-expanded', String(shown));
+}
 
 readUrl();
+// En la computadora, si ya hay uno puesto de los que están guardados, se abren para que se vea cuál es. Sin el botón, siempre.
+if (!$('catalog-toggle') || (!phone.matches && ['ruta', 'nivel', 'muestra', 'favoritos'].some((key) => new URLSearchParams(location.search).has(key)))) showFilters(true);
 onLanguage(() => {
     renderOptions();
     readUrl();
@@ -157,6 +172,7 @@ document.addEventListener('solara:favorites', () => { if ($('catalog-favorites')
 for (const id of [...Object.values(fields), 'catalog-samples', 'catalog-favorites']) $(id).addEventListener(id === 'catalog-search' ? 'input' : 'change', render);
 $('catalog-reset').addEventListener('click', reset);
 $('catalog-toggle')?.addEventListener('click', () => showFilters());
+$('catalog-clear')?.addEventListener('click', () => clearField($('catalog-search')));
 // Al cerrar los filtros la página se acorta: se vuelve al buscador, con los cursos justo debajo.
 $('catalog-done')?.addEventListener('click', () => {
     showFilters(false);

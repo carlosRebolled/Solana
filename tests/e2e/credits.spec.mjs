@@ -118,19 +118,34 @@ test.describe('con la cuenta de demostración', () => {
         await expect(review).toBeVisible();
         await review.click();
         const dialog = page.locator('#review-dialog');
-        await expect(dialog.getByRole('heading', { name: '¿Qué te pareció el curso?' })).toBeVisible();
-        await dialog.getByRole('button', { name: 'Enviar opinión' }).click();
-        await expect(dialog.locator('#review-error')).toHaveText('Elige cuántas estrellas le das.', 'ninguna viene marcada');
+        const go = () => dialog.getByRole('button', { name: 'Continuar' }).click();
+        // De a una pregunta: no se avanza sin contestar y el mensaje se va al corregir.
+        await expect(dialog).toContainText('Paso 1 de 3');
+        await expect(dialog.getByRole('group', { name: '¿Qué te pareció el curso?' })).toBeVisible();
+        await expect(dialog.locator('[name="rating"]:checked')).toHaveCount(0);
+        await go();
+        await expect(dialog.locator('#review-error')).toHaveText('Elige cuántas estrellas le das.');
+        await expect(dialog.locator('.review-stars')).toHaveAttribute('aria-invalid', 'true');
         await dialog.locator('[name="rating"][value="5"]').check({ force: true });
-        await dialog.getByRole('button', { name: 'Enviar opinión' }).click();
+        await expect(dialog.locator('#review-error')).toBeHidden();
+        await go();
+        await expect(dialog).toContainText('Paso 2 de 3');
+        await go();
         await expect(dialog.locator('#review-error')).toHaveText('Escribe al menos 10 caracteres.');
+        await expect(dialog.locator('#review-text')).toBeFocused();
         // Con algo escrito, Escape y «Cancelar» preguntan antes de perderlo.
         const box = page.locator('dialog.ask[open]');
         await dialog.locator('#review-text').fill('Muy práctico');
         await page.keyboard.press('Escape');
         await expect(box).toContainText('Todavía no envías tu opinión');
         await box.getByRole('button', { name: 'Seguir escribiendo' }).click();
-        await dialog.getByRole('button', { name: 'Cancelar' }).click();
+        // Con un texto muy corto, el primer toque en «Cancelar» cuenta aunque al soltarlo salga el aviso.
+        await dialog.locator('#review-text').fill('Muy');
+        const place = await dialog.getByRole('button', { name: 'Cancelar' }).boundingBox();
+        await page.mouse.move(place.x + place.width / 2, place.y + place.height / 2);
+        await page.mouse.down();
+        await page.waitForTimeout(150);
+        await page.mouse.up();
         await box.getByRole('button', { name: 'Cerrar sin enviar' }).click();
         await expect(dialog).toHaveCount(0);
         await review.click();
@@ -139,7 +154,10 @@ test.describe('con la cuenta de demostración', () => {
         await expect(box).toHaveCount(0);
         await review.click();
         await dialog.locator('[name="rating"][value="5"]').check({ force: true });
+        await go();
         await dialog.locator('#review-text').fill('Muy práctico y con buenos ejemplos de campo.');
+        await go();
+        await expect(dialog.locator('[name="publish"]')).not.toBeChecked();
         await dialog.getByRole('button', { name: 'Enviar opinión' }).click();
         await expect(dialog).toHaveCount(0);
         await expect(page.locator('.campus-toast').last()).toContainText('créditos');

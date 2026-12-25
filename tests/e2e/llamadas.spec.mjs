@@ -50,7 +50,11 @@ test('llamadas: tres fechas, la primera elegida, y con el teclado se pide otra',
     await expect(boxes.nth(1)).toBeChecked();
     await card(page).getByRole('button', { name: 'Continuar' }).click();
     await expect(title(page)).toBeFocused();
-    await card(page).getByLabel('Tema').selectOption('payments');
+    await expect(card(page)).toContainText('Paso 2 de 3');
+    await card(page).getByRole('radio', { name: 'Pagos y facturas' }).check();
+    await card(page).getByRole('button', { name: 'Continuar' }).click();
+    await expect(title(page)).toBeFocused();
+    await expect(card(page)).toContainText('Pagos y facturas');
     await card(page).getByLabel('Nota (opcional)').fill('Sobre mi recibo');
     calls.next = { call: call({ status: 'requested', topic: 'payments' }) };
     await card(page).getByRole('button', { name: 'Pedir la llamada' }).click();
@@ -59,8 +63,66 @@ test('llamadas: tres fechas, la primera elegida, y con el teclado se pide otra',
     expect(calls.sent[0].body).toMatchObject({ start: noon(3), topic: 'payments', channel: 'video', note: 'Sobre mi recibo', timezone: 'America/New_York' });
 });
 
+test('llamadas: por teléfono, el número se revisa al salir del campo y un error del servidor vuelve a su pregunta', async ({ page }) => {
+    const calls = await openCampus(page, { channels: ['video', 'phone'] });
+    const go = () => card(page).getByRole('button', { name: 'Continuar' }).click();
+    await go();
+    await go();
+    await expect(card(page)).toContainText('Paso 3 de 4');
+    await card(page).getByRole('radio', { name: 'Por teléfono' }).check({ force: true });
+    const phone = card(page).getByLabel('Teléfono, con código de país');
+    await phone.fill('12');
+    await phone.blur();
+    await expect(card(page).getByRole('alert')).toContainText('código de país');
+    await expect(phone).toHaveAttribute('aria-invalid', 'true');
+    await go();
+    await expect(phone).toBeFocused();
+    await phone.fill('+1 305 555 0100');
+    await expect(card(page).getByRole('alert')).toBeEmpty();
+    await go();
+    await expect(card(page)).toContainText('+1 305 555 0100');
+    calls.refuse = { error: { code: 'validation', message: 'Revisa el teléfono.', details: { field: 'phone' } }, data: {} };
+    await card(page).getByRole('button', { name: 'Pedir la llamada' }).click();
+    await expect(card(page).getByRole('alert')).toHaveText('Revisa el teléfono.');
+    await expect(phone).toBeFocused();
+    expect(calls.sent[0].body).toMatchObject({ topic: 'course', channel: 'phone', phone: '+1 305 555 0100', note: '' });
+});
+
+test('llamadas: con el teléfono mal escrito, «Volver» funciona al primer toque', async ({ page }) => {
+    await openCampus(page, { channels: ['video', 'phone'] });
+    for (let step = 0; step < 2; step += 1) await card(page).getByRole('button', { name: 'Continuar' }).click();
+    await card(page).getByRole('radio', { name: 'Por teléfono' }).check({ force: true });
+    await card(page).getByLabel('Teléfono, con código de país').pressSequentially('12');
+    const back = card(page).getByRole('button', { name: 'Volver' });
+    await back.scrollIntoViewIfNeeded();
+    const box = await back.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+    await expect(card(page)).toContainText('Paso 2 de 4');
+});
+
+test('llamadas: mientras se cancela, el botón lo dice; si falla, vuelve con el motivo', async ({ page }) => {
+    const calls = await openCampus(page, { call: call() });
+    let go;
+    await page.route('**/api/me/calls/7', async (route) => { await new Promise((resolve) => { go = resolve; }); await route.fallback(); });
+    calls.refuse = { error: { code: 'conflict', message: 'No se pudo cancelar.' }, data: {} };
+    await card(page).getByRole('button', { name: 'Cancelar la llamada' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar la llamada' }).click();
+    const button = card(page).locator('[data-call-cancel]');
+    await expect(button).toHaveText('Cancelando…');
+    await expect(button).toHaveAttribute('aria-busy', 'true');
+    await expect(button).toBeDisabled();
+    await expect.poll(() => typeof go).toBe('function');
+    go();
+    await expect(button).toHaveText('Cancelar la llamada');
+    await expect(card(page).getByRole('alert')).toHaveText('No se pudo cancelar.');
+});
+
 test('llamadas: si alguien se adelanta, lo dice y ofrece las horas que quedan', async ({ page }) => {
     const calls = await openCampus(page);
+    await card(page).getByRole('button', { name: 'Continuar' }).click();
     await card(page).getByRole('button', { name: 'Continuar' }).click();
     calls.refuse = { error: { code: 'conflict', message: 'Esa hora ya se ocupó. Elige otra.', details: { reason: 'taken', field: 'start' } }, data: { slots: empty.slots.slice(1) } };
     await card(page).getByRole('button', { name: 'Pedir la llamada' }).click();
@@ -85,6 +147,7 @@ test('llamadas: sin horario publicado lo dice y deja proponer una hora propia', 
     // Al volver, lo escrito sigue ahí.
     await card(page).getByRole('button', { name: 'Volver' }).click();
     await expect(card(page).locator('[data-call-time="0"]')).toHaveValue('15:30');
+    await card(page).getByRole('button', { name: 'Continuar' }).click();
     await card(page).getByRole('button', { name: 'Continuar' }).click();
     calls.next = { call: call({ status: 'requested', start: null, end: null, options: [{ start: noon(3), free: true }] }) };
     await card(page).getByRole('button', { name: 'Pedir la llamada' }).click();
@@ -164,6 +227,11 @@ test('demostración: se pide en el campus, se confirma en el panel y el campus l
     await context.addInitScript(() => { localStorage.setItem('solara-demo-session', JSON.stringify({ account: 'demo' })); localStorage.setItem('solara-demo-admin-session', 'editor'); });
     await page.goto('/campus.html#chat');
     await expect(card(page)).toContainText('Horario de ejemplo');
+    await expect(title(page)).toBeVisible();
+    await card(page).getByRole('button', { name: 'Continuar' }).click();
+    await expect(title(page)).toHaveText('¿De qué quieres hablar?');
+    await card(page).getByRole('button', { name: 'Continuar' }).click();
+    await expect(title(page)).toHaveText('¿Cómo prefieres hablar?');
     await card(page).getByRole('button', { name: 'Continuar' }).click();
     await card(page).getByLabel('Nota (opcional)').fill('Prueba de punta a punta');
     await card(page).getByRole('button', { name: 'Pedir la llamada' }).click();

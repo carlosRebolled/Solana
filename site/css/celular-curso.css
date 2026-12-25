@@ -43,7 +43,7 @@ html:root body.course-ui #main #course-audience { margin: 6px 0 0; font: 400 0.8
 
 /* ── Compra ── una sola superficie: el precio, el botón, y en filas la beca, el carrito y compartir. */
 html:root body.course-ui #main .buy-card { gap: 0; margin: 18px 0 0; padding: 18px 16px 0; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
-html:root body.course-ui #main .cd-price-row { display: contents; }
+html:root body.course-ui #main :is(.cd-price-row, .cd-scholar) { display: contents; }
 /* El precio, el de siempre tachado y la etiqueta en un renglón; la nota, debajo. */
 html:root body.course-ui #main .buy-card .buy-price { display: flex; flex: none; flex-flow: row wrap; align-items: baseline; gap: 2px 8px; color: var(--d-muted); font: 400 0.875rem/1.5 var(--d-font); }
 html:root body.course-ui #main .buy-card #buy-price { order: -3; font: 600 min(1.75rem, 9vw)/1.2 var(--d-font); letter-spacing: -.02em; }
@@ -71,7 +71,7 @@ html:root body.course-ui #main .buy-card #buy-message > .d-btn { display: none; 
 html:root body.course-ui #main .buy-card #buy-message .d-btn { flex: 1 1 8rem; min-height: 44px; padding-inline: 12px; font-size: 0.9375rem; }
 
 /* La beca: qué da y, al tocar la fila, el campo para el código. */
-html:root body.course-ui #main .buy-card .cd-deal { order: 3; position: relative; display: block; margin: 16px -16px 0; padding: 14px 52px 0 66px; border: 0; border-top: 1px solid var(--d-line); border-radius: 0; background: none; color: var(--d-text); font: 500 0.9375rem/1.35 var(--d-font); }
+html:root body.course-ui #main .buy-card .cd-deal { order: 3; position: relative; display: block; flex: none; margin: 16px -16px 0; padding: 14px 52px 0 66px; border: 0; border-top: 1px solid var(--d-line); border-radius: 0; background: none; color: var(--d-text); font: 500 0.9375rem/1.35 var(--d-font); }
 html:root body.course-ui #main .buy-card .cd-deal::before { content: ""; position: absolute; top: 14px; left: 16px; width: 36px; height: 36px; border-radius: 12px; background: var(--m-soft); }
 html:root body.course-ui #main .buy-card .cd-deal::after { content: ""; position: absolute; top: 22px; left: 24px; width: 20px; height: 20px; background: var(--d-accent); -webkit-mask: var(--cd-cap) center / contain no-repeat; mask: var(--cd-cap) center / contain no-repeat; }
 html:root body.course-ui #main .buy-card[data-owned="true"] .cd-deal { display: none; }
@@ -134,6 +134,10 @@ html:root body.course-ui #main .hero-points :is(strong, span) { grid-column: 2; 
 html:root body.course-ui #main .hero-points strong { font: 600 0.9375rem/1.35 var(--d-font); }
 html:root body.course-ui #main .hero-points span { margin-top: 1px; font: 400 0.8125rem/1.45 var(--d-font); }
 
+/* ── Lo que se practica ── renglones sobre el fondo, con el mismo título que «Este curso incluye». */
+html:root body.course-ui #main .cd-practice { gap: 0; margin: 28px 0 0; }
+html:root body.course-ui #main .cd-practice .buy-includes { padding: 0; border: 0; border-radius: 0; background: none; }
+
 /* ── Mientras el curso no abre ── una lectura, en una fila. */
 html:root body.course-ui #main .cd-wait { margin: 20px 0 0; }
 html:root body.course-ui #main .cd-wait-card { grid-template-columns: 80px minmax(0, 1fr) 20px; gap: 14px; padding: 14px 16px 14px 14px; border-color: var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
@@ -144,7 +148,7 @@ html:root body.course-ui #main .cd-wait-text > span { display: none; }
 
 /* ── Lo que incluye ── el título sobre el fondo y una sola lista; el programa en PDF es su última fila. */
 html:root body.course-ui #main .cd-includes { gap: 0; margin: 28px 0 0; padding: 0; border: 0; border-radius: 0; background: none; }
-html:root body.course-ui #main .buy-includes-title { margin: 0 0 12px; font: 400 min(1.5rem, 8.5vw)/1.2 var(--d-font-title); letter-spacing: -.015em; }
+html:root body.course-ui #main :is(.buy-includes-title, .cd-practice-title) { margin: 0 0 12px; font: 400 min(1.5rem, 8.5vw)/1.2 var(--d-font-title); letter-spacing: -.015em; }
 html:root body.course-ui #main .buy-includes { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; border: 1px solid var(--d-line); border-bottom: 0; border-radius: var(--m-r) var(--m-r) 0 0; background: var(--d-alt); font: 400 0.9375rem/1.45 var(--d-font); }
 html:root body.course-ui #main .buy-includes li { grid-template-columns: 18px minmax(0, 1fr); gap: 12px; }
 html:root body.course-ui #main .buy-includes li::before { width: 18px; height: 18px; margin-top: calc(.725em - 9px); } /* al centro del primer renglón, con cualquier tamaño de letra */

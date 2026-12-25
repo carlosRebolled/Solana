@@ -162,6 +162,21 @@ test('pago: la lista de países es la del registro, con el de la cuenta elegido'
     expect(server.sent('POST /api/checkout')[0].buyer).toEqual({ name: 'Ana Solís', email: 'ana@example.com', country: 'OT' });
 });
 
+test('tarjeta rechazada: se dice que no se cobró, PayPal se abre otra vez con el mismo pedido y con otra tarjeta se termina', async ({ page }) => {
+    const server = await mockServer(page, { paypal: true, routes: { 'POST /api/checkout/SOL-0001/capture': failure(402, 'card_declined', 'Tu banco o PayPal rechazó ese medio de pago. No se hizo ningún cobro: elige otro y vuelve a intentarlo.') } });
+    await page.goto('/pago.html');
+    await confirmOrder(page);
+    await page.locator('#paypal-ok').click();
+    await expect(page.locator('#checkout-message')).toContainText('No se hizo ningún cobro: elige otro');
+    await expect.poll(() => page.evaluate(() => window.paypalRestarts)).toBe(1);
+    await expect(page.locator('#pay-notice')).toBeHidden();
+    await expect(page.locator('#paypal-ok'), 'los botones siguen ahí').toBeVisible();
+    delete server.routes['POST /api/checkout/SOL-0001/capture'];
+    await page.locator('#paypal-ok').click();
+    await expect(page.locator('#checkout-title')).toHaveText('Tu matrícula está lista');
+    expect(await page.evaluate(() => window.paypalRestarts), 'un pago correcto no vuelve a abrir PayPal').toBe(1);
+});
+
 // Con el pago confirmado no queda nada por llenar ni por pagar. Si se agrega otro curso, vuelve a ser la página de pago.
 const steps = (page) => page.locator('.co-steps li').evaluateAll((nodes) => nodes.map((node) => `${node.innerText.replace(/\s+/g, ' ').trim()}${node.hasAttribute('data-done') ? ' ✓' : ''}${node.getAttribute('aria-current') ? ' ←' : ''}`));
 test('pago confirmado: la página pasa al último paso, y con otro curso en el carrito vuelve a pedir los datos', async ({ page }) => {
@@ -636,6 +651,72 @@ test.describe('acceso', () => {
         await expect(page.locator('#login-email')).toBeFocused();
     });
 
+    test('crear cuenta: al enviar se marcan todos los campos a la vez y cada uno se corrige por su lado', async ({ page }) => {
+        await mockServer(page, { user: null });
+        await page.goto('/login.html#crear');
+        await submit(page);
+        const wrong = () => page.locator('#login-form [aria-invalid]').evaluateAll((nodes) => nodes.map((node) => node.id));
+        const all = ['signup-first', 'signup-last', 'login-email', 'login-password', 'signup-adult', 'signup-terms'];
+        await expect.poll(wrong).toEqual(all);
+        expect(await description(page.locator('#login-email'))).toBe('Escribe un correo con el formato nombre@dominio.com.');
+        expect(await description(page.locator('#signup-terms'))).toBe('Debes aceptar las condiciones para crear la cuenta.');
+        await page.fill('#login-email', 'ana@example.com');
+        await page.check('#signup-adult');
+        expect(await wrong()).toEqual(all.filter((id) => !['login-email', 'signup-adult'].includes(id)));
+        await expect(message(page)).toHaveText('Escribe tu nombre.');
+        await expect(page.locator('#signup-marketing')).not.toBeChecked();
+    });
+
+    test('al salir de un campo mal escrito se dice ahí, sin mover el foco ni perder el toque', async ({ page }) => {
+        await mockServer(page, { user: null });
+        await page.goto('/login.html');
+        const email = page.locator('#login-email');
+        await email.focus();
+        await page.keyboard.press('Tab');
+        await expect(email, 'vacío no se reclama').not.toHaveAttribute('aria-invalid');
+        await email.fill('ana@');
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#login-password')).toBeFocused();
+        expect(await description(email)).toBe('Escribe un correo con el formato nombre@dominio.com.');
+        await email.fill('ana@exa mple');
+        await page.locator('[data-mode="signup"]').click();
+        await expect(page.locator('#auth-title')).toHaveText('Crear una cuenta');
+    });
+
+    test('mientras entra, el botón lo dice y no se puede tocar dos veces', async ({ page }) => {
+        let answer;
+        const waiting = new Promise((resolve) => { answer = resolve; });
+        const server = await mockServer(page, { user: null, routes: { 'POST /api/auth/login': async () => { await waiting; return failure(401, 'unauthorized', 'El correo o la contraseña no coinciden.'); } } });
+        await page.goto('/login.html');
+        await page.fill('#login-email', 'ana@example.com');
+        await page.fill('#login-password', 'corta');
+        const button = page.locator('#login-form [type=submit]');
+        await expect(button).toHaveText('Iniciar sesión');
+        await button.click();
+        await expect(button).toHaveText('Entrando…');
+        await expect(button).toBeDisabled();
+        answer();
+        await expect(message(page)).toHaveText('El correo o la contraseña no coinciden.');
+        await expect(button).toHaveText('Iniciar sesión');
+        await expect(button).toBeEnabled();
+        await expect(page.locator('#login-password')).toBeFocused();
+        expect(server.sent('POST /api/auth/login')).toHaveLength(1);
+    });
+
+    test('inicio rápido: solo los que sirven son botones, y al crear la cuenta van antes de los campos', async ({ page }) => {
+        const server = await mockServer(page, { user: null });
+        server.site.quickSignIn = ['google', 'microsoft'];
+        await page.goto('/login.html');
+        const quick = page.locator('#auth-social a');
+        await expect(quick).toHaveCount(2);
+        await expect(quick.first()).toHaveAccessibleName('Continuar con Google');
+        await expect(page.locator('.auth-soon-note')).toHaveText('Próximamente podrás entrar con Apple.');
+        const above = async () => (await page.locator('#auth-social').boundingBox()).y < (await page.locator('#login-email').boundingBox()).y;
+        expect(await above()).toBe(false);
+        await page.locator('[data-mode="signup"]').click();
+        expect(await above()).toBe(true);
+    });
+
     test('al cambiar el idioma no se pierde la contraseña, aunque se esté viendo, ni lo que dice su indicador', async ({ page }) => {
         await mockServer(page, { user: null });
         await page.goto('/login.html');
@@ -689,12 +770,16 @@ test.describe('acceso', () => {
         await page.goto('/login.html#crear');
         await fillSignup(page);
         const phone = page.locator('#signup-phone');
+        await expect(phone, 'lo opcional empieza plegado').toBeHidden();
+        await page.locator('.auth-optional summary').click();
         await expect(phone).toHaveAttribute('placeholder', '10 dígitos');
         await page.selectOption('#signup-country', 'CR');
         await expect(page.locator('#signup-phone-code')).toHaveValue('CR');
         await expect(phone).toHaveAttribute('placeholder', '8 dígitos');
         await phone.fill('8888 888');
-        await submit(page);
+        await page.locator('.auth-optional summary').click();
+        await expect(phone).toBeHidden();
+        await submit(page); // lo que falla se abre solo
         await expect(message(page)).toHaveText('Costa Rica: el número debe tener 8 dígitos, sin contar el código +506.');
         await expect(phone).toBeFocused();
         expect(server.sent('POST /api/auth/register')).toEqual([]);
@@ -806,12 +891,14 @@ test.describe('celular de 320 px', () => {
     test('el código del país se lee completo y el lema no se encima con el logotipo', async ({ page }) => {
         await mockServer(page, { user: null, cart: [] });
         await page.goto('/login.html#crear');
+        await page.locator('.auth-optional summary').click();
         await page.selectOption('#signup-phone-code', 'CR');
         expect(await codeFits(page.locator('#signup-phone-code'))).toBe(true);
         const [brand, motto] = await Promise.all(['.auth-lockup-brand', '.auth-lockup p'].map((part) => page.locator(part).boundingBox()));
         expect(motto.x >= brand.x + brand.width || motto.y >= brand.y + brand.height).toBe(true);
         await page.goto('/catalogo.html');
         await page.locator('.course-row.is-soon [data-notify="sendero"]').click();
+        await page.locator('.notify-more summary').click();
         await page.selectOption('#notify-form [name=phoneCode]', 'CR');
         expect(await codeFits(page.locator('#notify-form [name=phoneCode]'))).toBe(true);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -826,7 +913,9 @@ test('resumen del pago a 320 px: cada monto en una sola línea', async ({ page }
     await page.locator('#use-credits').check();
     await expect(page.locator('#credits-line')).toBeVisible();
     for (const amount of ['#order-subtotal', '#order-discount', '#order-credits', '#order-total']) {
-        const lines = await page.locator(amount).evaluate((node) => {
+        const lines = await page.locator(amount).evaluate(async (node) => {
+            // El total entra cifra por cifra: se mide cuando ya se quedó quieto.
+            await Promise.all(node.getAnimations({ subtree: true }).map((move) => move.finished.catch(() => {})));
             const range = document.createRange();
             range.selectNodeContents(node);
             return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
@@ -846,7 +935,12 @@ test.describe('«Avísame»', () => {
     test('envía el teléfono con su código y las novedades solo si se marcan', async ({ page }) => {
         const server = await mockServer(page, { cart: [] });
         const dialog = await openForm(page);
-        // Con cuenta, el código empieza en su país.
+        // Con cuenta, el nombre y el correo ya vienen: se empieza por el permiso, que nunca viene marcado. El teléfono está plegado.
+        await expect(dialog.locator('[name=consent]')).toBeFocused();
+        await expect(dialog.locator('[name=consent]')).not.toBeChecked();
+        await expect(dialog.locator('#notify-phone')).toBeHidden();
+        await dialog.getByText('Agregar teléfono o WhatsApp (opcional)').click();
+        // El código empieza en el país de la cuenta.
         await expect(dialog.getByLabel('País del teléfono')).toHaveValue('GT');
         await dialog.getByLabel('País del teléfono').selectOption('CR');
         const phone = dialog.getByLabel('Teléfono o WhatsApp (opcional)');
@@ -858,6 +952,11 @@ test.describe('«Avísame»', () => {
         await dialog.getByRole('button', { name: 'Avísame' }).click();
         await expect(phone).toBeFocused();
         expect(await description(phone)).toBe('Costa Rica: el número debe tener 8 dígitos, sin contar el código +506.');
+        // El error abre el teléfono si se había plegado.
+        await dialog.getByText('Agregar teléfono o WhatsApp (opcional)').click();
+        await expect(phone).toBeHidden();
+        await dialog.getByRole('button', { name: 'Avísame' }).click();
+        await expect(phone).toBeFocused();
         await phone.fill('8888.0000');
         await dialog.getByRole('button', { name: 'Avísame' }).click();
         await expect(dialog.locator('.notify-done')).toHaveText('¡Listo! Te avisaremos cuando el curso esté disponible.');

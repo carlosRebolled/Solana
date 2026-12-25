@@ -132,6 +132,7 @@ export function renderSettings(pick = (pair) => pair[0]) {
     const button = $('settings-toggle');
     const panel = $('settings-panel');
     if (!button || !panel) return false;
+    panel.classList.add('fx-drop'); // crece desde su botón (theme.css)
     // Si se publica una versión nueva con la página abierta, puede llegar otra copia de este archivo: el panel ya dibujado lo atiende la
     // primera. Con las dos, un clic lo abriría y lo cerraría a la vez.
     if (panel.querySelector('[data-close]')) wired = true;

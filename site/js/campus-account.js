@@ -8,6 +8,8 @@ import { $, tr, esc } from './ui.js';
 import * as fields from './account-fields.js';
 import { passwordMeter, matchNote, updateMeter, checkPassword } from './password-meter.js';
 import { readProfile, saveProfile } from './profile.js';
+import { setFieldError } from './field-error.js';
+import { checkOnLeave, shake, working } from './feel.js';
 
 const field = (id, label, input, hint = '') => `<div class="profile-field">
         <label for="${id}">${label}</label>${input}
@@ -26,8 +28,8 @@ function accountForm(user) {
             <div class="profile-card-head"><h2 id="account-form-title">${tr('Datos de la cuenta', 'Account details')}</h2>
                 <p class="profile-hint">${tr('Los datos de tu registro. Entras con', 'The details you signed up with. You sign in with')} <strong>${esc(user.email)}</strong>.</p></div>
             <div class="profile-row">
-                ${field('account-first', tr('Nombre', 'First name'), text('account-first', user.firstName, 'autocomplete="given-name" autocapitalize="words" maxlength="60" required aria-describedby="account-name-hint"'))}
-                ${field('account-last', tr('Apellidos', 'Last name'), text('account-last', user.lastName, 'autocomplete="family-name" autocapitalize="words" maxlength="80" required aria-describedby="account-name-hint"'))}
+                ${field('account-first', tr('Nombre', 'First name'), text('account-first', user.firstName, 'autocomplete="given-name" autocapitalize="words" enterkeyhint="next" maxlength="60" required aria-describedby="account-name-hint"'))}
+                ${field('account-last', tr('Apellidos', 'Last name'), text('account-last', user.lastName, 'autocomplete="family-name" autocapitalize="words" enterkeyhint="next" maxlength="80" required aria-describedby="account-name-hint"'))}
             </div>
             <p class="profile-hint" id="account-name-hint">${tr('Nombre para certificados:', 'Name for certificates:')} <strong id="account-certificate-name">${esc(user.name)}</strong>. ${tr('Sale en los que obtengas desde ahora; los ya emitidos no cambian. Si alguno tiene un error, escribe a', 'It is used on the ones you earn from now on; those already issued do not change. If one has a mistake, email')} ${supportLink()}.</p>
             <div class="profile-row">
@@ -81,41 +83,61 @@ function passwordForm(user) {
 
 export const accountSections = () => (backend && account.user ? `<div class="profile-form">${accountForm(account.user)}${passwordForm(account.user)}</div>` : '');
 
+// Pone o quita el error de un campo.
+function showProblem(id, text) {
+    const box = $(`${id}-error`);
+    box.hidden = !text;
+    box.textContent = text || '';
+    setFieldError($(id), box.id, Boolean(text));
+}
 // Marca los campos con problema ({ id: texto }), quita la marca de los demás y lleva al primero.
 function showProblems(form, problems) {
     const bad = Object.keys(problems).filter((id) => problems[id]);
     for (const box of form.querySelectorAll('.profile-error')) {
         const id = box.id.replace(/-error$/, '');
-        const input = $(id);
-        const others = (input.getAttribute('aria-describedby') ?? '').split(' ').filter((name) => name && name !== box.id);
-        box.hidden = !bad.includes(id);
-        box.textContent = bad.includes(id) ? problems[id] : '';
-        if (bad.includes(id)) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
-        const describedBy = [...others, ...(bad.includes(id) ? [box.id] : [])].join(' ');
-        if (describedBy) input.setAttribute('aria-describedby', describedBy); else input.removeAttribute('aria-describedby');
+        showProblem(id, problems[id]);
     }
-    if (bad.length) $(bad[0]).focus();
+    if (bad.length) { $(bad[0]).focus(); shake($(bad[0])); }
     return bad.length > 0;
 }
 
-// Envía un formulario: bloquea el botón mientras tanto y, si el servidor lo rechaza, dice por qué (junto al campo
+// Lo que se revisa antes de enviar, y también al salir de un campo.
+const value = (id) => $(id).value.trim();
+const phoneIssue = () => fields.phoneProblem($('account-phone-code').value, value('account-phone'));
+const checks = {
+    'account-form': {
+        'account-first': () => value('account-first').length < 2 && tr('Escribe tu nombre.', 'Enter your first name.'),
+        'account-last': () => value('account-last').length < 2 && tr('Escribe tus apellidos.', 'Enter your last name.'),
+        'account-country': () => !value('account-country') && tr('Elige tu país de residencia.', 'Choose your country of residence.'),
+        'account-phone': () => phoneIssue() && tr(...phoneIssue())
+    },
+    'password-form': {
+        'password-current': () => !$('password-current').value && tr('Escribe tu contraseña actual.', 'Enter your current password.'),
+        'password-new': () => !checkPassword($('password-new').value).ok && tr('Al menos 10 caracteres, con letras y números.', 'At least 10 characters, with letters and numbers.'),
+        'password-repeat': () => $('password-repeat').value !== $('password-new').value && tr('Las dos contraseñas no coinciden.', 'The two passwords do not match.')
+    }
+};
+const hasProblems = (form) => showProblems(form, Object.fromEntries(Object.entries(checks[form.id]).map(([id, check]) => [id, check()])));
+
+// Envía un formulario: el botón dice que está guardando y, si el servidor lo rechaza, se dice por qué (junto al campo
 // cuando el error es de uno). Devuelve la respuesta, o null si falló.
+const saving = new Map(); // formulario que se está guardando → cómo soltar su botón
+const hold = ({ id }) => saving.set(id, working($(id).querySelector('[type="submit"]'), tr('Guardando…', 'Saving…')));
 async function send(form, status, call, fieldOf) {
-    const button = form.querySelector('[type="submit"]');
-    button.disabled = true;
-    status.textContent = tr('Guardando…', 'Saving…');
+    if (saving.has(form.id)) return null;
+    hold(form);
+    $(status).textContent = '';
     try {
-        const result = await call();
-        status.textContent = '';
-        return result ?? {};
+        return await call() ?? {};
     } catch (error) {
         const id = fieldOf(error);
-        status.textContent = id ? tr('No se guardó: revisa el campo marcado.', 'Not saved: check the highlighted field.') : error.message;
-        if (id) showProblems(form, { [id]: error.message });
+        if (!$(form.id)) return null; // ya está en otra parte del campus
+        $(status).textContent = id ? tr('No se guardó: revisa el campo marcado.', 'Not saved: check the highlighted field.') : error.message;
+        if (id) showProblems($(form.id), { [id]: error.message });
         return null;
     } finally {
-        button.disabled = false;
-        if (document.activeElement === document.body) button.focus();
+        saving.get(form.id)();
+        saving.delete(form.id);
     }
 }
 
@@ -125,18 +147,10 @@ export function setupAccountUI({ drafts, redraw, toast }) {
     if (!backend) return;
 
     async function saveAccount(form) {
-        const value = (id) => $(id).value.trim();
-        // La cantidad de dígitos por país la revisa account-fields.js; si no trae esa ayuda, la revisa el servidor.
-        const phoneIssue = fields.phoneProblem?.($('account-phone-code').value, value('account-phone'));
-        if (showProblems(form, {
-            'account-first': value('account-first').length < 2 && tr('Escribe tu nombre.', 'Enter your first name.'),
-            'account-last': value('account-last').length < 2 && tr('Escribe tus apellidos.', 'Enter your last name.'),
-            'account-country': !value('account-country') && tr('Elige tu país de residencia.', 'Choose your country of residence.'),
-            'account-phone': phoneIssue && tr(...phoneIssue)
-        })) return;
+        if (hasProblems(form)) return;
         const before = { ...account.user };
         const ids = { firstName: 'account-first', lastName: 'account-last', country: 'account-country', phone: 'account-phone', profession: 'account-profession', education: 'account-education' };
-        const result = await send(form, $('account-status'), () => api('PUT', '/api/me/details', {
+        const result = await send(form, 'account-status', () => api('PUT', '/api/me/details', {
             firstName: value('account-first'), lastName: value('account-last'), country: value('account-country'),
             phone: fields.joinPhone($('account-phone-code').value, value('account-phone')),
             profession: value('account-profession'), education: value('account-education'), marketing: $('account-marketing').checked
@@ -157,13 +171,9 @@ export function setupAccountUI({ drafts, redraw, toast }) {
     }
 
     async function changePassword(form) {
-        const [current, password, repeat] = ['password-current', 'password-new', 'password-repeat'].map((id) => $(id).value);
-        if (showProblems(form, {
-            'password-current': !current && tr('Escribe tu contraseña actual.', 'Enter your current password.'),
-            'password-new': !checkPassword(password).ok && tr('Al menos 10 caracteres, con letras y números.', 'At least 10 characters, with letters and numbers.'),
-            'password-repeat': repeat !== password && tr('Las dos contraseñas no coinciden.', 'The two passwords do not match.')
-        })) return;
-        const result = await send(form, $('password-status'), () => api('POST', '/api/me/password', { current, password }),
+        if (hasProblems(form)) return;
+        const [current, password] = ['password-current', 'password-new'].map((id) => $(id).value);
+        const result = await send(form, 'password-status', () => api('POST', '/api/me/password', { current, password }),
             (error) => (error.details?.field === 'password' ? 'password-new' : error.status === 401 ? 'password-current' : null));
         if (!result) return;
         drafts.delete('password-form');
@@ -179,9 +189,22 @@ export function setupAccountUI({ drafts, redraw, toast }) {
         save(event.target);
     });
 
+    // Al cambiar de idioma el perfil se dibuja otra vez: lo que se está guardando sigue ocupado y los errores vuelven, en el idioma nuevo.
+    document.addEventListener('solara:language', () => {
+        const wrong = [...document.querySelectorAll('#account-form [aria-invalid="true"], #password-form [aria-invalid="true"]')].map(({ id, form }) => [id, form.id, $(`${id}-error`).textContent]);
+        setTimeout(() => {
+            for (const id of saving.keys()) if ($(id)) hold({ id });
+            for (const [id, form, text] of wrong) if ($(id)) showProblem(id, checks[form][id]?.() || text);
+        });
+    });
+
+    checkOnLeave(document, ({ id, form }) => checks[form?.id]?.[id]?.() || '', ({ id }, text) => showProblem(id, text));
+
     document.addEventListener('input', (event) => {
         const form = event.target.closest('#account-form, #password-form');
         if (!form) return;
+        // Al corregir un campo se quita su error; en el teléfono vale también cambiar el país.
+        for (const wrong of event.target.closest('.profile-field')?.querySelectorAll('[aria-invalid]') ?? []) showProblem(wrong.id, '');
         const dirty = form.id === 'account-form' || [...form.querySelectorAll('[type="password"]')].some((input) => input.value);
         if (dirty) drafts.add(form.id); else drafts.delete(form.id);
         form.querySelector('.profile-status').textContent = dirty ? tr('Tienes cambios sin guardar.', 'You have unsaved changes.') : '';
@@ -192,17 +215,17 @@ export function setupAccountUI({ drafts, redraw, toast }) {
     // Enlace para elegir otra contraseña. En login.html no sirve: con sesión, esa página devuelve al campus.
     document.addEventListener('click', async (event) => {
         const button = event.target.closest('#password-link');
-        if (!button || button.getAttribute('aria-busy') === 'true') return;
-        button.setAttribute('aria-busy', 'true');
+        if (!button || button.disabled) return;
+        const ready = working(button, tr('Enviando el enlace…', 'Sending the link…'));
         const status = $('password-status');
-        status.textContent = tr('Un momento…', 'One moment…');
+        status.textContent = '';
         try {
             await api('POST', '/api/auth/forgot', { email: account.user.email });
             status.textContent = tr(`Te enviamos un enlace a ${account.user.email} para elegir una contraseña nueva. Vence en 1 hora.`, `We sent a link to ${account.user.email} so you can choose a new password. It expires in 1 hour.`);
         } catch (error) {
             status.textContent = error.message;
         } finally {
-            button.removeAttribute('aria-busy');
+            ready();
         }
     });
 }

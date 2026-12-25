@@ -131,10 +131,13 @@ test('campus: la opinión lleva permiso sin marcar y firma; llega a la revisión
     await page.getByRole('button', { name: /Opina sobre el curso/ }).click();
     const dialog = page.locator('#review-dialog');
     const consent = dialog.locator('[name="publish"]');
+    await dialog.locator('[name="rating"][value="5"]').check({ force: true });
+    await dialog.getByRole('button', { name: 'Continuar' }).click();
+    await dialog.locator('#review-text').fill('Muy práctico y con buenos ejemplos.');
+    await dialog.getByRole('button', { name: 'Continuar' }).click();
+    await expect(consent).toBeVisible();
     await expect(consent).not.toBeChecked();
     await expect(dialog.locator('.review-sign')).toBeHidden();
-    await dialog.locator('[name="rating"][value="5"]').check({ force: true });
-    await dialog.locator('#review-text').fill('Muy práctico y con buenos ejemplos.');
     await consent.check();
     await expect(dialog.locator('.review-sign')).toBeVisible();
     await dialog.locator('[name="signature"][value="none"]').check();
@@ -151,6 +154,7 @@ test('campus: la opinión lleva permiso sin marcar y firma; llega a la revisión
     await page.goto('/campus.html?ir=2#certificados');
     await expect(page.locator('.cert-review-note')).toContainText('Se ve en la portada');
     await page.getByRole('button', { name: /Cambiar mi opinión/ }).click();
+    for (let step = 0; step < 2; step += 1) await dialog.getByRole('button', { name: 'Continuar' }).click();
     await consent.uncheck();
     await dialog.getByRole('button', { name: 'Guardar' }).click();
     await expect(page.locator('.cert-review-note')).not.toContainText('Se ve en la portada');

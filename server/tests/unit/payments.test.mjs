@@ -59,7 +59,7 @@ const refundEvent = (type, value, total = value) => ({
 // `lose` dice cuántas y `how`, de qué manera: sin red, con un 503 o con la respuesta cortada.
 // Con `down`, PayPal ni siquiera da el permiso (el paso anterior a cada operación).
 function paypalWithMemory({ status = 'COMPLETED', lose = 0, how = 'red', reject = null } = {}) {
-    const paypal = { status, lose, how, reject, down: false, onCapture: null, orders: new Map(), refunds: [], charged: () => [...paypal.orders.values()].reduce((sum, entry) => sum + (entry.capture ? Number(entry.amount.value) : 0), 0) };
+    const paypal = { status, lose, how, reject, keys: [], down: false, onCapture: null, orders: new Map(), refunds: [], charged: () => [...paypal.orders.values()].reduce((sum, entry) => sum + (entry.capture ? Number(entry.amount.value) : 0), 0) };
     const answer = (entry) => ({ status: entry.capture ? 'COMPLETED' : 'APPROVED', purchase_units: [entry.capture ? { payments: { captures: [entry.capture] } } : {}] });
     globalThis.fetch = async (url, init) => {
         const path = new URL(url).pathname;
@@ -77,6 +77,7 @@ function paypalWithMemory({ status = 'COMPLETED', lose = 0, how = 'red', reject 
             return Response.json({ id: 'REEMBOLSO-1' });
         }
         if (init.method === 'GET') return Response.json(answer(entry));
+        paypal.keys.push(init.headers['PayPal-Request-Id']);
         await paypal.onCapture?.();
         if (paypal.reject) return Response.json({ details: [{ issue: paypal.reject }] }, { status: 422 });
         entry.capture ??= { id: `CAP-${paypal.orders.size}`, status: paypal.status, amount: entry.amount };
@@ -110,6 +111,22 @@ test('dos pestañas no cobran el mismo curso dos veces, confirmen a la vez, con 
     assert.equal((await captureCheckout(env, await order(env, id))).status, 'paid');
     assert.deepEqual([second.status, paypal.charged()], [409, 39]);
     assert.match(second.message, /se está confirmando con PayPal/);
+});
+
+test('si el banco rechaza la tarjeta, el pedido sigue abierto y con otra tarjeta se cobra una sola vez', async () => {
+    const env = await shop({ ...PAYPAL });
+    const paypal = paypalWithMemory({ reject: 'INSTRUMENT_DECLINED' });
+    const { order: id } = await pay(env);
+    await assert.rejects(async () => captureCheckout(env, await order(env, id)), (error) => error.status === 402 && error.code === 'card_declined');
+    const waiting = await order(env, id);
+    assert.deepEqual([waiting.status, waiting.capturing_at, paypal.charged(), await hasAccess(env, 'campo')], ['pending', null, 0, false]);
+    paypal.reject = null;
+    paypal.lose = 1;
+    assert.equal((await captureCheckout(env, await order(env, id))).status, 'paid');
+    assert.deepEqual([paypal.charged(), await hasAccess(env, 'campo')], [39, true]);
+    const [declined, first, again] = paypal.keys;
+    assert.notEqual(first, declined, 'otra tarjeta lleva otra clave, para que PayPal no repita el rechazo');
+    assert.equal(again, first, 'si solo se perdió la respuesta, la clave es la misma');
 });
 
 test('cancelar mientras PayPal cobra no suelta los créditos para otro pedido', async () => {
@@ -214,7 +231,7 @@ test('si PayPal nunca llegó a cobrar, se puede volver a pagar', async () => {
 
 test('un «no» de PayPal deja volver a intentarlo enseguida; una orden ya cobrada se entrega', async () => {
     const env = await shop({ ...PAYPAL });
-    const paypal = paypalWithMemory({ reject: 'INSTRUMENT_DECLINED' });
+    const paypal = paypalWithMemory({ reject: 'ORDER_NOT_APPROVED' });
     const { order: id } = await pay(env);
     await assert.rejects(captureCheckout(env, await order(env, id)), { status: 502, code: 'paypal_error' });
     assert.equal((await order(env, id)).capturing_at, null);

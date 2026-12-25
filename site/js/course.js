@@ -1,7 +1,7 @@
 // 25–29 · Ficha de curso. app.js gestiona el reproductor, el progreso y el carrito;
 // este módulo añade el hero, el temario por clases, la vista previa, el equipo y las opiniones.
 import { courses, findCourse, findPath, pathsForCourse, schools, waves, isForSale, saleState } from './data.js';
-import { $, t, tr, esc, params, courseText, lessonVideo, videoDuration, formatDuration, icons, onLanguage, setTitle, readProgress, link, price, levelText, courseCardUI, getSession, loginToEnrollNotice, notifiedCourses } from './ui.js';
+import { $, t, tr, esc, params, courseText, lessonVideo, videoDuration, icons, onLanguage, setTitle, readProgress, link, price, levelText, courseCardUI, getSession, loginToEnrollNotice, notifiedCourses } from './ui.js';
 import { calm } from './motion.js';
 import { isLessonUnlocked, hasAccess, continueCourse } from './entitlements.js';
 import { launchText, shortDate } from './course-sale.js';
@@ -16,6 +16,8 @@ import { dayFile } from './calendar-file.js';
 import { saveFile } from './save-file.js';
 import { shareLink, shareNotice } from './share-link.js';
 import { previewing, preview } from './course-preview.js';
+import { setFieldError } from './field-error.js';
+import { shake, working } from './feel.js';
 
 const course = findCourse(document.body.dataset.course ?? params.get('curso'));
 // Estado de venta (Próximamente, Early Bird o Disponible) y fecha de lanzamiento en el idioma actual.
@@ -76,7 +78,7 @@ const phone = matchMedia('screen and (max-width: 640px)');
 function arrange() {
     const [summary, more, card] = [document.querySelector('.cd-summary'), $('course-more'), $('course-progress-card')];
     const focused = document.activeElement;
-    const after = [$('course-stats'), $('course-price'), card, document.querySelector('.hero-points'), $('course-wait')];
+    const after = [$('course-stats'), $('course-price'), card, document.querySelector('.hero-points'), $('course-practice'), $('course-wait')].filter(Boolean);
     if (!phone.matches) {
         if ($('course-stats').parentElement !== summary) summary.append(...after);
     } else {
@@ -86,6 +88,20 @@ function arrange() {
         if (card.nextElementSibling?.id !== place) next.before(card);
     }
     if (focused !== document.activeElement) focused.focus({ preventScroll: true });
+}
+
+// Cuánto dura, con su unidad: «24 s», «1 min 45 s» o «12 min». «0:24» se lee como una hora.
+const lengthText = (seconds) => { const total = Math.round(seconds); return [total >= 60 && `${Math.floor(total / 60)} min`, total % 60 && `${total % 60} s`].filter(Boolean).join(' '); };
+
+// La foto de arriba. El botón de reproducir solo sale si hay una clase de muestra que se puede ver ya; si no, un candado dice cómo se abren.
+function renderPreviewPlay() {
+    const open = course.sample && isLessonUnlocked(course, 0);
+    const playing = Boolean($('lesson-preview').querySelector('video'));
+    $('preview-play').hidden = !open || playing;
+    $('preview-play').querySelector('span').innerHTML = icons.play;
+    $('preview-play').setAttribute('aria-label', tr(`Reproducir la primera clase de ${courseText(course).title}`, `Play the first lesson of ${courseText(course).title}`));
+    $('preview-caption').innerHTML = open ? `${marks.play}${tr('Vista previa: primera clase', 'Preview: first lesson')}` : `${marks.lock}${tr('Las clases se desbloquean al comprar el curso', 'Lessons unlock when you buy the course')}`;
+    $('preview-caption').hidden = !course.sample || playing;
 }
 
 function renderHero() {
@@ -115,16 +131,17 @@ function renderHero() {
     $('stat-language').hidden = state() === 'soon';
     $('course-language').innerHTML = course.sample ? `${tr('Español', 'Spanish')} <small>${tr('con textos en inglés', 'with English text')}</small>` : tr('Inglés', 'English');
     renderOpening();
-    $('preview-play').hidden = !course.sample || Boolean($('lesson-preview').querySelector('video'));
-    $('preview-play').querySelector('span').innerHTML = icons.play;
-    // Sin pago, la primera clase también está bloqueada (salvo que sea vista previa gratis).
-    const open = course.sample && isLessonUnlocked(course, 0);
-    $('preview-play').setAttribute('aria-label', open ? tr(`Reproducir la primera clase de ${title}`, `Play the first lesson of ${title}`) : tr('Clase bloqueada: compra el curso para verla', 'Locked lesson: buy the course to watch it'));
-    $('preview-caption').innerHTML = open ? `${marks.play}${tr('Vista previa: primera clase', 'Preview: first lesson')}` : `${marks.lock}${tr('Las clases se desbloquean al comprar el curso', 'Lessons unlock when you buy the course')}`;
-    if (!course.sample) $('preview-caption').hidden = true;
+    renderPreviewPlay();
+    // Hasta tres renglones con lo que trabajan las clases; el programa completo sigue en el PDF.
+    // (Recién publicado, el navegador puede tener la página anterior, sin este bloque.)
+    const practice = courseText(course).lessons.map(([, text]) => text).filter(Boolean).slice(0, 3);
+    if ($('course-practice')) {
+        $('course-practice').hidden = state() === 'soon' || !practice.length;
+        $('practice-list').innerHTML = practice.map((text) => `<li>${esc(text)}</li>`).join('');
+    }
     if (course.sample) {
         Promise.all(course.lessons.map((_, index) => videoDuration(lessonVideo(course, index)))).then((values) => {
-            $('course-duration').textContent = values.every(Number.isFinite) ? formatDuration(values.reduce((sum, value) => sum + value, 0)) : '—';
+            $('course-duration').textContent = values.every(Number.isFinite) ? lengthText(values.reduce((sum, value) => sum + value, 0)) : '—';
         });
     }
 }
@@ -169,10 +186,7 @@ function setupPreview() {
     const preview = $('lesson-preview');
     $('preview-play').addEventListener('click', () => {
         preview.querySelector('.preview-error')?.remove();
-        if (!isLessonUnlocked(course, 0)) {
-            preview.insertAdjacentHTML('beforeend', `<p class="preview-error" role="status">${tr('Esta clase se desbloquea al comprar el curso.', 'This lesson unlocks when you buy the course.')}</p>`);
-            return;
-        }
+        if (!isLessonUnlocked(course, 0)) return;
         preview.dataset.state = 'loading';
         const video = document.createElement('video');
         video.controls = true;
@@ -295,15 +309,18 @@ function renderBuyCard() {
         course.sample ? `<span id="buy-duration">${lessons} ${tr('clases en video', 'video lessons')}</span>` : `${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}`,
         ...(state() === 'presale' ? [esc(tr(`Acceso a todas las clases el ${launch()}`, `Access to every lesson on ${launch()}`))] : []),
         ...(course.sample ? [] : [tr('Formato: curso asíncrono, a tu ritmo', 'Format: self-paced course')]),
-        tr('Certificado de finalización', 'Certificate of completion'),
+        tr('Certificado de finalización, al aprobar el examen si lo hay', 'Certificate of completion, once you pass the exam if there is one'),
         tr('Acceso desde el navegador, en computadora o celular', 'Access from your browser, on computer or phone'),
         courseVideoLine(course),
         ...(course.wave ? [t(waves[course.wave])] : [])
     ].map((item) => `<li>${item}</li>`).join('');
     totalVideo().then((seconds) => {
-        if ($('buy-duration') && seconds) $('buy-duration').textContent = tr(`${lessons} clases en video (${formatDuration(seconds)} de formación guiada)`, `${lessons} video lessons (${formatDuration(seconds)} of guided training)`);
+        // «De formación guiada» solo con varios minutos: con 24 segundos suena a promesa.
+        const guided = seconds >= 300 ? tr(' de formación guiada', ' of guided training') : '';
+        if ($('buy-duration') && seconds) $('buy-duration').textContent = `${lessons} ${tr('clases en video', 'video lessons')} (${lengthText(seconds)}${guided})`;
     });
     $('sticky-title').textContent = title;
+    $('sticky-title').title = title; // un nombre largo se corta con puntos
     $('sticky-price').textContent = current.sticky;
     $('sticky-action').textContent = current.stickyButton;
     // «Notifícame»: los dos botones llevan la campana, o una marca si ya pidió el aviso.
@@ -352,22 +369,23 @@ function setupScholarship() {
         }
         open();
     });
+    // Al corregir el código se quita su error.
+    input.addEventListener('input', () => { if (input.hasAttribute('aria-invalid')) { setFieldError(input, 'buy-message', false); showMessage(null); } });
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const code = input.value.trim();
-        input.removeAttribute('aria-invalid');
+        const wrong = () => { setFieldError(input, 'buy-message', true); input.focus(); shake(input); };
+        setFieldError(input, 'buy-message', false);
         if (code.length < 4) {
-            input.setAttribute('aria-invalid', 'true');
             showMessage(() => esc(tr('Escribe el código de beca que te dio tu colegio.', 'Enter the scholarship code your school gave you.')), true, 'scholarship');
-            return input.focus();
+            return wrong();
         }
         if (!backend) {
             showMessage(() => tr('En la demostración no se pueden usar becas. Con las cuentas reales, aquí escribes el código que te dio tu colegio y el curso queda en tu campus sin pagar.', 'Scholarships cannot be used in the demo. With real accounts, you enter the code your school gave you here and the course is added to your campus at no cost.'), false, 'scholarship');
             return;
         }
-        const button = form.querySelector('button');
-        button.disabled = true;
-        showMessage(() => tr('Un momento…', 'One moment…'), false, 'scholarship');
+        const ready = working(form.querySelector('button'), tr('Revisando el código…', 'Checking the code…'));
+        showMessage(null);
         try {
             const result = await api('POST', '/api/me/scholarship', { code, course: course.id });
             // El curso ya es tuyo: la tarjeta deja de ofrecer la compra y app.js actualiza el carrito.
@@ -383,9 +401,9 @@ function setupScholarship() {
             (phone.matches ? $('buy-now') : $('buy-message').querySelector('a')).focus({ preventScroll: true });
         } catch (error) {
             showMessage(() => esc(error.message), true, 'scholarship');
-            if (error.details?.field === 'code') { input.setAttribute('aria-invalid', 'true'); input.focus(); }
+            if (error.details?.field === 'code') wrong();
         } finally {
-            button.disabled = false;
+            ready();
         }
     });
     // Se llega con «#beca» al volver de iniciar sesión y desde el buscador: sin cuenta, dice que primero hay que entrar.
@@ -498,7 +516,7 @@ if (course) {
     addEventListener('storage', ({ key }) => { if (key === 'solara-demo-progress') renderProgressCard(); });
     // Con servidor, lo hecho en otro dispositivo: el avance, o un curso que ahora ya es tuyo. La vista previa no se toca.
     addEventListener('solara:state', renderProgressCard);
-    addEventListener('solara:account', inPreview ? render : () => { renderWait(); renderBuyCard(); renderProgressCard(); arrange(); });
+    addEventListener('solara:account', inPreview ? render : () => { renderPreviewPlay(); renderWait(); renderBuyCard(); renderProgressCard(); arrange(); });
     phone.addEventListener('change', arrange);
     // Con los pagos por abrir, el botón de la tarjeta depende de lo que haya en el carrito.
     addEventListener('solara:cart', inPreview ? render : renderBuyCard);

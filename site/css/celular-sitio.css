@@ -156,7 +156,6 @@ html:root body.ui .help-panel .help-header { position: sticky; top: 0; z-index: 
 html:root body.ui .help-panel .help-header h2 { color: var(--d-text); font: 400 min(1.375rem, 8vw)/1.2 var(--d-font-title); letter-spacing: -.01em; }
 html:root body.ui .help-panel .help-close { display: grid; place-content: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--d-text); font-size: 0; }
 html:root body.ui .help-panel .help-body { padding: 4px var(--m-gutter) var(--m-gutter); }
-html:root body.ui .help-panel .help-intro { margin: 0 0 16px; color: var(--d-muted); font: 400 0.9375rem/1.5 var(--d-font); }
 
 /* ── Ventanas ── carrito, «Avísame», accesibilidad y recomendar: una hoja que sube desde abajo, igual que en el campus. */
 html:root body.ui > :is(#cart-dialog, #notify-dialog, #a11y-dialog, #referral-dialog) { inset: auto 0 var(--keyboard, 0px); box-sizing: border-box; width: 100%; min-width: 0; max-width: none; height: auto; max-height: calc(var(--seen, 100dvh) - 28px); margin: 0; padding: 0 0 var(--m-safe); overflow: hidden auto; overscroll-behavior: contain; border: 0; border-top: 1px solid var(--d-line); border-radius: 24px 24px 0 0; background: var(--d-bg); color: var(--d-text); box-shadow: 0 -12px 40px rgb(0 0 0 / .3); font-family: var(--d-font); }
@@ -194,6 +193,10 @@ html:root body.ui > #cart-dialog .cart-empty { padding: 8px 0 16px; font: 400 0.
 html:root body.ui > #cart-dialog .cart-empty a { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 52px; margin-top: 14px; padding: 8px 20px; border-radius: var(--m-btn); background: var(--d-accent); color: var(--d-accent-ink); font: 600 1rem/1.2 var(--d-font); text-decoration: none; }
 html:root body.ui > #cart-dialog:has(.cart-empty) .dialog-footer { display: none; }
 html:root body.ui > #cart-dialog .dialog-footer { position: sticky; bottom: 0; z-index: 1; gap: 12px; margin: 16px 0 0; padding: 14px var(--m-gutter) 16px; border-top: 1px solid var(--d-line); background: var(--d-bg); }
+/* Con letra grande o poca altura el total no queda fijo: taparía el campo del código. */
+html:root:is([data-a11y-scale], [data-a11y-text]) body.ui > #cart-dialog .dialog-footer { position: static; }
+@media (max-height: 480px) { html:root body.ui > #cart-dialog .dialog-footer { position: static; } }
+html:root body.ui > #cart-dialog { scroll-padding-block: 4.5rem 8rem; }
 html:root body.ui > #cart-dialog #cart-total { font: 600 0.9375rem/1.2 var(--d-font); }
 html:root body.ui > #cart-dialog #checkout { min-height: 52px; border-radius: var(--m-btn); font: 600 1rem/1.2 var(--d-font); }
 html:root body.ui > #cart-dialog #checkout-status { margin: -4px var(--m-gutter) 16px; font: 400 0.8125rem/1.5 var(--d-font); }

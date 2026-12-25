@@ -63,7 +63,8 @@
                 <form method="dialog" class="blog-search" id="blog-search-form" role="search">
                     <label class="sr-only" for="blog-search" data-en="Search articles" data-es="Buscar artículos">Search articles</label>
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                    <input id="blog-search" type="search" placeholder="Search articles, ideas, guides…" data-en-placeholder="Search articles, ideas, guides…" data-es-placeholder="Busca artículos, ideas o guías…">
+                    <input id="blog-search" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search articles, ideas, guides…" data-en-placeholder="Search articles, ideas, guides…" data-es-placeholder="Busca artículos, ideas o guías…">
+                    <button class="blog-search-clear" id="blog-search-clear" type="button" aria-label="Clear search" data-en-label="Clear search" data-es-label="Borrar la búsqueda"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
                     <button class="blog-search-btn" type="submit" data-en="Search" data-es="Buscar">Search</button>
                 </form>
                 <div class="blog-topics" id="blog-topics" role="group" aria-label="Topics" data-en-label="Topics" data-es-label="Temas">
@@ -99,14 +100,17 @@
                     </div>
                     <form method="dialog" id="blog-newsletter" novalidate>
                         <div class="blog-newsletter-fields">
-                            <label><span data-en="Name" data-es="Nombre">Name</span><input name="name" autocomplete="name" maxlength="100" required></label>
-                            <label><span data-en="Email" data-es="Correo electrónico">Email</span><input id="newsletter-email" name="email" type="email" autocomplete="email" maxlength="254" required></label>
+                            <div><label for="newsletter-email" data-en="Email" data-es="Correo electrónico">Email</label><input id="newsletter-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required><p class="blog-newsletter-error" id="newsletter-email-error" aria-live="polite"></p></div>
+                            <div><label for="newsletter-name" data-en="Name" data-es="Nombre">Name</label><input id="newsletter-name" name="name" autocomplete="name" autocapitalize="words" spellcheck="false" maxlength="100" required><p class="blog-newsletter-error" id="newsletter-name-error" aria-live="polite"></p></div>
+                        </div>
+                        <label class="blog-newsletter-consent"><input name="consent" type="checkbox" required> <span data-en="I agree to receive the Solara newsletter by email. I can unsubscribe at any time." data-es="Acepto recibir el boletín de Solara por correo. Puedo darme de baja cuando quiera.">I agree to receive the Solara newsletter by email. I can unsubscribe at any time.</span></label>
+                        <p class="blog-newsletter-error" id="newsletter-consent-error" aria-live="polite"></p>
+                        <details class="blog-newsletter-more"><summary data-en="Tell us more (optional)" data-es="Cuéntanos más (opcional)">Tell us more (optional)</summary><div class="blog-newsletter-fields">
                             <label><span data-en="Country (optional)" data-es="País (opcional)">Country (optional)</span><select name="country" autocomplete="country"></select></label>
                             <label><span data-en="Profession (optional)" data-es="Profesión (opcional)">Profession (optional)</span><input name="profession" autocomplete="organization-title" maxlength="80"></label>
                             <label class="is-wide"><span data-en="Topic you’re most interested in (optional)" data-es="Tema que más te interesa (opcional)">Topic you’re most interested in (optional)</span><select name="interest"></select></label>
-                        </div>
+                        </div></details>
                         <label class="notify-trap" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
-                        <label class="blog-newsletter-consent"><input name="consent" type="checkbox" required> <span data-en="I agree to receive the Solara newsletter by email. I can unsubscribe at any time." data-es="Acepto recibir el boletín de Solara por correo. Puedo darme de baja cuando quiera.">I agree to receive the Solara newsletter by email. I can unsubscribe at any time.</span></label>
                         <button class="blog-newsletter-btn" type="submit" data-en="Subscribe" data-es="Suscribirme">Subscribe</button>
                         <p class="blog-newsletter-message" id="newsletter-message" role="status"></p>
                     </form>

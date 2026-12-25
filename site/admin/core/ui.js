@@ -9,6 +9,8 @@ import { tr, locale } from './language.js';
 import { dropDraft } from './drafts.js';
 import { showToast } from '../../js/toasts.js';
 import { ask, askUnsaved, submitAndWait } from '../../js/ask.js';
+import { checkOnLeave, clearField, shake, working } from '../../js/feel.js';
+import { fieldProblem } from './field-check.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -107,6 +109,11 @@ export function bindFilters(el, section) {
         wanted = { section, ...goal };
         location.hash = hash;
     };
+    // La equis del buscador: en las listas que filtra el servidor, además quita la búsqueda que ya estaba puesta.
+    form.querySelector('[data-search-clear]').addEventListener('click', () => {
+        clearField(form.elements.q);
+        if (!form.elements.q.matches('[data-list-search]')) form.requestSubmit();
+    });
     // En el celular los filtros van plegados (admin-resumen.css): primero se ve la lista.
     const toggle = form.querySelector('[data-filter-toggle]');
     toggle?.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(form.classList.toggle('is-open'))));
@@ -211,17 +218,22 @@ export function bindSections(el, wanted = '') {
 // ampliación porque el texto agrandado usa zoom (a11y.css). Al elegir algo se cierra, antes de que actúe el botón: así la
 // ventana que se abra devuelve el cursor al «⋯».
 export function bindRowMenus(root) {
+    // Se mide quieto (sin `fx-drop`): mientras crece, el menú es más pequeño de lo que va a ser.
     function place(menu) {
+        menu.classList.remove('fx-drop');
         const button = root.querySelector(`[popovertarget="${CSS.escape(menu.id)}"]`).getBoundingClientRect();
         if (button.bottom < 0 || button.top > innerHeight) return menu.hidePopover();
         Object.assign(menu.style, { left: '0px', top: '0px' });
         const box = menu.getBoundingClientRect();
         const zoom = box.width / menu.offsetWidth;
         const left = Math.max(8, Math.min(button.right - box.width, innerWidth - box.width - 8));
-        const top = button.bottom + box.height + 12 > innerHeight ? Math.max(8, button.top - box.height - 4) : button.bottom + 4;
+        const above = button.bottom + box.height + 12 > innerHeight;
+        const top = above ? Math.max(8, button.top - box.height - 4) : button.bottom + 4;
         Object.assign(menu.style, { left: `${(left - box.left) / zoom}px`, top: `${(top - box.top) / zoom}px` });
+        // Nace de su botón (css/theme.css).
+        menu.style.setProperty('--fx-from', `${(button.left + button.width / 2 - left) / zoom}px ${above ? '100%' : '0%'}`);
     }
-    root.addEventListener('toggle', (event) => { if (event.newState === 'open' && event.target.matches?.('.adm-menu')) place(event.target); }, true);
+    root.addEventListener('toggle', (event) => { if (event.newState === 'open' && event.target.matches?.('.adm-menu')) { place(event.target); event.target.classList.add('fx-drop'); } }, true);
     root.addEventListener('click', (event) => { if (event.target.closest('button, a')) event.target.closest('.adm-menu:popover-open')?.hidePopover(); }, true);
     // Al bajar por la lista, el menú sigue a su botón y se cierra cuando el botón ya no se ve.
     const onScroll = () => {
@@ -241,6 +253,8 @@ export const bindCopy = (root) => root.addEventListener('click', async (event) =
 
 // ---------- Avisos ----------
 
+const SAVES = /^(guardar|save)\b/i;
+
 // `tone`: done (se hizo), error o info (ni lo uno ni lo otro). Ver site/js/toasts.js.
 export function toast(message, error = false, tone = error ? 'error' : 'done') {
     showToast($('adm-toasts'), { html: esc(message), tone, seconds: Math.max(error ? 8 : 5, String(message).length * 0.07), className: `adm-toast${error ? ' error' : ''}`, closeLabel: tr('Cerrar aviso', 'Dismiss') });
@@ -258,15 +272,39 @@ export function fail(error) {
     toast(error?.message ?? tr('Algo salió mal.', 'Something went wrong.'), error?.code !== 'cancelled', error?.code === 'cancelled' ? 'info' : 'error');
 }
 
-// Ejecuta una acción con el botón desactivado mientras espera. Los errores se muestran como aviso.
-export async function busy(button, action) {
-    const focused = Boolean(button) && document.activeElement === button;
-    if (button) button.disabled = true;
-    try { return await action(); } catch (error) { fail(error); return undefined; } finally {
-        if (button) button.disabled = false;
+// El botón dice en el momento que ya está trabajando. Uno normal cambia su texto («Guardando…») y el ícono vuelve al terminar. En uno
+// pequeño (los de cada fila) o de solo ícono el texto no cabe: gira el círculo en su lugar, sin mover la fila, y lo dice para quien
+// no ve la pantalla. Si el botón está en un menú que ya se cerró, lo dice el que abre el menú. Devuelve la función que lo deja como
+// estaba: va siempre en un `finally`.
+export function atWork(button) {
+    if (!button) return () => {};
+    const menu = button.closest('.adm-menu:not(:popover-open)');
+    const opener = menu && document.querySelector(`[popovertarget="${CSS.escape(menu.id)}"]`);
+    if (opener) return atWork(opener);
+    if (button.tagName !== 'BUTTON' || button.getAttribute('aria-busy') === 'true') {
+        const wasOff = button.disabled;
+        button.disabled = true;
+        return () => { button.disabled = wasOff; };
+    }
+    const text = SAVES.test(button.textContent.trim()) ? tr('Guardando…', 'Saving…') : tr('Un momento…', 'One moment…');
+    const words = button.matches('.adm-btn:not(.sm)') && [...button.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.data.trim());
+    const label = document.createElement('span');
+    label.dataset.label = '';
+    const focused = document.activeElement === button;
+    if (words) { words.replaceWith(label); label.append(words); } else { label.className = 'sr-only'; button.append(label); }
+    const ready = working(button, text);
+    return () => {
+        ready();
+        if (words) label.replaceWith(...label.childNodes); else label.remove();
         // Al desactivarse, el botón pierde el cursor del teclado: se le devuelve si nadie lo movió.
         if (focused && document.activeElement === document.body) button.focus({ preventScroll: true });
-    }
+    };
+}
+
+// Ejecuta una acción con el botón ocupado mientras espera. Los errores se muestran como aviso.
+export async function busy(button, action) {
+    const ready = atWork(button);
+    try { return await action(); } catch (error) { fail(error); return undefined; } finally { ready(); }
 }
 
 // ---------- Formularios ----------
@@ -312,13 +350,36 @@ export function showFormError(form, error) {
         if (text) message = message.replaceAll(`«${name}»`, `«${text}»`).replaceAll(`“${name}”`, `“${text}”`);
         input.setAttribute('aria-invalid', 'true');
         input.focus();
+        shake(input);
     }
     const box = form.querySelector('.adm-error');
     if (box) box.textContent = message;
     return message;
 }
 
+// ---------- Avisar al salir de un campo ----------
+
+// Lo que ya se sabe que está mal (core/field-check.js) se dice junto al campo al salir de él, y se quita al corregirlo.
+function sayProblem(input) {
+    const field = input.closest('.adm-field');
+    const text = field && input.isConnected ? fieldProblem(input) : '';
+    const old = field?.querySelector('.adm-field-wrong');
+    if (!text) {
+        if (old) { old.remove(); input.removeAttribute('aria-invalid'); }
+        return;
+    }
+    input.setAttribute('aria-invalid', 'true');
+    const note = old ?? Object.assign(document.createElement('small'), { className: 'adm-field-wrong', role: 'alert' });
+    note.textContent = text;
+    if (!old) field.append(note);
+}
+if (globalThis.document?.addEventListener) {
+    document.addEventListener('input', ({ target }) => { if (target.closest?.('.adm-field')?.querySelector('.adm-field-wrong')) sayProblem(target); });
+    checkOnLeave(document, fieldProblem, (input) => sayProblem(input));
+}
+
 function clearFormError(form) {
+    form.querySelectorAll('.adm-field-wrong').forEach((note) => note.remove());
     form.querySelectorAll('[aria-invalid]').forEach((input) => input.removeAttribute('aria-invalid'));
     const box = form.querySelector('.adm-error');
     if (box) box.textContent = '';
@@ -326,11 +387,14 @@ function clearFormError(form) {
 
 const inView = (node) => { const place = node?.getBoundingClientRect(); return Boolean(place?.height) && place.top >= 0 && place.bottom <= innerHeight; };
 
-// Envía un formulario de la página (no de una ventana): bloquea su botón y, si algo falla, marca el campo y lo dice junto al
+// Envía un formulario de la página (no de una ventana): bloquea su botón (`pressed` es el que se tocó, si no es el de enviar) y, si algo falla, marca el campo y lo dice junto al
 // botón. El aviso emergente sale solo si ese texto no está a la vista: repetido, taparía el botón. Devuelve true si se guardó.
-export function submitForm(form, action) {
+export async function submitForm(form, action, pressed = null) {
     clearFormError(form);
-    return busy(form.querySelector('[type="submit"]'), async () => {
+    const submit = form.querySelector('[type="submit"]');
+    const other = pressed && pressed !== submit ? submit : null;
+    if (other) other.disabled = true;
+    try { return await busy(pressed ?? submit, async () => {
         if (!(await askAboutSpanish(form))) return undefined;
         const sent = snapshot(form);
         const values = formData(form);
@@ -347,7 +411,7 @@ export function submitForm(form, action) {
         dropDraft(form, values);
         markDirty(form);
         return true;
-    });
+    }); } finally { if (other) other.disabled = false; }
 }
 
 // Un texto en español que decía lo mismo que en inglés casi siempre es la copia que se guardó al dejarlo vacío. Si ahora solo se
@@ -417,7 +481,7 @@ export const pageChanged = () => [...$('adm-main').querySelectorAll('form')].som
 export const hasUnsaved = () => Boolean(suspended) || dialogChanged() || pageChanged();
 
 // «Guardar y salir» se ofrece solo si el botón del formulario de verdad dice «Guardar» («Save» en inglés): nunca para enviar un correo o un aviso.
-const canSave = (form) => /^(guardar|save)\b/i.test(form?.querySelector('[type="submit"]')?.textContent.trim() ?? '');
+const canSave = (form) => SAVES.test(form?.querySelector('[type="submit"]')?.textContent.trim() ?? '');
 
 // Antes de cambiar de sección o de cerrar la sesión: pregunta y, si la persona quiere, guarda. true = se puede salir.
 export async function confirmLeave() {
@@ -565,9 +629,8 @@ export function dialog(html, { onSubmit, onClose, onStale = refresh, wide = fals
     if (form && onSubmit) {
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
-            const submit = form.querySelector('[type="submit"]');
             clearFormError(form);
-            submit.disabled = true;
+            const ready = atWork(form.querySelector('[type="submit"]'));
             try {
                 if (!(await askAboutSpanish(form))) return;
                 await onSubmit(formData(form), form);
@@ -579,9 +642,7 @@ export function dialog(html, { onSubmit, onClose, onStale = refresh, wide = fals
                 if (error?.code === 'cancelled') return fail(error);
                 if (error?.code === 'stale') onStale();
                 showFormError(form, error);
-            } finally {
-                submit.disabled = false;
-            }
+            } finally { ready(); }
         });
     }
     (box.querySelector('[autofocus]') ?? box.querySelector('input, select, textarea, button'))?.focus();
@@ -658,9 +719,8 @@ export function sheet(html, { onSubmit, onSaved = () => {}, wide = false } = {})
     box.addEventListener('cancel', onEscape);
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        const submit = form.querySelector('[type="submit"]');
         clearFormError(form);
-        submit.disabled = true;
+        const ready = atWork(form.querySelector('[type="submit"]'));
         try {
             if (!(await askAboutSpanish(form))) return;
             await onSubmit(formData(form), form);
@@ -669,7 +729,7 @@ export function sheet(html, { onSubmit, onSaved = () => {}, wide = false } = {})
         } catch (error) {
             if (error?.status === 401) return sessionEnded();
             showFormError(form, error);
-        } finally { submit.disabled = false; }
+        } finally { ready(); }
     });
     (box.querySelector('[autofocus]') ?? box.querySelector('input, select, textarea, button'))?.focus();
     return box;

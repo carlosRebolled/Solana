@@ -146,10 +146,17 @@
                         <div class="co-submit">
                             <div class="co-terms"><label class="co-check"><input id="buyer-terms" type="checkbox" required> <span><span data-en="I accept the" data-es="Acepto las">I accept the</span> <a href="./condiciones.html" target="_blank" rel="noopener" data-en="terms of use" data-es="condiciones de uso">terms of use</a> <span data-en="and the" data-es="y la">and the</span> <a href="./privacidad.html" target="_blank" rel="noopener" data-en="privacy policy" data-es="política de privacidad">privacy policy</a> <span data-en="of Solara Field School." data-es="de Solara Field School.">of Solara Field School.</span></span></label><p class="co-error" id="buyer-terms-error"></p></div>
                             <div class="form-message co-message" id="checkout-message" role="status" aria-live="polite"></div>
+                            <ol class="co-progress" id="pay-progress" hidden></ol>
                             <div class="demo-approval co-approval" id="demo-approval" role="status" aria-live="polite" hidden></div>
                             <div class="co-pay-notice" id="pay-notice" role="status" aria-live="polite" hidden></div>
                             <button class="d-btn is-primary is-arrow co-pay" id="paypal-button" type="submit" aria-describedby="pay-help" disabled><span id="pay-label">Confirm and pay</span></button>
-                            <p class="co-small" id="pay-help" data-en="PayPal will open in a secure window to confirm the payment." data-es="PayPal se abrirá en una ventana segura para confirmar el pago.">PayPal will open in a secure window to confirm the payment.</p>
+                            <p class="co-small" id="pay-help" data-en="Next you choose: your PayPal account or a card." data-es="En el siguiente paso eliges: tu cuenta de PayPal o una tarjeta.">Next you choose: your PayPal account or a card.</p>
+                            <!-- Lo mismo que dicen las condiciones (legal.js): si cambian allá, se cambian aquí. -->
+                            <ul class="co-trust">
+                                <li class="is-access"><strong data-en="12 months of access" data-es="12 meses de acceso">12 months of access</strong> <span data-en="From when your payment is confirmed and the course opens." data-es="Desde que se confirma el pago y se abre el curso.">From when your payment is confirmed and the course opens.</span></li>
+                                <li class="is-once"><strong data-en="One payment per course" data-es="Un solo pago por curso">One payment per course</strong> <span data-en="No memberships or automatic charges." data-es="Sin membresías ni cobros automáticos.">No memberships or automatic charges.</span></li>
+                                <li class="is-back"><strong data-en="7-day guarantee" data-es="Garantía de 7 días">7-day guarantee</strong> <span><span data-en="If you’ve done less than 25% of the course." data-es="Si llevas menos del 25 % del curso.">If you’ve done less than 25% of the course.</span> <a href="./condiciones.html" target="_blank" rel="noopener" data-en="See terms" data-es="Ver condiciones">See terms</a></span></li>
+                            </ul>
                         </div>
                     </form>
                 </div>

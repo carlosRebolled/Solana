@@ -5,7 +5,8 @@
 import { $, tr, lang, esc, courseText } from './ui.js';
 import { backend, findCourse } from './data.js';
 import { dayKey, onLeave } from './campus-activity.js';
-import { day, count, grow, hours, holder } from './campus-kit.js';
+import { day, count, grow, hours, holder, making, pdfText } from './campus-kit.js';
+import { clearField } from './feel.js';
 import { addDates, datesChanged } from './campus-dates.js';
 import { mergeText } from './merge-text.js';
 import { ask } from './ask.js';
@@ -272,11 +273,8 @@ function refresh() {
 const sheets = () => import('./outing-sheet.js');
 const forPaper = (outing) => ({ ...outing, courseTitle: courseTitle(outing.course) });
 const fileName = (outing) => `solara-${tr('salida', 'outing')}-${outing.date}.pdf`;
-async function busy(button, work) {
-    if (button.getAttribute('aria-busy') === 'true') return;
-    button.setAttribute('aria-busy', 'true');
-    try { await work(); } catch (error) { console.error(error); tools.toast(tr('No se pudo crear el archivo. Vuelve a intentarlo.', 'The file could not be created. Please try again.'), { tone: 'error' }); } finally { button.removeAttribute('aria-busy'); }
-}
+const busy = (button, work, text = pdfText()) => making(button, text, work, tools.toast);
+const paperText = () => tr('Preparando la hoja…', 'Preparing the page…');
 const openPage = () => { saveOpenOuting(); return findOuting(form().dataset.outing) ?? draft; };
 
 function recordDialog() {
@@ -373,12 +371,12 @@ export function setupOutings(shared) {
     document.addEventListener('submit', (event) => { if (event.target.matches('.out-form')) event.preventDefault(); });
     document.addEventListener('click', (event) => {
         const on = (name) => event.target.closest(`[data-out-${name}]`);
-        if (on('clear')) { filter = { q: '', course: '' }; if ($('out-q')) $('out-q').value = ''; if ($('out-filter')) $('out-filter').value = ''; $('out-results').innerHTML = listHtml(); $('out-q')?.focus(); }
+        if (on('clear')) { filter = { q: '', course: '' }; if ($('out-filter')) $('out-filter').value = ''; $('out-results').innerHTML = listHtml(); if ($('out-q')) clearField($('out-q')); }
         if (on('record')) recordDialog();
         if (on('remove')) remove();
         if (on('undo') && removed) { saveOuting(removed); location.hash = href(removed); removed = null; on('undo').closest('.toast-stack > *')?.closeToast?.(); }
         if (on('pdf')) busy(on('pdf'), async () => { const outing = openPage(); saveFile(await (await sheets()).outingPdf(forPaper(outing), { language: lang(), name: holder() }), fileName(outing)); tools.toast(tr('Página descargada en PDF.', 'Page downloaded as a PDF.'), { tone: 'done' }); });
-        if (on('print')) busy(on('print'), async () => (await sheets()).printOuting(forPaper(openPage()), { language: lang(), name: holder() }));
-        if (on('blank')) busy(on('blank'), async () => (await sheets()).printBlank(lang()));
+        if (on('print')) busy(on('print'), async () => (await sheets()).printOuting(forPaper(openPage()), { language: lang(), name: holder() }), paperText());
+        if (on('blank')) busy(on('blank'), async () => (await sheets()).printBlank(lang()), paperText());
     });
 }

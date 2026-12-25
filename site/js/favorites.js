@@ -5,11 +5,12 @@
 // En el campus, «Favoritos» muestra los cursos y artículos que le gustaron a la persona; en el catálogo
 // se puede filtrar por favoritos.
 // Cada favorito es un texto: el id del curso, o «post:<id>» para un artículo.
-import { tr, esc, getSession } from './ui.js';
+import { tr, esc, getSession, courseText, findCourse, onLanguage } from './ui.js';
 import { backend } from './data.js';
 import { staticPosts } from './posts.js';
 
 const KEY = 'solara-demo-favorites';
+const PENDING = 'solara-fav-pending'; // lo que se quiso guardar antes de iniciar sesión
 export const postKey = (id) => `post:${id}`;
 
 export const signedIn = () => Boolean(getSession());
@@ -74,6 +75,7 @@ function thisPage() {
 // Sin sesión: aviso flotante con el enlace para iniciar sesión (vuelve a esta misma página).
 function askToSignIn(button) {
     document.getElementById('fav-login')?.remove();
+    forget();
     const back = thisPage();
     const box = Object.assign(document.createElement('div'), { id: 'fav-login', className: 'fav-login' });
     box.setAttribute('role', 'dialog');
@@ -83,10 +85,48 @@ function askToSignIn(button) {
         <button class="d-btn is-ghost" type="button" data-fav-close>${tr('Ahora no', 'Not now')}</button></div>`;
     document.body.append(box);
     box.querySelector('a').focus();
+    box.querySelector('a').addEventListener('click', () => { try { sessionStorage.setItem(PENDING, JSON.stringify([button.dataset.favorite, button.dataset.title])); } catch { /* se toca otra vez al volver */ } });
     const close = () => { box.remove(); button.focus(); document.removeEventListener('keydown', onKey); };
     const onKey = (event) => { if (event.key === 'Escape') close(); };
     box.querySelector('[data-fav-close]').addEventListener('click', close);
     document.addEventListener('keydown', onKey);
+}
+
+const forget = () => { try { sessionStorage.removeItem(PENDING); } catch { /* sin almacenamiento */ } };
+
+// Al volver de iniciar sesión, el favorito que se tocó queda guardado y se dice. El aviso se va solo; el corazón queda marcado.
+function keepPending() {
+    let id, title;
+    try { [id, title] = JSON.parse(sessionStorage.getItem(PENDING)) ?? []; } catch { return; }
+    if (!id || !signedIn()) return;
+    forget();
+    if (!isFavorite(id)) toggleFavorite(id);
+    paint(id, true);
+    const box = Object.assign(document.createElement('div'), { id: 'fav-login', className: 'fav-login' });
+    box.setAttribute('role', 'status');
+    document.body.append(box);
+    // Si se cambia el idioma con el aviso abierto, se vuelve a escribir, también el título.
+    onLanguage(() => {
+        const course = findCourse(id);
+        const name = course ? courseText(course).title : document.querySelector(`[data-favorite="${CSS.escape(id)}"]`)?.dataset.title ?? title;
+        box.innerHTML = `<p>${esc(tr(`«${name}» está en tus favoritos.`, `“${name}” is in your favorites.`))}</p>
+        <div class="fav-login-actions"><a class="d-btn is-ghost" href="./campus.html#favoritos">${tr('Ver mis favoritos', 'View my favorites')}</a>
+        <button class="d-btn is-ghost" type="button">${tr('Cerrar', 'Close')}</button></div>`;
+    });
+    box.addEventListener('click', ({ target }) => { if (target.closest('button')) box.remove(); });
+    const leave = () => setTimeout(() => (box.matches(':hover, :focus-within') ? leave() : box.remove()), 8000);
+    leave();
+}
+document.addEventListener('solara:language', keepPending, { once: true }); // cuando la página ya está escrita en su idioma
+
+function paint(id, on) {
+    for (const other of document.querySelectorAll(`[data-favorite="${CSS.escape(id)}"]`)) {
+        other.setAttribute('aria-pressed', String(on));
+        other.setAttribute('aria-label', (other.querySelector('.fav-text') ? labelWithText : label)(other.dataset.title, on));
+        other.title = hint(on);
+        const text = other.querySelector('.fav-text');
+        if (text) text.textContent = buttonText(on);
+    }
 }
 
 document.addEventListener('click', (event) => {
@@ -99,13 +139,7 @@ document.addEventListener('click', (event) => {
     if (!signedIn()) return askToSignIn(button);
     const { favorite: id, title } = button.dataset;
     const on = toggleFavorite(id);
-    for (const other of document.querySelectorAll(`[data-favorite="${CSS.escape(id)}"]`)) {
-        other.setAttribute('aria-pressed', String(on));
-        other.setAttribute('aria-label', (other.querySelector('.fav-text') ? labelWithText : label)(other.dataset.title, on));
-        other.title = hint(on);
-        const text = other.querySelector('.fav-text');
-        if (text) text.textContent = buttonText(on);
-    }
+    paint(id, on);
     button.classList.remove('is-popping');
     void button.offsetWidth;
     if (on) button.classList.add('is-popping');

@@ -78,7 +78,7 @@ export async function show({ el, id, query }) {
     const marks = () => Object.fromEntries([...el.querySelectorAll('[data-mark]')].map((input) => [input.dataset.mark, input.value === '' ? null : Number(input.value)]));
     const nextOne = () => detail.next && reviewLink(detail.next, filters);
     // `send`: calificar o devolver. Con `onward`, pasa a la siguiente.
-    async function review(send, done, onward = false) {
+    async function review(send, done, onward = false, pressed = null) {
         const form = el.querySelector('#review-form');
         const to = onward && nextOne();
         const saved = await submitForm(form, async ({ points, feedback }) => {
@@ -87,7 +87,7 @@ export async function show({ el, id, query }) {
             const wrong = [...form.querySelectorAll('[type="number"]')].find((input) => !input.checkValidity());
             if (wrong) throw Object.assign(new Error(tr(`Escribe un número entre ${wrong.min} y ${wrong.max}.`, `Enter a number between ${wrong.min} and ${wrong.max}.`)), { details: { field: wrong.name } });
             detail = await send(id, data, wanted);
-        });
+        }, pressed);
         if (!saved || !el.isConnected) return;
         forgetChanges();
         const left = await recount();
@@ -96,7 +96,7 @@ export async function show({ el, id, query }) {
         draw();
         el.querySelector('h1').focus({ preventScroll: true });
     }
-    const grade = (onward) => review(Submissions.grade, ({ grade: points, name, kind, feedback }) => (kind === 'questionnaire' ? (feedback ? tr(`Leído. ${name} ya puede ver tu comentario.`, `Marked as read. ${name} can now see your comment.`) : tr('Marcado como leído.', 'Marked as read.')) : tr(`Nota de ${name}: ${points}.`, `${name}’s grade: ${points}.`)), onward);
+    const grade = (onward, pressed) => review(Submissions.grade, ({ grade: points, name, kind, feedback }) => (kind === 'questionnaire' ? (feedback ? tr(`Leído. ${name} ya puede ver tu comentario.`, `Marked as read. ${name} can now see your comment.`) : tr('Marcado como leído.', 'Marked as read.')) : tr(`Nota de ${name}: ${points}.`, `${name}’s grade: ${points}.`)), onward, pressed);
 
     draw();
     el.addEventListener('submit', (event) => { if (event.target.id === 'review-form') { event.preventDefault(); grade(false); } });
@@ -108,8 +108,8 @@ export async function show({ el, id, query }) {
         const file = detail.submission.files.find((item) => item.id === (data.photo ?? button.closest('[data-file]')?.dataset.file));
         if (data.quick) { const input = button.closest('.review-mark, .review-grade').querySelector('input'); input.value = data.quick; input.dispatchEvent(new Event('input', { bubbles: true })); }
         else if (data.answer) { const answer = el.querySelector(`#answer-${data.answer}`); answer.scrollIntoView({ block: 'center' }); answer.tabIndex = -1; answer.focus({ preventScroll: true }); }
-        else if ('saveNext' in data) grade(true);
-        else if ('return' in data) review(Submissions.giveBack, ({ name }) => tr(`Devuelta. ${name} ya puede ver qué corregir.`, `Returned. ${name} can now see what to change.`));
+        else if ('saveNext' in data) grade(true, button);
+        else if ('return' in data) review(Submissions.giveBack, ({ name }) => tr(`Devuelta. ${name} ya puede ver qué corregir.`, `Returned. ${name} can now see what to change.`), false, button);
         else if (data.photo) { if (file.url) dialog(photoBox(file, file.url), { wide: true, guard: false }); else toast(tr('Esa foto ya no está en este navegador.', 'That photo is no longer in this browser.'), true); }
         else if ('download' in data) busy(button, async () => { if (!(await Submissions.download(file))) toast(tr('Ese archivo ya no está en este navegador.', 'That file is no longer in this browser.'), true); });
     });

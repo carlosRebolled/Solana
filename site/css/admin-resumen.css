@@ -26,14 +26,16 @@ html:root[data-theme="light"] .adm-stamp { filter: drop-shadow(0 1px 2px rgb(38 
 
 /* ---------- Accesos rápidos ---------- */
 /* Todos en una fila si caben; si no, en dos completas; en el celular, una fila que se desliza. */
-.adm-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
-.adm .adm-quick > a { flex: 1 1 calc(33% - 8px); min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 12px 8px 11px; border: 1px solid var(--color-border-soft); border-radius: 12px; background: var(--color-surface); color: var(--color-text-primary); font-size: 13px; font-weight: 600; line-height: 1.25; text-align: center; text-decoration: none; }
-.adm .adm-quick > a:hover { border-color: var(--color-accent); background: var(--color-surface-raised); }
+.adm-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: var(--adm-gap); }
+.adm .adm-quick > a { flex: 1 1 calc(33% - 8px); min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 12px 8px 11px; border: 1px solid var(--color-border-soft); border-radius: 12px; background: var(--color-surface); box-shadow: var(--d-lift); transition: box-shadow .18s; color: var(--color-text-primary); font-size: 13px; font-weight: 600; line-height: 1.25; text-align: center; text-decoration: none; }
+.adm .adm-quick > a:hover { border-color: var(--color-accent); background: var(--color-surface-raised); box-shadow: var(--d-lift-hover); }
 .adm-quick > a > .adm-icon { width: 22px; height: 22px; color: var(--color-accent); }
 .adm-quick > a > span { max-width: 100%; margin-block: auto; overflow-wrap: break-word; }
 /* Son 6 o 11: de 6 en 6 ninguno queda solo, a todo el ancho, en el segundo renglón. */
 @container (min-width: 600px) { .adm .adm-quick > a { flex-basis: calc(16.6% - 8px); } }
 @container (min-width: 930px) { .adm-quick { flex-wrap: nowrap; } .adm .adm-quick > a { flex: 1 1 0; } }
+/* Con diez o más, en dos filas mientras no quepan: en una sola se partían las palabras. */
+@container (min-width: 930px) and (max-width: 1179px) { .adm-quick:has(> :nth-child(10)) { flex-wrap: wrap; } .adm .adm-quick:has(> :nth-child(10)) > a { flex-basis: calc(16.6% - 8px); } }
 @container (max-width: 559px) {
     .adm-quick:has(> :nth-child(5)) { flex-wrap: nowrap; margin-inline: -16px; padding: 2px 16px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 16px; scrollbar-width: none; }
     .adm .adm-quick:has(> :nth-child(5)) > a { flex: 0 0 104px; scroll-snap-align: start; }
@@ -43,12 +45,12 @@ html:root[data-theme="light"] .adm-stamp { filter: drop-shadow(0 1px 2px rgb(38 
 /* ---------- Lo que hay por hacer ---------- */
 /* «Te esperan» ocupa todo el ancho y reparte sus filas en columnas parejas. Las demás tarjetas, también las del equipo (#team-cards), se
    reparten las filas de abajo: las que caben de lado a lado, y la última fila siempre llena. */
-.adm-alerts { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 18px; }
+.adm-alerts { display: flex; flex-wrap: wrap; gap: var(--adm-gap); margin-bottom: var(--adm-gap); }
 .adm-alerts > .adm-card { flex: 1 1 380px; min-width: 0; margin: 0; }
 .adm-alerts > .adm-card > :last-child { margin-bottom: 0; }
 .adm-alerts li { flex-wrap: wrap; }
 .adm .adm-alerts li > span { flex: 1 1 230px; }
-.adm-work { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 18px; }
+.adm-work { display: flex; flex-wrap: wrap; gap: var(--adm-gap); margin-bottom: var(--adm-gap); }
 .adm-work .adm-card { flex: 1 1 330px; min-width: 0; margin: 0; container-type: inline-size; }
 .adm-work :is(#work-waiting, #work-handoffs, #work-returned) { flex-basis: 100%; }
 #team-cards { display: contents; }
@@ -82,6 +84,8 @@ html:root[data-theme="light"] .adm-stamp { filter: drop-shadow(0 1px 2px rgb(38 
 @container (min-width: 720px) {
     .adm-grid.is-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .adm-grid.is-four > .is-wide { grid-column: span 2; }
+    /* Con ocho cifras, de a cuatro: la ancha dejaba sola a la última. */
+    .adm-grid.is-four > .is-wide:nth-last-child(8) { grid-column: auto; }
 }
 /* La gráfica crece hasta el alto de lo que tiene al lado. */
 #daily-sales { display: flex; flex-direction: column; }

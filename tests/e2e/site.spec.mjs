@@ -121,9 +121,10 @@ test('portada: encabezado del sitio, cursos con filtro por nivel, blog, pregunta
     await expect(page.locator('#course-list .card')).toHaveCount(3);
     await expect(page.locator('#course-pages')).toBeHidden();
     await expect(page.locator('#course-list .card-badge').first()).toHaveText('Disponible');
-    await expect(page.locator('#course-list .card').first().locator('.home-course-time')).toHaveText(/^\d+ (s|min)$/);
-    // La misma duración que dice la página del curso (0:24), sin redondear a un minuto.
-    await expect(page.locator('[data-course-time="campo"]').first()).toHaveText('24 s');
+    // Los videos de muestra duran 24 segundos: no se dice ni se redondea a un minuto.
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('#course-list .card').first().locator('.home-course-time')).toBeHidden();
+    await expect(page.locator('#course-list .card').first()).not.toContainText(/\d+ (s|min)\b/);
     await expect(page.locator('#course-list .card').first()).toContainText('2 clases');
     // Filtro por nivel.
     await page.locator('#level-filter [data-level="Intermedio"]').click();
@@ -179,10 +180,10 @@ test('navegación: portada → cursos → curso → vista previa, y el curso lle
     const crumbs = await page.$$eval('.breadcrumbs a', (links) => links.map((link) => link.getAttribute('href')));
     expect(crumbs.some((href) => /escuela-|escuelas.html|ruta-|ruta.html/.test(href))).toBe(false);
     expect(crumbs).toContain('./catalogo.html?escuela=campo');
-    // Sin pagar, la primera clase también está bloqueada: no se carga el video.
+    // Sin pagar, la primera clase también está bloqueada: no se ofrece reproducirla ni se carga el video.
     await page.waitForLoadState('networkidle');
-    await page.locator('#preview-play').click();
-    await expect(page.locator('#lesson-preview .preview-error')).toContainText('se desbloquea al comprar');
+    await expect(page.locator('#preview-play')).toBeHidden();
+    await expect(page.locator('#preview-caption')).toContainText('se desbloquean al comprar');
     await expect(page.locator('#lesson-preview video')).toHaveCount(0);
 });
 
@@ -475,11 +476,9 @@ test('organizaciones: página propia con lo que es cierto hoy, lo que viene marc
     await expect(page.locator('.org-pill')).toHaveText(['Próximamente', 'Próximamente']);
     await expect(page.locator('.org-points li')).toHaveCount(4);
     await expect(page.locator('.org-mail')).toHaveAttribute('href', /^mailto:support@solarafieldschool\.com\?subject=/);
-    // «Escríbenos» abre el chat de ayuda sin salir de la página, con el tema ya elegido.
-    await page.locator('.org-contact [data-open-help]').click();
-    await expect(page.locator('#help-pane-write [name="topic"]')).toHaveValue('instituciones');
-    await expect(page.locator('.help-bubble')).toHaveAttribute('aria-expanded', 'true');
-    await expect(page).toHaveURL(/\/organizaciones\.html$/);
+    // Primero lo que ya se puede hacer y después lo que viene; antes del cuestionario, qué pasa al escribir.
+    expect(await page.locator('.org-section h2').evaluateAll((titles) => titles.map((title) => title.id))).toEqual(['org-today-title', 'org-soon-title', 'org-contact-title']);
+    await expect(page.locator('.org-next li')).toHaveCount(3);
     await setLanguage(page, 'en');
     await expect(page.locator('h1')).toHaveText('Field training for your team');
     await expect(page.locator('#main-navigation a')).toHaveText(['Courses', 'Blog', 'Organizations']);
@@ -718,7 +717,7 @@ test('campus: Mi perfil se edita, valida el correo y se refleja en el campus', a
     await expect(page.locator('#profile-discard')).toBeEnabled();
     await page.fill('#profile-email', 'correo-invalido');
     await page.locator('#profile-save').click();
-    await expect(page.locator('#profile-email')).toHaveAttribute('aria-invalid', '');
+    await expect(page.locator('#profile-email')).toHaveAttribute('aria-invalid', 'true');
     await expect(page.locator('#profile-email-error')).toContainText('Revisa el correo');
     await expect(page.locator('#profile-email')).toBeFocused();
     await page.fill('#profile-email', 'ana@example.com');
@@ -792,19 +791,21 @@ test('ayuda: abre directo «Escríbenos» con pregunta, comentario, queja o ayud
     await expect(form.locator('.feedback-kind')).toHaveText(['Tengo una pregunta', 'Quiero dejar un comentario', 'Quiero presentar una queja', 'Necesito ayuda']);
     await expect(form.locator('.feedback-reference')).toBeHidden();
     await form.locator('.feedback-kind', { hasText: 'queja' }).click();
-    await expect(form.locator('.feedback-submit')).toHaveText('Enviar queja');
     await expect(form.locator('.feedback-reference')).toBeVisible();
-    await form.locator('.feedback-submit').click();
+    await form.locator('[data-step-next]').click();
     await expect(form.locator('[name="message"]')).toHaveAttribute('aria-invalid', 'true');
     await expect(form.locator('[name="message"]')).toBeFocused();
     await form.locator('[name="message"]').fill('El video de la segunda clase no carga en mi celular.');
+    await form.locator('[name="reference"]').fill('DEMO-0001');
+    await form.locator('[data-step-next]').click();
+    await expect(form.locator('.feedback-submit')).toHaveText('Enviar queja');
     await form.locator('[name="email"]').fill('correo-mal');
     await form.locator('.feedback-submit').click();
     await expect(form.locator('#help-email-error')).toContainText('Revisa el correo');
     await form.locator('[name="email"]').fill('persona@example.com');
-    await form.locator('[name="reference"]').fill('DEMO-0001');
     await form.locator('.feedback-submit').click();
-    await expect(form.locator('.feedback-status')).toContainText('todavía no se envió a Solara');
+    await expect(page.locator('#help-pane-write .st-done')).toContainText('todavía no se envió a Solara');
+    await page.locator('#help-pane-write [data-step-again]').click();
     await expect(form.locator('[name="message"]')).toHaveValue('');
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('solara-demo-feedback')));
     expect(saved.at(-1)).toMatchObject({ kind: 'queja', reference: 'DEMO-0001', email: 'persona@example.com', page: 'blog.html' });
@@ -818,6 +819,7 @@ test('un mensaje a medio escribir sigue en la página siguiente y se borra al en
     await form.locator('.feedback-kind', { hasText: 'queja' }).click();
     await form.locator('[name="reference"]').fill('DEMO-0001');
     await form.locator('[name="message"]').fill('El video de la segunda clase no carga.');
+    await form.locator('[data-step-next]').click();
     await form.locator('[name="name"]').fill('Ana Solís');
     await form.locator('[name="email"]').fill('persona@example.com');
     expect(await kept()).not.toMatch(/Ana|persona@/);
@@ -827,10 +829,13 @@ test('un mensaje a medio escribir sigue en la página siguiente y se borra al en
     await expect(form.locator('.feedback-submit')).toHaveText('Enviar queja');
     await expect(form.locator('.feedback-count')).toHaveText('38/1000');
     await expect(form.locator('[name="email"]')).toHaveValue('');
+    await form.locator('[data-step-next]').click();
     await form.locator('[name="email"]').fill('persona@example.com');
     await form.locator('.feedback-submit').click();
-    await expect(form.locator('.feedback-status')).toContainText('todavía no se envió a Solara');
+    await expect(page.locator('#help-pane-write .st-done')).toContainText('todavía no se envió a Solara');
     expect(await kept()).toBeNull();
+    await page.locator('#help-pane-write [data-step-again]').click();
+    await form.locator('.feedback-kind').first().click();
     // Lo que se borra a mano tampoco vuelve.
     await form.locator('[name="message"]').fill('Otra cosa');
     expect(await kept()).toContain('Otra cosa');
@@ -850,13 +855,14 @@ test('portada: bloque «Escríbenos» con las preguntas debajo de su texto, tamb
     await page.goto('/#escribenos');
     const form = page.locator('#home-feedback form');
     await form.locator('.feedback-kind', { hasText: 'comentario' }).click();
-    await expect(form.locator('.feedback-submit')).toHaveText('Enviar comentario');
     await form.locator('[name="message"]').fill('Me gustó mucho el antes y después del cuaderno.');
     await expect(form.locator('.feedback-count')).toHaveText('47/1000');
+    await form.locator('[data-step-next]').click();
+    await expect(form.locator('.feedback-submit')).toHaveText('Enviar comentario');
     await form.locator('[name="anonymous"]').check();
     await expect(form.locator('[name="email"]')).toBeDisabled();
     await form.locator('.feedback-submit').click();
-    await expect(form.locator('.feedback-status')).toContainText('Es una demostración');
+    await expect(page.locator('#home-feedback .st-done')).toContainText('Es una demostración');
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('solara-demo-feedback')));
     expect(saved.at(-1)).toMatchObject({ kind: 'comentario', email: null });
 });
@@ -1187,10 +1193,11 @@ test('entorno de demostración (GitHub Pages): aviso visible y cuentas de demost
         await page.goto(route);
         await expect(page.locator('.env-banner.is-demo'), route).toContainText('Versión de demostración');
     }
-    // El inicio de sesión se ve igual que con servidor: sin botones ni avisos extra de la demostración.
+    // El inicio de sesión se ve igual que con servidor: solo una línea dice que se entra con cualquier correo.
     await page.goto('/login.html');
     await page.waitForLoadState('networkidle');
     await expect(page.locator('.auth-card .auth-demo, .auth-card .auth-note, #demo-staff, .auth-small')).toHaveCount(0);
+    await expect(page.locator('.auth-demo-note')).toHaveText('Demostración: entra con cualquier correo y contraseña.');
     await expect(page.locator('.auth-foot')).toHaveText('¿No tienes una cuenta? Regístrate');
     // Los correos del equipo de demostración abren el panel.
     for (const [email, role] of [['admin@demo.solara', 'admin'], ['colaborador@demo.solara', 'editor']]) {
@@ -1662,6 +1669,7 @@ test('curso Próximamente: sin precio y «Avísame» con formulario sin cuenta',
     await dialog.getByLabel('Correo electrónico').fill('ana@ejemplo.test');
     await dialog.getByRole('button', { name: 'Avísame' }).click();
     await expect(dialog.locator('#notify-message')).toHaveText('Marca la casilla para que podamos avisarte.');
+    await dialog.getByText('Agregar teléfono o WhatsApp (opcional)').click();
     await dialog.getByLabel('Teléfono o WhatsApp (opcional)').fill('abc');
     await dialog.getByLabel('Acepto que Solara me contacte sobre este curso.').check();
     await dialog.getByRole('button', { name: 'Avísame' }).click();
@@ -1952,6 +1960,25 @@ test('portada: con teclado, al ocultarse una flecha de los testimonios el foco p
     }
 });
 
+test('portada: con un minuto o más, la tarjeta sí dice cuánto dura el curso', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(HTMLMediaElement.prototype, 'duration', { get: () => 400 }));
+    await page.goto('/');
+    await expect(page.locator('[data-course-time="campo"]')).toHaveText('13 min');
+    await expect(page.locator('[data-course-time="campo"]')).toBeVisible();
+});
+
+test('portada: «Ver cursos de nivel inicial» filtra, y la garantía de las condiciones está junto a «¿Cómo pago?»', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('.home-audience-link.is-button').click();
+    await expect(page.locator('#level-filter [data-level="Inicial"]')).toHaveAttribute('aria-pressed', 'true');
+    for (const card of await page.locator('#course-list .card').all()) await expect(card).toHaveAttribute('data-level', 'Inicial');
+    await expect(page).toHaveURL(/#cursos$/);
+    const promise = await page.locator('#preguntas .home-guarantee span').textContent();
+    await expect(page.locator('#preguntas .home-guarantee a')).toHaveAttribute('href', './condiciones.html');
+    await page.goto('/condiciones.html');
+    await expect(page.locator('main')).toContainText(promise);
+});
+
 test('portada: garantías, cómo funciona, campus de ejemplo, para quién y cierre, en orden y en español', async ({ page }) => {
     const errors = trackErrors(page);
     await page.goto('/');
@@ -1972,16 +1999,11 @@ test('portada: garantías, cómo funciona, campus de ejemplo, para quién y cier
     expect(errors).toEqual([]);
 });
 
-test('inicio rápido: en la demostración Google, Microsoft y Apple salen como «Próximamente»', async ({ page }) => {
+test('inicio rápido: en la demostración una frase dice que Google, Microsoft y Apple vienen pronto, sin botones apagados', async ({ page }) => {
     const errors = trackErrors(page);
     await page.goto('/login.html');
-    const buttons = page.locator('#auth-social .auth-social-btn');
-    await expect(buttons).toHaveText(['Google', 'Microsoft', 'Apple']);
-    await expect(buttons.first()).toHaveAttribute('aria-disabled', 'true');
-    await expect(page.locator('#auth-social a')).toHaveCount(0);
     await expect(page.locator('.auth-soon-note')).toHaveText('Próximamente podrás entrar con Google, Microsoft o Apple.');
-    await buttons.nth(2).dispatchEvent('click');
-    await expect(page.locator('#login-message')).toContainText('Próximamente podrás entrar con Apple');
+    await expect(page.locator('#auth-social :is(a, button)')).toHaveCount(0);
     // Un inicio rápido que no se completó vuelve con su motivo, que se explica y se quita de la dirección.
     await page.goto('/login.html?error=cancelled');
     await expect(page.locator('#login-message')).toContainText('Cancelaste el inicio de sesión');
@@ -2261,6 +2283,8 @@ test('demostración: «Crear cuenta» se puede ver y llenar, pero no crea ningun
     await expect(page.locator('#login-message')).toContainText(/demo|demostración/i);
     await expect(page).toHaveURL(/login/);
     expect(await page.evaluate(() => localStorage.getItem('solara-demo-session'))).toBeNull();
+    await page.locator('.auth-demo-note a').click();
+    await expect(page).toHaveURL(/campus\.html/);
     expect(apiCalls).toEqual([]);
     expect(errors).toEqual([]);
 });

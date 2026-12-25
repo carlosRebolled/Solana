@@ -5,9 +5,16 @@ import { tr } from './language.js';
 import { stamp, SECTION_STAMP } from './stamp.js';
 import { schoolToday } from '../../js/course-sale.js';
 
+// Teclado del celular para un número: con coma o punto si admite decimales. Uno que puede ser negativo se queda con el teclado
+// completo, porque en iPhone el de números no trae el signo menos.
+const keyboard = (type, attrs) => (type !== 'number' || /inputmode=|min="-/.test(attrs) ? '' : ` inputmode="${/step="0?\.\d/.test(attrs) ? 'decimal' : 'numeric'}"`);
+
+// Un código o una dirección: el celular no corrige ni cambia mayúsculas por su cuenta.
+export const codeAttrs = 'autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" style="text-transform:uppercase"';
+
 export const field = (name, label, value = '', { type = 'text', help = '', wide = false, required = false, attrs = '' } = {}) => `<label class="adm-field${wide ? ' wide' : ''}"><span>${esc(label)}</span>${type === 'textarea'
     ? `<textarea name="${name}" ${required ? 'required' : ''} ${attrs}>${esc(value)}</textarea>`
-    : `<input name="${name}" type="${type}" value="${esc(value)}" ${required ? 'required' : ''} ${attrs}>`}${help ? `<small>${esc(help)}</small>` : ''}</label>`;
+    : `<input name="${name}" type="${type}" value="${esc(value)}" ${required ? 'required' : ''} ${attrs}${keyboard(type, attrs)}>`}${help ? `<small>${esc(help)}</small>` : ''}</label>`;
 
 export const select = (name, label, options, value, { help = '', wide = false, attrs = '' } = {}) => `<label class="adm-field${wide ? ' wide' : ''}"><span>${esc(label)}</span><select name="${name}" ${attrs}>${options.map(([key, text, off]) => `<option value="${esc(key)}" ${String(key) === String(value ?? '') ? 'selected' : ''}${off ? ' disabled' : ''}>${esc(text)}</option>`).join('')}</select>${help ? `<small>${esc(help)}</small>` : ''}</label>`;
 
@@ -66,10 +73,10 @@ export const csvLink = (url, name, label = tr('Exportar CSV', 'Export CSV')) => 
 // Botón de copiar un código: lo atiende bindCopy, en core/ui.js.
 export const copyButton = (text, label = text) => `<button class="adm-copy-btn" type="button" data-copy="${esc(text)}" aria-label="${tr('Copiar', 'Copy')} ${esc(label)}">${COPY}</button>`;
 
-export const slugAttrs = 'pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="60"';
+export const slugAttrs = 'pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="60" autocapitalize="none" autocorrect="off" spellcheck="false"';
 
 // Dirección de algo nuevo: opcional, sale del título (core/address.js). `help`: dónde se usa.
-export const addressField = (label, help, { name = 'id', wide = false } = {}) => field(name, label, '', { wide, attrs: `${slugAttrs} data-from-title autocomplete="off" spellcheck="false"`, help });
+export const addressField = (label, help, { name = 'id', wide = false } = {}) => field(name, label, '', { wide, attrs: `${slugAttrs} data-from-title autocomplete="off"`, help });
 
 export function pager(data, base) {
     const pages = Math.max(1, Math.ceil((data.total ?? 0) / data.pageSize));

@@ -2,6 +2,7 @@
 // el título: se escribe y Enter guarda. En el teléfono es una hoja que sube desde abajo. «Más opciones» abre el resto de los datos.
 import { tr, esc } from './ui.js';
 import { ask, askUnsaved } from './ask.js';
+import { shake } from './feel.js';
 import { addEntry, editEntry, deleteEntry, finishEntry, findEntry } from './campus-planner.js';
 import { ENTRY_KINDS, COLORS, KIND_COLOR, MAX_TITLE, MAX_TEXT, isDone } from './planner-rules.js';
 import { KINDS, sign, fullDay } from './campus-calendar-views.js';
@@ -175,7 +176,7 @@ export function closeForm({ keep = false, focus = true } = {}) {
 function problem(text, field) {
     open.form.querySelector('.cal-form-problem').textContent = text;
     for (const input of open.form.elements) if (input.name) input.toggleAttribute('data-wrong', input.name === field);
-    if (field) { if (['time', 'end'].includes(field)) open.form.dataset.timed = ''; open.form.elements[field].focus(); }
+    if (field) { if (['time', 'end'].includes(field)) open.form.dataset.timed = ''; open.form.elements[field].focus(); shake(open.form.elements[field]); }
     return false;
 }
 async function save({ focus = true } = {}) {

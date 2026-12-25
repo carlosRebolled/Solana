@@ -2,6 +2,7 @@
 // terminado. Los logros, sus reglas y sus claves viven en campus-activity.js; aquí solo se dibujan. También arma la tira
 // de sellos del inicio y de «Mi progreso» y el sello que acompaña al aviso de un logro nuevo.
 // Es un recuerdo: el documento es el certificado (certificates.js).
+import { imageText, making } from './campus-kit.js';
 import { $, tr, t, lang, esc } from './ui.js';
 import { demoAccount, backend } from './data.js';
 import { STAMP_PLACES } from './login-stamp.js';
@@ -245,15 +246,11 @@ async function makeImage(kind) {
         `solara-${tr('pasaporte', 'passport')}-${fileDay()}.png`, tr('Mi pasaporte de campo de Solara Field School', 'My Solara Field School field passport')];
 }
 async function sendImage(button, kind, share) {
-    if (button.getAttribute('aria-busy') === 'true') return;
-    button.setAttribute('aria-busy', 'true');
-    try {
+    await making(button, imageText(), async () => {
         const [blob, name, text] = await makeImage(kind);
         if (share) { if (await shareFile(blob, name, { text }) !== 'downloaded') return; } else saveFile(blob, name);
         tools.toast(tr('Imagen descargada.', 'Image downloaded.'), { tone: 'done' });
-    } catch {
-        tools.toast(tr('No se pudo crear la imagen. Vuelve a intentarlo.', 'The image could not be created. Please try again.'), { tone: 'error' });
-    } finally { button.removeAttribute('aria-busy'); }
+    }, tools.toast, tr('No se pudo crear la imagen. Vuelve a intentarlo.', 'The image could not be created. Please try again.'));
 }
 
 export function setupPassport(shared) {

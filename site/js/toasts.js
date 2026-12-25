@@ -67,7 +67,7 @@ export function showToast(box, options) {
         node.dataset.leaving = 'true';
         node.timer?.cancel();
         if (calm()) { node.remove(); nextToast(box); return; }
-        node.animate([{ opacity: 1, height: `${node.offsetHeight}px` }, { opacity: 0, height: '0px', paddingBlock: '0px', marginBlock: '-5px' }], { duration: 220, easing: 'ease-in' }).onfinish = () => { node.remove(); nextToast(box); };
+        node.animate([{ opacity: 1, height: `${node.offsetHeight}px` }, { opacity: 0, height: '0px', paddingBlock: '0px', marginBlock: '-5px' }], { duration: 160, easing: 'ease-in' }).onfinish = () => { node.remove(); nextToast(box); };
     };
     // La misma línea que se acorta es el reloj: así lo que se ve y lo que falta son siempre lo mismo.
     const words = node.querySelector('.toast-body').textContent.length;
@@ -85,7 +85,7 @@ export function showToast(box, options) {
     watch(box);
     place(box);
     box.append(node);
-    if (!calm()) node.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    if (!calm()) node.animate([{ opacity: 0, transform: 'translateY(-13px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)' });
     [...box.children].filter((item) => !item.dataset.leaving).slice(0, -(Number(box.dataset.max) || MAX)).forEach((item) => item.remove());
     hold(box);
     return node;

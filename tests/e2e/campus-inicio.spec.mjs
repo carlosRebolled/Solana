@@ -2,6 +2,7 @@
 // y avisos que saltan. Con el servidor simulado o en modo demostración.
 import { test, expect } from '@playwright/test';
 import { mockServer, owned, certificate, progress } from './micampus-server.mjs';
+import { passExam } from './examen.mjs';
 
 const finished = progress('campo:0', 'campo:1');
 const store = (page, values) => page.addInitScript((entries) => {
@@ -41,6 +42,23 @@ test.describe('inicio', () => {
         expect(await columnsGap(page)).toBeLessThan(2);
     });
 
+    test('los pendientes van antes que lo nuevo y la ruta de arriba no corta la sección en ningún ancho', async ({ page }) => {
+        await openDemo(page, '#inicio', progress('campo:0'));
+        const top = (selector) => page.locator(selector).evaluate((node) => node.getBoundingClientRect()).then(({ x, y }) => y * 10000 + x);
+        for (const width of [768, 1280, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            expect(await top('.home-todo'), String(width)).toBeLessThan(await top('#campus-news'));
+        }
+        await page.goto('/campus.html#historial');
+        for (const width of [700, 901, 1024, 1280, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            const now = page.locator('#campus-crumbs strong');
+            await expect(now).toHaveText('Historial académico');
+            expect(await now.evaluate((node) => node.scrollWidth - node.clientWidth), String(width)).toBeLessThanOrEqual(1);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), String(width)).toBeLessThanOrEqual(0);
+        }
+    });
+
     test('a medio curso: las columnas terminan juntas y el sendero dice dónde se está y qué sigue', async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await openDemo(page, '#inicio', progress('campo:0'));
@@ -56,6 +74,13 @@ test.describe('inicio', () => {
     test('todo terminado: la primera caja muestra el certificado y el curso que sigue, sin repetirlo en «Para ti»', async ({ page }) => {
         await openDemo(page, '#inicio', finished);
         const card = page.locator('#home-finish');
+        // Falta el examen: se dice, y el botón principal lleva ahí. Nada promete todavía el certificado.
+        await expect(card).toContainText('Para tu certificado falta aprobar: Ejemplo: quiz del cuaderno de campo');
+        await expect(card.getByRole('link', { name: 'Ir al examen' })).toHaveAttribute('href', /^#tareas\//);
+        await expect(card.locator('canvas')).toHaveCount(0);
+        await expect(page.locator('#campus-main')).not.toContainText('descargar');
+        await passExam(page);
+        await page.goto('/campus.html?ir=1#inicio');
         await expect(card).toContainText('Fundamentos de trabajo de campo');
         await expect(card.locator('canvas')).toBeVisible();
         await expect(card.getByRole('link', { name: 'Ver certificados' })).toHaveAttribute('href', '#certificados');

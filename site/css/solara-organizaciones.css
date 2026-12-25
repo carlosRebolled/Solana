@@ -1,6 +1,6 @@
 /* ── Página «Organizaciones» (organizaciones.html) ──
-   Cabecera con título y botones, lo que estamos preparando (marcado «Próximamente»), lo que el equipo
-   puede hacer hoy y cómo escribirnos. Usa los colores de cada modo (--d-…), como el resto del sitio. */
+   Cabecera con título y botones, lo que el equipo puede hacer hoy, lo que estamos preparando (marcado
+   «Próximamente») y cómo escribirnos. Usa los colores de cada modo (--d-…), como el resto del sitio. */
 body.org-page .org-main { background: var(--d-bg); color: var(--d-text); }
 body.org-page .org-hero { padding: clamp(40px, 3.8vw, 64px) 0; border-bottom: 1px solid var(--d-line); background-color: var(--d-hero); background-image: radial-gradient(circle at 15% 20%, var(--d-glow-1) 0%, transparent 45%), radial-gradient(circle at 85% 25%, var(--d-glow-2) 0%, transparent 50%); }
 /* Texto y foto a todo el ancho; en tableta y celular la foto va debajo. */
@@ -17,12 +17,16 @@ body.org-page .org-hero-photo { display: block; box-sizing: border-box; width: 1
 body.org-page .org-main > .org-hero:only-child { border-bottom: 0; }
 body.org-page .org-hero h1 { margin: 0; color: var(--d-text); font: 400 clamp(2.4rem, 5vw, 3.6rem)/1.08 var(--d-font-title); letter-spacing: -.02em; text-wrap: balance; }
 body.org-page .org-lead { max-width: 62ch; margin: 0; color: var(--d-muted); font: 400 1.0625rem/1.6 var(--d-font); }
-body.org-page .org-actions, body.org-page .org-contact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 8px; }
+body.org-page .org-actions, body.org-page .org-contact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 13px 21px; margin-top: 8px; }
+body.org-page .org-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--d-text); font: 500 0.9375rem/1.4 var(--d-font); text-decoration: underline; text-underline-offset: .25em; }
+body.org-page .org-link:hover { color: var(--d-accent); }
 body.org-page .org-section { padding: var(--d-section) 0; }
+@media (max-width: 640px) { html:root[data-a11y-scale] body.org-page .org-section .d-title { font-size: min(var(--d-title-size), 12vw); } }
 body.org-page .org-section.is-alt { background: var(--d-alt); }
-body.org-page .org-section .d-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
-body.org-page .org-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px; width: 100%; margin: 0; padding: 0; list-style: none; }
-body.org-page .org-card { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 28px; border: 1px solid var(--d-line); border-radius: var(--d-radius); background: var(--d-card); }
+body.org-page .org-section .d-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: var(--d-s3); }
+body.org-page .org-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--d-s3); width: 100%; margin: 0; padding: 0; list-style: none; }
+body.org-page .org-card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--d-s2); padding: var(--d-s4); border: 1px solid var(--d-line); border-radius: var(--d-radius); background: var(--d-card); box-shadow: var(--d-lift); }
+body.org-page .is-alt .org-card { background: var(--d-card-alt); }
 body.org-page .org-card h3 { margin: 0; color: var(--d-text); font: 400 1.5rem/1.25 var(--d-font-title); }
 body.org-page .org-card p { margin: 0; color: var(--d-muted); font: 400 0.9375rem/1.55 var(--d-font); }
 body.org-page .org-pill { padding: 3px 10px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-tag); color: var(--d-accent); font: 600 0.75rem/1.3 var(--d-font); letter-spacing: .04em; }
@@ -32,14 +36,14 @@ body.org-page .org-pill { padding: 3px 10px; border: 1px solid var(--d-line-stro
     body.org-page .org-today .org-points { grid-column: 2; grid-row: 1 / span 2; }
     body.org-page .org-today .d-btn { justify-self: start; }
 }
-body.org-page .org-points { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+body.org-page .org-points { display: grid; gap: var(--d-s2); margin: 0; padding: 0; list-style: none; }
 body.org-page .org-points li { position: relative; padding-left: 30px; color: var(--d-text); font: 400 1rem/1.55 var(--d-font); }
 body.org-page .org-points li::before { content: ""; position: absolute; top: .45em; left: 4px; width: 12px; height: 7px; border-bottom: 2px solid var(--d-accent); border-left: 2px solid var(--d-accent); transform: rotate(-45deg); }
 /* Texto y correos a la izquierda, el formulario a la derecha; en tableta y celular, uno debajo del otro. */
 body.org-page .org-section .org-contact { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px clamp(40px, 4vw, 64px); align-items: start; }
 @media (min-width: 1025px) {
     body.org-page .org-section .org-contact { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto 1fr; }
-    body.org-page .org-contact .org-form { grid-column: 2; grid-row: 1 / span 2; }
+    body.org-page .org-contact :is(.org-form, .st-done) { grid-column: 2; grid-row: 1 / span 2; }
 }
 /* La lámina llena lo que sobra junto al formulario; en una sola columna no hace falta. */
 body.org-page .org-contact-art { position: relative; flex: 1; min-height: 180px; margin: 16px 0 0; overflow: hidden; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); }
@@ -48,35 +52,32 @@ body.org-page .org-contact-art figcaption { position: absolute; bottom: 14px; le
 @media (max-width: 1024px) { body.org-page .org-contact-art { display: none; } }
 @media (min-width: 1025px) { body.org-page .org-contact-more { align-self: stretch; } }
 body.org-page .org-contact-copy, body.org-page .org-contact-more { display: flex; flex-direction: column; gap: 12px; max-width: 60ch; }
-body.org-page .org-contact .org-contact-or { font-size: 0.875rem; }
-body.org-page .org-form { display: grid; gap: 20px; box-sizing: border-box; min-width: 0; padding: clamp(20px, 2.4vw, 32px); border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card); scroll-margin-top: 110px; }
-body.org-page .org-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 20px; align-items: start; }
-body.org-page .org-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; color: var(--d-text); font: 500 0.8125rem/1.4 var(--d-font); }
+body.org-page .org-contact-or { margin: 0; color: var(--d-muted); font: 400 0.875rem/1.6 var(--d-font); }
+body.org-page .org-contact :is(.org-form, .st-done) { box-sizing: border-box; min-width: 0; padding: var(--d-s4); border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card); box-shadow: var(--d-lift); scroll-margin-top: calc(var(--top-bar, 107px) + 8px); }
+body.org-page .org-form { display: grid; gap: var(--d-s3); }
+body.org-page .org-form[hidden] { display: none; }
+/* El mismo alto en las primeras preguntas: los botones no saltan de lugar. */
+@media (min-width: 641px) { body.org-page .org-form.st-steps .st-step { min-height: 19.5rem; } }
+@media (max-width: 640px) { body.org-page .org-contact :is(.org-form, .st-done), body.org-page .org-card { padding: var(--d-s3); } }
+body.org-page .org-fields { display: grid; gap: var(--d-s3); }
+body.org-page .org-field { display: flex; flex-direction: column; gap: var(--d-s1); min-width: 0; margin: 0; color: var(--d-text); font: 500 0.8125rem/1.4 var(--d-font); }
 html:root body.org-page .org-input { box-sizing: border-box; width: 100%; min-height: 46px; margin: 0; padding: 10px 16px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background-color: var(--d-field-alt); color: var(--d-text); font: 400 0.9375rem/1.4 var(--d-font); }
-html:root body.org-page select.org-input { padding-right: 36px; appearance: none; -webkit-appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--d-muted) 50%), linear-gradient(135deg, var(--d-muted) 50%, transparent 50%); background-position: calc(100% - 20px) 55%, calc(100% - 15px) 55%; background-size: 5px 5px; background-repeat: no-repeat; }
-body.org-page select.org-input option { background: var(--d-card); color: var(--d-text); }
 html:root body.org-page .org-input:focus-visible { border-color: var(--d-accent); outline: 2px solid var(--d-accent); outline-offset: 1px; }
 html:root body.org-page .org-input[aria-invalid] { border-color: var(--d-danger); }
-body.org-page .org-interests { min-width: 0; margin: 0; padding: 0; border: 0; }
-body.org-page .org-interests legend { margin: 0 0 8px; padding: 0; color: var(--d-text); font: 500 0.8125rem/1.4 var(--d-font); }
-body.org-page .org-interests > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 10px; }
-body.org-page .org-check { display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 46px; margin: 0; padding: 8px 14px; border: 1px solid var(--d-line); border-radius: var(--d-radius-btn); color: var(--d-text); font: 400 0.9375rem/1.35 var(--d-font); cursor: pointer; }
-body.org-page .org-check:hover, body.org-page .org-check:has(input:checked) { border-color: var(--d-accent); }
-body.org-page .org-check:has(input:checked) { background: color-mix(in srgb, var(--d-accent) 10%, transparent); }
-body.org-page .org-check:has(input:focus-visible) { outline: 2px solid var(--d-accent); outline-offset: 2px; }
-body.org-page .org-check input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--d-accent); outline: none; }
-body.org-page .org-interests[aria-invalid] .org-check { border-color: var(--d-danger); }
 body.org-page .org-error { color: var(--d-text); font: 600 0.75rem/1.4 var(--d-font); }
 body.org-page .org-error:empty { display: none; }
-body.org-page .org-interests .org-error:not(:empty) { display: block; margin-top: 8px; }
-body.org-page .org-form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
-body.org-page .org-form-foot .org-privacy { flex: 1 1 14rem; font-size: 0.8125rem; line-height: 1.5; }
+body.org-page .st-step > .org-error:not(:empty) { display: block; margin-top: var(--d-s2); }
+body.org-page .org-privacy { margin: 0; color: var(--d-muted); font: 400 0.8125rem/1.5 var(--d-font); }
 body.org-page .org-privacy a { color: var(--d-text); text-decoration: underline; }
-body.org-page .org-form .org-status { color: var(--d-text); font: 500 0.875rem/1.5 var(--d-font); outline: none; }
+body.org-page .org-status { margin: 0; color: var(--d-text); font: 500 0.875rem/1.5 var(--d-font); }
+/* Qué pasa al escribirnos: tres pasos con su número. */
+body.org-page .org-next-title { margin: var(--d-s2) 0 0; color: var(--d-text); font: 600 1rem/1.4 var(--d-font); }
+body.org-page .org-next { display: grid; gap: var(--d-s2); margin: 0 0 var(--d-s2); padding: 0; list-style: none; counter-reset: paso; }
+body.org-page .org-next li { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: var(--d-s2); color: var(--d-text); font: 400 1rem/1.5 var(--d-font); counter-increment: paso; }
+body.org-page .org-next li::before { content: counter(paso); display: grid; place-items: center; width: 32px; height: 32px; box-sizing: border-box; border: 1px solid var(--d-accent); border-radius: 50%; color: var(--d-accent); font: 600 0.875rem/1 var(--d-font); }
 body.org-page .org-status:empty { display: none; }
 body.org-page .org-status[data-tone] { padding: 12px 16px; border: 1px solid var(--d-accent); border-radius: var(--d-radius-btn); }
 body.org-page .org-status[data-tone="error"] { border-color: var(--d-danger); }
-body.org-page .org-contact p { margin: 0; color: var(--d-muted); font: 400 1rem/1.6 var(--d-font); }
 body.org-page .org-mail { color: var(--d-text); font: 500 0.9375rem/1.4 var(--d-font); overflow-wrap: anywhere; }
 body.org-page .org-mail:hover { color: var(--d-accent); }
 

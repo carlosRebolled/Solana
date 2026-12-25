@@ -7,6 +7,7 @@ import { homeQuotes, richTitle } from './home-content.js';
 import { feedbackForm, drawFeedback } from './feedback.js';
 import { $, tr, t, esc, lessonVideo, videoDuration, onLanguage } from './ui.js';
 import { calm } from './motion.js';
+import { swapText } from './feel.js';
 import { showPhoto } from './photos.js';
 import { LANDSCAPES } from './landscapes.js';
 
@@ -216,7 +217,7 @@ $('testimonial')?.addEventListener('click', (event) => {
     if (more) {
         const open = more.closest('li').classList.toggle('is-open');
         more.setAttribute('aria-expanded', String(open));
-        more.textContent = open ? tr('Leer menos', 'Read less') : tr('Leer completa', 'Read it all');
+        swapText(more, open ? tr('Leer menos', 'Read less') : tr('Leer completa', 'Read it all'));
         return;
     }
     const button = event.target.closest('[data-step]');
@@ -227,6 +228,15 @@ $('testimonial')?.addEventListener('click', (event) => {
     const smooth = !calm();
     track.scrollBy({ left: Number(button.dataset.step) * (card.offsetWidth + gap), behavior: smooth ? 'smooth' : 'auto' });
 });
+
+// El título del cierre se descubre una sola vez, al llegar a él. El principal no: retrasaría lo primero que se lee.
+if ('IntersectionObserver' in window) {
+    new IntersectionObserver((entries, observer) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        $('close-title').classList.add('fx-reveal');
+    }).observe($('close-title'));
+}
 
 onLanguage(() => {
     renderFacts();

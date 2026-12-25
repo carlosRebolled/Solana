@@ -34,7 +34,7 @@ function fakePaypal(verification) {
         const path = new URL(url).pathname;
         if (path.endsWith('/oauth2/token')) return Response.json({ access_token: 'x' });
         if (path === '/v2/checkout/orders') return Response.json({ id: 'PP-1' }, { status: 201 });
-        if (path.endsWith('/verify-webhook-signature')) { checked.push(JSON.parse(init.body)); return Response.json({ verification_status: verification }); }
+        if (path.endsWith('/verify-webhook-signature')) { checked.push(JSON.parse(init.body)); checked.raw = init.body; return Response.json({ verification_status: verification }); }
         throw new Error(`Llamada inesperada: ${path}`);
     };
     return checked;
@@ -57,6 +57,14 @@ test('aviso de PayPal: da acceso solo si PayPal confirma la firma', async () => 
     assert.equal(await statusOf(env, order), 'paid');
     assert.ok(await one(env, "SELECT 1 AS ok FROM enrollments WHERE user_id = 'ana' AND course_id = 'aves'"));
     assert.deepEqual([checked[0].webhook_id, checked[0].transmission_id, checked[0].webhook_event], ['WH-PRUEBA', 'T-1', event]);
+});
+
+test('aviso de PayPal: se devuelve exacto como llegó, porque reescribirlo puede invalidar la firma', async () => {
+    const env = await school(PAYPAL);
+    const checked = fakePaypal('SUCCESS');
+    const raw = '{ "event_type":"CUSTOMER.DISPUTE.CREATED",  "resource":{"dispute_id":"PP-D-1","buyer":{"name":"Jos\\u00e9"},"monto":39.00,"link":"https:\\/\\/x"} }';
+    assert.equal((await post(env, '/api/paypal/webhook', { body: raw, headers: {} })).status, 200);
+    assert.ok(checked.raw.endsWith(`,"webhook_event":${raw}}`), checked.raw);
 });
 
 test('aviso de PayPal: sin el identificador del aviso configurado, demasiado grande o mal escrito se rechaza sin preguntar a PayPal', async () => {

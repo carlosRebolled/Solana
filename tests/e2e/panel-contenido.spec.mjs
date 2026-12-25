@@ -99,6 +99,8 @@ test('blog: filtros, «?editar=» abre ese artículo y «?nuevo=1» la ventana v
     const title = await published.locator('strong').textContent();
     await page.locator('.adm-chips a', { hasText: 'Publicados' }).click();
     await expect(page).toHaveURL(/#\/blog\?estado=published$/);
+    // La dirección cambia antes que la lista: se escribe cuando ya es la de «Publicados».
+    await expect(page.locator('.adm-chips a[aria-current]', { hasText: 'Publicados' })).toBeVisible();
     await page.getByLabel('Buscar artículo').fill('zzzz');
     await expect(page.locator('[data-list-count]')).toHaveText('Nada coincide con lo que escribiste.');
 

@@ -17,7 +17,7 @@ body.home-ui .home-facts li { display: flex; flex-direction: column; gap: 6px; m
 body.home-ui .home-facts strong { color: var(--d-text); font: 400 1.625rem/1 var(--d-font-title); font-variant-numeric: tabular-nums; }
 body.home-ui .home-facts span { color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); }
 
-body.home-ui .home-hero-card { margin: 0; overflow: hidden; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card); box-shadow: var(--d-shadow); }
+body.home-ui .home-hero-card { margin: 0; overflow: hidden; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card); box-shadow: var(--d-lift); }
 body.home-ui .home-hero-card img { display: block; width: 100%; aspect-ratio: 16 / 10; height: auto; object-fit: cover; }
 body.home-ui .home-hero-card figcaption { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px; border-top: 1px solid var(--d-line); background: var(--d-card); }
 /* En computadora la foto mide lo mismo que la columna del texto, sin aire arriba ni abajo. */
@@ -32,7 +32,7 @@ body.home-ui .home-hero-place small { color: var(--d-muted); font: 400 0.75rem/1
 body.home-ui .home-hero-tag { flex: none; padding: 4px 12px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-tag); background: var(--d-bg); color: var(--d-accent); font: 500 0.75rem/1.4 var(--d-font); }
 
 /* ── Encabezado de cada sección (título a la izquierda, acción a la derecha) ── */
-body.home-ui .home-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 40px; }
+body.home-ui .home-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--d-s3); margin-bottom: var(--d-s4); }
 body.home-ui .home-head > div:first-child { flex: 1; max-width: none; }
 body.home-ui .home-head .d-eyebrow { margin-bottom: 8px; }
 body.home-ui .home-head .d-lead { margin-top: 8px; font-size: 0.875rem; text-wrap: pretty; }
@@ -49,31 +49,40 @@ body.home-ui .home-filter button[aria-pressed="true"] { background: var(--d-acce
     body.home-ui .home-filter:has([data-level="Avanzado"]:not([hidden])) button { padding: 0 8px; }
 }
 
-body.home-ui .home-course-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+body.home-ui .home-course-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--d-s3); }
+body.home-ui .home-course-none { grid-column: 1 / -1; margin: 0; color: var(--d-text); font: 400 0.9375rem/1.6 var(--d-font); }
 /* Tarjeta de curso: foto con marco, título en serif, ficha (duración, lecciones, nivel) y precio con «Ver curso». */
-html:root body.home-ui .card.home-course { position: relative; display: flex; flex-direction: column; overflow: hidden; padding: 0; border: 1px solid var(--d-line); border-radius: var(--d-radius); background: var(--d-card); color: var(--d-text); box-shadow: var(--d-shadow-card); transform: none; transition: border-color .2s; }
-html:root body.home-ui .card.home-course:hover { border-color: var(--d-accent); transform: none; box-shadow: var(--d-shadow-card); }
-body.home-ui .home-course-media { position: relative; margin: 12px 12px 0; aspect-ratio: 16 / 10; overflow: hidden; border-radius: var(--d-radius-sm); background: var(--d-line); }
+html:root body.home-ui .card.home-course { position: relative; display: flex; flex-direction: column; overflow: hidden; padding: 0; border: 1px solid var(--d-line); border-radius: var(--d-radius); background: var(--d-card); color: var(--d-text); box-shadow: var(--d-lift); transform: none; transition: border-color .2s, box-shadow .2s; }
+html:root body.home-ui .card.home-course:hover { border-color: var(--d-accent); transform: none; box-shadow: var(--d-lift-hover); }
+/* Toda la tarjeta lleva a la página del curso; el corazón, el estado y el botón quedan encima. */
+body.home-ui .home-course-title::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+body.home-ui .home-course-title:focus-visible { outline: none; }
+body.home-ui .home-course-title:focus-visible::after { outline: 2px solid var(--d-ring); outline-offset: -4px; }
+body.home-ui .home-course-media { position: relative; margin: var(--d-s2) var(--d-s2) 0; aspect-ratio: 16 / 10; overflow: hidden; border-radius: var(--d-radius-sm); background: var(--d-line); }
 body.home-ui .home-course-media img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease; }
 html:root body.home-ui .card.home-course:hover .home-course-media img { transform: scale(1.03); }
 @media (prefers-reduced-motion: reduce) { html:root body.home-ui .card.home-course:hover .home-course-media img { transform: none; } }
 html:root body.home-ui .card.home-course .card-badge { position: absolute; inset: 12px 12px auto auto; width: auto; max-width: calc(100% - 24px); padding: 4px 12px; border: 0; border-radius: var(--d-radius-tag); background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.75rem/1.3 var(--d-font); letter-spacing: .01em; box-shadow: 0 2px 6px var(--d-shade-soft); }
 html:root body.home-ui .card.home-course .card-badge[data-state="soon"] { background: var(--d-muted); color: var(--d-bg); box-shadow: 0 0 0 1.5px var(--d-bg), 0 2px 6px var(--d-shade-soft); } /* con borde: va sobre una lámina clara */
-body.home-ui .home-course-body { container-type: inline-size; display: flex; flex: 1; flex-direction: column; gap: 6px; padding: 16px 20px 20px; }
-html:root body.home-ui .card.home-course h3 { margin: 0 0 6px; color: var(--d-text); font: 400 1.3125rem/1.3 var(--d-font-title); letter-spacing: 0; }
+@media (min-width: 641px) { body.home-ui .home-course { container-type: inline-size; } }
+body.home-ui .home-course-body { display: flex; flex: 1; flex-direction: column; gap: 6px; padding: var(--d-s2) var(--d-s3) var(--d-s3); }
+html:root body.home-ui .card.home-course h3 { margin: 0 0 6px; color: var(--d-text); font: 400 1.3125rem/1.3 var(--d-font-title); letter-spacing: 0; overflow-wrap: anywhere; }
 html:root body.home-ui .card.home-course .home-course-label { margin: 0; color: var(--d-muted); font: 600 0.75rem/1.4 var(--d-font); opacity: .85; }
-html:root body.home-ui .card.home-course .home-course-text { flex: 1; margin: 0; color: var(--d-text); font: 400 0.8125rem/1.6 var(--d-font); opacity: .88; }
+html:root body.home-ui .card.home-course .home-course-text { flex: 1; margin: 0; color: var(--d-text); font: 400 0.8125rem/1.6 var(--d-font); opacity: .88; overflow-wrap: anywhere; }
 /* Cada dato ocupa lo que mide su texto: «Intermediate» no cabe en un tercio de la tarjeta a 320 y a 900 px. */
-body.home-ui .home-course-stats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 12px 0 0; padding: 12px 0; border-block: 1px solid var(--d-line); }
+body.home-ui .home-course-stats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: var(--d-s2) 0 0; padding: var(--d-s2) 0; border-block: 1px solid var(--d-line); }
+/* La duración sale cuando se sabe, y solo si llega a un minuto (app.js). */
+body.home-ui .home-course-stats > div:has(.home-course-time:not([data-ready])) { display: none; }
 body.home-ui .home-course-stats dt { color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); opacity: .85; }
 body.home-ui .home-course-stats dd { margin: 2px 0 0; color: var(--d-text); font: 600 0.8125rem/1.4 var(--d-font); font-variant-numeric: tabular-nums; }
 body.home-ui .home-course-stats dd.home-course-level { color: var(--d-accent); }
 /* Abajo: precio (o «Ya lo tienes» / «Próximamente») y el botón. En tarjetas angostas, si no caben juntos,
    el botón pasa a la línea de abajo en vez de cortar o partir el texto; si la tarjeta es muy angosta, a todo el ancho. */
-body.home-ui .home-course-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; margin-top: 10px; }
+body.home-ui .home-course-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px var(--d-s2); margin-top: 10px; }
+body.home-ui .home-course-bottom > :is(a, button) { position: relative; z-index: 2; }
 body.home-ui .home-course-bottom > :is(.home-course-notify, .home-course-continue) { flex: none; }
-@container (max-width: 250px) { body.home-ui .home-course-bottom > :is(a, button) { flex: 1 1 100%; } }
-body.home-ui .home-course-price-box { display: flex; flex-direction: column; min-width: 0; }
+@container (max-width: 292px) { body.home-ui .home-course-bottom > :is(a, button) { flex: 1 1 100%; } }
+body.home-ui .home-course-price-box { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 body.home-ui .home-course-price-label { color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); opacity: .85; }
 body.home-ui .home-course-price { color: var(--d-text); font: 700 1.25rem/1.25 var(--d-font); font-variant-numeric: tabular-nums; }
 body.home-ui .home-course-price s { color: var(--d-muted); font-size: .8125rem; font-weight: 400; }
@@ -119,51 +128,50 @@ body.home-ui .home-blog-all:hover { color: var(--d-accent); }
 /* ── Preguntas frecuentes ── */
 /* Testimonios y preguntas van al centro y más angostos: a todo lo ancho las tarjetas se ven estiradas. */
 /* Las preguntas frecuentes van dentro de «Escríbenos», debajo de su texto (columna izquierda). */
-body.home-ui .home-write-faq { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--d-line); scroll-margin-top: 90px; }
+body.home-ui .home-write-faq { margin-top: var(--d-s4); padding-top: var(--d-s4); border-top: 1px solid var(--d-line); scroll-margin-top: 90px; }
 body.home-ui .home-write-faq .d-eyebrow { margin-bottom: 8px; }
 body.home-ui .home-write-faq-title { margin: 0 0 16px; color: var(--d-text); font: 400 1.5rem/1.25 var(--d-font-title); }
-body.home-ui .home-accordion { display: flex; flex-direction: column; gap: 12px; }
-body.home-ui .home-accordion details { padding: 20px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-card); }
-body.home-ui .home-accordion summary { display: flex; align-items: baseline; gap: 8px; color: var(--d-text); font: 500 0.9375rem/1.5 var(--d-font); cursor: pointer; list-style: none; }
+body.home-ui .home-accordion { display: flex; flex-direction: column; gap: var(--d-s2); }
+body.home-ui .home-accordion details { padding: var(--d-s3); border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-card); }
+body.home-ui .home-accordion summary { display: flex; align-items: baseline; gap: 8px; color: var(--d-text); font: 500 0.9375rem/1.5 var(--d-font); overflow-wrap: anywhere; cursor: pointer; list-style: none; }
 body.home-ui .home-accordion summary::-webkit-details-marker { display: none; }
 body.home-ui .home-accordion summary::before { content: ""; flex: none; width: 0; height: 0; border-block: 5px solid transparent; border-left: 8px solid currentColor; transition: rotate .2s; }
 body.home-ui .home-accordion details[open] > summary::before { rotate: 90deg; }
-body.home-ui .home-accordion p { margin: 12px 0 0; color: var(--d-muted); font: 400 0.8125rem/1.625 var(--d-font); }
+body.home-ui .home-accordion p { margin: var(--d-s2) 0 0; color: var(--d-muted); font: 400 0.8125rem/1.625 var(--d-font); }
+/* Lo que se abre en su misma tarjeta (una pregunta, lo opcional del boletín) baja un poco al aparecer. */
+@media (prefers-reduced-motion: no-preference) { html:root:not([data-a11y-calm]) :is(.home-accordion, .blog-newsletter) details[open] > summary + * { animation: d-abre 220ms ease-out; } }
+@keyframes d-abre { from { opacity: 0; transform: translateY(-8px); } }
+/* La garantía, junto a «¿Cómo pago?» y en el cierre: lo mismo que dicen las condiciones (js/legal.js). */
+body.home-ui .home-guarantee { margin: var(--d-s2) 0 0; color: var(--d-muted); font: 400 0.8125rem/1.6 var(--d-font); }
+@media (max-width: 640px) { body.home-ui .home-close .home-guarantee { display: none; } } /* las preguntas, que también la dicen, vienen enseguida */
+body.home-ui .home-guarantee strong { color: var(--d-text); font-weight: 600; }
+body.home-ui .home-guarantee a { color: var(--d-accent); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ── Escríbenos (formulario de feedback.js) ── */
-body.home-ui .home-write { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: start; padding: 40px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card-alt); scroll-margin-top: 90px; }
+body.home-ui .home-write { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: calc(var(--d-s3) + var(--d-s4)); align-items: start; padding: var(--d-s4); border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card-alt); box-shadow: var(--d-lift); scroll-margin-top: 90px; }
 body.home-ui .home-write-head .d-eyebrow { margin-bottom: 12px; }
 body.home-ui .home-write-head .d-lead { margin-top: 12px; font-size: 0.875rem; }
-body.home-ui #home-feedback .feedback-form { gap: 20px; color: var(--d-text); font-family: var(--d-font); }
-body.home-ui #home-feedback .feedback-kinds legend { margin-bottom: 8px; color: var(--d-text); font: 500 0.8125rem/1.4 var(--d-font); }
-body.home-ui #home-feedback .feedback-kinds { gap: 8px; }
-body.home-ui #home-feedback .feedback-kind span { min-height: 36px; padding: 0 14px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-tag); background: var(--d-field); color: var(--d-text); font: 500 0.75rem/1 var(--d-font); }
-body.home-ui #home-feedback .feedback-kind:hover span { border-color: var(--d-accent); }
-body.home-ui #home-feedback .feedback-kind input:checked + span { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); font-weight: 600; }
-body.home-ui #home-feedback .feedback-kind input:focus-visible + span { outline: 2px solid var(--d-accent); outline-offset: 2px; }
-body.home-ui #home-feedback .feedback-hint { margin-top: -12px; color: var(--d-muted); font: 400 0.75rem/1.5 var(--d-font); }
-body.home-ui #home-feedback .feedback-row { gap: 16px; }
-body.home-ui #home-feedback .feedback-row:first-of-type { grid-template-columns: minmax(0, 384px) minmax(0, 1fr); }
-body.home-ui #home-feedback .feedback-field { gap: 6px; color: var(--d-text); font: 500 0.8125rem/1.4 var(--d-font); }
+body.home-ui #home-feedback { min-width: 0; }
+body.home-ui #home-feedback .feedback-form { color: var(--d-text); font-family: var(--d-font); }
+body.home-ui #home-feedback .feedback-topics { font: 500 0.8125rem/1.4 var(--d-font); }
+body.home-ui #home-feedback .feedback-field { gap: var(--d-s1); color: var(--d-text); font: 500 0.8125rem/1.4 var(--d-font); }
 body.home-ui #home-feedback .feedback-field :is(input, select, textarea) { box-sizing: border-box; min-height: 46px; padding: 10px 16px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-field); color: var(--d-text); font: 400 0.875rem/1.5 var(--d-font); box-shadow: none; }
-/* La flecha de «Tema», dibujada como en el catálogo y el pago. */
-body.home-ui #home-feedback .feedback-field select { padding-right: 36px; appearance: none; -webkit-appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--d-muted) 50%), linear-gradient(135deg, var(--d-muted) 50%, transparent 50%); background-position: calc(100% - 20px) 20px, calc(100% - 15px) 20px; background-size: 5px 5px; background-repeat: no-repeat; }
 body.home-ui #home-feedback .feedback-field textarea { min-height: 120px; padding-block: 12px; }
 body.home-ui #home-feedback .feedback-field ::placeholder { color: color-mix(in srgb, var(--d-muted) 90%, transparent); }
 body.home-ui #home-feedback .feedback-field :is(input, select, textarea):focus { border-color: var(--d-accent); outline: 1px solid var(--d-accent); box-shadow: none; }
 body.home-ui #home-feedback .feedback-count { color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); }
-body.home-ui #home-feedback .feedback-check { gap: 10px; color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); }
-body.home-ui #home-feedback .feedback-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--d-accent); }
-body.home-ui #home-feedback .feedback-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-body.home-ui #home-feedback .feedback-submit { min-height: 44px; padding: 0 24px; border: 0; border-radius: var(--d-radius-btn); background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.875rem/1 var(--d-font); cursor: pointer; }
-body.home-ui #home-feedback .feedback-submit:hover { background: var(--d-accent-hover); }
+body.home-ui #home-feedback .feedback-check { gap: 10px; min-height: 44px; color: var(--d-text); font: 400 0.875rem/1.4 var(--d-font); }
+body.home-ui #home-feedback .feedback-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--d-accent); }
 body.home-ui #home-feedback .feedback-status { margin: 0; color: var(--d-text); font-size: 0.8125rem; }
-body.home-ui #home-feedback .feedback-privacy { margin: -8px 0 0; color: var(--d-muted); font: 400 0.75rem/1.5 var(--d-font); }
+body.home-ui #home-feedback .feedback-privacy { margin: 0; color: var(--d-muted); font: 400 0.75rem/1.5 var(--d-font); }
+
+/* Las preguntas miden más que el formulario: al bajar, el formulario las acompaña. */
+@media (min-width: 1024px) and (min-height: 700px) { body.home-ui #home-feedback { position: sticky; top: 96px; } }
 
 /* ── Tableta ── */
 @media (max-width: 1023px) {
     body.home-ui .home-hero-grid { grid-template-columns: 1fr; gap: 40px; padding-block: 56px; }
-    body.home-ui .home-write { grid-template-columns: 1fr; gap: 32px; }
+    body.home-ui .home-write { grid-template-columns: 1fr; gap: var(--d-s4); }
 }
 @media (max-width: 860px) {
     body.home-ui .home-head { flex-direction: column; align-items: flex-start; }
@@ -188,14 +196,13 @@ body.home-ui #home-feedback .feedback-privacy { margin: -8px 0 0; color: var(--d
     body.home-ui .home-facts strong { font-size: min(1.25rem, 5.4vw); overflow-wrap: anywhere; }
     body.home-ui .home-hero-card figcaption { padding: 16px; }
     body.home-ui .home-write { padding: 24px 16px; }
-    body.home-ui #home-feedback .feedback-row, body.home-ui #home-feedback .feedback-row:first-of-type { grid-template-columns: 1fr; }
 }
 
 /* ── Oportunidades y experiencias educativas ──
    Pieza de marca: verde bosque, carbón, lima y blanco; en los modos negro y café toma los fondos de
    ese modo (las líneas de contorno son blancas y casi transparentes, sirven en cualquiera). */
-body.home-ui .home-xp { --xp-panel: #005044; --xp-dark: #26332F; display: grid; grid-template-columns: 7fr 5fr; overflow: hidden; border: 1px solid var(--d-line); border-radius: 24px; box-shadow: 0 24px 60px -15px rgba(0, 0, 0, .45); color: #F3F5ED; }
-body.home-ui .home-xp-brand { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 64px; min-height: 420px; padding: 48px; isolation: isolate; overflow: hidden; background: var(--xp-panel); }
+body.home-ui .home-xp { --xp-panel: #005044; --xp-dark: #26332F; display: grid; grid-template-columns: 7fr 5fr; overflow: hidden; border: 1px solid var(--d-line); border-radius: 24px; box-shadow: var(--d-lift); color: #F3F5ED; }
+body.home-ui .home-xp-brand { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: var(--d-s4); min-height: 340px; padding: var(--d-s4); isolation: isolate; overflow: hidden; background: var(--xp-panel); }
 /* Fotos de Costa Rica que se alternan (sales.js): fundido de 1,2 s y zoom lento mientras se ve cada una. */
 body.home-ui .home-xp-slides { position: absolute; inset: 0; z-index: -2; }
 body.home-ui .home-xp-slides img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.02); transition: opacity 1.2s ease; }
@@ -221,15 +228,23 @@ body.home-ui .home-xp-statement { display: flex; flex-direction: column; gap: 20
 html:root body.home-ui .home-xp .home-xp-title { margin: 0; color: #F3F5ED; font: 700 clamp(2.125rem, 4vw, 2.75rem)/1.12 var(--d-font); letter-spacing: -.02em; }
 body.home-ui .home-xp em { color: #D9EE92; font-style: normal; }
 body.home-ui .home-xp-bar { display: block; width: 176px; height: 12px; background: #D9EE92; }
-body.home-ui .home-xp-list { display: flex; flex-direction: column; justify-content: center; gap: 24px; padding: 40px; background: var(--xp-dark); }
+body.home-ui .home-xp-list { display: flex; flex-direction: column; justify-content: center; gap: var(--d-s3); padding: var(--d-s4); background: var(--xp-dark); }
 body.home-ui .home-xp-heading { margin: 0; color: #F3F5ED; font: 700 clamp(1.125rem, 1.8vw, 1.25rem)/1.3 var(--d-font); letter-spacing: .03em; text-transform: uppercase; }
 body.home-ui .home-xp-heading > span { display: inline-block; margin-top: 2px; padding: 2px 8px; background: var(--xp-panel); }
-body.home-ui .home-xp-items { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; }
-body.home-ui .home-xp-items li { display: grid; grid-template-columns: 48px 1fr; grid-template-rows: auto auto auto; column-gap: 20px; row-gap: 8px; align-items: center; padding: 16px 20px; border-radius: 12px; background: var(--xp-panel); }
+body.home-ui .home-xp-items { display: flex; flex-direction: column; gap: var(--d-s2); margin: 0; padding: 0; list-style: none; }
+body.home-ui .home-xp-items li { position: relative; display: grid; grid-template-columns: 48px 1fr; grid-template-rows: auto auto auto; column-gap: var(--d-s3); row-gap: var(--d-s1); align-items: center; padding: var(--d-s2) var(--d-s3); border-radius: 12px; background: var(--xp-panel); }
 body.home-ui .home-xp-items img { grid-row: 1 / 4; width: 48px; height: 48px; object-fit: contain; }
 body.home-ui .home-xp-number { color: #D9EE92; font: 700 0.875rem/1 var(--d-font); font-variant-numeric: tabular-nums; }
 body.home-ui .home-xp-line { display: block; height: 4px; background: #F3F5ED; }
 body.home-ui .home-xp-items strong { color: #F3F5ED; font: 700 0.8125rem/1.35 var(--d-font); letter-spacing: .06em; text-transform: uppercase; }
+/* Cada experiencia lleva a donde se consigue; toda la fila se toca. */
+body.home-ui .home-xp-items small { grid-column: 2; color: #D9EE92; font: 500 0.8125rem/1.35 var(--d-font); }
+body.home-ui .home-xp-items a { display: flex; align-items: center; justify-content: space-between; gap: var(--d-s2); color: inherit; text-decoration: none; }
+body.home-ui .home-xp-items li:hover a { color: #D9EE92; }
+body.home-ui .home-xp-items a::after { content: ""; flex: none; width: 18px; height: 18px; background: #D9EE92; -webkit-mask: var(--d-icon-arrow) center / contain no-repeat; mask: var(--d-icon-arrow) center / contain no-repeat; }
+body.home-ui .home-xp-items a::before { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+body.home-ui .home-xp-items a:focus-visible { outline: none; }
+body.home-ui .home-xp-items a:focus-visible::before { outline: 2px solid #D9EE92; outline-offset: -4px; }
 
 html:root[data-theme="black"] body.home-ui .home-xp, html:root[data-theme="brown"] body.home-ui .home-xp { --xp-panel: var(--d-card); --xp-dark: var(--d-alt); }
 
@@ -262,24 +277,24 @@ html:root[data-theme="brown"] body.home-ui .home-testimonials {
     --q3-bg: #5A4336; --q3-ink: #F6EBDD; --q3-mark: #EBB66E; --q3-shape: #664D3E;
     --q4-bg: #C9A27A; --q4-ink: #2A2121; --q4-mark: #4A3426; --q4-shape: #BC946B;
 }
-body.home-ui .home-quotes-top { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 32px; padding-right: calc(clamp(32px, 4vw, 72px) + 112px); }
+body.home-ui .home-quotes-top { display: flex; flex-direction: column; align-items: flex-start; gap: var(--d-s1); margin-bottom: var(--d-s4); padding-right: calc(clamp(32px, 4vw, 72px) + 112px); }
 body.home-ui :is(.home-quotes-note, .home-quotes-real) { margin: 0; color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
 body.home-ui .home-quote-carousel { --quote-pad: calc(max(0px, (100% - 1600px) / 2) + clamp(32px, 4vw, 72px)); position: relative; }
-body.home-ui .home-quote-track { display: grid; grid-auto-columns: clamp(272px, 30vw, 400px); grid-auto-flow: column; gap: 24px; margin: 0; padding: 4px var(--quote-pad) 12px; overflow-x: auto; overscroll-behavior-x: contain; list-style: none; scroll-padding-inline: var(--quote-pad); scroll-snap-type: x mandatory; scrollbar-width: none; }
+body.home-ui .home-quote-track { display: grid; grid-auto-columns: clamp(272px, 30vw, 400px); grid-auto-flow: column; gap: var(--d-s3); margin: 0; padding: 4px var(--quote-pad) 12px; overflow-x: auto; overscroll-behavior-x: contain; list-style: none; scroll-padding-inline: var(--quote-pad); scroll-snap-type: x mandatory; scrollbar-width: none; }
 body.home-ui .home-quote-track::-webkit-scrollbar { display: none; }
 body.home-ui .home-quote-track:focus-visible { outline: 3px solid var(--d-accent); outline-offset: -3px; }
-body.home-ui .home-quote-card { --quote-bg: var(--q1-bg); --quote-ink: var(--q1-ink); --quote-mark: var(--q1-mark); --quote-shape: var(--q1-shape); position: relative; display: flex; min-height: 350px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--quote-ink) 14%, transparent); border-radius: 24px; background: var(--quote-bg); color: var(--quote-ink); scroll-snap-align: start; }
+body.home-ui .home-quote-card { --quote-bg: var(--q1-bg); --quote-ink: var(--q1-ink); --quote-mark: var(--q1-mark); --quote-shape: var(--q1-shape); position: relative; display: flex; min-height: 350px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--quote-ink) 14%, transparent); border-radius: 24px; background: var(--quote-bg); color: var(--quote-ink); box-shadow: var(--d-lift); scroll-snap-align: start; }
 body.home-ui .home-quote-card.is-tone-2 { --quote-bg: var(--q2-bg); --quote-ink: var(--q2-ink); --quote-mark: var(--q2-mark); --quote-shape: var(--q2-shape); }
 body.home-ui .home-quote-card.is-tone-3 { --quote-bg: var(--q3-bg); --quote-ink: var(--q3-ink); --quote-mark: var(--q3-mark); --quote-shape: var(--q3-shape); }
 body.home-ui .home-quote-card.is-tone-4 { --quote-bg: var(--q4-bg); --quote-ink: var(--q4-ink); --quote-mark: var(--q4-mark); --quote-shape: var(--q4-shape); }
 body.home-ui .home-quote-shape { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--quote-shape); stroke: var(--quote-shape); stroke-width: 36; stroke-linejoin: round; pointer-events: none; }
-body.home-ui .home-quote-card figure { position: relative; display: flex; flex: 1; flex-direction: column; gap: 14px; margin: 0; padding: 32px 32px 30px; }
+body.home-ui .home-quote-card figure { position: relative; display: flex; flex: 1; flex-direction: column; gap: var(--d-s2); margin: 0; padding: var(--d-s4); }
 body.home-ui .home-quote-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 body.home-ui .home-quote-mark { height: .62em; color: var(--quote-mark); font: 500 4.5rem/1 var(--d-font-title); user-select: none; }
 body.home-ui .home-quote-badge { padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--quote-ink) 45%, transparent); border-radius: 999px; background: var(--quote-bg); color: var(--quote-ink); font: 600 0.6875rem/1.3 var(--d-font); letter-spacing: .04em; }
 body.home-ui .home-quote-card blockquote { margin: 0; }
 body.home-ui .home-quote-card blockquote p { margin: 0; color: var(--quote-ink); font: 500 clamp(1.3rem, 1.6vw, 1.5rem)/1.28 var(--d-font-title); text-wrap: pretty; }
-body.home-ui .home-quote-card figcaption { margin-top: auto; padding-top: 20px; }
+body.home-ui .home-quote-card figcaption { margin-top: auto; padding-top: var(--d-s3); overflow-wrap: anywhere; }
 body.home-ui .home-quote-card figcaption strong { display: block; color: var(--quote-ink); font: 700 0.9375rem/1.3 var(--d-font); }
 body.home-ui .home-quote-card figcaption small { display: block; margin-top: 2px; color: var(--quote-ink); font: 400 0.8125rem/1.4 var(--d-font); opacity: .85; }
 /* Opiniones publicadas: estrellas en vez de la etiqueta «Ejemplo». Las largas, con letra más pequeña y recortadas hasta que se abren. */
@@ -342,9 +357,8 @@ body.home-ui .home-assure li { display: inline-flex; align-items: center; gap: 8
 body.home-ui .home-assure .home-icon { width: 16px; height: 16px; color: var(--d-accent); }
 
 /* Cómo funciona: cuatro pasos unidos por una línea, que termina en el último ícono. */
-body.home-ui .home-how-head { margin-bottom: 40px; }
-body.home-ui .home-steps { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
-body.home-ui .home-steps::before { content: ""; position: absolute; top: 24px; left: 48px; right: calc((100% - 72px) / 4); height: 1px; background: var(--d-line-strong); }
+body.home-ui .home-steps { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--d-s3); margin: 0; padding: 0; list-style: none; counter-reset: none; }
+body.home-ui .home-steps::before { content: ""; position: absolute; top: 24px; left: 48px; right: calc((100% - var(--d-s3) * 3) / 4); height: 1px; background: var(--d-line-strong); }
 body.home-ui .home-step { position: relative; display: flex; flex-direction: column; gap: 8px; }
 body.home-ui .home-step-top { display: flex; align-items: center; margin-bottom: 12px; }
 body.home-ui .home-step-icon { display: inline-grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-sm); background: var(--d-card); color: var(--d-accent); }
@@ -355,7 +369,7 @@ body.home-ui .home-step p { margin: 0; color: var(--d-muted); font: 400 0.875rem
 
 /* Tu campus: texto con funciones a la izquierda, vista de ejemplo a la derecha. */
 body.home-ui .home-inside-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
-body.home-ui .home-features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; margin: 32px 0; padding: 0; list-style: none; }
+body.home-ui .home-features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--d-s3); margin: var(--d-s4) 0; padding: 0; list-style: none; }
 body.home-ui .home-features li { display: flex; gap: 12px; }
 body.home-ui .home-features .home-icon { margin-top: 2px; color: var(--d-accent); }
 body.home-ui .home-features strong { display: block; color: var(--d-text); font: 500 0.9375rem/1.4 var(--d-font); }
@@ -363,7 +377,7 @@ body.home-ui .home-features span { display: block; margin-top: 4px; color: var(-
 
 /* El aire de abajo es para el certificado: así no tapa la nota de ejemplo. */
 body.home-ui .home-preview { position: relative; margin: 0; padding: 0 0 104px; }
-body.home-ui .home-preview-window { overflow: hidden; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-bg); box-shadow: var(--d-shadow-card); }
+body.home-ui .home-preview-window { overflow: hidden; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-bg); box-shadow: var(--d-lift); }
 body.home-ui .home-preview-bar { display: flex; align-items: center; gap: 6px; padding: 12px 16px; border-bottom: 1px solid var(--d-line); background: var(--d-card); }
 body.home-ui .home-preview-bar > span { width: 8px; height: 8px; border-radius: 50%; background: var(--d-line-strong); }
 body.home-ui .home-preview-bar em { margin-left: 8px; color: var(--d-muted); font: 500 0.75rem/1 var(--d-font); font-style: normal; }
@@ -396,14 +410,16 @@ body.home-ui .home-cert > span { color: #26332F; font: 500 0.875rem/1.4 var(--d-
 body.home-ui .home-preview-note-label { margin-top: 16px; max-width: calc(100% - 288px); color: var(--d-muted); font: 400 0.75rem/1.5 var(--d-font); }
 
 /* Para quién: tres tarjetas iguales. */
-body.home-ui .home-audience .home-head { margin-bottom: 32px; }
-body.home-ui .home-audience-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 0; padding: 0; list-style: none; }
-body.home-ui .home-audience-card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--d-radius); background: var(--d-card); }
+body.home-ui .home-audience-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--d-s3); margin: 0; padding: 0; list-style: none; }
+body.home-ui .home-audience-card { position: relative; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--d-radius); background: var(--d-card); box-shadow: var(--d-lift); transition: border-color .2s, box-shadow .2s; }
+/* Toda la tarjeta lleva a donde dice su enlace. */
+body.home-ui .home-audience-card:hover { border-color: var(--d-accent); box-shadow: var(--d-lift-hover); }
+body.home-ui .home-audience-link::before { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 /* Foto arriba, con el ícono montado sobre su borde inferior. */
-body.home-ui .home-audience-media { position: relative; margin: 12px 12px 0; }
+body.home-ui .home-audience-media { position: relative; margin: var(--d-s2) var(--d-s2) 0; }
 body.home-ui .home-audience-media img { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; border-radius: var(--d-radius-sm); object-fit: cover; }
 body.home-ui .home-audience-media .home-step-icon { position: absolute; left: 16px; bottom: -24px; background: var(--d-card); }
-body.home-ui .home-audience-body { display: flex; flex: 1; flex-direction: column; gap: 8px; padding: 40px 24px 24px; }
+body.home-ui .home-audience-body { display: flex; flex: 1; flex-direction: column; gap: var(--d-s1); padding: calc(24px + var(--d-s2)) var(--d-s3) var(--d-s3); }
 body.home-ui .home-audience-points { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 0; padding: 16px 0 0; border-top: 1px solid var(--d-line); list-style: none; }
 body.home-ui .home-audience-points li { display: flex; align-items: flex-start; gap: 8px; color: var(--d-text); font: 400 0.8125rem/1.5 var(--d-font); }
 body.home-ui .home-audience-points .home-icon { width: 16px; height: 16px; margin-top: 2px; color: var(--d-accent); }
@@ -415,11 +431,11 @@ html:root body.home-ui .home-audience-card h3 { margin: 0; color: var(--d-text);
 body.home-ui .home-audience-card p { margin: 0; color: var(--d-muted); font: 400 0.875rem/1.6 var(--d-font); }
 
 /* Cierre: una tarjeta ancha con la invitación y dos botones. Las curvas de nivel toman el color de acento de cada modo. */
-body.home-ui .home-close-card { position: relative; isolation: isolate; display: flex; overflow: hidden; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 48px; padding: 40px 48px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-hero); }
+body.home-ui .home-close-card { position: relative; isolation: isolate; display: flex; overflow: hidden; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--d-s3) var(--d-s4); padding: var(--d-s4); border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-hero); box-shadow: var(--d-lift); }
 /* Dos máscaras cruzadas: el dibujo y un fundido hacia el texto. Con una sola, el dibujo terminaba en un corte recto. */
 body.home-ui .home-close-card::before { --fade: linear-gradient(90deg, transparent 30%, #000 78%); content: ""; position: absolute; inset: 0; z-index: -1; background: var(--d-accent); -webkit-mask: url("../media/contornos.svg") right center / cover no-repeat, var(--fade); mask: url("../media/contornos.svg") right center / cover no-repeat, var(--fade); -webkit-mask-composite: source-in; mask-composite: intersect; }
 body.home-ui .home-close-card > div:first-child { flex: 1 1 420px; }
-body.home-ui .home-close-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+body.home-ui .home-close-actions { display: flex; flex-wrap: wrap; gap: var(--d-s2); }
 body.home-ui .home-close-actions .d-btn { min-height: 46px; }
 
 @media (max-width: 1024px) {
@@ -448,6 +464,8 @@ body.home-ui .home-close-actions .d-btn { min-height: 46px; }
     body.home-ui .home-close-card::before { --fade: linear-gradient(180deg, transparent 25%, #000 90%); }
     body.home-ui .home-audience-body { padding: 36px 20px 20px; }
 }
+/* En el celular todo va sobre una sola superficie (celular-portada.css): sin sombra. */
+@media (max-width: 640px) { body.home-ui :is(.home-write, .home-audience-card, .home-quote-card, .home-close-card) { box-shadow: none; } }
 /* Con el texto grande nada se sale a lo ancho. */
 body.home-ui .home-preview, body.home-ui .home-preview-course > div, body.home-ui .home-step, body.home-ui .home-features li > div { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 640px) { body.home-ui .home-cert { transform: none; } }
@@ -465,11 +483,11 @@ body.home-ui .home-preview, body.home-ui .home-preview-course > div, body.home-u
     body.home-ui .has-main .home-audience-card:not(.is-main) .home-audience-link { padding-top: 6px; }
 }
 /* Con el corazón de favoritos arriba a la derecha, el estado del curso pasa a la izquierda. */
-html:root body.home-ui .card.home-course .card-badge { inset: 14px auto auto 12px; max-width: calc(100% - 80px); }
+html:root body.home-ui .card.home-course .card-badge { inset: 14px auto auto 12px; z-index: 2; max-width: calc(100% - 80px); }
 
 /* Público principal (estudiantes y recién graduados): tarjeta grande con borde de acento, etiqueta
    «Empieza aquí» y botón. Los otros dos públicos quedan a la derecha, más pequeños y sin tanto peso. */
-html:root body.home-ui .home-audience-card.is-main { border: 2px solid var(--d-accent); box-shadow: 0 18px 40px -24px color-mix(in srgb, var(--d-accent) 55%, transparent); }
+html:root body.home-ui .home-audience-card.is-main { border: 2px solid var(--d-accent); }
 html:root body.home-ui .home-audience-card.is-main h3 { font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2rem); }
 html:root body.home-ui .home-audience-card.is-main p { color: var(--d-text); font-size: 1rem; }
 body.home-ui .home-audience-tag { align-self: flex-start; padding: 4px 12px; border-radius: var(--d-radius-tag); background: var(--d-accent); color: var(--d-accent-ink); font: 600 0.75rem/1.3 var(--d-font); letter-spacing: .02em; }
@@ -484,13 +502,13 @@ html:root body.home-ui .has-main .home-audience-card:not(.is-main) h3 { font-siz
     /* La foto toma el alto que sobra: la tarjeta principal mide lo mismo que las dos de al lado. */
     body.home-ui .home-audience-card.is-main .home-audience-media { flex: 1 1 0; min-height: 270px; }
     body.home-ui .home-audience-card.is-main .home-audience-media img { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
-    body.home-ui .home-audience-card.is-main .home-audience-body { padding: 44px 32px 32px; gap: 12px; }
+    body.home-ui .home-audience-card.is-main .home-audience-body { padding: calc(24px + var(--d-s3)) var(--d-s4) var(--d-s4); gap: var(--d-s2); }
     /* Los secundarios, en horizontal: foto pequeña a la izquierda. */
     body.home-ui .has-main .home-audience-card:not(.is-main) { flex-direction: row; }
-    body.home-ui .has-main .home-audience-card:not(.is-main) .home-audience-media { flex: 0 0 34%; margin: 12px 0 12px 12px; }
+    body.home-ui .has-main .home-audience-card:not(.is-main) .home-audience-media { flex: 0 0 34%; margin: var(--d-s2) 0 var(--d-s2) var(--d-s2); }
     body.home-ui .has-main .home-audience-card:not(.is-main) .home-audience-media img { height: 100%; aspect-ratio: auto; }
     body.home-ui .has-main .home-audience-card:not(.is-main) .home-step-icon { display: none; }
-    body.home-ui .has-main .home-audience-card:not(.is-main) .home-audience-body { padding: 20px 24px; }
+    body.home-ui .has-main .home-audience-card:not(.is-main) .home-audience-body { padding: var(--d-s3); }
 }
 @media (min-width: 641px) and (max-width: 1024px) { body.home-ui .home-audience-card.is-main { grid-column: 1 / -1; } }
 

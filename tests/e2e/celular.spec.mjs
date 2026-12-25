@@ -281,6 +281,7 @@ test('la portada: con el teclado abierto, «Avísame» queda encima de él y los
     await page.goto('/index.html');
     await page.locator('[data-notify]').first().click();
     const dialog = page.locator('#notify-dialog');
+    await dialog.locator('.notify-more summary').click();
     await dialog.locator('#notify-phone').click();
     await keyboard(page, 340);
     await expect.poll(async () => { const box = await dialog.boundingBox(); return Math.round(box.y + box.height); }).toBe(504);

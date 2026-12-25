@@ -20,6 +20,24 @@ html:root[data-theme="light"] { --d-danger: #B3261E; --d-success: #1B6E3C; --d-w
 html:root[data-theme="black"] { --d-field-line: #7A7C76; }
 html:root[data-theme="brown"] { --d-field-line: #9A8878; }
 
+/* Medidas y profundidad: las mismas en el sitio, el campus, la clase y el panel. */
+:root {
+    /* Espacios: cada uno es la suma de los dos anteriores. 8 entre lo que es una sola cosa, 13 entre lo que va junto, 21 entre
+       grupos y 34 entre bloques. No reemplazan lo de 1 a 6 px ni las alturas de botones y campos. */
+    --d-s1: 8px;
+    --d-s2: 13px;
+    --d-s3: 21px;
+    --d-s4: 34px;
+    /* Línea fina alrededor de un bloque, luz en su borde de arriba y sombra suave, que crece un poco al pasar el cursor. */
+    --d-edge: color-mix(in srgb, var(--d-text, var(--color-text-primary)) 14%, transparent);
+    --d-shine: rgba(255, 255, 255, .07);
+    --d-lift: inset 0 1px 0 var(--d-shine), 2px 4px 12px rgba(0, 0, 0, .08);
+    --d-lift-hover: inset 0 1px 0 var(--d-shine), 2px 4px 16px rgba(0, 0, 0, .16);
+    /* Sombra bajo un texto que va encima de una foto. */
+    --d-scrim: linear-gradient(to top, rgba(0, 0, 0, .72), rgba(0, 0, 0, .38) 45%, transparent);
+}
+html:root[data-theme="light"] { --d-shine: rgba(255, 255, 255, .6); }
+
 :root:not([data-theme="light"]) {
     color-scheme: dark;
     --natural-white: #005044;
@@ -394,3 +412,87 @@ html:root .ask p { margin: .625rem 0 0; color: color-mix(in srgb, var(--ask-soft
 @media (forced-colors: active) {
     :is([aria-pressed="true"], [aria-selected="true"], [aria-current]:not([aria-current="false"])):not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
 }
+
+/* ── Un botón que está trabajando ── (js/feel.js) un círculo que gira junto a «Guardando…». Sin movimiento, queda quieto y el texto lo dice. */
+.is-working[aria-busy="true"]::before { content: ""; display: inline-block; flex: none; box-sizing: border-box; width: 1em; height: 1em; margin-right: .55em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -.12em; }
+@media (prefers-reduced-motion: no-preference) {
+    html:root:not([data-a11y-calm]) .is-working[aria-busy="true"]::before { animation: d-gira .8s linear infinite; }
+}
+@keyframes d-gira { to { transform: rotate(1turn); } }
+
+/* ── Paneles que nacen del botón que los abrió ── crecen desde su esquina y se van más rápido de lo que llegan. Quien los usa pone
+   `fx-drop` y, si no salen de arriba a la derecha, `--fx-from`. Se cierran con [hidden]: en ese momento ya no se pueden tocar. */
+@media (prefers-reduced-motion: no-preference) and (min-width: 641px) {
+    html:root:not([data-a11y-calm]) .fx-drop:not([hidden]) { transform-origin: var(--fx-from, top right); animation: d-nace 180ms cubic-bezier(.2, .8, .2, 1); }
+}
+@keyframes d-nace { from { opacity: 0; transform: scale(.94); } }
+
+/* ── Un título que se descubre ── una sola vez, con una sombra que se corre. El texto está desde el principio. */
+@media (prefers-reduced-motion: no-preference) {
+    html:root:not([data-a11y-calm]) .fx-reveal { -webkit-mask: linear-gradient(100deg, #000 40%, rgba(0, 0, 0, .25) 60%) 0 0 / 300% 100% no-repeat; mask: linear-gradient(100deg, #000 40%, rgba(0, 0, 0, .25) 60%) 0 0 / 300% 100% no-repeat; animation: d-descubre 600ms ease-out; }
+}
+@keyframes d-descubre { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } }
+
+/* ── Una pregunta por pantalla ── (js/steps.js) */
+.st-progress { display: grid; gap: var(--d-s1); scroll-margin-top: calc(var(--top-bar, 107px) + 8px); }
+.st-count { margin: 0; color: var(--d-muted, var(--color-text-muted)); font: 500 0.8125rem/1.4 var(--d-font, inherit); font-variant-numeric: tabular-nums; }
+.st-bar { height: 4px; overflow: hidden; border-radius: 999px; background: var(--d-line-strong, var(--color-border)); }
+.st-bar i { display: block; height: 100%; background: var(--d-accent, var(--color-accent)); transform-origin: left; }
+/* En alto contraste los dos tonos son muy claros: lo que falta queda vacío, solo con su borde. */
+html:root[data-a11y-colors="contrast"] .st-bar { box-sizing: border-box; height: 8px; border: 1px solid var(--d-line-strong, var(--color-border)); background: none; }
+.st-step { box-sizing: border-box; min-width: 0; margin: 0; padding: 0; border: 0; }
+.st-step[hidden], .st-nav [hidden] { display: none; }
+/* Mientras llega el código se ve solo la primera pregunta, para que la página no salte; sin JavaScript, todas. */
+@media (scripting: enabled) { form:not(.st-steps) > .st-step ~ .st-step { display: none; } }
+.st-step > legend { float: left; width: 100%; margin: 0 0 var(--d-s1); padding: 0; color: var(--d-text, inherit); font: 400 min(1.625rem, 8vw)/1.25 var(--d-font-title, inherit); letter-spacing: -.01em; outline: 0; overflow-wrap: anywhere; text-wrap: balance; }
+.st-step > legend + * { clear: both; }
+.st-step > legend:not(:has(+ .st-help)) { margin-bottom: var(--d-s3); }
+html:root[data-a11y-readable] .st-step > legend { font-family: var(--d-font, inherit); }
+.st-help { margin: 0 0 var(--d-s3); color: var(--d-muted, var(--color-text-muted)); font: 400 0.9375rem/1.55 var(--d-font, inherit); }
+/* Respuestas como tarjetas: toda la tarjeta se toca. */
+.st-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr)); gap: var(--d-s2); }
+.st-card, .st-chip { --d-line-strong: var(--d-field-line); position: relative; box-sizing: border-box; min-width: 0; margin: 0; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn, 16px); background: var(--d-field-alt, var(--color-surface)); box-shadow: var(--d-lift); color: var(--d-text, inherit); font: 500 0.9375rem/1.35 var(--d-font, inherit); cursor: pointer; transition: box-shadow .18s; }
+.st-card { display: flex; align-items: center; gap: var(--d-s2); min-height: 64px; padding: var(--d-s2); }
+:is(.st-card, .st-chip):hover { border-color: var(--d-accent, var(--color-accent)); box-shadow: var(--d-lift-hover); }
+.st-card:has(input:checked) { border-color: var(--d-accent, var(--color-accent)); box-shadow: inset 0 0 0 1px var(--d-accent, var(--color-accent)), 2px 4px 12px rgba(0, 0, 0, .08); }
+:is(.st-card, .st-chip):has(input:focus-visible) { outline: 2px solid var(--d-accent, var(--color-accent)); outline-offset: 2px; }
+.st-card input { flex: none; width: 20px; height: 20px; margin: 0 0 0 auto; accent-color: var(--d-accent, var(--color-accent)); outline: 0; }
+.st-card svg, .st-done > svg { flex: none; width: 26px; height: 26px; fill: none; stroke: var(--d-accent, var(--color-accent)); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.st-card > span { min-width: 0; overflow-wrap: anywhere; }
+/* Con la letra agrandada en un celular, el texto usa el lugar del ícono y las palabras largas se parten con guion. */
+@media (max-width: 480px) {
+    html:root:is([data-a11y-scale], [data-a11y-text]) .st-card svg { display: none; }
+    html:root:is([data-a11y-scale], [data-a11y-text]) .st-card > span { hyphens: auto; }
+}
+.st-card small { display: block; margin-top: 2px; color: var(--d-muted, var(--color-text-muted)); font: 400 0.8125rem/1.4 var(--d-font, inherit); }
+.st-step[aria-invalid="true"] :is(.st-card, .st-chip) { border-color: var(--d-danger); }
+/* Respuestas cortas, como botones. */
+.st-chips { display: flex; flex-wrap: wrap; gap: var(--d-s1); }
+.st-chip { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: var(--d-s1) var(--d-s3); }
+.st-chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.st-chip:has(input:checked) { border-color: var(--d-accent, var(--color-accent)); background: var(--d-accent, var(--color-accent)); color: var(--d-accent-ink, var(--color-surface)); }
+@media (forced-colors: active) { .st-chip:has(input:checked) { outline: 2px solid Highlight; outline-offset: -4px; } }
+.st-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--d-s2); }
+.st-nav > :last-child, .st-nav > [data-step-next] { margin-left: auto; }
+/* Lo respondido, antes de enviar y después. */
+.st-sum { display: grid; margin: 0; }
+.st-sum > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 var(--d-s2); padding: var(--d-s1) 0; border-top: 1px solid var(--d-line, var(--color-border)); }
+.st-sum dt { color: var(--d-muted, var(--color-text-muted)); font: 400 0.8125rem/1.4 var(--d-font, inherit); }
+.st-sum dd { grid-column: 1; margin: 0; color: var(--d-text, inherit); font: 500 0.9375rem/1.45 var(--d-font, inherit); overflow-wrap: anywhere; white-space: pre-line; }
+.st-sum dd + dd { grid-area: 1 / 2 / span 2; }
+.st-change { min-width: 44px; min-height: 44px; padding: 0 var(--d-s1); border: 0; background: none; color: var(--d-text, inherit); font: 500 0.875rem/1.2 var(--d-font, inherit); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+/* Con la letra agrandada en un celular, «Cambiar» va debajo y la respuesta usa todo el ancho. */
+@media (max-width: 480px) { html:root:is([data-a11y-scale], [data-a11y-text]) .st-sum dd + dd { grid-area: 3 / 1; justify-self: start; margin-left: calc(-1 * var(--d-s1)); } }
+.st-change:hover { color: var(--d-accent, var(--color-accent)); }
+.st-done { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; overflow-wrap: anywhere; gap: var(--d-s2); min-width: 0; scroll-margin-top: calc(var(--top-bar, 107px) + 8px); }
+.st-done > svg { width: 40px; height: 40px; }
+.st-done h3 { margin: 0; color: var(--d-text, inherit); font: 400 min(1.625rem, 8vw)/1.25 var(--d-font-title, inherit); letter-spacing: -.01em; outline: 0; }
+html:root[data-a11y-readable] .st-done h3 { font-family: var(--d-font, inherit); }
+.st-done > p { margin: 0; color: var(--d-muted, var(--color-text-muted)); font: 400 0.9375rem/1.55 var(--d-font, inherit); }
+.st-done .st-sum { width: 100%; margin-bottom: var(--d-s1); }
+@media (prefers-reduced-motion: no-preference) {
+    html:root:not([data-a11y-calm]) .st-bar i { transition: transform 280ms cubic-bezier(.2, .8, .2, 1); }
+    html:root:not([data-a11y-calm]) :is(.st-step.is-next, .st-done) { --st-from: 21px; animation: st-entra 260ms cubic-bezier(.2, .8, .2, 1); }
+    html:root:not([data-a11y-calm]) .st-step.is-back { --st-from: -21px; animation: st-entra 260ms cubic-bezier(.2, .8, .2, 1); }
+}
+@keyframes st-entra { from { opacity: 0; transform: translateX(var(--st-from)); } }

@@ -14,6 +14,7 @@ import { setFieldError } from './field-error.js';
 import { launchText } from './course-sale.js';
 import { photoAttrs } from './photos.js';
 import { ask } from './ask.js';
+import { checkOnLeave, popNumber, swapText, shake, working } from './feel.js';
 import { emptyCart, alreadyAsked, askForNotice } from './checkout-stages.js';
 
 const loginHref = () => `./login.html?volver=${encodeURIComponent('./pago.html')}`;
@@ -197,7 +198,7 @@ function renderSummary() {
     $('discount-label').textContent = discount ? `(${discount.code})` : '';
     // Solo lo que descuenta el código: los créditos tienen su propia línea.
     $('order-discount').textContent = discount ? `− ${money(order.coupon)}` : '';
-    $('order-total').textContent = shown(order.total);
+    popNumber($('order-total'), shown(order.total));
     $('discount-code').disabled = !list.length;
     $('discount-apply').disabled = !list.length;
     renderPayment(list, order.total);
@@ -235,10 +236,10 @@ function renderPayment(list, total) {
     const free = backend && ((list.length > 0 && total === 0) || (Boolean(finished) && !list.length));
     const off = paymentsOff && !free;
     const button = $('paypal-button');
-    $('pay-label').textContent = off ? tr('Los pagos abren pronto', 'Payments open soon')
+    swapText($('pay-label'), off ? tr('Los pagos abren pronto', 'Payments open soon')
         : free && list.length ? tr('Confirmar mi matrícula', 'Confirm my enrollment')
         : list.length ? tr(`Confirmar y pagar ${money(total)}`, `Confirm and pay ${money(total)}`)
-        : tr('Confirmar y pagar', 'Confirm and pay');
+        : tr('Confirmar y pagar', 'Confirm and pay'));
     button.classList.toggle('is-arrow', !off);
     button.classList.toggle('is-off', off);
     const blocked = unconfirmed?.courses.some((id) => list.some((course) => course.id === id));
@@ -401,10 +402,12 @@ $('buyer-name').addEventListener('keydown', (event) => {
     event.preventDefault();
     goToField('buyer-email');
 });
+// Al salir de un campo con algo escrito se dice ahí mismo si está mal, sin esperar a pagar. Vacío no se reclama todavía.
+checkOnLeave($('checkout-form'), ({ id }) => (fieldChecks[id]?.[0]($(id)) === false ? fieldChecks[id][1]() : ''), ({ id }, text) => showFieldError(id, text));
 // Revisa el formulario antes de pagar; si falta algo, lleva a ese campo.
 function confirmForm() {
     const failed = markFields();
-    if (failed) goToField(failed);
+    if (failed) { goToField(failed); shake(failed === 'buyer-terms' ? $(failed).closest('label') : $(failed)); }
     return !failed;
 }
 
@@ -430,7 +433,7 @@ async function sendNotice() {
     write('soon-message', '');
     const failed = checkNotice();
     if (failed) { goToField(failed); return; }
-    button.disabled = true;
+    const ready = working(button, () => tr('Enviando…', 'Sending…'));
     try {
         await askForNotice(items(), buyer());
         askAgain = false;
@@ -442,7 +445,7 @@ async function sendNotice() {
         // Los pagos abrieron con la página abierta: al recargar sale el pago completo.
         else write('soon-message', error.status === 409 ? `${error.message} ${tr('Recarga la página para matricularte.', 'Reload the page to enroll.')}` : error.message);
     } finally {
-        button.disabled = false;
+        ready();
     }
 }
 $('soon-consent')?.addEventListener('change', ({ target }) => { if (target.checked) showFieldError('soon-consent', ''); });
@@ -519,6 +522,7 @@ function showDiscountMessage(text, isError) {
     write('discount-message', text);
     $('discount-message').classList.toggle('is-error', isError);
     $('discount-code').setAttribute('aria-invalid', String(isError));
+    if (isError) shake($('discount-code'));
 }
 $('discount-code').addEventListener('input', (event) => { if (event.target.getAttribute('aria-invalid') === 'true') showDiscountMessage('', false); });
 
@@ -594,7 +598,7 @@ $('order-clear').addEventListener('click', async () => {
 // ---------- Pago con servidor ----------
 
 async function checkCouponOnServer(code) {
-    $('discount-apply').disabled = true;
+    const ready = working($('discount-apply'), () => tr('Revisando…', 'Checking…'));
     try {
         const found = await api('POST', '/api/coupons/check', { code });
         discount = { code: found.code, percent: found.kind === 'percent' ? found.value : null, amount: found.kind === 'amount' ? found.value : null, label: found.label };
@@ -605,6 +609,7 @@ async function checkCouponOnServer(code) {
         showDiscountMessage(error.message, true);
         goToField('discount-code');
     } finally {
+        ready();
         $('discount-apply').disabled = !items().length;
     }
 }
@@ -621,11 +626,14 @@ function startBackendCheckout() {
     if (!getSession()) { askToSignIn(); return; }
     // Con un cupón del 100 % no hace falta PayPal: el servidor revisa el pedido y da el acceso.
     if (totals().total === 0) { payOnServer('paypal', $('paypal-button')); return; }
-    const paypal = () => (payments.paypal.enabled ? `<p><strong>${tr('Elige cómo pagar con PayPal:', 'Choose how to pay with PayPal:')}</strong></p><div id="paypal-buttons"></div>` : '');
+    const paypal = () => (payments.paypal.enabled ? `<p class="co-choice" id="pay-choice" tabindex="-1"><strong>${tr('Elige cómo pagar', 'Choose how to pay')}</strong> <span>${tr('Con tu cuenta de PayPal o con tarjeta.', 'With your PayPal account or by card.')}</span></p>
+        <div class="co-paypal" id="paypal-buttons"><p class="co-opening" id="paypal-opening"><span>${tr('Abriendo el pago seguro de PayPal…', 'Opening PayPal’s secure payment…')}</span></p></div>` : '');
     const simulated = () => (payments.demo ? `<p><strong>${tr('Modo de pruebas', 'Test mode')}</strong> ${tr('Simula que el pago fue aprobado. No se cobra nada.', 'Simulate an approved payment. Nothing is charged.')}</p>
         <button class="btn btn-primary btn-small" type="button" id="demo-approve">${tr('Simular pago aprobado', 'Simulate approved payment')}</button>` : '');
     showBox(() => paypal() + simulated());
     if (!payments.paypal.enabled) return;
+    // «Confirmar y pagar» deja su lugar a los botones de PayPal: así hay un solo paso siguiente a la vista.
+    $('pay-choice').focus();
     drawBox = null; // los botones de PayPal no se vuelven a dibujar
     renderPaypalButtons();
 }
@@ -672,7 +680,12 @@ async function renderPaypalButtons() {
                     throw error;
                 }
             },
-            onApprove: () => confirmPayment({ order: currentOrder.order, courses: currentOrder.courses, user: account.user.id }),
+            onApprove: async (data, actions) => {
+                const error = await confirmPayment({ order: currentOrder.order, courses: currentOrder.courses, user: account.user.id });
+                // El banco rechazó la tarjeta: PayPal se abre otra vez, con el mismo pedido, para elegir otra.
+                if (error?.code === 'card_declined') return actions.restart();
+                return undefined;
+            },
             onCancel: () => {
                 // Al cancelarlo, el servidor libera los créditos apartados.
                 if (currentOrder) api('POST', `/api/checkout/${encodeURIComponent(currentOrder.order)}/cancel`).then(updateAccount).catch(() => { /* se libera al volver a pagar */ });
@@ -683,7 +696,11 @@ async function renderPaypalButtons() {
                 say(() => tr('PayPal no pudo completar el pago. No se dio acceso ni se cobró. Inténtalo de nuevo.', 'PayPal could not complete the payment. No access was granted and nothing was charged. Try again.'), true);
             }
         }).render('#paypal-buttons');
+        $('paypal-opening')?.remove();
     } catch {
+        // Vuelve «Confirmar y pagar», para intentarlo otra vez.
+        $('demo-approval').hidden = !payments.demo;
+        for (const id of ['pay-choice', 'paypal-buttons']) $(id)?.remove();
         say(() => tr('No se pudo cargar PayPal. Revisa tu conexión y vuelve a intentarlo.', 'PayPal could not be loaded. Check your connection and try again.'), true);
     }
 }
@@ -692,7 +709,7 @@ async function renderPaypalButtons() {
 async function payOnServer(method, button) {
     say('');
     busy = true;
-    button.disabled = true;
+    const ready = working(button, method === 'demo' ? tr('Confirmando tu pago…', 'Confirming your payment…') : tr('Confirmando tu matrícula…', 'Confirming your enrollment…'));
     try {
         const order = await requestOrder(method);
         if (order.status !== 'paid') await api('POST', `/api/checkout/${encodeURIComponent(order.order)}/capture`);
@@ -701,7 +718,7 @@ async function payOnServer(method, button) {
         await explainRejection(error);
     } finally {
         busy = false;
-        button.disabled = false;
+        ready();
         renderSummary();
     }
 }
@@ -812,12 +829,22 @@ const unconfirmedNotice = () => {
         ${unconfirmed.checked ? `<button class="btn btn-outline btn-small" type="button" id="payment-again">${tr('Volver a pagar', 'Pay again')}</button>` : ''}</div>`;
 };
 
+// Mientras el servidor confirma: qué ya pasó y qué se está haciendo. Son los pasos de verdad, en su orden.
+function showProgress(on) {
+    $('checkout-message').classList.toggle('is-working', on);
+    $('demo-approval').classList.toggle('is-waiting', on);
+    $('pay-progress').hidden = !on;
+    $('pay-progress').innerHTML = on ? `<li data-done>${tr('PayPal aprobó tu pago', 'PayPal approved your payment')}</li><li data-now>${tr('Confirmamos el cobro', 'We confirm the charge')}</li><li>${tr('Abrimos tu curso', 'We open your course')}</li>` : '';
+}
+
 // Confirma con el servidor un pago que PayPal ya aprobó. Se puede repetir: es el mismo pedido y no se cobra dos veces.
+// Devuelve el error, si lo hubo.
 async function confirmPayment(payment) {
     storeUnconfirmed(payment);
     busy = true;
     renderSummary();
     say(() => tr('Confirmando tu pago…', 'Confirming your payment…'));
+    showProgress(true);
     let inReview = false;
     let error = null;
     try {
@@ -826,6 +853,7 @@ async function confirmPayment(payment) {
         error = failure;
     }
     busy = false;
+    showProgress(false);
     // Con estas respuestas se sabe que el pedido no se cobró o ya está cerrado; con las demás no se sabe.
     const closed = error && [400, 402, 403, 404, 409].includes(error.status);
     unconfirmed = error && !closed ? { ...payment, checked: Boolean(unconfirmed) } : null;
@@ -833,13 +861,14 @@ async function confirmPayment(payment) {
     if (!error) {
         if (inReview) showInReview(payment);
         else finish(payment);
-        return;
+        return null;
     }
     say('');
     if (closed || error.status === 401) await explainRejection(error);
     else $('demo-approval').hidden = true;
     renderSummary();
     $('payment-check')?.focus();
+    return error;
 }
 
 document.addEventListener('click', ({ target }) => {

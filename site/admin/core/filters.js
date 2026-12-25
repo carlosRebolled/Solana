@@ -39,11 +39,12 @@ export function moreFilters(filters, names, html) {
 // `chips`: filtros rápidos (ver chip). `selects`: HTML de las listas desplegables; `more`, el de moreFilters. `hidden`: filtros
 // que manejan las fichas y que el formulario debe conservar. `live`: la lista ya está completa en la página y se filtra al
 // escribir (bindListSearch).
+const CROSS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';
 const putOn = (html) => (html.match(/<option value="[^"]+" selected|<input type="checkbox"[^>]* checked|<input type="date"[^>]* value="[^"]+"/g) ?? []).length;
 export const filterBar = ({ id = '', label, hint = '', q = '', chips = [], selects = '', more = '', hidden = {}, live = false }) => `<div class="adm-bar">
     ${chips.length ? `<nav class="adm-chips" aria-label="${tr('Filtros rápidos', 'Quick filters')}">${chips.map(chip).join('')}</nav>` : ''}
     <form class="adm-filters"${id ? ` id="${esc(id)}"` : ''} role="search" data-filters>${Object.entries(hidden).filter(([, value]) => isSet(value)).map(([name, value]) => `<input type="hidden" name="${esc(name)}" value="${esc(value)}">`).join('')}
-        <label class="adm-search"><span class="sr-only">${esc(label)}</span>${icon('buscar')}<input type="search" name="q" value="${esc(q)}" placeholder="${esc(hint)}" maxlength="100" autocomplete="off" enterkeyhint="search"${live ? ' data-list-search' : ''}></label>
+        <div class="adm-search"><label><span class="sr-only">${esc(label)}</span>${icon('buscar')}<input type="search" name="q" value="${esc(q)}" placeholder="${esc(hint || ' ')}" maxlength="100" autocomplete="off" enterkeyhint="search"${live ? ' data-list-search' : ''}></label><button class="adm-search-clear" type="button" data-search-clear aria-label="${tr('Vaciar el buscador', 'Clear search')}">${CROSS}</button></div>
         ${selects || more ? `<button class="adm-btn ghost sm adm-filter-toggle" type="button" data-filter-toggle aria-expanded="false">${icon('filtros')}${tr('Filtros', 'Filters')}${putOn(selects + more) ? ` (${putOn(selects + more)})` : ''}</button>` : ''}${selects}${live ? '' : `<button class="adm-btn ghost sm" type="submit">${tr('Buscar', 'Search')}</button>`}${more}</form></div>`;
 
 // Cuántos hay y qué filtros están puestos, cada uno con su enlace para quitarlo. `labels`: { nombre: texto o función que

@@ -5,16 +5,17 @@
 // y contraseña se entra a la cuenta de demostración (admin@demo.solara y colaborador@demo.solara abren el
 // panel de demostración). La contraseña no se guarda ni se envía.
 // Inicio rápido con Google, Microsoft o Apple: solo los que el servidor tiene activos (sus claves puestas);
-// los demás, y todos en la demostración, salen como «Próximamente». Si a la cuenta le faltan datos
+// de los demás, y de todos en la demostración, una frase dice que vienen pronto. Si a la cuenta le faltan datos
 // obligatorios (políticas 1.0), «Completa tus datos» (#completar) los pide antes de seguir.
 // El QR de Instagram y (en la demostración) «Regístrate» todavía no existen: «Próximamente».
 import { pendingReferral, clearReferral } from './rewards.js';
 import { $, tr, esc, onLanguage, setTitle, getSession, startDemoSession, endSession } from './ui.js';
-import { passwordMeter, matchNote, updateMeter } from './password-meter.js';
+import { passwordMeter, matchNote, updateMeter, checkPassword } from './password-meter.js';
 import { backend, contactInfo, accountFeatures } from './data.js';
 import { api, account } from './backend.js';
 import { countries, educationLevels, phoneCodes, phoneOptions, phoneDigits, phoneProblem, splitPhone, joinPhone } from './account-fields.js';
-import { formMessage, clearCorrected } from './field-error.js';
+import { formMessage, formErrors, fieldNote, clearCorrected } from './field-error.js';
+import { checkOnLeave, swapText, working } from './feel.js';
 import './login-stamp.js';
 
 const params = new URLSearchParams(location.search);
@@ -57,14 +58,14 @@ let mode = location.hash === '#completar' && !demo && account.user ? 'complete'
     : 'login';
 
 const passwordHint = () => tr('Al menos 10 caracteres, con letras y números.', 'At least 10 characters, with letters and numbers.');
-const field = (id, label, attrs) => `<label class="auth-field"><span>${label}</span><input class="auth-input" id="${id}" ${attrs}></label>`;
+const field = (id, label, attrs) => `<div class="auth-field"><label for="${id}">${label}</label><input class="auth-input" id="${id}" ${attrs}></div>`;
 // Campo de contraseña con el botón del ojo para mostrarla u ocultarla.
 const passwordField = (id, label, attrs) => `<div class="auth-field"><label for="${id}">${label}</label><span class="auth-pass"><input class="auth-input" id="${id}" type="password" ${attrs}>
     <button class="auth-eye" type="button" data-toggle-password="${id}" aria-pressed="false" aria-label="${tr('Mostrar contraseña', 'Show password')}"></button></span></div>`;
 // Lista desplegable; la primera opción vacía obliga a elegir (o deja el campo opcional en blanco).
-const selectField = (id, label, options, { required = false, placeholder, selected }) => `<label class="auth-field"><span>${label}</span><select class="auth-input" id="${id}" ${required ? 'required' : ''}>
+const selectField = (id, label, options, { required = false, placeholder, selected, attrs = '' }) => `<label class="auth-field"><span>${label}</span><select class="auth-input" id="${id}" ${required ? 'required' : ''} ${attrs}>
     <option value="">${placeholder}</option>${options.map(([value, es, en]) => `<option value="${value}"${value === selected ? ' selected' : ''}>${tr(es, en)}</option>`).join('')}</select></label>`;
-const emailField = (autocomplete) => field('login-email', tr('Tu correo', 'Your email'), `type="email" autocomplete="${autocomplete}" autocapitalize="none" spellcheck="false" enterkeyhint="${mode === 'forgot' ? 'send' : 'next'}" required placeholder="${tr('nombre@correo.com', 'name@email.com')}"`);
+const emailField = (autocomplete) => field('login-email', tr('Tu correo', 'Your email'), `type="email" inputmode="email" autocomplete="${autocomplete}" autocapitalize="none" spellcheck="false" enterkeyhint="${mode === 'forgot' ? 'send' : 'next'}" required placeholder="${tr('nombre@correo.com', 'name@email.com')}"`);
 
 // Campos de «Crear cuenta» y «Completa tus datos» (políticas 1.0).
 const nameFields = () => `<div class="auth-pair">${field('signup-first', tr('Nombre', 'First name'), 'type="text" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" required minlength="2" maxlength="60"')}
@@ -76,12 +77,16 @@ const phoneField = () => `<div class="auth-field"><label for="signup-phone">${tr
 const phoneValue = () => joinPhone($('signup-phone-code').value, $('signup-phone').value);
 // El campo dice cuántos dígitos lleva el número en el país elegido.
 const showPhoneDigits = () => { if ($('signup-phone')) $('signup-phone').placeholder = tr(...phoneDigits($('signup-phone-code').value)); };
-const countryField = () => selectField('signup-country', tr('País de residencia', 'Country of residence'), countries, { required: true, placeholder: tr('Elige tu país', 'Choose your country'), selected: 'US' });
-const optionalFields = () => `<fieldset class="auth-optional"><legend>${tr('Opcional: nos ayuda a conocerte y mejorar los cursos', 'Optional: helps us know you and improve the courses')}</legend>
+// Empieza en Estados Unidos (decisión del equipo): se dice que se puede cambiar.
+const countryField = () => `${selectField('signup-country', tr('País de residencia', 'Country of residence'), countries, { required: true, placeholder: tr('Elige tu país', 'Choose your country'), selected: 'US', attrs: 'autocomplete="country" aria-describedby="country-hint"' })}
+    <p class="auth-hint" id="country-hint">${tr('Cámbialo si vives en otro país.', 'Change it if you live in another country.')}</p>`;
+// Lo opcional va plegado, para que se vea que lo necesario es poco. Se envía igual, abierto o cerrado.
+const optionalFields = () => `<details class="auth-optional"><summary>${tr('Agregar teléfono, profesión y estudios (opcional)', 'Add phone, profession and education (optional)')}</summary>
+    <div class="auth-optional-fields"><p class="auth-hint">${tr('Nos ayuda a conocerte y mejorar los cursos.', 'It helps us know you and improve the courses.')}</p>
     ${phoneField()}
-    ${field('signup-profession', tr('Profesión u ocupación', 'Profession or occupation'), 'type="text" autocomplete="organization-title" enterkeyhint="done" maxlength="80"')}
-    ${selectField('signup-education', tr('Último nivel educativo', 'Highest level of education'), educationLevels, { placeholder: tr('Prefiero no decirlo', 'Prefer not to say') })}
-</fieldset>`;
+    ${field('signup-profession', tr('Profesión u ocupación', 'Profession or occupation'), 'type="text" autocomplete="organization-title" autocapitalize="sentences" enterkeyhint="done" maxlength="80"')}
+    ${selectField('signup-education', tr('Último nivel educativo', 'Highest level of education'), educationLevels, { placeholder: tr('Prefiero no decirlo', 'Prefer not to say') })}</div>
+</details>`;
 const consentFields = ({ adult, terms }) => `${adult ? `<label class="auth-check"><input id="signup-adult" type="checkbox" required> <span>${tr('Confirmo que soy mayor de 18 años.', 'I confirm I am 18 or older.')}</span></label>` : ''}
     ${terms ? `<label class="auth-check"><input id="signup-terms" type="checkbox" required> <span>${tr('Acepto las <a href="./condiciones.html" target="_blank" rel="noopener">condiciones de uso</a> y la <a href="./privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.', 'I accept the <a href="./condiciones.html" target="_blank" rel="noopener">terms of use</a> and the <a href="./privacidad.html" target="_blank" rel="noopener">privacy policy</a>.')}</span></label>` : ''}
     <label class="auth-check"><input id="signup-marketing" type="checkbox"> <span>${tr('Quiero recibir por correo y en el campus novedades, cursos nuevos y promociones. Puedo darme de baja cuando quiera.', 'I want to receive news, new courses and offers by email and in the campus. I can unsubscribe at any time.')}</span></label>`;
@@ -98,10 +103,10 @@ function prefill() {
     // La parte del correo que se usó como nombre provisional no se ofrece como nombre.
     if (user.missing?.includes('name') && user.firstName === user.email.split('@')[0]) $('signup-first').value = '';
     $('signup-marketing').checked = Boolean(user.marketing);
+    form.querySelector('.auth-optional').open = Boolean(user.phone || user.profession || user.education);
 }
 
-// Inicio rápido: Google, Microsoft y Apple. Los que el servidor no tiene activos (y todos en la
-// demostración) salen como «Próximamente».
+// Inicio rápido: Google, Microsoft y Apple.
 const QUICK = [
     ['google', 'Google', '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"/><path fill="#34A853" d="M3.5 7.4l3.2 2.3C7.6 7.9 9.6 6.6 12 6.6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.3 14.6 2.4 12 2.4 8.3 2.4 5.1 4.5 3.5 7.4z"/><path fill="#FBBC05" d="M12 21.6c2.5 0 4.6-.8 6.2-2.3l-2.9-2.4c-.8.6-1.9 1-3.3 1-2.5 0-4.6-1.7-5.4-4l-3.2 2.5c1.6 3.1 4.8 5.2 8.6 5.2z"/><path fill="#4285F4" d="M21.2 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.3-1 2.4-2.1 3.1l2.9 2.4c1.7-1.6 3-4 3-7.8z"/></svg>'],
     ['microsoft', 'Microsoft', '<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F25022" d="M2 2h9.5v9.5H2z"/><path fill="#7FBA00" d="M12.5 2H22v9.5h-9.5z"/><path fill="#00A4EF" d="M2 12.5h9.5V22H2z"/><path fill="#FFB900" d="M12.5 12.5H22V22h-9.5z"/></svg>'],
@@ -116,21 +121,36 @@ function quickHref(id) {
     return `/api/auth/oauth/${id}?${query}`;
 }
 
+// Botones, solo los que ya sirven; de los demás, una frase. Al crear la cuenta van antes de los campos, porque los ahorran.
 function renderQuickSignIn() {
     const active = demo ? [] : accountFeatures.quickSignIn ?? [];
-    const box = $('auth-social');
-    box.querySelector('.auth-social-row').innerHTML = QUICK.map(([id, name, icon]) => (active.includes(id)
-        ? `<a class="auth-social-btn" href="${esc(quickHref(id))}" data-quick="${id}">${icon}<span><span class="solo-celular">${tr('Continuar con', 'Continue with')} </span>${name}</span></a>`
-        : `<button class="auth-social-btn d-soon" type="button" aria-disabled="true" data-soon="${name}" aria-label="${esc(tr(`${name} (próximamente)`, `${name} (coming soon)`))}">${icon}<span>${name}</span></button>`)).join('');
+    const first = mode === 'signup' && active.length > 0;
+    const divider = (text) => `<span class="auth-divider">${text}</span>`;
+    const links = QUICK.filter(([id]) => active.includes(id)).map(([id, name, icon]) => `<a class="auth-social-btn" href="${esc(quickHref(id))}" data-quick="${id}" aria-label="${tr('Continuar con', 'Continue with')} ${name}">${icon}<span><span class="solo-celular">${tr('Continuar con', 'Continue with')} </span>${name}</span></a>`).join('');
     const soon = QUICK.filter(([id]) => !active.includes(id)).map(([, name]) => name);
-    const note = box.querySelector('.auth-soon-note');
-    note.textContent = soon.length
+    const box = $('auth-social');
+    box.innerHTML = `${links ? `${divider(first ? tr('continúa con', 'continue with') : tr('o continúa con', 'or continue with'))}<div class="auth-social-row">${links}</div>` : ''}
+        <p class="d-soon-note auth-soon-note">${soon.length
         ? tr(`Próximamente podrás entrar con ${listNames(soon)}.`, `Signing in with ${listNames(soon)} is coming soon.`)
-        : tr('Sin contraseña: si es tu primera vez, se crea tu cuenta y después te pedimos los datos que falten.', 'No password needed: if it is your first time, your account is created and we then ask for any missing details.');
+        : tr('Sin contraseña: si es tu primera vez, se crea tu cuenta y después te pedimos los datos que falten.', 'No password needed: if it is your first time, your account is created and we then ask for any missing details.')}</p>
+        ${first ? divider(tr('o con tu correo', 'or with your email')) : ''}`;
+    if (first) form.before(box); else form.after(box);
 }
 
-// Aviso que sigue visible aunque el formulario se redibuje (por ejemplo, al cambiar el idioma).
-let notice = null;
+// Lo que el formulario conserva al volver a dibujarse en otro idioma: el mensaje que se ve, si está enviando y si ya se pidió el enlace.
+let said = null;
+let sending = null;
+let sent = false;
+let ready = () => {};
+// Mientras se envía, el botón lo dice y no se acepta otro envío.
+function startSending(text) {
+    sending = text;
+    ready = working(form.querySelector('[type="submit"]'), text());
+}
+function stopSending() {
+    sending = null;
+    ready();
+}
 
 // Motivos con los que el servidor devuelve un inicio rápido que no se completó (?error=).
 function quickError(reason) {
@@ -145,9 +165,22 @@ function quickError(reason) {
     return texts[reason] ?? tr('No se pudo completar el inicio de sesión. Vuelve a intentarlo en unos minutos.', 'The sign-in could not be completed. Please try again in a few minutes.');
 }
 
-function render() {
+// Los mensajes que se ven, para volver a escribirlos en el idioma nuevo.
+function visibleMessages() {
+    const main = form.querySelector('#login-message')?.textContent ? said : null;
+    const notes = [...form.querySelectorAll('[aria-invalid]')].filter((input) => input.id !== main?.field).map((input) => [input.id, $(`${input.id}-error`).textContent]);
+    return () => {
+        const again = (id, text) => problem($(id)) || text; // lo que dijo el servidor se queda como llegó
+        if (main) say(main.field ? again(main.field, main.text) : main.text, main.isError, $(main.field), { focus: false });
+        for (const [id, text] of notes) fieldNote(form, $(id), again(id, text));
+    };
+}
+
+// `moved`: se llegó desde otro de estos formularios, y el título se releva con suavidad.
+function render(moved = false) {
+    const rewrite = moved ? null : visibleMessages();
     const titles = { login: tr('Iniciar sesión', 'Sign in'), signup: tr('Crear una cuenta', 'Create an account'), reset: tr('Nueva contraseña', 'New password'), forgot: tr('Recuperar contraseña', 'Recover your password'), complete: tr('Completa tus datos', 'Complete your details'), ready: { referral: tr('Cuenta creada', 'Account created'), changed: tr('Contraseña cambiada', 'Password changed') }[explanation] ?? tr('Ya entraste a tu cuenta', 'You are signed in') };
-    heading.textContent = titles[mode];
+    if (moved) swapText(heading, titles[mode]); else heading.textContent = titles[mode];
     setTitle(titles[mode]);
     lead.textContent = {
         login: tr('Tus cursos, notas y certificados en un solo lugar.', 'Your courses, notes and certificates in one place.'),
@@ -162,7 +195,6 @@ function render() {
     backButton.hidden = ['login', 'signup', 'complete', 'ready'].includes(mode);
     backButton.textContent = mode === 'reset' ? tr('Volver', 'Back') : tr('Volver a iniciar sesión', 'Back to sign in');
     $('auth-social').hidden = !(mode === 'login' || mode === 'signup');
-    renderQuickSignIn();
     tabs.hidden = !(mode === 'login' || mode === 'signup');
     for (const tab of tabs.children) tab.setAttribute('aria-pressed', String(tab.dataset.tab === mode));
     card.dataset.view = mode;
@@ -172,7 +204,7 @@ function render() {
     fresh.id = 'login-form';
     fresh.noValidate = true;
     fresh.innerHTML = {
-        login: `${emailField('username')}
+        login: `${demo ? `<p class="auth-demo-note" role="note">${tr('Demostración: entra con cualquier correo y contraseña.', 'Demo: sign in with any email and password.')}</p>` : ''}${emailField('username')}
             ${passwordField('login-password', tr('Contraseña', 'Password'), `autocomplete="current-password" enterkeyhint="go" required placeholder="${tr('Tu contraseña', 'Your password')}"`)}
             <div class="auth-row">
                 <a href="#recuperar" id="forgot-link">${tr('¿Olvidaste tu contraseña?', 'Forgot your password?')}</a></div>`,
@@ -180,7 +212,7 @@ function render() {
         // Datos según las políticas: nombre, apellidos, correo y país son obligatorios; teléfono,
         // profesión y nivel educativo son opcionales. Mayoría de edad y condiciones, obligatorias;
         // las novedades, una casilla aparte que empieza sin marcar.
-        signup: `${demo ? `<p class="auth-demo-note" role="note">${tr('Demostración: puedes ver y llenar el formulario, pero aquí no se crea ninguna cuenta ni se guarda nada. Para ver el campus, entra con la cuenta de demostración.', 'Demo: you can see and fill in the form, but no account is created and nothing is saved here. To see the campus, sign in with the demo account.')}</p>` : ''}${nameFields()}
+        signup: `${demo ? `<p class="auth-demo-note" role="note">${tr('Demostración: puedes ver y llenar el formulario, pero aquí no se crea ninguna cuenta ni se guarda nada.', 'Demo: you can see and fill in the form, but no account is created and nothing is saved here.')} <a href="#entrar" data-demo>${tr('Ver el campus de demostración', 'See the demo campus')}</a></p>` : ''}${nameFields()}
             ${emailField('email')}
             ${countryField()}
             ${passwordField('login-password', tr('Contraseña', 'Password'), 'autocomplete="new-password" enterkeyhint="done" required minlength="10" aria-describedby="password-hint"')}
@@ -199,7 +231,8 @@ function render() {
         ready: ''
     }[mode];
     if (explanation && mode !== 'ready') fresh.insertAdjacentHTML('afterbegin', `<p class="auth-demo-note" role="note">${explanations[explanation]()}</p>`);
-    const submitText = { login: tr('Comenzar', 'Get started'), forgot: tr('Enviar enlace de recuperación', 'Send recovery link'), signup: tr('Crear cuenta', 'Create account'), reset: tr('Guardar nueva contraseña', 'Save new password'), complete: tr('Guardar y continuar', 'Save and continue'), ready: tr('Continuar', 'Continue') }[mode];
+    const submitText = { login: tr('Iniciar sesión', 'Sign in'), forgot: sent ? resendText() : tr('Enviar enlace de recuperación', 'Send recovery link'), signup: tr('Crear cuenta', 'Create account'), reset: tr('Guardar nueva contraseña', 'Save new password'), complete: tr('Guardar y continuar', 'Save and continue'), ready: tr('Continuar', 'Continue') }[mode];
+    if (sent) fresh.dataset.sent = '';
     fresh.insertAdjacentHTML('beforeend', `<div class="form-message auth-message" id="login-message" role="status" aria-live="polite"></div>
         <button class="auth-submit" type="submit">${submitText}</button>`);
     // Si el formulario se vuelve a dibujar (idioma, sesión), no se pierde lo que la persona ya escribió.
@@ -208,13 +241,16 @@ function render() {
         // También la contraseña que se está mostrando (vuelve a quedar oculta).
         if (twin) twin.type === 'checkbox' ? (twin.checked = input.checked) : (twin.value = input.value);
     }
+    if (form.querySelector('.auth-optional')?.open && fresh.querySelector('.auth-optional')) fresh.querySelector('.auth-optional').open = true;
     form.replaceWith(fresh);
     form = fresh;
+    renderQuickSignIn();
     form.addEventListener('submit', submit);
     if (mode === 'complete') prefill();
     showPhoneDigits();
     updateMeter($('login-password'), $('login-password-2')); // la contraseña ya escrita sigue contando
-    if (notice) say(notice(), true);
+    rewrite?.();
+    if (sending) startSending(sending);
 
     const link = (target, text) => `<a href="${target === 'signup' ? '#crear' : '#entrar'}" data-mode="${target}">${text}</a>`;
     foot.hidden = mode === 'reset' || ['referral', 'changed'].includes(explanation);
@@ -227,13 +263,51 @@ function render() {
             : `<span>${tr('¿Ya tienes cuenta?', 'Already have an account?')}</span> ${link('login', tr('Inicia sesión', 'Sign in'))}`;
 }
 
-const say = (text, isError, input) => { formMessage(form, text, isError, input); showSubmit(); };
-const invalid = (input, text) => say(text, true, input);
+// El primer error y los avisos generales van en #login-message; cada uno de los demás, en su propio texto junto a su campo (field-error.js).
+// `text` es una función si lo escribe esta página: así también cambia de idioma.
+const say = (text, isError = false, input = null, options) => {
+    said = { text, isError, field: input?.id ?? '' };
+    formMessage(form, typeof text === 'function' ? text() : text, isError, input, options);
+    showSubmit();
+};
+
+// Qué le falta a un campo, o '' si está bien. La misma regla al salir de él y al enviar.
+function problem(input) {
+    const value = input.value.trim();
+    switch (input.id) {
+        case 'signup-first': return value.length < 2 ? tr('Escribe tu nombre.', 'Enter your first name.') : '';
+        case 'signup-last': return value.length < 2 ? tr('Escribe tus apellidos.', 'Enter your last name.') : '';
+        case 'login-email': return value && input.checkValidity() ? '' : tr('Escribe un correo con el formato nombre@dominio.com.', 'Enter an email in the format name@domain.com.');
+        case 'signup-country': return value ? '' : tr('Elige tu país de residencia.', 'Choose your country of residence.');
+        case 'signup-phone': { const wrong = phoneProblem($('signup-phone-code').value, value); return wrong ? tr(...wrong) : ''; }
+        // Al entrar no se juzga la contraseña: puede ser anterior a las reglas de hoy.
+        case 'login-password':
+            if (mode === 'login') return input.value ? '' : tr('Escribe tu contraseña.', 'Enter your password.');
+            return checkPassword(input.value).ok ? '' : passwordHint();
+        case 'login-password-2': return input.value && input.value === $('login-password').value ? '' : tr('Las dos contraseñas no coinciden.', 'The two passwords do not match.');
+        case 'signup-adult':
+            if (input.checked) return '';
+            return mode === 'signup' ? tr('Para crear una cuenta debes ser mayor de 18 años.', 'You must be 18 or older to create an account.') : tr('Para usar tu cuenta debes ser mayor de 18 años.', 'You must be 18 or older to use your account.');
+        case 'signup-terms':
+            if (input.checked) return '';
+            return mode === 'signup' ? tr('Debes aceptar las condiciones para crear la cuenta.', 'You must accept the terms to create the account.') : tr('Debes aceptar las condiciones para usar tu cuenta.', 'You must accept the terms to use your account.');
+        default: return '';
+    }
+}
+
+// Al enviar se marcan a la vez todos los campos con problema, y se va al primero.
+function hasProblems() {
+    const wrong = [...form.querySelectorAll('input[id], select[id]')].map((input) => [input, problem(input)]).filter(([, text]) => text);
+    if (!wrong.length) return false;
+    said = { text: wrong[0][1], isError: true, field: wrong[0][0].id };
+    formErrors(form, wrong);
+    showSubmit();
+    return true;
+}
 
 // Campo del formulario que corresponde a cada dato que revisa el servidor (error.details.field).
 const serverFields = { firstName: 'signup-first', lastName: 'signup-last', country: 'signup-country', phone: 'signup-phone', profession: 'signup-profession', education: 'signup-education', adult: 'signup-adult', acceptTerms: 'signup-terms', email: 'login-email', password: 'login-password' };
 function showFailure(error) {
-    form.querySelector('[type="submit"]').disabled = false;
     // Al crear la cuenta, el único choque posible es un correo que ya tiene cuenta.
     const field = error.details?.field ?? (mode === 'signup' && error.status === 409 ? 'email' : '');
     say(error.message, true, $(serverFields[field] ?? ''));
@@ -242,7 +316,7 @@ function showFailure(error) {
 
 function switchTo(next, why = null, focus = true) {
     mode = next;
-    notice = null;
+    sent = false;
     explanation = why;
     if (next !== 'reset' && params.has('restablecer')) {
         params.delete('restablecer');
@@ -250,7 +324,7 @@ function switchTo(next, why = null, focus = true) {
     } else {
         history.replaceState(null, '', `${location.pathname}${location.search}${{ signup: '#crear', forgot: '#recuperar', complete: '#completar' }[next] ?? ''}`);
     }
-    render();
+    render(true);
     // En el celular se llega desde el final de un formulario largo, y Safari no sube solo hasta el campo.
     if (matchMedia('(max-width: 640px)').matches && heading.getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: 'instant' });
     if (!focus) return;
@@ -262,34 +336,21 @@ function switchTo(next, why = null, focus = true) {
 
 async function submit(event) {
     event.preventDefault();
+    if (sending) return;
     if (mode === 'ready') return location.replace(back);
-    const button = form.querySelector('[type="submit"]');
     const email = $('login-email');
     const password = $('login-password');
-    // En el orden en que se ven: primero el nombre y después el correo.
-    if ($('signup-first')?.value.trim().length < 2) return invalid($('signup-first'), tr('Escribe tu nombre.', 'Enter your first name.'));
-    if ($('signup-last')?.value.trim().length < 2) return invalid($('signup-last'), tr('Escribe tus apellidos.', 'Enter your last name.'));
-    if (email && !(email.value.trim() && email.checkValidity())) return invalid(email, tr('Escribe un correo con el formato nombre@dominio.com.', 'Enter an email in the format name@domain.com.'));
-    if (demo && mode !== 'signup') return demoSubmit(password);
-    if (mode === 'signup' || mode === 'complete') {
-        if (!$('signup-country').value) return invalid($('signup-country'), tr('Elige tu país de residencia.', 'Choose your country of residence.'));
-        const phone = phoneProblem($('signup-phone-code').value, $('signup-phone').value);
-        if (phone) return invalid($('signup-phone'), tr(...phone));
-    }
-    if (mode === 'complete') return saveDetails(button);
-    if (mode === 'forgot') return requestLink(email, button);
-    if (mode !== 'login' && (password.value.length < 10 || !/[A-Za-zÀ-ÿ]/.test(password.value) || !/[0-9]/.test(password.value))) return invalid(password, passwordHint());
-    if (mode === 'login' && !password.value) return invalid(password, tr('Escribe tu contraseña.', 'Enter your password.'));
-    if (mode === 'reset' && password.value !== $('login-password-2').value) return invalid($('login-password-2'), tr('Las dos contraseñas no coinciden.', 'The two passwords do not match.'));
-    if (mode === 'signup' && !$('signup-adult').checked) return invalid($('signup-adult'), tr('Para crear una cuenta debes ser mayor de 18 años.', 'You must be 18 or older to create an account.'));
-    if (mode === 'signup' && !$('signup-terms').checked) return invalid($('signup-terms'), tr('Debes aceptar las condiciones para crear la cuenta.', 'You must accept the terms to create the account.'));
+    if (hasProblems()) return;
     if (demo) return demoSubmit(password);
-    button.disabled = true;
-    say(tr('Un momento…', 'One moment…'));
+    if (mode === 'complete') return saveDetails();
+    if (mode === 'forgot') return requestLink(email);
+    say('');
+    const asked = mode; // mientras se espera se puede pasar a otro formulario
+    startSending(() => ({ login: tr('Entrando…', 'Signing in…'), signup: tr('Creando tu cuenta…', 'Creating your account…'), reset: tr('Guardando…', 'Saving…') })[asked]);
     try {
         let result = null;
-        if (mode === 'login') result = await api('POST', '/api/auth/login', { email: email.value, password: password.value });
-        if (mode === 'signup') {
+        if (asked === 'login') result = await api('POST', '/api/auth/login', { email: email.value, password: password.value });
+        if (asked === 'signup') {
             result = await api('POST', '/api/auth/register', {
                 firstName: $('signup-first').value, lastName: $('signup-last').value, email: email.value, password: password.value,
                 country: $('signup-country').value, phone: phoneValue(), profession: $('signup-profession').value, education: $('signup-education').value,
@@ -297,36 +358,37 @@ async function submit(event) {
                 ref: pendingReferral() ?? undefined, language: document.documentElement.lang === 'en' ? 'en' : 'es'
             });
         }
-        if (mode === 'signup') clearReferral();
-        if (mode === 'reset') {
+        if (asked === 'signup') clearReferral();
+        if (asked === 'reset') {
             result = await api('POST', '/api/auth/reset', { token: params.get('restablecer'), password: password.value });
             // La cuenta está desactivada: la contraseña cambió, pero no entra.
             if (!result.user) {
+                stopSending();
                 switchTo('login');
-                say(tr('Listo, tu contraseña cambió. Ya puedes iniciar sesión.', 'Done, your password was changed. You can sign in now.'));
+                say(() => tr('Listo, tu contraseña cambió. Ya puedes iniciar sesión.', 'Done, your password was changed. You can sign in now.'));
                 return;
             }
         }
         password.value = '';
         // Lo que se dice antes de cambiar de página: la contraseña cambió, o el código de invitación no existe (la cuenta
         // sí se creó).
-        const why = mode === 'reset' ? 'changed' : result?.referralApplied === false ? 'referral' : null;
+        const why = asked === 'reset' ? 'changed' : result?.referralApplied === false ? 'referral' : null;
         const incomplete = result?.user?.missing?.length;
-        if (!why && !incomplete) return location.replace(back);
+        if (!why && !incomplete) return location.replace(back); // el botón sigue ocupado hasta que cambia la página
+        stopSending();
         account.user = result.user;
         // Cuenta anterior a las condiciones 1.0: primero completa lo que falta.
         switchTo(incomplete ? 'complete' : 'ready', why);
     } catch (error) {
-        showFailure(error);
+        stopSending();
+        if (mode === asked) showFailure(error);
     }
 }
 
 // «Completa tus datos»: guarda y sigue a la página de antes.
-async function saveDetails(button) {
-    if ($('signup-adult') && !$('signup-adult').checked) return invalid($('signup-adult'), tr('Para usar tu cuenta debes ser mayor de 18 años.', 'You must be 18 or older to use your account.'));
-    if ($('signup-terms') && !$('signup-terms').checked) return invalid($('signup-terms'), tr('Debes aceptar las condiciones para usar tu cuenta.', 'You must accept the terms to use your account.'));
-    button.disabled = true;
-    say(tr('Un momento…', 'One moment…'));
+async function saveDetails() {
+    say('');
+    startSending(() => tr('Guardando…', 'Saving…'));
     try {
         await api('PUT', '/api/me/details', {
             firstName: $('signup-first').value, lastName: $('signup-last').value, country: $('signup-country').value,
@@ -335,6 +397,7 @@ async function saveDetails(button) {
         });
         location.replace(back);
     } catch (error) {
+        stopSending();
         showFailure(error);
     }
 }
@@ -345,7 +408,6 @@ const demoStaff = { 'admin@demo.solara': 'admin', 'colaborador@demo.solara': 'ed
 // DEMOSTRACIÓN: no hay cuentas; nada se guarda ni se envía.
 function demoSubmit(password) {
     if (mode === 'login') {
-        if (!password.value) return invalid(password, tr('Escribe tu contraseña.', 'Enter your password.'));
         password.value = '';
         const staff = demoStaff[$('login-email').value.trim().toLowerCase()];
         if (staff) return location.assign(`./admin.html?demo=${staff}`);
@@ -354,30 +416,35 @@ function demoSubmit(password) {
         return;
     }
     if (mode === 'forgot') {
-        say(tr('La recuperación de contraseña estará disponible cuando se activen las cuentas. No se envió nada.', 'Password recovery will be available once accounts are active. Nothing was sent.'));
+        say(() => tr('La recuperación de contraseña estará disponible cuando se activen las cuentas. No se envió nada.', 'Password recovery will be available once accounts are active. Nothing was sent.'));
         return;
     }
-    if (password && password.value.length < 8) return invalid(password, tr('La contraseña debe tener al menos 8 caracteres.', 'The password must be at least 8 characters long.'));
     for (const id of ['login-password', 'login-password-2']) if ($(id)) $(id).value = '';
-    say(mode === 'reset'
+    const chosen = mode === 'reset';
+    say(() => chosen
         ? tr('Elegir una contraseña nueva estará disponible cuando se activen las cuentas. Tu contraseña no se guardó ni se envió.', 'Choosing a new password will be available once accounts are active. Your password was not stored or sent.')
         : tr('Todo está bien escrito. Es una demostración: no se creó ninguna cuenta y no se guardó ni se envió nada. Para ver el campus, entra con la cuenta de demostración.', 'Everything looks right. This is a demo: no account was created and nothing was saved or sent. To see the campus, sign in with the demo account.'));
 }
 
+// En el celular, después del aviso (que lleva un sobre), el botón ofrece enviar otro (css/celular-login.css).
+const resendText = () => `<span class="solo-amplio">${tr('Enviar enlace de recuperación', 'Send recovery link')}</span><span class="solo-celular">${tr('Enviar otro enlace', 'Send another link')}</span>`;
 // Pide el enlace para elegir contraseña. El servidor responde lo mismo exista o no la cuenta.
-async function requestLink(email, button) {
+async function requestLink(email) {
+    sent = false;
     delete form.dataset.sent;
-    button.disabled = true;
-    say(tr('Un momento…', 'One moment…'));
+    say('');
+    startSending(() => tr('Enviando…', 'Sending…'));
     try {
         await api('POST', '/api/auth/forgot', { email: email.value });
-        say(tr('Si el correo tiene una cuenta, te enviamos un enlace para elegir una contraseña nueva. Vence en 1 hora.', 'If the email has an account, we sent you a link to choose a new password. It expires in 1 hour.'));
-        // En el celular el aviso lleva un sobre y el botón ofrece enviar otro (css/celular-login.css).
+        stopSending();
+        if (mode !== 'forgot') return;
+        say(() => tr('Si el correo tiene una cuenta, te enviamos un enlace para elegir una contraseña nueva. Vence en 1 hora.', 'If the email has an account, we sent you a link to choose a new password. It expires in 1 hour.'));
+        sent = true;
         form.dataset.sent = '';
-        button.innerHTML = `<span class="solo-amplio">${tr('Enviar enlace de recuperación', 'Send recovery link')}</span><span class="solo-celular">${tr('Enviar otro enlace', 'Send another link')}</span>`;
-        button.disabled = false;
+        form.querySelector('[type="submit"]').innerHTML = resendText();
     } catch (error) {
-        showFailure(error);
+        stopSending();
+        if (mode === 'forgot') showFailure(error);
     }
 }
 
@@ -394,6 +461,9 @@ card.addEventListener('input', (event) => {
     updateMeter($('login-password'), $('login-password-2'));
 });
 
+// Al salir de un campo con algo mal escrito se dice ahí mismo.
+checkOnLeave(card, problem, (input, text) => fieldNote(form, input, text, true));
+
 card.addEventListener('click', (event) => {
     const eye = event.target.closest('[data-toggle-password]');
     if (eye) {
@@ -407,7 +477,7 @@ card.addEventListener('click', (event) => {
         event.preventDefault();
         if (demo || accountFeatures.passwordRecovery) return switchTo('forgot');
         const contact = contactInfo.email;
-        say(contact
+        say(() => contact
             ? tr(`Escríbenos a ${contact} desde el correo de tu cuenta y te enviaremos un enlace para elegir una contraseña nueva.`, `Email us at ${contact} from your account address and we will send you a link to choose a new password.`)
             : tr('Usa el botón «Escríbenos» del pie de página con el correo de tu cuenta y te enviaremos un enlace para elegir una contraseña nueva.', 'Use the “Write to us” button in the footer with your account email and we will send you a link to choose a new password.'));
         return;
@@ -418,14 +488,10 @@ card.addEventListener('click', (event) => {
         endSession().then((closed) => { if (closed) location.replace('./login.html'); }, (error) => say(error.message, true));
         return;
     }
-    if (event.target.closest('#signup-link')) { // enlace antiguo: ya no se dibuja
+    if (event.target.closest('[data-demo]')) {
         event.preventDefault();
-        say(tr('Próximamente: la creación de cuentas estará disponible pronto. Mientras tanto, entra con cualquier correo y contraseña para ver la cuenta de demostración.', 'Coming soon: account creation will be available soon. Meanwhile, sign in with any email and password to see the demo account.'));
-        return;
-    }
-    const soon = event.target.closest('.auth-social-btn');
-    if (soon) {
-        if (soon.classList.contains('d-soon')) say(tr(`Próximamente podrás entrar con ${soon.dataset.soon}. Por ahora usa tu correo.`, `Signing in with ${soon.dataset.soon} is coming soon. For now use your email.`));
+        startDemoSession();
+        location.replace(back);
         return;
     }
     // En el celular, las dos pestañas de arriba: sin llevar el foco al primer campo, para que el teclado no tape el formulario nuevo.
@@ -449,7 +515,7 @@ const root = document.documentElement;
 function showSubmit() {
     const field = document.activeElement?.closest('#login-form .auth-field');
     if (!field || !root.hasAttribute('data-keyboard')) return;
-    let help = field.closest('.auth-pair') ?? field;
+    let help = field;
     while (help.nextElementSibling?.matches('.auth-message:not(:empty), .pw-meter')) help = help.nextElementSibling;
     const view = window.visualViewport;
     const [start, tall] = view ? [view.offsetTop, view.height] : [0, innerHeight];
@@ -469,18 +535,17 @@ card.addEventListener('keydown', (event) => {
     const hint = event.target.getAttribute('enterkeyhint');
     if (event.key !== 'Enter' || event.isComposing || !root.hasAttribute('data-keyboard') || !['next', 'done'].includes(hint)) return;
     event.preventDefault();
-    const fields = [...form.querySelectorAll('input.auth-input')];
-    if (hint === 'done') event.target.blur();
-    else fields[fields.indexOf(event.target) + 1]?.focus();
+    const fields = [...form.querySelectorAll('input.auth-input')].filter((input) => input.checkVisibility()); // los plegados no
+    const next = hint === 'next' && fields[fields.indexOf(event.target) + 1];
+    if (next) next.focus(); else event.target.blur();
 });
 
-onLanguage(render);
+onLanguage(() => render());
 
 // Vuelta de un inicio rápido que no se completó: se explica el motivo.
 if (params.has('error')) {
     const reason = params.get('error');
-    notice = () => quickError(reason);
-    say(notice(), true);
+    say(() => quickError(reason), true);
 }
 // Los avisos salen una sola vez: al recargar la página, la dirección ya no los trae.
 if (params.has('error') || params.has('aviso')) {

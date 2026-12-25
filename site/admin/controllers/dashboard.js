@@ -5,6 +5,7 @@ import { bindPlot } from '../core/charts.js';
 import { busy, redraw } from '../core/ui.js';
 import { coverCounts, pendingOf } from '../core/course-missing.js';
 import { environment } from '../../js/environment.js';
+import { popNumber } from '../../js/feel.js';
 import { Stats, Settings, Feedback } from '../models/site.js';
 import { Courses } from '../models/catalog.js';
 import { Posts } from '../models/blog.js';
@@ -52,7 +53,11 @@ export async function show({ el }) {
         const figures = await busy(button, () => Stats.get(Number(button.dataset.days)));
         if (!figures || !el.isConnected) return;
         try { localStorage.setItem(PERIOD, String(figures.days)); } catch { /* sin almacenamiento, la próxima vez salen 30 días */ }
+        const texts = () => [...el.querySelectorAll('#school-numbers .adm-stat > strong')];
+        const before = texts().map((node) => node.textContent);
         redraw(el, draw(figures), ['#today-line', '#school-period', '#school-numbers', '#daily-sales']);
+        // Solo se mueven las cifras que cambiaron con el periodo.
+        texts().forEach((node, index) => { const now = node.textContent; if (before[index] && before[index] !== now) { node.textContent = before[index]; popNumber(node, now); } });
         bindPlot(el.querySelector('#daily-sales'));
     });
     // Abierto la primera vez; después, como se dejó.

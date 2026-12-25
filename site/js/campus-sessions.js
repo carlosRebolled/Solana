@@ -6,6 +6,7 @@ import { $, tr, esc } from './ui.js';
 import { ask } from './ask.js';
 import { dayKey } from './campus-activity.js';
 import { day } from './campus-kit.js';
+import { working } from './feel.js';
 
 const KINDS = {
     computer: '<rect x="3" y="4.5" width="18" height="12" rx="1.5"/><path d="M8.5 20.5h7M12 16.5v4"/>',
@@ -67,7 +68,7 @@ export function sessionsCard() {
 }
 
 async function close(button, path, done) {
-    button.disabled = true;
+    const ready = working(button, tr('Cerrando…', 'Closing…'));
     try {
         await api('DELETE', path);
         toast(done, { tone: 'done' });
@@ -75,6 +76,7 @@ async function close(button, path, done) {
         toast(esc(error.message), { tone: 'error' });
     }
     await load();
+    ready();
     $('sessions-title')?.focus();
 }
 export function setupSessions(tools) {

@@ -33,7 +33,7 @@ const paypalSdk = `window.paypal = { Buttons: (options) => ({ render: async (sel
         options.onClick?.({}, { resolve: () => { go = true; }, reject: () => { go = false; } });
         if (!go) return;
         try { window.paypalOrder = await options.createOrder(); } catch (error) { options.onError?.(error); return; }
-        if (approve) await options.onApprove({}); else options.onCancel?.({});
+        if (approve) await options.onApprove({}, { restart: () => { window.paypalRestarts = (window.paypalRestarts ?? 0) + 1; } }); else options.onCancel?.({});
     };
     for (const [id, text, approve] of [['paypal-ok', 'Pagar con PayPal de prueba', true], ['paypal-cancel', 'Cancelar en PayPal de prueba', false]]) {
         const button = Object.assign(document.createElement('button'), { id, type: 'button', textContent: text });

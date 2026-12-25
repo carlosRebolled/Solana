@@ -245,14 +245,13 @@ video { display: block; width: 100%; aspect-ratio: 16/9; background: var(--ink);
     .help-chat.is-down .help-bubble { box-sizing:border-box; justify-content:center; width:44px; height:44px; padding:0; }
     .help-chat.is-down .help-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 }
-.help-panel { width:min(23rem, calc(100vw - 2rem)); max-height:calc(100dvh - 6rem); overflow:auto; background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:1rem; box-shadow:0 12px 32px rgb(38 51 47 / .12); }
+.help-panel { --fx-from:bottom right; width:min(23rem, calc(100vw - 2rem)); max-height:calc(100dvh - 6rem); overflow:auto; background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:1rem; box-shadow:0 12px 32px rgb(38 51 47 / .12); }
 .help-header { display:flex; align-items:center; justify-content:space-between; gap:.6rem; padding:.85rem 1rem; background:var(--forest); color:var(--paper); }
 .help-header h2 { font:750 1.08rem/1.25 system-ui,sans-serif; letter-spacing:normal; }
 /* En Claro los títulos son del mismo verde que esta barra: sin esto, «Escríbenos» no se veía. */
 html:root .help-chat .help-header h2 { color:inherit; }
 .help-close { padding:.4rem .55rem; border:1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius:.4rem; color:inherit; background:transparent; }
 .help-body { padding:1rem; }
-.help-intro { margin:0 0 .65rem; }
 
 /* Botón de acceso en el encabezado anterior (portada, blog y artículos). */
 .account-link { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
@@ -349,19 +348,14 @@ html:root .help-chat .help-header h2 { color:inherit; }
 @media (prefers-reduced-motion:reduce) { .editorial-card, .post-media img { transition:none; } .editorial-card:hover, .editorial-card:hover .post-media img { transform:none; } }
 
 /* Formulario «Escríbenos» (panel de ayuda y portada): preguntas propias, comentarios, quejas y ayuda */
-.feedback-form { display:grid; gap:.9rem; }
-.feedback-kinds { display:flex; flex-wrap:wrap; gap:.5rem; margin:0; padding:0; border:0; }
-.feedback-kinds legend { margin-bottom:.5rem; padding:0; font-weight:750; }
-.feedback-kind { position:relative; cursor:pointer; }
-.feedback-kind input { position:absolute; inset:0; margin:0; opacity:0; cursor:pointer; }
-.feedback-kind span { display:inline-flex; align-items:center; gap:.4rem; min-height:2.5rem; padding:0 .9rem; border:1px solid var(--d-field-line); border-radius:2rem; font-size:.9rem; font-weight:700; transition:background-color .16s, border-color .16s, color .16s; }
-.feedback-kind:hover span { border-color:var(--ink); }
-.feedback-kind input:checked + span { border-color:var(--forest); background:var(--forest); color:var(--paper); }
-.feedback-kind input:checked + span::before { content:"✓"; }
-.feedback-kind input:focus-visible + span { outline:3px solid var(--forest); outline-offset:2px; }
+.feedback-form { display:grid; gap:var(--d-s3); }
+.feedback-form[hidden] { display:none; }
+.feedback-fields { display:grid; gap:var(--d-s3); }
+.feedback-fields > [hidden], .feedback-org[hidden] { display:none; }
+.feedback-topics { display:grid; gap:var(--d-s1); font-weight:700; font-size:.88rem; }
+.feedback-topics .st-chip { padding-inline:var(--d-s2); }
+.feedback-org { justify-self:start; padding-block:.6rem; color:inherit; font-weight:500; }
 .feedback-hint { margin:0; color:var(--muted); font-size:.9rem; }
-.feedback-row { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.9rem; }
-.feedback-row > [hidden] { display:none; }
 .feedback-field { display:grid; gap:.35rem; font-weight:700; font-size:.88rem; }
 .feedback-field input, .feedback-field select, .feedback-field textarea { width:100%; min-height:2.9rem; padding:.6rem .8rem; border:1px solid var(--d-field-line); border-radius:.6rem; background:var(--card); color:var(--ink); font:inherit; font-size:1rem; font-weight:500; box-sizing:border-box; }
 .feedback-field textarea { min-height:7rem; resize:vertical; line-height:1.5; }
@@ -376,19 +370,12 @@ html:root .help-chat .help-header h2 { color:inherit; }
 .feedback-error[hidden] { display:none; }
 .feedback-check { display:flex; align-items:center; gap:.55rem; font-size:.9rem; cursor:pointer; }
 .feedback-check input { width:1.1rem; height:1.1rem; margin:0; accent-color:var(--forest); }
-.feedback-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem 1rem; }
-.feedback-submit { min-height:3rem; padding:0 1.5rem; border:0; border-radius:2rem; background:var(--forest); color:var(--paper); font-weight:800; transition:background-color .16s, transform .12s; }
-.feedback-submit:hover { background:color-mix(in srgb, var(--forest) 75%, var(--ink)); }
-.feedback-submit:active { transform:translateY(1px) scale(.99); }
-.feedback-submit:disabled { opacity:.6; }
-.feedback-status { flex:1 1 14rem; margin:0; font-weight:650; }
+.feedback-status { margin:0; font-weight:650; }
+.feedback-status:empty { display:none; }
 .feedback-status[data-tone="done"] { color:var(--forest); }
 .feedback-status[data-tone="error"] { color:var(--ink); }
 .feedback-privacy { margin:0; color:var(--muted); font-size:.8rem; }
-.feedback-form.is-compact .feedback-row { grid-template-columns:1fr; }
-.feedback-form.is-compact .feedback-kind span { min-height:2.2rem; padding:0 .7rem; font-size:.82rem; }
 .help-panel { max-height:calc(100dvh - 5.5rem); }
-@media (max-width: 640px) { .feedback-row { grid-template-columns:1fr; } }
 /* «Avísame»: formulario corto en una ventana. El campo trampa no se ve (lo llenan los robots). */
 .notify-form { display:grid; gap:.85rem; margin-top:1rem; }
 .notify-form :is(.btn, .d-btn) { justify-self:start; }
@@ -396,6 +383,15 @@ html:root .help-chat .help-header h2 { color:inherit; }
 .notify-phone { display:grid; grid-template-columns:minmax(0, 2fr) minmax(0, 3fr); gap:.5rem; }
 .notify-phone select { text-overflow:ellipsis; }
 @media (max-width: 420px) { .notify-phone { grid-template-columns:1fr; } }
+/* El teléfono es opcional: va plegado hasta que se pide. */
+.notify-more summary { display:flex; align-items:center; gap:.6rem; width:fit-content; min-height:44px; color:var(--d-accent, var(--color-accent)); font-size:.875rem; font-weight:600; cursor:pointer; list-style:none; }
+.notify-more summary::-webkit-details-marker { display:none; }
+.notify-more summary::after { content:""; flex:none; width:7px; height:7px; margin-top:-4px; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); }
+.notify-more[open] summary::after { margin-top:4px; transform:rotate(225deg); }
+.notify-more summary:focus-visible { outline:2px solid var(--d-accent, var(--color-accent)); outline-offset:2px; border-radius:8px; }
+.notify-more :is(.field, .form-message) { margin-top:.5rem; }
+/* Enviando: el círculo que gira toma el lugar de la campana. */
+html:root body .notify-form .has-bell.is-working::before { width:1em; height:1em; margin-right:0; background:none; -webkit-mask:none; mask:none; }
 .notify-form .check-field { align-items:flex-start; }
 .notify-form .check-field input { flex:none; margin:.1rem 0 0; }
 /* Error: rojo de los estados (theme.css) en el borde y en el ícono; el foco sigue en el color de acento. */

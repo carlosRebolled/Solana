@@ -5,6 +5,7 @@ import { mergeState } from '../../server/src/lib/stateMerge.js';
 import { test, expect } from '@playwright/test';
 import * as site from '../../site/js/data.js';
 import { answerAsk } from './ask.mjs';
+import { passExam } from './examen.mjs';
 
 const source = (path) => readFileSync(new URL(`../../site/${path}`, import.meta.url), 'utf8');
 
@@ -63,8 +64,12 @@ test.describe('aula en la demostración', () => {
         await other.goto('/privacidad.html');
         await other.evaluate(() => localStorage.setItem('solara-demo-progress', JSON.stringify(['campo:0', 'campo:1'])));
         await expect(page.locator('#aula-progress-text')).toHaveText('2 de 2 clases · 100%');
-        await expect(page.locator('.ws-cert button[data-certificate="campo"]')).toBeVisible();
+        // Con las clases hechas y el examen sin aprobar, no se dice que el certificado esté listo.
+        await expect(page.locator('.ws-cert')).toContainText('falta un examen');
+        await expect(page.locator('.ws-cert').getByRole('link', { name: 'Ir al examen' })).toHaveAttribute('href', /^#tareas\//);
         expect(await focused(page)).toBe('#curso/campo/2');
+        await passExam(other);
+        await expect(page.locator('.ws-cert button[data-certificate="campo"]')).toBeVisible();
         expect((await playing(page)).same).toBe(true);
         // Salir con el video en marcha no deja errores.
         await page.locator('.aula-back').click();

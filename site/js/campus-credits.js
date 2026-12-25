@@ -7,6 +7,9 @@ import { isPhone } from './campus-celular.js';
 import { shareLink, shareNotice } from './share-link.js';
 import { rules, creditState, tasks, describe, creditsText, creditMoney, inviteCard, number, submitReview, accountName, setupInviteCopy, referralLink } from './rewards.js';
 import { signName } from './home-content.js';
+import { relay } from './campus-kit.js';
+import { checkOnLeave, popNumber, shake, working } from './feel.js';
+import { stepForm } from './steps.js';
 
 const svg = (path) => `<svg class="cp-icon" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
 const ICONS = {
@@ -26,7 +29,13 @@ const day = (value) => (value ? new Intl.DateTimeFormat(tr('es-CR', 'en-US'), { 
 export function creditsChip({ main = false } = {}) {
     if (!rules.enabled && !creditState().balance) return '';
     const { balance } = creditState();
-    return `<a class="campus-credits"${main ? ' id="campus-credits"' : ''} href="#creditos" title="${tr('Mis créditos', 'My credits')}">${icon('coin')} ${number(balance)}<span class="sr-only"> ${tr('créditos', 'credits')}</span></a>`;
+    return `<a class="campus-credits"${main ? ' id="campus-credits"' : ''} href="#creditos" title="${tr('Mis créditos', 'My credits')}">${icon('coin')} <span data-balance>${number(balance)}</span><span class="sr-only"> ${tr('créditos', 'credits')}</span></a>`;
+}
+
+// Al ganar créditos, el saldo que se ve pasa del de antes al de ahora. Al abrir una página no se mueve.
+export function popCredits(earned) {
+    const before = number(creditState().balance - earned);
+    for (const node of document.querySelectorAll('.campus-credits [data-balance], #credits-balance')) relay(node, before, popNumber);
 }
 
 function taskRow(task) {
@@ -105,7 +114,7 @@ export function reviewBlock(item) {
     return `<button class="btn btn-outline" type="button" data-review="${esc(item.id)}" data-title="${esc(item.text.title)}">${icon('star')} ${tr('Opina sobre el curso', 'Review the course')}${reward}</button>`;
 }
 
-// Ventana para opinar. `done(earned)` se llama al enviarla.
+// Ventana para opinar, de a una pregunta: estrellas, texto y permiso para publicarla. `done(earned)` se llama al enviarla.
 function openReview(course, title, done) {
     document.getElementById('review-dialog')?.remove();
     const before = reviewOf(course);
@@ -117,20 +126,20 @@ function openReview(course, title, done) {
     const stars = [1, 2, 3, 4, 5].map((value) => `<label class="review-star"><input type="radio" name="rating" value="${value}" ${value === before?.rating ? 'checked' : ''}>
         <span aria-hidden="true">★</span><span class="sr-only">${value} ${value === 1 ? tr('estrella', 'star') : tr('estrellas', 'stars')}</span></label>`).join('');
     dialog.innerHTML = `<form class="review-form" method="dialog" novalidate>
-        <h2 id="review-title">${tr('¿Qué te pareció el curso?', 'What did you think of the course?')}</h2>
-        <p class="muted">${esc(title)}</p>
-        <fieldset class="review-stars"><legend>${tr('Tu calificación', 'Your rating')}</legend>${stars}</fieldset>
-        <label class="review-label" for="review-text">${tr('Cuéntanos qué te sirvió y qué mejorarías', 'Tell us what helped and what you’d improve')}</label>
-        <textarea id="review-text" rows="4" maxlength="1000" required aria-describedby="review-hint review-error">${esc(before?.text ?? '')}</textarea>
-        <p class="profile-hint" id="review-hint">${tr('Al menos 10 caracteres. La leerá el equipo de Solara. Solo se publica si marcas la casilla.', 'At least 10 characters. The Solara team will read it. It is only published if you tick the box.')}</p>
+        <div class="review-head"><p id="review-title"><small>${tr('Tu opinión del curso', 'Your course review')}</small> ${esc(title)}</p>
+            <button class="review-cancel" type="button" data-review-cancel>${tr('Cancelar', 'Cancel')}</button></div>
+        <fieldset class="st-step" data-step><legend>${tr('¿Qué te pareció el curso?', 'What did you think of the course?')}</legend>
+            <div class="review-stars">${stars}</div></fieldset>
+        <fieldset class="st-step" data-step><legend>${tr('¿Qué te sirvió y qué mejorarías?', 'What helped, and what would you improve?')}</legend>
+            <textarea id="review-text" rows="5" maxlength="1000" required aria-label="${tr('Tu opinión', 'Your review')}" aria-describedby="review-hint review-error">${esc(before?.text ?? '')}</textarea>
+            <p class="profile-hint" id="review-hint">${tr('Al menos 10 caracteres. La leerá el equipo de Solara.', 'At least 10 characters. The Solara team will read it.')}</p></fieldset>
+        <fieldset class="st-step" data-step><legend>${tr('¿Podemos publicarla?', 'May we publish it?')}</legend>
         <label class="review-consent"><input type="checkbox" name="publish"${before?.publish ? ' checked' : ''}> <span>${tr('Solara puede publicar mi opinión en su página de inicio.', 'Solara may publish my review on its home page.')} <small>${tr('Opcional. Puedes cambiarlo cuando quieras.', 'Optional. You can change this any time.')}</small></span></label>
         <fieldset class="review-sign"${before?.publish ? '' : ' hidden'}><legend>${tr('Cómo quieres firmarla', 'How to sign it')}</legend>
             ${[['full', signName(name, 'full'), tr('Nombre completo y profesión', 'Full name and profession')], ['short', signName(name, 'short'), tr('Nombre e inicial', 'First name and initial')], ['none', tr('Estudiante de Solara', 'Solara student'), tr('Sin tu nombre', 'Without your name')]]
                 .map(([value, sample, label]) => `<label><input type="radio" name="signature" value="${value}"${value === signature ? ' checked' : ''}> <span>${esc(sample)} <small>${label}</small></span></label>`).join('')}
-        </fieldset>
-        <p class="profile-error" id="review-error" role="alert" hidden></p>
-        <div class="review-actions"><button class="btn btn-outline" type="button" data-review-cancel>${tr('Cancelar', 'Cancel')}</button>
-            <button class="btn btn-primary" type="submit">${before ? tr('Guardar', 'Save') : tr('Enviar opinión', 'Send review')}</button></div>
+        </fieldset></fieldset>
+        <button class="d-btn is-primary" type="submit">${before ? tr('Guardar', 'Save') : tr('Enviar opinión', 'Send review')}</button>
     </form>`;
     document.body.append(dialog);
     dialog.addEventListener('close', () => dialog.remove());
@@ -148,38 +157,52 @@ function openReview(course, title, done) {
     dialog.querySelector('[data-review-cancel]').addEventListener('click', leave);
     dialog.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); leave(); } });
     dialog.addEventListener('cancel', (event) => { if (event.target === dialog) { event.preventDefault(); leave(); } });
-    dialog.querySelector('form').addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const text = dialog.querySelector('#review-text');
-        const error = dialog.querySelector('#review-error');
-        const rating = Number(dialog.querySelector('input[name="rating"]:checked')?.value ?? 0);
-        if (!rating) {
-            error.hidden = false;
-            error.textContent = tr('Elige cuántas estrellas le das.', 'Choose how many stars you give it.');
-            dialog.querySelector('input[name="rating"]').focus();
-            return;
-        }
-        if (text.value.trim().length < 10) {
-            error.hidden = false;
-            error.textContent = tr('Escribe al menos 10 caracteres.', 'Write at least 10 characters.');
-            text.setAttribute('aria-invalid', 'true');
-            text.focus();
-            return;
-        }
-        const button = dialog.querySelector('button[type="submit"]');
-        button.disabled = true;
-        try {
-            const earned = await submitReview(course, rating, text.value.trim(), { publish: consent.checked, signature: signing.querySelector(':checked')?.value });
-            dialog.close();
-            done(earned);
-        } catch (problem) {
-            error.hidden = false;
-            error.textContent = problem.message || tr('No se pudo enviar. Inténtalo de nuevo.', 'It couldn’t be sent. Try again.');
-            button.disabled = false;
+    const form = dialog.querySelector('form');
+    const text = dialog.querySelector('#review-text');
+    const starBox = dialog.querySelector('.review-stars');
+    const error = Object.assign(document.createElement('p'), { id: 'review-error', className: 'profile-error', hidden: true });
+    error.setAttribute('role', 'alert');
+    text.after(error);
+    const rated = () => Number(form.querySelector('[name="rating"]:checked')?.value ?? 0);
+    // El mensaje va debajo de lo que falta. Sin mensaje, se borra.
+    const say = (place, message) => {
+        for (const node of [starBox, text]) node.removeAttribute('aria-invalid');
+        if (message && place !== signing) place.setAttribute('aria-invalid', 'true');
+        if (message) place.after(error);
+        error.hidden = !message;
+        error.textContent = message;
+    };
+    const missing = (place) => (place === starBox ? (rated() ? '' : tr('Elige cuántas estrellas le das.', 'Choose how many stars you give it.')) : text.value.trim().length < 10 ? tr('Escribe al menos 10 caracteres.', 'Write at least 10 characters.') : '');
+    const problem = (place) => {
+        const message = missing(place);
+        say(place, message);
+        return message;
+    };
+    const steps = stepForm(form, {
+        submit: form.querySelector('[type="submit"]'),
+        check: (step) => {
+            if (step.contains(starBox)) { if (!problem(starBox)) return null; shake(starBox); return form.elements.rating[0]; }
+            return step.contains(text) && problem(text) ? text : null;
         }
     });
+    checkOnLeave(form, (input) => (input === text ? missing(text) : ''), say);
+    // Al corregirlo, el mensaje se va.
+    form.addEventListener('input', ({ target }) => { if (target.name === 'rating') say(starBox, ''); else if (target === text && text.hasAttribute('aria-invalid') && text.value.trim().length >= 10) say(text, ''); });
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const wrong = [starBox, text].find(problem);
+        if (wrong) { steps.show(wrong); (wrong === text ? text : form.elements.rating[0]).focus(); shake(wrong); return; }
+        const ready = working(form.querySelector('[type="submit"]'), tr('Enviando…', 'Sending…'));
+        try {
+            const earned = await submitReview(course, rated(), text.value.trim(), { publish: consent.checked, signature: signing.querySelector(':checked')?.value });
+            dialog.close();
+            done(earned);
+        } catch (failure) {
+            say(signing, failure.message || tr('No se pudo enviar. Inténtalo de nuevo.', 'It couldn’t be sent. Try again.'));
+        } finally { ready(); }
+    });
     dialog.showModal();
-    dialog.querySelector('#review-text').focus();
+    (form.querySelector('[name="rating"]:checked') ?? form.elements.rating[0]).focus();
 }
 
 // Oyentes del campus. `afterReview(earned)` vuelve a dibujar y avisa.
