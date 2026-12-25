@@ -3,7 +3,7 @@
 // en inglés]; lo que no trae versión en inglés es igual en los dos idiomas. Los encabezados, las palabras y el tipo de cada
 // columna están en site/js/export-columns.js, que también usa la demostración.
 import { User } from './User.js';
-import { Order } from './Order.js';
+import { Order, ORDER_STATE } from './Order.js';
 import { CourseLead, ENROLLED } from './CourseLead.js';
 import { Enrollment, STUDENTS } from './Enrollment.js';
 import { Agreement, REDEMPTIONS } from './Agreement.js';
@@ -46,7 +46,7 @@ export const EXPORTS = {
     users: report({ ability: 'users', files: ['personas', 'people'], tables: 'users u', order: 'u.created_at', filter: User.filter,
         columns: from('users', 'u', { marketing_opt_in: ["CASE WHEN u.marketing_opt_in THEN 'Sí' ELSE 'No' END", "CASE WHEN u.marketing_opt_in THEN 'Yes' ELSE 'No' END"] }) }),
     orders: report({ ability: 'sales', files: ['pedidos', 'orders'], tables: 'orders o JOIN users u ON u.id = o.user_id', order: 'o.created_at', filter: Order.filter,
-        columns: from('orders', 'o', { ...dollars('subtotal', 'discount', 'total', 'credits_value', 'refunded'), email: 'u.email', courses: "(SELECT group_concat(course_id, ' ') FROM order_items i WHERE i.order_id = o.id)",
+        columns: from('orders', 'o', { status: ORDER_STATE, ...dollars('subtotal', 'discount', 'total', 'credits_value', 'refunded'), email: 'u.email', courses: "(SELECT group_concat(course_id, ' ') FROM order_items i WHERE i.order_id = o.id)",
             course_names: ["(SELECT group_concat(i.title, ' · ') FROM order_items i WHERE i.order_id = o.id)",
                 "(SELECT group_concat(coalesce(nullif(c.title_en, ''), i.title), ' · ') FROM order_items i LEFT JOIN courses c ON c.id = i.course_id WHERE i.order_id = o.id)"] }) }),
     // Los accesos de las personas que coinciden con los filtros de Personas.

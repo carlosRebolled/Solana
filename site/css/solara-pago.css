@@ -34,7 +34,7 @@ body.checkout-ui .co-more { display: flex; flex-wrap: wrap; align-items: center;
 body.checkout-ui .co-nothing p { margin: 10px 0 0; color: var(--d-muted); font: 400 0.9375rem/1.6 var(--d-font); }
 body.checkout-ui .co-nothing .co-more { margin-top: 20px; }
 
-/* Pagos apagados: una tarjeta para dejar el correo, con una lámina delgada arriba, y «Cómo vas a pagar» plegado. */
+/* Pagos apagados: una tarjeta para dejar el correo, con una lámina delgada arriba. */
 body.checkout-ui .is-soon .co-form > .co-card:first-child { overflow: hidden; }
 body.checkout-ui .co-soon-art { position: relative; height: 148px; margin: -28px -28px 24px; border-bottom: 1px solid var(--d-line); }
 body.checkout-ui .co-soon-art img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; }
@@ -54,14 +54,29 @@ body.checkout-ui .is-soon.is-asked .co-form > .co-card:first-child > fieldset, b
 body.checkout-ui .is-soon.is-asked .co-soon { margin-top: 0; }
 body.checkout-ui .is-soon .co-row { grid-template-columns: minmax(0, 1fr); }
 
-body.checkout-ui .co-how summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none; }
-body.checkout-ui .co-how summary::-webkit-details-marker { display: none; }
-body.checkout-ui .co-how summary::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 4px; border-right: 2px solid var(--d-accent); border-bottom: 2px solid var(--d-accent); transform: translateY(-2px) rotate(45deg); }
-body.checkout-ui .co-how[open] summary::after { transform: translateY(2px) rotate(-135deg); }
-body.checkout-ui .co-how summary:focus-visible { outline: 2px solid var(--d-accent); outline-offset: 6px; border-radius: 4px; }
-body.checkout-ui .is-soon .co-how { padding-block: 20px; }
-body.checkout-ui .is-soon .co-how legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 680px) { body.checkout-ui .co-soon-art { height: 116px; } }
+/* ── Resumen en una sola columna ── empieza en un renglón (foto, curso y total) para que la tarjeta quede a la vista al llegar, y se abre
+   ahí mismo. pago.js pone .is-fold cuando hay algo que pagar y .is-open al abrirlo. */
+body.checkout-ui .co-summary-toggle { display: none; }
+@media (max-width: 1023px) {
+    html:root body.checkout-ui .co-summary.is-fold > .co-summary-head { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+    html:root body.checkout-ui #main .co-summary.is-fold:not(.is-open) > :not(.co-summary-head, .co-summary-toggle, .co-tools:has(.co-status:not(:empty))) { display: none; }
+    html:root body.checkout-ui #main .co-summary.is-fold:not(.is-open) #order-clear { display: none; }
+    html:root body.checkout-ui .co-summary.is-fold { position: relative; padding: 0; border: 0; background: none; box-shadow: none; }
+    html:root body.checkout-ui .co-summary.is-fold.is-open { padding: 0 var(--d-s3) var(--d-s3); border: 1px solid var(--d-line-strong); background: var(--d-card); }
+    html:root body.checkout-ui .is-fold .co-summary-toggle { box-sizing: border-box; display: flex; align-items: center; gap: 4px 14px; width: 100%; min-height: 72px; margin: 0; padding: 8px 14px 8px 8px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card); color: var(--d-text); font: 400 0.9375rem/1.35 var(--d-font); text-align: left; cursor: pointer; }
+    html:root body.checkout-ui .is-fold.is-open > .co-summary-toggle { min-height: 60px; padding: 8px 0; border: 0; border-radius: 0; background: none; }
+    body.checkout-ui .co-summary-toggle:hover { border-color: var(--d-accent); }
+    body.checkout-ui .co-summary-toggle:focus-visible { outline: 2px solid var(--d-accent); outline-offset: 2px; }
+    body.checkout-ui .co-summary-toggle :is(img, .is-photo) { flex: none; width: 56px; height: 56px; border-radius: 16px; object-fit: cover; }
+    body.checkout-ui .co-toggle-text { flex: 1 1 7rem; min-width: 0; }
+    body.checkout-ui .co-toggle-text strong { display: block; font-weight: 600; text-wrap: balance; }
+    body.checkout-ui .co-toggle-text small { display: inline-flex; align-items: center; gap: 8px; color: var(--d-accent); font: 600 0.8125rem/1.45 var(--d-font); }
+    body.checkout-ui .co-toggle-text small::after { content: ""; flex: none; width: 6px; height: 6px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+    body.checkout-ui .is-open .co-toggle-text small::after { margin-top: 4px; transform: rotate(-135deg); }
+    body.checkout-ui .co-summary-toggle b { flex: none; font: 700 1.125rem/1.2 var(--d-font); font-variant-numeric: tabular-nums; }
+}
+
 /* En una sola columna, la tarjeta va antes del resumen. */
 @media (max-width: 1023px) { body.checkout-ui .is-soon .co-form { order: -1; } }
 /* Con la letra al 175 % en un celular angosto: el total baja de renglón y el correo se parte, en vez de salirse de la tarjeta. */

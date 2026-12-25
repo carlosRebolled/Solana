@@ -51,7 +51,7 @@ export const WORDS = {
         education_level: words(educationLevels), country: words(countries)
     },
     orders: {
-        buyer_country: words(countries), status: { pending: ['Pendiente', 'Pending'], paid: ['Pagado', 'Paid'], failed: ['Fallido', 'Failed'], refunded: ['Reembolsado', 'Refunded'], cancelled: ['Cancelado', 'Canceled'] },
+        buyer_country: words(countries), status: { unfinished: ['Sin terminar', 'Not finished'], review: ['En revisión de PayPal', 'Under review by PayPal'], paid: ['Pagado', 'Paid'], failed: ['Fallido', 'Failed'], refunded: ['Reembolsado', 'Refunded'], cancelled: ['Cancelado', 'Canceled'] },
         provider: { paypal: ['PayPal', 'PayPal'], demo: ['Demostración', 'Demo'], manual: ['Manual', 'Manual'], free: ['Gratis (cupón)', 'Free (coupon)'] }
     },
     enrollments: { source: { purchase: ['Compra', 'Purchase'], admin: ['Dado por el equipo', 'Given by the team'], scholarship: ['Beca', 'Scholarship'], free: ['Gratis', 'Free'] } },

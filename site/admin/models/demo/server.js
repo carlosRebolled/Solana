@@ -14,7 +14,7 @@ import { mediaUses, usesOf } from '../../../js/media-uses.js';
 import { slugify } from '../../../js/slug.js';
 import { noteInEnglish } from '../../../js/server-messages.js';
 import { changedMeanwhile, STALE_TEXT } from '../../../js/changed-meanwhile.js';
-import { load, save, newId, sessionUser, startSession, endSession, demoIp, DEMO_ACCOUNTS } from './store.js';
+import { load, save, newId, isUnfinished, sessionUser, startSession, endSession, demoIp, DEMO_ACCOUNTS } from './store.js';
 import { tr, lang, inLang, locale } from '../../core/language.js';
 import { needsTranslation } from '../../core/course-missing.js';
 import { callRoutes } from './calls.js';
@@ -278,7 +278,7 @@ route('GET', '/api/admin/stats', (params, body, query) => {
         access: split(data.enrollments, 'granted_at'),
         daily: Object.values(daily).sort((a, b) => a.day.localeCompare(b.day)),
         topCourses: Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, total]) => ({ id, ...titles(data, id), total })),
-        recentOrders: [...data.orders].sort(byDate('created_at')).slice(0, 6).map((order) => orderRow(data, order))
+        recentOrders: data.orders.filter((order) => !isUnfinished(order)).sort(byDate('created_at')).slice(0, 6).map((order) => orderRow(data, order))
     };
 });
 
@@ -503,7 +503,7 @@ route('PUT', '/api/admin/courses/:id', ({ id }, body, query, confirmed) => {
 route('DELETE', '/api/admin/courses/:id', ({ id }, body, query, confirmed) => {
     const user = authorize('catalog');
     const data = load();
-    if (data.enrollments.some((row) => row.course_id === id) || data.orders.some((order) => order.items.some((item) => item.course_id === id))) conflict('Este curso tiene ventas o estudiantes. Archívalo en lugar de borrarlo.');
+    if (data.enrollments.some((row) => row.course_id === id) || data.orders.some((order) => !isUnfinished(order) && order.items.some((item) => item.course_id === id))) conflict('Este curso tiene ventas o estudiantes. Archívalo en lugar de borrarlo.');
     if (coursework.delivered(id)) conflict('Este curso tiene tareas entregadas. Archívalo en lugar de borrarlo.');
     if (!data.courses.some((course) => course.id === id)) notFound('Curso no encontrado.');
     const planned = notices.waitingFor(id);
@@ -513,6 +513,7 @@ route('DELETE', '/api/admin/courses/:id', ({ id }, body, query, confirmed) => {
     if (leads && !ABILITIES.leads(user)) fail(403, `${waiting}. Solo la administración puede borrarlo; tú puedes archivarlo.`);
     if (leads && !confirmed) needsConfirmation(`${waiting}. Si lo borras, también se borran sus datos de contacto y no se pueden recuperar. ¿Borrarlo de todas formas?`, { leads });
     data.leads = data.leads.filter((lead) => lead.course_id !== id);
+    data.orders = data.orders.filter((order) => !order.items.some((item) => item.course_id === id)); // solo quedaban pagos sin terminar
     data.courses = data.courses.filter((course) => course.id !== id);
     data.lessons = data.lessons.filter((lesson) => lesson.course_id !== id);
     coursework.forgetCourse(id);
@@ -830,7 +831,7 @@ route('DELETE', '/api/admin/coupons/:code', ({ code }) => {
     const user = authorize('sales');
     const data = load();
     const coupon = data.coupons.find((item) => item.code === code) ?? notFound('Cupón no encontrado.');
-    if (data.orders.some((order) => order.coupon_code === code)) {
+    if (data.orders.some((order) => order.coupon_code === code && !(order.status === 'cancelled' && isUnfinished(order)))) {
         coupon.active = 0;
         commit(user, 'coupon.disable', code);
         return { ok: true, disabled: true };
@@ -962,7 +963,7 @@ route('GET', '/api/admin/users/:id', ({ id }) => {
     return {
         user: userRow(data, user),
         enrollments: data.enrollments.filter((row) => row.user_id === id).map((row) => ({ ...row, ...titles(data, row.course_id), granted_by_name: userName(data, row.granted_by)?.full_name ?? null })),
-        orders: data.orders.filter((order) => order.user_id === id).sort(byDate('created_at')).map((order) => ({ ...order, items: orderItems(data, order) })),
+        orders: data.orders.filter((order) => order.user_id === id && !(order.status === 'cancelled' && isUnfinished(order))).sort(byDate('created_at')).map((order) => ({ ...order, items: orderItems(data, order) })),
         sessions: [],
         feedback: data.feedback.filter((item) => item.user_id === id).map((item) => ({ ...item, message: item.message.slice(0, 140) })),
         credits: creditsOf(data, id),
@@ -1090,9 +1091,9 @@ route('DELETE', '/api/admin/users/:id', ({ id }) => {
     const user = data.users.find((item) => item.id === id) ?? notFound('Persona no encontrada.');
     if (Object.values(DEMO_ACCOUNTS).some((account) => account.id === id)) fail(403, 'Las cuentas de demostración del panel no se borran.');
     if (user.role === 'admin' && !otherActiveAdmins(data, id)) conflict('Debe quedar al menos un administrador activo.');
-    if (data.orders.some((order) => order.user_id === id)) conflict('Esta persona tiene pedidos registrados. Desactiva la cuenta en lugar de borrarla.');
+    if (data.orders.some((order) => order.user_id === id && !isUnfinished(order))) conflict('Esta persona tiene pedidos registrados. Desactiva la cuenta en lugar de borrarla.');
     data.users = data.users.filter((item) => item.id !== id);
-    for (const list of ['enrollments', 'progress', 'credits', 'agreement_redemptions']) data[list] = data[list].filter((row) => row.user_id !== id);
+    for (const list of ['orders', 'enrollments', 'progress', 'credits', 'agreement_redemptions']) data[list] = data[list].filter((row) => row.user_id !== id);
     data.notifications = data.notifications.filter((row) => row.user_id !== id);
     for (const row of data.notifications) row.recipients = row.recipients.filter((person) => person.user_id !== id);
     coursework.forgetPerson(id);

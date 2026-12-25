@@ -1342,7 +1342,7 @@ function paymentsView(items) {
                 <div class="campus-section-head is-tight"><div><h2 id="method-title">${tr('Método de pago', 'Payment method')}</h2><p class="muted campus-sub">${tr('Se usa al matricularte directamente desde el campus.', 'Used when you enroll directly from the campus.')}</p></div></div>
                 <div class="campus-sub-box pay-method-box">
                     <span class="pay-method-icon">${icon('card')}</span>
-                    <div><strong>PayPal</strong><small>${tr('Pagas en una pestaña segura de PayPal. El campus no guarda datos de tarjetas.', 'You pay in a secure PayPal tab. The campus does not store card details.')}</small></div>
+                    <div><strong>PayPal</strong><small>${tr('Pagas con tarjeta o con tu cuenta de PayPal, en el formulario seguro de PayPal. Solara no ve ni guarda los datos de tu tarjeta.', 'You pay by card or with your PayPal account, in PayPal’s secure form. Solara never sees or stores your card details.')}</small></div>
                 </div>
             </section>
             <section class="campus-box" aria-labelledby="billing-title">

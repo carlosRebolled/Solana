@@ -47,7 +47,7 @@ export function securityHeaders(headers = new Headers(), { html = false } = {}) 
     headers.set('X-Content-Type-Options', 'nosniff');
     headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
     headers.set('X-Frame-Options', 'DENY');
-    headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(self "https://www.paypal.com")');
+    headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(self "https://www.paypal.com" "https://www.sandbox.paypal.com")');
     headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     if (html) headers.set('Content-Security-Policy', contentSecurityPolicy);

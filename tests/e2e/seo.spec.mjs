@@ -390,19 +390,14 @@ test('recién publicado: con la página anterior en la caché, el catálogo y el
     // Las páginas anteriores no tenían estos elementos.
     await page.route(/(catalogo|pago)\.html/, async (route) => {
         const response = await route.fetch();
-        return route.fulfill({ response, body: (await response.text()).replace(/ id="(catalog-toggle|pay-notice|pay-help|scholarship-note|buyer-[a-z-]+-error)"/g, '') });
+        return route.fulfill({ response, body: (await response.text()).replace(/ id="(catalog-toggle|pay-notice|scholarship-note|buyer-[a-z-]+-error)"/g, '') });
     });
     await page.goto('/catalogo.html');
     await expect(page.locator('#catalog-count')).toContainText(/\d+ cursos/);
     await page.goto('/pago.html');
     await page.waitForLoadState('networkidle');
-    await page.fill('#buyer-name', 'Ana Mora');
-    await page.fill('#buyer-email', 'ana@example.com');
-    await page.selectOption('#buyer-country', { index: 1 });
-    await page.locator('#buyer-terms').check();
-    await page.locator('#paypal-button').click();
     // Sin sesión, el enlace para entrar trae de vuelta al pago.
-    await expect(page.locator('#demo-approval a')).toHaveAttribute('href', './login.html?volver=.%2Fpago.html');
+    await expect(page.locator('#demo-approval a').first()).toHaveAttribute('href', './login.html?volver=.%2Fpago.html');
     expect(errors).toEqual([]);
 });
 

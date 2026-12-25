@@ -1,4 +1,6 @@
 // Modelo Course (tabla courses): acceso a datos y conversión de precios. Sin HTTP ni reglas del negocio.
+import { Order } from './Order.js';
+
 export const COURSE_STATUSES = ['draft', 'coming_soon', 'published', 'archived'];
 export const COURSE_LEVELS = ['Inicial', 'Intermedio', 'Avanzado'];
 export const COURSE_WAVES = ['A', 'B', 'C'];
@@ -63,10 +65,10 @@ export const Course = {
         return row.total;
     },
 
-    // Ventas y matrículas: un curso con alguna de las dos no se borra, se archiva.
+    // Ventas y matrículas: un curso con alguna de las dos no se borra, se archiva. Un pago sin terminar no es una venta.
     async salesCount(db, id) {
         const [orders, enrollments] = await db.batch([
-            db.prepare('SELECT COUNT(*) AS total FROM order_items WHERE course_id = ?').bind(id),
+            Order.countForCourseStatement(db, id),
             db.prepare('SELECT COUNT(*) AS total FROM enrollments WHERE course_id = ?').bind(id)
         ]);
         return orders.results[0].total + enrollments.results[0].total;
@@ -99,7 +101,7 @@ export const Course = {
     },
 
     async delete(db, id) {
-        const result = await db.prepare('DELETE FROM courses WHERE id = ?').bind(id).run();
+        const [, result] = await db.batch([Order.deleteUnfinishedForCourseStatement(db, id), db.prepare('DELETE FROM courses WHERE id = ?').bind(id)]);
         return result.meta.changes;
     },
 

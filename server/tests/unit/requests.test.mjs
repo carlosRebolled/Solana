@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createEnv, seed } from '../support/fakes.mjs';
 import { courseRequest, lessonRequest, lessonOrderRequest, pathRequest, identifier } from '../../src/requests/catalog.js';
 import { couponRequest, couponCodeRequest, cartIds, checkoutRequest, refundRequest } from '../../src/requests/sales.js';
+import { TERMS_VERSION } from '../../src/config/legal.js';
 import { registerRequest, loginRequest, updateUserRequest, grantEnrollmentRequest } from '../../src/requests/people.js';
 import { settingRequests, stateKey, stateValueRequest, feedbackRequest, pageRequest } from '../../src/requests/site.js';
 import { looksLikeImage, videoKey, mediaKey, videoCompleteRequest } from '../../src/requests/uploads.js';
@@ -73,6 +74,11 @@ test('compra: el navegador no puede mandar el precio y el método es paypal o de
     rejects(() => checkoutRequest({ method: 'tarjeta', acceptTerms: true }, user), /method/);
     // Sin aceptar las condiciones no se empieza ningún pago.
     for (const acceptTerms of [undefined, false, 'false', 0]) rejects(() => checkoutRequest({ courses: ['campo'], acceptTerms }, user), /condiciones de uso/);
+    // La cuenta que ya aceptó las vigentes no marca nada, y la compra no anota una aceptación nueva. Con una versión vieja, sí.
+    const current = { ...user, terms_version: TERMS_VERSION };
+    assert.equal(checkoutRequest({ courses: ['campo'] }, current).acceptTerms, false);
+    assert.equal(checkoutRequest({ courses: ['campo'], acceptTerms: true }, current).acceptTerms, true);
+    rejects(() => checkoutRequest({ courses: ['campo'] }, { ...user, terms_version: '0.9' }), /condiciones de uso/);
     assert.equal(refundRequest({}).revoke, true);
     assert.equal(refundRequest({ revoke: false }).revoke, false);
 });

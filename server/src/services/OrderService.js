@@ -34,8 +34,9 @@ export function couponDiscount(coupon, subtotal) {
 
 // Arma el pedido con los precios de la base de datos (nunca con los del navegador). Los códigos de
 // descuento equivocados cuentan como intentos fallidos, igual que en /api/coupons/check, para que
-// no se puedan adivinar probando en el pago. Con `useCredits`, los créditos se aplican después del cupón.
-export async function priceCart(env, user, courseIds, couponCode, network = 'sin-red', { useCredits = false } = {}) {
+// no se puedan adivinar probando en el pago. Con `useCredits`, los créditos se aplican después del cupón;
+// `freed` son los que tiene apartados el pedido que este va a reutilizar o a reemplazar.
+export async function priceCart(env, user, courseIds, couponCode, network = 'sin-red', { useCredits = false, freed = 0 } = {}) {
     const ids = cartIds(courseIds);
     const courses = await Course.findForSale(env.DB, ids);
     const owned = await Enrollment.courseIds(env.DB, user?.id);
@@ -64,7 +65,7 @@ export async function priceCart(env, user, courseIds, couponCode, network = 'sin
     let creditOff = 0;
     if (useCredits && user?.id) {
         const rules = await rewardRules(env);
-        credits = creditsAllowed(rules, await Credit.balance(env.DB, user.id), subtotal - couponOff);
+        credits = creditsAllowed(rules, await Credit.balance(env.DB, user.id) + freed, subtotal - couponOff);
         creditOff = credits * rules.creditCents;
     }
     const discount = couponOff + creditOff;

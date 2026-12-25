@@ -1,10 +1,14 @@
 // Validación de compras, cupones y reembolsos.
 import { badRequest } from '../lib/http.js';
 import { text, optionalText, email, oneOf, integer, numeric, bool, onOff, priceToCents, isoDate } from '../lib/validate.js';
+import { TERMS_VERSION } from '../config/legal.js';
 import { COUPON_KINDS, normalizeCode } from '../models/Coupon.js';
 
+// Las condiciones se aceptan una vez: si la cuenta ya tiene las vigentes no hace falta la casilla, y el pedido guarda la versión y
+// la fecha de la cuenta (startCheckout). Si no las tiene, la casilla es obligatoria.
 export function checkoutRequest(body, user) {
-    if (body.acceptTerms !== true) throw badRequest('Debes aceptar las condiciones de uso para pagar.', { field: 'acceptTerms' });
+    const acceptTerms = body.acceptTerms === true;
+    if (!acceptTerms && user.terms_version !== TERMS_VERSION) throw badRequest('Debes aceptar las condiciones de uso para pagar.', { field: 'acceptTerms' });
     return {
         method: oneOf(body.method, ['paypal', 'demo'], { field: 'method', fallback: 'paypal' }),
         buyer: {
@@ -16,7 +20,9 @@ export function checkoutRequest(body, user) {
         coupon: body.coupon,
         // Usar los créditos de la cuenta (el servidor decide cuántos, con el tope del panel).
         useCredits: bool(body.useCredits),
-        acceptTerms: true,
+        acceptTerms,
+        // Pide un pedido nuevo aunque haya uno igual abierto (el formulario de PayPal no se pudo volver a abrir).
+        fresh: body.fresh === true,
         // Total que la persona vio en la página, en centavos (opcional): si ya no es ese, no se cobra.
         expectedTotal: priceToCents(body.expectedTotal, { field: 'expectedTotal' })
     };

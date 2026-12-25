@@ -62,11 +62,11 @@ export const pill = (text, kind = '') => `<span class="adm-badge${kind ? ` ${kin
 export const badge = (key) => pill(STATUS[key]?.[0] ?? key, STATUS[key]?.[1]);
 
 // Estado de un pedido como hay que atenderlo: una devolución parcial sigue «pagada» en la base, y un pendiente puede ser un
-// cobro que PayPal revisa o alguien que no terminó de pagar.
+// cobro que PayPal revisa o alguien que abrió la página de pago y no pagó (no es una venta ni una deuda: va sin color).
 export function orderBadge(order) {
     if (order.status === 'paid' && order.refunded > 0) return pill(tr('Reembolso parcial', 'Partial refund'), 'warn');
     if (order.status !== 'pending') return badge(order.status);
-    return order.provider_capture_id || order.capturing_at ? pill(tr('PayPal lo está revisando', 'PayPal is reviewing it'), 'info') : pill(tr('Pago sin terminar', 'Payment not finished'), 'warn');
+    return order.provider_capture_id || order.capturing_at ? pill(tr('PayPal lo está revisando', 'PayPal is reviewing it'), 'info') : pill(tr('Sin terminar', 'Not finished'));
 }
 
 // Iniciales de una persona para su círculo.

@@ -2,7 +2,7 @@
 // (server/src/requests/lists.js y server/src/models/).
 import { callPerson } from './calls.js';
 import { reviewName } from './home.js';
-import { load, sessionUser } from './store.js';
+import { load, sessionUser, isUnfinished } from './store.js';
 import { toCsv } from '../../../js/csv.js';
 import { matchesText } from '../../core/text.js';
 import { tr, lang, named, locale, pick } from '../../core/language.js';
@@ -37,10 +37,12 @@ export function listRoutes({ route, authorize, fail, notFound, commit, paginate,
     // ---------- Filas que coinciden ----------
 
     function orders(data, get) {
-        const special = { review: (order) => order.status === 'pending' && order.provider_capture_id, partial: (order) => order.status === 'paid' && order.refunded > 0 };
+        // Como en el servidor: sin estado, sin buscar y sin pedir los que tienen notas, no salen los pagos sin terminar.
+        const hidden = !get('status') && !get('q') && get('note') !== '1';
+        const special = { review: (order) => order.status === 'pending' && order.provider_capture_id, partial: (order) => order.status === 'paid' && order.refunded > 0, unfinished: (order) => order.status === 'pending' && isUnfinished(order) };
         const status = get('status');
         const date = { paid: 'paid_at', refunded: 'refunded_at' }[get('date')] ?? 'created_at';
-        const rows = data.orders.filter((order) => (!status || (special[status] ? special[status](order) : order.status === status)) && (!get('provider') || order.provider === get('provider'))
+        const rows = data.orders.filter((order) => !(hidden && isUnfinished(order)) && (!status || (special[status] ? special[status](order) : order.status === status)) && (!get('provider') || order.provider === get('provider'))
             && (!get('course') || order.items.some((item) => item.course_id === get('course'))) && (!get('coupon') || order.coupon_code === get('coupon').toUpperCase()) && (get('note') !== '1' || order.note) && between(get, order[date]))
             .map((order) => orderRow(data, order)).filter((order) => matchesText([order.id, order.email, order.full_name, order.items, order.items_en, order.coupon_code, order.note, order.provider_capture_id].join(' '), get('q')));
         const sorts = { oldest: (a, b) => newest('created_at')(b, a), total: (a, b) => b.total - a.total };
@@ -217,7 +219,7 @@ export function listRoutes({ route, authorize, fail, notFound, commit, paginate,
     const EXPORTS = {
         users: ['users', shared('users'), (data, get) => users(data, get).map((user) => said('users', { language: lang(), ...user, marketing_opt_in: yesNo(user.marketing_opt_in) }))],
         orders: ['sales', shared('orders'), (data, get) => orders(data, get).map((order) => said('orders', {
-            ...order, buyer_name: order.full_name, buyer_country: userName(data, order.user_id)?.country, course_names: named(order, 'items'), courses: data.orders.find((row) => row.id === order.id).items.map((item) => item.course_id).join(' ')
+            ...order, status: order.status !== 'pending' ? order.status : isUnfinished(order) ? 'unfinished' : 'review', buyer_name: order.full_name, buyer_country: userName(data, order.user_id)?.country, course_names: named(order, 'items'), courses: data.orders.find((row) => row.id === order.id).items.map((item) => item.course_id).join(' ')
         }))],
         enrollments: ['users', shared('enrollments'), (data, get) => {
             const found = new Map(users(data, get).map((user) => [user.id, user]));

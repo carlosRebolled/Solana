@@ -178,7 +178,7 @@ export const mailboxes = {
     privacy: 'privacy@solarafieldschool.com' // datos personales: verlos, corregirlos o borrarlos
 };
 
-// Correo para pedir un código de descuento (se muestra debajo del campo en la página de pago).
+// Correo para ayudar con un código de descuento (se muestra en la página de pago cuando un código no funciona).
 export let discountContactEmail = mailboxes.support;
 
 export const discountCodes = [

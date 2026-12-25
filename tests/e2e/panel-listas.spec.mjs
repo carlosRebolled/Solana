@@ -17,8 +17,12 @@ const result = (page) => page.locator('[data-result]');
 
 test('pedidos: los filtros se aplican al elegirlos, quedan en la dirección y se quitan', async ({ page }) => {
     await openPanel(page, '#/pedidos');
-    await expect(result(page)).toHaveText('3 pedidos');
+    // El tercero de ejemplo no se terminó de pagar: no cuenta como compra y tiene su propio estado.
+    await expect(result(page)).toHaveText('2 pedidos');
     const status = page.getByRole('combobox', { name: 'Estado', exact: true });
+    await status.selectOption({ label: 'Sin terminar' });
+    await expect(result(page)).toHaveText('1 pedido');
+    await expect(rows(page)).toContainText('DEMO-1003');
     await status.focus();
     await status.selectOption({ label: 'Pagados' });
     await expect(page).toHaveURL(/#\/pedidos\?estado=paid$/);
@@ -40,12 +44,12 @@ test('pedidos: los filtros se aplican al elegirlos, quedan en la dirección y se
     await expect(page.getByLabel('Buscar pedidos')).toHaveValue('ana JIMENEZ');
     await page.getByRole('link', { name: 'Quitar filtros' }).click();
     await expect(page).toHaveURL(/#\/pedidos$/);
-    await expect(rows(page)).toHaveCount(3);
+    await expect(rows(page)).toHaveCount(2);
 
     await page.evaluate(() => { location.hash = '#/pedidos?estado=refunded'; });
     await expect(page.locator('.adm-empty')).toContainText('Nada coincide con estos filtros.');
     await page.locator('.adm-empty').getByRole('link').click();
-    await expect(rows(page)).toHaveCount(3);
+    await expect(rows(page)).toHaveCount(2);
 });
 
 test('menú de una fila: se abre y se cierra con el teclado y devuelve el cursor', async ({ page }) => {
@@ -74,21 +78,21 @@ test('menú de una fila: se abre y se cierra con el teclado y devuelve el cursor
 });
 
 test('descarga: el CSV trae solo lo que se filtró', async ({ page }) => {
-    await openPanel(page, '#/pedidos?estado=pending');
+    await openPanel(page, '#/pedidos?estado=unfinished');
     await page.getByRole('button', { name: 'Descargar', exact: true }).click();
     const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'CSV' }).click()]);
     const lines = (await readFile(await file.path(), 'utf8')).split('\r\n');
     expect(lines).toHaveLength(2);
-    expect(lines[1]).toMatch(/^DEMO-1003,Pendiente/);
+    expect(lines[1]).toMatch(/^DEMO-1003,Sin terminar/);
 });
 
 test('descarga: el Excel trae las mismas filas y encabezados para personas', async ({ page }) => {
-    await openPanel(page, '#/pedidos?estado=pending');
+    await openPanel(page, '#/pedidos?estado=unfinished');
     await page.getByRole('button', { name: 'Descargar', exact: true }).click();
     const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Excel (.xlsx)' }).click()]);
     expect(file.suggestedFilename()).toMatch(/^solara-pedidos-\d{4}-\d\d-\d\d\.xlsx$/);
     const text = (await readFile(await file.path())).toString('utf8');
-    for (const part of ['Filtros: Pendientes', 'Datos de ejemplo de la demostración', 'Medio de pago', 'DEMO-1003', 'Pendiente']) expect(text).toContain(part);
+    for (const part of ['Filtros: Sin terminar', 'Datos de ejemplo de la demostración', 'Medio de pago', 'DEMO-1003', 'Sin terminar']) expect(text).toContain(part);
     expect(text).not.toContain('DEMO-1002');
     await expect(page.locator('.adm-toast')).toContainText('Excel descargado con 1 fila.');
 });

@@ -322,8 +322,6 @@
 .checkout-form [aria-invalid="true"] { border-color: var(--color-error); }
 .consent { align-items: flex-start; }
 .consent input { margin-top: 2px; flex: none; }
-.paypal-button { width: 100%; min-height: 50px; background: var(--solar-lime); color: var(--deep-charcoal); font-size: 1.05rem; border-color: color-mix(in srgb, var(--solar-lime) 70%, var(--deep-charcoal)); }
-.paypal-button:not(:disabled):hover { filter: brightness(.95); }
 
 /* Botón de acceso en el encabezado. */
 .account-link { gap: 6px; white-space: nowrap; }

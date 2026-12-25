@@ -108,8 +108,8 @@ export function settingsPage({ settings, paypal, demoPayments, paths, demo = fal
             </div></details>
             ${saveButton}</form></section>
         ${rewardsSection(settings.rewards)}
-        <section class="adm-card" data-part="descuentos"><h2>${tr('Descuentos', 'Discounts')}</h2>${effect(tr('el correo que ve quien quiere pedir un código al pagar.', 'the email address people see when they want to ask for a code at checkout.'))}<form data-key="discountContactEmail" class="adm-form is-one" novalidate>
-            ${field('email', tr('Correo para pedir un código', 'Email address to ask for a code'), discountContactEmail ?? '', { type: 'email', help: tr('Se muestra en la página de pago. Vacío = no se muestra.', 'It’s shown on the checkout page. Empty = not shown.') })}
+        <section class="adm-card" data-part="descuentos"><h2>${tr('Descuentos', 'Discounts')}</h2>${effect(tr('el correo que se ofrece si un código no funciona al pagar.', 'the email address offered when a code doesn’t work at checkout.'))}<form data-key="discountContactEmail" class="adm-form is-one" novalidate>
+            ${field('email', tr('Correo para ayudar con un código', 'Email address for help with a code'), discountContactEmail ?? '', { type: 'email', help: tr('Se muestra en la página de pago cuando un código no funciona. Vacío = no se muestra.', 'It’s shown on the checkout page when a code doesn’t work. Empty = not shown.') })}
             ${saveButton}</form></section>`)}`;
 }
 

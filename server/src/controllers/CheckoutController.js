@@ -11,7 +11,8 @@ const MAX_WEBHOOK_BYTES = 256 * 1024;
 export async function createCheckout(request, env) {
     const user = await requireUser(env, request);
     const data = checkoutRequest(await readJson(request), user);
-    return json(await checkout.startCheckout(env, user, data, clientNetwork(request)), { status: 201 });
+    const order = await checkout.startCheckout(env, user, data, clientNetwork(request));
+    return json(order, { status: order.reused ? 200 : 201 });
 }
 
 export async function captureCheckout(request, env, { id }) {

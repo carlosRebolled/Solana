@@ -22,10 +22,10 @@ $('menu-search').addEventListener('click', () => $('search-input')?.focus());
 // Un momento después: el toque que cierra el menú también cerraría el panel (settings.js).
 $('menu-settings').addEventListener('click', () => setTimeout(() => $('settings-toggle').click()));
 
-// En el pago, los botones redondos («Ayuda» y «Subir») se apartan mientras tapan el total, las condiciones, un aviso o el botón de pagar.
+// En el pago, los botones redondos («Ayuda» y «Subir») se apartan mientras tapan el total, las condiciones, un aviso, la tarjeta o un botón de pagar.
 const under = new Set();
 const watch = new IntersectionObserver((entries) => {
     for (const { target, isIntersecting } of entries) under[isIntersecting ? 'add' : 'delete'](target);
     document.body.toggleAttribute('data-clear', under.size > 0);
 }, { rootMargin: '-86% 0px 0px 0px' }); // solo la franja de abajo, donde flotan
-for (const node of document.querySelectorAll('.co-total, .co-terms, #checkout-message, #demo-approval, #pay-notice, #soon-message, .co-pay')) watch.observe(node);
+for (const node of document.querySelectorAll('.co-total, .co-terms, #checkout-message, #demo-approval, #pay-notice, #soon-message, .co-pay, .co-sheet, .co-other')) watch.observe(node);

@@ -60,7 +60,7 @@ body.checkout-ui .co-note.is-warning > span { flex: 1 1 14rem; }
 body.checkout-ui .co-note.is-warning::before { background: var(--dc-warning); -webkit-mask-image: var(--dc-icon-alert); mask-image: var(--dc-icon-alert); }
 
 /* Dos columnas: formulario y resumen. En el documento el resumen va primero: en pantallas angostas se ve qué se compra, el
-   código de descuento y el total antes de llenar los datos, y «Confirmar y pagar» queda al final. */
+   código de descuento y el total antes de la tarjeta. */
 body.checkout-ui .co-layout { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 32px; align-items: start; margin-top: 32px; }
 body.checkout-ui .co-form { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 body.checkout-ui .co-card { box-sizing: border-box; padding: 28px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card); color: var(--d-text); }
@@ -82,20 +82,6 @@ body.checkout-ui .co-input:disabled { opacity: .6; }
 body.checkout-ui .co-error { display: flex; gap: 6px; margin: 0; color: var(--d-text); font: 500 0.75rem/1.45 var(--d-font); }
 body.checkout-ui .co-error:empty { display: none; }
 
-/* Medio de pago */
-body.checkout-ui .co-methods { display: flex; flex-direction: column; gap: 12px; }
-body.checkout-ui .co-method { display: flex; align-items: flex-start; gap: 14px; padding: 16px; border: 1px solid var(--d-line); border-radius: var(--d-radius-btn); background: color-mix(in srgb, var(--d-field-alt) 45%, transparent); cursor: pointer; transition: border-color .2s, background-color .2s; }
-body.checkout-ui .co-method:has(input:checked) { border-color: var(--d-accent); background: color-mix(in srgb, var(--d-field-alt) 85%, transparent); }
-body.checkout-ui .co-method:not(.d-soon):hover { border-color: color-mix(in srgb, var(--d-accent) 60%, transparent); }
-body.checkout-ui .co-method input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--d-accent); }
-body.checkout-ui .co-method.d-soon { cursor: not-allowed; }
-body.checkout-ui .co-method-body { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
-body.checkout-ui .co-method-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
-body.checkout-ui .co-method strong { color: var(--d-text); font: 600 0.875rem/1.35 var(--d-font); }
-body.checkout-ui .co-method small { color: var(--d-muted); font: 400 0.75rem/1.5 var(--d-font); }
-body.checkout-ui .co-method-tag { color: var(--d-accent); font: 500 0.75rem/1.3 var(--d-font); }
-body.checkout-ui .co-method-tag.is-soon { padding: 3px 10px; border: 1px solid var(--d-accent); border-radius: var(--d-radius-tag); }
-
 /* Condiciones, mensajes y botón de pago */
 body.checkout-ui .co-submit { display: flex; flex-direction: column; gap: 16px; }
 body.checkout-ui .co-terms { display: grid; gap: 8px; justify-items: start; }
@@ -105,6 +91,7 @@ body.checkout-ui .co-check:has(input[aria-invalid="true"]) { color: var(--d-text
 html:root body.checkout-ui .co-message { margin: 0; padding: 10px 16px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-sm); background: var(--d-card); color: var(--d-text); box-shadow: none; font: 400 0.8125rem/1.5 var(--d-font); }
 html:root body.checkout-ui .co-message.is-error { display: flex; gap: 8px; border-color: var(--dc-danger); font-weight: 500; }
 html:root body.checkout-ui .co-message:empty { display: none; }
+body.checkout-ui .co-message { scroll-margin-top: calc(var(--top-bar, 64px) + 13px); }
 /* Junto al botón: por qué todavía no se puede pagar, un pago sin confirmar o un pedido que quedó en cero. */
 body.checkout-ui .co-pay-notice { position: relative; display: grid; gap: 12px; justify-items: start; padding: 14px 16px 14px 46px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-card); color: var(--d-text); font: 400 0.8125rem/1.5 var(--d-font); }
 body.checkout-ui .co-pay-notice::before { content: ""; position: absolute; top: 15px; left: 16px; width: 18px; height: 18px; background: var(--d-accent); -webkit-mask: var(--dc-icon-info) center / contain no-repeat; mask: var(--dc-icon-info) center / contain no-repeat; }
@@ -116,15 +103,16 @@ body.checkout-ui .co-pay-notice.is-warning::before { background: var(--dc-warnin
 body.checkout-ui .co-pay { width: 100%; min-height: 52px; border-radius: var(--d-radius-btn); font-size: 0.875rem; }
 body.checkout-ui .co-pay:disabled { opacity: .55; cursor: not-allowed; }
 body.checkout-ui .co-pay:disabled:hover { background: var(--d-accent); }
-/* Pagos apagados: no se ve como un botón listo para pagar, y su texto se lee completo. */
-body.checkout-ui .co-pay.is-off, body.checkout-ui .co-pay.is-off:hover { border: 1px solid var(--d-line-strong); background: transparent; color: var(--d-text); opacity: 1; }
 body.checkout-ui .co-small { margin: 0; color: var(--d-muted); font: 400 0.75rem/1.5 var(--d-font); }
 body.checkout-ui .co-small a { color: var(--d-accent); }
 
 /* Recuadro de pago aprobado / modo de pruebas / PayPal */
 body.checkout-ui .co-approval { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--d-accent); border-radius: var(--d-radius-btn); background: var(--d-card); color: var(--d-text); font: 400 0.8125rem/1.5 var(--d-font); }
-body.checkout-ui .co-approval[hidden] { display: none; }
+body.checkout-ui .co-approval[hidden], body.checkout-ui #pay-scholarship:not(:has(p:not([hidden]))) { display: none; }
+html:root body.checkout-ui .co-submit > .co-approval { margin-top: 0; }
 body.checkout-ui .co-approval p, body.checkout-ui .co-approval ul { margin: 0; }
+body.checkout-ui .co-approval h2:focus { outline: none; }
+body.checkout-ui .co-approval.is-sign-in p { color: var(--d-muted); font-size: 0.9375rem; }
 body.checkout-ui .co-approval ul { padding-left: 20px; color: var(--d-muted); }
 body.checkout-ui .co-approval .demo-approved { color: var(--d-accent); font-weight: 600; font-size: 0.9375rem; }
 body.checkout-ui .demo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -132,10 +120,8 @@ html:root body.checkout-ui :is(.co-approval, .co-pay-notice, .co-note) .btn { bo
 html:root body.checkout-ui :is(.co-approval, .co-pay-notice, .co-note) .btn-primary { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); }
 html:root body.checkout-ui :is(.co-approval, .co-pay-notice, .co-note) .btn:hover { border-color: var(--d-accent); }
 html:root body.checkout-ui :is(.co-approval, .co-pay-notice, .co-note) .btn-primary:hover { background: var(--d-accent-hover); }
-/* PayPal dibuja sus botones sobre blanco: van en una caja blanca con aire, para que en los modos oscuros no quede un recorte. */
-body.checkout-ui #paypal-buttons { box-sizing: border-box; min-height: 118px; padding: 14px 14px 6px; border-radius: 14px; background: #fff; color-scheme: light; }
 /* Pago confirmado: ya no hay nada que llenar ni que pagar. Quedan lo que se abrió y a dónde seguir. */
-body.checkout-ui .is-over :is(.co-summary, .co-form > .co-card, .co-terms, .co-pay, #pay-help, .co-trust) { display: none; }
+body.checkout-ui .is-over :is(.co-summary, .co-form > .co-card, .co-submit > :not(#demo-approval, .co-message)) { display: none; }
 body.checkout-ui .is-over .co-layout { grid-template-columns: minmax(0, 45rem); }
 
 /* Resumen del pedido */
@@ -159,13 +145,13 @@ body.checkout-ui .co-tools:has(#order-clear[hidden]):has(.co-status:empty) { dis
 body.checkout-ui .co-status { margin: 0; color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); }
 body.checkout-ui .co-status:empty { display: none; }
 body.checkout-ui .co-discount { display: flex; flex-direction: column; gap: 8px; padding-top: 16px; border-top: 1px solid var(--d-line); }
-body.checkout-ui .co-discount > label { color: var(--d-text); font: 500 0.75rem/1.4 var(--d-font); }
+body.checkout-ui .co-discount label { color: var(--d-text); font: 500 0.75rem/1.4 var(--d-font); }
 body.checkout-ui .co-discount-row { display: flex; gap: 8px; }
 body.checkout-ui .co-discount-row .co-input { flex: 1; min-width: 0; padding: 0 14px; }
 body.checkout-ui .co-apply { flex: none; min-height: 44px; padding: 0 16px; font-size: 0.8125rem; }
 body.checkout-ui .co-apply:disabled { opacity: .55; cursor: not-allowed; }
 body.checkout-ui .co-discount-message { margin: 0; color: var(--d-accent); font: 400 0.75rem/1.4 var(--d-font); }
-body.checkout-ui .co-discount-message:empty, body.checkout-ui #discount-help[hidden] { display: none; }
+body.checkout-ui .co-discount-message:empty, body.checkout-ui #discount-help[hidden], body.checkout-ui #order-items [hidden] { display: none; }
 body.checkout-ui .co-discount-message.is-error:not(:empty) { display: flex; gap: 6px; color: var(--d-text); font-weight: 500; }
 body.checkout-ui .co-totals { display: flex; flex-direction: column; gap: 12px; margin: 0; padding-top: 16px; border-top: 1px solid var(--d-line); }
 body.checkout-ui .co-totals > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
@@ -205,28 +191,21 @@ body.checkout-ui .d-link:focus-visible, body.checkout-ui .co-remove:focus-visibl
     body.checkout-ui .co-card legend + * { padding-top: var(--d-s3); }
     body.checkout-ui .co-fields { gap: var(--d-s3); }
     body.checkout-ui .co-row { gap: var(--d-s2); }
-    body.checkout-ui .co-field, body.checkout-ui .co-discount > label { font-size: 0.8125rem; }
+    body.checkout-ui .co-field, body.checkout-ui .co-discount label { font-size: 0.8125rem; }
     body.checkout-ui .co-field { gap: var(--d-s1); }
     html:root body.checkout-ui .co-input { height: 48px; font-size: 0.9375rem; transition: border-color .2s, box-shadow .2s; }
     html:root body.checkout-ui select.co-input { background-position: calc(100% - 20px) 21px, calc(100% - 15px) 21px; }
     body.checkout-ui .co-apply { min-height: 48px; }
     body.checkout-ui .co-summary { gap: var(--d-s3); }
-    body.checkout-ui .co-item img { width: 76px; height: 57px; }
+    body.checkout-ui .co-item :is(img, .co-ghost.is-photo) { width: 76px; height: 57px; }
     body.checkout-ui .co-item { grid-template-columns: 76px minmax(0, 1fr) auto auto; gap: var(--d-s2); }
-    body.checkout-ui .co-methods { gap: var(--d-s2); }
-    body.checkout-ui .co-method { gap: var(--d-s2); padding: var(--d-s3); }
-    body.checkout-ui .co-method:not(.d-soon):has(input:checked) { box-shadow: inset 0 0 0 1px var(--d-accent), 2px 4px 12px rgba(0, 0, 0, .08); }
-    /* Lo que todavía no se puede elegir no compite con lo que sí. */
-    body.checkout-ui .co-method.d-soon { padding-block: var(--d-s2); border-color: transparent; background: none; }
-    body.checkout-ui .co-method strong { font-size: 0.9375rem; }
-    body.checkout-ui .co-method small, body.checkout-ui .co-check { font-size: 0.8125rem; }
+    body.checkout-ui .co-check { font-size: 0.8125rem; }
     body.checkout-ui .co-submit { gap: var(--d-s3); padding: var(--d-s1) 0 0; }
     body.checkout-ui .co-total { align-items: center; padding-top: var(--d-s3); }
     body.checkout-ui .co-total dt { font-size: 1rem; }
     body.checkout-ui .co-total dd { font-size: 2.25rem; }
     body.checkout-ui .co-pay { min-height: 58px; font-size: 1rem; box-shadow: var(--d-lift); transition: background-color .2s, box-shadow .2s; }
     body.checkout-ui .co-pay:not(:disabled):hover { box-shadow: var(--d-lift-hover); }
-    body.checkout-ui #pay-help { text-align: center; }
     body.checkout-ui .co-approval { gap: var(--d-s3); padding: var(--d-s4); border-color: var(--d-edge); border-radius: var(--d-radius); box-shadow: var(--d-lift); font-size: 0.875rem; }
 }
 /* El total acompaña mientras se llenan los datos, si cabe entero. */
@@ -242,25 +221,105 @@ body.checkout-ui .co-trust .is-access { --co-mark: url("data:image/svg+xml,%3Csv
 body.checkout-ui .co-trust .is-once { --co-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='5.5' width='19' height='13' rx='3'/%3E%3Cpath d='M2.5 10h19M6.5 14.5h3'/%3E%3C/svg%3E"); }
 body.checkout-ui .co-trust .is-back { --co-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l7.5 3v5.5c0 4.5-3 7.8-7.5 9.5-4.5-1.7-7.5-5-7.5-9.5V6zM8.8 12l2.3 2.3 4.2-4.3'/%3E%3C/svg%3E"); }
 
-/* Los botones de PayPal ocupan el lugar de «Confirmar y pagar»: un solo paso siguiente a la vista. */
-body.checkout-ui .co-submit:has(#demo-approval:not([hidden]) #paypal-buttons) > :is(.co-pay, #pay-help) { display: none; }
-body.checkout-ui .co-choice { display: grid; gap: 5px; }
-body.checkout-ui .co-choice:focus { outline: 0; }
-body.checkout-ui .co-choice strong { font: 400 1.375rem/1.25 var(--d-font-title); }
-html:root[data-a11y-readable] body.checkout-ui .co-choice strong { font-family: var(--d-font); }
-body.checkout-ui .co-choice span { color: var(--d-muted); }
-/* Fondo siempre blanco, igual que el cuadro de PayPal: por eso lleva sus propios colores. */
-body.checkout-ui .co-opening { display: grid; place-items: center; min-height: 98px; color: #26332F; text-align: center; }
-/* Confirmando: PayPal queda en pausa y se ve qué ya pasó y qué falta. */
-body.checkout-ui .co-approval.is-waiting { opacity: .45; pointer-events: none; }
-body.checkout-ui .co-progress { display: grid; gap: var(--d-s2); margin: 0; padding: 0 0 0 var(--d-s1); list-style: none; color: var(--d-muted); font: 400 0.875rem/1.45 var(--d-font); }
-body.checkout-ui .co-progress[hidden] { display: none; }
+/* ── La tarjeta ── la hoja blanca donde se escribe la tarjeta: la única superficie así de la página. PayPal dibuja su formulario sobre
+   blanco, así que la hoja es blanca en los cuatro modos y lleva sus propios colores. */
+body.checkout-ui .co-sheet { --sheet-ink: #1F2A27; --sheet-soft: #4A5753; --sheet-line: #C9D3CC; --sheet-green: #005044; position: relative; scroll-margin-top: 112px; border-radius: var(--d-radius); background: #fff; color: var(--sheet-ink); color-scheme: light; box-shadow: 0 0 0 1px color-mix(in srgb, var(--d-accent) 34%, transparent), 0 21px 55px rgba(0, 0, 0, .26); }
+html:root[data-theme="light"] body.checkout-ui .co-sheet { box-shadow: 0 0 0 1px rgba(0, 80, 68, .28), 0 21px 55px rgba(0, 80, 68, .16); }
+body.checkout-ui .co-sheet[hidden], body.checkout-ui .co-sheet [hidden] { display: none; }
+body.checkout-ui .co-sheet-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--d-s1) var(--d-s3); padding: var(--d-s3) var(--d-s4) var(--d-s2); border-bottom: 1px solid var(--sheet-line); }
+html:root body.checkout-ui .co-sheet h2 { margin: 0; color: var(--sheet-ink); font: 400 1.625rem/1.2 var(--d-font-title); letter-spacing: -.01em; }
+html:root[data-a11y-readable] body.checkout-ui .co-sheet h2 { font-family: var(--d-font); }
+body.checkout-ui .co-sheet-total { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 0 var(--d-s1); margin: 0; color: var(--sheet-soft); font: 400 0.875rem/1.3 var(--d-font); }
+body.checkout-ui .co-sheet-total strong { color: var(--sheet-ink); font-weight: 700; font-size: 1.25rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+body.checkout-ui .co-sheet-safe { flex: 1 0 100%; display: flex; gap: var(--d-s1); margin: 0; color: var(--sheet-soft); font: 400 0.8125rem/1.5 var(--d-font); }
+body.checkout-ui .co-sheet-safe::before { content: ""; flex: none; width: 17px; height: 17px; margin-top: calc((1.5em - 17px) / 2); background: var(--sheet-green); -webkit-mask: var(--co-lock) center / contain no-repeat; mask: var(--co-lock) center / contain no-repeat; --co-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='10.5' width='15' height='10' rx='2.5'/%3E%3Cpath d='M8 10.5V7.5a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E"); }
+body.checkout-ui .co-sheet-body { position: relative; overflow: hidden; border-radius: 0 0 var(--d-radius) var(--d-radius); }
+/* El alto del formulario se aparta desde el principio: al abrir nada salta, y lo que PayPal acomoda queda debajo de la cubierta. */
+body.checkout-ui .co-card-box { min-height: 560px; }
+body.checkout-ui :is([data-state="opening"], [data-state="slow"]) .co-card-box { height: 560px; overflow: hidden; }
+body.checkout-ui :is([data-state="closed"], [data-state="broken"], [data-state="refused"], [data-state="terms"], [data-state="buyer"]) .co-card-box { min-height: 220px; }
+body.checkout-ui [data-state="example"] .co-card-box { min-height: 0; }
+body.checkout-ui .co-card-box :is(paypal-basic-card-container, paypal-basic-card-button) { display: block; width: 100%; }
+/* El botón gris de PayPal no hace falta: el formulario ya está abierto. */
+body.checkout-ui .co-card-box paypal-basic-card-button { height: 0; overflow: hidden; }
+body.checkout-ui .co-sheet-cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--d-s3); padding: var(--d-s3); background: #fff; text-align: center; }
+body.checkout-ui :is([data-state="opening"], [data-state="slow"]) .co-sheet-cover { justify-content: flex-start; padding-top: 34px; }
+body.checkout-ui .co-sheet-status { display: grid; gap: var(--d-s3); max-width: 25rem; font: 400 0.9375rem/1.5 var(--d-font); }
+body.checkout-ui .co-sheet-status p { margin: 0; text-wrap: balance; }
+/* Mientras abre se ve la forma del formulario, para que se sepa qué va a salir ahí. */
+body.checkout-ui :is([data-state="opening"], [data-state="slow"]) .co-sheet-cover::after { content: ""; order: 1; width: min(400px, 100%); height: 300px; background: linear-gradient(var(--co-ghost), var(--co-ghost)) 0 0 / 100% 48px, linear-gradient(var(--co-ghost), var(--co-ghost)) 0 63px / calc(50% - 5px) 48px, linear-gradient(var(--co-ghost), var(--co-ghost)) 100% 63px / calc(50% - 5px) 48px, linear-gradient(var(--co-ghost), var(--co-ghost)) 0 150px / calc(50% - 5px) 48px, linear-gradient(var(--co-ghost), var(--co-ghost)) 100% 150px / calc(50% - 5px) 48px, linear-gradient(var(--co-ghost), var(--co-ghost)) 0 213px / 100% 48px; background-repeat: no-repeat; --co-ghost: #EEF2EE; }
+body.checkout-ui .co-sheet-wait::before { content: ""; display: inline-block; width: 15px; height: 15px; margin-right: 9px; border: 2px solid var(--sheet-line); border-top-color: var(--sheet-green); border-radius: 50%; vertical-align: -2px; }
+html:root body.checkout-ui .co-sheet-btn { min-height: 48px; padding: 10px 22px; border: 1px solid var(--sheet-green); border-radius: var(--d-radius-btn); background: var(--sheet-green); color: #fff; font: 600 0.9375rem/1.25 var(--d-font); cursor: pointer; }
+html:root body.checkout-ui .co-sheet-btn:hover { background: #00403A; }
+html:root body.checkout-ui .co-sheet-btn:disabled { opacity: .6; cursor: default; }
+html:root body.checkout-ui .co-sheet-btn:focus-visible { outline: 3px solid var(--sheet-green); outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+    html:root:not([data-a11y-calm]) body.checkout-ui .co-sheet-wait::before { animation: d-gira .9s linear infinite; }
+}
+
+/* Demostración: la misma hoja con textos en lugar de campos. */
+body.checkout-ui .co-example { display: grid; gap: var(--d-s3); max-width: 420px; margin: 0 auto; padding: var(--d-s3) var(--d-s2) var(--d-s4); }
+body.checkout-ui .co-example-tag { margin: 0; padding: 12px 14px; border: 1px dashed #8A5A00; border-radius: var(--d-radius-sm); background: #FFF6E0; color: #4F3500; font: 400 0.8125rem/1.5 var(--d-font); }
+body.checkout-ui .co-example-tag strong { display: block; font-size: 0.875rem; }
+body.checkout-ui .co-example dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 12px 8px; margin: 0; }
+body.checkout-ui .co-example dl > div { min-width: 0; padding: 7px 14px; border: 1px dashed #8C9893; border-radius: 5px; background: #F6F8F5; }
+body.checkout-ui .co-example .is-wide { grid-column: 1 / -1; }
+body.checkout-ui .co-example dt { color: var(--sheet-soft); font: 400 0.75rem/1.35 var(--d-font); }
+body.checkout-ui .co-example dd { margin: 0; overflow-wrap: anywhere; color: var(--sheet-soft); font: 400 0.9375rem/1.4 var(--d-font); font-variant-numeric: tabular-nums; }
+
+/* La cuenta de PayPal: su botón oficial, a todo el ancho y de 45 px, y debajo la raya que lleva a la tarjeta. */
+body.checkout-ui .co-other { display: grid; gap: var(--d-s1); text-align: center; }
+body.checkout-ui .co-other[hidden] { display: none; }
+body.checkout-ui paypal-button { display: block; box-sizing: border-box; width: 100%; min-height: 45px; border-radius: var(--d-radius-btn); --paypal-button-border-radius: var(--d-radius-btn); }
+body.checkout-ui paypal-button:not(:defined) { background: var(--co-ghost); }
+body.checkout-ui paypal-button[disabled]:defined { opacity: .6; }
+body.checkout-ui .co-or { display: flex; align-items: center; gap: var(--d-s2); margin: 0; color: var(--d-muted); font: 500 0.8125rem/1.4 var(--d-font); }
+body.checkout-ui .co-or::before, body.checkout-ui .co-or::after { content: ""; flex: 1; height: 1px; background: var(--d-line-strong); }
+/* Lo que todavía no llega: guarda su lugar, para que la página no salte al llenarse. */
+body.checkout-ui .co-page { --co-ghost: color-mix(in srgb, var(--d-text) 10%, transparent); }
+body.checkout-ui .co-ghost { display: block; border-radius: var(--d-radius-xs); background: var(--co-ghost); }
+body.checkout-ui .co-ghost.is-word { display: inline-block; width: 11em; max-width: 100%; height: .8em; }
+body.checkout-ui .co-item .co-ghost.is-photo { width: 64px; height: 48px; }
+body.checkout-ui .co-simulate { justify-self: center; align-self: center; font-size: 0.8125rem; }
+body.checkout-ui .co-terms-line { text-align: center; text-wrap: balance; }
+
+/* A quién le llega: un renglón; con «Cambiar» se abre como tarjeta con sus campos. */
+body.checkout-ui .co-who[hidden], body.checkout-ui .co-who [hidden], body.checkout-ui .co-terms[hidden], body.checkout-ui .co-pay[hidden], body.checkout-ui .co-simulate[hidden] { display: none; }
+body.checkout-ui .co-who.is-line { padding: 0 0 0 2px; border: 0; background: none; box-shadow: none; }
+body.checkout-ui .co-who-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px var(--d-s2); }
+body.checkout-ui .co-who-line p { flex: 1 1 14rem; min-width: 0; margin: 0; color: var(--d-muted); font: 400 0.9375rem/1.5 var(--d-font); }
+body.checkout-ui .co-who-line strong { color: var(--d-text); font-weight: 600; overflow-wrap: anywhere; }
+body.checkout-ui .co-who-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--d-s1) var(--d-s2); }
+body.checkout-ui .co-who-actions .d-btn { min-height: 44px; padding-inline: 22px; }
+body.checkout-ui .co-who-actions .co-small { flex: 1 1 12rem; }
+body.checkout-ui #summary-title:focus { outline: none; }
+/* El código, plegado: un enlace que abre el campo ahí mismo. */
+body.checkout-ui .co-discount-fields { display: grid; gap: 8px; padding-top: 10px; }
+body.checkout-ui #discount-open { display: inline-flex; align-items: center; gap: 8px; width: fit-content; list-style: none; cursor: pointer; }
+body.checkout-ui #discount-open::-webkit-details-marker { display: none; }
+body.checkout-ui #discount-open::after { content: ""; flex: none; width: 7px; height: 7px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+body.checkout-ui [open] > #discount-open::after { margin-top: 4px; transform: rotate(-135deg); }
+
+/* Pedido confirmado: lo que se compró, con su foto. */
+body.checkout-ui .co-approval .co-bought { display: grid; gap: var(--d-s2); padding: 0; list-style: none; }
+body.checkout-ui .co-bought li { display: flex; align-items: center; gap: var(--d-s2); }
+body.checkout-ui .co-bought img { flex: none; width: 96px; height: 72px; border-radius: var(--d-radius-sm); object-fit: cover; }
+body.checkout-ui .co-bought strong { display: block; color: var(--d-text); font: 400 1.25rem/1.3 var(--d-font-title); }
+html:root[data-a11y-readable] body.checkout-ui .co-bought strong { font-family: var(--d-font); }
+body.checkout-ui .co-bought small { display: block; margin-top: 2px; color: var(--d-muted); font: 400 0.875rem/1.45 var(--d-font); }
+body.checkout-ui .is-over .demo-actions { align-items: center; gap: var(--d-s2) var(--d-s3); }
+body.checkout-ui .is-over .demo-actions .d-link { display: inline-flex; align-items: center; min-height: 44px; }
+html:root body.checkout-ui .is-over .co-approval .btn-primary { min-height: 48px; padding-inline: 24px; border-radius: var(--d-radius-btn); font-size: 0.9375rem; }
+body.checkout-ui .co-order { padding-top: var(--d-s2); border-top: 1px solid var(--d-line); font-size: 0.8125rem; overflow-wrap: anywhere; }
+body.checkout-ui .co-order strong { color: var(--d-text); font-weight: 600; }
+
+body.checkout-ui .co-progress { display: grid; gap: var(--d-s2); justify-self: center; margin: 0; padding: 0; list-style: none; color: var(--sheet-soft); text-align: left; font: 400 0.875rem/1.45 var(--d-font); }
 body.checkout-ui .co-progress li { display: flex; align-items: flex-start; gap: var(--d-s2); }
-body.checkout-ui .co-progress li::before { content: ""; flex: none; box-sizing: border-box; width: 18px; height: 18px; margin-top: calc((1.45em - 18px) / 2); border: 2px solid var(--d-line-strong); border-radius: 50%; }
-body.checkout-ui .co-progress li:is([data-done], [data-now]) { color: var(--d-text); }
-body.checkout-ui .co-progress [data-done]::before { border: 0; background: var(--d-accent); -webkit-mask: var(--dc-icon-check-circle) center / contain no-repeat; mask: var(--dc-icon-check-circle) center / contain no-repeat; }
+body.checkout-ui .co-progress li::before { content: ""; flex: none; box-sizing: border-box; width: 18px; height: 18px; margin-top: calc((1.45em - 18px) / 2); border: 2px solid var(--sheet-line); border-radius: 50%; }
+body.checkout-ui .co-progress li:is([data-done], [data-now]) { color: var(--sheet-ink); }
+body.checkout-ui .co-progress [data-done]::before { border: 0; background: var(--sheet-green); -webkit-mask: var(--dc-icon-check-circle) center / contain no-repeat; mask: var(--dc-icon-check-circle) center / contain no-repeat; }
 body.checkout-ui .co-progress [data-now] { font-weight: 600; }
-body.checkout-ui .co-progress [data-now]::before { border-color: var(--d-accent); border-right-color: transparent; }
+body.checkout-ui .co-progress [data-now]::before { border-color: var(--sheet-green); border-right-color: transparent; }
 @media (prefers-reduced-motion: no-preference) {
     html:root:not([data-a11y-calm]) body.checkout-ui .co-progress [data-now]::before { animation: d-gira .8s linear infinite; }
 }

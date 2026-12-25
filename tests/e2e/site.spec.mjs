@@ -239,16 +239,17 @@ test('carrito: lleva a la página de pago con PayPal en vista previa, sin cobrar
     await expect(page).toHaveURL(/pago.html/);
     await expect(page.locator('#order-items li')).toHaveCount(1);
     await expect(page.locator('#order-total')).toContainText('39');
-    await page.locator('#paypal-button').click();
-    await expect(page.locator('#checkout-message')).toContainText('nombre completo');
+    await page.locator('#buyer-change').click();
+    await page.fill('#buyer-name', '');
+    await page.locator('#buyer-save').click();
+    await expect(page.locator('#buyer-name-error')).toContainText('nombre completo');
     await page.fill('#buyer-name', 'Persona de prueba');
     await page.fill('#buyer-email', 'prueba@example.com');
     await page.selectOption('#buyer-country', 'CR');
-    await page.locator('#paypal-button').click();
-    await expect(page.locator('#checkout-message')).toContainText('condiciones');
-    await page.check('#buyer-terms');
-    await page.locator('#paypal-button').click();
-    await expect(page.locator('#checkout-message')).toContainText('no se realizó ningún cobro');
+    await page.locator('#buyer-save').click();
+    await expect(page.locator('#buyer-shown')).toHaveText('prueba@example.com');
+    await expect(page.locator('.checkout-preview-note')).toContainText('No se realizará ningún cobro');
+    await expect(page.locator('.co-example-tag')).toContainText('Aquí no se cobra nada.');
     expect(external, 'peticiones externas').toEqual([]);
     expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('prueba@example.com');
 });
@@ -257,8 +258,7 @@ test('pago: con el carrito vacío no se puede pagar', async ({ page }) => {
     await page.goto('/pago.html');
     await expect(page.locator('#checkout-lead')).toContainText('Tu carrito está vacío.');
     await expect(page.locator('#empty-cart')).toBeVisible();
-    await expect(page.locator('#paypal-button')).toBeHidden();
-    await expect(page.locator('#paypal-button')).toBeDisabled();
+    for (const part of ['#card-sheet', '#paypal-other', '#free-button']) await expect(page.locator(part), part).toBeHidden();
 });
 
 test('movimiento reducido: sin animaciones', async ({ page }) => {
@@ -317,6 +317,9 @@ test('pago: código de descuento válido, inválido y quitar', async ({ page }) 
     await page.evaluate(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['campo', 'biodiversidad'])));
     await page.goto('/pago.html');
     await expect(page.locator('#order-total')).toContainText('78');
+    // Empieza plegado: quien no tiene un código no lo busca.
+    await expect(page.locator('#discount-code')).toBeHidden();
+    await page.locator('#discount-open').click();
     await page.locator('#discount-apply').click();
     await expect(page.locator('#discount-message')).toContainText('Escribe un código');
     await page.fill('#discount-code', 'NOEXISTE');
@@ -336,10 +339,17 @@ test('pago: código de descuento válido, inválido y quitar', async ({ page }) 
     await expect(page.locator('#order-total')).toContainText('78');
 });
 
-test('pago: debajo del código aparece el correo para pedir un descuento', async ({ page }) => {
+test('pago: no se invita a pedir un código; el correo sale solo cuando uno no funciona', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['campo'])));
     await page.goto('/pago.html');
     const link = page.locator('#discount-help a');
-    await expect(page.locator('#discount-help')).toContainText('¿No tienes un código de descuento?');
+    await expect(page.locator('#order-total')).toContainText('39');
+    await expect(link).toBeHidden();
+    await page.locator('#discount-open').click();
+    await page.fill('#discount-code', 'NOEXISTE');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#discount-help')).toContainText('¿Debería funcionar? Escríbenos a');
     await expect(link).toHaveText('support@solarafieldschool.com');
     await expect(link).toHaveAttribute('href', /^mailto:support@solarafieldschool\.com\?subject=/);
 });
@@ -1017,14 +1027,14 @@ test('páginas legales: privacidad y condiciones en los dos idiomas, enlazadas d
     expect(await contactSection.locator('a[href^="mailto:"]').evaluateAll((items) => items.map((item) => item.textContent))).toEqual(['support@solarafieldschool.com', 'legal@solarafieldschool.com', 'privacy@solarafieldschool.com']);
     await expect(page.locator('#legal .legal-body section').filter({ hasText: 'Para pedir una devolución' })).toContainText('Para pedir una devolución, escribe a support@solarafieldschool.com o usa el formulario «Escríbenos» con el curso o el número de pedido.');
 
-    // La casilla del pago enlaza las dos páginas en otra pestaña, para no perder lo escrito.
+    // La casilla del pago (la ve quien todavía no aceptó las vigentes) enlaza las dos páginas en otra pestaña, para no perder lo escrito.
     await page.evaluate(() => localStorage.setItem('solara-demo-cart', '["campo"]'));
     await page.goto('/pago.html');
     const accept = page.locator('label:has(#buyer-terms)');
     await expect(accept).toHaveText('Acepto las condiciones de uso y la política de privacidad de Solara Field School.');
     await expect(accept.locator('a')).toHaveCount(2);
     for (const [name, href] of [['condiciones de uso', './condiciones.html'], ['política de privacidad', './privacidad.html']]) {
-        const link = accept.getByRole('link', { name });
+        const link = accept.getByRole('link', { name, includeHidden: true });
         await expect(link).toHaveAttribute('href', href);
         await expect(link).toHaveAttribute('target', '_blank');
     }
@@ -1117,14 +1127,8 @@ test('acceso por pago: las clases están bloqueadas hasta pagar y se desbloquean
     await page.locator('#unlock-pay').click();
     await expect(page).toHaveURL(/pago\.html/);
     await expect(page.locator('#order-items')).toContainText('Lectura del paisaje');
-    await page.fill('#buyer-name', 'Persona de prueba');
-    await page.fill('#buyer-email', 'persona@example.com');
-    await page.selectOption('#buyer-country', { index: 1 });
-    await page.locator('#buyer-terms').check();
-    await page.locator('#paypal-button').click();
-    await expect(page.locator('#demo-approval')).toBeVisible();
     await page.locator('#demo-approve').click();
-    await expect(page.locator('#demo-approval')).toContainText('Se desbloquearon');
+    await expect(page.locator('#demo-approval')).toContainText('Ya puedes empezar.');
     await expect(page.locator('#demo-approval')).toContainText('Lectura del paisaje');
     const orders = await page.evaluate(() => JSON.parse(localStorage.getItem('solara-demo-orders')));
     expect(orders).toEqual([expect.objectContaining({ course: 'sendero', amount: 39, status: 'paid' })]);
@@ -1177,7 +1181,7 @@ test('carrito: se pueden quitar cursos en la página de pago y en la ventana del
     await expect(page.locator('#order-clear')).toBeHidden();
     await page.locator('#order-items [data-remove-item="campo"]').click();
     await expect(page.locator('#order-items')).toContainText('Tu carrito está vacío');
-    await expect(page.locator('#paypal-button')).toBeDisabled();
+    for (const part of ['#card-sheet', '#paypal-other', '#free-button']) await expect(page.locator(part), part).toBeHidden();
     // Vaciar todo de una vez.
     await page.evaluate(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['campo', 'biodiversidad'])));
     await page.reload();

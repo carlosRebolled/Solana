@@ -106,11 +106,12 @@ const get = async (...args) => (await call(...args)).json();
 test('pedidos: cada filtro, el orden y la suma de lo cobrado de verdad', async () => {
     const env = await school();
     const list = async (query) => { const { orders, total, sums } = await get(env, SalesController.orders, { query }); assert.equal(orders.length, total); return { ids: orders.map((order) => order.id).sort().join(' '), sums }; };
-    const cases = { '': 'SOL-1 SOL-2 SOL-3 SOL-4 SOL-5 SOL-6', 'q=jimenez': 'SOL-1', 'q=cap-abc': 'SOL-1', 'q=campo5': 'SOL-1', 'status=paid': 'SOL-1 SOL-2 SOL-3', 'status=partial': 'SOL-2', 'status=review': 'SOL-4', 'status=pending': 'SOL-4 SOL-5', 'provider=demo': 'SOL-3', 'course=mapas': 'SOL-2', 'coupon=campo5': 'SOL-1', 'note=1': 'SOL-2',
+    // SOL-5 abrió la página de pago y no pagó: sin filtros no sale, pero se encuentra por su estado o al buscar.
+    const cases = { '': 'SOL-1 SOL-2 SOL-3 SOL-4 SOL-6', 'status=unfinished': 'SOL-5', 'q=caro': 'SOL-4 SOL-5', 'q=sol-5': 'SOL-5', 'q=jimenez': 'SOL-1', 'q=cap-abc': 'SOL-1', 'q=campo5': 'SOL-1', 'status=paid': 'SOL-1 SOL-2 SOL-3', 'status=partial': 'SOL-2', 'status=review': 'SOL-4', 'status=pending': 'SOL-4 SOL-5', 'provider=demo': 'SOL-3', 'course=mapas': 'SOL-2', 'coupon=campo5': 'SOL-1', 'note=1': 'SOL-2',
         // El día va de medianoche a medianoche de Costa Rica (6 a. m. UTC).
-        'from=2026-12-01&to=2026-12-01': 'SOL-2', 'to=2026-11-30': 'SOL-1', 'date=refunded&from=2026-12-20': 'SOL-6', 'status=paid&q=beto&provider=paypal&course=mapas&note=1&from=2026-12-01&to=2026-12-02&sort=total': 'SOL-2', 'status=raro': 'SOL-1 SOL-2 SOL-3 SOL-4 SOL-5 SOL-6' };
+        'from=2026-12-01&to=2026-12-01': 'SOL-2', 'to=2026-11-30': 'SOL-1', 'date=refunded&from=2026-12-20': 'SOL-6', 'status=paid&q=beto&provider=paypal&course=mapas&note=1&from=2026-12-01&to=2026-12-02&sort=total': 'SOL-2', 'status=raro': 'SOL-1 SOL-2 SOL-3 SOL-4 SOL-6' };
     for (const [query, expected] of Object.entries(cases)) assert.equal((await list(query)).ids, expected, query);
-    assert.deepEqual((await list('')).sums, [{ currency: 'USD', orders: 6, paid: 80 }], 'sin lo devuelto, lo pendiente ni los de prueba');
+    assert.deepEqual((await list('')).sums, [{ currency: 'USD', orders: 5, paid: 80 }], 'sin lo devuelto, lo pendiente ni los de prueba');
     assert.deepEqual((await list('q=nadie')).sums, []);
     const order = (await get(env, SalesController.orders, { query: 'sort=total' })).orders.map((row) => row.id);
     assert.equal(order[0], 'SOL-3');
@@ -169,7 +170,9 @@ test('estudiantes de un curso: cómo va cada uno; el colaborador ve nombres y av
 test('descargas: siguen los filtros de su lista, quedan anotadas y respetan los permisos', async () => {
     const env = await school();
     const csv = async (kind, query = '', user = 'admin') => (await (await call(env, exportCsv, { query, user, params: { kind } })).text()).split('\r\n');
-    assert.equal((await csv('orders')).length, 7);
+    assert.equal((await csv('orders')).length, 6, 'los mismos que la lista');
+    const states = async (query) => (await csv('orders', query)).slice(1).map((line) => line.split(',').slice(0, 2).join(' ')).sort();
+    assert.deepEqual(await states('q=caro'), ['SOL-4 En revisión de PayPal', 'SOL-5 Sin terminar']);
     assert.equal((await csv('orders', 'status=partial')).length, 2);
     assert.equal((await csv('users', 'role=team')).length, 3);
     assert.equal((await csv('enrollments', 'q=ana')).length, 2);

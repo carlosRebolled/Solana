@@ -38,6 +38,11 @@ html:root body.checkout-ui #main .co-note.is-warning { border: 1px solid var(--d
 
 /* ── Resumen ── el título afuera; los cursos, el código, los créditos y las sumas son partes seguidas de una misma hoja. */
 html:root body.checkout-ui #main .co-summary { gap: 0; }
+/* El renglón que lo resume; abierto, las partes de abajo siguen siendo una sola hoja. */
+html:root body.checkout-ui #main .co-summary.is-fold.is-open { padding: 0; border: 0; background: none; }
+html:root body.checkout-ui #main .is-fold .co-summary-toggle { border-color: var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.checkout-ui #main .is-fold.is-open > .co-summary-toggle { padding: 4px 2px 10px; border-radius: 0; background: none; }
+html:root body.checkout-ui #main .co-summary.is-fold:not(.is-open) > .co-tools { margin-top: 8px; border: 0; background: none; padding: 0 2px; }
 html:root body.checkout-ui #main .co-summary-head { align-items: baseline; margin: 0 0 12px; padding: 0; border: 0; }
 html:root body.checkout-ui #main .co-count { flex: none; color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
 html:root body.checkout-ui #main .co-summary > :is(.co-items, .co-tools, .co-discount, .co-credits, .co-totals, .co-small) { border: solid var(--d-line); border-width: 0 1px; border-radius: 0; background: var(--d-alt); }
@@ -60,19 +65,20 @@ html:root body.checkout-ui #main .co-tools .co-status { padding: 10px 0; }
 
 /* Código de descuento: el campo y «Aplicar» en un renglón. */
 html:root body.checkout-ui #main .co-summary > .co-discount { padding: 16px; border-top: 1px solid var(--d-line); }
-html:root body.checkout-ui #main :is(.co-discount > label, .co-field > label) { color: var(--d-text); font: 600 0.875rem/1.4 var(--d-font); }
+html:root body.checkout-ui #main :is(.co-discount label, .co-field > label) { color: var(--d-text); font: 600 0.875rem/1.4 var(--d-font); }
+html:root body.checkout-ui #main #discount-open { min-height: 44px; margin: -8px 0; font: 600 0.875rem/1.3 var(--d-font); text-align: left; }
 html:root body.checkout-ui #main .co-discount-row { flex-wrap: wrap; }
 html:root body.checkout-ui #main .co-discount-row .co-input { flex: 999 1 9.5rem; width: auto; background-color: var(--d-bg); }
 html:root body.checkout-ui #main .co-apply { flex: 1 0 auto; min-height: 48px; padding: 0 min(18px, 4.4vw); border-radius: var(--m-r-s); font: 600 0.9375rem/1.2 var(--d-font); }
 html:root body.checkout-ui #main .co-discount-message { font: 500 0.8125rem/1.5 var(--d-font); }
-html:root body.checkout-ui #main .co-summary:has(#discount-line:not([hidden])) #discount-help { display: none; } /* ya tiene uno */
 /* Créditos: una casilla grande; toda la fila se toca. */
 html:root body.checkout-ui #main .co-summary > .co-credits { gap: 0; padding: 2px 16px 14px; border-top: 1px solid var(--d-line); }
 html:root body.checkout-ui #main .co-credits-toggle { align-items: flex-start; gap: 12px; padding: 12px 0; font: 400 0.9375rem/1.4 var(--d-font); }
 html:root body.checkout-ui #main .co-credits-toggle input { flex: none; width: 22px; height: 22px; margin: calc((1.4em - 22px) / 2) 0 0; }
 html:root body.checkout-ui #main .co-credits > .co-small { margin-top: -6px; padding-left: 34px; }
 
-/* Las sumas y, bien grande, lo que se paga. */
+/* Las sumas y, bien grande, lo que se paga. Sin rebajas, el subtotal es el mismo total y no se repite. */
+html:root body.checkout-ui #main .co-totals:has(#discount-line[hidden]):has(#credits-line[hidden]) > div:first-child { display: none; }
 html:root body.checkout-ui #main .co-summary > .co-totals { gap: 0; padding: 12px 16px 0; border-top: 1px solid var(--d-line); }
 html:root body.checkout-ui #main .co-totals > div { flex-wrap: wrap; gap: 0 12px; padding: 4px 0; font: 400 0.9375rem/1.45 var(--d-font); }
 /* Con la letra al máximo, el monto baja de renglón entero y ninguna palabra se parte. */
@@ -101,19 +107,27 @@ html:root body.checkout-ui #main .co-input::placeholder { font-size: min(1em, 5.
 html:root body.checkout-ui #main .co-error { font: 500 0.8125rem/1.45 var(--d-font); }
 html:root body.checkout-ui #main :is(.co-error, .co-message, .co-discount-message, .co-status) { overflow-wrap: anywhere; } /* un correo o un código largo */
 
-/* ── Cómo pagar ── las dos formas en una lista. */
-html:root body.checkout-ui #main .co-methods { gap: 0; overflow: hidden; padding: 0; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
-html:root body.checkout-ui #main .co-method { border: 0; border-radius: 0; background: none; }
-html:root body.checkout-ui #main .co-methods > * + * { border-top: 1px solid var(--d-line); }
-html:root body.checkout-ui #main .co-method input { width: 22px; height: 22px; margin: calc((1.3125rem - 22px) / 2) 0 0; }
-html:root body.checkout-ui #main .co-method-top { align-items: baseline; }
-html:root body.checkout-ui #main .co-method strong { flex: 1 1 9rem; font: 600 0.9375rem/1.4 var(--d-font); }
-html:root body.checkout-ui #main .co-method small { font: 400 0.8125rem/1.5 var(--d-font); }
-html:root body.checkout-ui #main .co-method .co-method-tag { padding: 0; border: 0; font: 600 0.75rem/1.4 var(--d-font); }
-/* La que todavía no se puede usar lo dice en una línea; cómo funcionaría no hace falta aquí. */
-html:root body.checkout-ui #main .co-method.d-soon small:has(~ .d-soon-note) { display: none; }
-html:root body.checkout-ui #main .co-method-tag:empty { display: none; }
-html:root body.checkout-ui #main .co-methods > .co-small { padding: 14px 16px; }
+/* ── La tarjeta ── la hoja blanca llega casi hasta los bordes, para que los campos de PayPal queden anchos. */
+html:root body.checkout-ui #main .co-layout { gap: 18px; }
+html:root body.checkout-ui #main .co-form { gap: 18px; }
+html:root body.checkout-ui #main .co-sheet { margin-inline: -6px; scroll-margin-top: 76px; border-radius: var(--m-r); }
+html:root body.checkout-ui #main .co-sheet-head { gap: 6px 14px; padding: 16px 18px 13px; }
+html:root body.checkout-ui #main .co-sheet h2 { font: 400 min(1.375rem, 8vw)/1.2 var(--d-font-title); }
+html:root[data-a11y-readable] body.checkout-ui #main .co-sheet h2 { font-family: var(--d-font); }
+html:root body.checkout-ui #main .co-sheet-body { border-radius: 0 0 var(--m-r) var(--m-r); }
+html:root body.checkout-ui #main .co-card-box:has(paypal-basic-card-container) { padding-inline: 16px; }
+html:root body.checkout-ui #main .co-sheet-cover { padding-inline: 18px; }
+html:root body.checkout-ui #main .co-sheet-btn { width: 100%; min-height: 50px; border-radius: var(--m-btn); font: 600 1rem/1.25 var(--d-font); }
+html:root body.checkout-ui #main .co-example { padding: 16px 18px 20px; }
+html:root body.checkout-ui #main paypal-button { --paypal-button-border-radius: var(--m-btn); border-radius: var(--m-btn); }
+html:root body.checkout-ui #main .co-other { gap: 6px; }
+html:root body.checkout-ui #main .co-simulate { min-height: 44px; }
+html:root body.checkout-ui #main .co-who.is-line { padding: 0; }
+html:root body.checkout-ui #main .co-who:not(.is-line) { padding: 18px 16px 16px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
+html:root body.checkout-ui #main .co-who:not(.is-line) .co-input { background-color: var(--d-bg); }
+html:root body.checkout-ui #main .co-who-line p { flex: 1 1 11rem; font: 400 0.875rem/1.5 var(--d-font); }
+html:root body.checkout-ui #main .co-who-line .d-link { min-height: 44px; font: 600 0.875rem/1.3 var(--d-font); }
+html:root body.checkout-ui #main .co-who-actions .d-btn { flex: 1 1 8rem; min-height: 50px; border-radius: var(--m-btn); }
 
 /* ── Condiciones y botón ── */
 html:root body.checkout-ui #main .co-submit { gap: 14px; }
@@ -122,23 +136,17 @@ html:root body.checkout-ui #main .co-check input { width: 22px; height: 22px; ma
 html:root body.checkout-ui #main .co-message { padding: 12px 14px; border-radius: var(--m-r-s); background: var(--d-alt); font: 400 0.875rem/1.5 var(--d-font); }
 html:root body.checkout-ui #main .co-message.is-error { font-weight: 500; }
 html:root body.checkout-ui #main .co-pay { min-height: 54px; padding: 10px 12px; font: 600 1rem/1.25 var(--d-font); }
-html:root body.checkout-ui #main #pay-help { text-align: center; text-wrap: balance; }
 /* Con qué se compra tranquilo: una lista corta debajo del botón. */
 html:root body.checkout-ui #main .co-trust { grid-template-columns: minmax(0, 1fr); margin-top: 8px; padding: 18px 0 0; }
 html:root body.checkout-ui #main .co-trust li { font: 400 0.8125rem/1.5 var(--d-font); }
 html:root body.checkout-ui #main .co-trust strong { font-size: 0.875rem; }
-/* Con un recuadro abierto (PayPal, iniciar sesión, revisar un pago o reintentar), el paso que sigue está ahí: «Confirmar y pagar» queda en contorno. */
-html:root body.checkout-ui #main .co-submit:has(> :is(.co-approval, .co-pay-notice.is-warning):not([hidden])) > .co-pay { border: 1px solid var(--d-line-strong); background: transparent; color: var(--d-text); }
 html:root body.checkout-ui #main .co-pay-notice { gap: 14px; border: 0; border-radius: var(--m-r-s); background: var(--m-soft); font: 400 0.875rem/1.5 var(--d-font); }
 html:root body.checkout-ui #main .co-pay-notice::before { top: calc(14px + (1.5em - 18px) / 2); }
 html:root body.checkout-ui #main .co-pay-notice.is-warning { border: 1px solid var(--dc-warning); background: var(--d-alt); }
 
-/* ── Recuadro que sigue ── iniciar sesión, los botones de PayPal o el pedido confirmado. */
+/* ── Recuadro que sigue ── iniciar sesión o el pedido confirmado. */
 html:root body.checkout-ui #main .co-approval { gap: 14px; margin: 0; padding: 18px 16px 16px; border-color: var(--d-line); border-radius: var(--m-r); background: var(--d-alt); font: 400 0.9375rem/1.5 var(--d-font); }
 html:root body.checkout-ui #main .co-approval > p > strong { font-weight: 600; }
-html:root body.checkout-ui #main p.co-choice > strong { font: 400 1.375rem/1.25 var(--d-font-title); }
-html:root[data-a11y-readable] body.checkout-ui #main p.co-choice > strong { font-family: var(--d-font); }
-html:root body.checkout-ui #main #paypal-buttons { max-width: none; }
 html:root body.checkout-ui #main .demo-actions { display: grid; gap: 10px; }
 html:root body.checkout-ui #main :is(.co-approval, .co-pay-notice, .co-note) .btn { width: 100%; min-height: 50px; padding: 8px 16px; border-radius: var(--m-btn); font: 600 0.9375rem/1.25 var(--d-font); text-align: center; }
 html:root body.checkout-ui #main .co-pay-notice > :is(.btn, .demo-actions) { width: calc(100% + 30px); margin-left: -30px; } /* debajo del ícono también */
@@ -148,11 +156,16 @@ html:root body.checkout-ui #main .is-over .co-approval::before { content: ""; ju
 html:root body.checkout-ui #main .is-over .co-approval::after { content: ""; position: absolute; top: 40px; left: calc(50% - 14px); width: 28px; height: 28px; background: var(--d-accent); -webkit-mask: var(--co-ending) center / contain no-repeat; mask: var(--co-ending) center / contain no-repeat; --co-ending: var(--d-icon-check); }
 html:root body.checkout-ui #main .is-review .co-approval::after { --co-ending: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3.5 2.5'/%3E%3C/svg%3E"); }
 html:root body.checkout-ui #main .is-over .co-approval .demo-approved { color: var(--d-text); font: 600 1rem/1.45 var(--d-font); text-align: center; text-wrap: balance; }
-html:root body.checkout-ui #main .is-over .co-approval p:not(.demo-approved) { margin-top: -8px; color: var(--d-muted); text-align: center; text-wrap: balance; }
+html:root body.checkout-ui #main .is-over .co-approval .co-order { padding-top: 14px; color: var(--d-muted); text-align: center; }
+html:root body.checkout-ui #main .is-over .co-approval p:not(.demo-approved, .co-order) { margin-top: -8px; color: var(--d-muted); text-align: center; text-wrap: balance; }
 html:root body.checkout-ui #main .is-over .co-approval ul { padding: 0; list-style: none; border-top: 1px solid var(--d-line); font: 400 0.8125rem/1.5 var(--d-font); }
 html:root body.checkout-ui #main .is-over .co-approval ul + ul { margin-top: -16px; border-top: 0; }
 html:root body.checkout-ui #main .is-over .co-approval li { padding: 12px 0; border-bottom: 1px solid var(--d-line); }
-html:root body.checkout-ui #main .is-over .co-approval li strong { color: var(--d-text); font: 600 0.9375rem/1.4 var(--d-font); }
+html:root body.checkout-ui #main .is-over .co-approval li strong { font: 600 0.9375rem/1.4 var(--d-font); }
+html:root body.checkout-ui #main .co-bought { gap: 0; }
+html:root body.checkout-ui #main .co-bought img { width: 72px; height: 72px; border-radius: 14px; }
+html:root body.checkout-ui #main .is-over .demo-actions { justify-items: center; gap: 4px; }
+html:root body.checkout-ui #main .is-over .demo-actions .d-link { font: 600 0.875rem/1.3 var(--d-font); }
 
 /* ── Carrito vacío ── los cursos a la venta en una lista: foto pequeña, estado, nombre, precio y «Agregar». */
 html:root body.checkout-ui #main .co-empty { gap: 16px; margin-top: 24px; }
@@ -178,7 +191,7 @@ html:root body.checkout-ui #main .co-more > span { text-align: center; text-wrap
 html:root body.checkout-ui #main .co-nothing { padding: 20px 16px 16px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
 html:root body.checkout-ui #main .co-nothing p:not(.co-more) { margin-top: 8px; }
 
-/* ── Pagos apagados ── una sola superficie para dejar el correo, con la lámina delgada arriba; «Cómo vas a pagar» y el resumen, después. */
+/* ── Pagos apagados ── una sola superficie para dejar el correo, con la lámina delgada arriba; el resumen, después. */
 html:root body.checkout-ui #main .is-soon .co-form > .co-card { overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
 html:root body.checkout-ui #main .is-soon .co-form > .co-card:first-child { padding: 0 16px 16px; }
 html:root body.checkout-ui #main .is-soon .co-form { gap: 16px; }
@@ -188,13 +201,6 @@ html:root body.checkout-ui #main .is-soon .co-form .co-input { background-color:
 html:root body.checkout-ui #main .co-soon-message { font: 500 0.875rem/1.5 var(--d-font); }
 html:root body.checkout-ui #main .co-soon-done { padding: 0; border: 0; background: none; font: 400 0.9375rem/1.5 var(--d-font); }
 html:root body.checkout-ui #main .co-soon-done .d-link { min-height: 44px; font: 600 0.875rem/1.3 var(--d-font); }
-html:root body.checkout-ui #main .co-how summary { min-height: 56px; }
-html:root body.checkout-ui #main .is-soon .co-how summary { padding: 12px 16px; }
-html:root body.checkout-ui #main .co-how summary .co-card-title { font: 500 0.9375rem/1.4 var(--d-font); }
-html:root body.checkout-ui #main .co-how summary::after { width: 20px; height: 20px; margin: 0; border: 0; background: var(--d-muted); -webkit-mask: var(--m-next) center / contain no-repeat; mask: var(--m-next) center / contain no-repeat; transform: rotate(90deg); }
-html:root body.checkout-ui #main .co-how[open] summary::after { transform: rotate(-90deg); }
-html:root body.checkout-ui #main .co-how summary:focus-visible { outline-offset: -3px; border-radius: var(--m-r); }
-html:root body.checkout-ui #main .is-soon .co-how .co-methods { border-width: 1px 0 0; border-radius: 0; }
 
 /* ── Con el teclado abierto ── al pasar a otro campo (o al que tiene un error), él y su mensaje quedan encima del teclado. */
 html:root[data-keyboard] body.checkout-ui #main .co-input { scroll-margin-bottom: calc(var(--keyboard, 0px) + 4rem); }

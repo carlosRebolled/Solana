@@ -84,7 +84,7 @@ test('carrito vacío: se agrega un curso ahí mismo, y al quitarlo vuelven los c
     await expect(page.locator('[data-add-item]')).toHaveCount(2);
     await page.locator('[data-add-item="campo"]').click();
     await expect(page.locator('#checkout-title')).toHaveText('Complete your enrollment');
-    await expect(page.locator('#buyer-name')).toBeFocused();
+    await expect(page.locator('#summary-title')).toBeFocused();
     await expect(page.locator('#order-items li')).toHaveCount(1);
     await expect(page.locator('#order-status')).toHaveText('You added “Fieldwork fundamentals”.');
     await page.locator('[data-remove-item="campo"]').click();
