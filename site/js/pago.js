@@ -1,21 +1,32 @@
 // Página de pago con PayPal.
 // Con servidor (server/): el servidor calcula el total, valida el cupón, crea la orden en PayPal y
 // solo da acceso cuando PayPal confirma el cobro. El navegador nunca decide el precio ni el acceso.
-// Mientras el servidor no tenga las claves de PayPal, los pagos están apagados: el pedido se ve completo, pero el
-// botón dice «Los pagos abren pronto» (menos en un pedido de USD 0). Con las claves todo se enciende solo.
-// Sin servidor (GitHub Pages): VISTA PREVIA, no se conecta a PayPal ni cobra; el pago se simula.
-import { courses, payments, discountCodes, discountContactEmail, isForSale, saleState, backend, account } from './data.js';
+// Al llegar con la cuenta abierta, el formulario de la tarjeta se abre solo (paypal-card.js) en la hoja blanca (card-sheet.js).
+// Mientras el servidor no tenga las claves de PayPal, los pagos están apagados: el pedido se ve completo y se puede
+// pedir un aviso (menos en un pedido de USD 0, que se confirma). Con las claves todo se enciende solo.
+// Sin servidor (GitHub Pages): VISTA PREVIA, no se conecta a PayPal ni cobra; se ve una tarjeta de ejemplo y el pago se simula.
+import { courses, payments, discountCodes, discountContactEmail, isForSale, saleState, backend, account, demoAccount } from './data.js';
 import { $, tr, esc, courseText, levelText, onLanguage, setTitle, getSession } from './ui.js';
 import { recordPurchase, hasAccess, continueCourse } from './entitlements.js';
-import { api, connection, refreshAccount } from './backend.js';
+import { api, connection, refreshAccount, CHECKOUT_DRAFT } from './backend.js';
 import { rules as creditRules, creditState, creditsAllowed, creditsText, creditMoney, recordDemoSpend } from './rewards.js';
 import { countries } from './account-fields.js';
 import { setFieldError } from './field-error.js';
 import { launchText } from './course-sale.js';
 import { photoAttrs } from './photos.js';
 import { ask } from './ask.js';
-import { checkOnLeave, popNumber, swapText, shake, working } from './feel.js';
+import { checkOnLeave, popNumber, shake, working } from './feel.js';
 import { emptyCart, alreadyAsked, askForNotice } from './checkout-stages.js';
+import { paypalPayment } from './paypal-card.js';
+import { showSheet, redrawSheet, sheetState, exampleCard } from './card-sheet.js';
+
+// Recién publicado, el navegador puede tener guardada unos minutos la página anterior, sin la hoja de la tarjeta: se pide otra vez.
+if (!$('card-sheet')) {
+    let tried = true;
+    try { tried = sessionStorage.getItem('solara-pago-nuevo'); sessionStorage.setItem('solara-pago-nuevo', '1'); } catch { /* sin almacenamiento no se insiste */ }
+    if (!tried) location.reload();
+    await new Promise(() => { /* nada de lo que sigue sirve sin ella */ });
+}
 
 const loginHref = () => `./login.html?volver=${encodeURIComponent('./pago.html')}`;
 
@@ -45,8 +56,21 @@ function items() {
 }
 const cartIds = () => items().map((course) => course.id);
 
-// Código de descuento aplicado (solo en esta página; no se guarda).
+// Lo que se eligió en esta página, para que siga igual al recargar: { code, credits, buyer, declined }. Vive en la pestaña y se borra al
+// terminar el pedido y al cerrar la sesión (backend.js).
+let kept = {};
+try { kept = JSON.parse(sessionStorage.getItem(CHECKOUT_DRAFT)) ?? {}; } catch { /* sin almacenamiento, vale mientras la página siga abierta */ }
+function keep(changes) {
+    kept = changes ? { ...kept, ...changes } : {};
+    try { if (changes) sessionStorage.setItem(CHECKOUT_DRAFT, JSON.stringify(kept)); else sessionStorage.removeItem(CHECKOUT_DRAFT); } catch { /* igual */ }
+}
+
+// Código de descuento aplicado. Al volver se revisa otra vez, como si se acabara de escribir.
 let discount = null;
+function setDiscount(found) {
+    discount = found;
+    keep({ code: found?.code });
+}
 const normalizeCode = (value) => value.trim().toUpperCase().replace(/\s+/g, '');
 // La misma cuenta que couponDiscount en server/src/services/OrderService.js.
 function couponOff(subtotal) {
@@ -55,14 +79,13 @@ function couponOff(subtotal) {
     return Math.min(subtotal, Math.max(0, value));
 }
 
-// Créditos que se pueden usar en este pedido: el saldo más los apartados en un pago sin terminar de alguno de estos
-// mismos cursos (el servidor cancela ese pedido y los libera al volver a pagar).
-let useCredits = false;
-function usableCredits(list) {
+// Créditos que se pueden usar en este pedido: el saldo más los apartados en pagos sin terminar, de estos cursos o de otros (el servidor
+// cancela esos pedidos y los libera al pagar con créditos).
+let useCredits = kept.credits === true;
+function usableCredits() {
     if (!getSession() || !creditRules.enabled) return 0;
     const { balance, held = [] } = creditState();
-    const waiting = held.filter((entry) => entry.courses.some((id) => list.some((course) => course.id === id)));
-    return waiting.reduce((sum, entry) => sum + entry.credits, balance);
+    return held.reduce((sum, entry) => sum + entry.credits, balance);
 }
 
 // Total que mandó el servidor cuando ya no era el que se veía aquí. Vale mientras el pedido siga igual.
@@ -71,15 +94,17 @@ let serverTotal = null;
 let unconfirmed = null;
 // Mientras se espera la respuesta del servidor, el botón no se puede volver a tocar.
 let busy = false;
-// Se acaba de confirmar un pedido ('done') o PayPal lo está revisando ('review'). Con el carrito ya vacío no queda nada que llenar
+// Se acaba de confirmar un pedido ('done', o 'reserved' si sus clases abren después) o PayPal lo está revisando ('review'). Con el carrito ya vacío no queda nada que llenar
 // ni que pagar: la página pasa al último paso, con lo que se abrió y a dónde seguir.
 let finished = '';
 const ENDINGS = {
     done: [['Tu matrícula está lista', 'Your enrollment is ready'], ['Tus cursos y tu recibo ya están en tu campus.', 'Your courses and your receipt are now in your campus.']],
+    reserved: [['Tu lugar está reservado', 'Your place is reserved'], ['', '']], // la fecha la pone finish
     review: [['Recibimos tu pago', 'We received your payment'], ['PayPal lo está revisando. Te damos acceso apenas lo confirme.', 'PayPal is reviewing it. We’ll give you access as soon as they confirm it.']]
 };
-// Antes de eso, dos momentos sin nada que pagar todavía: el carrito vacío ('empty') y los pagos apagados ('soon').
+// Antes de eso, los momentos sin nada que pagar: el pedido en cero ('free'), el carrito vacío ('empty') y los pagos apagados ('soon').
 const WAITING = {
+    free: [null, ['Revisa tu pedido y confirma tu matrícula.', 'Check your order and confirm your enrollment.']], // con total 0 no hay nada que pagar
     empty: [['Elige un curso para matricularte', 'Choose a course to enroll'], ['Tu carrito está vacío. Agrega un curso y sigues aquí mismo.', 'Your cart is empty. Add a course and carry on right here.']],
     soon: [['Los pagos abren pronto', 'Payments open soon'], ['Todavía no se puede pagar en el sitio. Tu carrito queda guardado en este navegador; déjanos tu correo y te escribimos cuando puedas matricularte.', 'You can’t pay on the site yet. Your cart stays saved in this browser; leave your email and we’ll write to you when you can enroll.']]
 };
@@ -87,9 +112,10 @@ const STEPS = [['Selección', 'Selection'], ['Datos y pago', 'Details and paymen
 let start = null; // el título y el texto con los que abrió la página
 function renderStep(stage) {
     const ending = Boolean(ENDINGS[stage]);
+    const waits = ending && stage !== 'done'; // el acceso todavía no llega: el último paso no se da por alcanzado
     const heading = [$('checkout-title'), $('checkout-lead')];
     if (stage) start ??= heading.map((node) => [node.dataset.es, node.dataset.en]);
-    if (start) heading.forEach((node, index) => setText(node, ...(ENDINGS[stage] ?? WAITING[stage] ?? start)[index]));
+    if (start) heading.forEach((node, index) => setText(node, ...((ENDINGS[stage] ?? WAITING[stage] ?? start)[index] ?? start[index])));
     const classes = document.querySelector('.co-page').classList;
     classes.toggle('is-over', ending);
     classes.toggle('is-review', stage === 'review'); // en el celular, un reloj en lugar del visto
@@ -99,8 +125,9 @@ function renderStep(stage) {
     document.querySelectorAll('.co-steps li').forEach((step, index) => {
         const done = index < current;
         step.toggleAttribute('data-done', done);
-        step.toggleAttribute('data-current', index === current);
-        if (index === current) step.setAttribute('aria-current', 'step'); else step.removeAttribute('aria-current');
+        const here = index === current && !waits;
+        step.toggleAttribute('data-current', here);
+        if (here) step.setAttribute('aria-current', 'step'); else step.removeAttribute('aria-current');
         step.querySelector('.co-step-mark').textContent = done ? '' : index + 1; // ya hecho lleva el visto
         if (STEPS[index]) setText(step.querySelector('[data-es]'), ...STEPS[index].map((text) => (done ? `${index + 1}. ${text}` : text)));
         step.querySelector('.co-sr')?.toggleAttribute('hidden', !done); // no está en una copia de la página de antes
@@ -124,11 +151,10 @@ function renderSoon(on, list) {
     if (!card) return;
     if (on !== soonNow) {
         soonNow = on;
-        $('how-to-pay').open = !on;
         $('soon-button').type = on ? 'submit' : 'button'; // con «Intro» se envía el que se ve
         setText($('details-title'), ...(on ? ['¿A dónde te escribimos?', 'Where should we write to you?'] : ['Tus datos', 'Your details']));
-        setText($('buyer-email-label'), ...(on ? ['Correo electrónico', 'Email'] : ['Correo para el acceso y constancia', 'Email for access and receipt']));
-        (on ? $('soon-scholarship') : $('pay-methods')).append($('scholarship-note'));
+        setText($('buyer-email-label'), ...(on ? ['Correo electrónico', 'Email'] : ['Correo para el acceso y el recibo', 'Email for access and receipt']));
+        (on ? $('soon-scholarship') : $('pay-scholarship')).append($('scholarship-note'));
     }
     if (!on) return;
     const asked = alreadyAsked(list) && !askAgain;
@@ -144,7 +170,7 @@ const orderKey = () => JSON.stringify([cartIds(), discount?.code ?? null, useCre
 function totals(list = items()) {
     const subtotal = list.reduce((sum, course) => sum + cents(course.price), 0);
     const coupon = couponOff(subtotal);
-    const balance = usableCredits(list);
+    const balance = usableCredits();
     const maxCredits = creditsAllowed(balance, subtotal - coupon);
     const credits = useCredits ? maxCredits : 0;
     const creditOff = credits * creditRules.creditCents;
@@ -168,14 +194,13 @@ function renderCredits({ balance, maxCredits, credits }) {
     $('order-credits').textContent = credits ? `− ${creditMoney(credits)}` : '';
 }
 
-$('use-credits').addEventListener('change', (event) => { useCredits = event.target.checked; renderSummary(); });
+$('use-credits').addEventListener('change', (event) => { useCredits = event.target.checked; keep({ credits: useCredits }); renderSummary(); });
 
 function renderSummary() {
     setTitle(tr('Matrícula y pago', 'Enrollment and payment'));
     removeOwned();
-    const subject = encodeURIComponent(tr('Solicitud de código de descuento', 'Discount code request'));
-    $('discount-help').hidden = !discountContactEmail;
-    $('discount-help').innerHTML = `${tr('¿No tienes un código de descuento? Escríbenos a', 'Don’t have a discount code? Email us at')} <a href="mailto:${esc(discountContactEmail)}?subject=${subject}">${esc(discountContactEmail)}</a> ${tr('y pide el tuyo.', 'to request one.')}`;
+    const subject = encodeURIComponent(tr('Problema con un código de descuento', 'Problem with a discount code'));
+    $('discount-help').innerHTML = `${tr('¿Debería funcionar? Escríbenos a', 'Should it work? Email us at')} <a href="mailto:${esc(discountContactEmail)}?subject=${subject}">${esc(discountContactEmail)}</a>.`;
     // Sin el catálogo no se sabe qué hay en el carrito ni cuánto cuesta: no se muestran los precios de ejemplo.
     const list = noCatalog ? [] : items();
     const shown = (value) => (noCatalog ? '—' : money(value));
@@ -202,12 +227,30 @@ function renderSummary() {
     $('discount-code').disabled = !list.length;
     $('discount-apply').disabled = !list.length;
     renderPayment(list, order.total);
+    renderToggle(list, order, shown(order.total));
     // Sin sesión cargada o con un pago por confirmar se queda la página completa: ahí está el aviso con lo que hay que hacer.
-    const stage = notLoaded || unconfirmed ? '' : !list.length ? finished || 'empty' : paymentsOff && order.total > 0 ? 'soon' : '';
+    const stage = notLoaded || unconfirmed ? '' : !list.length ? finished || 'empty' : paymentsOff && order.total > 0 ? 'soon' : order.total === 0 && list.length ? 'free' : '';
+    document.querySelector('.co-summary').classList.toggle('is-fold', list.length > 0 && stage !== 'soon');
     renderStep(stage);
     renderEmpty(stage === 'empty');
     renderSoon(stage === 'soon', list);
 }
+
+// En una sola columna (celular y tableta), el resumen empieza en un renglón: qué se compra y cuánto es. Se abre ahí mismo.
+let summaryOpen = false;
+function renderToggle(list, { maxCredits, credits }, total) {
+    const more = discount ? tr(`Código ${discount.code} aplicado`, `Code ${discount.code} applied`)
+        : maxCredits && !credits ? tr('Puedes usar tus créditos', 'You can use your credits') : tr('Ver el resumen', 'View summary');
+    const [first] = list;
+    const html = summaryOpen || !first
+        ? `<span class="co-toggle-text"><strong>${tr('Resumen del pedido', 'Order summary')}</strong><small>${tr('Ocultar', 'Hide')}</small></span><b>${esc(total)}</b>`
+        : `<img ${photoAttrs(first.image, '56px')} alt="" width="56" height="56"><span class="co-toggle-text"><strong>${esc(list.length === 1 ? courseText(first).title : tr(`${list.length} cursos`, `${list.length} courses`))}</strong><small>${esc(more)}</small></span><b>${esc(total)}</b>`;
+    if (html !== toggleShown) $('summary-toggle').innerHTML = toggleShown = html;
+    $('summary-toggle').setAttribute('aria-expanded', String(summaryOpen));
+    document.querySelector('.co-summary').classList.toggle('is-open', summaryOpen);
+}
+let toggleShown = '';
+$('summary-toggle').addEventListener('click', () => { summaryOpen = !summaryOpen; renderSummary(); });
 
 // Los cursos que ya son de la persona salen del carrito, y se le dice.
 function removeOwned() {
@@ -227,44 +270,208 @@ function removeOwned() {
     });
 }
 
-// ---------- Botón de pago y avisos ----------
+// ---------- Qué se ve en el lugar del pago ----------
+
+let signedOut = false; // el servidor dijo que la sesión ya se cerró
+let termsAsked = false; // el servidor pidió aceptar las condiciones
+// Solo hace falta la casilla si la cuenta no ha aceptado las condiciones vigentes.
+const mustAccept = () => backend && Boolean(account.user) && (termsAsked || !account.user.termsCurrent);
+const agreed = () => !mustAccept() || $('buyer-terms').checked;
+
+// La sesión se cerró justo al pagar: hay un pago por confirmar y, para revisarlo, primero hay que entrar.
+const mustReturn = () => Boolean(unconfirmed) && signedOut;
+
+function payMode(list, total) {
+    const blocked = mustReturn() || unconfirmed?.courses.some((id) => list.some((course) => course.id === id));
+    if (unconfirmed && !getSession()) return 'signin'; // el recuadro de entrar dice que ese pago está pendiente
+    if (notLoaded || blocked || !list.length) return 'none';
+    if (paymentsOff && total > 0) return 'soon';
+    if (!getSession() || signedOut) return 'signin';
+    if (!payerReady() || (editing && fieldsChanged())) return 'buyer';
+    if (total === 0) return 'free';
+    if (!agreed()) return 'terms';
+    return payments.paypal.enabled ? 'card' : 'example';
+}
+
+// El botón de PayPal solo se ve si puede servir: si su código no cargó, queda la hoja con «Reintentar».
+let accountShown = false;
+function renderAccount(on = accountShown) {
+    accountShown = on;
+    const useless = $('paypal-account').hasAttribute('disabled')
+        && (['broken', 'refused'].includes(sheetState()) || (sheetState() === 'slow' && !customElements.get('paypal-button')));
+    $('paypal-other').hidden = !on || useless;
+}
 
 let shownNotice = '';
+const SHEET = ['card', 'terms', 'buyer', 'example'];
 
-// Botón principal y, encima, por qué todavía no se puede usar (o qué va a pasar si se toca).
 function renderPayment(list, total) {
-    const free = backend && ((list.length > 0 && total === 0) || (Boolean(finished) && !list.length));
-    const off = paymentsOff && !free;
-    const button = $('paypal-button');
-    swapText($('pay-label'), off ? tr('Los pagos abren pronto', 'Payments open soon')
-        : free && list.length ? tr('Confirmar mi matrícula', 'Confirm my enrollment')
-        : list.length ? tr(`Confirmar y pagar ${money(total)}`, `Confirm and pay ${money(total)}`)
-        : tr('Confirmar y pagar', 'Confirm and pay'));
-    button.classList.toggle('is-arrow', !off);
-    button.classList.toggle('is-off', off);
-    const blocked = unconfirmed?.courses.some((id) => list.some((course) => course.id === id));
-    button.disabled = busy || Boolean(notLoaded) || off || !list.length || Boolean(blocked);
+    const mode = payMode(list, total);
+    const free = total === 0 && list.length > 0;
+    const paying = [...SHEET, 'free'].includes(mode);
+
+    $('terms-ask').hidden = !paying || !mustAccept();
+    $('terms-line').hidden = !paying || mustAccept();
+    $('free-button').hidden = mode !== 'free';
+    $('free-button').disabled = mode !== 'free' || busy;
+    renderAccount(mode === 'card');
+    // Con PayPal encendido en el modo de pruebas, además se puede simular; sin PayPal, eso ya lo hace la tarjeta de ejemplo.
+    $('demo-simulate').hidden = mode !== 'card' || !payments.demo;
+    renderBuyer(mode);
+    renderSignIn(mode === 'signin');
 
     const notice = notLoaded ? loadProblem()
-        : unconfirmed ? unconfirmedNotice()
-        : off ? `<p>${tr('Todavía no se puede pagar en el sitio.', 'You can’t pay on the site yet.')} ${writeLink('Escríbenos', 'Write to us')} ${tr('y te avisamos en cuanto abran los pagos.', 'and we’ll let you know as soon as payments open.')}</p>`
-        : free && list.length ? `<p>${tr('Tu descuento cubre todo el pedido: no tienes que pagar nada.', 'Your discount covers the whole order: there is nothing to pay.')}</p>`
+        : unconfirmed && getSession() ? unconfirmedNotice()
+        : mode === 'free' ? `<p>${tr('Tu descuento cubre todo el pedido: no tienes que pagar nada.', 'Your discount covers the whole order: there is nothing to pay.')}</p>`
         : '';
-    // Recién publicado, el navegador puede tener guardada por unos minutos la página anterior, sin estos avisos.
     if ($('pay-notice') && notice !== shownNotice) {
         shownNotice = notice;
         $('pay-notice').innerHTML = notice;
         $('pay-notice').hidden = !notice;
-        $('pay-notice').classList.toggle('is-warning', Boolean(notLoaded || unconfirmed));
+        $('pay-notice').classList.toggle('is-warning', Boolean(notice && (notLoaded || unconfirmed)));
     }
-    if ($('pay-help')) $('pay-help').hidden = backend && (!payments.paypal.enabled || free || Boolean(notLoaded));
-    // Un texto oculto también se leería como descripción del botón: solo se enlaza lo que se ve.
-    const described = ['pay-notice', 'pay-help'].filter((id) => $(id) && !$(id).hidden);
-    if (described.length) button.setAttribute('aria-describedby', described.join(' '));
-    else button.removeAttribute('aria-describedby');
-    // Si el pedido queda en cero, PayPal ya no hace falta: se confirma con el botón principal.
-    if (free && list.length && $('paypal-buttons')) $('demo-approval').hidden = true;
-    if (backend) { renderBackendNote(free); renderScholarshipNote(list); }
+    if (backend) renderScholarshipNote(list);
+    renderPreviewNote(free || (Boolean(finished) && !list.length));
+
+    $('card-sheet').hidden = !SHEET.includes(mode) || (free && mode === 'buyer');
+    popNumber($('sheet-total'), money(total));
+    renderCard(mode, total);
+}
+
+// ---------- La tarjeta ----------
+
+let cardKey = null; // con qué pedido se abrió la tarjeta que se ve
+let cardTotal = null;
+let cardTimer = null;
+let cardLanguage = null;
+// Al abrir la página, app.js pone el idioma después de este código: se espera a que esté, porque el formulario sale en ese idioma.
+const languageSet = new Promise((resolve) => {
+    document.addEventListener('solara:language', resolve, { once: true });
+    setTimeout(resolve, 1500);
+});
+let openedAt = 0;
+let freshNext = false; // PayPal no pudo con ese pedido: el siguiente intento lleva uno nuevo
+let repriced = 0; // cuántas veces seguidas cambió el total al pedirlo
+let checkingCode = false; // hay un código por revisar: la tarjeta espera, para no abrirse con el total sin descuento
+
+const wantedKey = (total) => JSON.stringify([account.user?.id, orderKey(), total, payer(), mustAccept()]);
+
+const paypal = paypalPayment({
+    box: $('card-box'),
+    config: () => ({ ...payments.paypal, language: tr('es', 'en'), country: payer().country, title: tr('Formulario de tarjeta de PayPal', 'PayPal card form') }),
+    request: (fresh) => requestOrder('paypal', fresh),
+    cancel: ({ order }) => api('POST', `/api/checkout/${encodeURIComponent(order)}/cancel`, undefined, { timeout: ORDER_WAIT }).then(() => { updateAccount(); }), // el campus dice otra vez el saldo completo
+    on: {
+        opening: () => { showSheet('opening', { changed: cardTotal?.changed }); renderAccount(); },
+        slow: () => put('slow'),
+        open: () => { openedAt = Date.now(); repriced = 0; freshNext = false; cardTotal = { value: cardTotal?.value }; put('open'); },
+        // Con la ventana de PayPal abierta, el pedido sigue en uso.
+        closed: () => {
+            put('closed');
+            if (sheetState() === 'account') return false;
+            $('card-open').focus();
+            return true;
+        },
+        warned: () => say(() => tr('PayPal no pudo usar esos datos y no se cobró nada. Revísalos en el formulario o prueba con otra tarjeta.', 'PayPal couldn’t use those details and nothing was charged. Check them in the form or try another card.'), true),
+        broken: (hadOrder) => { freshNext = hadOrder; put('broken'); },
+        refused: refuseCard,
+        approve: async (order, byAccount) => {
+            const error = await confirmPayment({ order: order.order, courses: order.courses, user: account.user.id }, byAccount);
+            // El banco rechazó la tarjeta, o el pedido se cerró en otra pestaña sin cobrarse: se abre otra vez, lista para intentarlo.
+            return error?.code === 'card_declined' || error?.status === 409 ? 'again' : 'done';
+        },
+        accountReady: (on) => { $('paypal-account').toggleAttribute('disabled', !on); renderAccount(); },
+        accountOpen: () => { say(''); if (sheetState() !== 'account') beforeAccount = sheetState(); showSheet('account'); $('paypal-account').setAttribute('disabled', ''); },
+        accountClosed: (failed) => {
+            if (beforeAccount === 'closed') paypal.release();
+            backToCard();
+            if (failed) say(() => tr('No se pudo abrir la ventana de PayPal. No se cobró nada: inténtalo de nuevo o paga con tarjeta.', 'The PayPal window could not be opened. Nothing was charged: try again or pay by card.'), true);
+            else say(() => tr('Cerraste la ventana de PayPal. No se cobró nada.', 'You closed the PayPal window. Nothing was charged.'));
+        }
+    }
+});
+let beforeAccount = 'open';
+// Lo que le pasa a la tarjeta mientras la ventana de PayPal está abierta se ve al volver: lo de encima sigue diciendo que hay que terminar allá.
+function put(state) {
+    if (sheetState() === 'account') beforeAccount = state; else showSheet(state);
+    renderAccount();
+}
+// PayPal no siempre avisa que su ventana se cerró (por ejemplo, si no terminó de cargar): por eso también se vuelve con un botón, o sola
+// cuando la persona regresa a la página. Los dos caminos usan el mismo pedido, así que no se puede pagar dos veces.
+function backToCard() {
+    if (sheetState() === 'account') showSheet(beforeAccount);
+    $('paypal-account').removeAttribute('disabled');
+}
+addEventListener('focus', () => setTimeout(() => { if (sheetState() === 'account' && !busy && document.hasFocus()) backToCard(); }, 2000));
+
+function openCard(options = {}) {
+    clearTimeout(cardTimer);
+    cardLanguage = tr('es', 'en');
+    // Después de un rechazo, siempre con un pedido nuevo (también al recargar): PayPal ya no trae escrito el nombre en uno que se vuelve a abrir.
+    paypal.open({ ...options, fresh: options.fresh ?? (freshNext || Boolean(kept.declined)) });
+}
+
+// Abre la tarjeta al llegar y cada vez que cambia algo del pedido, siempre una sola. Si nada cambió, no se toca: se perdería lo escrito.
+function renderCard(mode, total) {
+    if (busy) return;
+    if (mode !== 'card') {
+        clearTimeout(cardTimer);
+        if (cardKey !== null) { cardKey = null; paypal.close({ free: mode === 'none' }); }
+        if (mode === 'example') $('card-box').innerHTML = exampleCard({ name: payer().name, total: money(total) });
+        if (SHEET.includes(mode)) showSheet(mode);
+        return;
+    }
+    if (checkingCode) { showSheet('opening'); return; }
+    const key = wantedKey(total);
+    if (key === cardKey) return;
+    const first = cardKey === null;
+    cardKey = key;
+    cardTotal = { value: total, changed: cardTotal && cardTotal.value !== total ? money(total) : cardTotal?.changed };
+    if (first) {
+        cardLanguage = null;
+        languageSet.then(() => { if (cardKey === key && cardLanguage === null && !busy) openCard(); });
+        return;
+    }
+    // La de antes se cierra ya; la nueva espera un momento por si cambia algo más.
+    say('');
+    paypal.close();
+    showSheet('opening', { changed: cardTotal.changed });
+    clearTimeout(cardTimer);
+    cardTimer = setTimeout(openCard, 400);
+}
+// Si el idioma cambia mientras se abre, se abre en el nuevo. Ya abierta no se toca: se perdería lo escrito.
+function followLanguage() {
+    if (cardKey && !busy && cardLanguage && cardLanguage !== tr('es', 'en') && ['opening', 'slow'].includes(sheetState())) openCard();
+}
+
+$('card-open').addEventListener('click', () => {
+    if (sheetState() === 'account') { backToCard(); return; }
+    say('');
+    renderSummary();
+    openCard({ invited: true });
+});
+$('paypal-account').addEventListener('click', () => { if (!$('paypal-account').hasAttribute('disabled')) paypal.openAccount(); });
+$('buyer-terms').addEventListener('change', () => { showFieldError('buyer-terms', ''); renderSummary(); });
+
+// PayPal guarda una orden unas tres horas: al volver a una página que quedó abierta mucho rato, se abre con un pedido nuevo.
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden || busy || sheetState() !== 'open' || !cardKey || Date.now() - openedAt < 100 * 60_000) return;
+    openCard({ fresh: true });
+});
+addEventListener('pageshow', ({ persisted }) => { if (persisted && cardKey && !busy) openCard(); });
+
+// El servidor no hizo el pedido: se dice por qué. Si con eso cambió lo que hay que pagar, la tarjeta se abre sola con lo nuevo; si no,
+// queda cerrada, con el botón para volver a intentarlo.
+async function refuseCard(error) {
+    const before = cardKey;
+    showSheet('refused');
+    renderAccount();
+    if (error.code === 'total_changed') repriced += 1;
+    await explainRejection(error);
+    if (cardKey === before || repriced <= 2) return;
+    clearTimeout(cardTimer);
+    showSheet('refused');
+    renderAccount();
 }
 
 const writeLink = (es, en) => `<a href="./#escribenos">${tr(es, en)}</a>`;
@@ -276,10 +483,11 @@ const loadProblem = () => `<span>${notLoaded === 'account'
 
 document.addEventListener('click', (event) => { if (event.target.closest('[data-retry]')) location.reload(); });
 
-// Aviso de arriba según el estado real de los pagos en el servidor.
-function renderBackendNote(free) {
+// Aviso de arriba: en la demostración, que es una vista previa; con servidor, según el estado real de los pagos.
+function renderPreviewNote(free) {
     const note = document.querySelector('.checkout-preview-note');
     if (!note) return;
+    if (!backend) { note.hidden = false; return; }
     note.classList.toggle('is-warning', notLoaded === 'account');
     if (notLoaded === 'account') { note.innerHTML = loadProblem(); return; }
     // Si no cargaron los cursos, ya se dice en el resumen y junto al botón.
@@ -306,20 +514,6 @@ function setText(node, es, en) {
     Object.assign(node.dataset, { es, en });
     node.textContent = tr(es, en);
 }
-if (paymentsOff || noCatalog) {
-    const option = document.querySelector('.co-method input[value="paypal"]');
-    const method = option.closest('.co-method');
-    const tag = method.querySelector('.co-method-tag');
-    option.checked = false;
-    option.disabled = true;
-    method.classList.add('d-soon');
-    method.setAttribute('aria-disabled', 'true');
-    // Si el servidor no respondió, no se sabe si se puede pagar: no se dice ni «Inmediato» ni «Próximamente».
-    tag.classList.toggle('is-soon', paymentsOff);
-    setText(tag, paymentsOff ? 'Próximamente' : '', paymentsOff ? 'Coming soon' : '');
-    setText($('agreement-soon'), 'Todavía no está disponible.', 'Not available yet.');
-}
-
 // ---------- Datos de la persona ----------
 
 // La misma lista de países del registro, con los nombres en el idioma de la página y sin perder lo elegido.
@@ -331,16 +525,50 @@ function renderCountries() {
 }
 renderCountries();
 
-function prefillBuyer() {
-    if (!backend || !account.user) return;
-    if (!$('buyer-name').value) $('buyer-name').value = account.user.name ?? '';
-    if (!$('buyer-email').value) $('buyer-email').value = account.user.email ?? '';
-    // Estados Unidos viene elegido por defecto; con cuenta, se usa su país si está en la lista.
-    if (account.user.country && [...$('buyer-country').options].some((option) => option.value === account.user.country)) $('buyer-country').value = account.user.country;
-}
-prefillBuyer();
-
+// Quién paga: viene de la cuenta. `edited` es lo que se cambió con «Cambiar», solo para esta compra y para quien lo cambió.
+const whose = () => account.user?.id ?? 'demo';
+let edited = getSession() && kept.buyer?.user === whose() ? kept.buyer.data : null;
+let editing = false;
+const fromAccount = () => (!getSession() ? { name: '', email: '', country: '' }
+    : backend ? { name: account.user.name ?? '', email: account.user.email ?? '', country: account.user.country ?? '' }
+    : { name: tr(...demoAccount.name), email: demoAccount.email, country: demoAccount.country ?? '' });
+const payer = () => edited ?? fromAccount();
+const payerReady = () => payer().name.trim().length >= 2 && payer().email !== '';
 const buyer = () => ({ name: $('buyer-name').value.trim(), email: $('buyer-email').value.trim(), country: $('buyer-country').value });
+const fillBuyer = () => { for (const [key, value] of Object.entries(payer())) $(`buyer-${key}`).value = value; };
+const fieldsChanged = () => { const [now, before] = [buyer(), payer()]; return Object.keys(now).some((key) => now[key] !== before[key]); };
+
+function renderBuyer(mode) {
+    const paying = [...SHEET, 'free'].includes(mode);
+    if (paying && !payerReady()) editing = true; // le falta el nombre: se pide de una vez
+    if (!paying) editing = false;
+    $('buyer-card').hidden = !paying && mode !== 'soon';
+    $('buyer-card').classList.toggle('is-line', paying && !editing);
+    $('buyer-shown').textContent = payer().email;
+    $('buyer-line').hidden = editing;
+    $('buyer-change').setAttribute('aria-expanded', String(editing));
+    $('buyer-fields').hidden = paying && !editing;
+    $('buyer-cancel').hidden = !payerReady();
+}
+$('buyer-change').addEventListener('click', () => {
+    editing = true;
+    fillBuyer();
+    renderSummary();
+    $('buyer-name').focus();
+});
+function closeBuyer() {
+    editing = false;
+    fillBuyer();
+    for (const id of ['buyer-name', 'buyer-email', 'buyer-country']) showFieldError(id, '');
+    renderSummary();
+    $('buyer-change').focus();
+}
+$('buyer-cancel').addEventListener('click', closeBuyer);
+function saveBuyer() {
+    if (!confirmBuyer()) return;
+    if (fieldsChanged()) { edited = buyer(); keep({ buyer: { user: whose(), data: edited } }); }
+    closeBuyer();
+}
 
 // Textos que salen después de una acción. Los que llegan como función se escriben otra vez si cambia el idioma; los del
 // servidor ya vienen escritos.
@@ -350,26 +578,30 @@ function write(id, text) {
     $(id).textContent = typeof text === 'function' ? text() : text;
 }
 
-// Mensaje junto al botón de pago.
+// Mensaje encima de la tarjeta.
 function say(text, isError = false) {
     $('checkout-message').classList.toggle('is-error', isError);
     write('checkout-message', text);
 }
 
-// Recuadro que sale debajo: iniciar sesión, simular el pago o el pedido confirmado. `draw` devuelve su HTML.
+// Recuadro que ocupa el lugar de la tarjeta: iniciar sesión o el pedido confirmado. `draw` devuelve su HTML.
 let drawBox = null;
 function showBox(draw) {
     drawBox = draw;
-    $('demo-approval').hidden = false;
-    $('demo-approval').innerHTML = draw();
+    $('demo-approval').hidden = !draw;
+    $('demo-approval').innerHTML = draw ? draw() : '';
+}
+// Otro curso después de terminar un pedido: la página vuelve a ser la de pagar.
+function startAgain() {
+    if (finished && items().length) { finished = ''; showBox(null); }
+    renderSummary();
 }
 
 // Qué se revisa en cada campo y qué se dice si falta.
 const fieldChecks = {
     'buyer-name': [(input) => input.value.trim().length >= 2, () => tr('Escribe tu nombre completo.', 'Enter your full name.')],
     'buyer-email': [(input) => input.value.trim() !== '' && input.checkValidity(), () => tr('Escribe un correo con el formato nombre@dominio.com.', 'Enter an email in the format name@domain.com.')],
-    'buyer-country': [(input) => input.value !== '', () => tr('Elige tu país.', 'Choose your country.')],
-    'buyer-terms': [(input) => input.checked, () => tr('Debes aceptar las condiciones de uso y la política de privacidad para continuar.', 'You must accept the terms of use and the privacy policy to continue.')]
+    'buyer-country': [(input) => input.value !== '', () => tr('Elige tu país.', 'Choose your country.')]
 };
 
 // El error de cada campo se ve debajo de él y queda unido al campo. Sin texto, se quita.
@@ -379,18 +611,13 @@ function showFieldError(id, text) {
     setFieldError($(id), `${id}-error`, Boolean(text));
 }
 
-// Marca lo que falta en el formulario y devuelve el primer campo con error. El recuadro de abajo está pegado a las
-// condiciones: si solo faltan ellas, lo dice el recuadro y no se repite bajo la casilla.
+// Marca lo que falta en los datos y devuelve el primer campo con error.
 function markFields() {
-    const ids = Object.keys(fieldChecks);
-    const failed = ids.filter((id) => !fieldChecks[id][0]($(id)));
-    const onlyTerms = failed.join() === 'buyer-terms';
-    setFieldError($('buyer-terms'), 'checkout-message', false);
-    for (const id of ids) showFieldError(id, failed.includes(id) && !onlyTerms ? fieldChecks[id][1]() : '');
-    if (onlyTerms) setFieldError($('buyer-terms'), 'checkout-message', true);
-    say(failed.length ? () => `${failed.length > 1 ? `${tr('Revisa los campos marcados.', 'Check the highlighted fields.')} ` : ''}${fieldChecks[failed[0]][1]()}` : '', failed.length > 0);
+    const failed = Object.keys(fieldChecks).filter((id) => !fieldChecks[id][0]($(id)));
+    for (const id of Object.keys(fieldChecks)) showFieldError(id, failed.includes(id) ? fieldChecks[id][1]() : '');
     return failed[0];
 }
+const acceptText = () => tr('Debes aceptar las condiciones de uso y la política de privacidad para continuar.', 'You must accept the terms of use and the privacy policy to continue.');
 // Lleva al campo con error. Con el teclado del celular abierto, lo sube para que él y su mensaje se vean encima.
 function goToField(id) {
     $(id).focus();
@@ -402,21 +629,19 @@ $('buyer-name').addEventListener('keydown', (event) => {
     event.preventDefault();
     goToField('buyer-email');
 });
-// Al salir de un campo con algo escrito se dice ahí mismo si está mal, sin esperar a pagar. Vacío no se reclama todavía.
+// Al salir de un campo con algo escrito se dice ahí mismo si está mal, sin esperar a guardar. Vacío no se reclama todavía.
 checkOnLeave($('checkout-form'), ({ id }) => (fieldChecks[id]?.[0]($(id)) === false ? fieldChecks[id][1]() : ''), ({ id }, text) => showFieldError(id, text));
-// Revisa el formulario antes de pagar; si falta algo, lleva a ese campo.
-function confirmForm() {
+function confirmBuyer() {
     const failed = markFields();
-    if (failed) { goToField(failed); shake(failed === 'buyer-terms' ? $(failed).closest('label') : $(failed)); }
+    if (failed) { goToField(failed); shake($(failed)); }
     return !failed;
 }
 
-// Al corregir un campo, su error desaparece sin tener que enviar otra vez.
+// Al corregir un campo, su error desaparece sin tener que enviar otra vez. Con un cambio a medias, la tarjeta espera a que se guarde.
 $('checkout-form').addEventListener('input', ({ target }) => {
-    if (!target.hasAttribute('aria-invalid') || !fieldChecks[target.id]?.[0](target)) return;
-    showFieldError(target.id, '');
-    setFieldError(target, 'checkout-message', false);
-    say('');
+    if (!fieldChecks[target.id]) return;
+    if (target.hasAttribute('aria-invalid') && fieldChecks[target.id][0](target)) showFieldError(target.id, '');
+    if (editing) renderSummary();
 });
 
 // Pagos apagados: pide el aviso con el nombre y el correo del formulario.
@@ -458,97 +683,117 @@ document.addEventListener('click', ({ target }) => {
 
 $('checkout-form').addEventListener('submit', (event) => {
     event.preventDefault();
-    if (soonNow) { sendNotice(); return; }
-    if ($('paypal-button').disabled || !confirmForm()) return;
-    finished = ''; // el recuadro de abajo pasa a ser el de este pedido
-    if (backend) { startBackendCheckout(); return; }
-    // Sin cuenta configurada no se abre PayPal: solo se informa. Los datos del formulario no se guardan.
-    if (!payments.paypal.enabled) {
-        say(() => tr(
-            'Todo listo para pagar, pero PayPal todavía no está conectado. Es una vista previa: no se realizó ningún cobro y tus datos no se enviaron ni se guardaron.',
-            'Everything is ready to pay, but PayPal is not connected yet. This is a preview: no charge was made and your details were not sent or stored.'
-        ));
-        renderDemoApproval();
+    if (soonNow) sendNotice(); else if (editing) saveBuyer();
+});
+
+// Pedido en cero: no hay tarjeta, solo se confirma.
+$('free-button').addEventListener('click', () => {
+    if (!agreed()) {
+        showFieldError('buyer-terms', acceptText());
+        goToField('buyer-terms');
+        shake($('buyer-terms').closest('label'));
+        return;
     }
+    if (backend) payOnServer('paypal', $('free-button')); else approveDemo();
 });
 
 // DEMOSTRACIÓN: como PayPal no está conectado, se puede simular un pago aprobado para probar el
 // desbloqueo de las clases. Con PayPal real, el desbloqueo lo debe confirmar el servidor.
-function renderDemoApproval() {
-    if (!getSession()) {
-        showBox(() => `<p><strong>${tr('Inicia sesión para que los cursos queden en tu cuenta.', 'Sign in so the courses are added to your account.')}</strong></p>
-            <a class="btn btn-primary btn-small" href="${loginHref()}">${tr('Iniciar sesión', 'Sign in')}</a>`);
-        return;
-    }
-    showBox(() => `<p><strong>${tr('Modo demostración', 'Demo mode')}</strong> ${tr('Simula que PayPal aprobó el pago para desbloquear las clases. No se cobra nada.', 'Simulate that PayPal approved the payment to unlock the lessons. Nothing is charged.')}</p>
-        <button class="btn btn-primary btn-small" type="button" id="demo-approve">${tr('Simular pago aprobado', 'Simulate approved payment')}</button>`);
-}
-document.addEventListener('click', (event) => {
-    if (!event.target.closest('#demo-approve')) return;
-    if (backend) { payOnServer('demo', event.target.closest('#demo-approve')); return; }
+document.addEventListener('click', ({ target }) => {
+    const button = target.closest('[data-demo-approve]');
+    if (!button || busy) return;
+    if (backend) payOnServer('demo', button); else approveDemo();
+});
+function approveDemo() {
     const list = items();
     if (!list.length) return;
+    const { email } = payer();
     const { subtotal, total, credits } = totals(list);
     const created = recordPurchase(list.map((course) => course.id), { method: 'PayPal', discountRate: subtotal ? (subtotal - total) / subtotal : 0 });
     if (created[0]) recordDemoSpend(credits, created[0].order);
-    closeOrder(created.map((entry) => entry.course));
-    showApproved(() => tr('Pago aprobado (demostración).', 'Payment approved (demo).'), created.map((entry) => ({ course: courses.find((course) => course.id === entry.course), order: entry.order })));
-});
-
-// Pedido terminado: el foco va al paso que sigue. En el celular la página se acorta de golpe y Safari se queda en el pie: se sube
-// para que lo primero que se lea sea que el pago está hecho.
-function showEnding() {
-    $('demo-approval').querySelector('a').focus();
-    if (matchMedia('(max-width: 640px)').matches) scrollTo({ top: 0, behavior: 'instant' });
+    const bought = courses.filter((course) => created.some((entry) => entry.course === course.id));
+    closeOrder(bought.map((course) => course.id), endingFor(bought));
+    showApproved(() => tr('Pago aprobado (demostración).', 'Payment approved (demo).'), bought, { order: created.map((entry) => entry.order).join(', '), email });
 }
 
-// Pago aprobado: qué cursos se abrieron y cuáles quedaron reservados (un Early Bird abre sus clases el día del
-// lanzamiento, así que no se ofrece empezarlo). `entries`: [{ course, order? }].
-function showApproved(title, entries) {
-    const line = ({ course, order }, note = '') => `<li><strong>${esc(courseText(course).title)}</strong>${order ? ` · ${esc(order)}` : ''}${note}</li>`;
-    const reserved = entries.filter(({ course }) => saleState(course) === 'presale');
-    const open = entries.filter((entry) => !reserved.includes(entry));
-    const opens = (course) => tr(`Reservado: las clases se abren el ${launchText(course.launchDate, 'es')}.`, `Pre-ordered: lessons open on ${launchText(course.launchDate, 'en')}.`);
-    showBox(() => `<p class="demo-approved"><span class="solo-amplio">✓ </span>${esc(title()).replace(/\S+-\S+/, '<span class="co-nowrap">$&</span>')}${open.length ? ` ${tr('Se desbloquearon:', 'Unlocked:')}` : ''}</p>
-        ${open.length ? `<ul>${open.map((entry) => line(entry)).join('')}</ul>` : ''}
-        ${reserved.length ? `<ul>${reserved.map((entry) => line(entry, `<br>${esc(opens(entry.course))}`)).join('')}</ul>` : ''}
-        <div class="demo-actions">${open.length ? `<a class="btn btn-primary btn-small" href="${esc(continueCourse(open[0].course).href)}">${tr('Empezar a ver', 'Start watching')}</a>` : ''}
-        <a class="btn ${open.length ? 'btn-outline' : 'btn-primary'} btn-small" href="./campus.html#cursos">${tr('Ir a mis cursos', 'Go to my courses')}</a>
-        <a class="btn btn-outline btn-small" href="./campus.html#pagos">${tr('Ver mi recibo', 'View my receipt')}</a></div>`);
+// Pedido terminado: el foco va al paso que sigue. La página se acorta de golpe y puede quedar más abajo: si el título no se ve, se sube
+// para que lo primero que se lea sea que el pago está hecho.
+function showEnding() {
+    $('demo-approval').querySelector('a').focus({ preventScroll: true });
+    const { top, bottom } = $('checkout-title').getBoundingClientRect();
+    if (matchMedia('(max-width: 640px)').matches || top < (document.querySelector('.d-top')?.offsetHeight ?? 0) || bottom > innerHeight) scrollTo({ top: 0, behavior: 'instant' });
+}
+
+// Un Early Bird se paga hoy y sus clases abren después: si todo el pedido es así, el lugar queda reservado y se dice desde cuándo.
+const opensOn = (course) => ['es', 'en'].map((language) => launchText(course.launchDate, language));
+function endingFor(bought) {
+    if (!bought.length || !bought.every((course) => saleState(course) === 'presale')) return 'done';
+    const [es, en] = opensOn(bought[0]);
+    const same = es && bought.every((course) => course.launchDate === bought[0].launchDate);
+    ENDINGS.reserved[1] = same ? [`Las clases abren el ${es}. Tu recibo ya está en tu campus.`, `Lessons open on ${en}. Your receipt is now in your campus.`]
+        : ['Abajo dice cuándo abre cada curso. Tu recibo ya está en tu campus.', 'Below you can see when each course opens. Your receipt is now in your campus.'];
+    return 'reserved';
+}
+
+// Pago aprobado: qué se compró, con su foto, y un solo botón principal. Debajo, el número de pedido y a nombre de quién quedó.
+// Un Early Bird abre sus clases el día del lanzamiento, así que no se ofrece empezarlo.
+function showApproved(title, bought, { order, email }) {
+    const open = bought.filter((course) => saleState(course) !== 'presale');
+    const state = (course) => (open.includes(course) ? tr('Ya está abierto.', 'It’s open now.')
+        : tr(`Reservado: las clases se abren el ${opensOn(course)[0]}.`, `Pre-ordered: lessons open on ${opensOn(course)[1]}.`));
+    const card = (course) => `<li><img ${photoAttrs(course.image, '96px')} alt="" width="96" height="72"><span><strong>${esc(courseText(course).title)}</strong><small>${esc(state(course))}</small></span></li>`;
+    showBox(() => `<p class="demo-approved"><span class="solo-amplio">✓ </span>${esc(title())}${open.length ? ` ${tr('Ya puedes empezar.', 'You can start now.')}` : ''}</p>
+        <ul class="co-bought">${bought.map(card).join('')}</ul>
+        <div class="demo-actions">${open.length ? `<a class="btn btn-primary btn-small" href="${esc(continueCourse(open[0]).href)}">${tr('Empezar a ver', 'Start watching')}</a>
+        <a class="d-link" href="./campus.html#cursos">${tr('Ir a mis cursos', 'Go to my courses')}</a>` : `<a class="btn btn-primary btn-small" href="./campus.html#cursos">${tr('Ir a mis cursos', 'Go to my courses')}</a>`}
+        <a class="d-link" href="./campus.html#pagos">${tr('Ver mi recibo', 'View my receipt')}</a></div>
+        <p class="co-small co-order">${tr('Pedido', 'Order')} <span class="co-nowrap">${esc(order)}</span> · ${tr('Recibo a nombre de', 'Receipt for')} <strong>${esc(email)}</strong></p>`);
     showEnding();
 }
 
 function showDiscountMessage(text, isError) {
     write('discount-message', text);
+    $('discount-help').hidden = !(isError && $('discount-code').value && discountContactEmail);
     $('discount-message').classList.toggle('is-error', isError);
     $('discount-code').setAttribute('aria-invalid', String(isError));
     if (isError) shake($('discount-code'));
 }
 $('discount-code').addEventListener('input', (event) => { if (event.target.getAttribute('aria-invalid') === 'true') showDiscountMessage('', false); });
 
+// El código empieza plegado: quien no tiene uno no lo busca. Se abre al tocarlo, con un código aplicado y si hay un error que corregir.
+function openDiscount(focus = true) {
+    $('discount-box').open = true;
+    if (!focus) return;
+    summaryOpen = true;
+    renderSummary();
+    goToField('discount-code');
+}
+$('discount-box').addEventListener('toggle', () => { if ($('discount-box').open && document.activeElement === $('discount-open')) $('discount-code').focus(); });
+
 $('discount-form').addEventListener('submit', (event) => {
     event.preventDefault();
     const code = normalizeCode($('discount-code').value);
     if (!code) {
         showDiscountMessage(() => tr('Escribe un código de descuento.', 'Enter a discount code.'), true);
-        goToField('discount-code');
+        openDiscount();
         return;
     }
     if (backend) { checkCouponOnServer(code); return; }
     const found = discountCodes.find((entry) => entry.code === code);
     if (!found) {
         showDiscountMessage(() => tr(`El código «${code}» no es válido o ya venció.`, `The code “${code}” is not valid or has expired.`), true);
-        goToField('discount-code');
+        openDiscount();
         return;
     }
-    discount = found;
+    setDiscount(found);
+    openDiscount(false);
     $('discount-code').value = '';
     showDiscountMessage(() => tr(`Código aplicado: ${found.label[0]}.`, `Code applied: ${found.label[1]}.`), false);
     renderSummary();
 });
 
 $('discount-remove').addEventListener('click', () => {
-    discount = null;
+    setDiscount(null);
     showDiscountMessage(() => tr('Se quitó el código de descuento.', 'The discount code was removed.'), false);
     renderSummary();
     $('discount-code').focus();
@@ -576,9 +821,9 @@ $('empty-cart')?.addEventListener('click', ({ target }) => {
     const id = target.closest('[data-add-item]')?.dataset.addItem;
     if (!id) return;
     saveCart([...readCart(), id]);
-    renderSummary();
+    startAgain();
     write('order-status', () => tr(`Agregaste «${courseText(courses.find((course) => course.id === id)).title}».`, `You added “${courseText(courses.find((course) => course.id === id)).title}”.`));
-    $('buyer-name').focus();
+    $('summary-title').focus();
 });
 $('order-clear').addEventListener('click', async () => {
     const sure = await ask({
@@ -588,7 +833,7 @@ $('order-clear').addEventListener('click', async () => {
     });
     if (!sure) return;
     saveCart([]);
-    discount = null;
+    setDiscount(null);
     showDiscountMessage('', false);
     renderSummary();
     write('order-status', () => tr('Vaciaste el carrito.', 'You emptied the cart.'));
@@ -600,114 +845,60 @@ $('order-clear').addEventListener('click', async () => {
 async function checkCouponOnServer(code) {
     const ready = working($('discount-apply'), () => tr('Revisando…', 'Checking…'));
     try {
-        const found = await api('POST', '/api/coupons/check', { code });
-        discount = { code: found.code, percent: found.kind === 'percent' ? found.value : null, amount: found.kind === 'amount' ? found.value : null, label: found.label };
+        const found = await api('POST', '/api/coupons/check', { code }, { timeout: 12_000 }); // la tarjeta lo espera: no puede quedarse sin respuesta
+        if (!items().length) return; // mientras se revisaba, el pedido terminó o se vació el carrito
+        setDiscount({ code: found.code, percent: found.kind === 'percent' ? found.value : null, amount: found.kind === 'amount' ? found.value : null, label: found.label });
+        openDiscount(false);
         $('discount-code').value = '';
         showDiscountMessage(() => tr(`Código aplicado: ${found.label[0] || found.code}.`, `Code applied: ${found.label[1] || found.label[0] || found.code}.`), false);
         renderSummary();
     } catch (error) {
+        if (error.status >= 400 && error.status < 500) keep({ code: undefined }); // no sirve; si solo falló la conexión, se revisa al volver
         showDiscountMessage(error.message, true);
-        goToField('discount-code');
+        openDiscount();
     } finally {
         ready();
+        checkingCode = false;
+        renderSummary();
         $('discount-apply').disabled = !items().length;
     }
 }
 
-// Sin sesión no se puede pagar: los cursos quedan a nombre de la cuenta. El código aplicado se guarda para la vuelta.
-function askToSignIn() {
-    try { if (discount) sessionStorage.setItem('solara-cart-code', discount.code); } catch { /* se escribe otra vez */ }
-    say('');
-    showBox(() => `<p><strong>${tr('Inicia sesión o crea tu cuenta para que los cursos queden a tu nombre.', 'Sign in or create your account so the courses are added to your name.')}</strong></p>
-        <a class="btn btn-primary btn-small" href="${loginHref()}">${tr('Iniciar sesión', 'Sign in')}</a> <a class="btn btn-outline btn-small" href="${loginHref()}#crear">${tr('Crear cuenta', 'Create account')}</a>`);
+// Sin sesión no se puede pagar: los cursos quedan a nombre de la cuenta. El carrito y el código aplicado se conservan para la vuelta.
+let askingToSignIn = false;
+function renderSignIn(on) {
+    if (on === askingToSignIn) return;
+    askingToSignIn = on;
+    $('demo-approval').classList.toggle('is-sign-in', on);
+    const words = () => {
+        if (unconfirmed) return [tr('Entra para confirmar tu pago', 'Sign in to confirm your payment'), tr(`Falta confirmar el pedido ${esc(unconfirmed.order)}. Entra con la misma cuenta con la que pagaste; no vuelvas a pagar.`, `Order ${esc(unconfirmed.order)} still has to be confirmed. Sign in with the account you paid with; don’t pay again.`)];
+        if (signedOut) return [tr('Entra otra vez para pagar', 'Sign in again to pay'), tr('Tu sesión se cerró. Tu carrito está guardado y al volver la tarjeta ya está abierta.', 'Your session ended. Your cart is saved, and when you come back the card form is already open.')];
+        return [tr('Entra para pagar', 'Sign in to pay'), tr('Los cursos quedan en tu cuenta. Tu carrito se guarda y al volver la tarjeta ya está abierta.', 'The courses are added to your account. Your cart is saved, and when you come back the card form is already open.')];
+    };
+    showBox(on && (() => `<h2 class="co-card-title" tabindex="-1">${words()[0]}</h2><p>${words()[1]}</p>
+        <div class="demo-actions"><a class="btn btn-primary btn-small" href="${loginHref()}">${tr('Iniciar sesión', 'Sign in')}</a>${unconfirmed ? '' : ` <a class="btn btn-outline btn-small" href="${loginHref()}#crear">${tr('Crear cuenta', 'Create account')}</a>`}</div>`));
 }
 
-function startBackendCheckout() {
-    if (!getSession()) { askToSignIn(); return; }
-    // Con un cupón del 100 % no hace falta PayPal: el servidor revisa el pedido y da el acceso.
-    if (totals().total === 0) { payOnServer('paypal', $('paypal-button')); return; }
-    const paypal = () => (payments.paypal.enabled ? `<p class="co-choice" id="pay-choice" tabindex="-1"><strong>${tr('Elige cómo pagar', 'Choose how to pay')}</strong> <span>${tr('Con tu cuenta de PayPal o con tarjeta.', 'With your PayPal account or by card.')}</span></p>
-        <div class="co-paypal" id="paypal-buttons"><p class="co-opening" id="paypal-opening"><span>${tr('Abriendo el pago seguro de PayPal…', 'Opening PayPal’s secure payment…')}</span></p></div>` : '');
-    const simulated = () => (payments.demo ? `<p><strong>${tr('Modo de pruebas', 'Test mode')}</strong> ${tr('Simula que el pago fue aprobado. No se cobra nada.', 'Simulate an approved payment. Nothing is charged.')}</p>
-        <button class="btn btn-primary btn-small" type="button" id="demo-approve">${tr('Simular pago aprobado', 'Simulate approved payment')}</button>` : '');
-    showBox(() => paypal() + simulated());
-    if (!payments.paypal.enabled) return;
-    // «Confirmar y pagar» deja su lugar a los botones de PayPal: así hay un solo paso siguiente a la vista.
-    $('pay-choice').focus();
-    drawBox = null; // los botones de PayPal no se vuelven a dibujar
-    renderPaypalButtons();
-}
-
-let paypalScript = null;
-function loadPaypal() {
-    paypalScript ??= new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(payments.paypal.clientId)}&currency=${payments.paypal.currency ?? 'USD'}&intent=capture&components=buttons&locale=${tr('es_ES', 'en_US')}`;
-        script.onload = () => resolve(window.paypal);
-        script.onerror = () => { paypalScript = null; reject(new Error('PayPal')); };
-        document.head.append(script);
-    });
-    return paypalScript;
-}
-
+// Si el servidor no contesta en este tiempo, se deja de esperar: el pedido siguiente no puede quedar detrás de uno colgado.
+const ORDER_WAIT = 30_000;
 // Pide el pedido con lo que se ve en la página: si el total ya no es ese, el servidor no cobra y manda el nuevo.
-async function requestOrder(method) {
+async function requestOrder(method, fresh = false) {
     const ids = cartIds();
+    const { name, email, country } = payer();
     const order = await api('POST', '/api/checkout', {
-        courses: ids, coupon: discount?.code, buyer: buyer(), method, useCredits,
-        expectedTotal: totals().total / 100, acceptTerms: $('buyer-terms').checked
-    });
+        courses: ids, coupon: discount?.code, buyer: { name, email, country: country || undefined }, method, useCredits, expectedTotal: totals().total / 100,
+        // Solo si la persona marcó la casilla. Las que ya aceptó en su cuenta las sabe el servidor.
+        ...(mustAccept() && $('buyer-terms').checked ? { acceptTerms: true } : {}),
+        ...(fresh ? { fresh: true } : {})
+    }, { timeout: ORDER_WAIT });
     return { ...order, courses: ids };
-}
-
-let currentOrder = null;
-async function renderPaypalButtons() {
-    // Por qué el servidor no creó el pedido (PayPal solo avisa de que algo falló).
-    let rejection = null;
-    try {
-        const paypal = await loadPaypal();
-        await paypal.Buttons({
-            style: { layout: 'vertical', shape: 'rect', label: 'pay' },
-            // El formulario pudo cambiar después de confirmarlo: se revisa otra vez al tocar PayPal.
-            onClick: (data, actions) => (confirmForm() ? actions.resolve() : actions.reject()),
-            createOrder: async () => {
-                rejection = null;
-                try {
-                    currentOrder = await requestOrder('paypal');
-                    return currentOrder.paypalOrderId;
-                } catch (error) {
-                    rejection = error;
-                    throw error;
-                }
-            },
-            onApprove: async (data, actions) => {
-                const error = await confirmPayment({ order: currentOrder.order, courses: currentOrder.courses, user: account.user.id });
-                // El banco rechazó la tarjeta: PayPal se abre otra vez, con el mismo pedido, para elegir otra.
-                if (error?.code === 'card_declined') return actions.restart();
-                return undefined;
-            },
-            onCancel: () => {
-                // Al cancelarlo, el servidor libera los créditos apartados.
-                if (currentOrder) api('POST', `/api/checkout/${encodeURIComponent(currentOrder.order)}/cancel`).then(updateAccount).catch(() => { /* se libera al volver a pagar */ });
-                say(() => tr('Cancelaste el pago. No se cobró nada.', 'You canceled the payment. Nothing was charged.'));
-            },
-            onError: () => {
-                if (rejection) { explainRejection(rejection); return; }
-                say(() => tr('PayPal no pudo completar el pago. No se dio acceso ni se cobró. Inténtalo de nuevo.', 'PayPal could not complete the payment. No access was granted and nothing was charged. Try again.'), true);
-            }
-        }).render('#paypal-buttons');
-        $('paypal-opening')?.remove();
-    } catch {
-        // Vuelve «Confirmar y pagar», para intentarlo otra vez.
-        $('demo-approval').hidden = !payments.demo;
-        for (const id of ['pay-choice', 'paypal-buttons']) $(id)?.remove();
-        say(() => tr('No se pudo cargar PayPal. Revisa tu conexión y vuelve a intentarlo.', 'PayPal could not be loaded. Check your connection and try again.'), true);
-    }
 }
 
 // Pedido que no pasa por PayPal: el que queda en cero y el pago simulado del modo de pruebas.
 async function payOnServer(method, button) {
     say('');
+    paypal.close(); // un camino a la vez
+    cardKey = null;
     busy = true;
     const ready = working(button, method === 'demo' ? tr('Confirmando tu pago…', 'Confirming your payment…') : tr('Confirmando tu matrícula…', 'Confirming your enrollment…'));
     try {
@@ -729,23 +920,23 @@ const serverFields = { name: 'buyer-name', email: 'buyer-email', country: 'buyer
 // El servidor no creó el pedido y no se cobró nada: se dice por qué (el mensaje ya llega en el idioma de la página)
 // y, si algo cambió con la página abierta, se muestra el pedido al día para confirmarlo de nuevo.
 async function explainRejection(error) {
-    if (error.status === 401) { askToSignIn(); return; }
+    if (error.status === 401) { signedOut = true; renderSummary(); $('demo-approval').querySelector('h2')?.focus(); return; }
     const { field, course, total, subtotal, discount: off } = error.details ?? {};
     // El código ya no vale: se quita, y el total vuelve a ser el de los cursos.
-    if (field === 'coupon') discount = null;
+    if (field === 'coupon') setDiscount(null);
     if (error.status === 409 || course) {
-        $('demo-approval').hidden = true;
         await Promise.all([refreshPrices(), updateAccount()]);
     }
+    if (error.code === 'total_changed') serverTotal = { key: orderKey(), total: cents(total), subtotal: cents(subtotal), discount: cents(off) };
+    if (field === 'acceptTerms') termsAsked = true;
+    if (serverFields[field] && !editing) { editing = true; fillBuyer(); }
     renderSummary();
-    if (error.code === 'total_changed') {
-        serverTotal = { key: orderKey(), total: cents(total), subtotal: cents(subtotal), discount: cents(off) };
-        renderSummary();
-    }
-    say(error.message, true);
+    // El pedido se cerró sin cobrarse porque el pago se cambió en otra pestaña: se dice cuánto se va a pagar ahora.
+    const closed = error.code === 'order_closed' && items().length;
+    say(closed ? () => tr(`Este pago se cambió en otra pestaña. No se cobró nada: escribe la tarjeta otra vez para pagar ${money(totals().total)}.`, `This payment was changed in another tab. Nothing was charged: enter your card again to pay ${money(totals().total)}.`) : error.message, true);
     if (field === 'coupon') {
         showDiscountMessage(error.message, true);
-        goToField('discount-code');
+        openDiscount();
     } else if (serverFields[field]) {
         showFieldError(serverFields[field], error.message);
         goToField(serverFields[field]);
@@ -765,7 +956,9 @@ async function refreshPrices() {
 function closeOrder(ids, ending = 'done') {
     saveCart(cartIds().filter((id) => !ids.includes(id)));
     discount = null;
+    edited = null;
     useCredits = false;
+    keep(null);
     finished = ending;
     $('discount-code').value = '';
     showDiscountMessage('', false);
@@ -775,12 +968,11 @@ function closeOrder(ids, ending = 'done') {
 
 // Pago confirmado por el servidor: se muestran los cursos desbloqueados y se actualiza la cuenta.
 function finish({ order, courses: ids, total }) {
-    closeOrder(ids);
+    const { email } = payer();
+    const bought = courses.filter((course) => ids.includes(course.id));
+    closeOrder(ids, endingFor(bought));
     updateAccount();
-    showApproved(() => (total === 0
-        ? tr(`Matrícula confirmada. Pedido ${order}.`, `Enrollment confirmed. Order ${order}.`)
-        : tr(`Pago confirmado. Pedido ${order}.`, `Payment confirmed. Order ${order}.`)),
-    courses.filter((course) => ids.includes(course.id)).map((course) => ({ course })));
+    showApproved(() => (total === 0 ? tr('Matrícula confirmada.', 'Enrollment confirmed.') : tr('Pago confirmado.', 'Payment confirmed.')), bought, { order, email });
 }
 
 // PayPal retuvo el cobro para revisarlo: el acceso llega cuando lo confirme.
@@ -801,26 +993,37 @@ function showInReview({ order, courses: ids }) {
 // guarda en este navegador para revisarlo también después de recargar, y no se ofrece pagar otra vez lo mismo.
 
 const unconfirmedKey = 'solara-unconfirmed-payment';
-// `payment`: { order, courses: [ids], user, checked }. Sin nada, se borra.
-function storeUnconfirmed(payment) {
+// `payment`: { order, courses: [ids], user, checked, signIn }. `signIn`: la sesión se cerró justo entonces y al volver a entrar se revisa solo.
+// Puede haber varios, de otras compras o de otra cuenta que usa este navegador: cada uno se guarda y se borra por su número de pedido.
+const allUnconfirmed = () => {
     try {
-        if (payment) localStorage.setItem(unconfirmedKey, JSON.stringify(payment));
+        return [].concat(JSON.parse(localStorage.getItem(unconfirmedKey)) ?? []).filter((payment) => payment?.order && Array.isArray(payment.courses));
+    } catch {
+        return []; // guardado a medias: no sirve
+    }
+};
+function keepUnconfirmed(list) {
+    try {
+        if (list.length) localStorage.setItem(unconfirmedKey, JSON.stringify(list));
         else localStorage.removeItem(unconfirmedKey);
     } catch { /* sin almacenamiento: vale mientras la página siga abierta */ }
 }
+const forgetUnconfirmed = (order) => keepUnconfirmed(allUnconfirmed().filter((payment) => payment.order !== order));
+const storeUnconfirmed = (payment) => keepUnconfirmed([...allUnconfirmed().filter(({ order }) => order !== payment.order), payment]);
+// El último que falta por confirmar.
 function readUnconfirmed() {
-    try {
-        const payment = JSON.parse(localStorage.getItem(unconfirmedKey));
-        // Sin sesión, o con otra cuenta, no se muestra; queda guardado para quien hizo el pago.
-        if (!payment?.courses || payment.user !== account.user?.id) return null;
-        if (!payment.courses.every(hasAccess)) return payment;
-        storeUnconfirmed(null);
-    } catch { /* guardado a medias: no sirve */ }
-    return null;
+    const list = allUnconfirmed();
+    // Sin sesión se dice que está pendiente y se pide entrar. Con otra cuenta no se muestra: queda guardado para quien hizo el pago.
+    if (!account.user) return connection.account && list.length ? { ...list.at(-1), signIn: true } : null;
+    const mine = list.filter((payment) => payment.user === account.user.id);
+    for (const payment of mine) if (payment.courses.every(hasAccess)) forgetUnconfirmed(payment.order);
+    return mine.findLast((payment) => !payment.courses.every(hasAccess)) ?? null;
 }
 
 const unconfirmedNotice = () => {
     const order = esc(unconfirmed.order);
+    if (mustReturn()) return `<p><strong>${tr('Tu sesión se cerró.', 'Your session ended.')}</strong> ${tr(`Entra para terminar de confirmar el pedido ${order}; no vuelvas a pagar.`, `Sign in to finish confirming order ${order}; don’t pay again.`)}</p>
+        <div class="demo-actions"><a class="btn btn-primary btn-small" id="payment-sign-in" href="${loginHref()}">${tr('Iniciar sesión', 'Sign in')}</a></div>`;
     const text = unconfirmed.checked
         ? `<strong>${tr('Todavía no pudimos confirmar tu pago.', 'We still couldn’t confirm your payment.')}</strong> ${tr('Espera unos minutos y revísalo otra vez. Si el cobro no aparece en tu cuenta de PayPal, puedes volver a pagar. Si aparece,', 'Wait a few minutes and check it again. If the charge doesn’t show in your PayPal account, you can pay again. If it does,')} ${writeLink('escríbenos', 'write to us')} ${tr(`con el número de pedido ${order}.`, `with your order number, ${order}.`)}`
         : `<strong>${tr('No pudimos confirmar tu pago; no pagues de nuevo todavía.', 'We couldn’t confirm your payment; don’t pay again yet.')}</strong> ${tr(`Puede que PayPal ya lo haya cobrado. Revisa primero el pedido ${order}.`, `PayPal may have already charged it. Check order ${order} first.`)}`;
@@ -829,17 +1032,16 @@ const unconfirmedNotice = () => {
         ${unconfirmed.checked ? `<button class="btn btn-outline btn-small" type="button" id="payment-again">${tr('Volver a pagar', 'Pay again')}</button>` : ''}</div>`;
 };
 
-// Mientras el servidor confirma: qué ya pasó y qué se está haciendo. Son los pasos de verdad, en su orden.
+// Mientras el servidor confirma: la tarjeta queda tapada con los pasos y no se puede cambiar el pedido.
 function showProgress(on) {
     $('checkout-message').classList.toggle('is-working', on);
-    $('demo-approval').classList.toggle('is-waiting', on);
-    $('pay-progress').hidden = !on;
-    $('pay-progress').innerHTML = on ? `<li data-done>${tr('PayPal aprobó tu pago', 'PayPal approved your payment')}</li><li data-now>${tr('Confirmamos el cobro', 'We confirm the charge')}</li><li>${tr('Abrimos tu curso', 'We open your course')}</li>` : '';
+    for (const node of [document.querySelector('.co-summary'), $('buyer-card'), $('paypal-other'), $('demo-simulate')]) node.inert = on;
+    if (on && !$('card-sheet').hidden) showSheet('confirming');
 }
 
 // Confirma con el servidor un pago que PayPal ya aprobó. Se puede repetir: es el mismo pedido y no se cobra dos veces.
 // Devuelve el error, si lo hubo.
-async function confirmPayment(payment) {
+async function confirmPayment(payment, byAccount = false) {
     storeUnconfirmed(payment);
     busy = true;
     renderSummary();
@@ -856,55 +1058,96 @@ async function confirmPayment(payment) {
     showProgress(false);
     // Con estas respuestas se sabe que el pedido no se cobró o ya está cerrado; con las demás no se sabe.
     const closed = error && [400, 402, 403, 404, 409].includes(error.status);
-    unconfirmed = error && !closed ? { ...payment, checked: Boolean(unconfirmed) } : null;
-    storeUnconfirmed(unconfirmed);
+    // Sin sesión el servidor no llegó a revisarlo: no cuenta como un intento, y al volver a entrar se revisa solo.
+    const ended = error?.status === 401;
+    if (ended) signedOut = true;
+    if (error && !closed) {
+        unconfirmed = { ...payment, checked: ended ? Boolean(payment.checked) : unconfirmed?.order === payment.order && !payment.signIn, signIn: ended };
+        storeUnconfirmed(unconfirmed);
+    } else {
+        forgetUnconfirmed(payment.order);
+        unconfirmed = error ? readUnconfirmed() : null; // al terminar bien, si queda otro se dice al volver a esta página
+    }
     if (!error) {
+        // La tarjeta se quedó tapada mientras se confirmaba: si queda otro curso por pagar, se abre de nuevo.
+        if (cardKey) paypal.close();
+        cardKey = null;
         if (inReview) showInReview(payment);
         else finish(payment);
         return null;
     }
     say('');
-    if (closed || error.status === 401) await explainRejection(error);
-    else $('demo-approval').hidden = true;
+    const before = cardKey;
+    if (cardKey) showSheet(['card_declined', 'conflict', 'order_closed'].includes(error.code) ? 'opening' : 'refused');
+    if (error.code === 'card_declined') {
+        keep({ declined: true });
+        if (byAccount) error.message = tr('PayPal no aprobó ese pago. No se cobró nada. Prueba otra vez o paga con tu tarjeta.', 'PayPal did not approve that payment. Nothing was charged. Try again or pay with your card.');
+    }
+    if (closed) await explainRejection(error);
     renderSummary();
-    $('payment-check')?.focus();
+    // No se sabe bien qué pasó con ese pago: la tarjeta no se abre sola otra vez.
+    if (cardKey && cardKey === before && error.code !== 'card_declined' && error.status !== 409) { paypal.close(); showSheet('refused'); }
+    // En el celular se pagó desde el final del formulario: se sube a donde dice qué pasó.
+    if (!unconfirmed) $('checkout-message').scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    // Sin la tarjeta la página se acorta: el aviso queda a media pantalla y no debajo del menú.
+    else $('pay-notice').scrollIntoView({ block: 'center', behavior: 'instant' });
+    ($('payment-check') ?? $('payment-sign-in'))?.focus({ preventScroll: true });
     return error;
 }
 
-document.addEventListener('click', ({ target }) => {
+document.addEventListener('click', async ({ target }) => {
     if (busy) return;
-    if (target.closest('#payment-check')) confirmPayment(unconfirmed);
+    if (target.closest('#payment-check')) {
+        const ready = working(target.closest('#payment-check'), () => tr('Revisando…', 'Checking…'));
+        confirmPayment(unconfirmed).finally(ready);
+    }
     if (!target.closest('#payment-again')) return;
     // En PayPal no aparece el cobro: se cierra ese pedido para poder pagar otra vez. Si el cobro sí existiera, el
     // aviso de PayPal al servidor da el acceso igual.
-    api('POST', `/api/checkout/${encodeURIComponent(unconfirmed.order)}/cancel`).then(updateAccount).catch(() => { /* se cierra al crear el pedido nuevo */ });
-    unconfirmed = null;
-    storeUnconfirmed(null);
+    const { order } = unconfirmed;
+    busy = true;
+    await api('POST', `/api/checkout/${encodeURIComponent(order)}/cancel`).then(updateAccount).catch(() => { /* se cierra al crear el pedido nuevo */ });
+    busy = false;
+    forgetUnconfirmed(order);
+    unconfirmed = readUnconfirmed();
     renderSummary();
-    $('paypal-button').focus();
+    $('card-sheet').scrollIntoView({ block: 'nearest' });
 });
 
 // ---------- Arranque ----------
 
+// Código escrito en la ventana del carrito, o el que ya estaba aplicado antes de recargar o de ir a iniciar sesión: se revisa otra vez y la
+// tarjeta lo espera.
+let waitingCode = '';
+try {
+    waitingCode = sessionStorage.getItem('solara-cart-code') ?? kept.code ?? '';
+    sessionStorage.removeItem('solara-cart-code');
+} catch { /* sin almacenamiento: se escribe a mano */ }
+if (!normalizeCode(waitingCode) || !items().length) waitingCode = '';
+checkingCode = backend && waitingCode !== '';
+
 if (backend) unconfirmed = readUnconfirmed();
+if (unconfirmed && !account.user) storeUnconfirmed(unconfirmed);
+// Volvió a entrar después de que la sesión se cerró a mitad de un pago: se revisa sin que tenga que pedirlo.
+else if (unconfirmed?.signIn) languageSet.then(() => confirmPayment(unconfirmed));
+if (getSession()) fillBuyer();
 onLanguage(() => {
     renderCountries();
     renderSummary();
     for (const [id, text] of written) if (typeof text === 'function') $(id).textContent = text();
-    if (drawBox && !$('demo-approval').hidden) $('demo-approval').innerHTML = drawBox();
-    if (!document.querySelector('#checkout-form [aria-invalid]')) return;
+    redrawSheet();
+    paypal.rename();
+    followLanguage();
+    if (drawBox) $('demo-approval').innerHTML = drawBox();
+    if ($('buyer-terms').hasAttribute('aria-invalid')) showFieldError('buyer-terms', acceptText());
+    if (!document.querySelector('#buyer-card [aria-invalid]')) return;
     if (soonNow) checkNotice(); else markFields();
 });
-addEventListener('solara:cart', (event) => { if (event.detail?.from !== 'checkout') renderSummary(); });
+addEventListener('solara:cart', (event) => { if (event.detail?.from !== 'checkout') startAgain(); });
 addEventListener('solara:account', renderSummary);
-addEventListener('storage', ({ key }) => { if (key === 'solara-demo-cart') renderSummary(); });
+addEventListener('storage', ({ key }) => { if (key === 'solara-demo-cart') startAgain(); });
 
-// Código escrito en la ventana del carrito: se aplica aquí, con la misma validación de siempre.
-try {
-    const fromCart = sessionStorage.getItem('solara-cart-code');
-    sessionStorage.removeItem('solara-cart-code');
-    if (fromCart && items().length) {
-        $('discount-code').value = fromCart;
-        $('discount-form').requestSubmit();
-    }
-} catch { /* sin almacenamiento: se escribe a mano */ }
+if (waitingCode) {
+    $('discount-code').value = waitingCode;
+    $('discount-form').requestSubmit();
+}

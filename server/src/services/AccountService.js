@@ -44,7 +44,8 @@ export function missingDetails(user) {
 }
 
 // Datos de la propia cuenta, con lo que falta completar.
-export const publicUser = (user) => ({ ...User.toPublic(user), missing: missingDetails(user) });
+// `termsCurrent`: ya aceptó las condiciones vigentes, así que al pagar no se le piden otra vez.
+export const publicUser = (user) => ({ ...User.toPublic(user), missing: missingDetails(user), termsCurrent: user.terms_version === TERMS_VERSION });
 
 export async function saveDetails(env, user, data) {
     await User.saveDetailsStatement(env.DB, user.id, data).run();

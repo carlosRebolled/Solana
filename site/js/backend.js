@@ -124,9 +124,11 @@ export const INBOX_SEEN = 'solara-inbox-seen';
 // Lo escrito sin enviar en el chat (campus-chat-store.js) y en «Escríbenos» (feedback.js): vive en la pestaña.
 export const CHAT_DRAFT = 'solara-chat-draft';
 export const FEEDBACK_DRAFT = 'solara-feedback-draft';
+// El código aplicado y los datos cambiados en la página de pago (pago.js): viven en la pestaña.
+export const CHECKOUT_DRAFT = 'solara-checkout';
 // Lo escrito en una tarea que la cuenta todavía no confirmó (coursework.js): queda en el navegador aunque se cierre la página.
 export const WORK_DRAFTS = 'solara-work-drafts';
-export const forgetWriting = () => { try { for (const key of [CHAT_DRAFT, FEEDBACK_DRAFT]) sessionStorage.removeItem(key); localStorage.removeItem(WORK_DRAFTS); } catch { /* sin almacenamiento no hay nada que borrar */ } };
+export const forgetWriting = () => { try { for (const key of [CHAT_DRAFT, FEEDBACK_DRAFT, CHECKOUT_DRAFT]) sessionStorage.removeItem(key); localStorage.removeItem(WORK_DRAFTS); } catch { /* sin almacenamiento no hay nada que borrar */ } };
 const CART = 'solara-demo-cart';
 const DEMO_ONLY = ['solara-demo-orders', 'solara-demo-session'];
 const owner = () => { try { return localStorage.getItem(OWNER); } catch { return null; } };

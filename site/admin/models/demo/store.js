@@ -292,6 +292,9 @@ export function reset() {
     save();
 }
 
+// Quien abrió la página de pago y no pagó: no es una venta (la misma regla que en server/src/models/Order.js).
+export const isUnfinished = (order) => ['pending', 'cancelled'].includes(order.status) && !order.provider_capture_id && !order.capturing_at;
+
 export const newId = (prefix) => {
     const data = load();
     data.nextId += 1;

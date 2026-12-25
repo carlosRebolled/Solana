@@ -181,11 +181,6 @@ test.describe('con la cuenta de demostración', () => {
         await expect(page.locator('#credits-line')).toBeVisible();
         await expect(page.locator('#order-credits')).toContainText('1,95');
         await expect(page.locator('#order-total')).not.toHaveText(before);
-        await page.fill('#buyer-name', 'Ana Demo');
-        await page.fill('#buyer-email', 'ana@example.com');
-        await page.selectOption('#buyer-country', 'CR');
-        await page.check('#buyer-terms');
-        await page.locator('#checkout-form [type="submit"]').click();
         await page.locator('#demo-approve').click();
         await expect(page.locator('.demo-approved')).toBeVisible();
         await page.goto('/campus.html#creditos');

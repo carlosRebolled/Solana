@@ -1,7 +1,7 @@
 // Formularios públicos (acceso, pago, boletín, «Avísame» y programa): el toque nunca se pierde, cada campo tiene su error,
 // los mensajes cambian de idioma y un botón que trabaja se lo dice también al lector de pantalla.
 import { test, expect } from '@playwright/test';
-import { mockServer, failure } from './pago-server.mjs';
+import { mockServer, failure, student } from './pago-server.mjs';
 
 const language = (page, value) => page.evaluate((lang) => document.querySelector(`[data-group="language"] [data-value="${lang}"]`).click(), value);
 // Un toque de persona: aprieta, se queda un momento y suelta en el mismo lugar.
@@ -27,8 +27,9 @@ for (const width of [1280, 390]) {
         test.use({ viewport: { width, height: 844 } });
 
         test('pago: la casilla de condiciones queda marcada', async ({ page }) => {
-            await mockServer(page, { paypal: true, user: null });
+            await mockServer(page, { paypal: true, user: { ...student, termsCurrent: false } });
             await page.goto('/pago.html');
+            await page.locator('#buyer-change').click();
             await page.locator('#buyer-email').fill('ana@');
             await press(page, page.locator('#buyer-terms'));
             await expect(page.locator('#buyer-terms')).toBeChecked();

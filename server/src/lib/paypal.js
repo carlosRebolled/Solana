@@ -63,11 +63,28 @@ async function call(env, path, { method = 'POST', body, raw, requestId } = {}) {
 
 const amount = (cents, currency) => ({ currency_code: currency, value: (cents / 100).toFixed(2) });
 
+// Lo que ya se sabe de quien compra, para que el formulario de la tarjeta llegue con eso escrito. Se puede cambiar ahí. Va
+// solo lo que PayPal admite: correo de hasta 254 letras, nombre y apellidos de hasta 140 (con una sola palabra no se sabe
+// cuál es cuál, y no se manda) y país de dos letras. China lleva en PayPal otro código (C2), así que tampoco se manda.
+const words = (value) => String(value ?? '').replace(/[\p{Cc}\p{Cf}<>]/gu, ' ').trim().split(/\s+/).filter(Boolean);
+export function payerOf({ name, firstName, lastName, email, country } = {}) {
+    if (!email || email.length > 254) return null;
+    const parts = words(name);
+    const given = (words(firstName).join(' ') || parts[0] || '').slice(0, 140).trim();
+    const surname = (words(firstName).length ? words(lastName) : parts.slice(1)).join(' ').slice(0, 140).trim();
+    return {
+        email_address: email,
+        ...(given && surname ? { name: { given_name: given, surname } } : {}),
+        ...(/^[A-Z]{2}$/.test(country ?? '') && country !== 'CN' ? { address: { country_code: country } } : {})
+    };
+}
+
 export function createPaypalOrder(env, order, items) {
-    return call(env, '/v2/checkout/orders', {
-        requestId: `create-${order.id}`,
+    const create = (payer, requestId) => call(env, '/v2/checkout/orders', {
+        requestId,
         body: {
             intent: 'CAPTURE',
+            ...(payer ? { payer } : {}),
             purchase_units: [{
                 reference_id: order.id,
                 custom_id: order.id,
@@ -83,6 +100,12 @@ export function createPaypalOrder(env, order, items) {
             }],
             application_context: { shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW', brand_name: 'Solara Field School' }
         }
+    });
+    const payer = payerOf(order.buyer);
+    // Esos datos son una comodidad: si PayPal no acepta la orden con ellos, se crea sin ellos (con otra clave, porque es otra orden).
+    return create(payer, `create-${order.id}`).catch((error) => {
+        if (!payer || ![400, 422].includes(error.paypalStatus)) throw error;
+        return create(null, `create-${order.id}-sin-datos`);
     });
 }
 

@@ -237,7 +237,11 @@ test('cambiar el rol cierra las sesiones de esa cuenta', async () => {
 test('una cuenta con pedidos no se borra; el correo no se repite', async () => {
     const env = await shop();
     await env.DB.prepare("INSERT INTO orders (id, user_id, subtotal_cents, total_cents, provider) VALUES ('SOL-2', 'ana', 1, 1, 'demo')").run();
-    await assert.rejects(users.deleteUser(env, 'ana'), /Desactiva la cuenta/);
+    // Pagado, reembolsado, rechazado o con un cobro sin respuesta de PayPal.
+    for (const change of ["status = 'paid'", "status = 'refunded'", "status = 'failed'", "status = 'pending', provider_capture_id = 'CAP-1'", "status = 'pending', provider_capture_id = NULL, capturing_at = '2026-12-01T00:00:00Z'"]) {
+        await env.DB.prepare(`UPDATE orders SET ${change}`).run();
+        await assert.rejects(users.deleteUser(env, 'ana'), /Desactiva la cuenta/, change);
+    }
     await assert.rejects(users.createUser(env, 'https://x.test', { id: 'admin' }, { email: 'ANA@example.test', firstName: 'Ana', lastName: 'Mora', role: 'student' }), { status: 409 });
 });
 

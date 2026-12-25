@@ -651,7 +651,25 @@ Si PayPal no deja crear el aviso, el comando guarda lo demás y explica cómo cr
 - PayPal puede pedir a algunas personas que inicien sesión o creen una cuenta, aunque la opción esté activa.
 - Los campos de tarjeta dentro de la página (Expanded Checkout) [no están disponibles para Costa Rica](https://developer.paypal.com/expanded/eligibility).
 
-**Si el banco rechaza la tarjeta,** no se cobra nada, el pedido sigue abierto y PayPal se abre otra vez para elegir otra.
+**La página de pago** abre el formulario de la tarjeta al llegar, sin tocar ningún botón (SDK v6 de PayPal):
+
+- `site/js/paypal-card.js` abre y cierra el formulario y la ventana de la cuenta de PayPal; `site/js/card-sheet.js` tiene los textos de cada estado; `site/js/pago.js` arma el pedido.
+- El número de la tarjeta se escribe en un marco de PayPal: ni la página ni el servidor lo ven.
+- Si cambian el carrito, el código, los créditos o los datos, el formulario se cierra y se abre otra vez con el total nuevo. Nunca hay dos abiertos.
+- Al cerrarlo con la X, el pedido se cancela y sus créditos quedan libres.
+- Lo elegido (código, créditos, datos cambiados) se guarda en la pestaña (`solara-checkout`) y sigue igual al recargar. Se borra al terminar o al cerrar la sesión.
+- Si la sesión se cierra justo al confirmar, el pago queda pendiente en ese navegador y se confirma solo cuando vuelve a entrar la misma cuenta.
+- Si el pedido se cerró sin cobrarse desde otra pestaña, `capture` responde 409 con el código `order_closed` y la página abre la tarjeta con el pedido nuevo.
+
+**Si el banco rechaza la tarjeta,** no se cobra nada y el formulario se abre otra vez, con un pedido nuevo, para probar otra.
+
+**La tarjeta se abre al llegar a la página de pago,** así que cada visita crea un pedido (`POST /api/checkout`):
+
+- **Se reutiliza.** Con los mismos cursos, total, cupón, créditos, medio de pago y datos de quien compra, y menos de 2 horas, responde 200 con el mismo pedido y la misma orden de PayPal (`reused: true`). Si algo cambió, cancela el anterior y responde 201 con uno nuevo. `fresh: true` pide siempre uno nuevo.
+- **Condiciones.** Si la cuenta ya aceptó las vigentes (`user.termsCurrent` en `/api/me`), `acceptTerms` no hace falta: el pedido guarda la versión y la fecha de la cuenta. Si no, es obligatorio.
+- **Límite.** 60 órdenes nuevas de PayPal cada 15 minutos por persona. Reutilizar no cuenta.
+- **En el panel.** Un pedido sin cobro dice «Sin terminar». No sale en «Últimos pedidos» ni en la lista de Pedidos sin filtros; se encuentra con ese estado o al buscar. No cuenta como venta ni impide borrar la cuenta o el curso (se borra con ellos).
+- **Datos para PayPal.** Se mandan nombre, correo y país para no escribirlos dos veces (`payerOf` en `lib/paypal.js`). Si PayPal no los acepta, la orden se crea sin ellos.
 
 **Para apagar los pagos otra vez,** pon `PAYPAL_ENV` en `"sandbox"` en `server/wrangler.jsonc` y vuelve a publicar.
 

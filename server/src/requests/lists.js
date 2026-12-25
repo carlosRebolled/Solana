@@ -33,8 +33,8 @@ export const periodRequest = (url) => PERIODS.find((days) => String(days) === re
 
 const daysAgo = (days, now) => new Date(now.getTime() - days * DAY).toISOString();
 
-// Estados que no están guardados como tales: PayPal todavía revisa el cobro, y devolución de una parte.
-export const ORDER_FILTERS = [...ORDER_STATUSES, 'review', 'partial'];
+// Estados que no están guardados como tales: PayPal todavía revisa el cobro, devolución de una parte y pago sin terminar.
+export const ORDER_FILTERS = [...ORDER_STATUSES, 'review', 'partial', 'unfinished'];
 export const ORDER_PROVIDERS = ['paypal', 'manual', 'free', 'demo'];
 
 export const orderListRequest = (url) => ({

@@ -101,6 +101,8 @@ test('en el pago, los campos no acercan la página y ningún precio queda escond
     await page.setViewportSize(PHONE);
     await cart(page);
     await ready(page, '/pago.html');
+    await page.locator('#summary-toggle').click();
+    await page.locator('#discount-open').click();
     const sizes = await page.locator('#main :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)').evaluateAll((fields) => fields.filter((field) => field.checkVisibility()).map((field) => parseFloat(getComputedStyle(field).fontSize)));
     expect(sizes.length).toBeGreaterThan(0);
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16);
@@ -110,34 +112,37 @@ test('en el pago, los campos no acercan la página y ningún precio queda escond
 test('en el pago, los botones redondos no tapan el total ni el botón de pagar', async ({ page }) => {
     await page.setViewportSize(PHONE);
     await cart(page);
+    await page.addInitScript(() => localStorage.setItem('solara-demo-session', JSON.stringify({ account: 'demo' })));
+    await page.addInitScript(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['biodiversidad'])));
     await ready(page, '/pago.html');
     const help = page.locator('.help-bubble');
     // Lleva cada parte a la franja de abajo, donde flota «Ayuda».
     const under = (part) => page.locator(part).evaluate((node) => scrollBy({ top: node.getBoundingClientRect().bottom - innerHeight + 24, behavior: 'instant' }));
-    for (const [part, opacity] of [['.co-total', '0'], ['#buyer-name', '1'], ['#paypal-button', '0']]) {
+    for (const [part, opacity] of [['.co-total', '0'], ['.co-trust', '1'], ['#demo-approve', '0']]) {
         await under(part);
         await expect(help, part).toHaveCSS('opacity', opacity);
     }
 });
 
-test('en el pago, «Siguiente» pasa al correo sin enviar, y al terminar se ve que la matrícula está lista', async ({ page }) => {
+test('en el pago, «Siguiente» pasa al correo sin enviar, y al terminar se ve que el lugar está reservado', async ({ page }) => {
     await page.setViewportSize(PHONE);
     await page.addInitScript(() => localStorage.setItem('solara-demo-session', JSON.stringify({ account: 'demo' })));
     await page.addInitScript(() => { if (localStorage.getItem('solara-demo-cart') === null) localStorage.setItem('solara-demo-cart', JSON.stringify(['biodiversidad'])); });
     await ready(page, '/pago.html');
+    await page.locator('#buyer-change').click();
     await page.locator('#buyer-name').fill('Persona de Prueba');
     await page.locator('#buyer-name').click();
     await keyboard(page, 340);
     await expect(page.locator('html[data-keyboard]')).toBeAttached();
     await page.keyboard.press('Enter');
     await expect(page.locator('#buyer-email')).toBeFocused();
-    await expect(page.locator('#buyer-terms')).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#buyer-fields'), 'no se guardó a medias').toBeVisible();
     await page.locator('#buyer-email').fill('persona@example.com');
     await page.locator('#buyer-email').blur();
     await keyboard(page, 0);
-    await page.locator('#buyer-terms').check();
-    await page.locator('#paypal-button').click();
-    await page.locator('#demo-approval button').first().click();
-    await expect(page.locator('#checkout-title')).toHaveText('Tu matrícula está lista');
+    await page.locator('#buyer-save').click();
+    await expect(page.locator('#buyer-shown')).toHaveText('persona@example.com');
+    await page.locator('#demo-approve').click();
+    await expect(page.locator('#checkout-title')).toHaveText('Tu lugar está reservado'); // es un Early Bird
     await expect(page.locator('#checkout-title')).toBeInViewport();
 });

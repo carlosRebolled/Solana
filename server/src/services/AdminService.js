@@ -88,7 +88,7 @@ export async function dashboard(env, user, days = 30) {
         access: { recent: enrollments.results[0].recent, previous: enrollments.results[0].previous },
         daily: daily.results.map((row) => ({ day: row.day, orders: row.orders, total: row.total / 100 })),
         topCourses: topCourses.results,
-        recentOrders: recentOrders.results.map((row) => ({ ...row, total: row.total_cents / 100 }))
+        recentOrders: recentOrders.results.map((row) => ({ ...row, total: row.total_cents / 100, refunded: row.refunded_cents / 100 }))
     };
 }
 

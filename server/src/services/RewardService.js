@@ -228,7 +228,7 @@ export async function summaryFor(env, user) {
         Credit.earnedByReason(env.DB, user.id), Credit.referralStats(env.DB, user.id), referralCode(env, user),
         Credit.references(env.DB, user.id, 'review'), Credit.held(env.DB, user.id), CourseReview.forUser(env.DB, user.id)
     ]);
-    // `held`: apartados en pagos sin terminar (para mostrarlos al volver a pagar esos mismos cursos).
+    // `held`: apartados en pagos sin terminar. Al volver a pagar con créditos se liberan todos, así que la página los cuenta.
     return { rules, balance: Math.max(0, balance), held, code, invited: stats.invited, rewarded: stats.rewarded, earned, reviewed: [...new Set([...reviewed, ...reviews.map((review) => review.course)])], reviews, history: history.map(entry) };
 }
 

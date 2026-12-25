@@ -2,20 +2,29 @@
 // llama a PayPal. Lo que no lleva mockServer se prueba en la demostración.
 import { test, expect } from '@playwright/test';
 import { countries } from '../../site/js/account-fields.js';
-import { mockServer, failure, student } from './pago-server.mjs';
+import { mockServer, failure, student, cardForm, cardOpen, payByCard } from './pago-server.mjs';
 import { answerAsk } from './ask.mjs';
 
-const pay = (page) => page.locator('#paypal-button');
+const sheet = (page) => page.locator('#card-sheet');
 const total = (page) => page.locator('#order-total');
 // Espacio normal o de no separación: Intl escribe «USD 39,00» con el segundo.
 const usd = (text) => new RegExp(text.replaceAll(' ', '\\s'));
-// Acepta las condiciones y toca el botón principal.
-async function confirmOrder(page) {
-    await page.locator('#buyer-terms').check();
-    await pay(page).click();
+const log = (page) => page.evaluate(() => window.paypalLog);
+// Ningún camino para pagar: ni tarjeta, ni cuenta de PayPal, ni confirmar.
+async function cannotPay(page) {
+    for (const part of ['#card-sheet', '#paypal-other', '#demo-simulate', '#free-button']) await expect(page.locator(part), part).toBeHidden();
+    await expect(page.locator('#card-box iframe')).toHaveCount(0);
+}
+// El resumen y el código empiezan plegados: el resumen, solo en una columna.
+async function openSummary(page) {
+    const toggle = page.locator('#summary-toggle');
+    if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
 }
 async function applyCoupon(page, code) {
-    await page.fill('#discount-code', code);
+    await openSummary(page);
+    if (!(await page.locator('#discount-code').isVisible())) await page.locator('#discount-open').click();
+    // PayPal toma el foco un instante al abrir (la página lo devuelve): se comprueba que el código quedó escrito.
+    await expect(async () => { await page.fill('#discount-code', code); await expect(page.locator('#discount-code')).toHaveValue(code, { timeout: 300 }); }).toPass();
     await page.locator('#discount-apply').click();
 }
 const language = async (page, value) => {
@@ -25,9 +34,483 @@ const language = async (page, value) => {
 };
 const coupon = (value, kind = 'percent') => ({ code: 'PRUEBA', kind, value, label: ['Prueba', 'Test'] });
 const session = { 'solara-demo-session': JSON.stringify({ account: 'demo', since: '2026-12-22T00:00:00.000Z' }) };
+const newTerms = { ...student, termsCurrent: false };
 const borderColor = (locator) => locator.evaluate((node) => getComputedStyle(node).borderColor);
 // Texto que lee el lector de pantalla junto con el campo.
 const description = (locator) => locator.evaluate((node) => (node.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' ').trim());
+// Cada pedido lleva su número, y el servidor confirma cualquiera.
+const numbered = () => { let count = 0; return () => { count += 1; return { order: `SOL-000${count}`, status: 'pending', paypalOrderId: `PAYPAL-${count}` }; }; };
+
+test.describe('la tarjeta se abre sola', () => {
+    test('al llegar ya está abierta, sin tocar nada, con el total y sin mover la página', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true });
+        await page.goto('/pago.html');
+        await cardOpen(page);
+        await expect(cardForm(page).locator('[name=cardnumber]')).toBeVisible();
+        await expect(page.locator('#sheet-total')).toHaveText(usd('USD 39,00'));
+        await expect(page.locator('#card-cover')).toBeHidden();
+        expect(await page.evaluate(() => scrollY)).toBe(0);
+        // Ya no se elige el medio de pago ni hay un botón antes de la tarjeta.
+        await expect(page.locator('#checkout-form input[type=radio]')).toHaveCount(0);
+        await expect(page.locator('#free-button')).toBeHidden();
+        await expect(page.locator('#paypal-account')).not.toHaveAttribute('disabled');
+        await expect(page.locator('#buyer-line')).toContainText('El acceso y el recibo van a ana@example.com');
+        await expect(page.locator('#buyer-fields')).toBeHidden();
+        expect(server.sent('POST /api/checkout')).toEqual([{ courses: ['campo'], buyer: { name: 'Ana Solís', email: 'ana@example.com', country: 'GT' }, method: 'paypal', useCredits: false, expectedTotal: 39 }]);
+        expect(await log(page)).toMatchObject({ opened: 1, orders: ['PAYPAL-1'], locales: ['es-GT'] });
+    });
+
+    test('en el celular tampoco baja la página, aunque PayPal ponga el foco más abajo', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 700 });
+        await mockServer(page, { paypal: true, cart: ['campo', 'biodiversidad'] });
+        await page.goto('/pago.html');
+        await cardOpen(page);
+        expect(await page.evaluate(() => scrollY)).toBe(0);
+    });
+
+    test('si la persona ya está escribiendo en otro campo, no se le quita el foco', async ({ page }) => {
+        await mockServer(page, { paypal: true });
+        await page.goto('/pago.html');
+        await page.locator('#discount-open').click();
+        await expect(page.locator('#discount-code')).toBeFocused();
+        await cardOpen(page);
+        await expect(page.locator('#discount-code')).toBeFocused();
+    });
+
+    test('el formulario sale en el idioma de la página, y cambiarlo después no borra lo escrito', async ({ page }) => {
+        await mockServer(page, { paypal: true, language: 'en' });
+        await page.goto('/pago.html');
+        await cardOpen(page);
+        expect((await log(page)).locales).toEqual(['en-GT']);
+        await cardForm(page).locator('[name=cardnumber]').fill('4111');
+        await language(page, 'es');
+        await expect(page.locator('#sheet-title')).toHaveText('Paga con tu tarjeta');
+        await expect(cardForm(page).locator('[name=cardnumber]')).toHaveValue('4111');
+        expect((await log(page)).opened).toBe(1);
+    });
+
+    test('con la X se dice que no se cobró, el pedido se libera y se vuelve a abrir con un toque', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true, routes: { 'POST /api/checkout': numbered() } });
+        await page.goto('/pago.html');
+        await cardOpen(page);
+        await cardForm(page).locator('#cerrar').click();
+        await expect(page.locator('#card-status')).toHaveText('Cerraste el formulario. No se cobró nada.');
+        await expect(page.locator('#card-open')).toHaveText('Volver a abrir la tarjeta');
+        await expect(page.locator('#card-open')).toBeFocused();
+        await expect.poll(() => server.sent('POST /api/checkout/SOL-0001/cancel').length, 'no queda un pedido abierto ni créditos apartados').toBe(1);
+        await page.locator('#card-open').click();
+        await payByCard(page);
+        await expect(page.locator('#checkout-title')).toHaveText('Tu matrícula está lista');
+        const paying = server.calls.map((call) => call.key).filter((key) => key.startsWith('POST /api/checkout'));
+        expect(paying, 'primero se cierra y después se pide otro').toEqual(['POST /api/checkout', 'POST /api/checkout/SOL-0001/cancel', 'POST /api/checkout', 'POST /api/checkout/SOL-0002/capture']);
+    });
+
+    test('al cambiar el carrito, el código o los créditos se cierra y se abre con el total nuevo, nunca dos a la vez', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true, cart: ['campo', 'biodiversidad'], rewards: { balance: 500, held: [] }, routes: { 'POST /api/checkout': numbered(), 'POST /api/coupons/check': coupon(50) } });
+        await page.goto('/pago.html');
+        await cardOpen(page);
+        const change = async (run, amount) => {
+            await run();
+            await expect(sheet(page)).not.toHaveAttribute('data-state', 'open'); // la del total anterior ya no se puede usar
+            await expect(page.locator('#card-status')).toContainText(usd(`El total es ${amount}`));
+            await cardOpen(page);
+            await expect(page.locator('#sheet-total')).toHaveText(usd(amount));
+        };
+        await change(() => page.locator('[data-remove-item="biodiversidad"]').click(), 'USD 39,00');
+        await change(() => applyCoupon(page, 'prueba'), 'USD 19,50');
+        await change(() => page.locator('#use-credits').check(), 'USD 14,50');
+        expect(server.sent('POST /api/checkout').map((body) => body.expectedTotal)).toEqual([68, 39, 19.5, 14.5]);
+        expect(await log(page)).toMatchObject({ opened: 4, most: 1 });
+        await cardForm(page).locator('#pagar').click();
+        await expect.poll(() => server.sent('POST /api/checkout/SOL-0004/capture').length, 'se cobra el último pedido').toBe(1);
+    });
+
+    test('«Cambiar» abre los datos; al guardar otro correo se abre con él, y sin cambios no se toca', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true });
+        await page.goto('/pago.html');
+        await cardOpen(page);
+        await page.locator('#buyer-change').click();
+        await expect(page.locator('#buyer-name')).toBeFocused();
+        await page.locator('#buyer-save').click();
+        await expect(page.locator('#buyer-change')).toBeFocused();
+        expect((await log(page)).opened).toBe(1);
+        await page.locator('#buyer-change').click();
+        await page.fill('#buyer-email', 'otra@example.com');
+        // Con el cambio a medias, no se puede pagar con el correo de antes.
+        await expect(page.locator('#card-box iframe')).toHaveCount(0);
+        await expect(page.locator('#card-status')).toContainText('Guarda tus datos');
+        await page.locator('#buyer-save').click();
+        await cardOpen(page);
+        await expect(page.locator('#buyer-shown')).toHaveText('otra@example.com');
+        expect(server.sent('POST /api/checkout').map((body) => body.buyer.email)).toEqual(['ana@example.com', 'otra@example.com']);
+    });
+
+    test('si PayPal no carga, se dice y «Reintentar» la abre', async ({ page }) => {
+        await mockServer(page, { paypal: true });
+        const block = (route) => route.abort();
+        await page.route('https://www.sandbox.paypal.com/**', block);
+        await page.goto('/pago.html');
+        await expect(page.locator('#card-status')).toContainText('No se pudo abrir el formulario de PayPal. No se cobró nada');
+        await page.unroute('https://www.sandbox.paypal.com/**', block);
+        await page.locator('#card-open').click();
+        await cardOpen(page);
+    });
+
+    test('si PayPal no pudo con un pedido que ya existía, se intenta una vez con uno nuevo', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true });
+        server.routes['POST /api/checkout'] = (body) => (body.fresh ? { order: 'SOL-0002', status: 'pending', paypalOrderId: 'PAYPAL-2' } : { order: 'SOL-0001', status: 'pending', paypalOrderId: 'PAYPAL-1', reused: true });
+        await page.addInitScript(() => { window.paypalPlan = { fail: 1 }; });
+        await page.goto('/pago.html');
+        await cardOpen(page);
+        expect(server.sent('POST /api/checkout').map((body) => body.fresh)).toEqual([undefined, true]);
+        expect((await log(page)).orders).toEqual(['PAYPAL-2']);
+    });
+
+    test('un dato que PayPal no acepta se dice sin cerrar el formulario, y una falla ofrece reintentar', async ({ page }) => {
+        await mockServer(page, { paypal: true });
+        await page.goto('/pago.html');
+        await cardOpen(page);
+        await cardForm(page).locator('#avisar').click();
+        await expect(page.locator('#checkout-message')).toContainText('no se cobró nada');
+        await cardOpen(page);
+        await cardForm(page).locator('#fallar').click();
+        await expect(page.locator('#card-open')).toHaveText('Reintentar');
+        await page.locator('#card-open').click();
+        await payByCard(page);
+        await expect(page.locator('#checkout-title')).toHaveText('Tu matrícula está lista');
+    });
+
+    test('con la cuenta de PayPal: cerrar la ventana no pierde la tarjeta, y al aprobar se paga el mismo pedido', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true });
+        await page.goto('/pago.html');
+        await cardOpen(page);
+        await cardForm(page).locator('[name=cardnumber]').fill('4111');
+        await page.locator('#paypal-account').click();
+        await expect(page.locator('#card-status')).toContainText('Termina el pago en la ventana de PayPal.');
+        await page.locator('#paypal-cancel').click();
+        await expect(page.locator('#checkout-message')).toHaveText('Cerraste la ventana de PayPal. No se cobró nada.');
+        await cardOpen(page);
+        await expect(cardForm(page).locator('[name=cardnumber]')).toHaveValue('4111');
+        await page.locator('#paypal-account').click();
+        await page.locator('#paypal-ok').click();
+        await expect(page.locator('.demo-approved')).toContainText('Pago confirmado.');
+        expect(server.sent('POST /api/checkout')).toHaveLength(1);
+        expect(server.sent('POST /api/checkout/SOL-0001/capture')).toHaveLength(1);
+    });
+
+    test('si PayPal no avisa que su ventana se cerró, se vuelve a la tarjeta con un botón', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true });
+        await page.goto('/pago.html');
+        await cardOpen(page);
+        await cardForm(page).locator('[name=cardnumber]').fill('4111');
+        await page.locator('#paypal-account').click();
+        await page.locator('#paypal-window').evaluate((node) => node.remove());
+        await page.getByRole('button', { name: 'Volver a la tarjeta' }).click();
+        await cardOpen(page);
+        await expect(cardForm(page).locator('[name=cardnumber]')).toHaveValue('4111');
+        await expect(page.locator('#paypal-account')).not.toHaveAttribute('disabled');
+        await payByCard(page);
+        await expect(page.locator('#checkout-title')).toHaveText('Tu matrícula está lista');
+        expect(server.sent('POST /api/checkout')).toHaveLength(1);
+    });
+
+    test('sin sesión: en el mismo lugar se entra o se crea la cuenta, y el carrito y el código se conservan', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true, user: null, routes: { 'POST /api/coupons/check': coupon(50) } });
+        await page.goto('/pago.html');
+        const box = page.locator('#demo-approval');
+        await expect(box.getByRole('heading')).toHaveText('Entra para pagar');
+        await expect(box.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', './login.html?volver=.%2Fpago.html');
+        await expect(box.getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute('href', './login.html?volver=.%2Fpago.html#crear');
+        await cannotPay(page);
+        await applyCoupon(page, 'prueba');
+        await expect(total(page)).toHaveText(usd('USD 19,50'));
+        expect(server.sent('POST /api/checkout')).toEqual([]);
+        // De vuelta, ya con la cuenta: la tarjeta abierta y el mismo pedido.
+        server.user = { ...student };
+        await page.evaluate((id) => localStorage.setItem('solara-account', id), student.id);
+        await page.reload();
+        await cardOpen(page);
+        await expect(page.locator('#sheet-total')).toHaveText(usd('USD 19,50'));
+        await expect(box).toBeHidden();
+    });
+
+    test('si la sesión se cerró con la página abierta, se pide entrar y no queda una tarjeta esperando', async ({ page }) => {
+        await mockServer(page, { paypal: true, routes: { 'POST /api/checkout': failure(401, 'unauthorized', 'Inicia sesión para continuar.') } });
+        await page.goto('/pago.html');
+        const box = page.locator('#demo-approval');
+        await expect(box).toContainText('Tu sesión se cerró. Tu carrito está guardado');
+        await expect(box.getByRole('heading', { name: 'Entra otra vez para pagar' })).toBeFocused();
+        await cannotPay(page);
+        await expect(page.locator('#order-items li')).toHaveCount(1);
+    });
+});
+
+// Lo que se eligió o quedó pendiente no se pierde al recargar, y lo que se cuelga se puede volver a intentar.
+test.describe('la página se recarga, se cierra la sesión o algo no contesta', () => {
+    const signIn = (page, server, user = student) => { server.user = { ...user }; return page.evaluate((id) => localStorage.setItem('solara-account', id), user.id); };
+
+    test('si la sesión se cerró justo al confirmar, se pide entrar y no pagar otra vez; al volver se revisa solo', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true });
+        const capture = 'POST /api/checkout/SOL-0001/capture';
+        server.routes[capture] = failure(401, 'unauthorized', 'Inicia sesión para continuar.');
+        await page.goto('/pago.html');
+        await payByCard(page);
+        const notice = page.locator('#pay-notice');
+        await expect(notice).toContainText('Entra para terminar de confirmar el pedido SOL-0001; no vuelvas a pagar.');
+        await expect(notice.getByRole('link', { name: 'Iniciar sesión' })).toBeFocused();
+        await expect(page.locator('#payment-check, #payment-again')).toHaveCount(0);
+        await cannotPay(page);
+        // Al recargar sin haber entrado, el pago sigue pendiente a la vista.
+        server.user = null;
+        await page.reload();
+        await expect(page.locator('#demo-approval')).toContainText('Falta confirmar el pedido SOL-0001. Entra con la misma cuenta con la que pagaste; no vuelvas a pagar.');
+        await cannotPay(page);
+        // Con otra cuenta no se muestra ni se confirma, pero queda guardado para quien pagó.
+        await signIn(page, server, { ...student, id: 'cuenta-2', email: 'beto@example.com' });
+        await page.reload();
+        await cardOpen(page);
+        await expect(page.locator('#checkout-form')).not.toContainText('SOL-0001');
+        expect(server.sent(capture)).toHaveLength(1);
+        // Con la misma, se termina de confirmar sin que tenga que pedirlo.
+        const orders = server.sent('POST /api/checkout').length;
+        server.routes[capture] = { order: 'SOL-0001', status: 'paid' };
+        await signIn(page, server);
+        await page.reload();
+        await expect(page.locator('#checkout-title')).toHaveText('Tu matrícula está lista');
+        expect(server.sent(capture)).toHaveLength(2);
+        expect(server.sent('POST /api/checkout'), 'no se hizo otro pedido').toHaveLength(orders);
+    });
+
+    test('al recargar siguen el código, los créditos y el correo cambiado, y la tarjeta nunca se abre con el total sin descuento', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true, rewards: { balance: 500, held: [] }, routes: { 'POST /api/coupons/check': coupon(50) } });
+        await page.goto('/pago.html');
+        await cardOpen(page);
+        await applyCoupon(page, 'prueba');
+        await expect(page.locator('#sheet-total')).toHaveText(usd('USD 19,50'));
+        await page.locator('#use-credits').check();
+        await page.locator('#buyer-change').click();
+        await page.fill('#buyer-email', 'otra@example.com');
+        await page.locator('#buyer-save').click();
+        await cardOpen(page);
+        const before = server.sent('POST /api/checkout').length;
+        await page.reload();
+        await cardOpen(page);
+        await expect(page.locator('#sheet-total')).toHaveText(usd('USD 14,50'));
+        await expect(page.locator('#buyer-shown')).toHaveText('otra@example.com');
+        expect(server.sent('POST /api/checkout').slice(before)).toMatchObject([{ coupon: 'PRUEBA', useCredits: true, expectedTotal: 14.5, buyer: { email: 'otra@example.com' } }]);
+        // El correo no queda en el navegador después de cerrar la pestaña, y al terminar no queda nada.
+        expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain('otra@example.com');
+        await payByCard(page);
+        await expect(page.locator('.co-order')).toContainText('otra@example.com');
+        expect(await page.evaluate(() => sessionStorage.getItem('solara-checkout'))).toBeNull();
+    });
+
+    test('un código guardado que ya no sirve se dice, y uno que no se pudo revisar por la conexión se conserva', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true, routes: { 'POST /api/coupons/check': coupon(50) } });
+        await page.goto('/pago.html');
+        await applyCoupon(page, 'prueba');
+        await expect(total(page)).toHaveText(usd('USD 19,50'));
+        const saved = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('solara-checkout') ?? '{}').code);
+        server.routes['POST /api/coupons/check'] = 'offline';
+        await page.reload();
+        await expect(page.locator('#discount-message')).toHaveText('No hay conexión. Revisa tu internet e inténtalo de nuevo.');
+        expect(await saved()).toBe('PRUEBA');
+        server.routes['POST /api/coupons/check'] = failure(400, 'bad_request', 'El código de descuento no es válido o ya venció.', { field: 'code' });
+        await page.reload();
+        await expect(page.locator('#discount-message')).toHaveText('El código de descuento no es válido o ya venció.');
+        await expect(page.locator('#discount-help')).toContainText('¿Debería funcionar?');
+        expect(await saved()).toBeUndefined();
+        await cardOpen(page);
+        await expect(page.locator('#sheet-total')).toHaveText(usd('USD 39,00'));
+    });
+
+    test('si la revisión del código guardado no contesta, la tarjeta se abre igual y el código se conserva', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true, routes: { 'POST /api/coupons/check': coupon(50) } });
+        await page.goto('/pago.html');
+        await applyCoupon(page, 'prueba');
+        await expect(total(page)).toHaveText(usd('USD 19,50'));
+        // El límite de tiempo es del navegador: aquí se acorta para no esperar doce segundos.
+        await page.addInitScript(() => { const real = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = (time) => real(time === 12_000 ? 300 : time); });
+        server.routes['POST /api/coupons/check'] = () => new Promise(() => {});
+        await page.reload();
+        await expect(page.locator('#discount-message')).toHaveText('No hay conexión. Revisa tu internet e inténtalo de nuevo.');
+        await cardOpen(page);
+        expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('solara-checkout')).code)).toBe('PRUEBA');
+    });
+
+    test('después de un rechazo, al recargar se sigue con un pedido nuevo: con el mismo, PayPal ya no trae el nombre', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true, routes: { 'POST /api/checkout': numbered(), 'POST /api/checkout/SOL-0001/capture': failure(402, 'card_declined', 'Tu tarjeta no fue aceptada.') } });
+        await page.goto('/pago.html');
+        await payByCard(page);
+        await expect.poll(async () => (await log(page)).opened).toBe(2);
+        await page.reload();
+        await cardOpen(page);
+        expect(server.sent('POST /api/checkout').map((body) => body.fresh)).toEqual([undefined, true, true]);
+    });
+
+    test('si PayPal o el servidor no contestan, «Reintentar» empieza de nuevo en lugar de esperar lo mismo', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true });
+        const never = new Promise(() => {});
+        let hangs = 1;
+        server.routes['POST /api/checkout'] = async () => { if (hangs > 0) { hangs -= 1; await never; } return { order: 'SOL-0001', status: 'pending', paypalOrderId: 'PAYPAL-1' }; };
+        await page.goto('/pago.html');
+        const again = page.locator('#card-open');
+        await expect(again, 'el servidor no contesta').toHaveText('Reintentar', { timeout: 11_000 });
+        await again.click();
+        await cardOpen(page);
+        // Ahora es el código de PayPal el que se queda a medias.
+        let scripts = 0;
+        const hang = async (route) => { scripts += 1; if (scripts === 1) return; await route.fallback(); };
+        await page.route('https://www.sandbox.paypal.com/**', hang);
+        await page.reload({ waitUntil: 'commit' });
+        await expect(again).toHaveText('Reintentar', { timeout: 12_000 });
+        await expect(page.locator('#paypal-other'), 'sin su código, su botón no aparece vacío').toBeHidden();
+        await again.click();
+        await cardOpen(page);
+        await expect(page.locator('#paypal-other')).toBeVisible();
+        expect(scripts).toBe(2);
+    });
+
+    test('lo que pasa con la tarjeta mientras la ventana de PayPal está abierta no la tapa ni cierra su pedido', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true });
+        await page.addInitScript(() => { window.paypalPlan = { wait: 1500 }; });
+        await page.goto('/pago.html');
+        await expect(page.locator('#paypal-account')).not.toHaveAttribute('disabled');
+        await expect(sheet(page)).toHaveAttribute('data-state', 'opening');
+        await page.locator('#paypal-account').click();
+        await expect.poll(async () => (await log(page)).opened, 'la tarjeta terminó de abrirse detrás').toBe(1);
+        await page.waitForTimeout(800);
+        await expect(sheet(page)).toHaveAttribute('data-state', 'account');
+        await page.locator('#paypal-cancel').click();
+        await cardOpen(page);
+        expect(server.sent('POST /api/checkout/SOL-0001/cancel')).toEqual([]);
+    });
+
+    test('con la tarjeta cerrada, la cuenta de PayPal pide su propio pedido y ese es el que se cobra', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true, routes: { 'POST /api/checkout': numbered(), 'POST /api/checkout/SOL-0002/capture': { order: 'SOL-0002', status: 'paid' } } });
+        await page.goto('/pago.html');
+        await cardOpen(page);
+        await cardForm(page).locator('#cerrar').click();
+        await page.locator('#paypal-account').click();
+        await page.locator('#paypal-ok').click();
+        await expect(page.locator('#checkout-title')).toHaveText('Tu matrícula está lista');
+        expect(server.sent('POST /api/checkout/SOL-0001/cancel')).toHaveLength(1);
+        expect(server.sent('POST /api/checkout/SOL-0001/capture')).toEqual([]);
+        expect(server.sent('POST /api/checkout/SOL-0002/capture')).toHaveLength(1);
+    });
+});
+
+test.describe('lo que se ve al llegar y al terminar', () => {
+    for (const [width, height] of [[1280, 800], [390, 844]]) {
+        test(`a ${width} px el número de la tarjeta se ve sin bajar, PayPal va antes y nada salta al cargar`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await page.addInitScript(() => {
+                window.shift = 0;
+                new PerformanceObserver((list) => { for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.shift += entry.value; }).observe({ type: 'layout-shift', buffered: true });
+            });
+            await mockServer(page, { paypal: true });
+            await page.goto('/pago.html');
+            await cardOpen(page);
+            const box = (selector) => page.locator(selector).boundingBox();
+            const [paypal, card] = [await box('#paypal-account'), await box('#card-box')];
+            expect(paypal.y + paypal.height).toBeLessThan(card.y);
+            expect(card.y + 110, 'la X y el campo del número, que miden unos 110 px').toBeLessThanOrEqual(height);
+            await expect(page.locator('.checkout-preview-note'), 'con pagos reales no es una vista previa').toBeHidden();
+            expect(await page.evaluate(() => window.shift)).toBeLessThan(0.1);
+            await expect(page.locator('#card-box iframe')).toHaveAttribute('title', 'Formulario de tarjeta de PayPal');
+        });
+    }
+
+    test('en el celular, el resumen empieza en un renglón y se abre ahí mismo', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await mockServer(page, { paypal: true, cart: ['campo', 'biodiversidad'] });
+        await page.goto('/pago.html');
+        const toggle = page.locator('#summary-toggle');
+        await expect(toggle).toContainText('2 cursos');
+        await expect(toggle).toContainText(usd('USD 68,00'));
+        await expect(page.locator('#order-items')).toBeHidden();
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        await expect(toggle).toBeFocused();
+        await expect(page.locator('#order-items li')).toHaveCount(2);
+        await expect(page.locator('#discount-open')).toBeVisible();
+        await toggle.click();
+        await expect(page.locator('#order-items')).toBeHidden();
+    });
+
+    test('pago confirmado: qué se compró con su foto, un solo botón principal, el pedido y el correo, a la vista', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 560 });
+        await mockServer(page, { paypal: true });
+        await page.goto('/pago.html');
+        await payByCard(page);
+        const box = page.locator('#demo-approval');
+        await expect(box.locator('.co-bought li')).toContainText('Fundamentos de trabajo de campo');
+        await expect(box.locator('.co-bought img')).toBeVisible();
+        await expect(box.locator('.btn-primary')).toHaveText('Empezar a ver');
+        await expect(box.locator('.co-order')).toHaveText('Pedido SOL-0001 · Recibo a nombre de ana@example.com');
+        await expect(page.locator('#checkout-title')).toBeInViewport();
+    });
+});
+
+test.describe('condiciones', () => {
+    test('ya aceptadas en la cuenta: una frase con sus enlaces, y no se manda una aceptación que nadie dio', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true });
+        await page.goto('/pago.html');
+        await cardOpen(page);
+        await expect(page.locator('#terms-ask')).toBeHidden();
+        const line = page.locator('#terms-line');
+        await expect(line).toBeVisible();
+        for (const [name, href] of [['condiciones de uso', './condiciones.html'], ['política de privacidad', './privacidad.html']]) {
+            await expect(line.getByRole('link', { name })).toHaveAttribute('href', href);
+            await expect(line.getByRole('link', { name })).toHaveAttribute('target', '_blank');
+        }
+        expect(server.sent('POST /api/checkout')[0]).not.toHaveProperty('acceptTerms');
+    });
+
+    test('sin aceptar las vigentes: la casilla empieza vacía y la tarjeta se abre al marcarla', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true, user: newTerms });
+        await page.goto('/pago.html');
+        await expect(page.locator('#buyer-terms')).not.toBeChecked();
+        await expect(page.locator('#card-status')).toContainText('Acepta las condiciones');
+        await expect(page.locator('#paypal-other')).toBeHidden();
+        expect(server.sent('POST /api/checkout')).toEqual([]);
+        await page.locator('#buyer-terms').check();
+        await cardOpen(page);
+        expect(server.sent('POST /api/checkout')).toMatchObject([{ acceptTerms: true }]);
+        // Al quitar la marca, la tarjeta se cierra.
+        await page.locator('#buyer-terms').uncheck();
+        await expect(page.locator('#card-box iframe')).toHaveCount(0);
+    });
+
+    test('si el servidor las pide, aparece la casilla sin marcar', async ({ page }) => {
+        const message = 'Acepta las condiciones de uso para continuar.';
+        const server = await mockServer(page, { paypal: true });
+        server.routes['POST /api/checkout'] = (body) => (body.acceptTerms ? { order: 'SOL-0001', status: 'pending', paypalOrderId: 'PAYPAL-1' } : failure(400, 'bad_request', message, { field: 'acceptTerms' }));
+        await page.goto('/pago.html');
+        await expect(page.locator('#checkout-message')).toHaveText(message);
+        await expect(page.locator('#buyer-terms')).not.toBeChecked();
+        await page.locator('#buyer-terms').check();
+        await cardOpen(page);
+    });
+
+    test('en un pedido de USD 0 sin aceptarlas no se confirma, y se dice una sola vez', async ({ page }) => {
+        const text = 'Debes aceptar las condiciones de uso y la política de privacidad para continuar.';
+        const server = await mockServer(page, { paypal: true, user: newTerms, routes: { 'POST /api/coupons/check': coupon(100) } });
+        await page.goto('/pago.html');
+        await applyCoupon(page, 'prueba');
+        await page.locator('#free-button').click();
+        const terms = page.locator('#buyer-terms');
+        await expect(terms).toBeFocused();
+        await expect(page.getByText(text)).toHaveCount(1);
+        await expect(terms).toHaveAttribute('aria-invalid', 'true');
+        expect(await description(terms)).toBe(text);
+        expect(server.sent('POST /api/checkout')).toEqual([]);
+        await terms.check();
+        await expect(page.getByText(text)).toHaveCount(0);
+        await expect(terms).not.toHaveAttribute('aria-invalid');
+        await expect(terms).not.toHaveAttribute('aria-describedby');
+    });
+});
 
 test.describe('pagos apagados (sin las claves de PayPal)', () => {
     test('el pedido se ve completo, pero no se puede pagar y se dice qué hacer', async ({ page }) => {
@@ -36,19 +519,9 @@ test.describe('pagos apagados (sin las claves de PayPal)', () => {
         await expect(page.locator('#checkout-title')).toHaveText('Los pagos abren pronto');
         await expect(page.locator('#checkout-lead')).toContainText('Todavía no se puede pagar en el sitio.');
         await expect(page.locator('.co-soon a[data-open-help]')).toHaveAttribute('href', './#escribenos');
-        // Ni botón de pagar ni casilla de condiciones: no hay nada que confirmar.
-        await expect(pay(page)).toBeHidden();
-        await expect(pay(page)).toBeDisabled();
+        // Ni tarjeta ni casilla de condiciones: no hay nada que confirmar.
+        await cannotPay(page);
         await expect(page.locator('#buyer-terms')).toBeHidden();
-        // El método de pago queda plegado. No aparece elegido ni dice «Inmediato», y nada promete que se abrirá PayPal.
-        const method = page.locator('.co-method').filter({ hasText: 'PayPal o tarjeta' });
-        await expect(method).toBeHidden();
-        await page.getByText('Cómo vas a pagar').click();
-        await expect(method.locator('.co-method-tag')).toHaveText('Próximamente');
-        await expect(method.locator('input')).toBeDisabled();
-        await expect(method.locator('input')).not.toBeChecked();
-        await expect(page.locator('#pay-help')).toBeHidden();
-        await expect(page.locator('#agreement-soon')).toHaveText('Todavía no está disponible.');
         // Los datos y el resumen se siguen viendo.
         await expect(page.locator('#buyer-name')).toHaveValue('Ana Solís');
         await expect(page.locator('#order-items li')).toHaveCount(2);
@@ -94,22 +567,27 @@ test.describe('pagos apagados (sin las claves de PayPal)', () => {
         await expect(page.locator('#soon-button')).toBeEnabled();
     });
 
-    test('un cupón del 100 % sí se puede confirmar', async ({ page }) => {
+
+    test('un cupón del 100 % sí se puede confirmar, y solo al tocar el botón', async ({ page }) => {
         const server = await mockServer(page, { routes: { 'POST /api/coupons/check': coupon(100) } });
         await page.goto('/pago.html');
         await applyCoupon(page, 'prueba');
         await expect(total(page)).toHaveText(usd('USD 0,00'));
-        await expect(pay(page)).toHaveText('Confirmar mi matrícula');
-        await expect(page.locator('#backend-note')).toBeHidden();
-        await confirmOrder(page);
-        await expect(page.locator('.demo-approved')).toContainText('Matrícula confirmada. Pedido SOL-0001. Se desbloquearon:');
-        expect(server.sent('POST /api/checkout')).toMatchObject([{ courses: ['campo'], coupon: 'PRUEBA', expectedTotal: 0, acceptTerms: true }]);
+        const free = page.locator('#free-button');
+        await expect(free).toHaveText('Confirmar matrícula');
+        await expect(sheet(page)).toBeHidden();
+        await expect(page.locator('#pay-notice')).toContainText('no tienes que pagar nada');
+        await expect(page.locator('.checkout-preview-note')).toBeHidden();
+        expect(server.sent('POST /api/checkout')).toEqual([]);
+        await free.click();
+        await expect(page.locator('.demo-approved')).toContainText('Matrícula confirmada. Ya puedes empezar.');
+        await expect(page.locator('.co-order')).toContainText('SOL-0001');
+        expect(server.sent('POST /api/checkout')).toMatchObject([{ courses: ['campo'], coupon: 'PRUEBA', expectedTotal: 0 }]);
         await expect(page.locator('#order-items')).toContainText('Tu carrito está vacío.');
-        await expect(pay(page)).toBeDisabled();
+        await cannotPay(page);
         // Recién confirmado, no se dice que todavía no se puede pagar, y no queda el código usado.
         await expect(page.locator('#pay-notice')).toBeHidden();
         await expect(page.locator('.checkout-preview-note')).toBeHidden();
-        await expect(pay(page)).toHaveText('Confirmar y pagar');
         await expect(page.locator('#discount-code')).toHaveValue('');
         await expect(page.locator('#discount-message')).toBeEmpty();
         // Al agregar otro curso, el aviso vuelve.
@@ -118,63 +596,82 @@ test.describe('pagos apagados (sin las claves de PayPal)', () => {
         await expect(page.locator('#soon-button')).toBeVisible();
     });
 
-    test('al poner las claves todo se enciende solo', async ({ page }) => {
-        await mockServer(page, { paypal: true });
+    test('la demostración enseña una tarjeta de ejemplo en la que no se puede escribir', async ({ page }) => {
+        const external = [];
+        page.on('request', (request) => { if (!request.url().startsWith('http://127.0.0.1')) external.push(request.url()); });
+        await page.addInitScript((values) => { for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value); }, { ...session, 'solara-demo-cart': '["biodiversidad"]' });
         await page.goto('/pago.html');
-        await expect(pay(page)).toHaveText(usd('Confirmar y pagar USD 39,00'));
-        await expect(pay(page)).toBeEnabled();
-        await expect(page.locator('#pay-notice')).toBeHidden();
-        await expect(page.locator('#pay-help')).toBeVisible();
-        await expect(page.locator('.co-method').first().locator('.co-method-tag')).toHaveText('Inmediato');
-        await confirmOrder(page);
-        await expect(page.locator('#paypal-ok')).toBeVisible();
-    });
-
-    test('la demostración sigue con sus textos y su pago simulado', async ({ page }) => {
-        await page.addInitScript(() => localStorage.setItem('solara-demo-cart', '["campo"]'));
-        await page.goto('/pago.html');
-        await expect(page.locator('#checkout-lead')).toHaveText('Revisa tus datos y los cursos de tu matrícula.');
-        await expect(page.locator('.co-method').first().locator('.co-method-tag')).toHaveText('Inmediato');
-        await expect(pay(page)).toBeEnabled();
+        await expect(page.locator('.co-example-tag')).toContainText('Ejemplo: no escribas tu tarjeta');
+        await expect(page.locator('#card-box').locator('input, select, textarea, iframe, [contenteditable]')).toHaveCount(0);
+        await expect(page.locator('#demo-approve')).toHaveText(usd('Simular el pago de USD 29,00'));
+        await expect(page.locator('#paypal-other')).toBeHidden();
         await expect(page.locator('#pay-notice')).toBeHidden();
         await expect(page.locator('#scholarship-note')).toBeHidden();
+        expect(external).toEqual([]);
+    });
+
+    test('modo de pruebas: con PayPal encendido también se puede simular, y no queda la tarjeta abierta', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true, demo: true });
+        await page.goto('/pago.html');
+        await cardOpen(page);
+        await page.locator('#demo-simulate').click();
+        await expect(page.locator('#checkout-title')).toHaveText('Tu matrícula está lista');
+        await expect(page.locator('#card-box iframe')).toHaveCount(0);
+        expect(server.sent('POST /api/checkout').map((body) => body.method)).toEqual(['paypal', 'demo']);
     });
 });
 
 test('pago: la lista de países es la del registro, con el de la cuenta elegido', async ({ page }) => {
     const server = await mockServer(page, { paypal: true });
     await page.goto('/pago.html');
+    await page.locator('#buyer-change').click();
     const country = page.locator('#buyer-country');
     await expect(country).toHaveValue('GT');
     await expect(country.locator('option')).toHaveCount(countries.length + 1);
     // Al cambiar el idioma cambian los nombres, no lo elegido.
     await country.selectOption('DO');
-    await page.locator('#settings-toggle').click();
-    await page.locator('#settings-panel [data-group="language"] [data-value="en"]').click();
-    await page.keyboard.press('Escape');
+    await language(page, 'en');
     await expect(country).toHaveValue('DO');
     await expect(country.locator('option:checked')).toHaveText('Dominican Republic');
-    // «Otro país» llega como un código de dos letras, que es lo que acepta el servidor.
+    // «Otro país» llega como un código de dos letras, que es lo que acepta el servidor. PayPal no lo conoce: se usa su idioma de siempre.
     await country.selectOption({ label: 'Other country' });
-    await confirmOrder(page);
-    await page.locator('#paypal-ok').click();
+    await page.locator('#buyer-save').click();
+    await payByCard(page);
     await expect(page.locator('.demo-approved')).toBeVisible();
-    expect(server.sent('POST /api/checkout')[0].buyer).toEqual({ name: 'Ana Solís', email: 'ana@example.com', country: 'OT' });
+    expect(server.sent('POST /api/checkout').at(-1).buyer).toEqual({ name: 'Ana Solís', email: 'ana@example.com', country: 'OT' });
+    expect((await log(page)).locales.at(-1)).toBe('en-US');
 });
 
-test('tarjeta rechazada: se dice que no se cobró, PayPal se abre otra vez con el mismo pedido y con otra tarjeta se termina', async ({ page }) => {
-    const server = await mockServer(page, { paypal: true, routes: { 'POST /api/checkout/SOL-0001/capture': failure(402, 'card_declined', 'Tu banco o PayPal rechazó ese medio de pago. No se hizo ningún cobro: elige otro y vuelve a intentarlo.') } });
+test('tarjeta rechazada: se dice que no se cobró, el formulario se abre otra vez y con otra tarjeta se termina', async ({ page }) => {
+    const server = await mockServer(page, { paypal: true, routes: { 'POST /api/checkout': numbered(), 'POST /api/checkout/SOL-0001/capture': failure(402, 'card_declined', 'Tu tarjeta no fue aceptada. No se cobró nada. Prueba otra o paga con PayPal.'), 'POST /api/checkout/SOL-0002/capture': { order: 'SOL-0002', status: 'paid' } } });
     await page.goto('/pago.html');
-    await confirmOrder(page);
-    await page.locator('#paypal-ok').click();
-    await expect(page.locator('#checkout-message')).toContainText('No se hizo ningún cobro: elige otro');
-    await expect.poll(() => page.evaluate(() => window.paypalRestarts)).toBe(1);
+    await payByCard(page);
+    await expect(page.locator('#checkout-message')).toHaveText('Tu tarjeta no fue aceptada. No se cobró nada. Prueba otra o paga con PayPal.');
+    await expect.poll(async () => (await log(page)).opened).toBe(2);
+    await cardOpen(page);
+    await expect(page.locator('#checkout-message'), 'el aviso sigue ahí').toContainText('No se cobró nada');
     await expect(page.locator('#pay-notice')).toBeHidden();
-    await expect(page.locator('#paypal-ok'), 'los botones siguen ahí').toBeVisible();
-    delete server.routes['POST /api/checkout/SOL-0001/capture'];
-    await page.locator('#paypal-ok').click();
+    expect(server.sent('POST /api/checkout').map((body) => body.fresh)).toEqual([undefined, true]);
+    await payByCard(page);
     await expect(page.locator('#checkout-title')).toHaveText('Tu matrícula está lista');
-    expect(await page.evaluate(() => window.paypalRestarts), 'un pago correcto no vuelve a abrir PayPal').toBe(1);
+    // Un pago correcto no vuelve a abrir la tarjeta, y nunca hubo dos.
+    await page.waitForTimeout(3300);
+    expect(await log(page)).toMatchObject({ opened: 2, most: 1 });
+    expect(server.sent('POST /api/checkout/SOL-0002/capture')).toHaveLength(1);
+});
+
+test('mientras se confirma el pago no se puede cambiar el pedido ni pagar por otro lado', async ({ page }) => {
+    let answer;
+    const waiting = new Promise((resolve) => { answer = resolve; });
+    const server = await mockServer(page, { paypal: true, routes: { 'POST /api/checkout/SOL-0001/capture': async () => { await waiting; return { order: 'SOL-0001', status: 'paid' }; } } });
+    await page.goto('/pago.html');
+    await payByCard(page);
+    await expect(sheet(page)).toHaveAttribute('data-state', 'confirming');
+    await expect(page.locator('#card-status')).toContainText('No cierres esta página ni vuelvas a pagar.');
+    for (const part of ['.co-summary', '#buyer-card', '#paypal-other']) expect(await page.locator(part).evaluate((node) => node.inert), part).toBe(true);
+    answer();
+    await expect(page.locator('#checkout-title')).toHaveText('Tu matrícula está lista');
+    expect(server.sent('POST /api/checkout')).toHaveLength(1);
 });
 
 // Con el pago confirmado no queda nada por llenar ni por pagar. Si se agrega otro curso, vuelve a ser la página de pago.
@@ -184,11 +681,10 @@ test('pago confirmado: la página pasa al último paso, y con otro curso en el c
     await page.goto('/pago.html');
     await expect(page.locator('#checkout-title')).toHaveText('Completa tu matrícula');
     expect(await steps(page)).toEqual(['1. Selección (listo) ✓', '2 Datos y pago ←', '3 Acceso']);
-    await confirmOrder(page);
-    await page.locator('#paypal-ok').click();
+    await payByCard(page);
     await expect(page.locator('#checkout-title')).toHaveText('Tu matrícula está lista');
     expect(await steps(page)).toEqual(['1. Selección (listo) ✓', '2. Datos y pago (listo) ✓', '3 Acceso ←']);
-    for (const part of ['.co-summary', '.co-form > .co-card', '.co-terms', '#paypal-button']) await expect(page.locator(part).first(), part).toBeHidden();
+    for (const part of ['.co-summary', '.co-form > .co-card', '.co-terms', '#card-sheet', '#paypal-other']) await expect(page.locator(part).first(), part).toBeHidden();
     await expect(page.locator('#demo-approval').getByRole('link', { name: 'Ir a mis cursos' })).toBeVisible();
     await language(page, 'en');
     await expect(page.locator('#checkout-title')).toHaveText('Your enrollment is ready');
@@ -196,7 +692,7 @@ test('pago confirmado: la página pasa al último paso, y con otro curso en el c
     // Otro curso, desde el carrito de otra pestaña.
     await page.evaluate(() => { localStorage.setItem('solara-demo-cart', '["biodiversidad"]'); dispatchEvent(new StorageEvent('storage', { key: 'solara-demo-cart' })); });
     await expect(page.locator('#checkout-title')).toHaveText('Completa tu matrícula');
-    await expect(pay(page)).toBeVisible();
+    await cardOpen(page);
     await expect(page.locator('#order-items')).toContainText('Observación de biodiversidad');
     expect(await steps(page)).toEqual(['1. Selección (listo) ✓', '2 Datos y pago ←', '3 Acceso']);
 });
@@ -204,13 +700,12 @@ test('pago confirmado: la página pasa al último paso, y con otro curso en el c
 test('pago confirmado y otro curso a medio pagar: al quitarlo, el carrito vacío dice a dónde seguir', async ({ page }) => {
     const server = await mockServer(page, { paypal: true });
     await page.goto('/pago.html');
-    await confirmOrder(page);
+    await cardOpen(page);
     server.enrollments = [{ course: 'campo', source: 'purchase', order: 'SOL-0001', grantedAt: '2026-12-22' }]; // el servidor da el acceso al cobrar
-    await page.locator('#paypal-ok').click();
+    await payByCard(page);
     await expect(page.locator('#checkout-title')).toHaveText('Tu matrícula está lista');
     await page.evaluate(() => { localStorage.setItem('solara-demo-cart', '["biodiversidad"]'); dispatchEvent(new StorageEvent('storage', { key: 'solara-demo-cart' })); });
-    await confirmOrder(page);
-    await expect(page.locator('#paypal-ok')).toBeVisible();
+    await cardOpen(page);
     await page.locator('[data-remove-item="biodiversidad"]').click();
     await expect(page.locator('#checkout-title')).toHaveText('Elige un curso para matricularte');
     await expect(page.locator('#checkout-lead')).toContainText('Tu carrito está vacío.');
@@ -220,12 +715,17 @@ test('pago confirmado y otro curso a medio pagar: al quitarlo, el carrito vacío
     await expect(page.locator('#empty-cart').getByRole('link', { name: 'Ver el catálogo completo' })).toBeVisible();
 });
 
-test('con una copia de la página guardada antes de publicar, el pago abre y termina igual', async ({ page }) => {
+test('con una copia de la página guardada antes de publicar, se pide la nueva una vez y la tarjeta abre', async ({ page }) => {
     await mockServer(page, { paypal: true });
-    await page.addInitScript(() => new MutationObserver(() => document.querySelector('.co-steps li:nth-child(2) .co-sr')?.remove()).observe(document, { childList: true, subtree: true }));
+    let old = 2; // la primera visita y, si insistiera, la segunda
+    await page.route('**/pago.html', async (route) => {
+        const response = await route.fetch();
+        const body = (await response.text()).replace('<head>', '<head><meta name="solara-env" content="production">');
+        old -= 1;
+        await route.fulfill({ response, body: old > 0 ? body.replace(' id="card-sheet"', '') : body });
+    });
     await page.goto('/pago.html');
-    await confirmOrder(page);
-    await page.locator('#paypal-ok').click();
+    await payByCard(page);
     await expect(page.locator('#checkout-title')).toHaveText('Tu matrícula está lista');
     await expect(page.locator('.co-steps [data-current]')).toContainText('Acceso');
 });
@@ -234,10 +734,9 @@ test.describe('Early Bird después de pagar', () => {
     test('con servidor: el Disponible se empieza a ver y el Early Bird queda reservado', async ({ page }) => {
         await mockServer(page, { paypal: true, cart: ['campo', 'biodiversidad'] });
         await page.goto('/pago.html');
-        await confirmOrder(page);
-        await page.locator('#paypal-ok').click();
+        await payByCard(page);
         const box = page.locator('#demo-approval');
-        await expect(box).toContainText('Se desbloquearon:');
+        await expect(box).toContainText('Ya puedes empezar.');
         await expect(box.locator('li').filter({ hasText: 'Observación de biodiversidad' })).toContainText('Reservado: las clases se abren el 30 de enero de 2027.');
         await expect(box.locator('li').filter({ hasText: 'Fundamentos de trabajo de campo' })).not.toContainText('Reservado');
         await expect(box.getByRole('link', { name: 'Empezar a ver' })).toHaveAttribute('href', './campus.html#curso/campo/1');
@@ -247,13 +746,14 @@ test.describe('Early Bird después de pagar', () => {
         await page.clock.setFixedTime(new Date('2027-01-20T12:00:00-06:00'));
         await page.addInitScript((values) => { for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value); }, { ...session, 'solara-demo-cart': '["biodiversidad"]' });
         await page.goto('/pago.html');
-        await page.fill('#buyer-name', 'Ana Solís');
-        await page.fill('#buyer-email', 'ana@example.com');
-        await confirmOrder(page);
         await page.locator('#demo-approve').click();
         const box = page.locator('#demo-approval');
         await expect(box).toContainText('Reservado: las clases se abren el 30 de enero de 2027.');
-        await expect(box).not.toContainText('Se desbloquearon');
+        await expect(box).not.toContainText('Ya puedes empezar');
+        // El título tampoco promete un acceso que todavía no hay, ni se da por alcanzado el último paso.
+        await expect(page.locator('#checkout-title')).toHaveText('Tu lugar está reservado');
+        await expect(page.locator('#checkout-lead')).toContainText('Las clases abren el 30 de enero de 2027.');
+        await expect(page.locator('.co-steps [data-current]')).toHaveCount(0);
         await expect(box.getByRole('link', { name: 'Empezar a ver' })).toHaveCount(0);
         await expect(box.locator('.btn-primary')).toHaveText('Ir a mis cursos');
     });
@@ -261,13 +761,16 @@ test.describe('Early Bird después de pagar', () => {
 
 test.describe('errores del formulario de pago', () => {
     test('cada campo dice qué le falta, queda unido a su mensaje y no se confunde con el foco', async ({ page }) => {
-        await mockServer(page, { paypal: true, user: null });
+        await mockServer(page, { paypal: true });
         await page.goto('/pago.html');
-        await page.selectOption('#buyer-country', '');
+        await page.locator('#buyer-change').click();
         const calm = await borderColor(page.locator('#buyer-email'));
-        await pay(page).click();
+        await page.fill('#buyer-name', '');
+        await page.fill('#buyer-email', '');
+        await page.selectOption('#buyer-country', '');
+        await page.locator('#buyer-save').click();
         await expect(page.locator('#buyer-name')).toBeFocused();
-        for (const [id, text] of [['buyer-name', 'Escribe tu nombre completo.'], ['buyer-email', 'Escribe un correo con el formato nombre@dominio.com.'], ['buyer-country', 'Elige tu país.'], ['buyer-terms', 'Debes aceptar las condiciones de uso y la política de privacidad para continuar.']]) {
+        for (const [id, text] of [['buyer-name', 'Escribe tu nombre completo.'], ['buyer-email', 'Escribe un correo con el formato nombre@dominio.com.'], ['buyer-country', 'Elige tu país.']]) {
             await expect(page.locator(`#${id}-error`)).toHaveText(text);
             await expect(page.locator(`#${id}`)).toHaveAttribute('aria-invalid', 'true');
             expect(await description(page.locator(`#${id}`))).toBe(text);
@@ -277,9 +780,7 @@ test.describe('errores del formulario de pago', () => {
         // El campo con error que no tiene el foco no usa el color de acento, que es el del foco.
         expect(wrong).not.toBe(await page.locator('#buyer-name').evaluate((node) => getComputedStyle(node).outlineColor));
         // Con otro idioma, los errores también cambian.
-        await page.locator('#settings-toggle').click();
-        await page.locator('#settings-panel [data-group="language"] [data-value="en"]').click();
-        await page.keyboard.press('Escape');
+        await language(page, 'en');
         await expect(page.locator('#buyer-country-error')).toHaveText('Choose your country.');
         // Al corregir un campo se quita solo su error.
         await page.fill('#buyer-name', 'Ana Solís');
@@ -287,34 +788,31 @@ test.describe('errores del formulario de pago', () => {
         await expect(page.locator('#buyer-name')).not.toHaveAttribute('aria-invalid');
         await expect(page.locator('#buyer-name')).not.toHaveAttribute('aria-describedby');
         await expect(page.locator('#buyer-email')).toHaveAttribute('aria-invalid', 'true');
-    });
-
-    test('si solo falta aceptar las condiciones, se dice una sola vez', async ({ page }) => {
-        const text = 'Debes aceptar las condiciones de uso y la política de privacidad para continuar.';
-        await mockServer(page, { paypal: true });
-        await page.goto('/pago.html');
-        await pay(page).click();
-        const terms = page.locator('#buyer-terms');
-        await expect(terms).toBeFocused();
-        await expect(page.getByText(text)).toHaveCount(1);
-        await expect(terms).toHaveAttribute('aria-invalid', 'true');
-        expect(await description(terms)).toBe(text);
-        await terms.check();
-        await expect(page.getByText(text)).toHaveCount(0);
-        await expect(terms).not.toHaveAttribute('aria-invalid');
-        await expect(terms).not.toHaveAttribute('aria-describedby');
+        // «Cancelar» deja los datos de la cuenta, sin errores, y la tarjeta vuelve.
+        await page.locator('#buyer-cancel').click();
+        await expect(page.locator('#buyer-shown')).toHaveText('ana@example.com');
+        await cardOpen(page);
     });
 
     test('lo que rechaza el servidor se dice con su mensaje, en el campo que corresponde', async ({ page }) => {
         const message = 'El país debe ser un código de 2 letras.';
         await mockServer(page, { paypal: true, routes: { 'POST /api/checkout': failure(400, 'bad_request', message, { field: 'country' }) } });
         await page.goto('/pago.html');
-        await confirmOrder(page);
-        await page.locator('#paypal-ok').click();
         await expect(page.locator('#checkout-message')).toHaveText(message);
         await expect(page.locator('#buyer-country-error')).toHaveText(message);
         await expect(page.locator('#buyer-country')).toBeFocused();
-        await expect(page.locator('body')).not.toContainText('PayPal no pudo completar el pago');
+        await expect(page.locator('#card-box iframe')).toHaveCount(0);
+    });
+
+    test('si el servidor no deja hacer el pedido, se dice por qué y no se abre una tarjeta', async ({ page }) => {
+        const message = 'Tienes un pago de este curso que PayPal está revisando.';
+        const server = await mockServer(page, { paypal: true, routes: { 'POST /api/checkout': failure(409, 'conflict', message) } });
+        await page.goto('/pago.html');
+        await expect(page.locator('#checkout-message')).toHaveText(message);
+        await expect(sheet(page)).toHaveAttribute('data-state', 'refused');
+        await expect(page.locator('#paypal-account')).toHaveAttribute('disabled', '');
+        await page.waitForTimeout(700);
+        expect(server.sent('POST /api/checkout'), 'no insiste solo').toHaveLength(1);
     });
 
     test('un cupón que no sirve se explica con el mensaje del servidor', async ({ page }) => {
@@ -339,9 +837,8 @@ test('beca: el pago explica que el código se usa en la página de cada curso', 
     await expect(note).toContainText('¿Tienes un código de beca de tu colegio? Úsalo en la página del curso:');
     await expect(note.getByRole('link', { name: 'Fundamentos de trabajo de campo' })).toHaveAttribute('href', './curso.html?curso=campo#beca');
     await expect(note.getByRole('link')).toHaveCount(2);
-    // La beca funciona con los pagos apagados: se ve sin abrir nada. El convenio dentro del pago sigue como «Próximamente».
+    // La beca funciona con los pagos apagados: se ve sin abrir nada.
     await expect(note).toBeVisible();
-    await expect(page.locator('.co-method').filter({ hasText: 'Convenio universitario' })).toContainText('Próximamente');
 });
 
 test.describe('el total que se ve es el que se cobra', () => {
@@ -353,10 +850,11 @@ test.describe('el total que se ve es el que se cobra', () => {
         // 50 % de 1999 centavos = 1000 (el servidor redondea la rebaja, no el total).
         await expect(page.locator('#order-discount')).toHaveText(usd('− USD 10,00'));
         await expect(total(page)).toHaveText(usd('USD 9,99'));
-        await confirmOrder(page);
-        await page.locator('#paypal-ok').click();
+        await expect(page.locator('#sheet-total')).toHaveText(usd('USD 9,99'));
+        await expect.poll(() => server.sent('POST /api/checkout').at(-1).expectedTotal).toBe(9.99);
+        await payByCard(page);
         await expect(page.locator('.demo-approved')).toBeVisible();
-        expect(server.sent('POST /api/checkout')).toMatchObject([{ expectedTotal: 9.99, acceptTerms: true, method: 'paypal' }]);
+        expect(server.sent('POST /api/checkout').at(-1)).toMatchObject({ expectedTotal: 9.99, method: 'paypal' });
     });
 
     test('el descuento del cupón y los créditos van cada uno en su línea', async ({ page }) => {
@@ -371,24 +869,37 @@ test.describe('el total que se ve es el que se cobra', () => {
         await expect(total(page)).toHaveText(usd('USD 17,55'));
     });
 
-    test('si el precio cambió con la página abierta, no se cobra: se muestra el nuevo y se confirma otra vez', async ({ page }) => {
+    test('si el precio cambió con la página abierta, no se cobra: se muestra el nuevo y la tarjeta se abre con él', async ({ page }) => {
         const server = await mockServer(page, { paypal: true });
-        const message = 'El total cambió a USD 59.00. No se hizo ningún cobro: revisa el resumen y confirma de nuevo.';
-        server.routes['POST /api/checkout'] = (body) => (body.expectedTotal === 59 ? { order: 'SOL-0001', status: 'pending', paypalOrderId: 'PAYPAL-1' } : failure(409, 'total_changed', message, { total: 59, subtotal: 59, discount: 0, currency: 'USD' }));
+        const message = 'El total cambió a USD 59.00. No se hizo ningún cobro: revisa el total antes de pagar.';
+        server.routes['POST /api/checkout'] = (body) => {
+            server.site.courses[0].price = 59; // cambió justo después de abrir la página
+            return body.expectedTotal === 59 ? { order: 'SOL-0001', status: 'pending', paypalOrderId: 'PAYPAL-1' } : failure(409, 'total_changed', message, { total: 59, subtotal: 59, discount: 0, currency: 'USD' });
+        };
         await page.goto('/pago.html');
-        await confirmOrder(page);
-        server.site.courses[0].price = 59;
-        await page.locator('#paypal-ok').click();
         await expect(page.locator('#checkout-message')).toHaveText(message);
         await expect(total(page)).toHaveText(usd('USD 59,00'));
         await expect(page.locator('.co-item-price')).toHaveText(usd('USD 59,00'));
-        await expect(pay(page)).toHaveText(usd('Confirmar y pagar USD 59,00'));
-        // El pedido anterior ya no se puede aprobar por error: hay que confirmar el nuevo.
-        await expect(page.locator('#demo-approval')).toBeHidden();
-        await pay(page).click();
-        await page.locator('#paypal-ok').click();
+        await cardOpen(page);
+        await expect(page.locator('#sheet-total')).toHaveText(usd('USD 59,00'));
+        await expect(page.locator('#checkout-message'), 'el aviso no se borra al abrir').toHaveText(message);
+        // Nunca se pudo pagar el de antes: nada se cobra hasta que la persona paga el nuevo.
+        expect((await log(page)).opened).toBe(1);
+        expect(server.sent('POST /api/checkout/SOL-0001/capture')).toEqual([]);
+        await payByCard(page);
         await expect(page.locator('.demo-approved')).toBeVisible();
         expect(server.sent('POST /api/checkout').map((body) => body.expectedTotal)).toEqual([39, 59]);
+    });
+
+    test('si el total sigue cambiando, la tarjeta deja de abrirse sola', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true });
+        let price = 39;
+        server.routes['POST /api/checkout'] = () => { price += 1; server.site.courses[0].price = price; return failure(409, 'total_changed', 'El total cambió.', { total: price, subtotal: price, discount: 0, currency: 'USD' }); };
+        await page.goto('/pago.html');
+        await expect.poll(() => server.sent('POST /api/checkout').length).toBe(3);
+        await page.waitForTimeout(900);
+        expect(server.sent('POST /api/checkout')).toHaveLength(3);
+        await expect(page.locator('#card-open')).toBeVisible();
     });
 });
 
@@ -396,8 +907,9 @@ test('tocar antes de que cargue el código no envía el formulario: ni se recarg
     let release;
     const loaded = new Promise((resolve) => { release = resolve; });
     await page.route('**/js/*.js', async (route) => { if (!route.request().url().includes('theme-init')) await loaded; await route.continue(); });
-    for (const [path, field, text] of [['pago.html', '#buyer-email', 'ana@example.com'], ['login.html', '#login-email', 'ana@example.com'], ['blog.html', '#blog-newsletter input', 'ana@example.com'], ['catalogo.html', '#catalog-filters input', 'aves']]) {
+    for (const [path, field, text] of [['pago.html', '#discount-code', 'PRUEBA'], ['login.html', '#login-email', 'ana@example.com'], ['blog.html', '#blog-newsletter input', 'ana@example.com'], ['catalogo.html', '#catalog-filters input', 'aves']]) {
         await page.goto(`/${path}`, { waitUntil: 'commit' });
+        if (path === 'pago.html') await page.locator('#discount-open').click(); // se abre también sin el código
         await page.locator(field).first().fill(text);
         await page.evaluate(() => { window.same = true; });
         await page.locator(field).first().press('Enter');
@@ -405,19 +917,23 @@ test('tocar antes de que cargue el código no envía el formulario: ni se recarg
         await expect(page.locator(field).first()).toHaveValue(text);
     }
     await page.goto('/pago.html', { waitUntil: 'commit' });
-    await expect(pay(page), 'el botón espera al código').toBeDisabled();
+    await expect(page.locator('#card-status'), 'mientras tanto se dice que se está preparando').toHaveText(/Preparando tu pago|Getting your payment ready/);
+    await expect(page.locator('#card-open')).toBeHidden();
     release();
 });
 
-test('créditos apartados en un pago sin terminar: cuentan si es el mismo curso', async ({ page }) => {
+test('créditos apartados en un pago sin terminar: cuentan todos, porque el servidor los libera al pagar con créditos', async ({ page }) => {
     const server = await mockServer(page, { paypal: true, rewards: { balance: 200, held: [{ credits: 300, courses: ['campo'] }, { credits: 900, courses: ['biodiversidad'] }] } });
     await page.goto('/pago.html');
-    await expect(page.locator('#credits-label')).toContainText('500 créditos');
-    await expect(page.locator('#credits-help')).toContainText('Tienes 500 créditos.');
-    // Sin saldo y con el pago pendiente de otro curso, no se ofrecen.
+    await expect(page.locator('#credits-label')).toContainText(/1\s400 créditos/);
+    await expect(page.locator('#credits-help')).toContainText(/Tienes 1\s400 créditos\./);
+    // Sin saldo pero con el pago pendiente de otro curso, también se ofrecen; sin nada de eso, no.
     server.rewards = { balance: 0, held: [{ credits: 900, courses: ['biodiversidad'] }] };
     await page.reload();
-    await expect(pay(page)).toBeEnabled();
+    await expect(page.locator('#credits-label')).toContainText('900 créditos');
+    server.rewards = { balance: 0, held: [] };
+    await page.reload();
+    await cardOpen(page);
     await expect(page.locator('#credits-box')).toBeHidden();
 });
 
@@ -426,21 +942,21 @@ test.describe('después de aprobar el pago en PayPal', () => {
         const server = await mockServer(page, { paypal: true });
         server.routes['POST /api/checkout/SOL-0001/capture'] = 'offline';
         await page.goto('/pago.html');
-        await confirmOrder(page);
-        await page.locator('#paypal-ok').click();
+        await payByCard(page);
         const notice = page.locator('#pay-notice');
         await expect(notice).toContainText('No pudimos confirmar tu pago; no pagues de nuevo todavía.');
         await expect(notice).toContainText('SOL-0001');
         await expect(page.locator('#payment-check')).toBeFocused();
-        await expect(pay(page)).toBeDisabled();
+        await cannotPay(page);
         await expect(page.locator('#payment-again')).toHaveCount(0);
         await page.reload();
         await expect(notice).toContainText('SOL-0001');
-        await expect(pay(page)).toBeDisabled();
+        await cannotPay(page);
         // Volvió la conexión: el mismo pedido se confirma sin crear otro.
         delete server.routes['POST /api/checkout/SOL-0001/capture'];
         await page.locator('#payment-check').click();
-        await expect(page.locator('.demo-approved')).toContainText('Pago confirmado. Pedido SOL-0001.');
+        await expect(page.locator('.demo-approved')).toContainText('Pago confirmado.');
+        await expect(page.locator('.co-order')).toContainText('SOL-0001');
         await expect(notice).toBeHidden();
         expect(server.sent('POST /api/checkout')).toHaveLength(1);
         await page.reload();
@@ -448,34 +964,87 @@ test.describe('después de aprobar el pago en PayPal', () => {
     });
 
     test('si sigue sin confirmarse, se puede cerrar ese pedido y volver a pagar', async ({ page }) => {
-        const server = await mockServer(page, { paypal: true, routes: { 'POST /api/checkout/SOL-0001/capture': failure(502, 'paypal_error', 'PayPal no pudo procesar la operación.') } });
+        const server = await mockServer(page, { paypal: true, routes: { 'POST /api/checkout/SOL-0001/capture': failure(502, 'payment_unconfirmed', 'PayPal no pudo procesar la operación.') } });
         await page.goto('/pago.html');
-        await confirmOrder(page);
-        await page.locator('#paypal-ok').click();
+        await payByCard(page);
         await page.locator('#payment-check').click();
         await expect(page.locator('#pay-notice')).toContainText('Todavía no pudimos confirmar tu pago.');
+        await cannotPay(page);
         await page.locator('#payment-again').click();
         await expect(page.locator('#pay-notice')).toBeHidden();
-        await expect(pay(page)).toBeEnabled();
+        await cardOpen(page);
         expect(server.sent('POST /api/checkout/SOL-0001/cancel')).toHaveLength(1);
+        // Primero se cierra el pedido y después se pide el nuevo.
+        const keys = server.calls.map((call) => call.key);
+        expect(keys.lastIndexOf('POST /api/checkout')).toBeGreaterThan(keys.indexOf('POST /api/checkout/SOL-0001/cancel'));
+    });
+
+    test('al confirmarse, la tarjeta del otro curso del carrito se abre de nuevo y no queda tapada', async ({ page }) => {
+        const server = await mockServer(page, { paypal: true, routes: { 'POST /api/checkout': numbered(), 'POST /api/checkout/SOL-0001/capture': 'offline' } });
+        await page.goto('/pago.html');
+        await payByCard(page);
+        await expect(page.locator('#payment-check')).toBeVisible();
+        await page.evaluate(() => localStorage.setItem('solara-demo-cart', '["biodiversidad"]'));
+        await page.reload();
+        await cardOpen(page);
+        server.routes['POST /api/checkout/SOL-0001/capture'] = { order: 'SOL-0001', status: 'paid' };
+        await page.locator('#payment-check').click();
+        await expect(page.locator('.demo-approved')).toContainText('Pago confirmado.');
+        await cardOpen(page);
+        await expect(page.locator('#card-box')).not.toHaveAttribute('inert');
+        await expect(page.locator('#card-box iframe')).toHaveCount(1);
+    });
+
+    test('cada pago sin confirmar se guarda aparte: otra compra u otra cuenta no lo borran', async ({ page }) => {
+        const saved = [{ order: 'SOL-AJENO', courses: ['campo'], user: 'cuenta-2' }, { order: 'SOL-VIEJO', courses: ['paisaje'], user: student.id }];
+        const server = await mockServer(page, { paypal: true, store: { 'solara-unconfirmed-payment': JSON.stringify(saved) } });
+        const left = () => page.evaluate(() => JSON.parse(localStorage.getItem('solara-unconfirmed-payment') ?? '[]').map((payment) => payment.order));
+        await page.goto('/pago.html');
+        await expect(page.locator('#pay-notice')).toContainText('SOL-VIEJO');
+        await payByCard(page);
+        await expect(page.locator('.demo-approved')).toContainText('Pago confirmado.');
+        expect(await left()).toEqual(['SOL-AJENO', 'SOL-VIEJO']);
+        // Un primer intento sin respuesta no ofrece volver a pagar, aunque haya otro pendiente.
+        server.routes['POST /api/checkout/SOL-0001/capture'] = 'offline';
+        await page.evaluate(() => localStorage.setItem('solara-demo-cart', '["biodiversidad"]'));
+        await page.reload();
+        await expect(page.locator('#pay-notice')).toContainText('SOL-VIEJO');
+        await payByCard(page);
+        await expect(page.locator('#pay-notice')).toContainText('SOL-0001');
+        await expect(page.locator('#payment-again')).toHaveCount(0);
+        expect(await left()).toEqual(['SOL-AJENO', 'SOL-VIEJO', 'SOL-0001']);
     });
 
     test('si PayPal dice que no se cobró, se explica y se puede intentar otra vez', async ({ page }) => {
         const message = 'PayPal no aprobó el pago. No se hizo ningún cobro.';
-        await mockServer(page, { paypal: true, routes: { 'POST /api/checkout/SOL-0001/capture': failure(402, 'payment_failed', message) } });
+        const server = await mockServer(page, { paypal: true, routes: { 'POST /api/checkout/SOL-0001/capture': failure(402, 'payment_failed', message) } });
         await page.goto('/pago.html');
-        await confirmOrder(page);
-        await page.locator('#paypal-ok').click();
+        await payByCard(page);
         await expect(page.locator('#checkout-message')).toHaveText(message);
         await expect(page.locator('#pay-notice')).toBeHidden();
-        await expect(pay(page)).toBeEnabled();
+        // No se abre sola: la persona decide.
+        await expect(sheet(page)).toHaveAttribute('data-state', 'refused');
+        await page.waitForTimeout(700);
+        expect(server.sent('POST /api/checkout')).toHaveLength(1);
+        await page.locator('#card-open').click();
+        await cardOpen(page);
+    });
+
+    test('si el pedido ya se había cerrado en otra pestaña, se dice cuánto se va a pagar y se abre con uno nuevo', async ({ page }) => {
+        const message = 'Este pago se cambió en otra pestaña. No se cobró nada: escribe la tarjeta otra vez para pagar';
+        const server = await mockServer(page, { paypal: true, routes: { 'POST /api/checkout': numbered(), 'POST /api/checkout/SOL-0001/capture': failure(409, 'order_closed', `${message}.`) } });
+        await page.goto('/pago.html');
+        await payByCard(page);
+        await expect(page.locator('#checkout-message')).toHaveText(usd(`${message} USD 39,00.`));
+        await expect.poll(async () => (await log(page)).orders).toEqual(['PAYPAL-1', 'PAYPAL-2']);
+        await cardOpen(page);
+        expect(server.sent('POST /api/checkout/SOL-0001/capture')).toHaveLength(1);
     });
 
     test('si PayPal lo está revisando, no se da por pagado ni se pide pagar otra vez', async ({ page }) => {
         await mockServer(page, { paypal: true, routes: { 'POST /api/checkout/SOL-0001/capture': { order: 'SOL-0001', status: 'pending', inReview: true } } });
         await page.goto('/pago.html');
-        await confirmOrder(page);
-        await page.locator('#paypal-ok').click();
+        await payByCard(page);
         const box = page.locator('#demo-approval');
         await expect(box).toContainText('Recibimos tu pago y PayPal lo está revisando.');
         await expect(box).toContainText('Te damos acceso apenas lo confirme; no vuelvas a pagar.');
@@ -484,7 +1053,7 @@ test.describe('después de aprobar el pago en PayPal', () => {
         await expect(box).toContainText('Fundamentos de trabajo de campo');
         await expect(box.getByRole('link', { name: 'Empezar a ver' })).toHaveCount(0);
         await expect(page.locator('#order-items')).toContainText('Tu carrito está vacío.');
-        await expect(pay(page)).toBeDisabled();
+        await cannotPay(page);
     });
 
     test('al terminar se actualiza la cuenta sin recargar', async ({ page }) => {
@@ -494,20 +1063,9 @@ test.describe('después de aprobar el pago en PayPal', () => {
             return { order: 'SOL-0001', status: 'paid' };
         };
         await page.goto('/pago.html');
-        await confirmOrder(page);
-        await page.locator('#paypal-ok').click();
+        await payByCard(page);
         await expect(page.locator('.demo-approved')).toBeVisible();
         await expect.poll(() => page.evaluate(async () => (await import('./js/entitlements.js')).hasAccess('campo'))).toBe(true);
-    });
-
-    test('cancelar en PayPal libera el pedido y se puede volver a pagar', async ({ page }) => {
-        const server = await mockServer(page, { paypal: true });
-        await page.goto('/pago.html');
-        await confirmOrder(page);
-        await page.locator('#paypal-cancel').click();
-        await expect(page.locator('#checkout-message')).toHaveText('Cancelaste el pago. No se cobró nada.');
-        await expect.poll(() => server.sent('POST /api/checkout/SOL-0001/cancel').length).toBe(1);
-        await expect(pay(page)).toBeEnabled();
     });
 });
 
@@ -517,13 +1075,14 @@ test.describe('cuando el servidor no responde al abrir el pago', () => {
         await page.goto('/pago.html');
         await expect(page.locator('#pay-notice')).toContainText('No pudimos cargar tu cuenta. Revisa tu conexión y vuelve a intentarlo.');
         await expect(page).toHaveURL(/pago\.html$/);
-        await expect(pay(page)).toBeDisabled();
+        await cannotPay(page);
+        await expect(page.locator('#demo-approval')).toBeHidden();
         await expect(page.locator('#order-items')).toContainText('Fundamentos de trabajo de campo');
         server.down = [];
         await page.locator('#pay-notice [data-retry]').click();
-        await expect(page.locator('#buyer-name')).toHaveValue('Ana Solís');
+        await cardOpen(page);
+        await expect(page.locator('#buyer-shown')).toHaveText('ana@example.com');
         await expect(page.locator('#pay-notice')).toBeHidden();
-        await expect(pay(page)).toBeEnabled();
     });
 
     test('sin los cursos: no se muestran precios que pueden no ser los de hoy', async ({ page }) => {
@@ -532,9 +1091,7 @@ test.describe('cuando el servidor no responde al abrir el pago', () => {
         await expect(page.locator('#pay-notice')).toContainText('No pudimos cargar los cursos y sus precios.');
         await expect(page.locator('#order-items')).toHaveText('No pudimos cargar los cursos de tu carrito.');
         await expect(total(page)).toHaveText('—');
-        // Tampoco se sabe si PayPal está activo: no se dice ni «Inmediato» ni «Próximamente».
-        await expect(page.locator('.co-method').first().locator('.co-method-tag')).toBeEmpty();
-        await expect(pay(page)).toBeDisabled();
+        await cannotPay(page);
     });
 
     test('sin la cuenta ni los cursos: tampoco se inventan precios ni se dice que los pagos abren pronto', async ({ page }) => {
@@ -543,12 +1100,12 @@ test.describe('cuando el servidor no responde al abrir el pago', () => {
         await expect(page.locator('#pay-notice')).toContainText('No pudimos cargar tu cuenta.');
         await expect(page.locator('#order-items')).toHaveText('No pudimos cargar los cursos de tu carrito.');
         await expect(total(page)).toHaveText('—');
-        await expect(page.locator('.co-method').first().locator('.co-method-tag')).toBeEmpty();
-        await expect(pay(page)).toHaveText('Confirmar y pagar');
-        await expect(pay(page)).toBeDisabled();
+        await expect(page.locator('#checkout-title')).toHaveText('Completa tu matrícula');
+        await cannotPay(page);
         server.down = [];
         await page.locator('#pay-notice [data-retry]').click();
-        await expect(pay(page)).toHaveText(usd('Confirmar y pagar USD 39,00'));
+        await cardOpen(page);
+        await expect(page.locator('#sheet-total')).toHaveText(usd('USD 39,00'));
     });
 });
 
@@ -560,15 +1117,15 @@ test.describe('avisos que ya están en la pantalla', () => {
         await expect(page.locator('#discount-message')).toHaveText('Código aplicado: Prueba.');
         await language(page, 'en');
         await expect(page.locator('#discount-message')).toHaveText('Code applied: Test.');
-        await confirmOrder(page);
-        // Los botones de PayPal no se vuelven a dibujar.
-        const paypal = await page.locator('#paypal-ok').elementHandle();
+        await cardOpen(page);
+        // El formulario de PayPal no se vuelve a dibujar.
+        const paypal = await page.locator('#card-box iframe').elementHandle();
         await language(page, 'es');
         expect(await paypal.evaluate((node) => node.isConnected)).toBe(true);
-        await page.locator('#paypal-ok').click();
-        await expect(page.locator('.demo-approved')).toContainText('Pago confirmado. Pedido SOL-0001. Se desbloquearon:');
+        await payByCard(page);
+        await expect(page.locator('.demo-approved')).toContainText('Pago confirmado. Ya puedes empezar.');
         await language(page, 'en');
-        await expect(page.locator('.demo-approved')).toContainText('Payment confirmed. Order SOL-0001. Unlocked:');
+        await expect(page.locator('.demo-approved')).toContainText('Payment confirmed. You can start now.');
         await expect(page.locator('#demo-approval').getByRole('link', { name: 'Go to my courses' })).toBeVisible();
     });
 

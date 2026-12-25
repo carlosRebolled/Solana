@@ -10,8 +10,8 @@ export const Credit = {
         return row.balance;
     },
 
-    // Créditos apartados en pagos sin terminar, con los cursos de cada uno: al volver a pagar alguno de esos cursos,
-    // el pedido anterior se cancela y sus créditos quedan libres.
+    // Créditos apartados en pagos sin terminar, con los cursos de cada uno: al volver a pagar con créditos, de esos cursos o de
+    // otros, el pedido anterior se cancela y quedan libres.
     async held(db, userId) {
         const { results } = await db.prepare(`SELECT o.credits_used AS credits, (SELECT json_group_array(i.course_id) FROM order_items i WHERE i.order_id = o.id) AS courses
             FROM orders o WHERE o.user_id = ? AND o.status = 'pending' AND o.credits_used > 0 AND o.provider_capture_id IS NULL AND o.capturing_at IS NULL`).bind(userId).all();

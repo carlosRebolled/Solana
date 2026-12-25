@@ -97,10 +97,20 @@ test('dos pestañas no cobran el mismo curso dos veces, confirmen a la vez, con 
     for (const status of ['COMPLETED', 'PENDING']) {
         const env = await shop({ ...PAYPAL });
         const paypal = paypalWithMemory({ status });
-        const tabs = (await Promise.all([pay(env), pay(env)])).map((tab) => tab.order);
+        // Con carritos distintos cada pestaña tiene su pedido; vale el último que se abrió.
+        const tabs = [await pay(env), await pay(env, ['campo', 'aves'])].map((tab) => tab.order);
+        assert.equal(new Set(tabs).size, 2);
         const results = await Promise.allSettled(tabs.map(async (id) => captureCheckout(env, await order(env, id))));
-        assert.deepEqual([paypal.charged(), results.map((result) => result.reason?.status ?? 'cobrado').sort()], [39, [409, 'cobrado']], status);
+        assert.deepEqual([paypal.charged(), results.map((result) => result.reason?.status ?? 'cobrado')], [78, [409, 'cobrado']], status);
         assert.equal(await hasAccess(env, 'campo'), status === 'COMPLETED');
+        // Con el mismo carrito, las dos comparten el pedido y la orden de PayPal: confirmar en ambas cobra una vez.
+        const twins = await shop({ ...PAYPAL });
+        const shared = paypalWithMemory({ status });
+        const [first, second] = await Promise.all([pay(twins), pay(twins)]);
+        assert.deepEqual([first.order, first.paypalOrderId], [second.order, second.paypalOrderId]);
+        const answers = await Promise.all([1, 2].map(async () => captureCheckout(twins, await order(twins, first.order))));
+        assert.deepEqual([shared.charged(), new Set(answers.map((answer) => answer.status)).size], [39, 1], status);
+        assert.deepEqual([(await one(twins, 'SELECT COUNT(*) AS n FROM enrollments')).n, (await one(twins, 'SELECT COUNT(*) AS n FROM orders')).n], [status === 'COMPLETED' ? 1 : 0, 1], status);
     }
     // La segunda pestaña empieza y confirma mientras PayPal todavía cobra la primera.
     const env = await shop({ ...PAYPAL });
@@ -111,6 +121,34 @@ test('dos pestañas no cobran el mismo curso dos veces, confirmen a la vez, con 
     assert.equal((await captureCheckout(env, await order(env, id))).status, 'paid');
     assert.deepEqual([second.status, paypal.charged()], [409, 39]);
     assert.match(second.message, /se está confirmando con PayPal/);
+});
+
+test('si otro intento termina de cobrar mientras se revisa, se dice que está pagado y no que no hubo cobro', async () => {
+    // Pagado entre la lectura del pedido y el cobro.
+    const env = await shop({ ...PAYPAL });
+    const paypal = paypalWithMemory();
+    const { order: id } = await pay(env);
+    const old = await order(env, id);
+    await captureCheckout(env, old);
+    assert.deepEqual([await captureCheckout(env, old), paypal.charged()], [{ order: id, status: 'paid' }, 39]);
+
+    // Pagado mientras PayPal contestaba que todavía no tenía el cobro.
+    const other = await shop({ ...PAYPAL });
+    const slow = paypalWithMemory();
+    const { order: second } = await pay(other);
+    let release;
+    slow.onCapture = () => new Promise((resolve) => { release = resolve; });
+    const first = captureCheckout(other, await order(other, second));
+    while (!release) await new Promise((resolve) => { setTimeout(resolve, 5); });
+    await later(other);
+    const check = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+        const response = await check(url, init);
+        if (init?.method === 'GET') { release(); await first; }
+        return response;
+    };
+    assert.deepEqual([(await captureCheckout(other, await order(other, second))).status, (await first).status, slow.charged()], ['paid', 'paid', 39]);
+    assert.equal(await hasAccess(other, 'campo'), true);
 });
 
 test('si el banco rechaza la tarjeta, el pedido sigue abierto y con otra tarjeta se cobra una sola vez', async () => {

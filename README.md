@@ -190,7 +190,7 @@ Los archivos que pongas en `site/` quedan públicos al publicar. No guardes ahí
 
 **PayPal está apagado a propósito: todavía no hay cuenta oficial y no se cobra nada.** El código ya está listo; qué falta para encenderlo está en [`server/README.md`](server/README.md) → «PayPal: qué falta para encenderlo».
 
-- **En la demostración**, `site/pago.html` muestra el pedido completo y el botón «Simular pago aprobado». No se abre PayPal, y los datos del formulario no se envían ni se guardan.
+- **En la demostración**, `site/pago.html` muestra el pedido completo y una tarjeta de ejemplo en la que no se puede escribir, con el botón «Simular el pago». No se abre PayPal ni se envía nada.
 - **Con los pagos apagados**, la página de pago guarda el carrito y ofrece «Avísame cuando pueda matricularme»; esas personas aparecen en el panel → Interesados. Al poner las claves de PayPal vuelve sola la página completa (`site/js/checkout-stages.js`).
 - **Con el servidor**, el total se calcula con los precios de la base de datos, nunca con lo que envía el navegador, y el acceso se da solo cuando PayPal confirma el cobro.
 - **Las claves** nunca van en `site/` ni en el código. En Cloudflare se guardan como secretos: `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET` y `PAYPAL_WEBHOOK_ID`.

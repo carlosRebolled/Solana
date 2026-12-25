@@ -153,6 +153,10 @@ test('demostración: filtra, ordena y descarga como el servidor', async () => {
     startSession('admin');
     const ids = async (path) => (await call('GET', `/api/admin/${path}`));
     assert.deepEqual((await ids('orders?q=SOFIA')).orders.map((row) => row.id), ['DEMO-1003'], 'sin tildes ni mayúsculas');
+    assert.ok(!(await ids('orders')).orders.some((row) => row.id === 'DEMO-1003'), 'un pago sin terminar no sale entre las compras');
+    assert.deepEqual((await ids('orders?status=unfinished')).orders.map((row) => row.id), ['DEMO-1003']);
+    assert.ok(!(await ids('stats')).recentOrders.some((row) => row.id === 'DEMO-1003'));
+    assert.match(decodeURIComponent(demoCsv('orders', { status: 'unfinished' })), /DEMO-1003,Sin terminar/);
     assert.equal((await ids('orders?status=paid&sort=oldest')).orders[0].id, 'DEMO-1001');
     assert.equal((await ids('users?q=5730000')).total, 1, 'el teléfono, también sin espacios');
     assert.ok((await ids('users?role=team')).users.every((user) => user.work && user.role !== 'student'));

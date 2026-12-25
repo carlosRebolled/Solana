@@ -1,5 +1,6 @@
 // Modelo User (tabla users). Los correos se comparan sin distinguir mayúsculas (COLLATE NOCASE).
 import { between, digits, matchesWords, where, words } from './search.js';
+import { Order } from './Order.js';
 
 export const USER_ROLES = ['student', 'editor', 'admin'];
 export const USER_STATUSES = ['active', 'disabled'];
@@ -142,6 +143,7 @@ export const User = {
             db.prepare('UPDATE media SET uploaded_by = NULL WHERE uploaded_by = ?').bind(id),
             db.prepare('UPDATE settings SET updated_by = NULL WHERE updated_by = ?').bind(id),
             db.prepare('UPDATE agreements SET created_by = NULL WHERE created_by = ?').bind(id),
+            Order.deleteUnfinishedForUserStatement(db, id),
             db.prepare(`DELETE FROM users WHERE id = ? AND (${User.notLastAdmin})`).bind(id)
         ]);
         return results.at(-1).meta.changes > 0;
