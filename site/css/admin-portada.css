@@ -5,7 +5,7 @@
 .adm-tabs a:not([aria-current]):hover { border-color: var(--color-border); color: var(--color-text-primary); }
 
 /* ---------- Opiniones ---------- */
-.adm-review-layout { display: grid; gap: 18px; align-items: start; }
+.adm-review-layout { display: grid; gap: var(--adm-gap); align-items: start; }
 .adm-review-layout > * { min-width: 0; margin: 0; }
 .adm-reviews { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 0; padding: 0; list-style: none; }
 .adm-review { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; }
@@ -24,7 +24,7 @@
 @media (min-width: 1200px) { .adm-review-layout:has(.adm-averages) { grid-template-columns: minmax(0, 1fr) 320px; } }
 
 /* ---------- Preguntas y testimonios ---------- */
-.adm-home-layout { display: grid; gap: 18px; align-items: start; }
+.adm-home-layout { display: grid; gap: var(--adm-gap); align-items: start; }
 .adm-home-layout > .adm-card { min-width: 0; margin: 0; }
 .adm-home-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; margin-bottom: 12px; }
 .adm-home-head h2, .adm-home-head p { margin: 0; }

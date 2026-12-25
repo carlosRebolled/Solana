@@ -252,7 +252,6 @@ html:root body.campus-ui #call-card .call-suggest > span { margin: 0 0 4px; colo
     html:root body.campus-ui #call-card .call-suggest > input + span { margin-top: 10px; }
 }
 html:root body.campus-ui #call-card :is(select, textarea, input[type="date"], input[type="time"], input[type="tel"]) { min-height: 48px; padding: 10px 14px; border-color: var(--d-line-strong); border-radius: var(--m-r-s); background: var(--d-alt); font: 400 max(1rem, 16px)/1.4 var(--d-font); }
-html:root body.campus-ui #call-card .call-field select { padding-right: 40px; appearance: none; background: linear-gradient(45deg, transparent 50%, var(--d-muted) 50%) calc(100% - 21px) 50% / 6px 6px no-repeat, linear-gradient(135deg, var(--d-muted) 50%, transparent 50%) calc(100% - 15px) 50% / 6px 6px no-repeat, var(--d-alt); }
 html:root body.campus-ui #call-card input:is([type="date"], [type="time"]) { padding-right: 10px; -webkit-appearance: none; appearance: none; }
 html:root body.campus-ui #call-card input::-webkit-date-and-time-value { text-align: left; } /* el iPhone lo centra */
 html:root body.campus-ui #call-card textarea { min-height: 104px; }

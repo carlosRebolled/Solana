@@ -44,6 +44,10 @@ html:root[data-a11y-scale] { --adm-zoom: calc(1 + (var(--a11y-scale, 1) - 1) * .
 body.adm > :is(.ask, .a11y-dialog, .adm-toasts), .adm-dialog > .adm-toasts { zoom: calc(1 / var(--adm-zoom, 1)); }
 body.adm > .env-banner { font-size: 13.5px; }
 
+/* Relleno de una tarjeta y espacio entre bloques: las medidas de css/theme.css. En el celular, los de siempre. */
+:root { --adm-pad: 18px; --adm-gap: 18px; }
+@media (min-width: 641px) { :root { --adm-pad: var(--d-s3); --adm-gap: var(--d-s3); } }
+
 .adm-shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100vh; }
 .adm-side { position: sticky; top: var(--env-banner-h, 0px); height: calc(100dvh / var(--adm-zoom, 1) - var(--env-banner-h, 0px)); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; background: var(--color-section); border-right: 1px solid var(--color-border-soft); }
 .adm-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; line-height: 1.25; text-decoration: none; color: var(--color-text-primary) !important; padding: 0 8px; }
@@ -104,6 +108,14 @@ html:root[data-theme="light"] .adm-brand img { filter: brightness(.45) saturate(
 .adm-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 7px 14px; border-radius: 8px; border: 1px solid transparent; background: var(--color-accent); color: var(--color-accent-ink); font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap; }
 .adm-btn:hover { filter: brightness(1.06); }
 .adm-btn[disabled] { opacity: .55; cursor: not-allowed; }
+/* Trabajando (atWork en core/ui.js): el círculo toma el lugar del ícono. Donde el texto no cabe, gira encima del suyo, que se esconde. */
+.adm-btn.is-working { opacity: 1; cursor: progress; }
+.adm-btn.is-working::before { margin-right: 0; }
+.adm-btn.is-working > svg { display: none; }
+.adm-btn.is-working:has(> .sr-only[data-label]) { -webkit-text-fill-color: transparent; }
+.adm-btn.is-working:has(> .sr-only[data-label])::before { position: absolute; inset: 0; margin: auto; }
+.adm-btn.is-working:has(> .sr-only[data-label]) > :not(.sr-only) { display: revert; visibility: hidden; }
+.is-working:not(.adm-btn)::before { content: none; }
 [inert] > .adm-head .adm-btn[disabled], [inert] > .adm-bar .adm-btn[disabled] { opacity: 1; }
 .adm-btn.ghost { background: transparent; color: var(--color-text-primary); border-color: var(--color-border); }
 .adm-btn.ghost:hover { background: var(--color-hover); }
@@ -117,13 +129,14 @@ html:root[data-theme="light"] .adm-brand img { filter: brightness(.45) saturate(
 .adm-link:hover { text-decoration-thickness: 2px; }
 .adm-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
-.adm-card { background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+.adm-card { background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: 12px; padding: var(--adm-pad); margin-bottom: var(--adm-gap); box-shadow: var(--d-lift); }
 /* Las cifras llenan siempre la fila: con siete, van cuatro y tres (no seis y una suelta). */
-.adm-grid { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; }
+.adm-grid { display: flex; flex-wrap: wrap; gap: var(--d-s2); margin-bottom: var(--adm-gap); }
 .adm-grid > * { box-sizing: border-box; flex: 1 1 min(205px, 100%); }
 .adm-stat { background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: 12px; padding: 16px; }
-.adm-stat { color: var(--color-text-primary); text-decoration: none; }
-a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-surface-raised); }
+.adm-stat { color: var(--color-text-primary); text-decoration: none; box-shadow: var(--d-lift); }
+a.adm-stat { transition: box-shadow .18s; }
+a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-surface-raised); box-shadow: var(--d-lift-hover); }
 .adm-stat-label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--color-text-muted); }
 .adm-stat strong { display: block; font-size: 26px; margin-top: 2px; }
 .adm-stat small { color: var(--color-text-muted); }
@@ -134,12 +147,13 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-pending li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--color-border-soft); }
 .adm-pending li > span { flex: 1; min-width: 0; }
 .adm-pending li > .adm-icon { color: var(--color-accent); }
-.adm-two { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+.adm-two { display: grid; gap: var(--adm-gap); grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
 .adm-two > * { min-width: 0; }
 .adm-two:has(> .adm-column) { align-items: start; }
 
 /* «relative»: sin eso, los textos solo para lectores de pantalla se salen de la tabla y ensanchan la página. */
-.adm-table-wrap { position: relative; overflow-x: auto; border: 1px solid var(--color-border-soft); border-radius: 12px; background: var(--color-surface); }
+.adm-table-wrap { position: relative; overflow-x: auto; border: 1px solid var(--color-border-soft); border-radius: 12px; background: var(--color-surface); box-shadow: var(--d-lift); }
+:is(.adm-card, .adm-dialog) .adm-table-wrap { box-shadow: none; }
 .adm-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
 .adm-table th, .adm-table td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--color-border-soft); line-height: 1.4; vertical-align: middle; }
 .adm-table th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--color-text-muted); font-weight: 600; background: var(--color-section); }
@@ -205,8 +219,15 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm a.adm-chip.is-tag { min-height: 28px; padding: 2px 10px; background: var(--color-surface-raised); color: var(--color-text-primary); overflow-wrap: anywhere; }
 .adm a.adm-chip.is-tag > [aria-hidden] { font-size: 16px; line-height: 1; }
 .adm-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.adm-search > label { display: block; }
 .adm-search { position: relative; flex: 1 1 220px; min-width: 0; max-width: 420px; --field-pad: 36px; }
 .adm-search .adm-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--color-text-muted); pointer-events: none; }
+/* La equis para vaciarlo, en lugar de la del navegador: sale cuando hay algo escrito. */
+.adm-search input::-webkit-search-cancel-button { display: none; }
+.adm .adm-search input:not(:placeholder-shown) { padding-right: 44px; text-overflow: ellipsis; }
+.adm-search-clear { position: absolute; inset: 0 0 0 auto; display: grid; place-items: center; width: 44px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--color-text-secondary); cursor: pointer; }
+.adm-search-clear:hover { color: var(--color-text-primary); }
+.adm-search:has(input:placeholder-shown) > .adm-search-clear { display: none; }
 .adm-filter { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; color: var(--color-text-secondary); font-size: 13px; font-weight: 600; }
 .adm-filter > span { flex: none; }
 .adm-filter > select, .adm-filter > input { min-width: 0; font-size: 14px; font-weight: 400; }
@@ -238,7 +259,7 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-menu .adm-media-move { margin: 0; padding: 4px 10px 8px; }
 /* Datos principales de una ficha y avance de un curso. */
 .adm-facts { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 18px; }
-.adm-facts > div { flex: 1 1 150px; min-width: min-content; max-width: 100%; padding: 12px 16px; border: 1px solid var(--color-border-soft); border-radius: 12px; background: var(--color-surface); }
+.adm-facts > div { flex: 1 1 150px; min-width: min-content; max-width: 100%; padding: 12px 16px; border: 1px solid var(--color-border-soft); border-radius: 12px; background: var(--color-surface); box-shadow: var(--d-lift); }
 .adm-facts dt { color: var(--color-text-muted); font-size: 13px; }
 .adm-facts dd { margin: 2px 0 0; font-size: 18px; font-weight: 700; overflow-wrap: break-word; }
 .adm-facts dd small { display: block; color: var(--color-text-muted); font-size: 12px; font-weight: 500; }
@@ -252,6 +273,8 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .adm-field > span { font-size: 13px; font-weight: 600; color: var(--color-text-secondary); }
 .adm-field small { color: var(--color-text-muted); font-size: 12px; overflow-wrap: anywhere; }
+/* Lo que está mal, junto al campo, al salir de él. */
+.adm .adm-field small.adm-field-wrong { grid-column: 1 / -1; color: var(--color-error); font-size: 13px; font-weight: 600; }
 .adm-label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--color-text-secondary); }
 .adm-files { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .adm-files li[data-file] { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 6px 10px; border: 1px solid var(--color-border-soft); border-radius: 8px; }
@@ -264,7 +287,7 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 /* Un campo que esta cuenta no puede cambiar se ve distinto, pero se lee igual de bien. */
 .adm-form input:disabled, .adm-form select:disabled, .adm-form textarea:disabled { border-style: dashed; background: transparent; color: var(--color-text-muted); -webkit-text-fill-color: currentColor; opacity: 1; cursor: not-allowed; }
 .adm ::placeholder { color: var(--color-text-muted); opacity: 1; }
-.adm input[aria-invalid="true"], .adm select[aria-invalid="true"], .adm textarea[aria-invalid="true"] { border-color: var(--color-error); }
+.adm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea)[aria-invalid="true"] { border-color: var(--color-error); }
 .adm-form { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
 .adm-form .wide { grid-column: 1 / -1; }
 .adm-form.is-pairs { grid-template-columns: repeat(auto-fit, minmax(min(max(320px, 40%), 100%), 1fr)); }
@@ -388,7 +411,7 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-list li:last-child { border-bottom: 0; }
 
 .adm-gate { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 20px; }
-.adm-login { width: min(460px, 100%); background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 14px; min-width: 0; overflow-wrap: anywhere; }
+.adm-login { width: min(460px, 100%); background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: 14px; padding: 28px; box-shadow: var(--d-lift); display: flex; flex-direction: column; gap: 14px; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 480px) { .adm-gate { padding: 14px; } .adm-login { padding: 20px; } }
 .adm-login h1 { margin: 0; font-size: 22px; }
 
@@ -495,7 +518,7 @@ a.adm-stat:hover { border-color: var(--color-accent); background: var(--color-su
 .adm-folders a[aria-current="true"] { background: var(--color-surface-raised); color: var(--color-text-primary); font-weight: 600; }
 .adm-media-main { min-width: 0; }
 .adm-media-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); }
-.adm-media-card { display: flex; flex-direction: column; border: 1px solid var(--color-border-soft); border-radius: 12px; overflow: hidden; background: var(--color-background); }
+.adm-media-card { display: flex; flex-direction: column; border: 1px solid var(--color-border-soft); border-radius: 12px; overflow: hidden; background: var(--color-background); box-shadow: var(--d-lift); }
 .adm-media-thumb { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; background: var(--color-surface-raised); }
 .adm-media-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .adm-media-thumb.is-logo { padding: 14px; background: repeating-conic-gradient(rgba(127, 127, 127, .16) 0 25%, transparent 0 50%) 0 0 / 16px 16px; }

@@ -1,6 +1,6 @@
 // Vistas de ventas: pedidos (lista, detalle y reembolso) y cupones.
 import { esc, money, day, clock, when, orderBadge, plural, codeBadge, codeState, couponDiscount, dateText, schoolDay, PROVIDERS } from '../core/format.js';
-import { field, select, check, formFoot, head, empty, noMatches, pager, downloadMenu, person, rowMenu, copyButton } from '../core/html.js';
+import { codeAttrs, field, select, check, formFoot, head, empty, noMatches, pager, downloadMenu, person, rowMenu, copyButton } from '../core/html.js';
 import { exportNote, filterBar, filterCheck, filterDate, filterSelect, filterSummary, hasFilters, listUrl, moreFilters, searchLabel } from '../core/filters.js';
 import { schoolToday } from '../../js/course-sale.js';
 import { tr, inLang, named, locale } from '../core/language.js';
@@ -128,7 +128,7 @@ export const couponsPage = ({ coupons, state = '' }) => {
 // `copy`: datos de otro cupón para empezar uno nuevo parecido.
 export const couponForm = (saved, copy = null) => couponFields(saved ?? copy, Boolean(saved));
 const couponFields = (coupon, editing) => `<form novalidate><h2>${editing ? `${tr('Editar', 'Edit')} ${esc(coupon.code)}` : tr('Nuevo cupón', 'New coupon')}</h2><div class="adm-form">
-    ${editing ? '' : field('code', tr('Código', 'Code'), '', { required: true, attrs: 'maxlength="40" autofocus style="text-transform:uppercase"', help: tr('Letras, números y guiones. Se guarda en mayúsculas.', 'Letters, numbers and hyphens. It is saved in capital letters.') })}
+    ${editing ? '' : field('code', tr('Código', 'Code'), '', { required: true, attrs: `maxlength="40" autofocus ${codeAttrs}`, help: tr('Letras, números y guiones. Se guarda en mayúsculas.', 'Letters, numbers and hyphens. It is saved in capital letters.') })}
     ${select('kind', tr('Tipo', 'Type'), [['percent', tr('Porcentaje', 'Percentage')], ['amount', tr('Monto fijo (USD)', 'Fixed amount (USD)')]], coupon?.kind ?? 'percent')}
     ${field('value', tr('Valor', 'Value'), coupon?.value ?? '', { type: 'number', required: true, attrs: 'min="0.01" step="0.01"', help: tr('Porcentaje de 1 a 100, o monto en dólares.', 'A percentage from 1 to 100, or an amount in dollars.') })}
     ${field('label_en', tr('Texto que ve la persona (inglés)', 'Text people see (English)'), coupon?.label_en, { attrs: 'maxlength="120"' })}${field('label_es', tr('Texto (español)', 'Text (Spanish)'), coupon?.label_es, { attrs: 'maxlength="120"' })}

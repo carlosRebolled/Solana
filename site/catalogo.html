@@ -71,14 +71,14 @@
                 </div>
                 <form method="dialog" class="cat-filters" id="catalog-filters" role="search" aria-label="Filter courses" data-en-label="Filter courses" data-es-label="Filtrar cursos">
                     <div class="cat-filter-grid">
-                        <label class="cat-field is-search"><span class="solo-amplio" data-en="Search" data-es="Buscar">Search</span><span class="solo-celular" data-en="What do you want to learn?" data-es="¿Qué quieres aprender?">What do you want to learn?</span><input id="catalog-search" type="search" enterkeyhint="search" placeholder="e.g. biodiversity" data-en-placeholder="e.g. biodiversity" data-es-placeholder="Ej. biodiversidad" autocomplete="off"></label>
+                        <div class="cat-field is-search"><label for="catalog-search"><span class="solo-amplio" data-en="Search" data-es="Buscar">Search</span><span class="solo-celular" data-en="What do you want to learn?" data-es="¿Qué quieres aprender?">What do you want to learn?</span></label><input id="catalog-search" type="search" enterkeyhint="search" placeholder="e.g. biodiversity" data-en-placeholder="e.g. biodiversity" data-es-placeholder="Ej. biodiversidad" autocomplete="off"><button class="cat-clear" id="catalog-clear" type="button" aria-label="Clear the search" data-en-label="Clear the search" data-es-label="Borrar la búsqueda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
                         <button class="cat-toggle" id="catalog-toggle" type="button" aria-expanded="false" aria-controls="catalog-school catalog-path catalog-level catalog-reset catalog-samples catalog-favorites">Filters</button>
                         <label class="cat-field is-school"><span data-en="School" data-es="Escuela">School</span><select id="catalog-school"></select></label>
-                        <label class="cat-field"><span data-en="Path" data-es="Ruta">Path</span><select id="catalog-path"></select></label>
-                        <label class="cat-field"><span data-en="Level" data-es="Nivel">Level</span><select id="catalog-level"></select></label>
+                        <label class="cat-field is-more fx-drop"><span data-en="Path" data-es="Ruta">Path</span><select id="catalog-path"></select></label>
+                        <label class="cat-field is-more fx-drop"><span data-en="Level" data-es="Nivel">Level</span><select id="catalog-level"></select></label>
                         <button class="cat-reset" id="catalog-reset" type="button" data-en="Clear" data-es="Limpiar">Clear</button>
                     </div>
-                    <div class="cat-checks">
+                    <div class="cat-checks is-more fx-drop">
                         <label class="cat-check"><input id="catalog-samples" type="checkbox"> <span data-en="Only available courses" data-es="Solo cursos disponibles">Only available courses</span></label>
                         <label class="cat-check"><input id="catalog-favorites" type="checkbox"> <span data-en="Only my favorites ♥" data-es="Solo mis favoritos ♥">Only my favorites ♥</span></label>
                     </div>

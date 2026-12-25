@@ -68,7 +68,7 @@ test('con servidor, a quien no tiene el curso no se le pide ningún video para s
     expect(videos.filter((name) => name !== 'campo-2.mp4')).toEqual([]);
     // La que sí puede ver le dice cuánto dura, y se suma a la otra.
     expect(videos).toContain('campo-2.mp4');
-    await expect(page.locator('#course-duration')).toHaveText(/^1:[45]\d$/);
+    await expect(page.locator('#course-duration')).toHaveText(/^1 min [45]\d s$/);
 });
 
 test.describe('pagos por abrir (servidor sin PayPal)', () => {
@@ -237,6 +237,7 @@ test.describe('niveles, precios y textos que vienen del servidor', () => {
         await level.click();
         await expect(page.locator('.home-course')).toHaveCount(1);
         await open(page, '/catalogo.html');
+        await page.locator('#catalog-toggle').click();
         await page.selectOption('#catalog-level', 'Avanzado');
         await expect(page.locator('.course-row')).toHaveCount(1);
         await setLanguage(page, 'en');
@@ -476,8 +477,19 @@ test('catálogo en el celular: los filtros se abren con un botón y los cursos q
     await page.evaluate(() => localStorage.removeItem('solara-a11y'));
     await page.setViewportSize({ width: 1024, height: 844 });
     await open(page, '/catalogo.html');
-    await expect(toggle).toBeHidden();
+    // En pantallas anchas el buscador, la escuela y «Limpiar» están siempre a la vista, y lo demás se abre con «Más filtros».
+    await setLanguage(page, 'es');
+    await expect(toggle).toHaveText('Más filtros');
+    const more = page.locator('#catalog-path, #catalog-level, .cat-checks');
+    for (const filter of await page.locator('#catalog-search, #catalog-school, #catalog-reset').all()) await expect(filter).toBeVisible();
+    for (const filter of await more.all()) await expect(filter).toBeHidden();
+    await toggle.press('Enter');
     for (const filter of await filters.all()) await expect(filter).toBeVisible();
+    // Con uno puesto en la dirección, ya están abiertos y el botón dice cuántos.
+    await open(page, '/catalogo.html?nivel=Intermedio');
+    await expect(page.locator('#catalog-level')).toHaveValue('Intermedio');
+    await expect(page.locator('#catalog-level')).toBeVisible();
+    await expect(toggle).toHaveText('Más filtros (1)');
 });
 
 test('catálogo: las escuelas sin cursos dicen «Próximamente» y al elegirlas no parecen un error', async ({ page }) => {
@@ -828,4 +840,37 @@ test('las fotos de 404 y Organizaciones se describen en el idioma elegido', asyn
     await page.addInitScript(() => localStorage.setItem('solara-language', '["en"]'));
     await open(page, '/organizaciones.html');
     await expect(page.locator('.org-hero-photo')).toHaveAttribute('alt', 'Cloud forest');
+});
+
+test('carrito: sin código, el error sale debajo del campo y nada lo tapa, tampoco con letra grande', async ({ page }) => {
+    for (const [width, height, scale] of [[1280, 800, 1], [390, 664, 1], [320, 640, 1.75]]) {
+        await page.setViewportSize({ width, height });
+        await page.addInitScript(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['campo'])));
+        await open(page, '/');
+        if (scale > 1) await page.evaluate((size) => { document.documentElement.setAttribute('data-a11y-scale', ''); document.documentElement.style.setProperty('--a11y-scale', size); }, scale);
+        await page.locator('#open-cart').click();
+        const field = page.locator('#cart-code');
+        const free = (node) => node.evaluate((element) => { const box = element.getBoundingClientRect(); return element.contains(document.elementFromPoint(box.left + 12, box.bottom - 4)); });
+        await field.focus();
+        expect(await free(field), `campo a ${width}`).toBe(true);
+        await page.locator('.cart-code button').click();
+        await expect(field).toBeFocused();
+        await expect(field).toHaveAccessibleDescription(/Escribe un código de descuento\.$/);
+        const error = page.locator('#cart-code-error');
+        expect((await error.boundingBox()).y - (await field.boundingBox()).y).toBeLessThan(140);
+        expect(await free(error), `error a ${width}`).toBe(true);
+        await expect(page.locator('#checkout-status')).toBeEmpty();
+        await field.fill('A');
+        await expect(error).toBeHidden();
+    }
+});
+
+test('portada: el certificado se promete con su condición, y capacitar al equipo dice «Próximamente»', async ({ page }) => {
+    await open(page, '/');
+    const said = await page.locator('body').textContent();
+    expect(said).toContain('si el curso tiene examen, apruébalo para recibir tu certificado');
+    expect(said).toContain('aprobar su examen si lo tiene, obtienes un certificado');
+    await expect(page.locator('.home-xp-items li').nth(1).locator('small')).toHaveText('Próximamente');
+    await open(page, '/organizaciones.html');
+    await expect(page.locator('.org-points')).toContainText('aprobar su examen si lo tiene, recibe su certificado');
 });

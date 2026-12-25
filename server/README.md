@@ -594,7 +594,7 @@ Los comandos de esta sección cambian la cuenta real de Cloudflare: **no probado
 
 ## PayPal: qué falta para encenderlo
 
-**Hoy está apagado a propósito: Solara todavía no tiene cuenta oficial de PayPal.** El código está completo. Sin claves, el sitio no cobra, y el panel → Ajustes del sitio lo muestra sin configurar.
+**Hoy está apagado a propósito: ya hay una cuenta de PayPal Business y funciona en modo de prueba; faltan las claves reales y publicar el sitio.** El código está completo. Sin claves, el sitio no cobra, y el panel → Ajustes del sitio lo muestra sin configurar.
 
 1. **Crea la cuenta** de PayPal Business de la escuela en [paypal.com](https://www.paypal.com/business).
 2. **Crea la app** en [developer.paypal.com](https://developer.paypal.com) → «Apps & Credentials». Ahí están el **Client ID** y el **Secret**, unos de prueba («Sandbox») y otros reales («Live»).
@@ -625,7 +625,7 @@ Los comandos de esta sección cambian la cuenta real de Cloudflare: **no probado
 
 6. **Comprueba** con una compra real y reembólsala desde el panel. Guarda también el cambio de `server/wrangler.jsonc` en git: si se pierde, la siguiente publicación apaga los pagos.
 
-Los pasos 3 a 6 no se probaron aquí con PayPal real; las reglas del comando sí tienen pruebas (`tests/unit/paypalKeys.test.mjs`).
+El paso 3 se probó con PayPal Sandbox el 24 de diciembre de 2026: pago con tarjeta sin cuenta de PayPal, tarjeta rechazada y reembolso desde el panel. Los pasos 4 a 6 no se han probado; las reglas del comando sí tienen pruebas (`tests/unit/paypalKeys.test.mjs`). En Sandbox, con dirección de Costa Rica, funcionó la [tarjeta de prueba](https://developer.paypal.com/tools/sandbox/card-testing/) Mastercard; las Visa dieron rechazo.
 
 **Qué falta, según el servidor.** `GET /api/admin/settings` lo dice en `paypal.missing`:
 
@@ -643,6 +643,15 @@ Los pasos 3 a 6 no se probaron aquí con PayPal real; las reglas del comando sí
 - la tarea diaria le pregunta a PayPal por los cobros que siguen sin respuesta (hasta 5 cada día) y da el acceso, cierra el pedido o lo deja en revisión.
 
 Si PayPal no deja crear el aviso, el comando guarda lo demás y explica cómo crearlo a mano. Los 8 eventos son `PAYMENT.CAPTURE.COMPLETED`, `.PENDING`, `.DENIED`, `.DECLINED`, `.REFUNDED` y `.REVERSED`, y `CUSTOMER.DISPUTE.CREATED` y `.RESOLVED`.
+
+**Pagar con tarjeta sin cuenta de PayPal** (consultado el 24 de diciembre de 2026):
+
+- Hay que activar «Pago como usuario no registrado» («PayPal account optional») en la cuenta Business: Configuración de la cuenta → Pagos en sitio web → Preferencias del sitio web.
+- Costa Rica está en la [lista de PayPal](https://developer.paypal.com/docs/archive/payments/guest-payments/supported-countries/), pero esa lista habla de sus botones antiguos. Falta confirmarlo con una compra real.
+- PayPal puede pedir a algunas personas que inicien sesión o creen una cuenta, aunque la opción esté activa.
+- Los campos de tarjeta dentro de la página (Expanded Checkout) [no están disponibles para Costa Rica](https://developer.paypal.com/expanded/eligibility).
+
+**Si el banco rechaza la tarjeta,** no se cobra nada, el pedido sigue abierto y PayPal se abre otra vez para elegir otra.
 
 **Para apagar los pagos otra vez,** pon `PAYPAL_ENV` en `"sandbox"` en `server/wrangler.jsonc` y vuelve a publicar.
 

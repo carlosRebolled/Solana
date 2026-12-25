@@ -1,5 +1,5 @@
 // Elegir o cambiar la fecha de algo que sale solo: artículos y avisos.
-import { dialog } from '../core/ui.js';
+import { atWork, dialog } from '../core/ui.js';
 import { tr } from '../core/language.js';
 import { ScheduleProblem, scheduleMoment } from '../../js/schedule-rules.js';
 import { inEnglish } from '../../js/server-messages.js';
@@ -33,5 +33,5 @@ export function reschedule({ save, stop, ahead, ...content }) {
     const form = box.querySelector('form');
     saySchedule(form, { ahead });
     const button = form.querySelector('[data-stop]');
-    button.addEventListener('click', async () => { button.disabled = true; try { if (await stop()) box.close(); } finally { button.disabled = false; } });
+    button.addEventListener('click', async () => { const ready = atWork(button); try { if (await stop()) box.close(); } finally { ready(); } });
 }

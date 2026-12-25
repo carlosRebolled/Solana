@@ -44,7 +44,41 @@ test.describe('ficha del curso', () => {
         // El temario que se quitó no vuelve: del programa solo queda el botón que descarga el PDF.
         await expect(page.locator('main').getByText(/syllabus/i)).toHaveText(['Download the syllabus (PDF)']);
         await expect(page.locator('.postmark')).toHaveCount(0);
+        // Con las clases cerradas no se ofrece reproducir: la foto dice cómo se abren.
+        await expect(page.locator('#preview-play')).toBeHidden();
+        await expect(page.locator('#preview-caption')).toHaveText('Lessons unlock when you buy the course');
+        await expect(page.locator('#course-duration')).toHaveText('24 s');
+        await expect(page.locator('#practice-list li')).toHaveCount(2);
+    });
+
+    test('con el curso ya abierto sí se puede reproducir la primera clase', async ({ page }) => {
+        await open(page, '/curso.html?curso=campo', { session: true });
         await expect(page.locator('#preview-play')).toBeVisible();
+        await page.locator('#preview-play').click();
+        await expect(page.locator('#lesson-preview video')).toHaveCount(1);
+    });
+
+    test('programa en PDF: el error sale al salir del campo, sin mover el foco, y al corregirlo se quita', async ({ page }) => {
+        await open(page, '/curso.html?curso=campo');
+        await page.locator('#course-syllabus').click();
+        const dialog = page.locator('#syllabus-dialog');
+        await expect(dialog.getByLabel('Nombre')).toBeFocused();
+        // Un campo vacío que solo se recorrió no se reclama.
+        await page.keyboard.press('Tab');
+        await expect(dialog.locator('#syllabus-message')).toBeEmpty();
+        const email = dialog.getByLabel('Correo electrónico');
+        await email.fill('ana@');
+        await page.keyboard.press('Tab');
+        await expect(dialog.locator('#syllabus-message')).toHaveText('Escribe un correo válido.');
+        await expect(email).toHaveAttribute('aria-invalid', 'true');
+        await expect(email).not.toBeFocused();
+        await email.fill('ana@example.com');
+        await expect(email).not.toHaveAttribute('aria-invalid');
+        await dialog.getByLabel('Nombre').fill('Ana Mora');
+        await expect(dialog.getByRole('checkbox')).not.toBeChecked();
+        const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Descargar PDF' }).click()]);
+        expect(file.suggestedFilename()).toBe('solara-programa-campo.pdf');
+        await expect(dialog.locator('.notify-done')).toBeFocused();
     });
 
     test('«Compartir» copia el enlace del curso', async ({ page, context }) => {
@@ -72,14 +106,35 @@ test.describe('catálogo', () => {
         await expect(stops.nth(0).locator('a')).toHaveAttribute('href', /clase\.html|campus\.html/);
     });
 
-    test('en el celular los cursos van antes que el sendero', async ({ page }) => {
-        await page.setViewportSize({ width: 390, height: 844 });
+    test('los cursos van antes que el sendero que se sugiere; con una ruta elegida, su sendero va primero', async ({ page }) => {
+        for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 }]) {
+            await page.setViewportSize(viewport);
+            const tops = async (path) => {
+                await open(page, path);
+                await expect(page.locator('.cat-trail')).toBeVisible();
+                expect(await noOverflow(page)).toBe(0);
+                return Promise.all(['.course-row', '.cat-trail'].map(async (part) => (await page.locator(part).first().boundingBox()).y));
+            };
+            const [row, trail] = await tops('/catalogo.html');
+            expect(row).toBeLessThan(viewport.height);
+            expect(trail).toBeGreaterThan(row);
+            const [chosenRow, chosenTrail] = await tops('/catalogo.html?ruta=observador-de-campo');
+            expect(chosenTrail).toBeLessThan(chosenRow);
+        }
+    });
+
+    test('buscar algo que no hay lo dice con sus palabras, y la equis borra la búsqueda y deja el foco ahí', async ({ page }) => {
         await open(page, '/catalogo.html');
-        const row = await page.locator('.course-row').first().boundingBox();
-        const trail = await page.locator('.cat-trail').boundingBox();
-        expect(row.y).toBeLessThan(844);
-        expect(trail.y).toBeGreaterThan(row.y);
-        expect(await noOverflow(page)).toBe(0);
+        const clear = page.getByRole('button', { name: 'Borrar la búsqueda' });
+        await expect(clear).toBeHidden();
+        await page.locator('#catalog-search').fill('<b>kayak');
+        await expect(page.locator('.cat-empty p')).toHaveText('No encontramos cursos sobre «<b>kayak».');
+        await expect(page.locator('.cat-empty [data-open-help]')).toBeVisible();
+        await expect(page.locator('#catalog-count')).toHaveText('0 cursos');
+        await clear.click();
+        await expect(page.locator('#catalog-search')).toHaveValue('');
+        await expect(page.locator('#catalog-search')).toBeFocused();
+        await expect(page.locator('#catalog-count')).toHaveText('3 cursos');
     });
 
     test('escuela con cursos: su cabecera y las demás escuelas; sin cursos: dos lecturas y pedir un tema', async ({ page }) => {

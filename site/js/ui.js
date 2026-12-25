@@ -17,6 +17,7 @@ import { hasAccess, continueCourse, isLessonUnlocked } from './entitlements.js';
 import { schoolToday, launchText } from './course-sale.js';
 import { catalogFailed, paymentsSoon } from './site-status.js';
 import { photoAttrs } from './photos.js';
+import { working } from './feel.js';
 const findSchoolId = (id) => findSchoolEntry(id)?.id;
 
 export const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es');
@@ -228,15 +229,6 @@ export function courseCardUI(course, { pathId } = {}) {
         </div>
     </a></div>`;
 }
-
-// «Escríbenos»: abre el chat de ayuda si la página lo tiene; si no, el enlace lleva a «Escríbenos».
-document.addEventListener('click', (event) => {
-    if (!event.target.closest('[data-open-help]')) return;
-    const bubble = document.querySelector('.help-bubble');
-    if (!bubble) return;
-    event.preventDefault();
-    if (bubble.getAttribute('aria-expanded') !== 'true') bubble.click();
-});
 
 // Íconos del pie (trazo de 1.8, como el resto del sitio).
 const footerIcon = (paths) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
@@ -460,7 +452,7 @@ export async function endSession() {
 const personIcon = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
 // Menú de la cuenta: se despliega debajo de «Mi campus» cuando hay una sesión abierta.
-const accountMenu = Object.assign(document.createElement('div'), { id: 'account-menu', className: 'account-menu', hidden: true });
+const accountMenu = Object.assign(document.createElement('div'), { id: 'account-menu', className: 'account-menu fx-drop', hidden: true });
 accountMenu.setAttribute('role', 'group');
 const accountCaret = '<svg class="account-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const accountItems = () => [...accountMenu.querySelectorAll('a, button')];
@@ -513,14 +505,14 @@ function drawAccountMenu() {
 async function signOut(button) {
     const message = accountMenu.querySelector('.account-menu-error');
     message.textContent = '';
-    button.disabled = true;
+    const ready = working(button, tr('Cerrando sesión…', 'Signing out…'));
     try {
         if (await endSession()) { location.reload(); return; }
     } catch (error) {
         // La sesión sigue abierta: se dice qué pasó y se puede volver a intentar.
         message.textContent = error.message;
     }
-    button.disabled = false;
+    ready();
     button.focus();
 }
 
@@ -627,12 +619,15 @@ function canonicalForParams() {
 }
 onLanguage(() => { try { canonicalForParams(); } catch { /* identificador desconocido */ } });
 
-// Alto del aviso en --env-banner-h, para que las barras laterales fijas no se corten abajo.
-function watchBannerHeight(node) {
-    const update = () => document.documentElement.style.setProperty('--env-banner-h', `${node.offsetHeight}px`);
+// Guarda el alto de una barra en una variable de la página y lo mantiene al día (cambia con el ancho y el tamaño de letra).
+function watchHeight(node, name) {
+    const update = () => document.documentElement.style.setProperty(name, `${node.offsetHeight}px`);
     update();
     if ('ResizeObserver' in window) new ResizeObserver(update).observe(node);
 }
+// El encabezado fijo: lo que se lleva a la vista queda debajo de él.
+const topBar = document.querySelector('.d-top');
+if (topBar) watchHeight(topBar, '--top-bar');
 
 // Aviso del entorno arriba de la página (demostración o local). En producción no hay aviso.
 let watchedBanner = null;
@@ -655,7 +650,7 @@ export function renderEnvironmentBanner() {
     // El alto se empieza a medir una sola vez: esta función corre en cada cambio de idioma.
     if (node !== watchedBanner) {
         watchedBanner = node;
-        watchBannerHeight(node);
+        watchHeight(node, '--env-banner-h'); // para que las barras laterales fijas no se corten abajo
     }
 }
 

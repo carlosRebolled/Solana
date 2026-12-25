@@ -381,7 +381,7 @@ export function setupInbox(shared) {
     tools = shared;
     setupPopups();
     // Recién publicado el sitio, el navegador puede traer la página anterior del campus, que no tiene esta ventana.
-    if (!panel()) document.body.insertAdjacentHTML('beforeend', '<dialog class="campus-inbox" id="campus-inbox" aria-labelledby="inbox-title"><div class="inbox-panel"></div><p class="sr-only" role="status" data-inbox-live></p></dialog>');
+    if (!panel()) document.body.insertAdjacentHTML('beforeend', '<dialog class="campus-inbox fx-drop" id="campus-inbox" aria-labelledby="inbox-title"><div class="inbox-panel"></div><p class="sr-only" role="status" data-inbox-live></p></dialog>');
     panel().addEventListener('close', () => { for (const bell of document.querySelectorAll('[data-inbox-toggle]')) bell.setAttribute('aria-expanded', 'false'); });
     addEventListener('resize', () => { if (panel().open && sheet.matches !== panel().matches(':modal')) closePanel({ focus: false }); position(); });
     document.addEventListener('keydown', (event) => {

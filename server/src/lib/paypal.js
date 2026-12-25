@@ -40,7 +40,7 @@ async function accessToken(env) {
     return (await response.json()).access_token;
 }
 
-async function call(env, path, { method = 'POST', body, requestId } = {}) {
+async function call(env, path, { method = 'POST', body, raw, requestId } = {}) {
     const token = await accessToken(env);
     const response = await request(`${base(env)}${path}`, {
         method,
@@ -49,7 +49,7 @@ async function call(env, path, { method = 'POST', body, requestId } = {}) {
             'Content-Type': 'application/json',
             ...(requestId ? { 'PayPal-Request-Id': requestId } : {})
         },
-        body: body ? JSON.stringify(body) : undefined
+        body: raw ?? (body ? JSON.stringify(body) : undefined)
     }, 'paypal_unknown');
     const data = await response.json().catch(() => null);
     if (response.ok && data) return data;
@@ -89,10 +89,13 @@ export function createPaypalOrder(env, order, items) {
 const orderPath = (paypalOrderId) => `/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}`;
 
 // Cobra la orden aprobada. Si no llega la respuesta se pide otra vez con la misma clave: PayPal contesta lo mismo sin
-// cobrar de nuevo. Si el segundo intento tampoco dice nada del cobro (por ejemplo, PayPal no dio el permiso para pedirlo),
+// cobrar de nuevo. Cada intento de la persona lleva su clave, para que elegir otra tarjeta no repita el rechazo de la
+// anterior; aun así no hay dos cobros, porque PayPal cobra cada orden una sola vez.
+// Si el segundo intento tampoco dice nada del cobro (por ejemplo, PayPal no dio el permiso para pedirlo),
 // sigue sin saberse si el primero cobró. Si dice que ya estaba cobrada, se lee cómo quedó.
 export const capturePaypalOrder = (env, paypalOrderId) => {
-    const capture = () => call(env, `${orderPath(paypalOrderId)}/capture`, { requestId: `capture-${paypalOrderId}`, body: {} });
+    const requestId = `capture-${paypalOrderId}-${crypto.randomUUID().slice(0, 8)}`;
+    const capture = () => call(env, `${orderPath(paypalOrderId)}/capture`, { requestId, body: {} });
     return capture()
         .catch((error) => { if (error.code !== 'paypal_unknown') throw error; return capture().catch((again) => { throw again.answered ? again : error; }); })
         .catch((error) => {
@@ -108,20 +111,19 @@ export const findPaypalOrder = (env, paypalOrderId) => call(env, orderPath(paypa
 // Sin monto, PayPal devuelve lo que falte: el total o, si ya hubo un reembolso parcial, el resto.
 export const refundPaypalCapture = (env, captureId) => call(env, `/v2/payments/captures/${encodeURIComponent(captureId)}/refund`, { requestId: `refund-${captureId}`, body: {} });
 
-// Verifica la firma de un webhook con la API de PayPal.
-export async function verifyWebhook(env, request, body) {
+// Verifica la firma de un webhook con la API de PayPal. `raw` es el aviso tal como llegó: PayPal pide devolverlo exacto,
+// porque leerlo y volver a escribirlo puede cambiarlo (un acento, un número) y la firma ya no coincide.
+export async function verifyWebhook(env, request, raw) {
     if (!env.PAYPAL_WEBHOOK_ID) return false;
     const headers = request.headers;
-    const result = await call(env, '/v1/notifications/verify-webhook-signature', {
-        body: {
-            auth_algo: headers.get('PAYPAL-AUTH-ALGO'),
-            cert_url: headers.get('PAYPAL-CERT-URL'),
-            transmission_id: headers.get('PAYPAL-TRANSMISSION-ID'),
-            transmission_sig: headers.get('PAYPAL-TRANSMISSION-SIG'),
-            transmission_time: headers.get('PAYPAL-TRANSMISSION-TIME'),
-            webhook_id: env.PAYPAL_WEBHOOK_ID,
-            webhook_event: body
-        }
+    const fields = JSON.stringify({
+        auth_algo: headers.get('PAYPAL-AUTH-ALGO'),
+        cert_url: headers.get('PAYPAL-CERT-URL'),
+        transmission_id: headers.get('PAYPAL-TRANSMISSION-ID'),
+        transmission_sig: headers.get('PAYPAL-TRANSMISSION-SIG'),
+        transmission_time: headers.get('PAYPAL-TRANSMISSION-TIME'),
+        webhook_id: env.PAYPAL_WEBHOOK_ID
     });
+    const result = await call(env, '/v1/notifications/verify-webhook-signature', { raw: `${fields.slice(0, -1)},"webhook_event":${raw}}` });
     return result.verification_status === 'SUCCESS';
 }

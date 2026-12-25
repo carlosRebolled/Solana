@@ -20,9 +20,9 @@ import { saveWaitingNote, refreshNotes, noteHint } from './notebook.js';
 import { readProfile, saveProfile, displayName, initials, validEmail, countries, avatarColors, interestOptions, profileKey, avatarMarkup } from './profile.js';
 import { cropPhoto, photoProblem } from './photo-crop.js';
 import { accountSections, setupAccountUI } from './campus-account.js';
-import { creditsView, creditsChip, reviewBlock, setupCreditsUI, earnedToast } from './campus-credits.js';
+import { creditsView, creditsChip, popCredits, reviewBlock, setupCreditsUI, earnedToast } from './campus-credits.js';
 import { watchCredits, rules, tasks, creditState, creditsText, number as creditNumber } from './rewards.js';
-import { examsLeft, titleOf } from './coursework.js';
+import { examsLeft, onWork, titleOf, work } from './coursework.js';
 import { verifyUrl, linkedinUrl, demoFolio, normalizeFolio, loadCertificates } from './certificates.js';
 import { drawProgressCard, shareOrDownload } from './progress-card.js';
 import { readFavorites, favoriteButton, postKey, loadPostTitles } from './favorites.js';
@@ -31,7 +31,8 @@ import { showToast } from './toasts.js';
 import { ask, askUnsaved, guardLinks, submitAndWait } from './ask.js';
 import { UNIVERSITY, setupUniversity, requirementsList, sessionsCard } from './campus-university.js';
 import { planDraft, studyGoal } from './campus-calendar.js';
-import { signInHref } from './campus-kit.js';
+import { imageText, making, pdfText, relay, signInHref } from './campus-kit.js';
+import { checkOnLeave, shake, swapText } from './feel.js';
 import { daysBox } from './campus-days.js';
 import { passportStrip, passportLink, stampThumb } from './campus-passport.js';
 import { chatView, chatReady, setupChat, chatButton } from './campus-chat.js';
@@ -144,9 +145,6 @@ const ICONS = {
     shield: '<path d="M12 3 5 6v5c0 4.6 2.9 8 7 10 4.1-2 7-5.4 7-10V6Z"/><path d="m9 11.8 2.2 2.2 4-4.2"/>'
 };
 const icon = (name, extra = '') => `<svg class="cp-icon${extra ? ` ${extra}` : ''}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
-// Aviso visible en lo que todavía no existe (se muestra como en el diseño, sin funcionar).
-const soonNote = () => `<span class="d-soon-note">${tr('Próximamente', 'Coming soon')}</span>`;
-const soonAttrs = () => `aria-disabled="true" data-soon title="${tr('Próximamente', 'Coming soon')}"`;
 const schoolName = (course) => { const school = schools.find((entry) => entry.topic === course.topic); return school ? t(school.title) : ''; };
 // Tarjeta de dato (etiqueta en mayúsculas, ícono y valor con letra de título).
 const statCard = (label, value, name, id = '') => `<div><dt><span>${label}</span>${icon(name)}</dt><dd${id ? ` id="${id}"` : ''}>${value}</dd></div>`;
@@ -391,7 +389,8 @@ const hiddenNotices = () => { try { const list = JSON.parse(sessionStorage.getIt
 function newsSection(items) {
     const hidden = hiddenNotices();
     const until = hidden.filter((id) => id.startsWith('hasta:')).map((id) => id.slice(6)).sort().at(-1) ?? '';
-    const rows = campusNews(items).filter((notice) => (notice.computed ? !hidden.includes(notice.id) : notice.date > until)).slice(0, 4);
+    // Con tareas por hacer, que van justo antes, bastan dos: el resto está en la bandeja.
+    const rows = campusNews(items).filter((notice) => (notice.computed ? !hidden.includes(notice.id) : notice.date > until)).slice(0, !isPhone() && todoSize() ? 2 : 4);
     const waiting = !inboxSettled() && !hidden.length;
     if (!rows.length && !waiting) return '';
     return `<section class="campus-notices" aria-labelledby="notices-title">
@@ -472,8 +471,15 @@ function finishedOn(id, write = shortDay) {
 }
 // Todo terminado: el último curso que se completó, con su certificado si ya se emitió y no está anulado.
 function finishView(items) {
-    const done = certificateList(items).filter(({ item }) => item?.status === 'done').sort((a, b) => Boolean(a.cert?.revoked) - Boolean(b.cert?.revoked) || b.item.recent - a.item.recent);
+    const waits = ({ item, cert }) => !cert && examsLeft(item.id).length > 0;
+    // Primero el que todavía espera algo de la persona: un examen por aprobar.
+    const done = certificateList(items).filter(({ item }) => item?.status === 'done').sort((a, b) => waits(b) - waits(a) || Boolean(a.cert?.revoked) - Boolean(b.cert?.revoked) || b.item.recent - a.item.recent);
     const [{ item, cert }] = done;
+    const [exam] = waits(done[0]) ? examsLeft(item.id) : [];
+    if (exam) {
+        return finishCard({ item, paper: false, date: finishedOn(item.id, day), exam: { href: `#tareas/${encodeURIComponent(exam.id)}` }, next: nextOnPaths(items)[0],
+            text: `${tr('Terminaste las clases. Para tu certificado falta aprobar:', 'You finished the lessons. To get your certificate, you still need to pass:')} <strong>${esc(titleOf(exam))}</strong>` }, { icon, courseHref: catalogHref });
+    }
     const wait = !cert && ['loading', 'slow'].includes(certStatus) ? ` ${tr('Estamos preparando tu certificado: aparecerá aquí.', 'We are preparing your certificate: it will show up here.')}` : '';
     return finishCard({ item, paper: !cert?.revoked, date: finishedOn(item.id, day), text: `${homeDoneText(items)}${wait}`, next: nextOnPaths(items)[0] }, { icon, courseHref: catalogHref });
 }
@@ -493,7 +499,7 @@ function homeView(items) {
     const sorted = [...items].sort(byStudy);
     const steps = firstSteps(items);
     const trail = trailSection(items, { icon, opensText, doneOn: finishedOn, links: { course: catalogHref, lesson: (item) => playerHref(item.id, item.next) } });
-    const place = arrange({ courses: items.length, steps: Boolean(steps), trail: Boolean(trail), events: activityEvents(), todo: todoSize() });
+    const place = arrange({ courses: items.length, steps: Boolean(steps), trail: Boolean(trail), events: activityEvents() });
     const fresh = !items.length && !resting.length;
 
     const stats = `<dl class="campus-stats">
@@ -515,7 +521,7 @@ function homeView(items) {
             <section class="campus-box" aria-labelledby="badges-title"><div class="campus-section-head is-tight"><h2 id="badges-title">${tr('Pasaporte de campo', 'Field passport')}</h2>${passportLink(badgeState)}</div>
                 ${passportStrip(badgeState)}</section>
             </div>`;
-    const rail = `<div class="home-rail">${place.todo === 'rail' ? todoBox() : ''}${weekCard(items)}
+    const rail = `<div class="home-rail">${weekCard(items)}
             ${stamps}${!fresh && place.feed === 'rail' ? feed : ''}</div>`;
 
     const top = `<section class="campus-box campus-hello">
@@ -549,17 +555,18 @@ function homeView(items) {
         const order = fresh ? [top, forYou, steps, todoBox(), weekCard(items), news, stamps, stats] : [top, todoBox(), steps, weekCard(items), news, mine, trail, stamps, stats, forYou];
         return `<div class="campus-home is-phone" data-state="${fresh ? 'new' : finished ? 'done' : 'studying'}">${order.join('')}</div>`;
     }
+    // Al lado de la clase para seguir (o debajo): primero lo que hay que hacer y después lo nuevo.
     const hello = `<div class="home-top">${top}
-        ${news}</div>`;
+        <div class="home-side">${todoBox()}${news}</div></div>`;
     // Quien acaba de llegar ve primero qué puede estudiar; las cifras en cero y las listas vacías van al final.
     if (fresh) {
         return `<div class="campus-home" data-state="new">${hello}
-        <div class="home-mid"><div class="home-main">${place.todo === 'main' ? todoBox() : ''}${forYou}${steps}</div>${rail}</div>
+        <div class="home-mid"><div class="home-main">${forYou}${steps}</div>${rail}</div>
         ${stats}
         <div class="campus-two">${mine}${feed}</div></div>`;
     }
     return `<div class="campus-home" data-state="${finished ? 'done' : 'studying'}">${hello}
-        <div class="home-mid"><div class="home-main">${stats}${place.todo === 'main' ? todoBox() : ''}${steps}${mine}${place.trail === 'main' ? trail : ''}</div>${rail}</div>
+        <div class="home-mid"><div class="home-main">${stats}${steps}${mine}${place.trail === 'main' ? trail : ''}</div>${rail}</div>
         ${place.trail === 'wide' ? trail : ''}
         ${forYou}
         ${place.feed === 'wide' ? feed : ''}</div>`;
@@ -737,7 +744,7 @@ function certificateList(items) {
 // Los que valen hoy (emitidos y sin anular). null mientras no se sabe: «—» en vez de un cero que no es cierto.
 const validCertificates = (items) => (backend && !issued ? null : certificateList(items).filter(({ cert }) => cert && !cert.revoked).length);
 const certificateStat = (items) => `${validCertificates(items) ?? '—'}<small>/${Math.max(items.length, certificateList(items).length)}</small>`;
-const homeDoneText = (items) => (validCertificates(items) === 0
+const homeDoneText = (items) => (!validCertificates(items) // sin saber cuántos hay, tampoco se ofrecen
     ? tr('Completaste todas tus clases.', 'You completed every lesson.')
     : tr('Completaste todas tus clases. Puedes descargar tus certificados.', 'You completed every lesson. You can get your certificates.'));
 
@@ -760,7 +767,7 @@ function certificateActions(item, cert) {
         <button class="btn btn-outline" type="button" data-certificate="${id}">${icon('eye')} ${tr('Ver en grande', 'View full size')}</button>
         <button class="btn btn-outline" type="button" data-certificate-share="${id}">${icon('upload')} ${tr('Compartir', 'Share')}</button>
         ${share}
-        <button class="btn btn-outline" type="button" data-copy-verify="${esc(verifyUrl(cert.folio))}">${icon('copy')} ${tr('Copiar enlace de verificación', 'Copy verification link')}</button>`;
+        <button class="btn btn-outline" type="button" data-copy-verify="${esc(verifyUrl(cert.folio))}">${icon('copy')} <span data-label>${tr('Copiar enlace de verificación', 'Copy verification link')}</span></button>`;
 }
 
 // Un certificado: el diploma en pequeño y, al lado, su estado, sus datos y qué hacer con él.
@@ -769,13 +776,14 @@ function certificateCard({ id, item, cert }) {
     const title = certificateTitle(id, item, cert);
     const lessons = cert?.lessons ?? item?.total ?? 0;
     const revoked = Boolean(cert?.revoked);
+    const exams = !cert && item ? examsLeft(item.id).length : 0;
     return `<li class="campus-cert" data-ready="${Boolean(cert) && !revoked}" data-revoked="${revoked}">
                 <div class="cert-paper">
                     ${diplomaPreview(id, title)}
                     ${revoked ? `<span class="cert-paper-void">${tr('Anulado', 'Revoked')}</span>` : ''}
                 </div>
                 <div class="cert-side">
-                    <p class="cert-state" data-state="${revoked ? 'revoked' : cert ? 'valid' : 'waiting'}">${icon(revoked ? 'close' : cert ? 'shield' : 'clock')} ${revoked ? tr('Anulado', 'Revoked') : !cert ? tr('En emisión', 'Being issued') : cert.demo ? tr('De demostración', 'Demo') : tr('Emitido y verificable', 'Issued and verifiable')}</p>
+                    <p class="cert-state" data-state="${revoked ? 'revoked' : cert ? 'valid' : 'waiting'}">${icon(revoked ? 'close' : cert ? 'shield' : 'clock')} ${revoked ? tr('Anulado', 'Revoked') : exams ? (exams === 1 ? tr('Falta un examen', 'One exam to go') : tr(`Faltan ${exams} exámenes`, `${exams} exams to go`)) : !cert ? tr('En emisión', 'Being issued') : cert.demo ? tr('De demostración', 'Demo') : tr('Emitido y verificable', 'Issued and verifiable')}</p>
                     <h3>${esc(title)}</h3>
                     <dl class="cert-facts">
                         <div><dt>${tr('Clases', 'Lessons')}</dt><dd>${cert && !cert.demo ? lessons : `${item.completed}/${item.total}`}</dd></div>
@@ -811,14 +819,14 @@ function certificatesView(items) {
                 : backend && !issued ? (certStatus === 'failed'
                     ? `<div class="campus-empty is-row" id="certs-problem"><p>${tr('No pudimos cargar tus certificados. Revisa tu conexión y vuelve a intentarlo.', 'We couldn’t load your certificates. Check your connection and try again.')}</p>${certsRetry()}</div>`
                     : `<p class="campus-quiet" role="status">${tr('Cargando tus certificados…', 'Loading your certificates…')}</p>`)
-                : emptyState({ icon: 'award', art: 'monteverde', title: tr('Tu primer certificado te espera', 'Your first certificate is waiting'), text: tr('Todavía no tienes certificados. Completa todas las clases de un curso para desbloquear su certificado de finalización.', 'You have no certificates yet. Complete every lesson of a course to unlock its certificate of completion.'), href: items.length ? '#cursos' : '#catalogo', link: items.length ? tr('Ir a mis cursos', 'Go to my courses') : tr('Ver el catálogo', 'Browse the catalog') })}
+                : emptyState({ icon: 'award', art: 'monteverde', title: tr('Tu primer certificado te espera', 'Your first certificate is waiting'), text: tr('Todavía no tienes certificados. Completa todas las clases de un curso y, si tiene examen, apruébalo para desbloquear su certificado de finalización.', 'You have no certificates yet. Complete every lesson of a course and, if it has an exam, pass it to unlock its certificate of completion.'), href: items.length ? '#cursos' : '#catalogo', link: items.length ? tr('Ir a mis cursos', 'Go to my courses') : tr('Ver el catálogo', 'Browse the catalog') })}
         </section>
         ${pending.length ? `<section class="campus-box" aria-labelledby="certs-next-title">
             <div class="campus-section-head is-tight"><h2 id="certs-next-title">${tr('En progreso hacia tu próximo certificado', 'On your way to your next certificate')}</h2><span class="campus-count">${overall}% ${tr('completado', 'complete')}</span></div>
             <ul class="campus-cert-next">${pending.map((item) => `<li class="campus-sub-box" data-ready="false">
                 <div><p class="campus-eyebrow">${item.total - item.completed === 1 ? tr('Falta 1 clase', '1 lesson to go') : tr(`Faltan ${item.total - item.completed} clases`, `${item.total - item.completed} lessons to go`)}</p>
                     <strong>${esc(item.text.title)}</strong>
-                    <small>${item.total === 1 ? tr('Completa la clase para desbloquear tu certificado de finalización.', 'Complete the lesson to unlock your certificate of completion.') : tr(`Completa las ${item.total} clases para desbloquear tu certificado de finalización.`, `Complete all ${item.total} lessons to unlock your certificate of completion.`)}</small>
+                    <small>${item.total === 1 ? tr('Completa la clase', 'Complete the lesson') : tr(`Completa las ${item.total} clases`, `Complete all ${item.total} lessons`)}${examToo(item, tr('aprueba', 'pass'))} ${tr('para desbloquear tu certificado de finalización.', 'to unlock your certificate of completion.')}</small>
                     <span class="cpl-bar" aria-hidden="true"><span style="width:${item.percent}%"></span></span></div>
                 ${opensText(item.course) ? opensNote(item.course) : `<a class="btn btn-primary btn-small" href="${lessonHref(item.id, item.next)}">${item.status === 'new' ? tr('Empezar curso', 'Start course') : tr('Continuar curso', 'Continue course')} ${icon('arrow')}</a>`}
             </li>`).join('')}</ul>
@@ -989,12 +997,17 @@ const closedStage = (item) => `<section class="aula-player" id="aula-player" ari
 
 // Estado del certificado al pie del temario. Con servidor manda lo que ya se emitió: puede estar anulado, y sigue
 // valiendo si después se agregó una clase al curso.
+// Lo que falta además de las clases, si el curso tiene exámenes sin aprobar.
+const examToo = (item, pass) => ({ 0: '', 1: tr(` y ${pass} su examen`, ` and ${pass} its exam`) }[examsLeft(item.id).length] ?? tr(` y ${pass} sus exámenes`, ` and ${pass} its exams`));
+
 function certificateBox(item) {
     const cert = backend || item.status === 'done' ? certificateOf(item) : null;
     const station = icon('award', 'solo-celular'); // en el celular es la última estación del temario
     if (cert?.revoked) return `<div class="ws-cert is-revoked">${station}<strong>${tr('Certificado anulado', 'Certificate revoked')}</strong><span>${tr('Ya no es válido. Escríbenos si crees que es un error.', 'It is no longer valid. Write to us if you think this is a mistake.')}</span></div>`;
+    const [exam] = !cert && item.status === 'done' ? examsLeft(item.id) : [];
+    if (exam) return `<div class="ws-cert">${station}<strong>${tr('Certificado: falta un examen', 'Certificate: one exam to go')}</strong><a class="btn btn-primary btn-small" href="#tareas/${encodeURIComponent(exam.id)}">${tr('Ir al examen', 'Go to the exam')}</a></div>`;
     if (cert || item.status === 'done') return `<div class="ws-cert is-ready">${station}<strong>${tr('Certificado disponible', 'Certificate available')}</strong><button class="btn btn-primary btn-small" type="button" data-certificate="${item.id}">${tr('Ver certificado', 'View certificate')}</button></div>`;
-    return `<div class="ws-cert">${station}<strong>${tr('Certificado', 'Certificate')}</strong><span>${tr('Se desbloquea al completar', 'Unlocks after')} ${count(item.total - item.completed, 'clase más', 'clases más', 'more lesson', 'more lessons')}</span></div>`;
+    return `<div class="ws-cert">${station}<strong>${tr('Certificado', 'Certificate')}</strong><span>${tr('Se desbloquea al completar', 'Unlocks after')} ${count(item.total - item.completed, 'clase más', 'clases más', 'more lesson', 'more lessons')}${examToo(item, tr('aprobar', 'passing'))}</span></div>`;
 }
 
 // Espacio de clase: reproductor, acciones de la clase, pestañas de detalle y temario lateral.
@@ -1330,7 +1343,6 @@ function paymentsView(items) {
                 <div class="campus-sub-box pay-method-box">
                     <span class="pay-method-icon">${icon('card')}</span>
                     <div><strong>PayPal</strong><small>${tr('Pagas en una pestaña segura de PayPal. El campus no guarda datos de tarjetas.', 'You pay in a secure PayPal tab. The campus does not store card details.')}</small></div>
-                    <span class="campus-soon-wrap"><button class="campus-link-btn d-soon" type="button" ${soonAttrs()}>${tr('Actualizar', 'Update')}</button>${soonNote()}</span>
                 </div>
             </section>
             <section class="campus-box" aria-labelledby="billing-title">
@@ -1438,13 +1450,6 @@ document.addEventListener('click', (event) => {
     $('view-title')?.focus();
 });
 
-// Funciones que todavía no existen: se ven como en el diseño, pero solo avisan.
-document.addEventListener('click', (event) => {
-    if (!event.target.closest('[data-soon]')) return;
-    event.preventDefault();
-    toast(tr('Esta función estará disponible próximamente.', 'This feature is coming soon.'));
-});
-
 // «Ayuda», del pie o del menú del celular, abre el panel de ayuda del sitio (su burbuja flotante se oculta en el campus).
 // Al cerrarlo, el foco vuelve al botón que lo abrió; si fue el del menú, que ya se cerró, a «Menú».
 let helpOpener = null;
@@ -1483,7 +1488,7 @@ const sectionNames = () => ({ chat: tr('Chat con el equipo', 'Chat with the team
 // Migas de pan en la barra superior.
 function renderCrumbs(route) {
     const names = sectionNames();
-    $('campus-crumbs').innerHTML = `<a href="./index.html" class="campus-crumb-home">${tr('Página principal', 'Main page')}</a><span aria-hidden="true">/</span><span>${tr('Campus virtual', 'Virtual campus')}</span><span aria-hidden="true">/</span><strong>${names[route.view]}</strong>`;
+    $('campus-crumbs').innerHTML = `<a href="./index.html" class="campus-crumb-home">${tr('Página principal', 'Main page')}</a><span aria-hidden="true">/</span><span class="campus-crumb-campus">${tr('Campus virtual', 'Virtual campus')}</span><span aria-hidden="true">/</span><strong>${names[route.view]}</strong>`;
 }
 
 // ── Montaje ───────────────────────────────────────────────────────────────────────────────
@@ -1596,6 +1601,7 @@ const creditsToast = (earned) => setTimeout(() => whenLanguageReady(() => {
     const { html, title } = earnedToast(earned);
     if (popsUp('creditos') && !joinCredits(earned)) toast(html, { tone: 'credits', title });
     for (const chip of document.querySelectorAll('.campus-credits')) chip.outerHTML = creditsChip({ main: chip.id === 'campus-credits' });
+    popCredits(earned);
 }), 0);
 const checkCredits = watchCredits(creditsToast);
 setupCreditsUI((earned) => { render(); if (earned > 0) creditsToast(earned); });
@@ -1744,8 +1750,10 @@ function setupLesson(root, item, index, route) {
         return next && !had;
     };
     $('ws-complete').addEventListener('click', () => {
+        const before = $('ws-complete').textContent;
         const added = toggle();
         refreshWorkspace();
+        relay($('ws-complete')?.querySelector('span'), before.trim(), swapText);
         if (added) announceLesson(item.id);
     });
 
@@ -2049,8 +2057,10 @@ setupMarkEditing({ changed: () => { if (!refreshWorkspace()) document.querySelec
 document.addEventListener('click', (event) => {
     const button = event.target.closest('[data-goal]');
     if (!button) return;
+    const before = $('goal-value').textContent;
     saveGoal(readGoal() + Number(button.dataset.goal));
     render();
+    relay($('goal-value'), before, swapText);
     (document.querySelector(`[data-goal="${button.dataset.goal}"]:not([disabled])`) ?? document.querySelector('[data-goal]:not([disabled])'))?.focus();
 });
 
@@ -2061,8 +2071,11 @@ document.addEventListener('click', (event) => {
     const id = button.dataset.save;
     const saved = toggleSaved(id);
     const title = courseText(findCourse(id)).title;
+    const before = button.textContent;
     render();
-    (document.querySelector(`[data-save="${id}"]`) ?? $('view-title'))?.focus();
+    const now = document.querySelector(`[data-save="${id}"]`);
+    relay(now, before, swapText);
+    (now ?? $('view-title'))?.focus();
     toast(saved ? `${tr('Guardaste', 'You saved')} «${esc(title)}». <a href="#cursos">${tr('Ver guardados', 'View saved')}</a>` : `${tr('Quitaste', 'You removed')} «${esc(title)}» ${tr('de guardados.', 'from saved.')}`);
 });
 
@@ -2137,23 +2150,32 @@ async function leaveDrafts(plan = planDraft.get()) {
 setupAccountUI({ drafts, redraw: render, toast });
 
 // Perfil: vista previa en vivo, contador, validación y guardado.
-function profileErrors(form) {
-    const errors = {};
-    const email = form.elements.email.value.trim();
-    if (!email) errors['profile-email'] = tr('Escribe un correo.', 'Enter an email.');
-    else if (!validEmail(email)) errors['profile-email'] = tr('Revisa el correo: debe verse como nombre@dominio.com.', 'Check the email: it should look like name@domain.com.');
-    const goal = Number(form.elements.goal.value);
-    if (!Number.isInteger(goal) || goal < 1 || goal > 14) errors['profile-goal'] = tr('Usa un número entero entre 1 y 14.', 'Use a whole number from 1 to 14.');
-    for (const id of ['profile-email', 'profile-goal']) {
-        const input = $(id);
-        const box = $(`${id}-error`);
-        input.toggleAttribute('aria-invalid', Boolean(errors[id]));
-        input.setAttribute('aria-describedby', [`${id}-hint`, errors[id] ? `${id}-error` : ''].filter(Boolean).join(' '));
-        box.hidden = !errors[id];
-        box.textContent = errors[id] ?? '';
-    }
-    return errors;
+const profileChecks = {
+    'profile-email': (email) => (!email ? tr('Escribe un correo.', 'Enter an email.') : validEmail(email) ? '' : tr('Revisa el correo: debe verse como nombre@dominio.com.', 'Check the email: it should look like name@domain.com.')),
+    'profile-goal': (goal) => (Number.isInteger(Number(goal)) && goal >= 1 && goal <= 14 ? '' : tr('Usa un número entero entre 1 y 14.', 'Use a whole number from 1 to 14.'))
+};
+const profileProblem = (input) => profileChecks[input.id]?.(input.value.trim()) ?? '';
+function showProfileProblem(input, text) {
+    const box = $(`${input.id}-error`);
+    if (text) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+    input.setAttribute('aria-describedby', [`${input.id}-hint`, text ? box.id : ''].filter(Boolean).join(' '));
+    box.hidden = !text;
+    box.textContent = text;
 }
+// Revisa todo al guardar y devuelve el primer campo con error.
+function profileErrors() {
+    const fields = Object.keys(profileChecks).map($);
+    for (const input of fields) showProfileProblem(input, profileProblem(input));
+    return fields.find((input) => input.hasAttribute('aria-invalid'));
+}
+const FOLIO_HELP = () => tr('Escribe el folio como aparece en el certificado, por ejemplo SFS-7K3Q-X9M2.', 'Enter the number as printed on the certificate, for example SFS-7K3Q-X9M2.');
+function showFolioProblem(input, text) {
+    if (text) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+    $('verify-msg').textContent = text;
+    $('verify-msg').classList.toggle('is-error', Boolean(text));
+}
+checkOnLeave(document, (input) => (input.id === 'verify-code' && !normalizeFolio(input.value) ? FOLIO_HELP() : profileProblem(input)), (input, text) => (input.id === 'verify-code' ? showFolioProblem : showProfileProblem)(input, text));
+document.addEventListener('input', ({ target }) => { if (target.matches('#verify-code[aria-invalid]')) showFolioProblem(target, ''); });
 function refreshPreview(form) {
     const name = form.elements.name.value.trim() || t(demoAccount.name);
     $('profile-preview-name').textContent = name;
@@ -2177,7 +2199,7 @@ document.addEventListener('input', (event) => {
     refreshPreview(form);
     $('profile-bio-count').textContent = form.elements.bio.value.length;
     markProfileDirty();
-    if (event.target.matches('[aria-invalid]')) profileErrors(form);
+    if (event.target.matches('[aria-invalid]')) showProfileProblem(event.target, profileProblem(event.target));
 });
 
 // Foto de perfil: elegir, arrastrar, recortar y quitar.
@@ -2242,11 +2264,11 @@ document.addEventListener('submit', (event) => {
     const form = event.target.closest('#profile-form');
     if (!form) return;
     event.preventDefault();
-    const errors = profileErrors(form);
-    const first = Object.keys(errors)[0];
-    if (first) {
+    const wrong = profileErrors();
+    if (wrong) {
         $('profile-status').textContent = tr('No se guardó: revisa los campos marcados.', 'Not saved: check the highlighted fields.');
-        $(first).focus();
+        wrong.focus();
+        shake(wrong);
         return;
     }
     const data = new FormData(form);
@@ -2326,22 +2348,26 @@ async function openCertificate(id) {
 document.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-certificate], [data-certificate-pdf], [data-certificate-share]');
     if (!button || button.getAttribute('aria-busy') === 'true') return;
+    const { certificate, certificatePdf, certificateShare } = button.dataset;
+    if (certificatePdf) {
+        const list = certificateList(library()).filter(({ id, cert }) => cert && !cert.revoked && (certificatePdf === 'todos' || id === certificatePdf)).map(({ id }) => diplomaData(id));
+        await making(button, list.length > 1 ? tr(`Dibujando ${list.length} certificados…`, `Drawing ${list.length} certificates…`) : pdfText(), () => downloadDiplomas(list, toast), toast);
+        return;
+    }
+    // Los otros dos abren una ventana: el botón no se apaga, para que el foco vuelva a él al cerrarla.
+    button.classList.add('is-working');
     button.setAttribute('aria-busy', 'true');
     try {
-        const { certificate, certificatePdf, certificateShare } = button.dataset;
         if (certificateShare) await (await import('./certificate-card.js')).shareCertificate(diplomaData(certificateShare), { icon, toast, tr, esc });
-        else if (certificate) await openCertificate(certificate);
-        else await downloadDiplomas(certificateList(library()).filter(({ id, cert }) => cert && !cert.revoked && (certificatePdf === 'todos' || id === certificatePdf)).map(({ id }) => diplomaData(id)), toast);
+        else await openCertificate(certificate);
     } catch {
         toast(tr('No se pudo crear el archivo. Vuelve a intentarlo.', 'The file could not be created. Please try again.'), { tone: 'error' });
-    } finally { button.removeAttribute('aria-busy'); }
+    } finally { button.removeAttribute('aria-busy'); button.classList.remove('is-working'); }
 });
 // Tarjeta de progreso como imagen (para redes o para guardarla).
 document.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-progress-image]');
-    if (!button) return;
-    button.disabled = true;
-    try {
+    if (button) await making(button, imageText(), async () => {
         const items = library();
         const streak = streaks();
         const current = week();
@@ -2370,11 +2396,7 @@ document.addEventListener('click', async (event) => {
         const name = `solara-progreso-${new Date().toISOString().slice(0, 10)}.png`;
         const result = await shareOrDownload(canvas, name, { share: button.dataset.progressImage === 'share', text: tr('Mi progreso en Solara Field School', 'My progress at Solara Field School') });
         if (result === 'downloaded') toast(tr('Imagen descargada.', 'Image downloaded.'), { tone: 'done' });
-    } catch {
-        toast(tr('No se pudo crear la imagen. Vuelve a intentarlo.', 'The image could not be created. Please try again.'), { tone: 'error' });
-    } finally {
-        button.disabled = false;
-    }
+    }, toast, tr('No se pudo crear la imagen. Vuelve a intentarlo.', 'The image could not be created. Please try again.'));
 });
 
 // Copiar el enlace de verificación y el verificador de folios.
@@ -2384,6 +2406,10 @@ document.addEventListener('click', async (event) => {
         try {
             await navigator.clipboard.writeText(copy.dataset.copyVerify);
             toast(tr('Enlace de verificación copiado.', 'Verification link copied.'), { tone: 'done' });
+            const label = copy.querySelector('[data-label]');
+            const before = label.textContent;
+            const copied = tr('Enlace copiado', 'Link copied');
+            if (before !== copied) { swapText(label, copied); setTimeout(() => swapText(label, before), 2500); }
         } catch {
             toast(esc(copy.dataset.copyVerify));
         }
@@ -2394,8 +2420,9 @@ document.addEventListener('submit', (event) => {
     event.preventDefault();
     const folio = normalizeFolio($('verify-code').value);
     if (!folio) {
-        $('verify-code').setAttribute('aria-invalid', 'true');
-        $('verify-msg').textContent = tr('Escribe el folio como aparece en el certificado, por ejemplo SFS-7K3Q-X9M2.', 'Enter the number as printed on the certificate, for example SFS-7K3Q-X9M2.');
+        showFolioProblem($('verify-code'), FOLIO_HELP());
+        $('verify-code').focus();
+        shake($('verify-code'));
         return;
     }
     location.assign(verifyUrl(folio));
@@ -2548,6 +2575,16 @@ function refreshSection() {
 }
 addEventListener('solara:state', refreshSection);
 addEventListener('solara:account', refreshSection);
+// Se calificó un examen (o llegó la lista): lo que dice si falta alguno para el certificado se pone al día. Al llegar la lista,
+// campus-assignments.js ya redibuja el inicio y el aula.
+let examsKnown;
+onWork(({ id }) => {
+    if (id !== null || work.phase !== 'ready' || !getSession()) return;
+    const now = library().flatMap((item) => examsLeft(item.id).map((exam) => exam.id)).join();
+    const before = examsKnown;
+    examsKnown = now;
+    if (before === undefined ? now && document.querySelector('.campus-cert') : now !== before && document.querySelector('.campus-home, .workspace.aula, .campus-cert')) refreshSection();
+});
 
 // Con «Atrás», el navegador puede devolver esta página tal como quedó aunque la sesión ya se haya cerrado: solo en ese
 // caso se vuelve a cargar. Con servidor lo revisa backend.js, que también sabe si entró otra persona.

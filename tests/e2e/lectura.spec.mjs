@@ -67,7 +67,7 @@ test('blog sin resultados: dice qué se buscó, sin interpretar etiquetas, y vue
     await page.goto('/blog.html');
     await page.fill('#blog-search', 'kayak <b>x</b>');
     await expect(page.locator('.blog-nothing h3')).toHaveText('Nothing about “kayak <b>x</b>”');
-    await page.getByRole('button', { name: 'Clear search' }).click();
+    await page.locator('.blog-nothing').getByRole('button', { name: 'Clear search' }).click();
     await expect(page.locator('.blog-nothing')).toHaveCount(0);
     await expect(page.locator('#blog-search')).toHaveValue('');
     await expect(page.locator('#blog-search')).toBeFocused();
@@ -96,25 +96,163 @@ test('carrito vacío: se agrega un curso ahí mismo, y al quitarlo vuelven los c
 });
 
 test.describe('formulario de Organizaciones', () => {
-    test('pide los tres datos y dice qué falta en cada uno; en la demostración avisa que no se envió', async ({ page }) => {
+    const card = (form, name) => form.locator('.st-card, .st-chip').filter({ hasText: name });
+    const next = (form) => form.locator('[data-step-next]').click();
+
+    test('una pregunta por pantalla: tocar una tarjeta avanza, cada una pide lo suyo y en la demostración avisa que no se envió', async ({ page }) => {
         await speak(page, 'en');
         await page.goto('/organizaciones.html');
         await page.locator('.org-hero').getByRole('link', { name: 'Tell us what you need' }).click();
         const form = page.locator('#org-form');
         await expect(form).toBeInViewport();
-        await form.getByRole('button', { name: 'Send' }).click();
-        await expect(form.locator('[name="kind"]')).toBeFocused();
-        await expect(form.locator('[aria-invalid="true"]')).toHaveCount(5);
-        await form.getByLabel('Kind of organization').selectOption('school');
-        await expect(form.locator('#org-kind-error')).toBeEmpty();
-        await form.getByLabel('How many people').selectOption('30');
-        await form.getByLabel('Scholarships for students').check();
+        await expect(form.locator('.st-count')).toHaveText('Step 1 of 5');
+        // Nada viene elegido de antemano, y no se pasa sin responder.
+        await expect(form.locator('input:checked')).toHaveCount(0);
+        await expect(form.getByRole('button', { name: 'Send' })).toBeHidden();
+        await next(form);
+        await expect(form.locator('#org-kind')).toHaveAttribute('aria-invalid', 'true');
+        await expect(form.locator('#org-kind-error')).toHaveText('Choose the kind of organization.');
+        await expect(form.locator('[name="kind"]').first()).toBeFocused();
+        await card(form, 'School or university').click();
+        await expect(form.locator('.st-count')).toHaveText('Step 2 of 5');
+        await expect(form.locator('legend:visible')).toBeFocused();
+        await expect(form.locator('legend:visible')).toHaveAccessibleDescription('Step 2 of 5');
+        await card(form, '11 to 30').click();
+        await expect(form.locator('.st-count')).toHaveText('Step 3 of 5');
+        // Lo que aún no está listo lo dice en su tarjeta.
+        await expect(form.locator('#org-interest small:text("Coming soon")')).toHaveCount(2);
+        await next(form);
+        await expect(form.locator('#org-interest-error')).toHaveText('Tick at least one option.');
+        await card(form, 'Scholarships for students').click();
+        await expect(form.locator('#org-interest-error')).toBeEmpty();
+        await next(form);
+        await next(form);
+        await expect(form.locator('[aria-invalid="true"]')).toHaveCount(2);
+        await expect(form.getByLabel('Your name')).toBeFocused();
         await form.getByLabel('Your name').fill('Ana');
         await form.getByLabel('Email').fill('ana@ejemplo.test');
         await expect(form.locator('[aria-invalid]')).toHaveCount(0);
+        // «Intro» también avanza, sin enviar a medias.
+        await form.getByLabel('Email').press('Enter');
+        await expect(form.locator('.st-count')).toHaveText('Step 5 of 5');
+        await expect(form.locator('.st-sum dd:nth-of-type(1)')).toHaveText(['School or university', '11 to 30', 'Scholarships for students', 'Ana\nana@ejemplo.test']);
+        // «Cambiar» lleva a esa pregunta, y volver a tocar la misma tarjeta también avanza.
+        await form.getByRole('button', { name: 'Change: People' }).click();
+        await card(form, '11 to 30').click();
+        await expect(form.locator('.st-count')).toHaveText('Step 3 of 5');
+        await next(form);
+        await next(form);
         await form.getByRole('button', { name: 'Send' }).click();
-        await expect(page.locator('#org-status')).toContainText('This is a demo');
-        await expect(page.locator('#org-status')).toBeFocused();
+        const done = page.locator('.st-done');
+        await expect(done).toContainText('This is a demo');
+        await expect(done).toContainText('School or university');
+        await expect(done.locator('h3')).toBeFocused();
+        await expect(form).toBeHidden();
+        // Se puede escribir otra vez, desde el principio y en blanco.
+        await done.getByRole('button', { name: 'Send another message' }).click();
+        await expect(done).toHaveCount(0);
+        await expect(form.locator('.st-count')).toHaveText('Step 1 of 5');
+        await expect(form.locator('input:checked')).toHaveCount(0);
+    });
+
+    test('con el teclado, las flechas recorren sin avanzar; lo respondido sigue al cambiar de idioma y al recargar, sin guardar nombre ni correo', async ({ page }) => {
+        await speak(page, 'en');
+        await page.goto('/organizaciones.html');
+        const form = page.locator('#org-form');
+        const count = form.locator('.st-count');
+        await form.locator('[name="kind"]').first().focus();
+        await page.keyboard.press('Space');
+        await page.keyboard.press('ArrowDown');
+        await expect(form.locator('[name="kind"][value="nature"]')).toBeChecked();
+        await page.waitForTimeout(350); // más de lo que espera una tarjeta tocada
+        await expect(count).toHaveText('Step 1 of 5');
+        await page.keyboard.press('Enter');
+        await card(form, 'Up to 10').click();
+        await card(form, 'Staff training').click();
+        await next(form);
+        await form.getByLabel('Your name').fill('Ana Solís');
+        await form.getByLabel('Email').fill('ana');
+        await form.getByLabel('Your name').focus();
+        // Al salir del campo se avisa ahí mismo, sin quitarle el foco a quien ya escribe en otro.
+        await expect(form.getByLabel('Email')).toHaveAccessibleDescription('Enter an email like name@domain.com.');
+        await expect(form.getByLabel('Your name')).toBeFocused();
+        await page.evaluate(() => { const box = document.getElementById('language'); box.value = 'es'; box.dispatchEvent(new Event('change', { bubbles: true })); });
+        await expect(count).toHaveText('Paso 4 de 5');
+        await expect(form.getByLabel('Tu nombre')).toHaveValue('Ana Solís');
+        await expect(form.getByLabel('Correo electrónico')).toHaveAccessibleDescription('Escribe un correo como nombre@dominio.com.');
+        expect(await page.evaluate(() => sessionStorage.getItem('solara-feedback-draft'))).not.toContain('Ana');
+        await page.reload();
+        await expect(count).toHaveText('Step 4 of 5'); // la prueba vuelve a elegir inglés en cada carga
+        await expect(form.getByLabel('Your name')).toHaveValue('');
+        await form.locator('[data-step-back]').click();
+        await expect(form.locator('[name="interest"][value="training"]')).toBeChecked();
+    });
+
+    test('«Preguntar por las becas» llega con esa respuesta marcada', async ({ page }) => {
+        await speak(page, 'es');
+        await page.goto('/organizaciones.html');
+        await page.getByRole('link', { name: 'Preguntar por las becas' }).click();
+        await expect(page.locator('#org-form [name="interest"]:checked')).toHaveValue('scholarships');
+        await expect(page.locator('#org-form .st-count')).toHaveText('Paso 1 de 5');
+    });
+
+    test('después de enviar se ve el título de la confirmación, debajo de la barra, y los enlaces al formulario empiezan otro mensaje', async ({ page }) => {
+        for (const [width, height, big] of [[390, 664], [1280, 600], [320, 640, true]]) {
+            await page.setViewportSize({ width, height });
+            await speak(page, 'es');
+            await page.goto('/organizaciones.html');
+            if (big) await page.evaluate(() => { document.documentElement.setAttribute('data-a11y-scale', ''); document.documentElement.style.setProperty('--a11y-scale', '1.75'); });
+            const form = page.locator('#org-form');
+            const bar = async () => { const box = await page.locator('.d-top').boundingBox(); return box.y + box.height; };
+            await card(form, 'Campamento').click();
+            await card(form, 'Hasta 10').click();
+            await expect(form.locator('.st-count')).toHaveText('Paso 3 de 5');
+            expect((await form.locator('.st-count').boundingBox()).y, `contador a ${width}`).toBeGreaterThanOrEqual(await bar());
+            await card(form, 'Los cursos en línea').click();
+            await next(form);
+            await form.getByLabel('Tu nombre').fill('Ana');
+            await form.getByLabel('Correo electrónico').fill('ana@ejemplo.test');
+            await next(form);
+            await form.getByRole('button', { name: 'Enviar' }).click();
+            const title = page.locator('.st-done h3');
+            await expect(title).toBeFocused();
+            const box = await title.boundingBox();
+            expect(box.y, `título a ${width}`).toBeGreaterThanOrEqual(await bar());
+            expect(box.y + box.height, `título a ${width}`).toBeLessThanOrEqual(height);
+        }
+        const form = page.locator('#org-form');
+        await page.getByRole('link', { name: 'Preguntar por las becas' }).click();
+        await expect(page.locator('.st-done')).toHaveCount(0);
+        await expect(form.locator('.st-count')).toBeInViewport();
+        await expect(form.locator('[name="interest"]:checked')).toHaveValue('scholarships');
+        await expect(form.getByLabel('Tu nombre')).toHaveValue('');
+    });
+
+    test('un correo mal escrito no se queda con el toque en «Atrás»', async ({ page }) => {
+        await speak(page, 'es');
+        await page.goto('/organizaciones.html');
+        const form = page.locator('#org-form');
+        await card(form, 'Campamento').click();
+        await card(form, 'Hasta 10').click();
+        await card(form, 'Los cursos en línea').click();
+        await next(form);
+        await form.getByLabel('Correo electrónico').fill('ana@');
+        const back = await form.locator('[data-step-back]').boundingBox();
+        await page.mouse.move(back.x + back.width / 2, back.y + back.height / 2);
+        await page.mouse.down();
+        await page.waitForTimeout(250);
+        await page.mouse.up();
+        await expect(form.locator('.st-count')).toHaveText('Paso 3 de 5');
+    });
+
+    test('sin JavaScript se ve entero y da el correo', async ({ browser, baseURL }) => {
+        const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+        const page = await context.newPage();
+        await page.goto('/organizaciones.html');
+        await expect(page.locator('#org-form legend')).toHaveCount(5);
+        for (const legend of await page.locator('#org-form legend').all()) await expect(legend).toBeVisible();
+        await expect(page.locator('#org-form noscript a, #org-form p a[href^="mailto:"]').first()).toBeVisible();
+        await context.close();
     });
 
     test('con servidor llega a Mensajes con su tema y un dato por renglón; si falla, no se pierde lo escrito', async ({ page }) => {
@@ -132,21 +270,27 @@ test.describe('formulario de Organizaciones', () => {
         await speak(page, 'es');
         await page.goto('/organizaciones.html');
         const form = page.locator('#org-form');
-        await form.getByLabel('Tipo de organización').selectOption('camp');
-        await form.getByLabel('Cuántas personas').selectOption('10');
+        await card(form, 'Campamento').click();
+        await card(form, 'Hasta 10').click();
         await form.getByLabel('Capacitación de equipos').check();
         await form.getByLabel('Los cursos en línea').check();
+        await next(form);
         await form.getByLabel('Nombre de la organización (opcional)').fill('Campamento Río');
         await form.getByLabel('Tu nombre').fill('Ana');
         await form.getByLabel('Correo electrónico').fill('ana@ejemplo.test');
+        await next(form);
         await form.getByRole('button', { name: 'Enviar' }).click();
         await expect(page.locator('#org-status')).toContainText('No se pudo enviar.');
+        await expect(form.getByRole('button', { name: 'Enviar' })).toBeEnabled();
         await expect(form.getByLabel('Tu nombre')).toHaveValue('Ana');
         status = 201;
         await form.getByRole('button', { name: 'Enviar' }).click();
-        await expect(page.locator('#org-status')).toHaveText('Recibimos tu mensaje. Te responderemos al correo que dejaste.');
+        await expect(page.locator('.st-done')).toContainText('Recibimos tu mensaje');
+        await expect(page.locator('.st-done')).toContainText('Te responderemos al correo que dejaste.');
         expect(sent[1]).toMatchObject({ kind: 'pregunta', topic: 'instituciones', name: 'Ana', email: 'ana@ejemplo.test', language: 'es',
             message: 'Tipo de organización: Campamento\nPersonas: Hasta 10\nLes interesa: Capacitación de equipos, Los cursos en línea\nOrganización: Campamento Río' });
+        expect(await page.evaluate(() => sessionStorage.getItem('solara-feedback-draft'))).toBeNull();
+        await page.getByRole('button', { name: 'Enviar otro mensaje' }).click();
         await expect(form.getByLabel('Tu nombre')).toHaveValue('');
     });
 });

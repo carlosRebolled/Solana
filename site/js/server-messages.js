@@ -151,6 +151,7 @@ const ENGLISH = {
     'Ya tienes acceso a uno de los cursos de este pedido. No se hizo ningún cobro: vuelve a pagar solo los cursos que te faltan.': 'You already have access to one of the courses in this order. You were not charged: pay again only for the courses you’re missing.',
     'Uno de los cursos de este pedido ya no está a la venta. No se hizo ningún cobro: quítalo del carrito y vuelve a intentarlo.': 'One of the courses in this order is no longer for sale. You were not charged: remove it from your cart and try again.',
     'Los pagos de demostración están desactivados.': 'Demo payments are turned off.',
+    'Tu banco o PayPal rechazó ese medio de pago. No se hizo ningún cobro: elige otro y vuelve a intentarlo.': 'Your bank or PayPal declined that payment method. You were not charged: choose another one and try again.',
     'Los pagos con PayPal todavía no están activos.': 'PayPal payments are not active yet.',
     'Tus créditos cambiaron mientras pagabas. Vuelve a intentarlo.': 'Your credits changed while you were paying. Try again.',
     'Pedido no encontrado.': 'Order not found.',

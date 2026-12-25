@@ -252,7 +252,6 @@ html:root body.campus-ui #campus-main .pay-method-icon { align-self: start; widt
 html:root body.campus-ui #campus-main .pay-method-icon .cp-icon { width: 20px; height: 20px; }
 html:root body.campus-ui #campus-main .pay-method-box strong { font: 600 0.9375rem/1.35 var(--d-font); }
 html:root body.campus-ui #campus-main .pay-method-box small { margin-top: 2px; font-size: 0.8125rem; }
-html:root body.campus-ui #campus-main .pay-method-box .campus-soon-wrap { grid-column: 2; flex-flow: row wrap; align-items: center; gap: 0 10px; }
 html:root body.campus-ui #campus-main .pay-billing { padding: 0; }
 html:root body.campus-ui #campus-main .pay-billing > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; padding: 13px 16px; }
 html:root body.campus-ui #campus-main .pay-billing > div + div { border-top: 1px solid var(--d-line); }

@@ -123,6 +123,10 @@ html:root body.checkout-ui #main .co-message { padding: 12px 14px; border-radius
 html:root body.checkout-ui #main .co-message.is-error { font-weight: 500; }
 html:root body.checkout-ui #main .co-pay { min-height: 54px; padding: 10px 12px; font: 600 1rem/1.25 var(--d-font); }
 html:root body.checkout-ui #main #pay-help { text-align: center; text-wrap: balance; }
+/* Con qué se compra tranquilo: una lista corta debajo del botón. */
+html:root body.checkout-ui #main .co-trust { grid-template-columns: minmax(0, 1fr); margin-top: 8px; padding: 18px 0 0; }
+html:root body.checkout-ui #main .co-trust li { font: 400 0.8125rem/1.5 var(--d-font); }
+html:root body.checkout-ui #main .co-trust strong { font-size: 0.875rem; }
 /* Con un recuadro abierto (PayPal, iniciar sesión, revisar un pago o reintentar), el paso que sigue está ahí: «Confirmar y pagar» queda en contorno. */
 html:root body.checkout-ui #main .co-submit:has(> :is(.co-approval, .co-pay-notice.is-warning):not([hidden])) > .co-pay { border: 1px solid var(--d-line-strong); background: transparent; color: var(--d-text); }
 html:root body.checkout-ui #main .co-pay-notice { gap: 14px; border: 0; border-radius: var(--m-r-s); background: var(--m-soft); font: 400 0.875rem/1.5 var(--d-font); }
@@ -132,6 +136,8 @@ html:root body.checkout-ui #main .co-pay-notice.is-warning { border: 1px solid v
 /* ── Recuadro que sigue ── iniciar sesión, los botones de PayPal o el pedido confirmado. */
 html:root body.checkout-ui #main .co-approval { gap: 14px; margin: 0; padding: 18px 16px 16px; border-color: var(--d-line); border-radius: var(--m-r); background: var(--d-alt); font: 400 0.9375rem/1.5 var(--d-font); }
 html:root body.checkout-ui #main .co-approval > p > strong { font-weight: 600; }
+html:root body.checkout-ui #main p.co-choice > strong { font: 400 1.375rem/1.25 var(--d-font-title); }
+html:root[data-a11y-readable] body.checkout-ui #main p.co-choice > strong { font-family: var(--d-font); }
 html:root body.checkout-ui #main #paypal-buttons { max-width: none; }
 html:root body.checkout-ui #main .demo-actions { display: grid; gap: 10px; }
 html:root body.checkout-ui #main :is(.co-approval, .co-pay-notice, .co-note) .btn { width: 100%; min-height: 50px; padding: 8px 16px; border-radius: var(--m-btn); font: 600 0.9375rem/1.25 var(--d-font); text-align: center; }

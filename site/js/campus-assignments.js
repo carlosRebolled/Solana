@@ -3,6 +3,7 @@
 // en coursework.js; el quiz, en campus-quiz.js; la hoja y los archivos, en campus-written.js.
 import { $, tr, lang, esc, onLanguage } from './ui.js';
 import { calm } from './motion.js';
+import { working } from './feel.js';
 import { backend, findCourse } from './data.js';
 import { photoAttrs } from './photos.js';
 import { ask } from './ask.js';
@@ -250,13 +251,21 @@ function paintTask({ focus = '' } = {}) {
     (quiz ? quizSync : writtenSync)(main, task, state);
     if (!quiz) showPhotos(main);
     for (const node of main.querySelectorAll('[data-saved]')) patch(node, saving(task) ?? '');
-    for (const button of main.querySelectorAll('[data-submit]')) { button.toggleAttribute('disabled', task.submitting || !editable(task)); button.setAttribute('aria-busy', String(task.submitting)); }
+    for (const button of main.querySelectorAll('[data-submit]')) { sendingButton(button, task); }
     if (focus) {
         const target = $(focus);
         if (target && !target.matches('textarea, input, button, a')) target.tabIndex = -1;
         target?.focus({ preventScroll: true });
         bringUp(main);
     }
+}
+// Mientras la entrega viaja, el botón lo dice; después vuelve a ser el de antes.
+const sending = new WeakMap();
+function sendingButton(button, task) {
+    if (task.submitting) { if (!sending.has(button)) sending.set(button, working(button, tr('Enviando tu entrega…', 'Sending your work…'))); return; }
+    sending.get(button)?.();
+    sending.delete(button);
+    button.disabled = !editable(task);
 }
 // Al cambiar de pregunta, el comienzo de la hoja queda a la vista sin saltos si ya lo estaba.
 function bringUp(main) {

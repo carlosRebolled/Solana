@@ -84,7 +84,7 @@
             <!-- Abajo: «Configuración» (idioma, modo de color y accesibilidad: settings.js dibuja el panel, que aquí se abre hacia arriba) y «Cerrar sesión». -->
             <div class="campus-side-foot">
                 <button class="d-settings-btn campus-settings-btn" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel"><span class="d-settings-icon" aria-hidden="true"></span><span class="d-settings-text">Settings</span><svg class="cp-icon campus-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
-                <div class="d-settings campus-settings" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden><select id="language"><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></div>
+                <div class="d-settings campus-settings fx-drop" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden><select id="language"><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></div>
                 <button class="campus-logout" id="campus-logout" type="button"><svg class="cp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H4V3h5"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span data-en="Sign out" data-es="Cerrar sesión">Sign out</span></button>
             </div>
         </aside>
@@ -102,7 +102,7 @@
                     <label class="sr-only" for="campus-q" data-en="Search the campus" data-es="Buscar en el campus">Search the campus</label>
                     <svg class="cp-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                     <input id="campus-q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Search lessons, assignments, receipts…" data-en-placeholder="Search lessons, assignments, receipts…" data-es-placeholder="Buscar clases, tareas, recibos…" aria-controls="campus-results">
-                    <div class="campus-results" id="campus-results" hidden></div>
+                    <div class="campus-results fx-drop" id="campus-results" hidden></div>
                 </form>
                 <button class="campus-top-search solo-celular" type="button" data-open-search aria-haspopup="dialog" aria-label="Search the campus" data-en-label="Search the campus" data-es-label="Buscar en el campus"><svg class="cp-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
                 <!-- Bandeja: el número y el nombre los pone campus-inbox.js (sin data-es/data-en: app.js borraría «3 sin leer»). -->
@@ -128,7 +128,7 @@
         <button type="button" id="campus-more" aria-controls="campus-side" aria-expanded="false"><svg class="cp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span class="solo-amplio" data-en="More" data-es="Más">More</span><span class="solo-celular" data-en="Menu" data-es="Menú">Menu</span></button>
     </nav>
     <!-- Bandeja de notificaciones: fuera del encabezado, que atraparía lo que lleva posición fija. -->
-    <dialog class="campus-inbox" id="campus-inbox" aria-labelledby="inbox-title"><div class="inbox-panel"></div><p class="sr-only" role="status" data-inbox-live></p></dialog>
+    <dialog class="campus-inbox fx-drop" id="campus-inbox" aria-labelledby="inbox-title"><div class="inbox-panel"></div><p class="sr-only" role="status" data-inbox-live></p></dialog>
     <div class="campus-toasts toast-stack" id="campus-toasts" role="status" aria-live="polite"></div>
     <!-- Guardado en la cuenta: solo se ve sin conexión, con la sesión vencida o al volver a guardar (campus.js). -->
     <div class="campus-sync" id="campus-sync" role="status" aria-live="polite"></div>

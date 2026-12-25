@@ -23,9 +23,9 @@ html:root body.catalog-ui #main .cat-filter-grid { display: contents; }
 html:root body.catalog-ui #main .cat-field { position: relative; gap: 8px; font: 600 0.875rem/1.4 var(--d-font); }
 html:root body.catalog-ui #main .cat-field.is-search { flex: 999 1 11.5rem; }
 html:root body.catalog-ui #main .cat-field :is(input, select) { height: auto; min-height: 48px; padding: 10px 14px; border-radius: var(--m-r-s); background-color: var(--d-alt); font: 400 max(1rem, 16px)/1.4 var(--d-font); }
-html:root body.catalog-ui #main .cat-field.is-search input { padding-left: 42px; }
+html:root body.catalog-ui #main .cat-field.is-search input { padding-right: 46px; padding-left: 42px; }
 html:root body.catalog-ui #main .cat-field.is-search::before { content: ""; position: absolute; bottom: calc((max(48px, max(1rem, 16px) * 1.4 + 22px) - 20px) / 2); left: 13px; width: 20px; height: 20px; background: var(--d-muted); -webkit-mask: var(--m-find) center / contain no-repeat; mask: var(--m-find) center / contain no-repeat; pointer-events: none; }
-html:root body.catalog-ui #main .cat-field input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; background: var(--d-text); -webkit-mask: var(--m-close) center / 20px no-repeat; mask: var(--m-close) center / 20px no-repeat; }
+html:root body.catalog-ui #main .cat-clear { height: 48px; color: var(--d-text); }
 html:root body.catalog-ui #main .cat-field select { padding-right: 40px; background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%; }
 html:root body.catalog-ui #main .cat-toggle { flex: 1 0 auto; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 16px; border-radius: var(--m-r-s); background: var(--d-alt); font: 600 0.9375rem/1.2 var(--d-font); }
 html:root body.catalog-ui #main .cat-toggle::before { content: ""; flex: none; width: 20px; height: 20px; background: var(--d-accent); -webkit-mask: var(--m-filter) center / contain no-repeat; mask: var(--m-filter) center / contain no-repeat; }
@@ -110,6 +110,7 @@ html:root body.catalog-ui #main:has(#catalog-favorites:checked) .cat-empty::afte
 html:root body.catalog-ui #main .cat-empty p { justify-self: stretch; color: var(--d-text); font: 400 0.9375rem/1.5 var(--d-font); text-wrap: balance; }
 html:root body.catalog-ui #main .cat-empty p a { display: flex; align-items: center; justify-content: center; min-height: 50px; margin-top: 16px; padding: 10px 20px; border-radius: var(--m-btn); background: var(--d-accent); color: var(--d-accent-ink); font: 600 1rem/1.2 var(--d-font); text-decoration: none; }
 html:root body.catalog-ui #main .cat-empty .cat-reset { min-height: 48px; margin-top: 16px; }
+html:root body.catalog-ui #main .cat-empty > .cat-more { min-height: 44px; margin-top: 6px; }
 html:root body.catalog-ui #main .cat-empty p:has(a) + .cat-reset { margin-top: 6px; border-color: transparent; color: var(--d-accent); }
 
 /* No se pudieron cargar los cursos: el aviso y volver a intentarlo. */
@@ -130,8 +131,6 @@ html:root body.catalog-ui #main .cat-stop b { width: 36px; height: 36px; font-si
 html:root body.catalog-ui #main .cat-stop strong { font: 400 min(1.0625rem, 7vw)/1.3 var(--d-font-title); }
 html:root body.catalog-ui #main .cat-stop span { font: 400 0.8125rem/1.5 var(--d-font); }
 html:root body.catalog-ui #main .cat-stop:not(:last-child)::before { top: 38px; bottom: 2px; left: 17px; border-left-width: 2px; }
-/* Con una ruta elegida, su sendero va primero: dice cuál es, y debajo quedan sus cursos. */
-html:root body.catalog-ui #main .cat-guide.is-chosen { order: 0; }
 
 /* ── La escuela elegida ── su foto, baja, y qué se aprende. */
 html:root body.catalog-ui #main .cat-school { border-color: var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }

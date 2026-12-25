@@ -1,7 +1,7 @@
 // Controlador de los subtítulos y las preguntas de práctica, dentro de la ventana de una clase. Cada cosa se escribe en su
 // propia ventana, encima de la de la clase, y se guarda al momento: lo que esté a medias en la clase no se pierde.
 import { sessionEnded } from '../core/events.js';
-import { confirmAction, sheet } from '../core/ui.js';
+import { atWork, confirmAction, sheet } from '../core/ui.js';
 import { tr, inLang } from '../core/language.js';
 import { inEnglish } from '../../js/server-messages.js';
 import { CAPTION_LIMITS, TOO_BIG, parseCaptions } from '../../js/webvtt.js';
@@ -88,14 +88,13 @@ export function bindLearning(box, lesson, changed) {
         const name = languageName(language);
         try {
             if (button.matches('[data-captions]')) {
-                button.disabled = true;
-                const caption = now ? await Learning.captions(lesson.id, language) : null;
-                button.disabled = false;
+                const ready = atWork(button);
+                const caption = await (now ? Learning.captions(lesson.id, language) : Promise.resolve(null)).finally(ready);
                 if (box.contains(button)) openCaptions(language, caption);
             }
             if (button.matches('[data-uncaption]')) {
                 if (!(await confirmAction(tr(`La clase se queda sin subtítulos ni transcripción en ${name.toLowerCase()}. No se puede deshacer.`, `The lesson will have no ${name} subtitles or transcript. This can’t be undone.`), { title: tr(`¿Quitar los subtítulos en ${name.toLowerCase()}?`, `Remove the ${name} subtitles?`), label: tr('Quitar', 'Remove') }))) return;
-                await Learning.removeCaptions(lesson.id, language);
+                await Learning.removeCaptions(lesson.id, language).finally(atWork(button));
                 lesson.captions = lesson.captions.filter((item) => item.language !== language);
                 drawCaptions(tr('Subtítulos quitados.', 'Subtitles removed.'), `[data-cc="${language}"] [data-captions]`);
                 changed();
@@ -161,26 +160,32 @@ export function bindLearning(box, lesson, changed) {
         const question = list.find((item) => item.id === button.closest('[data-question]')?.dataset.question);
         if (!question) return;
         if (button.matches('[data-edit-question]')) return openQuestion(question);
+        let ready = () => {};
+        // Se espera también a la lista nueva: hasta entonces, el botón sigue ocupado.
         try {
             if (button.matches('[data-unquestion]')) {
                 if (!(await confirmAction(tr(`Se quitará «${inLang(question, 'prompt')}» con sus cuentas. No se puede deshacer.`, `“${inLang(question, 'prompt')}” will be removed along with its counts. This can’t be undone.`), { title: tr('¿Quitar la pregunta?', 'Remove the question?'), label: tr('Quitar', 'Remove') }))) return;
+                ready = atWork(button);
                 await Learning.removeQuestion(question.id);
                 changed();
-                return loadQuestions(tr('Pregunta quitada.', 'Question removed.'));
+                return await loadQuestions(tr('Pregunta quitada.', 'Question removed.'));
             }
             if (button.dataset.shift) {
                 const ids = list.map((item) => item.id);
                 const from = ids.indexOf(question.id);
                 const to = from + Number(button.dataset.shift);
                 [ids[from], ids[to]] = [ids[to], ids[from]];
-                for (const other of questionsArea.querySelectorAll('[data-shift]')) other.disabled = true;
+                const others = [...questionsArea.querySelectorAll('[data-shift]:not([disabled])')].filter((other) => other !== button);
+                const done = atWork(button);
+                for (const other of others) other.disabled = true;
+                ready = () => { for (const other of others) other.disabled = false; done(); };
                 await Learning.reorderQuestions(lesson.id, ids);
-                return loadQuestions(tr(`Quedó en el lugar ${to + 1}.`, `Now in position ${to + 1}.`), `[data-question="${CSS.escape(question.id)}"] [data-shift="${button.dataset.shift}"]:not([disabled])`);
+                return await loadQuestions(tr(`Quedó en el lugar ${to + 1}.`, `Now in position ${to + 1}.`), `[data-question="${CSS.escape(question.id)}"] [data-shift="${button.dataset.shift}"]:not([disabled])`);
             }
         } catch (error) {
             if (error?.status === 401) return sessionEnded();
-            return loadQuestions(error?.message ?? tr('No se pudo completar.', 'It could not be completed.'));
-        }
+            return await loadQuestions(error?.message ?? tr('No se pudo completar.', 'It could not be completed.'));
+        } finally { ready(); }
     });
     loadQuestions();
 }

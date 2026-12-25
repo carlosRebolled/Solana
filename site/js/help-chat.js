@@ -5,7 +5,7 @@ import { feedbackForm, drawFeedback, chooseTopic } from './feedback.js';
 const widget = document.createElement('div');
 widget.className = 'help-chat';
 widget.innerHTML = `
-    <section class="help-panel" id="solara-help-panel" aria-labelledby="solara-help-title" hidden>
+    <section class="help-panel fx-drop" id="solara-help-panel" aria-labelledby="solara-help-title" hidden>
         <header class="help-header">
             <h2 id="solara-help-title"></h2>
             <button class="help-close" type="button"></button>
@@ -38,11 +38,13 @@ function fitPanel() {
 addEventListener('resize', fitPanel);
 addEventListener('scroll', fitPanel, { passive: true });
 
+let opener = null; // el enlace que la abrió: al cerrarla, el foco vuelve ahí y no al botón «Ayuda»
 function setOpen(open) {
     panel.hidden = !open;
     fitPanel();
     bubble.setAttribute('aria-expanded', String(open));
-    (open ? close : bubble).focus();
+    (open ? close : opener?.getClientRects().length ? opener : bubble).focus();
+    if (!open) opener = null;
 }
 
 bubble.addEventListener('click', () => setOpen(panel.hidden));
@@ -89,13 +91,19 @@ if (!document.body.classList.contains('campus-ui')) {
 // Abre el panel de ayuda desde otros botones de la página.
 export function openHelp() {
     if (panel.hidden) setOpen(true);
-    panel.querySelector('.feedback-kind input:checked')?.focus();
+    // Va a la pregunta en la que se quedó o, si ya se envió, a la confirmación.
+    panel.querySelector('.st-done h3, .feedback-form:not([hidden]) .st-step:not([hidden]) :is(input:checked, textarea, input[type="email"])')?.focus();
 }
 
-// Un enlace puede abrir la ayuda con un tema ya elegido (data-help-topic): lo usa la política de privacidad.
+// «Escríbenos» en cualquier parte de la página (data-open-help), con un tema ya elegido si lo trae (data-help-topic). Sin este archivo, el
+// enlace lleva a «Escríbenos» de la portada.
 document.addEventListener('click', (event) => {
-    const topic = event.target.closest('[data-help-topic]')?.dataset.helpTopic;
-    if (topic) chooseTopic(panel.querySelector('form[data-feedback]'), topic);
+    const link = event.target.closest('[data-open-help]');
+    if (!link) return;
+    event.preventDefault();
+    if (link.dataset.helpTopic) chooseTopic(panel.querySelector('form[data-feedback]'), link.dataset.helpTopic);
+    openHelp();
+    opener = link;
 });
 
 export function renderHelpChat(locale) {
@@ -103,5 +111,5 @@ export function renderHelpChat(locale) {
     widget.querySelector('.help-label').textContent = tr('Ayuda', 'Help');
     widget.querySelector('#solara-help-title').textContent = tr('Escríbenos', 'Write to us');
     close.textContent = tr('Cerrar', 'Close');
-    drawFeedback(widget.querySelector('#help-pane-write'), `<p class="help-intro">${tr('Haz una pregunta, deja un comentario, presenta una queja o pide ayuda, con tus palabras.', 'Ask a question, leave a comment, make a complaint or ask for help, in your own words.')}</p>${feedbackForm('help', { compact: true })}`);
+    drawFeedback(widget.querySelector('#help-pane-write'), feedbackForm('help'));
 }

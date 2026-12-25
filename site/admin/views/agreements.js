@@ -1,6 +1,6 @@
 // Vistas de convenios de becas con colegios: lista, formulario y quién usó cada beca.
 import { esc, when, codeBadge, codeState, dateText, schoolDay, plural, STATUS } from '../core/format.js';
-import { field, check, formFoot, head, empty, noMatches, copyButton, csvLink, rowMenu } from '../core/html.js';
+import { codeAttrs, field, check, formFoot, head, empty, noMatches, copyButton, csvLink, rowMenu } from '../core/html.js';
 import { filterBar, filterSummary } from '../core/filters.js';
 import { meter } from '../core/charts.js';
 import { codeChips } from './sales.js';
@@ -37,7 +37,7 @@ export const agreementsPage = ({ agreements, courses, state = '' }) => {
 export const agreementForm = (agreement, courses) => `<form novalidate><h2>${agreement ? `${tr('Editar convenio', 'Edit agreement')} · ${esc(agreement.code)}` : tr('Nuevo convenio', 'New agreement')}</h2><div class="adm-form">
     ${field('institution', tr('Colegio o institución', 'School or institution'), agreement?.institution, { required: true, attrs: 'maxlength="120" autofocus' })}
     ${field('contact', tr('Contacto (opcional)', 'Contact (optional)'), agreement?.contact ?? '', { attrs: 'maxlength="200"', help: tr('Nombre y correo o teléfono de quien coordina en la institución. Solo lo ve el equipo.', 'Name and email address or phone number of the coordinator at the institution. Only the team sees it.') })}
-    ${agreement ? '' : field('code', tr('Código', 'Code'), '', { attrs: 'maxlength="40" style="text-transform:uppercase"', help: tr('Vacío: se crea uno al azar, por ejemplo BECA-7K3Q9M. Letras, números y guiones.', 'Leave it empty to get a random one, such as BECA-7K3Q9M. Letters, numbers and hyphens.') })}
+    ${agreement ? '' : field('code', tr('Código', 'Code'), '', { attrs: `maxlength="40" ${codeAttrs}`, help: tr('Vacío: se crea uno al azar, por ejemplo BECA-7K3Q9M. Letras, números y guiones.', 'Leave it empty to get a random one, such as BECA-7K3Q9M. Letters, numbers and hyphens.') })}
     ${field('seats', tr('Número de becas', 'Number of scholarships'), agreement?.seats ?? '', { type: 'number', required: true, attrs: 'min="1" max="10000" step="1"', help: tr('Cada beca es para una persona y un curso.', 'Each scholarship is for one person and one course.') })}
     ${field('expires_at', tr('Vence', 'Expires on'), schoolDay(agreement?.expires_at), { type: 'date', help: tr('Vale hasta el final de ese día en Costa Rica. Vacío: no vence. Las becas ya usadas no se pierden al vencer.', 'Valid until the end of that day in Costa Rica. Empty: never expires. Scholarships already used are not lost when it expires.') })}
     <fieldset class="adm-field wide adm-choices"><legend>${tr('Cursos que cubre', 'Courses it covers')}</legend><small>${tr('Sin marcar ninguno: cualquier curso a la venta.', 'If you check none: any course on sale.')}</small>

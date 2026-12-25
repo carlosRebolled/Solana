@@ -93,6 +93,18 @@ test('certificado: se descarga en PDF con el nombre, el curso, el folio y el enl
     await expect(page.locator('[data-certificate-pdf="todos"]')).toHaveCount(0);
 });
 
+test('certificado: el botón dice qué está haciendo, no se puede tocar dos veces y vuelve a quedar igual', async ({ page }) => {
+    await openCampus(page, '#certificados', { state: progress('campo:0', 'campo:1'), certificates: [certificate('campo')] });
+    const button = page.locator('.campus-cert [data-certificate-pdf="campo"]');
+    const before = await button.innerHTML();
+    // Todo lo que dice el botón, desde que se toca.
+    await button.evaluate((node) => { window.said = []; new MutationObserver(() => window.said.push([node.textContent.trim(), node.disabled].join())).observe(node, { childList: true, characterData: true, subtree: true }); });
+    await downloadBy(page, () => button.click());
+    await expect(button).toBeEnabled();
+    expect(await page.evaluate(() => window.said[0])).toBe('Creando el PDF…,true');
+    expect(await button.innerHTML()).toBe(before);
+});
+
 test('certificado en grande: se elige el idioma, se guarda como imagen y el aviso queda por encima de la ventana', async ({ page }) => {
     await openCampus(page, '#certificados', { state: progress('campo:0', 'campo:1'), certificates: [certificate('campo')] });
     await page.locator('[data-certificate="campo"]').click();
@@ -117,6 +129,12 @@ test('certificado en grande: se elige el idioma, se guarda como imagen y el avis
     await expect(page.locator('body > #campus-toasts')).toHaveCount(1);
     // El campus sigue en español.
     await expect(page.locator('#view-title')).toHaveText('Certificados');
+});
+
+test('certificado por ganar: dice que también hay que aprobar el examen, si el curso lo tiene', async ({ page }) => {
+    await page.addInitScript(() => { for (const store of [localStorage, sessionStorage]) store.setItem('solara-demo-session', JSON.stringify({ account: 'demo' })); });
+    await page.goto('/campus.html#certificados');
+    await expect(page.locator('.campus-cert-next small').first()).toHaveText(/ y aprueba su examen para desbloquear tu certificado de finalización\.$/);
 });
 
 test('varios certificados: se descargan juntos en un PDF, sin los anulados', async ({ page }) => {

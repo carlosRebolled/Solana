@@ -389,10 +389,7 @@ export async function editor({ el, id: courseId, taskId, query }) {
         const lacks = untranslated(workTexts(work));
         const answer = await askPublish({ students, open, lacks: lacks.es + lacks.en });
         if (!answer) return undefined;
-        button.disabled = true;
-        const done = await submitForm(form, async () => toast(published((await save('published', answer === 'notify')).announced, answer === 'notify')));
-        if (button.isConnected) button.disabled = false;
-        return done;
+        return submitForm(form, async () => toast(published((await save('published', answer === 'notify')).announced, answer === 'notify')), button);
     }
     bindRowMenus(el);
     part('#work-head').addEventListener('click', async ({ target }) => {

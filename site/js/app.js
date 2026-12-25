@@ -10,6 +10,8 @@ import { paymentsState } from './site-status.js';
 import { photoAttrs, showPhoto } from './photos.js';
 import { shortDate } from './course-sale.js';
 import { offersSpanish } from './environment.js';
+import { popNumber, shake } from './feel.js';
+import { setFieldError } from './field-error.js';
 
 // Ancho de la foto en las tarjetas de curso: una, dos o tres por fila. En el celular ocupa el 83 %, pero se escribe 80vw:
 // en una pantalla ×3 de 390 px así alcanza la copia de 960; con 83vw se pasa por 11 px y baja la de 1280.
@@ -164,7 +166,8 @@ function renderCatalog(page = 1) {
     const pages = pager ? Math.max(1, Math.ceil(matching.length / coursesPerPage)) : 1;
     catalogPage = Math.min(Math.max(catalogPage, 1), pages);
     const shown = pager ? matching.slice((catalogPage - 1) * coursesPerPage, catalogPage * coursesPerPage) : matching;
-    $('course-list').innerHTML = shown.map(courseCard).join('');
+    // Un nivel sin cursos se dice a la vista: #results solo lo lee el lector de pantalla.
+    $('course-list').innerHTML = shown.map(courseCard).join('') || ($('level-filter') ? `<p class="home-course-none" aria-hidden="true">${tr('Todavía no hay cursos de este nivel.', 'There are no courses at this level yet.')}</p>` : '');
     // Si la imagen de un curso no existe, la tarjeta usa una foto general en vez de un hueco roto.
     for (const image of $('course-list').querySelectorAll('.home-course-media img')) {
         image.addEventListener('error', () => { if (!image.src.endsWith('/media/field.jpg')) showPhoto(image, 'field', cardSizes); }, { once: true });
@@ -218,19 +221,19 @@ function courseCard(course) {
         </article>`;
 }
 
-// Minutos reales de video de cada curso en su tarjeta («12 min · 2 clases»).
+// Minutos reales de video de cada curso en su tarjeta. Menos de un minuto no se dice ni se redondea: son videos de muestra y no
+// cuentan cuánto dura el curso (la casilla no sale, solara-portada.css).
 function fillCourseTimes(root) {
     for (const node of root.querySelectorAll('[data-course-time]')) {
         const course = courses.find((item) => item.id === node.dataset.courseTime);
         if (!course?.sample) continue;
         Promise.all(course.lessons.map((_, index) => videoDuration(`./media/${course.id}-${index + 1}.mp4`))).then((values) => {
             const total = values.reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0);
-            if (!total || !node.isConnected) return;
+            if (Math.round(total) < 60 || !node.isConnected) return;
             const minutes = Math.round(total / 60);
-            // Menos de un minuto se dice en segundos, como en la página del curso.
-            const time = Math.round(total) < 60 ? `${Math.round(total)} s` : minutes >= 60 ? `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}` : `${minutes} min`;
+            const time = minutes >= 60 ? `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}` : `${minutes} min`;
             node.textContent = node.dataset.lessons ? `${time} · ${node.dataset.lessons}` : time;
-            node.dataset.ready = ''; // en el celular la duración no sale hasta que se sabe (celular-portada.css)
+            node.dataset.ready = '';
         });
     }
 }
@@ -306,6 +309,7 @@ function renderCourse() {
     renderAddButton();
 }
 
+let cartDrawn = false;
 function renderCart() {
     if (!$('cart-items')) return; // El campus no tiene carrito.
     // Los cursos que ya son tuyos salen del carrito: no se vuelven a cobrar.
@@ -315,7 +319,10 @@ function renderCart() {
         storeSet('solara-demo-cart', cart);
     }
     const selected = courses.filter((course) => cart.has(course.id) && isForSale(course));
-    $('cart-count').textContent = selected.length;
+    // Al cargar la página el número aparece ya puesto; después, el cambio se ve.
+    if (cartDrawn) popNumber($('cart-count'), String(selected.length));
+    else $('cart-count').textContent = selected.length;
+    cartDrawn = true;
     // Con el carrito vacío el encabezado no muestra el número (ver theme.css).
     $('open-cart').dataset.count = String(selected.length);
     const total = currency(selected.reduce((sum, course) => sum + course.price, 0));
@@ -338,6 +345,7 @@ function renderCart() {
         <form class="cart-code" id="cart-code-form" novalidate>
             <label for="cart-code">${tr('¿Tienes un código de descuento?', 'Do you have a discount code?')}</label>
             <div class="cart-code-row"><input id="cart-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" placeholder="${tr('Escribe tu código', 'Enter your code')}" aria-describedby="cart-code-help"><button type="submit">${tr('Aplicar', 'Apply')}</button></div>
+            <small class="feedback-error" id="cart-code-error" role="alert" hidden></small>
             <small id="cart-code-help">${tr('Se revisa y se aplica en la página de pago.', 'It is checked and applied on the payment page.')}</small>
         </form>
         <dl class="cart-sums"><div><dt>${tr('Subtotal', 'Subtotal')}</dt><dd>${total}</dd></div></dl>` : `<p class="cart-empty">${tr('Tu carrito está vacío.', 'Your cart is empty.')} <a href="./catalogo.html">${tr('Explorar cursos', 'Browse courses')}</a></p>`;
@@ -367,6 +375,11 @@ $('course-pages')?.addEventListener('click', (event) => {
     ($('course-pages').querySelector('[aria-current="page"]') ?? $('course-list').querySelector('a'))?.focus({ preventScroll: true });
 });
 $('level')?.addEventListener('change', renderCatalog);
+// «Ver cursos de nivel inicial»: además de bajar a los cursos, elige ese nivel en el filtro.
+document.addEventListener('click', ({ target }) => {
+    const link = target.closest?.('[data-level-link]');
+    if (link) $('level-filter')?.querySelector(`[data-level="${link.dataset.levelLink}"]`)?.click();
+});
 // Portada: botones «Todos / Inicial / Intermedio / Avanzado» del filtro por nivel. «Avanzado» sale cuando
 // hay algún curso de ese nivel.
 const advancedFilter = $('level-filter')?.querySelector('[data-level="Avanzado"]');
@@ -448,17 +461,27 @@ $('cart-items')?.addEventListener('click', (event) => {
     ($('cart-items').querySelector('[data-remove]') ?? cartDialog.querySelector('form button')).focus();
 });
 // El código del carrito se guarda para esta pestaña y se revisa en la página de pago.
+function showCodeError(text) {
+    $('cart-code-error').textContent = text;
+    $('cart-code-error').hidden = !text;
+    setFieldError($('cart-code'), 'cart-code-error', Boolean(text));
+}
 $('cart-items')?.addEventListener('submit', (event) => {
     if (event.target.id !== 'cart-code-form') return;
     event.preventDefault();
     const code = $('cart-code').value.trim();
     if (!code) {
-        $('checkout-status').textContent = tr('Escribe un código de descuento.', 'Enter a discount code.');
+        showCodeError(tr('Escribe un código de descuento.', 'Enter a discount code.'));
         $('cart-code').focus();
+        $('cart-code-error').scrollIntoView({ block: 'nearest' });
+        shake($('cart-code'));
         return;
     }
     try { sessionStorage.setItem('solara-cart-code', code); } catch { /* se escribe a mano en el pago */ }
     location.href = './pago.html';
+});
+$('cart-items')?.addEventListener('input', ({ target }) => {
+    if (target.hasAttribute('aria-invalid')) showCodeError('');
 });
 // El carrito lleva a la página de pago (pago.html), donde se elige el medio de pago.
 $('checkout')?.addEventListener('click', () => {

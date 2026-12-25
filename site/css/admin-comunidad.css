@@ -110,7 +110,7 @@
 @container (min-width: 930px) {
     .adm-two.is-wide { grid-template-columns: 3fr 2fr; }
 }
-.adm-two.is-wide { margin-bottom: 18px; }
+.adm-two.is-wide { margin-bottom: var(--adm-gap); }
 .adm-two.is-wide > .adm-card { margin: 0; }
 /* En el celular, de a dos. Si queda una sola en la última fila, ocupa todo el ancho. */
 @container (max-width: 640px) {
@@ -120,7 +120,7 @@
     /* Con letra grande, una por fila: de a dos, los títulos se salían de su tarjeta. */
     html:root:is([data-a11y-scale], [data-a11y-text="xlarge"]) .adm-grid > .adm-stat { grid-column: 1 / -1; }
 }
-.adm-stack { display: flex; flex-direction: column; gap: 18px; }
+.adm-stack { display: flex; flex-direction: column; gap: var(--adm-gap); }
 .adm-two .adm-stack > .adm-card { margin: 0; }
 .adm-two .adm-stack > .adm-card:last-child { flex: 1; }
 

@@ -1,7 +1,7 @@
 // Blog: portada, índice con buscador y página de cada artículo. Con servidor, los artículos son los
 // publicados desde el panel (/api/posts); sin servidor (demostración), los de ejemplo de posts.js.
 // Todo texto se escapa: los artículos los escriben personas desde el panel.
-import { pageHref, backend, findCourse, englishCourses, saleState, siteUrl } from './data.js';
+import { pageHref, backend, account, findCourse, englishCourses, saleState, siteUrl } from './data.js';
 import { esc, salePrice, pagerButtons, setTitle } from './ui.js';
 import { calm } from './motion.js';
 import { countries } from './account-fields.js';
@@ -16,6 +16,8 @@ import { shareLink, shareNotice } from './share-link.js';
 import { checkItems, checkKeys, startChecklist } from './checklist.js';
 import { followIndex, placeFigure, printArticle } from './article-tools.js';
 import { sheetCard, startSheetCard } from './article-sheet.js';
+import { popNumber, shake, working, checkOnLeave, clearField } from './feel.js';
+import { setFieldError } from './field-error.js';
 
 // Formato común: { id, topic, image, course, date, es: [título, resumen, secciones], en: [...] }, donde
 // cada sección es [subtítulo, bloques[]] (ver parseBody en posts.js). Además: `alt`, texto alternativo de la
@@ -154,9 +156,10 @@ function filterPosts() {
     results.innerHTML = matching.length || !filtered || !posts.length
         ? matching.map((post, index) => card(post, inLastRow(index, matching.length) ? 'wide' : '')).join('')
         : nothingFound(byId('blog-search').value.trim());
-    byId('blog-results').textContent = matching.length
+    // El número cambia a la vista al buscar o al elegir un tema.
+    popNumber(byId('blog-results'), matching.length
         ? tr(`${matching.length} ${matching.length === 1 ? 'artículo' : 'artículos'}`, `${matching.length} ${matching.length === 1 ? 'article' : 'articles'}`)
-        : emptyListText(filtered);
+        : emptyListText(filtered));
 }
 
 // Nada coincide: qué se buscó, cómo volver a verlo todo y los temas que sí tienen artículos con esa búsqueda o, si no hay, todos.
@@ -370,6 +373,7 @@ byId('blog-article')?.addEventListener('click', async (event) => {
 });
 
 byId('blog-search')?.addEventListener('input', filterPosts);
+byId('blog-search-clear')?.addEventListener('click', () => clearField(byId('blog-search')));
 if (byId('blog-search')) fitPlaceholder(byId('blog-search'), () => [tr('Busca artículos, ideas o guías…', 'Search articles, ideas, guides…'), tr('Buscar artículos', 'Search articles'), tr('Buscar', 'Search')]);
 byId('blog-search-form')?.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -390,7 +394,7 @@ function chooseTopic(topic) {
 byId('blog-posts')?.addEventListener('click', ({ target }) => {
     const pick = target.closest('[data-pick-topic]');
     if (!pick && !target.closest('[data-clear-search]')) return;
-    if (!pick || !('keepSearch' in pick.dataset)) byId('blog-search').value = '';
+    if (!pick || !('keepSearch' in pick.dataset)) clearField(byId('blog-search'));
     chooseTopic(pick?.dataset.pickTopic ?? '');
     if (pick) byId('blog-topics').querySelector('[aria-pressed="true"]').focus();
     else byId('blog-search').focus();
@@ -407,39 +411,63 @@ function fillNewsletter() {
         select.innerHTML = [['', tr('Elige una opción', 'Choose an option')], ...options].map(([value, text]) => `<option value="${esc(value)}">${esc(text)}</option>`).join('');
         select.value = chosen;
     }
+    for (const input of newsletter.querySelectorAll('[aria-invalid]')) newsletterError(input, newsletterProblem(input) || byId(`newsletter-${input.name}-error`).textContent); // en el idioma nuevo
+    newsletterMessage(newsletterSaid, byId('newsletter-message').classList.contains('is-error'));
 }
 // Lo mismo que revisa el servidor, para avisar antes de enviar.
-function newsletterProblem({ name, email, consent }) {
-    if (name.value.trim().length < 2) return [name, tr('Escribe tu nombre.', 'Enter your name.')];
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) return [email, tr('Escribe un correo válido.', 'Enter a valid email.')];
-    return consent.checked ? null : [consent, tr('Marca la casilla para que podamos escribirte.', 'Tick the box so we can email you.')];
+function newsletterProblem(input) {
+    if (input.name === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(input.value.trim())) return tr('Escribe un correo válido.', 'Enter a valid email.');
+    if (input.name === 'name' && input.value.trim().length < 2) return tr('Escribe tu nombre.', 'Enter your name.');
+    if (input.name === 'consent' && !input.checked) return tr('Marca la casilla para que podamos escribirte.', 'Tick the box so we can email you.');
+    return '';
 }
-// El mensaje de error queda unido al campo, así se vuelve a leer al regresar a él; al corregirlo, se quita.
-function newsletterError(input, message = '') {
-    for (const field of newsletter.querySelectorAll('[aria-invalid]')) { field.removeAttribute('aria-invalid'); field.removeAttribute('aria-describedby'); }
-    if (input) { input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', 'newsletter-message'); input.focus(); }
-    byId('newsletter-message').textContent = message;
+// Cada campo tiene su mensaje al lado y unido a él, así se vuelve a leer al regresar; al corregirlo, se quita.
+function newsletterError(input, text) {
+    const node = byId(`newsletter-${input.name}-error`);
+    if (node.textContent !== text) node.textContent = text;
+    setFieldError(input, node.id, Boolean(text));
+}
+// `text` puede ser una función: así el mensaje que ya se ve también cambia de idioma.
+let newsletterSaid = '';
+function newsletterMessage(text, isError = false) {
+    newsletterSaid = text;
+    const words = typeof text === 'function' ? text() : text;
+    if (byId('newsletter-message').textContent !== words) byId('newsletter-message').textContent = words;
+    byId('newsletter-message').classList.toggle('is-error', isError);
+}
+if (newsletter) {
+    checkOnLeave(newsletter, newsletterProblem, newsletterError);
+    // Con la sesión abierta, tu correo y tu nombre ya están puestos y se pueden cambiar. La casilla la marcas tú.
+    if (account.user) { newsletter.elements.email.value = account.user.email ?? ''; newsletter.elements.name.value = account.user.name ?? ''; }
 }
 newsletter?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const fields = newsletter.elements;
-    const wrong = newsletterProblem(fields);
-    if (wrong) return newsletterError(...wrong);
-    newsletterError(null);
-    const button = newsletter.querySelector('button[type=submit]');
-    button.disabled = true;
+    newsletterMessage('');
+    // Se marcan todos los que faltan, y el foco va al primero.
+    const wrong = [fields.email, fields.name, fields.consent].filter((input) => { const text = newsletterProblem(input); newsletterError(input, text); return text; });
+    if (wrong.length) {
+        wrong[0].focus();
+        shake(wrong[0] === fields.consent ? wrong[0].closest('label') : wrong[0]);
+        return;
+    }
+    const ready = working(newsletter.querySelector('button[type=submit]'), () => tr('Guardando…', 'Saving…'));
     try {
         if (backend) {
             const values = Object.fromEntries(['name', 'email', 'country', 'profession', 'interest', 'website'].map((name) => [name, fields[name].value.trim()]));
             await api('POST', '/api/newsletter', { ...values, consent: true, language });
         }
         newsletter.reset();
-        byId('newsletter-message').textContent = backend ? tr('¡Listo! Ya estás en la lista del boletín.', 'Done! You’re on the newsletter list.')
-            : tr('Gracias. Es una demostración: tus datos no se guardaron ni se enviaron.', 'Thank you. This is a demo: your details were not saved or sent.');
+        newsletterMessage(() => backend ? tr('¡Listo! Ya estás en la lista del boletín.', 'Done! You’re on the newsletter list.')
+            : tr('Gracias. Es una demostración: tus datos no se guardaron ni se enviaron.', 'Thank you. This is a demo: your details were not saved or sent.'));
     } catch (error) {
-        newsletterError(fields[error.details?.field] ?? null, error.message);
-    } finally { button.disabled = false; }
+        const input = fields[error.details?.field];
+        if (input && byId(`newsletter-${input.name}-error`)) newsletterError(input, error.message);
+        else newsletterMessage(error.message, true);
+        if (input?.closest('details')) input.closest('details').open = true;
+        input?.focus();
+    } finally { ready(); }
 });
 newsletter?.addEventListener('input', ({ target }) => {
-    if (target.hasAttribute('aria-invalid') && newsletterProblem(newsletter.elements)?.[0] !== target) newsletterError(null);
+    if (target.hasAttribute('aria-invalid') && !newsletterProblem(target)) newsletterError(target, '');
 });

@@ -136,6 +136,8 @@ export async function captureCheckout(env, order) {
         // El pedido se suelta solo si se sabe que no hubo cobro: PayPal lo dijo, o ni siquiera se le llegó a pedir.
         if (error.code === 'paypal_unknown' || (unanswered && !error.answered)) throw await unconfirmed(env, order);
         await Order.releaseCapture(env.DB, order.id);
+        // El pedido sigue abierto: la página vuelve a abrir PayPal para elegir otra tarjeta.
+        if (error.issue === 'INSTRUMENT_DECLINED') throw new HttpError(402, 'card_declined', 'Tu banco o PayPal rechazó ese medio de pago. No se hizo ningún cobro: elige otro y vuelve a intentarlo.');
         throw error;
     });
     const capture = result.purchase_units?.[0]?.payments?.captures?.[0];

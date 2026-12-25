@@ -488,14 +488,12 @@ html:root body.campus-ui > #popups-dialog .popups-body strong { font-size: 0.937
 /* Opinión */
 html:root body.campus-ui > #review-dialog .review-form { position: relative; gap: 14px; padding: 28px var(--m-gutter) 20px; }
 html:root body.campus-ui > #review-dialog .review-form::before { content: ""; position: absolute; top: 8px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 99px; background: var(--d-line-strong); }
-html:root body.campus-ui > #review-dialog .review-form h2 { font-size: min(1.5rem, 9vw); }
 html:root body.campus-ui > #review-dialog .review-stars { justify-content: space-between; gap: 4px; max-width: 300px; }
 html:root body.campus-ui > #review-dialog .review-star span[aria-hidden] { min-width: 44px; padding: 4px 0; font-size: 36px; text-align: center; }
 html:root body.campus-ui > #review-dialog .review-form textarea { padding: 12px 14px; border-radius: var(--m-r-s); background: var(--d-alt); }
 html:root body.campus-ui > #review-dialog .review-consent { padding: 14px 16px; border-color: var(--d-line); border-radius: var(--m-btn); background: var(--d-alt); }
 html:root body.campus-ui > #review-dialog .review-sign label { min-height: 44px; }
 html:root body.campus-ui > #review-dialog :is(.review-consent, .review-sign) input { width: 22px; height: 22px; margin-top: 0; }
-html:root body.campus-ui > #review-dialog .review-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap: 10px; }
 /* Accesibilidad: las mismas superficies, y cada ajuste en su fila. */
 html:root body.campus-ui > #a11y-dialog { --a11y-bg: var(--d-bg); --a11y-ink: var(--d-text); --a11y-muted: var(--d-muted); --a11y-line: var(--d-line-strong); --a11y-accent: var(--d-accent); --a11y-accent-ink: var(--d-accent-ink); padding: 0; }
 html:root body.campus-ui > #a11y-dialog .a11y-form { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 0 var(--m-gutter); }

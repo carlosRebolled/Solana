@@ -6,6 +6,7 @@
 import { findCourse, isForSale, saleState, backend, payments } from './data.js';
 import { $, tr, esc, price, courseText, levelText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, ring } from './ui.js';
 import { calm } from './motion.js';
+import { shake, swapText } from './feel.js';
 import { hasAccess, isLessonUnlocked } from './entitlements.js';
 import { store, recordLesson, addWatchSeconds, readPosition, savePosition, readMarks, addMark, removeMark, readPrefs, savePrefs, onLeave } from './campus-activity.js';
 import { connection } from './backend.js';
@@ -189,7 +190,7 @@ function renderComplete() {
     const done = isDone(index);
     const button = $('lesson-complete');
     button.setAttribute('aria-pressed', String(done));
-    button.innerHTML = done ? `${icon.tick} ${tr('Completada', 'Completed')}` : tr('Marcar como completada', 'Mark as complete');
+    button.innerHTML = `${done ? `${icon.tick} ` : ''}<span>${done ? tr('Completada', 'Completed') : tr('Marcar como completada', 'Mark as complete')}</span>`;
     button.classList.toggle('is-primary', !done);
 }
 
@@ -229,7 +230,7 @@ function quickMark() {
 $('mark-form').addEventListener('submit', (event) => {
     event.preventDefault();
     const input = $('mark-text');
-    if (!input.value.trim()) { input.setAttribute('aria-invalid', 'true'); input.focus(); return; }
+    if (!input.value.trim()) { input.setAttribute('aria-invalid', 'true'); input.focus(); shake(input); return; }
     input.removeAttribute('aria-invalid');
     const mark = addMark({ course: courseId, lesson: index, time: video.currentTime, text: input.value });
     input.value = '';
@@ -604,7 +605,16 @@ document.addEventListener('keydown', (event) => {
     action();
 });
 
-$('lesson-complete').addEventListener('click', () => { setComplete(); $('lesson-complete').focus(); });
+$('mark-text').addEventListener('input', ({ target }) => target.removeAttribute('aria-invalid'));
+$('lesson-complete').addEventListener('click', () => {
+    const before = $('lesson-complete').textContent.trim();
+    setComplete();
+    const label = $('lesson-complete').querySelector('span');
+    const now = label.textContent;
+    label.textContent = before;
+    swapText(label, now); // dibujado de nuevo: el texto se releva desde el de antes
+    $('lesson-complete').focus();
+});
 for (const id of ['lesson-prev', 'lesson-next']) $(id).addEventListener('click', (event) => { if ($(id).hasAttribute('aria-disabled')) event.preventDefault(); });
 
 // Otras pestañas (por ejemplo, el campus) u otros dispositivos pueden cambiar el progreso o las marcas.

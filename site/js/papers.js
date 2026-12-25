@@ -66,7 +66,12 @@ export function sheet({ width, height, pixels, canvas = document.createElement('
     return { ctx, canvas, width, height, pixel: width / pixels, texts, links, write, measure, wrap, halves, line, link: (url, x, y, wide, tall) => links.push({ url, x, y, width: wide, height: tall }) };
 }
 
-export const toBlob = (canvas, type, quality) => new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('canvas'))), type, quality));
+// El archivo de la hoja. Con `canvas.toBlob`, Chrome espera a tener ratos libres: con el círculo del botón girando tardaba el doble.
+export async function toBlob(canvas, type, quality) {
+    const [head, body] = canvas.toDataURL(type, quality).split(',');
+    if (!body) throw new Error('canvas'); // el navegador no pudo con ese tamaño
+    return new Blob([Uint8Array.from(atob(body), (char) => char.charCodeAt(0))], { type: head.slice(5, head.indexOf(';')) });
+}
 
 // PDF con una página por hoja, a 300 puntos por pulgada para que se imprima nítida. `draws`: funciones que reciben
 // { pixelsPerInch } y devuelven su hoja; se dibuja una a la vez para no llenar la memoria del teléfono. Un documento de muchas hojas

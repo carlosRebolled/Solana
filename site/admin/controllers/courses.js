@@ -1,6 +1,6 @@
 // Controlador de cursos y clases: lista, ficha, formularios, orden y subida de videos.
 import { sessionEnded } from '../core/events.js';
-import { toast, fail, busy, dialog, openWith, confirmAction, submitForm, redraw, reloader, goTo, startList, listHref, bindListSearch, bindFilters, bindRowMenus, bindSections } from '../core/ui.js';
+import { atWork, toast, fail, busy, dialog, openWith, confirmAction, submitForm, redraw, reloader, goTo, startList, listHref, bindListSearch, bindFilters, bindRowMenus, bindSections } from '../core/ui.js';
 import { readFilters } from '../core/filters.js';
 import { money, plural } from '../core/format.js';
 import { Courses, Lessons, Schools, Media } from '../models/catalog.js';
@@ -349,12 +349,12 @@ function bindLessonFiles(box, lesson, changed) {
         const name = lesson.files.find((item) => item.id === fileId)?.name ?? tr('el archivo', 'the file');
         // confirm() y no confirmAction: esta última reemplazaría el formulario de la clase.
         if (!(await confirmAction(tr(`Se quitará «${name}» de esta clase y ya no se podrá descargar.`, `“${name}” will be removed from this lesson and people won’t be able to download it anymore.`), { label: tr('Quitar archivo', 'Remove file'), title: tr('¿Quitar el archivo?', 'Remove the file?') }))) return;
-        button.disabled = true;
+        const ready = atWork(button);
         try {
             await Lessons.removeFile(lesson.id, fileId);
             lesson.files = lesson.files.filter((item) => item.id !== fileId);
             redrawFiles(tr(`Se quitó «${name}».`, `“${name}” was removed.`));
             changed();
-        } catch (error) { showError(error); }
+        } catch (error) { showError(error); } finally { ready(); }
     });
 }

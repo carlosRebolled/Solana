@@ -37,6 +37,7 @@ Respeta las capas de `server/src/` descritas en `server/README.md` → «Arquite
 - **Ordenar arrastrando.** `bindDragOrder` de `core/drag-order.js` sirve para cualquier lista, junto con sus flechas para el teclado.
 - **Descargas.** Una lista nueva declara sus columnas en `site/js/export-columns.js` y usa `downloadMenu` de `core/html.js`: así tiene CSV y Excel.
 - **Borradores.** `keepDraft(form, { name })` de `core/drafts.js` guarda en el navegador lo escrito en un formulario largo, por cuenta y hasta tres por formulario. Se borra al guardar, al salir sin guardar, al cerrar la sesión (también desde el campus, `site/js/admin-drafts.js`) o a los 14 días.
+- **Botones que esperan.** Toda acción que llama al servidor usa `busy` o `atWork` de `core/ui.js`. En el sitio y el campus, `working` de `site/js/feel.js`.
 - **Fechas.** `scheduleFields` y `postmark` de `views/schedule.js` sirven para todo lo que se programa.
 - **Lo que está vacío.** Usa `emptyArt` de `core/html.js`, con el sello grabado de su sección (`core/stamp.js`).
 - **Pruebas.** Cada vista nueva lleva su prueba en `tests/admin/` (`npm.cmd run test:admin`).

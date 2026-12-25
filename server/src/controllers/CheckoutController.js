@@ -31,7 +31,7 @@ export async function paypalWebhook(request, env) {
     if (raw.length > MAX_WEBHOOK_BYTES) throw badRequest('Aviso demasiado grande.');
     let event;
     try { event = JSON.parse(raw); } catch { throw badRequest('Aviso no válido.'); }
-    if (!(await verifyWebhook(env, request, event))) throw forbidden('Firma de PayPal no válida.');
+    if (!(await verifyWebhook(env, request, raw))) throw forbidden('Firma de PayPal no válida.');
     await checkout.handlePaypalEvent(env, event);
     return json({ ok: true });
 }

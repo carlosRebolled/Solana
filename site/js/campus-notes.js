@@ -5,7 +5,7 @@
 import { $, tr, lang, esc } from './ui.js';
 import { backend } from './data.js';
 import { dayKey, readMarks, store } from './campus-activity.js';
-import { day, count, grow, holder } from './campus-kit.js';
+import { day, count, grow, holder, making, pdfText } from './campus-kit.js';
 import { plate, plateState } from './campus-plate.js';
 import { readEntries } from './campus-planner.js';
 import { outingsSummary } from './campus-outings.js';
@@ -200,8 +200,6 @@ export function setupNotes(shared) {
         }
         if (on('#notes-export')) textFile();
         const button = on('#notes-pdf, [data-notes-pdf]');
-        if (!button || button.getAttribute('aria-busy') === 'true') return;
-        button.setAttribute('aria-busy', 'true');
-        try { await pdf(button.dataset.notesPdf); } catch (error) { console.error(error); tools.toast(tr('No se pudo crear el archivo. Vuelve a intentarlo.', 'The file could not be created. Please try again.'), { tone: 'error' }); } finally { button.removeAttribute('aria-busy'); }
+        if (button) await making(button, pdfText(), () => pdf(button.dataset.notesPdf), tools.toast);
     });
 }

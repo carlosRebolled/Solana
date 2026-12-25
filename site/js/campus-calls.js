@@ -11,7 +11,8 @@ import { addDates, datesChanged } from './campus-dates.js';
 import { demoStudentCalls, onDemoCalls } from './demo-calls.js';
 import { CallProblem, PROBLEMS, TOPICS, cleanOptions, dayIn } from './call-rules.js';
 import { isPhone } from './campus-celular.js';
-import { card, dayText, deviceZone, shortText, timeText, untilText } from './campus-calls-view.js';
+import { checkOnLeave, shake } from './feel.js';
+import { card, channelOf, dayText, deviceZone, shortText, stepsOf, timeText, untilText } from './campus-calls-view.js';
 
 const PATH = '/api/me/calls';
 const server = {
@@ -21,7 +22,7 @@ const server = {
 const source = backend ? server : demoStudentCalls;
 
 export const calls = { phase: 'idle', data: null, problem: '' }; // idle, loading, ready, failed
-const fresh = () => ({ step: 'pick', chosen: null, options: [], day: null, month: null, topic: 'course', channel: null, phone: null, note: '', dates: [], error: '', busy: false, changing: false });
+const fresh = () => ({ step: 'pick', chosen: null, options: [], day: null, month: null, topic: 'course', channel: null, phone: null, note: '', dates: [], error: '', wrong: '', busy: false, changing: false });
 let ui = fresh();
 let toast = () => {};
 let loadedAt = 0;
@@ -114,7 +115,18 @@ function foot() {
         link.lastElementChild.textContent = call?.status === 'proposed' ? tr('Elige la fecha', 'Pick a date') : call ? tr('Tu llamada', 'Your call') : tr('Llamada', 'Call');
     }
 }
-const go = (step, error = '') => { ui.step = step; ui.error = error; draw({ focus: error ? '' : '#call-title' }); };
+// Pasa a un paso o, con un error, se queda en él y lleva el cursor a lo que falta (`field`: su selector).
+const go = (step, error = '', field = '') => { Object.assign(ui, { step, error, wrong: error && field === '[name="phone"]' ? 'phone' : '' }); draw({ focus: error ? field : '#call-title' }); if (error) shake(field ? box()?.querySelector(field) : box()?.querySelector('.call-problem')); };
+// El teléfono se revisa como en el servidor (call-rules.js) antes de seguir.
+const phoneOf = () => String(ui.phone ?? calls.data?.phone ?? '').trim();
+const phoneFits = (value) => /^\+?[\d\s().-]{7,25}$/.test(value) && /^\d{7,15}$/.test(value.replace(/\D/g, ''));
+// Un error que aparece o se va al escribir: se pone en su lugar, sin volver a dibujar la tarjeta.
+function sayPhone(input, text) {
+    Object.assign(ui, { error: text, wrong: text ? 'phone' : '' });
+    if (text) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+    box().querySelector('.call-problem').textContent = text;
+    drawn = card(calls, ui);
+}
 
 // Lo escrito en la tarjeta, para que un dibujo nuevo no lo pierda.
 function remember(target) {
@@ -123,13 +135,13 @@ function remember(target) {
     else if (target.dataset.callTime) (ui.dates[target.dataset.callTime] ??= {}).time = target.value;
     else if (['topic', 'channel', 'phone', 'note'].includes(target.name)) ui[target.name] = target.value;
     else return;
-    if (target.name === 'channel') draw(); else drawn = card(calls, ui); // ya está a la vista
+    if (target.name === 'channel') { Object.assign(ui, { error: '', wrong: '' }); draw(); } else if (target.name === 'phone' && ui.wrong && phoneFits(phoneOf())) sayPhone(target, ''); else drawn = card(calls, ui); // ya está a la vista
 }
 
 // Envía un cambio. Con una falla, la tarjeta dice qué pasó y vuelve a pedir las horas, que pudieron cambiar.
-async function change(work, done) {
+async function change(work, done, busy = 'send') {
     if (ui.busy) return;
-    ui.busy = true;
+    ui.busy = busy;
     ui.error = '';
     turn += 1; // una lectura que venía en camino ya es vieja
     draw();
@@ -143,7 +155,12 @@ async function change(work, done) {
         ui.busy = false;
         const reason = error.details?.reason;
         const field = error.details?.field;
-        if (reason === 'taken' && ui.step === 'details') { ui.chosen = null; ui.step = 'pick'; }
+        const steps = stepsOf(calls.data ?? { channels: [] });
+        if (reason === 'taken' && steps.includes(ui.step)) { ui.chosen = null; ui.step = 'pick'; }
+        // Se vuelve a la pregunta que tiene el error.
+        const place = { topic: 'details', channel: 'how', phone: 'how', note: 'note' }[field];
+        if (steps.includes(ui.step) && steps.includes(place)) ui.step = place;
+        ui.wrong = field === 'phone' ? 'phone' : '';
         ui.error = error.message;
         if (error.status === 409) { const said = ui.error; await loadCalls(); ui.error = said; }
         draw({ focus: field && box()?.querySelector(`[name="${CSS.escape(field)}"]`) ? `[name="${CSS.escape(field)}"]` : '' });
@@ -152,16 +169,23 @@ async function change(work, done) {
 
 function submitSuggest() {
     const written = [0, 1, 2].map((index) => ui.dates[index]).filter((row) => row?.day || row?.time);
-    if (written.some((row) => !row.day || !row.time) || !written.length) return go('suggest', tr('Completa el día y la hora.', 'Fill in the day and the time.'));
+    const half = written.length ? [0, 1, 2].find((index) => Boolean(ui.dates[index]?.day) !== Boolean(ui.dates[index]?.time)) : 0;
+    if (half !== undefined) return go('suggest', tr('Completa el día y la hora.', 'Fill in the day and the time.'), `[data-call-${ui.dates[half]?.day ? 'time' : 'date'}="${half}"]`);
     try { ui.options = cleanOptions(written.map((row) => new Date(`${row.day}T${row.time}`).toISOString()), Date.now()); } catch (error) {
         return go('suggest', error instanceof CallProblem ? tr(...PROBLEMS[error.code]) : tr(...PROBLEMS.start));
     }
     return go('details');
 }
-function submitDetails(form) {
+function submitStep(kind) {
+    const steps = stepsOf(calls.data);
+    const byPhone = channelOf(calls.data, ui) === 'phone';
+    if (kind === 'how' && byPhone && !phoneFits(phoneOf())) return go('how', tr(...PROBLEMS.phone), '[name="phone"]');
+    return kind === 'note' ? send() : go(steps[steps.indexOf(kind) + 1]);
+}
+function send() {
     const { data } = calls;
-    const channel = form.elements.channel?.value ?? data.channels[0];
-    const body = { ...(ui.options.length ? { options: ui.options } : { start: ui.chosen }), topic: form.elements.topic.value, channel, phone: form.elements.phone?.value, note: form.elements.note.value, timezone: deviceZone() };
+    const channel = channelOf(data, ui);
+    const body = { ...(ui.options.length ? { options: ui.options } : { start: ui.chosen }), topic: ui.topic, channel, phone: channel === 'phone' ? phoneOf() : undefined, note: ui.note ?? '', timezone: deviceZone() };
     const sure = !ui.options.length && data.confirm === 'auto';
     const text = sure ? tr('Tu llamada quedó agendada.', 'Your call is scheduled.') : tr('Llamada pedida. Te avisamos cuando el equipo la confirme.', 'Call requested. We’ll let you know when the team confirms it.');
     return change(() => (data.call ? source.update(data.call.id, { ...body, action: 'change', updated_at: data.call.updatedAt }) : source.store(body)), text);
@@ -173,7 +197,7 @@ async function cancel() {
         title: tr('¿Cancelar la llamada?', 'Cancel the call?'), icon: 'warn', text: call.start ? tr(`${dayText(call.start)}, ${timeText(call.start)}. Esa hora queda libre para otra persona.`, `${dayText(call.start)}, ${timeText(call.start)}. That time will be available to someone else.`) : tr('Puedes pedir otra cuando quieras.', 'You can request another one anytime.'),
         cancel: tr('Dejarla como está', 'Keep it'), options: [{ value: true, label: tr('Cancelar la llamada', 'Cancel the call'), tone: 'danger' }]
     });
-    if (sure) change(() => source.destroy(call.id), tr('Llamada cancelada.', 'Call canceled.'));
+    if (sure) change(() => source.destroy(call.id), tr('Llamada cancelada.', 'Call canceled.'), 'cancel');
 }
 
 // Un archivo .ics con aviso de 30 minutos antes: lo abre cualquier calendario.
@@ -219,8 +243,9 @@ export function setupCalls(tools) {
         const kind = event.target.dataset?.callForm;
         if (!kind) return;
         event.preventDefault();
-        if (kind === 'suggest') submitSuggest(); else submitDetails(event.target);
+        if (kind === 'suggest') submitSuggest(); else submitStep(kind);
     });
+    checkOnLeave(document, (input) => (input.name === 'phone' && box()?.contains(input) && !phoneFits(input.value.trim()) ? tr(...PROBLEMS.phone) : ''), sayPhone);
     onLanguage(() => { drawn = ''; draw(); });
     for (const event of ['solara:account', 'solara:notifications']) addEventListener(event, loadCalls);
     document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - loadedAt > 60_000) loadCalls(); });

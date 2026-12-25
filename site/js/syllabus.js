@@ -3,7 +3,9 @@
 import { backend, account, api } from './backend.js';
 import { tr, lang, esc, t, courseText, levelText } from './ui.js';
 import { pageUrl } from './data.js';
-import { formMessage, clearCorrected } from './field-error.js';
+import { formMessage, formErrors, clearCorrected } from './field-error.js';
+import { working } from './feel.js';
+import { warnOnLeave } from './notify.js';
 import { saveFile } from './save-file.js';
 import { shortDate } from './course-sale.js';
 
@@ -36,7 +38,7 @@ const form = (course) => {
             <form method="dialog"><button class="d-btn is-ghost is-small" aria-label="${tr('Cerrar', 'Close')}">${tr('Cerrar', 'Close')}</button></form></div>
         <p class="muted">${esc(tr(`Déjanos tu nombre y tu correo, y descarga el programa de «${courseText(course).title}» en PDF.`, `Leave your name and email, and download the syllabus for “${courseText(course).title}” as a PDF.`))}</p>
         <form class="notify-form" id="syllabus-form" novalidate>
-            <label class="field"><span>${tr('Nombre', 'Name')}</span><input name="name" autocomplete="name" maxlength="100" required value="${esc(user?.name ?? '')}"></label>
+            <label class="field"><span>${tr('Nombre', 'Name')}</span><input name="name" autocomplete="name" autocapitalize="words" maxlength="100" required value="${esc(user?.name ?? '')}"></label>
             <label class="field"><span>${tr('Correo electrónico', 'Email')}</span><input name="email" type="email" autocomplete="email" maxlength="254" required value="${esc(user?.email ?? '')}"></label>
             <label class="notify-trap" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
             <label class="check-field"><input name="marketing" type="checkbox"> <span>${tr('También quiero recibir el boletín de Solara por correo (opcional).', 'I’d also like to receive the Solara newsletter by email (optional).')}</span></label>
@@ -55,21 +57,33 @@ export function openSyllabus(course) {
     const element = dialog.querySelector('#syllabus-form');
     const { name, email, marketing, website } = element.elements;
     element.addEventListener('input', ({ target }) => clearCorrected(element, target));
+    const problem = (input) => {
+        if (input === name && name.value.trim().length < 2) return tr('Escribe tu nombre.', 'Enter your name.');
+        if (input === email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) return tr('Escribe un correo válido.', 'Enter a valid email.');
+        return '';
+    };
+    warnOnLeave(element, problem);
     element.addEventListener('submit', async (event) => {
         event.preventDefault();
-        if (name.value.trim().length < 2) return formMessage(element, tr('Escribe tu nombre.', 'Enter your name.'), true, name);
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) return formMessage(element, tr('Escribe un correo válido.', 'Enter a valid email.'), true, email);
+        const wrong = [name, email].map((input) => [input, problem(input)]).filter(([, text]) => text);
+        if (wrong.length) return formErrors(element, wrong);
+        // El botón dice el paso que de verdad va: guardar los datos (solo con servidor) y crear el archivo.
         const button = element.querySelector('button[type=submit]');
-        button.disabled = true;
+        const creating = tr('Creando el PDF…', 'Creating the PDF…');
+        let ready = working(button, backend ? tr('Guardando tus datos…', 'Saving your details…') : creating);
         try {
             if (backend) await api('POST', `/api/courses/${encodeURIComponent(course.id)}/syllabus`, { name: name.value, email: email.value, marketing: marketing.checked, website: website.value, language: lang() });
+            ready();
+            ready = working(button, creating);
             saveFile(await syllabusFile(course), `solara-${lang() === 'en' ? 'syllabus' : 'programa'}-${course.id}.pdf`);
             element.innerHTML = `<p class="notify-done" tabindex="-1">${tr('Programa descargado.', 'Syllabus downloaded.')}${backend ? '' : ` ${tr('Es una demostración: tus datos no se guardaron.', 'This is a demo: your details were not saved.')}`}</p>`;
             element.querySelector('.notify-done').focus();
         } catch (error) {
-            button.disabled = false;
             formMessage(element, error.message || tr('No se pudo crear el archivo. Vuelve a intentarlo.', 'The file could not be created. Please try again.'), true, { name, email }[error.details?.field] ?? null);
+        } finally {
+            ready();
         }
     });
     dialog.showModal();
+    ([name, email].find((input) => !input.value) ?? element.querySelector('[type=submit]')).focus();
 }

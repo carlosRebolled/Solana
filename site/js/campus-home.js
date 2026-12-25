@@ -7,9 +7,10 @@ import { diplomaPreview } from './campus-papers.js';
 
 /**
  * Todo terminado: el certificado en pequeño, qué se logró y el curso que sigue en la ruta.
+ * `exam`: el examen que falta aprobar ({ href }): es lo que sigue, antes que el certificado.
  * `paper`: si hay un certificado que mostrar (uno anulado no se muestra: va la foto del curso).
  */
-export function finishCard({ item, paper, date, text, next }, { icon, courseHref }) {
+export function finishCard({ item, paper, date, text, next, exam }, { icon, courseHref }) {
     const { title } = item.text;
     const follow = next ? `<div class="finish-next">
             <img ${photoAttrs(next.course.image, '72px')} alt="" width="72" height="72" loading="lazy">
@@ -23,7 +24,7 @@ export function finishCard({ item, paper, date, text, next }, { icon, courseHref
             <p class="campus-eyebrow">${[tr('Curso completado', 'Course completed'), date].filter(Boolean).join(' · ')}</p>
             <h2>${esc(title)}</h2>
             <p class="muted" id="home-done">${text}</p>
-            <p class="finish-actions"><a class="btn btn-primary" href="#certificados">${tr('Ver certificados', 'View certificates')} ${icon('chevronRight')}</a>${next ? '' : `<a class="btn btn-outline" href="#catalogo">${tr('Buscar otro curso', 'Find another course')}</a>`}</p>
+            <p class="finish-actions">${exam ? `<a class="btn btn-primary" href="${exam.href}">${tr('Ir al examen', 'Go to the exam')} ${icon('chevronRight')}</a>` : ''}<a class="btn ${exam ? 'btn-outline' : 'btn-primary'}" href="#certificados">${tr('Ver certificados', 'View certificates')}${exam ? '' : ` ${icon('chevronRight')}`}</a>${next || exam ? '' : `<a class="btn btn-outline" href="#catalogo">${tr('Buscar otro curso', 'Find another course')}</a>`}</p>
         </div>
         ${follow}
     </article>`;
@@ -44,17 +45,13 @@ export function waitingCard({ item, opens, days }, { icon, courseHref }) {
 
 // Alto aproximado de cada caja, en píxeles y con letra normal, cuando el inicio va en dos columnas. No hace falta que sea
 // exacto: solo decide en qué columna va el sendero y en cuál la actividad reciente. Lo que sobra lo llena la última caja.
-const HEIGHT = { stats: 116, steps: 262, courses: 88, course: 208, trail: 265, todo: 90, task: 62, week: 320, stamps: 310, feed: 100, event: 57, gap: 24 };
-/** `todo`: renglones de «Tus pendientes»; va en la columna que quede más corta. @returns {{ trail: 'main'|'wide', feed: 'rail'|'wide', todo: 'main'|'rail' }} */
-export function arrange({ courses, steps, trail, events, todo = 0 }) {
+const HEIGHT = { stats: 116, steps: 262, courses: 88, course: 208, trail: 265, week: 320, stamps: 310, feed: 100, event: 57, gap: 21 };
+/** @returns {{ trail: 'main'|'wide', feed: 'rail'|'wide' }} */
+export function arrange({ courses, steps, trail, events }) {
     const main = HEIGHT.stats + HEIGHT.gap + HEIGHT.courses + courses * HEIGHT.course + (steps ? HEIGHT.steps + HEIGHT.gap : 0);
     const rail = HEIGHT.week + HEIGHT.gap + HEIGHT.stamps;
-    const tasks = todo ? HEIGHT.todo + todo * HEIGHT.task + HEIGHT.gap : 0;
     const feed = HEIGHT.gap + (events ? HEIGHT.feed + Math.min(events, 5) * HEIGHT.event : HEIGHT.feed + 165);
     const options = [['wide', 'wide'], ['wide', 'rail'], ...(trail ? [['main', 'wide'], ['main', 'rail']] : [])]
-        .flatMap(([way, activity]) => (tasks ? ['main', 'rail'] : ['rail']).map((side) => ({
-            trail: way, feed: activity, todo: side,
-            gap: Math.abs(main + (way === 'main' ? HEIGHT.trail + HEIGHT.gap : 0) + (side === 'main' ? tasks : 0) - rail - (activity === 'rail' ? feed : 0) - (side === 'rail' ? tasks : 0))
-        })));
+        .map(([way, activity]) => ({ trail: way, feed: activity, gap: Math.abs(main + (way === 'main' ? HEIGHT.trail + HEIGHT.gap : 0) - rail - (activity === 'rail' ? feed : 0)) }));
     return options.sort((a, b) => a.gap - b.gap)[0];
 }

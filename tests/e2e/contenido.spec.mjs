@@ -174,6 +174,19 @@ test.describe('blog y artículo', () => {
         await expect(page.locator('#blog-featured img')).toHaveAttribute('fetchpriority', 'high');
     });
 
+    test('buscador del blog: la equis lo vacía, trae todo de vuelta y deja el foco en el campo', async ({ page }) => {
+        await page.goto('/blog.html');
+        const clear = page.getByRole('button', { name: 'Borrar la búsqueda' });
+        await expect(clear).toBeHidden();
+        await page.locator('#blog-search').fill('garrapatas');
+        await expect(page.locator('.blog-featured-band')).toBeHidden();
+        await clear.click();
+        await expect(page.locator('#blog-search')).toHaveValue('');
+        await expect(page.locator('#blog-search')).toBeFocused();
+        await expect(page.locator('.blog-featured-band')).toBeVisible();
+        await expect(clear).toBeHidden();
+    });
+
     test('«Buscar» sigue la curva del campo que lo contiene', async ({ page }) => {
         await page.goto('/blog.html');
         const [field, button] = await Promise.all(['.blog-search', '.blog-search-btn'].map((selector) => page.locator(selector).evaluate((node) => parseFloat(getComputedStyle(node).borderTopRightRadius))));
@@ -204,10 +217,45 @@ test.describe('boletín', () => {
         await expect(email).not.toHaveAttribute('aria-invalid');
         await expect(email).toHaveAccessibleDescription('');
         await page.getByRole('button', { name: 'Suscribirme' }).click();
-        await expect(page.locator('#newsletter-message')).toHaveText('Marca la casilla para que podamos escribirte.');
-        await page.locator('#blog-newsletter [name="consent"]').check();
+        const consent = page.locator('#blog-newsletter [name="consent"]');
+        await expect(consent).toHaveAccessibleDescription('Marca la casilla para que podamos escribirte.');
+        await consent.check();
+        await expect(consent).toHaveAccessibleDescription('');
         await page.getByRole('button', { name: 'Suscribirme' }).click();
         await expect(page.locator('#newsletter-message')).toHaveText('Gracias. Es una demostración: tus datos no se guardaron ni se enviaron.');
+    });
+
+    test('dice todo lo que falta a la vez, avisa al salir del correo y lo opcional empieza plegado', async ({ page }) => {
+        await page.goto('/blog.html');
+        const [email, name, consent] = ['email', 'name', 'consent'].map((field) => page.locator(`#blog-newsletter [name="${field}"]`));
+        await expect(page.locator('#blog-newsletter [name="country"]')).toBeHidden();
+        await expect(consent).not.toBeChecked();
+        await email.fill('persona@');
+        await name.focus();
+        await expect(email).toHaveAccessibleDescription('Escribe un correo válido.');
+        await expect(name, 'el foco se queda donde estaba').toBeFocused();
+        await expect(name).not.toHaveAttribute('aria-invalid');
+        await page.getByRole('button', { name: 'Suscribirme' }).click();
+        await expect(page.locator('.blog-newsletter-error')).toHaveText(['Escribe un correo válido.', 'Escribe tu nombre.', 'Marca la casilla para que podamos escribirte.']);
+        await expect(email).toBeFocused();
+    });
+
+    test('con servidor, mientras se envía el botón lo dice, y una falla se explica sin borrar nada', async ({ page }) => {
+        await withServer(page);
+        let release;
+        const wait = new Promise((resolve) => { release = resolve; });
+        await page.route('**/api/newsletter', async (route) => { await wait; await route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ error: { code: 'validation', message: 'Revisa tu profesión.', details: { field: 'profession' } } }) }); });
+        await page.goto('/blog.html');
+        await page.locator('#blog-newsletter [name="name"]').fill('Ana Mora');
+        await page.locator('#blog-newsletter [name="consent"]').check();
+        await page.locator('#newsletter-email').fill('persona@example.com');
+        await page.getByRole('button', { name: 'Suscribirme' }).click();
+        await expect(page.getByRole('button', { name: 'Guardando…' })).toBeDisabled();
+        release();
+        await expect(page.getByRole('button', { name: 'Suscribirme' })).toBeEnabled();
+        await expect(page.locator('#newsletter-message')).not.toBeEmpty();
+        await expect(page.locator('#blog-newsletter [name="profession"]')).toBeFocused();
+        await expect(page.locator('#newsletter-email')).toHaveValue('persona@example.com');
     });
 
     test('con servidor guarda los datos de la persona', async ({ page }) => {
@@ -225,38 +273,61 @@ test.describe('boletín', () => {
 });
 
 test.describe('«Escríbenos»', () => {
+    // Llena las tres pantallas (qué quieres hacer, el mensaje y cómo responderte) y se queda en la última.
+    const next = (form) => form.locator('[data-step-next]').click();
+    async function write(form, { kind = 'pregunta', message, email }) {
+        await form.locator('.feedback-kind', { hasText: kind }).click();
+        await form.locator('[name="message"]').fill(message);
+        await next(form);
+        if (email) await form.locator('[name="email"]').fill(email);
+    }
+    const done = (form) => form.locator('xpath=following-sibling::*[contains(@class, "st-done")]');
+
     test('con servidor: la respuesta dice si podremos contestar, y el pedido de ejemplo es como los reales', async ({ page }) => {
         await withServer(page);
         await page.goto('/#escribenos');
         const form = page.locator('#home-feedback form');
-        const send = async (values) => {
-            for (const [name, value] of Object.entries(values)) await form.locator(`[name="${name}"]`).fill(value);
+        const send = async () => {
             const [request] = await Promise.all([page.waitForRequest('**/api/feedback'), form.locator('.feedback-submit').click()]);
             return request.postDataJSON();
         };
         await expect(form.locator('[name="reference"]')).toHaveAttribute('placeholder', /^Ej\.: SOL-\d{8}-[A-Z0-9]{6}$/);
-        expect(await send({ message: '¿Los cursos tienen horario fijo?', email: 'persona@example.com' })).toMatchObject({ kind: 'pregunta', email: 'persona@example.com' });
-        await expect(form.locator('.feedback-status')).toHaveText('✓ Recibimos tu mensaje. Te responderemos al correo que dejaste.');
+        await write(form, { message: '¿Los cursos tienen horario fijo?', email: 'persona@example.com' });
+        expect(await send()).toMatchObject({ kind: 'pregunta', topic: null, reference: null, email: 'persona@example.com' });
+        await expect(done(form).locator('h3')).toHaveText('Recibimos tu mensaje');
+        await expect(done(form).locator('h3')).toBeFocused();
+        await expect(done(form)).toContainText('Te responderemos al correo que dejaste.');
+        await expect(done(form)).toContainText('¿Los cursos tienen horario fijo?');
+        // El formulario queda listo para otro mensaje.
+        await done(form).getByRole('button', { name: 'Enviar otro mensaje' }).click();
+        await expect(form.locator('.st-count')).toHaveText('Paso 1 de 3');
+        await expect(form.locator('.feedback-count')).toHaveText('0/1000');
+        await write(form, { message: 'Me gustó la guía del cuaderno.' });
         // Un correo a medio escribir no impide enviar sin correo.
         await form.locator('[name="email"]').fill('correo-mal');
         await form.locator('[name="anonymous"]').check();
-        expect(await send({ message: 'Me gustó la guía del cuaderno.' })).toMatchObject({ email: null });
-        await expect(form.locator('.feedback-status')).toHaveText('✓ Recibimos tu mensaje. Como no dejaste correo, no podremos responderte.');
-        // El formulario queda listo para otro mensaje.
+        expect(await send()).toMatchObject({ email: null });
+        await expect(done(form)).toContainText('Como no dejaste correo, no podremos responderte.');
+        await done(form).getByRole('button', { name: 'Enviar otro mensaje' }).click();
         await expect(form.locator('[name="email"]')).toBeEnabled();
-        await expect(form.locator('.feedback-count')).toHaveText('0/1000');
     });
 
     test('cada error queda unido a su campo y se quita al corregirlo', async ({ page }) => {
         await page.goto('/#escribenos');
         const form = page.locator('#home-feedback form');
         const [message, email] = ['message', 'email'].map((name) => form.locator(`[name="${name}"]`));
-        await form.locator('.feedback-submit').click();
+        await next(form);
+        await next(form);
+        await expect(form.locator('.st-count')).toHaveText('Paso 2 de 3');
+        await expect(message).toBeFocused();
         await expect(message).toHaveAttribute('aria-invalid', 'true');
         await expect(message).toHaveAccessibleDescription(/Escribe al menos 10 caracteres/);
+        await message.fill('Una pregunta sobre los cursos.');
+        await expect(message).not.toHaveAttribute('aria-invalid');
+        await next(form);
+        await form.locator('.feedback-submit').click();
         await expect(email).toHaveAttribute('aria-invalid', 'true');
         await expect(email).toHaveAccessibleDescription('Escribe tu correo o marca «Enviar sin correo».');
-        await message.fill('Una pregunta sobre los cursos.');
         await email.fill('persona@example.com');
         for (const field of [message, email]) await expect(field).not.toHaveAttribute('aria-invalid');
         await expect(email).toHaveAccessibleDescription('');
@@ -269,10 +340,9 @@ test.describe('«Escríbenos»', () => {
         await page.locator('.help-bubble').click();
         const form = page.locator('#help-pane-write form');
         await expect(form).not.toContainText('Demostración');
-        await form.locator('[name="message"]').fill('El catálogo no me carga hoy.');
-        await form.locator('[name="email"]').fill('persona@example.com');
+        await write(form, { kind: 'Necesito ayuda', message: 'El catálogo no me carga hoy.', email: 'persona@example.com' });
         await Promise.all([page.waitForRequest('**/api/feedback'), form.locator('.feedback-submit').click()]);
-        await expect(form.locator('.feedback-status')).toContainText('✓ Recibimos tu mensaje.');
+        await expect(done(form)).toContainText('Recibimos tu mensaje');
     });
 
     for (const [where, route, selector] of [['la portada', '/', '#home-feedback form'], ['la ayuda', '/blog.html', '#help-pane-write form']]) {
@@ -281,19 +351,21 @@ test.describe('«Escríbenos»', () => {
             const form = page.locator(selector);
             if (route !== '/') await page.locator('.help-bubble').click();
             await form.locator('.feedback-kind', { hasText: 'queja' }).click();
-            await form.locator('[name="topic"]').selectOption('pagos');
+            await form.locator('.st-chip', { hasText: 'Pagos y precios' }).click();
             await form.locator('[name="reference"]').fill('DEMO-0001');
             await form.locator('[name="message"]').fill('Me cobraron dos veces el curso.');
+            await next(form);
             await form.locator('[name="name"]').fill('Ana');
             await form.locator('[name="email"]').fill('correo-mal');
             await form.locator('.feedback-submit').click();
             await expect(form.locator('[name="email"]')).toHaveAccessibleDescription('Revisa el correo: debe verse como nombre@dominio.com.');
             await setLanguage(page, 'en');
+            await expect(form.locator('.st-count')).toHaveText('Step 3 of 3');
+            await expect(form.locator('.st-sum')).toContainText('Payments and pricing');
             await expect(form.locator('.feedback-submit')).toHaveText('Send complaint');
             await expect(form.locator('.feedback-hint')).toHaveText(/^Explain what happened/);
             await expect(form.locator('[name="kind"]:checked')).toHaveValue('queja');
-            await expect(form.locator('[name="topic"]')).toHaveValue('pagos');
-            await expect(form.locator('[name="reference"]')).toBeVisible();
+            await expect(form.locator('[name="topic"]:checked')).toHaveValue('pagos');
             await expect(form.locator('[name="reference"]')).toHaveValue('DEMO-0001');
             await expect(form.locator('[name="message"]')).toHaveValue('Me cobraron dos veces el curso.');
             await expect(form.locator('.feedback-count')).toHaveText('31/1000');
@@ -307,8 +379,78 @@ test.describe('«Escríbenos»', () => {
             await expect(form.locator('[name="anonymous"]')).toBeChecked();
             await expect(form.locator('[name="email"]')).toBeDisabled();
             await expect(form.locator('[name="email"]')).not.toHaveAttribute('aria-invalid');
+            await form.locator('[data-step-back]').click();
+            await expect(form.locator('[name="reference"]')).toBeVisible();
+            // La confirmación también cambia de idioma.
+            await next(form);
+            await form.locator('.feedback-submit').click();
+            await expect(done(form).locator('h3')).toHaveText('Mensaje guardado, sin enviar');
+            await setLanguage(page, 'en');
+            await expect(done(form).locator('h3')).toHaveText('Message saved, not sent');
+            await expect(done(form)).toContainText('I want to make a complaint');
+            await expect(form).toBeHidden();
         });
     }
+
+    test('al cambiar de idioma siguen «Enviando…» y el aviso de que no se pudo enviar', async ({ page }) => {
+        let answer;
+        await withServer(page);
+        await page.route('**/api/feedback', (route) => { answer = () => route.fulfill({ status: 500, json: {} }); });
+        await page.goto('/');
+        const form = page.locator('#home-feedback form');
+        await write(form, { kind: 'Necesito ayuda', message: 'El catálogo no me carga hoy.', email: 'persona@example.com' });
+        await form.locator('.feedback-submit').click();
+        const button = form.locator('.feedback-submit');
+        await expect(button).toHaveText('Enviando…');
+        // setLanguage espera a que no haya peticiones, y aquí hay una sin responder.
+        await page.evaluate(() => { const box = document.getElementById('language'); box.value = 'en'; box.dispatchEvent(new Event('change', { bubbles: true })); });
+        await expect(button).toHaveText('Sending…');
+        await expect(button).toBeDisabled();
+        await answer();
+        await expect(button).toHaveText('Ask for help');
+        await expect(button).toBeEnabled();
+        await expect(form.locator('.feedback-status')).toContainText('It could not be sent.');
+        await setLanguage(page, 'es');
+        await expect(form.locator('.feedback-status')).toContainText('No se pudo enviar.');
+    });
+
+    for (const [where, selector] of [['la portada', '#home-feedback form'], ['la ayuda', '#help-pane-write form']]) {
+        test(`después de enviar en ${where}, con letra grande en un celular, se ve el título de la confirmación`, async ({ page }) => {
+            await page.setViewportSize({ width: 320, height: 640 });
+            await page.goto('/');
+            await page.evaluate(() => { document.documentElement.setAttribute('data-a11y-scale', ''); document.documentElement.style.setProperty('--a11y-scale', '1.75'); });
+            if (where === 'la ayuda') await page.locator('.help-bubble').click();
+            const form = page.locator(selector);
+            await write(form, { kind: 'Necesito ayuda', message: 'El catálogo no me carga hoy.', email: 'persona@example.com' });
+            await form.locator('.feedback-submit').click();
+            const title = done(form).locator('h3');
+            await expect(title).toBeFocused();
+            // Nada tapa su primer renglón: ni la barra de arriba ni la del panel.
+            expect(await title.evaluate((node) => { const box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.left + 6, box.top + 12)); })).toBe(true);
+        });
+    }
+
+    test('un correo mal escrito no se queda con el toque en la casilla «Enviar sin correo»', async ({ page }) => {
+        await page.goto('/');
+        const form = page.locator('#home-feedback form');
+        await write(form, { kind: 'Necesito ayuda', message: 'El catálogo no me carga hoy.', email: 'persona@' });
+        const box = await form.locator('[name="anonymous"]').boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.waitForTimeout(250);
+        await page.mouse.up();
+        await expect(form.locator('[name="anonymous"]')).toBeChecked();
+    });
+
+    test('un enlace que abre la Ayuda lleva el foco a la pregunta y lo recibe de vuelta al cerrar', async ({ page }) => {
+        await page.goto('/privacidad.html');
+        const link = page.locator('.legal-body section').filter({ hasText: 'Tus derechos' }).getByRole('link', { name: '«Escríbenos»' });
+        await link.press('Enter');
+        await expect(page.locator('#help-pane-write [name="topic"]:checked')).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('.help-panel')).toBeHidden();
+        await expect(link).toBeFocused();
+    });
 
     test('datos personales: tema propio, con el plazo de la política, y se envía con ese tema', async ({ page }) => {
         await withServer(page);
@@ -317,15 +459,20 @@ test.describe('«Escríbenos»', () => {
         await page.locator('.legal-body section').filter({ hasText: 'Tus derechos' }).getByRole('link', { name: '«Escríbenos»' }).click();
         const form = page.locator('#help-pane-write form');
         await expect(form).toBeVisible();
-        await expect(form.locator('[name="topic"] option:checked')).toHaveText('Mis datos personales');
+        await expect(form.locator('.st-count')).toHaveText('Paso 2 de 3');
+        await expect(form.locator('.st-chip', { has: page.locator(':checked') })).toHaveText('Mis datos personales');
+        await expect(form.locator('.feedback-hint')).toBeVisible();
         await expect(form.locator('.feedback-hint')).toHaveText(/ver, corregir o borrar tus datos.*máximo de cinco días hábiles/);
         await form.locator('[name="message"]').fill('Quiero una copia de mis datos.');
+        await next(form);
         await form.locator('[name="email"]').fill('persona@example.com');
         const [request] = await Promise.all([page.waitForRequest('**/api/feedback'), form.locator('.feedback-submit').click()]);
         expect(request.postDataJSON()).toMatchObject({ kind: 'pregunta', topic: 'datos personales', email: 'persona@example.com' });
-        await expect(form.locator('.feedback-status')).toContainText('✓ Recibimos tu mensaje.');
+        await expect(done(form)).toContainText('Recibimos tu mensaje');
         // Con otro tema vuelve la pista de siempre.
-        await form.locator('[name="topic"]').selectOption('cursos');
+        await done(form).getByRole('button', { name: 'Enviar otro mensaje' }).click();
+        await next(form);
+        await form.locator('.st-chip', { hasText: 'Cursos y clases' }).click();
         await expect(form.locator('.feedback-hint')).toHaveText('Pregunta lo que no encontraste en las preguntas frecuentes.');
     });
 });
@@ -375,4 +522,27 @@ test('favoritos sin sesión: «Iniciar sesión» devuelve a la misma página', a
     await page.locator('#login-form button[type=submit]').click();
     await expect(page).toHaveURL(/\/curso(\.html)?\?curso=biodiversidad$/);
     await expect(page.locator('h1:visible')).toHaveText('Observación de biodiversidad');
+    // El corazón que se tocó antes de entrar queda guardado, y se dice.
+    await expect(page.locator('#fav-login')).toContainText(/está en tus favoritos|is in your favorites/);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('solara-demo-favorites')))).toHaveLength(1);
+    await page.reload();
+    await expect(page.locator('h1:visible')).toHaveText('Observación de biodiversidad');
+    await expect(page.locator('#fav-login')).toHaveCount(0);
+});
+
+test('favorito guardado al volver de iniciar sesión: el aviso sale en el idioma de la página y cambia con él', async ({ page }) => {
+    await page.goto('/login.html');
+    await page.fill('#login-email', 'estudiante@ejemplo.com');
+    await page.fill('#login-password', 'demostracion');
+    await page.locator('#login-form button[type=submit]').click();
+    await expect(page).toHaveURL(/campus/);
+    await page.evaluate(() => sessionStorage.setItem('solara-fav-pending', JSON.stringify(['campo', 'Fundamentos de trabajo de campo'])));
+    await page.goto('/catalogo.html');
+    const notice = page.locator('#fav-login');
+    await expect(notice).toContainText('«Fundamentos de trabajo de campo» está en tus favoritos.');
+    await notice.hover(); // con el puntero encima no se va
+    await page.evaluate(() => { const box = document.getElementById('language'); box.value = 'en'; box.dispatchEvent(new Event('change', { bubbles: true })); });
+    await expect(notice).toContainText('“Fieldwork fundamentals” is in your favorites.');
+    await notice.getByRole('button', { name: 'Close' }).click();
+    await expect(notice).toHaveCount(0);
 });

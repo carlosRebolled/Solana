@@ -37,7 +37,7 @@ html:root body.auth-ui #main .auth-tabs button { min-width: 0; min-height: 44px;
 html:root body.auth-ui #main .auth-tabs button[aria-pressed="true"] { background: var(--d-accent); color: var(--d-accent-ink); }
 
 /* ── Campos ── 50 px de alto y letra de 16 px o más, para que el teléfono no acerque la página al escribir. */
-html:root body.auth-ui #main .auth-form { margin: 20px 0 0; }
+html:root body.auth-ui #main .auth-form { gap: 16px; margin: 20px 0 0; }
 html:root body.auth-ui #main .auth-field { gap: 8px; font: 600 0.875rem/1.4 var(--d-font); }
 html:root body.auth-ui #main .auth-input { height: auto; min-height: 50px; padding: 10px 14px; border-radius: var(--m-r-s); background-color: var(--d-alt); font: 400 max(1rem, 16px)/1.4 var(--d-font); }
 html:root body.auth-ui #main select.auth-input { appearance: none; -webkit-appearance: none; padding-right: 38px; background-image: linear-gradient(45deg, transparent calc(50% - 1px), var(--d-accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)), linear-gradient(-45deg, transparent calc(50% - 1px), var(--d-accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); background-position: right 21px center, right 15px center; background-repeat: no-repeat; background-size: 7px 7px; text-overflow: ellipsis; }
@@ -61,9 +61,13 @@ html:root body.auth-ui #main .auth-check input:checked { border-color: var(--d-a
 html:root body.auth-ui #main .auth-check input:checked::before { content: ""; width: 16px; height: 16px; background: var(--d-accent-ink); -webkit-mask: var(--m-check) center / contain no-repeat; mask: var(--m-check) center / contain no-repeat; --m-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
 @media (forced-colors: active) { html:root body.auth-ui #main .auth-check input { appearance: auto; -webkit-appearance: auto; } }
 
-/* Lo opcional: un grupo con su título, sin caja de rayitas. La raya y el aire de arriba son del título, para que se vea igual en Safari. */
-html:root body.auth-ui #main .auth-optional { gap: 16px; min-width: 0; margin: 8px 0 0; padding: 0 0 20px; border: 0; border-bottom: 1px solid var(--d-line); border-radius: 0; }
-html:root body.auth-ui #main .auth-optional legend { box-sizing: border-box; width: 100%; padding: 20px 0 16px; border-top: 1px solid var(--d-line); font: 400 0.875rem/1.5 var(--d-font); }
+/* Lo opcional, plegado: una fila que se toca entera, entre dos rayas y sin caja. */
+html:root body.auth-ui #main .auth-optional { border: solid var(--d-line); border-width: 1px 0; border-radius: 0; }
+html:root body.auth-ui #main .auth-optional summary { min-height: 52px; padding: 8px 0; font: 600 0.875rem/1.4 var(--d-font); }
+html:root body.auth-ui #main .auth-optional-fields { gap: 16px; padding: 4px 0 20px; }
+html:root body.auth-ui #main .auth-optional-fields > .auth-hint { margin: 0; }
+
+html:root body.auth-ui #main .auth-hint { margin: -8px 0 0; font: 400 0.875rem/1.5 var(--d-font); }
 
 /* ── Seguridad de la contraseña ── la barra y los requisitos, uno al lado del otro. */
 html:root body.auth-ui #main .pw-meter { margin: -4px 0 0; }
@@ -73,7 +77,8 @@ html:root body.auth-ui #main .pw-match { margin: -8px 0 0; }
 /* ── Avisos y errores ── el de un campo, debajo de él y sin caja; los demás, encima del botón. */
 html:root body.auth-ui #main .auth-message { padding: 12px 14px; border-color: var(--d-line); border-radius: var(--m-r-s); background: var(--d-alt); font: 400 0.875rem/1.5 var(--d-font); }
 html:root body.auth-ui #main .auth-message.is-error { gap: 10px; border-color: var(--dc-danger); font-weight: 500; }
-html:root body.auth-ui #main :is(.auth-field, .auth-pair, .auth-check) + .auth-message.is-error { margin-top: -8px; padding: 0; border: 0; background: none; }
+html:root body.auth-ui #main .auth-message.is-error:is(.auth-field + *, .auth-check + *, .auth-field > *) { margin-top: -8px; padding: 0; border: 0; background: none; }
+html:root body.auth-ui #main .auth-field > .auth-message.is-error { margin-top: 0; }
 html:root body.auth-ui #main .auth-check + .auth-message.is-error { gap: 12px; margin-top: -20px; }
 html:root body.auth-ui #main .auth-check + .auth-message.is-error::before { width: 22px; } /* alineado con las casillas y su texto */
 html:root body.auth-ui #main .auth-message.is-error ~ .pw-match { display: none; } /* el error ya dice que no coinciden */
@@ -82,22 +87,15 @@ html:root body.auth-ui #main .auth-form[data-sent] .auth-message:not(.is-error):
 /* Ya se envió: se puede pedir otro, pero no es lo principal. */
 html:root body.auth-ui #main .auth-form[data-sent] .auth-submit { border: 1px solid var(--d-line-strong); background: transparent; color: var(--d-text); }
 html:root body.auth-ui #main .auth-demo-note { margin: 0; padding: 12px 14px; border-radius: var(--m-r-s); font: 400 0.875rem/1.5 var(--d-font); }
-html:root body.auth-ui #main .auth-who { font: 400 0.875rem/1.5 var(--d-font); overflow-wrap: anywhere; }
+html:root body.auth-ui #main .auth-who { margin: 0; font: 400 0.875rem/1.5 var(--d-font); overflow-wrap: anywhere; }
 
-/* ── Google, Microsoft y Apple ── los que ya sirven, a todo el ancho; los que faltan, juntos en una fila más callada. */
+/* ── Google, Microsoft y Apple ── los que ya sirven, a todo el ancho. */
 html:root body.auth-ui #main .auth-social { gap: 14px; margin: 24px 0 0; }
 html:root body.auth-ui #main .auth-divider { font: 400 0.8125rem/1.4 var(--d-font); }
 html:root body.auth-ui #main .auth-divider::before, html:root body.auth-ui #main .auth-divider::after { background: var(--d-line); }
 html:root body.auth-ui #main .auth-social-row { display: flex; flex-wrap: wrap; gap: 8px; }
-html:root body.auth-ui #main .auth-social-btn { flex: 1 1 calc((100% - 16px) / 3); box-sizing: border-box; min-width: 0; min-height: 48px; padding: 8px; border-radius: var(--m-btn); font: 500 0.875rem/1.2 var(--d-font); }
-html:root body.auth-ui #main a.auth-social-btn { flex-basis: 100%; gap: 10px; min-height: 50px; background: var(--d-alt); font: 600 0.9375rem/1.2 var(--d-font); text-decoration: none; }
-html:root body.auth-ui #main a.auth-social-btn span { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; }
-/* El nombre se ve siempre que quepa junto a su ícono; con la letra grande, cada botón mide lo que necesita. */
-@media (min-width: 356px) { html:root body.auth-ui #main .auth-social-btn span { position: static; width: auto; height: auto; overflow: visible; clip: auto; } }
-@media (min-width: 356px) and (max-width: 380px) { html:root body.auth-ui #main button.auth-social-btn { gap: 6px; font-size: 0.8125rem; } }
-html:root[data-a11y-scale] body.auth-ui #main button.auth-social-btn { min-width: max-content; padding: 8px 12px; }
-html:root body.auth-ui #main .auth-social-row:has(a) button.auth-social-btn { display: none; } /* si alguno ya sirve, la nota dice cuáles faltan */
-html:root body.auth-ui #main .auth-soon-note { margin: -2px 0 0; font: 400 0.8125rem/1.5 var(--d-font); text-wrap: balance; }
+html:root body.auth-ui #main .auth-social-btn { flex: 1 1 100%; box-sizing: border-box; min-width: 0; gap: 10px; min-height: 50px; padding: 8px; border-radius: var(--m-btn); background: var(--d-alt); font: 600 0.9375rem/1.2 var(--d-font); text-decoration: none; }
+html:root body.auth-ui #main .auth-soon-note { margin: 0; font: 400 0.8125rem/1.5 var(--d-font); text-wrap: balance; }
 
 /* ── Pasar de una pantalla a otra ── con las pestañas arriba, en «Iniciar sesión» el enlace del final sobra. */
 html:root body.auth-ui #main .auth-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; margin: 16px 0 0; font: 400 0.9375rem/1.5 var(--d-font); }

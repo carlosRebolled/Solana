@@ -5,7 +5,7 @@ import { $, t, tr, lang, esc, levelText, lessonVideo, videoDuration } from './ui
 import { launchText } from './course-sale.js';
 import { dayKey } from './campus-activity.js';
 import { downloadStatement } from './campus-papers.js';
-import { day, count, hours, holder, accessOf, emptyBox } from './campus-kit.js';
+import { day, count, hours, holder, accessOf, emptyBox, making, pdfText } from './campus-kit.js';
 
 const SOURCES = { purchase: ['Compra', 'Purchase'], scholarship: ['Beca', 'Scholarship'], admin: ['Acceso dado por Solara', 'Access given by Solara'], free: ['Acceso gratuito', 'Free access'] };
 const DISCLAIMER = () => tr('Es un documento informativo de Solara Field School. No es una acreditación oficial ni equivale a títulos, licencias o créditos universitarios.', 'This is an informational document from Solara Field School. It is not an official accreditation and is not equivalent to degrees, licenses or university credits.');
@@ -191,26 +191,17 @@ export function letterDocument(rows) {
 }
 
 // El historial dice qué certificados hay: si no se pudieron consultar, no se entrega un papel incompleto.
-async function download(button, make) {
-    if (button.getAttribute('aria-busy') === 'true') return;
-    button.setAttribute('aria-busy', 'true');
-    try {
-        await make();
-    } catch {
-        tools.toast(tr('No se pudo crear el documento. Revisa tu conexión y vuelve a intentarlo.', 'The document could not be created. Check your connection and try again.'), { tone: 'error' });
-    } finally {
-        button.removeAttribute('aria-busy');
-    }
-}
+const download = (button, make) => making(button, pdfText(), make, tools.toast, tr('No se pudo crear el documento. Revisa tu conexión y vuelve a intentarlo.', 'The document could not be created. Check your connection and try again.'));
 export function setupRecords(sharedTools) {
     tools = sharedTools;
     document.addEventListener('click', (event) => {
         const record = event.target.closest('#record-pdf');
         const letter = event.target.closest('[data-letter]');
         if (record) {
-            download(record, async () => {
-                if (tools.sources().certState !== 'ready') await tools.loadSources();
+            download(record, async (say) => {
+                if (tools.sources().certState !== 'ready') { say(tr('Consultando tus certificados…', 'Checking your certificates…')); await tools.loadSources(); }
                 if (tools.sources().certState !== 'ready') throw new Error('certificates');
+                say(pdfText());
                 await downloadStatement(recordDocument(recordRows(tools.items(), tools.sources())), tr('solara-historial-academico.pdf', 'solara-academic-record.pdf'), tools.toast);
             });
         }

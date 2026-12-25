@@ -353,6 +353,14 @@ test('perfil: los datos de la cuenta y las novedades se guardan en la cuenta', a
     await expect(page.locator('#account-first-error')).toHaveText('Escribe tu nombre.');
     await expect(page.locator('#account-first')).toBeFocused();
     await page.locator('#account-first').fill('Ana María');
+    await expect(page.locator('#account-first-error')).toBeHidden();
+    // Un teléfono incompleto se avisa al salir del campo, sin mover el foco.
+    await page.locator('#account-phone').fill('12');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#account-phone-error')).toContainText('Costa Rica: el número debe tener 8 dígitos');
+    await expect(page.locator('#account-phone')).not.toBeFocused();
+    await page.locator('#account-phone').fill('');
+    await expect(page.locator('#account-phone-error')).toBeHidden();
     await expect(page.locator('#account-certificate-name')).toHaveText('Ana María Solís');
     await page.locator('#account-marketing').check();
     await page.locator('#account-form [type="submit"]').click();
@@ -382,6 +390,71 @@ test('perfil: cambiar la contraseña revisa, avisa del error del servidor y conf
     await save.click();
     await expect(page.locator('.campus-toast').last()).toContainText('Contraseña cambiada.');
     await expect(page.locator('#password-new')).toHaveValue('');
+});
+
+// Aprieta, espera a que saliera el aviso del campo (como un toque de verdad) y suelta donde estaba.
+async function slowTap(page, target) {
+    await target.scrollIntoViewIfNeeded();
+    const box = await target.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+}
+
+for (const width of [1280, 390]) test(`perfil: el primer toque al salir de un campo mal escrito cuenta, a ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openCampus(page, '#perfil');
+    const [phone, repeat, email] = ['account-phone', 'password-repeat', 'profile-email'].map((id) => page.locator(`#${id}`));
+    await phone.pressSequentially('12');
+    await slowTap(page, page.locator('#account-form [type="submit"]'));
+    await expect(page.locator('#account-phone-error')).toBeVisible();
+    await expect(phone, 'se envió y el cursor volvió al error').toBeFocused();
+    await phone.fill('1');
+    await slowTap(page, page.locator('label:has(#account-marketing)'));
+    await expect(page.locator('#account-marketing')).toBeChecked();
+    await page.locator('#password-current').fill('Anterior-2026');
+    await page.locator('#password-new').fill('Nueva-Clave-2026');
+    await repeat.pressSequentially('otra');
+    await slowTap(page, page.locator('#password-form [type="submit"]'));
+    await expect(page.locator('#password-repeat-error')).toBeVisible();
+    await expect(repeat).toBeFocused();
+    const before = await email.inputValue();
+    await email.fill('');
+    await email.pressSequentially('ana@');
+    await slowTap(page, page.locator('#profile-discard'));
+    await expect(email).toHaveValue(before);
+});
+
+test('perfil: cambiar de idioma mientras se guarda no deja enviar dos veces ni borra los errores', async ({ page }) => {
+    let release;
+    const wait = new Promise((resolve) => { release = resolve; });
+    const server = await openCampus(page, '#perfil', { routes: { 'PUT /api/me/details': async () => { await wait; return { status: 500, json: { error: { message: 'No se pudo.' } } }; } } });
+    await page.locator('#password-form [type="submit"]').click();
+    await expect(page.locator('#password-current-error')).toBeVisible();
+    const save = page.locator('#account-form [type="submit"]');
+    await save.click();
+    await expect(save).toHaveText('Guardando…');
+    await page.evaluate(() => document.querySelector('[data-group="language"] [data-value="en"]').click());
+    await expect(save).toHaveText('Saving…');
+    await expect(save).toBeDisabled();
+    await expect(page.locator('#password-current-error')).toHaveText('Enter your current password.');
+    await page.evaluate(() => document.getElementById('account-form').requestSubmit());
+    release();
+    await expect(save).toBeEnabled();
+    await expect(page.locator('#account-status')).not.toHaveText('');
+    expect(server.calls.filter(({ key }) => key === 'PUT /api/me/details')).toHaveLength(1);
+});
+
+test('Mis cursos: al quitar un curso guardado, su marcador de «Para ti» conserva el ícono', async ({ page }) => {
+    await openCampus(page, '#cursos');
+    const id = await page.locator('.campus-bookmark').first().getAttribute('data-save');
+    const [mark, remove] = [page.locator(`.campus-bookmark[data-save="${id}"]`), page.locator(`#saved-list [data-save="${id}"]`)];
+    await mark.click();
+    await remove.click();
+    await expect(remove).toHaveCount(0);
+    await expect(mark.locator('svg')).toBeVisible();
+    await expect(mark).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('perfil: a quien entra con Google, Microsoft o Apple no se le pide una contraseña que no tiene', async ({ page }) => {

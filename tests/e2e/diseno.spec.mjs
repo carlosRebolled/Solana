@@ -1,6 +1,10 @@
 // Aspecto común del sitio: alto contraste, colores de estado, bordes de campos, encabezado, pie y desbordes.
 // Se mide lo que el navegador pinta de verdad (colores calculados y posiciones), no el texto de los estilos.
 import { test, expect } from '@playwright/test';
+import { mockServer } from './pago-server.mjs';
+
+// «Escríbenos» de la portada va de a una pregunta: elegir el tipo lleva a la del mensaje.
+const writeToUs = async (page) => { await page.locator('#home-feedback .feedback-kind').first().click(); await expect(page.locator('#home-feedback textarea')).toBeVisible(); };
 
 const themes = ['dark', 'light', 'black', 'brown'];
 const PUBLIC = ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/organizaciones.html', '/certificado.html', '/login.html', '/pago.html', '/privacidad.html', '/condiciones.html'];
@@ -87,14 +91,16 @@ for (const theme of themes) {
 
     test(`campos (${theme}): el borde se distingue a 3:1 y el texto de ejemplo se lee`, async ({ page }) => {
         await prefer(page, { theme });
-        for (const [route, list] of [
-            ['/', ['#home-feedback input[type="text"], #home-feedback input[type="email"]', '#home-feedback textarea']],
+        for (const [route, list, before] of [
+            ['/', ['#home-feedback textarea'], writeToUs],
+            ['/', ['#home-feedback input[type="email"]'], async (page) => { await writeToUs(page); await page.locator('#home-feedback textarea').fill('Una pregunta sobre los cursos.'); await page.locator('#home-feedback [data-step-next]').click(); }],
             ['/catalogo.html', ['.cat-field input', '.cat-field select', '.d-search-field']],
             ['/login.html', ['#login-email']],
             ['/blog.html', ['.blog-search', '.blog-newsletter-fields input']],
             ['/certificado.html', ['.verify-row input']]
         ]) {
             await open(page, route);
+            await before?.(page);
             for (const [name, box] of Object.entries(await paint(page, list))) {
                 expect(box, `${route} ${name} existe`).toBeTruthy();
                 expect(box.border, `${route} ${name}: borde`).toBeGreaterThanOrEqual(3);
@@ -114,11 +120,12 @@ test('estados: rojo, verde y naranja del manual, y en Claro oscurecidos para que
 test('un campo con error se ve distinto de uno que solo está seleccionado', async ({ page }) => {
     await prefer(page);
     await open(page, '/');
+    await writeToUs(page);
     const field = page.locator('#home-feedback textarea');
     const line = () => field.evaluate((e) => getComputedStyle(e).borderTopColor);
     await field.focus();
     await expect.poll(line).toBe('rgb(217, 238, 146)');
-    await page.locator('#home-feedback button[type="submit"]').click();
+    await page.locator('#home-feedback [data-step-next]').click();
     await expect(field).toHaveAttribute('aria-invalid', /.*/);
     await field.evaluate((e) => e.blur());
     await expect.poll(line).toBe('rgb(248, 113, 113)');
@@ -425,7 +432,11 @@ test('letra al 175 %: ni los títulos del celular ni los enlaces del pie se part
     }
 });
 
+// Los botones solo se dibujan cuando el servidor los tiene activos.
+const quickSignIn = async (page) => { (await mockServer(page, { user: null })).site.quickSignIn = ['google', 'microsoft', 'apple']; };
+
 test('letra grande: los botones de inicio rápido no se enciman ni se salen de su borde', async ({ page }) => {
+    await quickSignIn(page);
     for (const scale of [130, 175]) {
         await prefer(page, { a11y: { scale } });
         for (const width of [360, 390, 768, 1280]) {
@@ -440,6 +451,7 @@ test('letra grande: los botones de inicio rápido no se enciman ni se salen de s
 });
 
 test('inicio rápido: «Microsoft» no toca el borde de su botón en celular ni en tableta', async ({ page }) => {
+    await quickSignIn(page);
     await prefer(page);
     for (const width of [381, 390, 414, 768, 1366]) {
         await page.setViewportSize({ width, height: 844 });
