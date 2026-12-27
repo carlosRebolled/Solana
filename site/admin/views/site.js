@@ -40,7 +40,7 @@ export function rewardsSection(value = {}) {
             ${saveButton}</form></section>`;
 }
 
-// PayPal se queda apagado a propósito hasta tener la cuenta oficial de la escuela: no es una falla. Se dice
+// PayPal se queda apagado a propósito hasta cargar las claves reales de la cuenta de la escuela: no es una falla. Se dice
 // con calma y con los pasos que faltan. `missing` (lo que falta en el servidor): client, secret, live (las
 // claves cargadas son de prueba) y webhook.
 const PAYPAL_KEYS = { client: tr('el identificador de la app (Client ID)', 'the app’s Client ID'), secret: tr('la clave secreta (Secret)', 'the secret key (Secret)'), webhook: tr('el número del aviso automático (Webhook ID)', 'the automatic notice number (Webhook ID)') };
@@ -51,9 +51,8 @@ export function paymentsSection(paypal, demoPayments) {
     const keys = Object.keys(PAYPAL_KEYS).filter((key) => missing.includes(key)).map((key) => PAYPAL_KEYS[key]);
     const account = missing.includes('client') || missing.includes('secret');
     const steps = [
-        account ? tr('Crear la cuenta de PayPal Business de la escuela.', 'Create the school’s PayPal Business account.') : '',
         missing.includes('live') ? tr('Cambiar las claves de prueba por las de la cuenta real: pídeselo a quien da soporte técnico.', 'Replace the test keys with the real account’s keys: ask your technical support person.') : '',
-        keys.length ? `${account ? tr('Cargar las claves de esa cuenta', 'Add that account’s keys') : tr('Conectar el aviso automático de PayPal', 'Connect PayPal’s automatic notices')}: ${tr('pídeselo a quien da soporte técnico.', 'ask your technical support person.')}` : ''
+        keys.length ? `${account ? tr('Cargar las claves reales de la cuenta de PayPal Business', 'Add the PayPal Business account’s live keys') : tr('Conectar el aviso automático de PayPal', 'Connect PayPal’s automatic notices')}: ${tr('pídeselo a quien da soporte técnico.', 'ask your technical support person.')}` : ''
     ].filter(Boolean);
     // Los pasos con el comando, para quien los hace.
     const technical = steps.length ? `<details class="adm-optional"><summary>${tr('Para soporte técnico', 'For technical support')}</summary><p>${tr('En la computadora del proyecto:', 'On the project’s computer:')} <code class="adm-code">npm.cmd run server:paypal-keys</code>.${missing.includes('live') ? tr(' Las claves cargadas son de prueba: van las de la cuenta real (Live).', ' The keys in place are test keys: use the real account’s (Live) keys.') : ''}${keys.length ? tr(` Falta ${sentence(keys)}.`, ` Still missing: ${sentence(keys)}.`) : ''}</p><p>${tr('Quedan como secretos del servidor, nunca en el panel ni en el código. El detalle está en server/README.md.', 'They are kept as server secrets, never in the panel or in the code. The details are in server/README.md.')}</p></details>` : '';
@@ -63,7 +62,7 @@ export function paymentsSection(paypal, demoPayments) {
             <li><span>PayPal</span>${paypal.enabled ? `<span class="adm-badge ok">${tr('Conectado', 'Connected')} · ${paypal.env === 'live' ? tr('pagos reales', 'real payments') : tr('modo de pruebas', 'test mode')}</span>` : `<span class="adm-badge">${tr('Apagado', 'Off')}</span>`}</li>
             <li><span>${tr('Aviso automático de PayPal', 'PayPal automatic notices')}</span>${webhook}</li>
             <li><span>${tr('Pagos de demostración', 'Demo payments')}</span>${demoPayments ? `<span class="adm-badge bad">${tr('Activos: desactivar antes de abrir', 'On: turn off before opening')}</span>` : `<span class="adm-badge ok">${tr('Desactivados', 'Off')}</span>`}</li></ul>
-            ${paypal.enabled ? '' : `<p>${tr('PayPal está apagado a propósito mientras no exista la cuenta oficial de la escuela. No es una falla: los pedidos gratis, las becas y los accesos que das en «Personas» funcionan igual.', 'PayPal is off on purpose until the school has its official account. Nothing is broken: free orders, scholarships and the access you give in “People” all work as usual.')}</p>`}
+            ${paypal.enabled ? '' : `<p>${tr('PayPal está apagado a propósito hasta conectar la cuenta de PayPal Business de la escuela con sus claves reales. No es una falla: los pedidos gratis, las becas y los accesos que das en «Personas» funcionan igual.', 'PayPal is off on purpose until the school’s PayPal Business account is connected with its live keys. Nothing is broken: free orders, scholarships and the access you give in “People” all work as usual.')}</p>`}
             ${steps.length ? `<h3>${paypal.enabled ? tr('Lo que falta', 'What’s missing') : tr('Para encenderlo', 'To turn it on')}</h3><ol class="adm-steps">${steps.map((step) => `<li>${step}</li>`).join('')}${paypal.enabled ? '' : `<li>${tr('Listo: los pagos se activan solos y aquí dirá «Conectado».', 'Done: payments turn on by themselves and this will say “Connected”.')}</li>`}</ol>` : ''}
             ${technical}<p class="adm-muted adm-small">${tr('Por seguridad, las claves de PayPal no se escriben ni se ven en el panel.', 'For security, PayPal keys are never typed or shown in the panel.')}</p></section>`;
 }

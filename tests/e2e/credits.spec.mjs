@@ -40,6 +40,19 @@ test.describe('ventana «Invita y gana» para quien entra por primera vez', () =
         await expect(page.locator('#referral-dialog')).toHaveCount(0);
     });
 
+    test('no interrumpe a quien escribe en el buscador: espera a que termine', async ({ page }) => {
+        await page.goto('/');
+        const search = page.locator('header input[type="search"]').first();
+        await search.click();
+        await search.pressSequentially('cuaderno', { delay: 350 });
+        await page.waitForTimeout(2500); // con el cursor todavía en el campo
+        await expect(page.locator('#referral-dialog')).toHaveCount(0);
+        await expect(search).toHaveValue('cuaderno');
+        await expect(search).toBeFocused();
+        await search.blur();
+        await expect(page.locator('#referral-dialog')).toBeVisible({ timeout: 5000 });
+    });
+
     test('Esc la cierra', async ({ page }) => {
         await page.goto('/');
         const dialog = page.locator('#referral-dialog');

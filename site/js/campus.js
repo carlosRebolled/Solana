@@ -1000,11 +1000,14 @@ const closedStage = (item) => `<section class="aula-player" id="aula-player" ari
 // Lo que falta además de las clases, si el curso tiene exámenes sin aprobar.
 const examToo = (item, pass) => ({ 0: '', 1: tr(` y ${pass} su examen`, ` and ${pass} its exam`) }[examsLeft(item.id).length] ?? tr(` y ${pass} sus exámenes`, ` and ${pass} its exams`));
 
+// El examen que todavía falta para el certificado, con las clases ya completas. Si ya se emitió, no falta ninguno.
+const examBefore = (item) => (item.status === 'done' && !certificateOf(item) ? examsLeft(item.id)[0] : undefined);
+
 function certificateBox(item) {
     const cert = backend || item.status === 'done' ? certificateOf(item) : null;
     const station = icon('award', 'solo-celular'); // en el celular es la última estación del temario
     if (cert?.revoked) return `<div class="ws-cert is-revoked">${station}<strong>${tr('Certificado anulado', 'Certificate revoked')}</strong><span>${tr('Ya no es válido. Escríbenos si crees que es un error.', 'It is no longer valid. Write to us if you think this is a mistake.')}</span></div>`;
-    const [exam] = !cert && item.status === 'done' ? examsLeft(item.id) : [];
+    const exam = examBefore(item);
     if (exam) return `<div class="ws-cert">${station}<strong>${tr('Certificado: falta un examen', 'Certificate: one exam to go')}</strong><a class="btn btn-primary btn-small" href="#tareas/${encodeURIComponent(exam.id)}">${tr('Ir al examen', 'Go to the exam')}</a></div>`;
     if (cert || item.status === 'done') return `<div class="ws-cert is-ready">${station}<strong>${tr('Certificado disponible', 'Certificate available')}</strong><button class="btn btn-primary btn-small" type="button" data-certificate="${item.id}">${tr('Ver certificado', 'View certificate')}</button></div>`;
     return `<div class="ws-cert">${station}<strong>${tr('Certificado', 'Certificate')}</strong><span>${tr('Se desbloquea al completar', 'Unlocks after')} ${count(item.total - item.completed, 'clase más', 'clases más', 'more lesson', 'more lessons')}${examToo(item, tr('aprobar', 'passing'))}</span></div>`;
@@ -1101,7 +1104,8 @@ function courseView(items, id, requested) {
                 <div class="ws-actions">
                     <a class="aula-step aula-ask" href="#chat/clase/${encodeURIComponent(item.id)}/${index + 1}" data-open-chat="lesson:${item.id}:${index + 1}">${icon('chat')}${tr('Preguntar al equipo', 'Ask the team')}</a>
                     <a class="aula-step" href="${lessonHref(item.id, index - 1)}" ${index === 0 ? 'aria-disabled="true" tabindex="-1"' : ''} data-step="prev">${icon('chevronLeft')}${tr('Anterior', 'Previous')}</a>
-                    ${last && item.status === 'done' ? `<a class="aula-step is-next" href="#certificados">${tr('Ver mi certificado', 'See my certificate')}${icon('chevronRight')}</a>`
+                    ${last && examBefore(item) ? `<a class="aula-step is-next" href="#tareas/${encodeURIComponent(examBefore(item).id)}">${tr('Ir al examen', 'Go to the exam')}${icon('chevronRight')}</a>`
+                        : last && item.status === 'done' ? `<a class="aula-step is-next" href="#certificados">${tr('Ver mi certificado', 'See my certificate')}${icon('chevronRight')}</a>`
                         : last && pending.length ? `<a class="aula-step is-next" href="${lessonHref(item.id, pending[0])}" data-step="next">${tr(`Ir a la clase ${pending[0] + 1}`, `Go to lesson ${pending[0] + 1}`)}${icon('chevronRight')}</a>`
                             : `<a class="aula-step is-next" href="${lessonHref(item.id, index + 1)}" ${last ? 'aria-disabled="true" tabindex="-1"' : ''} data-step="next">${tr('Siguiente', 'Next')}${icon('chevronRight')}</a>`}
                 </div>

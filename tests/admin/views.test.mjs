@@ -200,14 +200,15 @@ test('ajustes: PayPal apagado se explica con calma y con los pasos que faltan', 
     assert.match(off, /<span class="adm-badge">Apagado<\/span>/);
     assert.match(off, /apagado a propósito/);
     assert.match(off, /No es una falla/);
-    assert.match(off, /<li>Crear la cuenta de PayPal Business de la escuela\.<\/li>/);
+    assert.match(off, /<li>Cargar las claves reales de la cuenta de PayPal Business: pídeselo a quien da soporte técnico\.<\/li>/);
+    assert.doesNotMatch(off, /Crear la cuenta/, 'la cuenta ya existe');
     assert.match(off, /npm\.cmd run server:paypal-keys/);
     assert.match(off, /Client ID\), la clave secreta \(Secret\) y el número del aviso automático \(Webhook ID\)/);
     assert.match(off, /Listo: los pagos se activan solos/);
     // El comando y los nombres técnicos quedan plegados: los pasos se entienden sin saber de computación.
     const [plain, technical] = off.split('<summary>Para soporte técnico</summary>');
     assert.doesNotMatch(plain, /npm|Client ID|Secret|webhook|README/i);
-    assert.match(plain, /<li>Cargar las claves de esa cuenta: pídeselo a quien da soporte técnico\.<\/li>/);
+    assert.match(plain, /<li>Cargar las claves reales de la cuenta de PayPal Business: pídeselo a quien da soporte técnico\.<\/li>/);
     assert.match(technical, /secretos del servidor/);
     assert.doesNotMatch(off, /adm-badge (warn|bad)/, 'sin colores de error');
     // Claves de prueba en el sitio publicado.
@@ -219,7 +220,7 @@ test('ajustes: PayPal apagado se explica con calma y con los pasos que faltan', 
     assert.doesNotMatch(live, /<ol|a propósito/);
     assert.match(card({ enabled: true, env: 'live', webhook: false, missing: ['webhook'] }), /Lo que falta[\s\S]*<li>Conectar el aviso automático de PayPal: pídeselo/);
     assert.doesNotMatch(live, /soporte técnico/, 'sin nada pendiente no hay pasos');
-    assert.match(warnings({ courses: {}, lessons: { total: 0, withVideo: 0 } }, { paypal: { enabled: false }, settings: { contactInfo: { email: 'a@b.c' } } })[0].text, /apagado hasta tener la cuenta oficial/);
+    assert.match(warnings({ courses: {}, lessons: { total: 0, withVideo: 0 } }, { paypal: { enabled: false }, settings: { contactInfo: { email: 'a@b.c' } } })[0].text, /apagado hasta conectar la cuenta de la escuela con sus claves reales/);
 });
 
 test('registro: el detalle se lee sin datos técnicos', async () => {
