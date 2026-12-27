@@ -77,6 +77,20 @@ test.describe('aula en la demostración', () => {
         expect(errors).toEqual([]);
     });
 
+    test('con las clases hechas y el examen pendiente, el botón de la última clase lleva al examen y no a un certificado que no existe', async ({ page }) => {
+        await demo(page);
+        await page.goto('/privacidad.html');
+        await page.evaluate(() => localStorage.setItem('solara-demo-progress', JSON.stringify(['campo:0', 'campo:1'])));
+        await page.goto('/campus.html#curso/campo/2');
+        const next = page.locator('.ws-actions .is-next');
+        await expect(next).toHaveText('Ir al examen');
+        await expect(next).toHaveAttribute('href', /^#tareas\//);
+        await passExam(page);
+        await page.reload();
+        await expect(next).toHaveText('Ver mi certificado');
+        await expect(next).toHaveAttribute('href', '#certificados');
+    });
+
     test('al terminar, el foco pasa a la siguiente clase y esta empieza sola', async ({ page }) => {
         await demo(page, { 'solara-demo-prefs': { autoplay: true } });
         await page.goto('/campus.html#curso/campo/1');

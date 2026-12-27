@@ -550,7 +550,7 @@ Los comandos de esta sección cambian la cuenta real de Cloudflare: **no probado
    npx.cmd wrangler secret put SETUP_TOKEN --config server/wrangler.jsonc
    ```
 
-4. **PayPal.** Déjalo apagado hasta tener la cuenta oficial. El sitio funciona sin él: los cursos se ven, pero no se pueden pagar. Cuando exista, sigue «PayPal: qué falta para encenderlo».
+4. **PayPal.** Déjalo apagado hasta cargar las claves reales de la cuenta. El sitio funciona sin él: los cursos se ven, pero no se pueden pagar. Para encenderlo, sigue «PayPal: qué falta para encenderlo».
 
 5. **Publicar el Worker:**
 
