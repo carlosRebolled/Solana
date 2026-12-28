@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { coursesPage, coursePage, newCourseForm } from '../../site/admin/views/courses.js';
 import { usersPage, userPage } from '../../site/admin/views/users.js';
-import { ordersPage, orderDetail, refundForm, refundGuide, couponsPage, couponForm } from '../../site/admin/views/sales.js';
+import { ordersPage, orderDetail, removeAccessForm, removeAccessQuestion, refundForm, refundGuide, couponsPage, couponForm } from '../../site/admin/views/sales.js';
 import { dashboardPage, warnings, mailStat, lastDays, salesChart, compared, todayLine } from '../../site/admin/views/dashboard.js';
 import { auditPage, settingsPage, ACTIONS } from '../../site/admin/views/site.js';
 import { messagesPage } from '../../site/admin/views/messages.js';
@@ -439,4 +439,22 @@ test('formularios: el error va dentro de la barra de los botones, que siempre es
         assert.doesNotMatch(text, /role="alert"><\/p>\s*<div class="adm-form-foot/, `${folder}/${file}: el error quedó fuera de la barra`);
     }
     assert.match(newCourseForm({ schools: [], images: [] }), /<div class="adm-form-foot"><p class="adm-error" role="alert"><\/p><button[^>]*data-close/);
+});
+
+test('quitar un curso pagado: se elige qué pasa con el dinero, sin nada marcado, y se dice qué más se pierde', () => {
+    const order = { id: 'SOL-1', user_id: 'u', status: 'paid', provider: 'paypal', total: 60, refunded: 10, currency: 'USD', paid_at: new Date().toISOString(), credits_used: 0 };
+    const items = [{ course_id: 'campo', title: 'Campo', lessons: 4, done: 1 }, { course_id: 'aves', title: 'Aves <b>', lessons: 4, done: 0 }];
+    const about = { course: { id: 'campo', title: 'Campo' }, person: { name: 'Ana <i>' }, detail: { order, items } };
+    const html = removeAccessForm(about);
+    assert.deepEqual([...html.matchAll(/name="choice" value="(\w+)"/g)].map((match) => match[1]), ['refund', 'record', 'only']);
+    assert.doesNotMatch(html, / checked| disabled|<b>|<i>/);
+    assert.match(html, /devolver USD.50/, 'resta lo que PayPal ya devolvió');
+    assert.match(html, /también pierde Aves/);
+    assert.match(removeAccessQuestion('refund', about).text, /los 2 cursos del pedido.*no se puede deshacer/);
+    assert.match(removeAccessQuestion('only', about).text, /no se devuelve dinero/);
+    // La misma regla del servidor: con más de la mitad de un curso no se devuelve desde aquí.
+    const far = removeAccessForm({ ...about, detail: { order, items: [{ ...items[0], done: 3 }] } });
+    assert.match(far, /value="refund" disabled/);
+    // Un pago hecho por fuera no se puede devolver desde el panel: solo se registra.
+    assert.doesNotMatch(removeAccessForm({ ...about, detail: { order: { ...order, provider: 'manual' }, items } }), /value="refund"/);
 });

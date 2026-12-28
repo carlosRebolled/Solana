@@ -73,6 +73,9 @@ test('en inglés: ventas, personas, ajustes y registro', async () => {
     const order = await get('orders/DEMO-1001');
     inEnglish('pedido', views.sales.orderDetail(order));
     inEnglish('reembolso', views.sales.refundForm(order.order, order.items));
+    const removing = { course: { ...order.items[0], id: order.items[0].course_id }, person: { name: 'Ana' }, detail: order };
+    inEnglish('quitar un curso', views.sales.removeAccessForm(removing));
+    for (const choice of ['refund', 'record', 'only']) inEnglish('confirmar que se quita', Object.values(views.sales.removeAccessQuestion(choice, removing)).join(' '));
     inEnglish('cupones', views.sales.couponsPage(await get('coupons')));
     inEnglish('cupón', views.sales.couponForm(null));
     inEnglish('ingresos', JSON.stringify(views.income.incomeSheets(await get('income'), { includeTests: true })));
