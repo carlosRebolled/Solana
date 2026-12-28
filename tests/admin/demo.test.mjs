@@ -536,3 +536,14 @@ test('basta con escribir uno de los dos idiomas: el que falta copia al otro', as
     await assert.rejects(call('POST', '/api/admin/courses', { id: 'vacio', topic: 'field-studies' }), (error) => error.status === 400 && error.details.field === 'title_en');
     await assert.rejects(call('POST', '/api/admin/posts', { id: 'corta', title_en: 'A note', status: 'published', body_en: 'Short' }), (error) => error.status === 400 && error.details.field === 'body_en');
 });
+
+test('cupones: lo vendido con un código coincide con sus pedidos pagados, también en la demostración', async () => {
+    store.reset();
+    startSession('admin');
+    const { orders } = await call('GET', '/api/admin/orders');
+    const own = orders.filter((order) => order.coupon_code === 'BIENVENIDA10' && order.status === 'paid');
+    const coupon = (await call('GET', '/api/admin/coupons')).coupons.find((item) => item.code === 'BIENVENIDA10');
+    assert.ok(own.length > 0);
+    assert.equal(coupon.orders, own.length);
+    assert.equal(coupon.sold, own.reduce((sum, order) => sum + order.total, 0));
+});

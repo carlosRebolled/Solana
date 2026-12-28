@@ -81,6 +81,11 @@ html:root body.campus-ui .campus-user-link { gap: 0.625rem; padding-right: 0; bo
 html:root body.campus-ui .campus-avatar { border-radius: 50%; }
 html:root body.campus-ui .campus-avatar.has-photo img { border-radius: 50%; }
 html:root body.campus-ui .campus-avatar[data-color="forest"], html:root body.campus-ui .color-swatch[data-color="forest"] > span[aria-hidden] { background: var(--d-accent); color: var(--d-accent-ink); }
+html:root body.campus-ui .campus-user-caret { flex: none; width: 1rem; height: 1rem; margin-left: -0.25rem; transition: rotate .2s; }
+html:root body.campus-ui .campus-user-link[aria-expanded="true"] .campus-user-caret { rotate: 180deg; }
+html:root body.campus-ui .campus-top > .account-menu { top: calc(100% + 0.375rem); right: 2rem; max-height: calc(100dvh - var(--env-banner-h, 0px) - var(--campus-top-h, 4rem) - 1.5rem); overflow-y: auto; }
+html:root body.campus-ui .campus-top > .account-menu a { color: var(--d-text); text-decoration: none; }
+@media (max-width: 900px) { html:root body.campus-ui .campus-top > .account-menu { right: 1rem; } }
 html:root body.campus-ui .campus-user .campus-avatar { width: 2rem; height: 2rem; font: 600 0.75rem var(--d-font); }
 html:root body.campus-ui .campus-user-name { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Salvia: los colores del manual, iguales en todos los modos (con las variables del modo casi no se leía). */

@@ -526,20 +526,8 @@ html:root body.home-ui .has-main .home-audience-card:not(.is-main) h3 { font-siz
 
 /* ── Piezas de todas las páginas públicas (todas cargan este archivo) ── */
 
-/* Menú de la cuenta, debajo de «Mi campus» (ui.js → renderAccountLink). */
-html:root .account-menu { position: absolute; top: calc(100% + 12px); right: 0; z-index: 50; box-sizing: border-box; width: 14rem; max-width: calc(100vw - 40px); padding: 8px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); background: var(--d-alt); color: var(--d-text); box-shadow: var(--d-shadow); }
-html:root .account-menu[hidden] { display: none; }
-html:root .account-menu ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
-html:root .account-menu li:last-child { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--d-line); }
-html:root .account-menu :is(a, button) { box-sizing: border-box; display: flex; align-items: center; width: 100%; min-height: 44px; margin: 0; padding: 8px 12px; border: 0; border-radius: var(--d-radius-xs); background: transparent; color: var(--d-text); font: 500 0.875rem/1.3 var(--d-font); text-align: left; text-decoration: none; cursor: pointer; }
-html:root .account-menu :is(a, button):hover { background: color-mix(in srgb, var(--d-accent) 16%, transparent); }
-html:root .account-menu :is(a, button):focus-visible { outline: 2px solid var(--d-accent); outline-offset: -2px; }
-html:root .account-menu-count { display: grid; place-items: center; box-sizing: border-box; min-width: 1.375rem; height: 1.375rem; margin-left: auto; padding: 0 6px; border-radius: 999px; background: var(--d-accent); color: var(--d-accent-ink); font: 700 0.75rem/1 var(--d-font); }
 html:root .d-top .d-login.has-unread { position: relative; }
 html:root .d-top .d-login.has-unread::after { content: ""; position: absolute; top: -3px; right: -3px; box-sizing: border-box; width: 14px; height: 14px; border: 2px solid var(--d-bg); border-radius: 50%; background: var(--d-warning, #F5C451); }
-html:root .account-menu button:disabled { opacity: .6; cursor: default; }
-html:root .account-menu-error { margin: 0; color: var(--d-text); font: 400 0.8125rem/1.45 var(--d-font); }
-html:root .account-menu-error:not(:empty) { margin-top: 6px; padding: 10px 12px; border-left: 3px solid var(--d-accent); background: color-mix(in srgb, var(--d-accent) 10%, transparent); }
 html:root .d-top .d-login .account-caret { width: 12px; height: 12px; margin-right: -4px; transition: rotate .2s; }
 html:root .d-top .d-login[aria-expanded="true"] .account-caret { rotate: 180deg; }
 html:root .d-top.is-tight .d-login .account-caret { display: none; }
