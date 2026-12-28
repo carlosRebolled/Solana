@@ -126,7 +126,7 @@ html:root .d-brand { display: flex; flex: none; align-items: center; gap: 12px; 
 .d-brand img { width: 32px; height: 32px; object-fit: contain; }
 html:root[data-theme="light"] .d-brand img { filter: brightness(.45) saturate(1.4) hue-rotate(40deg); }
 .d-brand > span { display: flex; flex-direction: column; }
-html:root .d-brand small { display: block; margin-top: 4px; color: var(--d-muted); font: 500 0.625rem/1 var(--d-font); letter-spacing: .14em; text-transform: uppercase; }
+html:root .d-brand small { display: block; margin-top: 4px; color: var(--d-muted); font: 500 0.75rem/1 var(--d-font); letter-spacing: .04em; text-transform: uppercase; }
 html:root .d-top #main-navigation { display: flex; align-items: center; gap: 28px; margin: 0; padding: 0; background: none; border: 0; position: static; box-shadow: none; }
 html:root .d-top #main-navigation a { padding: 6px 0; border: 0; color: var(--d-muted); font: 500 0.8125rem/1.2 var(--d-font); text-decoration: none; background: none; }
 html:root .d-top #main-navigation a:hover, html:root .d-top #main-navigation a[aria-current="page"] { color: var(--d-accent); }
@@ -143,7 +143,7 @@ html:root .d-top .d-icon-btn { position: relative; width: 36px; padding: 0; back
 html:root .d-top .d-icon-btn:hover { color: var(--d-text); border-color: var(--d-line-strong); }
 html:root .d-top #open-cart > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 html:root .d-top #open-cart::before { content: ""; width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--d-icon-bag) center / contain no-repeat; mask: var(--d-icon-bag) center / contain no-repeat; }
-html:root .d-top #cart-count { position: absolute; top: -4px; right: -4px; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: var(--d-radius-tag); background: var(--d-accent); color: var(--d-accent-ink); font: 700 0.625rem/1 var(--d-font); }
+html:root .d-top #cart-count { position: absolute; top: -4px; right: -4px; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: var(--d-radius-tag); background: var(--d-accent); color: var(--d-accent-ink); font: 700 0.75rem/1 var(--d-font); }
 html:root .d-top #open-cart[data-count="0"] #cart-count { display: none; }
 html:root .d-top .d-menu-btn { display: none; border-color: var(--d-line-strong); background: transparent; color: var(--d-text); font-size: 0.8125rem; }
 .d-settings-icon { display: inline-block; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--d-icon-gear) center / contain no-repeat; mask: var(--d-icon-gear) center / contain no-repeat; }
@@ -264,7 +264,7 @@ html:root[data-theme="black"] .d-search-mark { filter: grayscale(1) brightness(1
     html:root .d-top .d-menu-btn { padding-inline: 12px; }
     .d-nav { gap: 8px; }
     html:root .d-brand { gap: 8px; font-size: 1.0625rem; }
-    html:root .d-brand small { letter-spacing: .08em; font-size: 0.5625rem; }
+    html:root .d-brand small { letter-spacing: .02em; }
     .d-brand img { width: 28px; height: 28px; }
     .d-settings { right: -8px; }
 }
@@ -283,7 +283,6 @@ html:root .d-top.is-tight .nav-actions { gap: 6px; }
 html:root .d-top.is-tight .d-menu-btn { padding-inline: 12px; }
 html:root .d-top.is-tight .d-nav { gap: 8px; }
 html:root .d-top.is-tight .d-brand { gap: 8px; font-size: 1.0625rem; }
-html:root .d-top.is-tight .d-brand small { letter-spacing: .08em; font-size: 0.5625rem; }
 html:root .d-top.is-tight .d-brand img { width: 28px; height: 28px; }
 html:root .d-top.is-tight .d-settings { right: -8px; }
 html:root .d-top.is-tight .d-brand small { display: none; }
@@ -336,8 +335,8 @@ html:root[data-theme="light"] .d-footer-art::after { height: 14%; background: li
 .d-footer-links { display: grid; grid-template-columns: repeat(3, minmax(150px, 260px)); gap: 32px 48px; }
 html:root .site-footer .d-footer-col h2 { margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1.5px solid color-mix(in srgb, var(--foot-text) 80%, transparent); color: var(--foot-text); font: 600 1.0625rem/1.3 var(--d-font); letter-spacing: 0; }
 .d-footer-col ul, .d-footer-contact ul { margin: 0; padding: 0; list-style: none; }
-.d-footer-col ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }
-html:root .d-footer-col a { color: var(--foot-text); font: 400 0.9375rem/1.35 var(--d-font); text-decoration: none; }
+.d-footer-col ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+html:root .d-footer-col a { display: inline-block; padding-block: 2px; color: var(--foot-text); font: 400 0.9375rem/1.35 var(--d-font); text-decoration: none; }
 /* Con el texto muy grande, una palabra larga («Organizaciones») se parte en lugar de salirse de la pantalla. */
 .d-footer-col { min-width: 0; }
 html:root .d-footer-col a { overflow-wrap: break-word; hyphens: auto; }
@@ -348,10 +347,10 @@ html:root .d-footer-circle { display: grid; place-items: center; width: 54px; he
 html:root .d-footer-circle:hover { border-color: var(--foot-accent); color: var(--foot-accent); }
 .d-footer-contact { display: grid; justify-items: end; gap: 10px; font-style: normal; text-align: right; }
 .d-footer-contact strong { color: var(--foot-text); font: 600 1.25rem/1.2 var(--d-font); }
-.d-footer-contact ul { display: grid; justify-items: end; gap: 8px; }
+.d-footer-contact ul { display: grid; justify-items: end; gap: 3px; }
 .d-footer-contact li { display: flex; align-items: center; gap: 10px; color: var(--foot-text); font-size: 0.9375rem; }
 .d-footer-contact li svg { flex: none; width: 17px; height: 17px; color: var(--foot-muted); }
-html:root .d-footer-contact a { color: inherit; text-decoration: none; }
+html:root .d-footer-contact a { display: inline-flex; align-items: center; min-height: 24px; color: inherit; text-decoration: none; }
 /* Los correos largos (support@solarafieldschool.com) se parten antes de salirse de la pantalla. */
 .d-footer-contact li { min-width: 0; max-width: 100%; }
 .d-footer-contact li a, .feedback-mail a, .pay-help a, .profile-privacy a, .legal-body a[href^="mailto:"] { overflow-wrap: anywhere; min-width: 0; }
@@ -363,9 +362,9 @@ html:root .d-footer-brand { color: var(--foot-text); }
 html:root .d-footer-brand small { color: var(--foot-muted); }
 html:root[data-theme="light"] .d-footer-brand img { filter: none; }
 .d-footer-small { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
-html:root .d-footer-settings { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--foot-muted); font: 400 0.8125rem var(--d-font); cursor: pointer; }
+html:root .d-footer-settings { display: inline-flex; align-items: center; min-height: 24px; gap: 6px; padding: 0; border: 0; background: none; color: var(--foot-muted); font: 400 0.8125rem var(--d-font); cursor: pointer; }
 html:root .d-footer-settings:hover { color: var(--foot-accent); }
-html:root .d-footer-small-link { color: var(--foot-muted); font: 400 0.8125rem var(--d-font); text-decoration: none; }
+html:root .d-footer-small-link { display: inline-flex; align-items: center; min-height: 24px; color: var(--foot-muted); font: 400 0.8125rem var(--d-font); text-decoration: none; }
 html:root .d-footer-small-link:hover { color: var(--foot-accent); text-decoration: underline; text-underline-offset: 3px; }
 .d-footer-settings .d-settings-icon { width: 14px; height: 14px; }
 .d-footer-note, .d-footer-legal { color: var(--foot-muted); font-size: 0.8125rem; }
@@ -420,7 +419,7 @@ html:has(.sticky-buy[data-visible="true"]) { scroll-padding-bottom: 5rem; }
 /* En el celular, un botón más ancho que la pantalla (texto agrandado) usa dos renglones. */
 @media (max-width: 480px) { .d-btn { max-width: 100%; padding-block: 8px; text-align: center; white-space: normal; } }
 .d-btn.is-arrow::after, .d-more::after { content: ""; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--d-icon-arrow) center / contain no-repeat; mask: var(--d-icon-arrow) center / contain no-repeat; }
-.d-more { display: inline-flex; align-items: center; gap: 4px; color: var(--d-accent); font: 600 0.8125rem var(--d-font); text-decoration: none; }
+.d-more { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; color: var(--d-accent); font: 600 0.8125rem var(--d-font); text-decoration: none; }
 .d-more::after { width: 14px; height: 14px; }
 .d-more:hover { text-decoration: underline; text-underline-offset: 4px; }
 

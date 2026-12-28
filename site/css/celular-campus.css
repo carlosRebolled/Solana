@@ -42,7 +42,7 @@ html:root body.campus-ui .campus-top[data-titled] :is(.campus-top-home, .campus-
 html:root body.campus-ui :is(.campus-top-search, .campus-top .campus-bell) { position: relative; display: grid; flex: none; place-items: center; box-sizing: border-box; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--d-text); cursor: pointer; }
 html:root body.campus-ui :is(.campus-top-search, .campus-top .campus-bell) .cp-icon { width: 24px; height: 24px; }
 html:root body.campus-ui .campus-top .campus-bell .inbox-count { top: 2px; right: 0; box-shadow: 0 0 0 2px var(--d-bg); }
-html:root body.campus-ui .inbox-count { min-width: 20px; height: 20px; padding: 0 5px; font-size: min(0.6875rem, 13px); }
+html:root body.campus-ui .inbox-count { min-width: 20px; height: 20px; padding: 0 5px; font-size: min(0.75rem, 13px); }
 html:root body.campus-ui .campus-top .campus-user { flex: none; margin: 0 0 0 2px; }
 html:root body.campus-ui .campus-top .campus-user-link { display: grid; place-items: center; gap: 0; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
 html:root body.campus-ui .campus-top .campus-user-link .campus-avatar { width: 34px; height: 34px; font-size: 13px; }
@@ -52,7 +52,7 @@ html:root body.campus-ui .campus-top .campus-user-link .campus-avatar { width: 3
 
 /* ── Barra de abajo ── */
 html:root body.campus-ui:not(.campus-aula) .campus-tabbar { box-sizing: border-box; grid-template-columns: repeat(5, minmax(0, 1fr)); height: var(--campus-tabbar-h); padding: 4px 6px var(--m-safe); border-top: 1px solid var(--d-line); background: var(--d-alt); }
-html:root body.campus-ui .campus-tabbar :is(a, button) { position: relative; align-content: center; gap: 3px; min-height: 0; padding: 0; color: var(--d-text); font: 500 min(0.6875rem, 3.35vw)/1.25 var(--d-font); }
+html:root body.campus-ui .campus-tabbar :is(a, button) { position: relative; align-content: center; gap: 3px; min-height: 0; padding: 0; color: var(--d-text); font: 500 min(0.75rem, 3.35vw)/1.25 var(--d-font); }
 html:root body.campus-ui .campus-tabbar .cp-icon { box-sizing: content-box; width: 24px; height: 24px; padding: 3px 16px; border-radius: 999px; }
 html:root body.campus-ui .campus-tabbar :is(a[aria-current="page"], button[aria-expanded="true"]) { color: var(--d-text); font-weight: 700; }
 html:root body.campus-ui .campus-tabbar :is(a[aria-current="page"], button[aria-expanded="true"]) .cp-icon { background: var(--d-accent); color: var(--d-accent-ink); stroke-width: 1.9; }

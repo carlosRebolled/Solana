@@ -106,7 +106,7 @@ html:root body.campus-ui .aula-stage { container-type: size; }
 html:root body.campus-ui .aula-subs { position: absolute; inset: auto 4% 5%; z-index: 1; margin: 0; pointer-events: none; text-align: center; }
 html:root body.campus-ui .aula-subs[hidden] { display: none; }
 html:root body.campus-ui .aula-subs span { display: inline; padding: 0.125em 0.4em; -webkit-box-decoration-break: clone; box-decoration-break: clone; background: rgb(17 17 17 / .82); color: #F3F5ED; font: 500 clamp(0.875rem, 0.4rem + 1.9cqi, 2.25rem)/1.5 var(--d-font); white-space: pre-line; text-wrap: balance; }
-html:root body.campus-ui .aula-cc { display: inline-block; padding: 0 0.25rem; border: 1px solid currentColor; border-radius: 3px; font-size: 0.6875rem; font-weight: 700; line-height: 1.35; letter-spacing: .04em; }
+html:root body.campus-ui .aula-cc { display: inline-block; padding: 0 0.25rem; border: 1px solid currentColor; border-radius: 3px; font-size: 0.75rem; font-weight: 700; line-height: 1.35; letter-spacing: .04em; }
 html:root body.campus-ui #ws-captions[aria-pressed="true"] .aula-cc { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); }
 
 /* Transcripción */

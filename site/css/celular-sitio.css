@@ -1,7 +1,7 @@
 /* ── Lo común de las páginas del sitio en el celular (640 px o menos) ────────────────────────────────────
-   Encabezado, menú, buscador, configuración, pie, ayuda y ventanas de la portada, el catálogo, los cursos, el pago y el inicio de
-   sesión. Lo propio de cada una está en celular-portada.css, celular-catalogo.css, celular-curso.css, celular-pago.css y
-   celular-login.css, que van después de esta.
+   Encabezado, menú, buscador, configuración, pie, ayuda y ventanas de la portada, el catálogo, los cursos, el pago, el inicio de
+   sesión y las páginas para leer. Lo propio de cada una está en celular-portada.css, celular-catalogo.css, celular-curso.css, celular-pago.css,
+   celular-login.css y celular-lectura.css, que van después de esta.
    La misma idea que el campus (celular-campus.css): una columna, una sola superficie por lista, fotos pequeñas, botones grandes y
    aire. Se carga con media="screen and (max-width: 640px)": en la tableta, en la computadora y al imprimir no cambia nada.
    Los márgenes van en px, para que la letra grande no se coma el ancho; la letra, en rem. Los selectores llevan el id de su zona
@@ -42,7 +42,7 @@ html:root body.ui #sales-header .nav-actions > :is(#open-cart, #settings-toggle,
 html:root body.ui #sales-header :is(.d-settings-text, .account-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 html:root body.ui #sales-header .d-settings-icon { width: 22px; height: 22px; }
 html:root body.ui #sales-header #open-cart::before { width: 24px; height: 24px; }
-html:root body.ui #sales-header #cart-count { top: -1px; right: -3px; min-width: 18px; height: 18px; box-shadow: 0 0 0 2px var(--d-bg); font-size: 11px; }
+html:root body.ui #sales-header #cart-count { top: -1px; right: -3px; min-width: 18px; height: 18px; box-shadow: 0 0 0 2px var(--d-bg); font-size: 12px; }
 html:root body.ui #sales-header .nav-actions > #account-link { background: var(--d-accent); color: var(--d-accent-ink); }
 html:root body.ui #sales-header #account-link svg { width: 20px; height: 20px; }
 html:root body.ui #sales-header #account-link .account-caret { display: none; }

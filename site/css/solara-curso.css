@@ -23,7 +23,10 @@ html:root body.course-ui .cd-hero .course-hero-grid { display: grid; grid-templa
     html:root body.course-ui .buy-includes { grid-auto-rows: 1fr; gap: 0 32px; }
     html:root body.course-ui .buy-includes li { align-items: center; padding-block: 6px; border-top: 1px solid var(--d-line); }
     html:root body.course-ui .buy-includes li::before { margin-top: 0; }
-    html:root body.course-ui #course-content[data-sale-state="soon"] .cd-summary { grid-row: 1 / span 2; align-self: stretch; justify-content: space-between; }
+    html:root body.course-ui #course-content[data-sale-state="soon"] .cd-summary { grid-row: 1 / span 2; }
+    /* Sin precio ni lista hay poco texto: la foto es más baja, para que las dos columnas terminen casi iguales y sin huecos. */
+    html:root body.course-ui #course-content[data-sale-state="soon"] .course-hero-side { align-self: start; }
+    html:root body.course-ui #course-content[data-sale-state="soon"] .lesson-preview { aspect-ratio: 5 / 2; }
 }
 html:root body.course-ui .cd-summary { display: flex; flex-direction: column; gap: var(--d-s3); min-width: 0; }
 html:root body.course-ui .cd-summary > * { margin: 0; }
@@ -110,7 +113,7 @@ html:root body.course-ui .postmark { position: absolute; right: 18px; bottom: 16
 html:root body.course-ui .postmark :is(.postmark-waves path, .postmark-ring) { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 html:root body.course-ui .postmark-disc { fill: rgba(0, 45, 38, .78); stroke: currentColor; stroke-width: 2.5; }
 html:root body.course-ui .postmark text { fill: currentColor; text-anchor: middle; font-family: var(--d-font); font-weight: 600; }
-html:root body.course-ui .postmark-arc text { font-size: 11px; letter-spacing: 2px; }
+html:root body.course-ui .postmark-arc text { font-size: 12px; letter-spacing: 2px; }
 html:root body.course-ui .postmark-date text { font-size: 12px; letter-spacing: 1.5px; }
 html:root body.course-ui .postmark-date .is-day { font-family: var(--d-font-title); font-size: 34px; font-weight: 400; letter-spacing: 0; }
 html:root body.course-ui .cd-calendar { position: absolute; bottom: 18px; left: 18px; z-index: 3; display: inline-flex; align-items: center; gap: 7px; max-width: calc(100% - 200px); min-height: 44px; padding: 6px 14px; border: 1px solid var(--d-line-strong); border-radius: 22px; background: color-mix(in srgb, var(--d-alt) 92%, transparent); color: var(--d-text); font: 500 0.8125rem/1.25 var(--d-font); text-align: left; cursor: pointer; }

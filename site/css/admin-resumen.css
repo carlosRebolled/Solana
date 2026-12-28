@@ -6,8 +6,8 @@
 .adm-stamp { --paper: #F3F5ED; --ink: #005044; flex: none; display: block; width: 124px; padding: 6px; background: radial-gradient(circle at 50% 50%, transparent 2.6px, var(--paper) 2.9px) -5px -5px / 10px 10px round; }
 .adm-stamp > span { display: block; padding: 7px 7px 5px; background: var(--paper); color: var(--ink); }
 .adm-stamp img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent); }
-.adm-stamp-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-top: 4px; font-size: 9.5px; font-weight: 600; line-height: 1.2; }
-.adm-stamp-foot > b { font-size: 11px; font-weight: 500; }
+.adm-stamp-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-top: 4px; font-size: 12px; font-weight: 600; line-height: 1.2; }
+.adm-stamp-foot > b { font-size: 12px; font-weight: 500; }
 html:root[data-theme="light"] .adm-stamp { filter: drop-shadow(0 1px 2px rgb(38 51 47 / .28)); }
 
 /* ---------- La hoja de hoy ---------- */

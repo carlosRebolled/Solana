@@ -270,3 +270,17 @@ test('en el catálogo se guarda y se marca con corazón sin abrir la ficha', asy
     await expect(card.locator('.fav-btn')).toHaveAttribute('aria-pressed', 'true');
     await expect(page).toHaveURL(/#catalogo$/);
 });
+
+test('créditos ganados: en la computadora el aviso sale en la franja de arriba y no tapa el contenido', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const view of ['#inicio', '#calendario']) {
+        await openDemo(page, view, { 'solara-demo-progress': JSON.stringify(['campo:0']) });
+        const toast = page.locator('.campus-toasts [data-tone="credits"]');
+        await expect(toast).toBeVisible();
+        const [notice, main, search] = await Promise.all([toast, page.locator('#view-title'), page.locator('.campus-top .campus-search')].map((node) => node.boundingBox()));
+        expect(notice.y + notice.height, view).toBeLessThanOrEqual(main.y);
+        expect(notice.x + notice.width, view).toBeLessThanOrEqual(search.x);
+        await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+        await page.goto('about:blank');
+    }
+});

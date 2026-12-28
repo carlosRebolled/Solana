@@ -172,7 +172,7 @@ html:root .page-missing p { max-width: 34rem; margin: 0; color: var(--d-muted); 
 html:root .d-article .article-head { max-width: none; margin: 0; padding: var(--d-section) 0; border-bottom: 1px solid var(--d-line); background: var(--d-hero); }
 .d-article .article-head .article-wrap { display: flex; flex-direction: column; gap: 24px; }
 .d-article .article-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
-html:root .d-article .article-back { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--d-muted); font: 500 0.8125rem/1.4 var(--d-font); text-decoration: none; }
+html:root .d-article .article-back { display: inline-flex; align-items: center; min-height: 28px; gap: 8px; margin: 0; color: var(--d-muted); font: 500 0.8125rem/1.4 var(--d-font); text-decoration: none; }
 html:root .d-article .article-back::before { content: "←"; font-size: 1rem; }
 html:root .d-article .article-back:hover { color: var(--d-accent); }
 .d-article .article-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; font: 400 0.75rem/1.4 var(--d-font); }
@@ -248,7 +248,7 @@ html:root .d-article .article-course h2 { margin: 0; color: var(--d-text); font:
 .d-article .article-more .article-wrap { display: flex; flex-direction: column; gap: 32px; }
 .d-article .article-more-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
 html:root .d-article .article-more-head h2 { margin: 0; color: var(--d-text); font: 400 var(--d-title-size)/1.2 var(--d-font-title); }
-.d-article .article-more-head a { color: var(--d-accent); font: 600 0.8125rem/1.4 var(--d-font); text-decoration: none; }
+.d-article .article-more-head a { display: inline-flex; align-items: center; min-height: 24px; color: var(--d-accent); font: 600 0.8125rem/1.4 var(--d-font); text-decoration: none; }
 .d-article .article-more-head a:hover, .d-article .article-more-card:hover .article-more-link { text-decoration: underline; text-underline-offset: 4px; }
 .d-article .article-more-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--d-s3); }
 .d-article .article-more-card { position: relative; display: flex; flex-direction: column; gap: 8px; padding: var(--d-s3); border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card-alt); box-shadow: var(--d-lift); overflow-wrap: anywhere; transition: border-color .2s, box-shadow .2s; }

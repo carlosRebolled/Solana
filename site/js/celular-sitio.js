@@ -1,4 +1,4 @@
-// Celular: lo común de la portada, el catálogo, los cursos, el pago y el inicio de sesión (css/celular-sitio.css).
+// Celular: lo común de la portada, el catálogo, los cursos, el pago, el inicio de sesión y las páginas para leer (css/celular-sitio.css).
 import './phone-keyboard.js';
 
 const $ = (id) => document.getElementById(id);
