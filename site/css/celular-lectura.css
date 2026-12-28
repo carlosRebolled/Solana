@@ -12,9 +12,9 @@ html:root body.editorial-page #main .blog-eyebrow { font: 600 0.8125rem/1.4 var(
 /* ── Blog ── buscar, los temas y los artículos. */
 html:root body.editorial-page #main .blog-hero .blog-wrap { gap: 16px; }
 html:root body.editorial-page #main .blog-intro { gap: 6px; }
-html:root body.editorial-page #main .blog-search { min-height: 48px; padding: 5px; border-radius: var(--m-r-s); }
-html:root body.editorial-page #main .blog-search input { min-height: 38px; font-size: max(1rem, 16px); }
-html:root body.editorial-page #main .blog-search-btn { min-height: 38px; border-radius: 9px; }
+html:root body.editorial-page #main .blog-search { gap: 4px; min-height: 48px; padding: 5px; border-radius: var(--m-r-s); }
+html:root body.editorial-page #main .blog-search input { min-height: 38px; padding: 0 4px; font-size: max(1rem, 16px); }
+html:root body.editorial-page #main .blog-search-btn { min-height: 38px; padding: 0 12px; border-radius: 9px; }
 html:root body.editorial-page #main .blog-topics button { min-height: 44px; }
 html:root body.editorial-page #main .blog-featured-band { padding: 0 0 28px; border: 0; }
 html:root body.editorial-page #main .blog-latest { padding: 4px 0 44px; background: var(--d-bg); }

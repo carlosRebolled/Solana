@@ -479,6 +479,7 @@ test('perfil: salir con cambios sin guardar pregunta, y quedarse conserva lo esc
     await expect(page.locator('.campus-hello')).toBeVisible();
     // Sin cambios no se pregunta.
     await page.locator('#campus-user .campus-user-link').click();
+    await page.locator('#campus-account-menu a[href="#perfil"]').click();
     await page.locator('#campus-nav a[data-view="cursos"]').click();
     await expect(page.locator('#view-title')).toHaveText('Mis cursos');
     expect(answer.asked).toHaveLength(2);

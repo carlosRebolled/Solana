@@ -45,6 +45,9 @@ html:root body.campus-ui .campus-top .campus-bell .inbox-count { top: 2px; right
 html:root body.campus-ui .inbox-count { min-width: 20px; height: 20px; padding: 0 5px; font-size: min(0.75rem, 13px); }
 html:root body.campus-ui .campus-top .campus-user { flex: none; margin: 0 0 0 2px; }
 html:root body.campus-ui .campus-top .campus-user-link { display: grid; place-items: center; gap: 0; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+html:root body.campus-ui .campus-top .campus-user-caret { display: none; }
+html:root body.campus-ui .campus-top > .account-menu { right: 10px; width: min(17rem, 100vw - 20px); border-radius: var(--m-r); }
+html:root body.campus-ui .campus-top > .account-menu :is(a, button) { min-height: 48px; font-size: 0.9375rem; }
 html:root body.campus-ui .campus-top .campus-user-link .campus-avatar { width: 34px; height: 34px; font-size: 13px; }
 @media (prefers-reduced-motion: no-preference) {
     html:root:not([data-a11y-calm]) body.campus-ui :is(.campus-top-title, .campus-top-home > span, .campus-top-back > span) { transition: opacity 160ms ease-out, translate 160ms ease-out; }

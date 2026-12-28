@@ -718,7 +718,8 @@ test('campus: Mi perfil se edita, valida el correo y se refleja en el campus', a
     await page.goto('/login.html');
     await demoLogin(page);
     await expect(page).toHaveURL(/campus.html/);
-    await page.locator('#campus-user a[href="#perfil"]').click();
+    await page.locator('#campus-user .campus-user-link').click();
+    await page.locator('#campus-account-menu a[href="#perfil"]').click();
     await expect(page.locator('#view-title')).toHaveText('Mi perfil');
     await expect(page.locator('#campus-nav a[data-view="perfil"]')).toHaveAttribute('aria-current', 'page');
     await page.fill('#profile-name', 'Ana María Solís');

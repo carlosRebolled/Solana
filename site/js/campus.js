@@ -20,6 +20,7 @@ import { saveWaitingNote, refreshNotes, noteHint } from './notebook.js';
 import { readProfile, saveProfile, displayName, initials, validEmail, countries, avatarColors, interestOptions, profileKey, avatarMarkup } from './profile.js';
 import { cropPhoto, photoProblem } from './photo-crop.js';
 import { accountSections, setupAccountUI } from './campus-account.js';
+import { accountLinkState, setupAccountMenu } from './campus-account-menu.js';
 import { creditsView, creditsChip, popCredits, reviewBlock, setupCreditsUI, earnedToast } from './campus-credits.js';
 import { watchCredits, rules, tasks, creditState, creditsText, number as creditNumber } from './rewards.js';
 import { examsLeft, onWork, titleOf, work } from './coursework.js';
@@ -1518,7 +1519,7 @@ function renderSidebar(items, route) {
     // Sin cursos no hay nada que seguir: el rótulo solo no dice nada.
     $('campus-side-courses').parentElement.hidden = !items.length;
     $('campus-user').innerHTML = `${streakChip({ main: true })}${creditsChip({ main: true })}
-        <a class="campus-user-link" href="#perfil" ${route.view === 'perfil' ? 'aria-current="page"' : ''}>${avatar()}<span class="campus-user-name">${esc(userName())}</span><span class="sr-only"> · ${tr('Mi perfil', 'My profile')}</span></a>`;
+        <a class="campus-user-link" href="#perfil" ${accountLinkState()}>${avatar()}<span class="campus-user-name">${esc(userName())}</span><span class="sr-only"> · ${tr('Menú de la cuenta', 'Account menu')}</span><svg class="cp-icon campus-user-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></a>`;
     paintPhoneMenu({ avatar: avatar(), name: userName(), chips: streakChip() + creditsChip(), current: route.view === 'perfil' });
 }
 
@@ -2152,6 +2153,7 @@ async function leaveDrafts(plan = planDraft.get()) {
     return answer !== null && !drafts.size && !(plan && planDraft.get());
 }
 setupAccountUI({ drafts, redraw: render, toast });
+setupAccountMenu();
 
 // Perfil: vista previa en vivo, contador, validación y guardado.
 const profileChecks = {

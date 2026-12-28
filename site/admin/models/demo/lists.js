@@ -165,7 +165,11 @@ export function listRoutes({ route, authorize, fail, notFound, commit, paginate,
     route('GET', '/api/admin/coupons', () => {
         authorize('sales');
         const data = load();
-        return { coupons: [...data.coupons].sort(newest('created_at')).map((coupon) => { const own = data.orders.filter((order) => order.coupon_code === coupon.code); return { ...coupon, orders: own.length, sold: sum(own.filter((order) => order.provider !== 'demo'), paidNet) }; }) };
+        return { coupons: [...data.coupons].sort(newest('created_at')).map((coupon) => { 
+            // Como en el servidor, solo los pedidos pagados. Aquí todos son de ejemplo, así que ninguno se aparta por ser de prueba.
+            const own = data.orders.filter((order) => order.coupon_code === coupon.code && order.status === 'paid');
+            return { ...coupon, orders: own.length, sold: sum(own, paidNet) };
+        }) };
     });
     route('GET', '/api/admin/agreements/:id', ({ id }) => {
         authorize('sales');

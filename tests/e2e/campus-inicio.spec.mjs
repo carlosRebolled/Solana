@@ -284,3 +284,35 @@ test('créditos ganados: en la computadora el aviso sale en la franja de arriba 
         await page.goto('about:blank');
     }
 });
+
+test('tu nombre abre el menú de la cuenta: se usa con el teclado, lleva a cada sección y cierra la sesión', async ({ page }) => {
+    for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await openDemo(page, '#inicio');
+        const name = page.locator('#campus-user .campus-user-link');
+        const menu = page.locator('#campus-account-menu');
+        await expect(menu).toBeHidden();
+        await name.click();
+        await expect(menu).toBeVisible();
+        await expect(name).toHaveAttribute('aria-expanded', 'true');
+        await expect(menu.locator('a, button')).toHaveText(['Mi perfil', 'Mis cursos', /^Notificaciones/, 'Mis créditos', 'Pagos y facturación', 'Página principal', 'Cerrar sesión']);
+        const place = await menu.boundingBox();
+        expect(place.x).toBeGreaterThanOrEqual(0);
+        expect(place.x + place.width).toBeLessThanOrEqual(width);
+        await page.keyboard.press('ArrowDown');
+        await expect(menu.getByRole('link', { name: 'Mis cursos' })).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(menu).toBeHidden();
+        await expect(name).toBeFocused();
+        await name.click();
+        await page.locator('#campus-main').click({ position: { x: 4, y: 4 } });
+        await expect(menu).toBeHidden();
+        await name.click();
+        await menu.getByRole('link', { name: 'Pagos y facturación' }).click();
+        await expect(page).toHaveURL(/#pagos$/);
+        await expect(menu).toBeHidden();
+    }
+    await page.locator('#campus-user .campus-user-link').click();
+    await page.locator('#campus-account-menu').getByRole('button', { name: 'Cerrar sesión' }).click();
+    await expect(page).toHaveURL(/login\.html/);
+});
