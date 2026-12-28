@@ -1,7 +1,7 @@
 // Piezas del aula (#curso/<curso>/<clase>): la portada de cada clase, la nota rápida dentro del reproductor, los puntos de las
 // notas en la barra del video, el panel de al lado (temario, tareas y notas), «solo el video y mis notas» y corregir una nota.
 // La página la arma campus.js; el final de la clase y del curso, campus-finish.js. Estilos: css/campus-aula.css.
-import { $, tr, esc, courseText, levelText, formatDuration } from './ui.js';
+import { $, tr, esc, courseText, levelText, lessonsText, formatDuration } from './ui.js';
 import { calm } from './motion.js';
 import { isPhone } from './campus-celular.js';
 import { updateMark, readMarks, savePrefs } from './campus-activity.js';
@@ -42,7 +42,7 @@ export function sidePlate(index) {
 export function closedCourse(course, { icon, href, save }) {
     const text = courseText(course);
     const sample = course.lessons.findIndex((_, position) => isLessonUnlocked(course, position));
-    const own = [levelText(course.level), course.lessons.length === 1 ? tr('1 clase', '1 lesson') : tr(`${course.lessons.length} clases`, `${course.lessons.length} lessons`)];
+    const own = [levelText(course.level), lessonsText(course)];
     return `<article class="course-door"><img ${photoAttrs(course.image, '(max-width: 900px) 95vw, 640px')} alt="" width="640" height="480">
             <div class="course-door-text"><p class="course-door-state">${saleSummary(course)}</p>
                 <h1 id="view-title">${esc(text.title)}</h1>

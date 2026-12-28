@@ -7,7 +7,7 @@ import { demoAccount, englishCourses, findCourse, courses, schools, isForSale, s
 import * as server from './backend.js';
 import { postLink } from './posts.js';
 import { purchases, freeAccess } from './entitlements.js';
-import { $, t, tr, lang, esc, courseText, levelText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, endSession, ring, teacherName, price, salePrice, saleLabel, saleTitleAttr, daysToLaunch, notifyButton } from './ui.js';
+import { $, t, tr, lang, esc, courseText, levelText, lessonsText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, endSession, ring, teacherName, price, salePrice, saleLabel, saleTitleAttr, daysToLaunch, notifyButton } from './ui.js';
 import { launchText } from './course-sale.js';
 import { calm } from './motion.js';
 import {
@@ -284,7 +284,7 @@ function recoCard({ course, because, path }) {
             ${path ? `<p class="reco-why is-path">${tr('Sigue en tu ruta', 'Next on your path')} · <strong>${esc(t(path.title))}</strong></p>`
                 : because ? `<p class="reco-why">${because.status === 'done' ? tr('Porque terminaste', 'Because you finished') : tr('Porque estudias', 'Because you study')} <strong>${esc(because.text.title)}</strong></p>` : ''}
             <p class="muted">${esc(text.description)}</p>
-            <div class="reco-actions"><span>${count(course.lessons.length, 'clase', 'clases', 'lesson', 'lessons')} · ${isForSale(course) ? price(course.price) : levelText(course.level)}</span><a class="campus-more" href="${catalogHref(course.id)}">${tr('Ver curso', 'View course')} ${icon('arrow')}</a></div>
+            <div class="reco-actions"><span>${lessonsText(course)} · ${isForSale(course) ? price(course.price) : levelText(course.level)}</span><a class="campus-more" href="${catalogHref(course.id)}">${tr('Ver curso', 'View course')} ${icon('arrow')}</a></div>
         </div>
     </article>`;
 }
@@ -1230,7 +1230,7 @@ function catalogCard(course, items) {
             <p class="campus-eyebrow">${esc(school ? t(school.title) : '')}</p>
             <h3><a href="${catalogHref(course.id)}">${esc(text.title)}</a></h3>
             <p class="muted">${esc(text.description)}</p>
-            <p class="cat-meta">${levelText(course.level)} · ${count(course.lessons.length, 'clase', 'clases', 'lesson', 'lessons')}</p>
+            <p class="cat-meta">${levelText(course.level)} · ${lessonsText(course)}</p>
         </div>
         <div class="cat-foot">
             <p class="cat-price${waits ? ' is-date' : ''}"><span>${label}</span><strong>${value}</strong></p>
@@ -1294,7 +1294,7 @@ function courseDetailView(items, id) {
                 ${!owned && course.launchDate ? `<p class="cat-opening solo-celular">${icon('clock')}<span>${saleState(course) === 'presale' ? tr('Las clases abren el', 'Lessons open on') : tr('Apertura estimada:', 'Estimated opening:')} ${opensWhen(course)}</span></p>` : ''}
                 <dl class="sheet-stats">
                     <div><dt>${tr('Nivel', 'Level')}</dt><dd>${levelText(course.level)}</dd></div>
-                    <div><dt>${tr('Clases', 'Lessons')}</dt><dd>${course.lessons.length}</dd></div>
+                    <div><dt>${tr('Clases', 'Lessons')}</dt><dd>${course.lessons.length || tr('Por anunciar', 'To be announced')}</dd></div>
                     <div><dt>${tr('Docente', 'Teacher')}</dt><dd>${esc(teacherName(id))}</dd></div>
                     <div><dt>${tr('Precio', 'Price')}</dt><dd>${owned ? tr('Incluido en tu cuenta', 'Included in your account') : salePrice(course)}</dd></div>
                 </dl>
@@ -1303,10 +1303,10 @@ function courseDetailView(items, id) {
             </div>
         </article>
         ${owned ? `<section class="campus-panel course-need">${requirementsList(owned, { icon, opensText, cert: backend || owned.status === 'done' ? certificateOf(owned) : null, heading: 'h2' })}</section>` : ''}
-        <section class="campus-panel" aria-labelledby="syllabus-title">
+        ${text.lessons.length ? `<section class="campus-panel" aria-labelledby="syllabus-title">
             <div class="campus-section-head is-tight"><h2 id="syllabus-title">${tr('Plan de estudios', 'Syllabus')}</h2><span class="muted">${count(course.lessons.length, 'clase', 'clases', 'lesson', 'lessons')}</span></div>
             <ol class="cat-syllabus">${text.lessons.map(([title, summary], index) => `<li><span class="check-mark" aria-hidden="true">${owned?.done[index] ? icon('check') : index + 1}</span><div><strong>${esc(title)}</strong><small>${esc(summary)}</small></div></li>`).join('')}</ol>
-        </section>`;
+        </section>` : ''}`;
 }
 
 // ── Pagos y facturación (dentro del campus) ───────────────────────────────────────────────

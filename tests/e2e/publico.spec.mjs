@@ -218,7 +218,7 @@ test('catálogo que no carga: se avisa, no se afirma nada de los pagos y se pued
     await expect(page.locator('.load-notice')).toBeVisible();
     answer('/api/site-data', siteData());
     await page.getByRole('button', { name: 'Volver a intentarlo' }).click();
-    await expect(page.locator('.course-row')).toHaveCount(3);
+    await expect(page.locator('.course-row')).toHaveCount(courses.length);
     await expect(page.locator('.load-notice')).toHaveCount(0);
 });
 
@@ -380,7 +380,7 @@ test('menú principal: marca la página actual también sin «.html» en la dire
 test('portada: «1 disponible» en singular', async ({ page }) => {
     await withServer(page);
     await open(page, '/');
-    await expect(page.locator('#results')).toHaveText('3 cursos · 1 disponible');
+    await expect(page.locator('#results')).toHaveText('7 cursos · 1 disponible');
 });
 
 test('portada en inglés: «Intermediate» cabe en su columna a cualquier ancho', async ({ page }) => {
@@ -434,11 +434,12 @@ test('ficha de un curso Próximamente: después de pedir el aviso, el botón lo 
 test('catálogo: fecha estimada con nombre, y sin fecha no se inventa una', async ({ page }) => {
     await withServer(page, { '/api/site-data': siteData((data) => { data.courses.find((course) => course.id === 'sendero').launchDate = '2027-03-01'; }) });
     await open(page, '/catalogo.html');
-    await expect(page.locator('.course-row-note')).toHaveText('Fecha estimada: 1 de marzo de 2027.');
+    const note = page.locator('.course-row', { hasText: 'Lectura del paisaje' }).locator('.course-row-note');
+    await expect(note).toHaveText('Fecha estimada: 1 de marzo de 2027.');
     await page.unrouteAll();
     await withServer(page, { '/api/site-data': siteData((data) => { data.courses.find((course) => course.id === 'sendero').launchDate = null; }) });
     await open(page, '/catalogo.html');
-    await expect(page.locator('.course-row-note')).toHaveText('Estamos preparando este curso.');
+    await expect(note).toHaveText('Estamos preparando este curso.');
 });
 
 test('catálogo en el celular: los filtros se abren con un botón y los cursos quedan a la vista', async ({ page }) => {
@@ -493,10 +494,13 @@ test('catálogo en el celular: los filtros se abren con un botón y los cursos q
 });
 
 test('catálogo: las escuelas sin cursos dicen «Próximamente» y al elegirlas no parecen un error', async ({ page }) => {
+    // Hoy todas las escuelas tienen un curso: aquí se quitan los de dos.
+    const empty = ['outdoor-skills', 'camp-management'];
+    await withServer(page, { '/api/site-data': siteData((data) => { data.courses = data.courses.filter((course) => !empty.includes(course.topic)); }) });
     await open(page, '/catalogo.html');
     const school = page.locator('#catalog-school');
-    const soon = schools.filter(({ topic }) => !courses.some((course) => course.topic === topic));
-    expect(soon.length).toBeGreaterThan(0);
+    const soon = schools.filter(({ topic }) => empty.includes(topic));
+    expect(soon).toHaveLength(2);
     expect(await school.locator('option', { hasText: 'Próximamente' }).evaluateAll((options) => options.map((option) => option.value))).toEqual(soon.map(({ id }) => id));
     await school.selectOption(soon[0].id);
     // La cabecera de la escuela lo dice; no sale el aviso de «ningún curso coincide».

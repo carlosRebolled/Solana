@@ -134,10 +134,15 @@ test.describe('catálogo', () => {
         await clear.click();
         await expect(page.locator('#catalog-search')).toHaveValue('');
         await expect(page.locator('#catalog-search')).toBeFocused();
-        await expect(page.locator('#catalog-count')).toHaveText('3 cursos');
+        await expect(page.locator('#catalog-count')).toHaveText('7 cursos');
     });
 
     test('escuela con cursos: su cabecera y las demás escuelas; sin cursos: dos lecturas y pedir un tema', async ({ page }) => {
+        // Hoy todas las escuelas tienen un curso: aquí se quita el de campamentos.
+        await page.route('**/js/data.js', async (route) => {
+            const body = readFileSync(new URL('../../site/js/data.js', import.meta.url), 'utf8').replace('en } of planned) {', "en } of planned.filter((entry) => entry.id !== 'gestion-riesgos')) {");
+            await route.fulfill({ body, contentType: 'text/javascript' });
+        });
         await open(page, '/catalogo.html?escuela=campo');
         await expect(page.locator('.cat-school')).toContainText('2 cursos');
         await expect(page.locator('#catalog-results .course-row')).toHaveCount(2);
@@ -176,10 +181,25 @@ test('portada: en tableta, el tercer curso llena su fila', async ({ page }) => {
 
 test('un curso por abrir dice su nivel, sus clases y cuándo se abre', async ({ page }) => {
     await open(page, '/curso.html?curso=campo');
-    const card = page.locator('.course-card, .related-card, article', { hasText: 'Próximamente' }).last();
+    const card = page.locator('.course-card, .related-card, article', { hasText: 'Lectura del paisaje' }).last();
     await expect(card).toContainText('2 clases');
     await open(page, '/catalogo.html');
-    await expect(page.locator('.course-row', { hasText: 'Próximamente' }).first()).toContainText('2 clases');
+    await expect(page.locator('.course-row', { hasText: 'Lectura del paisaje' }).first()).toContainText('2 clases');
+});
+
+test('un curso anunciado sin clases no dice «0 clases» ni ofrece un programa que descargar', async ({ page }) => {
+    await open(page, '/curso.html?curso=forest-school');
+    await expect(page.locator('#course-count')).toHaveText('Por anunciar');
+    await expect(page.locator('#course-syllabus')).toBeHidden();
+    for (const path of ['/', '/catalogo.html?escuela=experiencial', '/curso.html?curso=forest-school']) {
+        await open(page, path);
+        if (path === '/') await page.locator('#course-pages').getByRole('button', { name: 'Página 2' }).click();
+        await expect(page.locator('main')).toContainText('Forest School');
+        await expect(page.locator('main')).not.toContainText(/\b0 clases/);
+    }
+    await open(page, '/campus.html#catalogo/forest-school', { session: true });
+    await expect(page.locator('.sheet-stats')).toContainText('Por anunciar');
+    await expect(page.locator('.cat-syllabus')).toHaveCount(0);
 });
 
 test('letra grande a 360 px: los títulos parten las palabras largas con guion', async ({ page }) => {

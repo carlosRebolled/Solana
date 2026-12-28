@@ -116,10 +116,10 @@ test('portada: encabezado del sitio, cursos con filtro por nivel, blog, pregunta
     const order = await page.evaluate(() => ['cursos', 'blog', 'escribenos', 'preguntas'].map((id) => document.getElementById(id).getBoundingClientRect().top));
     expect(order).toEqual([...order].sort((a, b) => a - b));
     await expect(page.locator('#catalog-title')).toHaveText('Cursos cortos para futuros educadores ambientales y al aire libre');
-    // Solo los tres cursos de ejemplo: caben en una página, sin números.
-    await expect(page.locator('#results')).toHaveText('3 cursos · 3 disponibles');
+    // Los tres cursos de ejemplo y los cuatro anunciados: van de 3 en 3.
+    await expect(page.locator('#results')).toHaveText('7 cursos · 3 disponibles');
     await expect(page.locator('#course-list .card')).toHaveCount(3);
-    await expect(page.locator('#course-pages')).toBeHidden();
+    await expect(page.locator('#course-pages .page-dot')).toHaveText(['1', '2', '3']);
     await expect(page.locator('#course-list .card-badge').first()).toHaveText('Disponible');
     // Los videos de muestra duran 24 segundos: no se dice ni se redondea a un minuto.
     await page.waitForLoadState('networkidle');
@@ -1080,7 +1080,7 @@ test('campus: catálogo y pagos dentro del campus, sin enlaces que regresen al s
     // Catálogo académico con filtros.
     await page.locator('#campus-nav a[data-view="catalogo"]').click();
     await expect(page.locator('#view-title')).toHaveText('Catálogo académico');
-    await expect(page.locator('#cat-grid .cat-card')).toHaveCount(3);
+    await expect(page.locator('#cat-grid .cat-card')).toHaveCount(7);
     await page.locator('#cat-available').check();
     await expect(page.locator('#cat-grid .cat-card')).toHaveCount(3);
     await page.locator('#cat-available').uncheck();

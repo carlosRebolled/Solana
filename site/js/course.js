@@ -1,7 +1,7 @@
 // 25–29 · Ficha de curso. app.js gestiona el reproductor, el progreso y el carrito;
 // este módulo añade el hero, el temario por clases, la vista previa, el equipo y las opiniones.
 import { courses, findCourse, findPath, pathsForCourse, schools, waves, isForSale, saleState } from './data.js';
-import { $, t, tr, esc, params, courseText, lessonVideo, videoDuration, icons, onLanguage, setTitle, readProgress, link, price, levelText, courseCardUI, getSession, loginToEnrollNotice, notifiedCourses } from './ui.js';
+import { $, t, tr, esc, params, courseText, lessonVideo, videoDuration, icons, onLanguage, setTitle, readProgress, link, price, levelText, lessonsText, courseCardUI, getSession, loginToEnrollNotice, notifiedCourses } from './ui.js';
 import { calm } from './motion.js';
 import { isLessonUnlocked, hasAccess, continueCourse } from './entitlements.js';
 import { launchText, shortDate } from './course-sale.js';
@@ -306,7 +306,7 @@ function renderBuyCard() {
     $('buy-now').textContent = current.button;
     const lessons = course.lessons.length;
     $('buy-includes').innerHTML = [
-        course.sample ? `<span id="buy-duration">${lessons} ${tr('clases en video', 'video lessons')}</span>` : `${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}`,
+        course.sample ? `<span id="buy-duration">${lessons} ${tr('clases en video', 'video lessons')}</span>` : lessonsText(course),
         ...(state() === 'presale' ? [esc(tr(`Acceso a todas las clases el ${launch()}`, `Access to every lesson on ${launch()}`))] : []),
         ...(course.sample ? [] : [tr('Formato: curso asíncrono, a tu ritmo', 'Format: self-paced course')]),
         tr('Certificado de finalización, al aprobar el examen si lo hay', 'Certificate of completion, once you pass the exam if there is one'),
