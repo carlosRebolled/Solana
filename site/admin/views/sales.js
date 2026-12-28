@@ -108,6 +108,44 @@ export const refundForm = (order, items = []) => `<form novalidate><h2>${tr('Ree
     ${order.refunded > 0 ? `<p class="adm-note">${tr(`PayPal ya devolvió ${money(order.refunded, order.currency)} de este pedido.`, `PayPal has already returned ${money(order.refunded, order.currency)} of this order.`)}</p>` : ''}<div class="adm-form">${check('revoke', tr('Quitar el acceso a los cursos del pedido', 'Remove access to the courses in this order'), true)}${order.provider === 'paypal' || order.total > 0 ? check('recordOnly', tr('Solo registrar (el dinero ya se devolvió por fuera)', 'Record only (the money was already returned outside the panel)'), false) : ''}${field('note', tr('Nota interna', 'Internal note'), '', { type: 'textarea', wide: true, attrs: 'maxlength="500"' })}</div>
     ${formFoot(tr('Reembolsar', 'Refund'))}</form>`;
 
+// Quitar un curso a una persona: hay que elegir qué pasa con el dinero, y nada viene elegido. `detail` es el pedido con el que lo pagó
+// (el de Orders.find), con dinero por devolver; sin eso no hay nada que elegir y basta la pregunta. Un reembolso siempre es del pedido completo.
+export const toReturn = (order) => Math.round((order.total - (order.refunded ?? 0)) * 100) / 100;
+export const REFUND_CHOICES = ['refund', 'record'];
+export function removeAccessForm({ course, person: owner, detail }) {
+    const { order, items } = detail;
+    const amount = money(toReturn(order), order.currency);
+    const others = items.filter((item) => item.course_id !== course.id).map((item) => esc(named(item)));
+    const tooFar = items.some((item) => item.lessons && item.done * 2 > item.lessons);
+    const option = (value, title, help, off = false) => `<label class="team-reason${off ? ' is-off' : ''}"><input type="radio" name="choice" value="${value}"${off ? ' disabled' : ''}><span><strong>${title}</strong><small>${help}</small></span></label>`;
+    const also = others.length ? ` ${tr(`El reembolso es del pedido completo: también pierde ${others.join(', ')}.`, `A refund covers the whole order: they also lose ${others.join(', ')}.`)}` : '';
+    const refund = !['paypal', 'demo'].includes(order.provider) ? '' : option('refund', tr(`Quitar y devolver ${amount}`, `Remove and refund ${amount}`),
+        tooFar ? tr('No disponible: ya completó más de la mitad de un curso de este pedido.', 'Not available: they already completed more than half of a course in this order.')
+            : (order.provider === 'paypal' ? tr('El dinero vuelve por PayPal a quien pagó.', 'PayPal returns the money to the buyer.') : tr('Es un pedido de prueba: solo se registra, no se mueve dinero.', 'This is a test order: it’s only recorded and no money moves.')) + also, tooFar);
+    const record = option('record', tr('Quitar: el dinero ya se devolvió por fuera', 'Remove: the money was already returned elsewhere'),
+        tr('El pedido queda como reembolsado. El panel no envía dinero.', 'The order is marked as refunded. The panel sends no money.') + also);
+    const only = option('only', tr('Quitar sin devolver dinero', 'Remove without a refund'),
+        tr('El pedido sigue como pagado. Puedes reembolsarlo después en «Pedidos».', 'The order stays paid. You can refund it later in “Orders”.'));
+    return `<form novalidate class="remove-access"><h2>${tr(`Quitar «${esc(named(course))}»`, `Remove “${esc(named(course))}”`)}</h2>
+        <p>${tr(`<strong>${esc(owner.name)}</strong> dejará de ver las clases de este curso y recibirá un aviso en su campus.`, `<strong>${esc(owner.name)}</strong> will no longer see this course’s lessons and will get a notice in their campus.`)} ${tr('Pedido', 'Order')} ${esc(order.id)} · ${esc(PROVIDERS[order.provider])}.</p>
+        <fieldset class="team-reasons"><legend>${tr('¿Qué hacemos con el dinero?', 'What happens to the money?')}</legend>${refund}${record}${only}</fieldset>
+        <div data-refund-only hidden>${refundGuide(order, items)}${order.credits_used > 0 ? `<p class="adm-muted adm-small">${tr(`También vuelven a su cuenta los ${plural(order.credits_used, ...CREDITS)} que usó.`, `The ${plural(order.credits_used, ...CREDITS)} they used also go back to their account.`)}</p>` : ''}<div class="adm-form">${field('note', tr('Nota interna (opcional)', 'Internal note (optional)'), '', { type: 'textarea', wide: true, attrs: 'maxlength="500"' })}</div></div>
+        ${formFoot(tr('Continuar', 'Continue'))}</form>`;
+}
+
+// La última pregunta, con lo que va a pasar escrito tal cual.
+export function removeAccessQuestion(choice, { course, person: owner, detail }) {
+    const name = tr(`«${named(course)}»`, `“${named(course)}”`);
+    const amount = detail ? money(toReturn(detail.order), detail.order.currency) : '';
+    const all = (detail?.items.length ?? 0) > 1;
+    const lost = all ? tr(`los ${detail.items.length} cursos del pedido`, `the ${detail.items.length} courses in the order`) : name;
+    return {
+        refund: { title: tr(`¿Devolver ${amount}?`, `Refund ${amount}?`), label: tr('Quitar y devolver', 'Remove and refund'), text: tr(`${owner.name} pierde ${lost} y se devuelven ${amount}. Un reembolso no se puede deshacer.`, `${owner.name} loses ${lost} and ${amount} is refunded. A refund can’t be undone.`) },
+        record: { title: tr('¿Marcar como reembolsado?', 'Mark as refunded?'), label: tr('Quitar y registrar', 'Remove and record'), text: tr(`${owner.name} pierde ${lost} y el pedido queda como reembolsado. El panel no envía dinero, y esto no se puede deshacer.`, `${owner.name} loses ${lost} and the order is marked as refunded. The panel sends no money, and this can’t be undone.`) },
+        only: { title: tr('¿Quitar el acceso?', 'Remove access?'), label: tr('Quitar el curso', 'Remove course'), text: detail ? tr(`${owner.name} pierde ${name} y no se devuelve dinero.`, `${owner.name} loses ${name} and no money is refunded.`) : tr(`${owner.name} pierde ${name}. Puedes volver a dárselo después.`, `${owner.name} loses ${name}. You can give it back later.`) }
+    }[choice];
+}
+
 // Estado de los códigos (codeState en core/format.js), también para los convenios.
 export const codeChips = (section, list, state, limit, full) => [['', tr('Todos', 'All')], ['active', tr('Activos', 'Active')], ['expiring', tr('Por vencer', 'Expiring soon')], ['expired', tr('Vencidos', 'Expired')], ['full', full], ['inactive', tr('Inactivos', 'Inactive')]]
     .map(([key, text]) => ({ key, href: listUrl(section, { estado: key }), text, count: list.filter((item) => !key || codeState(item, item[limit]) === key).length, on: state === key }))

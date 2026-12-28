@@ -1186,7 +1186,8 @@ test.describe('acceso', () => {
         await submit(page);
         const email = page.locator('#login-email');
         await expect(email).toBeFocused();
-        expect(await description(email)).toBe('Escribe un correo con el formato nombre@dominio.com.');
+        // El aviso sale un momento después, para no quitarle el toque a otro botón (afterPress en feel.js).
+        await expect.poll(() => description(email)).toBe('Escribe un correo con el formato nombre@dominio.com.');
         expect((await message(page).boundingBox()).y).toBeLessThan((await page.locator('#login-password').boundingBox()).y);
         await email.fill('ana@example.com');
         await expect(message(page)).toBeEmpty();
@@ -1234,7 +1235,8 @@ test.describe('acceso', () => {
         await email.fill('ana@');
         await page.keyboard.press('Tab');
         await expect(page.locator('#login-password')).toBeFocused();
-        expect(await description(email)).toBe('Escribe un correo con el formato nombre@dominio.com.');
+        // El aviso sale un momento después, para no quitarle el toque a otro botón (afterPress en feel.js).
+        await expect.poll(() => description(email)).toBe('Escribe un correo con el formato nombre@dominio.com.');
         await email.fill('ana@exa mple');
         await page.locator('[data-mode="signup"]').click();
         await expect(page.locator('#auth-title')).toHaveText('Crear una cuenta');

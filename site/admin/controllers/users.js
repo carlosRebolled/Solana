@@ -11,7 +11,7 @@ import { Users } from '../models/people.js';
 import { Courses } from '../models/catalog.js';
 import { Certificates, Orders } from '../models/sales.js';
 import { Chats } from '../models/chat.js';
-import { orderDetail } from '../views/sales.js';
+import { orderDetail, removeAccessForm, removeAccessQuestion, toReturn, REFUND_CHOICES } from '../views/sales.js';
 import { mailDetail } from '../views/mails.js';
 import { exportUrl } from '../models/site.js';
 import { usersPage, userPage, userQuery, newUserForm, invitation, accountCreated, accountExists, USER_FILTERS, USER_PARTS } from '../views/users.js';
@@ -116,6 +116,37 @@ export async function show({ el, id }) {
             reload();
         }
     });
+    // Quitar un curso: se elige qué pasa con el dinero y se confirma aparte, para que un toque sin querer no quite ni devuelva nada.
+    function removeCourse(button, courseId) {
+        const row = data.enrollments.find((item) => item.course_id === courseId);
+        const order = can('sales') && data.orders.find((item) => item.id === row.order_id && item.status === 'paid');
+        return openWith(button, async () => ({ paid: order ? await Orders.find(order.id) : null }), async ({ paid }) => {
+            const detail = paid && toReturn(paid.order) > 0 ? paid : null;
+            const about = { course: { ...row, id: courseId }, person: data.user, detail };
+            const remove = async () => { await Users.revoke(id, courseId); toast(tr('Acceso quitado.', 'Access removed.')); reload(); };
+            // Sin un pago por devolver (beca, regalo o pedido en cero) basta con confirmar.
+            if (!detail) {
+                const question = removeAccessQuestion('only', about);
+                return await confirmAction(question.text, question) && busy(button, remove);
+            }
+            const box = dialog(removeAccessForm(about), {
+                guard: false,
+                onSubmit: async ({ choice, note = '' }) => {
+                    if (!choice) throw new Error(tr('Elige una opción para continuar.', 'Choose an option to continue.'));
+                    const question = removeAccessQuestion(choice, about);
+                    if (!(await confirmAction(question.text, question))) throw Object.assign(new Error(tr('No se hizo ningún cambio.', 'No changes were made.')), { code: 'cancelled' });
+                    if (choice === 'only') return remove();
+                    await Orders.refund(order.id, { recordOnly: choice === 'record', revoke: true, note });
+                    toast(tr('Curso quitado y reembolso registrado.', 'Course removed and refund recorded.'));
+                    reload();
+                }
+            });
+            box.querySelector('form').addEventListener('change', ({ target }) => {
+                const extra = box.querySelector('[data-refund-only]');
+                if (target.name === 'choice') extra.hidden = !REFUND_CHOICES.includes(target.value);
+            });
+        });
+    }
     el.addEventListener('click', async (event) => {
         const button = event.target.closest('button');
         if (!button) return;
@@ -126,8 +157,7 @@ export async function show({ el, id }) {
         }
         if (button.matches('[data-revoke]')) {
             const course = button.closest('[data-course]').dataset.course;
-            if (!(await confirmAction(tr('La persona dejará de ver las clases pagadas de este curso. No se devuelve dinero: para eso usa «Reembolsar» en Pedidos.', 'The person will no longer see the paid lessons of this course. No money is returned: for that, use “Refund” in Orders.'), { label: tr('Quitar acceso', 'Remove access'), title: tr('¿Quitar el acceso?', 'Remove access?') }))) return;
-            return busy(button, async () => { await Users.revoke(id, course); toast(tr('Acceso quitado.', 'Access removed.')); reload(); });
+            return removeCourse(button, course);
         }
         if (button.matches('[data-cancel], [data-restore]')) {
             const { folio } = button.closest('[data-folio]').dataset;

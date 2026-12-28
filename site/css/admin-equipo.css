@@ -108,6 +108,8 @@ button.agenda-cell[aria-pressed="true"] i:not(.is-post) { background: currentCol
 .team-reason:has(:checked) { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
 .team-reason:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .team-reason input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--color-accent); }
+.remove-access .team-reasons { grid-template-columns: 1fr; }
+.team-reason.is-off { opacity: .65; cursor: not-allowed; }
 .team-reason small { display: block; color: var(--color-text-muted); font-size: 13px; line-height: 1.35; }
 
 /* ── Notas y tareas de algo ── */
