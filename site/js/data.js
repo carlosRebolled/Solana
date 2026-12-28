@@ -38,6 +38,35 @@ export const courses = [
     }
 ];
 
+// Cursos anunciados sin fecha, del catálogo del equipo (Documento Maestro, sección 06). Todavía no tienen clases, precio ni
+// fecha: salen como «Próximamente» y se completan en el panel. Uno por cada escuela que estaba vacía.
+const planned = [
+    {
+        id: 'leave-no-trace', topic: 'outdoor-skills', image: 'paisaje-corcovado',
+        es: ['Leave No Trace y ética outdoor', 'Impacto ambiental, ética outdoor, gestión responsable de residuos, campamentos de bajo impacto y prácticas de conservación.', 'Educadores y operadores de actividades al aire libre'],
+        en: ['Leave No Trace & Outdoor Ethics', 'Environmental impact, outdoor ethics, responsible waste management, low-impact camping and conservation practices.', 'Educators and outdoor activity operators']
+    },
+    {
+        id: 'forest-school', topic: 'experiential-education', image: 'paisaje-monteverde',
+        es: ['Introducción a Forest School y al aprendizaje basado en la naturaleza', 'Principios de Forest School, aprendizaje dirigido por el estudiante, juego en la naturaleza, exploración y observación. Es un curso introductorio, no una cualificación oficial Level 3.', 'Docentes, educadores de primera infancia y familias'],
+        en: ['Introduction to Forest School & Nature-Based Learning', 'Forest School principles, learner-led learning, nature play, exploration and observation. An introductory course, not an official Level 3 qualification.', 'Teachers, early childhood educators and parents']
+    },
+    {
+        id: 'liderazgo-outdoor', topic: 'youth-leadership', image: 'paisaje-manuel-antonio',
+        es: ['Liderazgo al aire libre y facilitación de team building', 'Dinámicas grupales, comunicación, construcción de confianza, resolución colaborativa de problemas y facilitación de experiencias formativas.', 'Facilitadores y líderes de grupos'],
+        en: ['Outdoor Leadership & Team Building Facilitation', 'Group dynamics, communication, trust building, collaborative problem solving and facilitating learning experiences.', 'Facilitators and group leaders']
+    },
+    {
+        id: 'gestion-riesgos', topic: 'camp-management', image: 'paisaje-arenal',
+        es: ['Gestión de riesgos outdoor para escuelas, campamentos y programas juveniles', 'Evaluación de riesgos, diseño de protocolos, gestión de incidentes, procedimientos de emergencia y documentación de seguridad.', 'Directores de campamento, administradores escolares y coordinadores de programas al aire libre'],
+        en: ['Outdoor Risk Management for Schools, Camps & Youth Programs', 'Risk assessment, protocol design, incident management, emergency procedures and safety documentation.', 'Camp directors, school administrators and outdoor program coordinators']
+    }
+];
+const unpriced = { status: 'coming_soon' };
+for (const { id, topic, image, es, en } of planned) {
+    courses.push({ id, topic, image, level: null, title: es[0], description: es[1], audience: [es[2], en[2]], lessons: [], sale: unpriced });
+}
+
 // Estado de venta de la demostración, igual que lo arma el servidor (CatalogService.saleFields) a partir
 // de `sale`: los mismos estados, precios e imágenes que los cursos de la base local.
 for (const course of courses) {
@@ -65,6 +94,8 @@ export const englishCourses = {
         ['Light and vegetation', 'Choose a sunny spot and a shaded one. Compare moisture and vegetation.']
     ]]
 };
+
+for (const { id, en } of planned) englishCourses[id] = [en[0], en[1], []];
 
 export const waves = {
     A: ['Lanzamiento prioritario', 'Priority launch'],

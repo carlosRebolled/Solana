@@ -3,7 +3,7 @@ import { renderEditorial } from './editorial.js';
 import { hasAccess, continueCourse } from './entitlements.js';
 import { courses, englishCourses, schools, pageHref, isForSale, saleState, siteTexts } from './data.js';
 import { applyTexts } from './texts.js';
-import { saleLabel, saleTitleAttr, salePrice, paySoonNote, notifyButton, esc, levelText, usd, videoDuration, getSession, loginToEnrollNotice, pagerButtons } from './ui.js';
+import { saleLabel, saleTitleAttr, salePrice, paySoonNote, notifyButton, esc, levelText, lessonsText, usd, videoDuration, getSession, loginToEnrollNotice, pagerButtons } from './ui.js';
 import { calm } from './motion.js';
 import { favoriteButton } from './favorites.js';
 import { paymentsState } from './site-status.js';
@@ -185,8 +185,7 @@ function renderCatalog(page = 1) {
 function courseCard(course) {
     const { title, description } = courseText(course);
     const state = saleState(course);
-    const lessons = course.lessons.length;
-    const lessonsText = `${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}`;
+    const total = course.lessons.length ? lessonsText(course) : tr('Por anunciar', 'To be announced');
     const stat = (label, value, extra = '') => `<div><dt>${esc(label)}</dt><dd${extra}>${value}</dd></div>`;
     // La duración solo se sabe cuando hay clases abiertas; antes, la casilla dice cuándo se abren (y si falta la fecha, no sale).
     const time = course.sample ? stat(tr('Duración', 'Length'), '—', ` class="home-course-time" data-course-time="${esc(course.id)}"`)
@@ -213,7 +212,7 @@ function courseCard(course) {
                 <p class="home-course-text">${esc(description)}</p>
                 <dl class="home-course-stats">
                     ${time}
-                    ${stat(tr('Lecciones', 'Lessons'), esc(lessonsText))}
+                    ${stat(tr('Lecciones', 'Lessons'), esc(total))}
                     ${stat(tr('Nivel', 'Level'), esc(levelText(course.level)), ' class="home-course-level"')}
                 </dl>
                 <div class="home-course-bottom">${bottom}</div>
@@ -298,11 +297,13 @@ function renderAddButton() {
 
 function renderCourse() {
     const { title, description, lessons } = courseText(activeCourse);
+    // Sin clases no hay programa que descargar.
+    if ($('course-syllabus')) $('course-syllabus').hidden = !lessons.length;
     document.title = `${title} | ${tr('Curso en línea', 'Online course')} | Solara Field School`;
     $('course-title').textContent = title;
     $('course-description').textContent = description;
     $('course-level').textContent = levelText(activeCourse.level);
-    $('course-count').textContent = `${lessons.length} ${lessons.length === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}`;
+    $('course-count').textContent = lessons.length ? lessonsText(activeCourse) : tr('Por anunciar', 'To be announced');
     $('course-price').textContent = saleState(activeCourse) === 'soon' ? tr('Próximamente', 'Coming soon') : currency(activeCourse.price);
     showPhoto($('course-cover'), activeCourse.image, '(max-width: 699px) 80vw, 582px');
     $('course-content').hidden = false;

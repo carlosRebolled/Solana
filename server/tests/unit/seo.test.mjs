@@ -110,7 +110,7 @@ test('una dirección en inglés de un curso renombrado o creado en el panel encu
     assert.equal(await courseForEnglishPage(env, 'nuevo'), 'nuevo');
     for (const name of ['viejo', 'no-existe']) assert.equal(await courseForEnglishPage(env, name), null, name);
     // El nombre sale igual que el de las páginas generadas.
-    const pages = readdirSync(site('courses')).map((file) => [file.replace(/\.html$/, ''), read(`courses/${file}`).match(/<h1 id="course-title">([^<]+)</)[1]]);
+    const pages = readdirSync(site('courses')).map((file) => [file.replace(/\.html$/, ''), read(`courses/${file}`).match(/<h1 id="course-title">([^<]+)</)[1].replaceAll('&amp;', '&')]);
     for (const [file, title] of pages) assert.equal(slugify(title), file);
     assert.equal(slugify('  Árboles & ríos: guía  '), 'arboles-and-rios-guia');
     assert.ok(slugify('palabra '.repeat(20)).length <= 70);

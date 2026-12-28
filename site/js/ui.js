@@ -50,6 +50,12 @@ export function courseText(course) {
 
 // Niveles de un curso: los mismos que se eligen en el panel.
 const LEVELS = { Inicial: ['Inicial', 'Beginner'], Intermedio: ['Intermedio', 'Intermediate'], Avanzado: ['Avanzado', 'Advanced'] };
+// Cuántas clases tiene un curso. Uno anunciado puede no tener ninguna todavía: se dice así, no «0 clases».
+export const lessonsText = (course) => {
+    const total = course.lessons.length;
+    return total ? `${total} ${total === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}` : tr('Clases por anunciar', 'Lessons to be announced');
+};
+
 export const levelText = (level) => t(LEVELS[level] ?? ['Nivel por definir', 'Level to be defined']);
 
 // Monto en dólares: sin decimales si es entero («USD 39») y con los centavos si los tiene («USD 29,50»).

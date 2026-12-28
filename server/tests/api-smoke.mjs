@@ -67,7 +67,7 @@ async function missingSetup() {
         [site.payments.demo, 'DEMO_PAYMENTS=true en server/.dev.vars'],
         [String(site.quickSignIn) === 'google', 'GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en server/.dev.vars (pueden ser inventadas), sin las de otros servicios'],
         [site.couponsAvailable, 'los cupones de ejemplo: npm.cmd run server:seed -- --demo'],
-        [site.courses.length === 3 && site.courses.find((course) => course.id === 'sendero')?.price, 'solo los tres cursos de ejemplo, con «Lectura del paisaje» en Disponible (panel → Cursos y clases)']
+        [site.courses.length === 7 && site.courses.find((course) => course.id === 'sendero')?.price, 'los tres cursos de ejemplo y los cuatro anunciados, con «Lectura del paisaje» en Disponible (panel → Cursos y clases)']
     ].filter(([ready]) => !ready).map(([, what]) => what);
 }
 if (!prepared) {
@@ -82,7 +82,7 @@ await step('el catálogo sale de la base de datos', async () => {
     assert.equal((await anon.call('GET', '/api/health')).data.ok, true);
     const { status, data } = await anon.call('GET', '/api/site-data');
     assert.equal(status, 200);
-    assert.deepEqual(data.courses.map((course) => course.id).sort(), ['biodiversidad', 'campo', 'sendero'], 'solo los tres cursos de ejemplo');
+    assert.deepEqual(data.courses.map((course) => course.id).sort(), ['biodiversidad', 'campo', 'forest-school', 'gestion-riesgos', 'leave-no-trace', 'liderazgo-outdoor', 'sendero'], 'los tres cursos de ejemplo y los cuatro anunciados');
     assert.ok(data.courses.every((course) => course.previews.every((open) => !open)), 'sin pago no hay clases gratis');
     assert.equal(data.courses.find((course) => course.id === 'campo').price, 39);
     assert.equal(data.payments.demo, true);

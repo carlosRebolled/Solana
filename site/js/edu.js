@@ -24,7 +24,7 @@ export function courseRow(course, { pathId } = {}) {
             ${top}
             <h3>${esc(title)}</h3>
             ${text}
-            <p class="course-meta"><span>${course.level ? levelText(course.level) : tr('Por definir', 'To be defined')}</span>${lessons ? `<span aria-hidden="true">·</span><span>${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}</span>` : ''}</p>
+            <p class="course-meta"><span>${levelText(course.level)}</span>${lessons ? `<span aria-hidden="true">·</span><span>${lessons} ${lessons === 1 ? tr('clase', 'lesson') : tr('clases', 'lessons')}</span>` : ''}</p>
             <p class="course-row-note">${date ? tr(`Fecha estimada: ${date}.`, `Estimated date: ${date}.`) : tr('Estamos preparando este curso.', 'We are preparing this course.')}</p>
             ${notifyButton(course, 'course-row-notify')}
         </div>

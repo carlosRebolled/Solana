@@ -43,7 +43,7 @@ test('administrador: todos los permisos y datos de ejemplo del catálogo del sit
     assert.equal(me.user.email, 'admin@demo.solara');
     assert.ok(Object.values(me.permissions).every(Boolean));
     const { courses } = await call('GET', '/api/admin/courses');
-    assert.equal(courses.length, 3, 'solo los tres cursos de ejemplo');
+    assert.equal(courses.length, 7, 'los tres cursos de ejemplo y los cuatro anunciados');
     assert.ok(courses.some((course) => course.id === 'campo' && course.price === 39));
     const stats = await call('GET', '/api/admin/stats');
     assert.equal(stats.revenue.total, 0, 'los pedidos de ejemplo no cuentan como ingresos reales');
