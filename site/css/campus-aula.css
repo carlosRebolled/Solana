@@ -376,7 +376,7 @@ html:root body.campus-ui .ws-notes .sheet-note-status { margin: 0; padding-block
     html:root body.campus-ui .ws-outline[data-open="true"] .ws-side-close { display: grid; place-items: center; flex: none; width: 3rem; height: auto; margin: 0; border: 0; border-left: 1px solid var(--d-line); border-radius: 0; background: transparent; color: var(--d-text); }
     html:root body.campus-ui .aula .ws-side-tabs [role="tab"] { flex-direction: column; gap: 0.1875rem; min-height: 3.5rem; padding: 0.375rem 0.25rem; font-size: min(0.75rem, 4.6vw); }
     html:root body.campus-ui .aula .ws-side-tabs [role="tab"] .cp-icon { width: 1.25rem; height: 1.25rem; }
-    html:root body.campus-ui .aula .ws-side-tabs [role="tab"] .tab-count { min-width: 1.0625rem; height: 1.0625rem; font-size: 0.6875rem; }
+    html:root body.campus-ui .aula .ws-side-tabs [role="tab"] .tab-count { min-width: 1.0625rem; height: 1.0625rem; font-size: 0.75rem; }
     /* Cerrado, ninguna pestaña está abierta: se ven como botones. */
     html:root body.campus-ui .aula .ws-outline:not([data-open="true"]) .ws-side-tabs [role="tab"] { box-shadow: none; color: var(--d-text); font-weight: 500; }
     html:root body.campus-ui .aula .ws-side-tabs [role="tab"] .cp-icon { color: var(--d-accent); }
@@ -458,6 +458,15 @@ html:root body.campus-ui .course-door-plan small { margin-top: 0.125rem; color: 
 html:root body.campus-ui.campus-aula .campus-toasts { width: min(30rem, calc(100vw - 2rem)); }
 html:root body.campus-ui .campus-toasts { container-type: inline-size; inset: auto auto calc(1.25rem + var(--campus-sync-h, 0px)) calc(min(16rem, 34vw) + 1.5rem); }
 html:root body.campus-ui.campus-aula .campus-toasts { left: 1.5rem; }
+/* El de créditos ganados es de un renglón y sale en la franja de arriba, sobre la miga («Inicio / Campus»): así no tapa ni los números ni
+   el calendario. Si también hay otro aviso, los dos van en su lugar de siempre. */
+html:root body.campus-ui .campus-toasts [data-tone="credits"] { padding: 0.5rem 0.5rem 0.5625rem 0.625rem; }
+html:root body.campus-ui .campus-toasts [data-tone="credits"] .toast-icon { width: 1.75rem; height: 1.75rem; }
+html:root body.campus-ui .campus-toasts [data-tone="credits"] .toast-body { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; }
+html:root body.campus-ui .campus-toasts [data-tone="credits"] .toast-close { align-self: center; }
+@media (min-width: 901px) {
+    html:root body.campus-ui:not(.campus-aula) > .campus-toasts:has(> [data-tone="credits"]):not(:has(> :not([data-tone="credits"]))) { top: calc(var(--env-banner-h, 0px) + 0.5rem); bottom: auto; width: 21rem; }
+}
 /* En el chat, abajo está el cuadro para escribir. */
 html:root body.campus-ui:has(.campus-main[data-view="chat"]) .campus-toasts { inset: calc(var(--env-banner-h, 0px) + var(--campus-top-h, 4rem) + 0.75rem) 1.25rem auto auto; }
 @media (max-width: 900px) {

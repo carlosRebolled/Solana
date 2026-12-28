@@ -248,7 +248,7 @@ html:root body.home-ui #main .home-close-actions { display: grid; gap: 2px; marg
 html:root body.home-ui #main .home-close-actions .d-btn { width: 100%; }
 
 /* ── Preguntas y «Escríbenos» ── primero las preguntas, en una sola lista; después, el formulario con su título encima. */
-html:root body.home-ui #main .home-write { display: block; padding: 0; border: 0; border-radius: 0; background: none; }
+html:root body.home-ui #main .home-write { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; border: 0; border-radius: 0; background: none; }
 html:root body.home-ui #main .home-write-head { display: flex; flex-direction: column; }
 html:root body.home-ui #main .home-write-head > .d-lead { display: none; } /* lo dicen los cuatro motivos del formulario */
 html:root body.home-ui #main .home-write-faq { order: -1; margin: 0 0 36px; padding: 0; border: 0; }

@@ -127,8 +127,8 @@ body.home-ui .home-blog-all:hover { color: var(--d-accent); }
 
 /* ── Preguntas frecuentes ── */
 /* Testimonios y preguntas van al centro y más angostos: a todo lo ancho las tarjetas se ven estiradas. */
-/* Las preguntas frecuentes van dentro de «Escríbenos», debajo de su texto (columna izquierda). */
-body.home-ui .home-write-faq { margin-top: var(--d-s4); padding-top: var(--d-s4); border-top: 1px solid var(--d-line); scroll-margin-top: 90px; }
+/* Las preguntas frecuentes van dentro de «Escríbenos», debajo del texto y del formulario, a todo el ancho. */
+body.home-ui .home-write-faq { grid-column: 1 / -1; min-width: 0; padding-top: var(--d-s4); border-top: 1px solid var(--d-line); scroll-margin-top: 90px; }
 body.home-ui .home-write-faq .d-eyebrow { margin-bottom: 8px; }
 body.home-ui .home-write-faq-title { margin: 0 0 16px; color: var(--d-text); font: 400 1.5rem/1.25 var(--d-font-title); }
 body.home-ui .home-accordion { display: flex; flex-direction: column; gap: var(--d-s2); }
@@ -149,7 +149,21 @@ body.home-ui .home-guarantee a { color: var(--d-accent); text-decoration: underl
 
 /* ── Escríbenos (formulario de feedback.js) ── */
 body.home-ui .home-write { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: calc(var(--d-s3) + var(--d-s4)); align-items: start; padding: var(--d-s4); border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card-alt); box-shadow: var(--d-lift); scroll-margin-top: 90px; }
+body.home-ui .home-write-head { display: flex; flex-direction: column; min-width: 0; }
 body.home-ui .home-write-head .d-eyebrow { margin-bottom: 12px; }
+/* La lámina: llena lo que sobra junto al formulario; en una sola columna no hace falta. */
+body.home-ui .home-write-art { position: relative; flex: 1; min-height: 112px; margin: 20px 0 0; overflow: hidden; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); }
+body.home-ui .home-write-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+body.home-ui .home-write-art figcaption { position: absolute; bottom: 12px; left: 12px; padding: 3px 10px; border-radius: var(--d-radius-xs); background: #f3f5ed; color: var(--stamp-ink, #005044); font: 500 0.75rem/1.4 var(--d-font); }
+@media (max-width: 1023px) { body.home-ui .home-write-art { display: none; } }
+@media (min-width: 1024px) {
+    body.home-ui .home-write { align-items: stretch; }
+    body.home-ui .home-accordion { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@media (min-width: 641px) {
+    body.home-ui #home-feedback .feedback-kinds .st-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    body.home-ui #home-feedback .feedback-kinds .st-card { min-height: 80px; }
+}
 body.home-ui .home-write-head .d-lead { margin-top: 12px; font-size: 0.875rem; }
 body.home-ui #home-feedback { min-width: 0; }
 body.home-ui #home-feedback .feedback-form { color: var(--d-text); font-family: var(--d-font); }
@@ -165,8 +179,6 @@ body.home-ui #home-feedback .feedback-check input { width: 20px; height: 20px; m
 body.home-ui #home-feedback .feedback-status { margin: 0; color: var(--d-text); font-size: 0.8125rem; }
 body.home-ui #home-feedback .feedback-privacy { margin: 0; color: var(--d-muted); font: 400 0.75rem/1.5 var(--d-font); }
 
-/* Las preguntas miden más que el formulario: al bajar, el formulario las acompaña. */
-@media (min-width: 1024px) and (min-height: 700px) { body.home-ui #home-feedback { position: sticky; top: 96px; } }
 
 /* ── Tableta ── */
 @media (max-width: 1023px) {
@@ -291,7 +303,7 @@ body.home-ui .home-quote-shape { position: absolute; inset: 0; width: 100%; heig
 body.home-ui .home-quote-card figure { position: relative; display: flex; flex: 1; flex-direction: column; gap: var(--d-s2); margin: 0; padding: var(--d-s4); }
 body.home-ui .home-quote-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 body.home-ui .home-quote-mark { height: .62em; color: var(--quote-mark); font: 500 4.5rem/1 var(--d-font-title); user-select: none; }
-body.home-ui .home-quote-badge { padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--quote-ink) 45%, transparent); border-radius: 999px; background: var(--quote-bg); color: var(--quote-ink); font: 600 0.6875rem/1.3 var(--d-font); letter-spacing: .04em; }
+body.home-ui .home-quote-badge { padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--quote-ink) 45%, transparent); border-radius: 999px; background: var(--quote-bg); color: var(--quote-ink); font: 600 0.75rem/1.3 var(--d-font); letter-spacing: .04em; }
 body.home-ui .home-quote-card blockquote { margin: 0; }
 body.home-ui .home-quote-card blockquote p { margin: 0; color: var(--quote-ink); font: 500 clamp(1.3rem, 1.6vw, 1.5rem)/1.28 var(--d-font-title); text-wrap: pretty; }
 body.home-ui .home-quote-card figcaption { margin-top: auto; padding-top: var(--d-s3); overflow-wrap: anywhere; }

@@ -10,13 +10,13 @@
 .campus-side :focus-visible { outline-color: var(--solar-lime); }
 .campus-brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; font: 700 1.35rem/1 var(--font-heading); }
 .campus-brand .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--solar-lime); color: var(--deep-charcoal); font-size: 1rem; }
-.campus-brand small { display: block; margin-top: 3px; font: 800 .62rem var(--font-body); letter-spacing: .22em; opacity: .85; }
+.campus-brand small { display: block; margin-top: 3px; font: 800 0.75rem var(--font-body); letter-spacing: .22em; opacity: .85; }
 .campus-nav { display: grid; gap: 2px; }
 .campus-nav a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; font-weight: 650; transition: background-color var(--duration); }
 .campus-nav a:hover { background: rgb(243 245 237 / .08); }
 .campus-nav a[aria-current="page"] { background: var(--natural-white); color: var(--forest-green); }
 .campus-icon { display: grid; place-items: center; width: 1.4rem; font-size: 1.05rem; }
-.campus-side-label { margin: 0 0 8px; padding: 0 12px; color: var(--sage-green); font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.campus-side-label { margin: 0 0 8px; padding: 0 12px; color: var(--sage-green); font-size: 0.75rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .campus-side-courses ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .campus-side-courses a { display: grid; gap: 7px; padding: 10px 12px; border-radius: 10px; font-size: .88rem; font-weight: 600; line-height: 1.3; }
 .campus-side-courses a:hover { background: rgb(243 245 237 / .08); }
@@ -228,7 +228,7 @@
 .week-streak > span:nth-child(2) { color: var(--color-text-muted); font-size: .82rem; font-weight: 650; }
 .week-streak small { max-width: 13rem; margin-top: 6px; color: var(--color-text-muted); font-size: .76rem; line-height: 1.35; }
 .week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
-.week-days li { display: grid; justify-items: center; gap: 6px; color: var(--color-text-muted); font-size: .74rem; font-weight: 700; text-transform: capitalize; }
+.week-days li { display: grid; justify-items: center; gap: 6px; color: var(--color-text-muted); font-size: 0.75rem; font-weight: 700; text-transform: capitalize; }
 .week-dot { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--color-border-soft); border-radius: 50%; background: var(--natural-white); color: var(--natural-white); font-size: .8rem; font-weight: 800; }
 .week-days li[data-active="true"] .week-dot { border-color: var(--forest-green); background: var(--forest-green); }
 .week-days li[data-today="true"] { color: var(--forest-green); }
@@ -260,7 +260,7 @@
 
 /* Mapa de días de estudio */
 .heatmap-wrap { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
-.heatmap-rows { display: grid; grid-template-rows: repeat(7, 14px); gap: 4px; margin: 0; padding: 0; list-style: none; color: var(--color-text-muted); font-size: .68rem; line-height: 14px; text-transform: capitalize; }
+.heatmap-rows { display: grid; grid-template-rows: repeat(7, 14px); gap: 4px; margin: 0; padding: 0; list-style: none; color: var(--color-text-muted); font-size: 0.75rem; line-height: 14px; text-transform: capitalize; }
 .heatmap { display: flex; gap: 4px; }
 .heat-col { display: grid; grid-template-rows: repeat(7, 14px); gap: 4px; }
 .heat { display: inline-block; width: 14px; height: 14px; border-radius: 3px; background: var(--natural-white); box-shadow: inset 0 0 0 1px var(--color-border-soft); }
@@ -285,7 +285,7 @@
 label.ws-switch { padding-right: 12px; }
 .ws-switch input { width: 18px; height: 18px; margin: 0; accent-color: var(--forest-green); }
 .ws-countdown { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-secondary); font-weight: 600; }
-.tab-count { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; margin-left: 4px; padding: 0 5px; border-radius: var(--radius-pill); background: var(--forest-green); color: var(--natural-white); font-size: .72rem; }
+.tab-count { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; margin-left: 4px; padding: 0 5px; border-radius: var(--radius-pill); background: var(--forest-green); color: var(--natural-white); font-size: 0.75rem; }
 .mark-form { display: grid; gap: 8px; margin-bottom: 12px; font-weight: 650; font-size: .9rem; }
 .mark-form .muted { font-weight: 500; }
 .mark-form-row { display: flex; gap: 8px; }
@@ -305,7 +305,7 @@ label.ws-switch { padding-right: 12px; }
 .mark-head { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font: 700 .88rem var(--font-body); }
 .mark-head span { color: var(--color-text-muted); }
 .ws-note-label { display: block; margin: 16px 0 8px; font-weight: 650; font-size: .9rem; }
-.ws-lesson-meta { display: block; margin-top: 2px; color: var(--earth-brown); font-size: .74rem; font-weight: 650; }
+.ws-lesson-meta { display: block; margin-top: 2px; color: var(--earth-brown); font-size: 0.75rem; font-weight: 650; }
 .campus-note[hidden] { display: none; }
 
 /* Atajos de teclado */
@@ -419,7 +419,7 @@ label.ws-switch { padding-right: 12px; }
 
 /* ── Campus virtual: menú por secciones, migas de pan, catálogo y pagos dentro del campus ── */
 .campus-nav { gap: 2px; }
-.campus-nav-label { margin: 16px 0 6px; padding: 0 12px; color: var(--sage-green); font-size: .7rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.campus-nav-label { margin: 16px 0 6px; padding: 0 12px; color: var(--sage-green); font-size: 0.75rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .campus-nav-label:first-child { margin-top: 0; }
 .campus-nav a { min-height: 40px; font-size: .94rem; }
 .campus-brand small { letter-spacing: .18em; }
@@ -448,7 +448,7 @@ label.ws-switch { padding-right: 12px; }
 .cat-card:hover { border-color: var(--color-border); transform: translateY(-2px); }
 .cat-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
 .cat-card-body { display: grid; flex: 1; align-content: start; gap: 6px; padding: 14px 16px 16px; }
-.cat-school { margin: 0; color: var(--earth-brown); font-size: .74rem; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+.cat-school { margin: 0; color: var(--earth-brown); font-size: 0.75rem; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
 .cat-card h3 { margin: 0; font: 600 1.05rem/1.3 var(--font-heading); }
 .cat-card h3 a { color: inherit; text-decoration: none; }
 .cat-card h3 a::after { content: ""; position: absolute; inset: 0; }
@@ -456,7 +456,7 @@ label.ws-switch { padding-right: 12px; }
 .cat-card:has(h3 a:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 .cat-meta { margin: 0; color: var(--color-text-muted); font-size: .85rem; }
 .cat-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--color-border-soft); font-size: .9rem; }
-.cat-badge { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 999px; background: var(--color-surface-raised); font-size: .74rem; font-weight: 750; }
+.cat-badge { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 999px; background: var(--color-surface-raised); font-size: 0.75rem; font-weight: 750; }
 .cat-badge[data-state="owned"] { background: var(--color-accent); color: var(--color-accent-ink); }
 .cat-badge[data-state="open"] { border: 1px solid var(--color-accent); background: transparent; color: var(--color-accent); }
 .cat-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 28px; align-items: start; margin: 8px 0 0; }

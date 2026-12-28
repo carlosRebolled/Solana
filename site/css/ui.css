@@ -116,7 +116,7 @@
 .countdown { display: flex; align-items: center; gap: .45rem; font-weight: 650; }
 .countdown ol { display: flex; gap: .35rem; margin: 0; padding: 0; list-style: none; }
 .countdown li { display: flex; align-items: baseline; gap: 2px; min-width: 3rem; padding: .25rem .45rem; border-radius: 6px; background: var(--natural-white); color: var(--deep-charcoal); font-variant-numeric: tabular-nums; font-weight: 800; justify-content: center; }
-.countdown li small { font-size: .7rem; font-weight: 700; }
+.countdown li small { font-size: 0.75rem; font-weight: 700; }
 
 /* 03 · Hero: dos columnas de 588 px con 64 px de separación. */
 .hero { padding: 48px 0; }
@@ -179,7 +179,7 @@
 .course-card-ui:hover, .course-card-ui:focus-visible { transform: translateY(-4px); border-color: var(--color-border); box-shadow: var(--shadow-soft); }
 .course-card-ui figure { position: relative; margin: 0; aspect-ratio: 16 / 9; overflow: hidden; }
 .course-card-ui img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.course-card-ui .status { position: absolute; top: 10px; left: 10px; padding: .2rem .6rem; border-radius: var(--radius-pill); background: var(--deep-charcoal); color: var(--natural-white); font-size: .72rem; font-weight: 750; }
+.course-card-ui .status { position: absolute; top: 10px; left: 10px; padding: .2rem .6rem; border-radius: var(--radius-pill); background: var(--deep-charcoal); color: var(--natural-white); font-size: 0.75rem; font-weight: 750; }
 .course-card-ui .status.is-sample { background: var(--solar-lime); color: var(--deep-charcoal); }
 .course-card-body { display: flex; flex: 1; flex-direction: column; gap: 8px; padding: 16px 18px 18px; }
 .course-card-body h3 { margin: 0; font: 650 1.2rem/1.25 var(--font-heading); }
@@ -392,7 +392,7 @@
 .sale-countdown { white-space: nowrap; }
 .sale-clock { display: inline-block; margin-right: 3px; vertical-align: -1px; }
 /* Early Bird: etiqueta y precio regular tachado junto al anticipado. */
-.buy-price .buy-badge { display: inline-block; margin-right: 6px; padding: 2px 8px; border-radius: 999px; background: #D9EE92; color: #005044; font-size: .72rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.buy-price .buy-badge { display: inline-block; margin-right: 6px; padding: 2px 8px; border-radius: 999px; background: #D9EE92; color: #005044; font-size: 0.75rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
 .buy-price .buy-regular { margin-right: 4px; color: var(--color-text-muted); font-size: 1rem; }
 .buy-card .btn { width: 100%; min-height: 48px; }
 .buy-card[data-for-sale="false"] #add-course { display: none; }
@@ -469,7 +469,7 @@ li[data-done="true"] .check-mark { border-color: var(--forest-green); background
 .course-progress-card[hidden] { display: none; }
 .course-progress-card[data-status="done"] { border-left-color: var(--earth-brown); }
 .cpc-body { display: grid; gap: 2px; min-width: 0; }
-.cpc-label { margin: 0; color: var(--earth-brown); font-size: .74rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.cpc-label { margin: 0; color: var(--earth-brown); font-size: 0.75rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
 .cpc-body small { overflow: hidden; color: var(--color-text-secondary); font-size: .85rem; text-overflow: ellipsis; white-space: nowrap; }
 .cpc-actions { display: grid; gap: 8px; justify-items: end; }
 .cpc-actions .link-arrow { font-size: .85rem; }

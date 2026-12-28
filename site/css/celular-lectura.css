@@ -1,0 +1,57 @@
+/* ── Páginas para leer en el celular (640 px o menos) ── blog, artículo, organizaciones, verificar un certificado, privacidad,
+   condiciones y la página 404. El encabezado, el menú, el pie y las ventanas están en celular-sitio.css, que va antes y explica las
+   reglas. Aquí va lo que las iguala con la portada y el catálogo: el título más bajo, sin franja de color, y menos aire entre partes. */
+
+/* ── Comienzo ── el título y una frase, sobre el fondo de la página, como en el catálogo. */
+html:root body.editorial-page #main :is(.blog-hero, .article-head, .org-hero) { padding: 6px 0 24px; border: 0; background: var(--d-bg); }
+html:root body.editorial-page #main :is(.blog-hero, .article-head, .org-hero) h1 { font: 400 min(1.75rem, 8.5vw)/1.18 var(--d-font-title); letter-spacing: -.02em; }
+html:root[data-a11y-readable] body.editorial-page #main h1 { font-family: var(--d-font); }
+html:root body.editorial-page #main :is(.blog-lead, .article-intro, .org-lead) { font: 400 0.9375rem/1.5 var(--d-font); }
+html:root body.editorial-page #main .blog-eyebrow { font: 600 0.8125rem/1.4 var(--d-font); letter-spacing: 0; text-transform: none; }
+
+/* ── Blog ── buscar, los temas y los artículos. */
+html:root body.editorial-page #main .blog-hero .blog-wrap { gap: 16px; }
+html:root body.editorial-page #main .blog-intro { gap: 6px; }
+html:root body.editorial-page #main .blog-search { min-height: 48px; padding: 5px; border-radius: var(--m-r-s); }
+html:root body.editorial-page #main .blog-search input { min-height: 38px; font-size: max(1rem, 16px); }
+html:root body.editorial-page #main .blog-search-btn { min-height: 38px; border-radius: 9px; }
+html:root body.editorial-page #main .blog-topics button { min-height: 44px; }
+html:root body.editorial-page #main .blog-featured-band { padding: 0 0 28px; border: 0; }
+html:root body.editorial-page #main .blog-latest { padding: 4px 0 44px; background: var(--d-bg); }
+html:root body.editorial-page #main .editorial-card { border-color: var(--d-line); border-radius: var(--m-r); background: var(--d-alt); box-shadow: none; }
+html:root body.editorial-page #main .editorial-card .post-media { border-radius: 14px; }
+html:root body.editorial-page #main .editorial-grid { gap: 14px; }
+
+/* ── Artículo, privacidad y condiciones ── */
+html:root body.editorial-page #main .article-head .article-wrap { gap: 14px; }
+html:root body.editorial-page #main .article-titles { gap: 8px; }
+html:root body.editorial-page #main .article-back { min-height: 44px; margin-block: -6px; }
+html:root body.editorial-page #main .article-action { min-height: 44px; border-radius: var(--m-r-s); }
+html:root body.editorial-page #main .article-reading { padding: 4px 0 36px; }
+html:root body.editorial-page #main .article-reading .article-wrap { gap: 24px; }
+html:root body.editorial-page #main .article-cover { border-color: var(--d-line); border-radius: var(--m-r); }
+html:root body.editorial-page #main .article-body section h2 { font-size: min(1.5rem, 8.5vw); }
+
+/* ── Verificar un certificado ── */
+html:root body.editorial-page #main .verify-grid { gap: 20px; }
+html:root body.editorial-page #main .verify-ask { gap: 18px; }
+html:root body.editorial-page #main .verify-row input { box-sizing: border-box; min-height: 48px; border-radius: var(--m-r-s); font-size: max(1rem, 16px); }
+html:root body.editorial-page #main .verify-row button { min-height: 50px; border-radius: var(--m-btn); font: 600 1rem/1.2 var(--d-font); }
+
+/* ── Organizaciones y página 404 ── los botones, a todo el ancho. */
+html:root body.org-page #main .org-hero-grid { gap: 20px; }
+html:root body.org-page #main .org-hero-inner { gap: 8px; }
+html:root body.org-page #main .org-hero-inner .d-eyebrow { margin: 0; }
+html:root body.org-page #main .org-hero-photo { border-color: var(--d-line); border-radius: var(--m-r); box-shadow: none; }
+html:root body.org-page #main .org-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; margin-top: 10px; }
+html:root body.org-page #main .org-actions .org-link { justify-content: center; }
+html:root body.org-page #main .org-section { padding: 28px 0 32px; }
+html:root body.org-page #main .org-section .d-wrap { gap: 16px; }
+html:root body.org-page #main .org-section .org-contact { gap: 20px; }
+html:root body.org-page #main .org-section .d-btn { width: 100%; }
+html:root body.org-page #main .org-form .st-nav .d-btn { width: auto; }
+html:root body.org-page #main .org-cards { gap: 12px; }
+html:root body.org-page #main .org-card { padding: 16px; border-radius: var(--m-r); box-shadow: none; }
+html:root body.org-page #main .org-contact :is(.org-form, .st-done) { padding: 20px 16px; border-color: var(--d-line); border-radius: var(--m-r); box-shadow: none; scroll-margin-top: calc(var(--m-top-h) + 12px); }
+html:root body.org-page #main .org-input { min-height: 48px; border-radius: var(--m-r-s); font-size: max(1rem, 16px); }
+html:root body.org-page #main .org-mail { min-height: 44px; }

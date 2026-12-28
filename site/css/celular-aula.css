@@ -174,9 +174,9 @@
     html:root body.campus-ui.campus-aula #campus-main .ws-side { position: relative; top: auto; }
     html:root body.campus-ui.campus-aula #campus-main .ws-side-head { z-index: 1; box-sizing: border-box; height: var(--aula-dock); min-height: 0; padding: 4px 6px var(--m-safe); border: 0; border-top: 1px solid var(--d-line); background: var(--d-alt); }
     html:root body.campus-ui.campus-aula #campus-main .ws-side-tabs { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
-    html:root body.campus-ui.campus-aula #campus-main .ws-side-tabs [role="tab"] { position: relative; display: grid; place-items: center; align-content: center; gap: 3px; min-height: 0; padding: 0; border-radius: 12px; box-shadow: none; color: var(--d-text); font: 500 min(0.6875rem, 3.35vw)/1.25 var(--d-font); }
+    html:root body.campus-ui.campus-aula #campus-main .ws-side-tabs [role="tab"] { position: relative; display: grid; place-items: center; align-content: center; gap: 3px; min-height: 0; padding: 0; border-radius: 12px; box-shadow: none; color: var(--d-text); font: 500 min(0.75rem, 3.35vw)/1.25 var(--d-font); }
     html:root body.campus-ui.campus-aula #campus-main .ws-side-tabs [role="tab"] .cp-icon { box-sizing: content-box; width: 24px; height: 24px; padding: 3px 16px; border-radius: 999px; color: inherit; }
-    html:root body.campus-ui.campus-aula #campus-main .ws-side-tabs .tab-count { position: absolute; top: 4px; left: calc(50% + 4px); min-width: 20px; height: 20px; padding: 0 5px; font-size: min(0.6875rem, 13px); box-shadow: 0 0 0 2px var(--d-alt); }
+    html:root body.campus-ui.campus-aula #campus-main .ws-side-tabs .tab-count { position: absolute; top: 4px; left: calc(50% + 4px); min-width: 20px; height: 20px; padding: 0 5px; font-size: min(0.75rem, 13px); box-shadow: 0 0 0 2px var(--d-alt); }
     html:root body.campus-ui.campus-aula #campus-main .ws-outline[data-open="true"] .ws-side-tabs [aria-selected="true"] { font-weight: 700; }
     html:root body.campus-ui.campus-aula #campus-main .ws-outline[data-open="true"] .ws-side-tabs [aria-selected="true"] .cp-icon { background: var(--d-accent); color: var(--d-accent-ink); stroke-width: 1.9; }
 

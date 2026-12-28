@@ -722,10 +722,11 @@ test.describe('menú de la cuenta', () => {
 
 test('Ayuda: en un celular, mientras se escribe en un campo queda solo su ícono', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await open(page, '/blog.html');
+    // En esta página no hay texto debajo del botón: llega entero.
+    await open(page, '/certificado.html');
     const help = page.locator('.help-bubble');
     const width = () => help.evaluate((button) => Math.round(button.getBoundingClientRect().width));
-    const search = page.locator('main input[type="search"]').first();
+    const search = page.locator('main .verify-form input').first();
     const whole = await width();
     expect(whole).toBeGreaterThan(80);
     await search.focus();

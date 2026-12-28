@@ -405,7 +405,7 @@ html:root[data-theme="light"] body.auth-ui .auth-art { background-image: radial-
 /* Sello con bordes perforados: el fondo deja medios círculos en el borde de 8 px. */
 body.auth-ui .auth-stamp { --stamp-paper: var(--d-text); --stamp-ink: var(--d-accent-ink); box-sizing: border-box; align-self: center; flex: none; width: 304px; height: 352px; margin: auto 0; padding: 8px; background: radial-gradient(circle at 8px 8px, transparent 4.5px, var(--stamp-paper) 5px) -8px -8px / 16px 16px; filter: drop-shadow(0 22px 36px rgba(0, 0, 0, .42)); color: var(--stamp-ink); }
 body.auth-ui .auth-stamp-paper { display: flex; flex-direction: column; height: 100%; background: var(--stamp-paper); }
-body.auth-ui .auth-stamp-top, body.auth-ui .auth-stamp-foot { display: flex; align-items: flex-end; justify-content: space-between; padding: 12px 14px 0; font: 600 0.625rem/1.25 var(--d-font); letter-spacing: .06em; text-transform: uppercase; }
+body.auth-ui .auth-stamp-top, body.auth-ui .auth-stamp-foot { display: flex; align-items: flex-end; justify-content: space-between; padding: 12px 14px 0; font: 600 0.75rem/1.25 var(--d-font); letter-spacing: .06em; text-transform: uppercase; }
 body.auth-ui .auth-stamp-top { flex-direction: column; align-items: flex-start; }
 body.auth-ui .auth-stamp-foot { padding: 0 14px 12px; }
 body.auth-ui .auth-stamp-foot > span:first-child { display: flex; flex-direction: column; }

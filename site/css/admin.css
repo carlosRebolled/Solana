@@ -60,10 +60,10 @@ html:root[data-theme="light"] .adm-brand img { filter: brightness(.45) saturate(
 #adm-nav { background: linear-gradient(var(--color-section) 40%, transparent) 50% 0 / 100% 44px no-repeat local, linear-gradient(transparent, var(--color-section) 60%) 50% 100% / 100% 44px no-repeat local, linear-gradient(rgb(0 0 0 / .3), transparent) 50% 0 / 100% 12px no-repeat scroll, linear-gradient(transparent, rgb(0 0 0 / .3)) 50% 100% / 100% 12px no-repeat scroll; flex: 1 1 auto; min-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; margin-inline: -4px; padding: 2px 4px; scrollbar-width: thin; }
 .adm-icon { flex: none; }
 .adm-nav-group { display: flex; flex-direction: column; gap: 1px; }
-.adm-nav-group > p { margin: 3px 8px 0; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--color-text-muted); }
+.adm-nav-group > p { margin: 3px 8px 0; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--color-text-muted); }
 #adm-menu { display: none; }
 #adm-find { justify-content: space-between; min-height: 36px; font-size: 13px; font-weight: 500; color: var(--color-text-secondary); }
-#adm-find kbd { padding: 0 6px; border: 1px solid var(--color-border-soft); border-radius: 5px; font: inherit; font-size: 11px; }
+#adm-find kbd { padding: 0 6px; border: 1px solid var(--color-border-soft); border-radius: 5px; font: inherit; font-size: 12px; }
 #adm-nav a { display: flex; align-items: center; gap: 8px; padding: 2px 8px; font-size: 14px; border-radius: 8px; color: var(--color-text-secondary); text-decoration: none; }
 #adm-nav a > span:not(.adm-count) { flex: 1; min-width: 0; }
 #adm-nav a:hover { background: var(--color-hover); }

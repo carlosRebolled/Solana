@@ -1,11 +1,13 @@
-// El catálogo, los cursos, el pago y el inicio de sesión en el celular (640 px o menos). La portada y el campus están en celular.spec.mjs.
+// El catálogo, los cursos, el pago, el inicio de sesión y las páginas para leer en el celular (640 px o menos). La portada y el campus están en celular.spec.mjs.
 // Lo común (encabezado, menú, pie, ventanas) está en site/css/celular-sitio.css y site/js/celular-sitio.js; lo de cada página, en su hoja.
 import { test, expect } from '@playwright/test';
 
 const PHONE = { width: 390, height: 844 };
 const PAGES = {
     portada: '/index.html', catálogo: '/catalogo.html', curso: '/curso.html?curso=biodiversidad', 'curso generado': '/cursos/campo.html',
-    'pago vacío': '/pago.html', pago: '/pago.html?curso=campo', 'inicio de sesión': '/login.html', registro: '/login.html#crear'
+    'pago vacío': '/pago.html', pago: '/pago.html?curso=campo', 'inicio de sesión': '/login.html', registro: '/login.html#crear',
+    blog: '/blog.html', artículo: '/articulo.html?post=cuaderno-de-campo', organizaciones: '/organizaciones.html', 'verificar certificado': '/certificado.html',
+    privacidad: '/privacidad.html', condiciones: '/condiciones.html', 'página 404': '/404.html'
 };
 const cart = (page) => page.addInitScript(() => { if (localStorage.getItem('solara-demo-cart') === null) localStorage.setItem('solara-demo-cart', JSON.stringify(['campo'])); });
 const ready = async (page, path) => { await page.goto(path); await expect(page.locator('#site-footer .d-footer-col').first()).toBeAttached(); await expect(page.locator('main h1:visible').first()).toBeVisible(); };
