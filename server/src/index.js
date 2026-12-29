@@ -15,7 +15,16 @@ import { dailyNotices } from './services/NotificationService.js';
 import { sendDueNotices } from './services/ScheduledNoticeService.js';
 import { sweepFiles } from './services/CourseWorkService.js';
 import { sendNoticeMails } from './services/NoticeMailService.js';
+import { MAILS_CRON, sendNewsletters } from './services/NewsletterService.js';
 import { announceTodayCalls } from './services/CallService.js';
+
+// Correos que salen solos. Los de una compra o un curso van primero; el boletín usa lo que quede de la tanda (40): el plan gratuito de
+// Workers admite 50 peticiones hacia afuera por vez.
+const MAIL_BATCH = 40;
+async function sendAutomaticMails(env) {
+    const sent = await sendNoticeMails(env, { limit: MAIL_BATCH });
+    await sendNewsletters(env, { limit: MAIL_BATCH - sent });
+}
 
 // `ctx` permite terminar un trabajo después de responder (ctx.waitUntil).
 async function handleApi(request, env, url, ctx) {
@@ -25,8 +34,8 @@ async function handleApi(request, env, url, ctx) {
         if (!found) throw notFound('Ruta de la API no encontrada.');
         if (found.methodNotAllowed) throw new HttpError(405, 'method_not_allowed', 'Método no permitido.');
         const response = await found.handler(request, env, found.params, ctx);
-        // Lo que se acaba de guardar pudo dejar un aviso que también va por correo: se envía después de responder.
-        if (request.method !== 'GET' && response.ok) ctx?.waitUntil?.(sendNoticeMails(env).catch((error) => console.error('Correos automáticos', error)));
+        // Lo que se acaba de guardar pudo dejar un correo por enviar: sale después de responder.
+        if (request.method !== 'GET' && response.ok) ctx?.waitUntil?.(sendAutomaticMails(env).catch((error) => console.error('Correos automáticos', error)));
         return response;
     } catch (error) {
         return errorResponse(error, request);
@@ -49,8 +58,10 @@ export default {
         return servePage(request, env, url);
     },
 
-    // Tarea diaria (cron en wrangler.jsonc). Si una parte falla, la otra se hace igual y el error queda en los registros.
+    // Tareas programadas (crons en wrangler.jsonc): cada 15 minutos, los correos que faltan; una vez al día, todo lo demás. Si una parte falla,
+    // la otra se hace igual y el error queda en los registros.
     async scheduled(event, env) {
-        for (const work of [dailyCleanup, dailyNotices, sendDueNotices, sweepFiles, announceTodayCalls, sendNoticeMails]) await work(env).catch((error) => console.error('Tarea diaria', work.name, error));
+        if (event?.cron === MAILS_CRON) return sendAutomaticMails(env).catch((error) => console.error('Correos automáticos', error));
+        for (const work of [dailyCleanup, dailyNotices, sendDueNotices, sweepFiles, announceTodayCalls, sendAutomaticMails]) await work(env).catch((error) => console.error('Tarea diaria', work.name, error));
     }
 };

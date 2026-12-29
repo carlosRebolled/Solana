@@ -28,10 +28,11 @@ export function mailDailyLimit(env) {
 // Devuelve true si el servicio aceptó el correo. Si falla, deja el motivo en los registros del
 // Worker y devuelve false: quien llama decide qué hacer (nunca se muestra a la persona).
 // Cada intento queda en mail_log (sin destinatario) para el contador del panel.
-export async function sendMail(env, { to, subject, text, html, kind = 'other' }) {
+// `headers`: cabeceras de más (la baja del boletín).
+export async function sendMail(env, { to, subject, text, html, headers = {}, kind = 'other' }) {
     let ok = false;
     try {
-        await providerOf(env).send(env, { from: env.MAIL_FROM, name: 'Solara Field School', to, subject, text, html });
+        await providerOf(env).send(env, { from: env.MAIL_FROM, name: 'Solara Field School', to, subject, text, html, headers });
         ok = true;
     } catch (error) {
         console.error(`[correo] No se pudo enviar «${subject}»: ${error.code ?? error.name} ${error.message}`);
@@ -58,8 +59,8 @@ export async function mailStatus(env) {
     };
 }
 
-async function sendWithCloudflare(env, { from, name, to, subject, text, html }) {
-    await env.EMAIL.send({ from: { email: from, name }, to, subject, text, html });
+async function sendWithCloudflare(env, { from, name, to, subject, text, html, headers = {} }) {
+    await env.EMAIL.send({ from: { email: from, name }, to, subject, text, html, ...(Object.keys(headers).length ? { headers } : {}) });
 }
 
 // ---- Gmail (Google Workspace) ----
@@ -117,13 +118,14 @@ async function accessToken(env) {
 const header = (value) => (/^[\x20-\x7e]*$/.test(value) ? value : `=?UTF-8?B?${base64(utf8(value))}?=`);
 const wrapped = (value) => base64(utf8(value)).replace(/.{1,76}/g, '$&\r\n');
 
-export function mimeMessage({ from, name, to, subject, text, html }) {
+export function mimeMessage({ from, name, to, subject, text, html, headers = {} }) {
     const boundary = `solara-${crypto.randomUUID()}`;
     const part = (type, body) => [`--${boundary}`, `Content-Type: ${type}; charset=UTF-8`, 'Content-Transfer-Encoding: base64', '', wrapped(body)].join('\r\n');
     return [
         `From: ${header(name)} <${from}>`,
         `To: ${to}`,
         `Subject: ${header(subject)}`,
+        ...Object.entries(headers).map(([key, value]) => `${key}: ${value}`),
         'MIME-Version: 1.0',
         `Content-Type: multipart/alternative; boundary="${boundary}"`,
         '',
