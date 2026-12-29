@@ -22,6 +22,10 @@ export const isOpen = (organization, now = new Date()) => Boolean(organization.a
 const newJoinCode = () => randomToken(16);
 const inviteLink = (origin, token) => `${origin}/campus.html#organizacion/${token}`;
 
+// Los enlaces que la administración puede copiar: el de quien dirige, mientras no se use ni venza, y el del equipo.
+export const withLinks = (origin, row) => ({ ...Organization.serialize(row), director_link: row.director_token ? inviteLink(origin, row.director_token) : null, join_link: inviteLink(origin, row.join_code) });
+export const invitationView = (origin, { token, ...row }) => ({ ...row, link: token && row.expires_at >= new Date().toISOString() ? inviteLink(origin, token) : null });
+
 // Hasta cuándo se ven las clases si el plan ya no está activo: null si se desactivó a mano (se pausan enseguida).
 const pausesAt = (organization) => (organization.active && organization.ends_at ? new Date(Date.parse(organization.ends_at) + GRACE_DAYS * 864e5).toISOString() : null);
 // Una acción sobre el equipo y, en el mismo lote, los accesos que cambian con ella. Falso si la acción no se pudo hacer.

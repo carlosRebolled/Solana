@@ -83,3 +83,16 @@ test('demostración: crear, validar, editar, invitar y borrar (o desactivar si y
     startSession('editor');
     await fails(403, 'GET', url);
 });
+
+test('los enlaces salen en la lista y en el equipo, escapados y con botón de copiar', async () => {
+    const list = organizationsPage({ organizations: [camp({ director_link: `https://x.test/${evil}`, join_link: 'https://x.test/equipo' })] });
+    assert.doesNotMatch(list, /<img/);
+    for (const text of ['Enlace para quien dirige', 'data-copy="https://x.test/equipo"']) assert.match(list, new RegExp(text));
+    assert.doesNotMatch(organizationsPage({ organizations: [camp({ director_link: null, join_link: 'x' })] }), /Enlace para quien dirige/);
+    const invitations = [{ email: 'a@b.co', role: 'director', expires_at: '2026-12-29T10:00:00Z', link: 'https://x.test/uno' }, { email: 'c@d.co', role: 'staff', expires_at: '2020-12-29T10:00:00Z', link: null }];
+    const detail = organizationDetail({ organization: camp({ join_link: 'https://x.test/equipo' }), members: [], invitations });
+    for (const text of ['data-copy="https://x.test/uno"', 'data-copy="https://x.test/equipo"', 'invita otra vez a ese correo']) assert.match(detail, new RegExp(text));
+    startSession('admin');
+    const { invited: [{ link }] } = await call('POST', '/api/admin/organizations/demo-org1/directors', { email: 'dora@example.test' });
+    assert.equal((await call('GET', '/api/admin/organizations')).organizations[0].director_link, link);
+});

@@ -19,6 +19,6 @@ export function setupSideMenu() {
     more.firstElementChild.addEventListener('click', () => side.scrollBy({ top: side.clientHeight * 0.6, behavior: calm() ? 'auto' : 'smooth' }));
     side.addEventListener('scroll', check, { passive: true });
     const watch = new ResizeObserver(check);
-    for (const node of [side, foot, $('campus-nav'), side.querySelector('.campus-side-courses')]) if (node) watch.observe(node);
+    for (const node of [side, foot, ...side.querySelectorAll('.campus-nav'), side.querySelector('.campus-side-courses')]) if (node) watch.observe(node);
     check();
 }

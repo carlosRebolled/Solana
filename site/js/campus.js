@@ -31,7 +31,8 @@ import { readFavorites, favoriteButton, postKey, loadPostTitles } from './favori
 import { photoAttrs, posterUrl } from './photos.js';
 import { showToast } from './toasts.js';
 import { ask, askUnsaved, guardLinks, submitAndWait } from './ask.js';
-import { showOrganizationLink } from './campus-organization.js';
+import { organizationHome } from './campus-organization.js';
+import { directs, followRoute, paintSpace, setupSpaces, space, spaceName } from './campus-space.js';
 import { UNIVERSITY, setupUniversity, requirementsList, sessionsCard } from './campus-university.js';
 import { planDraft, studyGoal } from './campus-calendar.js';
 import { imageText, making, pdfText, relay, signInHref } from './campus-kit.js';
@@ -236,6 +237,7 @@ const tools = { icon, ago, statCard, courseName, opensText, toast: (html, option
 setupUniversity(tools);
 setupChat(tools);
 setupCalls(tools);
+setupSpaces(() => render({ focus: true }));
 
 function readRoute() {
     const [view = 'inicio', id, lesson, time] = decodeURIComponent(location.hash.slice(1)).split('/');
@@ -1496,7 +1498,7 @@ const sectionNames = () => ({ chat: tr('Chat con el equipo', 'Chat with the team
 // Migas de pan en la barra superior.
 function renderCrumbs(route) {
     const names = sectionNames();
-    $('campus-crumbs').innerHTML = `<a href="./index.html" class="campus-crumb-home">${tr('Página principal', 'Main page')}</a><span aria-hidden="true">/</span><span class="campus-crumb-campus">${tr('Campus virtual', 'Virtual campus')}</span><span aria-hidden="true">/</span><strong>${names[route.view]}</strong>`;
+    $('campus-crumbs').innerHTML = `<a href="./index.html" class="campus-crumb-home">${tr('Página principal', 'Main page')}</a><span aria-hidden="true">/</span><span class="campus-crumb-campus">${spaceName()}</span><span aria-hidden="true">/</span><strong>${names[route.view]}</strong>`;
 }
 
 // ── Montaje ───────────────────────────────────────────────────────────────────────────────
@@ -1508,23 +1510,23 @@ function streakChip({ main = false } = {}) {
 }
 
 function renderSidebar(items, route) {
-    showOrganizationLink();
-    for (const anchor of document.querySelectorAll('#campus-nav a, #campus-tabbar a')) {
+    paintSpace();
+    for (const anchor of document.querySelectorAll('#campus-side .campus-nav a, #campus-tabbar a')) {
         if (anchor.dataset.view === (route.view === 'tarea' ? 'tareas' : hubOf(route.view))) anchor.setAttribute('aria-current', 'page'); else anchor.removeAttribute('aria-current');
     }
     // Si el menú no cabe entero, la sección en la que se está queda a la vista (el pie del menú es fijo).
     const side = $('campus-side');
-    const here = side.querySelector('#campus-nav [aria-current="page"]')?.getBoundingClientRect();
+    const here = side.querySelector('.campus-nav:not([hidden]) [aria-current="page"]')?.getBoundingClientRect();
     const [top, bottom] = [side.getBoundingClientRect().top, side.querySelector('.campus-side-foot').getBoundingClientRect().top];
     if (here?.height && here.bottom > bottom - 8) side.scrollTop += here.bottom - bottom + 24;
     else if (here?.height && here.top < top) side.scrollTop -= top - here.top + 24;
     $('campus-side-courses').innerHTML = items.map((item) => `<li><a href="${lessonHref(item.id, Math.max(item.next, 0))}" ${route.view === 'curso' && route.id === item.id ? 'aria-current="page"' : ''}>
         <small>${opensText(item.course) || `${statusLabel(item.status)} · ${item.percent}%`}</small><span>${esc(item.text.title)}</span></a></li>`).join('');
     // Sin cursos no hay nada que seguir: el rótulo solo no dice nada.
-    $('campus-side-courses').parentElement.hidden = !items.length;
-    $('campus-user').innerHTML = `${streakChip({ main: true })}${creditsChip({ main: true })}
+    $('campus-side-courses').parentElement.hidden = !items.length || directs();
+    $('campus-user').innerHTML = `${directs() ? '' : streakChip({ main: true }) + creditsChip({ main: true })}
         <a class="campus-user-link" href="#perfil" ${accountLinkState()}>${avatar()}<span class="campus-user-name">${esc(userName())}</span><span class="sr-only"> · ${tr('Menú de la cuenta', 'Account menu')}</span><svg class="cp-icon campus-user-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></a>`;
-    paintPhoneMenu({ avatar: avatar(), name: userName(), chips: streakChip() + creditsChip(), current: route.view === 'perfil' });
+    paintPhoneMenu({ avatar: avatar(), name: userName(), chips: directs() ? '' : streakChip() + creditsChip(), current: route.view === 'perfil' });
 }
 
 // No se pudo consultar la cuenta (falla del servidor o sin red). No es lo mismo que no tener sesión: en vez de
@@ -1558,11 +1560,14 @@ function render({ focus = false, refresh = true } = {}) {
     closeWorkspace();
     const items = library();
     const route = readRoute();
+    followRoute(route);
+    // El inicio de una organización es otro que el del campus personal.
+    const teamHome = route.view === 'inicio' && space() ? organizationHome : null;
     // Antes de dibujar: así el aviso de créditos o de un logro nuevo sale aunque la vista también los lea.
     checkCredits();
     announceBadges(items);
     const views = {
-        inicio: homeView, cursos: coursesView, progreso: progressView, certificados: certificatesView, favoritos: favoritesView, perfil: profileView, creditos: creditsView, catalogo: catalogView, pagos: paymentsView,
+        inicio: teamHome ? () => teamHome.view(items, route) : homeView, cursos: coursesView, progreso: progressView, certificados: certificatesView, favoritos: favoritesView, perfil: profileView, creditos: creditsView, catalogo: catalogView, pagos: paymentsView,
         chat: () => chatView(route, tools), notificaciones: inboxView, ...Object.fromEntries(Object.entries(UNIVERSITY).map(([name, section]) => [name, () => section.view(items, route, tools)]))
     };
     const typed = route.view === 'perfil' ? readDrafts() : [];
@@ -1574,17 +1579,17 @@ function render({ focus = false, refresh = true } = {}) {
     document.body.classList.toggle('campus-aula', inClass);
     renderSidebar(items, route);
     setTitle(`${$('view-title')?.textContent ?? 'Campus'} · Campus`);
-    if (route.view === 'inicio') watchedSeconds(items).then((seconds) => { if ($('stat-watched')) $('stat-watched').textContent = clock(seconds); });
+    if (route.view === 'inicio' && !teamHome) watchedSeconds(items).then((seconds) => { if ($('stat-watched')) $('stat-watched').textContent = clock(seconds); });
     if (route.view === 'curso') setupWorkspace(items, route);
     if (route.view === 'progreso') { const map = document.querySelector('.heatmap-wrap'); map.scrollLeft = map.scrollWidth; }
     // En Inicio solo hacen falta para el dato y los avisos: se piden una vez, o si un curso terminado espera el suyo.
-    if (refresh && (route.view === 'certificados' || (route.view === 'inicio' && (!issued || certificateList(items).some(({ cert }) => !cert))))) refreshCertificates();
+    if (refresh && (route.view === 'certificados' || (route.view === 'inicio' && !teamHome && (!issued || certificateList(items).some(({ cert }) => !cert))))) refreshCertificates();
     if (route.view === 'favoritos') refreshFavoritePosts();
     if (['certificados', 'inicio'].includes(route.view)) paintDiplomas(diplomaData);
     if (route.view === 'chat') { chatReady(route, tools); callsReady(route); }
     if (route.view === 'notificaciones') inboxReady(route);
     if (!backend) checkInbox();
-    UNIVERSITY[route.view]?.ready?.(items, route, tools);
+    (teamHome ?? UNIVERSITY[route.view])?.ready?.(items, route, tools);
     paintPhoneTop(route, sectionNames());
     const routeKey = location.hash.split('/').slice(0, 3).join('/');
     if (focus || (previousView !== null && previousView !== routeKey)) {
@@ -1607,6 +1612,7 @@ function whenLanguageReady(run) {
 }
 // Créditos ganados (clases, cursos, perfil, racha u opinión): aviso breve y saldo al día, cuando la vista ya se dibujó.
 const creditsToast = (earned) => setTimeout(() => whenLanguageReady(() => {
+    if (directs()) return; // los créditos son de su campus personal
     const { html, title } = earnedToast(earned);
     if (popsUp('creditos') && !joinCredits(earned)) toast(html, { tone: 'credits', title });
     for (const chip of document.querySelectorAll('.campus-credits')) chip.outerHTML = creditsChip({ main: chip.id === 'campus-credits' });

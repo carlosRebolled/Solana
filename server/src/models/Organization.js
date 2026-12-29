@@ -3,7 +3,8 @@ const FIELDS = ['name', 'contact', 'plan', 'seats', 'active', 'ends_at', 'notes'
 const USED = '(SELECT COUNT(*) FROM organization_members m WHERE m.organization_id = o.id AND m.left_at IS NULL AND m.seat = 1)';
 const WITH_USED = `SELECT o.*, ${USED} AS used, (SELECT COUNT(*) FROM organization_members m WHERE m.organization_id = o.id AND m.left_at IS NULL AND m.role = 'director') AS directors,
     (SELECT COUNT(*) FROM organization_members m WHERE m.organization_id = o.id AND m.left_at IS NULL) AS people,
-    (SELECT json_group_array(t.course_id) FROM (SELECT course_id FROM organization_courses WHERE organization_id = o.id ORDER BY position) t) AS courses FROM organizations o`;
+    (SELECT json_group_array(t.course_id) FROM (SELECT course_id FROM organization_courses WHERE organization_id = o.id ORDER BY position) t) AS courses,
+    (SELECT i.token FROM organization_invitations i WHERE i.organization_id = o.id AND i.role = 'director' AND i.accepted_at IS NULL AND i.token IS NOT NULL AND i.expires_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ORDER BY i.created_at DESC LIMIT 1) AS director_token FROM organizations o`;
 const OPEN = 'o.active = 1 AND (o.ends_at IS NULL OR o.ends_at >= ?)';
 // Queda otro director además de la persona: sin director nadie podría administrar el equipo.
 const ANOTHER_DIRECTOR = "EXISTS (SELECT 1 FROM organization_members d WHERE d.organization_id = ? AND d.user_id <> ? AND d.role = 'director' AND d.left_at IS NULL)";
@@ -55,7 +56,7 @@ export const Organization = {
                 AND (? IS NULL OR EXISTS (SELECT 1 FROM organization_invitations i WHERE i.id = ? AND i.accepted_at IS NULL AND i.expires_at >= ?))
                 ON CONFLICT (organization_id, user_id) DO UPDATE SET role = excluded.role, seat = CASE WHEN left_at IS NULL THEN seat ELSE excluded.seat END, joined_at = excluded.joined_at, left_at = NULL, removed_by = NULL`)
                 .bind(userId, role, seat, now, id, now, seat, invitation, invitation, now),
-            ...(invitation ? [db.prepare('UPDATE organization_invitations SET accepted_at = ?, accepted_by = ? WHERE id = ? AND accepted_at IS NULL AND EXISTS (SELECT 1 FROM organization_members WHERE organization_id = ? AND user_id = ? AND joined_at = ?)')
+            ...(invitation ? [db.prepare('UPDATE organization_invitations SET accepted_at = ?, accepted_by = ?, token = NULL WHERE id = ? AND accepted_at IS NULL AND EXISTS (SELECT 1 FROM organization_members WHERE organization_id = ? AND user_id = ? AND joined_at = ?)')
                 .bind(now, userId, invitation, id, userId, now)] : [])
         ];
     },
@@ -75,17 +76,18 @@ export const Organization = {
 
     // Las que faltan por usar.
     async invitations(db, id) {
-        return (await db.prepare('SELECT id, email, role, created_at, expires_at FROM organization_invitations WHERE organization_id = ? AND accepted_at IS NULL ORDER BY created_at DESC, email').bind(id).all()).results;
+        return (await db.prepare('SELECT id, email, role, token, created_at, expires_at FROM organization_invitations WHERE organization_id = ? AND accepted_at IS NULL ORDER BY created_at DESC, email').bind(id).all()).results;
     },
 
     // Invitar otra vez al mismo correo cambia el enlace: el anterior deja de servir.
-    inviteStatement: (db, { id, organizationId, email, role, tokenHash, invitedBy, now, expiresAt }) => db.prepare(`INSERT INTO organization_invitations (id, organization_id, email, role, token_hash, invited_by, created_at, expires_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (organization_id, email) DO UPDATE SET id = excluded.id, role = excluded.role, token_hash = excluded.token_hash, invited_by = excluded.invited_by,
-        created_at = excluded.created_at, expires_at = excluded.expires_at, accepted_at = NULL, accepted_by = NULL`).bind(id, organizationId, email, role, tokenHash, invitedBy, now, expiresAt),
+    inviteStatement: (db, { id, organizationId, email, role, token, tokenHash, invitedBy, now, expiresAt }) => db.prepare(`INSERT INTO organization_invitations (id, organization_id, email, role, token, token_hash, invited_by, created_at, expires_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (organization_id, email) DO UPDATE SET id = excluded.id, role = excluded.role, token = excluded.token, token_hash = excluded.token_hash, invited_by = excluded.invited_by,
+        created_at = excluded.created_at, expires_at = excluded.expires_at, accepted_at = NULL, accepted_by = NULL`).bind(id, organizationId, email, role, token, tokenHash, invitedBy, now, expiresAt),
 
     async cancelInvitation(db, organizationId, id) {
         return (await db.prepare('DELETE FROM organization_invitations WHERE id = ? AND organization_id = ? AND accepted_at IS NULL').bind(id, organizationId).run()).meta.changes > 0;
     },
 
-    serialize: ({ join_code: joinCode, ...row }) => ({ ...row, active: Boolean(row.active), courses: JSON.parse(row.courses || '[]') })
+    // Los códigos de los enlaces no salen aquí: el panel los pide como enlaces (withLinks, en OrganizationService).
+    serialize: ({ join_code: joinCode, director_token: directorToken, ...row }) => ({ ...row, active: Boolean(row.active), courses: JSON.parse(row.courses || '[]') })
 };

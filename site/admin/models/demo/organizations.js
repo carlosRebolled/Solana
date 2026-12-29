@@ -11,12 +11,16 @@ lazyExamples({ organizations: (tr) => [{
     invitations: [{ id: 'demo-inv1', email: 'equipo@example.com', role: 'staff', created_at: daysFrom(-3), expires_at: daysFrom(11) }]
 }] });
 
+const linkTo = (code) => `${location.origin}${location.pathname.replace(/admin(\.html)?$/, '')}campus.html#organizacion/${code}`;
+const invitationView = (row) => ({ ...row, link: row.expires_at >= new Date().toISOString() ? linkTo(`enlace-de-demostracion-${row.id}`) : null });
+
 export function organizationRoutes({ route, authorize, fail, notFound, conflict, checkUnchanged, commit, text, email, oneOf, onOff, isoDate, numeric, now, userName }) {
     // Una persona cuya cuenta se borró sale también del equipo.
     const all = () => withExamples('organizations').map((item) => { item.team = item.team.filter((member) => userName(load(), member.user_id)); return item; });
     const find = (id) => all().find((item) => item.id === id) ?? notFound('Organización no encontrada.');
     const seatsUsed = (item) => item.team.filter((member) => member.seat).length;
-    const row = ({ team, invitations, ...item }) => ({ ...item, active: Boolean(item.active), courses: item.courses ?? [], used: seatsUsed({ team }), people: team.length, directors: team.filter((member) => member.role === 'director').length });
+    const pending = (invitations) => invitations.map(invitationView).find((entry) => entry.role === 'director' && entry.link)?.link ?? null;
+    const row = ({ team, invitations, ...item }) => ({ ...item, director_link: pending(invitations), join_link: linkTo(`equipo-de-demostracion-${item.id}`), active: Boolean(item.active), courses: item.courses ?? [], used: seatsUsed({ team }), people: team.length, directors: team.filter((member) => member.role === 'director').length });
     // La ruta: sin repetir y solo con cursos abiertos, salvo los que ya tenía.
     const track = (list, before = []) => {
         if (list === undefined) return before;
@@ -38,7 +42,7 @@ export function organizationRoutes({ route, authorize, fail, notFound, conflict,
     route('GET', '/api/admin/organizations/:id', ({ id }) => {
         authorize('sales');
         const item = find(id);
-        return { organization: row(item), members: item.team.map((member) => ({ ...member, full_name: userName(load(), member.user_id)?.full_name ?? '', email: userName(load(), member.user_id)?.email ?? '' })), invitations: item.invitations };
+        return { organization: row(item), members: item.team.map((member) => ({ ...member, full_name: userName(load(), member.user_id)?.full_name ?? '', email: userName(load(), member.user_id)?.email ?? '' })), invitations: item.invitations.map(invitationView) };
     });
     route('POST', '/api/admin/organizations', (params, body) => {
         const user = authorize('sales');
@@ -66,7 +70,7 @@ export function organizationRoutes({ route, authorize, fail, notFound, conflict,
         if (item.team.some((member) => member.role === 'director' && userName(load(), member.user_id)?.email.toLowerCase() === address)) return { invited: [], already: [address] };
         item.invitations = [{ id: newId('inv'), email: address, role: 'director', created_at: now(), expires_at: new Date(Date.now() + 14 * 864e5).toISOString() }, ...item.invitations.filter((row) => row.email !== address)];
         commit(user, 'organization.invite', id, { people: 1, role: 'director' });
-        return { invited: [{ email: address, sent: false, link: `${location.origin}${location.pathname.replace(/admin(\.html)?$/, '')}campus.html#organizacion/enlace-de-demostracion` }], already: [] };
+        return { invited: [{ email: address, sent: false, link: invitationView(item.invitations[0]).link }], already: [] };
     });
     route('DELETE', '/api/admin/organizations/:id', ({ id }) => {
         const user = authorize('sales');

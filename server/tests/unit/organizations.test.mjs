@@ -159,3 +159,29 @@ test('correo de invitación: en los dos idiomas y sin HTML ajeno', () => {
         assert.match(mail.text, /#organizacion\/x/);
     }
 });
+
+test('el panel vuelve a mostrar los enlaces: el de quien dirige hasta que se usa o vence, y el del equipo; el campus no los recibe', async () => {
+    const { env, call } = await setup();
+    const { id } = await call('admin', 'POST', '/api/admin/organizations', PLAN);
+    const listed = async () => (await call('admin', 'GET', '/api/admin/organizations')).organizations[0];
+    const detail = () => call('admin', 'GET', `/api/admin/organizations/${id}`);
+    assert.equal((await listed()).director_link, null);
+    const { invited: [{ link }] } = await call('admin', 'POST', `/api/admin/organizations/${id}/directors`, { email: 'dora@example.test' });
+    const row = await listed();
+    assert.equal(row.director_link, link);
+    for (const code of ['join_code', 'director_token']) assert.equal(code in row, false);
+    const [invitation] = (await detail()).invitations;
+    assert.equal(invitation.link, link);
+    assert.equal('token' in invitation, false);
+    await env.DB.prepare("UPDATE organization_invitations SET expires_at = '2020-01-01T00:00:00.000Z'").run();
+    assert.equal((await listed()).director_link, null);
+    assert.equal((await detail()).invitations[0].link, null);
+    const { invited: [again] } = await call('admin', 'POST', `/api/admin/organizations/${id}/directors`, { email: 'dora@example.test' });
+    assert.equal((await call('dora', 'POST', '/api/me/organizations', accept(again.link))).status, 201);
+    assert.equal((await listed()).director_link, null);
+    assert.equal((await env.DB.prepare('SELECT token FROM organization_invitations').first()).token, null, 'un enlace usado no se guarda');
+    assert.equal((await call('ana', 'POST', '/api/me/organizations', accept((await listed()).join_link))).status, 201);
+    await call('dora', 'POST', `/api/me/organizations/${id}/invitations`, { emails: ['beto@example.test'] });
+    const own = await call('dora', 'GET', `/api/me/organizations/${id}`);
+    assert.equal(['token', 'link'].some((key) => key in own.organization.invitations[0]), false);
+});

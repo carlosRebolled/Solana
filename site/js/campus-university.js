@@ -12,7 +12,7 @@ import { outingsView, outingsReady, setupOutings } from './campus-outings.js';
 import { notesView, notesReady, setupNotes } from './campus-notes.js';
 import { setupSessions } from './campus-sessions.js';
 import { WORK, setupAssignments } from './campus-assignments.js';
-import { organizationSection, setupOrganization } from './campus-organization.js';
+import { ORGANIZATION, setupOrganization } from './campus-organization.js';
 import { passportView, repaintPassport, setupPassport } from './campus-passport.js';
 
 export { requirementsList, courseRequirements } from './campus-records.js';
@@ -72,7 +72,7 @@ export const UNIVERSITY = {
     materiales: { name: () => tr('Materiales', 'Materials'), view: (items) => materialsView(items), ready: () => { paintFieldSheet().catch(() => { /* sin la vista previa la hoja igual se descarga */ }); } },
     notas: { name: () => tr('Mis notas', 'My notes'), view: (items) => notesView(items), ready: notesReady },
     salidas: { name: () => tr('Mis salidas', 'My outings'), view: (items, route) => outingsView(items, route), ready: outingsReady },
-    organizacion: organizationSection,
+    ...ORGANIZATION,
     ...WORK
 };
 

@@ -1,4 +1,4 @@
-// «Mi organización» en el campus y la llegada con una invitación, con el servidor simulado de micampus-server.mjs.
+// Los dos campus de una organización (el de quien dirige y el de su equipo) y la llegada con una invitación, con el servidor simulado de micampus-server.mjs.
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { mockServer, student } from './micampus-server.mjs';
@@ -48,7 +48,7 @@ const open = async (page, hash, options = {}) => {
     await expect(page.locator('#view-title')).toBeVisible();
     return server;
 };
-const link = (page) => page.locator('#campus-nav [data-view="organizacion"]');
+const link = (page) => page.locator('.campus-nav:not([hidden]) [data-view="organizacion"]');
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test.use({ locale: 'es-CR' });
@@ -91,7 +91,7 @@ test('quien dirige invita por correo, copia el enlace si no salió, cambia permi
 test('quien dirige asigna un curso a unas personas o a todas, con fecha, y confirma antes de quitarlo', async ({ page }) => {
     const answer = await answerAsk(page);
     const { routes, organizations } = camp();
-    const server = await open(page, '#organizacion', { routes, organizations });
+    const server = await open(page, '#asignaciones', { routes, organizations });
     const course = page.locator('.org-track [data-course="biodiversidad"]');
     const saved = () => server.calls.filter((call) => call.key.endsWith('/courses/biodiversidad')).at(-1).body;
     await expect(course).toContainText('sin asignar');
@@ -124,23 +124,76 @@ test('quien dirige asigna un curso a unas personas o a todas, con fecha, y confi
     expect(saved()).toEqual({ everyone: false, people: [], due_on: '2099-05-01' });
 });
 
-test('el avance de cada persona: clases, nota, temas por reforzar y tareas, plegado y en el celular sin desbordar', async ({ page }) => {
+test('el campus de quien dirige: resumen, estudiantes con búsqueda, una persona y sus notas', async ({ page }) => {
     const { routes, organizations } = camp();
-    await open(page, '#organizacion', { routes, organizations });
-    await expect(page.locator('.org-summary')).toContainText('Con atraso: Luis Vega');
-    const luis = page.locator('[data-member="cuenta-2"] .org-progress');
-    await expect(luis.locator('.org-course')).toBeHidden();
-    await luis.locator('summary').click();
-    for (const text of ['Diseño <de> campo', '2 de 4 clases', 'nota 65 / 100', 'Por reforzar: Notas de campo', 'Bitácora', 'entregada, por revisar', 'Atrasado']) await expect(luis).toContainText(text);
-    await expect(page.locator('[data-member="cuenta-1"] .org-progress')).toHaveCount(0);
-    // Sigue abierto después de otra acción que dibuja la lista de nuevo.
-    await page.locator('.org-track [data-course="campo"]').getByRole('button').click();
-    await expect(luis.locator('.org-course')).toBeVisible();
+    await open(page, '', { routes, organizations });
+    // Quien dirige llega directo a su campus.
+    await expect(page.locator('#view-title')).toHaveText('Campamento <Roble>');
+    await expect(page.locator('.campus-brand small')).toHaveText('Campus directivo');
+    await expect(page.locator('#campus-nav')).toBeHidden();
+    await expect(page.locator('.dir-box:has(#dir-attention)')).toContainText(/Luis Vega[^]*Atrasado/);
+    await page.locator('.org-nav [data-view="estudiantes"]:visible').click();
+    const rows = page.locator('[data-student]');
+    // Quien dirige y no toma cursos no es estudiante.
+    await expect(rows).toHaveCount(1);
+    await page.locator('#dir-search').fill('nadie');
+    await expect(page.locator('#dir-students')).toContainText('Nadie coincide');
+    await page.locator('#dir-search').fill('LUIS');
+    await page.locator('#dir-state').selectOption('finished');
+    await expect(rows).toHaveCount(0);
+    await page.locator('#dir-state').selectOption('late');
+    await rows.getByRole('link', { name: 'Luis Vega' }).click();
+    await expect(page.locator('#view-title')).toHaveText('Luis Vega');
+    for (const text of ['Diseño <de> campo', '2 de 4 clases', 'nota 65 / 100', 'Por reforzar: Notas de campo', 'Bitácora', 'entregada, por revisar', 'Atrasado']) await expect(page.locator('#org-body')).toContainText(text);
+    await page.locator('.org-nav [data-view="calificaciones"]:visible').click();
+    await expect(page.locator('.dir-table tbody .is-low').first()).toContainText('65');
+    await page.locator('#dir-course').selectOption('campo');
+    await expect(page.locator('.dir-table thead')).toContainText('Bitácora');
+    await expect(page.locator('.dir-table tbody')).toContainText('Por revisar');
+    await page.locator('.org-nav [data-view="diplomas"]:visible').click();
+    await expect(page.locator('#org-body')).toContainText('certificado de cada estudiante');
     await page.setViewportSize({ width: 390, height: 844 });
-    expect(await overflow(page)).toBeLessThanOrEqual(0);
-    // El nombre del curso usa todo el ancho de la fila, no la columna del ícono.
-    await page.locator('[data-org-back]').click();
-    expect(await page.locator('.org-track li > div').first().evaluate((node) => node.offsetWidth)).toBeGreaterThan(250);
+    for (const view of ['inicio', 'estudiantes', 'calificaciones', 'asignaciones']) {
+        await page.goto(`/campus.html#${view}`);
+        await expect(page.locator('#org-body .campus-page-head')).toBeVisible();
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+    }
+});
+
+test('el campus del estudiante de un equipo empieza por su curso asignado y no abre lo de dirección', async ({ page }) => {
+    const { routes, organizations } = camp('staff');
+    await open(page, '', { routes, organizations });
+    await expect(page.locator('.campus-brand small')).toHaveText('Campus del equipo');
+    await expect(page.locator('#org-body')).toContainText('Cursos que te asignaron');
+    await expect(page.locator('#org-body')).toContainText('Notas de campo');
+    await expect(page.locator('.org-nav [data-view="calificaciones"]:visible')).toHaveCount(0);
+    await page.goto('/campus.html#calificaciones');
+    await expect(page.locator('#org-body')).toContainText('es de quien dirige la organización');
+});
+
+test('se cambia entre el campus de la organización y el personal, y se recuerda', async ({ page }) => {
+    const { routes, organizations } = camp();
+    await open(page, '#estudiantes', { routes, organizations });
+    await page.locator('#campus-space').selectOption('personal');
+    await expect(page).toHaveURL(/#inicio$/);
+    await expect(page.locator('#campus-nav')).toBeVisible();
+    await expect(page.locator('#campus-nav [data-view="catalogo"]')).toBeVisible();
+    await page.reload();
+    await expect(page.locator('#campus-nav')).toBeVisible();
+    // Un enlace a la organización, por ejemplo de un aviso, vuelve a su campus.
+    await link(page).click();
+    await expect(page.locator('#campus-space')).toHaveValue(ORG);
+    await expect(page.locator('#org-team')).toBeVisible();
+});
+
+test('en la demostración se ven los dos campus con un equipo de ejemplo', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('solara-demo-session', '{"account":"demo"}'));
+    await page.goto('/campus.html#inicio');
+    await expect(page.locator('#campus-nav')).toBeVisible();
+    await page.locator('#campus-space').selectOption('demo-direccion');
+    await expect(page.locator('.dir-box:has(#dir-attention)')).toContainText('Theo L.');
+    await page.locator('#campus-space').selectOption('demo-equipo');
+    await expect(page.locator('#team-next')).toHaveText('Fundamentos de trabajo de campo');
 });
 
 test('con el plan vencido el equipo ve sus cursos en pausa, sin botón para abrirlos', async ({ page }) => {
@@ -212,4 +265,9 @@ test('en inglés no queda español', async ({ page }) => {
     await open(page, '#organizacion', { routes, organizations, user: { ...student, language: 'en' } });
     await expect(page.locator('#org-body')).toContainText('1 of 15 seats in use');
     await expect(page.locator('#org-body')).not.toContainText(/equipo|enlace|asiento|correo/i);
+    for (const [view, title] of [['inicio', 'Who to talk to'], ['estudiantes', 'Last activity'], ['calificaciones', 'Team average'], ['asignaciones', 'Courses in your track'], ['diplomas', 'Team certificates']]) {
+        await page.goto(`/campus.html#${view}`);
+        await expect(page.locator('#org-body')).toContainText(title);
+        await expect(page.locator('#org-body')).not.toContainText(/estudiante|nota|curso|atras|equipo/i);
+    }
 });
