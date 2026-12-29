@@ -4,8 +4,10 @@ import { audit } from '../lib/audit.js';
 import { requireUser } from '../lib/auth.js';
 import { directorOf, memberOf } from '../policies/OrganizationPolicy.js';
 import * as organizations from '../services/OrganizationService.js';
-import { assign } from '../services/TeamTrainingService.js';
-import { assignRequest, inviteRequest, joinRequest, memberRequest } from '../requests/organizations.js';
+import { assign, extend } from '../services/TeamTrainingService.js';
+import * as advice from '../services/AdviceService.js';
+import * as life from '../services/TeamLifeService.js';
+import { answerRequest, assignRequest, caseDecisionRequest, caseMessageRequest, caseRequest, congratsRequest, dueRequest, groupRequest, helpRequest, inviteRequest, joinRequest, markRequest, memberRequest, noteRequest, remindRequest, seasonRequest, taskRequest } from '../requests/organizations.js';
 
 const originOf = (request) => new URL(request.url).origin;
 
@@ -62,6 +64,136 @@ export async function assignCourse(request, env, { id, course }) {
     const result = await assign(env, { organization, course, by: user, ...data });
     await audit(env, request, user, 'organization.assign', id, { course, everyone: Boolean(data.everyone), people: result.people, due_on: data.due_on });
     return json({ ok: true, ...result });
+}
+
+export async function extendDue(request, env, { id, course }) {
+    const user = await requireUser(env, request);
+    const { organization } = await directorOf(env, user, id);
+    const data = dueRequest(await readJson(request));
+    await extend(env, { organization, course, ...data });
+    await audit(env, request, user, 'organization.extend', id, { course, person: data.person, due_on: data.due_on });
+    return json({ ok: true });
+}
+
+export async function createNote(request, env, { id }) {
+    const user = await requireUser(env, request);
+    const { organization } = await directorOf(env, user, id);
+    const result = await life.createNote(env, { organization, by: user, ...noteRequest(await readJson(request)) });
+    await audit(env, request, user, 'organization.note', id, { people: result.people });
+    return json(result, { status: 201 });
+}
+
+export async function readNote(request, env, { id, note }) {
+    const user = await requireUser(env, request);
+    await memberOf(env, user, id);
+    await life.readNote(env, id, note, user);
+    return json({ ok: true });
+}
+
+export async function deleteNote(request, env, { id, note }) {
+    const user = await requireUser(env, request);
+    await directorOf(env, user, id);
+    await life.deleteNote(env, id, note);
+    await audit(env, request, user, 'organization.note_delete', id);
+    return json({ ok: true });
+}
+
+export async function remind(request, env, { id }) {
+    const user = await requireUser(env, request);
+    const { organization } = await directorOf(env, user, id);
+    const result = await life.remind(env, { organization, ...remindRequest(await readJson(request)) });
+    await audit(env, request, user, 'organization.remind', id, { people: result.sent });
+    return json(result);
+}
+
+export async function congratulate(request, env, { id }) {
+    const user = await requireUser(env, request);
+    const { organization } = await directorOf(env, user, id);
+    return json(await life.congratulate(env, { organization, by: user, ...congratsRequest(await readJson(request)) }));
+}
+
+export async function createTask(request, env, { id }) {
+    const user = await requireUser(env, request);
+    const { organization } = await directorOf(env, user, id);
+    const result = await life.createTask(env, { organization, by: user, ...taskRequest(await readJson(request)) });
+    await audit(env, request, user, 'organization.task', id);
+    return json(result, { status: 201 });
+}
+
+export async function markTask(request, env, { id, task }) {
+    const user = await requireUser(env, request);
+    await memberOf(env, user, id);
+    await life.markTask(env, id, task, user, markRequest(await readJson(request)));
+    return json({ ok: true });
+}
+
+export async function checkTask(request, env, { id, task, user: person }) {
+    const user = await requireUser(env, request);
+    await directorOf(env, user, id);
+    const done = markRequest(await readJson(request));
+    await life.checkTask(env, id, task, person, user, done);
+    await audit(env, request, user, 'organization.task_check', id, { person, done });
+    return json({ ok: true });
+}
+
+export async function deleteTask(request, env, { id, task }) {
+    const user = await requireUser(env, request);
+    await directorOf(env, user, id);
+    await life.deleteTask(env, id, task);
+    await audit(env, request, user, 'organization.task_delete', id);
+    return json({ ok: true });
+}
+
+export async function createCase(request, env, { id }) {
+    const user = await requireUser(env, request);
+    const { organization } = await directorOf(env, user, id);
+    const result = await advice.ask(env, { organization, by: user, ...caseRequest(await readJson(request)) });
+    await audit(env, request, user, 'organization.case', id);
+    return json(result, { status: 201 });
+}
+
+export async function writeCase(request, env, { id, case: caseId }) {
+    const user = await requireUser(env, request);
+    const { organization } = await directorOf(env, user, id);
+    await advice.write(env, { organization, by: user, id: caseId, ...caseMessageRequest(await readJson(request)) });
+    return json({ ok: true }, { status: 201 });
+}
+
+export async function decideCase(request, env, { id, case: caseId }) {
+    const user = await requireUser(env, request);
+    const { organization } = await directorOf(env, user, id);
+    const { action } = caseDecisionRequest(await readJson(request));
+    await advice.decide(env, { organization, id: caseId, action });
+    await audit(env, request, user, `organization.case_${action}`, id);
+    return json({ ok: true });
+}
+
+export async function askForHelp(request, env, { id }) {
+    const user = await requireUser(env, request);
+    const { organization, member } = await memberOf(env, user, id);
+    return json(await life.askForHelp(env, { organization, member, name: user.full_name, ...helpRequest(await readJson(request)) }), { status: 201 });
+}
+
+export async function answerHelp(request, env, { id, request: asked }) {
+    const user = await requireUser(env, request);
+    const { organization } = await directorOf(env, user, id);
+    await life.answerHelp(env, { organization, by: user, id: asked, reply: answerRequest(await readJson(request)) });
+    await audit(env, request, user, 'organization.answer', id);
+    return json({ ok: true });
+}
+
+export async function setGroup(request, env, { id }) {
+    const user = await requireUser(env, request);
+    await directorOf(env, user, id);
+    await life.setGroup(env, id, groupRequest(await readJson(request)));
+    return json({ ok: true });
+}
+
+export async function setSeason(request, env, { id }) {
+    const user = await requireUser(env, request);
+    await directorOf(env, user, id);
+    await life.setSeason(env, id, seasonRequest(await readJson(request)));
+    return json({ ok: true });
 }
 
 export async function updateMember(request, env, { id, user: person }) {

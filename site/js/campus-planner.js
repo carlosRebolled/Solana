@@ -30,6 +30,8 @@ function commit(next, remember = true) {
     return '';
 }
 export const addEntry = (fields) => { const entry = cleanEntry({ ...fields, id: newId() }); return { entry, problem: entry ? commit([...readEntries(), entry]) : 'empty' }; };
+// Varias a la vez: se guardan y se deshacen juntas.
+export const addEntries = (list) => commit([...readEntries(), ...list.map((fields) => cleanEntry({ ...fields, id: newId() })).filter(Boolean)]);
 // `date`: el día que se está cambiando. `patch.date`, el día nuevo.
 export const editEntry = (id, date, patch, scope = 'all') => commit(changeEntry(readEntries(), id, date, patch, { scope, newId: newId() }));
 export const deleteEntry = (id, date, scope = 'all') => commit(removeEntry(readEntries(), id, date, { scope }));

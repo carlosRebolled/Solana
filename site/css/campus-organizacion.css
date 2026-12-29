@@ -8,6 +8,11 @@ html:root body.campus-ui .org-sees li::marker { color: var(--d-accent); }
 html:root body.campus-ui .org-closed { max-width: none; color: var(--d-text); font: 400 0.9375rem/1.6 var(--d-font); }
 html:root body.campus-ui .org-link { display: flex; flex-wrap: wrap; gap: 0.625rem; }
 html:root body.campus-ui .org-link input { flex: 1 1 16rem; width: auto; min-width: 0; text-overflow: ellipsis; }
+html:root body.campus-ui :is(.org-poster, .org-list-file) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.875rem; margin-top: 0.75rem; }
+html:root body.campus-ui :is(.org-poster, .org-list-file) .profile-hint { flex: 1 1 16rem; margin: 0; }
+html:root body.campus-ui .org-extend { margin: 0.375rem 0 0; }
+html:root body.campus-ui .org-extend .campus-link-btn { text-decoration: underline; }
+html:root body.campus-ui .org-pace { display: block; margin-top: 0.25rem; color: var(--d-text); font-weight: 500; }
 html:root body.campus-ui #org-invite { display: grid; gap: 1rem; padding-top: 1.25rem; border-top: 1px solid var(--d-line); }
 html:root body.campus-ui .org-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; grid-column: 2; }
 @container (min-width: 44rem) { html:root body.campus-ui .org-actions { grid-column: 3; justify-content: flex-end; } }

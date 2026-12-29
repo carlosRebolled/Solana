@@ -38,8 +38,35 @@ const team = {
         person('omar', 'Omar D.', -12, [row('campo', 2, [81, 78], { days: -3, folio: 'SFS-DEMO-CAMP' }), row('sendero', 2, [70], { days: -1, topics: [['Leer una cuenca', 'Reading a watershed']] })]),
         person('jo', 'Jo P.', -15, [row('campo', 0, [], { late: true })])
     ],
-    invitations: []
+    invitations: [], seasonOn: dayIn(24),
+    notices: [{ id: 'demo-aviso', title: ['Reunión del equipo el lunes a las 8', 'Staff meeting on Monday at 8'], body: ['Nos vemos en el comedor. Traigan terminada la primera clase de su curso.', 'We’ll meet in the dining hall. Please finish the first lesson of your course before then.'], group: null, author: 'Dana W.', at: at(-2), people: ['maya', 'theo', 'ana', 'sam', 'lena', 'omar', 'jo'].map((id, index) => ({ id: `demo-${id}`, readAt: index % 3 === 1 || id === 'jo' ? null : at(-1) })) }],
+    records: [{ person: 'demo-kai', name: 'Kai N.', email: 'kai@example.com', here: false, course: 'campo', ...title(TITLES.campo), done: 2, lessons: 2, state: 'finished', grade: 90, folio: 'SFS-DEMO-CAMP', finishedAt: at(-45), closedAt: at(-35) }]
 };
+for (const [id, group] of [['maya', 'North cabin'], ['theo', 'North cabin'], ['ana', 'Kitchen'], ['sam', 'Trail guides'], ['lena', 'Trail guides'], ['omar', 'Trail guides'], ['jo', 'Kitchen']]) team.members.find((row) => row.id === `demo-${id}`).group = group;
+let ownRead = null; // cuándo marcó «Enterado» la cuenta de demostración
+const reminded = new Set();
+const congratulated = new Set();
+// La lista de preparación de ejemplo; `done`: quién la marcó.
+const checklist = [[['Leer el manual del personal', 'Read the staff handbook'], 8, null, ['maya', 'sam', 'lena', 'ana', 'omar']], [['Confirmar el día de llegada', 'Confirm your arrival day'], 12, null, ['maya', 'sam', 'lena']], [['Revisar el inventario de la cocina', 'Check the kitchen inventory'], 20, 'Kitchen', []], [['Guiar una caminata corta', 'Lead a short walk'], 22, null, ['maya', 'sam'], true]]
+    .map(([title, days, group, done, inPerson = false], index) => ({ inPerson, id: `demo-lista-${index}`, title, dueOn: dayIn(days), group, done: new Set(done.map((id) => `demo-${id}`)) }));
+const ownDone = new Set();
+// La asesoría de ejemplo: una propuesta por confirmar, una consulta con plazo y una cerrada. En la demostración nadie responde.
+const line = (days, solara, body) => ({ solara, name: solara ? 'Solara' : 'Dana W.', body, at: at(days) });
+const workday = (days) => { const date = new Date(dayIn(days) + 'T12:00'); while (date.getDay() % 6 === 0) date.setDate(date.getDate() + 1); return date.toLocaleDateString('en-CA'); };
+const cases = [
+    { id: 'demo-caso-1', title: ['Revisar nuestro manual del personal', 'Review our staff handbook'], state: 'proposed', waiting: false, dueOn: null, messages: [line(-3, false, ['¿Pueden revisar nuestro manual y decirnos qué falta?', 'Could you review our handbook and tell us what is missing?']), line(-2, true, ['Sí. Lo leeríamos completo y te mandaríamos nuestras notas en una semana. Es un trabajo a la medida: ¿lo confirmas?', 'Yes. We would read all of it and send you our notes within a week. This is custom work: do you confirm?'])] },
+    { id: 'demo-caso-2', title: ['Qué curso conviene para la cocina', 'Which course suits the kitchen'], state: 'question', waiting: true, dueOn: workday(1), messages: [line(0, false, ['El equipo de cocina casi no sale al campo. ¿Con cuál empezamos?', 'The kitchen team rarely goes into the field. Which one should we start with?'])] },
+    { id: 'demo-caso-3', title: ['Cambiar la fecha de un curso', 'Changing a course date'], state: 'done', waiting: false, dueOn: null, messages: [line(-20, false, ['¿Se pierde el avance si cambio la fecha?', 'Is progress lost if I change the date?']), line(-19, true, ['No. Solo cambia la fecha; el avance se queda igual.', 'No. Only the date changes; progress stays as it is.'])] }
+];
+const say = (text) => (Array.isArray(text) ? tr(...text) : text);
+const adviceNow = () => ({ cases: cases.map((entry) => ({ ...entry, title: say(entry.title), messages: entry.messages.map((one) => ({ ...one, body: say(one.body) })) })), days: 1, backOn: null, projects: { used: cases.filter((entry) => entry.state === 'accepted').length, limit: 2, renewsOn: (() => { const now = new Date(); return new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3 + 3, 1).toLocaleDateString('en-CA'); })() } });
+const listFor = (who) => checklist.filter((entry) => !who || !entry.group || entry.group === who).map(({ done, title, ...entry }) => ({ ...entry, title: Array.isArray(title) ? tr(...title) : title,
+    ...(who ? { doneAt: ownDone.has(entry.id) ? at(0) : null } : { people: team.members.filter((row) => row.role === 'staff' && (!entry.group || row.group === entry.group)).map((row) => ({ id: row.id, doneAt: done.has(row.id) ? at(-1) : null })) }) }));
+const asked = [{ id: 'demo-pedido', person: 'demo-ana', name: 'Ana V.', course: 'sendero', message: ['¿Puedo terminarlo unos días después? Esta semana cubro dos turnos en la cocina.', 'Could I finish this a few days later? I’m covering two kitchen shifts this week.'], at: at(-1) }];
+let ownAsked = [];
+const askedFor = () => asked.map((entry) => ({ ...entry, message: Array.isArray(entry.message) ? tr(...entry.message) : entry.message }));
+// El aviso de ejemplo está en los dos idiomas; los que se escriben aquí, como se escribieron.
+const said = (notice) => ({ ...notice, title: Array.isArray(notice.title) ? tr(...notice.title) : notice.title, body: Array.isArray(notice.body) ? tr(...notice.body) : notice.body });
 const used = () => team.members.filter((member) => member.seat).length;
 const shared = (role) => ({ name: NAME, role, open: true, pausesAt: null, directors: team.members.filter((member) => member.role === 'director').map((member) => member.name) });
 
@@ -50,8 +77,47 @@ function own(items) {
     return { ...mine, lessons: item?.total ?? 2, state: item?.status === 'done' ? 'finished' : item?.completed ? 'started' : 'new' };
 }
 
-function change(method, [part, id], body) {
+function change(method, [part, id, what, who], body, student) {
+    if (part === 'season') { team.seasonOn = body.season_on; return {}; }
+    if (part === 'groups') { for (const member of team.members.filter((entry) => body.people.includes(entry.id))) member.group = body.group || null; return {}; }
+    if (part === 'reminders') {
+        const pending = team.members.filter((entry) => body.people.includes(entry.id) && entry.courses.some((one) => one.state !== 'finished'));
+        const fresh = pending.filter((entry) => !reminded.has(entry.id));
+        for (const entry of fresh) reminded.add(entry.id);
+        return { sent: fresh.length, already: pending.length - fresh.length, done: body.people.length - pending.length };
+    }
+    if (part === 'congrats') { const key = `${body.person}/${body.course}`; const sent = !congratulated.has(key); congratulated.add(key); return { sent }; }
+    if (part === 'tasks' && student) { if (body.done) ownDone.add(id); else ownDone.delete(id); return {}; }
+    if (part === 'tasks' && what === 'people') { const { done } = checklist.find((entry) => entry.id === id); if (body.done) done.add(who); else done.delete(who); return {}; }
+    if (part === 'tasks' && method === 'DELETE') { checklist.splice(checklist.findIndex((entry) => entry.id === id), 1); return {}; }
+    if (part === 'tasks') { checklist.push({ id: `demo-${Date.now()}`, title: body.title.trim(), dueOn: body.due_on, group: body.group || null, inPerson: body.in_person, done: new Set() }); return {}; }
+    if (part === 'cases') {
+        const found = cases.find((entry) => entry.id === id);
+        if (!id) cases.unshift({ id: `demo-${Date.now()}`, title: body.title.trim(), state: 'question', waiting: true, dueOn: cases.some((entry) => entry.waiting) ? null : workday(1), messages: [line(0, false, body.body.trim())] });
+        else if (what === 'messages') Object.assign(found, { waiting: true, messages: [...found.messages, line(0, false, body.body.trim())] });
+        else Object.assign(found, { state: { accept: 'accepted', decline: 'question', close: 'done' }[body.action], waiting: false, dueOn: null });
+        return {};
+    }
+    if (part === 'requests' && student) {
+        if (ownAsked.length >= 3) throw new Error(tr('Ya tienes 3 pedidos sin responder. Espera la respuesta antes de escribir otro.', 'You already have 3 unanswered requests. Wait for a reply before writing another one.'));
+        ownAsked = [{ id: `demo-${Date.now()}`, course: body.course || null, message: body.message.trim(), at: at(0), reply: '', answeredAt: null, answeredBy: null }, ...ownAsked];
+        return {};
+    }
+    if (part === 'requests') { asked.splice(asked.findIndex((entry) => entry.id === id), 1); return {}; }
+    if (part === 'notes' && student) { ownRead = at(0); return {}; }
+    if (part === 'notes' && method === 'DELETE') { team.notices = team.notices.filter((entry) => entry.id !== id); return {}; }
+    if (part === 'notes') {
+        if (body.title.trim().length < 3) throw new Error(tr('Escribe un título de al menos 3 letras.', 'Enter a title of at least 3 letters.'));
+        const people = team.members.filter((entry) => entry.role === 'staff' && (!body.group || entry.group === body.group)).map((entry) => ({ id: entry.id, readAt: null }));
+        team.notices.unshift({ id: `demo-${Date.now()}`, title: body.title.trim(), body: body.body.trim(), group: body.group || null, author: 'Dana W.', at: at(0), people });
+        return { people: people.length };
+    }
     const member = team.members.find((entry) => entry.id === id);
+    if (part === 'courses' && what === 'due') {
+        const own = team.members.find((entry) => entry.id === body.person).courses.find((one) => one.course === id);
+        Object.assign(own, { dueOn: body.due_on ?? undefined, extended: Boolean(body.due_on), late: !body.due_on && own.state !== 'finished' && team.track.find((entry) => entry.id === id).dueOn < dayIn(0) });
+        return {};
+    }
     if (part === 'courses') {
         const course = team.track.find((entry) => entry.id === id);
         Object.assign(course, { everyone: body.everyone, dueOn: body.due_on });
@@ -75,8 +141,8 @@ const link = () => `${location.origin}${location.pathname}#organizacion/demo`;
 
 export async function demoTeamApi(method, path, body, items) {
     const [, , , , id, ...rest] = path.split('/').map(decodeURIComponent);
-    if (method !== 'GET') return change(method, rest, body);
-    if (id === STUDENT) { const mine = own(items); return { organization: { id, ...shared('staff'), joinedAt: at(-20), track: [courseOf('campo', true, dayIn(12)), courseOf('sendero', false, dayIn(30))], courses: [mine, row('sendero', 0)] } }; }
+    if (method !== 'GET') return change(method, rest, body, id === STUDENT);
+    if (id === STUDENT) { const mine = own(items); return { organization: { id, ...shared('staff'), joinedAt: at(-20), track: [courseOf('campo', true, dayIn(12)), courseOf('sendero', false, dayIn(30))], courses: [mine, row('sendero', 0)], seasonOn: team.seasonOn, requests: ownAsked, tasks: listFor('North cabin'), group: 'North cabin', crowd: { campo: { people: 7, finished: 5 }, sendero: { people: 5, finished: 2 } }, notices: team.notices.filter((notice) => !notice.group || notice.group === 'North cabin').map(({ people, ...notice }) => ({ ...said(notice), readAt: notice.id === 'demo-aviso' ? ownRead : at(0) })) } }; }
     if (id !== DIRECTOR) throw new Error(tr('En la demostración no hay invitaciones de verdad.', 'There are no real invitations in the demo.'));
-    return structuredClone({ organization: { id, ...shared('director'), joinedAt: at(-60), plan: 'professional', seats: 25, used: used(), endsAt: at(200), link: link(), courses: [], ...team } });
+    return structuredClone({ organization: { id, ...shared('director'), joinedAt: at(-60), plan: 'professional', seats: 25, used: used(), endsAt: at(200), link: link(), courses: [], ...team, notices: team.notices.map(said), requests: askedFor(), tasks: listFor(), advice: adviceNow() } });
 }

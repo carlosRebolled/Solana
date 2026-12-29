@@ -1,9 +1,10 @@
 // La formación de un equipo: la ruta de cursos de una organización (la elige Solara), a quién se le asigna cada uno y cómo va cada
 // persona. Quien dirige ve el avance, las notas y qué repasar; nunca las respuestas, los textos ni los archivos.
-import { conflict, needsConfirmation, notFound } from '../lib/http.js';
+import { badRequest, conflict, needsConfirmation, notFound } from '../lib/http.js';
 import { lessonsOpen, schoolToday } from '../lib/courseSale.js';
 import { Course } from '../models/Course.js';
 import { OrganizationCourse } from '../models/OrganizationCourse.js';
+import { snapshot } from './TeamLifeService.js';
 import { notice, students } from './NotificationService.js';
 import * as say from '../views/notifications.js';
 
@@ -26,15 +27,16 @@ export async function confirmTrack(env, id, courses) {
     if (losing) throw needsConfirmation(`${students(losing)} ${losing === 1 ? 'tiene' : 'tienen'} asignado un curso que quitaste de la ruta y ${losing === 1 ? 'dejará' : 'dejarán'} de verlo. Su avance se conserva. ¿Quitarlo?`, { people: losing });
 }
 export async function saveTrack(env, id, courses) {
-    await env.DB.batch([...OrganizationCourse.trackStatements(env.DB, id, courses), ...OrganizationCourse.accessStatements(env.DB, id, new Date().toISOString())]);
+    const records = await snapshot(env, id);
+    await env.DB.batch([...OrganizationCourse.trackStatements(env.DB, id, courses), ...OrganizationCourse.accessStatements(env.DB, id, new Date().toISOString()), ...records]);
 }
 
 export async function assign(env, { organization, course: courseId, by, everyone, people, due_on: dueOn }) {
     const course = (await OrganizationCourse.track(env.DB, organization.id)).find((row) => row.course_id === courseId);
     if (!course) throw notFound('Ese curso no está en la ruta de tu organización.');
     const before = new Set(await OrganizationCourse.assignedTo(env.DB, organization.id, courseId));
-    const at = new Date().toISOString();
-    await env.DB.batch([...OrganizationCourse.assignStatements(env.DB, { id: organization.id, course: courseId, everyone, people, dueOn, by: by.id, at }), ...OrganizationCourse.accessStatements(env.DB, organization.id, at)]);
+    const [records, at] = [await snapshot(env, organization.id), new Date().toISOString()];
+    await env.DB.batch([...OrganizationCourse.assignStatements(env.DB, { id: organization.id, course: courseId, everyone, people, dueOn, by: by.id, at }), ...OrganizationCourse.accessStatements(env.DB, organization.id, at), ...records]);
     // A quien se le acaba de asignar le llega un aviso a su campus.
     const now = await OrganizationCourse.assignedTo(env.DB, organization.id, courseId);
     const added = now.filter((user) => !before.has(user));
@@ -44,6 +46,18 @@ export async function assign(env, { organization, course: courseId, by, everyone
     }
     return { people: now.length, added: added.length };
 }
+
+/** Más días para una persona en un curso, sin mover la fecha de las demás. Sin fecha, vuelve a la del curso. */
+export async function extend(env, { organization, course: courseId, person, due_on: dueOn }) {
+    const course = (await OrganizationCourse.track(env.DB, organization.id)).find((row) => row.course_id === courseId);
+    if (!course) throw notFound('Ese curso no está en la ruta de tu organización.');
+    if (dueOn && !course.due_on) throw conflict('Ese curso no tiene fecha límite.');
+    if (dueOn && dueOn <= course.due_on) throw badRequest('Elige un día después de la fecha límite del curso.', { field: 'due_on' });
+    if (!(await OrganizationCourse.setDue(env.DB, organization.id, courseId, person, dueOn))) throw notFound('Esa persona ya no tiene este curso asignado.');
+    if (dueOn) await env.DB.batch(notice(env, { key: `team_due:${organization.id}:${person}:${courseId}:${dueOn}`, user: person, ...say.teamDue({ organization: organization.name, id: organization.id, course, dueOn }) }));
+}
+// La fecha que le toca a una persona: la suya solo cuenta si le da más días que la del curso.
+const dueFor = (own, course) => (course && own > course ? own : course ?? null);
 
 const titles = (row) => ({ titleEs: row.title_es, titleEn: row.title_en });
 
@@ -55,7 +69,8 @@ function workView(work, sent) {
 }
 
 // Cómo va una persona en un curso que le asignaron. `works`: las tareas del curso; `sent`: lo que ella entregó.
-export function courseProgress(row, { due_on: dueOn }, works, sent, today = schoolToday()) {
+export function courseProgress(row, { due_on: courseDue }, works, sent, today = schoolToday()) {
+    const dueOn = dueFor(row.due_on, courseDue);
     const list = works.map((work) => ({ work, view: workView(work, sent.filter((item) => item.assignment_id === work.id)) }));
     const passed = ({ work, view }) => work.kind !== 'quiz' || (view.status === 'graded' && (view.grade ?? 0) >= (work.pass_grade ?? 0));
     const finished = Boolean(row.folio) || (row.lessons > 0 && row.done >= row.lessons && list.every(passed));
@@ -63,7 +78,7 @@ export function courseProgress(row, { due_on: dueOn }, works, sent, today = scho
     const weak = list.filter(({ work, view }) => view.grade !== null && view.grade < Math.max(REVIEW_BELOW, work.pass_grade ?? 0));
     const topics = new Map(weak.map(({ work }) => [work.lesson_es ?? work.title_es, { titleEs: work.lesson_es ?? work.title_es, titleEn: work.lesson_en ?? work.title_en }]));
     return {
-        course: row.course_id, done: Math.min(row.done, row.lessons), lessons: row.lessons, lastAt: row.last_at, assignedAt: row.assigned_at,
+        course: row.course_id, done: Math.min(row.done, row.lessons), lessons: row.lessons, lastAt: row.last_at, assignedAt: row.assigned_at, dueOn, extended: Boolean(dueOn) && dueOn !== courseDue,
         state: finished ? 'finished' : row.done || list.some(({ view }) => view.status !== 'todo') ? 'started' : 'new',
         // A quien se le asignó después de la fecha no se le cuenta como atraso.
         late: !finished && Boolean(dueOn) && today > dueOn && schoolToday(new Date(row.assigned_at)) <= dueOn,

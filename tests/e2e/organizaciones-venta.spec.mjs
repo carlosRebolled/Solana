@@ -72,9 +72,10 @@ test('el resumen para quien aprueba lleva los precios que se ven y no promete un
 test('lo que no está listo lo dice, y los cursos salen del catálogo con su estado', async ({ page }) => {
     await open(page);
     await expect(page.locator('.org-roster')).toContainText('Sample view');
-    // El registro de quien se va y el reporte todavía no existen: es lo único que promete la memoria de equipo sin estar listo.
-    await expect(page.locator('.org-memory .org-pill')).toHaveCount(1);
-    await expect(page.locator('.org-keeps li').filter({ has: page.locator('.org-pill') })).toContainText('The record stays');
+    // El registro de quien se va y el informe ya existen en el campus de quien dirige: nada de la memoria de equipo está por hacerse.
+    await expect(page.locator('.org-memory .org-pill')).toHaveCount(0);
+    await expect(page.locator('.org-memory .org-keeps')).toContainText('The record stays');
+    await expect(page.locator('.org-extras li')).toHaveCount(6);
     await expect(page.locator('#org-courses li')).toHaveCount(7);
     await expect(page.locator('#org-courses li').first()).toContainText('Open now');
     await page.locator('#org-courses a').first().click();

@@ -67,6 +67,54 @@ export const teamCourse = ({ organization, course, dueOn }) => ({
     body_es: `Ya puedes empezar «${course.title_es}».${dueOn ? ` Fecha límite: ${day(dueOn, 'es')}.` : ''}`, body_en: `You can start “${course.title_en}” now.${dueOn ? ` Due date: ${day(dueOn, 'en')}.` : ''}`
 });
 
+// Un aviso de quien dirige a su equipo. El texto lo escribió esa persona y se lee en el campus del equipo.
+export const teamNote = ({ organization, id, title }) => ({
+    kind: 'access', link: `./campus.html#organizacion/${id}`,
+    title_es: `Aviso de ${organization}`, title_en: `Notice from ${organization}`, body_es: title, body_en: title
+});
+export const teamReminder = ({ organization, id, courses }) => {
+    const list = (language) => courses.map((course) => `${language === 'es' ? `«${course.titleEs}»` : `“${course.titleEn}”`}${course.dueOn ? ` (${day(course.dueOn, language)})` : ''}`).join(', ');
+    return {
+        kind: 'access', link: `./campus.html#organizacion/${id}`,
+        title_es: `${organization} te recuerda tu formación`, title_en: `${organization} is reminding you about your training`,
+        body_es: `Te falta terminar: ${list('es')}.`, body_en: `Still to finish: ${list('en')}.`
+    };
+};
+
+export const teamDue = ({ organization, id, course, dueOn }) => ({
+    kind: 'access', link: `./campus.html#organizacion/${id}`,
+    title_es: `${organization} te dio más días`, title_en: `${organization} gave you more time`,
+    body_es: `Tu nueva fecha límite para «${course.title_es}» es el ${day(dueOn, 'es')}.`, body_en: `Your new due date for “${course.title_en}” is ${day(dueOn, 'en')}.`
+});
+const short = (text) => (text.length > 160 ? `${text.slice(0, 159).trimEnd()}…` : text);
+export const teamRequest = ({ id, name, course, message }) => ({
+    kind: 'access', link: `./campus.html#avisos/${id}`,
+    title_es: `${name} te pide ayuda${course ? ` con «${course.titleEs}»` : ''}`, title_en: `${name} is asking for help${course ? ` with “${course.titleEn}”` : ''}`,
+    body_es: short(message), body_en: short(message)
+});
+export const teamAnswer = ({ organization, id, reply }) => ({
+    kind: 'access', link: `./campus.html#organizacion/${id}`,
+    title_es: `${organization} respondió tu pedido de ayuda`, title_en: `${organization} answered your request for help`,
+    body_es: reply ? short(reply) : 'Marcaron tu pedido como atendido.', body_en: reply ? short(reply) : 'They marked your request as taken care of.'
+});
+export const teamKudos = ({ id, name, course }) => ({
+    kind: 'access', link: `./campus.html#organizacion/${id}`,
+    title_es: `¡Felicidades! Terminaste «${course.titleEs}»`, title_en: `Congratulations! You finished “${course.titleEn || course.titleEs}”`,
+    body_es: `${name} vio tu avance y te felicita.`, body_en: `${name} saw your progress and says well done.`
+});
+export const teamAdvice = ({ id, title, body, proposed }) => ({
+    kind: 'access', link: `./campus.html#asesoria/${id}`,
+    title_es: proposed ? `Solara te propone un trabajo a la medida: ${title}` : `Solara respondió: ${title}`, title_en: proposed ? `Solara proposed custom work: ${title}` : `Solara replied: ${title}`,
+    body_es: short(body), body_en: short(body)
+});
+const monthName = (month, language) => new Intl.DateTimeFormat(language === 'es' ? 'es-CR' : 'en-US', { month: 'long', timeZone: 'UTC' }).format(new Date(`${month}-15T12:00:00.000Z`));
+export const teamMonth = ({ organization, id, month, finished, late, ready, people }) => ({
+    kind: 'access', link: `./campus.html#informe/${id}`,
+    title_es: `${organization}: resumen de ${monthName(month, 'es')}`, title_en: `${organization}: ${monthName(month, 'en')} summary`,
+    body_es: `${finished === 1 ? '1 curso terminado' : `${finished} cursos terminados`} en el mes. ${ready} de ${people} personas ya terminaron todo${late ? ` y ${late === 1 ? '1 tiene' : `${late} tienen`} atraso` : ''}. Abre el informe para ver qué conviene hacer.`,
+    body_en: `${finished === 1 ? '1 course finished' : `${finished} courses finished`} during the month. ${ready} of ${people} people have finished everything${late ? ` and ${late === 1 ? '1 is' : `${late} are`} overdue` : ''}. Open the report to see what to do next.`
+});
+
 export const accessRemoved = (course) => ({
     kind: 'access_removed', link: './campus.html#cursos',
     title_es: 'Cambió tu acceso a un curso', title_en: 'Your access to a course changed',

@@ -1,6 +1,6 @@
 // Validación de organizaciones: lo que escribe la administración y lo que manda quien dirige un equipo.
 import { badRequest } from '../lib/http.js';
-import { bool, email, isoDate, numeric, oneOf, onOff, optionalText, text } from '../lib/validate.js';
+import { bool, email, integer, isoDate, numeric, oneOf, onOff, optionalText, text } from '../lib/validate.js';
 import { PLANS } from '../../../site/js/organization-plans.js';
 
 export const MAX_INVITES = 20;
@@ -51,5 +51,24 @@ export function assignRequest(body) {
     const day = isoDate(body.due_on, { field: 'due_on' })?.slice(0, 10) ?? null;
     return { everyone, people: everyone ? [] : ids(body.people ?? [], 'people', 5000), due_on: day };
 }
+
+const group = (value) => optionalText(value, { field: 'group', max: 40 })?.replace(/\s+/g, ' ') ?? null;
+const somePeople = (value) => { const people = ids(value ?? [], 'people', 5000); if (!people.length) throw badRequest('Elige al menos a una persona.', { field: 'people' }); return people; };
+export const noteRequest = (body) => ({ title: text(body.title, { field: 'title', min: 3, max: 120, required: true }), body: text(body.body, { field: 'body', max: 2000 }), group: group(body.group) });
+export const groupRequest = (body) => ({ group: group(body.group), people: somePeople(body.people) });
+export const remindRequest = (body) => ({ people: somePeople(body.people) });
+export const helpRequest = (body) => ({ course: optionalText(body.course, { field: 'course', max: 100 }) || null, message: text(body.message, { field: 'message', min: 3, max: 1000, required: true }) });
+export const answerRequest = (body) => text(body.reply, { field: 'reply', max: 1000 }) ?? '';
+export const dueRequest = (body) => ({ person: text(body.person, { field: 'person', max: 100, required: true }), due_on: isoDate(body.due_on, { field: 'due_on' })?.slice(0, 10) ?? null });
+export const taskRequest = (body) => ({ title: text(body.title, { field: 'title', min: 3, max: 120, required: true }), due_on: isoDate(body.due_on, { field: 'due_on' })?.slice(0, 10) ?? null, group: group(body.group), checked_by: bool(body.in_person) ? 'director' : 'self' });
+export const markRequest = (body) => bool(body.done);
+const caseBody = (body) => text(body.body, { field: 'body', min: 2, max: 3000, required: true });
+export const caseRequest = (body) => ({ title: text(body.title, { field: 'title', min: 3, max: 120, required: true }), body: caseBody(body) });
+export const caseMessageRequest = (body) => ({ body: caseBody(body) });
+export const caseDecisionRequest = (body) => ({ action: oneOf(body.action, ['accept', 'decline', 'close'], { field: 'action' }) });
+export const caseReplyRequest = (body) => ({ body: caseBody(body), minutes: integer(body.minutes, { field: 'minutes', min: 0, max: 600 }), action: oneOf(body.action, ['answer', 'propose', 'done'], { field: 'action' }) });
+export const supportRequest = (body) => integer(body.minutes, { field: 'minutes', min: 1, max: 6000, nullable: true });
+export const congratsRequest = (body) => ({ person: text(body.person, { field: 'person', max: 100, required: true }), course: text(body.course, { field: 'course', max: 100, required: true }) });
+export const seasonRequest = (body) => isoDate(body.season_on, { field: 'season_on' })?.slice(0, 10) ?? null;
 
 export const memberRequest = (body) => ({ role: oneOf(body.role, ['staff', 'director'], { field: 'role' }), seat: onOff(body.seat, { field: 'seat' }) });

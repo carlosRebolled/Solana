@@ -1,15 +1,15 @@
-/* El bosque de la portada (js/hero-bosque.js), detrás de los bloques de siempre. El lienzo cubre la ventana y solo se
+/* El campamento de la portada (js/hero-campamento.js), detrás de los bloques de siempre. El lienzo cubre la ventana y solo se
    ve dentro de la portada: la sección que sigue sube y lo tapa. En el celular y con contraste alto no se usa: ahí queda la foto grande. */
 .home-forest { display: none; }
 
 @media (min-width: 641px) {
     html:root:not([data-a11y-colors="contrast"]) body.home-ui .home-hero {
-        overflow: visible; border: 0; background: #121A18; color: var(--d-text);
+        overflow: visible; border: 0; background: #141F1B; color: var(--d-text);
     }
-    /* El mismo fondo con que empieza el dibujo en cada modo de color (MODES en js/hero-bosque.js). */
-    html:root[data-theme="black"]:not([data-a11y-colors="contrast"]) body.home-ui .home-hero { background: #080B0A; }
-    html:root[data-theme="brown"]:not([data-a11y-colors="contrast"]) body.home-ui .home-hero { background: #3A2C1E; }
-    html:root[data-theme="light"]:not([data-a11y-colors="contrast"]) body.home-ui .home-hero { background: #E8F3F6; }
+    /* El mismo fondo con que empieza el dibujo en cada modo de color (MODES en js/hero-campamento.js). */
+    html:root[data-theme="black"]:not([data-a11y-colors="contrast"]) body.home-ui .home-hero { background: #070A09; }
+    html:root[data-theme="brown"]:not([data-a11y-colors="contrast"]) body.home-ui .home-hero { background: #2A2016; }
+    html:root[data-theme="light"]:not([data-a11y-colors="contrast"]) body.home-ui .home-hero { background: #D6E6EE; }
     html:root:not([data-a11y-colors="contrast"]) body.home-ui {
         .home-forest { position: absolute; inset: 0; display: block; clip-path: inset(0); }
         .home-forest canvas { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
