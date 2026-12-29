@@ -41,6 +41,29 @@ function drawCourses() {
 onLanguage(drawCourses);
 drawCourses();
 
+// El certificado de la muestra lo dibuja el mismo código del real, con su marca «sin validez», cuando está por verse.
+const paper = document.getElementById('org-diploma');
+let turn = 0;
+async function drawPaper() {
+    const mine = ++turn;
+    try {
+        const { drawDiploma } = await import('./diploma.js');
+        const course = courses.find((item) => item.id === 'campo') ?? courses[0];
+        const canvas = document.createElement('canvas');
+        await drawDiploma({ language: lang(), name: 'Maya R.', title: courseText(course).title, lessons: course.lessons.length, issuedAt: new Date().toISOString(), folio: 'SFS-XXXX-XXXX', state: 'demo' }, { canvas, pixels: 1400 });
+        if (mine !== turn) return; // cambió el idioma mientras se dibujaba
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', tr('Ejemplo de un certificado de Solara, con el nombre, el curso, la fecha y el folio', 'Sample Solara certificate with the name, the course, the date and the number'));
+        paper.replaceChildren(canvas);
+    } catch { paper.remove(); } // sin el dibujo no queda un hueco
+}
+new IntersectionObserver(([entry], watch) => {
+    if (!entry.isIntersecting) return;
+    watch.disconnect();
+    onLanguage(drawPaper);
+    drawPaper();
+}, { rootMargin: '600px' }).observe(paper);
+
 // Un resumen corto, con los precios que se ven en la página, para pegar en un correo a la junta o a finanzas.
 const seen = (node) => node.textContent.replace(/\s+/g, ' ').trim();
 function brief() {
@@ -48,6 +71,7 @@ function brief() {
     const plans = [...document.querySelectorAll('.org-plan')].map((plan) => `- ${seen(plan.querySelector('h3'))}: ${seen(plan.querySelector(`.org-price[data-pay="${pay}"]`))}. ${seen(plan.querySelector('.org-points li'))}. ${seen(plan.querySelector(`.org-bill[data-pay="${pay}"]`))}.`);
     return [tr('Solara para equipos de campamentos y educación al aire libre', 'Solara for camps and outdoor education teams'), '',
         tr('Qué es: cursos en línea para el personal, con un espacio para asignarlos, seguir el avance y guardar los registros, y personas que orientan a la organización.', 'What it is: online courses for staff, with one space to assign them, follow progress and keep records, plus people who guide the organization.'), '',
+        tr('Qué resuelve: cada temporada entra personal nuevo y la inducción vuelve a empezar. Con Solara la ruta de cursos se queda en el campamento aunque la gente se vaya, y se ve quién terminó y quién va atrasado.', 'What it solves: every season brings new staff and orientation starts over. With Solara the course track stays with the camp even when people leave, and you can see who finished and who is behind.'), '',
         tr('Planes:', 'Plans:'), ...plans, '',
         tr('Cómo empezar: un piloto de 90 días, con hasta 15 personas y 20 % menos que el plan elegido. No se renueva solo.', 'How to start: a 90-day pilot, for up to 15 people and 20% less than the chosen plan. It does not renew by itself.'),
         tr('No es una acreditación oficial ni garantiza el cumplimiento de normas de seguridad.', 'It is not an official accreditation and does not guarantee compliance with safety rules.'), '', location.href.split('#')[0]].join('\n');

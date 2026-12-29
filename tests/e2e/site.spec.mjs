@@ -478,18 +478,18 @@ test('organizaciones: página propia que explica la oferta en orden, marca lo qu
     await page.goto('/');
     await page.locator('#hero-organizations').click();
     await expect(page).toHaveURL(/\/organizaciones\.html$/);
-    await expect(page).toHaveTitle('Formación de equipos para campamentos | Solara Field School');
-    await expect(page.locator('h1')).toHaveText('Prepara a tu equipo. Fortalece tus programas.');
+    await expect(page).toHaveTitle('Capacitación de personal de campamentos | Solara Field School');
+    await expect(page.locator('h1')).toHaveText('Deja de capacitar a tu personal desde cero cada temporada');
     await expect(page.locator('#main-navigation a[href="./organizaciones.html"]')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('.org-plan h3')).toHaveText(['Essential', 'Professional', 'Institutional']);
     await expect(page.locator('.org-pill')).toHaveText(['En preparación', 'Próximamente']);
     await expect(page.locator('.org-today .org-points li')).toHaveCount(4);
     await expect(page.locator('.org-mail')).toHaveAttribute('href', /^mailto:support@solarafieldschool\.com\?subject=/);
-    // El orden de las preguntas de quien compra: el problema, cómo funciona, qué recibe, para quién, cuánto cuesta, cómo empezar y las dudas.
-    expect(await page.locator('.org-section h2').evaluateAll((titles) => titles.map((title) => title.id))).toEqual(['problem', 'how', 'get', 'courses', 'kinds', 'plans', 'pilot', 'faq', 'today', 'contact'].map((name) => `org-${name}-title`));
+    // El orden de las preguntas de quien compra: el problema, qué pasa cuando alguien se va, cómo funciona, qué recibe, para quién, cuánto cuesta, cómo empezar y las dudas.
+    expect(await page.locator('.org-section h2').evaluateAll((titles) => titles.map((title) => title.id))).toEqual(['problem', 'memory', 'how', 'get', 'courses', 'kinds', 'plans', 'pilot', 'faq', 'today', 'contact'].map((name) => `org-${name}-title`));
     await expect(page.locator('.org-next li')).toHaveCount(3);
     await setLanguage(page, 'en');
-    await expect(page.locator('h1')).toHaveText('Prepare your team. Strengthen your programs.');
+    await expect(page.locator('h1')).toHaveText('Stop training your camp staff from zero every season');
     await expect(page.locator('#main-navigation a')).toHaveText(['Courses', 'Blog', 'Organizations']);
     expect(errors).toEqual([]);
 });
