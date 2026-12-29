@@ -5,14 +5,19 @@ import { $, tr, esc } from './ui.js';
 import { account, backend } from './data.js';
 import { api as serverApi, refreshAccount } from './backend.js';
 import { ask } from './ask.js';
-import { count, day } from './campus-kit.js';
+import { addDays, count, day, holder } from './campus-kit.js';
+import { schoolToday } from './course-sale.js';
+import { addDates, datesChanged } from './campus-dates.js';
+import { toCsv } from './csv.js';
+import { saveFile } from './save-file.js';
 import { working } from './feel.js';
 import { PLANS } from './organization-plans.js';
 import { assignForm, coursesCard, ownCourses, readAssign } from './campus-training.js';
 import { demoTeamApi } from './demo-team.js';
 import { directs, enterSpace, space, teams } from './campus-space.js';
-import { diplomasView, directorHome, gradesView, studentRows, studentsView, studentView } from './campus-direction.js';
-import { teamHome, teamSub } from './campus-team-home.js';
+import { certificatesFile, diplomasView, directorHome, gradesFile, gradesView, matching, standing, studentChips, studentRows, studentsOf, studentsView, studentView, writeShown } from './campus-direction.js';
+import { teamDates, teamHome } from './campus-team-home.js';
+import { openReminder } from './campus-remind.js';
 
 let tools = null;
 let shown = ''; // la organización o la invitación que está a la vista
@@ -20,7 +25,8 @@ let data = null; // { organization } o { invitation }
 let failed = '';
 let typed = ''; // correos a medio escribir: la sección se vuelve a dibujar al cambiar la cuenta
 let assigning = null; // el curso que se está asignando: { course, everyone, people, dueOn }
-const filter = { text: '', state: '' }; // la búsqueda de «Estudiantes»
+const ALL = { text: '', state: '', course: '', sort: 'name', down: false };
+const filter = { ...ALL }; // la búsqueda de «Estudiantes»
 let gradesOf = ''; // el curso elegido en «Calificaciones»
 let screen = 'organizacion'; // la sección abierta
 let person = ''; // de quién es la página de estudiante
@@ -53,11 +59,12 @@ function invitationView({ name, role, open, full }) {
         <div class="profile-actions"><button class="btn btn-primary" type="submit">${tr('Unirme al equipo', 'Join the team')}</button><p class="profile-status" id="org-status" role="status"></p></div></form>`;
 }
 
-const canOpen = (id) => tools.items().some((item) => item.id === id);
+// El curso en la cuenta de la persona, si hoy lo puede abrir.
+const itemOf = (id) => tools.items().find((item) => item.id === id);
 
 function staffView({ name, directors, joinedAt, open, pausesAt, track, courses }) {
     return pageHead(esc(name), `${tr('En el equipo desde el', 'On the team since')} ${day(joinedAt)}`) + `<div class="uni-stack">${open ? '' : closedNote(pausesAt, false)}
-        ${card('org-courses', tr('Cursos que te asignaron', 'Courses assigned to you'), '', ownCourses(track, courses, canOpen))}
+        ${card('org-courses', tr('Cursos que te asignaron', 'Courses assigned to you'), '', ownCourses(track, courses, itemOf))}
         ${card('org-privacy', tr('Qué ve tu organización', 'What your organization sees'), '', whatTheySee())}
         ${card('org-directors', tr('Quién dirige el equipo', 'Who manages the team'), '', `<ul class="session-list">${directors.map((person) => `<li><span class="session-icon">${tools.icon('user')}</span><div><strong>${esc(person)}</strong></div></li>`).join('')}</ul><p>${small('data-org-leave', tr('Salir del equipo', 'Leave the team'))}</p>`)}</div>`;
 }
@@ -96,22 +103,23 @@ function directorView({ name, plan, seats, used, endsAt, open, pausesAt, link, m
         ${invitations.length ? card('org-pending', tr('Invitaciones pendientes', 'Pending invitations'), '', `<ul class="session-list org-list">${invitations.map(invitationRow).join('')}</ul>`) : ''}</div>`;
 }
 
+// La cuenta de demostración no tiene nombre de persona.
+const hello = () => { const [first] = backend ? holder().split(' ') : ['']; return first ? tr(`Hola, ${esc(first)}`, `Hi, ${esc(first)}`) : ''; };
 // Las secciones de quien dirige. «Mi organización» (#organizacion) es su equipo: invitar, sacar y dar permisos.
 const DIRECTOR_VIEWS = {
-    inicio: (org) => pageHead(esc(org.name), planFacts(org)) + (org.open ? '' : closedNote(org.pausesAt, true)) + directorHome(org, tools),
+    inicio: (org) => (org.open ? '' : closedNote(org.pausesAt, true)) + directorHome(org, tools, planFacts(org), hello()),
     estudiantes(org) {
-        if (!person) return pageHead(tr('Estudiantes', 'Students'), tr('Cómo va cada persona. Abre un nombre para ver sus cursos, notas y entregas.', 'How each person is doing. Open a name to see their courses, grades and submissions.')) + studentsView(org, filter);
-        const { title, back, sub, body: inside } = studentView(org, person, tools);
-        return back + pageHead(title, sub) + inside;
+        if (!person) return pageHead(tr('Estudiantes', 'Students'), tr('Cómo va cada persona. Abre un nombre para ver sus cursos, notas y entregas.', 'How each person is doing. Open a name to see their courses, grades and submissions.')) + studentsView(org, filter, tools);
+        return studentView(org, person, tools, filter);
     },
-    calificaciones: (org) => pageHead(tr('Calificaciones', 'Grades'), tr('Las notas de los cursos que asignaste.', 'Grades for the courses you assigned.')) + gradesView(org, gradesOf),
+    calificaciones: (org) => pageHead(tr('Calificaciones', 'Grades'), tr('Las notas de los cursos que asignaste.', 'Grades for the courses you assigned.')) + gradesView(org, gradesOf, tools),
     asignaciones: ({ track, members }) => pageHead(tr('Asignaciones', 'Course assignments'), track.length ? tr('Asigna cada curso a todo el equipo o a unas personas, con fecha límite.', 'Assign each course to the whole team or to a few people, with a due date.') : '')
         + card('org-courses', tr('Cursos de tu ruta', 'Courses in your track'), '', assigning ? assignForm(assigning, track, members) : coursesCard(track, members)),
-    diplomas: (org) => pageHead(tr('Certificados del equipo', 'Team certificates'), tr('Quién terminó cada curso, con su folio para comprobarlo.', 'Who finished each course, with a number to check it.')) + diplomasView(org),
+    diplomas: (org) => pageHead(tr('Certificados del equipo', 'Team certificates'), tr('Quién terminó cada curso, con su folio para comprobarlo.', 'Who finished each course, with a number to check it.')) + diplomasView(org, tools),
     organizacion: directorView
 };
 const STAFF_VIEWS = {
-    inicio: (org) => pageHead(esc(org.name), teamSub(org)) + (org.open ? '' : closedNote(org.pausesAt, false)) + teamHome(org, tools, canOpen),
+    inicio: (org) => (org.open ? '' : closedNote(org.pausesAt, false)) + teamHome(org, tools, itemOf),
     organizacion: staffView
 };
 
@@ -133,6 +141,25 @@ const paint = () => {
     if (search !== null && $('dir-search')) { $('dir-search').focus(); $('dir-search').setSelectionRange(search, search); }
 };
 
+// Las fechas límite de los cursos que tiene asignados quien mira, para su calendario. Se piden la primera vez que el calendario las busca.
+const dates = new Map(); // organización → sus fechas; vacío mientras llegan
+function keepDates(id, organization) {
+    const next = teamDates(organization);
+    if (JSON.stringify(dates.get(id) ?? []) === JSON.stringify(next)) { dates.set(id, next); return; }
+    dates.set(id, next);
+    datesChanged();
+}
+function readDates() {
+    // En la demostración solo desde el campus del equipo: el personal no es de ninguna organización.
+    const list = backend ? mine() : mine().filter((row) => row.id === space()?.id);
+    for (const { id } of list) {
+        if (dates.has(id)) continue;
+        dates.set(id, []);
+        api('GET', `/api/me/organizations/${encodeURIComponent(id)}`).then(({ organization }) => keepDates(id, organization)).catch(() => { /* se ven al abrir la organización */ });
+    }
+    return list.flatMap(({ id }) => dates.get(id));
+}
+
 let run = 0;
 async function load() {
     const id = shown;
@@ -141,6 +168,7 @@ async function load() {
         const answer = await (isMine(id) ? api('GET', path()) : api('GET', `/api/organizations/invitations/${encodeURIComponent(id)}`));
         if (turn !== run) return;
         [data, failed] = [answer, ''];
+        if (answer.organization) keepDates(id, answer.organization);
     } catch (error) {
         if (turn !== run) return;
         // Con lo que ya se veía no se borra la página: el aviso basta.
@@ -153,7 +181,10 @@ async function load() {
 function open(view, route) {
     const token = view === 'organizacion' && route.rest[0] || '';
     const next = token || space()?.id || '';
-    if (next !== shown) [shown, data, failed, typed, assigning, gradesOf, filter.text, filter.state] = [next, null, '', '', null, '', '', ''];
+    if (next !== shown) {
+        [shown, data, failed, typed, assigning, gradesOf] = [next, null, '', '', null, ''];
+        Object.assign(filter, ALL);
+    }
     if (view !== 'asignaciones') assigning = null;
     [screen, person] = [view, view === 'estudiantes' ? route.id ?? '' : ''];
     return `<div id="org-body">${body()}</div>`;
@@ -270,6 +301,36 @@ async function onClick(event) {
         document.querySelector(`[data-org-assign="${CSS.escape(course)}"]`)?.focus();
         return;
     }
+    if ('orgAll' in set) {
+        for (const input of button.closest('.org-people').querySelectorAll('input')) input.checked = true;
+        Object.assign(assigning, readAssign(button.form));
+        return;
+    }
+    if ('dueIn' in set) {
+        button.form.elements.due.value = addDays(schoolToday(), Number(set.dueIn)).toLocaleDateString('en-CA');
+        Object.assign(assigning, readAssign(button.form));
+        return;
+    }
+    if ('dirState' in set) { filter.state = set.dirState; paintStudents(); document.querySelector(`[data-dir-state="${filter.state}"]`)?.focus(); return; }
+    if ('dirSort' in set) {
+        // La primera vez, lo que más interesa arriba: la A, lo atrasado, lo más avanzado, la mejor nota, lo último.
+        Object.assign(filter, { sort: set.dirSort, down: filter.sort === set.dirSort ? !filter.down : ['done', 'grade', 'last'].includes(set.dirSort) });
+        paintStudents();
+        document.querySelector(`[data-dir-sort="${filter.sort}"]`)?.focus();
+        return;
+    }
+    if ('dirWrite' in set) {
+        const students = studentsOf(organization.members);
+        const people = set.dirWrite === 'late' ? students.filter((row) => standing(row) === 'late') : set.dirWrite === 'shown' ? matching(organization.members, filter) : students.filter((row) => row.id === set.dirWrite);
+        if (people.length) openReminder(organization, people, tools);
+        return;
+    }
+    if ('dirFile' in set) {
+        const { names, rows } = set.dirFile === 'grades' ? gradesFile(organization, gradesOf) : certificatesFile(organization);
+        saveFile(new Blob([toCsv(rows, names)], { type: 'text/csv;charset=utf-8' }), `solara-${set.dirFile === 'grades' ? tr('calificaciones', 'grades') : tr('certificados', 'certificates')}-${schoolToday()}.csv`);
+        tools.toast(tr('Archivo descargado.', 'File downloaded.'), { tone: 'done' });
+        return;
+    }
     if ('orgRenew' in set) {
         if (await ask({ title: tr('¿Cambiar el enlace?', 'Change the link?'), text: tr('El enlace que ya compartiste deja de servir. Quienes ya entraron siguen en el equipo.', 'The link you already shared will stop working. People who have joined stay on the team.'), options: [{ value: true, label: tr('Cambiar el enlace', 'Change the link') }] })) await act(button, tr('Cambiando…', 'Changing…'), () => api('POST', path('/link')), tr('Enlace nuevo listo.', 'New link ready.'), 'org-invite-title');
         return;
@@ -308,11 +369,20 @@ async function onClick(event) {
     }
 }
 
-const paintStudents = () => { if (data?.organization) $('dir-students').innerHTML = studentRows(data.organization.members, filter); };
+function paintStudents() {
+    if (!data?.organization) return;
+    const { members } = data.organization;
+    $('dir-students').innerHTML = studentRows(members, filter, tools);
+    $('dir-chips').innerHTML = studentChips(members, filter);
+    $('dir-write-shown').innerHTML = writeShown(members, filter, tools);
+}
 
 export function setupOrganization(shared) {
     tools = shared;
+    addDates('organizations', readDates);
     document.addEventListener('submit', onSubmit);
+    // Un número del resumen abre «Estudiantes» con ese estado elegido.
+    document.addEventListener('click', (event) => { const show = event.target.closest('#org-body a[data-dir-show]'); if (show) Object.assign(filter, ALL, { state: show.dataset.dirShow }); }, true);
     document.addEventListener('click', onClick);
     document.addEventListener('input', (event) => {
         if (event.target.id === 'org-emails') typed = event.target.value;
@@ -320,7 +390,7 @@ export function setupOrganization(shared) {
     });
     // Lo que se va marcando se guarda: si la sección se vuelve a dibujar, no se pierde.
     document.addEventListener('change', (event) => {
-        if (event.target.id === 'dir-state') { filter.state = event.target.value; paintStudents(); }
+        if (event.target.id === 'dir-by') { filter.course = event.target.value; paintStudents(); }
         if (event.target.id === 'dir-course') { gradesOf = event.target.value; paint(); $('dir-course')?.focus(); }
         const form = event.target.closest('#org-assign');
         if (!form || !assigning) return;

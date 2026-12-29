@@ -26,7 +26,7 @@ export const KINDS = {
     enrolled: ['cap', () => tr('Matrícula', 'Enrollment'), 'courses', 'lime'], certificate: ['award', () => tr('Certificado', 'Certificate'), 'courses', 'lime'],
     team: ['megaphone', () => tr('Aviso del equipo', 'Team notice'), 'team', 'lime'],
     plan: ['flag', () => tr('Tu plan de estudio', 'Your study plan'), 'plan', 'plan'], goal: ['target', () => tr('Tu meta', 'Your goal'), 'plan', 'plan'],
-    assignment: ['task', () => tr('Entrega de tarea', 'Assignment due'), 'tasks', 'coral'], call: ['call', () => tr('Llamada con el equipo', 'Call with the team'), 'calls', 'sky'],
+    assignment: ['task', () => tr('Entrega de tarea', 'Assignment due'), 'tasks', 'coral'], due: ['flag', () => tr('Fecha límite del curso', 'Course due date'), 'tasks', 'coral'], call: ['call', () => tr('Llamada con el equipo', 'Call with the team'), 'calls', 'sky'],
     note: ['notes', () => tr('Nota', 'Note'), 'mine', 'sand'], event: ['calendar', () => tr('Evento', 'Event'), 'mine', 'sage'], todo: ['todo', () => tr('Pendiente', 'To-do'), 'mine', 'lilac'],
     outing: ['outing', () => tr('Salida de campo', 'Field outing'), 'mine', 'sage']
 };

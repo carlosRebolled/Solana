@@ -139,9 +139,8 @@ test('el campus de quien dirige: resumen, estudiantes con búsqueda, una persona
     await page.locator('#dir-search').fill('nadie');
     await expect(page.locator('#dir-students')).toContainText('Nadie coincide');
     await page.locator('#dir-search').fill('LUIS');
-    await page.locator('#dir-state').selectOption('finished');
-    await expect(rows).toHaveCount(0);
-    await page.locator('#dir-state').selectOption('late');
+    await page.locator('[data-dir-state="late"]').click();
+    await expect(page.locator('[data-dir-state="late"]')).toHaveAttribute('aria-pressed', 'true');
     await rows.getByRole('link', { name: 'Luis Vega' }).click();
     await expect(page.locator('#view-title')).toHaveText('Luis Vega');
     for (const text of ['Diseño <de> campo', '2 de 4 clases', 'nota 65 / 100', 'Por reforzar: Notas de campo', 'Bitácora', 'entregada, por revisar', 'Atrasado']) await expect(page.locator('#org-body')).toContainText(text);
@@ -160,12 +159,53 @@ test('el campus de quien dirige: resumen, estudiantes con búsqueda, una persona
     }
 });
 
+test('quien dirige filtra desde el resumen, ordena, prepara un correo y descarga las notas', async ({ page }) => {
+    await page.addInitScript(() => { localStorage.setItem('solara-demo-session', '{"account":"demo"}'); localStorage.setItem('solara-campus-space', 'demo-direccion'); });
+    await page.goto('/campus.html#inicio');
+    await page.locator('.dir-state [data-dir-show="late"]').click();
+    const rows = page.locator('[data-student]');
+    await expect(rows).toHaveCount(2);
+    await page.locator('[data-dir-write="shown"]').click();
+    const box = page.locator('.remind-dialog');
+    // A varias personas, en copia oculta; se abre en el correo de quien dirige y Solara no manda nada.
+    await expect(box.locator('[data-mail]')).toHaveAttribute('href', /^mailto:\?bcc=[^&]*jo%40example\.com[^&]*&subject=/);
+    await box.locator('textarea').fill('Hola & adiós');
+    await expect(box.locator('[data-mail]')).toHaveAttribute('href', /body=Hola%20%26%20adi%C3%B3s$/);
+    await page.keyboard.press('Escape');
+    await expect(box).toHaveCount(0);
+    await page.locator('[data-dir-state=""]').click();
+    await expect(rows).toHaveCount(7);
+    await page.locator('[data-dir-sort="grade"]').click();
+    await expect(rows.first()).toContainText('Lena K.');
+    await expect(page.locator('th[aria-sort="descending"]')).toContainText('Nota promedio');
+    // En la página de una persona se pasa a la siguiente en ese mismo orden.
+    await rows.first().getByRole('link', { name: 'Lena K.' }).click();
+    await page.getByRole('link', { name: /^Siguiente:/ }).click();
+    await expect(page.locator('#view-title')).not.toHaveText('Lena K.');
+    await page.goto('/campus.html#calificaciones');
+    const waiting = page.waitForEvent('download');
+    await page.locator('[data-dir-file="grades"]').click();
+    const file = await waiting;
+    expect(file.suggestedFilename()).toMatch(/^solara-calificaciones-.*\.csv$/);
+    const text = readFileSync(await file.path(), 'utf8');
+    expect(text).toContain('Estudiante,Correo,Fundamentos de trabajo de campo,Lectura del paisaje,Promedio');
+    expect(text).toContain('Theo L.,theo@example.com,Atrasado,—,'.replace('—', ''));
+});
+
+test('las fechas de los cursos asignados salen en el calendario del campus del equipo', async ({ page }) => {
+    await page.addInitScript(() => { localStorage.setItem('solara-demo-session', '{"account":"demo"}'); localStorage.setItem('solara-campus-space', 'demo-equipo'); });
+    await page.goto('/campus.html#calendario');
+    await expect(page.locator('#campus-main')).toContainText('Fecha límite del curso');
+});
+
 test('el campus del estudiante de un equipo empieza por su curso asignado y no abre lo de dirección', async ({ page }) => {
     const { routes, organizations } = camp('staff');
     await open(page, '', { routes, organizations });
     await expect(page.locator('.campus-brand small')).toHaveText('Campus del equipo');
-    await expect(page.locator('#org-body')).toContainText('Cursos que te asignaron');
+    await expect(page.locator('#org-body')).toContainText('Tu ruta');
     await expect(page.locator('#org-body')).toContainText('Notas de campo');
+    // Lo que falta para el certificado: las clases y el examen, no la bitácora.
+    await expect(page.locator('.team-steps li')).toHaveCount(2);
     await expect(page.locator('.org-nav [data-view="calificaciones"]:visible')).toHaveCount(0);
     await page.goto('/campus.html#calificaciones');
     await expect(page.locator('#org-body')).toContainText('es de quien dirige la organización');
