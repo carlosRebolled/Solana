@@ -27,15 +27,15 @@ const watch = (page) => {
     return errors;
 };
 
-test('iPhone con unos años: cada página abre sin fallos y «Configuración» cambia el idioma', async ({ page }) => {
+test('iPhone con unos años: cada página abre sin fallos y el menú cambia el idioma', async ({ page }) => {
     const errors = watch(page);
     await page.addInitScript(oldSafari);
     for (const path of ['/catalogo.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/organizaciones.html', '/login.html', '/certificado.html', '/pago.html', '/']) {
         await page.goto(path);
         await expect(page.locator('h1:visible').first()).toBeVisible();
     }
-    await page.locator('#settings-toggle').click();
-    await page.locator('#settings-panel').getByRole('button', { name: 'English' }).click();
+    await page.locator('#navigation-toggle').click();
+    await page.locator('#language-switch').getByRole('button', { name: 'English' }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     expect(errors).toEqual([]);
 });

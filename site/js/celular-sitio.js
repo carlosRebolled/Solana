@@ -22,6 +22,11 @@ $('menu-search').addEventListener('click', () => $('search-input')?.focus());
 // Un momento después: el toque que cierra el menú también cerraría el panel (settings.js).
 $('menu-settings').addEventListener('click', () => setTimeout(() => $('settings-toggle').click()));
 
+// El idioma, que en la computadora va junto a «Configuración», en el celular está dentro del menú: arriba no cabe.
+const languages = $('language-switch');
+const placeLanguages = () => { if (phone.matches) $('menu-account').before(languages); else $('settings-toggle').after(languages); };
+if (languages) { placeLanguages(); phone.addEventListener('change', () => { placeLanguages(); dispatchEvent(new Event('resize')); }); } // el encabezado se mide otra vez (settings.js)
+
 // En el pago, los botones redondos («Ayuda» y «Subir») se apartan mientras tapan el total, las condiciones, un aviso, la tarjeta o un botón de pagar.
 const under = new Set();
 const watch = new IntersectionObserver((entries) => {

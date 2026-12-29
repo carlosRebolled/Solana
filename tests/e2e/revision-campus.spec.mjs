@@ -87,10 +87,10 @@ for (const [width, hash, part] of [[1440, '#pagos', '.campus-two'], [1100, '#pag
     });
 }
 
-test('con la letra al 175 % a 1100 px, «Configuración» no se encima con «Cerrar sesión» en el menú', async ({ page }) => {
+test('con la letra al 175 % a 1100 px, «Configuración» y el idioma no se enciman con «Cerrar sesión» en el menú', async ({ page }) => {
     await page.setViewportSize({ width: 1100, height: 900 });
     await demo(page, '#inicio', { ...big, 'solara-language': '["es"]' });
-    const [text, out] = [await box(page.locator('#settings-toggle .campus-chevron')), await box(page.locator('#campus-logout'))];
+    const [text, out] = [await box(page.locator('#language-switch')), await box(page.locator('#campus-logout'))];
     expect(text.right <= out.left || out.top >= text.bottom).toBe(true);
 });
 

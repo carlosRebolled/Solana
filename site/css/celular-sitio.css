@@ -69,6 +69,12 @@ html:root body.ui #sales-header #menu-settings { --m-icon: var(--d-icon-gear); }
 html:root body.ui #sales-header #main-navigation > #menu-settings { border-bottom: 0; }
 html:root body.ui #sales-header #main-navigation > #menu-account { justify-content: center; min-height: 50px; margin-top: 8px; padding: 10px 20px; border: 0; border-radius: var(--m-btn); background: var(--d-accent); color: var(--d-accent-ink); font: 600 1rem/1.2 var(--d-font); letter-spacing: 0; text-align: center; }
 
+/* Idioma: arriba no cabe, así que va en el menú, antes de la cuenta. */
+html:root body.ui #sales-header .nav-actions > .d-lang { display: none; }
+html:root body.ui #sales-header #main-navigation > .d-lang:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; height: auto; margin: 8px 0 4px; padding: 4px; }
+html:root body.ui #sales-header #main-navigation > .d-lang button { height: auto; min-height: 44px; font-size: 0.9375rem; }
+html:root body.ui #sales-header #main-navigation > .d-lang .d-lang-name { display: inline; }
+
 /* ── Buscador ── su fila y, al tocarla, la pantalla entera: el campo arriba y los resultados debajo. */
 html:root body.ui #sales-header .d-search { position: static; order: 10; flex: 0 0 100%; box-sizing: border-box; min-width: 0; height: var(--m-search-h); padding: 0 0 10px; }
 html:root body.ui #sales-header .d-search-field { height: 46px; padding: 0 10px 0 16px; border-radius: 999px; background: var(--d-alt); box-shadow: none; }

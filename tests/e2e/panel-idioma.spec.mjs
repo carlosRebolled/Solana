@@ -29,7 +29,7 @@ const go = async (page, hash) => { await page.evaluate((value) => { location.has
 const dialog = (page) => page.locator('#adm-dialog');
 
 const SECTIONS = {
-    admin: { panel: 'Hi', tareas: 'Team agenda', cursos: 'Courses and lessons', entregas: 'Submissions', escuelas: 'Schools and paths', archivos: 'Images, videos and logos', blog: 'Blog', personas: 'People', interesados: 'Waitlist', chat: 'Chat', llamadas: 'Calls', notificaciones: 'Notifications', mensajes: 'Messages', correos: 'Emails', pedidos: 'Orders', cupones: 'Coupons', convenios: 'Agreements and scholarships', textos: 'Site texts', ajustes: 'Site settings', registro: 'Activity log' },
+    admin: { panel: 'Hi', tareas: 'Team agenda', cursos: 'Courses and lessons', entregas: 'Submissions', escuelas: 'Schools and paths', archivos: 'Images, videos and logos', blog: 'Blog', personas: 'People', interesados: 'Waitlist', chat: 'Chat', llamadas: 'Calls', notificaciones: 'Notifications', mensajes: 'Messages', correos: 'Emails', pedidos: 'Orders', cupones: 'Coupons', convenios: 'Agreements and scholarships', organizaciones: 'Organizations', textos: 'Site texts', ajustes: 'Site settings', registro: 'Activity log' },
     editor: { panel: 'Hi', tareas: 'Team agenda', cursos: 'Courses and lessons', entregas: 'Submissions', escuelas: 'Schools and paths', archivos: 'Images, videos and logos', blog: 'Blog', chat: 'Chat', llamadas: 'Calls', notificaciones: 'Notifications', mensajes: 'Messages' }
 };
 for (const [role, sections] of Object.entries(SECTIONS)) {
@@ -62,7 +62,7 @@ for (const [role, sections] of Object.entries(SECTIONS)) {
 test('los formularios de crear abren en inglés, con el campo en inglés primero', async ({ page }) => {
     await page.goto('/admin.html?demo=admin');
     await expect(page.locator('#adm-main h1')).toContainText('Hi');
-    for (const section of ['cursos', 'blog', 'notificaciones', 'cupones', 'convenios', 'correos', 'personas']) {
+    for (const section of ['cursos', 'blog', 'notificaciones', 'cupones', 'convenios', 'organizaciones', 'correos', 'personas']) {
         await go(page, `#/${section}?nuevo=1`);
         await expect(dialog(page), section).toBeVisible();
         await expect.poll(() => inSpanish(page, '#adm-dialog'), section).toEqual([]);

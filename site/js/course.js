@@ -1,7 +1,7 @@
 // 25–29 · Ficha de curso. app.js gestiona el reproductor, el progreso y el carrito;
 // este módulo añade el hero, el temario por clases, la vista previa, el equipo y las opiniones.
 import { courses, findCourse, findPath, pathsForCourse, schools, waves, isForSale, saleState } from './data.js';
-import { $, t, tr, esc, params, courseText, lessonVideo, videoDuration, icons, onLanguage, setTitle, readProgress, link, price, levelText, lessonsText, courseCardUI, getSession, loginToEnrollNotice, notifiedCourses } from './ui.js';
+import { $, t, tr, esc, params, courseText, lessonVideo, videoDuration, icons, onLanguage, setTitle, readProgress, link, price, savings, regularMark, savingsMark, levelText, lessonsText, courseCardUI, getSession, loginToEnrollNotice, notifiedCourses } from './ui.js';
 import { calm } from './motion.js';
 import { isLessonUnlocked, hasAccess, continueCourse } from './entitlements.js';
 import { launchText, shortDate } from './course-sale.js';
@@ -227,7 +227,10 @@ const forSale = () => isForSale(course);
 // anticipado, el regular tachado y la fecha de lanzamiento) o Disponible (precio regular; el día del
 // lanzamiento de un Early Bird todavía con el anticipado).
 function offer() {
-    const regular = course.regularPrice ? ` <s class="buy-regular" aria-label="${tr('Precio regular', 'Regular price')} ${price(course.regularPrice)}">${price(course.regularPrice)}</s>` : '';
+    const saved = savings(course);
+    const marks = saved ? `${regularMark(course)} ${savingsMark(course)} ` : '';
+    const youSave = saved ? tr(`Ahorras ${price(saved.amount)}`, `Save ${price(saved.amount)}`) : tr('Precio especial', 'Special price');
+    const until = (es, en) => `${marks}<span class="buy-until">${esc(tr(es, en))}</span>`;
     if (state() === 'soon') {
         const asked = notifiedCourses().has(course.id);
         return {
@@ -239,13 +242,13 @@ function offer() {
     }
     if (state() === 'presale') {
         return {
-            price: price(course.price), badge: 'Early Bird', note: `${regular} ${esc(tr(`Precio especial hasta el ${launch()}. Ese día se abren las clases.`, `Special price until ${launch()}. Lessons open that day.`))}`,
+            price: price(course.price), badge: 'Early Bird', note: until(`${youSave} hasta el ${launch()}. Ese día se abren las clases.`, `${youSave} until ${launch()}. Lessons open that day.`),
             button: tr('Matricularme con precio Early Bird', 'Enroll at the Early Bird price'), sticky: `${price(course.price)} · Early Bird`, stickyButton: tr('Matricularme', 'Enroll')
         };
     }
     if (course.regularPrice) {
         return {
-            price: price(course.price), badge: 'Early Bird', note: `${regular} ${esc(tr('Hoy es el último día con precio Early Bird.', 'Today is the last day at the Early Bird price.'))}`,
+            price: price(course.price), badge: 'Early Bird', note: until(`${youSave}: hoy es el último día con precio Early Bird.`, `${youSave}: today is the last day at the Early Bird price.`),
             button: tr('Matricularme ahora', 'Enroll now'), sticky: price(course.price), stickyButton: tr('Matricularme', 'Enroll')
         };
     }

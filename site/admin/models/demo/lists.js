@@ -105,7 +105,7 @@ export function listRoutes({ route, authorize, fail, notFound, commit, paginate,
         const lessonName = () => { const lesson = data.lessons.find((row) => row.id === target); return lesson ? `${data.courses.find((course) => course.id === lesson.course_id)?.[title]} · ${lesson[title]}` : null; };
         const names = {
             user: () => find(data.users, 'full_name'), course: () => find(data.courses, title), lesson: () => find(data.courses, title) ?? lessonName(), school: () => find(data.schools, title), path: () => find(data.paths, title),
-            post: () => find(data.posts, title), lead: () => find(data.leads, 'name'), subscriber: () => find(data.subscribers, 'name'), syllabus: () => find(data.syllabus, 'name'), feedback: () => find(data.feedback, 'name'), mail: () => find(data.mails, 'to_name') ?? find(data.mails, 'to_email'), agreement: () => find(data.agreements, 'institution'),
+            post: () => find(data.posts, title), lead: () => find(data.leads, 'name'), subscriber: () => find(data.subscribers, 'name'), syllabus: () => find(data.syllabus, 'name'), feedback: () => find(data.feedback, 'name'), mail: () => find(data.mails, 'to_name') ?? find(data.mails, 'to_email'), agreement: () => find(data.agreements, 'institution'), organization: () => find(data.organizations, 'name'),
             notification: () => find(data.notifications, title), call: () => callPerson(target), chat: () => userName(data, data.chats?.find((chat) => chat.id === target)?.userId)?.full_name ?? null, task: () => find(data.tasks, 'title'), review: () => reviewName(data, target, language)
         };
         if (['assignment', 'submission'].includes(area)) return names.course() ?? coursework.targetName(area, target, language);
@@ -129,7 +129,7 @@ export function listRoutes({ route, authorize, fail, notFound, commit, paginate,
     });
     // Boletín del blog y programas pedidos.
     const syllabusRows = (data) => data.syllabus.map((row) => ({ ...row, ...titles(data, row.course_id, 'course_title') }));
-    route('GET', '/api/admin/subscribers', () => { authorize('leads'); const data = load(); return { subscribers: data.subscribers, syllabus: syllabusRows(data) }; });
+    route('GET', '/api/admin/subscribers', () => { authorize('leads'); const data = load(); return { subscribers: data.subscribers.map((row) => ({ ...row, user_id: data.users.find((user) => user.email === row.email)?.id ?? null })), syllabus: syllabusRows(data) }; });
     route('PUT', '/api/admin/subscribers/:id', ({ id }, body) => {
         const user = authorize('leads');
         if (!['active', 'left'].includes(body.status)) fail(400, '«status» debe ser uno de: active, left.', 'status');

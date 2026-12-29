@@ -5,7 +5,7 @@ import { pick } from './language.js';
 import { STAMP_PLACES } from '../../js/stamp-places.js';
 
 // La lámina de cada sección vacía, por su puesto en la lista. Fija, para que no distraiga.
-export const SECTION_STAMP = { tareas: 6, chat: 4, mensajes: 1, notificaciones: 6, correos: 2, blog: 5, interesados: 3, pedidos: 0, cupones: 3, convenios: 0, cursos: 5, personas: 4, entregas: 2, llamadas: 5 };
+export const SECTION_STAMP = { tareas: 6, chat: 4, mensajes: 1, notificaciones: 6, correos: 2, blog: 5, interesados: 3, pedidos: 0, cupones: 3, convenios: 0, organizaciones: 1, cursos: 5, personas: 4, entregas: 2, llamadas: 5 };
 
 // El sello de hoy: cambia con el día de Costa Rica («2026-12-23»).
 export const stampOfDay = (date) => Math.round(Date.parse(`${date}T00:00:00Z`) / 864e5) % STAMP_PLACES.length;

@@ -13,7 +13,7 @@ export function nextOnPaths(items) {
     return list.filter((entry, index) => list.findIndex((other) => other.course.id === entry.course.id) === index);
 }
 
-// «Abre el 30 de enero de 2027 · USD 29», «USD 39» o «Próximamente».
+// «Abre el 30 de enero de 2027 · $29 USD», «$39 USD» o «Próximamente».
 export function saleSummary(course) {
     if (!isForSale(course)) return tr('Próximamente', 'Coming soon');
     const date = saleState(course) === 'presale' ? launchText(course.launchDate, lang()) : '';

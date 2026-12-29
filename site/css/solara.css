@@ -1,5 +1,5 @@
 /* ── Diseño de Solara (2026) ───────────────────────────────────────────────────────────────────────
-   Base común a todas las páginas públicas: letras (Newsreader para títulos, Inter para el resto),
+   Base común a todas las páginas públicas: letras (ZT Nature para títulos, Inter para el resto),
    colores de cada modo, encabezado con «Configuración», pie de página y piezas que se repiten
    (botones, etiquetas, tarjetas, secciones). Se carga al final, después de theme.css y a11y.css.
    Cada página tiene además su propio archivo (solara-portada.css, solara-curso.css, …).
@@ -7,7 +7,7 @@
    #D9EE92). Claro, Negro y Café usan las mismas piezas con su propia paleta. */
 
 :root {
-    --d-font-title: 'Newsreader', 'Newsreader provisional', Georgia, serif;
+    --d-font-title: 'ZT Nature', 'ZT Nature provisional', system-ui, sans-serif;
     --d-font: 'Inter', 'Inter provisional', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --d-bg: #005044;            /* fondo de sección principal */
     --d-alt: #26332F;           /* fondo de sección alterna */
@@ -134,7 +134,21 @@ html:root .d-top .nav-actions { position: relative; display: flex; flex: none; a
 
 /* Botones del encabezado */
 html:root .d-top :is(.d-settings-btn, .d-login, .d-icon-btn, .d-menu-btn) { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; min-height: 36px; margin: 0; padding: 0 14px; border: 1px solid transparent; border-radius: var(--d-radius-btn); font: 500 0.75rem/1 var(--d-font); text-decoration: none; cursor: pointer; white-space: nowrap; transition: border-color .2s, color .2s, background-color .2s; }
-html:root .d-top .d-settings-btn { border-color: var(--d-line-strong); background: transparent; color: var(--d-muted); }
+html:root .d-top .d-settings-btn { width: 36px; padding: 0; border-color: var(--d-line-strong); background: transparent; color: var(--d-muted); }
+/* «Configuración» es solo su ícono; el nombre sigue para quien usa lector de pantalla. */
+html:root .d-top .d-settings-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Idioma: español e inglés con su bandera, junto a «Configuración» (settings.js marca el que está en uso). */
+.d-lang { box-sizing: border-box; display: inline-flex; flex: none; align-items: center; gap: 2px; height: 36px; padding: 2px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); }
+.d-lang[hidden] { display: none; }
+html:root body .d-lang button { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 30px; height: 30px; min-height: 30px; margin: 0; padding: 0 9px; border: 0; border-radius: calc(var(--d-radius-btn) - 3px); background: transparent; box-shadow: none; color: var(--d-muted); font: 500 0.75rem/1 var(--d-font); letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: pointer; }
+html:root body .d-lang button:hover { background: transparent; color: var(--d-text); }
+html:root body .d-lang button[aria-pressed="true"] { background: var(--d-accent); color: var(--d-accent-ink); font-weight: 600; }
+.d-flag { flex: none; width: 21px; height: 14px; border-radius: 3px; background: center / 100% 100% no-repeat; box-shadow: 0 0 0 1px rgb(0 0 0 / .25); forced-color-adjust: none; }
+.d-lang [data-value="en"] .d-flag { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 20' preserveAspectRatio='none'%3E%3Cpath fill='%23fff' d='M0 0h30v20H0z'/%3E%3Cpath stroke='%23B22234' stroke-width='1.538' d='M0 0.77h30M0 3.85h30M0 6.92h30M0 10.00h30M0 13.08h30M0 16.15h30M0 19.23h30'/%3E%3Cpath fill='%233C3B6E' d='M0 0h13v10.77H0z'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='2.2' cy='2' r='.7'/%3E%3Ccircle cx='5' cy='2' r='.7'/%3E%3Ccircle cx='7.8' cy='2' r='.7'/%3E%3Ccircle cx='10.6' cy='2' r='.7'/%3E%3Ccircle cx='3.6' cy='5.2' r='.7'/%3E%3Ccircle cx='6.4' cy='5.2' r='.7'/%3E%3Ccircle cx='9.2' cy='5.2' r='.7'/%3E%3Ccircle cx='2.2' cy='8.4' r='.7'/%3E%3Ccircle cx='5' cy='8.4' r='.7'/%3E%3Ccircle cx='7.8' cy='8.4' r='.7'/%3E%3Ccircle cx='10.6' cy='8.4' r='.7'/%3E%3C/g%3E%3C/svg%3E"); }
+.d-lang [data-value="es"] .d-flag { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 20' preserveAspectRatio='none'%3E%3Cpath fill='%23AA151B' d='M0 0h30v20H0z'/%3E%3Cpath fill='%23F1BF00' d='M0 5h30v10H0z'/%3E%3Cpath fill='%23AA151B' d='M7 7.5h4v3.2a2 2 0 0 1-4 0z'/%3E%3C/svg%3E"); }
+@media (max-width: 1300px) { .d-top .d-lang-name { display: none; } html:root body .d-top .d-lang button { padding-inline: 5px; } }
+.d-top.is-tight .d-lang-name { display: none; }
+html:root body .d-top.is-tight .d-lang button { padding-inline: 5px; }
 html:root .d-top .d-settings-btn:hover, html:root .d-top .d-settings-btn[aria-expanded="true"] { border-color: var(--d-accent); color: var(--d-text); }
 html:root .d-top .d-login { padding-inline: 16px; background: var(--d-accent); color: var(--d-accent-ink); font-size: 0.8125rem; font-weight: 600; }
 html:root .d-top .d-login:hover { background: var(--d-accent-hover); }
@@ -257,8 +271,7 @@ html:root[data-theme="black"] .d-search-mark { filter: grayscale(1) brightness(1
     .d-nav { gap: 12px; }
 }
 @media (max-width: 620px) {
-    html:root .d-top .d-settings-btn { width: 36px; padding: 0; }
-    html:root .d-top .d-settings-text, html:root .d-top .d-login .account-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    html:root .d-top .d-login .account-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     html:root .d-top .d-login { width: 36px; padding: 0; }
     html:root .d-top .nav-actions { gap: 6px; }
     html:root .d-top .d-menu-btn { padding-inline: 12px; }
@@ -276,8 +289,7 @@ html:root .d-top.is-compact #main-navigation { position: absolute; top: 100%; le
 html:root .d-top.is-compact:has(#navigation-toggle[aria-expanded="true"]) #main-navigation { display: flex; }
 html:root .d-top.is-compact #main-navigation a { padding: 14px 0; border-bottom: 1px solid var(--d-line); font-size: 0.9375rem; }
 html:root .d-top.is-compact .d-nav { gap: 12px; }
-html:root .d-top.is-tight .d-settings-btn { width: 36px; padding: 0; }
-html:root .d-top.is-tight .d-settings-text, html:root .d-top.is-tight .d-login .account-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html:root .d-top.is-tight .d-login .account-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 html:root .d-top.is-tight .d-login { width: 36px; padding: 0; }
 html:root .d-top.is-tight .nav-actions { gap: 6px; }
 html:root .d-top.is-tight .d-menu-btn { padding-inline: 12px; }
@@ -648,13 +660,14 @@ html:root[data-a11y-calm] .fav-btn.is-popping svg { animation: none; }
 
 /* Pestaña deslizante de los menús de opciones (slider-tabs.js): el fondo de la opción elegida se
    mueve a la nueva. Sin JavaScript, el botón elegido conserva su propio fondo. */
-.d-segment, #level-filter { position: relative; }
+.d-segment, .d-lang, #level-filter { position: relative; }
 #level-filter { flex-wrap: wrap; max-width: 100%; }
 .seg-thumb { position: absolute; top: 0; left: 0; z-index: 0; border-radius: var(--d-radius-xs); background: var(--d-accent); pointer-events: none; transition: transform 320ms cubic-bezier(.3, .8, .25, 1), width 320ms cubic-bezier(.3, .8, .25, 1), height 320ms ease, opacity 160ms, background-color 400ms ease; }
 #level-filter > .seg-thumb { border-radius: var(--d-radius-sm); }
 .seg-thumb.is-still { transition: none; }
 .has-thumb > button { position: relative; z-index: 1; transition: color 240ms ease; }
 html:root body .has-thumb.has-thumb > button[aria-pressed="true"] { background: transparent; }
+.d-lang > .seg-thumb { border-radius: calc(var(--d-radius-btn) - 3px); }
 @media (prefers-reduced-motion: reduce) { .seg-thumb { transition: none; } }
 html:root[data-a11y-calm] .seg-thumb { transition: none; }
 
@@ -704,3 +717,39 @@ html:root .buy-card[data-owned="true"] #buy-price { color: var(--d-accent); }
 @media (forced-colors: active) {
     html:root .d-top #open-cart::before, .d-settings-icon, .d-btn.is-arrow::after, .d-more::after { forced-color-adjust: none; background: CanvasText !important; }
 }
+
+/* ── Precio con ahorro ── El Early Bird: el precio regular tachado con una línea que se nota, el de hoy en grande y el ahorro en un
+   recuadro de otro color que los botones y las etiquetas (salePrice y savingsMark, en ui.js). En línea por defecto; en las tarjetas
+   va en tres renglones: el de antes, el de hoy con su ahorro, y hasta cuándo. */
+html:root { --deal: #EBB66E; --deal-ink: #1F2A27; }
+html:root[data-theme="light"] { --deal: #7A3B08; --deal-ink: #FFFFFF; }
+html:root[data-theme="brown"] { --deal: #D9EE92; --deal-ink: #2A2121; }
+html:root body .deal { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; vertical-align: middle; }
+html:root body .deal > * { white-space: nowrap; }
+html:root body s.deal-was.deal-was.deal-was { margin: 0; color: var(--d-text); font-family: var(--d-font); font-weight: 500; letter-spacing: 0; text-decoration: line-through 2px var(--deal); }
+html:root body b.deal-save.deal-save { display: inline-block; padding: 3px 7px; border-radius: 6px; background: var(--deal); color: var(--deal-ink); font: 700 0.8125rem/1.2 var(--d-font); letter-spacing: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+html:root body .deal-until.deal-until { color: var(--d-muted); font: 500 0.75rem/1.4 var(--d-font); letter-spacing: 0; white-space: normal; }
+html:root body b.deal-save.deal-save > span:not(.sr-only) { color: inherit; font: inherit; }
+/* En cuadrícula, para que el bloque mida lo que el precio de hoy con su ahorro y el botón quepa al lado. */
+html:root body :is(.home-course-price, .cat-price, .co-pick-foot, .sheet-stats) .deal { display: inline-grid; grid-template-columns: auto auto; justify-content: start; }
+html:root body :is(.home-course-price, .cat-price, .co-pick-foot, .sheet-stats) .deal > .deal-was { grid-column: 1 / -1; order: -1; font-size: 1rem; line-height: 1.3; }
+html:root body .deal > .deal-until { grid-column: 1 / -1; }
+html:root body .deal > .deal-save { justify-self: start; }
+html:root body :is(.home-course-price, .cat-price, .co-pick-foot) .deal-save.deal-save { font-size: 0.9375rem; }
+html:root body.home-ui .home-course-price .deal-now { font-size: 1.5rem; line-height: 1.2; }
+html:root body.campus-ui .cat-price .deal { justify-content: end; text-align: right; }
+
+/* Ficha del curso: el mismo orden, más grande. */
+html:root body.course-ui #main .buy-card .buy-price:has(.deal-save) { flex-flow: row wrap; align-items: center; gap: 4px 12px; }
+html:root body.course-ui .buy-card .buy-price:has(.deal-save) > #buy-price-note { display: contents; }
+html:root body.course-ui #main .buy-card .buy-price .deal-was { flex: 0 0 auto; order: -5; font-size: 1.25rem; line-height: 1.3; }
+html:root body.course-ui #main .buy-card .buy-price:has(.deal-save) .buy-badge { order: -4; align-self: center; margin: 0; }
+html:root body.course-ui #main .buy-card .buy-price:has(.deal-save)::before { content: ""; flex: 0 0 100%; order: -3; }
+html:root body.course-ui #main .buy-card .buy-price:has(.deal-save) #buy-price { order: -2; font-size: min(2.5rem, 11vw); line-height: 1.1; }
+html:root body.course-ui #main .buy-card .buy-price .deal-save { order: -1; color: var(--deal-ink); padding: 6px 10px; border-radius: 8px; font-size: 1.125rem; }
+html:root body.course-ui #main .buy-card .buy-price .buy-until { flex: 0 0 100%; color: var(--d-text); font: 500 0.875rem/1.5 var(--d-font); }
+
+/* Resumen del pago: el precio de antes, encima del que se cobra. */
+html:root body.checkout-ui .co-item-price:has(.deal-was) { display: grid; grid-template-columns: auto auto; align-items: center; justify-content: end; gap: 4px 6px; text-align: right; }
+html:root body.checkout-ui .co-item-price > :last-child:not(:first-child) { grid-column: 1 / -1; font-size: 0.9375rem; }
+html:root body.checkout-ui .co-item-price .deal-save.deal-save { padding: 2px 5px; font-size: 0.75rem; }

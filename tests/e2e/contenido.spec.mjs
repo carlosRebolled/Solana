@@ -43,9 +43,8 @@ async function withServer(page, { posts = [bird, plain], head = '' } = {}) {
 
 async function setLanguage(page, language) {
     await page.waitForLoadState('networkidle');
-    await page.locator('#settings-toggle').click();
-    await page.locator(`#settings-panel [data-group="language"] [data-value="${language}"]`).click();
-    await page.keyboard.press('Escape');
+    await page.locator(`#language-switch [data-value="${language}"]`).dispatchEvent('click'); // en el celular está dentro del menú
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
 }
 
 const headContent = (page, selector) => page.$$eval(selector, (nodes) => nodes.map((node) => node.content ?? node.href));
@@ -206,6 +205,46 @@ test.describe('artículo sin JavaScript', () => {
 });
 
 test.describe('boletín', () => {
+    test('con la sesión abierta: el correo de la cuenta ya está puesto, y después se quita ahí mismo', async ({ page }) => {
+        await withServer(page);
+        const sent = [];
+        let on = false;
+        await page.route('**/api/me', (route) => route.fulfill({ json: { user: { id: 'u1', name: 'Ana Mora', email: 'ana@example.com', role: 'student' }, enrollments: [], purchases: [], state: {} } }));
+        await page.route('**/api/newsletter', (route) => {
+            const method = route.request().method();
+            if (method === 'GET') return route.fulfill({ json: { subscribed: on } });
+            on = method === 'POST';
+            sent.push([method, route.request().postDataJSON()?.email]);
+            return route.fulfill({ json: { ok: true, mail: true } });
+        });
+        await page.goto('/blog.html');
+        const [form, own, email] = ['#blog-newsletter', '#newsletter-own', '#newsletter-email'].map((id) => page.locator(id));
+        await expect(email).toHaveValue('ana@example.com');
+        await expect(page.locator('#newsletter-name')).toHaveValue('Ana Mora');
+        await expect(email).not.toBeEditable();
+        await expect(page.locator('#newsletter-email-own')).toHaveText('Es el correo de tu cuenta.');
+        await form.locator('[name="consent"]').check();
+        await page.getByRole('button', { name: 'Suscribirme' }).click();
+        await expect(own).toContainText('ana@example.com');
+        await expect(form).toBeHidden();
+        // Al volver a entrar sigue diciendo que está suscrito.
+        await page.reload();
+        await own.getByRole('button', { name: 'Quitar mi suscripción' }).click();
+        await expect(form).toBeVisible();
+        await expect(page.locator('#newsletter-message')).toContainText('Ya no recibirás el boletín.');
+        await expect(email).toHaveValue('ana@example.com');
+        expect(sent).toEqual([['POST', 'ana@example.com'], ['DELETE', undefined]]);
+    });
+
+    test('la baja desde un correo se confirma con un botón', async ({ page }) => {
+        await page.goto('/blog.html?baja=abc');
+        await expect(page.locator('#blog-newsletter')).toBeHidden();
+        const box = page.locator('#newsletter-leave');
+        await expect(box).toBeInViewport();
+        await box.getByRole('button', { name: 'Darme de baja' }).click();
+        await expect(box).toHaveText('Listo. Ya no recibirás el boletín.');
+    });
+
     test('el error queda unido al campo y se quita al corregirlo', async ({ page }) => {
         await page.goto('/blog.html');
         const email = page.locator('#newsletter-email');
@@ -267,7 +306,8 @@ test.describe('boletín', () => {
         await page.locator('#blog-newsletter [name="consent"]').check();
         await page.locator('#newsletter-email').fill('persona@example.com');
         await page.getByRole('button', { name: 'Suscribirme' }).click();
-        await expect(page.locator('#newsletter-message')).toHaveText('¡Listo! Ya estás en la lista del boletín.');
+        await expect(page.locator('#newsletter-message')).toHaveText(/^¡Listo! Te avisaremos por correo cuando haya un artículo nuevo\. .*darte de baja/);
+        await expect(page.locator('#newsletter-own')).toBeHidden();
         expect([sent.name, sent.email, sent.consent]).toEqual(['Ana Mora', 'persona@example.com', true]);
     });
 });
@@ -277,6 +317,7 @@ test.describe('«Escríbenos»', () => {
     const next = (form) => form.locator('[data-step-next]').click();
     async function write(form, { kind = 'pregunta', message, email }) {
         await form.locator('.feedback-kind', { hasText: kind }).click();
+        await next(form);
         await form.locator('[name="message"]').fill(message);
         await next(form);
         if (email) await form.locator('[name="email"]').fill(email);
@@ -302,14 +343,37 @@ test.describe('«Escríbenos»', () => {
         await done(form).getByRole('button', { name: 'Enviar otro mensaje' }).click();
         await expect(form.locator('.st-count')).toHaveText('Paso 1 de 3');
         await expect(form.locator('.feedback-count')).toHaveText('0/1000');
-        await write(form, { message: 'Me gustó la guía del cuaderno.' });
-        // Un correo a medio escribir no impide enviar sin correo.
-        await form.locator('[name="email"]').fill('correo-mal');
-        await form.locator('[name="anonymous"]').check();
-        expect(await send()).toMatchObject({ email: null });
-        await expect(done(form)).toContainText('Como no dejaste correo, no podremos responderte.');
-        await done(form).getByRole('button', { name: 'Enviar otro mensaje' }).click();
-        await expect(form.locator('[name="email"]')).toBeEnabled();
+    });
+
+    test('elegir qué quieres hacer no avanza solo: se pasa con «Continuar»', async ({ page }) => {
+        await page.goto('/#escribenos');
+        const form = page.locator('#home-feedback form');
+        for (const kind of ['Necesito ayuda', 'comentario', 'comentario']) {
+            await form.locator('.feedback-kind', { hasText: kind }).click();
+            await page.waitForTimeout(400);
+            await expect(form.locator('.st-count')).toHaveText('Paso 1 de 3');
+        }
+        await next(form);
+        await expect(form.locator('.st-count')).toHaveText('Paso 2 de 3');
+        await expect(form.locator('[name="kind"]:checked')).toHaveValue('comentario');
+    });
+
+    test('con la sesión abierta se responde al correo de la cuenta, que ya sale puesto', async ({ page }) => {
+        await withServer(page);
+        await page.route('**/api/me', (route) => route.fulfill({ json: { user: { id: 'u1', name: 'Ana Mora', email: 'ana@example.com', role: 'student', enrollments: [], orders: [] }, state: {} } }));
+        await page.goto('/#escribenos');
+        const form = page.locator('#home-feedback form');
+        await write(form, { message: '¿Los cursos tienen horario fijo?' });
+        const email = form.locator('[name="email"]');
+        await expect(email).toHaveValue('ana@example.com');
+        await expect(email).not.toBeEditable();
+        await expect(email).toHaveAccessibleDescription('Es el correo de tu cuenta.');
+        await setLanguage(page, 'en');
+        await expect(email).toHaveValue('ana@example.com');
+        const [request] = await Promise.all([page.waitForRequest('**/api/feedback'), form.locator('.feedback-submit').click()]);
+        expect(request.postDataJSON()).toMatchObject({ name: 'Ana Mora', email: 'ana@example.com' });
+        await done(form).locator('[data-step-again]').click();
+        await expect(email).toHaveValue('ana@example.com');
     });
 
     test('cada error queda unido a su campo y se quita al corregirlo', async ({ page }) => {
@@ -327,7 +391,7 @@ test.describe('«Escríbenos»', () => {
         await next(form);
         await form.locator('.feedback-submit').click();
         await expect(email).toHaveAttribute('aria-invalid', 'true');
-        await expect(email).toHaveAccessibleDescription('Escribe tu correo o marca «Enviar sin correo».');
+        await expect(email).toHaveAccessibleDescription('Escribe tu correo para que podamos responderte.');
         await email.fill('persona@example.com');
         for (const field of [message, email]) await expect(field).not.toHaveAttribute('aria-invalid');
         await expect(email).toHaveAccessibleDescription('');
@@ -351,6 +415,7 @@ test.describe('«Escríbenos»', () => {
             const form = page.locator(selector);
             if (route !== '/') await page.locator('.help-bubble').click();
             await form.locator('.feedback-kind', { hasText: 'queja' }).click();
+            await next(form);
             await form.locator('.st-chip', { hasText: 'Pagos y precios' }).click();
             await form.locator('[name="reference"]').fill('DEMO-0001');
             await form.locator('[name="message"]').fill('Me cobraron dos veces el curso.');
@@ -373,11 +438,9 @@ test.describe('«Escríbenos»', () => {
             // El error sigue junto a su campo, ya en inglés.
             await expect(form.locator('[name="email"]')).toHaveAttribute('aria-invalid', 'true');
             await expect(form.locator('[name="email"]')).toHaveAccessibleDescription('Check the email: it should look like name@domain.com.');
-            // La casilla «sin correo» también se conserva.
-            await form.locator('[name="anonymous"]').check();
+            await form.locator('[name="email"]').fill('persona@example.com');
             await setLanguage(page, 'es');
-            await expect(form.locator('[name="anonymous"]')).toBeChecked();
-            await expect(form.locator('[name="email"]')).toBeDisabled();
+            await expect(form.locator('[name="email"]')).toHaveValue('persona@example.com');
             await expect(form.locator('[name="email"]')).not.toHaveAttribute('aria-invalid');
             await form.locator('[data-step-back]').click();
             await expect(form.locator('[name="reference"]')).toBeVisible();
@@ -429,18 +492,6 @@ test.describe('«Escríbenos»', () => {
             expect(await title.evaluate((node) => { const box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.left + 6, box.top + 12)); })).toBe(true);
         });
     }
-
-    test('un correo mal escrito no se queda con el toque en la casilla «Enviar sin correo»', async ({ page }) => {
-        await page.goto('/');
-        const form = page.locator('#home-feedback form');
-        await write(form, { kind: 'Necesito ayuda', message: 'El catálogo no me carga hoy.', email: 'persona@' });
-        const box = await form.locator('[name="anonymous"]').boundingBox();
-        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-        await page.mouse.down();
-        await page.waitForTimeout(250);
-        await page.mouse.up();
-        await expect(form.locator('[name="anonymous"]')).toBeChecked();
-    });
 
     test('un enlace que abre la Ayuda lleva el foco a la pregunta y lo recibe de vuelta al cerrar', async ({ page }) => {
         await page.goto('/privacidad.html');

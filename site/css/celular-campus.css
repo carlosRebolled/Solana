@@ -73,7 +73,7 @@ html:root body.campus-ui.campus-menu-open #campus-side { transform: none; }
     html:root:not([data-a11y-calm]) body.campus-ui #campus-side { transition: transform 220ms cubic-bezier(.3, 0, .8, .15), visibility 0s 220ms; }
     html:root:not([data-a11y-calm]) body.campus-ui.campus-menu-open #campus-side { transition: transform 300ms cubic-bezier(.05, .7, .1, 1), visibility 0s; }
 }
-html:root body.campus-ui #campus-side :is(.campus-brand, #campus-site-link, .campus-side-more) { display: none; }
+html:root body.campus-ui #campus-side :is(.campus-brand, .campus-side-more) { display: none; }
 html:root body.campus-ui #campus-side .campus-side-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--m-top-h); margin: 0 calc(var(--m-gutter) * -1); padding: 0 10px 0 var(--m-gutter); background: var(--d-bg); }
 html:root body.campus-ui #campus-side .campus-side-head h2 { margin: 0; color: var(--d-text); font: 400 min(1.75rem, 9vw)/1.2 var(--d-font-title); letter-spacing: -.015em; outline: 0; }
 html:root body.campus-ui #campus-side .campus-side-head .campus-icon-btn { width: 44px; height: 44px; border-radius: 50%; color: var(--d-text); }
@@ -120,6 +120,8 @@ html:root body.campus-ui #campus-side :is(.campus-side-rows > * + *, .campus-log
 html:root body.campus-ui #campus-side :is(.campus-side-rows, .campus-side-foot) :is(.cp-icon, .d-settings-icon) { flex: none; width: 22px; height: 22px; color: var(--d-accent); }
 html:root body.campus-ui #campus-side .campus-settings-btn .campus-chevron { width: 20px; height: 20px; color: var(--d-muted); transform: rotate(180deg); }
 html:root body.campus-ui #campus-side .campus-settings-btn[aria-expanded="true"] .campus-chevron { transform: none; }
+html:root body.campus-ui #campus-side .campus-side-foot .d-lang:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; height: auto; margin: 8px 16px; padding: 4px; }
+html:root body.campus-ui #campus-side .d-lang button { min-height: 44px; font-size: 0.9375rem; }
 html:root body.campus-ui #campus-side .campus-settings { gap: 20px; margin: 0; padding: 4px 16px 20px; border: 0; border-radius: 0; background: transparent; }
 html:root body.campus-ui #campus-side .d-settings-head { display: none; } /* el título y cerrar ya son la fila «Configuración» */
 html:root body.campus-ui #campus-side .d-settings-label { color: var(--d-muted); font: 500 0.8125rem/1.4 var(--d-font); letter-spacing: 0; text-transform: none; }
@@ -158,6 +160,8 @@ html:root body.campus-ui #campus-search-dialog .search-catalog { display: flex; 
 html:root body.campus-ui:not(.campus-aula) #campus-main { gap: var(--m-gap); width: 100%; padding: 8px var(--m-gutter) 32px; }
 html:root body.campus-ui #campus-main h1 { font-size: min(1.75rem, 11vw); line-height: 1.15; }
 html:root body.campus-ui #campus-main .campus-page-head { gap: 0; }
+html:root body.campus-ui #campus-main .hub-tabs { gap: 0; }
+html:root body.campus-ui #campus-main .hub-tabs a { flex: 1 1 auto; min-width: 44px; padding: 8px 6px; font-size: 0.8125rem; }
 html:root body.campus-ui #campus-main .campus-page-head.is-row { flex-flow: column nowrap; align-items: stretch; gap: 14px; }
 html:root body.campus-ui #campus-main .campus-page-head.is-row > * { min-width: 0; }
 html:root body.campus-ui #campus-main .campus-sub { margin: 6px 0 0; font-size: 0.875rem; line-height: 1.5; }

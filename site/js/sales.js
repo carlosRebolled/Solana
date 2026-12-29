@@ -138,7 +138,7 @@ function renderSlides() {
     scheduleSlides();
 }
 
-// Testimonios: tarjetas de colores que se deslizan de lado; las flechas avanzan una tarjeta. Los cuatro
+// Testimonios: tarjetas de colores que se deslizan de lado; las flechas avanzan una tarjeta y, después de la última, vuelve la primera. Los cuatro
 // tonos salen del modo de color elegido (solara-portada.css → --q1 … --q4), así combinan con el fondo.
 // Los de ejemplo lo dicen en la nota y en cada tarjeta; en cuanto hay una opinión publicada o un testimonio real, solo salen los reales. Cada tono tiene su forma de fondo (decorativa).
 const QUOTE_SHAPES = [
@@ -175,10 +175,11 @@ function renderTestimonial() {
     box.innerHTML = `
         <ul class="home-quote-track" data-count="${items.length}" tabindex="0" aria-label="${real ? tr('Opiniones. Desliza o usa las flechas para ver más.', 'Reviews. Swipe or use the arrows to see more.') : tr('Testimonios de ejemplo. Desliza o usa las flechas para ver más.', 'Sample testimonials. Swipe or use the arrows to see more.')}">
             ${items.map((item, index) => {
-                const tone = index % QUOTE_SHAPES.length;
+                // En el bucle la última queda junto a la primera: que no repitan color.
+                const tone = index && index === items.length - 1 && index % QUOTE_SHAPES.length === 0 ? 1 : index % QUOTE_SHAPES.length;
                 const { mark, text, language, who, context } = quoteParts(item);
                 const size = text.length > VERY_LONG ? ' is-long is-cut' : text.length > LONG ? ' is-long' : '';
-                return `<li class="home-quote-card is-tone-${tone + 1}${size}">
+                return `<li data-quote="${index}" class="home-quote-card is-tone-${tone + 1}${size}">
                 <svg class="home-quote-shape" viewBox="0 0 400 440" preserveAspectRatio="none" aria-hidden="true" focusable="false">${QUOTE_SHAPES[tone]}</svg>
                 <figure>
                     <div class="home-quote-top"><span class="home-quote-mark" aria-hidden="true">“</span>${mark}</div>
@@ -191,42 +192,93 @@ function renderTestimonial() {
         <button class="home-quote-arrow is-prev" type="button" data-step="-1" aria-label="${tr('Testimonio anterior', 'Previous testimonial')}">${ARROW}</button>
         <button class="home-quote-arrow is-next" type="button" data-step="1" aria-label="${tr('Siguiente testimonio', 'Next testimonial')}">${ARROW}</button>`;
     const track = box.querySelector('.home-quote-track');
-    track.addEventListener('scroll', updateQuoteArrows, { passive: true });
-    updateQuoteArrows();
+    let timer;
+    if ('onscrollend' in window) track.addEventListener('scrollend', () => settleQuotes(track));
+    else track.addEventListener('scroll', () => { clearTimeout(timer); timer = setTimeout(() => settleQuotes(track), 160); }, { passive: true });
+    loopQuotes(track);
+    let width = track.clientWidth;
+    new ResizeObserver((entries, observer) => {
+        // Al cambiar de idioma se dibuja otra lista: la vieja ya no cuenta.
+        if (!track.isConnected) { observer.disconnect(); return; }
+        if (track.clientWidth === width) return;
+        width = track.clientWidth;
+        loopQuotes(track);
+    }).observe(track);
 }
 
-// Cada flecha se ve solo si hay más tarjetas hacia ese lado.
-function updateQuoteArrows() {
-    const box = $('testimonial');
-    const track = box?.querySelector('.home-quote-track');
-    if (!track) return;
-    const end = track.scrollWidth - track.clientWidth;
-    const prev = box.querySelector('.is-prev');
-    const next = box.querySelector('.is-next');
-    const focused = document.activeElement;
-    prev.hidden = track.scrollLeft <= 2;
-    next.hidden = track.scrollLeft >= end - 2;
-    // Si se oculta la flecha que tenía el foco, pasa a la otra: quien usa teclado no pierde su lugar.
-    if (focused === next && next.hidden) prev.focus({ preventScroll: true });
-    if (focused === prev && prev.hidden) next.focus({ preventScroll: true });
+// Bucle sin fin: si las tarjetas no caben, se repiten a los dos lados. Al detenerse en una copia, la lista salta a la tarjeta
+// original, que está en el mismo lugar de la pantalla: el salto no se nota. Las copias no existen para el lector de pantalla ni el teclado.
+let quoteGoal = null; // tarjeta a la que va la flecha, para no perder toques seguidos
+
+function quoteSizes(track) {
+    const cards = track.children;
+    const count = Number(track.dataset.count);
+    if (cards.length <= count) return null;
+    const lap = cards[count].getBoundingClientRect().left - cards[0].getBoundingClientRect().left;
+    return { lap, step: lap / count, count };
 }
-addEventListener('resize', updateQuoteArrows);
+
+function loopQuotes(track) {
+    const before = quoteSizes(track);
+    const place = before ? Math.round(track.scrollLeft / before.step) % before.count : 0;
+    for (const copy of track.querySelectorAll('[data-copy]')) copy.remove();
+    quoteGoal = null;
+    const cards = [...track.children];
+    const loops = cards.length > 1 && track.scrollWidth > track.clientWidth + 2;
+    for (const arrow of $('testimonial').querySelectorAll('.home-quote-arrow')) arrow.hidden = !loops;
+    if (!loops) return;
+    const lap = () => cards.map((card) => {
+        const copy = card.cloneNode(true);
+        copy.dataset.copy = '';
+        copy.setAttribute('aria-hidden', 'true');
+        for (const button of copy.querySelectorAll('button')) button.tabIndex = -1;
+        return copy;
+    });
+    // Una vuelta antes y, después, las que llenan hasta una pantalla muy ancha.
+    track.prepend(...lap());
+    for (let laps = cards.length < 8 ? 3 : 2; laps; laps -= 1) track.append(...lap());
+    const { lap: length, step } = quoteSizes(track);
+    track.scrollLeft = length + place * step;
+}
+
+// Vuelve a la vuelta original sin que se note.
+function centerQuotes(track, sizes) {
+    const { lap, count } = sizes;
+    const turns = Math.floor((track.scrollLeft + 2) / lap) - 1;
+    if (!turns) return;
+    track.scrollLeft -= turns * lap;
+    if (quoteGoal !== null) quoteGoal -= turns * count;
+}
+
+function settleQuotes(track) {
+    const sizes = quoteSizes(track);
+    if (!sizes) return;
+    quoteGoal = null;
+    centerQuotes(track, sizes);
+}
 
 $('testimonial')?.addEventListener('click', (event) => {
     const more = event.target.closest('.home-quote-more');
     if (more) {
-        const open = more.closest('li').classList.toggle('is-open');
-        more.setAttribute('aria-expanded', String(open));
-        swapText(more, open ? tr('Leer menos', 'Read less') : tr('Leer completa', 'Read it all'));
+        const card = more.closest('li');
+        const open = !card.classList.contains('is-open');
+        // La tarjeta y sus copias se abren juntas.
+        for (const same of $('testimonial').querySelectorAll(`[data-quote="${card.dataset.quote}"]`)) {
+            const button = same.querySelector('.home-quote-more');
+            same.classList.toggle('is-open', open);
+            button.setAttribute('aria-expanded', String(open));
+            swapText(button, open ? tr('Leer menos', 'Read less') : tr('Leer completa', 'Read it all'));
+        }
         return;
     }
     const button = event.target.closest('[data-step]');
     if (!button) return;
     const track = $('testimonial').querySelector('.home-quote-track');
-    const card = track.querySelector('.home-quote-card');
-    const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
-    const smooth = !calm();
-    track.scrollBy({ left: Number(button.dataset.step) * (card.offsetWidth + gap), behavior: smooth ? 'smooth' : 'auto' });
+    const sizes = quoteSizes(track);
+    if (!sizes) return;
+    centerQuotes(track, sizes);
+    quoteGoal = (quoteGoal ?? Math.round(track.scrollLeft / sizes.step)) + Number(button.dataset.step);
+    track.scrollTo({ left: quoteGoal * sizes.step, behavior: calm() ? 'auto' : 'smooth' });
 });
 
 // El título del cierre se descubre una sola vez, al llegar a él. El principal no: retrasaría lo primero que se lee.

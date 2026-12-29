@@ -104,11 +104,12 @@ test.describe('con la cuenta de demostración', () => {
     test('campus: «Mis créditos» con saldo, tareas, enlace y movimientos; el perfil completo suma', async ({ page }) => {
         await page.goto('/campus.html#creditos');
         await expect(page.getByRole('heading', { level: 1, name: 'Mis créditos' })).toBeVisible();
-        // La compra de demostración (USD 39) devuelve el 5 %: 195 créditos.
+        // La compra de demostración ($39 USD) devuelve el 5 %: 195 créditos.
         await expect(page.locator('#credits-balance')).toHaveText('195');
         await expect(page.locator('#campus-credits')).toContainText('195');
         await expect(page.locator('.campus-toast')).toContainText('+195 créditos');
-        await expect(page.locator('#campus-nav a[href="#creditos"]')).toHaveAttribute('aria-current', 'page');
+        await expect(page.locator(':is(#campus-nav a[href="#pagos"], .hub-tabs a[href="#creditos"])[aria-current="page"]')).toHaveCount(2);
+        await expect(page.locator('.hub-tabs a[href="#creditos"]')).toHaveAttribute('aria-current', 'page');
         const tasks = page.locator('.credit-task strong');
         await expect(tasks).toHaveText(['Invita a un amigo', 'Completa tu perfil', 'Termina clases', 'Termina un curso', 'Estudia 7 días seguidos', 'Opina sobre un curso terminado', 'Compra un curso']);
         await expect(page.locator('.credits-invite .rw-url')).toHaveText(/\?ref=DEMO2026$/);

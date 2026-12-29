@@ -9,22 +9,51 @@ const root = () => document.documentElement;
 
 export const THEMES = ['dark', 'black', 'brown', 'light'];
 const valid = (theme) => (THEMES.includes(theme) ? theme : 'dark');
-export const currentTheme = () => valid(root().dataset.theme);
+// El modo elegido puede tardar un cuadro en verse (pending): quien pregunte recibe ya el nuevo.
+let pending = null;
+export const currentTheme = () => pending ?? valid(root().dataset.theme);
 
-// Cambia el modo con una transición suave: los colores se funden en menos de medio segundo, sin
-// bloquear la página (se puede tocar otro modo enseguida; cuenta el último). No se usa una animación
-// en círculo (View Transitions) porque mientras dura la página no recibe clics.
-let fadeTimer = null;
+// Cambia el modo con un fundido fluido: el navegador guarda una imagen de la página como estaba, los colores cambian una sola vez y la tarjeta
+// gráfica funde una imagen con la otra (theme.css → data-theme-view). Animar el color de cada elemento congelaba la pantalla. Si se toca algo
+// mientras tanto, el fundido termina ahí mismo y el clic llega a su botón (más abajo). En un navegador sin View Transitions el cambio es directo.
 export function setTheme(theme) {
     const next = valid(theme);
-    if (next !== currentTheme() && !calm()) {
-        root().classList.add('theme-fading');
-        clearTimeout(fadeTimer);
-        fadeTimer = setTimeout(() => root().classList.remove('theme-fading'), 450);
-    }
-    root().dataset.theme = next;
+    const smooth = next !== currentTheme() && !calm() && document.startViewTransition && !document.hidden;
     try { localStorage.setItem(KEY, next); } catch { /* sin almacenamiento: dura hasta recargar */ }
+    pending = next;
+    const paint = () => {
+        if (pending) root().dataset.theme = pending;
+        pending = null;
+    };
+    if (smooth) {
+        const view = document.startViewTransition(() => { root().setAttribute('data-theme-view', ''); paint(); });
+        lastView = view;
+        view.ready.catch(() => { /* otro cambio la reemplazó */ });
+        view.finished.catch(() => {}).then(() => { if (lastView !== view) return;
+            lastView = null;
+            root().removeAttribute('data-theme-view');
+        });
+    } else paint();
     document.dispatchEvent(new CustomEvent('solara:theme', { detail: next }));
+}
+let lastView = null;
+
+// Durante el fundido el navegador entrega los clics a la página entera (<html>) y no a lo que hay debajo. Se retienen, se termina el fundido y
+// el clic se repite sobre lo que la persona tocó.
+for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+    addEventListener(type, async (event) => {
+        if (!lastView || !event.isTrusted || event.target !== root()) return;
+        event.stopImmediatePropagation();
+        if (type !== 'click') return;
+        const view = lastView;
+        view.skipTransition();
+        await view.finished.catch(() => {});
+        const target = document.elementFromPoint(event.clientX, event.clientY);
+        if (!target) return;
+        const { clientX, clientY, ctrlKey, metaKey, shiftKey, altKey } = event;
+        target.closest('a, button, input, select, textarea, [tabindex]')?.focus({ preventScroll: true });
+        target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window, clientX, clientY, ctrlKey, metaKey, shiftKey, altKey }));
+    }, true);
 }
 
 const svg = (body) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">${body}</svg>`;

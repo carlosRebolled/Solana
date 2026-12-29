@@ -12,6 +12,7 @@ import { outingsView, outingsReady, setupOutings } from './campus-outings.js';
 import { notesView, notesReady, setupNotes } from './campus-notes.js';
 import { setupSessions } from './campus-sessions.js';
 import { WORK, setupAssignments } from './campus-assignments.js';
+import { organizationSection, setupOrganization } from './campus-organization.js';
 import { passportView, repaintPassport, setupPassport } from './campus-passport.js';
 
 export { requirementsList, courseRequirements } from './campus-records.js';
@@ -71,6 +72,7 @@ export const UNIVERSITY = {
     materiales: { name: () => tr('Materiales', 'Materials'), view: (items) => materialsView(items), ready: () => { paintFieldSheet().catch(() => { /* sin la vista previa la hoja igual se descarga */ }); } },
     notas: { name: () => tr('Mis notas', 'My notes'), view: (items) => notesView(items), ready: notesReady },
     salidas: { name: () => tr('Mis salidas', 'My outings'), view: (items, route) => outingsView(items, route), ready: outingsReady },
+    organizacion: organizationSection,
     ...WORK
 };
 
@@ -84,6 +86,7 @@ export function setupUniversity(shared) {
     setupSessions(tools);
     setupPassport(tools);
     setupAssignments(tools);
+    setupOrganization(tools);
     document.addEventListener('click', (event) => {
         if (event.target.closest('[data-uni-print]')) print();
         if (event.target.closest('[data-uni-retry]')) { if (certState === 'failed') certState = 'loading'; refresh().then(() => $('view-title')?.focus({ preventScroll: true })); }

@@ -2,7 +2,7 @@
 // por nivel de la portada) el fondo de la opción elegida se desliza hasta la nueva en vez de saltar.
 // Funciona con cualquier grupo que use aria-pressed. Como Configuración se vuelve a dibujar en cada
 // clic, se recuerda dónde estaba la pestaña de cada grupo para que se deslice desde ahí.
-const GROUPS = '.d-segment, #level-filter';
+const GROUPS = '.d-segment, .d-lang, #level-filter';
 const last = new Map();
 
 const keyOf = (group) => group.dataset.group || group.id || '';

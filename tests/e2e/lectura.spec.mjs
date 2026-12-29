@@ -102,7 +102,7 @@ test.describe('formulario de Organizaciones', () => {
     test('una pregunta por pantalla: tocar una tarjeta avanza, cada una pide lo suyo y en la demostración avisa que no se envió', async ({ page }) => {
         await speak(page, 'en');
         await page.goto('/organizaciones.html');
-        await page.locator('.org-hero').getByRole('link', { name: 'Tell us what you need' }).click();
+        await page.locator('#main').getByRole('link', { name: 'Tell us what you need' }).click();
         const form = page.locator('#org-form');
         await expect(form).toBeInViewport();
         await expect(form.locator('.st-count')).toHaveText('Step 1 of 5');
@@ -119,8 +119,9 @@ test.describe('formulario de Organizaciones', () => {
         await expect(form.locator('legend:visible')).toHaveAccessibleDescription('Step 2 of 5');
         await card(form, '11 to 30').click();
         await expect(form.locator('.st-count')).toHaveText('Step 3 of 5');
-        // Lo que aún no está listo lo dice en su tarjeta.
-        await expect(form.locator('#org-interest small:text("Coming soon")')).toHaveCount(2);
+        // Lo que aún no está listo lo dice en su tarjeta; la capacitación empieza con un piloto.
+        await expect(form.locator('#org-interest small:text("Coming soon")')).toHaveCount(1);
+        await expect(form.locator('#org-interest small:text("90-day pilot")')).toHaveCount(1);
         await next(form);
         await expect(form.locator('#org-interest-error')).toHaveText('Tick at least one option.');
         await card(form, 'Scholarships for students').click();

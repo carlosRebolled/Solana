@@ -27,6 +27,7 @@ const ICONS = {
     mensajes: svg('<path d="M4 5.5h16v11H11l-4.5 3.5v-3.5H4z"/>'),
     pedidos: svg('<path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2zM9 8.5h6M9 12.5h6"/>'),
     cupones: svg('<path d="M3.5 11V4.5H10l10 10-6.5 6.5z"/><circle cx="7.7" cy="8.7" r="1.2"/>'),
+    organizaciones: svg('<path d="M3 19.5 12 5l9 14.5zM12 5V2.8M9 19.5l3-5.5 3 5.5"/>'),
     convenios: svg('<circle cx="12" cy="9" r="5.5"/><path d="m8.5 13.5-1.5 7 5-2.5 5 2.5-1.5-7"/>'),
     textos: svg('<path d="M5 7V5h14v2M12 5v14M9 19h6"/>'),
     ajustes: svg('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),

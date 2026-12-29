@@ -49,7 +49,7 @@ function amounts(order, { from, to }) {
 }
 
 // Reparte un monto entre los cursos del pedido según su precio. El último recibe lo que falte, para que
-// las partes sumen exactamente lo cobrado (USD 20 entre tres cursos: 6,67 + 6,67 + 6,66).
+// las partes sumen exactamente lo cobrado ($20 USD entre tres cursos: 6,67 + 6,67 + 6,66).
 function shares(items, amount) {
     const subtotal = items.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
     const parts = items.map((item) => (subtotal ? round((Number(item.price) || 0) / subtotal * amount) : 0));

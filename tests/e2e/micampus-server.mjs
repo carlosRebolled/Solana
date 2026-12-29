@@ -67,7 +67,7 @@ export async function mockServer(page, options = {}) {
         return { ok: true, unread: unread() };
     };
     const account = () => (server.user
-        ? { user: server.user, enrollments: server.enrollments, purchases: server.purchases, state: server.state, unavailable: server.unavailable, archivedCourses: { courses: [], englishCourses: {} }, rewards: server.rewards, notifications: { unread: unread() }, chat: { unread: server.chatUnread } }
+        ? { user: server.user, enrollments: server.enrollments, purchases: server.purchases, state: server.state, unavailable: server.unavailable, archivedCourses: { courses: [], englishCourses: {} }, rewards: server.rewards, organizations: server.organizations ?? [], notifications: { unread: unread() }, chat: { unread: server.chatUnread } }
         : { user: null });
     const answers = {
         'GET /api/site-data': () => server.site,

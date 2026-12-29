@@ -31,9 +31,9 @@ test('ficha de un curso: título, descripción, precio y datos estructurados de 
     const env = await school();
     const es = await coursePage(env, 'campo', { lang: 'es', path: '/cursos/campo' });
     assert.deepEqual([es.head.title, es.head.description, es.head.url], ['Campo <2027> | Curso en línea | Solara Field School', 'Aprende a observar. Para: Docentes.', `${SITE}/cursos/campo`]);
-    assert.equal(es.texts['buy-price'].replace(/\s/g, ' '), 'USD 55,50');
+    assert.equal(es.texts['buy-price'].replace(/\s/g, ' '), '$55,50 USD');
     const { head, texts } = await coursePage(env, 'campo');
-    assert.deepEqual([head.title, head.url, texts['course-title'], texts['buy-price'].replace(/\s/g, ' ')], ['Field & trail | Online course | Solara Field School', `${SITE}/curso?curso=campo`, 'Field & trail', 'USD 55.50']);
+    assert.deepEqual([head.title, head.url, texts['course-title'], texts['buy-price'].replace(/\s/g, ' ')], ['Field & trail | Online course | Solara Field School', `${SITE}/curso?curso=campo`, 'Field & trail', '$55.50 USD']);
     const [course, trail] = head.jsonLd;
     assert.deepEqual([course['@type'], course.name, course.inLanguage, course.educationalLevel, course.teaches, course.about], ['Course', 'Field & trail', 'en', 'Advanced', ['Antes de salir'], 'Escuela']);
     assert.equal(trail.itemListElement.at(-1).name, 'Field & trail');
@@ -138,4 +138,5 @@ test('site/_headers pone las mismas cabeceras de seguridad que el servidor', () 
     assert.deepEqual(rules['/*'], Object.fromEntries(securityHeaders()));
     assert.ok(rules['/*.svg']['content-security-policy'].startsWith("default-src 'none'"));
     assert.match(rules['/fonts/*.woff2']['cache-control'], /immutable/);
+    assert.match(rules['/fonts/*.ttf']['cache-control'], /immutable/);
 });

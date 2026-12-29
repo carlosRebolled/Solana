@@ -84,13 +84,13 @@ test('pedidos: solo los pagados se pueden reembolsar; «Solo registrar» en los 
 test('pedidos: lo pagado con créditos se ve aparte del cupón, en la lista y en el detalle', () => {
     const order = { id: 'SOL-1', user_id: 'u', full_name: 'Ana', email: 'a@b.c', items: 'Campo', status: 'paid', provider: 'demo', provider_capture_id: 'DEMO-SOL-1', subtotal: 39, discount: 12, coupon_code: 'TRES', credits_used: 900, credits_value: 9, total: 27, currency: 'USD', created_at: '2026-01-01', paid_at: '2026-01-01T12:00:00Z', terms_version: '1.0', terms_accepted_at: '2026-01-01T12:00:00Z' };
     const list = (extra) => ordersPage({ data: { orders: [{ ...order, ...extra }], total: 1, page: 1, pageSize: 50 }, q: '', status: '', exportUrl: '/x' });
-    assert.match(list({}), /−USD 3 TRES/);
-    assert.match(list({}), /−USD 9 con 900 créditos/);
-    assert.match(list({ discount: 9, coupon_code: null }), /USD 27<\/span><br><span class="adm-muted adm-small adm-extra">−USD 9 con 900 créditos<\/span><\/td>/, 'sin cupón, solo los créditos');
+    assert.match(list({}), /−\$3\sUSD TRES/);
+    assert.match(list({}), /−\$9\sUSD con 900 créditos/);
+    assert.match(list({ discount: 9, coupon_code: null }), /\$27\sUSD<\/span><br><span class="adm-muted adm-small adm-extra">−\$9\sUSD con 900 créditos<\/span><\/td>/, 'sin cupón, solo los créditos');
     assert.doesNotMatch(list({ discount: 0, credits_used: 0, credits_value: 0, coupon_code: null }), /−USD/);
     const detail = orderDetail({ order, items: [{ title: 'Campo', price: 39, lessons: 8, done: 1 }] });
-    assert.match(detail, /Descuento TRES<\/span><span>−USD 3/);
-    assert.match(detail, /Pagado con 900 créditos<\/span><span>−USD 9/);
+    assert.match(detail, /Descuento TRES<\/span><span>−\$3\sUSD/);
+    assert.match(detail, /Pagado con 900 créditos<\/span><span>−\$9\sUSD/);
     assert.match(detail, /Aceptó las condiciones \(versión 1\.0\)/);
     assert.doesNotMatch(detail, /PayPal/, 'un pago de prueba no se presenta como cobro de PayPal');
     assert.match(refundForm(order), /vuelven a su cuenta los 900 créditos/);
@@ -125,7 +125,7 @@ test('cupones: «Activo» solo si se puede usar hoy; el día de vencimiento es e
 test('cupones: porcentaje o monto, usos y vencimiento', () => {
     const html = couponsPage({ coupons: [{ code: 'DIEZ', kind: 'percent', value: 10, active: 1, used: 2, max_uses: 5, label_es: '' }, { code: 'CINCO', kind: 'amount', value: 5, active: 0, used: 0, label_es: '' }] });
     assert.match(html, /10 %/);
-    assert.match(html, /USD 5/);
+    assert.match(html, /\$5\sUSD/);
     assert.match(html, /2 \/ 5/);
     assert.match(html, /Inactivo/);
     assert.match(html, /Nunca/);
@@ -161,7 +161,7 @@ test('inicio: la gráfica trae todos los días, sus fechas, el mayor monto y una
     assert.deepEqual([days[0], days.at(-1)], [{ day: '2026-11-23', orders: 0, total: 0 }, daily[1]]);
     assert.equal(lastDays([{ day: '2026-11-22', orders: 1, total: 5 }], now).length, 31, 'el primer día parcial sale si tuvo ventas');
     const html = salesChart(daily, now);
-    assert.match(html, /USD 70,50 en 3 pedidos\. El día más alto fue el 10 dic 2026, con USD 50\./);
+    assert.match(html, /\$70,50\sUSD en 3 pedidos\. El día más alto fue el 10 dic 2026, con \$50\sUSD\./);
     // Debajo va una fecha por semana, contada desde hoy.
     assert.deepEqual([...html.matchAll(/<small style="left:[^"]+">([^<]+)<\/small>/g)].map((found) => found[1]), ['24 nov', '1 dic', '8 dic', '15 dic', 'Hoy']);
     assert.equal(html.match(/<tr><td>/g).length, 2);
@@ -169,7 +169,7 @@ test('inicio: la gráfica trae todos los días, sus fechas, el mayor monto y una
     assert.equal(salesChart(daily, now, 7).match(/data-point=/g).length, 7);
     const quarter = salesChart([...daily, { day: '2026-12-21', orders: 1, total: 9.5 }], now, 90);
     assert.equal(quarter.match(/data-point=/g).length, 13, 'con 90 días, una columna por semana');
-    assert.match(quarter, /Del 16 dic 2026 al 22 dic 2026: USD 30 en 2 pedidos/);
+    assert.match(quarter, /Del 16 dic 2026 al 22 dic 2026: \$30\sUSD en 2 pedidos/);
 });
 
 test('Resumen: compara con el periodo anterior en dólares o personas, y si antes no hubo nada lo dice', () => {
@@ -225,7 +225,7 @@ test('ajustes: PayPal apagado se explica con calma y con los pasos que faltan', 
 
 test('registro: el detalle se lee sin datos técnicos', async () => {
     const { auditDetail } = await import('../../site/admin/views/site.js');
-    assert.equal(auditDetail('{"price_cents":4900,"status":"published","early_price_cents":null}'), 'Precio: USD 49 · Estado: Publicado · Precio Early Bird: vacío');
+    assert.equal(auditDetail('{"price_cents":4900,"status":"published","early_price_cents":null}'), 'Precio: $49\u00a0USD · Estado: Publicado · Precio Early Bird: vacío');
     assert.equal(auditDetail('{"lesson":"1306d975","title":"Clima"}'), 'Nombre: Clima');
     assert.equal(auditDetail('{"guarantee":{"days":7},"raro":[1,2]}'), 'Garantía: (Días: 7) · raro: 1, 2');
     assert.deepEqual([auditDetail(null), auditDetail('"a@b.c"'), auditDetail('{"cortado":')], ['', 'a@b.c', '{"cortado":']);
@@ -335,8 +335,8 @@ test('menú, acceso, dinero y paginación', () => {
     const grouped = navigation([{ id: 'panel', label: 'Resumen' }, { id: 'blog', group: 'Contenido', label: 'Blog' }], 'blog');
     assert.match(grouped, /role="group" aria-labelledby="nav-group-1"><p id="nav-group-1">Contenido<\/p><a href="#\/blog"/);
     assert.match(loginForm(evil), /&lt;img/);
-    assert.equal(money(39), 'USD 39');
-    assert.equal(money(70.2), 'USD 70,20');
+    assert.equal(money(39), '$39\u00a0USD');
+    assert.equal(money(70.2), '$70,20\u00a0USD');
     assert.equal(money(null), '—');
     assert.equal(pager({ total: 10, pageSize: 50, page: 1 }, '#/x'), '');
     assert.match(pager({ total: 120, pageSize: 50, page: 2 }, '#/x?q=a'), /#\/x\?q=a&page=3/);
@@ -398,7 +398,7 @@ test('blog: «Insertar imagen» ofrece las imágenes y no se guarda como campo d
 
 test('cursos: el colaborador ve el precio y la vista previa, pero no los puede cambiar', () => {
     const options = { schools: [{ topic: 'campo', title_es: 'Campo' }], images: ['field'] };
-    assert.match(courseFields({ price: 39 }, { ...options, canPrice: false }), /data-datum="price"><span>[^<]*<\/span><strong>USD\s?39</);
+    assert.match(courseFields({ price: 39 }, { ...options, canPrice: false }), /data-datum="price"><span>[^<]*<\/span><strong>\$39\sUSD</);
     assert.doesNotMatch(courseFields({ price: 39 }, { ...options, canPrice: false }), /name="price"/);
     assert.match(courseFields({ price: 39 }, options), /name="price"[^>]*value="39"/);
     assert.doesNotMatch(lessonForm({ title_es: 'Uno', is_preview: 0 }, { canPrice: false }), /name="is_preview"/);
@@ -448,7 +448,7 @@ test('quitar un curso pagado: se elige qué pasa con el dinero, sin nada marcado
     const html = removeAccessForm(about);
     assert.deepEqual([...html.matchAll(/name="choice" value="(\w+)"/g)].map((match) => match[1]), ['refund', 'record', 'only']);
     assert.doesNotMatch(html, / checked| disabled|<b>|<i>/);
-    assert.match(html, /devolver USD.50/, 'resta lo que PayPal ya devolvió');
+    assert.match(html, /devolver \$50\sUSD/, 'resta lo que PayPal ya devolvió');
     assert.match(html, /también pierde Aves/);
     assert.match(removeAccessQuestion('refund', about).text, /los 2 cursos del pedido.*no se puede deshacer/);
     assert.match(removeAccessQuestion('only', about).text, /no se devuelve dinero/);

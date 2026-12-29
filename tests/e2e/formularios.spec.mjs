@@ -3,7 +3,10 @@
 import { test, expect } from '@playwright/test';
 import { mockServer, failure, student } from './pago-server.mjs';
 
-const language = (page, value) => page.evaluate((lang) => document.querySelector(`[data-group="language"] [data-value="${lang}"]`).click(), value);
+const language = async (page, value) => {
+    await page.evaluate((lang) => document.querySelector(`[data-group="language"] [data-value="${lang}"]`).click(), value);
+    await expect(page.locator('html')).toHaveAttribute('lang', value);
+};
 // Un toque de persona: aprieta, se queda un momento y suelta en el mismo lugar.
 async function press(page, target) {
     await target.scrollIntoViewIfNeeded();

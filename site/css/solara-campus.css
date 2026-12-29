@@ -48,6 +48,17 @@ html:root body.campus-ui .campus-settings-btn .d-settings-text { flex: 1; }
 html:root body.campus-ui .campus-settings-btn .campus-chevron { width: 1rem; height: 1rem; color: var(--d-muted); transition: transform 120ms ease-out; }
 html:root body.campus-ui .campus-settings-btn:hover, html:root body.campus-ui .campus-settings-btn[aria-expanded="true"] { border-color: var(--d-accent); }
 html:root body.campus-ui .campus-settings-btn[aria-expanded="true"] .campus-chevron { transform: rotate(180deg); }
+/* Computadora: el ícono de «Configuración», las banderas y «Cerrar sesión», en un renglón. */
+@media (min-width: 901px) {
+    html:root body.campus-ui .campus-side-foot { flex-flow: row wrap; align-items: center; }
+    html:root body.campus-ui .campus-side-foot .campus-settings-btn { flex: none; justify-content: center; width: 2.25rem; min-height: 2.25rem; padding: 0; }
+    html:root body.campus-ui .campus-settings-btn .d-settings-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    html:root body.campus-ui .campus-settings-btn .campus-chevron { display: none; }
+    html:root body.campus-ui .campus-side-foot .campus-settings { flex: 1 1 100%; }
+    html:root body.campus-ui .campus-side-foot .d-lang-name { display: none; }
+    html:root body.campus-ui .campus-side-foot .d-lang button { padding-inline: 5px; }
+    html:root body.campus-ui .campus-side-foot .campus-logout { width: auto; margin-left: auto; padding: 0; white-space: nowrap; }
+}
 html:root body.campus-ui .campus-settings { position: static; order: -1; width: auto; max-width: none; border-radius: var(--c-r-m); background: var(--d-alt); box-shadow: none; }
 html:root body.campus-ui .campus-settings .d-segment, html:root body.campus-ui .campus-settings .d-segment button, html:root body.campus-ui .campus-settings .d-switch-badge, html:root body.campus-ui .campus-settings .d-settings-close { border-radius: var(--c-r-s); }
 html:root body.campus-ui .campus-settings .d-segment button { min-height: 2.25rem; padding-inline: 0; font-size: 0.75rem; }
@@ -419,7 +430,6 @@ html:root body.campus-ui .cat-foot { display: grid; grid-template-columns: minma
 html:root body.campus-ui .cat-price { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin: 0; color: var(--d-muted); font: 400 0.75rem var(--d-font); }
 html:root body.campus-ui .cat-price strong { color: var(--d-text); font: 400 1.75rem/1.1 var(--d-font-title); }
 html:root body.campus-ui .cat-price.is-date strong { font-size: 1.25rem; }
-html:root body.campus-ui .cat-price strong s { margin-left: 0.5rem; color: var(--d-muted); font: 400 0.75rem var(--d-font); }
 html:root body.campus-ui .cat-card-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
 html:root body.campus-ui .cat-card-actions .btn { width: 100%; padding-inline: 0.5rem; }
 html:root body.campus-ui .cat-card-actions .is-wide { grid-column: 1 / -1; white-space: normal; }
@@ -727,10 +737,14 @@ html:root body.campus-ui .fav-card-about { display: -webkit-box; overflow: hidde
     html:root body.campus-ui .fav-grid:not(:has(> :nth-child(3))) .fav-card-body strong { font: 400 1.25rem/1.3 var(--d-font-title); }
 }
 
-/* Volver a la página principal desde el campus (sin cerrar sesión). */
-html:root body.campus-ui .campus-site-link { display: flex; align-items: center; gap: 0.5rem; margin: 0.75rem 1rem 0.5rem; padding: 0.5rem 0.75rem; border: 1px solid var(--d-line); border-radius: var(--c-r-s); color: var(--d-text); font: 500 0.8125rem/1.2 var(--d-font); text-decoration: none; transition: background-color 160ms ease, border-color 160ms ease; }
-html:root body.campus-ui .campus-site-link:hover { border-color: var(--d-accent, currentColor); background: color-mix(in srgb, var(--d-text) 8%, transparent); }
-html:root body.campus-ui .campus-site-link .cp-icon { width: 1rem; height: 1rem; flex: none; }
+/* Pestañas de las secciones que comparten una fila del menú (js/campus-hubs.js). */
+html:root body.campus-ui .hub-tabs { display: flex; flex-wrap: wrap; gap: 0 0.25rem; border-bottom: 1px solid var(--d-line); }
+html:root body.campus-ui .hub-tabs a { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.5rem 1rem; color: var(--d-muted); font: 500 0.9375rem/1.3 var(--d-font); text-decoration: none; }
+html:root body.campus-ui .hub-tabs a:hover { color: var(--d-text); }
+html:root body.campus-ui .hub-tabs a[aria-current="page"] { box-shadow: inset 0 -2px 0 var(--d-accent); color: var(--d-accent); font-weight: 600; }
+html:root body.campus-ui .hub-tabs a:focus-visible { outline-offset: -3px; }
+@media print { html:root body.campus-ui .hub-tabs { display: none; } }
+
 html:root body.campus-ui .campus-crumbs a.campus-crumb-home { display: inline-flex; align-items: center; min-height: 1.5rem; color: var(--d-muted); text-decoration: underline; text-underline-offset: 2px; }
 html:root body.campus-ui .campus-crumbs a.campus-crumb-home:hover { color: var(--d-text); }
 

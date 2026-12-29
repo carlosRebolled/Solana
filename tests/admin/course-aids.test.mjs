@@ -19,7 +19,7 @@ test('avance: señala la clase antes de la que se detiene más gente, solo con n
 });
 
 test('tarjeta del catálogo: el precio sale solo cuando el curso está a la venta, y todo escapado', () => {
-    assert.match(catalogCard({ title_es: 'Mareas', status: 'published', price: '39' }, { src: 'a.webp', lessons: 2 }), /USD\s?39/);
+    assert.match(catalogCard({ title_es: 'Mareas', status: 'published', price: '39' }, { src: 'a.webp', lessons: 2 }), /\$39\sUSD/);
     const soon = catalogCard({ title_es: '<b>Mareas', status: 'coming_soon', price: '39' }, { src: 'a.webp', lessons: 0 });
     assert.doesNotMatch(soon, /39|<b>/);
     assert.match(soon, /cat-card-notify/);

@@ -344,11 +344,25 @@ body .teacher-avatar { color: var(--color-accent-ink); }
 /* Etiqueta pequeña sobre los títulos («Curso disponible»): mismo tamaño que en la portada. */
 body.ui p.eyebrow-tag { font-size: .8rem; font-weight: 700; }
 
-/* Cambio de modo de color (theme.js): los colores se funden. Con «Detener animaciones» no hay transición.
-   La pestaña deslizante (.seg-thumb) conserva su propio movimiento. */
-html.theme-fading, html.theme-fading *:not(.seg-thumb), html.theme-fading *::before, html.theme-fading *::after {
-    transition: background-color 400ms ease, color 400ms ease, border-color 400ms ease, fill 400ms ease, stroke 400ms ease, box-shadow 400ms ease !important;
+/* Cambio de modo de color (theme.js): la página de antes se funde con la nueva como dos imágenes, sin animar elemento por elemento.
+   Los elementos cambian de color de una vez, sin sus propias transiciones. Con «Detener animaciones» no hay fundido. */
+html[data-theme-view]::view-transition { pointer-events: none; }
+html[data-theme-view]::view-transition-group(root), html[data-theme-view]::view-transition-old(root), html[data-theme-view]::view-transition-new(root) {
+    animation-duration: 800ms; animation-timing-function: ease-in-out;
 }
+html[data-theme-view] *:not(.seg-thumb), html[data-theme-view] *::before, html[data-theme-view] *::after { transition: none !important; }
+
+/* Cambio de idioma en una página que se carga otra vez (theme-init.js): aparece con un fundido, sin saltos. */
+@media (prefers-reduced-motion: no-preference) {
+    html[data-language-enter]:not([data-a11y-calm]) body { animation: language-in 600ms ease-out; }
+    @keyframes language-in { from { opacity: 0; } }
+}
+
+/* Mientras cambia el idioma (fadeWords, en feel.js): el ejemplo de los campos y lo elegido en las listas se van y vuelven con los textos. */
+html[data-words] ::placeholder { transition: opacity 200ms ease-out; }
+html[data-words] select { transition: color 200ms ease-out; }
+html[data-words="out"] ::placeholder { opacity: 0 !important; }
+html[data-words="out"] select { color: transparent !important; }
 
 /* ── Encuadre de las fotos del sitio: la parte que se conserva cuando la caja las recorta (por su nombre; las que se suben en el panel van centradas). En los videos, solo mientras se ve la portada ── */
 img[src$="/media/field.jpg"], :is(.aula-stage, .pl-stage):not([data-started]) video[poster*="/field."] { object-position: 50% 85%; }

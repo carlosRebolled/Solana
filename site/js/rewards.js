@@ -5,7 +5,7 @@
 import { backend, account, rewardRules, findCourse, demoAccount } from './data.js';
 import { signName } from './home-content.js';
 import { api, EARNED } from './backend.js';
-import { tr, esc, courseText } from './ui.js';
+import { tr, dollars, esc, courseText } from './ui.js';
 import { ownedIds, purchases } from './entitlements.js';
 import { readActivity, dayKey } from './campus-activity.js';
 
@@ -19,8 +19,7 @@ const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(v
 
 export const number = (value) => new Intl.NumberFormat(tr('es-CR', 'en-US')).format(value);
 export const creditsText = (value) => `${number(value)} ${Math.abs(value) === 1 ? tr('crédito', 'credit') : tr('créditos', 'credits')}`;
-export const creditMoney = (credits) => new Intl.NumberFormat(tr('es-CR', 'en-US'), { style: 'currency', currency: 'USD', currencyDisplay: 'code', maximumFractionDigits: 2 })
-    .format((credits * rules.creditCents) / 100);
+export const creditMoney = (credits) => dollars((credits * rules.creditCents) / 100);
 
 // Lo mismo que calcula el servidor (RewardService.creditsAllowed); aquí solo para la vista previa del pago.
 export function creditsAllowed(balance, amountCents) {

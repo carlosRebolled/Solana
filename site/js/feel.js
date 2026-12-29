@@ -36,6 +36,88 @@ export function swapText(node, text) {
     node.animate([{ opacity: 0, transform: 'translateY(4px)', filter: 'blur(2px)' }, { opacity: 1, transform: 'none', filter: 'none' }], { duration: 210, easing: 'ease-out' });
 }
 
+// Los elementos con texto que se ven ahora en la pantalla, de afuera hacia adentro: dentro de uno ya elegido no se busca otro.
+function wordsInView() {
+    const found = new Map();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+        const text = walker.currentNode.data.trim();
+        const node = walker.currentNode.parentElement;
+        if (!text || !node || found.has(node)) continue;
+        const box = node.getBoundingClientRect();
+        if (box.width > 1 && box.height > 1 && box.bottom > 0 && box.top < innerHeight) found.set(node, box.top);
+    }
+    for (const node of found.keys()) for (let up = node.parentElement; up; up = up.parentElement) if (found.has(up)) { found.delete(node); break; }
+    return found;
+}
+
+// Lo que no se releva al cambiar de idioma: la marca, las banderas y lo que no tiene palabras (un precio, un porcentaje).
+const steady = (node) => node.closest('.d-brand, .campus-brand, .d-lang') || !/\p{L}/u.test(node.textContent.replace(/USD/g, ''));
+
+// Los tiempos del relevo, en milésimas: lo que tarda en irse el texto y lo que tarda en aparecer el nuevo. STAGGER es cuánto después empieza lo de
+// más abajo en la pantalla. Sin pausa entre los dos: más lento, parecía que la bandera no respondía.
+const OUT = 200;
+const IN = 520;
+const STAGGER = 60;
+const LEAVE = OUT + STAGGER;
+let leaving = [];
+let fadeTimer;
+let restTimer;
+let next;
+
+// Se van los textos que se ven, subiendo un poco, y después se hace `step`. Otro clic mientras tanto no repite la salida: cuenta el último.
+function afterWords(step) {
+    next = step;
+    if (fadeTimer) return;
+    // Los ejemplos de los campos y las listas no se pueden mover sueltos: se desvanecen con theme.css.
+    clearTimeout(restTimer);
+    document.documentElement.dataset.words = 'out';
+    leaving.push(...[...wordsInView()].filter(([node]) => !steady(node)).map(([node, top]) => node.animate(
+        [{}, { opacity: 0, translate: '0 -.3em', filter: 'blur(2px)' }],
+        { id: 'words', duration: OUT, delay: Math.max(0, top / innerHeight) * STAGGER, easing: 'ease-in', fill: 'forwards' }
+    )));
+    fadeTimer = setTimeout(() => { fadeTimer = null; next(); }, LEAVE);
+}
+
+// Cambia el idioma de la página como los números: el texto anterior se va y el nuevo aparece en su lugar, los dos poco a poco. Las fotos y los
+// fondos se quedan quietos.
+export function fadeWords(change) {
+    if (calm() || !document.body.animate) { change(); return; }
+    afterWords(() => {
+        change();
+        // Antes de que se pinte: así también entra lo que otras partes de la página escriben al enterarse del cambio.
+        requestAnimationFrame(() => {
+            // Las tarjetas se dibujan otra vez con el texto nuevo: sin su entrada de siempre, que haría parpadear las fotos.
+            for (const entry of document.getAnimations()) if (entry.animationName === 'block-in') entry.finish();
+            for (const [node, top] of wordsInView()) {
+                if (steady(node)) continue;
+                node.animate([{ opacity: 0, translate: '0 .4em', filter: 'blur(2px)' }, {}],
+                    { id: 'words', duration: IN, delay: Math.max(0, top / innerHeight) * STAGGER * 3, easing: 'cubic-bezier(.22, .61, .36, 1)', fill: 'backwards' });
+            }
+            for (const move of leaving) move.cancel();
+            leaving = [];
+            document.documentElement.dataset.words = 'in';
+            restTimer = setTimeout(() => { delete document.documentElement.dataset.words; }, IN);
+        });
+    });
+}
+
+// Cuando el otro idioma es otra página (las fichas de cursos) o hay que volver a cargarla (el panel), se van los textos y `go` abre
+// la otra, que se funde con esta a la misma altura en la que estaba la persona. theme-init.js lo lee antes de pintar.
+export function fadeNextPage(go) {
+    if (calm() || !document.body.animate) { go(); return; }
+    afterWords(() => {
+        // La franja del entorno (demostración o local) la escribe ui.js un momento después de cargar: se le guarda su lugar para que nada salte.
+        const banner = document.querySelector('.env-banner');
+        const strip = banner ? `|${banner.offsetHeight}px solid ${getComputedStyle(banner).backgroundColor}` : '';
+        try { sessionStorage.setItem('solara-language-fade', Math.round(scrollY) + strip); } catch { go(); return; /* sin almacenamiento: llega sin fundido */ }
+        const style = document.createElement('style');
+        style.textContent = '@view-transition { navigation: auto; }';
+        document.head.append(style);
+        go();
+    });
+}
+
 // Un «no» corto con el campo que tiene el error. El mensaje escrito sigue siendo lo que explica qué pasa.
 export function shake(node) {
     if (!node || still(node)) return;

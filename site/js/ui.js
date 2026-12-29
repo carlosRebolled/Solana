@@ -14,7 +14,7 @@ import { setupBackToTop } from './back-to-top.js';
 import { setupSliderTabs } from './slider-tabs.js';
 import { favoriteButton } from './favorites.js';
 import { hasAccess, continueCourse, isLessonUnlocked } from './entitlements.js';
-import { schoolToday, launchText } from './course-sale.js';
+import { schoolToday, launchText, shortDate } from './course-sale.js';
 import { catalogFailed, paymentsSoon } from './site-status.js';
 import { photoAttrs } from './photos.js';
 import { working } from './feel.js';
@@ -58,11 +58,12 @@ export const lessonsText = (course) => {
 
 export const levelText = (level) => t(LEVELS[level] ?? ['Nivel por definir', 'Level to be defined']);
 
-// Monto en dólares: sin decimales si es entero («USD 39») y con los centavos si los tiene («USD 29,50»).
+// Dólares con su símbolo y su código («$39 USD»): solo con «$» no se sabría de qué país son. `min`: decimales que siempre se ven.
+export const dollars = (value, min = 2) => `${value < 0 ? '−' : ''}$${new Intl.NumberFormat(tr('es-CR', 'en-US'), { minimumFractionDigits: min, maximumFractionDigits: 2 }).format(Math.abs(value))}\u00a0USD`;
+// Sin decimales si es entero («$39 USD») y con los centavos si los tiene («$29,50 USD»).
 export function usd(amount) {
     const value = Math.round(amount * 100) / 100;
-    const digits = Number.isInteger(value) ? 0 : 2;
-    return new Intl.NumberFormat(tr('es-CR', 'en-US'), { style: 'currency', currency: 'USD', currencyDisplay: 'code', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+    return dollars(value, Number.isInteger(value) ? 0 : 2);
 }
 
 export function price(amount, { from = false } = {}) {
@@ -166,12 +167,25 @@ export function saleLabelTitle(course) {
 }
 export const saleTitleAttr = (course) => (saleLabelTitle(course) ? ` title="${esc(saleLabelTitle(course))}"` : '');
 
-// Precio para tarjetas: en Próximamente no se publica; en Early Bird va con el regular tachado.
-export function salePrice(course) {
-    const state = saleState(course);
-    if (state === 'soon') return esc(tr('Próximamente', 'Coming soon'));
-    const regular = course.regularPrice ? ` <s>${esc(price(course.regularPrice))}</s>` : '';
-    return `${esc(price(course.price))}${regular}`;
+// Lo que se ahorra con el Early Bird: { amount, percent } (null si no hay un precio regular más alto). El porcentaje se redondea hacia
+// abajo, para no anunciar más descuento del que es.
+export function savings(course) {
+    const [now, regular] = [course.price, course.regularPrice].map((value) => Math.round(Number(value) * 100));
+    if (!course.regularPrice || !(regular > now)) return null;
+    return { amount: (regular - now) / 100, percent: Math.floor(((regular - now) * 100) / regular) };
+}
+// El precio regular tachado y el ahorro en su recuadro (HTML ya escapado). Los estilos están en solara.css («Precio con ahorro»).
+export const regularMark = (course) => `<s class="deal-was"><span class="sr-only">${tr('Precio regular:', 'Regular price:')} </span>${esc(price(course.regularPrice))}</s>`;
+export const savingsMark = (course) => { const { percent } = savings(course); return percent ? `<b class="deal-save"><span class="sr-only">${tr('Ahorras', 'You save')} </span><span aria-hidden="true">−</span>${percent}%</b>` : ''; };
+
+// Precio para tarjetas: en Próximamente no se publica; en Early Bird va con el regular tachado y el ahorro. `until`: también hasta cuándo.
+export function salePrice(course, { until = false } = {}) {
+    if (saleState(course) === 'soon') return esc(tr('Próximamente', 'Coming soon'));
+    const now = esc(price(course.price));
+    if (!savings(course)) return now;
+    const [es, en] = ['es', 'en'].map((language) => course.launchDate && shortDate(course.launchDate, language).text);
+    const limit = !until || !es ? '' : `<small class="deal-until">${esc(saleState(course) === 'presale' ? tr(`Early Bird hasta el ${es}`, `Early Bird until ${en}`) : tr('Hoy es el último día', 'Today is the last day'))}</small>`;
+    return `<span class="deal"><span class="deal-now">${now}</span> ${regularMark(course)} ${savingsMark(course)}${limit}</span>`;
 }
 // Debajo del precio de un curso a la venta, mientras PayPal no esté activo. Con PayPal (y en la
 // demostración) no sale nada.
@@ -278,20 +292,16 @@ function colorAbove(footer) {
     return name ? `var(${name})` : color;
 }
 // Al cambiar el modo de color (o el contraste) se vuelve a mirar, por si la sección usa otro color.
-// Los colores se funden 0,4 s (theme.js → .theme-fading): se mira otra vez al terminar el fundido,
-// porque a mitad del cambio el color de la sección todavía no es el final.
-const fading = () => document.documentElement.classList.contains('theme-fading');
+// Si algún color todavía está cambiando, se espera a que llegue al final.
 const colorFades = () => document.getAnimations().filter((animation) => animation.transitionProperty === 'background-color').map((animation) => animation.finished);
 new MutationObserver(() => {
-    if (fading()) return;
-    // Un cuadro después, cuando el navegador ya aplicó los colores finales. En un equipo lento los fundidos
-    // empiezan tarde y siguen cuando ya se quitó la clase: se espera a que termine cada uno.
+    // Un cuadro después, cuando el navegador ya aplicó los colores finales.
     requestAnimationFrame(async () => {
         await Promise.allSettled(colorFades());
         const footer = $('site-footer');
-        if (!fading() && footer?.classList.contains('d-footer')) footer.style.setProperty('--foot-top', colorAbove(footer));
+        if (footer?.classList.contains('d-footer')) footer.style.setProperty('--foot-top', colorAbove(footer));
     });
-}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-a11y-colors', 'class'] });
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-a11y-colors'] });
 
 // Pie de página de todas las páginas: la ilustración del volcán (con el cielo en degradado desde lo que
 // queda encima, teñido con el modo de color), tres columnas con enlaces a páginas y secciones que existen, el contacto que
@@ -329,8 +339,7 @@ export function renderFooter() {
         ? tr('Catálogo, precios y compras de demostración. No se realiza ningún cobro.', 'Demo catalog, prices and checkout. No payment is collected.')
         : payments.paypal?.enabled ? tr('Pagos con PayPal o con tarjeta a través de PayPal.', 'Payments with PayPal, or by card through PayPal.') : '';
     footer.classList.add('d-footer');
-    // A mitad del fundido del modo de color no se mira: el observador de arriba lo hace al terminar.
-    if (!fading() || !footer.style.getPropertyValue('--foot-top')) footer.style.setProperty('--foot-top', colorAbove(footer));
+    footer.style.setProperty('--foot-top', colorAbove(footer));
     footer.innerHTML = `<div class="d-footer-art" aria-hidden="true"><img src="./media/pie-paisaje.jpg" alt="" width="2240" height="600" loading="lazy" decoding="async"></div>
     <div class="d-wrap d-footer-main">
         <nav class="d-footer-links" aria-label="${tr('Pie de página', 'Footer')}">${columns}</nav>

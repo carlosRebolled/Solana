@@ -48,9 +48,8 @@ async function open(page, path) {
 }
 
 async function setLanguage(page, language) {
-    await page.locator('#settings-toggle').click();
-    await page.locator(`#settings-panel [data-group="language"] [data-value="${language}"]`).click();
-    await page.keyboard.press('Escape');
+    await page.locator(`#language-switch [data-value="${language}"]`).dispatchEvent('click'); // en el celular está dentro del menú
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
 }
 
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -76,7 +75,7 @@ test.describe('pagos por abrir (servidor sin PayPal)', () => {
         await withServer(page);
         await open(page, '/curso.html?curso=campo');
         const buy = page.locator('#buy-now');
-        await expect(page.locator('#buy-price')).toHaveText('USD 39');
+        await expect(page.locator('#buy-price')).toHaveText('$39 USD');
         await expect(page.locator('#buy-soon')).toHaveText('Los pagos se abren pronto. Todavía no se puede comprar desde el sitio, pero puedes guardar el curso en tu carrito.');
         await expect(buy).toHaveText('Añadir al carrito');
         await expect(page.locator('#sticky-action')).toHaveText('Añadir al carrito');
@@ -115,8 +114,8 @@ test.describe('pagos por abrir (servidor sin PayPal)', () => {
         await expect(page.locator('.cat-access')).toHaveText('Los pagos se abren pronto · Acceso inmediato con convenio');
         await expect(page.locator('.course-row .pay-soon')).toHaveCount(2);
         await open(page, '/organizaciones.html');
-        await expect(page.locator('.org-lead')).toContainText('los pagos en línea se abren pronto');
-        await expect(page.locator('.org-points li').first()).toContainText('Los pagos con PayPal se abren pronto');
+        await expect(page.locator('.org-today-lead')).toContainText('Los pagos en línea se abren pronto');
+        await expect(page.locator('.org-today .org-points li').first()).toContainText('Los pagos con PayPal se abren pronto');
     });
 
     test('la ficha ofrece qué leer mientras tanto en computadora; en el celular no, y si ya es tuyo tampoco', async ({ page }) => {
@@ -227,12 +226,12 @@ test.describe('niveles, precios y textos que vienen del servidor', () => {
         await withServer(page, { '/api/site-data': siteData((data) => Object.assign(data.courses[0], { level: 'Avanzado', price: 29.5 })) });
         await open(page, '/curso.html?curso=campo');
         await expect(page.locator('#course-level')).toHaveText('Avanzado');
-        await expect(page.locator('#buy-price')).toHaveText('USD 29,50');
+        await expect(page.locator('#buy-price')).toHaveText('$29,50 USD');
         await page.locator('#buy-now').click();
         await expect(page.locator('.cart-info small')).toHaveText('Avanzado · 2 clases');
-        await expect(page.locator('.cart-total-amount')).toHaveText('USD 29,50');
+        await expect(page.locator('.cart-total-amount')).toHaveText('$29,50 USD');
         await open(page, '/');
-        await expect(page.locator('.home-course-price').first()).toHaveText('USD 29,50');
+        await expect(page.locator('.home-course-price').first()).toHaveText('$29,50 USD');
         const level = page.locator('#level-filter [data-level="Avanzado"]');
         await level.click();
         await expect(page.locator('.home-course')).toHaveCount(1);
@@ -242,7 +241,7 @@ test.describe('niveles, precios y textos que vienen del servidor', () => {
         await expect(page.locator('.course-row')).toHaveCount(1);
         await setLanguage(page, 'en');
         await expect(page.locator('#catalog-level option')).toHaveText(['All levels', 'Beginner', 'Intermediate', 'Advanced']);
-        await expect(page.locator('.course-row-price')).toHaveText('USD 29.50');
+        await expect(page.locator('.course-row-price')).toHaveText('$29.50 USD');
     });
 
     test('sin cursos avanzados no se ofrece ese nivel, y uno desconocido no se inventa', async ({ page }) => {
@@ -399,15 +398,16 @@ test('portada: «Certificado» y «Por curso» no se parten en el celular, tampo
     await page.goto('/index.html');
     for (const language of ['es', 'en']) for (const size of ['normal', 'large', 'xlarge']) for (const width of [320, 390]) {
         await page.setViewportSize({ width, height: 800 });
-        const split = await page.evaluate(([lang, text]) => {
-            document.querySelector(`[data-group="language"] [data-value="${lang}"]`).click();
+        await page.evaluate((lang) => document.querySelector(`[data-group="language"] [data-value="${lang}"]`).click(), language);
+        await expect(page.locator('html')).toHaveAttribute('lang', language);
+        const split = await page.evaluate((text) => {
             document.documentElement.dataset.a11yText = text;
             return [...document.querySelectorAll('.home-facts strong')].filter((node) => {
                 const range = document.createRange();
                 range.selectNodeContents(node);
                 return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1;
             }).map((node) => node.textContent);
-        }, [language, size]);
+        }, size);
         expect(split, `${language} ${size} ${width} px`).toEqual([]);
     }
 });
@@ -877,5 +877,5 @@ test('portada: el certificado se promete con su condición, y capacitar al equip
     expect(said).toContain('aprobar su examen si lo tiene, obtienes un certificado');
     await expect(page.locator('.home-xp-items li').nth(1).locator('small')).toHaveText('Próximamente');
     await open(page, '/organizaciones.html');
-    await expect(page.locator('.org-points')).toContainText('aprobar su examen si lo tiene, recibe su certificado');
+    await expect(page.locator('.org-today .org-points')).toContainText('aprobar su examen si lo tiene, recibe su certificado');
 });

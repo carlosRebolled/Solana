@@ -7,7 +7,7 @@ import { demoAccount, englishCourses, findCourse, courses, schools, isForSale, s
 import * as server from './backend.js';
 import { postLink } from './posts.js';
 import { purchases, freeAccess } from './entitlements.js';
-import { $, t, tr, lang, esc, courseText, levelText, lessonsText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, endSession, ring, teacherName, price, salePrice, saleLabel, saleTitleAttr, daysToLaunch, notifyButton } from './ui.js';
+import { $, t, tr, dollars, lang, esc, courseText, levelText, lessonsText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, endSession, ring, teacherName, price, salePrice, saleLabel, saleTitleAttr, daysToLaunch, notifyButton } from './ui.js';
 import { launchText } from './course-sale.js';
 import { calm } from './motion.js';
 import {
@@ -19,17 +19,19 @@ import { signInLink, lessonsClosed, openingText, closedText, retiredCourse, vide
 import { saveWaitingNote, refreshNotes, noteHint } from './notebook.js';
 import { readProfile, saveProfile, displayName, initials, validEmail, countries, avatarColors, interestOptions, profileKey, avatarMarkup } from './profile.js';
 import { cropPhoto, photoProblem } from './photo-crop.js';
-import { accountSections, setupAccountUI } from './campus-account.js';
+import { accountSections, setupAccountUI, formChanged, unsavedForms } from './campus-account.js';
 import { accountLinkState, setupAccountMenu } from './campus-account-menu.js';
 import { creditsView, creditsChip, popCredits, reviewBlock, setupCreditsUI, earnedToast } from './campus-credits.js';
 import { watchCredits, rules, tasks, creditState, creditsText, number as creditNumber } from './rewards.js';
 import { examsLeft, onWork, titleOf, work } from './coursework.js';
 import { verifyUrl, linkedinUrl, demoFolio, normalizeFolio, loadCertificates } from './certificates.js';
 import { drawProgressCard, shareOrDownload } from './progress-card.js';
+import { hubOf, hubTabs } from './campus-hubs.js';
 import { readFavorites, favoriteButton, postKey, loadPostTitles } from './favorites.js';
 import { photoAttrs, posterUrl } from './photos.js';
 import { showToast } from './toasts.js';
 import { ask, askUnsaved, guardLinks, submitAndWait } from './ask.js';
+import { showOrganizationLink } from './campus-organization.js';
 import { UNIVERSITY, setupUniversity, requirementsList, sessionsCard } from './campus-university.js';
 import { planDraft, studyGoal } from './campus-calendar.js';
 import { imageText, making, pdfText, relay, signInHref } from './campus-kit.js';
@@ -143,6 +145,7 @@ const ICONS = {
     lock: '<rect x="4" y="10" width="16" height="11"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
     printer: '<path d="M7 8V3h10v5M7 18H4V9h16v9h-3"/><path d="M7 14h10v7H7Z"/>',
     photo: '<rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.6-7 8-7s7.4 2.6 8 7"/>',
     shield: '<path d="M12 3 5 6v5c0 4.6 2.9 8 7 10 4.1-2 7-5.4 7-10V6Z"/><path d="m9 11.8 2.2 2.2 4-4.2"/>'
 };
 const icon = (name, extra = '') => `<svg class="cp-icon${extra ? ` ${extra}` : ''}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -944,7 +947,7 @@ function profileView(items) {
                 <div class="profile-actions">
                     <button class="btn btn-primary" type="submit" id="profile-save">${tr('Guardar cambios', 'Save changes')}</button>
                     <button class="btn btn-outline" type="button" id="profile-discard" disabled>${tr('Descartar', 'Discard')}</button>
-                    <p class="profile-status" id="profile-status" role="status">${updated ? `${tr('Último cambio:', 'Last change:')} ${updated}` : ''}</p>
+                    <p class="profile-status" id="profile-status" role="status" data-saved="${updated ? `${tr('Último cambio:', 'Last change:')} ${updated}` : ''}">${updated ? `${tr('Último cambio:', 'Last change:')} ${updated}` : ''}</p>
                 </div>
             </section>
             <div class="profile-aside">
@@ -1313,7 +1316,7 @@ function courseDetailView(items, id) {
 // Con servidor se ven también los pedidos reembolsados (no suman al total). Un pedido con varios cursos trae una
 // fila por curso con el mismo número. Aquí los montos van siempre con centavos: es lo que se cobró de verdad.
 const paymentRows = () => (backend ? account.purchases : purchases()).filter((row) => ['paid', 'refunded'].includes(row.status));
-const money = (amount) => new Intl.NumberFormat(locale(), { style: 'currency', currency: 'USD', currencyDisplay: 'code', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
+const money = (amount) => dollars(amount);
 const sumRows = (rows) => rows.reduce((sum, row) => sum + row.amount, 0);
 const paymentStatus = (row) => (row.status === 'refunded' ? tr('Reembolsado', 'Refunded') : tr('Pagado', 'Paid'));
 // El servidor manda `method` ya escrito en español: con `provider` se dice en el idioma de la página.
@@ -1505,8 +1508,9 @@ function streakChip({ main = false } = {}) {
 }
 
 function renderSidebar(items, route) {
+    showOrganizationLink();
     for (const anchor of document.querySelectorAll('#campus-nav a, #campus-tabbar a')) {
-        if (anchor.dataset.view === (route.view === 'tarea' ? 'tareas' : route.view)) anchor.setAttribute('aria-current', 'page'); else anchor.removeAttribute('aria-current');
+        if (anchor.dataset.view === (route.view === 'tarea' ? 'tareas' : hubOf(route.view))) anchor.setAttribute('aria-current', 'page'); else anchor.removeAttribute('aria-current');
     }
     // Si el menú no cabe entero, la sección en la que se está queda a la vista (el pie del menú es fijo).
     const side = $('campus-side');
@@ -1562,7 +1566,7 @@ function render({ focus = false, refresh = true } = {}) {
         chat: () => chatView(route, tools), notificaciones: inboxView, ...Object.fromEntries(Object.entries(UNIVERSITY).map(([name, section]) => [name, () => section.view(items, route, tools)]))
     };
     const typed = route.view === 'perfil' ? readDrafts() : [];
-    $('campus-main').innerHTML = route.view === 'curso' ? courseView(items, route.id, route.lesson) : views[route.view](items, route.id) + startHere(items, route);
+    $('campus-main').innerHTML = route.view === 'curso' ? courseView(items, route.id, route.lesson) : hubTabs(route.view) + views[route.view](items, route.id) + startHere(items, route);
     restoreDrafts(typed);
     renderCrumbs(route);
     $('campus-main').dataset.view = route.view;
@@ -2122,6 +2126,7 @@ document.addEventListener('keydown', (event) => {
 // dibujar (otro idioma, datos que llegan de la cuenta o el guardado de otro formulario), sus campos se conservan,
 // y antes de salir se pregunta.
 const drafts = new Set();
+const unsaved = () => unsavedForms(drafts);
 const draftFields = (form) => [...form.elements].filter((input) => input.matches('select, textarea, input:not([type="file"])'));
 const readDrafts = () => [...drafts].map((id) => $(id)).filter(Boolean).map((form) => ({ id: form.id, photo: pendingPhoto, values: draftFields(form).map(({ value, checked }) => ({ value, checked })) }));
 function restoreDrafts(list) {
@@ -2137,20 +2142,20 @@ function restoreDrafts(list) {
 // true = se puede salir. Ofrece guardar, salvo si hay una contraseña a medias: esa se cambia en su formulario. `plan`: el plan de
 // estudio sin guardar, que solo se pierde al salir del campus (entre secciones se conserva).
 async function leaveDrafts(plan = planDraft.get()) {
-    if (!drafts.size && !plan) return true;
+    if (!unsaved().length && !plan) return true;
     const answer = await askUnsaved({
         text: !plan ? tr('Cambiaste tu perfil y todavía no lo guardas. Si sales ahora, se pierde lo que escribiste.', 'You changed your profile and have not saved it yet. If you leave now, you will lose what you wrote.')
-            : drafts.size ? tr('Cambiaste tu perfil y tu plan de estudio, y todavía no los guardas. Si sales ahora, se pierde lo que cambiaste.', 'You changed your profile and your study plan and have not saved them yet. If you leave now, you will lose your changes.')
+            : unsaved().length ? tr('Cambiaste tu perfil y tu plan de estudio, y todavía no los guardas. Si sales ahora, se pierde lo que cambiaste.', 'You changed your profile and your study plan and have not saved them yet. If you leave now, you will lose your changes.')
             : tr('Cambiaste tu plan de estudio y todavía no lo guardas. Si sales ahora, se pierde.', 'You changed your study plan and have not saved it yet. If you leave now, you will lose it.'),
-        save: !drafts.has('password-form') && plan?.days.length !== 0
+        save: !unsaved().includes('password-form') && plan?.days.length !== 0
     }, tr);
     if (answer === 'leave') { drafts.clear(); if (plan) planDraft.set(null); }
     // Cada formulario se busca al llegar su turno: guardar uno vuelve a dibujar el perfil.
     if (answer === 'save') {
-        for (const id of [...drafts]) await submitAndWait($(id));
+        for (const id of unsaved()) await submitAndWait($(id));
         if (plan && !planDraft.save(plan)) toast(tr('Este navegador no pudo guardar el plan. Revisa que permita guardar datos del sitio.', 'This browser could not save the plan. Check that it allows this site to store data.'), { tone: 'error' });
     }
-    return answer !== null && !drafts.size && !(plan && planDraft.get());
+    return answer !== null && !unsaved().length && !(plan && planDraft.get());
 }
 setupAccountUI({ drafts, redraw: render, toast });
 setupAccountMenu();
@@ -2191,7 +2196,14 @@ function refreshPreview(form) {
     $('profile-photo-remove').hidden = !currentPhoto();
     $('profile-photo-pick').textContent = currentPhoto() ? tr('Cambiar foto', 'Change photo') : tr('Subir foto', 'Upload photo');
 }
+// Avisa solo si algo quedó distinto de lo guardado: si se vuelve a dejar como estaba, no hay nada que guardar.
 function markProfileDirty() {
+    if (!formChanged($('profile-form')) && (currentPhoto() || '') === (readProfile().photo || '')) {
+        drafts.delete('profile-form');
+        $('profile-discard').disabled = true;
+        $('profile-status').textContent = $('profile-status').dataset.saved;
+        return;
+    }
     drafts.add('profile-form');
     $('profile-discard').disabled = false;
     $('profile-status').textContent = tr('Tienes cambios sin guardar.', 'You have unsaved changes.');
@@ -2305,9 +2317,9 @@ document.addEventListener('click', (event) => {
     }
 });
 // Avisa antes de salir del perfil con cambios sin guardar. Si se cierra o se recarga la pestaña, solo puede preguntar el navegador.
-guardLinks(() => drafts.size > 0 || Boolean(planDraft.get()), () => leaveDrafts());
+guardLinks(() => unsaved().length > 0 || Boolean(planDraft.get()), () => leaveDrafts());
 addEventListener('beforeunload', (event) => {
-    if (drafts.size || planDraft.get()) event.preventDefault();
+    if (unsaved().length || planDraft.get()) event.preventDefault();
 });
 
 // Filtros y orden de «Mis cursos».
@@ -2488,7 +2500,7 @@ paintChatCount();
 
 // La sesión solo se da por cerrada cuando el servidor lo confirma: si falla, se dice y la persona sigue aquí.
 $('campus-logout').addEventListener('click', async () => {
-    const [unsaved, plan] = [[...drafts], planDraft.get()];
+    const [written, plan] = [[...drafts], planDraft.get()];
     if (leaving || !(await leaveDrafts())) return;
     leaving = true;
     try {
@@ -2497,7 +2509,7 @@ $('campus-logout').addEventListener('click', async () => {
         toast(esc(error.message), { tone: 'error' });
     }
     leaving = false;
-    for (const id of unsaved) drafts.add(id);
+    for (const id of written) drafts.add(id);
     if (plan) planDraft.set(plan);
 });
 
@@ -2509,7 +2521,7 @@ addEventListener('hashchange', async () => {
     setMenu(false);
     // Al salir del perfil con cambios sin guardar se pregunta. Mientras tanto la dirección sigue siendo la del perfil, que es
     // lo que se ve; si la persona acepta, se va adonde iba.
-    if (drafts.size && $('campus-main').dataset.view === 'perfil' && readRoute().view !== 'perfil') {
+    if (unsaved().length && $('campus-main').dataset.view === 'perfil' && readRoute().view !== 'perfil') {
         const target = location.hash;
         history.replaceState(null, '', '#perfil');
         if (await leaveDrafts(null)) location.hash = target;

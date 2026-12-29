@@ -325,6 +325,11 @@ export function endSession() {
 
 // Opiniones de ejemplo de quienes terminaron un curso (home.js).
 lazyExamples({
+    // Un envío del boletín, de ejemplo.
+    newsletter_issues: (tr) => [{
+        id: 'demo-n1', key: 'demo-n1', kind: 'message', post_id: null, topic: '', subject_es: 'Ejemplo: salidas de enero', subject_en: 'Example: January outings',
+        body_es: 'Ya están las fechas de enero, {nombre}.', body_en: 'The January dates are ready, {name}.', author_name: tr('Administrador de ejemplo', 'Example administrator'), created_at: daysAgo(2), canceled_at: null, sent: 2, failed: 0, waiting: 0
+    }],
     // Un aviso de ejemplo que espera su fecha.
     scheduled_notices: (tr, data) => {
         const course = data.courses.find((item) => item.status === 'published')?.id ?? null;

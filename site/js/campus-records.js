@@ -7,7 +7,7 @@ import { dayKey } from './campus-activity.js';
 import { downloadStatement } from './campus-papers.js';
 import { day, count, hours, holder, accessOf, emptyBox, making, pdfText } from './campus-kit.js';
 
-const SOURCES = { purchase: ['Compra', 'Purchase'], scholarship: ['Beca', 'Scholarship'], admin: ['Acceso dado por Solara', 'Access given by Solara'], free: ['Acceso gratuito', 'Free access'] };
+const SOURCES = { organization: ['Asignado por tu organización', 'Assigned by your organization'], purchase: ['Compra', 'Purchase'], scholarship: ['Beca', 'Scholarship'], admin: ['Acceso dado por Solara', 'Access given by Solara'], free: ['Acceso gratuito', 'Free access'] };
 const DISCLAIMER = () => tr('Es un documento informativo de Solara Field School. No es una acreditación oficial ni equivale a títulos, licencias o créditos universitarios.', 'This is an informational document from Solara Field School. It is not an official accreditation and is not equivalent to degrees, licenses or university credits.');
 
 let painted = ''; // lo último que se dibujó en #record-body

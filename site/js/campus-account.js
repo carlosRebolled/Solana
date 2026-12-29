@@ -141,6 +141,20 @@ async function send(form, status, call, fieldOf) {
     }
 }
 
+// Si algún campo quedó distinto de como se dibujó. Escribir y volver a dejarlo igual, o que el navegador lo rellene con lo mismo, no
+// es un cambio.
+const plainText = (text) => text.replace(/\r\n?/g, '\n');
+export const formChanged = (form) => [...form.elements].some((input) => {
+    if (input.matches('[type="file"], button, fieldset')) return false;
+    if (input.matches('[type="radio"], [type="checkbox"]')) return input.checked !== input.defaultChecked;
+    if (input.matches('select')) return input.selectedIndex !== Math.max(0, [...input.options].findIndex((option) => option.defaultSelected));
+    return plainText(input.value) !== plainText(input.defaultValue);
+});
+// Una contraseña a medias es la nueva. La actual sola no cuenta: muchos navegadores la rellenan al abrir el perfil.
+const passwordStarted = () => ['password-new', 'password-repeat'].some((id) => $(id)?.value);
+/** Los formularios que de verdad tienen algo que se perdería al salir. */
+export const unsavedForms = (drafts) => [...drafts].filter((id) => id !== 'password-form' || passwordStarted());
+
 // `drafts`: formularios con cambios sin guardar (los comparte campus.js para avisar antes de salir).
 // `redraw`: vuelve a dibujar el perfil. `toast`: aviso breve.
 export function setupAccountUI({ drafts, redraw, toast }) {
@@ -205,8 +219,10 @@ export function setupAccountUI({ drafts, redraw, toast }) {
         if (!form) return;
         // Al corregir un campo se quita su error; en el teléfono vale también cambiar el país.
         for (const wrong of event.target.closest('.profile-field')?.querySelectorAll('[aria-invalid]') ?? []) showProblem(wrong.id, '');
-        const dirty = form.id === 'account-form' || [...form.querySelectorAll('[type="password"]')].some((input) => input.value);
-        if (dirty) drafts.add(form.id); else drafts.delete(form.id);
+        const own = form.id === 'account-form';
+        const dirty = own ? formChanged(form) : passwordStarted();
+        // La contraseña actual también se conserva si el perfil se vuelve a dibujar, aunque sola no sea un cambio.
+        if (dirty || (!own && $('password-current').value)) drafts.add(form.id); else drafts.delete(form.id);
         form.querySelector('.profile-status').textContent = dirty ? tr('Tienes cambios sin guardar.', 'You have unsaved changes.') : '';
         if (form.id === 'password-form') updateMeter($('password-new'), $('password-repeat'));
         else $('account-certificate-name').textContent = `${$('account-first').value.trim()} ${$('account-last').value.trim()}`.trim() || account.user.name;

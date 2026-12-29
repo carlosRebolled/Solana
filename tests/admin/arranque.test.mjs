@@ -26,7 +26,7 @@ test('cada sección se pide al abrirla: al arrancar solo está lo que avisa del 
     // Las secciones de app.js existen y su controlador tiene lo que dicen.
     const app = readFileSync(new URL('../../site/admin/app.js', import.meta.url), 'utf8');
     const sections = [...app.matchAll(/open: \(\) => import\('\.\/(controllers\/[\w-]+\.js)'\), list: '(\w+)'(?:, detail: '(\w+)')?/g)];
-    assert.equal(sections.length, 20);
+    assert.equal(sections.length, 21);
     for (const [, file, ...names] of sections) {
         const code = readFileSync(new URL(`../../site/admin/${file}`, import.meta.url), 'utf8');
         for (const name of names.filter(Boolean)) assert.match(code, new RegExp(`^export (?:async function|const) ${name}\\b`, 'm'), `${file} → ${name}`);

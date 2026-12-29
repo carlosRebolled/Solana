@@ -157,7 +157,7 @@ test('cursos: quitar el Early Bird avisa del precio que se pierde y afectar a es
     await status.selectOption('archived');
     answer.accept = false;
     await save.click();
-    await expect.poll(() => answer.asked[0]).toContain('Se quitará el precio Early Bird de USD 29');
+    await expect.poll(() => answer.asked[0]).toMatch(/Se quitará el precio Early Bird de \$29\sUSD/);
     await expect(page.locator('.ask')).toHaveCount(0);
     await expect(status).toHaveValue('archived');
     await expect(page.locator('.adm-head .adm-badge').first()).toHaveText(/Early Bird/);
@@ -462,7 +462,7 @@ test('al pasar rápido de una sección a otra, el título de la pestaña es el d
 test('celular y anchos intermedios: ninguna sección se sale de la pantalla y el nombre de la clase se lee', async ({ page }) => {
     test.setTimeout(90_000);
     await openPanel(page);
-    const sections = ['panel', 'cursos', 'cursos/campo', 'escuelas', 'archivos', 'archivos?tipo=videos', 'blog', 'personas', 'personas/demo-u1', 'chat', 'notificaciones', 'pedidos', 'cupones', 'convenios', 'interesados', 'mensajes', 'ajustes', 'registro'];
+    const sections = ['panel', 'cursos', 'cursos/campo', 'escuelas', 'archivos', 'archivos?tipo=videos', 'blog', 'personas', 'personas/demo-u1', 'chat', 'notificaciones', 'pedidos', 'cupones', 'convenios', 'organizaciones', 'interesados', 'mensajes', 'ajustes', 'registro'];
     for (const section of sections) {
         await page.setViewportSize({ width: 1280, height: 900 });
         if (section !== 'panel') await go(page, `#/${section}`);

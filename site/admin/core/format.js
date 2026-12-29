@@ -3,7 +3,7 @@ import { tr, locale } from './language.js';
 
 // Formato de datos para mostrar: escapar texto, dinero, fechas, duraciones y nombres de estados.
 export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-export const money = (value, currency = 'USD') => (value === null || value === undefined ? '—' : `${currency} ${new Intl.NumberFormat(locale(), { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).format(value)}`);
+export const money = (value, currency = 'USD') => (value === null || value === undefined ? '—' : `${value < 0 ? '−' : ''}$${new Intl.NumberFormat(locale(), { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).format(Math.abs(value))}\u00a0${currency}`);
 export const day = (iso) => (iso ? new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(new Date(iso)) : '—');
 export const when = (iso) => (iso ? new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '—');
 export const clock = (iso) => (iso ? new Intl.DateTimeFormat(locale(), { timeStyle: 'short' }).format(new Date(iso)) : '');
@@ -54,7 +54,7 @@ export function courseState(course, now = new Date()) {
 export const couponDiscount = (order) => Math.round(((Number(order.discount) || 0) - (Number(order.credits_value) || 0)) * 100) / 100;
 
 export const PROVIDERS = { paypal: 'PayPal', demo: tr('Demostración', 'Demo'), manual: tr('Manual', 'Manual'), free: tr('Gratis (cupón)', 'Free (coupon)') };
-export const SOURCES = { purchase: tr('Compra', 'Purchase'), admin: tr('Dado por admin', 'Given by the team'), scholarship: tr('Beca', 'Scholarship'), free: tr('Gratis', 'Free') };
+export const SOURCES = { purchase: tr('Compra', 'Purchase'), admin: tr('Dado por admin', 'Given by the team'), scholarship: tr('Beca', 'Scholarship'), free: tr('Gratis', 'Free'), organization: tr('De su organización', 'From their organization') };
 export const KINDS = { pregunta: tr('Pregunta', 'Question'), comentario: tr('Comentario', 'Comment'), queja: tr('Queja', 'Complaint'), ayuda: tr('Ayuda', 'Help') };
 
 // Etiqueta de estado: un punto de color y su texto. `kind`: ok, warn, bad, info o nada (neutra).

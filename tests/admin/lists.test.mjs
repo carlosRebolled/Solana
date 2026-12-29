@@ -141,7 +141,7 @@ test('pedidos, cupones y convenios: estados con cuenta y acciones en el menú', 
     const order = { id: 'SOL-1', user_id: 'u1', full_name: 'Ana', email: 'a@b.c', items: 'Campo', status: 'paid', provider: 'paypal', subtotal: 20, discount: 0, credits_value: 0, refunded: 5, total: 20, currency: 'USD', created_at: '2026-12-01T15:00:00.000Z' };
     const html = ordersPage({ data: { orders: [order], ...page([order]), sums: [{ currency: 'USD', orders: 1, paid: 15 }] }, filters: { curso: 'campo' }, courses: [{ id: 'campo', title_es: 'Campo' }], exportUrl: '/x' });
     assert.match(html, /data-refund/);
-    assert.match(html, /USD 15/);
+    assert.match(html, /\$15\sUSD/);
     const coupon = { code: 'A', kind: 'percent', value: 10, active: 1, used: 0, orders: 2, sold: 30, created_at: '2026-12-01T15:00:00.000Z' };
     assert.match(couponsPage({ coupons: [coupon, { ...coupon, code: 'B', active: 0 }], state: 'inactive' }), /1 cupón/);
     const agreement = { id: 'a1', institution: 'Liceo', code: 'BECA-1', courses: [], seats: 2, used: 2, active: true };

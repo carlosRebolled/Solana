@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 import { mockServer } from './pago-server.mjs';
 
 // «Escríbenos» de la portada va de a una pregunta: elegir el tipo lleva a la del mensaje.
-const writeToUs = async (page) => { await page.locator('#home-feedback .feedback-kind').first().click(); await expect(page.locator('#home-feedback textarea')).toBeVisible(); };
+const writeToUs = async (page) => { await page.locator('#home-feedback .feedback-kind').first().click(); await page.locator('#home-feedback [data-step-next]').click(); await expect(page.locator('#home-feedback textarea')).toBeVisible(); };
 
 const themes = ['dark', 'light', 'black', 'brown'];
 const PUBLIC = ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/organizaciones.html', '/certificado.html', '/login.html', '/pago.html', '/privacidad.html', '/condiciones.html'];
@@ -76,7 +76,7 @@ for (const theme of themes) {
         await prefer(page, { theme, a11y: { colors: 'contrast' } });
         await asStudent(page);
         await open(page, '/campus.html');
-        for (const [name, box] of Object.entries(await paint(page, ['.campus-site-link', '#campus-side', '#campus-main', 'h1', '.campus-card-body h3']))) expect(box?.text, name).toBeGreaterThanOrEqual(7);
+        for (const [name, box] of Object.entries(await paint(page, ['#campus-site-link', '#campus-side', '#campus-main', 'h1', '.campus-card-body h3']))) expect(box?.text, name).toBeGreaterThanOrEqual(7);
         await open(page, '/clase.html?curso=campo');
         await expect(page.locator('.ws-outline')).toBeVisible();
         for (const [name, box] of Object.entries(await paint(page, ['h1', '.ws-outline', '.aula-box']))) expect(box?.text, name).toBeGreaterThanOrEqual(7);
@@ -308,12 +308,9 @@ test('en computadora no queda media pantalla vacía: curso, relacionados, catál
     }
 });
 
-test('campus: el enlace al sitio se separa del logo y «Mis créditos» cabe en un celular angosto', async ({ page }) => {
+test('campus: «Mis créditos» cabe en un celular angosto', async ({ page }) => {
     await prefer(page);
     await asStudent(page);
-    await open(page, '/campus.html');
-    const gap = await page.evaluate(() => { const link = document.querySelector('.campus-site-link'); return link.getBoundingClientRect().top - link.previousElementSibling.getBoundingClientRect().bottom; });
-    expect(gap).toBeGreaterThanOrEqual(8);
     for (const width of [320, 344, 390]) {
         await page.setViewportSize({ width, height: 800 });
         await open(page, '/campus.html#creditos');

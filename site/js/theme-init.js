@@ -36,6 +36,32 @@
         else if (typeof value === 'string' && /^[a-z]+$/.test(value) && value !== 'normal') root.setAttribute('data-a11y-' + key, value);
     }
 
+    // Se acaba de cambiar el idioma en una página que se carga otra vez: aparece con un fundido (theme.css). Lo escribe fadeNextPage, en feel.js.
+    try {
+        var from = sessionStorage.getItem('solara-language-fade');
+        sessionStorage.removeItem('solara-language-fade');
+        if (from !== null) {
+            var strip = from.split('|')[1];
+            root.setAttribute('data-language-fade', from.split('|')[0]);
+            // Si el navegador sabe fundir una página con la otra, las fotos ni se mueven. Si no, o si es la misma cargada otra vez, solo aparece.
+            var entry = performance.getEntriesByType('navigation')[0];
+            if (window.CSSViewTransitionRule && entry && entry.type !== 'reload') {
+                var blend = document.createElement('style');
+                blend.textContent = '@view-transition { navigation: auto; } ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 600ms; animation-timing-function: ease-out; }'
+                    + ' ::view-transition { pointer-events: none; }' // sin esto, los clics durante el fundido se pierden
+                    + (strip ? ' body:not(:has(> .env-banner)) { border-top: ' + strip + '; }' : '');
+                document.head.appendChild(blend);
+                setTimeout(function () { blend.remove(); }, 1500); // solo para este cambio: los demás enlaces abren como siempre
+            } else root.setAttribute('data-language-enter', '');
+        }
+    } catch (error) { /* sin almacenamiento: llega sin fundido */ }
+
+    // Una bandera tocada antes de que carguen los demás archivos: se anota, y app.js abre la página en ese idioma.
+    document.addEventListener('click', function (event) {
+        var button = event.target.closest && event.target.closest('#language-switch [data-value]');
+        try { if (button) localStorage.setItem('solara-language', JSON.stringify([button.getAttribute('data-value')])); } catch (error) { /* sin almacenamiento */ }
+    }, true);
+
     // Si se corta la conexión a mitad de la carga, los scripts de la página no arrancan y el campus, el panel o la ficha de un curso se
     // quedaban en blanco sin decir nada. Va aquí porque este archivo ya está cargado y no depende de los demás.
     var told = false;

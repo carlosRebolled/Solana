@@ -14,20 +14,21 @@ export function pageRequest(url) {
     return { page, pageSize: PAGE_SIZE, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE };
 }
 
-// Con sesión, el mensaje queda en la cuenta y el nombre y el correo que falten salen de ella. Con «Enviar sin correo» el
-// sitio manda `email: null`: eso se respeta y no se guarda de quién es.
+// El correo es obligatorio: sin él no hay a dónde responder. Con sesión, el mensaje queda en la cuenta y el nombre y el
+// correo que falten salen de ella. Un `email: null` viene de una página vieja con «Enviar sin correo»: se rechaza en vez de decir de quién es.
 export function feedbackRequest(body, user) {
-    const account = body.email === null ? null : user;
+    const message = text(body.message, { field: 'message', min: 5, max: 4000, required: true });
+    if (body.email === null || !(body.email || user?.email)) throw badRequest('Escribe tu correo para que podamos responderte.', { field: 'email' });
     return {
         kind: oneOf(body.kind, FEEDBACK_KINDS, { field: 'kind', fallback: 'pregunta' }),
         topic: optionalText(body.topic, { field: 'topic', max: 80 }),
         reference: optionalText(body.reference, { field: 'reference', max: 120 }),
-        message: text(body.message, { field: 'message', min: 5, max: 4000, required: true }),
-        name: optionalText(body.name, { field: 'name', max: 100 }) ?? account?.full_name ?? null,
-        email: body.email ? email(body.email) : account?.email ?? null,
+        message,
+        name: optionalText(body.name, { field: 'name', max: 100 }) ?? user?.full_name ?? null,
+        email: email(body.email || user.email),
         page: optionalText(body.page, { field: 'page', max: 300 }),
         language: oneOf(body.language, ['es', 'en'], { field: 'language', fallback: 'en' }),
-        user_id: account?.id ?? null
+        user_id: user?.id ?? null
     };
 }
 

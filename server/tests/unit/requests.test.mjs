@@ -136,8 +136,11 @@ test('mensajes y paginación', () => {
     const entry = feedbackRequest({ message: 'Hola, una pregunta' }, { full_name: 'Ana', email: 'ana@example.test' });
     assert.equal(entry.kind, 'pregunta');
     assert.equal(entry.name, 'Ana');
-    const unsigned = feedbackRequest({ message: 'Hola, una pregunta', email: null }, { id: 'ana', full_name: 'Ana', email: 'ana@example.test' });
-    assert.deepEqual([unsigned.name, unsigned.email, unsigned.user_id], [null, null, null], '«Enviar sin correo» no guarda de quién es');
+    assert.equal(entry.email, 'ana@example.test', 'con sesión, el correo sale de la cuenta');
+    for (const [email, user] of [[undefined, null], ['', null], [null, null], [null, { id: 'ana', email: 'ana@example.test' }]]) {
+        rejects(() => feedbackRequest({ message: 'Hola, una pregunta', email }, user), /Escribe tu correo/);
+    }
+    rejects(() => feedbackRequest({ message: 'Hola, una pregunta', email: 'correo-mal' }, null), /formato válido/);
     rejects(() => feedbackRequest({ message: 'hi' }, null), /al menos 5/);
     assert.deepEqual(pageRequest(new URL('https://x.test/?page=3')), { page: 3, pageSize: 50, limit: 50, offset: 100 });
     assert.equal(pageRequest(new URL('https://x.test/?page=-2')).page, 1);

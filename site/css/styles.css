@@ -362,14 +362,14 @@ html:root .help-chat .help-header h2 { color:inherit; }
 .feedback-field :is(input, select, textarea):hover { border-color:var(--muted); }
 .feedback-field :is(input, select, textarea):focus { border-color:var(--forest); outline:0; box-shadow:0 0 0 3px color-mix(in srgb, var(--forest) 28%, transparent); }
 .feedback-field [aria-invalid] { border-color:var(--d-danger); }
-.feedback-field input:disabled { opacity:.5; }
+.feedback-field input:read-only { background:transparent; cursor:default; }
+.feedback-own { color:var(--muted); font-weight:500; }
+.feedback-own[hidden] { display:none; }
 .feedback-count { justify-self:end; color:var(--muted); font-weight:600; font-variant-numeric:tabular-nums; }
 /* El mensaje de error va en el color del texto, que se lee en todos los modos, con un «!» rojo al lado. */
 .feedback-error { color:var(--ink); font-weight:700; }
 .feedback-error::before, .feedback-status[data-tone="error"]::before { content:"!" / ""; display:inline-grid; place-items:center; width:1.35em; height:1.35em; margin-right:.45em; border-radius:50%; background:var(--d-danger); color:var(--paper); font-size:.8em; font-weight:800; line-height:1; }
 .feedback-error[hidden] { display:none; }
-.feedback-check { display:flex; align-items:center; gap:.55rem; font-size:.9rem; cursor:pointer; }
-.feedback-check input { width:1.1rem; height:1.1rem; margin:0; accent-color:var(--forest); }
 .feedback-status { margin:0; font-weight:650; }
 .feedback-status:empty { display:none; }
 .feedback-status[data-tone="done"] { color:var(--forest); }

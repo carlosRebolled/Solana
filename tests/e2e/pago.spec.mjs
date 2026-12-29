@@ -7,8 +7,8 @@ import { answerAsk } from './ask.mjs';
 
 const sheet = (page) => page.locator('#card-sheet');
 const total = (page) => page.locator('#order-total');
-// Espacio normal o de no separación: Intl escribe «USD 39,00» con el segundo.
-const usd = (text) => new RegExp(text.replaceAll(' ', '\\s'));
+// Espacio normal o de no separación: el sitio escribe «$39,00 USD» con el segundo.
+const usd = (text) => new RegExp(text.replaceAll('$', '\\$').replaceAll(' ', '\\s'));
 const log = (page) => page.evaluate(() => window.paypalLog);
 // Ningún camino para pagar: ni tarjeta, ni cuenta de PayPal, ni confirmar.
 async function cannotPay(page) {
@@ -28,9 +28,8 @@ async function applyCoupon(page, code) {
     await page.locator('#discount-apply').click();
 }
 const language = async (page, value) => {
-    await page.locator('#settings-toggle').click();
-    await page.locator(`#settings-panel [data-group="language"] [data-value="${value}"]`).click();
-    await page.keyboard.press('Escape');
+    await page.locator(`#language-switch [data-value="${value}"]`).dispatchEvent('click'); // en el celular está dentro del menú
+    await expect(page.locator('html')).toHaveAttribute('lang', value);
 };
 const coupon = (value, kind = 'percent') => ({ code: 'PRUEBA', kind, value, label: ['Prueba', 'Test'] });
 const session = { 'solara-demo-session': JSON.stringify({ account: 'demo', since: '2026-12-22T00:00:00.000Z' }) };
@@ -47,7 +46,7 @@ test.describe('la tarjeta se abre sola', () => {
         await page.goto('/pago.html');
         await cardOpen(page);
         await expect(cardForm(page).locator('[name=cardnumber]')).toBeVisible();
-        await expect(page.locator('#sheet-total')).toHaveText(usd('USD 39,00'));
+        await expect(page.locator('#sheet-total')).toHaveText(usd('$39,00 USD'));
         await expect(page.locator('#card-cover')).toBeHidden();
         expect(await page.evaluate(() => scrollY)).toBe(0);
         // Ya no se elige el medio de pago ni hay un botón antes de la tarjeta.
@@ -116,9 +115,9 @@ test.describe('la tarjeta se abre sola', () => {
             await cardOpen(page);
             await expect(page.locator('#sheet-total')).toHaveText(usd(amount));
         };
-        await change(() => page.locator('[data-remove-item="biodiversidad"]').click(), 'USD 39,00');
-        await change(() => applyCoupon(page, 'prueba'), 'USD 19,50');
-        await change(() => page.locator('#use-credits').check(), 'USD 14,50');
+        await change(() => page.locator('[data-remove-item="biodiversidad"]').click(), '$39,00 USD');
+        await change(() => applyCoupon(page, 'prueba'), '$19,50 USD');
+        await change(() => page.locator('#use-credits').check(), '$14,50 USD');
         expect(server.sent('POST /api/checkout').map((body) => body.expectedTotal)).toEqual([68, 39, 19.5, 14.5]);
         expect(await log(page)).toMatchObject({ opened: 4, most: 1 });
         await cardForm(page).locator('#pagar').click();
@@ -223,14 +222,14 @@ test.describe('la tarjeta se abre sola', () => {
         await expect(box.getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute('href', './login.html?volver=.%2Fpago.html#crear');
         await cannotPay(page);
         await applyCoupon(page, 'prueba');
-        await expect(total(page)).toHaveText(usd('USD 19,50'));
+        await expect(total(page)).toHaveText(usd('$19,50 USD'));
         expect(server.sent('POST /api/checkout')).toEqual([]);
         // De vuelta, ya con la cuenta: la tarjeta abierta y el mismo pedido.
         server.user = { ...student };
         await page.evaluate((id) => localStorage.setItem('solara-account', id), student.id);
         await page.reload();
         await cardOpen(page);
-        await expect(page.locator('#sheet-total')).toHaveText(usd('USD 19,50'));
+        await expect(page.locator('#sheet-total')).toHaveText(usd('$19,50 USD'));
         await expect(box).toBeHidden();
     });
 
@@ -286,7 +285,7 @@ test.describe('la página se recarga, se cierra la sesión o algo no contesta', 
         await page.goto('/pago.html');
         await cardOpen(page);
         await applyCoupon(page, 'prueba');
-        await expect(page.locator('#sheet-total')).toHaveText(usd('USD 19,50'));
+        await expect(page.locator('#sheet-total')).toHaveText(usd('$19,50 USD'));
         await page.locator('#use-credits').check();
         await page.locator('#buyer-change').click();
         await page.fill('#buyer-email', 'otra@example.com');
@@ -295,7 +294,7 @@ test.describe('la página se recarga, se cierra la sesión o algo no contesta', 
         const before = server.sent('POST /api/checkout').length;
         await page.reload();
         await cardOpen(page);
-        await expect(page.locator('#sheet-total')).toHaveText(usd('USD 14,50'));
+        await expect(page.locator('#sheet-total')).toHaveText(usd('$14,50 USD'));
         await expect(page.locator('#buyer-shown')).toHaveText('otra@example.com');
         expect(server.sent('POST /api/checkout').slice(before)).toMatchObject([{ coupon: 'PRUEBA', useCredits: true, expectedTotal: 14.5, buyer: { email: 'otra@example.com' } }]);
         // El correo no queda en el navegador después de cerrar la pestaña, y al terminar no queda nada.
@@ -309,7 +308,7 @@ test.describe('la página se recarga, se cierra la sesión o algo no contesta', 
         const server = await mockServer(page, { paypal: true, routes: { 'POST /api/coupons/check': coupon(50) } });
         await page.goto('/pago.html');
         await applyCoupon(page, 'prueba');
-        await expect(total(page)).toHaveText(usd('USD 19,50'));
+        await expect(total(page)).toHaveText(usd('$19,50 USD'));
         const saved = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('solara-checkout') ?? '{}').code);
         server.routes['POST /api/coupons/check'] = 'offline';
         await page.reload();
@@ -321,14 +320,14 @@ test.describe('la página se recarga, se cierra la sesión o algo no contesta', 
         await expect(page.locator('#discount-help')).toContainText('¿Debería funcionar?');
         expect(await saved()).toBeUndefined();
         await cardOpen(page);
-        await expect(page.locator('#sheet-total')).toHaveText(usd('USD 39,00'));
+        await expect(page.locator('#sheet-total')).toHaveText(usd('$39,00 USD'));
     });
 
     test('si la revisión del código guardado no contesta, la tarjeta se abre igual y el código se conserva', async ({ page }) => {
         const server = await mockServer(page, { paypal: true, routes: { 'POST /api/coupons/check': coupon(50) } });
         await page.goto('/pago.html');
         await applyCoupon(page, 'prueba');
-        await expect(total(page)).toHaveText(usd('USD 19,50'));
+        await expect(total(page)).toHaveText(usd('$19,50 USD'));
         // El límite de tiempo es del navegador: aquí se acorta para no esperar doce segundos.
         await page.addInitScript(() => { const real = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = (time) => real(time === 12_000 ? 300 : time); });
         server.routes['POST /api/coupons/check'] = () => new Promise(() => {});
@@ -427,7 +426,7 @@ test.describe('lo que se ve al llegar y al terminar', () => {
         await page.goto('/pago.html');
         const toggle = page.locator('#summary-toggle');
         await expect(toggle).toContainText('2 cursos');
-        await expect(toggle).toContainText(usd('USD 68,00'));
+        await expect(toggle).toContainText(usd('$68,00 USD'));
         await expect(page.locator('#order-items')).toBeHidden();
         await toggle.click();
         await expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -493,7 +492,7 @@ test.describe('condiciones', () => {
         await cardOpen(page);
     });
 
-    test('en un pedido de USD 0 sin aceptarlas no se confirma, y se dice una sola vez', async ({ page }) => {
+    test('en un pedido de $0 USD sin aceptarlas no se confirma, y se dice una sola vez', async ({ page }) => {
         const text = 'Debes aceptar las condiciones de uso y la política de privacidad para continuar.';
         const server = await mockServer(page, { paypal: true, user: newTerms, routes: { 'POST /api/coupons/check': coupon(100) } });
         await page.goto('/pago.html');
@@ -525,7 +524,7 @@ test.describe('pagos apagados (sin las claves de PayPal)', () => {
         // Los datos y el resumen se siguen viendo.
         await expect(page.locator('#buyer-name')).toHaveValue('Ana Solís');
         await expect(page.locator('#order-items li')).toHaveCount(2);
-        await expect(total(page)).toHaveText(usd('USD 68,00'));
+        await expect(total(page)).toHaveText(usd('$68,00 USD'));
         // Enviar el formulario con Enter tampoco crea un pedido.
         await page.locator('#buyer-name').press('Enter');
         await expect(page.locator('#soon-consent-error')).toHaveText('Marca la casilla para que podamos escribirte.');
@@ -572,7 +571,7 @@ test.describe('pagos apagados (sin las claves de PayPal)', () => {
         const server = await mockServer(page, { routes: { 'POST /api/coupons/check': coupon(100) } });
         await page.goto('/pago.html');
         await applyCoupon(page, 'prueba');
-        await expect(total(page)).toHaveText(usd('USD 0,00'));
+        await expect(total(page)).toHaveText(usd('$0,00 USD'));
         const free = page.locator('#free-button');
         await expect(free).toHaveText('Confirmar matrícula');
         await expect(sheet(page)).toBeHidden();
@@ -603,7 +602,7 @@ test.describe('pagos apagados (sin las claves de PayPal)', () => {
         await page.goto('/pago.html');
         await expect(page.locator('.co-example-tag')).toContainText('Ejemplo: no escribas tu tarjeta');
         await expect(page.locator('#card-box').locator('input, select, textarea, iframe, [contenteditable]')).toHaveCount(0);
-        await expect(page.locator('#demo-approve')).toHaveText(usd('Simular el pago de USD 29,00'));
+        await expect(page.locator('#demo-approve')).toHaveText(usd('Simular el pago de $29,00 USD'));
         await expect(page.locator('#paypal-other')).toBeHidden();
         await expect(page.locator('#pay-notice')).toBeHidden();
         await expect(page.locator('#scholarship-note')).toBeHidden();
@@ -848,9 +847,9 @@ test.describe('el total que se ve es el que se cobra', () => {
         await page.goto('/pago.html');
         await applyCoupon(page, 'prueba');
         // 50 % de 1999 centavos = 1000 (el servidor redondea la rebaja, no el total).
-        await expect(page.locator('#order-discount')).toHaveText(usd('− USD 10,00'));
-        await expect(total(page)).toHaveText(usd('USD 9,99'));
-        await expect(page.locator('#sheet-total')).toHaveText(usd('USD 9,99'));
+        await expect(page.locator('#order-discount')).toHaveText(usd('− $10,00 USD'));
+        await expect(total(page)).toHaveText(usd('$9,99 USD'));
+        await expect(page.locator('#sheet-total')).toHaveText(usd('$9,99 USD'));
         await expect.poll(() => server.sent('POST /api/checkout').at(-1).expectedTotal).toBe(9.99);
         await payByCard(page);
         await expect(page.locator('.demo-approved')).toBeVisible();
@@ -861,27 +860,27 @@ test.describe('el total que se ve es el que se cobra', () => {
         await mockServer(page, { paypal: true, rewards: { balance: 5000, held: [] }, routes: { 'POST /api/coupons/check': coupon(10) } });
         await page.goto('/pago.html');
         await applyCoupon(page, 'prueba');
-        await expect(page.locator('#order-discount')).toHaveText(usd('− USD 3,90'));
+        await expect(page.locator('#order-discount')).toHaveText(usd('− $3,90 USD'));
         await page.locator('#use-credits').check();
         // Tope: 50 % de 35,10.
-        await expect(page.locator('#order-credits')).toHaveText(usd('− USD 17,55'));
-        await expect(page.locator('#order-discount')).toHaveText(usd('− USD 3,90'));
-        await expect(total(page)).toHaveText(usd('USD 17,55'));
+        await expect(page.locator('#order-credits')).toHaveText(usd('− $17,55 USD'));
+        await expect(page.locator('#order-discount')).toHaveText(usd('− $3,90 USD'));
+        await expect(total(page)).toHaveText(usd('$17,55 USD'));
     });
 
     test('si el precio cambió con la página abierta, no se cobra: se muestra el nuevo y la tarjeta se abre con él', async ({ page }) => {
         const server = await mockServer(page, { paypal: true });
-        const message = 'El total cambió a USD 59.00. No se hizo ningún cobro: revisa el total antes de pagar.';
+        const message = 'El total cambió a $59.00 USD. No se hizo ningún cobro: revisa el total antes de pagar.';
         server.routes['POST /api/checkout'] = (body) => {
             server.site.courses[0].price = 59; // cambió justo después de abrir la página
             return body.expectedTotal === 59 ? { order: 'SOL-0001', status: 'pending', paypalOrderId: 'PAYPAL-1' } : failure(409, 'total_changed', message, { total: 59, subtotal: 59, discount: 0, currency: 'USD' });
         };
         await page.goto('/pago.html');
         await expect(page.locator('#checkout-message')).toHaveText(message);
-        await expect(total(page)).toHaveText(usd('USD 59,00'));
-        await expect(page.locator('.co-item-price')).toHaveText(usd('USD 59,00'));
+        await expect(total(page)).toHaveText(usd('$59,00 USD'));
+        await expect(page.locator('.co-item-price')).toHaveText(usd('$59,00 USD'));
         await cardOpen(page);
-        await expect(page.locator('#sheet-total')).toHaveText(usd('USD 59,00'));
+        await expect(page.locator('#sheet-total')).toHaveText(usd('$59,00 USD'));
         await expect(page.locator('#checkout-message'), 'el aviso no se borra al abrir').toHaveText(message);
         // Nunca se pudo pagar el de antes: nada se cobra hasta que la persona paga el nuevo.
         expect((await log(page)).opened).toBe(1);
@@ -1035,7 +1034,7 @@ test.describe('después de aprobar el pago en PayPal', () => {
         const server = await mockServer(page, { paypal: true, routes: { 'POST /api/checkout': numbered(), 'POST /api/checkout/SOL-0001/capture': failure(409, 'order_closed', `${message}.`) } });
         await page.goto('/pago.html');
         await payByCard(page);
-        await expect(page.locator('#checkout-message')).toHaveText(usd(`${message} USD 39,00.`));
+        await expect(page.locator('#checkout-message')).toHaveText(usd(`${message} $39,00 USD.`));
         await expect.poll(async () => (await log(page)).orders).toEqual(['PAYPAL-1', 'PAYPAL-2']);
         await cardOpen(page);
         expect(server.sent('POST /api/checkout/SOL-0001/capture')).toHaveLength(1);
@@ -1105,7 +1104,7 @@ test.describe('cuando el servidor no responde al abrir el pago', () => {
         server.down = [];
         await page.locator('#pay-notice [data-retry]').click();
         await cardOpen(page);
-        await expect(page.locator('#sheet-total')).toHaveText(usd('USD 39,00'));
+        await expect(page.locator('#sheet-total')).toHaveText(usd('$39,00 USD'));
     });
 });
 
