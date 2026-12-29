@@ -879,3 +879,34 @@ test('portada: el certificado se promete con su condición, y capacitar al equip
     await open(page, '/organizaciones.html');
     await expect(page.locator('.org-today .org-points')).toContainText('aprobar su examen si lo tiene, recibe su certificado');
 });
+
+test('portada: el campamento se dibuja, cambia con el modo de color y se queda quieto con «Reducir animaciones»', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    // El color del suelo, abajo en el centro, y una huella de todo el dibujo.
+    const drawing = () => page.locator('.home-forest canvas').evaluate((canvas) => {
+        const small = Object.assign(document.createElement('canvas'), { width: 64, height: 40 });
+        const ctx = small.getContext('2d');
+        ctx.drawImage(canvas, 0, 0, 64, 40);
+        const { data } = ctx.getImageData(0, 0, 64, 40);
+        return { light: data.reduce((sum, value) => sum + value, 0) / data.length, print: data.join() };
+    });
+    const paint = async (theme) => {
+        await page.evaluate((name) => { document.documentElement.dataset.theme = name; }, theme);
+        await page.waitForTimeout(200);
+        return drawing();
+    };
+    const night = await paint('dark');
+    const day = await paint('light');
+    expect(day.light).toBeGreaterThan(night.light + 40);
+    expect((await paint('black')).light).toBeLessThan(night.light);
+    const [before] = [await drawing(), await page.waitForTimeout(400)];
+    expect((await drawing()).print).toBe(before.print);
+    // En el celular no se usa: ahí queda la foto.
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(page.locator('.home-forest')).toBeHidden();
+    expect(errors).toEqual([]);
+});
