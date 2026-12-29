@@ -66,17 +66,36 @@ test('el resumen para quien aprueba lleva los precios que se ven y no promete un
     await page.locator('#org-copy').click();
     await expect(page.locator('#org-copy-status')).toContainText('Copied');
     const text = await page.evaluate(() => navigator.clipboard.readText());
-    for (const said of ['Professional: $89 USD a month', 'Up to 25 people', 'Paid every 3 months: $267 USD', '90-day pilot', 'not an official accreditation']) expect(text).toContain(said);
+    for (const said of ['Professional: $89 USD a month', 'Up to 25 people', 'Paid every 3 months: $267 USD', '90-day pilot', 'not an official accreditation', 'stays with the camp']) expect(text).toContain(said);
 });
 
 test('lo que no está listo lo dice, y los cursos salen del catálogo con su estado', async ({ page }) => {
     await open(page);
     await expect(page.locator('.org-roster')).toContainText('Sample view');
-    await expect(page.locator('.org-gets .org-pill')).toHaveCount(1);
+    // El registro de quien se va y el reporte todavía no existen: es lo único que promete la memoria de equipo sin estar listo.
+    await expect(page.locator('.org-memory .org-pill')).toHaveCount(1);
+    await expect(page.locator('.org-keeps li').filter({ has: page.locator('.org-pill') })).toContainText('The record stays');
     await expect(page.locator('#org-courses li')).toHaveCount(7);
     await expect(page.locator('#org-courses li').first()).toContainText('Open now');
     await page.locator('#org-courses a').first().click();
     await expect(page.locator('#course-title')).toContainText('Fieldwork fundamentals');
+});
+
+test('cada pantalla del producto responde una pregunta, y el certificado es el de verdad, marcado como muestra, en los dos idiomas', async ({ page }) => {
+    await open(page);
+    await expect(page.locator('.org-show')).toHaveCount(4);
+    for (const show of await page.locator('.org-show').all()) {
+        await expect(show.locator('h3')).toContainText('“');
+        await expect(show.locator('.org-screen')).toBeVisible();
+    }
+    await page.locator('#org-show-certificate').scrollIntoViewIfNeeded();
+    const paper = page.locator('#org-diploma canvas');
+    await expect(paper).toHaveAttribute('aria-label', /Sample Solara certificate/);
+    await expect(page.locator('.org-season')).toHaveCount(2);
+    await expect(page.locator('.org-season').last()).toContainText('Track assigned');
+    await open(page, 'es');
+    await page.locator('#org-show-certificate').scrollIntoViewIfNeeded();
+    await expect(paper).toHaveAttribute('aria-label', /Ejemplo de un certificado/);
 });
 
 test('no se sale del ancho, también a 320 px', async ({ page }) => {

@@ -531,7 +531,7 @@ test.describe('buscador', () => {
 
     test('se encuentra dónde verificar un certificado y dónde usar una beca, en los dos idiomas', async ({ page }) => {
         await open(page, '/organizaciones.html');
-        await expect(page.locator('.org-points a[href="./certificado.html"]')).toHaveText('Verificar un certificado');
+        await expect(page.locator('.org-points a[href="./certificado.html"]')).toHaveText(['Ver cómo se comprueba', 'Verificar un certificado']);
         await expect(page.locator('#site-footer a[href="./certificado.html"]')).toHaveText('Verificar un certificado');
         const input = page.locator('#search-input');
         const first = page.locator('#search-option-0');
