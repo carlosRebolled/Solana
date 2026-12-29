@@ -2,12 +2,14 @@
 // ningún correo y el enlace de invitación es de ejemplo.
 import { lazyExamples, load, newId, withExamples } from './store.js';
 import { PLANS } from '../../../js/organization-plans.js';
-import { courseState } from '../../core/format.js';
+import { exampleCases } from './organization-cases.js';
+import { businessDaysAfter, courseState, schoolDay } from '../../core/format.js';
 
 const daysFrom = (days) => new Date(Date.now() + days * 864e5).toISOString();
 lazyExamples({ organizations: (tr) => [{
     id: 'demo-org1', name: tr('Campamento Roble (ejemplo)', 'Oak Camp (example)'), contact: null, plan: 'pilot', seats: 15, active: 1, ends_at: daysFrom(75), notes: null, created_by: 'demo-admin', created_at: daysFrom(-15), courses: ['campo', 'biodiversidad'],
     team: [{ user_id: 'demo-u1', role: 'director', seat: false, joined_at: daysFrom(-14) }, { user_id: 'demo-u2', role: 'staff', seat: true, joined_at: daysFrom(-10) }, { user_id: 'demo-u3', role: 'staff', seat: true, joined_at: daysFrom(-9) }],
+    support_minutes: 60, cases: exampleCases(tr, daysFrom(0)),
     invitations: [{ id: 'demo-inv1', email: 'equipo@example.com', role: 'staff', created_at: daysFrom(-3), expires_at: daysFrom(11) }]
 }] });
 
@@ -20,7 +22,7 @@ export function organizationRoutes({ route, authorize, fail, notFound, conflict,
     const find = (id) => all().find((item) => item.id === id) ?? notFound('Organización no encontrada.');
     const seatsUsed = (item) => item.team.filter((member) => member.seat).length;
     const pending = (invitations) => invitations.map(invitationView).find((entry) => entry.role === 'director' && entry.link)?.link ?? null;
-    const row = ({ team, invitations, ...item }) => ({ ...item, director_link: pending(invitations), join_link: linkTo(`equipo-de-demostracion-${item.id}`), active: Boolean(item.active), courses: item.courses ?? [], used: seatsUsed({ team }), people: team.length, directors: team.filter((member) => member.role === 'director').length });
+    const row = ({ team, invitations, cases = [], ...item }) => ({ ...item, cases_waiting: cases.filter((entry) => entry.waiting).length, director_link: pending(invitations), join_link: linkTo(`equipo-de-demostracion-${item.id}`), active: Boolean(item.active), courses: item.courses ?? [], used: seatsUsed({ team }), people: team.length, directors: team.filter((member) => member.role === 'director').length });
     // La ruta: sin repetir y solo con cursos abiertos, salvo los que ya tenía.
     const track = (list, before = []) => {
         if (list === undefined) return before;
@@ -71,6 +73,45 @@ export function organizationRoutes({ route, authorize, fail, notFound, conflict,
         item.invitations = [{ id: newId('inv'), email: address, role: 'director', created_at: now(), expires_at: new Date(Date.now() + 14 * 864e5).toISOString() }, ...item.invitations.filter((row) => row.email !== address)];
         commit(user, 'organization.invite', id, { people: 1, role: 'director' });
         return { invited: [{ email: address, sent: false, link: invitationView(item.invitations[0]).link }], already: [] };
+    });
+    // La asesoría: las mismas reglas que AdviceService del servidor.
+    const schoolMonth = () => schoolDay(now()).slice(0, 7);
+    const spent = (item) => (item.cases ?? []).flatMap((entry) => entry.messages.filter((one) => schoolDay(one.at).startsWith(schoolMonth()) && (!entry.accepted_at || one.at < entry.accepted_at))).reduce((sum, one) => sum + one.minutes, 0);
+    const settle = (item) => {
+        const waiting = (item.cases ?? []).filter((entry) => entry.waiting).sort((a, b) => a.updated_at.localeCompare(b.updated_at));
+        if (waiting.length && !waiting.some((entry) => entry.due_on)) waiting[0].due_on = businessDaysAfter(now(), item.support_minutes && spent(item) >= item.support_minutes ? 3 : 1);
+    };
+    route('GET', '/api/admin/organizations/:id/cases', ({ id }) => {
+        authorize('sales');
+        const item = find(id);
+        settle(item);
+        const cases = [...item.cases ?? []].sort((a, b) => b.waiting - a.waiting || b.updated_at.localeCompare(a.updated_at));
+        return { cases: cases.map((entry) => ({ id: entry.id, title: entry.title, state: entry.state, waiting: entry.waiting, dueOn: entry.due_on, at: entry.created_at, acceptedAt: entry.accepted_at, messages: entry.messages.map(({ author, ...one }) => ({ ...one, name: userName(load(), author)?.full_name ?? null })) })), minutes: spent(item), limit: item.support_minutes ?? null, projects: { used: 0, limit: PLANS[item.plan].projects ?? null } };
+    });
+    route('POST', '/api/admin/organizations/:id/cases/:case/messages', ({ id, case: caseId }, body) => {
+        const user = authorize('sales');
+        const item = find(id);
+        const entry = item.cases?.find((one) => one.id === caseId) ?? notFound('Consulta no encontrada.');
+        const reply = text(body.body, 'body', { min: 2, max: 3000, required: true });
+        const minutes = numeric(body.minutes);
+        if (!Number.isInteger(minutes) || minutes < 0 || minutes > 600) fail(400, '«minutes» debe estar entre 0 y 600.', 'minutes');
+        const action = oneOf(body.action, ['answer', 'propose', 'done'], 'action');
+        if (entry.state === 'done') conflict('Esa consulta ya se cerró.');
+        if (action === 'propose' && entry.state !== 'question') conflict('Ya es un trabajo a la medida.');
+        entry.messages.push({ solara: true, author: user.id, body: reply, at: now(), minutes });
+        Object.assign(entry, { waiting: false, due_on: null, updated_at: now(), state: { answer: entry.state, propose: 'proposed', done: 'done' }[action] });
+        settle(item);
+        commit(user, 'organization.case_reply', id, { action, minutes });
+        return { ok: true };
+    });
+    route('PUT', '/api/admin/organizations/:id/support', ({ id }, body) => {
+        const user = authorize('sales');
+        const item = find(id);
+        const minutes = body.minutes === null || body.minutes === '' ? null : numeric(body.minutes);
+        if (minutes !== null && (!Number.isInteger(minutes) || minutes < 1 || minutes > 6000)) fail(400, '«minutes» debe estar entre 1 y 6000.', 'minutes');
+        item.support_minutes = minutes;
+        commit(user, 'organization.support', id, { minutes });
+        return { ok: true };
     });
     route('DELETE', '/api/admin/organizations/:id', ({ id }) => {
         const user = authorize('sales');

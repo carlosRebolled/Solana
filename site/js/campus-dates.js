@@ -1,6 +1,6 @@
 // Fechas que otras partes del campus llevan al calendario (#calendario): tareas de los cursos, llamadas con el equipo…
 // Cada una se registra con `addDates` y devuelve su lista cada vez que el calendario se dibuja:
-// { id, date: 'AAAA-MM-DD', at: Date | null, end: Date | null, kind: 'assignment' | 'due' | 'call', title, text, href, done, late, link }.
+// { id, date: 'AAAA-MM-DD', at: Date | null, end: Date | null, kind: 'assignment' | 'due' | 'ready' | 'call', title, text, href, done, late, link }.
 // `date` es el día en este dispositivo; `at` y `end`, solo si tiene hora. `link` es la dirección para entrar a una llamada.
 const sources = new Map();
 export const addDates = (name, read) => { sources.set(name, read); };

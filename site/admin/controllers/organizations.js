@@ -1,11 +1,12 @@
 // Controlador de organizaciones: lista, crear, editar, ver el equipo, invitar a quien dirige y borrar.
 import { refresh } from '../core/events.js';
-import { toast, busy, dialog, openWith, confirmAction, startList, bindListSearch, bindFilters, bindRowMenus, bindCopy } from '../core/ui.js';
+import { toast, busy, dialog, sheet, openWith, confirmAction, startList, bindListSearch, bindFilters, bindRowMenus, bindCopy } from '../core/ui.js';
 import { endOfDay, expiryNote, schoolDay } from '../core/format.js';
 import { Organizations } from '../models/organizations.js';
 import { Courses } from '../models/catalog.js';
 import { tr } from '../core/language.js';
 import { PLANS } from '../../js/organization-plans.js';
+import { organizationAdvice, supportForm, supportTime } from '../views/advice.js';
 import { inviteResult, organizationDetail, organizationForm, organizationsPage, planEnd } from '../views/organizations.js';
 
 const showInvite = ({ invited, already }) => {
@@ -26,9 +27,35 @@ function suggest(form) {
     plan.addEventListener('change', fill);
 }
 
+// Cuántas consultas esperan respuesta, para el número del menú: se pide con los demás y cambia al abrir la lista.
+let onCount = null;
+const countAdvice = (list) => onCount?.(list.reduce((sum, row) => sum + (row.cases_waiting ?? 0), 0));
+export function watchAdvice(tell) {
+    onCount = tell;
+    Organizations.all().then(countAdvice, () => { /* sin el número, el menú funciona igual */ });
+}
+
+function openAdvice(organization, advice) {
+    dialog(organizationAdvice(organization, advice), { wide: true, onSubmit: async ({ case: caseId, ...values }) => {
+        await Organizations.reply(organization.id, caseId, values);
+        toast(tr('Respuesta enviada. Le llega en su campus, sin correo.', 'Reply sent. It reaches them in their campus, with no email.'));
+        refresh();
+    } });
+    // Cambiar el tiempo va en una ventana encima: lo que se está respondiendo abajo no se pierde.
+    const bindTime = () => document.querySelector('#advice-time [data-support]').addEventListener('click', () => sheet(supportForm(advice.limit), { onSubmit: async ({ minutes }) => {
+        advice.limit = minutes === '' ? null : Number(minutes);
+        await Organizations.setSupport(organization.id, advice.limit);
+        toast(tr('Tiempo de consultas guardado.', 'Question time saved.'));
+        document.querySelector('#advice-time').outerHTML = supportTime(advice);
+        bindTime();
+    } }));
+    bindTime();
+}
+
 export async function index({ el, query }) {
     startList(el, tr('Organizaciones', 'Organizations'));
     const [list, courses] = await Promise.all([Organizations.all(), Courses.all()]);
+    countAdvice(list);
     el.innerHTML = organizationsPage({ organizations: list, state: query.get('estado') ?? '' });
 
     const edit = (organization) => {
@@ -52,6 +79,7 @@ export async function index({ el, query }) {
         if (!button || !id) return;
         const organization = list.find((item) => item.id === id);
         if (button.matches('[data-edit]')) return edit(organization);
+        if (button.matches('[data-advice]')) return openWith(button, () => Organizations.advice(id), (advice) => openAdvice(organization, advice));
         if (button.matches('[data-detail]')) return openWith(button, () => Organizations.find(id), (detail) => {
             dialog(organizationDetail(detail, courses), { onSubmit: async ({ email }) => { showInvite(await Organizations.inviteDirector(id, email)); refresh(); } });
             document.querySelectorAll('#organization-links, #organization-invitations').forEach(bindCopy);

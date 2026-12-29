@@ -5,7 +5,8 @@ import { ensureUnchanged } from '../../lib/validate.js';
 import { authorize } from '../../policies/StaffPolicy.js';
 import { Organization } from '../../models/Organization.js';
 import * as organizations from '../../services/OrganizationService.js';
-import { directorRequest, organizationRequest } from '../../requests/organizations.js';
+import * as advice from '../../services/AdviceService.js';
+import { caseReplyRequest, directorRequest, organizationRequest, supportRequest } from '../../requests/organizations.js';
 
 const originOf = (request) => new URL(request.url).origin;
 
@@ -47,6 +48,29 @@ export async function inviteDirector(request, env, { id }) {
     const result = await organizations.invite(env, { origin: originOf(request), organization, by: user, ...directorRequest(await readJson(request)), language: languageOf(request) });
     await audit(env, request, user, 'organization.invite', id, { people: result.invited.length, role: 'director' });
     return json(result, { status: 201 });
+}
+
+export async function cases(request, env, { id }) {
+    await authorize(env, request, 'sales');
+    return json(await advice.forTeam(env, await found(env, id)));
+}
+
+export async function replyCase(request, env, { id, case: caseId }) {
+    const user = await authorize(env, request, 'sales');
+    const organization = await found(env, id);
+    const data = caseReplyRequest(await readJson(request));
+    await advice.reply(env, { organization, by: user, id: caseId, ...data });
+    await audit(env, request, user, 'organization.case_reply', id, { action: data.action, minutes: data.minutes });
+    return json({ ok: true }, { status: 201 });
+}
+
+export async function saveSupport(request, env, { id }) {
+    const user = await authorize(env, request, 'sales');
+    await found(env, id);
+    const minutes = supportRequest(await readJson(request));
+    await advice.setMinutes(env, id, minutes);
+    await audit(env, request, user, 'organization.support', id, { minutes });
+    return json({ ok: true });
 }
 
 export async function destroy(request, env, { id }) {

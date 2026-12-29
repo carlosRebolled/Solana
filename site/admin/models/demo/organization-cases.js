@@ -1,0 +1,2 @@
+// Datos de ejemplo de la demostración: una consulta de la organización de ejemplo que espera respuesta.
+export const exampleCases = (tr, now) => [{ id: 'demo-caso1', title: tr('Qué curso conviene primero', 'Which course to start with'), state: 'question', waiting: true, due_on: null, accepted_at: null, created_at: now, updated_at: now, messages: [{ solara: false, name: null, author: 'demo-u1', body: tr('Llegan ocho personas nuevas en enero. ¿Con qué curso empezamos?', 'Eight new people arrive in January. Which course should we start with?'), at: now, minutes: 0 }] }];

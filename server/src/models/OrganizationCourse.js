@@ -47,6 +47,12 @@ export const OrganizationCourse = {
         ];
     },
 
+    // La fecha propia de una persona; null la quita. Falso si no tiene ese curso asignado.
+    async setDue(db, id, course, userId, dueOn) {
+        return (await db.prepare(`UPDATE organization_assignments SET due_on = ?4 WHERE organization_id = ?1 AND course_id = ?2 AND user_id = ?3
+            AND EXISTS (SELECT 1 FROM organization_members m WHERE m.organization_id = ?1 AND m.user_id = ?3 AND m.left_at IS NULL AND m.seat = 1)`).bind(id, course, userId, dueOn).run()).meta.changes > 0;
+    },
+
     // Deja los accesos como dice el equipo de ahora. Va al final de cualquier lote que cambie el equipo, la ruta o lo asignado: quien
     // ya tenía el curso por su cuenta lo conserva, y a quien sale se le quita solo el que le dio la organización.
     accessStatements: (db, id, at) => [
@@ -70,7 +76,7 @@ export const OrganizationCourse = {
     async progress(db, id, userId = null) {
         const own = 'a.organization_id = ?1 AND (?2 IS NULL OR a.user_id = ?2)';
         const [assigned, works, submissions] = await db.batch([
-            db.prepare(`SELECT a.user_id, a.course_id, a.assigned_at, ${progressColumns('a.user_id', 'a.course_id')}, x.id AS folio, x.issued_at
+            db.prepare(`SELECT a.user_id, a.course_id, a.assigned_at, a.due_on, ${progressColumns('a.user_id', 'a.course_id')}, x.id AS folio, x.issued_at
                 FROM ${ASSIGNED} LEFT JOIN certificates x ON x.user_id = a.user_id AND x.course_id = a.course_id AND x.revoked_at IS NULL WHERE ${own}`).bind(id, userId),
             db.prepare(`SELECT w.id, w.course_id, w.kind, w.title_es, w.title_en, w.pass_grade, l.title_es AS lesson_es, l.title_en AS lesson_en FROM assignments w LEFT JOIN lessons l ON l.id = w.lesson_id
                 WHERE w.status = 'published' AND w.course_id IN (SELECT course_id FROM organization_courses WHERE organization_id = ?) ORDER BY w.course_id, w.position`).bind(id),

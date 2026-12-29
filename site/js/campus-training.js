@@ -3,7 +3,8 @@
 import { tr, esc } from './ui.js';
 import { count, day } from './campus-kit.js';
 import { verifyUrl } from './certificates.js';
-import { dueBadge, faces, photo, stack, tally } from './campus-team-kit.js';
+import { groupsOf } from './campus-team-life.js';
+import { daysTo, dueBadge, faces, photo, stack, tally } from './campus-team-kit.js';
 
 export const titleOf = (row) => esc(tr(row.titleEs, row.titleEn || row.titleEs));
 const people = (total) => count(total, 'persona', 'personas', 'person', 'people');
@@ -39,7 +40,7 @@ export function assignForm({ course: id, everyone, people: chosen, dueOn }, trac
     return `<form id="org-assign" novalidate aria-labelledby="org-assign-title"><h3 id="org-assign-title">${titleOf(course)}</h3>
         <fieldset class="org-who"><legend>${tr('¿Quién lo toma?', 'Who takes it?')}</legend>
             ${choice('all', everyone, tr('Todo el equipo, también quien entre después', 'The whole team, including anyone who joins later'))}${choice('some', !everyone, tr('Solo algunas personas', 'Only some people'))}
-            <div class="org-people" ${everyone ? 'hidden' : ''}>${seated.length > 3 ? `<button class="campus-link-btn org-all" type="button" data-org-all>${tr('Elegir a todas las personas', 'Select everyone')}</button>` : ''}${seated.map((row) => `<label class="profile-check"><input type="checkbox" name="person" value="${esc(row.id)}" ${chosen.includes(row.id) ? 'checked' : ''}> <span>${esc(row.name)}</span></label>`).join('')
+            <div class="org-people" ${everyone ? 'hidden' : ''}>${seated.length > 3 ? `<button class="campus-link-btn org-all" type="button" data-org-all>${tr('Elegir a todas las personas', 'Select everyone')}</button>` : ''}${groupsOf(seated).map((group) => `<button class="btn btn-outline btn-small" type="button" data-org-group="${esc(group)}">+ ${esc(group)}</button>`).join('')}${seated.map((row) => `<label class="profile-check"><input type="checkbox" name="person" data-group="${esc(row.group ?? '')}" value="${esc(row.id)}" ${chosen.includes(row.id) ? 'checked' : ''}> <span>${esc(row.name)}</span></label>`).join('')
         || `<p class="profile-hint">${tr('Todavía no hay nadie con asiento en el equipo.', 'Nobody on the team has a seat yet.')}</p>`}</div></fieldset>
         <div class="profile-field org-due"><label for="org-due">${tr('Fecha límite (opcional)', 'Due date (optional)')}</label><input id="org-due" name="due" type="date" value="${esc(dueOn ?? '')}"><p class="org-quick">${[[7, tr('En 1 semana', 'In 1 week')], [14, tr('En 2 semanas', 'In 2 weeks')], [30, tr('En 30 días', 'In 30 days')]].map(([days, text]) => `<button class="btn btn-outline btn-small" type="button" data-due-in="${days}">${text}</button>`).join('')}</p></div>
         <div class="profile-actions"><button class="btn btn-primary" type="submit">${tr('Guardar', 'Save')}</button><button class="btn btn-outline" type="button" data-org-back>${tr('Volver sin guardar', 'Go back without saving')}</button><p class="profile-status" id="org-assign-status" role="status"></p></div></form>`;
@@ -53,10 +54,26 @@ export const REVIEW_BELOW = 80; // la misma nota desde la que el servidor marca 
 const WORK = () => ({ todo: tr('sin entregar', 'not submitted'), submitted: tr('entregada, por revisar', 'submitted, waiting for review'), returned: tr('devuelta para corregir', 'returned for changes'), graded: tr('calificada', 'graded') });
 const workRow = (work) => `<li><span>${titleOf(work)}</span><span${work.grade !== null && work.grade < REVIEW_BELOW ? ' class="is-low"' : ''}>${work.grade === null ? WORK()[work.status] : `${work.grade} / 100`}</span></li>`;
 
-export function courseDetail(row, track) {
+// Lo que falta contra el tiempo que queda. Solo cuenta clases y días: no adivina si la persona llega.
+function paceText(row, dueOn) {
+    const left = row.lessons - row.done;
+    const days = dueOn ? daysTo(dueOn) : -1;
+    if (left <= 0 || row.late || days < 0) return '';
+    const lessons = tr(`${left === 1 ? 'Le falta 1 clase' : `Le faltan ${left} clases`}`, `${left === 1 ? '1 lesson' : `${left} lessons`} left`);
+    return `<small class="org-pace">${lessons} ${days ? tr(`y ${days === 1 ? 'queda 1 día' : `quedan ${days} días`}.`, `with ${days === 1 ? '1 day' : `${days} days`} to go.`) : tr('y vence hoy.', 'and it’s due today.')}</small>`;
+}
+// La fecha de una persona: la suya, si le dieron más días, o la del curso.
+export const dueOf = (row, course) => row.dueOn ?? course.dueOn;
+export const congratsButton = (person, course) => `<button class="campus-link-btn dir-congrats" type="button" data-congrats="${esc(person.id)}" data-course="${esc(course)}">${tr('Felicitar', 'Congratulate')}<span class="sr-only"> ${tr('a', '')} ${esc(person.name)}</span></button>`;
+/** `person`: de quién es, cuando la mira quien dirige. */
+export function courseDetail(row, track, person = null) {
     const course = track.find((item) => item.id === row.course);
-    const facts = [lessonsText(row.done, row.lessons), row.grade === null ? '' : `${tr('nota', 'grade')} ${row.grade} / 100`, row.finishedAt ? `${tr('terminó el', 'finished on')} ${day(row.finishedAt)}` : row.lastAt ? `${tr('última clase el', 'last lesson on')} ${day(row.lastAt)}` : '', row.finishedAt ? '' : dueText(course.dueOn)].filter(Boolean);
-    return `<div class="org-course">${photo(row.course)}<div class="org-course-body"><div class="org-course-head"><strong>${titleOf(course)}</strong>${statePill(row)}</div>${bar(row)}<small class="muted">${facts.join(' · ')}</small>
+    const due = dueOf(row, course);
+    const canExtend = course.dueOn && row.state !== 'finished';
+    const facts = [lessonsText(row.done, row.lessons), row.grade === null ? '' : `${tr('nota', 'grade')} ${row.grade} / 100`, row.finishedAt ? `${tr('terminó el', 'finished on')} ${day(row.finishedAt)}` : row.lastAt ? `${tr('última clase el', 'last lesson on')} ${day(row.lastAt)}` : '', row.finishedAt ? '' : dueText(due)].filter(Boolean);
+    return `<div class="org-course">${photo(row.course)}<div class="org-course-body"><div class="org-course-head"><strong>${titleOf(course)}</strong>${statePill(row)}</div>${bar(row)}<small class="muted">${facts.join(' · ')}</small>${paceText(row, due)}
+        ${person && row.state === 'finished' ? `<p class="org-extend">${congratsButton(person, course.id)}</p>` : ''}
+        ${canExtend ? `<p class="org-extend">${row.extended ? `<span class="due-badge">${tr('Con más días', 'Extra time')}</span> ` : ''}<button class="campus-link-btn" type="button" data-extend="${esc(course.id)}">${row.extended ? tr('Cambiar su fecha', 'Change their date') : tr('Dar más días', 'Give more time')}<span class="sr-only">: ${titleOf(course)}</span></button></p>` : ''}
         ${row.topics.length ? `<p><strong>${tr('Por reforzar', 'To review')}:</strong> ${row.topics.map(titleOf).join(', ')}</p>` : ''}
         ${row.works.length ? `<ul class="org-works">${row.works.map(workRow).join('')}</ul>` : ''}
         ${row.folio ? `<a href="${esc(verifyUrl(row.folio))}" target="_blank" rel="noopener">${tr('Ver certificado', 'View certificate')} ${esc(row.folio)}</a>` : ''}</div></div>`;
@@ -71,14 +88,15 @@ export const lessonHrefOf = (row, item) => `#curso/${encodeURIComponent(row.cour
 export const byDue = (track) => (a, b) => (a.state === 'finished') - (b.state === 'finished') || (track.find((row) => row.id === a.course).dueOn ?? '9').localeCompare(track.find((row) => row.id === b.course).dueOn ?? '9');
 
 /** La ruta de una persona, como un sendero. `itemOf`: el curso en su cuenta, si hoy puede abrirlo (con el plan vencido se pausan). */
-export function ownCourses(track, courses, itemOf) {
+/** `crowd`: cuántas personas del equipo terminaron cada curso, sin nombres; el servidor no lo manda si son pocas. */
+export function ownCourses(track, courses, itemOf, crowd = {}) {
     if (!courses.length) return `<p>${tr('Todavía no te han asignado cursos. Te llegará un aviso cuando lo hagan.', 'You have no assigned courses yet. You’ll get a notification when you do.')}</p>`;
     const list = [...courses].sort(byDue(track));
     const current = list.find((row) => row.state !== 'finished');
     return `<ol class="org-track team-path">${list.map((row, index) => {
         const course = track.find((item) => item.id === row.course);
         const item = itemOf(row.course);
-        return `<li data-course="${esc(row.course)}" data-state="${row.state}"${row === current ? ' data-now' : ''}><span class="team-step" aria-hidden="true">${row.state === 'finished' ? '✓' : index + 1}</span>${photo(row.course)}<div><strong>${titleOf(course)}</strong><small>${lessonsText(row.done, row.lessons)} · ${row.finishedAt ? `${tr('terminado el', 'finished on')} ${day(row.finishedAt)}` : dueText(course.dueOn)}</small>${bar(row)}<span class="team-tags">${statePill(row)}${row.state === 'finished' ? '' : dueBadge(course.dueOn)}</span></div>
+        return `<li data-course="${esc(row.course)}" data-state="${row.state}"${row === current ? ' data-now' : ''}><span class="team-step" aria-hidden="true">${row.state === 'finished' ? '✓' : index + 1}</span>${photo(row.course)}<div><strong>${titleOf(course)}</strong><small>${lessonsText(row.done, row.lessons)} · ${row.finishedAt ? `${tr('terminado el', 'finished on')} ${day(row.finishedAt)}` : dueText(course.dueOn)}</small>${bar(row)}${crowd[row.course]?.finished ? `<small class="team-crowd">${tr(`${crowd[row.course].finished} de ${crowd[row.course].people} personas de tu equipo ya lo terminaron.`, `${crowd[row.course].finished} of ${crowd[row.course].people} people on your team have finished it.`)}</small>` : ''}<span class="team-tags">${statePill(row)}${row.state === 'finished' ? '' : dueBadge(course.dueOn)}</span></div>
             ${!item ? '' : `<a class="btn ${row === current ? 'btn-primary' : 'btn-outline'} btn-small" href="${lessonHrefOf(row, item)}">${row.state === 'finished' ? tr('Repasar', 'Review') : row.state === 'started' ? tr('Continuar', 'Continue') : tr('Empezar', 'Start')}<span class="sr-only">: ${titleOf(course)}</span></a>`}</li>`;
     }).join('')}</ol>`;
 }

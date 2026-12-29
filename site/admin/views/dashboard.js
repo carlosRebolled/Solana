@@ -107,6 +107,10 @@ const callsWaiting = ({ calls, counts }) => (counts.waiting ? waiting('calls', '
     rows: calls.filter((call) => call.status === 'requested').slice(0, 3).map((call) => `<li>${avatar(call.name)}<a href="#/llamadas/${encodeURIComponent(call.id)}"><strong>${esc(call.name)}</strong><span class="adm-muted adm-small">${esc(askedFor(call))}</span></a><small>${tr('Llamada', 'Call')}</small></li>`) })
     : calm('calls', tr('No hay llamadas por confirmar.', 'There are no calls to confirm.'), '#/llamadas', tr('Ver llamadas', 'View calls')));
 
+// Las consultas de las organizaciones. Sin ninguna no ocupa lugar: la mayoría de los días no hay.
+const adviceWaiting = (rows) => waiting('advice', 'organizaciones', tr('Consultas de organizaciones', 'Questions from organizations'), { total: rows.reduce((sum, row) => sum + row.cases_waiting, 0), link: '#/organizaciones', linkText: tr('Responder', 'Reply'),
+    rows: rows.slice(0, 3).map((row) => `<li>${rowIcon('organizaciones')}<a href="#/organizaciones"><strong>${esc(row.name)}</strong><span class="adm-muted adm-small">${plural(row.cases_waiting, tr('consulta por responder', 'question to answer'), tr('consultas por responder', 'questions to answer'))}</span></a></li>`) });
+
 // Las entregas: un solo renglón, con cuántas son y desde cuándo espera la primera. Se califican en su sección.
 const worksWaiting = (works) => (works.pending ? waiting('submissions', 'entregas', tr('Entregas por revisar', 'Submissions to review'), { total: works.pending, link: '#/entregas', linkText: tr('Calificar', 'Grade them'),
     rows: [`<li>${rowIcon('entregas')}<a href="#/entregas">${waitingLine(works)}</a></li>`] })
@@ -120,7 +124,7 @@ const coursesWaiting = (courses) => (courses.length ? waiting('courses', 'cursos
 // Todo lo que espera respuesta o trabajo, en una sola tarjeta: arriba cada asunto con su enlace y debajo las filas, repartidas en
 // dos columnas parejas. Así no queda una caja casi vacía al lado de una larga.
 function waitingCard(work) {
-    const parts = [work.chats && chatsWaiting(work.chats), work.messages && messagesWaiting(work.messages), work.calls && callsWaiting(work.calls), work.submissions && worksWaiting(work.submissions), work.courses && coursesWaiting(work.courses),
+    const parts = [work.chats && chatsWaiting(work.chats), work.messages && messagesWaiting(work.messages), work.calls && callsWaiting(work.calls), work.advice?.length && adviceWaiting(work.advice), work.submissions && worksWaiting(work.submissions), work.courses && coursesWaiting(work.courses),
         work.posts && !work.posts.length && calm('posts', tr('Todavía no has escrito artículos.', 'You haven’t written any posts yet.'), '#/blog?nuevo=1', tr('Nuevo artículo', 'New post'))].filter(Boolean);
     if (!parts.length) return '';
     const total = parts.reduce((sum, part) => sum + part.total, 0);

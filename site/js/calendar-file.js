@@ -16,15 +16,17 @@ export function fold(line) {
     return rows.join('\r\n');
 }
 
-// Un solo día completo: la apertura de un curso. `date`: «2027-01-30»; `url`: a dónde lleva el evento.
-export function dayFile({ id, date, title, text, url }, now = new Date()) {
+// Un día completo. `date`: «2027-01-30»; `url`: a dónde lleva el evento.
+function dayEvent({ id, date, title, text, url }, now) {
     const next = new Date(`${date}T00:00:00Z`);
     next.setUTCDate(next.getUTCDate() + 1);
     const compact = (value) => value.replaceAll('-', '');
-    return `${[
-        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Solara Field School//Cursos//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    return [
         'BEGIN:VEVENT', `UID:${id}@solarafieldschool.com`, `DTSTAMP:${icsMoment(now)}`,
         `DTSTART;VALUE=DATE:${compact(date)}`, `DTEND;VALUE=DATE:${compact(next.toISOString().slice(0, 10))}`,
-        `SUMMARY:${icsText(title)}`, `DESCRIPTION:${icsText(text)}`, `URL:${url}`, 'TRANSP:TRANSPARENT', 'END:VEVENT', 'END:VCALENDAR'
-    ].map(fold).join('\r\n')}\r\n`;
+        `SUMMARY:${icsText(title)}`, `DESCRIPTION:${icsText(text)}`, `URL:${url}`, 'TRANSP:TRANSPARENT', 'END:VEVENT'
+    ];
 }
+export const daysFile = (list, now = new Date()) => `${['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Solara Field School//Cursos//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', ...list.flatMap((entry) => dayEvent(entry, now)), 'END:VCALENDAR'].map(fold).join('\r\n')}\r\n`;
+// Un solo día: la apertura de un curso.
+export const dayFile = (entry, now = new Date()) => daysFile([entry], now);

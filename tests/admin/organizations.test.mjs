@@ -8,6 +8,7 @@ globalThis.localStorage = { getItem: (key) => memory.get(key) ?? null, setItem: 
 globalThis.location = { origin: 'https://demo.test', pathname: '/Solana/admin.html' };
 
 const { organizationsPage, organizationForm, organizationDetail, inviteResult } = await import('../../site/admin/views/organizations.js');
+const { organizationAdvice } = await import('../../site/admin/views/advice.js');
 const { demoRequest: call, startSession } = await import('../../site/admin/models/demo/server.js');
 const store = await import('../../site/admin/models/demo/store.js');
 
@@ -82,6 +83,40 @@ test('demostración: crear, validar, editar, invitar y borrar (o desactivar si y
     await fails(409, 'POST', `${url}/demo-org1/directors`, { email: 'dora@example.test' });
     startSession('editor');
     await fails(403, 'GET', url);
+});
+
+test('asesoría: la conversación, el tiempo del mes con su aviso y el formulario, sin HTML ajeno', () => {
+    const row = (extra) => ({ id: 'c1', title: `Duda ${evil}`, state: 'question', waiting: true, dueOn: '2027-01-04', at: '2027-01-01T00:00:00Z', messages: [{ solara: false, name: evil, body: `Hola\n${evil}`, at: '2027-01-01T00:00:00Z', minutes: 0 }], ...extra });
+    const page = (more) => organizationAdvice({ name: evil }, { cases: [row()], minutes: 10, limit: 60, projects: { used: 0, limit: 1 }, ...more });
+    const html = page();
+    assert.doesNotMatch(html, /<img/);
+    for (const text of ['Por responder', 'Responde a más tardar', '10 de 60 minutos', '0 / 1', 'Minutos que tomó']) assert.match(html, new RegExp(text));
+    assert.doesNotMatch(html, /80 %|Pasó su tiempo/);
+    assert.match(page({ minutes: 48 }), /más del 80 %/);
+    assert.match(page({ minutes: 60 }), /Pasó su tiempo/);
+    assert.match(page({ limit: null }), /sin tiempo definido/);
+    // Si todas están cerradas no hay a quién responder.
+    assert.doesNotMatch(page({ cases: [row({ state: 'done', waiting: false })] }), /name="body"/);
+    assert.match(page({ cases: [] }), /Todavía no hay consultas/);
+    assert.match(organizationsPage({ organizations: [camp({ cases_waiting: 2 })] }), /2 consultas por responder/);
+});
+
+test('demostración: responder una consulta, proponerla como trabajo y cambiar el tiempo del mes', async () => {
+    startSession('admin');
+    const base = '/api/admin/organizations/demo-org1';
+    const seen = () => call('GET', `${base}/cases`);
+    const [first] = (await seen()).cases;
+    assert.ok(first.waiting && first.dueOn);
+    const reply = (data) => call('POST', `${base}/cases/${first.id}/messages`, { body: 'Empiecen por el primero.', minutes: 50, action: 'answer', ...data });
+    await assert.rejects(reply({ minutes: '' }));
+    await reply({ action: 'propose' });
+    await assert.rejects(reply({ action: 'propose' }), /trabajo a la medida/);
+    const now = await seen();
+    assert.deepEqual([now.cases[0].state, now.cases[0].waiting, now.minutes, now.limit], ['proposed', false, 50, 60]);
+    await call('PUT', `${base}/support`, { minutes: null });
+    assert.equal((await seen()).limit, null);
+    await reply({ action: 'done' });
+    await assert.rejects(reply(), /ya se cerró/);
 });
 
 test('los enlaces salen en la lista y en el equipo, escapados y con botón de copiar', async () => {

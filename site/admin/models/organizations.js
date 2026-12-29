@@ -7,5 +7,8 @@ export const Organizations = {
     // `before`: lo que mostraba el formulario. Si otra persona lo cambió mientras tanto, el servidor avisa y no guarda encima.
     save: (organization, data) => (organization ? request('PUT', `/api/admin/organizations/${id(organization.id)}`, { ...data, before: organization }) : request('POST', '/api/admin/organizations', data)),
     inviteDirector: (organizationId, email) => request('POST', `/api/admin/organizations/${id(organizationId)}/directors`, { email }),
+    advice: (organizationId) => request('GET', `/api/admin/organizations/${id(organizationId)}/cases`),
+    reply: (organizationId, caseId, data) => request('POST', `/api/admin/organizations/${id(organizationId)}/cases/${id(caseId)}/messages`, data),
+    setSupport: (organizationId, minutes) => request('PUT', `/api/admin/organizations/${id(organizationId)}/support`, { minutes }),
     remove: (organizationId) => request('DELETE', `/api/admin/organizations/${id(organizationId)}`)
 };

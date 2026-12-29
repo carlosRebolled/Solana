@@ -17,6 +17,7 @@ import { sweepFiles } from './services/CourseWorkService.js';
 import { sendNoticeMails } from './services/NoticeMailService.js';
 import { MAILS_CRON, sendNewsletters } from './services/NewsletterService.js';
 import { announceTodayCalls } from './services/CallService.js';
+import { monthlySummary } from './services/TeamLifeService.js';
 
 // Correos que salen solos. Los de una compra o un curso van primero; el boletín usa lo que quede de la tanda (40): el plan gratuito de
 // Workers admite 50 peticiones hacia afuera por vez.
@@ -62,6 +63,6 @@ export default {
     // la otra se hace igual y el error queda en los registros.
     async scheduled(event, env) {
         if (event?.cron === MAILS_CRON) return sendAutomaticMails(env).catch((error) => console.error('Correos automáticos', error));
-        for (const work of [dailyCleanup, dailyNotices, sendDueNotices, sweepFiles, announceTodayCalls, sendAutomaticMails]) await work(env).catch((error) => console.error('Tarea diaria', work.name, error));
+        for (const work of [dailyCleanup, dailyNotices, monthlySummary, sendDueNotices, sweepFiles, announceTodayCalls, sendAutomaticMails]) await work(env).catch((error) => console.error('Tarea diaria', work.name, error));
     }
 };

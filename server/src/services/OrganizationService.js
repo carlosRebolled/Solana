@@ -1,5 +1,6 @@
 // Organizaciones: crear la de un campamento, invitar a su equipo, entrar y salir. Los asientos y el último director se revisan
 // dentro de la misma consulta que guarda, así dos personas a la vez no pasan del límite.
+import { forDirector as adviceFor } from './AdviceService.js';
 import { badRequest, conflict, notFound } from '../lib/http.js';
 import { newId, randomToken, sha256 } from '../lib/crypto.js';
 import { sendMail } from '../lib/mail.js';
@@ -7,6 +8,7 @@ import { takeAttempt } from '../lib/auth.js';
 import { environmentOf } from '../config/environment.js';
 import { Organization } from '../models/Organization.js';
 import { OrganizationCourse } from '../models/OrganizationCourse.js';
+import { crowd, notesForDirector, notesForMember, recordsOf, requestsForDirector, requestsForMember, tasksForDirector, tasksForMember, snapshot } from './TeamLifeService.js';
 import { checkTrack, confirmTrack, saveTrack, training } from './TeamTrainingService.js';
 import { organizationInviteMail } from '../views/mail/organizationInvite.js';
 
@@ -29,8 +31,9 @@ export const invitationView = (origin, { token, ...row }) => ({ ...row, link: to
 // Hasta cuándo se ven las clases si el plan ya no está activo: null si se desactivó a mano (se pausan enseguida).
 const pausesAt = (organization) => (organization.active && organization.ends_at ? new Date(Date.parse(organization.ends_at) + GRACE_DAYS * 864e5).toISOString() : null);
 // Una acción sobre el equipo y, en el mismo lote, los accesos que cambian con ella. Falso si la acción no se pudo hacer.
-async function withAccess(env, id, statement, now = new Date().toISOString()) {
-    const [result] = await env.DB.batch([statement, ...OrganizationCourse.accessStatements(env.DB, id, now)]);
+async function withAccess(env, id, statement, userId, now = new Date().toISOString()) {
+    const records = await snapshot(env, id, userId);
+    const [result] = await env.DB.batch([statement, ...OrganizationCourse.accessStatements(env.DB, id, now), ...records]);
     return result.meta.changes > 0;
 }
 
@@ -113,14 +116,15 @@ export async function join(env, user, token) {
 // las invitaciones y el enlace.
 export async function overview(env, origin, { organization, member }) {
     const director = member.role === 'director';
-    const [members, { track, of }] = await Promise.all([Organization.members(env.DB, organization.id), training(env, organization.id, director ? null : member.user_id)]);
+    const [members, { track, of }] = await Promise.all([Organization.members(env.DB, organization.id), training(env, organization.id)]);
     const open = isOpen(organization);
     const mine = of(member.user_id);
-    const own = { id: organization.id, name: organization.name, role: member.role, joinedAt: member.joined_at, open, pausesAt: open ? null : pausesAt(organization), track: director ? track : track.filter((course) => mine.some((row) => row.course === course.id)).map(({ everyone, ...course }) => course), courses: mine, directors: members.filter((row) => row.role === 'director').map((row) => row.full_name) };
-    if (!director) return own;
+    const own = { id: organization.id, name: organization.name, role: member.role, joinedAt: member.joined_at, group: member.team_group, seasonOn: organization.season_on, open, pausesAt: open ? null : pausesAt(organization), track: director ? track : track.filter((course) => mine.some((row) => row.course === course.id)).map(({ everyone, ...course }) => ({ ...course, dueOn: mine.find((row) => row.course === course.id).dueOn })), courses: mine, directors: members.filter((row) => row.role === 'director').map((row) => row.full_name) };
+    if (!director) return { ...own, tasks: await tasksForMember(env, organization.id, member.user_id), requests: await requestsForMember(env, organization.id, member.user_id), notices: await notesForMember(env, organization.id, member.user_id), crowd: Object.fromEntries(Object.entries(crowd(members, of)).filter(([course]) => mine.some((row) => row.course === course))) };
+    const [notices, records, requests, tasks, advice] = await Promise.all([notesForDirector(env, organization.id), recordsOf(env, organization.id), requestsForDirector(env, organization.id), tasksForDirector(env, organization.id), adviceFor(env, organization)]);
     return {
-        ...own, plan: organization.plan, seats: organization.seats, used: organization.used, endsAt: organization.ends_at, link: inviteLink(origin, organization.join_code),
-        members: members.map((row) => ({ id: row.user_id, name: row.full_name, email: row.email, role: row.role, seat: Boolean(row.seat), joinedAt: row.joined_at, courses: of(row.user_id) })),
+        ...own, notices, records, requests, tasks, advice, plan: organization.plan, seats: organization.seats, used: organization.used, endsAt: organization.ends_at, link: inviteLink(origin, organization.join_code),
+        members: members.map((row) => ({ id: row.user_id, name: row.full_name, email: row.email, role: row.role, seat: Boolean(row.seat), joinedAt: row.joined_at, group: row.team_group, courses: of(row.user_id) })),
         invitations: (await Organization.invitations(env.DB, organization.id)).map((row) => ({ id: row.id, email: row.email, role: row.role, createdAt: row.created_at, expired: row.expires_at < new Date().toISOString() }))
     };
 }
@@ -141,7 +145,7 @@ async function currentMember(env, id, userId) {
 export async function updateMember(env, id, userId, data) {
     const member = await currentMember(env, id, userId);
     if (data.role === 'staff' && !data.seat) throw badRequest('Quien no dirige ocupa un lugar en el equipo.', { field: 'seat' });
-    if (await withAccess(env, id, Organization.updateMemberStatement(env.DB, id, userId, data))) return;
+    if (await withAccess(env, id, Organization.updateMemberStatement(env.DB, id, userId, data), userId)) return;
     // Por qué no se guardó: falta otra persona que dirija o no queda asiento.
     const others = (await Organization.members(env.DB, id)).some((row) => row.role === 'director' && row.user_id !== userId);
     throw conflict(member.role === 'director' && data.role === 'staff' && !others ? LAST_DIRECTOR : FULL);
@@ -149,5 +153,5 @@ export async function updateMember(env, id, userId, data) {
 
 export async function removeMember(env, id, userId, by) {
     await currentMember(env, id, userId);
-    if (!(await withAccess(env, id, Organization.leaveStatement(env.DB, id, userId, by.id === userId ? null : by.id, new Date().toISOString())))) throw conflict(LAST_DIRECTOR);
+    if (!(await withAccess(env, id, Organization.leaveStatement(env.DB, id, userId, by.id === userId ? null : by.id, new Date().toISOString()), userId))) throw conflict(LAST_DIRECTOR);
 }

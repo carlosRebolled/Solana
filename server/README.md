@@ -330,6 +330,15 @@ Migración 0024, `src/models/Organization.js`, `src/services/OrganizationService
 - **Asientos.** Cada persona del equipo ocupa uno; quien dirige, solo si también toma cursos. Al salir alguien, el asiento queda libre y esa persona conserva su cuenta y sus certificados.
 - **Ruta y asignaciones** (migración 0025, `OrganizationCourse.js` y `TeamTrainingService.js`). En el panel se elige qué cursos abiertos puede usar cada organización; quien dirige los asigna a todo el equipo (también a quien entre después) o a unas personas, con fecha límite. A cada quien le llega un aviso a su campus.
 - **Acceso.** El de una organización es una fila de `enrollments` con `organization_id`. Quien ya tenía el curso por su cuenta lo conserva; comprarlo o recibirlo después lo hace propio. Al salir del equipo se quita solo el que dio la organización. Para saber si una persona puede ver sus clases se lee la vista `open_enrollments`, no la tabla: pausa los accesos si la organización se desactiva o 14 días después de terminar su plan.
+- **Vida del equipo** (migración 0027, `TeamLifeService.js`). Quien dirige escribe avisos a todo el equipo o a un grupo y ve quién marcó «Enterado», recuerda lo pendiente a quien no ha terminado (en su campus, una vez al día por persona, sin correo), arma grupos y pone el inicio de temporada.
+- **Felicitar.** Quien dirige felicita con un clic a quien terminó un curso: le llega un aviso en su campus, una vez por curso.
+- **Asesoría** (migración 0031). Quien dirige escribe consultas y ve el plazo de respuesta; se atiende una a la vez. Desde el panel se responde anotando los minutos, o se propone un trabajo a la medida que quien dirige confirma. El tiempo mensual de cada organización se pone en el panel; pasado ese tiempo el plazo sube de 1 a 3 días hábiles hasta el mes siguiente, sin cerrar el canal.
+- **Lista de preparación** (migración 0030). Quien dirige escribe lo que hay que tener listo antes de la temporada, para todo el equipo o un grupo, con fecha si la tiene; cada persona marca lo suyo. Lo que se comprueba en persona lo marca quien dirige (migración 0032). Solo guarda hecho o no hecho: no recibe documentos ni datos médicos.
+- **Más días** (migración 0029). Quien dirige le pone a una persona su propia fecha en un curso, siempre después de la del curso. El atraso, los recordatorios, el informe y su calendario usan esa fecha. Si la del curso se mueve más allá, vale la del curso.
+- **Pedidos de ayuda** (migración 0028). Desde su campus, una persona del equipo le escribe a quien dirige, hasta tres pedidos sin responder. A quien dirige le llega un aviso; al responder o marcarlo atendido, a la persona. Todo dentro del campus, sin correo.
+- **Resumen del mes** (`monthlySummary`). Del 1 al 3 de cada mes, la tarea diaria deja en el campus de quien dirige cuántos cursos se terminaron el mes anterior, quién ya acabó y cuántas personas tienen atraso. Una vez por mes.
+- **Registro.** Al salir alguien o quitarle un curso empezado, la organización conserva cómo iba ese día (`organization_records`). Lo que haga después es de esa persona y no se ve. Si vuelve a tener el curso, se muestra su avance de ahora.
+- **Lo que ve el equipo.** Sus avisos, su propio avance y cuántas personas terminaron cada curso, sin nombres y solo si son cinco o más.
 - **Lo que ve quien dirige.** Clases, fecha, notas, temas por reforzar (nota menor que 80 o que la mínima), en qué quedó cada tarea y el certificado, solo de los cursos asignados. Nunca las respuestas, los textos ni los archivos.
 - **En `development`** no sale el correo de invitación: el panel y el campus muestran el enlace para copiarlo.
 - **En la demostración** está la lista del panel con un ejemplo, pero no la sección del campus.
@@ -889,6 +898,56 @@ DELETE FROM d1_migrations WHERE name = '0025_organization_courses.sql';
 ```sql
 ALTER TABLE organization_invitations DROP COLUMN token;
 DELETE FROM d1_migrations WHERE name = '0026_invitation_links.sql';
+```
+
+**Migración 0032** (`0032_team_in_person.sql`). Agrega quién marca cada cosa de la lista. Para deshacerla, primero la versión anterior del Worker y después, antes que la 0031:
+
+```sql
+ALTER TABLE organization_task_marks DROP COLUMN marked_by;
+ALTER TABLE organization_tasks DROP COLUMN checked_by;
+DELETE FROM d1_migrations WHERE name = '0032_team_in_person.sql';
+```
+
+**Migración 0031** (`0031_team_advice.sql`). Agrega la asesoría. Para deshacerla se pierden las consultas; primero la versión anterior del Worker y después, antes que la 0030:
+
+```sql
+DROP TABLE organization_case_messages;
+DROP TABLE organization_cases;
+ALTER TABLE organizations DROP COLUMN support_minutes;
+DELETE FROM d1_migrations WHERE name = '0031_team_advice.sql';
+```
+
+**Migración 0030** (`0030_team_checklist.sql`). Agrega la lista de preparación del equipo. Para deshacerla se pierden esa lista y sus marcas; primero la versión anterior del Worker y después, antes que la 0029:
+
+```sql
+DROP TABLE organization_task_marks;
+DROP TABLE organization_tasks;
+DELETE FROM d1_migrations WHERE name = '0030_team_checklist.sql';
+```
+
+**Migración 0029** (`0029_team_extensions.sql`). Agrega la fecha propia de una persona en un curso asignado. Para deshacerla se pierden esas fechas (vuelve a valer la del curso); primero la versión anterior del Worker y después, antes que la 0028:
+
+```sql
+ALTER TABLE organization_assignments DROP COLUMN due_on;
+DELETE FROM d1_migrations WHERE name = '0029_team_extensions.sql';
+```
+
+**Migración 0028** (`0028_team_requests.sql`). Agrega los pedidos de ayuda del equipo. Para deshacerla se pierden esos pedidos y sus respuestas; primero la versión anterior del Worker y después, antes que la 0027:
+
+```sql
+DROP TABLE organization_requests;
+DELETE FROM d1_migrations WHERE name = '0028_team_requests.sql';
+```
+
+**Migración 0027** (`0027_team_life.sql`). Agrega el inicio de temporada, los grupos, los avisos al equipo con «Enterado» y el registro de lo que cada persona hizo. Para deshacerla se pierden esos avisos y ese registro (el avance y los certificados quedan); primero la versión anterior del Worker y después, antes que la 0026:
+
+```sql
+DROP TABLE organization_records;
+DROP TABLE organization_note_reads;
+DROP TABLE organization_notes;
+ALTER TABLE organization_members DROP COLUMN team_group;
+ALTER TABLE organizations DROP COLUMN season_on;
+DELETE FROM d1_migrations WHERE name = '0027_team_life.sql';
 ```
 
 ## Boletín

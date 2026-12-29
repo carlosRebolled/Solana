@@ -3,6 +3,7 @@ const FIELDS = ['name', 'contact', 'plan', 'seats', 'active', 'ends_at', 'notes'
 const USED = '(SELECT COUNT(*) FROM organization_members m WHERE m.organization_id = o.id AND m.left_at IS NULL AND m.seat = 1)';
 const WITH_USED = `SELECT o.*, ${USED} AS used, (SELECT COUNT(*) FROM organization_members m WHERE m.organization_id = o.id AND m.left_at IS NULL AND m.role = 'director') AS directors,
     (SELECT COUNT(*) FROM organization_members m WHERE m.organization_id = o.id AND m.left_at IS NULL) AS people,
+    (SELECT COUNT(*) FROM organization_cases c WHERE c.organization_id = o.id AND c.waiting = 1) AS cases_waiting,
     (SELECT json_group_array(t.course_id) FROM (SELECT course_id FROM organization_courses WHERE organization_id = o.id ORDER BY position) t) AS courses,
     (SELECT i.token FROM organization_invitations i WHERE i.organization_id = o.id AND i.role = 'director' AND i.accepted_at IS NULL AND i.token IS NOT NULL AND i.expires_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ORDER BY i.created_at DESC LIMIT 1) AS director_token FROM organizations o`;
 const OPEN = 'o.active = 1 AND (o.ends_at IS NULL OR o.ends_at >= ?)';
@@ -43,7 +44,7 @@ export const Organization = {
     },
 
     async members(db, id) {
-        return (await db.prepare(`SELECT m.user_id, m.role, m.seat, m.joined_at, u.full_name, u.email FROM organization_members m JOIN users u ON u.id = m.user_id
+        return (await db.prepare(`SELECT m.user_id, m.role, m.seat, m.joined_at, m.team_group, u.full_name, u.email FROM organization_members m JOIN users u ON u.id = m.user_id
             WHERE m.organization_id = ? AND m.left_at IS NULL ORDER BY m.role, u.full_name COLLATE NOCASE`).bind(id).all()).results;
     },
 
@@ -54,7 +55,7 @@ export const Organization = {
             db.prepare(`INSERT INTO organization_members (organization_id, user_id, role, seat, joined_at)
                 SELECT o.id, ?, ?, ?, ? FROM organizations o WHERE o.id = ? AND ${OPEN} AND (? = 0 OR ${USED} < o.seats)
                 AND (? IS NULL OR EXISTS (SELECT 1 FROM organization_invitations i WHERE i.id = ? AND i.accepted_at IS NULL AND i.expires_at >= ?))
-                ON CONFLICT (organization_id, user_id) DO UPDATE SET role = excluded.role, seat = CASE WHEN left_at IS NULL THEN seat ELSE excluded.seat END, joined_at = excluded.joined_at, left_at = NULL, removed_by = NULL`)
+                ON CONFLICT (organization_id, user_id) DO UPDATE SET role = excluded.role, seat = CASE WHEN left_at IS NULL THEN seat ELSE excluded.seat END, joined_at = excluded.joined_at, left_at = NULL, removed_by = NULL, team_group = CASE WHEN left_at IS NULL THEN team_group END`)
                 .bind(userId, role, seat, now, id, now, seat, invitation, invitation, now),
             ...(invitation ? [db.prepare('UPDATE organization_invitations SET accepted_at = ?, accepted_by = ?, token = NULL WHERE id = ? AND accepted_at IS NULL AND EXISTS (SELECT 1 FROM organization_members WHERE organization_id = ? AND user_id = ? AND joined_at = ?)')
                 .bind(now, userId, invitation, id, userId, now)] : [])
@@ -65,6 +66,11 @@ export const Organization = {
     updateMemberStatement: (db, id, userId, { role, seat }) => db.prepare(`UPDATE organization_members SET role = ?, seat = ? WHERE organization_id = ? AND user_id = ? AND left_at IS NULL
             AND (? = 'director' OR role = 'staff' OR ${ANOTHER_DIRECTOR}) AND (? = 0 OR seat = 1 OR (SELECT ${USED} < o.seats FROM organizations o WHERE o.id = ?))`)
             .bind(role, seat, id, userId, role, id, userId, seat, id),
+
+    async setGroup(db, id, group, people) {
+        return (await db.prepare('UPDATE organization_members SET team_group = ? WHERE organization_id = ? AND left_at IS NULL AND user_id IN (SELECT value FROM json_each(?))').bind(group, id, JSON.stringify(people)).run()).meta.changes > 0;
+    },
+    setSeason: (db, id, day) => db.prepare('UPDATE organizations SET season_on = ? WHERE id = ?').bind(day, id).run(),
 
     // `removedBy`: quién lo sacó; null si se fue por su cuenta.
     leaveStatement: (db, id, userId, removedBy, now) => db.prepare(`UPDATE organization_members SET left_at = ?, removed_by = ? WHERE organization_id = ? AND user_id = ? AND left_at IS NULL AND (role = 'staff' OR ${ANOTHER_DIRECTOR})`)

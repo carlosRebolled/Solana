@@ -1,4 +1,5 @@
 // Controlador del inicio del panel: lo que hay por hacer, según lo que puede cada cuenta.
+import { Organizations } from '../models/organizations.js';
 import { can, session } from '../core/state.js';
 import { CREATE } from '../core/actions.js';
 import { bindPlot } from '../core/charts.js';
@@ -34,14 +35,14 @@ const mine = (posts) => posts.filter((post) => post.author_id === session.me.id)
 export async function show({ el }) {
     // Si una de estas listas falla, el inicio sale igual sin esa tarjeta.
     const load = (permission, ask) => (can(permission) ? ask().catch((error) => { if (error.status === 401) throw error; return null; }) : null);
-    const [stats, settings, courses, posts, chats, messages, team, calls] = await Promise.all([
+    const [stats, settings, courses, posts, chats, messages, team, calls, organizations] = await Promise.all([
         Stats.get(savedDays()), can('settings') ? Settings.get() : null, load('catalog', Courses.all), load('blog', Posts.all),
         load('chat', () => Chats.list({ state: 'waiting', q: '', page: 1 })), load('feedback', () => Feedback.list({ status: 'open' })), load('team', Desk.get),
-        load('calls', () => Calls.list({ view: 'requests', q: '', page: 1 }))
+        load('calls', () => Calls.list({ view: 'requests', q: '', page: 1 })), load('sales', Organizations.all)
     ]);
     const draw = (figures) => dashboardPage({
         name: session.me.name, stats: figures, pending: warnings(stats, settings, calls), actions: CREATE.filter((action) => can(action.permission)), demo: !environment.backend, permissions: session.permissions, guideOpen: !guideSeen(),
-        work: { team, chats, messages, calls, submissions: can('coursework') ? stats.coursework : null, courses: courses && incomplete(courses), posts: posts && mine(posts), titles: new Map((courses ?? []).map((course) => [course.id, inLang(course)])) }
+        work: { team, chats, messages, calls, advice: organizations?.filter((row) => row.cases_waiting), submissions: can('coursework') ? stats.coursework : null, courses: courses && incomplete(courses), posts: posts && mine(posts), titles: new Map((courses ?? []).map((course) => [course.id, inLang(course)])) }
     });
     el.innerHTML = draw(stats);
     bindPlot(el);

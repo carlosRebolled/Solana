@@ -11,6 +11,7 @@ import { readEntries } from './campus-planner.js';
 import { hubSections } from './campus-hubs.js';
 import { isPhone } from './campus-celular.js';
 import { clearField } from './feel.js';
+import { findStudents } from './campus-organization.js';
 
 const MAX = 8;
 const plain = (value) => String(value ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -38,6 +39,10 @@ const SECTIONS = {
     calificaciones: [() => tr('Las notas de tu equipo por curso', 'Your team’s grades by course'), 'notas calificaciones promedio examenes grades scores average exams'],
     asignaciones: [() => tr('Quién toma cada curso y para cuándo', 'Who takes each course and by when'), 'asignar cursos fecha limite assign courses due date'],
     diplomas: [() => tr('Los certificados de tu equipo', 'Your team’s certificates'), 'certificados diplomas folio certificates verify'],
+    avisos: [() => tr('Escribe a tu equipo y mira quién lo leyó', 'Write to your team and see who read it'), 'avisos anuncios mensajes comunicados equipo enterado notices announcements messages team read'],
+    asesoria: [() => tr('Consultas y trabajos a la medida', 'Questions and custom work'), 'asesoria consulta pregunta duda solara trabajo medida advice question custom work consulting'],
+    preparacion: [() => tr('Lo que tu equipo debe tener listo', 'What your team needs to have ready'), 'lista preparacion pendientes tareas llegada temporada checklist preparation tasks ready arrival season'],
+    informe: [() => tr('Quién va bien, quién necesita ayuda y qué hacer', 'Who is doing well, who needs help and what to do'), 'informe reporte resumen historial descargar pdf excel report summary history download record'],
     organizacion: [() => tr('Tu equipo y sus invitaciones', 'Your team and its invitations'), 'organizacion campamento equipo empleados invitar asientos director organization camp team staff invite seats'],
     perfil: [() => tr('Nombre, foto, correo, contraseña y sesiones', 'Name, photo, email, password and sessions'), 'cuenta contrasena clave correo foto nombre sesiones idioma datos account password email photo picture name sessions settings delete privacy'],
     creditos: [() => tr('Tu saldo y cómo ganar más', 'Your balance and how to earn more'), 'puntos descuento referidos invitar amigo saldo recompensas points discount referral invite friend balance rewards'],
@@ -93,6 +98,7 @@ function find(query) {
     }).sort((a, b) => isForSale(b) - isForSale(a)).map((course) => ({ href: tools.courseHref(course.id), title: courseText(course).title, meta: saleSummary(course) }));
     const orders = tools.orders().filter((row) => has(row.order, row.title)).map((row) => ({ href: '#pagos', order: row.order, title: `${tr('Pedido', 'Order')} ${row.order}`, meta: row.meta }));
     return fit([
+        { title: tr('Tu equipo', 'Your team'), icon: 'user', rows: findStudents(has) },
         { title: tr('Mis cursos y clases', 'My courses and lessons'), icon: 'book', rows: own },
         { title: tr('Tareas', 'Assignments'), icon: 'practice', rows: findWork(has) },
         { title: tr('Mis notas y marcas', 'My notes and marks'), icon: 'notes', rows: written },

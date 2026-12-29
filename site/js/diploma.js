@@ -80,7 +80,7 @@ export function seal(ctx, x, y, radius, image) {
     if (image) ctx.drawImage(image, x - radius * 0.44, y - radius * 0.44, radius * 0.88, radius * 0.88);
 }
 
-function qr(paper, url, left, top, side) {
+export function qr(paper, url, left, top, side) {
     const { ctx, pixel } = paper;
     const grid = qrMatrix(url);
     const cell = side / (grid.length + 8);

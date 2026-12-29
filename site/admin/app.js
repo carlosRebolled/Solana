@@ -127,6 +127,7 @@ async function watchCounts() {
         const [{ watchTasks }, { watchSubmissions }] = await Promise.all([import('./controllers/team.js'), import('./controllers/submissions.js')]);
         watchTasks((total) => setCount('tareas', total));
         watchSubmissions((total) => setCount('entregas', total));
+        if (can('sales')) (await import('./controllers/organizations.js')).watchAdvice((total) => setCount('organizaciones', total));
     } catch { /* sin los números, el menú funciona igual */ }
 }
 const watchCalls = () => import('./controllers/calls.js').then((calls) => calls.watchCalls((total) => setCount('llamadas', total)), () => { /* lo mismo */ });
