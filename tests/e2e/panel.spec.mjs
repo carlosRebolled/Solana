@@ -505,7 +505,8 @@ test('menú lateral: conserva su lugar y el foco cuando cambia un número, y mue
     await expect(nav.locator('[aria-current]')).toBeInViewport({ ratio: 0.95 });
     const top = await nav.evaluate((node) => node.scrollTop);
     expect(top).toBeGreaterThan(0);
-    await nav.locator('a[href="#/settings"]').evaluate((node) => node.focus({ preventScroll: true }));
+    // En un solo paso: si llega un número entre buscar el enlace y enfocarlo, el menú ya es otro y el foco se pondría en uno que no está.
+    await page.evaluate(() => document.querySelector('#adm-nav a[href="#/settings"]').focus({ preventScroll: true }));
     // Alguien escribe en el chat mientras tanto: cambia el número del menú.
     await page.evaluate(async () => (await import('/admin/controllers/chat-presence.js')).setWaiting(7));
     await expect(nav.locator('a[href="#/chat"]')).toContainText('7');
