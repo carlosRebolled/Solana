@@ -46,7 +46,7 @@ export const Course = {
 
     // Todos los cursos a los que la persona tiene acceso, en cualquier estado.
     async forUser(db, userId) {
-        const { results } = await db.prepare('SELECT c.* FROM courses c JOIN enrollments e ON e.course_id = c.id WHERE e.user_id = ? ORDER BY c.position, c.title_es').bind(userId).all();
+        const { results } = await db.prepare('SELECT c.* FROM courses c JOIN open_enrollments e ON e.course_id = c.id WHERE e.user_id = ? ORDER BY c.position, c.title_es').bind(userId).all();
         return results;
     },
 

@@ -8,6 +8,13 @@ import { courseProgress } from './users.js';
 import { tr, inLang, named } from '../core/language.js';
 
 const titleOf = (courses, id) => inLang(courses.find((course) => course.id === id)) || id;
+export { titleOf as courseTitle };
+// Por qué un curso ya elegido no está a la venta: borrador, archivado o borrado.
+export function courseNote(courses, id) {
+    const course = courses.find((item) => item.id === id);
+    if (!course) return tr('Curso borrado', 'Deleted course');
+    return ['published', 'coming_soon'].includes(course.status) ? '' : STATUS[course.status]?.[0] ?? course.status;
+}
 const coursesText = (agreement, courses) => (agreement.courses.length ? agreement.courses.map((id) => titleOf(courses, id)).join(', ') : tr('Cualquier curso a la venta', 'Any course on sale'));
 
 // Cursos que se pueden marcar: los publicados o por abrir y, además, los que el convenio ya tiene aunque

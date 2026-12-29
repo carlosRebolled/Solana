@@ -6,6 +6,7 @@ import { paypalEnabled, refundPaypalCapture } from '../lib/paypal.js';
 import { Coupon, normalizeCode } from '../models/Coupon.js';
 import { Course } from '../models/Course.js';
 import { Enrollment } from '../models/Enrollment.js';
+import { OrganizationCourse } from '../models/OrganizationCourse.js';
 import { Order } from '../models/Order.js';
 import { cartIds } from '../requests/sales.js';
 import { saleOf } from '../lib/courseSale.js';
@@ -129,7 +130,7 @@ export async function refundOrder(env, orderId, { revoke = true } = {}) {
     const [courses, losing] = await Promise.all([Course.forOrder(env.DB, orderId), revoke ? Enrollment.lostWithRefund(env.DB, orderId) : new Set()]);
     await env.DB.batch([
         Order.markRefundedStatement(env.DB, orderId),
-        ...(revoke ? [Enrollment.revokeOrderStatement(env.DB, orderId), Enrollment.keepFromOtherOrdersStatement(env.DB, orderId)] : []),
+        ...(revoke ? [Enrollment.revokeOrderStatement(env.DB, orderId), Enrollment.keepFromOtherOrdersStatement(env.DB, orderId), OrganizationCourse.keepStatement(env.DB, order.user_id, new Date().toISOString())] : []),
         ...(await refundStatements(env, order)),
         ...notice(env, {
             key: `refund:${orderId}`, user: order.user_id,

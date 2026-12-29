@@ -1,6 +1,10 @@
 // Modelo Enrollment (tabla enrollments): qué persona tiene acceso a qué curso y por qué.
 import { matchesWords, where, words } from './search.js';
 import { progressColumns } from './Account.js';
+// Un acceso propio (compra, beca o dado por Solara) toma el lugar del que daba una organización: ya no se pierde al salir del equipo.
+export const OWN_ACCESS = `ON CONFLICT (user_id, course_id) DO UPDATE SET source = excluded.source, order_id = excluded.order_id, granted_by = excluded.granted_by, granted_at = excluded.granted_at, organization_id = NULL
+    WHERE enrollments.organization_id IS NOT NULL`;
+
 export const ENROLLMENT_SOURCES = ['purchase', 'admin', 'scholarship', 'free'];
 
 // Estudiantes de un curso (el «?» es el curso), con su avance y su certificado.
@@ -18,28 +22,28 @@ const STUDENT_SORTS = { recent: 's.granted_at DESC', name: 's.full_name COLLATE 
 export const Enrollment = {
     async exists(db, userId, courseId) {
         if (!userId) return false;
-        return Boolean(await db.prepare('SELECT 1 AS ok FROM enrollments WHERE user_id = ? AND course_id = ?').bind(userId, courseId).first());
+        return Boolean(await db.prepare('SELECT 1 AS ok FROM open_enrollments WHERE user_id = ? AND course_id = ?').bind(userId, courseId).first());
     },
 
     // Cuándo obtuvo el curso, o null si no lo tiene.
     async grantedAt(db, userId, courseId) {
-        return (await db.prepare('SELECT granted_at FROM enrollments WHERE user_id = ? AND course_id = ?').bind(userId, courseId).first())?.granted_at ?? null;
+        return (await db.prepare('SELECT granted_at FROM open_enrollments WHERE user_id = ? AND course_id = ?').bind(userId, courseId).first())?.granted_at ?? null;
     },
 
     async courseIds(db, userId) {
         if (!userId) return new Set();
-        const { results } = await db.prepare('SELECT course_id FROM enrollments WHERE user_id = ?').bind(userId).all();
+        const { results } = await db.prepare('SELECT course_id FROM open_enrollments WHERE user_id = ?').bind(userId).all();
         return new Set(results.map((row) => row.course_id));
     },
 
     async forUser(db, userId) {
-        const { results } = await db.prepare('SELECT course_id, source, order_id, granted_at FROM enrollments WHERE user_id = ? ORDER BY granted_at').bind(userId).all();
+        const { results } = await db.prepare('SELECT course_id, source, order_id, granted_at, organization_id FROM open_enrollments WHERE user_id = ? ORDER BY granted_at').bind(userId).all();
         return results;
     },
 
     // Con el título del curso y quién dio el acceso (panel).
     async forUserDetailed(db, userId) {
-        const { results } = await db.prepare('SELECT e.*, c.title_es AS title, c.title_en, g.full_name AS granted_by_name FROM enrollments e JOIN courses c ON c.id = e.course_id LEFT JOIN users g ON g.id = e.granted_by WHERE e.user_id = ? ORDER BY e.granted_at').bind(userId).all();
+        const { results } = await db.prepare('SELECT e.*, c.title_es AS title, c.title_en, g.full_name AS granted_by_name, o.name AS organization_name FROM enrollments e JOIN courses c ON c.id = e.course_id LEFT JOIN users g ON g.id = e.granted_by LEFT JOIN organizations o ON o.id = e.organization_id WHERE e.user_id = ? ORDER BY e.granted_at').bind(userId).all();
         return results;
     },
 
@@ -81,8 +85,9 @@ export const Enrollment = {
     },
 
     // No cambia nada si la persona ya tenía acceso.
-    grantStatement: (db, userId, courseId, source, grantedBy, at) => db.prepare('INSERT OR IGNORE INTO enrollments (user_id, course_id, source, granted_by, granted_at) VALUES (?, ?, ?, ?, ?)').bind(userId, courseId, source, grantedBy, at),
-    revokeStatement: (db, userId, courseId) => db.prepare('DELETE FROM enrollments WHERE user_id = ? AND course_id = ?').bind(userId, courseId),
+    grantStatement: (db, userId, courseId, source, grantedBy, at) => db.prepare(`INSERT INTO enrollments (user_id, course_id, source, granted_by, granted_at) VALUES (?, ?, ?, ?, ?) ${OWN_ACCESS}`).bind(userId, courseId, source, grantedBy, at),
+    // El de una organización lo quita su equipo, no el panel.
+    revokeStatement: (db, userId, courseId) => db.prepare('DELETE FROM enrollments WHERE user_id = ? AND course_id = ? AND organization_id IS NULL').bind(userId, courseId),
 
     // Cursos que la persona pierde si se reembolsa este pedido: los que tiene por él y no pagó también en otro.
     async lostWithRefund(db, orderId) {
@@ -96,8 +101,8 @@ export const Enrollment = {
     topCoursesStatement: (db) => db.prepare('SELECT e.course_id AS id, c.title_es AS title, c.title_en, COUNT(*) AS total FROM enrollments e JOIN courses c ON c.id = e.course_id GROUP BY e.course_id ORDER BY total DESC LIMIT 5'),
 
     // El acceso de una compra: solo si el pedido quedó pagado (va en el mismo lote que lo marca).
-    purchaseStatement: (db, userId, courseId, orderId) => db.prepare(`INSERT OR IGNORE INTO enrollments (user_id, course_id, source, order_id)
-        SELECT ?1, ?2, 'purchase', ?3 WHERE EXISTS (SELECT 1 FROM orders WHERE id = ?3 AND status = 'paid')`).bind(userId, courseId, orderId),
+    purchaseStatement: (db, userId, courseId, orderId) => db.prepare(`INSERT INTO enrollments (user_id, course_id, source, order_id)
+        SELECT ?1, ?2, 'purchase', ?3 WHERE EXISTS (SELECT 1 FROM orders WHERE id = ?3 AND status = 'paid') ${OWN_ACCESS}`).bind(userId, courseId, orderId),
     // Si la persona pagó ese mismo curso en otro pedido que sigue pagado, conserva el acceso por ese otro.
     keepFromOtherOrdersStatement: (db, orderId) => db.prepare(`INSERT OR IGNORE INTO enrollments (user_id, course_id, source, order_id)
         SELECT o.user_id, i.course_id, 'purchase', o.id FROM orders o JOIN order_items i ON i.order_id = o.id

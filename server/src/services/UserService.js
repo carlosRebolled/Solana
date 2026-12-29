@@ -7,6 +7,7 @@ import { splitName } from '../requests/people.js';
 import { Course } from '../models/Course.js';
 import { Order } from '../models/Order.js';
 import { Enrollment } from '../models/Enrollment.js';
+import { OrganizationCourse } from '../models/OrganizationCourse.js';
 import { PasswordReset } from '../models/Account.js';
 import { Identity } from '../models/Identity.js';
 import { Session, AuthAttempt } from '../models/Session.js';
@@ -139,13 +140,16 @@ export async function grantEnrollment(env, admin, userId, { course: id, source }
 
 // El aviso va antes de quitar el acceso: después ya no se sabría si lo tenía.
 export async function revokeEnrollment(env, userId, courseId) {
+    const team = (await Enrollment.forUserDetailed(env.DB, userId)).find((row) => row.course_id === courseId && row.organization_id);
+    if (team) throw conflict(`Este acceso lo da la organización ${team.organization_name}. Quien la dirige lo quita desde «Mi organización».`);
     const course = await Course.find(env.DB, courseId);
     const at = new Date().toISOString();
     const results = await env.DB.batch([
         ...(course && shownInCampus(course) ? notice(env, { key: `access_removed:${userId}:${courseId}:${at}`, user: userId, course: courseId, at, ...say.accessRemoved(course) }, ['enrolled', userId, courseId]) : []),
         Enrollment.revokeStatement(env.DB, userId, courseId)
     ]);
-    if (!results.at(-1).meta.changes) throw notFound('Esa persona no tenía acceso a ese curso.');
+    if (results.at(-1).meta.changes) await OrganizationCourse.keepStatement(env.DB, userId, at).run();
+    else throw notFound('Esa persona no tenía acceso a ese curso.');
 }
 
 // Primera cuenta de administrador con el secreto SETUP_TOKEN. Deja de funcionar en cuanto existe un

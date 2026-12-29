@@ -5,6 +5,8 @@ import * as PublicController from './controllers/PublicController.js';
 import * as AccountController from './controllers/AccountController.js';
 import * as QuickSignInController from './controllers/QuickSignInController.js';
 import * as AgreementController from './controllers/admin/AgreementController.js';
+import * as OrganizationController from './controllers/OrganizationController.js';
+import * as TeamOrganizationController from './controllers/admin/OrganizationController.js';
 import * as CheckoutController from './controllers/CheckoutController.js';
 import * as MediaController from './controllers/MediaController.js';
 import * as LearningController from './controllers/LearningController.js';
@@ -19,6 +21,7 @@ import * as SiteController from './controllers/admin/SiteController.js';
 import * as PostController from './controllers/admin/PostController.js';
 import * as StudentController from './controllers/admin/StudentController.js';
 import * as LeadController from './controllers/admin/LeadController.js';
+import * as NewsletterController from './controllers/admin/NewsletterController.js';
 import * as SubscriberController from './controllers/admin/SubscriberController.js';
 import * as MailController from './controllers/admin/MailController.js';
 import * as NotificationController from './controllers/NotificationController.js';
@@ -47,7 +50,10 @@ export const api = new Router()
     .get('/api/posts', PublicController.posts)
     .post('/api/courses/:id/notify', PublicController.notifyCourse)
     .post('/api/courses/:id/syllabus', PublicController.requestSyllabus)
+    .get('/api/newsletter', PublicController.subscription)
     .post('/api/newsletter', PublicController.subscribe)
+    .delete('/api/newsletter', PublicController.endSubscription)
+    .post('/api/newsletter/leave', PublicController.unsubscribe)
     .get('/api/lesson-files/:id', MediaController.downloadLessonFile)
     .get('/api/courses/:id/lessons/:position/captions/:language', LearningController.captions)
     .get('/api/courses/:id/lessons/:position/questions', LearningController.questions)
@@ -66,6 +72,16 @@ export const api = new Router()
     .put('/api/me/details', AccountController.saveDetails)
     .get('/api/me/certificates', AccountController.certificates)
     .post('/api/me/scholarship', AccountController.redeemScholarship)
+    .get('/api/organizations/invitations/:token', OrganizationController.invitation)
+    .post('/api/me/organizations', OrganizationController.join)
+    .get('/api/me/organizations/:id', OrganizationController.show)
+    .delete('/api/me/organizations/:id', OrganizationController.leave)
+    .post('/api/me/organizations/:id/link', OrganizationController.renewLink)
+    .post('/api/me/organizations/:id/invitations', OrganizationController.invite)
+    .delete('/api/me/organizations/:id/invitations/:invitation', OrganizationController.cancelInvitation)
+    .put('/api/me/organizations/:id/courses/:course', OrganizationController.assignCourse)
+    .put('/api/me/organizations/:id/members/:user', OrganizationController.updateMember)
+    .delete('/api/me/organizations/:id/members/:user', OrganizationController.removeMember)
     .put('/api/me/state/:key', AccountController.putState)
     .post('/api/me/password', AccountController.changePassword)
     .post('/api/me/reviews', AccountController.review)
@@ -184,6 +200,12 @@ export const api = new Router()
     .get('/api/admin/agreements/:id', AgreementController.show)
     .put('/api/admin/agreements/:id', AgreementController.save)
     .delete('/api/admin/agreements/:id', AgreementController.destroy)
+    .get('/api/admin/organizations', TeamOrganizationController.index)
+    .post('/api/admin/organizations', TeamOrganizationController.save)
+    .get('/api/admin/organizations/:id', TeamOrganizationController.show)
+    .put('/api/admin/organizations/:id', TeamOrganizationController.save)
+    .post('/api/admin/organizations/:id/directors', TeamOrganizationController.inviteDirector)
+    .delete('/api/admin/organizations/:id', TeamOrganizationController.destroy)
     .put('/api/admin/certificates/:folio', UserController.setCertificate)
     .get('/api/admin/orders', SalesController.orders)
     .get('/api/admin/income', SalesController.income)
@@ -195,6 +217,10 @@ export const api = new Router()
     .put('/api/admin/leads', LeadController.updateMany)
     .put('/api/admin/leads/:id', LeadController.update)
     .delete('/api/admin/leads/:id', LeadController.destroy)
+    .get('/api/admin/newsletter', NewsletterController.index)
+    .post('/api/admin/newsletter', NewsletterController.store)
+    .put('/api/admin/newsletter/auto', NewsletterController.automatic)
+    .delete('/api/admin/newsletter/:id', NewsletterController.cancel)
     .get('/api/admin/subscribers', SubscriberController.index)
     .put('/api/admin/subscribers/:id', SubscriberController.update)
     .delete('/api/admin/subscribers/:id', SubscriberController.destroy)

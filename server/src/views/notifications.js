@@ -60,6 +60,13 @@ export const access = (course) => ({
     body_en: `The Solara team gave you access to “${course.title_en}”. ${opens(course.opens)?.en ?? 'You can watch its lessons now.'}`
 });
 
+// Un curso que la organización le asignó a alguien de su equipo.
+export const teamCourse = ({ organization, course, dueOn }) => ({
+    kind: 'access', link: lesson(course.id),
+    title_es: `${organization} te asignó un curso`, title_en: `${organization} assigned you a course`,
+    body_es: `Ya puedes empezar «${course.title_es}».${dueOn ? ` Fecha límite: ${day(dueOn, 'es')}.` : ''}`, body_en: `You can start “${course.title_en}” now.${dueOn ? ` Due date: ${day(dueOn, 'en')}.` : ''}`
+});
+
 export const accessRemoved = (course) => ({
     kind: 'access_removed', link: './campus.html#cursos',
     title_es: 'Cambió tu acceso a un curso', title_en: 'Your access to a course changed',

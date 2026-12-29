@@ -319,6 +319,21 @@ Migración 0011, `src/models/Agreement.js`, `src/services/AgreementService.js` y
 - **Quién usó cada beca.** Se ve en «Becas usadas» del convenio y en la ficha de la persona.
 - **Borrar.** Un convenio con becas usadas no se borra: se desactiva, y quienes ya la usaron conservan su curso.
 
+### Organizaciones (equipos de campamentos)
+
+Migración 0024, `src/models/Organization.js`, `src/services/OrganizationService.js`, `src/policies/OrganizationPolicy.js` y los controladores `OrganizationController.js` (campus) y `admin/OrganizationController.js` (panel).
+
+- **En el panel**, en **Organizaciones** (permiso de ventas), se crea la organización con su plan, sus asientos y su fecha de fin, y se invita a quien la dirige. Todavía no hay cobro: se activa a mano.
+- **En el campus**, «Mi organización» (`#organizacion`) solo sale a quien está en un equipo. Quien dirige comparte un enlace o invita por correo, nombra a otras personas para dirigir y saca a quien se va.
+- **Invitación.** `#organizacion/<enlace>` dice de quién es y qué verá la organización, y pide aceptarlo. Sin sesión, pasa antes por el acceso.
+- **Asientos.** Cada persona del equipo ocupa uno; quien dirige, solo si también toma cursos. Al salir alguien, el asiento queda libre y esa persona conserva su cuenta y sus certificados.
+- **Ruta y asignaciones** (migración 0025, `OrganizationCourse.js` y `TeamTrainingService.js`). En el panel se elige qué cursos abiertos puede usar cada organización; quien dirige los asigna a todo el equipo (también a quien entre después) o a unas personas, con fecha límite. A cada quien le llega un aviso a su campus.
+- **Acceso.** El de una organización es una fila de `enrollments` con `organization_id`. Quien ya tenía el curso por su cuenta lo conserva; comprarlo o recibirlo después lo hace propio. Al salir del equipo se quita solo el que dio la organización. Para saber si una persona puede ver sus clases se lee la vista `open_enrollments`, no la tabla: pausa los accesos si la organización se desactiva o 14 días después de terminar su plan.
+- **Lo que ve quien dirige.** Clases, fecha, notas, temas por reforzar (nota menor que 80 o que la mínima), en qué quedó cada tarea y el certificado, solo de los cursos asignados. Nunca las respuestas, los textos ni los archivos.
+- **En `development`** no sale el correo de invitación: el panel y el campus muestran el enlace para copiarlo.
+- **En la demostración** está la lista del panel con un ejemplo, pero no la sección del campus.
+- **Borrar.** Una organización que ya tuvo equipo no se borra: se desactiva.
+
 ### Créditos y referidos
 
 Los créditos son descuentos en cursos de Solara. No se pueden pasar a otra persona ni cambiar por dinero. Cada movimiento queda en `credit_ledger` (migración 0008), y la misma tarea nunca se premia dos veces: la tabla no admite repetir el mismo motivo y la misma referencia.
@@ -843,6 +858,39 @@ DELETE FROM d1_migrations WHERE name = '0022_team_decisions.sql';
 ```
 
 Los temas del blog y las respuestas de los cuestionarios se quedan como están: la versión anterior los lee igual, salvo los artículos con un tema nuevo.
+
+**Migración 0023** (`0023_newsletter_issues.sql`). Agrega los envíos del boletín y a quién le salió cada uno. No cambia lo que ya había. Para deshacerla, primero la versión anterior del Worker y después:
+
+```sql
+DROP TABLE newsletter_sends; DROP TABLE newsletter_issues;
+DELETE FROM settings WHERE key = 'newsletterAuto';
+DELETE FROM d1_migrations WHERE name = '0023_newsletter_issues.sql';
+```
+
+**Migración 0024** (`0024_organizations.sql`). Agrega las organizaciones, su equipo y sus invitaciones. No cambia lo que ya había. Para deshacerla (se pierden los equipos, no las cuentas), primero la versión anterior del Worker y después:
+
+```sql
+DROP TABLE organization_invitations; DROP TABLE organization_members; DROP TABLE organizations;
+DELETE FROM d1_migrations WHERE name = '0024_organizations.sql';
+```
+
+**Migración 0025** (`0025_organization_courses.sql`). Agrega la ruta de cada organización, sus asignaciones, la columna `enrollments.organization_id` y la vista `open_enrollments`. Para deshacerla (se quitan los accesos que daban las organizaciones; el avance y los certificados quedan), antes que la 0024, primero la versión anterior del Worker y después:
+
+```sql
+DELETE FROM enrollments WHERE organization_id IS NOT NULL;
+DROP VIEW open_enrollments; DROP INDEX idx_enrollments_organization; ALTER TABLE enrollments DROP COLUMN organization_id;
+DROP TABLE organization_assignments; DROP TABLE organization_courses;
+DELETE FROM d1_migrations WHERE name = '0025_organization_courses.sql';
+```
+
+## Boletín
+
+En el panel → Interesados → Boletín (solo administración) se ve quién está suscrito, se le escribe a todos o a quienes les interesa un tema, y se enciende o apaga el aviso de artículos nuevos (`services/NewsletterService.js`).
+
+- **Artículo nuevo.** Encendido por defecto. Sale 10 minutos después de publicarse, una sola vez, y también cuando llega la fecha de uno programado. Los de hace más de dos días no se avisan.
+- **Envío.** Por tandas de hasta 40, después de cada cambio y cada 15 minutos (el segundo cron de `wrangler.jsonc`). Siempre deja 100 correos libres del límite diario; lo que no cabe sale al día siguiente, hasta por una semana. Lo que falla se intenta tres veces.
+- **Suscripción y baja.** Al suscribirse llega un correo de confirmación. Todos los correos llevan un enlace a `/blog?baja=…`, que se confirma con un botón y no pide cuenta. Con la sesión abierta, el blog muestra el correo suscrito y un botón para quitarlo.
+- **En `development`** no sale nada, igual que los demás correos automáticos.
 
 ## Correos automáticos
 

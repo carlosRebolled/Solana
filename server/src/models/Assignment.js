@@ -15,7 +15,7 @@ export const Assignment = {
 
     // Las publicadas de los cursos de una persona y las archivadas en las que entregó algo, con cuándo obtuvo cada curso.
     async forStudent(db, userId) {
-        const { results } = await db.prepare(`${WITH_COURSE.replace('SELECT a.*', 'SELECT a.*, e.granted_at')} JOIN enrollments e ON e.course_id = a.course_id AND e.user_id = ?1
+        const { results } = await db.prepare(`${WITH_COURSE.replace('SELECT a.*', 'SELECT a.*, e.granted_at')} JOIN open_enrollments e ON e.course_id = a.course_id AND e.user_id = ?1
             WHERE a.status = 'published' OR (a.status = 'archived' AND EXISTS (SELECT 1 FROM submissions s WHERE s.assignment_id = a.id AND s.user_id = ?1 AND s.status <> 'draft'))
             ORDER BY a.course_id, a.position`).bind(userId).all();
         return results.map(parse);
