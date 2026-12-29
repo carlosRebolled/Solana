@@ -37,7 +37,7 @@ const ENVIRONMENTS = {
     }
 };
 
-// El sitio y el campus abren en inglés y el español se elige en «Configuración». Con false se quita esa opción y todo se ve solo en
+// El sitio y el campus abren en inglés y el español se elige con las banderas junto a «Configuración». Con false se quita esa opción y todo se ve solo en
 // inglés (los textos siguen guardados en los dos idiomas). El panel del equipo no depende de esto. Con la opción apagada, el español se
 // puede revisar en la consola del navegador: localStorage.setItem('solara-spanish', '1').
 const OFFER_SPANISH = true;

@@ -413,6 +413,13 @@ function fillNewsletter() {
     }
     for (const input of newsletter.querySelectorAll('[aria-invalid]')) newsletterError(input, newsletterProblem(input) || byId(`newsletter-${input.name}-error`).textContent); // en el idioma nuevo
     newsletterMessage(newsletterSaid, byId('newsletter-message').classList.contains('is-error'));
+    accountNote();
+    if (subscribed) drawOwn();
+    if (!leaveId) return;
+    drawLeave();
+    // Se baja hasta aquí una sola vez, con los artículos de arriba ya dibujados.
+    if (!leaveShown) requestAnimationFrame(() => byId('newsletter-leave').scrollIntoView({ block: 'center', behavior: 'instant' }));
+    leaveShown = true;
 }
 // Lo mismo que revisa el servidor, para avisar antes de enviar.
 function newsletterProblem(input) {
@@ -435,10 +442,76 @@ function newsletterMessage(text, isError = false) {
     if (byId('newsletter-message').textContent !== words) byId('newsletter-message').textContent = words;
     byId('newsletter-message').classList.toggle('is-error', isError);
 }
+// Con la sesión abierta, tu correo y tu nombre ya están puestos. El correo es el de la cuenta y no se cambia aquí. La casilla la marcas tú.
+function useAccount() {
+    const own = account.user?.email;
+    if (own) { newsletter.elements.email.value = own; newsletter.elements.name.value = account.user.name ?? ''; }
+    newsletter.elements.email.readOnly = Boolean(own);
+    accountNote();
+}
+// Sin sesión queda vacía.
+function accountNote() {
+    const own = account.user?.email;
+    byId('newsletter-email-own').hidden = !own;
+    byId('newsletter-email-own').textContent = own ? tr('Es el correo de tu cuenta.', 'This is your account email.') : '';
+}
+// Con la sesión abierta y el correo de la cuenta ya suscrito: se ve cuál es y se quita aquí mismo, en lugar del formulario.
+let subscribed = false;
+function drawOwn() {
+    const box = byId('newsletter-own');
+    [box.hidden, newsletter.hidden] = [!subscribed, subscribed];
+    box.innerHTML = subscribed ? `<p class="blog-newsletter-own">${tr('Correo suscrito', 'Subscribed email')}</p><p><strong>${esc(account.user.email)}</strong></p>
+        <p>${tr('Te avisamos por correo cuando hay un artículo nuevo.', 'We email you when there’s a new article.')}</p>
+        <button class="blog-newsletter-btn is-quiet" type="button">${tr('Quitar mi suscripción', 'Unsubscribe')}</button><p class="blog-newsletter-message" role="status"></p>` : '';
+}
+async function showOwn() {
+    if (!backend || !account.user || leaveId) return;
+    try { ({ subscribed } = await api('GET', '/api/newsletter')); } catch { return; } // sin respuesta queda el formulario
+    if (subscribed) drawOwn();
+}
+async function leaveOwn({ target }) {
+    const button = target.closest('button');
+    if (!button) return;
+    const ready = working(button, () => tr('Un momento…', 'One moment…'));
+    try {
+        await api('DELETE', '/api/newsletter');
+        subscribed = false;
+        drawOwn();
+        newsletterMessage(() => tr('Listo. Ya no recibirás el boletín. Puedes volver a suscribirte cuando quieras.', 'Done. You won’t get the newsletter anymore. You can subscribe again whenever you like.'));
+        newsletter.elements.consent.focus({ preventScroll: true });
+    } catch (error) { ready(); const said = byId('newsletter-own').querySelector('.blog-newsletter-message'); said.classList.add('is-error'); said.textContent = error.message; }
+}
+// Baja desde el enlace de un correo (blog?baja=…). Se confirma con un botón: algunos programas de correo abren los enlaces solos.
+let leaving = '';
+let leaveShown = false;
+const leaveId = new URLSearchParams(location.search).get('baja');
+function drawLeave() {
+    const box = byId('newsletter-leave');
+    box.innerHTML = leaving === 'done' ? `<p role="status">${tr('Listo. Ya no recibirás el boletín.', 'Done. You won’t get the newsletter anymore.')}</p>`
+        : `<p>${tr('¿Quieres dejar de recibir el boletín de Solara?', 'Do you want to stop getting the Solara newsletter?')}</p><button class="blog-newsletter-btn" type="button">${tr('Darme de baja', 'Unsubscribe')}</button><p class="blog-newsletter-message" role="status"></p>`;
+}
+function offerLeave() {
+    if (!leaveId) return;
+    const box = byId('newsletter-leave');
+    [box.hidden, newsletter.hidden] = [false, true];
+    drawLeave();
+    box.addEventListener('click', async ({ target }) => {
+        const button = target.closest('button');
+        if (!button) return;
+        const ready = working(button, () => tr('Un momento…', 'One moment…'));
+        try {
+            if (backend) await api('POST', '/api/newsletter/leave', { id: leaveId });
+            leaving = 'done';
+            drawLeave();
+        } catch (error) { ready(); const said = box.querySelector('.blog-newsletter-message'); said.classList.add('is-error'); said.textContent = error.message; }
+    });
+}
 if (newsletter) {
     checkOnLeave(newsletter, newsletterProblem, newsletterError);
-    // Con la sesión abierta, tu correo y tu nombre ya están puestos y se pueden cambiar. La casilla la marcas tú.
-    if (account.user) { newsletter.elements.email.value = account.user.email ?? ''; newsletter.elements.name.value = account.user.name ?? ''; }
+    useAccount();
+    offerLeave();
+    byId('newsletter-own').addEventListener('click', leaveOwn);
+    showOwn();
 }
 newsletter?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -452,13 +525,23 @@ newsletter?.addEventListener('submit', async (event) => {
         return;
     }
     const ready = working(newsletter.querySelector('button[type=submit]'), () => tr('Guardando…', 'Saving…'));
+    let mail = false;
     try {
         if (backend) {
             const values = Object.fromEntries(['name', 'email', 'country', 'profession', 'interest', 'website'].map((name) => [name, fields[name].value.trim()]));
-            await api('POST', '/api/newsletter', { ...values, consent: true, language });
+            ({ mail } = await api('POST', '/api/newsletter', { ...values, consent: true, language }));
         }
         newsletter.reset();
-        newsletterMessage(() => backend ? tr('¡Listo! Ya estás en la lista del boletín.', 'Done! You’re on the newsletter list.')
+        useAccount();
+        if (backend && account.user) {
+            subscribed = true;
+            drawOwn();
+            byId('newsletter-own').querySelector('button').focus({ preventScroll: true });
+            return;
+        }
+        newsletterMessage(() => backend ? `${tr('¡Listo! Te avisaremos por correo cuando haya un artículo nuevo.', 'Done! We’ll email you when there’s a new article.')} ${mail
+            ? tr('Te enviamos un correo de confirmación: desde ahí puedes darte de baja cuando quieras.', 'We’ve sent you a confirmation email: you can unsubscribe from there at any time.')
+            : tr('Para darte de baja, usa el enlace que trae cada correo.', 'To unsubscribe, use the link in any of our emails.')}`
             : tr('Gracias. Es una demostración: tus datos no se guardaron ni se enviaron.', 'Thank you. This is a demo: your details were not saved or sent.'));
     } catch (error) {
         const input = fields[error.details?.field];

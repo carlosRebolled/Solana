@@ -114,6 +114,8 @@ async function render(browser, origin, page, lang) {
         document.querySelector('.d-footer-note')?.remove();
         document.documentElement.style.removeProperty('--env-banner-h');
         if (!document.documentElement.getAttribute('style')) document.documentElement.removeAttribute('style');
+        // La marca del fundido de idioma dura medio segundo: guardada en la página se quedaría para siempre.
+        delete document.documentElement.dataset.words;
         // El botón «Subir» lo crea back-to-top.js; si quedara escrito, saldría dos veces.
         document.querySelector('.back-to-top')?.remove();
         // La barra fija de compra empieza oculta, como en la plantilla: course.js la muestra al bajar.

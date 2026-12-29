@@ -2,7 +2,7 @@
 import { json, readJson, badRequest, conflict, notFound, clientNetwork } from '../lib/http.js';
 import { newId } from '../lib/crypto.js';
 import { bool } from '../lib/validate.js';
-import { currentUser, takeAttempt, undoAttempt } from '../lib/auth.js';
+import { currentUser, requireUser, takeAttempt, undoAttempt } from '../lib/auth.js';
 import { paypalEnabled } from '../lib/paypal.js';
 import { configuredProviders } from '../lib/oauth.js';
 import { Certificate, normalizeFolio } from '../models/Certificate.js';
@@ -18,10 +18,11 @@ import { saleOf } from '../lib/courseSale.js';
 import { isBuyable } from '../lib/buyable.js';
 import { publicCatalog } from '../services/CatalogService.js';
 import { findValidCoupon } from '../services/OrderService.js';
+import { newsletterReady, sendWelcome } from '../services/NewsletterService.js';
 import { rulesOf } from '../services/RewardService.js';
 import { environmentOf } from '../config/environment.js';
 import { feedbackRequest, leadRequest } from '../requests/site.js';
-import { newsletterRequest, syllabusRequest } from '../requests/newsletter.js';
+import { leaveRequest, newsletterRequest, syllabusRequest } from '../requests/newsletter.js';
 import { couponCheckRequest } from '../requests/sales.js';
 
 export async function health(request, env) {
@@ -86,13 +87,36 @@ export async function notifyCourse(request, env, { id }) {
 }
 
 // Boletín del blog: guarda los datos de quien se suscribe. Responde igual si el correo ya estaba (no revela quién está suscrito).
-export async function subscribe(request, env) {
+// Después le llega un correo con el enlace para darse de baja. `mail`: si este servidor puede enviarlo.
+export async function subscribe(request, env, params, ctx) {
     const body = await readJson(request, 8 * 1024);
     if (body.website) return json({ ok: true }, { status: 202 });
     const data = newsletterRequest(body);
     await takeAttempt(env, { [`newsletter:${clientNetwork(request)}`]: null });
     await Subscriber.saveStatement(env.DB, { ...data, id: newId(), source: 'blog', at: new Date().toISOString() }).run();
-    return json({ ok: true }, { status: 201 });
+    ctx?.waitUntil?.(sendWelcome(env, data.email).catch((error) => console.error('Correo de bienvenida del boletín', error)));
+    return json({ ok: true, mail: newsletterReady(env) }, { status: 201 });
+}
+
+// Con la sesión abierta: si el correo de la cuenta está suscrito, y quitarlo. Sin sesión no se dice nada de ningún correo.
+export async function subscription(request, env) {
+    const user = await currentUser(env, request);
+    const row = user && await Subscriber.findByEmail(env.DB, user.email);
+    return json({ subscribed: row?.status === 'active' });
+}
+export async function endSubscription(request, env) {
+    const user = await requireUser(env, request);
+    const row = await Subscriber.findByEmail(env.DB, user.email);
+    if (row) await Subscriber.setStatus(env.DB, row.id, 'left', new Date().toISOString());
+    return json({ ok: true });
+}
+
+// Baja desde el enlace de cada correo: el identificador es largo y al azar, y solo lo tiene quien recibió el correo. Responde igual si ya
+// se había dado de baja o si no existe.
+export async function unsubscribe(request, env) {
+    const { id } = leaveRequest(await readJson(request, 1024));
+    await Subscriber.setStatus(env.DB, id, 'left', new Date().toISOString());
+    return json({ ok: true });
 }
 
 // Programa de un curso en PDF: guarda quién lo pidió; el archivo lo arma el navegador (site/js/syllabus.js).

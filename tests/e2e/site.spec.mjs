@@ -33,12 +33,11 @@ async function setTheme(page, name) {
     await page.keyboard.press('Escape');
 }
 
-// El idioma se cambia desde el panel «Configuración» del encabezado.
+// El idioma se cambia con las banderas del encabezado.
 async function setLanguage(page, language) {
     await page.waitForLoadState('networkidle');
-    await page.locator('#settings-toggle').click();
-    await page.locator(`#settings-panel [data-group="language"] [data-value="${language}"]`).click();
-    await page.keyboard.press('Escape');
+    await page.locator(`#language-switch [data-value="${language}"]`).dispatchEvent('click'); // en el celular está dentro del menú
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
 }
 
 for (const route of routes) {
@@ -72,7 +71,7 @@ test.describe('responsive', () => {
     }
 });
 
-// Los tres cursos Disponibles a USD 39, para probar el carrito, los pagos y el desbloqueo sin depender
+// Los tres cursos Disponibles a $39 USD, para probar el carrito, los pagos y el desbloqueo sin depender
 // de la fecha (en la demostración real, «biodiversidad» es Early Bird hasta su lanzamiento).
 async function allAvailable(page) {
     await page.route('**/js/data.js', async (route) => {
@@ -474,23 +473,23 @@ test('buscador: en pantallas medianas el menú y la barra siguen a la vista; en 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test('organizaciones: página propia con lo que es cierto hoy, lo que viene marcado «Próximamente» y cómo escribirnos', async ({ page }) => {
+test('organizaciones: página propia que explica la oferta en orden, marca lo que no está listo y termina en cómo escribirnos', async ({ page }) => {
     const errors = trackErrors(page);
     await page.goto('/');
     await page.locator('#hero-organizations').click();
     await expect(page).toHaveURL(/\/organizaciones\.html$/);
-    await expect(page).toHaveTitle('Organizaciones | Solara Field School');
-    await expect(page.locator('h1')).toHaveText('Formación de campo para tu equipo');
+    await expect(page).toHaveTitle('Formación de equipos para campamentos | Solara Field School');
+    await expect(page.locator('h1')).toHaveText('Prepara a tu equipo. Fortalece tus programas.');
     await expect(page.locator('#main-navigation a[href="./organizaciones.html"]')).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('.org-card h3')).toHaveText(['Capacitación de equipos', 'Diseño de programas']);
-    await expect(page.locator('.org-pill')).toHaveText(['Próximamente', 'Próximamente']);
-    await expect(page.locator('.org-points li')).toHaveCount(4);
+    await expect(page.locator('.org-plan h3')).toHaveText(['Essential', 'Professional', 'Institutional']);
+    await expect(page.locator('.org-pill')).toHaveText(['En preparación', 'Próximamente']);
+    await expect(page.locator('.org-today .org-points li')).toHaveCount(4);
     await expect(page.locator('.org-mail')).toHaveAttribute('href', /^mailto:support@solarafieldschool\.com\?subject=/);
-    // Primero lo que ya se puede hacer y después lo que viene; antes del cuestionario, qué pasa al escribir.
-    expect(await page.locator('.org-section h2').evaluateAll((titles) => titles.map((title) => title.id))).toEqual(['org-today-title', 'org-soon-title', 'org-contact-title']);
+    // El orden de las preguntas de quien compra: el problema, cómo funciona, qué recibe, para quién, cuánto cuesta, cómo empezar y las dudas.
+    expect(await page.locator('.org-section h2').evaluateAll((titles) => titles.map((title) => title.id))).toEqual(['problem', 'how', 'get', 'courses', 'kinds', 'plans', 'pilot', 'faq', 'today', 'contact'].map((name) => `org-${name}-title`));
     await expect(page.locator('.org-next li')).toHaveCount(3);
     await setLanguage(page, 'en');
-    await expect(page.locator('h1')).toHaveText('Field training for your team');
+    await expect(page.locator('h1')).toHaveText('Prepare your team. Strengthen your programs.');
     await expect(page.locator('#main-navigation a')).toHaveText(['Courses', 'Blog', 'Organizations']);
     expect(errors).toEqual([]);
 });
@@ -568,7 +567,8 @@ test('campus: al iniciar sesión se abre el campus con su propia navegación y e
 
     // Certificado, notas, filtros y buscador (se sale del aula con «Mis cursos»).
     await page.locator('.aula-back').click();
-    await page.locator('#campus-nav a[data-view="certificados"]').click();
+    await page.locator('#campus-nav a[data-view="progreso"]').click();
+    await page.locator('.hub-tabs a[href="#certificados"]').click();
     await page.locator('[data-certificate="campo"]').click();
     await expect(page.locator('#certificate-dialog')).toBeVisible();
     await expect(page.locator('.certificate-course')).toHaveText('Fundamentos de trabajo de campo');
@@ -802,6 +802,7 @@ test('ayuda: abre directo «Escríbenos» con pregunta, comentario, queja o ayud
     await expect(form.locator('.feedback-kind')).toHaveText(['Tengo una pregunta', 'Quiero dejar un comentario', 'Quiero presentar una queja', 'Necesito ayuda']);
     await expect(form.locator('.feedback-reference')).toBeHidden();
     await form.locator('.feedback-kind', { hasText: 'queja' }).click();
+    await form.locator('[data-step-next]').click();
     await expect(form.locator('.feedback-reference')).toBeVisible();
     await form.locator('[data-step-next]').click();
     await expect(form.locator('[name="message"]')).toHaveAttribute('aria-invalid', 'true');
@@ -828,6 +829,7 @@ test('un mensaje a medio escribir sigue en la página siguiente y se borra al en
     const kept = () => page.evaluate(() => sessionStorage.getItem('solara-feedback-draft'));
     await open('/blog.html');
     await form.locator('.feedback-kind', { hasText: 'queja' }).click();
+    await form.locator('[data-step-next]').click();
     await form.locator('[name="reference"]').fill('DEMO-0001');
     await form.locator('[name="message"]').fill('El video de la segunda clase no carga.');
     await form.locator('[data-step-next]').click();
@@ -847,6 +849,7 @@ test('un mensaje a medio escribir sigue en la página siguiente y se borra al en
     expect(await kept()).toBeNull();
     await page.locator('#help-pane-write [data-step-again]').click();
     await form.locator('.feedback-kind').first().click();
+    await form.locator('[data-step-next]').click();
     // Lo que se borra a mano tampoco vuelve.
     await form.locator('[name="message"]').fill('Otra cosa');
     expect(await kept()).toContain('Otra cosa');
@@ -862,20 +865,24 @@ test('un mensaje a medio escribir sigue en la página siguiente y se borra al en
     expect(await kept()).toBeNull();
 });
 
-test('portada: bloque «Escríbenos» con las preguntas debajo de su texto, también sin correo', async ({ page }) => {
+test('portada: bloque «Escríbenos» con las preguntas debajo de su texto, y el correo es obligatorio', async ({ page }) => {
     await page.goto('/#escribenos');
     const form = page.locator('#home-feedback form');
     await form.locator('.feedback-kind', { hasText: 'comentario' }).click();
+    await form.locator('[data-step-next]').click();
     await form.locator('[name="message"]').fill('Me gustó mucho el antes y después del cuaderno.');
     await expect(form.locator('.feedback-count')).toHaveText('47/1000');
     await form.locator('[data-step-next]').click();
     await expect(form.locator('.feedback-submit')).toHaveText('Enviar comentario');
-    await form.locator('[name="anonymous"]').check();
-    await expect(form.locator('[name="email"]')).toBeDisabled();
+    await expect(form.locator('[type="checkbox"]')).toHaveCount(0);
+    await form.locator('.feedback-submit').click();
+    await expect(form.locator('#home-email-error')).toHaveText('Escribe tu correo para que podamos responderte.');
+    await expect(form.locator('[name="email"]')).toBeFocused();
+    await form.locator('[name="email"]').fill('persona@example.com');
     await form.locator('.feedback-submit').click();
     await expect(page.locator('#home-feedback .st-done')).toContainText('Es una demostración');
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('solara-demo-feedback')));
-    expect(saved.at(-1)).toMatchObject({ kind: 'comentario', email: null });
+    expect(saved.at(-1)).toMatchObject({ kind: 'comentario', email: 'persona@example.com' });
 });
 
 test('pie: mismo pie en todas las páginas, con «Configuración»', async ({ page }) => {
@@ -945,7 +952,7 @@ test('pie: el cielo empieza con el color de lo que queda encima y se tiñe con e
     await setTheme(page, 'Café');
     await expect.poll(sky).toContain('rgb(116, 90, 69)');
     expect(await glow()).toMatch(/^radial-gradient/);
-    // El fundido del modo dura 0,4 s: se espera a que el cielo y el bloque de arriba terminen de cambiar.
+    // Se espera a que el cielo y el bloque de arriba terminen de cambiar.
     await expect.poll(async () => (await sky()).startsWith(`linear-gradient(${await above('.home-write-section')}`)).toBe(true);
     expect(await page.locator('#site-footer .d-footer-art img').evaluate((image) => getComputedStyle(image).filter)).toContain('sepia');
 });
@@ -954,13 +961,16 @@ test('pie: en un equipo lento, el cielo espera a que terminen de cambiar los col
     await page.goto('/');
     await page.locator('#site-footer .d-footer-art').waitFor();
     for (const theme of ['light', 'dark']) {
-        // En un equipo lento la clase del fundido (theme.js) se quita cuando los colores apenas empiezan a cambiar.
+        // Los colores de los elementos cambian con una transición lenta (como en un equipo lento o con la de cada elemento).
         await page.evaluate((next) => {
             const root = document.documentElement;
-            root.classList.add('theme-fading');
+            const slow = document.createElement('style');
+            slow.textContent = '* { transition: background-color 400ms !important; }';
+            document.head.append(slow);
+            getComputedStyle(root).color;
             root.dataset.theme = next;
             if (!document.getAnimations().some((animation) => animation.transitionProperty === 'background-color')) throw new Error('el fundido no empezó');
-            root.classList.remove('theme-fading');
+            slow.remove();
         }, theme);
         // Terminado el cambio, el cielo empieza con el color de la sección que queda encima.
         await expect.poll(() => page.evaluate(() => {
@@ -1020,7 +1030,7 @@ test('páginas legales: privacidad y condiciones en los dos idiomas, enlazadas d
     await expect(page.locator('#legal')).toContainText('Tienes acceso a cada curso durante 12 meses');
     await expect(page.locator('#legal')).toContainText('otros 12 meses por el 30 % del precio');
     await expect(page.locator('#legal')).toContainText('dentro de los 7 días naturales después de la compra y llevas menos del 25 % del curso');
-    await expect(page.locator('#legal')).toContainText('100 créditos valen USD 1,00 y cubren hasta el 50 % de un pedido');
+    await expect(page.locator('#legal')).toContainText('100 créditos valen $1,00 USD y cubren hasta el 50 % de un pedido');
     await expect(page.locator('#legal')).toContainText('Estas condiciones se rigen por las leyes de Costa Rica');
     await expect(page.locator('#legal h1')).toHaveCount(1);
     // Cada tema tiene su correo: ayuda, condiciones y datos personales; la devolución se pide a support@.
@@ -1070,11 +1080,10 @@ test('campus: catálogo y pagos dentro del campus, sin enlaces que regresen al s
     await page.goto('/login.html');
     await demoLogin(page);
     await expect(page).toHaveURL(/campus.html/);
-    // El menú lateral está organizado por secciones y ningún enlace sale del campus, salvo el botón
-    // «Volver a la página principal», que es explícito (la sesión sigue abierta).
+    // El menú lateral está organizado por secciones y ningún enlace sale del campus: «Volver a la página principal» está en el pie.
     await expect(page.locator('.campus-nav-label')).toHaveText(['Aprendizaje', 'Recursos', 'Cuenta']);
     await expect(page.locator('#campus-site-link')).toHaveText('Volver a la página principal');
-    const external = await page.$$eval('#campus-side a:not(#campus-site-link, .solo-celular a), #campus-main a', (links) => links.map((link) => link.getAttribute('href')).filter((href) => href && !href.startsWith('#') && !href.startsWith('./clase.html')));
+    const external = await page.$$eval('#campus-side a:not(.solo-celular a), #campus-main a', (links) => links.map((link) => link.getAttribute('href')).filter((href) => href && !href.startsWith('#') && !href.startsWith('./clase.html')));
     expect(external).toEqual([]);
     await expect(page.locator('#campus-crumbs')).toContainText('Inicio');
     // Catálogo académico con filtros.
@@ -1232,7 +1241,7 @@ test('panel de demostración: el administrador cambia datos (solo en el navegado
     await page.fill('#login-password', 'demostracion');
     await page.locator('#login-form button[type=submit]').click();
     await expect(page.locator('#adm-who')).toContainText('Administrador');
-    await expect(page.locator('#adm-nav a')).toHaveCount(20);
+    await expect(page.locator('#adm-nav a')).toHaveCount(21);
     // En el menú va el nombre corto, para que quepa en un renglón; el completo es el título de la página.
     await expect(page.locator('#adm-nav a[href="#/convenios"]')).toContainText('Convenios');
     await expect(page.locator('#adm-nav a', { hasText: 'Interesados' })).toBeVisible();
@@ -1505,7 +1514,7 @@ test('blog: artículo completo con fecha, índice, listas, consejo, curso relaci
     // Curso relacionado y artículos parecidos (primero los del mismo tema).
     await expect(article.locator('.article-course h2')).toHaveText('Fundamentos de trabajo de campo');
     await expect(article.locator('.article-course a')).toHaveAttribute('href', /campo/);
-    await expect(article.locator('.article-course-price')).toHaveText('USD 39');
+    await expect(article.locator('.article-course-price')).toHaveText('$39 USD');
     await expect(article.locator('.related-posts h2')).toHaveText('Sigue leyendo');
     await expect(article.locator('.article-more-card')).toHaveCount(2);
     await expect(article.locator('.article-more-topic').first()).toHaveText('Trabajo de campo');
@@ -1605,6 +1614,9 @@ test('curso en Early Bird: precio anticipado, regular tachado, fecha y botón de
     await expect(page.locator('#buy-price-note s')).toHaveText(/49/);
     await expect(page.locator('#buy-price-note')).toContainText('Early Bird');
     await expect(page.locator('#buy-price-note')).toContainText('30 de enero de 2099');
+    // El ahorro: 20 de 49 es 40,8 %, y se dice 40 % (nunca más de lo que es).
+    await expect(page.locator('#buy-price-note .deal-save')).toHaveText('Ahorras −40%');
+    await expect(page.locator('#buy-price-note .buy-until')).toContainText(/Ahorras \$20\sUSD hasta el 30 de enero de 2099/);
     await expect(page.locator('#buy-now')).toHaveText('Matricularme con precio Early Bird');
     await expect(page.locator('#buy-includes')).toContainText('Acceso a todas las clases el 30 de enero de 2099');
     // Sin sesión, «Matricularme» avisa que hay que entrar primero y guarda el curso en el carrito.
@@ -1618,9 +1630,37 @@ test('curso en Early Bird: precio anticipado, regular tachado, fecha y botón de
     await page.waitForLoadState('networkidle');
     // Con la sesión abierta, el botón va directo al pago.
     await page.goto('/curso.html?curso=sendero');
+    await page.waitForLoadState('networkidle'); // sin cortar las descargas de esta página al pasar a la otra
     await page.locator('#buy-now').click();
     await expect(page).toHaveURL(/pago\.html/);
     expect(errors).toEqual([]);
+});
+
+test('Early Bird: el precio con su ahorro sale en la portada, el catálogo, el campus y el pago, y un curso sin rebaja no lo lleva', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.clock.setFixedTime(new Date('2027-01-20T12:00:00-06:00'));
+    await page.goto('/');
+    const card = page.locator('.home-course[data-state="presale"]');
+    await expect(card.locator('.deal-was')).toHaveText(/\$39\sUSD/);
+    await expect(card.locator('.deal-save')).toHaveText('Ahorras −25%');
+    await expect(card.locator('.deal-until')).toHaveText(/^Early Bird hasta el 30 ene/);
+    // El botón queda al lado del precio, no debajo.
+    const [price, button] = [await card.locator('.deal').boundingBox(), await card.locator('.home-course-link').boundingBox()];
+    expect(button.y).toBeLessThan(price.y + price.height);
+    await expect(page.locator('.home-course[data-state="available"] .deal')).toHaveCount(0);
+    await page.goto('/catalogo.html');
+    await expect(page.locator('.course-row .deal-save')).toHaveText('Ahorras −25%');
+    await page.goto('/login.html');
+    await page.evaluate(() => localStorage.setItem('solara-demo-cart', '["biodiversidad"]'));
+    await demoLogin(page);
+    await expect(page).toHaveURL(/campus|pago/);
+    await page.goto('/campus.html?ver=1#catalogo');
+    await expect(page.locator('#cat-grid .deal-save')).toHaveText('Ahorras −25%');
+    await page.goto('/pago.html');
+    await expect(page.locator('.co-item-price')).toHaveText(/\$39\sUSD.*−25%.*\$29,00\sUSD/);
+    await expect(page.locator('#order-total')).toHaveText(/\$29,00\sUSD/);
+    // Al cambiar de página se cortan descargas que venían en camino: eso no es una falla.
+    expect(errors.filter((error) => !error.includes("ERR_ABORTED"))).toEqual([]);
 });
 
 // «Observación de biodiversidad» abre el 30 de enero de 2027 en la demostración; el reloj se fija para
@@ -1755,6 +1795,92 @@ test('portada: los botones del encabezado miden lo mismo y en el celular caben e
     // En el celular «Configuración» e «Iniciar sesión» son solo íconos, pero conservan su nombre.
     await expect(page.locator('#settings-toggle')).toHaveAccessibleName(/^Configuración/);
     await expect(page.locator('#account-link')).toHaveAccessibleName('Iniciar sesión');
+});
+test('cambiar el idioma: el texto anterior se desvanece, el nuevo aparece poco a poco y las fotos no parpadean', async ({ page }) => {
+    const errors = trackErrors(page);
+    const change = (value) => page.evaluate(async (next) => {
+        document.querySelector(`#language-switch [data-value="${next}"]`).click();
+        const moving = () => document.getAnimations().filter(({ id }) => id === 'words').map(({ effect }) => effect.target);
+        // Primero se va el texto anterior, todavía en su idioma.
+        const gone = [moving().includes(document.querySelector('h1')), document.documentElement.lang];
+        while (document.documentElement.lang !== next) await new Promise((done) => setTimeout(done, 5));
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const words = moving();
+        const cards = document.getAnimations().filter(({ animationName, playState }) => animationName === 'block-in' && playState === 'running').length;
+        return { gone, title: words.includes(document.querySelector('h1')), count: words.length, photos: words.some((node) => node.querySelector('img')), brand: words.some((node) => node.textContent.trim() === 'solara'), cards };
+    }, value);
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    const seen = await change('en');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    expect(seen.count).toBeGreaterThan(5);
+    expect(seen).toMatchObject({ gone: [true, 'es'], title: true, photos: false, brand: false, cards: 0 });
+    // Al terminar no queda nada a medias.
+    await expect.poll(() => page.evaluate(() => document.getAnimations().filter(({ id }) => id === 'words').length)).toBe(0);
+    await expect(page.locator('h1')).toHaveCSS('opacity', '1');
+    // La ficha de un curso es otra página en cada idioma: llega con un fundido y a la misma altura.
+    await page.goto('/courses/fieldwork-fundamentals.html');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => scrollTo({ top: 300, behavior: 'instant' }));
+    await page.locator('#language-switch [data-value="es"]').click();
+    await expect(page).toHaveURL(/cursos\/campo/);
+    await expect(page.locator('html')).toHaveAttribute('data-language-fade', '300');
+    // Chromium funde una página con la otra; donde no se puede, la nueva aparece sola.
+    expect(await page.evaluate(() => 'CSSViewTransitionRule' in window && [...document.head.querySelectorAll('style')].some((style) => style.textContent.includes('@view-transition')))).toBe(true);
+    await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBe(300);
+    await page.reload();
+    await expect(page.locator('html')).not.toHaveAttribute('data-language-fade');
+    // Clics seguidos: queda el último, también si se arrepiente antes de que cambie la página o a mitad del fundido.
+    for (const wait of [60, 260, 330, 400, 500]) {
+        await page.goto('/courses/fieldwork-fundamentals.html');
+        await page.evaluate(() => localStorage.setItem('solara-language', '["en"]'));
+        await page.goto('/courses/fieldwork-fundamentals.html');
+        await page.waitForLoadState('networkidle');
+        await page.locator('#language-switch [data-value="es"]').click();
+        await page.waitForTimeout(wait);
+        await page.locator('#language-switch [data-value="en"]').click();
+        await expect.poll(() => page.evaluate(() => [document.documentElement.lang, document.querySelector('#language-switch [aria-pressed="true"]')?.dataset.value, getComputedStyle(document.querySelector('#course-title') ?? document.documentElement).opacity, 'words' in document.documentElement.dataset].join()).catch(() => 'cambiando de página'), { message: `${wait} ms` }).toBe('en,en,1,false');
+    }
+    await page.evaluate(() => localStorage.setItem('solara-language', '["es"]'));
+    // Con menos movimiento en el sistema, cambia de una vez.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    expect(await change('en')).toMatchObject({ gone: [false, 'en'], count: 0 });
+    expect(errors.filter((error) => !error.includes('ERR_ABORTED'))).toEqual([]);
+});
+test('«Configuración» es solo su ícono y el idioma va al lado, con la bandera de España y la de Estados Unidos', async ({ page }) => {
+    const errors = trackErrors(page);
+    const languages = page.locator('#language-switch');
+    for (const [route, inside] of [['/', '#sales-header'], ['/cursos/campo.html', '#sales-header'], ['/campus.html', '#campus-side']]) {
+        if (route === '/campus.html') await page.addInitScript(() => localStorage.setItem('solara-demo-session', '{"account":"demo"}'));
+        await page.goto(route);
+        await page.waitForLoadState('networkidle');
+        const gear = page.locator(`${inside} #settings-toggle`);
+        const [button, box] = [await gear.boundingBox(), await languages.boundingBox()];
+        expect(button.width, route).toBeLessThanOrEqual(40);
+        expect((await gear.locator('.d-settings-text').boundingBox()).width, route).toBeLessThanOrEqual(1);
+        expect(box.x - button.x - button.width, `${route}: juntos`).toBeLessThanOrEqual(12);
+        expect(Math.abs(box.y + box.height / 2 - button.y - button.height / 2), route).toBeLessThan(3);
+        for (const name of ['Español', 'English']) expect(await languages.getByRole('button', { name }).locator('.d-flag').evaluate((node) => getComputedStyle(node).backgroundImage)).toContain('data:image/svg');
+        await expect(languages.getByRole('button', { name: 'Español' })).toHaveAttribute('aria-pressed', 'true');
+        await gear.click();
+        await expect(page.locator('#settings-panel [data-group="language"]')).toHaveCount(0);
+        await expect(page.locator('#settings-panel [data-group="theme"]')).toBeVisible();
+        await page.keyboard.press('Escape');
+    }
+    await languages.getByRole('button', { name: 'English' }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(languages.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
+    // En el celular está dentro del menú.
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    await expect(languages).toBeHidden();
+    await page.locator('#navigation-toggle').click();
+    await languages.getByRole('button', { name: 'Español' }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    expect(errors.filter((error) => !error.includes('ERR_ABORTED'))).toEqual([]);
 });
 test('accesibilidad: «Grande» y «Extra» agrandan de verdad las letras de cada página', async ({ page }) => {
     const sizes = () => page.evaluate(() => ['main p', '#main-navigation a', 'h1'].map((selector) => parseFloat(getComputedStyle(document.querySelector(selector)).fontSize)));
@@ -1896,7 +2022,7 @@ test('portada: tarjetas de curso con foto, estado, ficha y precio con flecha', a
     await expect(campo.locator('.home-course-stats dt')).toHaveText(['Duración', 'Lecciones', 'Nivel']);
     await expect(campo.locator('.home-course-stats dd').nth(1)).toHaveText('2 clases');
     await expect(campo.locator('.home-course-level')).toHaveText('Inicial');
-    await expect(campo.locator('.home-course-price')).toHaveText('USD 39');
+    await expect(campo.locator('.home-course-price')).toHaveText('$39 USD');
     await expect(campo.locator('.home-course-link')).toHaveAttribute('href', './cursos/campo.html');
     await expect(campo.locator('.home-course-link')).toHaveAccessibleName('Ver curso: Fundamentos de trabajo de campo');
     const soon = page.locator('#course-list .home-course[data-state="soon"]').first();
@@ -1917,6 +2043,12 @@ test('portada: oportunidades y experiencias, en los dos idiomas', async ({ page 
     await expect(page.locator('.home-xp-items strong').first()).toHaveText('Gain practical experience.');
 });
 
+// Número de la tarjeta que está primera (pegada al margen izquierdo del texto); vacío mientras la lista se mueve.
+const firstQuote = (page) => page.locator('.home-quote-track').evaluate((list) => {
+    const start = list.getBoundingClientRect().left + parseFloat(getComputedStyle(list).paddingLeft);
+    return [...list.children].find((card) => Math.abs(card.getBoundingClientRect().left - start) < 3)?.dataset.quote ?? '';
+});
+
 test('portada: testimonios de ejemplo en tarjetas de colores de la marca que se deslizan con flechas', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
@@ -1924,44 +2056,44 @@ test('portada: testimonios de ejemplo en tarjetas de colores de la marca que se 
     await expect(page.locator('#testimonials-title')).toHaveText('Testimonios');
     await expect(page.locator('.home-quotes-note')).toHaveText('Testimonios de ejemplo: todavía no son de personas reales.');
     // Cuatro tarjetas, cada una con su color del manual de marca y marcada como ejemplo; la cita sin «» repetidas.
-    const cards = box.locator('.home-quote-card');
+    const cards = box.locator('.home-quote-card:not([data-copy])');
     await expect(cards).toHaveCount(4);
-    await expect(box.locator('.home-quote-badge')).toHaveText(['Ejemplo', 'Ejemplo', 'Ejemplo', 'Ejemplo']);
+    await expect(cards.locator('.home-quote-badge')).toHaveText(['Ejemplo', 'Ejemplo', 'Ejemplo', 'Ejemplo']);
     await expect(cards.first().locator('blockquote')).toHaveText('El grupo volvió con preguntas propias y un cuaderno que pudimos revisar en clase.');
     // En el modo oscuro, los tonos del manual de marca: bosque, salvia, carbón y verde medio.
     expect(await cards.evaluateAll((items) => items.map((item) => getComputedStyle(item).backgroundColor)))
         .toEqual(['rgb(0, 80, 68)', 'rgb(168, 203, 185)', 'rgb(38, 51, 47)', 'rgb(47, 107, 94)']);
     await expect(box.locator('.home-quote-shape').first()).toHaveAttribute('aria-hidden', 'true');
-    // Al principio solo se ve «siguiente»; avanza una tarjeta y aparece «anterior»; al final se esconde «siguiente».
-    const track = box.locator('.home-quote-track');
+    // Las copias del bucle no existen para el lector de pantalla.
+    expect(await box.locator('.home-quote-card[data-copy]:not([aria-hidden="true"])').count()).toBe(0);
+    // Las dos flechas están siempre; tras la última tarjeta vuelve la primera, y hacia atrás sale la última.
     const next = box.getByRole('button', { name: 'Siguiente testimonio' });
     const prev = box.getByRole('button', { name: 'Testimonio anterior' });
-    await expect(prev).toBeHidden();
-    await next.click();
-    await expect.poll(() => track.evaluate((list) => list.scrollLeft)).toBeGreaterThan(300);
-    await expect(prev).toBeVisible();
-    await track.evaluate((list) => list.scrollTo({ left: list.scrollWidth }));
-    await expect(next).toBeHidden();
-    await prev.click();
+    await expect.poll(() => firstQuote(page)).toBe('0');
+    for (const place of ['1', '2', '3', '0', '1']) { await next.click(); await expect.poll(() => firstQuote(page)).toBe(place); }
+    for (const place of ['0', '3', '2']) { await prev.click(); await expect.poll(() => firstQuote(page)).toBe(place); }
+    // Con toques seguidos no se pierde ninguno ni se llega a un final: nueve adelante desde la tercera es la cuarta.
+    for (let step = 0; step < 9; step += 1) await next.click();
+    await expect.poll(() => firstQuote(page)).toBe('3');
     await expect(next).toBeVisible();
+    await expect(prev).toBeVisible();
     // Nada se sale de la pantalla.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
 });
 
-test('portada: con teclado, al ocultarse una flecha de los testimonios el foco pasa a la otra', async ({ page }) => {
+test('portada: con teclado, los testimonios dan la vuelta y la flecha conserva el foco, en cualquier ancho', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    for (const width of [390, 1440]) {
+    for (const width of [390, 1440, 2560]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto('/');
-        const next = page.getByRole('button', { name: 'Siguiente testimonio' });
-        const prev = page.getByRole('button', { name: 'Testimonio anterior' });
-        await next.focus();
-        for (let step = 0; step < 4 && await next.isVisible(); step += 1) { await page.keyboard.press('Enter'); await page.waitForTimeout(150); }
-        await expect(next).toBeHidden();
-        await expect(prev).toBeFocused();
-        for (let step = 0; step < 4 && await prev.isVisible(); step += 1) { await page.keyboard.press('Enter'); await page.waitForTimeout(150); }
-        await expect(prev).toBeHidden();
-        await expect(next).toBeFocused();
+        for (const [name, places] of [['Siguiente testimonio', ['1', '2', '3', '0', '1']], ['Testimonio anterior', ['0', '3', '2', '1', '0']]]) {
+            const arrow = page.getByRole('button', { name });
+            await arrow.focus();
+            for (const place of places) { await page.keyboard.press('Enter'); await expect.poll(() => firstQuote(page), `${width} ${name}`).toBe(place); }
+            await expect(arrow).toBeFocused();
+        }
+        // Nunca queda un hueco a la derecha.
+        expect(await page.locator('.home-quote-track').evaluate((list) => list.lastElementChild.getBoundingClientRect().right)).toBeGreaterThan(width);
     }
 });
 
@@ -2158,11 +2290,15 @@ test('modo de color: los colores se funden (sin bloquear la página) y el modo q
     const fading = await page.evaluate(async () => {
         const { setTheme } = await import('./js/theme.js');
         setTheme('light');
-        return document.documentElement.classList.contains('theme-fading');
+        const image = () => document.getAnimations().some((animation) => animation.effect?.pseudoElement?.includes('view-transition'));
+        for (let i = 0; i < 60 && !image(); i++) await new Promise((r) => setTimeout(r, 15));
+        const colors = document.getAnimations().filter((animation) => /color/.test(animation.transitionProperty ?? '')).map((animation) => animation.effect.target.className).filter((name) => name !== 'seg-thumb');
+        return { image: image(), colors };
     });
-    expect(fading).toBe(true);
+    // Se funde la imagen de la página; ningún elemento anima su color por su cuenta (eso congelaba la pantalla).
+    expect(fading).toEqual({ image: true, colors: [] });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    await expect(page.locator('html')).not.toHaveClass(/theme-fading/);
+    await expect(page.locator('html')).not.toHaveAttribute('data-theme-view', '');
     expect(await page.evaluate(() => localStorage.getItem('solara-theme'))).toBe('light');
     expect(errors).toEqual([]);
 });
@@ -2299,7 +2435,7 @@ test('campus: se puede volver a la página principal sin cerrar sesión, y «Mi 
     await page.goto('/login.html');
     await demoLogin(page);
     await expect(page).toHaveURL(/campus/);
-    // En la barra lateral y en la ruta de arriba.
+    // En el pie y en la ruta de arriba.
     await expect(page.locator('#campus-crumbs a.campus-crumb-home')).toHaveAttribute('href', './index.html');
     await page.locator('#campus-site-link').click();
     await expect(page).toHaveURL(/\/(index\.html)?$/);
@@ -2343,6 +2479,89 @@ test('cursos que ya son tuyos: «Ya lo tienes» y un botón para seguir con la c
 
 // Abajo de la tarjeta de la portada: en tarjetas angostas (tres por fila), «Ya lo tienes» y
 // «Próximamente» no se parten ni quedan tapados; el botón pasa a la línea de abajo. En las anchas sigue al lado.
+test('portada: el bosque se dibuja detrás de los bloques de siempre, y la foto queda en el celular y con contraste alto', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.addInitScript(() => localStorage.setItem('solara-referral-off', '1'));
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto('/');
+    const forest = page.locator('.home-forest');
+    await expect(forest).toBeVisible();
+    // Los llamados a la acción, las garantías y los datos siguen en su sitio, y se pueden usar.
+    for (const id of ['#hero-title', '#hero-cta', '#hero-organizations', '.home-assure', '.home-facts', '.home-hero-card img']) await expect(page.locator(id)).toBeVisible();
+    await expect(page.locator('.home-assure li')).toHaveCount(3);
+    const onTop = (id) => page.locator(id).evaluate((node) => { const box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)); });
+    expect([await onTop('#hero-cta'), await onTop('#hero-organizations')]).toEqual([true, true]);
+    // Con «Reducir animaciones» el dibujo se queda quieto; sin eso, el grupo camina.
+    const drawing = () => page.locator('.home-forest canvas').evaluate((canvas) => canvas.toDataURL());
+    const first = await drawing();
+    await expect.poll(drawing).not.toBe(first);
+    await page.evaluate(() => document.documentElement.setAttribute('data-a11y-calm', ''));
+    await page.waitForTimeout(300);
+    const still = await drawing();
+    await page.waitForTimeout(400);
+    expect(await drawing()).toBe(still);
+    // La sección de los cursos sube y tapa el bosque, sin dejar un hueco ni crear barra horizontal.
+    const [end, next] = await page.evaluate(() => [document.querySelector('.home-hero').getBoundingClientRect().bottom, document.querySelector('#cursos').getBoundingClientRect().top]);
+    expect(end).toBeGreaterThanOrEqual(next);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.evaluate(() => { document.documentElement.dataset.a11yColors = 'contrast'; });
+    await expect(forest).toBeHidden();
+    await expect(page.locator('.home-hero-card img')).toBeVisible();
+    await page.evaluate(() => { delete document.documentElement.dataset.a11yColors; });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(forest).toBeHidden();
+    await expect(page.locator('.home-hero-card img')).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+test('portada: el bosque toma los colores del modo del sitio', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.addInitScript(() => localStorage.setItem('solara-referral-off', '1'));
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto('/');
+    await expect(page.locator('.home-forest')).toBeVisible();
+    // Brillo promedio del dibujo, reducido a un punto.
+    const brightness = () => page.evaluate(() => { const dot = document.createElement('canvas'); dot.width = dot.height = 1; const at = dot.getContext('2d'); at.drawImage(document.querySelector('.home-forest canvas'), 0, 0, 1, 1); return at.getImageData(0, 0, 1, 1).data[1]; });
+    await expect.poll(brightness).toBeGreaterThan(10);
+    const dark = await brightness();
+    expect(dark).toBeLessThan(110);
+    // Al elegir «Claro» el dibujo toma los colores nuevos y el fundido lo hace la página entera.
+    await page.evaluate(async () => (await import('./js/theme.js')).setTheme('light'));
+    await expect.poll(brightness).toBeGreaterThan(150);
+    await expect(page.locator('#hero-title')).toHaveCSS('color', 'rgb(0, 80, 68)');
+    // Con «Reducir animaciones» el color cambia de una vez, y el dibujo también.
+    await page.evaluate(async () => { document.documentElement.setAttribute('data-a11y-calm', ''); (await import('./js/theme.js')).setTheme('black'); });
+    await expect.poll(brightness).toBeLessThan(110);
+    expect(errors).toEqual([]);
+});
+
+test('portada: cada modo de color cambia la atmósfera del bosque: noche, noche cerrada, tormenta de polvo y día con cielo', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.addInitScript(() => localStorage.setItem('solara-referral-off', '1'));
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto('/');
+    await page.evaluate(() => document.documentElement.setAttribute('data-a11y-calm', ''));
+    // Color promedio de una zona del dibujo (en partes de la ventana).
+    const look = async (theme) => {
+        await page.evaluate(async (next) => (await import('./js/theme.js')).setTheme(next), theme);
+        await page.waitForTimeout(300);
+        return page.evaluate(() => {
+            const canvas = document.querySelector('.home-forest canvas');
+            const zone = (x, y, w, h) => { const dot = document.createElement('canvas'); dot.width = dot.height = 16; const at = dot.getContext('2d'); at.drawImage(canvas, x * canvas.width, y * canvas.height, w * canvas.width, h * canvas.height, 0, 0, 16, 16); const all = at.getImageData(0, 0, 16, 16).data; const sum = [0, 0, 0]; all.forEach((value, i) => { if (i % 4 < 3) sum[i % 4] += value / 256; }); return sum; };
+            return { corner: zone(0.78, 0.72, 0.2, 0.26), top: zone(0.45, 0.13, 0.4, 0.12), trees: zone(0.6, 0.55, 0.38, 0.4) };
+        });
+    };
+    const light = (color) => color[0] + color[1] + color[2];
+    const [dark, black, brown, day] = [await look('dark'), await look('black'), await look('brown'), await look('light')];
+    expect(light(black.corner)).toBeLessThan(light(dark.corner) * 0.5); // lejos de las linternas casi no se ve nada
+    expect(brown.trees[0]).toBeGreaterThan(brown.trees[2] * 1.3); // polvo: domina el ocre
+    expect(day.trees[1]).toBeGreaterThan(day.trees[0]); // de día sigue mandando el verde…
+    expect(day.trees[1]).toBeGreaterThan(day.trees[2]);
+    expect(day.top[2]).toBeGreaterThan(day.top[0]); // …con el azul del cielo arriba
+    expect(light(day.trees)).toBeGreaterThan(light(dark.trees) * 2);
+    expect(errors).toEqual([]);
+});
+
 test('portada: en tarjetas angostas «Ya lo tienes» y «Próximamente» se leen completos y el botón baja de línea', async ({ page }) => {
     const errors = trackErrors(page);
     await page.addInitScript(() => localStorage.setItem('solara-referral-off', '1'));
@@ -2357,7 +2576,8 @@ test('portada: en tarjetas angostas «Ya lo tienes» y «Próximamente» se leen
         return {
             state: card.dataset.state,
             text: price.textContent.trim(),
-            oneLine: text.height < 30,
+            // El precio con ahorro va en renglones (el de antes, el de hoy, hasta cuándo): ninguno se parte en dos.
+            oneLine: price.querySelector('.deal') ? [...price.querySelectorAll('.deal > *')].every((part) => part.getBoundingClientRect().height < 34) : text.height < 30,
             cut: price.scrollWidth > price.clientWidth + 1,
             overlap: !(button.left >= text.right || button.top >= text.bottom),
             below: button.top >= text.bottom - 2

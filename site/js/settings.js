@@ -1,7 +1,8 @@
-// Botón «Configuración» del encabezado: un panel pequeño que junta el idioma, el modo de color y lo
+// Botón «Configuración» del encabezado (solo su ícono): un panel pequeño que junta el modo de color y lo
 // más usado de accesibilidad (tamaño del texto, alto contraste y detener animaciones). Los demás
 // ajustes siguen en la ventana completa de accesibilidad (a11y.js), que se abre desde el panel.
-// El idioma se cambia con el <select id="language"> de siempre, que queda dentro del panel y oculto.
+// El idioma va al lado, con sus banderas (#language-switch). Cambia el <select id="language"> de siempre, que sigue
+// oculto dentro del panel y es el que app.js escucha.
 import { offersSpanish } from './environment.js';
 import { THEMES, currentTheme, setTheme } from './theme.js';
 import { calm } from './motion.js';
@@ -31,9 +32,7 @@ function draw() {
     if (language) language.remove();
     panel.innerHTML = `<div class="d-settings-head"><span id="settings-title">${pick(['Configuración', 'Settings'])}</span>
         <button class="d-settings-close" type="button" data-close aria-label="${pick(['Cerrar configuración', 'Close settings'])}">×</button></div>
-        <div class="d-settings-row"${offersSpanish ? '' : ' hidden'}><span class="d-settings-label" id="settings-language">${pick(['Idioma', 'Language'])}</span>
-            ${segment('language', [['en', 'English'], ['es', 'Español']], language?.value ?? 'en', pick(['Idioma', 'Language']))}
-            <label class="sr-only" for="language">${pick(['Idioma', 'Language'])}</label><span data-language-slot hidden></span></div>
+        <div hidden><label for="language">${pick(['Idioma', 'Language'])}</label><span data-language-slot></span></div>
         <div class="d-settings-row"><span class="d-settings-label">${pick(['Modo de color', 'Color mode'])}</span>
             ${segment('theme', THEMES.map((theme) => [theme, pick(THEME_NAMES[theme])]), currentTheme(), pick(['Modo de color', 'Color mode']))}</div>
         <div class="d-settings-row"><span class="d-settings-label">${pick(['Tamaño de texto', 'Text size'])}</span>
@@ -52,6 +51,24 @@ function draw() {
             <button class="d-link" type="button" data-reset>${pick(['Restablecer valores', 'Reset'])}</button>
         </div>`;
     if (language) panel.querySelector('[data-language-slot]').replaceWith(language);
+    drawLanguage();
+}
+
+// Las banderas marcan el idioma en uso. Si el español está apagado (environment.js), no se muestran.
+function drawLanguage() {
+    const box = $('language-switch');
+    if (!box) return;
+    box.hidden = !offersSpanish;
+    for (const button of box.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.value === ($('language')?.value ?? 'en')));
+}
+
+function onLanguageClick(event) {
+    const value = event.target.closest('button')?.dataset.value;
+    const select = $('language');
+    if (!value || !select || select.value === value) return;
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    drawLanguage();
 }
 
 function open(state) {
@@ -98,13 +115,6 @@ function onPanelClick(event) {
         delete settings.scale;
         saveSettings({ ...settings, text: value });
     }
-    if (group === 'language') {
-        const select = $('language');
-        if (select && select.value !== value) {
-            select.value = value;
-            select.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-    }
     draw();
     $('settings-panel')?.querySelector(`[data-group="${group}"] [data-value="${value}"]`)?.focus();
 }
@@ -138,8 +148,9 @@ export function renderSettings(pick = (pair) => pair[0]) {
     if (panel.querySelector('[data-close]')) wired = true;
     setA11yLanguage(pick);
     button.querySelector('.d-settings-text')?.replaceChildren(pick(['Configuración', 'Settings']));
-    button.setAttribute('aria-label', offersSpanish ? pick(['Configuración: idioma, modo de color y accesibilidad', 'Settings: language, color mode and accessibility']) : 'Settings: color mode and accessibility');
-    panel.setAttribute('aria-label', pick(['Configuración de idioma, modo de color y accesibilidad', 'Language, color mode and accessibility settings']));
+    button.setAttribute('aria-label', pick(['Configuración: modo de color y accesibilidad', 'Settings: color mode and accessibility']));
+    button.title = pick(['Configuración', 'Settings']);
+    panel.setAttribute('aria-label', pick(['Configuración de modo de color y accesibilidad', 'Color mode and accessibility settings']));
     draw();
     fitHeader();
     if (!wired) {
@@ -158,6 +169,7 @@ export function renderSettings(pick = (pair) => pair[0]) {
         }
         button.addEventListener('click', () => open(panel.hidden));
         panel.addEventListener('click', onPanelClick);
+        $('language-switch')?.addEventListener('click', onLanguageClick);
         // Control deslizante: se aplica mientras se mueve, sin volver a dibujar el panel (no se suelta).
         panel.addEventListener('input', (event) => {
             if (event.target.id !== 'settings-text-scale') return;

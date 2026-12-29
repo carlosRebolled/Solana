@@ -253,7 +253,7 @@ test.describe('aula en la demostración', () => {
         await demo(page);
         await page.goto('/clase.html?curso=biodiversidad&clase=1');
         await expect(page.locator('.pl-lock')).toContainText('Las clases abren el 30 de enero de 2027.');
-        await expect(page.locator('#unlock-pay')).toHaveText('Reservar · USD 29');
+        await expect(page.locator('#unlock-pay')).toHaveText('Reservar · $29 USD');
         await expect(page.locator('#outline-meta')).toHaveText('0 de 2 clases completadas');
         // Un enlace equivocado se explica en el idioma de la página.
         await page.goto('/clase.html?curso=no-existe');

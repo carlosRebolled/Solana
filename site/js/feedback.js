@@ -1,6 +1,7 @@
 // Formulario «Escríbenos»: preguntas que no están en las frecuentes, comentarios, quejas o pedidos
 // de ayuda. Se usa en el panel de Ayuda de todas las páginas y en la sección de preguntas de la portada.
-// Son tres pantallas de una pregunta (steps.js): qué quieres hacer, el mensaje y cómo responderte.
+// Son tres pantallas de una pregunta (steps.js): qué quieres hacer, el mensaje y cómo responderte. Se avanza solo con «Continuar».
+// El correo es obligatorio; con la sesión abierta es el de la cuenta, ya puesto.
 // DEMOSTRACIÓN: Solara todavía no tiene un canal para recibir mensajes. Mientras `feedback.endpoint`
 // (data.js) sea null, el mensaje se valida y se guarda solo en este navegador, y se avisa que no se
 // envió. Con un endpoint real (por ejemplo, un Worker propio) se envía por POST en JSON.
@@ -52,7 +53,7 @@ const topics = () => [
 export function feedbackForm(prefix) {
     const list = kinds();
     return `<form class="feedback-form" data-feedback="${prefix}" novalidate>
-        <fieldset class="st-step feedback-kinds" data-step data-auto role="radiogroup">
+        <fieldset class="st-step feedback-kinds" data-step role="radiogroup">
             <legend>${tr('¿Qué quieres hacer?', 'What would you like to do?')}</legend>
             <div class="st-cards">${list.map((kind, index) => `<label class="st-card feedback-kind"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[kind.id]}</svg><span>${esc(kind.label)}</span><input type="radio" name="kind" value="${kind.id}" ${index === 0 ? 'checked' : ''}></label>`).join('')}</div>
         </fieldset>
@@ -74,9 +75,9 @@ export function feedbackForm(prefix) {
         <fieldset class="st-step" data-step>
             <legend>${tr('¿Cómo te respondemos?', 'How should we reply?')}</legend>
             <div class="feedback-fields">
-                <label class="feedback-field"><span>${tr('Correo para responderte', 'Email to reply to you')}</span><input name="email" id="${prefix}-email" type="email" inputmode="email" maxlength="120" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="send" placeholder="${tr('nombre@correo.com', 'name@email.com')}" aria-describedby="${prefix}-email-error">
+                <label class="feedback-field"><span>${tr('Correo para responderte', 'Email to reply to you')}</span><input name="email" id="${prefix}-email" type="email" inputmode="email" maxlength="120" required autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="send" placeholder="${tr('nombre@correo.com', 'name@email.com')}" aria-describedby="${prefix}-email-own ${prefix}-email-error">
+                    <small id="${prefix}-email-own" class="feedback-own" hidden></small>
                     <small class="feedback-error" id="${prefix}-email-error" hidden></small></label>
-                <label class="feedback-check"><input name="anonymous" type="checkbox"> ${tr('Enviar sin correo (no podremos responderte)', 'Send without email (we will not be able to reply)')}</label>
                 <label class="feedback-field"><span>${tr('Nombre (opcional)', 'Name (optional)')}</span><input name="name" type="text" maxlength="60" autocomplete="name" autocapitalize="words" enterkeyhint="send" placeholder="${tr('Tu nombre', 'Your name')}"></label>
                 <div class="feedback-review"></div>
                 <p class="feedback-privacy">${endpoint()
@@ -102,11 +103,11 @@ function showError(form, field, message) {
 
 const CHECKED = ['message', 'email'];
 // El texto del error de un campo, o '' si está bien.
-function problem({ name, value, form }) {
+function problem({ name, value }) {
     const text = value.trim();
     if (name === 'message' && text.length < 10) return tr('Escribe al menos 10 caracteres para que podamos entenderte.', 'Write at least 10 characters so we can understand you.');
-    if (name !== 'email' || form.elements.anonymous.checked) return '';
-    if (!text) return tr('Escribe tu correo o marca «Enviar sin correo».', 'Enter your email or tick “Send without email”.');
+    if (name !== 'email') return '';
+    if (!text) return tr('Escribe tu correo para que podamos responderte.', 'Enter your email so we can reply to you.');
     return validEmail(text) ? '' : tr('Revisa el correo: debe verse como nombre@dominio.com.', 'Check the email: it should look like name@domain.com.');
 }
 // Revisa los campos de `where` (una pantalla o todo el formulario) y devuelve el primero con error.
@@ -144,7 +145,6 @@ function syncForm(form) {
     // El pedido solo se pregunta en una queja o un pedido de ayuda; si ya está escrito sigue a la vista, porque también se envía.
     form.querySelector('.feedback-reference').hidden = !['queja', 'ayuda'].includes(kind.id) && !form.elements.reference.value.trim();
     form.querySelector('.feedback-count').textContent = `${form.elements.message.value.length}/1000`;
-    form.elements.email.disabled = form.elements.anonymous.checked;
 }
 
 // Lo respondido, en el idioma de ahora. Con `change`, cada renglón de las otras pantallas lleva «Cambiar».
@@ -155,7 +155,7 @@ function answers({ elements }, { change = false } = {}) {
         [tr('Tema', 'Topic'), topics().find(([id]) => id === elements.topic.value)?.[1], step(1)],
         [tr('Tu mensaje', 'Your message'), elements.message.value.trim(), step(1)],
         [tr('Curso o pedido', 'Course or order'), elements.reference.value.trim(), step(1)],
-        ...(change ? [] : [[tr('Respondemos a', 'We reply to'), elements.anonymous.checked ? '' : elements.email.value.trim()], [tr('Nombre', 'Name'), elements.name.value.trim()]])
+        ...(change ? [] : [[tr('Respondemos a', 'We reply to'), elements.email.value.trim()], [tr('Nombre', 'Name'), elements.name.value.trim()]])
     ];
 }
 
@@ -192,7 +192,6 @@ function showSent(form) {
         demo, rows: answers(form),
         title: demo ? tr('Mensaje guardado, sin enviar', 'Message saved, not sent') : tr('Recibimos tu mensaje', 'We received your message'),
         text: demo ? `${tr('Es una demostración: quedó guardado en este navegador y todavía no se envió a Solara. Para escribirnos de verdad, usa', 'This is a demo: it was saved in this browser and has not been sent to Solara yet. To really reach us, email')} ${mailboxes.support}.`
-            : form.elements.anonymous.checked ? tr('Como no dejaste correo, no podremos responderte.', 'Since you left no email, we will not be able to reply.')
             : account.user ? tr('Te responderemos por correo o en el chat de tu campus.', 'We will reply by email or in your campus chat.')
             : tr('Te responderemos al correo que dejaste.', 'We will reply to the email you left.')
     });
@@ -207,10 +206,21 @@ function startAgain(form) {
     syncForm(form);
     state.flow.go(0);
 }
-// Con la sesión abierta, su nombre y su correo ya vienen puestos; se pueden cambiar.
-function offerAccount({ elements }) {
-    elements.name.value = account.user?.name ?? '';
-    elements.email.value = account.user?.email ?? '';
+// Con la sesión abierta, su nombre ya viene puesto y se puede cambiar.
+function offerAccount(form) {
+    form.elements.name.value = account.user?.name ?? '';
+    form.elements.email.value = '';
+    useAccountEmail(form);
+}
+// Y se responde al correo de la cuenta: sale escrito y no se cambia aquí.
+function useAccountEmail({ elements, dataset }) {
+    const own = account.user?.email;
+    if (own) elements.email.value = own;
+    elements.email.readOnly = Boolean(own);
+    // Sin sesión queda vacía: un lector de pantalla lee la descripción de un campo aunque esté oculta.
+    const note = document.getElementById(`${dataset.feedback}-email-own`);
+    note.hidden = !own;
+    note.textContent = own ? tr('Es el correo de tu cuenta.', 'This is your account email.') : '';
 }
 
 // Dibuja `html` (con un feedbackForm) en `box` sin perder lo que la persona ya escribió, sus errores ni en qué pregunta iba: al
@@ -224,7 +234,7 @@ export function drawFeedback(box, html) {
     const kept = before ? null : readDraft(id);
     if (!before) offerAccount(form);
     if (before || kept) for (const name of before ? [...MESSAGE, 'name', 'email'] : MESSAGE) form.elements[name].value = before ? before.elements[name].value : kept[name] ?? '';
-    if (before) form.elements.anonymous.checked = before.elements.anonymous.checked;
+    useAccountEmail(form);
     syncForm(form);
     const flow = stepForm(form, {
         submit: form.querySelector('.feedback-submit'), start: was ? was.flow.at() : kept ? 1 : 0, check: (step) => validate(form, step),
@@ -250,13 +260,7 @@ export function chooseTopic(form, topic) {
 document.addEventListener('change', (event) => {
     const form = event.target.closest('form[data-feedback]');
     if (!form) return;
-    if (['kind', 'topic', 'anonymous'].includes(event.target.name)) syncForm(form);
-    if (event.target.name === 'anonymous') {
-        if (event.target.checked) showError(form, 'email', '');
-        // El nombre de la cuenta lo pusimos nosotros: sin correo, se quita.
-        const { name } = form.elements;
-        if (event.target.checked && name.value === account.user?.name) name.value = '';
-    }
+    if (['kind', 'topic'].includes(event.target.name)) syncForm(form);
     keepDraft(form);
 });
 document.addEventListener('input', (event) => {
@@ -287,7 +291,7 @@ document.addEventListener('submit', async (event) => {
         reference: String(data.get('reference') ?? '').trim() || null,
         message: String(data.get('message')).trim(),
         name: String(data.get('name') ?? '').trim() || null,
-        email: form.elements.anonymous.checked ? null : String(data.get('email') ?? '').trim(),
+        email: String(data.get('email') ?? '').trim(),
         page: location.pathname.split('/').pop() || 'index.html',
         language: lang(),
         at: new Date().toISOString()

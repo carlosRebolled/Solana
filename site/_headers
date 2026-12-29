@@ -16,3 +16,6 @@
 # Las fuentes no cambian: si se reemplaza una, se le cambia también el nombre.
 /fonts/*.woff2
   Cache-Control: public, max-age=31536000, immutable
+
+/fonts/*.ttf
+  Cache-Control: public, max-age=31536000, immutable

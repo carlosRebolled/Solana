@@ -13,6 +13,7 @@ import { Auth } from './models/people.js';
 import { Feedback } from './models/site.js';
 import { navigation, loginForm, loading, loadError, noAccess, accountBadge, environmentBanner, demoLogin, languageSwitch } from './views/layout.js';
 import { tr, lang, pick, saveLanguage } from './core/language.js';
+import { fadeNextPage } from '../js/feel.js';
 import { environment } from '../js/environment.js';
 import { renderThemeToggle } from '../js/theme.js';
 import { renderA11yButton } from '../js/a11y.js';
@@ -41,6 +42,7 @@ const SECTIONS = [
     { id: 'correos', group: tr('Comunidad', 'Community'), label: tr('Correos', 'Emails'), permission: 'mail', open: () => import('./controllers/mails.js'), list: 'index' },
     { id: 'pedidos', group: tr('Ventas', 'Sales'), label: tr('Pedidos', 'Orders'), permission: 'sales', open: () => import('./controllers/sales.js'), list: 'orders' },
     { id: 'cupones', group: tr('Ventas', 'Sales'), label: tr('Cupones', 'Coupons'), permission: 'sales', open: () => import('./controllers/sales.js'), list: 'coupons' },
+    { id: 'organizaciones', group: tr('Ventas', 'Sales'), label: tr('Organizaciones', 'Organizations'), permission: 'sales', open: () => import('./controllers/organizations.js'), list: 'index' },
     { id: 'convenios', group: tr('Ventas', 'Sales'), label: tr('Convenios y becas', 'Agreements and scholarships'), short: tr('Convenios', 'Agreements'), permission: 'sales', open: () => import('./controllers/agreements.js'), list: 'index' },
     { id: 'textos', group: tr('Sitio', 'Site'), label: tr('Textos del sitio', 'Site texts'), permission: 'settings', open: () => import('./controllers/texts.js'), list: 'index' },
     { id: 'ajustes', group: tr('Sitio', 'Site'), label: tr('Ajustes del sitio', 'Site settings'), permission: 'settings', open: () => import('./controllers/site.js'), list: 'settings' },
@@ -166,6 +168,7 @@ async function route(start = null) {
     // En una pantalla baja el menú se desplaza: la sección abierta queda a la vista.
     $('adm-nav').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
     if (!section) { location.replace('#/panel'); return; }
+    const focused = document.activeElement;
     shown = location.hash;
     // Al volver a donde se estaba, el índice de la página no baja a la parte que dice la dirección.
     if (history.state?.seen && left.has(shown)) query.delete('seccion');
@@ -191,7 +194,8 @@ async function route(start = null) {
         if (!el.isConnected) return;
         trackForms(el);
         document.title = withCount(titleOf(section));
-        el.querySelector('h1')?.focus({ preventScroll: true });
+        // Mientras llegaba, la persona pudo pasar con el teclado a otra parte (por ejemplo, a «Mi cuenta»): su foco se queda ahí.
+        if ([focused, document.body].includes(document.activeElement) || el.contains(document.activeElement)) el.querySelector('h1')?.focus({ preventScroll: true });
         if (start) scrollTo(0, start);
         landing = null;
         // «?nuevo=1» abre el formulario de crear. Se quita de la dirección para que no se abra otra vez al recargar.
@@ -201,6 +205,8 @@ async function route(start = null) {
             el.querySelector('[id^="new-"]')?.click();
         }
     } catch (error) {
+        // Si ya se ve la entrada (por ejemplo, al cerrar la sesión con esto en camino), su mensaje se queda.
+        if (error?.status === 401 && !$('adm-gate').hidden) return;
         if (error?.status === 401) return showLogin(tr('Tu sesión terminó. Vuelve a entrar.', 'Your session ended. Sign in again.'));
         if (!el.isConnected) return;
         el.innerHTML = loadError(error?.message);
@@ -363,7 +369,7 @@ async function changeLanguage(value) {
     try { saveLanguage(value); } catch { toast(tr('Este navegador no deja guardar el idioma. Revisa si bloquea los datos del sitio.', 'This browser won’t save the language. Check whether it blocks site data.'), true); return; }
     forgetChanges();
     reloading = true;
-    location.reload();
+    fadeNextPage(() => location.reload());
 }
 $('adm-lang').outerHTML = languageSwitch();
 document.addEventListener('click', (event) => { const button = event.target.closest('[data-language]'); if (button?.closest('.adm-lang')) changeLanguage(button.dataset.language); });

@@ -30,6 +30,7 @@
     <link rel="stylesheet" href="./css/a11y.css">
     <link rel="stylesheet" href="./css/solara.css">
     <link rel="stylesheet" href="./css/solara-portada.css">
+    <link rel="stylesheet" href="./css/hero-bosque.css">
     <link rel="stylesheet" href="./css/solara-curso.css">
     <link rel="stylesheet" href="./css/solara-catalogo.css">
     <link rel="stylesheet" href="./css/solara-blog.css">
@@ -40,6 +41,7 @@
     <script type="module" src="./js/app.js"></script>
     <script type="module" src="./js/referral.js"></script>
     <script type="module" src="./js/celular-sitio.js"></script>
+    <script type="module" src="./js/hero-bosque.js"></script>
 </head>
 <body class="ui sales-page home-ui" data-title-en="Solara Field School | Outdoor education courses" data-title-es="Solara Field School | Cursos de educación ambiental y al aire libre desde Costa Rica">
     <a class="skip" href="#main" data-en="Skip to content" data-es="Ir al contenido">Skip to content</a>
@@ -60,6 +62,7 @@
             <div class="nav-actions">
                 <button class="d-icon-btn" id="open-cart" type="button"><span data-en="Cart" data-es="Carrito">Cart</span> <span id="cart-count">0</span></button>
                 <button class="d-settings-btn" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel"><span class="d-settings-icon" aria-hidden="true"></span><span class="d-settings-text">Settings</span></button>
+                <div class="d-lang" id="language-switch" role="group" data-group="language" aria-label="Language" data-en-label="Language" data-es-label="Idioma"><button type="button" data-value="en" lang="en" aria-pressed="true" aria-label="English" title="English"><span class="d-flag" aria-hidden="true"></span><span class="d-lang-name" aria-hidden="true">English</span></button><button type="button" data-value="es" lang="es" aria-pressed="false" aria-label="Español" title="Español"><span class="d-flag" aria-hidden="true"></span><span class="d-lang-name" aria-hidden="true">Español</span></button></div>
                 <a class="d-login" id="account-link" href="./login.html"><span class="account-label">Sign in</span></a>
                 <button class="d-menu-btn mobile-menu" id="navigation-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" data-en="Menu" data-es="Menú">Menu</button>
                 <div class="d-settings" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden><select id="language"><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></div>
@@ -71,6 +74,8 @@
     <main id="main">
         <!-- Hero: texto, dos botones, tres datos reales y foto con pie -->
         <section class="d-hero home-hero" aria-labelledby="hero-title">
+            <!-- El sendero del bosque, dibujado por hero-bosque.js. -->
+            <div class="home-forest" aria-hidden="true"><canvas></canvas></div>
             <div class="d-wrap home-hero-grid">
                 <div class="home-hero-copy">
                     <p class="d-eyebrow" data-en="Outdoor and environmental education · From Costa Rica" data-es="Educación al aire libre y ambiental · Desde Costa Rica">Outdoor and environmental education · From Costa Rica</p>

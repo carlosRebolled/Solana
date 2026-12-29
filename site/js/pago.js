@@ -3,10 +3,10 @@
 // solo da acceso cuando PayPal confirma el cobro. El navegador nunca decide el precio ni el acceso.
 // Al llegar con la cuenta abierta, el formulario de la tarjeta se abre solo (paypal-card.js) en la hoja blanca (card-sheet.js).
 // Mientras el servidor no tenga las claves de PayPal, los pagos están apagados: el pedido se ve completo y se puede
-// pedir un aviso (menos en un pedido de USD 0, que se confirma). Con las claves todo se enciende solo.
+// pedir un aviso (menos en un pedido de $0, que se confirma). Con las claves todo se enciende solo.
 // Sin servidor (GitHub Pages): VISTA PREVIA, no se conecta a PayPal ni cobra; se ve una tarjeta de ejemplo y el pago se simula.
 import { courses, payments, discountCodes, discountContactEmail, isForSale, saleState, backend, account, demoAccount } from './data.js';
-import { $, tr, esc, courseText, levelText, onLanguage, setTitle, getSession } from './ui.js';
+import { $, tr, dollars, esc, courseText, levelText, onLanguage, setTitle, getSession, savings, regularMark, savingsMark } from './ui.js';
 import { recordPurchase, hasAccess, continueCourse } from './entitlements.js';
 import { api, connection, refreshAccount, CHECKOUT_DRAFT } from './backend.js';
 import { rules as creditRules, creditState, creditsAllowed, creditsText, creditMoney, recordDemoSpend } from './rewards.js';
@@ -39,7 +39,7 @@ const updateAccount = () => refreshAccount().catch(() => { /* se verá al recarg
 
 // El dinero se calcula en centavos enteros, igual que en el servidor, para que el total que se ve sea el que se cobra.
 const cents = (amount) => Math.round(Number(amount) * 100);
-const money = (value) => new Intl.NumberFormat(tr('es-CR', 'en-US'), { style: 'currency', currency: 'USD', currencyDisplay: 'code', maximumFractionDigits: 2 }).format(value / 100);
+const money = (value) => dollars(value / 100);
 
 const readCart = () => {
     try {
@@ -212,7 +212,7 @@ function renderSummary() {
     // Un Early Bird se paga hoy y sus clases abren después: en el celular se dice también aquí.
     const opensText = (course) => (saleState(course) === 'presale' && course.launchDate ? `<small class="solo-celular">${esc(tr(`Abre el ${launchText(course.launchDate, 'es')}`, `Opens ${launchText(course.launchDate, 'en')}`))}</small>` : '');
     $('order-items').innerHTML = list.length
-        ? list.map((course) => `<li class="co-item"><img ${photoAttrs(course.image, '72px')} alt="" width="64" height="48"><span class="co-item-text"><strong>${esc(courseText(course).title)}</strong><small>${esc(levelText(course.level))} · ${esc(lessonsText(course.lessons?.length ?? 0))}</small>${opensText(course)}</span><span class="co-item-price">${esc(money(cents(course.price)))}</span>
+        ? list.map((course) => `<li class="co-item"><img ${photoAttrs(course.image, '72px')} alt="" width="64" height="48"><span class="co-item-text"><strong>${esc(courseText(course).title)}</strong><small>${esc(levelText(course.level))} · ${esc(lessonsText(course.lessons?.length ?? 0))}</small>${opensText(course)}</span><span class="co-item-price">${savings(course) ? `${regularMark(course)} ${savingsMark(course)} ` : ''}<span>${esc(money(cents(course.price)))}</span></span>
             <button class="co-remove" type="button" data-remove-item="${course.id}" aria-label="${tr('Quitar del carrito:', 'Remove from cart:')} ${esc(courseText(course).title)}" title="${tr('Quitar', 'Remove')}"></button></li>`).join('')
         : noCatalog ? `<li class="empty">${tr('No pudimos cargar los cursos de tu carrito.', 'We couldn’t load the courses in your cart.')}</li>`
         : `<li class="empty">${tr('Tu carrito está vacío.', 'Your cart is empty.')} <a href="./catalogo.html">${tr('Ver cursos', 'Browse courses')}</a></li>`;

@@ -38,7 +38,7 @@ async function pay(env, id, courses, extra = {}) {
 
 test('el tope: nunca más créditos de los que tiene ni más del porcentaje del precio', () => {
     assert.equal(rewards.creditsAllowed(rules, 300, 4000), 300);
-    assert.equal(rewards.creditsAllowed(rules, 5000, 4000), 2000); // 50 % de USD 40 = 2000 créditos de 1 centavo
+    assert.equal(rewards.creditsAllowed(rules, 5000, 4000), 2000); // 50 % de $40 USD = 2000 créditos de 1 centavo
     assert.equal(rewards.creditsAllowed({ ...rules, creditCents: 2 }, 5000, 4000), 1000);
     assert.equal(rewards.creditsAllowed({ ...rules, enabled: false }, 5000, 4000), 0);
     assert.equal(rewards.creditsAllowed(rules, -10, 4000), 0);
@@ -128,7 +128,7 @@ test('pagar con créditos: se apartan, se descuentan al pagar y respetan el tope
     // Mientras está pendiente, los créditos quedan apartados.
     assert.equal(await Credit.balance(env.DB, 'ana'), 1000);
     await captureCheckout(env, await one(env, 'SELECT * FROM orders WHERE id = ?', summary.order));
-    // 3000 − 2000 usados + 5 % de USD 20 pagados (100 créditos).
+    // 3000 − 2000 usados + 5 % de $20 USD pagados (100 créditos).
     assert.equal(await Credit.balance(env.DB, 'ana'), 1100);
 
     // Un pedido cancelado devuelve lo apartado.

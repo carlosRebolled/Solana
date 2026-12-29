@@ -3,14 +3,14 @@ import { renderEditorial } from './editorial.js';
 import { hasAccess, continueCourse } from './entitlements.js';
 import { courses, englishCourses, schools, pageHref, isForSale, saleState, siteTexts } from './data.js';
 import { applyTexts } from './texts.js';
-import { saleLabel, saleTitleAttr, salePrice, paySoonNote, notifyButton, esc, levelText, lessonsText, usd, videoDuration, getSession, loginToEnrollNotice, pagerButtons } from './ui.js';
+import { saleLabel, saleTitleAttr, salePrice, savings, paySoonNote, notifyButton, esc, levelText, lessonsText, usd, videoDuration, getSession, loginToEnrollNotice, pagerButtons } from './ui.js';
 import { calm } from './motion.js';
 import { favoriteButton } from './favorites.js';
 import { paymentsState } from './site-status.js';
 import { photoAttrs, showPhoto } from './photos.js';
 import { shortDate } from './course-sale.js';
 import { offersSpanish } from './environment.js';
-import { popNumber, shake } from './feel.js';
+import { fadeNextPage, fadeWords, popNumber, shake } from './feel.js';
 import { setFieldError } from './field-error.js';
 
 // Ancho de la foto en las tarjetas de curso: una, dos o tres por fila. En el celular ocupa el 83 %, pero se escribe 80vw:
@@ -197,7 +197,7 @@ function courseCard(course) {
         : state === 'soon'
         ? `<span class="home-course-price-box"><span class="home-course-price-label">${tr('Lanzamiento', 'Launch')}</span><span class="home-course-price">${tr('Próximamente', 'Coming soon')}</span></span>
             ${notifyButton(course, 'home-course-notify')}`
-        : `<span class="home-course-price-box"><span class="home-course-price-label">${tr('Pago por curso', 'Pay per course')}</span><span class="home-course-price">${salePrice(course)}</span>${paySoonNote()}</span>
+        : `<span class="home-course-price-box">${savings(course) ? '' : `<span class="home-course-price-label">${tr('Pago por curso', 'Pay per course')}</span>`}<span class="home-course-price">${salePrice(course, { until: true })}</span>${paySoonNote()}</span>
             <a class="home-course-link" href="${pageHref('course', course.id, language)}" aria-label="${tr('Ver curso', 'View course')}: ${esc(title)}">${tr('Ver curso', 'View course')} <span aria-hidden="true">→</span></a>`;
     return `
         <article class="card home-course" data-available="${course.sample}" data-state="${state}" data-level="${esc(course.level ?? '')}">
@@ -505,6 +505,9 @@ const alternateFor = (lang) => document.querySelector(`link[rel="alternate"][hre
 const goToAlternate = (lang) => {
     const target = alternateFor(lang);
     if (!pageLanguage || lang === pageLanguage || !target) return false;
+    // Se arrepintió mientras llegaba esta página: la que sigue también entra con el fundido.
+    const { languageFade } = document.documentElement.dataset;
+    if (languageFade) try { sessionStorage.setItem('solara-language-fade', languageFade); } catch { /* sin almacenamiento: llega sin fundido */ }
     location.replace(`./${target}${location.search}${location.hash}`);
     return true;
 };
@@ -516,8 +519,10 @@ language = savedLanguage;
 $('language').addEventListener('change', () => {
     language = $('language').value;
     storeSet('solara-language', new Set([language]));
-    if (goToAlternate(language)) return;
-    renderLanguage();
+    if (pageLanguage && language !== pageLanguage && alternateFor(language)) { fadeNextPage(() => goToAlternate(language)); return; }
+    fadeWords(renderLanguage);
 });
 if (!goToAlternate(savedLanguage)) renderLanguage();
+const cameFrom = Number(document.documentElement.dataset.languageFade);
+if (cameFrom) scrollTo({ top: cameFrom, behavior: 'instant' });
 

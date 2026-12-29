@@ -106,7 +106,7 @@ await step('buscadores: un curso creado en el panel tiene su título, su precio 
     assert.equal(pick(text, /rel="canonical" href="([^"]+)"/), `${site}/curso?curso=${courseId}`);
     assert.deepEqual([text.match(/<title>/g).length, text.match(/name="description"/g).length, /name="robots"/.test(text)], [1, 1, false]);
     assert.equal(structured(text)[0].name, course.title_en);
-    assert.match(text, /id="buy-price"[^>]*>USD.45\.50</);
+    assert.match(text, /id="buy-price"[^>]*>\$45\.50\sUSD</);
     assert.equal((await page(`/courses/highland-birds-${stamp}`, 302)).headers.get('location'), `${base}/curso.html?curso=${courseId}`);
     const missing = await page('/curso?curso=no-existe', 404);
     assert.match(missing.text, /<meta name="robots" content="noindex">/);
@@ -121,7 +121,7 @@ await step('buscadores: la página de un curso muestra lo que se cambió en el p
     const { text, headers } = await page('/cursos/campo');
     assert.equal(pick(text, /<title>([^<]+)</), 'Trabajo de campo renovado | Curso en línea | Solara Field School');
     assert.match(text, /<h1 id="course-title"[^>]*>Trabajo de campo renovado<\/h1>/);
-    assert.match(text, /id="buy-price"[^>]*>USD.41</);
+    assert.match(text, /id="buy-price"[^>]*>\$41\sUSD</);
     assert.equal(headers.get('etag'), null, 'el navegador no debe quedarse con la versión anterior');
     assert.match((await page('/courses/fieldwork-fundamentals')).text, /<title>Fieldwork renewed \| Online course/);
     assert.equal((await page('/courses/fieldwork-renewed', 302)).headers.get('location'), `${base}/curso.html?curso=campo`);
@@ -144,6 +144,41 @@ await step('buscadores: artículos publicados, borradores y mapa del sitio', asy
     assert.match(map.headers.get('content-type'), /xml/);
     for (const address of [`/articles/aves-${stamp}`, `/curso?curso=${courseId}`, '/cursos/campo', '/courses/fieldwork-fundamentals']) assert.ok(map.text.includes(`<loc>${site}${address}</loc>`), address);
     assert.equal(map.text.includes(`borrador-${stamp}`), false);
+});
+
+await step('una organización: quien la dirige entra con su invitación, su equipo con el enlace, y los asientos no se pasan', async () => {
+    const { id } = ok(await admin.call('POST', '/api/admin/organizations', { name: `Roble ${stamp}`, plan: 'essential', seats: 1 }), 201);
+    const token = (link) => link.split('#organizacion/')[1];
+    const { invited } = ok(await admin.call('POST', `/api/admin/organizations/${id}/directors`, { email: `clases-${stamp}@example.test` }), 201);
+    ok(await student.call('POST', '/api/me/organizations', { token: token(invited[0].link), accept: true }), 201);
+    assert.deepEqual(ok(await student.call('GET', '/api/me')).organizations.map((row) => [row.id, row.role]), [[id, 'director']]);
+
+    const link = token(ok(await student.call('GET', `/api/me/organizations/${id}`)).organization.link);
+    assert.equal(ok(await anon.call('GET', `/api/organizations/invitations/${link}`)).invitation.name, `Roble ${stamp}`);
+    const people = [];
+    for (const name of ['uno', 'dos']) {
+        const person = new Client();
+        ok(await person.call('POST', '/api/auth/register', { firstName: 'Eva', lastName: 'Soto', email: `equipo-${name}-${stamp}@example.test`, password, country: 'US', adult: true, acceptTerms: true }), 201);
+        people.push(person);
+    }
+    ok(await people[0].call('POST', '/api/me/organizations', { token: link, accept: true }), 201);
+    assert.equal((await people[1].call('POST', '/api/me/organizations', { token: link, accept: true })).status, 409);
+    const team = ok(await student.call('GET', `/api/me/organizations/${id}`)).organization;
+    assert.deepEqual([team.used, team.seats, team.members.length], [1, 1, 2]);
+    // Una persona del equipo no ve a las demás ni puede sacar a nadie; una ajena no ve nada.
+    assert.equal(ok(await people[0].call('GET', `/api/me/organizations/${id}`)).organization.members, undefined);
+    assert.equal((await people[0].call('DELETE', `/api/me/organizations/${id}/members/${team.members[0].id}`)).status, 403);
+    assert.equal((await people[1].call('GET', `/api/me/organizations/${id}`)).status, 404);
+    // Asignar un curso le da acceso y avance a la vista; al salir del equipo lo pierde.
+    const has = async () => ok(await people[0].call('GET', '/api/me')).enrollments.map((row) => [row.course, row.source]);
+    ok(await admin.call('PUT', `/api/admin/organizations/${id}`, { name: `Roble ${stamp}`, plan: 'essential', seats: 1, courses: [courseId] }));
+    assert.equal(ok(await student.call('PUT', `/api/me/organizations/${id}/courses/${courseId}`, { everyone: true, due_on: '2099-01-31' })).people, 1);
+    assert.deepEqual(await has(), [[courseId, 'organization']]);
+    const seen = ok(await student.call('GET', `/api/me/organizations/${id}`)).organization;
+    assert.deepEqual([seen.track[0].dueOn, seen.members.find((row) => row.seat).courses[0].state], ['2099-01-31', 'new']);
+    ok(await people[0].call('DELETE', `/api/me/organizations/${id}`));
+    assert.deepEqual(await has(), []);
+    ok(await people[1].call('POST', '/api/me/organizations', { token: link, accept: true }), 201);
 });
 
 await step('los archivos que Cloudflare entrega sin pasar por el Worker llevan las cabeceras de seguridad (site/_headers)', async () => {

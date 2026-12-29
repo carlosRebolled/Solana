@@ -18,9 +18,11 @@ import { load, save, newId, isUnfinished, sessionUser, startSession, endSession,
 import { tr, lang, inLang, locale } from '../../core/language.js';
 import { needsTranslation } from '../../core/course-missing.js';
 import { callRoutes } from './calls.js';
+import { organizationRoutes } from './organizations.js';
 import { chatPerson, chatRoutes } from './chat.js';
 import { courseworkRoutes } from './coursework.js';
 import { feedbackCounts, feedbackRoutes } from './feedback.js';
+import { newsletterRoutes } from './newsletter.js';
 import { noticeRoutes } from './notices.js';
 import { listRoutes } from './lists.js';
 import { copyDemoQuestions, learningOf, learningRoutes } from './learning.js';
@@ -890,6 +892,8 @@ route('DELETE', '/api/admin/agreements/:id', ({ id }) => {
     commit(user, 'agreement.delete', id, name);
     return { ok: true };
 });
+organizationRoutes({ route, authorize, fail, notFound, conflict, checkUnchanged, commit, text, email, oneOf, onOff, isoDate, numeric, now, userName });
+
 route('PUT', '/api/admin/certificates/:folio', () => { authorize('users'); notFound('Certificado no encontrado.'); });
 
 // Pedidos
@@ -1145,6 +1149,9 @@ chatRoutes({ route, authorize, fail, notFound, conflict, checkUnchanged, commit,
 
 // Llamadas con estudiantes y el horario en que se atienden (calls.js).
 callRoutes({ route, authorize, fail, reject, notFound, conflict, needsConfirmation, stale, commit, text, oneOf, paginate, page, matches, ABILITIES });
+
+// Boletín del blog (newsletter.js).
+newsletterRoutes({ route, authorize, fail, notFound, conflict, needsConfirmation, commit, text, oneOf, people });
 
 // Tareas de los cursos y entregas (coursework.js).
 const coursework = courseworkRoutes({ route, authorize, fail, reject, notFound, conflict, needsConfirmation, stale, checkVersion, commit, newId, text, bilingual, integer, oneOf, onOff, paginate, page, matches, userName, titles, lessonsOf, studentsOf, ABILITIES });

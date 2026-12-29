@@ -97,7 +97,7 @@ Si el puerto de `test:site` está ocupado, las pruebas se detienen y lo dicen: e
 
 Con el servidor, casi todo se cambia en el panel `/admin`. Los archivos de `site/` tienen los textos fijos de las páginas y los datos de la demostración, que también son los que se cargan la primera vez en la base de datos.
 
-El inglés es el idioma principal: el sitio, el campus y el panel abren en inglés, y el español se elige en «Configuración». `OFFER_SPANISH`, en `site/js/environment.js`, apaga esa opción en el sitio y el campus. Cada texto visible está en los dos idiomas; actualiza siempre los dos. En las páginas HTML el texto va en inglés, con sus dos versiones en `data-en` y `data-es`. En JavaScript van en pareja, `[español, inglés]` o `tr('español', 'inglés')`. El panel usa `tr()` de `site/admin/core/language.js`, y `npm.cmd run test:admin` avisa si un texto se quedó solo en español.
+El inglés es el idioma principal: el sitio, el campus y el panel abren en inglés, y el español se elige con las banderas junto a «Configuración» (en el panel, con los botones de idioma). `OFFER_SPANISH`, en `site/js/environment.js`, apaga esa opción en el sitio y el campus. Cada texto visible está en los dos idiomas; actualiza siempre los dos. En las páginas HTML el texto va en inglés, con sus dos versiones en `data-en` y `data-es`. En JavaScript van en pareja, `[español, inglés]` o `tr('español', 'inglés')`. El panel usa `tr()` de `site/admin/core/language.js`, y `npm.cmd run test:admin` avisa si un texto se quedó solo en español.
 
 | Contenido | En el panel | En los archivos |
 | --- | --- | --- |

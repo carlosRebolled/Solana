@@ -27,6 +27,10 @@ const back = (() => {
 })();
 
 const demo = !backend;
+// Llegó con una invitación al equipo de una organización (#organizacion/<enlace>, no el identificador de una suya): se dice de quién
+// es y se empieza por crear la cuenta, que es lo que casi siempre falta.
+const inviteToken = demo ? null : back.match(/#organizacion\/(?![0-9a-f]{8}-[0-9a-f]{4}-)([\w-]{20,40})$/)?.[1];
+let team = '';
 // Algo que la persona debe saber antes de seguir. Si hay un formulario por llenar, se lee encima; si no, va solo
 // con el botón «Continuar» (modo «ready»).
 const explanations = {
@@ -54,7 +58,7 @@ let mode = location.hash === '#completar' && !demo && account.user ? 'complete'
     : params.has('restablecer') ? 'reset'
     : explanation && account.user ? 'ready'
     : location.hash === '#recuperar' && (demo || accountFeatures.passwordRecovery) ? 'forgot'
-    : location.hash === '#crear' ? 'signup'
+    : location.hash === '#crear' || (inviteToken && !location.hash) ? 'signup'
     : 'login';
 
 const passwordHint = () => tr('Al menos 10 caracteres, con letras y números.', 'At least 10 characters, with letters and numbers.');
@@ -176,6 +180,12 @@ function visibleMessages() {
     };
 }
 
+function showTeam() {
+    card.querySelector('.auth-team')?.remove();
+    if (team && ['login', 'signup'].includes(mode)) lead.insertAdjacentHTML('afterend', `<p class="auth-demo-note auth-team" role="note">${tr(`<strong>${esc(team)}</strong> te invitó a su equipo. Crea tu cuenta, o entra si ya tienes una, para unirte.`, `<strong>${esc(team)}</strong> invited you to their team. Create your account, or sign in if you have one, to join.`)}</p>`);
+}
+if (inviteToken) api('GET', `/api/organizations/invitations/${encodeURIComponent(inviteToken)}`).then(({ invitation }) => { team = invitation.name; showTeam(); }).catch(() => { /* el campus dirá por qué no sirve */ });
+
 // `moved`: se llegó desde otro de estos formularios, y el título se releva con suavidad.
 function render(moved = false) {
     const rewrite = moved ? null : visibleMessages();
@@ -190,6 +200,7 @@ function render(moved = false) {
         complete: tr('Antes de seguir necesitamos estos datos, como piden nuestras condiciones. Lo opcional puedes dejarlo en blanco.', 'Before you continue we need these details, as our terms require. You can leave the optional ones blank.'),
         ready: explanations[explanation]?.()
     }[mode];
+    showTeam();
     // En el celular, al registrarse, una frase más corta.
     if (mode === 'signup') lead.innerHTML = `<span class="solo-amplio">${lead.textContent}</span><span class="solo-celular">${tr('Tus cursos, tu progreso y tus recibos, en cualquier dispositivo.', 'Your courses, progress and receipts, on any device.')}</span>`;
     backButton.hidden = ['login', 'signup', 'complete', 'ready'].includes(mode);

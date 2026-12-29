@@ -108,7 +108,7 @@ test('en el pago, los campos no acercan la página y ningún precio queda escond
     const sizes = await page.locator('#main :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)').evaluateAll((fields) => fields.filter((field) => field.checkVisibility()).map((field) => parseFloat(getComputedStyle(field).fontSize)));
     expect(sizes.length).toBeGreaterThan(0);
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16);
-    await expect(page.locator('#main').getByText('USD 39').first()).toBeVisible();
+    await expect(page.locator('#main').getByText(/\$39,00\sUSD/).first()).toBeVisible();
 });
 
 test('en el pago, los botones redondos no tapan el total ni el botón de pagar', async ({ page }) => {

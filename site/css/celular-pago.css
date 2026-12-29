@@ -111,8 +111,9 @@ html:root body.checkout-ui #main :is(.co-error, .co-message, .co-discount-messag
 html:root body.checkout-ui #main .co-layout { gap: 18px; }
 html:root body.checkout-ui #main .co-form { gap: 18px; }
 html:root body.checkout-ui #main .co-sheet { margin-inline: -6px; scroll-margin-top: 76px; border-radius: var(--m-r); }
-html:root body.checkout-ui #main .co-sheet-head { gap: 6px 14px; padding: 16px 18px 13px; }
-html:root body.checkout-ui #main .co-sheet h2 { font: 400 min(1.375rem, 8vw)/1.2 var(--d-font-title); }
+html:root body.checkout-ui #main .co-sheet-head { gap: 6px 10px; padding: 16px 18px 13px; }
+/* El título y el total caben en un renglón: si se partieran, la tarjeta bajaría al aparecer el precio. */
+html:root body.checkout-ui #main .co-sheet h2 { font: 400 min(1.125rem, 8vw)/1.2 var(--d-font-title); }
 html:root[data-a11y-readable] body.checkout-ui #main .co-sheet h2 { font-family: var(--d-font); }
 html:root body.checkout-ui #main .co-sheet-body { border-radius: 0 0 var(--m-r) var(--m-r); }
 html:root body.checkout-ui #main .co-card-box:has(paypal-basic-card-container) { padding-inline: 16px; }

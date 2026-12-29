@@ -1,5 +1,6 @@
 // Modelo Agreement (tablas agreements y agreement_redemptions): convenios de becas con colegios.
 import { progressColumns } from './Account.js';
+import { OWN_ACCESS } from './Enrollment.js';
 import { where } from './search.js';
 
 // Becas usadas, con el avance de cada persona en su curso.
@@ -54,8 +55,8 @@ export const Agreement = {
             SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM agreement_redemptions WHERE agreement_id = ?) < (SELECT seats FROM agreements WHERE id = ?)
             AND NOT EXISTS (SELECT 1 FROM agreement_redemptions WHERE agreement_id = ? AND user_id = ?)`)
             .bind(agreementId, userId, courseId, now, agreementId, agreementId, agreementId, userId),
-        db.prepare(`INSERT OR IGNORE INTO enrollments (user_id, course_id, source, granted_at)
-            SELECT ?, ?, 'scholarship', ? WHERE EXISTS (SELECT 1 FROM agreement_redemptions WHERE agreement_id = ? AND user_id = ? AND course_id = ? AND redeemed_at = ?)`)
+        db.prepare(`INSERT INTO enrollments (user_id, course_id, source, granted_at)
+            SELECT ?, ?, 'scholarship', ? WHERE EXISTS (SELECT 1 FROM agreement_redemptions WHERE agreement_id = ? AND user_id = ? AND course_id = ? AND redeemed_at = ?) ${OWN_ACCESS}`)
             .bind(userId, courseId, now, agreementId, userId, courseId, now)
     ],
 

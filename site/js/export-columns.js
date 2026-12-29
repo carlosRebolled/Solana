@@ -54,7 +54,7 @@ export const WORDS = {
         buyer_country: words(countries), status: { unfinished: ['Sin terminar', 'Not finished'], review: ['En revisión de PayPal', 'Under review by PayPal'], paid: ['Pagado', 'Paid'], failed: ['Fallido', 'Failed'], refunded: ['Reembolsado', 'Refunded'], cancelled: ['Cancelado', 'Canceled'] },
         provider: { paypal: ['PayPal', 'PayPal'], demo: ['Demostración', 'Demo'], manual: ['Manual', 'Manual'], free: ['Gratis (cupón)', 'Free (coupon)'] }
     },
-    enrollments: { source: { purchase: ['Compra', 'Purchase'], admin: ['Dado por el equipo', 'Given by the team'], scholarship: ['Beca', 'Scholarship'], free: ['Gratis', 'Free'] } },
+    enrollments: { source: { organization: ['Su organización', 'Their organization'], purchase: ['Compra', 'Purchase'], admin: ['Dado por el equipo', 'Given by the team'], scholarship: ['Beca', 'Scholarship'], free: ['Gratis', 'Free'] } },
     subscribers: {
         country: words(countries), language: LANGUAGES, interest: topics, source: { blog: ['Blog', 'Blog'], syllabus: ['Al pedir un programa', 'Syllabus request'] }, status: { active: ['Suscrito', 'Subscribed'], left: ['De baja', 'Unsubscribed'] }
     },

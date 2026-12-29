@@ -39,8 +39,9 @@ test('cada sección se abre desde el menú, que se cierra solo', async ({ page }
     await demo(page, '#inicio');
     const menu = page.locator('#campus-more');
     const side = page.locator('#campus-side');
-    const names = await page.locator('#campus-nav a').evaluateAll((links) => links.map((link) => link.dataset.view));
-    expect(names.length).toBeGreaterThan(14);
+    // «Mi organización» solo se ve si la cuenta está en un equipo (organizacion.spec.mjs).
+    const names = await page.locator('#campus-nav a:not([hidden])').evaluateAll((links) => links.map((link) => link.dataset.view));
+    expect(names).toEqual(['inicio', 'cursos', 'tareas', 'calendario', 'progreso', 'catalogo', 'materiales', 'notas', 'salidas', 'chat', 'perfil', 'pagos']);
     for (const name of names) {
         await menu.click();
         await expect(menu).toHaveAttribute('aria-expanded', 'true');

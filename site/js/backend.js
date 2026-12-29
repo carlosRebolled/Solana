@@ -9,7 +9,7 @@ export { flush, isExpired };
 export const backend = environment.backend;
 
 // Cuenta con sesión iniciada (`user` null si no hay). La llenan /api/me y el inicio de sesión.
-export const account = { user: null, enrollments: [], purchases: [], state: {}, rewards: null, unavailable: [], unread: 0, chatUnread: 0 };
+export const account = { user: null, enrollments: [], purchases: [], state: {}, rewards: null, organizations: [], unavailable: [], unread: 0, chatUnread: 0 };
 // Si se pudo consultar el catálogo y la cuenta. Que la cuenta falle no es lo mismo que no tener sesión.
 export const connection = { site: true, account: true };
 
@@ -91,7 +91,7 @@ function localDay(value) {
 function applyAccount(me) {
     const { courses, englishCourses, demoAccount } = content;
     Object.assign(account, {
-        unread: me.notifications?.unread ?? 0, chatUnread: me.chat?.unread ?? 0, user: me.user, enrollments: me.enrollments ?? [], purchases: (me.purchases ?? []).map((row) => ({ ...row, date: localDay(row.paidAt) || row.date })), state: me.state ?? {}, rewards: me.rewards ?? null, unavailable: me.unavailable ?? []
+        unread: me.notifications?.unread ?? 0, chatUnread: me.chat?.unread ?? 0, user: me.user, organizations: me.organizations ?? [], enrollments: me.enrollments ?? [], purchases: (me.purchases ?? []).map((row) => ({ ...row, date: localDay(row.paidAt) || row.date })), state: me.state ?? {}, rewards: me.rewards ?? null, unavailable: me.unavailable ?? []
     });
     Object.assign(demoAccount, {
         id: me.user.id, name: [me.user.name, me.user.name], email: me.user.email, country: me.user.country ?? '', memberSince: localDay(me.user.createdAt),
@@ -197,7 +197,7 @@ export async function refreshAccount() {
         if (![...document.querySelectorAll('video')].some((video) => !video.paused)) location.reload();
         return;
     }
-    const facts = () => JSON.stringify([account.user, account.enrollments, account.purchases, account.rewards, account.unavailable]);
+    const facts = () => JSON.stringify([account.user, account.enrollments, account.purchases, account.rewards, account.organizations, account.unavailable]);
     const before = facts();
     const waiting = [account.unread, account.chatUnread];
     applyAccount(me);

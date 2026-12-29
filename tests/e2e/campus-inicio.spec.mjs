@@ -134,13 +134,17 @@ test('el resumen de la semana pasada sale el primer día de la semana nueva y no
 
 // Con «Tareas» y «Mis salidas» ya puestas: el menú completo.
 test('el menú completo cabe en 720 px y avisa cuando queda algo abajo', async ({ page }) => {
-    for (const height of [720, 800, 900]) {
+    for (const height of [560, 720, 800, 900]) {
         await page.setViewportSize({ width: 1440, height });
         await openDemo(page, '#inicio');
         await expect(page.locator('#campus-nav a[data-view="salidas"]')).toHaveText('Mis salidas');
         const more = page.locator('.campus-side-more button');
         await page.locator('#campus-side').evaluate((side) => side.scrollTo(0, 0));
-        await expect(more).toBeVisible();
+        // Con los grupos el menú es corto y en una pantalla alta cabe todo: la flecha sale solo si de verdad queda algo abajo.
+        const below = await page.locator('#campus-side').evaluate((side) => side.scrollHeight - side.clientHeight >= 12);
+        if (height === 560) expect(below).toBe(true);
+        await expect(more).toBeVisible({ visible: below });
+        if (height < 720) continue;
         const ends = await page.evaluate(() => [[...document.querySelectorAll('#campus-nav a')].at(-1).getBoundingClientRect().bottom, document.querySelector('.campus-side-foot').getBoundingClientRect().top]);
         expect(ends[0]).toBeLessThanOrEqual(ends[1]);
         await page.locator('#campus-side').evaluate((side) => side.scrollTo(0, side.scrollHeight));

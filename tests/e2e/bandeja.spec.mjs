@@ -42,7 +42,8 @@ test('la campana dice cuántas hay sin leer; abrir una la marca como leída y ll
     const server = await open(page, '', { notices: some() });
     await expect(bell(page)).toHaveAccessibleName('Notificaciones, 2 sin leer');
     await expect(bell(page).locator('.inbox-count')).toHaveText('2');
-    await expect(page.locator('#campus-nav a[data-view="notificaciones"] .inbox-count')).toHaveText('2');
+    // Solo en la campana: el menú ya no repite la fila.
+    await expect(page.locator('#campus-nav a[data-view="notificaciones"]')).toHaveCount(0);
     await bell(page).click();
     await expect(panel(page)).toBeVisible();
     await expect(bell(page)).toHaveAttribute('aria-expanded', 'true');

@@ -12,7 +12,7 @@ export function ticks(max) {
     return Array.from({ length: Math.ceil(max / size - 1e-9) + 1 }, (_, index) => Math.round(index * size * 100) / 100);
 }
 
-// Una columna por fila. `rows`: [{ label, value, text, tick }]; `text` es lo que se lee («14 dic 2026: USD 98 · 2 pedidos») y `tick`,
+// Una columna por fila. `rows`: [{ label, value, text, tick }]; `text` es lo que se lee («14 dic 2026: $98 USD · 2 pedidos») y `tick`,
 // si su fecha se escribe debajo. `none`: qué decir encima del eje cuando todo está en cero.
 export function bars({ id, rows, label, format, none = '' }) {
     const blank = !rows.some((row) => row.value > 0);

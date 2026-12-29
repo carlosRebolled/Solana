@@ -193,7 +193,7 @@ test('a 1280 px ninguna tabla se sale de su tarjeta, aunque un nombre, un correo
     });
     await page.reload();
     await expect(page.locator('#adm-main')).toContainText('CAMPAMENTODEVERANO2027');
-    for (const section of ['pedidos', 'cursos', 'personas', 'interesados', 'cupones', 'convenios', 'blog', 'notificaciones']) {
+    for (const section of ['pedidos', 'cursos', 'personas', 'interesados', 'cupones', 'convenios', 'organizaciones', 'blog', 'notificaciones']) {
         await page.evaluate((value) => { location.hash = `#/${value}`; }, section);
         await expect(page.locator(`#adm-nav a[href="#/${section}"]`)).toHaveAttribute('aria-current', 'page');
         const wrap = page.locator('#adm-main .adm-table-wrap').first();
@@ -261,7 +261,7 @@ for (const scale of [100, 175]) {
         await page.addInitScript((value) => localStorage.setItem('solara-a11y', JSON.stringify({ scale: value })), scale);
         await page.setViewportSize({ width: 390, height: 844 });
         await openPanel(page, '#/pedidos', { theme: 'light' });
-        for (const hash of ['personas?rol=team', 'interesados', 'correos', 'registro', 'cupones', 'convenios', 'cursos/campo/estudiantes', 'pedidos?estado=paid&nota=1']) {
+        for (const hash of ['personas?rol=team', 'interesados', 'correos', 'registro', 'cupones', 'convenios', 'organizaciones', 'cursos/campo/estudiantes', 'pedidos?estado=paid&nota=1']) {
             await page.evaluate((value) => { location.hash = `#/${value}`; }, hash);
             await page.waitForFunction((value) => document.querySelector('#adm-main .adm-table') && !document.querySelector('#adm-main [aria-busy="true"]') && location.hash === `#/${value}`, hash);
             await page.waitForLoadState('networkidle');

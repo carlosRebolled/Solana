@@ -552,7 +552,7 @@ test('si el precio cambió con la página abierta, no se cobra y se informa el t
     const calls = fakePaypal();
     await assert.rejects(pay(env, ['campo', 'aves'], { expectedTotal: 5800 }), (error) => {
         assert.deepEqual([error.status, error.code, error.details], [409, 'total_changed', { total: 78, subtotal: 78, discount: 0, currency: 'USD' }]);
-        assert.match(error.message, /USD 78\.00/);
+        assert.match(error.message, /\$78\.00\sUSD/);
         return true;
     });
     assert.equal((await one(env, 'SELECT COUNT(*) AS n FROM orders')).n, 0);

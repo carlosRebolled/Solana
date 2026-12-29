@@ -9,7 +9,7 @@ globalThis.location = { origin: 'https://demo.test', pathname: '/admin.html', ha
 
 const { demoRequest, startSession } = await import('../../site/admin/models/demo/server.js');
 const { useLanguage } = await import('../../site/admin/core/language.js');
-const views = Object.fromEntries(await Promise.all(['agreements', 'blog', 'courses', 'coursework', 'dashboard', 'income', 'layout', 'leads', 'media', 'sales', 'schools', 'site', 'students', 'submissions', 'users']
+const views = Object.fromEntries(await Promise.all(['agreements', 'organizations', 'blog', 'courses', 'coursework', 'dashboard', 'income', 'layout', 'leads', 'media', 'sales', 'schools', 'site', 'students', 'submissions', 'users']
     .map(async (name) => [name, await import(`../../site/admin/views/${name}.js`)])));
 const get = (path) => demoRequest('GET', `/api/admin/${path}`);
 
@@ -80,6 +80,8 @@ test('en inglés: ventas, personas, ajustes y registro', async () => {
     inEnglish('cupón', views.sales.couponForm(null));
     inEnglish('ingresos', JSON.stringify(views.income.incomeSheets(await get('income'), { includeTests: true })));
     inEnglish('convenios', views.agreements.agreementsPage({ ...await get('agreements'), courses }));
+    inEnglish('organizaciones', views.organizations.organizationsPage(await get('organizations')));
+    inEnglish('organización', views.organizations.organizationForm() + views.organizations.organizationDetail(await get('organizations/demo-org1')) + views.organizations.inviteResult({ email: 'a@b.co', sent: false, link: 'x' }));
     inEnglish('convenio', views.agreements.agreementForm(null, courses));
     inEnglish('interesados', views.leads.leadsPage({ ...await get('leads'), filters: {}, exportUrl: '#', canMail: true, picked: new Set() }));
     inEnglish('personas', views.users.usersPage({ data: await get('users'), filters: {}, courses, exportUrl: '#' }));

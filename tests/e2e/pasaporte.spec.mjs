@@ -23,7 +23,8 @@ async function pngSize(file) {
 test('pasaporte: los ocho logros salen como sellos, los ganados con su fecha y los demás con lo que falta', async ({ page }) => {
     await openCampus(page, '#pasaporte', { state: { ...progress('campo:0'), ...earned({ 'first-lesson': 5 }) } });
     await expect(page.locator('#view-title')).toHaveText('Pasaporte de campo');
-    await expect(page.locator('#campus-nav a[data-view="pasaporte"]')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#campus-nav a[data-view="progreso"]')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('.hub-tabs [aria-current="page"]')).toHaveText('Pasaporte');
     await expect(page.locator('.ps-stamps > li')).toHaveCount(8);
     const stamp = page.locator('.ps-stamps [data-stamp="first-lesson"]');
     await expect(stamp).toHaveAccessibleName(/Primera clase · Cartago · ganado el/);

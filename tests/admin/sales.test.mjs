@@ -53,7 +53,7 @@ test('cursos del panel: estado calculado, precio anticipado y aviso de videos fa
     const row = (course) => ({ id: 'x', title_es: 'Curso X', topic: 'field-studies', position: 1, lesson_count: 2, video_count: 1, enrollment_count: 0, ...course });
     const list = coursesPage({ courses: [row(future), row({ id: 'y', status: 'coming_soon', price: 79, launch_date: '2099-05-01' })], filters: {} });
     assert.match(list, /Early Bird \(preventa\)/);
-    assert.match(list, /USD\s?49|49/);
+    assert.match(list, /\$49\sUSD|49/);
     assert.match(list, /Sin publicar/, 'Próximamente no muestra precio');
     assert.match(list, /Fecha estimada: 1 de mayo de 2099/);
     assert.equal((coursesPage({ courses: [row(future), row({ id: 'y', status: 'coming_soon' })], filters: { estado: 'presale' } }).match(/<td class="is-cover" data-label="Imagen"/g) ?? []).length, 1);
@@ -65,7 +65,7 @@ test('cursos del panel: estado calculado, precio anticipado y aviso de videos fa
     assert.match(page, /name="early_price"[^>]*value="49"/);
     assert.match(page, /name="launch_date"[^>]*type="date"|type="date"[^>]*name="launch_date"/);
     const editor = coursePage(detail, { schools: [], images: [], canPrice: false });
-    assert.match(editor, /data-datum="early_price"><span>[^<]*<\/span><strong>USD\s?49</, 'el colaborador ve el precio como dato');
+    assert.match(editor, /data-datum="early_price"><span>[^<]*<\/span><strong>\$49\sUSD</, 'el colaborador ve el precio como dato');
     assert.doesNotMatch(editor, /name="early_price"/, 'el colaborador no cambia precios');
 });
 

@@ -74,7 +74,7 @@ async function quote(env, user, { method, courses, coupon, useCredits, expectedT
     const cart = await priceCart(env, user, courses, coupon, network, { useCredits, freed });
     // Lo que la persona vio en la página debe ser lo que se cobra (el precio pudo cambiar con la página abierta).
     if (expectedTotal !== null && expectedTotal !== cart.total) {
-        throw new HttpError(409, 'total_changed', `El total cambió a ${cart.currency} ${amountText(cart.total)}. No se hizo ningún cobro: revisa el total antes de pagar.`,
+        throw new HttpError(409, 'total_changed', `El total cambió a $${amountText(cart.total)} ${cart.currency}. No se hizo ningún cobro: revisa el total antes de pagar.`,
             { total: cart.total / 100, subtotal: cart.subtotal / 100, discount: cart.discount / 100, currency: cart.currency });
     }
     const provider = cart.total === 0 ? 'free' : method;

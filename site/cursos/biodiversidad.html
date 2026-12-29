@@ -57,10 +57,11 @@
             </nav>
             <div class="nav-actions">
                 <button class="d-icon-btn" id="open-cart" type="button" data-count="0"><span data-en="Cart" data-es="Carrito">Carrito</span> <span id="cart-count">0</span></button>
-                <button class="d-settings-btn" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel" aria-label="Configuración: idioma, modo de color y accesibilidad"><span class="d-settings-icon" aria-hidden="true"></span><span class="d-settings-text">Configuración</span></button>
+                <button class="d-settings-btn" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel" aria-label="Configuración: modo de color y accesibilidad" title="Configuración"><span class="d-settings-icon" aria-hidden="true"></span><span class="d-settings-text">Configuración</span></button><div class="d-lang has-thumb" id="language-switch" role="group" data-group="language" aria-label="Idioma" data-en-label="Language" data-es-label="Idioma"><span class="seg-thumb" aria-hidden="true" style="width: 31px; height: 30px; transform: translate(35px, 2px);"></span><button type="button" data-value="en" lang="en" aria-pressed="false" aria-label="English" title="English"><span class="d-flag" aria-hidden="true"></span><span class="d-lang-name" aria-hidden="true">English</span></button><button type="button" data-value="es" lang="es" aria-pressed="true" aria-label="Español" title="Español"><span class="d-flag" aria-hidden="true"></span><span class="d-lang-name" aria-hidden="true">Español</span></button></div>
+                
                 <a class="d-login" id="account-link" href="./login.html" aria-label="Iniciar sesión"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"></circle><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg><span class="account-label">Iniciar sesión</span></a><div id="account-menu" class="account-menu fx-drop" hidden="" role="group"></div>
                 <button class="d-menu-btn mobile-menu" id="navigation-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" data-en="Menu" data-es="Menú">Menú</button>
-                <div class="d-settings fx-drop" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden="" aria-label="Configuración de idioma, modo de color y accesibilidad"><select id="language"><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></div>
+                <div class="d-settings fx-drop" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden="" aria-label="Configuración de modo de color y accesibilidad"><select id="language"><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></div>
             </div>
         </div>
     </header>
@@ -94,7 +95,7 @@
                             <div id="stat-opens"><dt><span id="opens-sure" data-en="Opens" data-es="Se abre">Se abre</span><span id="opens-maybe" data-en="Opens (estimated)" data-es="Se abre (estimado)" hidden="">Se abre (estimado)</span></dt><dd id="course-opens">30 ene 2027</dd></div>
                             <div id="stat-language"><dt data-en="Language" data-es="Idioma">Idioma</dt><dd id="course-language">Inglés</dd></div>
                         </dl>
-                        <span id="course-price" hidden="">USD&nbsp;29</span>
+                        <span id="course-price" hidden="">$29&nbsp;USD</span>
                         <div class="course-progress-card" id="course-progress-card" hidden=""></div>
                         <ul class="hero-points">
                             <li><strong data-en="At your own pace" data-es="A tu ritmo">A tu ritmo</strong><span data-en="Watch the lessons before or after the field trip, from any device." data-es="Mira las clases antes o después de la gira desde cualquier dispositivo.">Mira las clases antes o después de la gira desde cualquier dispositivo.</span></li>
@@ -124,7 +125,7 @@
                         <!-- Tarjeta de compra -->
                         <div class="buy-card" id="buy-card" data-owned="false" data-for-sale="true" data-state="presale">
                             <div class="cd-price-row">
-                                <p class="buy-price"><strong id="buy-price">USD&nbsp;29</strong> <span id="buy-price-note"><span class="buy-badge">Early Bird</span> <s class="buy-regular" aria-label="Precio regular USD&nbsp;39">USD&nbsp;39</s> Precio especial hasta el 30 de enero de 2027. Ese día se abren las clases.</span></p>
+                                <p class="buy-price"><strong id="buy-price">$29&nbsp;USD</strong> <span id="buy-price-note"><span class="buy-badge">Early Bird</span><s class="deal-was"><span class="sr-only">Precio regular: </span>$39&nbsp;USD</s> <b class="deal-save"><span class="sr-only">Ahorras </span><span aria-hidden="true">−</span>25%</b> <span class="buy-until">Ahorras $10&nbsp;USD hasta el 30 de enero de 2027. Ese día se abren las clases.</span></span></p>
                             </div>
                             <button class="d-btn is-primary" id="buy-now" type="button">Matricularme con precio Early Bird</button>
                             <p class="buy-trust"><span data-en="Secure payment with PayPal" data-es="Pago seguro con PayPal">Pago seguro con PayPal</span><span class="solo-amplio"> · </span><span data-en="Progress saved in your account" data-es="Progreso guardado en tu cuenta">Progreso guardado en tu cuenta</span></p>
@@ -157,7 +158,7 @@
             <span class="status is-sample" data-state="available">Disponible</span></figure>
         <div class="course-card-body">
             <h3>Fundamentos de trabajo de campo</h3>
-            <ul class="course-meta"><li>Inicial</li><li>2 clases</li><li>USD&nbsp;39</li></ul>
+            <ul class="course-meta"><li>Inicial</li><li>2 clases</li><li>$39&nbsp;USD</li></ul>
             
             <p class="teacher">Guía de campo</p>
         </div>
@@ -191,7 +192,7 @@
             <!-- Barra de compra que aparece al bajar por la ficha -->
             <div class="sticky-buy" id="sticky-buy" aria-hidden="true">
                 <div class="d-wrap sticky-buy-inner">
-                    <div><strong id="sticky-title" title="Observación de biodiversidad">Observación de biodiversidad</strong><span id="sticky-price">USD&nbsp;29 · Early Bird</span></div>
+                    <div><strong id="sticky-title" title="Observación de biodiversidad">Observación de biodiversidad</strong><span id="sticky-price">$29&nbsp;USD · Early Bird</span></div>
                     <button class="d-btn is-primary is-small" id="sticky-action" type="button" tabindex="-1">Matricularme</button>
                 </div>
             </div>

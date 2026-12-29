@@ -292,16 +292,16 @@ test('pagos con servidor: un pedido de dos cursos es un recibo, con centavos y s
         purchases: [paid('campo', { amount: 33.15 }), paid('biodiversidad', { amount: 28.47 }), paid('sendero', { order: 'SOL-0002', amount: 20, status: 'refunded' })]
     });
     const stats = page.locator('.campus-stats dd');
-    await expect(stats.nth(0)).toHaveText(/USD\s61[.,]62/);
+    await expect(stats.nth(0)).toHaveText(/\$61[.,]62\sUSD/);
     await expect(stats.nth(2)).toHaveText('2');
     await expect(page.locator('.pay-table tbody tr')).toHaveCount(3);
     await expect(page.locator('.pay-table tbody tr').nth(2)).toContainText('Reembolsado');
-    await expect(page.locator('.pay-table tfoot')).toContainText(/USD\s61[.,]62/);
+    await expect(page.locator('.pay-table tfoot')).toContainText(/\$61[.,]62\sUSD/);
     await page.locator('[data-receipt="SOL-0001"]').first().click();
     const receipt = page.locator('.receipt');
     await expect(receipt).toContainText('Fundamentos de trabajo de campo');
     await expect(receipt).toContainText('Observación de biodiversidad');
-    await expect(receipt.locator('.is-total')).toContainText(/USD\s61[.,]62/);
+    await expect(receipt.locator('.is-total')).toContainText(/\$61[.,]62\sUSD/);
     await expect(receipt).toContainText('ana@example.com');
     await expect(receipt).not.toContainText('DEMOSTRACIÓN');
     await page.keyboard.press('Escape');
@@ -483,6 +483,47 @@ test('perfil: salir con cambios sin guardar pregunta, y quedarse conserva lo esc
     await page.locator('#campus-nav a[data-view="cursos"]').click();
     await expect(page.locator('#view-title')).toHaveText('Mis cursos');
     expect(answer.asked).toHaveLength(2);
+});
+
+test('perfil: sin cambios de verdad no se pregunta, aunque el navegador rellene la contraseña o se deje todo como estaba', async ({ page }) => {
+    await openCampus(page, '#perfil');
+    const answer = await answerAsk(page);
+    const [bio, first, country, status] = ['#profile-bio', '#account-first', '#account-country', '#profile-status'].map((id) => page.locator(id));
+    const leave = async () => {
+        expect(await page.evaluate(() => { const event = new Event('beforeunload', { cancelable: true }); dispatchEvent(event); return event.defaultPrevented; })).toBe(false);
+        await page.locator('#campus-nav a[data-view="cursos"]').click();
+        await expect(page.locator('#view-title')).toHaveText('Mis cursos');
+        expect(answer.asked).toHaveLength(0);
+        await page.locator('#campus-nav a[data-view="perfil"]').click();
+        await expect(bio).toBeVisible();
+    };
+    // El navegador rellena la contraseña guardada, y los campos con lo mismo que ya tenían.
+    await page.locator('#password-current').fill('Anterior-2026');
+    await page.evaluate(() => { for (const input of document.querySelectorAll('#profile-form :is(input:not([type="file"]), select, textarea), #account-form :is(input, select)')) input.dispatchEvent(new Event('input', { bubbles: true })); });
+    await expect(page.locator('#profile-discard')).toBeDisabled();
+    await expect(page.locator('#password-status')).toHaveText('');
+    await leave();
+    // Escribir y volver a dejarlo igual.
+    const [name, place] = [await first.inputValue(), await country.inputValue()];
+    await bio.fill('Hola');
+    await expect(status).toHaveText('Tienes cambios sin guardar.');
+    await bio.fill('');
+    await expect(status).not.toHaveText('Tienes cambios sin guardar.');
+    await first.fill('Otra');
+    await first.fill(name);
+    await country.selectOption('MX');
+    await country.selectOption(place);
+    await leave();
+    // Un cambio de verdad sí pregunta: en la cuenta y con una contraseña nueva a medias.
+    answer.accept = true;
+    for (const [index, change] of [() => first.fill('Otra'), () => page.locator('#password-new').fill('Nueva-Clave')].entries()) {
+        await change();
+        await page.locator('#campus-nav a[data-view="cursos"]').click();
+        await expect.poll(() => answer.asked.length).toBe(index + 1);
+        await expect(page.locator('#view-title')).toHaveText('Mis cursos');
+        await page.locator('#campus-nav a[data-view="perfil"]').click();
+        await expect(bio).toBeVisible();
+    }
 });
 
 test('con servidor los textos dicen que se guarda en la cuenta; en la demostración, en el navegador', async ({ page, browser }) => {

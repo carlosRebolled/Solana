@@ -53,6 +53,7 @@
             <div class="nav-actions">
                 <button class="d-icon-btn" id="open-cart" type="button"><span data-en="Cart" data-es="Carrito">Cart</span> <span id="cart-count">0</span></button>
                 <button class="d-settings-btn" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel"><span class="d-settings-icon" aria-hidden="true"></span><span class="d-settings-text">Settings</span></button>
+                <div class="d-lang" id="language-switch" role="group" data-group="language" aria-label="Language" data-en-label="Language" data-es-label="Idioma"><button type="button" data-value="en" lang="en" aria-pressed="true" aria-label="English" title="English"><span class="d-flag" aria-hidden="true"></span><span class="d-lang-name" aria-hidden="true">English</span></button><button type="button" data-value="es" lang="es" aria-pressed="false" aria-label="Español" title="Español"><span class="d-flag" aria-hidden="true"></span><span class="d-lang-name" aria-hidden="true">Español</span></button></div>
                 <a class="d-login" id="account-link" href="./login.html"><span class="account-label">Sign in</span></a>
                 <button class="d-menu-btn mobile-menu" id="navigation-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" data-en="Menu" data-es="Menú">Menu</button>
                 <div class="d-settings" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden><select id="language"><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></div>
@@ -103,11 +104,13 @@
                     <div class="blog-newsletter-copy">
                         <p class="blog-eyebrow" data-en="Field newsletter" data-es="Boletín de campo">Field newsletter</p>
                         <h2 id="newsletter-title" data-en="New guides and ideas for your next outing." data-es="Nuevas guías e ideas para tu próxima salida.">New guides and ideas for your next outing.</h2>
-                        <p class="blog-newsletter-note" data-en="A monthly summary for students and teachers. No unnecessary emails." data-es="Resumen mensual para estudiantes y docentes. Sin correos innecesarios.">A monthly summary for students and teachers. No unnecessary emails.</p>
+                        <p class="blog-newsletter-note" data-en="We’ll email you when there’s a new article, plus occasional news from the school. No unnecessary emails." data-es="Te avisamos por correo cuando haya un artículo nuevo y, de vez en cuando, noticias de la escuela. Sin correos innecesarios.">We’ll email you when there’s a new article, plus occasional news from the school. No unnecessary emails.</p>
                     </div>
+                    <div class="blog-newsletter-leave" id="newsletter-own" hidden></div>
+                    <div class="blog-newsletter-leave" id="newsletter-leave" hidden></div>
                     <form method="dialog" id="blog-newsletter" novalidate>
                         <div class="blog-newsletter-fields">
-                            <div><label for="newsletter-email" data-en="Email" data-es="Correo electrónico">Email</label><input id="newsletter-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required><p class="blog-newsletter-error" id="newsletter-email-error" aria-live="polite"></p></div>
+                            <div><label for="newsletter-email" data-en="Email" data-es="Correo electrónico">Email</label><input id="newsletter-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required><p class="blog-newsletter-own" id="newsletter-email-own" hidden></p><p class="blog-newsletter-error" id="newsletter-email-error" aria-live="polite"></p></div>
                             <div><label for="newsletter-name" data-en="Name" data-es="Nombre">Name</label><input id="newsletter-name" name="name" autocomplete="name" autocapitalize="words" spellcheck="false" maxlength="100" required><p class="blog-newsletter-error" id="newsletter-name-error" aria-live="polite"></p></div>
                         </div>
                         <label class="blog-newsletter-consent"><input name="consent" type="checkbox" required> <span data-en="I agree to receive the Solara newsletter by email. I can unsubscribe at any time." data-es="Acepto recibir el boletín de Solara por correo. Puedo darme de baja cuando quiera.">I agree to receive the Solara newsletter by email. I can unsubscribe at any time.</span></label>

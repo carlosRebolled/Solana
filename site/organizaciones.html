@@ -4,16 +4,16 @@
     <meta charset="utf-8">
     <script src="./js/theme-init.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Solara Field School for camps, nature centers, schools and youth programs: staff training and program design are coming soon. Tell us what your team needs.">
-    <title>Organizations | Solara Field School</title>
+    <meta name="description" content="Staff training for camps and outdoor education teams: assign courses, follow your team’s progress and keep the records in one place. Plans from $49 USD a month.">
+    <title>Staff training for camps | Solara Field School</title>
     <!-- seo -->
     <link rel="canonical" href="https://solarafieldschool.com/organizaciones">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Solara Field School">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="es_CR">
-    <meta property="og:title" content="Organizations | Solara Field School">
-    <meta property="og:description" content="Solara Field School for camps, nature centers, schools and youth programs: staff training and program design are coming soon. Tell us what your team needs.">
+    <meta property="og:title" content="Staff training for camps | Solara Field School">
+    <meta property="og:description" content="Staff training for camps and outdoor education teams: assign courses, follow your team’s progress and keep the records in one place. Plans from $49 USD a month.">
     <meta property="og:url" content="https://solarafieldschool.com/organizaciones">
     <meta property="og:image" content="https://solarafieldschool.com/media/compartir/field.jpg">
     <meta name="twitter:card" content="summary_large_image">
@@ -30,14 +30,16 @@
     <link rel="stylesheet" href="./css/solara-blog.css">
     <link rel="stylesheet" href="./css/solara-cuenta.css">
     <link rel="stylesheet" href="./css/solara-organizaciones.css">
+    <link rel="stylesheet" href="./css/organizaciones-venta.css">
     <link rel="stylesheet" href="./css/celular-sitio.css" media="screen and (max-width: 640px)">
     <link rel="stylesheet" href="./css/celular-lectura.css" media="screen and (max-width: 640px)">
     <script type="module" src="./js/ui.js"></script>
     <script type="module" src="./js/app.js"></script>
     <script type="module" src="./js/celular-sitio.js"></script>
     <script type="module" src="./js/org-form.js"></script>
+    <script type="module" src="./js/org-landing.js"></script>
 </head>
-<body class="ui editorial-page org-page" data-title-es="Organizaciones | Solara Field School" data-title-en="Organizations | Solara Field School">
+<body class="ui editorial-page org-page" data-title-es="Formación de equipos para campamentos | Solara Field School" data-title-en="Staff training for camps | Solara Field School">
     <a class="skip" href="#main" data-en="Skip to content" data-es="Ir al contenido">Skip to content</a>
     <header class="top d-top" id="sales-header">
         <div class="d-wrap d-nav">
@@ -54,70 +56,202 @@
             <div class="nav-actions">
                 <button class="d-icon-btn" id="open-cart" type="button"><span data-en="Cart" data-es="Carrito">Cart</span> <span id="cart-count">0</span></button>
                 <button class="d-settings-btn" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel"><span class="d-settings-icon" aria-hidden="true"></span><span class="d-settings-text">Settings</span></button>
+                <div class="d-lang" id="language-switch" role="group" data-group="language" aria-label="Language" data-en-label="Language" data-es-label="Idioma"><button type="button" data-value="en" lang="en" aria-pressed="true" aria-label="English" title="English"><span class="d-flag" aria-hidden="true"></span><span class="d-lang-name" aria-hidden="true">English</span></button><button type="button" data-value="es" lang="es" aria-pressed="false" aria-label="Español" title="Español"><span class="d-flag" aria-hidden="true"></span><span class="d-lang-name" aria-hidden="true">Español</span></button></div>
                 <a class="d-login" id="account-link" href="./login.html"><span class="account-label">Sign in</span></a>
                 <button class="d-menu-btn mobile-menu" id="navigation-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" data-en="Menu" data-es="Menú">Menu</button>
                 <div class="d-settings" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden><select id="language"><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></div>
             </div>
         </div>
     </header>
-    <!-- Organizaciones: primera versión con lo que es cierto hoy (se editará con calma).
-         La capacitación de equipos y el diseño de programas todavía no existen: van marcados «Próximamente». -->
+    <!-- Organizaciones: la página que vende Solara para equipos. Lo que aún no existe lleva «En preparación» y se le quita al publicarlo. -->
     <main class="org-main" id="main">
         <section class="org-hero" aria-labelledby="org-title">
             <div class="d-wrap org-hero-grid">
                 <div class="org-hero-inner">
-                    <p class="d-eyebrow" data-en="For organizations" data-es="Para organizaciones">For organizations</p>
-                    <h1 id="org-title" data-en="Field training for your team" data-es="Formación de campo para tu equipo">Field training for your team</h1>
-                    <p class="org-lead" data-en="For camps, nature centers, schools and youth programs. We are preparing staff training and program design. Meanwhile, each person on your team can take the courses on their own." data-es="Para campamentos, centros de naturaleza, escuelas y programas juveniles. Estamos preparando la capacitación de equipos y el diseño de programas. Mientras tanto, cada persona de tu equipo puede tomar los cursos por su cuenta." data-soon-en="For camps, nature centers, schools and youth programs. We are preparing staff training and program design. Meanwhile, your team can browse the courses; online payments open soon." data-soon-es="Para campamentos, centros de naturaleza, escuelas y programas juveniles. Estamos preparando la capacitación de equipos y el diseño de programas. Mientras tanto, tu equipo puede conocer los cursos; los pagos en línea se abren pronto.">For camps, nature centers, schools and youth programs. We are preparing staff training and program design. Meanwhile, each person on your team can take the courses on their own.</p>
+                    <p class="d-eyebrow" data-en="For camps and outdoor education teams" data-es="Para campamentos y equipos de educación al aire libre">For camps and outdoor education teams</p>
+                    <h1 id="org-title" data-en="Prepare your team. Strengthen your programs." data-es="Prepara a tu equipo. Fortalece tus programas.">Prepare your team. Strengthen your programs.</h1>
+                    <p class="org-lead" data-en="Assign training to your staff, see who has finished it and keep every record in one place. Solara brings the courses, the platform and people who help you decide what to teach next." data-es="Asigna formación a tu personal, mira quién la terminó y guarda cada registro en un solo lugar. Solara pone los cursos, la plataforma y personas que te ayudan a decidir qué enseñar después.">Assign training to your staff, see who has finished it and keep every record in one place. Solara brings the courses, the platform and people who help you decide what to teach next.</p>
                     <div class="org-actions">
-                        <a class="d-btn is-primary" href="#org-form" data-en="Tell us what you need" data-es="Cuéntanos qué necesitas">Tell us what you need</a>
-                        <a class="org-link" href="./catalogo.html" data-en="See the courses" data-es="Ver los cursos">See the courses</a>
+                        <a class="d-btn is-primary" href="#org-form" data-org-interest="training" data-en="Request a 90-day pilot" data-es="Pedir un piloto de 90 días">Request a 90-day pilot</a>
+                        <a class="org-link" href="#org-plans-title" data-en="See plans and prices" data-es="Ver planes y precios">See plans and prices</a>
                     </div>
+                    <ul class="org-facts"><li data-en="From $49 USD a month" data-es="Desde $49 USD al mes">From $49 USD a month</li><li data-en="For teams of 10 to 50" data-es="Para equipos de 10 a 50">For teams of 10 to 50</li><li data-en="Answers within 1 business day" data-es="Respuesta en 1 día hábil">Answers within 1 business day</li></ul>
                 </div>
-                <img class="org-hero-photo" src="./media/forest.jpg" srcset="./media/480/forest.webp 480w, ./media/960/forest.webp 960w, ./media/1280/forest.webp 1280w, ./media/1400/forest.webp 1400w" sizes="(max-width: 1024px) 92vw, 655px" alt="Cloud forest" data-en-alt="Cloud forest" data-es-alt="Bosque nuboso" width="640" height="400">
+                <div class="org-hero-art">
+                    <img class="org-hero-photo" src="./media/forest.jpg" srcset="./media/480/forest.webp 480w, ./media/960/forest.webp 960w, ./media/1280/forest.webp 1280w, ./media/1400/forest.webp 1400w" sizes="(max-width: 1024px) 92vw, 655px" alt="Cloud forest" data-en-alt="Cloud forest" data-es-alt="Bosque nuboso" width="640" height="400">
+                    <figure class="org-roster">
+                        <figcaption><strong data-en="Summer staff" data-es="Personal de verano">Summer staff</strong><span data-en="Sample view" data-es="Vista de ejemplo">Sample view</span></figcaption>
+                        <ul><li><span class="org-face" aria-hidden="true">MR</span><span class="org-who"><strong>Maya R.</strong><small data-en="Counselor" data-es="Consejera">Counselor</small></span><i class="org-bar" aria-hidden="true"><b style="width:100%"></b></i><span class="org-state" data-tone="done" data-en="Finished" data-es="Terminó">Finished</span></li><li><span class="org-face" aria-hidden="true">TL</span><span class="org-who"><strong>Theo L.</strong><small data-en="Trip leader" data-es="Guía de salidas">Trip leader</small></span><i class="org-bar" aria-hidden="true"><b style="width:50%"></b></i><span class="org-state" data-en="Half way" data-es="A la mitad">Half way</span></li><li><span class="org-face" aria-hidden="true">SK</span><span class="org-who"><strong>Sam K.</strong><small data-en="Counselor" data-es="Consejero">Counselor</small></span><i class="org-bar" aria-hidden="true"><b style="width:100%"></b></i><span class="org-state" data-tone="done" data-en="Finished" data-es="Terminó">Finished</span></li><li><span class="org-face" aria-hidden="true">JP</span><span class="org-who"><strong>Jo P.</strong><small data-en="Joined this week" data-es="Entró esta semana">Joined this week</small></span><i class="org-bar" aria-hidden="true"><b style="width:0%"></b></i><span class="org-state" data-tone="late" data-en="Not started" data-es="Sin empezar">Not started</span></li></ul>
+                    </figure>
+                </div>
             </div>
         </section>
 
+        <!-- Lo que se pregunta quien dirige, y al lado lo que resuelve (documento de mercado: la función junto al problema). -->
+        <section class="org-section" aria-labelledby="org-problem-title">
+            <div class="d-wrap org-split">
+                <h2 class="d-title" id="org-problem-title" data-en="Preparing seasonal staff takes time. Keeping it organized shouldn’t." data-es="Preparar al personal de temporada toma tiempo. Mantenerlo en orden no debería.">Preparing seasonal staff takes time. Keeping it organized shouldn’t.</h2>
+                <ul class="org-asks">
+                    <li><p class="org-ask" data-en="“We repeat the same orientation every season.”" data-es="«Repetimos la misma inducción cada temporada».">“We repeat the same orientation every season.”</p><p data-en="Build the training once and assign it again to each new group." data-es="Arma la formación una vez y asígnala de nuevo a cada grupo.">Build the training once and assign it again to each new group.</p></li>
+                    <li><p class="org-ask" data-en="“People join on different dates.”" data-es="«La gente entra en fechas distintas».">“People join on different dates.”</p><p data-en="Each person starts with a link, at their own pace, even mid-season." data-es="Cada persona empieza con un enlace y a su ritmo, aunque entre a media temporada.">Each person starts with a link, at their own pace, even mid-season.</p></li>
+                    <li><p class="org-ask" data-en="“We only have a few days together before campers arrive.”" data-es="«Solo tenemos unos días juntos antes de que lleguen los campistas».">“We only have a few days together before campers arrive.”</p><p data-en="Cover the basics online first and use those days to practice." data-es="Cubre lo básico en línea y usa esos días para practicar.">Cover the basics online first and use those days to practice.</p></li>
+                    <li><p class="org-ask" data-en="“I can’t tell who finished and who didn’t.”" data-es="«No sé quién terminó y quién no».">“I can’t tell who finished and who didn’t.”</p><p data-en="See who is done, who is behind and which topics to go over." data-es="Mira quién terminó, quién va atrasado y qué temas conviene repasar.">See who is done, who is behind and which topics to go over.</p></li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- Recorrido por la plataforma: org-landing.js convierte los cuatro pasos en pestañas; sin JavaScript se ven todos. -->
+        <section class="org-section is-alt" aria-labelledby="org-how-title">
+            <div class="d-wrap">
+                <div class="org-head"><h2 class="d-title" id="org-how-title" data-en="From your staff list to a trained team, in four steps" data-es="De tu lista de personal a un equipo formado, en cuatro pasos">From your staff list to a trained team, in four steps</h2>
+                <p class="org-lead" data-en="You don’t need to install anything. Your staff use a phone or a computer." data-es="No hay que instalar nada. Tu personal usa el celular o la computadora.">You don’t need to install anything. Your staff use a phone or a computer.</p></div>
+                <div class="org-tour" id="org-tour">
+                    <ol class="org-tabs" role="tablist" aria-labelledby="org-how-title">
+                        <li role="presentation"><button type="button" role="tab" id="org-tab-1" aria-controls="org-panel-1" aria-selected="true"><span class="org-num" aria-hidden="true">1</span><span><strong data-en="Set up your camp" data-es="Prepara tu campamento">Set up your camp</strong><small data-en="We open your space together on the first call." data-es="Abrimos tu espacio juntos en la primera llamada.">We open your space together on the first call.</small></span></button></li>
+                        <li role="presentation"><button type="button" role="tab" id="org-tab-2" aria-controls="org-panel-2" aria-selected="false" tabindex="-1"><span class="org-num" aria-hidden="true">2</span><span><strong data-en="Add your team" data-es="Suma a tu equipo">Add your team</strong><small data-en="Share one link or paste a list of emails." data-es="Comparte un enlace o pega una lista de correos.">Share one link or paste a list of emails.</small></span></button></li>
+                        <li role="presentation"><button type="button" role="tab" id="org-tab-3" aria-controls="org-panel-3" aria-selected="false" tabindex="-1"><span class="org-num" aria-hidden="true">3</span><span><strong data-en="Assign the training" data-es="Asigna la formación">Assign the training</strong><small data-en="To everyone or to a few people, with a due date." data-es="A todas las personas o a unas pocas, con fecha límite.">To everyone or to a few people, with a due date.</small></span></button></li>
+                        <li role="presentation"><button type="button" role="tab" id="org-tab-4" aria-controls="org-panel-4" aria-selected="false" tabindex="-1"><span class="org-num" aria-hidden="true">4</span><span><strong data-en="Follow the progress" data-es="Sigue el avance">Follow the progress</strong><small data-en="Know who needs a hand before opening day." data-es="Sabe quién necesita ayuda antes del primer día.">Know who needs a hand before opening day.</small></span></button></li>
+                    </ol>
+                    <div class="org-panels">
+                        <div class="org-panel" role="tabpanel" id="org-panel-1" aria-labelledby="org-tab-1" tabindex="0"><div class="org-panel-head"><h3 data-en="Your camp’s space" data-es="El espacio de tu campamento">Your camp’s space</h3></div><dl class="org-dl"><div><dt data-en="Camp" data-es="Campamento">Camp</dt><dd data-en="Oak Camp" data-es="Campamento Roble">Oak Camp</dd></div><div><dt data-en="Plan" data-es="Plan">Plan</dt><dd data-en="90-day pilot" data-es="Piloto de 90 días">90-day pilot</dd></div><div><dt data-en="Seats" data-es="Asientos">Seats</dt><dd data-en="15 people" data-es="15 personas">15 people</dd></div><div><dt data-en="Directors" data-es="Quién dirige">Directors</dt><dd data-en="2 people, same permissions" data-es="2 personas, con los mismos permisos">2 people, same permissions</dd></div></dl><p class="org-note" data-en="Directors only use a seat if they also take the courses." data-es="Quien dirige solo usa un asiento si también toma los cursos.">Directors only use a seat if they also take the courses.</p></div>
+                        <div class="org-panel" role="tabpanel" id="org-panel-2" aria-labelledby="org-tab-2" tabindex="0"><div class="org-panel-head"><h3 data-en="Invite your team" data-es="Invita a tu equipo">Invite your team</h3></div><div class="org-fake-link" aria-hidden="true"><span>solarafieldschool.com/…/oak-camp</span><b data-en="Copy link" data-es="Copiar enlace">Copy link</b></div><ul class="org-invites"><li><span>maya@example.com</span><b data-en="Joined" data-es="Ya entró">Joined</b></li><li><span>theo@example.com</span><b data-en="Joined" data-es="Ya entró">Joined</b></li><li><span>jo@example.com</span><b data-tone="late" data-en="Invited" data-es="Con invitación">Invited</b></li></ul><p class="org-note" data-en="When someone leaves, remove them and their seat is free for the next person." data-es="Cuando alguien se va, lo sacas y su asiento queda libre para la siguiente persona.">When someone leaves, remove them and their seat is free for the next person.</p></div>
+                        <div class="org-panel" role="tabpanel" id="org-panel-3" aria-labelledby="org-tab-3" tabindex="0"><div class="org-panel-head"><h3 data-en="Assign a track" data-es="Asigna una ruta">Assign a track</h3></div><ul class="org-checks"><li data-en="Fieldwork fundamentals" data-es="Fundamentos de trabajo de campo">Fieldwork fundamentals</li><li data-en="Observing biodiversity" data-es="Observación de biodiversidad">Observing biodiversity</li></ul><dl class="org-dl"><div><dt data-en="For" data-es="Para">For</dt><dd data-en="All counselors (12)" data-es="Todo el equipo de consejería (12)">All counselors (12)</dd></div><div><dt data-en="Due date" data-es="Fecha límite">Due date</dt><dd data-en="June 1" data-es="1 de junio">June 1</dd></div></dl><p class="org-note" data-en="We help you choose the track on the first call." data-es="Te ayudamos a elegir la ruta en la primera llamada.">We help you choose the track on the first call.</p></div>
+                        <div class="org-panel" role="tabpanel" id="org-panel-4" aria-labelledby="org-tab-4" tabindex="0"><div class="org-panel-head"><h3 data-en="Your team’s progress" data-es="El avance de tu equipo">Your team’s progress</h3></div><ul class="org-rows"><li><span class="org-face" aria-hidden="true">MR</span><span class="org-who"><strong>Maya R.</strong><small data-en="Counselor" data-es="Consejera">Counselor</small></span><i class="org-bar" aria-hidden="true"><b style="width:100%"></b></i><span class="org-state" data-tone="done" data-en="Finished" data-es="Terminó">Finished</span></li><li><span class="org-face" aria-hidden="true">TL</span><span class="org-who"><strong>Theo L.</strong><small data-en="Trip leader" data-es="Guía de salidas">Trip leader</small></span><i class="org-bar" aria-hidden="true"><b style="width:50%"></b></i><span class="org-state" data-en="Half way" data-es="A la mitad">Half way</span></li><li><span class="org-face" aria-hidden="true">SK</span><span class="org-who"><strong>Sam K.</strong><small data-en="Counselor" data-es="Consejero">Counselor</small></span><i class="org-bar" aria-hidden="true"><b style="width:100%"></b></i><span class="org-state" data-tone="done" data-en="Finished" data-es="Terminó">Finished</span></li><li><span class="org-face" aria-hidden="true">JP</span><span class="org-who"><strong>Jo P.</strong><small data-en="Joined this week" data-es="Entró esta semana">Joined this week</small></span><i class="org-bar" aria-hidden="true"><b style="width:0%"></b></i><span class="org-state" data-tone="late" data-en="Not started" data-es="Sin empezar">Not started</span></li></ul><p class="org-note" data-en="Jo hasn’t started: a good moment to send a reminder." data-es="Jo no ha empezado: buen momento para recordárselo.">Jo hasn’t started: a good moment to send a reminder.</p></div>
+                    </div>
+                </div>
+                <p class="org-note" data-en="Screens with sample data." data-es="Pantallas con datos de ejemplo.">Screens with sample data.</p>
+            </div>
+        </section>
+
+        <section class="org-section" aria-labelledby="org-get-title">
+            <div class="d-wrap">
+                <div class="org-head"><h2 class="d-title" id="org-get-title" data-en="What your organization receives" data-es="Lo que recibe tu organización">What your organization receives</h2>
+                <p class="org-lead" data-en="We are finishing what says “In preparation” and we will confirm it with you before any pilot starts." data-es="Estamos terminando lo que dice «En preparación» y lo confirmaremos contigo antes de que empiece cualquier piloto.">We are finishing what says “In preparation” and we will confirm it with you before any pilot starts.</p></div>
+                <ul class="org-gets">
+                    <li><div class="org-get-head"><h3 data-en="A space for your camp" data-es="Un espacio para tu campamento">A space for your camp</h3></div><p data-en="One or several directors manage the team, the seats and the invitations." data-es="Una o varias personas dirigen el equipo, los asientos y las invitaciones.">One or several directors manage the team, the seats and the invitations.</p></li>
+                    <li><div class="org-get-head"><h3 data-en="Certificates anyone can verify" data-es="Certificados que cualquiera puede verificar">Certificates anyone can verify</h3></div><p data-en="Each person earns a certificate of completion with its own number." data-es="Cada persona obtiene un certificado de finalización con su propio folio.">Each person earns a certificate of completion with its own number.</p></li>
+                    <li><div class="org-get-head"><h3 data-en="Course assignments" data-es="Asignación de cursos">Course assignments</h3></div><p data-en="Decide who takes what, and by when." data-es="Decide quién toma qué, y para cuándo.">Decide who takes what, and by when.</p></li>
+                    <li><div class="org-get-head"><h3 data-en="Each person’s progress" data-es="El avance de cada persona">Each person’s progress</h3></div><p data-en="See who finished, who is behind and which topics to go over." data-es="Mira quién terminó, quién va atrasado y qué temas conviene repasar.">See who finished, who is behind and which topics to go over.</p></li>
+                    <li><div class="org-get-head"><h3 data-en="History and reports" data-es="Historial y reportes">History and reports</h3><span class="org-pill is-soft" data-en="In preparation" data-es="En preparación">In preparation</span></div><p data-en="Keep the record of what each person completed with you, even after they leave, and download a report for your board or owner." data-es="Conserva el registro de lo que cada persona completó contigo, aunque se vaya, y descarga un reporte para tu junta o tus dueños.">Keep the record of what each person completed with you, even after they leave, and download a report for your board or owner.</p></li>
+                    <li><div class="org-get-head"><h3 data-en="People to ask" data-es="Personas a quienes preguntar">People to ask</h3></div><p data-en="A kickoff call and answers within 1 business day. Questions don’t use up credits." data-es="Una llamada de inicio y respuestas en 1 día hábil. Las preguntas no gastan créditos.">A kickoff call and answers within 1 business day. Questions don’t use up credits.</p></li>
+                </ul>
+                <div class="org-privacy-split">
+                    <div><h3 data-en="What a director can see" data-es="Lo que puede ver quien dirige">What a director can see</h3><ul class="org-points"><li data-en="Name, email and the date each person joined" data-es="Nombre, correo y fecha en que entró cada persona">Name, email and the date each person joined</li><li data-en="In the courses you assign: progress, grades, topics to review, submitted work and certificates" data-es="En los cursos que asignes: avance, notas, temas por reforzar, trabajos entregados y certificados">In the courses you assign: progress, grades, topics to review, submitted work and certificates</li></ul></div>
+                    <div><h3 data-en="What stays private" data-es="Lo que sigue siendo privado">What stays private</h3><ul class="org-points is-closed"><li data-en="Each exam answer" data-es="Cada respuesta de los exámenes">Each exam answer</li><li data-en="Chats with Solara and personal notes" data-es="Los chats con Solara y los apuntes personales">Chats with Solara and personal notes</li><li data-en="Courses the person buys on their own" data-es="Los cursos que la persona compre por su cuenta">Courses the person buys on their own</li></ul></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="org-section is-alt" aria-labelledby="org-courses-title">
+            <div class="d-wrap org-split">
+                <div class="org-head"><h2 class="d-title" id="org-courses-title" data-en="What your team can learn" data-es="Lo que tu equipo puede aprender">What your team can learn</h2>
+                <p data-en="Short courses on field methods, nature and leading groups outdoors, made in Costa Rica for use anywhere. Your track only includes courses that are already open." data-es="Cursos cortos de métodos de campo, naturaleza y manejo de grupos al aire libre, hechos en Costa Rica para usarse en cualquier lugar. Tu ruta solo incluye cursos que ya estén abiertos.">Short courses on field methods, nature and leading groups outdoors, made in Costa Rica for use anywhere. Your track only includes courses that are already open.</p>
+                <a class="d-btn is-ghost" href="./catalogo.html" data-en="See the courses" data-es="Ver los cursos">See the courses</a></div>
+                <!-- La lista sale del catálogo real (org-landing.js): al abrir o archivar un curso cambia sola. -->
+                <ul class="org-courses" id="org-courses"></ul>
+            </div>
+        </section>
+
+        <section class="org-section" aria-labelledby="org-kinds-title">
+            <div class="d-wrap">
+                <h2 class="d-title" id="org-kinds-title" data-en="Made for people who work outdoors with groups" data-es="Para quienes trabajan al aire libre con grupos">Made for people who work outdoors with groups</h2>
+                <ul class="org-kinds" aria-labelledby="org-kinds-title">
+                    <li><strong data-en="Camps" data-es="Campamentos">Camps</strong><span data-en="Prepare counselors before they arrive and keep new staff on the same page all season." data-es="Prepara a tus consejeros antes de que lleguen y mantén al personal nuevo al día toda la temporada.">Prepare counselors before they arrive and keep new staff on the same page all season.</span></li>
+                    <li><strong data-en="Nature centers" data-es="Centros de naturaleza">Nature centers</strong><span data-en="Give guides and educators a method to observe biodiversity and explain it to visitors." data-es="Dales a guías y educadores un método para observar la biodiversidad y explicarla a quienes visitan.">Give guides and educators a method to observe biodiversity and explain it to visitors.</span></li>
+                    <li><strong data-en="Youth organizations" data-es="Organizaciones juveniles">Youth organizations</strong><span data-en="Help the people who lead young groups work on leadership, communication and teamwork outdoors." data-es="Ayuda a quienes acompañan a jóvenes a trabajar liderazgo, comunicación y equipo al aire libre.">Help the people who lead young groups work on leadership, communication and teamwork outdoors.</span></li>
+                    <li><strong data-en="Schools" data-es="Escuelas y colegios">Schools</strong><span data-en="Prepare teachers to plan field trips with learning goals and connect them with class." data-es="Prepara a docentes para planear giras con objetivos de aprendizaje y conectarlas con la clase.">Prepare teachers to plan field trips with learning goals and connect them with class.</span></li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="org-section is-alt" aria-labelledby="org-plans-title">
+            <div class="d-wrap org-pricing">
+                <div class="org-head"><h2 class="d-title" id="org-plans-title" data-en="A clear price for the size of your team" data-es="Un precio claro según el tamaño de tu equipo">A clear price for the size of your team</h2>
+                <fieldset class="org-pay"><legend class="sr-only" data-en="How would you pay?" data-es="¿Cómo pagarías?">How would you pay?</legend>
+                    <label><input type="radio" name="org-pay" value="quarter" checked><span data-en="By quarter" data-es="Por trimestre">By quarter</span></label>
+                    <label><input type="radio" name="org-pay" value="year" id="org-pay-year"><span data-en="By year, for less" data-es="Por año, y pagas menos">By year, for less</span></label></fieldset></div>
+                <ul class="org-cards org-plans">
+                    <li class="org-card org-plan">
+                        <h3>Essential</h3><p class="org-plan-for" data-en="For small camps that want their training in order." data-es="Para campamentos pequeños que quieren ordenar su formación.">For small camps that want their training in order.</p>
+                        <p class="org-price" data-pay="quarter"><strong>$49 USD</strong> <span data-en="a month" data-es="al mes">a month</span></p>
+                        <p class="org-bill" data-pay="quarter" data-en="Paid every 3 months: $147 USD" data-es="Se paga cada 3 meses: $147 USD">Paid every 3 months: $147 USD</p>
+                        <p class="org-price" data-pay="year"><strong>$499 USD</strong> <span data-en="a year" data-es="al año">a year</span></p>
+                        <p class="org-bill" data-pay="year" data-en="One payment. You save $89 USD compared with paying by quarter" data-es="Un solo pago. Ahorras $89 USD frente a pagar por trimestre">One payment. You save $89 USD compared with paying by quarter</p>
+                        <ul class="org-points"><li data-en="Up to 10 people" data-es="Hasta 10 personas">Up to 10 people</li><li data-en="$4.90 USD per person a month with every seat in use" data-es="$4.90 USD por persona al mes con todos los asientos en uso">$4.90 USD per person a month with every seat in use</li><li data-en="1 custom piece of work per quarter" data-es="1 trabajo a la medida por trimestre">1 custom piece of work per quarter</li></ul>
+                        <a class="d-btn is-ghost" href="#org-form" data-org-interest="training" data-org-plan="Essential" data-en="Ask about Essential" data-es="Preguntar por Essential">Ask about Essential</a>
+                    </li>
+                    <li class="org-card org-plan is-main">
+                        <h3>Professional</h3><p class="org-plan-for" data-en="For camps that renew part of their team every season." data-es="Para campamentos que renuevan parte de su equipo cada temporada.">For camps that renew part of their team every season.</p>
+                        <p class="org-price" data-pay="quarter"><strong>$89 USD</strong> <span data-en="a month" data-es="al mes">a month</span></p>
+                        <p class="org-bill" data-pay="quarter" data-en="Paid every 3 months: $267 USD" data-es="Se paga cada 3 meses: $267 USD">Paid every 3 months: $267 USD</p>
+                        <p class="org-price" data-pay="year"><strong>$909 USD</strong> <span data-en="a year" data-es="al año">a year</span></p>
+                        <p class="org-bill" data-pay="year" data-en="One payment. You save $159 USD compared with paying by quarter" data-es="Un solo pago. Ahorras $159 USD frente a pagar por trimestre">One payment. You save $159 USD compared with paying by quarter</p>
+                        <ul class="org-points"><li data-en="Up to 25 people" data-es="Hasta 25 personas">Up to 25 people</li><li data-en="$3.56 USD per person a month with every seat in use" data-es="$3.56 USD por persona al mes con todos los asientos en uso">$3.56 USD per person a month with every seat in use</li><li data-en="2 custom pieces of work per quarter" data-es="2 trabajos a la medida por trimestre">2 custom pieces of work per quarter</li></ul>
+                        <a class="d-btn is-primary" href="#org-form" data-org-interest="training" data-org-plan="Professional" data-en="Ask about Professional" data-es="Preguntar por Professional">Ask about Professional</a>
+                    </li>
+                    <li class="org-card org-plan">
+                        <h3>Institutional</h3><p class="org-plan-for" data-en="For larger teams that report to a board or an owner." data-es="Para equipos grandes que rinden cuentas a una junta o a sus dueños.">For larger teams that report to a board or an owner.</p>
+                        <p class="org-price" data-pay="quarter"><strong>$149 USD</strong> <span data-en="a month" data-es="al mes">a month</span></p>
+                        <p class="org-bill" data-pay="quarter" data-en="Paid every 3 months: $447 USD" data-es="Se paga cada 3 meses: $447 USD">Paid every 3 months: $447 USD</p>
+                        <p class="org-price" data-pay="year"><strong>$1,519 USD</strong> <span data-en="a year" data-es="al año">a year</span></p>
+                        <p class="org-bill" data-pay="year" data-en="One payment. You save $269 USD compared with paying by quarter" data-es="Un solo pago. Ahorras $269 USD frente a pagar por trimestre">One payment. You save $269 USD compared with paying by quarter</p>
+                        <ul class="org-points"><li data-en="Up to 50 people" data-es="Hasta 50 personas">Up to 50 people</li><li data-en="$2.98 USD per person a month with every seat in use" data-es="$2.98 USD por persona al mes con todos los asientos en uso">$2.98 USD per person a month with every seat in use</li><li data-en="4 custom pieces of work per quarter" data-es="4 trabajos a la medida por trimestre">4 custom pieces of work per quarter</li><li data-en="A review meeting every quarter" data-es="Una reunión de revisión cada trimestre">A review meeting every quarter</li></ul>
+                        <a class="d-btn is-ghost" href="#org-form" data-org-interest="training" data-org-plan="Institutional" data-en="Ask about Institutional" data-es="Preguntar por Institutional">Ask about Institutional</a>
+                    </li>
+                </ul>
+                <div class="org-every">
+                    <p><strong data-en="Every plan includes" data-es="Todos los planes incluyen">Every plan includes</strong> <span data-en="your camp’s space, the training track we agree with you, assignments, progress, certificates, reports, a kickoff call and questions without a set limit. Custom work means reviewing a document or program, designing your own track or an advisory meeting." data-es="el espacio de tu campamento, la ruta de formación que acordemos contigo, asignaciones, avance, certificados, reportes, una llamada de inicio y preguntas sin un límite fijo. Un trabajo a la medida es revisar un documento o programa, diseñar una ruta propia o tener una reunión de asesoría.">your camp’s space, the training track we agree with you, assignments, progress, certificates, reports, a kickoff call and questions without a set limit. Custom work means reviewing a document or program, designing your own track or an advisory meeting.</span></p>
+                    <p><span data-en="More than 50 people or several sites?" data-es="¿Más de 50 personas o varias sedes?">More than 50 people or several sites?</span> <a href="#org-form" data-org-interest="training" data-en="Tell us and we’ll prepare a proposal" data-es="Cuéntanos y preparamos una propuesta">Tell us and we’ll prepare a proposal</a>. <span data-en="Subscriptions are not open yet: for now, everything starts with a pilot." data-es="Las suscripciones todavía no están abiertas: por ahora, todo empieza con un piloto.">Subscriptions are not open yet: for now, everything starts with a pilot.</span></p>
+                </div>
+            </div>
+        </section>
+
+        <section class="org-section org-pilot" aria-labelledby="org-pilot-title">
+            <div class="d-wrap org-split">
+                <div class="org-head"><h2 class="d-title" id="org-pilot-title" data-en="Try it for 90 days with one team" data-es="Pruébalo 90 días con un equipo">Try it for 90 days with one team</h2>
+                <p data-en="One camp, up to 15 people and one training track, for 20% less than the plan you choose. It ends on its own: nothing renews unless you decide to continue." data-es="Un campamento, hasta 15 personas y una ruta de formación, con 20 % menos que el plan que elijas. Termina solo: nada se renueva si tú no decides seguir.">One camp, up to 15 people and one training track, for 20% less than the plan you choose. It ends on its own: nothing renews unless you decide to continue.</p>
+                <a class="d-btn is-primary" href="#org-form" data-org-interest="training" data-en="Request a 90-day pilot" data-es="Pedir un piloto de 90 días">Request a 90-day pilot</a></div>
+                <ol class="org-days">
+                    <li><strong data-en="Day 1" data-es="Día 1">Day 1</strong><span data-en="A 30-minute call to open your space, choose the track and invite your team." data-es="Una llamada de 30 minutos para abrir tu espacio, elegir la ruta e invitar a tu equipo.">A 30-minute call to open your space, choose the track and invite your team.</span></li>
+                    <li><strong data-en="During the pilot" data-es="Durante el piloto">During the pilot</strong><span data-en="Your staff learn at their own pace. You follow their progress and write to us whenever you need." data-es="Tu personal aprende a su ritmo. Sigues su avance y nos escribes cuando lo necesites.">Your staff learn at their own pace. You follow their progress and write to us whenever you need.</span></li>
+                    <li><strong data-en="Day 90" data-es="Día 90">Day 90</strong><span data-en="We review together who took part, who finished and what was useful. Then you decide." data-es="Revisamos juntos quién participó, quién terminó y qué sirvió. Después decides.">We review together who took part, who finished and what was useful. Then you decide.</span></li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="org-section is-alt" aria-labelledby="org-faq-title">
+            <div class="d-wrap org-split">
+                <div class="org-head"><h2 class="d-title" id="org-faq-title" data-en="Before you take it to your board" data-es="Antes de llevarlo a tu junta">Before you take it to your board</h2>
+                <p data-en="Share this with whoever signs off: what it is, what it costs, how the pilot works and what it doesn’t promise." data-es="Compártelo con quien da el visto bueno: qué es, cuánto cuesta, cómo funciona el piloto y qué no promete.">Share this with whoever signs off: what it is, what it costs, how the pilot works and what it doesn’t promise.</p>
+                    <p class="org-share"><button class="d-btn is-ghost" id="org-copy" type="button" data-en="Copy a summary for whoever approves it" data-es="Copiar un resumen para quien lo aprueba">Copy a summary for whoever approves it</button><a class="org-link" href="#org-form" data-en="Tell us what you need" data-es="Cuéntanos qué necesitas">Tell us what you need</a><span id="org-copy-status" role="status"></span></p></div>
+                <div class="org-faq">
+                    <details open><summary data-en="Does this replace our in-person orientation?" data-es="¿Esto reemplaza nuestra inducción presencial?">Does this replace our in-person orientation?</summary><p data-en="No. It covers the basics beforehand so you can use your time together to practice. Your camp’s own procedures are still taught by you." data-es="No. Cubre lo básico antes, para que el tiempo juntos sea para practicar. Los procedimientos propios de tu campamento los sigues enseñando tú.">No. It covers the basics beforehand so you can use your time together to practice. Your camp’s own procedures are still taught by you.</p></details>
+                    <details><summary data-en="Our season lasts three months. Why would we pay all year?" data-es="Nuestra temporada dura tres meses. ¿Por qué pagar todo el año?">Our season lasts three months. Why would we pay all year?</summary><p data-en="You don’t have to: you can pay by quarter. A year makes sense if you also want to prepare returning staff, bring people in early and plan the next season." data-es="No hace falta: puedes pagar por trimestre. El año conviene si también quieres preparar a quienes regresan, incorporar gente con tiempo y planear la próxima temporada.">You don’t have to: you can pay by quarter. A year makes sense if you also want to prepare returning staff, bring people in early and plan the next season.</p></details>
+                    <details><summary data-en="What happens when someone leaves?" data-es="¿Qué pasa cuando alguien se va?">What happens when someone leaves?</summary><p data-en="You remove them from the team and their seat is free. They keep their account and certificates, and you keep the record of what they completed with you." data-es="La sacas del equipo y su asiento queda libre. Esa persona conserva su cuenta y sus certificados, y tú conservas el registro de lo que completó contigo.">You remove them from the team and their seat is free. They keep their account and certificates, and you keep the record of what they completed with you.</p></details>
+                    <details><summary data-en="Is the certificate an official accreditation?" data-es="¿El certificado es una acreditación oficial?">Is the certificate an official accreditation?</summary><p data-en="No. It shows that the person completed the course and passed its exam, if it has one. It doesn’t license anyone to do an activity or guarantee that a camp meets safety rules or regulations." data-es="No. Muestra que la persona completó el curso y aprobó su examen, si lo tiene. No habilita a nadie para una actividad ni garantiza que un campamento cumpla normas de seguridad o reglamentos.">No. It shows that the person completed the course and passed its exam, if it has one. It doesn’t license anyone to do an activity or guarantee that a camp meets safety rules or regulations.</p></details>
+                    <details><summary data-en="Is there really no limit on questions?" data-es="¿De verdad las preguntas no tienen límite?">Is there really no limit on questions?</summary><p data-en="You can always write. Each plan sets aside time each month; if a camp goes well past it, answers take up to 3 business days until the next month begins. We never close the channel." data-es="Siempre puedes escribir. Cada plan reserva un tiempo al mes; si un campamento lo pasa por mucho, las respuestas tardan hasta 3 días hábiles hasta que empiece el mes siguiente. Nunca cerramos el canal.">You can always write. Each plan sets aside time each month; if a camp goes well past it, answers take up to 3 business days until the next month begins. We never close the channel.</p></details>
+                    <details><summary data-en="What if we stop paying?" data-es="¿Y si dejamos de pagar?">What if we stop paying?</summary><p data-en="You have 14 days to sort it out. After that your team can’t open lessons, but progress, certificates and reports are kept." data-es="Tienes 14 días para resolverlo. Después tu equipo no puede abrir las clases, pero el avance, los certificados y los reportes se conservan.">You have 14 days to sort it out. After that your team can’t open lessons, but progress, certificates and reports are kept.</p></details>
+                    <details><summary data-en="Can staff under 18 take part?" data-es="¿Pueden participar menores de 18 años?">Can staff under 18 take part?</summary><p data-en="Not yet. We are preparing a parent or guardian permission for ages 16 and 17." data-es="Todavía no. Estamos preparando un permiso de madre, padre o tutor para personas de 16 y 17 años.">Not yet. We are preparing a parent or guardian permission for ages 16 and 17.</p></details>
+                </div>
+            </div>
+        </section>
+
+        <!-- Lo que ya se puede hacer sin un plan: comprar cursos sueltos y pedir becas. -->
         <section class="org-section" aria-labelledby="org-today-title">
-            <div class="d-wrap org-today">
-                <h2 class="d-title" id="org-today-title" data-en="What your team can do today" data-es="Lo que tu equipo puede hacer hoy">What your team can do today</h2>
+            <div class="d-wrap org-split org-today">
+                <div class="org-head"><h2 class="d-title" id="org-today-title" data-en="Don’t need a plan yet?" data-es="¿Todavía no necesitas un plan?">Don’t need a plan yet?</h2>
+                <p class="org-today-lead" data-soon-en="Your team can take courses one by one, and schools can offer scholarships. Online payments open soon." data-soon-es="Tu equipo puede tomar cursos sueltos, y los colegios pueden ofrecer becas. Los pagos en línea se abren pronto." data-en="Your team can already take courses one by one, and schools can offer scholarships." data-es="Tu equipo ya puede tomar cursos sueltos, y los colegios pueden ofrecer becas.">Your team can already take courses one by one, and schools can offer scholarships.</p>
+                <p class="org-design"><strong data-en="Program design" data-es="Diseño de programas">Program design</strong> <span class="org-pill" data-en="Coming soon" data-es="Próximamente">Coming soon</span><br><span data-en="Help to plan outdoor activities and programs for your group and your place." data-es="Ayuda para planear actividades y programas al aire libre según tu grupo y tu lugar.">Help to plan outdoor activities and programs for your group and your place.</span></p></div>
                 <ul class="org-points">
                     <li data-en="Each person buys the course they need and pays only for that one, with PayPal." data-es="Cada persona compra el curso que necesita y paga solo ese, con PayPal." data-soon-en="Each person chooses the course they need and saves it in their cart. PayPal payments open soon, and they pay only for that course." data-soon-es="Cada persona elige el curso que necesita y lo guarda en su carrito. Los pagos con PayPal se abren pronto, y paga solo ese curso.">Each person buys the course they need and pays only for that one, with PayPal.</li>
                     <li data-en="They follow it at their own pace, on their phone or computer." data-es="Lo sigue a su ritmo, desde el celular o la computadora.">They follow it at their own pace, on their phone or computer.</li>
                     <li><span data-en="When they finish the lessons of a course, and pass its exam if it has one, they get a certificate of completion with a number anyone can verify, and they can add it to LinkedIn. It is not an official professional accreditation." data-es="Al terminar las clases de un curso, y aprobar su examen si lo tiene, recibe su certificado de finalización con un folio que cualquiera puede verificar, y lo puede agregar a LinkedIn. No es una acreditación profesional oficial.">When they finish the lessons of a course, and pass its exam if it has one, they get a certificate of completion with a number anyone can verify, and they can add it to LinkedIn. It is not an official professional accreditation.</span> <a href="./certificado.html" data-en="Verify a certificate" data-es="Verificar un certificado">Verify a certificate</a></li>
                     <li><span data-en="Schools and institutions can give scholarships to their best students: we agree on how many and which courses, and you get a code. Each student types it on the course page and takes it for free." data-es="Los colegios e instituciones pueden becar a sus mejores estudiantes: acordamos cuántas becas y qué cursos, y recibes un código. Cada estudiante lo escribe en la página del curso y lo toma gratis.">Schools and institutions can give scholarships to their best students: we agree on how many and which courses, and you get a code. Each student types it on the course page and takes it for free.</span> <a href="#org-form" data-org-interest="scholarships" data-en="Ask about scholarships" data-es="Preguntar por las becas">Ask about scholarships</a></li>
                 </ul>
-                <a class="d-btn is-ghost" href="./catalogo.html" data-en="See the courses" data-es="Ver los cursos">See the courses</a>
             </div>
         </section>
 
-        <section class="org-section is-alt" aria-labelledby="org-soon-title">
-            <div class="d-wrap">
-                <h2 class="d-title" id="org-soon-title" data-en="What we are preparing" data-es="Lo que estamos preparando">What we are preparing</h2>
-                <ul class="org-cards">
-                    <li class="org-card">
-                        <span class="org-pill" data-en="Coming soon" data-es="Próximamente">Coming soon</span>
-                        <h3 data-en="Staff training" data-es="Capacitación de equipos">Staff training</h3>
-                        <p data-en="Training for your staff with the field methods of the Solara courses." data-es="Formación para el personal de tu organización con los métodos de campo de los cursos de Solara.">Training for your staff with the field methods of the Solara courses.</p>
-                    </li>
-                    <li class="org-card">
-                        <span class="org-pill" data-en="Coming soon" data-es="Próximamente">Coming soon</span>
-                        <h3 data-en="Program design" data-es="Diseño de programas">Program design</h3>
-                        <p data-en="Help to plan outdoor activities and programs for your group and your place." data-es="Ayuda para planear actividades y programas al aire libre según tu grupo y tu lugar.">Help to plan outdoor activities and programs for your group and your place.</p>
-                    </li>
-                </ul>
-                <!-- Un mensaje para cada tipo de organización: lo que busca cada una, sin prometer lo que aún no existe. -->
-                <h3 class="org-kinds-title" id="org-kinds-title" data-en="For each kind of organization" data-es="Para cada tipo de organización">For each kind of organization</h3>
-                <ul class="org-kinds" aria-labelledby="org-kinds-title">
-                    <li><strong data-en="Camps" data-es="Campamentos">Camps</strong><span data-en="For directors and counselors who want to plan outdoor activities with a clear purpose and prepare each outing well." data-es="Para directores y consejeros que quieren programar actividades al aire libre con un propósito claro y preparar bien cada salida.">For directors and counselors who want to plan outdoor activities with a clear purpose and prepare each outing well.</span></li>
-                    <li><strong data-en="Nature centers" data-es="Centros de naturaleza">Nature centers</strong><span data-en="For guides and educators who want to observe biodiversity with a method and explain it to visitors." data-es="Para guías y educadores que quieren observar la biodiversidad con un método y explicarla a quienes visitan el lugar.">For guides and educators who want to observe biodiversity with a method and explain it to visitors.</span></li>
-                    <li><strong data-en="Youth organizations" data-es="Organizaciones juveniles">Youth organizations</strong><span data-en="For people who work with young people and want to develop leadership, communication and teamwork outdoors." data-es="Para quienes acompañan a jóvenes y quieren trabajar el liderazgo, la comunicación y el trabajo en equipo al aire libre.">For people who work with young people and want to develop leadership, communication and teamwork outdoors.</span></li>
-                    <li><strong data-en="Schools" data-es="Escuelas y colegios">Schools</strong><span data-en="For teachers who want to plan field trips with learning goals and connect them with what they teach." data-es="Para docentes que quieren preparar giras educativas con objetivos de aprendizaje y conectarlas con lo que enseñan.">For teachers who want to plan field trips with learning goals and connect them with what they teach.</span></li>
-                </ul>
-            </div>
-        </section>
-
-        <section class="org-section" aria-labelledby="org-contact-title">
+        <section class="org-section is-alt" aria-labelledby="org-contact-title">
             <div class="d-wrap org-contact">
                 <div class="org-contact-copy">
                     <h2 class="d-title" id="org-contact-title" data-en="Tell us what your organization needs" data-es="Cuéntanos qué necesita tu organización">Tell us what your organization needs</h2>
@@ -156,7 +290,7 @@
                         <legend data-en="What interests you?" data-es="¿Qué les interesa?">What interests you?</legend>
                         <p class="st-help" id="org-interest-help" data-en="You can pick more than one." data-es="Puedes marcar varias.">You can pick more than one.</p>
                         <div class="st-cards">
-                            <label class="st-card"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="16" height="16" rx="2"/><path d="M8.5 3v3M15.5 3v3M8 13l2.7 2.7L16 10.5"/></svg><span><b data-answer data-en="Staff training" data-es="Capacitación de equipos">Staff training</b><small data-en="Coming soon" data-es="Próximamente">Coming soon</small></span><input type="checkbox" name="interest" value="training"></label>
+                            <label class="st-card"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="16" height="16" rx="2"/><path d="M8.5 3v3M15.5 3v3M8 13l2.7 2.7L16 10.5"/></svg><span><b data-answer data-en="Staff training" data-es="Capacitación de equipos">Staff training</b><small data-en="90-day pilot" data-es="Piloto de 90 días">90-day pilot</small></span><input type="checkbox" name="interest" value="training"></label>
                             <label class="st-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 6.5 5.5-2 6 2.5 5.5-2v12.5l-5.5 2-6-2.5-5.5 2ZM9 4.5V17M15 7v12.5"/></svg><span><b data-answer data-en="Program design" data-es="Diseño de programas">Program design</b><small data-en="Coming soon" data-es="Próximamente">Coming soon</small></span><input type="checkbox" name="interest" value="design"></label>
                             <label class="st-card"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="5.5"/><path d="m8.5 13.5-1.5 7 5-2.5 5 2.5-1.5-7"/></svg><span><b data-answer data-en="Scholarships for students" data-es="Becas para estudiantes">Scholarships for students</b></span><input type="checkbox" name="interest" value="scholarships"></label>
                             <label class="st-card"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M8.5 20h7M10.5 8v5l4-2.5Z"/></svg><span><b data-answer data-en="The online courses" data-es="Los cursos en línea">The online courses</b></span><input type="checkbox" name="interest" value="courses"></label>
@@ -173,7 +307,7 @@
                     <fieldset class="st-step" data-step>
                         <legend data-en="Anything else we should know?" data-es="¿Algo más que debamos saber?">Anything else we should know?</legend>
                         <div class="org-fields">
-                            <label class="org-field"><span data-en="Your note (optional)" data-es="Tu nota (opcional)">Your note (optional)</span><textarea class="org-input" name="note" rows="3" maxlength="1000"></textarea></label>
+                            <label class="org-field"><span data-en="How do you train your staff today, and when does your season start? (optional)" data-es="¿Cómo capacitan hoy a su personal y cuándo empieza su temporada? (opcional)">How do you train your staff today, and when does your season start? (optional)</span><textarea class="org-input" name="note" rows="3" maxlength="1000"></textarea></label>
                             <div id="org-review"></div>
                             <p class="org-privacy"><span data-en="We use your details only to reply to this message." data-es="Usamos tus datos solo para responder este mensaje.">We use your details only to reply to this message.</span> <a href="./privacidad.html" data-en="Privacy policy" data-es="Política de privacidad">Privacy policy</a></p>
                         </div>

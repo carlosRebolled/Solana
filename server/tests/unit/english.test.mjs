@@ -325,7 +325,7 @@ test('cuentas, interesados, mensajes y correos: sin idioma, inglés; con idioma,
     const quick = (query) => quickStartRequest('google', new URL(`https://x.test/?${query}`)).language;
     assert.deepEqual([leadRequest(lead).language, leadRequest({ ...lead, language: 'es' }).language], ['en', 'es']);
     assert.deepEqual([storeUserRequest(staff).language, storeUserRequest({ ...staff, language: 'es' }).language], ['en', 'es']);
-    assert.deepEqual([feedbackRequest({ message: 'Hello there' }).language, mailRequest({ to: 'a@x.test', subject: 'Hi', body: 'Hello' }).language], ['en', 'en']);
+    assert.deepEqual([feedbackRequest({ message: 'Hello there', email: 'a@x.test' }).language, mailRequest({ to: 'a@x.test', subject: 'Hi', body: 'Hello' }).language], ['en', 'en']);
     assert.deepEqual([quick(''), quick('lang=en'), quick('lang=es')], ['en', 'en', 'es']);
     const env = createEnv();
     await User.createStatement(env.DB, { id: 'u1', email: 'u1@x.test', password_hash: 'x', first_name: 'Eva', last_name: 'Mora' }).run();

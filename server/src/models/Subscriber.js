@@ -10,11 +10,15 @@ export const Subscriber = {
                 language = excluded.language, status = 'active', consent_at = excluded.consent_at, updated_at = excluded.updated_at`)
         .bind(row.id, row.email, row.name, row.country ?? '', row.profession ?? '', row.interest ?? '', row.language, row.source, row.at),
 
+    // `user_id`: su cuenta, si tiene una con ese correo.
     async all(db) {
-        return (await db.prepare('SELECT id, email, name, country, profession, interest, language, source, status, consent_at, created_at FROM subscribers ORDER BY created_at DESC, id LIMIT 5000').all()).results;
+        return (await db.prepare(`SELECT s.id, s.email, s.name, s.country, s.profession, s.interest, s.language, s.source, s.status, s.consent_at, s.created_at,
+                (SELECT u.id FROM users u WHERE u.email = s.email) AS user_id FROM subscribers s ORDER BY s.created_at DESC, s.id LIMIT 5000`).all()).results;
     },
 
     filter: (data) => where([[data.q, matchesWords(['s.name', 's.email', 's.profession']), words(data.q)], [data.status, 's.status = ?', data.status], [data.interest, 's.interest = ?', data.interest]]),
+
+    findByEmail: (db, email) => db.prepare('SELECT id, email, name, language, status FROM subscribers WHERE email = ?').bind(email).first(),
 
     async setStatus(db, id, status, at) {
         return (await db.prepare('UPDATE subscribers SET status = ?, updated_at = ? WHERE id = ?').bind(status, at, id).run()).meta.changes;

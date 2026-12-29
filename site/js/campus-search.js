@@ -8,6 +8,7 @@ import { findWork } from './campus-assignments.js';
 import { courseMaterials } from './campus-materials.js';
 import { findOutings } from './campus-outings.js';
 import { readEntries } from './campus-planner.js';
+import { hubSections } from './campus-hubs.js';
 import { isPhone } from './campus-celular.js';
 import { clearField } from './feel.js';
 
@@ -33,15 +34,19 @@ const SECTIONS = {
     favoritos: [() => tr('Cursos y artículos con corazón', 'Courses and articles you liked'), 'corazon gustan likes heart liked wishlist'],
     notas: [() => tr('Tu cuaderno y las marcas de los videos', 'Your notebook and video marks'), 'apuntes libreta marcas notes notebook marks bookmarks'],
     chat: [() => tr('Pregunta lo que necesites', 'Ask whatever you need'), 'ayuda soporte contacto pregunta mensaje equipo llamada llamar agendar videollamada telefono help support contact question message team call schedule video phone'],
+    organizacion: [() => tr('Tu equipo y sus invitaciones', 'Your team and its invitations'), 'organizacion campamento equipo empleados invitar asientos director organization camp team staff invite seats'],
     perfil: [() => tr('Nombre, foto, correo, contraseña y sesiones', 'Name, photo, email, password and sessions'), 'cuenta contrasena clave correo foto nombre sesiones idioma datos account password email photo picture name sessions settings delete privacy'],
     creditos: [() => tr('Tu saldo y cómo ganar más', 'Your balance and how to earn more'), 'puntos descuento referidos invitar amigo saldo recompensas points discount referral invite friend balance rewards'],
     pagos: [() => tr('Recibos, pedidos y datos de facturación', 'Receipts, orders and billing details'), 'recibo factura pedido pago paypal reembolso devolucion comprobante receipt invoice order payment paypal refund billing purchase']
 };
-const sections = () => [...document.querySelectorAll('#campus-nav a[data-view]')].map((link) => {
-    const [about, synonyms = ''] = SECTIONS[link.dataset.view] ?? [];
-    const label = link.querySelector('span:not(.sr-only, .inbox-count)');
-    const names = [label?.textContent, label?.dataset.es, label?.dataset.en].join(' ');
-    return { href: link.getAttribute('href'), title: label?.textContent.trim() ?? '', meta: about?.() ?? '', names, synonyms };
+// De un grupo del menú salen sus pestañas, cada una con su nombre. Las notificaciones no tienen fila: están en la campana.
+const sections = () => [...document.querySelectorAll('#campus-nav a[data-view]:not([hidden])')].flatMap((link) => {
+    const { es, en } = link.querySelector('span:not(.sr-only, .inbox-count)').dataset;
+    const inside = hubSections(link.dataset.view);
+    return inside ? inside.map((tab) => ({ ...tab, group: `${es} ${en}` })) : [{ view: link.dataset.view, es, en }];
+}).concat({ view: 'notificaciones', es: 'Notificaciones', en: 'Notifications' }).map(({ view, es, en, group = '' }) => {
+    const [about, synonyms = ''] = SECTIONS[view] ?? [];
+    return { href: `#${view}`, title: tr(es, en), meta: about?.() ?? '', names: `${es} ${en} ${group}`, synonyms };
 });
 
 let tools = null; // { items, icon, lessonHref, courseHref, notes, marks, clock, orders, openCatalog, redraw }

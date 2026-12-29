@@ -174,8 +174,6 @@ body.home-ui #home-feedback .feedback-field textarea { min-height: 120px; paddin
 body.home-ui #home-feedback .feedback-field ::placeholder { color: color-mix(in srgb, var(--d-muted) 90%, transparent); }
 body.home-ui #home-feedback .feedback-field :is(input, select, textarea):focus { border-color: var(--d-accent); outline: 1px solid var(--d-accent); box-shadow: none; }
 body.home-ui #home-feedback .feedback-count { color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); }
-body.home-ui #home-feedback .feedback-check { gap: 10px; min-height: 44px; color: var(--d-text); font: 400 0.875rem/1.4 var(--d-font); }
-body.home-ui #home-feedback .feedback-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--d-accent); }
 body.home-ui #home-feedback .feedback-status { margin: 0; color: var(--d-text); font-size: 0.8125rem; }
 body.home-ui #home-feedback .feedback-privacy { margin: 0; color: var(--d-muted); font: 400 0.75rem/1.5 var(--d-font); }
 

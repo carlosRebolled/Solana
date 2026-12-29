@@ -50,7 +50,7 @@ function priceText({ state, price }, lang) {
     if (state === 'soon') return tr('Próximamente', 'Coming soon');
     if (!price) return price === 0 ? tr('Gratis', 'Free') : tr('Por confirmar', 'To be confirmed');
     const digits = Number.isInteger(price) ? 0 : 2;
-    return new Intl.NumberFormat(tr('es-CR', 'en-US'), { style: 'currency', currency: 'USD', currencyDisplay: 'code', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(price);
+    return `$${new Intl.NumberFormat(tr('es-CR', 'en-US'), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(price)}\u00a0USD`;
 }
 const prices = (course, lang) => Object.fromEntries(['course-price', 'buy-price', 'sticky-price'].map((id) => [id, priceText(course, lang)]));
 

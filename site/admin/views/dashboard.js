@@ -166,7 +166,7 @@ const CAN = [
 ];
 const CANNOT = [
     ['pricing', tr('Poner precios, abrir un Early Bird y marcar clases gratis.', 'Set prices, open an Early Bird and mark lessons as free.')], ['users', tr('Ver las cuentas de las personas y dar acceso a un curso.', 'See people’s accounts and give access to a course.')],
-    ['sales', tr('Ver pedidos, cupones y convenios, y hacer reembolsos.', 'See orders, coupons and agreements, and make refunds.')], ['leads', tr('Ver a los interesados.', 'See the waitlist.')],
+    ['sales', tr('Ver pedidos, cupones, convenios y organizaciones, y hacer reembolsos.', 'See orders, coupons, agreements and organizations, and make refunds.')], ['leads', tr('Ver a los interesados.', 'See the waitlist.')],
     ['mail', tr('Enviar correos.', 'Send emails.')], ['settings', tr('Cambiar los textos y los ajustes del sitio.', 'Change the site’s texts and settings.')]
 ];
 export function guide(permissions, open = false) {

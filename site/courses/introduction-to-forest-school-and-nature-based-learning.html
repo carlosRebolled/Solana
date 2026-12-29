@@ -57,10 +57,11 @@
             </nav>
             <div class="nav-actions">
                 <button class="d-icon-btn" id="open-cart" type="button" data-count="0"><span data-en="Cart" data-es="Carrito">Cart</span> <span id="cart-count">0</span></button>
-                <button class="d-settings-btn" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel" aria-label="Settings: language, color mode and accessibility"><span class="d-settings-icon" aria-hidden="true"></span><span class="d-settings-text">Settings</span></button>
+                <button class="d-settings-btn" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel" aria-label="Settings: color mode and accessibility" title="Settings"><span class="d-settings-icon" aria-hidden="true"></span><span class="d-settings-text">Settings</span></button><div class="d-lang has-thumb" id="language-switch" role="group" data-group="language" aria-label="Language" data-en-label="Language" data-es-label="Idioma"><span class="seg-thumb" aria-hidden="true" style="width: 31px; height: 30px; transform: translate(2px, 2px);"></span><button type="button" data-value="en" lang="en" aria-pressed="true" aria-label="English" title="English"><span class="d-flag" aria-hidden="true"></span><span class="d-lang-name" aria-hidden="true">English</span></button><button type="button" data-value="es" lang="es" aria-pressed="false" aria-label="Español" title="Español"><span class="d-flag" aria-hidden="true"></span><span class="d-lang-name" aria-hidden="true">Español</span></button></div>
+                
                 <a class="d-login" id="account-link" href="./login.html" aria-label="Sign in"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"></circle><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg><span class="account-label">Sign in</span></a><div id="account-menu" class="account-menu fx-drop" hidden="" role="group"></div>
                 <button class="d-menu-btn mobile-menu" id="navigation-toggle" type="button" aria-controls="main-navigation" aria-expanded="false" data-en="Menu" data-es="Menú">Menu</button>
-                <div class="d-settings fx-drop" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden="" aria-label="Language, color mode and accessibility settings"><select id="language"><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></div>
+                <div class="d-settings fx-drop" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden="" aria-label="Color mode and accessibility settings"><select id="language"><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></div>
             </div>
         </div>
     </header>
@@ -151,7 +152,7 @@
             <span class="status is-sample" data-state="available">Available</span></figure>
         <div class="course-card-body">
             <h3>Fieldwork fundamentals</h3>
-            <ul class="course-meta"><li>Beginner</li><li>2 lessons</li><li>USD&nbsp;39</li></ul>
+            <ul class="course-meta"><li>Beginner</li><li>2 lessons</li><li>$39&nbsp;USD</li></ul>
             
             <p class="teacher">Field guide</p>
         </div>
@@ -160,7 +161,7 @@
             <span class="status " data-state="presale" title="Opens on January 30, 2027">Early Bird</span></figure>
         <div class="course-card-body">
             <h3>Observing biodiversity</h3>
-            <ul class="course-meta"><li>Intermediate</li><li>2 lessons</li><li>USD&nbsp;29 <s>USD&nbsp;39</s></li></ul>
+            <ul class="course-meta"><li>Intermediate</li><li>2 lessons</li><li><span class="deal"><span class="deal-now">$29&nbsp;USD</span> <s class="deal-was"><span class="sr-only">Regular price: </span>$39&nbsp;USD</s> <b class="deal-save"><span class="sr-only">You save </span><span aria-hidden="true">−</span>25%</b></span></li></ul>
             
             <p class="teacher">Environmental education</p>
         </div>

@@ -103,15 +103,13 @@ test('las páginas estáticas funcionan: el curso se reproduce y el carrito resp
 test('cambiar a inglés lleva a la página en inglés y vuelve', async ({ page }) => {
     await page.goto('/cursos/sendero.html');
     await page.waitForLoadState('networkidle');
-    await page.locator('#settings-toggle').click();
-    await page.locator('#settings-panel [data-group="language"] [data-value="en"]').click();
+    await page.locator('#language-switch [data-value="en"]').click();
     await expect(page).toHaveURL(/courses\/reading-the-landscape/);
     await expect(page.locator('#course-title')).toContainText('Reading the landscape');
     await expect(page.locator('.buy-includes-title')).toHaveText('This course includes');
-    // El texto ya viene escrito en el HTML: se espera a que carguen los scripts antes de abrir «Configuración».
+    // El texto ya viene escrito en el HTML: se espera a que carguen los scripts antes de cambiar el idioma.
     await page.waitForLoadState('networkidle');
-    await page.locator('#settings-toggle').click();
-    await page.locator('#settings-panel [data-group="language"] [data-value="es"]').click();
+    await page.locator('#language-switch [data-value="es"]').click();
     await expect(page).toHaveURL(/cursos\/sendero/);
     await expect(page.locator('.buy-includes-title')).toHaveText('Este curso incluye');
 });
@@ -168,8 +166,7 @@ test.describe('sin idioma elegido', () => {
         await expect(page).toHaveTitle('Solara Field School | Outdoor education courses');
         await expect(page.locator('.d-settings-text')).toHaveText('Settings');
         await page.waitForLoadState('networkidle');
-        await page.locator('#settings-toggle').click();
-        await page.locator('#settings-panel [data-group="language"] [data-value="es"]').click();
+        await page.locator('#language-switch [data-value="es"]').click();
         await expect(page.locator('#hero-title')).toHaveText('Habilidades de campo para educadores ambientales y al aire libre');
         await expect(page).toHaveTitle('Solara Field School | Cursos de educación ambiental y al aire libre desde Costa Rica');
         await page.reload();
@@ -469,7 +466,7 @@ test('página 404: sale con su diseño en cualquier dirección que no exista, en
         await expect(page.locator('h1:visible'), route).toHaveText('No encontramos esta página');
         await expect(page.locator('#site-footer .d-footer-links a').first(), route).toBeVisible();
         // Los estilos, los scripts y los enlaces salen de la raíz aunque la dirección tenga carpetas.
-        expect(await page.evaluate(() => getComputedStyle(document.querySelector('.org-hero')).backgroundImage + getComputedStyle(document.querySelector('h1')).fontFamily), route).toContain('Newsreader');
+        expect(await page.evaluate(() => getComputedStyle(document.querySelector('.org-hero')).backgroundImage + getComputedStyle(document.querySelector('h1')).fontFamily), route).toContain('ZT Nature');
         await expect(page.locator('.org-actions a').first(), route).toHaveJSProperty('href', `${origin}/catalogo.html`);
     }
     await expect(page).toHaveTitle('Página no encontrada | Solara Field School');

@@ -51,7 +51,7 @@ export const EXPORTS = {
                 "(SELECT group_concat(coalesce(nullif(c.title_en, ''), i.title), ' · ') FROM order_items i LEFT JOIN courses c ON c.id = i.course_id WHERE i.order_id = o.id)"] }) }),
     // Los accesos de las personas que coinciden con los filtros de Personas.
     enrollments: report({ ability: 'users', files: ['accesos', 'access'], tables: 'enrollments e JOIN users u ON u.id = e.user_id LEFT JOIN courses c ON c.id = e.course_id', order: 'e.granted_at', filter: User.filter,
-        columns: from('enrollments', 'e', { email: 'u.email', full_name: 'u.full_name', course_name: ['c.title_es', "coalesce(nullif(c.title_en, ''), c.title_es)"] }) }),
+        columns: from('enrollments', 'e', { source: "CASE WHEN e.organization_id IS NULL THEN e.source ELSE 'organization' END", email: 'u.email', full_name: 'u.full_name', course_name: ['c.title_es', "coalesce(nullif(c.title_en, ''), c.title_es)"] }) }),
     // Interesados («Avísame»), con encabezados claros para importarlos en otra herramienta (por ejemplo, un CRM). Solo
     // quien aceptó novedades puede recibir otros mensajes además del aviso de su curso.
     leads: report({ ability: 'leads', files: ['interesados', 'waitlist'], tables: 'course_leads l JOIN courses c ON c.id = l.course_id', order: 'l.created_at', filter: CourseLead.filter,

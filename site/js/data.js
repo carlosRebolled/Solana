@@ -214,7 +214,7 @@ export let discountContactEmail = mailboxes.support;
 
 export const discountCodes = [
     { code: 'BIENVENIDA10', percent: 10, label: ['10 % de bienvenida', '10% welcome discount'] },
-    { code: 'CAMPO5', amount: 5, label: ['USD 5 de descuento', 'USD 5 off'] }
+    { code: 'CAMPO5', amount: 5, label: ['$5 USD de descuento', '$5 USD off'] }
 ];
 
 // Portada (index.html): presentación de la ruta «Primeros pasos en el campo».

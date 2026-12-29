@@ -7,7 +7,7 @@
 // alguno, la página muestra un aviso de borrador. Al cambiar el texto, cambia UPDATED; VERSION cambia solo con una
 // versión nueva del documento (también en server/src/config/legal.js).
 import { mailboxes as MAIL, rewardRules } from './data.js';
-import { lang, onLanguage, tr } from './ui.js';
+import { dollars, lang, onLanguage, tr } from './ui.js';
 import { PRIVACY_TOPIC } from './feedback.js';
 
 const VERSION = '1.0';
@@ -28,7 +28,7 @@ function contact(address) {
 const list = (items) => `<ul>${items.map((item) => `<li>${item}</li>`).join('')}</ul>`;
 const p = (text) => `<p>${text}</p>`;
 const number = (value) => new Intl.NumberFormat(lang() === 'en' ? 'en-US' : 'es-CR').format(value);
-const usd = (cents) => new Intl.NumberFormat(lang() === 'en' ? 'en-US' : 'es-CR', { style: 'currency', currency: 'USD', currencyDisplay: 'code' }).format(cents / 100);
+const usd = (cents) => dollars(cents / 100);
 
 // Quién responde, igual en las dos páginas.
 const provider = () => list([

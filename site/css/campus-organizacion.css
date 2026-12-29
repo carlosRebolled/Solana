@@ -1,0 +1,43 @@
+/* Campus: «Mi organización». Las filas y las tarjetas son las de sesiones (campus-universidad.css) y perfil (solara-campus.css). */
+html:root body.campus-ui .campus-nav a[hidden] { display: none !important; }
+html:root body.campus-ui #org-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; min-width: 0; }
+html:root body.campus-ui #org-body > * { margin-block: 0; }
+html:root body.campus-ui .org-join { max-width: 46rem; }
+html:root body.campus-ui .org-sees { display: grid; gap: 0.5rem; max-width: 70ch; margin: 0; padding-left: 1.25rem; color: var(--d-text); font: 400 0.9375rem/1.6 var(--d-font); }
+html:root body.campus-ui .org-sees li::marker { color: var(--d-accent); }
+html:root body.campus-ui .org-closed { max-width: none; color: var(--d-text); font: 400 0.9375rem/1.6 var(--d-font); }
+html:root body.campus-ui .org-link { display: flex; flex-wrap: wrap; gap: 0.625rem; }
+html:root body.campus-ui .org-link input { flex: 1 1 16rem; width: auto; min-width: 0; text-overflow: ellipsis; }
+html:root body.campus-ui #org-invite { display: grid; gap: 1rem; padding-top: 1.25rem; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui .org-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; grid-column: 2; }
+@container (min-width: 44rem) { html:root body.campus-ui .org-actions { grid-column: 3; justify-content: flex-end; } }
+
+/* Formación del equipo: cursos de la ruta, asignarlos y cómo va cada persona (campus-training.js). */
+html:root body.campus-ui #campus-main .session-list.org-track li { grid-template-columns: minmax(0, 1fr); }
+html:root body.campus-ui #campus-main .session-list.org-track li > .btn { grid-column: 1; justify-self: start; }
+html:root body.campus-ui .org-pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--d-line-strong); border-radius: 99px; color: var(--d-text); font: 600 0.75rem/1.5 var(--d-font); white-space: nowrap; }
+html:root body.campus-ui .org-pill[data-tone="done"] { border-color: var(--d-success); color: var(--d-success); }
+html:root body.campus-ui .org-pill[data-tone="late"] { border-color: var(--d-warning); color: var(--d-warning); }
+html:root body.campus-ui .org-track small + .org-pill { margin-top: 0.375rem; }
+html:root body.campus-ui #org-assign { display: grid; gap: 1.25rem; }
+html:root body.campus-ui #org-assign h3 { margin: 0; color: var(--d-text); font: 600 1.0625rem/1.4 var(--d-font); }
+html:root body.campus-ui .org-who { display: grid; gap: 0.5rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+html:root body.campus-ui .org-who legend { margin-bottom: 0.5rem; padding: 0; color: var(--d-text); font: 600 0.875rem/1.4 var(--d-font); }
+html:root body.campus-ui .org-people:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: 0.25rem 1rem; max-height: 20rem; margin-left: 1.75rem; overflow-y: auto; }
+html:root body.campus-ui .org-due { max-width: 16rem; }
+html:root body.campus-ui .org-summary { margin: 0 0 1rem; color: var(--d-text); font: 400 0.9375rem/1.6 var(--d-font); }
+html:root body.campus-ui .org-progress { grid-column: 2 / -1; min-width: 0; color: var(--d-text); font: 400 0.875rem/1.55 var(--d-font); }
+html:root body.campus-ui .org-progress summary { width: fit-content; padding: 0.375rem 0; color: var(--d-accent); font-weight: 600; cursor: pointer; }
+html:root body.campus-ui .org-course { display: grid; gap: 0.375rem; padding: 0.75rem 0; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui .org-course p { margin: 0; }
+html:root body.campus-ui .org-course p strong { display: inline; font-size: inherit; }
+html:root body.campus-ui .org-course-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; }
+html:root body.campus-ui .org-meter { display: block; height: 6px; border-radius: 99px; background: var(--d-line); overflow: hidden; }
+html:root body.campus-ui .org-meter i { display: block; height: 100%; border-radius: inherit; background: var(--d-accent); }
+html:root body.campus-ui .org-works { display: grid; gap: 0.125rem; margin: 0; padding: 0; list-style: none; }
+/* Van dentro de una fila de .session-list, que da su forma a toda «li» de adentro. */
+html:root body.campus-ui #campus-main .session-list .org-works li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.125rem 0; border: 0; }
+@container (min-width: 32rem) {
+    html:root body.campus-ui #campus-main .session-list.org-track li { grid-template-columns: minmax(0, 1fr) auto; }
+    html:root body.campus-ui #campus-main .session-list.org-track li > .btn { grid-column: 2; }
+}

@@ -1,0 +1,155 @@
+/* ── Organizaciones: la página que vende Solara para equipos ──
+   Se suma a solara-organizaciones.css (cabecera, tarjetas, lista con marcas y formulario). Aquí: la lista de personal sobre la foto,
+   las preguntas de quien dirige, el recorrido por pasos, los planes, el piloto y las dudas. */
+body.org-page .org-main { overflow-x: clip; }
+body.org-page .org-main .d-title { max-width: 24ch; }
+body.org-page .org-head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--d-s2); }
+body.org-page .org-head > p { max-width: 62ch; margin: 0; color: var(--d-muted); font: 400 1.0625rem/1.6 var(--d-font); }
+body.org-page .org-section .org-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--d-s4); }
+@media (min-width: 1025px) {
+    body.org-page .org-section .org-split { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px clamp(40px, 4vw, 64px); align-items: start; }
+    body.org-page .org-section .org-split.org-today { grid-template-rows: auto; }
+    body.org-page .org-split.org-today .org-points { grid-row: 1; }
+}
+body.org-page .org-pill.is-soft { border-style: dashed; color: var(--d-text); white-space: nowrap; }
+body.org-page .org-note { margin: 0; color: var(--d-muted); font: 400 0.875rem/1.55 var(--d-font); }
+
+/* Cabecera: la lista de personal de temporada se apoya en la foto. */
+body.org-page .org-facts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 8px 0 0; padding: 0; list-style: none; color: var(--d-muted); font: 500 0.875rem/1.5 var(--d-font); }
+body.org-page .org-facts li { display: flex; align-items: center; gap: 8px; }
+body.org-page .org-facts li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--d-accent); }
+body.org-page .org-hero-art { position: relative; display: grid; min-height: 30rem; }
+body.org-page .org-hero-art .org-hero-photo { grid-area: 1 / 1; }
+body.org-page .org-roster { grid-area: 1 / 1; align-self: end; z-index: 1; margin: 0 clamp(16px, 2.4vw, 32px) clamp(16px, 2.4vw, 32px); padding: 20px 24px 12px; border: 1px solid var(--d-line-strong); border-radius: 20px; background: var(--d-card); box-shadow: var(--d-shadow); }
+body.org-page .org-roster figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; padding-bottom: 12px; }
+body.org-page .org-roster figcaption strong { color: var(--d-text); font: 400 1.25rem/1.3 var(--d-font-title); }
+body.org-page .org-roster figcaption span { color: var(--d-muted); font: 400 0.75rem/1.4 var(--d-font); }
+body.org-page :is(.org-roster ul, .org-rows) { margin: 0; padding: 0; list-style: none; }
+body.org-page :is(.org-roster, .org-rows) li { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(48px, 88px) 6.2em; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--d-line); font: 400 0.8125rem/1.35 var(--d-font); }
+body.org-page .org-face { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--d-accent) 18%, transparent); color: var(--d-text); font: 600 0.75rem/1 var(--d-font); }
+body.org-page .org-who { display: grid; min-width: 0; color: var(--d-text); }
+body.org-page .org-who strong { font-weight: 600; }
+body.org-page .org-who small { color: var(--d-muted); font-size: 0.75rem; }
+body.org-page .org-bar { display: block; height: 6px; overflow: hidden; border-radius: 99px; background: var(--d-line-strong); }
+body.org-page .org-bar b { display: block; height: 100%; border-radius: inherit; background: var(--d-accent); }
+body.org-page .org-state { color: var(--d-muted); font-weight: 500; text-align: right; }
+body.org-page .org-state[data-tone="done"] { color: var(--d-accent); font-weight: 600; }
+body.org-page .org-state[data-tone="late"] { color: var(--d-text); font-weight: 600; }
+
+/* Lo que dice quien dirige y, debajo, lo que lo resuelve. */
+body.org-page .org-asks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 28px 32px; margin: 0; padding: 0; list-style: none; }
+body.org-page .org-asks p { margin: 0; color: var(--d-muted); font: 400 1rem/1.55 var(--d-font); }
+body.org-page .org-asks .org-ask { margin-bottom: 8px; color: var(--d-text); font: 400 1.3125rem/1.3 var(--d-font-title); text-wrap: balance; }
+
+/* Recorrido: los pasos a la izquierda y su pantalla a la derecha. */
+body.org-page .org-tour { display: grid; gap: 24px; width: 100%; }
+body.org-page .org-tabs { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+body.org-page .org-tabs button { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: start; gap: 14px; box-sizing: border-box; width: 100%; height: 100%; padding: 16px 18px; border: 1px solid transparent; border-radius: var(--d-radius-btn); background: transparent; color: var(--d-text); text-align: left; cursor: pointer; transition: background-color .2s, border-color .2s; }
+body.org-page .org-tabs button:hover { background: color-mix(in srgb, var(--d-accent) 8%, transparent); }
+body.org-page .org-tabs button[aria-selected="true"] { border-color: var(--d-line-strong); background: var(--d-card-alt); }
+body.org-page .org-tabs button:focus-visible, body.org-page .org-panel:focus-visible, body.org-page .org-faq summary:focus-visible { outline: 2px solid var(--d-ring); outline-offset: 2px; }
+body.org-page .org-num { display: grid; place-items: center; box-sizing: border-box; width: 34px; height: 34px; border: 1px solid var(--d-line-strong); border-radius: 50%; font: 600 0.875rem/1 var(--d-font); }
+body.org-page [aria-selected="true"] .org-num { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); }
+body.org-page .org-tabs strong { display: block; font: 600 1rem/1.4 var(--d-font); }
+body.org-page .org-tabs small { display: block; color: var(--d-muted); font: 400 0.875rem/1.5 var(--d-font); }
+body.org-page .org-panels { display: grid; gap: 16px; min-width: 0; }
+body.org-page .org-panel { display: flex; flex-direction: column; gap: 20px; box-sizing: border-box; min-width: 0; padding: clamp(20px, 2.6vw, 36px); border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: var(--d-card-alt); }
+body.org-page .org-tour.is-ready .org-panels > * { grid-area: 1 / 1; }
+body.org-page .org-tour.is-ready .org-panel:not(.is-on) { visibility: hidden; opacity: 0; }
+body.org-page .org-tour.is-ready .org-panel.is-on { opacity: 1; transition: opacity .25s; }
+@media (min-width: 1025px) { body.org-page .org-tour { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 4vw, 64px); align-items: center; } }
+body.org-page .org-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+body.org-page .org-panel h3 { margin: 0; color: var(--d-text); font: 400 1.5rem/1.25 var(--d-font-title); }
+body.org-page .org-panel .org-note { margin-top: auto; }
+body.org-page .org-dl { display: grid; margin: 0; }
+body.org-page .org-dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 24px; padding: 11px 0; border-top: 1px solid var(--d-line); }
+body.org-page .org-dl dt { color: var(--d-muted); font: 400 0.9375rem/1.5 var(--d-font); }
+body.org-page .org-dl dd { margin: 0; color: var(--d-text); font: 600 0.9375rem/1.5 var(--d-font); }
+body.org-page .org-fake-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); color: var(--d-text); font: 400 0.875rem/1.4 var(--d-font); }
+body.org-page .org-fake-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.org-page .org-fake-link b { flex: none; padding: 8px 14px; border-radius: 10px; background: var(--d-accent); color: var(--d-accent-ink); font-weight: 600; }
+body.org-page :is(.org-invites, .org-checks) { margin: 0; padding: 0; list-style: none; }
+body.org-page .org-invites li { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid var(--d-line); color: var(--d-text); font: 400 0.9375rem/1.5 var(--d-font); }
+body.org-page .org-invites b { color: var(--d-accent); font-weight: 600; }
+body.org-page .org-invites b[data-tone="late"] { color: var(--d-muted); }
+body.org-page .org-checks { display: grid; gap: 10px; }
+body.org-page .org-checks li { position: relative; padding: 12px 16px 12px 46px; border: 1px solid var(--d-accent); border-radius: var(--d-radius-btn); color: var(--d-text); font: 500 0.9375rem/1.5 var(--d-font); }
+body.org-page .org-checks li::before { content: ""; position: absolute; top: 1.35em; left: 18px; width: 12px; height: 6px; border-bottom: 2px solid var(--d-accent); border-left: 2px solid var(--d-accent); transform: rotate(-45deg); }
+
+/* Lo que recibe la organización, y lo que se ve y no se ve de cada persona. */
+body.org-page .org-gets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 32px clamp(28px, 3vw, 48px); width: 100%; margin: 8px 0 0; padding: 0; list-style: none; }
+body.org-page .org-get-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 6px; }
+body.org-page .org-gets h3, body.org-page .org-privacy-split h3 { margin: 0; color: var(--d-text); font: 600 1.0625rem/1.4 var(--d-font); }
+body.org-page .org-gets p { margin: 0; color: var(--d-muted); font: 400 0.9375rem/1.6 var(--d-font); }
+body.org-page .org-privacy-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 28px clamp(28px, 4vw, 64px); box-sizing: border-box; width: 100%; margin-top: 16px; padding: clamp(20px, 2.6vw, 36px); border: 1px solid var(--d-line); border-radius: var(--d-radius); background: var(--d-card); }
+body.org-page .org-privacy-split > div { display: grid; align-content: start; gap: 14px; }
+body.org-page .org-points.is-closed li::before { top: .72em; height: 0; border-left: 0; transform: none; }
+
+/* Cursos del catálogo. */
+body.org-page .org-courses { margin: 0; padding: 0; list-style: none; }
+body.org-page .org-courses a { display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; min-height: 44px; padding: 12px 0; border-top: 1px solid var(--d-line); color: var(--d-text); font: 500 1rem/1.4 var(--d-font); text-decoration: none; }
+body.org-page .org-courses li:last-child a { border-bottom: 1px solid var(--d-line); }
+body.org-page .org-courses a:hover strong { text-decoration: underline; text-underline-offset: .2em; }
+body.org-page .org-courses strong { font-weight: 500; }
+body.org-page .org-courses span { flex: none; color: var(--d-muted); font: 500 0.8125rem/1.4 var(--d-font); }
+body.org-page .org-courses [data-open] span { color: var(--d-accent); font-weight: 600; }
+
+/* Planes: pagar por trimestre o por año cambia el precio de los tres (sin JavaScript también). */
+body.org-page .org-pricing > .org-head { flex-flow: row wrap; align-items: end; justify-content: space-between; gap: 16px 32px; width: 100%; }
+body.org-page .org-pay { display: flex; margin: 0; padding: 4px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn); }
+body.org-page .org-pay label { position: relative; cursor: pointer; }
+body.org-page .org-pay input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+body.org-page .org-pay label > span { display: flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 12px; color: var(--d-text); font: 600 0.875rem/1.3 var(--d-font); }
+body.org-page .org-pay input:checked + span { background: var(--d-accent); color: var(--d-accent-ink); }
+body.org-page .org-pay input:focus-visible + span { outline: 2px solid var(--d-ring); outline-offset: 2px; }
+body.org-page .org-pricing:not(:has(#org-pay-year:checked)) [data-pay="year"], body.org-page .org-pricing:has(#org-pay-year:checked) [data-pay="quarter"] { display: none; }
+@media (min-width: 900px) { body.org-page .org-plans { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+body.org-page .org-plan { gap: 12px; }
+body.org-page .org-plan.is-main { border: 2px solid var(--d-accent); }
+body.org-page .org-plan .org-plan-for { min-height: 3.1em; }
+body.org-page .org-plan .org-price { margin-top: 8px; color: var(--d-text); font: 400 0.9375rem/1.3 var(--d-font); }
+body.org-page .org-price strong { font: 400 2.25rem/1.1 var(--d-font-title); letter-spacing: -.02em; }
+body.org-page .org-plan .org-bill { min-height: 3.1em; font-size: 0.875rem; }
+body.org-page .org-plan .org-points { align-self: stretch; margin-bottom: 12px; padding-top: 16px; border-top: 1px solid var(--d-line); }
+body.org-page .org-plan .org-points li { font-size: 0.9375rem; }
+body.org-page .org-plan .d-btn { align-self: stretch; margin-top: auto; }
+body.org-page .org-every { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 16px clamp(28px, 4vw, 64px); width: 100%; }
+body.org-page .org-every p { margin: 0; color: var(--d-muted); font: 400 0.9375rem/1.65 var(--d-font); }
+body.org-page .org-every strong { color: var(--d-text); font-weight: 600; }
+body.org-page .org-every a:not(.d-btn) { color: var(--d-text); font-weight: 600; text-underline-offset: .2em; }
+body.org-page .org-share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 8px; color: var(--d-text); }
+
+/* Piloto: tres momentos en una línea de tiempo. */
+body.org-page .org-days { margin: 0; padding: 0; list-style: none; }
+body.org-page .org-days li { position: relative; display: grid; gap: 4px; padding: 0 0 28px 36px; }
+body.org-page .org-days li:last-child { padding-bottom: 0; }
+body.org-page .org-days li::before { content: ""; position: absolute; top: 7px; left: 0; width: 14px; height: 14px; box-sizing: border-box; border: 2px solid var(--d-accent); border-radius: 50%; }
+body.org-page .org-days li:last-child::before { background: var(--d-accent); }
+body.org-page .org-days li:not(:last-child)::after { content: ""; position: absolute; top: 25px; bottom: -3px; left: 6px; width: 2px; background: var(--d-line-strong); }
+body.org-page .org-days strong { color: var(--d-text); font: 400 1.375rem/1.3 var(--d-font-title); }
+body.org-page .org-days span { max-width: 60ch; color: var(--d-muted); font: 400 1rem/1.6 var(--d-font); }
+
+/* Dudas antes de decidir. */
+body.org-page .org-faq details { border-top: 1px solid var(--d-line); }
+body.org-page .org-faq details:last-child { border-bottom: 1px solid var(--d-line); }
+body.org-page .org-faq summary { position: relative; min-height: 28px; padding: 16px 40px 16px 0; color: var(--d-text); font: 600 1.0625rem/1.45 var(--d-font); cursor: pointer; list-style: none; }
+body.org-page .org-faq summary::-webkit-details-marker { display: none; }
+body.org-page .org-faq summary::after { content: ""; position: absolute; top: 1.55em; right: 8px; width: 9px; height: 9px; border-right: 2px solid var(--d-accent); border-bottom: 2px solid var(--d-accent); transform: rotate(45deg); transition: transform .2s; }
+body.org-page .org-faq [open] summary::after { transform: translateY(4px) rotate(225deg); }
+body.org-page .org-faq p { max-width: 66ch; margin: 0; padding: 0 40px 20px 0; color: var(--d-muted); font: 400 1rem/1.65 var(--d-font); }
+body.org-page .org-design { font-size: 0.9375rem !important; }
+body.org-page .org-design strong { color: var(--d-text); font-weight: 600; }
+body.org-page .org-design .org-pill { margin-left: 6px; }
+
+@media (max-width: 640px) {
+    html:root body.org-page #main .org-hero-photo { display: none; }
+    body.org-page .org-hero-art { min-height: 0; }
+    body.org-page .org-roster { margin: 0; padding: 16px 16px 8px; box-shadow: none; }
+    body.org-page :is(.org-roster, .org-rows) li { grid-template-columns: 34px minmax(0, 1fr) auto; }
+    body.org-page :is(.org-roster, .org-rows) .org-bar { display: none; }
+    body.org-page .org-pay { width: 100%; box-sizing: border-box; }
+    body.org-page .org-pay label { flex: 1; }
+    body.org-page .org-pay label > span { justify-content: center; padding: 4px 8px; text-align: center; }
+    body.org-page .org-plan :is(.org-plan-for, .org-bill) { min-height: 0; }
+    body.org-page .org-tabs button { padding: 12px; }
+}

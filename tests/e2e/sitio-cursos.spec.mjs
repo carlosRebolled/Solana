@@ -94,7 +94,7 @@ test.describe('catálogo', () => {
         await open(page, '/catalogo.html');
         const stops = page.locator('.cat-stop');
         await expect(stops).toHaveCount(3);
-        await expect(stops.nth(0)).toContainText('Disponible · USD 39');
+        await expect(stops.nth(0)).toContainText('Disponible · $39 USD');
         await expect(stops.nth(1)).toContainText('Se abre el 30 de enero de 2027');
         await expect(stops.nth(2)).toContainText('Próximamente');
         // El camino termina en la última parada.

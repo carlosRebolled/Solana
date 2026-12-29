@@ -16,6 +16,8 @@ export const SETTING_DEFAULTS = {
     texts: {},
     // Preguntas frecuentes y testimonios de la portada (ver site/js/home-content.js). null: los que trae el sitio.
     faq: null,
+    // Boletín: avisar por correo de cada artículo nuevo del blog (se cambia en el panel → Interesados → Boletín). `since`: desde cuándo cuentan.
+    newsletterAuto: { enabled: true, since: null },
     testimonials: null,
     discountContactEmail: 'support@solarafieldschool.com',
     // Créditos (no se pueden pasar a otra persona). creditCents: cuánto vale 1 crédito al pagar, en
