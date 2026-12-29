@@ -482,7 +482,7 @@ test('organizaciones: página propia que explica la oferta en orden, marca lo qu
     await expect(page.locator('h1')).toHaveText('Deja de capacitar a tu personal desde cero cada temporada');
     await expect(page.locator('#main-navigation a[href="./organizaciones.html"]')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('.org-plan h3')).toHaveText(['Essential', 'Professional', 'Institutional']);
-    await expect(page.locator('.org-pill')).toHaveText(['En preparación', 'Próximamente']);
+    await expect(page.locator('.org-pill')).toHaveText(['Próximamente']);
     await expect(page.locator('.org-today .org-points li')).toHaveCount(4);
     await expect(page.locator('.org-mail')).toHaveAttribute('href', /^mailto:support@solarafieldschool\.com\?subject=/);
     // El orden de las preguntas de quien compra: el problema, qué pasa cuando alguien se va, cómo funciona, qué recibe, para quién, cuánto cuesta, cómo empezar y las dudas.
