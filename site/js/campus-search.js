@@ -34,13 +34,17 @@ const SECTIONS = {
     favoritos: [() => tr('Cursos y artículos con corazón', 'Courses and articles you liked'), 'corazon gustan likes heart liked wishlist'],
     notas: [() => tr('Tu cuaderno y las marcas de los videos', 'Your notebook and video marks'), 'apuntes libreta marcas notes notebook marks bookmarks'],
     chat: [() => tr('Pregunta lo que necesites', 'Ask whatever you need'), 'ayuda soporte contacto pregunta mensaje equipo llamada llamar agendar videollamada telefono help support contact question message team call schedule video phone'],
+    estudiantes: [() => tr('Cómo va cada persona de tu equipo', 'How each person on your team is doing'), 'estudiantes alumnos equipo personal avance atrasados students staff progress overdue'],
+    calificaciones: [() => tr('Las notas de tu equipo por curso', 'Your team’s grades by course'), 'notas calificaciones promedio examenes grades scores average exams'],
+    asignaciones: [() => tr('Quién toma cada curso y para cuándo', 'Who takes each course and by when'), 'asignar cursos fecha limite assign courses due date'],
+    diplomas: [() => tr('Los certificados de tu equipo', 'Your team’s certificates'), 'certificados diplomas folio certificates verify'],
     organizacion: [() => tr('Tu equipo y sus invitaciones', 'Your team and its invitations'), 'organizacion campamento equipo empleados invitar asientos director organization camp team staff invite seats'],
     perfil: [() => tr('Nombre, foto, correo, contraseña y sesiones', 'Name, photo, email, password and sessions'), 'cuenta contrasena clave correo foto nombre sesiones idioma datos account password email photo picture name sessions settings delete privacy'],
     creditos: [() => tr('Tu saldo y cómo ganar más', 'Your balance and how to earn more'), 'puntos descuento referidos invitar amigo saldo recompensas points discount referral invite friend balance rewards'],
     pagos: [() => tr('Recibos, pedidos y datos de facturación', 'Receipts, orders and billing details'), 'recibo factura pedido pago paypal reembolso devolucion comprobante receipt invoice order payment paypal refund billing purchase']
 };
 // De un grupo del menú salen sus pestañas, cada una con su nombre. Las notificaciones no tienen fila: están en la campana.
-const sections = () => [...document.querySelectorAll('#campus-nav a[data-view]:not([hidden])')].flatMap((link) => {
+const sections = () => [...new Map([...document.querySelectorAll('.campus-nav:not([hidden]) a[data-view], #campus-nav a[data-view]:not([hidden])')].map((link) => [link.dataset.view, link])).values()].flatMap((link) => {
     const { es, en } = link.querySelector('span:not(.sr-only, .inbox-count)').dataset;
     const inside = hubSections(link.dataset.view);
     return inside ? inside.map((tab) => ({ ...tab, group: `${es} ${en}` })) : [{ view: link.dataset.view, es, en }];

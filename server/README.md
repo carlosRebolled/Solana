@@ -323,8 +323,9 @@ Migración 0011, `src/models/Agreement.js`, `src/services/AgreementService.js` y
 
 Migración 0024, `src/models/Organization.js`, `src/services/OrganizationService.js`, `src/policies/OrganizationPolicy.js` y los controladores `OrganizationController.js` (campus) y `admin/OrganizationController.js` (panel).
 
-- **En el panel**, en **Organizaciones** (permiso de ventas), se crea la organización con su plan, sus asientos y su fecha de fin, y se invita a quien la dirige. Todavía no hay cobro: se activa a mano.
+- **En el panel**, en **Organizaciones** (permiso de ventas), se crea la organización con su plan, sus asientos y su fecha de fin, y se invita a quien la dirige. La lista muestra el enlace de quien dirige, mientras no se use ni venza, y el del equipo, con botón para copiarlos. Todavía no hay cobro: se activa a mano.
 - **En el campus**, «Mi organización» (`#organizacion`) solo sale a quien está en un equipo. Quien dirige comparte un enlace o invita por correo, nombra a otras personas para dirigir y saca a quien se va.
+- **Los dos campus** (`site/js/campus-space.js`). Es la misma página con otro menú y otro inicio. Quien dirige ve resumen, `#estudiantes`, `#calificaciones`, `#asignaciones`, `#diplomas` y su equipo (`campus-direction.js`); quien pertenece al equipo, sus cursos asignados, fechas y tareas (`campus-team-home.js`). El selector de arriba del menú lleva al campus personal, que sigue completo. En la demostración hay un equipo inventado (`demo-team.js`).
 - **Invitación.** `#organizacion/<enlace>` dice de quién es y qué verá la organización, y pide aceptarlo. Sin sesión, pasa antes por el acceso.
 - **Asientos.** Cada persona del equipo ocupa uno; quien dirige, solo si también toma cursos. Al salir alguien, el asiento queda libre y esa persona conserva su cuenta y sus certificados.
 - **Ruta y asignaciones** (migración 0025, `OrganizationCourse.js` y `TeamTrainingService.js`). En el panel se elige qué cursos abiertos puede usar cada organización; quien dirige los asigna a todo el equipo (también a quien entre después) o a unas personas, con fecha límite. A cada quien le llega un aviso a su campus.
@@ -881,6 +882,13 @@ DELETE FROM enrollments WHERE organization_id IS NOT NULL;
 DROP VIEW open_enrollments; DROP INDEX idx_enrollments_organization; ALTER TABLE enrollments DROP COLUMN organization_id;
 DROP TABLE organization_assignments; DROP TABLE organization_courses;
 DELETE FROM d1_migrations WHERE name = '0025_organization_courses.sql';
+```
+
+**Migración 0026** (`0026_invitation_links.sql`). Guarda el enlace de cada invitación sin usar para poder copiarlo otra vez en el panel; se borra al aceptarla. Para deshacerla, primero la versión anterior del Worker y después:
+
+```sql
+ALTER TABLE organization_invitations DROP COLUMN token;
+DELETE FROM d1_migrations WHERE name = '0026_invitation_links.sql';
 ```
 
 ## Boletín

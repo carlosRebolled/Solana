@@ -52,12 +52,16 @@ export async function index({ el, query }) {
         if (!button || !id) return;
         const organization = list.find((item) => item.id === id);
         if (button.matches('[data-edit]')) return edit(organization);
-        if (button.matches('[data-detail]')) return openWith(button, () => Organizations.find(id), (detail) => dialog(organizationDetail(detail, courses), { onSubmit: async ({ email }) => { showInvite(await Organizations.inviteDirector(id, email)); refresh(); } }));
+        if (button.matches('[data-detail]')) return openWith(button, () => Organizations.find(id), (detail) => {
+            dialog(organizationDetail(detail, courses), { onSubmit: async ({ email }) => { showInvite(await Organizations.inviteDirector(id, email)); refresh(); } });
+            document.querySelectorAll('#organization-links, #organization-invitations').forEach(bindCopy);
+        });
         if (button.matches('[data-delete]') && await confirmAction(tr(`Se borrará ${organization.name}. Si alguien ya entró a su equipo, solo se desactiva y su historial se conserva.`, `${organization.name} will be deleted. If anyone has already joined its team, it will only be deactivated and its history will be kept.`), { label: tr('Borrar organización', 'Delete organization'), title: tr('¿Borrar la organización?', 'Delete the organization?') })) {
             await busy(button, async () => { const result = await Organizations.remove(id); toast(result.disabled ? tr('Organización desactivada (ya tenía equipo).', 'Organization deactivated (it already had a team).') : tr('Organización borrada.', 'Organization deleted.')); refresh(); });
         }
     });
     bindRowMenus(el);
+    bindCopy(el.querySelector('tbody'));
     if (!list.length) return;
     bindListSearch(el);
     bindFilters(el, 'organizaciones');

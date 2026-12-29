@@ -179,3 +179,25 @@ test('el recibo de demostración se lee bien en el tema claro', async ({ page })
     await expect(line).toBeVisible();
     expect(await contrast(line)).toBeGreaterThan(4.5);
 });
+
+for (const [width, height] of [[1910, 960], [1440, 800], [1280, 640]]) {
+    test(`al bajar en el chat a ${width}×${height}, la conversación acompaña pero no tapa «Qué esperar»`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await demo(page, '#chat', { 'solara-language': '["es"]' });
+        const chat = page.locator('#chat-slot > .chat-box');
+        const expected = page.locator('.chat-side-box').last();
+        await expect(page.locator('#call-card button').first()).toBeVisible();
+        for (const part of [0, 0.25, 0.5, 0.75, 1]) {
+            await page.evaluate((share) => scrollTo({ top: (document.documentElement.scrollHeight - innerHeight) * share, behavior: 'instant' }), part);
+            expect((await box(chat)).bottom, `bajando ${part * 100} %`).toBeLessThanOrEqual((await box(expected)).top);
+        }
+    });
+}
+
+test('en el chat, el botón del archivo va junto al de enviar', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await demo(page, '#chat');
+    const [clip, send] = [await box(page.locator('#chat-slot .chat-clip')), await box(page.locator('#chat-slot .chat-send'))];
+    expect(send.left - clip.right).toBeGreaterThanOrEqual(0);
+    expect(send.left - clip.right).toBeLessThanOrEqual(12);
+});

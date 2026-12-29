@@ -7,20 +7,22 @@ import { Organization } from '../../models/Organization.js';
 import * as organizations from '../../services/OrganizationService.js';
 import { directorRequest, organizationRequest } from '../../requests/organizations.js';
 
+const originOf = (request) => new URL(request.url).origin;
+
 async function found(env, id) {
     return (await Organization.find(env.DB, id)) ?? (() => { throw notFound('Organización no encontrada.'); })();
 }
 
 export async function index(request, env) {
     await authorize(env, request, 'sales');
-    return json({ organizations: (await Organization.all(env.DB)).map(Organization.serialize) });
+    return json({ organizations: (await Organization.all(env.DB)).map((row) => organizations.withLinks(originOf(request), row)) });
 }
 
 export async function show(request, env, { id }) {
     await authorize(env, request, 'sales');
     const organization = await found(env, id);
     const [members, invitations] = await Promise.all([Organization.members(env.DB, id), Organization.invitations(env.DB, id)]);
-    return json({ organization: Organization.serialize(organization), members: members.map((row) => ({ ...row, seat: Boolean(row.seat) })), invitations });
+    return json({ organization: organizations.withLinks(originOf(request), organization), members: members.map((row) => ({ ...row, seat: Boolean(row.seat) })), invitations: invitations.map((row) => organizations.invitationView(originOf(request), row)) });
 }
 
 export async function save(request, env, params) {
@@ -42,7 +44,7 @@ export async function save(request, env, params) {
 export async function inviteDirector(request, env, { id }) {
     const user = await authorize(env, request, 'sales');
     const organization = await found(env, id);
-    const result = await organizations.invite(env, { origin: new URL(request.url).origin, organization, by: user, ...directorRequest(await readJson(request)), language: languageOf(request) });
+    const result = await organizations.invite(env, { origin: originOf(request), organization, by: user, ...directorRequest(await readJson(request)), language: languageOf(request) });
     await audit(env, request, user, 'organization.invite', id, { people: result.invited.length, role: 'director' });
     return json(result, { status: 201 });
 }
