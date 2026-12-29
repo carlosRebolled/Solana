@@ -1081,7 +1081,7 @@ test('campus: catálogo y pagos dentro del campus, sin enlaces que regresen al s
     await demoLogin(page);
     await expect(page).toHaveURL(/campus.html/);
     // El menú lateral está organizado por secciones y ningún enlace sale del campus: «Volver a la página principal» está en el pie.
-    await expect(page.locator('.campus-nav-label')).toHaveText(['Aprendizaje', 'Recursos', 'Cuenta']);
+    await expect(page.locator('#campus-nav .campus-nav-label')).toHaveText(['Aprendizaje', 'Recursos', 'Cuenta']);
     await expect(page.locator('#campus-site-link')).toHaveText('Volver a la página principal');
     const external = await page.$$eval('#campus-side a:not(.solo-celular a), #campus-main a', (links) => links.map((link) => link.getAttribute('href')).filter((href) => href && !href.startsWith('#') && !href.startsWith('./clase.html')));
     expect(external).toEqual([]);

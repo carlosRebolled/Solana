@@ -54,7 +54,7 @@ async function server(page, hash, { change = (item) => item, access = ['campo'],
 test('la lista agrupa las tareas, filtra por tipo y el menú dice cuántas faltan', async ({ page }) => {
     await demo(page, '#tareas');
     await expect(page.locator('[data-group="todo"] h3, [data-group="todo"] .work-row strong')).toHaveText(['Ejemplo: quiz del cuaderno de campo', 'Ejemplo: tu primera página', 'Ejemplo: cómo te sientes con tu cuaderno']);
-    await expect(page.locator('a[data-view="tareas"]')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('.campus-nav:not([hidden]) a[data-view="tareas"]')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('[data-work-count]').first()).toHaveText('3');
     await page.getByRole('button', { name: /Trabajos escritos/ }).click();
     await expect(page.locator('.work-first h3')).toHaveText('Ejemplo: tu primera página');
