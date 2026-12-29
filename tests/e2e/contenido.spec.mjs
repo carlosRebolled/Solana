@@ -51,10 +51,10 @@ const headContent = (page, selector) => page.$$eval(selector, (nodes) => nodes.m
 
 test.describe('blog y artículo', () => {
     test('artículo de la demostración: descripción y dirección canónica propias, en los dos idiomas', async ({ page }) => {
-        await page.goto('/articulo.html?post=cuaderno-de-campo');
+        await page.goto('/article.html?post=cuaderno-de-campo');
         await expect(page.locator('#blog-article h1')).toHaveText('Cómo empezar un cuaderno de campo');
         expect(await headContent(page, 'meta[name="description"]')).toEqual(['Qué anotar, en qué orden y cómo usar tus notas después. Una guía para llenar tu primera página.']);
-        expect(await headContent(page, 'link[rel="canonical"]')).toEqual(['https://solarafieldschool.com/articulo?post=cuaderno-de-campo']);
+        expect(await headContent(page, 'link[rel="canonical"]')).toEqual(['https://solarafieldschool.com/article?post=cuaderno-de-campo']);
         await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
         await setLanguage(page, 'en');
         await expect(page).toHaveTitle('How to start a field notebook | Solara Field School');
@@ -63,7 +63,7 @@ test.describe('blog y artículo', () => {
     });
 
     test('artículo que no existe: lo dice en la pestaña, en el idioma elegido, y no sale en los buscadores', async ({ page }) => {
-        await page.goto('/articulo.html?post=no-existe');
+        await page.goto('/article.html?post=no-existe');
         await expect(page.locator('h1')).toHaveText('Artículo no encontrado');
         await expect(page).toHaveTitle('Artículo no encontrado | Solara Field School');
         expect(await headContent(page, 'meta[name="robots"]')).toEqual(['noindex']);
@@ -74,8 +74,8 @@ test.describe('blog y artículo', () => {
     });
 
     test('título y descripción para buscadores: usa los del panel y las etiquetas que el servidor ya escribió', async ({ page }) => {
-        await withServer(page, { head: '<link rel="canonical" href="https://solarafieldschool.com/articulo?post=aves-al-amanecer">' });
-        await page.goto('/articulo.html?post=aves-al-amanecer');
+        await withServer(page, { head: '<link rel="canonical" href="https://solarafieldschool.com/article?post=aves-al-amanecer">' });
+        await page.goto('/article.html?post=aves-al-amanecer');
         await expect(page.locator('#blog-article h1')).toHaveText('Aves al amanecer');
         await expect(page).toHaveTitle('Cómo observar aves al amanecer | Solara Field School');
         expect(await headContent(page, 'meta[name="description"]')).toEqual(['Guía corta para escuchar y anotar aves.']);
@@ -85,7 +85,7 @@ test.describe('blog y artículo', () => {
         await expect(page).toHaveTitle('Birds at dawn | Solara Field School');
         expect(await headContent(page, 'meta[name="description"]')).toEqual(['What to listen for in the first hour of light.']);
         // Un artículo sin los campos nuevos se ve como antes.
-        await page.goto('/articulo.html?post=sin-extras');
+        await page.goto('/article.html?post=sin-extras');
         await expect(page).toHaveTitle('Artículo anterior | Solara Field School');
         await expect(page.locator('.article-cover')).toHaveAttribute('alt', '');
         await expect(page.locator('.article-sources')).toHaveCount(0);
@@ -93,7 +93,7 @@ test.describe('blog y artículo', () => {
 
     test('fecha: el día en que se publicó en Costa Rica, no el de UTC', async ({ page }) => {
         await withServer(page);
-        await page.goto('/articulo.html?post=aves-al-amanecer');
+        await page.goto('/article.html?post=aves-al-amanecer');
         await expect(page.locator('.article-meta time')).toHaveText('15 de diciembre de 2026');
         await expect(page.locator('.article-meta time')).toHaveAttribute('datetime', '2026-12-15');
         await page.goto('/blog.html');
@@ -104,7 +104,7 @@ test.describe('blog y artículo', () => {
     test('portada con texto alternativo y «Fuentes» al final, con las direcciones como enlaces seguros', async ({ page }) => {
         await withServer(page);
         await page.setViewportSize({ width: 320, height: 640 });
-        await page.goto('/articulo.html?post=aves-al-amanecer');
+        await page.goto('/article.html?post=aves-al-amanecer');
         await expect(page.locator('.article-cover')).toHaveAttribute('alt', 'Un cuaderno "abierto" junto al sendero');
         const sources = page.locator('.article-body > :last-child');
         await expect(sources.getByRole('heading', { name: 'Fuentes' })).toBeVisible();
@@ -132,7 +132,7 @@ test.describe('blog y artículo', () => {
         await page.locator('#blog-search').fill('aves');
         await expect(page.locator('#blog-results')).toHaveText('No pudimos cargar los artículos.');
         // En el artículo no se dice que no existe ni se pide que salga de los buscadores.
-        await page.goto('/articulo.html?post=aves-al-amanecer');
+        await page.goto('/article.html?post=aves-al-amanecer');
         await expect(page.locator('h1')).toHaveText('No pudimos cargar el artículo');
         await expect(page).toHaveTitle('No pudimos cargar el artículo | Solara Field School');
         await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
@@ -164,7 +164,7 @@ test.describe('blog y artículo', () => {
         let release;
         const arrived = new Promise((resolve) => { release = resolve; });
         await page.route('**/js/app.js', async (route) => { await arrived; await route.continue(); });
-        await page.goto('/articulo.html?post=cuaderno-de-campo', { waitUntil: 'commit' });
+        await page.goto('/article.html?post=cuaderno-de-campo', { waitUntil: 'commit' });
         await expect.poll(() => page.evaluate(() => document.querySelector('#site-footer')?.getBoundingClientRect().top >= innerHeight), { message: 'el pie empieza fuera de la pantalla' }).toBe(true);
         await expect(page.locator('#blog-article')).toBeEmpty();
         release();
@@ -198,7 +198,7 @@ test.describe('artículo sin JavaScript', () => {
     test.use({ javaScriptEnabled: false });
 
     test('el aviso se ve sin bajar', async ({ page }) => {
-        await page.goto('/articulo.html?post=cuaderno-de-campo');
+        await page.goto('/article.html?post=cuaderno-de-campo');
         await expect(page.locator('main noscript p')).toHaveText('Enable JavaScript to read this article.');
         await expect(page.locator('main noscript p')).toBeInViewport();
     });
@@ -237,7 +237,7 @@ test.describe('boletín', () => {
     });
 
     test('la baja desde un correo se confirma con un botón', async ({ page }) => {
-        await page.goto('/blog.html?baja=abc');
+        await page.goto('/blog.html?unsubscribe=abc');
         await expect(page.locator('#blog-newsletter')).toBeHidden();
         const box = page.locator('#newsletter-leave');
         await expect(box).toBeInViewport();
@@ -326,7 +326,7 @@ test.describe('«Escríbenos»', () => {
 
     test('con servidor: la respuesta dice si podremos contestar, y el pedido de ejemplo es como los reales', async ({ page }) => {
         await withServer(page);
-        await page.goto('/#escribenos');
+        await page.goto('/#write-to-us');
         const form = page.locator('#home-feedback form');
         const send = async () => {
             const [request] = await Promise.all([page.waitForRequest('**/api/feedback'), form.locator('.feedback-submit').click()]);
@@ -346,7 +346,7 @@ test.describe('«Escríbenos»', () => {
     });
 
     test('elegir qué quieres hacer no avanza solo: se pasa con «Continuar»', async ({ page }) => {
-        await page.goto('/#escribenos');
+        await page.goto('/#write-to-us');
         const form = page.locator('#home-feedback form');
         for (const kind of ['Necesito ayuda', 'comentario', 'comentario']) {
             await form.locator('.feedback-kind', { hasText: kind }).click();
@@ -361,7 +361,7 @@ test.describe('«Escríbenos»', () => {
     test('con la sesión abierta se responde al correo de la cuenta, que ya sale puesto', async ({ page }) => {
         await withServer(page);
         await page.route('**/api/me', (route) => route.fulfill({ json: { user: { id: 'u1', name: 'Ana Mora', email: 'ana@example.com', role: 'student', enrollments: [], orders: [] }, state: {} } }));
-        await page.goto('/#escribenos');
+        await page.goto('/#write-to-us');
         const form = page.locator('#home-feedback form');
         await write(form, { message: '¿Los cursos tienen horario fijo?' });
         const email = form.locator('[name="email"]');
@@ -377,7 +377,7 @@ test.describe('«Escríbenos»', () => {
     });
 
     test('cada error queda unido a su campo y se quita al corregirlo', async ({ page }) => {
-        await page.goto('/#escribenos');
+        await page.goto('/#write-to-us');
         const form = page.locator('#home-feedback form');
         const [message, email] = ['message', 'email'].map((name) => form.locator(`[name="${name}"]`));
         await next(form);
@@ -494,7 +494,7 @@ test.describe('«Escríbenos»', () => {
     }
 
     test('un enlace que abre la Ayuda lleva el foco a la pregunta y lo recibe de vuelta al cerrar', async ({ page }) => {
-        await page.goto('/privacidad.html');
+        await page.goto('/privacy.html');
         const link = page.locator('.legal-body section').filter({ hasText: 'Tus derechos' }).getByRole('link', { name: '«Escríbenos»' });
         await link.press('Enter');
         await expect(page.locator('#help-pane-write [name="topic"]:checked')).toBeFocused();
@@ -505,7 +505,7 @@ test.describe('«Escríbenos»', () => {
 
     test('datos personales: tema propio, con el plazo de la política, y se envía con ese tema', async ({ page }) => {
         await withServer(page);
-        await page.goto('/privacidad.html');
+        await page.goto('/privacy.html');
         // Desde la política de privacidad, el formulario se abre con el tema ya elegido.
         await page.locator('.legal-body section').filter({ hasText: 'Tus derechos' }).getByRole('link', { name: '«Escríbenos»' }).click();
         const form = page.locator('#help-pane-write form');
@@ -529,14 +529,14 @@ test.describe('«Escríbenos»', () => {
 });
 
 test('datos personales en la demostración: dice que el mensaje no se envía y da el correo', async ({ page }) => {
-    await page.goto('/privacidad.html');
+    await page.goto('/privacy.html');
     await page.locator('.legal-body section').filter({ hasText: 'Tus derechos' }).getByRole('link', { name: '«Escríbenos»' }).click();
     const hint = page.locator('#help-pane-write .feedback-hint');
     await expect(hint).toHaveText(/^En esta demostración el mensaje no se envía\..*privacy@solarafieldschool\.com/);
 });
 
 test('certificado: cambiar de idioma conserva el folio escrito y su error', async ({ page }) => {
-    await page.goto('/certificado.html');
+    await page.goto('/certificate.html');
     await page.locator('#verify-code').fill('SFS-7K3');
     await setLanguage(page, 'en');
     await expect(page.locator('h1')).toHaveText('Verify a certificate');
@@ -560,9 +560,9 @@ test('favoritos sin sesión: «Iniciar sesión» devuelve a la misma página', a
         await page.locator(heart).first().click();
         return page.locator('#fav-login a');
     };
-    const back = async (link) => new URL(await link.getAttribute('href'), 'http://x/').searchParams.get('volver');
+    const back = async (link) => new URL(await link.getAttribute('href'), 'http://x/').searchParams.get('next');
     // Direcciones limpias, como las del servidor: login.js solo vuelve a páginas con «.html».
-    expect(await back(await signInFrom('/catalogo?escuela=biodiversidad', '#catalog-results [data-favorite]'))).toBe('./catalogo.html?escuela=biodiversidad');
+    expect(await back(await signInFrom('/catalog?school=biodiversidad', '#catalog-results [data-favorite]'))).toBe('./catalog.html?school=biodiversidad');
     expect(await back(await signInFrom('/', '#course-list [data-favorite]'))).toBe('./index.html');
     // La ficha de un curso está en otra carpeta: se vuelve a la ficha general del mismo curso.
     await (await signInFrom('/courses/observing-biodiversity.html', '#related-courses [data-favorite]')).click();
@@ -571,7 +571,7 @@ test('favoritos sin sesión: «Iniciar sesión» devuelve a la misma página', a
     await page.fill('#login-email', 'estudiante@ejemplo.com');
     await page.fill('#login-password', 'demostracion');
     await page.locator('#login-form button[type=submit]').click();
-    await expect(page).toHaveURL(/\/curso(\.html)?\?curso=biodiversidad$/);
+    await expect(page).toHaveURL(/\/course(\.html)?\?course=biodiversidad$/);
     await expect(page.locator('h1:visible')).toHaveText('Observación de biodiversidad');
     // El corazón que se tocó antes de entrar queda guardado, y se dice.
     await expect(page.locator('#fav-login')).toContainText(/está en tus favoritos|is in your favorites/);
@@ -588,7 +588,7 @@ test('favorito guardado al volver de iniciar sesión: el aviso sale en el idioma
     await page.locator('#login-form button[type=submit]').click();
     await expect(page).toHaveURL(/campus/);
     await page.evaluate(() => sessionStorage.setItem('solara-fav-pending', JSON.stringify(['campo', 'Fundamentos de trabajo de campo'])));
-    await page.goto('/catalogo.html');
+    await page.goto('/catalog.html');
     const notice = page.locator('#fav-login');
     await expect(notice).toContainText('«Fundamentos de trabajo de campo» está en tus favoritos.');
     await notice.hover(); // con el puntero encima no se va

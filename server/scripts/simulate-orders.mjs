@@ -127,7 +127,7 @@ async function main() {
     const result = simulationSql(courses);
     execute(result.sql);
     console.log(`Listo: ${result.people} personas y ${result.orders} pedidos simulados en la base local (cursos: ${courses.map((course) => course.id).join(', ')}).`);
-    console.log('Míralos en http://localhost:8787/admin.html#/pedidos. Para borrarlos: npm.cmd run server:simulate -- --clean');
+    console.log('Míralos en http://localhost:8787/admin.html#/orders. Para borrarlos: npm.cmd run server:simulate -- --clean');
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await main();

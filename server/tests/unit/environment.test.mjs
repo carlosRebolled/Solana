@@ -69,12 +69,12 @@ async function captureLog(action) {
 test('desarrollo: el enlace llega por la terminal, dura 1 hora y sirve para elegir la contraseña', async () => {
     const env = await shop();
     const lines = await captureLog(() => requestPasswordReset(env, 'http://127.0.0.1:8787', '1.1.1.1', 'ana@example.test'));
-    const link = lines.join('\n').match(/http:\/\/127\.0\.0\.1:8787\/login\.html\?restablecer=\S+/)?.[0];
+    const link = lines.join('\n').match(/http:\/\/127\.0\.0\.1:8787\/login\.html\?reset=\S+/)?.[0];
     assert.ok(link, 'el enlace aparece en la terminal');
     const reset = await env.DB.prepare("SELECT expires_at FROM password_resets WHERE user_id = 'ana'").first();
     const minutes = (Date.parse(reset.expires_at) - Date.now()) / 60000;
     assert.ok(minutes > 55 && minutes <= 60, `vence en una hora (${minutes.toFixed(1)} min)`);
-    await resetPassword(env, { token: new URL(link).searchParams.get('restablecer'), password: 'nueva-clave-123' });
+    await resetPassword(env, { token: new URL(link).searchParams.get('reset'), password: 'nueva-clave-123' });
 });
 
 test('no revela qué correos existen: con un correo desconocido o una cuenta desactivada no pasa nada', async () => {
@@ -112,10 +112,10 @@ test('producción con correo: llega un correo en el idioma de la cuenta con un e
     assert.match(mail.subject, /Choose a new password/);
     assert.match(mail.text, /expires in 1 hour/);
     assert.equal(mail.html.includes('<b>Mora'), false, 'el nombre se escapa en el HTML');
-    const link = mail.text.match(/https:\/\/x\.test\/login\.html\?restablecer=\S+/)?.[0];
+    const link = mail.text.match(/https:\/\/x\.test\/login\.html\?reset=\S+/)?.[0];
     assert.ok(link);
     assert.ok(mail.html.includes(link), 'el botón lleva el mismo enlace');
-    await resetPassword(env, { token: new URL(link).searchParams.get('restablecer'), password: 'nueva-clave-123' });
+    await resetPassword(env, { token: new URL(link).searchParams.get('reset'), password: 'nueva-clave-123' });
 });
 
 test('producción con correo: no se envía nada a correos sin cuenta, y un fallo del envío no cambia la respuesta', async () => {
@@ -130,7 +130,7 @@ test('producción con correo: no se envía nada a correos sin cuenta, y un fallo
     console.error = (...args) => errors.push(args.join(' '));
     try { await requestPasswordReset(broken, 'https://x.test', '1.1.1.1', 'ana@example.test'); } finally { console.error = original; }
     assert.match(errors.join('\n'), /E_SENDER_DOMAIN_NOT_CONFIGURED/, 'el motivo queda en los registros del Worker');
-    assert.equal(errors.join('\n').includes('restablecer='), false, 'el enlace nunca se escribe en los registros');
+    assert.equal(errors.join('\n').includes('reset='), false, 'el enlace nunca se escribe en los registros');
 });
 
 test('desarrollo con MAIL_FROM: además del enlace en la terminal, se envía el correo (simulado por wrangler dev)', async () => {
@@ -138,7 +138,7 @@ test('desarrollo con MAIL_FROM: además del enlace en la terminal, se envía el 
     const EMAIL = fakeMailer();
     const env = await shop({ EMAIL, MAIL_FROM: 'no-responder@x.test' });
     const lines = await captureLog(() => requestPasswordReset(env, 'http://127.0.0.1:8787', '1.1.1.1', 'ana@example.test'));
-    assert.match(lines.join('\n'), /restablecer=/);
+    assert.match(lines.join('\n'), /reset=/);
     assert.equal(EMAIL.sent.length, 1);
     assert.match(EMAIL.sent[0].subject, /Elige una nueva contraseña/);
 });

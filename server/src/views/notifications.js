@@ -11,10 +11,10 @@ function quoted(titles, language) {
     return new Intl.ListFormat(language, { type: 'conjunction' }).format(names);
 }
 const opens = (date) => (date ? { es: `Sus clases se abren el ${day(date, 'es')}.`, en: `Its lessons open on ${day(date, 'en')}.` } : null);
-const lesson = (id, number = 1) => `./campus.html#curso/${id}/${number}`;
+const lesson = (id, number = 1) => `./campus.html#course/${id}/${number}`;
 
 export const welcome = () => ({
-    kind: 'welcome', link: './campus.html#catalogo',
+    kind: 'welcome', link: './campus.html#catalog',
     title_es: 'Te damos la bienvenida a Solara', title_en: 'Welcome to Solara',
     body_es: 'Aquí te avisaremos de tus compras, tus cursos y tus certificados.', body_en: 'This is where we will let you know about your purchases, courses and certificates.'
 });
@@ -27,20 +27,20 @@ export function purchase(courses, { free = false } = {}) {
     if (ready.length) { es.push(`Ya tienes acceso a ${quoted(ready.map((course) => course.title_es), 'es')}.`); en.push(`You now have access to ${quoted(ready.map((course) => course.title_en), 'en')}.`); }
     for (const course of waiting) { es.push(`Reservaste «${course.title_es}». ${opens(course.opens).es}`); en.push(`You reserved “${course.title_en}”. ${opens(course.opens).en}`); }
     return {
-        kind: 'purchase', link: ready.length === 1 && !waiting.length ? lesson(ready[0].id) : './campus.html#cursos',
+        kind: 'purchase', link: ready.length === 1 && !waiting.length ? lesson(ready[0].id) : './campus.html#courses',
         title_es: free ? 'Inscripción confirmada' : 'Compra confirmada', title_en: free ? 'Enrollment confirmed' : 'Purchase confirmed', body_es: es.join(' '), body_en: en.join(' ')
     };
 }
 
 export const paymentFailed = () => ({
-    kind: 'payment_failed', link: './campus.html#pagos',
+    kind: 'payment_failed', link: './campus.html#billing',
     title_es: 'PayPal no aprobó tu pago', title_en: 'PayPal did not approve your payment',
     body_es: 'No se completó la compra. Puedes intentarlo de nuevo o usar otro medio de pago.', body_en: 'The purchase was not completed. You can try again or use another payment method.'
 });
 
 // PayPal devolvió el dinero de un pedido que no se llegó a entregar.
 export const paymentReturned = () => ({
-    kind: 'refund', link: './campus.html#pagos',
+    kind: 'refund', link: './campus.html#billing',
     title_es: 'PayPal devolvió tu pago', title_en: 'PayPal returned your payment',
     body_es: 'La compra no se completó, así que no tienes acceso a esos cursos. Si los quieres, puedes comprarlos de nuevo.', body_en: 'The purchase was not completed, so you do not have access to those courses. If you still want them, you can buy them again.'
 });
@@ -50,11 +50,11 @@ export function refund({ lost, kept }) {
     const es = ['Registramos el reembolso de tu compra.']; const en = ['We recorded the refund for your purchase.'];
     if (lost.length) { es.push(`Ya no tienes acceso a ${quoted(lost.map((course) => course.title_es), 'es')}.`); en.push(`You no longer have access to ${quoted(lost.map((course) => course.title_en), 'en')}.`); }
     if (kept.length) { es.push(`Conservas el acceso a ${quoted(kept.map((course) => course.title_es), 'es')}.`); en.push(`You keep access to ${quoted(kept.map((course) => course.title_en), 'en')}.`); }
-    return { kind: 'refund', link: './campus.html#pagos', title_es: 'Reembolso registrado', title_en: 'Refund recorded', body_es: es.join(' '), body_en: en.join(' ') };
+    return { kind: 'refund', link: './campus.html#billing', title_es: 'Reembolso registrado', title_en: 'Refund recorded', body_es: es.join(' '), body_en: en.join(' ') };
 }
 
 export const access = (course) => ({
-    kind: 'access', link: course.opens ? './campus.html#cursos' : lesson(course.id),
+    kind: 'access', link: course.opens ? './campus.html#courses' : lesson(course.id),
     title_es: 'Tienes un curso nuevo', title_en: 'You have a new course',
     body_es: `El equipo de Solara te dio acceso a «${course.title_es}». ${opens(course.opens)?.es ?? 'Ya puedes ver sus clases.'}`,
     body_en: `The Solara team gave you access to “${course.title_en}”. ${opens(course.opens)?.en ?? 'You can watch its lessons now.'}`
@@ -69,79 +69,99 @@ export const teamCourse = ({ organization, course, dueOn }) => ({
 
 // Un aviso de quien dirige a su equipo. El texto lo escribió esa persona y se lee en el campus del equipo.
 export const teamNote = ({ organization, id, title }) => ({
-    kind: 'access', link: `./campus.html#organizacion/${id}`,
+    kind: 'access', link: `./campus.html#organization/${id}`,
     title_es: `Aviso de ${organization}`, title_en: `Notice from ${organization}`, body_es: title, body_en: title
 });
 export const teamReminder = ({ organization, id, courses }) => {
     const list = (language) => courses.map((course) => `${language === 'es' ? `«${course.titleEs}»` : `“${course.titleEn}”`}${course.dueOn ? ` (${day(course.dueOn, language)})` : ''}`).join(', ');
     return {
-        kind: 'access', link: `./campus.html#organizacion/${id}`,
+        kind: 'access', link: `./campus.html#organization/${id}`,
         title_es: `${organization} te recuerda tu formación`, title_en: `${organization} is reminding you about your training`,
         body_es: `Te falta terminar: ${list('es')}.`, body_en: `Still to finish: ${list('en')}.`
     };
 };
 
 export const teamDue = ({ organization, id, course, dueOn }) => ({
-    kind: 'access', link: `./campus.html#organizacion/${id}`,
+    kind: 'access', link: `./campus.html#organization/${id}`,
     title_es: `${organization} te dio más días`, title_en: `${organization} gave you more time`,
     body_es: `Tu nueva fecha límite para «${course.title_es}» es el ${day(dueOn, 'es')}.`, body_en: `Your new due date for “${course.title_en}” is ${day(dueOn, 'en')}.`
 });
 const short = (text) => (text.length > 160 ? `${text.slice(0, 159).trimEnd()}…` : text);
 export const teamRequest = ({ id, name, course, message }) => ({
-    kind: 'access', link: `./campus.html#avisos/${id}`,
+    kind: 'access', link: `./campus.html#team-notices/${id}`,
     title_es: `${name} te pide ayuda${course ? ` con «${course.titleEs}»` : ''}`, title_en: `${name} is asking for help${course ? ` with “${course.titleEn}”` : ''}`,
     body_es: short(message), body_en: short(message)
 });
 export const teamAnswer = ({ organization, id, reply }) => ({
-    kind: 'access', link: `./campus.html#organizacion/${id}`,
+    kind: 'access', link: `./campus.html#organization/${id}`,
     title_es: `${organization} respondió tu pedido de ayuda`, title_en: `${organization} answered your request for help`,
     body_es: reply ? short(reply) : 'Marcaron tu pedido como atendido.', body_en: reply ? short(reply) : 'They marked your request as taken care of.'
 });
 export const teamKudos = ({ id, name, course }) => ({
-    kind: 'access', link: `./campus.html#organizacion/${id}`,
+    kind: 'access', link: `./campus.html#organization/${id}`,
     title_es: `¡Felicidades! Terminaste «${course.titleEs}»`, title_en: `Congratulations! You finished “${course.titleEn || course.titleEs}”`,
     body_es: `${name} vio tu avance y te felicita.`, body_en: `${name} saw your progress and says well done.`
 });
 export const teamAdvice = ({ id, title, body, proposed }) => ({
-    kind: 'access', link: `./campus.html#asesoria/${id}`,
+    kind: 'access', link: `./campus.html#advice/${id}`,
     title_es: proposed ? `Solara te propone un trabajo a la medida: ${title}` : `Solara respondió: ${title}`, title_en: proposed ? `Solara proposed custom work: ${title}` : `Solara replied: ${title}`,
     body_es: short(body), body_en: short(body)
 });
+// El permiso de 16 y 17 años. `step`: en qué quedó; el motivo de Solara solo lo lee la persona.
+export const consentStep = ({ step, id, reason }) => ({
+    kind: 'access', link: `./campus.html#organization/${id}`,
+    ...{
+        signed: { title_es: 'Tu permiso ya está firmado', title_en: 'Your permission has been signed', body_es: 'Solara lo revisa y te avisa aquí.', body_en: 'Solara will review it and let you know here.' },
+        approved: { title_es: 'Tu permiso está aprobado', title_en: 'Your permission has been approved', body_es: 'Tu cuenta ya está activa y puedes empezar tus cursos.', body_en: 'Your account is active and you can start your courses.' },
+        rejected: { title_es: 'Tu permiso necesita un cambio', title_en: 'Your permission needs a change', body_es: short(reason ?? ''), body_en: short(reason ?? '') },
+        declined: { title_es: 'No dieron el permiso', title_en: 'The permission was not given', body_es: 'Tu cuenta sigue en espera. Habla con tu madre, padre o tutor.', body_en: 'Your account is still waiting. Talk to your parent or guardian.' },
+        revoked: { title_es: 'Retiraron tu permiso', title_en: 'Your permission was withdrawn', body_es: 'Tus cursos quedan en pausa. Tu avance se conserva.', body_en: 'Your courses are paused. Your progress is kept.' }
+    }[step]
+});
+export const teamConsent = ({ step, id, name }) => ({
+    kind: 'access', link: `./campus.html#organization/${id}`,
+    ...{
+        approved: { title_es: `${name} ya puede empezar`, title_en: `${name} can start now`, body_es: 'Su permiso está aprobado. Si le toca un curso en particular, asígnaselo.', body_en: 'Their permission is approved. If they need a specific course, assign it to them.' },
+        rejected: { title_es: `El permiso de ${name} necesita un cambio`, title_en: `${name}’s permission needs a change`, body_es: 'Esa persona ya sabe qué falta. Mientras tanto no puede ver los cursos.', body_en: 'They know what is missing. In the meantime they can’t see the courses.' },
+        declined: { title_es: `No dieron el permiso de ${name}`, title_en: `Permission was not given for ${name}`, body_es: 'Su cuenta sigue en espera.', body_en: 'Their account is still waiting.' },
+        revoked: { title_es: `Retiraron el permiso de ${name}`, title_en: `Permission was withdrawn for ${name}`, body_es: 'Sus cursos quedan en pausa. El avance se conserva.', body_en: 'Their courses are paused. Progress is kept.' }
+    }[step]
+});
 const monthName = (month, language) => new Intl.DateTimeFormat(language === 'es' ? 'es-CR' : 'en-US', { month: 'long', timeZone: 'UTC' }).format(new Date(`${month}-15T12:00:00.000Z`));
 export const teamMonth = ({ organization, id, month, finished, late, ready, people }) => ({
-    kind: 'access', link: `./campus.html#informe/${id}`,
+    kind: 'access', link: `./campus.html#report/${id}`,
     title_es: `${organization}: resumen de ${monthName(month, 'es')}`, title_en: `${organization}: ${monthName(month, 'en')} summary`,
     body_es: `${finished === 1 ? '1 curso terminado' : `${finished} cursos terminados`} en el mes. ${ready} de ${people} personas ya terminaron todo${late ? ` y ${late === 1 ? '1 tiene' : `${late} tienen`} atraso` : ''}. Abre el informe para ver qué conviene hacer.`,
     body_en: `${finished === 1 ? '1 course finished' : `${finished} courses finished`} during the month. ${ready} of ${people} people have finished everything${late ? ` and ${late === 1 ? '1 is' : `${late} are`} overdue` : ''}. Open the report to see what to do next.`
 });
 
 export const accessRemoved = (course) => ({
-    kind: 'access_removed', link: './campus.html#cursos',
+    kind: 'access_removed', link: './campus.html#courses',
     title_es: 'Cambió tu acceso a un curso', title_en: 'Your access to a course changed',
     body_es: `Ya no tienes acceso a «${course.title_es}». Si crees que es un error, escríbenos.`, body_en: `You no longer have access to “${course.title_en}”. If you think this is a mistake, write to us.`
 });
 
 export const scholarship = (course, institution) => ({
-    kind: 'scholarship', link: course.opens ? './campus.html#cursos' : lesson(course.id),
+    kind: 'scholarship', link: course.opens ? './campus.html#courses' : lesson(course.id),
     title_es: 'Beca activada', title_en: 'Scholarship activated',
     body_es: `Tienes acceso a «${course.title_es}» con la beca de ${institution}. ${opens(course.opens)?.es ?? 'Ya puedes ver sus clases.'}`,
     body_en: `You have access to “${course.title_en}” with the scholarship from ${institution}. ${opens(course.opens)?.en ?? 'You can watch its lessons now.'}`
 });
 
 export const certificate = ({ id, titleEs, titleEn }) => ({
-    kind: 'certificate', link: './campus.html#certificados',
+    kind: 'certificate', link: './campus.html#certificates',
     title_es: `Terminaste «${titleEs}»`, title_en: `You finished “${titleEn}”`,
     body_es: `Tu certificado ${id} ya está listo para descargar.`, body_en: `Your certificate ${id} is ready to download.`
 });
 
 export const certificateRevoked = (row) => ({
-    kind: 'certificate_revoked', link: './campus.html#certificados',
+    kind: 'certificate_revoked', link: './campus.html#certificates',
     title_es: 'Se anuló un certificado', title_en: 'A certificate was revoked',
     body_es: `El certificado ${row.id} de «${row.course_title_es}» ya no es válido. Si tienes dudas, escríbenos.`, body_en: `Certificate ${row.id} for “${row.course_title_en}” is no longer valid. If you have questions, write to us.`
 });
 
 export const certificateRestored = (row) => ({
-    kind: 'certificate_restored', link: './campus.html#certificados',
+    kind: 'certificate_restored', link: './campus.html#certificates',
     title_es: 'Tu certificado vuelve a ser válido', title_en: 'Your certificate is valid again',
     body_es: `El certificado ${row.id} de «${row.course_title_es}» está vigente otra vez.`, body_en: `Certificate ${row.id} for “${row.course_title_en}” is valid once more.`
 });
@@ -154,14 +174,14 @@ export function credits(amount, note) {
     const total = Math.abs(amount);
     const [es, en] = [creditsEs(total), creditsEn(total)];
     return {
-        kind: 'credits', link: './campus.html#creditos',
+        kind: 'credits', link: './campus.html#credits',
         title_es: amount > 0 ? `Recibiste ${es}` : `Se ${total === 1 ? 'descontó' : 'descontaron'} ${es}`, title_en: amount > 0 ? `You received ${en}` : `${en} deducted`,
         body_es: note || 'Ajuste del equipo de Solara.', body_en: note || 'Adjustment by the Solara team.'
     };
 }
 
 export const referral = (amount) => ({
-    kind: 'referral', link: './campus.html#creditos',
+    kind: 'referral', link: './campus.html#credits',
     title_es: `Ganaste ${creditsEs(amount)}`, title_en: `You earned ${creditsEn(amount)}`,
     body_es: 'Una persona que invitaste hizo su primera compra.', body_en: 'Someone you invited made their first purchase.'
 });
@@ -173,13 +193,13 @@ export const courseOpen = (course) => ({
 });
 
 export const courseDate = (course, launch) => ({
-    kind: 'course_date', link: './campus.html#cursos',
+    kind: 'course_date', link: './campus.html#courses',
     title_es: `Cambió la fecha de «${course.title_es}»`, title_en: `New date for “${course.title_en}”`,
     body_es: `Ahora sus clases se abren el ${day(launch, 'es')}.`, body_en: `Its lessons now open on ${day(launch, 'en')}.`
 });
 
 export const courseAvailable = (course) => ({
-    kind: 'course_available', link: `./campus.html#catalogo/${course.id}`,
+    kind: 'course_available', link: `./campus.html#catalog/${course.id}`,
     title_es: `«${course.title_es}» ya se puede comprar`, title_en: `“${course.title_en}” is now on sale`,
     body_es: 'Nos pediste que te avisáramos.', body_en: 'You asked us to let you know.'
 });
@@ -194,7 +214,7 @@ export function lessons(course, total, first) {
 }
 
 // ---------- Tareas de los cursos ----------
-const work = (row) => `./campus.html#tarea/${row.id}`;
+const work = (row) => `./campus.html#assignment/${row.id}`;
 
 export const assignmentNew = (row) => ({
     kind: 'assignment', link: work(row),
@@ -241,13 +261,13 @@ export function chat(body) {
 
 // La cambió administración desde el panel, no la persona.
 export const passwordByTeam = () => ({
-    kind: 'password', link: './campus.html#perfil',
+    kind: 'password', link: './campus.html#profile',
     title_es: 'El equipo de Solara cambió tu contraseña', title_en: 'The Solara team changed your password',
     body_es: 'Cámbiala por una tuya aquí, en tu perfil. Si no pediste el cambio, escríbenos.', body_en: 'Change it to one of your own here, in your profile. If you did not ask for this, write to us.'
 });
 
 export const password = () => ({
-    kind: 'password', link: './campus.html#perfil',
+    kind: 'password', link: './campus.html#profile',
     title_es: 'Cambió tu contraseña', title_en: 'Your password was changed',
     body_es: 'Si no fuiste tú, elige otra con «¿Olvidaste tu contraseña?» y escríbenos.', body_en: 'If this was not you, choose a new one with “Forgot your password?” and write to us.'
 });

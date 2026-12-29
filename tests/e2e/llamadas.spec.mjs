@@ -195,11 +195,11 @@ test('llamadas: la confirmada queda en las fechas del calendario del campus', as
         return extraDates().filter((item) => item.kind === 'call').map((item) => ({ ...item, at: item.at.toISOString() }));
     });
     expect(dates).toHaveLength(1);
-    expect(dates[0]).toMatchObject({ id: 'llamada-7', at: noon(3), title: 'Llamada con el equipo de Solara', href: '#chat/llamada', done: false });
+    expect(dates[0]).toMatchObject({ id: 'llamada-7', at: noon(3), title: 'Llamada con el equipo de Solara', href: '#chat/call', done: false });
 });
 
 test('llamadas: la que falta confirmar sale en el calendario y lo dice, pero no se lleva al del teléfono', async ({ page }) => {
-    await openCampus(page, { call: call({ status: 'requested', start: noon(1), end: end(noon(1)) }) }, '#calendario/lista');
+    await openCampus(page, { call: call({ status: 'requested', start: noon(1), end: end(noon(1)) }) }, '#calendar/lista');
     const row = page.locator('li', { hasText: 'Llamada con el equipo (por confirmar)' }).last();
     await expect(row.getByRole('link', { name: 'Ver llamada' })).toBeVisible();
     await expect(page.locator('[data-ics*="llamada-7"]')).toHaveCount(0);
@@ -207,7 +207,7 @@ test('llamadas: la que falta confirmar sale en el calendario y lo dice, pero no 
 
 test('llamadas: en un celular, desde la ventana del chat se llega a la tarjeta y nada se sale', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
-    await openCampus(page, {}, '#curso/campo/1');
+    await openCampus(page, {}, '#course/campo/1');
     await page.locator('[data-chat-toggle]').click();
     await page.locator('#chat-panel').getByRole('link', { name: 'Agendar una llamada' }).click();
     await expect(title(page)).toBeFocused();
@@ -237,7 +237,7 @@ test('demostración: se pide en el campus, se confirma en el panel y el campus l
     await card(page).getByRole('button', { name: 'Pedir la llamada' }).click();
     await expect(title(page)).toHaveText('Estamos confirmando tu llamada');
     const panel = await context.newPage();
-    await panel.goto('/admin.html#/llamadas');
+    await panel.goto('/admin.html#/calls');
     await panel.locator('.call', { hasText: 'Prueba de punta a punta' }).locator('[data-call="confirm"]').click();
     await panel.locator('#adm-dialog [name="link"]').fill('https://meet.example.com/demo');
     await panel.locator('#adm-dialog [type="submit"]').click();
@@ -312,6 +312,6 @@ test('demostración: desde el chat del panel el equipo propone fechas y el campu
     await card(page).locator(`input[value="${start.toISOString()}"]`).check();
     await card(page).getByRole('button', { name: 'Confirmar esta fecha' }).click();
     await expect(title(page)).toHaveText('Tu llamada con el equipo');
-    await panel.goto('/admin.html#/llamadas?ver=proximas');
+    await panel.goto('/admin.html#/calls?view=upcoming');
     await expect(panel.locator('.call').first()).toBeVisible();
 });

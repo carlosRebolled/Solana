@@ -187,7 +187,7 @@ function resultView(task, state) {
         !quiz && sent.status !== 'graded' ? tr('Alguien del equipo las va a leer. Si te deja un comentario, te avisamos en la campana.', 'Someone on the team will read them. If they leave you a comment, you’ll get a notification.') : '', more,
         quiz && !sent.results ? { exhausted: tr('Las respuestas correctas se muestran cuando uses todos tus intentos.', 'The correct answers are shown once you use all your attempts.'), never: tr('En este quiz no se muestran las respuestas correctas.', 'This quiz doesn’t show the correct answers.') }[assignment.showAnswers] ?? '' : ''
     ];
-    const lesson = assignment.lesson ? `#curso/${encodeURIComponent(assignment.course)}/${assignment.lesson}` : `#curso/${encodeURIComponent(assignment.course)}`;
+    const lesson = assignment.lesson ? `#course/${encodeURIComponent(assignment.course)}/${assignment.lesson}` : `#course/${encodeURIComponent(assignment.course)}`;
     const group = (name, items, text = '') => (items.length ? `<section class="fix-group"><h2>${name} <span>${items.length}</span></h2>${text ? `<p class="hoja-note">${text}</p>` : ''}<ol class="fixes">${items.map((row) => correction(row.question, row.index, sent)).join('')}</ol></section>` : '');
     return `<section class="hoja is-result" aria-labelledby="quiz-title">
         <header class="hoja-head"><span class="hoja-no">${esc(sent.number)}</span><span>${moment(sent.submittedAt)}</span>${sent.late ? `<span class="hoja-worth">${tr('Fuera de fecha', 'Late')}</span>` : ''}</header>
@@ -196,7 +196,7 @@ function resultView(task, state) {
             ${sent.feedback ? `<div class="hoja-comment"><h3>${tr('Comentario del equipo', 'Comment from the team')}</h3>${prose(sent.feedback)}</div>` : ''}
             ${sent.results ? `${group(tr('Para repasar', 'To review'), review)}${group(tr('Por leer', 'Waiting to be read'), wait)}${group(tr('Lo que ya sabes', 'What you already know'), good)}` : group(tr('Lo que respondiste', 'What you answered'), rows)}</div>
         <footer class="hoja-foot">${editable(task) ? `<button class="hoja-btn" type="button" data-quiz="again" data-key="again">${quiz ? tr('Intentarlo otra vez', 'Try again') : tr('Cambiar mis respuestas', 'Change my answers')}</button>` : ''}
-            <a class="hoja-btn is-quiet" href="${lesson}">${assignment.lesson ? tr(`Volver a la clase ${assignment.lesson}`, `Back to lesson ${assignment.lesson}`) : tr('Volver al curso', 'Back to the course')}</a><a class="hoja-link" href="#tareas">${tr('Ver mis tareas', 'See my assignments')}</a></footer>
+            <a class="hoja-btn is-quiet" href="${lesson}">${assignment.lesson ? tr(`Volver a la clase ${assignment.lesson}`, `Back to lesson ${assignment.lesson}`) : tr('Volver al curso', 'Back to the course')}</a><a class="hoja-link" href="#assignments">${tr('Ver mis tareas', 'See my assignments')}</a></footer>
     </section>`;
 }
 // Los intentos, para la columna de al lado.

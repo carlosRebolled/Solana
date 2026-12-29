@@ -1,6 +1,6 @@
 # Solara Field School
 
-- `site/`: sitio estático, publicado también en GitHub Pages en modo demostración. Las páginas principales van en la raíz de `site/`; las de cada curso, en `site/cursos/` y `site/courses/` (generadas con `npm.cmd run seo:build`, no se editan a mano); los estilos en `site/css/` y el código en `site/js/`.
+- `site/`: sitio estático, publicado también en GitHub Pages en modo demostración. Las páginas principales van en la raíz de `site/`; las de cada curso, en `site/courses/` (inglés) y `site/es/courses/` (español), generadas con `npm.cmd run seo:build`; no se editan a mano; los estilos en `site/css/` y el código en `site/js/`.
 - `server/`: Worker de Cloudflare con API, D1 y R2, que entrega `site/` con cuentas, pagos y panel `/admin`. Ver `server/README.md`.
 - No hay Laravel: el esqueleto que había en la raíz se quitó porque el producto corre en Cloudflare Workers y GitHub Pages, que no ejecutan PHP.
 
@@ -53,5 +53,6 @@ Respeta las capas de `server/src/` descritas en `server/README.md` → «Arquite
 - **Nada externo sin pedirlo.** No hagas commit, push ni deploy a Cloudflare sin que se pida.
 - **Sin secretos en `site/`.** Nunca van contraseñas ni claves de PayPal; los secretos van con `wrangler secret put`.
 - **Dominio.** solarafieldschool.com está en la cuenta de Cloudflare de Jeancarlo.
+- **Direcciones en inglés.** Las páginas, secciones (`#courses`, `#/organizations`) y filtros van en inglés en la barra. Las equivalencias están en `site/js/addresses.js`: el código usa el nombre de siempre y se pasa con `campusAddress`, `adminAddress` o `listUrl`. Una sección o filtro nuevo se agrega ahí. Los enlaces de antes, en español, siguen sirviendo: no quites esa tabla ni las páginas que desvían (`scripts/old-addresses.mjs`).
 - **Colores.** Los de la marca están en `docs/marca/manual-de-color.pdf` (paleta, combinaciones y contrastes).
 - **Idioma.** El inglés es el principal en el sitio, el campus y el panel; el español es opcional y se elige con las banderas junto a «Configuración» (se puede apagar en el sitio con `OFFER_SPANISH`, en `site/js/environment.js`). Todo texto para personas va en los dos, claro y sin jerga: `tr('español', 'inglés')` en JavaScript, `data-es` y `data-en` en HTML. Los comentarios, la documentación y los nombres de las pruebas van en español.

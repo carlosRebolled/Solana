@@ -59,7 +59,7 @@ export function newsletterPage({ subscribers, issues = [], auto = false, ready =
     const list = subscribers.filter((row) => row.status === status);
     const chip = (key, value, text) => ({ href: listUrl('interesados', { ver: 'boletin', estado: key, q: filters.q }), text, count: subscribers.filter((row) => row.status === value).length, on: status === value });
     const row = (item) => `<tr data-subscriber="${esc(item.id)}" data-search="${esc([item.name, item.email, item.profession].join(' '))}">
-        <td class="is-main" data-label="${tr('Persona', 'Person')}">${person({ name: item.name, href: item.user_id ? `#/personas/${encodeURIComponent(item.user_id)}` : '', note: `${mailto(item.email)}${item.user_id ? ` ${pill(tr('Con cuenta', 'Has an account'), '')}` : ''}` })}</td>
+        <td class="is-main" data-label="${tr('Persona', 'Person')}">${person({ name: item.name, href: item.user_id ? `#/people/${encodeURIComponent(item.user_id)}` : '', note: `${mailto(item.email)}${item.user_id ? ` ${pill(tr('Con cuenta', 'Has an account'), '')}` : ''}` })}</td>
         <td data-label="${tr('País y profesión', 'Country and profession')}">${esc([item.country && countryIn(item.country), item.profession].filter(Boolean).join(' · ')) || '—'}</td>
         <td data-label="${tr('Le interesa', 'Interested in')}">${esc(interest(item.interest)) || '—'}</td>
         <td data-label="${tr('Desde', 'Since')}">${day(item.created_at)}<br><span class="adm-muted adm-small">${item.source === 'syllabus' ? tr('Al pedir un programa', 'With a syllabus request') : 'Blog'}</span>${item.status === 'left' ? ` ${pill(tr('De baja', 'Unsubscribed'), '')}` : ''}</td>
@@ -70,7 +70,7 @@ export function newsletterPage({ subscribers, issues = [], auto = false, ready =
         ${automaticCard({ auto, ready })}
         ${subscribers.length ? search(filters.q ?? '', estado, 'boletin', [chip('', 'active', tr('Suscritos', 'Subscribed')), chip('bajas', 'left', tr('De baja', 'Unsubscribed'))]) : ''}
         <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>${tr('Persona', 'Person')}</th><th>${tr('País y profesión', 'Country and profession')}</th><th>${tr('Le interesa', 'Interested in')}</th><th>${tr('Desde', 'Since')}</th><th><span class="sr-only">${tr('Acciones', 'Actions')}</span></th></tr></thead><tbody>
-        ${list.length ? list.map(row).join('') : hasFilters({ estado, q: filters.q }) ? noMatches(5, '#/interesados?ver=boletin') : empty(tr('Todavía no hay suscritos. Aparecen cuando alguien llena el boletín en el blog.', 'There are no subscribers yet. They show up here when someone fills in the newsletter form on the blog.'), 5, { name: 'correos' })}
+        ${list.length ? list.map(row).join('') : hasFilters({ estado, q: filters.q }) ? noMatches(5, '#/waitlist?view=newsletter') : empty(tr('Todavía no hay suscritos. Aparecen cuando alguien llena el boletín en el blog.', 'There are no subscribers yet. They show up here when someone fills in the newsletter form on the blog.'), 5, { name: 'correos' })}
         </tbody></table></div>
         ${issueList(issues)}`;
 }

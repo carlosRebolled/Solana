@@ -1,4 +1,5 @@
 // Controlador de «Buscar o ir a…» (Ctrl+K): secciones, cursos, «Nuevo…» y búsqueda de personas y pedidos.
+import { adminAddress } from '../../js/addresses.js';
 import { can } from '../core/state.js';
 import { dialog, matchesText } from '../core/ui.js';
 import { Courses } from '../models/catalog.js';
@@ -11,7 +12,7 @@ import { tr, inLang } from '../core/language.js';
 export function openFinder(sections) {
     if (document.getElementById('adm-dialog').open) return;
     const places = [
-        ...sections.map(({ id, label }) => ({ icon: id, label, kind: tr('Sección', 'Section'), href: `#/${id}` })),
+        ...sections.map(({ id, label }) => ({ icon: id, label, kind: tr('Sección', 'Section'), href: adminAddress(`#/${id}`) })),
         ...CREATE.filter((item) => can(item.permission)).map((item) => ({ icon: item.create ? 'nuevo' : item.icon, label: item.label, kind: item.create ? tr('Crear', 'Create') : tr('Acción', 'Action'), href: item.href }))
     ];
     const box = dialog(finderBox(), { guard: false });
@@ -20,8 +21,8 @@ export function openFinder(sections) {
     const draw = () => {
         const text = input.value.trim();
         const found = places.filter((item) => matchesText(`${item.label} ${item.kind} ${item.extra ?? ''}`, text)).slice(0, text ? 8 : places.length);
-        if (text && can('users')) found.push({ icon: 'personas', label: tr(`Buscar «${text}» en Personas`, `Search “${text}” in People`), kind: tr('Buscar', 'Search'), href: `#/personas?q=${encodeURIComponent(text)}` });
-        if (text && can('sales')) found.push({ icon: 'pedidos', label: tr(`Buscar «${text}» en Pedidos`, `Search “${text}” in Orders`), kind: tr('Buscar', 'Search'), href: `#/pedidos?q=${encodeURIComponent(text)}` });
+        if (text && can('users')) found.push({ icon: 'personas', label: tr(`Buscar «${text}» en Personas`, `Search “${text}” in People`), kind: tr('Buscar', 'Search'), href: `#/people?q=${encodeURIComponent(text)}` });
+        if (text && can('sales')) found.push({ icon: 'pedidos', label: tr(`Buscar «${text}» en Pedidos`, `Search “${text}” in Orders`), kind: tr('Buscar', 'Search'), href: `#/orders?q=${encodeURIComponent(text)}` });
         list.innerHTML = finderResults(found);
     };
     const links = () => [...list.querySelectorAll('a')];
@@ -42,6 +43,6 @@ export function openFinder(sections) {
     const add = (permission, load, place) => {
         if (can(permission)) load().then((rows) => { places.push(...rows.map(place)); if (input.isConnected) draw(); }).catch(() => {});
     };
-    add('catalog', Courses.all, (course) => ({ icon: 'cursos', label: inLang(course), extra: `${course.title_es} ${course.title_en ?? ''} ${course.id}`, kind: tr('Curso', 'Course'), href: `#/cursos/${encodeURIComponent(course.id)}` }));
-    add('blog', Posts.all, (post) => ({ icon: 'blog', label: inLang(post), extra: `${post.title_es} ${post.title_en ?? ''} ${post.id}`, kind: tr('Artículo', 'Post'), href: `#/blog?editar=${encodeURIComponent(post.id)}` }));
+    add('catalog', Courses.all, (course) => ({ icon: 'cursos', label: inLang(course), extra: `${course.title_es} ${course.title_en ?? ''} ${course.id}`, kind: tr('Curso', 'Course'), href: `#/courses/${encodeURIComponent(course.id)}` }));
+    add('blog', Posts.all, (post) => ({ icon: 'blog', label: inLang(post), extra: `${post.title_es} ${post.title_en ?? ''} ${post.id}`, kind: tr('Artículo', 'Post'), href: `#/blog?edit=${encodeURIComponent(post.id)}` }));
 }

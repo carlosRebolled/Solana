@@ -14,6 +14,7 @@ import { actionText, authorLabel, namelessText, EXPORT_NAMES } from './site.js';
 import { shortTime } from './chat.js';
 import { scheduleShort } from './schedule.js';
 import { teamCards } from './team.js';
+import { toReview } from './consents.js';
 import { fieldLog } from './dashboard-team.js';
 import { waitingLine } from './submissions.js';
 import { tr, inLang, named, locale } from '../core/language.js';
@@ -26,14 +27,14 @@ export function warnings(stats, settings, calls = null) {
     const list = [];
     const add = (text, href = '', label = '') => list.push({ text, href, label });
     if (settings) {
-        if (stats.messages?.escalated) add(tr(`${plural(stats.messages.escalated, 'mensaje espera', 'mensajes esperan')} a la administración.`, `${plural(stats.messages.escalated, 'message is', 'messages are')} waiting for an administrator.`), '#/mensajes?estado=administracion', tr('Ver mensajes', 'View messages'));
-        if (!settings.paypal.enabled) add(tr('PayPal está apagado hasta conectar la cuenta de la escuela con sus claves reales, así que todavía no se puede pagar con dinero real. Los pasos que faltan están en Ajustes, en «Pagos».', 'PayPal is off until the school’s account is connected with its live keys, so nobody can pay with real money yet. The remaining steps are in Settings, under “Payments”.'), '#/ajustes?seccion=pagos', tr('Ver los pasos', 'View the steps'));
+        if (stats.messages?.escalated) add(tr(`${plural(stats.messages.escalated, 'mensaje espera', 'mensajes esperan')} a la administración.`, `${plural(stats.messages.escalated, 'message is', 'messages are')} waiting for an administrator.`), '#/messages?status=administrators', tr('Ver mensajes', 'View messages'));
+        if (!settings.paypal.enabled) add(tr('PayPal está apagado hasta conectar la cuenta de la escuela con sus claves reales, así que todavía no se puede pagar con dinero real. Los pasos que faltan están en Ajustes, en «Pagos».', 'PayPal is off until the school’s account is connected with its live keys, so nobody can pay with real money yet. The remaining steps are in Settings, under “Payments”.'), '#/settings?section=payments', tr('Ver los pasos', 'View the steps'));
         else if (settings.paypal.env !== 'live') add(tr('PayPal está en modo de pruebas (sandbox): los pagos no son reales.', 'PayPal is in test mode (sandbox): payments are not real.'));
-        if (settings.demoPayments) add(tr('Los pagos de demostración están activos: cualquiera puede desbloquear cursos sin pagar. Hay que apagarlos antes de abrir el sitio.', 'Demo payments are on: anyone can unlock courses without paying. They must be turned off before the site opens.'), '#/ajustes?seccion=pagos', tr('Ver en Ajustes', 'View in Settings'));
-        if (!settings.settings.contactInfo?.email) add(tr('Falta el correo de contacto del pie de página.', 'The contact email in the footer is missing.'), '#/ajustes?seccion=contacto', tr('Agregarlo', 'Add it'));
+        if (settings.demoPayments) add(tr('Los pagos de demostración están activos: cualquiera puede desbloquear cursos sin pagar. Hay que apagarlos antes de abrir el sitio.', 'Demo payments are on: anyone can unlock courses without paying. They must be turned off before the site opens.'), '#/settings?section=payments', tr('Ver en Ajustes', 'View in Settings'));
+        if (!settings.settings.contactInfo?.email) add(tr('Falta el correo de contacto del pie de página.', 'The contact email in the footer is missing.'), '#/settings?section=contact', tr('Agregarlo', 'Add it'));
     }
-    if (calls && !calls.open) add(tr('El horario de llamadas no está publicado: los estudiantes no pueden elegir una hora, solo proponerla.', 'Your call hours aren’t published, so students can suggest a time but can’t choose one.'), '#/llamadas?ver=horario', tr('Publicar el horario', 'Publish your hours'));
-    if (stats.lessons.total > stats.lessons.withVideo && stats.courses.published) add(tr(`${plural(stats.lessons.total - stats.lessons.withVideo, 'clase todavía no tiene', 'clases todavía no tienen')} video.`, `${plural(stats.lessons.total - stats.lessons.withVideo, 'lesson has', 'lessons have')} no video yet.`), '#/cursos?falta=video', tr('Ver cuáles', 'See which'));
+    if (calls && !calls.open) add(tr('El horario de llamadas no está publicado: los estudiantes no pueden elegir una hora, solo proponerla.', 'Your call hours aren’t published, so students can suggest a time but can’t choose one.'), '#/calls?view=hours', tr('Publicar el horario', 'Publish your hours'));
+    if (stats.lessons.total > stats.lessons.withVideo && stats.courses.published) add(tr(`${plural(stats.lessons.total - stats.lessons.withVideo, 'clase todavía no tiene', 'clases todavía no tienen')} video.`, `${plural(stats.lessons.total - stats.lessons.withVideo, 'lesson has', 'lessons have')} no video yet.`), '#/courses?missing=video', tr('Ver cuáles', 'See which'));
     return list;
 }
 
@@ -41,7 +42,7 @@ export function warnings(stats, settings, calls = null) {
 // Con los pagos apagados nadie puede comprar todavía: no hay que avisarles, sino saber cuánta gente espera.
 const noticesCard = (notices, paymentsOpen = true) => (notices?.length ? `<section class="adm-card" id="pending-notices"><h2>${paymentsOpen ? tr('Avisos por enviar', 'Notices to send') : tr('Esperan a que se abran los pagos', 'Waiting for payments to open')}</h2>
         <p>${paymentsOpen ? tr('Estos cursos ya se pueden comprar y hay personas que pidieron que les avisaran. El sitio todavía no envía ese correo solo: envíalo a todas de una vez desde «Interesados».', 'These courses are now on sale and some people asked to be told. The site doesn’t send that email on its own yet: send it to all of them at once from “Waitlist”.') : tr('Estas personas quieren comprar y dejaron su correo. Avísales cuando enciendas los pagos.', 'These people want to buy and left their email. Notify them once you turn payments on.')}</p>
-        <ul class="adm-list">${notices.map((notice) => `<li><a href="#/interesados?curso=${encodeURIComponent(notice.course)}">${esc(named(notice))}</a><strong>${plural(notice.total, ...tr(['persona', 'personas'], ['person', 'people']))}</strong>${paymentsOpen ? `<a class="adm-btn ghost sm" href="#/interesados?curso=${encodeURIComponent(notice.course)}&avisar=1">${tr('Avisar a todos', 'Notify everyone')}</a>` : ''}</li>`).join('')}</ul></section>` : '');
+        <ul class="adm-list">${notices.map((notice) => `<li><a href="#/waitlist?course=${encodeURIComponent(notice.course)}">${esc(named(notice))}</a><strong>${plural(notice.total, ...tr(['persona', 'personas'], ['person', 'people']))}</strong>${paymentsOpen ? `<a class="adm-btn ghost sm" href="#/waitlist?course=${encodeURIComponent(notice.course)}&notify=1">${tr('Avisar a todos', 'Notify everyone')}</a>` : ''}</li>`).join('')}</ul></section>` : '');
 
 // Los últimos 7, 30 o 90 días en orden, también los que no tuvieron ventas. Son días de Costa Rica, como los agrupa el
 // servidor; el día en que empieza el periodo solo se cuenta en parte y sale únicamente si tuvo ventas.
@@ -94,46 +95,46 @@ const chatsWaiting = ({ chats, total }) => (chats.length ? waiting('chats', 'cha
     rows: chats.slice(0, 4).map((chat) => `<li>${avatar(chat.name)}<a href="#/chat/${encodeURIComponent(chat.id)}"><strong>${esc(chat.name)}</strong><span class="adm-muted adm-small">${esc(chat.lastBody)}</span></a><small>Chat<time datetime="${esc(chat.lastAt)}">${shortTime(chat.lastAt)}</time></small></li>`) })
     : calm('chats', tr('Nadie espera respuesta en el chat.', 'Nobody is waiting for a reply in the chat.'), '#/chat', tr('Abrir el chat', 'Open the chat')));
 
-const messagesWaiting = ({ feedback, counts }) => (feedback.length ? waiting('messages', 'mensajes', tr('Mensajes por atender', 'Messages to handle'), { total: counts.open, link: '#/mensajes',
+const messagesWaiting = ({ feedback, counts }) => (feedback.length ? waiting('messages', 'mensajes', tr('Mensajes por atender', 'Messages to handle'), { total: counts.open, link: '#/messages',
     // El menú cuenta solo los nuevos; aquí se dice cuántos de estos lo son, para que los dos números se entiendan.
     detail: counts.new < counts.open ? (counts.new ? tr(`${plural(counts.new, 'nuevo', 'nuevos')}; el resto, leídos sin resolver`, `${counts.new} new; the rest are read but not resolved`) : tr('ya leídos, sin resolver', 'already read, not resolved')) : '', linkText: tr('Ver mensajes', 'View messages'),
     note: counts.open > 1 && counts.oldest ? `${tr('El mensaje más antiguo espera desde el', 'The oldest message has been waiting since')} ${day(counts.oldest)}${counts.privacy ? `. ${tr(`${plural(counts.privacy, 'es una solicitud', 'son solicitudes')} sobre datos personales, con plazo`, `${plural(counts.privacy, 'is a request', 'are requests')} about personal data, with a deadline`)}` : ''}.` : '',
-    rows: feedback.slice(0, 4).map((item) => `<li>${avatar(item.name || tr('Sin nombre', 'No name'))}<a href="#/mensajes?abrir=${encodeURIComponent(item.id)}"><strong>${esc(item.name || tr('Sin nombre', 'No name'))}</strong><span class="adm-muted adm-small">${esc(item.message)}</span></a>${item.topic === 'datos personales' ? pill(tr('Con plazo', 'Has a deadline'), 'warn') : `<small>${tr('Mensaje', 'Message')}<time datetime="${esc(item.created_at)}">${shortTime(item.created_at)}</time></small>`}</li>`) })
-    : calm('messages', tr('No hay mensajes por atender.', 'There are no messages to handle.'), '#/mensajes', tr('Ver mensajes', 'View messages')));
+    rows: feedback.slice(0, 4).map((item) => `<li>${avatar(item.name || tr('Sin nombre', 'No name'))}<a href="#/messages?open=${encodeURIComponent(item.id)}"><strong>${esc(item.name || tr('Sin nombre', 'No name'))}</strong><span class="adm-muted adm-small">${esc(item.message)}</span></a>${item.topic === 'datos personales' ? pill(tr('Con plazo', 'Has a deadline'), 'warn') : `<small>${tr('Mensaje', 'Message')}<time datetime="${esc(item.created_at)}">${shortTime(item.created_at)}</time></small>`}</li>`) })
+    : calm('messages', tr('No hay mensajes por atender.', 'There are no messages to handle.'), '#/messages', tr('Ver mensajes', 'View messages')));
 
 // Las llamadas que falta confirmar: quién la pide y para cuándo, en hora de Costa Rica.
 const askedFor = (call) => (call.start ? scheduleShort(call.start) : tr(`Propone ${plural(call.options.length, 'hora', 'horas')}`, `Suggests ${plural(call.options.length, 'time', 'times')}`));
-const callsWaiting = ({ calls, counts }) => (counts.waiting ? waiting('calls', 'llamadas', tr('Llamadas por confirmar', 'Calls to confirm'), { total: counts.waiting, link: '#/llamadas', linkText: tr('Ver llamadas', 'View calls'),
-    rows: calls.filter((call) => call.status === 'requested').slice(0, 3).map((call) => `<li>${avatar(call.name)}<a href="#/llamadas/${encodeURIComponent(call.id)}"><strong>${esc(call.name)}</strong><span class="adm-muted adm-small">${esc(askedFor(call))}</span></a><small>${tr('Llamada', 'Call')}</small></li>`) })
-    : calm('calls', tr('No hay llamadas por confirmar.', 'There are no calls to confirm.'), '#/llamadas', tr('Ver llamadas', 'View calls')));
+const callsWaiting = ({ calls, counts }) => (counts.waiting ? waiting('calls', 'llamadas', tr('Llamadas por confirmar', 'Calls to confirm'), { total: counts.waiting, link: '#/calls', linkText: tr('Ver llamadas', 'View calls'),
+    rows: calls.filter((call) => call.status === 'requested').slice(0, 3).map((call) => `<li>${avatar(call.name)}<a href="#/calls/${encodeURIComponent(call.id)}"><strong>${esc(call.name)}</strong><span class="adm-muted adm-small">${esc(askedFor(call))}</span></a><small>${tr('Llamada', 'Call')}</small></li>`) })
+    : calm('calls', tr('No hay llamadas por confirmar.', 'There are no calls to confirm.'), '#/calls', tr('Ver llamadas', 'View calls')));
 
 // Las consultas de las organizaciones. Sin ninguna no ocupa lugar: la mayoría de los días no hay.
-const adviceWaiting = (rows) => waiting('advice', 'organizaciones', tr('Consultas de organizaciones', 'Questions from organizations'), { total: rows.reduce((sum, row) => sum + row.cases_waiting, 0), link: '#/organizaciones', linkText: tr('Responder', 'Reply'),
-    rows: rows.slice(0, 3).map((row) => `<li>${rowIcon('organizaciones')}<a href="#/organizaciones"><strong>${esc(row.name)}</strong><span class="adm-muted adm-small">${plural(row.cases_waiting, tr('consulta por responder', 'question to answer'), tr('consultas por responder', 'questions to answer'))}</span></a></li>`) });
+const adviceWaiting = (rows) => waiting('advice', 'organizaciones', tr('Organizaciones por atender', 'Organizations to attend to'), { total: rows.reduce((sum, row) => sum + (row.cases_waiting ?? 0) + (row.consents_waiting ?? 0), 0), link: '#/organizations', linkText: tr('Ver organizaciones', 'View organizations'),
+    rows: rows.slice(0, 3).map((row) => `<li>${rowIcon('organizaciones')}<a href="#/organizations"><strong>${esc(row.name)}</strong><span class="adm-muted adm-small">${[row.cases_waiting && plural(row.cases_waiting, tr('consulta por responder', 'question to answer'), tr('consultas por responder', 'questions to answer')), row.consents_waiting && toReview(row.consents_waiting)].filter(Boolean).join(' · ')}</span></a></li>`) });
 
 // Las entregas: un solo renglón, con cuántas son y desde cuándo espera la primera. Se califican en su sección.
-const worksWaiting = (works) => (works.pending ? waiting('submissions', 'entregas', tr('Entregas por revisar', 'Submissions to review'), { total: works.pending, link: '#/entregas', linkText: tr('Calificar', 'Grade them'),
-    rows: [`<li>${rowIcon('entregas')}<a href="#/entregas">${waitingLine(works)}</a></li>`] })
-    : calm('submissions', tr('No hay entregas por revisar.', 'There are no submissions to review.'), '#/entregas', tr('Ver entregas', 'View submissions')));
+const worksWaiting = (works) => (works.pending ? waiting('submissions', 'entregas', tr('Entregas por revisar', 'Submissions to review'), { total: works.pending, link: '#/submissions', linkText: tr('Calificar', 'Grade them'),
+    rows: [`<li>${rowIcon('entregas')}<a href="#/submissions">${waitingLine(works)}</a></li>`] })
+    : calm('submissions', tr('No hay entregas por revisar.', 'There are no submissions to review.'), '#/submissions', tr('Ver entregas', 'View submissions')));
 
 // `courses`: solo los que tienen algo pendiente, con `missing` (ver core/course-missing.js).
-const coursesWaiting = (courses) => (courses.length ? waiting('courses', 'cursos', tr('Cursos por completar', 'Courses to complete'), { total: courses.length, link: '#/cursos?falta=algo', linkText: tr('Ver todos', 'View all'),
-    rows: courses.slice(0, 5).map((course) => `<li>${rowIcon('cursos')}<a href="#/cursos/${encodeURIComponent(course.id)}"><strong>${esc(inLang(course))}</strong><span class="adm-todo-marks">${course.missing.map((key) => pill(MISSING[key], 'warn')).join('')}</span></a></li>`) })
-    : calm('courses', tr('Todos los cursos tienen clases, video, los dos idiomas y portada.', 'Every course has lessons, video, both languages and a cover.'), '#/cursos', tr('Ver cursos', 'View courses')));
+const coursesWaiting = (courses) => (courses.length ? waiting('courses', 'cursos', tr('Cursos por completar', 'Courses to complete'), { total: courses.length, link: '#/courses?missing=any', linkText: tr('Ver todos', 'View all'),
+    rows: courses.slice(0, 5).map((course) => `<li>${rowIcon('cursos')}<a href="#/courses/${encodeURIComponent(course.id)}"><strong>${esc(inLang(course))}</strong><span class="adm-todo-marks">${course.missing.map((key) => pill(MISSING[key], 'warn')).join('')}</span></a></li>`) })
+    : calm('courses', tr('Todos los cursos tienen clases, video, los dos idiomas y portada.', 'Every course has lessons, video, both languages and a cover.'), '#/courses', tr('Ver cursos', 'View courses')));
 
 // Todo lo que espera respuesta o trabajo, en una sola tarjeta: arriba cada asunto con su enlace y debajo las filas, repartidas en
 // dos columnas parejas. Así no queda una caja casi vacía al lado de una larga.
 function waitingCard(work) {
     const parts = [work.chats && chatsWaiting(work.chats), work.messages && messagesWaiting(work.messages), work.calls && callsWaiting(work.calls), work.advice?.length && adviceWaiting(work.advice), work.submissions && worksWaiting(work.submissions), work.courses && coursesWaiting(work.courses),
-        work.posts && !work.posts.length && calm('posts', tr('Todavía no has escrito artículos.', 'You haven’t written any posts yet.'), '#/blog?nuevo=1', tr('Nuevo artículo', 'New post'))].filter(Boolean);
+        work.posts && !work.posts.length && calm('posts', tr('Todavía no has escrito artículos.', 'You haven’t written any posts yet.'), '#/blog?new=1', tr('Nuevo artículo', 'New post'))].filter(Boolean);
     if (!parts.length) return '';
     const total = parts.reduce((sum, part) => sum + part.total, 0);
     const [busy, quiet] = [parts.filter((part) => part.rows), parts.filter((part) => part.calm)];
     return `<section class="adm-card" id="work-waiting"><h2>${total ? tr('Te esperan', 'Waiting for you') : tr('Estás al día', 'You’re all caught up')}</h2>${busy.length ? `<ul class="adm-kinds">${busy.map((part) => part.html).join('')}</ul>${busy.map((part) => part.note && `<p class="adm-muted adm-small">${part.note}</p>`).join('')}${rowList(busy.flatMap((part) => part.rows))}` : ''}${quiet.length ? `<ul class="adm-calm">${quiet.map((part) => part.calm).join('')}</ul>` : ''}</section>`;
 }
 
-const postsCard = (posts) => workCard('posts', 'blog', tr('Tus artículos', 'Your posts'), { total: posts.filter((post) => post.status === 'draft').length, link: '#/blog?autor=yo', linkText: tr('Ver el blog', 'View the blog'),
-    body: rowList(posts.slice(0, 4).map((post) => `<li>${rowIcon('blog')}<a href="#/blog?editar=${encodeURIComponent(post.id)}"><strong>${esc(inLang(post))}</strong><span class="adm-muted adm-small">${post.status === 'draft' ? tr('Falta publicarlo', 'Not published yet') : tr(`Publicado el ${day(post.published_at)}`, `Published on ${day(post.published_at)}`)}</span></a>${post.status === 'draft' ? pill(tr('Borrador', 'Draft')) : ''}</li>`)) });
+const postsCard = (posts) => workCard('posts', 'blog', tr('Tus artículos', 'Your posts'), { total: posts.filter((post) => post.status === 'draft').length, link: '#/blog?author=me', linkText: tr('Ver el blog', 'View the blog'),
+    body: rowList(posts.slice(0, 4).map((post) => `<li>${rowIcon('blog')}<a href="#/blog?edit=${encodeURIComponent(post.id)}"><strong>${esc(inLang(post))}</strong><span class="adm-muted adm-small">${post.status === 'draft' ? tr('Falta publicarlo', 'Not published yet') : tr(`Publicado el ${day(post.published_at)}`, `Published on ${day(post.published_at)}`)}</span></a>${post.status === 'draft' ? pill(tr('Borrador', 'Draft')) : ''}</li>`)) });
 
 
 const note = (text) => `<p class="adm-muted">${text}</p>`;
@@ -153,7 +154,7 @@ export function workText({ action, target, target_name: current, target_name_en:
     return name ? `${actionText(action, !own) ?? tr('Hizo un cambio', 'Made a change')} ${tr(`«${name}»`, `“${name}”`)}` : namelessText(action);
 }
 // Lo último de todo el panel, para quien puede ver el registro. Quien no, ve lo suyo por día (fieldLog, en dashboard-team.js).
-const recentCard = (recent, titles) => `<section class="adm-card" id="recent-work"><div class="adm-row-between"><h2>${icon('registro')}${tr('Lo último en el panel', 'Latest in the panel')}</h2><a class="adm-link adm-small" href="#/registro">${tr('Ver el registro', 'View the log')}</a></div>${recent.length
+const recentCard = (recent, titles) => `<section class="adm-card" id="recent-work"><div class="adm-row-between"><h2>${icon('registro')}${tr('Lo último en el panel', 'Latest in the panel')}</h2><a class="adm-link adm-small" href="#/activity">${tr('Ver el registro', 'View the log')}</a></div>${recent.length
     ? `<ol class="adm-log">${recent.slice(0, 6).map((entry) => `<li><span><strong>${esc(authorLabel(entry.author) ?? tr('El sitio', 'The site'))}</strong> · ${esc(workText(entry, titles))}</span><time class="adm-muted adm-small" datetime="${esc(entry.at)}" title="${esc(when(entry.at))}">${shortTime(entry.at)}</time></li>`).join('')}</ol>`
     : note(tr('Todavía no hay cambios.', 'There are no changes yet.'))}</section>`;
 
@@ -204,11 +205,11 @@ const periodBar = (days) => `<div class="adm-period" id="school-period"><h2>${tr
 const salesBlock = (stats, demo, recent, days) => `<div class="adm-two is-wide">
         <section class="adm-card" id="daily-sales"><h2>${days > 30 ? tr('Ventas por semana', 'Sales per week') : tr('Ventas por día', 'Sales per day')}</h2>${demo ? `<p class="adm-muted adm-small">${tr('Son los pedidos de ejemplo de la demostración: no cuentan como ingresos.', 'These are the demo’s sample orders: they don’t count as income.')}${stats.demoRevenue?.previousOrders === undefined ? '' : ` ${compared(stats.daily.reduce((sum, row) => sum + row.total, 0), stats.demoRevenue.previous, days, money, salesWord)}.`}</p>` : ''}${salesChart(stats.daily, Date.now(), days)}
             ${!demo && stats.demoRevenue.orders ? `<p class="adm-muted adm-small">${tr(`Además hay ${plural(stats.demoRevenue.orders, 'pedido de prueba que no cuenta', 'pedidos de prueba que no cuentan')} como ingresos`, `There ${stats.demoRevenue.orders === 1 ? 'is' : 'are'} also ${plural(stats.demoRevenue.orders, 'test order that doesn’t count', 'test orders that don’t count')} as income`)} (${money(stats.demoRevenue.total)}).</p>` : ''}</section>
-        <div class="adm-stack"><section class="adm-card"><h2>${tr('Cursos con más estudiantes', 'Courses with the most students')}</h2>${stats.topCourses.length ? rankBars(stats.topCourses.map((row) => ({ href: `#/cursos/${encodeURIComponent(row.id)}`, label: named(row), value: row.total }))) : `<p class="adm-muted">${tr('Aún no hay matrículas.', 'There are no enrollments yet.')}</p>`}</section>${recent}</div>
+        <div class="adm-stack"><section class="adm-card"><h2>${tr('Cursos con más estudiantes', 'Courses with the most students')}</h2>${stats.topCourses.length ? rankBars(stats.topCourses.map((row) => ({ href: `#/courses/${encodeURIComponent(row.id)}`, label: named(row), value: row.total }))) : `<p class="adm-muted">${tr('Aún no hay matrículas.', 'There are no enrollments yet.')}</p>`}</section>${recent}</div>
     </div>
-    <section class="adm-card"><div class="adm-head"><h2>${tr('Últimos pedidos', 'Latest orders')}</h2><a class="adm-btn ghost sm" href="#/pedidos">${tr('Ver todos', 'View all')}</a></div>
+    <section class="adm-card"><div class="adm-head"><h2>${tr('Últimos pedidos', 'Latest orders')}</h2><a class="adm-btn ghost sm" href="#/orders">${tr('Ver todos', 'View all')}</a></div>
         <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>${tr('Persona', 'Person')}</th><th>${tr('Pedido', 'Order')}</th><th>${tr('Medio de pago', 'Payment method')}</th><th>${tr('Estado', 'Status')}</th><th class="num">Total</th><th>${tr('Fecha', 'Date')}</th></tr></thead><tbody>
-        ${stats.recentOrders.length ? stats.recentOrders.map((row) => { const cells = orderCells(row); return `<tr>${cells.person}<td data-label="${tr('Pedido', 'Order')}"><a class="nowrap" href="#/pedidos?q=${encodeURIComponent(row.id)}">${esc(row.id)}</a></td><td data-label="${tr('Medio de pago', 'Payment method')}">${esc(PROVIDERS[row.provider])}</td>${cells.state}<td class="num" data-label="Total">${cells.total}</td>${cells.date}</tr>`; }).join('') : empty(tr('Todavía no hay pedidos.', 'There are no orders yet.'), 6)}
+        ${stats.recentOrders.length ? stats.recentOrders.map((row) => { const cells = orderCells(row); return `<tr>${cells.person}<td data-label="${tr('Pedido', 'Order')}"><a class="nowrap" href="#/orders?q=${encodeURIComponent(row.id)}">${esc(row.id)}</a></td><td data-label="${tr('Medio de pago', 'Payment method')}">${esc(PROVIDERS[row.provider])}</td>${cells.state}<td class="num" data-label="Total">${cells.total}</td>${cells.date}</tr>`; }).join('') : empty(tr('Todavía no hay pedidos.', 'There are no orders yet.'), 6)}
         </tbody></table></div></section>`;
 
 // Una cifra. Con `href`, toda la tarjeta lleva a su sección.
@@ -226,11 +227,11 @@ export function mailStat(mail) {
     // En el celular la dirección se parte después de la arroba o antes de «.com», nunca en la última letra.
     const from = esc(mail.from).replace('@', '@<wbr>').replace(/\./g, '<wbr>.');
     const title = tr('Correos enviados (24\u00a0h)', 'Emails sent (24\u00a0h)');
-    if (!mail.configured) return stat('correos', title, '—', tr('El correo saliente no está configurado: «¿Olvidaste tu contraseña?» no envía nada.', 'Outgoing email is not set up: “Forgot your password?” sends nothing.'), { href: '#/correos' });
+    if (!mail.configured) return stat('correos', title, '—', tr('El correo saliente no está configurado: «¿Olvidaste tu contraseña?» no envía nada.', 'Outgoing email is not set up: “Forgot your password?” sends nothing.'), { href: '#/emails' });
     const failed = mail.failed ? tr(` · ${count(mail.failed)} no se ${mail.failed === 1 ? 'pudo' : 'pudieron'} enviar`, ` · ${count(mail.failed)} could not be sent`) : '';
-    if (!mail.limit) return stat('correos', title, count(mail.sent), `${tr('Desde', 'From')} ${from}${failed}`, { href: '#/correos' });
+    if (!mail.limit) return stat('correos', title, count(mail.sent), `${tr('Desde', 'From')} ${from}${failed}`, { href: '#/emails' });
     const low = mail.remaining < mail.limit * 0.1;
-    return stat('correos', title, `${count(mail.sent)} ${tr('de', 'of')} ${count(mail.limit)}`, `${tr(`Quedan ${count(mail.remaining)} · desde`, `${count(mail.remaining)} left · from`)} ${from}${failed}`, { warn: low, href: '#/correos' });
+    return stat('correos', title, `${count(mail.sent)} ${tr('de', 'of')} ${count(mail.limit)}`, `${tr(`Quedan ${count(mail.remaining)} · desde`, `${count(mail.remaining)} left · from`)} ${from}${failed}`, { warn: low, href: '#/emails' });
 }
 
 // Cuánto tarda el equipo: la mitad de las respuestas salió en ese tiempo o menos (server/src/models/ResponseTime.js).
@@ -276,12 +277,12 @@ export function dashboardPage({ name, stats, pending, actions = [], demo = false
         ${cards || work.team ? `<div class="adm-work">${[waitingCard(work), work.team && `<div id="team-cards">${teamCards(work.team)}</div>`, ...side].filter(Boolean).join('')}</div>` : ''}
         ${sales ? periodBar(days) : ''}
         <div class="adm-grid${sales ? ' is-four' : ''}" id="school-numbers">
-            ${sales ? `${stat('pedidos', tr(`Ingresos (${days} días)`, `Income (${days} days)`), money(stats.revenue.recent), `${demo ? `${tr(`Pedidos de ejemplo: ${stats.demoRevenue.orders}, por ${money(stats.demoRevenue.total)}. No cuentan.`, `Sample orders: ${stats.demoRevenue.orders}, worth ${money(stats.demoRevenue.total)}. They don’t count.`)}<br>` : stats.revenue.previous === undefined ? '' : `${compared(stats.revenue.recent, stats.revenue.previous, days, money, salesWord)}<br>`}${tr('Total histórico', 'All-time total')} ${money(stats.revenue.total)} · ${plural(stats.revenue.orders, ...tr(['pedido', 'pedidos'], ['order', 'orders']))}`, { href: '#/pedidos', wide: true, extra: stats.revenue.recent && stats.daily ? sparkline(lastDays(stats.daily, Date.now(), days).map((row) => row.total)) : '' })}
-            ${stat('personas', tr('Estudiantes', 'Students'), stats.students.total, `${tr(`${plural(stats.students.recent ?? 0, 'nuevo', 'nuevos')} en ${days} días`, `${stats.students.recent ?? 0} new in ${days} days`)}${stats.students.previous === undefined ? '' : `<br>${compared(stats.students.recent, stats.students.previous, days, String, tr('cuentas nuevas', 'new accounts'))}`}`, { href: '#/personas?rol=student' })}
+            ${sales ? `${stat('pedidos', tr(`Ingresos (${days} días)`, `Income (${days} days)`), money(stats.revenue.recent), `${demo ? `${tr(`Pedidos de ejemplo: ${stats.demoRevenue.orders}, por ${money(stats.demoRevenue.total)}. No cuentan.`, `Sample orders: ${stats.demoRevenue.orders}, worth ${money(stats.demoRevenue.total)}. They don’t count.`)}<br>` : stats.revenue.previous === undefined ? '' : `${compared(stats.revenue.recent, stats.revenue.previous, days, money, salesWord)}<br>`}${tr('Total histórico', 'All-time total')} ${money(stats.revenue.total)} · ${plural(stats.revenue.orders, ...tr(['pedido', 'pedidos'], ['order', 'orders']))}`, { href: '#/orders', wide: true, extra: stats.revenue.recent && stats.daily ? sparkline(lastDays(stats.daily, Date.now(), days).map((row) => row.total)) : '' })}
+            ${stat('personas', tr('Estudiantes', 'Students'), stats.students.total, `${tr(`${plural(stats.students.recent ?? 0, 'nuevo', 'nuevos')} en ${days} días`, `${stats.students.recent ?? 0} new in ${days} days`)}${stats.students.previous === undefined ? '' : `<br>${compared(stats.students.recent, stats.students.previous, days, String, tr('cuentas nuevas', 'new accounts'))}`}`, { href: '#/people?role=student' })}
             ${stat('escuelas', tr('Matrículas', 'Enrollments'), stats.enrollments, stats.access ? `${tr(`${plural(stats.access.recent, 'nueva', 'nuevas')} en ${days} días`, `${stats.access.recent} new in ${days} days`)}<br>${compared(stats.access.recent, stats.access.previous, days, String, tr('matrículas', 'enrollments'))}` : tr('Accesos a cursos activos', 'Active course access'))}` : ''}
-            ${stat('cursos', tr('Cursos publicados', 'Published courses'), courses.published ?? 0, `${courses.coming_soon ?? 0} ${tr('próximamente', 'coming soon')} · ${plural(courses.draft ?? 0, ...tr(['borrador', 'borradores'], ['draft', 'drafts']))}`, { href: '#/cursos' })}
+            ${stat('cursos', tr('Cursos publicados', 'Published courses'), courses.published ?? 0, `${courses.coming_soon ?? 0} ${tr('próximamente', 'coming soon')} · ${plural(courses.draft ?? 0, ...tr(['borrador', 'borradores'], ['draft', 'drafts']))}`, { href: '#/courses' })}
             ${stat('archivos', tr('Clases con video', 'Lessons with video'), `${stats.lessons.withVideo ?? 0} ${tr('de', 'of')} ${stats.lessons.total}`, `${plural(stats.completedLessons, ...tr(['clase completada', 'clases completadas'], ['lesson completed', 'lessons completed']))} ${tr('por estudiantes', 'by students')}`)}
-            ${stat('mensajes', tr('Mensajes nuevos', 'New messages'), stats.newFeedback, tr('Ver los nuevos', 'View the new ones'), { href: '#/mensajes?estado=new' })}
+            ${stat('mensajes', tr('Mensajes nuevos', 'New messages'), stats.newFeedback, tr('Ver los nuevos', 'View the new ones'), { href: '#/messages?status=new' })}
             ${mailStat(stats.mail)}
             ${responseStat(stats.response, days)}
         </div>

@@ -1,4 +1,4 @@
-// El informe del equipo (#informe) y el registro de formación de cada persona: quién va bien, quién necesita ayuda y qué conviene hacer,
+// El informe del equipo (#report) y el registro de formación de cada persona: quién va bien, quién necesita ayuda y qué conviene hacer,
 // con la tabla completa para descargar o imprimir. Todo sale de lo que ya se ve en el campus; las cuentas son funciones sin pantalla.
 import { tr, esc } from './ui.js';
 import { count, day } from './campus-kit.js';
@@ -12,7 +12,7 @@ const QUIET = 14; // días sin actividad con algo pendiente
 const DAY = 864e5;
 const plainTitle = (row) => tr(row.titleEs, row.titleEn || row.titleEs);
 const mean = (list) => (list.length ? Math.round(list.reduce((sum, value) => sum + value, 0) / list.length) : null);
-const person = (member) => `<a href="#estudiantes/${encodeURIComponent(member.id)}">${esc(member.name)}</a>`;
+const person = (member) => `<a href="#students/${encodeURIComponent(member.id)}">${esc(member.name)}</a>`;
 const quietDays = (member, now) => { const last = lastOf(member.courses); return last ? Math.floor((now - new Date(last)) / DAY) : null; };
 
 /** Las personas repartidas en quienes van bien y quienes necesitan ayuda, con el motivo. Sin cursos no se cuentan. */
@@ -65,10 +65,10 @@ function nextSteps(org) {
     const go = (href, text) => `<a class="btn btn-outline btn-small" href="${href}">${text}</a>`;
     return [
         late.length && [tr(`Recuérdales a ${count(late.length, 'persona', 'personas', '', '')} con atraso`, `Remind ${count(late.length, '', '', 'person', 'people')} who ${late.length === 1 ? 'is' : 'are'} overdue`), late.map((row) => esc(row.name)).join(', '), `<button class="btn btn-primary btn-small" type="button" data-remind="late">${tr('Recordarles', 'Remind them')}</button>`],
-        soon.length && [tr(`Revisa ${count(soon.length, 'curso que vence', 'cursos que vencen', '', '')} esta semana`, `Check on ${count(soon.length, '', '', 'course', 'courses')} due this week`), soon.map((course) => `${titleOf(course)} (${dueText(course.dueOn)})`).join(', '), go('#asignaciones', tr('Ver asignaciones', 'See assignments'))],
-        idle.length && [tr(`Asigna un curso a ${count(idle.length, 'persona que no tiene', 'personas que no tienen', '', '')} ninguno`, `Assign a course to ${count(idle.length, '', '', 'person', 'people')} without one`), idle.map((row) => esc(row.name)).join(', '), go('#asignaciones', tr('Asignar', 'Assign'))],
+        soon.length && [tr(`Revisa ${count(soon.length, 'curso que vence', 'cursos que vencen', '', '')} esta semana`, `Check on ${count(soon.length, '', '', 'course', 'courses')} due this week`), soon.map((course) => `${titleOf(course)} (${dueText(course.dueOn)})`).join(', '), go('#assign', tr('Ver asignaciones', 'See assignments'))],
+        idle.length && [tr(`Asigna un curso a ${count(idle.length, 'persona que no tiene', 'personas que no tienen', '', '')} ninguno`, `Assign a course to ${count(idle.length, '', '', 'person', 'people')} without one`), idle.map((row) => esc(row.name)).join(', '), go('#assign', tr('Asignar', 'Assign'))],
         topic && [topic.people.length === 1 ? tr(`Repasa «${titleOf(topic.topic)}» con ${esc(topic.people[0].name)}`, `Go over “${titleOf(topic.topic)}” with ${esc(topic.people[0].name)}`) : tr(`Repasa «${titleOf(topic.topic)}» con el equipo`, `Go over “${titleOf(topic.topic)}” with the team`), topic.people.length === 1 ? titleOf(topic.course) : topic.people.map((row) => esc(row.name)).join(', '), ''],
-        undated.length && [tr('Pon una fecha límite', 'Set a due date'), undated.map(titleOf).join(', '), go('#asignaciones', tr('Poner fecha', 'Set a date'))],
+        undated.length && [tr('Pon una fecha límite', 'Set a due date'), undated.map(titleOf).join(', '), go('#assign', tr('Poner fecha', 'Set a date'))],
         seasonOn && daysTo(seasonOn) >= 0 && pending && [seasonText(seasonOn), tr(`A ${pending === 1 ? '1 persona todavía le' : `${pending} personas todavía les`} falta algo por terminar.`, `${count(pending, '', '', 'person', 'people')} still ${pending === 1 ? 'has' : 'have'} something to finish.`), '']
     ].filter(Boolean);
 }
@@ -90,7 +90,7 @@ function matrixBox({ track, members, tasks = [] }) {
 export const PERIODS = [['30', () => tr('Últimos 30 días', 'Last 30 days')], ['90', () => tr('Últimos 90 días', 'Last 90 days')], ['0', () => tr('Todo', 'All time')]];
 export function reportView(org, period, tools) {
     const students = studentsOf(org.members);
-    if (!students.some((row) => row.courses.length) && !org.records.length) return `<div class="campus-empty is-row"><p>${tr('El informe se arma solo cuando tu equipo tenga cursos asignados.', 'The report builds itself once your team has courses assigned.')}</p><a class="btn btn-primary btn-small" href="#asignaciones">${tr('Asignar un curso', 'Assign a course')}</a></div>`;
+    if (!students.some((row) => row.courses.length) && !org.records.length) return `<div class="campus-empty is-row"><p>${tr('El informe se arma solo cuando tu equipo tenga cursos asignados.', 'The report builds itself once your team has courses assigned.')}</p><a class="btn btn-primary btn-small" href="#assign">${tr('Asignar un curso', 'Assign a course')}</a></div>`;
     const { good, help } = sortPeople(org);
     const steps = nextSteps(org);
     const seen = activitySince(org, Number(period));

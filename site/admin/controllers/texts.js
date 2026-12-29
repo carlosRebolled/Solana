@@ -17,7 +17,7 @@ export async function index({ el, query }) {
     startList(el, tr('Textos del sitio', 'Site texts'));
     const items = await Texts.all();
     const filters = readFilters(query, TEXT_FILTERS);
-    // «#/textos?pagina=cambiados» era la dirección de lo cambiado en todo el sitio.
+    // «#/texts?on-page=changed» era la dirección de lo cambiado en todo el sitio.
     if (filters.pagina === 'cambiados') Object.assign(filters, { pagina: ALL, estado: 'cambiados' });
     else if (filters.pagina !== ALL && !PAGES.some(([id]) => id === filters.pagina)) filters.pagina = 'index';
     const place = () => `${filters.pagina} ${filters.estado}`;

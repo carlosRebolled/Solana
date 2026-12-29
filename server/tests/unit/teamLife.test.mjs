@@ -16,12 +16,12 @@ async function camp() {
     const open = async (director) => {
         const { id } = await call('jefa', 'POST', PANEL, { name: `Campamento de ${director}`, plan: 'pilot', seats: 8, contact: '', notes: '', courses: ['campo', 'otro'] });
         const { invited: [{ link }] } = await call('jefa', 'POST', `${PANEL}/${id}/directors`, { email: `${director}@example.test` });
-        await call(director, 'POST', '/api/me/organizations', { token: link.split('#organizacion/')[1], accept: true });
+        await call(director, 'POST', '/api/me/organizations', { token: link.split('#organization/')[1], accept: true });
         return `/api/me/organizations/${id}`;
     };
     const [path, other] = [await open('dora'), await open('eva')];
     const seen = async (who) => (await call(who, 'GET', path)).organization;
-    const token = (await seen('dora')).link.split('#organizacion/')[1];
+    const token = (await seen('dora')).link.split('#organization/')[1];
     for (const who of TEAM) assert.equal((await call(who, 'POST', '/api/me/organizations', { token, accept: true })).status, 201);
     return {
         env, call, path, other, seen,
@@ -145,7 +145,7 @@ test('a principios de mes, quien dirige recibe el resumen del mes anterior una s
     assert.equal(await monthlySummary(env, `${next}02`), 0, 'no se repite');
     const [row] = await all(env, "SELECT body_es, link FROM notifications WHERE user_id = 'dora' AND event_key LIKE 'team_month:%'");
     assert.match(row.body_es, /^1 curso terminado en el mes\. 1 de 2 personas ya terminaron todo\./);
-    assert.equal(row.link, `./campus.html#informe/${path.split('/').at(-1)}`);
+    assert.equal(row.link, `./campus.html#report/${path.split('/').at(-1)}`);
     assert.equal((await inbox('luz', 'team_month')).length, 0);
     await run(env, 'UPDATE organizations SET active = 0');
     assert.equal(await monthlySummary(env, '2098-02-01'), 0, 'con el plan cerrado no sale');

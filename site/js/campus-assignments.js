@@ -1,6 +1,7 @@
-// Tareas del curso en el campus: la sección #tareas, la página #tarea/<id> y las piezas que van en otras partes (el número del menú,
+// Tareas del curso en el campus: la sección #assignments, la página #assignment/<id> y las piezas que van en otras partes (el número del menú,
 // «Tus pendientes» del inicio, los apartados de «Mis cursos», el temario del aula y el buscador). Los datos y lo que se guarda están
 // en coursework.js; el quiz, en campus-quiz.js; la hoja y los archivos, en campus-written.js.
+import { campusRead } from './addresses.js';
 import { $, tr, lang, esc, onLanguage } from './ui.js';
 import { calm } from './motion.js';
 import { working } from './feel.js';
@@ -17,7 +18,7 @@ import { attemptLine, editable, quizClick, quizInput, quizKeys, quizScreen, quiz
 import { confirmWork, setupDrop, showPhotos, writtenChange, writtenClick, writtenInput, writtenScreen, writtenStart, writtenSync, writtenView } from './campus-written.js';
 
 let tools = null;
-const taskHref = (item) => `#tarea/${encodeURIComponent(item.id)}`;
+const taskHref = (item) => `#assignment/${encodeURIComponent(item.id)}`;
 const lessonText = (item) => (item.lesson ? `${tr('Clase', 'Lesson')} ${item.lesson}` : '');
 
 // ---------- Cómo va cada una ----------
@@ -37,7 +38,7 @@ function stateOf(item) {
 }
 const worth = (item) => (item.points === null ? tr('Sin nota', 'Not graded') : points(item.points));
 
-// ---------- #tareas ----------
+// ---------- #assignments ----------
 
 const filter = { course: '', kind: '' };
 let applied = '';
@@ -75,7 +76,7 @@ function featured(item) {
 function listBody() {
     if (work.phase === 'failed') return `<div class="campus-box campus-problem" role="alert"><h2>${tr('No pudimos cargar tus tareas.', 'We couldn’t load your assignments.')}</h2><p class="campus-sub">${esc(work.problem)}</p><button class="btn btn-primary" type="button" data-work-retry>${tr('Reintentar', 'Try again')}</button></div>`;
     if (work.phase !== 'ready') return skeleton();
-    if (!work.list.length) return plateState({ art: 'corcovado', heading: 'h2', title: tr('Todavía no hay tareas', 'No assignments yet'), text: tools.items().length ? tr('Cuando un curso tenga un quiz, un cuestionario o un trabajo, lo verás aquí con su fecha.', 'When one of your courses has a quiz, a questionnaire or written work, you will see it here with its due date.') : tr('Las tareas vienen con los cursos. Elige uno para empezar.', 'Assignments come with the courses. Pick one to get started.'), href: tools.items().length ? '#cursos' : '#catalogo', link: tools.items().length ? tr('Ir a mis cursos', 'Go to my courses') : tr('Ver el catálogo', 'Browse the catalog') }) + (tools.items().length ? tools.studyNext() : '');
+    if (!work.list.length) return plateState({ art: 'corcovado', heading: 'h2', title: tr('Todavía no hay tareas', 'No assignments yet'), text: tools.items().length ? tr('Cuando un curso tenga un quiz, un cuestionario o un trabajo, lo verás aquí con su fecha.', 'When one of your courses has a quiz, a questionnaire or written work, you will see it here with its due date.') : tr('Las tareas vienen con los cursos. Elige uno para empezar.', 'Assignments come with the courses. Pick one to get started.'), href: tools.items().length ? '#courses' : '#catalog', link: tools.items().length ? tr('Ir a mis cursos', 'Go to my courses') : tr('Ver el catálogo', 'Browse the catalog') }) + (tools.items().length ? tools.studyNext() : '');
     const shown = work.list.filter(inFilter);
     if (!shown.length) return `<div class="campus-empty"><p>${tr('No hay tareas con ese filtro.', 'No assignments match that filter.')}</p><button class="btn btn-outline btn-small" type="button" data-work-clear>${tr('Ver todas', 'Show all')}</button></div>`;
     return Object.keys(GROUPS).map((group) => {
@@ -110,7 +111,7 @@ const listView = (items, route) => {
 function paintList() {
     const root = document.querySelector('[data-work-list]');
     if (!root) return;
-    if (!applied) readFilter(location.hash.split('/').slice(1).map(decodeURIComponent));
+    if (!applied) readFilter(campusRead(location.hash).split('/').slice(1).map(decodeURIComponent));
     const part = (name) => root.querySelector(`[data-part="${name}"]`);
     patch(part('summary'), esc(summaryText()));
     patch(part('filters'), filtersHtml());
@@ -118,7 +119,7 @@ function paintList() {
     patch(part('note'), work.phase === 'ready' && work.list.length ? tr('Los quizzes son exámenes: hay que aprobarlos para el certificado y el sello del pasaporte. Las demás tareas son para practicar.', 'Quizzes are exams: you need to pass them for your certificate and passport stamp. Other assignments are for practice.') : '');
 }
 
-// ---------- #tarea/<id> ----------
+// ---------- #assignment/<id> ----------
 
 // La tarea que está a la vista. `state` es de su pantalla (campus-quiz.js o campus-written.js) y se recuerda mientras no se cierre.
 let page = null; // { id, hash, state, problem, error }
@@ -128,7 +129,7 @@ const wide = (task) => hasQuestions(task.assignment.kind);
 function taskView(items, { id = '' }) {
     const known = work.list.find((item) => item.id === id);
     return `<article class="work-page is-task" data-work-page="${esc(id)}" data-lang="${lang()}" data-hash="${esc(location.hash)}">
-        <a class="work-back" href="#tareas">${glyph('back')}${tr('Tareas', 'Assignments')}</a>
+        <a class="work-back" href="#assignments">${glyph('back')}${tr('Tareas', 'Assignments')}</a>
         <header class="work-head"><div data-part="eyebrow"></div><h1 id="view-title">${known ? esc(titleOf(known)) : tr('Tarea', 'Assignment')}</h1><div data-part="facts"></div></header>
         <div class="work-alert" data-part="alert" role="status"></div>
         <div class="work-grid"><div class="work-main" data-part="main">${skeleton()}</div><aside class="work-side" data-part="side" aria-label="${tr('Sobre esta tarea', 'About this assignment')}"></aside></div>
@@ -151,7 +152,7 @@ async function loadTask(id) {
 }
 
 function problemView({ error }) {
-    if (error.status === 404) return plateState({ art: 'irazu', heading: 'h2', title: tr('Esta tarea no está disponible', 'This assignment isn’t available'), text: tr('Puede que el equipo la haya quitado o que sea de un curso que no tienes.', 'The team may have removed it, or it belongs to a course you don’t have.'), href: '#tareas', link: tr('Ver mis tareas', 'See my assignments') });
+    if (error.status === 404) return plateState({ art: 'irazu', heading: 'h2', title: tr('Esta tarea no está disponible', 'This assignment isn’t available'), text: tr('Puede que el equipo la haya quitado o que sea de un curso que no tienes.', 'The team may have removed it, or it belongs to a course you don’t have.'), href: '#assignments', link: tr('Ver mis tareas', 'See my assignments') });
     return `<div class="campus-box campus-problem" role="alert"><h2>${tr('No pudimos abrir la tarea.', 'We couldn’t open the assignment.')}</h2><p class="campus-sub">${esc(error.message)} ${tr('Lo que hayas escrito sigue guardado en este navegador.', 'Anything you wrote is still saved in this browser.')}</p>
         ${error.status === 401 ? `<a class="btn btn-primary" href="${esc(signInHref())}">${tr('Iniciar sesión', 'Sign in')}</a>` : `<button class="btn btn-primary" type="button" data-task-retry>${tr('Reintentar', 'Try again')}</button>`}</div>`;
 }
@@ -195,7 +196,7 @@ function sideHtml(task, state) {
         clock && (assignment.canWork || !['submitted', 'graded'].includes(assignment.state)) ? [tr('Se recibe hasta', 'Accepted until'), `${clock}<small>${tr('en la hora de tu dispositivo', 'in your device’s time zone')}</small>${assignment.acceptLate ? `<small>${tr('Después también, marcada como fuera de fecha.', 'After that too, marked as late.')}</small>` : ''}`] : null,
         assignment.kind === 'quiz' && assignment.passGrade ? [tr('Para aprobar', 'To pass'), tr(`${assignment.passGrade} de 100`, `${assignment.passGrade} out of 100`)] : null,
         assignment.allowFiles ? [tr('Archivos', 'Files'), tr(`Hasta ${assignment.maxFiles}, de 20 MB cada uno`, `Up to ${assignment.maxFiles}, 20 MB each`)] : null,
-        [tr('Curso', 'Course'), `<a href="#curso/${encodeURIComponent(assignment.course)}${assignment.lesson ? `/${assignment.lesson}` : ''}">${esc(courseTitle(assignment.course))}</a>${assignment.lesson ? `<small>${tr(`Va después de la clase ${assignment.lesson}`, `Goes after lesson ${assignment.lesson}`)}</small>` : ''}`]
+        [tr('Curso', 'Course'), `<a href="#course/${encodeURIComponent(assignment.course)}${assignment.lesson ? `/${assignment.lesson}` : ''}">${esc(courseTitle(assignment.course))}</a>${assignment.lesson ? `<small>${tr(`Va después de la clase ${assignment.lesson}`, `Goes after lesson ${assignment.lesson}`)}</small>` : ''}`]
     ].filter(Boolean);
     const about = `${assignment.lesson ? `lesson:${assignment.course}:${assignment.lesson}` : `course:${assignment.course}`}`;
     const current = state.mode === 'result' || state.mode === 'sent' ? shownOf(task, state)?.id : null;
@@ -340,7 +341,7 @@ function stripHtml(course, lessons, href) {
     const [done, total] = lessons.split('/').map(Number);
     return `<ul>${cell('book', tr('Clases', 'Lessons'), done, total, href)}${sections.map((section) => {
         const own = courseWork(course).filter((item) => item.kind === section.kind);
-        return cell(section.kind, kindPlural(section.kind), section.done, section.total, own.length === 1 ? taskHref(own[0]) : `#tareas/${encodeURIComponent(course)}/${section.kind}`);
+        return cell(section.kind, kindPlural(section.kind), section.done, section.total, own.length === 1 ? taskHref(own[0]) : `#assignments/${encodeURIComponent(course)}/${section.kind}`);
     }).join('')}</ul>`;
 }
 
@@ -386,7 +387,7 @@ function todoHtml() {
     const rows = todoRows();
     const call = nextCall();
     if (!rows.length && !call) return '';
-    return `<section class="campus-box" aria-labelledby="todo-title"><div class="campus-section-head is-tight"><h2 id="todo-title">${tr('Tus pendientes', 'Your to-dos')}</h2>${rows.length ? `<a class="campus-more" href="#tareas">${rows.length > 3 ? tr(`Ver las ${rows.length}`, `View all ${rows.length}`) : tr('Ver todas', 'View all')} ${glyph('next')}</a>` : ''}</div>
+    return `<section class="campus-box" aria-labelledby="todo-title"><div class="campus-section-head is-tight"><h2 id="todo-title">${tr('Tus pendientes', 'Your to-dos')}</h2>${rows.length ? `<a class="campus-more" href="#assignments">${rows.length > 3 ? tr(`Ver las ${rows.length}`, `View all ${rows.length}`) : tr('Ver todas', 'View all')} ${glyph('next')}</a>` : ''}</div>
         <ul class="todo-list">${call ? `<li><a href="${esc(call.href)}">${glyph('call')}<span><strong>${esc(call.title)}</strong><small>${day(call.at, { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</small></span></a></li>` : ''}${rows.slice(0, 3).map((item) => { const due = dueText(item); return `<li><a href="${taskHref(item)}">${glyph(item.kind)}<span><strong>${esc(titleOf(item))}</strong><small data-tone="${item.state === 'returned' ? 'soon' : due.tone}">${item.state === 'returned' ? tr('Devuelta para corregir', 'Returned for changes') : due.tone === 'none' ? `${kindName(item.kind)} · ${due.text}` : due.text}</small></span></a></li>`; }).join('')}</ul></section>`;
 }
 
@@ -445,7 +446,7 @@ export function setupAssignments(shared) {
     onLanguage(paintCount);
     addEventListener('solara:dates', () => { for (const node of document.querySelectorAll('[data-work-todo]')) patch(node, todoHtml()); });
     addEventListener('hashchange', () => {
-        if (!page || location.hash === `#tarea/${encodeURIComponent(page.id)}`) return;
+        if (!page || location.hash === `#assignment/${encodeURIComponent(page.id)}`) return;
         const { id } = page;
         page = null;
         screen = '';

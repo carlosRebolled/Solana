@@ -1,9 +1,10 @@
 // Autenticación: sesiones con cookie HttpOnly y límite de intentos fallidos. La cookie lleva un
 // token aleatorio; la base guarda solo su hash. Los permisos por rol están en policies/StaffPolicy.js.
 import { randomToken, sha256 } from './crypto.js';
-import { HttpError, unauthorized, tooMany, clientIp } from './http.js';
+import { HttpError, forbidden, unauthorized, tooMany, clientIp } from './http.js';
 import { Session, AuthAttempt } from '../models/Session.js';
 import { User } from '../models/User.js';
+import { isWaiting } from './age.js';
 
 const SESSION_DAYS = 30;
 const ATTEMPT_WINDOW_MINUTES = 15;
@@ -64,12 +65,14 @@ export async function currentUser(env, request) {
     return user;
 }
 
-export async function requireUser(env, request) {
+// `waiting`: también vale para una cuenta de 16 o 17 años que todavía espera el permiso firmado. Lo demás se le cierra aquí.
+export async function requireUser(env, request, { waiting = false } = {}) {
     const user = await currentUser(env, request);
     if (!user) throw unauthorized();
     // La página dice de qué cuenta es: si en otra pestaña entró otra persona, sus cambios no se mezclan.
     const page = request.headers.get('X-Solara-Account');
     if (page && page !== user.id) throw new HttpError(409, 'other_account', 'En este navegador entró otra cuenta. Vuelve a cargar la página.');
+    if (!waiting && isWaiting(user)) throw forbidden('Tu cuenta espera el permiso de tu madre, padre o tutor.');
     return user;
 }
 

@@ -154,7 +154,7 @@
     .adm-brand { flex: 1 1 48px; min-width: 48px; height: 44px; flex-wrap: wrap; row-gap: 14px; padding: 4px 0; overflow: hidden; }
     .adm-brand > img { margin-block: 2px; }
     /* El aviso del entorno se lee entero en el Resumen y al entrar; en las demás secciones deja solo su título, para no quitarle sitio a la lista. */
-    body.adm:has(#adm-shell:not([hidden])):not(:has(#adm-nav a[href="#/panel"][aria-current])) > .env-banner span { display: none; }
+    body.adm:has(#adm-shell:not([hidden])):not(:has(#adm-nav a[href="#/overview"][aria-current])) > .env-banner span { display: none; }
     #adm-find { flex: none; justify-content: center; width: 44px; min-height: 44px; padding: 0; }
     #adm-find > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     #adm-find .adm-icon { display: block; }

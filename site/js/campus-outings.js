@@ -1,4 +1,4 @@
-// Mis salidas (#salidas): el registro de campo de cada persona. Cada salida es una doble página de cuaderno con el mismo orden de
+// Mis salidas (#outings): el registro de campo de cada persona. Cada salida es una doble página de cuaderno con el mismo orden de
 // la hoja impresa (field-sheet.js): arriba el contexto, a la izquierda lo observado, a la derecha las ideas y las preguntas. Se guarda
 // mientras se escribe, sin fotos ni ubicación. Los datos están en campus-outings-store.js, sus cuentas en outing-rules.js, y el PDF
 // en outing-sheet.js.
@@ -37,7 +37,7 @@ const lasted = (outing) => { const minutes = minutesOf(outing); return minutes ?
 const courseTitle = (id) => { const own = tools.items().find((item) => item.id === id); const course = own ? null : findCourse(id); return own ? own.text.title : course ? courseText(course).title : ''; };
 const nameOf = (outing) => outing.place?.trim() || outing.goal?.trim() || tr('Salida sin lugar', 'Outing with no place');
 const firstLine = (outing) => (outing.seen || outing.ideas || outing.goal || '').replace(/\s+/g, ' ').trim();
-const href = (outing) => `#salidas/${encodeURIComponent(outing.id)}`;
+const href = (outing) => `#outings/${encodeURIComponent(outing.id)}`;
 
 // ── La doble página ──
 // `edit`: con campos para escribir; si no, solo para leer. `tag`: rótulo de arriba («Ejemplo»). `level`: el título de cada columna.
@@ -123,14 +123,14 @@ function listHtml() {
     }
     const [latest, ...rest] = all;
     const open = openQuestion(all);
-    const asked = open && open.outing.id !== latest.id ? `<aside class="out-asked">${icon('flag')}<p><strong>${tr('Quedó una pregunta', 'You left a question')}</strong> ${tr(`en ${esc(nameOf(open.outing))}, el ${day(open.outing.date, { day: 'numeric', month: 'long' })}:`, `at ${esc(nameOf(open.outing))}, on ${day(open.outing.date, { month: 'long', day: 'numeric' })}:`)} <q>${esc(open.question)}</q></p><a class="btn btn-outline btn-small" href="#salidas/nueva/${encodeURIComponent(open.outing.id)}">${tr('Anotar otra visita', 'Log another visit')}</a></aside>` : '';
+    const asked = open && open.outing.id !== latest.id ? `<aside class="out-asked">${icon('flag')}<p><strong>${tr('Quedó una pregunta', 'You left a question')}</strong> ${tr(`en ${esc(nameOf(open.outing))}, el ${day(open.outing.date, { day: 'numeric', month: 'long' })}:`, `at ${esc(nameOf(open.outing))}, on ${day(open.outing.date, { month: 'long', day: 'numeric' })}:`)} <q>${esc(open.question)}</q></p><a class="btn btn-outline btn-small" href="#outings/new/${encodeURIComponent(open.outing.id)}">${tr('Anotar otra visita', 'Log another visit')}</a></aside>` : '';
     return `${asked}<section class="out-latest" aria-labelledby="out-latest"><div class="campus-section-head is-tight"><h2 id="out-latest">${tr('Tu última página', 'Your latest page')}</h2><a class="campus-more" href="${href(latest)}">${tr('Abrir y seguir escribiendo', 'Open and keep writing')} ${icon('arrow')}</a></div>
         ${book(latest, { page: String(all.length) })}</section>${rest.length ? `<div class="out-older">${timeline(rest)}</div>` : ''}`;
 }
 const actions = (some) => `<div class="campus-toolbar">
         <button class="btn btn-outline btn-small" type="button" data-out-blank>${icon('printer')} ${tr('Imprimir una hoja en blanco', 'Print a blank sheet')}</button>
         ${some ? `<button class="btn btn-outline btn-small" type="button" data-out-record>${icon('download')} ${tr('Registro de campo', 'Field record')}</button>` : ''}
-        <a class="btn btn-primary btn-small" href="#salidas/nueva">${icon('plus')} ${some ? tr('Nueva salida', 'New outing') : tr('Anotar mi primera salida', 'Log my first outing')}</a></div>`;
+        <a class="btn btn-primary btn-small" href="#outings/new">${icon('plus')} ${some ? tr('Nueva salida', 'New outing') : tr('Anotar mi primera salida', 'Log my first outing')}</a></div>`;
 function listView(items) {
     const all = readOutings();
     const courses = [...new Set(all.map(({ course }) => course).filter(Boolean))];
@@ -139,7 +139,7 @@ function listView(items) {
         <p class="campus-sub">${tr('Una página de cuaderno por cada salida de campo: dónde fuiste, qué viste y qué te quedó por averiguar.', 'One notebook page for every field outing: where you went, what you saw and what you still want to find out.')}</p></div>${actions(all.length)}</div>`;
     if (!all.length) {
         return `${head}<section class="out-example" aria-labelledby="out-example"><h2 id="out-example">${tr('Así queda una página', 'This is what a page looks like')}</h2>
-            <p class="campus-sub">${tr('Es un ejemplo, con lo que explica el artículo', 'This is an example, based on the article')} <a href="./articulo.html?post=cuaderno-de-campo">${tr('Cómo empezar un cuaderno de campo', 'How to start a field notebook')}</a>. ${tr('La tuya empieza en blanco.', 'Yours starts blank.')}</p>${book(example(), { tag: tr('Ejemplo', 'Example') })}</section>${privacy()}`;
+            <p class="campus-sub">${tr('Es un ejemplo, con lo que explica el artículo', 'This is an example, based on the article')} <a href="./article.html?post=cuaderno-de-campo">${tr('Cómo empezar un cuaderno de campo', 'How to start a field notebook')}</a>. ${tr('La tuya empieza en blanco.', 'Yours starts blank.')}</p>${book(example(), { tag: tr('Ejemplo', 'Example') })}</section>${privacy()}`;
     }
     const { minutes, places, count: total } = recordOf(all);
     return `${head}${nearlyFull() ? `<p class="out-full" role="note">${tr('Tu cuaderno está casi lleno. Baja tu registro de campo y borra páginas viejas para seguir anotando.', 'Your notebook is almost full. Download your field record and delete old pages to keep writing.')}</p>` : ''}
@@ -171,7 +171,7 @@ function pageView(outing) {
     const number = at < 0 ? all.length + 1 : all.length - at;
     const step = (other, label, name) => (other ? `<a class="campus-more" href="${href(other)}">${name === 'back' ? icon('back') : ''}${label}${name === 'back' ? '' : icon('arrow')}<span class="sr-only">: ${esc(nameOf(other))}</span></a>` : '<span></span>');
     known = findOuting(outing.id);
-    return `<div class="campus-page-head is-row out-head"><div><a class="campus-more" href="#salidas">${icon('back')} ${tr('Mis salidas', 'My outings')}</a>
+    return `<div class="campus-page-head is-row out-head"><div><a class="campus-more" href="#outings">${icon('back')} ${tr('Mis salidas', 'My outings')}</a>
             <h1 id="view-title">${outing.place ? esc(outing.place) : tr('Nueva salida', 'New outing')}</h1>
             <p class="out-saved" role="status" data-out-status>${statusText()}</p></div>
             <div class="campus-toolbar"><button class="btn btn-outline btn-small" type="button" data-out-remove${at < 0 ? ' hidden' : ''}>${icon('trash')} ${tr('Borrar', 'Delete')}</button>
@@ -324,7 +324,7 @@ async function remove() {
     draft = null;
     document.querySelector('.out-form')?.remove();
     removeOuting(outing.id);
-    location.hash = '#salidas';
+    location.hash = '#outings';
     tools.toast(`${tr('Página borrada.', 'Page deleted.')} <button type="button" class="campus-link-btn" data-out-undo="1">${tr('Deshacer', 'Undo')}</button>`, { seconds: 12, key: 'outing' });
     removed = outing;
 }

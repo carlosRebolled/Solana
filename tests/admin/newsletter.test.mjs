@@ -15,7 +15,7 @@ const issue = { id: 'i1', kind: 'message', topic: '', subject_es: 'Salidas <i>',
 test('la lista dice quién tiene cuenta, qué se envió y si los artículos se avisan solos', () => {
     const html = newsletterPage({ subscribers: [ana, { ...ana, id: 's2', user_id: null }], issues: [issue], auto: true, ready: true, exportUrl: '#' });
     assert.equal(html.match(/Con cuenta/g).length, 1);
-    assert.match(html, /href="#\/personas\/u1"/);
+    assert.match(html, /href="#\/people\/u1"/);
     assert.match(html, /data-auto="false"[^>]*>Apagar/);
     assert.match(html, /Enviando: faltan 2/);
     assert.match(html, /3 enviados · 1 sin enviar/);

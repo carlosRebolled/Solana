@@ -7,8 +7,8 @@ const menu = Object.assign(document.createElement('div'), { id: 'campus-account-
 menu.setAttribute('role', 'group');
 const link = () => document.querySelector('#campus-user .campus-user-link');
 const items = () => [...menu.querySelectorAll('a, button')];
-const LINKS = [['#perfil', 'Mi perfil', 'My profile'], ['#cursos', 'Mis cursos', 'My courses'], ['#notificaciones', 'Notificaciones', 'Notifications'],
-    ['#creditos', 'Mis créditos', 'My credits'], ['#pagos', 'Pagos y facturación', 'Payments and billing'], ['./', 'Página principal', 'Main page']];
+const LINKS = [['#profile', 'Mi perfil', 'My profile'], ['#courses', 'Mis cursos', 'My courses'], ['#notifications', 'Notificaciones', 'Notifications'],
+    ['#credits', 'Mis créditos', 'My credits'], ['#billing', 'Pagos y facturación', 'Payments and billing'], ['./', 'Página principal', 'Main page']];
 
 /** Los atributos del enlace con el nombre. Se vuelve a dibujar con cada vista, también con el menú abierto. */
 export const accountLinkState = () => `aria-expanded="${!menu.hidden}" aria-controls="${menu.id}"`;
@@ -16,7 +16,7 @@ export const accountLinkState = () => `aria-expanded="${!menu.hidden}" aria-cont
 function draw() {
     menu.setAttribute('aria-label', tr('Menú de la cuenta', 'Account menu'));
     const unread = account.unread ? ` <span class="account-menu-count"><span aria-hidden="true">${account.unread > 99 ? '99+' : account.unread}</span><span class="sr-only">${tr(`${account.unread} sin leer`, `${account.unread} unread`)}</span></span>` : '';
-    menu.innerHTML = `<ul>${LINKS.map(([href, es, en]) => `<li><a href="${href}">${tr(es, en)}${href === '#notificaciones' ? unread : ''}</a></li>`).join('')}
+    menu.innerHTML = `<ul>${LINKS.map(([href, es, en]) => `<li><a href="${href}">${tr(es, en)}${href === '#notifications' ? unread : ''}</a></li>`).join('')}
         <li><button type="button" data-account-logout>${tr('Cerrar sesión', 'Sign out')}</button></li></ul>`;
 }
 

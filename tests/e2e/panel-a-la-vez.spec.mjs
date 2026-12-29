@@ -17,7 +17,7 @@ const toast = (page, text) => page.locator('.adm-toast', { hasText: text });
 const asked = (page) => page.locator('dialog.ask[open]');
 
 test('mensajes: resolver uno no borra la nota que otra persona acaba de dejar, y dos notas distintas se avisan', async ({ page }) => {
-    await openPanel(page, '#/mensajes?estado=todos');
+    await openPanel(page, '#/messages?status=everything');
     const saved = async (id) => (await other(page, 'GET', '/api/admin/feedback?q=')).feedback.find((item) => item.id === id);
     const row = (id) => page.locator(`#feedback-list [data-id="${id}"]`);
 
@@ -44,7 +44,7 @@ test('mensajes: resolver uno no borra la nota que otra persona acaba de dejar, y
 });
 
 test('textos: el mismo texto editado por dos personas no se reemplaza sin verlo', async ({ page }) => {
-    await openPanel(page, '#/textos?pagina=blog');
+    await openPanel(page, '#/texts?on-page=blog');
     const edit = page.locator('tr[data-index] [data-edit]').first();
     await edit.click();
     const box = page.locator('#adm-dialog');
@@ -67,7 +67,7 @@ test('textos: el mismo texto editado por dos personas no se reemplaza sin verlo'
 });
 
 test('ajustes: si otra persona guardó antes, entra lo nuevo, lo escrito se queda y se puede guardar', async ({ page }) => {
-    await openPanel(page, '#/ajustes');
+    await openPanel(page, '#/settings');
     const form = page.locator('[data-key="contactInfo"]');
     const { settings: { contactInfo } } = await other(page, 'GET', '/api/admin/settings');
     await form.locator('[name="phone"]').fill('+506 2222 2222');
@@ -90,10 +90,10 @@ test('ajustes: si otra persona guardó antes, entra lo nuevo, lo escrito se qued
 });
 
 test('dos pestañas: cerrar la sesión o cambiar de cuenta en una cambia también la otra', async ({ page, context }) => {
-    await openPanel(page, '#/personas');
+    await openPanel(page, '#/people');
     await page.locator('tbody tr').first().waitFor();
     const second = await context.newPage();
-    await openPanel(second, '#/panel');
+    await openPanel(second, '#/overview');
     await second.locator('#adm-logout').click();
     await expect(second.locator('#adm-gate')).toContainText('Cerraste sesión.');
     await expect(page.locator('#adm-gate')).toContainText('La sesión se cerró en otra pestaña.');
@@ -102,7 +102,7 @@ test('dos pestañas: cerrar la sesión o cambiar de cuenta en una cambia tambié
     // Entra una persona colaboradora en la otra pestaña: esta deja de mostrar lo de antes y dice quién está.
     await page.locator('[data-demo-role="admin"]').click();
     await expect(page.locator('#adm-main h1')).toBeVisible();
-    await go(page, '#/personas');
+    await go(page, '#/people');
     await expect(page.locator('#adm-main h1')).toHaveText('Personas');
     await second.goto('/admin.html?demo=editor');
     await expect(second.locator('#adm-main h1')).toBeVisible();
@@ -113,8 +113,8 @@ test('dos pestañas: cerrar la sesión o cambiar de cuenta en una cambia tambié
 
 test('«Atrás» con algo sin guardar: seguir editando no pierde el lugar ni la sección anterior', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 640 });
-    await openPanel(page, '#/cupones');
-    await go(page, '#/ajustes');
+    await openPanel(page, '#/coupons');
+    await go(page, '#/settings');
     const phone = page.locator('[data-key="contactInfo"] [name="phone"]');
     await phone.fill('+506 2222 2222');
     const y = () => page.evaluate(() => Math.round(scrollY));
@@ -123,7 +123,7 @@ test('«Atrás» con algo sin guardar: seguir editando no pierde el lugar ni la 
 
     await page.goBack();
     await asked(page).getByRole('button', { name: /seguir/i }).click();
-    await expect(page).toHaveURL(/#\/ajustes$/);
+    await expect(page).toHaveURL(/#\/settings$/);
     await expect(phone).toHaveValue('+506 2222 2222');
     await expect.poll(y).toBe(place);
 
@@ -139,7 +139,7 @@ test('«Atrás» con algo sin guardar: seguir editando no pierde el lugar ni la 
     await phone.fill('+506 3333 3333');
     await page.locator('#adm-nav a[href="#/blog"]').click();
     await asked(page).getByRole('button', { name: /seguir/i }).click();
-    await expect(page).toHaveURL(/#\/ajustes$/);
+    await expect(page).toHaveURL(/#\/settings$/);
     await expect(phone).toHaveValue('+506 3333 3333');
     // «Atrás» dos veces, la segunda con la pregunta ya abierta: se pregunta una vez y se retrocede una sección, no dos.
     await page.evaluate(() => history.back());
@@ -151,21 +151,21 @@ test('«Atrás» con algo sin guardar: seguir editando no pierde el lugar ni la 
     await asked(page).getByRole('button', { name: /salir sin guardar/i }).click();
     await expect(page.locator('#adm-main h1')).toHaveText('Cupones');
     await page.waitForTimeout(300);
-    await expect(page).toHaveURL(/#\/cupones$/);
+    await expect(page).toHaveURL(/#\/coupons$/);
 });
 
 test('«Atrás» a una lista en la que se buscó algo vuelve a donde se estaba, con la búsqueda puesta', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 520 });
-    await openPanel(page, '#/cursos');
+    await openPanel(page, '#/courses');
     const search = page.locator('#adm-main [data-list-search]');
     await search.fill('a');
-    await expect(page).toHaveURL(/#\/cursos\?q=a$/);
+    await expect(page).toHaveURL(/#\/courses\?q=a$/);
     const y = () => page.evaluate(() => Math.round(scrollY));
     await page.evaluate(() => scrollTo(0, 150));
     await expect.poll(y).toBe(150);
     // Con «Atrás» y con el enlace a la lista que tiene la ficha.
-    for (const back of [() => page.goBack(), () => page.locator('#adm-main a[href="#/cursos?q=a"]').first().click()]) {
-        await go(page, '#/cursos/campo');
+    for (const back of [() => page.goBack(), () => page.locator('#adm-main a[href="#/courses?q=a"]').first().click()]) {
+        await go(page, '#/courses/campo');
         await expect(page.locator('#adm-main h1')).toContainText('Fundamentos de trabajo de campo');
         await back();
         await expect(search).toHaveValue('a');
@@ -176,14 +176,14 @@ test('«Atrás» a una lista en la que se buscó algo vuelve a donde se estaba, 
 
 test('«Atrás» a una página con índice vuelve a donde se estaba, no al inicio de la parte elegida', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 640 });
-    await openPanel(page, '#/ajustes');
+    await openPanel(page, '#/settings');
     await page.locator('.adm-index [data-section="contacto"]').click();
-    await expect(page).toHaveURL(/seccion=contacto$/);
+    await expect(page).toHaveURL(/section=contact$/);
     const y = () => page.evaluate(() => Math.round(scrollY));
     await page.mouse.wheel(0, 260);
     await page.waitForTimeout(400);
     const place = await y();
-    await go(page, '#/cupones');
+    await go(page, '#/coupons');
     await expect(page.locator('#adm-main h1')).toHaveText('Cupones');
     await page.goBack();
     await expect(page.locator('#adm-main h1')).toHaveText('Ajustes del sitio');
@@ -192,7 +192,7 @@ test('«Atrás» a una página con índice vuelve a donde se estaba, no al inici
     // Si se había subido hasta arriba, vuelve arriba. Al recargar sí se abre en la parte elegida.
     await page.evaluate(() => scrollTo(0, 0));
     await expect.poll(y).toBe(0);
-    await go(page, '#/cupones');
+    await go(page, '#/coupons');
     await expect(page.locator('#adm-main h1')).toHaveText('Cupones');
     await page.goBack();
     await expect(page.locator('#adm-main h1')).toHaveText('Ajustes del sitio');

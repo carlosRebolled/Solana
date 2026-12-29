@@ -1,4 +1,4 @@
-/* Campus: calendario (#calendario) y plan de estudio. El ancho que manda es el de la caja (@container, en rem) y no el de la
+/* Campus: calendario (#calendar) y plan de estudio. El ancho que manda es el de la caja (@container, en rem) y no el de la
    ventana: con la letra al 175 % pasa a la forma del teléfono cuando ya no cabe. */
 
 /* ── Colores ── cada uno se usa en la línea, el ícono y el fondo suave de una fecha; el texto siempre va en --d-text. */

@@ -1,4 +1,5 @@
 // Contenido del panel: qué le falta a cada curso, blog, nombres y usos de las imágenes, textos del sitio, ajustes y escuelas.
+import { adminAddress } from '../../site/js/addresses.js';
 import './es.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -64,7 +65,7 @@ test('cursos: filtros por estado, escuela y lo que falta, juntos; cada falta enl
     assert.deepEqual(rows({ escuela: 'aves', estado: 'draft' }), ['rio']);
     assert.deepEqual(rows({ orden: 'nombre' }), ['aves', 'campo', 'rio']);
     const html = coursesPage({ courses, schools, filters: { falta: 'video' } });
-    assert.match(html, /href="#\/cursos\/aves\?seccion=clases"/);
+    assert.match(html, /href="#\/courses\/aves\?section=lessons"/);
     assert.match(html, /<option value="video" selected>/);
     assert.match(coursesPage({ courses, schools, filters: { falta: 'fecha' } }), /Nada coincide con estos filtros/);
 });
@@ -75,8 +76,8 @@ test('curso: índice de partes, acciones de la clase en «⋯» y enlace para av
     const html = page({ canNotify: true });
     assert.equal(html.includes(evil), false);
     for (const part of ['textos', 'publicacion', 'portada', 'clases']) { assert.match(html, new RegExp(`data-section="${part}"`)); assert.match(html, new RegExp(`data-part="${part}"`)); }
-    assert.match(html, /href="#\/notificaciones\?nuevo=1&(?:amp;)?curso=campo"/);
-    assert.doesNotMatch(page({ canNotify: false }), /#\/notificaciones/);
+    assert.match(html, /href="#\/notifications\?new=1&(?:amp;)?course=campo"/);
+    assert.doesNotMatch(page({ canNotify: false }), /#\/notifications/);
     // No se pierde ninguna acción: las de todos los días a la vista y el resto en el menú.
     const [first, second] = html.split('id="lesson-list"')[1].split('<li ').slice(1);
     const [seen, menu] = first.split('popover>');
@@ -156,7 +157,7 @@ test('imágenes: nombres que se entienden, miniatura liviana y filtros de uso y 
     assert.equal(mediaThumb(image('field', { site: true, replaced: true, created_at: '2026-02-02 10:00' })), './media/field.jpg?v=2026-02-02%2010%3A00', 'la nueva, nunca la guardada en el navegador');
     const items = [image('field', { site: true, replaced: false }), image('trail', { site: true, replaced: true }), image('bosque-nuboso', {}), image('rio', { uses: [{ kind: 'body', id: 'n 1', title: evil }] })];
     assert.equal(mediaName(items[2]), 'Bosque nuboso');
-    assert.deepEqual(usesText(items[3]), [[`Dentro del artículo «${evil}»`, '#/blog?editar=n%201']]);
+    assert.deepEqual(usesText(items[3]), [[`Dentro del artículo «${evil}»`, '#/blog?edit=n%201']]);
     const names = (filters) => filterMedia(items, { section: 'image', sort: 'nombre', ...filters }).map((item) => item.key.slice(7, -4));
     assert.deepEqual(names({ use: 'no' }).includes('bosque-nuboso'), true);
     assert.equal(names({ use: 'si' }).includes('bosque-nuboso'), false);
@@ -186,8 +187,8 @@ test('textos: guía con cuentas, búsqueda sin tildes en los dos idiomas y «Cam
     assert.deepEqual(keys({ pagina: ALL, q: 'training' }), ['Learn']);
     assert.deepEqual(keys({ pagina: ALL, estado: 'cambiados' }), ['Learn']);
     const html = textsPage({ items, filters: { pagina: 'blog' } });
-    assert.match(html, /<a href="#\/textos\?pagina=index"><span>Portada<small>1 cambiado<\/small><\/span><span class="adm-count-soft">2<\/span>/);
-    assert.match(html, /href="#\/textos\?pagina=blog" aria-current="true"/);
+    assert.match(html, /<a href="#\/texts\?on-page=index"><span>Portada<small>1 cambiado<\/small><\/span><span class="adm-count-soft">2<\/span>/);
+    assert.match(html, /href="#\/texts\?on-page=blog" aria-current="true"/);
     assert.match(html, /<option value="blog" selected>Blog \(2\)/);
     // Lo que no está en esta página se ofrece en las demás.
     assert.match(textsList({ items, filters: { pagina: 'blog', q: 'formacion', estado: '' } }), /Hay 1 más en otra página: buscar en todo el sitio/);
@@ -206,7 +207,7 @@ test('ajustes: índice de temas, cada uno dice qué cambia en el sitio y lo apag
     const page = (settings = {}, paypal = { enabled: false, missing: ['client'] }) => settingsPage({ settings: { access: { freePreviewLessons: 0 }, contactInfo: {}, salesPage: {}, discountContactEmail: '', ...settings }, paypal, demoPayments: false, paths: [] });
     const html = page();
     for (const part of ['pagos', 'acceso', 'contacto', 'portada', 'creditos', 'descuentos']) {
-        assert.match(html, new RegExp(`href="#/ajustes\\?seccion=${part}" data-section="${part}"`));
+        assert.match(html, new RegExp(`href="#/settings\\?section=${adminAddress(`#/settings?section=${part}`).split('=')[1]}" data-section="${part}"`));
         assert.match(html.split(`data-part="${part}"`)[1].split('</section>')[0], /<strong>En el sitio:<\/strong>/);
     }
     assert.equal(count(html, /<form data-key=/g), 5, 'cada tema conserva su formulario');
@@ -228,9 +229,9 @@ test('escuelas y rutas: en su orden, con enlace a sus cursos y lo que no se ve e
     const html = schoolsPage({ schools, paths, courses: [course(), course({ id: 'nuevo', title_es: 'Nuevo', status: 'draft' })] });
     assert.equal(html.includes(evil), false);
     assert.deepEqual([...html.matchAll(/data-school="([^"]+)"/g)].map(([, id]) => id), ['a', 'b']);
-    assert.match(html, /href="#\/cursos\?escuela=aves"[^>]*>2</);
+    assert.match(html, /href="#\/courses\?school=aves"[^>]*>2</);
     assert.equal(count(html, /Revisar traducción<\/span>/g), 1);
-    assert.match(html, /<a href="#\/cursos\/nuevo">Nuevo<\/a> <span class="adm-muted">\(borrador, no se ve\)/);
+    assert.match(html, /<a href="#\/courses\/nuevo">Nuevo<\/a> <span class="adm-muted">\(borrador, no se ve\)/);
     assert.match(html, /Todavía sin cursos/);
     assert.equal(count(html, /data-edit/g), 4);
     assert.equal(count(html, /data-delete/g), 4);

@@ -1,5 +1,5 @@
 /* ── Diseño de Solara: pago, carrito, inicio de sesión y contraseña ───────────────────────────────
-   Pago (body.checkout-ui → pago.html), ventana del carrito (#cart-dialog, en todas las páginas)
+   Pago (body.checkout-ui → checkout.html), ventana del carrito (#cart-dialog, en todas las páginas)
    e inicio de sesión / recuperar contraseña (body.auth-ui → login.html).
    Solo colores --d-* de solara.css, para que funcionen los modos Oscuro, Negro, Café y Claro. */
 
@@ -26,7 +26,7 @@ html:root[data-theme="light"] :is(body.checkout-ui, body.auth-ui) { --dc-danger:
 :is(body.checkout-ui, body.auth-ui) input[type="checkbox"][aria-invalid="true"]:not(:focus-visible) { outline: 2px solid var(--dc-danger); outline-offset: 2px; }
 :is(.co-error, .co-message.is-error, .co-discount-message.is-error, .auth-message.is-error)::before { content: ""; flex: none; width: 1.15em; height: 1.15em; margin-top: .15em; background: var(--dc-danger); -webkit-mask: var(--dc-icon-alert) center / contain no-repeat; mask: var(--dc-icon-alert) center / contain no-repeat; }
 
-/* ═════════════════════════════ Pago (pago.html) ═════════════════════════════ */
+/* ═════════════════════════════ Pago (checkout.html) ═════════════════════════════ */
 body.checkout-ui .co-page { padding: var(--d-section) 0; border-bottom: 0; }
 body.checkout-ui .co-wrap { max-width: 1120px; }
 body.checkout-ui .co-head { display: flex; flex-direction: column; gap: 16px; }

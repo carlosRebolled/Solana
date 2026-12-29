@@ -23,31 +23,31 @@ const STUDENTS = ['Estudiantes', 'Students'];
 
 // Sugerencias para quien llega por primera vez y no sabe qué buscar.
 const SUGGESTIONS = [
-    { label: ['Capacitar al personal de mi campamento', 'Train my camp staff'], who: ORGS, href: './organizaciones.html' },
+    { label: ['Capacitar al personal de mi campamento', 'Train my camp staff'], who: ORGS, href: './organizations.html' },
     { label: ['Preparar una gira educativa con objetivos de aprendizaje', 'Plan a field trip with learning goals'], who: ORGS, post: 'preparar-gira-educativa' },
     { label: ['Revisar la seguridad de una salida de campo', 'Check the safety of a field outing'], who: ORGS, post: 'salida-de-campo-segura' },
     { label: ['Ganar experiencia práctica en trabajo de campo', 'Gain hands-on fieldwork experience'], who: STUDENTS, course: 'campo' },
-    { label: ['Cursos cortos con certificado de finalización', 'Short courses with a certificate of completion'], who: STUDENTS, href: './catalogo.html' },
+    { label: ['Cursos cortos con certificado de finalización', 'Short courses with a certificate of completion'], who: STUDENTS, href: './catalog.html' },
     { label: ['Observar biodiversidad con un método', 'Observe biodiversity with a method'], who: STUDENTS, post: 'observar-biodiversidad' }
 ];
 
 // Páginas del sitio, con las palabras con que las buscaría cada persona (en los dos idiomas).
 const PAGES = [
-    { title: ['Organizaciones', 'Organizations'], href: './organizaciones.html',
+    { title: ['Organizaciones', 'Organizations'], href: './organizations.html',
         words: 'organizacion campamento campamentos centro naturaleza escuela colegio programa juvenil jovenes capacitacion capacitar personal equipo staff consejeros counselors instructores educadores diseno programas curriculo director camp school nature center youth training team design' },
-    { title: ['Todos los cursos', 'All courses'], href: './catalogo.html',
+    { title: ['Todos los cursos', 'All courses'], href: './catalog.html',
         words: 'catalogo cursos curso cortos en linea online certificado finalizacion precio experiencia practica estudiante graduado courses short certificate completion price hands-on student graduate' },
-    { title: ['Verificar un certificado', 'Verify a certificate'], href: './certificado.html',
+    { title: ['Verificar un certificado', 'Verify a certificate'], href: './certificate.html',
         words: 'verificar comprobar validar folio numero autentico valido constancia diploma verify check validate number genuine valid authentic credential' },
     { title: ['Blog', 'Blog'], href: './blog.html', words: 'blog articulos guias consejos articles guides tips' },
-    { title: ['Preguntas frecuentes', 'Frequently asked questions'], href: './#preguntas',
+    { title: ['Preguntas frecuentes', 'Frequently asked questions'], href: './#questions',
         words: 'preguntas frecuentes dudas pago pagar certificado devolucion reembolso duracion cuanto dura questions faq payment refund certificate how long' },
-    { title: ['Escríbenos', 'Write to us'], href: './#escribenos', help: true,
+    { title: ['Escríbenos', 'Write to us'], href: './#write-to-us', help: true,
         words: 'escribenos contacto contactar correo ayuda soporte mensaje contact email help support message' },
-    { title: ['Cómo funciona', 'How it works'], href: './#como-funciona', words: 'como funciona pasos clases campus how it works steps lessons' },
+    { title: ['Cómo funciona', 'How it works'], href: './#how-it-works', words: 'como funciona pasos clases campus how it works steps lessons' },
     { title: ['Mi campus', 'My campus'], href: './campus.html', words: 'campus mis cursos progreso certificados cuenta my courses progress certificates account' },
-    { title: ['Política de privacidad', 'Privacy policy'], href: './privacidad.html', words: 'privacidad datos personales borrar cuenta privacy personal data delete' },
-    { title: ['Condiciones de uso', 'Terms of use'], href: './condiciones.html', words: 'condiciones terminos uso reembolso devolucion garantia retracto acceso 12 meses extension creditos referidos menores terms conditions refund guarantee access credits' }
+    { title: ['Política de privacidad', 'Privacy policy'], href: './privacy.html', words: 'privacidad datos personales borrar cuenta privacy personal data delete' },
+    { title: ['Condiciones de uso', 'Terms of use'], href: './terms.html', words: 'condiciones terminos uso reembolso devolucion garantia retracto acceso 12 meses extension creditos referidos menores terms conditions refund guarantee access credits' }
 ];
 
 // Palabras que no ayudan a buscar.
@@ -94,18 +94,18 @@ function entries() {
             body: normalize([course.description, descriptionEn, course.level, ...(course.lessons ?? []).flat(), ...lessonsEn.flat(), 'curso course certificado certificate'].join(' '))
         });
     }
-    // Un código de beca se escribe en la ficha del curso: cada resultado la abre con esa caja a la vista (course.js, «#beca»).
+    // Un código de beca se escribe en la ficha del curso: cada resultado la abre con esa caja a la vista (course.js, «#scholarship»).
     for (const course of courses.filter(isForSale)) {
         const title = [`Usar una beca en ${course.title}`, `Use a scholarship for ${englishCourses[course.id]?.[0] ?? course.title}`];
-        list.push({ kind: tr('Beca', 'Scholarship'), title: pick(title), href: `${pageHref('course', course.id, lang())}#beca`, rank: 2, only: /^(beca|schol)/,
+        list.push({ kind: tr('Beca', 'Scholarship'), title: pick(title), href: `${pageHref('course', course.id, lang())}#scholarship`, rank: 2, only: /^(beca|schol)/,
             head: 'beca becas becado codigo scholarship scholarships code', body: 'colegio institucion convenio gratis usar school institution free use' });
     }
     for (const school of schools) {
-        list.push({ kind: tr('Área', 'Area'), title: pick(school.title), href: `./catalogo.html?escuela=${school.id}`, rank: 2,
+        list.push({ kind: tr('Área', 'Area'), title: pick(school.title), href: `./catalog.html?school=${school.id}`, rank: 2,
             head: normalize(school.title.join(' ')), body: normalize(school.description.join(' ')) });
     }
     for (const path of paths) {
-        list.push({ kind: tr('Ruta', 'Path'), title: pick(path.title), href: `./catalogo.html?ruta=${path.id}`, rank: 2,
+        list.push({ kind: tr('Ruta', 'Path'), title: pick(path.title), href: `./catalog.html?path=${path.id}`, rank: 2,
             head: normalize(path.title.join(' ')), body: normalize(path.description.join(' ')) });
     }
     for (const post of posts ?? []) {
@@ -178,8 +178,8 @@ function draw() {
     rows = results;
     if (query && !results.length) {
         rows = [
-            { title: tr('Escríbenos y te ayudamos a encontrarlo', 'Write to us and we will help you find it'), kind: tr('Ayuda', 'Help'), href: './#escribenos', help: true },
-            { title: tr('Ver todos los cursos', 'See all courses'), kind: tr('Página', 'Page'), href: './catalogo.html' }
+            { title: tr('Escríbenos y te ayudamos a encontrarlo', 'Write to us and we will help you find it'), kind: tr('Ayuda', 'Help'), href: './#write-to-us', help: true },
+            { title: tr('Ver todos los cursos', 'See all courses'), kind: tr('Página', 'Page'), href: './catalog.html' }
         ];
     }
     active = Math.min(active, Math.max(rows.length - 1, 0));

@@ -512,7 +512,7 @@ li[data-done="true"] .check-mark { border-color: var(--forest-green); background
    (course.js pone data-sale-state). Temario, clases, docentes, opiniones y compra quedan fuera. */
 #course-content[data-sale-state="soon"] :is(#course-audience, .course-actions, .hero-points, #course-progress-card,
     #preview-play, #preview-caption, #add-course, .buy-includes-title, #buy-includes, .buy-trust, .course-tabs,
-    #aprendizaje, #para-quien, #temario, #lecciones, #docentes, #opiniones, #preguntas-curso) { display: none !important; }
+    #aprendizaje, #who-its-for, #temario, #lecciones, #docentes, #opiniones, #preguntas-curso) { display: none !important; }
 #course-content[data-sale-state="soon"] .buy-price { flex-direction: column; align-items: flex-start; }
 /* Tarjetas de cursos Próximamente: no son enlace; el botón «Avísame» va al pie. */
 .course-card-ui.is-soon .course-card-body { display: grid; gap: 12px; align-content: start; }

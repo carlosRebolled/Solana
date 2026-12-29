@@ -1,6 +1,7 @@
 // Secciones del campus que comparten una fila del menú: adentro se pasa de una a otra con pestañas. Cada una conserva su dirección
-// (#certificados, #favoritos…), así que los enlaces de los correos y de las notificaciones siguen sirviendo.
+// (#certificates, #favoritos…), así que los enlaces de los correos y de las notificaciones siguen sirviendo.
 import { tr } from './ui.js';
+import { campusAddress } from './addresses.js';
 
 // La clave es la sección que abre la fila del menú. Cada pestaña: [nombre completo, nombre corto], en español y en inglés.
 const HUBS = {
@@ -33,6 +34,6 @@ export const hubSections = (hub) => HUBS[hub] && Object.entries(HUBS[hub].tabs).
 export function hubTabs(view) {
     const hub = HUBS[hubOf(view)];
     if (!hub) return '';
-    const links = Object.entries(hub.tabs).map(([id, [, short]]) => `<a href="#${id}"${id === view ? ' aria-current="page"' : ''}>${tr(...short)}</a>`);
+    const links = Object.entries(hub.tabs).map(([id, [, short]]) => `<a href="${campusAddress(`#${id}`)}"${id === view ? ' aria-current="page"' : ''}>${tr(...short)}</a>`);
     return `<nav class="hub-tabs" aria-label="${hubName(view).replace('&', '&amp;')}">${links.join('')}</nav>`;
 }

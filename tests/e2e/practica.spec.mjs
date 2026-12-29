@@ -9,7 +9,7 @@ const enter = (page, items = {}) => page.addInitScript((items) => {
     for (const [key, value] of Object.entries(items)) localStorage.setItem(key, JSON.stringify(value));
 }, items);
 const captions = (languages) => ({ 'solara-demo-learning': { captions: { 'campo-1': Object.fromEntries(languages.map((language) => [language, { language, vtt: VTT, lines: 3, ends_at: 12, updated_at: 'x' }])) } } });
-const lesson = async (page) => { await page.goto('/campus.html#curso/campo/1'); await page.waitForFunction(() => document.querySelector('#ws-player')?.readyState >= 1); };
+const lesson = async (page) => { await page.goto('/campus.html#course/campo/1'); await page.waitForFunction(() => document.querySelector('#ws-player')?.readyState >= 1); };
 const jump = (page, seconds) => page.locator('#ws-player').evaluate((video, at) => { video.currentTime = at; }, seconds);
 const stored = (page, key) => page.evaluate((name) => JSON.parse(localStorage.getItem(name)), key);
 
@@ -98,13 +98,13 @@ test('al terminar el video se puede practicar en lugar de pasar a la clase sigui
     await expect(page.locator('#ws-practica')).toBeVisible();
     await expect(page.locator('#ws-ended')).toBeHidden();
     await page.waitForTimeout(5500);
-    await expect(page).toHaveURL(/#curso\/campo\/1$/);
+    await expect(page).toHaveURL(/#course\/campo\/1$/);
 });
 
 test('el panel guarda subtítulos y una pregunta sin perder lo escrito en la clase, y el aula los muestra', async ({ page }) => {
     await page.goto('/admin.html?demo=editor');
     await expect(page.locator('#adm-main h1')).toContainText('Hola');
-    await page.evaluate(() => { location.hash = '#/cursos/campo'; });
+    await page.evaluate(() => { location.hash = '#/courses/campo'; });
     await page.locator('[data-id="campo-1"] [data-edit]').click();
     await page.locator('#adm-dialog [name="summary_en"]').fill('Sin guardar todavía');
     await page.locator('[data-cc="es"] [data-captions]').click();

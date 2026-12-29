@@ -1,6 +1,7 @@
 // Campus en el celular (640 px o menos): la barra de arriba con «volver» y el título al bajar, el menú a pantalla completa, la
 // barra de abajo y lo que la pantalla necesita saber para acomodarse. Los estilos van en css/celular-*.css. En la tableta y la
 // computadora no cambia nada: todo lo de aquí pregunta antes por el ancho, y lo que dibuja lleva la clase «solo-celular».
+import { campusAddress } from './addresses.js';
 import { $, tr, esc } from './ui.js';
 import { calm } from './motion.js';
 import './phone-keyboard.js';
@@ -26,7 +27,7 @@ export function paintPhoneTop(route, names) {
     home.hidden = Boolean(parent);
     back.hidden = !parent;
     if (parent) {
-        back.href = `#${parent}`;
+        back.href = campusAddress(`#${parent}`);
         back.innerHTML = `${BACK}<span><span class="sr-only">${tr('Volver a', 'Back to')} </span>${esc(names[parent])}</span>`;
     }
     delete bar().dataset.titled;
@@ -55,7 +56,7 @@ function watchTitle() {
 /** La cuenta, arriba del menú: el nombre lleva al perfil, y la racha y los créditos a sus secciones. */
 export function paintPhoneMenu({ avatar, name, chips, current }) {
     const box = $('campus-side-user');
-    if (box) box.innerHTML = `<a href="#perfil"${current ? ' aria-current="page"' : ''}>${avatar}<span><strong>${esc(name)}</strong><small>${tr('Ver mi perfil', 'View my profile')}</small></span>${NEXT}</a><div class="campus-chips-row">${chips}</div>`;
+    if (box) box.innerHTML = `<a href="#profile"${current ? ' aria-current="page"' : ''}>${avatar}<span><strong>${esc(name)}</strong><small>${tr('Ver mi perfil', 'View my profile')}</small></span>${NEXT}</a><div class="campus-chips-row">${chips}</div>`;
 }
 
 /** El menú ocupa la pantalla: lo de atrás se queda quieto y fuera del teclado y del lector de pantalla. */
@@ -80,7 +81,7 @@ export function setupPhone({ setMenu, focusMenu, resized }) {
         if (event.defaultPrevented) return;
         // Tocar la sección en la que ya se está no cambia la dirección: cierra el menú o sube al principio.
         const link = event.target.closest('#campus-side a[href^="#"], #campus-tabbar a, .campus-top-home');
-        if (!link || link.getAttribute('href') !== (location.hash || '#inicio')) return;
+        if (!link || link.getAttribute('href') !== (location.hash || '#home')) return;
         if (open()) { setMenu(false); focusMenu(); }
         toTop();
     });

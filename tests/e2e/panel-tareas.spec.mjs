@@ -9,12 +9,12 @@ async function openPanel(page, role, hash = '') {
 }
 const box = (page) => page.locator('#adm-dialog');
 const toast = (page, text) => page.locator('.adm-toast', { hasText: text });
-const menuCount = (page) => page.locator('#adm-nav a[href="#/tareas"] .adm-count');
+const menuCount = (page) => page.locator('#adm-nav a[href="#/tasks"] .adm-count');
 const task = (page, title) => page.locator('#team-list .team-task', { hasText: title });
 
 test('con pocos pendientes no queda un hueco: la lista a todo el ancho y el mes al lado de lo que viene', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await openPanel(page, 'admin', '#/tareas');
+    await openPanel(page, 'admin', '#/tasks');
     await expect(page.locator('.agenda-drafts')).toBeVisible();
     const [whole, list, month, coming] = await page.evaluate(() => ['.team-page', '#team-list', '.agenda-when', '.agenda-list'].map((name) => { const { left, right, top } = document.querySelector(name).getBoundingClientRect(); return { left, right, top }; }));
     expect(Math.abs(whole.right - list.right)).toBeLessThan(2);
@@ -27,7 +27,7 @@ test('con pocos pendientes no queda un hueco: la lista a todo el ancho y el mes 
 
 test('una tarea se crea, se ve en la agenda, se marca como hecha y se borra', async ({ page }) => {
     await answerAsk(page);
-    await openPanel(page, 'editor', '#/tareas?nuevo=1');
+    await openPanel(page, 'editor', '#/tasks?new=1');
     const form = box(page).locator('form');
     await expect(form).toBeVisible();
     await form.locator('[type="submit"]').click();
@@ -42,11 +42,11 @@ test('una tarea se crea, se ve en la agenda, se marca como hecha y se borra', as
     await expect(task(page, 'Revisar <b>la portada</b>')).toBeVisible();
     await expect(menuCount(page)).toHaveText(String(before + 1));
     await task(page, 'la portada</b>').locator('a.team-link').click();
-    await expect(page).toHaveURL(/#\/cursos\/campo$/);
+    await expect(page).toHaveURL(/#\/courses\/campo$/);
     await expect(page.locator('#course-team')).toContainText('Revisar <b>la portada</b>');
 
     // En la agenda, en su mes y en su día.
-    await page.evaluate(() => { location.hash = '#/tareas?mes=2099-05'; });
+    await page.evaluate(() => { location.hash = '#/tasks?month=2099-05'; });
     await expect(page.locator('.agenda-nav strong')).toHaveText('Mayo de 2099');
     await page.locator('#agenda [data-day="2099-05-14"]').click();
     await expect(page.locator('#agenda [data-day="2099-05-14"]')).toBeFocused();
@@ -67,7 +67,7 @@ test('una tarea se crea, se ve en la agenda, se marca como hecha y se borra', as
 });
 
 test('la tarea que pidió otra persona se lee y se marca, pero no se edita; quien colabora no ve correos', async ({ page }) => {
-    await openPanel(page, 'editor', '#/tareas');
+    await openPanel(page, 'editor', '#/tasks');
     await page.locator('#team-list .team-task', { hasText: 'Lo pidió' }).first().locator('.team-task-title').click();
     await expect(box(page).locator('form')).toHaveCount(0);
     await expect(box(page).locator('[data-task-toggle]')).toBeVisible();
@@ -78,7 +78,7 @@ test('la tarea que pidió otra persona se lee y se marca, pero no se edita; quie
 });
 
 test('un mensaje se pasa con su motivo, la administración lo devuelve con una respuesta y quien lo pasó la lee en su inicio', async ({ page }) => {
-    await openPanel(page, 'editor', '#/mensajes');
+    await openPanel(page, 'editor', '#/messages');
     const guest = page.locator('.adm-msg').filter({ hasText: 'Escribió sin entrar a su cuenta' }).first();
     const id = await guest.getAttribute('data-id');
     const same = page.locator(`.adm-msg[data-id="${id}"]`);
@@ -142,7 +142,7 @@ test('un chat se pasa a la administración: sale de «Sin responder», guarda la
 
 for (const scale of [100, 175]) test(`en el teléfono, con la letra al ${scale} %, la agenda, las notas y las ventanas caben sin desbordar`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
-    for (const hash of ['#/tareas', '#/chat/demo-ch2', '#/mensajes?estado=todos', '#/cursos/campo']) {
+    for (const hash of ['#/tasks', '#/chat/demo-ch2', '#/messages?status=everything', '#/courses/campo']) {
         await page.goto('/admin.html');
         await page.evaluate((value) => localStorage.setItem('solara-a11y', JSON.stringify({ scale: value })), scale);
         await openPanel(page, 'admin', hash);

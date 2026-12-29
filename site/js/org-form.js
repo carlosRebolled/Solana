@@ -1,6 +1,6 @@
 // Formulario propio de «Organizaciones», de a una pregunta por pantalla (steps.js): qué tipo es, cuántas personas, qué les interesa, a
 // quién responder y algo más. Llega al panel → Mensajes como los demás de «Escríbenos», con el tema «instituciones» y cada dato en su
-// renglón. Los campos están en organizaciones.html.
+// renglón. Los campos están en organizations.html.
 import { account, mailboxes } from './data.js';
 import { deliver, readDraft, writeDraft } from './feedback.js';
 import { checkOnLeave, working } from './feel.js';
@@ -110,7 +110,7 @@ if (form) {
             sent = await deliver({
                 kind: 'pregunta', topic: 'instituciones', reference: null, name: value('name'), email: value('email'),
                 message: orgMessage({ kind: chosenText('kind')[0], people: chosenText('people')[0], interests: chosenText('interest'), organization: value('organization'), note: value('note') }),
-                page: 'organizaciones.html', language: tr('es', 'en'), at: new Date().toISOString()
+                page: 'organizations.html', language: tr('es', 'en'), at: new Date().toISOString()
             });
             writeDraft(DRAFT, null);
             showSent();

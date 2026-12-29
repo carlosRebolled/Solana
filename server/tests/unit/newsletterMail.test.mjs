@@ -170,11 +170,11 @@ test('correo: idioma, nombre, enlace para darse de baja y texto escapado', () =>
     const row = { kind: 'message', language: 'es', name: 'Ana <b>', subscriber_id: 'abc', subject_es: 'Hola {nombre}', subject_en: 'x', body_es: '{nombre}, mira https://solara.test/a?b=1&c=2.', body_en: 'x' };
     const mail = newsletterMail(row, 'https://sitio.test');
     assert.equal(mail.subject, 'Hola Ana');
-    assert.match(mail.text, /Darme de baja: https:\/\/sitio\.test\/blog\?baja=abc/);
+    assert.match(mail.text, /Darme de baja: https:\/\/sitio\.test\/blog\?unsubscribe=abc/);
     assert.match(mail.html, /href="https:\/\/solara\.test\/a\?b=1&amp;c=2"/);
     assert.doesNotMatch(mail.html, /<b>/);
-    assert.equal(mail.headers['List-Unsubscribe'], '<https://sitio.test/blog?baja=abc>');
+    assert.equal(mail.headers['List-Unsubscribe'], '<https://sitio.test/blog?unsubscribe=abc>');
     const post = newsletterMail({ ...row, kind: 'post', post_id: 'p1', language: 'en', subject_en: 'Ticks', body_en: 'Summary' }, 'https://sitio.test');
     assert.equal(post.subject, 'New on the blog: Ticks');
-    assert.match(post.text, /Read the article: https:\/\/sitio\.test\/articulo\?post=p1/);
+    assert.match(post.text, /Read the article: https:\/\/sitio\.test\/article\?post=p1/);
 });

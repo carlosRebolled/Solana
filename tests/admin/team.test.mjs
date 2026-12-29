@@ -146,7 +146,7 @@ test('la bitácora agrupa por día y dice solo lo que se hizo en la semana', () 
     const at = (day) => new Date(2026, 11, day, 10).toISOString();
     const html = fieldLog({ recent: [{ action: 'task.done', target: 't1', at: at(23), detail: '{"title":"Revisar"}' }, { action: 'course.update', target: 'aves', target_name: 'Aves', at: at(23) }, { action: 'post.delete', target: 'x', at: at(22), detail: '{"title":"Viejo"}' }], week: { posts: 1 }, now });
     assert.equal(count(html, '<h3>'), 2);
-    assert.match(html, /href="#\/cursos\/aves"/);
+    assert.match(html, /href="#\/courses\/aves"/);
     assert.doesNotMatch(html, /blog\?editar=x/, 'lo borrado no se enlaza');
 });
 

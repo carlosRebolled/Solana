@@ -46,7 +46,7 @@ export function lessonEnd({ item, index, href, countdown, finished, extras }) {
     const last = index === item.total - 1;
     const all = !left.length && (last || finished);
     const [title, action] = all
-        ? [tr('Terminaste todas las clases del curso.', 'You finished every lesson of the course.'), examsLeft(item.id).length ? `<a class="btn btn-primary btn-small" href="#tareas/${encodeURIComponent(examsLeft(item.id)[0].id)}">${tr('Ir al examen', 'Go to the exam')}</a>` : `<a class="btn btn-primary btn-small" href="#certificados">${tr('Ver mi certificado', 'See my certificate')}</a>`]
+        ? [tr('Terminaste todas las clases del curso.', 'You finished every lesson of the course.'), examsLeft(item.id).length ? `<a class="btn btn-primary btn-small" href="#assignments/${encodeURIComponent(examsLeft(item.id)[0].id)}">${tr('Ir al examen', 'Go to the exam')}</a>` : `<a class="btn btn-primary btn-small" href="#certificates">${tr('Ver mi certificado', 'See my certificate')}</a>`]
         : last ? [left.length === 1 ? tr(`Te falta la clase ${left[0] + 1}`, `You still have lesson ${left[0] + 1} to finish`) : tr(`Te faltan ${left.length} clases`, `You still have ${left.length} lessons to finish`), go(left[0], tr(`Ir a la clase ${left[0] + 1}`, `Go to lesson ${left[0] + 1}`))]
             : [titleOf(index + 1), go(index + 1, tr('Ir a la siguiente clase', 'Go to the next lesson'))];
     const over = all ? '' : last ? (left.length === 1 ? titleOf(left[0]) : '') : tr('Sigue', 'Up next');
@@ -72,11 +72,11 @@ export const celebrate = (id) => !celebrated.has(id) && Boolean(celebrated.add(i
 function whatNext(items, id, opensText) {
     const own = items.find((item) => item.id !== id && item.total && item.status !== 'done');
     const ready = items.find((item) => item.id !== id && item.next >= 0 && !opensText(item.course));
-    if (ready) return { course: ready.course, over: tr('Sigue con tu otro curso', 'Carry on with your other course'), text: tr(`${ready.completed} de ${ready.total} clases`, `${ready.completed} of ${ready.total} lessons`), href: `#curso/${encodeURIComponent(ready.id)}/${ready.next + 1}`, action: ready.status === 'new' ? tr('Empezar', 'Start') : tr('Continuar', 'Continue') };
+    if (ready) return { course: ready.course, over: tr('Sigue con tu otro curso', 'Carry on with your other course'), text: tr(`${ready.completed} de ${ready.total} clases`, `${ready.completed} of ${ready.total} lessons`), href: `#course/${encodeURIComponent(ready.id)}/${ready.next + 1}`, action: ready.status === 'new' ? tr('Empezar', 'Start') : tr('Continuar', 'Continue') };
     const paths = nextOnPaths(items);
     const path = paths.find((entry) => entry.after.id === id) ?? paths[0];
-    if (path) return { course: path.course, over: tr('Sigue en tu ruta', 'Next on your path'), text: saleSummary(path.course), href: `#catalogo/${encodeURIComponent(path.course.id)}`, action: isForSale(path.course) ? tr('Ver el curso', 'View the course') : tr('Ver el curso y avisarme', 'View the course and get notified') };
-    if (own) return { course: own.course, over: tr('Ya es tuyo', 'Already yours'), text: opensText(own.course), href: `#curso/${encodeURIComponent(own.id)}/1`, action: tr('Ver el temario', 'View syllabus') };
+    if (path) return { course: path.course, over: tr('Sigue en tu ruta', 'Next on your path'), text: saleSummary(path.course), href: `#catalog/${encodeURIComponent(path.course.id)}`, action: isForSale(path.course) ? tr('Ver el curso', 'View the course') : tr('Ver el curso y avisarme', 'View the course and get notified') };
+    if (own) return { course: own.course, over: tr('Ya es tuyo', 'Already yours'), text: opensText(own.course), href: `#course/${encodeURIComponent(own.id)}/1`, action: tr('Ver el temario', 'View syllabus') };
     return null;
 }
 
@@ -85,13 +85,13 @@ const paper = ({ id, tools, failed }) => {
     const { title } = tools.items().find((item) => item.id === id).text;
     if (cert && !cert.revoked) return `<button class="fin-paper" type="button" data-certificate="${esc(id)}" aria-label="${tr('Ver el certificado en grande', 'See the certificate full size')}">${diplomaPreview(id, title)}</button>`;
     const [exam] = examsLeft(id);
-    if (exam) return `<div class="fin-paper is-waiting"><span class="fin-wait">${tools.icon('award')}</span><p>${tr('Te falta aprobar un examen para recibir tu certificado:', 'You still need to pass an exam to get your certificate:')} <a href="#tareas/${encodeURIComponent(exam.id)}">${esc(titleOf(exam))}</a></p></div>`;
+    if (exam) return `<div class="fin-paper is-waiting"><span class="fin-wait">${tools.icon('award')}</span><p>${tr('Te falta aprobar un examen para recibir tu certificado:', 'You still need to pass an exam to get your certificate:')} <a href="#assignments/${encodeURIComponent(exam.id)}">${esc(titleOf(exam))}</a></p></div>`;
     return `<div class="fin-paper is-waiting"><span class="fin-wait">${tools.icon('award')}</span><p role="status">${failed ? tr('Tu certificado está tardando más de lo normal. Lo encontrarás en «Certificados».', 'Your certificate is taking longer than usual. You will find it in “Certificates”.') : tr('Estamos preparando tu certificado…', 'We’re preparing your certificate…')}</p></div>`;
 };
 function actions({ id, tools }) {
     const cert = tools.certificateOf(id);
     const item = tools.items().find((entry) => entry.id === id);
-    return `${cert && !cert.revoked ? `<button class="btn btn-primary" type="button" data-certificate-pdf="${esc(id)}">${tools.icon('download')} ${tr('Descargar certificado', 'Download certificate')}</button>` : `<a class="btn btn-primary" href="#certificados">${tr('Ir a Certificados', 'Go to Certificates')}</a>`}${reviewBlock(item)}`;
+    return `${cert && !cert.revoked ? `<button class="btn btn-primary" type="button" data-certificate-pdf="${esc(id)}">${tools.icon('download')} ${tr('Descargar certificado', 'Download certificate')}</button>` : `<a class="btn btn-primary" href="#certificates">${tr('Ir a Certificados', 'Go to Certificates')}</a>`}${reviewBlock(item)}`;
 }
 function stamps({ id, tools, moment }) {
     const visa = courseVisa(id, tools.certificateOf(id));
@@ -99,11 +99,11 @@ function stamps({ id, tools, moment }) {
     if (!visa && !own.length) return '';
     return `<h3>${own.length + (visa ? 1 : 0) === 1 ? tr('Sello nuevo en tu pasaporte', 'New stamp in your passport') : tr('Sellos nuevos en tu pasaporte', 'New stamps in your passport')}</h3>
         <ul>${visa || ''}${own.map((stamp) => `<li>${stamp.html}<span class="sr-only">${esc(stamp.name)}</span></li>`).join('')}</ul>
-        <a class="campus-more" href="#pasaporte">${tr('Ver mi pasaporte', 'See my passport')}</a>`;
+        <a class="campus-more" href="#passport">${tr('Ver mi pasaporte', 'See my passport')}</a>`;
 }
 function follow({ id, tools }) {
     const next = whatNext(tools.items(), id, tools.opensText);
-    if (!next) return `<div class="fin-next"><p class="fin-over">${tr('Y ahora', 'What’s next')}</p><strong>${tr('Repasa cuando quieras: tus clases y tus notas siguen aquí.', 'Come back to it any time: your lessons and notes stay here.')}</strong><a class="btn btn-outline btn-small" href="#catalogo">${tr('Ver el catálogo', 'Browse the catalog')}</a></div>`;
+    if (!next) return `<div class="fin-next"><p class="fin-over">${tr('Y ahora', 'What’s next')}</p><strong>${tr('Repasa cuando quieras: tus clases y tus notas siguen aquí.', 'Come back to it any time: your lessons and notes stay here.')}</strong><a class="btn btn-outline btn-small" href="#catalog">${tr('Ver el catálogo', 'Browse the catalog')}</a></div>`;
     const { title } = courseText(next.course);
     return `<div class="fin-next"><img ${photoAttrs(next.course.image, '(max-width: 680px) 84vw, 20rem')} alt="" width="120" height="120">
         <div><p class="fin-over">${next.over}</p><strong>${esc(title)}</strong>${next.text ? `<small>${next.text}</small>` : ''}</div>
@@ -112,7 +112,7 @@ function follow({ id, tools }) {
 // Los exámenes que faltan se dicen en lugar del certificado; las demás tareas no lo cambian y van en un renglón.
 function workLine({ id }) {
     const left = courseWork(id).filter((item) => item.pending && item.kind !== 'quiz').length;
-    return left ? `<p class="fin-work">${left === 1 ? tr('Te queda 1 tarea por entregar. No cambia tu certificado.', 'You still have 1 assignment to turn in. It doesn’t change your certificate.') : tr(`Te quedan ${left} tareas por entregar. No cambian tu certificado.`, `You still have ${left} assignments to turn in. They don’t change your certificate.`)} <a href="#tareas/${encodeURIComponent(id)}">${tr('Ver tareas', 'See assignments')}</a></p>` : '';
+    return left ? `<p class="fin-work">${left === 1 ? tr('Te queda 1 tarea por entregar. No cambia tu certificado.', 'You still have 1 assignment to turn in. It doesn’t change your certificate.') : tr(`Te quedan ${left} tareas por entregar. No cambian tu certificado.`, `You still have ${left} assignments to turn in. They don’t change your certificate.`)} <a href="#assignments/${encodeURIComponent(id)}">${tr('Ver tareas', 'See assignments')}</a></p>` : '';
 }
 
 /**

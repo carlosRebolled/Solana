@@ -35,7 +35,7 @@ export function coursesCard(track, members) {
 
 export function assignForm({ course: id, everyone, people: chosen, dueOn }, track, members) {
     const course = track.find((row) => row.id === id);
-    const seated = members.filter((row) => row.seat);
+    const seated = members.filter((row) => row.seat && !row.permission);
     const choice = (value, on, text) => `<label class="profile-check"><input type="radio" name="who" value="${value}" ${on ? 'checked' : ''}> <span>${text}</span></label>`;
     return `<form id="org-assign" novalidate aria-labelledby="org-assign-title"><h3 id="org-assign-title">${titleOf(course)}</h3>
         <fieldset class="org-who"><legend>${tr('¿Quién lo toma?', 'Who takes it?')}</legend>
@@ -83,7 +83,7 @@ export function courseDetail(row, track, person = null) {
 
 // La clase que sigue es la primera sin ver, no siempre la siguiente a las vistas.
 export const nextLesson = (row, item) => (item && item.next >= 0 ? item.next : row.done < row.lessons ? row.done : 0);
-export const lessonHrefOf = (row, item) => `#curso/${encodeURIComponent(row.course)}/${nextLesson(row, item) + 1}`;
+export const lessonHrefOf = (row, item) => `#course/${encodeURIComponent(row.course)}/${nextLesson(row, item) + 1}`;
 // Lo que vence antes va primero; sin fecha, después; lo terminado, al final.
 export const byDue = (track) => (a, b) => (a.state === 'finished') - (b.state === 'finished') || (track.find((row) => row.id === a.course).dueOn ?? '9').localeCompare(track.find((row) => row.id === b.course).dueOn ?? '9');
 

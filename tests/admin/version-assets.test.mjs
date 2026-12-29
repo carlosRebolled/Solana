@@ -28,7 +28,7 @@ test('404: la base es la carpeta en la que GitHub Pages publica el sitio', () =>
 
 test('al compartir un enlace de GitHub Pages, la foto y la dirección son las de esa publicación', () => {
     assert.deepEqual([publishedUrl('Dueño/Solana'), publishedUrl('dueño/dueño.github.io'), publishedUrl(undefined)], ['https://dueño.github.io/Solana/', 'https://dueño.github.io/', null]);
-    for (const page of ['index', 'blog', 'cursos/campo', 'courses/fieldwork-fundamentals']) {
+    for (const page of ['index', 'blog', 'es/courses/fieldwork-fundamentals', 'courses/fieldwork-fundamentals']) {
         const html = readFileSync(new URL(`../../site/${page}.html`, import.meta.url), 'utf8');
         const shared = withShareUrl(html, 'https://dueño.github.io/Solana/');
         assert.match(shared, /og:image" content="https:\/\/dueño\.github\.io\/Solana\/media\/compartir\/[\w-]+\.jpg"/, page);

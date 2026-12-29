@@ -42,7 +42,7 @@ export function checklistBox({ tasks = [] }) {
     if (!people.size) return '';
     const ready = [...people.values()].filter(Boolean).length;
     const next = tasks.find((task) => doneOf(task) < task.people.length);
-    return box('dir-tasks', tr('Lista de preparación', 'Preparation checklist'), `<div class="notice-last"><strong>${tr(`${ready} de ${people.size} personas tienen todo listo`, `${ready} of ${people.size} people have everything ready`)}</strong>${next ? `<small>${tr('Lo que sigue:', 'Up next:')} ${esc(next.title)}${next.dueOn ? ` · ${tr('para el', 'due')} ${day(next.dueOn)}` : ''}</small>` : ''}${meter(ready, people.size)}</div>`, { more: more('#preparacion', tr('Ver la lista', 'See the checklist')) });
+    return box('dir-tasks', tr('Lista de preparación', 'Preparation checklist'), `<div class="notice-last"><strong>${tr(`${ready} de ${people.size} personas tienen todo listo`, `${ready} of ${people.size} people have everything ready`)}</strong>${next ? `<small>${tr('Lo que sigue:', 'Up next:')} ${esc(next.title)}${next.dueOn ? ` · ${tr('para el', 'due')} ${day(next.dueOn)}` : ''}</small>` : ''}${meter(ready, people.size)}</div>`, { more: more('#checklist', tr('Ver la lista', 'See the checklist')) });
 }
 
 /** El equipo: lo que le toca a cada persona, con su casilla. */
@@ -53,4 +53,4 @@ export function ownChecklist({ tasks = [], seasonOn }) {
         { hint: done === tasks.length ? tr('Tienes todo listo.', 'You have everything ready.') : `${tr(`Tienes listo ${done} de ${tasks.length}.`, `You have ${done} of ${tasks.length} ready.`)}${seasonText(seasonOn) ? ` ${seasonText(seasonOn)}.` : ''}` });
 }
 /** Lo que tiene fecha, para el calendario del campus. */
-export const checklistDates = ({ name, tasks = [] }) => tasks.filter((task) => task.dueOn).map((task) => ({ id: `preparacion-${task.id}`, date: task.dueOn, at: null, end: null, kind: 'ready', title: task.title, text: name, href: '#inicio', done: Boolean(task.doneAt), late: false }));
+export const checklistDates = ({ name, tasks = [] }) => tasks.filter((task) => task.dueOn).map((task) => ({ id: `preparacion-${task.id}`, date: task.dueOn, at: null, end: null, kind: 'ready', title: task.title, text: name, href: '#home', done: Boolean(task.doneAt), late: false }));

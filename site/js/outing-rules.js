@@ -1,4 +1,4 @@
-// Salidas de campo (#salidas): qué guarda cada página y las cuentas que se hacen con ellas, sin pantalla ni almacenamiento. Los
+// Salidas de campo (#outings): qué guarda cada página y las cuentas que se hacen con ellas, sin pantalla ni almacenamiento. Los
 // datos viven en campus-outings-store.js. Sigue la hoja de campo impresa (field-sheet.js).
 //
 // { id, date: 'AAAA-MM-DD', start?, end?: 'HH:MM', place?, weather?: ['sunny'…], people?, goal?, course?, seen?, ideas?, next?,

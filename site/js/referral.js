@@ -27,7 +27,7 @@ let dialog = null;
 function content() {
     const invited = Boolean(pendingReferral()) && !signedIn();
     const code = signedIn() ? creditState().code : null;
-    const signupHref = backend ? './login.html#crear' : './login.html';
+    const signupHref = backend ? './login.html#sign-up' : './login.html';
     const later = `<button class="rw-later" type="button" data-rw-close>${tr('Ahora no', 'Not now')}</button>`;
     return `<button class="rw-close" type="button" data-rw-close aria-label="${tr('Cerrar', 'Close')}"><span aria-hidden="true">✕</span></button>
         ${inviteCard({ code, invited, signupHref, titleId: 'rw-dialog-title', footer: later })}`;

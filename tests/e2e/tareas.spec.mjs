@@ -27,7 +27,7 @@ test('demostración: la lista, los apartados del curso y las fechas del calendar
     });
     expect(seen).toEqual({
         phase: 'ready', pending: ['quiz', 'written', 'questionnaire'], after: [QUIZ, WORK], sections: [{ kind: 'quiz', total: 1, done: 0 }, { kind: 'questionnaire', total: 1, done: 0 }, { kind: 'written', total: 1, done: 0 }],
-        dates: [['quiz del cuaderno de campo', QUIZ], ['tu primera página', WORK]].map(([title, id]) => ({ kind: 'assignment', title: `Ejemplo: ${title}`, text: 'Fundamentos de trabajo de campo', href: `#tarea/${id}`, done: false, late: false, link: null, dated: true }))
+        dates: [['quiz del cuaderno de campo', QUIZ], ['tu primera página', WORK]].map(([title, id]) => ({ kind: 'assignment', title: `Ejemplo: ${title}`, text: 'Fundamentos de trabajo de campo', href: `#assignment/${id}`, done: false, late: false, link: null, dated: true }))
     });
 });
 
@@ -59,7 +59,7 @@ test('demostración: el borrador y el archivo siguen ahí al volver; el panel ca
     await expect.poll(() => run(page, (work, id) => { const item = work.work.list.find((row) => row.id === id); return [item.state, item.grade, work.taskOf(id).submissions[0].feedback]; }, WORK)).toEqual(['graded', 90, 'Muy bien']);
     // Y en la campana.
     const bell = await page.evaluate(async () => (await (await import('./js/campus-inbox-demo.js')).demoInbox.list()).notifications.filter((row) => row.kind === 'assignment_graded').map(({ titleEs, link, group }) => ({ titleEs, link, group })));
-    expect(bell).toEqual([{ titleEs: 'Calificamos «Ejemplo: tu primera página»', link: `#tarea/${WORK}`, group: 'courses' }]);
+    expect(bell).toEqual([{ titleEs: 'Calificamos «Ejemplo: tu primera página»', link: `#assignment/${WORK}`, group: 'courses' }]);
 });
 
 // ---------- Con servidor ----------

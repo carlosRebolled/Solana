@@ -1,4 +1,4 @@
-// Política de privacidad (privacidad.html) y condiciones de uso (condiciones.html).
+// Política de privacidad (privacy.html) y condiciones de uso (terms.html).
 // El texto está aquí y no en el HTML porque el cambio de idioma (data-en/data-es) reemplaza el texto
 // completo de cada elemento y se llevaría los enlaces que hay dentro de los párrafos.
 // Sale del documento «Solara Field School — Políticas comerciales y legales 1.0» (Google Drive),
@@ -21,7 +21,7 @@ const mailto = (address) => `<a href="mailto:${address}">${address}</a>`;
 // Cómo escribirnos: al correo del tema o con el formulario «Escríbenos», que siempre existe. Para los datos
 // personales, el formulario se abre con ese tema ya elegido.
 function contact(address) {
-    const open = `href="./#escribenos" data-open-help${address === MAIL.privacy ? ` data-help-topic="${PRIVACY_TOPIC}"` : ''}`;
+    const open = `href="./#write-to-us" data-open-help${address === MAIL.privacy ? ` data-help-topic="${PRIVACY_TOPIC}"` : ''}`;
     return `${tr('escribe a', 'email')} ${mailto(address)} ${tr(`o usa el formulario <a ${open}>«Escríbenos»</a>`, `or use the <a ${open}>“Write to us”</a> form`)}`;
 }
 
@@ -141,7 +141,7 @@ function privacy() {
                 + p(tr('En ese caso pedimos solo los datos necesarios para la inscripción, y podemos pedir algo más para confirmar quién tiene a cargo al menor.', 'In that case we ask only for the data needed for enrollment, and we may ask for something more to confirm who is the minor’s guardian.'))],
             [tr('Cambios a esta política', 'Changes to this policy'),
                 p(tr('Si cambiamos esta política, publicaremos la nueva versión en esta página con su número y su fecha, y te avisaremos en el campus o por correo si el cambio es importante.', 'If we change this policy, we will publish the new version on this page with its number and date, and let you know on the campus or by email if the change is significant.'))
-                + p(tr('Lee también las <a href="./condiciones.html">condiciones de uso</a>.', 'Please also read the <a href="./condiciones.html">terms of use</a>.'))]
+                + p(tr('Lee también las <a href="./terms.html">condiciones de uso</a>.', 'Please also read the <a href="./terms.html">terms of use</a>.'))]
         ]
     };
 }
@@ -194,7 +194,7 @@ function terms() {
                     '<strong>Changes to courses:</strong> we may improve a course, fix mistakes or add resources, without removing the essentials of what you bought. If we withdraw a course from the catalog, anyone who already bought it keeps their access for the period purchased; if for a technical or legal reason that were not possible, we will offer an equivalent solution or whatever the law requires.'))],
             [tr('Créditos y referidos', 'Credits and referrals'),
                 list([
-                    tr('Los créditos son descuentos en cursos de Solara. Se ganan con tareas del campus, como completar el perfil o terminar clases y cursos, y al invitar amigos. Cada tarea se premia una sola vez; las cantidades vigentes están en <a href="./campus.html#creditos">Mi campus → Mis créditos</a>.', 'Credits are discounts on Solara courses. You earn them with campus tasks, such as completing your profile or finishing lessons and courses, and by inviting friends. Each task is rewarded only once; the current amounts are in <a href="./campus.html#creditos">My campus → My credits</a>.'),
+                    tr('Los créditos son descuentos en cursos de Solara. Se ganan con tareas del campus, como completar el perfil o terminar clases y cursos, y al invitar amigos. Cada tarea se premia una sola vez; las cantidades vigentes están en <a href="./campus.html#credits">Mi campus → Mis créditos</a>.', 'Credits are discounts on Solara courses. You earn them with campus tasks, such as completing your profile or finishing lessons and courses, and by inviting friends. Each task is rewarded only once; the current amounts are in <a href="./campus.html#credits">My campus → My credits</a>.'),
                     tr(`Al pagar, 100 créditos valen ${usd(rules.creditCents * 100)} y cubren hasta el ${rules.maxPercent} % de un pedido.`, `At checkout, 100 credits are worth ${usd(rules.creditCents * 100)} and cover up to ${rules.maxPercent}% of an order.`),
                     tr(`Si invitas a alguien con tu enlace, cuando compre su primer curso tú recibes ${number(rules.referrer)} créditos y esa persona recibe ${number(rules.referred)}. Una compra gratis no cuenta.`, `If you invite someone with your link, when they buy their first course you get ${number(rules.referrer)} credits and they get ${number(rules.referred)}. A free purchase does not count.`),
                     tr('Los créditos son tuyos: no se pueden pasar a otra persona, vender ni cambiar por dinero.', 'Credits are yours: they cannot be transferred to another person, sold or exchanged for money.'),
@@ -240,7 +240,7 @@ function terms() {
                 p(tr('Comprar un curso no nos da permiso para usar tu nombre, tu foto, tu voz o tu opinión en publicidad. Si queremos usarlos, te pediremos permiso antes. Las novedades y promociones solo te llegan si las aceptaste.',
                     'Buying a course does not give us permission to use your name, photo, voice or review in advertising. If we want to use them, we will ask for your permission first. News and offers only reach you if you agreed to them.'))],
             [tr('Tus datos personales', 'Your personal data'),
-                p(`${tr('Cómo usamos tus datos está en la <a href="./privacidad.html">política de privacidad</a>. Para ver, corregir o borrar tus datos, escribe a', 'How we use your data is in the <a href="./privacidad.html">privacy policy</a>. To see, correct or delete your data, email')} ${mailto(MAIL.privacy)}.`)],
+                p(`${tr('Cómo usamos tus datos está en la <a href="./privacy.html">política de privacidad</a>. Para ver, corregir o borrar tus datos, escribe a', 'How we use your data is in the <a href="./privacy.html">privacy policy</a>. To see, correct or delete your data, email')} ${mailto(MAIL.privacy)}.`)],
             [tr('Contacto', 'Contact'),
                 p(`${tr('Para ayuda con tu cuenta, un pago o un curso, escribe a', 'For help with your account, a payment or a course, email')} ${mailto(MAIL.support)}. ${tr('Para preguntas sobre estas condiciones, escribe a', 'For questions about these terms, email')} ${mailto(MAIL.legal)}. ${tr('Para tus datos personales, escribe a', 'For your personal data, email')} ${mailto(MAIL.privacy)}.`)
                 + p(tr('Cuando nos escribas, no envíes contraseñas ni números de tarjeta: nunca te los vamos a pedir.', 'When you write to us, do not send passwords or card numbers: we will never ask for them.'))],
@@ -249,7 +249,7 @@ function terms() {
                     'These terms are governed by the laws of Costa Rica, and disputes are resolved by the authorities of Costa Rica, without taking away the consumer rights the laws of your country give you.'))
                 + p(tr('Si cambiamos estas condiciones, publicaremos la nueva versión en esta página con su número y su fecha, y te avisaremos en el campus o por correo si el cambio es importante. Los cambios no afectan lo que ya compraste.',
                     'If we change these terms, we will publish the new version on this page with its number and date, and let you know on the campus or by email if the change is significant. Changes do not affect what you already bought.'))
-                + p(tr('Lee también la <a href="./privacidad.html">política de privacidad</a>.', 'Please also read the <a href="./privacidad.html">privacy policy</a>.'))]
+                + p(tr('Lee también la <a href="./privacy.html">política de privacidad</a>.', 'Please also read the <a href="./privacy.html">privacy policy</a>.'))]
         ]
     };
 }
@@ -261,9 +261,9 @@ function render() {
     const page = PAGES[root?.dataset.legal]?.();
     if (!page) return;
     const date = new Intl.DateTimeFormat(lang() === 'en' ? 'en-US' : 'es-CR', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(UPDATED));
-    const sections = page.sections.map(([title, body], index) => `<section id="punto-${index + 1}"><h2>${title}</h2>${body}</section>`).join('');
+    const sections = page.sections.map(([title, body], index) => `<section id="section-${index + 1}"><h2>${title}</h2>${body}</section>`).join('');
     // Índice para saltar a cada tema: queda a la derecha y acompaña la lectura en computadora.
-    const contents = `<aside class="article-side legal-side"><nav class="article-toc" aria-label="${tr('En esta página', 'On this page')}"><p class="article-toc-title">${tr('En esta página', 'On this page')}</p><ol>${page.sections.map(([title], index) => `<li><a href="#punto-${index + 1}">${title}</a></li>`).join('')}</ol></nav></aside>`;
+    const contents = `<aside class="article-side legal-side"><nav class="article-toc" aria-label="${tr('En esta página', 'On this page')}"><p class="article-toc-title">${tr('En esta página', 'On this page')}</p><ol>${page.sections.map(([title], index) => `<li><a href="#section-${index + 1}">${title}</a></li>`).join('')}</ol></nav></aside>`;
     const draft = sections.includes('legal-pending')
         ? `<p class="legal-draft" role="note">${tr('Borrador en revisión jurídica: los puntos marcados «Por confirmar» todavía no están decididos.', 'Draft under legal review: the points marked “To be confirmed” have not been decided yet.')}</p>`
         : '';

@@ -32,7 +32,7 @@ export function retiredCourse(id) {
 // Enlace para volver a entrar cuando la sesión venció y regresar a esta misma página.
 export function signInLink() {
     const page = location.pathname.split('/').pop().replace(/\.html$/, '');
-    return `<a href="./login.html?volver=${encodeURIComponent(`./${page}.html${location.search}${location.hash}`)}">${tr('Volver a entrar', 'Sign in again')}</a>`;
+    return `<a href="./login.html?next=${encodeURIComponent(`./${page}.html${location.search}${location.hash}`)}">${tr('Volver a entrar', 'Sign in again')}</a>`;
 }
 
 // Por qué no cargó un video. El evento `error` no trae el motivo, así que se pide un solo byte de la misma

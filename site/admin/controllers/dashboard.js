@@ -42,7 +42,7 @@ export async function show({ el }) {
     ]);
     const draw = (figures) => dashboardPage({
         name: session.me.name, stats: figures, pending: warnings(stats, settings, calls), actions: CREATE.filter((action) => can(action.permission)), demo: !environment.backend, permissions: session.permissions, guideOpen: !guideSeen(),
-        work: { team, chats, messages, calls, advice: organizations?.filter((row) => row.cases_waiting), submissions: can('coursework') ? stats.coursework : null, courses: courses && incomplete(courses), posts: posts && mine(posts), titles: new Map((courses ?? []).map((course) => [course.id, inLang(course)])) }
+        work: { team, chats, messages, calls, advice: organizations?.filter((row) => row.cases_waiting || row.consents_waiting), submissions: can('coursework') ? stats.coursework : null, courses: courses && incomplete(courses), posts: posts && mine(posts), titles: new Map((courses ?? []).map((course) => [course.id, inLang(course)])) }
     });
     el.innerHTML = draw(stats);
     bindPlot(el);

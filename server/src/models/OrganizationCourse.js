@@ -2,8 +2,8 @@
 // asignó cada curso y cómo va.
 import { progressColumns } from './Account.js';
 
-// Lo asignado a quien sigue en el equipo y ocupa un asiento.
-const ASSIGNED = `organization_assignments a JOIN organization_members m ON m.organization_id = a.organization_id AND m.user_id = a.user_id AND m.left_at IS NULL AND m.seat = 1`;
+// Lo asignado a quien sigue en el equipo, ocupa un asiento y no espera el permiso de su madre, padre o tutor.
+const ASSIGNED = `organization_assignments a JOIN organization_members m ON m.organization_id = a.organization_id AND m.user_id = a.user_id AND m.left_at IS NULL AND m.seat = 1 AND m.waiting = 0`;
 
 export const OrganizationCourse = {
     async track(db, id) {
@@ -39,10 +39,10 @@ export const OrganizationCourse = {
             db.prepare('UPDATE organization_courses SET everyone = ?, due_on = ? WHERE organization_id = ? AND course_id = ?').bind(everyone, dueOn, id, course),
             ...(everyone ? [] : [
                 db.prepare(`DELETE FROM organization_assignments WHERE organization_id = ?1 AND course_id = ?2 AND user_id NOT IN (SELECT value FROM json_each(?3))
-                    AND user_id IN (SELECT user_id FROM organization_members WHERE organization_id = ?1 AND left_at IS NULL)`).bind(id, course, list),
+                    AND user_id IN (SELECT user_id FROM organization_members WHERE organization_id = ?1 AND left_at IS NULL AND waiting = 0)`).bind(id, course, list),
                 db.prepare(`INSERT OR IGNORE INTO organization_assignments (organization_id, user_id, course_id, assigned_by, assigned_at)
                     SELECT m.organization_id, m.user_id, ?2, ?4, ?5 FROM organization_members m JOIN organization_courses t ON t.organization_id = m.organization_id AND t.course_id = ?2
-                    WHERE m.organization_id = ?1 AND m.left_at IS NULL AND m.seat = 1 AND m.user_id IN (SELECT value FROM json_each(?3))`).bind(id, course, list, by, at)
+                    WHERE m.organization_id = ?1 AND m.left_at IS NULL AND m.seat = 1 AND m.waiting = 0 AND m.user_id IN (SELECT value FROM json_each(?3))`).bind(id, course, list, by, at)
             ])
         ];
     },
@@ -50,14 +50,14 @@ export const OrganizationCourse = {
     // La fecha propia de una persona; null la quita. Falso si no tiene ese curso asignado.
     async setDue(db, id, course, userId, dueOn) {
         return (await db.prepare(`UPDATE organization_assignments SET due_on = ?4 WHERE organization_id = ?1 AND course_id = ?2 AND user_id = ?3
-            AND EXISTS (SELECT 1 FROM organization_members m WHERE m.organization_id = ?1 AND m.user_id = ?3 AND m.left_at IS NULL AND m.seat = 1)`).bind(id, course, userId, dueOn).run()).meta.changes > 0;
+            AND EXISTS (SELECT 1 FROM organization_members m WHERE m.organization_id = ?1 AND m.user_id = ?3 AND m.left_at IS NULL AND m.seat = 1 AND m.waiting = 0)`).bind(id, course, userId, dueOn).run()).meta.changes > 0;
     },
 
     // Deja los accesos como dice el equipo de ahora. Va al final de cualquier lote que cambie el equipo, la ruta o lo asignado: quien
     // ya tenía el curso por su cuenta lo conserva, y a quien sale se le quita solo el que le dio la organización.
     accessStatements: (db, id, at) => [
         db.prepare(`INSERT OR IGNORE INTO organization_assignments (organization_id, user_id, course_id, assigned_at)
-            SELECT t.organization_id, m.user_id, t.course_id, ?2 FROM organization_courses t JOIN organization_members m ON m.organization_id = t.organization_id AND m.left_at IS NULL AND m.seat = 1
+            SELECT t.organization_id, m.user_id, t.course_id, ?2 FROM organization_courses t JOIN organization_members m ON m.organization_id = t.organization_id AND m.left_at IS NULL AND m.seat = 1 AND m.waiting = 0
             WHERE t.organization_id = ?1 AND t.everyone = 1`).bind(id, at),
         db.prepare(`DELETE FROM enrollments WHERE organization_id = ?1 AND NOT EXISTS (SELECT 1 FROM ${ASSIGNED}
             WHERE a.organization_id = ?1 AND a.user_id = enrollments.user_id AND a.course_id = enrollments.course_id)`).bind(id),

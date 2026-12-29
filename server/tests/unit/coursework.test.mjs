@@ -185,7 +185,7 @@ test('cambiar lo entregado, devolver, corregir y calificar', async () => {
     // Corregir la nota renueva el aviso, no lo repite.
     await grade(env, 'jefa', third.submission, { action: 'grade', points: 90 });
     const notices = await inbox(env, 'ana');
-    assert.deepEqual([notices.length, notices[1].body_es, notices[1].link], [2, 'Nota: 90 de 100.', `./campus.html#tarea/${id}`]);
+    assert.deepEqual([notices.length, notices[1].body_es, notices[1].link], [2, 'Nota: 90 de 100.', `./campus.html#assignment/${id}`]);
     assert.deepEqual((await all(env, "SELECT action FROM audit_log WHERE action LIKE 'submission.%' ORDER BY rowid")).map((row) => row.action), ['submission.return', 'submission.grade', 'submission.grade']);
 });
 
@@ -422,7 +422,7 @@ test('la tarea diaria no hace más consultas con cada tarea publicada: solo si a
     assert.equal((await inbox(env, 'ana')).length, 0);
     await run(env, 'UPDATE assignments SET due_days = 1 WHERE id = ?', ids[3]);
     await asked();
-    assert.deepEqual((await inbox(env, 'ana')).map((item) => item.link), [`./campus.html#tarea/${ids[3]}`]);
+    assert.deepEqual((await inbox(env, 'ana')).map((item) => item.link), [`./campus.html#assignment/${ids[3]}`]);
 });
 
 test('si un aviso de la tarea diaria falla, los demás salen igual', async (context) => {

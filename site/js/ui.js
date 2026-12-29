@@ -319,7 +319,7 @@ export function renderFooter() {
         </div>`).join('');
     const external = (href, label, icon) => `<a class="d-footer-circle" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${esc(label)}">${icon}</a>`;
     const circles = [
-        `<a class="d-footer-circle" href="./#escribenos" data-open-help aria-label="${tr('Escríbenos un mensaje', 'Send us a message')}">${FOOTER_ICONS.message}</a>`,
+        `<a class="d-footer-circle" href="./#write-to-us" data-open-help aria-label="${tr('Escríbenos un mensaje', 'Send us a message')}">${FOOTER_ICONS.message}</a>`,
         info.email && `<a class="d-footer-circle" href="mailto:${esc(info.email)}" aria-label="${tr('Correo', 'Email')}: ${esc(info.email)}">${FOOTER_ICONS.mail}</a>`,
         info.instagram && external(info.instagram, 'Instagram', FOOTER_ICONS.instagram),
         info.facebook && external(info.facebook, 'Facebook', FOOTER_ICONS.facebook),
@@ -332,7 +332,7 @@ export function renderFooter() {
         info.whatsapp && [`<a href="https://wa.me/${esc(digits(info.whatsapp).replace('+', ''))}" target="_blank" rel="noopener">WhatsApp: ${esc(info.whatsapp)}</a>`, FOOTER_ICONS.whatsapp],
         info.email && [`<a href="mailto:${esc(info.email)}">${tr('correo', 'email')}: ${esc(info.email)}</a>`, FOOTER_ICONS.mail],
         info.hours && [esc(t(info.hours)), FOOTER_ICONS.clock],
-        [`<a class="d-footer-write" href="./#escribenos" data-open-help>${tr('Escríbenos un mensaje', 'Send us a message')}</a>`, FOOTER_ICONS.message]
+        [`<a class="d-footer-write" href="./#write-to-us" data-open-help>${tr('Escríbenos un mensaje', 'Send us a message')}</a>`, FOOTER_ICONS.message]
     ].filter(Boolean).map(([text, icon]) => `<li>${text}${icon}</li>`).join('');
     // Nota de pagos sin promesas: en la demostración no se cobra; con PayPal activo se dice cómo se paga.
     const note = environment.name === 'demo'
@@ -353,15 +353,15 @@ export function renderFooter() {
         <a class="d-brand d-footer-brand" href="./"><img src="./media/solara-flor.png" alt="" width="30" height="30"><span>solara<small>Field School · Cartago</small></span></a>
         <div class="d-footer-small">
             <button class="d-footer-settings" type="button" data-open-settings><span class="d-settings-icon" aria-hidden="true"></span>${tr('Configuración', 'Settings')}</button>
-            <a class="d-footer-small-link" href="./privacidad.html">${tr('Privacidad', 'Privacy')}</a>
-            <a class="d-footer-small-link" href="./condiciones.html">${tr('Condiciones de uso', 'Terms of use')}</a>
+            <a class="d-footer-small-link" href="./privacy.html">${tr('Privacidad', 'Privacy')}</a>
+            <a class="d-footer-small-link" href="./terms.html">${tr('Condiciones de uso', 'Terms of use')}</a>
             ${note ? `<span class="d-footer-note">${note}</span>` : ''}
         </div>
         <p class="d-footer-legal">© ${year} Solara Field School. ${tr('Todos los derechos reservados.', 'All rights reserved.')}</p>
     </div>`;
 }
 
-// Nombre de una página sin «.html»: el servidor la abre como /catalogo y GitHub Pages como /catalogo.html.
+// Nombre de una página sin «.html»: el servidor la abre como /catalogo y GitHub Pages como /catalog.html.
 const pageName = (path) => path.split('/').pop().replace(/\.html$/, '') || 'index';
 export function markCurrentPage() {
     const page = pageName(location.pathname);
@@ -428,13 +428,13 @@ export function getSession() {
 // Aviso para matricularse sin sesión: hay que entrar (o crear la cuenta) primero. Después de entrar se
 // vuelve a la página de pago, con el curso ya en el carrito.
 export function loginToEnrollNotice() {
-    const href = `./login.html?volver=${encodeURIComponent('./pago.html')}`;
+    const href = `./login.html?next=${encodeURIComponent('./checkout.html')}`;
     // En la demostración no se crean cuentas: solo se entra con la cuenta de demostración.
     const detail = backend
         ? tr('Si todavía no tienes cuenta, créala: es gratis. El curso queda guardado en tu carrito.', 'If you don’t have an account yet, create one: it’s free. The course stays in your cart.')
         : tr('El curso queda guardado en tu carrito.', 'The course stays in your cart.');
     return `<span class="enroll-login"><strong>${esc(tr('Para matricularte, primero inicia sesión.', 'To enroll, please sign in first.'))}</strong> ${esc(detail)}
-        <span class="enroll-login-actions"><a class="d-btn is-primary is-small" href="${href}">${esc(tr('Iniciar sesión', 'Sign in'))}</a>${backend ? `<a class="d-btn is-ghost is-small" href="${href}#crear">${esc(tr('Crear cuenta', 'Create account'))}</a>` : ''}</span></span>`;
+        <span class="enroll-login-actions"><a class="d-btn is-primary is-small" href="${href}">${esc(tr('Iniciar sesión', 'Sign in'))}</a>${backend ? `<a class="d-btn is-ghost is-small" href="${href}#sign-up">${esc(tr('Crear cuenta', 'Create account'))}</a>` : ''}</span></span>`;
 }
 export function startDemoSession() {
     if (backend) return;
@@ -508,11 +508,11 @@ function drawAccountMenu() {
     accountMenu.setAttribute('aria-label', tr('Menú de la cuenta', 'Account menu'));
     accountMenu.innerHTML = `<ul>
         <li><a href="./campus.html">${tr('Mi campus', 'My campus')}</a></li>
-        <li><a href="./campus.html#cursos">${tr('Mis cursos', 'My courses')}</a></li>
-        <li><a href="./campus.html#notificaciones" data-account-unread>${tr('Notificaciones', 'Notifications')}${unreadCount()}</a></li>
-        <li><a href="./campus.html#creditos">${tr('Mis créditos', 'My credits')}</a></li>
-        <li><a href="./campus.html#pagos">${tr('Pagos y facturación', 'Payments and billing')}</a></li>
-        <li><a href="./campus.html#perfil">${tr('Mi perfil', 'My profile')}</a></li>
+        <li><a href="./campus.html#courses">${tr('Mis cursos', 'My courses')}</a></li>
+        <li><a href="./campus.html#notifications" data-account-unread>${tr('Notificaciones', 'Notifications')}${unreadCount()}</a></li>
+        <li><a href="./campus.html#credits">${tr('Mis créditos', 'My credits')}</a></li>
+        <li><a href="./campus.html#billing">${tr('Pagos y facturación', 'Payments and billing')}</a></li>
+        <li><a href="./campus.html#profile">${tr('Mi perfil', 'My profile')}</a></li>
         <li><button type="button" data-sign-out>${tr('Cerrar sesión', 'Sign out')}</button></li></ul>
         <p class="account-menu-error" role="alert"></p>`;
 }
@@ -617,11 +617,11 @@ function renderAccountLink() {
 }
 
 
-// Direcciones con parámetros (curso.html?curso=, escuelas.html?area=, ruta.html?ruta=): la canónica
+// Direcciones con parámetros (course.html?course=, escuelas.html?area=, ruta.html?path=): la canónica
 // apunta a la página del curso, la escuela o la ruta en el idioma que se está viendo.
 function canonicalForParams() {
-    const pairs = [['curso', 'course', 'curso'], ['area', 'school', 'escuelas'], ['ruta', 'path', 'ruta']];
-    // El servidor quita el «.html» de la dirección (/curso?curso=campo); GitHub Pages lo deja.
+    const pairs = [['course', 'course', 'course']];
+    // El servidor quita el «.html» de la dirección (/course?course=campo); GitHub Pages lo deja.
     const page = location.pathname.split('/').pop().replace(/\.html$/, '');
     const [param, kind] = pairs.find(([key, , file]) => params.has(key) && page === file) ?? [];
     if (!param) return;
@@ -713,7 +713,7 @@ if (backToTop) onLanguage(backToTop.label);
 
 export { courses, findCourse };
 
-// Las páginas de cursos están en cursos/ y courses/ y usan <base href="../"> (ver scripts/build-seo.mjs)
+// Las páginas de cursos están en courses/ y es/courses/ y usan <base> (ver scripts/build-seo.mjs)
 // para que sus enlaces apunten a la raíz del sitio. Con <base>, un enlace «#temario» llevaría a la
 // portada: aquí se queda en la misma página.
 if (document.querySelector('base[href]')) {

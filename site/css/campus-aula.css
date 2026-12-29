@@ -1,4 +1,4 @@
-/* ── El aula (#curso/<curso>/<clase>) ─────────────────────────────────────────────────────────────
+/* ── El aula (#course/<curso>/<clase>) ─────────────────────────────────────────────────────────────
    Pantalla enfocada, con su propia barra. A la izquierda, el video y debajo el detalle de la clase; a la derecha, el panel con el
    temario, las tareas y las notas, a la vista mientras corre el video. En un celular las pestañas del panel son la barra de abajo
    y el panel sube hasta el borde del video. La página está en js/campus.js; sus piezas, en js/campus-aula.js y js/campus-finish.js.

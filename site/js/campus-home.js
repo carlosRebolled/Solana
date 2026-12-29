@@ -24,7 +24,7 @@ export function finishCard({ item, paper, date, text, next, exam }, { icon, cour
             <p class="campus-eyebrow">${[tr('Curso completado', 'Course completed'), date].filter(Boolean).join(' · ')}</p>
             <h2>${esc(title)}</h2>
             <p class="muted" id="home-done">${text}</p>
-            <p class="finish-actions">${exam ? `<a class="btn btn-primary" href="${exam.href}">${tr('Ir al examen', 'Go to the exam')} ${icon('chevronRight')}</a>` : ''}<a class="btn ${exam ? 'btn-outline' : 'btn-primary'}" href="#certificados">${tr('Ver certificados', 'View certificates')}${exam ? '' : ` ${icon('chevronRight')}`}</a>${next || exam ? '' : `<a class="btn btn-outline" href="#catalogo">${tr('Buscar otro curso', 'Find another course')}</a>`}</p>
+            <p class="finish-actions">${exam ? `<a class="btn btn-primary" href="${exam.href}">${tr('Ir al examen', 'Go to the exam')} ${icon('chevronRight')}</a>` : ''}<a class="btn ${exam ? 'btn-outline' : 'btn-primary'}" href="#certificates">${tr('Ver certificados', 'View certificates')}${exam ? '' : ` ${icon('chevronRight')}`}</a>${next || exam ? '' : `<a class="btn btn-outline" href="#catalog">${tr('Buscar otro curso', 'Find another course')}</a>`}</p>
         </div>
         ${follow}
     </article>`;
@@ -38,7 +38,7 @@ export function waitingCard({ item, opens, days }, { icon, courseHref }) {
             <p class="campus-eyebrow">${days ? (days === 1 ? tr('Falta 1 día', '1 day to go') : tr(`Faltan ${days} días`, `${days} days to go`)) : tr('Ya es tuyo', 'Already yours')}</p>
             <h2>${esc(item.text.title)}</h2>
             <p class="muted">${opens ? `${opens}. ${tr('Mientras tanto puedes ver su temario.', 'Meanwhile you can look at its syllabus.')}` : tr('Este curso todavía no tiene clases publicadas.', 'This course has no published lessons yet.')}</p>
-            <p class="finish-actions"><a class="btn btn-primary" href="${courseHref(item.id)}">${tr('Ver temario', 'View syllabus')} ${icon('chevronRight')}</a>${days ? `<a class="btn btn-outline" href="#calendario">${tr('Elegir mis días de estudio', 'Pick my study days')}</a>` : ''}</p>
+            <p class="finish-actions"><a class="btn btn-primary" href="${courseHref(item.id)}">${tr('Ver temario', 'View syllabus')} ${icon('chevronRight')}</a>${days ? `<a class="btn btn-outline" href="#calendar">${tr('Elegir mis días de estudio', 'Pick my study days')}</a>` : ''}</p>
         </div>
     </article>`;
 }

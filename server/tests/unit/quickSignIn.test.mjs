@@ -22,7 +22,7 @@ const answer = (claims) => async () => ({ ok: true, json: async () => ({ id_toke
 
 // Empieza un inicio y devuelve el «state» y el «nonce» que el servicio pondría en el id_token.
 async function begin(env, provider = 'google', extra = {}) {
-    const { state, url } = await startQuickSignIn(env, ORIGIN, { provider, returnTo: './pago.html', ref: null, language: 'es', ...extra });
+    const { state, url } = await startQuickSignIn(env, ORIGIN, { provider, returnTo: './checkout.html', ref: null, language: 'es', ...extra });
     return { state, nonce: new URL(url).searchParams.get('nonce'), url: new URL(url) };
 }
 async function signIn(env, claims, { provider = 'google', appleUser } = {}) {
@@ -80,7 +80,7 @@ test('Apple: la clave del cliente es un JWT ES256 firmado con la llave .p8', asy
 test('primera vez: crea la cuenta sin contraseña y pide después los datos que faltan', async () => {
     const env = createEnv(keys);
     const { user, returnTo } = await signIn(env, google());
-    assert.equal(returnTo, './pago.html');
+    assert.equal(returnTo, './checkout.html');
     assert.deepEqual([user.email, user.full_name, user.email_verified, user.password_hash.startsWith('disabled$')], ['ana@example.test', 'Ana Mora', 1, true]);
     assert.deepEqual(missingDetails(user), ['country', 'adult', 'terms']);
     assert.ok(await one(env, "SELECT 1 FROM user_identities WHERE provider = 'google' AND subject = 'g-123' AND user_id = ?", user.id));
@@ -95,12 +95,12 @@ test('un código de invitación que no vale se avisa al crear la cuenta; uno que
     await env.DB.prepare("UPDATE users SET referral_code = 'BETO2345' WHERE id = 'beto'").run();
     const realFetch = globalThis.fetch;
     try {
-        for (const [ref, notice] of [['NOEXISTE', 'aviso=invitacion&'], ['BETO2345', ''], [null, '']]) {
+        for (const [ref, notice] of [['NOEXISTE', 'notice=referral&'], ['BETO2345', ''], [null, '']]) {
             const { state, nonce } = await begin(env, 'google', { ref });
             const claims = google({ sub: `g-${ref}`, email: `${ref ?? 'sin'}@example.test`.toLowerCase(), nonce });
             globalThis.fetch = answer(claims);
             const back = await route(env, 'GET', `/api/auth/oauth/google/callback?code=c&state=${encodeURIComponent(state)}`, { cookie: `__Host-solara_oauth=${state}` });
-            assert.equal(new URL(back.headers.get('Location'), ORIGIN).href, `${ORIGIN}/login.html?${notice}volver=.%2Fpago.html#completar`, String(ref));
+            assert.equal(new URL(back.headers.get('Location'), ORIGIN).href, `${ORIGIN}/login.html?${notice}next=.%2Fcheckout.html#complete-profile`, String(ref));
         }
     } finally { globalThis.fetch = realFetch; }
     assert.equal((await one(env, "SELECT referred_by FROM users WHERE email = 'beto2345@example.test'")).referred_by, 'beto');
@@ -166,8 +166,8 @@ test('«Completa tus datos»: pide nombre, apellidos, país, edad y condiciones 
 
 test('el inicio rápido solo vuelve a páginas de este sitio', () => {
     const url = (query) => new URL(`${ORIGIN}/api/auth/oauth/google?${query}`);
-    assert.equal(quickStartRequest('google', url('volver=./pago.html?curso=campo')).returnTo, './pago.html?curso=campo');
-    assert.equal(quickStartRequest('google', url('volver=https://malo.test')).returnTo, './campus.html');
+    assert.equal(quickStartRequest('google', url('next=./checkout.html?course=campo')).returnTo, './checkout.html?course=campo');
+    assert.equal(quickStartRequest('google', url('next=https://malo.test')).returnTo, './campus.html');
     assert.equal(quickStartRequest('google', url('ref=<x>')).ref, null);
     assert.throws(() => quickStartRequest('facebook', url('')), /no está disponible/);
 });
@@ -185,7 +185,7 @@ async function route(env, method, path, { cookie, body } = {}) {
 
 test('rutas: de Google al campus con sesión, o a «Completa tus datos» si falta algo', async () => {
     const env = createEnv(keys);
-    const started = await route(env, 'GET', '/api/auth/oauth/google?volver=./campus.html&lang=es');
+    const started = await route(env, 'GET', '/api/auth/oauth/google?next=./campus.html&lang=es');
     assert.equal(started.status, 302);
     const target = new URL(started.headers.get('Location'));
     assert.equal(target.origin, 'https://accounts.google.com');
@@ -196,7 +196,7 @@ test('rutas: de Google al campus con sesión, o a «Completa tus datos» si falt
     globalThis.fetch = answer({ ...google(), nonce: target.searchParams.get('nonce') });
     const back = await route(env, 'GET', `/api/auth/oauth/google/callback?code=c&state=${encodeURIComponent(state)}`, { cookie: stateCookie.split(';')[0] });
     assert.equal(back.status, 302);
-    assert.equal(back.headers.get('Location'), `${ORIGIN}/login.html?volver=.%2Fcampus.html#completar`);
+    assert.equal(back.headers.get('Location'), `${ORIGIN}/login.html?next=.%2Fcampus.html#complete-profile`);
     const cookies = back.headers.getSetCookie();
     assert.ok(cookies.some((cookie) => cookie.startsWith('__Host-solara_session=') && !cookie.includes('Max-Age=0')));
     assert.ok(cookies.some((cookie) => cookie.startsWith('__Host-solara_oauth=;') && cookie.includes('Max-Age=0')), 'la cookie temporal se borra');

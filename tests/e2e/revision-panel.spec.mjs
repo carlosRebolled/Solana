@@ -10,12 +10,12 @@ const open = async (page, hash, role = 'admin') => {
 };
 
 test('llamadas: una fecha borrada o un cupo imposible se explican con palabras del panel', async ({ page }) => {
-    await open(page, 'llamadas?ver=horario');
+    await open(page, 'llamadas?view=hours');
     await page.locator('[name="capacity"]').fill('99');
     await page.getByRole('button', { name: 'Save hours' }).click();
     await expect(page.locator('#call-hours .adm-error')).toHaveText('“Calls at the same time” goes from 1 to 10.');
     await page.locator('[name="capacity"]').fill('1');
-    await page.goto('/admin.html#/llamadas?ver=proximas');
+    await page.goto('/admin.html#/calls?view=upcoming');
     await page.reload();
     await page.locator('[data-call="edit"]').first().click();
     const dialog = page.locator('dialog[open]');
@@ -42,7 +42,7 @@ test('la ventana de cambios sin guardar pone sus tres botones en un renglón y e
 test('los números del menú se ponen al día al cambiar de sección, aunque lo haya resuelto otra persona', async ({ page }) => {
     await page.clock.install();
     await open(page, 'panel');
-    const count = page.locator('#adm-nav a[href="#/mensajes"] .adm-count');
+    const count = page.locator('#adm-nav a[href="#/messages"] .adm-count');
     await expect(count).toBeVisible();
     // Otra persona marca todos los mensajes como resueltos, sin que esta pantalla lo sepa.
     await page.evaluate(async () => {
@@ -54,7 +54,7 @@ test('los números del menú se ponen al día al cambiar de sección, aunque lo 
     await expect(page.locator('#adm-main h1')).toHaveText('Blog');
     await expect(count).toBeVisible();
     await page.clock.fastForward(61_000);
-    await page.locator('#adm-nav a[href="#/cursos"]').click();
+    await page.locator('#adm-nav a[href="#/courses"]').click();
     await expect(count).toHaveCount(0);
 });
 
@@ -63,7 +63,7 @@ for (const role of ['admin', 'editor']) test(`el número de Mensajes en el menú
     const list = await page.locator('#adm-main .adm-chips [aria-current]').innerText();
     const rows = await page.locator('#adm-main .adm-msg').count();
     expect(list).toBe(`To handle (${rows})`);
-    await expect(page.locator('#adm-nav a[href="#/mensajes"] .adm-count')).toHaveText(String(rows));
+    await expect(page.locator('#adm-nav a[href="#/messages"] .adm-count')).toHaveText(String(rows));
 });
 
 test('la ficha de una persona reparte sus tarjetas: ninguna columna deja un hueco grande', async ({ page }) => {
@@ -78,7 +78,7 @@ test('la ficha de una persona reparte sus tarjetas: ninguna columna deja un huec
 
 test('con la letra al 175 %, el horario de llamadas cabe en el celular y la lista de testimonios no queda aplastada', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('solara-a11y', '{"scale":175}'));
-    await open(page, 'llamadas?ver=horario');
+    await open(page, 'llamadas?view=hours');
     for (const width of [1024, 390]) {
         await page.setViewportSize({ width, height: 844 });
         await expect(page.locator('.call-range').first()).toBeVisible();
@@ -86,7 +86,7 @@ test('con la letra al 175 %, el horario de llamadas cabe en el celular y la list
     }
     expect(await page.locator('.call-range input').evaluateAll((nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth + 1).length), 'horas cortadas').toBe(0);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/admin.html#/textos?ver=testimonios');
+    await page.goto('/admin.html#/texts?view=testimonials');
     await expect(page.locator('.adm-home-text').first()).toBeVisible();
     expect((await page.locator('.adm-home-text').first().boundingBox()).width).toBeGreaterThan(300);
 });
@@ -108,7 +108,7 @@ test('celular con la letra al 175 %: calificar cabe en la pantalla y las fechas 
     await expect(side).toBeVisible();
     const box = await side.boundingBox();
     expect(box.x + box.width).toBeLessThanOrEqual(390);
-    await page.goto('/admin.html#/llamadas');
+    await page.goto('/admin.html#/calls');
     await page.locator('[data-call="propose"]').first().click();
     const [day, time] = await Promise.all(['day0', 'time0'].map((name) => page.locator(`dialog[open] [name="${name}"]`).boundingBox()));
     expect(time.y, 'la hora va debajo del día').toBeGreaterThan(day.y + day.height - 1);

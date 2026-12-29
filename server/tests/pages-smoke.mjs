@@ -101,34 +101,34 @@ await step('dos personas del equipo editan el mismo curso: la segunda recibe un 
 });
 
 await step('buscadores: un curso creado en el panel tiene su título, su precio y su dirección; uno que no existe da 404', async () => {
-    const { text } = await page(`/curso?curso=${courseId}`);
+    const { text } = await page(`/course?course=${courseId}`);
     assert.equal(pick(text, /<title>([^<]+)</), `${course.title_en} | Online course | Solara Field School`);
-    assert.equal(pick(text, /rel="canonical" href="([^"]+)"/), `${site}/curso?curso=${courseId}`);
+    assert.equal(pick(text, /rel="canonical" href="([^"]+)"/), `${site}/course?course=${courseId}`);
     assert.deepEqual([text.match(/<title>/g).length, text.match(/name="description"/g).length, /name="robots"/.test(text)], [1, 1, false]);
     assert.equal(structured(text)[0].name, course.title_en);
     assert.match(text, /id="buy-price"[^>]*>\$45\.50\sUSD</);
-    assert.equal((await page(`/courses/highland-birds-${stamp}`, 302)).headers.get('location'), `${base}/curso.html?curso=${courseId}`);
-    const missing = await page('/curso?curso=no-existe', 404);
+    assert.equal((await page(`/courses/highland-birds-${stamp}`, 302)).headers.get('location'), `${base}/course.html?course=${courseId}`);
+    const missing = await page('/course?course=no-existe', 404);
     assert.match(missing.text, /<meta name="robots" content="noindex">/);
     assert.equal(missing.headers.get('x-robots-tag'), 'noindex');
-    assert.match((await page('/curso?curso=campo')).text, /name="robots" content="noindex/, 'los que tienen su propia página no se repiten');
+    assert.match((await page('/course?course=campo')).text, /name="robots" content="noindex/, 'los que tienen su propia página no se repiten');
 });
 
 await step('buscadores: la página de un curso muestra lo que se cambió en el panel', async () => {
     const { updated_at: _version, ...before } = ok(await admin.call('GET', '/api/admin/courses/campo')).course;
     const save = async (changes) => ok(await admin.call('PUT', '/api/admin/courses/campo', { ...before, ...changes }, { 'X-Solara-Confirm': '1' }));
     await save({ price: 41, title_es: 'Trabajo de campo renovado', title_en: 'Fieldwork renewed' });
-    const { text, headers } = await page('/cursos/campo');
+    const { text, headers } = await page('/es/courses/fieldwork-fundamentals');
     assert.equal(pick(text, /<title>([^<]+)</), 'Trabajo de campo renovado | Curso en línea | Solara Field School');
     assert.match(text, /<h1 id="course-title"[^>]*>Trabajo de campo renovado<\/h1>/);
     assert.match(text, /id="buy-price"[^>]*>\$41\sUSD</);
     assert.equal(headers.get('etag'), null, 'el navegador no debe quedarse con la versión anterior');
     assert.match((await page('/courses/fieldwork-fundamentals')).text, /<title>Fieldwork renewed \| Online course/);
-    assert.equal((await page('/courses/fieldwork-renewed', 302)).headers.get('location'), `${base}/curso.html?curso=campo`);
+    assert.equal((await page('/courses/fieldwork-renewed', 302)).headers.get('location'), `${base}/course.html?course=campo`);
     await save({ status: 'archived' });
-    assert.match((await page('/cursos/campo', 404)).text, /<meta name="robots" content="noindex">/);
+    assert.match((await page('/es/courses/fieldwork-fundamentals', 404)).text, /<meta name="robots" content="noindex">/);
     await save({});
-    assert.match((await page('/cursos/campo')).text, /<title>Fundamentos de trabajo de campo/);
+    assert.match((await page('/es/courses/fieldwork-fundamentals')).text, /<title>Fundamentos de trabajo de campo/);
 });
 
 await step('buscadores: artículos publicados, borradores y mapa del sitio', async () => {
@@ -136,19 +136,19 @@ await step('buscadores: artículos publicados, borradores y mapa del sitio', asy
     ok(await admin.call('POST', '/api/admin/posts', { id: `aves-${stamp}`, status: 'published', ...post }), 201);
     ok(await admin.call('POST', '/api/admin/posts', { id: `borrador-${stamp}`, status: 'draft', ...post }), 201);
     const { text } = await page(`/articles/aves-${stamp}`);
-    assert.ok((await page(`/articulo?post=aves-${stamp}`, 301)).headers.get('location').endsWith(`/articles/aves-${stamp}`), 'la dirección larga lleva a la corta');
+    assert.ok((await page(`/article?post=aves-${stamp}`, 301)).headers.get('location').endsWith(`/articles/aves-${stamp}`), 'la dirección larga lleva a la corta');
     assert.equal(pick(text, /<title>([^<]+)</), 'Birds &amp; hills | Solara Field School');
     assert.equal(structured(text)[0]['@type'], 'BlogPosting');
     for (const id of [`borrador-${stamp}`, 'no-existe']) assert.match((await page(`/articles/${id}`, 404)).text, /content="noindex"/);
     const map = await page('/sitemap.xml');
     assert.match(map.headers.get('content-type'), /xml/);
-    for (const address of [`/articles/aves-${stamp}`, `/curso?curso=${courseId}`, '/cursos/campo', '/courses/fieldwork-fundamentals']) assert.ok(map.text.includes(`<loc>${site}${address}</loc>`), address);
+    for (const address of [`/articles/aves-${stamp}`, `/course?course=${courseId}`, '/es/courses/fieldwork-fundamentals', '/courses/fieldwork-fundamentals']) assert.ok(map.text.includes(`<loc>${site}${address}</loc>`), address);
     assert.equal(map.text.includes(`borrador-${stamp}`), false);
 });
 
 await step('una organización: quien la dirige entra con su invitación, su equipo con el enlace, y los asientos no se pasan', async () => {
     const { id } = ok(await admin.call('POST', '/api/admin/organizations', { name: `Roble ${stamp}`, plan: 'essential', seats: 1 }), 201);
-    const token = (link) => link.split('#organizacion/')[1];
+    const token = (link) => link.split('#organization/')[1];
     const { invited } = ok(await admin.call('POST', `/api/admin/organizations/${id}/directors`, { email: `clases-${stamp}@example.test` }), 201);
     ok(await student.call('POST', '/api/me/organizations', { token: token(invited[0].link), accept: true }), 201);
     assert.deepEqual(ok(await student.call('GET', '/api/me')).organizations.map((row) => [row.id, row.role]), [[id, 'director']]);

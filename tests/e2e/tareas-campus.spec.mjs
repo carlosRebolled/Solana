@@ -1,4 +1,4 @@
-// Las pantallas de tareas del campus: #tareas, #tarea/<id> y sus piezas en el inicio, «Mis cursos», el aula y el buscador.
+// Las pantallas de tareas del campus: #assignments, #assignment/<id> y sus piezas en el inicio, «Mis cursos», el aula y el buscador.
 // Lo que guarda y entrega (coursework.js) se prueba en tareas.spec.mjs. Aquí se usa la página como una persona.
 import { test, expect } from '@playwright/test';
 import { mockServer, owned, student } from './micampus-server.mjs';
@@ -52,7 +52,7 @@ async function server(page, hash, { change = (item) => item, access = ['campo'],
 // ---------- La lista y las piezas ----------
 
 test('la lista agrupa las tareas, filtra por tipo y el menú dice cuántas faltan', async ({ page }) => {
-    await demo(page, '#tareas');
+    await demo(page, '#assignments');
     await expect(page.locator('[data-group="todo"] h3, [data-group="todo"] .work-row strong')).toHaveText(['Ejemplo: quiz del cuaderno de campo', 'Ejemplo: tu primera página', 'Ejemplo: cómo te sientes con tu cuaderno']);
     await expect(page.locator('.campus-nav:not([hidden]) a[data-view="tareas"]')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('[data-work-count]').first()).toHaveText('3');
@@ -60,27 +60,27 @@ test('la lista agrupa las tareas, filtra por tipo y el menú dice cuántas falta
     await expect(page.locator('.work-first h3')).toHaveText('Ejemplo: tu primera página');
     await expect(page.locator('.work-row')).toHaveCount(0);
     await page.locator('.work-first h3 a').click();
-    await expect(page).toHaveURL(/#tarea\/demo-w2$/);
+    await expect(page).toHaveURL(/#assignment\/demo-w2$/);
     await expect(page.locator('#work-text')).toBeVisible();
 });
 
 test('en inglés, la lista y la tarea no dejan nada en español', async ({ page }) => {
-    await demo(page, '#tareas', { language: 'en' });
+    await demo(page, '#assignments', { language: 'en' });
     await expect(page.locator('#view-title')).toHaveText('Assignments');
     await expect(page.locator('.work-first h3')).toHaveText('Example: field notebook quiz');
-    await page.goto('/campus.html#tarea/demo-w2');
+    await page.goto('/campus.html#assignment/demo-w2');
     await expect(main(page).getByRole('button', { name: 'Submit' })).toBeVisible();
     await expect(task(page)).not.toContainText(/[áéíóúñ¿¡]|Entregar|Vence|Clase/);
 });
 
 test('«Mis cursos», el inicio, el aula y el buscador llevan a las tareas', async ({ page }) => {
-    await demo(page, '#cursos');
+    await demo(page, '#courses');
     await expect(page.locator('.work-strip li')).toHaveText([/Clases\s*1\/2/, /Quizzes\s*0\/1/, /Cuestionarios\s*0\/1/, /Trabajos escritos\s*0\/1/]);
-    await expect(page.locator('.work-strip a').nth(1)).toHaveAttribute('href', '#tarea/demo-w1');
-    await page.goto('/campus.html#inicio');
+    await expect(page.locator('.work-strip a').nth(1)).toHaveAttribute('href', '#assignment/demo-w1');
+    await page.goto('/campus.html#home');
     await expect(page.locator('.todo-list a')).toHaveCount(3);
     await expect(page.locator('.todo-list a').first()).toContainText('Vence');
-    await page.goto('/campus.html#curso/campo/2');
+    await page.goto('/campus.html#course/campo/2');
     await expect(page.locator('.is-under a')).toHaveCount(2);
     const tab = page.getByRole('tab', { name: /Clases/ });
     await tab.focus();
@@ -88,13 +88,13 @@ test('«Mis cursos», el inicio, el aula y el buscador llevan a las tareas', asy
     await expect(page.locator('#outline-tab-work')).toBeFocused();
     await expect(page.locator('#outline-lessons')).toBeHidden();
     await expect(page.locator('#outline-work a')).toHaveCount(3);
-    await page.goto('/campus.html#tareas');
+    await page.goto('/campus.html#assignments');
     await page.locator('.campus-search input').fill('primera página');
-    await expect(page.locator('a[href="#tarea/demo-w2"]').filter({ visible: true }).filter({ hasText: 'Trabajo escrito' }).first()).toBeVisible();
+    await expect(page.locator('a[href="#assignment/demo-w2"]').filter({ visible: true }).filter({ hasText: 'Trabajo escrito' }).first()).toBeVisible();
 });
 
 test('la próxima llamada encabeza «Tus pendientes»; una que ya pasó, no', async ({ page }) => {
-    await demo(page, '#inicio');
+    await demo(page, '#home');
     await expect(page.locator('.todo-list a')).toHaveCount(3);
     await page.evaluate(async () => {
         const { addDates, datesChanged } = await import('./js/campus-dates.js');
@@ -108,7 +108,7 @@ test('la próxima llamada encabeza «Tus pendientes»; una que ya pasó, no', as
 });
 
 test('una cuenta sin cursos o sin tareas ve qué hacer, y la lista que falla se puede reintentar', async ({ page }) => {
-    const state = await server(page, '#tareas', { access: [] });
+    const state = await server(page, '#assignments', { access: [] });
     await expect(page.locator('[data-part="list"]')).not.toBeEmpty();
     await expect(page.locator('[data-part="list"] a').first()).toBeVisible();
     await expect(page.locator('[data-work-count]').first()).toBeHidden();
@@ -124,7 +124,7 @@ test('una cuenta sin cursos o sin tareas ve qué hacer, y la lista que falla se 
 
 test('con curso pero todavía sin tareas, la página sigue con el curso y su próxima clase', async ({ page }) => {
     await mockServer(page, { user: student, enrollments: [owned('campo')], routes: { 'GET /api/me/assignments': () => ({ assignments: [], staff: false }) } });
-    await page.goto('/campus.html#tareas');
+    await page.goto('/campus.html#assignments');
     await expect(page.getByRole('heading', { name: 'Todavía no hay tareas' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Mientras tanto, sigue con tus clases' })).toBeVisible();
     await expect(page.locator('[data-part="list"] .campus-card h3 a')).toHaveAttribute('href', /campo/);
@@ -134,10 +134,10 @@ test('si el servidor contesta sin la lista, el aula y el inicio siguen funcionan
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await mockServer(page, { user: student });
-    await page.goto('/campus.html#curso/campo/1');
+    await page.goto('/campus.html#course/campo/1');
     await expect(page.locator('#outline-lessons .ws-lessons > li').first()).toBeVisible();
     await expect(page.locator('.work-tabs')).toBeEmpty();
-    await page.goto('/campus.html#inicio');
+    await page.goto('/campus.html#home');
     await expect(page.locator('.home-courses')).toBeVisible();
     await expect(page.locator('.home-todo')).toBeEmpty();
     expect(errors).toEqual([]);
@@ -146,7 +146,7 @@ test('si el servidor contesta sin la lista, el aula y el inicio siguen funcionan
 // ---------- El quiz ----------
 
 test('el quiz se responde solo con el teclado, se repasa y enseña qué era y por qué', async ({ page }) => {
-    await demo(page, '#tarea/demo-w1');
+    await demo(page, '#assignment/demo-w1');
     // Con un solo intento, al entregar ya se ven las respuestas: con más, salen al terminar el último.
     await page.evaluate(async () => { const { changeDemoWork } = await import(new URL('./js/demo-coursework.js', location.origin).href); changeDemoWork((data) => { data.assignments.find((row) => row.id === 'demo-w1').attempts = 1; }); });
     await page.reload();
@@ -187,7 +187,7 @@ test('el quiz se responde solo con el teclado, se repasa y enseña qué era y po
 });
 
 test('lo respondido sigue ahí al volver, en la pregunta que falta, también al cambiar de idioma', async ({ page }) => {
-    await demo(page, '#tarea/demo-w1');
+    await demo(page, '#assignment/demo-w1');
     await main(page).locator('[data-quiz="start"]').click();
     await main(page).getByText('El contexto: fecha, lugar y clima').click();
     await expect(main(page).locator('[data-saved]')).toContainText('Guardado a las');
@@ -200,7 +200,7 @@ test('lo respondido sigue ahí al volver, en la pregunta que falta, también al 
 });
 
 test('un cuestionario con una obligatoria sin responder no se entrega y lleva a ella', async ({ page }) => {
-    await demo(page, '#tarea/demo-w3');
+    await demo(page, '#assignment/demo-w3');
     await main(page).locator('[data-quiz="start"]').click();
     await page.keyboard.press('4');
     await page.locator('.quiz-map .is-end').click();
@@ -216,7 +216,7 @@ test('un cuestionario con una obligatoria sin responder no se entrega y lleva a 
 const note = { name: 'salida.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 ejemplo') };
 
 test('escribir, subir, quitar y entregar deja un comprobante; después se puede cambiar', async ({ page }) => {
-    await demo(page, '#tarea/demo-w2');
+    await demo(page, '#assignment/demo-w2');
     await page.locator('#work-text').fill('Contexto: domingo, 7:15 a. m.');
     await main(page).locator('[data-key="pick"]').setInputFiles([note, { name: 'programa.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('x') }]);
     await expect(main(page).locator('[data-files] li')).toHaveCount(2);
@@ -235,18 +235,18 @@ test('escribir, subir, quitar y entregar deja un comprobante; después se puede 
 });
 
 test('soltar un archivo en cualquier parte de la página lo sube y no saca a nadie de ella', async ({ page }) => {
-    await demo(page, '#tarea/demo-w2');
+    await demo(page, '#assignment/demo-w2');
     await expect(page.locator('#work-text')).toBeVisible();
     const data = await page.evaluateHandle(() => { const transfer = new DataTransfer(); transfer.items.add(new File(['hola'], 'suelto.txt', { type: 'text/plain' })); return transfer; });
     await page.locator('.work-side').dispatchEvent('dragover', { dataTransfer: data });
     await expect(main(page).locator('[data-drop]')).toHaveClass(/is-over/);
     await page.locator('.work-side').dispatchEvent('drop', { dataTransfer: data });
     await expect(main(page).getByRole('button', { name: /suelto\.txt · descargar/ })).toBeVisible();
-    await expect(page).toHaveURL(/#tarea\/demo-w2$/);
+    await expect(page).toHaveURL(/#assignment\/demo-w2$/);
 });
 
 test('entregar en blanco dice qué falta, junto al botón', async ({ page }) => {
-    await demo(page, '#tarea/demo-w2');
+    await demo(page, '#assignment/demo-w2');
     await main(page).locator('[data-submit]').click();
     await expect(main(page).locator('.work-send [data-problem]')).not.toBeEmpty();
     await expect(page.locator('dialog[open]')).toHaveCount(0);
@@ -255,7 +255,7 @@ test('entregar en blanco dice qué falta, junto al botón', async ({ page }) => 
 // ---------- Cuando algo falla ----------
 
 test('sin conexión o con la sesión vencida se avisa, se sigue escribiendo y nada se pierde', async ({ page }) => {
-    const state = await server(page, '#tarea/demo-w2');
+    const state = await server(page, '#assignment/demo-w2');
     state.fail.draft = 'offline';
     const sheet = page.locator('#work-text');
     await sheet.click();
@@ -268,7 +268,7 @@ test('sin conexión o con la sesión vencida se avisa, se sigue escribiendo y na
     state.fail.draft = 401;
     await alert.getByRole('button', { name: 'Guardar ahora' }).click();
     await expect(alert).toContainText('Tu sesión venció');
-    await expect(alert.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', './login.html?volver=.%2Fcampus.html%23tarea%2Fdemo-w2');
+    await expect(alert.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', './login.html?next=.%2Fcampus.html%23assignment%2Fdemo-w2');
     await page.reload();
     await expect(sheet).toHaveValue('Uno dos');
     state.fail.draft = null;
@@ -277,7 +277,7 @@ test('sin conexión o con la sesión vencida se avisa, se sigue escribiendo y na
 });
 
 test('un archivo que no subió por la conexión se reintenta', async ({ page }) => {
-    const state = await server(page, '#tarea/demo-w2');
+    const state = await server(page, '#assignment/demo-w2');
     await expect(page.locator('#work-text')).toBeVisible();
     state.fail.files = 'offline';
     await main(page).locator('[data-key="pick"]').setInputFiles([note]);
@@ -289,7 +289,7 @@ test('un archivo que no subió por la conexión se reintenta', async ({ page }) 
 });
 
 test('mientras sube se ve el avance, no se entrega a medias y se puede cancelar', async ({ page }) => {
-    await server(page, '#tarea/demo-w2');
+    await server(page, '#assignment/demo-w2');
     await page.locator('#work-text').fill('Hola');
     await page.route('**/files?*', () => { /* se queda en camino */ });
     await main(page).locator('[data-key="pick"]').setInputFiles([note]);
@@ -301,11 +301,11 @@ test('mientras sube se ve el avance, no se entrega a medias y se puede cancelar'
 });
 
 test('una tarea que ya no está o que no carga lo dice y ofrece por dónde seguir', async ({ page }) => {
-    const state = await server(page, '#tarea/no-existe');
+    const state = await server(page, '#assignment/no-existe');
     await expect(main(page)).toContainText('Esta tarea no está disponible');
-    await expect(main(page).locator('a[href="#tareas"]')).toBeVisible();
+    await expect(main(page).locator('a[href="#assignments"]')).toBeVisible();
     state.fail.detail = 500;
-    await page.goto('/campus.html#tarea/demo-w1');
+    await page.goto('/campus.html#assignment/demo-w1');
     await expect(main(page).locator('[data-task-retry]')).toBeVisible();
     state.fail.detail = null;
     await main(page).locator('[data-task-retry]').click();
@@ -313,7 +313,7 @@ test('una tarea que ya no está o que no carga lo dice y ofrece por dónde segui
 });
 
 test('devuelta para corregir: en su grupo, con el comentario y lo entregado para arreglarlo', async ({ page }) => {
-    const state = await server(page, '#tarea/demo-w2');
+    const state = await server(page, '#assignment/demo-w2');
     await page.locator('#work-text').fill('Primera versión');
     await main(page).locator('[data-submit]').click();
     await page.locator('dialog[open]').getByRole('button', { name: 'Entregar' }).click();
@@ -322,10 +322,10 @@ test('devuelta para corregir: en su grupo, con el comentario y lo entregado para
     const { changeDemoWork } = await import(`../../site/js/demo-coursework.js?pantalla=${load}`);
     changeDemoWork((data) => { const row = data.submissions.find((entry) => entry.user_id === student.id); Object.assign(row, { status: 'returned', feedback: 'Falta <b>la hora</b>.\n\nAgrega el clima.' }); });
     expect((await state.desk.detail(state.who, 'demo-w2')).submissions[0].status).toBe('returned');
-    await page.goto('/campus.html#tareas');
+    await page.goto('/campus.html#assignments');
     await page.reload();
     await expect(page.locator('.work-group[data-group="returned"] .work-row')).toHaveCount(1);
-    await page.goto('/campus.html#tarea/demo-w2');
+    await page.goto('/campus.html#assignment/demo-w2');
     await expect(main(page).locator('.work-note')).toContainText('Falta <b>la hora</b>.');
     await expect(main(page).locator('.work-note p')).toHaveCount(3);
     await expect(page.locator('#work-text')).toHaveValue('Primera versión');
@@ -333,12 +333,12 @@ test('devuelta para corregir: en su grupo, con el comentario y lo entregado para
 });
 
 test('cerrada y vista del equipo: se puede leer, no entregar', async ({ page }) => {
-    await server(page, '#tarea/demo-w1', { change: (item) => ({ ...item, state: 'closed', canWork: false, pending: false, reason: 'late', late: true }) });
+    await server(page, '#assignment/demo-w1', { change: (item) => ({ ...item, state: 'closed', canWork: false, pending: false, reason: 'late', late: true }) });
     await expect(task(page).locator('[data-part="alert"]')).not.toBeEmpty();
     await expect(main(page).locator('[data-quiz="start"]')).toHaveCount(0);
 });
 test('el equipo abre la tarea sin poder entregarla', async ({ page }) => {
-    await server(page, '#tarea/demo-w2', { staff: true, change: (item) => ({ ...item, canWork: false, pending: false }) });
+    await server(page, '#assignment/demo-w2', { staff: true, change: (item) => ({ ...item, canWork: false, pending: false }) });
     await expect(task(page).locator('[data-part="alert"]')).toContainText('Vista del equipo');
     await expect(main(page).locator('[data-submit]')).toHaveCount(0);
 });
@@ -348,24 +348,24 @@ test('el equipo abre la tarea sin poder entregarla', async ({ page }) => {
 for (const [width, text] of [[360, 0], [390, 175], [1440, 175]]) {
     test(`nada se sale de la pantalla a ${width} px${text ? ` con letra al ${text} %` : ''}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 800 });
-        await demo(page, '#tareas', { text });
+        await demo(page, '#assignments', { text });
         const fits = async (name) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), name).toBeLessThanOrEqual(0);
         // Que el ajuste de verdad se aplicó: sin esto, la prueba pasaría con la letra normal.
         expect(await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize))).toBeCloseTo(16 * (text || 100) / 100, 0);
         await expect(page.locator('.work-first')).toBeVisible();
         await fits('lista');
         for (const id of ['demo-w1', 'demo-w3']) {
-            await page.goto(`/campus.html#tarea/${id}`);
+            await page.goto(`/campus.html#assignment/${id}`);
             // Con el teclado: a este tamaño, los avisos de logros tapan buena parte de la pantalla unos segundos.
             await main(page).locator('[data-quiz="start"]').press('Enter');
             for (const step of await page.locator('.quiz-map button').all()) { await step.press('Enter'); await fits(`${id} ${await step.textContent()}`); }
         }
-        await page.goto('/campus.html#tarea/demo-w2');
+        await page.goto('/campus.html#assignment/demo-w2');
         await page.locator('#work-text').fill('Una palabra larguísima: '.concat('observación'.repeat(12)));
         await main(page).locator('[data-key="pick"]').setInputFiles([{ ...note, name: `${'nombre-largo-'.repeat(8)}.pdf` }]);
         await expect(main(page).locator('[data-files] li')).toHaveCount(1);
         await fits('trabajo escrito');
-        await page.goto('/campus.html#cursos');
+        await page.goto('/campus.html#courses');
         await expect(page.locator('.work-strip li')).toHaveCount(4);
         await fits('cursos');
     });

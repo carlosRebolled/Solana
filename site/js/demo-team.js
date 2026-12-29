@@ -36,7 +36,9 @@ const team = {
         person('sam', 'Sam O.', -30, [row('campo', 2, [88, 96], { days: -8, folio: 'SFS-DEMO-CAMP' }), row('sendero', 2, [91], { days: -2, folio: 'SFS-DEMO-CAMP' })]),
         person('lena', 'Lena K.', -28, [row('campo', 2, [97, 92], { days: -5, folio: 'SFS-DEMO-CAMP' }), row('sendero', 1, [], { days: -1 })]),
         person('omar', 'Omar D.', -12, [row('campo', 2, [81, 78], { days: -3, folio: 'SFS-DEMO-CAMP' }), row('sendero', 2, [70], { days: -1, topics: [['Leer una cuenca', 'Reading a watershed']] })]),
-        person('jo', 'Jo P.', -15, [row('campo', 0, [], { late: true })])
+        person('jo', 'Jo P.', -15, [row('campo', 0, [], { late: true })]),
+        // Tiene 16 años: su lugar está guardado, pero falta que su familia firme.
+        person('mia', 'Mia S.', -2, [], { permission: 'sent' })
     ],
     invitations: [], seasonOn: dayIn(24),
     notices: [{ id: 'demo-aviso', title: ['Reunión del equipo el lunes a las 8', 'Staff meeting on Monday at 8'], body: ['Nos vemos en el comedor. Traigan terminada la primera clase de su curso.', 'We’ll meet in the dining hall. Please finish the first lesson of your course before then.'], group: null, author: 'Dana W.', at: at(-2), people: ['maya', 'theo', 'ana', 'sam', 'lena', 'omar', 'jo'].map((id, index) => ({ id: `demo-${id}`, readAt: index % 3 === 1 || id === 'jo' ? null : at(-1) })) }],
@@ -61,7 +63,7 @@ const cases = [
 const say = (text) => (Array.isArray(text) ? tr(...text) : text);
 const adviceNow = () => ({ cases: cases.map((entry) => ({ ...entry, title: say(entry.title), messages: entry.messages.map((one) => ({ ...one, body: say(one.body) })) })), days: 1, backOn: null, projects: { used: cases.filter((entry) => entry.state === 'accepted').length, limit: 2, renewsOn: (() => { const now = new Date(); return new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3 + 3, 1).toLocaleDateString('en-CA'); })() } });
 const listFor = (who) => checklist.filter((entry) => !who || !entry.group || entry.group === who).map(({ done, title, ...entry }) => ({ ...entry, title: Array.isArray(title) ? tr(...title) : title,
-    ...(who ? { doneAt: ownDone.has(entry.id) ? at(0) : null } : { people: team.members.filter((row) => row.role === 'staff' && (!entry.group || row.group === entry.group)).map((row) => ({ id: row.id, doneAt: done.has(row.id) ? at(-1) : null })) }) }));
+    ...(who ? { doneAt: ownDone.has(entry.id) ? at(0) : null } : { people: team.members.filter((row) => row.role === 'staff' && !row.permission && (!entry.group || row.group === entry.group)).map((row) => ({ id: row.id, doneAt: done.has(row.id) ? at(-1) : null })) }) }));
 const asked = [{ id: 'demo-pedido', person: 'demo-ana', name: 'Ana V.', course: 'sendero', message: ['¿Puedo terminarlo unos días después? Esta semana cubro dos turnos en la cocina.', 'Could I finish this a few days later? I’m covering two kitchen shifts this week.'], at: at(-1) }];
 let ownAsked = [];
 const askedFor = () => asked.map((entry) => ({ ...entry, message: Array.isArray(entry.message) ? tr(...entry.message) : entry.message }));
@@ -108,7 +110,7 @@ function change(method, [part, id, what, who], body, student) {
     if (part === 'notes' && method === 'DELETE') { team.notices = team.notices.filter((entry) => entry.id !== id); return {}; }
     if (part === 'notes') {
         if (body.title.trim().length < 3) throw new Error(tr('Escribe un título de al menos 3 letras.', 'Enter a title of at least 3 letters.'));
-        const people = team.members.filter((entry) => entry.role === 'staff' && (!body.group || entry.group === body.group)).map((entry) => ({ id: entry.id, readAt: null }));
+        const people = team.members.filter((entry) => entry.role === 'staff' && !entry.permission && (!body.group || entry.group === body.group)).map((entry) => ({ id: entry.id, readAt: null }));
         team.notices.unshift({ id: `demo-${Date.now()}`, title: body.title.trim(), body: body.body.trim(), group: body.group || null, author: 'Dana W.', at: at(0), people });
         return { people: people.length };
     }
@@ -122,12 +124,13 @@ function change(method, [part, id, what, who], body, student) {
         const course = team.track.find((entry) => entry.id === id);
         Object.assign(course, { everyone: body.everyone, dueOn: body.due_on });
         let added = 0;
-        for (const entry of team.members.filter((one) => one.seat)) {
+        for (const entry of team.members.filter((one) => one.seat && !one.permission)) {
             const has = entry.courses.some((one) => one.course === id);
             if (body.everyone || body.people.includes(entry.id)) { if (!has) { entry.courses.push(row(id, 0)); added += 1; } } else entry.courses = entry.courses.filter((one) => one.course !== id);
         }
         return { people: team.members.filter((entry) => entry.courses.some((one) => one.course === id)).length, added };
     }
+    if (part === 'members' && what === 'consent') return { sent: false };
     if (part === 'members' && member?.id === 'demo-direccion') throw new Error(tr('La organización necesita al menos una persona que la dirija.', 'The organization needs at least one director.'));
     if (part === 'members') { if (method === 'DELETE') team.members.splice(team.members.indexOf(member), 1); else Object.assign(member, body); return {}; }
     if (part === 'invitations' && method === 'DELETE') { team.invitations = team.invitations.filter((entry) => entry.id !== id); return {}; }
@@ -137,7 +140,7 @@ function change(method, [part, id, what, who], body, student) {
     }
     throw new Error(tr('En la demostración no se puede hacer este cambio.', 'This change isn’t available in the demo.'));
 }
-const link = () => `${location.origin}${location.pathname}#organizacion/demo`;
+const link = () => `${location.origin}${location.pathname}#organization/demo`;
 
 export async function demoTeamApi(method, path, body, items) {
     const [, , , , id, ...rest] = path.split('/').map(decodeURIComponent);

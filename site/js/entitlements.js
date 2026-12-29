@@ -1,7 +1,7 @@
 // Acceso a los cursos: qué clases se pueden ver. Un curso se desbloquea cuando hay un pago a su
 // nombre (o acceso gratuito). Sin pago solo se ven las primeras `access.freePreviewLessons` clases.
 // DEMOSTRACIÓN: los pagos de la cuenta de demostración vienen de data.js y los que se hacen en
-// pago.html («Simular pago aprobado») se guardan solo en este navegador.
+// checkout.html («Simular pago aprobado») se guardan solo en este navegador.
 // IMPORTANTE: en un sitio estático esto es un bloqueo de la interfaz. Los archivos .mp4 siguen
 // siendo públicos; para protegerlos de verdad hace falta un servidor que verifique el pago y
 // entregue enlaces firmados (por ejemplo, Cloudflare Stream o R2 con un Worker).
@@ -36,7 +36,7 @@ export const hasAccess = (courseId) => ownedIds().has(courseId);
 // En preventa (Early Bird) las clases abren el día del lanzamiento: se lleva a «Mis cursos».
 export function continueCourse(course) {
     if (saleState(course) === 'presale') {
-        return { href: './campus.html#cursos', label: tr('Ver en mi campus', 'See it in my campus'), short: tr('Ver en mi campus', 'My campus'), status: tr('✓ Reservado', '✓ Pre-ordered') };
+        return { href: './campus.html#courses', label: tr('Ver en mi campus', 'See it in my campus'), short: tr('Ver en mi campus', 'My campus'), status: tr('✓ Reservado', '✓ Pre-ordered') };
     }
     const progress = readProgress();
     const total = course.lessons.length;
@@ -46,7 +46,7 @@ export function continueCourse(course) {
     const label = next === -1 ? tr('Repasar el curso', 'Review the course')
         : done ? tr(`Continuar la clase ${number}`, `Continue lesson ${number}`)
         : tr('Empezar la clase 1', 'Start lesson 1');
-    return { href: `./campus.html#curso/${course.id}/${number}`, label, short: next === -1 ? tr('Repasar', 'Review') : done ? tr('Continuar', 'Continue') : tr('Empezar', 'Start'), status: tr('✓ Ya lo tienes', '✓ Already yours'), done, total };
+    return { href: `./campus.html#course/${course.id}/${number}`, label, short: next === -1 ? tr('Repasar', 'Review') : done ? tr('Continuar', 'Continue') : tr('Empezar', 'Start'), status: tr('✓ Ya lo tienes', '✓ Already yours'), done, total };
 }
 export const previewLessons = () => Math.max(0, Number(access.freePreviewLessons) || 0);
 // El servidor marca qué clases son de vista previa (`previews`); igual es él quien entrega o niega el video.

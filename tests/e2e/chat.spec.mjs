@@ -96,13 +96,13 @@ test('chat: si no se pudo enviar, se dice y se puede reintentar sin repetir el m
 });
 
 test('chat: el texto de cada quien se muestra tal cual y solo los enlaces https se pueden tocar', async ({ page }) => {
-    await openCampus(page, '', { messages: [team(1, 'Mira <img src=x onerror=alert(1)> https://solarafieldschool.com/campus.html#cursos, javascript:alert(1) y https://solara@malo.com/x'), mine(2, 'Gracias')] });
+    await openCampus(page, '', { messages: [team(1, 'Mira <img src=x onerror=alert(1)> https://solarafieldschool.com/campus.html#courses, javascript:alert(1) y https://solara@malo.com/x'), mine(2, 'Gracias')] });
     await launcher(page).click();
     const bubble = items(page).first().locator('.chat-bubble');
     await expect(bubble).toContainText('<img src=x onerror=alert(1)>');
     await expect(bubble.locator('img')).toHaveCount(0);
     await expect(bubble.locator('a')).toHaveCount(1);
-    await expect(bubble.locator('a')).toHaveAttribute('href', 'https://solarafieldschool.com/campus.html#cursos');
+    await expect(bubble.locator('a')).toHaveAttribute('href', 'https://solarafieldschool.com/campus.html#courses');
     await expect(bubble.locator('a')).toHaveAttribute('rel', /noopener/);
 });
 
@@ -284,7 +284,7 @@ test('chat: una conversación cerrada se dice y escribir la vuelve a abrir', asy
 // ── De qué se pregunta ─────────────────────────────────────────────────────────────────────
 
 test('chat: desde una clase lleva el tema, no detiene el video y sus teclas no mueven el reproductor', async ({ page }) => {
-    const { chat } = await openCampus(page, '#curso/campo/2');
+    const { chat } = await openCampus(page, '#course/campo/2');
     const video = page.locator('#ws-player');
     await video.evaluate((node) => { node.muted = true; node.loop = true; return node.play(); });
     await launcher(page).click();
@@ -298,7 +298,7 @@ test('chat: desde una clase lleva el tema, no detiene el video y sus teclas no m
     await text(page).fill('¿Dónde está la guía?');
     await text(page).press('Enter');
     await expect(items(page)).toContainText('Sobre: Fundamentos de trabajo de campo · Clase 2');
-    await expect(items(page).locator('.chat-about a')).toHaveAttribute('href', '#curso/campo/2');
+    await expect(items(page).locator('.chat-about a')).toHaveAttribute('href', '#course/campo/2');
     expect(chat.sent[0].context).toBe('lesson:campo:2');
     await expect(chip).toBeHidden();
     // Ya se dijo de qué se habla: al volver a abrir no se repite.
@@ -308,14 +308,14 @@ test('chat: desde una clase lleva el tema, no detiene el video y sus teclas no m
 });
 
 test('chat: el tema se puede quitar, y los enlaces de curso, clase y pedido lo traen puesto', async ({ page }) => {
-    const { chat } = await openCampus(page, '#catalogo/campo');
+    const { chat } = await openCampus(page, '#catalog/campo');
     await launcher(page).click();
     const chip = page.locator('.chat-chip');
     await expect(chip).toContainText('Sobre: Fundamentos de trabajo de campo');
     await page.getByRole('button', { name: 'Quitar el tema' }).click();
     await expect(chip).toBeHidden();
     await expect(text(page)).toBeFocused();
-    for (const [hash, label] of [['#chat/clase/campo/2', 'Sobre: Fundamentos de trabajo de campo · Clase 2'], ['#chat/curso/campo', 'Sobre: Fundamentos de trabajo de campo'], ['#chat/pedido/SOL-20261222-K7M2QX', 'Sobre: Pedido SOL-20261222-K7M2QX']]) {
+    for (const [hash, label] of [['#chat/lesson/campo/2', 'Sobre: Fundamentos de trabajo de campo · Clase 2'], ['#chat/course/campo', 'Sobre: Fundamentos de trabajo de campo'], ['#chat/order/SOL-20261222-K7M2QX', 'Sobre: Pedido SOL-20261222-K7M2QX']]) {
         await page.goto(`/campus.html${hash}`);
         await expect(page.locator('#chat-slot .chat-chip')).toHaveText(label);
         await expect(text(page)).toBeFocused();
@@ -324,12 +324,12 @@ test('chat: el tema se puede quitar, y los enlaces de curso, clase y pedido lo t
     await text(page).press('Enter');
     await expect(items(page)).toHaveCount(1);
     expect(chat.sent.at(-1).context).toBe('order:SOL-20261222-K7M2QX');
-    await page.goto('/campus.html#chat/curso/no-existe');
+    await page.goto('/campus.html#chat/course/no-existe');
     await expect(chip).toBeHidden();
 });
 
 test('chat: si el tema ya no existe, la pregunta se envía sin él', async ({ page }) => {
-    const { chat } = await openCampus(page, '#chat/clase/campo/2', { refuse: 'lesson:campo:2' });
+    const { chat } = await openCampus(page, '#chat/lesson/campo/2', { refuse: 'lesson:campo:2' });
     await text(page).fill('Tengo una duda');
     await text(page).press('Enter');
     await expect(items(page).locator('.chat-meta')).toContainText('Enviado');
@@ -409,7 +409,7 @@ test('chat: «Enviar un comentario o una queja» abre el formulario de siempre e
 
 test('chat en un celular: en la barra de abajo está la sección, con el número de lo que falta leer', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await openCampus(page, '#cursos', { messages: [team(1, 'Hola'), team(2, '¿Cómo vas?')] });
+    await openCampus(page, '#courses', { messages: [team(1, 'Hola'), team(2, '¿Cómo vas?')] });
     await expect(launcher(page)).toHaveCount(0);
     const tab = page.locator('#campus-tab-chat');
     await expect(tab).toContainText('2');
@@ -423,7 +423,7 @@ test('chat en un celular: en la barra de abajo está la sección, con el número
 
 test('chat en un celular, dentro de una clase: ocupa la pantalla, lo de atrás queda fuera y se cierra al ir a otra clase', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    const { chat } = await openCampus(page, '#curso/campo/2', { messages: [mine(1, 'Hola', { context: { type: 'lesson', id: 'campo', title: 'Fundamentos', lesson: 1 } })] });
+    const { chat } = await openCampus(page, '#course/campo/2', { messages: [mine(1, 'Hola', { context: { type: 'lesson', id: 'campo', title: 'Fundamentos', lesson: 1 } })] });
     await expect(launcher(page)).toHaveAccessibleName('Chat con el equipo');
     await launcher(page).click();
     await expect.poll(() => panel(page).boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });
@@ -437,7 +437,7 @@ test('chat en un celular, dentro de una clase: ocupa la pantalla, lo de atrás q
     expect(chat.sent).toHaveLength(1);
     await items(page).first().locator('.chat-about a').click();
     await expect(panel(page)).toBeHidden();
-    await expect(page).toHaveURL(/#curso\/campo\/1$/);
+    await expect(page).toHaveURL(/#course\/campo\/1$/);
     await expect(page.locator('.workspace.aula')).toBeVisible();
     expect(await page.evaluate(() => document.querySelector('.campus-shell').inert)).toBe(false);
     await launcher(page).click();
@@ -452,7 +452,7 @@ test('chat en un celular con la letra al 175 %: nada se sale y se puede escribir
     await expect(text(page)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     expect(await page.locator('.chat-log').evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
-    await page.goto('/campus.html#curso/campo/1');
+    await page.goto('/campus.html#course/campo/1');
     await launcher(page).click();
     // La ventana sube desde abajo: se mide cuando ya llegó.
     await panel(page).evaluate((node) => Promise.all(node.getAnimations().map((motion) => motion.finished)));
@@ -478,7 +478,7 @@ test('chat: una cuenta del equipo va al panel y sin sesión no hay chat', async 
 
 test('chat en inglés: textos y tema', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('solara-language', '["en"]'));
-    await openCampus(page, '#curso/campo/1', { user: { language: 'en' } });
+    await openCampus(page, '#course/campo/1', { user: { language: 'en' } });
     await launcher(page).click();
     await expect(page.locator('.chat-state')).toHaveText('Nobody is online right now. Leave your message: we’ll reply here and you’ll get a notification.');
     await expect(page.locator('.chat-chip')).toContainText('About: Fieldwork fundamentals · Lesson 1');

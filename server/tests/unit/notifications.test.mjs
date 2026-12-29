@@ -80,7 +80,7 @@ test('compra: un solo aviso por pedido aunque PayPal, la página y la tarea diar
     await orders.fulfillOrder(env, 'P1');
     const mine = await box(env, 'ana');
     assert.equal(mine.length, 1);
-    assert.deepEqual([mine[0].event_key, mine[0].link], ['purchase:P1', './campus.html#cursos']);
+    assert.deepEqual([mine[0].event_key, mine[0].link], ['purchase:P1', './campus.html#courses']);
     assert.equal(mine[0].body_es, 'Ya tienes acceso a «Diseño de campo». Reservaste «Reserva». Sus clases se abren el 15 de enero de 2999.');
     assert.equal(mine[0].body_en, 'You now have access to “Diseño de campo”. You reserved “Reserva”. Its lessons open on January 15, 2999.');
 });
@@ -232,7 +232,7 @@ test('clases nuevas: un aviso por curso y día, sin las que no tienen video ni l
     await catalog.createLesson(env, 'borrador', data);
     await Promise.all([dailyNotices(env), dailyNotices(env)]);
     const mine = await box(env, 'ana');
-    assert.deepEqual(mine.map((row) => [row.title_es, row.title_en, row.link]), [['3 clases nuevas en «Diseño de campo»', '3 new lessons in “Diseño de campo”', './campus.html#curso/campo/3']]);
+    assert.deepEqual(mine.map((row) => [row.title_es, row.title_en, row.link]), [['3 clases nuevas en «Diseño de campo»', '3 new lessons in “Diseño de campo”', './campus.html#course/campo/3']]);
     assert.deepEqual(await box(env, 'beto'), []);
     // Cambiar el video no repite; el video de la que faltaba, sí avisa.
     await run(env, "UPDATE lessons SET video_key = 'videos/otro' WHERE id = ?", ids[0]);
@@ -378,7 +378,7 @@ test('envío del equipo: lo hacen administración y colaboradores, dice a cuánt
     const [sent, again] = [await api(env, 'edi', 'POST', '/api/admin/notifications', message(), yes), await api(env, 'edi', 'POST', '/api/admin/notifications', message(), yes)];
     assert.deepEqual([sent.status, sent.people, again.status, again.id === sent.id], [201, 2, 200, true]);
     const [mine] = (await api(env, 'ana', 'GET', '/api/me/notifications')).notifications;
-    assert.deepEqual([mine.kind, mine.titleEn, mine.bodyEs, mine.link], ['notice', 'Cambio de horario', 'Hoy <b>no</b> hay sesión.\nNos vemos mañana.', './campus.html#catalogo/campo']);
+    assert.deepEqual([mine.kind, mine.titleEn, mine.bodyEs, mine.link], ['notice', 'Cambio de horario', 'Hoy <b>no</b> hay sesión.\nNos vemos mañana.', './campus.html#catalog/campo']);
     assert.equal((await one(env, "SELECT COUNT(*) AS n FROM audit_log WHERE action = 'notification.send'")).n, 1);
     // Quien se registra después no recibe lo anterior.
     await run(env, "INSERT INTO users (id, email, password_hash, full_name) VALUES ('nueva', 'nueva@x.test', 'x', 'Nueva')"); await enroll(env, 'nueva', 'campo');

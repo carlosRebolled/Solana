@@ -20,7 +20,7 @@ import { accountData, bindAccessChoice, bindPersonPasswords, showPassword, showS
 
 export async function index({ el, query }) {
     startList(el, tr('Personas', 'People'));
-    // Con «?nuevo=1», `rol` es el de la cuenta que se va a crear, no un filtro.
+    // Con «?new=1», `rol` es el de la cuenta que se va a crear, no un filtro.
     const creating = query.has('nuevo');
     const filters = readFilters(creating ? new URLSearchParams() : query, USER_FILTERS);
     const asked = userQuery(filters);
@@ -191,7 +191,7 @@ export async function show({ el, id }) {
         }
         if (button.id === 'delete-user') {
             if (!(await confirmAction(tr(`Se borrará la cuenta de ${user.email} con su progreso. Esto no se puede deshacer. Si tiene pedidos, desactívala en su lugar.`, `The account of ${user.email} and its progress will be deleted. This can’t be undone. If it has orders, deactivate it instead.`), { label: tr('Borrar cuenta', 'Delete account'), title: tr('¿Borrar la cuenta?', 'Delete the account?') }))) return;
-            await busy(button, async () => { const { remaining } = await Users.remove(id); toast(`${tr('Cuenta borrada.', 'Account deleted.')}${remainingText(remaining)}`); goTo('#/personas'); });
+            await busy(button, async () => { const { remaining } = await Users.remove(id); toast(`${tr('Cuenta borrada.', 'Account deleted.')}${remainingText(remaining)}`); goTo('#/people'); });
         }
     });
 }

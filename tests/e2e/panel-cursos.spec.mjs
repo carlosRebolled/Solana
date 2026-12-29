@@ -101,7 +101,7 @@ test('artículo: se programa, se le cambia la fecha, se deja en borrador y se du
 
 test('curso: la tarjeta del catálogo sigue lo que se escribe, la copia es un borrador y el borrador del formulario vuelve', async ({ page }) => {
     await answerAsk(page);
-    await open(page, '#/cursos/campo');
+    await open(page, '#/courses/campo');
     const card = page.locator('[data-catalog-card]');
     await page.locator('#course-form [name="title_es"]').fill('Leer el bosque');
     await expect(card).toContainText('Leer el bosque');
@@ -109,8 +109,8 @@ test('curso: la tarjeta del catálogo sigue lo que se escribe, la copia es un bo
     await expect(card.locator('.cat-card-notify')).toBeVisible();
     await expect(card).not.toContainText('39');
     await expect(page.locator('.adm-draft-note')).toBeVisible();
-    await go(page, '#/cursos');
-    await go(page, '#/cursos/campo');
+    await go(page, '#/courses');
+    await go(page, '#/courses/campo');
     await page.locator('#duplicate-course').click();
     await expect(page.locator('#adm-main h1')).toContainText('(copia)');
     await expect(page.locator('#course-lacks .course-trail > li')).toHaveCount(6);
@@ -121,7 +121,7 @@ test('curso: la tarjeta del catálogo sigue lo que se escribe, la copia es un bo
 
 test('clases: se ordenan arrastrando, se duplican y se ven como las verá el estudiante', async ({ page }) => {
     await answerAsk(page);
-    await open(page, '#/cursos/campo', 'editor');
+    await open(page, '#/courses/campo', 'editor');
     const names = () => page.locator('#lesson-list .adm-lesson strong').allTextContents();
     const [first, second] = await names();
     await page.locator('#lesson-list .adm-lesson').last().scrollIntoViewIfNeeded();
@@ -154,9 +154,9 @@ test('clases: se ordenan arrastrando, se duplican y se ven como las verá el est
 test('avisos: solo a quien no ha empezado, en una fecha; se cambia, sale en la agenda y se cancela', async ({ page }) => {
     const answer = await answerAsk(page);
     answer.accept = true;
-    await open(page, '#/cursos/campo/estudiantes', 'editor');
-    await go(page, '#/cursos/campo/estudiantes?avance=sin-empezar');
-    await page.evaluate(() => { location.hash = '#/notificaciones?nuevo=1&curso=campo&parte=not_started'; });
+    await open(page, '#/courses/campo/students', 'editor');
+    await go(page, '#/courses/campo/students?progress=not-started');
+    await page.evaluate(() => { location.hash = '#/notifications?new=1&course=campo&part=not_started'; });
     await expect(field(page, 'segment')).toHaveValue('not_started');
     await expect(box(page).locator('[data-reach]')).toContainText('Le llegará a');
     await box(page).locator('[data-suggest]').click();
@@ -173,9 +173,9 @@ test('avisos: solo a quien no ha empezado, en una fecha; se cambia, sale en la a
     await field(page, 'publish_time').fill('16:30');
     await box(page).locator('[type="submit"]').click();
     await expect(card).toContainText('4:30');
-    await go(page, '#/tareas');
-    await expect(page.locator('a[href*="programada="]', { hasText: 'Tu curso está listo para ti' }).first()).toBeVisible();
-    await go(page, '#/notificaciones');
+    await go(page, '#/tasks');
+    await expect(page.locator('a[href*="scheduled="]', { hasText: 'Tu curso está listo para ti' }).first()).toBeVisible();
+    await go(page, '#/notifications');
     await card.locator('[data-menu]').click();
     await card.locator('[data-cancel]').click();
     await expect(card).toHaveCount(0);
@@ -183,7 +183,7 @@ test('avisos: solo a quien no ha empezado, en una fecha; se cambia, sale en la a
 });
 
 test('vista previa: el borrador se ve en su página, sin nada que comprar', async ({ page, context }) => {
-    await open(page, '#/cursos/campo', 'editor');
+    await open(page, '#/courses/campo', 'editor');
     await page.locator('#duplicate-course').click();
     await page.getByRole('button', { name: 'Crear la copia' }).click();
     await expect(page.locator('#adm-main h1')).toContainText('(copia)');
@@ -195,14 +195,14 @@ test('vista previa: el borrador se ve en su página, sin nada que comprar', asyn
     await expect(site.locator('#buy-price')).toHaveText('Precio por definir');
     await expect(site.locator('#buy-now')).toBeDisabled();
     await expect(site.locator('#add-course')).toBeHidden();
-    await site.goto('/catalogo.html');
+    await site.goto('/catalog.html');
     await expect(site.locator('#course-list, #catalog-results').first()).not.toContainText('(copia)');
-    await site.goto('/curso.html?curso=nada&previa=1');
+    await site.goto('/course.html?course=nada&preview=1');
     await expect(site.locator('#course-missing h1')).toHaveText('No encontramos esta vista previa');
 });
 
 test('tareas: lo escrito en el editor vuelve después de cerrar la página, y no después de guardar', async ({ page }) => {
-    await open(page, '#/cursos/campo/tareas/nueva?tipo=quiz', 'editor');
+    await open(page, '#/courses/campo/assignments/new?type=quiz', 'editor');
     const form = page.locator('#work-form');
     await form.locator('[name^="title"]').first().fill('Repaso de campo');
     await form.locator('[data-add]').first().click();
@@ -218,6 +218,6 @@ test('tareas: lo escrito en el editor vuelve después de cerrar la página, y no
     await form.locator('.work-foot [type="submit"]').click();
     await expect(page).not.toHaveURL(/nueva/);
     await expect(form.locator('.adm-draft-note')).toBeHidden();
-    await go(page, '#/cursos/campo/tareas/nueva?tipo=quiz');
+    await go(page, '#/courses/campo/assignments/new?type=quiz');
     await expect(form.locator('.adm-draft')).toHaveCount(0);
 });

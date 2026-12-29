@@ -1,4 +1,5 @@
 // Ayudas de la ficha del curso: la tarjeta como saldrá en el catálogo y el sendero con lo que falta para publicarlo.
+import { adminAddress } from '../../js/addresses.js';
 import { esc, money, courseState } from '../core/format.js';
 import { icon } from '../core/icons.js';
 import { tr, inLang } from '../core/language.js';
@@ -58,7 +59,7 @@ export function courseTrail(course, lacks, { base, canPrice = true }) {
     const item = (stop) => {
         const sign = `<span class="stop-sign" aria-hidden="true">${stop.done ? icon('listo') : ''}</span>`;
         const words = `<strong>${esc(stop.name)}</strong><small>${stop.done ? tr('Listo', 'Done') : esc(stop.text)}</small>`;
-        return stop.done || stop.theirs ? `<li class="${stop.done ? 'is-done' : 'is-theirs'}"><span class="stop">${sign}<span>${words}</span></span></li>` : `<li class="is-open"><a class="stop" href="${base}?seccion=${stop.part}" data-goto="${stop.part}">${sign}<span>${words}</span></a></li>`;
+        return stop.done || stop.theirs ? `<li class="${stop.done ? 'is-done' : 'is-theirs'}"><span class="stop">${sign}<span>${words}</span></span></li>` : `<li class="is-open"><a class="stop" href="${adminAddress(`${base}?seccion=${stop.part}`)}" data-goto="${stop.part}">${sign}<span>${words}</span></a></li>`;
     };
     return `<section class="adm-card" id="course-lacks"><div class="adm-head"><h2>${title}</h2><p class="adm-muted adm-small">${tr(`${stops.length - open.length} de ${stops.length} listos`, `${stops.length - open.length} of ${stops.length} done`)}</p></div><ol class="course-trail">${stops.map(item).join('')}</ol></section>`;
 }

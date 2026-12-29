@@ -31,7 +31,7 @@ const ADDRESSES = {
 };
 export const addressOfPost = (id) => ADDRESSES[id] ?? id;
 // Con servidor, /articles/<nombre>; la demostración no tiene quien la atienda y usa la página de siempre.
-export const postLink = (id) => (environment.backend ? `./articles/${encodeURIComponent(addressOfPost(id))}` : `./articulo.html?post=${encodeURIComponent(id)}`);
+export const postLink = (id) => (environment.backend ? `./articles/${encodeURIComponent(addressOfPost(id))}` : `./article.html?post=${encodeURIComponent(id)}`);
 export const postAtAddress = (name) => Object.keys(ADDRESSES).find((id) => ADDRESSES[id] === name) ?? name;
 
 // Del más reciente al más antiguo: el primero es el destacado del blog.

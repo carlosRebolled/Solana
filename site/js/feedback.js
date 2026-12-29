@@ -63,7 +63,7 @@ export function feedbackForm(prefix) {
             <div class="feedback-fields">
                 <div class="feedback-topics" role="radiogroup" aria-labelledby="${prefix}-topic"><span id="${prefix}-topic">${tr('Tema (opcional)', 'Topic (optional)')}</span>
                     <div class="st-chips">${topics().map(([value, label]) => `<label class="st-chip"><input type="radio" name="topic" value="${value}"><span>${esc(label)}</span></label>`).join('')}</div>
-                    <a class="feedback-org" href="./organizaciones.html#org-form" hidden>${tr('También hay un cuestionario corto para organizaciones', 'There is also a short questionnaire for organizations')}</a></div>
+                    <a class="feedback-org" href="./organizations.html#org-form" hidden>${tr('También hay un cuestionario corto para organizaciones', 'There is also a short questionnaire for organizations')}</a></div>
                 <label class="feedback-field"><span>${tr('Tu mensaje', 'Your message')}</span>
                     <textarea name="message" id="${prefix}-message" rows="5" maxlength="1000" required aria-describedby="${prefix}-count ${prefix}-message-error" placeholder="${tr('Escribe con tus palabras…', 'Write in your own words…')}"></textarea>
                     <small class="feedback-count" id="${prefix}-count">0/1000</small>
@@ -81,7 +81,7 @@ export function feedbackForm(prefix) {
                 <label class="feedback-field"><span>${tr('Nombre (opcional)', 'Name (optional)')}</span><input name="name" type="text" maxlength="60" autocomplete="name" autocapitalize="words" enterkeyhint="send" placeholder="${tr('Tu nombre', 'Your name')}"></label>
                 <div class="feedback-review"></div>
                 <p class="feedback-privacy">${endpoint()
-                    ? `${tr('Usamos tus datos solo para responder este mensaje.', 'We use your details only to reply to this message.')} <a href="./privacidad.html">${tr('Política de privacidad', 'Privacy policy')}</a>`
+                    ? `${tr('Usamos tus datos solo para responder este mensaje.', 'We use your details only to reply to this message.')} <a href="./privacy.html">${tr('Política de privacidad', 'Privacy policy')}</a>`
                     : tr('Demostración: el mensaje se guarda solo en este navegador y todavía no se envía a Solara.', 'Demo: the message is saved only in this browser and is not sent to Solara yet.')}</p>
             </div>
         </fieldset>

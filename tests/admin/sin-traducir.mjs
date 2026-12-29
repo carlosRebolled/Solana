@@ -1,6 +1,6 @@
 // Busca en un archivo del panel los textos en español que no pasan por tr('español', 'inglés'). Lo usa idioma.test.mjs.
 // Es un lector mínimo de JavaScript: salta comentarios, expresiones regulares y el primer argumento de tr(); del resto mira
-// las cadenas y las plantillas, sin etiquetas ni direcciones internas (#/cursos).
+// las cadenas y las plantillas, sin etiquetas ni direcciones internas (#/courses).
 const SPANISH = /[áéíóúñ¿¡«»]|\b(el|los|las|una|unos|unas|del|que|para|con|por|este|esta|estos|estas|sin|desde|hasta|cuando|aquí|más|tus?|sus?|ya|no hay|nuev[oa]s?|todos|todas|cursos?|clases?|escuelas?|rutas?|personas?|pedidos?|cupón|cupones|convenios?|becas?|correos?|mensajes?|archivos?|imagen|imágenes|carpetas?|guardar|borrar|quitar|editar|cerrar|abrir|enviar|buscar|agregar|crear|cambiar|volver|nombre|fecha|estado|precio|título|descripción|usuario|estudiantes?|interesados?|avisos?)\b/i;
 const HOLE = '\u0001'; // lo que en la plantilla va dentro de ${…}
 const READ_ALOUD = /(?:aria-label|title|placeholder|alt|data-label)="([^"]*)"/g;

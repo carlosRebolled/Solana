@@ -67,7 +67,7 @@ const openCancel = (call, done) => dialog(cancelForm(call), { onSubmit: async ({
 // Desde una conversación del chat: propone una llamada, o abre la que ya tiene pendiente.
 export async function suggestCall({ chat, name }) {
     const [{ call, team }, { slots, hours }] = await Promise.all([Calls.ofChat(chat), loadHours()]);
-    if (call) { toast(tr(`${name} ya tiene una llamada pendiente.`, `${name} already has a call pending.`), false, 'info'); goTo(`#/llamadas/${encodeURIComponent(call.id)}`); return; }
+    if (call) { toast(tr(`${name} ya tiene una llamada pendiente.`, `${name} already has a call pending.`), false, 'info'); goTo(`#/calls/${encodeURIComponent(call.id)}`); return; }
     const box = dialog(proposeForm({ name, dates: freeDates(slots), team, me: session.me.id, channels: hours.channels, link: hours.link }), {
         onSubmit: async (data) => {
             const answer = await Calls.propose({ chat, options: datesOf(data), topic: data.topic, channel: data.channel, message: data.message, link: data.channel === 'video' ? data.link : '', assigned_to: data.assigned_to });

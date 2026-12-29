@@ -1,4 +1,4 @@
-// Calendario del campus (#calendario): lo que cada persona agrega, las tareas con su fecha, las llamadas, la apertura de los cursos
+// Calendario del campus (#calendar): lo que cada persona agrega, las tareas con su fecha, las llamadas, la apertura de los cursos
 // reservados, los avisos del equipo, los días en que se estudió y el plan de estudio. No inventa fechas: si la de un curso todavía
 // es estimada, lo dice. Cómo se ve cada fecha va en campus-calendar-views.js; la ventana para agregar, en campus-planner-form.js.
 import { backend, saleState, findCourse } from './data.js';
@@ -34,7 +34,7 @@ let shown = null; // [año, mes]
 let week = null; // el lunes de la semana a la vista
 let selected = null; // día elegido
 let focused = null; // el único día del mes al que se llega con Tab (los demás, con las flechas)
-let asked = ''; // el día que pidió la dirección (#calendario/2027-01-30), para atenderlo una sola vez
+let asked = ''; // el día que pidió la dirección (#calendar/2027-01-30), para atenderlo una sola vez
 let draft = null; // plan escrito y sin guardar: se conserva si la vista se vuelve a dibujar o se pasa a otra sección
 let ghost = null; // lo que se está escribiendo en la ventana, que ya se ve en su día
 let earlier = false; // en la lista del mes de hoy, si se muestran los días que ya pasaron
@@ -58,12 +58,12 @@ export function calendarEvents(items, { certificates = [], notices = [] } = {}) 
     for (const { id, course, text } of items) {
         const state = saleState(course);
         if (!course.launchDate || course.launchDate < today || state === 'available') continue;
-        list.push({ id: `abre-${id}`, date: course.launchDate, title: text.title, href: `#curso/${id}`, ...(state === 'presale'
+        list.push({ id: `abre-${id}`, date: course.launchDate, title: text.title, href: `#course/${id}`, ...(state === 'presale'
             ? { kind: 'launch', text: tr('Ese día se abren sus clases, a la medianoche de Costa Rica.', 'Its lessons open that day, at midnight in Costa Rica.') }
             : { kind: 'estimate', text: tr('Todavía no es segura: puede cambiar.', 'It is not final yet: it may change.') }) });
     }
-    for (const { id, text, course } of items) if (accessOf(id)?.at) list.push({ id: `matricula-${id}`, date: dayKey(accessOf(id).at), kind: 'enrolled', title: text.title, text: tr('Este curso entró en tu cuenta.', 'This course was added to your account.'), href: course.lessons.length ? `#curso/${id}` : '#cursos' });
-    for (const cert of certificates) if (!cert.revoked) list.push({ id: `certificado-${cert.folio}`, date: dayKey(new Date(cert.issuedAt)), kind: 'certificate', title: tr(cert.titleEs, cert.titleEn || cert.titleEs), text: `${tr('Folio', 'Number')} ${cert.folio}`, href: '#certificados' });
+    for (const { id, text, course } of items) if (accessOf(id)?.at) list.push({ id: `matricula-${id}`, date: dayKey(accessOf(id).at), kind: 'enrolled', title: text.title, text: tr('Este curso entró en tu cuenta.', 'This course was added to your account.'), href: course.lessons.length ? `#course/${id}` : '#courses' });
+    for (const cert of certificates) if (!cert.revoked) list.push({ id: `certificado-${cert.folio}`, date: dayKey(new Date(cert.issuedAt)), kind: 'certificate', title: tr(cert.titleEs, cert.titleEn || cert.titleEs), text: `${tr('Folio', 'Number')} ${cert.folio}`, href: '#certificates' });
     for (const notice of notices) {
         if (!DAY.test(notice.eventOn ?? '')) continue;
         const at = notice.eventTime ? moment(notice.eventOn, notice.eventTime) : null;
@@ -142,7 +142,7 @@ export function studySessions(items, keys) {
 // ── Meta con fecha ── cada plan en marcha con su fecha, como un día más del calendario.
 const goalText = (total) => tr(`${total === 1 ? 'Te falta 1 clase' : `Te faltan ${total} clases`}. Es una meta tuya: si la fecha pasa, no pierdes nada.`,
     `${total} ${total === 1 ? 'lesson' : 'lessons'} left. This is your own goal: nothing is lost if the date passes.`);
-const goalEvents = (items) => livePlans(items).filter((plan) => plan.until).map((plan) => ({ id: `meta-${plan.course === ALL ? 'general' : plan.course}`, date: plan.until, kind: 'goal', title: plan.title, text: goalText(plan.pending), href: plan.course === ALL ? '#cursos' : `#curso/${plan.course}` }));
+const goalEvents = (items) => livePlans(items).filter((plan) => plan.until).map((plan) => ({ id: `meta-${plan.course === ALL ? 'general' : plan.course}`, date: plan.until, kind: 'goal', title: plan.title, text: goalText(plan.pending), href: plan.course === ALL ? '#courses' : `#course/${plan.course}` }));
 // Para «Tu semana», en Inicio: la meta que vence primero, { title, date, left, late }, o null. Las clases que faltan son las de hoy.
 export function studyGoal(items) {
     const open = plannable(items);
@@ -161,7 +161,7 @@ const ownEvent = ({ entry, date, done }) => ({
 });
 // Las tareas y las llamadas las traen sus partes (campus-dates.js). Una con un tipo o un día que no se conoce no rompe el calendario.
 const brought = () => extraDates().filter((event) => event && KINDS[event.kind] && DAY.test(event.date ?? '')).map((event) => ({ ...event, id: String(event.id), at: event.at ? new Date(event.at) : null, end: event.end ? new Date(event.end) : null, text: event.text ?? '', href: event.href ?? '' }));
-const session = (plan, date) => ({ id: `plan:${plan.course}`, date, at: new Date(`${date}T${plan.time}`), end: null, kind: 'plan', title: plan.title, text: `${plan.minutes} min`, href: plan.course === ALL ? '#cursos' : `#curso/${plan.course}` });
+const session = (plan, date) => ({ id: `plan:${plan.course}`, date, at: new Date(`${date}T${plan.time}`), end: null, kind: 'plan', title: plan.title, text: `${plan.minutes} min`, href: plan.course === ALL ? '#courses' : `#course/${plan.course}` });
 // Todo lo que cae entre dos días, los dos incluidos: { día: [fechas] }. Primero lo de todo el día y después por hora.
 function agendaOf(from, to) {
     const plans = livePlans();
@@ -189,14 +189,14 @@ function ahead(events = context.events, items = context.items) {
  */
 export function nextDates(total, items = tools.items()) {
     return ahead(calendarEvents(items, tools.calendarSources()), items).slice(0, total)
-        .map((event) => ({ ...event, href: event.href || `#calendario/${event.date}`, name: KINDS[event.kind][1](), icon: sign(KINDS[event.kind][0]), tone: toneOf(event), when: inDays(event.date) }));
+        .map((event) => ({ ...event, href: event.href || `#calendar/${event.date}`, name: KINDS[event.kind][1](), icon: sign(KINDS[event.kind][0]), tone: toneOf(event), when: inDays(event.date) }));
 }
 // «Por hacer»: lo que se pasó de su día y las tareas que no tienen fecha.
 function trayItems() {
     const today = dayKey();
     const late = brought().filter((event) => event.kind === 'assignment' && event.late && !event.done && event.date < today);
     const overdue = readEntries().filter((entry) => entry.kind === 'todo' && !entry.repeat && entry.date < today && !isDone(entry, entry.date)).map((entry) => ownEvent({ entry, date: entry.date, done: false }));
-    const undated = pendingWork().filter((item) => !item.dueOn).map((item) => ({ id: `assignment:${item.id}`, date: '', at: null, kind: 'assignment', title: titleOf(item), text: workCourse(item.course), work: item.kind, href: `#tarea/${item.id}` }));
+    const undated = pendingWork().filter((item) => !item.dueOn).map((item) => ({ id: `assignment:${item.id}`, date: '', at: null, kind: 'assignment', title: titleOf(item), text: workCourse(item.course), work: item.kind, href: `#assignment/${item.id}` }));
     return [...[...late, ...overdue].sort(byTime), ...undated].filter(visible);
 }
 
@@ -209,7 +209,7 @@ export function icsFile(events, plans = [], { site = new URL('./', location.href
     const compact = (key) => key.replaceAll('-', '');
     const wall = (date, time) => `${compact(date)}T${time.replace(':', '')}00`;
     const alarm = ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(tr('Recordatorio de Solara', 'Solara reminder'))}`, 'TRIGGER:-PT30M', 'END:VALARM'];
-    const entry = (id, start, title, text, href, extra = []) => ['BEGIN:VEVENT', `UID:${id}@solarafieldschool.com`, `DTSTAMP:${icsMoment(now)}`, ...start, `SUMMARY:${icsText(title)}`, ...(text ? [`DESCRIPTION:${icsText(text)}`] : []), `URL:${site}campus.html${href || '#calendario'}`, ...extra, 'END:VEVENT'];
+    const entry = (id, start, title, text, href, extra = []) => ['BEGIN:VEVENT', `UID:${id}@solarafieldschool.com`, `DTSTAMP:${icsMoment(now)}`, ...start, `SUMMARY:${icsText(title)}`, ...(text ? [`DESCRIPTION:${icsText(text)}`] : []), `URL:${site}campus.html${href || '#calendar'}`, ...extra, 'END:VEVENT'];
     const wholeDay = (date) => [`DTSTART;VALUE=DATE:${compact(date)}`, `DTEND;VALUE=DATE:${compact(shiftDay(date, 1))}`];
     const own = ({ entry: item, date }) => entry(`own-${item.id}`, [
         ...(item.time ? [`DTSTART:${wall(date, item.time)}`, ...(item.end ? [`DTEND:${wall(date, item.end)}`] : [])] : wholeDay(date)),
@@ -222,7 +222,7 @@ export function icsFile(events, plans = [], { site = new URL('./', location.href
             `${KINDS[event.kind][1]()}: ${event.title}`, event.text, event.href, [...(event.link ? [`LOCATION:${icsText(event.link)}`] : []), ...(event.kind === 'call' ? [] : ['TRANSP:TRANSPARENT']), ...(event.at ? alarm : [])]))),
         ...plans.flatMap((plan) => entry(`plan-${plan.course === ALL ? 'general' : plan.course}`, [`DTSTART:${wall(planDays(plan, 1)[0], plan.time)}`, `DURATION:PT${plan.minutes}M`,
             `RRULE:FREQ=WEEKLY;COUNT=${plan.days.length * WEEKS_OUT};BYDAY=${plan.days.map((value) => DAY_CODES[value]).join(',')}`], `${tr('Estudiar en Solara', 'Study with Solara')}: ${plan.title}`,
-        tr('Tu plan de estudio del campus.', 'Your campus study plan.'), plan.course === ALL ? '#cursos' : `#curso/${plan.course}`, alarm)),
+        tr('Tu plan de estudio del campus.', 'Your campus study plan.'), plan.course === ALL ? '#courses' : `#course/${plan.course}`, alarm)),
         'END:VCALENDAR'
     ].map(fold).join('\r\n')}\r\n`;
 }
@@ -377,8 +377,8 @@ function planBox() {
     const options = plannable(context.items);
     if (!options.length) {
         return `<section class="campus-box cal-plan" id="cal-plan" aria-labelledby="plan-title">${head}${context.items.length
-            ? emptyBox(tr('Ahora no tienes clases pendientes que planear.', 'You have no pending lessons to plan right now.'), '#catalogo', tr('Buscar otro curso', 'Find another course'))
-            : emptyBox(tr('Cuando te matricules en un curso podrás elegir tus días y tu hora de estudio.', 'Once you enroll in a course you can choose your study days and time.'), '#catalogo', tr('Ver el catálogo', 'View the catalog'))}</section>`;
+            ? emptyBox(tr('Ahora no tienes clases pendientes que planear.', 'You have no pending lessons to plan right now.'), '#catalog', tr('Buscar otro curso', 'Find another course'))
+            : emptyBox(tr('Cuando te matricules en un curso podrás elegir tus días y tu hora de estudio.', 'Once you enroll in a course you can choose your study days and time.'), '#catalog', tr('Ver el catálogo', 'View the catalog'))}</section>`;
     }
     const plans = readPlans();
     const choices = [...options.map((item) => [item.id, item.text.title]), ...(options.length > 1 ? [[ALL, tr('Todos mis cursos', 'All my courses')]] : [])];
@@ -408,7 +408,7 @@ function zoneNote() {
 
 export function calendarView(items, route, sources) {
     context = { items, events: calendarEvents(items, sources), problem: Boolean(sources.problem) };
-    // Se puede llegar a un día concreto: #calendario/2027-01-30.
+    // Se puede llegar a un día concreto: #calendar/2027-01-30.
     if (DAY.test(route.id ?? '') && asked !== route.id && !Number.isNaN(atNoon(route.id).getTime())) {
         asked = route.id;
         selected = dayKey(atNoon(asked));

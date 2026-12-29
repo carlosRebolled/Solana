@@ -55,11 +55,11 @@ test('lista: quién espera respuesta, cuántos sin leer, quién la atiende y cu�
 test('lista vacía: dice por qué y qué hacer; los filtros llevan su número y no cierran la conversación abierta', () => {
     const none = { waiting: 0, open: 0, closed: 0, all: 0 };
     assert.match(plain(view.chatList({ list: list([], none), state: 'waiting' })), /Todavía no hay conversaciones/);
-    assert.match(view.chatList({ list: list([], { ...none, open: 2, all: 2 }), state: 'waiting' }), /Nadie espera respuesta.*estado=abiertas">Ver las abiertas \(2\)/);
+    assert.match(view.chatList({ list: list([], { ...none, open: 2, all: 2 }), state: 'waiting' }), /Nadie espera respuesta.*status=open">Ver las abiertas \(2\)/);
     assert.equal(plain(view.chatList({ list: list([]), state: 'closed', q: 'zz' })), 'Nadie coincide con «zz» en este filtro.');
     const filters = view.filters({ id: 'c1', state: 'open', counts: { waiting: 1, open: 2, closed: 3, all: 5 } });
     assert.equal(plain(filters), 'Sin responder 1 Abiertas 2 Cerradas 3 Todas 5');
-    assert.equal(count(filters, 'href="#/chat/c1?estado='), 4);
+    assert.equal(count(filters, 'href="#/chat/c1?status='), 4);
     assert.deepEqual([view.stateOf('cerradas'), view.stateOf('otra'), view.slugOf('waiting')], ['closed', null, 'sin-responder']);
 });
 
@@ -71,7 +71,7 @@ test('encabezado: el colaborador no ve la ficha ni el correo; «Atender yo» y �
     assert.match(plain(html), /1 de 4 clases/);
     assert.match(view.chatHead({ ...base, chat: chat({ assignedTo: { id: 'yo', name: 'Yo' } }) }), /data-chat="release"/);
     assert.match(view.chatHead({ ...base, chat: chat({ assignedTo: { id: 'otra', name: 'Marta' }, status: 'closed' }) }), /Atiende Marta.*data-chat="take".*data-chat="reopen"/s);
-    assert.match(view.chatHead({ ...base, profile: 'demo-u1' }), /href="#\/personas\/demo-u1">Ver su ficha/);
+    assert.match(view.chatHead({ ...base, profile: 'demo-u1' }), /href="#\/people\/demo-u1">Ver su ficha/);
     assert.match(view.chatHead({ ...base, typing: true }), /Escribiendo/);
     assert.match(view.chatHead({ ...base, chat: chat({ online: true }) }), /En línea ahora/);
     // De la cuenta del campus de demostración no se sabe el avance: no se inventa.
@@ -84,7 +84,7 @@ test('conversación: días, mensajes seguidos, «Visto» solo en el último que 
     const html = view.chatMessages({ messages, studentReadId: 4, unreadFrom: 2, pending: [{ clientId: 'abc', body: 'Otra', state: 'failed', error: 'Revisa tu conexión.' }, { clientId: 'def', body: 'Más', state: 'sending' }], more: true, typing: true, name: 'Ana Mora', links: { course: true }, now });
     assert.deepEqual([count(html, 'Mensajes nuevos'), count(html, '>Ayer<'), count(html, '>Hoy<')], [1, 1, 1]);
     assert.equal(count(html, 'is-joined'), 1, 'solo el 4: el 2 empieza los nuevos');
-    assert.match(html, /href="#\/cursos\/campo".*Clase 2: Medir/s);
+    assert.match(html, /href="#\/courses\/campo".*Clase 2: Medir/s);
     assert.deepEqual([count(html, 'Visto<'), count(html, 'Enviado<')], [1, 1]);
     assert.ok(html.indexOf('Visto<') > html.indexOf('Aquí estoy') && html.indexOf('Visto<') < html.indexOf('¿Sigues ahí?'));
     assert.match(html, /No se envió\. Revisa tu conexión\..*data-retry="abc".*data-discard="abc"/s);

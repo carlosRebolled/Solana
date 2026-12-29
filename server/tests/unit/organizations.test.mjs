@@ -20,7 +20,7 @@ async function setup(vars) {
     };
     return { env, call };
 }
-const tokenOf = (link) => link.split('#organizacion/')[1];
+const tokenOf = (link) => link.split('#organization/')[1];
 const accept = (link) => ({ token: tokenOf(link), accept: true });
 
 // Un campamento con Dora como directora.
@@ -49,7 +49,7 @@ test('el equipo entra con el enlace hasta llenar los asientos; antes se ve de qu
     const { call } = await setup();
     const { mine, path } = await camp(call);
     const { link } = await mine();
-    assert.deepEqual((await call(null, 'GET', `/api/organizations/invitations/${tokenOf(link)}`)).invitation, { name: 'Campamento Roble', role: 'staff', open: true, full: false });
+    assert.deepEqual((await call(null, 'GET', `/api/organizations/invitations/${tokenOf(link)}`)).invitation, { name: 'Campamento Roble', role: 'staff', open: true, full: false, minors: false });
     assert.equal((await call(null, 'GET', '/api/organizations/invitations/no-existe')).status, 404);
     assert.equal((await call(null, 'POST', '/api/me/organizations', accept(link))).status, 401);
     assert.equal((await call('ana', 'POST', '/api/me/organizations', { token: tokenOf(link) })).status, 400, 'hay que aceptar lo que verá el director');
@@ -154,9 +154,9 @@ test('panel: no baja los asientos por debajo del equipo ni borra una organizaci�
 
 test('correo de invitación: en los dos idiomas y sin HTML ajeno', () => {
     for (const language of ['es', 'en']) {
-        const mail = organizationInviteMail({ organization: 'Roble <b>', role: 'staff', link: 'https://solara.test/campus.html#organizacion/x', days: 14, language });
+        const mail = organizationInviteMail({ organization: 'Roble <b>', role: 'staff', link: 'https://solara.test/campus.html#organization/x', days: 14, language });
         assert.doesNotMatch(mail.html, /<b>/);
-        assert.match(mail.text, /#organizacion\/x/);
+        assert.match(mail.text, /#organization\/x/);
     }
 });
 

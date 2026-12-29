@@ -5,7 +5,7 @@ import { PLANS } from '../../site/js/organization-plans.js';
 const PAID = ['essential', 'professional', 'institutional'];
 const open = async (page, language = 'en') => {
     await page.addInitScript((lang) => localStorage.setItem('solara-language', JSON.stringify([lang])), language);
-    await page.goto('/organizaciones.html');
+    await page.goto('/organizations.html');
     await expect(page.locator('#org-tour')).toHaveClass(/is-ready/);
 };
 

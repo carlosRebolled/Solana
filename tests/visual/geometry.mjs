@@ -24,12 +24,12 @@ const pages = [
         ]
     },
     {
-        name: 'catalogo', reference: 'https://platzi.com/cursos/', solara: `${solara}/catalogo.html`,
+        name: 'catalogo', reference: 'https://platzi.com/cursos/', solara: `${solara}/catalog.html`,
         parts: [['Título H1', 'main h1', 'main h1'], ['Tarjeta de curso', 'main a[href^="/cursos/"][class*="Course"], main a[href^="/cursos/"]:has(img)', '.course-row']]
     },
     { name: 'escuela', reference: 'https://platzi.com/escuela/web/', solara: `${solara}/escuelas.html?area=campo`, parts: [['Título H1', 'main h1, h1', 'main h1']] },
-    { name: 'ruta', reference: 'https://platzi.com/ruta/web-frontend/', solara: `${solara}/ruta.html?ruta=observador-de-campo`, parts: [['Título H1', 'main h1, h1', 'main h1']] },
-    { name: 'curso', reference: 'https://platzi.com/cursos/html/', solara: `${solara}/curso.html?curso=campo`, parts: [['Título H1', 'main h1, h1', 'main h1']] },
+    { name: 'ruta', reference: 'https://platzi.com/ruta/web-frontend/', solara: `${solara}/ruta.html?path=observador-de-campo`, parts: [['Título H1', 'main h1, h1', 'main h1']] },
+    { name: 'curso', reference: 'https://platzi.com/cursos/html/', solara: `${solara}/course.html?course=campo`, parts: [['Título H1', 'main h1, h1', 'main h1']] },
     { name: 'precios', reference: 'https://platzi.com/precios/', solara: `${solara}/precios.html`, parts: [['Título H1', 'main h1, h1', 'main h1']] }
 ];
 

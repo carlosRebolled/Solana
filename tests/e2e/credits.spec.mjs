@@ -35,7 +35,7 @@ test.describe('ventana «Invita y gana» para quien entra por primera vez', () =
         await expect(page.locator('#referral-dialog')).toBeVisible({ timeout: 4000 });
         expect(await page.evaluate(() => localStorage.getItem('solara-referral-visits'))).toBe('4');
         // En otras páginas no sale.
-        await page.goto('/catalogo.html');
+        await page.goto('/catalog.html');
         await page.waitForTimeout(2500);
         await expect(page.locator('#referral-dialog')).toHaveCount(0);
     });
@@ -102,32 +102,32 @@ test.describe('con la cuenta de demostración', () => {
     });
 
     test('campus: «Mis créditos» con saldo, tareas, enlace y movimientos; el perfil completo suma', async ({ page }) => {
-        await page.goto('/campus.html#creditos');
+        await page.goto('/campus.html#credits');
         await expect(page.getByRole('heading', { level: 1, name: 'Mis créditos' })).toBeVisible();
         // La compra de demostración ($39 USD) devuelve el 5 %: 195 créditos.
         await expect(page.locator('#credits-balance')).toHaveText('195');
         await expect(page.locator('#campus-credits')).toContainText('195');
         await expect(page.locator('.campus-toast')).toContainText('+195 créditos');
-        await expect(page.locator(':is(#campus-nav a[href="#pagos"], .hub-tabs a[href="#creditos"])[aria-current="page"]')).toHaveCount(2);
-        await expect(page.locator('.hub-tabs a[href="#creditos"]')).toHaveAttribute('aria-current', 'page');
+        await expect(page.locator(':is(#campus-nav a[href="#billing"], .hub-tabs a[href="#credits"])[aria-current="page"]')).toHaveCount(2);
+        await expect(page.locator('.hub-tabs a[href="#credits"]')).toHaveAttribute('aria-current', 'page');
         const tasks = page.locator('.credit-task strong');
         await expect(tasks).toHaveText(['Invita a un amigo', 'Completa tu perfil', 'Termina clases', 'Termina un curso', 'Estudia 7 días seguidos', 'Opina sobre un curso terminado', 'Compra un curso']);
         await expect(page.locator('.credits-invite .rw-url')).toHaveText(/\?ref=DEMO2026$/);
         await expect(page.locator('.credit-history li')).toHaveCount(1);
 
         await page.evaluate(() => localStorage.setItem('solara-demo-profile', JSON.stringify({ name: 'Ana', role: 'Guía', country: 'CR', bio: 'Trabajo en campo', interests: ['campo'] })));
-        await page.goto('/campus.html#inicio');
+        await page.goto('/campus.html#home');
         await expect(page.locator('.campus-toast').last()).toContainText('+50 créditos');
-        await page.goto('/campus.html#creditos');
+        await page.goto('/campus.html#credits');
         await expect(page.locator('#credits-balance')).toHaveText('245');
         await expect(page.locator('.credit-task').nth(1)).toHaveAttribute('data-done', 'true');
     });
 
     test('opinar sobre un curso terminado da créditos una sola vez', async ({ page }) => {
-        await page.goto('/campus.html#inicio');
+        await page.goto('/campus.html#home');
         const lessons = await page.evaluate(async () => (await import('./js/data.js')).courses.find((course) => course.id === 'campo').lessons.length);
         await page.evaluate((count) => localStorage.setItem('solara-demo-progress', JSON.stringify(Array.from({ length: count }, (_, index) => `campo:${index}`))), lessons);
-        await page.goto('/campus.html#certificados');
+        await page.goto('/campus.html#certificates');
         const review = page.getByRole('button', { name: /Opina sobre el curso y gana 100 créditos/ });
         await expect(review).toBeVisible();
         await review.click();
@@ -176,14 +176,14 @@ test.describe('con la cuenta de demostración', () => {
         await expect(dialog).toHaveCount(0);
         await expect(page.locator('.campus-toast').last()).toContainText('créditos');
         await expect(page.locator('.cert-reviewed')).toHaveText(/Gracias por tu opinión/);
-        await page.goto('/campus.html#creditos');
+        await page.goto('/campus.html#credits');
         // 195 de la compra + clases + curso + opinión.
         const expected = 195 + lessons * 10 + 200 + 100;
         await expect(page.locator('#credits-balance')).toHaveText(new Intl.NumberFormat('es-CR').format(expected));
     });
 
     test('pago: «Usar mis créditos» descuenta hasta el tope y el saldo baja al pagar', async ({ page }) => {
-        await page.goto('/pago.html');
+        await page.goto('/checkout.html');
         await page.evaluate(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['biodiversidad'])));
         await page.reload();
         const box = page.locator('#credits-box');
@@ -197,7 +197,7 @@ test.describe('con la cuenta de demostración', () => {
         await expect(page.locator('#order-total')).not.toHaveText(before);
         await page.locator('#demo-approve').click();
         await expect(page.locator('.demo-approved')).toBeVisible();
-        await page.goto('/campus.html#creditos');
+        await page.goto('/campus.html#credits');
         // Usó los 195 y la compra nueva devuelve el 5 % de lo pagado.
         await expect(page.locator('.credit-history')).toContainText('Usaste créditos en el pedido');
         expect(Number((await page.locator('#credits-balance').textContent()).replace(/\D/g, ''))).toBeLessThan(195);
@@ -205,7 +205,7 @@ test.describe('con la cuenta de demostración', () => {
 });
 
 test('sin sesión, el pago no ofrece créditos', async ({ page }) => {
-    await page.goto('/pago.html');
+    await page.goto('/checkout.html');
     await page.evaluate(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['biodiversidad'])));
     await page.reload();
     await expect(page.locator('#credits-box')).toBeHidden();

@@ -27,9 +27,9 @@ export function dueLabel(due, today = schoolToday()) {
 // ---------- Pendientes ----------
 
 export const LINK_TYPES = {
-    course: { icon: 'cursos', name: tr('Curso', 'Course'), href: (id) => `#/cursos/${encodeURIComponent(id)}` },
-    post: { icon: 'blog', name: tr('Artículo', 'Post'), href: (id) => `#/blog?editar=${encodeURIComponent(id)}` },
-    feedback: { icon: 'mensajes', name: tr('Mensaje de', 'Message from'), href: (id) => `#/mensajes?estado=todos&mensaje=${encodeURIComponent(id)}` },
+    course: { icon: 'cursos', name: tr('Curso', 'Course'), href: (id) => `#/courses/${encodeURIComponent(id)}` },
+    post: { icon: 'blog', name: tr('Artículo', 'Post'), href: (id) => `#/blog?edit=${encodeURIComponent(id)}` },
+    feedback: { icon: 'mensajes', name: tr('Mensaje de', 'Message from'), href: (id) => `#/messages?status=everything&message=${encodeURIComponent(id)}` },
     chat: { icon: 'chat', name: tr('Chat con', 'Chat with'), href: (id) => `#/chat/${encodeURIComponent(id)}` }
 };
 export const linkTitle = (link) => (link.title ? named(link) : '');
@@ -142,8 +142,8 @@ const card = (id, name, title, total, link, body) => `<section class="adm-card a
 
 // «Tus pendientes»: lo que vence antes.
 export function tasksCard(desk) {
-    const link = `<a class="adm-link adm-small" href="#/tareas">${tr('Ver todos', 'View all')}</a>`;
-    if (!desk.tasks.length) return card('tasks', 'tareas', tr('Tus pendientes', 'Your to-dos'), 0, `<a class="adm-link adm-small" href="#/tareas?nuevo=1">${tr('Nuevo pendiente', 'New to-do')}</a>`, `<p class="adm-muted">${tr('No tienes nada pendiente.', 'You have no open to-dos.')}</p>`);
+    const link = `<a class="adm-link adm-small" href="#/tasks">${tr('Ver todos', 'View all')}</a>`;
+    if (!desk.tasks.length) return card('tasks', 'tareas', tr('Tus pendientes', 'Your to-dos'), 0, `<a class="adm-link adm-small" href="#/tasks?new=1">${tr('Nuevo pendiente', 'New to-do')}</a>`, `<p class="adm-muted">${tr('No tienes nada pendiente.', 'You have no open to-dos.')}</p>`);
     return card('tasks', 'tareas', tr('Tus pendientes', 'Your to-dos'), desk.open, link, `<ul class="team-tasks">${desk.tasks.slice(0, 4).map((task) => taskRow(task, { own: true })).join('')}</ul>${desk.open > 4 ? `<p class="adm-muted adm-small">${tr('Y', 'And')} ${plural(desk.open - 4, ...tr(['pendiente más', 'pendientes más'], ['more to-do', 'more to-dos']))}.</p>` : ''}`);
 }
 

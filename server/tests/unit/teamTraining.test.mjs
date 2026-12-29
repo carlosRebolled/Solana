@@ -19,7 +19,7 @@ async function camp({ join = ['luz', 'teo'], courses = ['campo', 'otro'] } = {})
     const { id } = created;
     const path = `/api/me/organizations/${id}`;
     const mine = async (who = 'dora') => (await call(who, 'GET', path)).organization;
-    const enter = (who, link) => call(who, 'POST', '/api/me/organizations', { token: link.split('#organizacion/')[1], accept: true });
+    const enter = (who, link) => call(who, 'POST', '/api/me/organizations', { token: link.split('#organization/')[1], accept: true });
     const { invited: [{ link }] } = await call('jefa', 'POST', `${PANEL}/${id}/directors`, { email: 'dora@example.test' });
     await enter('dora', link);
     const team = (await mine()).link;

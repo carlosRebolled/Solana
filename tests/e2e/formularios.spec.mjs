@@ -31,7 +31,7 @@ for (const width of [1280, 390]) {
 
         test('pago: la casilla de condiciones queda marcada', async ({ page }) => {
             await mockServer(page, { paypal: true, user: { ...student, termsCurrent: false } });
-            await page.goto('/pago.html');
+            await page.goto('/checkout.html');
             await page.locator('#buyer-change').click();
             await page.locator('#buyer-email').fill('ana@');
             await press(page, page.locator('#buyer-terms'));
@@ -53,7 +53,7 @@ for (const width of [1280, 390]) {
         });
 
         test('«Avísame»: la casilla queda marcada y cada campo conserva su error', async ({ page }) => {
-            await page.goto('/catalogo.html');
+            await page.goto('/catalog.html');
             await page.locator('.course-row.is-soon [data-notify="sendero"]').click();
             const form = page.locator('#notify-form');
             const [name, email, consent] = ['name', 'email', 'consent'].map((field) => form.locator(`[name="${field}"]`));
@@ -112,7 +112,7 @@ test('acceso: pasar a «Regístrate» mientras entra no crea ninguna cuenta', as
 
 test('acceso: lo opcional se puede plegar aunque el teléfono esté mal escrito', async ({ page }) => {
     await mockServer(page, { user: null });
-    await page.goto('/login.html#crear');
+    await page.goto('/login.html#sign-up');
     const more = page.locator('details:has(#signup-phone)');
     await more.locator('summary').click();
     await page.locator('#signup-phone').fill('12');
@@ -124,7 +124,7 @@ test('acceso: lo opcional se puede plegar aunque el teléfono esté mal escrito'
 test('pago: el botón del código sigue ocupado al cambiar de idioma, y vuelve en el idioma nuevo', async ({ page }) => {
     const code = held(failure(404, 'not_found', 'Ese código no existe.'));
     await mockServer(page, { paypal: true, user: null, routes: { 'POST /api/coupons/check': code.answer } });
-    await page.goto('/pago.html');
+    await page.goto('/checkout.html');
     const apply = page.locator('#discount-apply');
     if (!(await page.locator('#discount-code').isVisible())) await page.locator('details:has(#discount-code) > summary').click();
     await page.fill('#discount-code', 'HOLA');
@@ -140,7 +140,7 @@ test('pago: el botón del código sigue ocupado al cambiar de idioma, y vuelve e
 
 test('acceso: los errores y los avisos siguen ahí al cambiar de idioma', async ({ page }) => {
     await mockServer(page, { user: null });
-    await page.goto('/login.html#crear');
+    await page.goto('/login.html#sign-up');
     await page.locator('#login-form [type=submit]').click();
     const wrong = page.locator('#login-form [aria-invalid]');
     await expect(wrong).toHaveCount(6);
@@ -152,7 +152,7 @@ test('acceso: los errores y los avisos siguen ahí al cambiar de idioma', async 
     await page.fill('#signup-first', 'Ana');
     await expect(wrong).toHaveCount(5);
     // Recuperar la contraseña: el aviso y el botón de «enviar otro».
-    await page.goto('/login.html#recuperar');
+    await page.goto('/login.html#reset-password');
     await page.reload();
     await page.fill('#login-email', 'ana@example.com');
     await page.locator('#login-form [type=submit]').click();
@@ -166,7 +166,7 @@ test('acceso: los errores y los avisos siguen ahí al cambiar de idioma', async 
 test('acceso a 320 px con la letra al 175 %: cada error queda debajo de su campo', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await mockServer(page, { user: null, store: { 'solara-a11y': '{"scale":175}' } });
-    await page.goto('/login.html#crear');
+    await page.goto('/login.html#sign-up');
     await page.locator('#login-form [type=submit]').click();
     const top = async (selector) => (await page.locator(selector).boundingBox()).y;
     await expect(page.locator('#login-message')).toHaveText('Escribe tu nombre.');
@@ -192,7 +192,7 @@ test('boletín: el mensaje final cambia con el idioma', async ({ page }) => {
 test('un botón que trabaja se lo dice una vez al lector de pantalla, solo si la espera se nota y dentro de la ventana abierta', async ({ page }) => {
     const slow = held({ ok: true });
     await mockServer(page, { cart: [], routes: { 'POST /api/courses/sendero/notify': slow.answer } });
-    await page.goto('/catalogo.html');
+    await page.goto('/catalog.html');
     await page.locator('.course-row.is-soon [data-notify="sendero"]').click();
     const dialog = page.locator('#notify-dialog');
     await dialog.locator('[name=consent]').check();

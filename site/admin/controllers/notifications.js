@@ -31,7 +31,7 @@ export async function index({ el, query }) {
     const scheduled = await listed;
     el.innerHTML = noticesPage({ data, filters, scheduled, isAdmin: isAdmin(), demo: !environment.backend });
     bindRowMenus(el);
-    // «?nuevo=1&curso=<id>» o «&persona=<correo>»: la ventana se abre ya con ese destino, solo la primera vez.
+    // «?new=1&course=<id>» o «&person=<correo>»: la ventana se abre ya con ese destino, solo la primera vez.
     let first = query.get('persona') ? { audience: 'user', email: query.get('persona') } : query.get('curso') ? { audience: 'course', course: query.get('curso'), segment: SEGMENTS.includes(query.get('parte')) ? query.get('parte') : '', days: IDLE_DAYS.includes(Number(query.get('dias'))) ? query.get('dias') : '14' } : {};
     el.addEventListener('click', (event) => {
         const button = event.target.closest('button');
@@ -47,9 +47,9 @@ export async function index({ el, query }) {
         if (row) act(button, row, refresh);
     });
     bindFilters(el, 'notificaciones');
-    // «#/notificaciones?programada=<id>» (la agenda del equipo): la ventana para cambiar su fecha.
+    // «#/notifications?scheduled=<id>» (la agenda del equipo): la ventana para cambiar su fecha.
     if (query.get('programada')) {
-        keepAddress('#/notificaciones');
+        keepAddress('#/notifications');
         const row = scheduled.find((item) => item.id === query.get('programada') && !item.sent_at);
         if (!row) toast(tr('Esa notificación ya salió o se canceló.', 'That notification already went out or was canceled.'), false, 'info');
         else if (isAdmin() || row.mine) moveDate(row);
@@ -90,7 +90,7 @@ export async function show({ el, id, query }) {
             el.querySelector('[data-preview]').innerHTML = noticePreview(data.notification, button.dataset.lang, data.notification.created_at);
             return;
         }
-        act(button, data.notification, () => goTo('#/notificaciones'));
+        act(button, data.notification, () => goTo('#/notifications'));
     });
 }
 

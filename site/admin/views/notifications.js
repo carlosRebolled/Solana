@@ -1,4 +1,5 @@
 // Vistas de «Notificaciones»: lo enviado a la bandeja del campus, el detalle de cada una y la ventana para enviar otra.
+import { linkAddress } from '../../js/addresses.js';
 import { esc, when, pill, plural } from '../core/format.js';
 import { field, select, formFoot, head, empty, noMatches, pager, person, rowMenu, factRow } from '../core/html.js';
 import { filterBar, filterSummary, filterSelect, listUrl, hasFilters, searchLabel } from '../core/filters.js';
@@ -53,13 +54,14 @@ export function audienceText(row) {
 
 // Adónde lleva al tocarla: [valor, texto, dirección]. El servidor tiene la misma lista: nadie escribe una dirección.
 const LINKS = [
-    ['none', tr('A ningún lado, solo se lee', 'Nothing, it’s only for reading'), null], ['courses', tr('Mis cursos', 'My courses'), './campus.html#cursos'], ['course', tr('La página de un curso', 'A course page'), './campus.html#catalogo/'],
-    ['catalog', tr('El catálogo de cursos', 'The course catalog'), './campus.html#catalogo'], ['certificates', tr('Sus certificados', 'Their certificates'), './campus.html#certificados'], ['credits', tr('Sus créditos', 'Their credits'), './campus.html#creditos'],
-    ['profile', tr('Su perfil', 'Their profile'), './campus.html#perfil'], ['blog', tr('El blog', 'The blog'), './blog.html']
+    ['none', tr('A ningún lado, solo se lee', 'Nothing, it’s only for reading'), null], ['courses', tr('Mis cursos', 'My courses'), './campus.html#courses'], ['course', tr('La página de un curso', 'A course page'), './campus.html#catalog/'],
+    ['catalog', tr('El catálogo de cursos', 'The course catalog'), './campus.html#catalog'], ['certificates', tr('Sus certificados', 'Their certificates'), './campus.html#certificates'], ['credits', tr('Sus créditos', 'Their credits'), './campus.html#credits'],
+    ['profile', tr('Su perfil', 'Their profile'), './campus.html#profile'], ['blog', tr('El blog', 'The blog'), './blog.html']
 ];
-export function linkKey(address) {
-    if (!address) return 'none';
-    return LINKS.find(([, , to]) => to === address)?.[0] ?? (address.startsWith('./campus.html#catalogo/') ? 'course' : 'none');
+export function linkKey(saved) {
+    if (!saved) return 'none';
+    const address = linkAddress(saved); // las de antes estaban en español
+    return LINKS.find(([, , to]) => to === address)?.[0] ?? (address.startsWith('./campus.html#catalog/') ? 'course' : 'none');
 }
 export const linkName = (key) => LINKS.find(([value]) => value === key)?.[1] ?? LINKS[0][1];
 
@@ -107,7 +109,7 @@ const withdrawText = tr('Retirar', 'Withdraw');
 function noticeRow(row, isAdmin) {
     const actions = `${canRepeat(row) ? `<button class="adm-btn ghost sm" type="button" data-repeat>${repeatText}</button>` : ''}${canWithdraw(row, isAdmin) ? `<button class="adm-btn danger sm" type="button" data-withdraw>${withdrawText}</button>` : ''}`;
     return `<tr data-id="${esc(row.id)}"${row.withdrawn_at ? ' class="is-off"' : ''}>
-        <td class="is-main" data-label="${tr('Notificación', 'Notification')}"><a href="#/notificaciones/${esc(row.id)}"><strong>${esc(inLang(row))}</strong></a><span class="adm-clip adm-muted adm-small">${esc(inLang(row, 'body'))}</span>${row.withdrawn_at ? pill(tr('Retirada', 'Withdrawn')) : ''}</td>
+        <td class="is-main" data-label="${tr('Notificación', 'Notification')}"><a href="#/notifications/${esc(row.id)}"><strong>${esc(inLang(row))}</strong></a><span class="adm-clip adm-muted adm-small">${esc(inLang(row, 'body'))}</span>${row.withdrawn_at ? pill(tr('Retirada', 'Withdrawn')) : ''}</td>
         <td class="is-audience" data-label="${tr('Para', 'To')}">${esc(audienceText(row))}<br><span class="adm-muted adm-small">${esc(kindName(row.kind))}</span></td>
         <td data-label="${tr('Leída por', 'Read by')}">${reads(row)}</td>
         <td data-label="${tr('Enviada', 'Sent')}"><time class="nowrap" datetime="${esc(row.created_at)}">${when(row.created_at)}</time><br><span class="adm-muted adm-small">${esc(authorOf(row))}</span></td>
@@ -155,9 +157,9 @@ export function noticesPage({ data, filters, scheduled = [], isAdmin = false, de
 
 // ---------- Detalle ----------
 
-const recipientRow = (row) => `<tr><td class="is-main" data-label="${tr('Persona', 'Person')}">${person({ name: row.name, email: row.email, href: `#/personas/${encodeURIComponent(row.id)}` })}</td><td class="is-state" data-label="${tr('Leída', 'Read')}">${row.read_at ? when(row.read_at) : pill(tr('Sin leer', 'Unread'))}</td></tr>`;
+const recipientRow = (row) => `<tr><td class="is-main" data-label="${tr('Persona', 'Person')}">${person({ name: row.name, email: row.email, href: `#/people/${encodeURIComponent(row.id)}` })}</td><td class="is-state" data-label="${tr('Leída', 'Read')}">${row.read_at ? when(row.read_at) : pill(tr('Sin leer', 'Unread'))}</td></tr>`;
 
-export function noticePage({ notification: row, recipients, page = 1, pageSize = 50 }, { isAdmin = false, back = '#/notificaciones', language = 'en' } = {}) {
+export function noticePage({ notification: row, recipients, page = 1, pageSize = 50 }, { isAdmin = false, back = '#/notifications', language = 'en' } = {}) {
     const same = row.title_en === row.title_es && row.body_en === row.body_es;
     const actions = `${canRepeat(row) ? `<button class="adm-btn ghost" type="button" data-repeat>${repeatText}</button>` : ''}${canWithdraw(row, isAdmin) ? `<button class="adm-btn danger" type="button" data-withdraw>${withdrawText}</button>` : ''}`;
     const link = linkKey(row.link);
@@ -169,8 +171,8 @@ export function noticePage({ notification: row, recipients, page = 1, pageSize =
         <section class="adm-card"><div class="adm-row-between"><h2>${tr('Así la ve el estudiante', 'What the student sees')}</h2>${same ? '' : languages(language)}</div>
             <div data-preview>${noticePreview(row, language, row.created_at)}</div>${same && byTeam(row) ? `<p class="adm-muted adm-small">${tr('Está en un solo idioma: quien usa el campus en el otro la lee así.', 'It’s in one language only: people who use the campus in the other one read it like this.')}</p>` : ''}</section>
         ${recipients && row.audience !== 'user' ? `<section class="adm-card"><h2>${tr('Quién la recibió', 'Who received it')}</h2><div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>${tr('Persona', 'Person')}</th><th>${tr('Leída', 'Read')}</th></tr></thead>
-            <tbody>${recipients.map(recipientRow).join('') || empty(tr('Ninguna de las cuentas que la recibieron sigue abierta.', 'None of the accounts that received it are still open.'), 2)}</tbody></table></div>${pager({ total: row.people, page, pageSize }, `#/notificaciones/${esc(row.id)}`)}</section>`
-        : row.audience === 'user' && row.user_id ? `<p><a class="adm-link" href="#/personas/${encodeURIComponent(row.user_id)}">${tr(`Ver la cuenta de ${esc(audienceText(row))}`, `View ${esc(audienceText(row))}’s account`)}</a></p>`
+            <tbody>${recipients.map(recipientRow).join('') || empty(tr('Ninguna de las cuentas que la recibieron sigue abierta.', 'None of the accounts that received it are still open.'), 2)}</tbody></table></div>${pager({ total: row.people, page, pageSize }, `#/notifications/${esc(row.id)}`)}</section>`
+        : row.audience === 'user' && row.user_id ? `<p><a class="adm-link" href="#/people/${encodeURIComponent(row.user_id)}">${tr(`Ver la cuenta de ${esc(audienceText(row))}`, `View ${esc(audienceText(row))}’s account`)}</a></p>`
         : !recipients && row.audience !== 'user' ? `<p class="adm-muted adm-small">${tr('Los nombres de quienes la recibieron los ve la administración.', 'Only administrators can see the names of the people who received it.')}</p>` : ''}</div>`;
 }
 

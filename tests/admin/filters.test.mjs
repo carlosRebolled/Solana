@@ -3,15 +3,16 @@ import './es.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { exportLabel, filterBar, filterSelect, filterSummary, hasFilters, listUrl, moreFilters, readFilters } from '../../site/admin/core/filters.js';
+import { adminRead } from '../../site/js/addresses.js';
 import { matchesText, plain } from '../../site/admin/core/text.js';
 
 const EVIL = '"><img src=x onerror=alert(1)>';
 
 test('la dirección lleva solo los filtros puestos y se lee igual', () => {
-    assert.equal(listUrl('pedidos'), '#/pedidos');
-    assert.equal(listUrl('pedidos', { q: '', estado: 'paid', curso: null, nota: false, page: undefined }), '#/pedidos?estado=paid');
+    assert.equal(listUrl('pedidos'), '#/orders');
+    assert.equal(listUrl('pedidos', { q: '', estado: 'paid', curso: null, nota: false, page: undefined }), '#/orders?status=paid');
     const url = listUrl('personas', { q: 'Ana & Mora #1', rol: 'team' });
-    assert.deepEqual(readFilters(new URLSearchParams(url.split('?')[1]), ['q', 'rol', 'pais']), { q: 'Ana & Mora #1', rol: 'team', pais: '' });
+    assert.deepEqual(readFilters(new URLSearchParams(adminRead(url).split('?')[1]), ['q', 'rol', 'pais']), { q: 'Ana & Mora #1', rol: 'team', pais: '' });
     assert.equal(hasFilters({ q: '', orden: 'name' }), false, 'el orden no quita filas');
     assert.equal(hasFilters({ estado: 'paid' }), true);
 });
@@ -20,9 +21,9 @@ test('la cuenta dice qué tramo se ve y cada filtro se quita por separado', () =
     const filters = { q: 'ana', estado: 'paid', orden: 'total' };
     const html = filterSummary({ section: 'pedidos', filters, labels: { q: (value) => `Busca: ${value}`, estado: () => 'Pagados', curso: 'no sale' }, total: 120, page: 2, pageSize: 50, one: 'pedido', many: 'pedidos' });
     assert.match(html, /data-result>51–100 de 120 pedidos</);
-    assert.match(html, /href="#\/pedidos\?estado=paid&amp;orden=total">Busca: ana/);
-    assert.match(html, /href="#\/pedidos\?q=ana&amp;orden=total">Pagados/);
-    assert.match(html, /href="#\/pedidos\?orden=total">Quitar filtros/, 'quitar filtros conserva el orden');
+    assert.match(html, /href="#\/orders\?status=paid&amp;sort=total">Busca: ana/);
+    assert.match(html, /href="#\/orders\?q=ana&amp;sort=total">Pagados/);
+    assert.match(html, /href="#\/orders\?sort=total">Quitar filtros/, 'quitar filtros conserva el orden');
     assert.doesNotMatch(html, /no sale/);
     const one = filterSummary({ section: 'pedidos', filters: {}, total: 1, pageSize: 50, one: 'pedido', many: 'pedidos' });
     assert.match(one, />1 pedido</);
@@ -31,7 +32,7 @@ test('la cuenta dice qué tramo se ve y cada filtro se quita por separado', () =
 });
 
 test('la barra conserva lo que manejan las fichas y abre «Más filtros» solo si hace falta', () => {
-    const bar = filterBar({ label: 'Buscar pedidos', hint: 'Número', q: 'ana', chips: [{ href: '#/pedidos', text: 'Todos', count: 3, on: true }, { href: '#/pedidos?estado=paid', text: 'Pagados', count: 0 }], hidden: { estado: 'paid', vacio: '' }, selects: filterSelect('curso', 'Curso', [['', 'Todos'], { group: 'Abiertos', options: [['aves', 'Aves']] }], 'aves') });
+    const bar = filterBar({ label: 'Buscar pedidos', hint: 'Número', q: 'ana', chips: [{ href: '#/orders', text: 'Todos', count: 3, on: true }, { href: '#/orders?status=paid', text: 'Pagados', count: 0 }], hidden: { estado: 'paid', vacio: '' }, selects: filterSelect('curso', 'Curso', [['', 'Todos'], { group: 'Abiertos', options: [['aves', 'Aves']] }], 'aves') });
     assert.match(bar, /aria-current="true">Todos \(3\)/);
     assert.match(bar, /is-zero"[^>]*>Pagados \(0\)/);
     assert.match(bar, /type="hidden" name="estado" value="paid"/);

@@ -1,4 +1,4 @@
-/* ── Matrícula y pago en el celular (640 px o menos) ── lo propio de pago.html: los pasos, el resumen, los datos y el botón de pagar.
+/* ── Matrícula y pago en el celular (640 px o menos) ── lo propio de checkout.html: los pasos, el resumen, los datos y el botón de pagar.
    El encabezado, el menú, el pie y las ventanas están en celular-sitio.css, que va antes y explica las reglas.
    Aquí solo cambia cómo se ve: el cálculo, los textos y los estados los pone pago.js (.is-empty, .is-soon, .is-over en .co-page). */
 

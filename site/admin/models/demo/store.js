@@ -116,8 +116,8 @@ function seed(tr) {
         paths: site.paths.map((path, position) => ({ id: path.id, school_id: path.school ?? null, title_es: path.title[0], title_en: path.title[1], description_es: path.description[0], description_en: path.description[1], requires: [...(path.requires ?? [])], course_ids: [...path.courses], position })),
         coupons: site.discountCodes.map((coupon) => ({ code: coupon.code, kind: coupon.percent ? 'percent' : 'amount', value: coupon.percent ?? coupon.amount, label_es: coupon.label[0], label_en: coupon.label[1], active: 1, max_uses: null, used: coupon.code === 'BIENVENIDA10' ? 1 : 0, expires_at: null, created_at: daysAgo(30) })),
         feedback: [
-            { id: 'demo-f1', kind: 'pregunta', topic: tr('Pagos', 'Payments'), reference: null, message: tr('¿Puedo pagar un curso para todo mi equipo de guías?', 'Can I pay for a course for my whole team of guides?'), name: 'Laura Pérez', email: 'laura@ejemplo.test', page: '/pago.html', status: 'new', admin_note: null, user_id: null, created_at: daysAgo(1) },
-            { id: 'demo-f2', kind: 'comentario', topic: tr('Clases', 'Lessons'), reference: published[0], message: tr('Me gustó mucho la primera clase. ¿Cuándo salen las demás?', 'I really liked the first lesson. When will the others come out?'), name: 'Ana Mora', email: 'ana.mora@ejemplo.test', page: '/clase.html', status: 'read', admin_note: tr('Responder cuando haya fecha de la ola B.', 'Reply once there is a date for wave B.'), user_id: 'demo-u1', created_at: daysAgo(3) },
+            { id: 'demo-f1', kind: 'pregunta', topic: tr('Pagos', 'Payments'), reference: null, message: tr('¿Puedo pagar un curso para todo mi equipo de guías?', 'Can I pay for a course for my whole team of guides?'), name: 'Laura Pérez', email: 'laura@ejemplo.test', page: '/checkout.html', status: 'new', admin_note: null, user_id: null, created_at: daysAgo(1) },
+            { id: 'demo-f2', kind: 'comentario', topic: tr('Clases', 'Lessons'), reference: published[0], message: tr('Me gustó mucho la primera clase. ¿Cuándo salen las demás?', 'I really liked the first lesson. When will the others come out?'), name: 'Ana Mora', email: 'ana.mora@ejemplo.test', page: '/lesson.html', status: 'read', admin_note: tr('Responder cuando haya fecha de la ola B.', 'Reply once there is a date for wave B.'), user_id: 'demo-u1', created_at: daysAgo(3) },
             { id: 'demo-f3', kind: 'ayuda', topic: tr('Acceso', 'Access'), reference: null, message: tr('No me llega el correo para cambiar la contraseña.', 'I’m not getting the email to change my password.'), name: 'Luis Vargas', email: 'luis.vargas@ejemplo.test', page: '/login.html', status: 'resolved', admin_note: tr('Se le generó un enlace desde Personas.', 'A link was created for him from People.'), user_id: 'demo-u2', created_at: daysAgo(9) },
             { id: 'demo-f4', kind: 'pregunta', topic: tr('Certificado', 'Certificate'), reference: null, message: tr('¿El certificado dice cuántas horas tiene el curso? Me lo piden en el trabajo.', 'Does the certificate say how many hours the course takes? I need it for work.'), name: 'Sofía Rojas', email: 'sofia.rojas@ejemplo.test', page: '/campus.html', status: 'new', admin_note: null, user_id: 'demo-u3', created_at: daysAgo(2) }
         ].map((item) => ({ ...item, language: tr('es', 'en') })),
@@ -154,7 +154,7 @@ function seed(tr) {
         // Notificación de ejemplo a quienes tienen el primer curso publicado: una persona ya la leyó.
         notifications: [{
             id: 'demo-n1', kind: 'notice', audience: 'course', course_id: published[0], user_id: null, feedback_id: null, title_es: 'Material nuevo en la primera clase', title_en: 'New material in the first lesson',
-            body_es: 'Agregamos una guía para imprimir. La encuentras en la primera clase.', body_en: 'We added a printable guide. You will find it in the first lesson.', link: `./campus.html#catalogo/${published[0]}`,
+            body_es: 'Agregamos una guía para imprimir. La encuentras en la primera clase.', body_en: 'We added a printable guide. You will find it in the first lesson.', link: `./campus.html#catalog/${published[0]}`,
             created_by: 'demo-editor', created_at: daysAgo(3), withdrawn_at: null, recipients: enrollments.filter((row) => row.course_id === published[0]).map((row, index) => ({ user_id: row.user_id, read_at: index ? null : daysAgo(2) }))
         }],
         // Lo último que hizo el equipo, del más nuevo al más viejo.
@@ -336,7 +336,7 @@ lazyExamples({
         return !course ? [] : [{
             id: 'demo-s1', key: 'demo-s1', kind: 'notice', audience: 'course', course_id: course, user_id: null, segment: 'not_started', idle_days: null,
             title_es: 'Ejemplo: tu curso te espera', title_en: 'Example: your course is waiting', body_es: 'Todavía no has empezado. La primera clase ya está abierta.', body_en: 'You haven’t started yet. The first lesson is already open.',
-            link: `./campus.html#catalogo/${course}`, event_on: null, event_time: null, send_at: schoolMoment(plusDays(schoolToday(), 4), '08:00'), created_by: 'demo-editor', created_at: daysAgo(1), updated_at: daysAgo(1), sent_at: null, notification_id: null, canceled_at: null
+            link: `./campus.html#catalog/${course}`, event_on: null, event_time: null, send_at: schoolMoment(plusDays(schoolToday(), 4), '08:00'), created_by: 'demo-editor', created_at: daysAgo(1), updated_at: daysAgo(1), sent_at: null, notification_id: null, canceled_at: null
         }];
     },
     reviews: (tr, data) => {

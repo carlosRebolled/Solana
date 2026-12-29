@@ -12,7 +12,7 @@ test.use({ timezoneId: 'America/Costa_Rica' });
 test.beforeEach(({ page }) => page.clock.setFixedTime(NOW));
 
 const both = { enrollments: [owned('campo'), owned('biodiversidad', { source: 'scholarship', grantedAt: '2026-12-01T12:00:00.000Z' })], purchases: [paid('campo')] };
-const notice = (extra) => ({ id: 'aviso1', titleEs: 'Salida a la reserva', titleEn: 'Trip to the reserve', bodyEs: 'Lleva capa, agua; y repelente.', bodyEn: 'Bring a raincoat.', link: './campus.html#cursos', eventOn: '2026-12-28', eventTime: '18:30', ...extra });
+const notice = (extra) => ({ id: 'aviso1', titleEs: 'Salida a la reserva', titleEn: 'Trip to the reserve', bodyEs: 'Lleva capa, agua; y repelente.', bodyEn: 'Bring a raincoat.', link: './campus.html#courses', eventOn: '2026-12-28', eventTime: '18:30', ...extra });
 const dated = (...notifications) => ({ 'GET /api/me/notifications': { notifications } });
 async function open(page, hash, options = {}) {
     const server = await mockServer(page, options);
@@ -42,7 +42,7 @@ const day = (page, key) => page.locator(`[data-cal-day="${key}"]`);
 // ── Calendario ───────────────────────────────────────────────────────────────────────────
 
 test('calendario: apertura del curso reservado, aviso con fecha y matrícula, cada uno en su día', async ({ page }) => {
-    await open(page, '#calendario', { ...both, routes: dated(notice()) });
+    await open(page, '#calendar', { ...both, routes: dated(notice()) });
     await expect(page.locator('#cal-title')).toHaveText('Diciembre de 2026');
     await expect(day(page, '2026-12-23')).toHaveAttribute('aria-pressed', 'true');
     await expect(day(page, '2026-12-28')).toHaveAttribute('aria-label', /Lunes, 28 de diciembre: Aviso del equipo: Salida a la reserva/i);
@@ -50,7 +50,7 @@ test('calendario: apertura del curso reservado, aviso con fecha y matrícula, ca
     await expect(next).toHaveCount(2);
     await expect(next.first()).toContainText('dentro de 5 días');
     await expect(next.first()).toContainText(/6:30\sp\.\sm\./);
-    await expect(next.first().getByRole('link', { name: 'Abrir Salida a la reserva' })).toHaveAttribute('href', '#cursos');
+    await expect(next.first().getByRole('link', { name: 'Abrir Salida a la reserva' })).toHaveAttribute('href', '#courses');
     await expect(next.last()).toContainText('Sábado, 30 de enero de 2027');
     await expect(next.last()).toContainText('Observación de biodiversidad');
     // «Sendero» es de otra persona: su fecha no sale. Tampoco se inventan entregas.
@@ -63,7 +63,7 @@ test('calendario: apertura del curso reservado, aviso con fecha y matrícula, ca
 });
 
 test('calendario: se maneja con el teclado, con un solo día en el orden de Tab', async ({ page }) => {
-    await open(page, '#calendario', both);
+    await open(page, '#calendar', both);
     const focus = () => page.evaluate(() => document.activeElement.dataset.calDay);
     await expect(page.locator('[data-cal-day][tabindex="0"]')).toHaveCount(1);
     await day(page, '2026-12-23').focus();
@@ -78,7 +78,7 @@ test('calendario: se maneja con el teclado, con un solo día en el orden de Tab'
 });
 
 test('calendario: una dirección lleva a un día; si los avisos no cargan, se dice y se reintenta', async ({ page }) => {
-    const server = await open(page, '#calendario/2027-01-30', { ...both, status: { 'GET /api/me/notifications': 500 }, routes: dated(notice()) });
+    const server = await open(page, '#calendar/2027-01-30', { ...both, status: { 'GET /api/me/notifications': 500 }, routes: dated(notice()) });
     await expect(page.locator('#cal-title')).toHaveText('Enero de 2027');
     await expect(page.locator('#cal-day')).toContainText('Ese día se abren sus clases, a la medianoche de Costa Rica.');
     await expect(page.locator('.cal-problem')).toContainText('No pudimos cargar los avisos del equipo.');
@@ -89,7 +89,7 @@ test('calendario: una dirección lleva a un día; si los avisos no cargan, se di
 });
 
 test('plan de estudio: pide un día, se guarda en la cuenta, sale en el calendario y se puede quitar', async ({ page }) => {
-    const server = await open(page, '#calendario', both);
+    const server = await open(page, '#calendar', both);
     const form = page.locator('#plan-form');
     await form.locator('select[name="course"]').selectOption('campo');
     await form.getByRole('button', { name: 'Guardar plan' }).click();
@@ -117,7 +117,7 @@ test('plan de estudio: pide un día, se guarda en la cuenta, sale en el calendar
 });
 
 test('plan de estudio sin guardar: se conserva entre secciones, y al salir del campus se pregunta y se puede guardar', async ({ page }) => {
-    await open(page, '#calendario', both);
+    await open(page, '#calendar', both);
     const form = page.locator('#plan-form');
     const box = page.locator('dialog.ask[open]');
     const leave = () => page.locator('#campus-site-link').click();
@@ -135,10 +135,10 @@ test('plan de estudio sin guardar: se conserva entre secciones, y al salir del c
     await form.getByRole('checkbox', { name: 'Martes' }).check();
     await expect(page.locator('#plan-status')).toHaveText('Tienes cambios sin guardar.');
     // Pasar a otra sección no pierde nada: no se pregunta.
-    await page.evaluate(() => { location.hash = '#cursos'; });
+    await page.evaluate(() => { location.hash = '#courses'; });
     await expect(page.locator('#view-title')).toHaveText('Mis cursos');
     await expect(box).toHaveCount(0);
-    await page.evaluate(() => { location.hash = '#calendario'; });
+    await page.evaluate(() => { location.hash = '#calendar'; });
     await expect(form.getByRole('checkbox', { name: 'Martes' })).toBeChecked();
     await expect(page.locator('#plan-status')).toHaveText('Tienes cambios sin guardar.');
     // Al salir del campus, sí.
@@ -161,7 +161,7 @@ test('plan de estudio sin guardar: se conserva entre secciones, y al salir del c
 });
 
 test('.ics: aviso con hora en hora universal, apertura de todo el día y plan que se repite', async ({ page }) => {
-    await open(page, '#calendario', { ...both, routes: dated(notice()), state: { 'solara-demo-prefs': JSON.stringify({ 'plan:campo': { days: [1, 3], time: '18:15', minutes: 45 } }) } });
+    await open(page, '#calendar', { ...both, routes: dated(notice()), state: { 'solara-demo-prefs': JSON.stringify({ 'plan:campo': { days: [1, 3], time: '18:15', minutes: 45 } }) } });
     await expect(page.locator('#cal-agenda')).toContainText('Salida a la reserva');
     const file = await downloadBy(page, page.locator('[data-ics="all"]'));
     expect(file.suggestedFilename()).toBe('solara-calendario.ics');
@@ -181,7 +181,7 @@ test('otra zona horaria: el aviso cambia de hora y de día, y el calendario lo e
     const context = await browser.newContext({ timezoneId: 'Europe/Madrid', storageState: test.info().project.use.storageState });
     const page = await context.newPage();
     await page.clock.setFixedTime(NOW);
-    await open(page, '#calendario', { ...both, routes: dated(notice()) });
+    await open(page, '#calendar', { ...both, routes: dated(notice()) });
     await expect(day(page, '2026-12-29')).toHaveAttribute('aria-label', /Salida a la reserva/);
     await expect(page.locator('#cal-agenda')).toContainText(/1:30\sa\.\sm\./);
     await expect(page.locator('.cal-zone')).toContainText('Madrid (GMT+1)');
@@ -193,7 +193,7 @@ test('otra zona horaria: el aviso cambia de hora y de día, y el calendario lo e
 test('historial: cursos, horas, estado y certificado, y el PDF lleva lo mismo sin llamarse oficial', async ({ page }) => {
     const server = await mockServer(page, { ...both, state: progress('campo:0', 'campo:1'), certificates: [certificate('campo', { issuedAt: '2026-12-20T18:00:00.000Z' })] });
     server.site.courses.find((course) => course.id === 'campo').durations = [1800, 2700];
-    await page.goto('/campus.html#historial');
+    await page.goto('/campus.html#record');
     const rows = page.locator('.rec-table tbody tr');
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText('4 de noviembre de 2026');
@@ -210,7 +210,7 @@ test('historial: cursos, horas, estado y certificado, y el PDF lleva lo mismo si
 });
 
 test('constancia de matrícula: por curso y de todos, con la fecha y sin decir que ya se cursa lo que no ha abierto', async ({ page }) => {
-    await open(page, '#historial', { ...both, state: progress('campo:0') });
+    await open(page, '#record', { ...both, state: progress('campo:0') });
     const file = await downloadBy(page, page.locator('[data-letter="campo"]'));
     expect(file.suggestedFilename()).toBe('solara-constancia-campo.pdf');
     const text = await pdfText(file);
@@ -224,17 +224,17 @@ test('constancia de matrícula: por curso y de todos, con la fecha y sin decir q
 });
 
 test('requisitos: dice qué clases faltan, con su enlace, y el nombre del certificado', async ({ page }) => {
-    await open(page, '#historial', { state: progress('campo:0') });
+    await open(page, '#record', { state: progress('campo:0') });
     const need = page.locator('.rec-needs li').first();
     await expect(need).toContainText('Llevas 1 de 2. Te falta:');
-    await expect(need.getByRole('link', { name: /^2\. / })).toHaveAttribute('href', '#curso/campo/2');
+    await expect(need.getByRole('link', { name: /^2\. / })).toHaveAttribute('href', '#course/campo/2');
     await expect(need).toContainText('Sin examen final');
     await expect(need).toContainText('Las tareas del curso son para practicar: no hacen falta para el certificado.');
     await expect(need).toContainText('Ana Solís');
 });
 
 test('historial: si los certificados no cargan se avisa, y no se entrega un PDF incompleto', async ({ page }) => {
-    const server = await open(page, '#historial', { status: { 'GET /api/me/certificates': 500 }, state: progress('campo:0', 'campo:1'), certificates: [certificate('campo')] });
+    const server = await open(page, '#record', { status: { 'GET /api/me/certificates': 500 }, state: progress('campo:0', 'campo:1'), certificates: [certificate('campo')] });
     await expect(page.locator('#record-body')).toContainText('No pudimos consultar tus certificados.');
     await page.locator('#record-pdf').click();
     await expect(page.locator('.campus-toast[data-tone="error"]')).toContainText('No se pudo crear el documento.');
@@ -244,7 +244,7 @@ test('historial: si los certificados no cargan se avisa, y no se entrega un PDF 
 });
 
 test('demostración: el documento sale con el sello «sin validez»', async ({ page }) => {
-    await openDemo(page, '#historial', { 'solara-demo-progress': JSON.stringify(['campo:0', 'campo:1']) });
+    await openDemo(page, '#record', { 'solara-demo-progress': JSON.stringify(['campo:0', 'campo:1']) });
     await passExam(page);
     await page.reload();
     await expect(page.locator('.rec-table')).toContainText('SFS-DEMO-CAMP');
@@ -257,7 +257,7 @@ test('demostración: el documento sale con el sello «sin validez»', async ({ p
 test('materiales: guías y archivos por curso, con búsqueda y filtro; lo que no ha abierto no se descarga', async ({ page }) => {
     const server = await mockServer(page, both);
     withFiles(server);
-    await page.goto('/campus.html#materiales');
+    await page.goto('/campus.html#materials');
     const rows = page.locator('.mat-row');
     await expect(rows).toHaveCount(4);
     await expect(page.getByRole('link', { name: /^Descargar ?: Lista de equipo\.pdf$/ })).toHaveAttribute('href', './api/lesson-files/arch1');
@@ -280,21 +280,21 @@ test('materiales: guías y archivos por curso, con búsqueda y filtro; lo que no
 });
 
 test('hoja de campo: se descarga en PDF, en el idioma de la página', async ({ page }) => {
-    await open(page, '#materiales');
+    await open(page, '#materials');
     const file = await downloadBy(page, page.locator('#field-sheet-pdf'));
     expect(file.suggestedFilename()).toBe('solara-hoja-de-campo.pdf');
     const text = await pdfText(file);
     for (const part of ['Hoja de campo', 'Lugar', 'Clima', 'Lo que observé', 'Croquis']) expect(text, part).toContain(part);
-    await expect(page.getByRole('link', { name: 'Cómo llenarla' })).toHaveAttribute('href', './articulo.html?post=cuaderno-de-campo');
+    await expect(page.getByRole('link', { name: 'Cómo llenarla' })).toHaveAttribute('href', './article.html?post=cuaderno-de-campo');
 });
 
 test('cuenta nueva: cada sección explica qué hacer, sin cajas vacías', async ({ page }) => {
-    await open(page, '#calendario', { enrollments: [], purchases: [] });
+    await open(page, '#calendar', { enrollments: [], purchases: [] });
     await expect(page.locator('#cal-plan')).toContainText('Cuando te matricules en un curso');
-    for (const [hash, text] of [['#historial', 'Tu historial empieza con tu primer curso.'], ['#materiales', 'Matricúlate en un curso para verlos.']]) {
+    for (const [hash, text] of [['#record', 'Tu historial empieza con tu primer curso.'], ['#materials', 'Matricúlate en un curso para verlos.']]) {
         await page.goto(`/campus.html${hash}`);
         await expect(page.locator('.campus-empty')).toContainText(text);
-        await expect(page.locator('.campus-empty a')).toHaveAttribute('href', '#catalogo');
+        await expect(page.locator('.campus-empty a')).toHaveAttribute('href', '#catalog');
     }
     await expect(page.locator('#record-pdf')).toHaveCount(0);
 });
@@ -308,7 +308,7 @@ const sessions = () => [
 ];
 test('sesiones: muestra dónde está abierta la cuenta; cierra una y luego las demás, preguntando con ventana propia', async ({ page }) => {
     let list = sessions();
-    const server = await open(page, '#perfil', { routes: {
+    const server = await open(page, '#profile', { routes: {
         'GET /api/me/sessions': () => ({ sessions: list }),
         'DELETE /api/me/sessions/tel': () => { list = list.filter((row) => row.id !== 'tel'); return { ok: true }; },
         'DELETE /api/me/sessions': () => { list = list.filter((row) => row.current); return { ok: true, closed: 1 }; }
@@ -336,7 +336,7 @@ test('sesiones: muestra dónde está abierta la cuenta; cierra una y luego las d
 });
 
 test('sesiones: si no cargan se puede reintentar; en la demostración no hay tarjeta', async ({ page }) => {
-    const server = await open(page, '#perfil', { status: { 'GET /api/me/sessions': 500 }, routes: { 'GET /api/me/sessions': { sessions: sessions() } } });
+    const server = await open(page, '#profile', { status: { 'GET /api/me/sessions': 500 }, routes: { 'GET /api/me/sessions': { sessions: sessions() } } });
     await expect(page.locator('#sessions-list')).toContainText('Error 500');
     server.status = {};
     server.routes['GET /api/me/sessions'] = { sessions: [...sessions(), ...Array.from({ length: 4 }, (_, index) => ({ ...sessions()[1], id: `mas${index}` }))] };
@@ -347,7 +347,7 @@ test('sesiones: si no cargan se puede reintentar; en la demostración no hay tar
     await expect(page.locator('[data-session="mas2"]')).toBeFocused();
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await page.goto('about:blank');
-    await openDemo(page, '#perfil');
+    await openDemo(page, '#profile');
     await expect(page.locator('#sessions-card')).toHaveCount(0);
 });
 
@@ -355,13 +355,13 @@ test('sesiones: si no cargan se puede reintentar; en la demostración no hay tar
 
 test('al imprimir una sección salen los datos sobre blanco, sin menú ni botones; con un documento abierto, solo el documento', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('solara-theme', 'dark'));
-    await open(page, '#historial', { ...both, state: progress('campo:0', 'campo:1'), certificates: [certificate('campo')] });
+    await open(page, '#record', { ...both, state: progress('campo:0', 'campo:1'), certificates: [certificate('campo')] });
     await expect(page.locator('.rec-table')).toContainText('SFS-7K3Q-X9M2');
     await page.emulateMedia({ media: 'print' });
     await expect(page.locator('.rec-table')).toBeVisible();
     for (const hidden of ['.campus-side', '.campus-top', '.campus-foot', '#record-pdf', '[data-letter="campo"]', '#certificate-dialog']) await expect(page.locator(hidden), hidden).toBeHidden();
     expect(await page.locator('.rec-table tbody th').first().evaluate((node) => [getComputedStyle(node).color, getComputedStyle(document.body).backgroundColor])).toEqual(['rgb(38, 51, 47)', 'rgb(255, 255, 255)']);
-    await page.goto('/campus.html#calendario');
+    await page.goto('/campus.html#calendar');
     await expect(page.locator('.cal-grid')).toBeVisible();
     await expect(page.locator('#plan-form')).toBeHidden();
     await page.evaluate(() => document.getElementById('certificate-dialog').showModal());
@@ -371,8 +371,8 @@ test('al imprimir una sección salen los datos sobre blanco, sin menú ni botone
 
 test('impresión desde el modo oscuro: en ninguna sección queda texto claro sobre el papel', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('solara-theme', 'dark'));
-    await open(page, '#inicio', { ...both, state: progress('campo:0') });
-    for (const hash of ['#inicio', '#cursos', '#progreso', '#pagos', '#perfil', '#curso/campo/1', '#calendario', '#historial', '#materiales']) {
+    await open(page, '#home', { ...both, state: progress('campo:0') });
+    for (const hash of ['#home', '#courses', '#progress', '#billing', '#profile', '#course/campo/1', '#calendar', '#record', '#materials']) {
         await page.emulateMedia({ media: null });
         await page.goto(`/campus.html${hash}`);
         await expect(page.locator('#view-title, .aula h1').first()).toBeVisible();
@@ -394,7 +394,7 @@ for (const [name, width, scale] of [['teléfono', 360, 100], ['teléfono con la 
         await page.addInitScript((value) => localStorage.setItem('solara-a11y', JSON.stringify({ scale: value })), scale);
         const server = await mockServer(page, { ...both, routes: { ...dated(notice()), 'GET /api/me/sessions': { sessions: sessions() } }, state: { 'solara-demo-prefs': JSON.stringify({ 'plan:campo': { days: [1, 3], time: '18:15', minutes: 45 } }) } });
         withFiles(server);
-        for (const hash of ['#calendario', '#historial', '#materiales']) {
+        for (const hash of ['#calendar', '#record', '#materials']) {
             await page.goto(`/campus.html${hash}`);
             await expect(page.locator('#view-title')).toBeVisible();
             await page.waitForLoadState('networkidle');
@@ -402,7 +402,7 @@ for (const [name, width, scale] of [['teléfono', 360, 100], ['teléfono con la 
             // Ninguna caja recorta ni deja salir su contenido.
             expect(await page.locator('.campus-box').evaluateAll((boxes) => boxes.filter((box) => box.scrollWidth > box.clientWidth + 1).map((box) => box.textContent.trim().slice(0, 40))), hash).toEqual([]);
         }
-        await page.goto('/campus.html#calendario');
+        await page.goto('/campus.html#calendar');
         await expect(page.locator('#cal-agenda')).toContainText('Salida a la reserva');
         const box = await day(page, '2026-12-23').boundingBox();
         expect(box.height).toBeGreaterThanOrEqual(44);
@@ -413,13 +413,13 @@ for (const [name, width, scale] of [['teléfono', 360, 100], ['teléfono con la 
 test.describe('en inglés', () => {
     test.use({ storageState: async ({ baseURL }, use) => use({ cookies: [], origins: [{ origin: baseURL, localStorage: [{ name: 'solara-language', value: '["en"]' }] }] }) });
     test('las secciones, los avisos y los documentos salen en inglés', async ({ page }) => {
-        await open(page, '#calendario', { ...both, routes: dated(notice(), notice({ id: 'aviso2', titleEn: '', eventOn: '2026-12-30', eventTime: null })) });
+        await open(page, '#calendar', { ...both, routes: dated(notice(), notice({ id: 'aviso2', titleEn: '', eventOn: '2026-12-30', eventTime: null })) });
         await expect(page.locator('#view-title')).toHaveText('Calendar');
         await expect(page.locator('#cal-title')).toHaveText('December 2026');
         await expect(page.locator('#cal-agenda')).toContainText('Trip to the reserve');
         await expect(page.locator('#cal-agenda')).toContainText('Salida a la reserva'); // sin traducción, en español
         await expect(page.locator('#plan-form')).toContainText('Wednesday');
-        await page.goto('/campus.html#historial');
+        await page.goto('/campus.html#record');
         const file = await downloadBy(page, page.locator('[data-letter="campo"]'));
         expect(file.suggestedFilename()).toBe('solara-enrollment-campo.pdf');
         const text = await pdfText(file);

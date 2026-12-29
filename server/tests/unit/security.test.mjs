@@ -45,8 +45,8 @@ test('una cookie mal codificada cuenta como si no hubiera sesión', async () => 
 
 test('en producción, http:// se abre en https:// y no acepta datos; en tu computadora no cambia nada', async () => {
     const production = createEnv({ APP_ENV: 'production' });
-    const page = await worker.fetch(new Request('http://solarafieldschool.com/curso.html?curso=campo'), production, {});
-    assert.deepEqual([page.status, page.headers.get('Location')], [301, 'https://solarafieldschool.com/curso.html?curso=campo']);
+    const page = await worker.fetch(new Request('http://solarafieldschool.com/course.html?course=campo'), production, {});
+    assert.deepEqual([page.status, page.headers.get('Location')], [301, 'https://solarafieldschool.com/course.html?course=campo']);
     const data = await worker.fetch(new Request('http://solarafieldschool.com/api/auth/login', { method: 'POST', body: '{}' }), production, {});
     assert.equal(data.status, 403);
     for (const [env, origin] of [[createEnv(), 'http://solara.test'], [production, 'http://localhost:8787'], [production, 'http://127.0.0.1:8787'], [production, 'https://solarafieldschool.com']]) {
@@ -126,7 +126,7 @@ test('al cambiar el correo se cierran las sesiones, vencen los enlaces y el corr
     await users.updateUser(env, 'ana', before, updateUserRequest({ email: 'nueva@example.test' }, before));
     assert.deepEqual({ ...await one(env, "SELECT email, email_verified FROM users WHERE id = 'ana'") }, { email: 'nueva@example.test', email_verified: 0 });
     assert.equal(await count(env, "SELECT COUNT(*) AS n FROM sessions WHERE user_id = 'ana'"), 0);
-    await assert.rejects(resetPassword(env, { token: new URL(link).searchParams.get('restablecer'), password: 'otra-clave-123' }), { status: 400 });
+    await assert.rejects(resetPassword(env, { token: new URL(link).searchParams.get('reset'), password: 'otra-clave-123' }), { status: 400 });
 });
 
 test('dar un rol del equipo a una cuenta sin confirmar cierra el acceso de quien la creó y entrega un enlace nuevo', async () => {
@@ -140,7 +140,7 @@ test('dar un rol del equipo a una cuenta sin confirmar cierra el acceso de quien
     assert.equal(await count(env, "SELECT COUNT(*) AS n FROM sessions WHERE user_id = 'ana'"), 0);
     assert.equal(await count(env, "SELECT COUNT(*) AS n FROM user_identities WHERE user_id = 'ana'"), 0);
     await assert.rejects(login(env, '198.51.100.1', { email: 'ana@example.test', password: 'clave-de-ana-1' }), { status: 401 });
-    await resetPassword(env, { token: new URL(resetLink).searchParams.get('restablecer'), password: 'clave-elegida-9' });
+    await resetPassword(env, { token: new URL(resetLink).searchParams.get('reset'), password: 'clave-elegida-9' });
     assert.equal((await login(env, '198.51.100.1', { email: 'ana@example.test', password: 'clave-elegida-9' })).role, 'editor');
     // Una cuenta con el correo confirmado conserva su contraseña.
     await env.DB.prepare("UPDATE users SET role = 'student', email_verified = 1 WHERE id = 'ana'").run();
@@ -192,7 +192,7 @@ test('al cambiar el correo, el Google del correo anterior ya no entra; sin contr
     await env.DB.prepare("UPDATE users SET password_hash = 'disabled$x' WHERE id = 'ana'").run();
     const { resetLink, reason } = await change('otra@example.test');
     assert.equal(reason, 'email');
-    await resetPassword(env, { token: new URL(resetLink).searchParams.get('restablecer'), password: 'clave-elegida-9' });
+    await resetPassword(env, { token: new URL(resetLink).searchParams.get('reset'), password: 'clave-elegida-9' });
     assert.equal((await login(env, '198.51.100.1', { email: 'otra@example.test', password: 'clave-elegida-9' })).id, 'ana');
 });
 

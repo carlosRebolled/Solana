@@ -47,7 +47,7 @@ test('recorrido completo: pedir, confirmar, cambiar el enlace, terminar y volver
     assert.equal(JSON.stringify(seen).includes('Edi'), false, 'no se dice quién del equipo atiende');
     const [notice] = await bell(env, 'ana');
     assert.match(notice.body_en, /New York time/);
-    assert.equal(notice.link, './campus.html#chat/llamada');
+    assert.equal(notice.link, './campus.html#chat/call');
     await act(env, 'jefa', call.id, 'confirm', { link: 'https://meet.example.com/otra' });
     await act(env, 'jefa', call.id, 'confirm', { assigned_to: 'jefa' });
     assert.deepEqual(await kinds(env, 'ana'), ['confirmed', 'changed'], 'cambiar quién atiende no le avisa a la persona');

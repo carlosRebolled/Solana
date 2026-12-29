@@ -23,7 +23,7 @@ function folderNameOf(value, field) {
 // La carpeta que ya se lee con ese nombre, si hay una. Las del sitio cuentan en los dos idiomas: cada quien ve el panel en el suyo.
 const sameFolder = (folders, name) => folders.find((folder) => folderNames(folder.name).some((text) => text.toLowerCase() === name.toLowerCase()));
 
-// #/archivos (imágenes), #/archivos?tipo=videos y #/archivos?tipo=logos.
+// #/media (imágenes), #/media?type=videos y #/media?type=logos.
 const SECTION_OF = { videos: 'video', logos: 'logo' };
 export const index = ({ el, query }) => show(el, SECTION_OF[query.get('tipo')] ?? 'image', query);
 

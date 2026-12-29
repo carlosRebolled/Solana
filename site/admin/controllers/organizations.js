@@ -7,6 +7,7 @@ import { Courses } from '../models/catalog.js';
 import { tr } from '../core/language.js';
 import { PLANS } from '../../js/organization-plans.js';
 import { organizationAdvice, supportForm, supportTime } from '../views/advice.js';
+import { consentsView, rejectForm } from '../views/consents.js';
 import { inviteResult, organizationDetail, organizationForm, organizationsPage, planEnd } from '../views/organizations.js';
 
 const showInvite = ({ invited, already }) => {
@@ -27,9 +28,9 @@ function suggest(form) {
     plan.addEventListener('change', fill);
 }
 
-// Cuántas consultas esperan respuesta, para el número del menú: se pide con los demás y cambia al abrir la lista.
+// Cuántas consultas esperan respuesta y cuántos permisos, revisión, para el número del menú: se pide con los demás y cambia al abrir la lista.
 let onCount = null;
-const countAdvice = (list) => onCount?.(list.reduce((sum, row) => sum + (row.cases_waiting ?? 0), 0));
+const countAdvice = (list) => onCount?.(list.reduce((sum, row) => sum + (row.cases_waiting ?? 0) + (row.consents_waiting ?? 0), 0));
 export function watchAdvice(tell) {
     onCount = tell;
     Organizations.all().then(countAdvice, () => { /* sin el número, el menú funciona igual */ });
@@ -50,6 +51,26 @@ function openAdvice(organization, advice) {
         bindTime();
     } }));
     bindTime();
+}
+
+// Los permisos firmados: después de cada cambio la ventana se vuelve a dibujar con lo nuevo.
+function openConsents(organization, consents) {
+    const box = dialog(consentsView(organization, consents), { wide: true });
+    bindCopy(box.querySelector('.adm-dialog-body'));
+    const again = async (text) => { toast(text); refresh(); openConsents(organization, await Organizations.consents(organization.id)); };
+    box.querySelector('.adm-dialog-body').addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-consent-do]');
+        if (!button) return;
+        const row = consents.find((item) => item.id === button.closest('[data-consent]').dataset.consent);
+        const action = button.dataset.consentDo;
+        if (action === 'reject') return sheet(rejectForm(row), { onSubmit: async ({ reason }) => { await Organizations.reviewConsent(organization.id, row.id, { action, reason }); }, onSaved: () => again(tr('Guardado. La persona ya lo ve en su campus.', 'Saved. The person can see it in their campus.')) });
+        if (action === 'approve' && !await confirmAction(tr(`Se activa la cuenta de ${row.name} y recibe los cursos de su equipo. Firmó ${row.signedName}.`, `${row.name}’s account is activated and they get their team’s courses. Signed by ${row.signedName}.`), { label: tr('Aprobar permiso', 'Approve permission'), title: tr('¿Aprobar este permiso?', 'Approve this permission?'), danger: false })) return;
+        await busy(button, async () => {
+            if (action === 'approve') { await Organizations.reviewConsent(organization.id, row.id, { action }); return again(tr('Permiso aprobado. Ya se le avisó.', 'Permission approved. They’ve been told.')); }
+            const { sent } = await Organizations.sendConsent(organization.id, row.id);
+            return again(sent ? tr('Correo enviado. El enlace anterior ya no sirve.', 'Email sent. The previous link no longer works.') : tr('No salió ningún correo. Copia el enlace nuevo y mándaselo a la familia.', 'No email was sent. Copy the new link and send it to the family.'));
+        });
+    });
 }
 
 export async function index({ el, query }) {
@@ -80,6 +101,7 @@ export async function index({ el, query }) {
         const organization = list.find((item) => item.id === id);
         if (button.matches('[data-edit]')) return edit(organization);
         if (button.matches('[data-advice]')) return openWith(button, () => Organizations.advice(id), (advice) => openAdvice(organization, advice));
+        if (button.matches('[data-consents]')) return openWith(button, () => Organizations.consents(id), (consents) => openConsents(organization, consents));
         if (button.matches('[data-detail]')) return openWith(button, () => Organizations.find(id), (detail) => {
             dialog(organizationDetail(detail, courses), { onSubmit: async ({ email }) => { showInvite(await Organizations.inviteDirector(id, email)); refresh(); } });
             document.querySelectorAll('#organization-links, #organization-invitations').forEach(bindCopy);

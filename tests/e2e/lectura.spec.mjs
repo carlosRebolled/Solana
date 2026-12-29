@@ -2,7 +2,7 @@
 // formulario de Organizaciones.
 import { test, expect } from '@playwright/test';
 
-const ARTICLE = '/articulo.html?post=salida-de-campo-segura';
+const ARTICLE = '/article.html?post=salida-de-campo-segura';
 const speak = (page, language, extra = {}) => page.addInitScript(([value, store]) => {
     localStorage.setItem('solara-language', JSON.stringify([value]));
     for (const [key, text] of Object.entries(store)) if (localStorage.getItem(key) === null) localStorage.setItem(key, text);
@@ -75,7 +75,7 @@ test('blog sin resultados: dice qué se buscó, sin interpretar etiquetas, y vue
 
 test('carrito vacío: se agrega un curso ahí mismo, y al quitarlo vuelven los cursos', async ({ page }) => {
     await speak(page, 'en');
-    await page.goto('/pago.html');
+    await page.goto('/checkout.html');
     await expect(page.locator('#checkout-title')).toHaveText('Choose a course to enroll');
     await expect(page.locator('#checkout-form')).toBeHidden();
     await expect(page.locator('#order-total')).toBeHidden();
@@ -101,7 +101,7 @@ test.describe('formulario de Organizaciones', () => {
 
     test('una pregunta por pantalla: tocar una tarjeta avanza, cada una pide lo suyo y en la demostración avisa que no se envió', async ({ page }) => {
         await speak(page, 'en');
-        await page.goto('/organizaciones.html');
+        await page.goto('/organizations.html');
         await page.locator('#main').getByRole('link', { name: 'Tell us what you need' }).click();
         const form = page.locator('#org-form');
         await expect(form).toBeInViewport();
@@ -158,7 +158,7 @@ test.describe('formulario de Organizaciones', () => {
 
     test('con el teclado, las flechas recorren sin avanzar; lo respondido sigue al cambiar de idioma y al recargar, sin guardar nombre ni correo', async ({ page }) => {
         await speak(page, 'en');
-        await page.goto('/organizaciones.html');
+        await page.goto('/organizations.html');
         const form = page.locator('#org-form');
         const count = form.locator('.st-count');
         await form.locator('[name="kind"]').first().focus();
@@ -191,7 +191,7 @@ test.describe('formulario de Organizaciones', () => {
 
     test('«Preguntar por las becas» llega con esa respuesta marcada', async ({ page }) => {
         await speak(page, 'es');
-        await page.goto('/organizaciones.html');
+        await page.goto('/organizations.html');
         await page.getByRole('link', { name: 'Preguntar por las becas' }).click();
         await expect(page.locator('#org-form [name="interest"]:checked')).toHaveValue('scholarships');
         await expect(page.locator('#org-form .st-count')).toHaveText('Paso 1 de 5');
@@ -201,7 +201,7 @@ test.describe('formulario de Organizaciones', () => {
         for (const [width, height, big] of [[390, 664], [1280, 600], [320, 640, true]]) {
             await page.setViewportSize({ width, height });
             await speak(page, 'es');
-            await page.goto('/organizaciones.html');
+            await page.goto('/organizations.html');
             if (big) await page.evaluate(() => { document.documentElement.setAttribute('data-a11y-scale', ''); document.documentElement.style.setProperty('--a11y-scale', '1.75'); });
             const form = page.locator('#org-form');
             const bar = async () => { const box = await page.locator('.d-top').boundingBox(); return box.y + box.height; };
@@ -231,7 +231,7 @@ test.describe('formulario de Organizaciones', () => {
 
     test('un correo mal escrito no se queda con el toque en «Atrás»', async ({ page }) => {
         await speak(page, 'es');
-        await page.goto('/organizaciones.html');
+        await page.goto('/organizations.html');
         const form = page.locator('#org-form');
         await card(form, 'Campamento').click();
         await card(form, 'Hasta 10').click();
@@ -249,7 +249,7 @@ test.describe('formulario de Organizaciones', () => {
     test('sin JavaScript se ve entero y da el correo', async ({ browser, baseURL }) => {
         const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
         const page = await context.newPage();
-        await page.goto('/organizaciones.html');
+        await page.goto('/organizations.html');
         await expect(page.locator('#org-form legend')).toHaveCount(5);
         for (const legend of await page.locator('#org-form legend').all()) await expect(legend).toBeVisible();
         await expect(page.locator('#org-form noscript a, #org-form p a[href^="mailto:"]').first()).toBeVisible();
@@ -269,7 +269,7 @@ test.describe('formulario de Organizaciones', () => {
             await route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="solara-env" content="production">') });
         });
         await speak(page, 'es');
-        await page.goto('/organizaciones.html');
+        await page.goto('/organizations.html');
         const form = page.locator('#org-form');
         await card(form, 'Campamento').click();
         await card(form, 'Hasta 10').click();

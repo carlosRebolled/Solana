@@ -1,4 +1,4 @@
-// Libreta de cada curso (textarea[data-note] en el aula, en clase.html y en «Mis notas»). Guarda mientras se
+// Libreta de cada curso (textarea[data-note] en el aula, en lesson.html y en «Mis notas»). Guarda mientras se
 // escribe, no deja nada sin guardar al salir y dice la verdad sobre dónde quedó la nota ([data-note-status]):
 // en la demostración, en este navegador; con servidor, en la cuenta (backend.js avisa cómo va el envío).
 // Si la misma libreta cambia en otra pestaña o en otro dispositivo, lo nuevo aparece aquí aunque se esté escribiendo:

@@ -90,7 +90,7 @@ await step('el catálogo sale de la base de datos', async () => {
 });
 
 await step('inicio rápido: Google lleva a su página con una cookie temporal; sin claves vuelve con el motivo', async () => {
-    const started = await anon.call('GET', '/api/auth/oauth/google?volver=./campus.html&lang=es');
+    const started = await anon.call('GET', '/api/auth/oauth/google?next=./campus.html&lang=es');
     assert.equal(started.status, 302);
     const target = new URL(started.headers.get('location'));
     assert.equal(target.origin, 'https://accounts.google.com');
@@ -555,7 +555,7 @@ await step('admin: no puede quitarse su propio rol', async () => {
 await step('admin: enlace para restablecer contraseña funciona una sola vez', async () => {
     const link = await admin.call('POST', `/api/admin/users/${studentId}/reset-link`);
     assert.equal(link.status, 201);
-    const token = new URL(link.data.resetLink).searchParams.get('restablecer');
+    const token = new URL(link.data.resetLink).searchParams.get('reset');
     const r = await anon.call('POST', '/api/auth/reset', { token, password: 'Nueva-clave-2027' });
     assert.equal(r.status, 200);
     const again = await anon.call('POST', '/api/auth/reset', { token, password: 'Nueva-clave-2028' });
@@ -690,7 +690,7 @@ await step('admin: borrar curso de prueba (archivar si tiene ventas)', async () 
 });
 
 await step('páginas: marca del entorno local, CSP y redirección de cursos nuevos', async () => {
-    const page = await fetch(`${base}/catalogo.html`, { redirect: 'follow' });
+    const page = await fetch(`${base}/catalog.html`, { redirect: 'follow' });
     const html = await page.text();
     assert.ok(html.includes('<meta name="solara-env" content="development">'));
     assert.ok(page.headers.get('content-security-policy')?.includes("default-src 'self'"));
@@ -699,10 +699,11 @@ await step('páginas: marca del entorno local, CSP y redirección de cursos nuev
     assert.ok(moved.headers.get('location').endsWith('/cursos/campo'));
     const course = await fetch(`${base}/cursos/campo`, { redirect: 'follow' });
     assert.equal(course.status, 200);
-    assert.ok((await course.text()).includes('<base href="../">'));
+    assert.ok(course.url.endsWith('/es/courses/fieldwork-fundamentals'), 'la dirección en español lleva a la de ahora');
+    assert.ok((await course.text()).includes('<base href="../../">'));
     const redirect = await fetch(`${base}/cursos/no-existe`, { redirect: 'manual' });
     assert.equal(redirect.status, 302);
-    assert.ok(redirect.headers.get('location').endsWith('/curso.html?curso=no-existe'));
+    assert.ok(redirect.headers.get('location').endsWith('/course.html?course=no-existe'));
     const adminPage = await fetch(`${base}/admin`, { redirect: 'follow' });
     assert.equal(adminPage.headers.get('x-robots-tag'), 'noindex, nofollow');
 });

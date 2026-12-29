@@ -207,20 +207,20 @@ export function tasks(state = creditState()) {
     return [
         { id: 'referral', icon: 'users', credits: rules.referrer, title: tr('Invita a un amigo', 'Invite a friend'),
             text: tr(`Cuando compre su primer curso, tú recibes ${creditsText(rules.referrer)} y tu amigo ${creditsText(rules.referred)}.`, `When they buy their first course, you get ${creditsText(rules.referrer)} and your friend gets ${creditsText(rules.referred)}.`),
-            done: times('referrer'), repeat: true, href: '#creditos/invitar' },
+            done: times('referrer'), repeat: true, href: '#credits/invite' },
         { id: 'profile', icon: 'user', credits: rules.profile, title: tr('Completa tu perfil', 'Complete your profile'),
             text: tr('Nombre, cómo te describes, país, «Sobre ti» y al menos un interés.', 'Name, how you describe yourself, country, “About you” and at least one interest.'),
-            done: times('profile'), href: '#perfil' },
+            done: times('profile'), href: '#profile' },
         { id: 'lesson', icon: 'check', credits: rules.lesson, title: tr('Termina clases', 'Finish lessons'),
-            text: tr(`${creditsText(rules.lesson)} ${each}, en tus cursos.`, `${creditsText(rules.lesson)} each, in your courses.`), done: times('lesson'), repeat: true, href: '#cursos' },
+            text: tr(`${creditsText(rules.lesson)} ${each}, en tus cursos.`, `${creditsText(rules.lesson)} each, in your courses.`), done: times('lesson'), repeat: true, href: '#courses' },
         { id: 'course', icon: 'award', credits: rules.course, title: tr('Termina un curso', 'Finish a course'),
-            text: tr('Al completar todas sus clases también obtienes tu certificado de finalización.', 'Completing every lesson also gets you your certificate of completion.'), done: times('course'), repeat: true, href: '#cursos' },
+            text: tr('Al completar todas sus clases también obtienes tu certificado de finalización.', 'Completing every lesson also gets you your certificate of completion.'), done: times('course'), repeat: true, href: '#courses' },
         { id: 'streak', icon: 'flame', credits: rules.streak, title: tr('Estudia 7 días seguidos', 'Study 7 days in a row'),
-            text: tr('Cuenta cada día con una clase terminada o al menos 30 segundos de video.', 'Each day with a finished lesson or at least 30 seconds of video counts.'), done: times('streak'), repeat: true, href: '#progreso' },
+            text: tr('Cuenta cada día con una clase terminada o al menos 30 segundos de video.', 'Each day with a finished lesson or at least 30 seconds of video counts.'), done: times('streak'), repeat: true, href: '#progress' },
         { id: 'review', icon: 'star', credits: rules.review, title: tr('Opina sobre un curso terminado', 'Review a finished course'),
-            text: tr('Tu opinión nos ayuda a mejorar. Una vez por curso.', 'Your review helps us improve. Once per course.'), done: times('review'), repeat: true, href: '#certificados' },
+            text: tr('Tu opinión nos ayuda a mejorar. Una vez por curso.', 'Your review helps us improve. Once per course.'), done: times('review'), repeat: true, href: '#certificates' },
         { id: 'purchase', icon: 'receipt', credits: null, title: tr('Compra un curso', 'Buy a course'),
-            text: tr(`El ${rules.purchasePercent} % de lo que pagas vuelve en créditos para tu próximo curso.`, `${rules.purchasePercent}% of what you pay comes back as credits for your next course.`), done: times('purchase'), repeat: true, href: '#catalogo' }
+            text: tr(`El ${rules.purchasePercent} % de lo que pagas vuelve en créditos para tu próximo curso.`, `${rules.purchasePercent}% of what you pay comes back as credits for your next course.`), done: times('purchase'), repeat: true, href: '#catalog' }
     ].filter((task) => task.id === 'purchase' ? rules.purchasePercent > 0 : task.credits > 0);
 }
 

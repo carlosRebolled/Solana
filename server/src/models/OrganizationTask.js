@@ -1,6 +1,6 @@
 // Modelo OrganizationTask (tablas organization_tasks y organization_task_marks): la lista de preparación de un equipo y quién marcó cada cosa.
 // A quién le toca: a quien está en el equipo sin dirigirlo y es de ese grupo, si es de uno.
-const TAKERS = "m.organization_id = t.organization_id AND m.left_at IS NULL AND m.role = 'staff' AND (t.team_group IS NULL OR m.team_group = t.team_group)";
+const TAKERS = "m.organization_id = t.organization_id AND m.left_at IS NULL AND m.waiting = 0 AND m.role = 'staff' AND (t.team_group IS NULL OR m.team_group = t.team_group)";
 const ORDER = "ORDER BY t.due_on IS NULL, t.due_on, t.created_at, t.id";
 
 export const OrganizationTask = {

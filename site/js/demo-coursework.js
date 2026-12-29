@@ -277,7 +277,7 @@ export const demoStudentWork = {
 export function demoWorkNotices(who, titles) {
     const data = readDemoWork();
     const tomorrow = addDays(schoolDay(new Date().toISOString()), 1);
-    const link = (row) => `#tarea/${row.id}`;
+    const link = (row) => `#assignment/${row.id}`;
     return data.assignments.filter((row) => row.status === 'published' && who.courses.has(row.course_id)).flatMap((row) => {
         const rows = rowsOf(data, row.id, who.id);
         const notices = [];

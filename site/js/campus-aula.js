@@ -1,4 +1,4 @@
-// Piezas del aula (#curso/<curso>/<clase>): la portada de cada clase, la nota rápida dentro del reproductor, los puntos de las
+// Piezas del aula (#course/<curso>/<clase>): la portada de cada clase, la nota rápida dentro del reproductor, los puntos de las
 // notas en la barra del video, el panel de al lado (temario, tareas y notas), «solo el video y mis notas» y corregir una nota.
 // La página la arma campus.js; el final de la clase y del curso, campus-finish.js. Estilos: css/campus-aula.css.
 import { $, tr, esc, courseText, levelText, lessonsText, formatDuration } from './ui.js';
@@ -49,7 +49,7 @@ export function closedCourse(course, { icon, href, save }) {
                 <p>${tr('Este curso no está en tu cuenta todavía.', 'This course is not in your account yet.')} ${esc(text.description)}</p>
                 <p class="course-door-meta">${own.join(' · ')}</p>
                 <div class="course-door-actions"><a class="btn btn-primary" href="${href}">${isForSale(course) ? tr('Ver el curso y matricularme', 'View the course and enroll') : tr('Ver el curso y avisarme', 'View the course and get notified')}</a>${save}</div>
-                <p class="course-door-links">${sample >= 0 ? `<a class="campus-more" href="./clase.html?curso=${encodeURIComponent(course.id)}&clase=${sample + 1}">${icon('playFill')} ${tr('Ver la clase de muestra', 'Watch the sample lesson')}</a>` : ''}<a class="campus-more" href="#cursos">${tr('Volver a Mis cursos', 'Back to My courses')}</a></p></div></article>
+                <p class="course-door-links">${sample >= 0 ? `<a class="campus-more" href="./lesson.html?course=${encodeURIComponent(course.id)}&lesson=${sample + 1}">${icon('playFill')} ${tr('Ver la clase de muestra', 'Watch the sample lesson')}</a>` : ''}<a class="campus-more" href="#courses">${tr('Volver a Mis cursos', 'Back to My courses')}</a></p></div></article>
         ${text.lessons.length ? `<section class="campus-panel course-door-plan" aria-labelledby="door-title"><h2 id="door-title">${tr('Lo que verás en este curso', 'What you will see in this course')}</h2>
             <ol>${text.lessons.map(([title, summary], position) => `<li><span class="course-door-no" aria-hidden="true">${position + 1}</span><span><strong>${esc(title)}</strong><small>${esc(summary)}</small></span></li>`).join('')}</ol></section>` : ''}`;
 }

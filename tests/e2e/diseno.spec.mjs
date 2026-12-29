@@ -7,7 +7,7 @@ import { mockServer } from './pago-server.mjs';
 const writeToUs = async (page) => { await page.locator('#home-feedback .feedback-kind').first().click(); await page.locator('#home-feedback [data-step-next]').click(); await expect(page.locator('#home-feedback textarea')).toBeVisible(); };
 
 const themes = ['dark', 'light', 'black', 'brown'];
-const PUBLIC = ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/organizaciones.html', '/certificado.html', '/login.html', '/pago.html', '/privacidad.html', '/condiciones.html'];
+const PUBLIC = ['/', '/catalog.html', '/es/courses/fieldwork-fundamentals.html', '/blog.html', '/article.html?post=cuaderno-de-campo', '/organizations.html', '/certificate.html', '/login.html', '/checkout.html', '/privacy.html', '/terms.html'];
 
 // Deja elegidos el modo, los ajustes de accesibilidad y el idioma antes de abrir la página.
 const prefer = (page, { theme = 'dark', a11y = null, lang = 'es' } = {}) => page.addInitScript(({ theme, a11y, lang }) => {
@@ -53,8 +53,8 @@ for (const theme of themes) {
     test(`alto contraste (${theme}): cambian de verdad los colores del sitio y todo se lee a 7:1 o más`, async ({ page }) => {
         const places = [
             ['/', ['.d-top', 'h1', '#main-navigation a', '.site-footer a', '.home-quote-card']],
-            ['/catalogo.html', ['h1', '.d-login', '.course-row-body h3', '.cat-group-head h2', '.cat-field input']],
-            ['/cursos/campo.html', ['.buy-card', '#buy-price', '#buy-now', '#add-course']],
+            ['/catalog.html', ['h1', '.d-login', '.course-row-body h3', '.cat-group-head h2', '.cat-field input']],
+            ['/es/courses/fieldwork-fundamentals.html', ['.buy-card', '#buy-price', '#buy-now', '#add-course']],
             ['/login.html', ['.auth-input', '.auth-field', 'button[type="submit"]']]
         ];
         await prefer(page, { theme });
@@ -77,10 +77,10 @@ for (const theme of themes) {
         await asStudent(page);
         await open(page, '/campus.html');
         for (const [name, box] of Object.entries(await paint(page, ['#campus-site-link', '#campus-side', '#campus-main', 'h1', '.campus-card-body h3']))) expect(box?.text, name).toBeGreaterThanOrEqual(7);
-        await open(page, '/clase.html?curso=campo');
+        await open(page, '/lesson.html?course=campo');
         await expect(page.locator('.ws-outline')).toBeVisible();
         for (const [name, box] of Object.entries(await paint(page, ['h1', '.ws-outline', '.aula-box']))) expect(box?.text, name).toBeGreaterThanOrEqual(7);
-        await open(page, '/catalogo.html');
+        await open(page, '/catalog.html');
         await page.locator('#settings-toggle').click();
         expect((await paint(page, ['#settings-panel']))['#settings-panel'].text).toBeGreaterThanOrEqual(7);
         await page.keyboard.press('Escape');
@@ -94,10 +94,10 @@ for (const theme of themes) {
         for (const [route, list, before] of [
             ['/', ['#home-feedback textarea'], writeToUs],
             ['/', ['#home-feedback input[type="email"]'], async (page) => { await writeToUs(page); await page.locator('#home-feedback textarea').fill('Una pregunta sobre los cursos.'); await page.locator('#home-feedback [data-step-next]').click(); }],
-            ['/catalogo.html', ['.cat-field input', '.cat-field select', '.d-search-field']],
+            ['/catalog.html', ['.cat-field input', '.cat-field select', '.d-search-field']],
             ['/login.html', ['#login-email']],
             ['/blog.html', ['.blog-search', '.blog-newsletter-fields input']],
-            ['/certificado.html', ['.verify-row input']]
+            ['/certificate.html', ['.verify-row input']]
         ]) {
             await open(page, route);
             await before?.(page);
@@ -111,7 +111,7 @@ for (const theme of themes) {
 }
 
 test('estados: rojo, verde y naranja del manual, y en Claro oscurecidos para que se lean', async ({ page }) => {
-    await page.goto('/catalogo.html');
+    await page.goto('/catalog.html');
     const read = (theme) => page.evaluate((theme) => { document.documentElement.dataset.theme = theme; const s = getComputedStyle(document.documentElement); return ['danger', 'success', 'warning'].map((name) => s.getPropertyValue(`--d-${name}`).trim().toUpperCase()); }, theme);
     for (const theme of ['dark', 'black', 'brown']) expect(await read(theme), theme).toEqual(['#F87171', '#4ADE80', '#FB923C']);
     expect(await read('light')).toEqual(['#B3261E', '#1B6E3C', '#9A4A0B']);
@@ -137,7 +137,7 @@ for (const [lang, widths] of [['es', [990, 1010, 1024, 1035]], ['en', [915, 940,
         await prefer(page, { lang });
         for (const width of widths) {
             await page.setViewportSize({ width, height: 800 });
-            await open(page, '/catalogo.html');
+            await open(page, '/catalog.html');
             const seen = await page.evaluate(() => new Promise((done) => {
                 let changes = 0; let most = 0;
                 const watch = new MutationObserver((list) => { changes += list.length; });
@@ -155,7 +155,7 @@ test('«Ir al contenido» se ve entero al llegar con el teclado, por encima del 
     await prefer(page);
     for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 800 });
-        for (const route of ['/', '/catalogo.html', '/blog.html', '/cursos/campo.html', '/login.html', '/pago.html']) {
+        for (const route of ['/', '/catalog.html', '/blog.html', '/es/courses/fieldwork-fundamentals.html', '/login.html', '/checkout.html']) {
             await open(page, route);
             const skip = page.locator('.skip');
             await skip.focus();
@@ -174,7 +174,7 @@ test('pie: al final de la página nada tapa la línea legal, tampoco la barra de
     await prefer(page);
     for (const width of [320, 390, 768, 1280, 1440, 1920]) {
         await page.setViewportSize({ width, height: 800 });
-        for (const route of ['/', '/catalogo.html', '/cursos/campo.html']) {
+        for (const route of ['/', '/catalog.html', '/es/courses/fieldwork-fundamentals.html']) {
             await open(page, route);
             await toEnd(page);
             const covered = await page.evaluate(() => {
@@ -194,7 +194,7 @@ test('pie: al final de la página nada tapa la línea legal, tampoco la barra de
 
 test('curso: al bajar con Tab por el pie, lo enfocado no queda detrás de la barra de compra', async ({ page }) => {
     await prefer(page);
-    await open(page, '/cursos/campo.html');
+    await open(page, '/es/courses/fieldwork-fundamentals.html');
     // Desde el final del contenido, con el pie todavía fuera de la pantalla: el navegador baja lo justo en cada Tab.
     await page.locator('main :is(a, button):visible').last().focus();
     let checked = 0;
@@ -217,7 +217,7 @@ test('pie: enlaces, redes y contacto van en una sola fila desde 1090 px', async 
         await prefer(page, { lang });
         for (const width of [1090, 1280, 1440, 1920]) {
             await page.setViewportSize({ width, height: 800 });
-            await open(page, '/catalogo.html');
+            await open(page, '/catalog.html');
             const [links, contact] = await page.evaluate(() => ['.d-footer-links', '.d-footer-contact'].map((s) => { const { left, right, top, bottom } = document.querySelector(s).getBoundingClientRect(); return { left, right, top, bottom }; }));
             expect(contact.top, `${lang} ${width} px`).toBeLessThan(links.bottom);
             expect(contact.left, `${lang} ${width} px`).toBeGreaterThanOrEqual(links.right);
@@ -230,13 +230,13 @@ test('encabezado: en el celular los botones no tocan el borde y en pantallas muy
     await prefer(page);
     for (const width of [320, 390, 620]) {
         await page.setViewportSize({ width, height: 800 });
-        await open(page, '/catalogo.html');
+        await open(page, '/catalog.html');
         const gap = await page.evaluate(() => { const top = document.querySelector('.d-top').getBoundingClientRect().top; return Math.min(...[...document.querySelectorAll('.d-brand img, .d-nav .nav-actions > *, .d-nav .d-search-field')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().top - top)); });
         expect(gap, `${width} px`).toBeGreaterThanOrEqual(8);
     }
     for (const [width, height] of [[320, 256], [844, 390]]) {
         await page.setViewportSize({ width, height });
-        await open(page, '/cursos/campo.html');
+        await open(page, '/es/courses/fieldwork-fundamentals.html');
         await page.evaluate(() => scrollTo({ top: 2100, behavior: 'instant' }));
         await expect(page.locator('.sticky-buy')).toHaveAttribute('data-visible', 'true');
         await page.waitForTimeout(400);
@@ -250,7 +250,7 @@ test('encabezado: en el celular los botones no tocan el borde y en pantallas muy
 
 test('Configuración: se cierra al salir con Tab y sigue abierta después de elegir', async ({ page }) => {
     await prefer(page);
-    await open(page, '/catalogo.html');
+    await open(page, '/catalog.html');
     const panel = page.locator('#settings-panel');
     await page.locator('#settings-toggle').click();
     await panel.locator('[data-group="text"] [data-value="large"]').click();
@@ -265,7 +265,7 @@ test('Configuración: se cierra al salir con Tab y sigue abierta después de ele
 test('curso a 900 px: la vista previa y la compra van lado a lado, sin media pantalla vacía', async ({ page }) => {
     await prefer(page);
     await page.setViewportSize({ width: 900, height: 900 });
-    for (const route of ['/cursos/campo.html', '/cursos/sendero.html']) {
+    for (const route of ['/es/courses/fieldwork-fundamentals.html', '/es/courses/reading-the-landscape.html']) {
         await open(page, route);
         const [side, preview, buy] = await page.evaluate(() => ['.course-hero-side', '.lesson-preview', '.buy-card'].map((s) => { const { left, right, top, width } = document.querySelector(s).getBoundingClientRect(); return { left, right, top, width }; }));
         expect(side.width, route).toBeGreaterThan(780);
@@ -284,14 +284,14 @@ test('en computadora no queda media pantalla vacía: curso, relacionados, catál
     };
     for (const width of [1100, 1366, 1920]) {
         await page.setViewportSize({ width, height: 900 });
-        for (const route of ['/cursos/campo.html', '/cursos/biodiversidad.html']) {
+        for (const route of ['/es/courses/fieldwork-fundamentals.html', '/es/courses/observing-biodiversity.html']) {
             await open(page, route);
             const [includes, side] = [await box('.cd-includes'), await box('.course-hero-side')];
             expect(includes.right, `${route} a ${width} px`).toBeLessThanOrEqual(side.left);
             expect(Math.abs(includes.bottom - side.bottom), `${route} a ${width} px`).toBeLessThanOrEqual(2);
             await lastFills('#related-courses');
         }
-        await open(page, '/catalogo.html');
+        await open(page, '/catalog.html');
         await expect(page.locator('.course-row').first()).toBeVisible();
         for (const grid of await page.locator('.course-row-grid').all()) {
             const [row, last] = await grid.evaluate((node) => [node, node.lastElementChild].map((item) => item.getBoundingClientRect().right));
@@ -301,7 +301,7 @@ test('en computadora no queda media pantalla vacía: curso, relacionados, catál
         await expect(page.locator('.blog-latest .editorial-card').first()).toBeVisible();
         await lastFills('.blog-latest .editorial-grid');
         // Organizaciones usa el mismo ancho que el encabezado del sitio.
-        await open(page, '/organizaciones.html');
+        await open(page, '/organizations.html');
         const [photo, cards] = [await box('.org-hero-photo'), await box('.org-cards')];
         expect(Math.abs(photo.right - cards.right), `organizaciones a ${width} px`).toBeLessThanOrEqual(2);
         expect(cards.width, `organizaciones a ${width} px`).toBeGreaterThan(Math.min(width, 1600) * 0.88);
@@ -313,7 +313,7 @@ test('campus: «Mis créditos» cabe en un celular angosto', async ({ page }) =>
     await asStudent(page);
     for (const width of [320, 344, 390]) {
         await page.setViewportSize({ width, height: 800 });
-        await open(page, '/campus.html#creditos');
+        await open(page, '/campus.html#credits');
         await expect(page.locator('.credits-top')).toBeVisible();
         expect(await overflow(page), `${width} px`).toBeLessThanOrEqual(0);
     }
@@ -322,7 +322,7 @@ test('campus: «Mis créditos» cabe en un celular angosto', async ({ page }) =>
 test('créditos en Claro: ningún fondo es blanco puro y el recuadro se distingue de la tarjeta', async ({ page }) => {
     await prefer(page, { theme: 'light' });
     await asStudent(page);
-    await open(page, '/campus.html#creditos');
+    await open(page, '/campus.html#credits');
     const box = await paint(page, ['.rw-card', '.rw-hero', '.rw-pill']);
     for (const [name, value] of Object.entries(box)) if (value) expect(value.background, name).not.toBe('rgb(255, 255, 255)');
     expect(box['.rw-card'].background).toBe('rgb(243, 245, 237)');
@@ -331,7 +331,7 @@ test('créditos en Claro: ningún fondo es blanco puro y el recuadro se distingu
 
 test('Ayuda en Claro: se lee el título de la ventana', async ({ page }) => {
     await prefer(page, { theme: 'light' });
-    await open(page, '/catalogo.html');
+    await open(page, '/catalog.html');
     await page.locator('.help-bubble').click();
     expect((await paint(page, ['.help-header h2']))['.help-header h2'].text).toBeGreaterThanOrEqual(4.5);
 });
@@ -345,7 +345,7 @@ for (const [width, scale] of [[1440, 1], [390, 2]]) {
         await prefer(page);
         const blurry = [];
         let measured = 0;
-        for (const route of ['/', '/catalogo.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo']) {
+        for (const route of ['/', '/catalog.html', '/es/courses/fieldwork-fundamentals.html', '/blog.html', '/article.html?post=cuaderno-de-campo']) {
             await open(page, route);
             const found = await page.evaluate(async () => {
                 const list = [];
@@ -377,7 +377,7 @@ for (const [width, scale] of [[1440, 1], [390, 2]]) {
 test('pago: el resumen va antes del formulario en el celular y a su derecha en computadora', async ({ page }) => {
     await prefer(page);
     await page.addInitScript(() => localStorage.setItem('solara-demo-cart', '["campo"]')); // vacío, en su lugar salen los cursos
-    await open(page, '/pago.html');
+    await open(page, '/checkout.html');
     const boxes = () => Promise.all(['.co-summary', '#checkout-form'].map((selector) => page.locator(selector).boundingBox()));
     await page.setViewportSize({ width: 390, height: 844 });
     let [summary, form] = await boxes();
@@ -415,7 +415,7 @@ test('letra al 175 %: ni los títulos del celular ni los enlaces del pie se part
         const [top, arrow, card] = await page.evaluate(() => ['.home-quotes-note', '.home-quote-arrow.is-next', '.home-quote-card'].map((s) => { const { top, bottom } = document.querySelector(s).getBoundingClientRect(); return { top, bottom }; }));
         expect(arrow.top, lang).toBeGreaterThanOrEqual(top.bottom);
         expect(arrow.bottom, lang).toBeLessThanOrEqual(card.top);
-        for (const [width, path] of [[390, '/404.html'], [360, '/404.html'], [390, '/organizaciones.html']]) {
+        for (const [width, path] of [[390, '/404.html'], [360, '/404.html'], [390, '/organizations.html']]) {
             await page.setViewportSize({ width, height: 844 });
             await open(page, path);
             expect(await brokenWords(page, '.org-hero h1'), `${lang} ${path} a ${width} px`).toEqual([]);
@@ -467,14 +467,14 @@ test('inicio rápido: «Microsoft» no toca el borde de su botón en celular ni 
 
 test('certificado: un diploma de muestra enseña dónde está el folio, en los dos idiomas', async ({ page }) => {
     await prefer(page);
-    await open(page, '/certificado.html');
+    await open(page, '/certificate.html');
     await expect(page.getByRole('img', { name: 'Ejemplo de certificado: el folio está abajo, a la derecha de la fecha' })).toBeVisible();
     // En el celular el folio de la muestra no se alcanza a leer: la explicación está a la vista.
     await expect(page.locator('.verify-sample .verify-note')).toHaveText('El folio está abajo, a la derecha de la fecha.');
     await expect(page.locator('#verify-form #verify-code')).toBeVisible();
     // La página lateral cambia el idioma: la muestra se vuelve a dibujar, una sola vez.
     await page.addInitScript(() => localStorage.setItem('solara-language', '["en"]'));
-    await open(page, '/certificado.html');
+    await open(page, '/certificate.html');
     await expect(page.getByRole('img', { name: /^Sample certificate/ })).toHaveCount(1);
 });
 

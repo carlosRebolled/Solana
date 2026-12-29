@@ -31,11 +31,11 @@ const columnsGap = (page) => page.evaluate(() => Math.abs(document.querySelector
 test.describe('inicio', () => {
     test('sin cursos: invita a elegir el primero, con lámina, y no muestra «Sigue aprendiendo» vacío', async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
-        await openCampus(page, '#inicio', { enrollments: [], purchases: [] });
+        await openCampus(page, '#home', { enrollments: [], purchases: [] });
         await expect(page.locator('.campus-hello .has-plate')).toContainText('Elige tu primer curso');
         await expect(page.locator('.campus-hello .plate')).toHaveCount(1);
         await expect(page.locator('#campus-main .plate')).toHaveCount(1); // una por página
-        await expect(page.locator('.campus-hello .has-plate .btn')).toHaveAttribute('href', '#catalogo');
+        await expect(page.locator('.campus-hello .has-plate .btn')).toHaveAttribute('href', '#catalog');
         await expect(page.locator('.home-main .reco-card').first()).toBeVisible();
         await expect(page.locator('.home-steps li')).toHaveCount(4);
         await expect(page.locator('.campus-side-courses')).toBeHidden();
@@ -43,13 +43,13 @@ test.describe('inicio', () => {
     });
 
     test('los pendientes van antes que lo nuevo y la ruta de arriba no corta la sección en ningún ancho', async ({ page }) => {
-        await openDemo(page, '#inicio', progress('campo:0'));
+        await openDemo(page, '#home', progress('campo:0'));
         const top = (selector) => page.locator(selector).evaluate((node) => node.getBoundingClientRect()).then(({ x, y }) => y * 10000 + x);
         for (const width of [768, 1280, 1440]) {
             await page.setViewportSize({ width, height: 900 });
             expect(await top('.home-todo'), String(width)).toBeLessThan(await top('#campus-news'));
         }
-        await page.goto('/campus.html#historial');
+        await page.goto('/campus.html#record');
         for (const width of [700, 901, 1024, 1280, 1440]) {
             await page.setViewportSize({ width, height: 900 });
             const now = page.locator('#campus-crumbs strong');
@@ -61,55 +61,55 @@ test.describe('inicio', () => {
 
     test('a medio curso: las columnas terminan juntas y el sendero dice dónde se está y qué sigue', async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
-        await openDemo(page, '#inicio', progress('campo:0'));
+        await openDemo(page, '#home', progress('campo:0'));
         await expect(page.locator('.campus-resume')).toContainText('Clase 2');
         const stops = page.locator('.trail li');
         await expect(stops.nth(0)).toHaveAttribute('data-state', 'here');
         await expect(stops.nth(1)).toHaveAttribute('data-state', 'next');
-        await expect(stops.nth(1).getByRole('link')).toHaveAttribute('href', '#catalogo/biodiversidad');
+        await expect(stops.nth(1).getByRole('link')).toHaveAttribute('href', '#catalog/biodiversidad');
         await expect(page.locator('.reco-card').first()).toContainText('Sigue en tu ruta');
         expect(await columnsGap(page)).toBeLessThan(2);
     });
 
     test('todo terminado: la primera caja muestra el certificado y el curso que sigue, sin repetirlo en «Para ti»', async ({ page }) => {
-        await openDemo(page, '#inicio', finished);
+        await openDemo(page, '#home', finished);
         const card = page.locator('#home-finish');
         // Falta el examen: se dice, y el botón principal lleva ahí. Nada promete todavía el certificado.
         await expect(card).toContainText('Para tu certificado falta aprobar: Ejemplo: quiz del cuaderno de campo');
-        await expect(card.getByRole('link', { name: 'Ir al examen' })).toHaveAttribute('href', /^#tareas\//);
+        await expect(card.getByRole('link', { name: 'Ir al examen' })).toHaveAttribute('href', /^#assignments\//);
         await expect(card.locator('canvas')).toHaveCount(0);
         await expect(page.locator('#campus-main')).not.toContainText('descargar');
         await passExam(page);
-        await page.goto('/campus.html?ir=1#inicio');
+        await page.goto('/campus.html?ir=1#home');
         await expect(card).toContainText('Fundamentos de trabajo de campo');
         await expect(card.locator('canvas')).toBeVisible();
-        await expect(card.getByRole('link', { name: 'Ver certificados' })).toHaveAttribute('href', '#certificados');
+        await expect(card.getByRole('link', { name: 'Ver certificados' })).toHaveAttribute('href', '#certificates');
         await expect(card.locator('.finish-next')).toContainText('Observación de biodiversidad');
         await expect(page.locator('.reco-card', { hasText: 'Observación de biodiversidad' })).toHaveCount(0);
         await expect(page.locator('.trail li').first()).toHaveAttribute('data-state', 'done');
     });
 
     test('con cuenta real, la tarjeta se completa al llegar el certificado sin recargar', async ({ page }) => {
-        await openCampus(page, '#inicio', { state: finished, certificates: [certificate('campo')] });
+        await openCampus(page, '#home', { state: finished, certificates: [certificate('campo')] });
         await expect(page.locator('#home-finish canvas')).toBeVisible();
         await expect(page.locator('#stat-certificates')).toContainText('1');
     });
 
     test('un certificado anulado no se muestra: va la foto del curso', async ({ page }) => {
-        await openCampus(page, '#inicio', { state: finished, certificates: [certificate('campo', { revoked: true, revokedAt: new Date().toISOString() })] });
+        await openCampus(page, '#home', { state: finished, certificates: [certificate('campo', { revoked: true, revokedAt: new Date().toISOString() })] });
         await expect(page.locator('#home-finish > img')).toBeVisible();
         await expect(page.locator('#home-finish canvas')).toHaveCount(0);
     });
 
     test('solo con un curso reservado: dice cuándo abre y lleva al temario', async ({ page }) => {
-        await openCampus(page, '#inicio', { enrollments: [owned('biodiversidad')], purchases: [] });
+        await openCampus(page, '#home', { enrollments: [owned('biodiversidad')], purchases: [] });
         await expect(page.locator('#home-waiting')).toContainText('Abre el');
-        await expect(page.locator('#home-waiting').getByRole('link', { name: 'Ver temario' })).toHaveAttribute('href', '#catalogo/biodiversidad');
+        await expect(page.locator('#home-waiting').getByRole('link', { name: 'Ver temario' })).toHaveAttribute('href', '#catalog/biodiversidad');
     });
 
     test('con la letra al 175 % en el celular no se sale nada de la pantalla', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
-        await openDemo(page, '#inicio', { ...finished, 'solara-a11y': JSON.stringify({ scale: 175 }) });
+        await openDemo(page, '#home', { ...finished, 'solara-a11y': JSON.stringify({ scale: 175 }) });
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
         const outside = await page.evaluate(() => [...document.querySelectorAll('#campus-main .campus-box *')].filter((node) => node.checkVisibility() && !node.closest('.sr-only, svg') && node.getBoundingClientRect().right > innerWidth + 1).map((node) => node.className));
         expect(outside).toEqual([]);
@@ -120,7 +120,7 @@ test('el resumen de la semana pasada sale el primer día de la semana nueva y no
     const monday = new Date(); monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
     const past = new Date(monday); past.setDate(past.getDate() - 3);
     const activity = JSON.stringify({ [key(past)]: { lessons: 2, seconds: 120 } });
-    await openDemo(page, '#inicio', { 'solara-demo-activity': activity });
+    await openDemo(page, '#home', { 'solara-demo-activity': activity });
     const row = page.locator('#campus-news [data-kind="week"]');
     await expect(row).toContainText('Tu semana pasada');
     await expect(row).toContainText('2 clases');
@@ -136,7 +136,7 @@ test('el resumen de la semana pasada sale el primer día de la semana nueva y no
 test('el menú completo cabe en 720 px y avisa cuando queda algo abajo', async ({ page }) => {
     for (const height of [560, 720, 800, 900]) {
         await page.setViewportSize({ width: 1440, height });
-        await openDemo(page, '#inicio');
+        await openDemo(page, '#home');
         await expect(page.locator('#campus-nav a[data-view="salidas"]')).toHaveText('Mis salidas');
         const more = page.locator('.campus-side-more button');
         await page.locator('#campus-side').evaluate((side) => side.scrollTo(0, 0));
@@ -155,7 +155,7 @@ test('el menú completo cabe en 720 px y avisa cuando queda algo abajo', async (
 test('el chat tiene su carril: el botón no queda encima del contenido en el escritorio', async ({ page }) => {
     for (const width of [1024, 1280, 1440]) {
         await page.setViewportSize({ width, height: 800 });
-        await openDemo(page, '#inicio');
+        await openDemo(page, '#home');
         const [button, box] = await Promise.all([page.locator('.chat-launcher').boundingBox(), page.locator('.campus-hello').boundingBox()]);
         expect(box.x + box.width).toBeLessThanOrEqual(button.x);
     }
@@ -164,9 +164,9 @@ test('el chat tiene su carril: el botón no queda encima del contenido en el esc
 
 test.describe('buscador', () => {
     test('encuentra secciones por otras palabras, el catálogo y los pedidos', async ({ page }) => {
-        await openDemo(page, '#inicio');
+        await openDemo(page, '#home');
         const results = page.locator('#campus-results');
-        for (const [word, href] of [['recibo', '#pagos'], ['contraseña', '#perfil'], ['invoice', '#pagos'], ['biodiversidad', '#catalogo/biodiversidad']]) {
+        for (const [word, href] of [['recibo', '#billing'], ['contraseña', '#profile'], ['invoice', '#billing'], ['biodiversidad', '#catalog/biodiversidad']]) {
             await page.fill('#campus-q', word);
             await expect(results.locator(`a[href="${href}"]`).first()).toBeVisible();
         }
@@ -179,7 +179,7 @@ test.describe('buscador', () => {
     });
 
     test('se usa con el teclado y puede seguir en el catálogo', async ({ page }) => {
-        await openDemo(page, '#inicio');
+        await openDemo(page, '#home');
         await page.keyboard.press('/');
         await expect(page.locator('#campus-q')).toBeFocused();
         await page.keyboard.type('certificados');
@@ -188,41 +188,41 @@ test.describe('buscador', () => {
         await page.keyboard.press('ArrowUp');
         await expect(page.locator('#campus-q')).toBeFocused();
         await page.keyboard.press('Enter');
-        await expect(page).toHaveURL(/#certificados$/);
+        await expect(page).toHaveURL(/#certificates$/);
         await expect(page.locator('#campus-q')).toHaveValue('');
         await page.fill('#campus-q', 'paisaje');
         await page.keyboard.press('Escape');
         await expect(page.locator('#campus-results')).toBeHidden();
         await page.fill('#campus-q', 'paisaje');
         await page.getByRole('button', { name: 'Buscar «paisaje» en el catálogo' }).click();
-        await expect(page).toHaveURL(/#catalogo$/);
+        await expect(page).toHaveURL(/#catalog$/);
         await expect(page.locator('.cat-card')).toHaveCount(1);
     });
 
     test('en el aula se abre encima de la clase, y al cerrar vuelve a su lugar', async ({ page }) => {
-        await openDemo(page, '#curso/campo/1');
+        await openDemo(page, '#course/campo/1');
         await page.getByRole('button', { name: 'Buscar en el campus' }).click();
         const dialog = page.locator('#campus-search-dialog');
         await expect(dialog).toBeVisible();
         await expect(page.locator('#campus-q')).toBeFocused();
         await page.keyboard.type('recibo');
-        await expect(dialog.locator('a[href="#pagos"]')).toBeVisible();
+        await expect(dialog.locator('a[href="#billing"]')).toBeVisible();
         await page.keyboard.press('Escape'); // borra
         await expect(dialog).toBeVisible();
         await page.keyboard.press('Escape'); // cierra
         await expect(dialog).toBeHidden();
-        await expect(page).toHaveURL(/#curso\/campo\/1$/);
+        await expect(page).toHaveURL(/#course\/campo\/1$/);
         await expect(page.locator('.campus-top #campus-search')).toHaveCount(1);
         await page.keyboard.press('/');
         await page.keyboard.type('recibo');
         await page.keyboard.press('Enter');
-        await expect(page).toHaveURL(/#pagos$/);
+        await expect(page).toHaveURL(/#billing$/);
         await expect(page.locator('#campus-q')).toBeVisible();
     });
 });
 
 test('la meta con fecha dice si se llega, se guarda en el plan y sale en el calendario y en «Tu semana»', async ({ page }) => {
-    await openDemo(page, '#calendario', progress('campo:0'));
+    await openDemo(page, '#calendar', progress('campo:0'));
     const form = page.locator('#plan-form');
     for (const day of await form.locator('.interest-chip').all()) await day.click();
     await form.locator('[name="until"]').fill(inDays(20));
@@ -236,12 +236,12 @@ test('la meta con fecha dice si se llega, se guarda en el plan y sale en el cale
     let text = '';
     for await (const part of file) text += part;
     expect(text).toContain(inDays(20).replaceAll('-', ''));
-    await page.goto('/campus.html#inicio');
+    await page.goto('/campus.html#home');
     await expect(page.locator('.week-target')).toContainText('Falta 1 clase');
 });
 
 test('lo que se apaga en «Qué salta en pantalla» no salta, pero queda en la bandeja', async ({ page }) => {
-    await openDemo(page, '#notificaciones');
+    await openDemo(page, '#notifications');
     await page.getByRole('button', { name: 'Qué salta en pantalla' }).click();
     const dialog = page.getByRole('dialog', { name: 'Qué salta en pantalla' });
     await expect(dialog).toContainText('Pagos, contraseña, sesiones y errores siempre se muestran.');
@@ -258,26 +258,26 @@ test('lo que se apaga en «Qué salta en pantalla» no salta, pero queda en la b
 });
 
 test('sin pagos no hay tabla vacía, y los favoritos vacíos llevan al catálogo del campus', async ({ page }) => {
-    await openCampus(page, '#pagos', { enrollments: [], purchases: [] });
+    await openCampus(page, '#billing', { enrollments: [], purchases: [] });
     await expect(page.locator('.pay-table')).toHaveCount(0);
     await expect(page.locator('.has-plate')).toContainText('no tienes pagos');
-    await page.goto('/campus.html#favoritos');
-    await expect(page.locator('.has-plate .btn')).toHaveAttribute('href', '#catalogo');
+    await page.goto('/campus.html#favorites');
+    await expect(page.locator('.has-plate .btn')).toHaveAttribute('href', '#catalog');
 });
 
 test('en el catálogo se guarda y se marca con corazón sin abrir la ficha', async ({ page }) => {
-    await openDemo(page, '#catalogo');
+    await openDemo(page, '#catalog');
     const card = page.locator('.cat-card', { hasText: 'Observación de biodiversidad' });
     await card.locator('[data-save]').click();
     await expect(card.locator('[data-save]')).toHaveAttribute('aria-pressed', 'true');
     await card.locator('.fav-btn').click();
     await expect(card.locator('.fav-btn')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page).toHaveURL(/#catalogo$/);
+    await expect(page).toHaveURL(/#catalog$/);
 });
 
 test('créditos ganados: en la computadora el aviso sale en la franja de arriba y no tapa el contenido', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    for (const view of ['#inicio', '#calendario']) {
+    for (const view of ['#home', '#calendar']) {
         await openDemo(page, view, { 'solara-demo-progress': JSON.stringify(['campo:0']) });
         const toast = page.locator('.campus-toasts [data-tone="credits"]');
         await expect(toast).toBeVisible();
@@ -292,7 +292,7 @@ test('créditos ganados: en la computadora el aviso sale en la franja de arriba 
 test('tu nombre abre el menú de la cuenta: se usa con el teclado, lleva a cada sección y cierra la sesión', async ({ page }) => {
     for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 844 });
-        await openDemo(page, '#inicio');
+        await openDemo(page, '#home');
         const name = page.locator('#campus-user .campus-user-link');
         const menu = page.locator('#campus-account-menu');
         await expect(menu).toBeHidden();
@@ -313,7 +313,7 @@ test('tu nombre abre el menú de la cuenta: se usa con el teclado, lleva a cada 
         await expect(menu).toBeHidden();
         await name.click();
         await menu.getByRole('link', { name: 'Pagos y facturación' }).click();
-        await expect(page).toHaveURL(/#pagos$/);
+        await expect(page).toHaveURL(/#billing$/);
         await expect(menu).toBeHidden();
     }
     await page.locator('#campus-user .campus-user-link').click();

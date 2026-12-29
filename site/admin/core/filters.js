@@ -2,6 +2,7 @@
 // cambiar, no perder el cursor, volver a la lista) está en bindFilters, en core/ui.js.
 import { esc } from './format.js';
 import { icon } from './icons.js';
+import { adminAddress } from '../../js/addresses.js';
 import { tr } from './language.js';
 
 const isSet = (value) => value !== '' && value !== null && value !== undefined && value !== false;
@@ -9,10 +10,11 @@ const isSet = (value) => value !== '' && value !== null && value !== undefined &
 // Solo los que están puestos, para pedirle la lista al servidor.
 export const used = (filters = {}) => Object.fromEntries(Object.entries(filters).filter(([, value]) => isSet(value)));
 
-// Dirección de una lista con sus filtros, sin los vacíos: «#/pedidos?estado=paid&curso=aves».
+// Dirección de una lista con sus filtros, sin los vacíos: «#/orders?status=paid&course=aves». Las secciones y los filtros se piden con
+// su nombre en el código («pedidos», «estado») y en la barra salen en inglés (site/js/addresses.js).
 export function listUrl(section, filters = {}) {
     const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => isSet(value)).map(([name, value]) => [name, String(value)]));
-    return `#/${section}${query.size ? `?${query}` : ''}`;
+    return adminAddress(`#/${section}${query.size ? `?${query}` : ''}`);
 }
 
 // Lee de la dirección los filtros que usa una lista: siempre están todos, vacíos si no vienen.

@@ -35,7 +35,7 @@ test('la hora de la persona sale solo si su reloj marca otra, y dice el día si 
 });
 
 test('sin llamadas ni horario publicado se explica qué pasa y cómo publicarlo', () => {
-    assert.match(callList({ calls: [], open: false }, 'requests'), /no está publicado[\s\S]*#\/llamadas\?ver=horario/);
+    assert.match(callList({ calls: [], open: false }, 'requests'), /no está publicado[\s\S]*#\/calls\?view=hours/);
     assert.match(callList({ calls: [], open: true }, 'requests'), /No hay llamadas por confirmar/);
     const both = callList({ calls: [call(), call({ id: 'k2', status: 'proposed', start: null, options: [later(3)] })], open: true }, 'requests');
     assert.match(both, /Esperando su respuesta/);

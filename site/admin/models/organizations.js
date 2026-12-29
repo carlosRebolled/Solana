@@ -10,5 +10,8 @@ export const Organizations = {
     advice: (organizationId) => request('GET', `/api/admin/organizations/${id(organizationId)}/cases`),
     reply: (organizationId, caseId, data) => request('POST', `/api/admin/organizations/${id(organizationId)}/cases/${id(caseId)}/messages`, data),
     setSupport: (organizationId, minutes) => request('PUT', `/api/admin/organizations/${id(organizationId)}/support`, { minutes }),
+    consents: async (organizationId) => (await request('GET', `/api/admin/organizations/${id(organizationId)}/consents`)).consents,
+    reviewConsent: (organizationId, consentId, data) => request('PUT', `/api/admin/organizations/${id(organizationId)}/consents/${id(consentId)}`, data),
+    sendConsent: (organizationId, consentId) => request('POST', `/api/admin/organizations/${id(organizationId)}/consents/${id(consentId)}/send`, {}),
     remove: (organizationId) => request('DELETE', `/api/admin/organizations/${id(organizationId)}`)
 };

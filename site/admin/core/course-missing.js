@@ -4,7 +4,7 @@ import { tr } from './language.js';
 import { schoolToday } from '../../js/course-sale.js';
 
 // «Revisar traducción» y no «Falta»: un título puede ser igual en los dos idiomas. La clave sigue siendo «ingles» porque está
-// en las direcciones (?falta=ingles).
+// en las direcciones (?missing=translation).
 export const MISSING = {
     clases: tr('Sin clases', 'No lessons'), video: tr('Falta video', 'Video missing'), ingles: tr('Revisar traducción', 'Check translation'),
     portada: tr('Foto repetida', 'Repeated photo'), precio: tr('Sin precio', 'No price'), fecha: tr('Fecha vencida', 'Date has passed')

@@ -174,7 +174,7 @@ export const promotion = {
     price: null,
     previousPrice: null,
     endsAt: null,
-    href: './catalogo.html'
+    href: './catalog.html'
 };
 
 // Cuenta de DEMOSTRACIÓN para mostrar el panel de un cliente que ya compró cursos.
@@ -281,14 +281,14 @@ export const footerColumns = [
     {
         title: ['Cursos', 'Courses'],
         courses: true,
-        links: [[['Todos los cursos', 'All courses'], './catalogo.html']]
+        links: [[['Todos los cursos', 'All courses'], './catalog.html']]
     },
     {
         title: ['Solara', 'Solara'],
         links: [
-            [['Cómo funciona', 'How it works'], './#como-funciona'],
-            [['Para quién es', 'Who it is for'], './#para-quien'],
-            [['Organizaciones', 'Organizations'], './organizaciones.html'],
+            [['Cómo funciona', 'How it works'], './#how-it-works'],
+            [['Para quién es', 'Who it is for'], './#who-its-for'],
+            [['Organizaciones', 'Organizations'], './organizations.html'],
             [['El campus por dentro', 'Inside the campus'], './#campus-virtual'],
             [['Blog', 'Blog'], './blog.html']
         ]
@@ -296,9 +296,9 @@ export const footerColumns = [
     {
         title: ['Ayuda', 'Help'],
         links: [
-            [['Preguntas frecuentes', 'Questions'], './#preguntas'],
-            [['Escríbenos', 'Write to us'], './#escribenos'],
-            [['Verificar un certificado', 'Verify a certificate'], './certificado.html'],
+            [['Preguntas frecuentes', 'Questions'], './#questions'],
+            [['Escríbenos', 'Write to us'], './#write-to-us'],
+            [['Verificar un certificado', 'Verify a certificate'], './certificate.html'],
             [['Mi campus', 'My campus'], './campus.html'],
             [['Iniciar sesión', 'Sign in'], './login.html']
         ]
@@ -320,8 +320,8 @@ export const pathsForCourse = (id) => paths.filter((path) => path.courses.includ
 export const teachersForCourse = (id) => teachers.filter((teacher) => teacher.courses.includes(id));
 
 // Direcciones limpias para buscadores. Cada curso tiene una página estática en español
-// (cursos/<id>.html) y otra en inglés con las palabras clave del título (courses/<slug>.html).
-// Se generan con `npm run seo:build`; se sirven sin «.html» (por ejemplo /cursos/campo).
+// (es/courses/<nombre>.html) y otra en inglés (courses/<nombre>.html), con las palabras clave del título en inglés.
+// Se generan con `npm run seo:build`; se sirven sin «.html» (por ejemplo /courses/fieldwork-fundamentals).
 export const siteUrl = 'https://solarafieldschool.com';
 // Nombre del archivo en inglés de cada curso que tiene página estática. Se fija aquí, con los títulos de
 // este archivo y antes de leer la base de datos: así, si el título cambia en el panel, los enlaces siguen
@@ -331,9 +331,9 @@ const staticPages = new Map(courses.map(({ id }) => [id, slugify(englishCourses[
 export function pageFile(kind, id, lang = 'es') {
     if (kind === 'course') {
         const slug = staticPages.get(id);
-        // Un curso creado en el panel todavía no tiene página estática: su ficha se abre en curso.html.
-        if (!slug) return `curso.html?curso=${encodeURIComponent(id)}`;
-        return lang === 'en' ? `courses/${slug}.html` : `cursos/${id}.html`;
+        // Un curso creado en el panel todavía no tiene página estática: su ficha se abre en course.html.
+        if (!slug) return `course.html?course=${encodeURIComponent(id)}`;
+        return lang === 'en' ? `courses/${slug}.html` : `es/courses/${slug}.html`;
     }
     if (kind === 'school') return lang === 'en' ? `school-${slugify(findSchool(id).title[1])}.html` : `escuela-${id}.html`;
     return lang === 'en' ? `path-${slugify(findPath(id).title[1])}.html` : `ruta-${id}.html`;
@@ -341,7 +341,7 @@ export function pageFile(kind, id, lang = 'es') {
 export const pageHref = (kind, id, lang = 'es') => `./${pageFile(kind, id, lang)}`;
 export const pageUrl = (kind, id, lang = 'es') => `${siteUrl}/${pageFile(kind, id, lang).replace(/\.html(?=$|\?)/, '')}`;
 // Agrega la ruta de aprendizaje a la dirección de un curso: con «&» si la dirección ya trae parámetros.
-export const withPath = (href, pathId) => (pathId ? `${href}${href.includes('?') ? '&' : '?'}ruta=${encodeURIComponent(pathId)}` : href);
+export const withPath = (href, pathId) => (pathId ? `${href}${href.includes('?') ? '&' : '?'}path=${encodeURIComponent(pathId)}` : href);
 
 // Con servidor: el catálogo, los ajustes y la cuenta salen de la base de datos (ver backend.js).
 // Los módulos que importan data.js esperan a que esto termine, así nunca ven los datos fijos.

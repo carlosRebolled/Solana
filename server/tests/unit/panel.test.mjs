@@ -266,7 +266,7 @@ test('quien cambia su propio correo sigue dentro en este dispositivo y recibe su
     const response = await update('jefa', { email: 'jefa-nueva@example.test' });
     const { reason, resetLink } = await response.json();
     assert.equal(reason, 'email');
-    assert.match(resetLink, /login\.html\?restablecer=/);
+    assert.match(resetLink, /login\.html\?reset=/);
     const next = response.headers.get('Set-Cookie').split(';')[0];
     assert.equal((await currentUser(env, session(next))).email, 'jefa-nueva@example.test');
     assert.deepEqual([await currentUser(env, session(here)), await currentUser(env, session(phone))], [null, null], 'las demás sesiones se cierran');

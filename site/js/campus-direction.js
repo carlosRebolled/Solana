@@ -10,7 +10,8 @@ import { checklistBox } from './campus-checklist.js';
 import { chosenBar, groupTag, groupsOf, helpAsked, lastNotice, seasonStrip } from './campus-team-life.js';
 import { DUE_SOON, STATES, box, daysTo, dueBadge, face, more, none, photo, stack, stateName, tally } from './campus-team-kit.js';
 
-export const studentsOf = (members) => members.filter((row) => row.seat);
+// Quien espera el permiso de su familia ocupa su asiento, pero todavía no toma cursos.
+export const studentsOf = (members) => members.filter((row) => row.seat && !row.permission);
 const mean = (list) => (list.length ? Math.round(list.reduce((sum, value) => sum + value, 0) / list.length) : null);
 const gradesOf = (rows) => rows.map((row) => row.grade).filter((grade) => grade !== null);
 const average = (rows) => mean(gradesOf(rows));
@@ -19,12 +20,12 @@ const lessonsIn = (rows) => rows.reduce((sum, row) => ({ done: sum.done + row.do
 export const lastOf = (rows) => rows.flatMap((row) => [row.lastAt, row.finishedAt, ...row.works.map((work) => work.submittedAt)]).filter(Boolean).sort().at(-1) ?? null;
 const rowOf = (member, course) => member.courses.find((row) => row.course === course);
 const plainTitle = (row) => tr(row.titleEs, row.titleEn || row.titleEs);
-const link = (member, text = esc(member.name)) => `<a href="#estudiantes/${encodeURIComponent(member.id)}">${text}</a>`;
+const link = (member, text = esc(member.name)) => `<a href="#students/${encodeURIComponent(member.id)}">${text}</a>`;
 const stats = (tools, list) => `<dl class="campus-stats">${list.map((row) => tools.statCard(...row)).join('')}</dl>`;
 const outOf = (value, total) => `${value}<small>/${total}</small>`;
 const gradeText = (value) => (value === null ? '—' : outOf(value, 100));
 // Un enlace a «Estudiantes» que ya llega con su filtro.
-const seeState = (state, text, attrs = '') => `<a href="#estudiantes" data-dir-show="${state}"${attrs}>${text}</a>`;
+const seeState = (state, text, attrs = '') => `<a href="#students" data-dir-show="${state}"${attrs}>${text}</a>`;
 const writeTo = (tools, member) => `<button class="icon-btn dir-write" type="button" data-dir-write="${esc(member.id)}" title="${tr('Escribirle', 'Write')}" aria-label="${tr('Escribirle a', 'Write to')} ${esc(member.name)}">${tools.icon('mail')}</button>`;
 
 /** Cómo va una persona en todo lo asignado: late, new, started, finished o none (sin cursos). */
@@ -63,11 +64,11 @@ const when = (tools, at) => `<time datetime="${esc(at)}" title="${day(at)}">${to
 export function firstSteps({ members, track, invitations, seasonOn, notices }) {
     const students = studentsOf(members);
     return [
-        [students.length > 0 || invitations.length > 0, '#organizacion', tr('Invita a tu equipo', 'Invite your team'), tr('Comparte un enlace o escribe sus correos.', 'Share a link or enter their email addresses.')],
-        [students.some((row) => row.courses.length), '#asignaciones', tr('Asigna el primer curso', 'Assign the first course'), tr('A todo el equipo o a unas personas.', 'To the whole team or a few people.')],
-        [track.some((course) => course.dueOn), '#asignaciones', tr('Pon una fecha límite', 'Set a due date'), tr('Así ves a tiempo quién se está atrasando.', 'So you can see in time who is falling behind.')],
+        [students.length > 0 || invitations.length > 0, '#organization', tr('Invita a tu equipo', 'Invite your team'), tr('Comparte un enlace o escribe sus correos.', 'Share a link or enter their email addresses.')],
+        [students.some((row) => row.courses.length), '#assign', tr('Asigna el primer curso', 'Assign the first course'), tr('A todo el equipo o a unas personas.', 'To the whole team or a few people.')],
+        [track.some((course) => course.dueOn), '#assign', tr('Pon una fecha límite', 'Set a due date'), tr('Así ves a tiempo quién se está atrasando.', 'So you can see in time who is falling behind.')],
         [Boolean(seasonOn), '', tr('Di cuándo empieza la temporada', 'Say when your season starts'), tr('Verás cuánto falta y cuántas personas terminaron.', 'You’ll see how long is left and how many people have finished.')],
-        [notices.length > 0, '#avisos', tr('Publica tu primer aviso', 'Post your first notice'), tr('Llega al campus de cada persona y ves quién lo leyó.', 'It reaches each person’s campus and you see who has read it.')]
+        [notices.length > 0, '#team-notices', tr('Publica tu primer aviso', 'Post your first notice'), tr('Llega al campus de cada persona y ves quién lo leyó.', 'It reaches each person’s campus and you see who has read it.')]
     ].map(([done, href, title, text]) => ({ done, href, title, text }));
 }
 function startBox(steps) {
@@ -100,25 +101,25 @@ export function directorHome(org, tools, { facts = '', hello = '', season = fals
     const attention = students.map((member) => ({ member, why: reasonsFor(member, track) })).filter(({ why }) => why).sort((a, b) => a.why.order - b.why.order);
     const talk = box('dir-attention', tr('Con quién hablar', 'Who to talk to'), attention.length
         ? `<ul class="dir-list">${attention.slice(0, 6).map(({ member, why }) => `<li>${face(member.name)}<div>${link(member)}<small>${why.text}</small></div>${pill(why.tone, why.tag)}${writeTo(tools, member)}</li>`).join('')}</ul>${late.length > 1 ? `<p class="dir-write-all"><button class="btn btn-primary btn-small" type="button" data-remind="late">${tools.icon('bell')} ${tr(`Recordar a las ${late.length} personas con atraso`, `Remind the ${late.length} people who are overdue`)}</button> <button class="btn btn-outline btn-small" type="button" data-dir-write="late">${tools.icon('mail')} ${tr('Escribirles un correo', 'Write them an email')}</button></p>` : ''}`
-        : none(tr('Nadie va atrasado ni tiene temas por reforzar.', 'Nobody is overdue or has topics to review.')), { more: attention.length ? `<a class="dir-more" href="#estudiantes" data-dir-show="">${tr('Ver a todos', 'See everyone')}</a>` : '' });
+        : none(tr('Nadie va atrasado ni tiene temas por reforzar.', 'Nobody is overdue or has topics to review.')), { more: attention.length ? `<a class="dir-more" href="#students" data-dir-show="">${tr('Ver a todos', 'See everyone')}</a>` : '' });
 
     const courses = track.map((course) => ({ course, rows: students.map((member) => rowOf(member, course.id)).filter(Boolean) })).filter((entry) => entry.rows.length);
     const due = courses.filter(({ course, rows: list }) => course.dueOn && finishedIn(list) < list.length).sort((a, b) => a.course.dueOn.localeCompare(b.course.dueOn));
     const dates = box('dir-due', tr('Fechas límite', 'Due dates'), due.length ? `<ul class="dir-list">${due.map(({ course, rows: list }) => { const left = list.length - finishedIn(list); return `<li><span class="dir-day" aria-hidden="true"><b>${Number(course.dueOn.slice(8))}</b>${day(course.dueOn, { month: 'short' })}</span><div><strong>${titleOf(course)}</strong><small>${tr(left === 1 ? 'Falta 1 persona' : `Faltan ${left} personas`, left === 1 ? '1 person to go' : `${left} people to go`)}</small></div>${dueBadge(course.dueOn)}</li>`; }).join('')}</ul>`
-        : none(tr('No hay cursos por terminar con fecha límite.', 'There are no unfinished courses with a due date.')), { more: more('#asignaciones', tr('Cambiar fechas', 'Change dates')) + (teamDays(org).length ? `<button class="campus-link-btn dir-ics" type="button" data-team-dates>${tr('Llevar las fechas a mi calendario', 'Add the dates to my calendar')}</button>` : '') });
+        : none(tr('No hay cursos por terminar con fecha límite.', 'There are no unfinished courses with a due date.')), { more: more('#assign', tr('Cambiar fechas', 'Change dates')) + (teamDays(org).length ? `<button class="campus-link-btn dir-ics" type="button" data-team-dates>${tr('Llevar las fechas a mi calendario', 'Add the dates to my calendar')}</button>` : '') });
     const all = events(students, track);
     const latest = all.slice(0, 6);
     // `since`: su visita anterior. Lo que pasó después sale señalado.
     const fresh = since ? all.filter(({ at }) => at > since).length : 0;
     const activity = box('dir-recent', tr('Lo último', 'Latest activity'), latest.length ? `<ul class="dir-list">${latest.map(({ at, member, text, course }) => `<li${since && at > since ? ' class="is-fresh"' : ''}>${face(member.name)}<div>${link(member)}<small>${text}</small>${course ? congratsButton(member, course) : ''}</div>${when(tools, at)}</li>`).join('')}</ul>` : none(tr('Todavía nadie ha empezado.', 'Nobody has started yet.')), { hint: fresh ? `<strong class="dir-fresh">${tr(`${count(fresh, 'novedad', 'novedades', '', '')} desde tu última visita`, `${count(fresh, '', '', 'update', 'updates')} since your last visit`)}</strong>` : '' });
-    const each = box('dir-courses', tr('Cómo va cada curso', 'How each course is going'), `<ul class="dir-list dir-courses">${courses.map(({ course, rows: list }) => `<li>${photo(course.id)}<div><strong>${titleOf(course)}</strong><small>${tr(`${finishedIn(list)} de ${list.length} terminaron`, `${finishedIn(list)} of ${list.length} finished`)} · ${dueText(course.dueOn)}</small>${stack(tally(list, (row) => (row.late ? 'late' : row.state)))}</div><b>${average(list) === null ? tr('sin notas', 'no grades') : `${average(list)} / 100`}</b></li>`).join('')}</ul>`, { more: more('#calificaciones', tr('Ver calificaciones', 'See grades')) });
+    const each = box('dir-courses', tr('Cómo va cada curso', 'How each course is going'), `<ul class="dir-list dir-courses">${courses.map(({ course, rows: list }) => `<li>${photo(course.id)}<div><strong>${titleOf(course)}</strong><small>${tr(`${finishedIn(list)} de ${list.length} terminaron`, `${finishedIn(list)} of ${list.length} finished`)} · ${dueText(course.dueOn)}</small>${stack(tally(list, (row) => (row.late ? 'late' : row.state)))}</div><b>${average(list) === null ? tr('sin notas', 'no grades') : `${average(list)} / 100`}</b></li>`).join('')}</ul>`, { more: more('#grades', tr('Ver calificaciones', 'See grades')) });
     return `${head}${cards}${helpAsked(org)}${start}<div class="dir-split"><div>${talk}${each}${lastNotice(org)}${checklistBox(org)}</div><div>${dates}${activity}${adviceBox(org)}</div></div>`;
 }
 
 // ---------- Estudiantes ----------
 
 const empty = (text, href, label) => `<div class="campus-empty is-row"><p>${text}</p><a class="btn btn-primary btn-small" href="${href}">${label}</a></div>`;
-const nobody = () => empty(tr('Todavía no hay estudiantes en tu equipo.', 'There are no students on your team yet.'), '#organizacion', tr('Invitar', 'Invite'));
+const nobody = () => empty(tr('Todavía no hay estudiantes en tu equipo.', 'There are no students on your team yet.'), '#organization', tr('Invitar', 'Invite'));
 const plain = (text) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 const share = (member) => { const total = lessonsIn(member.courses); return total.lessons ? total.done / total.lessons : -1; };
 const ORDER = {
@@ -171,13 +172,13 @@ export function studentView({ members, track }, id, tools, filter) {
     const member = studentsOf(members).find((row) => row.id === id);
     const list = matching(members, filter);
     const at = list.findIndex((row) => row.id === id);
-    const step = (row, icon, text) => (row ? `<a class="btn btn-outline btn-small" href="#estudiantes/${encodeURIComponent(row.id)}" title="${esc(row.name)}" aria-label="${text}: ${esc(row.name)}">${tools.icon(icon)}</a>` : `<span class="btn btn-outline btn-small" aria-hidden="true">${tools.icon(icon)}</span>`);
-    const top = `<div class="dir-top"><a class="dir-back" href="#estudiantes">${tools.icon('back')} ${tr('Estudiantes', 'Students')}</a>${at < 0 || list.length < 2 ? '' : `<nav aria-label="${tr('Otras personas', 'Other people')}"><small>${at + 1} / ${list.length}</small>${step(list[at - 1], 'chevronLeft', tr('Anterior', 'Previous'))}${step(list[at + 1], 'chevronRight', tr('Siguiente', 'Next'))}</nav>`}</div>`;
-    if (!member) return `${top}<div class="campus-page-head"><h1 id="view-title">${tr('Estudiante', 'Student')}</h1></div>${empty(tr('Esta persona ya no está en tu equipo.', 'This person is no longer on your team.'), '#estudiantes', tr('Ver estudiantes', 'See students'))}`;
+    const step = (row, icon, text) => (row ? `<a class="btn btn-outline btn-small" href="#students/${encodeURIComponent(row.id)}" title="${esc(row.name)}" aria-label="${text}: ${esc(row.name)}">${tools.icon(icon)}</a>` : `<span class="btn btn-outline btn-small" aria-hidden="true">${tools.icon(icon)}</span>`);
+    const top = `<div class="dir-top"><a class="dir-back" href="#students">${tools.icon('back')} ${tr('Estudiantes', 'Students')}</a>${at < 0 || list.length < 2 ? '' : `<nav aria-label="${tr('Otras personas', 'Other people')}"><small>${at + 1} / ${list.length}</small>${step(list[at - 1], 'chevronLeft', tr('Anterior', 'Previous'))}${step(list[at + 1], 'chevronRight', tr('Siguiente', 'Next'))}</nav>`}</div>`;
+    if (!member) return `${top}<div class="campus-page-head"><h1 id="view-title">${tr('Estudiante', 'Student')}</h1></div>${empty(tr('Esta persona ya no está en tu equipo.', 'This person is no longer on your team.'), '#students', tr('Ver estudiantes', 'See students'))}`;
     const { courses } = member;
     const total = lessonsIn(courses);
     const head = `<section class="campus-box campus-page-head dir-person">${face(member.name, 'large')}<div><h1 id="view-title">${esc(member.name)}</h1><p class="campus-sub">${esc(member.email)} · ${tr('en el equipo desde el', 'on the team since')} ${day(member.joinedAt)}</p><p class="dir-person-acts">${standingPill(member)}${groupTag(member.group)}${courses.some((row) => row.state !== 'finished') ? `<button class="btn btn-primary btn-small" type="button" data-remind="${esc(member.id)}">${tools.icon('bell')} ${tr('Recordarle', 'Remind')}</button>` : ''}<button class="btn btn-outline btn-small" type="button" data-dir-write="${esc(member.id)}">${tools.icon('mail')} ${tr('Escribirle', 'Write')}</button><button class="btn btn-outline btn-small" type="button" data-one="course">${tr('Asignar un curso', 'Assign a course')}</button><button class="btn btn-outline btn-small" type="button" data-one="group">${tr('Grupo', 'Group')}</button></p></div>${total.lessons ? ring(Math.round((total.done / total.lessons) * 100), 84) : ''}</section>`;
-    if (!courses.length) return top + head + empty(tr('Todavía no le has asignado cursos.', 'You haven’t assigned them any courses yet.'), '#asignaciones', tr('Asignar un curso', 'Assign a course'));
+    if (!courses.length) return top + head + empty(tr('Todavía no le has asignado cursos.', 'You haven’t assigned them any courses yet.'), '#assign', tr('Asignar un curso', 'Assign a course'));
     const past = events([member], track).slice(0, 8);
     return top + head + stats(tools, [[tr('Cursos terminados', 'Courses finished'), outOf(finishedIn(courses), courses.length), 'check'], [tr('Clases vistas', 'Lessons watched'), outOf(total.done, total.lessons), 'book'], [tr('Nota promedio', 'Average grade'), gradeText(average(courses)), 'target'], [tr('Certificados', 'Certificates'), String(courses.filter((row) => row.folio).length), 'award']])
         + `<div class="dir-split"><div>${box('dir-student-courses', tr('Sus cursos asignados', 'Their assigned courses'), courses.map((row) => courseDetail(row, track, member)).join(''))}</div>
@@ -214,7 +215,7 @@ export function gradesFile(org, chosen) {
 /** Las fechas del equipo que faltan por llegar: temporada, cursos por terminar y lista de preparación. */
 export function teamDays({ id, name, seasonOn, track, members, tasks = [] }) {
     const today = new Date().toLocaleDateString('en-CA');
-    const url = `${location.origin}${location.pathname}#inicio`;
+    const url = `${location.origin}${location.pathname}#home`;
     return [...(seasonOn ? [{ id: `${id}-temporada`, date: seasonOn, title: tr('Empieza la temporada', 'The season starts') }] : []),
         ...track.filter((course) => course.dueOn && studentsOf(members).some((row) => row.courses.some((own) => own.course === course.id && own.state !== 'finished'))).map((course) => ({ id: `${id}-${course.id}`, date: course.dueOn, title: `${tr('Fecha límite', 'Due date')}: ${plainTitle(course)}` })),
         ...tasks.filter((task) => task.dueOn).map((task) => ({ id: task.id, date: task.dueOn, title: `${tr('Lista de preparación', 'Preparation checklist')}: ${task.title}` }))]
@@ -226,7 +227,7 @@ const download = (tools, what) => `<div class="dir-tools-end"><button class="btn
 export function gradesView(org, chosen, tools) {
     const { given, course, works, list, columns, totalOf } = gradeSheet(org, chosen);
     if (!studentsOf(org.members).length) return nobody();
-    if (!given.length) return empty(tr('Las notas aparecen aquí cuando asignes un curso.', 'Grades appear here once you assign a course.'), '#asignaciones', tr('Asignar un curso', 'Assign a course'));
+    if (!given.length) return empty(tr('Las notas aparecen aquí cuando asignes un curso.', 'Grades appear here once you assign a course.'), '#assign', tr('Asignar un curso', 'Assign a course'));
     const totals = list.map(totalOf).filter((grade) => grade !== null);
     const row = (name, cells, total) => `<tr>${name}${cells}${cell(total)}</tr>`;
     return `<div class="dir-tools"><label><span>${tr('Curso', 'Course')}</span><select id="dir-course"><option value="">${tr('Todos los cursos', 'All courses')}</option>${given.map((item) => `<option value="${esc(item.id)}"${item.id === course?.id ? ' selected' : ''}>${titleOf(item)}</option>`).join('')}</select></label>${download(tools, 'grades')}</div>
@@ -248,7 +249,7 @@ export function certificatesFile(org) {
 export function diplomasView(org, tools) {
     const list = certificatesOf(org);
     if (!studentsOf(org.members).length) return nobody();
-    if (!list.length) return empty(tr('Aquí verás el certificado de cada estudiante que termine un curso asignado.', 'You’ll see a certificate here for each student who finishes an assigned course.'), '#estudiantes', tr('Ver estudiantes', 'See students'));
+    if (!list.length) return empty(tr('Aquí verás el certificado de cada estudiante que termine un curso asignado.', 'You’ll see a certificate here for each student who finishes an assigned course.'), '#students', tr('Ver estudiantes', 'See students'));
     return `<div class="dir-tools"><p class="dir-count">${count(list.length, 'certificado', 'certificados', 'certificate', 'certificates')}</p>${download(tools, 'certificates')}</div>
         <ul class="dir-diplomas" aria-label="${tr('Certificados del equipo', 'Team certificates')}">${list.map(({ member, row }) => `<li>${tools.icon('award')}<div><strong>${link(member)}</strong><p>${titleOf(org.track.find((course) => course.id === row.course))}</p><small>${row.finishedAt ? day(row.finishedAt) : ''}</small></div><a href="${esc(verifyUrl(row.folio))}" target="_blank" rel="noopener">${esc(row.folio)}<span class="sr-only"> (${tr('comprobar', 'check')})</span></a></li>`).join('')}</ul>
         <p class="dir-note">${tr('Cada folio abre la página donde cualquiera puede comprobarlo. Salen los de quienes están hoy en tu equipo.', 'Each number opens the page where anyone can check it. It lists the people who are on your team today.')}</p>`;

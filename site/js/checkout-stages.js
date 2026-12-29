@@ -18,7 +18,7 @@ function pick(course) {
         <img ${photoAttrs(course.image, '(max-width: 680px) 84vw, 520px')} alt="" width="640" height="360">
         <div class="co-pick-copy">
             <p class="co-pick-top"><span class="co-pick-state" data-state="${saleState(course)}">${saleLabel(course)}</span><span>${facts.map(esc).join(' · ')}</span></p>
-            <h3><a href="./curso.html?curso=${encodeURIComponent(course.id)}">${esc(title)}</a></h3>
+            <h3><a href="./course.html?course=${encodeURIComponent(course.id)}">${esc(title)}</a></h3>
             ${description ? `<p class="co-pick-text">${esc(description)}</p>` : ''}
             <p class="co-pick-foot"><span><strong>${salePrice(course)}</strong>${opens ? `<small>${esc(opens)}</small>` : ''}</span><button class="d-btn is-primary" type="button" data-add-item="${esc(course.id)}" aria-label="${tr('Agregar al carrito:', 'Add to cart:')} ${esc(title)}">${tr('Agregar', 'Add')}</button></p>
         </div>
@@ -32,10 +32,10 @@ export function emptyCart() {
         const all = courses.some(isForSale);
         return `<div class="co-card co-nothing"><h2 class="co-card-title">${all ? tr('Ya tienes todos los cursos a la venta', 'You already have every course on sale') : tr('Hoy no hay cursos a la venta', 'There are no courses on sale today')}</h2>
             <p>${all ? tr('Sigue donde ibas, o mira qué cursos vienen.', 'Pick up where you left off, or see which courses are coming.') : tr('En el catálogo puedes ver cuáles vienen y pedir que te avisemos.', 'In the catalog you can see which ones are coming and ask us to notify you.')}</p>
-            <p class="co-more">${all ? `<a class="d-btn is-primary" href="./campus.html#cursos">${tr('Ir a mis cursos', 'Go to my courses')}</a>` : ''}<a class="d-btn ${all ? 'is-ghost' : 'is-primary'}" href="./catalogo.html">${tr('Ver el catálogo', 'See the catalog')}</a></p></div>`;
+            <p class="co-more">${all ? `<a class="d-btn is-primary" href="./campus.html#courses">${tr('Ir a mis cursos', 'Go to my courses')}</a>` : ''}<a class="d-btn ${all ? 'is-ghost' : 'is-primary'}" href="./catalog.html">${tr('Ver el catálogo', 'See the catalog')}</a></p></div>`;
     }
     return `<ul class="co-picks${list.length === 1 ? ' is-single' : ''}">${list.map(pick).join('')}</ul>
-        <p class="co-more"><a class="d-btn is-ghost" href="./catalogo.html">${tr('Ver el catálogo completo', 'See the full catalog')}</a><span>${tr('¿Tienes un código de beca de tu colegio? Se usa en la página de cada curso.', 'Do you have a scholarship code from your school? You use it on each course page.')}</span></p>`;
+        <p class="co-more"><a class="d-btn is-ghost" href="./catalog.html">${tr('Ver el catálogo completo', 'See the full catalog')}</a><span>${tr('¿Tienes un código de beca de tu colegio? Se usa en la página de cada curso.', 'Do you have a scholarship code from your school? You use it on each course page.')}</span></p>`;
 }
 
 // ---------- Pagos apagados ----------

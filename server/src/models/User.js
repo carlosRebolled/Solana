@@ -89,10 +89,10 @@ export const User = {
         const at = new Date().toISOString();
         const consent = user.consent ?? null;
         return db.prepare(`INSERT INTO users (id, email, password_hash, full_name, first_name, last_name, role, country, language, phone, profession, education_level,
-            terms_version, terms_accepted_at, adult_confirmed_at, marketing_opt_in, marketing_updated_at, email_verified) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+            terms_version, terms_accepted_at, adult_confirmed_at, marketing_opt_in, marketing_updated_at, email_verified, adult_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
             .bind(user.id, user.email, user.password_hash, fullName(user.first_name, user.last_name) || user.email.split('@')[0], user.first_name ?? '', user.last_name ?? '',
                 user.role ?? 'student', user.country ?? null, user.language ?? 'en', user.phone ?? null, user.profession ?? null, user.education_level ?? null,
-                consent?.termsVersion ?? null, consent ? at : null, consent?.adult ? at : null, consent?.marketing ? 1 : 0, consent ? at : null, user.email_verified ? 1 : 0);
+                consent?.termsVersion ?? null, consent ? at : null, consent?.adult ? at : null, consent?.marketing ? 1 : 0, consent ? at : null, user.email_verified ? 1 : 0, consent?.adultOn ?? null);
     },
 
     create: (db, user) => User.createStatement(db, user).run(),
@@ -105,11 +105,11 @@ export const User = {
         const at = new Date().toISOString();
         const marketing = data.marketing_opt_in ? 1 : 0;
         return db.prepare(`UPDATE users SET full_name = ?, first_name = ?, last_name = ?, country = ?, phone = ?, profession = ?, education_level = ?,
-            adult_confirmed_at = CASE WHEN ? THEN COALESCE(adult_confirmed_at, ?) ELSE adult_confirmed_at END,
+            adult_on = COALESCE(?, adult_on), adult_confirmed_at = CASE WHEN ? THEN COALESCE(adult_confirmed_at, ?) ELSE adult_confirmed_at END,
             terms_version = CASE WHEN ? IS NULL THEN terms_version ELSE ? END, terms_accepted_at = CASE WHEN ? IS NULL THEN terms_accepted_at ELSE ? END,
             marketing_updated_at = CASE WHEN marketing_opt_in = ? THEN marketing_updated_at ELSE ? END, marketing_opt_in = ?, updated_at = ? WHERE id = ?`)
             .bind(fullName(data.first_name, data.last_name), data.first_name, data.last_name, data.country, data.phone, data.profession, data.education_level,
-                data.confirm_adult ? 1 : 0, at, data.terms_version, data.terms_version, data.terms_version, at, marketing, at, marketing, at, id);
+                data.adult_on ?? null, data.confirm_adult ? 1 : 0, at, data.terms_version, data.terms_version, data.terms_version, at, marketing, at, marketing, at, id);
     },
 
     // Cambios desde el panel. La fecha de las novedades cambia solo si cambió la preferencia. Con otro correo, la
@@ -161,7 +161,7 @@ export const User = {
         id: row.id, email: row.email, name: row.full_name, firstName: row.first_name ?? row.full_name, lastName: row.last_name ?? '', role: row.role, status: row.status,
         country: row.country, language: row.language, phone: row.phone ?? null, profession: row.profession ?? null, education: row.education_level ?? null,
         marketing: Boolean(row.marketing_opt_in), marketingUpdatedAt: row.marketing_updated_at ?? null, termsVersion: row.terms_version ?? null,
-        termsAcceptedAt: row.terms_accepted_at ?? null, adultConfirmedAt: row.adult_confirmed_at ?? null,
+        termsAcceptedAt: row.terms_accepted_at ?? null, adultConfirmedAt: row.adult_confirmed_at ?? null, adultOn: row.adult_on ?? null,
         hasPassword: hasPassword(row), emailVerified: Boolean(row.email_verified),
         createdAt: row.created_at, lastLoginAt: row.last_login_at, seenAt: row.seen_at ?? row.last_login_at ?? null, ...(row.changes === undefined ? {} : { work: { changes: row.changes, posts: row.posts, drafts: row.drafts } }), courses: row.course_count, spent: row.spent_cents === undefined ? undefined : row.spent_cents / 100
     })

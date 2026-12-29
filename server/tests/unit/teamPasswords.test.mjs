@@ -48,7 +48,7 @@ test('administración cambia la de un estudiante, un colaborador u otro administ
         assert.deepEqual([answer.status, answer.data], [200, { ok: true }], id);
         assert.equal(await sessions(env, id), 0, 'se cierran sus sesiones');
         assert.equal(await sessions(env, 'jefa'), 1, 'la de quien la cambió sigue abierta');
-        const reused = await call(env, null, 'POST', '/api/auth/reset', { token: new URL(link).searchParams.get('restablecer'), password: 'otra-clave-123' });
+        const reused = await call(env, null, 'POST', '/api/auth/reset', { token: new URL(link).searchParams.get('reset'), password: 'otra-clave-123' });
         assert.equal(reused.status, 400, 'el enlace pendiente deja de servir');
         assert.deepEqual([await signIn(env, id, OLD[id]), await signIn(env, id, NEW)], [401, 200]);
         assert.deepEqual({ ...await one(env, "SELECT user_id, action, target, detail FROM audit_log WHERE action = 'user.password'") }, { user_id: 'jefa', action: 'user.password', target: id, detail: null });
@@ -94,7 +94,7 @@ test('cuenta nueva del equipo con su contraseña: entra de una vez, sin enlace',
         await assertSecret(env, NEW, answer.data);
     }
     // El enlace sigue disponible para quien lo prefiera.
-    assert.match((await call(env, admin, 'POST', '/api/admin/users', { firstName: 'Leo', lastName: 'Paz', email: 'leo@nueva.test', role: 'editor' })).data.resetLink, /restablecer=/);
+    assert.match((await call(env, admin, 'POST', '/api/admin/users', { firstName: 'Leo', lastName: 'Paz', email: 'leo@nueva.test', role: 'editor' })).data.resetLink, /reset=/);
 });
 
 test('dar un rol del equipo a una cuenta sin confirmar: con la contraseña en el mismo paso no hace falta enlace', async () => {

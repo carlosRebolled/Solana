@@ -1,4 +1,4 @@
-// Pasaporte de campo (#pasaporte): los 8 logros de siempre como sellos con una lámina grabada, y la «visa» de cada curso
+// Pasaporte de campo (#passport): los 8 logros de siempre como sellos con una lámina grabada, y la «visa» de cada curso
 // terminado. Los logros, sus reglas y sus claves viven en campus-activity.js; aquí solo se dibujan. También arma la tira
 // de sellos del inicio y de «Mi progreso» y el sello que acompaña al aviso de un logro nuevo.
 // Es un recuerdo: el documento es el certificado (certificates.js).
@@ -89,7 +89,7 @@ function visaList(items) {
     const waiting = items.filter((item) => item.status === 'done' && !issued.some((visa) => visa.course === item.id)).map((item) => ({ course: item.id, title: item.text.title, folio: '', at: null }));
     return [...waiting, ...issued.sort((a, b) => new Date(b.at ?? 0) - new Date(a.at ?? 0))];
 }
-const visaStamp = (visa, index) => `<li><a class="ps-visa" href="#certificados" data-tilt="${index % 3}">
+const visaStamp = (visa, index) => `<li><a class="ps-visa" href="#certificates" data-tilt="${index % 3}">
         <span class="ps-visa-top">${tr('Curso completado', 'Course completed')}</span>
         <strong>${esc(visa.title)}</strong>
         ${visa.at ? `<span class="ps-visa-date">${esc(longDay(visa.at))}</span>` : ''}
@@ -97,7 +97,7 @@ const visaStamp = (visa, index) => `<li><a class="ps-visa" href="#certificados" 
 function visaPending(item) {
     const left = item.total - item.completed;
     const opens = tools.opensText(item.course);
-    return `<li><a class="ps-visa is-pending" href="${opens || item.next < 0 ? `#catalogo/${encodeURIComponent(item.id)}` : `#curso/${encodeURIComponent(item.id)}/${item.next + 1}`}">
+    return `<li><a class="ps-visa is-pending" href="${opens || item.next < 0 ? `#catalog/${encodeURIComponent(item.id)}` : `#course/${encodeURIComponent(item.id)}/${item.next + 1}`}">
         <span class="ps-visa-top">${tr('Próxima visa', 'Next visa')}</span><strong>${esc(item.text.title)}</strong>
         <span class="ps-visa-date">${opens || (left === 1 ? tr('Falta 1 clase', '1 lesson to go') : tr(`Faltan ${left} clases`, `${left} lessons to go`))}</span>
         ${bar({ now: item.completed, total: Math.max(item.total, 1) })}</a></li>`;
@@ -152,7 +152,7 @@ export function passportView(items) {
                 <ul class="ps-stamps" aria-label="${tr('Sellos 5 a 8', 'Stamps 5 to 8')}">${stamps.slice(4).map(stampItem).join('')}</ul>
                 <div class="ps-visas"><h2 id="passport-visas">${tr('Visas de curso', 'Course visas')}</h2>
                     ${slots.length ? `<ul data-one="${slots.length === 1}">${slots.join('')}</ul>`
-        : `<ul data-one="true"><li><a class="ps-visa is-pending" href="#catalogo"><span class="ps-visa-top">${tr('Tu primera visa', 'Your first visa')}</span><strong>${tr('Elige un curso para empezar', 'Choose a course to get started')}</strong><span class="ps-visa-date">${tr('Ver el catálogo', 'Browse the catalog')}</span></a></li></ul>`}</div>
+        : `<ul data-one="true"><li><a class="ps-visa is-pending" href="#catalog"><span class="ps-visa-top">${tr('Tu primera visa', 'Your first visa')}</span><strong>${tr('Elige un curso para empezar', 'Choose a course to get started')}</strong><span class="ps-visa-date">${tr('Ver el catálogo', 'Browse the catalog')}</span></a></li></ul>`}</div>
                 <span class="ps-folio" aria-hidden="true">2</span>
             </section>
             ${visas.length > PAGE_VISAS ? `<section class="ps-page is-wide" aria-labelledby="passport-more"><div class="ps-visas"><h2 id="passport-more">${tr('Más visas', 'More visas')}</h2><ul>${visas.slice(PAGE_VISAS).map(visaStamp).join('')}</ul></div><span class="ps-folio" aria-hidden="true">3</span></section>` : ''}
@@ -187,7 +187,7 @@ export function passportStrip(list, { limit = 3 } = {}) {
         : `<div class="ps-next is-full"><span class="ps-slot-icon" aria-hidden="true">${tools.icon('check')}</span><p><strong>${tr('Tienes los 8 sellos', 'You have all 8 stamps')}</strong><small>${tr('Tu pasaporte está completo.', 'Your passport is complete.')}</small></p></div>`}
     </div>`;
 }
-export const passportLink = (list) => { const earned = list.filter((badge) => badge.earned).length; return `<a class="campus-more" href="#pasaporte">${tr(`${earned} de ${list.length} sellos`, `${earned} of ${list.length} stamps`)} ${tools.icon('arrow')}</a>`; };
+export const passportLink = (list) => { const earned = list.filter((badge) => badge.earned).length; return `<a class="campus-more" href="#passport">${tr(`${earned} de ${list.length} sellos`, `${earned} of ${list.length} stamps`)} ${tools.icon('arrow')}</a>`; };
 // El sello que acompaña al aviso de un logro nuevo (toasts.js → `art`).
 export const stampThumb = (badge) => stampArt({ file: STAMPS.find(([id]) => id === badge.id)[1] }, 'mini');
 // Para el cierre de una clase o un curso (campus-finish.js): una lámina en papel dentado, los sellos recién ganados y la visa.

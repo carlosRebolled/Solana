@@ -56,7 +56,7 @@ function actions(call) {
 }
 
 export function callCard(call) {
-    const name = call.userId ? `<a href="#/personas/${encodeURIComponent(call.userId)}">${esc(call.name)}</a>` : esc(call.name);
+    const name = call.userId ? `<a href="#/people/${encodeURIComponent(call.userId)}">${esc(call.name)}</a>` : esc(call.name);
     const channel = `${esc(said(CHANNEL_NAMES[call.channel]))}${call.phone ? `: <a href="tel:${esc(call.phone.replace(/[^\d+]/g, ''))}">${esc(call.phone)}</a>` : ''}`;
     const link = call.link ? `<a href="${esc(call.link)}" target="_blank" rel="noopener noreferrer">${esc(call.link.replace(/^https:\/\//, ''))}</a>` : call.channel === 'video' && call.status === 'confirmed' && call.live ? `<span class="call-missing">${tr('Falta el enlace', 'No link yet')}</span>` : '';
     const buttons = actions(call);
@@ -82,7 +82,7 @@ const NONE = {
 function nothing(view, open) {
     const closed = view === 'requests' && !open;
     const [title, text] = closed ? [tr('El horario no está publicado', 'Your hours aren’t published'), tr('Mientras tanto, los estudiantes solo pueden proponer una hora. Publica cuándo atiende el equipo para que elijan entre horas libres.', 'For now, students can only suggest a time. Publish when the team is available so they can choose from open times.')] : NONE[view];
-    return `<div class="team-none">${emptyArt('llamadas')}<div><h2>${title}</h2><p class="adm-muted">${text}</p>${view === 'requests' ? `<a class="adm-btn${closed ? '' : ' ghost'}" href="#/llamadas?ver=horario">${closed ? tr('Publicar el horario', 'Publish your hours') : tr('Ver el horario', 'View hours')}</a>` : ''}</div></div>`;
+    return `<div class="team-none">${emptyArt('llamadas')}<div><h2>${title}</h2><p class="adm-muted">${text}</p>${view === 'requests' ? `<a class="adm-btn${closed ? '' : ' ghost'}" href="#/calls?view=hours">${closed ? tr('Publicar el horario', 'Publish your hours') : tr('Ver el horario', 'View hours')}</a>` : ''}</div></div>`;
 }
 
 export function callList(data, view, q = '') {
@@ -104,7 +104,7 @@ export function callsPage({ data, slug, q = '' }) {
     const many = q || data.counts[view] > 5;
     return `${title()}<div class="call-bar">${tabs(key, data.counts)}${many ? search(key, q) : ''}</div><div class="adm-card" id="call-list">${callList(data, view, q)}${pager(data, listUrl('llamadas', { ver: key, q }))}</div>`;
 }
-export const callPage = (call) => `${head(tr('Llamada', 'Call'), '', '', `<a href="#/llamadas">← ${tr('Llamadas', 'Calls')}</a>`)}<div class="adm-card" id="call-list">${callCards([call])}</div>`;
+export const callPage = (call) => `${head(tr('Llamada', 'Call'), '', '', `<a href="#/calls">← ${tr('Llamadas', 'Calls')}</a>`)}<div class="adm-card" id="call-list">${callCards([call])}</div>`;
 
 // ---------- Ventanas ----------
 

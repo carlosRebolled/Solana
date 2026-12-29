@@ -1,4 +1,4 @@
-/* ── El aula en el celular (#curso/<curso>/<clase>) ─────────────────────────────────────────────────────
+/* ── El aula en el celular (#course/<curso>/<clase>) ─────────────────────────────────────────────────────
    Como ver una clase en una aplicación: el video de borde a borde con sus controles en una fila; debajo, el título y el selector de
    la guía; abajo, la barra de Clases, Tareas y Notas, con sus hojas que suben hasta el video. Los selectores llevan body.campus-aula
    y #campus-main para ganarle a css/campus-aula.css, que es la de la computadora. El celular acostado tiene ahí su propio diseño,

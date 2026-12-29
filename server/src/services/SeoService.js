@@ -13,14 +13,14 @@ import { environmentOf } from '../config/environment.js';
 
 // Curso o artículo que no existe o ya no se muestra al público.
 const MISSING = { missing: true };
-const generalPage = (id) => `${SITE}/curso?curso=${id}`;
+const generalPage = (id) => `${SITE}/course?course=${id}`;
 
 export async function articlePage(env, id) {
     const post = id ? await Post.findPublished(env.DB, id) : null;
     return post ? { head: articleHead(post) } : MISSING;
 }
 
-// `fixed` es la página generada del curso ({ lang, path }); sin ella, la ficha general (curso.html).
+// `fixed` es la página generada del curso ({ lang, path }); sin ella, la ficha general (course.html).
 export async function coursePage(env, id, fixed = null) {
     const { courses, englishCourses, schools } = await publicCatalog(env);
     const course = courses.find((entry) => entry.id === id);

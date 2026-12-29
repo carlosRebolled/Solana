@@ -568,7 +568,7 @@ html:root body.campus-ui .campus-resting li { display: flex; align-items: center
 html:root body.campus-ui .campus-resting .cp-icon { color: var(--d-muted); }
 html:root body.campus-ui .campus-problem { display: grid; gap: 1rem; justify-items: start; }
 
-/* Espacio de clase (#curso/…): css/campus-aula.css, que también coloca los avisos emergentes. */
+/* Espacio de clase (#course/…): css/campus-aula.css, que también coloca los avisos emergentes. */
 
 /* Ventanas y avisos */
 html:root body.campus-ui :is(.certificate-dialog, .keys-dialog, .photo-dialog) { border: 1px solid var(--d-line-strong); border-radius: 20px; }
@@ -808,7 +808,7 @@ html:root body.campus-ui .campus-results { --fx-from: top; }
     @keyframes inbox-in { from { opacity: 0; transform: translateY(8px); } }
 }
 
-/* ── Sección #notificaciones ── */
+/* ── Sección #notifications ── */
 html:root body.campus-ui .inbox-box { padding: 0; overflow: hidden; }
 html:root body.campus-ui .inbox-day { margin: 0; padding: 0.75rem 1rem; border-bottom: 1px solid var(--d-line); background: color-mix(in srgb, var(--d-bg) 55%, var(--d-alt)); color: var(--d-muted) !important; font: 600 0.75rem/1.4 var(--d-font) !important; letter-spacing: .06em !important; }
 html:root body.campus-ui .inbox-box .inbox-item { padding: 1rem 1rem 1rem 1.0625rem; }

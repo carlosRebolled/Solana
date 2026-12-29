@@ -68,7 +68,7 @@ test('en vivo con el campus: llega sola, se responde, «Escribiendo…», «Vist
 
 test('el borrador de cada conversación se conserva al cambiar y al volver a cargar, sin preguntar nada', async ({ page }) => {
     const answer = await answerAsk(page);
-    await openPanel(page, '#/chat?estado=todas');
+    await openPanel(page, '#/chat?status=all');
     await row(page, 'Ana Mora').click();
     await input(page).fill('Para Ana, a medias');
     await row(page, 'Luis Vargas').click();
@@ -79,7 +79,7 @@ test('el borrador de cada conversación se conserva al cambiar y al volver a car
     await expect(input(page)).toHaveValue('Para Ana, a medias');
     await page.reload();
     await expect(input(page)).toHaveValue('Para Ana, a medias');
-    await page.evaluate(() => { location.hash = '#/panel'; });
+    await page.evaluate(() => { location.hash = '#/overview'; });
     await expect(page.locator('.chat')).toHaveCount(0);
     expect(answer.asked).toEqual([]);
     // Al cerrar la sesión no queda nada escrito en este navegador.

@@ -5,7 +5,7 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&
 const linked = (value) => value.split(/(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)])/).map((part, index) => (index % 2 ? `<a href="${esc(part)}" style="color:#005044">${esc(part)}</a>` : esc(part))).join('');
 const paragraphs = (value) => value.split(/\n{2,}/).filter((block) => block.trim()).map((block) => `<p style="margin:0 0 14px">${linked(block).replaceAll('\n', '<br>')}</p>`).join('\n');
 
-export const leaveLink = (site, subscriberId) => `${site}/blog?baja=${encodeURIComponent(subscriberId)}`;
+export const leaveLink = (site, subscriberId) => `${site}/blog?unsubscribe=${encodeURIComponent(subscriberId)}`;
 
 export function newsletterMail(row, site) {
     const lang = row.language === 'es' ? 'es' : 'en';
@@ -16,7 +16,7 @@ export function newsletterMail(row, site) {
     const [title, body] = [fill(row[`subject_${lang}`]), fill(row[`body_${lang}`])];
     const subject = post ? say(`Nuevo en el blog: ${title}`, `New on the blog: ${title}`) : title;
     const hello = say(`Hola, ${row.name}:`, `Hi ${row.name},`);
-    const link = post ? `${site}/articulo?post=${encodeURIComponent(row.post_id)}` : null;
+    const link = post ? `${site}/article?post=${encodeURIComponent(row.post_id)}` : null;
     const button = say('Leer el artículo', 'Read the article');
     const leave = leaveLink(site, row.subscriber_id);
     const why = say('Recibes este correo porque te suscribiste al boletín de Solara Field School.', 'You’re getting this email because you subscribed to the Solara Field School newsletter.');

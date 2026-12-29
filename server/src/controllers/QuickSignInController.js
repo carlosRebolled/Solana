@@ -62,10 +62,10 @@ export async function callback(request, env, { provider }) {
             code: params.get('code'), state: params.get('state'), cookieState: readCookie(request, stateCookieName(request)), appleUser: params.get('user')
         });
         const session = await createSession(env, request, user.id);
-        // login.html lo explica: «clave», la contraseña anterior dejó de servir; «invitacion», el código no era válido.
-        const notice = passwordRemoved ? 'clave' : invitationRejected ? 'invitacion' : '';
-        const back = `/login.html?${notice ? `aviso=${notice}&` : ''}volver=${encodeURIComponent(returnTo)}`;
-        const target = missingDetails(user).length ? `${back}#completar` : notice ? back : returnTo;
+        // login.html lo explica: «password», la contraseña anterior dejó de servir; «referral», el código no era válido.
+        const notice = passwordRemoved ? 'password' : invitationRejected ? 'referral' : '';
+        const back = `/login.html?${notice ? `notice=${notice}&` : ''}next=${encodeURIComponent(returnTo)}`;
+        const target = missingDetails(user).length ? `${back}#complete-profile` : notice ? back : returnTo;
         return redirect(request, target, [session, clear]);
     } catch (error) {
         return failure(request, error, [clear]);

@@ -10,9 +10,9 @@ async function open(page) {
 
 test('si una sección no se puede mostrar, el título de la pestaña y el cursor son los de esa sección, no los de la anterior', async ({ page }) => {
     await open(page);
-    await go(page, '#/personas');
+    await go(page, '#/people');
     await expect(page).toHaveTitle(/Personas \|/);
-    await go(page, '#/cursos/no-existe');
+    await go(page, '#/courses/no-existe');
     await expect(heading(page)).toHaveText('No se pudo cargar');
     await expect(page).toHaveTitle(/Cursos y clases \|/);
     await expect(heading(page)).toBeFocused();
@@ -20,7 +20,7 @@ test('si una sección no se puede mostrar, el título de la pestaña y el cursor
 
 test('una dirección copiada a medias dice que no existe, en vez de dejar la página vacía', async ({ page }) => {
     await open(page);
-    for (const hash of ['#/personas/%E0%A4%A', '#/cursos/%E0%A4%A']) {
+    for (const hash of ['#/people/%E0%A4%A', '#/courses/%E0%A4%A']) {
         await go(page, hash);
         await expect(heading(page)).toHaveText('No se pudo cargar');
         await expect(page.locator('#adm-main')).toContainText(/no existe|no encontrad/i);
@@ -45,8 +45,8 @@ test('si se cierra la sesión antes de que lleguen el buscador o «Mi cuenta», 
 
 test('leer un cuestionario sin escribir nada no dice que la persona ya puede ver un comentario', async ({ page }) => {
     await open(page);
-    await go(page, '#/entregas?tipo=questionnaire&estado=todas');
-    await page.locator('#adm-main tbody a[href*="entregas/"]').first().click();
+    await go(page, '#/submissions?type=questionnaire&status=all');
+    await page.locator('#adm-main tbody a[href*="submissions/"]').first().click();
     await expect(page.locator('#review-form')).toBeVisible();
     await page.locator('#review-form [name="feedback"]').fill('');
     await page.locator('#review-form [type="submit"]').click();

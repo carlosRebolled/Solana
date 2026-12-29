@@ -3,7 +3,7 @@
 
 /* ── Secciones ── el título sobre el fondo de la página y debajo su lista. */
 html:root body.home-ui #main .d-section { padding: 16px 0; border: 0; background: var(--d-bg); }
-html:root body.home-ui #main :is(section[id], #escribenos, #preguntas) { scroll-margin-top: calc(var(--m-top-h) - 2px); }
+html:root body.home-ui #main :is(section[id], #write-to-us, #questions) { scroll-margin-top: calc(var(--m-top-h) - 2px); }
 html:root body.home-ui #main h3 { text-wrap: balance; }
 html:root body.home-ui #main .home-head { display: block; margin: 0 0 14px; }
 

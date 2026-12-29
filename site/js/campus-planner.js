@@ -1,4 +1,4 @@
-// Lo propio del calendario (#calendario): notas, eventos y pendientes de cada persona. Se guarda igual que las marcas de los
+// Lo propio del calendario (#calendar): notas, eventos y pendientes de cada persona. Se guarda igual que las marcas de los
 // videos: una lista con id en este navegador que, con servidor, campus-sync.js lleva a la cuenta. Las cuentas están en planner-rules.js.
 import { store } from './campus-activity.js';
 import { cleanEntry, cleanEntries, changeEntry, removeEntry, markEntry, difference, restore } from './planner-rules.js';

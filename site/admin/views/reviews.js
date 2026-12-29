@@ -41,7 +41,7 @@ function buttons(review, canPublish) {
 }
 
 export const reviewCard = (review, { canPublish = false } = {}) => `<li class="adm-card adm-review" data-id="${esc(review.id)}">
-    <header>${avatar(review.name)}<div><strong>${review.user_id ? `<a href="#/personas/${encodeURIComponent(review.user_id)}">${esc(review.name)}</a>` : esc(review.name)}</strong><span class="adm-muted adm-small">${esc(named(review, 'course_title'))} · <time datetime="${esc(review.updated_at)}">${day(review.updated_at)}</time></span></div>${pill(...PILLS[reviewState(review)])}</header>
+    <header>${avatar(review.name)}<div><strong>${review.user_id ? `<a href="#/people/${encodeURIComponent(review.user_id)}">${esc(review.name)}</a>` : esc(review.name)}</strong><span class="adm-muted adm-small">${esc(named(review, 'course_title'))} · <time datetime="${esc(review.updated_at)}">${day(review.updated_at)}</time></span></div>${pill(...PILLS[reviewState(review)])}</header>
     ${stars(review.rating)}<blockquote class="adm-pre" lang="${esc(review.language)}">${esc(review.body)}</blockquote>
     <p class="adm-muted adm-small">${esc(decision(review))}${review.language === lang() ? '' : ` ${tr('Escrita en inglés: se publica en el idioma en que la escribió.', 'Written in Spanish: it’s published in the language they wrote it in.')}`}${review.rewarded && review.publish_ok ? ` ${tr('Sumó créditos por opinar: la portada lo dice.', 'They earned credits for the review: the home page says so.')}` : ''}</p>
     ${buttons(review, canPublish)}</li>`;

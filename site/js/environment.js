@@ -1,3 +1,5 @@
+import './addresses.js'; // primero: deja en la barra la dirección nueva antes de que otra parte la lea
+
 // Entorno en el que corre el sitio. Una sola base de código, tres comportamientos:
 //
 //   demo         GitHub Pages (o cualquier copia sin servidor). Cuenta de demostración, datos fijos

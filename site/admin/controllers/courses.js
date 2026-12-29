@@ -1,4 +1,5 @@
 // Controlador de cursos y clases: lista, ficha, formularios, orden y subida de videos.
+import { adminRead } from '../../js/addresses.js';
 import { sessionEnded } from '../core/events.js';
 import { atWork, toast, fail, busy, dialog, openWith, confirmAction, submitForm, redraw, reloader, goTo, startList, listHref, bindListSearch, bindFilters, bindRowMenus, bindSections } from '../core/ui.js';
 import { readFilters } from '../core/filters.js';
@@ -63,7 +64,7 @@ async function duplicateCourse(button, course) {
     await busy(button, async () => {
         const { id } = await Courses.duplicate(course.id);
         toast(tr('Copia creada, en borrador. Arriba ves lo que le falta.', 'Copy created, as a draft. What’s missing is at the top.'));
-        goTo(`#/cursos/${id}`);
+        goTo(`#/courses/${id}`);
     });
 }
 
@@ -82,7 +83,7 @@ function openNewCourse(options) {
         onSubmit: async (data) => {
             const created = await Courses.create(data);
             toast(tr('Curso creado. Ahora agrega sus clases.', 'Course created. Now add its lessons.'));
-            goTo(`#/cursos/${created.id}`);
+            goTo(`#/courses/${created.id}`);
         }
     }));
     const form = box.querySelector('form');
@@ -135,10 +136,10 @@ async function uploadVideo(courseId, lesson, file) {
 // ---------- Ficha del curso ----------
 
 export async function show({ el, id, query }) {
-    // «#/cursos/<id>/estudiantes»: sus estudiantes, con filtros propios.
-    const [, , , place, taskId] = location.hash.split('?')[0].split('/');
+    // «#/courses/<id>/estudiantes»: sus estudiantes, con filtros propios.
+    const [, , , place, taskId] = adminRead(location.hash).split('?')[0].split('/');
     if (place === 'estudiantes') return students.index({ el, id, query });
-    // «#/cursos/<id>/tareas/<tarea>»: el editor de una tarea, a página completa.
+    // «#/courses/<id>/assignments/<tarea>»: el editor de una tarea, a página completa.
     if (place === 'tareas' && taskId) return coursework.editor({ el, id, taskId, query });
     // Los demás cursos solo hacen falta para saber si otro usa la misma portada: sin ellos, la ficha sale igual.
     const [first, form, courses] = await Promise.all([Courses.find(id), formOptions(), Courses.all().catch((error) => { if (error.status === 401) throw error; return []; })]);
@@ -284,7 +285,7 @@ export async function show({ el, id, query }) {
                 return;
             }
             if (!(await confirmAction(tr(`Se borrará «${inLang(detail.course)}» con todas sus clases y videos. Si ya tiene ventas, el sistema te pedirá archivarlo.`, `“${inLang(detail.course)}” will be deleted with all its lessons and videos. If it already has sales, you’ll be asked to archive it instead.`), { label: tr('Borrar curso', 'Delete course'), title: tr('¿Borrar el curso?', 'Delete the course?') }))) return;
-            return busy(button, async () => { await Courses.remove(id); toast(tr('Curso borrado.', 'Course deleted.')); goTo('#/cursos'); });
+            return busy(button, async () => { await Courses.remove(id); toast(tr('Curso borrado.', 'Course deleted.')); goTo('#/courses'); });
         }
         const lesson = detail.lessons.find((item) => item.id === button.closest('[data-id]')?.dataset.id);
         if (!lesson) return;

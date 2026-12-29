@@ -63,7 +63,7 @@ test('los formularios de crear abren en inglés, con el campo en inglés primero
     await page.goto('/admin.html?demo=admin');
     await expect(page.locator('#adm-main h1')).toContainText('Hi');
     for (const section of ['cursos', 'blog', 'notificaciones', 'cupones', 'convenios', 'organizaciones', 'correos', 'personas']) {
-        await go(page, `#/${section}?nuevo=1`);
+        await go(page, `#/${section}?new=1`);
         await expect(dialog(page), section).toBeVisible();
         await expect.poll(() => inSpanish(page, '#adm-dialog'), section).toEqual([]);
         const names = await dialog(page).locator('[name$="_en"], [name$="_es"]').evaluateAll((fields) => fields.map((field) => field.name));
@@ -80,7 +80,7 @@ for (const role of ['admin', 'editor']) {
     test(`${role === 'admin' ? 'quien administra' : 'quien colabora'} cambia el idioma desde el menú y se recuerda`, async ({ page }) => {
         await page.goto(`/admin.html?demo=${role}`);
         await expect(page.locator('#adm-main h1')).toContainText('Hi');
-        await go(page, '#/cursos');
+        await go(page, '#/courses');
         await expect(page.locator('#adm-main h1')).toHaveText('Courses and lessons');
         const choice = page.getByRole('group', { name: 'Panel language' });
         await expect(choice.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
@@ -88,7 +88,7 @@ for (const role of ['admin', 'editor']) {
         // Se queda en la misma sección y con la misma cuenta.
         await expect(page.locator('#adm-main h1')).toHaveText('Cursos y clases');
         await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-        await expect(page).toHaveURL(/#\/cursos$/);
+        await expect(page).toHaveURL(/#\/courses$/);
         await page.reload();
         await expect(page.locator('#adm-main h1')).toHaveText('Cursos y clases');
         // Es el mismo ajuste del sitio: la portada también queda en español.
@@ -113,7 +113,7 @@ test('el idioma también se elige antes de entrar', async ({ page }) => {
 test('corregir solo el inglés de algo sin traducir pregunta por el español', async ({ page }) => {
     await page.goto('/admin.html?demo=admin');
     await expect(page.locator('#adm-main h1')).toContainText('Hi');
-    await go(page, '#/escuelas');
+    await go(page, '#/schools');
     const question = page.locator('dialog.ask[open]');
     const field = (name) => dialog(page).locator(`[name="title_${name}"]`);
     const save = () => dialog(page).locator('[type="submit"]').click();
@@ -152,10 +152,10 @@ test('corregir solo el inglés de algo sin traducir pregunta por el español', a
 test('ficha de un curso escrito solo en español: al traducir el título se puede conservar el español, también con «Guardar y salir»', async ({ page }) => {
     await page.goto('/admin.html?demo=admin');
     await expect(page.locator('#adm-main h1')).toContainText('Hi');
-    await go(page, '#/cursos?nuevo=1');
+    await go(page, '#/courses?new=1');
     await dialog(page).locator('[name="title_en"]').fill('Suelos vivos');
     await dialog(page).locator('[type="submit"]').click();
-    await expect(page).toHaveURL(/#\/cursos\/suelos-vivos/);
+    await expect(page).toHaveURL(/#\/courses\/suelos-vivos/);
     const title = (name) => page.locator(`#course-form [name="title_${name}"]`);
     await expect(title('es')).toHaveValue('Suelos vivos');
     await title('en').fill('Living soils');
@@ -167,7 +167,7 @@ test('ficha de un curso escrito solo en español: al traducir el título se pued
     await expect(question).not.toHaveAccessibleName('You have unsaved changes');
     await question.getByRole('button', { name: 'Leave it' }).click();
     await expect(page.locator('#adm-main h1')).toHaveText('Blog');
-    await go(page, '#/cursos/suelos-vivos');
+    await go(page, '#/courses/suelos-vivos');
     await expect(title('en')).toHaveValue('Living soils');
     await expect(title('es')).toHaveValue('Suelos vivos');
 });
@@ -176,7 +176,7 @@ test('con algo sin guardar, cambiar el idioma pregunta antes', async ({ page }) 
     const answer = await answerAsk(page);
     await page.goto('/admin.html?demo=admin');
     await expect(page.locator('#adm-main h1')).toContainText('Hi');
-    await go(page, '#/cursos/campo');
+    await go(page, '#/courses/campo');
     const title = page.locator('#adm-main [name="title_en"]').first();
     await title.fill('Fieldwork, step by step');
     answer.accept = false;

@@ -63,7 +63,7 @@ test('con servidor, a quien no tiene el curso no se le pide ningún video para s
     const videos = [];
     page.on('request', (request) => { if (/\.mp4/.test(request.url())) videos.push(request.url().split('/').pop()); });
     await open(page, '/');
-    await open(page, '/curso.html?curso=campo');
+    await open(page, '/course.html?course=campo');
     expect(videos.filter((name) => name !== 'campo-2.mp4')).toEqual([]);
     // La que sí puede ver le dice cuánto dura, y se suma a la otra.
     expect(videos).toContain('campo-2.mp4');
@@ -73,7 +73,7 @@ test('con servidor, a quien no tiene el curso no se le pide ningún video para s
 test.describe('pagos por abrir (servidor sin PayPal)', () => {
     test('la ficha muestra el precio, dice que los pagos se abren pronto y deja guardar el curso', async ({ page }) => {
         await withServer(page);
-        await open(page, '/curso.html?curso=campo');
+        await open(page, '/course.html?course=campo');
         const buy = page.locator('#buy-now');
         await expect(page.locator('#buy-price')).toHaveText('$39 USD');
         await expect(page.locator('#buy-soon')).toHaveText('Los pagos se abren pronto. Todavía no se puede comprar desde el sitio, pero puedes guardar el curso en tu carrito.');
@@ -96,7 +96,7 @@ test.describe('pagos por abrir (servidor sin PayPal)', () => {
         // Sin sesión se puede ver el pedido: todavía no hay nada que pagar.
         await buy.click();
         await page.locator('#checkout').click();
-        await expect(page).toHaveURL(/\/pago\.html$/);
+        await expect(page).toHaveURL(/\/checkout\.html$/);
         await expect(page.locator('#order-items')).toContainText('Fundamentos de trabajo de campo');
     });
 
@@ -110,10 +110,10 @@ test.describe('pagos por abrir (servidor sin PayPal)', () => {
         await question.locator('summary').click();
         await expect(question.locator('p')).toContainText('Los pagos se abren pronto: todavía no se puede comprar, pero puedes guardar cursos en tu carrito.');
         await expect(question.locator('p')).not.toContainText('vista previa');
-        await open(page, '/catalogo.html');
+        await open(page, '/catalog.html');
         await expect(page.locator('.cat-access')).toHaveText('Los pagos se abren pronto · Acceso inmediato con convenio');
         await expect(page.locator('.course-row .pay-soon')).toHaveCount(2);
-        await open(page, '/organizaciones.html');
+        await open(page, '/organizations.html');
         await expect(page.locator('.org-today-lead')).toContainText('Los pagos en línea se abren pronto');
         await expect(page.locator('.org-today .org-points li').first()).toContainText('Los pagos con PayPal se abren pronto');
     });
@@ -121,7 +121,7 @@ test.describe('pagos por abrir (servidor sin PayPal)', () => {
     test('la ficha ofrece qué leer mientras tanto en computadora; en el celular no, y si ya es tuyo tampoco', async ({ page }) => {
         const answer = await withServer(page, { '/api/posts': { posts: [{ id: 'cuaderno-de-campo', topic: 'campo', image: 'field', course_id: 'campo', title_es: 'Cómo empezar un cuaderno de campo', excerpt_es: 'Qué anotar.', body_es: 'Texto.', published_at: '2026-12-15' }] } });
         await page.setViewportSize({ width: 1440, height: 900 });
-        await open(page, '/curso.html?curso=campo');
+        await open(page, '/course.html?course=campo');
         await expect(page.locator('#course-wait')).toBeVisible();
         await expect(page.locator('#course-wait a')).not.toHaveCount(0);
         await page.setViewportSize({ width: 390, height: 844 });
@@ -135,13 +135,13 @@ test.describe('pagos por abrir (servidor sin PayPal)', () => {
     });
 
     test('la descripción de Organizaciones no promete una compra que todavía no se puede hacer', async ({ page }) => {
-        await page.goto('/organizaciones.html');
+        await page.goto('/organizations.html');
         for (const tag of ['meta[name="description"]', 'meta[property="og:description"]']) await expect(page.locator(tag)).not.toHaveAttribute('content', /today|hoy/i);
     });
 
     test('también en inglés, y al cambiar de idioma sin recargar', async ({ page }) => {
         await withServer(page);
-        await open(page, '/curso.html?curso=campo');
+        await open(page, '/course.html?course=campo');
         await setLanguage(page, 'en');
         await expect(page.locator('#buy-soon')).toHaveText('Payments open soon. You can’t buy on the site yet, but you can save the course in your cart.');
         await expect(page.locator('#buy-now')).toHaveText('Add to cart');
@@ -156,10 +156,10 @@ test.describe('pagos por abrir (servidor sin PayPal)', () => {
 
     test('quien ya tiene el curso no ve avisos de pago', async ({ page }) => {
         await withServer(page, { '/api/me': signedIn({ course: 'campo', source: 'purchase' }, { course: 'biodiversidad', source: 'purchase' }) });
-        await open(page, '/curso.html?curso=campo');
+        await open(page, '/course.html?course=campo');
         await expect(page.locator('#buy-price')).toHaveText('✓ Ya lo tienes');
         await expect(page.locator('#buy-soon')).toHaveCount(0);
-        await open(page, '/catalogo.html');
+        await open(page, '/catalog.html');
         await expect(page.locator('.course-row .pay-soon')).toHaveCount(0);
     });
 });
@@ -167,7 +167,7 @@ test.describe('pagos por abrir (servidor sin PayPal)', () => {
 test('PayPal activo: se compra como siempre y no queda ningún texto que diga lo contrario', async ({ page }) => {
     await withServer(page, { '/api/site-data': siteData(undefined, PAYPAL) });
     const never = /se abren pronto|todavía no se puede comprar|todavía no están activos|vista previa: puedes/i;
-    await open(page, '/curso.html?curso=campo');
+    await open(page, '/course.html?course=campo');
     await expect(page.locator('#buy-now')).toHaveText(/^Matricularme/);
     await expect(page.locator('.buy-trust')).toHaveText('Pago seguro con PayPal · Progreso guardado en tu cuenta');
     expect(await visibleText(page)).not.toMatch(never);
@@ -176,7 +176,7 @@ test('PayPal activo: se compra como siempre y no queda ningún texto que diga lo
     await expect(page.locator('#cart-dialog .muted').first()).toBeHidden();
     await expect(page.locator('#checkout')).toHaveText('Ir a pagar');
     expect(await visibleText(page)).not.toMatch(never);
-    for (const path of ['/', '/catalogo.html', '/organizaciones.html']) {
+    for (const path of ['/', '/catalog.html', '/organizations.html']) {
         await open(page, path);
         await page.locator('details').evaluateAll((all) => all.forEach((details) => { details.open = true; }));
         expect(await visibleText(page), path).not.toMatch(never);
@@ -184,7 +184,7 @@ test('PayPal activo: se compra como siempre y no queda ningún texto que diga lo
 });
 
 test('demostración: los textos de pago siguen siendo los de siempre', async ({ page }) => {
-    await open(page, '/curso.html?curso=campo');
+    await open(page, '/course.html?course=campo');
     await expect(page.locator('#buy-now')).toHaveText(/^Matricularme/);
     await expect(page.locator('.buy-trust')).toHaveText('Pago seguro con PayPal · Progreso guardado en tu cuenta');
     await expect(page.locator('#buy-soon')).toHaveCount(0);
@@ -200,19 +200,19 @@ test('demostración: los textos de pago siguen siendo los de siempre', async ({ 
 
 test('catálogo que no carga: se avisa, no se afirma nada de los pagos y se puede volver a intentar', async ({ page }) => {
     const answer = await withServer(page, { '/api/site-data': 500 });
-    for (const path of ['/', '/catalogo.html', '/curso.html?curso=campo', '/pago.html']) {
+    for (const path of ['/', '/catalog.html', '/course.html?course=campo', '/checkout.html']) {
         await open(page, path);
         await expect(page.locator('.load-notice'), path).toContainText('No pudimos cargar los cursos.');
         await expect(page.locator('.pay-soon'), path).toHaveCount(0);
     }
     // Un curso que no está en los datos fijos: puede existir, así que no se dice «no encontrado».
-    await open(page, '/curso.html?curso=curso-nuevo');
+    await open(page, '/course.html?course=curso-nuevo');
     await expect(page.locator('#course-missing h1')).toHaveText('No pudimos cargar el curso');
     await expect(page).toHaveTitle('No pudimos cargar el curso | Solara Field School');
     // Donde no hay cursos no hace falta el aviso.
-    await open(page, '/privacidad.html');
+    await open(page, '/privacy.html');
     await expect(page.locator('.load-notice')).toHaveCount(0);
-    await open(page, '/catalogo.html');
+    await open(page, '/catalog.html');
     // Hasta que salga el aviso, el sitio puede estar pidiendo el catálogo por segunda vez.
     await expect(page.locator('.load-notice')).toBeVisible();
     answer('/api/site-data', siteData());
@@ -224,7 +224,7 @@ test('catálogo que no carga: se avisa, no se afirma nada de los pagos y se pued
 test.describe('niveles, precios y textos que vienen del servidor', () => {
     test('nivel Avanzado y precio con centavos se ven igual en todas partes', async ({ page }) => {
         await withServer(page, { '/api/site-data': siteData((data) => Object.assign(data.courses[0], { level: 'Avanzado', price: 29.5 })) });
-        await open(page, '/curso.html?curso=campo');
+        await open(page, '/course.html?course=campo');
         await expect(page.locator('#course-level')).toHaveText('Avanzado');
         await expect(page.locator('#buy-price')).toHaveText('$29,50 USD');
         await page.locator('#buy-now').click();
@@ -235,7 +235,7 @@ test.describe('niveles, precios y textos que vienen del servidor', () => {
         const level = page.locator('#level-filter [data-level="Avanzado"]');
         await level.click();
         await expect(page.locator('.home-course')).toHaveCount(1);
-        await open(page, '/catalogo.html');
+        await open(page, '/catalog.html');
         await page.locator('#catalog-toggle').click();
         await page.selectOption('#catalog-level', 'Avanzado');
         await expect(page.locator('.course-row')).toHaveCount(1);
@@ -248,9 +248,9 @@ test.describe('niveles, precios y textos que vienen del servidor', () => {
         await withServer(page, { '/api/site-data': siteData((data) => { data.courses[0].level = 'Otro'; }) });
         await open(page, '/');
         await expect(page.locator('#level-filter [data-level="Avanzado"]')).toBeHidden();
-        await open(page, '/catalogo.html');
+        await open(page, '/catalog.html');
         await expect(page.locator('#catalog-level option')).toHaveText(['Todos los niveles', 'Inicial', 'Intermedio']);
-        await open(page, '/curso.html?curso=campo');
+        await open(page, '/course.html?course=campo');
         await expect(page.locator('#course-level')).toHaveText('Nivel por definir');
     });
 
@@ -272,11 +272,11 @@ test.describe('niveles, precios y textos que vienen del servidor', () => {
         await withServer(page, { '/api/site-data': siteData((data) => {
             for (const text of [data.courses[0], data.englishCourses.campo]) Object.assign(text, { title: trap, description: trap });
         }) });
-        await open(page, '/curso.html?curso=campo');
+        await open(page, '/course.html?course=campo');
         await page.locator('#buy-now').click();
         await expect(page.locator('.cart-info strong')).toHaveText(trap);
         await expect(page.locator('.cart-remove')).toHaveAttribute('aria-label', `Quitar ${trap}`);
-        for (const path of [null, '/', '/catalogo.html']) {
+        for (const path of [null, '/', '/catalog.html']) {
             if (path) await open(page, path);
             await expect(page.locator('[data-trampa]')).toHaveCount(0);
             expect(await page.evaluate(() => window.atrapado)).toBeUndefined();
@@ -287,7 +287,7 @@ test.describe('niveles, precios y textos que vienen del servidor', () => {
 test.describe('beca', () => {
     const scholarship = async (page, course) => {
         await withServer(page, { '/api/me': signedIn(), 'POST /api/me/scholarship': { course, institution: 'Colegio Prueba' } });
-        await open(page, `/curso.html?curso=${course}`);
+        await open(page, `/course.html?course=${course}`);
         await page.locator('#buy-now').click();
         await page.keyboard.press('Escape');
         await expect(page.locator('#cart-count')).toHaveText('1');
@@ -301,7 +301,7 @@ test.describe('beca', () => {
         const next = page.locator('#buy-message a');
         await expect(page.locator('#buy-message')).toContainText('¡Listo! Tu beca de Colegio Prueba te da acceso a este curso.');
         await expect(next).toHaveText('Empezar la clase 1');
-        await expect(next).toHaveAttribute('href', './campus.html#curso/campo/1');
+        await expect(next).toHaveAttribute('href', './campus.html#course/campo/1');
         await expect(next).toBeFocused();
         await expect(page.locator('#buy-price')).toHaveText('✓ Ya lo tienes');
         await expect(page.locator('#buy-now')).toHaveText('Empezar la clase 1');
@@ -314,14 +314,14 @@ test.describe('beca', () => {
         await scholarship(page, 'biodiversidad');
         await expect(page.locator('#buy-message')).toContainText(/Las clases se abren el \d{1,2} de \p{L}+ de \d{4}\./u);
         await expect(page.locator('#buy-message a')).toHaveText('Ver en mi campus');
-        await expect(page.locator('#buy-message a')).toHaveAttribute('href', './campus.html#cursos');
+        await expect(page.locator('#buy-message a')).toHaveAttribute('href', './campus.html#courses');
         await expect(page.locator('#buy-price')).toHaveText('✓ Reservado');
     });
 });
 
 test('curso comprado desde otro dispositivo: la ficha y el carrito se ponen al día sin recargar', async ({ page }) => {
     const answer = await withServer(page, { '/api/me': signedIn() });
-    await open(page, '/curso.html?curso=campo');
+    await open(page, '/course.html?course=campo');
     await page.locator('#buy-now').click();
     await page.keyboard.press('Escape');
     await expect(page.locator('#cart-count')).toHaveText('1');
@@ -337,40 +337,40 @@ test.describe('ficha: tarjeta de avance', () => {
 
     test('sin el curso y sin clase de muestra, no aparece', async ({ page }) => {
         await withServer(page);
-        await open(page, '/curso.html?curso=campo');
+        await open(page, '/course.html?course=campo');
         await expect(page.locator('#course-progress-card')).toBeHidden();
     });
 
     test('sin el curso, ofrece la clase de muestra y la reproduce en la misma página', async ({ page }) => {
         await withServer(page, { '/api/site-data': withSample });
-        await open(page, '/curso.html?curso=campo');
+        await open(page, '/course.html?course=campo');
         const card = page.locator('#course-progress-card');
         await expect(card).toContainText('Clase de muestra');
         await expect(card).not.toContainText('Tu progreso');
         await card.getByRole('button', { name: 'Ver clase de muestra' }).click();
         await expect(page.locator('#lesson-preview video')).toBeVisible();
-        await expect(page).toHaveURL(/curso\.html\?curso=campo$/);
+        await expect(page).toHaveURL(/course\.html\?course=campo$/);
     });
 
     test('con el curso, muestra el avance guardado en la cuenta', async ({ page }) => {
         await withServer(page, { '/api/site-data': withSample, '/api/me': signedIn({ course: 'campo', source: 'purchase' }) });
-        await open(page, '/curso.html?curso=campo');
+        await open(page, '/course.html?course=campo');
         const card = page.locator('#course-progress-card');
         await expect(card).toContainText('Tu progreso');
         await expect(card.locator('.cpc-note')).toContainText('Se guarda en tu cuenta.');
-        await expect(card.getByRole('link', { name: 'Empezar clase 1' })).toHaveAttribute('href', './campus.html#curso/campo/1');
+        await expect(card.getByRole('link', { name: 'Empezar clase 1' })).toHaveAttribute('href', './campus.html#course/campo/1');
     });
 });
 
 test('curso inexistente: el título de la pestaña cambia con el idioma', async ({ page }) => {
-    await open(page, '/curso.html?curso=no-existe');
+    await open(page, '/course.html?course=no-existe');
     await expect(page).toHaveTitle('Curso no encontrado | Solara Field School');
     await setLanguage(page, 'en');
     await expect(page).toHaveTitle('Course not found | Solara Field School');
 });
 
 test('menú principal: marca la página actual también sin «.html» en la dirección', async ({ page }) => {
-    for (const [path, name] of [['/catalogo', 'Cursos'], ['/catalogo.html', 'Cursos'], ['/organizaciones', 'Organizaciones']]) {
+    for (const [path, name] of [['/catalog', 'Cursos'], ['/catalog.html', 'Cursos'], ['/organizations', 'Organizaciones']]) {
         await open(page, path);
         await expect(page.locator('#main-navigation [aria-current="page"]'), path).toHaveText([name]);
     }
@@ -414,7 +414,7 @@ test('portada: «Certificado» y «Por curso» no se parten en el celular, tampo
 
 test('ficha de un curso Próximamente: después de pedir el aviso, el botón lo dice y sigue activo', async ({ page }) => {
     await withServer(page, { 'POST /api/courses/sendero/notify': { ok: true }, '/api/me': signedIn(), '/api/site-data': siteData((data) => { Object.assign(data.courses.find((course) => course.id === 'sendero'), { state: 'soon', price: null }); }) });
-    await open(page, '/curso.html?curso=sendero');
+    await open(page, '/course.html?course=sendero');
     const button = page.locator('#buy-now');
     await expect(button).toHaveText('Avísame cuando esté disponible');
     await button.click();
@@ -433,18 +433,18 @@ test('ficha de un curso Próximamente: después de pedir el aviso, el botón lo 
 
 test('catálogo: fecha estimada con nombre, y sin fecha no se inventa una', async ({ page }) => {
     await withServer(page, { '/api/site-data': siteData((data) => { data.courses.find((course) => course.id === 'sendero').launchDate = '2027-03-01'; }) });
-    await open(page, '/catalogo.html');
+    await open(page, '/catalog.html');
     const note = page.locator('.course-row', { hasText: 'Lectura del paisaje' }).locator('.course-row-note');
     await expect(note).toHaveText('Fecha estimada: 1 de marzo de 2027.');
     await page.unrouteAll();
     await withServer(page, { '/api/site-data': siteData((data) => { data.courses.find((course) => course.id === 'sendero').launchDate = null; }) });
-    await open(page, '/catalogo.html');
+    await open(page, '/catalog.html');
     await expect(note).toHaveText('Estamos preparando este curso.');
 });
 
 test('catálogo en el celular: los filtros se abren con un botón y los cursos quedan a la vista', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await open(page, '/catalogo.html');
+    await open(page, '/catalog.html');
     const toggle = page.locator('#catalog-toggle');
     const filters = page.locator('#catalog-school, #catalog-path, #catalog-level, #catalog-reset, .cat-checks');
     await expect(toggle).toHaveText('Filtros');
@@ -471,13 +471,13 @@ test('catálogo en el celular: los filtros se abren con un botón y los cursos q
     for (const [width, scale] of [[320, 100], [320, 175], [390, 175], [640, 100]]) {
         await page.evaluate((value) => localStorage.setItem('solara-a11y', JSON.stringify({ scale: value })), scale);
         await page.setViewportSize({ width, height: 844 });
-        await open(page, '/catalogo.html');
+        await open(page, '/catalog.html');
         await expect(toggle, `${width} px, letra al ${scale} %`).toBeVisible();
         expect(await overflow(page), `${width} px, letra al ${scale} %`).toBe(0);
     }
     await page.evaluate(() => localStorage.removeItem('solara-a11y'));
     await page.setViewportSize({ width: 1024, height: 844 });
-    await open(page, '/catalogo.html');
+    await open(page, '/catalog.html');
     // En pantallas anchas el buscador, la escuela y «Limpiar» están siempre a la vista, y lo demás se abre con «Más filtros».
     await setLanguage(page, 'es');
     await expect(toggle).toHaveText('Más filtros');
@@ -487,7 +487,7 @@ test('catálogo en el celular: los filtros se abren con un botón y los cursos q
     await toggle.press('Enter');
     for (const filter of await filters.all()) await expect(filter).toBeVisible();
     // Con uno puesto en la dirección, ya están abiertos y el botón dice cuántos.
-    await open(page, '/catalogo.html?nivel=Intermedio');
+    await open(page, '/catalog.html?level=Intermedio');
     await expect(page.locator('#catalog-level')).toHaveValue('Intermedio');
     await expect(page.locator('#catalog-level')).toBeVisible();
     await expect(toggle).toHaveText('Más filtros (1)');
@@ -497,7 +497,7 @@ test('catálogo: las escuelas sin cursos dicen «Próximamente» y al elegirlas 
     // Hoy todas las escuelas tienen un curso: aquí se quitan los de dos.
     const empty = ['outdoor-skills', 'camp-management'];
     await withServer(page, { '/api/site-data': siteData((data) => { data.courses = data.courses.filter((course) => !empty.includes(course.topic)); }) });
-    await open(page, '/catalogo.html');
+    await open(page, '/catalog.html');
     const school = page.locator('#catalog-school');
     const soon = schools.filter(({ topic }) => empty.includes(topic));
     expect(soon).toHaveLength(2);
@@ -512,7 +512,7 @@ test('catálogo: las escuelas sin cursos dicen «Próximamente» y al elegirlas 
 
 test.describe('buscador', () => {
     test('Escape cierra también desde los botones del panel, y «Cerrar» lo deja cerrado', async ({ page }) => {
-        await open(page, '/catalogo.html');
+        await open(page, '/catalog.html');
         const input = page.locator('#search-input');
         const panel = page.locator('#search-panel');
         await input.click();
@@ -530,23 +530,23 @@ test.describe('buscador', () => {
     });
 
     test('se encuentra dónde verificar un certificado y dónde usar una beca, en los dos idiomas', async ({ page }) => {
-        await open(page, '/organizaciones.html');
-        await expect(page.locator('.org-points a[href="./certificado.html"]')).toHaveText(['Ver cómo se comprueba', 'Verificar un certificado']);
-        await expect(page.locator('#site-footer a[href="./certificado.html"]')).toHaveText('Verificar un certificado');
+        await open(page, '/organizations.html');
+        await expect(page.locator('.org-points a[href="./certificate.html"]')).toHaveText(['Ver cómo se comprueba', 'Verificar un certificado']);
+        await expect(page.locator('#site-footer a[href="./certificate.html"]')).toHaveText('Verificar un certificado');
         const input = page.locator('#search-input');
         const first = page.locator('#search-option-0');
         await input.click();
         for (const word of ['verify', 'verificar', 'folio', 'certificate', 'certificado']) {
             await input.fill(word);
-            await expect(first, word).toHaveAttribute('href', './certificado.html');
+            await expect(first, word).toHaveAttribute('href', './certificate.html');
         }
         for (const word of ['scholarship', 'beca', 'becas']) {
             await input.fill(word);
-            await expect(first, word).toHaveAttribute('href', /#beca$/);
+            await expect(first, word).toHaveAttribute('href', /#scholarship$/);
         }
         // Buscar el curso no trae la beca.
         await input.fill('campo');
-        await expect(page.locator('#search-panel .d-search-row[href$="#beca"]')).toHaveCount(0);
+        await expect(page.locator('#search-panel .d-search-row[href$="#scholarship"]')).toHaveCount(0);
         // Sin sesión, la ficha dice que primero hay que entrar.
         await input.fill('beca');
         await first.click();
@@ -555,7 +555,7 @@ test.describe('buscador', () => {
     });
 
     test('el texto de ejemplo nunca se corta: si no cabe, dice «Buscar»', async ({ page }) => {
-        await open(page, '/catalogo.html');
+        await open(page, '/catalog.html');
         const input = page.locator('#search-input');
         const fits = () => input.evaluate((field) => {
             const pen = document.createElement('canvas').getContext('2d');
@@ -596,14 +596,14 @@ test.describe('buscador', () => {
 });
 
 test.describe('menú de la cuenta', () => {
-    const signIn = async (page, path = '/catalogo.html') => {
-        await page.goto('/privacidad.html');
+    const signIn = async (page, path = '/catalog.html') => {
+        await page.goto('/privacy.html');
         await page.evaluate(() => localStorage.setItem('solara-demo-session', JSON.stringify({ account: 'demo' })));
         await open(page, path);
     };
 
     test('sin sesión, el botón es un enlace a iniciar sesión y no hay menú', async ({ page }) => {
-        await open(page, '/catalogo.html');
+        await open(page, '/catalog.html');
         const link = page.locator('#account-link');
         await expect(link).toHaveAttribute('href', './login.html');
         await expect(link).not.toHaveAttribute('aria-expanded');
@@ -645,11 +645,11 @@ test.describe('menú de la cuenta', () => {
         await expect(menu).toBeHidden();
         await link.click();
         await menu.getByRole('link', { name: 'Mis cursos' }).click();
-        await expect(page).toHaveURL(/campus\.html#cursos$/);
+        await expect(page).toHaveURL(/campus\.html#courses$/);
         await open(page, '/blog.html');
         await link.click();
         await menu.getByRole('link', { name: 'Mi perfil' }).click();
-        await expect(page).toHaveURL(/campus\.html#perfil$/);
+        await expect(page).toHaveURL(/campus\.html#profile$/);
     });
 
     test('cabe entero a 320 px, con renglones de 44 px', async ({ page }) => {
@@ -709,7 +709,7 @@ test.describe('menú de la cuenta', () => {
 
     test('si no se pudo cerrar, lo dice y la sesión sigue abierta; al volver a intentar, se cierra', async ({ page }) => {
         const answer = await withServer(page, { '/api/me': signedIn(), 'POST /api/auth/logout': 500 });
-        await open(page, '/catalogo.html');
+        await open(page, '/catalog.html');
         const link = page.locator('#account-link');
         const button = page.getByRole('button', { name: 'Cerrar sesión' });
         await link.click();
@@ -727,7 +727,7 @@ test.describe('menú de la cuenta', () => {
 test('Ayuda: en un celular, mientras se escribe en un campo queda solo su ícono', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     // En esta página no hay texto debajo del botón: llega entero.
-    await open(page, '/certificado.html');
+    await open(page, '/certificate.html');
     const help = page.locator('.help-bubble');
     const width = () => help.evaluate((button) => Math.round(button.getBoundingClientRect().width));
     const search = page.locator('main .verify-form input').first();
@@ -739,7 +739,7 @@ test('Ayuda: en un celular, mientras se escribe en un campo queda solo su ícono
     await search.blur();
     await expect.poll(width).toBe(whole);
     // En una casilla no hay teclado en pantalla: no cambia.
-    await page.goto('./login.html#crear');
+    await page.goto('./login.html#sign-up');
     await page.locator('#signup-first').focus();
     await expect(page.locator('.help-chat')).toHaveClass(/is-small/);
     await page.locator('#signup-first').blur();
@@ -762,14 +762,14 @@ test('Ayuda: entero al llegar; al bajar, o si taparía un botón o un texto, que
     await expect.poll(width).toBe(whole);
     // En la verificación de un certificado, a 390 px, no tapa el campo ni el botón.
     await page.setViewportSize({ width: 390, height: 660 });
-    await open(page, '/certificado.html');
+    await open(page, '/certificate.html');
     const [bubble, button] = await Promise.all([help.boundingBox(), page.locator('#verify-form button').boundingBox()]);
     const clear = bubble.y >= button.y + button.height || bubble.y + bubble.height <= button.y || bubble.width === 44;
     expect(clear).toBe(true);
 });
 
 test('el aviso del entorno es una zona con nombre, en los dos idiomas', async ({ page }) => {
-    await open(page, '/catalogo.html');
+    await open(page, '/catalog.html');
     await expect(page.getByRole('complementary', { name: 'Aviso del entorno' })).toContainText('Versión de demostración');
     await setLanguage(page, 'en');
     await expect(page.getByRole('complementary', { name: 'Environment notice' })).toContainText('Demo version');
@@ -777,12 +777,12 @@ test('el aviso del entorno es una zona con nombre, en los dos idiomas', async ({
 
 test('garantía predeterminada: los mismos 7 días de las condiciones de uso', async ({ page }) => {
     expect(salesPage.guarantee.days).toBe(7);
-    await open(page, '/condiciones.html');
+    await open(page, '/terms.html');
     await expect(page.locator('main')).toContainText('dentro de los 7 días naturales después de la compra');
 });
 
 test('organizaciones: un mensaje para cada tipo de organización, sin salirse a 320 px', async ({ page }) => {
-    await open(page, '/organizaciones.html');
+    await open(page, '/organizations.html');
     const kinds = page.locator('.org-kinds li');
     await expect(kinds.locator('strong')).toHaveText(['Campamentos', 'Centros de naturaleza', 'Organizaciones juveniles', 'Escuelas y colegios']);
     expect(new Set(await kinds.locator('span').allTextContents()).size).toBe(4);
@@ -797,7 +797,7 @@ test('fotos: el celular baja copias livianas y una foto subida desde el panel se
     const page = await context.newPage();
     const photos = [];
     page.on('request', (request) => { const { pathname } = new URL(request.url()); if (/\.(jpg|webp)$/.test(pathname)) photos.push(pathname); });
-    for (const path of ['/', '/catalogo.html', '/blog.html', '/cursos/biodiversidad.html']) {
+    for (const path of ['/', '/catalog.html', '/blog.html', '/es/courses/observing-biodiversity.html']) {
         photos.length = 0;
         await page.goto(path, { waitUntil: 'networkidle' });
         for (const image of await page.locator('main img[srcset]').all()) if (await image.isVisible()) await image.scrollIntoViewIfNeeded();
@@ -807,7 +807,7 @@ test('fotos: el celular baja copias livianas y una foto subida desde el panel se
     }
     await withServer(page, { '/api/site-data': siteData((site) => { site.courses[0].image = 'subida-en-el-panel'; }) });
     await page.route('**/media/subida-en-el-panel.jpg', (route) => route.fulfill({ path: 'site/media/field.jpg' }));
-    await page.goto('/catalogo.html');
+    await page.goto('/catalog.html');
     const uploaded = page.locator('.course-row-media img[src="./media/subida-en-el-panel.jpg"]').first();
     await expect(uploaded).toBeVisible();
     expect(await uploaded.getAttribute('srcset')).toBeNull();
@@ -824,7 +824,7 @@ test('portada: las copias escritas en el HTML son las de photos.js', () => {
 test('celular de alta densidad: las tarjetas bajan la copia de 960 px, no la de 1280', async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, reducedMotion: 'reduce' });
     const page = await context.newPage();
-    for (const [path, cards] of [['/', '.home-course-media img[srcset], .editorial-card .post-media img'], ['/blog.html', '.editorial-card .post-media img'], ['/catalogo.html', '.course-row-media img[srcset]']]) {
+    for (const [path, cards] of [['/', '.home-course-media img[srcset], .editorial-card .post-media img'], ['/blog.html', '.editorial-card .post-media img'], ['/catalog.html', '.course-row-media img[srcset]']]) {
         await open(page, path);
         const images = page.locator(cards);
         // Las láminas de los cursos por abrir tienen un solo tamaño (780 px, unos 170 KB): no cuentan aquí.
@@ -838,12 +838,12 @@ test('celular de alta densidad: las tarjetas bajan la copia de 960 px, no la de 
 });
 
 test('las fotos de 404 y Organizaciones se describen en el idioma elegido', async ({ page }) => {
-    for (const [path, es] of [['/404.html', 'Puente colgante en el bosque nuboso de Monteverde'], ['/organizaciones.html', 'Bosque nuboso']]) {
+    for (const [path, es] of [['/404.html', 'Puente colgante en el bosque nuboso de Monteverde'], ['/organizations.html', 'Bosque nuboso']]) {
         await open(page, path);
         await expect(page.locator('.org-hero-photo'), path).toHaveAttribute('alt', es);
     }
     await page.addInitScript(() => localStorage.setItem('solara-language', '["en"]'));
-    await open(page, '/organizaciones.html');
+    await open(page, '/organizations.html');
     await expect(page.locator('.org-hero-photo')).toHaveAttribute('alt', 'Cloud forest');
 });
 
@@ -876,7 +876,7 @@ test('portada: el certificado se promete con su condición, y capacitar al equip
     expect(said).toContain('si el curso tiene examen, apruébalo para recibir tu certificado');
     expect(said).toContain('aprobar su examen si lo tiene, obtienes un certificado');
     await expect(page.locator('.home-xp-items li').nth(1).locator('small')).toHaveText('Próximamente');
-    await open(page, '/organizaciones.html');
+    await open(page, '/organizations.html');
     await expect(page.locator('.org-today .org-points')).toContainText('aprobar su examen si lo tiene, recibe su certificado');
 });
 

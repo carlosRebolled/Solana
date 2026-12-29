@@ -1,4 +1,4 @@
-// Aula del campus (campus.html#curso/…) y página de la clase (clase.html): video, avance, notas, certificado y
+// Aula del campus (campus.html#course/…) y página de la clase (lesson.html): video, avance, notas, certificado y
 // cursos cuyas clases todavía no abren. Primero en la demostración y después con servidor.
 import { readFileSync } from 'node:fs';
 import { mergeState } from '../../server/src/lib/stateMerge.js';
@@ -38,7 +38,7 @@ test.describe('aula en la demostración', () => {
         const errors = [];
         page.on('pageerror', (error) => errors.push(error.message));
         await demo(page);
-        await page.goto('/campus.html#curso/campo/1');
+        await page.goto('/campus.html#course/campo/1');
         await play(page);
         await page.locator('#tab-ws-notas').click();
         await page.locator('#ws-complete').click();
@@ -61,13 +61,13 @@ test.describe('aula en la demostración', () => {
         await page.locator('#outline-tab-lessons').click();
         await page.locator('.ws-lessons a').nth(1).focus();
         const other = await context.newPage();
-        await other.goto('/privacidad.html');
+        await other.goto('/privacy.html');
         await other.evaluate(() => localStorage.setItem('solara-demo-progress', JSON.stringify(['campo:0', 'campo:1'])));
         await expect(page.locator('#aula-progress-text')).toHaveText('2 de 2 clases · 100%');
         // Con las clases hechas y el examen sin aprobar, no se dice que el certificado esté listo.
         await expect(page.locator('.ws-cert')).toContainText('falta un examen');
-        await expect(page.locator('.ws-cert').getByRole('link', { name: 'Ir al examen' })).toHaveAttribute('href', /^#tareas\//);
-        expect(await focused(page)).toBe('#curso/campo/2');
+        await expect(page.locator('.ws-cert').getByRole('link', { name: 'Ir al examen' })).toHaveAttribute('href', /^#assignments\//);
+        expect(await focused(page)).toBe('#course/campo/2');
         await passExam(other);
         await expect(page.locator('.ws-cert button[data-certificate="campo"]')).toBeVisible();
         expect((await playing(page)).same).toBe(true);
@@ -79,40 +79,40 @@ test.describe('aula en la demostración', () => {
 
     test('con las clases hechas y el examen pendiente, el botón de la última clase lleva al examen y no a un certificado que no existe', async ({ page }) => {
         await demo(page);
-        await page.goto('/privacidad.html');
+        await page.goto('/privacy.html');
         await page.evaluate(() => localStorage.setItem('solara-demo-progress', JSON.stringify(['campo:0', 'campo:1'])));
-        await page.goto('/campus.html#curso/campo/2');
+        await page.goto('/campus.html#course/campo/2');
         const next = page.locator('.ws-actions .is-next');
         await expect(next).toHaveText('Ir al examen');
-        await expect(next).toHaveAttribute('href', /^#tareas\//);
+        await expect(next).toHaveAttribute('href', /^#assignments\//);
         await passExam(page);
         await page.reload();
         await expect(next).toHaveText('Ver mi certificado');
-        await expect(next).toHaveAttribute('href', '#certificados');
+        await expect(next).toHaveAttribute('href', '#certificates');
     });
 
     test('al terminar, el foco pasa a la siguiente clase y esta empieza sola', async ({ page }) => {
         await demo(page, { 'solara-demo-prefs': { autoplay: true } });
-        await page.goto('/campus.html#curso/campo/1');
+        await page.goto('/campus.html#course/campo/1');
         await play(page, { from: 11.5 });
         await expect(page.locator('#ws-ended')).toContainText('Clase completada');
         await expect(page.locator('#ws-ended a')).toBeFocused();
         await expect(page.locator('#ws-complete')).toHaveAttribute('aria-pressed', 'true');
-        await expect(page).toHaveURL(/#curso\/campo\/2$/, { timeout: 8000 });
+        await expect(page).toHaveURL(/#course\/campo\/2$/, { timeout: 8000 });
         await expect(page.locator('#view-title')).toBeFocused();
         await expect(page.locator('#ws-play-label')).toHaveText('Pausar');
     });
 
     test('dos pestañas a la vez: la libreta junta lo de las dos y lo que se escribe no pierde el foco', async ({ page, context }) => {
         await demo(page);
-        await page.goto('/campus.html#curso/campo/1');
+        await page.goto('/campus.html#course/campo/1');
         await page.locator('#tab-ws-notas').click();
         await page.locator('#ws-note').click();
         await page.keyboard.type('En el aula');
         await expect.poll(() => stored(page, 'solara-demo-notes')).toEqual({ campo: 'En el aula' });
         const other = await context.newPage();
         await answerAsk(other); // salir del perfil con cambios pregunta
-        await other.goto('/campus.html#notas');
+        await other.goto('/campus.html#notes');
         const card = other.locator('#note-campo');
         await expect(card).toHaveValue('En el aula');
         await card.click();
@@ -123,7 +123,7 @@ test.describe('aula en la demostración', () => {
         await page.keyboard.type('!');
         await expect.poll(() => stored(page, 'solara-demo-notes')).toEqual({ campo: 'En el aula! y en mis notas' });
         // Un avance en la otra pestaña no vuelve a dibujar lo que se está escribiendo aquí.
-        for (const [hash, field] of [['#notas', '#note-campo'], ['#perfil', '#profile-role'], ['#catalogo', '#cat-q'], ['#certificados', '#verify-code']]) {
+        for (const [hash, field] of [['#notes', '#note-campo'], ['#profile', '#profile-role'], ['#catalog', '#cat-q'], ['#certificates', '#verify-code']]) {
             await other.goto(`/campus.html${hash}`);
             await other.locator(field).click();
             await other.keyboard.type('aves');
@@ -137,7 +137,7 @@ test.describe('aula en la demostración', () => {
 
     test('la cuenta regresiva se cancela y no saca a nadie de lo que está escribiendo', async ({ page }) => {
         await demo(page, { 'solara-demo-prefs': { autoplay: true } });
-        await page.goto('/campus.html#curso/campo/1');
+        await page.goto('/campus.html#course/campo/1');
         await play(page, { from: 11.5 });
         await page.locator('#ws-cancel').click();
         await expect(page.locator('#ws-countdown')).toHaveCount(0);
@@ -150,13 +150,13 @@ test.describe('aula en la demostración', () => {
         await expect(page.locator('#ws-countdown')).toBeVisible();
         await expect(page.locator('#ws-note')).toBeFocused();
         await expect(page.locator('#ws-countdown')).toHaveCount(0, { timeout: 8000 });
-        await expect(page).toHaveURL(/#curso\/campo\/1$/);
+        await expect(page).toHaveURL(/#course\/campo\/1$/);
         await expect(page.locator('#ws-note')).toBeFocused();
     });
 
     test('la barra del video y los atajos sirven con el teclado', async ({ page }) => {
         await demo(page);
-        await page.goto('/campus.html#curso/campo/1');
+        await page.goto('/campus.html#course/campo/1');
         await ready(page);
         const seek = page.locator('#ws-seek');
         expect((await seek.boundingBox()).height).toBeGreaterThanOrEqual(24);
@@ -181,7 +181,7 @@ test.describe('aula en la demostración', () => {
         // «/» abre el buscador del campus encima de la clase, sin salir de ella.
         await page.keyboard.press('/');
         await expect(page.locator('#campus-search-dialog')).toBeVisible();
-        await expect(page).toHaveURL(/#curso\/campo\/1$/);
+        await expect(page).toHaveURL(/#course\/campo\/1$/);
         await expect(page.locator('#campus-q')).toBeFocused();
         await expect(page.locator('#campus-q')).toHaveValue('');
     });
@@ -189,7 +189,7 @@ test.describe('aula en la demostración', () => {
     test('un curso reservado dice qué día abre, también en el celular', async ({ page }) => {
         await page.setViewportSize({ width: 320, height: 700 });
         await demo(page, bought('biodiversidad', 'sendero'));
-        await page.goto('/campus.html#curso/biodiversidad/1');
+        await page.goto('/campus.html#course/biodiversidad/1');
         await expect(page.locator('.aula-closed-box strong')).toHaveText('Abre el 30 de enero de 2027');
         await expect(page.locator('.aula-closed-box p')).toContainText('Ya lo tienes en tu cuenta');
         await expect(page.locator('#ws-player')).toHaveCount(0);
@@ -208,21 +208,21 @@ test.describe('aula en la demostración', () => {
         await page.keyboard.press('m');
         await page.keyboard.press('k');
         await page.keyboard.press('n');
-        await expect(page).toHaveURL(/#curso\/biodiversidad\/2$/);
+        await expect(page).toHaveURL(/#course\/biodiversidad\/2$/);
         expect(await stored(page, 'solara-demo-progress')).toBeNull();
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
         // En pantallas grandes la fecha también va en la cabecera, en lugar de «Marcar como completada».
         await page.setViewportSize({ width: 1280, height: 800 });
         await expect(page.locator('.aula-opens')).toHaveText('Abre el 30 de enero de 2027');
         // Uno que volvió a Próximamente no promete un día: solo la fecha estimada.
-        await page.goto('/campus.html#curso/sendero/1');
+        await page.goto('/campus.html#course/sendero/1');
         await expect(page.locator('.aula-closed-box strong')).toHaveText('Próximamente');
         await expect(page.locator('.aula-closed-box p')).toContainText('Tu matrícula se conserva');
     });
 
     test('la nota no se pierde al salir enseguida', async ({ page }) => {
         await demo(page);
-        await page.goto('/campus.html#curso/campo/1');
+        await page.goto('/campus.html#course/campo/1');
         await page.locator('#tab-ws-notas').click();
         await expect(page.locator('[data-note-status="campo"]')).toHaveText('Se guardan mientras escribes, solo en este navegador.');
         // Escribir y cambiar de sección en el mismo instante.
@@ -230,7 +230,7 @@ test.describe('aula en la demostración', () => {
             const area = document.querySelector('#ws-note');
             area.value = 'Hojas caídas';
             area.dispatchEvent(new Event('input', { bubbles: true }));
-            location.hash = '#notas';
+            location.hash = '#notes';
         });
         await expect(page.locator('#note-campo')).toHaveValue('Hojas caídas');
         // Escribir y cerrar la sesión.
@@ -242,7 +242,7 @@ test.describe('aula en la demostración', () => {
 
     test('los títulos del aula van en orden', async ({ page }) => {
         await demo(page);
-        await page.goto('/campus.html#curso/campo/1');
+        await page.goto('/campus.html#course/campo/1');
         await expect(page.locator('#view-title')).toBeVisible();
         const levels = await page.$$eval('#campus-main :is(h1, h2, h3, h4)', (titles) => titles.filter((title) => title.checkVisibility()).map((title) => Number(title.tagName[1])));
         expect(levels[0]).toBe(1);
@@ -251,12 +251,12 @@ test.describe('aula en la demostración', () => {
 
     test('la página de una clase de Early Bird ofrece reservar y dice cuándo abre', async ({ page }) => {
         await demo(page);
-        await page.goto('/clase.html?curso=biodiversidad&clase=1');
+        await page.goto('/lesson.html?course=biodiversidad&lesson=1');
         await expect(page.locator('.pl-lock')).toContainText('Las clases abren el 30 de enero de 2027.');
         await expect(page.locator('#unlock-pay')).toHaveText('Reservar · $29 USD');
         await expect(page.locator('#outline-meta')).toHaveText('0 de 2 clases completadas');
         // Un enlace equivocado se explica en el idioma de la página.
-        await page.goto('/clase.html?curso=no-existe');
+        await page.goto('/lesson.html?course=no-existe');
         await expect(page.locator('#missing h1')).toHaveText('Clase no encontrada');
         await expect(page.locator('#missing a')).toHaveText('Ir a mis cursos');
     });
@@ -266,7 +266,7 @@ test.describe('aula en inglés', () => {
     test.use({ storageState: { cookies: [], origins: [] } });
     test('la fecha de apertura y el temario se leen en inglés', async ({ page }) => {
         await demo(page, bought('biodiversidad'));
-        await page.goto('/campus.html#curso/biodiversidad/1');
+        await page.goto('/campus.html#course/biodiversidad/1');
         await expect(page.locator('.aula-closed-box strong')).toHaveText('Opens on January 30, 2027');
         await expect(page.locator('#aula-progress-text')).toHaveText('0 of 2 lessons · 0%');
         await expect(page.locator('.ws-lessons a[aria-current="step"]')).toContainText('Current lesson');
@@ -284,7 +284,7 @@ const catalogue = (id, changes) => site.courses.map((course) => (course.id === i
 // Devuelve el servidor: se puede cambiar durante la prueba, y en `calls` queda lo que pidió la página.
 async function withServer(page, options = {}) {
     const server = { user: student, courses: site.courses, owned: ['campo'], unavailable: [], state: {}, certificates: [], accountStatus: 200, calls: [], ...options };
-    for (const file of ['campus.html', 'clase.html']) {
+    for (const file of ['campus.html', 'lesson.html']) {
         await page.route(`**/${file}*`, (route) => route.fulfill({ body: source(file).replace('<head>', '<head><meta name="solara-env" content="production">'), contentType: 'text/html; charset=utf-8' }));
     }
     await page.route('**/api/**', (route) => {
@@ -332,7 +332,7 @@ test.describe('aula con servidor', () => {
         // El servidor lo emite cuando ya recibió la última clase.
         let ready = true;
         const server = await withServer(page, { state: progress('campo:0'), certificates: ({ state }) => (ready && state['solara-demo-progress']?.includes('campo:1') ? [certificate] : []) });
-        await page.goto('/campus.html#curso/campo/2');
+        await page.goto('/campus.html#course/campo/2');
         await expect(page.locator('.ws-cert')).toContainText('1 clase más');
         ready = false;
         await page.locator('#ws-complete').click();
@@ -351,14 +351,14 @@ test.describe('aula con servidor', () => {
 
     test('al completar la última clase, «Siguiente» pasa a «Ver mi certificado» sin recargar ni perder el foco', async ({ page }) => {
         const server = await withServer(page, { state: progress('campo:0') });
-        await page.goto('/campus.html#curso/campo/2');
+        await page.goto('/campus.html#course/campo/2');
         const actions = page.locator('.ws-actions');
         const next = actions.locator('.is-next');
         await expect(next).toHaveText('Siguiente');
         await expect(next).toHaveAttribute('aria-disabled', 'true');
         await page.locator('#ws-complete').press('Enter');
         await expect(next).toHaveText('Ver mi certificado');
-        await expect(next).toHaveAttribute('href', '#certificados');
+        await expect(next).toHaveAttribute('href', '#certificates');
         await expect(next).not.toHaveAttribute('aria-disabled');
         // Al cerrar la ventana del curso terminado, el foco vuelve al botón.
         await expect(page.locator('#finish-dialog')).toBeVisible();
@@ -383,7 +383,7 @@ test.describe('aula con servidor', () => {
 
     test('un certificado anulado no se ofrece como disponible', async ({ page }) => {
         await withServer(page, { state: progress('campo:0', 'campo:1'), certificates: [{ ...certificate, revoked: true, revokedAt: '2026-12-10T12:00:00.000Z' }] });
-        await page.goto('/campus.html#curso/campo/1');
+        await page.goto('/campus.html#course/campo/1');
         await expect(page.locator('.ws-cert')).toContainText('Certificado anulado');
         await expect(page.locator('.ws-cert button')).toHaveCount(0);
         await expect(page.locator('.ws-cert')).not.toContainText('disponible');
@@ -391,7 +391,7 @@ test.describe('aula con servidor', () => {
 
     test('lo que cambia en otro dispositivo aparece sin cortar el video ni pisar la nota que se escribe', async ({ page }) => {
         const server = await withServer(page);
-        await page.goto('/campus.html#curso/campo/1');
+        await page.goto('/campus.html#course/campo/1');
         await play(page);
         const note = page.locator('#ws-note');
         const status = page.locator('[data-note-status="campo"]');
@@ -425,7 +425,7 @@ test.describe('aula con servidor', () => {
 
     test('la sesión venció y se volvió a entrar en otra pestaña: el aviso se quita solo', async ({ page }) => {
         const server = await withServer(page);
-        await page.goto('/campus.html#inicio');
+        await page.goto('/campus.html#home');
         const notice = page.locator('#campus-sync');
         await expect(page.locator('#view-title')).toBeVisible();
         const visitor = server.user;
@@ -440,14 +440,14 @@ test.describe('aula con servidor', () => {
 
     test('Certificados con la sesión vencida: lo dice, lleva a entrar y se arregla solo al volver', async ({ page }) => {
         const server = await withServer(page, { state: progress('campo:0', 'campo:1'), certificates: [certificate] });
-        await page.goto('/campus.html#perfil');
+        await page.goto('/campus.html#profile');
         await expect(page.locator('#view-title')).toBeVisible();
         const visitor = server.user;
         server.user = null;
-        await page.evaluate(() => { location.hash = '#certificados'; });
+        await page.evaluate(() => { location.hash = '#certificates'; });
         const waiting = page.locator('.cert-wait');
         await expect(waiting).toContainText('Tu sesión venció. Entra de nuevo para ver tu certificado.', { timeout: 15_000 });
-        await expect(waiting.locator('a')).toHaveAttribute('href', /login\.html\?volver=.*certificados/);
+        await expect(waiting.locator('a')).toHaveAttribute('href', /login\.html\?next=.*certificates/);
         await expect(page.locator('#campus-sync')).toContainText('Tu sesión venció');
         server.user = visitor;
         await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -457,12 +457,12 @@ test.describe('aula con servidor', () => {
 
     test('pagó en otra pestaña: esta se pone al día sin esperar ni recargar', async ({ page }) => {
         const server = await withServer(page, { owned: [] });
-        await page.goto('/campus.html#catalogo/campo');
+        await page.goto('/campus.html#catalog/campo');
         await expect(page.locator('[data-enroll="campo"]').first()).toBeVisible();
         await page.evaluate(() => { window.same = true; });
         const other = await page.context().newPage();
         const there = await withServer(other, { owned: [] });
-        await other.goto('/campus.html#inicio');
+        await other.goto('/campus.html#home');
         await expect(other.locator('#view-title')).toBeVisible();
         server.owned = ['campo'];
         there.owned = ['campo'];
@@ -474,7 +474,7 @@ test.describe('aula con servidor', () => {
 
     test('el estado de la nota dice dónde quedó de verdad', async ({ page }) => {
         const server = await withServer(page);
-        await page.goto('/campus.html#curso/campo/1');
+        await page.goto('/campus.html#course/campo/1');
         const note = page.locator('#ws-note');
         const status = page.locator('[data-note-status="campo"]');
         await page.locator('#tab-ws-notas').click();
@@ -503,12 +503,12 @@ test.describe('aula con servidor', () => {
         server.saving = { status: 401, error: { code: 'login', message: 'Inicia sesión.' } };
         await note.fill('Cuatro garzas');
         await expect(status).toContainText('Tu sesión venció: la nota quedó guardada en este navegador.');
-        await expect(status.locator('a')).toHaveAttribute('href', './login.html?volver=.%2Fcampus.html%23curso%2Fcampo%2F1');
+        await expect(status.locator('a')).toHaveAttribute('href', './login.html?next=.%2Fcampus.html%23course%2Fcampo%2F1');
     });
 
     test('la nota sale hacia la cuenta antes de cerrar la sesión', async ({ page }) => {
         const server = await withServer(page);
-        await page.goto('/campus.html#notas');
+        await page.goto('/campus.html#notes');
         await page.locator('#note-campo').fill('Musgo en el lado norte');
         await page.locator('#campus-logout').click();
         await expect(page).toHaveURL(/login\.html/);
@@ -521,13 +521,13 @@ test.describe('aula con servidor', () => {
         let answer = { status: 404, code: 'no_video' };
         await page.route('**/media/campo-1.mp4', (route) => (answer ? route.fulfill({ status: answer.status, json: { error: { code: answer.code, message: 'Del servidor' } } }) : route.fallback()));
         const message = page.locator('#ws-ended');
-        await page.goto('/campus.html#curso/campo/1');
+        await page.goto('/campus.html#course/campo/1');
         await expect(message).toContainText('Esta clase todavía no tiene video.');
         await expect(page.locator('#ws-retry')).toHaveCount(0);
         answer = { status: 401, code: 'login' };
         await page.reload();
         await expect(message).toContainText('Tu sesión venció.');
-        await expect(message.locator('a')).toHaveAttribute('href', './login.html?volver=.%2Fcampus.html%23curso%2Fcampo%2F1');
+        await expect(message.locator('a')).toHaveAttribute('href', './login.html?next=.%2Fcampus.html%23course%2Fcampo%2F1');
         answer = { status: 403, code: 'not_published' };
         await page.reload();
         await expect(message).toContainText('Esta clase todavía no está abierta.');
@@ -545,7 +545,7 @@ test.describe('aula con servidor', () => {
         const videos = [];
         page.on('request', (request) => { if (/biodiversidad-\d\.mp4/.test(request.url())) videos.push(request.url()); });
         const server = await withServer(page, { owned: ['campo', 'biodiversidad'], courses: catalogue('biodiversidad', { files: [[{ id: 'f1', name: 'guia-de-aves.pdf', size: 1887437 }], []], durations: [125, 60] }) });
-        await page.goto('/campus.html#curso/biodiversidad/1');
+        await page.goto('/campus.html#course/biodiversidad/1');
         await expect(page.locator('.aula-closed-box strong')).toHaveText('Abre el 30 de enero de 2027');
         await expect(page.locator('.aula-files')).toContainText('guia-de-aves.pdf');
         await expect(page.locator('.aula-files')).toContainText('1,8 MB');
@@ -562,15 +562,15 @@ test.describe('aula con servidor', () => {
 
     test('un curso sin clases, con una sola o retirado se explica bien', async ({ page }) => {
         const server = await withServer(page, { courses: catalogue('campo', { lessons: [] }), unavailable: [{ id: 'aves', title: ['Aves del bosque', 'Forest birds'] }] });
-        await page.goto('/campus.html#curso/campo/1');
+        await page.goto('/campus.html#course/campo/1');
         await expect(page.locator('#view-title')).toHaveText('Fundamentos de trabajo de campo');
         await expect(page.locator('.campus-empty')).toContainText('Este curso todavía no tiene clases.');
-        await expect(page.locator('.campus-empty a')).toHaveAttribute('href', '#cursos');
-        await page.goto('/campus.html#curso/aves/1');
+        await expect(page.locator('.campus-empty a')).toHaveAttribute('href', '#courses');
+        await page.goto('/campus.html#course/aves/1');
         await expect(page.locator('#view-title')).toHaveText('Aves del bosque');
         await expect(page.locator('.campus-empty')).toContainText('Sigue siendo tuyo');
         server.courses = catalogue('campo', { lessons: [site.courses[0].lessons[0]] });
-        await page.goto('/campus.html#curso/campo/1');
+        await page.goto('/campus.html#course/campo/1');
         await page.reload();
         await expect(page.locator('#aula-progress-text')).toHaveText('0 de 1 clase · 0%');
         await expect(page.locator('#outline-progress')).toHaveText('0 de 1 clase completada');
@@ -582,7 +582,7 @@ test.describe('aula con servidor', () => {
             await expect(page.locator('#campus-main')).toHaveAttribute('data-view', view);
             await expect(page.locator('#campus-main')).not.toContainText(/\b1 clases/);
         }
-        await page.goto('/campus.html#cursos');
+        await page.goto('/campus.html#courses');
         await expect(page.locator('.campus-card-progress')).toContainText('1 de 1 clase');
     });
 });
@@ -601,7 +601,7 @@ test.describe('página de la clase con servidor', () => {
             video.currentTime = video.duration - 0.3;
             return video.play();
         });
-        await page.goto('/clase.html?curso=campo&clase=1');
+        await page.goto('/lesson.html?course=campo&lesson=1');
         await expect(page.locator('.pl-practice li')).toHaveText(['Dibuja el mapa', 'Anota la hora']);
         await expect(page.locator('.pl-files a')).toHaveAttribute('href', './api/lesson-files/f1');
         await expect(page.locator('.pl-files')).toContainText('20 KB');
@@ -610,32 +610,32 @@ test.describe('página de la clase con servidor', () => {
         await expect(page.locator('#ended')).toContainText('2 clases más te esperan');
         // Si la muestra es la última clase, tampoco se dice que terminó un curso que no tiene.
         server.courses = catalogue('campo', { lessons: [first, second, second], previews: [false, false, true] });
-        await page.goto('/clase.html?curso=campo&clase=3');
+        await page.goto('/lesson.html?course=campo&lesson=3');
         await end();
         await expect(page.locator('#ended')).toContainText('2 clases más te esperan');
-        await expect(page.locator('#ended a')).toHaveAttribute('href', './clase.html?curso=campo&clase=1');
+        await expect(page.locator('#ended a')).toHaveAttribute('href', './lesson.html?course=campo&lesson=1');
         // Clase bloqueada de un curso de una sola clase.
         server.courses = catalogue('campo', { lessons: [first], previews: [false] });
-        await page.goto('/clase.html?curso=campo&clase=1');
+        await page.goto('/lesson.html?course=campo&lesson=1');
         await expect(page.locator('.pl-lock')).toContainText('Compra el curso para desbloquear su clase.');
         await expect(page.locator('#outline-meta')).toHaveText('1 de 1 clase completada');
     });
 
     test('si no se pudo consultar la cuenta no manda a iniciar sesión: ofrece reintentar', async ({ page }) => {
         const server = await withServer(page, { accountStatus: 500 });
-        await page.goto('/clase.html?curso=campo&clase=1');
+        await page.goto('/lesson.html?course=campo&lesson=1');
         await expect(page.locator('#missing h1')).toHaveText('No pudimos cargar tu cuenta.');
-        await expect(page).toHaveURL(/clase\.html/);
+        await expect(page).toHaveURL(/lesson\.html/);
         server.accountStatus = 200;
         await page.locator('#account-retry').click();
-        await expect(page).toHaveURL(/campus\.html#curso\/campo\/1$/);
+        await expect(page).toHaveURL(/campus\.html#course\/campo\/1$/);
     });
 
     test('la nota y el video dicen la verdad en la clase de muestra', async ({ page }) => {
         const server = await withServer(page, { owned: [], courses: catalogue('campo', { previews: [true, false] }) });
         let broken = true;
         await page.route('**/media/campo-1.mp4', (route) => (broken ? route.fulfill({ status: 500, json: { error: { code: 'error', message: 'Error' } } }) : route.fallback()));
-        await page.goto('/clase.html?curso=campo&clase=1');
+        await page.goto('/lesson.html?course=campo&lesson=1');
         await expect(page.locator('#center')).toContainText('No se pudo cargar el video.');
         broken = false;
         await page.locator('#center [data-retry]').click();
@@ -659,12 +659,12 @@ test.describe('página de la clase con servidor', () => {
             return box.top >= stage.top && box.bottom <= stage.bottom && element.contains(top);
         });
         const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-        await page.goto('/clase.html?curso=campo&clase=1');
+        await page.goto('/lesson.html?course=campo&lesson=1');
         await expect(page.locator('[data-retry]')).toBeVisible();
         expect(await reachable('[data-retry]')).toBe(true);
         expect(await fits()).toBe(true);
         await expect(page.locator('#pl-course-title')).toHaveText('Fundamentos de trabajo de campo');
-        await page.goto('/clase.html?curso=campo&clase=2');
+        await page.goto('/lesson.html?course=campo&lesson=2');
         await expect(page.locator('.pl-lock')).toBeVisible();
         expect(await reachable('.pl-lock > :first-child')).toBe(true);
         expect(await reachable('#unlock-pay')).toBe(true);
@@ -677,18 +677,18 @@ test.describe('fechas de la cuenta', () => {
     test.use({ timezoneId: 'America/Costa_Rica' });
     test('lo comprado de noche lleva el día de quien compró, no el de la hora UTC', async ({ page }) => {
         await withServer(page, { paidAt: '2026-12-23T03:30:00.000Z', user: { ...student, createdAt: '2026-12-23T03:20:00.000Z' } });
-        await page.goto('/campus.html#pagos');
+        await page.goto('/campus.html#billing');
         await expect(page.locator('.pay-table tbody')).toContainText('22 dic 2026');
         await page.locator('[data-receipt]').first().click();
         await expect(page.locator('dialog[open]')).toContainText('22 de diciembre de 2026');
         await page.keyboard.press('Escape');
-        await page.goto('/campus.html#perfil');
+        await page.goto('/campus.html#profile');
         await expect(page.locator('.campus-mini-stats')).toContainText('22 de diciembre de 2026');
     });
 
     test('certificado emitido de noche a fin de mes: LinkedIn propone el mismo mes que se ve', async ({ page }) => {
         await withServer(page, { state: progress('campo:0', 'campo:1'), certificates: [{ ...certificate, issuedAt: '2027-01-01T03:00:00.000Z' }] });
-        await page.goto('/campus.html#certificados');
+        await page.goto('/campus.html#certificates');
         const link = new URL(await page.locator('.btn-linkedin').first().getAttribute('href'));
         expect([link.searchParams.get('issueYear'), link.searchParams.get('issueMonth')]).toEqual(['2026', '12']);
     });
@@ -697,7 +697,7 @@ test.describe('fechas de la cuenta', () => {
 test('aula: el temario queda a la vista al bajar y «Preguntar al equipo» abre el chat sobre esta clase, sin salir del video', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await withServer(page);
-    await page.goto('/campus.html#curso/campo/1');
+    await page.goto('/campus.html#course/campo/1');
     await expect(page.locator('#view-title')).toBeVisible();
     // El video y sus controles caben en la pantalla sin bajar.
     const player = await page.locator('#aula-player').boundingBox();
@@ -705,7 +705,7 @@ test('aula: el temario queda a la vista al bajar y «Preguntar al equipo» abre 
     await page.evaluate(() => scrollTo(0, 400));
     await expect(page.locator('#outline-title')).toBeInViewport();
     await page.getByRole('link', { name: 'Preguntar al equipo' }).click();
-    await expect(page).toHaveURL(/#curso\/campo\/1$/);
+    await expect(page).toHaveURL(/#course\/campo\/1$/);
     await expect(page.locator('#chat-panel')).toBeVisible();
     await expect(page.locator('[data-chat="about"]')).toHaveText('Sobre: Fundamentos de trabajo de campo · Clase 1');
 });

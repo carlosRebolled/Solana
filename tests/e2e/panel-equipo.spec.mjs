@@ -12,7 +12,7 @@ const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth 
 
 test('enviar a un curso: cuenta a las personas, enseña cómo se verá, confirma, y se puede retirar', async ({ page }) => {
     const answer = await answerAsk(page);
-    await openPanel(page, 'editor', '#/notificaciones?nuevo=1&curso=campo');
+    await openPanel(page, 'editor', '#/notifications?new=1&course=campo');
     const form = box(page).locator('form');
     await expect(form.locator('[name="course"]')).toHaveValue('campo');
     await expect(form.locator('[data-reach]')).toHaveText(/^Le llegará a \d+ personas?\.$/);
@@ -76,7 +76,7 @@ test('enviar a una persona por su correo y «Enviar otra igual» desde el detall
         const user = load().users.find((item) => item.role === 'student' && item.status === 'active');
         return { email: user.email, name: user.full_name };
     });
-    await page.evaluate((value) => { location.hash = `#/notificaciones?nuevo=1&persona=${encodeURIComponent(value)}`; }, email);
+    await page.evaluate((value) => { location.hash = `#/notifications?new=1&person=${encodeURIComponent(value)}`; }, email);
     const form = box(page).locator('form');
     await expect(form.locator('[name="email"]')).toHaveValue(email);
     await form.locator('[name="email"]').fill('nadie@example.test');
@@ -107,7 +107,7 @@ test('enviar a una persona por su correo y «Enviar otra igual» desde el detall
 });
 
 test('mensajes: la colaboradora responde en el chat, pasa otro a la administración y esta lo ve en su inicio', async ({ page }) => {
-    await openPanel(page, 'editor', '#/mensajes');
+    await openPanel(page, 'editor', '#/messages');
     const rows = page.locator('.adm-msg');
     await expect(rows.first()).toBeVisible();
     await expect(page.locator('[data-reply]')).toHaveCount(0);
@@ -132,7 +132,7 @@ test('mensajes: la colaboradora responde en el chat, pasa otro a la administraci
     await answered.getByRole('link', { name: 'Ver la conversación' }).click();
     await expect(page.locator('#adm-main')).toContainText('Sí: el certificado lleva las horas.');
 
-    await page.evaluate(() => { location.hash = '#/mensajes'; });
+    await page.evaluate(() => { location.hash = '#/messages'; });
     const guest = rows.filter({ hasText: 'Escribió sin entrar a su cuenta' }).first();
     await guest.locator('summary').click();
     await guest.locator('[name="admin_note"]').fill('Pide factura');
@@ -169,7 +169,7 @@ test('inicio: cada rol ve lo que tiene por hacer; «Qué puedes hacer aquí» re
     await expect(guide).toBeVisible();
     await expect(guide).not.toHaveAttribute('open', '');
     // Desde el inicio se abre directo el mensaje.
-    await page.locator('#work-waiting .adm-todo a[href^="#/mensajes"]').first().click();
+    await page.locator('#work-waiting .adm-todo a[href^="#/messages"]').first().click();
     await expect(page.locator('.adm-msg[open]')).toHaveCount(1);
 
     await openPanel(page, 'admin');
@@ -199,7 +199,7 @@ test('celular: primero la página; el menú trae las secciones, la cuenta y «Ce
     await page.evaluate(() => localStorage.setItem('solara-a11y', JSON.stringify({ scale: 175 })));
     for (const width of [360, 390]) {
         await page.setViewportSize({ width, height: 844 });
-        for (const hash of ['#/panel', '#/mensajes', '#/notificaciones', '#/personas']) {
+        for (const hash of ['#/overview', '#/messages', '#/notifications', '#/people']) {
             await page.goto('/admin.html');
             await page.goto(`/admin.html${hash}`);
             await page.reload();
@@ -207,7 +207,7 @@ test('celular: primero la página; el menú trae las secciones, la cuenta y «Ce
             expect(await fits(page), `${hash} a ${width} px`).toBeLessThanOrEqual(0);
         }
     }
-    await page.goto('/admin.html#/notificaciones');
+    await page.goto('/admin.html#/notifications');
     await page.locator('#new-notice').click();
     await expect(box(page).locator('[type="submit"]')).toBeInViewport({ ratio: 1 });
     expect(await box(page).evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);

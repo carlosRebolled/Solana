@@ -1,6 +1,6 @@
 // Modelo OrganizationNote (tablas organization_notes y organization_note_reads): los avisos de quien dirige a su equipo y quién marcó «Enterado».
 // A quién le toca un aviso: a quien sigue en el equipo, no lo escribió y es de ese grupo, si el aviso es de uno.
-const READERS = 'm.organization_id = n.organization_id AND m.left_at IS NULL AND m.user_id IS NOT n.created_by AND (n.team_group IS NULL OR m.team_group = n.team_group)';
+const READERS = 'm.organization_id = n.organization_id AND m.left_at IS NULL AND m.waiting = 0 AND m.user_id IS NOT n.created_by AND (n.team_group IS NULL OR m.team_group = n.team_group)';
 
 export const OrganizationNote = {
     createStatement: (db, { id, organizationId, title, body, group, by, at }) => db.prepare('INSERT INTO organization_notes (id, organization_id, title, body, team_group, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')

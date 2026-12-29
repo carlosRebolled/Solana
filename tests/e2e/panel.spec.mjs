@@ -12,11 +12,11 @@ globalThis.location = { origin: 'http://127.0.0.1', pathname: '/admin.html' };
 const { demoRequest, startSession } = await import('../../site/admin/models/demo/server.js');
 const store = await import('../../site/admin/models/demo/store.js');
 
-async function openPanel(page, hash = '#/panel', { role = 'admin', theme = 'dark' } = {}) {
+async function openPanel(page, hash = '#/overview', { role = 'admin', theme = 'dark' } = {}) {
     await page.addInitScript((value) => { if (!localStorage.getItem('solara-theme')) localStorage.setItem('solara-theme', value); }, theme);
     await page.goto(`/admin.html?demo=${role}`);
     await expect(page.locator('#adm-main h1')).toBeVisible();
-    if (hash !== '#/panel') await go(page, hash);
+    if (hash !== '#/overview') await go(page, hash);
 }
 // Cambia de sección y espera a que se dibuje (el contenedor se cambia por uno nuevo en cada una).
 async function go(page, hash) {
@@ -71,7 +71,7 @@ test('ventanas: tienen nombre, los avisos quedan encima y preguntan antes de per
     await page.keyboard.press('Escape');
     await expect(box(page)).toBeHidden();
     // La siguiente ventana y sus avisos siguen funcionando.
-    await go(page, '#/cupones');
+    await go(page, '#/coupons');
     await page.locator('#new-coupon').click();
     await box(page).locator('[name="code"]').fill('viejo');
     await box(page).locator('[name="value"]').fill('10');
@@ -85,7 +85,7 @@ test('ventanas: tienen nombre, los avisos quedan encima y preguntan antes de per
 test('el error de un formulario se lee junto a «Guardar», sin un aviso que lo repita y tape el botón', async ({ page }) => {
     for (const size of [{ width: 1280, height: 720 }, { width: 390, height: 844 }]) {
         await page.setViewportSize(size);
-        await openPanel(page, '#/ajustes');
+        await openPanel(page, '#/settings');
         const form = page.locator('[data-key="contactInfo"]');
         const email = await form.locator('[name="email"]').inputValue();
         await form.locator('[name="email"]').fill('correo-mal');
@@ -97,7 +97,7 @@ test('el error de un formulario se lee junto a «Guardar», sin un aviso que lo 
         await form.locator('[name="email"]').fill(email); // como estaba: nada que preguntar al salir
     }
     // Este formulario no tiene dónde decirlo: ahí sí sale el aviso.
-    await openPanel(page, '#/personas/demo-u1');
+    await openPanel(page, '#/people/demo-u1');
     await page.locator('#credits-form [name="amount"]').fill('5');
     await page.locator('#credits-form [type="submit"]').click();
     await expect(page.locator('.adm-toast.error')).toBeVisible();
@@ -105,7 +105,7 @@ test('el error de un formulario se lee junto a «Guardar», sin un aviso que lo 
 
 test('cambios sin guardar: mover una clase no borra lo escrito y salir de la ficha pregunta', async ({ page }) => {
     const answer = await answerAsk(page);
-    await openPanel(page, '#/cursos/campo');
+    await openPanel(page, '#/courses/campo');
     const text = page.locator('#course-form [name="description_es"]');
     await text.fill('Descripción a medio escribir');
     const [first, second] = await page.locator('#lesson-list strong').allTextContents();
@@ -116,7 +116,7 @@ test('cambios sin guardar: mover una clase no borra lo escrito y salir de la fic
     answer.accept = false;
     await page.locator('#adm-nav a', { hasText: 'Cupones' }).click();
     await expect.poll(() => answer.asked.length).toBe(1);
-    await expect(page).toHaveURL(/#\/cursos\/campo$/);
+    await expect(page).toHaveURL(/#\/courses\/campo$/);
     await expect(text).toHaveValue('Descripción a medio escribir');
 
     // Guardado: ya no pregunta al salir.
@@ -128,7 +128,7 @@ test('cambios sin guardar: mover una clase no borra lo escrito y salir de la fic
 });
 
 test('persona: dar un acceso no borra lo escrito en los datos de la cuenta', async ({ page }) => {
-    await openPanel(page, '#/personas/demo-u3');
+    await openPanel(page, '#/people/demo-u3');
     await page.locator('#user-form [name="profession"]').fill('Guía de campo');
     await page.locator('#grant-form [type="submit"]').click();
     await expect(page.locator('.adm-toast', { hasText: 'Acceso dado.' })).toBeVisible();
@@ -136,7 +136,7 @@ test('persona: dar un acceso no borra lo escrito en los datos de la cuenta', asy
 });
 
 test('mensajes: guardar uno no borra la nota que se escribe en otro', async ({ page }) => {
-    await openPanel(page, '#/mensajes?estado=todos');
+    await openPanel(page, '#/messages?status=everything');
     const cards = page.locator('#feedback-list [data-id]');
     expect(await cards.count()).toBeGreaterThan(1);
     // Cada mensaje es un renglón que se abre, y pueden quedar varios abiertos.
@@ -151,7 +151,7 @@ test('mensajes: guardar uno no borra la nota que se escribe en otro', async ({ p
 
 test('cursos: quitar el Early Bird avisa del precio que se pierde y afectar a estudiantes pide confirmar', async ({ page }) => {
     const answer = await answerAsk(page);
-    await openPanel(page, '#/cursos/biodiversidad');
+    await openPanel(page, '#/courses/biodiversidad');
     const status = page.locator('#course-form [name="status"]');
     const save = page.locator('#course-form [type="submit"]');
     await status.selectOption('archived');
@@ -164,7 +164,7 @@ test('cursos: quitar el Early Bird avisa del precio que se pierde y afectar a es
 
     // Un curso con estudiantes a borrador: el servidor pregunta; al decir que no, nada cambia ni se pierde.
     answer.accept = true; // sale de esta ficha sin guardar
-    await page.goto('/admin.html#/cursos/campo');
+    await page.goto('/admin.html#/courses/campo');
     // Hasta que se dibuja el otro curso, sigue a la vista el título de este.
     await expect(page.locator('#adm-main h1')).toHaveText('Fundamentos de trabajo de campo');
     answer.asked.length = 0;
@@ -180,7 +180,7 @@ test('cursos: quitar el Early Bird avisa del precio que se pierde y afectar a es
 });
 
 test('formularios: el error marca el campo con el nombre que se ve; un número vacío no se guarda como 0', async ({ page }) => {
-    await openPanel(page, '#/cursos/campo');
+    await openPanel(page, '#/courses/campo');
     // Basta con un idioma: solo falta el título si están vacíos los dos, y se pide en inglés, que va primero.
     for (const lang of ['en', 'es']) await page.locator(`#course-form [name="title_${lang}"]`).fill('');
     await page.locator('#course-form [type="submit"]').click();
@@ -189,7 +189,7 @@ test('formularios: el error marca el campo con el nombre que se ve; un número v
     await expect(page.locator('#course-form [name="title_en"]')).toHaveAttribute('aria-invalid', 'true');
 
     await answerAsk(page);
-    await go(page, '#/ajustes');
+    await go(page, '#/settings');
     const rewards = page.locator('[data-key="rewards"]');
     const course = rewards.locator('[name="course"]');
     const before = await course.inputValue();
@@ -197,8 +197,8 @@ test('formularios: el error marca el campo con el nombre que se ve; un número v
     await rewards.locator('[type="submit"]').click();
     await expect(rewards.locator('.adm-error')).toContainText('Escribe un número en «Cada curso terminado»');
     await expect(course).toBeFocused();
-    await go(page, '#/panel');
-    await go(page, '#/ajustes');
+    await go(page, '#/overview');
+    await go(page, '#/settings');
     await expect(course).toHaveValue(before);
     // El correo de contacto se llama distinto en el servidor: también se marca el campo.
     const contact = page.locator('[data-key="contactInfo"]');
@@ -210,7 +210,7 @@ test('formularios: el error marca el campo con el nombre que se ve; un número v
 test('teclado: el tabulador llega a «Cambiar video» y a «Reemplazar», con su marco a la vista', async ({ page }) => {
     // Se pide desde el principio: el navegador tarda un momento en empezar a avisar.
     const asked = page.waitForEvent('filechooser');
-    await openPanel(page, '#/cursos/campo');
+    await openPanel(page, '#/courses/campo');
     await lesson(page).locator('[data-edit]').focus();
     await page.keyboard.press('Tab');
     const upload = lesson(page).locator('[data-upload]');
@@ -220,7 +220,7 @@ test('teclado: el tabulador llega a «Cambiar video» y a «Reemplazar», con su
     await page.keyboard.press('Enter');
     expect((await asked).isMultiple()).toBe(false);
 
-    await go(page, '#/archivos');
+    await go(page, '#/media');
     const replace = page.locator('[data-replace]').first();
     await replace.focus();
     await expect(replace).toBeFocused();
@@ -228,11 +228,11 @@ test('teclado: el tabulador llega a «Cambiar video» y a «Reemplazar», con su
 });
 
 test('teclado: «Ir al contenido» funciona y, al mover una clase, el foco sigue en su fila', async ({ page }) => {
-    await openPanel(page, '#/cursos/campo');
+    await openPanel(page, '#/courses/campo');
     await page.locator('.adm-skip').focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('#adm-main')).toBeFocused();
-    await expect(page).toHaveURL(/#\/cursos\/campo$/);
+    await expect(page).toHaveURL(/#\/courses\/campo$/);
 
     const name = await lesson(page).locator('strong').textContent();
     await lesson(page).locator('[data-move="1"]').focus();
@@ -242,7 +242,7 @@ test('teclado: «Ir al contenido» funciona y, al mover una clase, el foco sigue
 });
 
 test('convenios: tocar a una persona en «Becas usadas» abre su ficha y cierra la ventana', async ({ page }) => {
-    await openPanel(page, '#/convenios');
+    await openPanel(page, '#/agreements');
     await page.locator('[data-agreement="demo-a1"] [data-detail]').click();
     await box(page).locator('#redemption-list a').click();
     await expect(page.locator('#user-form')).toBeVisible();
@@ -250,7 +250,7 @@ test('convenios: tocar a una persona en «Becas usadas» abre su ficha y cierra 
 });
 
 test('reembolso: muestra días, avance y garantía antes de confirmar', async ({ page }) => {
-    await openPanel(page, '#/pedidos');
+    await openPanel(page, '#/orders');
     await page.locator('[data-order="DEMO-1002"] [data-menu]').click();
     await page.locator('[data-order="DEMO-1002"] [data-refund]').click();
     await expect(box(page)).toContainText('Se pagó hace 12 días');
@@ -261,7 +261,7 @@ test('reembolso: muestra días, avance y garantía antes de confirmar', async ({
 });
 
 test('interesados: marcar como avisado deja la marca y no mueve el foco de la fila', async ({ page }) => {
-    await openPanel(page, '#/interesados');
+    await openPanel(page, '#/waitlist');
     const row = page.locator('[data-lead]').first();
     await row.locator('[data-notify]').focus();
     await page.keyboard.press('Enter');
@@ -277,18 +277,18 @@ test('«Buscar o ir a…»: Ctrl+K abre secciones, cursos, búsquedas y formular
     await box.locator('input').fill('biodiversidad');
     await expect(box.locator('li a').first()).toContainText('Curso');
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/#\/cursos\/biodiversidad$/);
+    await expect(page).toHaveURL(/#\/courses\/biodiversidad$/);
     await expect(box).toHaveCount(0);
     await page.locator('#adm-find').click();
     await box.locator('input').fill('ana');
     await box.getByRole('link', { name: /en Personas/ }).click();
-    await expect(page).toHaveURL(/#\/personas\?q=ana$/);
+    await expect(page).toHaveURL(/#\/people\?q=ana$/);
     await expect(page.locator('#user-search [name="q"]')).toHaveValue('ana');
     await page.locator('#adm-find').click();
     await box.locator('input').fill('nuevo cupon');
     await page.keyboard.press('Enter');
     await expect(box.locator('[name="code"]')).toBeVisible();
-    await expect(page).toHaveURL(/#\/cupones$/);
+    await expect(page).toHaveURL(/#\/coupons$/);
 });
 
 test('celular: el menú se abre con su botón y se cierra al elegir una sección', async ({ page }) => {
@@ -304,7 +304,7 @@ test('celular: el menú se abre con su botón y se cierra al elegir una sección
 });
 
 test('curso: con cambios sin guardar, «Guardar cambios» queda a la vista hasta guardar o deshacer', async ({ page }) => {
-    await openPanel(page, '#/cursos/campo');
+    await openPanel(page, '#/courses/campo');
     const form = page.locator('#course-form');
     const title = form.locator('[name="title_es"]');
     const before = await title.inputValue();
@@ -320,7 +320,7 @@ test('curso: con cambios sin guardar, «Guardar cambios» queda a la vista hasta
 });
 
 test('correos: responder un mensaje lo resuelve, queda en el historial y el colaborador no puede enviar', async ({ page }) => {
-    await openPanel(page, '#/mensajes');
+    await openPanel(page, '#/messages');
     const card = page.locator('#feedback-list [data-id]').filter({ has: page.locator('[data-reply]') }).first();
     const id = await card.getAttribute('data-id');
     await card.locator('summary').click();
@@ -334,19 +334,19 @@ test('correos: responder un mensaje lo resuelve, queda en el historial y el cola
     await box.locator('[type="submit"]').click();
     await expect(box).toHaveCount(0);
     await expect(page.locator(`[data-id="${id}"]`)).toHaveCount(0);
-    await go(page, '#/correos');
+    await go(page, '#/emails');
     await expect(page.locator('tbody tr')).toHaveCount(1);
     await expect(page.locator('tbody tr')).toContainText('Respuesta');
     await page.locator('[data-view]').click();
     await expect(box).toContainText('Gracias por escribirnos.');
     await box.locator('[data-close]').click();
-    await openPanel(page, '#/mensajes', { role: 'editor' });
+    await openPanel(page, '#/messages', { role: 'editor' });
     await expect(page.locator('[data-reply]')).toHaveCount(0);
     await expect(page.locator('#adm-nav a', { hasText: 'Correos' })).toHaveCount(0);
 });
 
 test('textos: se edita uno de la portada, queda marcado y se puede volver al original', async ({ page }) => {
-    await openPanel(page, '#/textos');
+    await openPanel(page, '#/texts');
     const row = page.locator('tr[data-index]', { hasText: 'Habilidades de campo para educadores' });
     await row.locator('[data-edit]').click();
     const box = page.locator('dialog[open]');
@@ -390,7 +390,7 @@ test('textos: al cambiar una frase larga, en el celular se ve esa y no la corta 
 });
 
 test('listas: el buscador filtra mientras se escribe y sigue después de marcar a una persona', async ({ page }) => {
-    await openPanel(page, '#/interesados');
+    await openPanel(page, '#/waitlist');
     const rows = page.locator('#leads-list tbody tr:visible');
     await expect(rows).toHaveCount(3);
     await page.getByLabel('Buscar interesado').fill('SOLIS valeria');
@@ -423,14 +423,14 @@ test('blog: «Ver cómo queda» muestra lo escrito sin guardar y sin perderlo', 
 });
 
 test('registro: se filtra por sección y el filtro queda al volver', async ({ page }) => {
-    await openPanel(page, '#/cupones');
+    await openPanel(page, '#/coupons');
     await page.locator('[data-code] [data-edit]').first().click();
     await page.locator('dialog[open] [type="submit"]').click();
     await expect(page.locator('dialog[open]')).toHaveCount(0);
-    await go(page, '#/registro');
+    await go(page, '#/activity');
     await page.getByLabel('Sección').selectOption({ label: 'Pedidos y cupones' });
     // Una lista desplegable se aplica al elegir, sin tocar «Buscar».
-    await expect(page).toHaveURL(/#\/registro\?area=/);
+    await expect(page).toHaveURL(/#\/activity\?area=/);
     await expect(page.locator('.adm-result')).toContainText('Pedidos y cupones');
     await expect(page.locator('td[data-label="Acción"]').first()).toContainText('Editó el cupón');
     await page.getByLabel('Sección').selectOption({ label: 'Archivos' });
@@ -443,18 +443,18 @@ test('registro: se filtra por sección y el filtro queda al volver', async ({ pa
 test('blog: «Ver» abre el artículo también cuando el sitio está en una subcarpeta (GitHub Pages)', async ({ page }) => {
     await openPanel(page, '#/blog');
     const href = await page.locator('[data-post] a', { hasText: 'Ver' }).first().getAttribute('href');
-    expect(new URL(href, 'https://ejemplo.test/Solana/admin.html').pathname).toBe('/Solana/articulo.html');
+    expect(new URL(href, 'https://ejemplo.test/Solana/admin.html').pathname).toBe('/Solana/article.html');
     expect((await page.request.get(new URL(href, page.url()).href)).status()).toBe(200);
 });
 
 test('al pasar rápido de una sección a otra, el título de la pestaña es el de la que se ve', async ({ page }) => {
     await openPanel(page);
-    await page.evaluate(() => { location.hash = '#/pedidos'; setTimeout(() => { location.hash = '#/blog'; }, 0); });
+    await page.evaluate(() => { location.hash = '#/orders'; setTimeout(() => { location.hash = '#/blog'; }, 0); });
     await expect(page.locator('#adm-main h1')).toHaveText('Blog');
     await page.waitForTimeout(300);
     await expect(page).toHaveTitle(/^(\(\d+\) )?Blog/);
     // Una página que no existe lleva a la última que hay.
-    await go(page, '#/personas?page=9');
+    await go(page, '#/people?page=9');
     await expect(page.locator('#adm-main tbody tr').first()).toContainText('@');
     await expect(page.locator('#adm-main')).not.toContainText('Página 9');
 });
@@ -462,7 +462,7 @@ test('al pasar rápido de una sección a otra, el título de la pestaña es el d
 test('celular y anchos intermedios: ninguna sección se sale de la pantalla y el nombre de la clase se lee', async ({ page }) => {
     test.setTimeout(90_000);
     await openPanel(page);
-    const sections = ['panel', 'cursos', 'cursos/campo', 'escuelas', 'archivos', 'archivos?tipo=videos', 'blog', 'personas', 'personas/demo-u1', 'chat', 'notificaciones', 'pedidos', 'cupones', 'convenios', 'organizaciones', 'interesados', 'mensajes', 'ajustes', 'registro'];
+    const sections = ['panel', 'cursos', 'cursos/campo', 'escuelas', 'archivos', 'archivos?type=videos', 'blog', 'personas', 'personas/demo-u1', 'chat', 'notificaciones', 'pedidos', 'cupones', 'convenios', 'organizaciones', 'interesados', 'mensajes', 'ajustes', 'registro'];
     for (const section of sections) {
         await page.setViewportSize({ width: 1280, height: 900 });
         if (section !== 'panel') await go(page, `#/${section}`);
@@ -478,18 +478,18 @@ test('celular y anchos intermedios: ninguna sección se sale de la pantalla y el
 
 test('cada sección empieza desde arriba; «Atrás» y «← Cursos» vuelven a donde se estaba', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 600 });
-    await openPanel(page, '#/cursos');
+    await openPanel(page, '#/courses');
     const y = () => page.evaluate(() => Math.round(scrollY));
     const down = async (distance) => { await page.evaluate((value) => scrollTo(0, value), distance); await expect.poll(y).toBeGreaterThan(300); return y(); };
     const place = await down(700);
-    await go(page, '#/pedidos');
+    await go(page, '#/orders');
     expect(await y(), 'otra sección').toBe(0);
     await down(500);
     await page.goBack();
     await expect(page.locator('#adm-main h1')).toHaveText('Cursos y clases');
     await expect.poll(y, 'con «Atrás»').toBe(place);
 
-    await page.locator('#adm-main tr[data-course]').last().locator('a[href^="#/cursos/"]').first().click();
+    await page.locator('#adm-main tr[data-course]').last().locator('a[href^="#/courses/"]').first().click();
     await expect(page.locator('#course-form')).toBeVisible();
     await expect.poll(y, 'una ficha').toBe(0);
     await down(400);
@@ -500,16 +500,16 @@ test('cada sección empieza desde arriba; «Atrás» y «← Cursos» vuelven a 
 
 test('menú lateral: conserva su lugar y el foco cuando cambia un número, y muestra la sección abierta', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 560 });
-    await openPanel(page, '#/registro');
+    await openPanel(page, '#/activity');
     const nav = page.locator('#adm-nav');
     await expect(nav.locator('[aria-current]')).toBeInViewport({ ratio: 0.95 });
     const top = await nav.evaluate((node) => node.scrollTop);
     expect(top).toBeGreaterThan(0);
-    await nav.locator('a[href="#/ajustes"]').evaluate((node) => node.focus({ preventScroll: true }));
+    await nav.locator('a[href="#/settings"]').evaluate((node) => node.focus({ preventScroll: true }));
     // Alguien escribe en el chat mientras tanto: cambia el número del menú.
     await page.evaluate(async () => (await import('/admin/controllers/chat-presence.js')).setWaiting(7));
     await expect(nav.locator('a[href="#/chat"]')).toContainText('7');
-    await expect(nav.locator('a[href="#/ajustes"]')).toBeFocused();
+    await expect(nav.locator('a[href="#/settings"]')).toBeFocused();
     expect(await nav.evaluate((node) => node.scrollTop)).toBe(top);
 });
 
@@ -522,7 +522,7 @@ test('letra al 175 %: las ventanas, los avisos y el aviso de demostración caben
     };
     for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
         await page.setViewportSize(size);
-        await openPanel(page, '#/cupones');
+        await openPanel(page, '#/coupons');
         await page.locator('tr[data-code] [data-menu]').first().click();
         await page.locator('tr[data-code] [data-delete]').first().click();
         await inside(page.locator('.ask'), `pregunta a ${size.width} px`);
@@ -540,7 +540,7 @@ test('letra al 175 %: las ventanas, los avisos y el aviso de demostración caben
 test('un identificador repetido se marca en su campo y el error queda a la vista junto a «Guardar»', async ({ page }) => {
     for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
         await page.setViewportSize(size);
-        await openPanel(page, '#/cursos');
+        await openPanel(page, '#/courses');
         await page.locator('#new-course').click();
         await box(page).locator('[name="title_es"]').fill('Otro curso');
         await box(page).locator('[name="id"]').fill('campo');
@@ -558,7 +558,7 @@ test('un identificador repetido se marca en su campo y el error queda a la vista
 test('ventana en el celular con el texto agrandado: se ve completa y llega a sus botones', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('solara-a11y', JSON.stringify({ scale: 175 })));
     await page.setViewportSize({ width: 390, height: 700 });
-    await openPanel(page, '#/pedidos');
+    await openPanel(page, '#/orders');
     await page.locator('[data-order="DEMO-1002"] [data-menu]').click();
     await page.locator('[data-order="DEMO-1002"] [data-refund]').click();
     await box(page).locator('[type="submit"]').scrollIntoViewIfNeeded();
@@ -586,7 +586,7 @@ const contrast = (locator) => locator.evaluate((node) => {
 
 for (const theme of ['light', 'dark', 'black', 'brown']) {
     test(`colores en el modo ${theme}: el filtro elegido, los estados y «Borrar» se leen`, async ({ page }) => {
-        await openPanel(page, '#/cursos', { theme });
+        await openPanel(page, '#/courses', { theme });
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         const visible = async (locator, label) => expect(await contrast(locator), label).toBeGreaterThanOrEqual(4.5);
         await visible(page.locator('.adm-chips [aria-current="true"]'), 'filtro elegido');
@@ -595,9 +595,9 @@ for (const theme of ['light', 'dark', 'black', 'brown']) {
             await visible(badges.nth(index), await badges.nth(index).textContent());
             expect(await badges.nth(index).evaluate((node) => getComputedStyle(node).backgroundColor), 'la etiqueta tiene fondo').not.toBe('rgba(0, 0, 0, 0)');
         }
-        await go(page, '#/pedidos');
+        await go(page, '#/orders');
         await visible(page.locator('[data-refund]').first(), 'Reembolsar');
-        await go(page, '#/cupones');
+        await go(page, '#/coupons');
         await visible(page.locator('[data-delete]').first(), 'Borrar');
     });
 }
@@ -607,7 +607,7 @@ for (const theme of ['light', 'dark', 'black', 'brown']) {
 const ANA = { id: 'demo-admin', role: 'admin' };
 
 // `down`: corta la red. `expired`: la sesión venció. `before(clave, ruta)` puede responder antes que la demostración.
-async function openWithServer(page, hash = '#/panel') {
+async function openWithServer(page, hash = '#/overview') {
     const server = { down: false, expired: false, calls: [], before: () => false };
     store.reset();
     startSession(ANA.role);
@@ -660,7 +660,7 @@ test.describe('con servidor', () => {
             await route.fulfill({ json: { hours: hours ?? NO_HOURS, updated_at: hours ? '2026-12-23T12:00:00.000Z' : null, slots: [] } });
             return true;
         };
-        await page.evaluate(() => { location.hash = '#/llamadas?ver=horario'; });
+        await page.evaluate(() => { location.hash = '#/calls?view=hours'; });
         const publish = page.locator('#call-hours [name="open"]');
         const save = page.getByRole('button', { name: 'Guardar horario' });
         await expect(publish).toBeChecked();
@@ -685,10 +685,10 @@ test.describe('con servidor', () => {
         const server = await openWithServer(page);
         server.before = async (key, route) => {
             if (key !== 'PUT /api/admin/users/demo-u1') return false;
-            await route.fulfill({ json: { ok: true, reason: 'email', resetLink: 'https://solara.test/login.html?restablecer=abc', expiresInHours: 72 } });
+            await route.fulfill({ json: { ok: true, reason: 'email', resetLink: 'https://solara.test/login.html?reset=abc', expiresInHours: 72 } });
             return true;
         };
-        await go(page, '#/personas/demo-u1');
+        await go(page, '#/people/demo-u1');
         await page.locator('#user-form [name="email"]').fill('correo.nuevo@ejemplo.test');
         await page.locator('#user-form [type="submit"]').click();
         await expect(box(page)).toContainText('dejaron de servir los enlaces anteriores y la entrada con Google, Microsoft o Apple, si la usaba');
@@ -710,7 +710,7 @@ test.describe('con servidor', () => {
     test('sin internet: el mensaje está en español y «Reintentar» carga la sección', async ({ page }) => {
         const server = await openWithServer(page);
         server.down = true;
-        await go(page, '#/pedidos');
+        await go(page, '#/orders');
         await expect(page.locator('#adm-main')).toContainText('No hay conexión con el servidor.');
         await expect(page.locator('#adm-main')).not.toContainText('Failed to fetch');
         server.down = false;
@@ -781,7 +781,7 @@ test.describe('con servidor', () => {
     });
 
     test('dos personas editan la misma clase: avisa, no cierra la ventana y al reabrirla se ve la versión nueva', async ({ page }) => {
-        await openWithServer(page, '#/cursos/campo');
+        await openWithServer(page, '#/courses/campo');
         await lesson(page).locator('[data-edit]').click();
         await box(page).locator('[name="summary_es"]').fill('Lo que escribió Ana');
         const { lessons } = await demoRequest('GET', '/api/admin/courses/campo');
@@ -797,7 +797,7 @@ test.describe('con servidor', () => {
     });
 
     test('ficha abierta desde antes: guardar un dato no devuelve el rol ni reactiva la cuenta', async ({ page }) => {
-        const server = await openWithServer(page, '#/personas/demo-u1');
+        const server = await openWithServer(page, '#/people/demo-u1');
         const saved = () => store.load().users.find((user) => user.id === 'demo-u1');
         Object.assign(saved(), { role: 'editor', status: 'active', marketing_opt_in: 1 });
         await page.reload();
@@ -815,7 +815,7 @@ test.describe('con servidor', () => {
     });
 
     test('cupón desactivado mientras se editaba: avisa, no lo activa y al reabrirlo se ve como está', async ({ page }) => {
-        await openWithServer(page, '#/cupones');
+        await openWithServer(page, '#/coupons');
         const [coupon] = (await demoRequest('GET', '/api/admin/coupons')).coupons.filter((item) => item.active);
         const row = page.locator(`[data-code="${coupon.code}"]`);
         const edit = async () => { await row.locator('[data-menu]').click(); await row.locator('[data-edit]').click(); };
@@ -833,7 +833,7 @@ test.describe('con servidor', () => {
     });
 
     test('un archivo con nombre .mp4 que no es un video ni siquiera empieza a subirse', async ({ page }) => {
-        const server = await openWithServer(page, '#/cursos/campo');
+        const server = await openWithServer(page, '#/courses/campo');
         await lesson(page).locator('[data-upload]').setInputFiles({ name: 'falso.mp4', mimeType: 'video/mp4', buffer: Buffer.from('esto es un texto') });
         await expect(page.locator('.adm-toast.error')).toContainText('no es un video MP4, aunque su nombre lo diga');
         expect(server.calls.filter((key) => key.includes('/uploads/video'))).toEqual([]);
@@ -841,7 +841,7 @@ test.describe('con servidor', () => {
     });
 
     test('subida de un video: la fila sigue bloqueada, no borra lo escrito y avisa antes de salir', async ({ page }) => {
-        const server = await openWithServer(page, '#/cursos/campo');
+        const server = await openWithServer(page, '#/courses/campo');
         let finish;
         const wait = new Promise((resolve) => { finish = resolve; });
         server.before = async (key, route) => {
@@ -862,7 +862,7 @@ test.describe('con servidor', () => {
         await expect(lesson(page).locator('.adm-progress')).toBeVisible();
         await expect(lesson(page, 1).locator('[data-delete]')).toBeEnabled();
         // Al terminar no se pierde lo que se escribe en otro curso.
-        await go(page, '#/cursos/sendero');
+        await go(page, '#/courses/sendero');
         await page.locator('#course-form [name="description_es"]').fill('Escribiendo mientras sube');
         finish();
         await expect(page.locator('.adm-toast', { hasText: /^Video de «.+» subido\.$/ })).toBeVisible();
@@ -871,10 +871,10 @@ test.describe('con servidor', () => {
 
     test('quitar un archivo de una clase pregunta, y el foco sigue dentro de la ventana', async ({ page }) => {
         const answer = await answerAsk(page);
-        const server = await openWithServer(page, '#/cursos');
+        const server = await openWithServer(page, '#/courses');
         store.load().lessons.find((item) => item.course_id === 'campo' && item.position === 1).files = [{ id: 'f1', name: 'Guía.pdf', size: 2048 }];
         server.before = async (key, route) => (key.startsWith('DELETE') && key.includes('/files/') ? route.fulfill({ json: { ok: true } }).then(() => true) : false);
-        await go(page, '#/cursos/campo');
+        await go(page, '#/courses/campo');
         await lesson(page).locator('[data-edit]').click();
         await box(page).locator('[name="summary_es"]').fill('Sin guardar');
         answer.accept = false;
@@ -890,7 +890,7 @@ test.describe('con servidor', () => {
 
     test('varias clases seguidas: el aviso de la anterior no tapa los botones de la ventana', async ({ page }) => {
         await page.setViewportSize({ width: 1280, height: 720 });
-        await openWithServer(page, '#/cursos/campo');
+        await openWithServer(page, '#/courses/campo');
         await expect(page.locator('#lesson-list .adm-lesson').first()).toBeVisible();
         const before = await page.locator('#lesson-list .adm-lesson').count();
         for (const [index, title] of ['Primera', 'Segunda', 'Tercera'].entries()) {
@@ -909,7 +909,7 @@ test.describe('con servidor', () => {
     test('imagen del sitio reemplazada: «Volver a la original» la recupera', async ({ page }) => {
         const server = await openWithServer(page);
         store.load().media.find((item) => item.section === 'image').replaced = true;
-        await go(page, '#/archivos');
+        await go(page, '#/media');
         await expect(page.locator('[data-restore]')).toHaveCount(1);
         await page.locator('.adm-media-card', { has: page.locator('[data-restore]') }).locator('[data-menu]').click();
         await page.locator('[data-restore]').click();
@@ -920,7 +920,7 @@ test.describe('con servidor', () => {
     });
 
     test('con la red lenta, un segundo clic en «Nuevo curso» no borra lo que ya se escribe', async ({ page }) => {
-        const server = await openWithServer(page, '#/cursos');
+        const server = await openWithServer(page, '#/courses');
         server.before = async (key) => { if (key === 'GET /api/admin/media') await new Promise((resolve) => { setTimeout(resolve, 400); }); return false; };
         await page.locator('#new-course').click();
         await expect(page.locator('#new-course')).toBeDisabled();

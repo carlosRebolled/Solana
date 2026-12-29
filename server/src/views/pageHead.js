@@ -34,8 +34,8 @@ export function courseHead({ course, english, topic }, { lang, url }) {
             ...(course.level ? { educationalLevel: tr(lang, course.level, LEVELS_EN[course.level] ?? course.level) } : {}),
             ...(topic ? { about: tr(lang, ...topic.title) } : {})
         }, breadcrumbs(lang, [
-            [tr(lang, 'Cursos', 'Courses'), `${SITE}/catalogo`],
-            ...(topic ? [[tr(lang, ...topic.title), `${SITE}/catalogo?escuela=${topic.id}`]] : []),
+            [tr(lang, 'Cursos', 'Courses'), `${SITE}/catalog`],
+            ...(topic ? [[tr(lang, ...topic.title), `${SITE}/catalog?school=${topic.id}`]] : []),
             [title, url]
         ])]
     };

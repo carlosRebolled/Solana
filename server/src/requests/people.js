@@ -1,9 +1,11 @@
 // Validación de cuentas: registro, acceso, contraseñas y cuentas creadas o editadas desde el panel.
 import { badRequest } from '../lib/http.js';
+import { isMinor } from '../lib/age.js';
 import { text, optionalText, email, password, oneOf, integer, bool } from '../lib/validate.js';
 import { USER_ROLES, USER_STATUSES, EDUCATION_LEVELS } from '../models/User.js';
 import { TERMS_VERSION } from '../config/legal.js';
 import { PROVIDER_IDS } from '../lib/oauth.js';
+import { birthRequest } from './consents.js';
 import { ENROLLMENT_SOURCES } from '../models/Enrollment.js';
 
 const name = (value) => text(value, { field: 'name', min: 2, max: 80, required: true });
@@ -57,7 +59,10 @@ export function registerRequest(body) {
         // Código del enlace de invitación (opcional; uno que no existe se ignora).
         ref: optionalText(body.ref, { field: 'ref', max: 20 })
     };
-    if (body.adult !== true) throw badRequest('Para crear una cuenta debes ser mayor de 18 años.', { field: 'adult' });
+    // Con una invitación de su organización, una persona de 16 o 17 años da su fecha en vez de confirmar que es mayor (ConsentService).
+    data.birthDate = birthRequest(body.birthDate);
+    data.invitation = optionalText(body.invitation, { field: 'invitation', max: 100 });
+    if (!data.birthDate && body.adult !== true) throw badRequest('Para crear una cuenta debes ser mayor de 18 años.', { field: 'adult' });
     if (body.acceptTerms !== true) throw badRequest('Debes aceptar las condiciones para crear la cuenta.', { field: 'acceptTerms' });
     data.consent = { termsVersion: TERMS_VERSION, adult: true, marketing: body.marketing === true };
     return data;
@@ -75,13 +80,17 @@ export function detailsRequest(body, user) {
         phone: body.phone === undefined ? user.phone ?? null : phone(body.phone),
         profession: body.profession === undefined ? user.profession ?? null : profession(body.profession),
         education_level: body.education === undefined ? user.education_level ?? null : education(body.education),
-        confirm_adult: false,
+        confirm_adult: false, birthDate: null,
         terms_version: null,
         marketing_opt_in: body.marketing === undefined ? (user.marketing_opt_in ? 1 : 0) : (body.marketing === true ? 1 : 0)
     };
     if (!user.adult_confirmed_at) {
-        if (body.adult !== true) throw badRequest('Para usar tu cuenta debes ser mayor de 18 años.', { field: 'adult' });
-        data.confirm_adult = true;
+        data.birthDate = isMinor(user) ? null : birthRequest(body.birthDate);
+        if (data.birthDate) data.invitation = optionalText(body.invitation, { field: 'invitation', max: 100 });
+        else if (!isMinor(user)) {
+            if (body.adult !== true) throw badRequest('Para usar tu cuenta debes ser mayor de 18 años.', { field: 'adult' });
+            data.confirm_adult = true;
+        }
     }
     if (user.terms_version !== TERMS_VERSION) {
         if (body.acceptTerms !== true) throw badRequest('Debes aceptar las condiciones para usar tu cuenta.', { field: 'acceptTerms' });
@@ -99,7 +108,7 @@ export function quickStartRequest(provider, url) {
     const ref = url.searchParams.get('ref');
     return {
         provider,
-        returnTo: safeReturn(url.searchParams.get('volver')),
+        returnTo: safeReturn(url.searchParams.get('next') ?? url.searchParams.get('volver')),
         ref: ref && /^[A-Za-z0-9]{4,20}$/.test(ref) ? ref : null,
         language: url.searchParams.get('lang') === 'es' ? 'es' : 'en'
     };

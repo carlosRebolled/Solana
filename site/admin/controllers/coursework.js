@@ -108,7 +108,7 @@ export async function loadCourseWork(box, course, counted = () => {}) {
 const MODE = 'solara-work-language';
 const savedMode = () => { try { const mode = localStorage.getItem(MODE); return MODES.some(([key]) => key === mode) ? mode : lang(); } catch { return lang(); } };
 
-// «#/cursos/<curso>/tareas/<id>» o «…/tareas/nueva?tipo=quiz».
+// «#/courses/<curso>/assignments/<id>» o «…/assignments/new?type=quiz».
 export async function editor({ el, id: courseId, taskId, query }) {
     let work;
     let updatedAt = null;
@@ -397,7 +397,7 @@ export async function editor({ el, id: courseId, taskId, query }) {
         if (!button) return;
         const { act } = button.dataset;
         const title = inLang(work);
-        if (act === 'delete') { if (await askDelete(title)) busy(button, async () => { await Assignments.remove(work.id); toast(tr('Tarea borrada.', 'Assignment deleted.')); goTo(`#/cursos/${encodeURIComponent(course.id)}?seccion=tareas`); }); return; }
+        if (act === 'delete') { if (await askDelete(title)) busy(button, async () => { await Assignments.remove(work.id); toast(tr('Tarea borrada.', 'Assignment deleted.')); goTo(`#/courses/${encodeURIComponent(course.id)}?section=assignments`); }); return; }
         if (act === 'duplicate') { busy(button, async () => { const copy = await Assignments.duplicate(work.id); toast(tr('Copia creada, en borrador.', 'Copy created, as a draft.')); location.hash = editorLink(course.id, copy.id); }); return; }
         const status = act === 'archive' ? 'archived' : 'draft';
         if (work.status === 'published' && !(await askClose(status, students, title))) return;

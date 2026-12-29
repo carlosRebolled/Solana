@@ -85,7 +85,7 @@ const source = backend ? server : demo;
 let loading = null;
 let loadedAt = 0;
 export function loadWork() {
-    if (backend && !account.user) return Promise.resolve();
+    if (backend && (!account.user || account.user.waiting)) return Promise.resolve();
     loading ??= (async () => {
         if (work.phase !== 'ready') { work.phase = 'loading'; tell(); }
         try {
@@ -369,7 +369,7 @@ async function deliver(task) {
 
 // Lo que vence, en el calendario del campus. La fecha es la de Costa Rica: el último día para entregar.
 const dates = () => work.list.filter((item) => item.dueOn && (item.pending || item.submittedAt || (item.closed && !work.staff))).map((item) => ({
-    id: `assignment:${item.id}`, date: item.dueOn, at: null, end: null, kind: 'assignment', title: titleOf(item), text: courseTitle(item.course), href: `#tarea/${item.id}`, done: Boolean(item.submittedAt) && !item.pending, late: item.late && !item.submittedAt, link: null
+    id: `assignment:${item.id}`, date: item.dueOn, at: null, end: null, kind: 'assignment', title: titleOf(item), text: courseTitle(item.course), href: `#assignment/${item.id}`, done: Boolean(item.submittedAt) && !item.pending, late: item.late && !item.submittedAt, link: null
 }));
 
 let started = false;

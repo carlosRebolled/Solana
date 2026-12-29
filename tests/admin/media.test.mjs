@@ -27,15 +27,15 @@ test('archivos: filtro por carpeta, «sin carpeta», búsqueda sin tildes y orde
 });
 
 test('archivos: direcciones con filtros', () => {
-    assert.equal(mediaHref('image'), '#/archivos');
-    assert.equal(mediaHref('video', { folder: 'Campo' }), '#/archivos?tipo=videos&carpeta=Campo');
-    assert.equal(mediaHref('logo', { q: 'flor', sort: 'nombre' }), '#/archivos?tipo=logos&q=flor&orden=nombre');
+    assert.equal(mediaHref('image'), '#/media');
+    assert.equal(mediaHref('video', { folder: 'Campo' }), '#/media?type=videos&folder=Campo');
+    assert.equal(mediaHref('logo', { q: 'flor', sort: 'nombre' }), '#/media?type=logos&q=flor&sort=a-z');
 });
 
 test('archivos: pestañas, carpetas con contador y tarjetas; los videos en tabla y sin subir', () => {
     const images = mediaPage({ media, section: 'image', filters: { folder: 'Cursos' } });
     assert.match(images, /aria-current="page">Imágenes <span class="adm-count-soft">3/);
-    assert.match(images, /href="#\/archivos\?carpeta=Cursos" aria-current="true"><span>Cursos<\/span><span class="adm-count-soft">1/);
+    assert.match(images, /href="#\/media\?folder=Cursos" aria-current="true"><span>Cursos<\/span><span class="adm-count-soft">1/);
     assert.match(images, /Sin carpeta/);
     assert.match(images, /data-key="images\/bosque.jpg"/);
     assert.doesNotMatch(images, /data-key="images\/arbol.jpg"/);
@@ -47,7 +47,7 @@ test('archivos: pestañas, carpetas con contador y tarjetas; los videos en tabla
     const logos = mediaPage({ media, section: 'logo' });
     assert.match(logos, /<h1[^>]*>Imágenes, videos y logos/);
     assert.match(logos, /is-logo/);
-    assert.match(logos, /href="#\/archivos\?tipo=logos" aria-current="page">Logos <span class="adm-count-soft">1/);
+    assert.match(logos, /href="#\/media\?type=logos" aria-current="page">Logos <span class="adm-count-soft">1/);
     assert.match(logos, /id="media-upload">Subir logo/);
     assert.doesNotMatch(videos, /Cambiar en la clase/, 'sin curso no hay enlace');
     assert.match(mediaPage({ media, section: 'image', filters: { q: 'nada' } }), /No hay imágenes con estos filtros/);
@@ -156,7 +156,7 @@ test('archivos: «Reemplazar» en cada imagen o logo; los videos llevan a su cla
     // El campo de archivo se puede alcanzar con el tabulador (no lleva «hidden») y dice qué archivo cambia.
     assert.match(logos, /Reemplazar<input type="file" class="sr-only" accept="image\/png,image\/webp,image\/jpeg" data-replace aria-label="Reemplazar «Solara»">/);
     const videos = mediaPage({ media: [{ ...media[4], course_id: 'campo' }], section: 'video' });
-    assert.match(videos, /href="#\/cursos\/campo\?seccion=clases">Cambiar en la clase/);
+    assert.match(videos, /href="#\/courses\/campo\?section=lessons">Cambiar en la clase/);
 });
 
 test('archivos: lo que viene con el sitio no se borra; si se reemplazó, puede volver a la versión original', () => {

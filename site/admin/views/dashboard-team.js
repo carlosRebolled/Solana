@@ -7,7 +7,7 @@ import { workText } from './dashboard.js';
 import { tr } from '../core/language.js';
 
 const KINDS = [[/^(course|lesson|media\.video)/, 'cursos'], [/^(school|path)/, 'escuelas'], [/^media/, 'archivos'], [/^post/, 'blog'], [/^(chat|template)/, 'chat'], [/^feedback/, 'mensajes'], [/^notification/, 'notificaciones'], [/^task/, 'tareas'], [/^(assignment|submission)/, 'entregas']];
-const HREF = { course: (id) => `#/cursos/${id}`, chat: (id) => `#/chat/${id}`, post: (id) => `#/blog?editar=${id}`, notification: (id) => `#/notificaciones/${id}`, task: () => '#/tareas', submission: (id) => `#/entregas/${id}`, assignment: (id) => `#/cursos/-/tareas/${id}` };
+const HREF = { course: (id) => `#/courses/${id}`, chat: (id) => `#/chat/${id}`, post: (id) => `#/blog?edit=${id}`, notification: (id) => `#/notifications/${id}`, task: () => '#/tasks', submission: (id) => `#/submissions/${id}`, assignment: (id) => `#/courses/-/assignments/${id}` };
 
 // `week`: { chats, lessons, posts, tasks } de Desk.get(). Lo que está en cero no se dice.
 export function weekLine(week = {}) {

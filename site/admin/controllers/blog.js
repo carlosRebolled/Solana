@@ -23,12 +23,12 @@ function announce(id, publishedAt) {
     toastCard({
         title: ahead ? tr('Artículo programado.', 'Post scheduled.') : tr('Artículo publicado.', 'Post published.'), art: postmark(publishedAt, { ahead }),
         html: ahead ? tr(`Sale solo el ${esc(scheduleText(publishedAt))}, hora de Costa Rica.`, `It goes live on its own on ${esc(scheduleText(publishedAt))}, Costa Rica time.`)
-            : environment.backend ? `<a href="./articulo.html?post=${encodeURIComponent(id)}" target="_blank" rel="noopener">${tr('Verlo en el sitio', 'View it on the site')}</a>` : tr('En la demostración no sale en el blog del sitio.', 'In the demo, it doesn’t appear on the site’s blog.')
+            : environment.backend ? `<a href="./article.html?post=${encodeURIComponent(id)}" target="_blank" rel="noopener">${tr('Verlo en el sitio', 'View it on the site')}</a>` : tr('En la demostración no sale en el blog del sitio.', 'In the demo, it doesn’t appear on the site’s blog.')
     });
 }
 const askUnpublish = () => confirmAction(tr('Dejará de verse en el sitio y su enlace dará error hasta que lo publiques otra vez.', 'It will no longer appear on the site, and its link will show an error until you publish it again.'), { label: tr('Pasar a borrador', 'Change to draft'), danger: false, title: tr('¿Quitarlo del sitio?', 'Take it off the site?') });
 
-// «#/blog?editar=<id>» abre ese artículo; «?nuevo=1», uno nuevo; «?fecha=<id>», la ventana para cambiar cuándo sale.
+// «#/blog?edit=<id>» abre ese artículo; «?new=1», uno nuevo; «?date=<id>», la ventana para cambiar cuándo sale.
 export async function index({ el, query }) {
     startList(el, 'Blog');
     const filters = readFilters(query, POST_FILTERS);
@@ -105,7 +105,7 @@ export async function index({ el, query }) {
             return busy(button, async () => {
                 const { id } = await Posts.duplicate(post.id);
                 toast(tr('Copia creada, en borrador.', 'Copy created, as a draft.'));
-                location.hash = `#/blog?editar=${encodeURIComponent(id)}`;
+                location.hash = `#/blog?edit=${encodeURIComponent(id)}`;
             });
         }
         if (button.matches('[data-delete]') && (await confirmAction(tr(`Se borrará el artículo «${inLang(post)}». No se puede deshacer.`, `The post “${inLang(post)}” will be deleted. This can’t be undone.`), { label: tr('Borrar artículo', 'Delete post'), title: tr('¿Borrar el artículo?', 'Delete the post?') }))) {

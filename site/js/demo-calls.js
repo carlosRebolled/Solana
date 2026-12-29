@@ -132,5 +132,5 @@ export function demoCallNotices() {
     const state = read();
     const call = activeOf(state, demoAccount.id);
     const today = call?.status === 'confirmed' && Date.parse(call.starts_at) > Date.now() && schoolDay(call.starts_at) === schoolDay(Date.now()) ? [{ id: `llamada-hoy:${call.id}:${call.starts_at}`, at: null, ...callNotice('today', call) }] : [];
-    return [...state.notices, ...today].map((row) => ({ id: row.id, kind: row.kind, link: '#chat/llamada', date: row.at, titleEs: row.title_es, titleEn: row.title_en, bodyEs: row.body_es, bodyEn: row.body_en }));
+    return [...state.notices, ...today].map((row) => ({ id: row.id, kind: row.kind, link: '#chat/call', date: row.at, titleEs: row.title_es, titleEn: row.title_en, bodyEs: row.body_es, bodyEn: row.body_en }));
 }

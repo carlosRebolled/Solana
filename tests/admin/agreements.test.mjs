@@ -75,7 +75,7 @@ test('certificados en la ficha: folio, verificar y anular o volver a validar', (
         { folio: 'SFS-CCCC-DDDD', titleEs: 'Aves', issuedAt: '2026-12-19T10:00:00Z', revoked: true, revokedAt: '2026-12-20T10:00:00Z' }
     ], [{ institution: 'Colegio', code: 'BECA-X', course_id: 'aves', redeemed_at: '2026-12-19T10:00:00Z' }]);
     assert.doesNotMatch(html, /<img/);
-    assert.match(html, /certificado\.html\?folio=SFS-AAAA-BBBB/);
+    assert.match(html, /certificate\.html\?folio=SFS-AAAA-BBBB/);
     assert.match(html, /data-cancel/);
     assert.match(html, /data-restore/);
     assert.match(html, /Becas de convenios/);

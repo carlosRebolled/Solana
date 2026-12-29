@@ -56,7 +56,7 @@ test('en inglés: cursos, escuelas, archivos y blog', async () => {
     inEnglish('cursos', views.courses.coursesPage({ courses, schools, canNotify: true }));
     inEnglish('curso nuevo', views.courses.newCourseForm(options));
     const detail = await get(`courses/${courses[0].id}`);
-    inEnglish('curso', views.courses.coursePage(detail, { ...options, canNotify: true, back: '#/cursos' }));
+    inEnglish('curso', views.courses.coursePage(detail, { ...options, canNotify: true, back: '#/courses' }));
     inEnglish('clase', views.courses.lessonForm(detail.lessons[0]));
     inEnglish('escuelas', views.schools.schoolsPage({ schools, paths, courses }));
     inEnglish('ruta', views.schools.pathForm(paths[0], { schools, paths, courses }));
@@ -134,7 +134,7 @@ test('en inglés: las carpetas del sitio, que el servidor guarda en español, se
     for (const section of ['image', 'logo']) inEnglish(section, views.media.mediaPage({ media, section, filters: {} }));
     const page = views.media.mediaPage({ media, section: 'image', filters: { folder: 'Portadas de cursos' } });
     assert.match(page, /Folder “Course covers”/);
-    assert.match(page, /carpeta=Portadas(?:\+|%20)de(?:\+|%20)cursos/, 'la dirección lleva el nombre guardado');
+    assert.match(page, /folder=Portadas(?:\+|%20)de(?:\+|%20)cursos/, 'la dirección lleva el nombre guardado');
     assert.match(page, /data-folder-delete="Portadas de cursos"/);
     inEnglish('subir', views.media.uploadForm('image', views.media.foldersOf(media, 'image')));
     inEnglish('agregar', views.media.addToFolderForm('image', 'Marca', media));

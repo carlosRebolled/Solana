@@ -48,8 +48,8 @@ test('notificaciones: sin nada, la lista dice por qué; con filtros, cómo quita
 test('notificaciones: destino, enlace, fecha y vista previa en los dos idiomas', () => {
     assert.equal(audienceText(notice()), 'Estudiantes de «Aves»');
     assert.equal(audienceText(notice({ audience: 'user', person: null, person_email: 'a@b.c' })), 'a@b.c');
-    assert.equal(linkKey('./campus.html#catalogo/aves'), 'course');
-    assert.equal(linkKey('./campus.html#catalogo'), 'catalog');
+    assert.equal(linkKey('./campus.html#catalog/aves'), 'course');
+    assert.equal(linkKey('./campus.html#catalog'), 'catalog');
     assert.equal(linkKey(null), 'none');
     assert.match(eventText({ event_on: '2027-01-28', event_time: '18:30' }), /28 de enero de 2027, 6:30.*hora de Costa Rica/);
     assert.match(eventText({ event_on: '2027-01-28' }, 'en'), /January 28, 2027$/);
@@ -60,7 +60,7 @@ test('notificaciones: destino, enlace, fecha y vista previa en los dos idiomas',
 
 test('notificaciones: el detalle enseña quién la recibió solo a quien puede ver las cuentas', () => {
     const recipients = [{ id: 'u1', name: 'Bea', email: 'b@x.cr', read_at: null }];
-    assert.match(noticePage({ notification: notice(), recipients }, { isAdmin: true }), /Quién la recibió[\s\S]*#\/personas\/u1[\s\S]*Sin leer/);
+    assert.match(noticePage({ notification: notice(), recipients }, { isAdmin: true }), /Quién la recibió[\s\S]*#\/people\/u1[\s\S]*Sin leer/);
     const partner = noticePage({ notification: notice() });
     assert.doesNotMatch(partner, /Quién la recibió/);
     assert.match(partner, /los ve la administración/);
@@ -88,7 +88,7 @@ test('mensajes: responder en el chat si se puede; si no, dice por qué y qué ha
     assert.match(admin, /correo distinto[\s\S]*Respóndele por correo/);
     assert.match(admin, /data-reply>Responder por correo/);
     assert.match(admin, /Quitar de la administración/);
-    assert.match(admin, /#\/personas\/u1/);
+    assert.match(admin, /#\/people\/u1/);
     assert.match(inbox([message({ answered_at: '2026-12-02T00:00:00Z', chat_id: 'c1' })]), /Respondido en el campus[\s\S]*#\/chat\/c1/);
     assert.match(partner, /Por atender \(2\)/);
     assert.match(inbox([message()], { open: new Set(['f1']) }), /data-id="f1" open>/);
@@ -137,10 +137,10 @@ test('inicio: quién pidió una llamada y para cuándo, y si falta publicar el h
     const page = (given) => dashboardPage({ name: 'Eva', stats: { ...stats, recent: [] }, pending: warnings(stats, null, given), work: { ...work, calls: given }, permissions: { ...partnerPermissions, calls: true } });
     const html = page(calls);
     // La hora es la de Costa Rica, seis horas menos que UTC.
-    assert.match(html, /Llamadas por confirmar<\/strong> <span class="adm-count-soft">2<\/span>[\s\S]*href="#\/llamadas\/c%201"[\s\S]*lun, 28 dic, 10:00[\s\S]*Luz Mora[\s\S]*Propone 2 horas/);
+    assert.match(html, /Llamadas por confirmar<\/strong> <span class="adm-count-soft">2<\/span>[\s\S]*href="#\/calls\/c%201"[\s\S]*lun, 28 dic, 10:00[\s\S]*Luz Mora[\s\S]*Propone 2 horas/);
     assert.doesNotMatch(html, /Quien debe contestar/);
     assert.equal(html.includes('<img src=x'), false);
-    assert.match(html, /El horario de llamadas no está publicado[\s\S]*#\/llamadas\?ver=horario">Publicar el horario/);
+    assert.match(html, /El horario de llamadas no está publicado[\s\S]*#\/calls\?view=hours">Publicar el horario/);
     const quiet = page({ open: true, counts: { waiting: 0 }, calls: [] });
     assert.match(quiet, /No hay llamadas por confirmar/);
     assert.doesNotMatch(quiet, /horario de llamadas no está publicado/);
@@ -164,9 +164,9 @@ test('lo último que se hizo se lee sin códigos internos', () => {
 
 test('inicio de la administración: avisa de los mensajes que le pasaron y ofrece los accesos nuevos', () => {
     const pending = warnings({ ...stats, messages: { escalated: 2 } }, { paypal: { enabled: true, env: 'live' }, demoPayments: true, settings: { contactInfo: { email: 'x' } } });
-    assert.deepEqual(pending.slice(0, 1), [{ text: '2 mensajes esperan a la administración.', href: '#/mensajes?estado=administracion', label: 'Ver mensajes' }]);
+    assert.deepEqual(pending.slice(0, 1), [{ text: '2 mensajes esperan a la administración.', href: '#/messages?status=administrators', label: 'Ver mensajes' }]);
     assert.doesNotMatch(pending.map((item) => item.text).join(' '), /DEMO_PAYMENTS/);
-    assert.deepEqual(CREATE.slice(0, 2).map((item) => item.href), ['#/chat', '#/notificaciones?nuevo=1']);
+    assert.deepEqual(CREATE.slice(0, 2).map((item) => item.href), ['#/chat', '#/notifications?new=1']);
 });
 
 test('«Colaborador» en el acceso y en el menú; una sección sin permiso dice a quién pedirla', () => {
@@ -175,7 +175,7 @@ test('«Colaborador» en el acceso y en el menú; una sección sin permiso dice 
     const badge = accountBadge({ name: evil, role: 'editor' });
     assert.match(badge, /Colaborador/);
     assert.equal(badge.includes('<img src=x'), false);
-    assert.match(noAccess('Personas'), /<h1[^>]*>Personas<\/h1>[\s\S]*pídele a una persona administradora[\s\S]*#\/panel/);
+    assert.match(noAccess('Personas'), /<h1[^>]*>Personas<\/h1>[\s\S]*pídele a una persona administradora[\s\S]*#\/overview/);
 });
 
 test('notificaciones automáticas: dicen a quién le llegaron y no «Una persona»', () => {

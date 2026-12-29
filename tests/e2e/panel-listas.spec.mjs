@@ -16,7 +16,7 @@ const rows = (page) => page.locator('#adm-main tbody tr:visible');
 const result = (page) => page.locator('[data-result]');
 
 test('pedidos: los filtros se aplican al elegirlos, quedan en la dirección y se quitan', async ({ page }) => {
-    await openPanel(page, '#/pedidos');
+    await openPanel(page, '#/orders');
     // El tercero de ejemplo no se terminó de pagar: no cuenta como compra y tiene su propio estado.
     await expect(result(page)).toHaveText('2 pedidos');
     const status = page.getByRole('combobox', { name: 'Estado', exact: true });
@@ -25,7 +25,7 @@ test('pedidos: los filtros se aplican al elegirlos, quedan en la dirección y se
     await expect(rows(page)).toContainText('DEMO-1003');
     await status.focus();
     await status.selectOption({ label: 'Pagados' });
-    await expect(page).toHaveURL(/#\/pedidos\?estado=paid$/);
+    await expect(page).toHaveURL(/#\/orders\?status=paid$/);
     await expect(rows(page)).toHaveCount(2);
     await expect(page.getByRole('combobox', { name: 'Estado', exact: true }), 'el cursor sigue en el filtro').toBeFocused();
     await page.getByRole('button', { name: 'Descargar', exact: true }).click();
@@ -43,17 +43,17 @@ test('pedidos: los filtros se aplican al elegirlos, quedan en la dirección y se
     await expect(rows(page)).toHaveCount(1);
     await expect(page.getByLabel('Buscar pedidos')).toHaveValue('ana JIMENEZ');
     await page.getByRole('link', { name: 'Quitar filtros' }).click();
-    await expect(page).toHaveURL(/#\/pedidos$/);
+    await expect(page).toHaveURL(/#\/orders$/);
     await expect(rows(page)).toHaveCount(2);
 
-    await page.evaluate(() => { location.hash = '#/pedidos?estado=refunded'; });
+    await page.evaluate(() => { location.hash = '#/orders?status=refunded'; });
     await expect(page.locator('.adm-empty')).toContainText('Nada coincide con estos filtros.');
     await page.locator('.adm-empty').getByRole('link').click();
     await expect(rows(page)).toHaveCount(2);
 });
 
 test('menú de una fila: se abre y se cierra con el teclado y devuelve el cursor', async ({ page }) => {
-    await openPanel(page, '#/pedidos');
+    await openPanel(page, '#/orders');
     const dots = page.locator('[data-order="DEMO-1002"] [data-menu]');
     const menu = page.locator('[data-order="DEMO-1002"] .adm-menu');
     await expect(dots).toHaveAccessibleName('Más acciones: pedido DEMO-1002');
@@ -78,7 +78,7 @@ test('menú de una fila: se abre y se cierra con el teclado y devuelve el cursor
 });
 
 test('descarga: el CSV trae solo lo que se filtró', async ({ page }) => {
-    await openPanel(page, '#/pedidos?estado=unfinished');
+    await openPanel(page, '#/orders?status=unfinished');
     await page.getByRole('button', { name: 'Descargar', exact: true }).click();
     const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'CSV' }).click()]);
     const lines = (await readFile(await file.path(), 'utf8')).split('\r\n');
@@ -87,7 +87,7 @@ test('descarga: el CSV trae solo lo que se filtró', async ({ page }) => {
 });
 
 test('descarga: el Excel trae las mismas filas y encabezados para personas', async ({ page }) => {
-    await openPanel(page, '#/pedidos?estado=unfinished');
+    await openPanel(page, '#/orders?status=unfinished');
     await page.getByRole('button', { name: 'Descargar', exact: true }).click();
     const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Excel (.xlsx)' }).click()]);
     expect(file.suggestedFilename()).toMatch(/^solara-pedidos-\d{4}-\d\d-\d\d\.xlsx$/);
@@ -98,19 +98,19 @@ test('descarga: el Excel trae las mismas filas y encabezados para personas', asy
 });
 
 test('personas: «Equipo» muestra su trabajo y la ficha vuelve a la lista como estaba', async ({ page }) => {
-    await openPanel(page, '#/personas');
+    await openPanel(page, '#/people');
     await page.getByRole('combobox', { name: 'Rol', exact: true }).selectOption({ label: 'Equipo' });
     await expect(page.getByRole('columnheader', { name: 'Cambios (30 días)' })).toBeVisible();
     await expect(rows(page)).toHaveCount(2);
     await page.getByRole('link', { name: 'Colaboración de demostración' }).click();
     await expect(page.locator('#user-work')).toContainText('Escribió el artículo');
     await page.getByRole('link', { name: '← Personas' }).click();
-    await expect(page).toHaveURL(/#\/personas\?rol=team$/);
+    await expect(page).toHaveURL(/#\/people\?role=team$/);
     await expect(rows(page)).toHaveCount(2);
 });
 
 test('nuevo colaborador: deja listo el mensaje con su enlace y avisa si el correo ya tiene cuenta', async ({ page }) => {
-    await openPanel(page, '#/personas');
+    await openPanel(page, '#/people');
     await page.getByRole('button', { name: 'Nuevo colaborador' }).click();
     const form = box(page);
     await expect(form.locator('h2')).toHaveText('Nuevo colaborador');
@@ -122,12 +122,12 @@ test('nuevo colaborador: deja listo el mensaje con su enlace y avisa si el corre
     await form.locator('[name="email"]').fill('ana.mora@ejemplo.test');
     await form.locator('[type="submit"]').click();
     await expect(form.locator('[data-exists]')).toContainText('Ya existe una cuenta de estudiante con ese correo.');
-    await expect(form.locator('[data-exists] a')).toHaveAttribute('href', '#/personas/demo-u1');
+    await expect(form.locator('[data-exists] a')).toHaveAttribute('href', '#/people/demo-u1');
 
     await form.locator('[name="email"]').fill('irene@ejemplo.test');
     await form.locator('[type="submit"]').click();
     await expect(page.locator('#invite-text')).toContainText('equipo de colaboración');
-    await expect(page.locator('#invite-text')).toContainText('restablecer=');
+    await expect(page.locator('#invite-text')).toContainText('reset=');
     await page.getByRole('button', { name: 'Enviárselo por correo' }).click();
     await expect(box(page).locator('[name="to"]')).toHaveValue('irene@ejemplo.test');
     await expect(box(page).locator('[name="body"]')).toHaveValue(/Hola, Irene/);
@@ -135,15 +135,15 @@ test('nuevo colaborador: deja listo el mensaje con su enlace y avisa si el corre
     await expect(page.locator('.adm-toast')).toContainText('Anotado como enviado');
 
     // En «Correos», el mismo correo sirve de base para otro.
-    await page.evaluate(() => { location.hash = '#/correos'; });
+    await page.evaluate(() => { location.hash = '#/emails'; });
     await rows(page).getByRole('button', { name: /Ver el correo/ }).click();
     await box(page).getByRole('button', { name: 'Escribir otra vez' }).click();
     await expect(box(page).locator('[name="to"]')).toHaveValue('irene@ejemplo.test');
     await expect(box(page).locator('[name="to"]')).toBeEditable();
 });
 
-test('el menú abre la ventana ya como colaborador con «?nuevo=1&rol=editor»', async ({ page }) => {
-    await openPanel(page, '#/personas?nuevo=1&rol=editor');
+test('el menú abre la ventana ya como colaborador con «?new=1&role=editor»', async ({ page }) => {
+    await openPanel(page, '#/people?new=1&role=editor');
     await expect(box(page).locator('h2')).toHaveText('Nuevo colaborador');
     await page.keyboard.press('Escape');
     await expect(rows(page), 'el rol no quedó como filtro').toHaveCount(6);
@@ -151,7 +151,7 @@ test('el menú abre la ventana ya como colaborador con «?nuevo=1&rol=editor»',
 
 test('ficha: suspender y devolver el acceso, detalle del pedido y notificación con su correo', async ({ page }) => {
     const answer = await answerAsk(page);
-    await openPanel(page, '#/personas');
+    await openPanel(page, '#/people');
     await page.getByRole('link', { name: 'Luis Vargas' }).click();
     await expect(page.locator('#user-facts')).toContainText('Última visita');
     await expect(page.locator('#adm-main')).toContainText('1 de 2 clases');
@@ -173,7 +173,7 @@ test('ficha: suspender y devolver el acceso, detalle del pedido y notificación 
 });
 
 test('ficha: «Abrir chat» lleva a la conversación de esa persona', async ({ page }) => {
-    await openPanel(page, '#/personas');
+    await openPanel(page, '#/people');
     await page.getByRole('link', { name: 'Sofía Rojas' }).click();
     await page.getByRole('button', { name: 'Abrir chat' }).click();
     await expect(page).toHaveURL(/#\/chat\/[^/]+$/);
@@ -182,7 +182,7 @@ test('ficha: «Abrir chat» lleva a la conversación de esa persona', async ({ p
 
 test('a 1280 px ninguna tabla se sale de su tarjeta, aunque un nombre, un correo o un cupón sean largos', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await openPanel(page, '#/pedidos');
+    await openPanel(page, '#/orders');
     await page.evaluate(async () => {
         const { load, save } = await import('/admin/models/demo/store.js');
         const data = load();
@@ -193,23 +193,23 @@ test('a 1280 px ninguna tabla se sale de su tarjeta, aunque un nombre, un correo
     });
     await page.reload();
     await expect(page.locator('#adm-main')).toContainText('CAMPAMENTODEVERANO2027');
-    for (const section of ['pedidos', 'cursos', 'personas', 'interesados', 'cupones', 'convenios', 'organizaciones', 'blog', 'notificaciones']) {
+    for (const section of ['orders', 'courses', 'people', 'waitlist', 'coupons', 'agreements', 'organizations', 'blog', 'notifications']) {
         await page.evaluate((value) => { location.hash = `#/${value}`; }, section);
         await expect(page.locator(`#adm-nav a[href="#/${section}"]`)).toHaveAttribute('aria-current', 'page');
         const wrap = page.locator('#adm-main .adm-table-wrap').first();
         await expect(wrap).toBeVisible();
         expect(await wrap.evaluate((node) => Math.round(node.querySelector('table').getBoundingClientRect().width - node.clientWidth)), section).toBeLessThanOrEqual(1);
     }
-    await page.evaluate(() => { location.hash = '#/cursos'; });
+    await page.evaluate(() => { location.hash = '#/courses'; });
     const names = page.locator('.is-courses td.is-main');
     await expect(names.first()).toBeVisible();
     expect((await names.first().boundingBox()).width, 'el nombre del curso no queda en una tira').toBeGreaterThan(150);
 });
 
 test('interesados: marcar a varios de una vez, y la descarga sigue a lo que se ve', async ({ page }) => {
-    await openPanel(page, '#/interesados');
+    await openPanel(page, '#/waitlist');
     await page.getByRole('link', { name: /^Por avisar \(\d\)$/ }).click();
-    await expect(page).toHaveURL(/estado=por-avisar/);
+    await expect(page).toHaveURL(/status=to-notify/);
     // La dirección cambia antes que la lista: se espera la lista filtrada para contarla.
     await expect(page.getByRole('link', { name: /^Por avisar/ })).toHaveAttribute('aria-current', 'true');
     const total = await rows(page).count();
@@ -227,41 +227,41 @@ test('interesados: marcar a varios de una vez, y la descarga sigue a lo que se v
 });
 
 test('estudiantes de un curso: desde la ficha del curso, con su avance y a quién avisar', async ({ page }) => {
-    await openPanel(page, '#/cursos');
-    await page.evaluate(() => { location.hash = '#/cursos/campo'; });
+    await openPanel(page, '#/courses');
+    await page.evaluate(() => { location.hash = '#/courses/campo'; });
     await page.getByRole('link', { name: 'Ver quiénes son y su avance' }).click();
-    await expect(page).toHaveURL(/#\/cursos\/campo\/estudiantes$/);
+    await expect(page).toHaveURL(/#\/courses\/campo\/students$/);
     await expect(rows(page)).toHaveCount(3);
     await page.getByRole('link', { name: 'Sin empezar (2)' }).click();
     await expect(rows(page)).toHaveCount(2);
     await page.getByLabel('Buscar estudiantes').fill('sofia');
     await page.keyboard.press('Enter');
     await expect(rows(page)).toHaveCount(1);
-    await expect(page).toHaveURL(/#\/cursos\/campo\/estudiantes\?avance=sin-empezar&q=sofia$/);
+    await expect(page).toHaveURL(/#\/courses\/campo\/students\?progress=not-started&q=sofia$/);
     await page.getByRole('link', { name: 'Avisar a sus estudiantes' }).click();
     await expect(box(page).locator('[name="course"]')).toHaveValue('campo');
 });
 
 test('colaboración: de un curso ve los nombres y el avance, sin correos ni descarga', async ({ page }) => {
-    await openPanel(page, '#/cursos/campo/estudiantes', { role: 'editor' });
+    await openPanel(page, '#/courses/campo/students', { role: 'editor' });
     await expect(page.locator('#adm-main table tbody tr').first()).toBeVisible();
     await expect(page.locator('#adm-main table')).not.toContainText('@');
     await expect(page.locator('#adm-main a[download]')).toHaveCount(0);
 });
 
 test('registro: por persona, con enlace a lo que cambió', async ({ page }) => {
-    await openPanel(page, '#/registro');
+    await openPanel(page, '#/activity');
     await page.getByLabel('Quién').selectOption({ label: 'Administración de demostración' });
     await expect(rows(page)).toHaveCount(1);
-    await expect(rows(page).getByRole('link')).toHaveAttribute('href', /^#\/cursos\//);
+    await expect(rows(page).getByRole('link')).toHaveAttribute('href', /^#\/courses\//);
 });
 
 for (const scale of [100, 175]) {
     test(`celular con texto al ${scale} %: ninguna lista se sale de la pantalla`, async ({ page }) => {
         await page.addInitScript((value) => localStorage.setItem('solara-a11y', JSON.stringify({ scale: value })), scale);
         await page.setViewportSize({ width: 390, height: 844 });
-        await openPanel(page, '#/pedidos', { theme: 'light' });
-        for (const hash of ['personas?rol=team', 'interesados', 'correos', 'registro', 'cupones', 'convenios', 'organizaciones', 'cursos/campo/estudiantes', 'pedidos?estado=paid&nota=1']) {
+        await openPanel(page, '#/orders', { theme: 'light' });
+        for (const hash of ['people?role=team', 'waitlist', 'emails', 'activity', 'coupons', 'agreements', 'organizations', 'courses/campo/students', 'orders?status=paid&note=1']) {
             await page.evaluate((value) => { location.hash = `#/${value}`; }, hash);
             await page.waitForFunction((value) => document.querySelector('#adm-main .adm-table') && !document.querySelector('#adm-main [aria-busy="true"]') && location.hash === `#/${value}`, hash);
             await page.waitForLoadState('networkidle');

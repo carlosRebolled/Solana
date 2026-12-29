@@ -5,6 +5,7 @@
 //   controllers/  piden datos al modelo, muestran la vista y responden a los botones
 //   core/         piezas compartidas (formato, campos, ventanas, estado de la sesión)
 // El servidor revisa los permisos en cada petición: esta página no decide nada de seguridad.
+import { adminAddress, adminRead } from '../js/addresses.js';
 import { setSession, can, session, mixed } from './core/state.js';
 import { busy, fail, formData, toast, trackForms, pageChanged, hasUnsaved, confirmLeave, confirmAction, forgetChanges, closeDialog, suspendDialog, resumeDialog } from './core/ui.js';
 import { confirmWith, onOtherAccount } from './models/api.js';
@@ -133,7 +134,7 @@ async function watchCounts() {
 const watchCalls = () => import('./controllers/calls.js').then((calls) => calls.watchCalls((total) => setCount('llamadas', total)), () => { /* lo mismo */ });
 const recount = () => { if (Date.now() - counted < 60_000) return; watchCounts(); updateBadge(); };
 
-const currentSection = () => location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[0] || 'panel';
+const currentSection = () => adminRead(location.hash).replace(/^#\/?/, '').split('?')[0].split('/')[0] || 'panel';
 const sectionOf = (name) => SECTIONS.find((section) => section.id === name);
 
 // Dirección de la vista que está en pantalla.
@@ -160,15 +161,15 @@ const readable = (text) => { try { return decodeURIComponent(text); } catch { re
 
 async function route(start = null) {
     landing = start;
-    const [name = 'panel', id] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').map(readable);
-    const query = new URLSearchParams(location.hash.split('?')[1] ?? '');
-    if (name === 'logos') { location.replace('#/archivos?tipo=logos'); return; }
+    const [name = 'panel', id] = adminRead(location.hash).replace(/^#\/?/, '').split('?')[0].split('/').map(readable);
+    const query = new URLSearchParams(adminRead(location.hash).split('?')[1] ?? '');
+    if (name === 'logos') { location.replace('#/media?type=logos'); return; }
     const section = sectionOf(name || 'panel');
     renderNav(section?.id);
     toggleMenu(false);
     // En una pantalla baja el menú se desplaza: la sección abierta queda a la vista.
     $('adm-nav').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
-    if (!section) { location.replace('#/panel'); return; }
+    if (!section) { location.replace('#/overview'); return; }
     const focused = document.activeElement;
     shown = location.hash;
     // Al volver a donde se estaba, el índice de la página no baja a la parte que dice la dirección.
@@ -199,9 +200,9 @@ async function route(start = null) {
         if ([focused, document.body].includes(document.activeElement) || el.contains(document.activeElement)) el.querySelector('h1')?.focus({ preventScroll: true });
         if (start) scrollTo(0, start);
         landing = null;
-        // «?nuevo=1» abre el formulario de crear. Se quita de la dirección para que no se abra otra vez al recargar.
+        // «?new=1» abre el formulario de crear. Se quita de la dirección para que no se abra otra vez al recargar.
         if (query.has('nuevo')) {
-            history.replaceState(history.state, '', `#/${section.id}`);
+            history.replaceState(history.state, '', adminAddress(`#/${section.id}`));
             shown = location.hash;
             el.querySelector('[id^="new-"]')?.click();
         }
@@ -275,7 +276,7 @@ function showDemoLogin(gate, message) {
     gate.innerHTML = demoLogin(message);
     gate.querySelectorAll('[data-demo-role]').forEach((button) => button.addEventListener('click', async () => {
         await Auth.demo(button.dataset.demoRole);
-        location.hash = '#/panel';
+        location.hash = '#/overview';
         await start();
     }));
     gate.querySelector('#adm-demo-reset').addEventListener('click', async () => {
@@ -436,6 +437,6 @@ window.addEventListener('beforeunload', (event) => { if (!reloading && (hasUnsav
 const demoRole = new URLSearchParams(location.search).get('demo');
 if (!environment.backend && ['admin', 'editor'].includes(demoRole)) {
     await Auth.demo(demoRole);
-    history.replaceState(null, '', location.pathname + '#/panel');
+    history.replaceState(null, '', location.pathname + '#/overview');
 }
 start();

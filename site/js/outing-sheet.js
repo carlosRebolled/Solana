@@ -1,4 +1,4 @@
-// Una salida anotada en el campus (#salidas), puesta en la hoja de campo de la escuela: los mismos títulos y lugares que la hoja en
+// Una salida anotada en el campus (#outings), puesta en la hoja de campo de la escuela: los mismos títulos y lugares que la hoja en
 // blanco (field-sheet.js), con lo escrito en su sitio y el croquis libre para dibujarlo a mano. Lo que no cabe sigue en otra hoja.
 // También el registro de varias salidas: una portada con lugares, fechas y horas, y las páginas que se quieran agregar.
 import { sheet, paperParts, papersPdf, toBlob, COLORS, TITLE } from './papers.js';
