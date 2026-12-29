@@ -268,7 +268,7 @@ const then = (text) => (text ? ` ${text}` : '');
 export function callNotice(kind, row, now = Date.now()) {
     const zone = row.timezone ?? SCHOOL_ZONE;
     const when = (language, value = row.starts_at) => callText(value, zone, language);
-    const base = { kind: `call_${kind}`, link: './campus.html#chat/llamada' };
+    const base = { kind: `call_${kind}`, link: './campus.html#chat/call' };
     if (kind === 'confirmed') return { ...base, title_es: 'Tu llamada con el equipo está confirmada', title_en: 'Your call with the team is confirmed', body_es: `${when('es')}.${then(row.message)}`, body_en: `${when('en')}.${then(row.message)}` };
     if (kind === 'changed') return { ...base, title_es: 'Cambió tu llamada con el equipo', title_en: 'Your call with the team changed', body_es: `Ahora es: ${when('es')}. Revisa los datos en el campus.${then(row.message)}`, body_en: `It’s now ${when('en')}. Check the details in the campus.${then(row.message)}` };
     if (kind === 'proposed') return { ...base, title_es: 'El equipo te propone fechas para una llamada', title_en: 'The team suggested times for a call', body_es: `${row.options.length === 1 ? 'Confirma si te sirve.' : 'Elige la que te sirva.'}${then(row.message)}`, body_en: `${row.options.length === 1 ? 'Confirm if it works for you.' : 'Choose the one that works for you.'}${then(row.message)}` };

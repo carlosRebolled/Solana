@@ -29,11 +29,11 @@ async function school() {
 
 test('ficha de un curso: título, descripción, precio y datos estructurados de la base, en el idioma de la página', async () => {
     const env = await school();
-    const es = await coursePage(env, 'campo', { lang: 'es', path: '/cursos/campo' });
-    assert.deepEqual([es.head.title, es.head.description, es.head.url], ['Campo <2027> | Curso en línea | Solara Field School', 'Aprende a observar. Para: Docentes.', `${SITE}/cursos/campo`]);
+    const es = await coursePage(env, 'campo', { lang: 'es', path: '/es/courses/fieldwork-fundamentals' });
+    assert.deepEqual([es.head.title, es.head.description, es.head.url], ['Campo <2027> | Curso en línea | Solara Field School', 'Aprende a observar. Para: Docentes.', `${SITE}/es/courses/fieldwork-fundamentals`]);
     assert.equal(es.texts['buy-price'].replace(/\s/g, ' '), '$55,50 USD');
     const { head, texts } = await coursePage(env, 'campo');
-    assert.deepEqual([head.title, head.url, texts['course-title'], texts['buy-price'].replace(/\s/g, ' ')], ['Field & trail | Online course | Solara Field School', `${SITE}/curso?curso=campo`, 'Field & trail', '$55.50 USD']);
+    assert.deepEqual([head.title, head.url, texts['course-title'], texts['buy-price'].replace(/\s/g, ' ')], ['Field & trail | Online course | Solara Field School', `${SITE}/course?course=campo`, 'Field & trail', '$55.50 USD']);
     const [course, trail] = head.jsonLd;
     assert.deepEqual([course['@type'], course.name, course.inLanguage, course.educationalLevel, course.teaches, course.about], ['Course', 'Field & trail', 'en', 'Advanced', ['Antes de salir'], 'Escuela']);
     assert.equal(trail.itemListElement.at(-1).name, 'Field & trail');
@@ -55,17 +55,17 @@ test('un curso oculto da 404 también a quien solo pide las cabeceras, y al redi
     globalThis.HTMLRewriter = class { on() { return this; } transform(response) { return response; } };
     t.after(() => { delete globalThis.HTMLRewriter; });
     const env = await school();
-    const pages = { '/cursos/campo': 'campo', '/cursos/borrador': 'borrador' };
+    const pages = { '/es/courses/fieldwork-fundamentals': 'campo', '/es/courses/draft': 'borrador' };
     env.ASSETS = { fetch: async (request) => { const id = pages[new URL(request.url).pathname]; return new Response(request.method === 'HEAD' ? null : id ? `<body data-course="${id}">` : 'nada', { status: id ? 200 : 404, headers: { 'Content-Type': 'text/html' } }); } };
     const ask = (path, method = 'GET') => servePage(new Request(`https://solara.test${path}`, { method }), env, new URL(`https://solara.test${path}`));
     for (const method of ['GET', 'HEAD']) {
-        const [shown, hidden] = [await ask('/cursos/campo', method), await ask('/cursos/borrador', method)];
+        const [shown, hidden] = [await ask('/es/courses/fieldwork-fundamentals', method), await ask('/es/courses/draft', method)];
         assert.deepEqual([shown.status, hidden.status, hidden.headers.get('X-Robots-Tag')], [200, 404, 'noindex'], method);
         assert.equal((await shown.text()).length > 0, method === 'GET');
     }
     const to = async (path) => { const response = await ask(path); return [response.status, response.headers.get('Location')]; };
-    assert.deepEqual(await to('/cursos/nuevo?ruta=b&utm_source=correo'), [302, 'https://solara.test/curso.html?curso=nuevo&ruta=b&utm_source=correo']);
-    assert.deepEqual(await to('/courses/field-and-trail.html?ruta=b&curso=otro'), [302, 'https://solara.test/curso.html?curso=campo&ruta=b']);
+    assert.deepEqual(await to('/cursos/nuevo?path=b&utm_source=correo'), [302, 'https://solara.test/course.html?course=nuevo&path=b&utm_source=correo']);
+    assert.deepEqual(await to('/courses/field-and-trail.html?path=b&course=otro'), [302, 'https://solara.test/course.html?course=campo&path=b']);
     assert.deepEqual(await to('/curso-campo'), [301, 'https://solara.test/cursos/campo']);
 });
 
@@ -75,7 +75,7 @@ test('vista previa de un curso: la página abre sin datos del borrador, sin busc
     const env = await school();
     env.ASSETS = { fetch: async () => new Response('<body>', { headers: { 'Content-Type': 'text/html' } }) };
     const ask = (path) => servePage(new Request(`https://solara.test${path}`), env, new URL(`https://solara.test${path}`));
-    const [draft, preview] = [await ask('/curso?curso=borrador'), await ask('/curso?curso=borrador&previa=1')];
+    const [draft, preview] = [await ask('/course?course=borrador'), await ask('/course?course=borrador&preview=1')];
     assert.deepEqual([draft.status, preview.status, preview.headers.get('X-Robots-Tag'), preview.headers.get('Cache-Control'), await preview.text()], [404, 200, 'noindex', 'no-store', '<body>']);
 });
 
@@ -121,7 +121,7 @@ test('mapa del sitio: suma artículos y cursos del panel, y quita los que ya no 
     await env.DB.prepare("INSERT INTO posts (id, status, title_es, published_at, updated_at) VALUES ('aves', 'published', 'Aves', '2026-12-01', '2026-12-05T10:00:00Z'), ('oculto', 'draft', 'Oculto', NULL, '2026-12-05')").run();
     const xml = await sitemap(env, read('sitemap.xml'));
     const addresses = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, address]) => address.replace(SITE, ''));
-    assert.ok(['/', '/catalogo', '/cursos/campo', '/courses/fieldwork-fundamentals', '/curso?curso=nuevo', '/curso?curso=pronto', '/articles/aves'].every((address) => addresses.includes(address)), addresses.join(' '));
+    assert.ok(['/', '/catalog', '/es/courses/fieldwork-fundamentals', '/courses/fieldwork-fundamentals', '/course?course=nuevo', '/course?course=pronto', '/articles/aves'].every((address) => addresses.includes(address)), addresses.join(' '));
     assert.equal(addresses.some((address) => /sendero|reading-the-landscape|viejo|borrador|oculto/.test(address)), false, 'sin los que no están en la base o no se muestran');
     assert.equal(new Set(addresses).size, addresses.length);
     assert.match(xml, /articles\/aves<\/loc>\n {4}<lastmod>2026-12-05<\/lastmod>/);

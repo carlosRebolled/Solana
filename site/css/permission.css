@@ -1,0 +1,24 @@
+/* Permiso de la madre, el padre o el tutor (permission.html). */
+html:root .permission-wrap { max-width: 46rem; }
+html:root .permission-wrap > * + * { margin-top: 1.5rem; }
+html:root .permission-text h2, html:root .permission-form h2 { margin: 1.75rem 0 0.5rem; font-size: 1.375rem; }
+html:root .permission-text h2:first-child { margin-top: 0; }
+html:root .permission-text ul { display: grid; gap: 0.5rem; margin: 0; padding-left: 1.25rem; line-height: 1.6; }
+html:root .permission-note { margin: 1.25rem 0 0; padding: 0.625rem 0.875rem; border: 1px dashed var(--d-line-strong); font-size: 0.9375rem; }
+html:root .permission-form { display: grid; gap: 1.125rem; padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid var(--d-line-strong); background: var(--d-card); }
+html:root .permission-form h2 { margin: 0; }
+html:root .permission-form .field { display: grid; gap: 0.375rem; margin: 0; }
+html:root .permission-form .field label { font-weight: 600; }
+html:root .permission-form .field :is(input, select) { box-sizing: border-box; width: 100%; min-height: 3rem; padding: 0 0.875rem; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-btn, 0); background: var(--d-field, var(--d-bg)); color: var(--d-text); font: 400 1rem/1.4 var(--d-font); }
+html:root .permission-form [aria-invalid="true"] { border-color: var(--d-danger); outline-color: var(--d-danger); }
+html:root .permission-form .check-field { display: flex; align-items: flex-start; gap: 0.625rem; margin: 0; line-height: 1.5; cursor: pointer; }
+html:root .permission-form .check-field input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0.125rem 0 0; accent-color: var(--d-accent); }
+html:root .permission-form .form-message { margin: 0; }
+html:root .permission-form .form-message:empty { display: none; }
+html:root :is(.permission-form, .permission-refuse) .form-message.is-error, html:root #refuse-message { color: var(--d-danger); }
+html:root .permission-form [type="submit"] { justify-self: start; }
+html:root .permission-link { padding: 0.5rem 0; border: 0; background: none; color: var(--d-text); font: 500 1rem/1.4 var(--d-font); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+html:root .permission-buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+html:root .permission-copy summary { font-weight: 600; cursor: pointer; }
+html:root .permission-copy p { margin: 0.75rem 0 0; line-height: 1.6; }
+@media (max-width: 640px) { html:root .permission-form [type="submit"], html:root .permission-buttons .d-btn { width: 100%; } }

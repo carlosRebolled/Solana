@@ -54,7 +54,7 @@ export function relay(node, before, change) {
 }
 
 // Entrar de nuevo y volver a la misma página del campus.
-export const signInHref = () => `./login.html?volver=${encodeURIComponent(`./campus.html${location.hash}`)}`;
+export const signInHref = () => `./login.html?next=${encodeURIComponent(`./campus.html${location.hash}`)}`;
 // Un cuadro que crece con lo escrito, sin barra propia: la página se lee entera.
 export function grow(area) {
     area.style.minHeight = '0';

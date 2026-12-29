@@ -95,7 +95,7 @@ test('demostración: una cuenta sin contraseña recibe un enlace al cambiar de c
     assert.deepEqual(await call('PUT', `/api/admin/users/${id}`, { phone: '+506 8888 8888' }), { ok: true });
     const moved = await call('PUT', `/api/admin/users/${id}`, { email: 'sofia@ejemplo.test' });
     assert.deepEqual([moved.reason, moved.expiresInHours], ['email', 72]);
-    assert.match(moved.resetLink, /restablecer=/);
+    assert.match(moved.resetLink, /reset=/);
     assert.equal((await show()).emailVerified, false);
     assert.equal((await call('PUT', `/api/admin/users/${id}`, { role: 'editor' })).reason, 'team');
     // Las cuentas de ejemplo tienen contraseña y el correo confirmado: solo se guarda el cambio.

@@ -1,6 +1,7 @@
 // Buscador del campus (la barra de arriba, y encima de la clase con «/» o la lupa del aula). Busca en lo propio (cursos,
 // clases, notas, marcas, guías, archivos y pedidos), en las secciones del campus y en el catálogo. Todo sale de datos
 // que ya están en la página: no se pide nada al servidor ni se guarda lo que se escribe.
+import { campusAddress, campusRead } from './addresses.js';
 import { $, tr, t, esc, courseText } from './ui.js';
 import { courses, schools, isForSale, englishCourses } from './data.js';
 import { saleSummary } from './campus-trail.js';
@@ -55,7 +56,7 @@ const sections = () => [...new Map([...document.querySelectorAll('.campus-nav:no
     return inside ? inside.map((tab) => ({ ...tab, group: `${es} ${en}` })) : [{ view: link.dataset.view, es, en }];
 }).concat({ view: 'notificaciones', es: 'Notificaciones', en: 'Notifications' }).map(({ view, es, en, group = '' }) => {
     const [about, synonyms = ''] = SECTIONS[view] ?? [];
-    return { href: `#${view}`, title: tr(es, en), meta: about?.() ?? '', names: `${es} ${en} ${group}`, synonyms };
+    return { href: campusAddress(`#${view}`), title: tr(es, en), meta: about?.() ?? '', names: `${es} ${en} ${group}`, synonyms };
 });
 
 let tools = null; // { items, icon, lessonHref, courseHref, notes, marks, clock, orders, openCatalog, redraw }
@@ -79,12 +80,12 @@ function find(query) {
         })];
     });
     const written = [
-        ...items.filter((item) => has(notes[item.id] ?? '')).map((item) => ({ href: '#notas', title: around(notes[item.id], asked), meta: `${tr('Nota', 'Note')} · ${item.text.title}` })),
+        ...items.filter((item) => has(notes[item.id] ?? '')).map((item) => ({ href: '#notes', title: around(notes[item.id], asked), meta: `${tr('Nota', 'Note')} · ${item.text.title}` })),
         ...tools.marks().flatMap((mark) => {
             const item = items.find((entry) => entry.id === mark.course);
             return item && has(mark.text) ? [{ href: tools.lessonHref(item.id, mark.lesson, mark.time), title: mark.text, meta: `${tr('Marca', 'Mark')} ${tools.clock(mark.time)} · ${item.text.lessons[mark.lesson]?.[0] ?? ''}` }] : [];
         }),
-        ...readEntries().filter((entry) => entry.kind === 'note' && has(entry.title, entry.text)).map((entry) => ({ href: `#calendario/${entry.date}`, title: entry.title, meta: `${tr('Nota del calendario', 'Calendar note')} · ${new Intl.DateTimeFormat(tr('es-CR', 'en-US'), { dateStyle: 'medium' }).format(new Date(`${entry.date}T12:00`))}` }))
+        ...readEntries().filter((entry) => entry.kind === 'note' && has(entry.title, entry.text)).map((entry) => ({ href: `#calendar/${entry.date}`, title: entry.title, meta: `${tr('Nota del calendario', 'Calendar note')} · ${new Intl.DateTimeFormat(tr('es-CR', 'en-US'), { dateStyle: 'medium' }).format(new Date(`${entry.date}T12:00`))}` }))
     ];
     const materials = courseMaterials(items).flatMap(({ item, list }) => list.filter((entry) => (entry.type === 'guide'
         ? !shown.has(`${item.id}:${entry.lesson}`) && has(entry.name, entry.steps.join(' ')) : has(entry.name)))
@@ -96,7 +97,7 @@ function find(query) {
         const school = schools.find((entry) => entry.topic === course.topic);
         return has(text.title, text.description, course.title, englishCourses[course.id]?.[0], school ? t(school.title) : '');
     }).sort((a, b) => isForSale(b) - isForSale(a)).map((course) => ({ href: tools.courseHref(course.id), title: courseText(course).title, meta: saleSummary(course) }));
-    const orders = tools.orders().filter((row) => has(row.order, row.title)).map((row) => ({ href: '#pagos', order: row.order, title: `${tr('Pedido', 'Order')} ${row.order}`, meta: row.meta }));
+    const orders = tools.orders().filter((row) => has(row.order, row.title)).map((row) => ({ href: '#billing', order: row.order, title: `${tr('Pedido', 'Order')} ${row.order}`, meta: row.meta }));
     return fit([
         { title: tr('Tu equipo', 'Your team'), icon: 'user', rows: findStudents(has) },
         { title: tr('Mis cursos y clases', 'My courses and lessons'), icon: 'book', rows: own },
@@ -129,7 +130,7 @@ function around(text, asked) {
 // En el celular la ventana ocupa la pantalla: antes de escribir ofrece a dónde ir, con lo que no está en la barra de abajo.
 const FIRST = ['tareas', 'notas', 'catalogo', 'certificados', 'pagos'];
 const start = () => `<section aria-labelledby="search-start"><h2 id="search-start">${tools.icon('compass')}${tr('Ir a una sección', 'Go to a section')}</h2>
-    <ul>${sections().filter(({ href }) => FIRST.includes(href.slice(1))).map((row) => `<li><a href="${esc(row.href)}"><strong>${esc(row.title)}</strong><small>${esc(row.meta)}</small></a></li>`).join('')}</ul></section>`;
+    <ul>${sections().filter(({ href }) => FIRST.includes(campusRead(href).slice(1))).map((row) => `<li><a href="${esc(row.href)}"><strong>${esc(row.title)}</strong><small>${esc(row.meta)}</small></a></li>`).join('')}</ul></section>`;
 
 function draw() {
     const query = $('campus-q').value.trim();

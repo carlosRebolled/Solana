@@ -34,7 +34,7 @@ export async function sendNotices(leads, values, { send, stopped = () => false, 
 export function notifyEveryone(button, { leads, course = '', onDone }) {
     const courses = waitingByCourse(leads);
     // En esta computadora el enlace sería «localhost», que a la otra persona no le abre.
-    const linkTo = (id) => (['localhost', '127.0.0.1'].includes(location.hostname) ? '' : new URL(`./curso.html?curso=${encodeURIComponent(id)}`, location.href).href);
+    const linkTo = (id) => (['localhost', '127.0.0.1'].includes(location.hostname) ? '' : new URL(`./course.html?course=${encodeURIComponent(id)}`, location.href).href);
     const draftOf = (item) => noticeDraft(item.leads[0], linkTo(item.id));
 
     function write(status, chosen, values = draftOf(chosen)) {

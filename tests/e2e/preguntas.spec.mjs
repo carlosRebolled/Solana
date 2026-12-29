@@ -15,7 +15,7 @@ const option = (page, name) => ask(page).getByRole('button', { name, exact: true
 test.beforeEach(async ({ page }) => { page.on('dialog', async (dialog) => { const text = `${dialog.type()}: ${dialog.message()}`; await dialog.dismiss(); throw new Error(`Aviso del navegador: ${text}`); }); });
 
 test('perfil: «Guardar y salir» guarda y sigue adonde iba; Escape y tocar afuera se quedan', async ({ page }) => {
-    await openCampus(page, '#perfil');
+    await openCampus(page, '#profile');
     await page.locator('#profile-bio').fill('Guía de campo en Cartago');
     await page.locator('#campus-nav a[data-view="cursos"]').click();
     await expect(ask(page)).toBeVisible();
@@ -25,46 +25,46 @@ test('perfil: «Guardar y salir» guarda y sigue adonde iba; Escape y tocar afue
     await page.keyboard.press('Escape');
     await expect(ask(page)).toHaveCount(0);
     await expect(page.locator('#profile-bio')).toHaveValue('Guía de campo en Cartago');
-    await expect(page).toHaveURL(/#perfil$/);
+    await expect(page).toHaveURL(/#profile$/);
     // Tocar fuera de la ventana también es quedarse.
     await page.locator('#campus-nav a[data-view="cursos"]').click();
     await expect(option(page, 'Guardar y salir')).toBeFocused();
     await page.mouse.click(5, 5);
     await expect(ask(page)).toHaveCount(0);
-    await expect(page).toHaveURL(/#perfil$/);
+    await expect(page).toHaveURL(/#profile$/);
 
     await page.locator('#campus-nav a[data-view="cursos"]').click();
     await option(page, 'Guardar y salir').click();
     await expect(page.locator('#view-title')).toHaveText('Mis cursos');
-    await page.goto('/campus.html#perfil');
+    await page.goto('/campus.html#profile');
     await expect(page.locator('#profile-bio')).toHaveValue('Guía de campo en Cartago');
 });
 
 test('perfil: con un dato que no es válido, «Guardar y salir» se queda y marca el campo', async ({ page }) => {
-    await openCampus(page, '#perfil');
+    await openCampus(page, '#profile');
     await page.locator('#profile-goal').fill('99');
     await page.locator('#campus-nav a[data-view="cursos"]').click();
     await option(page, 'Guardar y salir').click();
     await expect(page.locator('#profile-goal')).toHaveAttribute('aria-invalid', /.*/);
-    await expect(page).toHaveURL(/#perfil$/);
+    await expect(page).toHaveURL(/#profile$/);
 });
 
 test('perfil: un enlace que sale del campus pregunta con la misma ventana, y no se ofrece guardar una contraseña a medias', async ({ page }) => {
-    await openCampus(page, '#perfil');
+    await openCampus(page, '#profile');
     await page.locator('#password-new').fill('una clave a medias');
-    await page.evaluate(() => { const link = Object.assign(document.createElement('a'), { href: './catalogo.html', textContent: 'Ir al sitio', id: 'fuera' }); document.querySelector('main').prepend(link); });
+    await page.evaluate(() => { const link = Object.assign(document.createElement('a'), { href: './catalog.html', textContent: 'Ir al sitio', id: 'fuera' }); document.querySelector('main').prepend(link); });
     await page.locator('#fuera').click();
     await expect(ask(page).getByRole('button')).toHaveText(['Seguir editando', 'Salir sin guardar']);
     await expect(option(page, 'Seguir editando')).toBeFocused();
     await option(page, 'Salir sin guardar').click();
-    await expect(page).toHaveURL(/catalogo\.html$/);
+    await expect(page).toHaveURL(/catalog\.html$/);
 });
 
 test('en inglés y en el teléfono: sale desde abajo, con botones a todo lo ancho y sin desbordar', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 640 });
-    await openCampus(page, '#perfil', { language: 'en' });
+    await openCampus(page, '#profile', { language: 'en' });
     await page.locator('#profile-bio').fill('Field guide');
-    await page.evaluate(() => { location.hash = '#cursos'; });
+    await page.evaluate(() => { location.hash = '#courses'; });
     await expect(ask(page).getByRole('heading')).toHaveText('You have unsaved changes');
     await expect(option(page, 'Save and leave')).toBeVisible();
     await expect.poll(async () => Math.round((await ask(page).boundingBox()).y + (await ask(page).boundingBox()).height)).toBe(640);
@@ -76,7 +76,7 @@ test('en inglés y en el teléfono: sale desde abajo, con botones a todo lo anch
 
 test('carrito: vaciarlo pregunta con la ventana propia y cancelar no quita nada', async ({ page }) => {
     await page.addInitScript(() => { localStorage.setItem('solara-language', '["es"]'); localStorage.setItem('solara-referral-off', 'pruebas'); if (!localStorage.getItem('solara-demo-cart')) localStorage.setItem('solara-demo-cart', '["campo","biodiversidad"]'); });
-    await page.goto('/pago.html');
+    await page.goto('/checkout.html');
     await page.locator('#order-clear').click();
     await expect(ask(page).getByRole('heading')).toHaveText('¿Vaciar el carrito?');
     await option(page, 'Cancelar').click();
@@ -89,13 +89,13 @@ test('carrito: vaciarlo pregunta con la ventana propia y cancelar no quita nada'
 test('panel: cambiar de sección ofrece guardar, y una ventana a medias pregunta encima sin perder lo escrito', async ({ page }) => {
     await page.goto('/admin.html?demo=admin');
     await expect(page.locator('#adm-main h1')).toBeVisible();
-    await page.goto('/admin.html#/cursos/campo');
+    await page.goto('/admin.html#/courses/campo');
     await page.locator('#course-form [name="description_es"]').fill('Un resumen nuevo del curso para la prueba.');
-    await page.evaluate(() => { location.hash = '#/escuelas'; });
+    await page.evaluate(() => { location.hash = '#/schools'; });
     await expect(ask(page).getByRole('button')).toHaveText(['Seguir editando', 'Salir sin guardar', 'Guardar y salir']);
     await option(page, 'Guardar y salir').click();
     await expect(page.locator('#adm-main h1')).toHaveText(/Escuelas/);
-    await page.goto('/admin.html#/cursos/campo');
+    await page.goto('/admin.html#/courses/campo');
     await expect(page.locator('#course-form [name="description_es"]')).toHaveValue('Un resumen nuevo del curso para la prueba.');
 
     // Dentro de una ventana: Escape pregunta encima, y quedarse conserva lo escrito.

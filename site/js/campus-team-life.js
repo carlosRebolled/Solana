@@ -64,7 +64,7 @@ export function noticesView(org, draft, tools) {
 export function lastNotice({ notices }) {
     const [last] = notices;
     return box('dir-notice', tr('Avisos al equipo', 'Team notices'), last ? `<div class="notice-last"><strong>${esc(last.title)}</strong><small>${day(last.at)} · ${readText(last)}</small>${meter(last)}</div>` : none(tr('Escribe a todo tu equipo o a un grupo y mira quién lo leyó.', 'Write to your whole team or a group and see who has read it.')),
-        { more: more('#avisos', last ? tr('Ver avisos', 'See notices') : tr('Escribir un aviso', 'Write a notice')) });
+        { more: more('#team-notices', last ? tr('Ver avisos', 'See notices') : tr('Escribir un aviso', 'Write a notice')) });
 }
 
 // ---------- Avisos: el equipo ----------
@@ -83,7 +83,7 @@ export function memberNotices({ notices }) {
 
 const courseName = (track, id) => { const course = track.find((row) => row.id === id); return course ? esc(tr(course.titleEs, course.titleEn || course.titleEs)) : ''; };
 /** Para quien dirige: quién espera una respuesta. Sin pedidos no ocupa lugar. */
-export const helpAsked = ({ requests = [], track }) => (!requests.length ? '' : box('dir-help', tr('Te piden ayuda', 'Asking for your help'), `<ul class="notice-list">${requests.map((row) => `<li data-request="${esc(row.id)}"><div class="notice-head"><h3><a href="#estudiantes/${encodeURIComponent(row.person)}">${esc(row.name)}</a></h3></div>
+export const helpAsked = ({ requests = [], track }) => (!requests.length ? '' : box('dir-help', tr('Te piden ayuda', 'Asking for your help'), `<ul class="notice-list">${requests.map((row) => `<li data-request="${esc(row.id)}"><div class="notice-head"><h3><a href="#students/${encodeURIComponent(row.person)}">${esc(row.name)}</a></h3></div>
         <small>${day(row.at)}${row.course ? ` · ${courseName(track, row.course)}` : ''}</small><p>${lines(row.message)}</p><button class="btn btn-primary btn-small" type="button" data-answer>${tr('Responder', 'Reply')}<span class="sr-only">: ${esc(row.name)}</span></button></li>`).join('')}</ul>`, { tone: 'has-news' }));
 /** Para la persona del equipo: lo que pidió y lo que le respondieron. */
 export const ownRequests = ({ requests = [], track }) => (!requests.length ? '' : box('team-help', tr('Tus pedidos de ayuda', 'Your requests for help'), `<ul class="notice-list">${requests.map((row) => `<li><small>${day(row.at)}${courseName(track, row.course) ? ` · ${courseName(track, row.course)}` : ''}</small><p>${lines(row.message)}</p>

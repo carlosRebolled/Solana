@@ -19,7 +19,7 @@ export function schoolsPage({ schools, paths, courses }) {
         if (!course) return esc(id);
         // Lo que no se ve en el sitio se dice: la ruta sale sin ese curso.
         const hidden = ['draft', 'archived'].includes(course.status) ? ` <span class="adm-muted">(${esc(STATUS[course.status][0].toLowerCase())}, ${tr('no se ve', 'not shown')})</span>` : '';
-        return `<a href="#/cursos/${encodeURIComponent(id)}">${esc(inLang(course))}</a>${hidden}`;
+        return `<a href="#/courses/${encodeURIComponent(id)}">${esc(inLang(course))}</a>${hidden}`;
     };
     const schoolName = (id) => inLang(schools.find((school) => school.id === id));
     return `${head(tr('Escuelas y rutas', 'Schools and paths'), tr('Las escuelas agrupan los cursos por área. Las rutas son recorridos sugeridos de varios cursos. Salen en el sitio en el orden de su número.', 'Schools group courses by area. Paths are suggested sequences of several courses. The site shows them in the order of their number.'))}

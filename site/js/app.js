@@ -110,8 +110,8 @@ const coursePage = $('course-content');
 let featuredCourse = courses[0];
 const cartDialog = $('cart-dialog');
 const params = new URLSearchParams(location.search);
-// En las páginas estáticas el curso va en <body data-course>; en curso.html, en ?curso=.
-const activeCourse = coursePage ? courses.find((course) => course.id === (document.body.dataset.course ?? params.get('curso'))) : undefined;
+// En las páginas estáticas el curso va en <body data-course>; en course.html, en ?course=.
+const activeCourse = coursePage ? courses.find((course) => course.id === (document.body.dataset.course ?? params.get('course'))) : undefined;
 
 function normalize(value) {
     return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -349,7 +349,7 @@ function renderCart() {
             <small class="feedback-error" id="cart-code-error" role="alert" hidden></small>
             <small id="cart-code-help">${tr('Se revisa y se aplica en la página de pago.', 'It is checked and applied on the payment page.')}</small>
         </form>
-        <dl class="cart-sums"><div><dt>${tr('Subtotal', 'Subtotal')}</dt><dd>${total}</dd></div></dl>` : `<p class="cart-empty">${tr('Tu carrito está vacío.', 'Your cart is empty.')} <a href="./catalogo.html">${tr('Explorar cursos', 'Browse courses')}</a></p>`;
+        <dl class="cart-sums"><div><dt>${tr('Subtotal', 'Subtotal')}</dt><dd>${total}</dd></div></dl>` : `<p class="cart-empty">${tr('Tu carrito está vacío.', 'Your cart is empty.')} <a href="./catalog.html">${tr('Explorar cursos', 'Browse courses')}</a></p>`;
     $('cart-total').innerHTML = selected.length ? `<span>${tr('Total', 'Total')}</span> <span class="cart-total-amount">${total}</span>` : '';
     $('checkout').disabled = !selected.length;
     renderCartNote();
@@ -371,7 +371,7 @@ $('course-pages')?.addEventListener('click', (event) => {
     const button = event.target.closest('[data-page]');
     if (!button || button.disabled) return;
     renderCatalog(Number(button.dataset.page));
-    const section = $('cursos');
+    const section = $('courses');
     if (section && section.getBoundingClientRect().top < 0) section.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
     ($('course-pages').querySelector('[aria-current="page"]') ?? $('course-list').querySelector('a'))?.focus({ preventScroll: true });
 });
@@ -479,12 +479,12 @@ $('cart-items')?.addEventListener('submit', (event) => {
         return;
     }
     try { sessionStorage.setItem('solara-cart-code', code); } catch { /* se escribe a mano en el pago */ }
-    location.href = './pago.html';
+    location.href = './checkout.html';
 });
 $('cart-items')?.addEventListener('input', ({ target }) => {
     if (target.hasAttribute('aria-invalid')) showCodeError('');
 });
-// El carrito lleva a la página de pago (pago.html), donde se elige el medio de pago.
+// El carrito lleva a la página de pago (checkout.html), donde se elige el medio de pago.
 $('checkout')?.addEventListener('click', () => {
     if (!cart.size) return;
     // Sin sesión no se puede matricular: se avisa aquí mismo, antes de ir al pago. Con los pagos por abrir
@@ -494,10 +494,10 @@ $('checkout')?.addEventListener('click', () => {
         $('checkout-status').querySelector('a').focus();
         return;
     }
-    location.href = './pago.html';
+    location.href = './checkout.html';
 });
 
-// Las páginas estáticas (cursos/*, courses/*) tienen un idioma propio y enlazan su versión
+// Las páginas estáticas (courses/*, es/courses/*) tienen un idioma propio y enlazan su versión
 // en el otro idioma con <link rel="alternate" hreflang>. Si la persona eligió otro idioma, se la lleva ahí.
 const pageLanguage = document.documentElement.dataset.pageLang;
 // data-file es el archivo local de la versión en ese idioma (href es la dirección pública).

@@ -32,7 +32,7 @@ function stop(course, path, index, last) {
 export function trail(path, others = []) {
     const list = pathCourses(path);
     if (!list.length) return '';
-    const more = others.length ? `<p class="cat-trail-more">${tr('Otras rutas', 'Other paths')}: ${others.map((other) => `<a href="./catalogo.html?ruta=${encodeURIComponent(other.id)}">${esc(t(other.title))}</a>`).join(' · ')}</p>` : '';
+    const more = others.length ? `<p class="cat-trail-more">${tr('Otras rutas', 'Other paths')}: ${others.map((other) => `<a href="./catalog.html?path=${encodeURIComponent(other.id)}">${esc(t(other.title))}</a>`).join(' · ')}</p>` : '';
     return `<section class="cat-trail${list.length > 4 ? ' is-long' : ''}" aria-labelledby="trail-title">
         <div class="cat-trail-copy"><p class="cat-kicker">${tr('Ruta', 'Path')} · ${countText(list.length)}</p><h2 id="trail-title">${esc(t(path.title))}</h2><p>${esc(t(path.description) ?? '')}</p>${more}</div>
         <ol class="cat-stops" style="--stops: ${Math.min(list.length, 4)}">${list.map((course, index) => stop(course, path, index, index === list.length - 1)).join('')}</ol>
@@ -59,7 +59,7 @@ export function schoolHeader(school, posts) {
             <h2 id="school-title">${school.logo ? `<img class="cat-school-logo" src="${esc(school.logo)}" alt="" width="40" height="40">` : ''}${esc(t(school.title))}</h2>
             <p>${esc(t(school.description) ?? '')}</p>
             ${reads.length ? `<ul class="cat-reads" aria-label="${tr('Lecturas del blog', 'Reads from the blog')}">${reads.map((post) => `<li><a href="${postHref(post.id)}">${esc(post[lang()].title)}</a><span>${post[lang()].minutes} ${tr('min de lectura', 'min read')}</span></li>`).join('')}</ul>` : ''}
-            ${amount ? '' : `<a class="d-btn is-primary" href="./#escribenos" data-open-help data-help-topic="cursos">${tr('Cuéntanos qué quieres aprender', 'Tell us what you want to learn')}</a>`}
+            ${amount ? '' : `<a class="d-btn is-primary" href="./#write-to-us" data-open-help data-help-topic="cursos">${tr('Cuéntanos qué quieres aprender', 'Tell us what you want to learn')}</a>`}
         </div>
     </section>`;
 }
@@ -69,6 +69,6 @@ export function schoolTiles(current) {
     const list = schools.filter((school) => school !== current);
     if (!list.length) return '';
     return `<section class="cat-schools" aria-labelledby="schools-title"><h2 id="schools-title">${current ? tr('Otras escuelas', 'Other schools') : tr('Explora por escuela', 'Browse by school')}</h2>
-        <ul>${list.map((school) => `<li><a href="./catalogo.html?escuela=${encodeURIComponent(school.id)}#cursos">${school.image ? `<img ${photoAttrs(school.image, '96px')} alt="" width="96" height="96" loading="lazy">` : ''}<span><strong>${esc(t(school.title))}</strong><small>${countText(inSchool(school).length)}</small></span></a></li>`).join('')}</ul>
+        <ul>${list.map((school) => `<li><a href="./catalog.html?school=${encodeURIComponent(school.id)}#courses">${school.image ? `<img ${photoAttrs(school.image, '96px')} alt="" width="96" height="96" loading="lazy">` : ''}<span><strong>${esc(t(school.title))}</strong><small>${countText(inSchool(school).length)}</small></span></a></li>`).join('')}</ul>
     </section>`;
 }

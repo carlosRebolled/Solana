@@ -30,7 +30,7 @@ const watch = (page) => {
 test('iPhone con unos años: cada página abre sin fallos y el menú cambia el idioma', async ({ page }) => {
     const errors = watch(page);
     await page.addInitScript(oldSafari);
-    for (const path of ['/catalogo.html', '/cursos/campo.html', '/blog.html', '/articulo.html?post=cuaderno-de-campo', '/organizaciones.html', '/login.html', '/certificado.html', '/pago.html', '/']) {
+    for (const path of ['/catalog.html', '/es/courses/fieldwork-fundamentals.html', '/blog.html', '/article.html?post=cuaderno-de-campo', '/organizations.html', '/login.html', '/certificate.html', '/checkout.html', '/']) {
         await page.goto(path);
         await expect(page.locator('h1:visible').first()).toBeVisible();
     }
@@ -48,7 +48,7 @@ test('alto contraste de Windows: el carrito, el engranaje y lo elegido se siguen
         const canvas = getComputedStyle(document.body).backgroundColor;
         return ![canvas, 'rgba(0, 0, 0, 0)'].includes(getComputedStyle(node, part).backgroundColor);
     }, pseudo);
-    await page.goto('/catalogo.html');
+    await page.goto('/catalog.html');
     await expect(page.locator('#catalog-count')).toContainText(/\d+/);
     expect(await painted('#open-cart', '::before'), 'carrito').toBe(true);
     expect(await painted('.d-settings-icon'), 'engranaje').toBe(true);
@@ -75,7 +75,7 @@ test('iPhone con unos años: el aula, sus notas y el cierre del curso funcionan 
     const errors = watch(page);
     await page.addInitScript(oldSafari);
     await page.addInitScript(() => { localStorage.setItem('solara-demo-session', JSON.stringify({ account: 'demo' })); if (!localStorage.getItem('solara-demo-progress')) localStorage.setItem('solara-demo-progress', '["campo:0"]'); });
-    await page.goto('/campus.html#curso/campo/2');
+    await page.goto('/campus.html#course/campo/2');
     await page.locator('#outline-tab-lessons').click();
     await page.locator('#tab-ws-notas').click();
     await page.locator('#mark-text').fill('Una nota');

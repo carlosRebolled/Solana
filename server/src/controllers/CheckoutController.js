@@ -1,6 +1,7 @@
 // Pago de cursos: crear el pedido, confirmar el pago, cancelarlo y recibir los avisos de PayPal.
 import { json, readJson, badRequest, forbidden, clientNetwork } from '../lib/http.js';
 import { requireUser } from '../lib/auth.js';
+import { isMinor } from '../lib/age.js';
 import { verifyWebhook } from '../lib/paypal.js';
 import { findOwnOrder } from '../policies/OrderPolicy.js';
 import * as checkout from '../services/CheckoutService.js';
@@ -10,6 +11,7 @@ const MAX_WEBHOOK_BYTES = 256 * 1024;
 
 export async function createCheckout(request, env) {
     const user = await requireUser(env, request);
+    if (isMinor(user)) throw forbidden('Para comprar hay que tener 18 años o más.');
     const data = checkoutRequest(await readJson(request), user);
     const order = await checkout.startCheckout(env, user, data, clientNetwork(request));
     return json(order, { status: order.reused ? 200 : 201 });

@@ -45,9 +45,9 @@ export function daysBox(items) {
         [tr('Esta semana', 'This week'), tr(`${now.lessons} de ${lessons(goal)}`, `${now.lessons} of ${lessons(goal)}`), `${now.lessons >= goal ? `${tr('Meta cumplida', 'Goal reached')} · ` : ''}${video(now.seconds)}`],
         [tr('Semana pasada', 'Last week'), last.lessons || last.seconds ? lessons(last.lessons) : tr('Sin estudio', 'No study'), last.seconds ? video(last.seconds) : last.lessons ? '' : tr('Cada semana empieza de nuevo.', 'Every week is a fresh start.')],
         ...(plan.next ? [
-            [tr('Tus días de estudio', 'Your study days'), upper(new Intl.ListFormat(lang(), { style: 'short', type: 'unit' }).format(plan.weekdays.map((date) => say(date, { weekday: plan.weekdays.length > 2 ? 'short' : 'long' }).replace('.', '')))), `<a href="#calendario">${tr('Ver mi plan', 'See my plan')}</a>`],
+            [tr('Tus días de estudio', 'Your study days'), upper(new Intl.ListFormat(lang(), { style: 'short', type: 'unit' }).format(plan.weekdays.map((date) => say(date, { weekday: plan.weekdays.length > 2 ? 'short' : 'long' }).replace('.', '')))), `<a href="#calendar">${tr('Ver mi plan', 'See my plan')}</a>`],
             [tr('Próxima sesión', 'Next session'), `${when(plan.next.date)}, ${hour(plan.next.date)}`, `${plan.next.minutes} min · ${esc(plan.next.title)}`]
-        ] : [[tr('Tu plan de estudio', 'Your study plan'), tr('Sin días elegidos', 'No days chosen yet'), `<a href="#calendario">${tr('Elegir mis días en el calendario', 'Choose my days in the calendar')}</a>`, true]])
+        ] : [[tr('Tu plan de estudio', 'Your study plan'), tr('Sin días elegidos', 'No days chosen yet'), `<a href="#calendar">${tr('Elegir mis días en el calendario', 'Choose my days in the calendar')}</a>`, true]])
     ];
     return `<div class="campus-section-head is-tight"><h2 id="heat-title">${tr('Días de estudio', 'Study days')}</h2><span class="campus-count">${days} · ${tr(`últimas ${WEEKS} semanas`, `last ${WEEKS} weeks`)}</span></div>
         <div class="campus-sub-box">

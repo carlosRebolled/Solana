@@ -1,4 +1,5 @@
 // Piezas de HTML que comparten todas las vistas: campos, encabezados, tablas vacías y paginación.
+import { adminAddress } from '../../js/addresses.js';
 import { esc, emailText, initials } from './format.js';
 import { icon } from './icons.js';
 import { tr } from './language.js';
@@ -64,7 +65,7 @@ export const factRow = (facts) => `<dl class="adm-facts">${facts.map(([name, val
 
 // Página larga con un índice de sus partes. `items`: [clave, nombre, HTML ya escapado para una marca]. Cada parte lleva
 // `data-part="clave"`; lo atiende bindSections, en core/ui.js.
-export const sectionIndex = (label, base, items) => `<nav class="adm-index" aria-label="${esc(label)}">${items.map(([key, name, mark = '']) => `<a href="${esc(base)}?seccion=${esc(key)}" data-section="${esc(key)}"><span>${esc(name)}</span>${mark}</a>`).join('')}</nav>`;
+export const sectionIndex = (label, base, items) => `<nav class="adm-index" aria-label="${esc(label)}">${items.map(([key, name, mark = '']) => `<a href="${esc(adminAddress(`${base}?seccion=${key}`))}" data-section="${esc(key)}"><span>${esc(name)}</span>${mark}</a>`).join('')}</nav>`;
 export const sections = (label, base, items, content) => `<div class="adm-sections">${sectionIndex(label, base, items)}<div class="adm-sections-body">${content}</div></div>`;
 
 // Enlace para descargar un CSV. Con servidor, el nombre del archivo lo pone la respuesta; en la demostración, este.

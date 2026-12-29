@@ -64,10 +64,10 @@ function announce(text) {
 }
 
 // Esta misma página, como la acepta el inicio de sesión para volver: en la raíz del sitio y con «.html». Las
-// fichas de cursos/ y courses/ vuelven como curso.html?curso=<id>, y /catalogo, como catalogo.html.
+// fichas de courses/ y es/courses/ vuelven como course.html?course=<id>, y /catalog, como catalog.html.
 function thisPage() {
     const { course } = document.body.dataset;
-    if (course) return `curso.html?curso=${encodeURIComponent(course)}`;
+    if (course) return `course.html?course=${encodeURIComponent(course)}`;
     const page = location.pathname.split('/').pop() || 'index.html';
     return `${page.endsWith('.html') ? page : `${page}.html`}${location.search}${location.hash}`;
 }
@@ -81,7 +81,7 @@ function askToSignIn(button) {
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', tr('Inicia sesión para guardar favoritos', 'Sign in to save favorites'));
     box.innerHTML = `<p>${tr('Inicia sesión para guardar tus favoritos en tu cuenta y verlos en el campus.', 'Sign in to save your favorites to your account and see them in the campus.')}</p>
-        <div class="fav-login-actions"><a class="d-btn is-primary" href="./login.html?volver=${encodeURIComponent(`./${back}`)}">${tr('Iniciar sesión', 'Sign in')}</a>
+        <div class="fav-login-actions"><a class="d-btn is-primary" href="./login.html?next=${encodeURIComponent(`./${back}`)}">${tr('Iniciar sesión', 'Sign in')}</a>
         <button class="d-btn is-ghost" type="button" data-fav-close>${tr('Ahora no', 'Not now')}</button></div>`;
     document.body.append(box);
     box.querySelector('a').focus();
@@ -110,7 +110,7 @@ function keepPending() {
         const course = findCourse(id);
         const name = course ? courseText(course).title : document.querySelector(`[data-favorite="${CSS.escape(id)}"]`)?.dataset.title ?? title;
         box.innerHTML = `<p>${esc(tr(`«${name}» está en tus favoritos.`, `“${name}” is in your favorites.`))}</p>
-        <div class="fav-login-actions"><a class="d-btn is-ghost" href="./campus.html#favoritos">${tr('Ver mis favoritos', 'View my favorites')}</a>
+        <div class="fav-login-actions"><a class="d-btn is-ghost" href="./campus.html#favorites">${tr('Ver mis favoritos', 'View my favorites')}</a>
         <button class="d-btn is-ghost" type="button">${tr('Cerrar', 'Close')}</button></div>`;
     });
     box.addEventListener('click', ({ target }) => { if (target.closest('button')) box.remove(); });

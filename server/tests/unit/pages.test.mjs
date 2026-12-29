@@ -10,8 +10,8 @@ test('las direcciones viejas de los cursos llevan a cursos/ y courses/ (301)', (
 });
 
 test('un curso sin página estática se abre en la ficha general; en inglés, el catálogo', () => {
-    assert.deepEqual(missingPageRedirect('/cursos/nuevo-curso'), { to: '/curso.html?curso=nuevo-curso', status: 302 });
-    assert.deepEqual(missingPageRedirect('/courses/new-course.html'), { to: '/catalogo.html', status: 302 });
+    assert.deepEqual(missingPageRedirect('/cursos/nuevo-curso'), { to: '/course.html?course=nuevo-curso', status: 302 });
+    assert.deepEqual(missingPageRedirect('/courses/new-course.html'), { to: '/catalog.html', status: 302 });
 });
 
 test('cualquier otra página que no existe no se redirige', () => {

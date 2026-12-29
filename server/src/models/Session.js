@@ -6,7 +6,7 @@ export const Session = {
 
     // La sesión con los datos de su cuenta.
     findWithUser: (db, tokenHash) => db.prepare(`SELECT u.id, u.email, u.full_name, u.first_name, u.last_name, u.role, u.status, u.country, u.language, u.phone, u.profession,
-        u.education_level, u.marketing_opt_in, u.adult_confirmed_at, u.terms_version, u.terms_accepted_at, u.created_at, u.email_verified,
+        u.education_level, u.marketing_opt_in, u.adult_confirmed_at, u.adult_on, EXISTS (SELECT 1 FROM organization_consents c WHERE c.user_id = u.id AND c.state = 'approved') AS permitted, u.terms_version, u.terms_accepted_at, u.created_at, u.email_verified,
         -- Solo el comienzo: dice si la cuenta tiene contraseña propia (disabled$…) sin sacar el hash.
         substr(u.password_hash, 1, 9) AS password_hash, s.expires_at, s.last_seen_at
         FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`).bind(tokenHash).first(),

@@ -33,12 +33,12 @@ export function readAllRequest(body) {
 // Adónde lleva la notificación. Se elige de una lista: nadie escribe una dirección, así que nunca sale del sitio.
 const LINKS = {
     none: () => null,
-    courses: () => './campus.html#cursos',
-    course: (course) => `./campus.html#catalogo/${course}`,
-    catalog: () => './campus.html#catalogo',
-    certificates: () => './campus.html#certificados',
-    credits: () => './campus.html#creditos',
-    profile: () => './campus.html#perfil',
+    courses: () => './campus.html#courses',
+    course: (course) => `./campus.html#catalog/${course}`,
+    catalog: () => './campus.html#catalog',
+    certificates: () => './campus.html#certificates',
+    credits: () => './campus.html#credits',
+    profile: () => './campus.html#profile',
     blog: () => './blog.html'
 };
 export const LINK_KEYS = Object.keys(LINKS);

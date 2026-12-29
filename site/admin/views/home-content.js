@@ -16,14 +16,14 @@ const chevron = (up) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hi
 // Lo que cambia entre preguntas y testimonios.
 export const KINDS = {
     preguntas: {
-        key: 'faq', max: MAX_QUESTIONS, min: 1, count: (n) => plural(n, ...tr(['pregunta', 'preguntas'], ['question', 'questions'])), title: tr('Preguntas de la portada', 'Home page questions'), link: './#preguntas',
+        key: 'faq', max: MAX_QUESTIONS, min: 1, count: (n) => plural(n, ...tr(['pregunta', 'preguntas'], ['question', 'questions'])), title: tr('Preguntas de la portada', 'Home page questions'), link: './#questions',
         lead: tr('Se leen en la portada, también sin JavaScript, y las entienden los buscadores. No salen en la página de cada curso.', 'They show on the home page, even without JavaScript, and search engines understand them. They don’t show on course pages.'),
         add: tr('Agregar pregunta', 'Add a question'), name: (item) => tr(item.q.es, item.q.en), main: (item) => item.q, detail: (item) => item.a,
         marks: (item) => (item.soon ? pill(tr('Cambia con los pagos apagados', 'Changes while payments are off')) : ''),
         restore: tr('Se quitan tus cambios y vuelven las preguntas con que se hizo el sitio.', 'Your changes are removed and the questions the site was built with come back.')
     },
     testimonios: {
-        key: 'testimonials', max: MAX_TESTIMONIALS, min: 0, count: (n) => plural(n, ...tr(['testimonio', 'testimonios'], ['testimonial', 'testimonials'])), title: tr('Testimonios de la portada', 'Home page testimonials'), link: './#testimonios',
+        key: 'testimonials', max: MAX_TESTIMONIALS, min: 0, count: (n) => plural(n, ...tr(['testimonio', 'testimonios'], ['testimonial', 'testimonials'])), title: tr('Testimonios de la portada', 'Home page testimonials'), link: './#testimonials',
         lead: tr('Los de ejemplo lo dicen en su tarjeta. Cuando hay uno real, o una opinión publicada, los de ejemplo dejan de salir.', 'Samples say so on their card. Once there is a real one, or a published review, the samples stop showing.'),
         add: tr('Agregar testimonio', 'Add a testimonial'), name: (item) => tr(item.who.es, item.who.en), main: (item) => item.quote, detail: (item) => ({ es: [item.who.es, item.context.es].filter(Boolean).join(' · '), en: [item.who.en, item.context.en].filter(Boolean).join(' · ') }),
         marks: (item) => (item.example ? pill(tr('Ejemplo', 'Example')) : pill(tr('Persona real', 'Real person'), 'ok')),

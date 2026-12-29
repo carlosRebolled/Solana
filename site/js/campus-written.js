@@ -100,8 +100,8 @@ function sentView(task, state) {
             ${sent.feedback ? `<div class="hoja-comment"><h3>${tr('Comentario del equipo', 'Comment from the team')}</h3>${prose(sent.feedback)}</div>` : ''}
             ${sent.text ? `<h3 class="receipt-label">${tr('Lo que escribiste', 'What you wrote')} <span>${wordsText(countWords(sent.text))}</span></h3><div class="receipt-text" tabindex="0" role="region" aria-label="${tr('Lo que escribiste', 'What you wrote')}">${esc(sent.text)}</div>` : ''}
             ${sent.files.length ? `<h3 class="receipt-label">${tr('Archivos entregados', 'Files you submitted')} <span>${sent.files.length}</span></h3><ul class="file-list">${sent.files.map((file) => savedFile(file, false)).join('')}</ul>` : ''}</div>
-        <footer class="hoja-foot">${editable(task) && latest ? `<button class="hoja-btn" type="button" data-written="edit" data-key="edit">${tr('Cambiar mi entrega', 'Change my submission')}</button>` : ''}<a class="hoja-btn is-quiet" href="#tareas">${tr('Ver mis tareas', 'See my assignments')}</a>
-            ${assignment.lesson ? `<a class="hoja-link" href="#curso/${encodeURIComponent(assignment.course)}/${assignment.lesson}">${tr(`Volver a la clase ${assignment.lesson}`, `Back to lesson ${assignment.lesson}`)}</a>` : ''}</footer>
+        <footer class="hoja-foot">${editable(task) && latest ? `<button class="hoja-btn" type="button" data-written="edit" data-key="edit">${tr('Cambiar mi entrega', 'Change my submission')}</button>` : ''}<a class="hoja-btn is-quiet" href="#assignments">${tr('Ver mis tareas', 'See my assignments')}</a>
+            ${assignment.lesson ? `<a class="hoja-link" href="#course/${encodeURIComponent(assignment.course)}/${assignment.lesson}">${tr(`Volver a la clase ${assignment.lesson}`, `Back to lesson ${assignment.lesson}`)}</a>` : ''}</footer>
     </section>`;
 }
 

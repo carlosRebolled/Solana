@@ -35,7 +35,7 @@ test('cursos: filtro por estado y contadores', () => {
     const html = coursesPage({ courses: [course(), course({ id: 'b', status: 'draft' })], filters: { estado: 'draft' } });
     assert.match(html, /Todos \(2\)/);
     assert.match(html, /Borrador \(1\)/);
-    assert.equal(html.includes('href="#/cursos/campo"'), false, 'el publicado queda fuera del filtro');
+    assert.equal(html.includes('href="#/courses/campo"'), false, 'el publicado queda fuera del filtro');
 });
 
 test('ficha del curso: botones de orden en los extremos desactivados y enlace al video', () => {
@@ -70,7 +70,7 @@ test('mensajes: una solicitud sobre datos personales dice hasta cuándo se respo
     assert.match(card({ created_at: new Date().toISOString() }), /Con plazo<\/span> Responde a más tardar el /);
     assert.doesNotMatch(card({ status: 'resolved' }), /a más tardar/);
     assert.doesNotMatch(card({ topic: 'campo' }), /a más tardar/);
-    assert.match(card(), /href="#\/mensajes\?estado=datos" aria-current="true">Datos personales/);
+    assert.match(card(), /href="#\/messages\?status=personal-data" aria-current="true">Datos personales/);
 });
 
 test('pedidos: solo los pagados se pueden reembolsar; «Solo registrar» en los que cobraron dinero', () => {
@@ -137,7 +137,7 @@ test('inicio: avisa de PayPal, pagos de demostración y clases sin video; ventas
     const pending = warnings(stats, settings);
     assert.equal(pending.length, 4);
     assert.match(pending.map((item) => item.text).join(' '), /3 clases todavía no tienen video/);
-    assert.match(dashboardPage({ name: 'Ana', stats, pending }), /href="#\/ajustes\?seccion=pagos">Ver los pasos/);
+    assert.match(dashboardPage({ name: 'Ana', stats, pending }), /href="#\/settings\?section=payments">Ver los pasos/);
     const editorView = dashboardPage({ name: 'Eva Editora', stats, pending: [] });
     assert.match(editorView, /Hola, Eva/);
     assert.equal(editorView.includes('Ingresos'), false);
@@ -147,7 +147,7 @@ test('inicio: avisos por enviar a interesados, sin prometer que el sitio los man
     const stats = { courses: {}, lessons: { total: 0, withVideo: 0 }, newFeedback: 0, completedLessons: 0 };
     const html = dashboardPage({ name: 'Ana', stats: { ...stats, pendingNotices: [{ course: 'campo', title: evil, total: 1 }] }, pending: [] });
     assert.match(html, /todavía no envía ese correo solo/);
-    assert.match(html, /href="#\/interesados\?curso=campo"/);
+    assert.match(html, /href="#\/waitlist\?course=campo"/);
     assert.match(html, /1 persona</);
     assert.doesNotMatch(html, /<img src=x/);
     assert.doesNotMatch(dashboardPage({ name: 'Ana', stats, pending: [] }), /Avisos por enviar/);
@@ -234,7 +234,7 @@ test('registro: el detalle se lee sin datos técnicos', async () => {
 
 test('«Buscar o ir a…»: los resultados se escapan y sin resultados lo dice', async () => {
     const { finderResults } = await import('../../site/admin/views/finder.js');
-    assert.doesNotMatch(finderResults([{ icon: 'cursos', label: evil, kind: 'Curso', href: '#/cursos/a' }]), /<img src=x/);
+    assert.doesNotMatch(finderResults([{ icon: 'cursos', label: evil, kind: 'Curso', href: '#/courses/a' }]), /<img src=x/);
     assert.match(finderResults([]), /Nada coincide/);
 });
 
@@ -325,12 +325,12 @@ test('blog: campos para buscadores, texto de la portada y fuentes, con sus lími
     assert.equal(html.includes('<img src=x'), false);
     // El panel vive en /admin.html: el enlace al artículo es relativo a esa carpeta (GitHub Pages usa /Solana/).
     const list = blogPage({ posts: [{ id: 'p', title_es: 'Uno', topic: 'campo', status: 'published' }], me: { id: 'x', role: 'admin' } });
-    assert.match(list, /href="\.\/articulo\.html\?post=p"/);
+    assert.match(list, /href="\.\/article\.html\?post=p"/);
 });
 
 test('menú, acceso, dinero y paginación', () => {
     const nav = navigation([{ id: 'panel', label: 'Resumen' }, { id: 'mensajes', label: 'Mensajes' }], 'mensajes', { mensajes: 3 });
-    assert.match(nav, /href="#\/mensajes" aria-current="page"/);
+    assert.match(nav, /href="#\/messages" aria-current="page"/);
     assert.match(nav, /3 por atender/);
     const grouped = navigation([{ id: 'panel', label: 'Resumen' }, { id: 'blog', group: 'Contenido', label: 'Blog' }], 'blog');
     assert.match(grouped, /role="group" aria-labelledby="nav-group-1"><p id="nav-group-1">Contenido<\/p><a href="#\/blog"/);
@@ -376,8 +376,8 @@ test('blog: el colaborador solo ve «Borrar» en sus artículos; los publicados 
     const row = (id) => html.split(`data-post="${id}"`)[1].split('</tr>')[0];
     assert.match(row('mio'), /data-delete/);
     assert.doesNotMatch(row('ajeno'), /data-delete/);
-    assert.match(row('mio'), /articulo\.html\?post=mio/);
-    assert.doesNotMatch(row('ajeno'), /articulo\.html/, 'un borrador no se ve en el sitio');
+    assert.match(row('mio'), /article\.html\?post=mio/);
+    assert.doesNotMatch(row('ajeno'), /article\.html/, 'un borrador no se ve en el sitio');
     assert.match(blogPage({ posts: [], me: { id: 'a', role: 'admin' } }), /Todavía no hay artículos/);
     assert.match(postForm(null, { images: ['field'], courses: [] }), /name="id"/, 'el identificador solo se pide al crear');
     assert.doesNotMatch(postForm(posts[0], { images: ['field'], courses: [] }), /name="id"/);

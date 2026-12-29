@@ -248,7 +248,7 @@ test('una cuenta con pedidos no se borra; el correo no se repite', async () => {
 test('enlace para elegir contraseña: sirve una sola vez y cierra las sesiones', async () => {
     const env = await shop();
     const created = await users.createUser(env, 'https://x.test', { id: 'admin' }, { email: 'nueva@example.test', firstName: 'Nueva', lastName: 'Persona', role: 'student', password: null });
-    const token = new URL(created.resetLink).searchParams.get('restablecer');
+    const token = new URL(created.resetLink).searchParams.get('reset');
     await resetPassword(env, { token, password: 'otra-clave-123' });
     const row = await one(env, 'SELECT password_hash FROM users WHERE id = ?', created.id);
     assert.equal(await verifyPassword('otra-clave-123', row.password_hash), true);

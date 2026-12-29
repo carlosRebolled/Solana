@@ -9,7 +9,7 @@ const LONGEST = 1900; // algunos programas de correo cortan un enlace más largo
 export const mailtoHref = (emails, subject, body) => `mailto:${emails.length === 1 ? encodeURIComponent(emails[0]) : ''}?${emails.length > 1 ? `bcc=${emails.map(encodeURIComponent).join(',')}&` : ''}subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\n/g, '\r\n'))}`;
 
 /** El texto que se propone. A una persona se le dice lo que le falta; a varias, solo los cursos, sin decir quién va atrasado. */
-export function reminderText({ name, track: courses }, people, site = new URL('./campus.html#inicio', location.href).href) {
+export function reminderText({ name, track: courses }, people, site = new URL('./campus.html#home', location.href).href) {
     // A una sola persona, con su propia fecha si le dieron más días.
     const track = courses.map((course) => ({ ...course, dueOn: (people.length === 1 && people[0].courses.find((row) => row.course === course.id)?.dueOn) || course.dueOn }));
     const pending = track.filter((course) => people.some((member) => member.courses.some((row) => row.course === course.id && row.state !== 'finished')));

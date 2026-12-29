@@ -168,7 +168,7 @@ function renderTestimonial() {
     const box = $('testimonial');
     if (!box) return;
     const { real, rewarded, items } = homeQuotes({ samples: testimonials, ...published });
-    $('testimonios').hidden = !items.length;
+    $('testimonials').hidden = !items.length;
     for (const note of document.querySelectorAll('[data-quotes]')) note.hidden = { example: real, real: !real, rewarded: !rewarded }[note.dataset.quotes];
     if (!items.length) return;
     // Con una, dos o tres tarjetas, se reparten todo el ancho: así no queda un hueco a la derecha.

@@ -1,4 +1,4 @@
-/* ── Blog, artículo y tarjetas de artículo (blog.html, articulo.html y «Del blog de Solara» en la portada)
+/* ── Blog, artículo y tarjetas de artículo (blog.html, article.html y «Del blog de Solara» en la portada)
    Diseño de Solara: cabecera con buscador y temas, destacado sobre fondo bosque, lista en banda carbón
    y boletín. Solo variables --d-* (ver solara.css). */
 
@@ -145,7 +145,7 @@ html:root .d-blog .blog-newsletter-row input[aria-invalid="true"] { border-color
 html:root .d-blog .blog-newsletter-message { margin: 10px 0 0; color: var(--d-accent); font: 500 0.8125rem/1.5 var(--d-font); }
 html:root .d-blog .blog-newsletter-message:empty { display: none; }
 
-/* ── Artículo o curso que no existe (editorial.js y curso.html): qué pasó, dos salidas y un sello grabado ── */
+/* ── Artículo o curso que no existe (editorial.js y course.html): qué pasó, dos salidas y un sello grabado ── */
 html:root .page-missing { padding: clamp(48px, 6vw, 96px) 0; border-bottom: 0; }
 html:root .page-missing[hidden] { display: none; }
 .page-missing-grid { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 40px clamp(40px, 6vw, 96px); }
@@ -324,7 +324,7 @@ html:root .d-article .article-more-card h3 { margin: 0; font: 400 1.3125rem/1.3 
     html:root .editorial-card:hover .post-media img { transform: none; }
 }
 
-/* Páginas legales (privacidad.html y condiciones.html, texto en js/legal.js): el diseño del artículo
+/* Páginas legales (privacy.html y terms.html, texto en js/legal.js): el diseño del artículo
    con un ancho cómodo de lectura y los puntos «Por confirmar» resaltados mientras falten. */
 html:root .legal-page .article-titles, html:root .legal-page .legal-draft { max-width: 74ch; }
 html:root .d-article .article-body.legal-body { max-width: 74ch; }
@@ -336,7 +336,7 @@ html:root .legal-body a:hover { text-decoration-thickness: 2px; }
 html:root .legal-pending { padding: 1px 6px; border-radius: var(--d-radius-xs); background: color-mix(in srgb, var(--d-accent) 20%, transparent); color: var(--d-text); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 html:root .legal-draft { margin: 0; padding: 12px 16px; border-left: 4px solid var(--d-accent); border-radius: 0 var(--d-radius-sm) var(--d-radius-sm) 0; background: var(--d-card); color: var(--d-text); font: 500 0.875rem/1.5 var(--d-font); }
 
-/* Verificar un certificado (certificado.html). */
+/* Verificar un certificado (certificate.html). */
 /* Título y formulario a la izquierda y, a la derecha, un diploma de muestra que enseña dónde está el folio (certificate-page.js). */
 html:root .verify-page .article-head { background-image: radial-gradient(circle at 15% 20%, var(--d-glow-1) 0%, transparent 45%), radial-gradient(circle at 85% 25%, var(--d-glow-2) 0%, transparent 50%); }
 html:root .verify-page .verify-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); align-items: center; gap: 32px clamp(40px, 4vw, 64px); }

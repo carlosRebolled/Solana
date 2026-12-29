@@ -58,7 +58,7 @@ export async function show({ el, id, query }) {
     const urls = [];
 
     function draw() {
-        el.innerHTML = reviewPage(detail, { filters, back: listHref('entregas') === '#/entregas' ? reviewLink('', filters).replace('entregas/', 'entregas') : listHref('entregas'), demo: !environment.backend });
+        el.innerHTML = reviewPage(detail, { filters, back: listHref('entregas') === '#/submissions' ? reviewLink('', filters).replace('entregas/', 'entregas') : listHref('entregas'), demo: !environment.backend });
         trackForms(el);
         for (const file of detail.submission.files.filter(({ type }) => /^image\//.test(type))) showPhoto(file);
     }

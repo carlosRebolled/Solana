@@ -12,7 +12,7 @@ const block = (page) => page.locator('#course-work');
 const card = (page, number) => page.locator('.work-q').nth(number - 1);
 const save = (page) => page.locator('.work-foot [type="submit"]');
 const publish = (page) => page.locator('.work-foot [data-publish]');
-const menuCount = (page) => page.locator('#adm-nav a[href="#/entregas"] .adm-count');
+const menuCount = (page) => page.locator('#adm-nav a[href="#/submissions"] .adm-count');
 // Lo que haría una estudiante en el campus de la demostración, en esta misma pestaña.
 const handIn = (page, id, { text = null, answers = null, files = [] }) => page.evaluate(async ([task, body, given, names]) => {
     const { demoStudentWork } = await import('/js/demo-coursework.js');
@@ -28,7 +28,7 @@ const handIn = (page, id, { text = null, answers = null, files = [] }) => page.e
 }, [id, text, answers, files]);
 
 test('un quiz se arma con el teclado, se prueba como estudiante y se publica diciendo a cuántas personas', async ({ page }) => {
-    await openPanel(page, 'editor', '#/cursos/campo');
+    await openPanel(page, 'editor', '#/courses/campo');
     await expect(block(page).locator('.work-row')).toHaveCount(3);
     await expect(page.locator('.adm-index [data-section="tareas"]')).toContainText('3');
     await block(page).locator('.work-add a', { hasText: 'Quiz' }).click();
@@ -74,7 +74,7 @@ test('un quiz se arma con el teclado, se prueba como estudiante y se publica dic
 
     await save(page).click();
     await expect(toast(page, 'Guardado.')).toBeVisible();
-    await expect(page).toHaveURL(/#\/cursos\/campo\/tareas\/(?!nueva).+/);
+    await expect(page).toHaveURL(/#\/courses\/campo\/assignments\/(?!nueva).+/);
     await expect(page.locator('h1')).toHaveText('Repaso de aves');
     await publish(page).click();
     const ask = page.locator('dialog.ask');
@@ -88,7 +88,7 @@ test('un quiz se arma con el teclado, se prueba como estudiante y se publica dic
 });
 
 test('pegar varias preguntas, ordenarlas, duplicarlas y quitar una con vuelta atrás', async ({ page }) => {
-    await openPanel(page, 'admin', '#/cursos/campo/tareas/nueva?tipo=quiz');
+    await openPanel(page, 'admin', '#/courses/campo/assignments/new?type=quiz');
     await page.locator('[data-paste]').click();
     const box = page.locator('dialog.adm-dialog[open]');
     await box.locator('[type="submit"]').click();
@@ -128,7 +128,7 @@ test('pegar varias preguntas, ordenarlas, duplicarlas y quitar una con vuelta at
 
 test('abrir y mirar una tarea no cuenta como cambio; lo que falta en un idioma se ve y se completa', async ({ page }) => {
     const answer = await answerAsk(page);
-    await openPanel(page, 'editor', '#/cursos/campo/tareas/demo-w1');
+    await openPanel(page, 'editor', '#/courses/campo/assignments/demo-w1');
     await expect(page.locator('.work-q')).toHaveCount(5);
     await expect(page.locator('#work-langs')).toContainText('Con un idioma basta');
     await page.locator('[data-fold="open"]').click();
@@ -139,7 +139,7 @@ test('abrir y mirar una tarea no cuenta como cambio; lo que falta en un idioma s
     await expect(block(page).locator('.work-row')).toHaveCount(3);
     expect(answer.asked).toEqual([]);
 
-    await page.evaluate(() => { location.hash = '#/cursos/campo/tareas/demo-w1'; });
+    await page.evaluate(() => { location.hash = '#/courses/campo/assignments/demo-w1'; });
     await page.locator('[name="title_en"]').fill('');
     await expect(page.locator('#work-langs')).toContainText('Falta 1 texto en inglés');
     await expect(page.locator('[name="title_en"]')).toHaveAttribute('placeholder', 'Ejemplo: quiz del cuaderno de campo');
@@ -155,7 +155,7 @@ test('abrir y mirar una tarea no cuenta como cambio; lo que falta en un idioma s
 
 test('ordenar, archivar, duplicar y borrar desde la ficha del curso', async ({ page }) => {
     const answer = await answerAsk(page);
-    await openPanel(page, 'admin', '#/cursos/campo');
+    await openPanel(page, 'admin', '#/courses/campo');
     const names = () => block(page).locator('.work-row strong').allTextContents();
     await expect.poll(names).toEqual(['Ejemplo: quiz del cuaderno de campo', 'Ejemplo: tu primera página', 'Ejemplo: cómo te sientes con tu cuaderno']);
     await block(page).locator('.work-row').first().locator('[data-shift="1"]').click();
@@ -174,7 +174,7 @@ test('ordenar, archivar, duplicar y borrar desde la ficha del curso', async ({ p
     await page.locator('[data-work="delete"]:visible').click();
     await expect(block(page).locator('.work-row')).toHaveCount(3);
     // Un curso sin tareas explica los cuatro tipos.
-    await page.evaluate(() => { location.hash = '#/cursos/biodiversidad'; });
+    await page.evaluate(() => { location.hash = '#/courses/biodiversidad'; });
     await expect(block(page).locator('.work-start a')).toHaveCount(4);
 });
 
@@ -182,7 +182,7 @@ test('calificar: la cola, guardar y seguir, devolver con comentario y el número
     await openPanel(page, 'admin');
     await expect(menuCount(page)).toHaveText('2');
     await expect(page.locator('#work-submissions')).toContainText('Entregas por revisar');
-    await page.locator('.adm-todo a[href="#/entregas"]').click();
+    await page.locator('.adm-todo a[href="#/submissions"]').click();
     const rows = page.locator('.is-queue tbody tr');
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText('Ana Mora');
@@ -211,7 +211,7 @@ test('calificar: la cola, guardar y seguir, devolver con comentario y el número
     await page.locator('#review-form [data-return]').click();
     await expect(toast(page, 'Devuelta. Luis Vargas')).toBeVisible();
     await expect(menuCount(page)).toHaveCount(0);
-    await page.locator('.adm-crumb a, a[href^="#/entregas"]').filter({ hasText: '← Entregas' }).click();
+    await page.locator('.adm-crumb a, a[href^="#/submissions"]').filter({ hasText: '← Entregas' }).click();
     await expect(page.locator('.is-queue')).toContainText('No queda nada por revisar');
     await page.locator('.adm-chips a, a').filter({ hasText: /^Devueltas/ }).first().click();
     await expect(rows).toHaveCount(1);
@@ -228,7 +228,7 @@ test('un quiz con respuesta abierta se califica por puntos; las fotos se ven y s
     });
     const sent = await handIn(page, quiz, { answers: { a: true, b: 'Porque hay nubes' } });
     const photos = await handIn(page, field, { text: 'Vi un río.', files: ['rio.png'] });
-    await page.evaluate((id) => { location.hash = `#/entregas/${id}`; }, sent);
+    await page.evaluate((id) => { location.hash = `#/submissions/${id}`; }, sent);
     await expect(page.locator('[data-total]')).toContainText('Falta 1 respuesta por calificar');
     await page.locator('[data-mark]').fill('1.5');
     await expect(page.locator('[data-total]')).toHaveText('Nota: 63 · 2.5 de 4 puntos');
@@ -236,7 +236,7 @@ test('un quiz con respuesta abierta se califica por puntos; las fotos se ven y s
     await expect(toast(page, 'Nota de Ana Mora Jiménez: 63.')).toBeVisible();
     await expect(page.locator('.review-top')).toContainText('Nota: 63');
 
-    await page.evaluate((id) => { location.hash = `#/entregas/${id}`; }, photos);
+    await page.evaluate((id) => { location.hash = `#/submissions/${id}`; }, photos);
     await expect(page.locator('.review-photos img')).toBeVisible();
     await page.locator('[data-photo]').click();
     await expect(page.locator('#adm-dialog img')).toBeVisible();
@@ -248,7 +248,7 @@ test('un quiz con respuesta abierta se califica por puntos; las fotos se ven y s
 test('quien colabora califica sin ver correos, también en inglés y en un teléfono angosto', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     await page.addInitScript(() => localStorage.setItem('solara-language', '["en"]'));
-    await openPanel(page, 'editor', '#/entregas?estado=todas');
+    await openPanel(page, 'editor', '#/submissions?status=all');
     await expect(page.locator('h1')).toHaveText('Submissions');
     await expect(page.locator('.is-queue tbody tr')).toHaveCount(3);
     await expect(page.locator('#adm-main')).not.toContainText('@');
@@ -258,16 +258,16 @@ test('quien colabora califica sin ver correos, también en inglés y en un telé
     await expect(page.locator('#review-form')).toBeVisible();
     await expect(page.locator('#adm-main')).not.toContainText('@');
     expect(await fits()).toBe(true);
-    await page.evaluate(() => { location.hash = '#/cursos/campo/tareas/demo-w1'; });
+    await page.evaluate(() => { location.hash = '#/courses/campo/assignments/demo-w1'; });
     await page.locator('[data-fold="open"]').click();
     expect(await fits()).toBe(true);
-    await page.evaluate(() => { location.hash = '#/cursos/campo'; });
+    await page.evaluate(() => { location.hash = '#/courses/campo'; });
     await expect(page.locator('.work-row')).toHaveCount(3);
     expect(await fits()).toBe(true);
 });
 
 test('sin elegir nada, ninguna opción se ve marcada', async ({ page }) => {
-    await openPanel(page, 'admin', '#/cursos/campo/tareas/demo-w1');
+    await openPanel(page, 'admin', '#/courses/campo/assignments/demo-w1');
     await page.locator('[data-preview]').click();
     const filled = () => page.locator('.work-choices input[type="radio"]').evaluateAll((all) => all.slice(0, 2).map((input) => getComputedStyle(input).backgroundColor));
     const before = await filled();

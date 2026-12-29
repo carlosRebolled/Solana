@@ -6,7 +6,7 @@
 // panel de demostración). La contraseña no se guarda ni se envía.
 // Inicio rápido con Google, Microsoft o Apple: solo los que el servidor tiene activos (sus claves puestas);
 // de los demás, y de todos en la demostración, una frase dice que vienen pronto. Si a la cuenta le faltan datos
-// obligatorios (políticas 1.0), «Completa tus datos» (#completar) los pide antes de seguir.
+// obligatorios (políticas 1.0), «Completa tus datos» (#complete-profile) los pide antes de seguir.
 // El QR de Instagram y (en la demostración) «Regístrate» todavía no existen: «Próximamente».
 import { pendingReferral, clearReferral } from './rewards.js';
 import { $, tr, esc, onLanguage, setTitle, getSession, startDemoSession, endSession } from './ui.js';
@@ -22,27 +22,28 @@ const params = new URLSearchParams(location.search);
 // Solo se vuelve a páginas de este mismo sitio (nunca a otra dirección). La misma regla está en safeReturn del
 // servidor (server/src/requests/people.js), que la usa el inicio rápido.
 const back = (() => {
-    const value = params.get('volver') ?? '';
+    const value = params.get('next') ?? '';
     return /^\.\/[a-z0-9-]+\.html([?#][\w\-=&%.#/+]*)?$/i.test(value) ? value : './campus.html';
 })();
 
 const demo = !backend;
-// Llegó con una invitación al equipo de una organización (#organizacion/<enlace>, no el identificador de una suya): se dice de quién
+// Llegó con una invitación al equipo de una organización (#organization/<enlace>, no el identificador de una suya): se dice de quién
 // es y se empieza por crear la cuenta, que es lo que casi siempre falta.
-const inviteToken = demo ? null : back.match(/#organizacion\/(?![0-9a-f]{8}-[0-9a-f]{4}-)([\w-]{20,40})$/)?.[1];
+const inviteToken = demo ? null : back.match(/#organization\/(?![0-9a-f]{8}-[0-9a-f]{4}-)([\w-]{20,40})$/)?.[1];
 let team = '';
+let minors = false; // si esa organización recibe a personas de 16 y 17 años, se pide la fecha en vez de confirmar los 18
 // Algo que la persona debe saber antes de seguir. Si hay un formulario por llenar, se lee encima; si no, va solo
 // con el botón «Continuar» (modo «ready»).
 const explanations = {
-    // El inicio rápido vuelve con ?aviso=clave cuando anuló la contraseña de una cuenta con el correo sin confirmar.
+    // El inicio rápido vuelve con ?notice=password cuando anuló la contraseña de una cuenta con el correo sin confirmar.
     password: () => tr('Esta cuenta tenía una contraseña, pero su correo nunca se había confirmado. Para protegerla, esa contraseña dejó de servir. Sigue entrando con el mismo botón que acabas de usar. Si además quieres una contraseña, crea una nueva con «¿Olvidaste tu contraseña?».', 'This account had a password, but its email had never been confirmed. To protect it, that password no longer works. Keep signing in with the same button you just used. If you also want a password, create a new one with “Forgot your password?”.'),
     changed: () => tr('Tu contraseña nueva ya sirve y entraste a tu cuenta. En tus otros dispositivos hay que volver a iniciar sesión.', 'Your new password works and you are signed in. You will need to sign in again on your other devices.'),
     referral: () => tr('Tu cuenta está lista, pero el código de invitación no es válido: los créditos de esa invitación no se aplicarán.', 'Your account is ready, but the invitation code is not valid: the credits from that invitation will not apply.')
 };
-let explanation = demo ? null : { clave: 'password', invitacion: 'referral' }[params.get('aviso')] ?? null;
+let explanation = demo ? null : ['password', 'referral'].find((name) => name === params.get('notice')) ?? null;
 
 // Con sesión se vuelve a la página de antes, salvo para elegir contraseña, completar los datos o leer el aviso.
-if (getSession() && !params.has('restablecer') && location.hash !== '#completar' && !explanation) location.replace(back);
+if (getSession() && !params.has('reset') && location.hash !== '#complete-profile' && !explanation) location.replace(back);
 
 const card = document.querySelector('.auth-card');
 const heading = $('auth-title');
@@ -54,11 +55,11 @@ const tabs = $('auth-tabs');
 for (const node of [heading, lead, backButton]) node.removeAttribute('data-en');
 
 let form = $('login-form');
-let mode = location.hash === '#completar' && !demo && account.user ? 'complete'
-    : params.has('restablecer') ? 'reset'
+let mode = location.hash === '#complete-profile' && !demo && account.user ? 'complete'
+    : params.has('reset') ? 'reset'
     : explanation && account.user ? 'ready'
-    : location.hash === '#recuperar' && (demo || accountFeatures.passwordRecovery) ? 'forgot'
-    : location.hash === '#crear' || (inviteToken && !location.hash) ? 'signup'
+    : location.hash === '#reset-password' && (demo || accountFeatures.passwordRecovery) ? 'forgot'
+    : location.hash === '#sign-up' || (inviteToken && !location.hash) ? 'signup'
     : 'login';
 
 const passwordHint = () => tr('Al menos 10 caracteres, con letras y números.', 'At least 10 characters, with letters and numbers.');
@@ -91,8 +92,10 @@ const optionalFields = () => `<details class="auth-optional"><summary>${tr('Agre
     ${field('signup-profession', tr('Profesión u ocupación', 'Profession or occupation'), 'type="text" autocomplete="organization-title" autocapitalize="sentences" enterkeyhint="done" maxlength="80"')}
     ${selectField('signup-education', tr('Último nivel educativo', 'Highest level of education'), educationLevels, { placeholder: tr('Prefiero no decirlo', 'Prefer not to say') })}</div>
 </details>`;
-const consentFields = ({ adult, terms }) => `${adult ? `<label class="auth-check"><input id="signup-adult" type="checkbox" required> <span>${tr('Confirmo que soy mayor de 18 años.', 'I confirm I am 18 or older.')}</span></label>` : ''}
-    ${terms ? `<label class="auth-check"><input id="signup-terms" type="checkbox" required> <span>${tr('Acepto las <a href="./condiciones.html" target="_blank" rel="noopener">condiciones de uso</a> y la <a href="./privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.', 'I accept the <a href="./condiciones.html" target="_blank" rel="noopener">terms of use</a> and the <a href="./privacidad.html" target="_blank" rel="noopener">privacy policy</a>.')}</span></label>` : ''}
+const birthField = () => `${field('signup-birth', tr('Fecha de nacimiento', 'Date of birth'), `type="date" autocomplete="bday" required max="${new Date().toLocaleDateString('en-CA')}" aria-describedby="birth-hint"`)}
+    <p class="auth-hint" id="birth-hint">${tr('Si tienes 16 o 17 años, después te pedimos el correo de tu madre, padre o tutor para que dé su permiso. Si ya cumpliste 18, no guardamos la fecha.', 'If you are 16 or 17, we then ask for your parent or guardian’s email so they can give permission. If you are 18 or older, we don’t keep the date.')}</p>`;
+const consentFields = ({ adult, terms }) => `${adult && minors ? birthField() : ''}${adult && !minors ? `<label class="auth-check"><input id="signup-adult" type="checkbox" required> <span>${tr('Confirmo que soy mayor de 18 años.', 'I confirm I am 18 or older.')}</span></label>` : ''}
+    ${terms ? `<label class="auth-check"><input id="signup-terms" type="checkbox" required> <span>${tr('Acepto las <a href="./terms.html" target="_blank" rel="noopener">condiciones de uso</a> y la <a href="./privacy.html" target="_blank" rel="noopener">política de privacidad</a>.', 'I accept the <a href="./terms.html" target="_blank" rel="noopener">terms of use</a> and the <a href="./privacy.html" target="_blank" rel="noopener">privacy policy</a>.')}</span></label>` : ''}
     <label class="auth-check"><input id="signup-marketing" type="checkbox"> <span>${tr('Quiero recibir por correo y en el campus novedades, cursos nuevos y promociones. Puedo darme de baja cuando quiera.', 'I want to receive news, new courses and offers by email and in the campus. I can unsubscribe at any time.')}</span></label>`;
 
 // «Completa tus datos» empieza con lo que la cuenta ya tiene.
@@ -119,7 +122,7 @@ const QUICK = [
 const listNames = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${tr('o', 'or')} ${names.at(-1)}`);
 
 function quickHref(id) {
-    const query = new URLSearchParams({ volver: back, lang: document.documentElement.lang === 'en' ? 'en' : 'es' });
+    const query = new URLSearchParams({ next: back, lang: document.documentElement.lang === 'en' ? 'en' : 'es' });
     const ref = pendingReferral();
     if (ref) query.set('ref', ref);
     return `/api/auth/oauth/${id}?${query}`;
@@ -184,7 +187,11 @@ function showTeam() {
     card.querySelector('.auth-team')?.remove();
     if (team && ['login', 'signup'].includes(mode)) lead.insertAdjacentHTML('afterend', `<p class="auth-demo-note auth-team" role="note">${tr(`<strong>${esc(team)}</strong> te invitó a su equipo. Crea tu cuenta, o entra si ya tienes una, para unirte.`, `<strong>${esc(team)}</strong> invited you to their team. Create your account, or sign in if you have one, to join.`)}</p>`);
 }
-if (inviteToken) api('GET', `/api/organizations/invitations/${encodeURIComponent(inviteToken)}`).then(({ invitation }) => { team = invitation.name; showTeam(); }).catch(() => { /* el campus dirá por qué no sirve */ });
+if (inviteToken) api('GET', `/api/organizations/invitations/${encodeURIComponent(inviteToken)}`).then(({ invitation }) => {
+    team = invitation.name;
+    minors = Boolean(invitation.minors);
+    if (minors && ['signup', 'complete'].includes(mode)) render(); else showTeam();
+}).catch(() => { /* el campus dirá por qué no sirve */ });
 
 // `moved`: se llegó desde otro de estos formularios, y el título se releva con suavidad.
 function render(moved = false) {
@@ -218,7 +225,7 @@ function render(moved = false) {
         login: `${demo ? `<p class="auth-demo-note" role="note">${tr('Demostración: entra con cualquier correo y contraseña.', 'Demo: sign in with any email and password.')}</p>` : ''}${emailField('username')}
             ${passwordField('login-password', tr('Contraseña', 'Password'), `autocomplete="current-password" enterkeyhint="go" required placeholder="${tr('Tu contraseña', 'Your password')}"`)}
             <div class="auth-row">
-                <a href="#recuperar" id="forgot-link">${tr('¿Olvidaste tu contraseña?', 'Forgot your password?')}</a></div>`,
+                <a href="#reset-password" id="forgot-link">${tr('¿Olvidaste tu contraseña?', 'Forgot your password?')}</a></div>`,
         forgot: emailField('email'),
         // Datos según las políticas: nombre, apellidos, correo y país son obligatorios; teléfono,
         // profesión y nivel educativo son opcionales. Mayoría de edad y condiciones, obligatorias;
@@ -263,7 +270,7 @@ function render(moved = false) {
     rewrite?.();
     if (sending) startSending(sending);
 
-    const link = (target, text) => `<a href="${target === 'signup' ? '#crear' : '#entrar'}" data-mode="${target}">${text}</a>`;
+    const link = (target, text) => `<a href="${target === 'signup' ? '#sign-up' : '#entrar'}" data-mode="${target}">${text}</a>`;
     foot.hidden = mode === 'reset' || ['referral', 'changed'].includes(explanation);
     foot.innerHTML = mode === 'complete' || mode === 'ready'
         ? `<span>${tr('¿No es tu cuenta?', 'Not your account?')}</span> <a href="#entrar" id="complete-logout">${tr('Cerrar sesión', 'Sign out')}</a>`
@@ -296,6 +303,7 @@ function problem(input) {
             if (mode === 'login') return input.value ? '' : tr('Escribe tu contraseña.', 'Enter your password.');
             return checkPassword(input.value).ok ? '' : passwordHint();
         case 'login-password-2': return input.value && input.value === $('login-password').value ? '' : tr('Las dos contraseñas no coinciden.', 'The two passwords do not match.');
+        case 'signup-birth': return value ? '' : tr('Escribe tu fecha de nacimiento.', 'Enter your date of birth.');
         case 'signup-adult':
             if (input.checked) return '';
             return mode === 'signup' ? tr('Para crear una cuenta debes ser mayor de 18 años.', 'You must be 18 or older to create an account.') : tr('Para usar tu cuenta debes ser mayor de 18 años.', 'You must be 18 or older to use your account.');
@@ -317,7 +325,7 @@ function hasProblems() {
 }
 
 // Campo del formulario que corresponde a cada dato que revisa el servidor (error.details.field).
-const serverFields = { firstName: 'signup-first', lastName: 'signup-last', country: 'signup-country', phone: 'signup-phone', profession: 'signup-profession', education: 'signup-education', adult: 'signup-adult', acceptTerms: 'signup-terms', email: 'login-email', password: 'login-password' };
+const serverFields = { firstName: 'signup-first', lastName: 'signup-last', country: 'signup-country', phone: 'signup-phone', profession: 'signup-profession', education: 'signup-education', adult: 'signup-adult', birthDate: 'signup-birth', acceptTerms: 'signup-terms', email: 'login-email', password: 'login-password' };
 function showFailure(error) {
     // Al crear la cuenta, el único choque posible es un correo que ya tiene cuenta.
     const field = error.details?.field ?? (mode === 'signup' && error.status === 409 ? 'email' : '');
@@ -329,11 +337,11 @@ function switchTo(next, why = null, focus = true) {
     mode = next;
     sent = false;
     explanation = why;
-    if (next !== 'reset' && params.has('restablecer')) {
-        params.delete('restablecer');
+    if (next !== 'reset' && params.has('reset')) {
+        params.delete('reset');
         history.replaceState(null, '', './login.html');
     } else {
-        history.replaceState(null, '', `${location.pathname}${location.search}${{ signup: '#crear', forgot: '#recuperar', complete: '#completar' }[next] ?? ''}`);
+        history.replaceState(null, '', `${location.pathname}${location.search}${{ signup: '#sign-up', forgot: '#reset-password', complete: '#complete-profile' }[next] ?? ''}`);
     }
     render(true);
     // En el celular se llega desde el final de un formulario largo, y Safari no sube solo hasta el campo.
@@ -344,6 +352,9 @@ function switchTo(next, why = null, focus = true) {
     heading.tabIndex = -1;
     heading.focus();
 }
+
+// La mayoría de edad confirmada o, con la invitación de una organización, la fecha de nacimiento.
+const ageAnswer = () => ($('signup-birth') ? { birthDate: $('signup-birth').value, invitation: inviteToken } : $('signup-adult') ? { adult: true } : {});
 
 async function submit(event) {
     event.preventDefault();
@@ -365,13 +376,13 @@ async function submit(event) {
             result = await api('POST', '/api/auth/register', {
                 firstName: $('signup-first').value, lastName: $('signup-last').value, email: email.value, password: password.value,
                 country: $('signup-country').value, phone: phoneValue(), profession: $('signup-profession').value, education: $('signup-education').value,
-                adult: true, acceptTerms: true, marketing: $('signup-marketing').checked,
+                ...ageAnswer(), acceptTerms: true, marketing: $('signup-marketing').checked,
                 ref: pendingReferral() ?? undefined, language: document.documentElement.lang === 'en' ? 'en' : 'es'
             });
         }
         if (asked === 'signup') clearReferral();
         if (asked === 'reset') {
-            result = await api('POST', '/api/auth/reset', { token: params.get('restablecer'), password: password.value });
+            result = await api('POST', '/api/auth/reset', { token: params.get('reset'), password: password.value });
             // La cuenta está desactivada: la contraseña cambió, pero no entra.
             if (!result.user) {
                 stopSending();
@@ -404,7 +415,7 @@ async function saveDetails() {
         await api('PUT', '/api/me/details', {
             firstName: $('signup-first').value, lastName: $('signup-last').value, country: $('signup-country').value,
             phone: phoneValue(), profession: $('signup-profession').value, education: $('signup-education').value,
-            marketing: $('signup-marketing').checked, ...($('signup-adult') ? { adult: true } : {}), ...($('signup-terms') ? { acceptTerms: true } : {})
+            marketing: $('signup-marketing').checked, ...ageAnswer(), ...($('signup-terms') ? { acceptTerms: true } : {})
         });
         location.replace(back);
     } catch (error) {
@@ -559,8 +570,8 @@ if (params.has('error')) {
     say(() => quickError(reason), true);
 }
 // Los avisos salen una sola vez: al recargar la página, la dirección ya no los trae.
-if (params.has('error') || params.has('aviso')) {
+if (params.has('error') || params.has('notice')) {
     params.delete('error');
-    params.delete('aviso');
+    params.delete('notice');
     history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}${location.hash}`);
 }

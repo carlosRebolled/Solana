@@ -1,4 +1,4 @@
-// Controlador de los estudiantes de un curso (#/cursos/<id>/estudiantes).
+// Controlador de los estudiantes de un curso (#/courses/<id>/estudiantes).
 import { startList, bindFilters, bindRowMenus, busy } from '../core/ui.js';
 import { readFilters } from '../core/filters.js';
 import { can } from '../core/state.js';

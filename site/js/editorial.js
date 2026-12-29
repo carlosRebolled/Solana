@@ -231,7 +231,7 @@ export function renderEditorial(locale) {
             <p>${loadFailed
                 ? tr('Puede ser un problema pasajero. Inténtalo de nuevo.', 'It may be a temporary problem. Please try again.')
                 : tr('Puede que se haya movido o que el enlace esté incompleto.', 'It may have moved, or the link may be incomplete.')}</p>
-            <div class="page-missing-actions">${loadFailed ? retryButton() : ''}<a class="d-btn is-primary" href="./blog.html">${tr('Ver todos los artículos', 'See all articles')}</a><a class="d-btn is-ghost" href="./catalogo.html">${tr('Ver los cursos', 'See the courses')}</a></div></div>
+            <div class="page-missing-actions">${loadFailed ? retryButton() : ''}<a class="d-btn is-primary" href="./blog.html">${tr('Ver todos los artículos', 'See all articles')}</a><a class="d-btn is-ghost" href="./catalog.html">${tr('Ver los cursos', 'See the courses')}</a></div></div>
             <figure class="page-missing-stamp" aria-hidden="true"><span><img src="./media/grabado-corcovado.jpg" alt="" width="220" height="220"><figcaption><b>Corcovado</b><i>Costa Rica</i></figcaption></span></figure></div></section>`;
         return;
     }
@@ -240,7 +240,7 @@ export function renderEditorial(locale) {
     const [seoTitle, description] = post.seo[language];
     setTitle(seoTitle);
     if (description) headTag('meta[name="description"]', 'meta', { name: 'description' }).content = description;
-    headTag('link[rel="canonical"]', 'link', { rel: 'canonical', href: `${siteUrl}/articulo?post=${encodeURIComponent(id)}` });
+    headTag('link[rel="canonical"]', 'link', { rel: 'canonical', href: `${siteUrl}/article?post=${encodeURIComponent(id)}` });
     const date = timeTag(post.date);
     // Las claves de los puntos para marcar, en el orden en que se dibujan.
     const keys = checkKeys(checkItems(sections), checkItems(post[language === 'en' ? 'es' : 'en'][2]));
@@ -378,7 +378,7 @@ if (byId('blog-search')) fitPlaceholder(byId('blog-search'), () => [tr('Busca ar
 byId('blog-search-form')?.addEventListener('submit', (event) => {
     event.preventDefault();
     filterPosts();
-    byId('articulos').scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' });
+    byId('articles').scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' });
 });
 byId('blog-topics')?.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-topic]');
@@ -481,10 +481,10 @@ async function leaveOwn({ target }) {
         newsletter.elements.consent.focus({ preventScroll: true });
     } catch (error) { ready(); const said = byId('newsletter-own').querySelector('.blog-newsletter-message'); said.classList.add('is-error'); said.textContent = error.message; }
 }
-// Baja desde el enlace de un correo (blog?baja=…). Se confirma con un botón: algunos programas de correo abren los enlaces solos.
+// Baja desde el enlace de un correo (blog?unsubscribe=…). Se confirma con un botón: algunos programas de correo abren los enlaces solos.
 let leaving = '';
 let leaveShown = false;
-const leaveId = new URLSearchParams(location.search).get('baja');
+const leaveId = new URLSearchParams(location.search).get('unsubscribe');
 function drawLeave() {
     const box = byId('newsletter-leave');
     box.innerHTML = leaving === 'done' ? `<p role="status">${tr('Listo. Ya no recibirás el boletín.', 'Done. You won’t get the newsletter anymore.')}</p>`

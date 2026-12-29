@@ -1,4 +1,4 @@
-// Materiales (#materiales): las guías y los archivos que el equipo puso en las clases de los cursos de la persona, y una hoja
+// Materiales (#materials): las guías y los archivos que el equipo puso en las clases de los cursos de la persona, y una hoja
 // de campo para imprimir. Solo lo que existe: si un curso no tiene nada, se dice.
 import { englishCourses } from './data.js';
 import { $, tr, lang, esc } from './ui.js';
@@ -46,7 +46,7 @@ export function courseMaterials(items) {
 
 function entry(material, { item, closed }) {
     const { icon } = tools;
-    const lesson = `<a class="mat-lesson" href="#curso/${encodeURIComponent(item.id)}/${material.lesson + 1}">${tr('Clase', 'Lesson')} ${material.lesson + 1} · ${esc(material.lessonTitle)}</a>`;
+    const lesson = `<a class="mat-lesson" href="#course/${encodeURIComponent(item.id)}/${material.lesson + 1}">${tr('Clase', 'Lesson')} ${material.lesson + 1} · ${esc(material.lessonTitle)}</a>`;
     if (material.type === 'guide') {
         return `<li class="mat-row"><span class="mat-icon">${icon('notes')}</span><div><details class="mat-guide"><summary><strong>${esc(material.name)}</strong></summary><ol${material.language ? ` lang="${material.language}"` : ''}>${material.steps.map((step) => `<li>${esc(step)}</li>`).join('')}</ol></details><small>${lesson}</small></div></li>`;
     }
@@ -93,15 +93,15 @@ export function materialsView(items) {
         <section class="campus-box mat-sheet" aria-labelledby="mat-sheet-title"><div class="mat-sheet-grid"><div class="mat-sheet-text">${some || items.length ? plate('arenal') : ''}<h2 id="mat-sheet-title">${tr('Hoja de campo', 'Field sheet')}</h2>
                 <p class="campus-sub">${tr('Una página para imprimir y llevar a tu próxima salida: lugar, clima, lo que observaste, tus ideas y un croquis.', 'A one-page sheet to print and take on your next outing: place, weather, what you observed, your ideas and a sketch.')}</p>
                 <p class="cal-actions"><button class="btn btn-primary btn-small" type="button" id="field-sheet-pdf">${icon('download')} ${tr('Descargar PDF', 'Download PDF')}</button><button class="btn btn-outline btn-small" type="button" data-out-blank>${icon('printer')} ${tr('Imprimir', 'Print')}</button></p>
-                <p class="mat-sheet-links"><a class="campus-more" href="./articulo.html?post=cuaderno-de-campo">${tr('Cómo llenarla', 'How to fill it in')} ${icon('arrow')}</a>
-                    <a class="campus-more" href="#salidas">${tr('Llenarla en el campus: Mis salidas', 'Fill it in on campus: My outings')} ${icon('arrow')}</a></p></div>
+                <p class="mat-sheet-links"><a class="campus-more" href="./article.html?post=cuaderno-de-campo">${tr('Cómo llenarla', 'How to fill it in')} ${icon('arrow')}</a>
+                    <a class="campus-more" href="#outings">${tr('Llenarla en el campus: Mis salidas', 'Fill it in on campus: My outings')} ${icon('arrow')}</a></p></div>
             <div class="mat-sheet-stage"><canvas id="field-sheet" width="425" height="550" aria-hidden="true"></canvas>
                 <ul>${SHEET_PARTS.map(([at, name, about]) => `<li style="--at:${at}%"><strong>${name()}</strong><span>${about()}</span></li>`).join('')}</ul></div></div></section>
         ${some ? `<div class="mat-filters"><label class="mat-search"><span class="sr-only">${tr('Buscar en los materiales', 'Search the materials')}</span>${icon('search')}<input id="mat-q" type="search" enterkeyhint="search" autocomplete="off" maxlength="80" value="${esc(filter.q)}" placeholder="${tr('Buscar por nombre, clase o curso', 'Search by name, lesson or course')}"></label>
             <div class="campus-chips" role="group" aria-label="${tr('Filtrar por tipo', 'Filter by type')}" id="mat-types">${chips(items)}</div></div>
         <div id="mat-results" class="uni-stack">${results(items)}</div>`
-        : items.length ? emptyBox(tr('Tus cursos todavía no tienen guías ni archivos. Cuando el equipo agregue uno a una clase, aparecerá aquí.', 'Your courses have no guides or files yet. When the team adds one to a lesson, it will show up here.'), next ? `#curso/${encodeURIComponent(next.id)}/${next.next + 1}` : '#cursos', next ? tr('Seguir con mis clases', 'Continue my lessons') : tr('Ver mis cursos', 'View my courses'))
-            : emptyBox(tr('Aquí se juntan las guías y los archivos de tus clases. Matricúlate en un curso para verlos.', 'The guides and files from your lessons are gathered here. Enroll in a course to see them.'), '#catalogo', tr('Ver el catálogo', 'View the catalog'), 'corcovado')}`;
+        : items.length ? emptyBox(tr('Tus cursos todavía no tienen guías ni archivos. Cuando el equipo agregue uno a una clase, aparecerá aquí.', 'Your courses have no guides or files yet. When the team adds one to a lesson, it will show up here.'), next ? `#course/${encodeURIComponent(next.id)}/${next.next + 1}` : '#courses', next ? tr('Seguir con mis clases', 'Continue my lessons') : tr('Ver mis cursos', 'View my courses'))
+            : emptyBox(tr('Aquí se juntan las guías y los archivos de tus clases. Matricúlate en un curso para verlos.', 'The guides and files from your lessons are gathered here. Enroll in a course to see them.'), '#catalog', tr('Ver el catálogo', 'View the catalog'), 'corcovado')}`;
 }
 export async function paintFieldSheet() {
     const canvas = $('field-sheet');

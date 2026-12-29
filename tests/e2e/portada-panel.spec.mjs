@@ -13,7 +13,7 @@ async function openPanel(page, role, hash) {
 }
 
 test('panel: publicar una opinión, retirarla, y las privadas no se pueden publicar', async ({ page }) => {
-    await openPanel(page, 'admin', '#/mensajes');
+    await openPanel(page, 'admin', '#/messages');
     await page.getByRole('link', { name: 'Opiniones de cursos' }).click();
     const cards = page.locator('.adm-review');
     await expect(cards).toHaveCount(1);
@@ -28,18 +28,18 @@ test('panel: publicar una opinión, retirarla, y las privadas no se pueden publi
     await expect(cards).toHaveCount(1);
     await expect(cards.getByRole('button')).toHaveCount(0);
     // Queda en el registro, con el nombre y el curso.
-    await page.evaluate(() => { location.hash = '#/registro'; });
+    await page.evaluate(() => { location.hash = '#/activity'; });
     await expect(page.locator('#adm-main')).toContainText('Ana Mora Jiménez ·');
 });
 
 test('panel: el colaborador lee las opiniones, sin publicarlas', async ({ page }) => {
-    await openPanel(page, 'editor', '#/mensajes?ver=opiniones');
+    await openPanel(page, 'editor', '#/messages?view=reviews');
     await expect(page.locator('.adm-review')).toContainText('La publica la administración');
     await expect(page.locator('[data-decide]')).toHaveCount(0);
 });
 
 test('panel: preguntas de la portada: agregar, ordenar, editar, quitar y volver a las originales', async ({ page }) => {
-    await openPanel(page, 'admin', '#/textos');
+    await openPanel(page, 'admin', '#/texts');
     await expect(page.locator('.adm-text-group').first()).toBeVisible();
     await page.getByRole('link', { name: 'Preguntas', exact: true }).click();
     const rows = page.locator('.adm-home-item');
@@ -75,7 +75,7 @@ test('panel: preguntas de la portada: agregar, ordenar, editar, quitar y volver 
 });
 
 test('panel: un testimonio real deja fuera a los de ejemplo en la vista previa', async ({ page }) => {
-    await openPanel(page, 'admin', '#/textos?ver=testimonios');
+    await openPanel(page, 'admin', '#/texts?view=testimonials');
     const cards = page.locator('#home-preview .adm-quote-card');
     await expect(cards).toHaveCount(4);
     await page.locator('[data-add]').click();
@@ -88,7 +88,7 @@ test('panel: un testimonio real deja fuera a los de ejemplo en la vista previa',
 });
 
 test('panel: avisar a todos los pendientes de un curso, con vista previa y número exacto', async ({ page }) => {
-    await openPanel(page, 'admin', '#/interesados');
+    await openPanel(page, 'admin', '#/waitlist');
     await page.locator('[data-notify-all]').click();
     await expect(box(page).locator('h2')).toHaveText('Avisar a todos los pendientes');
     const course = box(page).locator('[name="course"]');
@@ -109,11 +109,11 @@ test('panel: avisar a todos los pendientes de un curso, con vista previa y núme
 
 test('panel: las pantallas nuevas caben a 360 px', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 760 });
-    await openPanel(page, 'admin', '#/mensajes?ver=opiniones&estado=todas');
+    await openPanel(page, 'admin', '#/messages?view=reviews&status=all');
     await expect(page.locator('.adm-review').first()).toBeVisible();
     expect(await fits(page)).toBeLessThanOrEqual(0);
     for (const section of ['preguntas', 'testimonios']) {
-        await page.evaluate((value) => { location.hash = `#/textos?ver=${value}`; }, section);
+        await page.evaluate((value) => { location.hash = `#/texts?view=${value}`; }, section);
         await expect(page.locator('.adm-home-item').first()).toBeVisible();
         expect(await fits(page)).toBeLessThanOrEqual(0);
     }
@@ -127,7 +127,7 @@ test('campus: la opinión lleva permiso sin marcar y firma; llega a la revisión
         localStorage.setItem('solara-demo-progress', JSON.stringify(Array.from({ length: count }, (_, index) => `campo:${index}`)));
     }, lessons);
     await passExam(page);
-    await page.goto('/campus.html?ir=1#certificados');
+    await page.goto('/campus.html?ir=1#certificates');
     await page.getByRole('button', { name: /Opina sobre el curso/ }).click();
     const dialog = page.locator('#review-dialog');
     const consent = dialog.locator('[name="publish"]');
@@ -146,12 +146,12 @@ test('campus: la opinión lleva permiso sin marcar y firma; llega a la revisión
     // Administración la ve en la demostración, firmada como la persona eligió.
     await page.goto('/admin.html?demo=admin');
     await expect(page.locator('#adm-main h1')).toContainText('Hola');
-    await page.evaluate(() => { location.hash = '#/mensajes?ver=opiniones'; });
+    await page.evaluate(() => { location.hash = '#/messages?view=reviews'; });
     const card = page.locator('.adm-review', { hasText: 'Muy práctico y con buenos ejemplos.' });
     await expect(card).toContainText('Estudiante de Solara');
     await card.getByRole('button', { name: /Publicar en la portada/ }).click();
     await expect(card).toHaveCount(0);
-    await page.goto('/campus.html?ir=2#certificados');
+    await page.goto('/campus.html?ir=2#certificates');
     await expect(page.locator('.cert-review-note')).toContainText('Se ve en la portada');
     await page.getByRole('button', { name: /Cambiar mi opinión/ }).click();
     for (let step = 0; step < 2; step += 1) await dialog.getByRole('button', { name: 'Continuar' }).click();
@@ -167,14 +167,14 @@ const REVIEWS = [
 test('portada: las opiniones publicadas reemplazan a las de ejemplo y no salen en la ficha del curso', async ({ page }) => {
     const server = await mockServer(page, { user: null });
     await page.goto('/');
-    await expect(page.locator('#testimonios')).toContainText('Ejemplo');
+    await expect(page.locator('#testimonials')).toContainText('Ejemplo');
     server.site.reviews = REVIEWS;
     await page.reload();
-    const section = page.locator('#testimonios');
+    const section = page.locator('#testimonials');
     await expect(section).toContainText('Volví con un cuaderno lleno');
     await expect(section.locator('[data-quotes="rewarded"]')).toBeVisible();
     await expect(section.locator('[data-quotes="example"]')).toBeHidden();
-    await page.goto('/curso.html?curso=campo');
+    await page.goto('/course.html?course=campo');
     await expect(page.locator('#course-title')).toBeVisible();
     await expect(page.locator('body')).not.toContainText('Volví con un cuaderno lleno');
     expect(await page.locator('script[type="application/ld+json"]').allTextContents().then((all) => all.join(''))).not.toMatch(/aggregateRating|"Review"/);
@@ -182,9 +182,9 @@ test('portada: las opiniones publicadas reemplazan a las de ejemplo y no salen e
 
 test('pagos apagados: en el curso y en el pago se deja el correo con «Avísame»', async ({ page }) => {
     const server = await mockServer(page, { user: null });
-    await page.goto('/pago.html');
+    await page.goto('/checkout.html');
     await expect(page.locator('#soon-button')).toHaveText('Avísame cuando pueda matricularme');
-    await page.goto('/curso.html?curso=campo');
+    await page.goto('/course.html?course=campo');
     await page.locator('#buy-notify').click();
     await expect(page.locator('#notify-dialog')).toContainText('no se cobra nada');
     const form = page.locator('#notify-form');
@@ -194,7 +194,7 @@ test('pagos apagados: en el curso y en el pago se deja el correo con «Avísame�
     await form.locator('[type="submit"]').click();
     await expect(form).toContainText('Te escribiremos en cuanto puedas matricularte');
     expect(server.sent('POST /api/courses/campo/notify')).toHaveLength(1);
-    await page.goto('/pago.html');
+    await page.goto('/checkout.html');
     // Ya lo pidió: no se le vuelve a preguntar.
     await expect(page.locator('#soon-done')).toContainText('Listo: te escribiremos cuando puedas matricularte.');
 });

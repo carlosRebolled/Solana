@@ -1,9 +1,9 @@
-// Genera las páginas estáticas para buscadores: una por curso, en español (site/cursos/) e inglés
+// Genera las páginas estáticas para buscadores: una por curso, en español (site/es/courses/) e inglés
 // (site/courses/),
 // con título, descripción, canónica, hreflang, Open Graph y datos estructurados; además sitemap.xml.
 // Uso: npm run seo:build   (vuelve a ejecutarlo después de cambiar site/js/data.js)
 //
-// Cada página se prerenderiza con Chromium a partir de la plantilla curso.html, así el contenido queda
+// Cada página se prerenderiza con Chromium a partir de la plantilla course.html, así el contenido queda
 // escrito en el HTML aunque el buscador no ejecute JavaScript.
 // Al abrirla, los mismos scripts vuelven a pintar la página, con el carrito, el progreso y el idioma.
 import { chromium } from '@playwright/test';
@@ -16,6 +16,7 @@ import { resolve } from 'node:path';
 import { schoolToday } from '../site/js/course-sale.js';
 import { shareImage } from '../site/js/photos.js';
 import { offersSpanish } from '../site/js/environment.js';
+import { writeOldAddresses } from './old-addresses.mjs';
 
 const root = resolve('site');
 const data = await import(pathToFileURL(resolve('site/js/data.js')).href);
@@ -45,8 +46,8 @@ function coursePage(course) {
             ...(course.audience ? { audience: { '@type': 'Audience', audienceType: pick(course.audience, lang) } } : {}),
             ...(course.level ? { educationalLevel: courseLevel(course.level, lang) } : {}),
             ...(school ? { about: pick(school.title, lang) } : {})
-        }, breadcrumbs(lang, [[lang === 'en' ? 'Courses' : 'Cursos', `${siteUrl}/catalogo`], ...(school ? [[pick(school.title, lang), `${siteUrl}/catalogo?escuela=${school.id}`]] : []), [title, pageUrl('course', course.id, lang)]])];
-        return { template: `/curso.html?curso=${course.id}`, kind: 'course', id: course.id, dataset: { course: course.id }, title: `${title} | ${label} | Solara Field School`, description, image: course.image, jsonLd };
+        }, breadcrumbs(lang, [[lang === 'en' ? 'Courses' : 'Cursos', `${siteUrl}/catalog`], ...(school ? [[pick(school.title, lang), `${siteUrl}/catalog?school=${school.id}`]] : []), [title, pageUrl('course', course.id, lang)]])];
+        return { template: `/course.html?course=${course.id}`, kind: 'course', id: course.id, dataset: { course: course.id }, title: `${title} | ${label} | Solara Field School`, description, image: course.image, jsonLd };
     };
 }
 
@@ -136,18 +137,18 @@ async function render(browser, origin, page, lang) {
         return `<!doctype html>\n${document.documentElement.outerHTML}`;
     }, { dataset: page.dataset, lang });
     await context.close();
-    // Las páginas van una carpeta más adentro (cursos/ o courses/). <base href="../"> hace que sus
-    // enlaces «./catalogo.html», «./css/…» y «./js/…» (y los que arma JavaScript) sigan apuntando a la
+    // Las páginas van más adentro (courses/ o es/courses/). <base href="../"> (o «../../») hace que sus
+    // enlaces «./catalog.html», «./css/…» y «./js/…» (y los que arma JavaScript) sigan apuntando a la
     // raíz del sitio, también en GitHub Pages, que sirve el sitio dentro de /Solana/. Los enlaces «#…»
     // de la misma página los resuelve ui.js.
     // El juego de caracteres va primero, como pide el estándar (dentro de los primeros 1024 bytes).
-    return html.replace('<head>', () => `<head>\n    <meta charset="utf-8">\n    <base href="../">\n${headFor(page, lang)}`).replace(new RegExp(origin, 'g'), '.');
+    return html.replace('<head>', () => `<head>\n    <meta charset="utf-8">\n    <base href="${lang === 'es' ? '../../' : '../'}">\n${headFor(page, lang)}`).replace(new RegExp(origin, 'g'), '.');
 }
 
 // Páginas principales del sitemap, con los archivos que guardan su contenido.
 const MAIN = {
-    '': ['index.html', 'js/data.js'], catalogo: ['catalogo.html', 'js/data.js'], organizaciones: ['organizaciones.html'],
-    blog: ['blog.html', 'js/posts.js'], privacidad: ['privacidad.html', 'js/legal.js'], condiciones: ['condiciones.html', 'js/legal.js']
+    '': ['index.html', 'js/data.js'], catalog: ['catalog.html', 'js/data.js'], organizations: ['organizations.html'],
+    blog: ['blog.html', 'js/posts.js'], privacy: ['privacy.html', 'js/legal.js'], terms: ['terms.html', 'js/legal.js']
 };
 
 // Fecha del último cambio de una página (<lastmod> del sitemap): la del último commit que tocó sus archivos,
@@ -191,11 +192,12 @@ async function build() {
         for (const file of await readdir(root)) {
             if (/^(curso|course|escuela|school|ruta|path)-[a-z0-9-]+\.html$/.test(file)) await unlink(resolve(root, file));
         }
-        for (const folder of ['cursos', 'courses']) {
+        for (const folder of ['es/courses', 'courses', 'cursos']) {
             await rm(resolve(root, folder), { recursive: true, force: true });
-            await mkdir(resolve(root, folder));
+            await mkdir(resolve(root, folder), { recursive: true });
         }
         for (const { file, html } of pages) await writeFile(resolve(root, file), html);
+        await writeOldAddresses(root, pages.filter(({ lang }) => lang === 'es').map(({ page, file }) => [`cursos/${page.id}.html`, file]));
         // sitemap.xml con las páginas principales y todas las generadas, con sus alternativas de idioma.
         // `id`: el curso, para que el servidor quite del mapa los que ya no se muestran (SeoService.sitemap).
         const entry = (loc, date, alternates = [], id = '') => `  <url>${id ? `<!-- curso: ${id} -->` : ''}\n    <loc>${loc}</loc>\n    <lastmod>${date}</lastmod>\n${alternates.map(([lang, href]) => `    <xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`).join('\n')}${alternates.length ? '\n' : ''}  </url>`;

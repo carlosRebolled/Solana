@@ -39,7 +39,7 @@ export async function me(request, env) {
 
 // «Completa tus datos»: lo que falta o lo que la persona corrige de su cuenta.
 export async function saveDetails(request, env) {
-    const user = await requireUser(env, request);
+    const user = await requireUser(env, request, { waiting: true });
     const fresh = await accounts.saveDetails(env, user, detailsRequest(await readJson(request), user));
     return json({ user: accounts.publicUser(fresh) });
 }
@@ -73,7 +73,7 @@ export async function review(request, env) {
 
 // Cierra la sesión en todos los dispositivos y abre una nueva en este.
 export async function changePassword(request, env) {
-    const user = await requireUser(env, request);
+    const user = await requireUser(env, request, { waiting: true });
     await accounts.changePassword(env, user, changePasswordRequest(await readJson(request)));
     return json({ ok: true }, { headers: withCookie(await createSession(env, request, user.id)) });
 }

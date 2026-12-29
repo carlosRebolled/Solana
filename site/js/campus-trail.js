@@ -51,7 +51,7 @@ export function trailSection(items, { icon, opensText, doneOn, links }) {
                 own: opens ? `${tr('Ya es tuyo', 'Already yours')} · ${opens}` : tr('Ya es tuyo', 'Already yours'),
                 next: `${tr('Sigue', 'Next')} · ${saleSummary(course)}`, later: saleSummary(course)
             }[state];
-            const link = state === 'done' ? more('#certificados', tr('Ver certificado', 'View certificate'), title)
+            const link = state === 'done' ? more('#certificates', tr('Ver certificado', 'View certificate'), title)
                 : item && !opens && item.total ? more(links.lesson(item), item.status === 'new' ? tr('Empezar', 'Start') : tr('Continuar', 'Continue'), title)
                     : more(links.course(course.id), item || state === 'later' ? tr('Ver temario', 'View syllabus') : tr('Ver curso', 'View course'), title);
             return `<li data-state="${state}"><span class="trail-stop" aria-hidden="true">${state === 'done' ? icon('tick') : index + 1}</span><div><strong>${esc(title)}</strong><small>${text}</small>${link}</div></li>`;
@@ -60,7 +60,7 @@ export function trailSection(items, { icon, opensText, doneOn, links }) {
             <ol class="trail"${courses.length > 4 ? ' data-long' : ''} style="--stops:${courses.length}">${courses.map(stop).join('')}</ol></div>`;
     };
     return `<section class="campus-box home-trail" aria-labelledby="trail-title">
-        <div class="campus-section-head is-tight"><h2 id="trail-title">${tr('Tu sendero', 'Your trail')}</h2><a class="campus-more" href="#catalogo">${tr('Explorar el catálogo', 'Browse the catalog')} ${icon('arrow')}</a></div>
+        <div class="campus-section-head is-tight"><h2 id="trail-title">${tr('Tu sendero', 'Your trail')}</h2><a class="campus-more" href="#catalog">${tr('Explorar el catálogo', 'Browse the catalog')} ${icon('arrow')}</a></div>
         ${paths.map(trail).join('')}
     </section>`;
 }

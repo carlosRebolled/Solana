@@ -19,7 +19,7 @@ const shown = (page, selector) => page.locator(selector).evaluateAll((nodes) => 
 
 test('el diseño del celular llega hasta 640 px: en una tableta, en la computadora y al imprimir no queda nada de él', async ({ page }) => {
     await page.setViewportSize({ width: 641, height: 900 });
-    await demo(page, '#inicio');
+    await demo(page, '#home');
     const sheets = await page.locator('link[rel="stylesheet"][href*="celular-"]').evaluateAll((links) => links.map((link) => link.media));
     expect(sheets.length).toBeGreaterThan(0);
     expect(new Set(sheets)).toEqual(new Set(['screen and (max-width: 640px)']));
@@ -36,7 +36,7 @@ test('el diseño del celular llega hasta 640 px: en una tableta, en la computado
 
 test('cada sección se abre desde el menú, que se cierra solo', async ({ page }) => {
     await page.setViewportSize(PHONE);
-    await demo(page, '#inicio');
+    await demo(page, '#home');
     const menu = page.locator('#campus-more');
     const side = page.locator('#campus-side');
     // «Mi organización» solo se ve si la cuenta está en un equipo (organizacion.spec.mjs).
@@ -58,7 +58,7 @@ test('cada sección se abre desde el menú, que se cierra solo', async ({ page }
 
 test('la barra de arriba: el título aparece al bajar, y dentro de una sección hay un enlace para volver', async ({ page }) => {
     await page.setViewportSize(PHONE);
-    await demo(page, '#progreso');
+    await demo(page, '#progress');
     const [bar, title, home, back] = ['.campus-top', '#campus-top-title', '.campus-top-home', '#campus-back'].map((selector) => page.locator(selector));
     await expect(home).toBeVisible();
     await expect(back).toBeHidden();
@@ -69,7 +69,7 @@ test('la barra de arriba: el título aparece al bajar, y dentro de una sección 
     await page.evaluate(() => scrollTo(0, 0));
     await expect(bar).not.toHaveAttribute('data-titled');
     // La ficha de un curso está dentro del catálogo, y una tarea abierta, dentro de «Tareas».
-    for (const [section, parent, name] of [['catalogo/campo', '#catalogo', 'Volver a Catálogo académico'], ['tarea/demo-w1', '#tareas', 'Volver a Tareas']]) {
+    for (const [section, parent, name] of [['catalogo/campo', '#catalog', 'Volver a Catálogo académico'], ['tarea/demo-w1', '#assignments', 'Volver a Tareas']]) {
         await goTo(page, section);
         await expect(back).toHaveAccessibleName(name);
         await expect(home).toBeHidden();
@@ -81,7 +81,7 @@ test('la barra de arriba: el título aparece al bajar, y dentro de una sección 
 
 test('el buscador ocupa la pantalla, dice a dónde ir antes de escribir y encuentra secciones', async ({ page }) => {
     await page.setViewportSize(PHONE);
-    await demo(page, '#inicio');
+    await demo(page, '#home');
     const open = page.locator('.campus-top [data-open-search]');
     await open.click();
     const dialog = page.locator('#campus-search-dialog');
@@ -92,7 +92,7 @@ test('el buscador ocupa la pantalla, dice a dónde ir antes de escribir y encuen
     await expect(page.locator('#campus-q')).toBeFocused();
     await expect(page.locator('#campus-results a').first()).toBeVisible();
     await page.locator('#campus-q').fill('certif');
-    await expect(page.locator('#campus-results a[href="#certificados"]')).toBeVisible();
+    await expect(page.locator('#campus-results a[href="#certificates"]')).toBeVisible();
     await page.locator('#campus-search-close').click();
     await expect(dialog).toBeHidden();
     await expect(open).toBeFocused();
@@ -101,7 +101,7 @@ test('el buscador ocupa la pantalla, dice a dónde ir antes de escribir y encuen
 
 test('las ventanas suben desde abajo, a todo el ancho, y se cierran con Escape o tocando afuera', async ({ page }) => {
     await page.setViewportSize(PHONE);
-    await demo(page, '#notificaciones');
+    await demo(page, '#notifications');
     for (const [section, opener, name] of [['notificaciones', '[data-popups]', '#popups-dialog'], ['pagos', '[data-receipt]', '#certificate-dialog'], ['pasaporte', '.ps-open', '#stamp-dialog']]) {
         await goTo(page, section);
         const dialog = page.locator(name);
@@ -120,7 +120,7 @@ test('las ventanas suben desde abajo, a todo el ancho, y se cierran con Escape o
 test('lo que se toca en las barras y en el menú mide 44 px o más, también en 320 px', async ({ page }) => {
     for (const width of [390, 320]) {
         await page.setViewportSize({ width, height: 720 });
-        await demo(page, '#inicio');
+        await demo(page, '#home');
         await page.reload();
         const small = (selector) => page.locator(selector).evaluateAll((nodes) => nodes.filter((node) => node.checkVisibility()).flatMap((node) => {
             const { width: wide, height: tall } = node.getBoundingClientRect();
@@ -138,7 +138,7 @@ for (const [width, scale] of [[320, 100], [360, 175], [640, 100]]) {
     test(`ninguna sección se sale de lado a ${width} px con la letra al ${scale} %`, async ({ page }) => {
         test.setTimeout(60_000);
         await page.setViewportSize({ width, height: 800 });
-        await demo(page, '#inicio', scale === 100 ? {} : { 'solara-a11y': JSON.stringify({ scale }) });
+        await demo(page, '#home', scale === 100 ? {} : { 'solara-a11y': JSON.stringify({ scale }) });
         for (const section of SECTIONS) {
             await goTo(page, section);
             expect(await overflow(page), section).toBeLessThanOrEqual(1);
@@ -167,7 +167,7 @@ test('ninguna foto ocupa más de un tercio de la pantalla, en la portada ni en e
     await page.goto('/');
     await expect(page.locator('#hero-title')).toBeVisible();
     expect(await big(), 'portada').toEqual([]);
-    await demo(page, '#inicio');
+    await demo(page, '#home');
     for (const section of SECTIONS) {
         await goTo(page, section);
         expect(await big(), section).toEqual([]);
@@ -214,7 +214,7 @@ test('lo principal de cada pantalla queda a mano: escribir en el chat, agregar e
 
 test('al girar el teléfono no se pierde lo que se estaba escribiendo', async ({ page }) => {
     await page.setViewportSize(PHONE);
-    await demo(page, '#perfil');
+    await demo(page, '#profile');
     const name = page.locator('#profile-form input[type="text"]').first();
     await name.fill('Nombre a medias');
     await page.setViewportSize({ width: 844, height: 390 });
@@ -226,7 +226,7 @@ test('al girar el teléfono no se pierde lo que se estaba escribiendo', async ({
 
 test('al girar el teléfono con el buscador abierto, Inicio pasa al otro diseño', async ({ page }) => {
     await page.setViewportSize(PHONE);
-    await demo(page, '#inicio');
+    await demo(page, '#home');
     await expect(page.locator('.campus-home.is-phone')).toBeVisible();
     await page.locator('.campus-top [data-open-search]').click();
     await expect(page.locator('#campus-search-dialog')).toBeVisible();
@@ -245,7 +245,7 @@ const above = async (locator, limit) => { const { y, height } = await locator.bo
 
 test('con el teclado abierto se esconde la barra de abajo, y al cerrarlo vuelve', async ({ page }) => {
     await page.setViewportSize(PHONE);
-    await demo(page, '#catalogo');
+    await demo(page, '#catalog');
     const bar = page.locator('#campus-tabbar');
     await page.locator('#cat-q').click();
     await expect(bar).toBeVisible(); // con un teclado aparte no se tapa nada
@@ -259,7 +259,7 @@ test('con el teclado abierto se esconde la barra de abajo, y al cerrarlo vuelve'
 
 test('con el teclado abierto, las ventanas quedan encima de él con lo que se escribe y sus botones', async ({ page }) => {
     await page.setViewportSize(PHONE);
-    await demo(page, '#calendario');
+    await demo(page, '#calendar');
     await page.locator('.cal-fab').click();
     const editor = page.locator('.cal-editor');
     await expect(editor.locator('[name="title"]')).toBeFocused();

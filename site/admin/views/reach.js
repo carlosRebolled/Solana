@@ -9,7 +9,7 @@ const PROFILE_MAX = 12; // con más clases, los nombres no caben debajo de cada 
 // `lessons`: [{ id, position, title_es, title_en, done, waiting }]; `waiting`: cuántas personas detenidas la tienen como siguiente.
 export function reachCard({ course, lessons, totals, days }) {
     if (!totals.total || !lessons.length) return '';
-    const base = `#/cursos/${encodeURIComponent(course.id)}?seccion=clases`;
+    const base = `#/courses/${encodeURIComponent(course.id)}?section=lessons`;
     const moved = lessons.some((lesson) => lesson.done);
     const height = (value) => 100 - Math.round((value / Math.max(1, totals.total)) * 100);
     const columns = lessons.length + 1;
@@ -31,6 +31,6 @@ export function reachCard({ course, lessons, totals, days }) {
 export function stoppedText({ course, lessons, totals, days }) {
     const most = lessons.reduce((top, lesson) => (lesson.waiting > (top?.waiting ?? 0) ? lesson : top), null);
     if (!most || totals.stalled < STOPPED_MIN || most.waiting < 2) return '';
-    const link = `<a href="#/cursos/${encodeURIComponent(course.id)}?seccion=clases">${tr(`«${esc(inLang(most))}»`, `“${esc(inLang(most))}”`)}</a>`;
+    const link = `<a href="#/courses/${encodeURIComponent(course.id)}?section=lessons">${tr(`«${esc(inLang(most))}»`, `“${esc(inLang(most))}”`)}</a>`;
     return `<p class="reach-stop">${tr(`${most.waiting} de las ${totals.stalled} personas sin avanzar hace ${days} días se quedaron antes de ${link}.`, `${most.waiting} of the ${totals.stalled} people with no progress in ${days} days stopped before ${link}.`)}</p>`;
 }

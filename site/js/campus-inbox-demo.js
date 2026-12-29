@@ -33,7 +33,7 @@ const titles = (id) => { const course = findCourse(id); return course ? { es: co
 const list = (names, language) => new Intl.ListFormat(language, { type: 'conjunction' }).format(names);
 
 function facts() {
-    const rows = [{ id: 'bienvenida', kind: 'welcome', link: '#catalogo', titleEs: 'Bienvenida al campus virtual', titleEn: 'Welcome to the virtual campus', bodyEs: 'Tus cursos, tu progreso, tus pagos y tu certificado están en este mismo lugar.', bodyEn: 'Your courses, progress, payments and certificate are all in this one place.' }];
+    const rows = [{ id: 'bienvenida', kind: 'welcome', link: '#catalog', titleEs: 'Bienvenida al campus virtual', titleEn: 'Welcome to the virtual campus', bodyEs: 'Tus cursos, tu progreso, tus pagos y tu certificado están en este mismo lugar.', bodyEn: 'Your courses, progress, payments and certificate are all in this one place.' }];
     const owned = library();
     // Pagos de demostración hechos en este navegador.
     const orders = readOrders();
@@ -46,7 +46,7 @@ function facts() {
                 ...waiting.map((row) => reserved(titles(row.course)[language], launchText(findCourse(row.course).launchDate, language))), note
             ].filter(Boolean).join(' ');
             rows.push({
-                id: `compra:${bought.map((row) => row.order).join('+')}`, kind: 'purchase', link: ready.length === 1 && !waiting.length ? `#curso/${ready[0].course}/1` : '#cursos', date: date === dayKey() ? null : `${date}T18:00:00.000Z`,
+                id: `compra:${bought.map((row) => row.order).join('+')}`, kind: 'purchase', link: ready.length === 1 && !waiting.length ? `#course/${ready[0].course}/1` : '#courses', date: date === dayKey() ? null : `${date}T18:00:00.000Z`,
                 titleEs: 'Compra confirmada', titleEn: 'Purchase confirmed',
                 bodyEs: say('es', (names) => `Ya tienes acceso a ${names}.`, (name, day) => `Reservaste «${name}». Sus clases se abren el ${day}.`, 'Es un pago de demostración: no se cobró nada.'),
                 bodyEn: say('en', (names) => `You now have access to ${names}.`, (name, day) => `You reserved “${name}”. Its lessons open on ${day}.`, 'This is a demo payment: nothing was charged.')
@@ -56,7 +56,7 @@ function facts() {
     for (const { id } of owned.filter((item) => item.status === 'done' && !examsLeft(item.id).length)) {
         const at = readLog().find((event) => event.type === 'lesson' && event.course === id)?.at;
         rows.push({
-            id: `certificado:${id}`, kind: 'certificate', link: '#certificados', course: id, date: at ? new Date(at).toISOString() : null, titleEs: `Terminaste «${titles(id).es}»`, titleEn: `You finished “${titles(id).en}”`,
+            id: `certificado:${id}`, kind: 'certificate', link: '#certificates', course: id, date: at ? new Date(at).toISOString() : null, titleEs: `Terminaste «${titles(id).es}»`, titleEn: `You finished “${titles(id).en}”`,
             bodyEs: `Tu certificado ${demoFolio(id)} ya está listo para descargar.`, bodyEn: `Your certificate ${demoFolio(id)} is ready to download.`
         });
     }
@@ -66,7 +66,7 @@ function facts() {
         const those = earned.filter((row) => dayKey(new Date(row.date)) === day);
         const total = those.reduce((sum, row) => sum + row.amount, 0);
         rows.push({
-            id: `creditos:${day}`, kind: 'credits', link: '#creditos', date: those[0].date, titleEs: `Ganaste ${total} ${total === 1 ? 'crédito' : 'créditos'}`, titleEn: `You earned ${total} ${total === 1 ? 'credit' : 'credits'}`,
+            id: `creditos:${day}`, kind: 'credits', link: '#credits', date: those[0].date, titleEs: `Ganaste ${total} ${total === 1 ? 'crédito' : 'créditos'}`, titleEn: `You earned ${total} ${total === 1 ? 'credit' : 'credits'}`,
             bodyEs: 'Por lo que hiciste ese día en el campus. En la demostración no tienen valor real.', bodyEn: 'For what you did in the campus that day. In the demo they have no real value.'
         });
     }

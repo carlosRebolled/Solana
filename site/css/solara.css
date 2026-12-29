@@ -218,7 +218,7 @@ html:root[data-theme="black"] .d-search-mark { filter: grayscale(1) brightness(1
 .d-search-enter { display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--d-radius-xs); background: color-mix(in srgb, var(--d-accent-ink) 14%, transparent); }
 @media (hover: none) { .d-search-hint, .d-search-key { display: none; } }
 /* Al llegar a una sección de la misma página, su nombre queda debajo del encabezado fijo y no detrás. */
-:where(#articulos, .cat-band) { scroll-margin-top: 1.25rem; }
+:where(#articles, .cat-band) { scroll-margin-top: 1.25rem; }
 @media (max-width: 620px) {
     :where(main section[id]) { scroll-margin-top: 4.5rem; }
     /* En el celular la barra va en su propia fila, de lado a lado, debajo del logo y los botones. */

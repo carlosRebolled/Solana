@@ -14,13 +14,13 @@ const row = (extra = {}) => ({ id: 't1', course_id: 'campo', kind: 'quiz', statu
 
 test('el bloque del curso: vacío ofrece los cuatro tipos; con tareas dice cuántas personas entregaron y qué hay por revisar', () => {
     const none = courseWorkBlock({ assignments: [], students: 3 }, 'campo');
-    for (const kind of ['quiz', 'questionnaire', 'written', 'field']) assert.ok(none.includes(`tareas/nueva?tipo=${kind}`), kind);
+    for (const kind of ['quiz', 'questionnaire', 'written', 'field']) assert.ok(none.includes(`assignments/new?type=${kind}`), kind);
     const html = courseWorkBlock({ assignments: [row(), row({ id: 't2', status: 'draft', people: 0, average: null }), row({ id: 't3', kind: 'written', people: 5, waiting: 2, average: null })], students: 3 }, 'campo');
     noTags(html);
     assert.match(html, /1 de 3 personas entregó/);
     assert.match(html, /promedio 83/);
     assert.match(html, /5 personas entregaron/, 'si entregó gente que ya no tiene el curso, no dice «5 de 3»');
-    assert.match(html, /href="#\/entregas\?tarea=t3">2 por revisar/);
+    assert.match(html, /href="#\/submissions\?assignment=t3">2 por revisar/);
     assert.equal((html.match(/data-work="publish"/g) ?? []).length, 1, 'publicar solo sale en lo que no está publicado');
     assert.equal((html.match(/data-work="delete"/g) ?? []).length, 1, 'con entregas no se borra: se archiva');
     assert.match(courseWorkBlock(null, 'campo', evil), /Reintentar/);
@@ -50,7 +50,7 @@ test('lo que falta para publicar se dice por pregunta y desaparece al completarl
 
 test('una tarea publicada enlaza al campus solo si ahí se ve: ni borradores ni cursos que no abren', () => {
     const work = { ...blankWork('written'), id: 't 1', title_es: 'Mi página' };
-    assert.match(statusPart({ ...work, status: 'published' }, { students: 0, open: true }), /href="\.\/campus\.html#tarea\/t%201" target="_blank" rel="noopener">Verla en el campus/);
+    assert.match(statusPart({ ...work, status: 'published' }, { students: 0, open: true }), /href="\.\/campus\.html#assignment\/t%201" target="_blank" rel="noopener">Verla en el campus/);
     for (const [status, open] of [['published', false], ['draft', true], ['archived', true]]) assert.doesNotMatch(statusPart({ ...work, status }, { students: 2, open }), /campus\.html/, `${status}, ${open}`);
 });
 
@@ -99,14 +99,14 @@ test('una entrega: el trabajo escapado, el idioma de la persona y los botones qu
     assert.match(html, /en inglés: escribe el comentario en inglés/);
     assert.match(html, /data-return/);
     assert.match(html, /data-save-next/);
-    assert.match(html, /#\/entregas\/s2\?estado=todas/);
+    assert.match(html, /#\/submissions\/s2\?status=all/);
     assert.match(html, /Fuera de fecha/);
     const old = reviewPage(detail({}, { can_review: false, can_return: false, history: [{ id: 's9', attempt: 2, status: 'submitted', submitted_at: '2026-05-11T12:00:00.000Z', feedback: evil }] }), {});
     noTags(old);
     assert.match(old, /Hay una versión más nueva/);
     assert.doesNotMatch(old, /id="review-form"/);
     // Quien colabora no recibe el correo ni el enlace a la persona.
-    assert.doesNotMatch(reviewPage(detail({ user_id: undefined, email: undefined }), {}), /#\/personas|undefined/);
+    assert.doesNotMatch(reviewPage(detail({ user_id: undefined, email: undefined }), {}), /#\/people|undefined/);
 });
 
 test('un quiz con respuesta abierta: puntos, total que cambia al escribir y nada que calificar cuando es automático', () => {

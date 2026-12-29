@@ -12,20 +12,20 @@ document.getElementById('catalog-filters')?.addEventListener('submit', (event) =
 
 const phone = matchMedia('screen and (max-width: 640px)');
 const normalize = (value) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-const fields = { q: 'catalog-search', escuela: 'catalog-school', ruta: 'catalog-path', nivel: 'catalog-level' };
+const fields = { q: 'catalog-search', school: 'catalog-school', path: 'catalog-path', level: 'catalog-level' };
 
 function readUrl() {
     const query = new URLSearchParams(location.search);
     for (const [key, id] of Object.entries(fields)) $(id).value = query.get(key) ?? '';
-    $('catalog-samples').checked = query.get('muestra') === '1';
-    $('catalog-favorites').checked = query.get('favoritos') === '1';
+    $('catalog-samples').checked = query.get('sample') === '1';
+    $('catalog-favorites').checked = query.get('favorites') === '1';
 }
 
 function writeUrl() {
     const query = new URLSearchParams();
     for (const [key, id] of Object.entries(fields)) if ($(id).value) query.set(key, $(id).value);
-    if ($('catalog-samples').checked) query.set('muestra', '1');
-    if ($('catalog-favorites').checked) query.set('favoritos', '1');
+    if ($('catalog-samples').checked) query.set('sample', '1');
+    if ($('catalog-favorites').checked) query.set('favorites', '1');
     const next = `${location.pathname}${query.size ? `?${query}` : ''}`;
     if (next !== `${location.pathname}${location.search}`) history.replaceState(null, '', next);
 }
@@ -102,14 +102,14 @@ function render() {
 
     if (!matching.length) {
         const none = favorites && !signedIn()
-            ? `${tr('Inicia sesión para ver tus favoritos.', 'Sign in to see your favorites.')} <a href="./login.html?volver=${encodeURIComponent('./catalogo.html?favoritos=1')}">${tr('Iniciar sesión', 'Sign in')}</a>`
+            ? `${tr('Inicia sesión para ver tus favoritos.', 'Sign in to see your favorites.')} <a href="./login.html?next=${encodeURIComponent('./catalog.html?favorites=1')}">${tr('Iniciar sesión', 'Sign in')}</a>`
             : favorites && !favorites.size
             ? tr('Todavía no tienes favoritos. Toca el corazón de un curso para guardarlo aquí.', 'You have no favorites yet. Tap the heart on a course to save it here.')
             : term ? esc(tr(`No encontramos cursos sobre «${$('catalog-search').value.trim()}»${used || schoolId ? ' con estos filtros' : ''}.`, `We found no courses about “${$('catalog-search').value.trim()}”${used || schoolId ? ' with these filters' : ''}.`))
             : tr('No hay cursos con estos filtros.', 'No courses match these filters.');
         $('catalog-results').innerHTML = `<div class="empty-state cat-empty"><p>${none}</p>
             <button class="cat-reset" type="button" data-reset>${term && !used && !schoolId ? tr('Ver todos los cursos', 'View all courses') : tr('Quitar filtros', 'Clear filters')}</button>
-            ${favorites ? '' : `<a class="cat-more" href="./#escribenos" data-open-help data-help-topic="cursos">${tr('Cuéntanos qué quieres aprender', 'Tell us what you want to learn')}</a>`}</div>`;
+            ${favorites ? '' : `<a class="cat-more" href="./#write-to-us" data-open-help data-help-topic="cursos">${tr('Cuéntanos qué quieres aprender', 'Tell us what you want to learn')}</a>`}</div>`;
         return;
     }
     // Con una ruta elegida, se respeta su orden; si no, se agrupa por escuela.
@@ -127,7 +127,7 @@ function render() {
         const list = matching.filter((course) => course.topic === school.topic).sort(openFirst);
         if (!list.length) return '';
         return `<section class="course-section cat-group" aria-labelledby="group-${school.id}">
-            <div class="cat-group-head"><h2 id="group-${school.id}">${school.logo ? `<img class="cat-school-logo" src="${esc(school.logo)}" alt="" width="40" height="40" loading="lazy">` : ''}${esc(t(school.title))}</h2><a class="cat-more" href="${`./catalogo.html?escuela=${school.id}`}">${tr('Ver escuela', 'View school')} <span aria-hidden="true">→</span></a></div>
+            <div class="cat-group-head"><h2 id="group-${school.id}">${school.logo ? `<img class="cat-school-logo" src="${esc(school.logo)}" alt="" width="40" height="40" loading="lazy">` : ''}${esc(t(school.title))}</h2><a class="cat-more" href="${`./catalog.html?school=${school.id}`}">${tr('Ver escuela', 'View school')} <span aria-hidden="true">→</span></a></div>
             <div class="course-row-grid">${list.map((course) => courseRow(course)).join('')}</div>
         </section>`;
     }).join('');
@@ -161,7 +161,7 @@ function showFilters(open) {
 
 readUrl();
 // En la computadora, si ya hay uno puesto de los que están guardados, se abren para que se vea cuál es. Sin el botón, siempre.
-if (!$('catalog-toggle') || (!phone.matches && ['ruta', 'nivel', 'muestra', 'favoritos'].some((key) => new URLSearchParams(location.search).has(key)))) showFilters(true);
+if (!$('catalog-toggle') || (!phone.matches && ['path', 'level', 'sample', 'favorites'].some((key) => new URLSearchParams(location.search).has(key)))) showFilters(true);
 onLanguage(() => {
     renderOptions();
     readUrl();

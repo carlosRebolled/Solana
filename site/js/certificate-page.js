@@ -1,4 +1,4 @@
-// Verificar un certificado (certificado.html?folio=SFS-XXXX-XXXX). Es la página pública que enlaza
+// Verificar un certificado (certificate.html?folio=SFS-XXXX-XXXX). Es la página pública que enlaza
 // LinkedIn: muestra solo lo impreso en el certificado (nombre, curso, clases y fecha), nunca el correo. Con un folio que existe se ve
 // ese certificado; la muestra (con «sin validez») queda solo para enseñar dónde buscar el número.
 import { backend } from './backend.js';

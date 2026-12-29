@@ -1,4 +1,4 @@
-// Reproductor de clases del campus (clase.html?curso=…&clase=…&t=…). Se abre en una pestaña nueva.
+// Reproductor de clases del campus (lesson.html?course=…&lesson=…&t=…). Se abre en una pestaña nueva.
 // Controles propios: reproducir, ±10 s, barra con buffer, vista previa del minuto y marcas, volumen,
 // velocidad, paso automático a la siguiente, modo cine, ventana flotante, pantalla completa,
 // «Reanudar» donde quedaste y atajos de teclado. DEMOSTRACIÓN: el progreso, las posiciones, las
@@ -39,18 +39,18 @@ const icon = {
 };
 
 const params = new URLSearchParams(location.search);
-const courseId = params.get('curso') ?? '';
+const courseId = params.get('course') ?? '';
 const course = findCourse(courseId);
 const owned = hasAccess(courseId);
 // Clases bloqueadas: sin pago solo se ven las primeras clases de vista previa.
 const lessonOpen = (position) => owned || (Boolean(course) && isLessonUnlocked(course, position));
 const total = course?.lessons.length ?? 0;
-const index = Math.min(Math.max((Number(params.get('clase')) || 1) - 1, 0), Math.max(total - 1, 0));
+const index = Math.min(Math.max((Number(params.get('lesson')) || 1) - 1, 0), Math.max(total - 1, 0));
 const startAt = Number(params.get('t')) || 0;
 const video = $('video');
 const stage = $('video-stage');
 const clock = (seconds) => formatDuration(seconds) || '0:00';
-const lessonUrl = (position, time) => `./clase.html?curso=${encodeURIComponent(courseId)}&clase=${position + 1}${time ? `&t=${Math.floor(time)}` : ''}`;
+const lessonUrl = (position, time) => `./lesson.html?course=${encodeURIComponent(courseId)}&lesson=${position + 1}${time ? `&t=${Math.floor(time)}` : ''}`;
 const text = () => courseText(course);
 const isDone = (position) => readProgress().has(`${courseId}:${position}`);
 const announce = (message) => { $('live').textContent = message; };
@@ -62,10 +62,10 @@ if (!connection.account) {
     $('missing').addEventListener('click', (event) => { if (event.target.closest('#account-retry')) location.reload(); });
     await new Promise(() => {});
 }
-if (!getSession()) location.replace(`./login.html?volver=${encodeURIComponent(`./clase.html${location.search}`)}`);
+if (!getSession()) location.replace(`./login.html?next=${encodeURIComponent(`./lesson.html${location.search}`)}`);
 // Si la clase es tuya, se ve en el aula del campus. Esta página queda para las clases bloqueadas y la vista previa.
 else if (course && owned && lessonOpen(index)) {
-    location.replace(`./campus.html#curso/${encodeURIComponent(courseId)}/${index + 1}${startAt ? `/${Math.floor(startAt)}` : ''}`);
+    location.replace(`./campus.html#course/${encodeURIComponent(courseId)}/${index + 1}${startAt ? `/${Math.floor(startAt)}` : ''}`);
     await new Promise(() => {});
 }
 
@@ -103,7 +103,7 @@ function renderLocked() {
         let cart = [];
         try { cart = JSON.parse(localStorage.getItem('solara-demo-cart')) ?? []; } catch { cart = []; }
         if (!cart.includes(courseId)) localStorage.setItem('solara-demo-cart', JSON.stringify([...cart, courseId]));
-        location.href = './pago.html';
+        location.href = './checkout.html';
     });
 }
 
@@ -119,7 +119,7 @@ function renderNotice(title, message, action) {
 function renderMissing() {
     renderNotice(course ? esc(text().title) : tr('Clase no encontrada', 'Lesson not found'),
         course ? tr('Este curso todavía no tiene clases.', 'This course does not have lessons yet.') : tr('Revisa el enlace o vuelve a tus cursos.', 'Check the link or go back to your courses.'),
-        `<a class="pl-action is-primary" href="./campus.html#cursos">${tr('Ir a mis cursos', 'Go to my courses')}</a>`);
+        `<a class="pl-action is-primary" href="./campus.html#courses">${tr('Ir a mis cursos', 'Go to my courses')}</a>`);
 }
 
 // Pasos «Para practicar» que escribió el equipo, uno por línea (en inglés, si falta la guía en inglés, la de español).
@@ -175,9 +175,9 @@ function renderPage() {
     }).join('');
     // El certificado es de quien tiene el curso: a los demás no se les dice que está disponible.
     $('outline-foot').innerHTML = completed === total && owned
-        ? `<p><strong>${tr('Certificado disponible', 'Certificate available')}</strong></p><a class="pl-action is-primary" href="./campus.html#certificados" target="_blank" rel="noopener">${tr('Ver certificado', 'View certificate')}</a>`
+        ? `<p><strong>${tr('Certificado disponible', 'Certificate available')}</strong></p><a class="pl-action is-primary" href="./campus.html#certificates" target="_blank" rel="noopener">${tr('Ver certificado', 'View certificate')}</a>`
         : `<p><strong>${tr('Certificado', 'Certificate')}</strong> <span>${completed === total ? tr('Se obtiene con el curso en tu cuenta', 'You get it with the course in your account') : tr(`Se desbloquea al completar ${total - completed} ${total - completed === 1 ? 'clase más' : 'clases más'}`, `Unlocks after ${total - completed} more ${total - completed === 1 ? 'lesson' : 'lessons'}`)}</span></p>
-           <a class="pl-link" href="./campus.html#curso/${encodeURIComponent(courseId)}/${index + 1}">${tr('Abrir en el campus', 'Open in the campus')}</a>`;
+           <a class="pl-link" href="./campus.html#course/${encodeURIComponent(courseId)}/${index + 1}">${tr('Abrir en el campus', 'Open in the campus')}</a>`;
     Promise.all(course.lessons.map((_, position) => videoDuration(lessonVideo(course, position)))).then((values) => {
         for (const node of document.querySelectorAll('[data-lesson-time]')) node.textContent = clock(values[node.dataset.lessonTime]);
         if ($('lesson-duration')) $('lesson-duration').textContent = clock(values[index]);
@@ -496,7 +496,7 @@ function renderEnded() {
     if (isLast) {
         node.innerHTML = `<p class="pl-ended-kicker">${icon.tick} ${tr('Terminaste el curso', 'You finished the course')}</p>
             <h2>${esc(text().title)}</h2>
-            <div class="pl-ended-actions">${owned ? `<a class="pl-action is-primary" href="./campus.html#certificados">${tr('Ver mi certificado', 'View my certificate')}</a>` : `<a class="pl-action is-primary" href="./campus.html#catalogo/${encodeURIComponent(courseId)}">${tr('Ver el curso en el catálogo', 'View the course in the catalog')}</a>`}
+            <div class="pl-ended-actions">${owned ? `<a class="pl-action is-primary" href="./campus.html#certificates">${tr('Ver mi certificado', 'View my certificate')}</a>` : `<a class="pl-action is-primary" href="./campus.html#catalog/${encodeURIComponent(courseId)}">${tr('Ver el curso en el catálogo', 'View the course in the catalog')}</a>`}
             <button class="pl-action" type="button" data-replay>${tr('Volver a ver', 'Watch again')}</button></div>`;
     } else {
         const [nextTitle] = text().lessons[index + 1];

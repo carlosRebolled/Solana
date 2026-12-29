@@ -28,7 +28,7 @@ if (!$('card-sheet')) {
     await new Promise(() => { /* nada de lo que sigue sirve sin ella */ });
 }
 
-const loginHref = () => `./login.html?volver=${encodeURIComponent('./pago.html')}`;
+const loginHref = () => `./login.html?next=${encodeURIComponent('./checkout.html')}`;
 
 // Qué no se pudo cargar del servidor: 'account' (la cuenta), 'site' (los cursos y sus precios) o null. No es lo
 // mismo que no tener sesión: no se manda a iniciar sesión, se ofrece volver a intentarlo.
@@ -215,7 +215,7 @@ function renderSummary() {
         ? list.map((course) => `<li class="co-item"><img ${photoAttrs(course.image, '72px')} alt="" width="64" height="48"><span class="co-item-text"><strong>${esc(courseText(course).title)}</strong><small>${esc(levelText(course.level))} · ${esc(lessonsText(course.lessons?.length ?? 0))}</small>${opensText(course)}</span><span class="co-item-price">${savings(course) ? `${regularMark(course)} ${savingsMark(course)} ` : ''}<span>${esc(money(cents(course.price)))}</span></span>
             <button class="co-remove" type="button" data-remove-item="${course.id}" aria-label="${tr('Quitar del carrito:', 'Remove from cart:')} ${esc(courseText(course).title)}" title="${tr('Quitar', 'Remove')}"></button></li>`).join('')
         : noCatalog ? `<li class="empty">${tr('No pudimos cargar los cursos de tu carrito.', 'We couldn’t load the courses in your cart.')}</li>`
-        : `<li class="empty">${tr('Tu carrito está vacío.', 'Your cart is empty.')} <a href="./catalogo.html">${tr('Ver cursos', 'Browse courses')}</a></li>`;
+        : `<li class="empty">${tr('Tu carrito está vacío.', 'Your cart is empty.')} <a href="./catalog.html">${tr('Ver cursos', 'Browse courses')}</a></li>`;
     $('order-count').textContent = list.length ? tr(`${list.length} ${list.length === 1 ? 'curso' : 'cursos'}`, `${list.length} ${list.length === 1 ? 'course' : 'courses'}`) : '';
     $('order-clear').hidden = list.length < 2;
     $('order-subtotal').textContent = shown(order.subtotal);
@@ -474,7 +474,7 @@ async function refuseCard(error) {
     renderAccount();
 }
 
-const writeLink = (es, en) => `<a href="./#escribenos">${tr(es, en)}</a>`;
+const writeLink = (es, en) => `<a href="./#write-to-us">${tr(es, en)}</a>`;
 
 const loadProblem = () => `<span>${notLoaded === 'account'
     ? tr('No pudimos cargar tu cuenta. Revisa tu conexión y vuelve a intentarlo.', 'We couldn’t load your account. Check your connection and try again.')
@@ -503,7 +503,7 @@ function renderPreviewNote(free) {
 // Las becas de los convenios no se usan aquí, sino en la página de cada curso.
 function renderScholarshipNote(list) {
     if (!$('scholarship-note')) return;
-    const links = list.map((course) => `<a href="./curso.html?curso=${encodeURIComponent(course.id)}#beca">${esc(courseText(course).title)}</a>`);
+    const links = list.map((course) => `<a href="./course.html?course=${encodeURIComponent(course.id)}#scholarship">${esc(courseText(course).title)}</a>`);
     $('scholarship-note').hidden = !list.length;
     $('scholarship-note').innerHTML = `${tr('¿Tienes un código de beca de tu colegio? Úsalo en la página del curso:', 'Do you have a scholarship code from your school? Use it on the course page:')} ${links.join(', ')}.`;
 }
@@ -745,8 +745,8 @@ function showApproved(title, bought, { order, email }) {
     showBox(() => `<p class="demo-approved"><span class="solo-amplio">✓ </span>${esc(title())}${open.length ? ` ${tr('Ya puedes empezar.', 'You can start now.')}` : ''}</p>
         <ul class="co-bought">${bought.map(card).join('')}</ul>
         <div class="demo-actions">${open.length ? `<a class="btn btn-primary btn-small" href="${esc(continueCourse(open[0]).href)}">${tr('Empezar a ver', 'Start watching')}</a>
-        <a class="d-link" href="./campus.html#cursos">${tr('Ir a mis cursos', 'Go to my courses')}</a>` : `<a class="btn btn-primary btn-small" href="./campus.html#cursos">${tr('Ir a mis cursos', 'Go to my courses')}</a>`}
-        <a class="d-link" href="./campus.html#pagos">${tr('Ver mi recibo', 'View my receipt')}</a></div>
+        <a class="d-link" href="./campus.html#courses">${tr('Ir a mis cursos', 'Go to my courses')}</a>` : `<a class="btn btn-primary btn-small" href="./campus.html#courses">${tr('Ir a mis cursos', 'Go to my courses')}</a>`}
+        <a class="d-link" href="./campus.html#billing">${tr('Ver mi recibo', 'View my receipt')}</a></div>
         <p class="co-small co-order">${tr('Pedido', 'Order')} <span class="co-nowrap">${esc(order)}</span> · ${tr('Recibo a nombre de', 'Receipt for')} <strong>${esc(email)}</strong></p>`);
     showEnding();
 }
@@ -876,7 +876,7 @@ function renderSignIn(on) {
         return [tr('Entra para pagar', 'Sign in to pay'), tr('Los cursos quedan en tu cuenta. Tu carrito se guarda y al volver la tarjeta ya está abierta.', 'The courses are added to your account. Your cart is saved, and when you come back the card form is already open.')];
     };
     showBox(on && (() => `<h2 class="co-card-title" tabindex="-1">${words()[0]}</h2><p>${words()[1]}</p>
-        <div class="demo-actions"><a class="btn btn-primary btn-small" href="${loginHref()}">${tr('Iniciar sesión', 'Sign in')}</a>${unconfirmed ? '' : ` <a class="btn btn-outline btn-small" href="${loginHref()}#crear">${tr('Crear cuenta', 'Create account')}</a>`}</div>`));
+        <div class="demo-actions"><a class="btn btn-primary btn-small" href="${loginHref()}">${tr('Iniciar sesión', 'Sign in')}</a>${unconfirmed ? '' : ` <a class="btn btn-outline btn-small" href="${loginHref()}#sign-up">${tr('Crear cuenta', 'Create account')}</a>`}</div>`));
 }
 
 // Si el servidor no contesta en este tiempo, se deja de esperar: el pedido siguiente no puede quedar detrás de uno colgado.
@@ -983,8 +983,8 @@ function showInReview({ order, courses: ids }) {
     showBox(() => `<p class="demo-approved">${tr('Recibimos tu pago y PayPal lo está revisando.', 'We received your payment and PayPal is reviewing it.')}</p>
         <p>${tr('Te damos acceso apenas lo confirme; no vuelvas a pagar.', 'We’ll give you access as soon as they confirm it; don’t pay again.')} ${tr('Pedido', 'Order')} ${esc(order)}:</p>
         <ul>${titles().join('')}</ul>
-        <div class="demo-actions"><a class="btn btn-primary btn-small" href="./campus.html#cursos">${tr('Ir a mis cursos', 'Go to my courses')}</a>
-        <a class="btn btn-outline btn-small" href="./#escribenos">${tr('Escríbenos', 'Write to us')}</a></div>`);
+        <div class="demo-actions"><a class="btn btn-primary btn-small" href="./campus.html#courses">${tr('Ir a mis cursos', 'Go to my courses')}</a>
+        <a class="btn btn-outline btn-small" href="./#write-to-us">${tr('Escríbenos', 'Write to us')}</a></div>`);
     showEnding();
 }
 

@@ -8,6 +8,8 @@ import { isStaff } from '../policies/StaffPolicy.js';
 import { badRequest, conflict, forbidden, networkOf, tooMany, unauthorized, HttpError } from '../lib/http.js';
 import { hashPassword, verifyPassword, newId, sha256 } from '../lib/crypto.js';
 import { takeAttempt, undoAttempt, clearAttempts, ensureAttemptsLeft } from '../lib/auth.js';
+import { isMinor, isWaiting, yearsAfter } from '../lib/age.js';
+import { ageFor } from './ConsentService.js';
 import { Organization } from '../models/Organization.js';
 import { User } from '../models/User.js';
 import { Session } from '../models/Session.js';
@@ -39,16 +41,22 @@ export function missingDetails(user) {
     return [
         !(user.first_name && user.last_name) && 'name',
         !user.country && 'country',
-        !user.adult_confirmed_at && 'adult',
+        !user.adult_confirmed_at && !isMinor(user) && 'adult',
         user.terms_version !== TERMS_VERSION && 'terms'
     ].filter(Boolean);
 }
 
 // Datos de la propia cuenta, con lo que falta completar.
 // `termsCurrent`: ya aceptó las condiciones vigentes, así que al pagar no se le piden otra vez.
-export const publicUser = (user) => ({ ...User.toPublic(user), missing: missingDetails(user), termsCurrent: user.terms_version === TERMS_VERSION });
+export const publicUser = (user) => ({ ...User.toPublic(user), missing: missingDetails(user), termsCurrent: user.terms_version === TERMS_VERSION, ...(isMinor(user) ? { minor: true, ...(user.permitted === undefined ? {} : { waiting: isWaiting(user) }) } : {}) });
 
-export async function saveDetails(env, user, data) {
+export async function saveDetails(env, user, { birthDate, invitation, ...data }) {
+    if (birthDate) {
+        // Quien ya había dado su fecha como menor no la cambia por su cuenta.
+        if (user.adult_on && yearsAfter(birthDate, 18) !== user.adult_on) throw conflict('Ya diste tu fecha de nacimiento. Si está mal, escríbenos.');
+        const { adult = false, adultOn = null } = await ageFor(env, birthDate, invitation);
+        Object.assign(data, { confirm_adult: adult, adult_on: adultOn });
+    }
     await User.saveDetailsStatement(env.DB, user.id, data).run();
     return User.find(env.DB, user.id);
 }
@@ -66,6 +74,7 @@ export async function register(env, network, data) {
         return conflict('Ya existe una cuenta con ese correo. Inicia sesión.');
     };
     if (await User.emailTaken(env.DB, data.email)) throw await taken();
+    if (data.birthDate) data.consent = { ...data.consent, adult: false, ...await ageFor(env, data.birthDate, data.invitation) };
     const id = newId();
     const password_hash = await hashPassword(data.password);
     try {

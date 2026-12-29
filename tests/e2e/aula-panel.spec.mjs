@@ -3,7 +3,7 @@
 import { test, expect } from '@playwright/test';
 import { passExam } from './examen.mjs';
 
-const open = async (page, { hash = '#curso/campo/1', progress = [], items = {}, lang = 'es', size = null } = {}) => {
+const open = async (page, { hash = '#course/campo/1', progress = [], items = {}, lang = 'es', size = null } = {}) => {
     if (size) await page.setViewportSize(size);
     await page.addInitScript(([progress, items, lang]) => {
         if (sessionStorage.getItem('prueba')) return;
@@ -110,7 +110,7 @@ for (const many of [2, 40]) {
             const response = await route.fetch();
             await route.fulfill({ response, body: `${await response.text()}\n{ const { lessons } = courses.find((course) => course.id === 'campo'); while (lessons.length < ${many}) lessons.push(['Clase ' + (lessons.length + 1), 'Resumen']); const english = englishCourses.campo[2]; while (english.length < ${many}) english.push(['Lesson ' + (english.length + 1), 'Summary']); }` });
         });
-        await open(page, { hash: `#curso/campo/${many}`, progress: ['campo:0'] });
+        await open(page, { hash: `#course/campo/${many}`, progress: ['campo:0'] });
         await expect(page.locator('.ws-lessons [aria-current="step"]')).toBeInViewport({ ratio: 1 });
         const [main, side] = [await box(page, '.ws-main'), await box(page, '.ws-outline')];
         expect(Math.abs(main.y + main.height - side.y - side.height)).toBeLessThanOrEqual(1);
@@ -136,7 +136,7 @@ test('completar una clase avisa una sola vez, sin tapar el video, los controles 
 });
 
 test('al terminar el curso sale una sola ventana con el certificado, el sello, lo que falta y el curso que sigue', async ({ page }) => {
-    await open(page, { hash: '#curso/campo/2', progress: ['campo:0'] });
+    await open(page, { hash: '#course/campo/2', progress: ['campo:0'] });
     await expect(page.locator('.campus-toast')).toHaveCount(1);
     await page.locator('.toast-close').click();
     await passExam(page);
@@ -150,7 +150,7 @@ test('al terminar el curso sale una sola ventana con el certificado, el sello, l
     await expect(dialog.locator('.ps-visa')).toContainText('Fundamentos de trabajo de campo');
     await expect(dialog).toContainText('Te quedan 2 tareas por entregar. No cambian tu certificado.');
     await expect(dialog).toContainText('Ganaste');
-    await expect(dialog.locator('.fin-next a')).toHaveAttribute('href', /^#catalogo\//);
+    await expect(dialog.locator('.fin-next a')).toHaveAttribute('href', /^#catalog\//);
     await expect(page.locator('.campus-toast')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
@@ -164,13 +164,13 @@ test('al terminar el curso sale una sola ventana con el certificado, el sello, l
 });
 
 test('si queda una clase sin hacer lo dice, y «Siguiente» lleva a ella', async ({ page }) => {
-    await open(page, { hash: '#curso/campo/2' });
+    await open(page, { hash: '#course/campo/2' });
     await expect(page.locator('.ws-actions .is-next')).toHaveText('Ir a la clase 1');
     await finish(page);
     const card = page.locator('#ws-ended');
     await expect(card).toContainText('Te falta la clase 1');
     await expect(card).not.toContainText('Terminaste');
-    await expect(card.locator('.btn-primary')).toHaveAttribute('href', '#curso/campo/1');
+    await expect(card.locator('.btn-primary')).toHaveAttribute('href', '#course/campo/1');
     await expect(page.locator('#finish-dialog')).toHaveCount(0);
     // La tarjeta vive dentro del video y ahí se lee completa, también en un celular.
     await page.setViewportSize({ width: 360, height: 740 });
@@ -223,12 +223,12 @@ test('la pregunta al equipo empieza con el minuto o con la nota, sin pisar lo es
 });
 
 test('un curso que no es suyo muestra qué trae y un solo botón principal', async ({ page }) => {
-    await open(page, { hash: '#curso/biodiversidad/1' });
+    await open(page, { hash: '#course/biodiversidad/1' });
     await expect(page.locator('#view-title')).toHaveText('Observación de biodiversidad');
     await expect(page.locator('.course-door')).toContainText('Abre el 30 de enero de 2027');
     await expect(page.locator('.course-door-plan li')).toHaveCount(2);
-    await expect(page.locator('.course-door .btn-primary:not(.btn-small)')).toHaveAttribute('href', '#catalogo/biodiversidad');
-    await page.goto('/clase.html?curso=biodiversidad&clase=1');
+    await expect(page.locator('.course-door .btn-primary:not(.btn-small)')).toHaveAttribute('href', '#catalog/biodiversidad');
+    await page.goto('/lesson.html?course=biodiversidad&lesson=1');
     await expect(page.locator('.pl-lock-icon svg')).toBeVisible();
     expect(await page.locator('body').innerText()).not.toMatch(/\p{Extended_Pictographic}/u);
 });

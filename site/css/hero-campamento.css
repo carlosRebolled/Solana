@@ -20,7 +20,7 @@
         /* La foto (se cambia en el panel) queda pequeña, abajo a la derecha y sin tapar el botón de ayuda. */
         .home-hero-card { display: block; align-self: end; width: 232px; margin-bottom: 24px; border-radius: 18px; }
         .home-hero-card img { width: 100%; height: auto; min-height: 0; aspect-ratio: 16 / 10; }
-        #cursos { position: relative; margin-top: -48px; border-radius: 48px 48px 0 0; box-shadow: 0 -24px 80px var(--d-shade); }
+        #courses { position: relative; margin-top: -48px; border-radius: 48px 48px 0 0; box-shadow: 0 -24px 80px var(--d-shade); }
     }
 }
 @media print { .home-forest { display: none !important; } }

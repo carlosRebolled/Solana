@@ -81,7 +81,7 @@ export async function index({ el, query }) {
         const found = all.find((item) => item.id === lead.course_id);
         const onSale = buyable(found, paymentsOpen);
         // En esta computadora el enlace sería «localhost», que a la otra persona no le abre.
-        const link = ['localhost', '127.0.0.1'].includes(location.hostname) ? '' : new URL(`./curso.html?curso=${encodeURIComponent(lead.course_id)}`, location.href).href;
+        const link = ['localhost', '127.0.0.1'].includes(location.hostname) ? '' : new URL(`./course.html?course=${encodeURIComponent(lead.course_id)}`, location.href).href;
         composeMail(button, { title: tr(`Escribir a ${lead.name}`, `Write to ${lead.name}`), to: lead.email, name: lead.name, ...leadMail(lead, { onSale, link }), fixed: true, done: onSale && !lead.notified_at ? tr('Marcar como avisado', 'Mark as notified') : '', lead: lead.id }, async (done) => {
             if (!done) return;
             ({ leads } = await Leads.list());
@@ -97,7 +97,7 @@ export async function index({ el, query }) {
         if (!ready.length) return toast(paymentsOpen ? tr('Todavía no hay a quién avisar: esos cursos no se pueden comprar aún.', 'There’s nobody to notify yet: those courses can’t be bought yet.') : tr('Los pagos todavía están apagados: nadie puede comprar el curso. Avísales cuando los enciendas.', 'Payments are still off, so nobody can buy the course. Notify them once you turn payments on.'), false, 'info');
         return notifyEveryone(button, { leads: ready, course, onDone: async () => { ({ leads } = await Leads.list()); picked.clear(); copied = []; update(); } });
     }
-    // Desde el Resumen: «#/interesados?curso=aves&avisar=1».
+    // Desde el Resumen: «#/waitlist?course=aves&notify=1».
     if (query.get('avisar') && canMail) {
         keepAddress(listUrl('interesados', { ...filters }));
         setTimeout(() => { const button = el.querySelector('[data-notify-all]'); if (button) writeAll(button, filters.curso); });

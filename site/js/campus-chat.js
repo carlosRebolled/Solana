@@ -1,6 +1,7 @@
 // Chat del campus con el equipo de Solara: el botón flotante con su ventana y la sección #chat. Hay una sola conversación
 // en la página: es la misma pieza, que pasa de la ventana a la sección, así no se pierde nada de lo escrito.
 // La conversación y su ritmo están en campus-chat-store.js, y el HTML, en campus-chat-view.js.
+import { campusRead } from './addresses.js';
 import { CHAT_HOST } from './chat-host.js';
 import { backend, account } from './data.js';
 import { tr, esc, getSession, onLanguage } from './ui.js';
@@ -57,7 +58,7 @@ export function setupChat(campusTools) {
 }
 
 // Después de dibujar la sección #chat, la conversación pasa a su lugar. También sirve para enlaces que dicen de qué se
-// pregunta: #chat/curso/<id>, #chat/clase/<id>/<n> y #chat/pedido/<id>.
+// pregunta: #chat/course/<id>, #chat/lesson/<id>/<n> y #chat/order/<id>.
 export function chatReady(route) {
     if (!box) return;
     const wanted = inPanel() && !panel.hidden && panel.contains(document.activeElement);
@@ -109,7 +110,7 @@ function build() {
         <header class="chat-head">
             <span class="chat-mark" aria-hidden="true"><img src="./media/solara-flor.png" alt="" width="28" height="28"><span class="solo-celular">${initials(CHAT_HOST.name)}</span></span>
             <div class="chat-who"><h2 id="chat-title"></h2><p class="chat-state" data-chat="state" role="status"></p><p class="chat-now solo-celular" data-chat="now" role="status"></p></div>
-            <a class="chat-call-pill solo-celular" href="#chat/llamada" data-chat-call>${icon('phone')}<span></span></a>
+            <a class="chat-call-pill solo-celular" href="#chat/call" data-chat-call>${icon('phone')}<span></span></a>
             <a class="chat-tool" data-chat="expand" href="#chat">${icon('expand')}</a>
             <button class="chat-tool" data-chat="close" type="button">${icon('close')}</button>
         </header>
@@ -136,7 +137,7 @@ function build() {
                 <span class="sr-only" role="status" data-chat="found"></span>
             </div>
             <div class="chat-foot"><span id="chat-hint" class="chat-hint" data-chat="hint"></span><span id="chat-count" class="chat-letters" data-chat="count" role="status"></span>
-                <a class="chat-link chat-call" href="#chat/llamada" data-chat="call"></a><button type="button" class="chat-link" data-chat-form data-chat="feedback"></button></div>
+                <a class="chat-link chat-call" href="#chat/call" data-chat="call"></a><button type="button" class="chat-link" data-chat-form data-chat="feedback"></button></div>
         </form>`;
     panel = document.createElement('div');
     panel.className = 'chat-panel';
@@ -340,7 +341,7 @@ function setContext(context) { chat.context = context; saveDraft(); chip(); }
 // Si se abre desde una clase o la ficha de un curso, la pregunta empieza con ese tema (se puede quitar).
 function suggest() {
     const aula = document.querySelector('.workspace.aula');
-    const [view, id] = decodeURIComponent(location.hash.slice(1)).split('/');
+    const [view, id] = decodeURIComponent(campusRead(location.hash).slice(1)).split('/');
     const here = readContext(aula ? `lesson:${aula.dataset.course}:${Number(aula.dataset.lesson) + 1}` : ['catalogo', 'curso'].includes(view) && id ? `course:${id}` : '');
     if (chat.draft.trim() || (here && sameContext(here, dismissed))) return;
     setContext(here);

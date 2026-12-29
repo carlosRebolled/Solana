@@ -16,13 +16,13 @@ async function camp(plan = 'essential') {
     const open = async (director) => {
         const { id } = await call('jefa', 'POST', PANEL, { name: `Campamento de ${director}`, plan, seats: 8, contact: '', notes: '', courses: ['campo'] });
         const { invited: [{ link }] } = await call('jefa', 'POST', `${PANEL}/${id}/directors`, { email: `${director}@example.test` });
-        await call(director, 'POST', '/api/me/organizations', { token: link.split('#organizacion/')[1], accept: true });
+        await call(director, 'POST', '/api/me/organizations', { token: link.split('#organization/')[1], accept: true });
         return id;
     };
     const [id, other] = [await open('dora'), await open('eva')];
     const path = `/api/me/organizations/${id}`;
     const seen = async (who = 'dora') => (await call(who, 'GET', path)).organization;
-    await call('luz', 'POST', '/api/me/organizations', { token: (await seen()).link.split('#organizacion/')[1], accept: true });
+    await call('luz', 'POST', '/api/me/organizations', { token: (await seen()).link.split('#organization/')[1], accept: true });
     return {
         env, call, id, path, seen, other,
         ask: (title, who = 'dora') => call(who, 'POST', `${path}/cases`, { title, body: `Pregunta: ${title}` }),

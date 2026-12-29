@@ -24,7 +24,7 @@ const siteData = {
 const createServer = () => ({ state: {}, puts: [], answer: () => null, me: {}, delay: 0, earned: 0, lost: false });
 
 // Un dispositivo: un navegador con su propia sesión (`user`) y su propio almacenamiento.
-async function openDevice(browser, server, user, { page: path = 'catalogo.html', store = {} } = {}) {
+async function openDevice(browser, server, user, { page: path = 'catalog.html', store = {} } = {}) {
     const context = await browser.newContext();
     const device = { context, user, down: false };
     await context.addInitScript((values) => {
@@ -262,7 +262,7 @@ test('una pestaña que quedó con otra cuenta se vuelve a cargar y no guarda en 
     expect(server.state.beto).toEqual({});
     // Si en otra pestaña se cierra la sesión, esta también se vuelve a cargar.
     const other = await device.context.newPage();
-    await other.goto('./catalogo.html');
+    await other.goto('./catalog.html');
     await other.waitForFunction(() => import('./js/data.js').then(() => true));
     await other.evaluate(() => import('./js/backend.js').then(({ logout }) => logout()));
     await expect.poll(owner).toBe(null);
@@ -358,7 +358,7 @@ test('el tiempo de estudio no se cuenta doble con dos pestañas a la vez', async
     const sent = () => server.puts.filter(({ name }) => name === activity).length;
     const device = await openDevice(browser, server, 'ana');
     const other = await device.context.newPage();
-    await other.goto('./catalogo.html');
+    await other.goto('./catalog.html');
     await other.waitForFunction(() => import('./js/data.js').then(() => true));
     server.delay = 300;
     await device.write(activity, { '2026-12-22': { lessons: 0, seconds: 60 } });
@@ -377,7 +377,7 @@ test('al salir de la página se envía lo último, y el tiempo de estudio no se 
     const open = async (path) => { await page.goto(`${server.origin}/${path}`); await page.waitForFunction(() => document.readyState === 'complete' && import('./js/data.js').then(() => true)); };
     const notes = () => page.evaluate(() => Object.keys(localStorage).filter((key) => /^solara-(unsent|tried)/.test(key)));
     try {
-        await open('catalogo.html');
+        await open('catalog.html');
         let seconds = 60;
         // Se va a otra página con el video andando. Las pantallas anotan el último tramo con el aviso «solara:leaving», que
         // llega antes del envío final; si algo se anotara después, sale en la próxima visita.

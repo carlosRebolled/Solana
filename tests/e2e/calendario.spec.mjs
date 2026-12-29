@@ -11,7 +11,7 @@ test.use({ timezoneId: 'America/Costa_Rica' });
 test.beforeEach(({ page }) => page.clock.setFixedTime(NOW));
 
 const item = (id, title, date, extra = {}) => ({ id, kind: 'note', title, date, color: 'sand', ...extra });
-async function open(page, { entries = [], prefs = {}, hash = '#calendario', lang = 'es', call = false } = {}) {
+async function open(page, { entries = [], prefs = {}, hash = '#calendar', lang = 'es', call = false } = {}) {
     await page.addInitScript(([key, list, saved, language]) => {
         if (localStorage.getItem('listo')) return;
         for (const [name, value] of Object.entries({ listo: '1', 'solara-demo-session': '{"account":"demo"}', 'solara-referral-off': '1', 'solara-language': JSON.stringify([language]), 'solara-demo-prefs': JSON.stringify(saved), [key]: JSON.stringify(list) })) localStorage.setItem(name, value);
@@ -159,7 +159,7 @@ test('tareas y llamadas en su día: la llamada deja entrar solo con un enlace se
     await expect(peek.locator('a[href^="javascript"]')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await cell(page, '2026-12-26').locator('.cal-event').first().click();
-    await expect(peek.locator('a[href^="#tarea/"]')).toHaveCount(1);
+    await expect(peek.locator('a[href^="#assignment/"]')).toHaveCount(1);
 });
 
 test('un día con mucho no estira el mes: su lista se desplaza y se llega a lo último', async ({ page }) => {
@@ -221,7 +221,7 @@ test('lo que se agrega en otra pestaña aparece aquí', async ({ page, context }
 
 test('con cuenta, lo propio se guarda en ella y vuelve en otro navegador', async ({ page, browser }) => {
     const server = await mockServer(page, { enrollments: [owned('campo')], purchases: [paid('campo')] });
-    await page.goto('/campus.html#calendario');
+    await page.goto('/campus.html#calendar');
     await day(page, '2026-12-25').click();
     await page.keyboard.type('Caminata');
     await page.keyboard.press('Enter');
@@ -230,7 +230,7 @@ test('con cuenta, lo propio se guarda en ella y vuelve en otro navegador', async
     const again = await other.newPage();
     await again.clock.setFixedTime(NOW);
     await mockServer(again, { enrollments: [owned('campo')], purchases: [paid('campo')], state: server.state });
-    await again.goto('/campus.html#calendario');
+    await again.goto('/campus.html#calendar');
     await expect(cell(again, '2026-12-25')).toContainText('Caminata');
     await other.close();
 });
@@ -258,7 +258,7 @@ test('al imprimir salen los títulos completos, sin botones ni formularios', asy
 for (const [month, weeks] of [['2027-02-10', 4], ['2026-12-23', 5], ['2027-05-12', 6]]) for (const full of [false, true]) test(`mes de ${weeks} semanas ${full ? 'lleno' : 'vacío'}: sin huecos ni desbordes`, async ({ page }) => {
     const prefix = month.slice(0, 8);
     const entries = full ? Array.from({ length: 24 }, (_, index) => item(`f${index}`, `Algo que hacer número ${index}`, `${prefix}${String((index % 12) + 5).padStart(2, '0')}`, { kind: ['note', 'event', 'todo'][index % 3] })) : [];
-    await open(page, { entries, hash: `#calendario/${month}` });
+    await open(page, { entries, hash: `#calendar/${month}` });
     await expect(page.locator('.cal-grid tbody tr')).toHaveCount(weeks);
     for (const [width, height] of [[1440, 900], [1100, 800], [390, 844]]) {
         await page.setViewportSize({ width, height });

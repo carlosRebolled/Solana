@@ -15,7 +15,7 @@ html:root body.campus-ui .work-chip:is([data-tone="soon"], [data-tone="late"])::
 html:root body.campus-ui { --w-warn: #EBB66E; }
 html:root[data-theme="light"] body.campus-ui { --w-warn: #9A4A1C; }
 
-/* ── #tareas ── */
+/* ── #assignments ── */
 html:root body.campus-ui .work-groups { display: grid; gap: 1.25rem; }
 html:root body.campus-ui .work-group { padding: 0; overflow: hidden; }
 html:root body.campus-ui .work-group > h2 { display: flex; align-items: baseline; gap: 0.625rem; margin: 0; padding: 1.125rem 1.5rem 0.875rem; font: 400 1.375rem/1.25 var(--d-font-title); }
@@ -64,7 +64,7 @@ html:root body.campus-ui .work-first .btn { margin-top: 0.75rem; }
     html:root body.campus-ui .work-row > .work-state { justify-items: start; }
 }
 
-/* ── #tarea/<id> ── */
+/* ── #assignment/<id> ── */
 html:root body.campus-ui .work-page.is-task { gap: 1.25rem; }
 html:root body.campus-ui .work-back { display: inline-flex; align-items: center; gap: 0.5rem; justify-self: start; min-height: 1.75rem; font: 600 0.8125rem var(--d-font); text-decoration: none; }
 html:root body.campus-ui .work-back:hover { text-decoration: underline; text-underline-offset: 4px; }

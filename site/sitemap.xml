@@ -2,110 +2,110 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://solarafieldschool.com/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-29</lastmod>
   </url>
   <url>
-    <loc>https://solarafieldschool.com/catalogo</loc>
-    <lastmod>2026-12-28</lastmod>
+    <loc>https://solarafieldschool.com/catalog</loc>
+    <lastmod>2026-12-29</lastmod>
   </url>
   <url>
-    <loc>https://solarafieldschool.com/organizaciones</loc>
-    <lastmod>2026-12-28</lastmod>
+    <loc>https://solarafieldschool.com/organizations</loc>
+    <lastmod>2026-12-29</lastmod>
   </url>
   <url>
     <loc>https://solarafieldschool.com/blog</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-29</lastmod>
   </url>
   <url>
-    <loc>https://solarafieldschool.com/privacidad</loc>
-    <lastmod>2026-12-28</lastmod>
+    <loc>https://solarafieldschool.com/privacy</loc>
+    <lastmod>2026-12-29</lastmod>
   </url>
   <url>
-    <loc>https://solarafieldschool.com/condiciones</loc>
-    <lastmod>2026-12-28</lastmod>
+    <loc>https://solarafieldschool.com/terms</loc>
+    <lastmod>2026-12-29</lastmod>
   </url>
   <url><!-- curso: campo -->
-    <loc>https://solarafieldschool.com/cursos/campo</loc>
-    <lastmod>2026-12-28</lastmod>
-    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/campo"/>
+    <loc>https://solarafieldschool.com/es/courses/fieldwork-fundamentals</loc>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/fieldwork-fundamentals"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/fieldwork-fundamentals"/>
   </url>
   <url><!-- curso: campo -->
     <loc>https://solarafieldschool.com/courses/fieldwork-fundamentals</loc>
-    <lastmod>2026-12-28</lastmod>
-    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/campo"/>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/fieldwork-fundamentals"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/fieldwork-fundamentals"/>
   </url>
   <url><!-- curso: biodiversidad -->
-    <loc>https://solarafieldschool.com/cursos/biodiversidad</loc>
-    <lastmod>2026-12-28</lastmod>
-    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/biodiversidad"/>
+    <loc>https://solarafieldschool.com/es/courses/observing-biodiversity</loc>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/observing-biodiversity"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/observing-biodiversity"/>
   </url>
   <url><!-- curso: biodiversidad -->
     <loc>https://solarafieldschool.com/courses/observing-biodiversity</loc>
-    <lastmod>2026-12-28</lastmod>
-    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/biodiversidad"/>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/observing-biodiversity"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/observing-biodiversity"/>
   </url>
   <url><!-- curso: sendero -->
-    <loc>https://solarafieldschool.com/cursos/sendero</loc>
-    <lastmod>2026-12-28</lastmod>
-    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/sendero"/>
+    <loc>https://solarafieldschool.com/es/courses/reading-the-landscape</loc>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/reading-the-landscape"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/reading-the-landscape"/>
   </url>
   <url><!-- curso: sendero -->
     <loc>https://solarafieldschool.com/courses/reading-the-landscape</loc>
-    <lastmod>2026-12-28</lastmod>
-    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/sendero"/>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/reading-the-landscape"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/reading-the-landscape"/>
   </url>
   <url><!-- curso: leave-no-trace -->
-    <loc>https://solarafieldschool.com/cursos/leave-no-trace</loc>
-    <lastmod>2026-12-28</lastmod>
-    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/leave-no-trace"/>
+    <loc>https://solarafieldschool.com/es/courses/leave-no-trace-and-outdoor-ethics</loc>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/leave-no-trace-and-outdoor-ethics"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/leave-no-trace-and-outdoor-ethics"/>
   </url>
   <url><!-- curso: leave-no-trace -->
     <loc>https://solarafieldschool.com/courses/leave-no-trace-and-outdoor-ethics</loc>
-    <lastmod>2026-12-28</lastmod>
-    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/leave-no-trace"/>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/leave-no-trace-and-outdoor-ethics"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/leave-no-trace-and-outdoor-ethics"/>
   </url>
   <url><!-- curso: forest-school -->
-    <loc>https://solarafieldschool.com/cursos/forest-school</loc>
-    <lastmod>2026-12-28</lastmod>
-    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/forest-school"/>
+    <loc>https://solarafieldschool.com/es/courses/introduction-to-forest-school-and-nature-based-learning</loc>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/introduction-to-forest-school-and-nature-based-learning"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/introduction-to-forest-school-and-nature-based-learning"/>
   </url>
   <url><!-- curso: forest-school -->
     <loc>https://solarafieldschool.com/courses/introduction-to-forest-school-and-nature-based-learning</loc>
-    <lastmod>2026-12-28</lastmod>
-    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/forest-school"/>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/introduction-to-forest-school-and-nature-based-learning"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/introduction-to-forest-school-and-nature-based-learning"/>
   </url>
   <url><!-- curso: liderazgo-outdoor -->
-    <loc>https://solarafieldschool.com/cursos/liderazgo-outdoor</loc>
-    <lastmod>2026-12-28</lastmod>
-    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/liderazgo-outdoor"/>
+    <loc>https://solarafieldschool.com/es/courses/outdoor-leadership-and-team-building-facilitation</loc>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/outdoor-leadership-and-team-building-facilitation"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/outdoor-leadership-and-team-building-facilitation"/>
   </url>
   <url><!-- curso: liderazgo-outdoor -->
     <loc>https://solarafieldschool.com/courses/outdoor-leadership-and-team-building-facilitation</loc>
-    <lastmod>2026-12-28</lastmod>
-    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/liderazgo-outdoor"/>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/outdoor-leadership-and-team-building-facilitation"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/outdoor-leadership-and-team-building-facilitation"/>
   </url>
   <url><!-- curso: gestion-riesgos -->
-    <loc>https://solarafieldschool.com/cursos/gestion-riesgos</loc>
-    <lastmod>2026-12-28</lastmod>
-    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/gestion-riesgos"/>
+    <loc>https://solarafieldschool.com/es/courses/outdoor-risk-management-for-schools-camps-and-youth-programs</loc>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/outdoor-risk-management-for-schools-camps-and-youth-programs"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/outdoor-risk-management-for-schools-camps-and-youth-programs"/>
   </url>
   <url><!-- curso: gestion-riesgos -->
     <loc>https://solarafieldschool.com/courses/outdoor-risk-management-for-schools-camps-and-youth-programs</loc>
-    <lastmod>2026-12-28</lastmod>
-    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/cursos/gestion-riesgos"/>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/outdoor-risk-management-for-schools-camps-and-youth-programs"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/outdoor-risk-management-for-schools-camps-and-youth-programs"/>
   </url>
 </urlset>

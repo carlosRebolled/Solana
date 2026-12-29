@@ -8,6 +8,7 @@ globalThis.localStorage = { getItem: (key) => memory.get(key) ?? null, setItem: 
 globalThis.location = { origin: 'https://demo.test', pathname: '/Solana/admin.html' };
 
 const { organizationsPage, organizationForm, organizationDetail, inviteResult } = await import('../../site/admin/views/organizations.js');
+const { consentsView, rejectForm } = await import('../../site/admin/views/consents.js');
 const { organizationAdvice } = await import('../../site/admin/views/advice.js');
 const { demoRequest: call, startSession } = await import('../../site/admin/models/demo/server.js');
 const store = await import('../../site/admin/models/demo/store.js');
@@ -34,7 +35,7 @@ test('formulario, equipo y enlace de invitación', () => {
     const detail = organizationDetail({ organization: camp(), members: [{ user_id: 'u1', full_name: evil, email: 'a@b.co', role: 'director', joined_at: '2026-12-19T10:00:00Z' }], invitations: [{ email: evil, role: 'staff', expires_at: '2026-12-29T10:00:00Z' }] });
     assert.doesNotMatch(detail, /<img/);
     assert.match(detail, /3 de 15 asientos en uso/);
-    assert.match(inviteResult({ email: 'a@b.co', sent: false, link: 'https://x.test/#organizacion/1' }), /No salió ningún correo/);
+    assert.match(inviteResult({ email: 'a@b.co', sent: false, link: 'https://x.test/#organization/1' }), /No salió ningún correo/);
     assert.match(inviteResult({ email: 'a@b.co', sent: true, link: 'x' }), /Se la enviamos/);
 });
 
@@ -72,7 +73,7 @@ test('demostración: crear, validar, editar, invitar y borrar (o desactivar si y
     await fails(400, 'POST', url, { ...PLAN, seats: 0 });
     await fails(400, 'POST', url, { ...PLAN, plan: 'otro' });
     const { id } = await call('POST', url, PLAN);
-    assert.match((await call('POST', `${url}/${id}/directors`, { email: 'dora@example.test' })).invited[0].link, /#organizacion\//);
+    assert.match((await call('POST', `${url}/${id}/directors`, { email: 'dora@example.test' })).invited[0].link, /#organization\//);
     assert.equal((await call('GET', `${url}/${id}`)).invitations.length, 1);
     await call('PUT', `${url}/${id}`, { ...PLAN, seats: 20 });
     await fails(409, 'PUT', `${url}/demo-org1`, { ...PLAN, seats: 1 });
@@ -130,4 +131,42 @@ test('los enlaces salen en la lista y en el equipo, escapados y con botón de co
     startSession('admin');
     const { invited: [{ link }] } = await call('POST', '/api/admin/organizations/demo-org1/directors', { email: 'dora@example.test' });
     assert.equal((await call('GET', '/api/admin/organizations')).organizations[0].director_link, link);
+});
+
+const consent = (extra = {}) => ({ id: 'p1', user: 'u1', name: `Mia ${evil}`, email: evil, adultOn: '2028-05-04', here: true, state: 'signed', guardian: evil, guardianEmail: evil, mailed: true, sentAt: '2026-12-20T10:00:00Z', expiresAt: '2027-01-03T10:00:00Z', signedAt: '2026-12-21T10:00:00Z', signedName: evil, relation: 'mother', version: '1.0', document: `Texto\n${evil}`, reviewer: null, reviewedAt: null, reason: null, endedAt: null, link: null, ...extra });
+const buttons = (html) => [...html.matchAll(/data-consent-do="([a-z]+)"/g)].map((match) => match[1]);
+
+test('permisos de 16 y 17 años: cada estado con lo que se puede hacer, sin HTML ajeno', () => {
+    const html = consentsView(camp(), [consent()]);
+    assert.doesNotMatch(html + rejectForm(consent()), /<img/);
+    for (const text of ['Por revisar', 'Cumple 18', 'madre', 'Lo que firmó', 'Un correo no prueba quién firmó']) assert.match(html, new RegExp(text));
+    assert.deepEqual(buttons(html), ['approve', 'reject']);
+    for (const [state, expected] of [['sent', ['send']], ['expired', ['send']], ['rejected', ['send']], ['approved', ['reject']], ['declined', []], ['revoked', []], ['canceled', []]]) assert.deepEqual(buttons(consentsView(camp(), [consent({ state })])), expected, state);
+    assert.deepEqual(buttons(consentsView(camp(), [consent({ here: false })])), [], 'quien salió del equipo ya no se aprueba');
+    // Con dos pedidos de la misma persona solo cuenta el último.
+    assert.deepEqual(buttons(consentsView(camp(), [consent({ id: 'nuevo', state: 'sent', sentAt: '2026-12-28T10:00:00Z' }), consent({ state: 'rejected' })])), ['send']);
+    assert.match(consentsView(camp(), []), /no recibe a personas de 16 y 17/);
+    assert.match(consentsView(camp({ minors: true }), []), /Nadie de 16 o 17/);
+    assert.match(organizationsPage({ organizations: [camp({ consents_waiting: 1 })] }), /1 permiso por revisar/);
+    assert.match(organizationForm(), /name="minors"(?![^>]*checked)/, 'empieza apagado');
+});
+
+test('demostración: revisar un permiso, no aprobarlo con motivo y volver a enviarlo', async () => {
+    startSession('admin');
+    const url = '/api/admin/organizations';
+    const seen = async () => (await call('GET', `${url}/demo-org1/consents`)).consents;
+    const waiting = async () => (await call('GET', url)).organizations.find((row) => row.id === 'demo-org1').consents_waiting;
+    const [first] = await seen();
+    assert.deepEqual([first.state, first.here, await waiting()], ['signed', true, 1]);
+    const review = (body) => call('PUT', `${url}/demo-org1/consents/${first.id}`, body);
+    await assert.rejects(review({ action: 'reject' }));
+    await review({ action: 'approve' });
+    assert.equal(await waiting(), 0);
+    await assert.rejects(review({ action: 'approve' }), /ya cambió/);
+    await review({ action: 'reject', reason: 'La familia avisó por teléfono.' });
+    await call('POST', `${url}/demo-org1/consents/${first.id}/send`);
+    assert.deepEqual((await seen()).map((row) => row.state), ['sent', 'rejected']);
+    assert.match((await seen())[0].link, /permission\.html#demo-/);
+    startSession('editor');
+    await assert.rejects(call('GET', `${url}/demo-org1/consents`), (error) => error.status === 403);
 });

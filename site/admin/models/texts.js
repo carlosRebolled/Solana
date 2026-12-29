@@ -1,4 +1,5 @@
 // Modelo de los textos fijos del sitio: los originales se leen de las páginas; los cambios, del ajuste `texts`.
+import { PAGES as FILES } from '../../js/addresses.js';
 import { textsOf } from '../../js/texts.js';
 import { changedMeanwhile, STALE_TEXT } from '../../js/changed-meanwhile.js';
 import { inEnglish } from '../../js/server-messages.js';
@@ -12,7 +13,7 @@ export const PAGES = [
 ];
 
 async function read([page, label]) {
-    const response = await fetch(new URL(page === 'index' ? './' : `./${page}.html`, document.baseURI));
+    const response = await fetch(new URL(page === 'index' ? './' : `./${FILES[page] ?? page}.html`, document.baseURI));
     // Las páginas de un curso o un artículo responden 404 si no se dice cuál, pero traen sus textos.
     const texts = textsOf(new DOMParser().parseFromString(await response.text(), 'text/html'));
     if (!texts.length || !(response.ok || response.status === 404)) throw new Error(tr(`No se pudo leer la página «${label}». Inténtalo de nuevo.`, `The “${label}” page could not be read. Try again.`));

@@ -7,7 +7,7 @@ import { pauseSync } from './campus-sync.js';
 export const ISSUER = 'Solara Field School';
 
 // Página pública donde cualquiera revisa el folio (es el «enlace de la credencial» para LinkedIn).
-export const verifyUrl = (folio) => new URL(`./certificado.html?folio=${encodeURIComponent(folio)}`, location.href).href;
+export const verifyUrl = (folio) => new URL(`./certificate.html?folio=${encodeURIComponent(folio)}`, location.href).href;
 
 // Misma forma que en el servidor: SFS-XXXX-XXXX, con o sin guiones ni espacios.
 export function normalizeFolio(value) {

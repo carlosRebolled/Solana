@@ -1,4 +1,5 @@
 // Vistas de cursos y clases: lista, ficha del curso y formularios.
+import { adminValue } from '../../js/addresses.js';
 import { esc, money, badge, pill, day, duration, fileSize, plural, COURSE_STATUSES, courseState } from '../core/format.js';
 import { launchText, saleOf, schoolToday } from '../../js/course-sale.js';
 import { addressField, field, fieldGroup, select, check, formFoot, head, empty, noMatches, rowMenu, factRow, sections } from '../core/html.js';
@@ -60,9 +61,9 @@ const coursesShown = (courses, { estado = '', escuela = '', nivel = '', falta = 
     && (!nivel || (nivel === 'ninguno' ? !course.level : course.level === nivel)) && (!falta || (falta === 'algo' ? course.missing.length : course.missing.includes(falta))));
 
 // Un curso que todavía no está en el sitio: su página como quedaría, solo para el equipo.
-const previewLink = (course, size = '') => `<a class="adm-btn ghost ${size}" href="./curso.html?curso=${esc(course.id)}&amp;previa=1" target="_blank" rel="noopener" data-preview="${esc(course.id)}">${tr('Vista previa', 'Preview')}${size ? '' : ' ↗'}</a>`;
-const siteLink = (course) => ((course.status === 'published' || course.status === 'coming_soon') && course.on_site !== false ? `./curso.html?curso=${esc(course.id)}` : '');
-const noticeLink = (course) => `#/notificaciones?nuevo=1&curso=${encodeURIComponent(course.id)}`;
+const previewLink = (course, size = '') => `<a class="adm-btn ghost ${size}" href="./course.html?course=${esc(course.id)}&amp;preview=1" target="_blank" rel="noopener" data-preview="${esc(course.id)}">${tr('Vista previa', 'Preview')}${size ? '' : ' ↗'}</a>`;
+const siteLink = (course) => ((course.status === 'published' || course.status === 'coming_soon') && course.on_site !== false ? `./course.html?course=${esc(course.id)}` : '');
+const noticeLink = (course) => `#/notifications?new=1&course=${encodeURIComponent(course.id)}`;
 
 // `canPrice`: puede poner precios. `canNotify`: puede enviar notificaciones.
 export function coursesPage({ courses, schools = [], filters: given = {}, canPrice = true, canNotify = false }) {
@@ -76,10 +77,10 @@ export function coursesPage({ courses, schools = [], filters: given = {}, canPri
     const count = (change) => coursesShown(all, { ...filters, ...change }).length;
     const school = (topic) => inLang(schools.find((item) => item.topic === topic)) || topic || '';
     const lacks = (course) => (course.missing.length
-        ? `<div class="adm-lacks">${pendingDetail(course, covers, canPrice).map((item) => `<a href="#/cursos/${encodeURIComponent(course.id)}?seccion=${item.part}" title="${esc(item.text)}">${pill(MISSING[item.key], 'warn')}<span class="sr-only">: ${tr(`ir a «${esc(item.name)}» de ${esc(inLang(course))}`, `go to “${esc(item.name)}” in ${esc(inLang(course))}`)}</span></a>`).join('')}</div>`
+        ? `<div class="adm-lacks">${pendingDetail(course, covers, canPrice).map((item) => `<a href="#/courses/${encodeURIComponent(course.id)}?section=${adminValue('seccion', item.part)}" title="${esc(item.text)}">${pill(MISSING[item.key], 'warn')}<span class="sr-only">: ${tr(`ir a «${esc(item.name)}» de ${esc(inLang(course))}`, `go to “${esc(item.name)}” in ${esc(inLang(course))}`)}</span></a>`).join('')}</div>`
         : `<span class="adm-muted adm-small">${course.status === 'archived' ? '—' : tr('Completo', 'Complete')}</span>`);
     const row = (course) => {
-        const link = `#/cursos/${encodeURIComponent(course.id)}`;
+        const link = `#/courses/${encodeURIComponent(course.id)}`;
         const title = esc(inLang(course));
         const where = [school(course.topic), levelName(course.level), course.wave && tr(`Ola ${course.wave}`, `Wave ${course.wave}`), course.id].filter(Boolean).join(' · ');
         const menu = `<a class="adm-btn ghost sm" href="${link}/estudiantes">${tr('Ver sus estudiantes', 'View the students')}</a>${canNotify && course.enrollment_count ? `<a class="adm-btn ghost sm" href="${noticeLink(course)}">${tr('Avisar a sus estudiantes', 'Notify the students')}</a>` : ''}${siteLink(course) ? `<a class="adm-btn ghost sm" href="${siteLink(course)}" target="_blank" rel="noopener">${tr('Ver en el sitio', 'View on the site')}</a>` : previewLink(course, 'sm')}<button class="adm-btn ghost sm" type="button" data-duplicate>${tr('Duplicar', 'Duplicate')}</button>`;
@@ -99,7 +100,7 @@ export function coursesPage({ courses, schools = [], filters: given = {}, canPri
         more: moreFilters(filters, ['escuela', 'nivel'], `${schools.length ? filterSelect('escuela', tr('Escuela', 'School'), [['', tr('Todas', 'All')], ...schools.map((item) => [item.topic, inLang(item)])], filters.escuela) : ''}${filterSelect('nivel', tr('Nivel', 'Level'), [['', tr('Todos', 'All')], ...LEVELS, ['ninguno', tr('Sin nivel', 'No level')]], filters.nivel)}`) })}
         ${filterSummary({ section: 'cursos', filters, total: list.length, one: tr('curso', 'course'), many: tr('cursos', 'courses'), live: true, labels: { falta: (value) => (value === 'algo' ? tr('Algo por completar', 'Something missing') : MISSING[value]), escuela: (value) => `${tr('Escuela', 'School')}: ${school(value)}`, nivel: (value) => (value === 'ninguno' ? tr('Sin nivel', 'No level') : tr(`Nivel ${value.toLowerCase()}`, `${levelName(value)} level`)) } })}
         <div class="adm-table-wrap"><table class="adm-table stack is-courses"><thead><tr><th><span class="sr-only">${tr('Imagen', 'Image')}</span></th><th>${tr('Curso', 'Course')}</th><th>${tr('Estado', 'Status')}</th><th class="num">${tr('Precio', 'Price')}</th><th class="num">${tr('Clases', 'Lessons')}</th><th>${tr('Qué falta', 'What’s missing')}</th><th class="num">${tr('Estudiantes', 'Students')}</th><th><span class="sr-only">${tr('Acciones', 'Actions')}</span></th></tr></thead><tbody>
-        ${list.length ? list.map(row).join('') : hasFilters(filters) ? noMatches(8, '#/cursos') : empty(tr('Todavía no hay cursos. Usa «Nuevo curso» para crear el primero.', 'There are no courses yet. Use “New course” to create the first one.'), 8, { name: 'cursos' })}
+        ${list.length ? list.map(row).join('') : hasFilters(filters) ? noMatches(8, '#/courses') : empty(tr('Todavía no hay cursos. Usa «Nuevo curso» para crear el primero.', 'There are no courses yet. Use “New course” to create the first one.'), 8, { name: 'cursos' })}
         </tbody></table></div>`;
 }
 
@@ -132,7 +133,7 @@ export const courseFields = (course, { schools, images, logos = [], canPrice = t
 
 export const newCourseForm = (options) => `<form novalidate class="course-new"><h2>${tr('Nuevo curso', 'New course')}</h2><div class="adm-form">
     ${courseFields({}, options)}
-    ${fieldGroup(tr('Dirección (opcional)', 'Address (optional)'), addressField(tr('Dirección del curso', 'The course’s address'), tr('Sale del título; cámbiala si quieres. Va en la dirección de la página: /cursos/<dirección>. Solo minúsculas, números y guiones. No se puede cambiar después.', 'It comes from the title; change it if you like. It’s part of the page’s web address: /courses/<address>. Lowercase letters, numbers and hyphens only. It can’t be changed later.'), { wide: true }))}</div>${formFoot(tr('Crear curso', 'Create course'))}</form>`;
+    ${fieldGroup(tr('Dirección (opcional)', 'Address (optional)'), addressField(tr('Dirección del curso', 'The course’s address'), tr('Sale del título; cámbiala si quieres. Va en la dirección de la página: /course?course=<dirección>. Solo minúsculas, números y guiones. No se puede cambiar después.', 'It comes from the title; change it if you like. It’s part of the page’s web address: /course?course=<address>. Lowercase letters, numbers and hyphens only. It can’t be changed later.'), { wide: true }))}</div>${formFoot(tr('Crear curso', 'Create course'))}</form>`;
 
 // Una copia: qué pasa y qué no, antes de crearla.
 export const copyCourseText = (course, canPrice) => tr(
@@ -175,8 +176,8 @@ export const COURSE_PARTS = ['.adm-head', '#course-facts', '#course-note', '.adm
 
 // `options`: escuelas, imágenes y permisos; `courses`: todos, para saber si otro usa la misma portada; `back`: la lista como se dejó.
 export function coursePage({ course, lessons, enrollments, completions }, options) {
-    const { canPrice = true, canNotify = false, canWork = false, canSee = true, workCount = '…', courses = [], back = '#/cursos' } = options;
-    const base = `#/cursos/${encodeURIComponent(course.id)}`;
+    const { canPrice = true, canNotify = false, canWork = false, canSee = true, workCount = '…', courses = [], back = '#/courses' } = options;
+    const base = `#/courses/${encodeURIComponent(course.id)}`;
     const open = lessons.filter((lesson) => lesson.status !== 'draft'); // las que ven los estudiantes
     const withVideo = lessons.filter((lesson) => lesson.video_key).length;
     const missing = open.filter((lesson) => !lesson.video_key).length;

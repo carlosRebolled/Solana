@@ -22,6 +22,7 @@ export function organizationRequest(body) {
         seats,
         active: onOff(body.active, { field: 'active' }),
         ends_at: isoDate(body.ends_at, { field: 'ends_at' }),
+        minors: body.minors === undefined ? 0 : onOff(body.minors, { field: 'minors' }),
         notes: optionalText(body.notes, { field: 'notes', max: 1000 }),
         ...(body.courses === undefined ? {} : { courses: ids(body.courses, 'courses', MAX_COURSES) })
     };

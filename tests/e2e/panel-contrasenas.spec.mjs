@@ -21,7 +21,7 @@ async function fillPerson(page, email) {
 
 test('nuevo colaborador con su contraseña: se genera, se ve, se copia y no se vuelve a ver', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await openPanel(page, 'admin', '#/personas');
+    await openPanel(page, 'admin', '#/people');
     await page.locator('[data-new-team]').click();
     await fillPerson(page, 'nora@ejemplo.test');
     const input = box(page).locator('[name="password"]');
@@ -55,17 +55,17 @@ test('nuevo colaborador con su contraseña: se genera, se ve, se copia y no se v
 });
 
 test('cuenta nueva con un enlace: sigue ahí como segunda opción', async ({ page }) => {
-    await openPanel(page, 'admin', '#/personas');
+    await openPanel(page, 'admin', '#/people');
     await page.locator('#new-user').click();
     await fillPerson(page, 'enlace@ejemplo.test');
     await box(page).getByText('Que la persona la elija con un enlace').click();
     await expect(box(page).locator('[name="password"]')).toBeHidden();
     await box(page).locator('[type="submit"]').click();
-    await expect(box(page).locator('#invite-text')).toContainText('restablecer=');
+    await expect(box(page).locator('#invite-text')).toContainText('reset=');
 });
 
 test('ficha: cambiar la contraseña de otra persona sin enlace; queda en el registro sin la contraseña', async ({ page }) => {
-    await openPanel(page, 'admin', '#/personas/demo-u1');
+    await openPanel(page, 'admin', '#/people/demo-u1');
     const card = page.locator('#user-password');
     await card.locator('[type="submit"]').click();
     await expect(card.locator('.adm-error')).toHaveText('Escribe una contraseña o usa «Generar».');
@@ -82,9 +82,9 @@ test('ficha: cambiar la contraseña de otra persona sin enlace; queda en el regi
     await expect(card.locator('[name="password"]')).toHaveValue('');
     // El enlace se conserva debajo y en el menú.
     await card.locator('[data-reset-link]').click();
-    await expect(box(page).locator('input')).toHaveValue(/restablecer=/);
+    await expect(box(page).locator('input')).toHaveValue(/reset=/);
     await page.keyboard.press('Escape');
-    await page.evaluate(() => { location.hash = '#/registro'; });
+    await page.evaluate(() => { location.hash = '#/activity'; });
     await expect(page.locator('.adm-table')).toContainText('Cambió la contraseña de');
     await expect(page.locator('.adm-table')).not.toContainText(password);
 });
@@ -95,7 +95,7 @@ test('dar un rol del equipo a una cuenta sin confirmar: la contraseña se pone e
         const { load, save } = await import('./admin/models/demo/store.js');
         load().users.find((user) => user.id === 'demo-u1').email_verified = false;
         save();
-        location.hash = '#/personas/demo-u1';
+        location.hash = '#/people/demo-u1';
     });
     const form = page.locator('#user-form');
     const extra = page.locator('#role-password');
@@ -110,14 +110,14 @@ test('dar un rol del equipo a una cuenta sin confirmar: la contraseña se pone e
     const password = await extra.locator('input').inputValue();
     await form.locator('.adm-form-foot [type="submit"]').click();
     await expect(box(page).locator('#password-shown')).toHaveText(password);
-    await expect(box(page)).not.toContainText('restablecer=');
+    await expect(box(page)).not.toContainText('reset=');
     await page.keyboard.press('Escape');
     await expect(extra).toBeHidden();
     await expect(form.locator('[name="role"]')).toHaveValue('editor');
 });
 
 test('poner a alguien como colaborador y cambiarle la contraseña: un solo campo y un solo «Guardar»', async ({ page }) => {
-    await openPanel(page, 'admin', '#/personas/demo-u1');
+    await openPanel(page, 'admin', '#/people/demo-u1');
     const form = page.locator('#user-form');
     const extra = page.locator('#role-password');
     const card = page.locator('#user-password');
@@ -161,7 +161,7 @@ test('«Mi cuenta» en los dos roles: desde el menú y con el teclado, sin salir
     await expect(page.locator('#adm-main h1')).toHaveText('Blog');
 
     // Administración: su propia ficha lleva a la misma ventana, no a la caja de otras personas.
-    await openPanel(page, 'admin', '#/personas/demo-admin');
+    await openPanel(page, 'admin', '#/people/demo-admin');
     await expect(page.locator('#user-password-form')).toHaveCount(0);
     await page.locator('#user-password [data-account]').click();
     await expect(box(page).locator('h2')).toHaveText('Mi cuenta');
@@ -171,7 +171,7 @@ for (const theme of ['dark', 'light', 'black', 'brown']) {
     test(`celular, ${theme}: «Mi cuenta» y la caja de contraseña caben, con la letra normal y grande`, async ({ page }) => {
         await page.setViewportSize({ width: 360, height: 760 });
         await page.addInitScript((value) => localStorage.setItem('solara-theme', value), theme);
-        await openPanel(page, 'admin', '#/personas/demo-u1');
+        await openPanel(page, 'admin', '#/people/demo-u1');
         await press(page.locator('#user-password'), 'make');
         for (const zoom of ['1', '1.75']) {
             await page.evaluate((value) => document.documentElement.style.setProperty('zoom', value), zoom);
@@ -199,7 +199,7 @@ test.describe('en inglés', () => {
     test('todo sale en inglés, también la contraseña generada y los errores', async ({ page }) => {
         await page.goto('/admin.html?demo=admin');
         await expect(page.locator('#adm-who')).toContainText('My account');
-        await page.evaluate(() => { location.hash = '#/personas/demo-u1'; });
+        await page.evaluate(() => { location.hash = '#/people/demo-u1'; });
         const card = page.locator('#user-password');
         await card.locator('[name="password"]').fill('short-1');
         await card.locator('[type="submit"]').click();
@@ -234,7 +234,7 @@ test.describe('con servidor', () => {
             await route.fulfill({ status, json });
         });
         await page.goto('about:blank');
-        await page.goto('/admin.html#/panel');
+        await page.goto('/admin.html#/overview');
         await page.locator('#adm-who [data-account]').click();
         await expect(box(page).locator('h2')).toHaveText('Mi cuenta');
         return server;

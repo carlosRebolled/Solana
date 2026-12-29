@@ -6,7 +6,7 @@ const ask = (page) => page.locator('dialog[open] .ask-actions');
 async function openPerson(page, id) {
     await page.goto('/admin.html?demo=admin');
     await expect(page.locator('#adm-main h1')).toContainText('Hola');
-    await page.evaluate((value) => { location.hash = value; }, `#/personas/${id}`);
+    await page.evaluate((value) => { location.hash = value; }, `#/people/${id}`);
     await expect(page.locator('#enrollment-list')).toBeVisible();
 }
 

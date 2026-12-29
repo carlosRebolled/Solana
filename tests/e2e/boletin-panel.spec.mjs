@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => { if (!localStorage.getItem('solara-lang')) localStorage.setItem('solara-lang', 'es'); });
     await page.goto('/admin.html?demo=admin');
     await expect(page.locator('#adm-main h1')).toBeVisible();
-    await page.evaluate(() => { location.hash = '#/interesados?ver=boletin'; });
+    await page.evaluate(() => { location.hash = '#/waitlist?view=newsletter'; });
     await expect(page.locator('.letter-auto')).toBeVisible();
 });
 

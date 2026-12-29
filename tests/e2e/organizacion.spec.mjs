@@ -6,7 +6,7 @@ import { answerAsk } from './ask.mjs';
 
 const ORG = '7a1b2c3d-1111-4222-8333-444455556666';
 const TOKEN = 'invitacion-de-prueba-1234567890';
-const LINK = `https://solara.test/campus.html#organizacion/${TOKEN}`;
+const LINK = `https://solara.test/campus.html#organization/${TOKEN}`;
 const json = (body) => ({ status: 200, json: body });
 const fails = (status, message) => ({ status, json: { error: { code: 'error', message } } });
 
@@ -56,7 +56,7 @@ test.use({ locale: 'es-CR' });
 test.beforeEach(({ page }) => page.addInitScript(() => { if (!localStorage.getItem('solara-language')) localStorage.setItem('solara-language', '["es"]'); }));
 
 test('sin organización, el menú no la muestra y la sección lo dice', async ({ page }) => {
-    await open(page, '#organizacion');
+    await open(page, '#organization');
     await expect(link(page)).toBeHidden();
     await expect(page.locator('#org-body')).toContainText('no está en el equipo de ninguna organización');
 });
@@ -64,7 +64,7 @@ test('sin organización, el menú no la muestra y la sección lo dice', async ({
 test('quien dirige invita por correo, copia el enlace si no salió, cambia permisos y saca a alguien', async ({ page }) => {
     const answer = await answerAsk(page);
     const { routes, organizations } = camp();
-    const server = await open(page, '#organizacion', { routes, organizations });
+    const server = await open(page, '#organization', { routes, organizations });
     await expect(link(page)).toBeVisible();
     await expect(page.locator('#view-title')).toHaveText('Campamento <Roble>');
     await expect(page.locator('.campus-sub')).toContainText('1 de 15 asientos en uso');
@@ -92,7 +92,7 @@ test('quien dirige invita por correo, copia el enlace si no salió, cambia permi
 test('quien dirige asigna un curso a unas personas o a todas, con fecha, y confirma antes de quitarlo', async ({ page }) => {
     const answer = await answerAsk(page);
     const { routes, organizations } = camp();
-    const server = await open(page, '#asignaciones', { routes, organizations });
+    const server = await open(page, '#assign', { routes, organizations });
     const course = page.locator('.org-track [data-course="biodiversidad"]');
     const saved = () => server.calls.filter((call) => call.key.endsWith('/courses/biodiversidad')).at(-1).body;
     await expect(course).toContainText('sin asignar');
@@ -165,7 +165,7 @@ test('el campus de quien dirige: resumen, estudiantes con búsqueda, una persona
 
 test('quien dirige filtra desde el resumen, ordena, prepara un correo y descarga las notas', async ({ page }) => {
     await page.addInitScript(() => { localStorage.setItem('solara-demo-session', '{"account":"demo"}'); localStorage.setItem('solara-campus-space', 'demo-direccion'); });
-    await page.goto('/campus.html#inicio');
+    await page.goto('/campus.html#home');
     await page.locator('.dir-state [data-dir-show="late"]').click();
     const rows = page.locator('[data-student]');
     await expect(rows).toHaveCount(2);
@@ -187,7 +187,7 @@ test('quien dirige filtra desde el resumen, ordena, prepara un correo y descarga
     await expect(page.locator('.org-pace')).toHaveText('Le falta 1 clase y quedan 5 días.');
     await page.getByRole('link', { name: /^Siguiente:/ }).click();
     await expect(page.locator('#view-title')).not.toHaveText('Lena K.');
-    await page.goto('/campus.html#calificaciones');
+    await page.goto('/campus.html#grades');
     const waiting = page.waitForEvent('download');
     await page.locator('[data-dir-file="grades"]').click();
     const file = await waiting;
@@ -199,7 +199,7 @@ test('quien dirige filtra desde el resumen, ordena, prepara un correo y descarga
 
 test('las fechas de los cursos asignados salen en el calendario del campus del equipo', async ({ page }) => {
     await page.addInitScript(() => { localStorage.setItem('solara-demo-session', '{"account":"demo"}'); localStorage.setItem('solara-campus-space', 'demo-equipo'); });
-    await page.goto('/campus.html#calendario');
+    await page.goto('/campus.html#calendar');
     await expect(page.locator('#campus-main')).toContainText('Fecha límite del curso');
 });
 
@@ -212,15 +212,15 @@ test('el campus del estudiante de un equipo empieza por su curso asignado y no a
     // Lo que falta para el certificado: las clases y el examen, no la bitácora.
     await expect(page.locator('.team-steps li')).toHaveCount(2);
     await expect(page.locator('.org-nav [data-view="calificaciones"]:visible')).toHaveCount(0);
-    await page.goto('/campus.html#calificaciones');
+    await page.goto('/campus.html#grades');
     await expect(page.locator('#org-body')).toContainText('es de quien dirige la organización');
 });
 
 test('se cambia entre el campus de la organización y el personal, y se recuerda', async ({ page }) => {
     const { routes, organizations } = camp();
-    await open(page, '#estudiantes', { routes, organizations });
+    await open(page, '#students', { routes, organizations });
     await page.locator('#campus-space').selectOption('personal');
-    await expect(page).toHaveURL(/#inicio$/);
+    await expect(page).toHaveURL(/#home$/);
     await expect(page.locator('#campus-nav')).toBeVisible();
     await expect(page.locator('#campus-nav [data-view="catalogo"]')).toBeVisible();
     await page.reload();
@@ -233,7 +233,7 @@ test('se cambia entre el campus de la organización y el personal, y se recuerda
 
 test('en la demostración se ven los dos campus con un equipo de ejemplo', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('solara-demo-session', '{"account":"demo"}'));
-    await page.goto('/campus.html#inicio');
+    await page.goto('/campus.html#home');
     await expect(page.locator('#campus-nav')).toBeVisible();
     await page.locator('#campus-space').selectOption('demo-direccion');
     await expect(page.locator('.dir-box:has(#dir-attention)')).toContainText('Theo L.');
@@ -243,7 +243,7 @@ test('en la demostración se ven los dos campus con un equipo de ejemplo', async
 
 test('con el plan vencido el equipo ve sus cursos en pausa, sin botón para abrirlos', async ({ page }) => {
     const { routes, organizations } = camp('staff', { open: false, pausesAt: '2026-12-15T12:00:00.000Z' });
-    await open(page, '#organizacion', { routes, organizations, enrollments: [] });
+    await open(page, '#organization', { routes, organizations, enrollments: [] });
     await expect(page.locator('.org-closed')).toContainText('están en pausa');
     await expect(page.locator('.org-track [data-course="campo"]')).toContainText('2 de 4 clases');
     await expect(page.locator('.org-track .btn')).toHaveCount(0);
@@ -252,19 +252,19 @@ test('con el plan vencido el equipo ve sus cursos en pausa, sin botón para abri
 test('el equipo ve quién dirige y qué se ve de su cuenta, y puede salir', async ({ page }) => {
     await answerAsk(page);
     const { routes, organizations } = camp('staff');
-    await open(page, '#organizacion', { routes, organizations });
+    await open(page, '#organization', { routes, organizations });
     await expect(page.locator('.org-sees')).toContainText('No ven tus chats');
     await expect(page.locator('#org-body')).not.toContainText('luis@example.com');
     await expect(page.locator('.org-track')).toContainText('Diseño <de> campo');
     await expect(page.locator('.org-track')).toContainText('2 de 4 clases');
     await page.locator('[data-org-leave]').click();
-    await expect(page).toHaveURL(/#inicio$/);
+    await expect(page).toHaveURL(/#home$/);
     await expect(link(page)).toBeHidden();
 });
 
 test('la invitación pide aceptar lo que se verá y lleva al equipo', async ({ page }) => {
     const { routes, organizations } = camp('staff');
-    await open(page, `#organizacion/${TOKEN}`, { routes: {
+    await open(page, `#organization/${TOKEN}`, { routes: {
         ...routes,
         [`GET /api/organizations/invitations/${TOKEN}`]: () => json({ invitation: { name: 'Campamento <Roble>', role: 'staff', open: true, full: false } }),
         'POST /api/me/organizations': (body, server) => { server.organizations = organizations; return json({ id: ORG, already: false }); }
@@ -274,14 +274,14 @@ test('la invitación pide aceptar lo que se verá y lleva al equipo', async ({ p
     await expect(page.locator('#org-status')).toHaveText('Marca la casilla para unirte.');
     await page.locator('#org-join [name="accept"]').check();
     await page.locator('#org-join [type="submit"]').click();
-    await expect(page).toHaveURL(new RegExp(`#organizacion/${ORG}$`));
+    await expect(page).toHaveURL(new RegExp(`#organization/${ORG}$`));
     await expect(page.locator('#org-directors')).toBeVisible();
     await expect(link(page)).toBeVisible();
 });
 
 test('una invitación vencida, un equipo lleno y un plan inactivo se explican', async ({ page }) => {
     let answer = fails(404, 'Esta invitación ya no sirve.');
-    await open(page, `#organizacion/${TOKEN}`, { routes: { [`GET /api/organizations/invitations/${TOKEN}`]: () => answer } });
+    await open(page, `#organization/${TOKEN}`, { routes: { [`GET /api/organizations/invitations/${TOKEN}`]: () => answer } });
     await expect(page.locator('#org-body [role="alert"]')).toBeVisible();
     answer = json({ invitation: { name: 'Roble', role: 'staff', open: true, full: true } });
     await page.locator('[data-org-retry]').click();
@@ -296,7 +296,7 @@ test('sin sesión, el acceso dice quién invita y empieza por crear la cuenta', 
     await mockServer(page, { user: null, routes: { [`GET /api/organizations/invitations/${TOKEN}`]: () => json({ invitation: { name: 'Campamento <Roble>', role: 'staff', open: true, full: false } }) } });
     const html = readFileSync(new URL('../../site/login.html', import.meta.url), 'utf8').replace('<meta charset="utf-8">', '<meta charset="utf-8">\n    <meta name="solara-env" content="production">');
     await page.route('**/login.html*', (route) => route.fulfill({ body: html, contentType: 'text/html; charset=utf-8' }));
-    await page.goto(`/campus.html#organizacion/${TOKEN}`);
+    await page.goto(`/campus.html#organization/${TOKEN}`);
     await expect(page).toHaveURL(/login\.html/);
     await expect(page.locator('.auth-team')).toContainText('Campamento <Roble> te invitó a su equipo');
     await expect(page.locator('#signup-first')).toBeVisible();
@@ -330,7 +330,7 @@ test('quien dirige marca a varias personas: les recuerda, las pone en un grupo y
     await page.locator('[data-many="course"]').click();
     await page.locator('.remind-dialog [value="biodiversidad"]').check();
     await page.locator('.remind-dialog [type="submit"]').click();
-    await expect(page).toHaveURL(/#asignaciones$/);
+    await expect(page).toHaveURL(/#assign$/);
     await expect(page.locator('#org-assign [name="person"]:checked')).toHaveCount(2);
     // Un grupo se marca de una vez.
     await page.locator('[data-org-group="Trail guides"]').click();
@@ -402,7 +402,7 @@ test('el equipo marca «Enterado», reparte sus clases en el calendario y descar
 test('un aviso llega por el servidor con su texto escapado y se marca con su propia ruta', async ({ page }) => {
     const { team, routes, organizations } = camp('staff', { notices: [{ id: 'aviso-1', title: 'Hora <b>nueva</b>', body: 'Uno\nDos', readAt: null }] });
     routes[`PUT /api/me/organizations/${ORG}/notes/aviso-1/read`] = () => { team.notices[0].readAt = '2026-12-21T12:00:00.000Z'; return json({ ok: true }); };
-    await open(page, `#organizacion/${ORG}`, { routes, organizations });
+    await open(page, `#organization/${ORG}`, { routes, organizations });
     await expect(page.locator('#org-body')).toContainText('Hora <b>nueva</b>');
     await page.locator('[data-notice-read]').click();
     await expect(page.locator('.notice-seen')).toContainText('Ya leídos (1)');
@@ -410,7 +410,7 @@ test('un aviso llega por el servidor con su texto escapado y se marca con su pro
 
 test('una organización nueva ve sus primeros pasos y los puede ocultar', async ({ page }) => {
     const { routes, organizations } = camp('director', { track: TRACK.map((course) => ({ ...course, dueOn: null })) });
-    await open(page, '#inicio', { routes, organizations });
+    await open(page, '#home', { routes, organizations });
     const start = page.locator('.dir-box:has(#dir-start)');
     await expect(start).toContainText('2 de 5 listos');
     await start.locator('[data-season="open"]').click();
@@ -438,7 +438,7 @@ test('la lista de correos sale de un archivo, sin repetir ni volver a invitar a 
     const sent = [];
     const invite = routes[`POST /api/me/organizations/${ORG}/invitations`];
     routes[`POST /api/me/organizations/${ORG}/invitations`] = (body, ...rest) => { sent.push(body.emails.length); return invite(body, ...rest); };
-    await open(page, `#organizacion/${ORG}`, { routes, organizations });
+    await open(page, `#organization/${ORG}`, { routes, organizations });
     const file = (text) => ({ name: 'equipo.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
     await page.locator('#org-list').setInputFiles(file('Nombre;Teléfono\nSin correo;8888'));
     await expect(page.locator('#org-status')).toContainText('No encontramos correos');
@@ -457,7 +457,7 @@ test('quien dirige descarga el cartel con el código QR del enlace', async ({ pa
     const file = await waiting;
     expect(file.suggestedFilename()).toBe('solara-cartel.pdf');
     const text = readFileSync(await file.path(), 'latin1');
-    expect(text).toContain('/campus.html#organizacion/demo');
+    expect(text).toContain('/campus.html#organization/demo');
 });
 
 test('el resumen del mes abre el informe de su organización aunque se esté en el campus personal', async ({ page }) => {
@@ -484,7 +484,7 @@ test('quien dirige responde un pedido de ayuda y la respuesta sale por su ruta',
     const { team, routes, organizations } = camp('director', { requests: [{ id: 'pedido-1', person: 'cuenta-2', name: 'Luis Vega', course: 'campo', message: 'Me falta <tiempo>', at: '2026-12-20T12:00:00.000Z' }] });
     let reply = null;
     routes[`PUT /api/me/organizations/${ORG}/requests/pedido-1`] = (body) => { reply = body.reply; team.requests = []; return json({ ok: true }); };
-    await open(page, `#avisos/${ORG}`, { routes, organizations });
+    await open(page, `#team-notices/${ORG}`, { routes, organizations });
     const asked = page.locator('.dir-box:has(#dir-help)');
     await expect(asked).toContainText(/Luis Vega[^]*Diseño <de> campo[^]*Me falta <tiempo>/);
     await asked.locator('[data-answer]').click();
@@ -547,7 +547,7 @@ test('el equipo marca su lista de preparación y sus fechas salen en el calendar
     await expect(page.locator('.dir-box:has(#team-tasks)')).toContainText('Tienes listo 1 de 3');
     await list.getByLabel('Leer el manual del personal').uncheck();
     await expect(page.locator('.dir-box:has(#team-tasks)')).toContainText('Tienes listo 0 de 3');
-    await page.goto('/campus.html#calendario');
+    await page.goto('/campus.html#calendar');
     await expect(page.locator('#campus-main')).toContainText(/Leer el manual del personal\s*Lista de preparación/);
 });
 
@@ -564,11 +564,11 @@ test('en persona: quien dirige marca a quien vio, sale en la matriz del informe,
     await expect(walk).toContainText('3 de 7');
     await walk.getByLabel('Theo L.').uncheck();
     await walk.getByLabel('Jo P.').check();
-    await page.goto('/campus.html#informe');
+    await page.goto('/campus.html#report');
     const matrix = page.locator('.is-matrix');
     await expect(matrix.locator('thead th')).toHaveCount(5);
     await expect(matrix.locator('tbody tr').filter({ hasText: 'Jo P.' })).toContainText(/Atrasado[^]*Comprobado[^]*Pendiente/);
-    await page.goto('/campus.html#inicio');
+    await page.goto('/campus.html#home');
     const [file] = await Promise.all([page.waitForEvent('download'), page.locator('[data-team-dates]').click()]);
     const text = await (await import('node:fs/promises')).readFile(await file.path(), 'utf8');
     expect(text.match(/BEGIN:VEVENT/g).length).toBeGreaterThan(5);
@@ -582,9 +582,9 @@ test('felicitar a quien terminó un curso, y empezar un aviso con una plantilla'
     await expect(page.locator('.campus-toast')).toContainText('Felicitaste a Sam O.');
     await button.click();
     await expect(page.locator('.campus-toast').filter({ hasText: 'Ya habías felicitado' })).toBeVisible();
-    await page.goto('/campus.html#estudiantes/demo-maya');
+    await page.goto('/campus.html#students/demo-maya');
     await expect(page.locator('[data-congrats="demo-maya"]')).toHaveCount(1);
-    await page.goto('/campus.html#avisos');
+    await page.goto('/campus.html#team-notices');
     await page.getByRole('button', { name: 'Día de llegada' }).click();
     await expect(page.locator('#notice-title')).toHaveValue('Tu día de llegada');
     await expect(page.locator('#notice-body')).toHaveValue(/\[hora\]/);
@@ -622,7 +622,7 @@ test('la asesoría: preguntar, responder en una consulta, confirmar un trabajo y
 test('en inglés no queda español', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('solara-language', '["en"]'));
     const { routes, organizations } = camp();
-    await open(page, '#organizacion', { routes, organizations, user: { ...student, language: 'en' } });
+    await open(page, '#organization', { routes, organizations, user: { ...student, language: 'en' } });
     await expect(page.locator('#org-body')).toContainText('1 of 15 seats in use');
     await expect(page.locator('#org-body')).not.toContainText(/equipo|enlace|asiento|correo/i);
     for (const [view, title] of [['inicio', 'Who to talk to'], ['estudiantes', 'Last activity'], ['calificaciones', 'Team average'], ['asignaciones', 'Courses in your track'], ['diplomas', 'Team certificates'], ['informe', 'Who needs help'], ['avisos', 'Write a notice'], ['preparacion', 'What needs to be ready'], ['asesoria', 'Ask Solara']]) {

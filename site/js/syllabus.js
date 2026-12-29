@@ -42,7 +42,7 @@ const form = (course) => {
             <label class="field"><span>${tr('Correo electrónico', 'Email')}</span><input name="email" type="email" autocomplete="email" maxlength="254" required value="${esc(user?.email ?? '')}"></label>
             <label class="notify-trap" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
             <label class="check-field"><input name="marketing" type="checkbox"> <span>${tr('También quiero recibir el boletín de Solara por correo (opcional).', 'I’d also like to receive the Solara newsletter by email (optional).')}</span></label>
-            <p class="muted">${tr('Guardamos tu nombre y tu correo para saber a quién le interesa el curso.', 'We keep your name and email to know who is interested in the course.')} <a href="./privacidad.html">${tr('Política de privacidad', 'Privacy policy')}</a></p>
+            <p class="muted">${tr('Guardamos tu nombre y tu correo para saber a quién le interesa el curso.', 'We keep your name and email to know who is interested in the course.')} <a href="./privacy.html">${tr('Política de privacidad', 'Privacy policy')}</a></p>
             <p class="form-message" id="syllabus-message" role="status" aria-live="polite"></p>
             <button class="d-btn is-primary" type="submit">${tr('Descargar PDF', 'Download PDF')}</button>
         </form>`;

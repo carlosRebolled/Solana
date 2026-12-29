@@ -19,7 +19,7 @@ import { previewing, preview } from './course-preview.js';
 import { setFieldError } from './field-error.js';
 import { shake, working } from './feel.js';
 
-const course = findCourse(document.body.dataset.course ?? params.get('curso'));
+const course = findCourse(document.body.dataset.course ?? params.get('course'));
 // Estado de venta (Próximamente, Early Bird o Disponible) y fecha de lanzamiento en el idioma actual.
 const state = () => saleState(course);
 const language = () => tr('es', 'en');
@@ -66,10 +66,10 @@ function renderProgressCard() {
                 : `${tr('Siguiente', 'Next')}: ${next + 1}. ${esc(lessons[next][0])}`}</small>
         </div>
         <div class="cpc-actions">
-            <a class="d-btn is-primary is-small" href="./campus.html#curso/${course.id}/${target + 1}">${next === -1 ? tr('Repasar', 'Review') : done ? tr(`Continuar clase ${target + 1}`, `Continue lesson ${target + 1}`) : tr(`Empezar clase ${target + 1}`, `Start lesson ${target + 1}`)}</a>
+            <a class="d-btn is-primary is-small" href="./campus.html#course/${course.id}/${target + 1}">${next === -1 ? tr('Repasar', 'Review') : done ? tr(`Continuar clase ${target + 1}`, `Continue lesson ${target + 1}`) : tr(`Empezar clase ${target + 1}`, `Start lesson ${target + 1}`)}</a>
         </div>
         <span class="cpl-bar cd-progress-bar" aria-hidden="true"><span style="width:${percent}%"></span></span>
-        <p class="cpc-note">${backend ? tr('Se guarda en tu cuenta.', 'Saved in your account.') : tr('Se guarda en este navegador.', 'Saved in this browser.')} <a href="./campus.html#progreso">${tr('Hoja de progreso', 'Progress sheet')}</a></p>`;
+        <p class="cpc-note">${backend ? tr('Se guarda en tu cuenta.', 'Saved in your account.') : tr('Se guarda en este navegador.', 'Saved in this browser.')} <a href="./campus.html#progress">${tr('Hoja de progreso', 'Progress sheet')}</a></p>`;
 }
 
 const phone = matchMedia('screen and (max-width: 640px)');
@@ -108,13 +108,13 @@ function renderHero() {
     // Próximamente: la ficha solo muestra lo básico y «Avísame» (ver ui.css).
     $('course-content').dataset.saleState = state();
     const school = schools.find((entry) => entry.topic === course.topic);
-    const path = findPath(params.get('ruta')) ?? pathsForCourse(course.id)[0];
+    const path = findPath(params.get('path')) ?? pathsForCourse(course.id)[0];
     const { title } = courseText(course);
     // El mismo título que tiene escrito la página del curso para los buscadores (scripts/build-seo.mjs).
     setTitle(`${title} | ${tr('Curso en línea', 'Online course')}`);
-    $('course-breadcrumbs').innerHTML = `<li><a href="./catalogo.html">${tr('Cursos', 'Courses')}</a></li>
-        ${school ? `<li><a href="${`./catalogo.html?escuela=${school.id}`}">${esc(t(school.title))}</a></li>` : ''}
-        ${path ? `<li><a href="${`./catalogo.html?ruta=${path.id}`}">${esc(t(path.title))}</a></li>` : ''}`;
+    $('course-breadcrumbs').innerHTML = `<li><a href="./catalog.html">${tr('Cursos', 'Courses')}</a></li>
+        ${school ? `<li><a href="${`./catalog.html?school=${school.id}`}">${esc(t(school.title))}</a></li>` : ''}
+        ${path ? `<li><a href="${`./catalog.html?path=${path.id}`}">${esc(t(path.title))}</a></li>` : ''}`;
     // Estado comercial; la ola de lanzamiento solo si el curso tiene una.
     const wave = course.wave && waves[course.wave] ? ` · ${t(waves[course.wave])}` : '';
     $('course-status').textContent = { available: tr('Curso disponible', 'Course available'), presale: `Early Bird · ${tr('se abre el', 'opens on')} ${launch()}`, soon: `${tr('Próximamente', 'Coming soon')}${wave}` }[state()];
@@ -367,7 +367,7 @@ function setupScholarship() {
         if (!getSession()) {
             showMessage(() => `<span class="enroll-login"><strong>${esc(tr('Para usar tu beca, primero inicia sesión.', 'To use your scholarship, please sign in first.'))}</strong>
                 ${esc(backend ? tr('Si todavía no tienes cuenta, créala: es gratis.', 'If you don’t have an account yet, create one: it’s free.') : '')}
-                <span class="enroll-login-actions"><a class="d-btn is-primary is-small" href="${scholarshipLogin()}">${esc(tr('Iniciar sesión', 'Sign in'))}</a>${backend ? `<a class="d-btn is-ghost is-small" href="${scholarshipLogin()}#crear">${esc(tr('Crear cuenta', 'Create account'))}</a>` : ''}</span></span>`, false, 'scholarship');
+                <span class="enroll-login-actions"><a class="d-btn is-primary is-small" href="${scholarshipLogin()}">${esc(tr('Iniciar sesión', 'Sign in'))}</a>${backend ? `<a class="d-btn is-ghost is-small" href="${scholarshipLogin()}#sign-up">${esc(tr('Crear cuenta', 'Create account'))}</a>` : ''}</span></span>`, false, 'scholarship');
             return;
         }
         open();
@@ -409,13 +409,13 @@ function setupScholarship() {
             ready();
         }
     });
-    // Se llega con «#beca» al volver de iniciar sesión y desde el buscador: sin cuenta, dice que primero hay que entrar.
-    if (location.hash === '#beca' && !owned() && forSale()) {
+    // Se llega con «#scholarship» al volver de iniciar sesión y desde el buscador: sin cuenta, dice que primero hay que entrar.
+    if (location.hash === '#scholarship' && !owned() && forSale()) {
         if (getSession()) open(); else toggle.click();
         toggle.scrollIntoView({ block: 'center' });
     }
 }
-const scholarshipLogin = () => `./login.html?volver=${encodeURIComponent(`./curso.html?curso=${course.id}#beca`)}`;
+const scholarshipLogin = () => `./login.html?next=${encodeURIComponent(`./course.html?course=${course.id}#scholarship`)}`;
 
 function buyNow() {
     if (owned()) {
@@ -446,7 +446,7 @@ function buyNow() {
         message.querySelector('a').focus({ preventScroll: true });
         return;
     }
-    location.href = './pago.html';
+    location.href = './checkout.html';
 }
 
 function renderRelated() {
@@ -487,7 +487,7 @@ function renderPreview() {
         $('main').prepend(ribbon);
     }
     ribbon.setAttribute('aria-label', tr('Vista previa', 'Preview'));
-    ribbon.innerHTML = `<div class="d-wrap"><p><strong>${tr('Vista previa', 'Preview')}</strong> ${course.preview === 'draft' ? tr('Este curso es un borrador: solo el equipo ve esta página.', 'This course is a draft: only the team can see this page.') : tr('Solo el equipo ve esta página.', 'Only the team can see this page.')}</p><a class="d-btn is-ghost is-small" href="./admin.html#/cursos/${encodeURIComponent(course.id)}">${tr('Volver al panel', 'Back to the admin panel')}</a></div>`;
+    ribbon.innerHTML = `<div class="d-wrap"><p><strong>${tr('Vista previa', 'Preview')}</strong> ${course.preview === 'draft' ? tr('Este curso es un borrador: solo el equipo ve esta página.', 'This course is a draft: only the team can see this page.') : tr('Solo el equipo ve esta página.', 'Only the team can see this page.')}</p><a class="d-btn is-ghost is-small" href="./admin.html#/courses/${encodeURIComponent(course.id)}">${tr('Volver al panel', 'Back to the admin panel')}</a></div>`;
     if (state() === 'available' && course.price === null) { $('buy-price').textContent = tr('Precio por definir', 'Price not set yet'); $('sticky-price').textContent = tr('Precio por definir', 'Price not set yet'); }
     for (const id of ['add-course', 'share-course', 'scholarship-toggle', 'scholarship-form', 'buy-soon', 'buy-notify']) $(id)?.setAttribute('hidden', '');
     for (const id of ['buy-now', 'sticky-action']) $(id).disabled = true;
@@ -543,7 +543,7 @@ if (!course && previewing) {
         missing.querySelector('h1').textContent = title;
         missing.querySelector('p').textContent = tr(texts[2], texts[3]);
         const link = missing.querySelector('.page-missing-actions a');
-        link.href = './admin.html#/cursos';
+        link.href = './admin.html#/courses';
         link.textContent = tr('Ir al panel', 'Go to the admin panel');
     });
 }

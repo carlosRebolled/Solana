@@ -32,7 +32,7 @@ export function enterSpace(id) {
 /** Una dirección de una organización abre su espacio, aunque se llegue desde un aviso o un enlace guardado. */
 export function followRoute({ view, rest }) {
     if (DIRECTOR.includes(view)) {
-        // «#informe/<organización>», desde el resumen del mes, abre esa; con varias, no la primera.
+        // «#report/<organización>», desde el resumen del mes, abre esa; con varias, no la primera.
         const asked = teams().find((row) => row.id === rest[0] && row.role === 'director') ?? (directs() ? null : directed());
         if (asked && asked.id !== space()?.id) enterSpace(asked.id);
         return;
@@ -71,6 +71,6 @@ export function setupSpaces(redraw) {
     document.addEventListener('change', (event) => {
         if (event.target.id !== 'campus-space') return;
         enterSpace(event.target.value);
-        if (/^#?(inicio)?$/.test(location.hash)) redraw(); else location.hash = '#inicio';
+        if (/^#?(home)?$/.test(location.hash)) redraw(); else location.hash = '#home';
     });
 }

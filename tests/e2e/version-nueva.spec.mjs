@@ -26,7 +26,7 @@ test('al abrir una sección de la versión nueva, el panel se recarga una sola v
     await publish(page, 'sales');
     let loads = 0;
     page.on('load', () => { loads += 1; });
-    await page.evaluate(() => { location.hash = '#/cupones'; });
+    await page.evaluate(() => { location.hash = '#/coupons'; });
     await expect.poll(() => loads).toBe(1);
     await expect(page.locator('#adm-main h1')).toHaveText('Cupones');
     // Con las piezas mezcladas, la sección no sabría que quien entró puede crear cupones.
@@ -39,7 +39,7 @@ test('si la recarga no basta, no se repite sola: lo dice y deja el botón', asyn
     await publish(page, 'sales', { times: 2 });
     let loads = 0;
     page.on('load', () => { loads += 1; });
-    await page.evaluate(() => { location.hash = '#/cupones'; });
+    await page.evaluate(() => { location.hash = '#/coupons'; });
     await expect(page.locator('#adm-main')).toContainText('Hay una versión nueva del panel');
     expect(loads).toBe(1);
     await page.locator('#adm-retry').click();

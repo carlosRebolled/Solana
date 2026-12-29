@@ -111,9 +111,9 @@ test('aviso a los pendientes: para si se pide, si el servicio llega a su límite
 test('resumen: con los pagos apagados no pide avisar, dice cuánta gente espera', () => {
     const stats = { courses: {}, lessons: { total: 0, withVideo: 0 }, pendingNotices: [{ course: 'campo', title: 'Campo', title_en: 'Field', total: 2 }], activity: [] };
     const page = (paymentsOpen) => dashboardPage({ name: 'Ana', pending: 0, stats: { ...stats, paymentsOpen } });
-    assert.match(page(true), /curso=campo&avisar=1/);
+    assert.match(page(true), /course=campo&notify=1/);
     assert.match(page(false), /Esperan a que se abran los pagos/);
-    assert.doesNotMatch(page(false), /avisar=1/);
+    assert.doesNotMatch(page(false), /notify=1/);
 });
 
 test('textos: agrupados por la parte de la página, con enlace para verla', () => {

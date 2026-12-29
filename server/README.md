@@ -87,7 +87,7 @@ El panel también separa modelo, vista y controlador. Corre en el navegador y ha
 | Vista | `views/` (una por sección) | Funciones que reciben datos y devuelven HTML. Todo texto se escapa. | No llaman a la API ni manejan eventos. |
 | Controlador | `controllers/` (uno por sección) | Pide datos al modelo, muestra la vista y responde a los botones y formularios. | No escribe HTML largo ni URLs de la API. |
 | Compartido | `core/` | Formato de dinero y fechas, campos de formulario, ventanas, avisos y estado de la sesión. | — |
-| Arranque | `app.js` | Acceso, menú y rutas: cada sección (`#/cursos`, `#/personas`…) va a su controlador, que se carga al abrirla. | No importa controladores de secciones de forma fija. |
+| Arranque | `app.js` | Acceso, menú y rutas: cada sección (`#/courses`, `#/people`…) va a su controlador, que se carga al abrirla. | No importa controladores de secciones de forma fija. |
 
 Para agregar una sección: su controlador va en `controllers/`, y `SECTIONS` de `app.js` dice su permiso, cómo se carga (`open: () => import('./controllers/x.js')`) y qué funciones dibujan la lista y la ficha (`list`, `detail`). La dirección del `import()` va escrita completa y con comillas simples: al publicar se le agrega la versión. Si se publica una versión nueva mientras alguien tiene el panel abierto, la sección que abra después llegaría con piezas de las dos versiones: `app.js` lo nota (`mixed()` de `core/state.js`) y recarga la página, o lo avisa si hay algo a medio escribir.
 
@@ -138,15 +138,16 @@ Early Bird tiene una sola fecha, la de lanzamiento. El precio anticipado vale ha
 - **Avisos programados** (`ScheduledNoticeService.js`, tabla de `0018_scheduled_notices.sql`). Salen cuando alguien abre su bandeja, su cuenta o la lista del panel después de la hora, y a más tardar con la tarea diaria. A quién le toca se decide al enviarlo. Hasta 90 días adelante y 30 en espera. Si uno falla, los demás salen igual. Un curso con avisos por salir no se borra (409): primero se cancelan en Notificaciones.
 - **Avisar a una parte del curso.** Quienes no han empezado, van avanzando, se detuvieron (7, 14 o 30 días) o terminaron. Un recordatorio no le llega a la misma persona más de una vez cada 7 días por curso. Tampoco se puede programar para un día en que el curso todavía no esté abierto.
 - **Duplicar.** Un curso, una clase o un artículo se copian siempre en borrador, sin ventas, estudiantes, videos, subtítulos ni archivos. El precio solo lo copia quien puede ponerlo.
-- **Vista previa.** `curso.html?curso=<id>&previa=1` pide `GET /api/admin/courses/:id/preview` (permiso `catalog`). El borrador no sale en `/api/site-data`.
+- **Vista previa.** `course.html?course=<id>&preview=1` pide `GET /api/admin/courses/:id/preview` (permiso `catalog`). El borrador no sale en `/api/site-data`.
 
 ### Páginas para buscadores
 
 El Worker escribe en cada página lo que hay en ese momento en la base (`src/controllers/PageController.js` y `src/services/SeoService.js`):
 
-- **Cursos.** `/cursos/…` y `/courses/…` son las páginas que genera `npm.cmd run seo:build`. Al entregarlas se actualizan el título, la descripción, el precio y los datos estructurados con lo guardado en el panel. Las clases y los demás textos los actualiza el navegador al abrir la página.
-- **Cursos creados en el panel.** No tienen página generada: se ven en `/curso?curso=<id>`, con su propio título, descripción y precio. `/cursos/<id>` y la dirección en inglés, que sale del título en inglés, llevan ahí.
-- **Artículos.** `/articulo?post=<id>` lleva su título, descripción e imagen. En el panel → Blog se pueden escribir un título y una descripción solo para buscadores; si están vacíos, se usan los del artículo.
+- **Cursos.** `/courses/…` y `/es/courses/…` son las páginas que genera `npm.cmd run seo:build`. Al entregarlas se actualizan el título, la descripción, el precio y los datos estructurados con lo guardado en el panel. Las clases y los demás textos los actualiza el navegador al abrir la página.
+- **Direcciones de antes, en español.** `/organizaciones`, `/cursos/campo` y las demás llevan a la de ahora con un 301 y sus parámetros (`PageController.js`, con la tabla de `site/js/addresses.js`). En GitHub Pages lo hace la página corta que queda en cada una.
+- **Cursos creados en el panel.** No tienen página generada: se ven en `/course?course=<id>`, con su propio título, descripción y precio. `/cursos/<id>` y la dirección en inglés, que sale del título en inglés, llevan ahí.
+- **Artículos.** `/article?post=<id>` lleva su título, descripción e imagen. En el panel → Blog se pueden escribir un título y una descripción solo para buscadores; si están vacíos, se usan los del artículo.
 - **Lo que no existe o no está publicado** responde 404 y pide a los buscadores que no lo guarden.
 - **Mapa del sitio.** `/sitemap.xml` parte del archivo generado, quita los cursos que ya no se muestran y agrega los artículos publicados y los cursos creados en el panel.
 
@@ -210,7 +211,7 @@ En el panel, la ficha de cada persona muestra y corrige todos estos datos. Tambi
 Entrar sin contraseña con OpenID Connect (`src/lib/oauth.js`, `src/services/QuickSignInService.js`, `src/controllers/QuickSignInController.js`; migración 0010).
 
 - **Flujo.**
-  1. `GET /api/auth/oauth/<servicio>?volver=…` guarda un «state» de un solo uso (10 minutos) en `oauth_states` y en una cookie temporal (`solara_oauth`), y lleva al servicio.
+  1. `GET /api/auth/oauth/<servicio>?next=…` guarda un «state» de un solo uso (10 minutos) en `oauth_states` y en una cookie temporal (`solara_oauth`), y lleva al servicio.
   2. El servicio vuelve a `/api/auth/oauth/<servicio>/callback`. Apple lo hace con un formulario (POST) desde su sitio; por eso esa ruta está en `CROSS_ORIGIN_ALLOWED`.
   3. El servidor cambia el código por el id_token directamente con el servicio. Revisa emisor, destinatario, vencimiento, nonce y la cookie, y abre la sesión.
 - **Cuentas.**
@@ -219,12 +220,12 @@ Entrar sin contraseña con OpenID Connect (`src/lib/oauth.js`, `src/services/Qui
   - Cada servicio queda en `user_identities`, y la ficha del panel muestra «Cómo entra».
 - **Completa tus datos.**
   - Si a una persona estudiante le falta nombre, país, la confirmación de mayoría de edad o aceptar las condiciones vigentes (`missingDetails` en `AccountService`), `/api/me` lo dice en `user.missing`.
-  - En ese caso el sitio la lleva a `login.html#completar` antes del campus, la clase o el pago, y guarda con `PUT /api/me/details`.
+  - En ese caso el sitio la lleva a `login.html#complete-profile` antes del campus, la clase o el pago, y guarda con `PUT /api/me/details`.
   - El equipo no pasa por este paso.
 - **Activar un servicio.** Un servicio aparece activo en el sitio (`quickSignIn` en `/api/site-data`) solo cuando tiene todas sus claves; si no, sale como «Próximamente». La dirección de regreso que se registra en cada servicio es `https://solarafieldschool.com/api/auth/oauth/<servicio>/callback`. Para probar en tu computadora, abre el sitio con `localhost` y no con `127.0.0.1`: la dirección de regreso tiene que ser igual a la registrada.
   - **Google** (Google Cloud Console → «Google Auth Platform», antes «Pantalla de consentimiento de OAuth»):
     1. Público **Externo** (con «Interno» solo podrían entrar cuentas de @solarafieldschool.com). Nombre «Solara Field School», correo de asistencia info@.
-    2. «Desarrollo de la marca»: página principal, `/privacidad.html` y `/condiciones.html` del dominio, y `solarafieldschool.com` como dominio autorizado.
+    2. «Desarrollo de la marca»: página principal, `/privacy.html` y `/terms.html` del dominio, y `solarafieldschool.com` como dominio autorizado.
     3. «Clientes» → «Crear cliente», tipo **Aplicación web**, con estas direcciones de regreso:
        - `http://localhost:8787/api/auth/oauth/google/callback`
        - `https://solarafieldschool.com/api/auth/oauth/google/callback`
@@ -281,7 +282,7 @@ Migración 0011, `src/models/Certificate.js` y `src/services/CertificateService.
   - El folio tiene la forma `SFS-XXXX-XXXX`, al azar y sin caracteres que se confunden.
   - También se emiten al cargar `GET /api/me/certificates`, por ejemplo para cursos terminados antes de que hubiera folios.
 - **Verificación pública.**
-  - `GET /api/certificates/:folio` y la página `certificado.html?folio=…` muestran solo lo impreso: nombre, curso, clases, fecha y si es válido.
+  - `GET /api/certificates/:folio` y la página `certificate.html?folio=…` muestran solo lo impreso: nombre, curso, clases, fecha y si es válido.
   - Esa página es el «enlace de la credencial» que se manda a LinkedIn.
   - Si la cuenta se borra, el certificado también.
 - **Panel.** En **Personas → ficha → Certificados** se anula un certificado o se vuelve a validar (`PUT /api/admin/certificates/:folio`). La verificación lo muestra como «anulado».
@@ -342,6 +343,13 @@ Migración 0024, `src/models/Organization.js`, `src/services/OrganizationService
 - **Lo que ve quien dirige.** Clases, fecha, notas, temas por reforzar (nota menor que 80 o que la mínima), en qué quedó cada tarea y el certificado, solo de los cursos asignados. Nunca las respuestas, los textos ni los archivos.
 - **En `development`** no sale el correo de invitación: el panel y el campus muestran el enlace para copiarlo.
 - **En la demostración** está la lista del panel con un ejemplo, pero no la sección del campus.
+- **Permiso de 16 y 17 años** (migración 0033, `ConsentService.js`). Está apagado: se activa por organización en «Editar», cuando la persona abogada haya revisado el texto. Con una invitación de esa organización, el registro pide la fecha de nacimiento; de quien es menor solo se guarda el día en que cumple 18 (`users.adult_on`). Al entrar da el correo de su madre, padre o tutor, y pasa esto:
+  1. Sale el correo con el enlace a `permission.html`. Si no hay correo configurado, el enlace solo se ve en el panel, nunca en el campus.
+  2. La familia lee y firma, o dice que no. El servidor guarda una copia de lo firmado, la versión y la fecha.
+  3. Solara lo aprueba o no (con un motivo) en **Organizaciones → Permisos de 16 y 17 años**.
+  4. Se activa la cuenta y recibe los cursos de su equipo.
+
+  Mientras tanto la persona ocupa su asiento, pero su campus solo muestra en qué va (`requireUser` cierra lo demás) y quien dirige ve «Permiso pendiente». La familia puede retirarlo después con el mismo enlace: todo se pausa y el avance se conserva. El texto está en `site/js/consent-text.js`; al cambiarlo, cambia también `CONSENT_VERSION`. Al cumplir 18 ya no hace falta (tarea diaria) y la persona confirma su edad.
 - **Borrar.** Una organización que ya tuvo equipo no se borra: se desactiva.
 
 ### Créditos y referidos
@@ -376,7 +384,7 @@ Una conversación por estudiante (`src/services/ChatService.js`, tablas de `0015
 
 ### Llamadas con el equipo
 
-El equipo publica su horario en el panel → **Llamadas** (`#/llamadas?ver=horario`) y cada estudiante elige una hora libre, o propone hasta tres, desde `campus.html#chat`. Permiso `calls`, de administración y colaboradores; quien colabora no ve correos. Tablas de `0021_calls.sql`.
+El equipo publica su horario en el panel → **Llamadas** (`#/calls?view=hours`) y cada estudiante elige una hora libre, o propone hasta tres, desde `campus.html#chat`. Permiso `calls`, de administración y colaboradores; quien colabora no ve correos. Tablas de `0021_calls.sql`.
 
 - **Una sola cuenta.** El horario, las horas libres, los estados y los textos de los avisos salen de `site/js/call-rules.js`, que usan el servidor, la demostración y las pantallas. `src/services/CallService.js` hace los cambios.
 - **Horas.** El horario se escribe en hora de Costa Rica. Lo demás se guarda en UTC, y cada persona lo ve en la hora de su dispositivo, con la zona escrita.
@@ -410,7 +418,7 @@ Se editan en el panel → Textos del sitio (ajustes `faq` y `testimonials`). Vac
 
 ### Trabajo en equipo
 
-Panel → **Agenda del equipo** (`#/tareas`), y dentro de cada mensaje, conversación, curso y artículo. Permiso `team`, de administración y colaboradores. Las reglas están en `src/services/TeamService.js` y las tablas en `0017_team_desk.sql`. Nada de esto sale hacia el campus ni manda correos.
+Panel → **Agenda del equipo** (`#/tasks`), y dentro de cada mensaje, conversación, curso y artículo. Permiso `team`, de administración y colaboradores. Las reglas están en `src/services/TeamService.js` y las tablas en `0017_team_desk.sql`. Nada de esto sale hacia el campus ni manda correos.
 
 - **Pendientes.** Título, detalle, fecha, responsable y un enlace opcional a un curso, artículo, mensaje o conversación. Cualquiera asigna uno a cualquiera y puede marcarlo como hecho; cada quien edita y borra los suyos, y la administración, todos. Sin responsable, son de todo el equipo. El número del menú es lo pendiente de cada quien.
 - **Agenda** (`GET /api/admin/agenda`, hasta 100 días). Aperturas de cursos, avisos con fecha, artículos, llamadas y pendientes, con el día de Costa Rica. Los borradores sin fecha salen aparte.
@@ -442,7 +450,7 @@ Quizzes, cuestionarios, trabajos escritos y actividades de campo (`src/services/
 - **Avisos en la campana.** Tarea nueva (si se marca al publicar), calificada, devuelta y «vence mañana» (solo a quien no ha entregado). No se envían correos.
 - **Borrar.** Una tarea con entregas no se borra: se archiva. Quien entregó la sigue viendo.
 - **Certificado y créditos.** Las tareas no los cambian.
-- **En el panel.** Se crean en la ficha del curso → **Tareas del curso** y se califican en **Entregas** (`#/entregas`). El editor está en `#/cursos/<curso>/tareas/<id>`. Si un texto está en un solo idioma, el servidor lo copia al otro y el editor lo marca como pendiente de traducir.
+- **En el panel.** Se crean en la ficha del curso → **Tareas del curso** y se califican en **Entregas** (`#/submissions`). El editor está en `#/courses/<curso>/assignments/<id>`. Si un texto está en un solo idioma, el servidor lo copia al otro y el editor lo marca como pendiente de traducir.
 - **Pegar varias preguntas** (`site/admin/core/question-text.js`). Un bloque por pregunta: `*` opción correcta, `-` otra opción, `=` respuesta corta válida, `>` explicación, `(2)` sus puntos, `1-5: Poca, Mucha` una escala e `inglés | español` los dos idiomas.
 
 ### Pasaporte de campo y días de estudio
@@ -900,6 +908,16 @@ ALTER TABLE organization_invitations DROP COLUMN token;
 DELETE FROM d1_migrations WHERE name = '0026_invitation_links.sql';
 ```
 
+**Migración 0033** (`0033_guardian_consent.sql`). Agrega el permiso de 16 y 17 años. Para deshacerla se pierden los permisos firmados, y las cuentas de menores quedarían sin control: antes hay que desactivarlas. Primero la versión anterior del Worker y después, antes que la 0032:
+
+```sql
+DROP TABLE organization_consents;
+ALTER TABLE organization_members DROP COLUMN waiting;
+ALTER TABLE organizations DROP COLUMN minors;
+ALTER TABLE users DROP COLUMN adult_on;
+DELETE FROM d1_migrations WHERE name = '0033_guardian_consent.sql';
+```
+
 **Migración 0032** (`0032_team_in_person.sql`). Agrega quién marca cada cosa de la lista. Para deshacerla, primero la versión anterior del Worker y después, antes que la 0031:
 
 ```sql
@@ -956,7 +974,7 @@ En el panel → Interesados → Boletín (solo administración) se ve quién est
 
 - **Artículo nuevo.** Encendido por defecto. Sale 10 minutos después de publicarse, una sola vez, y también cuando llega la fecha de uno programado. Los de hace más de dos días no se avisan.
 - **Envío.** Por tandas de hasta 40, después de cada cambio y cada 15 minutos (el segundo cron de `wrangler.jsonc`). Siempre deja 100 correos libres del límite diario; lo que no cabe sale al día siguiente, hasta por una semana. Lo que falla se intenta tres veces.
-- **Suscripción y baja.** Al suscribirse llega un correo de confirmación. Todos los correos llevan un enlace a `/blog?baja=…`, que se confirma con un botón y no pide cuenta. Con la sesión abierta, el blog muestra el correo suscrito y un botón para quitarlo.
+- **Suscripción y baja.** Al suscribirse llega un correo de confirmación. Todos los correos llevan un enlace a `/blog?unsubscribe=…`, que se confirma con un botón y no pide cuenta. Con la sesión abierta, el blog muestra el correo suscrito y un botón para quitarlo.
 - **En `development`** no sale nada, igual que los demás correos automáticos.
 
 ## Correos automáticos

@@ -958,7 +958,7 @@ route('POST', '/api/admin/orders/:id/refund', ({ id }, body) => {
 
 // Personas
 const otherActiveAdmins = (data, id) => data.users.filter((user) => user.role === 'admin' && user.status === 'active' && user.id !== id).length;
-const demoLink = () => `${location.origin}${location.pathname.replace(/admin(\.html)?$/, '')}login.html?restablecer=enlace-de-demostracion`;
+const demoLink = () => `${location.origin}${location.pathname.replace(/admin(\.html)?$/, '')}login.html?reset=enlace-de-demostracion`;
 
 route('GET', '/api/admin/users/:id', ({ id }) => {
     authorize('users');
@@ -1194,8 +1194,8 @@ route('DELETE', '/api/admin/mails/:id', ({ id }) => {
 
 // Notificaciones del campus (igual que NotificationController del servidor). La más nueva, primero.
 const NOTICE_LINKS = {
-    none: () => null, courses: () => './campus.html#cursos', course: (course) => `./campus.html#catalogo/${course}`, catalog: () => './campus.html#catalogo',
-    certificates: () => './campus.html#certificados', credits: () => './campus.html#creditos', profile: () => './campus.html#perfil', blog: () => './blog.html'
+    none: () => null, courses: () => './campus.html#courses', course: (course) => `./campus.html#catalog/${course}`, catalog: () => './campus.html#catalog',
+    certificates: () => './campus.html#certificates', credits: () => './campus.html#credits', profile: () => './campus.html#profile', blog: () => './blog.html'
 };
 function noticePeople(data, { audience, course, news }) {
     const active = data.users.filter((user) => user.status === 'active' && (!news || user.marketing_opt_in));

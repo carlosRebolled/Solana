@@ -1,6 +1,7 @@
-// Bandeja de notificaciones del campus: la campana con su ventana, la sección #notificaciones y las filas de «Lo nuevo» en
+// Bandeja de notificaciones del campus: la campana con su ventana, la sección #notifications y las filas de «Lo nuevo» en
 // Inicio. Con servidor, las guarda la cuenta (server/src/controllers/NotificationController.js); en la demostración salen de
 // lo que se hizo en este navegador (campus-inbox-demo.js). Aquí van las filas, los estados y las acciones de las tres.
+import { linkAddress } from './addresses.js';
 import { $, tr, esc, lang, getSession, onLanguage } from './ui.js';
 import { backend, account } from './data.js';
 import { api, isExpired, setUnread, tellOtherTabs, refreshAccount, INBOX_SEEN } from './backend.js';
@@ -21,7 +22,7 @@ const ICON_OF = {
 
 let tools = null; // { icon, ago, toast, inboxChanged }
 let filter = 'all';
-let target = ''; // la que se abrió con #notificaciones/<id>
+let target = ''; // la que se abrió con #notifications/<id>
 let opener = null; // la campana que abrió la ventana
 // Todas las que se conocen y, por filtro, en qué orden van. `phase`: 'idle', 'loading', 'ready' o 'failed'.
 const items = new Map();
@@ -84,7 +85,7 @@ let checking = null;
 let checkedAt = 0;
 // Pregunta si hay algo nuevo. Si no se puede, se calla: se vuelve a intentar solo, y la sección ofrece reintentar.
 export function checkInbox() {
-    if (!tools) return Promise.resolve();
+    if (!tools || (backend && account.user?.waiting)) return Promise.resolve();
     checking ??= (async () => {
         const first = pages.all.phase !== 'ready';
         const before = edits;
@@ -204,7 +205,7 @@ function announce(fresh, first) {
     // Con la bandeja a la vista ya se ve llegar: solo se dice en voz alta.
     if (panel().open || inSection()) { setTimeout(() => say(`${tr('Nueva notificación', 'New notification')}: ${text}`), 0); return; }
     const [only] = list;
-    const link = list.length === 1 ? `<a href="${esc(hrefOf(only))}" data-inbox-open="${esc(only.id)}">${esc(text)}</a>` : `<a href="#notificaciones">${esc(text)}</a>`;
+    const link = list.length === 1 ? `<a href="${esc(hrefOf(only))}" data-inbox-open="${esc(only.id)}">${esc(text)}</a>` : `<a href="#notifications">${esc(text)}</a>`;
     tools.toast(link, { tone: 'bell', key: 'bandeja', title: tr('Nueva notificación', 'New notification'), seconds: 10, kinds: list.map((item) => item.kind) });
 }
 
@@ -215,8 +216,8 @@ const rowLink = (id) => ($('inbox-section') ?? panel()).querySelector(`[data-id=
 const textOf = (item) => (lang() === 'en' ? { title: item.titleEn || item.titleEs, body: item.bodyEn || item.bodyEs } : { title: item.titleEs, body: item.bodyEs });
 // Solo secciones del campus (#…) o páginas de este mismo sitio. Sin enlace, se abre el mensaje en la bandeja.
 function hrefOf(item) {
-    const link = item.link?.replace(/^\.\/campus\.html(?=#)/, '') ?? '';
-    return /^(#[\w%/.-]+|\.\/[\w-]+\.html([?#][\w%/.=&-]*)?)$/.test(link) ? link : `#notificaciones/${encodeURIComponent(item.id)}`;
+    const link = linkAddress(item.link)?.replace(/^\.\/campus\.html(?=#)/, '') ?? '';
+    return /^(#[\w%/.-]+|\.\/[\w-]+\.html([?#][\w%/.=&-]*)?)$/.test(link) ? link : `#notifications/${encodeURIComponent(item.id)}`;
 }
 const locale = () => tr('es-CR', 'en-US');
 const dayStart = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
@@ -251,7 +252,7 @@ export function inboxRow(item, { full = false, heading = 'h3' } = {}) {
         <div class="inbox-text">
             <${heading} class="inbox-title">${unread ? `<span class="sr-only">${tr('Sin leer:', 'Unread:')} </span>` : ''}<a href="${esc(item.computed ? item.link : hrefOf(item))}"${item.computed ? '' : ` data-inbox-open="${id}"`}>${esc(title)}</a></${heading}>
             <p class="inbox-message">${esc(body)}</p>
-            ${item.eventOn ? `<p class="inbox-event"><a href="#calendario/${esc(eventDay(item))}" aria-label="${tr('Ver en el calendario:', 'See in the calendar:')} ${esc(eventText(item))}">${icon('calendar')}<span>${esc(eventText(item))}</span></a></p>` : ''}
+            ${item.eventOn ? `<p class="inbox-event"><a href="#calendar/${esc(eventDay(item))}" aria-label="${tr('Ver en el calendario:', 'See in the calendar:')} ${esc(eventText(item))}">${icon('calendar')}<span>${esc(eventText(item))}</span></a></p>` : ''}
             ${item.computed ? (item.meta ? `<p class="inbox-meta">${esc(item.meta)}</p>` : '') : `<p class="inbox-meta">${item.group === 'team' ? `<strong>${item.sender ? esc(item.sender) : tr('Equipo Solara', 'Solara team')}</strong> <span aria-hidden="true">·</span> ` : ''}<time datetime="${esc(item.date)}" title="${esc(new Intl.DateTimeFormat(locale(), { dateStyle: 'long', timeStyle: 'short' }).format(date))}">${esc(when(item.date))}</time></p>`}
         </div>
         ${item.computed ? '' : `<div class="inbox-tools">${tool('read', item.read ? 'mail' : 'check', toggle, item.read ? tr('No leída', 'Mark unread') : tr('Marcar leída', 'Mark read'))}${full ? tool('delete', 'trash', tr('Borrar', 'Delete'), tr('Borrar', 'Delete')) : ''}</div>`}
@@ -269,7 +270,7 @@ const nothing = (name) => {
         courses: tr('Aquí te avisaremos cuando abra un curso, haya clases nuevas o se emita un certificado.', 'We’ll let you know here when a course opens, there are new lessons or a certificate is issued.'),
         account: tr('Aquí verás tus compras, tus créditos y los cambios de tu cuenta.', 'Your purchases, credits and account changes will show up here.')
     }[name];
-    const link = { all: ['#catalogo', tr('Ver el catálogo', 'Browse the catalog')], team: ['#chat', tr('Abrir el chat', 'Open the chat')] }[name];
+    const link = { all: ['#catalog', tr('Ver el catálogo', 'Browse the catalog')], team: ['#chat', tr('Abrir el chat', 'Open the chat')] }[name];
     return `<div class="inbox-state"><span class="inbox-state-icon" aria-hidden="true">${tools.icon(name === 'unread' ? 'check' : 'bell')}</span><p>${text}</p>${link ? `<a class="btn btn-outline btn-small" href="${link[0]}">${link[1]}</a>` : ''}</div>`;
 };
 
@@ -283,7 +284,7 @@ const readAllButton = () => (counts.unread ? `<button class="campus-link-btn" ty
 const panelHtml = () => `<header class="inbox-head"><h2 id="inbox-title" tabindex="-1" autofocus>${tr('Notificaciones', 'Notifications')}</h2>${readAllButton()}
         <button class="campus-icon-btn" type="button" data-inbox-close aria-label="${tr('Cerrar las notificaciones', 'Close notifications')}">${tools.icon('close')}</button></header>
     <div class="inbox-body">${panelList()}</div>
-    <a class="inbox-all" href="#notificaciones">${tr('Ver todas las notificaciones', 'View all notifications')} ${tools.icon('arrow')}</a>`;
+    <a class="inbox-all" href="#notifications">${tr('Ver todas las notificaciones', 'View all notifications')} ${tools.icon('arrow')}</a>`;
 
 const filters = () => [['all', tr('Todas', 'All'), counts.total], ['unread', tr('Sin leer', 'Unread'), counts.unread], ['team', tr('Del equipo', 'From the team'), counts.team], ['courses', tr('Cursos', 'Courses'), counts.courses], ['account', tr('Cuenta', 'Account'), counts.account]];
 function sectionList() {
@@ -301,7 +302,7 @@ const sectionHtml = () => `<div class="campus-page-head is-row"><div><h1 id="vie
         <div class="campus-box inbox-box">${sectionList()}</div>`;
 export const inboxView = () => `<div class="inbox-page" id="inbox-section">${sectionHtml()}</div><p class="sr-only" role="status" data-inbox-live></p>`;
 
-// Después de dibujar la sección: pide lo que falte y, si se llegó a un mensaje (#notificaciones/<id>), lo muestra.
+// Después de dibujar la sección: pide lo que falte y, si se llegó a un mensaje (#notifications/<id>), lo muestra.
 export function inboxReady(route) {
     target = route.id ?? '';
     if (pages[filter].phase === 'idle' || pages[filter].phase === 'failed' || Date.now() - checkedAt > 5000) loadPage(filter);
@@ -413,7 +414,7 @@ export function setupInbox(shared) {
     });
     addEventListener('hashchange', () => {
         closePanel({ focus: false });
-        if (!location.hash.startsWith('#notificaciones')) forget();
+        if (!location.hash.startsWith('#notifications')) forget();
     });
     addEventListener('solara:notifications', () => { paintCount(); if (account.unread !== counts.unread) checkInbox(); });
     // Se borró o se leyó en otra pestaña: backend.js ya vuelve a pedir la cuenta; aquí, la lista.

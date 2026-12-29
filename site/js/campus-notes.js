@@ -1,4 +1,4 @@
-// Mis notas (#notas): el cuaderno de cada curso abierto en dos hojas, lo escrito a la izquierda y las marcas de los videos a la
+// Mis notas (#notes): el cuaderno de cada curso abierto en dos hojas, lo escrito a la izquierda y las marcas de los videos a la
 // derecha. Solo se abren los cuadernos con algo adentro y el del curso que se está estudiando; los demás esperan en una lista. También
 // muestra las notas del calendario, con enlace a su día (se escriben allá: aquí no hay otra copia), y todo se baja en PDF o en texto.
 // El cuaderno lo guarda notebook.js (textarea[data-note]); las marcas, campus-activity.js y mark-notes.js.
@@ -43,18 +43,18 @@ function notebook(item, { text, marks, art }) {
         </div></article>`;
 }
 
-const dayRow = (entry) => `<li data-day-note><a class="notes-day" href="#calendario/${entry.date}" data-tone="${esc(entry.color)}"><time datetime="${entry.date}">${day(entry.date, { day: 'numeric', month: 'short', ...(entry.date.slice(0, 4) === dayKey().slice(0, 4) ? {} : { year: 'numeric' }) })}</time>
+const dayRow = (entry) => `<li data-day-note><a class="notes-day" href="#calendar/${entry.date}" data-tone="${esc(entry.color)}"><time datetime="${entry.date}">${day(entry.date, { day: 'numeric', month: 'short', ...(entry.date.slice(0, 4) === dayKey().slice(0, 4) ? {} : { year: 'numeric' }) })}</time>
     <span><strong>${esc(entry.title)}</strong>${entry.text ? `<small>${esc(entry.text)}</small>` : ''}${entry.repeat ? `<small class="notes-again">${entry.repeat === 'week' ? tr('Cada semana', 'Every week') : tr('Cada mes', 'Every month')}</small>` : ''}</span><span class="notes-go">${tr('Ver el día', 'See the day')} ${icon('arrow')}</span></a></li>`;
 
 // Lo que hay abajo: los días anotados en el calendario y las salidas.
 function days(list) {
     if (!list.length) return '';
-    return `<section class="campus-box notes-days" id="notes-days" aria-labelledby="notes-days-title"><div class="campus-section-head is-tight"><h2 id="notes-days-title">${tr('Notas del calendario', 'Calendar notes')}</h2><a class="campus-more" href="#calendario">${tr('Abrir el calendario', 'Open the calendar')} ${icon('arrow')}</a></div>
+    return `<section class="campus-box notes-days" id="notes-days" aria-labelledby="notes-days-title"><div class="campus-section-head is-tight"><h2 id="notes-days-title">${tr('Notas del calendario', 'Calendar notes')}</h2><a class="campus-more" href="#calendar">${tr('Abrir el calendario', 'Open the calendar')} ${icon('arrow')}</a></div>
         <ul>${list.map(dayRow).join('')}</ul>${list.length > FEW ? `<button class="campus-link-btn" type="button" data-notes-all>${tr(`Ver las ${list.length}`, `See all ${list.length}`)}</button>` : ''}</section>`;
 }
 function outings() {
     const { total, latest } = outingsSummary();
-    return `<a class="campus-box notes-outings" href="${total ? '#salidas' : '#salidas/nueva'}">${icon('compass')}<span><strong>${total ? tr('Mis salidas', 'My outings') : tr('¿Fuiste al campo?', 'Been out in the field?')}</strong>
+    return `<a class="campus-box notes-outings" href="${total ? '#outings' : '#outings/new'}">${icon('compass')}<span><strong>${total ? tr('Mis salidas', 'My outings') : tr('¿Fuiste al campo?', 'Been out in the field?')}</strong>
         <small>${total ? `${count(total, 'página', 'páginas', 'page', 'pages')} · ${tr('la última', 'latest')}: ${esc(latest.name)}, ${day(latest.date)}` : tr('Anota la salida en una doble página: lugar, clima, lo que viste y tus preguntas.', 'Log the outing on a double page: place, weather, what you saw and your questions.')}</small></span>${icon('arrow')}</a>`;
 }
 
@@ -85,7 +85,7 @@ export function notesView(items) {
             </div>
             <label class="campus-filter"><span class="sr-only">${tr('Buscar en mis notas', 'Search my notes')}</span>${icon('search')}<input id="notes-q" type="search" enterkeyhint="search" placeholder="${tr('Filtrar por texto', 'Filter by text')}" autocomplete="off"></label>
         </div>
-        ${items.length ? '' : plateState({ art: 'corcovado', title: tr('Tu cuaderno está por empezar', 'Your notebook is about to start'), text: tr('Cuando te matricules en un curso, aquí tendrás su cuaderno de campo y tus marcas en los videos.', 'Once you enroll in a course, its field notebook and your video marks will be here.'), href: '#catalogo', link: tr('Ver el catálogo', 'Browse the catalog') })}
+        ${items.length ? '' : plateState({ art: 'corcovado', title: tr('Tu cuaderno está por empezar', 'Your notebook is about to start'), text: tr('Cuando te matricules en un curso, aquí tendrás su cuaderno de campo y tus marcas en los videos.', 'Once you enroll in a course, its field notebook and your video marks will be here.'), href: '#catalog', link: tr('Ver el catálogo', 'Browse the catalog') })}
         <div class="notes-list" id="notes-list" data-kind="all">${books.map((entry) => notebook(entry.item, { ...entry, art: entry === withoutMarks })).join('')}
             ${blank.length ? `<section class="campus-box notes-blank" id="notes-blank" aria-labelledby="notes-blank-title"><h2 id="notes-blank-title">${tr('Cuadernos en blanco', 'Blank notebooks')}</h2>
                 <ul>${blank.map(({ item }) => `<li><span>${esc(item.text.title)}</span><button class="campus-link-btn" type="button" data-notes-open="${esc(item.id)}">${icon('pencil')} ${tr('Escribir', 'Write')}<span class="sr-only">: ${esc(item.text.title)}</span></button></li>`).join('')}</ul></section>` : ''}

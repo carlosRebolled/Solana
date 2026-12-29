@@ -188,7 +188,7 @@ html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-quick-list[hidden] {
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-quick-list li { min-height: 48px; padding: 6px 12px; border-radius: 12px; font-size: 0.9375rem; }
 
 /* ── Debajo de la conversación: la llamada y qué esperar ── */
-/* El alto mínimo deja sitio para que #chat/llamada suba la tarjeta hasta arriba aunque todavía esté cargando. */
+/* El alto mínimo deja sitio para que #chat/call suba la tarjeta hasta arriba aunque todavía esté cargando. */
 html:root body.campus-ui #campus-main .chat-side { container: chat-side / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 36px; box-sizing: border-box; min-height: calc(100vh - 230px); padding-top: 28px; }
 html:root body.campus-ui #campus-main .chat-side-box { padding: 0; border: 0; border-radius: 0; background: transparent; }
 html:root body.campus-ui #campus-main .chat-side-box h2 { font: 400 min(1.375rem, 8.5vw)/1.2 var(--d-font-title); }

@@ -29,7 +29,7 @@ const day = (value) => (value ? new Intl.DateTimeFormat(tr('es-CR', 'en-US'), { 
 export function creditsChip({ main = false } = {}) {
     if (!rules.enabled && !creditState().balance) return '';
     const { balance } = creditState();
-    return `<a class="campus-credits"${main ? ' id="campus-credits"' : ''} href="#creditos" title="${tr('Mis créditos', 'My credits')}">${icon('coin')} <span data-balance>${number(balance)}</span><span class="sr-only"> ${tr('créditos', 'credits')}</span></a>`;
+    return `<a class="campus-credits"${main ? ' id="campus-credits"' : ''} href="#credits" title="${tr('Mis créditos', 'My credits')}">${icon('coin')} <span data-balance>${number(balance)}</span><span class="sr-only"> ${tr('créditos', 'credits')}</span></a>`;
 }
 
 // Al ganar créditos, el saldo que se ve pasa del de antes al de ahora. Al abrir una página no se mueve.
@@ -85,7 +85,7 @@ export function creditsView() {
                 <p class="credits-amount"><strong id="credits-balance">${number(usable)}</strong> ${tr('créditos', 'credits')}</p>
                 <p class="credits-value">${tr(`Equivalen a ${creditMoney(usable)} de descuento.`, `Worth ${creditMoney(usable)} in discounts.`)}</p>
                 <p class="muted">${tr(`Al pagar, marca «Usar mis créditos». Cubren hasta el ${rules.maxPercent} % de un pedido.`, `At checkout, tick “Use my credits”. They cover up to ${rules.maxPercent}% of an order.`)}</p>
-                <a class="btn btn-primary btn-small" href="#catalogo">${tr('Ver cursos', 'Browse courses')}</a>
+                <a class="btn btn-primary btn-small" href="#catalog">${tr('Ver cursos', 'Browse courses')}</a>
                 ${state.code ? `<dl class="credits-referrals"><div><dt>${tr('Amigos que se registraron', 'Friends who signed up')}</dt><dd>${number(state.invited)}</dd></div>
                     <div><dt>${tr('Amigos que compraron', 'Friends who bought')}</dt><dd>${number(state.rewarded)}</dd></div></dl>` : ''}
             </section>
@@ -216,7 +216,7 @@ export function setupCreditsUI(afterReview) {
         const share = event.target.closest('[data-share-invite]');
         if (share) sendInvite(share);
         // En el celular la invitación queda más arriba, en la misma página: la tarea «Invita a un amigo» lleva hasta ella.
-        const card = isPhone() && event.target.closest('a[href="#creditos/invitar"]') && document.getElementById('invitar');
+        const card = isPhone() && event.target.closest('a[href="#credits/invite"]') && document.getElementById('invitar');
         if (!card) return;
         event.preventDefault();
         card.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
@@ -233,4 +233,4 @@ async function sendInvite(button) {
     if (status) status.textContent = shareNotice(result, url, tr);
 }
 
-export const earnedToast = (earned) => ({ title: `+${creditsText(earned)}`, html: `<a href="#creditos">${tr('Ver mis créditos', 'View my credits')}</a>` });
+export const earnedToast = (earned) => ({ title: `+${creditsText(earned)}`, html: `<a href="#credits">${tr('Ver mis créditos', 'View my credits')}</a>` });

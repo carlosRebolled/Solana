@@ -10,6 +10,9 @@ import { Organization } from '../models/Organization.js';
 import { OrganizationCourse } from '../models/OrganizationCourse.js';
 import { crowd, notesForDirector, notesForMember, recordsOf, requestsForDirector, requestsForMember, tasksForDirector, tasksForMember, snapshot } from './TeamLifeService.js';
 import { checkTrack, confirmTrack, saveTrack, training } from './TeamTrainingService.js';
+import { OrganizationConsent } from '../models/OrganizationConsent.js';
+import { ask, deliver, ensureOther, ensureWelcome, newConsent, ownConsent, waitingStates } from './ConsentService.js';
+import { isMinor } from '../lib/age.js';
 import { organizationInviteMail } from '../views/mail/organizationInvite.js';
 
 const INVITE_DAYS = 14;
@@ -22,7 +25,7 @@ const LAST_DIRECTOR = 'La organización necesita al menos una persona que la dir
 
 export const isOpen = (organization, now = new Date()) => Boolean(organization.active) && (!organization.ends_at || organization.ends_at >= now.toISOString());
 const newJoinCode = () => randomToken(16);
-const inviteLink = (origin, token) => `${origin}/campus.html#organizacion/${token}`;
+const inviteLink = (origin, token) => `${origin}/campus.html#organization/${token}`;
 
 // Los enlaces que la administración puede copiar: el de quien dirige, mientras no se use ni venza, y el del equipo.
 export const withLinks = (origin, row) => ({ ...Organization.serialize(row), director_link: row.director_token ? inviteLink(origin, row.director_token) : null, join_link: inviteLink(origin, row.join_code) });
@@ -83,7 +86,7 @@ export async function invite(env, { origin, organization, by, emails, role, lang
 }
 
 // El enlace compartido o el de una invitación por correo.
-async function openInvitation(env, token) {
+export async function openInvitation(env, token) {
     const shared = await Organization.findByCode(env.DB, token);
     if (shared) return { organization: shared, role: 'staff', invitation: null };
     const invitation = await Organization.findInvitation(env.DB, await sha256(token));
@@ -95,10 +98,11 @@ async function openInvitation(env, token) {
 export async function invitationInfo(env, token) {
     const { organization, role, invitation } = await openInvitation(env, token);
     if (invitation?.accepted_at) throw notFound(INVALID);
-    return { name: organization.name, role, open: isOpen(organization), full: role === 'staff' && organization.used >= organization.seats };
+    return { name: organization.name, role, open: isOpen(organization), full: role === 'staff' && organization.used >= organization.seats, minors: role === 'staff' && Boolean(organization.minors) };
 }
 
-export async function join(env, user, token) {
+// `guardian`: a quién se le pide el permiso, si la persona tiene 16 o 17 años.
+export async function join(env, user, { token, guardian, origin, language }) {
     const { organization, role, invitation } = await openInvitation(env, token);
     const before = await Organization.member(env.DB, organization.id, user.id);
     // Volver a abrir su propio enlace, o un enlace de equipo cuando ya está dentro, no cambia nada.
@@ -106,25 +110,35 @@ export async function join(env, user, token) {
     if (invitation?.accepted_at) throw notFound(INVALID);
     if (!isOpen(organization)) throw conflict(CLOSED);
     if (!invitation && before?.removed_by) throw conflict('Quien dirige esta organización te sacó del equipo. Pídele una invitación por correo para volver.');
+    const minor = isMinor(user);
+    if (minor) {
+        ensureWelcome(organization, role);
+        if (!guardian) throw badRequest('Escribe el nombre y el correo de tu madre, padre o tutor.', { field: 'guardian_name' });
+        ensureOther(user, guardian);
+    }
+    const consent = minor ? await newConsent({ organization, user, guardian, language }) : null;
     const now = new Date().toISOString();
-    const [saved] = await env.DB.batch([...Organization.joinStatements(env.DB, { id: organization.id, userId: user.id, role, invitation: invitation?.id, now }), ...OrganizationCourse.accessStatements(env.DB, organization.id, now)]);
+    const [saved] = await env.DB.batch([...Organization.joinStatements(env.DB, { id: organization.id, userId: user.id, role, invitation: invitation?.id, waiting: minor ? 1 : 0, now }), ...(consent ? [OrganizationConsent.createStatement(env.DB, consent, now)] : []), ...OrganizationCourse.accessStatements(env.DB, organization.id, now)]);
     if (!saved.meta.changes) throw conflict(role === 'staff' ? FULL : INVALID);
+    if (consent) return { id: organization.id, already: false, waiting: true, sent: await deliver(env, origin, consent, { person: user.full_name, organization: organization.name }) };
     return { id: organization.id, already: false };
 }
 
 // Lo que ve cada quien: el equipo, el nombre, quién dirige y sus propios cursos; los directores, además, su gente y cómo va, la ruta,
 // las invitaciones y el enlace.
 export async function overview(env, origin, { organization, member }) {
+    // Quien espera el permiso solo ve en qué va.
+    if (member.waiting) return { id: organization.id, name: organization.name, role: member.role, open: isOpen(organization), waiting: await ownConsent(env, organization.id, member.user_id) };
     const director = member.role === 'director';
     const [members, { track, of }] = await Promise.all([Organization.members(env.DB, organization.id), training(env, organization.id)]);
     const open = isOpen(organization);
     const mine = of(member.user_id);
     const own = { id: organization.id, name: organization.name, role: member.role, joinedAt: member.joined_at, group: member.team_group, seasonOn: organization.season_on, open, pausesAt: open ? null : pausesAt(organization), track: director ? track : track.filter((course) => mine.some((row) => row.course === course.id)).map(({ everyone, ...course }) => ({ ...course, dueOn: mine.find((row) => row.course === course.id).dueOn })), courses: mine, directors: members.filter((row) => row.role === 'director').map((row) => row.full_name) };
     if (!director) return { ...own, tasks: await tasksForMember(env, organization.id, member.user_id), requests: await requestsForMember(env, organization.id, member.user_id), notices: await notesForMember(env, organization.id, member.user_id), crowd: Object.fromEntries(Object.entries(crowd(members, of)).filter(([course]) => mine.some((row) => row.course === course))) };
-    const [notices, records, requests, tasks, advice] = await Promise.all([notesForDirector(env, organization.id), recordsOf(env, organization.id), requestsForDirector(env, organization.id), tasksForDirector(env, organization.id), adviceFor(env, organization)]);
+    const [notices, records, requests, tasks, advice, permissions] = await Promise.all([notesForDirector(env, organization.id), recordsOf(env, organization.id), requestsForDirector(env, organization.id), tasksForDirector(env, organization.id), adviceFor(env, organization), waitingStates(env, organization.id)]);
     return {
         ...own, notices, records, requests, tasks, advice, plan: organization.plan, seats: organization.seats, used: organization.used, endsAt: organization.ends_at, link: inviteLink(origin, organization.join_code),
-        members: members.map((row) => ({ id: row.user_id, name: row.full_name, email: row.email, role: row.role, seat: Boolean(row.seat), joinedAt: row.joined_at, group: row.team_group, courses: of(row.user_id) })),
+        members: members.map((row) => ({ id: row.user_id, name: row.full_name, email: row.email, role: row.role, seat: Boolean(row.seat), joinedAt: row.joined_at, group: row.team_group, courses: of(row.user_id), ...(row.waiting ? { permission: permissions.get(row.user_id) ?? 'sent' } : {}) })),
         invitations: (await Organization.invitations(env.DB, organization.id)).map((row) => ({ id: row.id, email: row.email, role: row.role, createdAt: row.created_at, expired: row.expires_at < new Date().toISOString() }))
     };
 }
@@ -144,6 +158,7 @@ async function currentMember(env, id, userId) {
 
 export async function updateMember(env, id, userId, data) {
     const member = await currentMember(env, id, userId);
+    if (data.role === 'director' && isMinor((await Organization.members(env.DB, id)).find((row) => row.user_id === userId))) throw conflict('Para dirigir un equipo hay que tener 18 años o más.');
     if (data.role === 'staff' && !data.seat) throw badRequest('Quien no dirige ocupa un lugar en el equipo.', { field: 'seat' });
     if (await withAccess(env, id, Organization.updateMemberStatement(env.DB, id, userId, data), userId)) return;
     // Por qué no se guardó: falta otra persona que dirija o no queda asiento.
@@ -154,4 +169,12 @@ export async function updateMember(env, id, userId, data) {
 export async function removeMember(env, id, userId, by) {
     await currentMember(env, id, userId);
     if (!(await withAccess(env, id, Organization.leaveStatement(env.DB, id, userId, by.id === userId ? null : by.id, new Date().toISOString()), userId))) throw conflict(LAST_DIRECTOR);
+    await OrganizationConsent.cancelStatement(env.DB, id, userId).run();
+}
+
+/** Quien dirige pide que el correo del permiso salga otra vez. */
+export async function sendConsentAgain(env, { origin, organization, person }) {
+    const member = (await Organization.members(env.DB, organization.id)).find((row) => row.user_id === person && row.waiting);
+    if (!member) throw notFound('Esa persona no necesita permiso.');
+    return ask(env, { origin, organization, user: { id: member.user_id, email: member.email, full_name: member.full_name } });
 }

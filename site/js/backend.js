@@ -237,11 +237,11 @@ function refreshOnReturn() {
 
 // Si a la cuenta le faltan datos obligatorios (inicio rápido o cuenta anterior a las condiciones 1.0),
 // el campus, la clase y el pago llevan primero a «Completa tus datos» y luego vuelven aquí.
-const DETAIL_PAGES = ['campus', 'clase', 'pago'];
+const DETAIL_PAGES = ['campus', 'lesson', 'checkout'];
 function needsDetails(user) {
     const page = location.pathname.split('/').pop().replace(/\.html$/, '');
     if (!user.missing?.length || !DETAIL_PAGES.includes(page)) return false;
-    location.replace(`./login.html?volver=${encodeURIComponent(`./${page}.html${location.search}${location.hash}`)}#completar`);
+    location.replace(`./login.html?next=${encodeURIComponent(`./${page}.html${location.search}${location.hash}`)}#complete-profile`);
     return true;
 }
 

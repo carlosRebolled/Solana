@@ -76,9 +76,9 @@ export function contextLabel(context) {
     const title = course ? courseText(course).title : context.title ?? '';
     return context.type === 'lesson' && context.lesson ? `${title} · ${tr('Clase', 'Lesson')} ${context.lesson}` : title;
 }
-const contextHref = (context, owned) => (context.type === 'order' ? '#pagos'
-    : context.type === 'feedback' ? '' : !owned(context.id) ? (findCourse(context.id) ? `#catalogo/${encodeURIComponent(context.id)}` : '')
-        : `#curso/${encodeURIComponent(context.id)}${context.type === 'lesson' && context.lesson ? `/${context.lesson}` : ''}`);
+const contextHref = (context, owned) => (context.type === 'order' ? '#billing'
+    : context.type === 'feedback' ? '' : !owned(context.id) ? (findCourse(context.id) ? `#catalog/${encodeURIComponent(context.id)}` : '')
+        : `#course/${encodeURIComponent(context.id)}${context.type === 'lesson' && context.lesson ? `/${context.lesson}` : ''}`);
 
 // ── Temas rápidos ──────────────────────────────────────────────────────────────────────────
 export const topics = () => [

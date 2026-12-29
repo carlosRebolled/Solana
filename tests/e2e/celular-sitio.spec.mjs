@@ -4,10 +4,10 @@ import { test, expect } from '@playwright/test';
 
 const PHONE = { width: 390, height: 844 };
 const PAGES = {
-    portada: '/index.html', catálogo: '/catalogo.html', curso: '/curso.html?curso=biodiversidad', 'curso generado': '/cursos/campo.html',
-    'pago vacío': '/pago.html', pago: '/pago.html?curso=campo', 'inicio de sesión': '/login.html', registro: '/login.html#crear',
-    blog: '/blog.html', artículo: '/articulo.html?post=cuaderno-de-campo', organizaciones: '/organizaciones.html', 'verificar certificado': '/certificado.html',
-    privacidad: '/privacidad.html', condiciones: '/condiciones.html', 'página 404': '/404.html'
+    portada: '/index.html', catálogo: '/catalog.html', curso: '/course.html?course=biodiversidad', 'curso generado': '/es/courses/fieldwork-fundamentals.html',
+    'pago vacío': '/checkout.html', pago: '/checkout.html?course=campo', 'inicio de sesión': '/login.html', registro: '/login.html#sign-up',
+    blog: '/blog.html', artículo: '/article.html?post=cuaderno-de-campo', organizaciones: '/organizations.html', 'verificar certificado': '/certificate.html',
+    privacidad: '/privacy.html', condiciones: '/terms.html', 'página 404': '/404.html'
 };
 const cart = (page) => page.addInitScript(() => { if (localStorage.getItem('solara-demo-cart') === null) localStorage.setItem('solara-demo-cart', JSON.stringify(['campo'])); });
 const ready = async (page, path) => { await page.goto(path); await expect(page.locator('#site-footer .d-footer-col').first()).toBeAttached(); await expect(page.locator('main h1:visible').first()).toBeVisible(); };
@@ -65,7 +65,7 @@ test('el menú tiene lo mismo en todas las páginas: abre el buscador, la config
         await expect(page.locator('#settings-panel'), name).toBeHidden();
         await open();
         await expect(page.locator('#menu-account'), name).toHaveText('Iniciar sesión');
-        await menu.click(); // de /login.html a /login.html#crear la página no se recarga: el menú seguiría abierto
+        await menu.click(); // de /login.html a /login.html#sign-up la página no se recarga: el menú seguiría abierto
     }
     await page.locator('#navigation-toggle').click();
     await page.locator('#menu-account').click();
@@ -102,7 +102,7 @@ test('al escribir para entrar, el campo y su botón quedan encima del teclado', 
 test('en el pago, los campos no acercan la página y ningún precio queda escondido', async ({ page }) => {
     await page.setViewportSize(PHONE);
     await cart(page);
-    await ready(page, '/pago.html');
+    await ready(page, '/checkout.html');
     await page.locator('#summary-toggle').click();
     await page.locator('#discount-open').click();
     const sizes = await page.locator('#main :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)').evaluateAll((fields) => fields.filter((field) => field.checkVisibility()).map((field) => parseFloat(getComputedStyle(field).fontSize)));
@@ -116,7 +116,7 @@ test('en el pago, los botones redondos no tapan el total ni el botón de pagar',
     await cart(page);
     await page.addInitScript(() => localStorage.setItem('solara-demo-session', JSON.stringify({ account: 'demo' })));
     await page.addInitScript(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['biodiversidad'])));
-    await ready(page, '/pago.html');
+    await ready(page, '/checkout.html');
     const help = page.locator('.help-bubble');
     // Lleva cada parte a la franja de abajo, donde flota «Ayuda».
     const under = (part) => page.locator(part).evaluate((node) => scrollBy({ top: node.getBoundingClientRect().bottom - innerHeight + 24, behavior: 'instant' }));
@@ -130,7 +130,7 @@ test('en el pago, «Siguiente» pasa al correo sin enviar, y al terminar se ve q
     await page.setViewportSize(PHONE);
     await page.addInitScript(() => localStorage.setItem('solara-demo-session', JSON.stringify({ account: 'demo' })));
     await page.addInitScript(() => { if (localStorage.getItem('solara-demo-cart') === null) localStorage.setItem('solara-demo-cart', JSON.stringify(['biodiversidad'])); });
-    await ready(page, '/pago.html');
+    await ready(page, '/checkout.html');
     await page.locator('#buyer-change').click();
     await page.locator('#buyer-name').fill('Persona de Prueba');
     await page.locator('#buyer-name').click();

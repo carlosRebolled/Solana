@@ -48,7 +48,7 @@ export async function createResetLink(env, origin, userId, createdBy, { hours = 
         tokenHash: await sha256(token), userId, createdBy,
         expiresAt: new Date(Date.now() + hours * 3600e3).toISOString()
     });
-    return `${origin}/login.html?restablecer=${token}`;
+    return `${origin}/login.html?reset=${token}`;
 }
 
 export async function createUser(env, origin, admin, data) {

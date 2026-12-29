@@ -7,7 +7,7 @@ const POSTS = ['cuaderno-de-campo', 'salida-de-campo-segura'];
 export const sheetCard = (id) => (POSTS.includes(id) ? `<section class="article-sheet" aria-labelledby="article-sheet-title"><canvas width="340" height="440" aria-hidden="true"></canvas>
     <div><h2 id="article-sheet-title">${tr('Una hoja para llevar', 'A sheet to take with you')}</h2>
         <p>${tr('Es la hoja de campo de la escuela, en una página: lugar y clima arriba, lo que observaste a la izquierda, tus ideas a la derecha y espacio para el croquis.', 'This is the school’s one-page field sheet: place and weather at the top, what you observed on the left, your ideas on the right and room for a sketch.')}</p>
-        <p class="article-sheet-actions"><button class="article-sheet-button" type="button" data-field-sheet>${tr('Descargar PDF', 'Download PDF')}</button><a href="./campus.html#salidas">${tr('Anotar mis salidas en el campus', 'Log my outings on campus')}</a></p>
+        <p class="article-sheet-actions"><button class="article-sheet-button" type="button" data-field-sheet>${tr('Descargar PDF', 'Download PDF')}</button><a href="./campus.html#outings">${tr('Anotar mis salidas en el campus', 'Log my outings on campus')}</a></p>
         <p class="article-sheet-status" role="status"></p></div></section>` : '');
 
 export function startSheetCard(language) {

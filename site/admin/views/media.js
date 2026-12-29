@@ -1,6 +1,7 @@
 // Vistas de «Imágenes, videos y logos»: carpetas a la izquierda (con «Nueva carpeta» y su botón para
 // borrarlas), búsqueda y orden arriba, y los archivos en tarjetas (imágenes y logos, cada una con la
 // lista de carpetas) o en tabla (videos). Funciones puras: todo texto se escapa.
+import { adminAddress } from '../../js/addresses.js';
 import { esc, day, fileSize, plural } from '../core/format.js';
 import { field, formFoot, head, rowMenu, slugAttrs } from '../core/html.js';
 import { filterBar, filterSelect, filterSummary, moreFilters, searchLabel } from '../core/filters.js';
@@ -43,7 +44,7 @@ export function mediaName(item) {
 }
 
 // Dónde se ve, en palabras: [texto, enlace del panel o '']. Lo primero es lo fijo del sitio.
-const USE_LINKS = { course: ({ id }) => `#/cursos/${encodeURIComponent(id)}?seccion=portada`, school: () => '#/escuelas', icon: () => '#/escuelas', post: ({ id }) => `#/blog?editar=${encodeURIComponent(id)}`, body: ({ id }) => `#/blog?editar=${encodeURIComponent(id)}` };
+const USE_LINKS = { course: ({ id }) => `#/courses/${encodeURIComponent(id)}?section=cover`, school: () => '#/schools', icon: () => '#/schools', post: ({ id }) => `#/blog?edit=${encodeURIComponent(id)}`, body: ({ id }) => `#/blog?edit=${encodeURIComponent(id)}` };
 const USE_NAMES = {
     course: (title) => tr(`Curso «${title}»`, `Course “${title}”`), school: (title) => tr(`Escuela «${title}»`, `School “${title}”`), icon: (title) => tr(`Ícono de la escuela «${title}»`, `Icon of the school “${title}”`),
     post: (title) => tr(`Artículo «${title}»`, `Post “${title}”`), body: (title) => tr(`Dentro del artículo «${title}»`, `Inside the post “${title}”`)
@@ -51,7 +52,7 @@ const USE_NAMES = {
 export const usesText = (item) => [...(item.site && sitePlace(item.key) ? [[sitePlace(item.key), '']] : []), ...(item.uses ?? []).map((use) => [USE_NAMES[use.kind](named(use)), USE_LINKS[use.kind](use)])];
 const isUsed = (item) => item.section === 'video' || usesText(item).length > 0;
 
-// Dirección de la lista con sus filtros (#/archivos?tipo=videos|logos&carpeta=…&uso=…&origen=…&q=…&orden=…).
+// Dirección de la lista con sus filtros (#/media?type=videos|logos&folder=…&use=…&origin=…&q=…&sort=…).
 export function mediaHref(section, { folder = '', q = '', sort = '', use = '', origin = '' } = {}) {
     const kind = KINDS[section];
     const params = new URLSearchParams();
@@ -62,7 +63,7 @@ export function mediaHref(section, { folder = '', q = '', sort = '', use = '', o
     if (q) params.set('q', q);
     if (sort && sort !== 'recientes') params.set('orden', sort);
     const text = params.toString();
-    return `#/${kind.route}${text ? `?${text}` : ''}`;
+    return adminAddress(`#/${kind.route}${text ? `?${text}` : ''}`);
 }
 
 // Carpetas de una sección con cuántos archivos tiene cada una, en orden alfabético. `saved`: las
@@ -157,7 +158,7 @@ function card(item, folders) {
 const videoRow = (item) => `<tr data-key="${esc(item.key)}"><td class="is-main" data-label="${tr('Clase', 'Lesson')}"><strong>${esc(mediaName(item))}</strong>${item.original_name ? `<br><span class="adm-muted adm-small">${esc(originalName(item))}</span>` : ''}</td>
     <td data-label="${tr('Curso', 'Course')}">${item.course_title ? esc(named(item, 'course_title')) : `<span class="adm-muted">${tr('Sin clase', 'No lesson')}</span>`}</td>
     <td class="num" data-label="${tr('Tamaño', 'Size')}">${item.size ? fileSize(item.size) : '—'}</td><td data-label="${tr('Subido', 'Uploaded')}">${day(item.created_at)}${item.uploader ? ` · ${esc(item.uploader)}` : ''}</td>
-    <td class="is-actions" data-label="${tr('Acciones', 'Actions')}"><div class="adm-actions">${item.url ? `<a class="adm-btn ghost sm" href="${esc(`.${item.url}`)}" target="_blank" rel="noopener" aria-label="${esc(tr(`Ver el video «${mediaName(item)}»`, `Watch the video “${mediaName(item)}”`))}">${tr('Ver', 'Watch')}</a>` : ''}${item.course_id ? `<a class="adm-btn ghost sm" href="#/cursos/${esc(item.course_id)}?seccion=clases">${tr('Cambiar en la clase', 'Change in the lesson')}</a>` : ''}</div></td></tr>`;
+    <td class="is-actions" data-label="${tr('Acciones', 'Actions')}"><div class="adm-actions">${item.url ? `<a class="adm-btn ghost sm" href="${esc(`.${item.url}`)}" target="_blank" rel="noopener" aria-label="${esc(tr(`Ver el video «${mediaName(item)}»`, `Watch the video “${mediaName(item)}”`))}">${tr('Ver', 'Watch')}</a>` : ''}${item.course_id ? `<a class="adm-btn ghost sm" href="#/courses/${esc(item.course_id)}?section=lessons">${tr('Cambiar en la clase', 'Change in the lesson')}</a>` : ''}</div></td></tr>`;
 
 function results(list, section, filters, folders) {
     const kind = KINDS[section];

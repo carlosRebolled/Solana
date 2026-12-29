@@ -38,7 +38,7 @@ function readQr(grid) {
 test('código QR: se lee de vuelta el mismo enlace, en cada tamaño', () => {
     // Ejemplo publicado del estándar (versión 1, nivel M).
     expect(correction([32, 91, 11, 120, 209, 114, 220, 77, 67, 64, 236, 17, 236, 17, 236, 17], 10)).toEqual([196, 35, 39, 119, 235, 215, 231, 226, 93, 23]);
-    for (const text of ['SFS-7K3Q', 'https://solara.example/a', 'http://localhost:8787/certificado.html', 'http://localhost:8787/certificado.html?folio=SFS-7K3Q-X9M2', 'https://solarafieldschool.com/certificado.html?folio=SFS-7K3Q-X9M2', 'https://carlosrebolled.github.io/Solana/certificado.html?folio=SFS-7K3Q-X9M2&idioma=ñ', `https://solara.example/${'a'.repeat(95)}`]) {
+    for (const text of ['SFS-7K3Q', 'https://solara.example/a', 'http://localhost:8787/certificate.html', 'http://localhost:8787/certificate.html?folio=SFS-7K3Q-X9M2', 'https://solarafieldschool.com/certificate.html?folio=SFS-7K3Q-X9M2', 'https://carlosrebolled.github.io/Solana/certificate.html?folio=SFS-7K3Q-X9M2&idioma=ñ', `https://solara.example/${'a'.repeat(95)}`]) {
         expect(readQr(qrMatrix(text)), text).toMatchObject({ mode: '0100', text });
     }
     expect(() => qrMatrix('x'.repeat(214))).toThrow('demasiado largo');
@@ -46,7 +46,7 @@ test('código QR: se lee de vuelta el mismo enlace, en cada tamaño', () => {
 
 test('PDF: cada objeto está donde dice la tabla, con su página, su texto y sus enlaces', () => {
     const jpeg = new Uint8Array([0xff, 0xd8, 1, 2, 3, 0xff, 0xd9]);
-    const page = { jpeg, pixels: [30, 20], size: [792, 612], texts: [{ text: 'Ana María Solís Nguyễn 李', x: 100, y: 200, size: 20 }], links: [{ url: 'https://solara.example/certificado.html?folio=SFS-(1)', x: 10, y: 20, width: 30, height: 40 }] };
+    const page = { jpeg, pixels: [30, 20], size: [792, 612], texts: [{ text: 'Ana María Solís Nguyễn 李', x: 100, y: 200, size: 20 }], links: [{ url: 'https://solara.example/certificate.html?folio=SFS-(1)', x: 10, y: 20, width: 30, height: 40 }] };
     const text = Buffer.from(buildPdf([page, page], { title: 'Certificado · Ñandú 李', subject: 'Campo', language: 'es', created: new Date('2026-12-23T10:00:00Z') })).toString('latin1');
     expect(text.startsWith('%PDF-1.4\n')).toBe(true);
     const table = Number(text.match(/startxref\n(\d+)\n%%EOF\n$/)[1]);
@@ -59,7 +59,7 @@ test('PDF: cada objeto está donde dice la tabla, con su página, su texto y sus
     // El título va completo (UTF-16) y el texto invisible deja fuera solo lo que esa letra no tiene.
     expect(text).toContain(`/Title <feff${[...'Certificado · Ñandú 李'].map((letter) => letter.charCodeAt(0).toString(16).padStart(4, '0')).join('')}>`);
     expect(text).toContain(`3 Tr\n/F 20 Tf 100 Tz 1 0 0 1 100 412 Tm <${Buffer.from('Ana María Solís Nguyen ', 'latin1').toString('hex')}> Tj`);
-    expect(text).toContain('/Rect [10 552 40 592] /A << /S /URI /URI (https://solara.example/certificado.html?folio=SFS-\\(1\\)) >>');
+    expect(text).toContain('/Rect [10 552 40 592] /A << /S /URI /URI (https://solara.example/certificate.html?folio=SFS-\\(1\\)) >>');
 });
 
 // ── En el campus ─────────────────────────────────────────────────────────────────────────
@@ -79,7 +79,7 @@ async function openCampus(page, hash, options) {
 }
 
 test('certificado: se descarga en PDF con el nombre, el curso, el folio y el enlace para verificarlo', async ({ page }) => {
-    await openCampus(page, '#certificados', { state: progress('campo:0', 'campo:1'), certificates: [certificate('campo')] });
+    await openCampus(page, '#certificates', { state: progress('campo:0', 'campo:1'), certificates: [certificate('campo')] });
     const card = page.locator('.campus-cert');
     await expect(card.locator('.cert-state')).toContainText('Emitido y verificable');
     const file = await downloadBy(page, () => card.locator('[data-certificate-pdf="campo"]').click());
@@ -87,14 +87,14 @@ test('certificado: se descarga en PDF con el nombre, el curso, el folio y el enl
     const pdf = await readPdf(file);
     expect(pdf.pages).toBe(1);
     for (const part of ['Certificado de finalización', certificate('campo').name, certificate('campo').titleEs, 'SFS-7K3Q-X9M2']) expect(pdf.text, part).toContain(part);
-    expect(pdf.links[0]).toMatch(/certificado\.html\?folio=SFS-7K3Q-X9M2$/);
+    expect(pdf.links[0]).toMatch(/certificate\.html\?folio=SFS-7K3Q-X9M2$/);
     await expect(toasts(page).last()).toContainText('Certificado descargado en PDF.');
     // Con uno solo no se ofrece «todos».
     await expect(page.locator('[data-certificate-pdf="todos"]')).toHaveCount(0);
 });
 
 test('certificado: el botón dice qué está haciendo, no se puede tocar dos veces y vuelve a quedar igual', async ({ page }) => {
-    await openCampus(page, '#certificados', { state: progress('campo:0', 'campo:1'), certificates: [certificate('campo')] });
+    await openCampus(page, '#certificates', { state: progress('campo:0', 'campo:1'), certificates: [certificate('campo')] });
     const button = page.locator('.campus-cert [data-certificate-pdf="campo"]');
     const before = await button.innerHTML();
     // Todo lo que dice el botón, desde que se toca.
@@ -106,7 +106,7 @@ test('certificado: el botón dice qué está haciendo, no se puede tocar dos vec
 });
 
 test('certificado en grande: se elige el idioma, se guarda como imagen y el aviso queda por encima de la ventana', async ({ page }) => {
-    await openCampus(page, '#certificados', { state: progress('campo:0', 'campo:1'), certificates: [certificate('campo')] });
+    await openCampus(page, '#certificates', { state: progress('campo:0', 'campo:1'), certificates: [certificate('campo')] });
     await page.locator('[data-certificate="campo"]').click();
     const dialog = page.locator('#certificate-dialog');
     await expect(dialog.locator('.certificate-course')).toHaveText(certificate('campo').titleEs);
@@ -133,12 +133,12 @@ test('certificado en grande: se elige el idioma, se guarda como imagen y el avis
 
 test('certificado por ganar: dice que también hay que aprobar el examen, si el curso lo tiene', async ({ page }) => {
     await page.addInitScript(() => { for (const store of [localStorage, sessionStorage]) store.setItem('solara-demo-session', JSON.stringify({ account: 'demo' })); });
-    await page.goto('/campus.html#certificados');
+    await page.goto('/campus.html#certificates');
     await expect(page.locator('.campus-cert-next small').first()).toHaveText(/ y aprueba su examen para desbloquear tu certificado de finalización\.$/);
 });
 
 test('varios certificados: se descargan juntos en un PDF, sin los anulados', async ({ page }) => {
-    await openCampus(page, '#certificados', { certificates: [certificate('campo'), certificate('aves', { folio: 'SFS-AAAA-BBBB', titleEs: 'Aves del bosque', titleEn: 'Forest birds' }), certificate('rio', { folio: 'SFS-CCCC-DDDD', titleEs: 'Ríos y quebradas', titleEn: 'Rivers', revoked: true, revokedAt: '2026-12-01T10:00:00.000Z' })] });
+    await openCampus(page, '#certificates', { certificates: [certificate('campo'), certificate('aves', { folio: 'SFS-AAAA-BBBB', titleEs: 'Aves del bosque', titleEn: 'Forest birds' }), certificate('rio', { folio: 'SFS-CCCC-DDDD', titleEs: 'Ríos y quebradas', titleEn: 'Rivers', revoked: true, revokedAt: '2026-12-01T10:00:00.000Z' })] });
     await expect(page.locator('.campus-cert')).toHaveCount(3);
     const file = await downloadBy(page, () => page.locator('[data-certificate-pdf="todos"]').click());
     expect(file.suggestedFilename()).toBe('solara-certificados.pdf');
@@ -149,7 +149,7 @@ test('varios certificados: se descargan juntos en un PDF, sin los anulados', asy
 });
 
 test('recibo: se descarga en PDF con sus cursos y el total', async ({ page }) => {
-    await openCampus(page, '#pagos', { enrollments: [owned('campo'), owned('biodiversidad')], purchases: [paid('campo', { amount: 33.15 }), paid('biodiversidad', { amount: 28.47 })] });
+    await openCampus(page, '#billing', { enrollments: [owned('campo'), owned('biodiversidad')], purchases: [paid('campo', { amount: 33.15 }), paid('biodiversidad', { amount: 28.47 })] });
     await page.locator('[data-receipt="SOL-0001"]').first().click();
     const file = await downloadBy(page, () => page.locator('#receipt-pdf').click());
     expect(file.suggestedFilename()).toBe('solara-recibo-SOL-0001.pdf');
@@ -172,11 +172,11 @@ async function placed(page, download) {
 const longName = (letters) => 'María Fernanda de los Ángeles Villalobos Rodríguez Montenegro Castellanos Etcheverría de la Fuente Santamaría Bustamante y Arce'.slice(0, letters - 1).trimEnd().padEnd(letters, 'z');
 
 test('nombres largos: en los PDF no se salen del marco ni se enciman con otro dato, y uno normal queda como siempre', async ({ page }) => {
-    const server = await openCampus(page, '#certificados', { state: progress('campo:0', 'campo:1'), certificates: [certificate('campo')] });
+    const server = await openCampus(page, '#certificates', { state: progress('campo:0', 'campo:1'), certificates: [certificate('campo')] });
     const diploma = async (name) => {
         server.certificates = [certificate('campo', { name })];
         server.user.name = name;
-        await page.goto('/campus.html#certificados');
+        await page.goto('/campus.html#certificates');
         await page.reload();
         return placed(page, await downloadBy(page, () => page.locator('[data-certificate-pdf="campo"]').click()));
     };
@@ -194,7 +194,7 @@ test('nombres largos: en los PDF no se salen del marco ni se enciman con otro da
             expect(row.size).toBeGreaterThan(15);
         }
         // Historial: cada dato en su columna (la segunda empieza en 425) y sin bajar hasta el dato siguiente.
-        await page.goto('/campus.html#historial');
+        await page.goto('/campus.html#record');
         const facts = await placed(page, await downloadBy(page, () => page.locator('#record-pdf').click()));
         const mine = parts(facts, name).filter(({ y }) => y < 250);
         expect(mine.map(({ text }) => text).join(' '), `${letters} letras`).toBe(name);
@@ -207,7 +207,7 @@ test('nombres largos: en los PDF no se salen del marco ni se enciman con otro da
 // ── Avisos emergentes ────────────────────────────────────────────────────────────────────
 
 test('avisos: el tiempo se detiene mientras se leen, el mismo no se repite y nunca hay más de tres', async ({ page }) => {
-    await openCampus(page, '#inicio', {});
+    await openCampus(page, '#home', {});
     const show = (options) => page.evaluate(async (value) => { const { showToast } = await import('/js/toasts.js'); showToast(document.getElementById('campus-toasts'), value); }, options);
     await show({ html: 'Uno', seconds: 1 });
     await toasts(page).first().hover();

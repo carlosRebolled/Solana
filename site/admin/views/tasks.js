@@ -60,11 +60,11 @@ export function agendaRange(month, today = schoolToday()) {
 }
 
 const KINDS = {
-    course: { icon: 'cursos', name: tr('Abre un curso', 'Course opens'), href: (item) => `#/cursos/${encodeURIComponent(item.id)}` },
-    notice: { icon: 'notificaciones', name: tr('Aviso con fecha', 'Dated notification'), href: (item) => `#/notificaciones/${encodeURIComponent(item.id)}` },
-    scheduled: { icon: 'notificaciones', name: tr('Aviso programado', 'Scheduled notification'), href: (item) => `#/notificaciones?programada=${encodeURIComponent(item.id)}` },
-    post: { icon: 'blog', name: tr('Artículo publicado', 'Post published'), href: (item) => `#/blog?editar=${encodeURIComponent(item.id)}` },
-    call: { icon: 'llamadas', name: tr('Llamada', 'Call'), href: (item) => `#/llamadas/${encodeURIComponent(item.id)}` },
+    course: { icon: 'cursos', name: tr('Abre un curso', 'Course opens'), href: (item) => `#/courses/${encodeURIComponent(item.id)}` },
+    notice: { icon: 'notificaciones', name: tr('Aviso con fecha', 'Dated notification'), href: (item) => `#/notifications/${encodeURIComponent(item.id)}` },
+    scheduled: { icon: 'notificaciones', name: tr('Aviso programado', 'Scheduled notification'), href: (item) => `#/notifications?scheduled=${encodeURIComponent(item.id)}` },
+    post: { icon: 'blog', name: tr('Artículo publicado', 'Post published'), href: (item) => `#/blog?edit=${encodeURIComponent(item.id)}` },
+    call: { icon: 'llamadas', name: tr('Llamada', 'Call'), href: (item) => `#/calls/${encodeURIComponent(item.id)}` },
     task: { icon: 'tareas', name: tr('Pendiente', 'To-do') }
 };
 // «15:00» → «3:00 PM» o «3:00 p. m.», como en las demás horas del panel.
@@ -110,7 +110,7 @@ export function agendaCard({ month, items, drafts, today, selected = null }) {
         ${kinds.length > 1 ? `<p class="agenda-key" aria-hidden="true">${kinds.map((kind) => `<span><i class="is-${kind}"></i>${{ course: tr('Aperturas', 'Openings'), notice: tr('Avisos con fecha', 'Dated notifications'), scheduled: tr('Avisos programados', 'Scheduled notifications'), post: tr('Artículos', 'Posts'), task: tr('Pendientes', 'To-dos'), call: tr('Llamadas', 'Calls') }[kind]}</span>`).join('')}</p>` : ''}</div>
         <div class="agenda-list"><div class="agenda-list-head"><h2>${selected ? esc(sentence(longDay(selected))) : current ? tr('Lo que viene', 'Coming up') : esc(sentence(monthName(`${month}-01`)))}</h2>${selected ? `<button class="adm-btn ghost sm" type="button" data-day="">${tr('Ver todo', 'View all')}</button>` : current ? '' : `<button class="adm-btn ghost sm" type="button" data-month="${today.slice(0, 7)}">${tr('Volver a hoy', 'Back to today')}</button>`}</div>
         ${shown.length ? (selected ? `<ul>${shown.map(agendaItem).join('')}</ul>` : byDay(shown).map((entry) => dayBlock(entry, today)).join('')) : `<p class="adm-muted">${current ? tr('No hay nada con fecha en las próximas semanas.', 'Nothing has a date in the coming weeks.') : tr('Nada con fecha en este mes.', 'Nothing has a date in this month.')}</p>`}</div>
-        ${drafts.length && current && !selected ? `<div class="agenda-list agenda-drafts"><h2>${tr('Artículos sin fecha', 'Posts without a date')}</h2><ul>${drafts.slice(0, 5).map((post) => `<li><a href="#/blog?editar=${encodeURIComponent(post.id)}"><span class="agenda-icon is-post">${icon('blog')}</span><span class="agenda-text"><strong>${esc(named(post))}</strong><small>${tr('Borrador', 'Draft')}${post.author ? ` · ${esc(post.author)}` : ''}</small></span></a></li>`).join('')}</ul></div>` : ''}</div></section>`;
+        ${drafts.length && current && !selected ? `<div class="agenda-list agenda-drafts"><h2>${tr('Artículos sin fecha', 'Posts without a date')}</h2><ul>${drafts.slice(0, 5).map((post) => `<li><a href="#/blog?edit=${encodeURIComponent(post.id)}"><span class="agenda-icon is-post">${icon('blog')}</span><span class="agenda-text"><strong>${esc(named(post))}</strong><small>${tr('Borrador', 'Draft')}${post.author ? ` · ${esc(post.author)}` : ''}</small></span></a></li>`).join('')}</ul></div>` : ''}</div></section>`;
 }
 
 // ---------- Página ----------

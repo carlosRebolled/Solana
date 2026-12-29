@@ -7,7 +7,7 @@ Sitio web de Solara Field School: páginas estáticas en `site/` y un servidor d
 | Carpeta | Qué contiene |
 | --- | --- |
 | `site/` | El sitio: las páginas principales (portada, catálogo, blog, cuenta, campus, pago…) |
-| `site/cursos/`, `site/courses/` | Una página por curso, en español y en inglés. Se generan con `npm.cmd run seo:build`: no se editan a mano |
+| `site/courses/`, `site/es/courses/` | Una página por curso, en inglés y en español. Se generan con `npm.cmd run seo:build`: no se editan a mano |
 | `site/css/` | Estilos: `solara.css` tiene la base y los colores de cada modo, y cada página tiene su `solara-….css` |
 | `site/js/` | Código del navegador (`app.js`, `ui.js`, `data.js` con el catálogo, `a11y.js`…) |
 | `site/admin/` | Panel de administración (modelo, vista y controlador) |
@@ -190,11 +190,11 @@ Los archivos que pongas en `site/` quedan públicos al publicar. No guardes ahí
 
 **PayPal está apagado a propósito: todavía no hay cuenta oficial y no se cobra nada.** El código ya está listo; qué falta para encenderlo está en [`server/README.md`](server/README.md) → «PayPal: qué falta para encenderlo».
 
-- **En la demostración**, `site/pago.html` muestra el pedido completo y una tarjeta de ejemplo en la que no se puede escribir, con el botón «Simular el pago». No se abre PayPal ni se envía nada.
+- **En la demostración**, `site/checkout.html` muestra el pedido completo y una tarjeta de ejemplo en la que no se puede escribir, con el botón «Simular el pago». No se abre PayPal ni se envía nada.
 - **Con los pagos apagados**, la página de pago guarda el carrito y ofrece «Avísame cuando pueda matricularme»; esas personas aparecen en el panel → Interesados. Al poner las claves de PayPal vuelve sola la página completa (`site/js/checkout-stages.js`).
 - **Con el servidor**, el total se calcula con los precios de la base de datos, nunca con lo que envía el navegador, y el acceso se da solo cuando PayPal confirma el cobro.
 - **Las claves** nunca van en `site/` ni en el código. En Cloudflare se guardan como secretos: `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET` y `PAYPAL_WEBHOOK_ID`.
-- **Antes de cobrar** hacen falta los precios definitivos y publicar las condiciones de compra, la política de privacidad y la de reembolsos (hoy `condiciones.html` y `privacidad.html` tienen puntos «Por confirmar»). Los videos de pago se suben desde el panel: los de `site/media/` son públicos.
+- **Antes de cobrar** hacen falta los precios definitivos y publicar las condiciones de compra, la política de privacidad y la de reembolsos (hoy `terms.html` y `privacy.html` tienen puntos «Por confirmar»). Los videos de pago se suben desde el panel: los de `site/media/` son públicos.
 
 ## Cuentas
 
@@ -205,9 +205,9 @@ Las tablas están en `server/migrations/`. `cloudflare/schema.sql` fue la primer
 
 ## Buscadores (SEO)
 
-Cada curso tiene una página estática en español (`site/cursos/`) y otra en inglés (`site/courses/`), con dirección limpia y el contenido ya escrito en el HTML, por ejemplo `/cursos/campo` y `/courses/fieldwork-fundamentals`. Como están una carpeta más adentro, llevan `<base href="../">` para que sus enlaces apunten a la raíz del sitio. La dirección con parámetros `curso.html?curso=` sigue funcionando y apunta a la página estática con su enlace canónico; en Cloudflare, las direcciones viejas (`/curso-campo`, `/course-…`) redirigen a las nuevas.
+Cada curso tiene una página estática en español (`site/es/courses/`) y otra en inglés (`site/courses/`), con dirección limpia y el contenido ya escrito en el HTML, por ejemplo `/es/courses/fieldwork-fundamentals` y `/courses/fieldwork-fundamentals`. Como están una carpeta más adentro, llevan `<base href="../">` para que sus enlaces apunten a la raíz del sitio. La dirección con parámetros `curso.html?curso=` sigue funcionando y apunta a la página estática con su enlace canónico; en Cloudflare, las direcciones viejas (`/curso-campo`, `/course-…`) redirigen a las nuevas.
 
-Después de cambiar `site/js/data.js` o la plantilla `curso.html`, vuelve a generar las páginas y el sitemap:
+Después de cambiar `site/js/data.js` o la plantilla `course.html`, vuelve a generar las páginas y el sitemap:
 
 ```powershell
 npm.cmd run seo:build

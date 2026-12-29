@@ -36,7 +36,7 @@ test('personas: en «Equipo» se ve lo que hizo cada quien, no lo que pagó', ()
     const editor = { ...person, id: 'e1', role: 'editor', work: { changes: 4, posts: 2, drafts: 1 } };
     const html = usersPage({ data: { users: [editor], ...page([editor]) }, filters: { rol: 'team' }, exportUrl: '/x' });
     assert.match(html, /Cambios \(30 días\)/);
-    assert.match(html, /href="#\/registro\?persona=e1">4</);
+    assert.match(html, /href="#\/activity\?person=e1">4</);
     assert.match(html, /\+ 1 borrador/);
     assert.doesNotMatch(html, /Pagado/);
     // La palabra clave «nuevo» del menú abre el primer botón cuyo id empieza por «new-».
@@ -50,7 +50,7 @@ test('cuenta nueva: rol elegido, invitación por rol y cuenta que ya existe', ()
     assert.match(team.body, /https:\/\/x\/enlace/);
     assert.match(team.body, /https:\/\/x\/admin/);
     assert.doesNotMatch(invitation({ firstName: 'Ana', role: 'student', resetLink: 'x', panel: 'https://x/admin' }).body, /panel/);
-    assert.match(accountExists({ user: 'u1', role: 'student' }), /href="#\/personas\/u1"/);
+    assert.match(accountExists({ user: 'u1', role: 'student' }), /href="#\/people\/u1"/);
 });
 
 const detail = (user, extra = {}) => ({ user: { ...person, ...user }, enrollments: [], orders: [], sessions: [], progress: [], feedback: [], credits: { balance: 0, entries: [], referrals: 0 }, identities: [], certificates: [], scholarships: [], mails: [], leads: [], ...extra });
@@ -59,10 +59,10 @@ test('ficha: chat y notificación solo para estudiantes activos; nadie se suspen
     const options = { courses: [], self: false, canChat: true, canNotify: true };
     const student = userPage({ data: detail({}), ...options });
     assert.match(student, /id="open-chat"/);
-    assert.match(student, /href="#\/notificaciones\?nuevo=1&amp;persona=ana%40b.c"/);
+    assert.match(student, /href="#\/notifications\?new=1&amp;person=ana%40b.c"/);
     assert.match(student, /Suspender acceso/);
     assert.doesNotMatch(student, /Trabajo en el panel/);
-    assert.doesNotMatch(userPage({ data: detail({}), ...options, canChat: false, canNotify: false }), /open-chat|persona=ana/);
+    assert.doesNotMatch(userPage({ data: detail({}), ...options, canChat: false, canNotify: false }), /open-chat|person=ana/);
     const off = userPage({ data: detail({ status: 'disabled' }), ...options });
     assert.doesNotMatch(off, /open-chat/);
     assert.match(off, /Devolver acceso/);
@@ -75,7 +75,7 @@ test('ficha: trabajo en el panel, correos, cursos pedidos y avance, con todo esc
         mails: [{ id: 'm1', subject: EVIL, created_at: '2026-12-01T15:00:00.000Z' }], leads: [{ id: 1, course_id: 'sendero', course_title: EVIL, created_at: '2026-12-01T15:00:00.000Z' }]
     }), courses: [], self: false });
     assert.match(html, /Trabajo en el panel/);
-    assert.match(html, /href="#\/registro\?persona=u1"/);
+    assert.match(html, /href="#\/activity\?person=u1"/);
     assert.match(html, /Por avisar/);
     assert.doesNotMatch(html, /<img src=x/);
     assert.match(courseProgress({ done: 6, lessons: 8, last_at: '2026-12-01T15:00:00.000Z' }), /6 de 8 clases/);
@@ -112,7 +112,7 @@ test('correos: filtros, respuestas y escribir otra vez', () => {
 
 test('registro: nombre de hoy con su enlace, listas y fechas legibles', () => {
     assert.deepEqual(auditQuery({ q: '', area: 'user', persona: 'u1', desde: '', hasta: '' }), { q: '', area: 'user', user: 'u1', from: '', to: '' });
-    assert.match(auditPhrase({ action: 'user.update', target: 'u1', target_name: 'Ana' }), /href="#\/personas\/u1"><strong>Ana</);
+    assert.match(auditPhrase({ action: 'user.update', target: 'u1', target_name: 'Ana' }), /href="#\/people\/u1"><strong>Ana</);
     assert.doesNotMatch(auditPhrase({ action: 'user.delete', target: 'u1', detail: '{"email":"a@b.c"}' }), /href/);
     assert.match(auditPhrase({ action: 'export', target: 'orders' }), /los pedidos/);
     assert.match(auditDetail('{"active":1}'), /sí/);
@@ -127,7 +127,7 @@ test('estudiantes de un curso: con permiso, sus nombres; sin él, solo los total
     const students = [{ id: 'u1', full_name: EVIL, email: 'a@b.c', status: 'active', source: 'purchase', granted_at: '2026-12-01T15:00:00.000Z', done: 1, lessons: 4, last_at: '2026-12-02T15:00:00.000Z', folio: 'SOL-1', state: 'active' }];
     const base = { course: { id: 'campo', title: 'Campo' }, totals, days: 14 };
     const full = studentsPage({ data: { ...base, students, ...page(students) }, filters: { avance: 'avanzando' }, exportUrl: '/x', canMail: true, canNotify: true });
-    assert.match(full, /href="#\/notificaciones\?nuevo=1&amp;curso=campo&amp;parte=active&amp;dias=14"/);
+    assert.match(full, /href="#\/notifications\?new=1&amp;course=campo&amp;part=active&amp;days=14"/);
     assert.match(full, /1 de 4 clases/);
     assert.match(full, /Sin avanzar hace 14 días \(0\)/);
     assert.doesNotMatch(full, /<img src=x/);

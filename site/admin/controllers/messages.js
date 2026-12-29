@@ -147,7 +147,7 @@ export async function index({ el, query, updateBadge }) {
         leave(row, item);
         updateBadge();
     });
-    // Desde el inicio se abre directo un mensaje (?abrir=<id>).
+    // Desde el inicio se abre directo un mensaje (?open=<id>).
     if (query.get('abrir')) setTimeout(() => list.querySelector('.adm-msg[open]')?.scrollIntoView({ block: 'center' }));
     bindFilters(el, 'mensajes');
 }

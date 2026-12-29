@@ -1,4 +1,5 @@
 // Interacciones comunes de la interfaz: avisos, ventanas, confirmaciones, formularios y cambios sin guardar.
+import { adminAddress, adminRead } from '../../js/addresses.js';
 import { esc } from './format.js';
 import { refresh, sessionEnded } from './events.js';
 import { session } from './state.js';
@@ -20,9 +21,9 @@ export { matchesText };
 
 // Dirección de cada lista tal como se dejó (filtros, búsqueda y página), para los enlaces «← Personas» de las fichas.
 const places = {};
-const placeOf = (hash = location.hash) => hash.replace(/^#\/?/, '').split('?')[0];
+const placeOf = (hash = location.hash) => adminRead(hash).replace(/^#\/?/, '').split('?')[0];
 const remember = () => { places[placeOf()] = location.hash; };
-export const listHref = (section) => places[section] ?? `#/${section}`;
+export const listHref = (section) => places[section] ?? adminAddress(`#/${section}`);
 
 // Lo que se escribe en el buscador queda en la dirección sin volver a pedir la lista. `from` es la dirección con la que se
 // dibujó la página: si la sesión vence, se vuelve a ella para retomar la ventana que quedó a medias (ver suspendDialog).
@@ -89,7 +90,7 @@ export function startList(el, title) {
     const same = frame.place === placeOf();
     el.innerHTML = listLoading(title, same ? frame.html : '');
     if (!same) return;
-    const query = new URLSearchParams(location.hash.split('?')[1] ?? '');
+    const query = new URLSearchParams(adminRead(location.hash).split('?')[1] ?? '');
     for (const control of el.querySelectorAll('button, input, select')) {
         control.disabled = true;
         if (control.type === 'checkbox') control.checked = query.has(control.name);
@@ -158,7 +159,7 @@ export function keepAddress(hash) {
 }
 
 // Índice de una página larga (sections en core/html.js): lleva a cada parte sin volver a dibujar (no se pierde lo escrito),
-// marca la que se está viendo y, al entrar con «?seccion=…», baja a esa. Devuelve la función que vuelve a marcar, para
+// marca la que se está viendo y, al entrar con «?section=…», baja a esa. Devuelve la función que vuelve a marcar, para
 // cuando el índice se dibuja otra vez.
 export function bindSections(el, wanted = '') {
     const partOf = (key) => el.querySelector(`[data-part="${CSS.escape(key)}"]`);

@@ -1,7 +1,7 @@
 // Las organizaciones en el campus. Quien dirige tiene su resumen, sus estudiantes, las calificaciones, las asignaciones, los certificados y su
 // equipo; quien pertenece al equipo, su inicio y qué se ve de su cuenta. Aquí están los datos y las acciones; lo que se dibuja, en
-// campus-direction.js, campus-training.js y campus-team-home.js. Con una invitación (#organizacion/<enlace>) muestra de quién es y permite entrar.
-import { $, tr, esc } from './ui.js';
+// campus-direction.js, campus-training.js y campus-team-home.js. Con una invitación (#organization/<enlace>) muestra de quién es y permite entrar.
+import { $, tr, esc, endSession } from './ui.js';
 import { account, backend } from './data.js';
 import { api as serverApi, refreshAccount } from './backend.js';
 import { ask } from './ask.js';
@@ -25,6 +25,7 @@ import { addEntries } from './campus-planner.js';
 import { problemText, tell } from './campus-planner-form.js';
 import { downloadStatement } from './campus-papers.js';
 import { openReminder } from './campus-remind.js';
+import { canResend, guardianProblem, joinGuardian, noTeamView, permissionNote, permissionPill, readGuardian, waitingView } from './campus-permission.js';
 
 let tools = null;
 let shown = ''; // la organización o la invitación que está a la vista
@@ -43,6 +44,7 @@ const opened = new Set(); // las cosas de la lista con sus personas a la vista
 let question = { title: '', body: '' }; // la consulta a Solara a medio escribir
 const replies = new Map(); // y lo que se escribe en cada consulta abierta
 let task = noTask(); // lo que se está agregando a la lista de preparación
+let askingAgain = false; // quien espera el permiso está corrigiendo a quién pedírselo
 let season = false; // se está cambiando el inicio de temporada
 let period = '30'; // desde cuándo cuenta la actividad del informe
 let screen = 'organizacion'; // la sección abierta
@@ -65,16 +67,20 @@ const whatTheySee = () => `<ul class="org-sees"><li>${tr('Ven tu nombre, tu corr
 const pageHead = (title, sub = '') => `<div class="campus-page-head"><h1 id="view-title">${title}</h1>${sub ? `<p class="campus-sub">${sub}</p>` : ''}</div>`;
 const card = (id, title, hint, body) => `<section class="campus-box profile-card" aria-labelledby="${id}"><div class="profile-card-head"><h2 id="${id}" tabindex="-1">${title}</h2>${hint ? `<p class="profile-hint">${hint}</p>` : ''}</div>${body}</section>`;
 const small = (attrs, text, about = '') => `<button class="btn btn-outline btn-small" type="button" ${attrs}>${text}${about ? `<span class="sr-only">: ${esc(about)}</span>` : ''}</button>`;
+const young = () => Boolean(account.user?.minor);
 const roleName = (role) => (role === 'director' ? tr('Dirige', 'Director') : tr('Equipo', 'Staff'));
 
-function invitationView({ name, role, open, full }) {
+function invitationView({ name, role, open, full, minors }) {
     const staff = role === 'staff';
     const title = tr(`${esc(name)} te invitó a su equipo`, `${esc(name)} invited you to their team`);
     const closed = !open ? tr('Esta invitación no se puede usar ahora porque el plan de la organización no está activo. Avísale a quien te invitó.', 'This invitation can’t be used right now because the organization’s plan isn’t active. Tell the person who invited you.')
-        : full ? tr('Ya no quedan lugares en este equipo. Avísale a quien te invitó.', 'There are no seats left on this team. Tell the person who invited you.') : '';
+        : full ? tr('Ya no quedan lugares en este equipo. Avísale a quien te invitó.', 'There are no seats left on this team. Tell the person who invited you.')
+        : young() && !staff ? tr('Para dirigir un equipo hay que tener 18 años o más.', 'You must be 18 or older to manage a team.')
+        : young() && !minors ? tr('Tu organización todavía no recibe a menores de 18 años en Solara. Habla con quien te invitó.', 'Your organization doesn’t accept people under 18 on Solara yet. Talk to the person who invited you.') : '';
     if (closed) return pageHead(title) + `<div class="campus-empty"><p role="status">${closed}</p></div>`;
     return pageHead(title, staff ? '' : tr('Vas a dirigir este equipo: podrás invitar a tu personal y ver quién ya entró.', 'You will manage this team: you can invite your staff and see who has joined.'))
         + `<form class="campus-box profile-card org-join" id="org-join" novalidate><div class="profile-card-head"><h2>${tr('Qué verá tu organización', 'What your organization will see')}</h2></div>${whatTheySee()}
+        ${young() ? joinGuardian() : ''}
         <label class="profile-check"><input type="checkbox" name="accept"> <span>${tr('Lo entiendo y quiero unirme al equipo.', 'I understand and want to join the team.')}</span></label>
         <div class="profile-actions"><button class="btn btn-primary" type="submit">${tr('Unirme al equipo', 'Join the team')}</button><p class="profile-status" id="org-status" role="status"></p></div></form>`;
 }
@@ -97,10 +103,10 @@ const closedNote = (until, director) => `<p class="campus-box org-closed" role="
 function memberRow(row) {
     const self = row.id === account.user?.id;
     const director = row.role === 'director';
-    return `<li data-member="${esc(row.id)}"><span class="session-icon">${tools.icon('user')}</span><div><strong>${esc(row.name)}${self ? ` <span class="muted">(${tr('tú', 'you')})</span>` : ''}</strong>
+    return `<li data-member="${esc(row.id)}"><span class="session-icon">${tools.icon('user')}</span><div><strong>${esc(row.name)}${self ? ` <span class="muted">(${tr('tú', 'you')})</span>` : ''}</strong>${permissionPill(row.permission)}
         <small class="muted">${esc(row.email)} · ${roleName(row.role)}${director ? ` · ${row.seat ? tr('toma cursos', 'takes courses') : tr('no usa asiento', 'uses no seat')}` : ''} · ${tr('entró el', 'joined')} ${day(row.joinedAt)}</small></div>
         <span class="org-actions">${director ? small('data-org-seat', row.seat ? tr('No toma cursos', 'Takes no courses') : tr('También toma cursos', 'Takes courses too'), row.name) : ''}
-        ${small('data-org-role', director ? tr('Quitar la dirección', 'Remove as director') : tr('Nombrar para dirigir', 'Make director'), row.name)}${row.seat ? `<a class="btn btn-outline btn-small" href="#estudiantes/${encodeURIComponent(row.id)}">${tr('Ver avance', 'See progress')}<span class="sr-only">: ${esc(row.name)}</span></a>` : ''}${self ? small('data-org-leave', tr('Salir', 'Leave')) : small('data-org-remove', tr('Sacar', 'Remove'), row.name)}</span></li>`;
+        ${canResend(row.permission) ? small('data-org-consent', tr('Reenviar permiso', 'Resend permission'), row.name) : ''}${row.permission ? '' : small('data-org-role', director ? tr('Quitar la dirección', 'Remove as director') : tr('Nombrar para dirigir', 'Make director'), row.name)}${row.seat && !row.permission ? `<a class="btn btn-outline btn-small" href="#students/${encodeURIComponent(row.id)}">${tr('Ver avance', 'See progress')}<span class="sr-only">: ${esc(row.name)}</span></a>` : ''}${self ? small('data-org-leave', tr('Salir', 'Leave')) : small('data-org-remove', tr('Sacar', 'Remove'), row.name)}</span></li>`;
 }
 function invitationRow(row) {
     const link = links.get(row.email);
@@ -137,13 +143,13 @@ function lastVisit(id) {
     return visits.get(id);
 }
 /** Las personas del equipo que coinciden, para el buscador del campus. Solo con el equipo ya cargado y para quien dirige. */
-export const findStudents = (has) => (!directs() || !data?.organization?.members ? [] : studentsOf(data.organization.members).filter((row) => has(row.name, row.email, row.group ?? '')).map((row) => ({ href: `#estudiantes/${encodeURIComponent(row.id)}`, title: row.name, meta: [row.email, row.group].filter(Boolean).join(' · ') })));
+export const findStudents = (has) => (!directs() || !data?.organization?.members ? [] : studentsOf(data.organization.members).filter((row) => has(row.name, row.email, row.group ?? '')).map((row) => ({ href: `#students/${encodeURIComponent(row.id)}`, title: row.name, meta: [row.email, row.group].filter(Boolean).join(' · ') })));
 
 // La cuenta de demostración no tiene nombre de persona.
 const hello = () => { const [first] = backend ? holder().split(' ') : ['']; return first ? tr(`Hola, ${esc(first)}`, `Hi, ${esc(first)}`) : ''; };
-// Las secciones de quien dirige. «Mi organización» (#organizacion) es su equipo: invitar, sacar y dar permisos.
+// Las secciones de quien dirige. «Mi organización» (#organization) es su equipo: invitar, sacar y dar permisos.
 const DIRECTOR_VIEWS = {
-    inicio: (org) => (org.open ? '' : closedNote(org.pausesAt, true)) + directorHome(org, tools, { facts: planFacts(org), hello: hello(), season, since: lastVisit(org.id), guide: !saved(`solara-first-steps:${org.id}`) }),
+    inicio: (org) => (org.open ? '' : closedNote(org.pausesAt, true)) + permissionNote(org.members) + directorHome(org, tools, { facts: planFacts(org), hello: hello(), season, since: lastVisit(org.id), guide: !saved(`solara-first-steps:${org.id}`) }),
     estudiantes(org) {
         if (!person) return pageHead(tr('Estudiantes', 'Students'), tr('Cómo va cada persona. Abre un nombre para ver sus cursos, notas y entregas.', 'How each person is doing. Open a name to see their courses, grades and submissions.')) + studentsView(org, filter, tools, chosen);
         return studentView(org, person, tools, filter);
@@ -165,12 +171,13 @@ const STAFF_VIEWS = {
 
 function body() {
     if (failed) return pageHead(tr('Mi organización', 'My organization')) + `<div class="campus-empty"><p role="alert">${esc(failed)}</p>${small('data-org-retry', tr('Volver a intentarlo', 'Try again'))}</div>`;
-    if (!shown) return pageHead(tr('Mi organización', 'My organization')) + `<div class="campus-empty is-row"><p>${tr('Tu cuenta no está en el equipo de ninguna organización.', 'Your account isn’t on any organization’s team.')}</p><a class="btn btn-primary btn-small" href="./organizaciones.html">${tr('Solara para organizaciones', 'Solara for organizations')}</a></div>`;
+    if (!shown) return pageHead(tr('Mi organización', 'My organization')) + `<div class="campus-empty is-row"><p>${tr('Tu cuenta no está en el equipo de ninguna organización.', 'Your account isn’t on any organization’s team.')}</p><a class="btn btn-primary btn-small" href="./organizations.html">${tr('Solara para organizaciones', 'Solara for organizations')}</a></div>`;
     if (!data) return pageHead(esc(mine().find((row) => row.id === shown)?.name ?? tr('Mi organización', 'My organization'))) + `<p class="muted" role="status">${tr('Consultando…', 'Checking…')}</p>`;
     if (data.invitation) return invitationView(data.invitation);
     const { organization } = data;
+    if (organization.waiting) return waitingView(organization, askingAgain);
     const views = organization.role === 'director' ? DIRECTOR_VIEWS : STAFF_VIEWS;
-    if (!views[screen]) return pageHead(tr('Mi organización', 'My organization')) + `<div class="campus-empty is-row"><p>${tr('Esta sección es de quien dirige la organización.', 'This section is for the organization’s directors.')}</p><a class="btn btn-primary btn-small" href="#inicio">${tr('Volver al inicio', 'Back to home')}</a></div>`;
+    if (!views[screen]) return pageHead(tr('Mi organización', 'My organization')) + `<div class="campus-empty is-row"><p>${tr('Esta sección es de quien dirige la organización.', 'This section is for the organization’s directors.')}</p><a class="btn btn-primary btn-small" href="#home">${tr('Volver al inicio', 'Back to home')}</a></div>`;
     return views[screen](organization);
 }
 // Los datos nuevos vuelven a dibujar la sección: quien estaba buscando sigue en el campo, en el mismo punto.
@@ -193,6 +200,7 @@ function keepDates(id, organization) {
 }
 function readDates() {
     // En la demostración solo desde el campus del equipo: el personal no es de ninguna organización.
+    if (account.user?.waiting) return []; // espera el permiso de su familia: todavía no tiene cursos
     const list = backend ? mine() : mine().filter((row) => row.id === space()?.id);
     for (const { id } of list) {
         if (dates.has(id)) continue;
@@ -210,7 +218,7 @@ async function load() {
         const answer = await (isMine(id) ? api('GET', path()) : api('GET', `/api/organizations/invitations/${encodeURIComponent(id)}`));
         if (turn !== run) return;
         [data, failed] = [answer, ''];
-        if (answer.organization) keepDates(id, answer.organization);
+        if (answer.organization?.track) keepDates(id, answer.organization);
     } catch (error) {
         if (turn !== run) return;
         // Con lo que ya se veía no se borra la página: el aviso basta.
@@ -235,7 +243,7 @@ function open(view, route) {
     }
     if (view !== 'asignaciones') assigning = null;
     if (view !== 'estudiantes') chosen.clear();
-    season = false;
+    season = askingAgain = false;
     [screen, person] = [view, view === 'estudiantes' ? route.id ?? '' : ''];
     drawn = body();
     return `<div id="org-body">${drawn}</div>`;
@@ -253,6 +261,13 @@ export const ORGANIZATION = {
     avisos: section('avisos', () => tr('Avisos al equipo', 'Team notices')),
     diplomas: section('diplomas', () => tr('Certificados del equipo', 'Team certificates'))
 };
+/** Una cuenta que espera el permiso: la invitación que abrió o, si no, su equipo. Nada más del campus se abre todavía. */
+export function waitingPage(route) {
+    const token = route.view === 'organizacion' && route.rest[0] || '';
+    if (!token && !mine().length) return `<div id="org-body">${noTeamView()}</div>`;
+    return open('organizacion', { ...route, rest: [token || space()?.id || mine()[0].id] });
+}
+export const waitingReady = () => { if (shown) load(); };
 /** El inicio del espacio de una organización; el del campus personal es de campus.js. */
 export const organizationHome = section('inicio', () => tr('Inicio', 'Home'));
 
@@ -355,7 +370,7 @@ const giveCourse = (people) => openCourse(data.organization, people, (id) => {
     const { track, members } = data.organization;
     const course = track.find((row) => row.id === id);
     assigning = { course: id, everyone: course.everyone, dueOn: course.dueOn, people: [...new Set([...members.filter((row) => row.courses.some((item) => item.course === id)), ...people].map((row) => row.id))] };
-    location.hash = '#asignaciones';
+    location.hash = '#assign';
 });
 async function saveCase(form, button) {
     const { title, body } = form.elements;
@@ -416,23 +431,39 @@ async function saveSeason(form, button) {
     } catch (error) { say(error.message, 'org-season-status'); } finally { ready(); }
 }
 
+async function saveGuardian(form, button) {
+    const wrong = guardianProblem(form);
+    if (wrong) { say(wrong[1]); wrong[0].focus(); return; }
+    const ready = working(button, tr('Enviando…', 'Sending…'));
+    try {
+        const { sent } = await api('PUT', path('/consent'), readGuardian(form));
+        askingAgain = false;
+        tools.toast(permissionSent(sent), { tone: 'done' });
+        await load();
+    } catch (error) { say(error.message); } finally { ready(); }
+}
+const permissionSent = (sent) => (sent ? tr('Listo: le llega un correo nuevo. El enlace anterior ya no sirve.', 'Done: a new email is on its way. The previous link no longer works.') : tr('Listo. El correo no pudo salir; Solara le hará llegar el enlace.', 'Done. The email couldn’t go out; Solara will get them the link.'));
+
 async function onSubmit(event) {
-    const form = event.target.closest('#org-join, #org-invite, #org-assign, #org-notice, #org-season, #org-task, #org-case, [data-case-form]');
+    const form = event.target.closest('#org-join, #org-guardian, #org-invite, #org-assign, #org-notice, #org-season, #org-task, #org-case, [data-case-form]');
     if (!form) return;
     event.preventDefault();
     const button = form.querySelector('[type="submit"]');
     if (button.getAttribute('aria-busy') === 'true') return;
+    if (form.id === 'org-guardian') return saveGuardian(form, button);
     if (form.id === 'org-join') {
+        const wrong = young() && guardianProblem(form);
+        if (wrong) { say(wrong[1]); wrong[0].focus(); return; }
         if (!form.elements.accept.checked) { say(tr('Marca la casilla para unirte.', 'Tick the box to join.')); form.elements.accept.focus(); return; }
         const ready = working(button, tr('Uniéndote…', 'Joining…'));
         try {
-            const { id } = await api('POST', '/api/me/organizations', { token: shown, accept: true });
+            const { id, waiting } = await api('POST', '/api/me/organizations', { token: shown, accept: true, ...(young() ? readGuardian(form) : {}) });
             enterSpace(id);
             // La dirección cambia primero: con la invitación ya usada, volver a pedirla daría un error.
-            history.replaceState(null, '', `#organizacion/${id}`);
+            history.replaceState(null, '', `#organization/${id}`);
             await refreshAccount();
             dispatchEvent(new HashChangeEvent('hashchange'));
-            tools.toast(tr('Ya estás en el equipo.', 'You are on the team.'), { tone: 'done' });
+            if (!waiting) tools.toast(tr('Ya estás en el equipo.', 'You are on the team.'), { tone: 'done' });
         } catch (error) { say(error.message); } finally { ready(); }
         return;
     }
@@ -459,6 +490,7 @@ async function onSubmit(event) {
 
 async function onClick(event) {
     const button = event.target.closest('#org-body button');
+    if (button && 'orgSignout' in button.dataset) { if (await endSession()) location.href = './login.html'; return; }
     if (!button || button.type === 'submit' || !data && !('orgRetry' in button.dataset)) return;
     const set = button.dataset;
     if ('orgRetry' in set) { failed = ''; paint(); await load(); return; }
@@ -467,6 +499,7 @@ async function onClick(event) {
         return;
     }
     const { organization } = data;
+    if ('askAgain' in set) { askingAgain = set.askAgain === 'open'; paint(); (askingAgain ? $('org-guardian_name') : document.querySelector('[data-ask-again]'))?.focus(); return; }
     if ('orgList' in set) { $('org-list').click(); return; }
     if ('orgPoster' in set) {
         const ready = working(button, tr('Preparando…', 'Preparing…'));
@@ -615,7 +648,7 @@ async function onClick(event) {
             enterSpace('personal');
             [shown, data] = ['', null];
             tools.toast(tr('Saliste del equipo.', 'You left the team.'), { tone: 'done' });
-            location.hash = '#inicio';
+            location.hash = '#home';
             await refreshAccount();
         } catch (error) { tools.toast(esc(error.message), { tone: 'error' }); } finally { ready(); }
         return;
@@ -627,6 +660,7 @@ async function onClick(event) {
     const member = organization.members?.find((row) => row.id === button.closest('[data-member]')?.dataset.member);
     if (!member) return;
     const url = path(`/members/${encodeURIComponent(member.id)}`);
+    if ('orgConsent' in set) { await act(button, tr('Enviando…', 'Sending…'), async () => { tools.toast(permissionSent((await api('POST', `${url}/consent`)).sent), { tone: 'done' }); }); return; }
     if ('orgSeat' in set) { await act(button, tr('Guardando…', 'Saving…'), () => api('PUT', url, { role: member.role, seat: !member.seat }), tr('Cambio guardado.', 'Change saved.')); return; }
     if ('orgRole' in set) {
         const director = member.role !== 'director';

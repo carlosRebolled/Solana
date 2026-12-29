@@ -24,7 +24,7 @@ const contrast = (locator) => locator.evaluate((node) => {
 
 for (const theme of ['dark', 'black', 'brown', 'light']) {
     test(`el pie de la hoja del trabajo escrito se lee en el tema ${theme}`, async ({ page }) => {
-        await demo(page, '#tarea/demo-w2', { 'solara-theme': theme });
+        await demo(page, '#assignment/demo-w2', { 'solara-theme': theme });
         const foot = page.locator('.hoja.is-sheet footer');
         await expect(foot).toBeVisible();
         expect(await foot.evaluate((node) => getComputedStyle(node).position)).toBe('static');
@@ -36,7 +36,7 @@ for (const theme of ['dark', 'black', 'brown', 'light']) {
 
 test('en el celular, la portada del quiz deja «Empezar» a la vista y el chat no tapa la tarea', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
-    await demo(page, '#tarea/demo-w1');
+    await demo(page, '#assignment/demo-w1');
     const start = page.getByRole('button', { name: /Empezar/ });
     await expect(start).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.chat-launcher')).toBeHidden();
@@ -45,7 +45,7 @@ test('en el celular, la portada del quiz deja «Empezar» a la vista y el chat n
 
 test('los avisos de créditos y de logros salen de uno en uno', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await demo(page, '#inicio');
+    await demo(page, '#home');
     const toasts = page.locator('#campus-toasts > *');
     await expect(toasts).toHaveCount(1);
     await expect(toasts).toContainText('créditos');
@@ -56,10 +56,10 @@ test('los avisos de créditos y de logros salen de uno en uno', async ({ page })
 
 test('con la letra al 175 % en la computadora, ninguna columna queda de una palabra por línea', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await demo(page, '#progreso', { ...big, 'solara-demo-progress': JSON.stringify(['campo:0', 'campo:1']) });
+    await demo(page, '#progress', { ...big, 'solara-demo-progress': JSON.stringify(['campo:0', 'campo:1']) });
     const [text, total] = [await box(page.locator('.campus-course-bars li > :first-child').first()), await box(page.locator('.campus-course-total').first())];
     expect(total.top).toBeGreaterThanOrEqual(text.bottom - 1);
-    for (const [hash, selector] of [['#perfil', '.profile-card'], ['#creditos', '.credit-history li'], ['#certificados', '.cert-side'], ['#pasaporte', '.ps-visa']]) {
+    for (const [hash, selector] of [['#profile', '.profile-card'], ['#credits', '.credit-history li'], ['#certificates', '.cert-side'], ['#passport', '.ps-visa']]) {
         await page.goto(`/campus.html${hash}`);
         await expect(page.locator(selector).first()).toBeVisible();
         const { width } = await box(page.locator(selector).first());
@@ -77,7 +77,7 @@ const broken = (locator) => locator.evaluateAll((nodes) => nodes.flatMap((node) 
     }
     return found;
 }));
-for (const [width, hash, part] of [[1440, '#pagos', '.campus-two'], [1100, '#pagos', '.campus-two'], [1100, '#creditos', '.credit-tasks'], [1100, '#favoritos', '.fav-grid'], [768, '#pasaporte', '.ps-stamps'], [390, '#inicio', '.btn-primary'], [360, '#perfil', '.campus-mini-stats']]) {
+for (const [width, hash, part] of [[1440, '#billing', '.campus-two'], [1100, '#billing', '.campus-two'], [1100, '#credits', '.credit-tasks'], [1100, '#favorites', '.fav-grid'], [768, '#passport', '.ps-stamps'], [390, '#home', '.btn-primary'], [360, '#profile', '.campus-mini-stats']]) {
     test(`con la letra al 175 % a ${width} px, en ${hash} ninguna palabra se parte a la mitad`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
         await demo(page, hash, { ...big, 'solara-language': '["en"]', 'solara-demo-favorites': '["campo","post:cuaderno-de-campo"]' });
@@ -89,7 +89,7 @@ for (const [width, hash, part] of [[1440, '#pagos', '.campus-two'], [1100, '#pag
 
 test('con la letra al 175 % a 1100 px, «Configuración» y el idioma no se enciman con «Cerrar sesión» en el menú', async ({ page }) => {
     await page.setViewportSize({ width: 1100, height: 900 });
-    await demo(page, '#inicio', { ...big, 'solara-language': '["es"]' });
+    await demo(page, '#home', { ...big, 'solara-language': '["es"]' });
     const [text, out] = [await box(page.locator('#language-switch')), await box(page.locator('#campus-logout'))];
     expect(text.right <= out.left || out.top >= text.bottom).toBe(true);
 });
@@ -99,7 +99,7 @@ test('en un celular de 360 px con la letra al 175 %, el chat se escribe completo
     await demo(page, '#chat', big);
     const [field, slot] = [await box(page.locator('.chat-field')), await box(page.locator('.chat-slot'))];
     expect(field.right).toBeLessThanOrEqual(slot.right);
-    for (const hash of ['#notas', '#historial', '#chat', '#calendario']) {
+    for (const hash of ['#notes', '#record', '#chat', '#calendar']) {
         await page.goto(`/campus.html${hash}`);
         await expect(page.locator('#view-title')).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), hash).toBeLessThanOrEqual(1);
@@ -118,7 +118,7 @@ test('en el celular, los temas del chat vacío no quedan detrás de donde se esc
 test('sin cursos, las secciones vacías muestran los cursos para empezar', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await mockServer(page, { enrollments: [], purchases: [] });
-    for (const hash of ['#tareas', '#historial', '#notas', '#favoritos']) {
+    for (const hash of ['#assignments', '#record', '#notes', '#favorites']) {
         await page.goto(`/campus.html${hash}`);
         await expect(page.locator('#campus-main .reco-card').first(), hash).toBeVisible();
     }
@@ -126,7 +126,7 @@ test('sin cursos, las secciones vacías muestran los cursos para empezar', async
 
 test('con un curso, esas secciones no repiten la oferta', async ({ page }) => {
     await mockServer(page, { enrollments: [owned('campo')] });
-    await page.goto('/campus.html#notas');
+    await page.goto('/campus.html#notes');
     await expect(page.locator('.notes-book')).toBeVisible();
     await expect(page.locator('#campus-main .reco-card')).toHaveCount(0);
 });
@@ -139,7 +139,7 @@ test('sin conexión, el aviso no queda debajo de otro ni encima de lo que se esc
     await expect(notice).toContainText('Sin conexión');
     const room = await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--campus-sync-h'));
     expect(parseFloat(room)).toBeGreaterThan(40);
-    await page.goto('/campus.html#inicio');
+    await page.goto('/campus.html#home');
     await page.evaluate(() => dispatchEvent(new CustomEvent('solara:sync', { detail: { state: 'offline', keys: [] } })));
     const toast = page.locator('#campus-toasts > *').first();
     await expect(toast).toBeVisible();
@@ -149,7 +149,7 @@ test('sin conexión, el aviso no queda debajo de otro ni encima de lo que se esc
 
 test('perfil: en computadora las dos columnas terminan iguales y una lámina llena lo que sobra; en el celular no sale', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await demo(page, '#perfil');
+    await demo(page, '#profile');
     const ends = () => page.evaluate(() => ['#profile-form > section', '#profile-form > .profile-aside'].map((name) => document.querySelector(name).getBoundingClientRect().bottom));
     const [left, right] = await ends();
     expect(Math.abs(left - right)).toBeLessThan(2);
@@ -160,7 +160,7 @@ test('perfil: en computadora las dos columnas terminan iguales y una lámina lle
 
 test('favoritos: una sola tarjeta va acostada, con su descripción y sin hueco a la derecha; en el celular va de pie', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await demo(page, '#favoritos', { 'solara-demo-favorites': JSON.stringify(['campo', 'post:cuaderno-de-campo']) });
+    await demo(page, '#favorites', { 'solara-demo-favorites': JSON.stringify(['campo', 'post:cuaderno-de-campo']) });
     const course = page.locator('section[aria-labelledby="fav-courses-title"]');
     const post = page.locator('section[aria-labelledby="fav-posts-title"]');
     await expect(course.locator('.fav-card-about')).toHaveText(/Convierte una salida/);
@@ -173,7 +173,7 @@ test('favoritos: una sola tarjeta va acostada, con su descripción y sin hueco a
 });
 
 test('el recibo de demostración se lee bien en el tema claro', async ({ page }) => {
-    await demo(page, '#pagos', { 'solara-theme': 'light' });
+    await demo(page, '#billing', { 'solara-theme': 'light' });
     await page.locator('[data-receipt]').first().click();
     const line = page.locator('dialog[open] .certificate-demo');
     await expect(line).toBeVisible();

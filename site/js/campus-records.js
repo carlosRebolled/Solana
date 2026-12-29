@@ -24,20 +24,20 @@ export function requirementsList(item, { icon, opensText = () => '', cert = null
     const need = courseRequirements(item, { cert, opens: opensText(item.course) });
     // `same`: dice lo mismo en todos los cursos sin terminar; en el celular, el historial lo muestra una sola vez.
     const step = (state, title, text, same = false) => `<li data-state="${state}"${same ? ' class="need-same"' : ''}><span class="need-icon">${icon(state === 'done' ? 'check' : state === 'info' ? 'doc' : 'circle')}</span><div><strong>${title}${state === 'info' ? '' : `<span class="sr-only"> (${state === 'done' ? tr('listo', 'done') : tr('pendiente', 'pending')})</span>`}</strong><p class="muted">${text}</p></div></li>`;
-    const links = need.missing.slice(0, 3).map(({ index, title }) => `<a href="#curso/${encodeURIComponent(item.id)}/${index + 1}">${index + 1}. ${esc(title)}</a>`);
+    const links = need.missing.slice(0, 3).map(({ index, title }) => `<a href="#course/${encodeURIComponent(item.id)}/${index + 1}">${index + 1}. ${esc(title)}</a>`);
     const rest = need.missing.length - links.length;
     const lessons = !need.total ? tr('Este curso todavía no tiene clases publicadas.', 'This course has no published lessons yet.')
         : need.lessonsDone ? tr('Ya viste todas.', 'You have seen them all.')
             : need.opens ? esc(need.opens)
                 : `${tr(`Llevas ${need.completed} de ${need.total}.`, `You have done ${need.completed} of ${need.total}.`)} ${need.missing.length === 1 ? tr('Te falta', 'Still to do') : tr('Te faltan', 'Still to do')}: ${links.join(', ')}${rest > 0 ? ` ${tr(`y ${rest} más`, `and ${rest} more`)}` : ''}.`;
     const certificate = cert?.revoked ? tr('Fue anulado y ya no es válido.', 'It was revoked and is no longer valid.')
-        : cert ? `${tr('Emitido', 'Issued')}: <a href="#certificados">${esc(cert.folio)}</a>.`
+        : cert ? `${tr('Emitido', 'Issued')}: <a href="#certificates">${esc(cert.folio)}</a>.`
             : need.lessonsDone ? tr('Se está emitiendo: aparecerá en Certificados.', 'It is being issued: it will show up in Certificates.') : tr('Se emite solo, al completar la última clase.', 'It is issued automatically when you complete the last lesson.');
     return `<div class="need">${heading ? `<${heading} class="need-title">${tr('Qué necesitas para terminar', 'What you need to finish')}</${heading}>` : ''}
         <ul class="need-list">
             ${step(need.lessonsDone ? 'done' : 'pending', need.total ? tr(`Completar ${need.total === 1 ? 'la clase' : `las ${need.total} clases`}`, `Complete ${need.total === 1 ? 'the lesson' : `all ${need.total} lessons`}`) : tr('Completar las clases', 'Complete the lessons'), lessons)}
             ${step(need.finished ? 'done' : 'pending', tr('Recibir tu certificado', 'Get your certificate'), certificate, !cert && !need.lessonsDone)}
-            ${step('info', tr('Sin examen final', 'No final exam'), `${tr('Las tareas del curso son para practicar: no hacen falta para el certificado.', 'Course assignments are for practice: you don’t need them for the certificate.')}${cert ? '' : ` ${tr('El certificado saldrá a nombre de', 'The certificate will be issued to')} <b>${esc(holder())}</b>. <a class="need-check" href="#perfil">${tr('Revisar mi nombre', 'Check my name')}</a>`}`, !cert)}
+            ${step('info', tr('Sin examen final', 'No final exam'), `${tr('Las tareas del curso son para practicar: no hacen falta para el certificado.', 'Course assignments are for practice: you don’t need them for the certificate.')}${cert ? '' : ` ${tr('El certificado saldrá a nombre de', 'The certificate will be issued to')} <b>${esc(holder())}</b>. <a class="need-check" href="#profile">${tr('Revisar mi nombre', 'Check my name')}</a>`}`, !cert)}
         </ul></div>`;
 }
 
@@ -85,7 +85,7 @@ const totals = (rows) => ({
 
 // ── Vista ──
 function certificateCell(row, state) {
-    if (row.cert) return `<a href="#certificados" class="rec-folio">${esc(row.cert.folio)}</a><small>${row.cert.demo ? tr('De demostración', 'Demo') : row.cert.revoked ? tr('Anulado', 'Revoked') : day(row.cert.issuedAt)}</small>`;
+    if (row.cert) return `<a href="#certificates" class="rec-folio">${esc(row.cert.folio)}</a><small>${row.cert.demo ? tr('De demostración', 'Demo') : row.cert.revoked ? tr('Anulado', 'Revoked') : day(row.cert.issuedAt)}</small>`;
     if (state === 'loading') return `<span class="muted">${tr('Consultando…', 'Checking…')}</span>`;
     if (state === 'failed') return `<span class="muted">${tr('Sin consultar', 'Not checked')}</span>`;
     return row.status === 'done' ? `<span class="muted">${tr('En emisión', 'Being issued')}</span>` : row.lessons - row.done > 0 ? `<span class="muted">${tr(`Al completar ${row.lessons - row.done === 1 ? '1 clase más' : `${row.lessons - row.done} clases más`}`, `After ${count(row.lessons - row.done, '', '', 'more lesson', 'more lessons')}`)}</span>` : '—';
@@ -94,7 +94,7 @@ function body() {
     const items = tools.items();
     const sources = tools.sources();
     const rows = recordRows(items, sources);
-    if (!rows.length) return emptyBox(tr('Tu historial empieza con tu primer curso. Cuando te matricules, aquí quedarán la fecha, tu avance y tu certificado.', 'Your record starts with your first course. Once you enroll, the date, your progress and your certificate will be kept here.'), '#catalogo', tr('Ver el catálogo', 'View the catalog'), 'cartago');
+    if (!rows.length) return emptyBox(tr('Tu historial empieza con tu primer curso. Cuando te matricules, aquí quedarán la fecha, tu avance y tu certificado.', 'Your record starts with your first course. Once you enroll, the date, your progress and your certificate will be kept here.'), '#catalog', tr('Ver el catálogo', 'View the catalog'), 'cartago');
     const sum = totals(rows);
     const withHours = rows.some((row) => row.seconds !== null);
     const labels = [tr('Matrícula', 'Enrolled'), tr('Avance', 'Progress'), ...(withHours ? [tr('Horas de clase', 'Lesson hours')] : []), tr('Estado', 'Status'), tr('Certificado', 'Certificate')];

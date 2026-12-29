@@ -6,6 +6,8 @@ import { directorOf, memberOf } from '../policies/OrganizationPolicy.js';
 import * as organizations from '../services/OrganizationService.js';
 import { assign, extend } from '../services/TeamTrainingService.js';
 import * as advice from '../services/AdviceService.js';
+import * as consents from '../services/ConsentService.js';
+import { guardianRequest, signatureRequest } from '../requests/consents.js';
 import * as life from '../services/TeamLifeService.js';
 import { answerRequest, assignRequest, caseDecisionRequest, caseMessageRequest, caseRequest, congratsRequest, dueRequest, groupRequest, helpRequest, inviteRequest, joinRequest, markRequest, memberRequest, noteRequest, remindRequest, seasonRequest, taskRequest } from '../requests/organizations.js';
 
@@ -17,20 +19,55 @@ export async function invitation(request, env, { token }) {
 }
 
 export async function join(request, env) {
-    const user = await requireUser(env, request);
-    return json(await organizations.join(env, user, joinRequest(await readJson(request))), { status: 201 });
+    const user = await requireUser(env, request, { waiting: true });
+    const body = await readJson(request);
+    const guardian = body.guardian_email === undefined ? null : guardianRequest(body);
+    return json(await organizations.join(env, user, { token: joinRequest(body), guardian, origin: originOf(request), language: languageOf(request) }), { status: 201 });
 }
 
 export async function show(request, env, { id }) {
-    const user = await requireUser(env, request);
-    return json({ organization: await organizations.overview(env, originOf(request), await memberOf(env, user, id)) });
+    const user = await requireUser(env, request, { waiting: true });
+    return json({ organization: await organizations.overview(env, originOf(request), await memberOf(env, user, id, { waiting: true })) });
 }
 
 export async function leave(request, env, { id }) {
-    const user = await requireUser(env, request);
-    await memberOf(env, user, id);
+    const user = await requireUser(env, request, { waiting: true });
+    await memberOf(env, user, id, { waiting: true });
     await organizations.removeMember(env, id, user.id, user);
     return json({ ok: true });
+}
+
+// ---------- Permiso de 16 y 17 años ----------
+
+// La propia persona: corrige el correo de quien firma o lo pide otra vez.
+export async function askConsent(request, env, { id }) {
+    const user = await requireUser(env, request, { waiting: true });
+    const { organization } = await memberOf(env, user, id, { waiting: true });
+    const result = await consents.ask(env, { origin: originOf(request), organization, user, guardian: guardianRequest(await readJson(request)), language: languageOf(request) });
+    await audit(env, request, user, 'organization.consent_ask', id);
+    return json(result);
+}
+// Quien dirige: lo vuelve a mandar al mismo correo, sin verlo.
+export async function remindConsent(request, env, { id, user: person }) {
+    const user = await requireUser(env, request);
+    const { organization } = await directorOf(env, user, id);
+    const result = await organizations.sendConsentAgain(env, { origin: originOf(request), organization, person });
+    await audit(env, request, user, 'organization.consent_send', id, { user: person });
+    return json(result);
+}
+// Quien firma, sin cuenta: el enlace del correo es su llave.
+export async function consent(request, env, { token }) {
+    return json({ consent: await consents.openConsent(env, token) });
+}
+export async function signConsent(request, env, { token }) {
+    const row = await consents.sign(env, originOf(request), token, signatureRequest(await readJson(request)));
+    await audit(env, request, null, 'organization.consent_sign', row.organization_id, { consent: row.id });
+    return json({ consent: await consents.openConsent(env, token) }, { status: 201 });
+}
+export async function withdrawConsent(request, env, { token }) {
+    const row = await consents.withdraw(env, token);
+    await audit(env, request, null, row.state === 'sent' ? 'organization.consent_decline' : 'organization.consent_withdraw', row.organization_id, { consent: row.id });
+    return json({ consent: await consents.openConsent(env, token) });
 }
 
 export async function renewLink(request, env, { id }) {

@@ -1,4 +1,5 @@
 // Vistas del marco del panel: menú lateral, acceso y error al cargar.
+import { adminAddress } from '../../js/addresses.js';
 import { esc, plural, STATUS } from '../core/format.js';
 import { field, head, avatar, listLoading } from '../core/html.js';
 import { icon } from '../core/icons.js';
@@ -7,7 +8,7 @@ import { tr, lang, pick } from '../core/language.js';
 // Lo que espera en cada sección: el número dice de qué.
 const COUNTS = { tareas: tr(['pendiente', 'pendientes'], ['to do', 'to do']), entregas: tr(['por revisar', 'por revisar'], ['to review', 'to review']), chat: tr(['sin responder', 'sin responder'], ['waiting for a reply', 'waiting for a reply']), llamadas: tr(['por confirmar', 'por confirmar'], ['to confirm', 'to confirm']), mensajes: tr(['por atender', 'por atender'], ['to handle', 'to handle']) };
 // `short`: el nombre corto de una sección que en el menú ocuparía dos renglones.
-const navLink = ({ id, label, short }, current, counts) => `<a href="#/${id}" ${id === current ? 'aria-current="page"' : ''}>${icon(id)}<span${short ? ` title="${esc(label)}"` : ''}>${esc(short ?? label)}</span>${counts[id] ? `<span class="adm-count" aria-label="${plural(counts[id], ...(COUNTS[id] ?? COUNTS.mensajes))}">${counts[id]}</span>` : ''}</a>`;
+const navLink = ({ id, label, short }, current, counts) => `<a href="${adminAddress(`#/${id}`)}" ${id === current ? 'aria-current="page"' : ''}>${icon(id)}<span${short ? ` title="${esc(label)}"` : ''}>${esc(short ?? label)}</span>${counts[id] ? `<span class="adm-count" aria-label="${plural(counts[id], ...(COUNTS[id] ?? COUNTS.mensajes))}">${counts[id]}</span>` : ''}</a>`;
 
 // Menú por grupos, en el orden de las secciones. Un grupo sin secciones para esta cuenta no aparece.
 export const navigation = (sections, current, counts = {}) => [...new Set(sections.map((section) => section.group))].map((group, index) => {
@@ -41,7 +42,7 @@ export const demoLogin = (message = '') => `<div class="adm-login" id="adm-demo-
 // Una sección que existe pero que esta cuenta no puede abrir: por un enlace de otra persona o uno guardado.
 export const noAccess = (label) => `${head(label)}<div class="adm-card adm-no-access">${icon('candado')}<div><h2>${tr('Tu cuenta no puede abrir esta sección', 'Your account can’t open this section')}</h2>
     <p>${tr(`«${esc(label)}» es solo para la administración. Si la necesitas para tu trabajo, pídele a una persona administradora lo que te haga falta o que cambie el permiso de tu cuenta.`, `“${esc(label)}” is for administrators only. If you need it for your work, ask an administrator for what you need, or to change your account’s role.`)}</p>
-    <a class="adm-btn" href="#/panel">${tr('Volver al inicio', 'Back to the overview')}</a></div></div>`;
+    <a class="adm-btn" href="#/overview">${tr('Volver al inicio', 'Back to the overview')}</a></div></div>`;
 
 // Quién está conectado y con qué permiso. Abre «Mi cuenta» (controllers/passwords.js).
 export const accountBadge = (user) => `<button class="adm-account" type="button" data-account>${avatar(user.name)}<span><strong>${esc(user.name)}</strong><span class="adm-role">${esc(STATUS[user.role][0])}</span><span class="adm-account-open">${tr('Mi cuenta', 'My account')}</span></span></button>`;

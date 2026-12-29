@@ -82,7 +82,7 @@ test('celular: la entrada cabe con el texto al 175 %', async ({ page }) => {
 
 test('celular: los filtros van plegados y la lista se ve enseguida', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await openPanel(page, { hash: '#/pedidos' });
+    await openPanel(page, { hash: '#/orders' });
     const status = page.getByRole('combobox', { name: 'Estado', exact: true });
     const toggle = page.getByRole('button', { name: /^Filtros/ });
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');

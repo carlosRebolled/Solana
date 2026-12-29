@@ -1,4 +1,4 @@
-// La asesoría de Solara (#asesoria), para quien dirige una organización: consultas con su plazo y trabajos a la medida por confirmar.
+// La asesoría de Solara (#advice), para quien dirige una organización: consultas con su plazo y trabajos a la medida por confirmar.
 // Son funciones que devuelven HTML con el texto escapado; los datos y los clics los maneja campus-organization.js.
 import { tr, esc } from './ui.js';
 import { count, day } from './campus-kit.js';
@@ -47,5 +47,5 @@ export function adviceView({ advice }, ask, replies, tools) {
 export function adviceBox({ advice }) {
     const [next] = (advice?.cases ?? []).filter((row) => ['proposed', 'answered'].includes(stateOf(row)));
     if (!next) return '';
-    return box('dir-advice', tr('Asesoría de Solara', 'Advice from Solara'), `<div class="notice-last"><strong>${esc(next.title)}</strong><small>${STATES[stateOf(next)][1]()}</small></div>`, { more: more('#asesoria', tr('Ver la respuesta', 'See the reply')) });
+    return box('dir-advice', tr('Asesoría de Solara', 'Advice from Solara'), `<div class="notice-last"><strong>${esc(next.title)}</strong><small>${STATES[stateOf(next)][1]()}</small></div>`, { more: more('#advice', tr('Ver la respuesta', 'See the reply')) });
 }

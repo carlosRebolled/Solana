@@ -1,4 +1,4 @@
-/* ── Página «Organizaciones» (organizaciones.html) ──
+/* ── Página «Organizaciones» (organizations.html) ──
    Cabecera con título y botones, lo que el equipo puede hacer hoy, lo que estamos preparando (marcado
    «Próximamente») y cómo escribirnos. Usa los colores de cada modo (--d-…), como el resto del sitio. */
 body.org-page .org-main { background: var(--d-bg); color: var(--d-text); }

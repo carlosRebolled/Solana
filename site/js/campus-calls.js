@@ -1,7 +1,7 @@
 // Llamadas con el equipo en el campus: la tarjeta de la sección #chat y las fechas para el calendario. Con servidor usa
 // /api/me/calls; en la demostración, demo-calls.js, con las mismas respuestas. Las reglas están en call-rules.js y el HTML, en
 // campus-calls-view.js.
-import { backend } from './data.js';
+import { account, backend } from './data.js';
 import { api } from './backend.js';
 import { tr, getSession, onLanguage } from './ui.js';
 import { ask } from './ask.js';
@@ -41,7 +41,7 @@ function receive(data) {
     draw();
 }
 export async function loadCalls() {
-    if (!getSession() || ui.busy) return;
+    if (!getSession() || ui.busy || account.user?.waiting) return;
     const mine = turn += 1;
     if (!calls.data) { calls.phase = 'loading'; draw(); }
     try { const data = await source.show(); if (mine === turn) receive(data); } catch (error) {
@@ -59,7 +59,7 @@ function dates() {
     return [...held, ...(live?.start && (waits(live) || live.status === 'confirmed') ? [live] : [])].map((call) => ({
         id: `llamada-${call.id}`, date: dayIn(call.start, deviceZone()), at: new Date(call.start), end: new Date(call.end), kind: 'call', pending: waits(call),
         title: waits(call) ? tr('Llamada con el equipo (por confirmar)', 'Call with the team (to be confirmed)') : tr('Llamada con el equipo de Solara', 'Call with the Solara team'), text: tr(...TOPICS[call.topic]),
-        href: '#chat/llamada', done: call.status === 'done' || Date.parse(call.end) <= Date.now(), late: false, link: call.link || null
+        href: '#chat/call', done: call.status === 'done' || Date.parse(call.end) <= Date.now(), late: false, link: call.link || null
     }));
 }
 
@@ -211,9 +211,9 @@ export function callFile(call, now = new Date()) {
 }
 
 function onClick(event) {
-    // Tocar «Agendar una llamada» en el celular, estando ya en #chat/llamada, no cambia la dirección: hay que llevar a la tarjeta igual.
-    const here = event.target.closest('a[href="#chat/llamada"]');
-    if (here && isPhone() && location.hash === '#chat/llamada') setTimeout(() => reveal(true), 0);
+    // Tocar «Agendar una llamada» en el celular, estando ya en #chat/call, no cambia la dirección: hay que llevar a la tarjeta igual.
+    const here = event.target.closest('a[href="#chat/call"]');
+    if (here && isPhone() && location.hash === '#chat/call') setTimeout(() => reveal(true), 0);
     const button = event.target.closest('button');
     if (!button || !box()?.contains(button)) return;
     const { data } = calls;
@@ -261,7 +261,7 @@ export function setupCalls(tools) {
     loadCalls();
 }
 
-// Después de dibujar la sección #chat. #chat/llamada lleva a la tarjeta: en un celular está debajo de la conversación.
+// Después de dibujar la sección #chat. #chat/call lleva a la tarjeta: en un celular está debajo de la conversación.
 let shownAt = '';
 export function callsReady(route) {
     drawn = '';

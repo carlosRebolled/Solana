@@ -5,6 +5,8 @@ import { ensureUnchanged } from '../../lib/validate.js';
 import { authorize } from '../../policies/StaffPolicy.js';
 import { Organization } from '../../models/Organization.js';
 import * as organizations from '../../services/OrganizationService.js';
+import * as consents from '../../services/ConsentService.js';
+import { reviewRequest } from '../../requests/consents.js';
 import * as advice from '../../services/AdviceService.js';
 import { caseReplyRequest, directorRequest, organizationRequest, supportRequest } from '../../requests/organizations.js';
 
@@ -36,7 +38,7 @@ export async function save(request, env, params) {
         return json({ id }, { status: 201 });
     }
     const before = Organization.serialize(await found(env, params.id));
-    ensureUnchanged(body.before, before, { ...data, active: Boolean(data.active) }, Object.keys(data));
+    ensureUnchanged(body.before, before, { ...data, active: Boolean(data.active), minors: Boolean(data.minors) }, Object.keys(data));
     await organizations.updateOrganization(env, params.id, data, { before: before.courses, confirmed: isConfirmed(request) });
     await audit(env, request, user, 'organization.update', params.id, data);
     return json({ ok: true });
@@ -48,6 +50,27 @@ export async function inviteDirector(request, env, { id }) {
     const result = await organizations.invite(env, { origin: originOf(request), organization, by: user, ...directorRequest(await readJson(request)), language: languageOf(request) });
     await audit(env, request, user, 'organization.invite', id, { people: result.invited.length, role: 'director' });
     return json(result, { status: 201 });
+}
+
+// Los permisos de 16 y 17 años de una organización: verlos, aprobarlos o no, y volver a mandarlos.
+export async function listConsents(request, env, { id }) {
+    await authorize(env, request, 'sales');
+    await found(env, id);
+    return json({ consents: await consents.forTeam(env, originOf(request), id) });
+}
+export async function reviewConsent(request, env, { id, consent }) {
+    const user = await authorize(env, request, 'sales');
+    const organization = await found(env, id);
+    const data = reviewRequest(await readJson(request));
+    await consents.review(env, { organization, id: consent, by: user, ...data });
+    await audit(env, request, user, `organization.consent_${data.action}`, id, { consent });
+    return json({ ok: true });
+}
+export async function sendConsent(request, env, { id, consent }) {
+    const user = await authorize(env, request, 'sales');
+    const result = await consents.sendAgain(env, { origin: originOf(request), organization: await found(env, id), id: consent });
+    await audit(env, request, user, 'organization.consent_send', id, { consent });
+    return json(result);
 }
 
 export async function cases(request, env, { id }) {
