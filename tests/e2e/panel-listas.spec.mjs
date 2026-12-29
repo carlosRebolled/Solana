@@ -71,10 +71,8 @@ test('menú de una fila: se abre y se cierra con el teclado y devuelve el cursor
     await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 360, height: 640 });
     await dots.click();
-    const place = await menu.boundingBox();
-    expect(place.x).toBeGreaterThanOrEqual(0);
-    expect(place.x + place.width).toBeLessThanOrEqual(360);
-    expect(place.y + place.height).toBeLessThanOrEqual(640);
+    // El menú se coloca un instante después de abrirse.
+    await expect.poll(async () => { const place = await menu.boundingBox(); return place && [place.x >= 0, place.x + place.width <= 360, place.y + place.height <= 640]; }).toEqual([true, true, true]);
 });
 
 test('descarga: el CSV trae solo lo que se filtró', async ({ page }) => {
