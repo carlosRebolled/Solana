@@ -279,7 +279,7 @@ test('blog: un artículo solo en inglés se publica, se lee en las dos versiones
     // Solo en español: se guarda y se lee como antes, sin copiarlo al inglés (el sitio ya usa el español donde falta).
     const spanish = await postRequest(env.DB, { title_es: 'Búhos', seo_title_es: 'Búhos de noche', body_es: 'Los búhos cazan de noche.', status: 'published' });
     assert.deepEqual(pick(spanish, 'title_es', 'title_en', 'body_en'), ['Búhos', '', '']);
-    assert.equal(articleHead({ id: 'buhos', image: 'field', ...spanish }).title, 'Búhos de noche | Solara Field School');
+    assert.equal(articleHead({ id: 'buhos', image: 'field', ...spanish }).title, 'Búhos de noche | Solara');
 });
 
 test('blog: con el texto en los dos idiomas, el resumen o la descripción de la foto que falte en español se lee en inglés', async () => {

@@ -27,7 +27,7 @@ test('pasaporte: los ocho logros salen como sellos, los ganados con su fecha y l
     await expect(page.locator('.hub-tabs [aria-current="page"]')).toHaveText('Pasaporte');
     await expect(page.locator('.ps-stamps > li')).toHaveCount(8);
     const stamp = page.locator('.ps-stamps [data-stamp="first-lesson"]');
-    await expect(stamp).toHaveAccessibleName(/Primera clase · Cartago · ganado el/);
+    await expect(stamp).toHaveAccessibleName(/Primera clase · Valle Central · ganado el/);
     await expect(page.locator('.ps-stamps [data-stamp]')).toHaveCount(1);
     await expect(page.locator('.ps-stamps')).toHaveCount(2);
     await expect(page.locator('.ps-stamps').first()).toContainText('Completa 3 clases.');
@@ -101,7 +101,7 @@ test('compartir el certificado: imagen de 1200 × 630, enlace y línea para el c
     await page.locator('[data-certificate-share="campo"]').click();
     const dialog = page.locator('#certificate-share');
     await expect(dialog.getByRole('img')).toHaveAccessibleName(new RegExp(long));
-    await expect(dialog).toContainText('Fundamentos de trabajo de campo, Solara Field School, certificado SFS-7K3Q-X9M2, diciembre de 2026');
+    await expect(dialog).toContainText('Fundamentos de trabajo de campo, Solara, certificado SFS-7K3Q-X9M2, diciembre de 2026');
     const file = await downloadBy(page, () => dialog.locator('[data-share-download]').click());
     expect(file.suggestedFilename()).toBe('solara-certificado-sfs-7k3q-x9m2-compartir.png');
     expect(await pngSize(file)).toEqual([1200, 630]);
@@ -109,7 +109,7 @@ test('compartir el certificado: imagen de 1200 × 630, enlace y línea para el c
     await expect(dialog.locator('.campus-toast').last()).toContainText('Enlace de verificación copiado.');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/certificate\.html\?folio=SFS-7K3Q-X9M2$/);
     await dialog.locator('[data-share-copy="line"]').click();
-    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('Solara Field School, certificado SFS-7K3Q-X9M2');
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('Solara, certificado SFS-7K3Q-X9M2');
 });
 
 test.describe('en el celular', () => {
@@ -150,7 +150,7 @@ test('verificar un folio válido: se ve el certificado de verdad, sin la marca d
     await expect(page.getByRole('link', { name: 'Ver este curso' })).toHaveAttribute('href', /es\/courses\/fieldwork-fundamentals/);
     // El enlace pegado enseña la escuela, nunca a la persona.
     const tags = await page.locator('head meta[property^="og:"]').evaluateAll((list) => list.map((tag) => tag.content).join(' '));
-    expect(tags).toContain('Solara Field School');
+    expect(tags).toContain('Solara');
     expect(tags).not.toContain('Ana');
     // En el celular va de primero el resultado y después el diploma.
     await page.setViewportSize({ width: 390, height: 844 });

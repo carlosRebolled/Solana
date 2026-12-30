@@ -49,10 +49,7 @@ export async function drawProgressCard(data) {
     ctx.fillStyle = COLORS.text;
     ctx.font = `600 34px ${SANS}`;
     ctx.textBaseline = 'middle';
-    ctx.fillText('solara', 160, 96);
-    ctx.fillStyle = COLORS.muted;
-    ctx.font = `600 17px ${SANS}`;
-    ctx.fillText('FIELD SCHOOL · CARTAGO', 160, 128);
+    ctx.fillText('solara', 160, 109);
 
     // Título y nombre.
     ctx.textBaseline = 'alphabetic';

@@ -50,7 +50,7 @@ export async function drawCertificateCard(data) {
     ctx.fillStyle = FOREST;
     ctx.beginPath(); ctx.arc(left + 27, 79, 27, 0, Math.PI * 2); ctx.fill();
     if (flower) ctx.drawImage(flower, left + 8, 60, 38, 38);
-    write('SOLARA FIELD SCHOOL', left + 70, 85, { size: 17, weight: 600, color: FOREST, spacing: 3.4 });
+    write('SOLARA', left + 70, 85, { size: 17, weight: 600, color: FOREST, spacing: 3.4 });
     write(text.kicker, left, 178, { size: 32, font: TITLE, color: BROWN });
     // Un nombre o un curso muy largo va en dos renglones, y si aun así no cabe, la letra se hace más chica.
     const rows = (value, y, { big, small, ...look }) => {
@@ -86,7 +86,7 @@ export async function drawCertificateCard(data) {
 // La línea para el currículum: curso, escuela, folio y mes. Nada que el certificado no diga.
 export function resumeLine({ title, folio, issuedAt, language, state }) {
     const month = new Intl.DateTimeFormat(language === 'en' ? 'en-US' : 'es-CR', { month: 'long', year: 'numeric' }).format(new Date(issuedAt));
-    const line = `${title}, Solara Field School, ${language === 'en' ? 'certificate' : 'certificado'} ${folio}, ${month}`;
+    const line = `${title}, Solara, ${language === 'en' ? 'certificate' : 'certificado'} ${folio}, ${month}`;
     return state === 'demo' ? `${line} (${words[language].demo})` : line;
 }
 

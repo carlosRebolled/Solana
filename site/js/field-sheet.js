@@ -32,7 +32,7 @@ export async function drawFieldSheet({ language = 'es', pixels, canvas }) {
 
     if (image) ctx.drawImage(image, LEFT, 38, 44, 44);
     write(say.title, LEFT + 58, 70, { size: 32, font: TITLE, color: FOREST });
-    write('Solara Field School', RIGHT, 66, { size: 13, weight: 600, color: FOREST, align: 'right' });
+    write('Solara', RIGHT, 66, { size: 13, weight: 600, color: FOREST, align: 'right' });
     ctx.fillStyle = LIME;
     ctx.fillRect(LEFT, 94, RIGHT - LEFT, 4);
     write(say.lead, LEFT, 120, { size: 11.5, color: SOFT, max: RIGHT - LEFT, min: 8 });
@@ -95,4 +95,4 @@ export async function drawFieldSheet({ language = 'es', pixels, canvas }) {
     return paper;
 }
 
-export const fieldSheetPdf = (language) => papersPdf([({ pixelsPerInch }) => drawFieldSheet({ language, pixels: pixelsPerInch * WIDTH / 100 })], { title: TEXTS[language].title, subject: 'Solara Field School', keywords: '', language });
+export const fieldSheetPdf = (language) => papersPdf([({ pixelsPerInch }) => drawFieldSheet({ language, pixels: pixelsPerInch * WIDTH / 100 })], { title: TEXTS[language].title, subject: 'Solara', keywords: '', language });

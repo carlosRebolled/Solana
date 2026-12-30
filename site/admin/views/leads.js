@@ -80,7 +80,7 @@ const [yes, no] = tr(['Sí', 'No'], ['Yes', 'No']);
 // Hoja de Excel con la lista (todo como texto: nada se vuelve fórmula).
 export const leadsSheets = (leads, generatedAt = new Date().toISOString()) => [{
     name: tr('Interesados', 'Waitlist'),
-    note: `Solara Field School · ${tr('Interesados («Avísame») · generado', 'Waitlist (“Notify me”) · generated')} ${generatedAt.slice(0, 16).replace('T', ' ')} UTC`,
+    note: `Solara · ${tr('Interesados («Avísame») · generado', 'Waitlist (“Notify me”) · generated')} ${generatedAt.slice(0, 16).replace('T', ' ')} UTC`,
     columns: [
         { title: tr('Fecha', 'Date'), width: 18, type: 'date' }, { title: tr('Nombre', 'Name'), width: 26 }, { title: tr('Correo', 'Email address'), width: 32 }, { title: tr('Teléfono', 'Phone'), width: 18 },
         { title: tr('Curso', 'Course'), width: 32 }, { title: tr('Idioma', 'Language'), width: 10 }, { title: tr('Tiene cuenta', 'Has an account'), width: tr(13, 15) }, { title: tr('Ya tiene el curso', 'Already has the course'), width: tr(18, 23) },

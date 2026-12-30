@@ -131,7 +131,7 @@ test('las direcciones antiguas siguen funcionando y apuntan a la canónica está
 
 test('la portada conserva su título y los enlaces del catálogo van a páginas estáticas', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Solara Field School | Cursos de educación ambiental y al aire libre desde Costa Rica');
+    await expect(page).toHaveTitle('Solara | Cursos de educación ambiental y al aire libre desde Costa Rica');
     await page.goto('/catalog.html');
     await expect(page.locator('#catalog-results a').first()).toBeVisible();
     const hrefs = await page.$$eval('#catalog-results a[href*="es/courses/"]', (links) => links.map((link) => link.getAttribute('href')));
@@ -142,7 +142,7 @@ test('la portada conserva su título y los enlaces del catálogo van a páginas 
 // El público es de Estados Unidos: el HTML de las páginas principales está en inglés y el sitio abre
 // en inglés si la persona no eligió idioma. El español queda en el selector «Configuración».
 test('el HTML de las páginas principales está en inglés, con el español guardado en data-es', () => {
-    const titles = { index: 'Solara Field School | Outdoor education courses', catalog: 'Outdoor Education Course Catalog', blog: 'Blog | Solara Field School' };
+    const titles = { index: 'Solara | Outdoor education courses', catalog: 'Outdoor Education Course Catalog', blog: 'Blog | Solara' };
     for (const [name, title] of Object.entries(titles)) {
         const html = readFileSync(resolve('site', `${name}.html`), 'utf8');
         expect(html, name).toContain('<html lang="en">');
@@ -165,12 +165,12 @@ test.describe('sin idioma elegido', () => {
         await page.goto('/');
         await expect(page.locator('html')).toHaveAttribute('lang', 'en');
         await expect(page.locator('#hero-title')).toHaveText('Field skills for outdoor and environmental educators');
-        await expect(page).toHaveTitle('Solara Field School | Outdoor education courses');
+        await expect(page).toHaveTitle('Solara | Outdoor education courses');
         await expect(page.locator('.d-settings-text')).toHaveText('Settings');
         await page.waitForLoadState('networkidle');
         await page.locator('#language-switch [data-value="es"]').click();
         await expect(page.locator('#hero-title')).toHaveText('Habilidades de campo para educadores ambientales y al aire libre');
-        await expect(page).toHaveTitle('Solara Field School | Cursos de educación ambiental y al aire libre desde Costa Rica');
+        await expect(page).toHaveTitle('Solara | Cursos de educación ambiental y al aire libre desde Costa Rica');
         await page.reload();
         await expect(page.locator('#hero-title')).toHaveText('Habilidades de campo para educadores ambientales y al aire libre');
     });
@@ -288,18 +288,18 @@ test('cada artículo del sitio describe su foto en los dos idiomas', () => {
 test('el catálogo y los cursos conservan el título escrito para los buscadores', async ({ page }) => {
     await page.goto('/catalog.html');
     await expect(page.locator('#catalog-results a').first()).toBeVisible();
-    await expect(page).toHaveTitle('Catálogo de cursos de educación al aire libre | Solara Field School');
+    await expect(page).toHaveTitle('Catálogo de cursos de educación al aire libre | Solara');
     await page.goto('/es/courses/fieldwork-fundamentals.html');
     await page.waitForLoadState('networkidle');
-    await expect(page).toHaveTitle('Fundamentos de trabajo de campo | Curso en línea | Solara Field School');
+    await expect(page).toHaveTitle('Fundamentos de trabajo de campo | Curso en línea | Solara');
     expect(readFileSync(resolve('site/es/courses/fieldwork-fundamentals.html'), 'utf8')).toContain(`<title>${await page.title()}</title>`);
     await page.evaluate(() => localStorage.setItem('solara-language', '["en"]'));
     await page.goto('/catalog.html');
     await expect(page.locator('#catalog-results a').first()).toBeVisible();
-    await expect(page).toHaveTitle('Outdoor Education Course Catalog | Solara Field School');
+    await expect(page).toHaveTitle('Outdoor Education Course Catalog | Solara');
     await page.goto('/courses/fieldwork-fundamentals.html');
     await page.waitForLoadState('networkidle');
-    await expect(page).toHaveTitle('Fieldwork fundamentals | Online course | Solara Field School');
+    await expect(page).toHaveTitle('Fieldwork fundamentals | Online course | Solara');
 });
 
 // ── Con servidor (simulado): el HTML anuncia el entorno, como hace el Worker, y /api/ responde datos de prueba ──
@@ -408,7 +408,7 @@ for (const [language, titles] of Object.entries({ es: ['Curso del panel', 'Curso
         await page.locator('.course-row', { hasText: titles[0] }).locator('.course-row-more').click();
         await expect(page).toHaveURL(/\/course\.html\?course=curso-panel$/);
         await expect(page.locator('#course-title')).toHaveText(titles[0]);
-        await expect(page).toHaveTitle(`${titles.join(' | ')} | Solara Field School`);
+        await expect(page).toHaveTitle(`${titles.join(' | ')} | Solara`);
         // Sin página propia, su canónica es esa misma dirección (el servidor la muestra sin «.html»).
         await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://solarafieldschool.com/course?course=curso-panel');
         // Desde una ruta, la dirección lleva los dos datos y el curso se encuentra igual.
@@ -427,7 +427,7 @@ test('si el título en inglés cambia en el panel, los enlaces siguen llevando a
     await expect(more).toHaveAttribute('href', './courses/fieldwork-fundamentals.html');
     await more.click();
     await expect(page.locator('#course-title')).toHaveText('Fieldwork essentials');
-    await expect(page).toHaveTitle('Fieldwork essentials | Online course | Solara Field School');
+    await expect(page).toHaveTitle('Fieldwork essentials | Online course | Solara');
 });
 
 test('un curso que ya no está en el catálogo no muestra su precio ni el botón de compra', async ({ page }) => {
@@ -435,7 +435,7 @@ test('un curso que ya no está en el catálogo no muestra su precio ni el botón
     await page.goto('/es/courses/fieldwork-fundamentals.html');
     await expect(page.locator('h1:visible')).toHaveCount(1);
     await expect(page.locator('h1:visible')).toHaveText('Curso no encontrado');
-    await expect(page).toHaveTitle('Curso no encontrado | Solara Field School');
+    await expect(page).toHaveTitle('Curso no encontrado | Solara');
     for (const id of ['course-content', 'buy-now', 'course-price', 'sticky-buy']) await expect(page.locator(`#${id}`), id).toBeHidden();
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
     await expect(page.locator('#course-missing a').first()).toHaveAttribute('href', './catalog.html');
@@ -449,7 +449,7 @@ test('la canónica de course.html sigue el idioma y no apunta a cursos que no ex
     await expect(canonical).toHaveAttribute('href', 'https://solarafieldschool.com/es/courses/fieldwork-fundamentals');
     await page.goto('/course.html?course=nada');
     await expect(page.locator('#course-missing')).toBeVisible();
-    await expect(page).toHaveTitle('Curso no encontrado | Solara Field School');
+    await expect(page).toHaveTitle('Curso no encontrado | Solara');
     await expect(canonical).toHaveCount(0);
     await page.evaluate(() => localStorage.setItem('solara-language', '["en"]'));
     await page.goto('/course.html?course=campo');
@@ -471,7 +471,7 @@ test('página 404: sale con su diseño en cualquier dirección que no exista, en
         expect(await page.evaluate(() => getComputedStyle(document.querySelector('.org-hero')).backgroundImage + getComputedStyle(document.querySelector('h1')).fontFamily), route).toContain('ZT Nature');
         await expect(page.locator('.org-actions a').first(), route).toHaveJSProperty('href', `${origin}/catalog.html`);
     }
-    await expect(page).toHaveTitle('Página no encontrada | Solara Field School');
+    await expect(page).toHaveTitle('Página no encontrada | Solara');
     await expect(page.locator('.org-actions a')).toHaveText(['Ver los cursos', 'Ir a la portada', 'Leer el blog', 'Escríbenos']);
     // «Escríbenos» abre el formulario ahí mismo.
     await page.locator('.org-actions a', { hasText: 'Escríbenos' }).click();
@@ -481,7 +481,7 @@ test('página 404: sale con su diseño en cualquier dirección que no exista, en
     await page.evaluate(() => localStorage.setItem('solara-language', '["en"]'));
     await page.goto('/cursos/nada');
     await expect(page.locator('h1:visible')).toHaveText('We can’t find this page');
-    await expect(page).toHaveTitle('Page not found | Solara Field School');
+    await expect(page).toHaveTitle('Page not found | Solara');
     await page.locator('.org-actions a', { hasText: 'Go to the home page' }).click();
     await expect(page.locator('#hero-title')).toBeVisible();
     expect(new URL(page.url()).pathname).toBe('/');

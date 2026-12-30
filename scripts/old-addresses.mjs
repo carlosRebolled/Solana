@@ -10,7 +10,7 @@ const page = (to, up) => `<!doctype html>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>This page has moved | Solara Field School</title>
+    <title>This page has moved | Solara</title>
     <meta name="robots" content="noindex">
     <link rel="icon" href="${up}favicon.svg" type="image/svg+xml">
     <script type="module" src="${up}js/moved.js"></script>

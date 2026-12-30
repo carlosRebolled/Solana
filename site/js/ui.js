@@ -345,19 +345,19 @@ export function renderFooter() {
         <nav class="d-footer-links" aria-label="${tr('Pie de página', 'Footer')}">${columns}</nav>
         <div class="d-footer-circles">${circles}</div>
         <address class="d-footer-contact">
-            <strong>Solara Field School</strong>
+            <strong>Solara</strong>
             <ul>${contact}</ul>
         </address>
     </div>
     <div class="d-wrap d-footer-bottom">
-        <a class="d-brand d-footer-brand" href="./"><img src="./media/solara-flor.png" alt="" width="30" height="30"><span>solara<small>Field School · Cartago</small></span></a>
+        <a class="d-brand d-footer-brand" href="./"><img src="./media/solara-flor.png" alt="" width="30" height="30"><span>solara</span></a>
         <div class="d-footer-small">
             <button class="d-footer-settings" type="button" data-open-settings><span class="d-settings-icon" aria-hidden="true"></span>${tr('Configuración', 'Settings')}</button>
             <a class="d-footer-small-link" href="./privacy.html">${tr('Privacidad', 'Privacy')}</a>
             <a class="d-footer-small-link" href="./terms.html">${tr('Condiciones de uso', 'Terms of use')}</a>
             ${note ? `<span class="d-footer-note">${note}</span>` : ''}
         </div>
-        <p class="d-footer-legal">© ${year} Solara Field School. ${tr('Todos los derechos reservados.', 'All rights reserved.')}</p>
+        <p class="d-footer-legal">© ${year} Solara. ${tr('Todos los derechos reservados.', 'All rights reserved.')}</p>
     </div>`;
     watchFooterArt(footer.querySelector('.d-footer-art'));
 }
@@ -391,7 +391,7 @@ export function onLanguage(render) {
 }
 
 export function setTitle(text) {
-    document.title = `${text} | Solara Field School`;
+    document.title = `${text} | Solara`;
 }
 
 // Textos con marcado (por ejemplo <em>): data-en-html guarda la versión inglesa.

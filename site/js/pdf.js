@@ -28,7 +28,7 @@ const stamp = (date) => `(D:${date.toISOString().replace(/\D/g, '').slice(0, 14)
  *           texts: [{ text, x, y, size, stretch }], links: [{ url, x, y, width, height }] }]
  * Las medidas de textos y enlaces van en puntos desde la esquina de arriba a la izquierda; `y` es la línea base.
  */
-export function buildPdf(pages, { title, subject = '', keywords = '', author = 'Solara Field School', language = 'es', created = new Date() }) {
+export function buildPdf(pages, { title, subject = '', keywords = '', author = 'Solara', language = 'es', created = new Date() }) {
     const objects = []; // Cada objeto es una lista de trozos: textos o bytes.
     const add = (...chunks) => objects.push(chunks);
     const stream = (dictionary, bytes) => [`<< ${dictionary} /Length ${bytes.length} >>\nstream\n`, bytes, '\nendstream'];

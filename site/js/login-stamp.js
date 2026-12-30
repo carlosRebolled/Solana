@@ -1,8 +1,8 @@
-// Sello del inicio de sesión: el diseño no cambia (papel, «Solara Field School», lugar y número), pero la
-// imagen va pasando por lugares de Costa Rica, todos dibujados en el mismo estilo de grabado verde que el de Cartago
+// Sello del inicio de sesión: el diseño no cambia (papel, «Solara», lugar y número), pero la
+// imagen va pasando por lugares de Costa Rica, todos dibujados en el mismo estilo de grabado verde que el del Valle Central
 // (se hacen con scripts/engrave-images.mjs). Abajo cambian el lugar y el número: 01, 02…
 // Cambia solo por tiempo, al mismo ritmo que las fotos de la portada (cada 6 s, fundido de 1,2 s).
-// Se detiene con la pestaña oculta y con «reducir movimiento» (queda Cartago).
+// Se detiene con la pestaña oculta y con «reducir movimiento» (queda el Valle Central).
 // Solo se descargan la imagen que se ve y la que sigue, para no traer las siete al abrir la página.
 import { tr, onLanguage } from './ui.js';
 import { calm } from './motion.js';

@@ -146,13 +146,27 @@ body.org-page .org-privacy-split > div { display: grid; align-content: start; ga
 body.org-page .org-points.is-closed li::before { top: .72em; height: 0; border-left: 0; transform: none; }
 
 /* Cursos del catálogo. */
-body.org-page .org-courses { margin: 0; padding: 0; list-style: none; }
-body.org-page .org-courses a { display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; min-height: 44px; padding: 12px 0; border-top: 1px solid var(--d-line); color: var(--d-text); font: 500 1rem/1.4 var(--d-font); text-decoration: none; }
-body.org-page .org-courses li:last-child a { border-bottom: 1px solid var(--d-line); }
-body.org-page .org-courses a:hover strong { text-decoration: underline; text-underline-offset: .2em; }
-body.org-page .org-courses strong { font-weight: 500; }
-body.org-page .org-courses span { flex: none; color: var(--d-muted); font: 500 0.8125rem/1.4 var(--d-font); }
-body.org-page .org-courses [data-open] span { color: var(--d-accent); font-weight: 600; }
+body.org-page .org-courses-head { display: grid; width: 100%; max-width: none; gap: 12px 40px; margin-bottom: 32px; }
+body.org-page .org-courses-head .d-btn { justify-self: start; }
+body.org-page .org-courses { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+/* Una foto por curso con su nombre encima; el velo oscuro de abajo es el mismo en todos los modos para que el texto se lea. */
+body.org-page .org-courses a { position: relative; display: flex; flex-direction: column; justify-content: flex-end; box-sizing: border-box; min-height: 230px; height: 100%; padding: 20px; overflow: hidden; border-radius: var(--d-radius-btn); background: #26332F; color: #F3F5ED; text-decoration: none; isolation: isolate; }
+body.org-page .org-courses img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; transition: transform .5s; }
+body.org-page .org-courses a::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgba(20, 30, 27, .1) 25%, rgba(20, 30, 27, .92) 88%); }
+body.org-page .org-courses a:hover img { transform: scale(1.03); }
+body.org-page .org-courses a:focus-visible { outline: 2px solid var(--d-ring); outline-offset: 3px; }
+body.org-page .org-courses strong { font: 400 1.125rem/1.3 var(--d-font-title); text-wrap: balance; }
+body.org-page .org-courses .is-wide strong { font-size: 1.75rem; }
+body.org-page .org-courses .org-course-state { position: absolute; top: 16px; left: 16px; padding: 7px 12px; border-radius: var(--d-radius-tag); background: rgba(20, 30, 27, .82); color: #F3F5ED; font: 500 0.75rem/1 var(--d-font); }
+body.org-page .org-courses [data-open] .org-course-state { background: #D9EE92; color: #005044; font-weight: 600; }
+@media (min-width: 640px) { body.org-page .org-courses { grid-template-columns: repeat(2, minmax(0, 1fr)); } body.org-page .org-courses .is-wide { grid-column: span 2; } }
+@media (min-width: 1025px) {
+    body.org-page .org-courses-head { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+    body.org-page .org-courses-head h2 { grid-column: 1 / -1; }
+    body.org-page .org-courses { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    body.org-page .org-courses a { min-height: 270px; }
+}
+@media (prefers-reduced-motion: reduce) { body.org-page .org-courses img { transition: none; } }
 
 /* Planes: pagar por trimestre o por año cambia el precio de los tres (sin JavaScript también). */
 body.org-page .org-pricing > .org-head { flex-flow: row wrap; align-items: end; justify-content: space-between; gap: 16px 32px; width: 100%; }

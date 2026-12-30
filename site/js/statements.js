@@ -64,8 +64,8 @@ function drawPage(data, part, { index, count, image, pixels }) {
     ctx.fillStyle = LIME;
     ctx.fillRect(0, 112, WIDTH, 5);
     if (image) ctx.drawImage(image, LEFT, 31, 50, 50);
-    write('Solara Field School', LEFT + 66, 58, { size: 23, font: TITLE, color: '#F3F5ED' });
-    write('Cartago, Costa Rica', LEFT + 66, 78, { size: 11, color: SAGE });
+    write('Solara', LEFT + 66, 58, { size: 23, font: TITLE, color: '#F3F5ED' });
+    write('Costa Rica', LEFT + 66, 78, { size: 11, color: SAGE });
     write(data.kicker.toUpperCase(), RIGHT, 62, { size: 10.5, weight: 600, color: LIME, spacing: 1.8, align: 'right' });
     if (count > 1) write(data.page(index + 1, count), RIGHT, 80, { size: 10.5, color: SAGE, align: 'right' });
 

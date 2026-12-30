@@ -5,7 +5,7 @@ import { shareImage } from '../../../site/js/photos.js';
 
 export const SITE = 'https://solarafieldschool.com';
 
-const NAME = 'Solara Field School';
+const NAME = 'Solara';
 const school = { '@type': 'Organization', name: NAME, url: SITE };
 const LEVELS_EN = { Inicial: 'Beginner', Intermedio: 'Intermediate', Avanzado: 'Advanced' };
 const escape = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

@@ -41,13 +41,13 @@ function coursePage(course) {
         const jsonLd = [{
             '@context': 'https://schema.org', '@type': 'Course',
             name: title, description: courseDescription(course, lang), url: pageUrl('course', course.id, lang), inLanguage: lang,
-            provider: { '@type': 'Organization', name: 'Solara Field School', url: siteUrl },
+            provider: { '@type': 'Organization', name: 'Solara', url: siteUrl },
             teaches: courseTopics(course, lang),
             ...(course.audience ? { audience: { '@type': 'Audience', audienceType: pick(course.audience, lang) } } : {}),
             ...(course.level ? { educationalLevel: courseLevel(course.level, lang) } : {}),
             ...(school ? { about: pick(school.title, lang) } : {})
         }, breadcrumbs(lang, [[lang === 'en' ? 'Courses' : 'Cursos', `${siteUrl}/catalog`], ...(school ? [[pick(school.title, lang), `${siteUrl}/catalog?school=${school.id}`]] : []), [title, pageUrl('course', course.id, lang)]])];
-        return { template: `/course.html?course=${course.id}`, kind: 'course', id: course.id, dataset: { course: course.id }, title: `${title} | ${label} | Solara Field School`, description, image: course.image, jsonLd };
+        return { template: `/course.html?course=${course.id}`, kind: 'course', id: course.id, dataset: { course: course.id }, title: `${title} | ${label} | Solara`, description, image: course.image, jsonLd };
     };
 }
 
@@ -75,7 +75,7 @@ function headFor(page, lang) {
         `<link rel="alternate" hreflang="${other}" href="${pageUrl(page.kind, page.id, other)}" data-file="${pageFile(page.kind, page.id, other)}">`,
         `<link rel="alternate" hreflang="x-default" href="${pageUrl(page.kind, page.id, 'en')}">`,
         '<meta property="og:type" content="website">',
-        '<meta property="og:site_name" content="Solara Field School">',
+        '<meta property="og:site_name" content="Solara">',
         `<meta property="og:locale" content="${lang === 'en' ? 'en_US' : 'es_CR'}">`,
         `<meta property="og:title" content="${escapeHtml(page.title)}">`,
         `<meta property="og:description" content="${escapeHtml(page.description)}">`,

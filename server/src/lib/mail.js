@@ -32,7 +32,7 @@ export function mailDailyLimit(env) {
 export async function sendMail(env, { to, subject, text, html, headers = {}, kind = 'other' }) {
     let ok = false;
     try {
-        await providerOf(env).send(env, { from: env.MAIL_FROM, name: 'Solara Field School', to, subject, text, html, headers });
+        await providerOf(env).send(env, { from: env.MAIL_FROM, name: 'Solara', to, subject, text, html, headers });
         ok = true;
     } catch (error) {
         console.error(`[correo] No se pudo enviar «${subject}»: ${error.code ?? error.name} ${error.message}`);

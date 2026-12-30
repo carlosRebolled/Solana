@@ -18,10 +18,10 @@ const MORE = 47; // y en las que siguen
 const MORE_TEXTS = {
     es: { measures: 'Medidas', course: 'Curso', continued: 'continúa', log: 'Registro propio de', unchecked: 'Solara no lo verificó.', page: (n, of) => `Página ${n} de ${of}`, record: 'Registro de campo',
         name: 'Nombre', period: 'Período', outings: ['salida', 'salidas'], days: ['día en el campo', 'días en el campo'], places: ['lugar', 'lugares'], hours: 'horas anotadas', partial: 'Las horas suman solo las salidas que tienen anotados el inicio y el cierre.',
-        columns: ['Fecha', 'Lugar', 'Horario', 'Objetivo'], note: (name) => `Registro propio de ${name}, escrito en su cuaderno del campus de Solara. Solara Field School no verificó las salidas, las fechas ni las horas.`, footer: 'Solara Field School · Cartago, Costa Rica' },
+        columns: ['Fecha', 'Lugar', 'Horario', 'Objetivo'], note: (name) => `Registro propio de ${name}, escrito en su cuaderno del campus de Solara. Solara no verificó las salidas, las fechas ni las horas.`, footer: 'Solara · Costa Rica' },
     en: { measures: 'Measurements', course: 'Course', continued: 'continued', log: 'Personal record of', unchecked: 'Not verified by Solara.', page: (n, of) => `Page ${n} of ${of}`, record: 'Field record',
         name: 'Name', period: 'Period', outings: ['outing', 'outings'], days: ['day in the field', 'days in the field'], places: ['place', 'places'], hours: 'recorded hours', partial: 'The hours only add up outings with both a start and an end time.',
-        columns: ['Date', 'Place', 'Time', 'Goal'], note: (name) => `Personal record of ${name}, written in their notebook on the Solara campus. Solara Field School did not verify the outings, dates or hours.`, footer: 'Solara Field School · Cartago, Costa Rica' }
+        columns: ['Date', 'Place', 'Time', 'Goal'], note: (name) => `Personal record of ${name}, written in their notebook on the Solara campus. Solara did not verify the outings, dates or hours.`, footer: 'Solara · Costa Rica' }
 };
 const locale = (language) => (language === 'en' ? 'en-US' : 'es-CR');
 const dateText = (key, language, options = { dateStyle: 'long' }) => new Intl.DateTimeFormat(locale(language), options).format(new Date(`${key}T12:00`));
@@ -49,7 +49,7 @@ export async function outingPages(outing, { language, name }) {
         const paper = sheet({ width: WIDTH, height: HEIGHT, pixels: pixelsPerInch * WIDTH / 100 });
         paper.ctx.fillStyle = '#FFFFFF';
         paper.ctx.fillRect(0, 0, WIDTH, HEIGHT);
-        head(paper, { image, title: say.title, side: index ? `${dateText(outing.date, language)} · ${say.continued}` : 'Solara Field School' });
+        head(paper, { image, title: say.title, side: index ? `${dateText(outing.date, language)} · ${say.continued}` : 'Solara' });
         const from = index ? FIRST + (index - 1) * MORE : 0;
         if (index) writtenColumns(paper, say, columns, { top: 128, rows: MORE, from }); else firstPage(paper, say, outing, columns, language);
         paper.write(`${say.log} ${name}. ${say.unchecked}`, LEFT, 1068, { size: 9.5, color: SOFT, max: 460, min: 6 });
@@ -153,7 +153,7 @@ function firstPage(paper, say, outing, columns, language) {
     if (rows.length < 3) for (const y of [1012, 1034]) line(LEFT, y, RIGHT, y, RULE);
 }
 
-const details = (language, title) => ({ title, subject: 'Solara Field School', keywords: '', language });
+const details = (language, title) => ({ title, subject: 'Solara', keywords: '', language });
 export async function outingPdf(outing, options) {
     return papersPdf(await outingPages(outing, options), details(options.language, `${TEXTS[options.language].title} · ${dateText(outing.date, options.language)}`));
 }

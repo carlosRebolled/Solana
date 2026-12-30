@@ -4,7 +4,7 @@
 import { backend, api } from './backend.js';
 import { pauseSync } from './campus-sync.js';
 
-export const ISSUER = 'Solara Field School';
+export const ISSUER = 'Solara';
 
 // Página pública donde cualquiera revisa el folio (es el «enlace de la credencial» para LinkedIn).
 export const verifyUrl = (folio) => new URL(`./certificate.html?folio=${encodeURIComponent(folio)}`, location.href).href;

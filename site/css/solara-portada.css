@@ -379,16 +379,9 @@ body.home-ui .home-assure { display: flex; flex-wrap: wrap; gap: 8px 20px; margi
 body.home-ui .home-assure li { display: inline-flex; align-items: center; gap: 8px; color: var(--d-muted); font: 400 0.8125rem/1.4 var(--d-font); }
 body.home-ui .home-assure .home-icon { width: 16px; height: 16px; color: var(--d-accent); }
 
-/* Cómo funciona: cuatro pasos unidos por una línea, que termina en el último ícono. */
-body.home-ui .home-steps { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--d-s3); margin: 0; padding: 0; list-style: none; counter-reset: none; }
-body.home-ui .home-steps::before { content: ""; position: absolute; top: 24px; left: 48px; right: calc((100% - var(--d-s3) * 3) / 4); height: 1px; background: var(--d-line-strong); }
-body.home-ui .home-step { position: relative; display: flex; flex-direction: column; gap: 8px; }
-body.home-ui .home-step-top { display: flex; align-items: center; margin-bottom: 12px; }
+/* Ícono en su cuadro, montado en la foto de «Para quién». «Cómo funciona» está en como-funciona.css. */
 body.home-ui .home-step-icon { display: inline-grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--d-line-strong); border-radius: var(--d-radius-sm); background: var(--d-card); color: var(--d-accent); }
 body.home-ui .home-step-icon .home-icon { width: 22px; height: 22px; }
-body.home-ui .home-step-number { padding: 0 12px; background: var(--d-bg); color: var(--d-muted); font: 500 0.8125rem/1 var(--d-font); font-variant-numeric: tabular-nums; }
-html:root body.home-ui .home-step h3 { margin: 0; color: var(--d-text); font: 400 1.25rem/1.3 var(--d-font-title); }
-body.home-ui .home-step p { margin: 0; color: var(--d-muted); font: 400 0.875rem/1.6 var(--d-font); }
 
 /* Tu campus: texto con funciones a la izquierda, vista de ejemplo a la derecha. */
 body.home-ui .home-inside-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
@@ -462,18 +455,11 @@ body.home-ui .home-close-actions { display: flex; flex-wrap: wrap; gap: var(--d-
 body.home-ui .home-close-actions .d-btn { min-height: 46px; }
 
 @media (max-width: 1024px) {
-    body.home-ui .home-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 24px; }
-    body.home-ui .home-steps::before { display: none; }
     body.home-ui .home-inside-grid { grid-template-columns: 1fr; gap: 40px; }
     body.home-ui .home-audience-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 }
 @media (max-width: 640px) {
-    body.home-ui .home-steps, body.home-ui .home-features { grid-template-columns: 1fr; }
-    /* Cada paso, con su ícono a la izquierda y el texto al lado. */
-    body.home-ui .home-steps { gap: 20px; }
-    body.home-ui .home-step { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 2px 16px; }
-    body.home-ui .home-step-top { grid-row: 1 / span 2; flex-direction: column; gap: 6px; margin: 0; }
-    body.home-ui .home-step-number { padding: 0; background: none; }
+    body.home-ui .home-features { grid-template-columns: 1fr; }
     body.home-ui .home-preview { padding-bottom: 0; }
     body.home-ui .home-preview-body { grid-template-columns: 1fr; min-height: 0; }
     body.home-ui .home-preview-nav { display: none; }

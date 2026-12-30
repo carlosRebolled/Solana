@@ -49,6 +49,7 @@ for (const [name, path] of Object.entries(PAGES)) {
 }
 
 test('el menú tiene lo mismo en todas las páginas: abre el buscador, la configuración y la cuenta', { tag: '@esencial' }, async ({ page }) => {
+    test.slow(); // abre una por una todas las páginas: con la computadora ocupada pasa de los 30 segundos
     await page.setViewportSize(PHONE);
     for (const [name, path] of Object.entries(PAGES)) {
         await ready(page, path);

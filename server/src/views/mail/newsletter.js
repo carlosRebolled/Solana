@@ -19,16 +19,16 @@ export function newsletterMail(row, site) {
     const link = post ? `${site}/article?post=${encodeURIComponent(row.post_id)}` : null;
     const button = say('Leer el artículo', 'Read the article');
     const leave = leaveLink(site, row.subscriber_id);
-    const why = say('Recibes este correo porque te suscribiste al boletín de Solara Field School.', 'You’re getting this email because you subscribed to the Solara Field School newsletter.');
+    const why = say('Recibes este correo porque te suscribiste al boletín de Solara.', 'You’re getting this email because you subscribed to the Solara newsletter.');
     const stop = say('Darme de baja', 'Unsubscribe');
-    const text = [hello, '', ...(post ? [title, ''] : []), body, ...(link ? ['', `${button}: ${link}`] : []), '', '—', 'Solara Field School', '', why, `${stop}: ${leave}`].join('\n');
+    const text = [hello, '', ...(post ? [title, ''] : []), body, ...(link ? ['', `${button}: ${link}`] : []), '', '—', 'Solara', '', why, `${stop}: ${leave}`].join('\n');
     const html = `<!doctype html><html lang="${lang}"><body style="margin:0;padding:24px;background:#f4efe6;font-family:Arial,sans-serif;color:#1f2a24">
 <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;padding:28px;line-height:1.5">
 <p style="margin:0 0 16px">${esc(hello)}</p>
 ${post ? `<h1 style="margin:0 0 12px;font-size:22px;line-height:1.25;color:#005044">${esc(title)}</h1>` : ''}
 ${paragraphs(body)}
 ${link ? `<p style="margin:24px 0 0"><a href="${esc(link)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#005044;color:#ffffff;font-weight:bold;text-decoration:none">${button}</a></p>` : ''}
-<p style="margin:28px 0 0;font-weight:bold;color:#005044">Solara Field School</p>
+<p style="margin:28px 0 0;font-weight:bold;color:#005044">Solara</p>
 <p style="margin:16px 0 0;font-size:12px;color:#555">${why} <a href="${esc(leave)}" style="color:#005044">${stop}</a></p>
 </div></body></html>`;
     return { subject, text, html, headers: { 'List-Unsubscribe': `<${leave}>` } };

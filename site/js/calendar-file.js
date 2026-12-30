@@ -27,6 +27,6 @@ function dayEvent({ id, date, title, text, url }, now) {
         `SUMMARY:${icsText(title)}`, `DESCRIPTION:${icsText(text)}`, `URL:${url}`, 'TRANSP:TRANSPARENT', 'END:VEVENT'
     ];
 }
-export const daysFile = (list, now = new Date()) => `${['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Solara Field School//Cursos//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', ...list.flatMap((entry) => dayEvent(entry, now)), 'END:VCALENDAR'].map(fold).join('\r\n')}\r\n`;
+export const daysFile = (list, now = new Date()) => `${['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Solara//Cursos//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', ...list.flatMap((entry) => dayEvent(entry, now)), 'END:VCALENDAR'].map(fold).join('\r\n')}\r\n`;
 // Un solo día: la apertura de un curso.
 export const dayFile = (entry, now = new Date()) => daysFile([entry], now);

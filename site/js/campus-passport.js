@@ -39,7 +39,7 @@ export function stampList(list) {
         const [now, total] = badge.progress.split('/').map(Number);
         return {
             id, file, corner, icon: badge.icon, number: String(index + 1).padStart(2, '0'), name: t(badge.title), text: t(badge.text), todo: todo(),
-            place: place ? tr(place.es, place.en) : tr(FLOWER.es, FLOWER.en), region: place ? 'Costa Rica' : 'Field School',
+            place: place ? tr(place.es, place.en) : tr(FLOWER.es, FLOWER.en), region: 'Costa Rica',
             earned: badge.earned, at: badge.earnedAt, now, total: Math.max(total, 1)
         };
     });
@@ -54,7 +54,7 @@ function postmark(at, corner) {
         <defs><path id="${id}a" d="M21.6 80.4A43.5 43.5 0 1 1 98.4 80.4"/><path id="${id}b" d="M8.8 60a51.2 51.2 0 0 0 102.4 0"/></defs>
         <g fill="none" stroke="currentColor"><circle cx="60" cy="60" r="56" stroke-width="2.4"/><circle cx="60" cy="60" r="36" stroke-width="1.5"/>
         <path stroke-width="2.2"${corner === 'right' ? ' transform="matrix(-1 0 0 1 120 0)"' : ''} d="${[34, 47, 60, 73, 86].map((y) => `M${116 - Math.abs(60 - y) * 0.14} ${y}q13-8 26 0t26 0 26 0 26 0`).join('')}"/></g>
-        <g fill="currentColor" text-anchor="middle"><text class="ps-mark-ring"><textPath href="#${id}a" startOffset="50%">SOLARA FIELD SCHOOL</textPath></text>
+        <g fill="currentColor" text-anchor="middle"><text class="ps-mark-ring"><textPath href="#${id}a" startOffset="50%">SOLARA</textPath></text>
         <text class="ps-mark-ring"><textPath href="#${id}b" startOffset="50%">COSTA RICA</textPath></text>
         <text x="60" y="61" class="ps-mark-day">${markDay(at)}</text><text x="60" y="78" class="ps-mark-year">${day(at, { year: 'numeric' })}</text></g></svg>`;
 }
@@ -113,7 +113,7 @@ const person = () => {
 // Los dos renglones al pie de la hoja de datos, como en un pasaporte de verdad. Son un adorno y salen solo en el celular.
 const CODE = 32;
 const codeLine = (text) => `<span>${esc(text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/[^A-Z0-9<]+/g, '<').padEnd(CODE, '<').slice(0, CODE))}</span>`;
-const codeLines = ({ name, since }) => `<p class="ps-code solo-celular" aria-hidden="true">${codeLine(`P<SFS<${name}`)}${codeLine(`${since ? since.slice(0, 10).replaceAll('-', '') : 'SOLARA<'}CRI<<Cartago<Costa Rica`)}</p>`;
+const codeLines = ({ name, since }) => `<p class="ps-code solo-celular" aria-hidden="true">${codeLine(`P<SFS<${name}`)}${codeLine(`${since ? since.slice(0, 10).replaceAll('-', '') : 'SOLARA<'}CRI<<Costa Rica`)}</p>`;
 
 export function passportView(items) {
     const who = person();
@@ -139,7 +139,7 @@ export function passportView(items) {
                 <div class="ps-owner">
                     <span class="ps-portrait" data-color="${esc(who.color)}" aria-hidden="true">${who.photo ? `<img src="${who.photo}" alt="">` : esc(who.initials)}</span>
                     <div class="ps-owner-text">
-                        <p class="ps-kicker">Solara Field School${backend ? '' : ` <span class="ps-demo">${tr('Demostración', 'Demo')}</span>`}</p>
+                        <p class="ps-kicker">Solara${backend ? '' : ` <span class="ps-demo">${tr('Demostración', 'Demo')}</span>`}</p>
                         <h2 id="passport-owner">${esc(who.name)}</h2>
                         <dl>${facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
                     </div>
@@ -237,13 +237,13 @@ async function makeImage(kind) {
     const images = await import('./passport-image.js');
     const who = person();
     const data = { person: { ...who, label: tr('Con Solara desde', 'With Solara since'), since: who.since ? longDay(who.since) : '' }, demo: demoText(), title: tr('Pasaporte de campo', 'Field passport'), markDay, year: (at) => day(at, { year: 'numeric' }), keepsake: tr('Un recuerdo del campus, no un documento.', 'A campus keepsake, not a document.'), site: 'solarafieldschool.com' };
-    if (kind === 'stamp') return [await images.stampImage({ ...data, stamp: current, date: tr(`Ganado el ${longDay(current.at)}`, `Earned on ${longDay(current.at)}`) }), `solara-${tr('sello', 'stamp')}-${current.number}.png`, tr(`Gané el sello «${current.name}» en Solara Field School`, `I earned the “${current.name}” stamp at Solara Field School`)];
+    if (kind === 'stamp') return [await images.stampImage({ ...data, stamp: current, date: tr(`Ganado el ${longDay(current.at)}`, `Earned on ${longDay(current.at)}`) }), `solara-${tr('sello', 'stamp')}-${current.number}.png`, tr(`Gané el sello «${current.name}» en Solara`, `I earned the “${current.name}” stamp at Solara`)];
     const items = tools.items();
     const stamps = stampList(badges(items).list);
     const visas = visaList(items).filter((visa) => !visa.revoked).slice(0, PAGE_VISAS).map((visa) => ({ ...visa, date: visa.at ? longDay(visa.at) : '' }));
     const count = stamps.filter((stamp) => stamp.earned).length;
     return [await images.passportImage({ ...data, stamps, visas, visaLabel: tr('Curso completado', 'Course completed'), visaTitle: tr('Visas de curso', 'Course visas'), noVisas: tr('Mi primera visa está en camino', 'My first visa is on its way'), count: tr(`${count} de ${stamps.length} sellos`, `${count} of ${stamps.length} stamps`) }),
-        `solara-${tr('pasaporte', 'passport')}-${fileDay()}.png`, tr('Mi pasaporte de campo de Solara Field School', 'My Solara Field School field passport')];
+        `solara-${tr('pasaporte', 'passport')}-${fileDay()}.png`, tr('Mi pasaporte de campo de Solara', 'My Solara field passport')];
 }
 async function sendImage(button, kind, share) {
     await making(button, imageText(), async () => {

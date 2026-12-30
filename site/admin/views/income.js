@@ -33,7 +33,7 @@ function reportTitle({ from, to }, generatedAt) {
         ? tr(`del ${from || 'inicio'} al ${to || 'hoy'}`, from ? `from ${dateText(from)} to ${to ? dateText(to) : 'today'}` : `up to ${dateText(to)}`)
         : tr('todos los pagos', 'all payments');
     const moment = tr(generatedAt.slice(0, 16).replace('T', ' '), new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(generatedAt)));
-    return tr(`Solara Field School · Ingresos ${range} · generado ${moment} UTC`, `Solara Field School · Income, ${range} · generated ${moment} UTC`);
+    return tr(`Solara · Ingresos ${range} · generado ${moment} UTC`, `Solara · Income, ${range} · generated ${moment} UTC`);
 }
 
 // Lo que cuenta de un pedido en las fechas pedidas (días UTC, como en el servidor): la venta, si se pagó en

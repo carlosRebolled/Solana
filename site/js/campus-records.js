@@ -8,7 +8,7 @@ import { downloadStatement } from './campus-papers.js';
 import { day, count, hours, holder, accessOf, emptyBox, making, pdfText } from './campus-kit.js';
 
 const SOURCES = { organization: ['Asignado por tu organización', 'Assigned by your organization'], purchase: ['Compra', 'Purchase'], scholarship: ['Beca', 'Scholarship'], admin: ['Acceso dado por Solara', 'Access given by Solara'], free: ['Acceso gratuito', 'Free access'] };
-const DISCLAIMER = () => tr('Es un documento informativo de Solara Field School. No es una acreditación oficial ni equivale a títulos, licencias o créditos universitarios.', 'This is an informational document from Solara Field School. It is not an official accreditation and is not equivalent to degrees, licenses or university credits.');
+const DISCLAIMER = () => tr('Es un documento informativo de Solara. No es una acreditación oficial ni equivale a títulos, licencias o créditos universitarios.', 'This is an informational document from Solara. It is not an official accreditation and is not equivalent to degrees, licenses or university credits.');
 
 let painted = ''; // lo último que se dibujó en #record-body
 let tools = null; // { icon, statCard, courseName, opensText, toast, items, sources, loadSources }
@@ -178,14 +178,14 @@ export function letterDocument(rows) {
         title: tr('Constancia de matrícula', 'Proof of enrollment'), kicker: tr('Documento informativo', 'For information only'),
         facts: [...person(), [tr('Fecha del documento', 'Document date'), day(dayKey())]],
         intro: [tr('A quien corresponda:', 'To whom it may concern:'),
-            one ? tr(`Solara Field School hace constar que ${name} tiene matrícula activa en el curso en línea «${row.title}»${row.access.at ? ` desde el ${dateText(row)}` : ''}.`, `Solara Field School confirms that ${name} ${row.access.at ? 'has been' : 'is'} enrolled in the online course “${row.title}”${row.access.at ? ` since ${dateText(row)}` : ''}.`)
-                : tr(`Solara Field School hace constar que ${name} tiene matrícula activa en estos ${rows.length} cursos en línea.`, `Solara Field School confirms that ${name} is actively enrolled in these ${rows.length} online courses.`),
+            one ? tr(`Solara hace constar que ${name} tiene matrícula activa en el curso en línea «${row.title}»${row.access.at ? ` desde el ${dateText(row)}` : ''}.`, `Solara confirms that ${name} ${row.access.at ? 'has been' : 'is'} enrolled in the online course “${row.title}”${row.access.at ? ` since ${dateText(row)}` : ''}.`)
+                : tr(`Solara hace constar que ${name} tiene matrícula activa en estos ${rows.length} cursos en línea.`, `Solara confirms that ${name} is actively enrolled in these ${rows.length} online courses.`),
             `${one ? `${letterProgress(row)} ` : ''}${tr('Los cursos se estudian a ritmo propio, sin horario fijo.', 'Courses are self-paced, with no fixed schedule.')}`,
             tr('Se extiende a solicitud de la persona interesada.', 'Issued at the request of the person named above.'),
-            tr('Firma: Jean Carlo Matute Jiménez, fundador y gerente general de Solara Field School.', 'Signed: Jean Carlo Matute Jiménez, Founder and General Manager of Solara Field School.')],
+            tr('Firma: Jean Carlo Matute Jiménez, fundador y gerente general de Solara.', 'Signed: Jean Carlo Matute Jiménez, Founder and General Manager of Solara.')],
         columns: one ? [] : [{ label: tr('Curso', 'Course'), width: 0.42 }, { label: tr('Matrícula', 'Enrolled'), width: 0.24 }, { label: tr('Clases', 'Lessons'), width: 0.12 }, { label: tr('Estado', 'Status'), width: 0.22, align: 'right' }],
         rows: one ? [] : rows.map((entry) => [entry.title, dateText(entry), lessonsText(entry), statusText(entry)]),
-        notes: [tr('Esta constancia informa la matrícula y la firma Solara Field School. No es una acreditación oficial, un título ni una licencia, y no otorga créditos universitarios.', 'This letter confirms enrollment and is signed by Solara Field School. It is not an official accreditation, a degree or a license, and it does not grant university credits.')],
+        notes: [tr('Esta constancia informa la matrícula y la firma Solara. No es una acreditación oficial, un título ni una licencia, y no otorga créditos universitarios.', 'This letter confirms enrollment and is signed by Solara. It is not an official accreditation, a degree or a license, and it does not grant university credits.')],
         ...shared()
     };
 }

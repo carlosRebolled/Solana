@@ -106,7 +106,7 @@ function postmark(ctx, x, y, size, corner, date, year) {
     ctx.textBaseline = 'middle';
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     ctx.font = `600 10.5px ${SANS}`;
-    ringText(ctx, 'SOLARA FIELD SCHOOL', 46.5, -Math.PI / 2, 0.7);
+    ringText(ctx, 'SOLARA', 46.5, -Math.PI / 2, 0.7);
     ringText(ctx, 'COSTA RICA', 46.5, Math.PI / 2, 0.7, true);
     ctx.font = `600 17px ${SANS}`; ctx.fillText(date, 0, -5);
     ctx.font = `500 13px ${SANS}`; ctx.fillText(year, 0, 14);
@@ -179,8 +179,7 @@ function contours(ctx, cx, cy, color) {
 }
 function brand(ctx, flower, x, y) {
     if (flower) ctx.drawImage(flower, x, y, 58, 58);
-    write(ctx, 'solara', x + 74, y + 28, { size: 32, font: TITLE, weight: 500 });
-    write(ctx, 'FIELD SCHOOL · CARTAGO', x + 74, y + 51, { size: 14, weight: 600, color: SAGE, spacing: 1.4 });
+    write(ctx, 'solara', x + 74, y + 40, { size: 36, font: TITLE, weight: 500 });
 }
 // «Demo»: que nadie tome la imagen de la demostración por un logro de verdad.
 function demoTag(ctx, text, right, y, size = 24) {
@@ -289,7 +288,7 @@ export async function passportImage({ stamps, visas, person, demo, title, count,
     // Hoja izquierda: la persona y los sellos 1 a 4.
     await portrait(ctx, person, left, 182, 168);
     const text = left + 200;
-    write(ctx, 'SOLARA FIELD SCHOOL', text, 210, { size: 18, weight: 600, color: LIME, spacing: 2 });
+    write(ctx, 'SOLARA', text, 210, { size: 18, weight: 600, color: LIME, spacing: 2 });
     if (demo) demoTag(ctx, demo, left + page, 186, 19);
     write(ctx, person.name, text, 266, { size: 48, font: TITLE, max: page - 200 });
     const facts = [...(person.since ? [[person.label, person.since]] : []), [count, '']];

@@ -35,7 +35,7 @@ export async function drawPoster({ name, link, language }, { pixels = 1700 } = {
     ctx.fillRect(0, TOP, WIDTH, 6);
 
     if (image) ctx.drawImage(image, CENTER - 28, 50, 56, 56);
-    write('SOLARA FIELD SCHOOL', CENTER, 134, { size: 13, weight: 600, color: LIME, spacing: 3.6, align: 'center' });
+    write('SOLARA', CENTER, 134, { size: 13, weight: 600, color: LIME, spacing: 3.6, align: 'center' });
     // Un nombre largo va en dos renglones.
     const parts = paper.halves(String(name), { size: 46, font: TITLE, weight: 500, max: 700 });
     parts.forEach((part, index) => write(part, CENTER, parts.length > 1 ? 200 + index * 50 : 224, { size: parts.length > 1 ? 44 : 58, font: TITLE, weight: 500, color: '#FFFFFF', max: 720, min: 16, align: 'center' }));

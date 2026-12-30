@@ -88,7 +88,7 @@ export function createPaypalOrder(env, order, items) {
             purchase_units: [{
                 reference_id: order.id,
                 custom_id: order.id,
-                description: 'Solara Field School',
+                description: 'Solara',
                 amount: {
                     ...amount(order.total_cents, order.currency),
                     breakdown: {
@@ -98,7 +98,7 @@ export function createPaypalOrder(env, order, items) {
                 },
                 items: items.map((item) => ({ name: item.title.slice(0, 120), quantity: '1', category: 'DIGITAL_GOODS', unit_amount: amount(item.price_cents, order.currency) }))
             }],
-            application_context: { shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW', brand_name: 'Solara Field School' }
+            application_context: { shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW', brand_name: 'Solara' }
         }
     });
     const payer = payerOf(order.buyer);

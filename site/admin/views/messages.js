@@ -90,7 +90,7 @@ function answers(item, { canMail, canChat }) {
 }
 
 // El asunto de la respuesta, en el idioma de quien escribió.
-export const replySubject = (item) => (item.language === 'en' ? 'Re: your message to Solara Field School' : 'Re: tu mensaje a Solara Field School');
+export const replySubject = (item) => (item.language === 'en' ? 'Re: your message to Solara' : 'Re: tu mensaje a Solara');
 
 // Cómo se llama lo que se pasó, según quién lo mira.
 const passedTo = (canMail) => (canMail ? tr('Para la administración', 'For administrators') : tr('Con la administración', 'With administrators'));

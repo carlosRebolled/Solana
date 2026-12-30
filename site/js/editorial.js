@@ -212,7 +212,7 @@ export function renderEditorial(locale) {
 
     if (homepage) renderHomePosts();
     if (featured) {
-        document.title = 'Blog | Solara Field School';
+        document.title = 'Blog | Solara';
         featured.innerHTML = posts[0] ? card(posts[0], 'featured') : emptyBlog();
         filterPosts();
         fillNewsletter();
@@ -262,7 +262,7 @@ export function renderEditorial(locale) {
             </div>
             <div class="article-titles"><h1>${esc(title)}</h1><p class="article-intro">${esc(excerpt)}</p></div>
             <div class="article-author">
-                <p class="article-byline"><span class="post-avatar" aria-hidden="true">S</span><span><strong>${tr('Equipo Solara', 'Solara team')}</strong><small>Solara Field School · Cartago, Costa Rica</small></span></p>
+                <p class="article-byline"><span class="post-avatar" aria-hidden="true">S</span><span><strong>${tr('Equipo Solara', 'Solara team')}</strong><small>Solara · Costa Rica</small></span></p>
                 <div class="article-share">
                     ${favoriteButton(postKey(post.id), title, 'article-action is-like', { withText: true })}
                     <button class="article-action" type="button" data-copy-link>${shareIcon}<span>${tr('Compartir', 'Share')}</span></button>
