@@ -45,6 +45,61 @@ const team = {
     records: [{ person: 'demo-jason', name: 'Jason Coleman', email: 'jason@example.com', here: false, course: 'campo', ...title(TITLES.campo), done: 2, lessons: 2, state: 'finished', grade: 90, folio: 'SFS-DEMO-CAMP', finishedAt: at(-45), closedAt: at(-35) }]
 };
 for (const [id, group] of [['hannah', 'North cabin'], ['ryan', 'North cabin'], ['olivia', 'Kitchen'], ['daniel', 'Trail guides'], ['emily', 'Trail guides'], ['ethan', 'Trail guides'], ['tyler', 'Kitchen']]) team.members.find((row) => row.id === `demo-${id}`).group = group;
+// Puestos, sedes, metas y manuales de ejemplo. Los nombres están en los dos idiomas; lo que se escriba aquí queda como se escribió.
+const growth = {
+    positions: [
+        { id: 'demo-consejero', name: ['Consejero de cabaña', 'Cabin counselor'], months: 12, courses: [{ course: 'campo', who: 'all' }] },
+        { id: 'demo-guia', name: ['Guía de senderos', 'Trail guide'], months: null, courses: [{ course: 'campo', who: 'new' }, { course: 'sendero', who: 'all' }] },
+        { id: 'demo-cocina', name: ['Cocina', 'Kitchen staff'], months: null, courses: [] }
+    ],
+    sites: [{ id: 'demo-norte', name: ['Sede norte', 'North site'] }, { id: 'demo-lago', name: ['Sede del lago', 'Lake site'] }],
+    goals: [{ id: 'demo-meta-1', step: 0, title: ['Todo el personal nuevo con su primer curso', 'All new staff with their first course'], doneAt: at(-3) }, { id: 'demo-meta-2', step: 1, title: ['Guías de sendero con los dos cursos', 'Trail guides with both courses'], doneAt: null }],
+    manuals: [{ id: 'demo-manual', title: ['Manual del personal', 'Staff handbook'], url: 'https://example.com/staff-handbook.pdf', course: 'campo', readers: ['demo-hannah', 'demo-daniel', 'demo-emily'] }],
+    former: [{ email: 'jason@example.com', name: 'Jason Coleman', leftAt: at(-35) }], autoRemind: true, quota: null,
+    subscription: { open: true, test: true, current: { plan: 'professional', every: 'quarter', status: 'active', nextOn: dayIn(31), pausesOn: null } }
+};
+const quarterIn = (step) => { const now = new Date(); const total = now.getFullYear() * 4 + Math.floor(now.getMonth() / 3) + step; return `${Math.floor(total / 4)}-${(total % 4) + 1}`; };
+for (const goal of growth.goals) { goal.quarter = quarterIn(goal.step); delete goal.step; }
+const PLACES = { hannah: ['demo-consejero', 'demo-norte'], ryan: ['demo-consejero', 'demo-norte'], olivia: ['demo-cocina', 'demo-lago'], daniel: ['demo-guia', 'demo-lago'], emily: ['demo-guia', 'demo-norte'], ethan: ['demo-guia', 'demo-lago'] };
+for (const member of team.members) { const [position = null, site = null] = PLACES[member.id.slice(5)] ?? []; Object.assign(member, { position, site, endsOn: member.id === 'demo-ethan' ? dayIn(85) : null, returning: ['demo-daniel', 'demo-hannah'].includes(member.id) }); }
+let ownManual = false;
+const spoken = (list, key) => list.map((entry) => ({ ...entry, [key]: Array.isArray(entry[key]) ? tr(...entry[key]) : entry[key] }));
+const growthNow = () => ({ ...growth, positions: spoken(growth.positions, 'name'), sites: spoken(growth.sites, 'name'), goals: spoken(growth.goals, 'title'), manuals: spoken(growth.manuals, 'title'), surveys: [], subscription: growth.subscription, payments: [{ id: 'SOL-DEMO000001', plan: 'professional', seats: 25, cents: 26700, method: 'paypal', reference: '', paidOn: dayIn(-60), from: dayIn(-60), to: dayIn(31) }] });
+// Lo que le falta a la gente de cada puesto, igual que TeamGrowthService en el servidor.
+function giveCourses() {
+    let assigned = 0;
+    for (const member of team.members.filter((entry) => entry.seat && !entry.permission)) for (const { course, who } of growth.positions.find((entry) => entry.id === member.position)?.courses ?? []) {
+        if (who !== 'all' && (who === 'returning') !== member.returning || member.courses.some((one) => one.course === course)) continue;
+        member.courses.push(row(course, 0));
+        assigned += 1;
+    }
+    return assigned;
+}
+const LISTS = { positions: 'positions', sites: 'sites', goals: 'goals', manuals: 'manuals' };
+function plan(method, part, id, what, body) {
+    if (part === 'places') { for (const member of team.members.filter((entry) => body.people.includes(entry.id))) member[{ position: 'position', site: 'site', ends: 'endsOn' }[body.column]] = body.value; return { assigned: body.column === 'position' ? giveCourses() : 0 }; }
+    if (part === 'auto-remind') { growth.autoRemind = body.on; return {}; }
+    if (part === 'next-season') {
+        const days = team.seasonOn ? Math.round((Date.parse(body.season_on) - Date.parse(team.seasonOn)) / 864e5) : 0;
+        const move = (day) => (day ? new Date(Date.parse(day) + days * 864e5).toISOString().slice(0, 10) : day);
+        for (const course of team.track) course.dueOn = move(course.dueOn);
+        for (const entry of checklist) { entry.dueOn = move(entry.dueOn); entry.done.clear(); }
+        for (const member of team.members) member.returning = true;
+        team.seasonOn = body.season_on;
+        return { shift: days };
+    }
+    const list = growth[LISTS[part]];
+    if (what === 'read') { ownManual = true; return {}; }
+    if (method === 'DELETE') {
+        list.splice(list.findIndex((entry) => entry.id === id), 1);
+        for (const member of team.members) for (const key of ['position', 'site']) if (member[key] === id) member[key] = null;
+        return {};
+    }
+    if (part === 'goals' && id) { list.find((entry) => entry.id === id).doneAt = body.done ? at(0) : null; return {}; }
+    const fields = { positions: () => ({ name: body.name.trim(), months: Number(body.months) || null, courses: body.courses }), sites: () => ({ name: body.name.trim() }), goals: () => ({ quarter: body.quarter, title: body.title.trim(), doneAt: null }), manuals: () => ({ title: body.title.trim(), url: body.url, course: body.course, readers: [] }) }[part]();
+    if (id) Object.assign(list.find((entry) => entry.id === id), fields); else list.push({ id: `demo-${Date.now()}`, ...fields });
+    return { assigned: part === 'positions' ? giveCourses() : 0 };
+}
 let ownRead = null; // cuándo marcó «Enterado» la cuenta de demostración
 const reminded = new Set();
 const congratulated = new Set();
@@ -56,9 +111,9 @@ const ownDone = new Set();
 const line = (days, solara, body) => ({ solara, name: solara ? 'Solara' : 'James Mitchell', body, at: at(days) });
 const workday = (days) => { const date = new Date(dayIn(days) + 'T12:00'); while (date.getDay() % 6 === 0) date.setDate(date.getDate() + 1); return date.toLocaleDateString('en-CA'); };
 const cases = [
-    { id: 'demo-caso-1', title: ['Revisar nuestro manual del personal', 'Review our staff handbook'], state: 'proposed', waiting: false, dueOn: null, messages: [line(-3, false, ['¿Pueden revisar nuestro manual y decirnos qué falta?', 'Could you review our handbook and tell us what is missing?']), line(-2, true, ['Sí. Lo leeríamos completo y te mandaríamos nuestras notas en una semana. Es un trabajo a la medida: ¿lo confirmas?', 'Yes. We would read all of it and send you our notes within a week. This is custom work: do you confirm?'])] },
-    { id: 'demo-caso-2', title: ['Qué curso conviene para la cocina', 'Which course suits the kitchen'], state: 'question', waiting: true, dueOn: workday(1), messages: [line(0, false, ['El equipo de cocina casi no sale al campo. ¿Con cuál empezamos?', 'The kitchen team rarely goes into the field. Which one should we start with?'])] },
-    { id: 'demo-caso-3', title: ['Cambiar la fecha de un curso', 'Changing a course date'], state: 'done', waiting: false, dueOn: null, messages: [line(-20, false, ['¿Se pierde el avance si cambio la fecha?', 'Is progress lost if I change the date?']), line(-19, true, ['No. Solo cambia la fecha; el avance se queda igual.', 'No. Only the date changes; progress stays as it is.'])] }
+    { id: 'demo-caso-1', category: 'program', title: ['Revisar nuestro manual del personal', 'Review our staff handbook'], state: 'proposed', waiting: false, dueOn: null, messages: [line(-3, false, ['¿Pueden revisar nuestro manual y decirnos qué falta?', 'Could you review our handbook and tell us what is missing?']), line(-2, true, ['Sí. Lo leeríamos completo y te mandaríamos nuestras notas en una semana. Es un trabajo a la medida: ¿lo confirmas?', 'Yes. We would read all of it and send you our notes within a week. This is custom work: do you confirm?'])] },
+    { id: 'demo-caso-2', category: 'courses', title: ['Qué curso conviene para la cocina', 'Which course suits the kitchen'], state: 'question', waiting: true, dueOn: workday(1), messages: [line(0, false, ['El equipo de cocina casi no sale al campo. ¿Con cuál empezamos?', 'The kitchen team rarely goes into the field. Which one should we start with?'])] },
+    { id: 'demo-caso-3', category: 'platform', title: ['Cambiar la fecha de un curso', 'Changing a course date'], state: 'done', waiting: false, dueOn: null, messages: [line(-20, false, ['¿Se pierde el avance si cambio la fecha?', 'Is progress lost if I change the date?']), line(-19, true, ['No. Solo cambia la fecha; el avance se queda igual.', 'No. Only the date changes; progress stays as it is.'])] }
 ];
 const say = (text) => (Array.isArray(text) ? tr(...text) : text);
 const adviceNow = () => ({ cases: cases.map((entry) => ({ ...entry, title: say(entry.title), messages: entry.messages.map((one) => ({ ...one, body: say(one.body) })) })), days: 1, backOn: null, projects: { used: cases.filter((entry) => entry.state === 'accepted').length, limit: 2, renewsOn: (() => { const now = new Date(); return new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3 + 3, 1).toLocaleDateString('en-CA'); })() } });
@@ -80,6 +135,8 @@ function own(items) {
 }
 
 function change(method, [part, id, what, who], body, student) {
+    if (part in LISTS || ['places', 'auto-remind', 'next-season'].includes(part)) return plan(method, part, id, what, body);
+    if (part === 'subscription') { growth.subscription.current = method === 'DELETE' ? { ...growth.subscription.current, status: 'cancelled' } : { plan: body.plan, every: body.every, status: 'active', nextOn: dayIn(body.every === 'year' ? 365 : 91), pausesOn: null }; return {}; }
     if (part === 'season') { team.seasonOn = body.season_on; return {}; }
     if (part === 'groups') { for (const member of team.members.filter((entry) => body.people.includes(entry.id))) member.group = body.group || null; return {}; }
     if (part === 'reminders') {
@@ -95,7 +152,8 @@ function change(method, [part, id, what, who], body, student) {
     if (part === 'tasks') { checklist.push({ id: `demo-${Date.now()}`, title: body.title.trim(), dueOn: body.due_on, group: body.group || null, inPerson: body.in_person, done: new Set() }); return {}; }
     if (part === 'cases') {
         const found = cases.find((entry) => entry.id === id);
-        if (!id) cases.unshift({ id: `demo-${Date.now()}`, title: body.title.trim(), state: 'question', waiting: true, dueOn: cases.some((entry) => entry.waiting) ? null : workday(1), messages: [line(0, false, body.body.trim())] });
+        if (!id) cases.unshift({ id: `demo-${Date.now()}`, title: body.title.trim(), category: body.category, state: 'question', waiting: true, dueOn: cases.some((entry) => entry.waiting) ? null : workday(1), messages: [line(0, false, body.body.trim())] });
+        else if (what?.startsWith('files')) Object.assign(found, { waiting: true, messages: [...found.messages, { ...line(0, false, body.name), file: { id: '', href: '#advice', name: body.name, size: body.size } }] });
         else if (what === 'messages') Object.assign(found, { waiting: true, messages: [...found.messages, line(0, false, body.body.trim())] });
         else Object.assign(found, { state: { accept: 'accepted', decline: 'question', close: 'done' }[body.action], waiting: false, dueOn: null });
         return {};
@@ -145,7 +203,7 @@ const link = () => `${location.origin}${location.pathname}#organization/demo`;
 export async function demoTeamApi(method, path, body, items) {
     const [, , , , id, ...rest] = path.split('/').map(decodeURIComponent);
     if (method !== 'GET') return change(method, rest, body, id === STUDENT);
-    if (id === STUDENT) { const mine = own(items); return { organization: { id, ...shared('staff'), joinedAt: at(-20), track: [courseOf('campo', true, dayIn(12)), courseOf('sendero', false, dayIn(30))], courses: [mine, row('sendero', 0)], seasonOn: team.seasonOn, requests: ownAsked, tasks: listFor('North cabin'), group: 'North cabin', crowd: { campo: { people: 7, finished: 5 }, sendero: { people: 5, finished: 2 } }, notices: team.notices.filter((notice) => !notice.group || notice.group === 'North cabin').map(({ people, ...notice }) => ({ ...said(notice), readAt: notice.id === 'demo-aviso' ? ownRead : at(0) })) } }; }
+    if (id === STUDENT) { const mine = own(items); return { organization: { id, ...shared('staff'), joinedAt: at(-20), track: [courseOf('campo', true, dayIn(12)), courseOf('sendero', false, dayIn(30))], courses: [mine, row('sendero', 0)], seasonOn: team.seasonOn, endsOn: null, manuals: growthNow().manuals.map(({ readers, ...entry }) => ({ ...entry, read: ownManual })), requests: ownAsked, tasks: listFor('North cabin'), group: 'North cabin', crowd: { campo: { people: 7, finished: 5 }, sendero: { people: 5, finished: 2 } }, notices: team.notices.filter((notice) => !notice.group || notice.group === 'North cabin').map(({ people, ...notice }) => ({ ...said(notice), readAt: notice.id === 'demo-aviso' ? ownRead : at(0) })) } }; }
     if (id !== DIRECTOR) throw new Error(tr('En la demostración no hay invitaciones de verdad.', 'There are no real invitations in the demo.'));
-    return structuredClone({ organization: { id, ...shared('director'), joinedAt: at(-60), plan: 'professional', seats: 25, used: used(), endsAt: at(200), link: link(), courses: [], ...team, notices: team.notices.map(said), requests: askedFor(), tasks: listFor(), advice: adviceNow() } });
+    return structuredClone({ organization: { id, ...shared('director'), joinedAt: at(-60), plan: 'professional', seats: 25, used: used(), endsAt: at(200), link: link(), courses: [], ...team, ...growthNow(), notices: team.notices.map(said), requests: askedFor(), tasks: listFor(), advice: adviceNow() } });
 }

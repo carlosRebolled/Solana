@@ -1,15 +1,15 @@
 // Modelo OrganizationCase (tablas organization_cases y organization_case_messages): consultas y trabajos a la medida de una organización.
-const message = (db, { id, caseId, by, solara, body, minutes = 0, at }, when = '1') => db.prepare(`INSERT INTO organization_case_messages (id, case_id, author_id, from_solara, body, minutes, created_at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE ${when}`)
-    .bind(id, caseId, by, solara ? 1 : 0, body, minutes, at);
+const message = (db, { id, caseId, by, solara, body, minutes = 0, at, file = null }, when = '1') => db.prepare(`INSERT INTO organization_case_messages (id, case_id, author_id, from_solara, body, minutes, created_at, file_key, file_name, file_type, file_size) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11 WHERE ${when}`)
+    .bind(id, caseId, by, solara ? 1 : 0, body, minutes, at, file?.key ?? null, file?.name ?? null, file?.type ?? null, file?.size ?? null);
 
 export const OrganizationCase = {
     find: (db, organizationId, id) => db.prepare('SELECT * FROM organization_cases WHERE id = ? AND organization_id = ?').bind(id, organizationId).first(),
 
     // Falso si ya hay `limit` sin responder: se cuenta en la misma consulta.
-    async create(db, { id, messageId, organizationId, title, body, by, at }, limit) {
+    async create(db, { id, messageId, organizationId, title, category, body, by, at }, limit) {
         const [saved] = await db.batch([
-            db.prepare(`INSERT INTO organization_cases (id, organization_id, title, created_by, created_at, updated_at) SELECT ?1, ?2, ?3, ?4, ?5, ?5
-                WHERE (SELECT COUNT(*) FROM organization_cases WHERE organization_id = ?2 AND waiting = 1) < ?6`).bind(id, organizationId, title, by, at, limit),
+            db.prepare(`INSERT INTO organization_cases (id, organization_id, title, created_by, created_at, updated_at, category) SELECT ?1, ?2, ?3, ?4, ?5, ?5, ?7
+                WHERE (SELECT COUNT(*) FROM organization_cases WHERE organization_id = ?2 AND waiting = 1) < ?6`).bind(id, organizationId, title, by, at, limit, category),
             message(db, { id: messageId, caseId: id, by, solara: false, body, at }, 'EXISTS (SELECT 1 FROM organization_cases WHERE id = ?2)')
         ]);
         return saved.meta.changes > 0;
@@ -51,6 +51,10 @@ export const OrganizationCase = {
         ]);
         return cases.results.map((row) => ({ ...row, messages: messages.results.filter((entry) => entry.case_id === row.id) }));
     },
+
+    // El archivo de un mensaje, con la organización a la que pertenece.
+    file: (db, id) => db.prepare('SELECT m.file_key AS key, m.file_name AS name, m.file_type AS content_type, m.file_size AS size, c.organization_id FROM organization_case_messages m JOIN organization_cases c ON c.id = m.case_id WHERE m.id = ? AND m.file_key IS NOT NULL').bind(id).first(),
+    keepFileStatement: (db, key) => db.prepare('DELETE FROM file_trash WHERE key = ?1 AND EXISTS (SELECT 1 FROM organization_case_messages WHERE file_key = ?1)').bind(key),
 
     setMinutes: (db, organizationId, minutes) => db.prepare('UPDATE organizations SET support_minutes = ? WHERE id = ?').bind(minutes, organizationId).run()
 };

@@ -19,7 +19,7 @@ const AT_ONCE = 20;
 const CROWD = 5;
 
 // Manda un aviso a cada quien, por tandas. Devuelve cuántos se crearon: el mismo aviso no se repite.
-async function send(env, list, noticeOf) {
+export async function send(env, list, noticeOf) {
     let sent = 0;
     for (let from = 0; from < list.length; from += AT_ONCE) {
         const groups = list.slice(from, from + AT_ONCE).map(noticeOf);

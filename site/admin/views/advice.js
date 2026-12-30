@@ -1,11 +1,12 @@
 // Vistas de la asesoría de una organización: las consultas, el tiempo del mes y el formulario para responder.
-import { esc, when, dateText, pill, plural } from '../core/format.js';
+import { esc, when, dateText, fileSize, pill, plural } from '../core/format.js';
 import { field, select, formFoot } from '../core/html.js';
 import { meter } from '../core/charts.js';
 import { tr } from '../core/language.js';
 
 const STATES = { waiting: ['warn', () => tr('Por responder', 'To answer')], answered: ['', () => tr('Respondida', 'Answered')], proposed: ['', () => tr('Espera confirmación', 'Awaiting go-ahead')], accepted: ['ok', () => tr('Trabajo en marcha', 'Work in progress')], done: ['', () => tr('Cerrada', 'Closed')] };
 export const caseState = ({ state, waiting }) => (waiting && state !== 'done' ? 'waiting' : state === 'question' ? 'answered' : state);
+const CATEGORIES = { platform: () => tr('La plataforma', 'The platform'), courses: () => tr('Los cursos', 'The courses'), program: () => tr('Su programa de formación', 'Their training program'), other: () => tr('Otra cosa', 'Something else') };
 const lines = (text) => esc(text).replace(/\n/g, '<br>');
 
 /** El tiempo de consultas del mes. Avisa desde el 80 %, para ofrecer un trabajo a la medida o el plan siguiente. */
@@ -19,8 +20,8 @@ export function supportTime({ minutes, limit }) {
 
 export function organizationAdvice(organization, { cases, minutes, limit, projects }) {
     const open = cases.filter((row) => row.state !== 'done');
-    const thread = (row) => { const state = caseState(row); return `<details class="adm-case"${state === 'waiting' ? ' open' : ''}><summary><strong>${esc(row.title)}</strong> ${pill(STATES[state][1](), STATES[state][0])}${row.waiting ? ` <span class="adm-muted adm-small">${row.dueOn ? `${tr('Responde a más tardar el', 'Reply by')} ${dateText(row.dueOn)}` : tr('En espera de su turno', 'Waiting its turn')}</span>` : ''}</summary>
-        <ul class="adm-list">${row.messages.map((entry) => `<li><span><strong>${entry.solara ? 'Solara' : esc(entry.name ?? '')}</strong>${entry.solara && entry.name ? ` <span class="adm-muted adm-small">${esc(entry.name)}</span>` : ''}<br>${lines(entry.body)}</span><span class="adm-muted adm-small">${when(entry.at)}${entry.minutes ? `<br>${entry.minutes} min` : ''}</span></li>`).join('')}</ul></details>`; };
+    const thread = (row) => { const state = caseState(row); return `<details class="adm-case"${state === 'waiting' ? ' open' : ''}><summary><strong>${esc(row.title)}</strong> <span class="adm-muted adm-small">${(CATEGORIES[row.category] ?? CATEGORIES.other)()}</span> ${pill(STATES[state][1](), STATES[state][0])}${row.waiting ? ` <span class="adm-muted adm-small">${row.dueOn ? `${tr('Responde a más tardar el', 'Reply by')} ${dateText(row.dueOn)}` : tr('En espera de su turno', 'Waiting its turn')}</span>` : ''}</summary>
+        <ul class="adm-list">${row.messages.map((entry) => `<li><span><strong>${entry.solara ? 'Solara' : esc(entry.name ?? '')}</strong>${entry.solara && entry.name ? ` <span class="adm-muted adm-small">${esc(entry.name)}</span>` : ''}<br>${entry.file ? `<a href="/api/case-files/${encodeURIComponent(entry.file.id)}" download="${esc(entry.file.name)}">${esc(entry.file.name)}</a> <span class="adm-muted adm-small">${fileSize(entry.file.size)}</span>` : lines(entry.body)}</span><span class="adm-muted adm-small">${when(entry.at)}${entry.minutes ? `<br>${entry.minutes} min` : ''}</span></li>`).join('')}</ul></details>`; };
     const first = open.find((row) => row.waiting && row.dueOn) ?? open[0];
     return `<form novalidate><h2>${tr('Asesoría', 'Advice')} · ${esc(organization.name)}</h2>
     ${supportTime({ minutes, limit })}

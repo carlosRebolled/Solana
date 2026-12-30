@@ -323,3 +323,32 @@ html:root body.campus-ui .team-path small.team-crowd { margin: 0.5rem 0 0; }
     html:root body.campus-ui .team-path .dir-photo { display: none; }
     html:root body.campus-ui #campus-main .team-path > li > .btn { grid-column: 2; justify-self: start; }
 }
+
+/* Puestos, plan del año, manuales y competencias (campus-growth.js) */
+html:root body.campus-ui .grow-courses { display: grid; gap: 0.75rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+html:root body.campus-ui .grow-courses legend { margin-bottom: 0.625rem; padding: 0; font: 600 0.9375rem/1.4 var(--d-font); }
+html:root body.campus-ui .grow-courses > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9rem, 13rem); gap: 0.75rem; align-items: center; }
+html:root body.campus-ui :is(.grow-courses, .grow-year) label { display: flex; gap: 0.625rem; align-items: center; }
+html:root body.campus-ui :is(.grow-courses, .grow-year, .grow-score) input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--d-accent); }
+html:root body.campus-ui .grow-links { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; margin: 1rem 0 0; }
+html:root body.campus-ui :is(.grow-people, .grow-courses) :is(select, input[type='date']) { width: 100%; min-width: 9.5rem; min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--d-line); border-radius: 0.625rem; background: transparent; color: var(--d-text); font: 400 0.9375rem/1.4 var(--d-font); }
+html:root body.campus-ui :is(.grow-people, .grow-courses) option { background: var(--d-surface, Canvas); color: var(--d-text); }
+html:root body.campus-ui .dir-box > .btn[data-grow-file], html:root body.campus-ui .dir-box > .btn[data-grow-former] { justify-self: start; align-self: flex-start; width: fit-content; }
+html:root body.campus-ui :is(.grow-chips, .grow-year, .grow-year ul, .grow-ideas) { margin: 0; padding: 0; list-style: none; }
+html:root body.campus-ui .grow-chips { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; margin-bottom: 1.25rem; }
+html:root body.campus-ui .grow-chips li { display: flex; gap: 0.75rem; align-items: center; }
+html:root body.campus-ui .grow-year { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
+html:root body.campus-ui .grow-year > li { padding-bottom: 1rem; border-bottom: 1px solid var(--d-line); }
+html:root body.campus-ui .grow-year h3 { margin: 0 0 0.5rem; font: 600 1rem/1.4 var(--d-font); }
+html:root body.campus-ui .grow-year p { margin: 0; }
+html:root body.campus-ui .grow-year li li { display: flex; gap: 1rem; align-items: center; justify-content: space-between; min-height: 2.75rem; }
+html:root body.campus-ui .grow-ideas li + li { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--d-line); }
+html:root body.campus-ui .grow-ideas p { margin: 0 0 0.25rem; }
+html:root body.campus-ui .grow-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem 1.5rem; margin: 0 0 1.25rem; }
+html:root body.campus-ui .grow-facts div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+html:root body.campus-ui .grow-facts dt { color: var(--d-muted); font: 400 0.875rem/1.4 var(--d-font); }
+html:root body.campus-ui .grow-facts dd { margin: 0; font: 600 1.625rem/1.2 var(--d-font); font-variant-numeric: tabular-nums; }
+html:root body.campus-ui .grow-score { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0; padding: 0; border: 0; }
+html:root body.campus-ui .grow-score legend { margin-bottom: 0.5rem; padding: 0; font: 600 0.9375rem/1.4 var(--d-font); }
+html:root body.campus-ui .grow-score label { display: flex; gap: 0.375rem; align-items: center; min-height: 2.75rem; }
+@media (max-width: 40rem) { html:root body.campus-ui .grow-courses > div { grid-template-columns: 1fr; } }

@@ -25,6 +25,8 @@ import { addEntries } from './campus-planner.js';
 import { problemText, tell } from './campus-planner-form.js';
 import { downloadStatement } from './campus-papers.js';
 import { openReminder } from './campus-remind.js';
+import { dollars, planName as planTitle, receiptPaper } from './organization-papers.js';
+import { GROWTH_FORMS, growthChange, growthClick, growthSubmit, manualsView, ownManuals, planView, positionsView, skillsView, surveyBox } from './campus-growth.js';
 import { canResend, guardianProblem, joinGuardian, noTeamView, permissionNote, permissionPill, readGuardian, waitingView } from './campus-permission.js';
 
 let tools = null;
@@ -41,7 +43,7 @@ const noDraft = () => ({ title: '', body: '', group: '' });
 let draft = noDraft(); // el aviso a medio escribir
 const noTask = () => ({ title: '', day: '', group: '', inPerson: false });
 const opened = new Set(); // las cosas de la lista con sus personas a la vista
-let question = { title: '', body: '' }; // la consulta a Solara a medio escribir
+let question = { title: '', category: '', body: '' }; // la consulta a Solara a medio escribir
 const replies = new Map(); // y lo que se escribe en cada consulta abierta
 let task = noTask(); // lo que se está agregando a la lista de preparación
 let askingAgain = false; // quien espera el permiso está corrigiendo a quién pedírselo
@@ -52,7 +54,7 @@ let person = ''; // de quién es la página de estudiante
 const links = new Map(); // correo → enlace recién creado, para copiarlo si el correo no salió
 
 const mine = teams;
-const api = (method, url, body) => (backend ? serverApi(method, url, body) : demoTeamApi(method, url, body, tools.items()));
+const api = (method, url, body, options) => (backend ? serverApi(method, url, body, options) : demoTeamApi(method, url, body, tools.items()));
 const isMine = (id) => mine().some((row) => row.id === id);
 const path = (rest = '') => `/api/me/organizations/${encodeURIComponent(shown)}${rest}`;
 
@@ -116,7 +118,21 @@ function invitationRow(row) {
 }
 
 const planFacts = ({ plan, seats, used, endsAt }) => [PLANS[plan] ? tr(PLANS[plan].es, PLANS[plan].en) : '', tr(`${used} de ${seats} asientos en uso`, `${used} of ${seats} seats in use`), endsAt ? `${tr('termina el', 'ends on')} ${day(endsAt)}` : ''].filter(Boolean).join(' · ');
-function directorView({ name, plan, seats, used, endsAt, open, pausesAt, link, members, invitations }) {
+const EVERY = { quarter: () => tr('cada 3 meses', 'every 3 months'), year: () => tr('cada año', 'every year') };
+// La suscripción con PayPal. Mientras no esté abierta no aparece: el plan se acuerda por el chat, como hasta ahora.
+function subscriptionCard({ subscription, plan: now }) {
+    const row = subscription?.current;
+    if (row && ['active', 'failed'].includes(row.status)) return card('org-subscription', tr('Tu suscripción', 'Your subscription'), '', `<p><strong>${planTitle(row.plan)}</strong> · ${dollars(PLANS[row.plan][row.every])} ${EVERY[row.every]()}</p>
+        <p${row.status === 'failed' ? ' role="alert"' : ''}>${row.status === 'failed' ? tr(`PayPal no pudo cobrar. Revisa tu forma de pago en PayPal antes del ${day(row.pausesOn)}: ese día se pausan las clases.`, `PayPal couldn’t charge you. Check your payment method in PayPal before ${day(row.pausesOn)}: lessons are paused that day.`) : tr(`Se renueva el ${day(row.nextOn)}.`, `Renews on ${day(row.nextOn)}.`)}</p><p>${small('data-org-unsubscribe', tr('Cancelar la suscripción', 'Cancel the subscription'))}</p>`);
+    if (!subscription?.open) return '';
+    const chosen = PLANS[now]?.quarter ? now : 'professional';
+    return card('org-subscription', tr('Suscribirte con PayPal', 'Subscribe with PayPal'), `${row?.status === 'cancelled' && row.nextOn ? `${tr(`Cancelaste la suscripción. Tu plan sigue abierto hasta el ${day(row.nextOn)}.`, `You canceled the subscription. Your plan stays open until ${day(row.nextOn)}.`)} ` : ''}${tr('Se cobra por adelantado y se renueva sola; la puedes cancelar cuando quieras y sigue abierta hasta lo pagado.', 'It’s charged in advance and renews automatically; you can cancel any time and it stays open until the end of what you’ve paid.')}`,
+        `${subscription.test ? `<p role="note">${tr('Prueba con PayPal Sandbox: no se cobra dinero real.', 'Test with PayPal Sandbox: no real money is charged.')}</p>` : ''}<form id="org-subscribe" novalidate><div class="profile-field"><label for="sub-plan">${tr('Plan', 'Plan')}</label><select id="sub-plan" name="plan">${Object.keys(PLANS).filter((id) => PLANS[id].quarter).map((id) => `<option value="${id}"${id === chosen ? ' selected' : ''}>${planTitle(id)} · ${tr(`${PLANS[id].seats} asientos`, `${PLANS[id].seats} seats`)} · ${dollars(PLANS[id].quarter)} ${EVERY.quarter()}, ${dollars(PLANS[id].year)} ${EVERY.year()}</option>`).join('')}</select></div>
+        <div class="profile-field"><label for="sub-every">${tr('¿Cómo pagas?', 'How will you pay?')}</label><select id="sub-every" name="every"><option value="quarter">${tr('Por trimestre', 'By quarter')}</option><option value="year">${tr('Por año, y pagas menos', 'By year, for less')}</option></select></div>
+        <div class="profile-actions"><button class="btn btn-primary" type="submit">${tr('Continuar en PayPal', 'Continue to PayPal')}</button><p class="profile-status" id="org-subscribe-status" role="status"></p></div></form>`);
+}
+const paymentsCard = (payments = []) => (payments.length ? card('org-payments', tr('Pagos y recibos', 'Payments and receipts'), '', `<ul class="session-list org-list">${payments.map((row) => `<li><span class="session-icon">${tools.icon('download')}</span><div><strong>${dollars(row.cents)}</strong><small class="muted">${day(row.paidOn)} · ${tr('cubre del', 'covers')} ${day(row.from)} ${tr('al', 'to')} ${day(row.to)}</small></div><span class="org-actions">${small(`data-org-receipt="${esc(row.id)}"`, tr('Descargar recibo', 'Download receipt'), row.id)}</span></li>`).join('')}</ul>`) : '');
+function directorView({ name, plan, seats, used, endsAt, open, pausesAt, link, members, invitations, payments, subscription }) {
     const free = Math.max(0, seats - used);
     const facts = planFacts({ plan, seats, used, endsAt });
     const inviteCard = card('org-invite-title', tr('Invita a tu equipo', 'Invite your team'), free ? count(free, 'asiento libre', 'asientos libres', 'seat available', 'seats available') : tr('No quedan asientos libres. Saca a quien ya no esté o escríbenos para ampliar tu plan.', 'There are no seats available. Remove anyone who has left, or write to us to extend your plan.'),
@@ -129,7 +145,7 @@ function directorView({ name, plan, seats, used, endsAt, open, pausesAt, link, m
             <div class="profile-actions"><button class="btn btn-primary" type="submit">${tr('Invitar', 'Invite')}</button><p class="profile-status" id="org-status" role="status"></p></div></form>`);
     return pageHead(esc(name), facts) + `<div class="uni-stack">${open ? '' : closedNote(pausesAt, true)}${members.length > 1 || !open ? '' : inviteCard}
         ${card('org-team', `${tr('Tu equipo', 'Your team')} (${members.length})`, tr('Si alguien deja el campamento, sácalo: su asiento queda libre y esa persona conserva su cuenta y sus certificados.', 'When someone leaves the camp, remove them: their seat is free again and they keep their account and certificates.'), `<ul class="session-list org-list">${members.map(memberRow).join('')}</ul>`)}${members.length > 1 && open ? inviteCard : ''}
-        ${invitations.length ? card('org-pending', tr('Invitaciones pendientes', 'Pending invitations'), '', `<ul class="session-list org-list">${invitations.map(invitationRow).join('')}</ul>`) : ''}</div>`;
+        ${invitations.length ? card('org-pending', tr('Invitaciones pendientes', 'Pending invitations'), '', `<ul class="session-list org-list">${invitations.map(invitationRow).join('')}</ul>`) : ''}${subscriptionCard({ subscription, plan })}${paymentsCard(payments)}</div>`;
 }
 
 // Lo que este navegador recuerda de quien dirige: su visita anterior y si ocultó los primeros pasos.
@@ -149,7 +165,7 @@ export const findStudents = (has) => (!directs() || !data?.organization?.members
 const hello = () => { const [first] = backend ? holder().split(' ') : ['']; return first ? tr(`Hola, ${esc(first)}`, `Hi, ${esc(first)}`) : ''; };
 // Las secciones de quien dirige. «Mi organización» (#organization) es su equipo: invitar, sacar y dar permisos.
 const DIRECTOR_VIEWS = {
-    inicio: (org) => (org.open ? '' : closedNote(org.pausesAt, true)) + permissionNote(org.members) + directorHome(org, tools, { facts: planFacts(org), hello: hello(), season, since: lastVisit(org.id), guide: !saved(`solara-first-steps:${org.id}`) }),
+    inicio: (org) => (org.open ? '' : closedNote(org.pausesAt, true)) + permissionNote(org.members) + (org.open ? surveyBox(org) : '') + directorHome(org, tools, { facts: planFacts(org), hello: hello(), season, since: lastVisit(org.id), guide: !saved(`solara-first-steps:${org.id}`) }),
     estudiantes(org) {
         if (!person) return pageHead(tr('Estudiantes', 'Students'), tr('Cómo va cada persona. Abre un nombre para ver sus cursos, notas y entregas.', 'How each person is doing. Open a name to see their courses, grades and submissions.')) + studentsView(org, filter, tools, chosen);
         return studentView(org, person, tools, filter);
@@ -162,10 +178,14 @@ const DIRECTOR_VIEWS = {
     preparacion: (org) => pageHead(tr('Lista de preparación', 'Preparation checklist'), tr('Lo que tu equipo debe tener listo antes de la temporada. Cada persona marca lo suyo.', 'What your team needs to have ready before the season. Each person ticks off their own.')) + checklistView(org, task, opened, tools),
     asesoria: (org) => pageHead(tr('Asesoría de Solara', 'Advice from Solara'), tr('Consultas sobre la plataforma, los cursos y tu programa de formación, con su plazo de respuesta.', 'Questions about the platform, the courses and your training program, with a reply date.')) + adviceView(org, question, replies, tools),
     avisos: (org) => pageHead(tr('Avisos al equipo', 'Team notices'), tr('Escribe a todo tu equipo o a un grupo y mira quién lo leyó.', 'Write to your whole team or a group and see who has read it.')) + (org.open ? '' : closedNote(org.pausesAt, true)) + noticesView(org, draft, tools),
+    puestos: (org) => pageHead(tr('Puestos y sedes', 'Positions and sites'), tr('Define los cursos de cada puesto una vez; quien lo reciba los tendrá asignados.', 'Set the courses for each position once; whoever holds it gets them assigned.')) + positionsView(org),
+    plan: (org) => pageHead(tr('Plan del año', 'Year plan'), tr('Tus metas de formación, los recordatorios y la temporada que sigue.', 'Your training goals, reminders and the season ahead.')) + planView(org),
+    manuales: (org) => pageHead(tr('Manuales', 'Handbooks'), tr('Los manuales de tu campamento junto a los cursos, y quién ya los leyó.', 'Your camp’s handbooks next to the courses, and who has read them.')) + manualsView(org),
+    competencias: (org) => pageHead(tr('Competencias e impacto', 'Skills and impact'), tr('Qué cubre cada persona, qué falta y un resumen para compartir.', 'What each person covers, what’s missing and a summary to share.')) + skillsView(org),
     organizacion: directorView
 };
 const STAFF_VIEWS = {
-    inicio: (org) => (org.open ? '' : closedNote(org.pausesAt, false)) + teamHome(org, tools, itemOf),
+    inicio: (org) => (org.open ? '' : closedNote(org.pausesAt, false)) + teamHome(org, tools, itemOf) + ownManuals(org),
     organizacion: staffView
 };
 
@@ -210,6 +230,7 @@ function readDates() {
     return list.flatMap(({ id }) => dates.get(id));
 }
 
+const asked = new Set(); // organizaciones por las que ya se preguntó a PayPal
 let run = 0;
 async function load() {
     const id = shown;
@@ -217,6 +238,12 @@ async function load() {
     try {
         const answer = await (isMine(id) ? api('GET', path()) : api('GET', `/api/organizations/invitations/${encodeURIComponent(id)}`));
         if (turn !== run) return;
+        // De vuelta de PayPal: se pregunta una vez si ya se aprobó, sin esperar su aviso.
+        if (backend && screen === 'organizacion' && answer.organization?.subscription?.current?.status === 'pending' && !asked.has(id)) {
+            asked.add(id);
+            const { status } = await api('PUT', path('/subscription')).catch(() => ({}));
+            if (status && status !== 'pending') return load();
+        }
         [data, failed] = [answer, ''];
         if (answer.organization?.track) keepDates(id, answer.organization);
     } catch (error) {
@@ -238,7 +265,7 @@ function open(view, route) {
         chosen.clear();
         draft = noDraft();
         task = noTask();
-        question = { title: '', body: '' };
+        question = { title: '', category: '', body: '' };
         replies.clear();
     }
     if (view !== 'asignaciones') assigning = null;
@@ -257,6 +284,10 @@ export const ORGANIZATION = {
     asignaciones: section('asignaciones', () => tr('Asignaciones', 'Course assignments')),
     informe: section('informe', () => tr('Informe', 'Report')),
     preparacion: section('preparacion', () => tr('Lista de preparación', 'Preparation checklist')),
+    puestos: section('puestos', () => tr('Puestos y sedes', 'Positions and sites')),
+    plan: section('plan', () => tr('Plan del año', 'Year plan')),
+    manuales: section('manuales', () => tr('Manuales', 'Handbooks')),
+    competencias: section('competencias', () => tr('Competencias e impacto', 'Skills and impact')),
     asesoria: section('asesoria', () => tr('Asesoría de Solara', 'Advice from Solara')),
     avisos: section('avisos', () => tr('Avisos al equipo', 'Team notices')),
     diplomas: section('diplomas', () => tr('Certificados del equipo', 'Team certificates'))
@@ -373,13 +404,13 @@ const giveCourse = (people) => openCourse(data.organization, people, (id) => {
     location.hash = '#assign';
 });
 async function saveCase(form, button) {
-    const { title, body } = form.elements;
-    const missing = title.value.trim().length < 3 ? [title, tr('Escribe sobre qué es.', 'Write what it is about.')] : body.value.trim().length < 2 ? [body, tr('Escribe tu consulta.', 'Write your question.')] : null;
+    const { title, category, body } = form.elements;
+    const missing = !category.value ? [category, tr('Elige de qué es.', 'Choose what kind of question it is.')] : title.value.trim().length < 3 ? [title, tr('Escribe sobre qué es.', 'Write what it is about.')] : body.value.trim().length < 2 ? [body, tr('Escribe tu consulta.', 'Write your question.')] : null;
     if (missing) { say(missing[1], 'org-case-status'); missing[0].focus(); return; }
     const ready = working(button, tr('Enviando…', 'Sending…'));
     try {
-        await api('POST', path('/cases'), { title: title.value, body: body.value });
-        question = { title: '', body: '' };
+        await api('POST', path('/cases'), { title: title.value, category: category.value, body: body.value });
+        question = { title: '', category: '', body: '' };
         await load();
         say(tr('Enviada. Te avisamos en tu campus cuando respondamos.', 'Sent. We’ll let you know in your campus when we reply.'), 'org-case-status');
     } catch (error) { say(error.message, 'org-case-status'); } finally { ready(); }
@@ -396,6 +427,20 @@ async function writeCase(form, button) {
         await load();
         $('org-cases')?.focus({ preventScroll: true });
     } catch (error) { status.textContent = error.message; } finally { ready(); }
+}
+
+// Un documento en una consulta: se sube solo, sin escribir nada más.
+async function sendCaseFile(input) {
+    const [file] = input.files;
+    if (!file) return;
+    const { case: id } = input.closest('[data-case]').dataset;
+    const ready = working(input.parentElement.querySelector('[data-case-file]'), tr('Subiendo…', 'Uploading…'));
+    try {
+        const url = path(`/cases/${encodeURIComponent(id)}/files?filename=${encodeURIComponent(file.name)}`);
+        await api('POST', url, backend ? undefined : { name: file.name, size: file.size }, { raw: file });
+        tools.toast(tr('Documento enviado a Solara.', 'Document sent to Solara.'), { tone: 'done' });
+        await load();
+    } catch (error) { tools.toast(esc(error.message), { tone: 'error' }); } finally { input.value = ''; ready(); }
 }
 
 async function saveTask(form, button) {
@@ -444,12 +489,46 @@ async function saveGuardian(form, button) {
 }
 const permissionSent = (sent) => (sent ? tr('Listo: le llega un correo nuevo. El enlace anterior ya no sirve.', 'Done: a new email is on its way. The previous link no longer works.') : tr('Listo. El correo no pudo salir; Solara le hará llegar el enlace.', 'Done. The email couldn’t go out; Solara will get them the link.'));
 
+// Lo que campus-growth.js necesita para guardar. `done` puede ser el aviso o una función que lo arma con la respuesta.
+const growthKit = {
+    api, path, act, paint: () => paint(), toast: (...rest) => tools.toast(...rest),
+    async save(button, words, work, done, status) {
+        const ready = working(button, words);
+        try {
+            const answer = await work();
+            const text = typeof done === 'function' ? done(answer) : done;
+            button.form.reset(); // lo escrito ya se guardó: la sección se dibuja de nuevo
+            await load();
+            paint();
+            tools.toast(esc(text), { tone: 'done' });
+        } catch (error) { say(error.message, status); } finally { ready(); }
+    },
+    async change(target, work, done = '') {
+        target.disabled = true;
+        try {
+            const answer = await work();
+            const text = typeof done === 'function' ? done(answer) : done;
+            if (text) tools.toast(esc(text), { tone: 'done' });
+        } catch (error) { tools.toast(esc(error.message), { tone: 'error' }); }
+        await load();
+        paint(); // también si falló: vuelve a lo guardado
+    }
+};
 async function onSubmit(event) {
-    const form = event.target.closest('#org-join, #org-guardian, #org-invite, #org-assign, #org-notice, #org-season, #org-task, #org-case, [data-case-form]');
+    const form = event.target.closest('#org-join, #org-guardian, #org-invite, #org-assign, #org-notice, #org-season, #org-task, #org-case, [data-case-form], #org-subscribe, ' + GROWTH_FORMS);
     if (!form) return;
     event.preventDefault();
     const button = form.querySelector('[type="submit"]');
     if (button.getAttribute('aria-busy') === 'true') return;
+    if (form.matches(GROWTH_FORMS)) return growthSubmit(form, button, data.organization, growthKit);
+    if (form.id === 'org-subscribe') {
+        const ready = working(button, tr('Abriendo PayPal…', 'Opening PayPal…'));
+        try {
+            const { approve } = await api('POST', path('/subscription'), { plan: form.elements.plan.value, every: form.elements.every.value });
+            if (approve) location.href = approve; else await load(); // en la demostración no se sale a PayPal
+        } catch (error) { say(error.message, 'org-subscribe-status'); } finally { ready(); }
+        return;
+    }
     if (form.id === 'org-guardian') return saveGuardian(form, button);
     if (form.id === 'org-join') {
         const wrong = young() && guardianProblem(form);
@@ -553,6 +632,13 @@ async function onClick(event) {
         });
         return;
     }
+    if (await growthClick(button, organization, growthKit)) return;
+    if ('orgUnsubscribe' in set) {
+        if (await ask({ title: tr('¿Cancelar la suscripción?', 'Cancel the subscription?'), text: tr('PayPal no vuelve a cobrar. Tu plan sigue abierto hasta la fecha ya pagada y después las clases quedan en pausa. El avance y los certificados se conservan.', 'PayPal won’t charge again. Your plan stays open until the date you’ve paid for, then lessons are paused. Progress and certificates are kept.'), options: [{ value: true, label: tr('Cancelar la suscripción', 'Cancel the subscription'), tone: 'danger' }] })) await act(button, tr('Cancelando…', 'Canceling…'), () => api('DELETE', path('/subscription')), tr('Suscripción cancelada.', 'Subscription canceled.'), 'org-subscription');
+        return;
+    }
+    if ('orgReceipt' in set) { await making(button, pdfText(), () => downloadStatement(receiptPaper(organization.name, organization.payments.find((row) => row.id === set.orgReceipt)), `solara-${set.orgReceipt}.pdf`, tools.toast), tools.toast); return; }
+    if ('caseFile' in set) { button.parentElement.querySelector('input[type="file"]').click(); return; }
     if ('caseDo' in set) {
         const id = button.closest('[data-case]').dataset.case;
         const [words, done] = { accept: [tr('Confirmando…', 'Confirming…'), tr('Trabajo confirmado. Seguimos por aquí.', 'Work confirmed. We’ll keep you posted here.')], decline: [tr('Guardando…', 'Saving…'), tr('Listo: no empieza ningún trabajo.', 'Done: no work will start.')], close: [tr('Cerrando…', 'Closing…'), tr('Consulta cerrada.', 'Question closed.')] }[set.caseDo];
@@ -698,7 +784,7 @@ export function setupOrganization(shared) {
     document.addEventListener('input', (event) => {
         if (event.target.id === 'org-emails') typed = event.target.value;
         const asking = event.target.closest('#org-case');
-        if (asking) question = { title: asking.elements.title.value, body: asking.elements.body.value };
+        if (asking) question = { title: asking.elements.title.value, category: asking.elements.category.value, body: asking.elements.body.value };
         if (event.target.closest('[data-case-form]')) replies.set(event.target.closest('[data-case]').dataset.case, event.target.value);
         const added = event.target.closest('#org-task');
         if (added) task = { title: added.elements.title.value, day: added.elements.day.value, group: added.elements.group?.value ?? '', inPerson: added.elements.who.value === 'director' };
@@ -708,6 +794,8 @@ export function setupOrganization(shared) {
     });
     // Lo que se va marcando se guarda: si la sección se vuelve a dibujar, no se pierde.
     document.addEventListener('change', (event) => {
+        if (event.target.closest('#org-body') && data?.organization && growthChange(event.target, data.organization, growthKit)) return;
+        if ('caseUpload' in event.target.dataset) { sendCaseFile(event.target); return; }
         if ('taskSeen' in event.target.dataset) {
             const { target } = event;
             const { task: id } = target.closest('[data-task]').dataset;

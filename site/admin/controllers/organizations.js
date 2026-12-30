@@ -8,6 +8,7 @@ import { tr } from '../core/language.js';
 import { PLANS } from '../../js/organization-plans.js';
 import { organizationAdvice, supportForm, supportTime } from '../views/advice.js';
 import { consentsView, rejectForm } from '../views/consents.js';
+import { openBoard, openFollow, openProposal } from './organization-board.js';
 import { inviteResult, organizationDetail, organizationForm, organizationsPage, planEnd } from '../views/organizations.js';
 
 const showInvite = ({ invited, already }) => {
@@ -75,15 +76,18 @@ function openConsents(organization, consents) {
 
 export async function index({ el, query }) {
     startList(el, tr('Organizaciones', 'Organizations'));
-    const [list, courses] = await Promise.all([Organizations.all(), Courses.all()]);
+    const [all, courses, board] = await Promise.all([Organizations.all(), Courses.all(), Organizations.business()]);
+    const quiet = new Set(board.organizations.filter((row) => row.quiet).map((row) => row.id));
+    const list = all.map((row) => ({ ...row, quiet: quiet.has(row.id) }));
     countAdvice(list);
     el.innerHTML = organizationsPage({ organizations: list, state: query.get('estado') ?? '' });
 
+    const before = (organization) => { if (!organization) return organization; const { quiet: _, ...saved } = organization; return saved; };
     const edit = (organization) => {
         const box = dialog(organizationForm(organization, courses), {
             wide: true,
-            onSubmit: async ({ director, ...values }) => {
-                const result = await Organizations.save(organization, { ...values, ends_at: endOfDay(values.ends_at), courses: [...box.querySelectorAll('[data-track-course]:checked')].map((input) => input.value) });
+            onSubmit: async ({ director, monthly, ...values }) => {
+                const result = await Organizations.save(before(organization), { ...values, course_quota: values.course_quota || null, monthly_cents: monthly ? Math.round(Number(monthly) * 100) : null, ends_at: endOfDay(values.ends_at), courses: [...box.querySelectorAll('[data-track-course]:checked')].map((input) => input.value) });
                 toast((organization ? tr('Organización guardada.', 'Organization saved.') : tr('Organización creada.', 'Organization created.')) + expiryNote(values.ends_at));
                 refresh();
                 if (!director?.trim()) return;
@@ -93,6 +97,8 @@ export async function index({ el, query }) {
         });
         if (!organization) suggest(document.querySelector('dialog[open] form'));
     };
+    el.querySelector('#organization-board').addEventListener('click', () => openBoard(board));
+    el.querySelector('#new-proposal').addEventListener('click', () => openProposal(null, courses));
     el.querySelector('#new-organization').addEventListener('click', () => edit());
     el.querySelector('tbody').addEventListener('click', async (event) => {
         const button = event.target.closest('button');
@@ -101,6 +107,8 @@ export async function index({ el, query }) {
         const organization = list.find((item) => item.id === id);
         if (button.matches('[data-edit]')) return edit(organization);
         if (button.matches('[data-advice]')) return openWith(button, () => Organizations.advice(id), (advice) => openAdvice(organization, advice));
+        if (button.matches('[data-pilot]')) return openWith(button, () => Organizations.follow(id), (follow) => openFollow(organization, follow));
+        if (button.matches('[data-proposal]')) return openProposal(organization, courses);
         if (button.matches('[data-consents]')) return openWith(button, () => Organizations.consents(id), (consents) => openConsents(organization, consents));
         if (button.matches('[data-detail]')) return openWith(button, () => Organizations.find(id), (detail) => {
             dialog(organizationDetail(detail, courses), { onSubmit: async ({ email }) => { showInvite(await Organizations.inviteDirector(id, email)); refresh(); } });

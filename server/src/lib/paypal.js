@@ -40,7 +40,9 @@ async function accessToken(env) {
     return (await response.json()).access_token;
 }
 
-async function call(env, path, { method = 'POST', body, raw, requestId } = {}) {
+export const paypalEnvironment = (env) => (live(env) ? 'live' : 'sandbox');
+// `empty`: una operación que PayPal confirma sin contenido (204).
+export async function call(env, path, { method = 'POST', body, raw, requestId, empty = false } = {}) {
     const token = await accessToken(env);
     const response = await request(`${base(env)}${path}`, {
         method,
@@ -52,7 +54,7 @@ async function call(env, path, { method = 'POST', body, raw, requestId } = {}) {
         body: raw ?? (body ? JSON.stringify(body) : undefined)
     }, 'paypal_unknown');
     const data = await response.json().catch(() => null);
-    if (response.ok && data) return data;
+    if (response.ok && (data || empty)) return data;
     console.error('PayPal respondió con error', response.status, JSON.stringify(data).slice(0, 1000));
     const unknown = response.ok || response.status >= 500;
     const error = new HttpError(502, unknown ? 'paypal_unknown' : 'paypal_error', 'PayPal no pudo procesar la operación.');

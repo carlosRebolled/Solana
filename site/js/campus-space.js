@@ -7,7 +7,7 @@ import { demoTeams } from './demo-team.js';
 const KEY = 'solara-campus-space';
 const PERSONAL = 'personal';
 // Secciones que solo tienen sentido para quien dirige.
-const DIRECTOR = ['estudiantes', 'calificaciones', 'asignaciones', 'diplomas', 'avisos', 'informe', 'preparacion', 'asesoria'];
+const DIRECTOR = ['estudiantes', 'calificaciones', 'asignaciones', 'diplomas', 'avisos', 'informe', 'preparacion', 'asesoria', 'puestos', 'plan', 'manuales', 'competencias'];
 
 /** Las organizaciones de la cuenta: { id, name, role }. En la demostración, dos de ejemplo. */
 export const teams = () => (backend ? account.organizations ?? [] : demoTeams());

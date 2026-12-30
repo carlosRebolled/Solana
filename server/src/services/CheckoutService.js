@@ -1,6 +1,7 @@
 // Pago de cursos. El servidor calcula el total, crea la orden en PayPal y solo da acceso cuando
 // PayPal confirma el cobro exacto. El pago de demostración existe solo en desarrollo y con
 // DEMO_PAYMENTS = "true" (ver config/environment.js).
+import { subscriptionEvent } from './SubscriptionService.js';
 import { notice } from './NotificationService.js';
 import * as say from '../views/notifications.js';
 import { badRequest, conflict, forbidden, HttpError } from '../lib/http.js';
@@ -294,6 +295,7 @@ export async function handlePaypalEvent(env, event) {
     const resource = event.resource ?? {};
     const type = String(event.event_type ?? '');
     if (type === 'PAYMENT.CAPTURE.REFUNDED' || type === 'PAYMENT.CAPTURE.REVERSED') return moneyReturned(env, type, resource);
+    if (await subscriptionEvent(env, type, resource)) return undefined;
     if (type.startsWith('CUSTOMER.DISPUTE.')) return disputeNotice(env, type, resource);
     const reference = resource.custom_id ?? resource.purchase_units?.[0]?.custom_id;
     const order = reference && type.startsWith('PAYMENT.CAPTURE.') ? await Order.find(env.DB, reference) : null;
