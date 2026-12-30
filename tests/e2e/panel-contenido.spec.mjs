@@ -29,9 +29,9 @@ const photo = async (page, width, height) => Buffer.from(await page.evaluate(asy
 test('cursos: «Qué falta» filtra, lleva a la parte de la ficha donde se resuelve y vuelve a la misma lista', async ({ page }) => {
     // En la demostración cada curso tiene su foto: a «Lectura del paisaje» se le pone la de «Fundamentos».
     await openPanel(page, 'admin', '#/courses/sendero');
-    await page.locator('#course-form select[name="image"]').selectOption('forest');
+    await page.locator('#course-form select[name="image"]').selectOption('gente-cuaderno');
     await page.getByRole('button', { name: 'Guardar cambios' }).click();
-    await expect(page.locator('#course-form select[name="image"]')).toHaveValue('forest');
+    await expect(page.locator('#course-form select[name="image"]')).toHaveValue('gente-cuaderno');
     await expect(page.getByText('Otro curso usa la misma foto de portada.')).toBeVisible();
     await go(page, '#/courses');
     const rows = page.locator('tr[data-course]');

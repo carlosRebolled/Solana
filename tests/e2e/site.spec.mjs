@@ -485,8 +485,8 @@ test('organizaciones: página propia que explica la oferta en orden, marca lo qu
     await expect(page.locator('.org-pill')).toHaveText(['Próximamente']);
     await expect(page.locator('.org-today .org-points li')).toHaveCount(4);
     await expect(page.locator('.org-mail')).toHaveAttribute('href', /^mailto:support@solarafieldschool\.com\?subject=/);
-    // El orden de las preguntas de quien compra: el problema, qué pasa cuando alguien se va, cómo funciona, qué recibe, para quién, cuánto cuesta, cómo empezar y las dudas.
-    expect(await page.locator('.org-section h2').evaluateAll((titles) => titles.map((title) => title.id))).toEqual(['problem', 'memory', 'how', 'get', 'courses', 'kinds', 'plans', 'pilot', 'faq', 'today', 'contact'].map((name) => `org-${name}-title`));
+    // El orden de las preguntas de quien compra: el problema; en el carrusel, qué pasa cuando alguien se va, cómo funciona, qué recibe y para quién; después, los cursos, cuánto cuesta, cómo empezar y las dudas.
+    expect(await page.locator('h2[id^="org-"][id$="-title"]').evaluateAll((titles) => titles.map((title) => title.id))).toEqual(['problem', 'memory', 'how', 'get', 'kinds', 'courses', 'plans', 'pilot', 'faq', 'today', 'contact'].map((name) => `org-${name}-title`));
     await expect(page.locator('.org-next li')).toHaveCount(3);
     await setLanguage(page, 'en');
     await expect(page.locator('h1')).toHaveText('Stop training your camp staff from zero every season');
