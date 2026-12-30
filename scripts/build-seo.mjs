@@ -199,12 +199,12 @@ async function build() {
         for (const { file, html } of pages) await writeFile(resolve(root, file), html);
         await writeOldAddresses(root, pages.filter(({ lang }) => lang === 'es').map(({ page, file }) => [`cursos/${page.id}.html`, file]));
         // sitemap.xml con las páginas principales y todas las generadas, con sus alternativas de idioma.
-        // `id`: el curso, para que el servidor quite del mapa los que ya no se muestran (SeoService.sitemap).
-        const entry = (loc, date, alternates = [], id = '') => `  <url>${id ? `<!-- curso: ${id} -->` : ''}\n    <loc>${loc}</loc>\n    <lastmod>${date}</lastmod>\n${alternates.map(([lang, href]) => `    <xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`).join('\n')}${alternates.length ? '\n' : ''}  </url>`;
+        // `image`: la portada, para que salga en las búsquedas de imágenes. `id`: el curso, para que el servidor quite del mapa los que ya no se muestran (SeoService.sitemap).
+        const entry = (loc, date, alternates = [], id = '', image = '') => `  <url>${id ? `<!-- curso: ${id} -->` : ''}\n    <loc>${loc}</loc>\n    <lastmod>${date}</lastmod>\n${alternates.map(([lang, href]) => `    <xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`).join('\n')}${alternates.length ? '\n' : ''}${image ? `    <image:image><image:loc>${siteUrl}/media/${image}.jpg</image:loc></image:image>\n` : ''}  </url>`;
         const main = Object.entries(MAIN).map(([page, files]) => entry(`${siteUrl}/${page}`, lastChange(files)));
         const listed = pages.filter(({ lang }) => offersSpanish || lang === 'en');
-        const generated = listed.map(({ page, lang, file }) => entry(pageUrl(page.kind, page.id, lang), lastChange([file]), offersSpanish ? [['es', pageUrl(page.kind, page.id, 'es')], ['en', pageUrl(page.kind, page.id, 'en')]] : [], page.id));
-        const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${[...main, ...generated].join('\n')}\n</urlset>\n`;
+        const generated = listed.map(({ page, lang, file }) => entry(pageUrl(page.kind, page.id, lang), lastChange([file]), offersSpanish ? [['es', pageUrl(page.kind, page.id, 'es')], ['en', pageUrl(page.kind, page.id, 'en')]] : [], page.id, page.image));
+        const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${[...main, ...generated].join('\n')}\n</urlset>\n`;
         await writeFile(resolve(root, 'sitemap.xml'), sitemap);
         console.log(`Generadas ${pages.length} páginas y sitemap.xml (${main.length + listed.length} direcciones).`);
     } finally {

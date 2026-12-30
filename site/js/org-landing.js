@@ -2,6 +2,7 @@
 // lleva al formulario (que es de org-form.js). Sin JavaScript se ven los cuatro pasos y los planes.
 import { courses, isForSale, pageHref, saleState } from './data.js';
 import { courseText, esc, lang, onLanguage, tr } from './ui.js';
+import './org-carousel.js';
 
 const tour = document.getElementById('org-tour');
 const list = document.getElementById('org-courses');
@@ -41,7 +42,7 @@ function drawCourses() {
 onLanguage(drawCourses);
 drawCourses();
 
-// El certificado de la muestra lo dibuja el mismo código del real, con su marca «sin validez», cuando está por verse.
+// El certificado de la muestra lo dibuja el mismo código del real, con su marca «sin validez», cuando el carrusel está por verse.
 const paper = document.getElementById('org-diploma');
 let turn = 0;
 async function drawPaper() {
@@ -50,7 +51,7 @@ async function drawPaper() {
         const { drawDiploma } = await import('./diploma.js');
         const course = courses.find((item) => item.id === 'campo') ?? courses[0];
         const canvas = document.createElement('canvas');
-        await drawDiploma({ language: lang(), name: 'Maya R.', title: courseText(course).title, lessons: course.lessons.length, issuedAt: new Date().toISOString(), folio: 'SFS-XXXX-XXXX', state: 'demo' }, { canvas, pixels: 1400 });
+        await drawDiploma({ language: lang(), name: 'Hannah Reed', title: courseText(course).title, lessons: course.lessons.length, issuedAt: new Date().toISOString(), folio: 'SFS-XXXX-XXXX', state: 'demo' }, { canvas, pixels: 1400 });
         if (mine !== turn) return; // cambió el idioma mientras se dibujaba
         canvas.setAttribute('role', 'img');
         canvas.setAttribute('aria-label', tr('Ejemplo de un certificado de Solara, con el nombre, el curso, la fecha y el folio', 'Sample Solara certificate with the name, the course, the date and the number'));
@@ -62,7 +63,7 @@ new IntersectionObserver(([entry], watch) => {
     watch.disconnect();
     onLanguage(drawPaper);
     drawPaper();
-}, { rootMargin: '600px' }).observe(paper);
+}, { rootMargin: '600px' }).observe(document.getElementById('org-deck'));
 
 // Un resumen corto, con los precios que se ven en la página, para pegar en un correo a la junta o a finanzas.
 const seen = (node) => node.textContent.replace(/\s+/g, ' ').trim();

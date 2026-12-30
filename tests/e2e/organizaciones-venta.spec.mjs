@@ -106,3 +106,58 @@ test('no se sale del ancho, también a 320 px', async ({ page }) => {
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width} px`).toBeLessThanOrEqual(0);
     }
 });
+
+test('el equipo de ejemplo dice el nombre y el puesto de 30 personas, en los dos idiomas, y avisa que son de ejemplo', async ({ page }) => {
+    await open(page);
+    const people = page.locator('.org-crew-list li');
+    await expect(people).toHaveCount(30);
+    // Cada persona con su propia foto, sin repetir ninguna.
+    expect(new Set(await people.locator('img').evaluateAll((images) => images.map((image) => image.getAttribute('src')))).size).toBe(30);
+    await page.getByRole('button', { name: /^Example 11: / }).click();
+    await expect(people.last()).toBeInViewport();
+    await expect.poll(() => people.locator('img').evaluateAll((images) => images.every((image) => image.complete && image.naturalWidth > 0))).toBe(true);
+    for (const [name, en, es] of [['James Mitchell', 'Camp Director', 'Director de campamento'], ['Matthew Walker', 'Facilities & Operations Manager', 'Gerente de instalaciones y operaciones'], ['Jason Coleman', 'Camp Quality Assurance Manager', 'Gerente de calidad del campamento']]) {
+        const role = people.filter({ hasText: name }).locator('small');
+        await expect(role).toHaveText(en);
+        await expect(role).toHaveAttribute('data-es', es);
+    }
+    await expect(page.locator('.org-crew .org-note')).toContainText('Sample names');
+});
+
+test('los ejemplos van en un carrusel: barritas, flechas y vuelta al principio, sin que se pierda ninguno', async ({ page }) => {
+    await open(page);
+    const slides = page.locator('.org-slide');
+    const count = page.locator('.org-deck-count');
+    await expect(slides).toHaveCount(11);
+    await expect(page.locator('.org-deck-bars button')).toHaveCount(11);
+    await expect(count).toHaveText('1 of 11');
+    await page.locator('#org-deck').evaluate((deck) => deck.scrollIntoView({ block: 'end', behavior: 'instant' }));
+    await page.getByRole('button', { name: 'Next example' }).click();
+    await expect(count).toHaveText('2 of 11');
+    await expect(slides.nth(1)).toBeInViewport({ ratio: .5 });
+    await expect(slides.first()).not.toBeInViewport();
+    await page.getByRole('button', { name: 'Example 7: “I don’t know what to teach first”' }).click();
+    await expect(slides.nth(6).locator('.org-screen')).toBeInViewport({ ratio: .5 });
+    await expect(page.locator('.org-deck-bars [aria-current]')).toHaveAttribute('data-go', '6');
+    await page.getByRole('button', { name: /^Example 11: / }).click();
+    await expect(count).toHaveText('11 of 11');
+    await page.getByRole('button', { name: 'Next example' }).click();
+    await expect(count).toHaveText('1 of 11');
+    // Los precios, el piloto, las preguntas y el contacto siguen en la página, fuera del carrusel.
+    for (const id of ['org-courses-title', 'org-plans-title', 'org-pilot-title', 'org-faq-title', 'org-contact-title']) await expect(page.locator(`.org-section #${id}`)).toBeVisible();
+});
+
+test('carrusel en el celular: toma el alto de cada ejemplo y las flechas no cambian de lugar', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, 'es');
+    const next = page.getByRole('button', { name: 'Ejemplo siguiente' });
+    await next.scrollIntoViewIfNeeded();
+    const top = () => next.evaluate((button) => Math.round(button.getBoundingClientRect().top - document.getElementById('org-deck').getBoundingClientRect().top));
+    const before = await top();
+    for (let step = 2; step <= 4; step++) {
+        await next.click();
+        await expect(page.locator('.org-deck-count')).toHaveText(`${step} de 11`);
+        await expect.poll(() => page.evaluate((index) => { const track = document.getElementById('org-track'); return Math.abs(track.offsetHeight - track.children[index].offsetHeight) + Math.abs(track.scrollLeft - index * track.clientWidth); }, step - 1)).toBeLessThanOrEqual(2);
+        expect(await top()).toBe(before);
+    }
+});

@@ -6,7 +6,7 @@ import { t, tr, esc, lang, link, courseText, price } from './ui.js';
 import { hasAccess, continueCourse } from './entitlements.js';
 import { launchText } from './course-sale.js';
 import { withPath } from './data.js';
-import { photoAttrs } from './photos.js';
+import { photoAlt, photoAttrs } from './photos.js';
 import { postHref } from './post-list.js';
 
 const listed = courses.filter((course) => !course.archived);
@@ -53,7 +53,7 @@ export function schoolHeader(school, posts) {
     const amount = inSchool(school).length;
     const reads = amount ? [] : readsFor(school, posts);
     return `<section class="cat-school" aria-labelledby="school-title">
-        ${school.image ? `<div class="cat-school-photo"><img ${photoAttrs(school.image, '(max-width: 760px) 92vw, 560px')} alt="" width="640" height="400"></div>` : ''}
+        ${school.image ? `<div class="cat-school-photo"><img ${photoAttrs(school.image, '(max-width: 760px) 92vw, 560px')} alt="${photoAlt(school.image, lang())}" width="640" height="400"></div>` : ''}
         <div class="cat-school-copy">
             <p class="cat-kicker">${countText(amount)}</p>
             <h2 id="school-title">${school.logo ? `<img class="cat-school-logo" src="${esc(school.logo)}" alt="" width="40" height="40">` : ''}${esc(t(school.title))}</h2>

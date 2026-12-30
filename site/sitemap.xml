@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://solarafieldschool.com/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
   </url>
   <url>
     <loc>https://solarafieldschool.com/catalog</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
   </url>
   <url>
     <loc>https://solarafieldschool.com/organizations</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
   </url>
   <url>
     <loc>https://solarafieldschool.com/blog</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
   </url>
   <url>
     <loc>https://solarafieldschool.com/privacy</loc>
@@ -26,86 +26,100 @@
   </url>
   <url><!-- curso: campo -->
     <loc>https://solarafieldschool.com/es/courses/fieldwork-fundamentals</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/fieldwork-fundamentals"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/fieldwork-fundamentals"/>
+    <image:image><image:loc>https://solarafieldschool.com/media/gente-cuaderno.jpg</image:loc></image:image>
   </url>
   <url><!-- curso: campo -->
     <loc>https://solarafieldschool.com/courses/fieldwork-fundamentals</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/fieldwork-fundamentals"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/fieldwork-fundamentals"/>
+    <image:image><image:loc>https://solarafieldschool.com/media/gente-cuaderno.jpg</image:loc></image:image>
   </url>
   <url><!-- curso: biodiversidad -->
     <loc>https://solarafieldschool.com/es/courses/observing-biodiversity</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/observing-biodiversity"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/observing-biodiversity"/>
+    <image:image><image:loc>https://solarafieldschool.com/media/gente-lupa.jpg</image:loc></image:image>
   </url>
   <url><!-- curso: biodiversidad -->
     <loc>https://solarafieldschool.com/courses/observing-biodiversity</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/observing-biodiversity"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/observing-biodiversity"/>
+    <image:image><image:loc>https://solarafieldschool.com/media/gente-lupa.jpg</image:loc></image:image>
   </url>
   <url><!-- curso: sendero -->
     <loc>https://solarafieldschool.com/es/courses/reading-the-landscape</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/reading-the-landscape"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/reading-the-landscape"/>
+    <image:image><image:loc>https://solarafieldschool.com/media/gente-mapa.jpg</image:loc></image:image>
   </url>
   <url><!-- curso: sendero -->
     <loc>https://solarafieldschool.com/courses/reading-the-landscape</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/reading-the-landscape"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/reading-the-landscape"/>
+    <image:image><image:loc>https://solarafieldschool.com/media/gente-mapa.jpg</image:loc></image:image>
   </url>
   <url><!-- curso: leave-no-trace -->
     <loc>https://solarafieldschool.com/es/courses/leave-no-trace-and-outdoor-ethics</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/leave-no-trace-and-outdoor-ethics"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/leave-no-trace-and-outdoor-ethics"/>
+    <image:image><image:loc>https://solarafieldschool.com/media/gente-limpieza.jpg</image:loc></image:image>
   </url>
   <url><!-- curso: leave-no-trace -->
     <loc>https://solarafieldschool.com/courses/leave-no-trace-and-outdoor-ethics</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/leave-no-trace-and-outdoor-ethics"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/leave-no-trace-and-outdoor-ethics"/>
+    <image:image><image:loc>https://solarafieldschool.com/media/gente-limpieza.jpg</image:loc></image:image>
   </url>
   <url><!-- curso: forest-school -->
     <loc>https://solarafieldschool.com/es/courses/introduction-to-forest-school-and-nature-based-learning</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/introduction-to-forest-school-and-nature-based-learning"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/introduction-to-forest-school-and-nature-based-learning"/>
+    <image:image><image:loc>https://solarafieldschool.com/media/gente-aprendizaje.jpg</image:loc></image:image>
   </url>
   <url><!-- curso: forest-school -->
     <loc>https://solarafieldschool.com/courses/introduction-to-forest-school-and-nature-based-learning</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/introduction-to-forest-school-and-nature-based-learning"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/introduction-to-forest-school-and-nature-based-learning"/>
+    <image:image><image:loc>https://solarafieldschool.com/media/gente-aprendizaje.jpg</image:loc></image:image>
   </url>
   <url><!-- curso: liderazgo-outdoor -->
     <loc>https://solarafieldschool.com/es/courses/outdoor-leadership-and-team-building-facilitation</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/outdoor-leadership-and-team-building-facilitation"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/outdoor-leadership-and-team-building-facilitation"/>
+    <image:image><image:loc>https://solarafieldschool.com/media/gente-liderazgo.jpg</image:loc></image:image>
   </url>
   <url><!-- curso: liderazgo-outdoor -->
     <loc>https://solarafieldschool.com/courses/outdoor-leadership-and-team-building-facilitation</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/outdoor-leadership-and-team-building-facilitation"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/outdoor-leadership-and-team-building-facilitation"/>
+    <image:image><image:loc>https://solarafieldschool.com/media/gente-liderazgo.jpg</image:loc></image:image>
   </url>
   <url><!-- curso: gestion-riesgos -->
     <loc>https://solarafieldschool.com/es/courses/outdoor-risk-management-for-schools-camps-and-youth-programs</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/outdoor-risk-management-for-schools-camps-and-youth-programs"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/outdoor-risk-management-for-schools-camps-and-youth-programs"/>
+    <image:image><image:loc>https://solarafieldschool.com/media/gente-rescate.jpg</image:loc></image:image>
   </url>
   <url><!-- curso: gestion-riesgos -->
     <loc>https://solarafieldschool.com/courses/outdoor-risk-management-for-schools-camps-and-youth-programs</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://solarafieldschool.com/es/courses/outdoor-risk-management-for-schools-camps-and-youth-programs"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://solarafieldschool.com/courses/outdoor-risk-management-for-schools-camps-and-youth-programs"/>
+    <image:image><image:loc>https://solarafieldschool.com/media/gente-rescate.jpg</image:loc></image:image>
   </url>
 </urlset>

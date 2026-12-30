@@ -211,7 +211,9 @@ body.home-ui #home-feedback .feedback-privacy { margin: 0; color: var(--d-muted)
 /* ── Oportunidades y experiencias educativas ──
    Pieza de marca: verde bosque, carbón, lima y blanco; en los modos negro y café toma los fondos de
    ese modo (las líneas de contorno son blancas y casi transparentes, sirven en cualquiera). */
-body.home-ui .home-xp { --xp-panel: #005044; --xp-dark: #26332F; display: grid; grid-template-columns: 7fr 5fr; overflow: hidden; border: 1px solid var(--d-line); border-radius: 24px; box-shadow: var(--d-lift); color: #F3F5ED; }
+/* Colores del bloque. panel: cada fila; dark: el fondo de la lista y del lema; ink y em: letras del encabezado y lo resaltado;
+   row-ink y row-em: rayas y letras sobre las filas; mark, mark-ink y mark-em: la franja y sus letras; glow: lo resaltado sobre la foto, que siempre lleva sombra oscura. */
+body.home-ui .home-xp { --xp-panel: #005044; --xp-dark: #26332F; --xp-ink: #F3F5ED; --xp-em: #D9EE92; --xp-row-ink: var(--xp-ink); --xp-row-em: var(--xp-em); --xp-mark: var(--xp-panel); --xp-mark-ink: var(--xp-ink); --xp-mark-em: var(--xp-em); --xp-glow: #D9EE92; display: grid; grid-template-columns: 7fr 5fr; overflow: hidden; border: 1px solid var(--d-line); border-radius: 24px; box-shadow: var(--d-lift); color: #F3F5ED; }
 body.home-ui .home-xp-brand { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: var(--d-s4); min-height: 340px; padding: var(--d-s4); isolation: isolate; overflow: hidden; background: var(--xp-panel); }
 /* Fotos de Costa Rica que se alternan (sales.js): fundido de 1,2 s y zoom lento mientras se ve cada una. */
 body.home-ui .home-xp-slides { position: absolute; inset: 0; z-index: -2; }
@@ -233,30 +235,41 @@ body.home-ui .home-xp-pause:focus-visible { outline: 3px solid #D9EE92; outline-
     body.home-ui .home-xp-slides img { transition: none; }
     body.home-ui .home-xp-slides img.is-active { animation: none; transform: none; }
 }
-body.home-ui .home-xp-motto { width: fit-content; margin: 0; padding: 20px 24px; border-radius: 16px; background: var(--xp-dark); color: #D9EE92; font: 700 1rem/1.4 var(--d-font); box-shadow: 0 6px 16px rgba(0, 0, 0, .25); }
+body.home-ui .home-xp-motto { width: fit-content; margin: 0; padding: 20px 24px; border-radius: 16px; background: var(--xp-dark); color: var(--xp-em); font: 700 1rem/1.4 var(--d-font); box-shadow: 0 6px 16px rgba(0, 0, 0, .25); }
 body.home-ui .home-xp-statement { display: flex; flex-direction: column; gap: 20px; max-width: none; }
 html:root body.home-ui .home-xp .home-xp-title { margin: 0; color: #F3F5ED; font: 700 clamp(2.125rem, 4vw, 2.75rem)/1.12 var(--d-font); letter-spacing: -.02em; }
-body.home-ui .home-xp em { color: #D9EE92; font-style: normal; }
-body.home-ui .home-xp-bar { display: block; width: 176px; height: 12px; background: #D9EE92; }
+body.home-ui .home-xp em { color: var(--xp-glow); font-style: normal; }
+body.home-ui .home-xp-list em { color: var(--xp-em); }
+body.home-ui .home-xp-bar { display: block; width: 176px; height: 12px; background: var(--xp-glow); }
 body.home-ui .home-xp-list { display: flex; flex-direction: column; justify-content: center; gap: var(--d-s3); padding: var(--d-s4); background: var(--xp-dark); }
-body.home-ui .home-xp-heading { margin: 0; color: #F3F5ED; font: 700 clamp(1.125rem, 1.8vw, 1.25rem)/1.3 var(--d-font); letter-spacing: .03em; text-transform: uppercase; }
-body.home-ui .home-xp-heading > span { display: inline-block; margin-top: 2px; padding: 2px 8px; background: var(--xp-panel); }
+body.home-ui .home-xp-heading { margin: 0; color: var(--xp-ink); font: 800 clamp(1.25rem, 1.9vw, 1.5rem)/1.25 var(--d-font); letter-spacing: .02em; text-transform: uppercase; }
+body.home-ui .home-xp-heading > em { display: block; font-size: 1.12em; }
+body.home-ui .home-xp-heading > span { display: block; width: fit-content; margin: 4px 0 0 -12px; padding: 4px 16px 4px 12px; background: var(--xp-mark); color: var(--xp-mark-ink); font-size: 1.12em; }
+body.home-ui .home-xp-heading > span em { color: var(--xp-mark-em); }
 body.home-ui .home-xp-items { display: flex; flex-direction: column; gap: var(--d-s2); margin: 0; padding: 0; list-style: none; }
-body.home-ui .home-xp-items li { position: relative; display: grid; grid-template-columns: 48px 1fr; grid-template-rows: auto auto auto; column-gap: var(--d-s3); row-gap: var(--d-s1); align-items: center; padding: var(--d-s2) var(--d-s3); border-radius: 12px; background: var(--xp-panel); }
-body.home-ui .home-xp-items img { grid-row: 1 / 4; width: 48px; height: 48px; object-fit: contain; }
-body.home-ui .home-xp-number { color: #D9EE92; font: 700 0.875rem/1 var(--d-font); font-variant-numeric: tabular-nums; }
-body.home-ui .home-xp-line { display: block; height: 4px; background: #F3F5ED; }
-body.home-ui .home-xp-items strong { color: #F3F5ED; font: 700 0.8125rem/1.35 var(--d-font); letter-spacing: .06em; text-transform: uppercase; }
+body.home-ui .home-xp-items li { position: relative; display: grid; grid-template-columns: 84px 1fr; grid-template-rows: auto auto auto; column-gap: var(--d-s3); row-gap: var(--d-s1); align-items: center; padding: var(--d-s2) var(--d-s3); border-radius: 12px; background: var(--xp-panel); }
+body.home-ui .home-xp-items img { grid-row: 1 / 4; width: 84px; height: 84px; object-fit: contain; }
+body.home-ui .home-xp-number { color: var(--xp-row-em); font: 800 1.125rem/1 var(--d-font); font-variant-numeric: tabular-nums; }
+body.home-ui .home-xp-line { display: block; width: min(100%, 176px); height: 5px; background: var(--xp-row-ink); }
+body.home-ui .home-xp-items strong { margin-top: 4px; color: var(--xp-row-em); font: 800 1.0625rem/1.25 var(--d-font); letter-spacing: .03em; white-space: pre-line; text-transform: uppercase; }
 /* Cada experiencia lleva a donde se consigue; toda la fila se toca. */
-body.home-ui .home-xp-items small { grid-column: 2; color: #D9EE92; font: 500 0.8125rem/1.35 var(--d-font); }
 body.home-ui .home-xp-items a { display: flex; align-items: center; justify-content: space-between; gap: var(--d-s2); color: inherit; text-decoration: none; }
-body.home-ui .home-xp-items li:hover a { color: #D9EE92; }
-body.home-ui .home-xp-items a::after { content: ""; flex: none; width: 18px; height: 18px; background: #D9EE92; -webkit-mask: var(--d-icon-arrow) center / contain no-repeat; mask: var(--d-icon-arrow) center / contain no-repeat; }
+body.home-ui .home-xp-items li:hover a { color: var(--xp-row-ink); }
+body.home-ui .home-xp-items a::after { content: ""; flex: none; width: 18px; height: 18px; background: var(--xp-row-ink); -webkit-mask: var(--d-icon-arrow) center / contain no-repeat; mask: var(--d-icon-arrow) center / contain no-repeat; opacity: 0; transition: opacity .2s ease; }
+body.home-ui .home-xp-items li:is(:hover, :focus-within) a::after { opacity: 1; }
 body.home-ui .home-xp-items a::before { content: ""; position: absolute; inset: 0; border-radius: 12px; }
 body.home-ui .home-xp-items a:focus-visible { outline: none; }
-body.home-ui .home-xp-items a:focus-visible::before { outline: 2px solid #D9EE92; outline-offset: -4px; }
+body.home-ui .home-xp-items a:focus-visible::before { outline: 2px solid var(--xp-row-em); outline-offset: -4px; }
 
-html:root[data-theme="black"] body.home-ui .home-xp, html:root[data-theme="brown"] body.home-ui .home-xp { --xp-panel: var(--d-card); --xp-dark: var(--d-alt); }
+html:root[data-theme="black"] body.home-ui .home-xp, html:root[data-theme="brown"] body.home-ui .home-xp { --xp-panel: var(--d-card); --xp-dark: var(--d-alt); --xp-em: var(--d-accent); --xp-glow: var(--d-accent); }
+/* De día se invierte: fondo claro, filas verde salvia y, en verde oscuro, las letras, las rayas y los dibujos (son imágenes blancas y el filtro los tiñe). */
+html:root[data-theme="light"]:not([data-a11y-colors="contrast"]) body.home-ui {
+    .home-xp { --xp-panel: #C3DACB; --xp-dark: #F3F5ED; --xp-ink: #26332F; --xp-em: #005044; --xp-row-ink: #005044; --xp-row-em: #005044; --xp-mark: #D9EE92; }
+    .home-xp-brand { background: #005044; } /* mientras carga la foto, el título blanco se lee */
+    .home-xp-items img { filter: brightness(0) invert(21%) sepia(60%) saturate(2000%) hue-rotate(145deg) brightness(82%); }
+    .home-xp-items li { transition: background-color .2s ease; }
+    .home-xp-items li:hover { background: #D9EE92; }
+}
 
 /* ── Testimonios: tarjetas de colores que se deslizan de lado ──
    Cada modo de color tiene sus cuatro tonos (fondo, texto, comillas y forma), de la misma familia que su

@@ -366,6 +366,7 @@ html[data-words="out"] select { color: transparent !important; }
 
 /* ── Encuadre de las fotos del sitio: la parte que se conserva cuando la caja las recorta (por su nombre; las que se suben en el panel van centradas). En los videos, solo mientras se ve la portada ── */
 img[src$="/media/field.jpg"], :is(.aula-stage, .pl-stage):not([data-started]) video[poster*="/field."] { object-position: 50% 85%; }
+img[src*="/media/gente-"] { object-position: 50% 32%; }
 img[src$="/media/forest.jpg"], :is(.aula-stage, .pl-stage):not([data-started]) video[poster*="/forest."] { object-position: 50% 40%; }
 img[src$="/media/trail.jpg"], :is(.aula-stage, .pl-stage):not([data-started]) video[poster*="/trail."] { object-position: 50% 18%; }
 img[src$="/media/biodiversity.jpg"], :is(.aula-stage, .pl-stage):not([data-started]) video[poster*="/biodiversity."] { object-position: 50% 70%; }

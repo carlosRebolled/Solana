@@ -1,0 +1,26 @@
+/* El bosque de la portada (js/hero-bosque.js), detrás de los bloques de siempre. El lienzo cubre la ventana y solo se
+   ve dentro de la portada: la sección que sigue sube y lo tapa. En el celular y con contraste alto no se usa: ahí queda la foto grande. */
+.home-forest { display: none; }
+
+@media (min-width: 641px) {
+    html:root:not([data-a11y-colors="contrast"]) body.home-ui .home-hero {
+        overflow: visible; border: 0; background: #102019; color: var(--d-text);
+    }
+    /* El mismo fondo con que empieza el dibujo en cada modo de color (veil en js/arte-solara.js). */
+    html:root[data-theme="black"]:not([data-a11y-colors="contrast"]) body.home-ui .home-hero { background: #090C0A; }
+    html:root[data-theme="brown"]:not([data-a11y-colors="contrast"]) body.home-ui .home-hero { background: #261B13; }
+    html:root[data-theme="light"]:not([data-a11y-colors="contrast"]) body.home-ui .home-hero { background: #F0F4EA; }
+    html:root:not([data-a11y-colors="contrast"]) body.home-ui {
+        .home-forest { position: absolute; inset: 0; display: block; clip-path: inset(0); }
+        .home-forest canvas { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+        .home-hero-grid { position: relative; min-height: calc(100vh - 100px); grid-template-columns: minmax(0, 1fr) auto; padding-bottom: 104px; }
+        .home-hero-copy { justify-content: center; max-width: min(36rem, 40vw); }
+        .home-hero h1 { font-size: clamp(2.25rem, 3.7vw, 3.75rem); line-height: 1.06; }
+        .home-hero .d-btn.is-ghost { background: var(--d-card); color: var(--d-text); }
+        /* La foto (se cambia en el panel) queda pequeña, abajo a la derecha y sin tapar el botón de ayuda. */
+        .home-hero-card { display: block; align-self: end; width: 232px; margin-bottom: 24px; border-radius: 18px; }
+        .home-hero-card img { width: 100%; height: auto; min-height: 0; aspect-ratio: 16 / 10; }
+        #cursos { position: relative; margin-top: -48px; border-radius: 48px 48px 0 0; box-shadow: 0 -24px 80px var(--d-shade); }
+    }
+}
+@media print { .home-forest { display: none !important; } }

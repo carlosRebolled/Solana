@@ -172,7 +172,7 @@ test('quien dirige filtra desde el resumen, ordena, prepara un correo y descarga
     await page.locator('[data-dir-write="shown"]').click();
     const box = page.locator('.remind-dialog');
     // A varias personas, en copia oculta; se abre en el correo de quien dirige y Solara no manda nada.
-    await expect(box.locator('[data-mail]')).toHaveAttribute('href', /^mailto:\?bcc=[^&]*jo%40example\.com[^&]*&subject=/);
+    await expect(box.locator('[data-mail]')).toHaveAttribute('href', /^mailto:\?bcc=[^&]*tyler%40example\.com[^&]*&subject=/);
     await box.locator('textarea').fill('Hola & adiós');
     await expect(box.locator('[data-mail]')).toHaveAttribute('href', /body=Hola%20%26%20adi%C3%B3s$/);
     await page.keyboard.press('Escape');
@@ -180,13 +180,13 @@ test('quien dirige filtra desde el resumen, ordena, prepara un correo y descarga
     await page.locator('[data-dir-state=""]').click();
     await expect(rows).toHaveCount(7);
     await page.locator('[data-dir-sort="grade"]').click();
-    await expect(rows.first()).toContainText('Lena K.');
+    await expect(rows.first()).toContainText('Emily Foster');
     await expect(page.locator('th[aria-sort="descending"]')).toContainText('Nota promedio');
     // En la página de una persona se pasa a la siguiente en ese mismo orden.
-    await rows.first().getByRole('link', { name: 'Lena K.' }).click();
+    await rows.first().getByRole('link', { name: 'Emily Foster' }).click();
     await expect(page.locator('.org-pace')).toHaveText('Le falta 1 clase y quedan 5 días.');
     await page.getByRole('link', { name: /^Siguiente:/ }).click();
-    await expect(page.locator('#view-title')).not.toHaveText('Lena K.');
+    await expect(page.locator('#view-title')).not.toHaveText('Emily Foster');
     await page.goto('/campus.html#grades');
     const waiting = page.waitForEvent('download');
     await page.locator('[data-dir-file="grades"]').click();
@@ -194,7 +194,7 @@ test('quien dirige filtra desde el resumen, ordena, prepara un correo y descarga
     expect(file.suggestedFilename()).toMatch(/^solara-calificaciones-.*\.csv$/);
     const text = readFileSync(await file.path(), 'utf8');
     expect(text).toContain('Estudiante,Correo,Fundamentos de trabajo de campo,Lectura del paisaje,Promedio');
-    expect(text).toContain('Theo L.,theo@example.com,Atrasado,—,'.replace('—', ''));
+    expect(text).toContain('Ryan Anderson,ryan@example.com,Atrasado,—,'.replace('—', ''));
 });
 
 test('las fechas de los cursos asignados salen en el calendario del campus del equipo', async ({ page }) => {
@@ -236,7 +236,7 @@ test('en la demostración se ven los dos campus con un equipo de ejemplo', async
     await page.goto('/campus.html#home');
     await expect(page.locator('#campus-nav')).toBeVisible();
     await page.locator('#campus-space').selectOption('demo-direccion');
-    await expect(page.locator('.dir-box:has(#dir-attention)')).toContainText('Theo L.');
+    await expect(page.locator('.dir-box:has(#dir-attention)')).toContainText('Ryan Anderson');
     await page.locator('#campus-space').selectOption('demo-equipo');
     await expect(page.locator('#team-next')).toHaveText('Fundamentos de trabajo de campo');
 });
@@ -313,7 +313,7 @@ const toast = (page, text) => expect(page.locator('body')).toContainText(text);
 
 test('quien dirige marca a varias personas: les recuerda, las pone en un grupo y les asigna un curso', async ({ page }) => {
     await demo(page, 'demo-direccion', 'estudiantes');
-    for (const id of ['theo', 'sam']) await page.locator(`[data-mark="demo-${id}"]`).check();
+    for (const id of ['ryan', 'daniel']) await page.locator(`[data-mark="demo-${id}"]`).check();
     await expect(page.locator('.dir-chosen')).toContainText('2 personas marcadas');
     await page.locator('[data-many="remind"]').click();
     await toast(page, 'Recordatorio enviado a 1 persona');
@@ -343,7 +343,7 @@ test('quien dirige publica un aviso para un grupo, ve quién falta por leerlo y 
     await answerAsk(page);
     await demo(page, 'demo-direccion', 'avisos');
     await page.locator('.notice-read summary').click();
-    await expect(page.locator('.notice-people')).toContainText(/Falta[^]*Theo L\.[^]*Enterado[^]*Maya R\./);
+    await expect(page.locator('.notice-people')).toContainText(/Falta[^]*Ryan Anderson[^]*Enterado[^]*Hannah Reed/);
     await page.locator('#org-notice [type="submit"]').click();
     await expect(page.locator('#org-notice-status')).toContainText('título');
     await page.locator('#notice-title').fill('Llaves <nuevas>');
@@ -369,13 +369,13 @@ test('el inicio de temporada se pone, se cambia y se quita desde el resumen', as
 test('el informe dice qué hacer, cambia de período y se descarga en Excel y PDF', async ({ page }) => {
     await demo(page, 'demo-direccion', 'informe');
     await expect(page.locator('.report-steps li').first()).toContainText('2 personas con atraso');
-    await expect(page.locator('#org-body')).toContainText(/Historial[^]*Kai N\./);
+    await expect(page.locator('#org-body')).toContainText(/Historial[^]*Jason Coleman/);
     await page.locator('#report-period').selectOption('0');
     await expect(page.locator('#report-period')).toHaveValue('0');
     const save = async (kind) => { const waiting = page.waitForEvent('download'); await page.locator(`[data-report="${kind}"]`).click(); return waiting; };
     const csv = readFileSync(await (await save('csv')).path(), 'utf8');
-    expect(csv).toContain('Theo L.,theo@example.com,North cabin,Fundamentos de trabajo de campo,1,2,Atrasado');
-    expect(csv).toMatch(/Kai N\.,kai@example\.com,.*SFS-DEMO-CAMP,\d{4}-\d\d-\d\d/);
+    expect(csv).toContain('Ryan Anderson,ryan@example.com,North cabin,Fundamentos de trabajo de campo,1,2,Atrasado');
+    expect(csv).toMatch(/Jason Coleman,jason@example\.com,.*SFS-DEMO-CAMP,\d{4}-\d\d-\d\d/);
     const pdf = await save('pdf');
     expect(pdf.suggestedFilename()).toMatch(/^solara-informe-.*\.pdf$/);
     expect(readFileSync(await pdf.path()).subarray(0, 5).toString()).toBe('%PDF-');
@@ -427,10 +427,10 @@ test('quien dirige ve lo nuevo desde su última visita y encuentra a una persona
     await demo(page, 'demo-direccion', 'inicio');
     await expect(page.locator('.dir-fresh')).toHaveText(/^\d+ novedades desde tu última visita$/);
     await expect(page.locator('#dir-recent')).toBeVisible();
-    await page.getByRole('searchbox', { name: 'Buscar en el campus' }).fill('omar');
+    await page.getByRole('searchbox', { name: 'Buscar en el campus' }).fill('ethan');
     await expect(page.locator('#campus-results')).toContainText('Tu equipo');
-    await page.locator('#campus-results').getByRole('link', { name: /Omar D\./ }).click();
-    await expect(page.locator('#view-title')).toHaveText('Omar D.');
+    await page.locator('#campus-results').getByRole('link', { name: /Ethan Brooks/ }).click();
+    await expect(page.locator('#view-title')).toHaveText('Ethan Brooks');
 });
 
 test('la lista de correos sale de un archivo, sin repetir ni volver a invitar a quien ya está', async ({ page }) => {
@@ -495,7 +495,7 @@ test('quien dirige responde un pedido de ayuda y la respuesta sale por su ruta',
 });
 
 test('quien dirige le da más días a una persona y deja de estar atrasada', async ({ page }) => {
-    await demo(page, 'demo-direccion', 'estudiantes/demo-theo');
+    await demo(page, 'demo-direccion', 'estudiantes/demo-ryan');
     await expect(page.locator('.dir-person .org-pill').first()).toHaveText('Atrasado');
     await page.locator('[data-extend="campo"]').click();
     const box = page.locator('.remind-dialog');
@@ -523,7 +523,7 @@ test('la lista de preparación: quien dirige agrega y borra, y ve quién falta',
     await page.locator('.dir-box:has(#dir-tasks) a').click();
     await expect(page.locator('[data-task]')).toHaveCount(4);
     await page.locator('[data-task]').first().locator('summary').click();
-    await expect(page.locator('.notice-people').first()).toContainText(/Falta[^]*Theo L\.[^]*Listo[^]*Maya R\./);
+    await expect(page.locator('.notice-people').first()).toContainText(/Falta[^]*Ryan Anderson[^]*Listo[^]*Hannah Reed/);
     await page.locator('#org-task [type="submit"]').click();
     await expect(page.locator('#org-task-status')).toContainText('Escribe qué');
     await page.locator('[data-task-idea]').first().click();
@@ -559,15 +559,15 @@ test('en persona: quien dirige marca a quien vio, sale en la matriz del informe,
     const walk = page.locator('[data-task]').filter({ hasText: 'Guiar una caminata corta' });
     await expect(walk).toContainText(/En persona[^]*2 de 7/);
     await walk.locator('summary').click();
-    await walk.getByLabel('Theo L.').check();
+    await walk.getByLabel('Ryan Anderson').check();
     // La lista sigue abierta para marcar a la siguiente persona.
     await expect(walk).toContainText('3 de 7');
-    await walk.getByLabel('Theo L.').uncheck();
-    await walk.getByLabel('Jo P.').check();
+    await walk.getByLabel('Ryan Anderson').uncheck();
+    await walk.getByLabel('Tyler Richardson').check();
     await page.goto('/campus.html#report');
     const matrix = page.locator('.is-matrix');
     await expect(matrix.locator('thead th')).toHaveCount(5);
-    await expect(matrix.locator('tbody tr').filter({ hasText: 'Jo P.' })).toContainText(/Atrasado[^]*Comprobado[^]*Pendiente/);
+    await expect(matrix.locator('tbody tr').filter({ hasText: 'Tyler Richardson' })).toContainText(/Atrasado[^]*Comprobado[^]*Pendiente/);
     await page.goto('/campus.html#home');
     const [file] = await Promise.all([page.waitForEvent('download'), page.locator('[data-team-dates]').click()]);
     const text = await (await import('node:fs/promises')).readFile(await file.path(), 'utf8');
@@ -577,13 +577,13 @@ test('en persona: quien dirige marca a quien vio, sale en la matriz del informe,
 
 test('felicitar a quien terminó un curso, y empezar un aviso con una plantilla', async ({ page }) => {
     await demo(page, 'demo-direccion', 'inicio');
-    const button = page.locator('[data-congrats="demo-sam"]').first();
+    const button = page.locator('[data-congrats="demo-daniel"]').first();
     await button.click();
-    await expect(page.locator('.campus-toast')).toContainText('Felicitaste a Sam O.');
+    await expect(page.locator('.campus-toast')).toContainText('Felicitaste a Daniel Parker');
     await button.click();
     await expect(page.locator('.campus-toast').filter({ hasText: 'Ya habías felicitado' })).toBeVisible();
-    await page.goto('/campus.html#students/demo-maya');
-    await expect(page.locator('[data-congrats="demo-maya"]')).toHaveCount(1);
+    await page.goto('/campus.html#students/demo-hannah');
+    await expect(page.locator('[data-congrats="demo-hannah"]')).toHaveCount(1);
     await page.goto('/campus.html#team-notices');
     await page.getByRole('button', { name: 'Día de llegada' }).click();
     await expect(page.locator('#notice-title')).toHaveValue('Tu día de llegada');

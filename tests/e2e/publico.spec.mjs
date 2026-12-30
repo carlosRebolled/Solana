@@ -838,13 +838,13 @@ test('celular de alta densidad: las tarjetas bajan la copia de 960 px, no la de 
 });
 
 test('las fotos de 404 y Organizaciones se describen en el idioma elegido', async ({ page }) => {
-    for (const [path, es] of [['/404.html', 'Puente colgante en el bosque nuboso de Monteverde'], ['/organizations.html', 'Bosque nuboso']]) {
+    for (const [path, es] of [['/404.html', 'Puente colgante en el bosque nuboso de Monteverde'], ['/organizations.html', 'Personal de campamento riendo junto a una carpa']]) {
         await open(page, path);
         await expect(page.locator('.org-hero-photo'), path).toHaveAttribute('alt', es);
     }
     await page.addInitScript(() => localStorage.setItem('solara-language', '["en"]'));
     await open(page, '/organizations.html');
-    await expect(page.locator('.org-hero-photo')).toHaveAttribute('alt', 'Cloud forest');
+    await expect(page.locator('.org-hero-photo')).toHaveAttribute('alt', 'Camp staff laughing next to a tent');
 });
 
 test('carrito: sin código, el error sale debajo del campo y nada lo tapa, tampoco con letra grande', async ({ page }) => {
@@ -870,24 +870,29 @@ test('carrito: sin código, el error sale debajo del campo y nada lo tapa, tampo
     }
 });
 
-test('portada: el certificado se promete con su condición, y capacitar al equipo dice «Próximamente»', async ({ page }) => {
+test('portada: el certificado se promete con su condición, y capacitar al equipo lleva a Organizaciones', async ({ page }) => {
     await open(page, '/');
     const said = await page.locator('body').textContent();
     expect(said).toContain('si el curso tiene examen, apruébalo para recibir tu certificado');
     expect(said).toContain('aprobar su examen si lo tiene, obtienes un certificado');
-    await expect(page.locator('.home-xp-items li').nth(1).locator('small')).toHaveText('Próximamente');
+    await expect(page.locator('.home-xp-items li').nth(1).locator('a')).toHaveAttribute('href', './organizations.html');
     await open(page, '/organizations.html');
     await expect(page.locator('.org-today .org-points')).toContainText('aprobar su examen si lo tiene, recibe su certificado');
 });
 
-test('portada: el campamento se dibuja, cambia con el modo de color y se queda quieto con «Reducir animaciones»', async ({ page }) => {
+test('organizaciones: el campamento se dibuja, cambia con el modo de color y se queda quieto con «Reducir animaciones»', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/');
+    await page.goto('/organizations.html');
+    // El texto, los botones, la foto y la lista de personal siguen a la vista, y el dibujo no tapa los botones.
+    for (const id of ['#org-title', '.org-hero .org-lead', '.org-facts', '.org-hero-photo', '.org-roster']) await expect(page.locator(id)).toBeVisible();
+    await page.locator('.org-hero .org-actions .d-btn').click({ trial: true });
+    // La sección que sigue sube y tapa el dibujo, sin dejar un hueco ni crear barra horizontal.
+    expect(await page.evaluate(() => document.querySelector('.org-hero').getBoundingClientRect().bottom >= document.querySelector('.org-hero + .org-section').getBoundingClientRect().top && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     // El color del suelo, abajo en el centro, y una huella de todo el dibujo.
-    const drawing = () => page.locator('.home-forest canvas').evaluate((canvas) => {
+    const drawing = () => page.locator('.camp-scene canvas').evaluate((canvas) => {
         const small = Object.assign(document.createElement('canvas'), { width: 64, height: 40 });
         const ctx = small.getContext('2d');
         ctx.drawImage(canvas, 0, 0, 64, 40);
@@ -905,8 +910,172 @@ test('portada: el campamento se dibuja, cambia con el modo de color y se queda q
     expect((await paint('black')).light).toBeLessThan(night.light);
     const [before] = [await drawing(), await page.waitForTimeout(400)];
     expect((await drawing()).print).toBe(before.print);
-    // En el celular no se usa: ahí queda la foto.
+    // Con contraste alto y en el celular no se usa.
+    await page.evaluate(() => { document.documentElement.dataset.a11yColors = 'contrast'; });
+    await expect(page.locator('.camp-scene')).toBeHidden();
+    await page.evaluate(() => { delete document.documentElement.dataset.a11yColors; });
     await page.setViewportSize({ width: 390, height: 800 });
-    await expect(page.locator('.home-forest')).toBeHidden();
+    await expect(page.locator('.camp-scene')).toBeHidden();
     expect(errors).toEqual([]);
+});
+
+for (const [place, path, scene] of [['portada', '/', '.home-forest'], ['organizaciones', '/organizations.html', '.camp-scene']]) {
+    test(`${place}: el cursor alumbra de noche; en claro y en café es de día y no alumbra, pero mueve las copas`, async ({ page }) => {
+        const errors = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+        await page.setViewportSize({ width: 1366, height: 768 });
+        await page.goto(path);
+        await page.evaluate(() => document.documentElement.setAttribute('data-a11y-calm', ''));
+        // Brillo junto a un punto del dibujo. Quieto, lo único que cambia entre las dos medidas es dónde está el cursor.
+        // El punto queda lejos de los rótulos de campo, que salen al acercarse y tienen fondo claro.
+        const at = { x: 1180, y: 360 };
+        const brightness = async (cursor) => {
+            await page.mouse.move(cursor.x, cursor.y);
+            await page.waitForTimeout(200);
+            return page.locator(`${scene} canvas`).evaluate((canvas, { x, y }) => {
+                const dot = Object.assign(document.createElement('canvas'), { width: 20, height: 20 }).getContext('2d');
+                const ratio = canvas.width / innerWidth;
+                dot.drawImage(canvas, (x - 60) * ratio, (y - 60) * ratio, 120 * ratio, 120 * ratio, 0, 0, 20, 20);
+                const { data } = dot.getImageData(0, 0, 20, 20);
+                return data.reduce((sum, value, i) => (i % 4 === 3 ? sum : sum + value), 0) / 1200;
+            }, at);
+        };
+        const gain = async (theme) => {
+            await page.evaluate((name) => { document.documentElement.dataset.theme = name; }, theme);
+            const away = await brightness({ x: 300, y: 700 });
+            return await brightness(at) - away;
+        };
+        expect(await gain('dark')).toBeGreaterThan(8);
+        expect(await gain('black')).toBeGreaterThan(8);
+        expect(await gain('light')).toBeLessThan(3);
+        expect(await gain('brown')).toBeLessThan(3);
+        // La brisa: junto al cursor las copas se apartan y se mecen; lejos no.
+        const [close, far] = await page.evaluate(async () => {
+            const { sway } = await import('./js/hero-brisa.js');
+            return [sway({ x: 0, y: 0 }, 60, 0, 1, 0), sway({ x: 0, y: 0 }, 900, 0, 1, 0)];
+        });
+        expect(close.dx).toBeGreaterThan(3);
+        expect(far).toEqual({ dx: 0, dy: 0, turn: 0 });
+        expect(errors).toEqual([]);
+    });
+}
+
+test('portada: el bloque de oportunidades es claro en modo claro, y su texto se lee en los cuatro modos', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/');
+    const read = async (theme) => {
+        await page.evaluate((name) => { document.documentElement.dataset.theme = name; }, theme);
+        await page.waitForTimeout(400);
+        return page.evaluate(() => {
+            const dot = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+            const light = (color) => {
+                dot.fillStyle = color;
+                dot.fillRect(0, 0, 1, 1);
+                const [r, g, b] = [...dot.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            };
+            const one = (selector) => getComputedStyle(document.querySelector(selector));
+            const ratio = (text, back) => { const [a, b] = [light(one(text).color), light(one(back).backgroundColor)].sort((x, y) => y - x); return (a + 0.05) / (b + 0.05); };
+            const row = '.home-xp-items li';
+            return {
+                list: light(one('.home-xp-list').backgroundColor),
+                ratios: [[`${row} a`, row], ['.home-xp-number', row], ['.home-xp-heading', '.home-xp-list'], ['.home-xp-heading > span em', '.home-xp-heading > span'], ['.home-xp-motto', '.home-xp-motto']]
+                    .map(([text, back]) => ({ text, ratio: ratio(text, back), color: one(text).color, back: one(back).backgroundColor }))
+            };
+        });
+    };
+    for (const theme of ['light', 'dark', 'black', 'brown']) {
+        const seen = await read(theme);
+        expect(seen.ratios.filter((pair) => pair.ratio < 4.5), theme).toEqual([]);
+        if (theme === 'light') expect(seen.list).toBeGreaterThan(0.7);
+        else expect(seen.list, theme).toBeLessThan(0.1);
+    }
+});
+
+test('pie: el paisaje en vivo se dibuja en los cuatro modos, se mueve, y deja la imagen cuando corresponde', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto('/privacy.html');
+    const art = page.locator('#site-footer .d-footer-art');
+    const live = art.locator('canvas');
+    const toEnd = () => page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+    // Una versión pequeña del dibujo, para comparar.
+    const shot = () => live.evaluate((canvas) => {
+        const dot = Object.assign(document.createElement('canvas'), { width: 160, height: 43 }).getContext('2d');
+        dot.drawImage(canvas, 0, 0, 160, 43);
+        return dot.getImageData(0, 0, 160, 43).data.join();
+    });
+    await toEnd();
+    await expect(live).toBeVisible();
+    await expect(art.locator('img')).toHaveCSS('opacity', '0');
+    // La tierra cubre todo el ancho de abajo: ningún hueco transparente.
+    await expect.poll(() => shot().then((data) => { const all = data.split(','); return Array.from({ length: 160 }, (_, x) => Number(all[(36 * 160 + x) * 4 + 3])).every((alpha) => alpha === 255); })).toBe(true);
+    // Se mueve; con «Detener animaciones» se queda quieto.
+    const first = await shot();
+    await expect.poll(async () => (await shot()) !== first).toBe(true);
+    await page.evaluate(() => document.documentElement.setAttribute('data-a11y-calm', ''));
+    await page.waitForTimeout(300);
+    const looks = new Set();
+    for (const theme of ['light', 'dark', 'black', 'brown']) {
+        await page.evaluate((name) => { document.documentElement.dataset.theme = name; }, theme);
+        await page.waitForTimeout(300);
+        const calm = await shot();
+        await page.waitForTimeout(250);
+        expect(await shot() === calm, theme).toBe(true);
+        looks.add(calm);
+    }
+    expect(looks.size).toBe(4);
+    // Al cambiar de idioma el pie se arma otra vez y sigue con un solo dibujo.
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('solara:language')));
+    await toEnd();
+    await expect(live).toHaveCount(1);
+    await expect(live).toBeVisible();
+    // Con contraste alto y en el celular se ve la imagen.
+    await page.evaluate(() => { document.documentElement.dataset.a11yColors = 'contrast'; });
+    await expect(live).toBeHidden();
+    await expect(art.locator('img')).toHaveCSS('opacity', '1');
+    await page.evaluate(() => { delete document.documentElement.dataset.a11yColors; });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(live).toBeHidden();
+    await expect(art.locator('img')).toHaveCSS('opacity', '1');
+    // Si en el panel se cambia la imagen del pie, se ve la nueva y no el dibujo.
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.route('**/media/pie-paisaje.jpg', (route) => route.fulfill({ path: 'site/media/paisaje-corcovado.jpg' }));
+    await page.reload();
+    await toEnd();
+    await expect.poll(() => art.locator('img').evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
+    await page.waitForTimeout(600);
+    await expect(art.locator('canvas')).toHaveCount(0);
+    await expect(art.locator('img')).toHaveCSS('opacity', '1');
+    expect(errors).toEqual([]);
+});
+
+test('dibujos: la portada, Organizaciones y el pie son de la misma familia: mismos verdes en claro, mismos ocres en café', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    // Tono promedio (0 a 360) de la parte con color de un dibujo: a la derecha en las portadas, los potreros en el pie.
+    const hue = (selector, zone) => page.locator(selector).evaluate((canvas, [x, y, w, h]) => {
+        const dot = Object.assign(document.createElement('canvas'), { width: 40, height: 20 }).getContext('2d');
+        dot.drawImage(canvas, x * canvas.width, y * canvas.height, w * canvas.width, h * canvas.height, 0, 0, 40, 20);
+        const { data } = dot.getImageData(0, 0, 40, 20);
+        const [r, g, b] = [0, 1, 2].map((k) => data.reduce((sum, value, i) => (i % 4 === k ? sum + value : sum), 0) / 800);
+        const [max, min] = [Math.max(r, g, b), Math.min(r, g, b)];
+        const at = max === r ? (g - b) / (max - min) : max === g ? 2 + (b - r) / (max - min) : 4 + (r - g) / (max - min);
+        return (at * 60 + 360) % 360;
+    }, zone);
+    for (const [theme, low, high] of [['light', 80, 150], ['brown', 20, 50]]) {
+        const seen = [];
+        for (const [path, hero] of [['/', '.home-forest canvas'], ['/organizations.html', '.camp-scene canvas']]) {
+            await page.goto(path);
+            await page.evaluate((name) => { document.documentElement.setAttribute('data-a11y-calm', ''); document.documentElement.dataset.theme = name; }, theme);
+            await page.waitForTimeout(400);
+            seen.push(await hue(hero, [0.6, 0.35, 0.38, 0.6]));
+        }
+        await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+        await expect(page.locator('.d-footer-art canvas')).toBeVisible();
+        await page.waitForTimeout(400);
+        seen.push(await hue('.d-footer-art canvas', [0.3, 0.72, 0.5, 0.2]));
+        for (const value of seen) { expect(value, `${theme}: ${seen}`).toBeGreaterThan(low); expect(value, `${theme}: ${seen}`).toBeLessThan(high); }
+        expect(Math.max(...seen) - Math.min(...seen), `${theme}: ${seen}`).toBeLessThan(35);
+    }
 });

@@ -44,7 +44,9 @@ test('todas las copias de fotos que piden las páginas existen (si falla: npm ru
 });
 
 test('las copias .jpg anteriores siguen: las pide una página que quedó abierta desde antes de publicar', () => {
-    const older = { 480: Object.keys(SITE_PHOTOS), 960: Object.keys(SITE_PHOTOS), 1280: Object.keys(SITE_PHOTOS).filter((name) => !['forest', 'trail'].includes(name)) };
+    // Las de personas («gente-») llegaron después: nunca tuvieron copias .jpg.
+    const before = Object.keys(SITE_PHOTOS).filter((name) => !name.startsWith('gente-'));
+    const older = { 480: before, 960: before, 1280: before.filter((name) => !['forest', 'trail'].includes(name)) };
     const missing = Object.entries(older).flatMap(([width, names]) => names.map((name) => `site/media/${width}/${name}.jpg`)).filter((path) => !existsSync(resolve(path)));
     expect(missing).toEqual([]);
 });

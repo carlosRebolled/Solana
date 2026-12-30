@@ -359,6 +359,19 @@ export function renderFooter() {
         </div>
         <p class="d-footer-legal">© ${year} Solara Field School. ${tr('Todos los derechos reservados.', 'All rights reserved.')}</p>
     </div>`;
+    watchFooterArt(footer.querySelector('.d-footer-art'));
+}
+
+// El paisaje del pie se dibuja en vivo (pie-vivo.js) y se carga cuando la persona se acerca al final de la página.
+let footerWatch = null;
+function watchFooterArt(art) {
+    footerWatch?.disconnect();
+    footerWatch = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) return;
+        footerWatch.disconnect();
+        import('./pie-vivo.js').then(({ liveFooter }) => liveFooter(art)).catch(() => { /* Sin el dibujo queda la imagen. */ });
+    }, { rootMargin: '900px' });
+    footerWatch.observe(art);
 }
 
 // Nombre de una página sin «.html»: el servidor la abre como /catalogo y GitHub Pages como /catalog.html.

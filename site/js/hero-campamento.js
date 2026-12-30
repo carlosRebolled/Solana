@@ -1,8 +1,9 @@
-// El campamento de la portada, visto desde arriba: la fogata, las 14 personas, la camper, las tiendas y el bosque alrededor. Es el dibujo que eligió
-// el equipo (solara_field_school_basecamp_interactive_landing_page.html), con sus mismas formas, medidas, colores y velocidades: no se rediseña.
-// Aquí solo se conecta con el sitio: sus cuatro ambientes son los modos de color, y respeta el idioma y «Reducir animaciones».
-// Es decoración: el texto y los botones son HTML normal. En el celular y con contraste alto queda la foto (hero-campamento.css).
+// El campamento de Organizaciones, visto desde arriba: la fogata, las 14 personas, la camper, las tiendas y el bosque alrededor. La escena es la que
+// eligió el equipo. Los colores, el papel y los árboles son los del pie de página (arte-solara.js), para que todo se vea de la misma mano.
+// Es decoración: el texto y los botones son HTML normal. En el celular y con contraste alto no se usa (hero-campamento.css).
 import { calm } from './motion.js';
+import { around, dustVeil, sway } from './hero-brisa.js';
+import { PALETTE, crownSprites, cut, modeName, poly, terraces, textVeil } from './arte-solara.js';
 
 function drawCamp(canvas) {
     const ctx = canvas.getContext('2d', { alpha: false });
@@ -13,128 +14,18 @@ function drawCamp(canvas) {
     const lerp = (a, b, k) => a + (b - a) * k;
     const pointer = { active: false, lastMove: 0, tx: width * 0.62, ty: height * 0.48, x: width * 0.62, y: height * 0.48 };
 
-    // dark: de noche. black: noche cerrada, manda la fogata. brown: temporada seca, con polvo. light: de día.
-    // veil, side y ends: la sombra detrás del texto, de izquierda a derecha y de arriba a abajo. De día tapa un poco más que en el original, para que el texto se lea.
-    const MODES = {
-        dark: {
-            veil: '16, 24, 21', side: [[0, 0.9], [0.36, 0.68], [0.62, 0.16], [0.84, 0]], ends: [[0, 0.48], [0.24, 0], [0.76, 0], [1, 0.72]],
-            bg: [20, 31, 27],
-            clearing: [36, 56, 48],
-            darkVeil: 0.08,
-            hazeAlpha: 0.0,
-            haze: [20, 31, 27],
-            skyAlpha: 0.0,
-            fireBoost: 1.0,
-            bulbBoost: 1.0,
-            spotAlpha: 0.28,
-            spotScale: 0.34,
-            shadowAlpha: 0.28,
-            streamCol: '#244A54',
-            streamHl: 'rgba(168, 203, 185, 0.26)',
-        },
-        black: {
-            veil: '4, 6, 5', side: [[0, 0.94], [0.36, 0.78], [0.62, 0.28], [0.84, 0.12]], ends: [[0, 0.68], [0.24, 0], [0.76, 0], [1, 0.86]],
-            bg: [7, 10, 9],
-            clearing: [15, 22, 19],
-            darkVeil: 0.50,
-            hazeAlpha: 0.0,
-            haze: [7, 10, 9],
-            skyAlpha: 0.0,
-            fireBoost: 1.68,
-            bulbBoost: 1.6,
-            spotAlpha: 0.54,
-            spotScale: 0.30,
-            shadowAlpha: 0.36,
-            streamCol: '#12262C',
-            streamHl: 'rgba(217, 238, 146, 0.14)',
-        },
-        brown: {
-            dust: true, veil: '38, 28, 19', side: [[0, 0.88], [0.36, 0.66], [0.62, 0.18], [0.84, 0]], ends: [[0, 0.45], [0.24, 0], [0.76, 0], [1, 0.74]],
-            bg: [42, 32, 22],
-            clearing: [92, 71, 49],
-            darkVeil: 0.04,
-            hazeAlpha: 0.24,
-            haze: [156, 120, 82],
-            skyAlpha: 0.0,
-            fireBoost: 1.22,
-            bulbBoost: 1.2,
-            spotAlpha: 0.36,
-            spotScale: 0.36,
-            shadowAlpha: 0.26,
-            streamCol: '#4B4737',
-            streamHl: 'rgba(243, 223, 159, 0.22)',
-        },
-        light: {
-            day: true, veil: '235, 243, 246', side: [[0, 0.92], [0.38, 0.88], [0.5, 0.5], [0.64, 0.12], [0.84, 0]], ends: [[0, 0.56], [0.26, 0], [0.76, 0], [1, 0.84]],
-            bg: [122, 162, 132],
-            clearing: [152, 186, 134],
-            darkVeil: 0.0,
-            hazeAlpha: 0.05,
-            haze: [224, 240, 248],
-            skyAlpha: 0.82,
-            fireBoost: 0.38,
-            bulbBoost: 0.22,
-            spotAlpha: 0.22,
-            spotScale: 0.38,
-            shadowAlpha: 0.22,
-            streamCol: '#69A8C6',
-            streamHl: 'rgba(243, 245, 237, 0.52)',
-        },
+    // Lo propio de esta escena en cada modo; los colores, el papel y los árboles son los de todos los dibujos (arte-solara.js).
+    // dark: de noche. black: noche cerrada, manda la fogata. brown: temporada seca, de día, con polvo. light: de día.
+    // darkVeil: cuánto oscurece la noche; haze: el polvo en el aire; fireBoost y bulbBoost: fuerza de la fogata y de los focos; spot: la luz del cursor.
+    const SCENES = {
+        dark: { darkVeil: 0.04, fireBoost: 1, bulbBoost: 1, spotAlpha: 0.28, spotScale: 0.34, shadowAlpha: 0.28 },
+        black: { darkVeil: 0.42, fireBoost: 1.68, bulbBoost: 1.6, spotAlpha: 0.5, spotScale: 0.3, shadowAlpha: 0.36 },
+        brown: { darkVeil: 0, haze: [196, 148, 92], hazeAlpha: 0.16, fireBoost: 0.5, bulbBoost: 0.22, shadowAlpha: 0.24 },
+        light: { darkVeil: 0, fireBoost: 0.38, bulbBoost: 0.22, shadowAlpha: 0.22 },
     };
-    const mode = () => (MODES[document.documentElement.dataset.theme] ? document.documentElement.dataset.theme : 'dark');
-    let look = MODES[mode()];
-
-    // Copa de árbol geométrica, dibujada una sola vez.
-    function createTreeSprite(outerHex, innerHex, highlightHex) {
-        const s = 128;
-        const c = document.createElement('canvas');
-        c.width = s;
-        c.height = s;
-        const g = c.getContext('2d');
-        const cx = s / 2;
-        const cy = s / 2;
-        const spikes = 8;
-
-        g.fillStyle = outerHex;
-        g.beginPath();
-        for (let i = 0; i < spikes * 2; i++) {
-            const r = i % 2 === 0 ? 54 : 38;
-            const a = (i * Math.PI) / spikes;
-            const px = cx + Math.cos(a) * r;
-            const py = cy + Math.sin(a) * r;
-            i === 0 ? g.moveTo(px, py) : g.lineTo(px, py);
-        }
-        g.closePath();
-        g.fill();
-
-        g.fillStyle = innerHex;
-        g.beginPath();
-        for (let i = 0; i < spikes * 2; i++) {
-            const r = i % 2 === 0 ? 36 : 25;
-            const a = (i * Math.PI) / spikes + 0.2;
-            const px = cx + Math.cos(a) * r;
-            const py = cy + Math.sin(a) * r;
-            i === 0 ? g.moveTo(px, py) : g.lineTo(px, py);
-        }
-        g.closePath();
-        g.fill();
-
-        g.fillStyle = highlightHex;
-        g.beginPath();
-        g.moveTo(cx, cy);
-        g.lineTo(cx + 22, cy - 12);
-        g.lineTo(cx + 8, cy - 26);
-        g.closePath();
-        g.fill();
-
-        return c;
-    }
-
-    const treeSprites = [
-        createTreeSprite('#0E443B', '#186154', 'rgba(168,203,185,0.28)'),
-        createTreeSprite('#1F3631', '#2B4E46', 'rgba(217,238,146,0.18)'),
-        createTreeSprite('#0B3831', '#145246', 'rgba(168,203,185,0.24)'),
-    ];
+    const lookNow = () => ({ ...PALETTE[modeName()], ...SCENES[modeName()] });
+    let look = lookNow();
+    let treeSprites = [];
 
     // Lo que se reparte por la escena
     let trees = [];
@@ -162,9 +53,9 @@ function drawCamp(canvas) {
                 x: camp.x + Math.cos(angle) * rx,
                 y: camp.y + Math.sin(angle) * ry,
                 scale: 0.72 + Math.random() * 0.82,
-                rot: Math.random() * Math.PI * 2,
+                rot: (Math.random() - 0.5) * 0.7,
                 depth: 0.16 + Math.random() * 0.24,
-                sprite: treeSprites[i % treeSprites.length],
+                kind: i % 4,
             });
         }
 
@@ -195,32 +86,44 @@ function drawCamp(canvas) {
         }
     }
 
-    // Arroyo en la esquina de arriba a la derecha
-    function drawStream(t) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(width * 0.72, -20);
-        ctx.lineTo(width * 0.82, height * 0.10);
-        ctx.lineTo(width * 0.90, height * 0.22);
-        ctx.lineTo(width + 30, height * 0.28);
-        ctx.lineTo(width + 30, height * 0.14);
-        ctx.lineTo(width * 0.92, height * 0.08);
-        ctx.lineTo(width * 0.85, -20);
-        ctx.closePath();
-        ctx.fillStyle = look.streamCol;
-        ctx.fill();
+    // El suelo, el claro del campamento y el arroyo, como papeles uno sobre otro: se dibujan una vez por tamaño y modo.
+    let ground = null;
+    function paintGround() {
+        const unit = Math.min(dpr, 1.5);
+        const tall = height * 1.25;
+        ground = Object.assign(document.createElement('canvas'), { width: Math.ceil(width * unit), height: Math.ceil(tall * unit) });
+        const g = ground.getContext('2d');
+        g.scale(unit, unit);
+        terraces(g, look, unit, width, tall);
+        // Arroyo en la esquina de arriba a la derecha
+        const bank = (grow) => [[width * 0.72 - grow, -40], [width * 0.82 - grow, height * 0.1 + grow], [width * 0.9 - grow * 0.6, height * 0.22 + grow], [width + 40, height * 0.28 + grow], [width + 40, -40]];
+        cut(g, look, unit, () => poly(g, bank(9), look.path[2]), 12);
+        cut(g, look, unit, () => poly(g, bank(0), look.water[0]), 5);
+        // Claro: tierra pisada alrededor de la fogata
+        const camp = getCampCenter();
+        const patch = (rx, ry) => Array.from({ length: 72 }, (_, i) => {
+            const a = (i / 72) * Math.PI * 2;
+            const r = 1 + Math.sin(a * 3 + 0.6) * 0.045 + Math.sin(a * 5 + 2) * 0.03;
+            return [camp.x + Math.cos(a) * rx * r * camp.scale, camp.y + Math.sin(a) * ry * r * camp.scale];
+        });
+        cut(g, look, unit, () => poly(g, patch(330, 252), look.back[1]), 14);
+        poly(g, patch(322, 244), look.back[0]);
+        cut(g, look, unit, () => poly(g, patch(128, 104), look.path[2]), 8);
+        poly(g, patch(122, 98), look.path[1]);
+        treeSprites = crownSprites(look, [54, 54, 54, 54]);
+    }
 
-        // Brillos del agua
-        ctx.strokeStyle = look.streamHl;
-        ctx.lineWidth = 2;
+    // Brillos del agua
+    function drawStream(t) {
         const shift = (t * 18) % 36;
+        ctx.strokeStyle = look.water[1];
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(width * 0.78 + shift * 0.3, 18 + shift * 0.4);
-        ctx.lineTo(width * 0.82 + shift * 0.3, 46 + shift * 0.4);
-        ctx.moveTo(width * 0.88 + shift * 0.25, height * 0.12 + shift * 0.2);
-        ctx.lineTo(width * 0.93 + shift * 0.25, height * 0.15 + shift * 0.2);
+        ctx.moveTo(width * 0.8 + shift * 0.3, 18 + shift * 0.4);
+        ctx.lineTo(width * 0.84 + shift * 0.3, 46 + shift * 0.4);
+        ctx.moveTo(width * 0.9 + shift * 0.25, height * 0.12 + shift * 0.2);
+        ctx.lineTo(width * 0.95 + shift * 0.25, height * 0.15 + shift * 0.2);
         ctx.stroke();
-        ctx.restore();
     }
 
     // Sendero de piedras planas
@@ -677,39 +580,6 @@ function drawCamp(canvas) {
         { dx: -112, dy: -46, rot: 1.95, chair: false, coat: '#896A4B', patch: '#26332F', skin: '#D4AA84', hair: '#2D221C' },
     ];
 
-    // Grano de impresión y sombra detrás del texto: en el diseño original son capas de la página; aquí van en el mismo dibujo.
-    function grainPattern() {
-        const tile = document.createElement('canvas');
-        tile.width = tile.height = 160;
-        const tileCtx = tile.getContext('2d');
-        const img = tileCtx.createImageData(160, 160);
-        for (let i = 0; i < img.data.length; i += 4) {
-            const v = 100 + Math.floor(Math.random() * 140);
-            img.data.set([v, v, v - 6, 255], i);
-        }
-        tileCtx.putImageData(img, 0, 0);
-        return ctx.createPattern(tile, 'repeat');
-    }
-    const grain = grainPattern();
-    function finish() {
-        ctx.save();
-        ctx.globalAlpha = 0.085;
-        ctx.globalCompositeOperation = 'overlay';
-        ctx.fillStyle = grain;
-        ctx.fillRect(0, 0, width, height);
-        ctx.restore();
-        const [dx, dy] = [0.99, 0.139]; // 98 grados
-        const half = (width * dx + height * dy) / 2;
-        const side = ctx.createLinearGradient(width / 2 - dx * half, height / 2 - dy * half, width / 2 + dx * half, height / 2 + dy * half);
-        for (const [stop, alpha] of look.side) side.addColorStop(stop, `rgba(${look.veil}, ${alpha})`);
-        const down = ctx.createLinearGradient(0, 0, 0, height);
-        for (const [stop, alpha] of look.ends) down.addColorStop(stop, `rgba(${look.veil}, ${alpha})`);
-        for (const fill of [down, side]) {
-            ctx.fillStyle = fill;
-            ctx.fillRect(0, 0, width, height);
-        }
-    }
-
     function render(now) {
         ticking = false;
         const still = calm();
@@ -724,37 +594,18 @@ function drawCamp(canvas) {
         pointer.x = lerp(pointer.x, pointer.tx, still ? 1 : 0.09);
         pointer.y = lerp(pointer.y, pointer.ty, still ? 1 : 0.09);
 
-        // 1. Suelo
-        ctx.fillStyle = `rgb(${look.bg})`;
-        ctx.fillRect(0, 0, width, height);
-
-        drawStream(t);
-
-        // De día, reflejos del cielo
-        if (look.skyAlpha > 0.02) {
-            ctx.save();
-            ctx.globalAlpha = look.skyAlpha * 0.55;
-            ctx.fillStyle = '#9DC7DF';
-            ctx.beginPath();
-            ctx.arc(width * 0.78, height * 0.14, 130, 0, Math.PI * 2);
-            ctx.arc(width * 0.45, height * 0.16, 95, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-        }
-
-        // 2. Claro del campamento
+        // 1. Suelo, con el claro del campamento
         const campShift = -smoothScroll * 0.16;
+        ctx.drawImage(ground, 0, campShift, width, height * 1.25);
+        ctx.save();
+        ctx.translate(0, campShift);
+        drawStream(t);
+        ctx.restore();
+
+        // 2. Campamento
         ctx.save();
         ctx.translate(camp.x, camp.y + campShift);
         ctx.scale(camp.scale, camp.scale);
-
-        const clearGrad = ctx.createRadialGradient(0, 0, 20, 0, 0, 310);
-        clearGrad.addColorStop(0, `rgb(${look.clearing})`);
-        clearGrad.addColorStop(1, `rgba(${look.bg}, 0)`);
-        ctx.fillStyle = clearGrad;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 325, 250, -0.08, 0, Math.PI * 2);
-        ctx.fill();
 
         drawSteppingStones();
         drawFallenLog(-218, 22, -0.52, 66);
@@ -889,22 +740,15 @@ function drawCamp(canvas) {
         // 3. Árboles del borde, cada uno a su profundidad
         for (let i = 0; i < trees.length; i++) {
             const tr = trees[i];
-            const py = tr.y - smoothScroll * tr.depth;
-            if (look.shadowAlpha > 0.02) {
-                ctx.save();
-                ctx.translate(tr.x + 14, py + 16);
-                ctx.scale(tr.scale * 0.9, tr.scale * 0.9);
-                ctx.fillStyle = `rgba(0, 0, 0, ${(look.shadowAlpha * 0.65).toFixed(3)})`;
-                ctx.beginPath();
-                ctx.arc(0, 0, 44, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
-            }
+            const air = look.sun && !still ? sway(pointer, tr.x, tr.y - smoothScroll * tr.depth, t, tr.x) : { dx: 0, dy: 0, turn: 0 };
+            const px = tr.x + air.dx;
+            const py = tr.y - smoothScroll * tr.depth + air.dy;
             ctx.save();
-            ctx.translate(tr.x, py);
-            ctx.rotate(tr.rot);
+            ctx.translate(px, py);
+            ctx.rotate(tr.rot + air.turn);
             ctx.scale(tr.scale, tr.scale);
-            ctx.drawImage(tr.sprite, -tr.sprite.width / 2, -tr.sprite.height / 2);
+            const sprite = treeSprites[tr.kind];
+            ctx.drawImage(sprite, -sprite.width / 2, -sprite.height / 2);
             ctx.restore();
         }
 
@@ -915,10 +759,7 @@ function drawCamp(canvas) {
         }
 
         // Polvo en el aire
-        if (look.hazeAlpha > 0.01) {
-            ctx.fillStyle = `rgba(${look.haze}, ${look.hazeAlpha.toFixed(3)})`;
-            ctx.fillRect(0, 0, width, height);
-        }
+        if (look.dust) dustVeil(ctx, pointer, width, height, look.haze, look.hazeAlpha);
 
         // Luciérnagas, polvo o polen
         ctx.save();
@@ -943,11 +784,11 @@ function drawCamp(canvas) {
             const pulse = 0.45 + 0.55 * Math.sin(t * 2.2 + p.phase);
             if (look.dust) {
                 ctx.fillStyle = `rgba(232, 200, 152, ${(0.22 + pulse * 0.34).toFixed(2)})`;
-                ctx.fillRect(p.x, p.y, p.size * 3.8, 1.4);
+                ctx.fillRect(...around(pointer, p.x, p.y), p.size * 3.8, 1.4);
             } else if (look.day) {
                 ctx.fillStyle = `rgba(255, 252, 232, ${(0.35 + pulse * 0.38).toFixed(2)})`;
                 ctx.beginPath();
-                ctx.arc(p.x, p.y, p.size * 0.9, 0, Math.PI * 2);
+                ctx.arc(...around(pointer, p.x, p.y, 130), p.size * 0.9, 0, Math.PI * 2);
                 ctx.fill();
             } else {
                 ctx.fillStyle = `rgba(217, 238, 146, ${(0.18 + pulse * 0.52).toFixed(2)})`;
@@ -958,34 +799,28 @@ function drawCamp(canvas) {
         }
         ctx.restore();
 
-        // 4. Luz del cursor
-        const spotR = Math.max(width, height) * look.spotScale;
-        ctx.save();
-        ctx.globalCompositeOperation = 'screen';
-        const spot = ctx.createRadialGradient(pointer.x, pointer.y, 12, pointer.x, pointer.y, spotR);
-        if (look.day) {
-            spot.addColorStop(0, `rgba(255, 248, 204, ${look.spotAlpha.toFixed(3)})`);
-            spot.addColorStop(0.45, 'rgba(204, 227, 240, 0.12)');
-            spot.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        } else if (look.dust) {
-            spot.addColorStop(0, `rgba(247, 212, 146, ${look.spotAlpha.toFixed(3)})`);
-            spot.addColorStop(0.38, 'rgba(189, 144, 92, 0.16)');
-            spot.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        } else {
-            spot.addColorStop(0, `rgba(217, 238, 146, ${look.spotAlpha.toFixed(3)})`);
-            spot.addColorStop(0.35, 'rgba(168, 203, 185, 0.16)');
-            spot.addColorStop(0.75, 'rgba(0, 80, 68, 0.06)');
-            spot.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        }
-        ctx.fillStyle = spot;
-        ctx.fillRect(0, 0, width, height);
-        ctx.restore();
-        finish();
+        // 4. Luz del cursor, solo de noche
+        if (!look.sun) lantern();
+        textVeil(ctx, look, width, height);
 
         if (!still && visible && !document.hidden) ask();
     }
 
-    // Solo dibuja mientras la portada se ve. Con «Reducir animaciones», solo cuando algo cambia.
+    function lantern() {
+        const spotR = Math.max(width, height) * look.spotScale;
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        const spot = ctx.createRadialGradient(pointer.x, pointer.y, 12, pointer.x, pointer.y, spotR);
+        spot.addColorStop(0, `rgba(217, 238, 146, ${look.spotAlpha.toFixed(3)})`);
+        spot.addColorStop(0.35, 'rgba(168, 203, 185, 0.16)');
+        spot.addColorStop(0.75, 'rgba(0, 80, 68, 0.06)');
+        spot.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = spot;
+        ctx.fillRect(0, 0, width, height);
+        ctx.restore();
+    }
+
+    // Solo dibuja mientras la cabecera se ve. Con «Reducir animaciones», solo cuando algo cambia.
     let ticking = false;
     let visible = true;
     function ask() {
@@ -1001,6 +836,7 @@ function drawCamp(canvas) {
         canvas.height = Math.floor(height * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         populateScene();
+        paintGround();
     }
     resize();
     window.addEventListener('resize', () => { resize(); ask(); });
@@ -1012,9 +848,9 @@ function drawCamp(canvas) {
     new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; ask(); }).observe(canvas.parentElement);
     new MutationObserver(ask).observe(document.documentElement, { attributes: true, attributeFilter: ['data-a11y-calm', 'lang'] });
     // Al cambiar de modo se pinta enseguida con los colores nuevos; el fundido lo hace la página entera (theme.js).
-    new MutationObserver(() => { look = MODES[mode()]; ask(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    new MutationObserver(() => { look = lookNow(); paintGround(); ask(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     ask();
 }
 
-const canvas = document.querySelector('.home-forest canvas');
+const canvas = document.querySelector('.camp-scene canvas');
 if (canvas) drawCamp(canvas);
