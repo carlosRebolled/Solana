@@ -49,6 +49,8 @@ export function environmentOf(env) {
         requiresHttps: base.requiresHttps,
         demoPayments: base.allowsDemoPayments && env.DEMO_PAYMENTS === 'true',
         sandboxPayments: base.allowsSandboxPayments,
+        // Que quien dirige pueda suscribirse solo. En producción sigue cerrado hasta poner ORGANIZATION_SUBSCRIPTIONS = "true".
+        organizationSubscriptions: base.name === 'development' || env.ORGANIZATION_SUBSCRIPTIONS === 'true',
         // Cómo llega el enlace de «¿Olvidaste tu contraseña?»: 'console', 'email' o null (no disponible).
         passwordRecovery: base.recoveryDelivery === 'email' && !mailConfigured(env) ? null : base.recoveryDelivery,
         // Si además se envía el correo. En desarrollo, con MAIL_FROM en .dev.vars, `wrangler dev`

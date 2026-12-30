@@ -13,5 +13,10 @@ export const Organizations = {
     consents: async (organizationId) => (await request('GET', `/api/admin/organizations/${id(organizationId)}/consents`)).consents,
     reviewConsent: (organizationId, consentId, data) => request('PUT', `/api/admin/organizations/${id(organizationId)}/consents/${id(consentId)}`, data),
     sendConsent: (organizationId, consentId) => request('POST', `/api/admin/organizations/${id(organizationId)}/consents/${id(consentId)}/send`, {}),
+    business: () => request('GET', '/api/admin/organizations/business'),
+    follow: async (organizationId) => (await request('GET', `/api/admin/organizations/${id(organizationId)}/pilot`)).pilot,
+    markStep: (organizationId, step, done) => request('PUT', `/api/admin/organizations/${id(organizationId)}/pilot`, { step, done }),
+    recordPayment: (organizationId, data) => request('POST', `/api/admin/organizations/${id(organizationId)}/payments`, data),
+    voidPayment: (organizationId, payment) => request('DELETE', `/api/admin/organizations/${id(organizationId)}/payments/${id(payment)}`),
     remove: (organizationId) => request('DELETE', `/api/admin/organizations/${id(organizationId)}`)
 };

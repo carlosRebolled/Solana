@@ -86,6 +86,22 @@ export const teamDue = ({ organization, id, course, dueOn }) => ({
     title_es: `${organization} te dio más días`, title_en: `${organization} gave you more time`,
     body_es: `Tu nueva fecha límite para «${course.title_es}» es el ${day(dueOn, 'es')}.`, body_en: `Your new due date for “${course.title_en}” is ${day(dueOn, 'en')}.`
 });
+export const teamChargeFailed = ({ id, organization, until }) => ({
+    kind: 'access', link: `./campus.html#organization/${id}`,
+    title_es: 'PayPal no pudo cobrar tu plan', title_en: 'PayPal couldn’t charge your plan',
+    body_es: `Revisa tu forma de pago en PayPal. Las clases de ${organization} siguen abiertas hasta el ${day(until, 'es')}; el avance y los certificados se conservan.`, body_en: `Check your payment method in PayPal. ${organization}’s lessons stay open until ${day(until, 'en')}; progress and certificates are kept.`
+});
+export const teamRenewal = ({ id, organization, ends, pilot, charge = '' }) => ({
+    kind: 'access', link: `./campus.html#organization/${id}`,
+    title_es: charge ? 'Tu plan se renueva pronto' : pilot ? 'Tu piloto está por terminar' : 'Tu plan está por terminar', title_en: charge ? 'Your plan renews soon' : pilot ? 'Your pilot is ending soon' : 'Your plan is ending soon',
+    body_es: charge ? `El plan de ${organization} se renueva el ${day(ends, 'es')} y PayPal cobrará ${charge}. Puedes cancelarlo antes desde tu campus.` : `El ${pilot ? 'piloto' : 'plan'} de ${organization} termina el ${day(ends, 'es')}. No se cobra solo: escríbenos por el chat para seguir o para cerrarlo.`, body_en: charge ? `${organization}’s plan renews on ${day(ends, 'en')} and PayPal will charge ${charge}. You can cancel it before then from your campus.` : `${organization}’s ${pilot ? 'pilot' : 'plan'} ends on ${day(ends, 'en')}. It isn’t charged automatically: write to us in the chat to continue or to close it.`
+});
+// Pasaron los meses que su puesto pide para repasar un curso ya terminado. Sus clases y su certificado no cambian.
+export const teamRefresh = ({ organization, course }) => ({
+    kind: 'access', link: lesson(course.id),
+    title_es: `${organization} te pide un repaso`, title_en: `${organization} is asking you for a refresher`,
+    body_es: `Ya toca repasar «${course.titleEs}». Tu certificado sigue siendo válido.`, body_en: `It’s time to go over “${course.titleEn}” again. Your certificate is still valid.`
+});
 const short = (text) => (text.length > 160 ? `${text.slice(0, 159).trimEnd()}…` : text);
 export const teamRequest = ({ id, name, course, message }) => ({
     kind: 'access', link: `./campus.html#team-notices/${id}`,

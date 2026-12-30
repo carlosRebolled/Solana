@@ -601,6 +601,9 @@ test('la asesoría: preguntar, responder en una consulta, confirmar un trabajo y
     await expect(list.first()).toContainText('Trabajo en marcha');
     await expect(page.locator('.advice-quota')).toContainText('1 de 2 este trimestre');
     await page.locator('#org-case [type="submit"]').click();
+    await expect(page.locator('#org-case-status')).toContainText('Elige de qué es');
+    await page.locator('#org-case [name="category"]').selectOption('courses');
+    await page.locator('#org-case [type="submit"]').click();
     await expect(page.locator('#org-case-status')).toContainText('Escribe sobre qué');
     await page.locator('#case-title').fill('Otra <b>duda</b>');
     await page.locator('#case-body').fill('¿Se puede?');

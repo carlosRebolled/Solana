@@ -8,7 +8,8 @@ import * as organizations from '../../services/OrganizationService.js';
 import * as consents from '../../services/ConsentService.js';
 import { reviewRequest } from '../../requests/consents.js';
 import * as advice from '../../services/AdviceService.js';
-import { caseReplyRequest, directorRequest, organizationRequest, supportRequest } from '../../requests/organizations.js';
+import * as pilots from '../../services/PilotService.js';
+import { caseReplyRequest, directorRequest, organizationRequest, paymentRequest, stepRequest, supportRequest } from '../../requests/organizations.js';
 
 const originOf = (request) => new URL(request.url).origin;
 
@@ -41,6 +42,39 @@ export async function save(request, env, params) {
     ensureUnchanged(body.before, before, { ...data, active: Boolean(data.active), minors: Boolean(data.minors) }, Object.keys(data));
     await organizations.updateOrganization(env, params.id, data, { before: before.courses, confirmed: isConfirmed(request) });
     await audit(env, request, user, 'organization.update', params.id, data);
+    return json({ ok: true });
+}
+
+/** El tablero: uso de cada organización y números del negocio. */
+export async function business(request, env) {
+    await authorize(env, request, 'sales');
+    return json(await pilots.business(env));
+}
+export async function pilot(request, env, { id }) {
+    await authorize(env, request, 'sales');
+    await found(env, id);
+    return json({ pilot: { ...await pilots.pilotOf(env, id), payments: await pilots.paymentsOf(env, id) } });
+}
+export async function recordPayment(request, env, { id }) {
+    const user = await authorize(env, request, 'sales');
+    const organization = await found(env, id);
+    const data = paymentRequest(await readJson(request));
+    const payment = await pilots.recordPayment(env, organization, data, user);
+    await audit(env, request, user, 'organization.payment', id, { payment: payment.id, cents: data.cents });
+    return json(payment, { status: 201 });
+}
+export async function voidPayment(request, env, { id, payment }) {
+    const user = await authorize(env, request, 'sales');
+    await pilots.voidPayment(env, id, payment);
+    await audit(env, request, user, 'organization.payment_void', id, { payment });
+    return json({ ok: true });
+}
+export async function markStep(request, env, { id }) {
+    const user = await authorize(env, request, 'sales');
+    await found(env, id);
+    const { step, done } = stepRequest(await readJson(request));
+    await pilots.markStep(env, id, step, done, user);
+    await audit(env, request, user, 'organization.pilot_step', id, { step, done });
     return json({ ok: true });
 }
 

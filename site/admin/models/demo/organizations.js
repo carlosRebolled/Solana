@@ -1,6 +1,7 @@
 // Organizaciones en la demostración: las mismas reglas que OrganizationService y requests/organizations.js del servidor. No sale
 // ningún correo y el enlace de invitación es de ejemplo.
 import { lazyExamples, load, newId, withExamples } from './store.js';
+import { boardOf, PILOT_STEPS } from '../../../js/team-rules.js';
 import { PLANS } from '../../../js/organization-plans.js';
 import { exampleCases, exampleConsents } from './organization-cases.js';
 import { CONSENT_VERSION, consentPlain } from '../../../js/consent-text.js';
@@ -11,6 +12,8 @@ lazyExamples({ organizations: (tr) => [{
     id: 'demo-org1', name: tr('Campamento Roble (ejemplo)', 'Oak Camp (example)'), contact: null, plan: 'pilot', seats: 15, active: 1, ends_at: daysFrom(75), notes: null, created_by: 'demo-admin', created_at: daysFrom(-15), courses: ['campo', 'biodiversidad'],
     team: [{ user_id: 'demo-u1', role: 'director', seat: false, joined_at: daysFrom(-14) }, { user_id: 'demo-u2', role: 'staff', seat: true, joined_at: daysFrom(-10) }, { user_id: 'demo-u3', role: 'staff', seat: true, joined_at: daysFrom(-9), waiting: true }],
     minors: true, consents: exampleConsents(tr, daysFrom),
+    steps: { kickoff: daysFrom(-14), track: daysFrom(-13), invited: daysFrom(-10), survey: daysFrom(-12) }, surveys: [{ moment: 'start', hours: 14, reports: null, satisfaction: null, renew: null, comment: '', at: daysFrom(-12) }],
+    payments: [{ id: 'SOL-DEMO000001', plan: 'pilot', seats: 15, cents: 23760, method: 'paypal', reference: '', paidOn: daysFrom(-15).slice(0, 10), from: daysFrom(-15).slice(0, 10), to: daysFrom(75).slice(0, 10), voided: false }],
     support_minutes: 60, cases: exampleCases(tr, daysFrom(0)),
     invitations: [{ id: 'demo-inv1', email: 'equipo@example.com', role: 'staff', created_at: daysFrom(-3), expires_at: daysFrom(11) }]
 }] });
@@ -24,7 +27,7 @@ export function organizationRoutes({ route, authorize, fail, notFound, conflict,
     const find = (id) => all().find((item) => item.id === id) ?? notFound('Organización no encontrada.');
     const seatsUsed = (item) => item.team.filter((member) => member.seat).length;
     const pending = (invitations) => invitations.map(invitationView).find((entry) => entry.role === 'director' && entry.link)?.link ?? null;
-    const row = ({ team, invitations, cases = [], consents = [], ...item }) => ({ ...item, minors: Boolean(item.minors), consents_waiting: consents.filter((entry) => entry.state === 'signed').length, cases_waiting: cases.filter((entry) => entry.waiting).length, director_link: pending(invitations), join_link: linkTo(`equipo-de-demostracion-${item.id}`), active: Boolean(item.active), courses: item.courses ?? [], used: seatsUsed({ team }), people: team.length, directors: team.filter((member) => member.role === 'director').length });
+    const row = ({ team, invitations, cases = [], consents = [], steps: _steps, surveys: _surveys, payments: _payments, events: _events, ...item }) => ({ ...item, minors: Boolean(item.minors), consents_waiting: consents.filter((entry) => entry.state === 'signed').length, cases_waiting: cases.filter((entry) => entry.waiting).length, director_link: pending(invitations), join_link: linkTo(`equipo-de-demostracion-${item.id}`), active: Boolean(item.active), courses: item.courses ?? [], used: seatsUsed({ team }), people: team.length, directors: team.filter((member) => member.role === 'director').length });
     // La ruta: sin repetir y solo con cursos abiertos, salvo los que ya tenía.
     const track = (list, before = []) => {
         if (list === undefined) return before;
@@ -36,13 +39,53 @@ export function organizationRoutes({ route, authorize, fail, notFound, conflict,
         }
         return [...new Set(list)];
     };
+    const whole = (value, name, max) => { if (value === undefined || value === null || value === '') return null; const number = numeric(value); return Number.isInteger(number) && number >= 0 && number <= max ? number : fail(400, `El campo «${name}» no es válido.`, name); };
     const input = (body, before) => {
         const seats = numeric(body.seats);
         if (!Number.isInteger(seats) || seats < 1 || seats > 5000) fail(400, 'Escribe cuántos empleados incluye (de 1 a 5000).', 'seats');
-        return { name: text(body.name, 'name', { min: 2, max: 120, required: true }), contact: text(body.contact, 'contact', { max: 200 }) || null, plan: oneOf(body.plan, Object.keys(PLANS), 'plan'), seats, active: onOff(body.active, 'active'), minors: body.minors === undefined ? 0 : onOff(body.minors, 'minors'), ends_at: isoDate(body.ends_at, 'ends_at'), notes: text(body.notes, 'notes', { max: 1000 }) || null, courses: track(body.courses, before) };
+        return { name: text(body.name, 'name', { min: 2, max: 120, required: true }), contact: text(body.contact, 'contact', { max: 200 }) || null, plan: oneOf(body.plan, Object.keys(PLANS), 'plan'), seats, active: onOff(body.active, 'active'), minors: body.minors === undefined ? 0 : onOff(body.minors, 'minors'), ends_at: isoDate(body.ends_at, 'ends_at'), notes: text(body.notes, 'notes', { max: 1000 }) || null, course_quota: whole(body.course_quota, 'course_quota', 50), monthly_cents: whole(body.monthly_cents, 'monthly_cents', 10000000), courses: track(body.courses, before) };
     };
 
     route('GET', '/api/admin/organizations', () => { authorize('sales'); return { organizations: all().map(row) }; });
+    route('GET', '/api/admin/organizations/business', () => {
+        authorize('sales');
+        const month = now().slice(0, 7);
+        const rows = all().map((item) => {
+            const staff = item.team.filter((member) => member.seat && !member.waiting);
+            const assigned = staff.length * (item.courses?.length ?? 0);
+            return { id: item.id, name: item.name, plan: item.plan, seats: item.seats, active: item.active, ends_at: item.ends_at, created_at: item.created_at, monthly_cents: item.monthly_cents ?? null, people: item.team.filter((member) => member.seat).length, invited: item.invitations.filter((entry) => entry.role === 'staff').length, assigned, started: item.id === 'demo-org1' ? Math.ceil(assigned / 2) : 0, finished: 0, start_days: item.id === 'demo-org1' ? 3 : null, first_assigned: assigned ? item.created_at : null,
+                minutes: (item.cases ?? []).flatMap((entry) => entry.messages).filter((entry) => entry.at?.startsWith(month)).reduce((sum, entry) => sum + (entry.minutes ?? 0), 0) };
+        });
+        return boardOf(rows, all().flatMap((item) => [{ organization_id: item.id, kind: 'started', plan: item.events?.some((entry) => entry.kind === 'converted') ? 'pilot' : item.plan }, ...(item.events ?? []).map((entry) => ({ organization_id: item.id, ...entry }))]));
+    });
+    route('GET', '/api/admin/organizations/:id/pilot', ({ id }) => { authorize('sales'); const { steps = {}, surveys = [], payments = [] } = find(id); return { pilot: { steps, surveys, payments } }; });
+    route('PUT', '/api/admin/organizations/:id/pilot', ({ id }, body) => {
+        const user = authorize('sales');
+        const item = find(id);
+        const step = oneOf(body.step, PILOT_STEPS.map(([key]) => key), 'step');
+        item.steps = { ...item.steps };
+        if (body.done) item.steps[step] ??= now(); else delete item.steps[step];
+        commit(user, 'organization.pilot_step', id, { step });
+        return { ok: true };
+    });
+    route('POST', '/api/admin/organizations/:id/payments', ({ id }, body) => {
+        const user = authorize('sales');
+        const item = find(id);
+        const [paidOn, from, to] = ['paid_on', 'period_from', 'period_to'].map((name) => isoDate(body[name], name)?.slice(0, 10) ?? fail(400, 'Escribe las tres fechas del pago.', name));
+        if (to < from) fail(400, 'El período termina antes de empezar.', 'period_to');
+        const cents = whole(body.amount_cents, 'amount_cents', 10000000) || fail(400, 'El campo «amount_cents» no es válido.', 'amount_cents');
+        const payment = { id: `SOL-${Date.now().toString(36).toUpperCase()}`, plan: item.plan, seats: item.seats, cents, method: oneOf(body.method, ['paypal', 'transfer', 'other'], 'method'), reference: text(body.reference, 'reference', { max: 80 }) || '', paidOn, from, to, voided: false };
+        item.payments = [payment, ...item.payments ?? []];
+        commit(user, 'organization.payment', id, { payment: payment.id });
+        return { id: payment.id };
+    });
+    route('DELETE', '/api/admin/organizations/:id/payments/:payment', ({ id, payment }) => {
+        const user = authorize('sales');
+        const row = (find(id).payments ?? []).find((entry) => entry.id === payment && !entry.voided) ?? notFound('Ese pago ya no está o ya se anuló.');
+        row.voided = true;
+        commit(user, 'organization.payment_void', id, { payment });
+        return { ok: true };
+    });
     route('GET', '/api/admin/organizations/:id', ({ id }) => {
         authorize('sales');
         const item = find(id);
@@ -62,6 +105,8 @@ export function organizationRoutes({ route, authorize, fail, notFound, conflict,
         const data = input(body, item.courses);
         checkUnchanged(body.before, row(item), { ...data, active: Boolean(data.active), minors: Boolean(data.minors) });
         if (data.seats < seatsUsed(item)) conflict('Hay más personas en el equipo que ese número. Primero hay que sacar a quien ya no esté.', 'seats');
+        const kind = item.active && !data.active ? 'ended' : item.plan === 'pilot' && data.plan !== 'pilot' ? 'converted' : data.plan !== 'pilot' && item.ends_at && (!data.ends_at || data.ends_at > item.ends_at) ? 'renewed' : null;
+        if (kind) item.events = [...item.events ?? [], { kind, plan: data.plan }];
         Object.assign(item, data);
         commit(user, 'organization.update', id, data);
         return { ok: true };

@@ -4,6 +4,7 @@ import { conflict, notFound } from '../lib/http.js';
 import { newId } from '../lib/crypto.js';
 import { schoolToday } from '../lib/courseSale.js';
 import { Organization } from '../models/Organization.js';
+import { SubmissionFile } from '../models/SubmissionFile.js';
 import { OrganizationCase } from '../models/OrganizationCase.js';
 import { notice } from './NotificationService.js';
 import { PLANS } from '../../../site/js/organization-plans.js';
@@ -48,15 +49,25 @@ async function tellDirectors(env, organization, key, text) {
 
 // ---------- Quien dirige ----------
 
-export async function ask(env, { organization, by, title, body }) {
+export async function ask(env, { organization, by, title, category, body }) {
     const id = newId();
-    if (!(await OrganizationCase.create(env.DB, { id, messageId: newId(), organizationId: organization.id, title, body, by: by.id, at: new Date().toISOString() }, AT_ONCE))) throw conflict(`Ya tienes ${AT_ONCE} consultas sin responder. Espera la respuesta antes de escribir otra.`);
+    if (!(await OrganizationCase.create(env.DB, { id, messageId: newId(), organizationId: organization.id, title, category, body, by: by.id, at: new Date().toISOString() }, AT_ONCE))) throw conflict(`Ya tienes ${AT_ONCE} consultas sin responder. Espera la respuesta antes de escribir otra.`);
     await settle(env, organization);
     return { id };
 }
 export async function write(env, { organization, by, id, body }) {
     await found(env, organization.id, id);
     if (!(await OrganizationCase.write(env.DB, { id: newId(), caseId: id, by: by.id, solara: false, body, at: new Date().toISOString(), waiting: true, state: null }))) throw conflict(CLOSED);
+    await settle(env, organization);
+}
+/** Un documento en una consulta abierta. Se guarda primero el archivo; si el mensaje no queda, la limpieza diaria lo borra. */
+export async function attach(env, { organization, by, id, file }) {
+    await found(env, organization.id, id);
+    const key = `cases/${organization.id}/${newId()}.${file.ext}`;
+    await SubmissionFile.hold(env.DB, key, new Date(Date.now() + 36e5).toISOString());
+    await env.FILES.put(key, file.bytes, { httpMetadata: { contentType: file.type } });
+    if (!(await OrganizationCase.write(env.DB, { id: newId(), caseId: id, by: by.id, solara: false, body: file.name, at: new Date().toISOString(), waiting: true, state: null, file: { ...file, key } }))) throw conflict(CLOSED);
+    await OrganizationCase.keepFileStatement(env.DB, key).run();
     await settle(env, organization);
 }
 /** Confirma o no un trabajo a la medida, o da por resuelta una consulta. */
@@ -73,12 +84,13 @@ export async function decide(env, { organization, id, action }) {
     await settle(env, organization);
 }
 
-const caseView = (row) => ({ id: row.id, title: row.title, state: row.state, waiting: Boolean(row.waiting), dueOn: row.due_on, at: row.created_at, acceptedAt: row.accepted_at });
+const fileOf = (entry) => (entry.file_key ? { file: { id: entry.id, name: entry.file_name, size: entry.file_size } } : {});
+const caseView = (row) => ({ id: row.id, title: row.title, category: row.category, state: row.state, waiting: Boolean(row.waiting), dueOn: row.due_on, at: row.created_at, acceptedAt: row.accepted_at });
 /** Lo que ve quien dirige: sus consultas y el plazo. Los minutos no salen de Solara. */
 export async function forDirector(env, organization) {
     const [cases, use] = await Promise.all([OrganizationCase.all(env.DB, organization.id, SHOWN), usage(env, organization)]);
     return {
-        cases: cases.map((row) => ({ ...caseView(row), messages: row.messages.map((entry) => ({ solara: Boolean(entry.from_solara), name: entry.from_solara ? 'Solara' : entry.full_name, body: entry.body, at: entry.created_at })) })),
+        cases: cases.map((row) => ({ ...caseView(row), messages: row.messages.map((entry) => ({ solara: Boolean(entry.from_solara), name: entry.from_solara ? 'Solara' : entry.full_name, body: entry.body, at: entry.created_at, ...fileOf(entry) })) })),
         days: use.slow ? LATER : SOON, backOn: use.slow ? use.nextMonth : null, projects: { used: use.projects, limit: use.projectLimit, renewsOn: use.nextQuarter }
     };
 }
@@ -88,7 +100,7 @@ export async function forDirector(env, organization) {
 export async function forTeam(env, organization) {
     const [cases, use] = await Promise.all([OrganizationCase.all(env.DB, organization.id, SHOWN), usage(env, organization)]);
     return {
-        cases: cases.map((row) => ({ ...caseView(row), messages: row.messages.map((entry) => ({ solara: Boolean(entry.from_solara), name: entry.full_name, body: entry.body, at: entry.created_at, minutes: entry.minutes })) })),
+        cases: cases.map((row) => ({ ...caseView(row), messages: row.messages.map((entry) => ({ solara: Boolean(entry.from_solara), name: entry.full_name, body: entry.body, at: entry.created_at, minutes: entry.minutes, ...fileOf(entry) })) })),
         minutes: use.minutes, limit: use.limit, projects: { used: use.projects, limit: use.projectLimit }
     };
 }

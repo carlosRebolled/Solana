@@ -102,3 +102,18 @@ document.addEventListener('click', ({ target }) => {
     const pay = byYear() ? tr('por año', 'by year') : tr('por trimestre', 'by quarter');
     note.value = written = `${tr('Nos interesa el plan', 'We’re interested in the plan')} ${plan}, ${pay}.`;
 }, true);
+
+// El resumen de una página de cada plan, para quien tiene que aprobarlo. Se arma al pedirlo, con el período elegido arriba.
+document.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-org-paper]');
+    if (!button || button.disabled) return;
+    const status = document.getElementById('org-paper-status');
+    button.disabled = true;
+    status.textContent = tr('Creando el PDF…', 'Creating the PDF…');
+    try {
+        const [{ planPaper }, { statementPdf }, { saveFile }] = await Promise.all([import('./organization-papers.js'), import('./statements.js'), import('./save-file.js')]);
+        const every = document.querySelector('[name="org-pay"]:checked')?.value ?? 'quarter';
+        saveFile(await statementPdf({ language: lang(), page: (page, total) => tr(`Página ${page} de ${total}`, `Page ${page} of ${total}`), ...planPaper(button.dataset.orgPaper, every) }), `solara-${button.dataset.orgPaper}.pdf`);
+        status.textContent = tr('Descargado.', 'Downloaded.');
+    } catch { status.textContent = tr('No se pudo crear el archivo. Vuelve a intentarlo.', 'The file could not be created. Please try again.'); } finally { button.disabled = false; }
+});

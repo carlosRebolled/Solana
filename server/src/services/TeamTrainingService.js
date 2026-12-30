@@ -5,6 +5,8 @@ import { lessonsOpen, schoolToday } from '../lib/courseSale.js';
 import { Course } from '../models/Course.js';
 import { OrganizationCourse } from '../models/OrganizationCourse.js';
 import { snapshot } from './TeamLifeService.js';
+import { ensureQuota } from './TeamGrowthService.js';
+import { Organization } from '../models/Organization.js';
 import { notice, students } from './NotificationService.js';
 import * as say from '../views/notifications.js';
 
@@ -35,6 +37,10 @@ export async function assign(env, { organization, course: courseId, by, everyone
     const course = (await OrganizationCourse.track(env.DB, organization.id)).find((row) => row.course_id === courseId);
     if (!course) throw notFound('Ese curso no está en la ruta de tu organización.');
     const before = new Set(await OrganizationCourse.assignedTo(env.DB, organization.id, courseId));
+    if (organization.course_quota) {
+        const chosen = everyone ? (await Organization.members(env.DB, organization.id)).filter((row) => row.seat && !row.waiting).map((row) => row.user_id) : people;
+        await ensureQuota(env, organization, chosen.filter((user) => !before.has(user)));
+    }
     const [records, at] = [await snapshot(env, organization.id), new Date().toISOString()];
     await env.DB.batch([...OrganizationCourse.assignStatements(env.DB, { id: organization.id, course: courseId, everyone, people, dueOn, by: by.id, at }), ...OrganizationCourse.accessStatements(env.DB, organization.id, at), ...records]);
     // A quien se le acaba de asignar le llega un aviso a su campus.

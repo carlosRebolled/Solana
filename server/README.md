@@ -343,6 +343,11 @@ Migración 0024, `src/models/Organization.js`, `src/services/OrganizationService
 - **Lo que ve quien dirige.** Clases, fecha, notas, temas por reforzar (nota menor que 80 o que la mínima), en qué quedó cada tarea y el certificado, solo de los cursos asignados. Nunca las respuestas, los textos ni los archivos.
 - **En `development`** no sale el correo de invitación: el panel y el campus muestran el enlace para copiarlo.
 - **En la demostración** está la lista del panel con un ejemplo, pero no la sección del campus.
+- **Formación del equipo** (migración 0035, `TeamGrowthService.js`). Quien dirige crea puestos con sus cursos (para todos, solo personal nuevo o solo quien regresa); al dar un puesto, los cursos se asignan solos. También tiene sedes, último día de personal temporal, metas por trimestre, manuales con enlace, competencias, resúmenes en PDF y la temporada siguiente. Los recordatorios automáticos y los repasos salen en la tarea diaria.
+- **Cupo de cursos.** `course_quota` limita los cursos por persona en un trimestre. Vacío, que es lo normal, no cuenta nada.
+- **Seguimiento en el panel** (`PilotService.js`): pasos del piloto, encuestas de quien dirige, pagos anotados con su recibo y el tablero. El tablero solo suma el pago mensual escrito en cada organización; las que no lo tienen se cuentan aparte.
+- **Suscripción con PayPal** (`SubscriptionService.js`). PayPal es la fuente: el aviso, la tarea diaria y la vuelta de PayPal releen la suscripción y dejan igual lo de aquí. Un cobro que no pasa da 14 días antes de pausar las clases; cancelar deja abierto hasta lo pagado. En tu computadora funciona con las claves de prueba. En producción está cerrada hasta poner `ORGANIZATION_SUBSCRIPTIONS = "true"` en `server/wrangler.jsonc`, y el webhook de PayPal necesita los avisos `BILLING.SUBSCRIPTION.*` y `PAYMENT.SALE.COMPLETED`.
+- **Aviso de renovación.** 30 y 7 días antes, en el campus de quien dirige.
 - **Permiso de 16 y 17 años** (migración 0033, `ConsentService.js`). Está apagado: se activa por organización en «Editar», cuando la persona abogada haya revisado el texto. Con una invitación de esa organización, el registro pide la fecha de nacimiento; de quien es menor solo se guarda el día en que cumple 18 (`users.adult_on`). Al entrar da el correo de su madre, padre o tutor, y pasa esto:
   1. Sale el correo con el enlace a `permission.html`. Si no hay correo configurado, el enlace solo se ve en el panel, nunca en el campus.
   2. La familia lee y firma, o dice que no. El servidor guarda una copia de lo firmado, la versión y la fecha.
@@ -909,6 +914,8 @@ DELETE FROM d1_migrations WHERE name = '0025_organization_courses.sql';
 ALTER TABLE organization_invitations DROP COLUMN token;
 DELETE FROM d1_migrations WHERE name = '0026_invitation_links.sql';
 ```
+
+**Migración 0035** (`0035_team_growth.sql`). Agrega puestos, sedes, metas, manuales, seguimiento, pagos y suscripciones, y columnas en las tablas de organizaciones. No cambia lo que ya había. Deshacerla borra esos datos, también los pagos anotados: primero descarga los recibos. Las columnas nuevas pueden quedarse; la versión anterior del Worker no las usa.
 
 **Migración 0034** (`0034_chat_advisors.sql`). Agrega los asesores por turnos del chat de las organizaciones. Para deshacerla, primero la versión anterior del Worker y después, antes que la 0033:
 
