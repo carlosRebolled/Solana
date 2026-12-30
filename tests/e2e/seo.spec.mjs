@@ -260,6 +260,9 @@ test('el ícono de la pestaña es la flor de Solara, la misma del encabezado', a
     }, [icon.match(/href="(data:image\/png;base64,[^"]+)"/)[1], `data:image/png;base64,${flower}`]);
     // La del ícono va a 128 px (basta para una pestaña) y la de la marca a 512: solo cambian los bordes. Con otra flor la diferencia pasa de 200.
     expect(difference, 'silueta distinta a la de la marca').toBeLessThan(40);
+    // Va en un cuadro de esquinas redondeadas, no en un círculo.
+    expect(icon).toContain('<rect width="64" height="64" rx="9.6"');
+    expect(icon).not.toContain('<circle');
     // Todas las páginas lo usan.
     for (const name of readdirSync(resolve('site')).filter((file) => file.endsWith('.html'))) expect(readFileSync(resolve('site', name), 'utf8'), name).toMatch(/<link rel="icon" href="\.\/favicon\.svg"/);
 });
