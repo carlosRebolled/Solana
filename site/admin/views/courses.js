@@ -9,7 +9,8 @@ import { tr, inLang, lang, locale } from '../core/language.js';
 import { icon } from '../core/icons.js';
 import { courseReach } from '../core/course-reach.js';
 import { thumbUrl } from '../../js/photos.js';
-import { cardValues, catalogPreview, courseTrail } from './course-aids.js';
+import { courseTabs } from './surveys.js';
+import { cardValues, catalogPreview, courseTrail, qualityCard } from './course-aids.js';
 import { imagePicker } from './media.js';
 import { courseWorkBlock } from './coursework.js';
 import { CAPTION_LANGUAGES, languageName, learningBlocks } from './learning.js';
@@ -94,6 +95,7 @@ export function coursesPage({ courses, schools = [], filters: given = {}, canPri
     };
     const lackOptions = [['', tr('Todos', 'All')], ['algo', `${tr('Algo por completar', 'Something missing')} (${count({ falta: 'algo' })})`], ...Object.entries(MISSING).filter(([key]) => key !== 'precio' || canPrice).map(([key, text]) => [key, `${text} (${count({ falta: key })})`])];
     return `${head(tr('Cursos y clases', 'Courses and lessons'), canPrice ? tr('Crea cursos, sube sus videos, fija el precio y decide cuándo se publican.', 'Create courses, upload their videos, set the price and decide when to publish them.') : tr('Crea cursos, sube sus videos y decide cuándo se publican. El precio lo pone la administración.', 'Create courses, upload their videos and decide when to publish them. An administrator sets the price.'), `<button class="adm-btn" type="button" id="new-course">${tr('Nuevo curso', 'New course')}</button>`)}
+        ${courseTabs('')}
         ${filterBar({ label: tr('Buscar curso', 'Search courses'), hint: tr('Nombre o identificador del curso', 'Course name or ID'), q: filters.q, live: true, hidden: { estado: filters.estado },
         chips: [['', tr('Todos', 'All')], ...COURSE_STATUSES].map(([key, text]) => ({ href: listUrl('cursos', { ...filters, estado: key }), text, count: count({ estado: key }), on: filters.estado === key })),
         selects: `${filterSelect('falta', tr('Qué falta', 'What’s missing'), lackOptions, filters.falta)}${filterSelect('orden', tr('Orden', 'Sort by'), ORDERS, filters.orden)}`,
@@ -119,7 +121,9 @@ export const courseFields = (course, { schools, images, logos = [], canPrice = t
     ${field('description_en', tr('Descripción (inglés)', 'Description (English)'), course.description_en, { type: 'textarea', attrs: 'maxlength="2000"' })}
     ${field('description_es', tr('Descripción (español)', 'Description (Spanish)'), course.description_es, { type: 'textarea', attrs: 'maxlength="2000"' })}
     ${field('audience_en', tr('Para quién es (inglés)', 'Who it’s for (English)'), course.audience_en, { attrs: 'maxlength="400"' })}
-    ${field('audience_es', tr('Para quién es (español)', 'Who it’s for (Spanish)'), course.audience_es, { attrs: 'maxlength="400"' })}`, 'textos', true)}
+    ${field('audience_es', tr('Para quién es (español)', 'Who it’s for (Spanish)'), course.audience_es, { attrs: 'maxlength="400"' })}
+    ${field('skills_en', tr('Competencias (inglés)', 'Competencies (English)'), course.skills_en, { type: 'textarea', attrs: 'maxlength="2000" rows="4"', help: tr('Qué sabrá hacer quien lo termine: una por línea, hasta 12. Se ve en el campus.', 'What people will be able to do when they finish: one per line, up to 12. Shown in the campus.') })}
+    ${field('skills_es', tr('Competencias (español)', 'Competencies (Spanish)'), course.skills_es, { type: 'textarea', attrs: 'maxlength="2000" rows="4"' })}`, 'textos', true)}
     ${fieldGroup(tr('Publicación y precio', 'Publishing and price'), `${select('status', tr('Estado', 'Status'), statusOptions(course, canPrice), course.status ? courseState(course) : 'draft', { help: tr('Próximamente: se muestra sin precio, con «Avísame». Early Bird: se vende a precio anticipado y se abre el día del lanzamiento. Disponible: se vende y se ven sus clases. Borrador y archivado: no se muestran.', 'Coming soon: shown without a price, with “Notify me”. Early Bird: sold at an early price, and it opens on the launch date. Available: on sale, with its lessons open. Draft and Archived: not shown.') })}
     ${field('launch_date', tr('Fecha de lanzamiento', 'Launch date'), course.launch_date ?? '', { type: 'date', help: tr('Early Bird: obligatoria; ese día se abre el curso solo. Próximamente: fecha estimada (opcional). Disponible: no se usa.', 'Early Bird: required; the course opens on its own that day. Coming soon: estimated date (optional). Available: not used.') })}
     ${priceField('price', tr('Precio regular (USD)', 'Regular price (USD)'), course.price, canPrice, tr('Vacío = sin precio (no se vende). 0 = gratis. En Próximamente no se muestra.', 'Empty = no price (not for sale). 0 = free. It isn’t shown while the course is Coming soon.'))}
@@ -202,7 +206,7 @@ export function coursePage({ course, lessons, enrollments, completions }, option
         <section class="adm-card" id="course-team" data-part="equipo"><h2>${tr('Notas y pendientes del equipo', 'Team notes and to-dos')}</h2><div><p class="adm-muted">${tr('Cargando…', 'Loading…')}</p></div></section>`;
     return `${head(inLang(course), `${badge(courseState(course))}${saleNote(course) ? ` ${saleNoteHtml(course)}` : ''}`,
         `${canNotify && enrollments ? `<a class="adm-btn ghost" href="${noticeLink(course)}">${tr('Avisar a sus estudiantes', 'Notify the students')}</a>` : ''}${siteLink(course) ? `<a class="adm-btn ghost" href="${siteLink(course)}" target="_blank" rel="noopener">${tr('Ver en el sitio', 'View on the site')} ↗</a>` : previewLink(course)}<button class="adm-btn ghost" type="button" id="duplicate-course">${tr('Duplicar', 'Duplicate')}</button><button class="adm-btn danger" type="button" id="delete-course">${tr('Borrar', 'Delete')}</button>`,
-        `<a href="${esc(back)}">← ${tr('Cursos', 'Courses')}</a>`)}<div id="course-facts">${factRow(facts)}</div><div id="course-note">${warning}${lacking}</div>
+        `<a href="${esc(back)}">← ${tr('Cursos', 'Courses')}</a>`)}<div id="course-facts">${factRow(facts)}</div><div id="course-note">${warning}${lacking}${qualityCard(course, lessons, base)}</div>
         ${sections(tr('Partes del curso', 'Course sections'), base, [['textos', tr('Textos', 'Texts'), mark('textos')], ['publicacion', tr('Publicación y precio', 'Publishing and price'), mark('publicacion')], ['portada', tr('Portada y catálogo', 'Cover and catalog'), mark('portada')], ['clases', tr('Clases', 'Lessons'), `<span class="adm-count-soft">${lessons.length}</span>${mark('clases')}`], ...(canWork ? [['tareas', tr('Tareas', 'Assignments'), `<span class="adm-count-soft">${workCount}</span>`]] : []), ['equipo', tr('Notas del equipo', 'Team notes')]], content)}`;
 }
 

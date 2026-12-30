@@ -135,8 +135,8 @@ export const Order = {
                     AND NOT EXISTS (SELECT 1 FROM orders WHERE user_id = ?2 AND ${NOT_CHARGING} AND id IN (SELECT order_id FROM order_items WHERE course_id IN (SELECT value FROM json_each(?16))))`)
                 .bind(order.id, order.user_id, order.subtotal_cents, order.discount_cents, order.total_cents, order.currency, order.coupon_code, order.provider, buyer.name, buyer.email, buyer.country,
                     order.credits_used ?? 0, order.credits_value_cents ?? 0, order.terms_version ?? null, order.terms_accepted_at ?? null, JSON.stringify(items.map((item) => item.course_id))),
-            ...items.map((item) => db.prepare('INSERT INTO order_items (order_id, course_id, title, price_cents) SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM orders WHERE id = ?1)')
-                .bind(order.id, item.course_id, item.title, item.price_cents))
+            ...items.map((item) => db.prepare('INSERT INTO order_items (order_id, course_id, title, price_cents, extension) SELECT ?1, ?2, ?3, ?4, ?5 WHERE EXISTS (SELECT 1 FROM orders WHERE id = ?1)')
+                .bind(order.id, item.course_id, item.title, item.price_cents, item.extension ? 1 : 0))
         ]);
         return saved.meta.changes > 0;
     },

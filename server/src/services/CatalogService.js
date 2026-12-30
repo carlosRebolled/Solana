@@ -82,6 +82,7 @@ export async function ownCourses(env, user) {
     const courses = await Course.forUser(env.DB, user.id);
     return {
         guides: await Lesson.guidesFor(env.DB, courses.filter((course) => isStaff(user) || lessonsOpen(course)).map((course) => course.id)),
+        skills: Object.fromEntries(courses.filter((course) => course.skills_es || course.skills_en).map((course) => [course.id, pair(course.skills_es, course.skills_en)])),
         unavailable: courses.filter((course) => course.status === 'draft').map((course) => ({ id: course.id, title: [course.title_es, course.title_en] })),
         lessonVersions: Object.fromEntries(courses.map((course) => [course.id, course.lessons_version]))
     };

@@ -9,3 +9,14 @@ export const Posts = {
     duplicate: (postId) => request('POST', `/api/admin/posts/${id(postId)}/duplicate`),
     remove: (postId) => request('DELETE', `/api/admin/posts/${id(postId)}`)
 };
+
+// Biblioteca de fuentes y lo que dice Google de cada artículo.
+export const Sources = {
+    all: async () => (await request('GET', '/api/admin/sources')).sources,
+    save: (source, data) => request(source ? 'PUT' : 'POST', source ? `/api/admin/sources/${id(source.id)}` : '/api/admin/sources', data),
+    remove: (sourceId) => request('DELETE', `/api/admin/sources/${id(sourceId)}`)
+};
+export const Performance = {
+    of: (month) => request('GET', `/api/admin/performance${month ? `?month=${id(month)}` : ''}`),
+    save: (data) => request('PUT', '/api/admin/performance', data)
+};

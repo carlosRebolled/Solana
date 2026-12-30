@@ -3,6 +3,7 @@
 // La corre tests/run-e2e.mjs después de api-smoke.mjs, con la misma base de prueba.
 //   node server/tests/pages-smoke.mjs [http://127.0.0.1:8787]
 import assert from 'node:assert/strict';
+import { READY } from './support/editorial.mjs';
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -132,7 +133,7 @@ await step('buscadores: la página de un curso muestra lo que se cambió en el p
 });
 
 await step('buscadores: artículos publicados, borradores y mapa del sitio', async () => {
-    const post = { title_es: 'Aves de «altura»', title_en: 'Highland birds', topic: 'campo', excerpt_es: 'Resumen', body_es: 'Un texto con más de veinte caracteres.', body_en: 'More than twenty characters here.', seo_title_en: 'Birds & hills' };
+    const post = { ...READY, title_es: 'Aves de «altura»', title_en: 'Highland birds', topic: 'campo', excerpt_es: 'Resumen', body_es: 'Un texto con más de veinte caracteres.', body_en: 'More than twenty characters here.', seo_title_en: 'Birds & hills' };
     ok(await admin.call('POST', '/api/admin/posts', { id: `aves-${stamp}`, status: 'published', ...post }), 201);
     ok(await admin.call('POST', '/api/admin/posts', { id: `borrador-${stamp}`, status: 'draft', ...post }), 201);
     const { text } = await page(`/articles/aves-${stamp}`);

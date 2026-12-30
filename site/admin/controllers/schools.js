@@ -9,7 +9,7 @@ import { keepDraft } from '../core/drafts.js';
 import { tr, inLang } from '../core/language.js';
 
 export async function index({ el }) {
-    const [{ schools, paths }, courses, images, logos] = await Promise.all([Schools.all({ refresh: true }), Courses.all(), Media.images(), Media.logos()]);
+    const [{ schools, paths, finals }, courses, images, logos] = await Promise.all([Schools.all({ refresh: true }), Courses.all(), Media.images(), Media.logos()]);
     el.innerHTML = schoolsPage({ schools, paths, courses });
     bindRowMenus(el);
 
@@ -19,7 +19,7 @@ export async function index({ el }) {
         wide: true,
         onSubmit: async (data) => { await Schools.save(school, data); toast(tr('Escuela guardada.', 'School saved.')); refresh(); }
     })), `school:${school?.id ?? 'new'}`);
-    const editPath = (path) => ready(dialog(pathForm(path, { schools, paths, courses }), {
+    const editPath = (path) => ready(dialog(pathForm(path, { schools, paths, courses, finals }), {
         wide: true,
         onSubmit: async (data) => { await Paths.save(path, data); toast(tr('Ruta guardada.', 'Path saved.')); refresh(); }
     }), `path:${path?.id ?? 'new'}`);

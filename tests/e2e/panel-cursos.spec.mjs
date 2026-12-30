@@ -1,6 +1,7 @@
 // Hacer cursos y artículos en el panel: borradores que se guardan solos, artículos programados, duplicar y la ficha del curso.
 import { test, expect } from '@playwright/test';
 import { answerAsk } from './ask.mjs';
+import { fillEditorial } from './editorial.mjs';
 
 async function open(page, hash, role = 'admin') {
     await page.goto(`/admin.html?demo=${role}`);
@@ -74,6 +75,7 @@ test('artículo: se programa, se le cambia la fecha, se deja en borrador y se du
     await expect(box(page).locator('[data-says]')).toContainText('ya pasó');
     const day = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
     await field(page, 'publish_on').fill(day);
+    await fillEditorial(box(page).locator('form'));
     await box(page).locator('[type="submit"]').click();
     const row = page.locator('[data-post="tide-pools"]');
     await expect(row).toContainText('Programado');

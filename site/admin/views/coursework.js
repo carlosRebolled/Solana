@@ -71,7 +71,7 @@ export function courseWorkBlock(data, course, problem = '') {
 // Una tarea nueva, con los valores de entrada de cada tipo.
 export const blankWork = (kind) => ({
     id: null, kind, status: 'draft', title_es: '', title_en: '', instructions_es: '', instructions_en: '', lesson_id: null, due_kind: 'none', due_on: null, due_days: null, accept_late: true,
-    attempts: kind === 'quiz' ? 3 : null, pass_grade: null, show_answers: 'exhausted', allow_text: kind === 'written' || kind === 'field', allow_files: kind === 'written' || kind === 'field', file_types: kind === 'field' ? [...PHOTO_EXTENSIONS, 'pdf'] : [], questions: [], delivered: 0, drafts: 0
+    attempts: kind === 'quiz' ? 3 : null, pass_grade: null, show_answers: 'exhausted', allow_text: kind === 'written' || kind === 'field', allow_files: kind === 'written' || kind === 'field', file_types: kind === 'field' ? [...PHOTO_EXTENSIONS, 'pdf'] : [], questions: [], rubric: [], delivered: 0, drafts: 0
 });
 
 // Los archivos se eligen por familia: nadie piensa en «odt».
@@ -188,6 +188,17 @@ function deliveryPart(work) {
         <fieldset class="work-files" data-files ${work.allow_files ? '' : 'hidden'}><legend class="adm-label">${tr('Tipos de archivo que se aceptan', 'File types people can upload')}</legend>${FILE_GROUPS.map(([key, name, list]) => `<label class="adm-check"><input type="checkbox" data-files-of="${key}" ${chosen(list) ? 'checked' : ''}><span>${name}</span></label>`).join('')}</fieldset>`;
 }
 
+// ---------- Rúbrica ----------
+
+export const rubricTotal = (rubric) => plural(totalPoints(rubric.map((item) => ({ points: Number(item.points) || 0 }))), ...tr(['punto', 'puntos'], ['point', 'points']));
+export function rubricPart(work) {
+    const rubric = work.rubric ?? [];
+    return `<div class="adm-row-between"><h2>${tr('Rúbrica', 'Rubric')}</h2>${rubric.length ? `<span class="adm-muted adm-small" data-rubric-total>${rubricTotal(rubric)}</span>` : ''}</div>
+        <p class="adm-muted adm-small">${rubric.length ? tr('Al calificar pones los puntos de cada criterio y la nota sale sola, del 0 al 100. La persona la ve antes de entregar.', 'When grading, you give points for each criterion and the grade is worked out from 0 to 100. People see it before they submit.') : tr('Opcional. Sin rúbrica, la nota se pone directamente del 0 al 100.', 'Optional. Without a rubric, you enter the grade directly, from 0 to 100.')}</p>
+        ${rubric.length ? `<ol class="work-rubric">${rubric.map((item, index) => `<li data-criterion="${esc(item.id)}"><label class="adm-field"><span>${tr('Criterio (inglés)', 'Criterion (English)')}</span><input data-rubric-key="text_en" lang="en" maxlength="${LIMITS.criterion}" value="${esc(item.text_en)}"></label><label class="adm-field"><span>${tr('Criterio (español)', 'Criterion (Spanish)')}</span><input data-rubric-key="text_es" lang="es" maxlength="${LIMITS.criterion}" value="${esc(item.text_es)}"></label><label class="adm-field"><span>${tr('Puntos', 'Points')}</span><input type="number" data-rubric-key="points" min="1" max="${LIMITS.points}" step="1" inputmode="numeric" value="${esc(item.points)}"></label><button class="adm-btn ghost sm" type="button" data-criterion-off aria-label="${tr('Quitar el criterio', 'Remove criterion')} ${index + 1}">${tr('Quitar', 'Remove')}</button></li>`).join('')}</ol>` : ''}
+        ${rubric.length < LIMITS.criteria ? `<button class="adm-btn ghost sm" type="button" data-criterion-add>${tr('Agregar criterio', 'Add criterion')}</button>` : ''}`;
+}
+
 // ---------- Estado y ajustes ----------
 
 // Lo que impide publicar: [{ text, question, go }]. `go`: a qué campo lleva.
@@ -236,7 +247,7 @@ export function editorPage(work, { course, lessons, students, open, mode, opened
     <form id="work-form" class="work-editor" novalidate>
         <div class="work-main"><div class="work-langs" id="work-langs">${languageBar(work, mode)}</div>
             <section class="adm-card" id="work-texts">${textsPart(work, mode)}</section>
-            <section class="adm-card" id="work-body">${hasQuestions(work.kind) ? questionsPart(work, mode, opened) : deliveryPart(work)}</section></div>
+            <section class="adm-card" id="work-body">${hasQuestions(work.kind) ? questionsPart(work, mode, opened) : deliveryPart(work)}</section>${hasQuestions(work.kind) ? '' : `<section class="adm-card" id="work-rubric">${rubricPart(work)}</section>`}</div>
         <aside class="work-side"><section class="adm-card" id="work-status">${statusPart(work, { students, open })}</section><section class="adm-card" id="work-settings">${settingsPart(work, lessons)}</section></aside>
         <input type="hidden" name="questions" value="">
         <div class="adm-form-foot work-foot">${editorFoot(work)}</div></form>`;

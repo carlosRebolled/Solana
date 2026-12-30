@@ -6,6 +6,7 @@ import { currentUser, requireUser, takeAttempt, undoAttempt } from '../lib/auth.
 import { paypalEnabled } from '../lib/paypal.js';
 import { configuredProviders } from '../lib/oauth.js';
 import { Certificate, normalizeFolio } from '../models/Certificate.js';
+import { PathRecord } from '../models/PathRecord.js';
 import { User } from '../models/User.js';
 import { Coupon } from '../models/Coupon.js';
 import { Feedback } from '../models/Feedback.js';
@@ -151,6 +152,8 @@ export async function checkCoupon(request, env) {
 export async function verifyCertificate(request, env, { folio }) {
     const id = normalizeFolio(folio);
     const row = id && (await Certificate.find(env.DB, id));
+    const record = id && !row && (await PathRecord.find(env.DB, id));
+    if (record) return json({ certificate: PathRecord.toVerification(record) });
     if (!row) throw notFound('No encontramos un certificado con ese folio. Revisa que esté bien escrito.');
     return json({ certificate: Certificate.toVerification(row) });
 }

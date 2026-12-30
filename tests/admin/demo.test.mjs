@@ -1,6 +1,7 @@
 // Servidor de demostración del panel (site/admin/models/demo/): mismas rutas y permisos que la API
 // real, con datos de ejemplo en el navegador. Aquí se simula el navegador con un localStorage en memoria.
 import './es.mjs';
+import { READY } from '../../server/tests/support/editorial.mjs';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -121,7 +122,7 @@ test('blog: el colaborador escribe y publica, pero solo borra sus artículos', a
     const before = (await call('GET', '/api/admin/posts')).posts;
     assert.equal(before.length, 7, 'artículos de ejemplo: seis publicados y un borrador');
     await rejects(call('POST', '/api/admin/posts', { id: 'nota', title_es: 'Nota nueva', status: 'published', body_es: 'corto' }), 400, /al menos 20/);
-    await call('POST', '/api/admin/posts', { id: 'nota', title_es: 'Nota nueva', status: 'published', topic: 'campo', body_es: 'Un párrafo con suficiente texto.\n\n## Subtítulo\n\nOtro párrafo.' });
+    await call('POST', '/api/admin/posts', { ...READY, id: 'nota', title_es: 'Nota nueva', status: 'published', topic: 'campo', body_es: 'Un párrafo con suficiente texto.\n\n## Subtítulo\n\nOtro párrafo.' });
     const created = await call('GET', '/api/admin/posts/nota');
     assert.equal(created.author_id, 'demo-editor');
     assert.ok(created.published_at);
@@ -480,7 +481,7 @@ test('al cambiar de idioma, una respuesta guardada o un artículo de ejemplo que
     assert.deepEqual(await texts(), mine);
     // Lo mismo si la persona solo lo publicó.
     store.reset();
-    await call('PUT', '/api/admin/posts/libreta-de-campo', { ...await call('GET', '/api/admin/posts/libreta-de-campo'), status: 'published' });
+    await call('PUT', '/api/admin/posts/libreta-de-campo', { ...await call('GET', '/api/admin/posts/libreta-de-campo'), ...READY, status: 'published' });
     const published = await texts();
     assert.match(published.title_en, /^What to write down/);
     useLanguage('es');
@@ -515,7 +516,7 @@ test('basta con escribir uno de los dos idiomas: el que falta copia al otro', as
     await call('POST', '/api/admin/paths', { id: 'aves', title_en: 'Bird path' });
     const { schools, paths } = await call('GET', '/api/admin/schools');
     assert.deepEqual([both(schools.find((row) => row.id === 'aves')), both(paths.find((row) => row.id === 'aves'))], [['Bird school', 'Bird school'], ['Bird path', 'Bird path']]);
-    await call('POST', '/api/admin/posts', { id: 'nota', status: 'published', title_en: 'A note', body_en: 'Long enough to be published.' });
+    await call('POST', '/api/admin/posts', { ...READY, id: 'nota', status: 'published', title_en: 'A note', body_en: 'Long enough to be published.' });
     const { id } = await call('POST', '/api/admin/notifications', { key: 'en1', audience: 'user', email: 'ana.mora@ejemplo.test', title_en: 'Hello', body_en: 'Your lesson is ready.', link: 'none' });
     const { notification } = await call('GET', `/api/admin/notifications/${id}`);
     assert.deepEqual([...both(notification), notification.body_es], ['Hello', 'Hello', 'Your lesson is ready.']);

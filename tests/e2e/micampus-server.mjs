@@ -45,7 +45,7 @@ const siteData = () => ({
 export async function mockServer(page, options = {}) {
     const server = {
         user: { ...student }, enrollments: [owned('campo')], purchases: [paid('campo')], state: {}, unavailable: [], rewards: { balance: 0, history: [], reviewed: [], earned: {} },
-        certificates: [], site: siteData(), routes: {}, status: {}, offline: false, calls: [], notices: [], chatUnread: 0, ...options
+        expired: [], certificates: [], site: siteData(), routes: {}, status: {}, offline: false, calls: [], notices: [], chatUnread: 0, ...options
     };
     // La bandeja: lo borrado se guarda aparte, como en el servidor, para poder deshacer.
     const hidden = new Set();
@@ -67,12 +67,13 @@ export async function mockServer(page, options = {}) {
         return { ok: true, unread: unread() };
     };
     const account = () => (server.user
-        ? { user: server.user, enrollments: server.enrollments, purchases: server.purchases, state: server.state, unavailable: server.unavailable, archivedCourses: { courses: [], englishCourses: {} }, rewards: server.rewards, organizations: server.organizations ?? [], notifications: { unread: unread() }, chat: { unread: server.chatUnread } }
+        ? { user: server.user, enrollments: server.enrollments, purchases: server.purchases, state: server.state, unavailable: server.unavailable, expired: server.expired, archivedCourses: { courses: [], englishCourses: {} }, rewards: server.rewards, organizations: server.organizations ?? [], notifications: { unread: unread() }, chat: { unread: server.chatUnread } }
         : { user: null });
     const answers = {
         'GET /api/site-data': () => server.site,
         'GET /api/me': account,
         'GET /api/me/certificates': () => ({ certificates: server.certificates }),
+        'GET /api/me/completion': () => server.completion ?? { paths: [], records: [], surveys: [] },
         'GET /api/posts': () => ({ posts: [] }),
         'POST /api/auth/logout': () => ({ ok: true })
     };

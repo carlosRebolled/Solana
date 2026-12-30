@@ -3,6 +3,7 @@
 // Crea cuentas de prueba con correos @example.test, pedidos simulados y archivos, y cambia ajustes e imágenes: nunca se
 // apunta a producción. Contra otro servidor local, primero revisa que esté preparado (ver missingSetup).
 import assert from 'node:assert/strict';
+import { READY } from './support/editorial.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -645,7 +646,7 @@ await step('blog: el admin escribe; el sitio solo muestra lo publicado', async (
     assert.equal((await admin.call('GET', `/api/admin/posts/${id}`)).status, 200, 'en el panel sí');
     const bad = await admin.call('PUT', `/api/admin/posts/${id}`, { title_es: 'X', status: 'published' });
     assert.equal(bad.status, 400);
-    const ok = await admin.call('PUT', `/api/admin/posts/${id}`, { title_es: 'Publicado de prueba', status: 'published', topic: 'educacion', course_id: 'campo', body_es: 'Un texto con más de veinte caracteres.' });
+    const ok = await admin.call('PUT', `/api/admin/posts/${id}`, { ...READY, title_es: 'Publicado de prueba', status: 'published', topic: 'educacion', course_id: 'campo', body_es: 'Un texto con más de veinte caracteres.' });
     assert.equal(ok.status, 200, JSON.stringify(ok.data));
     const list = (await anon.call('GET', '/api/posts')).data.posts;
     const found = list.find((post) => post.id === id);
@@ -675,7 +676,7 @@ await step('el editor gestiona el catálogo pero no ventas ni personas', async (
     assert.equal(put.status, 200, JSON.stringify(put.data));
     assert.equal((await admin.call('GET', '/api/admin/courses/campo')).data.course.price, 39, 'el precio no cambió');
     // Blog: escribe y publica; no borra artículos ajenos.
-    const post = await editor.call('POST', '/api/admin/posts', { id: `nota-${stamp}`, title_es: 'Nota del equipo', status: 'published', topic: 'campo', body_es: 'Texto suficiente para publicar.\n\n## Detalle\n\nMás texto.' });
+    const post = await editor.call('POST', '/api/admin/posts', { ...READY, id: `nota-${stamp}`, title_es: 'Nota del equipo', status: 'published', topic: 'campo', body_es: 'Texto suficiente para publicar.\n\n## Detalle\n\nMás texto.' });
     assert.equal(post.status, 201, JSON.stringify(post.data));
     const foreign = await editor.call('DELETE', `/api/admin/posts/blog-${stamp}`);
     assert.equal(foreign.status, 403);

@@ -12,10 +12,12 @@ import { Courses } from '../models/catalog.js';
 import { composeMail } from './mails.js';
 import { tr } from '../core/language.js';
 import { saveFile } from '../../js/save-file.js';
+import { goalsPage } from './goals.js';
 import { ordersPage, orderDetail, orderQuery, refundForm, couponsPage, couponForm, ORDER_FILTERS } from '../views/sales.js';
 
 export async function orders({ el, query }) {
     startList(el, tr('Pedidos', 'Orders'));
+    if (query.get('ver') === 'metas') return goalsPage({ el, query });
     const filters = readFilters(query, ORDER_FILTERS);
     const [data, courses, csv] = await Promise.all([Orders.search({ ...orderQuery(filters), page: Number(query.get('page')) || 1 }), Courses.all(), exportUrl('orders', orderQuery(filters))]);
     el.innerHTML = ordersPage({ data, filters, courses, exportUrl: csv });

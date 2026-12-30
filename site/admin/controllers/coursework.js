@@ -10,7 +10,7 @@ import { sessionEnded } from '../core/events.js';
 import { inLang, lang, tr } from '../core/language.js';
 import { Courses } from '../models/catalog.js';
 import { Assignments } from '../models/coursework.js';
-import { blankWork, courseWorkBlock, editorFoot, editorHead, editorLink, editorPage, languageBar, missingOf, MODES, pasteExample, pasteForm, pasteResult, previewBox, previewSheet, questionMarks, questionTitle, questionsPart, statusPart, textsPart, typesOfGroups } from '../views/coursework.js';
+import { blankWork, courseWorkBlock, editorFoot, editorHead, editorLink, editorPage, languageBar, missingOf, MODES, pasteExample, pasteForm, pasteResult, previewBox, previewSheet, questionMarks, questionTitle, questionsPart, rubricPart, rubricTotal, statusPart, textsPart, typesOfGroups } from '../views/coursework.js';
 
 const people = (total) => plural(total, ...tr(['persona', 'personas'], ['person', 'people']));
 
@@ -197,6 +197,12 @@ export async function editor({ el, id: courseId, taskId, query }) {
     function write(event) {
         const { target } = event;
         if (!target.closest || target.type === 'hidden' || target === form) return;
+        const criterion = work.rubric?.find((item) => item.id === target.closest('[data-criterion]')?.dataset.criterion);
+        if (criterion) {
+            criterion[target.dataset.rubricKey] = target.type === 'number' ? Number(target.value) || '' : target.value;
+            part('[data-rubric-total]').textContent = rubricTotal(work.rubric);
+            return refresh();
+        }
         const question = work.questions.find((item) => item.id === target.closest('.work-q')?.dataset.id);
         if (question && !('type' in target.dataset)) writeQuestion(question, target);
         else if (target.dataset.filesOf) work.file_types = typesOfGroups([...form.querySelectorAll('[data-files-of]:checked')].map((input) => input.dataset.filesOf));
@@ -255,6 +261,8 @@ export async function editor({ el, id: courseId, taskId, query }) {
         const question = work.questions[at];
         if (data.mode) return setMode(data.mode);
         if (data.go) return go({ go: data.go, question: Number(data.goQuestion) || null });
+        if ('criterionAdd' in data) { work.rubric = [...(work.rubric ?? []), { id: `n${Date.now().toString(36)}`, text_en: '', text_es: '', points: 10 }]; part('#work-rubric').innerHTML = rubricPart(work); part('#work-rubric li:last-child input').focus(); return touched(); }
+        if ('criterionOff' in data) { const gone = button.closest('li').dataset.criterion; work.rubric = work.rubric.filter((item) => item.id !== gone); part('#work-rubric').innerHTML = rubricPart(work); part('[data-criterion-add]').focus(); return touched(); }
         if (data.add) return add([blankQuestion(data.add, work.kind)]);
         if ('paste' in data) return openPaste();
         if ('preview' in data) return openPreview();

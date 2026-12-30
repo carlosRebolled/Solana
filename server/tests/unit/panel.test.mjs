@@ -1,5 +1,6 @@
 // Panel de administración en el servidor: búsquedas, exportaciones, interesados por avisar, blog, archivos del sitio,
 // convenios y datos que no se aceptan.
+import { READY } from '../support/editorial.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createEnv, seed } from '../support/fakes.mjs';
@@ -222,7 +223,7 @@ test('interesados: el inicio dice a cuántos falta avisar de un curso que ya se 
 test('artículo: textos para buscadores, texto de la imagen y fuentes llegan al sitio', async () => {
     const env = await panel();
     const body = {
-        id: 'aves', title_es: 'Aves de altura', body_es: 'Un texto con más de veinte caracteres.', status: 'published',
+        ...READY, seo_title_en: '', id: 'aves', title_es: 'Aves de altura', body_es: 'Un texto con más de veinte caracteres.', status: 'published',
         seo_title_es: 'Aves de Costa Rica', seo_description_es: 'Qué mirar en el bosque.', image_alt_es: 'Un quetzal', sources: 'Guía de aves\nhttps://example.test/aves'
     };
     await call(env, PostController.store, { method: 'POST', body });

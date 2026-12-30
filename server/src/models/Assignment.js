@@ -2,9 +2,9 @@
 // como las espera site/js/coursework-rules.js.
 import { STAFF_WAITING } from './Submission.js';
 
-const parse = (row) => (row ? { ...row, questions: JSON.parse(row.questions), file_types: JSON.parse(row.file_types) } : null);
-const FIELDS = ['lesson_id', 'kind', 'status', 'title_es', 'title_en', 'instructions_es', 'instructions_en', 'due_kind', 'due_on', 'due_days', 'accept_late', 'attempts', 'pass_grade', 'show_answers', 'allow_text', 'allow_files', 'file_types', 'questions'];
-const stored = (data, field) => (['questions', 'file_types'].includes(field) ? JSON.stringify(data[field]) : data[field]);
+const parse = (row) => (row ? { ...row, questions: JSON.parse(row.questions), file_types: JSON.parse(row.file_types), rubric: JSON.parse(row.rubric) } : null);
+const FIELDS = ['lesson_id', 'kind', 'status', 'title_es', 'title_en', 'instructions_es', 'instructions_en', 'due_kind', 'due_on', 'due_days', 'accept_late', 'attempts', 'pass_grade', 'show_answers', 'allow_text', 'allow_files', 'file_types', 'questions', 'rubric'];
+const stored = (data, field) => (['questions', 'file_types', 'rubric'].includes(field) ? JSON.stringify(data[field]) : data[field]);
 // Con lo que hace falta para saber si el curso está abierto y después de qué clase va.
 const WITH_COURSE = `SELECT a.*, l.position AS lesson, c.title_es AS course_title, c.title_en AS course_title_en, c.status AS course_status, c.launch_date, c.price_cents, c.early_price_cents
     FROM assignments a JOIN courses c ON c.id = a.course_id LEFT JOIN lessons l ON l.id = a.lesson_id`;

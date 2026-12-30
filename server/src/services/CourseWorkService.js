@@ -15,9 +15,10 @@ import { Notification } from '../models/Notification.js';
 import { Submission } from '../models/Submission.js';
 import { SubmissionFile } from '../models/SubmissionFile.js';
 import { assignmentRequest, gradeRequest } from '../requests/coursework.js';
-import { LIMITS, PROBLEMS, byDue, cleanAnswers, cleanMarks, cleanText, deliveryProblem, detailView, draftView, fileProblem, fileView, gradeAnswers, hasQuestions, isPast, maxPoints, progressOf, summaryView } from '../../../site/js/coursework-rules.js';
+import { LIMITS, PROBLEMS, byDue, cleanAnswers, cleanMarks, cleanText, deliveryProblem, detailView, draftView, fileProblem, fileView, gradeAnswers, gradeRubric, hasQuestions, isPast, maxPoints, progressOf, summaryView } from '../../../site/js/coursework-rules.js';
 import { User } from '../models/User.js';
 import { notice } from './NotificationService.js';
+import { issuePathRecords } from './CompletionService.js';
 import { issueCertificates } from './CertificateService.js';
 import * as say from '../views/notifications.js';
 
@@ -286,7 +287,7 @@ export async function teamSubmission(env, staff, id, filters = { status: 'pendin
     const quiz = assignment.kind === 'quiz';
     return {
         submission: { ...visibleTo(staff, listed), text: row.body, answers: row.answers, questions: row.questions ?? [], marks: row.marks, feedback: row.feedback, results: quiz ? gradeAnswers(row.questions, row.answers, row.marks).results : null, files: files.map(fileView) },
-        assignment: { id: assignment.id, status: assignment.status, instructions_es: assignment.instructions_es, instructions_en: assignment.instructions_en, pass_grade: assignment.pass_grade, lesson: assignment.lesson },
+        assignment: { id: assignment.id, status: assignment.status, instructions_es: assignment.instructions_es, instructions_en: assignment.instructions_en, pass_grade: assignment.pass_grade, rubric: assignment.rubric, lesson: assignment.lesson },
         // Las demás entregas de la persona en esta tarea, de la más nueva a la más vieja.
         history: sent.filter((item) => item.id !== id).reverse().map(({ id: other, number, attempt, status, submitted_at, graded_at, grade, late, feedback }) => ({ id: other, number, attempt, status, submitted_at, graded_at, grade, late: Boolean(late), feedback })),
         can_review: quiz || sent.at(-1).id === id, can_return: !quiz && sent.at(-1).id === id, ...around
@@ -307,6 +308,10 @@ export async function reviewSubmission(env, staff, id, { action, points, feedbac
         const result = gradeAnswers(row.questions, row.answers, review.marks);
         if (result.pending.length) throw badRequest('Falta poner los puntos de alguna pregunta abierta.', { field: 'points', reason: 'marks', questions: result.pending });
         Object.assign(review, { points: result.points, grade: result.grade });
+    } else if (action === 'grade' && assignment.rubric.length) {
+        const result = gradeRubric(assignment.rubric, points);
+        if (result.pending.length) throw badRequest('Falta poner los puntos de algún criterio.', { field: 'points', reason: 'marks', questions: result.pending });
+        Object.assign(review, { marks: { rubric: result.rows }, points: result.grade, grade: result.grade });
     } else if (action === 'grade' && assignment.kind !== 'questionnaire') {
         const grade = gradeRequest(points);
         Object.assign(review, { points: grade, grade });
@@ -328,5 +333,7 @@ export async function reviewSubmission(env, staff, id, { action, points, feedbac
         throw conflict('La persona ya entregó una versión nueva de este trabajo. Revisa esa.');
     }
     if (quiz && review.status === 'graded') await issueCertificates(env, await User.find(env.DB, row.user_id));
+    // Aprobar la evaluación final de una ruta emite su constancia.
+    if (review.status === 'graded') await issuePathRecords(env, await User.find(env.DB, row.user_id));
     return { row, assignment, review };
 }

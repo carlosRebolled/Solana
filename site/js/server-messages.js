@@ -47,6 +47,21 @@ const ENGLISH = {
     'El boletín no se puede enviar desde este servidor: los correos automáticos están apagados.': 'The newsletter can’t be sent from this server: automatic emails are turned off.',
     'Solicitud no encontrada.': 'Request not found.',
     'Marca la casilla para que podamos escribirte.': 'Tick the box so we can email you.',
+    'Fuente no encontrada.': 'Source not found.',
+    'Escribe la dirección completa, con https://.': 'Enter the full address, with https://.',
+    'Elige un mes que ya empezó.': 'Choose a month that has already started.',
+    'Ese archivo no es el de páginas de Search Console. Debe traer clics, impresiones y posición.': 'That isn’t the Search Console pages file. It should include clicks, impressions and position.',
+    'El archivo no trae ningún artículo del blog.': 'The file doesn’t include any blog posts.',
+    'Falta poner los puntos de algún criterio.': 'Some criteria still need points.',
+    'Escribe hasta 12 competencias, una por línea.': 'Write up to 12 competencies, one per line.',
+    'Contesta las tres preguntas, del 1 al 5.': 'Answer the three questions, from 1 to 5.',
+    'La encuesta se contesta al terminar el curso.': 'You can answer the survey once you finish the course.',
+    'La evaluación final debe ser una tarea con nota de uno de los cursos de la ruta.': 'The final assessment must be a graded assignment from one of the path’s courses.',
+    'Institución no encontrada.': 'Institution not found.',
+    'Ese mensaje ya tiene seguimiento.': 'That message is already being followed up.',
+    'Ese mes no es válido.': 'That month isn’t valid.',
+    'Escribe la fecha del próximo paso.': 'Enter the date of the next step.',
+    'Elige a alguien del equipo.': 'Choose someone on the team.',
     ...Object.fromEntries(Object.values(PROBLEMS)), // tareas de los cursos (coursework-rules.js)
     // Organizaciones
     'Organización no encontrada.': 'Organization not found.',
@@ -287,6 +302,9 @@ const ENGLISH = {
     'Artículo no encontrado.': 'Post not found.',
     'Ya existe un artículo con ese identificador.': 'There is already a post with that identifier.',
     'El curso relacionado no existe.': 'The related course doesn’t exist.',
+    'Escribe la palabra clave principal.': 'Enter the main keyword.', 'Agrega al menos una fuente.': 'Add at least one source.', 'Elige la calidad de la evidencia.': 'Choose the quality of the evidence.',
+    'Escribe el título para buscadores.': 'Enter the title for search engines.', 'Escribe la descripción para buscadores.': 'Enter the description for search engines.', 'Describe qué se ve en la portada.': 'Describe what the cover shows.',
+    'Para publicar, alguien del equipo tiene que leer el artículo y aprobarlo.': 'To publish, someone on the team has to read the post and approve it.',
     'Para publicar, escribe el texto del artículo (al menos 20 caracteres).': 'To publish, write the text of the post (at least 20 characters).',
     'Solo puedes borrar los artículos que escribiste.': 'You can only delete posts you wrote.',
     // Imágenes, logos, videos y archivos
@@ -479,6 +497,8 @@ const people = (one, many, rest) => (match, total) => (total === '1' ? `1 person
 // Los que llevan un dato adentro ($1, $2…, o una función si cambia entre uno y varios).
 const PATTERNS = [
     ...NOTE_PATTERNS,
+    [/^Esa dirección ya está en la biblioteca: «(.+)»\.$/, 'That address is already in the library: “$1”.'],
+    [/^El texto se parece un (\d+) % a «(.+)»\. Cámbialo antes de publicarlo\.$/, 'The text is $1% similar to “$2”. Change it before publishing.'],
     [/^Falta el campo «(.+)»\.$/, 'The “$1” field is missing.'],
     [/^El campo «(.+)» no es válido\.$/, 'The “$1” field is not valid.'],
     [/^(\d+) personas? tienen? asignado un curso que quitaste de la ruta y dejar(?:á|án) de verlo\. Su avance se conserva\. ¿Quitarlo\?$/, (match, total) => `${total === '1' ? '1 person has' : `${total} people have`} been assigned a course you removed from the track and will no longer see it. Their progress is kept. Remove it?`],

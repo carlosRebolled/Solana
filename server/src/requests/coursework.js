@@ -2,7 +2,7 @@
 import { badRequest, HttpError } from '../lib/http.js';
 import { bilingual, integer, oneOf, onOff, text, version } from '../lib/validate.js';
 import { QUEUE_STATUSES } from '../models/Submission.js';
-import { ASSIGNMENT_STATUSES, DUE_KINDS, FILE_TYPES, KINDS, LIMITS, PROBLEMS, SHOW_ANSWERS, assignmentProblems, cleanFileName, cleanQuestions, hasQuestions } from '../../../site/js/coursework-rules.js';
+import { ASSIGNMENT_STATUSES, DUE_KINDS, FILE_TYPES, KINDS, LIMITS, PROBLEMS, SHOW_ANSWERS, assignmentProblems, cleanFileName, cleanQuestions, cleanRubric, hasQuestions } from '../../../site/js/coursework-rules.js';
 import { looksLikeFile, looksLikeImage } from './uploads.js';
 
 export const MAX_ASSIGNMENT_BODY = 512 * 1024;
@@ -45,7 +45,7 @@ export function assignmentRequest(body, { current = null, lessons = [] } = {}) {
         pass_grade: kind === 'questionnaire' ? null : integer(all.pass_grade, { field: 'pass_grade', min: 1, max: 100, nullable: true }),
         show_answers: kind === 'quiz' ? oneOf(all.show_answers, SHOW_ANSWERS, { field: 'show_answers' }) : 'submit',
         allow_text: work ? onOff(all.allow_text, { field: 'allow_text' }) : 0, allow_files: work ? onOff(all.allow_files, { field: 'allow_files' }) : 0,
-        file_types: work ? Object.keys(FILE_TYPES).filter((ext) => all.file_types.includes(ext)) : [], questions: cleanQuestions(all.questions, kind)
+        file_types: work ? Object.keys(FILE_TYPES).filter((ext) => all.file_types.includes(ext)) : [], questions: cleanQuestions(all.questions, kind), rubric: cleanRubric(all.rubric, kind)
     };
     if (data.questions.length > LIMITS.questions) throw badRequest(PROBLEMS.questions_many[0], { field: 'questions' });
     if (data.status === 'published') ensurePublishable(data);
@@ -59,7 +59,8 @@ export function orderRequest(body, current) {
     return ids;
 }
 
-// { action, points, feedback, version }. `points`: la nota del 0 al 100 o, en un quiz, { id de la pregunta abierta: puntos }.
+// { action, points, feedback, version }. `points`: la nota del 0 al 100 o, en un quiz, { id de la pregunta abierta: puntos }; con
+// rúbrica, { id del criterio: puntos }.
 export function reviewRequest(body) {
     const action = oneOf(body.action, ['grade', 'return'], { field: 'action' });
     const feedback = text(body.feedback, { field: 'feedback', max: LIMITS.feedback }).replace(/\r\n?/g, '\n');

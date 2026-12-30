@@ -6,7 +6,11 @@ import { authorize } from '../../policies/StaffPolicy.js';
 import { Coupon } from '../../models/Coupon.js';
 import { Order } from '../../models/Order.js';
 import { refundFromPanel } from '../../services/OrderService.js';
-import { couponRequest, couponCodeRequest, refundRequest, incomeRequest } from '../../requests/sales.js';
+import { IncomeGoal } from '../../models/IncomeGoal.js';
+import { LearningPath } from '../../models/LearningPath.js';
+import { monthIncome } from '../../../../site/js/income-goals.js';
+import { moveMonth, thisMonth } from '../../../../site/js/months.js';
+import { couponRequest, couponCodeRequest, refundRequest, incomeRequest, goalsRequest, monthParam } from '../../requests/sales.js';
 import { pageRequest } from '../../requests/site.js';
 import { orderListRequest } from '../../requests/lists.js';
 import { noteInEnglish } from '../../views/messages.js';
@@ -72,6 +76,23 @@ export async function income(request, env) {
     const orders = await Order.incomeLines(env.DB, range);
     await audit(env, request, user, 'export', 'income', { rows: orders.length, from: range.from, to: range.to });
     return json({ from: range.from, to: range.to, orders });
+}
+
+// Ingresos de un mes contra las metas que escribió la administración.
+export async function goals(request, env) {
+    await authorize(env, request, 'sales');
+    const month = monthParam(new URL(request.url).searchParams.get('month') || thisMonth());
+    const [orders, payments, paths, targets] = await Promise.all([
+        Order.incomeLines(env.DB, { fromIso: `${month}-01T06:00:00.000Z`, beforeIso: `${moveMonth(month, 1)}-01T06:00:00.000Z` }), IncomeGoal.organizationPayments(env.DB, month), LearningPath.all(env.DB), IncomeGoal.find(env.DB, month)
+    ]);
+    return json({ month, income: monthIncome({ orders, payments, paths, month }), goals: targets });
+}
+export async function saveGoals(request, env, { month }) {
+    const user = await authorize(env, request, 'sales');
+    const data = goalsRequest(await readJson(request));
+    await IncomeGoal.save(env.DB, monthParam(month), data, user.id, new Date().toISOString());
+    await audit(env, request, user, 'goal.save', month, data);
+    return json({ ok: true });
 }
 
 export async function showOrder(request, env, { id }) {

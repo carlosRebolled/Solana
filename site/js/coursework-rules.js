@@ -17,7 +17,7 @@ export const SHOW_ANSWERS = ['exhausted', 'never'];
 export const hasQuestions = (kind) => kind === 'quiz' || kind === 'questionnaire';
 
 export const LIMITS = {
-    questions: 40, options: 10, accepted: 20, points: 100, attempts: 10,
+    questions: 40, criteria: 8, criterion: 160, options: 10, accepted: 20, points: 100, attempts: 10,
     title: 160, instructions: 8000, question: 600, option: 300, explain: 1000, scaleLabel: 60,
     short: 200, open: 6000, text: 60_000, feedback: 4000,
     files: 5, fileSize: 20 * 1024 * 1024, fileName: 120
@@ -264,6 +264,20 @@ export function gradeAnswers(questions, answers, marks = {}) {
     const points = round(Object.values(results).reduce((sum, result) => sum + (result.points ?? 0), 0));
     return { points, max, grade: pending.length || !max ? null : gradeOf(points, max), pending, results };
 }
+// ---------- Rúbrica (trabajo escrito y actividad de campo) ----------
+
+// Los criterios con que se califica: { id, text_es, text_en, points }. Uno sin texto se descarta. Sin rúbrica, la nota se pone directa.
+export const cleanRubric = (value, kind) => (hasQuestions(kind) || !Array.isArray(value) ? [] : withIds(value.filter((item) => item && typeof item === 'object')
+    .map((item) => ({ id: item.id, ...both(item, 'text', LIMITS.criterion), points: Math.max(1, pointsOf(item.points, 10)) })).filter((item) => item.text_es).slice(0, LIMITS.criteria), 'c'));
+// Los puntos que puso una persona del equipo, con una copia de cada criterio: { rows, points, max, grade, pending }. La nota va del 0 al 100.
+export function gradeRubric(rubric, given = {}) {
+    const rows = rubric.map((item) => ({ ...item, got: mark(given?.[item.id], item.points) ?? null }));
+    const pending = rows.filter((row) => row.got === null).map((row) => row.id);
+    const points = round(rows.reduce((sum, row) => sum + (row.got ?? 0), 0));
+    const max = totalPoints(rows);
+    return { rows, points, max, pending, grade: pending.length ? null : gradeOf(points, max) };
+}
+
 export const gradeOf = (points, max) => Math.min(100, Math.max(0, Math.round((points / max) * 100)));
 export const cleanMarks = (questions, marks) => Object.fromEntries(questions.filter((question) => !isAutomatic(question)).map((question) => [question.id, mark(marks?.[question.id], question.points || 0)]).filter(([, value]) => value !== null));
 
@@ -376,7 +390,7 @@ export function deliveredView(assignment, row, files, show) {
     const questions = row.questions ?? [];
     return {
         id: row.id, number: row.number, attempt: row.attempt, status: row.status, submittedAt: row.submitted_at, late: Boolean(row.late),
-        grade: graded ? row.grade : null, points: graded ? row.points : null, maxPoints: row.max_points, passed: graded && row.grade !== null && assignment.pass_grade ? row.grade >= assignment.pass_grade : null,
+        grade: graded ? row.grade : null, rubric: graded ? row.marks?.rubric ?? [] : [], points: graded ? row.points : null, maxPoints: row.max_points, passed: graded && row.grade !== null && assignment.pass_grade ? row.grade >= assignment.pass_grade : null,
         feedback: row.status === 'submitted' ? '' : row.feedback, gradedAt: row.graded_at, text: row.body, answers: row.answers, files: files.map(fileView), questions: publicQuestions(questions),
         results: quiz && show ? gradeAnswers(questions, row.answers, row.marks).results : null, solutions: quiz && show ? solutions(questions) : null
     };
@@ -387,7 +401,7 @@ export function detailView(assignment, progress, { lesson = null, filesOf = () =
     const show = revealed(assignment, progress);
     return {
         assignment: {
-            ...summaryView(assignment, progress, { lesson }), ...(preview ? { pending: false, canWork: false } : {}), instructionsEs: assignment.instructions_es, instructionsEn: assignment.instructions_en, allowText: Boolean(assignment.allow_text), allowFiles: Boolean(assignment.allow_files),
+            ...summaryView(assignment, progress, { lesson }), ...(preview ? { pending: false, canWork: false } : {}), instructionsEs: assignment.instructions_es, instructionsEn: assignment.instructions_en, rubric: assignment.rubric ?? [], allowText: Boolean(assignment.allow_text), allowFiles: Boolean(assignment.allow_files),
             fileTypes: allowedTypes(assignment), maxFiles: LIMITS.files, maxFileSize: LIMITS.fileSize, showAnswers: assignment.show_answers, questionsVersion: assignment.questions_version, questionList: publicQuestions(assignment.questions)
         },
         // Un cambio a medias de algo que el equipo ya calificó no se muestra: ya no se puede entregar.

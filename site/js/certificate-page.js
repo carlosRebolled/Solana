@@ -4,6 +4,7 @@
 import { backend } from './backend.js';
 import { courses, englishCourses, demoAccount, pageHref } from './data.js';
 import { $, tr, t, esc, lang, onLanguage, readProgress } from './ui.js';
+import { skillLines } from './course-quality.js';
 import { displayName } from './profile.js';
 import { normalizeFolio, demoFolio, isDemoFolio, verifyCertificate, verifyUrl } from './certificates.js';
 
@@ -40,6 +41,24 @@ async function check() {
     $('verify-result')?.focus();
 }
 
+// La constancia de competencias de una ruta: cursos, evaluación y lo que la persona sabe hacer.
+function recordView(c) {
+    const both = (row, name) => tr(row[`${name}_es`] || row[`${name}_en`], row[`${name}_en`] || row[`${name}_es`]);
+    const skills = c.courses.flatMap((course) => skillLines(both(course, 'skills')));
+    return `<div class="verify-result ${c.valid ? 'is-good' : 'is-bad'}" id="verify-result" tabindex="-1" role="status">
+        <h2>${c.valid ? tr('Constancia auténtica', 'Genuine record') : tr('Constancia anulada', 'Revoked record')}</h2><p>${c.valid ? tr('Solara emitió esta constancia de competencias y es válida.', 'This competency record was issued by Solara and is valid.') : tr('Solara emitió esta constancia, pero la anuló. Ya no es válida.', 'Solara issued this record but revoked it. It is no longer valid.')}</p>
+        <dl class="verify-facts">
+            <div><dt>${tr('Otorgada a', 'Awarded to')}</dt><dd>${esc(c.name)}</dd></div>
+            <div><dt>${tr('Ruta', 'Path')}</dt><dd>${esc(tr(c.titleEs, c.titleEn))}</dd></div>
+            <div><dt>${tr('Cursos terminados', 'Courses completed')}</dt><dd>${c.courses.map((course) => esc(both(course, 'title'))).join('<br>')}</dd></div>
+            <div><dt>${tr('Evaluación final aprobada', 'Final assessment passed')}</dt><dd>${esc(tr(c.evaluationEs, c.evaluationEn))}</dd></div>
+            ${skills.length ? `<div><dt>${tr('Competencias', 'Competencies')}</dt><dd>${skills.map(esc).join('<br>')}</dd></div>` : ''}
+            <div><dt>${tr('Fecha de emisión', 'Issue date')}</dt><dd>${day(c.issuedAt)}</dd></div>
+            <div><dt>${tr('Folio', 'Number')}</dt><dd class="verify-folio">${esc(c.folio)}</dd></div>
+        </dl>
+        <p class="verify-note">${tr('Confirma que la persona terminó los cursos de la ruta y aprobó un trabajo que calificó el equipo de Solara. No es un título oficial ni una acreditación profesional.', 'It confirms the person finished the path’s courses and passed an assessment graded by the Solara team. It is not an official degree or a professional accreditation.')}</p></div>`;
+}
+
 function resultView() {
     if (!result) return '';
     if (result.state === 'loading') return `<p class="verify-result" role="status">${tr('Revisando el folio…', 'Checking the number…')}</p>`;
@@ -50,6 +69,7 @@ function resultView() {
             ${backend ? '' : `<p>${tr('Esta es la versión de demostración: solo se pueden revisar los folios de ejemplo (SFS-DEMO-…) de los cursos que la cuenta de demostración terminó en este navegador.', 'This is the demo: only the sample numbers (SFS-DEMO-…) of the courses the demo account finished in this browser can be checked.')}</p>`}</div>`;
     }
     const c = result.certificate;
+    if (c.kind === 'path') return recordView(c);
     // El curso puede haber salido del catálogo: entonces no hay a dónde llevar.
     const course = courses.find((item) => item.id === c.course && !item.archived);
     const status = {
@@ -76,6 +96,7 @@ let drawing = 0;
 async function drawCertificate() {
     const box = root.querySelector('.verify-paper');
     const c = result.certificate;
+    if (c.kind === 'path') return box.remove();
     const turn = ++drawing;
     try {
         const { drawDiploma } = await import('./diploma.js');

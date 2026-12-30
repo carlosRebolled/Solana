@@ -10,6 +10,8 @@ const namesIn = (title, nameless, course = `(SELECT ${title('t')} FROM courses t
     school: `(SELECT ${title('t')} FROM schools t WHERE t.id = a.target)`, path: `(SELECT ${title('t')} FROM paths t WHERE t.id = a.target)`, post: `(SELECT ${title('t')} FROM posts t WHERE t.id = a.target)`,
     newsletter: '(SELECT t.subject_es FROM newsletter_issues t WHERE t.id = a.target)',
     subscriber: '(SELECT t.name FROM subscribers t WHERE t.id = a.target)',
+    source: "(SELECT t.title FROM sources t WHERE t.id = a.target)",
+    prospect: "(SELECT t.name FROM prospects t WHERE t.id = a.target)",
     syllabus: '(SELECT t.name FROM syllabus_requests t WHERE t.id = a.target)',
     lead: `(SELECT t.name || ' · ' || ${title('c')} FROM course_leads t JOIN courses c ON c.id = t.course_id WHERE t.id = CAST(a.target AS INTEGER) AND a.target NOT GLOB '*[^0-9]*')`,
     feedback: `(SELECT coalesce(nullif(t.name, ''), t.email, '${nameless}') FROM feedback t WHERE t.id = a.target)`, mail: "(SELECT coalesce(nullif(t.to_name, ''), t.to_email) FROM sent_mails t WHERE t.id = a.target)",

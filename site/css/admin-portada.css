@@ -103,3 +103,9 @@
 .letter-auto > div { flex: 1 1 340px; min-width: 0; }
 .letter-auto p { margin: 4px 0 0; }
 .adm .letter-title { margin: 28px 0 10px; }
+
+/* En el celular, los botones del encabezado caben en un renglón y las pestañas quedan cerca: la lista se ve enseguida. */
+@media (max-width: 640px) {
+    .adm-head > .adm-actions .adm-btn { padding-inline: 11px; }
+    .adm-head:has(+ .adm-tabs) { margin-bottom: 8px; }
+}

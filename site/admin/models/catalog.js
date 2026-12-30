@@ -9,6 +9,7 @@ import { looksLikeMp4 } from '../../js/mp4.js';
 export const Courses = {
     all: async () => (await request('GET', '/api/admin/courses')).courses,
     find: (courseId) => request('GET', `/api/admin/courses/${id(courseId)}`),
+    surveys: () => request('GET', '/api/admin/surveys'),
     preview: (courseId) => request('GET', `/api/admin/courses/${id(courseId)}/preview`),
     create: (data) => request('POST', '/api/admin/courses', data),
     update: (courseId, data) => request('PUT', `/api/admin/courses/${id(courseId)}`, data),

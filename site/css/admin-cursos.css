@@ -201,3 +201,13 @@ button.agenda-cell[aria-pressed="true"] i.is-scheduled { border-color: currentCo
 .adm-pricelist > .adm-field > span { margin: 0; }
 .adm-pricelist input { text-align: right; font-variant-numeric: tabular-nums; }
 .adm-four { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 14px; }
+
+/* Revisión de calidad de un curso. */
+.course-quality summary { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; cursor: pointer; }
+.course-quality summary h2 { margin: 0; }
+.course-quality ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 10px 24px; margin: 14px 0 0; padding: 0; list-style: none; }
+.course-quality li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.course-quality li.is-done { color: var(--color-text-muted); }
+.course-quality li small { color: var(--color-text-muted); }
+
+#survey-comments { margin-top: 18px; }

@@ -1,6 +1,13 @@
 // Modelo de organizaciones (campamentos): su plan, su equipo y la invitación a quien la dirige.
 import { request, id } from './api.js';
 
+// Instituciones interesadas: { prospects, waiting (mensajes sin seguimiento), team }.
+export const Prospects = {
+    all: () => request('GET', '/api/admin/prospects'),
+    save: (prospect, data) => (prospect?.id ? request('PUT', `/api/admin/prospects/${id(prospect.id)}`, { ...data, updated_at: prospect.updated_at }) : request('POST', '/api/admin/prospects', data)),
+    remove: (prospectId) => request('DELETE', `/api/admin/prospects/${id(prospectId)}`)
+};
+
 export const Organizations = {
     all: async () => (await request('GET', '/api/admin/organizations')).organizations,
     find: (organizationId) => request('GET', `/api/admin/organizations/${id(organizationId)}`),

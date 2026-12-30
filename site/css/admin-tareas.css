@@ -293,3 +293,9 @@ body.adm:has(.work-foot) > .adm-toasts { bottom: calc(96px * var(--adm-zoom, 1))
     .work-langs .adm-switch { flex-wrap: wrap; border-radius: 20px; }
     .work-types { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Rúbrica: un criterio por fila. */
+.work-rubric { display: grid; gap: 12px; margin: 12px 0; padding: 0; list-style: none; }
+.work-rubric li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 90px auto; gap: 10px; align-items: end; }
+.review-mark.is-criterion .adm-field small { color: var(--color-text-muted); font-weight: 500; }
+@media (max-width: 760px) { .work-rubric li { grid-template-columns: minmax(0, 1fr) 90px; } .work-rubric li > :first-child, .work-rubric li > :nth-child(2) { grid-column: 1 / -1; } }

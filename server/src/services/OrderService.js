@@ -10,6 +10,7 @@ import { OrganizationCourse } from '../models/OrganizationCourse.js';
 import { Order } from '../models/Order.js';
 import { cartIds } from '../requests/sales.js';
 import { saleOf } from '../lib/courseSale.js';
+import { extensionCents } from '../../../site/js/access-period.js';
 import { takeAttempt, undoAttempt } from '../lib/auth.js';
 import { Credit } from '../models/Credit.js';
 import { rewardRules, creditsAllowed, paidOrderStatements, refundStatements } from './RewardService.js';
@@ -40,7 +41,7 @@ export function couponDiscount(coupon, subtotal) {
 export async function priceCart(env, user, courseIds, couponCode, network = 'sin-red', { useCredits = false, freed = 0 } = {}) {
     const ids = cartIds(courseIds);
     const courses = await Course.findForSale(env.DB, ids);
-    const owned = await Enrollment.courseIds(env.DB, user?.id);
+    const [owned, expired] = await Promise.all([Enrollment.courseIds(env.DB, user?.id), Enrollment.expired(env.DB, user?.id)]);
     const items = [];
     for (const id of ids) {
         const course = courses.find((entry) => entry.id === id);
@@ -48,7 +49,9 @@ export async function priceCart(env, user, courseIds, couponCode, network = 'sin
         const sale = course ? saleOf(course) : null;
         if (!sale || !['presale', 'available'].includes(sale.state) || sale.price_cents === null) throw badRequest('Uno de los cursos no está a la venta.', { course: id });
         if (owned.has(id)) throw conflict('Ya tienes acceso a uno de los cursos del carrito.');
-        items.push({ course_id: course.id, title: course.title_es, price_cents: sale.price_cents, currency: course.currency });
+        // Quien ya lo compró y terminó sus 12 meses no lo paga entero: extiende el acceso.
+        const extension = expired.some((row) => row.course_id === id);
+        items.push({ course_id: course.id, title: course.title_es, price_cents: extension ? extensionCents(sale.price_cents) : sale.price_cents, currency: course.currency, extension });
     }
     if (new Set(items.map((item) => item.currency)).size > 1) throw badRequest('Los cursos del carrito tienen monedas distintas.');
     const subtotal = items.reduce((sum, item) => sum + item.price_cents, 0);
@@ -96,7 +99,7 @@ export async function fulfillOrder(env, orderId, { captureId = null, confirmedPa
     const steps = order.provider === 'free' ? [claim, ...countCoupon('paid')] : [...countCoupon(order.status), claim];
     const results = await env.DB.batch([
         ...steps,
-        ...items.map((item) => Enrollment.purchaseStatement(env.DB, order.user_id, item.course_id, orderId)),
+        ...items.map((item) => (item.extension ? Enrollment.extendStatement : Enrollment.purchaseStatement)(env.DB, order.user_id, item.course_id, orderId)),
         ...credits,
         // Un solo aviso por pedido, solo si quedó pagado. Va al final: no mueve los resultados que se leen abajo.
         ...notice(env, { key: `purchase:${orderId}`, user: order.user_id, at: now, ...say.purchase(courses.map(withOpening), { free: order.provider === 'free' }) }, ['order', orderId, 'paid'])
@@ -130,7 +133,7 @@ export async function refundOrder(env, orderId, { revoke = true } = {}) {
     const [courses, losing] = await Promise.all([Course.forOrder(env.DB, orderId), revoke ? Enrollment.lostWithRefund(env.DB, orderId) : new Set()]);
     await env.DB.batch([
         Order.markRefundedStatement(env.DB, orderId),
-        ...(revoke ? [Enrollment.revokeOrderStatement(env.DB, orderId), Enrollment.keepFromOtherOrdersStatement(env.DB, orderId), OrganizationCourse.keepStatement(env.DB, order.user_id, new Date().toISOString())] : []),
+        ...(revoke ? [Enrollment.undoExtensionStatement(env.DB, orderId), Enrollment.revokeOrderStatement(env.DB, orderId), Enrollment.keepFromOtherOrdersStatement(env.DB, orderId), OrganizationCourse.keepStatement(env.DB, order.user_id, new Date().toISOString())] : []),
         ...(await refundStatements(env, order)),
         ...notice(env, {
             key: `refund:${orderId}`, user: order.user_id,

@@ -62,6 +62,12 @@ export const EXPORTS = {
             ['Antes escribió como', 'l.previous_contact', 'Previously signed up as'], yesNo('Ya tiene el curso', ENROLLED, 'Already has the course')] }),
     // Boletín del blog y programas pedidos: listos para subirlos a la herramienta con que se envía el boletín.
     subscribers: report({ ability: 'leads', files: ['boletin', 'newsletter'], tables: 'subscribers s', order: 's.created_at', filter: Subscriber.filter, columns: from('subscribers', 's') }),
+    sources: report({ ability: 'blog', files: ['fuentes', 'sources'], tables: "sources b", order: 'b.title',
+        columns: from('sources', 'b') }),
+    surveys: report({ ability: 'catalog', files: ['encuestas', 'surveys'], tables: "course_surveys s JOIN courses c ON c.id = s.course_id", order: 's.created_at',
+        columns: from('surveys', 's', { course_name: ['c.title_es', "coalesce(nullif(c.title_en, ''), c.title_es)"], day: ['substr(s.created_at, 1, 10)', 'substr(s.created_at, 1, 10)'] }) }),
+    prospects: report({ ability: 'sales', files: ['instituciones-interesadas', 'interested-institutions'], tables: "prospects p LEFT JOIN users u ON u.id = p.owner_id", order: 'p.created_at DESC',
+        columns: from('prospects', 'p', { owner_name: ['u.full_name', 'u.full_name'] }) }),
     syllabus: report({ ability: 'leads', files: ['programas', 'syllabus-requests'], tables: 'syllabus_requests r JOIN courses c ON c.id = r.course_id', order: 'r.created_at', filter: SyllabusRequest.filter,
         columns: from('syllabus', 'r', { course_name: ['c.title_es', "coalesce(nullif(c.title_en, ''), c.title_es)"], marketing: ["CASE WHEN r.marketing THEN 'Sí' ELSE 'No' END", "CASE WHEN r.marketing THEN 'Yes' ELSE 'No' END"] }) }),
     feedback: report({ ability: 'feedback', files: ['mensajes', 'messages'], tables: 'feedback', order: 'created_at', filter: Feedback.filter, columns: from('feedback', 'feedback', { team_notes: notesText('feedback', 'feedback') }) }),

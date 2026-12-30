@@ -4,6 +4,7 @@
 import { badRequest } from '../lib/http.js';
 import { text, bilingual, oneOf, integer, bool, slug, priceToCents } from '../lib/validate.js';
 import { slugify } from '../../../site/js/slug.js';
+import { skillLines } from '../../../site/js/course-quality.js';
 import { COURSE_STATUSES, COURSE_LEVELS, COURSE_WAVES, Course } from '../models/Course.js';
 import { School, SCHOOL_COLORS, SCHOOL_SHAPES } from '../models/School.js';
 import { LearningPath } from '../models/LearningPath.js';
@@ -42,6 +43,13 @@ function saleRequest(body) {
     };
 }
 
+// Una competencia por línea. Lo que falta en un idioma no se copia: la revisión del curso avisa.
+function skills(value, field) {
+    const lines = skillLines(text(value, { field, max: 2000 }));
+    if (lines.length > 12) throw badRequest('Escribe hasta 12 competencias, una por línea.', { field });
+    return lines.join('\n');
+}
+
 export async function courseRequest(db, body) {
     return {
         ...title(body),
@@ -49,6 +57,7 @@ export async function courseRequest(db, body) {
         description_en: text(body.description_en, { field: 'description_en', max: 2000 }),
         audience_es: text(body.audience_es, { field: 'audience_es', max: 400 }),
         audience_en: text(body.audience_en, { field: 'audience_en', max: 400 }),
+        skills_es: skills(body.skills_es, 'skills_es'), skills_en: skills(body.skills_en, 'skills_en'),
         topic: oneOf(body.topic, await School.topics(db), { field: 'topic' }),
         ...saleRequest(body),
         level: body.level ? oneOf(body.level, COURSE_LEVELS, { field: 'level' }) : null,
@@ -121,8 +130,10 @@ export async function pathRequest(db, body, selfId) {
     if (requires.some((id) => !pathIds.includes(id) || id === selfId)) throw badRequest('La ruta requiere otra ruta que no existe.', { field: 'requires' });
     const school_id = body.school_id ? String(body.school_id) : null;
     if (school_id && !schoolIds.includes(school_id)) throw badRequest('La escuela no existe.', { field: 'school_id' });
+    const final_assignment_id = body.final_assignment_id ? String(body.final_assignment_id) : null;
+    if (final_assignment_id && !(await LearningPath.finals(db)).some((item) => item.id === final_assignment_id && course_ids.includes(item.course_id))) throw badRequest('La evaluación final debe ser una tarea con nota de uno de los cursos de la ruta.', { field: 'final_assignment_id' });
     return {
-        school_id, ...names,
+        school_id, ...names, final_assignment_id,
         description_es: text(body.description_es, { field: 'description_es', max: 1000 }),
         description_en: text(body.description_en, { field: 'description_en', max: 1000 }),
         requires: JSON.stringify(requires), course_ids: JSON.stringify(course_ids),

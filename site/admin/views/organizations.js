@@ -7,6 +7,7 @@ import { codeChips } from './sales.js';
 import { courseNote, courseTitle } from './agreements.js';
 import { toReview } from './consents.js';
 import { tr, inLang, pick } from '../core/language.js';
+import { organizationTabs } from './prospects.js';
 import { PLANS } from '../../js/organization-plans.js';
 
 export const planName = (plan) => (PLANS[plan] ? pick([PLANS[plan].es, PLANS[plan].en]) : plan);
@@ -23,6 +24,7 @@ export const organizationsPage = ({ organizations, state = '' }) => {
     const all = organizations.map(dated);
     const list = all.filter((row) => !state || codeState(row, row.seats) === state);
     return `${head(tr('Organizaciones', 'Organizations'), tr('Cada campamento tiene su espacio: quien lo dirige invita a su equipo desde el campus, sin pasar de los asientos de su plan.', 'Each camp has its own space: its director invites the team from the campus, up to the seats in the plan.'), `<button class="adm-btn ghost" type="button" id="organization-board">${tr('Tablero', 'Dashboard')}</button><button class="adm-btn ghost" type="button" id="new-proposal">${tr('Hacer una propuesta', 'Make a proposal')}</button><button class="adm-btn" type="button" id="new-organization">${tr('Nueva organización', 'New organization')}</button>`)}
+    ${organizationTabs('')}
     ${all.length ? filterBar({ label: tr('Buscar organización', 'Search organizations'), hint: tr('Nombre, contacto o plan', 'Name, contact or plan'), chips: codeChips('organizaciones', all, state, 'seats', FULL()), hidden: { estado: state }, live: true }) + filterSummary({ section: 'organizaciones', filters: { estado: state }, total: list.length, one: tr('organización', 'organization'), many: tr('organizaciones', 'organizations'), live: true }) : ''}
     <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>${tr('Organización', 'Organization')}</th><th>${tr('Plan', 'Plan')}</th><th>${tr('Asientos en uso', 'Seats in use')}</th><th>${tr('Estado', 'Status')}</th><th>${tr('Termina', 'Ends')}</th><th><span class="sr-only">${tr('Acciones', 'Actions')}</span></th></tr></thead><tbody>
     ${list.length ? list.map((row) => `<tr data-organization="${esc(row.id)}"><td class="is-main" data-label="${tr('Organización', 'Organization')}"><strong>${esc(row.name)}</strong>${row.quiet ? ` ${pill(tr('Poco uso', 'Low use'), 'warn')}` : ''}${row.contact ? `<br><span class="adm-muted adm-small">${esc(row.contact)}</span>` : ''}${row.cases_waiting ? `<br><button class="adm-btn ghost sm" type="button" data-advice>${plural(row.cases_waiting, tr('consulta por responder', 'question to answer'), tr('consultas por responder', 'questions to answer'))}</button>` : ''}${row.consents_waiting ? `<br><button class="adm-btn ghost sm" type="button" data-consents>${toReview(row.consents_waiting)}</button>` : ''}${row.directors ? '' : `<br>${pill(tr('Sin director', 'No director yet'), 'warn')}`}${row.courses?.length ? '' : ` ${pill(tr('Sin ruta de cursos', 'No course track yet'), 'warn')}`}${directorLink(row)}${teamLink(row)}</td>

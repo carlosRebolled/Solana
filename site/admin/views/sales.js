@@ -1,4 +1,5 @@
 // Vistas de ventas: pedidos (lista, detalle y reembolso) y cupones.
+import { orderTabs } from './goals.js';
 import { esc, money, day, clock, when, orderBadge, plural, codeBadge, codeState, couponDiscount, dateText, schoolDay, PROVIDERS } from '../core/format.js';
 import { codeAttrs, field, select, check, formFoot, head, empty, noMatches, pager, downloadMenu, person, rowMenu, copyButton } from '../core/html.js';
 import { exportNote, filterBar, filterCheck, filterDate, filterSelect, filterSummary, hasFilters, listUrl, moreFilters, searchLabel } from '../core/filters.js';
@@ -63,6 +64,7 @@ function orderRow(order) {
 export const ordersPage = ({ data, q = '', status = '', filters: given = {}, courses = [], exportUrl }) => {
     const filters = { ...Object.fromEntries(ORDER_FILTERS.map((name) => [name, ''])), q, estado: status, ...given };
     return `${head(tr('Pedidos', 'Orders'), tr('Compras de cursos. Los pagos a medias están en «Sin terminar».', 'Course purchases. Unfinished payments are under “Not finished”.'), `${downloadMenu([{ kind: 'orders', name: tr('Pedidos', 'Orders'), file: tr('pedidos', 'orders'), url: exportUrl, query: orderQuery(filters) }], exportNote(filters, data.total))}<button class="adm-btn" type="button" id="income-excel">${tr('Descargar ingresos (Excel)', 'Download income (Excel)')}</button>`)}
+    ${orderTabs('')}
     ${orderFilters(filters, courses)}${filterSummary({ section: 'pedidos', filters, labels: orderLabels(courses), ...data, one: tr('pedido', 'order'), many: tr('pedidos', 'orders'), note: orderSums(data.sums) ? `<span title="${tr('Sin lo devuelto ni los pedidos de prueba', 'Doesn’t include refunds or test orders')}">${orderSums(data.sums)}</span>` : '' })}
     <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>${tr('Persona', 'Person')}</th><th>${tr('Pedido', 'Order')}</th><th>${tr('Cursos', 'Courses')}</th><th>${tr('Estado', 'Status')}</th><th class="num">Total</th><th>${tr('Fecha', 'Date')}</th><th><span class="sr-only">${tr('Acciones', 'Actions')}</span></th></tr></thead><tbody>
     ${data.orders.length ? data.orders.map(orderRow).join('') : hasFilters(filters) ? noMatches(7, '#/orders') : empty(tr('Todavía no hay pedidos. Aparecen aquí cuando alguien compra un curso.', 'There are no orders yet. They show up here when someone buys a course.'), 7, { name: 'pedidos' })}

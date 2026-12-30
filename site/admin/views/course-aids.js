@@ -4,6 +4,7 @@ import { esc, money, courseState } from '../core/format.js';
 import { icon } from '../core/icons.js';
 import { tr, inLang } from '../core/language.js';
 import { launchText } from '../../js/course-sale.js';
+import { qualityOf } from '../../js/course-quality.js';
 
 // ---------- Tarjeta del catálogo ----------
 
@@ -27,6 +28,23 @@ export const catalogPreview = (values, options) => `<aside class="cat-preview" a
 
 // Los valores guardados de un curso, como los tendría su formulario.
 export const cardValues = (course) => ({ ...course, status: course.status ? courseState(course) : 'draft' });
+
+// ---------- Revisión de calidad ----------
+
+const lacksIn = ({ count }) => (count ? tr(`Falta en ${count === 1 ? '1 clase' : `${count} clases`}`, `Missing in ${count === 1 ? '1 lesson' : `${count} lessons`}`) : tr('Falta', 'Missing'));
+export const qualityName = (item) => tr(...item.name);
+export function qualityCard(course, lessons, base) {
+    if (course.status === 'archived') return '';
+    const items = qualityOf(course, lessons);
+    const done = items.filter((item) => item.done).length;
+    return `<details class="adm-card course-quality" id="course-quality"${done === items.length || course.status === 'published' ? '' : ' open'}><summary><h2>${tr('Revisión de calidad', 'Quality review')}</h2><span class="adm-muted adm-small">${tr(`${done} de ${items.length} listos`, `${done} of ${items.length} done`)}</span></summary>
+        <ul>${items.map((item) => (item.done ? `<li class="is-done">${icon('listo')}<span>${qualityName(item)}</span></li>` : `<li><a href="${adminAddress(`${base}?seccion=${item.part}`)}" data-goto="${item.part}">${qualityName(item)}</a><small>${lacksIn(item)}</small></li>`)).join('')}</ul></details>`;
+}
+// Lo que se pregunta al pasar un curso a «Disponible» con algo pendiente; vacío si no falta nada.
+export const qualityQuestion = (course, lessons) => {
+    const open = qualityOf(course, lessons).filter((item) => !item.done);
+    return open.length ? tr(`Falta: ${open.map((item) => item.name[0].toLowerCase()).join('; ')}. ¿Publicarlo de todas formas?`, `Still missing: ${open.map((item) => item.name[1].toLowerCase()).join('; ')}. Publish it anyway?`) : '';
+};
 
 // ---------- Lo que falta, como un sendero ----------
 

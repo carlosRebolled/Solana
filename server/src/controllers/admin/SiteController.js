@@ -118,7 +118,7 @@ export async function auditLog(request, env) {
 
 // Con ?format=rows devuelve las columnas con su tipo y las filas, para que el panel arme el Excel: mismo permiso, mismos filtros y
 // también queda en el registro. Cada descarga lee los mismos filtros que su lista. Con ?lang=en, los encabezados, los valores y el nombre del archivo van en inglés.
-const exportFilters = { users: userListRequest, enrollments: userListRequest, orders: orderListRequest, leads: leadListRequest, subscribers: subscriberListRequest, syllabus: syllabusListRequest, feedback: feedbackListRequest, students: studentListRequest, scholarships: scholarshipListRequest, submissions: queueRequest };
+const exportFilters = { users: userListRequest, enrollments: userListRequest, orders: orderListRequest, leads: leadListRequest, subscribers: subscriberListRequest, syllabus: syllabusListRequest, prospects: () => ({}), surveys: () => ({}), sources: () => ({}), feedback: feedbackListRequest, students: studentListRequest, scholarships: scholarshipListRequest, submissions: queueRequest };
 
 export async function exportCsv(request, env, { kind }) {
     const spec = EXPORTS[kind];
