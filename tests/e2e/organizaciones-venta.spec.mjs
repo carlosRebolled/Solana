@@ -26,7 +26,7 @@ test('los cuatro pasos se recorren con clic y con el teclado, uno a la vez', asy
     await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
 });
 
-test('planes: los asientos son los del sistema, las cuentas cuadran y pagar por año cambia los tres precios', async ({ page }) => {
+test('planes: los asientos son los del sistema, las cuentas cuadran y pagar por año cambia los tres precios', { tag: '@esencial' }, async ({ page }) => {
     await open(page);
     const number = (text) => Number(text.replace(/[^\d.]/g, ''));
     const month = {};
@@ -107,7 +107,7 @@ test('no se sale del ancho, también a 320 px', async ({ page }) => {
     }
 });
 
-test('el equipo de ejemplo dice el nombre y el puesto de 30 personas, en los dos idiomas, y avisa que son de ejemplo', async ({ page }) => {
+test('el equipo de ejemplo dice el nombre y el puesto de 30 personas, en los dos idiomas, y avisa que son de ejemplo', { tag: '@esencial' }, async ({ page }) => {
     await open(page);
     const people = page.locator('.org-crew-list li');
     await expect(people).toHaveCount(30);
@@ -124,7 +124,7 @@ test('el equipo de ejemplo dice el nombre y el puesto de 30 personas, en los dos
     await expect(page.locator('.org-crew .org-note')).toContainText('Sample names');
 });
 
-test('los ejemplos van en un carrusel: barritas, flechas y vuelta al principio, sin que se pierda ninguno', async ({ page }) => {
+test('los ejemplos van en un carrusel: barritas, flechas y vuelta al principio, sin que se pierda ninguno', { tag: '@esencial' }, async ({ page }) => {
     await open(page);
     const slides = page.locator('.org-slide');
     const count = page.locator('.org-deck-count');

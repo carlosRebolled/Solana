@@ -7,6 +7,7 @@ import { readOrders } from './entitlements.js';
 import { readLog, dayKey } from './campus-activity.js';
 import { creditState, rules } from './rewards.js';
 import { demoFolio } from './certificates.js';
+import { ADVISORS, CHAT_HOST } from './chat-host.js';
 import { readDemoChat, DEMO_CHAT_KEY } from './demo-chat.js';
 import { demoWorkNotices, DEMO_WORK_KEY } from './demo-coursework.js';
 import { demoCallNotices, DEMO_CALLS_KEY } from './demo-calls.js';
@@ -82,7 +83,7 @@ function facts() {
     }
     const chat = readDemoChat();
     const answer = chat.messages.filter((message) => message.fromTeam).at(-1);
-    if (answer) rows.push({ id: `chat:${answer.id}`, kind: 'chat', link: '#chat', date: answer.at, known: chat.studentReadId >= answer.id, titleEs: 'Jose Ángel Zamora te respondió en el chat', titleEn: 'Jose Ángel Zamora replied in the chat', bodyEs: answer.body.slice(0, 160), bodyEn: answer.body.slice(0, 160) });
+    if (answer) rows.push({ id: `chat:${answer.id}`, kind: 'chat', link: '#chat', date: answer.at, known: chat.studentReadId >= answer.id, titleEs: `${(ADVISORS[answer.advisor] ?? CHAT_HOST).name} te respondió en el chat`, titleEn: `${(ADVISORS[answer.advisor] ?? CHAT_HOST).name} replied in the chat`, bodyEs: answer.body.slice(0, 160), bodyEn: answer.body.slice(0, 160) });
     rows.push(...demoWorkNotices(demoStudent(), titles), ...demoCallNotices());
     return rows;
 }

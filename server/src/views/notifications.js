@@ -252,11 +252,11 @@ export const reply = () => ({
 });
 
 // Respuesta en el chat del campus, con el comienzo de lo que se escribió.
-export function chat(body) {
+export function chat(body, host = CHAT_HOST) {
     const start = body.replace(/\s+/g, ' ').trim();
     const letters = [...start]; // por letras: cortar por unidades partiría un emoji
     const text = letters.length > 160 ? `${letters.slice(0, 159).join('').trimEnd()}…` : start;
-    return { kind: 'chat', link: './campus.html#chat', title_es: `${CHAT_HOST.name} te respondió en el chat`, title_en: `${CHAT_HOST.name} replied in the chat`, body_es: text, body_en: text };
+    return { kind: 'chat', link: './campus.html#chat', title_es: `${host.name} te respondió en el chat`, title_en: `${host.name} replied in the chat`, body_es: text, body_en: text };
 }
 
 // La cambió administración desde el panel, no la persona.

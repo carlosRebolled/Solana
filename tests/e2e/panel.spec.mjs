@@ -103,7 +103,7 @@ test('el error de un formulario se lee junto a «Guardar», sin un aviso que lo 
     await expect(page.locator('.adm-toast.error')).toBeVisible();
 });
 
-test('cambios sin guardar: mover una clase no borra lo escrito y salir de la ficha pregunta', async ({ page }) => {
+test('cambios sin guardar: mover una clase no borra lo escrito y salir de la ficha pregunta', { tag: '@esencial' }, async ({ page }) => {
     const answer = await answerAsk(page);
     await openPanel(page, '#/courses/campo');
     const text = page.locator('#course-form [name="description_es"]');
@@ -249,7 +249,7 @@ test('convenios: tocar a una persona en «Becas usadas» abre su ficha y cierra 
     await expect(box(page)).toBeHidden();
 });
 
-test('reembolso: muestra días, avance y garantía antes de confirmar', async ({ page }) => {
+test('reembolso: muestra días, avance y garantía antes de confirmar', { tag: '@esencial' }, async ({ page }) => {
     await openPanel(page, '#/orders');
     await page.locator('[data-order="DEMO-1002"] [data-menu]').click();
     await page.locator('[data-order="DEMO-1002"] [data-refund]').click();
@@ -319,7 +319,7 @@ test('curso: con cambios sin guardar, «Guardar cambios» queda a la vista hasta
     await expect(page.locator('#course-form')).not.toHaveClass(/is-dirty/);
 });
 
-test('correos: responder un mensaje lo resuelve, queda en el historial y el colaborador no puede enviar', async ({ page }) => {
+test('correos: responder un mensaje lo resuelve, queda en el historial y el colaborador no puede enviar', { tag: '@esencial' }, async ({ page }) => {
     await openPanel(page, '#/messages');
     const card = page.locator('#feedback-list [data-id]').filter({ has: page.locator('[data-reply]') }).first();
     const id = await card.getAttribute('data-id');
@@ -736,7 +736,7 @@ test.describe('con servidor', () => {
         await expect(page.locator('[data-post="sin-perder"]')).toBeVisible();
     });
 
-    test('en otra pestaña cambia la cuenta del campus: el panel no se recarga ni pierde lo escrito', async ({ page, context }) => {
+    test('en otra pestaña cambia la cuenta del campus: el panel no se recarga ni pierde lo escrito', { tag: '@esencial' }, async ({ page, context }) => {
         const server = await openWithServer(page, '#/blog');
         expect(server.calls.filter((key) => /site-data|\/api\/me$/.test(key)), 'el panel no pide los datos del campus').toEqual([]);
         await page.evaluate(() => { window.sameLoad = true; });
@@ -781,7 +781,7 @@ test.describe('con servidor', () => {
         expect(await page.content()).not.toContain('Esto es de Ana');
     });
 
-    test('dos personas editan la misma clase: avisa, no cierra la ventana y al reabrirla se ve la versión nueva', async ({ page }) => {
+    test('dos personas editan la misma clase: avisa, no cierra la ventana y al reabrirla se ve la versión nueva', { tag: '@esencial' }, async ({ page }) => {
         await openWithServer(page, '#/courses/campo');
         await lesson(page).locator('[data-edit]').click();
         await box(page).locator('[name="summary_es"]').fill('Lo que escribió Ana');

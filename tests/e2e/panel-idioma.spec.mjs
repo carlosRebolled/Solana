@@ -33,7 +33,7 @@ const SECTIONS = {
     editor: { panel: 'Hi', tareas: 'Team agenda', cursos: 'Courses and lessons', entregas: 'Submissions', escuelas: 'Schools and paths', archivos: 'Images, videos and logos', blog: 'Blog', chat: 'Chat', llamadas: 'Calls', notificaciones: 'Notifications', mensajes: 'Messages' }
 };
 for (const [role, sections] of Object.entries(SECTIONS)) {
-    test(`el panel abre en inglés para ${role === 'admin' ? 'quien administra' : 'quien colabora'}: menú, secciones y fichas`, async ({ page }) => {
+    test(`el panel abre en inglés para ${role === 'admin' ? 'quien administra' : 'quien colabora'}: menú, secciones y fichas`, { tag: '@esencial' }, async ({ page }) => {
         test.slow();
         const errors = [];
         page.on('pageerror', (error) => errors.push(error.message));

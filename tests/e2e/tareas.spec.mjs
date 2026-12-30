@@ -31,7 +31,7 @@ test('demostración: la lista, los apartados del curso y las fechas del calendar
     });
 });
 
-test('demostración: el borrador y el archivo siguen ahí al volver; el panel califica en otra pestaña y se ve al momento', async ({ page, context }) => {
+test('demostración: el borrador y el archivo siguen ahí al volver; el panel califica en otra pestaña y se ve al momento', { tag: '@esencial' }, async ({ page, context }) => {
     await demoCampus(page);
     await open(page);
     await run(page, (work, id) => { work.write(id, { text: 'Contexto: domingo' }); work.addFiles(id, [new File(['foto'], 'Mi página.JPG', { type: 'image/jpeg' })]); }, WORK);
@@ -110,7 +110,7 @@ const count = (state, kind) => state.calls.filter((call) => call === kind).lengt
 // Cada prueba guarda lo suyo en el mismo proceso: de una en una.
 test.describe.configure({ mode: 'default' });
 
-test('escribir guarda solo, una vez, y sin copia suelta en el navegador', async ({ page }) => {
+test('escribir guarda solo, una vez, y sin copia suelta en el navegador', { tag: '@esencial' }, async ({ page }) => {
     const { state } = await campus(page);
     await open(page);
     await run(page, async (work, id) => { for (const text of ['U', 'Un', 'Uno']) { work.write(id, { text }); await new Promise((resolve) => { setTimeout(resolve, 60); }); } }, WORK);

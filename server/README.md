@@ -372,6 +372,8 @@ Las cantidades se cambian en el panel → Ajustes → Créditos y referidos (aju
 
 Una conversación por estudiante (`src/services/ChatService.js`, tablas de `0015_chat.sql`). La atienden administración y colaboradores en el panel → **Chat**.
 
+**Asesores de las organizaciones** (migración 0034). Quien dirige una organización ve un asesor por turnos, que cambia cada siete sesiones del chat; otra sesión empieza tras 30 minutos sin usarlo. Los nombres, los puestos y el turno están en `site/js/chat-host.js`. El panel dice qué asesor ve esa persona, y cada respuesta conserva el nombre con el que salió. Los estudiantes ven siempre el mismo nombre.
+
 - **En vivo sin conexiones abiertas.** Cada página pregunta por lo nuevo (`…/sync`): cada 3 segundos mientras se conversa, cada 10 después y cada 30 si nadie toca la página. Con la pestaña oculta no pregunta.
 - **«En línea ahora».** Solo sale si alguien del equipo tiene el panel a la vista y está «Disponible» (señal cada 30 segundos en `chat_presence`; vale 75).
 - **Aviso en la bandeja.** Cada vez que el equipo responde, a la persona le queda una sola notificación por conversación, que se renueva con cada respuesta. Se marca como leída al ver el chat; si ya lo tiene a la vista, en unos segundos.
@@ -906,6 +908,14 @@ DELETE FROM d1_migrations WHERE name = '0025_organization_courses.sql';
 ```sql
 ALTER TABLE organization_invitations DROP COLUMN token;
 DELETE FROM d1_migrations WHERE name = '0026_invitation_links.sql';
+```
+
+**Migración 0034** (`0034_chat_advisors.sql`). Agrega los asesores por turnos del chat de las organizaciones. Para deshacerla, primero la versión anterior del Worker y después, antes que la 0033:
+
+```sql
+ALTER TABLE chat_messages DROP COLUMN advisor;
+DROP TABLE chat_visits;
+DELETE FROM d1_migrations WHERE name = '0034_chat_advisors.sql';
 ```
 
 **Migración 0033** (`0033_guardian_consent.sql`). Agrega el permiso de 16 y 17 años. Para deshacerla se pierden los permisos firmados, y las cuentas de menores quedarían sin control: antes hay que desactivarlas. Primero la versión anterior del Worker y después, antes que la 0032:

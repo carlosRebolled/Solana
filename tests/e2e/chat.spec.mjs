@@ -15,8 +15,8 @@ async function openCampus(page, hash = '', options = {}) {
     const server = await mockServer(page, {
         user: { ...student, ...options.user }, enrollments: [owned('campo')],
         routes: {
-            'GET /api/me': (_, state) => ({ user: state.user, enrollments: state.enrollments, purchases: [], state: state.state, unavailable: [], archivedCourses: { courses: [], englishCourses: {} }, rewards: state.rewards, chat: { unread: chat.unread() } }),
-            'GET /api/me/chat': () => (chat.staff ? { staff: true } : { chat: chat.messages.length ? { status: chat.status } : null, messages: chat.messages.slice(-30), more: chat.messages.length > 30, online: chat.online, teamReadId: chat.teamReadId, unread: chat.unread() }),
+            'GET /api/me': (_, state) => ({ user: state.user, enrollments: state.enrollments, purchases: [], state: state.state, unavailable: [], archivedCourses: { courses: [], englishCourses: {} }, rewards: state.rewards, chat: { unread: chat.unread() }, ...(options.organizations ? { organizations: options.organizations } : {}) }),
+            'GET /api/me/chat': () => (chat.staff ? { staff: true } : { chat: chat.messages.length ? { status: chat.status } : null, messages: chat.messages.slice(-30), more: chat.messages.length > 30, online: chat.online, teamReadId: chat.teamReadId, unread: chat.unread(), ...(chat.advisor ? { advisor: chat.advisor } : {}) }),
             'POST /api/me/chat/messages': (body) => {
                 chat.sent.push(body);
                 if (chat.fail) { chat.fail -= 1; return { status: 500, json: { error: { code: 'error', message: 'El servidor no pudo.' } } }; }
@@ -52,7 +52,7 @@ const soon = { timeout: 9000 }; // lo que llega con la pregunta de cada 3 segund
 
 // ── Escribir ───────────────────────────────────────────────────────────────────────────────
 
-test('chat: se escribe, sale enseguida y pasa de «Enviado» a «Visto»', async ({ page }) => {
+test('chat: se escribe, sale enseguida y pasa de «Enviado» a «Visto»', { tag: '@esencial' }, async ({ page }) => {
     const { chat } = await openCampus(page);
     await expect(launcher(page)).toHaveText('Chat');
     await expect(page.locator('.help-bubble')).toBeHidden();
@@ -78,7 +78,7 @@ test('chat: se escribe, sale enseguida y pasa de «Enviado» a «Visto»', async
     await expect(items(page)).toHaveCount(1);
 });
 
-test('chat: si no se pudo enviar, se dice y se puede reintentar sin repetir el mensaje', async ({ page }) => {
+test('chat: si no se pudo enviar, se dice y se puede reintentar sin repetir el mensaje', { tag: '@esencial' }, async ({ page }) => {
     const { chat } = await openCampus(page, '', { fail: 1 });
     await launcher(page).click();
     await text(page).fill('Mensaje con mala señal');
@@ -165,7 +165,7 @@ test('chat: al cerrar sesión, aquí o en otra pestaña, lo escrito sin enviar n
 
 // ── Recibir ────────────────────────────────────────────────────────────────────────────────
 
-test('chat: la respuesta llega sola, con «escribiendo…» y el estado de verdad', async ({ page }) => {
+test('chat: la respuesta llega sola, con «escribiendo…» y el estado de verdad', { tag: '@esencial' }, async ({ page }) => {
     const { chat } = await openCampus(page, '', { messages: [mine(1, 'Hola')] });
     await launcher(page).click();
     await expect(page.locator('.chat-log')).toHaveAttribute('role', 'log');
@@ -461,7 +461,7 @@ test('chat en un celular con la letra al 175 %: nada se sale y se puede escribir
     expect(box.y + box.height).toBeLessThanOrEqual(844);
 });
 
-test('chat: una cuenta del equipo va al panel y sin sesión no hay chat', async ({ page, browser, baseURL }) => {
+test('chat: una cuenta del equipo va al panel y sin sesión no hay chat', { tag: '@esencial' }, async ({ page, browser, baseURL }) => {
     await openCampus(page, '', { staff: true });
     await launcher(page).click();
     await expect(page.locator('.chat-empty')).toContainText('Eres del equipo: responde desde el panel');
@@ -540,4 +540,34 @@ test('demostración: dice que los mensajes no salen del navegador y se ven en vi
     await expect(launcher(page).locator('.chat-badge')).toHaveText('1');
     // Espera su turno detrás del aviso de créditos: no salen dos a la vez.
     await expect(page.locator('.campus-toast', { hasText: 'El equipo te respondió' })).toBeVisible({ timeout: 15_000 });
+});
+
+// ── Organizaciones: asesores por turnos ────────────────────────────────────────────────────
+
+test('asesores: quien dirige ve a quien le toca y nunca que no hay nadie; en su campus personal, el chat de siempre', { tag: '@esencial' }, async ({ page }) => {
+    await page.addInitScript(() => {
+        localStorage.setItem('solara-demo-session', JSON.stringify({ account: 'demo' }));
+        if (!localStorage.getItem('solara-campus-space')) localStorage.setItem('solara-campus-space', 'demo-direccion');
+        // Lleva siete sesiones y la última fue hace una hora: esta es la octava.
+        if (!localStorage.getItem('solara-demo-chat')) localStorage.setItem('solara-demo-chat', JSON.stringify({ visits: 7, visitedAt: new Date(Date.now() - 36e5).toISOString(), advisor: 'jose', messages: [{ id: 1, fromTeam: true, advisor: 'jose', author: 'Equipo', body: 'Hola', context: null, at: new Date(Date.now() - 36e5).toISOString(), clientId: 'cliente-uno' }] }));
+    });
+    await page.goto('/campus.html#chat');
+    await expect(page.locator('#chat-title')).toHaveText('Carlos Rebolledo');
+    await expect(page.locator('.chat-state')).toHaveText('Siempre hay un asesor para tu organización.');
+    await expect(page.locator('.chat-name')).toHaveText('Jose Ángel Zamora');
+    await page.locator('#campus-space').selectOption('personal');
+    await page.goto('/campus.html#chat');
+    await expect(page.locator('#chat-title')).toContainText('Jose Ángel Zamora');
+    await expect(page.locator('.chat-state')).toHaveText('Ahora no hay nadie conectado.');
+    await expect(page.locator('main')).not.toContainText('Carlos Rebolledo');
+});
+
+test('asesores: con cuenta, quien dirige ve su asesor y los nombres de los dos; con el equipo conectado, «En línea ahora»', { tag: '@esencial' }, async ({ page }) => {
+    const { chat } = await openCampus(page, '#chat', { advisor: 'carlos', organizations: [{ id: 'roble', name: 'Roble', role: 'director' }], messages: [team(1, 'Hola', { advisor: 'jose' }), team(2, 'Seguimos por aquí', { advisor: 'carlos' })] });
+    await expect(page.locator('#chat-title')).toHaveText('Carlos Rebolledo');
+    await expect(page.locator('.chat-state')).toHaveText('Siempre hay un asesor para tu organización. Escribe cuando quieras: te respondemos aquí y te llega una notificación.');
+    await expect(page.locator('.chat-name')).toHaveText(['Jose Ángel Zamora', 'Carlos Rebolledo']);
+    await expect(page.locator('.chat-expect')).toContainText('Tus asesores son Jose Ángel Zamora, Gerente de Programas y Alianzas y Carlos Rebolledo. Se turnan para atenderte.');
+    chat.online = true;
+    await expect(page.locator('.chat-state')).toHaveText('En línea ahora', soon);
 });

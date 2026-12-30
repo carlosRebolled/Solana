@@ -145,7 +145,7 @@ test('si el servidor contesta sin la lista, el aula y el inicio siguen funcionan
 
 // ---------- El quiz ----------
 
-test('el quiz se responde solo con el teclado, se repasa y enseña qué era y por qué', async ({ page }) => {
+test('el quiz se responde solo con el teclado, se repasa y enseña qué era y por qué', { tag: '@esencial' }, async ({ page }) => {
     await demo(page, '#assignment/demo-w1');
     // Con un solo intento, al entregar ya se ven las respuestas: con más, salen al terminar el último.
     await page.evaluate(async () => { const { changeDemoWork } = await import(new URL('./js/demo-coursework.js', location.origin).href); changeDemoWork((data) => { data.assignments.find((row) => row.id === 'demo-w1').attempts = 1; }); });
@@ -215,7 +215,7 @@ test('un cuestionario con una obligatoria sin responder no se entrega y lleva a 
 
 const note = { name: 'salida.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 ejemplo') };
 
-test('escribir, subir, quitar y entregar deja un comprobante; después se puede cambiar', async ({ page }) => {
+test('escribir, subir, quitar y entregar deja un comprobante; después se puede cambiar', { tag: '@esencial' }, async ({ page }) => {
     await demo(page, '#assignment/demo-w2');
     await page.locator('#work-text').fill('Contexto: domingo, 7:15 a. m.');
     await main(page).locator('[data-key="pick"]').setInputFiles([note, { name: 'programa.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('x') }]);
@@ -312,7 +312,7 @@ test('una tarea que ya no está o que no carga lo dice y ofrece por dónde segui
     await expect(main(page).locator('[data-quiz="start"]')).toBeVisible();
 });
 
-test('devuelta para corregir: en su grupo, con el comentario y lo entregado para arreglarlo', async ({ page }) => {
+test('devuelta para corregir: en su grupo, con el comentario y lo entregado para arreglarlo', { tag: '@esencial' }, async ({ page }) => {
     const state = await server(page, '#assignment/demo-w2');
     await page.locator('#work-text').fill('Primera versión');
     await main(page).locator('[data-submit]').click();

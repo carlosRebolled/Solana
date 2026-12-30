@@ -33,7 +33,7 @@ const cell = (page, key) => page.locator(`[data-cal-cell="${key}"]`);
 const editor = (page) => page.locator('.cal-editor');
 const undo = (page) => page.locator('.campus-toast [data-cal-undo]');
 
-test('escribir en un día: un clic, el título y Enter; el cursor vuelve al día', async ({ page }) => {
+test('escribir en un día: un clic, el título y Enter; el cursor vuelve al día', { tag: '@esencial' }, async ({ page }) => {
     await open(page);
     await day(page, '2026-12-25').click();
     await expect(editor(page).locator('[name="title"]')).toBeFocused();
@@ -219,7 +219,7 @@ test('lo que se agrega en otra pestaña aparece aquí', async ({ page, context }
     await expect(cell(page, '2026-12-22')).toContainText('Desde otra pestaña');
 });
 
-test('con cuenta, lo propio se guarda en ella y vuelve en otro navegador', async ({ page, browser }) => {
+test('con cuenta, lo propio se guarda en ella y vuelve en otro navegador', { tag: '@esencial' }, async ({ page, browser }) => {
     const server = await mockServer(page, { enrollments: [owned('campo')], purchases: [paid('campo')] });
     await page.goto('/campus.html#calendar');
     await day(page, '2026-12-25').click();

@@ -21,7 +21,7 @@ async function openPanel(page, hash, title) {
     await expect(page.locator('#adm-main .adm-skeleton')).toHaveCount(0);
 }
 
-test('al abrir una sección de la versión nueva, el panel se recarga una sola vez y la muestra completa', async ({ page }) => {
+test('al abrir una sección de la versión nueva, el panel se recarga una sola vez y la muestra completa', { tag: '@esencial' }, async ({ page }) => {
     await openPanel(page, 'tareas', 'Agenda del equipo');
     await publish(page, 'sales');
     let loads = 0;

@@ -16,7 +16,7 @@ async function go(page, hash) {
 const box = (page) => page.locator('#adm-dialog');
 const field = (page, name) => box(page).locator(`[name="${name}"]`);
 
-test('borrador: lo escrito vuelve después de cerrar la página, y se va al guardar', async ({ page }) => {
+test('borrador: lo escrito vuelve después de cerrar la página, y se va al guardar', { tag: '@esencial' }, async ({ page }) => {
     await open(page, '#/blog', 'editor');
     await page.locator('#new-post').click();
     await field(page, 'title_en').fill('Tide pools');
@@ -119,7 +119,7 @@ test('curso: la tarjeta del catálogo sigue lo que se escribe, la copia es un bo
     await expect(page.locator('#course-form [name="status"]')).toHaveValue('draft');
 });
 
-test('clases: se ordenan arrastrando, se duplican y se ven como las verá el estudiante', async ({ page }) => {
+test('clases: se ordenan arrastrando, se duplican y se ven como las verá el estudiante', { tag: '@esencial' }, async ({ page }) => {
     await answerAsk(page);
     await open(page, '#/courses/campo', 'editor');
     const names = () => page.locator('#lesson-list .adm-lesson strong').allTextContents();

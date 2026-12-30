@@ -71,7 +71,7 @@ test('con servidor, a quien no tiene el curso no se le pide ningún video para s
 });
 
 test.describe('pagos por abrir (servidor sin PayPal)', () => {
-    test('la ficha muestra el precio, dice que los pagos se abren pronto y deja guardar el curso', async ({ page }) => {
+    test('la ficha muestra el precio, dice que los pagos se abren pronto y deja guardar el curso', { tag: '@esencial' }, async ({ page }) => {
         await withServer(page);
         await open(page, '/course.html?course=campo');
         const buy = page.locator('#buy-now');
@@ -164,7 +164,7 @@ test.describe('pagos por abrir (servidor sin PayPal)', () => {
     });
 });
 
-test('PayPal activo: se compra como siempre y no queda ningún texto que diga lo contrario', async ({ page }) => {
+test('PayPal activo: se compra como siempre y no queda ningún texto que diga lo contrario', { tag: '@esencial' }, async ({ page }) => {
     await withServer(page, { '/api/site-data': siteData(undefined, PAYPAL) });
     const never = /se abren pronto|todavía no se puede comprar|todavía no están activos|vista previa: puedes/i;
     await open(page, '/course.html?course=campo');
@@ -198,7 +198,7 @@ test('demostración: los textos de pago siguen siendo los de siempre', async ({ 
     await expect(question.locator('p')).toContainText('Por ahora el pago está en vista previa: puedes recorrer los pasos, pero no se cobra nada.');
 });
 
-test('catálogo que no carga: se avisa, no se afirma nada de los pagos y se puede volver a intentar', async ({ page }) => {
+test('catálogo que no carga: se avisa, no se afirma nada de los pagos y se puede volver a intentar', { tag: '@esencial' }, async ({ page }) => {
     const answer = await withServer(page, { '/api/site-data': 500 });
     for (const path of ['/', '/catalog.html', '/course.html?course=campo', '/checkout.html']) {
         await open(page, path);
@@ -267,7 +267,7 @@ test.describe('niveles, precios y textos que vienen del servidor', () => {
         }
     });
 
-    test('el HTML dentro de un título o una descripción se ve como texto, nunca se ejecuta', async ({ page }) => {
+    test('el HTML dentro de un título o una descripción se ve como texto, nunca se ejecuta', { tag: '@esencial' }, async ({ page }) => {
         const trap = '<img src="x" onerror="window.atrapado = true" data-trampa> "Campo"';
         await withServer(page, { '/api/site-data': siteData((data) => {
             for (const text of [data.courses[0], data.englishCourses.campo]) Object.assign(text, { title: trap, description: trap });
@@ -296,7 +296,7 @@ test.describe('beca', () => {
         await page.locator('#scholarship-form button').click();
     };
 
-    test('curso disponible: queda tuyo al momento, sale del carrito y la tarjeta deja de ofrecer la compra', async ({ page }) => {
+    test('curso disponible: queda tuyo al momento, sale del carrito y la tarjeta deja de ofrecer la compra', { tag: '@esencial' }, async ({ page }) => {
         await scholarship(page, 'campo');
         const next = page.locator('#buy-message a');
         await expect(page.locator('#buy-message')).toContainText('¡Listo! Tu beca de Colegio Prueba te da acceso a este curso.');
@@ -610,7 +610,7 @@ test.describe('menú de la cuenta', () => {
         await expect(page.locator('#account-menu')).toBeHidden();
     });
 
-    test('con teclado: abre, se recorre con flechas, cierra con Escape y al salir con Tab', async ({ page }) => {
+    test('con teclado: abre, se recorre con flechas, cierra con Escape y al salir con Tab', { tag: '@esencial' }, async ({ page }) => {
         await signIn(page);
         const link = page.locator('#account-link');
         const menu = page.locator('#account-menu');
@@ -699,7 +699,7 @@ test.describe('menú de la cuenta', () => {
         await expect(link).toHaveAccessibleName('My campus: account menu');
     });
 
-    test('cerrar sesión: la página queda abierta, ya sin la cuenta', async ({ page }) => {
+    test('cerrar sesión: la página queda abierta, ya sin la cuenta', { tag: '@esencial' }, async ({ page }) => {
         await signIn(page, '/blog.html');
         await page.locator('#account-link').click();
         await page.getByRole('button', { name: 'Cerrar sesión' }).click();

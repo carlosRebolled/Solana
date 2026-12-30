@@ -37,7 +37,7 @@ test.describe('ficha del curso', () => {
         await expect(page.locator('#course-wait')).toBeHidden();
     });
 
-    test('disponible: el idioma de las clases en lugar de «Valoración», y sin nada de lo que se quitó', async ({ page }) => {
+    test('disponible: el idioma de las clases en lugar de «Valoración», y sin nada de lo que se quitó', { tag: '@esencial' }, async ({ page }) => {
         await open(page, '/course.html?course=campo', { lang: 'en' });
         await expect(page.locator('#stat-language')).toContainText('Spanish');
         await expect(page.locator('main')).not.toContainText('None yet');

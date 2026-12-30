@@ -27,7 +27,7 @@ const handIn = (page, id, { text = null, answers = null, files = [] }) => page.e
     return (await demoStudentWork.submit(who, task, { text: body, answers: given, client_id: crypto.randomUUID() })).submission;
 }, [id, text, answers, files]);
 
-test('un quiz se arma con el teclado, se prueba como estudiante y se publica diciendo a cuántas personas', async ({ page }) => {
+test('un quiz se arma con el teclado, se prueba como estudiante y se publica diciendo a cuántas personas', { tag: '@esencial' }, async ({ page }) => {
     await openPanel(page, 'editor', '#/courses/campo');
     await expect(block(page).locator('.work-row')).toHaveCount(3);
     await expect(page.locator('.adm-index [data-section="tareas"]')).toContainText('3');
@@ -178,7 +178,7 @@ test('ordenar, archivar, duplicar y borrar desde la ficha del curso', async ({ p
     await expect(block(page).locator('.work-start a')).toHaveCount(4);
 });
 
-test('calificar: la cola, guardar y seguir, devolver con comentario y el número del menú', async ({ page }) => {
+test('calificar: la cola, guardar y seguir, devolver con comentario y el número del menú', { tag: '@esencial' }, async ({ page }) => {
     await openPanel(page, 'admin');
     await expect(menuCount(page)).toHaveText('2');
     await expect(page.locator('#work-submissions')).toContainText('Entregas por revisar');

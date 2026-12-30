@@ -103,7 +103,7 @@ async function realServer(baseURL) {
     return { origin: `http://127.0.0.1:${server.address().port}`, state, puts, close: () => { server.closeAllConnections(); server.close(); } };
 }
 
-test('dos dispositivos con la misma cuenta: queda lo de los dos', async ({ browser }) => {
+test('dos dispositivos con la misma cuenta: queda lo de los dos', { tag: '@esencial' }, async ({ browser }) => {
     const server = createServer();
     server.state.ana = { [PROGRESS]: '["campo:0"]', [NOTES]: '{"campo":"primera"}' };
     const [phone, laptop] = await Promise.all([openDevice(browser, server, 'ana'), openDevice(browser, server, 'ana')]);
@@ -153,7 +153,7 @@ test('se guarda solo, y lo que cambia mientras se envía también llega', async 
     await device.context.close();
 });
 
-test('sin conexión no se pierde nada: se envía al volver, aunque se haya recargado la página', async ({ browser }) => {
+test('sin conexión no se pierde nada: se envía al volver, aunque se haya recargado la página', { tag: '@esencial' }, async ({ browser }) => {
     const server = createServer();
     server.state.ana = { [PROGRESS]: '["campo:0"]' };
     const device = await openDevice(browser, server, 'ana');
@@ -251,7 +251,7 @@ test('dos pestañas del campus: «Sin conexión» se quita en las dos y los cré
     await device.context.close();
 });
 
-test('una pestaña que quedó con otra cuenta se vuelve a cargar y no guarda en la cuenta equivocada', async ({ browser }) => {
+test('una pestaña que quedó con otra cuenta se vuelve a cargar y no guarda en la cuenta equivocada', { tag: '@esencial' }, async ({ browser }) => {
     const server = createServer();
     const device = await openDevice(browser, server, 'ana');
     const owner = () => device.page.evaluate(() => import('./js/backend.js').then(({ account }) => account.user?.id ?? null)).catch(() => 'cargando');

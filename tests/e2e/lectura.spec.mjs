@@ -99,7 +99,7 @@ test.describe('formulario de Organizaciones', () => {
     const card = (form, name) => form.locator('.st-card, .st-chip').filter({ hasText: name });
     const next = (form) => form.locator('[data-step-next]').click();
 
-    test('una pregunta por pantalla: tocar una tarjeta avanza, cada una pide lo suyo y en la demostración avisa que no se envió', async ({ page }) => {
+    test('una pregunta por pantalla: tocar una tarjeta avanza, cada una pide lo suyo y en la demostración avisa que no se envió', { tag: '@esencial' }, async ({ page }) => {
         await speak(page, 'en');
         await page.goto('/organizations.html');
         await page.locator('#main').getByRole('link', { name: 'Tell us what you need' }).click();
@@ -256,7 +256,7 @@ test.describe('formulario de Organizaciones', () => {
         await context.close();
     });
 
-    test('con servidor llega a Mensajes con su tema y un dato por renglón; si falla, no se pierde lo escrito', async ({ page }) => {
+    test('con servidor llega a Mensajes con su tema y un dato por renglón; si falla, no se pierde lo escrito', { tag: '@esencial' }, async ({ page }) => {
         let status = 500;
         const sent = [];
         await page.route('**/api/**', (route) => {

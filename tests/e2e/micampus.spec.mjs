@@ -49,7 +49,7 @@ const contrast = (locator) => locator.evaluate((node) => {
 
 // ── Cuenta y sesión ──────────────────────────────────────────────────────────────────────
 
-test('si la cuenta no se pudo cargar, el campus lo dice y ofrece reintentar en vez de pedir iniciar sesión', async ({ page }) => {
+test('si la cuenta no se pudo cargar, el campus lo dice y ofrece reintentar en vez de pedir iniciar sesión', { tag: '@esencial' }, async ({ page }) => {
     const server = await openCampus(page, '#billing', { status: { 'GET /api/me': 500 } });
     await expect(page.locator('#account-problem')).toContainText('No pudimos cargar tu cuenta.');
     await expect(page).toHaveURL(/campus\.html#billing$/);
@@ -58,14 +58,14 @@ test('si la cuenta no se pudo cargar, el campus lo dice y ofrece reintentar en v
     await expect(page.locator('#view-title')).toHaveText('Pagos y facturación');
 });
 
-test('sin sesión, el campus pide entrar y recuerda la sección', async ({ page }) => {
+test('sin sesión, el campus pide entrar y recuerda la sección', { tag: '@esencial' }, async ({ page }) => {
     await mockServer(page, { user: null });
     await page.goto('/campus.html#certificates');
     await page.waitForURL(/login\.html/);
     expect(new URL(page.url()).searchParams.get('next')).toBe('./campus.html#certificates');
 });
 
-test('cerrar sesión: si el servidor no lo confirma, se dice y la persona sigue en el campus', async ({ page }) => {
+test('cerrar sesión: si el servidor no lo confirma, se dice y la persona sigue en el campus', { tag: '@esencial' }, async ({ page }) => {
     const server = await openCampus(page, '#home', { status: { 'POST /api/auth/logout': 500 } });
     await page.locator('#campus-logout').click();
     await expect(page.locator('.campus-toast').last()).toContainText('Error 500');
@@ -136,7 +136,7 @@ test('un curso retirado del catálogo no deja el campus en blanco y se sigue nom
     expect(errors).toEqual([]);
 });
 
-test('la biblioteca sale de las matrículas: reembolso con acceso, acceso quitado y acceso devuelto', async ({ page }) => {
+test('la biblioteca sale de las matrículas: reembolso con acceso, acceso quitado y acceso devuelto', { tag: '@esencial' }, async ({ page }) => {
     await openCampus(page, '#courses', {
         enrollments: [owned('campo'), owned('sendero', { source: 'manual', order: null })],
         purchases: [paid('campo', { status: 'refunded' }), paid('biodiversidad', { order: 'SOL-0002' }), paid('sendero', { order: 'SOL-0003' })]
@@ -238,7 +238,7 @@ test('si los certificados no se pueden consultar, se dice y se puede reintentar'
     await expect(page.locator('.cert-folio')).toHaveText('SFS-7K3Q-X9M2');
 });
 
-test('un certificado anulado se ve como anulado, no cuenta y no se puede descargar ni compartir', async ({ page }) => {
+test('un certificado anulado se ve como anulado, no cuenta y no se puede descargar ni compartir', { tag: '@esencial' }, async ({ page }) => {
     await openCampus(page, '#certificates', { state: finished, certificates: [certificate('campo', { revoked: true, revokedAt: '2026-12-01T10:00:00.000Z' })] });
     const card = page.locator('.campus-cert');
     await expect(card).toHaveAttribute('data-revoked', 'true');
@@ -343,7 +343,7 @@ test('el medio de pago sale en el idioma de la página, en la tabla y en el reci
 
 // ── Perfil ───────────────────────────────────────────────────────────────────────────────
 
-test('perfil: los datos de la cuenta y las novedades se guardan en la cuenta', async ({ page }) => {
+test('perfil: los datos de la cuenta y las novedades se guardan en la cuenta', { tag: '@esencial' }, async ({ page }) => {
     const server = await openCampus(page, '#profile', {
         routes: { 'PUT /api/me/details': (body, mock) => { const { firstName, lastName } = body; mock.user = { ...mock.user, ...body, name: `${firstName} ${lastName}` }; return { user: mock.user }; } }
     });
@@ -370,7 +370,7 @@ test('perfil: los datos de la cuenta y las novedades se guardan en la cuenta', a
     await expect(page.locator('#account-first')).toHaveValue('Ana María');
 });
 
-test('perfil: cambiar la contraseña revisa, avisa del error del servidor y confirma', async ({ page }) => {
+test('perfil: cambiar la contraseña revisa, avisa del error del servidor y confirma', { tag: '@esencial' }, async ({ page }) => {
     let wrong = true;
     const server = await openCampus(page, '#profile', {
         routes: { 'POST /api/me/password': () => (wrong ? { status: 401, json: { error: { code: 'unauthorized', message: 'La contraseña actual no es correcta.' } } } : { ok: true }) }

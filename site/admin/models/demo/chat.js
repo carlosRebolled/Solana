@@ -4,6 +4,7 @@
 import { load, save, newId, withExamples, lazyExamples, accountName } from './store.js';
 import { demoAccount } from '../../../js/data.js';
 import { readDemoChat, changeDemoChat, addDemoMessage } from '../../../js/demo-chat.js';
+import { ADVISORS } from '../../../js/chat-host.js';
 import { tr, inLang, locale } from '../../core/language.js';
 
 const LIVE = 'demo-vivo';
@@ -195,7 +196,7 @@ export function chatRoutes({ route, authorize, fail, notFound, conflict, checkUn
         const who = person(data, chat);
         return {
             chat: row(data, user, chat), messages: older.slice(-HISTORY).map(shown), more: older.length > HISTORY, studentReadId: chat.studentReadId, desk: team.deskOf(user, 'chat', id),
-            student: { name: who.full_name, since: who.created_at, active: who.status === 'active', courses: coursesOf(data, chat), ...(ABILITIES.users(user) && chat.userId ? { id: chat.userId, email: who.email } : {}) }
+            student: { name: who.full_name, since: who.created_at, active: who.status === 'active', courses: coursesOf(data, chat), ...(ADVISORS[chat.advisor] ? { advisor: ADVISORS[chat.advisor].name } : {}), ...(ABILITIES.users(user) && chat.userId ? { id: chat.userId, email: who.email } : {}) }
         };
     });
     route('PUT', '/api/admin/chats/:id', ({ id }, sent) => {

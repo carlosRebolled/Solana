@@ -41,7 +41,7 @@ const description = (locator) => locator.evaluate((node) => (node.getAttribute('
 const numbered = () => { let count = 0; return () => { count += 1; return { order: `SOL-000${count}`, status: 'pending', paypalOrderId: `PAYPAL-${count}` }; }; };
 
 test.describe('la tarjeta se abre sola', () => {
-    test('al llegar ya está abierta, sin tocar nada, con el total y sin mover la página', async ({ page }) => {
+    test('al llegar ya está abierta, sin tocar nada, con el total y sin mover la página', { tag: '@esencial' }, async ({ page }) => {
         const server = await mockServer(page, { paypal: true });
         await page.goto('/checkout.html');
         await cardOpen(page);
@@ -144,7 +144,7 @@ test.describe('la tarjeta se abre sola', () => {
         expect(server.sent('POST /api/checkout').map((body) => body.buyer.email)).toEqual(['ana@example.com', 'otra@example.com']);
     });
 
-    test('si PayPal no carga, se dice y «Reintentar» la abre', async ({ page }) => {
+    test('si PayPal no carga, se dice y «Reintentar» la abre', { tag: '@esencial' }, async ({ page }) => {
         await mockServer(page, { paypal: true });
         const block = (route) => route.abort();
         await page.route('https://www.sandbox.paypal.com/**', block);
@@ -213,7 +213,7 @@ test.describe('la tarjeta se abre sola', () => {
         expect(server.sent('POST /api/checkout')).toHaveLength(1);
     });
 
-    test('sin sesión: en el mismo lugar se entra o se crea la cuenta, y el carrito y el código se conservan', async ({ page }) => {
+    test('sin sesión: en el mismo lugar se entra o se crea la cuenta, y el carrito y el código se conservan', { tag: '@esencial' }, async ({ page }) => {
         const server = await mockServer(page, { paypal: true, user: null, routes: { 'POST /api/coupons/check': coupon(50) } });
         await page.goto('/checkout.html');
         const box = page.locator('#demo-approval');
@@ -347,7 +347,7 @@ test.describe('la página se recarga, se cierra la sesión o algo no contesta', 
         expect(server.sent('POST /api/checkout').map((body) => body.fresh)).toEqual([undefined, true, true]);
     });
 
-    test('si PayPal o el servidor no contestan, «Reintentar» empieza de nuevo en lugar de esperar lo mismo', async ({ page }) => {
+    test('si PayPal o el servidor no contestan, «Reintentar» empieza de nuevo en lugar de esperar lo mismo', { tag: '@esencial' }, async ({ page }) => {
         const server = await mockServer(page, { paypal: true });
         const never = new Promise(() => {});
         let hangs = 1;
@@ -437,7 +437,7 @@ test.describe('lo que se ve al llegar y al terminar', () => {
         await expect(page.locator('#order-items')).toBeHidden();
     });
 
-    test('pago confirmado: qué se compró con su foto, un solo botón principal, el pedido y el correo, a la vista', async ({ page }) => {
+    test('pago confirmado: qué se compró con su foto, un solo botón principal, el pedido y el correo, a la vista', { tag: '@esencial' }, async ({ page }) => {
         await page.setViewportSize({ width: 1280, height: 560 });
         await mockServer(page, { paypal: true });
         await page.goto('/checkout.html');
@@ -466,7 +466,7 @@ test.describe('condiciones', () => {
         expect(server.sent('POST /api/checkout')[0]).not.toHaveProperty('acceptTerms');
     });
 
-    test('sin aceptar las vigentes: la casilla empieza vacía y la tarjeta se abre al marcarla', async ({ page }) => {
+    test('sin aceptar las vigentes: la casilla empieza vacía y la tarjeta se abre al marcarla', { tag: '@esencial' }, async ({ page }) => {
         const server = await mockServer(page, { paypal: true, user: newTerms });
         await page.goto('/checkout.html');
         await expect(page.locator('#buyer-terms')).not.toBeChecked();
@@ -512,7 +512,7 @@ test.describe('condiciones', () => {
 });
 
 test.describe('pagos apagados (sin las claves de PayPal)', () => {
-    test('el pedido se ve completo, pero no se puede pagar y se dice qué hacer', async ({ page }) => {
+    test('el pedido se ve completo, pero no se puede pagar y se dice qué hacer', { tag: '@esencial' }, async ({ page }) => {
         const server = await mockServer(page, { cart: ['campo', 'biodiversidad'] });
         await page.goto('/checkout.html');
         await expect(page.locator('#checkout-title')).toHaveText('Los pagos abren pronto');
@@ -567,7 +567,7 @@ test.describe('pagos apagados (sin las claves de PayPal)', () => {
     });
 
 
-    test('un cupón del 100 % sí se puede confirmar, y solo al tocar el botón', async ({ page }) => {
+    test('un cupón del 100 % sí se puede confirmar, y solo al tocar el botón', { tag: '@esencial' }, async ({ page }) => {
         const server = await mockServer(page, { routes: { 'POST /api/coupons/check': coupon(100) } });
         await page.goto('/checkout.html');
         await applyCoupon(page, 'prueba');
@@ -641,7 +641,7 @@ test('pago: la lista de países es la del registro, con el de la cuenta elegido'
     expect((await log(page)).locales.at(-1)).toBe('en-US');
 });
 
-test('tarjeta rechazada: se dice que no se cobró, el formulario se abre otra vez y con otra tarjeta se termina', async ({ page }) => {
+test('tarjeta rechazada: se dice que no se cobró, el formulario se abre otra vez y con otra tarjeta se termina', { tag: '@esencial' }, async ({ page }) => {
     const server = await mockServer(page, { paypal: true, routes: { 'POST /api/checkout': numbered(), 'POST /api/checkout/SOL-0001/capture': failure(402, 'card_declined', 'Tu tarjeta no fue aceptada. No se cobró nada. Prueba otra o paga con PayPal.'), 'POST /api/checkout/SOL-0002/capture': { order: 'SOL-0002', status: 'paid' } } });
     await page.goto('/checkout.html');
     await payByCard(page);
@@ -659,7 +659,7 @@ test('tarjeta rechazada: se dice que no se cobró, el formulario se abre otra ve
     expect(server.sent('POST /api/checkout/SOL-0002/capture')).toHaveLength(1);
 });
 
-test('mientras se confirma el pago no se puede cambiar el pedido ni pagar por otro lado', async ({ page }) => {
+test('mientras se confirma el pago no se puede cambiar el pedido ni pagar por otro lado', { tag: '@esencial' }, async ({ page }) => {
     let answer;
     const waiting = new Promise((resolve) => { answer = resolve; });
     const server = await mockServer(page, { paypal: true, routes: { 'POST /api/checkout/SOL-0001/capture': async () => { await waiting; return { order: 'SOL-0001', status: 'paid' }; } } });
@@ -868,7 +868,7 @@ test.describe('el total que se ve es el que se cobra', () => {
         await expect(total(page)).toHaveText(usd('$17,55 USD'));
     });
 
-    test('si el precio cambió con la página abierta, no se cobra: se muestra el nuevo y la tarjeta se abre con él', async ({ page }) => {
+    test('si el precio cambió con la página abierta, no se cobra: se muestra el nuevo y la tarjeta se abre con él', { tag: '@esencial' }, async ({ page }) => {
         const server = await mockServer(page, { paypal: true });
         const message = 'El total cambió a $59.00 USD. No se hizo ningún cobro: revisa el total antes de pagar.';
         server.routes['POST /api/checkout'] = (body) => {
@@ -937,7 +937,7 @@ test('créditos apartados en un pago sin terminar: cuentan todos, porque el serv
 });
 
 test.describe('después de aprobar el pago en PayPal', () => {
-    test('si no se pudo confirmar, no se ofrece pagar otra vez: se revisa, también al recargar', async ({ page }) => {
+    test('si no se pudo confirmar, no se ofrece pagar otra vez: se revisa, también al recargar', { tag: '@esencial' }, async ({ page }) => {
         const server = await mockServer(page, { paypal: true });
         server.routes['POST /api/checkout/SOL-0001/capture'] = 'offline';
         await page.goto('/checkout.html');
@@ -1040,7 +1040,7 @@ test.describe('después de aprobar el pago en PayPal', () => {
         expect(server.sent('POST /api/checkout/SOL-0001/capture')).toHaveLength(1);
     });
 
-    test('si PayPal lo está revisando, no se da por pagado ni se pide pagar otra vez', async ({ page }) => {
+    test('si PayPal lo está revisando, no se da por pagado ni se pide pagar otra vez', { tag: '@esencial' }, async ({ page }) => {
         await mockServer(page, { paypal: true, routes: { 'POST /api/checkout/SOL-0001/capture': { order: 'SOL-0001', status: 'pending', inReview: true } } });
         await page.goto('/checkout.html');
         await payByCard(page);
@@ -1156,7 +1156,7 @@ test.describe('volver a la página de antes', () => {
     }
 
     for (const back of ['https://otro.example/campus.html', '//otro.example', './campus.html\\@otro.example', 'javascript:alert(1)', './../otro.html']) {
-        test(`no se sale del sitio con «${back}»`, async ({ page }) => {
+        test(`no se sale del sitio con «${back}»`, { tag: '@esencial' }, async ({ page }) => {
             await page.goto(`/login.html?next=${encodeURIComponent(back)}`);
             await page.fill('#login-email', 'ana@example.com');
             await page.fill('#login-password', 'cualquiera');
@@ -1178,7 +1178,7 @@ test.describe('acceso', () => {
         await page.check('#signup-terms');
     }
 
-    test('el mensaje sale debajo del campo, unido a él, y se quita al corregirlo', async ({ page }) => {
+    test('el mensaje sale debajo del campo, unido a él, y se quita al corregirlo', { tag: '@esencial' }, async ({ page }) => {
         await mockServer(page, { user: null });
         await page.goto('/login.html');
         await page.waitForLoadState('networkidle');
@@ -1369,7 +1369,7 @@ test.describe('acceso', () => {
         await expect(page).toHaveURL(/catalog\.html$/);
     });
 
-    test('contraseña nueva desde el enlace del correo: entra de una vez', async ({ page }) => {
+    test('contraseña nueva desde el enlace del correo: entra de una vez', { tag: '@esencial' }, async ({ page }) => {
         const server = await mockServer(page, { user: null });
         server.routes['POST /api/auth/reset'] = () => { server.user = { ...student }; return { ok: true, user: server.user }; };
         const choose = async () => {
@@ -1490,7 +1490,7 @@ test.describe('«Avísame»', () => {
         return page.locator('#notify-dialog');
     }
 
-    test('envía el teléfono con su código y las novedades solo si se marcan', async ({ page }) => {
+    test('envía el teléfono con su código y las novedades solo si se marcan', { tag: '@esencial' }, async ({ page }) => {
         const server = await mockServer(page, { cart: [] });
         const dialog = await openForm(page);
         // Con cuenta, el nombre y el correo ya vienen: se empieza por el permiso, que nunca viene marcado. El teléfono está plegado.

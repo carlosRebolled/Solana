@@ -10,7 +10,7 @@ async function openPanel(page, role, hash = '') {
 const box = (page) => page.locator('#adm-dialog');
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
-test('enviar a un curso: cuenta a las personas, enseña cómo se verá, confirma, y se puede retirar', async ({ page }) => {
+test('enviar a un curso: cuenta a las personas, enseña cómo se verá, confirma, y se puede retirar', { tag: '@esencial' }, async ({ page }) => {
     const answer = await answerAsk(page);
     await openPanel(page, 'editor', '#/notifications?new=1&course=campo');
     const form = box(page).locator('form');

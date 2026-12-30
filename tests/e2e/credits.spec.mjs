@@ -75,7 +75,7 @@ test.describe('ventana «Invita y gana» para quien entra por primera vez', () =
 test.describe('con la cuenta de demostración', () => {
     test.use({ storageState: demo() });
 
-    test('la ventana muestra el enlace de invitación y lo copia', async ({ page, context }) => {
+    test('la ventana muestra el enlace de invitación y lo copia', { tag: '@esencial' }, async ({ page, context }) => {
         await context.grantPermissions(['clipboard-read', 'clipboard-write']);
         await page.goto('/');
         await page.evaluate(() => localStorage.removeItem('solara-referral-off'));
@@ -182,7 +182,7 @@ test.describe('con la cuenta de demostración', () => {
         await expect(page.locator('#credits-balance')).toHaveText(new Intl.NumberFormat('es-CR').format(expected));
     });
 
-    test('pago: «Usar mis créditos» descuenta hasta el tope y el saldo baja al pagar', async ({ page }) => {
+    test('pago: «Usar mis créditos» descuenta hasta el tope y el saldo baja al pagar', { tag: '@esencial' }, async ({ page }) => {
         await page.goto('/checkout.html');
         await page.evaluate(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['biodiversidad'])));
         await page.reload();

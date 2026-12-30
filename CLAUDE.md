@@ -49,7 +49,7 @@ Respeta las capas de `server/src/` descritas en `server/README.md` → «Arquite
 
 ## Reglas de trabajo
 
-- **Pruebas.** Cada cambio del servidor lleva su prueba en `server/tests/unit/`. Antes de dar algo por terminado, corre `npm.cmd run server:test` (entorno aislado), `npm.cmd run test:admin` y `npm.cmd run test:site`.
+- **Pruebas.** Cada cambio del servidor lleva su prueba en `server/tests/unit/`. Antes de dar algo por terminado, corre `npm.cmd run server:test` (entorno aislado), `npm.cmd run test:admin`, `npm.cmd run test:site:esencial` y las pruebas de `tests/e2e/` de lo que cambiaste. Todas juntas (`npm.cmd run test:site`, o «Pruebas completas» en GitHub), antes de publicar en Cloudflare o tras un cambio grande. Una prueba nueva lleva `{ tag: '@esencial' }` solo si revisa algo sin lo que el sitio no sirve.
 - **Nada externo sin pedirlo.** No hagas commit, push ni deploy a Cloudflare sin que se pida.
 - **Sin secretos en `site/`.** Nunca van contraseñas ni claves de PayPal; los secretos van con `wrangler secret put`.
 - **Dominio.** solarafieldschool.com está en la cuenta de Cloudflare de Jeancarlo.

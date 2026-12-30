@@ -1,0 +1,26 @@
+# Todas las pruebas del sitio, en cuatro partes a la vez. No publica nada: se inicia a mano desde
+# «Actions» → «Pruebas completas». Conviene correrla antes de publicar en Cloudflare o tras un cambio grande.
+name: Pruebas completas
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sitio:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:site -- --shard=${{ matrix.parte }}/4

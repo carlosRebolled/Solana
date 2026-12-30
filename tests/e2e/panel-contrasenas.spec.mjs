@@ -19,7 +19,7 @@ async function fillPerson(page, email) {
     await box(page).locator('[name="email"]').fill(email);
 }
 
-test('nuevo colaborador con su contraseña: se genera, se ve, se copia y no se vuelve a ver', async ({ page, context }) => {
+test('nuevo colaborador con su contraseña: se genera, se ve, se copia y no se vuelve a ver', { tag: '@esencial' }, async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await openPanel(page, 'admin', '#/people');
     await page.locator('[data-new-team]').click();
@@ -240,7 +240,7 @@ test.describe('con servidor', () => {
         return server;
     }
 
-    test('la contraseña actual equivocada no saca del panel; si la sesión venció, sí pide entrar', async ({ page }) => {
+    test('la contraseña actual equivocada no saca del panel; si la sesión venció, sí pide entrar', { tag: '@esencial' }, async ({ page }) => {
         const server = await open(page);
         const form = box(page).locator('form');
         server.answer['POST /api/me/password'] = [401, { error: { code: 'unauthorized', message: 'La contraseña actual no es correcta.', details: { field: 'current' } } }];

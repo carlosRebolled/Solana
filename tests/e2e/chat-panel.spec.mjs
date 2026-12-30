@@ -31,7 +31,7 @@ async function openCampus(context) {
 }
 async function write(page, body) { await input(page).fill(body); await input(page).press('Enter'); }
 
-test('en vivo con el campus: llega sola, se responde, «Escribiendo…», «Visto», cerrar y volver a abrir', async ({ page, context }) => {
+test('en vivo con el campus: llega sola, se responde, «Escribiendo…», «Visto», cerrar y volver a abrir', { tag: '@esencial' }, async ({ page, context }) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await openPanel(page);
@@ -166,7 +166,7 @@ test('respuestas guardadas: crear, buscar con el teclado, insertar con el nombre
     await expect(input(page)).toBeFocused();
 });
 
-test('colaborador: responde y atiende, sin correo, sin ficha y sin poder ver las ventas', async ({ page }) => {
+test('colaborador: responde y atiende, sin correo, sin ficha y sin poder ver las ventas', { tag: '@esencial' }, async ({ page }) => {
     await openPanel(page, '#/chat/demo-ch2', 'editor');
     await page.locator('#chat-details').click();
     await expect(page.locator('.chat-courses li')).toHaveCount(1);

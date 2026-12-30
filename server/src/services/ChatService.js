@@ -18,9 +18,16 @@ import { deskOf, setsAside } from './TeamService.js';
 import { TeamHandoff } from '../models/TeamHandoff.js';
 import { HISTORY_SIZE, SYNC_SIZE, parseContext } from '../requests/chat.js';
 import * as say from '../views/notifications.js';
+import { ADVISORS, advisorFor } from '../../../site/js/chat-host.js';
 
 const MESSAGES_PER_WINDOW = 60; // cada 15 minutos (ver takeAttempt)
 const noticeKey = (chatId) => `chat:${chatId}`;
+
+// Qué asesor le toca a quien dirige una organización; null para los estudiantes, que siempre ven el mismo nombre.
+async function advisorOf(env, userId) {
+    const visits = await Chat.visits(env.DB, userId);
+    return visits && advisorFor(visits);
+}
 
 // ---------- Lo que se muestra ----------
 
@@ -44,7 +51,7 @@ async function present(env, rows, side, language = 'en') {
         return { ...item, title: title(course), ...(item.lesson ? { lessonTitle: title(names.lessons.find((row) => row.course_id === item.id && row.position === item.lesson)) } : {}) };
     };
     return rows.map((row) => ({
-        id: row.id, fromTeam: Boolean(row.from_team), body: row.body, context: theme(row.context), at: row.created_at, ...(row.file_id ? { file: { id: row.file_id, name: row.file_name, size: row.file_size } } : {}),
+        id: row.id, fromTeam: Boolean(row.from_team), body: row.body, context: theme(row.context), at: row.created_at, ...(row.advisor ? { advisor: row.advisor } : {}), ...(row.file_id ? { file: { id: row.file_id, name: row.file_name, size: row.file_size } } : {}),
         // El propio lado reconoce sus envíos: así no dibuja dos veces uno que llega antes que su respuesta.
         ...(Boolean(row.from_team) === (side === 'team') ? { clientId: row.client_id } : {}),
         ...(side === 'team' ? { author: row.author ?? null } : {})
@@ -84,10 +91,12 @@ async function ensureOwnContext(env, user, code) {
 
 export async function studentChat(env, user, { before, language }) {
     if (isStaff(user)) return { staff: true };
-    const [chat, online] = await Promise.all([Chat.forUser(env.DB, user.id), Chat.teamOnline(env.DB)]);
-    if (!chat) return { chat: null, messages: [], more: false, online, teamReadId: 0, unread: 0 };
+    if (!before) await Chat.visit(env.DB, user.id);
+    const [chat, online, advisor] = await Promise.all([Chat.forUser(env.DB, user.id), Chat.teamOnline(env.DB), advisorOf(env, user.id)]);
+    const turn = advisor ? { advisor } : {};
+    if (!chat) return { chat: null, messages: [], more: false, online, teamReadId: 0, unread: 0, ...turn };
     const [history, unread] = await Promise.all([page(env, chat.id, before, 'student', language), Chat.unread(env.DB, chat, 'student')]);
-    return { chat: { status: chat.status }, ...history, online, teamReadId: chat.team_read_id, unread };
+    return { chat: { status: chat.status }, ...history, online, teamReadId: chat.team_read_id, unread, ...turn };
 }
 
 // Una página de la conversación, de vieja a nueva, y si hay más atrás.
@@ -144,7 +153,7 @@ export async function syncStudent(env, user, { after, read, typing }, language) 
     const upTo = Math.min(seenUpTo(after, rows), Math.max(found.last_message_id, rows.at(-1)?.id ?? 0));
     const advances = read && upTo > found.student_read_id;
     const statements = [
-        Chat.seenStatement(env.DB, found.id),
+        Chat.seenStatement(env.DB, found.id), Chat.stillHereStatement(env.DB, user.id),
         ...(typing ? [Chat.typingStatement(env.DB, found.id, 'student')] : []),
         // Ya vio el chat: el aviso de la bandeja que se lo decía queda leído.
         ...(advances ? [Chat.readStatement(env.DB, found.id, 'student', upTo), Notification.readByKeyStatement(env.DB, user.id, noticeKey(found.id))] : [])
@@ -163,10 +172,10 @@ export async function syncStudent(env, user, { after, read, typing }, language) 
 
 export async function teamChat(env, staff, id, { before, language }) {
     const row = await findChat(env, id);
-    const [history, courses, desk] = await Promise.all([page(env, id, before, 'team', language), Chat.coursesOf(env.DB, row.user_id), deskOf(env, staff, 'chat', id)]);
+    const [history, courses, desk, advisor] = await Promise.all([page(env, id, before, 'team', language), Chat.coursesOf(env.DB, row.user_id), deskOf(env, staff, 'chat', id), advisorOf(env, row.user_id)]);
     return {
         chat: chatRow(staff, row), ...history, studentReadId: row.student_read_id, desk,
-        student: { name: row.name, since: row.since, active: row.account_status === 'active', courses, ...(abilities.users(staff) ? { id: row.user_id, email: row.email } : {}) }
+        student: { name: row.name, since: row.since, active: row.account_status === 'active', courses, ...(advisor ? { advisor: ADVISORS[advisor].name } : {}), ...(abilities.users(staff) ? { id: row.user_id, email: row.email } : {}) }
     };
 }
 
@@ -178,11 +187,12 @@ async function sendAsTeam(env, staff, { userId, chat = null, body, context = '',
     if (before) return { row: before, repeated: true };
     if (!chat) await Chat.openStatement(env.DB, userId).run();
     const current = chat ?? await Chat.forUser(env.DB, userId);
+    const advisor = await advisorOf(env, userId);
     const key = noticeKey(current.id);
     const stored = file ? await keepChatFile(env, current, file, clientId, true) : [];
     const [saved] = await env.DB.batch([
-        ...Chat.messageStatements(env.DB, { userId, fromTeam: true, authorId: staff.id, body, context, clientId }), ...stored,
-        Notification.forgetStatement(env.DB, key), ...notice(env, { key, user: userId, ...say.chat(body) }),
+        ...Chat.messageStatements(env.DB, { userId, fromTeam: true, authorId: staff.id, body, context, clientId, advisor }), ...stored,
+        Notification.forgetStatement(env.DB, key), ...notice(env, { key, user: userId, ...say.chat(body, ADVISORS[advisor]) }),
         ...after
     ]);
     const row = await find();

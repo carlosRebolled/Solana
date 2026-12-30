@@ -59,7 +59,7 @@ test.describe('inicio', () => {
         }
     });
 
-    test('a medio curso: las columnas terminan juntas y el sendero dice dónde se está y qué sigue', async ({ page }) => {
+    test('a medio curso: las columnas terminan juntas y el sendero dice dónde se está y qué sigue', { tag: '@esencial' }, async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await openDemo(page, '#home', progress('campo:0'));
         await expect(page.locator('.campus-resume')).toContainText('Clase 2');

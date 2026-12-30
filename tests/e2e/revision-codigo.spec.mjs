@@ -40,7 +40,7 @@ test('campus: con «Detener animaciones» la raya del aviso no se mueve, el avis
     await expect.poll(() => page.evaluate(() => window.glides)).toEqual(['auto']);
 });
 
-test('panel: si una sección no llega por falta de conexión, lo dice y «Reintentar» la abre', async ({ page }) => {
+test('panel: si una sección no llega por falta de conexión, lo dice y «Reintentar» la abre', { tag: '@esencial' }, async ({ page }) => {
     await start(page, { 'solara-demo-admin-session': 'admin' });
     await page.goto('/admin.html');
     await expect(page.locator('#adm-main h1')).toBeVisible();
@@ -120,7 +120,7 @@ test('si la conexión se corta a mitad de la carga, la página lo dice en el idi
     await expect(page.locator('#load-failed')).toContainText('Una parte de la página no llegó a cargar.');
 });
 
-test('una página guardada de la publicación anterior se vuelve a cargar una vez, y no más, cuando recibe el código nuevo', async ({ page }) => {
+test('una página guardada de la publicación anterior se vuelve a cargar una vez, y no más, cuando recibe el código nuevo', { tag: '@esencial' }, async ({ page }) => {
     let old = 1;
     let loads = 0;
     // «old»: cuántas veces llega todavía la página anterior, que pide sus archivos con «?v=vieja».

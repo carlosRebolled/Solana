@@ -190,7 +190,7 @@ test('otra zona horaria: el aviso cambia de hora y de día, y el calendario lo e
 
 // ── Historial, constancia y requisitos ───────────────────────────────────────────────────
 
-test('historial: cursos, horas, estado y certificado, y el PDF lleva lo mismo sin llamarse oficial', async ({ page }) => {
+test('historial: cursos, horas, estado y certificado, y el PDF lleva lo mismo sin llamarse oficial', { tag: '@esencial' }, async ({ page }) => {
     const server = await mockServer(page, { ...both, state: progress('campo:0', 'campo:1'), certificates: [certificate('campo', { issuedAt: '2026-12-20T18:00:00.000Z' })] });
     server.site.courses.find((course) => course.id === 'campo').durations = [1800, 2700];
     await page.goto('/campus.html#record');

@@ -10,7 +10,7 @@ async function openPerson(page, id) {
     await expect(page.locator('#enrollment-list')).toBeVisible();
 }
 
-test('curso pagado: hay que elegir y confirmar; cancelar no cambia nada y devolver reembolsa el pedido', async ({ page }) => {
+test('curso pagado: hay que elegir y confirmar; cancelar no cambia nada y devolver reembolsa el pedido', { tag: '@esencial' }, async ({ page }) => {
     await openPerson(page, 'demo-u2');
     const rows = page.locator('#enrollment-list [data-revoke]');
     await expect(rows).toHaveCount(1);
