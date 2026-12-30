@@ -12,7 +12,7 @@ const page = (to, up) => `<!doctype html>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>This page has moved | Solara</title>
     <meta name="robots" content="noindex">
-    <link rel="icon" href="${up}favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="${up}favicon.svg?v=2" type="image/svg+xml">
     <script type="module" src="${up}js/moved.js"></script>
 </head>
 <body><p>This page has moved: <a href="${up}${to}">open it here</a>.</p></body>
