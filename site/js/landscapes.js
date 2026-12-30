@@ -8,5 +8,5 @@ export const LANDSCAPES = [
     { id: 'playa-el-jobo', es: 'Playa El Jobo, Guanacaste', en: 'El Jobo Beach, Guanacaste', short: ['Playa El Jobo', 'El Jobo Beach'], by: 'Y2358' },
     { id: 'monteverde', es: 'Bosque nuboso de Monteverde', en: 'Monteverde cloud forest', short: ['Monteverde', 'Monteverde'], by: 'Isabella Jusková' },
     { id: 'corcovado', es: 'Parque Nacional Corcovado, península de Osa', en: 'Corcovado National Park, Osa Peninsula', short: ['Corcovado', 'Corcovado'], by: 'Bernard Gagnon' },
-    { id: 'irazu', es: 'Volcán Irazú, Cartago', en: 'Irazú Volcano, Cartago', short: ['Volcán Irazú', 'Irazú Volcano'], by: 'Bernard Gagnon' }
+    { id: 'irazu', es: 'Volcán Irazú, Costa Rica', en: 'Irazú Volcano, Costa Rica', short: ['Volcán Irazú', 'Irazú Volcano'], by: 'Bernard Gagnon' }
 ];

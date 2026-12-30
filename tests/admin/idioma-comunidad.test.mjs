@@ -64,7 +64,7 @@ test('mensajes y correos en inglés; el idioma de quien escribió decide el asun
     assert.match(plain(page()), /about their personal data .*uses the site in Spanish/);
     assert.doesNotMatch(plain(page({ language: 'en' })), /uses the site in/);
     assert.doesNotMatch(plain(page()), SPANISH);
-    assert.deepEqual([replySubject({ language: 'en' }), replySubject(item)], ['Re: your message to Solara Field School', 'Re: tu mensaje a Solara Field School']);
+    assert.deepEqual([replySubject({ language: 'en' }), replySubject(item)], ['Re: your message to Solara', 'Re: tu mensaje a Solara']);
     const status = { configured: true, from: 'info@x.y' };
     const others = [chatReplyForm({ ...item, name: '' }), mailForm({ quote: 'Hi', from: 'info@x.y' }), mailsPage({ data: { mails: [], total: 0, page: 1, pageSize: 50, status } })].map(plain).join(' ');
     assert.doesNotMatch(others, SPANISH);

@@ -107,7 +107,7 @@ test('producción con correo: llega un correo en el idioma de la cuenta con un e
     assert.equal(lines.length, 0, 'en producción el enlace no se escribe en los registros');
     assert.equal(EMAIL.sent.length, 1);
     const [mail] = EMAIL.sent;
-    assert.deepEqual(mail.from, { email: 'no-responder@x.test', name: 'Solara Field School' });
+    assert.deepEqual(mail.from, { email: 'no-responder@x.test', name: 'Solara' });
     assert.equal(mail.to, 'ana@example.test');
     assert.match(mail.subject, /Choose a new password/);
     assert.match(mail.text, /expires in 1 hour/);

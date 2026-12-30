@@ -64,7 +64,7 @@ export function seal(ctx, x, y, radius, image) {
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const letters = [...'SOLARA FIELD SCHOOL · CARTAGO, COSTA RICA · '];
+    const letters = [...'SOLARA · COSTA RICA · SOLARA · COSTA RICA · '];
     const widths = letters.map((letter) => ctx.measureText(letter).width + radius * 0.012);
     const total = widths.reduce((sum, width) => sum + width, 0);
     let along = 0;
@@ -130,7 +130,7 @@ export async function drawDiploma(data, { pixels = 1650, canvas } = {}) {
     ctx.arc(CENTER, 134, 38, 0, Math.PI * 2);
     ctx.fill();
     if (image) ctx.drawImage(image, CENTER - 27, 107, 54, 54);
-    write('SOLARA FIELD SCHOOL', CENTER, 200, { size: 15, weight: 600, color: FOREST, spacing: 4.2, align: 'center' });
+    write('SOLARA', CENTER, 200, { size: 15, weight: 600, color: FOREST, spacing: 4.2, align: 'center' });
 
     // A quién y por qué.
     write(text.kicker, CENTER, 262, { size: 50, font: TITLE, color: FOREST, align: 'center' });

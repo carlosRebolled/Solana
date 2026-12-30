@@ -15,10 +15,10 @@ function trackErrors(page) {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
-    // El navegador cancela (ERR_ABORTED) la descarga de un video al leer solo sus metadatos, y la del dibujo del pie si se cambia de página antes de que llegue: no son errores.
+    // El navegador cancela (ERR_ABORTED) lo que ya no hace falta: el resto de un video al leer sus metadatos, o las fotos y los dibujos a medio
+    // bajar al cambiar de página. No es un error del sitio. Un archivo que falta sí se detecta: responde 404 y sale arriba, en la consola.
     page.on('requestfailed', (request) => {
-        const aborted = request.failure()?.errorText === 'net::ERR_ABORTED' && /\.mp4$|\/pie-vivo\.js$/.test(request.url());
-        if (!aborted) errors.push(`${request.url()} ${request.failure()?.errorText}`);
+        if (request.failure()?.errorText !== 'net::ERR_ABORTED') errors.push(`${request.url()} ${request.failure()?.errorText}`);
     });
     return errors;
 }
@@ -478,7 +478,7 @@ test('organizaciones: página propia que explica la oferta en orden, marca lo qu
     await page.goto('/');
     await page.locator('#hero-organizations').click();
     await expect(page).toHaveURL(/\/organizations\.html$/);
-    await expect(page).toHaveTitle('Capacitación de personal de campamentos | Solara Field School');
+    await expect(page).toHaveTitle('Capacitación de personal de campamentos | Solara');
     await expect(page.locator('h1')).toHaveText('Deja de capacitar a tu personal desde cero cada temporada');
     await expect(page.locator('#main-navigation a[href="./organizations.html"]')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('.org-plan h3')).toHaveText(['Essential', 'Professional', 'Institutional']);
@@ -925,7 +925,7 @@ test('pie: ilustración con el cielo en degradado, enlaces que existen y ningún
     await expect(footer.locator('a[href^="mailto:"]')).toHaveCount(2);
     await expect(footer.locator('a[href^="https://"], a[href^="tel:"]')).toHaveCount(0);
     await expect(footer.locator('.d-footer-note')).toHaveText('Catálogo, precios y compras de demostración. No se realiza ningún cobro.');
-    await expect(footer.locator('.d-footer-legal')).toHaveText(`© ${new Date().getFullYear()} Solara Field School. Todos los derechos reservados.`);
+    await expect(footer.locator('.d-footer-legal')).toHaveText(`© ${new Date().getFullYear()} Solara. Todos los derechos reservados.`);
     // El círculo de mensaje abre el chat de ayuda sin salir de la página.
     await footer.locator('.d-footer-circle[data-open-help]').click();
     await expect(page.locator('.help-bubble')).toHaveAttribute('aria-expanded', 'true');
@@ -986,7 +986,7 @@ test('páginas legales: privacidad y condiciones en los dos idiomas, enlazadas d
     await page.goto('/');
     await page.locator('#site-footer').getByRole('link', { name: 'Privacidad', exact: true }).click();
     await expect(page).toHaveURL(/\/privacy\.html$/);
-    await expect(page).toHaveTitle('Política de privacidad | Solara Field School');
+    await expect(page).toHaveTitle('Política de privacidad | Solara');
     const legal = page.locator('#legal');
     await expect(legal.getByRole('heading', { level: 1 })).toHaveText('Política de privacidad');
     await expect(legal.locator('section h2')).toHaveText(['Quién cuida tus datos', 'Qué datos guardamos', 'Qué se queda en tu navegador', 'Para qué los usamos', 'Con quién los compartimos', 'Cuánto tiempo los guardamos', 'Tus derechos', 'Cómo protegemos tus datos', 'Menores de edad', 'Cambios a esta política']);
@@ -1016,7 +1016,7 @@ test('páginas legales: privacidad y condiciones en los dos idiomas, enlazadas d
 
     // En inglés cambian el título y el texto, y los enlaces siguen ahí.
     await setLanguage(page, 'en');
-    await expect(page).toHaveTitle('Privacy policy | Solara Field School');
+    await expect(page).toHaveTitle('Privacy policy | Solara');
     await expect(legal.getByRole('heading', { level: 1 })).toHaveText('Privacy policy');
     await expect(legal.locator('.legal-pending').first()).toContainText('To be confirmed:');
     await legal.getByRole('link', { name: 'terms of use' }).click();
@@ -1042,7 +1042,7 @@ test('páginas legales: privacidad y condiciones en los dos idiomas, enlazadas d
     await page.evaluate(() => localStorage.setItem('solara-demo-cart', '["campo"]'));
     await page.goto('/checkout.html');
     const accept = page.locator('label:has(#buyer-terms)');
-    await expect(accept).toHaveText('Acepto las condiciones de uso y la política de privacidad de Solara Field School.');
+    await expect(accept).toHaveText('Acepto las condiciones de uso y la política de privacidad de Solara.');
     await expect(accept.locator('a')).toHaveCount(2);
     for (const [name, href] of [['condiciones de uso', './terms.html'], ['política de privacidad', './privacy.html']]) {
         const link = accept.getByRole('link', { name, includeHidden: true });
@@ -1487,7 +1487,7 @@ test('blog: artículo completo con fecha, índice, listas, consejo, curso relaci
     const errors = trackErrors(page);
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/article.html?post=cuaderno-de-campo');
-    await expect(page).toHaveTitle('Cómo empezar un cuaderno de campo | Solara Field School');
+    await expect(page).toHaveTitle('Cómo empezar un cuaderno de campo | Solara');
     const article = page.locator('#blog-article');
     await expect(article.locator('.article-byline')).toContainText('Equipo Solara');
     await expect(article.locator('.article-meta .post-chip')).toHaveText('Trabajo de campo');
@@ -2117,6 +2117,44 @@ test('portada: «Ver cursos de nivel inicial» filtra, y la garantía de las con
     await expect(page.locator('main')).toContainText(promise);
 });
 
+test('cómo funciona: carrusel hacia la derecha con su línea de tiempo, los precios del catálogo y nada cortado en ningún ancho', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    const steps = page.locator('#how-it-works .home-step');
+    await expect(steps.locator('.how-pill')).toHaveText(['Paso 1', 'Paso 2', 'Paso 3', 'Paso 4']);
+    await expect(page.locator('#how-it-works .how-sample')).toHaveText('Pantallas de ejemplo, con nombres y datos de muestra.');
+    await expect(steps.nth(2).locator('.how-host')).toContainText('Gerente de Programas y Alianzas');
+    await expect(steps.nth(3).locator('.how-diploma strong')).toHaveText('Hannah Reed');
+    // Avanza con la flecha, con un punto de la línea y, después del último, vuelve al primero.
+    const seen = () => page.locator('#how-track').evaluate((track) => [...track.children].findIndex((step) => { const [a, b] = [step.getBoundingClientRect(), track.getBoundingClientRect()]; return a.left >= b.left - 2 && a.right <= b.right + 2; }));
+    const dots = page.locator('#how-rail button');
+    await expect(dots).toHaveText(['Elige un curso', 'Paga solo ese curso', 'Aprende en tu campus', 'Recibe tu certificado']);
+    expect(await seen()).toBe(0);
+    const next = page.getByRole('button', { name: 'Paso siguiente' });
+    await next.click();
+    await expect.poll(seen).toBe(1);
+    await expect(dots.nth(1)).toHaveAttribute('aria-current', 'step');
+    await expect(dots.nth(0)).toHaveClass(/is-past/);
+    await dots.nth(3).click();
+    await expect.poll(seen).toBe(3);
+    await expect(page.locator('.how-count')).toHaveText('4 de 4');
+    await next.click();
+    await expect.poll(seen).toBe(0);
+    // Los precios de ejemplo son los del catálogo.
+    const catalog = await page.evaluate(async () => { const { findCourse } = await import('./js/data.js'); const { price } = await import('./js/ui.js'); return [...document.querySelectorAll('[data-how-price]')].map((node) => [node.textContent, findCourse(node.dataset.howPrice).price ? price(findCourse(node.dataset.howPrice).price) : 'Próximamente']); });
+    for (const [shown, real] of catalog) expect(shown).toBe(real);
+    for (const width of [1915, 1440, 1025, 1024, 820, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), String(width)).toBe(true);
+        const cut = await steps.locator('.how-product').evaluateAll((all) => all.map((node) => Math.max(node.scrollWidth - node.clientWidth, node.scrollHeight - node.clientHeight)));
+        expect(Math.max(...cut), String(width)).toBeLessThanOrEqual(1);
+        // En cualquier ancho, cada punto lleva a su paso.
+        for (const step of [2, 0]) { await dots.nth(step).click(); await expect.poll(seen, String(width)).toBe(step); }
+    }
+    expect(errors).toEqual([]);
+});
+
 test('portada: garantías, cómo funciona, campus de ejemplo, para quién y cierre, en orden y en español', async ({ page }) => {
     const errors = trackErrors(page);
     await page.goto('/');
@@ -2644,8 +2682,8 @@ test('inicio de sesión: el sello conserva su diseño y alterna grabados de luga
     const errors = trackErrors(page);
     await page.goto('/login.html');
     const stamp = page.locator('.auth-stamp');
-    await expect(stamp.locator('.auth-stamp-top')).toHaveText(/Solara\s*Field School/);
-    await expect(stamp.locator('.auth-stamp-foot')).toHaveText(/Cartago\s*Costa Rica\s*01/);
+    await expect(stamp.locator('.auth-stamp-top')).toHaveText('Solara');
+    await expect(stamp.locator('.auth-stamp-foot')).toHaveText(/(Valle Central|Central Valley)\s*Costa Rica\s*01/);
     const images = stamp.locator('.auth-stamp-photos img');
     await expect(images).toHaveCount(7);
     // Todos los grabados existen. Al abrir solo se descargan el que se ve y el que sigue.

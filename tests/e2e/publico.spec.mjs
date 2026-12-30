@@ -208,7 +208,7 @@ test('catálogo que no carga: se avisa, no se afirma nada de los pagos y se pued
     // Un curso que no está en los datos fijos: puede existir, así que no se dice «no encontrado».
     await open(page, '/course.html?course=curso-nuevo');
     await expect(page.locator('#course-missing h1')).toHaveText('No pudimos cargar el curso');
-    await expect(page).toHaveTitle('No pudimos cargar el curso | Solara Field School');
+    await expect(page).toHaveTitle('No pudimos cargar el curso | Solara');
     // Donde no hay cursos no hace falta el aviso.
     await open(page, '/privacy.html');
     await expect(page.locator('.load-notice')).toHaveCount(0);
@@ -364,9 +364,9 @@ test.describe('ficha: tarjeta de avance', () => {
 
 test('curso inexistente: el título de la pestaña cambia con el idioma', async ({ page }) => {
     await open(page, '/course.html?course=no-existe');
-    await expect(page).toHaveTitle('Curso no encontrado | Solara Field School');
+    await expect(page).toHaveTitle('Curso no encontrado | Solara');
     await setLanguage(page, 'en');
-    await expect(page).toHaveTitle('Course not found | Solara Field School');
+    await expect(page).toHaveTitle('Course not found | Solara');
 });
 
 test('menú principal: marca la página actual también sin «.html» en la dirección', async ({ page }) => {
@@ -567,7 +567,7 @@ test.describe('buscador', () => {
             await page.setViewportSize({ width, height: 800 });
             await expect.poll(fits, { message: `${width} px` }).toBe(true);
         }
-        await page.setViewportSize({ width: 900, height: 800 });
+        await page.setViewportSize({ width: 850, height: 800 });
         await expect(input).toHaveAttribute('placeholder', 'Buscar');
         await page.setViewportSize({ width: 1280, height: 800 });
         await expect(input).toHaveAttribute('placeholder', 'Busca cursos, artículos o temas');
@@ -817,7 +817,7 @@ test('fotos: el celular baja copias livianas y una foto subida desde el panel se
 test('portada: las copias escritas en el HTML son las de photos.js', () => {
     const html = readFileSync(new URL('../../site/index.html', import.meta.url), 'utf8');
     const found = [...html.matchAll(/src="\.\/media\/([a-z-]+)\.jpg" srcset="([^"]+)"/g)];
-    expect(found.length).toBe(5);
+    expect(found.length).toBe(10);
     for (const [, name, written] of found) expect(written, name).toBe(srcset(name));
 });
 

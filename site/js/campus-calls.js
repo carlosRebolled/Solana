@@ -204,7 +204,7 @@ async function cancel() {
 export function callFile(call, now = new Date()) {
     const text = [tr(...TOPICS[call.topic]), call.channel === 'phone' ? call.phone && tr(`Te llamamos al ${call.phone}.`, `We’ll call you at ${call.phone}.`) : call.link].filter(Boolean).join('\n');
     return `${[
-        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Solara Field School//Llamadas//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:llamada-${call.id}@solarafieldschool.com`, `DTSTAMP:${icsMoment(now)}`,
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Solara//Llamadas//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:llamada-${call.id}@solarafieldschool.com`, `DTSTAMP:${icsMoment(now)}`,
         `DTSTART:${icsMoment(new Date(call.start))}`, `DTEND:${icsMoment(new Date(call.end))}`, `SUMMARY:${icsText(tr('Llamada con el equipo de Solara', 'Call with the Solara team'))}`, `DESCRIPTION:${icsText(text)}`, ...(call.link ? [`URL:${call.link}`, `LOCATION:${icsText(call.link)}`] : []),
         'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(tr('Recordatorio de Solara', 'Solara reminder'))}`, 'TRIGGER:-PT30M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'
     ].map(fold).join('\r\n')}\r\n`;

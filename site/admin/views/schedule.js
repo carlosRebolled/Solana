@@ -42,7 +42,7 @@ export function postmark(iso, { ahead = false } = {}) {
     const [month, date, year] = [format({ month: 'short' })(iso).replace('.', '').toUpperCase(), format({ day: 'numeric' })(iso), format({ year: 'numeric' })(iso)];
     return `<svg class="sched-mark" viewBox="0 0 92 64" width="92" height="64" fill="none" stroke="currentColor" aria-hidden="true"><path id="mark-${turn}" d="M32 9.4a22.6 22.6 0 1 1-.01 0" stroke="none"/>
         <circle cx="32" cy="32" r="30" stroke-width="1.6"${ahead ? ' stroke-dasharray="4 3.2"' : ''}/><circle cx="32" cy="32" r="18.5" stroke-width="1"/>
-        <g fill="currentColor" stroke="none" font-family="Inter, system-ui, sans-serif" font-weight="700" text-anchor="middle"><text font-size="6" text-anchor="start"><textPath href="#mark-${turn}" textLength="139">SOLARA FIELD SCHOOL · COSTA RICA ·</textPath></text>
+        <g fill="currentColor" stroke="none" font-family="Inter, system-ui, sans-serif" font-weight="700" text-anchor="middle"><text font-size="6" text-anchor="start"><textPath href="#mark-${turn}" textLength="139">SOLARA · COSTA RICA ·</textPath></text>
         <text x="32" y="26" font-size="7.5" letter-spacing=".6">${esc(month)}</text><text x="32" y="37.5" font-size="13">${esc(date)}</text><text x="32" y="45.5" font-size="6.6" letter-spacing=".5">${esc(year)}</text></g>
         ${[20, 27, 34, 41].map((y) => `<path stroke-width="1.3" stroke-linecap="round" d="M62 ${y}c4-3 6-3 9 0s6 3 9 0 6-3 9 0"/>`).join('')}</svg>`;
 }

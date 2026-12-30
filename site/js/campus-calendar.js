@@ -217,7 +217,7 @@ export function icsFile(events, plans = [], { site = new URL('./', location.href
         ...(item.skip ?? []).filter((key) => key > date).map((key) => (item.time ? `EXDATE:${wall(key, item.time)}` : `EXDATE;VALUE=DATE:${compact(key)}`))
     ], item.title, item.text ?? '', '', [...(item.kind === 'event' && item.time ? [] : ['TRANSP:TRANSPARENT']), ...(item.time ? alarm : [])]);
     return `${[
-        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Solara Field School//Campus//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Solara Field School',
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Solara//Campus//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Solara',
         ...events.flatMap((event) => (event.entry ? own(event) : entry(event.id, event.at ? [`DTSTART:${icsMoment(event.at)}`, ...(event.end ? [`DTEND:${icsMoment(event.end)}`] : [])] : wholeDay(event.date),
             `${KINDS[event.kind][1]()}: ${event.title}`, event.text, event.href, [...(event.link ? [`LOCATION:${icsText(event.link)}`] : []), ...(event.kind === 'call' ? [] : ['TRANSP:TRANSPARENT']), ...(event.at ? alarm : [])]))),
         ...plans.flatMap((plan) => entry(`plan-${plan.course === ALL ? 'general' : plan.course}`, [`DTSTART:${wall(planDays(plan, 1)[0], plan.time)}`, `DURATION:PT${plan.minutes}M`,

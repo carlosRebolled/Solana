@@ -126,9 +126,9 @@ export function reportFile(org) {
     const names = [tr('Persona', 'Person'), tr('Correo', 'Email'), tr('Grupo', 'Group'), tr('Curso', 'Course'), tr('Clases vistas', 'Lessons watched'), tr('Clases', 'Lessons'), tr('Estado', 'Status'), tr('Nota', 'Grade'), tr('Terminado', 'Finished'), tr('Certificado', 'Certificate'), tr('Dejó de estar asignado', 'No longer assigned since')];
     return { names, rows: allRows(org).map(({ name, email, group, course, row, left }) => Object.fromEntries([name, email, group, course, row.done, row.lessons, stateWord(row), row.grade ?? '', row.finishedAt?.slice(0, 10) ?? '', row.folio ?? '', left].map((value, index) => [names[index], value]))) };
 }
-const FOOTER = 'Solara Field School · solarafieldschool.com';
+const FOOTER = 'Solara · solarafieldschool.com';
 const short = (date) => (date ? day(date, { dateStyle: 'medium' }) : '');
-const DISCLAIMER = () => tr('Avance en cursos de Solara Field School. No es una acreditación oficial ni certifica requisitos legales o de seguridad.', 'Progress in Solara Field School courses. It is not an official accreditation and does not certify legal or safety requirements.');
+const DISCLAIMER = () => tr('Avance en cursos de Solara. No es una acreditación oficial ni certifica requisitos legales o de seguridad.', 'Progress in Solara courses. It is not an official accreditation and does not certify legal or safety requirements.');
 
 /** Los datos del informe en PDF, para downloadStatement (campus-papers.js). */
 export function reportPaper(org) {

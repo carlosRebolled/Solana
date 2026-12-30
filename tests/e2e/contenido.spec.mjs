@@ -57,7 +57,7 @@ test.describe('blog y artículo', () => {
         expect(await headContent(page, 'link[rel="canonical"]')).toEqual(['https://solarafieldschool.com/article?post=cuaderno-de-campo']);
         await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
         await setLanguage(page, 'en');
-        await expect(page).toHaveTitle('How to start a field notebook | Solara Field School');
+        await expect(page).toHaveTitle('How to start a field notebook | Solara');
         expect((await headContent(page, 'meta[name="description"]')).join()).toMatch(/^What to write down/);
         await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
     });
@@ -65,11 +65,11 @@ test.describe('blog y artículo', () => {
     test('artículo que no existe: lo dice en la pestaña, en el idioma elegido, y no sale en los buscadores', async ({ page }) => {
         await page.goto('/article.html?post=no-existe');
         await expect(page.locator('h1')).toHaveText('Artículo no encontrado');
-        await expect(page).toHaveTitle('Artículo no encontrado | Solara Field School');
+        await expect(page).toHaveTitle('Artículo no encontrado | Solara');
         expect(await headContent(page, 'meta[name="robots"]')).toEqual(['noindex']);
         await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
         await setLanguage(page, 'en');
-        await expect(page).toHaveTitle('Article not found | Solara Field School');
+        await expect(page).toHaveTitle('Article not found | Solara');
         await expect(page.locator('meta[name="robots"]')).toHaveCount(1);
     });
 
@@ -77,16 +77,16 @@ test.describe('blog y artículo', () => {
         await withServer(page, { head: '<link rel="canonical" href="https://solarafieldschool.com/article?post=aves-al-amanecer">' });
         await page.goto('/article.html?post=aves-al-amanecer');
         await expect(page.locator('#blog-article h1')).toHaveText('Aves al amanecer');
-        await expect(page).toHaveTitle('Cómo observar aves al amanecer | Solara Field School');
+        await expect(page).toHaveTitle('Cómo observar aves al amanecer | Solara');
         expect(await headContent(page, 'meta[name="description"]')).toEqual(['Guía corta para escuchar y anotar aves.']);
         await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
         // En inglés no hay título ni descripción aparte: valen el título y el resumen en inglés.
         await setLanguage(page, 'en');
-        await expect(page).toHaveTitle('Birds at dawn | Solara Field School');
+        await expect(page).toHaveTitle('Birds at dawn | Solara');
         expect(await headContent(page, 'meta[name="description"]')).toEqual(['What to listen for in the first hour of light.']);
         // Un artículo sin los campos nuevos se ve como antes.
         await page.goto('/article.html?post=sin-extras');
-        await expect(page).toHaveTitle('Artículo anterior | Solara Field School');
+        await expect(page).toHaveTitle('Artículo anterior | Solara');
         await expect(page.locator('.article-cover')).toHaveAttribute('alt', '');
         await expect(page.locator('.article-sources')).toHaveCount(0);
     });
@@ -134,7 +134,7 @@ test.describe('blog y artículo', () => {
         // En el artículo no se dice que no existe ni se pide que salga de los buscadores.
         await page.goto('/article.html?post=aves-al-amanecer');
         await expect(page.locator('h1')).toHaveText('No pudimos cargar el artículo');
-        await expect(page).toHaveTitle('No pudimos cargar el artículo | Solara Field School');
+        await expect(page).toHaveTitle('No pudimos cargar el artículo | Solara');
         await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
         down = false;
         await page.getByRole('button', { name: 'Reintentar' }).click();

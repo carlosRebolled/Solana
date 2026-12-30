@@ -132,7 +132,9 @@ function fitHeader() {
         || [...row.querySelectorAll('#main-navigation a, .d-settings-btn, .d-login, .d-brand')].some((item) => item.getClientRects().length > 1);
     const steps = ['is-tight', 'is-compact', 'is-stacked'];
     header.classList.remove(...steps);
-    for (const step of steps) if (overflows()) header.classList.add(step);
+    // Los botones también se achican si la barra de búsqueda queda muy angosta para escribir (250 px).
+    const search = row.querySelector('#site-search');
+    for (const step of steps) if (overflows() || (step === 'is-tight' && search?.offsetWidth < 256)) header.classList.add(step);
 }
 
 let wired = false;

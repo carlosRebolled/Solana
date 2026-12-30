@@ -15,7 +15,7 @@ const widthOf = (title, rows, index) => Math.min(48, Math.max(9, title.length + 
 // La hoja de una lista. `tags`: los filtros puestos, como se leen en la página. Las fechas van en hora UTC, como en el CSV, y lo dicen.
 export function listSheet({ name, columns, rows, tags = [], generatedAt = new Date() }) {
     const moment = new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(generatedAt);
-    const parts = [`Solara Field School · ${name}`, tags.length ? `${tr('Filtros', 'Filters')}: ${tags.join(', ')}` : '', `${tr('generado', 'generated')} ${moment} UTC`, environment.backend ? '' : tr('Datos de ejemplo de la demostración', 'Sample data from the demo')];
+    const parts = [`Solara · ${name}`, tags.length ? `${tr('Filtros', 'Filters')}: ${tags.join(', ')}` : '', `${tr('generado', 'generated')} ${moment} UTC`, environment.backend ? '' : tr('Datos de ejemplo de la demostración', 'Sample data from the demo')];
     return {
         name, note: parts.filter(Boolean).join(' · '), rows,
         columns: columns.map(({ title, type }, index) => ({ title: type === 'date' ? `${title} (UTC)` : title, type, width: type === 'date' ? Math.max(18, title.length + 8) : widthOf(title, rows, index) }))

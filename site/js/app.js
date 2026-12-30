@@ -239,11 +239,11 @@ function fillCourseTimes(root) {
 
 function renderDirectories() {
     if (document.body.classList.contains('directory-page') && $('course-list')) {
-        document.title = `${tr('Catálogo', 'Course catalog')} | Solara Field School`;
+        document.title = `${tr('Catálogo', 'Course catalog')} | Solara`;
     }
     if ($('pricing-courses')) {
         $('pricing-courses').innerHTML = courses.filter((course) => !course.archived).map(courseCard).join('');
-        document.title = `${tr('Precios', 'Prices')} | Solara Field School`;
+        document.title = `${tr('Precios', 'Prices')} | Solara`;
     }
 
     updateSchoolRail();
@@ -299,7 +299,7 @@ function renderCourse() {
     const { title, description, lessons } = courseText(activeCourse);
     // Sin clases no hay programa que descargar.
     if ($('course-syllabus')) $('course-syllabus').hidden = !lessons.length;
-    document.title = `${title} | ${tr('Curso en línea', 'Online course')} | Solara Field School`;
+    document.title = `${title} | ${tr('Curso en línea', 'Online course')} | Solara`;
     $('course-title').textContent = title;
     $('course-description').textContent = description;
     $('course-level').textContent = levelText(activeCourse.level);

@@ -840,7 +840,7 @@ function certificatesView(items) {
         </section>` : ''}
         <section class="campus-box campus-verify" aria-labelledby="verify-title">
             <div><h2 id="verify-title">${tr('Verificador de folio', 'Certificate number checker')}</h2>
-                <p class="muted">${tr('Revisa si un certificado de Solara Field School es auténtico con el folio que aparece en él.', 'Check whether a Solara Field School certificate is genuine using the number printed on it.')}</p></div>
+                <p class="muted">${tr('Revisa si un certificado de Solara es auténtico con el folio que aparece en él.', 'Check whether a Solara certificate is genuine using the number printed on it.')}</p></div>
             <form class="campus-verify-form" id="verify-form" novalidate><label class="sr-only" for="verify-code">${tr('Folio del certificado', 'Certificate number')}</label>
                 <input id="verify-code" type="text" autocomplete="off" autocapitalize="characters" enterkeyhint="go" spellcheck="false" maxlength="20" placeholder="SFS-XXXX-XXXX" aria-describedby="verify-msg">
                 <button class="btn btn-outline" type="submit">${icon('qr')} ${tr('Verificar folio', 'Check number')}</button>
@@ -1421,7 +1421,7 @@ function openReceipt(order) {
     const demo = !backend || rows.some((row) => row.demo);
     const title = tr('Recibo de pago', 'Payment receipt');
     const note = demo ? tr('DEMOSTRACIÓN · Este pago no ocurrió y no tiene validez fiscal.', 'DEMO · This payment did not happen and has no tax validity.')
-        : tr('Comprobante de pago de Solara Field School. No es una factura fiscal.', 'Proof of payment from Solara Field School. It is not a tax invoice.');
+        : tr('Comprobante de pago de Solara. No es una factura fiscal.', 'Proof of payment from Solara. It is not a tax invoice.');
     const facts = [
         [tr('Pedido', 'Order'), purchase.order],
         [tr('Fecha', 'Date'), new Intl.DateTimeFormat(locale(), { dateStyle: 'long' }).format(new Date(`${purchase.date}T12:00`))],
@@ -1430,7 +1430,7 @@ function openReceipt(order) {
     ].filter(([, value]) => value);
     $('certificate-dialog-title').textContent = title;
     $('certificate-body').innerHTML = `<div class="receipt">
-            <p class="certificate-brand"><img class="brand-mark" src="./media/solara-flor.png" alt="" width="34" height="34"> Solara Field School</p>
+            <p class="certificate-brand"><img class="brand-mark" src="./media/solara-flor.png" alt="" width="34" height="34"> Solara</p>
             <dl>
                 ${facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}
                 <div><dt>${rows.length > 1 ? tr('Cursos', 'Courses') : tr('Curso', 'Course')}</dt><dd>${rows.length > 1 ? `<ul class="receipt-items">${rows.map((row) => `<li><span>${esc(courseName(row.course))}</span> <span>${money(row.amount)}</span></li>`).join('')}</ul>` : esc(courseName(purchase.course))}</dd></div>
@@ -1448,7 +1448,7 @@ function openReceipt(order) {
     }, `solara-${tr('recibo', 'receipt')}-${order}.pdf`, toast));
 }
 // Pie de los documentos en PDF.
-const paperFooter = () => `Solara Field School · Cartago, Costa Rica · ${mailboxes.support}`;
+const paperFooter = () => `Solara · Costa Rica · ${mailboxes.support}`;
 
 // «Lo nuevo» se puede ocultar hasta la próxima visita (o hasta que haya algo nuevo).
 document.addEventListener('click', (event) => {
@@ -2428,7 +2428,7 @@ document.addEventListener('click', async (event) => {
             site: 'solarafieldschool.com'
         });
         const name = `solara-progreso-${new Date().toISOString().slice(0, 10)}.png`;
-        const result = await shareOrDownload(canvas, name, { share: button.dataset.progressImage === 'share', text: tr('Mi progreso en Solara Field School', 'My progress at Solara Field School') });
+        const result = await shareOrDownload(canvas, name, { share: button.dataset.progressImage === 'share', text: tr('Mi progreso en Solara', 'My progress at Solara') });
         if (result === 'downloaded') toast(tr('Imagen descargada.', 'Image downloaded.'), { tone: 'done' });
     }, toast, tr('No se pudo crear la imagen. Vuelve a intentarlo.', 'The image could not be created. Please try again.'));
 });

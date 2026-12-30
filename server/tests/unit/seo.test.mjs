@@ -30,10 +30,10 @@ async function school() {
 test('ficha de un curso: título, descripción, precio y datos estructurados de la base, en el idioma de la página', async () => {
     const env = await school();
     const es = await coursePage(env, 'campo', { lang: 'es', path: '/es/courses/fieldwork-fundamentals' });
-    assert.deepEqual([es.head.title, es.head.description, es.head.url], ['Campo <2027> | Curso en línea | Solara Field School', 'Aprende a observar. Para: Docentes.', `${SITE}/es/courses/fieldwork-fundamentals`]);
+    assert.deepEqual([es.head.title, es.head.description, es.head.url], ['Campo <2027> | Curso en línea | Solara', 'Aprende a observar. Para: Docentes.', `${SITE}/es/courses/fieldwork-fundamentals`]);
     assert.equal(es.texts['buy-price'].replace(/\s/g, ' '), '$55,50 USD');
     const { head, texts } = await coursePage(env, 'campo');
-    assert.deepEqual([head.title, head.url, texts['course-title'], texts['buy-price'].replace(/\s/g, ' ')], ['Field & trail | Online course | Solara Field School', `${SITE}/course?course=campo`, 'Field & trail', '$55.50 USD']);
+    assert.deepEqual([head.title, head.url, texts['course-title'], texts['buy-price'].replace(/\s/g, ' ')], ['Field & trail | Online course | Solara', `${SITE}/course?course=campo`, 'Field & trail', '$55.50 USD']);
     const [course, trail] = head.jsonLd;
     assert.deepEqual([course['@type'], course.name, course.inLanguage, course.educationalLevel, course.teaches, course.about], ['Course', 'Field & trail', 'en', 'Advanced', ['Antes de salir'], 'Escuela']);
     assert.equal(trail.itemListElement.at(-1).name, 'Field & trail');
@@ -96,9 +96,9 @@ test('artículo: sus textos para buscadores si los tiene; en inglés cuando exis
     await add('birds', { status: 'published', title_en: 'Highland birds', body_en: 'Text', excerpt_es: 'Resumen', seo_title_en: 'Birds of Costa Rica', seo_description_es: 'Solo en español' });
     await add('oculto', { status: 'draft' });
     const spanish = (await articlePage(env, 'aves')).head;
-    assert.deepEqual([spanish.lang, spanish.title, spanish.description, spanish.url], ['es', 'Aves de altura | Solara Field School', 'Resumen', `${SITE}/articles/aves`]);
+    assert.deepEqual([spanish.lang, spanish.title, spanish.description, spanish.url], ['es', 'Aves de altura | Solara', 'Resumen', `${SITE}/articles/aves`]);
     const english = (await articlePage(env, 'birds')).head;
-    assert.deepEqual([english.lang, english.title, english.description], ['en', 'Birds of Costa Rica | Solara Field School', 'Solo en español']);
+    assert.deepEqual([english.lang, english.title, english.description], ['en', 'Birds of Costa Rica | Solara', 'Solo en español']);
     const [article] = english.jsonLd;
     assert.deepEqual([article['@type'], article.headline, article.datePublished, article.dateModified], ['BlogPosting', 'Highland birds', '2026-12-01T00:00:00Z', '2026-12-05T00:00:00Z']);
     for (const id of ['oculto', 'no-existe', null]) assert.deepEqual(await articlePage(env, id), { missing: true });

@@ -122,18 +122,6 @@ html:root body.home-ui #main .home-xp-line { display: none; }
 html:root body.home-ui #main .home-xp-items a::after { background: var(--xp-em); opacity: 1; }
 html:root:is([data-a11y-scale], [data-a11y-text]) body.home-ui #main .home-xp-number { display: none; } /* con letra grande se encimaba con la flecha */
 
-/* ── Cómo funciona ── un sendero de cuatro pasos. */
-html:root body.home-ui #main .home-steps { display: block; }
-html:root body.home-ui #main .home-step { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 2px 16px; padding: 0 0 16px; }
-html:root body.home-ui #main .home-step:last-child { padding-bottom: 0; }
-html:root body.home-ui #main .home-step:not(:last-child)::before { content: ""; position: absolute; top: 49px; bottom: 5px; left: 21px; border-left: 2px dashed var(--d-line-strong); }
-html:root body.home-ui #main .home-step-top { grid-row: 1 / span 2; align-items: flex-start; margin: 0; }
-html:root body.home-ui #main .home-step-icon { box-sizing: border-box; width: 44px; height: 44px; border-radius: 50%; background: var(--d-alt); }
-html:root body.home-ui #main .home-step-icon .home-icon { width: 20px; height: 20px; }
-html:root body.home-ui #main .home-step-number { display: none; }
-html:root body.home-ui #main .home-step h3 { padding-top: 2px; font: 600 1rem/1.35 var(--d-font); }
-html:root body.home-ui #main .home-step p { font: 400 0.875rem/1.5 var(--d-font); text-wrap: balance; }
-
 /* ── El campus ── una franja: primero un teléfono con el campus y el certificado (y su aclaración); luego las cuatro ventajas y el botón. */
 html:root body.home-ui #main .home-inside { margin: 16px 0; padding: 26px 0; border-block: 1px solid var(--d-line); background: var(--d-alt); }
 html:root body.home-ui #main .home-inside-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }

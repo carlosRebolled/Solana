@@ -87,5 +87,5 @@ test('textos del sitio: se guardan completos, con sus dos idiomas, y llegan al c
 test('el correo escapa el texto y enlaza las direcciones completas', () => {
     const { html, text } = staffMessageMail({ body: '<script>\nMira https://x.test/a?b=1&c=2.\n\nChao' });
     assert.match(html, /&lt;script&gt;<br>Mira <a href="https:\/\/x\.test\/a\?b=1&amp;c=2"[^>]*>https:\/\/x\.test\/a\?b=1&amp;c=2<\/a>\./);
-    assert.match(text, /Chao\n\n—\nSolara Field School$/);
+    assert.match(text, /Chao\n\n—\nSolara$/);
 });

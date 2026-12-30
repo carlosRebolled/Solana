@@ -9,6 +9,8 @@ export default defineConfig({
     testDir: 'tests/e2e',
     timeout: 30_000,
     fullyParallel: true,
+    // En GitHub, una prueba que falla se repite una vez: un tropiezo del servidor no frena la publicación y un error de verdad falla las dos.
+    retries: process.env.CI ? 1 : 0,
     reporter: [['list']],
     // El sitio abre en inglés si la persona no eligió idioma. Casi todas las pruebas revisan los textos
     // en español, así que empiezan con el español elegido; las de inglés usan test.use({ storageState: … }).

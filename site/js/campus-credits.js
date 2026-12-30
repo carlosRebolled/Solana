@@ -228,7 +228,7 @@ export function setupCreditsUI(afterReview) {
 
 async function sendInvite(button) {
     const url = button.dataset.shareInvite;
-    const result = await shareLink(url, tr('Te invito a Solara Field School', 'Join me at Solara Field School'));
+    const result = await shareLink(url, tr('Te invito a Solara', 'Join me at Solara'));
     const status = button.closest('.rw-card')?.querySelector('.rw-copied');
     if (status) status.textContent = shareNotice(result, url, tr);
 }

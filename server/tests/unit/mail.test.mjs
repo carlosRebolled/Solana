@@ -9,7 +9,7 @@ import { environmentOf } from '../../src/config/environment.js';
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const ACCOUNT = JSON.stringify({ type: 'service_account', client_email: 'solara-correo@proyecto.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
 const googleEnv = (extra = {}) => ({ APP_ENV: 'production', MAIL_PROVIDER: 'google', MAIL_FROM: 'info@solarafieldschool.com', GOOGLE_SERVICE_ACCOUNT: ACCOUNT, ...extra });
-const message = { to: 'carlos@gmail.com', subject: 'Elige una nueva contraseña para Solara Field School', text: 'Hola, Carlos: https://x.test/login.html?reset=abc', html: '<p>Hola, Carlos</p>' };
+const message = { to: 'carlos@gmail.com', subject: 'Elige una nueva contraseña para Solara', text: 'Hola, Carlos: https://x.test/login.html?reset=abc', html: '<p>Hola, Carlos</p>' };
 
 const fromB64url = (value) => Buffer.from(value.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
 let calls;
@@ -63,7 +63,7 @@ test('Gmail: pide permiso firmado solo para enviar como info@ y envía el correo
 
     assert.equal(calls[1].init.headers.Authorization, 'Bearer permiso-1');
     const raw = fromB64url(JSON.parse(calls[1].init.body).raw).toString('utf8');
-    assert.match(raw, /^From: Solara Field School <info@solarafieldschool\.com>\r\n/);
+    assert.match(raw, /^From: Solara <info@solarafieldschool\.com>\r\n/);
     assert.match(raw, /\r\nTo: carlos@gmail\.com\r\n/);
     assert.match(raw, /Subject: =\?UTF-8\?B\?/, 'el asunto con acentos va codificado');
     const parts = [...raw.matchAll(/base64\r\n\r\n([\s\S]+?)\r\n--/g)].map((match) => Buffer.from(match[1].replace(/\r\n/g, ''), 'base64').toString('utf8'));
@@ -99,7 +99,7 @@ test('Cloudflare sigue disponible con MAIL_PROVIDER "cloudflare"', async () => {
     const sent = [];
     const env = { MAIL_PROVIDER: 'cloudflare', MAIL_FROM: 'info@x.test', EMAIL: { send: async (m) => sent.push(m) } };
     assert.equal(await sendMail(env, message), true);
-    assert.deepEqual(sent[0].from, { email: 'info@x.test', name: 'Solara Field School' });
+    assert.deepEqual(sent[0].from, { email: 'info@x.test', name: 'Solara' });
     assert.equal(calls.length, 0);
 });
 

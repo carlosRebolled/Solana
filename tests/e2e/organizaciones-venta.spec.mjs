@@ -78,6 +78,9 @@ test('lo que no está listo lo dice, y los cursos salen del catálogo con su est
     await expect(page.locator('.org-extras li')).toHaveCount(6);
     await expect(page.locator('#org-courses li')).toHaveCount(7);
     await expect(page.locator('#org-courses li').first()).toContainText('Open now');
+    // Cada curso lleva su foto, y las filas de cuatro quedan completas: con siete, el primero ocupa dos lugares.
+    await expect(page.locator('#org-courses img')).toHaveCount(7);
+    await expect(page.locator('#org-courses .is-wide')).toHaveCount(1);
     await page.locator('#org-courses a').first().click();
     await expect(page.locator('#course-title')).toContainText('Fieldwork fundamentals');
 });
@@ -122,6 +125,17 @@ test('el equipo de ejemplo dice el nombre y el puesto de 30 personas, en los dos
         await expect(role).toHaveAttribute('data-es', es);
     }
     await expect(page.locator('.org-crew .org-note')).toContainText('Sample names');
+});
+
+test('cursos en Organizaciones: aunque el catálogo tenga más, salen ocho y primero los abiertos', async ({ page }) => {
+    await page.route('**/js/data.js*', async (route) => {
+        const reply = await route.fetch();
+        await route.fulfill({ contentType: 'text/javascript', body: `${await reply.text()}\nfor (let n = 0; n < 5; n++) { courses.push({ ...courses[0], id: 'extra-' + n }); englishCourses['extra-' + n] = englishCourses.campo; }` });
+    });
+    await page.goto('/organizations.html');
+    await expect(page.locator('#org-courses li')).toHaveCount(8);
+    await expect(page.locator('#org-courses [data-open]')).toHaveCount(6);
+    await expect(page.locator('#org-courses .is-wide')).toHaveCount(0);
 });
 
 test('los ejemplos van en un carrusel: barritas, flechas y vuelta al principio, sin que se pierda ninguno', { tag: '@esencial' }, async ({ page }) => {

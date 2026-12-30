@@ -159,7 +159,7 @@ const paragraphs = (text) => text.trim().split('\n').map((line) => line.trim()).
 async function pdf(only = '') {
     const [{ statementPages }, { papersPdf }] = await Promise.all([import('./statements.js'), import('./papers.js')]);
     const texts = notebooks();
-    const base = { language: lang(), kicker: tr('Mis notas', 'My notes'), notes: [], footer: 'Solara Field School · Cartago, Costa Rica', page: (page, total) => tr(`Página ${page} de ${total}`, `Page ${page} of ${total}`) };
+    const base = { language: lang(), kicker: tr('Mis notas', 'My notes'), notes: [], footer: 'Solara · Costa Rica', page: (page, total) => tr(`Página ${page} de ${total}`, `Page ${page} of ${total}`) };
     const facts = [[tr('Nombre', 'Name'), holder()], [tr('Descargado', 'Downloaded'), day(new Date())]];
     const parts = [];
     for (const item of tools.items().filter(({ id }) => !only || id === only)) {
@@ -170,7 +170,7 @@ async function pdf(only = '') {
     if (own.length) parts.push({ ...base, title: tr('Notas del calendario', 'Calendar notes'), facts, columns: [{ label: tr('Día', 'Day'), width: .2 }, { label: tr('Nota', 'Note'), width: .8 }], rows: own.flatMap((entry) => [[day(entry.date, { dateStyle: 'medium' }), entry.title], ...paragraphs(entry.text ?? '').map((line) => [null, line])]) });
     if (!parts.length) { tools.toast(tr('Todavía no hay nada escrito para descargar.', 'There is nothing written to download yet.')); return; }
     const pages = (await Promise.all(parts.map(statementPages))).flat();
-    saveFile(await papersPdf(pages, { title: `${tr('Mis notas', 'My notes')} · Solara`, subject: 'Solara Field School', keywords: '', language: lang() }, pages.length > 12 ? 170 : 240), tr('notas-solara.pdf', 'solara-notes.pdf'));
+    saveFile(await papersPdf(pages, { title: `${tr('Mis notas', 'My notes')} · Solara`, subject: 'Solara', keywords: '', language: lang() }, pages.length > 12 ? 170 : 240), tr('notas-solara.pdf', 'solara-notes.pdf'));
     tools.toast(tr('Notas descargadas en PDF.', 'Notes downloaded as a PDF.'), { tone: 'done' });
 }
 

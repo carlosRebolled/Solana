@@ -2,6 +2,7 @@
 // lleva al formulario (que es de org-form.js). Sin JavaScript se ven los cuatro pasos y los planes.
 import { courses, isForSale, pageHref, saleState } from './data.js';
 import { courseText, esc, lang, onLanguage, tr } from './ui.js';
+import { photoAttrs } from './photos.js';
 import './org-carousel.js';
 
 const tour = document.getElementById('org-tour');
@@ -36,8 +37,12 @@ tour.addEventListener('keydown', (event) => {
 const stateOf = (course) => (!isForSale(course) ? tr('Próximamente', 'Coming soon') : saleState(course) === 'presale' ? tr('Abre pronto', 'Opens soon') : tr('Abierto', 'Open now'));
 const rank = (course) => (!isForSale(course) ? 2 : saleState(course) === 'presale' ? 1 : 0);
 function drawCourses() {
-    list.innerHTML = courses.filter((course) => !course.archived).sort((a, b) => rank(a) - rank(b))
-        .map((course) => `<li><a href="${esc(pageHref('course', course.id, lang()))}"${rank(course) ? '' : ' data-open'}><strong>${esc(courseText(course).title)}</strong><span>${stateOf(course)}</span></a></li>`).join('');
+    // Ocho como máximo (dos filas); los demás están en el catálogo, con «Ver los cursos».
+    const shown = courses.filter((course) => !course.archived).sort((a, b) => rank(a) - rank(b)).slice(0, 8);
+    // Los primeros van al doble de ancho, los justos para que la última fila de cuatro quede completa.
+    const wide = (4 - shown.length % 4) % 4;
+    list.innerHTML = shown
+        .map((course, index) => `<li${index < wide ? ' class="is-wide"' : ''}><a href="${esc(pageHref('course', course.id, lang()))}"${rank(course) ? '' : ' data-open'}><img ${photoAttrs(course.image, index < wide ? '(min-width: 1025px) 50vw, 100vw' : '(min-width: 1025px) 25vw, (min-width: 640px) 50vw, 100vw')} alt="" loading="lazy"><span class="org-course-state">${stateOf(course)}</span><strong>${esc(courseText(course).title)}</strong></a></li>`).join('');
 }
 onLanguage(drawCourses);
 drawCourses();

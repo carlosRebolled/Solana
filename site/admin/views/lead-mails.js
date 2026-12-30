@@ -58,7 +58,7 @@ export function noticeReview({ course, values, remaining = null, from = '', demo
     const sample = (language, name) => {
         const list = course.leads.filter((lead) => (lead.language === 'en' ? 'en' : 'es') === language);
         const { subject, body } = noticeFor(list[0] ?? { name: tr('Ana', 'Ana'), language }, values);
-        return `<section class="adm-mailing-mail"><h3>${name} <span class="adm-muted adm-small">${list.length ? people(list.length) : tr('nadie por ahora', 'nobody right now')}</span></h3><div lang="${language}"><strong>${esc(subject)}</strong><p class="adm-pre">${esc(body)}</p><p class="adm-mailing-sign">Solara Field School</p></div></section>`;
+        return `<section class="adm-mailing-mail"><h3>${name} <span class="adm-muted adm-small">${list.length ? people(list.length) : tr('nadie por ahora', 'nobody right now')}</span></h3><div lang="${language}"><strong>${esc(subject)}</strong><p class="adm-pre">${esc(body)}</p><p class="adm-mailing-sign">Solara</p></div></section>`;
     };
     const now = remaining === null ? course.leads.length : Math.min(remaining, course.leads.length);
     return `<form novalidate class="adm-mailing"><h2>${tr('Revisa antes de enviar', 'Check before sending')}</h2>

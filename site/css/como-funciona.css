@@ -1,0 +1,153 @@
+/* «Cómo funciona», en la portada: un carrusel de cuatro pasos hacia la derecha que cuenta el recorrido de una persona de ejemplo. Arriba va
+   la línea de tiempo, que se llena hasta el paso que se ve; cada lámina lleva su texto y su pantalla del producto, y el paso siguiente se
+   asoma a la derecha. No avanza solo, porque hay texto que leer. Lo mueve js/como-funciona.js. Los colores salen de las variables de cada modo. */
+
+body.home-ui .home-how { --how-paper: color-mix(in srgb, var(--d-text) 5%, var(--d-bg)); --how-soft: color-mix(in srgb, var(--d-text) 9%, transparent); }
+body.home-ui .home-how .home-how-head { display: flex; flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 24px; }
+
+/* En el modo verde la lámina va en carbón, para que no sea todo del mismo verde: fondo verde, lámina carbón, tarjetas verdes y lima en lo activo. */
+html:root:not([data-theme="light"], [data-theme="black"], [data-theme="brown"]) body.home-ui .home-how { --how-paper: var(--d-card); }
+
+/* ── Las flechas y la línea de tiempo ── */
+body.home-ui :is(.how-arrows, .how-rail)[hidden] { display: none; }
+body.home-ui .how-arrows { display: flex; flex: none; align-items: center; gap: 10px; }
+body.home-ui .how-count { margin-right: 8px; color: var(--d-muted); font: 500 0.8125rem/1 var(--d-font); font-variant-numeric: tabular-nums; }
+body.home-ui .how-arrows button { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 1px solid var(--d-line-strong); border-radius: 50%; background: transparent; color: var(--d-text); cursor: pointer; transition: background-color .2s, border-color .2s, color .2s; }
+body.home-ui .how-arrows button:hover { border-color: var(--d-accent); }
+body.home-ui .how-arrows .is-next { border-color: var(--d-accent); background: var(--d-accent); color: var(--d-accent-ink); }
+body.home-ui .how-arrows svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+body.home-ui .how-rail { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 28px; }
+body.home-ui .how-rail::before, body.home-ui .how-rail::after { content: ""; position: absolute; top: 9px; left: 0; width: 100%; height: 1px; background: var(--d-line-strong); }
+/* Llega hasta el punto del paso que se ve. */
+body.home-ui .how-rail::after { top: 8px; height: 3px; border-radius: 3px; background: var(--d-accent); transform: scaleX(calc(var(--at, 0) / 4 + .006)); transform-origin: 0 50%; transition: transform .45s cubic-bezier(.3, .7, .2, 1); }
+body.home-ui .how-rail button { position: relative; z-index: 1; display: block; min-width: 0; padding: 32px 16px 4px 0; border: 0; background: none; color: var(--d-muted); font: 500 0.875rem/1.35 var(--d-font); text-align: left; cursor: pointer; transition: color .2s; }
+body.home-ui .how-rail button::before { content: ""; position: absolute; top: 0; left: 0; box-sizing: border-box; width: 19px; height: 19px; border: 1px solid var(--d-line-strong); border-radius: 50%; background: var(--d-bg); transition: background-color .3s, border-color .3s; }
+body.home-ui .how-rail button:hover { color: var(--d-text); }
+body.home-ui .how-rail .is-past::before { border-color: var(--d-accent); background: var(--d-accent); }
+body.home-ui .how-rail [aria-current] { color: var(--d-text); }
+body.home-ui .how-rail [aria-current]::before { border: 5px solid var(--d-accent); background: var(--d-bg); }
+
+/* ── Las láminas ── */
+body.home-ui .home-steps { --peek: 72px; position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: calc(100% - var(--peek)); gap: 20px; margin: 0; padding: 0; overflow: auto hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; list-style: none; }
+body.home-ui .home-steps::-webkit-scrollbar { display: none; }
+body.home-ui .home-steps:focus-visible { outline: 2px solid var(--d-ring); outline-offset: 4px; }
+body.home-ui .home-step { box-sizing: border-box; min-width: 0; padding: 28px; border: 1px solid var(--d-line); border-radius: var(--d-radius); background: var(--how-paper); scroll-snap-align: start; scroll-snap-stop: always; }
+body.home-ui .how-pill { display: block; margin-bottom: 12px; color: var(--d-accent); font: 500 0.8125rem/1.3 var(--d-font); }
+html:root body.home-ui .home-step h3 { margin: 0; color: var(--d-text); font: 400 clamp(1.5rem, 2.3vw, 2rem)/1.2 var(--d-font-title); text-wrap: balance; }
+body.home-ui .how-text > p { margin: 12px 0 0; color: var(--d-muted); font: 400 0.9375rem/1.6 var(--d-font); }
+body.home-ui .how-text ul { margin: 22px 0 0; padding: 0; list-style: none; }
+body.home-ui .how-text li { padding: 11px 0; border-top: 1px solid var(--d-line); color: var(--d-text); font: 400 0.875rem/1.5 var(--d-font); }
+body.home-ui .how-view { min-width: 0; }
+body.home-ui .how-sample { margin: 16px 0 0; color: var(--d-muted); font: 400 0.75rem/1.5 var(--d-font); }
+
+/* ── Las pantallas, en grande ── una superficie, líneas finas y el color de acento solo en lo que importa. */
+body.home-ui .how-product { container-type: inline-size; box-sizing: border-box; color: var(--d-text); font: 400 0.8125rem/1.4 var(--d-font); }
+.how-product :is(strong, small) { display: block; }
+.how-product strong { font-weight: 600; }
+.how-product small { color: var(--d-muted); font: 400 0.75rem/1.35 var(--d-font); }
+.how-product img { display: block; object-fit: cover; }
+.how-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--d-line); }
+.how-row b { font-size: 1.0625rem; font-weight: 600; }
+.how-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.how-who > span:not(.how-ok, .how-pct, .how-face) { flex: 1; min-width: 0; }
+.how-product .how-face { flex: none; width: 36px; height: 36px; border-radius: 50%; }
+.how-face.is-initials { display: grid; place-items: center; background: var(--how-soft); font: 600 0.75rem/1 var(--d-font); }
+.how-ok { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--d-accent); }
+.how-tick { width: 14px; height: 14px; fill: none; stroke: var(--d-accent-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.how-pct { flex: none; color: var(--d-muted); font: 500 0.75rem/1 var(--d-font); }
+
+.how-chips { display: flex; gap: 6px; }
+.how-chips i { padding: 6px 12px; border: 1px solid var(--d-line); border-radius: var(--d-radius-tag); color: var(--d-muted); font: 500 0.75rem/1 var(--d-font); }
+.how-chips .is-on { border-color: var(--d-accent); color: var(--d-text); }
+.how-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+.how-card { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 12px; border: 1px solid var(--d-line); border-radius: var(--d-radius-sm); background: var(--d-bg); }
+.how-card.is-chosen { border-color: var(--d-accent); box-shadow: 0 0 0 1px var(--d-accent); }
+.how-card img { flex: 1 1 104px; width: 100%; height: 104px; min-height: 104px; margin-bottom: 6px; border-radius: var(--d-radius-xs); }
+.how-card b { padding-top: 6px; font-weight: 500; }
+.how-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.how-btn { flex: none; padding: 10px 16px; border-radius: var(--d-radius-sm); background: var(--d-accent); color: var(--d-accent-ink); font-weight: 600; }
+
+.how-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.how-split.is-lesson { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+.how-split.is-cert { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+.how-order { display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+.how-item { display: flex; align-items: center; gap: 12px; }
+.how-item img { flex: none; width: 72px; height: 54px; border-radius: var(--d-radius-xs); }
+.how-paypal, .how-card-pay { padding: 11px; border-radius: var(--d-radius-tag); font-weight: 600; text-align: center; }
+.how-paypal { background: #FFC439; color: #111; font-style: italic; font-weight: 700; }
+.how-card-pay { border: 1px solid var(--d-line-strong); }
+.how-receipt { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 20px; border: 1px solid var(--d-line); border-radius: var(--d-radius-sm); background: var(--d-bg); }
+.how-receipt > .how-ok { width: 34px; height: 34px; margin-bottom: 6px; }
+.how-receipt > .how-ok .how-tick { width: 20px; height: 20px; }
+.how-receipt > strong { font: 400 1.125rem/1.3 var(--d-font-title); }
+.how-receipt .how-who { margin: 14px 0 10px; }
+
+.how-main, .how-side, .how-team { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.how-video { position: relative; flex: 1; min-height: 190px; overflow: hidden; border-radius: var(--d-radius-sm); }
+.how-video img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.how-play { position: absolute; inset: 0; display: grid; place-items: center; width: 46px; height: 46px; margin: auto; border-radius: 50%; background: #F3F5ED; }
+.how-play svg { width: 24px; height: 24px; fill: #005044; }
+.how-time { position: absolute; right: 14px; bottom: 14px; left: 14px; height: 3px; border-radius: 9px; background: rgba(243, 245, 237, .5); }
+.how-time i { display: block; width: 42%; height: 100%; border-radius: inherit; background: #F3F5ED; }
+.how-note { display: flex; align-items: center; gap: 10px; }
+.how-product .how-note .how-face { width: 28px; height: 28px; }
+.how-side > strong { font: 400 1.0625rem/1.3 var(--d-font-title); }
+.how-progress { display: flex; align-items: center; gap: 10px; }
+.how-progress > span { flex: 1; height: 5px; overflow: hidden; border-radius: 9px; background: var(--d-line-strong); }
+.how-progress i { display: block; width: 50%; height: 100%; background: var(--d-accent); }
+.how-side ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.how-side li { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: var(--d-radius-xs); }
+.how-side li .how-tick { flex: none; width: 18px; height: 18px; stroke: var(--d-accent); }
+.how-side li em { width: 18px; font-style: normal; font-weight: 600; text-align: center; }
+.how-side .is-done { color: var(--d-muted); }
+.how-side .is-now { background: var(--how-soft); font-weight: 500; }
+.how-host { display: grid; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--d-line); }
+
+/* El certificado, en papel claro en todos los modos, con el marco verde y la línea café del de verdad (diploma.js). */
+.how-diploma { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 26px 18px; border: 6px solid #005044; border-radius: 4px; outline: 1px solid rgba(137, 106, 75, .6); outline-offset: -12px; background: #F3F5ED; color: #26332F; text-align: center; }
+.how-diploma img { width: 36px; height: 36px; padding: 5px; box-sizing: border-box; border-radius: var(--d-radius-xs); background: #26332F; }
+.how-diploma small { color: #4A5A55; }
+.how-diploma strong { padding: 2px 14px 8px; border-bottom: 1px solid rgba(38, 51, 47, .3); font: 400 1.75rem/1.2 var(--d-font-title); }
+.how-diploma span { font-size: 0.75rem; }
+.how-diploma b { font-weight: 600; }
+.how-diploma em { margin-top: 8px; color: #005044; font: 600 0.75rem/1.3 var(--d-font); }
+.how-team { justify-content: center; gap: 0; }
+.how-team .how-who { padding: 12px 0; border-top: 1px solid var(--d-line); }
+.how-team > small { padding-bottom: 10px; }
+
+/* ── Computadora ── texto a la izquierda y pantalla a la derecha; todas las láminas miden lo mismo. */
+@media (min-width: 1025px) {
+    body.home-ui .home-step { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 48px; min-height: 456px; padding: 32px 32px 32px 40px; }
+    body.home-ui .how-text { align-self: center; }
+    body.home-ui .how-view { display: grid; }
+    body.home-ui .how-product { display: flex; flex-direction: column; }
+    :is(.how-cards, .how-split) { flex: 1; }
+    .how-card img { flex-basis: 120px; }
+    .how-split { gap: 24px; }
+    .how-receipt { padding: 28px; }
+    .how-diploma { gap: 9px; }
+    .how-diploma img { width: 50px; height: 50px; padding: 7px; }
+    .how-diploma strong { font-size: 2.125rem; }
+}
+/* ── Tableta y celular ── la pantalla debajo del texto; el carrusel toma el alto de la lámina que se ve. */
+@media (max-width: 1024px) {
+    body.home-ui .home-steps { --peek: 40px; gap: 14px; align-items: start; transition: height .25s; }
+    body.home-ui .how-view { margin-top: 22px; }
+}
+@media (max-width: 640px) {
+    body.home-ui .home-steps { --peek: 24px; gap: 10px; }
+    body.home-ui .home-step { padding: 20px 16px; }
+    /* Los nombres no caben en una fila: queda la línea con sus puntos. Se pasa con el dedo o tocando un punto, sin flechas. */
+    body.home-ui .how-arrows { display: none; }
+    body.home-ui .how-rail { margin-bottom: 14px; }
+    body.home-ui .how-rail button { height: 44px; margin-top: -12px; padding: 0; font-size: 0; }
+    body.home-ui .how-rail button::before { top: 12px; }
+}
+/* En un hueco angosto las pantallas van en una sola columna y del catálogo quedan dos cursos. */
+@container (max-width: 460px) {
+    .how-split, .how-split.is-lesson, .how-split.is-cert { grid-template-columns: minmax(0, 1fr); }
+    .how-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .how-card:nth-child(3), .how-btn { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { body.home-ui .how-rail::after, body.home-ui .home-steps { transition: none; } }
+html[data-a11y-calm] body.home-ui .how-rail::after, html[data-a11y-calm] body.home-ui .home-steps { transition: none; }
