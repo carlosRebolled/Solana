@@ -389,3 +389,39 @@ test('borrar una cuenta: se va su conversación; si es del equipo, sus respuesta
     assert.equal(await chatOf(env, 'beto'), undefined);
     assert.equal((await one(env, 'SELECT COUNT(*) AS n FROM chat_messages')).n, 2);
 });
+
+test('asesores: a quien dirige una organización le cambia cada siete sesiones; a los estudiantes, nunca', async () => {
+    const env = await school();
+    await run(env, "INSERT INTO organizations (id, name, plan, seats, join_code, created_at) VALUES ('roble', 'Roble', 'pilot', 15, 'codigo-roble', '2026-12-01T00:00:00Z')");
+    await run(env, "INSERT INTO organization_members (organization_id, user_id, role, seat, joined_at) VALUES ('roble', 'ana', 'director', 0, '2026-12-01T00:00:00Z'), ('roble', 'beto', 'staff', 1, '2026-12-01T00:00:00Z')");
+    const open = async (user) => (await api(env, user, 'GET', '/api/me/chat')).advisor;
+    const rest = () => run(env, 'UPDATE chat_visits SET seen_at = ?', ago(31 * 60));
+
+    assert.deepEqual([await open('ana'), await open('ana')], ['jose', 'jose']);
+    assert.equal((await one(env, "SELECT visits FROM chat_visits WHERE user_id = 'ana'")).visits, 1, 'volver a cargar enseguida es la misma sesión');
+    await write(env, 'ana', 'Hola');
+    const id = await chatOf(env, 'ana');
+    await answer(env, 'edi', id, 'Primera respuesta');
+    for (let session = 2; session <= 7; session += 1) { await rest(); assert.equal(await open('ana'), 'jose', `sesión ${session}`); }
+    await rest();
+    await sync(env, 'ana');
+    assert.equal(await open('ana'), 'jose', 'con el chat abierto sigue la misma sesión');
+    await rest();
+    assert.equal(await open('ana'), 'carlos', 'la octava');
+    assert.equal((await api(env, 'edi', 'GET', `/api/admin/chats/${id}`)).student.advisor, 'Carlos Rebolledo', 'el equipo sabe qué nombre ve');
+    await answer(env, 'edi', id, 'Segunda respuesta');
+    const { messages } = await api(env, 'ana', 'GET', '/api/me/chat');
+    assert.deepEqual(messages.map((message) => message.advisor), [undefined, 'jose', 'carlos'], 'cada respuesta conserva su nombre');
+    assert.equal((await inbox(env, 'ana')).at(-1).title_es, 'Carlos Rebolledo te respondió en el chat');
+    for (let session = 9; session <= 15; session += 1) { await rest(); await open('ana'); }
+    assert.equal(await open('ana'), 'jose', 'la quince vuelve a empezar');
+
+    // Un estudiante, también si es del equipo de una organización.
+    assert.equal(await open('beto'), undefined);
+    await write(env, 'beto', 'Hola');
+    await answer(env, 'edi', await chatOf(env, 'beto'), 'Hola, Beto');
+    const student = await api(env, 'beto', 'GET', '/api/me/chat');
+    assert.equal(student.messages.at(-1).advisor, undefined);
+    assert.equal(await one(env, "SELECT visits FROM chat_visits WHERE user_id = 'beto'") ?? null, null);
+    assert.match((await inbox(env, 'beto')).at(-1).title_es, /^Jose Ángel Zamora/);
+});

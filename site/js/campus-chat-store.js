@@ -2,7 +2,8 @@
 // No dibuja nada (eso lo hace campus-chat.js). Con servidor usa /api/me/chat; en la demostración, demo-chat.js.
 import { backend, account } from './data.js';
 import { api, refreshAccount, setChatUnread, setUnread, tellOtherTabs, CHAT_DRAFT as DRAFT } from './backend.js';
-import { readDemoChat, changeDemoChat, addDemoMessage, onDemoChat } from './demo-chat.js';
+import { readDemoChat, changeDemoChat, addDemoMessage, onDemoChat, visitDemoChat } from './demo-chat.js';
+import { directs } from './campus-space.js';
 
 export const LIMIT = 2000; // letras por mensaje
 const ONLINE = 75_000;
@@ -14,6 +15,7 @@ export const chat = {
     staff: false, status: null, online: false, typing: false, teamReadId: 0,
     messages: [], more: false, loadingOlder: false,
     pending: [], // lo que se está enviando o no se pudo enviar: { clientId, body, context, at, state, error }
+    advisor: null, // qué asesor le toca a quien dirige una organización (chat-host.js); null para estudiantes
     draft: '', context: null // lo que está escrito sin enviar y de qué trata
 };
 
@@ -37,9 +39,9 @@ const demoUnread = (saved) => saved.messages.filter((message) => message.fromTea
 const demoFacts = (saved) => ({ online: recent(saved.teamSeenAt, ONLINE), teamReadId: saved.teamReadId, unread: demoUnread(saved) });
 const demo = {
     async load(before = Infinity) {
-        const saved = readDemoChat();
+        const saved = before === Infinity && directs() ? visitDemoChat() : readDemoChat();
         const older = saved.messages.filter((message) => message.id < before);
-        return { chat: saved.messages.length ? { status: saved.status } : null, messages: older.slice(-30).map(forMe), more: older.length > 30, ...demoFacts(saved) };
+        return { chat: saved.messages.length ? { status: saved.status } : null, messages: older.slice(-30).map(forMe), more: older.length > 30, advisor: saved.advisor, ...demoFacts(saved) };
     },
     async send({ body, context, clientId }) {
         const message = addDemoMessage({ fromTeam: false, body, context, clientId });
@@ -60,6 +62,7 @@ const demo = {
         // Cada cambio le avisa a la otra pestaña: solo se escribe si hay algo que decir.
         const saved = typing || (read && last > before.studentReadId) || !recent(before.studentSeenAt, 20_000) ? changeDemoChat((now) => {
             now.studentSeenAt = new Date().toISOString();
+            if (now.visitedAt) now.visitedAt = now.studentSeenAt;
             if (typing) now.studentTypingAt = now.studentSeenAt;
             if (read) now.studentReadId = Math.max(now.studentReadId, last);
         }) : before;
@@ -129,7 +132,7 @@ export function load() {
                 chat.messages = [];
                 add(result.messages);
                 cursor = chat.messages.at(-1)?.id ?? 0;
-                Object.assign(chat, { status: result.chat?.status ?? null, more: result.more, online: result.online, teamReadId: result.teamReadId ?? 0 });
+                Object.assign(chat, { status: result.chat?.status ?? null, more: result.more, online: result.online, teamReadId: result.teamReadId ?? 0, advisor: result.advisor ?? null });
                 unread(result);
             }
             chat.phase = 'ready';

@@ -1,6 +1,7 @@
 // Modelo Chat (tablas chats, chat_messages y chat_presence): una conversación por estudiante, que atiende cualquiera del
 // equipo. Lo leído y lo que falta por leer salen de los números de mensaje que vio cada lado, no de un contador.
 import { newId } from '../lib/crypto.js';
+import { SESSION_GAP_MS } from '../../../site/js/chat-host.js';
 import { matchesWords, where, words } from './search.js';
 import { notesOf } from './TeamNote.js';
 
@@ -34,6 +35,9 @@ const SIDE = {
 const MESSAGE = 'm.*, a.full_name AS author, f.id AS file_id, f.name AS file_name, f.size AS file_size';
 const EXTRAS = 'LEFT JOIN users a ON a.id = m.user_id LEFT JOIN chat_files f ON f.message_id = m.id';
 
+// La persona dirige una organización que está activa.
+const DIRECTS = "EXISTS (SELECT 1 FROM organization_members m JOIN organizations o ON o.id = m.organization_id WHERE m.user_id = u.id AND m.role = 'director' AND m.left_at IS NULL AND o.active = 1)";
+
 export const Chat = {
     find: (db, id) => db.prepare(`${LISTED} WHERE c.id = ?`).bind(id).first(),
     forUser: (db, userId) => db.prepare('SELECT * FROM chats WHERE user_id = ?').bind(userId).first(),
@@ -43,11 +47,11 @@ export const Chat = {
 
     // Sentencias para guardar un mensaje en un lote. Repetir `clientId` no lo guarda otra vez ni mueve la conversación.
     // Si escribe la persona, la conversación se vuelve a abrir y cuenta como que tiene el chat a la vista.
-    messageStatements(db, { userId, fromTeam, authorId, body, context = '', clientId }) {
+    messageStatements(db, { userId, fromTeam, authorId, body, context = '', clientId, advisor = null }) {
         const at = new Date().toISOString();
         return [
-            db.prepare(`INSERT OR IGNORE INTO chat_messages (chat_id, from_team, user_id, body, context, client_id, created_at)
-                SELECT id, ?, ?, ?, ?, ?, ? FROM chats WHERE user_id = ?`).bind(fromTeam ? 1 : 0, authorId, body, context, clientId, at, userId),
+            db.prepare(`INSERT OR IGNORE INTO chat_messages (chat_id, from_team, user_id, body, context, client_id, created_at, advisor)
+                SELECT id, ?, ?, ?, ?, ?, ?, ? FROM chats WHERE user_id = ?`).bind(fromTeam ? 1 : 0, authorId, body, context, clientId, at, advisor, userId),
             db.prepare(`UPDATE chats SET last_message_id = m.id, last_from_team = m.from_team, last_at = m.created_at, ${SIDE[fromTeam ? 'team' : 'student'].typing} = NULL
                 ${fromTeam ? '' : ", status = 'open', student_seen_at = m.created_at"}
                 FROM (SELECT * FROM chat_messages WHERE chat_id = (SELECT id FROM chats WHERE user_id = ?1) ORDER BY id DESC LIMIT 1) m
@@ -87,6 +91,16 @@ export const Chat = {
     typingStatement: (db, chatId, side) => db.prepare(`UPDATE chats SET ${SIDE[side].typing} = ? WHERE id = ?`).bind(new Date().toISOString(), chatId),
     seenStatement: (db, chatId) => db.prepare('UPDATE chats SET student_seen_at = ?1 WHERE id = ?2 AND (student_seen_at IS NULL OR student_seen_at < ?3)')
         .bind(new Date().toISOString(), chatId, ago(SEEN_EVERY_MS)),
+
+    // Abrir el chat: si dirige una organización, cuenta la sesión (solo tras un rato sin usarlo).
+    visit: (db, userId) => db.prepare(`INSERT INTO chat_visits (user_id, visits, seen_at) SELECT u.id, 1, ?2 FROM users u WHERE u.id = ?1 AND ${DIRECTS}
+        ON CONFLICT (user_id) DO UPDATE SET visits = visits + (seen_at < ?3), seen_at = ?2`).bind(userId, new Date().toISOString(), ago(SESSION_GAP_MS)).run(),
+    // Con el chat abierto la sesión sigue siendo la misma. Se anota cada cinco minutos como mucho.
+    stillHereStatement: (db, userId) => db.prepare('UPDATE chat_visits SET seen_at = ?2 WHERE user_id = ?1 AND seen_at < ?3').bind(userId, new Date().toISOString(), ago(300e3)),
+    // Número de sesión de quien dirige una organización; null para los demás.
+    async visits(db, userId) {
+        return (await db.prepare(`SELECT COALESCE(v.visits, 1) AS visits FROM users u LEFT JOIN chat_visits v ON v.user_id = u.id WHERE u.id = ? AND ${DIRECTS}`).bind(userId).first())?.visits ?? null;
+    },
 
     // ---------- Equipo ----------
 

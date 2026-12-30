@@ -1,5 +1,6 @@
 // Chat del campus: funciones que devuelven el HTML de cada pieza. Todo texto de personas pasa por `esc`.
-import { CHAT_HOST } from './chat-host.js';
+import { ADVISORS, CHAT_HOST } from './chat-host.js';
+import { directs } from './campus-space.js';
 import { fileSize } from './lesson-content.js';
 import { backend, account, findCourse } from './data.js';
 import { tr, esc, t, courseText } from './ui.js';
@@ -92,11 +93,29 @@ export const topicList = () => `<ul class="chat-topics">${topics().map((topic) =
 // En el celular, los mismos temas en una fila que se desliza encima de donde se escribe; al final, el formulario de comentarios y quejas.
 export const topicPills = () => `${topics().map((topic) => `<button type="button" data-chat-topic="${topic.id}">${icon(topic.icon)}<span>${topic.label}</span></button>`).join('')}<button type="button" data-chat-form>${icon('form')}<span>${tr('Comentario o queja', 'Comment or complaint')}</span></button>`;
 
+// ── Quién atiende ──────────────────────────────────────────────────────────────────────────
+// Solo en el campus de quien dirige una organización hay asesores por turnos; en los demás, siempre el mismo nombre.
+export const hostOf = (advisor) => (directs() && ADVISORS[advisor]) || CHAT_HOST;
+const titled = (host, language) => (host.role ? `${host.name}, ${host.role[language]}` : host.name);
+// Mientras carga la conversación no se sabe a quién le toca: no se adelanta un nombre que luego cambie.
+export const hostTitle = (chat) => {
+    if (directs() && chat.phase !== 'ready') return tr('Tu asesor de Solara', 'Your Solara advisor');
+    const host = hostOf(chat.advisor);
+    return `${esc(host.name)}${host.role ? ` <small>${tr(...host.role)}</small>` : ''}`;
+};
+const whoReplies = () => {
+    if (!directs()) return tr(`Te responde ${titled(CHAT_HOST, 0)}, con el equipo de Solara.`, `${titled(CHAT_HOST, 1)}, and the Solara team reply to you.`);
+    const both = (language, and) => Object.values(ADVISORS).map((host) => titled(host, language)).join(and);
+    return tr(`Tus asesores son ${both(0, ' y ')}. Se turnan para atenderte.`, `Your advisors are ${both(1, ' and ')}. They take turns helping you.`);
+};
+
 // ── Estado del equipo ──────────────────────────────────────────────────────────────────────
 // «En línea ahora» solo si el servidor lo dice. Nunca un nombre ni un tiempo inventado.
 export function stateText(chat) {
     if (chat.phase !== 'ready') return '';
     if (chat.online) return tr('En línea ahora', 'Online now');
+    // En una organización, sin nadie conectado se dice qué esperar. No se afirma que el asesor esté en línea.
+    if (directs()) return `${tr('Siempre hay un asesor para tu organización.', 'There’s always an advisor for your organization.')}${backend ? ` ${tr('Escribe cuando quieras: te respondemos aquí y te llega una notificación.', 'Write anytime: we’ll reply here and you’ll get a notification.')}` : ''}`;
     if (!backend) return tr('Ahora no hay nadie conectado.', 'Nobody is online right now.');
     return tr('Ahora no hay nadie conectado. Deja tu mensaje: te respondemos aquí y te llegará una notificación.', 'Nobody is online right now. Leave your message: we’ll reply here and you’ll get a notification.');
 }
@@ -144,7 +163,7 @@ export function pieces(chat, owned) {
         const date = new Date(message.at);
         const newDay = !before || dayKey(new Date(before.at)) !== dayKey(date);
         if (newDay) result.push({ key: `day-${dayKey(date)}`, className: 'chat-day', main: `<span>${dayName(date)}</span>` });
-        const first = newDay || before.fromTeam !== message.fromTeam || date - new Date(before.at) > 300_000;
+        const first = newDay || before.fromTeam !== message.fromTeam || before.advisor !== message.advisor || date - new Date(before.at) > 300_000;
         const context = message.context && !(before && before.fromTeam === message.fromTeam && sameContext(before.context, message.context)) ? message.context : null;
         const href = context && contextHref(context, owned);
         const label = context && esc(contextLabel(context));
@@ -155,7 +174,7 @@ export function pieces(chat, owned) {
         result.push({
             key: message.clientId ?? `m-${message.id}`,
             className: `chat-item${message.fromTeam ? ' is-team' : ' is-mine'}${first ? ' is-first' : ''}${message.state === 'failed' ? ' is-failed' : ''}`,
-            main: `${first && message.fromTeam ? `<strong class="chat-name">${esc(CHAT_HOST.name)}</strong>` : `<span class="sr-only">${message.fromTeam ? `${esc(CHAT_HOST.name)}:` : tr('Tú:', 'You:')} </span>`}<div class="chat-bubble">${about}${message.file ? attachment(message.file) : `<p dir="auto">${linkify(message.body)}</p>`}</div>`,
+            main: `${first && message.fromTeam ? `<strong class="chat-name">${esc(hostOf(message.advisor).name)}</strong>` : `<span class="sr-only">${message.fromTeam ? `${esc(hostOf(message.advisor).name)}:` : tr('Tú:', 'You:')} </span>`}<div class="chat-bubble">${about}${message.file ? attachment(message.file) : `<p dir="auto">${linkify(message.body)}</p>`}</div>`,
             meta: state
         });
         before = message;
@@ -173,7 +192,7 @@ export const page = () => `<div class="campus-page-head"><h1 id="view-title">${t
             <section class="chat-side-box call-card" id="call-card" aria-labelledby="call-title"></section>
             <section class="chat-side-box"><h2>${tr('Qué esperar', 'What to expect')}</h2>
                 <ul class="chat-expect">
-                    <li>${icon('people')}<span>${backend ? tr(`Te responde ${CHAT_HOST.name}, ${CHAT_HOST.role[0]}, con el equipo de Solara.`, `${CHAT_HOST.name}, ${CHAT_HOST.role[1]}, and the Solara team reply to you.`) : `${tr('En esta demostración nadie recibe tus mensajes: puedes responder tú desde el panel de demostración.', 'In this demo nobody receives your messages: you can reply yourself from the demo admin panel.')} <a href="./admin.html#/chat" target="_blank" rel="noopener">${tr('Abrir el panel en otra pestaña', 'Open the panel in another tab')}</a>`}</span></li>
+                    <li>${icon('people')}<span>${backend ? whoReplies() : `${tr('En esta demostración nadie recibe tus mensajes: puedes responder tú desde el panel de demostración.', 'In this demo nobody receives your messages: you can reply yourself from the demo admin panel.')} <a href="./admin.html#/chat" target="_blank" rel="noopener">${tr('Abrir el panel en otra pestaña', 'Open the panel in another tab')}</a>`}</span></li>
                     ${backend ? `<li>${icon('clock')}<span>${responseTime()}.</span></li>
                     <li>${icon('bell')}<span>${tr('Si no estás aquí cuando respondamos, te llega una notificación al campus.', 'If you’re not here when we reply, you get a notification in the campus.')}</span></li>` : ''}
                     <li>${icon('form')}<span>${tr('¿Es un comentario o una queja?', 'Is it a comment or a complaint?')} <button type="button" class="chat-link" data-chat-form>${tr('Usa el formulario', 'Use the form')}</button></span></li>

@@ -74,6 +74,8 @@ test('encabezado: el colaborador no ve la ficha ni el correo; «Atender yo» y �
     assert.match(view.chatHead({ ...base, profile: 'demo-u1' }), /href="#\/people\/demo-u1">Ver su ficha/);
     assert.match(view.chatHead({ ...base, typing: true }), /Escribiendo/);
     assert.match(view.chatHead({ ...base, chat: chat({ online: true }) }), /En línea ahora/);
+    assert.doesNotMatch(html, /asesor/);
+    assert.match(view.chatHead({ ...base, student: { ...student, advisor: 'Carlos <b>' } }), /Ve como asesor a Carlos &lt;b&gt;/);
     // De la cuenta del campus de demostración no se sabe el avance: no se inventa.
     assert.match(plain(view.chatHead({ ...base, student: { ...student, courses: [{ id: 'a', title: 'A', completed: null, total: 2 }] } })), /A 2 clases/);
 });

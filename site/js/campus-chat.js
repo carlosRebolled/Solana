@@ -2,7 +2,6 @@
 // en la página: es la misma pieza, que pasa de la ventana a la sección, así no se pierde nada de lo escrito.
 // La conversación y su ritmo están en campus-chat-store.js, y el HTML, en campus-chat-view.js.
 import { campusRead } from './addresses.js';
-import { CHAT_HOST } from './chat-host.js';
 import { backend, account } from './data.js';
 import { tr, esc, getSession, onLanguage } from './ui.js';
 import { openHelp } from './help-chat.js';
@@ -12,7 +11,7 @@ import { isPhone } from './campus-celular.js';
 import { LIMIT, chat, connect, load, loadOlder, plan, typed, send, sendFile, retry, discard, saveDraft, restoreDraft, watchDemo } from './campus-chat-store.js';
 import { FILE_EXTENSIONS, PROBLEMS, fileProblem } from './coursework-rules.js';
 import { setupQuick } from './campus-quick.js';
-import { icon, topics, topicPills, page, pieces, stateText, stateStart, demoNote, emptyBox, failedBox, staffBox, loadingBox, readContext, sameContext, contextLabel } from './campus-chat-view.js';
+import { hostOf, hostTitle, icon, topics, topicPills, page, pieces, stateText, stateStart, demoNote, emptyBox, failedBox, staffBox, loadingBox, readContext, sameContext, contextLabel } from './campus-chat-view.js';
 
 const NEAR = 60; // a esta distancia del final se cuenta como leyendo lo último
 let tools = null;
@@ -108,7 +107,7 @@ function build() {
     box.className = 'chat-box';
     box.innerHTML = `
         <header class="chat-head">
-            <span class="chat-mark" aria-hidden="true"><img src="./media/solara-flor.png" alt="" width="28" height="28"><span class="solo-celular">${initials(CHAT_HOST.name)}</span></span>
+            <span class="chat-mark" aria-hidden="true"><img src="./media/solara-flor.png" alt="" width="28" height="28"><span class="solo-celular" data-chat="initials"></span></span>
             <div class="chat-who"><h2 id="chat-title"></h2><p class="chat-state" data-chat="state" role="status"></p><p class="chat-now solo-celular" data-chat="now" role="status"></p></div>
             <a class="chat-call-pill solo-celular" href="#chat/call" data-chat-call>${icon('phone')}<span></span></a>
             <a class="chat-tool" data-chat="expand" href="#chat">${icon('expand')}</a>
@@ -221,7 +220,6 @@ function build() {
 }
 
 function texts() {
-    box.querySelector('#chat-title').innerHTML = `${CHAT_HOST.name} <small>${tr(...CHAT_HOST.role)}</small>`;
     const name = (node, text) => { node.setAttribute('aria-label', text); node.title = text; };
     name(el('expand'), tr('Abrir en grande', 'Open full view'));
     name(el('close'), tr('Cerrar el chat', 'Close chat'));
@@ -240,10 +238,19 @@ function texts() {
     count();
 }
 
+// Con quién se habla. Se revisa en cada dibujo: cambia al pasar del campus personal al de una organización.
+function host() {
+    const title = box.querySelector('#chat-title');
+    const html = hostTitle(chat);
+    if (title.dataset.html !== html) { title.dataset.html = html; title.innerHTML = html; }
+    el('initials').textContent = initials(hostOf(chat.advisor).name);
+}
+
 // ── Dibujar ────────────────────────────────────────────────────────────────────────────────
 // Cambia solo lo que cambió. `first`: se acaba de cargar; `older`: llegaron mensajes de antes; `mine`: escribió la
 // persona; `arrived`: cuántos escribió el equipo.
 function draw({ first = false, older = false, mine = false, arrived = 0 } = {}) {
+    host();
     const log = el('log');
     const follow = first || mine || atEnd();
     const heightBefore = log.scrollHeight;
