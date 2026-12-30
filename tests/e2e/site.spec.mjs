@@ -1465,7 +1465,7 @@ test('modos negro y café: ninguna página deja restos del verde del modo oscuro
         for (const element of document.querySelectorAll('body *')) {
             const style = getComputedStyle(element);
             if (style.display === 'none' || style.visibility === 'hidden') continue;
-            if (element.matches('.home-cert')) continue; // el certificado de muestra es papel: lleva el marco verde del diploma en todos los modos
+            if (element.matches('.home-cert, .how-diploma, .how-diploma em')) continue; // los certificados de muestra son papel: llevan el marco verde del diploma en todos los modos
             for (const [r, g, b, a] of toRgb(`${style.backgroundColor} ${style.borderTopColor} ${style.color}`)) {
                 if (a > 0.3 && g > r + 30 && g > b + 5 && g < 200) found.push(`${element.tagName}.${element.className}`);
             }
