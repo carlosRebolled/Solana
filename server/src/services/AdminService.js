@@ -23,6 +23,7 @@ import { MailLog } from '../models/MailLog.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { Identity, OAuthState } from '../models/Identity.js';
 import { Certificate } from '../models/Certificate.js';
+import { PathRecord } from '../models/PathRecord.js';
 import { Agreement } from '../models/Agreement.js';
 import { SentMail } from '../models/SentMail.js';
 import { responseTimes } from '../models/ResponseTime.js';
@@ -132,7 +133,7 @@ export async function userDetail(env, id) {
         credits,
         // Servicios con los que entra (inicio rápido).
         identities,
-        certificates: certificates.map(Certificate.toPublic),
+        certificates: [...certificates.map(Certificate.toPublic), ...(await PathRecord.forUser(env.DB, id)).map(PathRecord.toPublic)],
         // Becas de convenios que usó.
         scholarships,
         // Correos que le envió el equipo y cursos de los que pidió aviso.

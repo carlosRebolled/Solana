@@ -76,6 +76,15 @@ test.describe('ficha del curso', () => {
         await expect(email).not.toHaveAttribute('aria-invalid');
         await dialog.getByLabel('Nombre').fill('Ana Mora');
         await expect(dialog.getByRole('checkbox')).not.toBeChecked();
+        // El grado de interés se pide; el teléfono es opcional, pero si se escribe lleva los dígitos de su país.
+        await dialog.getByRole('button', { name: 'Descargar PDF' }).click();
+        await expect(dialog.getByLabel('¿Qué tanto te interesa este curso?')).toHaveAttribute('aria-invalid', 'true');
+        await dialog.getByLabel('¿Qué tanto te interesa este curso?').selectOption('high');
+        await dialog.getByLabel('País del teléfono').selectOption('CR');
+        await dialog.getByLabel('Teléfono o WhatsApp (opcional)').fill('123');
+        await dialog.getByRole('button', { name: 'Descargar PDF' }).click();
+        await expect(dialog.locator('#syllabus-form')).toContainText('debe tener 8 dígitos');
+        await dialog.getByLabel('Teléfono o WhatsApp (opcional)').fill('8888 8888');
         const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Descargar PDF' }).click()]);
         expect(file.suggestedFilename()).toBe('solara-programa-campo.pdf');
         await expect(dialog.locator('.notify-done')).toBeFocused();

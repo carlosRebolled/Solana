@@ -2,6 +2,7 @@
 // vieja o escrita a mano muestra la lista sin ese filtro.
 import { ORDER_STATUSES } from '../models/Order.js';
 import { USER_ROLES, USER_STATUSES } from '../models/User.js';
+import { unusedSince } from '../../../site/js/access-period.js';
 import { FEEDBACK_KINDS, FEEDBACK_STATUSES, PRIVACY_TOPIC, ORGANIZATIONS_TOPIC } from '../models/Feedback.js';
 import { POST_TOPICS } from '../models/Post.js';
 import { REVIEW_VIEWS } from '../models/CourseReview.js';
@@ -45,10 +46,10 @@ export const orderListRequest = (url) => ({
 // `team`: quienes trabajan en el panel. `course`: su identificador, o «none» para quien no tiene ninguno. `access`: días
 // sin entrar, o «never».
 export function userListRequest(url, now = new Date()) {
-    const access = choice(url, 'access', ['never', '30', '90']);
+    const access = choice(url, 'access', ['never', 'unused', '30', '90']);
     return {
         q: read(url, 'q'), role: choice(url, 'role', [...USER_ROLES, 'team']), status: choice(url, 'status', USER_STATUSES), course: code(url, 'course'), access,
-        seenBefore: access && access !== 'never' ? daysAgo(Number(access), now) : null, country: /^[A-Z]{2}$/.test(read(url, 'country')) ? read(url, 'country') : null,
+        seenBefore: access === 'unused' ? unusedSince(now) : access && access !== 'never' ? daysAgo(Number(access), now) : null, country: /^[A-Z]{2}$/.test(read(url, 'country')) ? read(url, 'country') : null,
         marketing: flag(url, 'marketing'), ...dayRange(url), sort: choice(url, 'sort', ['recent', 'name', 'seen', 'spent', 'courses'], 'recent')
     };
 }

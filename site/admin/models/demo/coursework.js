@@ -2,7 +2,7 @@
 // lo que guarda js/demo-coursework.js, que también usa el campus de demostración en este navegador.
 import { load, accountName } from './store.js';
 import { tr, lang } from '../../core/language.js';
-import { ASSIGNMENT_STATUSES, DUE_KINDS, FILE_TYPES, KINDS, LIMITS, PROBLEMS, SHOW_ANSWERS, assignmentProblems, cleanMarks, cleanQuestions, fileView, gradeAnswers, hasQuestions, maxPoints } from '../../../js/coursework-rules.js';
+import { ASSIGNMENT_STATUSES, DUE_KINDS, FILE_TYPES, KINDS, LIMITS, PROBLEMS, SHOW_ANSWERS, assignmentProblems, cleanMarks, cleanQuestions, cleanRubric, fileView, gradeAnswers, gradeRubric, hasQuestions, maxPoints } from '../../../js/coursework-rules.js';
 import { changeDemoWork, readDemoWork, settle } from '../../../js/demo-coursework.js';
 
 const now = () => new Date().toISOString();
@@ -56,7 +56,7 @@ export function courseworkRoutes({ route, authorize, fail, reject, notFound, con
             due_kind: dueKind, due_on: dueKind === 'date' ? day(all.due_on) : null, due_days: dueKind === 'days' ? integer(all.due_days, 'due_days', { min: 1, max: 365, nullable: true }) : null, accept_late: onOff(flag(all.accept_late), 'accept_late'),
             attempts: kind === 'quiz' ? integer(all.attempts, 'attempts', { min: 1, max: LIMITS.attempts, nullable: true }) : null, pass_grade: kind === 'questionnaire' ? null : integer(all.pass_grade, 'pass_grade', { min: 1, max: 100, nullable: true }),
             show_answers: kind === 'quiz' ? oneOf(all.show_answers, SHOW_ANSWERS, 'show_answers') : 'submit', allow_text: work ? onOff(flag(all.allow_text), 'allow_text') : 0, allow_files: work ? onOff(flag(all.allow_files), 'allow_files') : 0,
-            file_types: work ? Object.keys(FILE_TYPES).filter((ext) => all.file_types.includes(ext)) : [], questions: cleanQuestions(all.questions, kind)
+            file_types: work ? Object.keys(FILE_TYPES).filter((ext) => all.file_types.includes(ext)) : [], questions: cleanQuestions(all.questions, kind), rubric: cleanRubric(all.rubric, kind)
         };
         if (data.questions.length > LIMITS.questions) fail(400, PROBLEMS.questions_many[0], 'questions');
         if (data.status === 'published') publishable(data);
@@ -205,7 +205,7 @@ export function courseworkRoutes({ route, authorize, fail, reject, notFound, con
         const last = own.at(-1).id === id;
         return {
             submission: { ...listed(work, user, row), text: written(row, 'body'), answers, questions: row.questions ?? [], marks: row.marks, feedback: row.feedback, results: quiz ? gradeAnswers(row.questions, answers, row.marks).results : null, files: work.files.filter((file) => file.submission_id === id).map(fileView) },
-            assignment: { id: task.id, status: task.status, instructions_es: task.instructions_es, instructions_en: task.instructions_en, pass_grade: task.pass_grade, lesson: lessonOf(task) },
+            assignment: { id: task.id, status: task.status, instructions_es: task.instructions_es, instructions_en: task.instructions_en, pass_grade: task.pass_grade, rubric: task.rubric ?? [], lesson: lessonOf(task) },
             history: own.filter((item) => item.id !== id).reverse().map(({ id: other, number, attempt, status: state, submitted_at, graded_at, grade, late, feedback }) => ({ id: other, number, attempt, status: state, submitted_at, graded_at, grade, late: Boolean(late), feedback })),
             can_review: quiz || last, can_return: !quiz && last, previous: around[at - 1]?.id ?? null, next: around[at + 1]?.id ?? null
         };
@@ -237,6 +237,10 @@ export function courseworkRoutes({ route, authorize, fail, reject, notFound, con
                 const result = gradeAnswers(saved.questions, saved.answers, review.marks);
                 if (result.pending.length) reject(400, 'bad_request', 'Falta poner los puntos de alguna pregunta abierta.', { field: 'points', reason: 'marks', questions: result.pending });
                 Object.assign(review, { points: result.points, grade: result.grade });
+            } else if (action === 'grade' && assignment.rubric?.length) {
+                const result = gradeRubric(assignment.rubric, body.points);
+                if (result.pending.length) reject(400, 'bad_request', 'Falta poner los puntos de algún criterio.', { field: 'points', reason: 'marks', questions: result.pending });
+                Object.assign(review, { marks: { rubric: result.rows }, points: result.grade, grade: result.grade });
             } else if (action === 'grade' && assignment.kind !== 'questionnaire') {
                 if (['', null, undefined].includes(body.points) || typeof body.points === 'object') fail(400, 'Escribe la nota, del 0 al 100.', 'points');
                 review.points = review.grade = integer(body.points, 'points', { min: 0, max: 100 });

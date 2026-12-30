@@ -7,7 +7,7 @@ export const COURSE_WAVES = ['A', 'B', 'C'];
 // Estados que se muestran en el sitio público.
 export const VISIBLE_STATUSES = ['published', 'coming_soon'];
 
-const FIELDS = ['topic', 'status', 'level', 'price_cents', 'early_price_cents', 'launch_date', 'image', 'title_es', 'title_en', 'description_es', 'description_en', 'audience_es', 'audience_en', 'wave', 'position'];
+const FIELDS = ['topic', 'status', 'level', 'price_cents', 'early_price_cents', 'launch_date', 'image', 'title_es', 'title_en', 'description_es', 'description_en', 'audience_es', 'audience_en', 'skills_es', 'skills_en', 'wave', 'position'];
 
 export const Course = {
     find: (db, id) => db.prepare('SELECT * FROM courses WHERE id = ?').bind(id).first(),

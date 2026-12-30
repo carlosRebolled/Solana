@@ -48,6 +48,9 @@ function filesBox({ assignment }, can) {
                 ${photos ? `<label class="btn btn-outline btn-small only-touch"><input class="sr-only" type="file" accept="image/*" capture="environment" data-pick data-key="camera">${glyph('camera')}${tr('Tomar una foto', 'Take a photo')}</label>` : ''}</div></div>` : ''}
     </section>`;
 }
+// Los criterios con que se califica; con `got`, los puntos que dio el equipo.
+export const rubricTable = (rows, graded = false) => `<ul class="rubric-list">${rows.map((row) => `<li><span>${esc(tr(row.text_es, row.text_en))}</span><strong>${graded ? tr(`${row.got} de ${row.points}`, `${row.got} of ${row.points}`) : tr(`${row.points} puntos`, `${row.points} points`)}</strong></li>`).join('')}</ul>`;
+
 function editView(task) {
     const { assignment } = task;
     const can = editable(task);
@@ -97,6 +100,7 @@ function sentView(task, state) {
         <div class="hoja-body"><div class="result-top${graded ? '' : ' has-mark'}">${graded ? circled(sent.grade, tr(`Nota: ${sent.grade} de 100.`, `Grade: ${sent.grade} out of 100.`)) : ''}
             <div><h2 class="hoja-title" id="sheet-title" tabindex="-1">${title}</h2>${line ? `<p class="hoja-note">${line}</p>` : ''}</div>
             ${graded ? '' : postmark({ date: { month: part({ month: 'short' }).replace('.', ''), day: part({ day: 'numeric' }), year: part({ year: 'numeric' }) }, top: tr('RECIBIDO', 'RECEIVED'), bottom: 'SOLARA CAMPUS', label: tr(`Recibido el ${moment(sent.submittedAt)}`, `Received ${moment(sent.submittedAt)}`) })}</div>
+            ${sent.rubric?.length ? `<h3 class="receipt-label">${tr('Cómo se calificó', 'How it was graded')}</h3>${rubricTable(sent.rubric, true)}` : ''}
             ${sent.feedback ? `<div class="hoja-comment"><h3>${tr('Comentario del equipo', 'Comment from the team')}</h3>${prose(sent.feedback)}</div>` : ''}
             ${sent.text ? `<h3 class="receipt-label">${tr('Lo que escribiste', 'What you wrote')} <span>${wordsText(countWords(sent.text))}</span></h3><div class="receipt-text" tabindex="0" role="region" aria-label="${tr('Lo que escribiste', 'What you wrote')}">${esc(sent.text)}</div>` : ''}
             ${sent.files.length ? `<h3 class="receipt-label">${tr('Archivos entregados', 'Files you submitted')} <span>${sent.files.length}</span></h3><ul class="file-list">${sent.files.map((file) => savedFile(file, false)).join('')}</ul>` : ''}</div>

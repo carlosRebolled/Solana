@@ -16,7 +16,8 @@ export const courses = [
         lessons: [
             ['Antes de salir', 'Define una pregunta que puedas responder con una observación corta.'],
             ['Tu cuaderno de campo', 'Registra fecha, lugar y condiciones antes de anotar lo que observas.']
-        ]
+        ],
+        skills: ['Plantear una pregunta que se pueda responder con una observación corta\nRegistrar fecha, lugar y condiciones antes de observar\nSeparar lo que se ve de lo que se interpreta', 'Ask a question that a short observation can answer\nRecord date, place and conditions before observing\nSeparate what you see from what you interpret']
     },
     {
         id: 'biodiversidad', topic: 'biodiversity', title: 'Observación de biodiversidad', level: 'Intermedio', image: 'gente-lupa',
@@ -25,7 +26,8 @@ export const courses = [
         lessons: [
             ['Mirar a distintas escalas', 'Compara lo que ves en el suelo con lo que encuentras en el dosel.'],
             ['Comparar observaciones', 'Usa el mismo recorrido y tiempo de observación al comparar dos visitas.']
-        ]
+        ],
+        skills: ['Describir la diversidad de un lugar a distintas escalas\nComparar dos visitas con el mismo recorrido y tiempo', 'Describe the diversity of a place at different scales\nCompare two visits with the same route and time']
     },
     {
         id: 'sendero', topic: 'field-studies', title: 'Lectura del paisaje', level: 'Inicial', image: 'gente-mapa',
@@ -146,7 +148,9 @@ export const paths = [
         id: 'observador-de-campo', school: 'campo', requires: [],
         title: ['Primeros pasos en el campo', 'First steps in the field'],
         description: ['Tres cursos para empezar: preparar una salida, observar la biodiversidad y leer el paisaje.', 'Three courses to get started: prepare an outing, observe biodiversity and read the landscape.'],
-        courses: ['campo', 'biodiversidad', 'sendero']
+        courses: ['campo', 'biodiversidad', 'sendero'],
+        // Solo en la demostración: la tarea de ejemplo que hace de evaluación final. Con servidor se elige en el panel.
+        final: 'demo-w2'
     }
 ];
 

@@ -3,6 +3,8 @@ import { json, readJson, isConfirmed, notFound } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
 import { version } from '../../lib/validate.js';
 import { authorize, abilities } from '../../policies/StaffPolicy.js';
+import { CourseSurvey } from '../../models/CourseSurvey.js';
+import { summarize } from '../../../../site/js/completion-rules.js';
 import { Course } from '../../models/Course.js';
 import { Lesson } from '../../models/Lesson.js';
 import * as catalog from '../../services/CourseService.js';
@@ -68,6 +70,13 @@ export async function destroy(request, env, { id }) {
     await catalog.deleteCourse(env, id, { user, confirmed: isConfirmed(request) });
     await audit(env, request, user, 'course.delete', id);
     return json({ ok: true });
+}
+
+// Encuestas al terminar un curso: promedios por curso y comentarios, sin nombres.
+export async function surveys(request, env) {
+    await authorize(env, request, 'catalog');
+    const rows = await CourseSurvey.all(env.DB);
+    return json({ courses: summarize(rows), comments: rows.filter((row) => row.comment).slice(0, 200) });
 }
 
 // ---------- Clases ----------

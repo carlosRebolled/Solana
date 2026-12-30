@@ -1,5 +1,6 @@
 // El panel en inglés: cada nombre que llega en español trae su par en inglés, se busca en los dos idiomas, las descargas salen
 // en el idioma que se pide y en los formularios basta con escribir uno de los dos.
+import { READY } from '../support/editorial.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -269,7 +270,7 @@ test('blog: un artículo solo en inglés se publica, se lee en las dos versiones
     const env = await school();
     const text = 'Owls hunt at night, in silence.';
     await assert.rejects(postRequest(env.DB, { title_en: 'Owls', status: 'published', body_en: 'short' }), status400('body_en'));
-    const created = await api(env, 'edi', 'POST', '/api/admin/posts', { title_en: 'Owls', excerpt_en: 'About owls', body_en: text, image_alt_en: 'An owl', status: 'published' });
+    const created = await api(env, 'edi', 'POST', '/api/admin/posts', { ...READY, title_en: 'Owls', excerpt_en: 'About owls', body_en: text, image_alt_en: 'An owl', status: 'published' });
     assert.deepEqual([created.status, created.id], [201, 'owls']);
     const [post] = (await (await worker.fetch(new Request('http://localhost/api/posts'), env, {})).json()).posts;
     assert.deepEqual(pick(post, 'title_es', 'title_en', 'excerpt_es', 'body_es', 'body_en', 'image_alt_es'), ['Owls', 'Owls', 'About owls', text, text, 'An owl']);

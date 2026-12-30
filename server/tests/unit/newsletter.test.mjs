@@ -45,8 +45,12 @@ test('programa en PDF: pedirlo no suscribe al boletín, salvo que la persona lo 
     assert.equal((await call(env, 'POST', '/api/courses/aves/syllabus', { name: 'Luis', email: 'luis@example.test' })).status, 201);
     let list = (await call(env, 'GET', '/api/admin/subscribers', null, admin)).data;
     assert.deepEqual([list.syllabus.length, list.syllabus[0].marketing, list.subscribers.length], [1, false, 0]);
-    await call(env, 'POST', '/api/courses/aves/syllabus', { name: 'Luis', email: 'luis@example.test', marketing: true });
+    await call(env, 'POST', '/api/courses/aves/syllabus', { name: 'Luis', email: 'luis@example.test', marketing: true, phone: '+506 8888 8888', profession: 'Docente', interest: 'high' });
     list = (await call(env, 'GET', '/api/admin/subscribers', null, admin)).data;
     assert.deepEqual([list.syllabus.length, list.syllabus[0].marketing, list.subscribers[0].source], [1, true, 'syllabus']);
+    // Teléfono, profesión y grado de interés. En el boletín, «interés» es un tema del blog: no se mezclan.
+    assert.deepEqual([list.syllabus[0].phone, list.syllabus[0].profession, list.syllabus[0].interest, list.subscribers[0].interest], ['+506 8888 8888', 'Docente', 'high', '']);
+    assert.equal((await call(env, 'POST', '/api/courses/aves/syllabus', { name: 'Luis', email: 'luis@example.test', phone: '123' })).status, 400);
+    assert.equal((await call(env, 'POST', '/api/courses/aves/syllabus', { name: 'Luis', email: 'luis@example.test', interest: 'mucho' })).status, 400);
     assert.equal((await call(env, 'DELETE', `/api/admin/syllabus/${list.syllabus[0].id}`, null, admin)).status, 200);
 });

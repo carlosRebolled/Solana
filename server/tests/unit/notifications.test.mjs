@@ -48,7 +48,9 @@ async function school() {
     await run(env, "UPDATE lessons SET announced_at = '2026-01-01T00:00:00Z' WHERE course_id IN ('campo', 'aves')");
     return env;
 }
-const enroll = (env, user, course, at = '2026-01-01T00:00:00Z') => run(env, "INSERT INTO enrollments (user_id, course_id, source, granted_at) VALUES (?, ?, 'purchase', ?)", user, course, at);
+// Una compra de hace dos meses: lejos de sus 12 meses de acceso, para que no se sume el aviso de vencimiento.
+const twoMonthsAgo = () => new Date(Date.now() - 60 * 864e5).toISOString();
+const enroll = (env, user, course, at = twoMonthsAgo()) => run(env, "INSERT INTO enrollments (user_id, course_id, source, granted_at) VALUES (?, ?, 'purchase', ?)", user, course, at);
 async function order(env, id, courses, { user = 'ana', provider = 'paypal', total = 3900, status = 'pending', coupon = null } = {}) {
     await run(env, "INSERT INTO orders (id, user_id, status, provider, currency, subtotal_cents, total_cents, coupon_code, provider_capture_id) VALUES (?, ?, ?, ?, 'USD', ?, ?, ?, 'CAP')", id, user, status, provider, total, total, coupon);
     for (const course of courses) await run(env, 'INSERT INTO order_items (order_id, course_id, title, price_cents) VALUES (?, ?, ?, ?)', id, course, course, total);
@@ -289,6 +291,8 @@ test('base nueva sembrada: lo que ya estaba abierto no se anuncia; una clase agr
     env.DB.sqlite.exec(seedRows().join('\n'));
     await seed(env, { users: [{ id: 'ana', name: 'Ana' }] });
     await enroll(env, 'ana', 'campo');
+    // Entró hoy: si no, le llegaría además el recordatorio de quien dejó de estudiar (followUp.test.mjs).
+    await run(env, "INSERT INTO sessions (token_hash, user_id, expires_at, last_seen_at) VALUES ('hoy', 'ana', '2999-01-01T00:00:00Z', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))");
     await dailyNotices(env);
     assert.deepEqual(await box(env, 'ana'), []);
     await run(env, "INSERT INTO lessons (id, course_id, position, title_es, title_en, video_key) VALUES ('campo-nueva', 'campo', 99, 'Nueva', 'New', 'videos/nueva')");

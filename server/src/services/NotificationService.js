@@ -8,6 +8,7 @@ import { Notification } from '../models/Notification.js';
 import { Course } from '../models/Course.js';
 import { Lesson } from '../models/Lesson.js';
 import { User } from '../models/User.js';
+import { Enrollment, seconds } from '../models/Enrollment.js';
 import { Feedback } from '../models/Feedback.js';
 import { Assignment } from '../models/Assignment.js';
 import { CourseLead } from '../models/CourseLead.js';
@@ -62,7 +63,26 @@ export async function announceNewLessons(env) {
 
 // Cada uno por su cuenta: si uno falla, los demás salen igual. «Vence mañana» no tendría otro día para enviarse.
 export async function dailyNotices(env) {
-    for (const work of [announceOpenCourses, announceNewLessons, announceDueTomorrow, announcePaymentsOpen]) await work(env).catch((error) => console.error('Tarea diaria', work.name, error));
+    for (const work of [announceOpenCourses, announceNewLessons, announceDueTomorrow, announcePaymentsOpen, announceEndingAccess, remindIdle]) await work(env).catch((error) => console.error('Tarea diaria', work.name, error));
+}
+
+// El acceso a un curso comprado que está por terminar o terminó ayer. Una vez por persona, curso, fecha y momento.
+export async function announceEndingAccess(env, now = Date.now()) {
+    const day = 864e5;
+    for (const [mark, from, until] of [['30', now + 7 * day, now + 30 * day], ['7', now, now + 7 * day], ['0', now - 2 * day, now]]) {
+        for (const row of await Enrollment.expiring(env.DB, seconds(from), seconds(until))) {
+            await env.DB.batch(notice(env, { key: `access_${mark}:${row.user_id}:${row.course_id}:${row.expires_at.slice(0, 10)}`, user: row.user_id, course: row.course_id, ...say.accessEnding(row, mark === '0') }));
+        }
+    }
+}
+
+// A quien dejó de estudiar se le recuerda en el campus: tras 14 días sin entrar, como mucho una vez cada 30 días y dos por curso.
+export const COME_BACK = { idle: 14, every: 30, max: 2 };
+export async function remindIdle(env, now = Date.now()) {
+    const ago = (days) => new Date(now - days * 864e5).toISOString();
+    const rows = await Enrollment.idle(env.DB, { idle: ago(COME_BACK.idle), recent: ago(COME_BACK.every), max: COME_BACK.max });
+    for (const row of rows) await env.DB.batch(notice(env, { key: `come_back:${row.user_id}:${row.course_id}:${row.told + 1}`, user: row.user_id, course: row.course_id, at: new Date(now).toISOString(), ...say.comeBack(row) }));
+    return rows.length;
 }
 
 // Quien pidió «Avísame» mientras los pagos estaban apagados se entera el día que se encienden: una sola vez por persona y curso.

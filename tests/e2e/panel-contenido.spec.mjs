@@ -82,10 +82,16 @@ test('curso: publicar sin precio lo explica y pide confirmar', { tag: '@esencial
     await save.click();
     await expect(page.locator('.adm-head .adm-badge').first()).toHaveText('Borrador');
     answer.asked.length = 0;
+    // Primero, lo que le falta al curso; cancelar no cambia nada.
     answer.accept = false;
     await page.locator('#course-form [name="status"]').selectOption('published');
     await save.click();
-    await expect.poll(() => answer.asked[0]).toContain('no tiene precio');
+    await expect.poll(() => answer.asked[0]).toContain('Revisión de calidad');
+    await expect(page.locator('.adm-toast', { hasText: 'No se hizo ningún cambio.' })).toBeVisible();
+    // Con lo demás completo o aceptado, el precio se pregunta aparte.
+    answer.accept = (text) => text.includes('Revisión de calidad');
+    await save.click();
+    await expect.poll(() => answer.asked[2]).toContain('no tiene precio');
     await expect(page.locator('.adm-toast', { hasText: 'No se hizo ningún cambio.' })).toBeVisible();
     await expect(page.locator('.adm-head .adm-badge').first()).toHaveText('Borrador');
 });

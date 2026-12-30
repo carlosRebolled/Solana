@@ -7,7 +7,8 @@ import { tr } from '../core/language.js';
 import { Courses } from '../models/catalog.js';
 import { Assignments, Submissions } from '../models/coursework.js';
 import { exportUrl } from '../models/site.js';
-import { gradeSoFar, photoBox, QUEUE_FILTERS, queuePage, queueQuery, quizTotal, reviewLink, reviewPage } from '../views/submissions.js';
+import { gradeSoFar, photoBox, QUEUE_FILTERS, queuePage, queueQuery, quizTotal, rubricLine, reviewLink, reviewPage } from '../views/submissions.js';
+import { gradeRubric } from '../../js/coursework-rules.js';
 
 // ---------- El número del menú ----------
 
@@ -82,7 +83,7 @@ export async function show({ el, id, query }) {
         const form = el.querySelector('#review-form');
         const to = onward && nextOne();
         const saved = await submitForm(form, async ({ points, feedback }) => {
-            const data = { feedback, updated_at: detail.submission.updated_at, points: detail.submission.kind === 'quiz' ? { ...detail.submission.marks, ...marks() } : points === undefined ? undefined : points };
+            const data = { feedback, updated_at: detail.submission.updated_at, points: detail.submission.kind === 'quiz' ? { ...detail.submission.marks, ...marks() } : detail.assignment.rubric?.length ? marks() : points === undefined ? undefined : points };
             // Un punto de más no se recorta en silencio.
             const wrong = [...form.querySelectorAll('[type="number"]')].find((input) => !input.checkValidity());
             if (wrong) throw Object.assign(new Error(tr(`Escribe un número entre ${wrong.min} y ${wrong.max}.`, `Enter a number between ${wrong.min} and ${wrong.max}.`)), { details: { field: wrong.name } });
@@ -100,7 +101,7 @@ export async function show({ el, id, query }) {
 
     draw();
     el.addEventListener('submit', (event) => { if (event.target.id === 'review-form') { event.preventDefault(); grade(false); } });
-    el.addEventListener('input', ({ target }) => { if (target.dataset.mark) el.querySelector('[data-total]').textContent = quizTotal(gradeSoFar(detail.submission, { ...detail.submission.marks, ...marks() })); });
+    el.addEventListener('input', ({ target }) => { if (target.dataset.mark) el.querySelector('[data-total]').textContent = detail.assignment.rubric?.length ? rubricLine(gradeRubric(detail.assignment.rubric, marks())) : quizTotal(gradeSoFar(detail.submission, { ...detail.submission.marks, ...marks() })); });
     el.addEventListener('click', ({ target }) => {
         const button = target.closest('button');
         if (!button) return;

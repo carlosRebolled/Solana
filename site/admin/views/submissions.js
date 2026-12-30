@@ -4,7 +4,7 @@ import { avatar, downloadMenu, empty, head, noMatches, pager, person } from '../
 import { exportNote, filterBar, filterSelect, filterSummary, hasFilters, listUrl, searchLabel } from '../core/filters.js';
 import { icon } from '../core/icons.js';
 import { inLang, named, tr } from '../core/language.js';
-import { KINDS, LIMITS, countWords, gradeAnswers, isAnswered, isAutomatic } from '../../js/coursework-rules.js';
+import { KINDS, LIMITS, countWords, gradeAnswers, gradeRubric, isAnswered, isAutomatic } from '../../js/coursework-rules.js';
 import { editorLink, kindName } from './coursework.js';
 
 // ---------- Cola ----------
@@ -103,6 +103,10 @@ function filesPart(files, demo) {
 export const gradeSoFar = (submission, marks) => gradeAnswers(submission.questions, submission.answers, marks);
 export const quizTotal = (result) => (result.grade === null ? tr(`${outOf(result.points, result.max)} puntos. ${result.pending.length === 1 ? 'Falta 1 respuesta' : `Faltan ${result.pending.length} respuestas`} por calificar.`, `${outOf(result.points, result.max)} points. ${plural(result.pending.length, 'answer', 'answers')} left to grade.`) : `${tr('Nota', 'Grade')}: ${result.grade} · ${tr(`${outOf(result.points, result.max)} puntos`, `${outOf(result.points, result.max)} points`)}`);
 
+// Rúbrica: los puntos ya puestos ({ criterio: puntos }) y la nota que va saliendo.
+export const rubricGiven = (submission) => Object.fromEntries((submission.marks?.rubric ?? []).map((row) => [row.id, row.got]));
+export const rubricLine = (result) => (result.grade === null ? tr(`${outOf(result.points, result.max)} puntos. Falta${result.pending.length === 1 ? ' 1 criterio' : `n ${result.pending.length} criterios`}.`, `${outOf(result.points, result.max)} points. ${plural(result.pending.length, 'criterion', 'criteria')} left.`) : `${tr('Nota', 'Grade')}: ${result.grade} · ${tr(`${outOf(result.points, result.max)} puntos`, `${outOf(result.points, result.max)} points`)}`);
+
 function gradeFields(detail) {
     const { submission, assignment } = detail;
     const pass = assignment.pass_grade ? `<small>${tr('Nota mínima', 'Passing grade')}: ${assignment.pass_grade}</small>` : '';
@@ -111,6 +115,11 @@ function gradeFields(detail) {
         const open = submission.questions.map((question, index) => ({ question, number: index + 1 })).filter(({ question }) => !isAutomatic(question) && question.points && isAnswered(submission.answers, question));
         return `${open.map(({ question, number }) => { const value = submission.marks?.[question.id] ?? ''; const { points } = question; return `<div class="review-mark"><label class="adm-field"><span>${tr('Pregunta', 'Question')} ${number}, ${tr(`de 0 a ${score(points)}`, `0 to ${score(points)}`)}</span><input type="number" name="mark_${esc(question.id)}" data-mark="${esc(question.id)}" min="0" max="${points}" step="0.25" inputmode="decimal" value="${esc(value)}"></label><span class="review-quick" role="group" aria-label="${tr('Puntos rápidos', 'Quick points')}">${[0, points / 2, points].map((quick) => `<button type="button" data-quick="${quick}">${score(quick)}</button>`).join('')}</span><button class="adm-link adm-small" type="button" data-answer="${number}">${tr('Ver la respuesta', 'See the answer')}</button></div>`; }).join('')}
             <p class="review-total" role="status" data-total>${quizTotal(gradeSoFar(submission, submission.marks))}</p>${pass}`;
+    }
+    if (assignment.rubric?.length) {
+        const given = rubricGiven(submission);
+        return `${assignment.rubric.map((item) => `<div class="review-mark is-criterion"><label class="adm-field"><span>${esc(inLang(item, 'text'))} <small>${tr(`de 0 a ${score(item.points)}`, `0 to ${score(item.points)}`)}</small></span><input type="number" name="mark_${esc(item.id)}" data-mark="${esc(item.id)}" min="0" max="${item.points}" step="0.5" inputmode="decimal" value="${esc(given[item.id] ?? '')}"></label><span class="review-quick" role="group" aria-label="${tr('Puntos rápidos', 'Quick points')}">${[0, item.points / 2, item.points].map((quick) => `<button type="button" data-quick="${quick}">${score(quick)}</button>`).join('')}</span></div>`).join('')}
+            <p class="review-total" role="status" data-total>${rubricLine(gradeRubric(assignment.rubric, given))}</p>${pass}`;
     }
     return `<div class="review-grade"><label class="adm-field"><span>${tr('Nota, de 0 a 100', 'Grade, 0 to 100')}</span><input type="number" name="points" min="0" max="100" step="1" inputmode="numeric" value="${esc(submission.grade ?? '')}"></label><span class="review-quick" role="group" aria-label="${tr('Notas rápidas', 'Quick grades')}">${[100, 90, 80, 70, 60].map((quick) => `<button type="button" data-quick="${quick}">${quick}</button>`).join('')}</span></div>${pass}`;
 }

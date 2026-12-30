@@ -915,6 +915,20 @@ ALTER TABLE organization_invitations DROP COLUMN token;
 DELETE FROM d1_migrations WHERE name = '0026_invitation_links.sql';
 ```
 
+**Migración 0042** (`0042_prospects_goals.sql`). Crea `prospects` (Organizaciones → Interesadas) e `income_goals` (Pedidos → Metas del mes). La versión anterior del Worker no las usa.
+
+**Migración 0041** (`0041_path_records_surveys.sql`). Agrega a `paths` su evaluación final y crea `path_records` (constancias de competencias, con folio) y `course_surveys` (encuesta al terminar un curso). Las constancias ya emitidas dejan de poder verificarse si se vuelve a la versión anterior del Worker.
+
+**Migración 0040** (`0040_competencies_rubric.sql`). Agrega competencias a los cursos y rúbrica a las tareas. Una entrega guarda en `marks` la copia de la rúbrica con la que se calificó.
+
+**Migración 0039** (`0039_source_library.sql`). Crea `sources` (biblioteca de fuentes del blog) y `post_performance` (datos de Search Console por mes).
+
+**Migración 0038** (`0038_editorial.sql`). Agrega la ficha editorial a los artículos. Para publicar se piden palabra clave, fuentes, evidencia, textos para buscadores y aprobación (`site/js/editorial-rules.js`). Lo ya publicado sigue publicado.
+
+**Migración 0037** (`0037_syllabus_details.sql`). Agrega teléfono, profesión y grado de interés a quien pide un programa. Las columnas pueden quedarse: la versión anterior del Worker no las usa.
+
+**Migración 0036** (`0036_access_period.sql`). Los cursos comprados abren sus clases 12 meses (`site/js/access-period.js`) y se extienden por el 30 % del precio vigente. Solo agrega columnas y rehace la vista `open_enrollments`. La versión anterior del Worker funciona con ella, pero respeta el vencimiento; para quitarlo, vuelve a crear la vista como está en la 0025.
+
 **Migración 0035** (`0035_team_growth.sql`). Agrega puestos, sedes, metas, manuales, seguimiento, pagos y suscripciones, y columnas en las tablas de organizaciones. No cambia lo que ya había. Deshacerla borra esos datos, también los pagos anotados: primero descarga los recibos. Las columnas nuevas pueden quedarse; la versión anterior del Worker no las usa.
 
 **Migración 0034** (`0034_chat_advisors.sql`). Agrega los asesores por turnos del chat de las organizaciones. Para deshacerla, primero la versión anterior del Worker y después, antes que la 0033:

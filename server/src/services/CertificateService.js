@@ -1,6 +1,7 @@
 // Certificados de finalización: se emiten en el servidor al completar todas las clases de un curso y aprobar sus exámenes,
 // con acceso, con un folio que cualquiera puede verificar en /certificate.html.
 import { Certificate, newFolio } from '../models/Certificate.js';
+import { PathRecord } from '../models/PathRecord.js';
 import { lessonsOpen } from '../lib/courseSale.js';
 import { notFound } from '../lib/http.js';
 import { notice } from './NotificationService.js';
@@ -23,10 +24,17 @@ export async function issueCertificates(env, user) {
     return rows;
 }
 
+// Una constancia de ruta se anula igual, con su folio.
+async function setRecordRevoked(env, folio, revoked) {
+    const row = await PathRecord.find(env.DB, folio);
+    if (!row) throw notFound('Certificado no encontrado.');
+    if (Boolean(row.revoked_at) !== revoked) await PathRecord.setRevokedStatement(env.DB, folio, revoked ? new Date().toISOString() : null).run();
+}
+
 // Anularlo o volver a darlo por válido. Repetir lo mismo no cambia la fecha ni avisa otra vez.
 export async function setCertificateRevoked(env, folio, revoked) {
     const row = await Certificate.find(env.DB, folio);
-    if (!row) throw notFound('Certificado no encontrado.');
+    if (!row) return setRecordRevoked(env, folio, revoked);
     if (Boolean(row.revoked_at) === revoked) return;
     const at = revoked ? new Date().toISOString() : null;
     await env.DB.batch([

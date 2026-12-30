@@ -109,13 +109,15 @@ export async function login(env, network, { email, password }) {
 
 // Cuenta, cursos con acceso, compras, créditos y estado del campus.
 export async function profile(env, user) {
-    const [enrollments, purchases, state, archived, rewards, own, unread, chatUnread, organizations] = await Promise.all([
-        Enrollment.forUser(env.DB, user.id), purchasesFor(env, user.id), UserState.forUser(env.DB, user.id), archivedCoursesFor(env, user.id), summaryFor(env, user), ownCourses(env, user),
+    const [enrollments, expired, purchases, state, archived, rewards, own, unread, chatUnread, organizations] = await Promise.all([
+        Enrollment.forUser(env.DB, user.id), Enrollment.expired(env.DB, user.id), purchasesFor(env, user.id), UserState.forUser(env.DB, user.id), archivedCoursesFor(env, user.id), summaryFor(env, user), ownCourses(env, user),
         sendDueNotices(env).then(() => Notification.unread(env.DB, user.id)), isStaff(user) ? 0 : Chat.unreadForUser(env.DB, user.id), Organization.forUser(env.DB, user.id)
     ]);
     return {
         user: publicUser(user),
-        enrollments: enrollments.map((row) => ({ course: row.course_id, source: row.organization_id ? 'organization' : row.source, order: row.order_id, grantedAt: row.granted_at })),
+        enrollments: enrollments.map((row) => ({ course: row.course_id, source: row.organization_id ? 'organization' : row.source, order: row.order_id, grantedAt: row.granted_at, ...(row.expires_at ? { expiresAt: row.expires_at } : {}) })),
+        // Compras cuyos 12 meses terminaron: se pueden extender.
+        expired: expired.map((row) => ({ course: row.course_id, endedAt: row.expires_at })),
         purchases,
         state,
         archivedCourses: archived,

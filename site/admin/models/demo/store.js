@@ -59,7 +59,7 @@ function seed(tr) {
             early_price: course.sale ? course.sale.early_price ?? null : course.state === 'presale' ? course.price : null,
             launch_date: course.sale ? course.sale.launch_date ?? null : course.launchDate ?? null,
             title_es: course.title, title_en: english[0], description_es: course.description, description_en: english[1],
-            audience_es: course.audience?.[0] ?? '', audience_en: course.audience?.[1] ?? '',
+            audience_es: course.audience?.[0] ?? '', audience_en: course.audience?.[1] ?? '', skills_es: course.skills?.[0] ?? '', skills_en: course.skills?.[1] ?? '',
             wave: course.wave ?? null, position: course.sale || course.sample ? index : 100 + (course.number ?? index), updated_at: daysAgo(30)
         };
     });
@@ -113,7 +113,7 @@ function seed(tr) {
         agreements: [{ id: 'demo-a1', institution: tr('Colegio Humanístico (ejemplo)', 'Humanities High School (example)'), contact: null, code: 'BECA-DEMO24', courses: [], seats: 10, active: 1, expires_at: null, notes: tr('Convenio de ejemplo de la demostración.', 'Sample agreement for the demo.'), created_by: 'demo-admin', created_at: daysAgo(10) }],
         agreement_redemptions: [{ agreement_id: 'demo-a1', user_id: 'demo-u3', course_id: published[2] ?? published[0], redeemed_at: daysAgo(4) }],
         schools: site.schools.map((school, position) => ({ id: school.id, topic: school.topic, title_es: school.title[0], title_en: school.title[1], description_es: school.description[0], description_en: school.description[1], image: school.image, color: school.color, shape: school.shape, position })),
-        paths: site.paths.map((path, position) => ({ id: path.id, school_id: path.school ?? null, title_es: path.title[0], title_en: path.title[1], description_es: path.description[0], description_en: path.description[1], requires: [...(path.requires ?? [])], course_ids: [...path.courses], position })),
+        paths: site.paths.map((path, position) => ({ id: path.id, school_id: path.school ?? null, title_es: path.title[0], title_en: path.title[1], description_es: path.description[0], description_en: path.description[1], final_assignment_id: path.final ?? null, requires: [...(path.requires ?? [])], course_ids: [...path.courses], position })),
         coupons: site.discountCodes.map((coupon) => ({ code: coupon.code, kind: coupon.percent ? 'percent' : 'amount', value: coupon.percent ?? coupon.amount, label_es: coupon.label[0], label_en: coupon.label[1], active: 1, max_uses: null, used: coupon.code === 'BIENVENIDA10' ? 1 : 0, expires_at: null, created_at: daysAgo(30) })),
         feedback: [
             { id: 'demo-f1', kind: 'pregunta', topic: tr('Pagos', 'Payments'), reference: null, message: tr('¿Puedo pagar un curso para todo mi equipo de guías?', 'Can I pay for a course for my whole team of guides?'), name: 'Laura Pérez', email: 'laura@ejemplo.test', page: '/checkout.html', status: 'new', admin_note: null, user_id: null, created_at: daysAgo(1) },
@@ -145,7 +145,7 @@ function seed(tr) {
             { id: 'demo-s1', email: 'emma.clarke@example.test', name: 'Emma Clarke', country: 'US', profession: tr('Docente', 'Teacher'), interest: 'educacion', language: 'en', source: 'blog', status: 'active', consent_at: daysAgo(3), created_at: daysAgo(3) },
             { id: 'demo-s2', email: 'luis.vargas@ejemplo.test', name: 'Luis Vargas', country: 'CR', profession: '', interest: 'biodiversidad', language: tr('es', 'en'), source: 'syllabus', status: 'active', consent_at: daysAgo(6), created_at: daysAgo(6) }
         ],
-        syllabus: [{ id: 'demo-p1', course_id: 'biodiversidad', name: 'Luis Vargas', email: 'luis.vargas@ejemplo.test', language: tr('es', 'en'), marketing: true, created_at: daysAgo(6) }],
+        syllabus: [{ id: 'demo-p1', course_id: 'biodiversidad', name: 'Luis Vargas', email: 'luis.vargas@ejemplo.test', phone: '+506 8888 0000', profession: tr('Docente', 'Teacher'), interest: 'high', language: tr('es', 'en'), marketing: true, created_at: daysAgo(6) }],
         media: demoMedia(tr, courses, lessons),
         settings: { salesPage: structuredClone(site.salesPage), contactInfo: structuredClone(site.contactInfo), access: structuredClone(site.access), texts: {}, discountContactEmail: site.discountContactEmail, rewards: structuredClone(site.rewardRules) },
         // Movimientos de créditos de ejemplo (credit_ledger): los que usó y ganó Ana con su pedido.

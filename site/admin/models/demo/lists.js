@@ -2,7 +2,9 @@
 // (server/src/requests/lists.js y server/src/models/).
 import { callPerson } from './calls.js';
 import { reviewName } from './home.js';
-import { load, sessionUser, isUnfinished } from './store.js';
+import { unusedSince } from '../../../js/access-period.js';
+import { demoSurveys } from './surveys.js';
+import { load, sessionUser, isUnfinished, withExamples } from './store.js';
 import { toCsv } from '../../../js/csv.js';
 import { matchesText } from '../../core/text.js';
 import { tr, lang, named, locale, pick } from '../../core/language.js';
@@ -61,7 +63,7 @@ export function listRoutes({ route, authorize, fail, notFound, commit, paginate,
         const has = (user, id) => data.enrollments.some((row) => row.user_id === user.id && (!id || row.course_id === id));
         const before = ['30', '90'].includes(access) ? new Date(Date.now() - Number(access) * DAY).toISOString() : '';
         const rows = data.users.filter((user) => (!role || (role === 'team' ? user.role !== 'student' : user.role === role)) && (!get('status') || user.status === get('status')) && (!get('country') || user.country === get('country'))
-            && (!course || (course === 'none' ? !has(user) : has(user, course))) && (access !== 'never' || !seenOf(user)) && (!before || (seenOf(user) && seenOf(user) < before)) && (get('marketing') !== '1' || user.marketing_opt_in)
+            && (!course || (course === 'none' ? !has(user) : has(user, course))) && (access !== 'never' || !seenOf(user)) && (access !== 'unused' || (user.role === 'student' && (seenOf(user) || user.created_at) < unusedSince())) && (!before || (seenOf(user) && seenOf(user) < before)) && (get('marketing') !== '1' || user.marketing_opt_in)
             && between(get, user.created_at) && matchesText([user.email, user.full_name, phoneText(user.phone)].join(' '), get('q')));
         const spent = (user) => sum(data.orders.filter((order) => order.user_id === user.id), paidNet);
         const count = (user) => data.enrollments.filter((row) => row.user_id === user.id).length;
@@ -105,7 +107,7 @@ export function listRoutes({ route, authorize, fail, notFound, commit, paginate,
         const lessonName = () => { const lesson = data.lessons.find((row) => row.id === target); return lesson ? `${data.courses.find((course) => course.id === lesson.course_id)?.[title]} · ${lesson[title]}` : null; };
         const names = {
             user: () => find(data.users, 'full_name'), course: () => find(data.courses, title), lesson: () => find(data.courses, title) ?? lessonName(), school: () => find(data.schools, title), path: () => find(data.paths, title),
-            post: () => find(data.posts, title), lead: () => find(data.leads, 'name'), subscriber: () => find(data.subscribers, 'name'), syllabus: () => find(data.syllabus, 'name'), feedback: () => find(data.feedback, 'name'), mail: () => find(data.mails, 'to_name') ?? find(data.mails, 'to_email'), agreement: () => find(data.agreements, 'institution'), organization: () => find(data.organizations, 'name'),
+            post: () => find(data.posts, title), lead: () => find(data.leads, 'name'), subscriber: () => find(data.subscribers, 'name'), source: () => find(withExamples('library_sources'), 'title'), prospect: () => find(withExamples('prospects'), 'name'), syllabus: () => find(data.syllabus, 'name'), feedback: () => find(data.feedback, 'name'), mail: () => find(data.mails, 'to_name') ?? find(data.mails, 'to_email'), agreement: () => find(data.agreements, 'institution'), organization: () => find(data.organizations, 'name'),
             notification: () => find(data.notifications, title), call: () => callPerson(target), chat: () => userName(data, data.chats?.find((chat) => chat.id === target)?.userId)?.full_name ?? null, task: () => find(data.tasks, 'title'), review: () => reviewName(data, target, language)
         };
         if (['assignment', 'submission'].includes(area)) return names.course() ?? coursework.targetName(area, target, language);
@@ -236,6 +238,9 @@ export function listRoutes({ route, authorize, fail, notFound, commit, paginate,
             }))],
         subscribers: ['leads', shared('subscribers'), (data, get) => data.subscribers.filter((row) => (!get('status') || row.status === get('status')) && (!get('interest') || row.interest === get('interest')) && matchesText([row.name, row.email, row.profession].join(' '), get('q')))
             .map((row) => said('subscribers', row))],
+        sources: ['blog', shared('sources'), (data) => withExamples('library_sources').map((row) => said('sources', row))],
+        surveys: ['catalog', shared('surveys'), (data) => demoSurveys().map((row) => ({ ...row, course_name: tr(row.course_title, row.course_title_en) })).map((row) => said('surveys', row))],
+        prospects: ['sales', shared('prospects'), (data) => withExamples('prospects').map((row) => said('prospects', row))],
         syllabus: ['leads', shared('syllabus'), (data, get) => syllabusRows(data).filter((row) => (!get('course') || row.course_id === get('course')) && matchesText([row.name, row.email].join(' '), get('q')))
             .map((row) => said('syllabus', { ...row, course_name: named(row, 'course_title'), marketing: yesNo(row.marketing) }))],
         feedback: ['feedback', shared('feedback'), (data, get) => feedbackRows(data, sessionUser(), get).map((item) => said('feedback', { ...item, team_notes: team.notesText('feedback', item.id) }))],
@@ -246,8 +251,8 @@ export function listRoutes({ route, authorize, fail, notFound, commit, paginate,
         submissions: ['coursework', ['Número', 'Entregada', 'Nombre', 'Curso', 'Tarea', 'Tipo', 'Intento', 'Estado', 'Fuera de fecha', 'Nota', 'Archivos', 'Revisada', 'Comentario del equipo'], (data, get) => coursework.exported(sessionUser(), get)]
     };
     // Las descargas van de la fila más vieja a la más nueva, como en el servidor.
-    const FILES = { users: ['personas', 'people'], orders: ['pedidos', 'orders'], enrollments: ['accesos', 'access'], leads: ['interesados', 'waitlist'], subscribers: ['boletin', 'newsletter'], syllabus: ['programas', 'syllabus-requests'], feedback: ['mensajes', 'messages'], students: ['estudiantes', 'students'], scholarships: ['becas', 'scholarships'], submissions: ['entregas', 'submissions'] };
-    const DATES = { users: 'created_at', orders: 'created_at', enrollments: 'granted_at', leads: 'Fecha', subscribers: 'created_at', syllabus: 'created_at', feedback: 'created_at', students: 'Acceso desde', scholarships: 'Beca usada', submissions: 'Entregada' };
+    const FILES = { users: ['personas', 'people'], orders: ['pedidos', 'orders'], enrollments: ['accesos', 'access'], leads: ['interesados', 'waitlist'], subscribers: ['boletin', 'newsletter'], sources: ['fuentes', 'sources'], surveys: ['encuestas', 'surveys'], prospects: ['instituciones-interesadas', 'interested-institutions'], syllabus: ['programas', 'syllabus-requests'], feedback: ['mensajes', 'messages'], students: ['estudiantes', 'students'], scholarships: ['becas', 'scholarships'], submissions: ['entregas', 'submissions'] };
+    const DATES = { users: 'created_at', orders: 'created_at', enrollments: 'granted_at', leads: 'Fecha', subscribers: 'created_at', syllabus: 'created_at', surveys: 'day', prospects: 'created_at', sources: 'updated_at', feedback: 'created_at', students: 'Acceso desde', scholarships: 'Beca usada', submissions: 'Entregada' };
     // Las columnas, con su encabezado en el idioma del panel y su tipo, y las filas. `get(nombre)` lee cada filtro.
     function table(kind, get) {
         const [, names, rows] = EXPORTS[kind];

@@ -6,6 +6,7 @@ import { registerRequest, loginRequest, changePasswordRequest, resetPasswordRequ
 import { stateKey, stateRequest, reviewRequest, MAX_STATE_BODY } from '../requests/site.js';
 import { reviewCourse } from '../services/RewardService.js';
 import { certificatesFor } from '../services/CertificateService.js';
+import { completionFor, saveSurvey } from '../services/CompletionService.js';
 import { redeemScholarship as redeemScholarshipService } from '../services/AgreementService.js';
 import { scholarshipRequest } from '../requests/sales.js';
 import { listSessions, closeSession, closeOtherSessions } from '../services/SessionService.js';
@@ -57,6 +58,16 @@ export async function putState(request, env, { key }) {
 export async function certificates(request, env) {
     const user = await requireUser(env, request);
     return json({ certificates: await certificatesFor(env, user) });
+}
+
+// Lo que pasa al terminar: evaluación final de las rutas, constancias y encuestas.
+export async function completion(request, env) {
+    return json(await completionFor(env, await requireUser(env, request)));
+}
+export async function survey(request, env, { course }) {
+    const user = await requireUser(env, request);
+    await saveSurvey(env, user, course, await readJson(request));
+    return json({ ok: true });
 }
 
 // Usar una beca de un convenio con el código del colegio.

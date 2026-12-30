@@ -1,5 +1,6 @@
 // Validación de organizaciones: lo que escribe la administración y lo que manda quien dirige un equipo.
 import { badRequest } from '../lib/http.js';
+import { STAGES } from '../../../site/js/prospect-rules.js';
 import { bool, email, integer, isoDate, numeric, oneOf, onOff, optionalText, text } from '../lib/validate.js';
 import { PILOT_STEPS } from '../../../site/js/team-rules.js';
 import { PLANS } from '../../../site/js/organization-plans.js';
@@ -63,6 +64,18 @@ export const groupRequest = (body) => ({ group: group(body.group), people: someP
 export const remindRequest = (body) => ({ people: somePeople(body.people) });
 export const helpRequest = (body) => ({ course: optionalText(body.course, { field: 'course', max: 100 }) || null, message: text(body.message, { field: 'message', min: 3, max: 1000, required: true }) });
 export const answerRequest = (body) => text(body.reply, { field: 'reply', max: 1000 }) ?? '';
+// Institución interesada. El próximo paso lleva su fecha.
+export function prospectRequest(body) {
+    const next_step = text(body.next_step, { field: 'next_step', max: 200 });
+    const next_on = isoDate(body.next_on, { field: 'next_on' })?.slice(0, 10) ?? null;
+    if (next_step && !next_on) throw badRequest('Escribe la fecha del próximo paso.', { field: 'next_on' });
+    return {
+        name: text(body.name, { field: 'name', min: 2, max: 160, required: true }), contact: text(body.contact, { field: 'contact', max: 160 }), email: body.email ? email(body.email) : '',
+        people: integer(body.people, { field: 'people', min: 1, max: 100000, nullable: true }), stage: oneOf(body.stage, STAGES.map(([key]) => key), { field: 'stage', fallback: 'new' }),
+        owner_id: body.owner_id ? String(body.owner_id) : null, next_step, next_on, note: text(body.note, { field: 'note', max: 2000 })
+    };
+}
+
 export const dueRequest = (body) => ({ person: text(body.person, { field: 'person', max: 100, required: true }), due_on: isoDate(body.due_on, { field: 'due_on' })?.slice(0, 10) ?? null });
 export const taskRequest = (body) => ({ title: text(body.title, { field: 'title', min: 3, max: 120, required: true }), due_on: isoDate(body.due_on, { field: 'due_on' })?.slice(0, 10) ?? null, group: group(body.group), checked_by: bool(body.in_person) ? 'director' : 'self' });
 export const markRequest = (body) => bool(body.done);

@@ -7,6 +7,7 @@
 // entregue enlaces firmados (por ejemplo, Cloudflare Stream o R2 con un Worker).
 import { demoAccount, findCourse, access, isForSale, saleState, backend, account } from './data.js';
 import { getSession, readProgress, tr } from './ui.js';
+import { addMonths } from './access-period.js';
 
 const ordersKey = 'solara-demo-orders';
 
@@ -28,6 +29,15 @@ export function ownedIds() {
     if (!getSession()) return new Set();
     if (backend) return new Set(account.enrollments.map((entry) => entry.course));
     return new Set([...purchases().filter((purchase) => purchase.status === 'paid').map((purchase) => purchase.course), ...freeAccess()]);
+}
+
+// Hasta qué día se ven las clases de un curso comprado («2027-11-04»); vacío si su acceso no vence (beca, equipo o curso gratis).
+export function accessUntil(courseId) {
+    if (backend) return account.enrollments.find((entry) => entry.course === courseId)?.expiresAt?.slice(0, 10) ?? '';
+    const bought = purchases().find((purchase) => purchase.course === courseId && purchase.status === 'paid')?.date;
+    if (!bought) return '';
+    const launch = findCourse(courseId)?.launchDate ?? '';
+    return addMonths(launch > bought ? launch : bought);
 }
 
 export const hasAccess = (courseId) => ownedIds().has(courseId);

@@ -41,7 +41,7 @@ const FILTERS = {
     estado: 'status', ver: 'view', seccion: 'section', nuevo: 'new', editar: 'edit', abrir: 'open', curso: 'course', escuela: 'school', nivel: 'level', falta: 'missing',
     orden: 'sort', tipo: 'type', carpeta: 'folder', uso: 'use', origen: 'origin', tema: 'topic', autor: 'author', fecha: 'date', desde: 'from', hasta: 'to', medio: 'method',
     cupon: 'coupon', nota: 'note', rol: 'role', acceso: 'access', pais: 'country', novedades: 'news', idioma: 'language', respuesta: 'reply', mensaje: 'message', para: 'for',
-    persona: 'person', programada: 'scheduled', parte: 'part', dias: 'days', avance: 'progress', avisar: 'notify', pagina: 'on-page', mes: 'month', de: 'sender', tarea: 'assignment'
+    persona: 'person', programada: 'scheduled', parte: 'part', dias: 'days', avance: 'progress', avisar: 'notify', pagina: 'on-page', mes: 'month', de: 'sender', tarea: 'assignment', etapa: 'stage'
 };
 /** Valores fijos de esos filtros. Los que vienen de los datos (un curso, una persona, una carpeta) no cambian. */
 const VALUES = {
@@ -50,7 +50,7 @@ const VALUES = {
     'sin-empezar': 'not-started', avanzando: 'in-progress', detenidos: 'stalled', terminaron: 'finished', cambiados: 'changed', opiniones: 'reviews', testimonios: 'testimonials', preguntas: 'questions',
     programas: 'programs', boletin: 'newsletter', proximas: 'upcoming', pasadas: 'past', horario: 'hours', equipo: 'team', hechas: 'done', enviadas: 'sent', programadas: 'planned', automaticas: 'automatic', mias: 'mine', activas: 'in-inbox',
     portada: 'cover', textos: 'texts', publicacion: 'publishing', clases: 'lessons', tareas: 'assignments', pagos: 'payments', creditos: 'credits', contacto: 'contact', acceso: 'access', descuentos: 'discounts', precio: 'price', ingles: 'translation',
-    algo: 'any', ninguno: 'none', fecha: 'expired-date', yo: 'me', si: 'yes', imagenes: 'images', subidos: 'uploaded', reemplazados: 'replaced', sitio: 'site', recientes: 'newest-first', antiguos: 'oldest-first',
+    encuestas: 'surveys', interesadas: 'prospects', metas: 'goals', fuentes: 'sources', rendimiento: 'performance', algo: 'any', ninguno: 'none', fecha: 'expired-date', yo: 'me', si: 'yes', imagenes: 'images', subidos: 'uploaded', reemplazados: 'replaced', sitio: 'site', recientes: 'newest-first', antiguos: 'oldest-first',
     nombre: 'a-z', peso: 'largest-first', curso: 'course', persona: 'person', estudiantes: 'most-students', cambio: 'last-change', titulo: 'by-title', respuestas: 'replies', otros: 'others'
 };
 const FIXED = new Set(['estado', 'ver', 'seccion', 'falta', 'orden', 'tipo', 'uso', 'origen', 'autor', 'respuesta', 'avance', 'nivel', 'pagina', 'para'].flatMap((name) => [name, FILTERS[name]]));

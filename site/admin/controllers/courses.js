@@ -18,7 +18,8 @@ import { keepDraft } from '../core/drafts.js';
 import { bindAddress } from '../core/address.js';
 import { formData } from '../core/ui.js';
 import { thumbUrl } from '../../js/photos.js';
-import { catalogCard } from '../views/course-aids.js';
+import { surveysPage } from '../views/surveys.js';
+import { catalogCard, qualityQuestion } from '../views/course-aids.js';
 import { lessonPreview, lessonViewer } from '../views/lesson-preview.js';
 import { coursesPage, coursePage, copyCourseText, copyLessonText, newCourseForm, lessonForm, lessonFiles, lessonVideoUrl, earlyPriceToday, COURSE_FILTERS, COURSE_PARTS } from '../views/courses.js';
 
@@ -30,6 +31,7 @@ async function formOptions() {
 
 export async function index({ el, query }) {
     startList(el, tr('Cursos y clases', 'Courses and lessons'));
+    if (query.get('ver') === 'encuestas') { el.innerHTML = surveysPage(await Courses.surveys()); bindRowMenus(el); return; }
     const [courses, { schools }] = await Promise.all([Courses.all(), Schools.all()]);
     el.innerHTML = coursesPage({ courses, schools, filters: readFilters(query, COURSE_FILTERS), canPrice: can('pricing'), canNotify: can('notify') });
     bindListSearch(el);
@@ -266,6 +268,9 @@ export async function show({ el, id, query }) {
         const early = earlyPriceToday(detail.course);
         if (early !== null && form.elements.status.value !== 'presale'
             && !(await confirmAction(tr(`Se quitará el precio Early Bird de ${money(early)}. Solo el administrador puede volver a ponerlo.`, `The Early Bird price of ${money(early)} will be removed. Only an administrator can set it again.`), { label: tr('Guardar sin Early Bird', 'Save without Early Bird'), title: tr('¿Quitar el precio Early Bird?', 'Remove the Early Bird price?') }))) return;
+        // Pasarlo a «Disponible» con algo pendiente: se dice qué falta y decide la persona.
+        const pending = form.elements.status.value === 'published' && detail.course.status !== 'published' && detail.lessons.length ? qualityQuestion({ ...detail.course, ...formData(form) }, detail.lessons) : '';
+        if (pending && !(await confirmAction(pending, { label: tr('Publicar', 'Publish'), danger: false, title: tr('Revisión de calidad', 'Quality review') }))) return toast(tr('No se hizo ningún cambio.', 'No changes were made.'), false, 'info');
         const saved = await submitForm(form, async (data) => { stamp = (await Courses.update(id, { ...data, updated_at: stamp })).updated_at; });
         if (!saved) return;
         toast(tr('Curso guardado.', 'Course saved.'));

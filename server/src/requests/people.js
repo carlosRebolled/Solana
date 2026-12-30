@@ -25,7 +25,7 @@ function country(value, { required = false } = {}) {
 }
 
 // Teléfono o WhatsApp (opcional): de 7 a 15 dígitos, con +, espacios, guiones, puntos o paréntesis.
-function phone(value) {
+export function phone(value) {
     const result = optionalText(value, { field: 'phone', max: 25 });
     if (!result) return null;
     const digits = result.replace(/\D/g, '').length;

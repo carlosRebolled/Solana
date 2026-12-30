@@ -32,6 +32,22 @@ export function purchase(courses, { free = false } = {}) {
     };
 }
 
+// El acceso de 12 meses que está por terminar, o que ya terminó.
+export const accessEnding = (course, ended) => ({
+    kind: 'course_date', link: './campus.html#courses',
+    title_es: ended ? `Terminó tu acceso a «${course.title_es}»` : `Tu acceso a «${course.title_es}» termina pronto`,
+    title_en: ended ? `Your access to “${course.title_en}” has ended` : `Your access to “${course.title_en}” ends soon`,
+    body_es: ended ? 'Tu avance y tus certificados siguen guardados. Si quieres volver a las clases, puedes extender el acceso 12 meses.' : `Puedes ver las clases hasta el ${day(course.expires_at.slice(0, 10), 'es')}. No se renueva ni se cobra solo.`,
+    body_en: ended ? 'Your progress and certificates are still saved. To go back to the lessons, you can extend your access for 12 months.' : `You can watch the lessons until ${day(course.expires_at.slice(0, 10), 'en')}. It never renews or charges on its own.`
+});
+
+// `next`: la clase que sigue (desde 1).
+export const comeBack = (course) => ({
+    kind: 'lessons', link: `./campus.html#course/${course.course_id}`,
+    title_es: `«${course.title_es}» te espera en la clase ${course.done + 1}`, title_en: `“${course.title_en}” is waiting for you at lesson ${course.done + 1}`,
+    body_es: `Llevas ${course.done} de ${course.lessons} clases. Puedes seguir cuando quieras, desde donde lo dejaste.`, body_en: `You have done ${course.done} of ${course.lessons} lessons. You can pick it up whenever you like, right where you left off.`
+});
+
 export const paymentFailed = () => ({
     kind: 'payment_failed', link: './campus.html#billing',
     title_es: 'PayPal no aprobó tu pago', title_en: 'PayPal did not approve your payment',
@@ -162,6 +178,12 @@ export const scholarship = (course, institution) => ({
     title_es: 'Beca activada', title_en: 'Scholarship activated',
     body_es: `Tienes acceso a «${course.title_es}» con la beca de ${institution}. ${opens(course.opens)?.es ?? 'Ya puedes ver sus clases.'}`,
     body_en: `You have access to “${course.title_en}” with the scholarship from ${institution}. ${opens(course.opens)?.en ?? 'You can watch its lessons now.'}`
+});
+
+export const pathRecord = ({ id, titleEs, titleEn }) => ({
+    kind: 'certificate', link: './campus.html#certificates',
+    title_es: `Terminaste la ruta «${titleEs}»`, title_en: `You finished the “${titleEn}” path`,
+    body_es: `Tu constancia de competencias ya está en Certificados, con el folio ${id}.`, body_en: `Your competency record is now in Certificates, with number ${id}.`
 });
 
 export const certificate = ({ id, titleEs, titleEn }) => ({

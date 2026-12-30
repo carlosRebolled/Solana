@@ -15,7 +15,7 @@ import { work, onWork, startCoursework, loadWork, pendingWork, courseWork, cours
 import { KINDS, hasQuestions, problemText, isAnswered } from './coursework-rules.js';
 import { chip, clockTime, dotted, dueClock, dueText, glyph, kindName, kindPlural, patch, points, prose, shortDate } from './campus-work-kit.js';
 import { attemptLine, editable, quizClick, quizInput, quizKeys, quizScreen, quizStart, quizSync, quizView, shownOf } from './campus-quiz.js';
-import { confirmWork, setupDrop, showPhotos, writtenChange, writtenClick, writtenInput, writtenScreen, writtenStart, writtenSync, writtenView } from './campus-written.js';
+import { confirmWork, rubricTable, setupDrop, showPhotos, writtenChange, writtenClick, writtenInput, writtenScreen, writtenStart, writtenSync, writtenView } from './campus-written.js';
 
 let tools = null;
 const taskHref = (item) => `#assignment/${encodeURIComponent(item.id)}`;
@@ -240,7 +240,7 @@ function paintTask({ focus = '' } = {}) {
     if (now !== screen || !main.dataset.drawn) {
         const same = focus ? '' : document.activeElement?.closest('[data-part="main"]') && (document.activeElement.id ? `#${document.activeElement.id}` : document.activeElement.dataset.key ? `[data-key="${CSS.escape(document.activeElement.dataset.key)}"]` : '');
         const asked = tr(assignment.instructionsEs, assignment.instructionsEn);
-        main.innerHTML = `${!quiz && asked ? `<details class="campus-box work-brief"${state.mode === 'edit' ? ' open' : ''}><summary>${tr('Qué hay que hacer', 'What to do')}</summary><div class="work-prose">${prose(asked)}</div></details>` : ''}${(quiz ? quizView : writtenView)(task, state)}`;
+        main.innerHTML = `${!quiz && asked ? `<details class="campus-box work-brief"${state.mode === 'edit' ? ' open' : ''}><summary>${tr('Qué hay que hacer', 'What to do')}</summary><div class="work-prose">${prose(asked)}</div></details>` : ''}${assignment.rubric?.length && state.mode === 'edit' ? `<details class="campus-box work-brief"><summary>${tr('Cómo se califica', 'How it’s graded')}</summary>${rubricTable(assignment.rubric)}</details>` : ''}${(quiz ? quizView : writtenView)(task, state)}`;
         main.dataset.drawn = 'true';
         screen = now;
         // En el celular la guía de preguntas es una fila que se desliza: la que se contesta queda a la vista.

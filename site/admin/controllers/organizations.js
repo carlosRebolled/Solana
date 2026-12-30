@@ -5,6 +5,7 @@ import { endOfDay, expiryNote, schoolDay } from '../core/format.js';
 import { Organizations } from '../models/organizations.js';
 import { Courses } from '../models/catalog.js';
 import { tr } from '../core/language.js';
+import { prospectsPage } from './prospects.js';
 import { PLANS } from '../../js/organization-plans.js';
 import { organizationAdvice, supportForm, supportTime } from '../views/advice.js';
 import { consentsView, rejectForm } from '../views/consents.js';
@@ -76,6 +77,7 @@ function openConsents(organization, consents) {
 
 export async function index({ el, query }) {
     startList(el, tr('Organizaciones', 'Organizations'));
+    if (query.get('ver') === 'interesadas') return prospectsPage({ el, query });
     const [all, courses, board] = await Promise.all([Organizations.all(), Courses.all(), Organizations.business()]);
     const quiet = new Set(board.organizations.filter((row) => row.quiet).map((row) => row.id));
     const list = all.map((row) => ({ ...row, quiet: quiet.has(row.id) }));

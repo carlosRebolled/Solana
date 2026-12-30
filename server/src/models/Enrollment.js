@@ -1,9 +1,13 @@
 // Modelo Enrollment (tabla enrollments): qué persona tiene acceso a qué curso y por qué.
 import { matchesWords, where, words } from './search.js';
 import { progressColumns } from './Account.js';
+import { ACCESS_MONTHS } from '../../../site/js/access-period.js';
 // Un acceso propio (compra, beca o dado por Solara) toma el lugar del que daba una organización: ya no se pierde al salir del equipo.
 export const OWN_ACCESS = `ON CONFLICT (user_id, course_id) DO UPDATE SET source = excluded.source, order_id = excluded.order_id, granted_by = excluded.granted_by, granted_at = excluded.granted_at, organization_id = NULL
     WHERE enrollments.organization_id IS NOT NULL`;
+
+// Con el formato de las fechas que calcula la base de datos (sin milisegundos), para poder compararlas.
+export const seconds = (at = Date.now()) => new Date(at).toISOString().replace(/\.\d+Z$/, 'Z');
 
 export const ENROLLMENT_SOURCES = ['purchase', 'admin', 'scholarship', 'free'];
 
@@ -37,13 +41,44 @@ export const Enrollment = {
     },
 
     async forUser(db, userId) {
-        const { results } = await db.prepare('SELECT course_id, source, order_id, granted_at, organization_id FROM open_enrollments WHERE user_id = ? ORDER BY granted_at').bind(userId).all();
+        const { results } = await db.prepare('SELECT course_id, source, order_id, granted_at, organization_id, expires_at FROM open_enrollments WHERE user_id = ? ORDER BY granted_at').bind(userId).all();
+        return results;
+    },
+
+    // Compras cuyos 12 meses terminaron: el avance y los certificados siguen, las clases se abren otra vez con una extensión.
+    async expired(db, userId) {
+        if (!userId) return [];
+        const { results } = await db.prepare('SELECT course_id, expires_at FROM enrollment_periods WHERE user_id = ? AND expires_at <= ? ORDER BY expires_at DESC').bind(userId, seconds()).all();
+        return results;
+    },
+
+    // Quien dejó un curso a medias (o sin empezar) desde `idle`: ni una clase, ni una entrega, ni una visita al campus. No cuenta a quien
+    // estudia con una organización (tiene los recordatorios de su equipo), a quien acaba de recibir otro aviso de ese curso ni a quien ya se le recordó: uno desde `recent` y `max` por curso.
+    async idle(db, { idle, recent, max, limit = 300 }) {
+        const { results } = await db.prepare(`SELECT s.* FROM (SELECT e.user_id, e.course_id, e.granted_at, c.title_es, c.title_en, ${progressColumns('e.user_id', 'e.course_id')},
+                (SELECT COUNT(*) FROM notifications n WHERE n.event_key LIKE 'come_back:' || e.user_id || ':' || e.course_id || ':%') AS told
+            FROM open_enrollments e JOIN users u ON u.id = e.user_id AND u.status = 'active' AND u.role = 'student' JOIN courses c ON c.id = e.course_id AND c.status = 'published'
+            WHERE e.organization_id IS NULL AND e.granted_at < ?1
+                AND NOT EXISTS (SELECT 1 FROM sessions x WHERE x.user_id = e.user_id AND x.last_seen_at >= ?1)
+                AND NOT EXISTS (SELECT 1 FROM submissions w WHERE w.user_id = e.user_id AND w.updated_at >= ?1)
+                AND NOT EXISTS (SELECT 1 FROM notification_recipients r JOIN notifications n ON n.id = r.notification_id WHERE r.user_id = e.user_id AND n.course_id = e.course_id AND n.created_at >= ?1)
+                AND NOT EXISTS (SELECT 1 FROM notification_recipients r JOIN notifications n ON n.id = r.notification_id WHERE r.user_id = e.user_id AND n.created_at >= ?2
+                    AND (n.event_key LIKE 'come_back:%' OR (n.course_id = e.course_id AND n.segment IN ('not_started', 'stalled'))))) s
+            WHERE s.lessons > 0 AND s.done < s.lessons AND (s.last_at IS NULL OR s.last_at < ?1) AND s.told < ?3 ORDER BY s.last_at IS NULL, s.last_at DESC LIMIT ?4`).bind(idle, recent, max, limit).all();
+        // Un solo aviso por persona, del curso que dejó más recientemente.
+        return [...new Map(results.reverse().map((row) => [row.user_id, row])).values()];
+    },
+
+    // Accesos que vencen entre dos momentos, con los títulos para el aviso.
+    async expiring(db, from, until) {
+        const { results } = await db.prepare(`SELECT e.user_id, e.course_id, e.expires_at, c.title_es, c.title_en FROM enrollment_periods e JOIN courses c ON c.id = e.course_id
+            JOIN users u ON u.id = e.user_id WHERE u.status = 'active' AND e.expires_at > ? AND e.expires_at <= ? ORDER BY e.expires_at LIMIT 500`).bind(from, until).all();
         return results;
     },
 
     // Con el título del curso y quién dio el acceso (panel).
     async forUserDetailed(db, userId) {
-        const { results } = await db.prepare('SELECT e.*, c.title_es AS title, c.title_en, g.full_name AS granted_by_name, o.name AS organization_name FROM enrollments e JOIN courses c ON c.id = e.course_id LEFT JOIN users g ON g.id = e.granted_by LEFT JOIN organizations o ON o.id = e.organization_id WHERE e.user_id = ? ORDER BY e.granted_at').bind(userId).all();
+        const { results } = await db.prepare('SELECT e.*, c.title_es AS title, c.title_en, g.full_name AS granted_by_name, o.name AS organization_name FROM enrollment_periods e JOIN courses c ON c.id = e.course_id LEFT JOIN users g ON g.id = e.granted_by LEFT JOIN organizations o ON o.id = e.organization_id WHERE e.user_id = ? ORDER BY e.granted_at').bind(userId).all();
         return results;
     },
 
@@ -92,7 +127,7 @@ export const Enrollment = {
     // Cursos que la persona pierde si se reembolsa este pedido: los que tiene por él y no pagó también en otro.
     async lostWithRefund(db, orderId) {
         const { results } = await db.prepare(`SELECT e.course_id FROM enrollments e WHERE e.order_id = ?1 AND e.source = 'purchase' AND NOT EXISTS (
-            SELECT 1 FROM orders o JOIN order_items i ON i.order_id = o.id WHERE o.status = 'paid' AND o.id <> ?1 AND o.user_id = e.user_id AND i.course_id = e.course_id)`).bind(orderId).all();
+            SELECT 1 FROM orders o JOIN order_items i ON i.order_id = o.id WHERE o.status = 'paid' AND o.id <> ?1 AND o.user_id = e.user_id AND i.course_id = e.course_id AND i.extension = 0)`).bind(orderId).all();
         return new Set(results.map((row) => row.course_id));
     },
 
@@ -107,6 +142,12 @@ export const Enrollment = {
     keepFromOtherOrdersStatement: (db, orderId) => db.prepare(`INSERT OR IGNORE INTO enrollments (user_id, course_id, source, order_id)
         SELECT o.user_id, i.course_id, 'purchase', o.id FROM orders o JOIN order_items i ON i.order_id = o.id
         WHERE o.status = 'paid' AND o.id <> ?1 AND o.user_id = (SELECT user_id FROM orders WHERE id = ?1)
-            AND i.course_id IN (SELECT course_id FROM order_items WHERE order_id = ?1)`).bind(orderId),
+            AND i.extension = 0 AND i.course_id IN (SELECT course_id FROM order_items WHERE order_id = ?1)`).bind(orderId),
+    // Una extensión pagada: otros 12 meses desde hoy. Va en el mismo lote que marca el pedido.
+    extendStatement: (db, userId, courseId, orderId) => db.prepare(`UPDATE enrollments SET extended_until = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '+${ACCESS_MONTHS} months')
+        WHERE user_id = ?1 AND course_id = ?2 AND source = 'purchase' AND EXISTS (SELECT 1 FROM orders WHERE id = ?3 AND status = 'paid')`).bind(userId, courseId, orderId),
+    // Al reembolsar una extensión vuelve a valer la fecha de antes; la compra original no se toca.
+    undoExtensionStatement: (db, orderId) => db.prepare(`UPDATE enrollments SET extended_until = NULL WHERE user_id = (SELECT user_id FROM orders WHERE id = ?1)
+        AND course_id IN (SELECT course_id FROM order_items WHERE order_id = ?1 AND extension = 1)`).bind(orderId),
     revokeOrderStatement: (db, orderId) => db.prepare("DELETE FROM enrollments WHERE order_id = ? AND source = 'purchase'").bind(orderId)
 };

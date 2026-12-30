@@ -7,7 +7,9 @@ export const POST_TOPICS = ['campo', 'biodiversidad', 'educacion', 'habilidades'
 
 // Lo que muestra el sitio de cada artículo (además del id y la fecha).
 const SHOWN = ['topic', 'image', 'course_id', 'title_es', 'title_en', 'excerpt_es', 'excerpt_en', 'body_es', 'body_en', 'seo_title_es', 'seo_title_en', 'seo_description_es', 'seo_description_en', 'image_alt_es', 'image_alt_en', 'sources'];
-const FIELDS = ['status', ...SHOWN];
+// La ficha editorial y quién lo aprobó: solo para el equipo.
+const EDITORIAL = ['keyword', 'keywords', 'audience', 'problem', 'stage', 'kind', 'cta', 'evidence', 'approved_at', 'approved_by'];
+const FIELDS = ['status', ...SHOWN, ...EDITORIAL];
 // Los textos opcionales que no vienen se guardan vacíos.
 const valuesOf = (data) => FIELDS.map((field) => (data[field] === undefined ? '' : data[field]));
 
@@ -21,7 +23,7 @@ export const Post = {
     // Panel: todos, con el nombre de quien lo escribió (sin el texto completo). `missing_en` y `missing_es`: falta el título
     // o el texto en ese idioma.
     async all(db) {
-        const { results } = await db.prepare(`SELECT p.id, p.status, p.topic, p.image, p.course_id, p.title_es, p.title_en, p.author_id, p.published_at, p.updated_at, u.full_name AS author_name, ${notesOf('post', 'p', 'COUNT(*)')} AS notes,
+        const { results } = await db.prepare(`SELECT p.id, p.status, p.topic, p.image, p.course_id, p.title_es, p.title_en, p.author_id, p.published_at, p.updated_at, p.keyword, p.approved_at, (SELECT a.full_name FROM users a WHERE a.id = p.approved_by) AS approved_name, u.full_name AS author_name, ${notesOf('post', 'p', 'COUNT(*)')} AS notes,
                 (trim(coalesce(p.title_en, '')) = '' OR trim(coalesce(p.body_en, '')) = '') AS missing_en,
                 (trim(p.title_es) = '' OR trim(coalesce(p.body_es, '')) = '') AS missing_es
             FROM posts p LEFT JOIN users u ON u.id = p.author_id ORDER BY COALESCE(p.published_at, p.created_at) DESC`).all();
@@ -33,6 +35,11 @@ export const Post = {
     async published(db) {
         const { results } = await db.prepare(`SELECT id, ${SHOWN.join(', ')}, published_at, updated_at FROM posts WHERE ${LIVE} ORDER BY published_at DESC LIMIT 200`).bind(now()).all();
         return results.map((post) => ({ ...post, body_es: post.body_es || post.body_en, excerpt_es: post.excerpt_es || post.excerpt_en, image_alt_es: post.image_alt_es || post.image_alt_en }));
+    },
+
+    // Los textos de los demás artículos, para compararlos antes de publicar uno.
+    async others(db, id) {
+        return (await db.prepare('SELECT id, title_es, title_en, body_es, body_en FROM posts WHERE id <> ? ORDER BY updated_at DESC LIMIT 500').bind(id).all()).results;
     },
 
     findPublished: (db, id) => db.prepare(`SELECT * FROM posts WHERE id = ? AND ${LIVE}`).bind(id, now()).first(),

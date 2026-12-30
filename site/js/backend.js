@@ -2,6 +2,7 @@
 // (desarrollo local y producción, ver environment.js) aquí se cargan el catálogo, los ajustes y la
 // cuenta reales. En la demostración de GitHub Pages todo sigue con los datos fijos de data.js.
 import { environment } from './environment.js';
+import { extensionCents } from './access-period.js';
 import { forgetAdminDrafts } from './admin-drafts.js';
 import { applyState, clearCampus, confirmedSends, flush, hasUnsaved, isExpired, pauseSync, startSync } from './campus-sync.js';
 
@@ -9,7 +10,7 @@ export { flush, isExpired };
 export const backend = environment.backend;
 
 // Cuenta con sesión iniciada (`user` null si no hay). La llenan /api/me y el inicio de sesión.
-export const account = { user: null, enrollments: [], purchases: [], state: {}, rewards: null, organizations: [], unavailable: [], unread: 0, chatUnread: 0 };
+export const account = { user: null, enrollments: [], purchases: [], state: {}, rewards: null, organizations: [], unavailable: [], expired: [], unread: 0, chatUnread: 0 };
 // Si se pudo consultar el catálogo y la cuenta. Que la cuenta falle no es lo mismo que no tener sesión.
 export const connection = { site: true, account: true };
 
@@ -88,10 +89,18 @@ function localDay(value) {
     return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
 }
 
+export function applyExtensions(courses) {
+    for (const { course: id } of account.expired) {
+        const course = courses.find((entry) => entry.id === id);
+        if (!course || course.extension || !(course.price > 0)) continue;
+        Object.assign(course, { extension: true, price: extensionCents(Math.round(course.price * 100)) / 100, regularPrice: undefined });
+    }
+}
+
 function applyAccount(me) {
     const { courses, englishCourses, demoAccount } = content;
     Object.assign(account, {
-        unread: me.notifications?.unread ?? 0, chatUnread: me.chat?.unread ?? 0, user: me.user, organizations: me.organizations ?? [], enrollments: me.enrollments ?? [], purchases: (me.purchases ?? []).map((row) => ({ ...row, date: localDay(row.paidAt) || row.date })), state: me.state ?? {}, rewards: me.rewards ?? null, unavailable: me.unavailable ?? []
+        unread: me.notifications?.unread ?? 0, chatUnread: me.chat?.unread ?? 0, user: me.user, organizations: me.organizations ?? [], enrollments: me.enrollments ?? [], expired: me.expired ?? [], purchases: (me.purchases ?? []).map((row) => ({ ...row, date: localDay(row.paidAt) || row.date })), state: me.state ?? {}, rewards: me.rewards ?? null, unavailable: me.unavailable ?? []
     });
     Object.assign(demoAccount, {
         id: me.user.id, name: [me.user.name, me.user.name], email: me.user.email, country: me.user.country ?? '', memberSince: localDay(me.user.createdAt),
@@ -100,6 +109,10 @@ function applyAccount(me) {
     // Cursos archivados que la persona compró: no salen en el catálogo, pero siguen en su campus.
     for (const course of me.archivedCourses?.courses ?? []) if (!courses.some((entry) => entry.id === course.id)) courses.push(course);
     Object.assign(englishCourses, me.archivedCourses?.englishCourses ?? {});
+    // Un acceso terminado se extiende por una parte del precio: así lo muestran el catálogo, el carrito y el pago (el servidor cobra lo mismo).
+    applyExtensions(courses);
+    // Las competencias de sus cursos: el catálogo público no las trae.
+    for (const course of courses) course.skills = me.skills?.[course.id];
     // Guías y ejercicios de las clases de sus cursos: el catálogo público solo trae los de las clases de muestra.
     for (const [id, guides] of Object.entries(me.guides ?? {})) {
         const spanish = courses.find((course) => course.id === id)?.lessons;

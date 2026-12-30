@@ -14,6 +14,12 @@ export const Income = {
     get: ({ from, to }) => request('GET', `/api/admin/income${query(Object.fromEntries(Object.entries({ from, to }).filter(([, value]) => value)))}`)
 };
 
+// Ingresos de un mes («2026-12») contra sus metas.
+export const Goals = {
+    of: (month) => request('GET', `/api/admin/goals${query({ month })}`),
+    save: (month, data) => request('PUT', `/api/admin/goals/${id(month)}`, data)
+};
+
 export const Coupons = {
     all: async () => (await request('GET', '/api/admin/coupons')).coupons,
     // `before`: lo que mostraba el formulario. Si otra persona lo cambió mientras tanto, el servidor avisa y no guarda encima.

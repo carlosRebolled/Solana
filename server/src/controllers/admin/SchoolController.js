@@ -9,8 +9,8 @@ import { schoolRequest, pathRequest, identifier } from '../../requests/catalog.j
 
 export async function index(request, env) {
     await authorize(env, request, 'catalog');
-    const [schools, paths] = await Promise.all([School.allWithCounts(env.DB), LearningPath.all(env.DB)]);
-    return json({ schools, paths });
+    const [schools, paths, finals] = await Promise.all([School.allWithCounts(env.DB), LearningPath.all(env.DB), LearningPath.finals(env.DB)]);
+    return json({ schools, paths, finals });
 }
 
 // POST crea (el id va en el cuerpo); PUT /:id edita.

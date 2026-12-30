@@ -1,4 +1,5 @@
 // Artículos programados: salen solos al llegar su hora, sin esperar a la tarea diaria, y duplicar siempre deja un borrador.
+import { READY } from '../support/editorial.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../../src/index.js';
@@ -64,7 +65,7 @@ const tomorrow = () => plusDays(schoolDay(Date.now()), 1);
 
 test('artículo programado: no se ve hasta su hora y sale solo, sin la tarea diaria', async () => {
     const { env, call } = await office();
-    const made = await call('ed', 'POST', '/api/admin/posts', { title_en: 'Tide pools', body_en: LONG, status: 'scheduled', publish_on: tomorrow(), publish_time: '08:00' });
+    const made = await call('ed', 'POST', '/api/admin/posts', { ...READY, title_en: 'Tide pools', body_en: LONG, status: 'scheduled', publish_on: tomorrow(), publish_time: '08:00' });
     assert.equal(made.status, 201, JSON.stringify(made.data));
     assert.equal(made.data.published_at, `${tomorrow()}T14:00:00.000Z`);
     const site = async () => (await call(null, 'GET', '/api/posts')).data.posts.map((post) => post.id);
@@ -75,7 +76,7 @@ test('artículo programado: no se ve hasta su hora y sale solo, sin la tarea dia
 
 test('artículo programado: se cambia la fecha, se cancela y se publica antes', async () => {
     const { call } = await office();
-    const base = { title_en: 'Tide pools', body_en: LONG };
+    const base = { ...READY, title_en: 'Tide pools', body_en: LONG };
     const put = (extra) => call('ed', 'PUT', '/api/admin/posts/tide-pools', { ...base, ...extra });
     await call('ed', 'POST', '/api/admin/posts', { ...base, status: 'scheduled', publish_on: tomorrow() });
     const moved = await put({ status: 'scheduled', publish_on: plusDays(tomorrow(), 5), publish_time: '18:30' });
@@ -91,7 +92,7 @@ test('artículo programado: se cambia la fecha, se cancela y se publica antes', 
 
 test('artículo: duplicar deja un borrador de quien lo copia; una cuenta de estudiante no puede', async () => {
     const { env, call } = await office();
-    await call('ed', 'POST', '/api/admin/posts', { title_en: 'Tide pools', body_en: LONG, status: 'published', topic: 'biodiversidad', sources: 'Una fuente' });
+    await call('ed', 'POST', '/api/admin/posts', { ...READY, title_en: 'Tide pools', body_en: LONG, status: 'published', topic: 'biodiversidad', sources: 'Una fuente' });
     assert.equal((await call('ana', 'POST', '/api/admin/posts/tide-pools/duplicate')).status, 403);
     assert.equal((await call('ed', 'POST', '/api/admin/posts/no-existe/duplicate')).status, 404);
     assert.equal((await call('ed', 'POST', '/api/admin/posts/tide-pools/duplicate')).data.id, 'tide-pools-copy');

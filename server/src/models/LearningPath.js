@@ -9,7 +9,7 @@ export function safeArray(value) {
     }
 }
 
-const FIELDS = ['school_id', 'title_es', 'title_en', 'description_es', 'description_en', 'requires', 'course_ids', 'position'];
+const FIELDS = ['school_id', 'title_es', 'title_en', 'description_es', 'description_en', 'requires', 'course_ids', 'position', 'final_assignment_id'];
 const cast = (row) => ({ ...row, requires: safeArray(row.requires), course_ids: safeArray(row.course_ids) });
 
 export const LearningPath = {
@@ -36,6 +36,11 @@ export const LearningPath = {
         const result = await db.prepare(`UPDATE paths SET ${FIELDS.map((field) => `${field} = ?`).join(', ')} WHERE id = ?`)
             .bind(...FIELDS.map((field) => data[field]), id).run();
         return result.meta.changes;
+    },
+
+    // Las tareas con nota que pueden ser la evaluación final de una ruta.
+    async finals(db) {
+        return (await db.prepare("SELECT id, course_id, kind, title_es, title_en FROM assignments WHERE kind <> 'questionnaire' AND status = 'published' ORDER BY course_id, position").all()).results;
     },
 
     deleteStatement: (db, id) => db.prepare('DELETE FROM paths WHERE id = ?').bind(id),

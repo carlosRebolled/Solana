@@ -1,6 +1,8 @@
 // Validación de compras, cupones y reembolsos.
 import { badRequest } from '../lib/http.js';
 import { text, optionalText, email, oneOf, integer, numeric, bool, onOff, priceToCents, isoDate } from '../lib/validate.js';
+import { GOALS } from '../../../site/js/income-goals.js';
+import { isMonth } from '../../../site/js/months.js';
 import { TERMS_VERSION } from '../config/legal.js';
 import { COUPON_KINDS, normalizeCode } from '../models/Coupon.js';
 
@@ -71,6 +73,13 @@ export const refundRequest = (body) => ({
 
 // Rango del reporte de ingresos: fechas AAAA-MM-DD opcionales; «hasta» incluye ese día completo. Son días de Costa Rica (UTC−6).
 // Sin fechas se entregan todos los pagos.
+// Metas del mes, en dólares. Vacía, ese renglón no tiene meta.
+export const goalsRequest = (body) => Object.fromEntries(GOALS.map(([key]) => [key, body[key] === '' || body[key] === null || body[key] === undefined ? null : priceToCents(body[key], { field: key })]));
+export function monthParam(value) {
+    if (!isMonth(value)) throw badRequest('Ese mes no es válido.', { field: 'month' });
+    return value;
+}
+
 export function incomeRequest(url) {
     const read = (name) => {
         const value = (url.searchParams.get(name) ?? '').trim();

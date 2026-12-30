@@ -8,7 +8,7 @@
 import { courses, payments, discountCodes, discountContactEmail, isForSale, saleState, backend, account, demoAccount } from './data.js';
 import { $, tr, dollars, esc, courseText, levelText, onLanguage, setTitle, getSession, savings, regularMark, savingsMark } from './ui.js';
 import { recordPurchase, hasAccess, continueCourse } from './entitlements.js';
-import { api, connection, refreshAccount, CHECKOUT_DRAFT } from './backend.js';
+import { api, applyExtensions, connection, refreshAccount, CHECKOUT_DRAFT } from './backend.js';
 import { rules as creditRules, creditState, creditsAllowed, creditsText, creditMoney, recordDemoSpend } from './rewards.js';
 import { countries } from './account-fields.js';
 import { setFieldError } from './field-error.js';
@@ -211,8 +211,10 @@ function renderSummary() {
     const lessonsText = (count) => tr(`${count} ${count === 1 ? 'clase' : 'clases'}`, `${count} ${count === 1 ? 'lesson' : 'lessons'}`);
     // Un Early Bird se paga hoy y sus clases abren después: en el celular se dice también aquí.
     const opensText = (course) => (saleState(course) === 'presale' && course.launchDate ? `<small class="solo-celular">${esc(tr(`Abre el ${launchText(course.launchDate, 'es')}`, `Opens ${launchText(course.launchDate, 'en')}`))}</small>` : '');
+    // Quien ya lo tuvo paga la extensión, no el curso completo.
+    const extendsText = (course) => (course.extension ? `<small>${tr('Extensión de 12 meses de tu acceso', '12-month extension of your access')}</small>` : '');
     $('order-items').innerHTML = list.length
-        ? list.map((course) => `<li class="co-item"><img ${photoAttrs(course.image, '72px')} alt="" width="64" height="48"><span class="co-item-text"><strong>${esc(courseText(course).title)}</strong><small>${esc(levelText(course.level))} · ${esc(lessonsText(course.lessons?.length ?? 0))}</small>${opensText(course)}</span><span class="co-item-price">${savings(course) ? `${regularMark(course)} ${savingsMark(course)} ` : ''}<span>${esc(money(cents(course.price)))}</span></span>
+        ? list.map((course) => `<li class="co-item"><img ${photoAttrs(course.image, '72px')} alt="" width="64" height="48"><span class="co-item-text"><strong>${esc(courseText(course).title)}</strong><small>${esc(levelText(course.level))} · ${esc(lessonsText(course.lessons?.length ?? 0))}</small>${opensText(course)}${extendsText(course)}</span><span class="co-item-price">${savings(course) ? `${regularMark(course)} ${savingsMark(course)} ` : ''}<span>${esc(money(cents(course.price)))}</span></span>
             <button class="co-remove" type="button" data-remove-item="${course.id}" aria-label="${tr('Quitar del carrito:', 'Remove from cart:')} ${esc(courseText(course).title)}" title="${tr('Quitar', 'Remove')}"></button></li>`).join('')
         : noCatalog ? `<li class="empty">${tr('No pudimos cargar los cursos de tu carrito.', 'We couldn’t load the courses in your cart.')}</li>`
         : `<li class="empty">${tr('Tu carrito está vacío.', 'Your cart is empty.')} <a href="./catalog.html">${tr('Ver cursos', 'Browse courses')}</a></li>`;
@@ -947,8 +949,9 @@ async function explainRejection(error) {
 async function refreshPrices() {
     const site = await api('GET', '/api/site-data').catch(() => null);
     for (const { id, state, price, regularPrice, launchDate } of site?.courses ?? []) {
-        Object.assign(courses.find((course) => course.id === id) ?? {}, { state, price, regularPrice, launchDate });
+        Object.assign(courses.find((course) => course.id === id) ?? {}, { state, price, regularPrice, launchDate, extension: false });
     }
+    applyExtensions(courses);
     if (site?.rewards) Object.assign(creditRules, site.rewards);
 }
 

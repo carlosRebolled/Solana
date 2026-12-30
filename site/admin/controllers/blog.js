@@ -4,9 +4,11 @@ import { toast, toastCard, busy, dialog, openWith, confirmAction, formData, star
 import { listUrl, readFilters } from '../core/filters.js';
 import { session } from '../core/state.js';
 import { environment } from '../../js/environment.js';
-import { Posts } from '../models/blog.js';
+import { Posts, Sources } from '../models/blog.js';
+import { libraryPage, performancePage } from './blog-library.js';
+import { addCitation } from '../../js/source-rules.js';
 import { Courses, Media } from '../models/catalog.js';
-import { blogPage, postForm, postPreview, imageLine, insertParagraph, POST_FILTERS } from '../views/blog.js';
+import { blogPage, readyList, postForm, postPreview, imageLine, insertParagraph, POST_FILTERS } from '../views/blog.js';
 import { bindPickers } from './media.js';
 import { openDesk } from './team.js';
 import { reschedule, saySchedule } from './schedule.js';
@@ -32,7 +34,9 @@ const askUnpublish = () => confirmAction(tr('Dejará de verse en el sitio y su e
 export async function index({ el, query }) {
     startList(el, 'Blog');
     const filters = readFilters(query, POST_FILTERS);
-    const [posts, courses, images, logos] = await Promise.all([Posts.all(), Courses.all(), Media.images(), Media.logos()]);
+    if (query.get('ver') === 'fuentes') return libraryPage({ el, query });
+    if (query.get('ver') === 'rendimiento') return performancePage({ el, query });
+    const [posts, courses, images, logos, sources] = await Promise.all([Posts.all(), Courses.all(), Media.images(), Media.logos(), Sources.all()]);
     el.innerHTML = blogPage({ posts, me: session.me, demo: !environment.backend, filters });
     bindListSearch(el);
     bindRowMenus(el);
@@ -40,7 +44,7 @@ export async function index({ el, query }) {
 
     const edit = (post) => {
         const other = post?.author_id && post.author_id !== session.me.id ? posts.find((item) => item.id === post.id)?.author_name ?? tr('otra persona', 'someone else') : '';
-        const box = dialog(postForm(post, { images, courses, logos, other }), {
+        const box = dialog(postForm(post, { images, courses, logos, other, sources }), {
             wide: true,
             onSubmit: async (data) => {
                 if (isLive(post) && data.status === 'draft' && !(await askUnpublish())) throw Object.assign(new Error(tr('No se hizo ningún cambio.', 'No changes were made.')), { code: 'cancelled' });
@@ -54,7 +58,9 @@ export async function index({ el, query }) {
         });
         const form = box.querySelector('form');
         setupImageInsert(form);
+        setupSources(form, sources);
         setupPreview(form);
+        setupReady(form);
         setupSchedule(form);
         bindPickers(box);
         bindAddress(form);
@@ -112,6 +118,30 @@ export async function index({ el, query }) {
             await busy(button, async () => { await Posts.remove(post.id); toast(tr('Artículo borrado.', 'Post deleted.')); refresh(); });
         }
     });
+}
+
+// Lo elegido en la biblioteca se agrega a «Fuentes», una sola vez.
+function setupSources(form, sources) {
+    form.querySelector('[data-add-source]')?.addEventListener('click', () => {
+        const source = sources.find((item) => item.id === form.querySelector('[data-source-pick]').value);
+        if (!source) return;
+        const box = form.elements.sources;
+        const text = addCitation(box.value, source);
+        if (text === box.value) return toast(tr('Ese artículo ya la cita.', 'This post already cites it.'));
+        box.value = text;
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        toast(tr('Fuente agregada.', 'Source added.'));
+    });
+}
+
+// «Antes de publicar» se actualiza con lo que se escribe.
+function setupReady(form) {
+    const area = form.querySelector('[data-ready]');
+    if (!area) return;
+    const draw = () => { const html = readyList(formData(form)); if (area.innerHTML !== html) area.innerHTML = html; };
+    let waiting;
+    form.addEventListener('input', () => { clearTimeout(waiting); waiting = setTimeout(draw, 250); });
+    form.addEventListener('change', draw);
 }
 
 // El día y la hora salen solo si se elige «Programado».

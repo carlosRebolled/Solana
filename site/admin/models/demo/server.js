@@ -8,10 +8,12 @@ import { ApiError } from '../api.js';
 import { saleOf, schoolToday } from '../../../js/course-sale.js';
 import { courses as siteCourses, demoAccount } from '../../../js/data.js';
 import { staticPosts } from '../../../js/posts.js';
+import { editorialInput, publishBlock } from '../../../js/editorial-rules.js';
 import { POST_AHEAD, ScheduleProblem, publishedAt, scheduleMoment } from '../../../js/schedule-rules.js';
 import { copyId, copyTitles } from '../../../js/copy-rules.js';
 import { mediaUses, usesOf } from '../../../js/media-uses.js';
 import { slugify } from '../../../js/slug.js';
+import { skillLines } from '../../../js/course-quality.js';
 import { noteInEnglish } from '../../../js/server-messages.js';
 import { changedMeanwhile, STALE_TEXT } from '../../../js/changed-meanwhile.js';
 import { load, save, newId, isUnfinished, sessionUser, startSession, endSession, demoIp, DEMO_ACCOUNTS } from './store.js';
@@ -22,6 +24,10 @@ import { organizationRoutes } from './organizations.js';
 import { chatPerson, chatRoutes } from './chat.js';
 import { courseworkRoutes } from './coursework.js';
 import { feedbackCounts, feedbackRoutes } from './feedback.js';
+import { blogLibraryRoutes } from './blog-library.js';
+import { prospectRoutes } from './prospects.js';
+import { surveyRoutes } from './surveys.js';
+import { readDemoWork } from '../../../js/demo-coursework.js';
 import { newsletterRoutes } from './newsletter.js';
 import { noticeRoutes } from './notices.js';
 import { listRoutes } from './lists.js';
@@ -305,12 +311,21 @@ function postInput(data, body) {
         seo_title_es: text(body.seo_title_es, 'seo_title_es', { max: 70 }), seo_title_en: text(body.seo_title_en, 'seo_title_en', { max: 70 }),
         seo_description_es: text(body.seo_description_es, 'seo_description_es', { max: 170 }), seo_description_en: text(body.seo_description_en, 'seo_description_en', { max: 170 }),
         image_alt_es: text(body.image_alt_es, 'image_alt_es', { max: 200 }), image_alt_en: text(body.image_alt_en, 'image_alt_en', { max: 200 }),
-        sources: text(body.sources, 'sources', { max: 4000 })
+        sources: text(body.sources, 'sources', { max: 4000 }),
+        ...editorialInput(body, (value, field, max) => text(value, field, { max }), (value, keys, field) => (!value ? '' : keys.includes(value) ? value : fail(400, `El campo «${field}» no es válido.`, field)))
     } };
+}
+// Igual que `approval` en PostController del servidor.
+function approval(data, user, id, input, body, post = null) {
+    if (input.status === 'draft') return { approved_at: null, approved_by: null };
+    if (post?.status === 'published') return {};
+    const block = publishBlock(input, { approved: body.approved === true, others: data.posts.filter((item) => item.id !== id) });
+    if (block) fail(400, block.message, block.field);
+    return { approved_at: now(), approved_by: user.id };
 }
 // Falta el título o el texto en ese idioma (1 o 0).
 const lacks = (post, language) => Number(!post[`title_${language}`]?.trim() || !post[`body_${language}`]?.trim());
-const postSummary = (data, post) => ({ id: post.id, status: post.status, topic: post.topic, image: post.image, course_id: post.course_id, title_es: post.title_es, title_en: post.title_en, author_id: post.author_id, author_name: userName(data, post.author_id)?.full_name ?? null, published_at: post.published_at, updated_at: post.updated_at, missing_en: lacks(post, 'en'), missing_es: lacks(post, 'es'), notes: team.notesOf('post', post.id).length });
+const postSummary = (data, post) => ({ id: post.id, status: post.status, topic: post.topic, image: post.image, course_id: post.course_id, title_es: post.title_es, title_en: post.title_en, keyword: post.keyword ?? '', approved_at: post.approved_at ?? null, approved_name: post.approved_by ? userName(data, post.approved_by) : null, author_id: post.author_id, author_name: userName(data, post.author_id)?.full_name ?? null, published_at: post.published_at, updated_at: post.updated_at, missing_en: lacks(post, 'en'), missing_es: lacks(post, 'es'), notes: team.notesOf('post', post.id).length });
 route('GET', '/api/admin/posts', () => {
     authorize('blog');
     const data = load();
@@ -324,7 +339,7 @@ route('POST', '/api/admin/posts', (params, body) => {
     const { state, moment, input } = postInput(data, body);
     if (data.posts.some((post) => post.id === id)) conflict('Ya existe un artículo con ese identificador.', 'id');
     const published_at = publishedAt(null, state, moment);
-    data.posts.push({ id, ...input, author_id: user.id, published_at, created_at: now(), updated_at: now() });
+    data.posts.push({ id, ...input, ...approval(data, user, id, input, body), author_id: user.id, published_at, created_at: now(), updated_at: now() });
     commit(user, 'post.create', id, { title: input.title_es, status: state, ...(moment ? { publish_at: moment } : {}) });
     return { id, published_at };
 });
@@ -334,7 +349,7 @@ route('PUT', '/api/admin/posts/:id', ({ id }, body) => {
     const post = data.posts.find((item) => item.id === id) ?? notFound('Artículo no encontrado.');
     const { state, moment, input } = postInput(data, body);
     checkVersion(post, body);
-    Object.assign(post, input, { published_at: scheduled(() => publishedAt(post, state, moment)), updated_at: now() });
+    Object.assign(post, input, approval(data, user, id, input, body, post), { published_at: scheduled(() => publishedAt(post, state, moment)), updated_at: now() });
     commit(user, 'post.update', id, { title: input.title_es, status: state, ...(moment ? { publish_at: moment } : {}) });
     return { ok: true, updated_at: post.updated_at, published_at: post.published_at };
 });
@@ -345,7 +360,7 @@ route('POST', '/api/admin/posts/:id/duplicate', ({ id }) => {
     while (load().posts.some((item) => item.id === copyId(id, turn))) turn += 1;
     const copy = copyId(id, turn);
     const names = copyTitles(post);
-    load().posts.push({ ...post, ...names, id: copy, status: 'draft', author_id: user.id, published_at: null, created_at: now(), updated_at: now() });
+    load().posts.push({ ...post, ...names, id: copy, status: 'draft', approved_at: null, approved_by: null, author_id: user.id, published_at: null, created_at: now(), updated_at: now() });
     commit(user, 'post.duplicate', copy, { title: names.title_es, from: id });
     return { id: copy };
 });
@@ -398,11 +413,18 @@ const checkLessons = (input, lessons) => { if (input.status === 'published' && !
 // Qué ve en su campus quien ya tiene el curso: 2 = sus clases, 1 = que abre pronto (Early Bird), 0 = nada.
 const accessLevel = (course) => (course.status === 'archived' || saleOf(course).state === 'available' ? 2 : Number(saleOf(course).state === 'presale'));
 
+const skills = (value, field) => {
+    const lines = skillLines(text(value, field, { max: 2000 }));
+    if (lines.length > 12) fail(400, 'Escribe hasta 12 competencias, una por línea.', field);
+    return lines.join('\n');
+};
+
 function courseInput(data, body) {
     return {
         ...bilingual(body, 'title', { required: true, min: 3, max: 160 }),
         description_es: text(body.description_es, 'description_es', { max: 2000 }), description_en: text(body.description_en, 'description_en', { max: 2000 }),
         audience_es: text(body.audience_es, 'audience_es', { max: 400 }), audience_en: text(body.audience_en, 'audience_en', { max: 400 }),
+        skills_es: skills(body.skills_es, 'skills_es'), skills_en: skills(body.skills_en, 'skills_en'),
         topic: oneOf(body.topic, data.schools.map((school) => school.topic), 'topic'), ...saleInput(body),
         level: oneOf(body.level, ['Inicial', 'Intermedio', 'Avanzado'], 'level', null), price: price(body.price),
         image: slug(body.image || 'forest', 'image'), wave: oneOf(body.wave, ['A', 'B', 'C'], 'wave', null), position: position(body.position)
@@ -697,7 +719,7 @@ route('DELETE', '/api/admin/lessons/:id/files/:fileId', () => { authorize('catal
 route('GET', '/api/admin/schools', () => {
     authorize('catalog');
     const data = load();
-    return { schools: [...data.schools].sort(sortCourses).map((school) => ({ ...school, course_count: data.courses.filter((course) => course.topic === school.topic).length })), paths: [...data.paths].sort(sortCourses) };
+    return { schools: [...data.schools].sort(sortCourses).map((school) => ({ ...school, course_count: data.courses.filter((course) => course.topic === school.topic).length })), paths: [...data.paths].sort(sortCourses), finals: finals() };
 });
 // Ícono de la escuela: una de las formas de siempre o un logo de «Logos» (logo:<archivo>).
 const schoolIcon = (data, value) => {
@@ -740,6 +762,7 @@ route('DELETE', '/api/admin/schools/:id', ({ id }) => {
     commit(user, 'school.delete', id);
     return { ok: true };
 });
+const finals = () => readDemoWork().assignments.filter((row) => row.kind !== 'questionnaire' && row.status === 'published').map(({ id, course_id, kind, title_es, title_en }) => ({ id, course_id, kind, title_es, title_en }));
 const savePath = ({ id: existing }, body) => {
     const user = authorize('catalog');
     const data = load();
@@ -751,7 +774,9 @@ const savePath = ({ id: existing }, body) => {
     if (course_ids.some((item) => !data.courses.some((course) => course.id === item))) fail(400, 'La ruta incluye un curso que no existe.', 'course_ids');
     if (requires.some((item) => item === id || !data.paths.some((path) => path.id === item))) fail(400, 'La ruta requiere otra ruta que no existe.', 'requires');
     if (body.school_id && !data.schools.some((school) => school.id === body.school_id)) fail(400, 'La escuela no existe.', 'school_id');
-    const input = { school_id: body.school_id || null, ...title, description_es: text(body.description_es, 'description_es', { max: 1000 }), description_en: text(body.description_en, 'description_en', { max: 1000 }), requires, course_ids, position: position(body.position) };
+    const final_assignment_id = body.final_assignment_id || null;
+    if (final_assignment_id && !finals().some((item) => item.id === final_assignment_id && course_ids.includes(item.course_id))) fail(400, 'La evaluación final debe ser una tarea con nota de uno de los cursos de la ruta.', 'final_assignment_id');
+    const input = { school_id: body.school_id || null, final_assignment_id, ...title, description_es: text(body.description_es, 'description_es', { max: 1000 }), description_en: text(body.description_en, 'description_en', { max: 1000 }), requires, course_ids, position: position(body.position) };
     if (existing) {
         const path = data.paths.find((item) => item.id === id) ?? notFound('Ruta no encontrada.');
         checkUnchanged(body.before, path, input);
@@ -1151,6 +1176,9 @@ chatRoutes({ route, authorize, fail, notFound, conflict, checkUnchanged, commit,
 callRoutes({ route, authorize, fail, reject, notFound, conflict, needsConfirmation, stale, commit, text, oneOf, paginate, page, matches, ABILITIES });
 
 // Boletín del blog (newsletter.js).
+surveyRoutes({ route, authorize });
+prospectRoutes({ route, authorize, fail, notFound, conflict, commit, text, email, oneOf, integer, isoDate, checkVersion, orderItems });
+blogLibraryRoutes({ route, authorize, fail, notFound, conflict, commit, text, oneOf, integer, checkVersion });
 newsletterRoutes({ route, authorize, fail, notFound, conflict, needsConfirmation, commit, text, oneOf, people });
 
 // Tareas de los cursos y entregas (coursework.js).

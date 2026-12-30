@@ -5,6 +5,7 @@ import { filterBar, hasFilters, listUrl } from '../core/filters.js';
 import { tr, named, pick } from '../core/language.js';
 import { topics } from '../../js/posts.js';
 import { countries } from '../../js/account-fields.js';
+import { INTEREST_LEVELS } from '../../js/interest-levels.js';
 
 export const NEWSLETTER_FILTERS = ['ver', 'estado', 'q'];
 // Interesados, Boletín y Programas pedidos comparten sección.
@@ -75,9 +76,14 @@ export function newsletterPage({ subscribers, issues = [], auto = false, ready =
         ${issueList(issues)}`;
 }
 
+// Los pedidos de antes no traen el grado de interés.
+const interestText = (key) => { const level = INTEREST_LEVELS.find(([id]) => id === key); return level ? esc(tr(level[1], level[2])) : '—'; };
+
 export function syllabusPage({ syllabus, filters = {}, exportUrl }) {
-    const row = (item) => `<tr data-syllabus="${esc(item.id)}" data-search="${esc([item.name, item.email, named(item, 'course_title')].join(' '))}">
+    const row = (item) => `<tr data-syllabus="${esc(item.id)}" data-search="${esc([item.name, item.email, item.profession, named(item, 'course_title')].join(' '))}">
         <td class="is-main" data-label="${tr('Persona', 'Person')}">${person({ name: item.name, note: mailto(item.email) })}</td>
+        <td data-label="${tr('Teléfono y profesión', 'Phone and profession')}">${esc(item.phone || tr('Sin teléfono', 'No phone'))}${item.profession ? `<br><span class="adm-muted adm-small">${esc(item.profession)}</span>` : ''}</td>
+        <td data-label="${tr('Interés', 'Interest')}">${interestText(item.interest)}</td>
         <td data-label="${tr('Curso', 'Course')}">${esc(named(item, 'course_title'))}</td>
         <td data-label="${tr('Boletín', 'Newsletter')}">${item.marketing ? tr('También lo pidió', 'Also signed up') : tr('No: solo quería el programa', 'No: only wanted the syllabus')}</td>
         <td data-label="${tr('Fecha', 'Date')}">${day(item.created_at)}</td>
@@ -86,7 +92,7 @@ export function syllabusPage({ syllabus, filters = {}, exportUrl }) {
         downloadMenu([{ kind: 'syllabus', name: tr('Programas pedidos', 'Syllabus requests'), file: tr('programas', 'syllabus-requests'), url: exportUrl }], tr('Todas las personas de la lista.', 'Everyone on the list.')))}
         ${peopleTabs('programas')}
         ${syllabus.length ? search(filters.q ?? '', '', 'programas', []) : ''}
-        <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>${tr('Persona', 'Person')}</th><th>${tr('Curso', 'Course')}</th><th>${tr('Boletín', 'Newsletter')}</th><th>${tr('Fecha', 'Date')}</th><th><span class="sr-only">${tr('Acciones', 'Actions')}</span></th></tr></thead><tbody>
-        ${syllabus.length ? syllabus.map(row).join('') : empty(tr('Todavía nadie ha pedido un programa. Se pide con «Descargar el programa» en la página de un curso.', 'Nobody has requested a syllabus yet. People request it with “Download the syllabus” on a course page.'), 5, { name: 'cursos' })}
+        <div class="adm-table-wrap"><table class="adm-table stack"><thead><tr><th>${tr('Persona', 'Person')}</th><th>${tr('Teléfono y profesión', 'Phone and profession')}</th><th>${tr('Interés', 'Interest')}</th><th>${tr('Curso', 'Course')}</th><th>${tr('Boletín', 'Newsletter')}</th><th>${tr('Fecha', 'Date')}</th><th><span class="sr-only">${tr('Acciones', 'Actions')}</span></th></tr></thead><tbody>
+        ${syllabus.length ? syllabus.map(row).join('') : empty(tr('Todavía nadie ha pedido un programa. Se pide con «Descargar el programa» en la página de un curso.', 'Nobody has requested a syllabus yet. People request it with “Download the syllabus” on a course page.'), 7, { name: 'cursos' })}
         </tbody></table></div>`;
 }

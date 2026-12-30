@@ -34,17 +34,19 @@ export const Subscriber = {
 };
 
 export const SyllabusRequest = {
-    saveStatement: (db, row) => db.prepare(`INSERT INTO syllabus_requests (id, course_id, name, email, language, marketing, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT (course_id, email) DO UPDATE SET name = excluded.name, language = excluded.language, marketing = max(syllabus_requests.marketing, excluded.marketing)`)
-        .bind(row.id, row.course_id, row.name, row.email, row.language, row.marketing ? 1 : 0, row.at),
+    saveStatement: (db, row) => db.prepare(`INSERT INTO syllabus_requests (id, course_id, name, email, language, marketing, created_at, phone, profession, interest) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (course_id, email) DO UPDATE SET name = excluded.name, language = excluded.language, marketing = max(syllabus_requests.marketing, excluded.marketing),
+                phone = coalesce(nullif(excluded.phone, ''), syllabus_requests.phone), profession = coalesce(nullif(excluded.profession, ''), syllabus_requests.profession),
+                interest = coalesce(nullif(excluded.interest, ''), syllabus_requests.interest)`)
+        .bind(row.id, row.course_id, row.name, row.email, row.language, row.marketing ? 1 : 0, row.at, row.phone ?? '', row.profession ?? '', row.level ?? ''),
 
     async all(db) {
-        const { results } = await db.prepare(`SELECT r.id, r.course_id, c.title_es AS course_title, c.title_en AS course_title_en, r.name, r.email, r.language, r.marketing, r.created_at
+        const { results } = await db.prepare(`SELECT r.id, r.course_id, c.title_es AS course_title, c.title_en AS course_title_en, r.name, r.email, r.phone, r.profession, r.interest, r.language, r.marketing, r.created_at
             FROM syllabus_requests r JOIN courses c ON c.id = r.course_id ORDER BY r.created_at DESC, r.id LIMIT 5000`).all();
         return results.map((row) => ({ ...row, marketing: row.marketing === 1 }));
     },
 
-    filter: (data) => where([[data.q, matchesWords(['r.name', 'r.email', 'c.title_es', 'c.title_en']), words(data.q)], [data.course, 'r.course_id = ?', data.course]]),
+    filter: (data) => where([[data.q, matchesWords(['r.name', 'r.email', 'r.profession', 'c.title_es', 'c.title_en']), words(data.q)], [data.course, 'r.course_id = ?', data.course]]),
 
     async delete(db, id) {
         return (await db.prepare('DELETE FROM syllabus_requests WHERE id = ?').bind(id).run()).meta.changes;

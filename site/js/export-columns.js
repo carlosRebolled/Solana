@@ -5,6 +5,9 @@
 // money, int o, sin nada, texto.
 import { countries, educationLevels } from './account-fields.js';
 import { topics } from './posts.js';
+import { ORIGINS } from './source-rules.js';
+import { STAGES } from './prospect-rules.js';
+import { INTEREST_LEVELS } from './interest-levels.js';
 
 export const COLUMNS = {
     users: {
@@ -28,7 +31,18 @@ export const COLUMNS = {
         language: ['Idioma', 'Language'], source: ['Dónde se suscribió', 'Signed up on'], status: ['Estado', 'Status'], consent_at: ['Aceptó recibirlo', 'Agreed to receive it', 'date'], created_at: ['Fecha', 'Date', 'date']
     },
     syllabus: {
-        created_at: ['Fecha', 'Date', 'date'], name: ['Nombre', 'Name'], email: ['Correo', 'Email'], course_name: ['Curso', 'Course'], course_id: ['Identificador del curso', 'Course ID'], language: ['Idioma', 'Language'], marketing: ['Pidió el boletín', 'Asked for the newsletter']
+        created_at: ['Fecha', 'Date', 'date'], name: ['Nombre', 'Name'], email: ['Correo', 'Email'], course_name: ['Curso', 'Course'], course_id: ['Identificador del curso', 'Course ID'],
+        phone: ['Teléfono', 'Phone'], profession: ['Profesión u ocupación', 'Profession or occupation'], interest: ['Grado de interés', 'Level of interest'], language: ['Idioma', 'Language'], marketing: ['Pidió el boletín', 'Asked for the newsletter']
+    },
+    sources: {
+        title: ['Título', 'Title'], author: ['Autor o institución', 'Author or institution'], year: ['Año', 'Year', 'int'], url: ['Dirección', 'Address'], origin: ['Clase de fuente', 'Kind of source'], topic: ['Tema', 'Topic'], supports: ['Qué respalda', 'What it supports'],
+        checks: ['Criterios que cumple', 'Checks it passes'], updated_at: ['Actualizada', 'Updated', 'date']
+    },
+    surveys: {
+        day: ['Fecha', 'Date'], course_name: ['Curso', 'Course'], clarity: ['Clases claras (1 a 5)', 'Clear lessons (1 to 5)', 'int'], useful: ['Útil (1 a 5)', 'Useful (1 to 5)', 'int'], recommend: ['Lo recomienda (1 a 5)', 'Would recommend (1 to 5)', 'int'], comment: ['Comentario', 'Comment']
+    },
+    prospects: {
+        name: ['Institución', 'Institution'], contact: ['Contacto', 'Contact'], email: ['Correo', 'Email address'], people: ['Personas', 'People', 'int'], stage: ['Etapa', 'Stage'], owner_name: ['Responsable', 'Owner'], next_step: ['Próximo paso', 'Next step'], next_on: ['Fecha del próximo paso', 'Next step date'], note: ['Notas', 'Notes'], created_at: ['Desde', 'Since']
     },
     feedback: {
         created_at: ['Fecha', 'Date', 'date'], kind: ['Tipo', 'Type'], status: ['Estado', 'Status'], topic: ['Tema', 'Topic'], reference: ['Referencia', 'Reference'], name: ['Nombre', 'Name'], email: ['Correo', 'Email'],
@@ -58,7 +72,10 @@ export const WORDS = {
     subscribers: {
         country: words(countries), language: LANGUAGES, interest: topics, source: { blog: ['Blog', 'Blog'], syllabus: ['Al pedir un programa', 'Syllabus request'] }, status: { active: ['Suscrito', 'Subscribed'], left: ['De baja', 'Unsubscribed'] }
     },
-    syllabus: { language: LANGUAGES },
+    syllabus: { language: LANGUAGES, interest: words(INTEREST_LEVELS) },
+    sources: { origin: words(ORIGINS), topic: topics },
+    surveys: {},
+    prospects: { stage: words(STAGES) },
     feedback: {
         kind: { pregunta: ['Pregunta', 'Question'], comentario: ['Comentario', 'Comment'], queja: ['Queja', 'Complaint'], ayuda: ['Ayuda', 'Help'] }, status: { new: ['Nuevo', 'New'], read: ['Leído', 'Read'], resolved: ['Resuelto', 'Resolved'] },
         topic: { cursos: ['Cursos y clases', 'Courses and lessons'], campus: ['Cuenta y campus', 'Account and campus'], pagos: ['Pagos y precios', 'Payments and pricing'], programas: ['Programas de campo', 'Field programs'], instituciones: ['Escuelas e instituciones', 'Schools and institutions'], 'datos personales': ['Datos personales', 'Personal data'], opinion: ['Opinión de un curso', 'Course review'], otro: ['Otro', 'Other'] }

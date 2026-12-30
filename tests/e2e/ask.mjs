@@ -2,7 +2,7 @@
 // (con algo sin guardar, sale sin guardarlo) o cancela. Sirve antes o después de abrir la página.
 export async function answerAsk(page) {
     const answer = { accept: true, asked: [] };
-    await page.exposeBinding('solaraAsk', (source, text) => { answer.asked.push(text); return answer.accept; });
+    await page.exposeBinding('solaraAsk', (source, text) => { answer.asked.push(text); return typeof answer.accept === 'function' ? answer.accept(text) : answer.accept; });
     const watch = () => new MutationObserver((changes) => {
         for (const box of changes.flatMap((change) => [...change.addedNodes]).filter((node) => node.matches?.('dialog.ask'))) {
             const text = [...box.querySelectorAll('h2, p')].map((node) => node.textContent).join(' ');

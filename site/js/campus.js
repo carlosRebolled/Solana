@@ -7,8 +7,9 @@ import { campusRead } from './addresses.js';
 import { demoAccount, englishCourses, findCourse, courses, schools, isForSale, saleState, backend, account, mailboxes } from './data.js';
 import * as server from './backend.js';
 import { postLink } from './posts.js';
-import { purchases, freeAccess } from './entitlements.js';
+import { purchases, freeAccess, accessUntil } from './entitlements.js';
 import { $, t, tr, dollars, lang, esc, courseText, levelText, lessonsText, lessonVideo, videoDuration, formatDuration, readProgress, onLanguage, setTitle, getSession, endSession, ring, teacherName, price, salePrice, saleLabel, saleTitleAttr, daysToLaunch, notifyButton } from './ui.js';
+import { skillLines } from './course-quality.js';
 import { launchText } from './course-sale.js';
 import { calm } from './motion.js';
 import {
@@ -25,6 +26,7 @@ import { accountLinkState, setupAccountMenu } from './campus-account-menu.js';
 import { creditsView, creditsChip, popCredits, reviewBlock, setupCreditsUI, earnedToast } from './campus-credits.js';
 import { watchCredits, rules, tasks, creditState, creditsText, number as creditNumber } from './rewards.js';
 import { examsLeft, onWork, titleOf, work } from './coursework.js';
+import { completionBlock, loadCompletion } from './campus-completion.js';
 import { verifyUrl, linkedinUrl, demoFolio, normalizeFolio, loadCertificates } from './certificates.js';
 import { drawProgressCard, shareOrDownload } from './progress-card.js';
 import { hubOf, hubTabs } from './campus-hubs.js';
@@ -253,6 +255,28 @@ const greeting = () => {
 
 // Tarjeta de un curso propio: foto a la izquierda, avance y botón para seguir en el reproductor.
 // `strip`: abajo, los apartados del curso con cuántas van (campus-assignments.js).
+const longDate = (day) => new Intl.DateTimeFormat(locale(), { dateStyle: 'long' }).format(new Date(`${day}T12:00`));
+// Hasta cuándo se ven las clases de un curso comprado.
+function accessNote(id) {
+    const until = accessUntil(id);
+    return until ? `<p class="campus-card-meta campus-until">${icon('clock')} ${tr('Acceso hasta el', 'Access until')} ${esc(longDate(until))}</p>` : '';
+}
+
+// Cursos comprados cuyos 12 meses terminaron: el avance sigue y el acceso se puede extender.
+function endedAccess() {
+    const ended = (account.expired ?? []).filter((entry) => findCourse(entry.course));
+    if (!ended.length) return '';
+    return `<section class="campus-box" id="courses-ended" aria-labelledby="ended-title">
+        <h2 id="ended-title">${tr('Tu acceso terminó', 'Your access has ended')}</h2>
+        <p class="campus-sub">${tr('Tu avance, tus notas y tus certificados siguen guardados. Extender abre las clases otros 12 meses; es un solo pago y no se renueva solo.', 'Your progress, notes and certificates are still saved. Extending opens the lessons for another 12 months; it is a single payment and never renews on its own.')}</p>
+        <ul class="pay-list">${ended.map(({ course: id, endedAt }) => {
+            const course = findCourse(id);
+            return `<li><img ${photoAttrs(course.image, '60px')} alt="" width="56" height="40"><span>${esc(courseText(course).title)}<small> · ${tr('Terminó el', 'Ended on')} ${esc(longDate(endedAt.slice(0, 10)))}</small></span>${isForSale(course)
+                ? `<button class="btn btn-primary btn-small" type="button" data-enroll="${id}">${tr('Extender 12 meses', 'Extend 12 months')} · ${price(course.price)}</button>` : ''}</li>`;
+        }).join('')}</ul>
+    </section>`;
+}
+
 function courseCard(item, { strip = false } = {}) {
     const nextTitle = item.next >= 0 ? item.text.lessons[item.next][0] : '';
     return `<article class="campus-card" data-status="${item.status}" data-title="${esc(item.text.title)}" data-percent="${item.percent}" data-recent="${item.recent}">
@@ -264,6 +288,7 @@ function courseCard(item, { strip = false } = {}) {
             <div class="campus-card-progress"><span>${tr('Progreso del curso', 'Course progress')} · ${doneOf(item)}</span><strong>${item.percent}%</strong><span class="cpl-bar" aria-hidden="true"><span style="width:${item.percent}%"></span></span></div>
             <div class="campus-card-foot">
                 <p class="campus-card-meta">${icon('award')} ${tr('Certificado de finalización', 'Certificate of completion')} · ${levelText(item.course.level)}</p>
+                ${accessNote(item.id)}
                 ${opensText(item.course) ? opensNote(item.course) : !item.total ? '' : `<a class="btn ${item.status === 'done' ? 'btn-outline' : 'btn-primary'} btn-small" href="${playerHref(item.id, item.next)}" tabindex="-1" aria-hidden="true">${item.status === 'done' ? tr('Repasar', 'Review') : item.status === 'new' ? tr('Empezar clase', 'Start lesson') : tr('Continuar clase', 'Continue lesson')} ${icon('chevronRight')}</a>`}
             </div>
         </div>
@@ -595,6 +620,7 @@ function coursesView(items) {
         </div>
         <h2 class="sr-only">${tr('Lista de cursos', 'Course list')}</h2>
         <div class="campus-list" id="campus-course-grid">${[...items].sort(byStudy).map((item, index) => courseCard(item, { strip: true }).replace('data-status', `data-order="${-index}" data-status`)).join('')}</div>
+        ${endedAccess()}
         ${resting.length ? `<section class="campus-box" id="courses-resting" aria-labelledby="resting-title">
             <h2 id="resting-title">${tr('No disponibles por ahora', 'Not available right now')}</h2>
             <p class="campus-sub">${tr('Siguen en tu cuenta, pero ahora no se pueden abrir. Tu avance y tus notas se conservan. Si tienes dudas, escribe a', 'They are still in your account, but they can’t be opened right now. Your progress and notes are kept. If you have questions, email')} <a href="mailto:${mailboxes.support}">${mailboxes.support}</a>.</p>
@@ -838,6 +864,7 @@ function certificatesView(items) {
                 ${opensText(item.course) ? opensNote(item.course) : `<a class="btn btn-primary btn-small" href="${lessonHref(item.id, item.next)}">${item.status === 'new' ? tr('Empezar curso', 'Start course') : tr('Continuar curso', 'Continue course')} ${icon('arrow')}</a>`}
             </li>`).join('')}</ul>
         </section>` : ''}
+        ${completionBlock(items)}
         <section class="campus-box campus-verify" aria-labelledby="verify-title">
             <div><h2 id="verify-title">${tr('Verificador de folio', 'Certificate number checker')}</h2>
                 <p class="muted">${tr('Revisa si un certificado de Solara es auténtico con el folio que aparece en él.', 'Check whether a Solara certificate is genuine using the number printed on it.')}</p></div>
@@ -1147,6 +1174,7 @@ function courseView(items, id, requested) {
                 ${!closed && hasPractice(item.course, index) ? practicePanel() : ''}
                 <section class="ws-panel" id="ws-curso" role="tabpanel" aria-labelledby="tab-ws-curso" tabindex="0" hidden>
                     <p class="aula-lead">${esc(item.text.description)}</p>
+                    ${item.course.skills ? `<h3 class="aula-skills-title">${tr('Competencias', 'Competencies')}</h3><ul class="aula-skills">${skillLines(t(item.course.skills)).map((line) => `<li>${icon('check')}<span>${esc(line)}</span></li>`).join('')}</ul>` : ''}
                     <dl class="sheet-stats">
                         <div><dt>${tr('Nivel', 'Level')}</dt><dd>${levelText(item.course.level)}</dd></div>
                         <div><dt>${tr('Clases', 'Lessons')}</dt><dd>${item.total}</dd></div>
@@ -1288,7 +1316,7 @@ function courseDetailView(items, id) {
     const action = owned
         ? start
         : isForSale(course)
-            ? `<button class="btn btn-primary" type="button" data-enroll="${id}">${inCart ? tr('Completar la matrícula', 'Complete enrollment') : tr('Matricularme', 'Enroll')} · ${price(course.price)}</button>${saveButton(id)}`
+            ? `<button class="btn btn-primary" type="button" data-enroll="${id}">${inCart ? tr('Completar la matrícula', 'Complete enrollment') : course.extension ? tr('Extender 12 meses', 'Extend 12 months') : tr('Matricularme', 'Enroll')} · ${price(course.price)}</button>${saveButton(id)}`
             : `${notifyButton(course, 'btn btn-primary')}${saveButton(id)}`;
     return `<ol class="breadcrumbs"><li><a href="#catalog">${tr('Catálogo académico', 'Course catalog')}</a></li><li>${esc(text.title)}</li></ol>
         <article class="cat-detail">
@@ -1593,6 +1621,7 @@ function render({ focus = false, refresh = true } = {}) {
     if (route.view === 'curso') setupWorkspace(items, route);
     if (route.view === 'progreso') { const map = document.querySelector('.heatmap-wrap'); map.scrollLeft = map.scrollWidth; }
     // En Inicio solo hacen falta para el dato y los avisos: se piden una vez, o si un curso terminado espera el suyo.
+    if (refresh && route.view === 'certificados') loadCompletion(toast);
     if (refresh && (route.view === 'certificados' || (route.view === 'inicio' && !teamHome && (!issued || certificateList(items).some(({ cert }) => !cert))))) refreshCertificates();
     if (route.view === 'favoritos') refreshFavoritePosts();
     if (['certificados', 'inicio'].includes(route.view)) paintDiplomas(diplomaData);

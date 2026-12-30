@@ -7,6 +7,7 @@ import * as QuickSignInController from './controllers/QuickSignInController.js';
 import * as AgreementController from './controllers/admin/AgreementController.js';
 import * as OrganizationController from './controllers/OrganizationController.js';
 import * as OrganizationPlanController from './controllers/OrganizationPlanController.js';
+import * as ProspectController from './controllers/admin/ProspectController.js';
 import * as TeamOrganizationController from './controllers/admin/OrganizationController.js';
 import * as CheckoutController from './controllers/CheckoutController.js';
 import * as MediaController from './controllers/MediaController.js';
@@ -20,6 +21,7 @@ import * as SalesController from './controllers/admin/SalesController.js';
 import * as UserController from './controllers/admin/UserController.js';
 import * as SiteController from './controllers/admin/SiteController.js';
 import * as PostController from './controllers/admin/PostController.js';
+import * as SourceController from './controllers/admin/SourceController.js';
 import * as StudentController from './controllers/admin/StudentController.js';
 import * as LeadController from './controllers/admin/LeadController.js';
 import * as NewsletterController from './controllers/admin/NewsletterController.js';
@@ -72,6 +74,8 @@ export const api = new Router()
     .get('/api/me', AccountController.me)
     .put('/api/me/details', AccountController.saveDetails)
     .get('/api/me/certificates', AccountController.certificates)
+    .get('/api/me/completion', AccountController.completion)
+    .put('/api/me/surveys/:course', AccountController.survey)
     .post('/api/me/scholarship', AccountController.redeemScholarship)
     .get('/api/organizations/invitations/:token', OrganizationController.invitation)
     .get('/api/consents/:token', OrganizationController.consent)
@@ -233,6 +237,14 @@ export const api = new Router()
     .delete('/api/admin/posts/:id', PostController.destroy)
     .post('/api/admin/posts/:id/duplicate', PostController.duplicate)
 
+    // Panel: biblioteca de fuentes y rendimiento en Google
+    .get('/api/admin/sources', SourceController.index)
+    .post('/api/admin/sources', SourceController.store)
+    .put('/api/admin/sources/:id', SourceController.update)
+    .delete('/api/admin/sources/:id', SourceController.destroy)
+    .get('/api/admin/performance', SourceController.performance)
+    .put('/api/admin/performance', SourceController.storePerformance)
+
     // Panel: cupones y pedidos
     .get('/api/admin/coupons', SalesController.coupons)
     .post('/api/admin/coupons', SalesController.saveCoupon)
@@ -243,6 +255,10 @@ export const api = new Router()
     .get('/api/admin/agreements/:id', AgreementController.show)
     .put('/api/admin/agreements/:id', AgreementController.save)
     .delete('/api/admin/agreements/:id', AgreementController.destroy)
+    .get('/api/admin/prospects', ProspectController.index)
+    .post('/api/admin/prospects', ProspectController.store)
+    .put('/api/admin/prospects/:id', ProspectController.update)
+    .delete('/api/admin/prospects/:id', ProspectController.destroy)
     .get('/api/admin/organizations', TeamOrganizationController.index)
     .post('/api/admin/organizations', TeamOrganizationController.save)
     .get('/api/admin/organizations/business', TeamOrganizationController.business)
@@ -260,9 +276,12 @@ export const api = new Router()
     .post('/api/admin/organizations/:id/cases/:case/messages', TeamOrganizationController.replyCase)
     .put('/api/admin/organizations/:id/support', TeamOrganizationController.saveSupport)
     .delete('/api/admin/organizations/:id', TeamOrganizationController.destroy)
+    .get('/api/admin/surveys', CourseController.surveys)
     .put('/api/admin/certificates/:folio', UserController.setCertificate)
     .get('/api/admin/orders', SalesController.orders)
     .get('/api/admin/income', SalesController.income)
+    .get('/api/admin/goals', SalesController.goals)
+    .put('/api/admin/goals/:month', SalesController.saveGoals)
     .get('/api/admin/orders/:id', SalesController.showOrder)
     .post('/api/admin/orders/:id/refund', SalesController.refund)
 

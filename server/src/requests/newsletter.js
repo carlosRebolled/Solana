@@ -2,7 +2,9 @@
 import { badRequest } from '../lib/http.js';
 import { text, email, oneOf, bool } from '../lib/validate.js';
 import { countries } from '../../../site/js/account-fields.js';
+import { INTEREST_LEVELS } from '../../../site/js/interest-levels.js';
 import { POST_TOPICS } from '../models/Post.js';
+import { phone } from './people.js';
 
 function contact(body) {
     const name = text(body.name, { field: 'name', max: 100 });
@@ -22,7 +24,10 @@ export function newsletterRequest(body) {
 }
 
 // `marketing`: además quiere el boletín. No hace falta para recibir el programa.
-export const syllabusRequest = (body) => ({ ...contact(body), marketing: bool(body.marketing) });
+export const syllabusRequest = (body) => ({
+    ...contact(body), marketing: bool(body.marketing), phone: phone(body.phone) ?? '', profession: text(body.profession, { field: 'profession', max: 80 }),
+    level: oneOf(body.interest, INTEREST_LEVELS.map(([key]) => key), { field: 'interest', fallback: '' })
+});
 
 // Mensaje del equipo a los suscritos. Lo que falte en un idioma sale en el otro. `topic`: solo a quien le interesa ese tema.
 export function issueRequest(body) {

@@ -54,7 +54,9 @@ export const User = {
         [data.role === 'team', "u.role <> 'student'"], [data.role && data.role !== 'team', 'u.role = ?', data.role], [data.status, 'u.status = ?', data.status], [data.country, 'u.country = ?', data.country],
         [data.course === 'none', 'NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = u.id)'],
         [data.course && data.course !== 'none', 'EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = u.id AND e.course_id = ?)', data.course],
-        [data.access === 'never', `${SEEN} IS NULL`], [data.seenBefore, `${SEEN} < ?`, data.seenBefore], [data.marketing, 'u.marketing_opt_in = 1'], ...between('u.created_at', data)
+        [data.access === 'never', `${SEEN} IS NULL`], [data.seenBefore && data.access !== 'unused', `${SEEN} < ?`, data.seenBefore],
+        // Sin uso: estudiantes que no entran desde entonces, o que nunca entraron y se inscribieron antes.
+        [data.access === 'unused', `u.role = 'student' AND COALESCE(${SEEN}, u.created_at) < ?`, data.seenBefore], [data.marketing, 'u.marketing_opt_in = 1'], ...between('u.created_at', data)
     ]),
 
     // Búsqueda paginada del panel, con cursos, lo que pagó de verdad (sin lo devuelto ni los pedidos de prueba) y su última
