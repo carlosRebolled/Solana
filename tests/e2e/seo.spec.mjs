@@ -263,8 +263,8 @@ test('el ícono de la pestaña es la flor de Solara, la misma del encabezado', a
     // Va en un cuadro de esquinas redondeadas, no en un círculo.
     expect(icon).toContain('<rect width="64" height="64" rx="9.6"');
     expect(icon).not.toContain('<circle');
-    // Todas las páginas lo usan.
-    for (const name of readdirSync(resolve('site')).filter((file) => file.endsWith('.html'))) expect(readFileSync(resolve('site', name), 'utf8'), name).toMatch(/<link rel="icon" href="\.\/favicon\.svg"/);
+    // Todas las páginas lo usan. El «?v=» se sube al cambiar el dibujo: el navegador guarda el ícono por su dirección.
+    for (const name of readdirSync(resolve('site')).filter((file) => file.endsWith('.html'))) expect(readFileSync(resolve('site', name), 'utf8'), name).toMatch(/<link rel="icon" href="\.\/favicon\.svg\?v=2"/);
 });
 
 test('las páginas públicas tienen título, descripción e imagen para compartir', { tag: '@esencial' }, () => {
