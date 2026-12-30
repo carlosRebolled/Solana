@@ -239,32 +239,43 @@ test('robots.txt deja leer el catálogo y el blog, y no tapa las páginas que ll
     for (const name of ['admin', 'campus', 'certificate', 'lesson', 'login', 'checkout', '404']) expect(readFileSync(resolve(`site/${name}.html`), 'utf8'), name).toMatch(/<meta name="robots" content="noindex/);
 });
 
-test('el ícono de la pestaña es la flor de Solara, la misma del encabezado', async ({ page }) => {
+test('el ícono de la pestaña es el logo de Solara en un cuadro redondeado', async ({ page }) => {
     const icon = readFileSync(resolve('site/favicon.svg'), 'utf8');
     const flower = readFileSync(resolve('site/media/solara-flor.png')).toString('base64');
-    // Un ícono no puede cargar otras imágenes: la flor va dentro del archivo.
     await page.goto('/404.html');
-    const difference = await page.evaluate(async ([inside, brand]) => {
-        const pixels = async (source) => {
+    // El ícono lleva la flor con brillo y el encabezado la plana: se comparan las siluetas, cada una recortada a su borde.
+    const { overlap, corner, side } = await page.evaluate(async ([inside, brand]) => {
+        const SIZE = 192;
+        const read = async (source) => {
             const image = new Image();
             image.src = source;
             await image.decode();
-            const canvas = new OffscreenCanvas(96, 96).getContext('2d');
-            canvas.drawImage(image, 0, 0, 96, 96);
-            return canvas.getImageData(0, 0, 96, 96).data;
+            const canvas = new OffscreenCanvas(SIZE, SIZE).getContext('2d');
+            canvas.drawImage(image, 0, 0, SIZE, SIZE);
+            const { data } = canvas.getImageData(0, 0, SIZE, SIZE);
+            return (x, y) => [...data.slice((y * SIZE + x) * 4, (y * SIZE + x) * 4 + 4)];
         };
-        const [a, b] = [await pixels(inside), await pixels(brand)];
-        let largest = 0;
-        for (let index = 3; index < a.length; index += 4) largest = Math.max(largest, Math.abs(a[index] - b[index]));
-        return largest;
-    }, [icon.match(/href="(data:image\/png;base64,[^"]+)"/)[1], `data:image/png;base64,${flower}`]);
-    // La del ícono va a 128 px (basta para una pestaña) y la de la marca a 512: solo cambian los bordes. Con otra flor la diferencia pasa de 200.
-    expect(difference, 'silueta distinta a la de la marca').toBeLessThan(40);
-    // Va en un cuadro de esquinas redondeadas, no en un círculo.
-    expect(icon).toContain('<rect width="64" height="64" rx="9.6"');
-    expect(icon).not.toContain('<circle');
+        const shape = (isPetal) => {
+            const points = [];
+            for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (isPetal(x, y)) points.push([x, y]);
+            const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+            const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+            return (u, v) => isPetal(Math.round(left + u * (right - left)), Math.round(top + v * (bottom - top)));
+        };
+        const [mark, plain] = [await read(inside), await read(brand)];
+        const [a, b] = [shape((x, y) => mark(x, y)[3] > 128 && mark(x, y)[0] > 130), shape((x, y) => plain(x, y)[3] > 128)];
+        let [both, any] = [0, 0];
+        for (let v = 0; v <= 1; v += 0.02) for (let u = 0; u <= 1; u += 0.02) { const [p, q] = [a(u, v), b(u, v)]; both += p && q; any += p || q; }
+        return { overlap: both / any, corner: mark(1, 1)[3], side: mark(SIZE / 2, 1) };
+    }, [`data:image/svg+xml;base64,${Buffer.from(icon).toString('base64')}`, `data:image/png;base64,${flower}`]);
+    expect(overlap, 'silueta distinta a la de la marca').toBeGreaterThan(0.8);
+    // Un cuadro verde: el borde llega al centro de cada lado y solo las esquinas quedan transparentes.
+    expect(corner).toBe(0);
+    expect(side[3]).toBe(255);
+    expect(side[1]).toBeGreaterThan(side[0] + 40);
+    expect(icon).toContain('rx="9.6"');
     // Todas las páginas lo usan. El «?v=» se sube al cambiar el dibujo: el navegador guarda el ícono por su dirección.
-    for (const name of readdirSync(resolve('site')).filter((file) => file.endsWith('.html'))) expect(readFileSync(resolve('site', name), 'utf8'), name).toMatch(/<link rel="icon" href="\.\/favicon\.svg\?v=2"/);
+    for (const name of readdirSync(resolve('site')).filter((file) => file.endsWith('.html'))) expect(readFileSync(resolve('site', name), 'utf8'), name).toMatch(/<link rel="icon" href="\.\/favicon\.svg\?v=3"/);
 });
 
 test('las páginas públicas tienen título, descripción e imagen para compartir', { tag: '@esencial' }, () => {
