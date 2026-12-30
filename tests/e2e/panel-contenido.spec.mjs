@@ -26,7 +26,7 @@ const photo = async (page, width, height) => Buffer.from(await page.evaluate(asy
     return canvas.toDataURL('image/jpeg', 0.9).split(',')[1];
 }, [width, height]), 'base64');
 
-test('cursos: «Qué falta» filtra, lleva a la parte de la ficha donde se resuelve y vuelve a la misma lista', async ({ page }) => {
+test('cursos: «Qué falta» filtra, lleva a la parte de la ficha donde se resuelve y vuelve a la misma lista', { tag: '@esencial' }, async ({ page }) => {
     // En la demostración cada curso tiene su foto: a «Lectura del paisaje» se le pone la de «Fundamentos».
     await openPanel(page, 'admin', '#/courses/sendero');
     await page.locator('#course-form select[name="image"]').selectOption('gente-cuaderno');
@@ -72,7 +72,7 @@ test('curso: el índice no borra lo escrito, las acciones de la clase están en 
     await expect(box(page).locator('[name="course"]')).toHaveValue('campo');
 });
 
-test('curso: publicar sin precio lo explica y pide confirmar', async ({ page }) => {
+test('curso: publicar sin precio lo explica y pide confirmar', { tag: '@esencial' }, async ({ page }) => {
     const answer = await answerAsk(page);
     await openPanel(page, 'admin', '#/courses/campo');
     const save = page.locator('#course-form [type="submit"]');

@@ -27,7 +27,7 @@ const pdfText = async (download) => [...readFileSync(await download.path()).toSt
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const saved = (server) => JSON.parse(server.state[OUTINGS] ?? '[]');
 
-test('salidas: la primera vez se ve una página de ejemplo que no se guarda, y la nueva solo existe al escribir', async ({ page }) => {
+test('salidas: la primera vez se ve una página de ejemplo que no se guarda, y la nueva solo existe al escribir', { tag: '@esencial' }, async ({ page }) => {
     const server = await open(page, '#outings');
     await expect(page.locator('.book-tag')).toHaveText('Ejemplo');
     await page.getByRole('link', { name: 'Anotar mi primera salida' }).click();

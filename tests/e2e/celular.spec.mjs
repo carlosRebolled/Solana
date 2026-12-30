@@ -34,7 +34,7 @@ test('el diseño del celular llega hasta 640 px: en una tableta, en la computado
     expect(await shown(page, '.solo-celular')).toEqual([]);
 });
 
-test('cada sección se abre desde el menú, que se cierra solo', async ({ page }) => {
+test('cada sección se abre desde el menú, que se cierra solo', { tag: '@esencial' }, async ({ page }) => {
     await page.setViewportSize(PHONE);
     await demo(page, '#home');
     const menu = page.locator('#campus-more');
@@ -135,7 +135,7 @@ test('lo que se toca en las barras y en el menú mide 44 px o más, también en 
 });
 
 for (const [width, scale] of [[320, 100], [360, 175], [640, 100]]) {
-    test(`ninguna sección se sale de lado a ${width} px con la letra al ${scale} %`, async ({ page }) => {
+    test(`ninguna sección se sale de lado a ${width} px con la letra al ${scale} %`, { tag: '@esencial' }, async ({ page }) => {
         test.setTimeout(60_000);
         await page.setViewportSize({ width, height: 800 });
         await demo(page, '#home', scale === 100 ? {} : { 'solara-a11y': JSON.stringify({ scale }) });

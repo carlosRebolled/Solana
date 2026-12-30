@@ -15,7 +15,7 @@ const box = (page) => page.locator('#adm-dialog');
 const rows = (page) => page.locator('#adm-main tbody tr:visible');
 const result = (page) => page.locator('[data-result]');
 
-test('pedidos: los filtros se aplican al elegirlos, quedan en la dirección y se quitan', async ({ page }) => {
+test('pedidos: los filtros se aplican al elegirlos, quedan en la dirección y se quitan', { tag: '@esencial' }, async ({ page }) => {
     await openPanel(page, '#/orders');
     // El tercero de ejemplo no se terminó de pagar: no cuenta como compra y tiene su propio estado.
     await expect(result(page)).toHaveText('2 pedidos');
@@ -75,7 +75,7 @@ test('menú de una fila: se abre y se cierra con el teclado y devuelve el cursor
     await expect.poll(async () => { const place = await menu.boundingBox(); return place && [place.x >= 0, place.x + place.width <= 360, place.y + place.height <= 640]; }).toEqual([true, true, true]);
 });
 
-test('descarga: el CSV trae solo lo que se filtró', async ({ page }) => {
+test('descarga: el CSV trae solo lo que se filtró', { tag: '@esencial' }, async ({ page }) => {
     await openPanel(page, '#/orders?status=unfinished');
     await page.getByRole('button', { name: 'Descargar', exact: true }).click();
     const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'CSV' }).click()]);
@@ -147,7 +147,7 @@ test('el menú abre la ventana ya como colaborador con «?new=1&role=editor»', 
     await expect(rows(page), 'el rol no quedó como filtro').toHaveCount(6);
 });
 
-test('ficha: suspender y devolver el acceso, detalle del pedido y notificación con su correo', async ({ page }) => {
+test('ficha: suspender y devolver el acceso, detalle del pedido y notificación con su correo', { tag: '@esencial' }, async ({ page }) => {
     const answer = await answerAsk(page);
     await openPanel(page, '#/people');
     await page.getByRole('link', { name: 'Luis Vargas' }).click();

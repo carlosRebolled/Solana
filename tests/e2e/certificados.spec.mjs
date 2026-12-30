@@ -78,7 +78,7 @@ async function openCampus(page, hash, options) {
     return server;
 }
 
-test('certificado: se descarga en PDF con el nombre, el curso, el folio y el enlace para verificarlo', async ({ page }) => {
+test('certificado: se descarga en PDF con el nombre, el curso, el folio y el enlace para verificarlo', { tag: '@esencial' }, async ({ page }) => {
     await openCampus(page, '#certificates', { state: progress('campo:0', 'campo:1'), certificates: [certificate('campo')] });
     const card = page.locator('.campus-cert');
     await expect(card.locator('.cert-state')).toContainText('Emitido y verificable');
@@ -148,7 +148,7 @@ test('varios certificados: se descargan juntos en un PDF, sin los anulados', asy
     expect(pdf.text).not.toContain('Ríos y quebradas');
 });
 
-test('recibo: se descarga en PDF con sus cursos y el total', async ({ page }) => {
+test('recibo: se descarga en PDF con sus cursos y el total', { tag: '@esencial' }, async ({ page }) => {
     await openCampus(page, '#billing', { enrollments: [owned('campo'), owned('biodiversidad')], purchases: [paid('campo', { amount: 33.15 }), paid('biodiversidad', { amount: 28.47 })] });
     await page.locator('[data-receipt="SOL-0001"]').first().click();
     const file = await downloadBy(page, () => page.locator('#receipt-pdf').click());

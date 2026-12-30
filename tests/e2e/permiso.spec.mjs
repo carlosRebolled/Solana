@@ -8,7 +8,7 @@ const ORG = '7a1b2c3d-1111-4222-8333-444455556666';
 const TOKEN = 'invitacion-de-prueba-1234567890';
 const json = (body) => ({ status: 200, json: body });
 
-test('la familia ve qué falta, firma, y puede retirar el permiso confirmando', async ({ page }) => {
+test('la familia ve qué falta, firma, y puede retirar el permiso confirmando', { tag: '@esencial' }, async ({ page }) => {
     await page.goto('/permission.html');
     await expect(page.locator('h1')).toHaveText('Permiso para Mia Solano');
     const form = page.locator('#permission-form');
@@ -63,7 +63,7 @@ test('campus: quien tiene 16 años da el correo de su familia, espera y puede co
     expect(errors).toEqual([]);
 });
 
-test('registro: con una invitación que recibe menores se pide la fecha de nacimiento, y con las demás la casilla de siempre', async ({ page }) => {
+test('registro: con una invitación que recibe menores se pide la fecha de nacimiento, y con las demás la casilla de siempre', { tag: '@esencial' }, async ({ page }) => {
     let minors = true;
     await mockServer(page, { user: null, routes: { [`GET /api/organizations/invitations/${TOKEN}`]: () => json({ invitation: { name: 'Campamento', role: 'staff', open: true, full: false, minors } }) } });
     const html = readFileSync(new URL('../../site/login.html', import.meta.url), 'utf8').replace('<meta charset="utf-8">', '<meta charset="utf-8">\n    <meta name="solara-env" content="production">');
@@ -78,7 +78,7 @@ test('registro: con una invitación que recibe menores se pide la fecha de nacim
     await expect(page.locator('#signup-birth')).toHaveCount(0);
 });
 
-test('panel: el permiso firmado sale en el menú y en la lista, y se aprueba o se retira con un motivo', async ({ page }) => {
+test('panel: el permiso firmado sale en el menú y en la lista, y se aprueba o se retira con un motivo', { tag: '@esencial' }, async ({ page }) => {
     await answerAsk(page);
     await page.goto('/admin.html?demo=admin');
     await expect(page.locator('#adm-main h1')).toContainText('Hola');

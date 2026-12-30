@@ -38,7 +38,7 @@ const list = (page) => page.locator('#chat-quick-list');
 
 // ── La tarjeta ─────────────────────────────────────────────────────────────────
 
-test('llamadas: tres fechas, la primera elegida, y con el teclado se pide otra', async ({ page }) => {
+test('llamadas: tres fechas, la primera elegida, y con el teclado se pide otra', { tag: '@esencial' }, async ({ page }) => {
     const calls = await openCampus(page);
     await expect(title(page)).toHaveText('Elige una fecha para tu llamada');
     const boxes = card(page).getByRole('radio');
@@ -223,7 +223,7 @@ test('llamadas: en un celular, desde la ventana del chat se llega a la tarjeta y
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
-test('demostración: se pide en el campus, se confirma en el panel y el campus lo muestra al momento', async ({ page, context }) => {
+test('demostración: se pide en el campus, se confirma en el panel y el campus lo muestra al momento', { tag: '@esencial' }, async ({ page, context }) => {
     await context.addInitScript(() => { localStorage.setItem('solara-demo-session', JSON.stringify({ account: 'demo' })); localStorage.setItem('solara-demo-admin-session', 'editor'); });
     await page.goto('/campus.html#chat');
     await expect(card(page)).toContainText('Horario de ejemplo');

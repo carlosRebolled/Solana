@@ -34,7 +34,7 @@ const playing = (page) => page.locator('#ws-player').evaluate((video) => ({ same
 const focused = (page) => page.evaluate(() => document.activeElement?.id || document.activeElement?.getAttribute('href') || document.activeElement?.tagName);
 
 test.describe('aula en la demostración', () => {
-    test('completar la clase pone todo al día sin cortar el video', async ({ page, context }) => {
+    test('completar la clase pone todo al día sin cortar el video', { tag: '@esencial' }, async ({ page, context }) => {
         const errors = [];
         page.on('pageerror', (error) => errors.push(error.message));
         await demo(page);
@@ -328,7 +328,7 @@ async function fromElsewhere(page, server, items) {
 }
 
 test.describe('aula con servidor', () => {
-    test('«Ver certificado» espera a que se emita y lo abre', async ({ page }) => {
+    test('«Ver certificado» espera a que se emita y lo abre', { tag: '@esencial' }, async ({ page }) => {
         // El servidor lo emite cuando ya recibió la última clase.
         let ready = true;
         const server = await withServer(page, { state: progress('campo:0'), certificates: ({ state }) => (ready && state['solara-demo-progress']?.includes('campo:1') ? [certificate] : []) });
@@ -389,7 +389,7 @@ test.describe('aula con servidor', () => {
         await expect(page.locator('.ws-cert')).not.toContainText('disponible');
     });
 
-    test('lo que cambia en otro dispositivo aparece sin cortar el video ni pisar la nota que se escribe', async ({ page }) => {
+    test('lo que cambia en otro dispositivo aparece sin cortar el video ni pisar la nota que se escribe', { tag: '@esencial' }, async ({ page }) => {
         const server = await withServer(page);
         await page.goto('/campus.html#course/campo/1');
         await play(page);
@@ -516,7 +516,7 @@ test.describe('aula con servidor', () => {
         expect(server.calls.indexOf('PUT /api/me/state/solara-demo-notes')).toBeLessThan(server.calls.indexOf('POST /api/auth/logout'));
     });
 
-    test('si un video no carga se dice por qué y, si sirve, se puede reintentar', async ({ page }) => {
+    test('si un video no carga se dice por qué y, si sirve, se puede reintentar', { tag: '@esencial' }, async ({ page }) => {
         await withServer(page);
         let answer = { status: 404, code: 'no_video' };
         await page.route('**/media/campo-1.mp4', (route) => (answer ? route.fulfill({ status: answer.status, json: { error: { code: answer.code, message: 'Del servidor' } } }) : route.fallback()));
@@ -541,7 +541,7 @@ test.describe('aula con servidor', () => {
         await expect(page.locator('#ws-play')).toBeFocused();
     });
 
-    test('un curso reservado no pide sus videos y muestra sus archivos sin enlace; el equipo sí lo ve', async ({ page }) => {
+    test('un curso reservado no pide sus videos y muestra sus archivos sin enlace; el equipo sí lo ve', { tag: '@esencial' }, async ({ page }) => {
         const videos = [];
         page.on('request', (request) => { if (/biodiversidad-\d\.mp4/.test(request.url())) videos.push(request.url()); });
         const server = await withServer(page, { owned: ['campo', 'biodiversidad'], courses: catalogue('biodiversidad', { files: [[{ id: 'f1', name: 'guia-de-aves.pdf', size: 1887437 }], []], durations: [125, 60] }) });

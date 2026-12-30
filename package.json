@@ -8,6 +8,7 @@
     "scripts": {
         "site": "node scripts/serve-site.mjs 8874",
         "test:site": "playwright test",
+        "test:site:esencial": "playwright test --grep @esencial",
         "visual:geometry": "node tests/visual/geometry.mjs",
         "seo:build": "node scripts/build-seo.mjs",
         "server:migrate": "wrangler d1 migrations apply solara --config server/wrangler.jsonc --local",

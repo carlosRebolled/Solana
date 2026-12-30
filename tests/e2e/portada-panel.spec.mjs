@@ -12,7 +12,7 @@ async function openPanel(page, role, hash) {
     await page.evaluate((value) => { location.hash = value; }, hash);
 }
 
-test('panel: publicar una opinión, retirarla, y las privadas no se pueden publicar', async ({ page }) => {
+test('panel: publicar una opinión, retirarla, y las privadas no se pueden publicar', { tag: '@esencial' }, async ({ page }) => {
     await openPanel(page, 'admin', '#/messages');
     await page.getByRole('link', { name: 'Opiniones de cursos' }).click();
     const cards = page.locator('.adm-review');

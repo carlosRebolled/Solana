@@ -17,7 +17,7 @@ const data = await import(pathToFileURL(resolve('site/js/data.js')).href);
 const { courses, pageFile, pageUrl } = data;
 const all = courses.map((course) => ['course', course.id]);
 
-test('cada curso tiene su página en español e inglés con el contenido en el HTML', () => {
+test('cada curso tiene su página en español e inglés con el contenido en el HTML', { tag: '@esencial' }, () => {
     for (const [kind, id] of all) {
         for (const lang of ['es', 'en']) {
             const html = readFileSync(resolve('site', pageFile(kind, id, lang)), 'utf8');
@@ -34,7 +34,7 @@ test('cada curso tiene su página en español e inglés con el contenido en el H
     }
 });
 
-test('todas las copias de fotos que piden las páginas existen (si falla: npm run seo:build)', () => {
+test('todas las copias de fotos que piden las páginas existen (si falla: npm run seo:build)', { tag: '@esencial' }, () => {
     for (const file of readdirSync('site', { recursive: true }).filter((name) => name.endsWith('.html'))) {
         const html = readFileSync(resolve('site', file), 'utf8');
         const asked = [...html.matchAll(/\ssrcset="([^"]+)"/g)].flatMap(([, list]) => list.split(',').map((copy) => copy.trim().split(' ')[0].replace(/^\.\//, '')));
@@ -61,7 +61,7 @@ test('ninguna página pública anuncia cursos que no existen', () => {
     expect(readFileSync(resolve('site/catalog.html'), 'utf8')).toContain('courses in fieldwork, biodiversity observation and landscape reading');
 });
 
-test('las páginas estáticas están al día con su plantilla (si falla: npm run seo:build)', () => {
+test('las páginas estáticas están al día con su plantilla (si falla: npm run seo:build)', { tag: '@esencial' }, () => {
     const templates = { course: 'course.html' };
     for (const [kind, template] of Object.entries(templates)) {
         const ids = [...readFileSync(resolve('site', template), 'utf8').matchAll(/\sid="([^"]+)"/g)].map(([, id]) => id);
@@ -75,7 +75,7 @@ test('las páginas estáticas están al día con su plantilla (si falla: npm run
     }
 });
 
-test('el sitemap lista todas las páginas y cada una existe', () => {
+test('el sitemap lista todas las páginas y cada una existe', { tag: '@esencial' }, () => {
     const sitemap = readFileSync(resolve('site/sitemap.xml'), 'utf8');
     const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url);
     // Páginas principales: portada, catálogo, blog y las dos páginas legales; cada una con su archivo.
@@ -88,7 +88,7 @@ test('el sitemap lista todas las páginas y cada una existe', () => {
     for (const [kind, id] of all) for (const lang of ['es', 'en']) expect(urls).toContain(pageUrl(kind, id, lang));
 });
 
-test('las páginas estáticas funcionan: el curso se reproduce y el carrito responde', async ({ page }) => {
+test('las páginas estáticas funcionan: el curso se reproduce y el carrito responde', { tag: '@esencial' }, async ({ page }) => {
     await page.goto('/es/courses/fieldwork-fundamentals');
     await expect(page.locator('#course-title')).toHaveText('Fundamentos de trabajo de campo');
     // Está una carpeta más adentro: los estilos cargan y los enlaces apuntan a la raíz del sitio.
@@ -102,7 +102,7 @@ test('las páginas estáticas funcionan: el curso se reproduce y el carrito resp
     await expect(page.locator('#cart-count')).toHaveText('1');
 });
 
-test('cambiar a inglés lleva a la página en inglés y vuelve', async ({ page }) => {
+test('cambiar a inglés lleva a la página en inglés y vuelve', { tag: '@esencial' }, async ({ page }) => {
     await page.goto('/es/courses/reading-the-landscape.html');
     await page.waitForLoadState('networkidle');
     await page.locator('#language-switch [data-value="en"]').click();
@@ -123,7 +123,7 @@ test('con el inglés elegido, una página en español redirige a su versión en 
     await expect(page).toHaveURL(/courses\/fieldwork-fundamentals/);
 });
 
-test('las direcciones antiguas siguen funcionando y apuntan a la canónica estática', async ({ page }) => {
+test('las direcciones antiguas siguen funcionando y apuntan a la canónica estática', { tag: '@esencial' }, async ({ page }) => {
     await page.goto('/course.html?course=biodiversidad');
     await expect(page.locator('#course-title')).toContainText('Observación de biodiversidad');
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://solarafieldschool.com/es/courses/observing-biodiversity');
@@ -264,7 +264,7 @@ test('el ícono de la pestaña es la flor de Solara, la misma del encabezado', a
     for (const name of readdirSync(resolve('site')).filter((file) => file.endsWith('.html'))) expect(readFileSync(resolve('site', name), 'utf8'), name).toMatch(/<link rel="icon" href="\.\/favicon\.svg"/);
 });
 
-test('las páginas públicas tienen título, descripción e imagen para compartir', () => {
+test('las páginas públicas tienen título, descripción e imagen para compartir', { tag: '@esencial' }, () => {
     for (const name of ['index', 'catalog', 'organizations', 'blog', 'privacy', 'terms']) {
         const html = readFileSync(resolve(`site/${name}.html`), 'utf8');
         const meta = (key) => html.match(new RegExp(`<meta (?:name|property)="${key}" content="([^"]*)">`))?.[1];
@@ -382,7 +382,7 @@ test('recién publicado: con la página anterior del campus en la caché, el cam
     }
 });
 
-test('recién publicado: con la página anterior en la caché, el catálogo y el pago funcionan', async ({ page }) => {
+test('recién publicado: con la página anterior en la caché, el catálogo y el pago funcionan', { tag: '@esencial' }, async ({ page }) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.addInitScript(() => localStorage.setItem('solara-demo-cart', JSON.stringify(['campo'])));
@@ -401,7 +401,7 @@ test('recién publicado: con la página anterior en la caché, el catálogo y el
 });
 
 for (const [language, titles] of Object.entries({ es: ['Curso del panel', 'Curso en línea'], en: ['Course made in the panel', 'Online course'] })) {
-    test(`un curso creado en el panel se abre desde el catálogo y desde su ruta (${language})`, async ({ page }) => {
+    test(`un curso creado en el panel se abre desde el catálogo y desde su ruta (${language})`, { tag: '@esencial' }, async ({ page }) => {
         await withServer(page, { change: addPanelCourse });
         await page.addInitScript((value) => localStorage.setItem('solara-language', JSON.stringify([value])), language);
         await page.goto('/catalog.html');
@@ -459,7 +459,7 @@ test('la canónica de course.html sigue el idioma y no apunta a cursos que no ex
 
 // ── Página 404 ──
 const missingPage = readFileSync(resolve('site/404.html'), 'utf8');
-test('página 404: sale con su diseño en cualquier dirección que no exista, en los dos idiomas', async ({ page }) => {
+test('página 404: sale con su diseño en cualquier dirección que no exista, en los dos idiomas', { tag: '@esencial' }, async ({ page }) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     for (const route of ['/no-existe', '/cursos/nada', '/a/b/c/nada.html?x=1']) {

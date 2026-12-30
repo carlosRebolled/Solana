@@ -63,6 +63,7 @@ Necesitas Git y [Node.js](https://nodejs.org) **22.19 o superior**, que ya trae 
 | --- | --- |
 | `npm.cmd run server:test` | Las reglas del servidor y la API completa, en una base nueva que se borra al terminar |
 | `npm.cmd run test:admin` | Las vistas del panel y su versión de demostración |
+| `npm.cmd run test:site:esencial` | Lo que no puede fallar del sitio (180 pruebas). Es lo que revisa GitHub antes de publicar |
 | `npm.cmd run test:site` | Cada página en un navegador: errores, tamaños de pantalla, idiomas y botones. Tarda unos minutos |
 
 Para correr solo algunas pruebas del sitio, agrega parte de su nombre: `npm.cmd run test:site -- -g "pie:"`.

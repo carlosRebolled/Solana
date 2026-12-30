@@ -50,7 +50,7 @@ async function setLanguage(page, language) {
 const headContent = (page, selector) => page.$$eval(selector, (nodes) => nodes.map((node) => node.content ?? node.href));
 
 test.describe('blog y artículo', () => {
-    test('artículo de la demostración: descripción y dirección canónica propias, en los dos idiomas', async ({ page }) => {
+    test('artículo de la demostración: descripción y dirección canónica propias, en los dos idiomas', { tag: '@esencial' }, async ({ page }) => {
         await page.goto('/article.html?post=cuaderno-de-campo');
         await expect(page.locator('#blog-article h1')).toHaveText('Cómo empezar un cuaderno de campo');
         expect(await headContent(page, 'meta[name="description"]')).toEqual(['Qué anotar, en qué orden y cómo usar tus notas después. Una guía para llenar tu primera página.']);
@@ -120,7 +120,7 @@ test.describe('blog y artículo', () => {
         await expect(page.getByRole('heading', { name: 'Sources' })).toBeVisible();
     });
 
-    test('si los artículos no cargan, se dice en la portada, el blog y el artículo, y «Reintentar» vuelve a pedirlos', async ({ page }) => {
+    test('si los artículos no cargan, se dice en la portada, el blog y el artículo, y «Reintentar» vuelve a pedirlos', { tag: '@esencial' }, async ({ page }) => {
         let down = true;
         await withServer(page, { posts: (route) => (down ? route.fulfill({ status: 500, body: '' }) : route.fulfill({ json: { posts: [bird, plain] } })) });
         await page.goto('/');
@@ -205,7 +205,7 @@ test.describe('artículo sin JavaScript', () => {
 });
 
 test.describe('boletín', () => {
-    test('con la sesión abierta: el correo de la cuenta ya está puesto, y después se quita ahí mismo', async ({ page }) => {
+    test('con la sesión abierta: el correo de la cuenta ya está puesto, y después se quita ahí mismo', { tag: '@esencial' }, async ({ page }) => {
         await withServer(page);
         const sent = [];
         let on = false;
@@ -324,7 +324,7 @@ test.describe('«Escríbenos»', () => {
     }
     const done = (form) => form.locator('xpath=following-sibling::*[contains(@class, "st-done")]');
 
-    test('con servidor: la respuesta dice si podremos contestar, y el pedido de ejemplo es como los reales', async ({ page }) => {
+    test('con servidor: la respuesta dice si podremos contestar, y el pedido de ejemplo es como los reales', { tag: '@esencial' }, async ({ page }) => {
         await withServer(page);
         await page.goto('/#write-to-us');
         const form = page.locator('#home-feedback form');

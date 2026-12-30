@@ -25,7 +25,7 @@ test('con pocos pendientes no queda un hueco: la lista a todo el ancho y el mes 
     expect(await page.evaluate(() => document.querySelector('.agenda-list').getBoundingClientRect().top - document.querySelector('.agenda-when').getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
 });
 
-test('una tarea se crea, se ve en la agenda, se marca como hecha y se borra', async ({ page }) => {
+test('una tarea se crea, se ve en la agenda, se marca como hecha y se borra', { tag: '@esencial' }, async ({ page }) => {
     await answerAsk(page);
     await openPanel(page, 'editor', '#/tasks?new=1');
     const form = box(page).locator('form');

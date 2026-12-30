@@ -38,7 +38,7 @@ const comeBack = (page, seconds = 20) => page.evaluate((wait) => {
     document.dispatchEvent(new Event('visibilitychange'));
 }, seconds);
 
-test('la campana dice cuántas hay sin leer; abrir una la marca como leída y lleva a su sección', async ({ page }) => {
+test('la campana dice cuántas hay sin leer; abrir una la marca como leída y lleva a su sección', { tag: '@esencial' }, async ({ page }) => {
     const server = await open(page, '', { notices: some() });
     await expect(bell(page)).toHaveAccessibleName('Notificaciones, 2 sin leer');
     await expect(bell(page).locator('.inbox-count')).toHaveText('2');

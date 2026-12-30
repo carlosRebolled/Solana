@@ -27,7 +27,7 @@ const watch = (page) => {
     return errors;
 };
 
-test('iPhone con unos años: cada página abre sin fallos y el menú cambia el idioma', async ({ page }) => {
+test('iPhone con unos años: cada página abre sin fallos y el menú cambia el idioma', { tag: '@esencial' }, async ({ page }) => {
     const errors = watch(page);
     await page.addInitScript(oldSafari);
     for (const path of ['/catalog.html', '/es/courses/fieldwork-fundamentals.html', '/blog.html', '/article.html?post=cuaderno-de-campo', '/organizations.html', '/login.html', '/certificate.html', '/checkout.html', '/']) {
@@ -59,7 +59,7 @@ test('alto contraste de Windows: el carrito, el engranaje y lo elegido se siguen
     await context.close();
 });
 
-test('iPhone con unos años: cada sección del campus abre sin fallos', async ({ page }) => {
+test('iPhone con unos años: cada sección del campus abre sin fallos', { tag: '@esencial' }, async ({ page }) => {
     const errors = watch(page);
     await page.addInitScript(oldSafari);
     await page.addInitScript(() => localStorage.setItem('solara-demo-session', JSON.stringify({ account: 'demo' })));

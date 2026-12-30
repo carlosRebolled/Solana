@@ -135,7 +135,7 @@ test('completar una clase avisa una sola vez, sin tapar el video, los controles 
     for (const selector of ['.aula-stage', '.ws-side', '.aula-bar']) expect(apart(small, await box(page, selector)), selector).toBe(true);
 });
 
-test('al terminar el curso sale una sola ventana con el certificado, el sello, lo que falta y el curso que sigue', async ({ page }) => {
+test('al terminar el curso sale una sola ventana con el certificado, el sello, lo que falta y el curso que sigue', { tag: '@esencial' }, async ({ page }) => {
     await open(page, { hash: '#course/campo/2', progress: ['campo:0'] });
     await expect(page.locator('.campus-toast')).toHaveCount(1);
     await page.locator('.toast-close').click();

@@ -18,7 +18,7 @@ test('si una sección no se puede mostrar, el título de la pestaña y el cursor
     await expect(heading(page)).toBeFocused();
 });
 
-test('una dirección copiada a medias dice que no existe, en vez de dejar la página vacía', async ({ page }) => {
+test('una dirección copiada a medias dice que no existe, en vez de dejar la página vacía', { tag: '@esencial' }, async ({ page }) => {
     await open(page);
     for (const hash of ['#/people/%E0%A4%A', '#/courses/%E0%A4%A']) {
         await go(page, hash);

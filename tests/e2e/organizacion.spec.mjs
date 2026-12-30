@@ -61,7 +61,7 @@ test('sin organización, el menú no la muestra y la sección lo dice', async ({
     await expect(page.locator('#org-body')).toContainText('no está en el equipo de ninguna organización');
 });
 
-test('quien dirige invita por correo, copia el enlace si no salió, cambia permisos y saca a alguien', async ({ page }) => {
+test('quien dirige invita por correo, copia el enlace si no salió, cambia permisos y saca a alguien', { tag: '@esencial' }, async ({ page }) => {
     const answer = await answerAsk(page);
     const { routes, organizations } = camp();
     const server = await open(page, '#organization', { routes, organizations });
@@ -89,7 +89,7 @@ test('quien dirige invita por correo, copia el enlace si no salió, cambia permi
     expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 
-test('quien dirige asigna un curso a unas personas o a todas, con fecha, y confirma antes de quitarlo', async ({ page }) => {
+test('quien dirige asigna un curso a unas personas o a todas, con fecha, y confirma antes de quitarlo', { tag: '@esencial' }, async ({ page }) => {
     const answer = await answerAsk(page);
     const { routes, organizations } = camp();
     const server = await open(page, '#assign', { routes, organizations });
@@ -128,7 +128,7 @@ test('quien dirige asigna un curso a unas personas o a todas, con fecha, y confi
     expect(saved()).toEqual({ everyone: false, people: [], due_on: '2099-05-01' });
 });
 
-test('el campus de quien dirige: resumen, estudiantes con búsqueda, una persona y sus notas', async ({ page }) => {
+test('el campus de quien dirige: resumen, estudiantes con búsqueda, una persona y sus notas', { tag: '@esencial' }, async ({ page }) => {
     const { routes, organizations } = camp();
     await open(page, '', { routes, organizations });
     // Quien dirige llega directo a su campus.
@@ -216,7 +216,7 @@ test('el campus del estudiante de un equipo empieza por su curso asignado y no a
     await expect(page.locator('#org-body')).toContainText('es de quien dirige la organización');
 });
 
-test('se cambia entre el campus de la organización y el personal, y se recuerda', async ({ page }) => {
+test('se cambia entre el campus de la organización y el personal, y se recuerda', { tag: '@esencial' }, async ({ page }) => {
     const { routes, organizations } = camp();
     await open(page, '#students', { routes, organizations });
     await page.locator('#campus-space').selectOption('personal');
@@ -231,7 +231,7 @@ test('se cambia entre el campus de la organización y el personal, y se recuerda
     await expect(page.locator('#org-team')).toBeVisible();
 });
 
-test('en la demostración se ven los dos campus con un equipo de ejemplo', async ({ page }) => {
+test('en la demostración se ven los dos campus con un equipo de ejemplo', { tag: '@esencial' }, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('solara-demo-session', '{"account":"demo"}'));
     await page.goto('/campus.html#home');
     await expect(page.locator('#campus-nav')).toBeVisible();
@@ -262,7 +262,7 @@ test('el equipo ve quién dirige y qué se ve de su cuenta, y puede salir', asyn
     await expect(link(page)).toBeHidden();
 });
 
-test('la invitación pide aceptar lo que se verá y lleva al equipo', async ({ page }) => {
+test('la invitación pide aceptar lo que se verá y lleva al equipo', { tag: '@esencial' }, async ({ page }) => {
     const { routes, organizations } = camp('staff');
     await open(page, `#organization/${TOKEN}`, { routes: {
         ...routes,
@@ -279,7 +279,7 @@ test('la invitación pide aceptar lo que se verá y lleva al equipo', async ({ p
     await expect(link(page)).toBeVisible();
 });
 
-test('una invitación vencida, un equipo lleno y un plan inactivo se explican', async ({ page }) => {
+test('una invitación vencida, un equipo lleno y un plan inactivo se explican', { tag: '@esencial' }, async ({ page }) => {
     let answer = fails(404, 'Esta invitación ya no sirve.');
     await open(page, `#organization/${TOKEN}`, { routes: { [`GET /api/organizations/invitations/${TOKEN}`]: () => answer } });
     await expect(page.locator('#org-body [role="alert"]')).toBeVisible();
@@ -366,7 +366,7 @@ test('el inicio de temporada se pone, se cambia y se quita desde el resumen', as
     await expect(page.locator('.dir-season')).toContainText('Pon el día en que empieza la temporada');
 });
 
-test('el informe dice qué hacer, cambia de período y se descarga en Excel y PDF', async ({ page }) => {
+test('el informe dice qué hacer, cambia de período y se descarga en Excel y PDF', { tag: '@esencial' }, async ({ page }) => {
     await demo(page, 'demo-direccion', 'informe');
     await expect(page.locator('.report-steps li').first()).toContainText('2 personas con atraso');
     await expect(page.locator('#org-body')).toContainText(/Historial[^]*Jason Coleman/);
@@ -516,7 +516,7 @@ test('quien dirige le da más días a una persona y deja de estar atrasada', asy
     await expect(page.locator('.dir-person .org-pill').first()).toHaveText('Atrasado');
 });
 
-test('la lista de preparación: quien dirige agrega y borra, y ve quién falta', async ({ page }) => {
+test('la lista de preparación: quien dirige agrega y borra, y ve quién falta', { tag: '@esencial' }, async ({ page }) => {
     await answerAsk(page);
     await demo(page, 'demo-direccion', 'inicio');
     await expect(page.locator('.dir-box:has(#dir-tasks)')).toContainText('2 de 7 personas tienen todo listo');
@@ -590,7 +590,7 @@ test('felicitar a quien terminó un curso, y empezar un aviso con una plantilla'
     await expect(page.locator('#notice-body')).toHaveValue(/\[hora\]/);
 });
 
-test('la asesoría: preguntar, responder en una consulta, confirmar un trabajo y cerrar', async ({ page }) => {
+test('la asesoría: preguntar, responder en una consulta, confirmar un trabajo y cerrar', { tag: '@esencial' }, async ({ page }) => {
     await demo(page, 'demo-direccion', 'inicio');
     await expect(page.locator('.dir-box:has(#dir-advice)')).toContainText(/Revisar nuestro manual[^]*Espera tu confirmación/);
     await page.locator('.dir-box:has(#dir-advice) a').click();

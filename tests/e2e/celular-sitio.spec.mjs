@@ -48,7 +48,7 @@ for (const [name, path] of Object.entries(PAGES)) {
     });
 }
 
-test('el menú tiene lo mismo en todas las páginas: abre el buscador, la configuración y la cuenta', async ({ page }) => {
+test('el menú tiene lo mismo en todas las páginas: abre el buscador, la configuración y la cuenta', { tag: '@esencial' }, async ({ page }) => {
     await page.setViewportSize(PHONE);
     for (const [name, path] of Object.entries(PAGES)) {
         await ready(page, path);
