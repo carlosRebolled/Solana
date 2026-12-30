@@ -1,26 +1,31 @@
-/* El campamento de la portada (js/hero-campamento.js), detrás de los bloques de siempre. El lienzo cubre la ventana y solo se
-   ve dentro de la portada: la sección que sigue sube y lo tapa. En el celular y con contraste alto no se usa: ahí queda la foto grande. */
-.home-forest { display: none; }
+/* El campamento de Organizaciones (js/hero-campamento.js), detrás del texto, igual que el bosque de la portada (hero-bosque.css). El lienzo
+   cubre la ventana y solo se ve dentro de la cabecera: la sección que sigue sube y lo tapa. En el celular y con contraste alto no se usa. */
+.camp-scene { display: none; }
 
 @media (min-width: 641px) {
-    html:root:not([data-a11y-colors="contrast"]) body.home-ui .home-hero {
-        overflow: visible; border: 0; background: #141F1B; color: var(--d-text);
+    html:root:not([data-a11y-colors="contrast"]) body.org-page .org-hero {
+        position: relative; overflow: visible; padding: 0; border: 0; background: #102019; color: var(--d-text);
     }
-    /* El mismo fondo con que empieza el dibujo en cada modo de color (MODES en js/hero-campamento.js). */
-    html:root[data-theme="black"]:not([data-a11y-colors="contrast"]) body.home-ui .home-hero { background: #070A09; }
-    html:root[data-theme="brown"]:not([data-a11y-colors="contrast"]) body.home-ui .home-hero { background: #2A2016; }
-    html:root[data-theme="light"]:not([data-a11y-colors="contrast"]) body.home-ui .home-hero { background: #D6E6EE; }
-    html:root:not([data-a11y-colors="contrast"]) body.home-ui {
-        .home-forest { position: absolute; inset: 0; display: block; clip-path: inset(0); }
-        .home-forest canvas { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
-        .home-hero-grid { position: relative; min-height: calc(100vh - 100px); grid-template-columns: minmax(0, 1fr) auto; padding-bottom: 104px; }
-        .home-hero-copy { justify-content: center; max-width: min(36rem, 40vw); }
-        .home-hero h1 { font-size: clamp(2.25rem, 3.7vw, 3.75rem); line-height: 1.06; }
-        .home-hero .d-btn.is-ghost { background: var(--d-card); color: var(--d-text); }
-        /* La foto (se cambia en el panel) queda pequeña, abajo a la derecha y sin tapar el botón de ayuda. */
-        .home-hero-card { display: block; align-self: end; width: 232px; margin-bottom: 24px; border-radius: 18px; }
-        .home-hero-card img { width: 100%; height: auto; min-height: 0; aspect-ratio: 16 / 10; }
-        #courses { position: relative; margin-top: -48px; border-radius: 48px 48px 0 0; box-shadow: 0 -24px 80px var(--d-shade); }
+    /* El mismo fondo con que empieza el dibujo en cada modo de color (veil en js/arte-solara.js). */
+    html:root[data-theme="black"]:not([data-a11y-colors="contrast"]) body.org-page .org-hero { background: #090C0A; }
+    html:root[data-theme="brown"]:not([data-a11y-colors="contrast"]) body.org-page .org-hero { background: #261B13; }
+    html:root[data-theme="light"]:not([data-a11y-colors="contrast"]) body.org-page .org-hero { background: #F0F4EA; }
+    html:root:not([data-a11y-colors="contrast"]) body.org-page {
+        .camp-scene { position: absolute; inset: 0; display: block; clip-path: inset(0); }
+        .camp-scene canvas { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+        .org-hero-grid { position: relative; min-height: calc(100vh - 100px); grid-template-columns: minmax(0, 1fr) auto; padding-block: clamp(40px, 3.8vw, 64px) 104px; }
+        .org-hero-inner { max-width: min(36rem, 40vw); padding-block: 0; }
+        .org-hero h1 { font-size: clamp(2.25rem, 3.7vw, 3.75rem); line-height: 1.06; }
+        /* La foto (se cambia en el panel) y la lista de personal van en una tarjeta pequeña, abajo a la derecha, para que se vea la fogata. */
+        .org-hero-art { align-self: end; width: 308px; min-height: 0; margin-bottom: 24px; overflow: hidden; border: 1px solid var(--d-line-strong); border-radius: 18px; background: var(--d-card); box-shadow: var(--d-shadow); }
+        .org-hero-art .org-hero-photo { grid-area: auto; height: 104px; min-height: 0; aspect-ratio: auto; border: 0; border-radius: 0; box-shadow: none; }
+        .org-roster { grid-area: auto; margin: 0; padding: 12px 16px 6px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+        .org-roster figcaption { padding-bottom: 8px; }
+        .org-roster figcaption strong { font-size: 1.0625rem; }
+        .org-roster li { grid-template-columns: 38px minmax(0, 1fr) auto; gap: 10px; padding: 6px 0; }
+        .org-roster .org-face { width: 38px; height: 38px; }
+        .org-roster .org-bar { display: none; }
+        .org-hero + .org-section { position: relative; margin-top: -48px; border-radius: 48px 48px 0 0; background: var(--d-bg); box-shadow: 0 -24px 80px var(--d-shade); }
     }
 }
-@media print { .home-forest { display: none !important; } }
+@media print { .camp-scene { display: none !important; } }

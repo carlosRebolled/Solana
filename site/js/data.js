@@ -10,7 +10,7 @@ import { slugify } from './slug.js';
 export { backend, account };
 export const courses = [
     {
-        id: 'campo', topic: 'field-studies', title: 'Fundamentos de trabajo de campo', level: 'Inicial', image: 'forest',
+        id: 'campo', topic: 'field-studies', title: 'Fundamentos de trabajo de campo', level: 'Inicial', image: 'gente-cuaderno',
         sale: { status: 'published', price: 39 },
         description: 'Convierte una salida en una observación organizada con un registro que puedas consultar después.',
         lessons: [
@@ -19,7 +19,7 @@ export const courses = [
         ]
     },
     {
-        id: 'biodiversidad', topic: 'biodiversity', title: 'Observación de biodiversidad', level: 'Intermedio', image: 'biodiversity',
+        id: 'biodiversidad', topic: 'biodiversity', title: 'Observación de biodiversidad', level: 'Intermedio', image: 'gente-lupa',
         sale: { status: 'coming_soon', price: 39, early_price: 29, launch_date: '2027-01-30' },
         description: 'Aprende a describir la diversidad de un lugar y a comparar lo que encuentras en distintos recorridos.',
         lessons: [
@@ -28,7 +28,7 @@ export const courses = [
         ]
     },
     {
-        id: 'sendero', topic: 'field-studies', title: 'Lectura del paisaje', level: 'Inicial', image: 'paisaje-irazu',
+        id: 'sendero', topic: 'field-studies', title: 'Lectura del paisaje', level: 'Inicial', image: 'gente-mapa',
         sale: { status: 'coming_soon', price: 39 },
         description: 'Interpreta las señales del terreno para reconocer cómo cambian el agua, la luz y la vegetación.',
         lessons: [
@@ -42,22 +42,22 @@ export const courses = [
 // fecha: salen como «Próximamente» y se completan en el panel. Uno por cada escuela que estaba vacía.
 const planned = [
     {
-        id: 'leave-no-trace', topic: 'outdoor-skills', image: 'paisaje-corcovado',
+        id: 'leave-no-trace', topic: 'outdoor-skills', image: 'gente-limpieza',
         es: ['Leave No Trace y ética outdoor', 'Impacto ambiental, ética outdoor, gestión responsable de residuos, campamentos de bajo impacto y prácticas de conservación.', 'Educadores y operadores de actividades al aire libre'],
         en: ['Leave No Trace & Outdoor Ethics', 'Environmental impact, outdoor ethics, responsible waste management, low-impact camping and conservation practices.', 'Educators and outdoor activity operators']
     },
     {
-        id: 'forest-school', topic: 'experiential-education', image: 'paisaje-monteverde',
+        id: 'forest-school', topic: 'experiential-education', image: 'gente-aprendizaje',
         es: ['Introducción a Forest School y al aprendizaje basado en la naturaleza', 'Principios de Forest School, aprendizaje dirigido por el estudiante, juego en la naturaleza, exploración y observación. Es un curso introductorio, no una cualificación oficial Level 3.', 'Docentes, educadores de primera infancia y familias'],
         en: ['Introduction to Forest School & Nature-Based Learning', 'Forest School principles, learner-led learning, nature play, exploration and observation. An introductory course, not an official Level 3 qualification.', 'Teachers, early childhood educators and parents']
     },
     {
-        id: 'liderazgo-outdoor', topic: 'youth-leadership', image: 'paisaje-manuel-antonio',
+        id: 'liderazgo-outdoor', topic: 'youth-leadership', image: 'gente-liderazgo',
         es: ['Liderazgo al aire libre y facilitación de team building', 'Dinámicas grupales, comunicación, construcción de confianza, resolución colaborativa de problemas y facilitación de experiencias formativas.', 'Facilitadores y líderes de grupos'],
         en: ['Outdoor Leadership & Team Building Facilitation', 'Group dynamics, communication, trust building, collaborative problem solving and facilitating learning experiences.', 'Facilitators and group leaders']
     },
     {
-        id: 'gestion-riesgos', topic: 'camp-management', image: 'paisaje-arenal',
+        id: 'gestion-riesgos', topic: 'camp-management', image: 'gente-rescate',
         es: ['Gestión de riesgos outdoor para escuelas, campamentos y programas juveniles', 'Evaluación de riesgos, diseño de protocolos, gestión de incidentes, procedimientos de emergencia y documentación de seguridad.', 'Directores de campamento, administradores escolares y coordinadores de programas al aire libre'],
         en: ['Outdoor Risk Management for Schools, Camps & Youth Programs', 'Risk assessment, protocol design, incident management, emergency procedures and safety documentation.', 'Camp directors, school administrators and outdoor program coordinators']
     }
@@ -106,32 +106,32 @@ export const waves = {
 // Escuelas: las seis áreas principales de conocimiento (sección 05). `topic` coincide con `course.topic`.
 export const schools = [
     {
-        id: 'campo', topic: 'field-studies', image: 'field', color: 'lime', shape: 'compass',
+        id: 'campo', topic: 'field-studies', image: 'gente-sendero', color: 'lime', shape: 'compass',
         title: ['Estudios de campo y exploración natural', 'Field Studies & Nature Exploration'],
         description: ['Trabajo de campo, exploración, observación, investigación, orientación, cartografía y expediciones.', 'Fieldwork, exploration, observation, research, orientation, mapping and expeditions.']
     },
     {
-        id: 'biodiversidad', topic: 'biodiversity', image: 'biodiversity', color: 'leaf', shape: 'leaf',
+        id: 'biodiversidad', topic: 'biodiversity', image: 'gente-binoculares', color: 'leaf', shape: 'leaf',
         title: ['Naturaleza, biodiversidad y educación ambiental', 'Nature, Biodiversity & Environmental Education'],
         description: ['Biodiversidad, flora, fauna, ecosistemas, conservación, sostenibilidad, cambio climático y recursos naturales.', 'Biodiversity, flora, fauna, ecosystems, conservation, sustainability, climate change and natural resources.']
     },
     {
-        id: 'aire-libre', topic: 'outdoor-skills', image: 'trail', color: 'sky', shape: 'mountain',
+        id: 'aire-libre', topic: 'outdoor-skills', image: 'gente-voluntarios', color: 'sky', shape: 'mountain',
         title: ['Habilidades al aire libre y educación de aventura', 'Outdoor Skills & Adventure Education'],
         description: ['Camping, senderismo, supervivencia básica, bushcraft, navegación, seguridad outdoor y actividades de aventura.', 'Camping, hiking, basic survival, bushcraft, navigation, outdoor safety and adventure activities.']
     },
     {
-        id: 'experiencial', topic: 'experiential-education', image: 'forest', color: 'sun', shape: 'sun',
+        id: 'experiencial', topic: 'experiential-education', image: 'gente-estudiantes', color: 'sun', shape: 'sun',
         title: ['Educación experiencial y alternativa', 'Experiential & Alternative Education'],
         description: ['Aprendizaje práctico, aprendizaje basado en proyectos, Forest School, aprendizaje al aire libre y diseño de experiencias educativas.', 'Hands-on learning, project-based learning, Forest School, outdoor learning and educational experience design.']
     },
     {
-        id: 'liderazgo', topic: 'youth-leadership', image: 'field', color: 'clay', shape: 'people',
+        id: 'liderazgo', topic: 'youth-leadership', image: 'gente-guias', color: 'clay', shape: 'people',
         title: ['Desarrollo juvenil y liderazgo', 'Youth Development & Leadership'],
         description: ['Liderazgo, trabajo en equipo, comunicación, resolución de problemas, habilidades para la vida y desarrollo personal.', 'Leadership, teamwork, communication, problem solving, life skills and personal development.']
     },
     {
-        id: 'campamentos', topic: 'camp-management', image: 'forest', color: 'moss', shape: 'tent',
+        id: 'campamentos', topic: 'camp-management', image: 'gente-campamento', color: 'moss', shape: 'tent',
         title: ['Gestión de campamentos y educación recreativa', 'Camp Management & Recreation Education'],
         description: ['Administración de campamentos, formación de consejeros, programación de actividades, gestión de grupos, recreación educativa y operaciones.', 'Camp administration, counselor training, activity programming, group management, recreation education and operations.']
     }

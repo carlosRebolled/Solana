@@ -90,5 +90,11 @@ body.org-page .org-mail:hover { color: var(--d-accent); }
 body.org-page .org-kinds-title { margin: 16px 0 0; color: var(--d-text); font: 400 1.5rem/1.25 var(--d-font-title); }
 body.org-page .org-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 24px 28px; width: 100%; margin: 0; padding: 0; list-style: none; }
 body.org-page .org-kinds li { display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 2px solid var(--d-accent); }
+body.org-page .org-kinds li:has(img) { padding-top: 0; border-top: 0; }
+body.org-page .org-kinds img { width: 100%; height: auto; margin-bottom: 10px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 16px; }
 body.org-page .org-kinds strong { color: var(--d-text); font: 600 1rem/1.35 var(--d-font); }
 body.org-page .org-kinds span { color: var(--d-muted); font: 400 0.9375rem/1.55 var(--d-font); }
+
+/* Un equipo de ejemplo completo: nombre y puesto de cada persona. */
+body.org-page .org-crew-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 0 28px; margin: 0; padding: 0; list-style: none; }
+body.org-page .org-crew-list li { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 64px; padding: 8px 0; border-top: 1px solid var(--d-line); font: 400 0.8125rem/1.35 var(--d-font); box-sizing: border-box; }

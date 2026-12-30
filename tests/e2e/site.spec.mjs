@@ -15,9 +15,9 @@ function trackErrors(page) {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
-    // El navegador cancela (ERR_ABORTED) la descarga de un video al leer solo sus metadatos: no es un error.
+    // El navegador cancela (ERR_ABORTED) la descarga de un video al leer solo sus metadatos, y la del dibujo del pie si se cambia de página antes de que llegue: no son errores.
     page.on('requestfailed', (request) => {
-        const aborted = request.failure()?.errorText === 'net::ERR_ABORTED' && request.url().endsWith('.mp4');
+        const aborted = request.failure()?.errorText === 'net::ERR_ABORTED' && /\.mp4$|\/pie-vivo\.js$/.test(request.url());
         if (!aborted) errors.push(`${request.url()} ${request.failure()?.errorText}`);
     });
     return errors;
@@ -1989,7 +1989,7 @@ test('portada: cada tarjeta de curso muestra la imagen del curso', async ({ page
     const count = await cards.count();
     expect(count).toBeGreaterThanOrEqual(3);
     await expect(page.locator('#course-list .home-course-media img')).toHaveCount(count);
-    await expect(cards.first().locator('.home-course-media img')).toHaveAttribute('src', './media/forest.jpg');
+    await expect(cards.first().locator('.home-course-media img')).toHaveAttribute('src', './media/gente-cuaderno.jpg');
     // Ninguna foto se repite entre los cursos.
     const files = await page.locator('#course-list .home-course-media img').evaluateAll((images) => images.map((image) => image.getAttribute('src')));
     expect(new Set(files).size).toBe(count);
@@ -2000,9 +2000,9 @@ test('portada: cada tarjeta de curso muestra la imagen del curso', async ({ page
 });
 
 test('portada: si falta la imagen de un curso, la tarjeta usa una foto general', async ({ page }) => {
-    await page.route('**/media/**/paisaje-irazu.*', (route) => route.fulfill({ status: 404, body: '' }));
+    await page.route('**/media/**/gente-mapa.*', (route) => route.fulfill({ status: 404, body: '' }));
     await page.goto('/');
-    const image = page.locator('#course-list .home-course-media img[src$="paisaje-irazu.jpg"], #course-list .home-course-media img[src$="field.jpg"]').last();
+    const image = page.locator('#course-list .home-course-media img[src$="gente-mapa.jpg"], #course-list .home-course-media img[src$="field.jpg"]').last();
     await image.scrollIntoViewIfNeeded();
     await expect(image).toHaveAttribute('src', './media/field.jpg');
 });
@@ -2034,14 +2034,14 @@ test('portada: tarjetas de curso con foto, estado, ficha y precio con flecha', a
 test('portada: oportunidades y experiencias, en los dos idiomas', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('#experiences-title')).toHaveText('Aprende habilidades reales con experiencias prácticas.');
-    await expect(page.locator('.home-xp-items strong')).toHaveText(['Gana experiencia práctica.', 'Capacita a tu equipo.', 'Aprende haciendo.']);
+    await expect(page.locator('.home-xp-items strong')).toHaveText(['Prepárate para tu carrera.', 'Capacita a tu equipo.', 'Aprende jugando.']);
     for (const image of await page.locator('.home-xp-items img').all()) {
         await image.scrollIntoViewIfNeeded();
         await expect.poll(() => image.evaluate((node) => node.complete && node.naturalWidth > 0)).toBe(true);
     }
     await setLanguage(page, 'en');
     await expect(page.locator('#experiences-title')).toHaveText('Learn real-world skills through hands-on experiences.');
-    await expect(page.locator('.home-xp-items strong').first()).toHaveText('Gain practical experience.');
+    await expect(page.locator('.home-xp-items strong')).toHaveText(['Get career-ready.', 'Train your team.', 'Learn through play.']);
 });
 
 // Número de la tarjeta que está primera (pegada al margen izquierdo del texto); vacío mientras la lista se mueve.
@@ -2536,7 +2536,7 @@ test('portada: el bosque toma los colores del modo del sitio', async ({ page }) 
     expect(errors).toEqual([]);
 });
 
-test('portada: cada modo de color cambia la atmósfera del bosque: noche, noche cerrada, tormenta de polvo y día con cielo', async ({ page }) => {
+test('portada: cada modo de color cambia la atmósfera del bosque: noche, noche cerrada, tormenta de polvo y día', async ({ page }) => {
     const errors = trackErrors(page);
     await page.addInitScript(() => localStorage.setItem('solara-referral-off', '1'));
     await page.setViewportSize({ width: 1366, height: 768 });
@@ -2558,7 +2558,7 @@ test('portada: cada modo de color cambia la atmósfera del bosque: noche, noche 
     expect(brown.trees[0]).toBeGreaterThan(brown.trees[2] * 1.3); // polvo: domina el ocre
     expect(day.trees[1]).toBeGreaterThan(day.trees[0]); // de día sigue mandando el verde…
     expect(day.trees[1]).toBeGreaterThan(day.trees[2]);
-    expect(day.top[2]).toBeGreaterThan(day.top[0]); // …con el azul del cielo arriba
+    expect(day.top[1]).toBeGreaterThan(day.top[2] * 1.1); // …también arriba: son los potreros del pie, sin un cielo celeste aparte
     expect(light(day.trees)).toBeGreaterThan(light(dark.trees) * 2);
     expect(errors).toEqual([]);
 });

@@ -5,7 +5,7 @@ import { favoriteButton } from './favorites.js';
 import { hasAccess, continueCourse } from './entitlements.js';
 import { launchText } from './course-sale.js';
 import { lang, paySoonNote } from './ui.js';
-import { photoAttrs } from './photos.js';
+import { photoAlt, photoAttrs } from './photos.js';
 
 export function courseRow(course, { pathId } = {}) {
     const { title, description } = courseText(course);
@@ -18,7 +18,7 @@ export function courseRow(course, { pathId } = {}) {
     if (state === 'soon') {
         const date = course.launchDate && launchText(course.launchDate, lang());
         return `<article class="course-row is-soon">
-        <div class="course-row-media"><img ${photoAttrs(course.image, '(max-width: 640px) 176px, 320px')} alt="" width="176" height="110" loading="lazy"></div>
+        <div class="course-row-media"><img ${photoAttrs(course.image, '(max-width: 640px) 176px, 320px')} alt="${photoAlt(course.image, lang())}" width="176" height="110" loading="lazy"></div>
         ${favoriteButton(course.id, title, 'is-row')}
         <div class="course-row-body">
             ${top}

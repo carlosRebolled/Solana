@@ -7,7 +7,7 @@ import { saleLabel, saleTitleAttr, salePrice, savings, paySoonNote, notifyButton
 import { calm } from './motion.js';
 import { favoriteButton } from './favorites.js';
 import { paymentsState } from './site-status.js';
-import { photoAttrs, showPhoto } from './photos.js';
+import { photoAlt, photoAttrs, showPhoto } from './photos.js';
 import { shortDate } from './course-sale.js';
 import { offersSpanish } from './environment.js';
 import { fadeNextPage, fadeWords, popNumber, shake } from './feel.js';
@@ -202,7 +202,7 @@ function courseCard(course) {
     return `
         <article class="card home-course" data-available="${course.sample}" data-state="${state}" data-level="${esc(course.level ?? '')}">
             <div class="home-course-media">
-                <img ${photoAttrs(course.image || 'field', cardSizes)} alt="" width="640" height="400" loading="lazy">
+                <img ${photoAttrs(course.image || 'field', cardSizes)} alt="${photoAlt(course.image, language)}" width="640" height="400" loading="lazy">
                 <span class="card-badge home-course-state" data-state="${state}"${saleTitleAttr(course)}>${saleLabel(course)}</span>
                 ${favoriteButton(course.id, title)}
             </div>
@@ -306,6 +306,7 @@ function renderCourse() {
     $('course-count').textContent = lessons.length ? lessonsText(activeCourse) : tr('Por anunciar', 'To be announced');
     $('course-price').textContent = saleState(activeCourse) === 'soon' ? tr('Próximamente', 'Coming soon') : currency(activeCourse.price);
     showPhoto($('course-cover'), activeCourse.image, '(max-width: 699px) 80vw, 582px');
+    $('course-cover').alt = photoAlt(activeCourse.image, language);
     $('course-content').hidden = false;
     renderAddButton();
 }

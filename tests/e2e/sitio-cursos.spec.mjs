@@ -19,7 +19,7 @@ test.describe('ficha del curso', () => {
         await open(page, '/course.html?course=sendero');
         await expect(page.locator('#course-stats')).toContainText('Se abre (estimado)');
         await expect(page.locator('#course-stats')).toContainText('2 clases');
-        await expect(page.locator('#course-cover')).toHaveAttribute('src', './media/paisaje-irazu.jpg');
+        await expect(page.locator('#course-cover')).toHaveAttribute('src', './media/gente-mapa.jpg');
         await expect(page.locator('#preview-play')).toBeHidden();
         await expect(page.locator('#course-wait a')).toHaveCount(1);
         await expect(page.locator('#buy-now')).toHaveClass(/has-bell/);
