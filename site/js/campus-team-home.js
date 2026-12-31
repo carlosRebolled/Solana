@@ -3,13 +3,14 @@
 import { tr, esc, ring } from './ui.js';
 import { backend, findCourse } from './data.js';
 import { photoAttrs } from './photos.js';
-import { addDays, count, holder } from './campus-kit.js';
+import { addDays, count, day, holder } from './campus-kit.js';
 import { readEntries } from './campus-planner.js';
 import { schoolToday } from './course-sale.js';
 import { courseWork, pendingWork, titleOf as workTitle } from './coursework.js';
 import { bar, byDue, dueText, lessonHrefOf, nextLesson, ownCourses, titleOf } from './campus-training.js';
 import { checklistDates, ownChecklist } from './campus-checklist.js';
 import { memberNotices, ownRequests, seasonText } from './campus-team-life.js';
+import { lessonsOf } from './campus-lesson-dates.js';
 import { box, daysTo, dueBadge, face, more } from './campus-team-kit.js';
 
 /** A qué ritmo se llega a la fecha con las clases que faltan. */
@@ -40,10 +41,12 @@ function hero(next, course, item) {
     const onlyWork = next.done >= next.lessons; // ya vio las clases y le falta un examen
     const name = item.text.lessons[lesson]?.[0];
     const image = findCourse(next.course)?.image;
+    // Con un día puesto para esta clase, ese es el que cuenta; si no, el del curso.
+    const lessonDue = onlyWork ? null : lessonsOf(next, course, item)[lesson]?.dueOn;
     return `<article class="campus-resume team-resume">${image ? `<img ${photoAttrs(image, '(max-width: 700px) 90vw, 420px')} alt="" width="520" height="300">` : ''}<div class="campus-resume-body">
         <p class="campus-eyebrow">${next.state === 'new' ? tr('Empieza por aquí', 'Start here') : tr('Sigue donde ibas', 'Pick up where you left off')}</p><h2 id="team-next">${titleOf(course)}</h2>
         <p class="campus-resume-lesson">${onlyWork ? tr('Ya viste todas las clases. Te falta aprobar el examen.', 'You’ve watched every lesson. You still need to pass the exam.') : `${tr('Clase', 'Lesson')} ${lesson + 1}${name ? `: ${esc(name)}` : ''}`}</p>
-        <p class="team-due">${dueText(course.dueOn)[0].toUpperCase()}${dueText(course.dueOn).slice(1)} ${dueBadge(course.dueOn)}</p>${bar(next)}${pace(next.lessons - next.done, course.dueOn) ? `<p class="team-pace">${pace(next.lessons - next.done, course.dueOn)}</p>` : ''}${planLine(next, course)}
+        ${lessonDue ? `<p class="team-due">${tr('Mira esta clase a más tardar el', 'Watch this lesson by')} ${day(lessonDue, { weekday: 'long', day: 'numeric', month: 'long' })} ${dueBadge(lessonDue)}</p>` : `<p class="team-due">${dueText(course.dueOn)[0].toUpperCase()}${dueText(course.dueOn).slice(1)} ${dueBadge(course.dueOn)}</p>`}${bar(next)}${!lessonDue && pace(next.lessons - next.done, course.dueOn) ? `<p class="team-pace">${pace(next.lessons - next.done, course.dueOn)}</p>` : ''}${planLine(next, course)}
         <a class="btn btn-primary" href="${onlyWork ? '#assignments' : lessonHrefOf(next, item)}">${onlyWork ? tr('Ver mis tareas', 'See my assignments') : next.state === 'new' ? tr('Empezar la clase', 'Start the lesson') : tr('Continuar la clase', 'Continue the lesson')}</a></div></article>`;
 }
 

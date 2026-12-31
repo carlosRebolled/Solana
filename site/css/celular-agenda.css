@@ -50,7 +50,7 @@ html:root body.campus-ui #campus-main .cal-grid td:has(.is-studied)::after { con
 /* ── Qué se ve ── una fila de pastillas que se desliza. */
 html:root body.campus-ui #campus-main .cal-filters { flex-wrap: nowrap; gap: 8px; margin: 12px calc(var(--m-gutter) * -1) 0; padding: 2px var(--m-gutter); overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: var(--m-gutter); scrollbar-width: none; }
 html:root body.campus-ui #campus-main .cal-filters::-webkit-scrollbar { display: none; }
-html:root body.campus-ui #campus-main .cal-filters button { flex: none; gap: 8px; min-height: 40px; padding: 0 14px 0 12px; border: 1px solid var(--d-line); border-radius: 999px; background: var(--d-alt); font: 500 0.8125rem/1.2 var(--d-font); }
+html:root body.campus-ui #campus-main .cal-filters button { flex: none; gap: 8px; min-height: 40px; padding: 0 14px 0 12px; border: 1px solid var(--d-line); border-radius: 999px; background: color-mix(in srgb, var(--tone, transparent) 16%, var(--d-alt)); font: 500 0.8125rem/1.2 var(--d-font); }
 html:root body.campus-ui #campus-main .cal-filters .cp-icon { width: 16px; height: 16px; }
 html:root body.campus-ui #campus-main .cal-filters button[aria-pressed="false"] { border: 1px dashed var(--d-line-strong); background: transparent; }
 html:root body.campus-ui #campus-main .cal-filters .cal-show-all { padding-inline: 6px; border-color: transparent; background: transparent; font-weight: 600; }

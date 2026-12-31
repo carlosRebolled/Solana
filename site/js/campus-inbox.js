@@ -5,6 +5,7 @@ import { linkAddress } from './addresses.js';
 import { $, tr, esc, lang, getSession, onLanguage } from './ui.js';
 import { backend, account } from './data.js';
 import { api, isExpired, setUnread, tellOtherTabs, refreshAccount, INBOX_SEEN } from './backend.js';
+import { inTeam } from './campus-space.js';
 import { launchText } from './course-sale.js';
 import { dayKey } from './campus-activity.js';
 import { popsUp, popupGroup, popupsButton, setupPopups } from './campus-popups.js';
@@ -270,7 +271,7 @@ const nothing = (name) => {
         courses: tr('Aquí te avisaremos cuando abra un curso, haya clases nuevas o se emita un certificado.', 'We’ll let you know here when a course opens, there are new lessons or a certificate is issued.'),
         account: tr('Aquí verás tus compras, tus créditos y los cambios de tu cuenta.', 'Your purchases, credits and account changes will show up here.')
     }[name];
-    const link = { all: ['#catalog', tr('Ver el catálogo', 'Browse the catalog')], team: ['#chat', tr('Abrir el chat', 'Open the chat')] }[name];
+    const link = { all: inTeam() ? ['#courses', tr('Ver mis cursos', 'See my courses')] : ['#catalog', tr('Ver el catálogo', 'Browse the catalog')], team: ['#chat', tr('Abrir el chat', 'Open the chat')] }[name];
     return `<div class="inbox-state"><span class="inbox-state-icon" aria-hidden="true">${tools.icon(name === 'unread' ? 'check' : 'bell')}</span><p>${text}</p>${link ? `<a class="btn btn-outline btn-small" href="${link[0]}">${link[1]}</a>` : ''}</div>`;
 };
 

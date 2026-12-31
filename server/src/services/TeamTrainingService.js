@@ -4,7 +4,7 @@ import { badRequest, conflict, needsConfirmation, notFound } from '../lib/http.j
 import { lessonsOpen, schoolToday } from '../lib/courseSale.js';
 import { Course } from '../models/Course.js';
 import { OrganizationCourse } from '../models/OrganizationCourse.js';
-import { snapshot } from './TeamLifeService.js';
+import { send, snapshot } from './TeamLifeService.js';
 import { ensureQuota } from './TeamGrowthService.js';
 import { Organization } from '../models/Organization.js';
 import { notice, students } from './NotificationService.js';
@@ -62,6 +62,27 @@ export async function extend(env, { organization, course: courseId, person, due_
     if (!(await OrganizationCourse.setDue(env.DB, organization.id, courseId, person, dueOn))) throw notFound('Esa persona ya no tiene este curso asignado.');
     if (dueOn) await env.DB.batch(notice(env, { key: `team_due:${organization.id}:${person}:${courseId}:${dueOn}`, user: person, ...say.teamDue({ organization: organization.name, id: organization.id, course, dueOn }) }));
 }
+/** El día de cada clase, para todo el que tenga el curso. Se avisa una sola vez por curso y día, aunque se cambien varias. */
+export async function setLessonDates(env, { organization, course: courseId, dates }) {
+    const course = (await OrganizationCourse.track(env.DB, organization.id)).find((row) => row.course_id === courseId);
+    if (!course) throw notFound('Ese curso no está en la ruta de tu organización.');
+    const before = new Map((await OrganizationCourse.lessonDates(env.DB, organization.id)).filter((row) => row.course_id === courseId).map((row) => [row.id, row.due_on]));
+    if (dates.some((row) => !before.has(row.lesson))) throw notFound('Esa clase ya no está en el curso.');
+    const changed = dates.filter((row) => before.get(row.lesson) !== row.due_on);
+    if (!changed.length) return { changed: 0, people: 0 };
+    await env.DB.batch(changed.map((row) => OrganizationCourse.lessonDateStatement(env.DB, organization.id, courseId, row.lesson, row.due_on)));
+    const people = await OrganizationCourse.assignedTo(env.DB, organization.id, courseId);
+    const content = say.teamLessons({ organization: organization.name, course });
+    await send(env, people, (user) => notice(env, { key: `team_lessons:${organization.id}:${user}:${courseId}:${schoolToday()}`, user, course: courseId, ...content }));
+    return { changed: changed.length, people: people.length };
+}
+/** Las clases de cada curso de la ruta con su día: curso → [{ id, titleEs, titleEn, dueOn }]. */
+export async function lessonDates(env, id) {
+    const byCourse = new Map();
+    for (const row of await OrganizationCourse.lessonDates(env.DB, id)) byCourse.set(row.course_id, [...byCourse.get(row.course_id) ?? [], { id: row.id, ...titles(row), dueOn: row.due_on }]);
+    return byCourse;
+}
+
 // La fecha que le toca a una persona: la suya solo cuenta si le da más días que la del curso.
 const dueFor = (own, course) => (course && own > course ? own : course ?? null);
 

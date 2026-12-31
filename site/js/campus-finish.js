@@ -7,6 +7,7 @@ import { isForSale } from './data.js';
 import { photoAttrs } from './photos.js';
 import { creditsText } from './rewards.js';
 import { courseWork, examsLeft, titleOf } from './coursework.js';
+import { inTeam } from './campus-space.js';
 import { nextOnPaths, saleSummary } from './campus-trail.js';
 import { diplomaPreview, paintDiplomas } from './campus-papers.js';
 import { reviewBlock } from './campus-credits.js';
@@ -103,7 +104,7 @@ function stamps({ id, tools, moment }) {
 }
 function follow({ id, tools }) {
     const next = whatNext(tools.items(), id, tools.opensText);
-    if (!next) return `<div class="fin-next"><p class="fin-over">${tr('Y ahora', 'What’s next')}</p><strong>${tr('Repasa cuando quieras: tus clases y tus notas siguen aquí.', 'Come back to it any time: your lessons and notes stay here.')}</strong><a class="btn btn-outline btn-small" href="#catalog">${tr('Ver el catálogo', 'Browse the catalog')}</a></div>`;
+    if (!next) return `<div class="fin-next"><p class="fin-over">${tr('Y ahora', 'What’s next')}</p><strong>${tr('Repasa cuando quieras: tus clases y tus notas siguen aquí.', 'Come back to it any time: your lessons and notes stay here.')}</strong>${inTeam() ? `<a class="btn btn-outline btn-small" href="#courses">${tr('Ver mis cursos', 'See my courses')}</a>` : `<a class="btn btn-outline btn-small" href="#catalog">${tr('Ver el catálogo', 'Browse the catalog')}</a>`}</div>`;
     const { title } = courseText(next.course);
     return `<div class="fin-next"><img ${photoAttrs(next.course.image, '(max-width: 680px) 84vw, 20rem')} alt="" width="120" height="120">
         <div><p class="fin-over">${next.over}</p><strong>${esc(title)}</strong>${next.text ? `<small>${next.text}</small>` : ''}</div>

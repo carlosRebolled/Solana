@@ -91,7 +91,7 @@ html:root body.home-ui #main .card.home-course:nth-child(n+2) .card-badge { posi
 html:root body.home-ui #main .card.home-course:nth-child(n+2) .card-badge[data-state="soon"] { box-shadow: none; color: var(--d-muted); }
 html:root body.home-ui #main :is(.home-course, .editorial-card):nth-child(n+2) .fav-btn { top: 3px; right: 4px; left: auto; border-color: transparent; background: none; color: var(--d-muted); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html:root body.home-ui #main :is(.home-course, .editorial-card):nth-child(n+2) .fav-btn[aria-pressed="true"] { color: #ff8a8a; }
-html:root[data-theme="light"] body.home-ui #main :is(.home-course, .editorial-card):nth-child(n+2) .fav-btn[aria-pressed="true"] { color: #b3261e; }
+html:root:is([data-theme="light"], [data-theme="brown"]) body.home-ui #main :is(.home-course, .editorial-card):nth-child(n+2) .fav-btn[aria-pressed="true"] { color: #b3261e; }
 html:root body.home-ui #main .card.home-course:nth-child(n+2) h3 { grid-area: 2 / 2; font-size: min(1.125rem, 7vw); line-height: 1.3; }
 html:root body.home-ui #main .card.home-course:nth-child(n+2) .home-course-text { display: none; }
 html:root body.home-ui #main .home-course:nth-child(n+2) .home-course-stats { grid-area: 3 / 2; margin: 4px 0 0; }
@@ -146,7 +146,7 @@ html:root body.home-ui #main .home-preview-bar > span { display: none; }
 html:root body.home-ui #main .home-preview-bar > span:first-child { position: absolute; top: 8px; left: calc(50% - 30px); display: block; width: 60px; height: 15px; border-radius: 99px; background: var(--phone); }
 html:root body.home-ui #main .home-preview-bar em { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--d-text); font: 500 16px/1.2 var(--d-font-title); }
 html:root body.home-ui #main .home-preview-bar em::before { content: ""; width: 20px; height: 20px; background: url("../media/solara-flor.png") center / contain no-repeat; }
-html:root[data-theme="light"] body.home-ui #main .home-preview-bar em::before { filter: brightness(.45) saturate(1.4) hue-rotate(40deg); }
+html:root:is([data-theme="light"], [data-theme="brown"]) body.home-ui #main .home-preview-bar em::before { filter: var(--mark-tint); }
 html:root body.home-ui #main .home-preview-body { display: block; min-height: 0; }
 html:root body.home-ui #main .home-preview-main { gap: 8px; padding: 8px 14px 0; }
 html:root body.home-ui #main .home-preview-kicker { font-size: 12px; }

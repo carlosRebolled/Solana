@@ -7,7 +7,7 @@ import { demoTeams } from './demo-team.js';
 const KEY = 'solara-campus-space';
 const PERSONAL = 'personal';
 // Secciones que solo tienen sentido para quien dirige.
-const DIRECTOR = ['estudiantes', 'calificaciones', 'asignaciones', 'diplomas', 'avisos', 'informe', 'preparacion', 'asesoria', 'puestos', 'plan', 'manuales', 'competencias'];
+const DIRECTOR = ['estudiantes', 'calificaciones', 'asignaciones', 'fechas', 'diplomas', 'avisos', 'informe', 'preparacion', 'asesoria', 'puestos', 'plan', 'manuales', 'competencias'];
 
 /** Las organizaciones de la cuenta: { id, name, role }. En la demostración, dos de ejemplo. */
 export const teams = () => (backend ? account.organizations ?? [] : demoTeams());
@@ -22,6 +22,9 @@ export function space() {
     // Quien está en una organización llega a su campus; en la demostración se empieza por el personal.
     return teams().find((row) => row.id === chosen) ?? (backend ? directed() ?? teams()[0] ?? null : null);
 }
+/** En el campus del equipo, los cursos que asignó la organización; null en los demás espacios, donde no se separa nada. */
+export const campCourses = () => { const now = space(); return now?.role === 'staff' ? now.courses ?? null : null; };
+export const inTeam = () => space()?.role === 'staff';
 export const directs = () => space()?.role === 'director';
 
 export function enterSpace(id) {
@@ -37,7 +40,7 @@ export function followRoute({ view, rest }) {
         if (asked && asked.id !== space()?.id) enterSpace(asked.id);
         return;
     }
-    if (view !== 'organizacion') return;
+    if (!['organizacion', 'mensajes', 'ideas'].includes(view)) return;
     const team = teams().find((row) => row.id === rest[0]);
     if (team) { if (team.id !== space()?.id) enterSpace(team.id); } else if (!rest[0] && !space() && teams().length) enterSpace((directed() ?? teams()[0]).id);
 }

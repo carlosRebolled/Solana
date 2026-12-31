@@ -22,17 +22,17 @@ export const sign = (name) => icon(name);
 
 // Ícono, nombre, grupo de la leyenda y color de cada tipo de fecha: el color nunca es la única señal.
 export const KINDS = {
-    launch: ['book', () => tr('Abre el curso', 'Course opens'), 'courses', 'lime'], estimate: ['clock', () => tr('Fecha estimada', 'Estimated date'), 'courses', 'lime'],
-    enrolled: ['cap', () => tr('Matrícula', 'Enrollment'), 'courses', 'lime'], certificate: ['award', () => tr('Certificado', 'Certificate'), 'courses', 'lime'],
-    team: ['megaphone', () => tr('Aviso del equipo', 'Team notice'), 'team', 'lime'],
+    launch: ['book', () => tr('Abre el curso', 'Course opens'), 'courses', 'course'], estimate: ['clock', () => tr('Fecha estimada', 'Estimated date'), 'courses', 'course'],
+    enrolled: ['cap', () => tr('Matrícula', 'Enrollment'), 'courses', 'course'], certificate: ['award', () => tr('Certificado', 'Certificate'), 'courses', 'course'],
+    team: ['megaphone', () => tr('Aviso del equipo', 'Team notice'), 'team', 'notice'],
     plan: ['flag', () => tr('Tu plan de estudio', 'Your study plan'), 'plan', 'plan'], goal: ['target', () => tr('Tu meta', 'Your goal'), 'plan', 'plan'],
-    assignment: ['task', () => tr('Entrega de tarea', 'Assignment due'), 'tasks', 'coral'], ready: ['flag', () => tr('Lista de preparación', 'Preparation checklist'), 'tasks', 'coral'], due: ['flag', () => tr('Fecha límite del curso', 'Course due date'), 'tasks', 'coral'], call: ['call', () => tr('Llamada con el equipo', 'Call with the team'), 'calls', 'sky'],
+    assignment: ['task', () => tr('Entrega de tarea', 'Assignment due'), 'tasks', 'coral'], ready: ['flag', () => tr('Lista de preparación', 'Preparation checklist'), 'tasks', 'coral'], lesson: ['book', () => tr('Clase por ver', 'Lesson to watch'), 'tasks', 'coral'], due: ['flag', () => tr('Fecha límite del curso', 'Course due date'), 'tasks', 'coral'], call: ['call', () => tr('Llamada con el equipo', 'Call with the team'), 'calls', 'sky'],
     note: ['notes', () => tr('Nota', 'Note'), 'mine', 'sand'], event: ['calendar', () => tr('Evento', 'Event'), 'mine', 'sage'], todo: ['todo', () => tr('Pendiente', 'To-do'), 'mine', 'lilac'],
     outing: ['outing', () => tr('Salida de campo', 'Field outing'), 'mine', 'sage']
 };
 export const GROUPS = {
     mine: ['notes', 'sand', () => tr('Lo mío', 'Mine')], tasks: ['task', 'coral', () => tr('Tareas', 'Assignments')], calls: ['call', 'sky', () => tr('Llamadas', 'Calls')],
-    team: ['megaphone', 'lime', () => tr('Avisos', 'Notices')], courses: ['book', 'lime', () => tr('Cursos', 'Courses')],
+    team: ['megaphone', 'notice', () => tr('Avisos', 'Notices')], courses: ['book', 'course', () => tr('Cursos', 'Courses')],
     plan: ['flag', 'plan', () => tr('Mi plan', 'My plan')], studied: ['check', 'studied', () => tr('Estudiaste', 'Studied')]
 };
 export const isOwn = (event) => Boolean(event.entry);
@@ -69,7 +69,7 @@ export const card = (event) => `<li><button type="button" class="cal-card" ${att
 const repeats = (entry) => (entry.repeat ? (entry.repeat === 'week' ? tr('cada semana', 'every week') : tr('cada mes', 'every month')) : '');
 export const icsButton = (id, title, brief) => (brief ? `<button class="campus-icon-btn" type="button" data-ics="${esc(id)}" data-key="ics:${esc(id)}" title="${tr('A mi calendario', 'Add to my calendar')}" aria-label="${tr('A mi calendario', 'Add to my calendar')}: ${esc(title)}">${icon('download')}</button>`
     : `<button class="campus-link-btn" type="button" data-ics="${esc(id)}" data-key="ics:${esc(id)}">${icon('download')} ${tr('A mi calendario', 'Add to my calendar')}<span class="sr-only">: ${esc(title)}</span></button>`);
-const goLabel = (event) => (event.kind === 'plan' ? tr('Ir a clases', 'Go to lessons') : event.kind === 'assignment' ? (event.done ? tr('Ver entrega', 'View submission') : tr('Abrir tarea', 'Open assignment')) : event.kind === 'call' ? tr('Ver llamada', 'View call') : event.kind === 'outing' ? tr('Abrir página', 'Open page') : tr('Abrir', 'Open'));
+const goLabel = (event) => (event.kind === 'plan' ? tr('Ir a clases', 'Go to lessons') : event.kind === 'assignment' ? (event.done ? tr('Ver entrega', 'View submission') : tr('Abrir tarea', 'Open assignment')) : event.kind === 'lesson' ? tr('Ver la clase', 'Watch the lesson') : event.kind === 'call' ? tr('Ver llamada', 'View call') : event.kind === 'outing' ? tr('Abrir página', 'Open page') : tr('Abrir', 'Open'));
 const openLink = (event, brief) => (!event.href ? '' : brief ? `<a class="campus-icon-btn" href="${esc(event.href)}" title="${goLabel(event)}" aria-label="${goLabel(event)} ${esc(event.title)}">${icon('chevronRight')}</a>`
     : `<a class="campus-more" href="${esc(event.href)}">${goLabel(event)}<span class="sr-only"> ${esc(event.title)}</span></a>`);
 // Entrar a la llamada: solo si el equipo ya puso la dirección, es segura y la llamada no terminó.
@@ -82,7 +82,7 @@ export function row(event, { brief = false, when = '', courseTitle = () => '', e
     const ref = entry ? `${esc(entry.id)}|${event.date}` : '';
     const late = event.late && !event.done;
     // Lo corto (el curso de una tarea, los minutos de una sesión) va en el mismo renglón.
-    const inline = event.kind === 'assignment' || event.kind === 'plan';
+    const inline = event.kind === 'assignment' || event.kind === 'lesson' || event.kind === 'plan';
     const facts = [event.at ? `<time datetime="${event.at.toISOString()}">${span(event)}</time>` : '', event.done && event.kind === 'assignment' ? tr('Entregada', 'Submitted') : '', late ? `<span class="cal-late">${tr('Fuera de fecha', 'Late')}</span>` : '', when, entry ? repeats(entry) : '', entry?.course ? esc(courseTitle(entry.course)) : '', inline ? esc(event.text) : ''].filter(Boolean);
     const mark = event.kind === 'todo'
         ? `<button class="cal-check" type="button" role="checkbox" aria-checked="${Boolean(event.done)}" data-cal-done="${ref}" data-key="done:${ref}" aria-label="${tr('Hecho', 'Done')}: ${esc(event.title)}">${icon('tick')}</button>`

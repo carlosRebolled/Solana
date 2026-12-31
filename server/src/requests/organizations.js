@@ -77,6 +77,12 @@ export function prospectRequest(body) {
 }
 
 export const dueRequest = (body) => ({ person: text(body.person, { field: 'person', max: 100, required: true }), due_on: isoDate(body.due_on, { field: 'due_on' })?.slice(0, 10) ?? null });
+// El día de una o varias clases de un curso; sin día, se quita el que tenía.
+const MAX_LESSONS = 200;
+export function lessonDatesRequest(body) {
+    if (!Array.isArray(body.dates) || !body.dates.length || body.dates.length > MAX_LESSONS) throw badRequest('Elige al menos una clase.', { field: 'dates' });
+    return [...new Map(body.dates.map((row) => { const lesson = text(row?.lesson, { field: 'lesson', max: 100, required: true }); return [lesson, { lesson, due_on: isoDate(row.due_on, { field: 'due_on' })?.slice(0, 10) ?? null }]; })).values()];
+}
 export const taskRequest = (body) => ({ title: text(body.title, { field: 'title', min: 3, max: 120, required: true }), due_on: isoDate(body.due_on, { field: 'due_on' })?.slice(0, 10) ?? null, group: group(body.group), checked_by: bool(body.in_person) ? 'director' : 'self' });
 export const markRequest = (body) => bool(body.done);
 const caseBody = (body) => text(body.body, { field: 'body', min: 2, max: 3000, required: true });

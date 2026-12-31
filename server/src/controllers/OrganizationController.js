@@ -4,12 +4,12 @@ import { audit } from '../lib/audit.js';
 import { requireUser } from '../lib/auth.js';
 import { directorOf, memberOf } from '../policies/OrganizationPolicy.js';
 import * as organizations from '../services/OrganizationService.js';
-import { assign, extend } from '../services/TeamTrainingService.js';
+import { assign, extend, setLessonDates } from '../services/TeamTrainingService.js';
 import * as advice from '../services/AdviceService.js';
 import * as consents from '../services/ConsentService.js';
 import { guardianRequest, signatureRequest } from '../requests/consents.js';
 import * as life from '../services/TeamLifeService.js';
-import { answerRequest, assignRequest, caseDecisionRequest, caseMessageRequest, caseRequest, congratsRequest, dueRequest, groupRequest, helpRequest, inviteRequest, joinRequest, markRequest, memberRequest, noteRequest, remindRequest, seasonRequest, taskRequest } from '../requests/organizations.js';
+import { answerRequest, assignRequest, caseDecisionRequest, caseMessageRequest, caseRequest, congratsRequest, dueRequest, groupRequest, helpRequest, inviteRequest, joinRequest, lessonDatesRequest, markRequest, memberRequest, noteRequest, remindRequest, seasonRequest, taskRequest } from '../requests/organizations.js';
 
 const originOf = (request) => new URL(request.url).origin;
 
@@ -110,6 +110,14 @@ export async function extendDue(request, env, { id, course }) {
     await extend(env, { organization, course, ...data });
     await audit(env, request, user, 'organization.extend', id, { course, person: data.person, due_on: data.due_on });
     return json({ ok: true });
+}
+
+export async function saveLessonDates(request, env, { id, course }) {
+    const user = await requireUser(env, request);
+    const { organization } = await directorOf(env, user, id);
+    const result = await setLessonDates(env, { organization, course, dates: lessonDatesRequest(await readJson(request)) });
+    if (result.changed) await audit(env, request, user, 'organization.lessons', id, { course, lessons: result.changed });
+    return json({ ok: true, ...result });
 }
 
 export async function createNote(request, env, { id }) {

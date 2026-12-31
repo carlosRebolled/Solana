@@ -38,6 +38,8 @@ test.describe('inicio', () => {
         await expect(page.locator('.campus-hello .has-plate .btn')).toHaveAttribute('href', '#catalog');
         await expect(page.locator('.home-main .reco-card').first()).toBeVisible();
         await expect(page.locator('.home-steps li')).toHaveCount(4);
+        // Se dice cuántas van con palabras: «1/4» parecía el número de una pantalla que hay que deslizar.
+        await expect(page.locator('.home-steps .steps-done')).toHaveText(/^(\d de 4 tareas completadas|\d of 4 tasks completed)$/);
         await expect(page.locator('.campus-side-courses')).toBeHidden();
         expect(await columnsGap(page)).toBeLessThan(2);
     });

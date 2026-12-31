@@ -1,19 +1,24 @@
 // Demostración: un campamento de ejemplo para ver el campus de dirección y el del equipo sin servidor. Los datos son inventados, viven en
 // la memoria de la página y vuelven a empezar al recargarla. `demoTeamApi` responde lo mismo que /api/me/organizations.
 import { tr } from './ui.js';
+import { courses, englishCourses } from './data.js';
+import { demoTalk, demoUnread } from './demo-talk.js';
 
 const DIRECTOR = 'demo-direccion';
 const STUDENT = 'demo-equipo';
 const NAME = 'Oak Camp';
 const at = (days) => new Date(Date.now() + days * 864e5).toISOString();
-const dayIn = (days) => at(days).slice(0, 10);
+// El día de Costa Rica, como el del servidor: de noche, el día UTC ya es el siguiente.
+const dayIn = (days) => new Date(Date.now() - 6 * 36e5 + days * 864e5).toISOString().slice(0, 10);
 
-export const demoTeams = () => [{ id: DIRECTOR, name: NAME, role: 'director' }, { id: STUDENT, name: NAME, role: 'staff' }];
+export const demoTeams = () => [{ id: DIRECTOR, name: NAME, role: 'director', courses: [] }, { id: STUDENT, name: NAME, role: 'staff', courses: ['campo', 'sendero'] }];
 
 const TITLES = { campo: ['Fundamentos de trabajo de campo', 'Fieldwork fundamentals'], sendero: ['Lectura del paisaje', 'Reading the landscape'], biodiversidad: ['Observación de biodiversidad', 'Observing biodiversity'] };
 const WORKS = { campo: [['Examen final', 'Final exam', 'quiz'], ['Bitácora de campo', 'Field logbook', 'field']], sendero: [['Examen final', 'Final exam', 'quiz']], biodiversidad: [['Examen final', 'Final exam', 'quiz'], ['Lista de especies', 'Species list', 'field']] };
 const title = ([titleEs, titleEn]) => ({ titleEs, titleEn });
-const courseOf = (id, everyone, dueOn) => ({ id, ...title(TITLES[id]), lessons: 2, everyone, dueOn });
+// Las clases del catálogo de ejemplo, con el día que les puso quien dirige (o ninguno).
+const planFor = (id, days) => (courses.find((course) => course.id === id)?.lessons ?? []).map(([titleEs], index) => ({ id: `${id}-${index + 1}`, titleEs, titleEn: englishCourses[id]?.[2]?.[index]?.[0] ?? titleEs, dueOn: days[index] === undefined ? null : dayIn(days[index]) }));
+const courseOf = (id, everyone, dueOn, days = []) => ({ id, ...title(TITLES[id]), lessons: 2, everyone, dueOn, plan: planFor(id, days) });
 
 // `grades`: una por tarea; null si falta entregarla.
 function row(course, done, grades = [], { late = false, days = -3, topics = [], folio = null } = {}) {
@@ -27,7 +32,7 @@ function row(course, done, grades = [], { late = false, days = -3, topics = [], 
 const person = (id, name, joined, courses, extra = {}) => ({ id: `demo-${id}`, name, email: `${id}@example.com`, role: 'staff', seat: true, joinedAt: at(joined), courses, ...extra });
 
 const team = {
-    track: [courseOf('campo', true, dayIn(-2)), courseOf('sendero', false, dayIn(5)), courseOf('biodiversidad', false, null)],
+    track: [courseOf('campo', true, dayIn(-2), [-9, -4]), courseOf('sendero', false, dayIn(5), [1, 4]), courseOf('biodiversidad', false, null)],
     members: [
         person('direccion', 'James Mitchell', -60, [], { role: 'director', seat: false }),
         person('hannah', 'Hannah Reed', -40, [row('campo', 2, [94, 90], { days: -6, folio: 'SFS-DEMO-CAMP' }), row('sendero', 1, [], { days: -1 })]),
@@ -82,7 +87,7 @@ function plan(method, part, id, what, body) {
     if (part === 'next-season') {
         const days = team.seasonOn ? Math.round((Date.parse(body.season_on) - Date.parse(team.seasonOn)) / 864e5) : 0;
         const move = (day) => (day ? new Date(Date.parse(day) + days * 864e5).toISOString().slice(0, 10) : day);
-        for (const course of team.track) course.dueOn = move(course.dueOn);
+        for (const course of team.track) { course.dueOn = move(course.dueOn); for (const lesson of course.plan) lesson.dueOn = move(lesson.dueOn); }
         for (const entry of checklist) { entry.dueOn = move(entry.dueOn); entry.done.clear(); }
         for (const member of team.members) member.returning = true;
         team.seasonOn = body.season_on;
@@ -134,6 +139,10 @@ function own(items) {
     return { ...mine, lessons: item?.total ?? 2, state: item?.status === 'done' ? 'finished' : item?.completed ? 'started' : 'new' };
 }
 
+// El estudiante de ejemplo empezó después, con sus propias fechas; si en la demostración se cambian las de un curso, ve las nuevas.
+const moved = new Set();
+const ownCourse = (id, dueOn, days) => ({ ...courseOf(id, true, dueOn, days), ...(moved.has(id) ? { plan: structuredClone(team.track.find((row) => row.id === id).plan) } : {}) });
+
 function change(method, [part, id, what, who], body, student) {
     if (part in LISTS || ['places', 'auto-remind', 'next-season'].includes(part)) return plan(method, part, id, what, body);
     if (part === 'subscription') { growth.subscription.current = method === 'DELETE' ? { ...growth.subscription.current, status: 'cancelled' } : { plan: body.plan, every: body.every, status: 'active', nextOn: dayIn(body.every === 'year' ? 365 : 91), pausesOn: null }; return {}; }
@@ -173,6 +182,12 @@ function change(method, [part, id, what, who], body, student) {
         return { people: people.length };
     }
     const member = team.members.find((entry) => entry.id === id);
+    if (part === 'courses' && what === 'lessons') {
+        const { plan } = team.track.find((entry) => entry.id === id);
+        for (const { lesson, due_on: dueOn } of body.dates) plan.find((entry) => entry.id === lesson).dueOn = dueOn;
+        moved.add(id);
+        return { changed: body.dates.length, people: team.members.filter((entry) => entry.courses.some((one) => one.course === id)).length };
+    }
     if (part === 'courses' && what === 'due') {
         const own = team.members.find((entry) => entry.id === body.person).courses.find((one) => one.course === id);
         Object.assign(own, { dueOn: body.due_on ?? undefined, extended: Boolean(body.due_on), late: !body.due_on && own.state !== 'finished' && team.track.find((entry) => entry.id === id).dueOn < dayIn(0) });
@@ -201,9 +216,10 @@ function change(method, [part, id, what, who], body, student) {
 const link = () => `${location.origin}${location.pathname}#organization/demo`;
 
 export async function demoTeamApi(method, path, body, items) {
-    const [, , , , id, ...rest] = path.split('/').map(decodeURIComponent);
+    const [, , , , id, ...rest] = path.split('?')[0].split('/').map(decodeURIComponent);
+    if (['messages', 'ideas'].includes(rest[0])) return structuredClone(demoTalk(method, rest, body, id === STUDENT));
     if (method !== 'GET') return change(method, rest, body, id === STUDENT);
-    if (id === STUDENT) { const mine = own(items); return { organization: { id, ...shared('staff'), joinedAt: at(-20), track: [courseOf('campo', true, dayIn(12)), courseOf('sendero', false, dayIn(30))], courses: [mine, row('sendero', 0)], seasonOn: team.seasonOn, endsOn: null, manuals: growthNow().manuals.map(({ readers, ...entry }) => ({ ...entry, read: ownManual })), requests: ownAsked, tasks: listFor('North cabin'), group: 'North cabin', crowd: { campo: { people: 7, finished: 5 }, sendero: { people: 5, finished: 2 } }, notices: team.notices.filter((notice) => !notice.group || notice.group === 'North cabin').map(({ people, ...notice }) => ({ ...said(notice), readAt: notice.id === 'demo-aviso' ? ownRead : at(0) })) } }; }
+    if (id === STUDENT) { const mine = own(items); return { organization: { id, unread: demoUnread(true), ...shared('staff'), joinedAt: at(-20), track: [ownCourse('campo', dayIn(12), [2, 9]), ownCourse('sendero', dayIn(30), [16, 23])], courses: [mine, row('sendero', 0)], seasonOn: team.seasonOn, endsOn: null, manuals: growthNow().manuals.map(({ readers, ...entry }) => ({ ...entry, read: ownManual })), requests: ownAsked, tasks: listFor('North cabin'), group: 'North cabin', crowd: { campo: { people: 7, finished: 5 }, sendero: { people: 5, finished: 2 } }, notices: team.notices.filter((notice) => !notice.group || notice.group === 'North cabin').map(({ people, ...notice }) => ({ ...said(notice), readAt: notice.id === 'demo-aviso' ? ownRead : at(0) })) } }; }
     if (id !== DIRECTOR) throw new Error(tr('En la demostración no hay invitaciones de verdad.', 'There are no real invitations in the demo.'));
-    return structuredClone({ organization: { id, ...shared('director'), joinedAt: at(-60), plan: 'professional', seats: 25, used: used(), endsAt: at(200), link: link(), courses: [], ...team, ...growthNow(), notices: team.notices.map(said), requests: askedFor(), tasks: listFor(), advice: adviceNow() } });
+    return structuredClone({ organization: { id, unread: demoUnread(false), ...shared('director'), joinedAt: at(-60), plan: 'professional', seats: 25, used: used(), endsAt: at(200), link: link(), courses: [], ...team, ...growthNow(), notices: team.notices.map(said), requests: askedFor(), tasks: listFor(), advice: adviceNow() } });
 }

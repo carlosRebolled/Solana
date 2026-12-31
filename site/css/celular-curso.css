@@ -186,7 +186,7 @@ html:root body.course-ui #main #related-courses .notify-btn { gap: 6px; min-heig
 html:root body.course-ui #main #related-courses .notify-box { width: 20px; height: 20px; background: none; color: inherit; }
 html:root body.course-ui #main #related-courses .fav-btn { top: 3px; right: 4px; left: auto; width: 44px; height: 44px; border-color: transparent; background: none; color: var(--d-muted); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html:root body.course-ui #main #related-courses .fav-btn[aria-pressed="true"] { color: #ff8a8a; }
-html:root[data-theme="light"] body.course-ui #main #related-courses .fav-btn[aria-pressed="true"] { color: #b3261e; }
+html:root:is([data-theme="light"], [data-theme="brown"]) body.course-ui #main #related-courses .fav-btn[aria-pressed="true"] { color: #b3261e; }
 
 /* ── El curso no existe, o no cargó ── */
 html:root body.course-ui #main .page-missing { overflow: visible; padding: 20px 0 32px; background: var(--d-bg); }

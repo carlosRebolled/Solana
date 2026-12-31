@@ -11,10 +11,11 @@ export const OrganizationPlanning = {
     deleteManual: async (db, organizationId, id) => (await db.prepare('DELETE FROM organization_manuals WHERE id = ? AND organization_id = ?').bind(id, organizationId).run()).meta.changes > 0,
     readManual: async (db, organizationId, id, user, at) => (await db.prepare('INSERT INTO organization_manual_reads (manual_id, user_id, read_at) SELECT id, ?3, ?4 FROM organization_manuals WHERE id = ?1 AND organization_id = ?2 ON CONFLICT DO UPDATE SET read_at = read_at').bind(id, organizationId, user, at).run()).meta.changes > 0,
 
-    // La temporada siguiente: corre las fechas de los cursos y de la lista de preparación los mismos días, y deja la lista sin marcar.
+    // La temporada siguiente: corre las fechas de los cursos, de sus clases y de la lista de preparación los mismos días, y deja la lista sin marcar.
     nextSeasonStatements: (db, id, day, shift) => [
         db.prepare('UPDATE organizations SET season_on = ? WHERE id = ?').bind(day, id),
         db.prepare("UPDATE organization_courses SET due_on = date(due_on, ?2 || ' days') WHERE organization_id = ?1 AND due_on IS NOT NULL").bind(id, shift),
+        db.prepare("UPDATE organization_lesson_dates SET due_on = date(due_on, ?2 || ' days') WHERE organization_id = ?1").bind(id, shift),
         db.prepare('UPDATE organization_members SET returned = 1 WHERE organization_id = ? AND left_at IS NULL').bind(id),
         db.prepare('UPDATE organization_assignments SET due_on = NULL WHERE organization_id = ?').bind(id),
         db.prepare("UPDATE organization_tasks SET due_on = date(due_on, ?2 || ' days') WHERE organization_id = ?1 AND due_on IS NOT NULL").bind(id, shift),

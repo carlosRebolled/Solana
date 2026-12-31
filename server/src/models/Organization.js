@@ -40,8 +40,11 @@ export const Organization = {
     member: (db, id, userId) => db.prepare('SELECT * FROM organization_members WHERE organization_id = ? AND user_id = ?').bind(id, userId).first(),
 
     // Las organizaciones en las que está la persona, para el menú del campus.
+    // `courses`: los que esa organización le asignó; con ellos se arma «Mis cursos» de su campus del equipo.
     async forUser(db, userId) {
-        return (await db.prepare('SELECT o.id, o.name, m.role FROM organization_members m JOIN organizations o ON o.id = m.organization_id WHERE m.user_id = ? AND m.left_at IS NULL ORDER BY m.joined_at').bind(userId).all()).results;
+        const rows = (await db.prepare(`SELECT o.id, o.name, m.role, (SELECT json_group_array(a.course_id) FROM organization_assignments a WHERE a.organization_id = o.id AND a.user_id = m.user_id AND m.seat = 1 AND m.waiting = 0) AS courses
+            FROM organization_members m JOIN organizations o ON o.id = m.organization_id WHERE m.user_id = ? AND m.left_at IS NULL ORDER BY m.joined_at`).bind(userId).all()).results;
+        return rows.map((row) => ({ ...row, courses: JSON.parse(row.courses) }));
     },
 
     async members(db, id) {

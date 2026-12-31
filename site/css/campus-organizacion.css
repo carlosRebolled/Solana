@@ -64,5 +64,5 @@ html:root body.campus-ui.campus-waiting .campus-shell { grid-template-columns: m
 html:root body.campus-ui.campus-waiting :is(#campus-side, .campus-menu-btn, .campus-search, .campus-top-search, .campus-bell, .campus-user, .campus-help, .campus-crumbs, #campus-tabbar, .campus-top-back) { display: none !important; }
 html:root body.campus-ui.campus-waiting .campus-top-home { display: flex !important; align-items: center; gap: 0.625rem; color: var(--d-text); font: 500 1.25rem/1 var(--d-font-title); text-decoration: none; pointer-events: none; }
 html:root body.campus-ui.campus-waiting .campus-top-home img { width: 2rem; height: 2rem; object-fit: contain; }
-html:root[data-theme="light"] body.campus-ui.campus-waiting .campus-top-home img { filter: brightness(.45) saturate(1.4) hue-rotate(40deg); }
+html:root:is([data-theme="light"], [data-theme="brown"]) body.campus-ui.campus-waiting .campus-top-home img { filter: var(--mark-tint); }
 html:root body.campus-ui.campus-waiting .campus-main { width: 100%; max-width: 60rem; margin-inline: auto; }

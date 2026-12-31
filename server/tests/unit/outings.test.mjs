@@ -1,7 +1,7 @@
 // Salidas de campo: qué se guarda de cada página, sus cuentas, y cómo se unen dos dispositivos.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanOuting, cleanOutings, isBlank, minutesOf, lastVisit, openQuestion, placesOf, matches, recordOf, LIMITS, FULL, OUTINGS_KEY } from '../../../site/js/outing-rules.js';
+import { cleanOuting, cleanOutings, isBlank, minutesOf, lastVisit, openQuestion, placesOf, matches, recordOf, leavesOf, leafCount, cleanBooks, allBooks, bookOf, BOOKS_KEY, FIRST_BOOK, BOOK_NAME, LIMITS, MAX_PAGES, FULL, OUTINGS_KEY } from '../../../site/js/outing-rules.js';
 import { mergeState } from '../../src/lib/stateMerge.js';
 import { stateKey, MAX_STATE_BYTES } from '../../src/requests/site.js';
 
@@ -68,4 +68,42 @@ test('dos dispositivos: quedan las salidas de los dos y lo escrito en cada uno',
     // Borrada aquí y sin cambios allá: se va. Si allá cambió, se queda.
     assert.deepEqual(merge([base], [], [base]), []);
     assert.equal(merge([base], [], [outing({ seen: 'Charcos y barro' })]).length, 1);
+});
+
+test('hojas agregadas: las del final en blanco no se guardan, se buscan y se hojean en orden', () => {
+    const long = outing({ pages: [['Más garzas', ''], ['', ''], ['Al volver llovía', '¿Y mañana?'], ['', ' ']] });
+    assert.deepEqual(long.pages, [['Más garzas', ''], ['', ''], ['Al volver llovía', '¿Y mañana?']]);
+    assert.equal('pages' in outing({ pages: [['', '']] }), false);
+    assert.equal(outing({ pages: Array.from({ length: 40 }, () => ['x', '']) }).pages.length, MAX_PAGES);
+    assert.equal(isBlank(cleanOuting({ id: 'a', date: '2026-12-23', pages: [['algo', '']] })), false);
+    assert.equal(matches(long, 'llovia'), true);
+    const before = outing({ id: 'b', date: '2026-11-02' });
+    assert.deepEqual(leavesOf([long, before]).map(({ outing: { id }, leaf }) => `${id}${leaf}`), ['b0', 'b1', 'a0', 'a1', 'a2', 'a3']);
+    assert.equal(leafCount(before), 2, 'cada salida trae dos páginas, aunque la segunda siga en blanco');
+});
+
+test('cuadernos: cada salida dice en cuál está, y si ese ya no existe queda en el primero', () => {
+    const books = cleanBooks([{ id: 'aves', name: ' Aves ', otro: 1 }, { id: 'aves', name: 'Repetido' }, { id: '' }, null, { id: 'largo', name: 'x'.repeat(200) }]);
+    assert.deepEqual(books.map(({ id, name }) => [id, name.length]), [['aves', 4], ['largo', BOOK_NAME]]);
+    const inside = outing({ id: 'b', book: 'aves' });
+    assert.equal(inside.book, 'aves');
+    assert.equal(bookOf(inside, books), 'aves');
+    assert.equal(bookOf(outing({ book: 'borrado' }), books), FIRST_BOOK);
+    assert.equal(isBlank(cleanOuting({ id: 'a', date: '2026-12-23', book: 'aves' })), true, 'estar en un cuaderno no es haber escrito');
+    assert.deepEqual(allBooks(books, [inside]).map(({ id }) => id), ['aves', 'largo']);
+    assert.deepEqual(allBooks(books, [inside, outing()]).map(({ id }) => id), [FIRST_BOOK, 'aves', 'largo'], 'las de antes no se pierden de vista');
+    assert.deepEqual(allBooks([], []), []);
+});
+
+test('cuadernos creados en dos dispositivos a la vez: quedan los dos', () => {
+    assert.equal(stateKey(BOOKS_KEY), BOOKS_KEY);
+    const [one, two, three] = ['uno', 'dos', 'tres'].map((id) => ({ id, name: id }));
+    const merged = JSON.parse(mergeState(BOOKS_KEY, { base: JSON.stringify([one]), mine: JSON.stringify([{ ...one, name: 'Aves' }, two]), theirs: JSON.stringify([one, three]) }));
+    assert.deepEqual(merged.map(({ name }) => name).sort(), ['Aves', 'dos', 'tres']);
+});
+
+test('hojas agregadas en dos dispositivos a la vez: quedan las de los dos', () => {
+    const state = (pages) => JSON.stringify([outing({ pages })]);
+    const [merged] = JSON.parse(mergeState(OUTINGS_KEY, { base: state([['Una garza', '']]), mine: state([['Una garza\nDos patos', '']]), theirs: state([['Una garza', '¿Anida?'], ['Llovió', '']]) }));
+    assert.deepEqual(merged.pages, [['Una garza\nDos patos', '¿Anida?'], ['Llovió', '']]);
 });

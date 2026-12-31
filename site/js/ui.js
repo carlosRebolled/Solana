@@ -47,6 +47,8 @@ export function courseText(course) {
     const [title, description, lessons] = englishCourses[course.id];
     return lang() === 'en' ? { title, description, lessons } : course;
 }
+// Para el aviso de una foto que no cargó, que va en inglés (theme-init.js).
+if (typeof window !== 'undefined') window.solaraEnglishTitle = (title) => englishCourses[courses.find((course) => course.title === title)?.id]?.[0] ?? title;
 
 // Niveles de un curso: los mismos que se eligen en el panel.
 const LEVELS = { Inicial: ['Inicial', 'Beginner'], Intermedio: ['Intermedio', 'Intermediate'], Avanzado: ['Avanzado', 'Advanced'] };

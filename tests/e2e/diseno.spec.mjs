@@ -68,8 +68,8 @@ for (const theme of themes) {
             expect([after.color, after.background].join(), `${route} ${selector} cambia`).not.toBe([before.color, before.background].join());
             expect(after.text, `${route} ${selector} se lee`).toBeGreaterThanOrEqual(7);
         }
-        // El fondo es negro (o blanco, en Claro), no el verde de la marca.
-        expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--d-bg').trim())).toBe(theme === 'light' ? '#FFFFFF' : '#000000');
+        // El fondo es negro (o blanco, en Claro y en Café), no el verde de la marca.
+        expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--d-bg').trim())).toBe(['light', 'brown'].includes(theme) ? '#FFFFFF' : '#000000');
     });
 
     test(`alto contraste (${theme}): también en el campus, la clase y las ventanas`, async ({ page }) => {
@@ -113,8 +113,9 @@ for (const theme of themes) {
 test('estados: rojo, verde y naranja del manual, y en Claro oscurecidos para que se lean', async ({ page }) => {
     await page.goto('/catalog.html');
     const read = (theme) => page.evaluate((theme) => { document.documentElement.dataset.theme = theme; const s = getComputedStyle(document.documentElement); return ['danger', 'success', 'warning'].map((name) => s.getPropertyValue(`--d-${name}`).trim().toUpperCase()); }, theme);
-    for (const theme of ['dark', 'black', 'brown']) expect(await read(theme), theme).toEqual(['#F87171', '#4ADE80', '#FB923C']);
+    for (const theme of ['dark', 'black']) expect(await read(theme), theme).toEqual(['#F87171', '#4ADE80', '#FB923C']);
     expect(await read('light')).toEqual(['#B3261E', '#1B6E3C', '#9A4A0B']);
+    expect(await read('brown')).toEqual(['#9E2018', '#1C5A34', '#84400A']);
 });
 
 test('un campo con error se ve distinto de uno que solo está seleccionado', async ({ page }) => {

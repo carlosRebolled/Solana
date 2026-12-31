@@ -210,3 +210,34 @@ test('avance de un curso: atraso, terminado y examen sin aprobar', () => {
     assert.equal(see({ done: 0, assigned_at: '2026-12-15T12:00:00Z' }, '2026-12-10').late, false, 'a quien llegó después no se le cuenta atraso');
     assert.equal(see({ done: 0, lessons: 0 }, null).state, 'new');
 });
+
+test('quien dirige pone el día de cada clase: lo ve todo el equipo, se avisa una vez y corre con la temporada', async () => {
+    const { env, path, call, mine, assign, id } = await camp();
+    await assign('campo', { everyone: true });
+    const plan = async (who) => (await mine(who)).track.find((row) => row.id === 'campo').plan.map((row) => row.dueOn);
+    const [first, second] = (await mine()).track.find((row) => row.id === 'campo').plan;
+    const save = (dates, who = 'dora', course = 'campo') => call(who, 'PUT', `${path}/courses/${course}/lessons`, { dates });
+    assert.deepEqual(await plan('luz'), [null, null]);
+    assert.deepEqual(await save([{ lesson: first.id, due_on: '2099-12-01' }, { lesson: second.id, due_on: '2099-12-08' }]), { status: 200, ok: true, changed: 2, people: 2 });
+    for (const who of ['luz', 'teo', 'dora']) assert.deepEqual(await plan(who), ['2099-12-01', '2099-12-08'], who);
+    // Mover una deja las demás; el mismo día no se repite el aviso.
+    assert.equal((await save([{ lesson: second.id, due_on: '2099-12-10' }])).changed, 1);
+    assert.deepEqual(await plan('teo'), ['2099-12-01', '2099-12-10']);
+    assert.equal((await one(env, "SELECT COUNT(*) AS n FROM notifications WHERE event_key LIKE 'team_lessons:%'")).n, 2, 'un aviso por persona');
+    assert.deepEqual(await save([{ lesson: second.id, due_on: '2099-12-10' }]), { status: 200, ok: true, changed: 0, people: 0 });
+    // Solo quien dirige, con clases de ese curso y días de verdad.
+    assert.equal((await save([{ lesson: first.id, due_on: null }], 'luz')).status, 403);
+    assert.equal((await save([{ lesson: 'otra', due_on: '2099-12-01' }])).status, 404);
+    assert.equal((await save([{ lesson: first.id, due_on: '2099-12-01' }], 'dora', 'otro')).status, 404);
+    assert.equal((await save([{ lesson: first.id, due_on: '2099-02-31' }])).status, 400);
+    assert.equal((await save([])).status, 400);
+    await call('dora', 'PUT', `${path}/season`, { season_on: '2099-06-01' });
+    assert.equal((await call('dora', 'POST', `${path}/next-season`, { season_on: '2099-06-11' })).status, 200);
+    assert.deepEqual(await plan('luz'), ['2099-12-11', '2099-12-20']);
+    await save([{ lesson: first.id, due_on: null }]);
+    assert.deepEqual(await plan('luz'), [null, '2099-12-20'], 'sin día, se quita');
+    // La cuenta dice qué cursos son del equipo; al sacar el curso de la ruta, sus fechas se borran.
+    assert.deepEqual((await call('luz', 'GET', '/api/me')).organizations[0].courses, ['campo']);
+    assert.equal((await call('jefa', 'PUT', `${PANEL}/${id}`, { ...PLAN, courses: ['otro'] }, { 'X-Solara-Confirm': '1' })).status, 200);
+    assert.equal((await one(env, 'SELECT COUNT(*) AS n FROM organization_lesson_dates')).n, 0);
+});

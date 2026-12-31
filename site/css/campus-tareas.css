@@ -13,7 +13,7 @@ html:root body.campus-ui .work-chip[data-tone="done"] { color: var(--d-accent); 
 html:root body.campus-ui .work-chip:is([data-tone="soon"], [data-tone="late"]) { color: var(--d-text); font-weight: 600; }
 html:root body.campus-ui .work-chip:is([data-tone="soon"], [data-tone="late"])::before { border-color: var(--w-warn); background: var(--w-warn); }
 html:root body.campus-ui { --w-warn: #EBB66E; }
-html:root[data-theme="light"] body.campus-ui { --w-warn: #9A4A1C; }
+html:root:is([data-theme="light"], [data-theme="brown"]) body.campus-ui { --w-warn: #9A4A1C; }
 
 /* ── #assignments ── */
 html:root body.campus-ui .work-groups { display: grid; gap: 1.25rem; }
@@ -122,7 +122,7 @@ html:root body.campus-ui .hoja {
 }
 html:root[data-theme="light"] body.campus-ui .hoja { --h-paper: #FCFDF9; box-shadow: 0 0 0 1px var(--h-line), 0 16px 32px -24px rgb(0 80 68 / .5); }
 html:root[data-theme="black"] body.campus-ui .hoja { --h-ink: #1A1A1A; --h-soft: #4A4D45; --h-line: rgb(26 26 26 / .22); --h-tint: rgb(26 26 26 / .07); }
-html:root[data-theme="brown"] body.campus-ui .hoja { --h-paper: #F6EBDD; --h-ink: #2A2121; --h-soft: #5C4A3F; --h-line: rgb(42 33 33 / .22); --h-tint: rgb(42 33 33 / .07); }
+html:root[data-theme="brown"] body.campus-ui .hoja { --h-paper: #F4EADA; --h-ink: #302314; --h-soft: #5C4631; --h-line: rgb(48 35 20 / .22); --h-tint: rgb(48 35 20 / .06); }
 html:root body.campus-ui .hoja :focus-visible { outline-color: var(--h-ink); }
 html:root body.campus-ui .hoja [tabindex="-1"]:focus { outline: 0; }
 html:root body.campus-ui .hoja .cp-icon { width: 1.125em; height: 1.125em; }

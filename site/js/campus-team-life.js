@@ -124,7 +124,7 @@ export const chosenBar = (total, tools) => (!total ? '' : `<div class="dir-chose
     <button class="btn btn-outline btn-small" type="button" data-many="group">${tools.icon('user')} ${tr('Poner en un grupo', 'Put in a group')}</button><button class="btn btn-outline btn-small" type="button" data-many="write">${tools.icon('mail')} ${tr('Escribir correo', 'Write an email')}</button><button class="campus-link-btn" type="button" data-many="none">${tr('Quitar marcas', 'Clear selection')}</button></div>`);
 
 // Una ventana pequeña con un formulario. `done` recibe el formulario; si falla, el error se dice ahí mismo y no se pierde lo escrito.
-function smallDialog(title, body, action, done) {
+export function smallDialog(title, body, action, done) {
     const dialog = document.createElement('dialog');
     dialog.className = 'keys-dialog remind-dialog';
     dialog.setAttribute('aria-labelledby', 'small-title');

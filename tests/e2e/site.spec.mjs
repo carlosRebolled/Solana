@@ -940,8 +940,8 @@ test('pie: el cielo empieza con el color de lo que queda encima y se tiñe con e
         await page.locator('#site-footer .d-footer-art').waitFor();
         expect((await sky()).startsWith(`linear-gradient(${await above(selector)}`), `${route}: ${await sky()}`).toBe(true);
     }
-    // El horizonte nunca es blanco: toma un tono medio del modo (en Café, café) y sigue al modo elegido.
-    // La claridad sale de detrás del volcán y no forma una franja; en Claro el cielo es crema y no la lleva.
+    // El horizonte nunca es blanco: toma un tono medio del modo (en Café, arena) y sigue al modo elegido.
+    // La claridad sale de detrás del volcán y no forma una franja; en Claro y en Café el cielo es claro y no la lleva.
     const glow = () => page.locator('#site-footer .d-footer-art').evaluate((art) => { const { content, backgroundImage } = getComputedStyle(art, '::before'); return content === 'none' ? 'sin claridad' : backgroundImage; });
     await page.goto('/');
     expect(await sky()).not.toContain('rgb(255, 255, 255)');
@@ -950,8 +950,8 @@ test('pie: el cielo empieza con el color de lo que queda encima y se tiñe con e
     await expect.poll(sky).toContain('rgb(185, 205, 191)');
     expect(await glow()).toBe('sin claridad');
     await setTheme(page, 'Café');
-    await expect.poll(sky).toContain('rgb(116, 90, 69)');
-    expect(await glow()).toMatch(/^radial-gradient/);
+    await expect.poll(sky).toContain('rgb(207, 182, 143)');
+    expect(await glow()).toBe('sin claridad');
     // Se espera a que el cielo y el bloque de arriba terminen de cambiar.
     await expect.poll(async () => (await sky()).startsWith(`linear-gradient(${await above('.home-write-section')}`)).toBe(true);
     expect(await page.locator('#site-footer .d-footer-art img').evaluate((image) => getComputedStyle(image).filter)).toContain('sepia');
@@ -1297,7 +1297,7 @@ test('modos oscuro, negro, café y claro: se eligen en «Configuración», se re
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'black');
     await setTheme(page, 'Café');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'brown');
-    await expect.poll(background).toBe('rgb(42, 33, 33)');
+    await expect.poll(background).toBe('rgb(227, 211, 185)');
     await setTheme(page, 'Claro');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await expect.poll(background).not.toBe(dark);

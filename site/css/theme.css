@@ -18,7 +18,10 @@
 :root { --d-danger: #F87171; --d-success: #4ADE80; --d-warning: #FB923C; --d-field-line: #7FA897; }
 html:root[data-theme="light"] { --d-danger: #B3261E; --d-success: #1B6E3C; --d-warning: #9A4A0B; --d-field-line: #5F8079; }
 html:root[data-theme="black"] { --d-field-line: #7A7C76; }
-html:root[data-theme="brown"] { --d-field-line: #9A8878; }
+html:root[data-theme="brown"] { --d-danger: #9E2018; --d-success: #1C5A34; --d-warning: #84400A; --d-field-line: #846D50; }
+/* El logo es lima: en los modos claros se oscurece hacia el color de su acento. */
+:root { --mark-tint: brightness(.45) saturate(1.4) hue-rotate(40deg); }
+html:root[data-theme="brown"] { --mark-tint: brightness(.42) saturate(1.5) hue-rotate(-52deg); }
 
 /* Medidas y profundidad: las mismas en el sitio, el campus, la clase y el panel. */
 :root {
@@ -36,9 +39,9 @@ html:root[data-theme="brown"] { --d-field-line: #9A8878; }
     /* Sombra bajo un texto que va encima de una foto. */
     --d-scrim: linear-gradient(to top, rgba(0, 0, 0, .72), rgba(0, 0, 0, .38) 45%, transparent);
 }
-html:root[data-theme="light"] { --d-shine: rgba(255, 255, 255, .6); }
+html:root:is([data-theme="light"], [data-theme="brown"]) { --d-shine: rgba(255, 255, 255, .6); }
 
-:root:not([data-theme="light"]) {
+:root:not([data-theme="light"], [data-theme="brown"]) {
     color-scheme: dark;
     --natural-white: #005044;
     --deep-charcoal: #F3F5ED;
@@ -88,18 +91,18 @@ html:root[data-theme="light"] { --d-shine: rgba(255, 255, 255, .6); }
     --tint: color-mix(in srgb, #F3F5ED 10%, #005044);
     --edge: color-mix(in srgb, #F3F5ED 26%, #005044);
 }
-:root:not([data-theme="light"]) { background: #005044; }
-:root:not([data-theme="light"]) body { background: #005044; color: #F3F5ED; }
-:root:not([data-theme="light"]) ::selection { background: #D9EE92; color: #005044; }
+:root:not([data-theme="light"], [data-theme="brown"]) { background: #005044; }
+:root:not([data-theme="light"], [data-theme="brown"]) body { background: #005044; color: #F3F5ED; }
+:root:not([data-theme="light"], [data-theme="brown"]) ::selection { background: #D9EE92; color: #005044; }
 
 /* El lima del intercambio («bosque») es para acentos sobre fondo oscuro. Donde el diseño original
    usaba la lima como fondo de algo pequeño (marca, insignias), queda en bosque con texto claro. */
-:root:not([data-theme="light"]) img, :root:not([data-theme="light"]) video { color-scheme: light; }
-:root:not([data-theme="light"]) input, :root:not([data-theme="light"]) select, :root:not([data-theme="light"]) textarea { color-scheme: dark; }
+:root:not([data-theme="light"], [data-theme="brown"]) img, :root:not([data-theme="light"], [data-theme="brown"]) video { color-scheme: light; }
+:root:not([data-theme="light"], [data-theme="brown"]) input, :root:not([data-theme="light"], [data-theme="brown"]) select, :root:not([data-theme="light"], [data-theme="brown"]) textarea { color-scheme: dark; }
 
 /* Zonas que en el diseño original eran verde bosque con texto claro (encabezado, pie, banner y
    barra lateral del campus): conservan su paleta original, pero con el verde oscuro del sitio. */
-:root:not([data-theme="light"]) .site-footer, :root:not([data-theme="light"]) .top, :root:not([data-theme="light"]) .campus-side {
+:root:not([data-theme="light"], [data-theme="brown"]) .site-footer, :root:not([data-theme="light"], [data-theme="brown"]) .top, :root:not([data-theme="light"], [data-theme="brown"]) .campus-side {
     --natural-white: #F3F5ED;
     --deep-charcoal: #005044;
     --forest-green: #26332F;
@@ -114,21 +117,21 @@ html:root[data-theme="light"] { --d-shine: rgba(255, 255, 255, .6); }
     --earth: #E3C9A8;
     color: #F3F5ED;
 }
-:root:not([data-theme="light"]) .top { background: #005044; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #005044); }
-:root:not([data-theme="light"]) .site-footer, :root:not([data-theme="light"]) .campus-side { background: #26332F; }
-:root:not([data-theme="light"]) .site-footer { border-top: 1px solid color-mix(in srgb, #F3F5ED 14%, #005044); }
-:root:not([data-theme="light"]) .campus-nav a[aria-current="page"] { background: #D9EE92; color: #005044; }
+:root:not([data-theme="light"], [data-theme="brown"]) .top { background: #005044; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #005044); }
+:root:not([data-theme="light"], [data-theme="brown"]) .site-footer, :root:not([data-theme="light"], [data-theme="brown"]) .campus-side { background: #26332F; }
+:root:not([data-theme="light"], [data-theme="brown"]) .site-footer { border-top: 1px solid color-mix(in srgb, #F3F5ED 14%, #005044); }
+:root:not([data-theme="light"], [data-theme="brown"]) .campus-nav a[aria-current="page"] { background: #D9EE92; color: #005044; }
 
 /* Ventanas y paneles flotantes: un escalón más claro que el fondo, para que se distingan. */
-:root:not([data-theme="light"]) .ui dialog, :root:not([data-theme="light"]) dialog { background: color-mix(in srgb, #F3F5ED 7%, #005044); color: #F3F5ED; }
-:root:not([data-theme="light"]) .ui dialog::backdrop, :root:not([data-theme="light"]) dialog::backdrop { background: rgb(10 16 14 / .72); }
+:root:not([data-theme="light"], [data-theme="brown"]) .ui dialog, :root:not([data-theme="light"], [data-theme="brown"]) dialog { background: color-mix(in srgb, #F3F5ED 7%, #005044); color: #F3F5ED; }
+:root:not([data-theme="light"], [data-theme="brown"]) .ui dialog::backdrop, :root:not([data-theme="light"], [data-theme="brown"]) dialog::backdrop { background: rgb(10 16 14 / .72); }
 
 /* Panel de Ayuda: encabezado en el verde oscuro del sitio con texto claro (no texto claro sobre lima). */
-:root:not([data-theme="light"]) .help-header { background: #26332F; color: #F3F5ED; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #005044); }
-:root:not([data-theme="light"]) .ui .help-header h2, :root:not([data-theme="light"]) .help-header h2 { color: #F3F5ED; }
-:root:not([data-theme="light"]) .help-close { border-color: color-mix(in srgb, #F3F5ED 45%, #26332F); color: #F3F5ED; }
-:root:not([data-theme="light"]) .help-close:hover { background: color-mix(in srgb, #F3F5ED 10%, #26332F); }
-:root:not([data-theme="light"]) .help-panel { background: #005044; color: #F3F5ED; border-color: color-mix(in srgb, #F3F5ED 18%, #005044); }
+:root:not([data-theme="light"], [data-theme="brown"]) .help-header { background: #26332F; color: #F3F5ED; border-bottom: 1px solid color-mix(in srgb, #F3F5ED 14%, #005044); }
+:root:not([data-theme="light"], [data-theme="brown"]) .ui .help-header h2, :root:not([data-theme="light"], [data-theme="brown"]) .help-header h2 { color: #F3F5ED; }
+:root:not([data-theme="light"], [data-theme="brown"]) .help-close { border-color: color-mix(in srgb, #F3F5ED 45%, #26332F); color: #F3F5ED; }
+:root:not([data-theme="light"], [data-theme="brown"]) .help-close:hover { background: color-mix(in srgb, #F3F5ED 10%, #26332F); }
+:root:not([data-theme="light"], [data-theme="brown"]) .help-panel { background: #005044; color: #F3F5ED; border-color: color-mix(in srgb, #F3F5ED 18%, #005044); }
 
 /* Pie: datos de contacto en todas las páginas (también en el blog, que no carga ui.css) */
 .footer:has(.footer-contact-wrap) { flex-wrap: wrap; }
@@ -234,100 +237,70 @@ html:root[data-theme="black"] dialog.a11y-dialog {
     --a11y-accent-ink: #1A1A1A; --a11y-bg: #111111; --a11y-muted: color-mix(in srgb, #F3F5ED 78%, #111111); --a11y-line: color-mix(in srgb, #F3F5ED 22%, #111111);
 }
 
-/* Modo café (theme.js): el café oscuro (#2A2121) domina el fondo, el encabezado y las franjas; el café
-   suave (#3B2F2F) es el relleno de tarjetas, campos, paneles y ventanas; el pie y la barra del campus
-   van un tono más profundo (#231B1B). Texto crema cálido (#F6EBDD) y acento caramelo (#EBB66E) en
-   lugar de la lima. Las reglas del modo oscuro ya se aplican (no es «light»); aquí se cambian los colores. */
+/* Modo café (theme.js): descansado para la vista. Fondo arena (#E3D3B9), tarjetas un tono más claras (#EBDEC7), letra café oscura
+   (#302314) y un solo acento, terracota (#80361A). Es un modo claro: usa las reglas de ese modo (las que dicen «light» y «brown») y aquí
+   solo cambian los colores. Los de ui.css salen de los seis tonos de la marca; se repiten los que el panel escribe a mano (admin.css). */
 html:root[data-theme="brown"] {
-    --natural-white: #2A2121;
-    --deep-charcoal: #F6EBDD;
-    --forest-green: #EBB66E;
-    --forest: #EBB66E;
-    --color-background: #2A2121;
-    --color-section: #3B2F2F;
-    --color-band: color-mix(in srgb, #F6EBDD 4%, #3B2F2F);
-    --sage-green: #8C7461;
-    --sage: #8C7461;
-    --color-surface: #3B2F2F;
-    --color-surface-raised: color-mix(in srgb, #F6EBDD 7%, #3B2F2F);
-    --color-text-primary: #F6EBDD;
-    --color-text-secondary: color-mix(in srgb, #F6EBDD 88%, #2A2121);
-    --color-text-muted: color-mix(in srgb, #F6EBDD 80%, #2A2121);
-    --color-card-ink: #F6EBDD;
-    --color-accent: #EBB66E;
-    --color-accent-ink: #2A2121;
-    --color-accent-strong: color-mix(in srgb, #EBB66E 78%, #F6EBDD);
-    --color-focus: #EBB66E;
-    --color-border: color-mix(in srgb, #F6EBDD 26%, #2A2121);
-    --color-border-soft: color-mix(in srgb, #F6EBDD 16%, #2A2121);
-    --color-error-surface: color-mix(in srgb, #C9A47D 18%, #3B2F2F);
-    --color-sky: color-mix(in srgb, #A8CBB9 26%, #3B2F2F);
-    --color-sun: color-mix(in srgb, #C9A47D 28%, #3B2F2F);
-    --color-lime: color-mix(in srgb, #EBB66E 24%, #3B2F2F);
-    --color-leaf: color-mix(in srgb, #A8CBB9 20%, #3B2F2F);
-    --color-clay: color-mix(in srgb, #C9A47D 24%, #3B2F2F);
-    --ink: #F6EBDD;
-    --muted: color-mix(in srgb, #F6EBDD 80%, #2A2121);
-    --paper: #2A2121;
-    --line: color-mix(in srgb, #F6EBDD 18%, #2A2121);
-    --card: #3B2F2F;
-    --tint: color-mix(in srgb, #F6EBDD 6%, #3B2F2F);
-    --edge: color-mix(in srgb, #F6EBDD 26%, #2A2121);
-    background: #2A2121;
+    --natural-white: #E3D3B9;
+    --deep-charcoal: #302314;
+    --forest-green: #80361A;
+    --solar-lime: #D8BCA0;
+    --sage-green: #CDB48F;
+    --earth-brown: #7A5231;
+    --color-background: #E3D3B9;
+    --color-section: #DCCAAD;
+    --color-band: #D5BE9C;
+    --color-surface: #EBDEC7;
+    --color-surface-raised: #F1E6D3;
+    --color-text-primary: #302314;
+    --color-text-secondary: #43321F;
+    --color-text-muted: #4F3C28;
+    --color-card-ink: #302314;
+    --color-accent: #80361A;
+    --color-accent-ink: #F8EFDF;
+    --color-accent-strong: #6F2E14;
+    --color-focus: #80361A;
+    --color-border: #A1886A;
+    --color-border-soft: #C2AB88;
+    --color-hover: rgb(48 35 20 / .07);
+    --color-error: var(--d-danger);
+    --color-error-surface: color-mix(in srgb, #9E2018 12%, #EBDEC7);
+    --color-sky: #CDB48F;
+    --color-sun: #DDC3A2;
+    --color-lime: #D8BCA0;
+    --color-leaf: #D6C4A3;
+    --color-clay: #D3B391;
+    --color-moss: #C2A67E;
+    --shadow-soft: 0 1px 2px rgb(48 35 20 / .07), 0 6px 18px rgb(48 35 20 / .07);
+    --shadow-raised: 0 2px 4px rgb(48 35 20 / .07), 0 14px 32px rgb(48 35 20 / .12);
+    --ink: #302314;
+    --muted: #4F3C28;
+    --paper: #E3D3B9;
+    --line: #C2AB88;
+    --lime: #D8BCA0;
+    --forest: #80361A;
+    --sage: #CDB48F;
+    --earth: #7A5231;
+    --card: #EBDEC7;
+    --tint: #DCCAAD;
+    --edge: #A1886A;
+    background: #E3D3B9;
 }
-html:root[data-theme="brown"] body { background: #2A2121; color: #F6EBDD; }
-html:root[data-theme="brown"] ::selection { background: #EBB66E; color: #2A2121; }
-/* Encabezado, pie, banner y barra del campus. */
-html:root[data-theme="brown"] :is(.site-header, .site-footer, .promo-banner, .top, .campus-side) {
-    --natural-white: #F6EBDD;
-    --paper: #F6EBDD;
-    --deep-charcoal: #2A2121;
-    --ink: #2A2121;
-    --forest-green: #231B1B;
-    --forest: #231B1B;
-    --solar-lime: #EBB66E;
-    --lime: #EBB66E;
-    --sage-green: #CDB9A4;
-    --sage: #CDB9A4;
-    color: #F6EBDD;
-}
-html:root[data-theme="brown"] .top { background: #2A2121; border-bottom: 1px solid color-mix(in srgb, #F6EBDD 14%, #2A2121); }
-html:root[data-theme="brown"] .site-footer, html:root[data-theme="brown"] .campus-side { background: #231B1B; }
-html:root[data-theme="brown"] .site-footer { border-top: 1px solid color-mix(in srgb, #F6EBDD 14%, #2A2121); }
-html:root[data-theme="brown"] .campus-nav a[aria-current="page"] { background: #EBB66E; color: #2A2121; }
-html:root[data-theme="brown"] :is(.theme-toggle, .footer-write, .footer-link-btn, .theme-menu button):focus-visible { outline-color: #EBB66E; }
-/* Ventanas, paneles y menús: el café suave de relleno. */
-html:root[data-theme="brown"] .ui dialog, html:root[data-theme="brown"] dialog { background: #3B2F2F; color: #F6EBDD; }
-html:root[data-theme="brown"] .help-panel { background: #3B2F2F; color: #F6EBDD; border-color: color-mix(in srgb, #F6EBDD 18%, #3B2F2F); }
-html:root[data-theme="brown"] .help-header { background: #2A2121; color: #F6EBDD; border-bottom: 1px solid color-mix(in srgb, #F6EBDD 14%, #2A2121); }
-html:root[data-theme="brown"] .help-close { border-color: color-mix(in srgb, #F6EBDD 45%, #2A2121); }
-html:root[data-theme="brown"] .help-close:hover { background: color-mix(in srgb, #F6EBDD 10%, #2A2121); }
-html:root[data-theme="brown"] .theme-menu { border-color: color-mix(in srgb, #F6EBDD 22%, #3B2F2F); background: #3B2F2F; color: #F6EBDD; }
-html:root[data-theme="brown"] .theme-menu button[aria-checked="true"] { background: #EBB66E; color: #2A2121; }
+html:root[data-theme="brown"] body { background: #E3D3B9; color: #302314; }
+html:root[data-theme="brown"] ::selection { background: #80361A; color: #F8EFDF; }
+html:root[data-theme="brown"] :is(.theme-toggle, .theme-menu button):focus-visible { outline-color: #80361A; }
+html:root[data-theme="brown"] :is(.footer-write, .footer-link-btn):focus-visible { outline-color: #E9BE94; }
+/* Ventanas, paneles y menús: el tono de las tarjetas. */
+html:root[data-theme="brown"] .ui dialog, html:root[data-theme="brown"] dialog { background: #EBDEC7; color: #302314; }
+html:root[data-theme="brown"] .theme-menu { border-color: #C2AB88; background: #EBDEC7; color: #302314; }
+html:root[data-theme="brown"] .theme-menu button:hover { background: rgb(48 35 20 / .08); }
+html:root[data-theme="brown"] .theme-menu button[aria-checked="true"] { background: #80361A; color: #F8EFDF; }
 html:root[data-theme="brown"] dialog.a11y-dialog {
-    --a11y-bg: #3B2F2F; --a11y-ink: #F6EBDD; --a11y-muted: color-mix(in srgb, #F6EBDD 80%, #3B2F2F); --a11y-line: color-mix(in srgb, #F6EBDD 22%, #3B2F2F);
-    --a11y-accent: #EBB66E; --a11y-accent-ink: #2A2121;
+    --a11y-bg: #EBDEC7; --a11y-ink: #302314; --a11y-muted: #4F3C28; --a11y-line: #C2AB88; --a11y-accent: #80361A; --a11y-accent-ink: #F8EFDF;
 }
 html:root[data-theme="brown"] .sales-page {
-    --s-bg: #2A2121;
-    --s-surface: #3B2F2F;
-    --s-surface-2: color-mix(in srgb, #F6EBDD 7%, #3B2F2F);
-    --s-line: color-mix(in srgb, #F6EBDD 18%, #2A2121);
-    --s-text: #F6EBDD;
-    --s-muted: color-mix(in srgb, #F6EBDD 80%, #2A2121);
-    --s-accent: #EBB66E;
-    --s-accent-hover: color-mix(in srgb, #EBB66E 78%, #F6EBDD);
-    --s-accent-press: color-mix(in srgb, #EBB66E 84%, #2A2121);
-    --s-ink: #2A2121;
-}
-html:root[data-theme="brown"] .player-page {
-    --p-bg: #2A2121;
-    --p-panel: #3B2F2F;
-    --p-line: color-mix(in srgb, #F6EBDD 16%, #2A2121);
-    --p-text: #F6EBDD;
-    --p-muted: color-mix(in srgb, #F6EBDD 80%, #2A2121);
-    --p-accent: #EBB66E;
-    --p-ink: #2A2121;
+    --s-bg: #E3D3B9; --s-surface: #EBDEC7; --s-surface-2: #F1E6D3; --s-line: #C2AB88; --s-text: #302314; --s-muted: #4F3C28;
+    --s-accent: #80361A; --s-accent-hover: #6F2E14; --s-accent-press: #602E1A; --s-ink: #F8EFDF;
 }
 
 /* ── Misma línea visual en todas las páginas ──────────────────────────────────────────────────────
@@ -386,12 +359,14 @@ img[src$="/media/paisaje-irazu.jpg"], :is(.aula-stage, .pl-stage):not([data-star
     border: 1px solid var(--ask-line); border-radius: 1.5rem; background: var(--ask-bg); color: var(--ask-ink); box-shadow: 0 2.5rem 5.5rem -1.5rem rgb(0 0 0 / .6); text-align: start;
 }
 .ask::backdrop { background: rgb(6 18 15 / .6); backdrop-filter: blur(4px); }
-.ask-top { height: 4.75rem; background: #005044 url('../media/contornos.svg') 50% 38% / 130% auto; }
+/* La franja sale de los colores de cada modo: en negro es gris, en café es arena. */
+.ask-top { position: relative; height: 4.75rem; background: color-mix(in srgb, var(--ask-ink) 9%, transparent); }
+.ask-top::before { content: ""; position: absolute; inset: 0; background: var(--ask-mark); -webkit-mask: url('../media/contornos.svg') 50% 38% / 130% auto; mask: url('../media/contornos.svg') 50% 38% / 130% auto; }
 /* El aro del ícono hereda el fondo de la ventana, que cambia con cada tema. */
 /* flow-root: sin él, el margen negativo del ícono sube la caja entera y tapa media franja. */
 .ask-body { display: flow-root; position: relative; padding: 0 1.75rem 1.5rem; background: inherit; }
 .ask-icon { display: block; box-sizing: border-box; width: 4.25rem; height: 4.25rem; margin: -2.25rem 0 .625rem -.375rem; padding: .375rem; border-radius: 50%; background: inherit; }
-.ask-icon svg { box-sizing: border-box; display: block; width: 100%; height: 100%; padding: .8125rem; border-radius: 50%; background: #D9EE92; color: #005044; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ask-icon svg { box-sizing: border-box; display: block; width: 100%; height: 100%; padding: .8125rem; border-radius: 50%; background: var(--ask-mark); color: var(--ask-mark-ink); fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .ask[data-tone="danger"] .ask-icon svg { background: var(--ask-alarm); color: var(--ask-bg); }
 html:root .ask h2 { margin: 0; color: var(--ask-ink); font-size: 1.5rem; line-height: 1.2; text-wrap: balance; }
 html:root .ask p { margin: .625rem 0 0; color: color-mix(in srgb, var(--ask-soft) 65%, var(--ask-ink)); font-size: .9375rem; line-height: 1.55; text-wrap: pretty; overflow-wrap: anywhere; }

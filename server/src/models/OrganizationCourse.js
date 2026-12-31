@@ -53,6 +53,19 @@ export const OrganizationCourse = {
             AND EXISTS (SELECT 1 FROM organization_members m WHERE m.organization_id = ?1 AND m.user_id = ?3 AND m.left_at IS NULL AND m.seat = 1 AND m.waiting = 0)`).bind(id, course, userId, dueOn).run()).meta.changes > 0;
     },
 
+    // ---------- El día de cada clase ----------
+
+    // Las clases publicadas de los cursos de la ruta, en su orden, con el día que puso quien dirige.
+    async lessonDates(db, id) {
+        return (await db.prepare(`SELECT l.id, l.course_id, l.title_es, l.title_en, d.due_on FROM lessons l JOIN organization_courses t ON t.course_id = l.course_id AND t.organization_id = ?1
+            LEFT JOIN organization_lesson_dates d ON d.organization_id = ?1 AND d.lesson_id = l.id WHERE l.status = 'published' ORDER BY l.course_id, l.position`).bind(id).all()).results;
+    },
+    // Sin día, se quita. Solo guarda si la clase es de un curso que sigue en la ruta.
+    lessonDateStatement: (db, id, course, lesson, dueOn) => (dueOn
+        ? db.prepare(`INSERT INTO organization_lesson_dates (organization_id, course_id, lesson_id, due_on) SELECT t.organization_id, t.course_id, l.id, ?4 FROM organization_courses t JOIN lessons l ON l.course_id = t.course_id AND l.id = ?3
+            WHERE t.organization_id = ?1 AND t.course_id = ?2 ON CONFLICT (organization_id, lesson_id) DO UPDATE SET due_on = excluded.due_on`).bind(id, course, lesson, dueOn)
+        : db.prepare('DELETE FROM organization_lesson_dates WHERE organization_id = ? AND course_id = ? AND lesson_id = ?').bind(id, course, lesson)),
+
     // Deja los accesos como dice el equipo de ahora. Va al final de cualquier lote que cambie el equipo, la ruta o lo asignado: quien
     // ya tenía el curso por su cuenta lo conserva, y a quien sale se le quita solo el que le dio la organización.
     accessStatements: (db, id, at) => [

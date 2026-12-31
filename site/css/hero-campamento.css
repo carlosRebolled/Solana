@@ -8,7 +8,7 @@
     }
     /* El mismo fondo con que empieza el dibujo en cada modo de color (veil en js/arte-solara.js). */
     html:root[data-theme="black"]:not([data-a11y-colors="contrast"]) body.org-page .org-hero { background: #090C0A; }
-    html:root[data-theme="brown"]:not([data-a11y-colors="contrast"]) body.org-page .org-hero { background: #261B13; }
+    html:root[data-theme="brown"]:not([data-a11y-colors="contrast"]) body.org-page .org-hero { background: #E9DBC2; }
     html:root[data-theme="light"]:not([data-a11y-colors="contrast"]) body.org-page .org-hero { background: #F0F4EA; }
     html:root:not([data-a11y-colors="contrast"]) body.org-page {
         .camp-scene { position: absolute; inset: 0; display: block; clip-path: inset(0); }

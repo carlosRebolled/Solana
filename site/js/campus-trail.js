@@ -2,10 +2,13 @@
 // vienen del catálogo (data.js); aquí no se inventa ninguna.
 import { tr, t, lang, esc, courseText, price } from './ui.js';
 import { pathsForCourse, findCourse, isForSale, saleState } from './data.js';
+import { inTeam } from './campus-space.js';
 import { launchText } from './course-sale.js';
 
 // El curso que sigue en cada ruta empezada: { path, course, after }. `after` es el curso propio que va antes.
+// En el campus de un equipo no se ofrecen cursos: los pone la organización.
 export function nextOnPaths(items) {
+    if (inTeam()) return [];
     const list = items.flatMap((item) => pathsForCourse(item.id).map((path) => {
         const course = findCourse(path.courses[path.courses.indexOf(item.id) + 1]);
         return course && !course.archived && !items.some((entry) => entry.id === course.id) ? { path, course, after: item } : null;

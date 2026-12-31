@@ -18,7 +18,8 @@ import {
     readLog, lastWeek, recommendations, badges, clearActivity, dayKey, onLeave
 } from './campus-activity.js';
 import { signInLink, lessonsClosed, openingText, closedText, retiredCourse, videoProblem, fileSize } from './lesson-content.js';
-import { saveWaitingNote, refreshNotes, noteHint } from './notebook.js';
+import { saveWaitingNote, refreshNotes, noteHint, noteKey } from './notebook.js';
+import { hasNotes } from './note-pages.js';
 import { readProfile, saveProfile, displayName, initials, validEmail, countries, avatarColors, interestOptions, profileKey, avatarMarkup } from './profile.js';
 import { cropPhoto, photoProblem } from './photo-crop.js';
 import { accountSections, setupAccountUI, formChanged, unsavedForms } from './campus-account.js';
@@ -34,8 +35,8 @@ import { readFavorites, favoriteButton, postKey, loadPostTitles } from './favori
 import { photoAttrs, posterUrl } from './photos.js';
 import { showToast } from './toasts.js';
 import { ask, askUnsaved, guardLinks, submitAndWait } from './ask.js';
-import { organizationHome, waitingPage, waitingReady } from './campus-organization.js';
-import { directs, followRoute, paintSpace, setupSpaces, space, spaceName } from './campus-space.js';
+import { organizationCourses, organizationHome, organizationLessons, waitingPage, waitingReady } from './campus-organization.js';
+import { campCourses, directs, inTeam, followRoute, paintSpace, setupSpaces, space, spaceName } from './campus-space.js';
 import { UNIVERSITY, setupUniversity, requirementsList, sessionsCard } from './campus-university.js';
 import { planDraft, studyGoal } from './campus-calendar.js';
 import { imageText, making, pdfText, relay, signInHref } from './campus-kit.js';
@@ -306,10 +307,11 @@ function saveButton(id, { compact = false } = {}) {
 
 const saleTag = (course) => (!isForSale(course) ? tr('Próximamente', 'Coming soon') : saleState(course) === 'presale' ? saleLabel(course) : tr('Matrícula abierta', 'Enrollment open'));
 
-function recoCard({ course, because, path }) {
+// `extra`: en el campus del equipo, un curso que la organización no asignó ni pagó; la tarjeta lo dice.
+function recoCard({ course, because, path, extra = false }) {
     const text = courseText(course);
     return `<article class="reco-card">
-        <div class="campus-card-media"><img ${photoAttrs(course.image, '(max-width: 700px) 80vw, 375px')} alt="" width="320" height="180" loading="lazy"><span class="campus-tag" data-status="${isForSale(course) ? 'open' : 'soon'}"${saleTitleAttr(course)}>${saleTag(course)}</span></div>
+        <div class="campus-card-media"><img ${photoAttrs(course.image, '(max-width: 700px) 80vw, 375px')} alt="" width="320" height="180" loading="lazy"><span class="campus-tag" data-status="${isForSale(course) ? 'open' : 'soon'}"${saleTitleAttr(course)}>${extra ? tr('Extra opcional', 'Optional extra') : saleTag(course)}</span></div>
         <div class="reco-body">
             <div class="reco-head"><h3><a href="${catalogHref(course.id)}">${esc(text.title)}</a></h3>${saveButton(course.id, { compact: true })}</div>
             ${path ? `<p class="reco-why is-path">${tr('Sigue en tu ruta', 'Next on your path')} · <strong>${esc(t(path.title))}</strong></p>`
@@ -448,10 +450,23 @@ function paintNews(items = library()) {
 // Cursos para sugerir: los del mismo tema que se está estudiando o, a quien todavía no tiene ninguno, los que ya se pueden
 // comprar (si no hay, los que vienen).
 function suggestions(items, limit, skip = []) {
+    if (inTeam()) return []; // sus cursos los pone la organización
     if (items.length || unavailableCourses().length) return recommendations(items, limit, skip);
     const list = courses.filter((course) => !course.archived);
     const open = list.filter(isForSale);
     return (open.length ? open : list).slice(0, limit).map((course) => ({ course, because: null }));
+}
+// En el campus del equipo van aparte, al final de «Mis cursos»: cursos extra de Solara, que nadie tiene que llevar y que la organización no pagó.
+function extraCourses(items) {
+    const mine = new Set([...(space()?.courses ?? []), ...ownedEntries().map((entry) => entry.id)]);
+    const picks = recommendations(items, 12).filter(({ course }) => !mine.has(course.id) && isForSale(course)).slice(0, 3);
+    if (!picks.length) return '';
+    const name = esc(space().name);
+    return `<section class="team-extras" aria-labelledby="extras-title">
+            <div class="campus-section-head"><h2 id="extras-title">${tr('¿Quieres aprender más?', 'Want to learn more?')}</h2><a class="campus-more" href="#catalog">${tr('Ver todos los cursos extra', 'See all extra courses')} ${icon('arrow')}</a></div>
+            <p class="muted">${tr(`Cursos extra de Solara, por si deseas ampliar tu aprendizaje. <strong>Son opcionales</strong>: no son parte de tu formación en ${name} ni están incluidos en lo que pagó tu organización.`, `Extra Solara courses, in case you’d like to keep learning. <strong>They’re optional</strong>: they aren’t part of your training at ${name} or included in what your organization paid for.`)}</p>
+            <div class="reco-grid">${picks.map((pick) => recoCard({ ...pick, because: null, path: null, extra: true })).join('')}</div>
+        </section>`;
 }
 const suggestionsTitle = (picks) => (picks[0].because ? tr('Para ti', 'For you') : isForSale(picks[0].course) ? tr('Cursos con matrícula abierta', 'Courses open for enrollment') : tr('Cursos que vienen', 'Upcoming courses'));
 
@@ -485,8 +500,10 @@ function firstSteps(items) {
     ];
     const done = steps.filter(([ready]) => ready).length;
     return `<section class="campus-box home-steps" aria-labelledby="steps-title">
-            <div class="campus-section-head is-tight"><h2 id="steps-title">${tr('Primeros pasos', 'First steps')}</h2><span class="campus-count">${done}/${steps.length}</span></div>
-            <ol>${steps.map(([ready, title, text, href], index) => `<li data-done="${ready}"><span class="check-mark" aria-hidden="true">${ready ? icon('check') : index + 1}</span><div><a href="${href}">${title}</a>${ready ? `<span class="sr-only"> (${tr('listo', 'done')})</span>` : ''}<p class="muted">${text}</p></div></li>`).join('')}</ol>
+            <div class="campus-section-head is-tight"><h2 id="steps-title">${tr('Primeros pasos', 'First steps')}</h2></div>
+            <p class="steps-done">${tr(`${done} de ${steps.length} tareas completadas`, `${done} of ${steps.length} tasks completed`)}</p>
+            <span class="steps-meter" aria-hidden="true">${steps.map(([ready]) => `<i data-done="${ready}"></i>`).join('')}</span>
+            <ol>${steps.map(([ready, title, text, href], index) => `<li data-done="${ready}"><span class="check-mark" aria-hidden="true">${ready ? icon('check') : index + 1}</span><div><a href="${href}">${title}</a>${ready ? `<p class="steps-ready">${tr('Completada', 'Completed')}</p>` : `<p class="muted">${text}</p>`}</div></li>`).join('')}</ol>
         </section>`;
 }
 
@@ -668,7 +685,7 @@ function progressView(items) {
             ${items.length ? `<ul class="campus-course-bars">${[...items].sort(byStudy).map((item) => `<li class="campus-sub-box">
                 <div><p class="campus-eyebrow">${statusLabel(item.status)} · ${esc(schoolName(item.course))}</p>
                     <a href="${lessonHref(item.id, Math.max(item.next, 0))}"><strong>${esc(item.text.title)}</strong></a>
-                    <small>${doneOf(item)} ${item.total === 1 ? tr('completada', 'completed') : tr('completadas', 'completed')} · ${count(marks.filter((mark) => mark.course === item.id).length, 'marca', 'marcas', 'mark', 'marks')} · ${notes[item.id] ? tr('con notas', 'with notes') : tr('sin notas', 'no notes')}</small></div>
+                    <small>${doneOf(item)} ${item.total === 1 ? tr('completada', 'completed') : tr('completadas', 'completed')} · ${count(marks.filter((mark) => mark.course === item.id).length, 'marca', 'marcas', 'mark', 'marks')} · ${hasNotes(notes, item.id) ? tr('con notas', 'with notes') : tr('sin notas', 'no notes')}</small></div>
                 <div class="campus-course-total"><span>${tr('Avance total', 'Total progress')}</span><strong>${item.percent}%</strong><span class="cpl-bar" aria-hidden="true"><span style="width:${item.percent}%"></span></span></div>
             </li>`).join('')}</ul>` : emptyState({ icon: 'book', title: tr('Sin cursos por ahora', 'No courses for now'), text: tr('Cuando te matricules en un curso, verás aquí tu avance.', 'Once you enroll in a course, your progress shows up here.'), href: '#catalog', link: tr('Ver el catálogo', 'Browse the catalog') })}
         </section>
@@ -1068,7 +1085,8 @@ function courseView(items, id, requested) {
     const steps = lessonGuide(item.course, index);
     const files = item.course.files?.[index] ?? [];
     const done = item.done[index];
-    const note = readNotes()[item.id] ?? '';
+    const noteId = noteKey(item.id, index);
+    const note = readNotes()[noteId] ?? '';
     const prefs = readPrefs();
     const courseMarks = readMarks().filter((mark) => mark.course === item.id);
     const marks = courseMarks.filter((mark) => mark.lesson === index).sort((a, b) => a.time - b.time);
@@ -1181,7 +1199,7 @@ function courseView(items, id, requested) {
                         <div><dt>${tr('Video total', 'Total video')}</dt><dd id="ws-total">—</dd></div>
                         <div><dt>${tr('Docente', 'Teacher')}</dt><dd>${esc(teacherName(item.id))}</dd></div>
                     </dl>
-                    <p class="aula-links"><a class="link-arrow" href="${catalogHref(item.id)}">${tr('Ver la ficha del curso', 'View the course details')}</a></p>
+                    ${inTeam() ? '' : `<p class="aula-links"><a class="link-arrow" href="${catalogHref(item.id)}">${tr('Ver la ficha del curso', 'View the course details')}</a></p>`}
                 </section>
             </section>
         </div>
@@ -1220,9 +1238,9 @@ function courseView(items, id, requested) {
                 </form>`}
                 <ul class="mark-list" id="mark-list">${marks.map((mark) => markItem(mark, item)).join('')}</ul>
                 <p class="campus-quiet" id="mark-empty" ${marks.length ? 'hidden' : ''}>${closed ? tr('Podrás anotar minutos del video cuando abran las clases.', 'You will be able to note minutes of the video when the lessons open.') : tr('Todavía no hay notas en esta clase. Al escribir, el video se detiene.', 'No notes in this lesson yet. The video pauses while you write.')}</p>
-                <label class="ws-note-label" for="ws-note">${tr('Libreta del curso', 'Course notebook')}</label>
-                <textarea id="ws-note" data-note="${item.id}" rows="5" placeholder="${tr('Escribe lo que observaste en esta clase…', 'Write what you observed in this lesson…')}">${esc(note)}</textarea>
-                <p class="sheet-note-status" role="status" data-note-status="${item.id}">${noteHint()}</p>
+                <label class="ws-note-label" for="ws-note">${tr('Cuaderno de esta clase', 'Notebook for this lesson')}</label>
+                <textarea id="ws-note" data-note="${noteId}" rows="5" placeholder="${tr('Escribe lo que observaste en esta clase…', 'Write what you observed in this lesson…')}">${esc(note)}</textarea>
+                <p class="sheet-note-status" role="status" data-note-status="${noteId}">${noteHint()}</p>
             </section>
             ${sidePlate(index)}
             </div></div>
@@ -1549,10 +1567,12 @@ function renderSidebar(items, route) {
     const [top, bottom] = [side.getBoundingClientRect().top, side.querySelector('.campus-side-foot').getBoundingClientRect().top];
     if (here?.height && here.bottom > bottom - 8) side.scrollTop += here.bottom - bottom + 24;
     else if (here?.height && here.top < top) side.scrollTop -= top - here.top + 24;
-    $('campus-side-courses').innerHTML = items.map((item) => `<li><a href="${lessonHref(item.id, Math.max(item.next, 0))}" ${route.view === 'curso' && route.id === item.id ? 'aria-current="page"' : ''}>
+    const own = campCourses();
+    const listed = own ? items.filter((item) => own.includes(item.id)) : items;
+    $('campus-side-courses').innerHTML = listed.map((item) => `<li><a href="${lessonHref(item.id, Math.max(item.next, 0))}" ${route.view === 'curso' && route.id === item.id ? 'aria-current="page"' : ''}>
         <small>${opensText(item.course) || `${statusLabel(item.status)} · ${item.percent}%`}</small><span>${esc(item.text.title)}</span></a></li>`).join('');
     // Sin cursos no hay nada que seguir: el rótulo solo no dice nada.
-    $('campus-side-courses').parentElement.hidden = !items.length || directs();
+    $('campus-side-courses').parentElement.hidden = !listed.length || directs();
     $('campus-user').innerHTML = `${directs() ? '' : streakChip({ main: true }) + creditsChip({ main: true })}
         <a class="campus-user-link" href="#profile" ${accountLinkState()}>${avatar()}<span class="campus-user-name">${esc(userName())}</span><span class="sr-only"> · ${tr('Menú de la cuenta', 'Account menu')}</span><svg class="cp-icon campus-user-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></a>`;
     paintPhoneMenu({ avatar: avatar(), name: userName(), chips: directs() ? '' : streakChip() + creditsChip(), current: route.view === 'perfil' });
@@ -1599,14 +1619,16 @@ function render({ focus = false, refresh = true } = {}) {
     const items = library();
     const route = readRoute();
     followRoute(route);
-    // El inicio de una organización es otro que el del campus personal.
+    // El inicio de una organización es otro que el del campus personal, y «Mis cursos» de su equipo solo tiene los que le asignó.
     const teamHome = route.view === 'inicio' && space() ? organizationHome : null;
+    const teamPart = teamHome ?? (inTeam() ? { cursos: organizationCourses, tareas: organizationLessons }[route.view] : null);
     // Antes de dibujar: así el aviso de créditos o de un logro nuevo sale aunque la vista también los lea.
     checkCredits();
     announceBadges(items);
     const views = {
         inicio: teamHome ? () => teamHome.view(items, route) : homeView, cursos: coursesView, progreso: progressView, certificados: certificatesView, favoritos: favoritesView, perfil: profileView, creditos: creditsView, catalogo: catalogView, pagos: paymentsView,
-        chat: () => chatView(route, tools), notificaciones: inboxView, ...Object.fromEntries(Object.entries(UNIVERSITY).map(([name, section]) => [name, () => section.view(items, route, tools)]))
+        chat: () => chatView(route, tools), notificaciones: inboxView, ...Object.fromEntries(Object.entries(UNIVERSITY).map(([name, section]) => [name, () => section.view(items, route, tools)])),
+        ...(teamPart === organizationCourses ? { cursos: () => organizationCourses.view(items, route) + extraCourses(items) } : teamPart === organizationLessons ? { tareas: () => UNIVERSITY.tareas.view(items, route, { before: organizationLessons.view(items, route) }) } : {})
     };
     const typed = route.view === 'perfil' ? readDrafts() : [];
     $('campus-main').innerHTML = route.view === 'curso' ? courseView(items, route.id, route.lesson) : hubTabs(route.view) + views[route.view](items, route.id) + startHere(items, route);
@@ -1628,6 +1650,7 @@ function render({ focus = false, refresh = true } = {}) {
     if (route.view === 'chat') { chatReady(route, tools); callsReady(route); }
     if (route.view === 'notificaciones') inboxReady(route);
     if (!backend) checkInbox();
+    if (teamPart !== teamHome) teamPart?.ready();
     (teamHome ?? UNIVERSITY[route.view])?.ready?.(items, route, tools);
     paintPhoneTop(route, sectionNames());
     const routeKey = location.hash.split('/').slice(0, 3).join('/');

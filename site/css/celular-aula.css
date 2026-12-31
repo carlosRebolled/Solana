@@ -146,7 +146,7 @@
     html:root body.campus-ui.campus-aula #campus-main .aula-exercise { --e-paper: #F3F5ED; --e-ink: #005044; --e-line: rgb(0 80 68 / .17); --e-pencil: #8E3415; position: relative; padding: 20px 18px 10px 60px; border-radius: 6px; background: linear-gradient(to right, transparent 43px, color-mix(in srgb, var(--e-pencil) 45%, transparent) 0 44px, transparent 0), var(--e-paper); color: var(--e-ink); box-shadow: 0 1px 0 rgb(0 0 0 / .25), 0 16px 34px -22px rgb(0 0 0 / .6); }
     html:root[data-theme="light"] body.campus-ui.campus-aula #campus-main .aula-exercise { --e-paper: #FBFCF7; box-shadow: 0 0 0 1px rgb(0 80 68 / .2), 0 14px 30px -22px rgb(0 80 68 / .45); }
     html:root[data-theme="black"] body.campus-ui.campus-aula #campus-main .aula-exercise { --e-ink: #1A1A1A; --e-line: rgb(26 26 26 / .17); }
-    html:root[data-theme="brown"] body.campus-ui.campus-aula #campus-main .aula-exercise { --e-paper: #F6EBDD; --e-ink: #2A2121; --e-line: rgb(42 33 33 / .17); }
+    html:root[data-theme="brown"] body.campus-ui.campus-aula #campus-main .aula-exercise { --e-paper: #F4EADA; --e-ink: #302314; --e-line: rgb(48 35 20 / .18); }
     html:root body.campus-ui.campus-aula #campus-main .aula-exercise :is(h3, p, .campus-more) { color: var(--e-ink); }
     html:root body.campus-ui.campus-aula #campus-main .aula-exercise h3 { display: block; margin-bottom: 8px; }
     html:root body.campus-ui.campus-aula #campus-main .aula-exercise h3 svg { position: absolute; top: 22px; left: 11px; width: 22px; height: 22px; color: var(--e-pencil); }

@@ -30,15 +30,18 @@ const saved = (server) => JSON.parse(server.state[OUTINGS] ?? '[]');
 test('salidas: la primera vez se ve una página de ejemplo que no se guarda, y la nueva solo existe al escribir', { tag: '@esencial' }, async ({ page }) => {
     const server = await open(page, '#outings');
     await expect(page.locator('.book-tag')).toHaveText('Ejemplo');
-    await page.getByRole('link', { name: 'Anotar mi primera salida' }).click();
+    await page.locator('[data-example]').getByRole('button', { name: 'Comenzar mi cuaderno' }).click();
+    await expect(page.locator('.book-turn')).toContainText('Página 1 de 2');
     await expect(page.locator('#out-date')).toHaveValue('2026-12-23');
     await expect(page.locator('[data-out-status]')).toHaveText('Se guarda en tu cuenta mientras escribes.');
-    // Salir sin escribir no deja una página vacía.
+    // Salir sin escribir no deja una página vacía, pero el cuaderno queda y el ejemplo sigue a mano.
     await page.locator('.out-head a').click();
+    await expect(page.locator('.out-book:not(.is-new)')).toHaveText(/Mi cuaderno.*En blanco/s);
+    await page.getByText('Ver el ejemplo de cómo se llena').click();
     await expect(page.locator('.book-tag')).toBeVisible();
     expect(server.state[OUTINGS]).toBeUndefined();
 
-    await page.getByRole('link', { name: 'Anotar mi primera salida' }).click();
+    await page.locator('.out-book > a').click();
     await page.locator('#out-place').fill('Sendero <b>del río</b>');
     await page.locator('.book-sky label', { hasText: 'Lluvia' }).click();
     await page.locator('#out-seen').fill('Dos garzas.\nAgua clara.');
@@ -47,13 +50,13 @@ test('salidas: la primera vez se ve una página de ejemplo que no se guarda, y l
     await page.locator('[data-measure="1"]').fill('Ancho');
     await expect(page.locator('[data-measures] li')).toHaveCount(3); // siempre queda un renglón libre
     await expect(page.locator('[data-out-status]')).toHaveText('Guardada en tu cuenta.');
-    await expect(page.locator('#view-title')).toHaveText('Sendero <b>del río</b>');
     expect(saved(server)).toHaveLength(1);
     expect(saved(server)[0]).toMatchObject({ place: 'Sendero <b>del río</b>', weather: ['rain'], seen: 'Dos garzas.\nAgua clara.', measures: [['Garzas', '2'], ['Ancho', '']] });
     await page.reload();
     await expect(page.locator('#out-seen')).toHaveValue('Dos garzas.\nAgua clara.');
     await page.locator('.out-head a').click();
-    await expect(page.locator('.out-latest')).toContainText('Sendero <b>del río</b>');
+    await expect(page.locator('.out-book').first()).toContainText('Sendero <b>del río</b>');
+    await expect(page.locator('.out-book').first()).toContainText('2 páginas');
 });
 
 test('salidas: con teclado se llena una página y Enter no la envía', async ({ page }) => {
@@ -94,7 +97,7 @@ test('salidas: borrar pide confirmación y se puede deshacer', async ({ page }) 
     const server = await open(page, '#outings/rio', { state: { [OUTINGS]: four } });
     await answerAsk(page);
     await page.locator('[data-out-remove]').click();
-    await expect(page.locator('.out-latest')).toContainText('Parque');
+    await expect(page.locator('.out-shelf')).toContainText('Parque');
     await expect.poll(() => saved(server).map(({ id }) => id)).not.toContain('rio');
     await page.locator('[data-out-undo]').click();
     await expect(page.locator('#out-seen')).toHaveValue('Dos garzas en la orilla.');
@@ -166,7 +169,7 @@ test('salidas: en el teléfono y con letra grande no se corta nada', async ({ pa
         await page.evaluate((value) => { document.documentElement.style.fontSize = value; }, size);
         for (const hash of ['#outings', '#outings/rio']) {
             await page.evaluate((value) => { location.hash = value; }, hash);
-            await expect(page.locator(hash === '#outings' ? '.out-latest' : '.out-form')).toBeVisible();
+            await expect(page.locator(hash === '#outings' ? '.out-shelf' : '.out-form')).toBeVisible();
             expect(await overflow(page), `${hash} ${width} ${size}`).toBeLessThanOrEqual(0);
         }
     }
@@ -181,7 +184,8 @@ const note = (id, date, title, extra = {}) => ({ id, kind: 'note', title, date, 
 test('notas: solo se abre el cuaderno en marcha; el que está en blanco espera en una lista', async ({ page }) => {
     await open(page, '#notes', { state: progress('campo:0') });
     await expect(page.locator('.notes-book')).toHaveCount(1);
-    await expect(page.locator('#note-campo')).toBeVisible();
+    // Se abre en la clase que sigue: la 2.
+    await expect(page.locator('#note-campo-1')).toBeVisible();
     await page.locator('[data-notes-open="biodiversidad"]').click();
     await expect(page.locator('#note-biodiversidad')).toBeFocused();
     await expect(page.locator('#notes-blank')).toHaveCount(0);
@@ -286,4 +290,130 @@ test('salidas: salir apenas se termina de escribir no pierde lo último', async 
     await page.locator('#out-seen').fill('Lo último que escribí');
     await page.evaluate(() => { location.hash = '#home'; });
     await expect.poll(() => saved(server).find(({ id }) => id === 'rio')?.seen).toBe('Lo último que escribí');
+});
+
+test('salidas: el cuaderno se hojea entero y cada vez se le agregan dos páginas, como las del ejemplo', { tag: '@esencial' }, async ({ page }) => {
+    const server = await open(page, '#outings', { state: { [OUTINGS]: JSON.stringify([river, park]) } });
+    const turn = page.locator('.book-turn');
+    const next = page.getByRole('button', { name: 'Página siguiente' });
+    const back = page.getByRole('button', { name: 'Página anterior' });
+    // Lo anotado antes de tener varios cuadernos está en el primero, y se abre por la última salida.
+    await expect(page.locator('.out-book').first()).toContainText('4 páginas');
+    await page.locator('.out-book > a').click();
+    await expect(turn).toContainText('Página 3 de 4');
+    await expect(page.locator('#out-place')).toHaveValue('Sendero del río');
+    await next.click();
+    await expect(next).toBeDisabled();
+    await page.locator('#out-page-1-0').fill('Una nutria en la otra orilla.');
+    await expect.poll(() => saved(server).find(({ id }) => id === 'rio').pages).toEqual([['Una nutria en la otra orilla.', '']]);
+    await back.click();
+    await back.click();
+    await expect(turn).toContainText('Página 2 de 4'); // la otra salida, por su última página
+    await expect(back).toBeFocused();
+
+    // Dos páginas más: la de los datos y la de los renglones. No vuelve a la primera.
+    await page.getByRole('button', { name: 'Agregar 2 páginas' }).click();
+    await expect(turn).toContainText('Página 5 de 6');
+    await expect(page.locator('#out-place')).toBeFocused();
+    await expect(page.locator('#out-place')).toHaveValue('');
+    await page.keyboard.type('Playa');
+    await expect.poll(() => saved(server).map(({ place }) => place)).toContain('Playa');
+    await next.click();
+    await expect(turn).toContainText('Página 6 de 6');
+    await expect(page.locator('#out-page-1-0')).toBeVisible();
+    // Recargar no agrega otras ni pierde nada.
+    await page.reload();
+    await expect(turn).toContainText('Página 5 de 6');
+    await expect(page.locator('#out-place')).toHaveValue('Playa');
+    expect(saved(server)).toHaveLength(3);
+    // El PDF de una salida lleva sus dos páginas.
+    await page.goto('/campus.html#outings/rio');
+    expect(await pdfText(await downloadBy(page, page.locator('[data-out-pdf]')))).toContain('Una nutria en la otra orilla.');
+});
+
+test('salidas: pedir dos páginas cuando ya hay dos en blanco lleva a esas, sin llenar el cuaderno', async ({ page }) => {
+    await open(page, '#outings/rio', { state: { [OUTINGS]: JSON.stringify([river]) } });
+    const more = page.getByRole('button', { name: 'Agregar 2 páginas' });
+    await more.click();
+    await expect(page.locator('.book-turn')).toContainText('Página 3 de 4');
+    await more.click();
+    await expect(page.locator('.book-turn')).toContainText('Página 3 de 4');
+    await expect(page.locator('#out-place')).toBeFocused();
+});
+
+test('salidas: se quita una página de renglones que se agregó antes, y las otras se quedan', async ({ page }) => {
+    const server = await open(page, '#outings/rio/3', { state: { [OUTINGS]: JSON.stringify([{ ...river, pages: [['Una', ''], ['Dos', '']] }]) } });
+    await expect(page.locator('.book-turn')).toContainText('Página 3 de 3');
+    await answerAsk(page);
+    await page.getByRole('button', { name: 'Quitar esta página' }).click();
+    await expect(page.locator('.book-turn')).toContainText('Página 2 de 2');
+    await expect.poll(() => saved(server)[0].pages).toEqual([['Una', '']]);
+});
+
+test('salidas: se crean varios cuadernos, se les cambia el nombre y se borran con deshacer', { tag: '@esencial' }, async ({ page }) => {
+    const server = await open(page, '#outings', { state: { [OUTINGS]: JSON.stringify([river]) } });
+    await page.getByRole('button', { name: 'Nuevo cuaderno' }).click();
+    await expect(page.locator('#view-title')).toHaveText('Cuaderno 2');
+    await expect(page.locator('.book-turn')).toContainText('Página 1 de 2');
+    await page.getByRole('button', { name: 'Cambiar nombre' }).click();
+    await page.locator('#out-book-name').fill('Aves <i>');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#view-title')).toHaveText('Aves <i>');
+    await page.locator('#out-place').fill('Mirador');
+    await expect.poll(() => saved(server).length).toBe(2);
+    await page.reload();
+    await expect(page.locator('#view-title')).toHaveText('Aves <i>');
+    await page.getByRole('link', { name: 'Listo, ver mis cuadernos' }).click();
+    const cards = page.locator('.out-book:not(.is-new)');
+    await expect(cards).toHaveCount(2);
+    await expect(cards.nth(0)).toContainText('Sendero del río');
+    await expect(cards.nth(1)).toContainText('Aves <i>');
+    await expect(cards.nth(1)).toContainText('Mirador');
+    // Borrarlo se lleva solo sus salidas, y se puede deshacer.
+    await answerAsk(page);
+    await cards.nth(1).getByRole('button', { name: 'Borrar Aves <i>' }).click();
+    await expect(cards).toHaveCount(1);
+    await expect.poll(() => saved(server).map(({ id }) => id)).toEqual(['rio']);
+    await page.locator('[data-book-undo]').click();
+    await expect(cards).toHaveCount(2);
+    await expect.poll(() => saved(server).length).toBe(2);
+    await expect.poll(() => JSON.parse(server.state['solara-demo-notebooks']).map(({ name }) => name)).toContain('Aves <i>');
+});
+
+test('notas: cada clase y cada práctica tienen su página, y el cuaderno se contrae', { tag: '@esencial' }, async ({ page }) => {
+    const { site } = await mockServer(page);
+    Object.assign(site.courses.find((course) => course.id === 'campo'), { practice: [2, 0] });
+    const server = await open(page, '#notes', { site, state: { ...progress('campo:0'), [NOTES]: JSON.stringify({ campo: 'Llevar botas', biodiversidad: 'Mirar aves' }) } });
+    const book = page.locator('[data-note-card="campo"]');
+    const title = book.locator('.book:not([hidden]) .notes-title');
+    // Lo que ya estaba escrito es la página de la clase 1.
+    await expect(title).toContainText('Clase 1');
+    await expect(page.locator('#note-campo')).toHaveValue('Llevar botas');
+    const next = book.getByRole('button', { name: 'Página siguiente' });
+    await next.click();
+    await expect(title).toHaveText('Práctica de la clase 1');
+    await expect(next).toBeFocused();
+    await book.locator('.book:not([hidden]) textarea').fill('Me costó la pregunta 2');
+    await next.click();
+    await expect(title).toContainText('Clase 2');
+    await page.locator('#note-campo-1').fill('Dibujar la hoja');
+    await expect.poll(() => JSON.parse(server.state[NOTES])).toEqual({ campo: 'Llevar botas', 'campo:p0': 'Me costó la pregunta 2', 'campo:1': 'Dibujar la hoja', biodiversidad: 'Mirar aves' });
+
+    // Contraído queda el título con cuántas páginas tienen algo, también al volver; el otro curso ya venía así.
+    await expect(page.locator('#note-biodiversidad')).toBeHidden();
+    await book.getByRole('button', { name: 'Contraer' }).click();
+    await expect(book.locator('.book:visible')).toHaveCount(0);
+    await expect(book.locator('.notes-count')).toHaveText('3 páginas con notas');
+    await page.reload();
+    await expect(book.locator('.book:visible')).toHaveCount(0);
+    // Buscar encuentra lo que está adentro sin abrirlo a mano.
+    await page.locator('#notes-q').fill('COSTO');
+    await expect(book.locator('.book:visible')).toHaveCount(1);
+    await expect(title).toHaveText('Práctica de la clase 1');
+    await page.locator('#notes-q').fill('');
+    await book.getByRole('button', { name: 'Abrir notas' }).click();
+    await expect(book.locator('.book:visible')).toHaveCount(1);
+    // En la clase 2 se escribe la nota de la clase 2.
+    await page.goto('/campus.html#course/campo/2');
+    await expect(page.locator('#ws-note')).toHaveValue('Dibujar la hoja');
 });
