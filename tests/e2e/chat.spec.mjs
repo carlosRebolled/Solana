@@ -337,18 +337,12 @@ test('chat: si el tema ya no existe, la pregunta se envía sin él', async ({ pa
     expect(chat.sent.map((entry) => entry.context)).toEqual(['lesson:campo:2', null]);
 });
 
-test('chat: los temas rápidos ponen el comienzo del mensaje y no envían nada', async ({ page }) => {
-    const { chat } = await openCampus(page);
+test('chat: la conversación vacía invita a escribir, sin botones de temas', async ({ page }) => {
+    await openCampus(page);
     await launcher(page).click();
-    const topics = panel(page).locator('.chat-topics button');
-    await expect(topics).toHaveText(['Mi curso o una clase', 'Pagos y facturas', 'Mi certificado', 'Mi cuenta', 'Otra cosa']);
-    await topics.nth(2).click();
-    await expect(text(page)).toHaveValue('Tengo una pregunta sobre mi certificado: ');
-    await expect(text(page)).toBeFocused();
-    await page.keyboard.type('¿sale con mi segundo apellido?');
-    await topics.nth(1).click();
-    await expect(text(page)).toHaveValue('Tengo una pregunta sobre un pago o una factura: ¿sale con mi segundo apellido?');
-    expect(chat.sent).toHaveLength(0);
+    await expect(panel(page).locator('.chat-empty')).toContainText('Escríbele al equipo de Solara');
+    await expect(panel(page).locator('.chat-empty button')).toHaveCount(0);
+    await expect(panel(page)).not.toContainText('¿De qué quieres hablar?');
 });
 
 // ── Ventana, sección y teclado ─────────────────────────────────────────────────────────────
@@ -382,11 +376,8 @@ test('chat: la sección #chat muestra la conversación en grande, con qué esper
     await expect(panel(page)).toBeHidden();
     await expect(page.locator('.chat-side #call-card')).toContainText('Agenda una llamada'); // la tarjeta, en tests/e2e/llamadas.spec.mjs
     await expect(page.locator('#campus-main')).not.toContainText('Preguntas rápidas');
-    await expect(page.locator('[data-chat-topic]:visible')).toHaveCount(5); // en la conversación vacía
     await expect(page.locator('.chat-side')).toContainText('Buscamos responder en dos días hábiles');
     await expect(page.locator('.chat-side a')).toHaveCount(0); // el enlace al panel es solo de la demostración
-    await page.locator('.chat-empty [data-chat-topic="pagos"]').click();
-    await expect(text(page)).toHaveValue('Tengo una pregunta sobre un pago o una factura: ');
     // El formulario de siempre sigue a un toque, y al cerrarlo el foco vuelve.
     await page.getByRole('button', { name: 'Usa el formulario' }).click();
     await expect(page.locator('.help-panel')).toBeVisible();

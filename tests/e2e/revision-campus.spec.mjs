@@ -107,12 +107,12 @@ test('en un celular de 360 px con la letra al 175 %, el chat se escribe completo
     for (const label of await page.locator('.campus-tabbar span').all()) expect(await label.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
 });
 
-test('en el celular, los temas del chat vacío no quedan detrás de donde se escribe', async ({ page }) => {
+test('en el celular, el texto del chat vacío no queda detrás de donde se escribe', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await demo(page, '#chat');
-    const topics = page.locator('.chat-empty .chat-topics button');
-    await expect(topics.last()).toBeVisible();
-    expect((await box(topics.last())).bottom).toBeLessThanOrEqual((await box(page.locator('.chat-form'))).top);
+    const words = page.locator('.chat-empty p');
+    await expect(words).toBeVisible();
+    expect((await box(words)).bottom).toBeLessThanOrEqual((await box(page.locator('.chat-form'))).top);
 });
 
 test('sin cursos, las secciones vacías muestran los cursos para empezar', async ({ page }) => {

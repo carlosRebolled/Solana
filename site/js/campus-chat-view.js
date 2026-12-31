@@ -80,15 +80,6 @@ const contextHref = (context, owned) => (context.type === 'order' ? '#billing'
     : context.type === 'feedback' ? '' : !owned(context.id) ? (findCourse(context.id) ? `#catalog/${encodeURIComponent(context.id)}` : '')
         : `#course/${encodeURIComponent(context.id)}${context.type === 'lesson' && context.lesson ? `/${context.lesson}` : ''}`);
 
-// ── Temas de la conversación vacía ──────────────────────────────────────────────────────────────────────────
-export const topics = () => [
-    { id: 'curso', icon: 'book', label: tr('Mi curso o una clase', 'My course or a lesson'), start: tr('Tengo una pregunta sobre mi curso: ', 'I have a question about my course: ') },
-    { id: 'pagos', icon: 'card', label: tr('Pagos y facturas', 'Payments and invoices'), start: tr('Tengo una pregunta sobre un pago o una factura: ', 'I have a question about a payment or an invoice: ') },
-    { id: 'certificado', icon: 'award', label: tr('Mi certificado', 'My certificate'), start: tr('Tengo una pregunta sobre mi certificado: ', 'I have a question about my certificate: ') },
-    { id: 'cuenta', icon: 'person', label: tr('Mi cuenta', 'My account'), start: tr('Necesito ayuda con mi cuenta: ', 'I need help with my account: ') },
-    { id: 'otra', icon: 'more', label: tr('Otra cosa', 'Something else'), start: tr('Hola, tengo una consulta: ', 'Hi, I have a question: ') }
-];
-export const topicList = () => `<ul class="chat-topics">${topics().map((topic) => `<li><button type="button" data-chat-topic="${topic.id}">${icon(topic.icon)}<span>${topic.label}</span></button></li>`).join('')}</ul>`;
 // En el celular, el formulario de comentarios y quejas va encima de donde se escribe.
 export const formPill = () => `<button type="button" data-chat-form>${icon('form')}<span>${tr('Comentario o queja', 'Comment or complaint')}</span></button>`;
 
@@ -128,8 +119,6 @@ export const emptyBox = () => `<div class="chat-empty">
     <h3>${tr('Escríbele al equipo de Solara', 'Write to the Solara team')}</h3>
     <p>${backend ? `${tr('Aquí respondemos tus dudas sobre tus cursos, pagos y cuenta.', 'We answer your questions about your courses, payments and account here.')} ${responseTime()}.`
         : tr('En el campus, aquí responde el equipo de Solara. En esta demostración puedes responder tú desde el panel.', 'In the campus, the Solara team replies here. In this demo you can reply yourself from the admin panel.')}</p>
-    <p class="chat-empty-ask">${tr('¿De qué quieres hablar?', 'What is it about?')}</p>
-    ${topicList()}
 </div>`;
 export const failedBox = (chat) => `<div class="chat-empty">
     <span class="chat-empty-mark" aria-hidden="true">${icon('warn')}</span>

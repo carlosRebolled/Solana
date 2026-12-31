@@ -10,7 +10,7 @@ import { initials } from './profile.js';
 import { isPhone } from './campus-celular.js';
 import { LIMIT, chat, connect, load, loadOlder, plan, typed, send, sendFile, retry, discard, saveDraft, restoreDraft, watchDemo } from './campus-chat-store.js';
 import { FILE_EXTENSIONS, PROBLEMS, fileProblem } from './coursework-rules.js';
-import { hostOf, hostTitle, icon, topics, formPill, page, pieces, stateText, stateStart, demoNote, emptyBox, failedBox, staffBox, loadingBox, readContext, sameContext, contextLabel } from './campus-chat-view.js';
+import { hostOf, hostTitle, icon, formPill, page, pieces, stateText, stateStart, demoNote, emptyBox, failedBox, staffBox, loadingBox, readContext, sameContext, contextLabel } from './campus-chat-view.js';
 
 const NEAR = 60; // a esta distancia del final se cuenta como leyendo lo último
 let tools = null;
@@ -196,8 +196,6 @@ function build() {
         else if (button?.dataset.chatDiscard) { discard(button.dataset.chatDiscard); el('text').focus(); } else if (button?.hasAttribute('data-chat-reload')) load();
     });
     document.addEventListener('click', (event) => {
-        const topic = event.target.closest('[data-chat-topic]')?.dataset.chatTopic;
-        if (topic) startWith(topic);
         if (event.target.closest('[data-chat-form]')) openForm(event.target.closest('[data-chat-form]'));
     });
     panel.addEventListener('keydown', (event) => {
@@ -344,22 +342,6 @@ function suggest() {
     const here = readContext(aula ? `lesson:${aula.dataset.course}:${Number(aula.dataset.lesson) + 1}` : ['catalogo', 'curso'].includes(view) && id ? `course:${id}` : '');
     if (chat.draft.trim() || (here && sameContext(here, dismissed))) return;
     setContext(here);
-}
-
-// Un tema de la conversación vacía pone el comienzo del mensaje.
-function startWith(id) {
-    const list = topics();
-    const { start } = list.find((topic) => topic.id === id);
-    // Lo escrito se conserva: solo se cambia el comienzo que haya puesto otro tema.
-    const before = list.find((topic) => chat.draft.startsWith(topic.start.trimEnd()));
-    const rest = (before ? chat.draft.slice(before.start.trimEnd().length) : chat.draft).trimStart();
-    chat.draft = start + rest;
-    saveDraft();
-    const text = el('text');
-    text.value = chat.draft;
-    measure();
-    text.focus();
-    text.setSelectionRange(text.value.length, text.value.length);
 }
 
 // Un archivo sale apenas se elige.
