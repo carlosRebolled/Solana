@@ -7,7 +7,7 @@ import { purchases } from './entitlements.js';
 import { plateState } from './campus-plate.js';
 import { working } from './feel.js';
 
-const locale = () => tr('es-CR', 'en-US');
+export const locale = () => tr('es-CR', 'en-US');
 export const atNoon = (key) => new Date(`${key}T12:00`);
 // `value`: un día («2026-12-23») o un momento completo.
 export const day = (value, options = { dateStyle: 'long' }) => new Intl.DateTimeFormat(locale(), options).format(value instanceof Date ? value : /^\d{4}-\d\d-\d\d$/.test(value) ? atNoon(value) : new Date(value));

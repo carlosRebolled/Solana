@@ -13,6 +13,7 @@ import { hubSections } from './campus-hubs.js';
 import { isPhone } from './campus-celular.js';
 import { clearField } from './feel.js';
 import { findStudents } from './campus-organization.js';
+import { pagesOf } from './note-pages.js';
 
 const MAX = 8;
 const plain = (value) => String(value ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -38,9 +39,12 @@ const SECTIONS = {
     chat: [() => tr('Pregunta lo que necesites', 'Ask whatever you need'), 'ayuda soporte contacto pregunta mensaje equipo llamada llamar agendar videollamada telefono help support contact question message team call schedule video phone'],
     estudiantes: [() => tr('Cómo va cada persona de tu equipo', 'How each person on your team is doing'), 'estudiantes alumnos equipo personal avance atrasados students staff progress overdue'],
     calificaciones: [() => tr('Las notas de tu equipo por curso', 'Your team’s grades by course'), 'notas calificaciones promedio examenes grades scores average exams'],
+    fechas: [() => tr('Qué día toca ver cada clase', 'When each lesson is due'), 'calendario clases fechas videos programar calendar lessons dates videos schedule'],
     asignaciones: [() => tr('Quién toma cada curso y para cuándo', 'Who takes each course and by when'), 'asignar cursos fecha limite assign courses due date'],
     diplomas: [() => tr('Los certificados de tu equipo', 'Your team’s certificates'), 'certificados diplomas folio certificates verify'],
     avisos: [() => tr('Escribe a tu equipo y mira quién lo leyó', 'Write to your team and see who read it'), 'avisos anuncios mensajes comunicados equipo enterado notices announcements messages team read'],
+    mensajes: [() => tr('Mensajes entre cada persona y quien dirige', 'Messages between each person and the director'), 'chat mensajes escribir director equipo organizador messages write director team'],
+    ideas: [() => tr('Temas para que todo el equipo comente', 'Topics for the whole team to comment on'), 'ideas lluvia propuestas comentarios publicar foro brainstorm proposals comments post forum'],
     asesoria: [() => tr('Consultas y trabajos a la medida', 'Questions and custom work'), 'asesoria consulta pregunta duda solara trabajo medida advice question custom work consulting'],
     preparacion: [() => tr('Lo que tu equipo debe tener listo', 'What your team needs to have ready'), 'lista preparacion pendientes tareas llegada temporada checklist preparation tasks ready arrival season'],
     puestos: [() => tr('Puestos, sedes y los cursos de cada uno', 'Positions, sites and the courses for each'), 'puesto rol cargo sede area departamento temporal voluntario position role job site department temporary volunteer'],
@@ -84,7 +88,7 @@ function find(query) {
         })];
     });
     const written = [
-        ...items.filter((item) => has(notes[item.id] ?? '')).map((item) => ({ href: '#notes', title: around(notes[item.id], asked), meta: `${tr('Nota', 'Note')} · ${item.text.title}` })),
+        ...items.flatMap((item) => pagesOf(item, notes).filter(({ key }) => has(notes[key] ?? '')).map((page) => ({ href: '#notes', title: around(notes[page.key], asked), meta: `${tr('Nota', 'Note')} · ${item.text.title}${page.kind === 'lesson' ? ` · ${lessonName(item, page.lesson)}` : ''}` }))),
         ...tools.marks().flatMap((mark) => {
             const item = items.find((entry) => entry.id === mark.course);
             return item && has(mark.text) ? [{ href: tools.lessonHref(item.id, mark.lesson, mark.time), title: mark.text, meta: `${tr('Marca', 'Mark')} ${tools.clock(mark.time)} · ${item.text.lessons[mark.lesson]?.[0] ?? ''}` }] : [];

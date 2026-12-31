@@ -322,7 +322,7 @@ export function drawFooter(canvas) {
             }
         }
         ctx.globalAlpha = 1;
-        for (const [start, y0, size, speed] of [[180, 132, 1, 5], [620, 88, 0.7, 7], [1330, 128, 1.15, 4], [1050, 178, 0.6, 6]]) cloud(ctx, ((start + t * speed) % (W + 260)) - 130, y0, size, look.cloud, look.day ? 'rgba(120, 168, 156, .34)' : 'rgba(0, 0, 0, .10)');
+        for (const [start, y0, size, speed] of [[180, 132, 1, 5], [620, 88, 0.7, 7], [1330, 128, 1.15, 4], [1050, 178, 0.6, 6]]) cloud(ctx, ((start + t * speed) % (W + 260)) - 130, y0, size, look.cloud, look.dust ? 'rgba(166, 127, 88, .30)' : look.day ? 'rgba(120, 168, 156, .34)' : 'rgba(0, 0, 0, .10)');
         // Las dos lapas de la portada, solo de día
         if (look.sun) for (const i of [0, 1]) bird(ctx, ((t * 34 + 380 - i * 40) % (W + 200)) - 100, 118 + i * 18 + Math.sin(t * 0.8 + i) * 12, 0.72, Math.sin(t * 7 + i * 1.4));
     }

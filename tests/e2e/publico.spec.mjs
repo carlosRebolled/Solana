@@ -966,6 +966,8 @@ test('portada: el bloque de oportunidades es claro en modo claro, y su texto se 
     const read = async (theme) => {
         await page.evaluate((name) => { document.documentElement.dataset.theme = name; }, theme);
         await page.waitForTimeout(400);
+        // El fondo de las filas cambia con una transición: se mide cuando terminó.
+        await page.waitForFunction(() => document.getAnimations().every((item) => !(item instanceof CSSTransition) || !item.effect.target?.closest?.('.home-xp')));
         return page.evaluate(() => {
             const dot = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
             const light = (color) => {
@@ -988,6 +990,7 @@ test('portada: el bloque de oportunidades es claro en modo claro, y su texto se 
         const seen = await read(theme);
         expect(seen.ratios.filter((pair) => pair.ratio < 4.5), theme).toEqual([]);
         if (theme === 'light') expect(seen.list).toBeGreaterThan(0.7);
+        else if (theme === 'brown') expect(seen.list).toBeGreaterThan(0.5); // arena: también es un modo claro
         else expect(seen.list, theme).toBeLessThan(0.1);
     }
 });

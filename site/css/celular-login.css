@@ -20,6 +20,7 @@ html:root body.auth-ui #sales-header .d-nav:not(:has(> .d-search))::after { cont
 html:root body.auth-ui #main .auth-art { display: contents; }
 html:root body.auth-ui #main .auth-stamp { position: absolute; top: 6px; right: 2px; z-index: 0; width: 80px; height: 90px; padding: 5px; background: radial-gradient(circle at 5px 5px, transparent 2.7px, var(--stamp-paper) 3.1px) -5px -5px / 10px 10px; filter: drop-shadow(0 6px 10px rgb(0 0 0 / .28)); transform: rotate(4deg); }
 html:root[data-theme="light"] body.auth-ui #main .auth-stamp { --stamp-paper: #FFFDF6; --stamp-ink: #005044; }
+html:root[data-theme="brown"] body.auth-ui #main .auth-stamp { --stamp-paper: #F8EFDF; --stamp-ink: #602E1A; }
 html:root body.auth-ui #main :is(.auth-stamp-top, .auth-stamp-foot) { display: none; }
 html:root body.auth-ui #main .auth-stamp :is(.auth-stamp-photos, .auth-stamp-paper > img) { width: auto; margin: 4px; }
 html:root body.auth-ui #main .auth-card h1 { margin: 8px 0 0; padding-right: 98px; font-size: min(1.75rem, 8.5vw); line-height: 1.15; }

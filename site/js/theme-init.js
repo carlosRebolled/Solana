@@ -84,4 +84,63 @@
         var show = function () { document.body.appendChild(box); };
         if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
     }, true);
+
+    // Una foto que no carga no deja el ícono roto del navegador: en su lugar queda un cuadro con los colores del modo, el aviso y el nombre
+    // de lo que era. El aviso va siempre en inglés, a pedido de la dirección, y el título del curso también (window.solaraEnglishTitle, de ui.js).
+    // La imagen sigue siendo la misma, así conserva su lugar y su tamaño. Al volver la conexión se intenta otra vez.
+    var missing = []; // { image, src, srcset, alt, name }
+    var plain = function (text) { return String(text).replace(/[&<>"]/g, function (sign) { return '&#' + sign.charCodeAt(0) + ';'; }); };
+    var isLost = function (image) { return missing.some(function (entry) { return entry.image === image; }); };
+    // El nombre es el título de la tarjeta donde está la foto; si no hay, lo que decía su descripción.
+    var nameOf = function (image) {
+        for (var node = image.parentElement, up = 0; node && up < 6 && !/^(MAIN|BODY)$/.test(node.tagName); node = node.parentElement, up++) {
+            var title = node.querySelector('h1, h2, h3, h4, strong');
+            if (title && title.textContent.trim()) return title.textContent.trim().replace(/\s+/g, ' ');
+        }
+        return image.getAttribute('alt') || '';
+    };
+    var draw = function (entry) {
+        var image = entry.image;
+        var width = Math.round(image.clientWidth || Number(image.getAttribute('width')) || 0);
+        var height = Math.round(image.clientHeight || Number(image.getAttribute('height')) || 0);
+        var look = getComputedStyle(image);
+        var color = function (name, other) { return plain(look.getPropertyValue(name).trim() || other); };
+        var roomy = width >= 130 && height >= 70; // en una miniatura no cabe texto, y el nombre ya está al lado
+        var text = roomy ? '<foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:100%;padding:' + (height > 110 ? '34px' : '8px') + ' 16px 8px;text-align:center;font-family:Inter,system-ui,sans-serif;line-height:1.35">'
+            + '<span style="color:' + color('--d-muted', '#A9B8AF') + ';font-size:13px">Image not available</span>'
+            + '<b style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:' + (height > 110 ? 3 : 2) + ';overflow:hidden;color:' + color('--d-text', '#F3F5ED') + ';font-size:15px;font-weight:600">' + plain(entry.name) + '</b></div></foreignObject>'
+            : '<g transform="translate(' + (width / 2 - 10) + ' ' + (height / 2 - 10) + ')" fill="none" stroke="' + color('--d-muted', '#A9B8AF') + '" stroke-width="1.5" stroke-linejoin="round"><path d="M2 4h16v12H2zM3 15l5-6 4 4 2-2 4 4"/></g>';
+        var picture = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '"><rect width="100%" height="100%" fill="' + color('--d-alt', '#26332F') + '"/>' + text + '</svg>');
+        if (image.src !== picture) image.src = picture;
+    };
+    var sizes = window.ResizeObserver && new ResizeObserver(function (changes) {
+        changes.forEach(function (change) { missing.forEach(function (entry) { if (entry.image === change.target) draw(entry); }); });
+    });
+    var restore = function (entry) {
+        if (sizes) sizes.unobserve(entry.image);
+        entry.image.removeAttribute('data-missing');
+        if (entry.alt === null) entry.image.removeAttribute('alt'); else entry.image.alt = entry.alt;
+        if (entry.srcset) entry.image.setAttribute('srcset', entry.srcset);
+        entry.image.setAttribute('src', entry.src);
+    };
+    var replace = function (image) {
+        var src = image.getAttribute('src') || '';
+        // Los dibujos del encabezado y del pie son adorno; lo que la persona acaba de elegir (blob:) lo atiende su formulario.
+        if (!image.isConnected || !image.complete || image.naturalWidth || !src || /^(data|blob):/.test(src) || isLost(image) || image.closest('header, footer, .brand')) return;
+        missing = missing.filter(function (entry) { return entry.image.isConnected; });
+        var name = nameOf(image);
+        var entry = { image: image, src: src, srcset: image.getAttribute('srcset'), alt: image.getAttribute('alt'), name: window.solaraEnglishTitle ? window.solaraEnglishTitle(name) : name };
+        missing.push(entry);
+        image.removeAttribute('srcset');
+        image.setAttribute('data-missing', '');
+        if (entry.alt) image.alt = 'Image not available: ' + entry.name; // con alt vacío, el nombre ya se lee en la tarjeta
+        draw(entry);
+        if (sizes) sizes.observe(image);
+    };
+    // Primero actúa quien ya tiene su propia salida (otra foto, quitar el cuadro): por eso espera un momento.
+    document.addEventListener('error', function (event) {
+        if (event.target && event.target.tagName === 'IMG') setTimeout(replace, 60, event.target);
+    }, true);
+    new MutationObserver(function () { missing.forEach(function (entry) { if (entry.image.isConnected) draw(entry); }); }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    addEventListener('online', function () { missing.splice(0).forEach(restore); });
 }());

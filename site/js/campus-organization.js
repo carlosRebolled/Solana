@@ -1,7 +1,7 @@
 // Las organizaciones en el campus. Quien dirige tiene su resumen, sus estudiantes, las calificaciones, las asignaciones, los certificados y su
 // equipo; quien pertenece al equipo, su inicio y qué se ve de su cuenta. Aquí están los datos y las acciones; lo que se dibuja, en
 // campus-direction.js, campus-training.js y campus-team-home.js. Con una invitación (#organization/<enlace>) muestra de quién es y permite entrar.
-import { $, tr, esc, endSession } from './ui.js';
+import { $, tr, esc, endSession, onLanguage } from './ui.js';
 import { account, backend } from './data.js';
 import { api as serverApi, refreshAccount } from './backend.js';
 import { ask } from './ask.js';
@@ -17,6 +17,8 @@ import { demoTeamApi } from './demo-team.js';
 import { directs, enterSpace, space, teams } from './campus-space.js';
 import { certificatesFile, diplomasView, directorHome, gradesFile, gradesView, matching, standing, studentChips, studentRows, studentsOf, studentsView, studentView, teamCalendar, writeShown } from './campus-direction.js';
 import { lessonPlan, teamDates, teamHome } from './campus-team-home.js';
+import { changedDates, fillWeekly, findLesson, firstMonth, lessonEvents, lessonTasks, monthOf, moveMonth, openLessonDate, scheduleView, teamCourses } from './campus-lesson-dates.js';
+import { paintUnread } from './campus-team-talk.js';
 import { adviceView } from './campus-advice.js';
 import { checklistView } from './campus-checklist.js';
 import { NOTICE_IDEAS, chosenBar, memberNotices, noticesView, openAnswer, openCourse, openExtend, openGroup, openHelp, ownRequests } from './campus-team-life.js';
@@ -51,6 +53,8 @@ let season = false; // se está cambiando el inicio de temporada
 let period = '30'; // desde cuándo cuenta la actividad del informe
 let screen = 'organizacion'; // la sección abierta
 let person = ''; // de quién es la página de estudiante
+let month = null; // el mes a la vista en el calendario de clases: [año, mes]
+const typedDates = new Map(); // clase → fecha escrita y sin guardar
 const links = new Map(); // correo → enlace recién creado, para copiarlo si el correo no salió
 
 const mine = teams;
@@ -63,6 +67,7 @@ const whatTheySee = () => `<ul class="org-sees"><li>${tr('Ven tu nombre, tu corr
     <li>${tr('En los cursos que te asignen verán tu avance, tus notas, los temas por reforzar, las tareas que entregues y tu certificado.', 'In the courses they assign to you, they will see your progress, your grades, topics to review, the assignments you hand in and your certificate.')}</li>
     <li>${tr('En la lista de preparación ven qué marcaste como listo.', 'In the preparation checklist they see what you ticked as ready.')}</li>
     <li>${tr('Si les pides ayuda desde tu campus, ven lo que escribiste.', 'If you ask them for help from your campus, they see what you wrote.')}</li>
+    <li>${tr('Tu chat con quien dirige lo leen las personas que dirigen. Lo que comentes en la lluvia de ideas lo ve todo el equipo, con tu nombre.', 'The directors can read your chat with them. What you comment in a brainstorm is seen by the whole team, with your name.')}</li>
     <li>${tr('Ven si marcaste «Enterado» en sus avisos. Si sales del equipo, conservan un registro de lo que hiciste en esos cursos hasta ese día.', 'They see whether you tapped “Got it” on their notices. If you leave the team, they keep a record of what you did in those courses up to that day.')}</li>
     <li>${tr('No ven tus chats con Solara, tus apuntes ni los cursos que compres por tu cuenta.', 'They don’t see your chats with Solara, your personal notes or the courses you buy yourself.')}</li>
     <li>${tr('Tu cuenta y tus certificados son tuyos: si sales del equipo, los conservas.', 'Your account and certificates are yours: if you leave the team, you keep them.')}</li></ul>`;
@@ -173,6 +178,7 @@ const DIRECTOR_VIEWS = {
     calificaciones: (org) => pageHead(tr('Calificaciones', 'Grades'), tr('Las notas de los cursos que asignaste.', 'Grades for the courses you assigned.')) + gradesView(org, gradesOf, tools),
     asignaciones: ({ track, members }) => pageHead(tr('Asignaciones', 'Course assignments'), track.length ? tr('Asigna cada curso a todo el equipo o a unas personas, con fecha límite.', 'Assign each course to the whole team or to a few people, with a due date.') : '')
         + card('org-courses', tr('Cursos de tu ruta', 'Courses in your track'), '', assigning ? assignForm(assigning, track, members) : coursesCard(track, members)),
+    fechas: (org) => pageHead(tr('Calendario de clases', 'Lesson calendar'), tr('Pon el día en que tu equipo debe ver cada clase. Le aparece a cada estudiante en sus tareas y en su calendario.', 'Set the day your team should watch each lesson. Each student sees it in their assignments and calendar.')) + scheduleView(org, month ??= firstMonth(org.track), typedDates, tools),
     diplomas: (org) => pageHead(tr('Certificados del equipo', 'Team certificates'), tr('Quién terminó cada curso, con su folio para comprobarlo.', 'Who finished each course, with a number to check it.')) + diplomasView(org, tools),
     informe: (org) => pageHead(tr('Informe', 'Report'), tr('Quién va bien, quién necesita ayuda y qué conviene hacer.', 'Who is doing well, who needs help and what to do next.')) + reportView(org, period, tools),
     preparacion: (org) => pageHead(tr('Lista de preparación', 'Preparation checklist'), tr('Lo que tu equipo debe tener listo antes de la temporada. Cada persona marca lo suyo.', 'What your team needs to have ready before the season. Each person ticks off their own.')) + checklistView(org, task, opened, tools),
@@ -186,10 +192,14 @@ const DIRECTOR_VIEWS = {
 };
 const STAFF_VIEWS = {
     inicio: (org) => (org.open ? '' : closedNote(org.pausesAt, false)) + teamHome(org, tools, itemOf) + ownManuals(org),
+    cursos: (org) => pageHead(tr('Mis cursos', 'My courses'), tr(`Los cursos que te asignó ${esc(org.name)}.`, `The courses ${esc(org.name)} assigned to you.`)) + (org.open ? '' : closedNote(org.pausesAt, false)) + teamCourses(org, itemOf),
+    tareas: (org) => lessonTasks(org, itemOf),
     organizacion: staffView
 };
 
 function body() {
+    // En «Tareas» va arriba de los quizzes y trabajos, que tienen su propio título y su propia carga.
+    if (screen === 'tareas' && !data) return failed ? `<div class="campus-empty"><p role="alert">${esc(failed)}</p>${small('data-org-retry', tr('Volver a intentarlo', 'Try again'))}</div>` : `<p class="muted" role="status">${tr('Consultando…', 'Checking…')}</p>`;
     if (failed) return pageHead(tr('Mi organización', 'My organization')) + `<div class="campus-empty"><p role="alert">${esc(failed)}</p>${small('data-org-retry', tr('Volver a intentarlo', 'Try again'))}</div>`;
     if (!shown) return pageHead(tr('Mi organización', 'My organization')) + `<div class="campus-empty is-row"><p>${tr('Tu cuenta no está en el equipo de ninguna organización.', 'Your account isn’t on any organization’s team.')}</p><a class="btn btn-primary btn-small" href="./organizations.html">${tr('Solara para organizaciones', 'Solara for organizations')}</a></div>`;
     if (!data) return pageHead(esc(mine().find((row) => row.id === shown)?.name ?? tr('Mi organización', 'My organization'))) + `<p class="muted" role="status">${tr('Consultando…', 'Checking…')}</p>`;
@@ -211,23 +221,29 @@ const paint = () => {
 };
 
 // Las fechas límite de los cursos que tiene asignados quien mira, para su calendario. Se piden la primera vez que el calendario las busca.
-const dates = new Map(); // organización → sus fechas; vacío mientras llegan
+const dates = new Map(); // organización → sus datos; null mientras llegan
+const asOf = new Map(); // cuándo se pidieron: quien dirige puede moverlas mientras el campus está abierto
+const FRESH = 60_000;
 function keepDates(id, organization) {
-    const next = teamDates(organization);
-    if (JSON.stringify(dates.get(id) ?? []) === JSON.stringify(next)) { dates.set(id, next); return; }
-    dates.set(id, next);
-    datesChanged();
+    if (id === space()?.id && organization.unread) paintUnread(organization.unread);
+    asOf.set(id, Date.now());
+    const before = JSON.stringify(eventsOf(dates.get(id), true));
+    dates.set(id, organization);
+    if (before !== JSON.stringify(eventsOf(organization, true))) datesChanged();
 }
+// Las de cada clase solo van en el campus del equipo (`inside`); el personal queda con las de los cursos.
+const eventsOf = (organization, inside) => (!organization ? [] : [...teamDates(organization), ...(inside && organization.role === 'staff' ? lessonEvents(organization, itemOf) : [])]);
 function readDates() {
     // En la demostración solo desde el campus del equipo: el personal no es de ninguna organización.
     if (account.user?.waiting) return []; // espera el permiso de su familia: todavía no tiene cursos
     const list = backend ? mine() : mine().filter((row) => row.id === space()?.id);
     for (const { id } of list) {
-        if (dates.has(id)) continue;
-        dates.set(id, []);
+        if (Date.now() - (asOf.get(id) ?? 0) < FRESH) continue;
+        asOf.set(id, Date.now());
+        if (!dates.has(id)) dates.set(id, null);
         api('GET', `/api/me/organizations/${encodeURIComponent(id)}`).then(({ organization }) => keepDates(id, organization)).catch(() => { /* se ven al abrir la organización */ });
     }
-    return list.flatMap(({ id }) => dates.get(id));
+    return list.flatMap(({ id }) => eventsOf(dates.get(id), id === space()?.id));
 }
 
 const asked = new Set(); // organizaciones por las que ya se preguntó a PayPal
@@ -263,12 +279,15 @@ function open(view, route) {
         [shown, data, failed, typed, assigning, gradesOf] = [next, null, '', '', null, ''];
         Object.assign(filter, ALL);
         chosen.clear();
+        month = null;
+        typedDates.clear();
         draft = noDraft();
         task = noTask();
         question = { title: '', category: '', body: '' };
         replies.clear();
     }
     if (view !== 'asignaciones') assigning = null;
+    if (view !== 'fechas') typedDates.clear();
     if (view !== 'estudiantes') chosen.clear();
     season = askingAgain = false;
     [screen, person] = [view, view === 'estudiantes' ? route.id ?? '' : ''];
@@ -282,6 +301,7 @@ export const ORGANIZATION = {
     estudiantes: section('estudiantes', () => tr('Estudiantes', 'Students')),
     calificaciones: section('calificaciones', () => tr('Calificaciones', 'Grades')),
     asignaciones: section('asignaciones', () => tr('Asignaciones', 'Course assignments')),
+    fechas: section('fechas', () => tr('Calendario de clases', 'Lesson calendar')),
     informe: section('informe', () => tr('Informe', 'Report')),
     preparacion: section('preparacion', () => tr('Lista de preparación', 'Preparation checklist')),
     puestos: section('puestos', () => tr('Puestos y sedes', 'Positions and sites')),
@@ -301,6 +321,9 @@ export function waitingPage(route) {
 export const waitingReady = () => { if (shown) load(); };
 /** El inicio del espacio de una organización; el del campus personal es de campus.js. */
 export const organizationHome = section('inicio', () => tr('Inicio', 'Home'));
+/** «Mis cursos» y las clases por ver de «Tareas», en el campus del equipo. */
+export const organizationCourses = section('cursos', () => tr('Mis cursos', 'My courses'));
+export const organizationLessons = section('tareas', () => tr('Tareas', 'Assignments'));
 
 // Una acción: el botón lo dice mientras tanto, y al terminar se vuelve a pedir el equipo. `focus`: adónde va el teclado, porque el
 // botón que se tocó ya no existe.
@@ -316,6 +339,27 @@ async function act(button, words, work, done = '', focus = 'org-team') {
     } finally { ready(); }
 }
 const say = (text, where = 'org-status') => { if ($(where)) $(where).textContent = text; };
+
+// Guarda el día de una o varias clases de un curso y deja el teclado donde estaba.
+async function saveDates(course, dates, focus) {
+    await api('PUT', path(`/courses/${encodeURIComponent(course.id)}/lessons`), { dates });
+    for (const { lesson } of dates) typedDates.delete(lesson);
+    tools.toast(tr('Fechas guardadas. Tu equipo ya las ve.', 'Dates saved. Your team can see them now.'), { tone: 'done' });
+    await load();
+    document.querySelector(focus)?.focus({ preventScroll: true });
+}
+const saveOne = (course, lesson, date) => { if (date) month = monthOf(date); return saveDates(course, [{ lesson: lesson.id, due_on: date }], `[data-plan-lesson="${CSS.escape(lesson.id)}"]`); };
+async function savePlan(form, button) {
+    const course = data.organization.track.find((row) => row.id === form.dataset.planForm);
+    const status = form.querySelector('[role="status"]');
+    if ([...form.querySelectorAll('[data-plan-date]')].some((input) => input.validity.badInput)) { status.textContent = tr('Hay una fecha a medio escribir.', 'One of the dates is incomplete.'); return; }
+    const dates = changedDates(form, course);
+    if (!dates.length) { status.textContent = tr('No hay cambios por guardar.', 'There are no changes to save.'); return; }
+    const ready = working(button, tr('Guardando…', 'Saving…'));
+    const first = dates.map((row) => row.due_on).filter(Boolean).sort()[0];
+    if (first) month = monthOf(first);
+    try { await saveDates(course, dates, `[data-plan-form="${CSS.escape(course.id)}"] [type="submit"]`); } catch (error) { status.textContent = error.message; } finally { ready(); }
+}
 
 const AT_ONCE = 20; // el servidor recibe hasta 20 correos por vez
 async function invite(emails, role) {
@@ -515,7 +559,7 @@ const growthKit = {
     }
 };
 async function onSubmit(event) {
-    const form = event.target.closest('#org-join, #org-guardian, #org-invite, #org-assign, #org-notice, #org-season, #org-task, #org-case, [data-case-form], #org-subscribe, ' + GROWTH_FORMS);
+    const form = event.target.closest('#org-join, #org-guardian, #org-invite, #org-assign, #org-notice, #org-season, #org-task, #org-case, [data-case-form], #org-subscribe, [data-plan-form], ' + GROWTH_FORMS);
     if (!form) return;
     event.preventDefault();
     const button = form.querySelector('[type="submit"]');
@@ -546,6 +590,7 @@ async function onSubmit(event) {
         } catch (error) { say(error.message); } finally { ready(); }
         return;
     }
+    if ('planForm' in form.dataset) return savePlan(form, button);
     if (form.id === 'org-assign') return saveAssign(form, button);
     if (form.id === 'org-notice') return saveNotice(form, button);
     if (form.id === 'org-case') return saveCase(form, button);
@@ -578,6 +623,15 @@ async function onClick(event) {
         return;
     }
     const { organization } = data;
+    if ('planMonth' in set) { month = Number(set.planMonth) ? moveMonth(month, Number(set.planMonth)) : monthOf(schoolToday()); paint(); document.querySelector(`[data-plan-month="${set.planMonth}"]`)?.focus(); return; }
+    if ('planAdd' in set) {
+        // Primero los cursos que alguien tiene asignados: son los que se están programando.
+        const given = (course) => organization.members.some((member) => member.courses.some((row) => row.course === course.id));
+        openLessonDate([...organization.track].sort((a, b) => given(b) - given(a)), { date: set.planAdd }, saveOne);
+        return;
+    }
+    if ('planLesson' in set) { openLessonDate(organization.track, { lesson: set.planLesson }, saveOne); return; }
+    if ('planWeekly' in set) { if (fillWeekly(button.form)) button.form.querySelector('[role="status"]').textContent = tr('Revisa las fechas y guarda.', 'Check the dates and save.'); return; }
     if ('askAgain' in set) { askingAgain = set.askAgain === 'open'; paint(); (askingAgain ? $('org-guardian_name') : document.querySelector('[data-ask-again]'))?.focus(); return; }
     if ('orgList' in set) { $('org-list').click(); return; }
     if ('orgPoster' in set) {
@@ -775,6 +829,7 @@ export function setupOrganization(shared) {
     addDates('organizations', readDates);
     // Lo que cambia en el calendario (también al deshacer) cambia lo que dice el inicio del equipo.
     addEventListener('solara:planner', () => { if (screen === 'inicio' && data?.organization?.role === 'staff') paint(); });
+    onLanguage(() => asOf.clear()); // los textos de ejemplo vienen en el idioma en que se pidieron
     document.addEventListener('submit', onSubmit);
     // Un número del resumen abre «Estudiantes» con ese estado elegido.
     document.addEventListener('click', (event) => { const show = event.target.closest('#org-body a[data-dir-show]'); if (show) Object.assign(filter, ALL, { state: show.dataset.dirShow }); }, true);
@@ -782,6 +837,7 @@ export function setupOrganization(shared) {
     // Abrir o cerrar la lista de personas de una cosa se recuerda: marcar a una vuelve a dibujar la sección.
     document.addEventListener('toggle', (event) => { if (event.target.matches?.('[data-task-people]')) opened[event.target.open ? 'add' : 'delete'](event.target.closest('[data-task]').dataset.task); }, true);
     document.addEventListener('input', (event) => {
+        if ('planDate' in event.target.dataset) typedDates.set(event.target.dataset.planDate, event.target.value);
         if (event.target.id === 'org-emails') typed = event.target.value;
         const asking = event.target.closest('#org-case');
         if (asking) question = { title: asking.elements.title.value, category: asking.elements.category.value, body: asking.elements.body.value };
@@ -791,6 +847,21 @@ export function setupOrganization(shared) {
         const notice = event.target.closest('#org-notice');
         if (notice) draft = { title: notice.elements.title.value, body: notice.elements.body.value, group: notice.elements.group?.value ?? '' };
         if (event.target.id === 'dir-search') { filter.text = event.target.value; paintStudents(); }
+    });
+    // Una clase del calendario se puede arrastrar a otro día; con el teclado se toca y se elige la fecha.
+    let dragged = '';
+    const dropDay = (event) => (dragged ? event.target.closest?.('[data-plan-day]') : null);
+    const mark = (cell) => { for (const node of document.querySelectorAll('[data-plan-day][data-over]')) if (node !== cell) delete node.dataset.over; if (cell) cell.dataset.over = ''; };
+    document.addEventListener('dragstart', (event) => { dragged = event.target.dataset?.planLesson ?? ''; if (dragged) event.dataTransfer.setData('text/plain', event.target.textContent); });
+    document.addEventListener('dragover', (event) => { const cell = dropDay(event); if (!dragged) return; mark(cell); if (cell) event.preventDefault(); });
+    document.addEventListener('dragend', () => { dragged = ''; mark(null); });
+    document.addEventListener('drop', (event) => {
+        const cell = dropDay(event);
+        const found = cell && findLesson(data.organization.track, dragged);
+        if (!found) return;
+        event.preventDefault();
+        const date = cell.dataset.planDay;
+        if (found.lesson.dueOn !== date) saveOne(found.course, found.lesson, date).catch((error) => tools.toast(esc(error.message), { tone: 'error' }));
     });
     // Lo que se va marcando se guarda: si la sección se vuelve a dibujar, no se pierde.
     document.addEventListener('change', (event) => {

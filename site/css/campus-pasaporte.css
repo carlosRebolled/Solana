@@ -3,6 +3,7 @@
    sello es siempre de papel claro y tinta verde, igual que el del inicio de sesión. */
 .campus-ui { --ps-paper: #F3F5ED; --ps-ink: #005044; --ps-post: #6A4628; --ps-page: var(--d-alt); --ps-cover: color-mix(in srgb, var(--d-hero) 72%, #000); --ps-fold: rgb(0 0 0 / .42); --ps-lift: rgb(0 0 0 / .5); }
 html[data-theme="light"] .campus-ui { --ps-cover: #005044; --ps-page: #E6ECDD; --ps-fold: rgb(0 80 68 / .22); --ps-lift: rgb(0 50 42 / .32); }
+html[data-theme="brown"] .campus-ui { --ps-cover: #6B3520; --ps-page: #EFE4CF; --ps-fold: rgb(48 35 20 / .22); --ps-lift: rgb(48 35 20 / .32); }
 
 /* ── Sello ── El borde perforado: una capa medio cuadro más grande que el sello, con un hueco en cada cuadro; al
    recortarla quedan medios círculos en los cuatro lados, sin importar el ancho (`round` ajusta la cuadrícula). */

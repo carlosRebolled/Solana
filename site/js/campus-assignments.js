@@ -9,9 +9,10 @@ import { backend, findCourse } from './data.js';
 import { photoAttrs } from './photos.js';
 import { ask } from './ask.js';
 import { plateState } from './campus-plate.js';
+import { inTeam } from './campus-space.js';
 import { extraDates } from './campus-dates.js';
 import { day, signInHref } from './campus-kit.js';
-import { work, onWork, startCoursework, loadWork, pendingWork, courseWork, courseSections, titleOf, courseTitle, openTask, taskOf, closeTask, retrySave, submitTask } from './coursework.js';
+import { work, onWork, startCoursework, loadWork, pendingWork, workHere, courseWork, courseSections, titleOf, courseTitle, openTask, taskOf, closeTask, retrySave, submitTask } from './coursework.js';
 import { KINDS, hasQuestions, problemText, isAnswered } from './coursework-rules.js';
 import { chip, clockTime, dotted, dueClock, dueText, glyph, kindName, kindPlural, patch, points, prose, shortDate } from './campus-work-kit.js';
 import { attemptLine, editable, quizClick, quizInput, quizKeys, quizScreen, quizStart, quizSync, quizView, shownOf } from './campus-quiz.js';
@@ -76,8 +77,9 @@ function featured(item) {
 function listBody() {
     if (work.phase === 'failed') return `<div class="campus-box campus-problem" role="alert"><h2>${tr('No pudimos cargar tus tareas.', 'We couldn’t load your assignments.')}</h2><p class="campus-sub">${esc(work.problem)}</p><button class="btn btn-primary" type="button" data-work-retry>${tr('Reintentar', 'Try again')}</button></div>`;
     if (work.phase !== 'ready') return skeleton();
-    if (!work.list.length) return plateState({ art: 'corcovado', heading: 'h2', title: tr('Todavía no hay tareas', 'No assignments yet'), text: tools.items().length ? tr('Cuando un curso tenga un quiz, un cuestionario o un trabajo, lo verás aquí con su fecha.', 'When one of your courses has a quiz, a questionnaire or written work, you will see it here with its due date.') : tr('Las tareas vienen con los cursos. Elige uno para empezar.', 'Assignments come with the courses. Pick one to get started.'), href: tools.items().length ? '#courses' : '#catalog', link: tools.items().length ? tr('Ir a mis cursos', 'Go to my courses') : tr('Ver el catálogo', 'Browse the catalog') }) + (tools.items().length ? tools.studyNext() : '');
-    const shown = work.list.filter(inFilter);
+    if (!workHere().length && inTeam()) return `<p class="muted">${tr('No tienes quizzes ni trabajos por entregar.', 'You have no quizzes or written work to hand in.')}</p>`;
+    if (!workHere().length) return plateState({ art: 'corcovado', heading: 'h2', title: tr('Todavía no hay tareas', 'No assignments yet'), text: tools.items().length ? tr('Cuando un curso tenga un quiz, un cuestionario o un trabajo, lo verás aquí con su fecha.', 'When one of your courses has a quiz, a questionnaire or written work, you will see it here with its due date.') : tr('Las tareas vienen con los cursos. Elige uno para empezar.', 'Assignments come with the courses. Pick one to get started.'), href: tools.items().length ? '#courses' : '#catalog', link: tools.items().length ? tr('Ir a mis cursos', 'Go to my courses') : tr('Ver el catálogo', 'Browse the catalog') }) + (tools.items().length ? tools.studyNext() : '');
+    const shown = workHere().filter(inFilter);
     if (!shown.length) return `<div class="campus-empty"><p>${tr('No hay tareas con ese filtro.', 'No assignments match that filter.')}</p><button class="btn btn-outline btn-small" type="button" data-work-clear>${tr('Ver todas', 'Show all')}</button></div>`;
     return Object.keys(GROUPS).map((group) => {
         const items = shown.filter((item) => groupOf(item) === group);
@@ -85,16 +87,17 @@ function listBody() {
     }).join('');
 }
 function filtersHtml() {
-    if (work.phase !== 'ready' || work.list.length < 2) return '';
-    const courses = [...new Set(work.list.map((item) => item.course))];
-    const inCourse = work.list.filter((item) => !filter.course || item.course === filter.course);
-    const kinds = KINDS.filter((kind) => work.list.some((item) => item.kind === kind));
+    if (work.phase !== 'ready' || workHere().length < 2) return '';
+    const courses = [...new Set(workHere().map((item) => item.course))];
+    const inCourse = workHere().filter((item) => !filter.course || item.course === filter.course);
+    const kinds = KINDS.filter((kind) => workHere().some((item) => item.kind === kind));
     return `${kinds.length > 1 ? `<div class="filter-chips campus-chips" role="group" aria-label="${tr('Filtrar por tipo', 'Filter by type')}">${['', ...kinds].map((kind) => `<button type="button" data-work-kind="${kind}" data-key="kind-${kind}" aria-pressed="${filter.kind === kind}">${kind ? kindPlural(kind) : tr('Todas', 'All')} <span>${inCourse.filter((item) => !kind || item.kind === kind).length}</span></button>`).join('')}</div>` : ''}
         ${courses.length > 1 ? `<label class="campus-select"><span>${tr('Curso', 'Course')}</span><select id="work-course"><option value="">${tr('Todos', 'All')}</option>${courses.map((id) => `<option value="${esc(id)}"${filter.course === id ? ' selected' : ''}>${esc(courseTitle(id))}</option>`).join('')}</select></label>` : ''}`;
 }
 // Una frase que orienta: cuánto falta y qué vence primero.
 function summaryText() {
-    if (work.phase !== 'ready' || !work.list.length) return tr('Quizzes, cuestionarios y trabajos de tus cursos.', 'Quizzes, questionnaires and written work from your courses.');
+    if (inTeam()) return tr('Lo que te toca ver y entregar, con su fecha.', 'What you need to watch and hand in, with its date.');
+    if (work.phase !== 'ready' || !workHere().length) return tr('Quizzes, cuestionarios y trabajos de tus cursos.', 'Quizzes, questionnaires and written work from your courses.');
     if (work.staff) return tr('Las ves como parte del equipo: puedes abrirlas, pero no entregar.', 'You see them as part of the team: you can open them, but not submit.');
     const pending = pendingWork();
     if (!pending.length) return tr('No tienes nada pendiente.', 'You have nothing pending.');
@@ -102,10 +105,11 @@ function summaryText() {
 }
 const skeleton = () => `<div class="sk-page" aria-hidden="true">${'<div class="sk-row"><span class="sk-lines"><span class="sk-line is-title"></span><span class="sk-line is-short"></span></span></div>'.repeat(3)}</div><p class="sr-only" role="status">${tr('Cargando…', 'Loading…')}</p>`;
 
-const listView = (items, route) => {
+// `before`: en el campus de un equipo, las clases por ver (campus-lesson-dates.js).
+const listView = (items, route, { before = '' } = {}) => {
     readFilter(route.rest);
     return `<div class="work-page" data-work-list><div class="campus-page-head is-row"><div><h1 id="view-title">${tr('Tareas', 'Assignments')}</h1><p class="campus-sub" data-part="summary"></p></div><div class="campus-toolbar" data-part="filters"></div></div>
-        <div class="work-groups" data-part="list"></div>
+        ${before}<div class="work-groups" data-part="list"></div>
         <p class="work-foot-note" data-part="note"></p></div>`;
 };
 function paintList() {
@@ -116,7 +120,7 @@ function paintList() {
     patch(part('summary'), esc(summaryText()));
     patch(part('filters'), filtersHtml());
     patch(part('list'), listBody());
-    patch(part('note'), work.phase === 'ready' && work.list.length ? tr('Los quizzes son exámenes: hay que aprobarlos para el certificado y el sello del pasaporte. Las demás tareas son para practicar.', 'Quizzes are exams: you need to pass them for your certificate and passport stamp. Other assignments are for practice.') : '');
+    patch(part('note'), work.phase === 'ready' && workHere().length ? tr('Los quizzes son exámenes: hay que aprobarlos para el certificado y el sello del pasaporte. Las demás tareas son para practicar.', 'Quizzes are exams: you need to pass them for your certificate and passport stamp. Other assignments are for practice.') : '');
 }
 
 // ---------- #assignment/<id> ----------

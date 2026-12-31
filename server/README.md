@@ -177,7 +177,7 @@ El campus lee y escribe en el navegador, y `site/js/campus-sync.js` envía cada 
   - si los dos cambiaron lo mismo, vale el último en guardar;
   - de las notas quedan las líneas de los dos, y el tiempo de estudio se suma;
   - si los dos cambiaron la misma anotación del calendario, se une dato por dato y se suman los días marcados como hechos;
-  - las salidas de campo (`solara-demo-outings`) también se unen dato por dato, y sus dos textos largos, como las notas. Lo unido puede pasar del límite que hay al escribir; no se corta.
+  - las salidas de campo (`solara-demo-outings`) también se unen dato por dato, y sus dos textos largos, como las notas. Lo unido puede pasar del límite que hay al escribir; no se corta. Cada salida dice en `book` en qué cuaderno está, y los cuadernos (`solara-demo-notebooks`) se unen uno por uno.
 - **Si la respuesta se pierde.** El navegador recuerda qué alcanzó a enviar y repite ese mismo envío, así que nada se suma dos veces. Hay un caso raro sin cubrir: si justo entonces otro dispositivo guarda tiempo de estudio, ese tramo puede contarse doble.
 - **Clases que cambian de número.** El avance se guarda por número de clase. Al mover o borrar clases en el panel, el servidor renumera lo guardado y sube `courses.lessons_version`. Una página abierta desde antes no puede marcar una clase por otra: recibe 409 `lessons_changed` y pide volver a cargar.
 - **Aviso en la página.** El evento `solara:sync` dice cómo va: `saving`, `saved`, `offline`, `expired` (hay que volver a entrar), `rejected` (el servidor no aceptó el cambio, por ejemplo una nota demasiado larga) o `outdated` (las clases cambiaron de orden: hay que volver a cargar la página).
@@ -335,6 +335,8 @@ Migración 0024, `src/models/Organization.js`, `src/services/OrganizationService
 - **Felicitar.** Quien dirige felicita con un clic a quien terminó un curso: le llega un aviso en su campus, una vez por curso.
 - **Asesoría** (migración 0031). Quien dirige escribe consultas y ve el plazo de respuesta; se atiende una a la vez. Desde el panel se responde anotando los minutos, o se propone un trabajo a la medida que quien dirige confirma. El tiempo mensual de cada organización se pone en el panel; pasado ese tiempo el plazo sube de 1 a 3 días hábiles hasta el mes siguiente, sin cerrar el canal.
 - **Lista de preparación** (migración 0030). Quien dirige escribe lo que hay que tener listo antes de la temporada, para todo el equipo o un grupo, con fecha si la tiene; cada persona marca lo suyo. Lo que se comprueba en persona lo marca quien dirige (migración 0032). Solo guarda hecho o no hecho: no recibe documentos ni datos médicos.
+- **Chat del equipo y lluvia de ideas** (migración 0044, `TeamTalkService`). Cada persona tiene una conversación con quienes dirigen (`/messages/:person`; la suya es `me`); el resto del equipo no la ve. En la lluvia de ideas, quien dirige publica, edita, cierra o borra, y todo el equipo comenta: cada quien cambia lo suyo y quien dirige puede borrar cualquier comentario. Avisan en el campus una vez por conversación hasta que se lee, y a quien publicó, una vez al día por idea.
+- **Fechas de las clases** (migración 0043). En «Calendario de clases», quien dirige pone el día en que su equipo debe ver cada clase: tocando un día, arrastrando la clase o repartiendo una por semana (`PUT /api/me/organizations/:id/courses/:course/lessons`). Cada estudiante las ve en la línea de tiempo de «Mis cursos», en «Tareas» y en su calendario, con un aviso por curso al día. En el campus del equipo solo salen los cursos asignados, sin nada que comprar; el campus personal no cambia.
 - **Más días** (migración 0029). Quien dirige le pone a una persona su propia fecha en un curso, siempre después de la del curso. El atraso, los recordatorios, el informe y su calendario usan esa fecha. Si la del curso se mueve más allá, vale la del curso.
 - **Pedidos de ayuda** (migración 0028). Desde su campus, una persona del equipo le escribe a quien dirige, hasta tres pedidos sin responder. A quien dirige le llega un aviso; al responder o marcarlo atendido, a la persona. Todo dentro del campus, sin correo.
 - **Resumen del mes** (`monthlySummary`). Del 1 al 3 de cada mes, la tarea diaria deja en el campus de quien dirige cuántos cursos se terminaron el mes anterior, quién ya acabó y cuántas personas tienen atraso. Una vez por mes.
@@ -914,6 +916,8 @@ DELETE FROM d1_migrations WHERE name = '0025_organization_courses.sql';
 ALTER TABLE organization_invitations DROP COLUMN token;
 DELETE FROM d1_migrations WHERE name = '0026_invitation_links.sql';
 ```
+
+**Migración 0044** (`0044_team_talk.sql`). Crea `organization_messages`, `organization_ideas`, `organization_idea_comments` y `organization_talk_reads` (chat del equipo y lluvia de ideas). La versión anterior del Worker no las usa. Deshacerla borra lo escrito: primero la versión anterior y después `DROP TABLE` de `organization_talk_reads`, `organization_idea_comments`, `organization_ideas` y `organization_messages`, y `DELETE FROM d1_migrations WHERE name = '0044_team_talk.sql';`.
 
 **Migración 0042** (`0042_prospects_goals.sql`). Crea `prospects` (Organizaciones → Interesadas) e `income_goals` (Pedidos → Metas del mes). La versión anterior del Worker no las usa.
 

@@ -8,7 +8,7 @@
 .adm-stamp img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent); }
 .adm-stamp-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-top: 4px; font-size: 12px; font-weight: 600; line-height: 1.2; }
 .adm-stamp-foot > b { font-size: 12px; font-weight: 500; }
-html:root[data-theme="light"] .adm-stamp { filter: drop-shadow(0 1px 2px rgb(38 51 47 / .28)); }
+html:root:is([data-theme="light"], [data-theme="brown"]) .adm-stamp { filter: drop-shadow(0 1px 2px rgb(38 51 47 / .28)); }
 
 /* ---------- La hoja de hoy ---------- */
 .adm-today { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 18px; padding: 18px 26px 18px 24px; overflow: hidden; border: 1px solid var(--color-border-soft); border-radius: 12px; background: var(--color-surface); }

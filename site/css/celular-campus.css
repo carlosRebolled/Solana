@@ -31,7 +31,7 @@ html:root body.campus-ui .campus-top :is(.campus-menu-btn, .campus-crumbs, .camp
 html:root body.campus-ui :is(.campus-top-home, .campus-top-back) { display: flex; flex: 1 1 0; align-items: center; gap: 10px; min-width: 0; min-height: var(--m-tap); color: var(--d-text); text-decoration: none; }
 html:root body.campus-ui .campus-top-home > span { font: 500 min(1.3125rem, 7vw)/1 var(--d-font-title); letter-spacing: -.01em; }
 html:root body.campus-ui .campus-top-home img { flex: none; width: 30px; height: 30px; object-fit: contain; }
-html:root[data-theme="light"] body.campus-ui .campus-top-home img { filter: brightness(.45) saturate(1.4) hue-rotate(40deg); }
+html:root:is([data-theme="light"], [data-theme="brown"]) body.campus-ui .campus-top-home img { filter: var(--mark-tint); }
 html:root body.campus-ui .campus-top-back { gap: 2px; margin-left: -10px; }
 html:root body.campus-ui .campus-top-back .cp-icon { width: 28px; height: 28px; color: var(--d-accent); }
 html:root body.campus-ui .campus-top-back > span { overflow: hidden; color: var(--d-accent); font: 600 min(1rem, 5vw)/1.3 var(--d-font); text-overflow: ellipsis; white-space: nowrap; }
@@ -95,16 +95,16 @@ html:root body.campus-ui .campus-chips-row > a .sr-only { position: static; widt
 html:root body.campus-ui #campus-side-user .campus-chips-row > a { flex: 1 1 8rem; background: color-mix(in srgb, var(--d-bg) 55%, var(--d-alt)); }
 
 /* Las secciones, en mosaico de tres por fila (menos con la letra grande). */
-html:root body.campus-ui #campus-side #campus-nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100px, 45%), 1fr)); gap: 8px; padding: 0; }
-html:root[data-a11y-scale] body.campus-ui #campus-side #campus-nav { grid-template-columns: repeat(auto-fit, minmax(min(6.25rem, 45%), 1fr)); }
-html:root body.campus-ui #campus-side #campus-nav .campus-nav-label { grid-column: 1 / -1; margin: 16px 0 2px; padding: 0 2px; color: var(--d-muted); font: 600 0.8125rem/1.4 var(--d-font); letter-spacing: 0; text-transform: none; }
-html:root body.campus-ui #campus-side #campus-nav .campus-nav-label:first-child { margin-top: 0; }
-html:root body.campus-ui #campus-side #campus-nav a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; box-sizing: border-box; min-width: 0; min-height: 92px; padding: 12px 6px 10px; border: 1px solid var(--d-line); border-radius: 16px; background: var(--d-alt); color: var(--d-text); font: 500 min(0.8125rem, 6vw)/1.25 var(--d-font); text-align: center; }
-html:root body.campus-ui #campus-side #campus-nav a > .cp-icon { box-sizing: border-box; width: 40px; height: 40px; padding: 9px; border-radius: 12px; background: var(--m-soft); color: var(--d-accent); }
-html:root body.campus-ui #campus-side #campus-nav a > span:not(.inbox-count, .sr-only) { max-width: 100%; hyphens: auto; }
-html:root body.campus-ui #campus-side #campus-nav a[aria-current="page"] { border-color: var(--d-accent); background: var(--d-alt); font-weight: 600; }
-html:root body.campus-ui #campus-side #campus-nav a[aria-current="page"] > .cp-icon { background: var(--d-accent); color: var(--d-accent-ink); }
-html:root body.campus-ui #campus-side #campus-nav a .inbox-count { position: absolute; top: 6px; left: calc(50% + 10px); margin: 0; background: var(--d-accent); color: var(--d-accent-ink); box-shadow: 0 0 0 2px var(--d-alt); }
+html:root body.campus-ui #campus-side :is(#campus-nav, .org-nav):not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100px, 45%), 1fr)); gap: 8px; padding: 0; }
+html:root[data-a11y-scale] body.campus-ui #campus-side :is(#campus-nav, .org-nav):not([hidden]) { grid-template-columns: repeat(auto-fit, minmax(min(6.25rem, 45%), 1fr)); }
+html:root body.campus-ui #campus-side :is(#campus-nav, .org-nav):not([hidden]) .campus-nav-label { grid-column: 1 / -1; margin: 16px 0 2px; padding: 0 2px; color: var(--d-muted); font: 600 0.8125rem/1.4 var(--d-font); letter-spacing: 0; text-transform: none; }
+html:root body.campus-ui #campus-side :is(#campus-nav, .org-nav):not([hidden]) .campus-nav-label:first-child { margin-top: 0; }
+html:root body.campus-ui #campus-side :is(#campus-nav, .org-nav):not([hidden]) a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; box-sizing: border-box; min-width: 0; min-height: 92px; padding: 12px 6px 10px; border: 1px solid var(--d-line); border-radius: 16px; background: var(--d-alt); color: var(--d-text); font: 500 min(0.8125rem, 6vw)/1.25 var(--d-font); text-align: center; }
+html:root body.campus-ui #campus-side :is(#campus-nav, .org-nav):not([hidden]) a > .cp-icon { box-sizing: border-box; width: 40px; height: 40px; padding: 9px; border-radius: 12px; background: var(--m-soft); color: var(--d-accent); }
+html:root body.campus-ui #campus-side :is(#campus-nav, .org-nav):not([hidden]) a > span:not(.inbox-count, .sr-only) { max-width: 100%; hyphens: auto; }
+html:root body.campus-ui #campus-side :is(#campus-nav, .org-nav):not([hidden]) a[aria-current="page"] { border-color: var(--d-accent); background: var(--d-alt); font-weight: 600; }
+html:root body.campus-ui #campus-side :is(#campus-nav, .org-nav):not([hidden]) a[aria-current="page"] > .cp-icon { background: var(--d-accent); color: var(--d-accent-ink); }
+html:root body.campus-ui #campus-side :is(#campus-nav, .org-nav):not([hidden]) a .inbox-count { position: absolute; top: 6px; left: calc(50% + 10px); margin: 0; background: var(--d-accent); color: var(--d-accent-ink); box-shadow: 0 0 0 2px var(--d-alt); }
 
 /* Cursos, ayuda, configuración y salida: filas de una lista. */
 html:root body.campus-ui #campus-side .campus-side-courses { margin: 24px 0 0; padding: 0; border: 0; }
@@ -306,8 +306,8 @@ html:root body.campus-ui #campus-main .home-steps .check-mark { width: 28px; hei
 html:root body.campus-ui #campus-main .home-steps a { min-height: 0; font: 600 0.9375rem/1.35 var(--d-font); text-decoration: none; }
 html:root body.campus-ui #campus-main .home-steps a::after { content: ""; position: absolute; inset: 0; }
 html:root body.campus-ui #campus-main .home-steps p { margin-top: 2px; font-size: 0.8125rem; line-height: 1.45; }
-html:root body.campus-ui #campus-main .home-steps :is(li[data-done="true"], li:not([data-done="true"]) ~ li) p { display: none; } /* solo se explica el paso que sigue */
-html:root body.campus-ui #campus-main .home-steps :is(li[data-done="true"], li:not([data-done="true"]) ~ li) { align-items: center; }
+html:root body.campus-ui #campus-main .home-steps li:not([data-done="true"]) ~ li:not([data-done="true"]) p { display: none; } /* solo se explica el paso que sigue */
+html:root body.campus-ui #campus-main .home-steps li:not([data-done="true"]) ~ li:not([data-done="true"]) { align-items: center; }
 
 /* Tu semana: la meta, los siete días y la racha. */
 html:root body.campus-ui #campus-main .campus-week { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; border-radius: var(--m-r); }

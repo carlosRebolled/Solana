@@ -1,6 +1,6 @@
 /* Panel de administración de Solara. Usa las variables de color de theme.css (modo oscuro). El modo
    claro usa los mismos tonos que ui.css; el panel no carga ui.css, por eso se repiten aquí. */
-:root[data-theme="light"] {
+:root:is([data-theme="light"], [data-theme="brown"]) {
     color-scheme: light;
     --color-background: #F3F5ED;
     --color-section: color-mix(in srgb, #A8CBB9 16%, #F3F5ED);
@@ -53,7 +53,7 @@ body.adm > .env-banner { font-size: 13.5px; }
 .adm-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; line-height: 1.25; text-decoration: none; color: var(--color-text-primary) !important; padding: 0 8px; }
 .adm-brand img { flex: none; width: 32px; height: 32px; object-fit: contain; }
 /* La flor es clara: en el modo claro se oscurece, igual que en el campus. */
-html:root[data-theme="light"] .adm-brand img { filter: brightness(.45) saturate(1.4) hue-rotate(40deg); }
+html:root:is([data-theme="light"], [data-theme="brown"]) .adm-brand img { filter: var(--mark-tint); }
 .adm-brand small { display: block; font-weight: 500; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-text-muted); }
 /* En pantallas bajas se desplaza solo la lista: «Cerrar sesión» queda siempre a la vista. Los dos primeros fondos tapan la sombra cuando
    ya no hay más hacia ese lado; los otros dos son la sombra. */

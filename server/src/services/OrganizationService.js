@@ -10,10 +10,11 @@ import { Organization } from '../models/Organization.js';
 import { OrganizationCourse } from '../models/OrganizationCourse.js';
 import { crowd, notesForDirector, notesForMember, recordsOf, requestsForDirector, requestsForMember, tasksForDirector, tasksForMember, snapshot } from './TeamLifeService.js';
 import { forDirector as growthFor, manualsFor } from './TeamGrowthService.js';
+import { unreadOf } from './TeamTalkService.js';
 import { subscriptionOf } from './SubscriptionService.js';
 import { changeOf, paymentsOf, surveysOf } from './PilotService.js';
 import { OrganizationPilot } from '../models/OrganizationPilot.js';
-import { checkTrack, confirmTrack, saveTrack, training } from './TeamTrainingService.js';
+import { checkTrack, confirmTrack, lessonDates, saveTrack, training } from './TeamTrainingService.js';
 import { OrganizationConsent } from '../models/OrganizationConsent.js';
 import { ask, deliver, ensureOther, ensureWelcome, newConsent, ownConsent, waitingStates } from './ConsentService.js';
 import { isMinor } from '../lib/age.js';
@@ -138,10 +139,11 @@ export async function overview(env, origin, { organization, member }) {
     // Quien espera el permiso solo ve en qué va.
     if (member.waiting) return { id: organization.id, name: organization.name, role: member.role, open: isOpen(organization), waiting: await ownConsent(env, organization.id, member.user_id) };
     const director = member.role === 'director';
-    const [members, { track, of }] = await Promise.all([Organization.members(env.DB, organization.id), training(env, organization.id)]);
+    const [members, { track: courses, of }, plan] = await Promise.all([Organization.members(env.DB, organization.id), training(env, organization.id), lessonDates(env, organization.id)]);
+    const track = courses.map((course) => ({ ...course, plan: plan.get(course.id) ?? [] }));
     const open = isOpen(organization);
     const mine = of(member.user_id);
-    const own = { id: organization.id, name: organization.name, role: member.role, joinedAt: member.joined_at, group: member.team_group, seasonOn: organization.season_on, open, pausesAt: open ? null : pausesAt(organization), track: director ? track : track.filter((course) => mine.some((row) => row.course === course.id)).map(({ everyone, ...course }) => ({ ...course, dueOn: mine.find((row) => row.course === course.id).dueOn })), courses: mine, directors: members.filter((row) => row.role === 'director').map((row) => row.full_name) };
+    const own = { unread: await unreadOf(env, organization.id, member), id: organization.id, name: organization.name, role: member.role, joinedAt: member.joined_at, group: member.team_group, seasonOn: organization.season_on, open, pausesAt: open ? null : pausesAt(organization), track: director ? track : track.filter((course) => mine.some((row) => row.course === course.id)).map(({ everyone, ...course }) => ({ ...course, dueOn: mine.find((row) => row.course === course.id).dueOn })), courses: mine, directors: members.filter((row) => row.role === 'director').map((row) => row.full_name) };
     if (!director) return { ...own, manuals: await manualsFor(env, organization.id, member.user_id), endsOn: member.ends_on, tasks: await tasksForMember(env, organization.id, member.user_id), requests: await requestsForMember(env, organization.id, member.user_id), notices: await notesForMember(env, organization.id, member.user_id), crowd: Object.fromEntries(Object.entries(crowd(members, of)).filter(([course]) => mine.some((row) => row.course === course))) };
     const [notices, records, requests, tasks, advice, permissions, growth, surveys, payments, subscription] = await Promise.all([notesForDirector(env, organization.id), recordsOf(env, organization.id), requestsForDirector(env, organization.id), tasksForDirector(env, organization.id), adviceFor(env, organization), waitingStates(env, organization.id), growthFor(env, organization), surveysOf(env, organization.id), paymentsOf(env, organization.id), subscriptionOf(env, organization.id)]);
     return {

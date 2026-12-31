@@ -27,13 +27,13 @@ function drawForest(canvas) {
 
     // Lo propio de esta escena en cada modo; los colores vienen de arte-solara.js.
     // dark: de noche, con linternas. black: noche cerrada, solo se ve lo que alumbran el cursor y las linternas (darkness).
-    // brown: temporada seca, de día, con una tormenta de polvo. light: de día, con nubes, sol y lapas.
+    // brown: temporada seca, de día y con arena en el aire. light: de día, con nubes, sol y lapas.
     // ray: la luz de las linternas; cursor y beam: la luz del cursor y su fuerza; label, note y plate: los rótulos; front: cuánto se ven las copas cercanas.
     const NIGHT = { ray: ['255, 226, 150', '217, 238, 146'], power: 1, cursor: ['236, 244, 190', '190, 220, 170', '0, 80, 68'], beam: 0.8, label: '#D9EE92', note: 'rgba(243, 245, 237, 0.78)' };
     const SCENES = {
         dark: NIGHT,
         black: { ...NIGHT, beam: 1.1, darkness: 0.86 },
-        brown: { label: '#FBE3B4', note: 'rgba(246, 235, 221, 0.86)' },
+        brown: { label: '#7A3418', note: '#302314', plate: 'rgba(240, 229, 209, 0.92)', front: 0 },
         light: { label: '#005044', note: '#26332F', plate: 'rgba(243, 245, 237, 0.92)', front: 0 },
     };
     const lookOf = (name) => ({ ...PALETTE[name], ...SCENES[name] });
@@ -545,6 +545,7 @@ function drawForest(canvas) {
         return c;
     }
     const cloudArt = cloudSprite('#FFFFFF');
+    const cloudSand = cloudSprite('#FBF3E4'); // en café, crema: el blanco puro desentona con la arena
     const cloudShadow = cloudSprite('#0F4A3C');
     const sky = [{ x: 0.5, y: 0.23, size: 0.7, speed: 9 }, { x: 0.82, y: 0.26, size: 1.15, speed: 12 }, { x: 0.2, y: 0.24, size: 0.95, speed: 10 }, { x: 0.66, y: 0.88, size: 1.05, speed: 14 }, { x: 0.05, y: 0.8, size: 0.75, speed: 11 }];
     const cloudAt = (cloud, t) => [wrap(cloud.x * (width + 480) + t * cloud.speed, width + 480) - 240, cloud.y * height];
@@ -570,7 +571,7 @@ function drawForest(canvas) {
         ctx.globalAlpha = 0.94;
         for (const cloud of sky) {
             const [x, y] = cloudAt(cloud, t);
-            ctx.drawImage(cloudArt, x - 172 * cloud.size, y + lift - 114 * cloud.size, 360 * cloud.size, 220 * cloud.size);
+            ctx.drawImage(look.dust ? cloudSand : cloudArt, x - 172 * cloud.size, y + lift - 114 * cloud.size, 360 * cloud.size, 220 * cloud.size);
         }
         ctx.globalAlpha = 1;
         for (const [gap, down, phase] of [[0, 0, 0], [-46, 26, 1.4]]) {

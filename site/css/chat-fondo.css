@@ -1,0 +1,27 @@
+/* El fondo de los chats del campus, como un papel tapiz: dibujos finos de naturaleza y de campo, con la flor de Solara entre ellos.
+   Queda quieto mientras los mensajes se mueven, y su color sale del modo. Los mensajes y las horas llevan fondo propio para leerse bien. */
+html:root body.campus-ui :is(.chat-middle, .talk-scene) { --scene: color-mix(in srgb, var(--d-accent) 7%, var(--d-bg)); --scene-ink: var(--d-accent); --scene-strength: .15; position: relative; isolation: isolate; background: var(--scene); }
+html:root[data-theme="light"] body.campus-ui :is(.chat-middle, .talk-scene) { --scene: color-mix(in srgb, var(--d-accent) 10%, var(--d-bg)); --scene-strength: .17; }
+html:root[data-theme="black"] body.campus-ui :is(.chat-middle, .talk-scene) { --scene: color-mix(in srgb, var(--d-accent) 3%, var(--d-bg)); --scene-strength: .12; }
+html:root[data-theme="brown"] body.campus-ui :is(.chat-middle, .talk-scene) { --scene: color-mix(in srgb, var(--d-accent) 8%, var(--d-bg)); --scene-strength: .2; }
+html:root body.campus-ui :is(.chat-middle, .talk-scene)::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--scene-ink); opacity: var(--scene-strength); pointer-events: none; -webkit-mask: url('../media/chat-naturaleza.svg') 50% 0 / 36rem; mask: url('../media/chat-naturaleza.svg') 50% 0 / 36rem; }
+@media (max-width: 1000px) { html:root body.campus-ui :is(.chat-middle, .talk-scene)::before { -webkit-mask-size: 31rem; mask-size: 31rem; } }
+
+/* El día y la hora, en su etiqueta. */
+html:root body.campus-ui .chat-middle .chat-day span { display: inline-block; padding: 0.25rem 0.75rem; border: 1px solid var(--d-line); border-radius: 999px; background: var(--d-alt); color: var(--d-text); }
+html:root body.campus-ui .chat-middle .chat-day span::first-letter { text-transform: uppercase; }
+html:root body.campus-ui .chat-middle :is(.chat-meta:not(:empty), .chat-name) { width: fit-content; max-width: 100%; padding: 0.0625rem 0.5rem; border-radius: 0.5rem; background: var(--scene); color: var(--d-text); }
+html:root body.campus-ui .chat-middle .chat-item.is-mine .chat-meta { margin-left: auto; }
+html:root body.campus-ui .chat-middle .chat-older { background: var(--d-alt); }
+html:root body.campus-ui .chat-middle .chat-closed p { background: var(--scene); }
+html:root body.campus-ui .chat-middle .chat-item.is-failed .chat-bubble { background: var(--d-bg); }
+html:root body.campus-ui .chat-middle .chat-bubble { box-shadow: 0 1px 2px rgb(0 0 0 / .14); }
+
+/* El chat del equipo. */
+html:root body.campus-ui .talk-scene { border: 1px solid var(--d-line); border-radius: var(--c-r-m, 1rem); overflow: hidden; }
+html:root body.campus-ui .talk-scene .talk-log { box-sizing: border-box; min-height: 20rem; padding: 1rem; }
+html:root body.campus-ui .talk-scene .talk-line p { background: var(--d-card); box-shadow: 0 1px 2px rgb(0 0 0 / .14); }
+html:root body.campus-ui .talk-scene .talk-line.is-mine p { background: color-mix(in srgb, var(--d-accent) 22%, var(--d-bg)); }
+html:root body.campus-ui .talk-scene .talk-line small { width: fit-content; padding: 0.0625rem 0.5rem; border-radius: 0.5rem; background: var(--scene); color: var(--d-text); }
+html:root body.campus-ui .talk-scene .talk-line.is-mine small { margin-left: auto; }
+html:root body.campus-ui .talk-scene .talk-log > .btn { background: var(--d-alt); }

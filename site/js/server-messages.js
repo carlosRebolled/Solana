@@ -62,6 +62,8 @@ const ENGLISH = {
     'Ese mes no es válido.': 'That month isn’t valid.',
     'Escribe la fecha del próximo paso.': 'Enter the date of the next step.',
     'Elige a alguien del equipo.': 'Choose someone on the team.',
+    'Elige al menos una clase.': 'Choose at least one lesson.',
+    'Esa clase ya no está en el curso.': 'That lesson is no longer in the course.',
     ...Object.fromEntries(Object.values(PROBLEMS)), // tareas de los cursos (coursework-rules.js)
     // Organizaciones
     'Organización no encontrada.': 'Organization not found.',
@@ -105,6 +107,11 @@ const ENGLISH = {
     'Ese curso no está entre los que te asignaron.': 'That course isn’t one of those assigned to you.',
     'Ese pedido ya tiene respuesta o esa persona ya no está en el equipo.': 'That request has already been answered, or that person is no longer on the team.',
     'Elige al menos a una persona.': 'Choose at least one person.',
+    'Esa conversación no está disponible.': 'That conversation isn’t available.',
+    'Esa idea ya no está.': 'That idea is no longer there.',
+    'Esta idea ya está cerrada: no recibe más comentarios.': 'This idea is closed: it no longer takes comments.',
+    'Esta idea ya no recibe más comentarios.': 'This idea no longer takes comments.',
+    'Ese comentario ya no se puede cambiar.': 'That comment can no longer be changed.',
     'Ese aviso ya no está.': 'That notice is no longer there.',
     'Escribe las tres fechas del pago.': 'Enter all three payment dates.',
     'El período termina antes de empezar.': 'The period ends before it starts.',
@@ -507,6 +514,7 @@ const PATTERNS = [
     [/^Ya tienes (\d+) pedidos sin responder\. Espera la respuesta antes de escribir otro\.$/, 'You already have $1 unanswered requests. Wait for a reply before writing another one.'],
     [/^Ya hay (\d+) puestos\. Borra los que no uses\.$/, 'There are already $1 positions. Delete the ones you don’t use.'],
     [/^Ya hay (\d+) sedes\. Borra las que no uses\.$/, 'There are already $1 sites. Delete the ones you don’t use.'],
+    [/^Ya hay (\d+) ideas publicadas\. Borra las que ya no sirvan\.$/, 'There are already $1 ideas posted. Delete the ones you no longer need.'],
     [/^Ya hay (\d+) metas\. Borra las que ya no sirvan\.$/, 'There are already $1 goals. Delete the ones you no longer need.'],
     [/^Ya hay (\d+) manuales\. Borra los que ya no sirvan\.$/, 'There are already $1 handbooks. Delete the ones you no longer need.'],
     [/^El plan incluye (\d+) cursos? por persona en el trimestre y (\d+) personas? ya los us(?:ó|aron)\.$/, (match, limit, people) => `The plan includes ${limit} ${limit === '1' ? 'course' : 'courses'} per person each quarter, and ${people === '1' ? '1 person has' : `${people} people have`} already used them.`],

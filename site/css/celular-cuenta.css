@@ -184,7 +184,7 @@ html:root body.campus-ui #campus-main .rw-pill { display: block; min-height: 0; 
 html:root body.campus-ui #campus-main .rw-card .rw-title { max-width: none; margin: 2px 0 0; font: 400 min(1.375rem, 8.5vw)/1.2 var(--d-font-title); }
 html:root body.campus-ui #campus-main .rw-sub { max-width: none; margin-top: 4px; font-size: 0.875rem; line-height: 1.4; }
 html:root body.campus-ui #campus-main .rw-mark { top: 50%; right: -4px; width: 76px; height: 76px; filter: none; }
-html:root[data-theme="light"] body.campus-ui #campus-main .rw-mark { filter: brightness(.45) saturate(1.4) hue-rotate(40deg); }
+html:root:is([data-theme="light"], [data-theme="brown"]) body.campus-ui #campus-main .rw-mark { filter: var(--mark-tint); }
 html:root body.campus-ui #campus-main .rw-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* los pasos y el enlace se entienden solos */
 html:root body.campus-ui #campus-main .rw-steps { gap: 0; margin: 14px 0 0; }
 html:root body.campus-ui #campus-main .rw-steps li { gap: 14px; padding: 10px 0; border-top: 1px solid var(--d-line); font-size: 0.875rem; line-height: 1.45; }
@@ -313,7 +313,7 @@ html:root body.campus-ui #campus-main .notes-book { scroll-margin-block: calc(va
 /* Título y accesos en un renglón */
 html:root body.campus-ui #campus-main .notes-book > header { align-items: center; gap: 0 16px; margin: 0 0 8px; }
 html:root body.campus-ui #campus-main .notes-book > header h2 { flex: 1 1 8.5rem; min-width: 0; font: 400 min(1.25rem, 8vw)/1.2 var(--d-font-title); overflow-wrap: break-word; }
-html:root body.campus-ui #campus-main .notes-tools { flex: none; flex-wrap: nowrap; gap: 18px; } /* si no caben junto al título, bajan los dos */
+html:root body.campus-ui #campus-main .notes-tools { flex: 0 1 auto; gap: 4px 18px; }
 html:root body.campus-ui #campus-main .notes-tools .campus-link-btn { gap: 4px; font-weight: 600; }
 html:root body.campus-ui #campus-main .notes-book .book-page { gap: 12px; padding-bottom: 16px; }
 html:root body.campus-ui #campus-main .notes-book .book-lines { height: calc(var(--row) * 5); min-height: calc(var(--row) * 5); padding-bottom: var(--row); }
@@ -322,6 +322,7 @@ html:root body.campus-ui #campus-main .notes-foot { display: grid; grid-template
 html:root body.campus-ui #campus-main .notes-foot > span { flex-wrap: nowrap; gap: 8px; margin-inline: -16px; padding: 2px 16px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 html:root body.campus-ui #campus-main .notes-foot > span::-webkit-scrollbar { display: none; }
 html:root body.campus-ui #campus-main .notes-foot button { flex: none; min-height: 44px; padding: 0 16px 0 12px; border-color: var(--h-line); border-radius: 999px; background: var(--h-tint); font-size: 0.875rem; }
+html:root body.campus-ui #campus-main .notes-foot .sheet-note-status { min-height: 2.5rem; }
 /* Marcas de los videos: el minuto y sus botones arriba, lo escrito debajo a todo el ancho. */
 html:root body.campus-ui #campus-main .notes-book .mark-item { grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding: 4px 0 12px; }
 html:root body.campus-ui #campus-main .notes-book .mark-time { justify-self: start; min-height: 44px; font-size: 0.9375rem; }
@@ -369,27 +370,7 @@ html:root body.campus-ui #campus-main .out-asked > :is(.btn, .campus-more) { gri
 
 /* La última página se asoma, como una entrada de diario: el día y las horas, el lugar, el clima y lo primero que se anotó. La hoja
    entera está a un toque, en cualquier parte del papel. Los nombres de los datos quedan para el lector de pantalla. */
-html:root body.campus-ui #campus-main .out-latest { --h-ink: #005044; --h-paper: #F3F5ED; position: relative; } /* el enlace está fuera de la hoja: necesita sus colores */
-html:root[data-theme="light"] body.campus-ui #campus-main .out-latest { --h-paper: #FCFDF9; }
-html:root body.campus-ui #campus-main :is(.out-latest, .out-example) .book { margin-inline: 0; border-radius: 14px; }
-html:root[data-theme="black"] body.campus-ui #campus-main .out-latest { --h-ink: #1A1A1A; }
-html:root[data-theme="brown"] body.campus-ui #campus-main .out-latest { --h-ink: #2A2121; --h-paper: #F6EBDD; }
-html:root body.campus-ui #campus-main .out-latest > .campus-section-head { margin-bottom: 12px; }
-html:root body.campus-ui #campus-main .out-latest :is(.book-page.is-right, .is-measures, .book-fact:has(dd > span[aria-hidden])) { display: none; }
-html:root body.campus-ui #campus-main .out-latest :is(dt, h3, .book-hint) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-html:root body.campus-ui #campus-main .out-latest .book-page.is-left { gap: 12px; padding: 18px 20px calc(20px + 2.25rem); background: none; box-shadow: none; }
-html:root body.campus-ui #campus-main .out-latest .book-facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0; }
-html:root body.campus-ui #campus-main .out-latest .book-fact { flex: none; }
-html:root body.campus-ui #campus-main .out-latest .book-fact dd { min-height: 0; padding: 0; border: 0; color: var(--h-soft); font: 400 0.8125rem/1.5 var(--d-font); }
-html:root body.campus-ui #campus-main .out-latest .book-fact:is(:nth-child(2), :nth-child(3)) dd::before { content: "·"; margin-inline: 6px; }
-html:root body.campus-ui #campus-main .out-latest .book-fact:nth-child(2):not(:has(dd > span[aria-hidden])) + .book-fact dd::before { content: "–"; margin-inline: 4px; }
-html:root body.campus-ui #campus-main .out-latest .book-fact:is(.is-wide, .book-sky) { flex: 1 1 100%; }
-html:root body.campus-ui #campus-main .out-latest .book-fact.is-wide dd { padding-top: 2px; color: var(--h-ink); font: 400 min(1.5rem, 9vw)/1.2 var(--d-font-title); }
-html:root body.campus-ui #campus-main .out-latest .book-sky dd { padding-top: 8px; color: var(--h-ink); }
-html:root body.campus-ui #campus-main .out-latest .book-lines:not(.is-short) { min-height: 0; max-height: calc(var(--row) * 4); -webkit-mask: linear-gradient(#000 calc(var(--row) * 2.4), transparent calc(var(--row) * 4)); mask: linear-gradient(#000 calc(var(--row) * 2.4), transparent calc(var(--row) * 4)); }
-html:root body.campus-ui #campus-main .out-latest .book-column::after { content: none; }
-html:root body.campus-ui #campus-main .out-latest .campus-section-head > .campus-more { position: absolute; z-index: 2; inset: calc(1.65rem + 12px) 0 0; align-items: flex-end; justify-content: center; margin: 0; padding: 0 16px 18px; border-radius: 14px; background: linear-gradient(var(--h-paper), var(--h-paper)) bottom / 100% calc(20px + 2.25rem) no-repeat; text-align: center; color: var(--h-ink); }
-html:root body.campus-ui #campus-main .out-latest .campus-section-head > .campus-more::after { content: none; }
+html:root body.campus-ui #campus-main .out-example .book { margin-inline: 0; border-radius: 14px; }
 
 /* Las demás, por año: el día grande, el lugar y una línea. */
 html:root body.campus-ui #campus-main .out-older { gap: var(--m-gap); }
@@ -453,3 +434,5 @@ html:root body.campus-ui > .out-record .out-full-pages { padding-block: 0; }
 html:root body.campus-ui > .out-record :is(.out-pick, .out-full-pages) input { width: 24px; height: 24px; }
 html:root body.campus-ui > .out-record .out-pick strong { font: 600 0.9375rem/1.35 var(--d-font); }
 html:root body.campus-ui > .out-record .btn { width: 100%; min-height: 52px; font-size: 1rem; }
+/* En el celular las hojas van de borde a borde: sin las de abajo asomadas. */
+html:root body.campus-ui #campus-main :is(.out-form, .notes-book) .book { box-shadow: none; }

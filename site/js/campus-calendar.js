@@ -6,6 +6,7 @@ import { zoneName } from './call-rules.js';
 import { $, tr, esc, courseText } from './ui.js';
 import { calm } from './motion.js';
 import { schoolToday } from './course-sale.js';
+import { inTeam } from './campus-space.js';
 import { readActivity, readPrefs, savePrefs, dayKey } from './campus-activity.js';
 import { saveFile } from './save-file.js';
 import { icsText, icsMoment, fold } from './calendar-file.js';
@@ -194,7 +195,7 @@ export function nextDates(total, items = tools.items()) {
 // «Por hacer»: lo que se pasó de su día y las tareas que no tienen fecha.
 function trayItems() {
     const today = dayKey();
-    const late = brought().filter((event) => event.kind === 'assignment' && event.late && !event.done && event.date < today);
+    const late = brought().filter((event) => ['assignment', 'lesson'].includes(event.kind) && event.late && !event.done && event.date < today);
     const overdue = readEntries().filter((entry) => entry.kind === 'todo' && !entry.repeat && entry.date < today && !isDone(entry, entry.date)).map((entry) => ownEvent({ entry, date: entry.date, done: false }));
     const undated = pendingWork().filter((item) => !item.dueOn).map((item) => ({ id: `assignment:${item.id}`, date: '', at: null, kind: 'assignment', title: titleOf(item), text: workCourse(item.course), work: item.kind, href: `#assignment/${item.id}` }));
     return [...[...late, ...overdue].sort(byTime), ...undated].filter(visible);
@@ -227,7 +228,7 @@ export function icsFile(events, plans = [], { site = new URL('./', location.href
     ].map(fold).join('\r\n')}\r\n`;
 }
 // Una fecha estimada o una llamada por confirmar no se exportan: en el teléfono parecerían seguras.
-const EXPORTED = new Set(['launch', 'team', 'goal', 'assignment', 'due', 'ready', 'call', 'note', 'event', 'todo', 'outing']);
+const EXPORTED = new Set(['launch', 'team', 'goal', 'assignment', 'lesson', 'due', 'ready', 'call', 'note', 'event', 'todo', 'outing']);
 const AHEAD = new Set([...EXPORTED, 'estimate']);
 const sure = (event) => EXPORTED.has(event.kind) && !event.pending;
 function exportDates(what) {
@@ -377,7 +378,8 @@ function planBox() {
     const options = plannable(context.items);
     if (!options.length) {
         return `<section class="campus-box cal-plan" id="cal-plan" aria-labelledby="plan-title">${head}${context.items.length
-            ? emptyBox(tr('Ahora no tienes clases pendientes que planear.', 'You have no pending lessons to plan right now.'), '#catalog', tr('Buscar otro curso', 'Find another course'))
+            ? emptyBox(tr('Ahora no tienes clases pendientes que planear.', 'You have no pending lessons to plan right now.'), ...(inTeam() ? ['#courses', tr('Ver mis cursos', 'See my courses')] : ['#catalog', tr('Buscar otro curso', 'Find another course')]))
+            : inTeam() ? emptyBox(tr('Cuando te asignen un curso podrás elegir tus días y tu hora de estudio.', 'Once you’re assigned a course you can choose your study days and time.'), '#home', tr('Volver al inicio', 'Back to home'))
             : emptyBox(tr('Cuando te matricules en un curso podrás elegir tus días y tu hora de estudio.', 'Once you enroll in a course you can choose your study days and time.'), '#catalog', tr('Ver el catálogo', 'View the catalog'))}</section>`;
     }
     const plans = readPlans();

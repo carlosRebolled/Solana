@@ -83,6 +83,13 @@ export const teamCourse = ({ organization, course, dueOn }) => ({
     body_es: `Ya puedes empezar «${course.title_es}».${dueOn ? ` Fecha límite: ${day(dueOn, 'es')}.` : ''}`, body_en: `You can start “${course.title_en}” now.${dueOn ? ` Due date: ${day(dueOn, 'en')}.` : ''}`
 });
 
+// Quien dirige puso o movió los días de las clases de un curso: el detalle está en su calendario.
+export const teamLessons = ({ organization, course }) => ({
+    kind: 'access', link: './campus.html#calendar',
+    title_es: `Fechas de ${organization} para tus clases`, title_en: `${organization} set dates for your lessons`,
+    body_es: `Abre tu calendario para ver qué día toca cada clase de «${course.title_es}».`, body_en: `Open your calendar to see when each lesson of “${course.title_en}” is due.`
+});
+
 // Un aviso de quien dirige a su equipo. El texto lo escribió esa persona y se lee en el campus del equipo.
 export const teamNote = ({ organization, id, title }) => ({
     kind: 'access', link: `./campus.html#organization/${id}`,
@@ -128,6 +135,19 @@ export const teamAnswer = ({ organization, id, reply }) => ({
     kind: 'access', link: `./campus.html#organization/${id}`,
     title_es: `${organization} respondió tu pedido de ayuda`, title_en: `${organization} answered your request for help`,
     body_es: reply ? short(reply) : 'Marcaron tu pedido como atendido.', body_en: reply ? short(reply) : 'They marked your request as taken care of.'
+});
+// El chat del equipo. `person`: de quién es la conversación, para quien dirige; null para la propia persona.
+export const teamMessage = ({ id, name, person, body }) => ({
+    kind: 'access', link: `./campus.html#team-chat/${id}${person ? `/${person}` : ''}`,
+    title_es: `${name} te escribió`, title_en: `${name} sent you a message`, body_es: short(body), body_en: short(body)
+});
+export const teamIdea = ({ id, name, idea, title }) => ({
+    kind: 'access', link: `./campus.html#ideas/${id}/${idea}`,
+    title_es: `${name} abrió una lluvia de ideas`, title_en: `${name} started a brainstorm`, body_es: title, body_en: title
+});
+export const teamComment = ({ id, name, idea, title, body }) => ({
+    kind: 'access', link: `./campus.html#ideas/${id}/${idea}`,
+    title_es: `${name} comentó en «${title}»`, title_en: `${name} commented on “${title}”`, body_es: short(body), body_en: short(body)
 });
 export const teamKudos = ({ id, name, course }) => ({
     kind: 'access', link: `./campus.html#organization/${id}`,

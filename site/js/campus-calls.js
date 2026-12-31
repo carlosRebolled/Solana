@@ -194,7 +194,7 @@ function send() {
 async function cancel() {
     const { call } = calls.data;
     const sure = await ask({
-        title: tr('¿Cancelar la llamada?', 'Cancel the call?'), icon: 'warn', text: call.start ? tr(`${dayText(call.start)}, ${timeText(call.start)}. Esa hora queda libre para otra persona.`, `${dayText(call.start)}, ${timeText(call.start)}. That time will be available to someone else.`) : tr('Puedes pedir otra cuando quieras.', 'You can request another one anytime.'),
+        title: tr('¿Cancelar la llamada?', 'Cancel the call?'), icon: 'warn', text: call.start ? tr(`${dayText(call.start)}, ${timeText(call.start).replace(/\.$/, '')}. Esa hora queda libre para otra persona.`, `${dayText(call.start)}, ${timeText(call.start).replace(/\.$/, '')}. That time will be available to someone else.`) : tr('Puedes pedir otra cuando quieras.', 'You can request another one anytime.'),
         cancel: tr('Dejarla como está', 'Keep it'), options: [{ value: true, label: tr('Cancelar la llamada', 'Cancel the call'), tone: 'danger' }]
     });
     if (sure) change(() => source.destroy(call.id), tr('Llamada cancelada.', 'Call canceled.'), 'cancel');

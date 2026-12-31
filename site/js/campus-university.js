@@ -13,6 +13,7 @@ import { notesView, notesReady, setupNotes } from './campus-notes.js';
 import { setupSessions } from './campus-sessions.js';
 import { WORK, setupAssignments } from './campus-assignments.js';
 import { ORGANIZATION, setupOrganization } from './campus-organization.js';
+import { TEAM_TALK, setupTeamTalk } from './campus-team-talk.js';
 import { passportView, repaintPassport, setupPassport } from './campus-passport.js';
 
 export { requirementsList, courseRequirements } from './campus-records.js';
@@ -73,6 +74,7 @@ export const UNIVERSITY = {
     notas: { name: () => tr('Mis notas', 'My notes'), view: (items) => notesView(items), ready: notesReady },
     salidas: { name: () => tr('Mis salidas', 'My outings'), view: (items, route) => outingsView(items, route), ready: outingsReady },
     ...ORGANIZATION,
+    ...TEAM_TALK,
     ...WORK
 };
 
@@ -87,6 +89,7 @@ export function setupUniversity(shared) {
     setupPassport(tools);
     setupAssignments(tools);
     setupOrganization(tools);
+    setupTeamTalk(tools);
     document.addEventListener('click', (event) => {
         if (event.target.closest('[data-uni-print]')) print();
         if (event.target.closest('[data-uni-retry]')) { if (certState === 'failed') certState = 'loading'; refresh().then(() => $('view-title')?.focus({ preventScroll: true })); }

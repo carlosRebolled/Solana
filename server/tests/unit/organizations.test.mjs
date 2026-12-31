@@ -38,7 +38,7 @@ test('la administración crea la organización e invita a quien la dirige, que n
     const own = await mine();
     assert.deepEqual([own.name, own.role, own.plan, own.seats, own.used], ['Campamento Roble', 'director', 'pilot', 2, 0]);
     assert.equal('notes' in own, false, 'las notas internas no salen del panel');
-    assert.deepEqual((await call('dora', 'GET', '/api/me')).organizations, [{ id, name: 'Campamento Roble', role: 'director' }]);
+    assert.deepEqual((await call('dora', 'GET', '/api/me')).organizations, [{ id, name: 'Campamento Roble', role: 'director', courses: [] }]);
     assert.equal((await call('ana', 'POST', '/api/me/organizations', accept(link))).status, 404, 'la invitación por correo sirve una sola vez');
     assert.equal((await call('dora', 'POST', '/api/me/organizations', accept(link))).already, true, 'a quien ya entró no le da error');
     for (const who of ['edi', 'ana']) assert.equal((await call(who, 'GET', '/api/admin/organizations')).status, 403);
@@ -71,7 +71,7 @@ test('cada quien ve lo suyo: el equipo no ve correos ni administra, y otra perso
     const { link } = await mine();
     await call('ana', 'POST', '/api/me/organizations', accept(link));
     const seen = await mine('ana');
-    assert.deepEqual(Object.keys(seen).sort(), ['courses', 'crowd', 'directors', 'endsOn', 'group', 'id', 'joinedAt', 'manuals', 'name', 'notices', 'open', 'pausesAt', 'requests', 'role', 'seasonOn', 'tasks', 'track']);
+    assert.deepEqual(Object.keys(seen).sort(), ['courses', 'crowd', 'directors', 'endsOn', 'group', 'id', 'joinedAt', 'manuals', 'name', 'notices', 'open', 'pausesAt', 'requests', 'role', 'seasonOn', 'tasks', 'track', 'unread']);
     for (const [method, route, body] of [['POST', '/link'], ['POST', '/invitations', { emails: ['x@example.test'] }], ['PUT', '/members/ana', { role: 'director', seat: true }], ['DELETE', '/members/dora'], ['DELETE', '/invitations/1']]) {
         assert.equal((await call('ana', method, path + route, body)).status, 403, `${method} ${route}`);
         assert.equal((await call('beto', method, path + route, body)).status, 404, `${method} ${route}`);

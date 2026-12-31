@@ -3,6 +3,7 @@
 // Lo que se agregó se suma y lo que se quitó se respeta. Si los dos cambiaron lo mismo vale el último en guardar,
 // menos en las notas (quedan las líneas de los dos) y en el tiempo de estudio (se suma).
 import { mergeText } from '../../../site/js/merge-text.js';
+import { mergePages } from '../../../site/js/outing-rules.js';
 
 const parse = (text) => { try { return JSON.parse(text); } catch { return undefined; } };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -47,7 +48,7 @@ function mergeOuting(before, own, other) {
     const merged = {};
     for (const field of new Set([...Object.keys(own), ...Object.keys(other)])) {
         const [was, now, saved] = [before?.[field], own[field], other[field]];
-        const value = same(was, now) ? saved : same(was, saved) ? now : WRITTEN.includes(field) ? mergeText(was ?? '', now ?? '', saved ?? '') : now;
+        const value = same(was, now) ? saved : same(was, saved) ? now : field === 'pages' ? mergePages(was, now, saved) : WRITTEN.includes(field) ? mergeText(was ?? '', now ?? '', saved ?? '') : now;
         if (value !== undefined && value !== '') merged[field] = value;
     }
     return merged;
@@ -61,6 +62,7 @@ const RULES = {
     'solara-demo-marks': [list((mark) => String(mark?.id))],
     'solara-demo-calendar': [list((entry) => String(entry?.id)), mergeEntry],
     'solara-demo-outings': [list((outing) => String(outing?.id)), mergeOuting],
+    'solara-demo-notebooks': [list((book) => String(book?.id))],
     // Historial reciente: los 40 últimos de los dos.
     'solara-demo-log': [list(undefined, (items) => items.sort((a, b) => number(b?.at) - number(a?.at)).slice(0, 40))],
     'solara-demo-notes': [object, mergeText],

@@ -200,6 +200,9 @@ test('quien dirige filtra desde el resumen, ordena, prepara un correo y descarga
 test('las fechas de los cursos asignados salen en el calendario del campus del equipo', async ({ page }) => {
     await page.addInitScript(() => { localStorage.setItem('solara-demo-session', '{"account":"demo"}'); localStorage.setItem('solara-campus-space', 'demo-equipo'); });
     await page.goto('/campus.html#calendar');
+    // Antes vienen las de cada clase: la del curso está en la lista completa.
+    await page.getByRole('button', { name: 'Lista', exact: true }).click();
+    await page.locator('#campus-main [data-cal-month]').last().click();
     await expect(page.locator('#campus-main')).toContainText('Fecha límite del curso');
 });
 

@@ -12,7 +12,7 @@ import { store, recordLesson, addWatchSeconds, readPosition, savePosition, readM
 import { connection } from './backend.js';
 import { openingDate, videoProblem, fileSize } from './lesson-content.js';
 import { videoLine } from './lesson-extras.js';
-import { refreshNotes, noteHint, paintNoteStatus } from './notebook.js';
+import { refreshNotes, noteKey, noteHint, paintNoteStatus } from './notebook.js';
 import { posterUrl } from './photos.js';
 
 const progressKey = 'solara-demo-progress';
@@ -247,9 +247,9 @@ $('mark-list').addEventListener('click', (event) => {
     if (remove) { removeMark(remove.dataset.remove); renderMarks(); renderPage(); announce(tr('Marca borrada.', 'Mark deleted.')); }
 });
 
-// Libreta del curso (la misma del campus): la guarda notebook.js.
-$('course-note').dataset.note = courseId;
-$('note-status').dataset.noteStatus = courseId;
+// Nota de la clase (la misma del campus): la guarda notebook.js.
+$('course-note').dataset.note = noteKey(courseId, index);
+$('note-status').dataset.noteStatus = noteKey(courseId, index);
 refreshNotes();
 onLanguage(() => { $('note-status').innerHTML = noteHint(); paintNoteStatus(); });
 

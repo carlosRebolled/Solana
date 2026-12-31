@@ -21,7 +21,7 @@ html:has(body:is(.checkout-ui, .auth-ui)) { scroll-padding-top: 7.5rem; }
    para bordes e íconos, no para leer: el texto del error va en --d-text. El foco sigue en el color de acento, así un
    campo con error no se confunde con el campo elegido. */
 body.checkout-ui, body.auth-ui { --dc-danger: var(--d-danger, #F87171); --dc-warning: var(--d-warning, #FB923C); }
-html:root[data-theme="light"] :is(body.checkout-ui, body.auth-ui) { --dc-danger: var(--d-danger, #B3261E); --dc-warning: var(--d-warning, #9A4A0B); }
+html:root:is([data-theme="light"], [data-theme="brown"]) :is(body.checkout-ui, body.auth-ui) { --dc-danger: var(--d-danger, #B3261E); --dc-warning: var(--d-warning, #9A4A0B); }
 :is(body.checkout-ui, body.auth-ui) :is(.co-input, .auth-input)[aria-invalid="true"] { --d-line-strong: var(--dc-danger); box-shadow: inset 0 0 0 1px var(--dc-danger); }
 :is(body.checkout-ui, body.auth-ui) input[type="checkbox"][aria-invalid="true"]:not(:focus-visible) { outline: 2px solid var(--dc-danger); outline-offset: 2px; }
 :is(.co-error, .co-message.is-error, .co-discount-message.is-error, .auth-message.is-error)::before { content: ""; flex: none; width: 1.15em; height: 1.15em; margin-top: .15em; background: var(--dc-danger); -webkit-mask: var(--dc-icon-alert) center / contain no-repeat; mask: var(--dc-icon-alert) center / contain no-repeat; }
@@ -225,6 +225,7 @@ body.checkout-ui .co-trust .is-back { --co-mark: url("data:image/svg+xml,%3Csvg 
    blanco, así que la hoja es blanca en los cuatro modos y lleva sus propios colores. */
 body.checkout-ui .co-sheet { --sheet-ink: #1F2A27; --sheet-soft: #4A5753; --sheet-line: #C9D3CC; --sheet-green: #005044; position: relative; scroll-margin-top: 112px; border-radius: var(--d-radius); background: #fff; color: var(--sheet-ink); color-scheme: light; box-shadow: 0 0 0 1px color-mix(in srgb, var(--d-accent) 34%, transparent), 0 21px 55px rgba(0, 0, 0, .26); }
 html:root[data-theme="light"] body.checkout-ui .co-sheet { box-shadow: 0 0 0 1px rgba(0, 80, 68, .28), 0 21px 55px rgba(0, 80, 68, .16); }
+html:root[data-theme="brown"] body.checkout-ui .co-sheet { box-shadow: 0 0 0 1px rgba(48, 35, 20, .26), 0 21px 55px rgba(48, 35, 20, .18); }
 body.checkout-ui .co-sheet[hidden], body.checkout-ui .co-sheet [hidden] { display: none; }
 body.checkout-ui .co-sheet-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--d-s1) var(--d-s3); padding: var(--d-s3) var(--d-s4) var(--d-s2); border-bottom: 1px solid var(--sheet-line); }
 html:root body.checkout-ui .co-sheet h2 { margin: 0; color: var(--sheet-ink); font: 400 1.625rem/1.2 var(--d-font-title); letter-spacing: -.01em; }
@@ -401,7 +402,7 @@ body.auth-ui .auth-shell { box-sizing: border-box; display: grid; grid-template-
 
 /* Columna izquierda: sello y Solara en Instagram */
 body.auth-ui .auth-art { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; min-height: 560px; padding: 24px; overflow: hidden; border-radius: var(--d-radius-btn); background-color: var(--d-bg); background-image: radial-gradient(circle at 14% 12%, color-mix(in srgb, var(--d-accent) 70%, transparent) 0%, var(--d-glow-2) 32%, transparent 64%), radial-gradient(circle at 88% 18%, var(--d-glow-2) 0%, transparent 52%), radial-gradient(circle at 18% 85%, color-mix(in srgb, var(--d-alt) 92%, transparent) 0%, transparent 78%); }
-html:root[data-theme="light"] body.auth-ui .auth-art { background-image: radial-gradient(circle at 14% 12%, var(--d-glow-2) 0%, transparent 60%), radial-gradient(circle at 88% 18%, var(--d-glow-1) 0%, transparent 52%); }
+html:root:is([data-theme="light"], [data-theme="brown"]) body.auth-ui .auth-art { background-image: radial-gradient(circle at 14% 12%, var(--d-glow-2) 0%, transparent 60%), radial-gradient(circle at 88% 18%, var(--d-glow-1) 0%, transparent 52%); }
 /* Sello con bordes perforados: el fondo deja medios círculos en el borde de 8 px. */
 body.auth-ui .auth-stamp { --stamp-paper: var(--d-text); --stamp-ink: var(--d-accent-ink); box-sizing: border-box; align-self: center; flex: none; width: 304px; height: 352px; margin: auto 0; padding: 8px; background: radial-gradient(circle at 8px 8px, transparent 4.5px, var(--stamp-paper) 5px) -8px -8px / 16px 16px; filter: drop-shadow(0 22px 36px rgba(0, 0, 0, .42)); color: var(--stamp-ink); }
 body.auth-ui .auth-stamp-paper { display: flex; flex-direction: column; height: 100%; background: var(--stamp-paper); }
@@ -431,7 +432,7 @@ body.auth-ui .auth-back { display: inline-flex; align-self: flex-start; align-it
 body.auth-ui .auth-back::before { content: ""; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--dc-icon-back) center / contain no-repeat; mask: var(--dc-icon-back) center / contain no-repeat; }
 body.auth-ui .auth-back:hover { color: var(--d-accent); }
 body.auth-ui .auth-flower { width: 36px; height: 36px; margin: 0 0 -13px; object-fit: contain; }
-html:root[data-theme="light"] body.auth-ui :is(.auth-flower, .auth-lockup img) { filter: brightness(.45) saturate(1.4) hue-rotate(40deg); }
+html:root:is([data-theme="light"], [data-theme="brown"]) body.auth-ui :is(.auth-flower, .auth-lockup img) { filter: var(--mark-tint); }
 html:root body.auth-ui .auth-card h1 { margin: 0 0 -13px; color: var(--d-text); font: 400 clamp(2rem, 3.2vw, 2.4rem)/1.15 var(--d-font-title); letter-spacing: -.015em; }
 body.auth-ui .auth-lead { margin: 0; color: var(--d-muted); font: 400 0.875rem/1.5 var(--d-font); }
 
@@ -539,7 +540,7 @@ body.auth-ui .pw-meter[data-score="1"] .pw-bars span:nth-child(-n+1) { backgroun
 body.auth-ui .pw-meter[data-score="2"] .pw-bars span:nth-child(-n+2) { background: #e3b04b; }
 body.auth-ui .pw-meter[data-score="3"] .pw-bars span:nth-child(-n+3) { background: #9fcf6a; }
 body.auth-ui .pw-meter[data-score="4"] .pw-bars span { background: var(--d-accent); }
-html[data-theme="light"] body.auth-ui .pw-meter[data-score="4"] .pw-bars span { background: #2f8f4e; }
+html:is([data-theme="light"], [data-theme="brown"]) body.auth-ui .pw-meter[data-score="4"] .pw-bars span { background: #2f8f4e; }
 body.auth-ui .pw-level { margin: 0; }
 body.auth-ui .pw-level strong { color: var(--d-text); font-weight: 600; }
 body.auth-ui .pw-rules { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
@@ -550,8 +551,9 @@ body.auth-ui .pw-rules li[data-met="true"] .pw-check { border-color: #6fbf73; ba
 body.auth-ui .pw-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 body.auth-ui .pw-match { margin: -13px 0 0; font: 500 0.8125rem/1.4 var(--d-font); color: #e3a04b; }
 body.auth-ui .pw-match[data-ok="true"] { color: #6fbf73; }
-html[data-theme="light"] body.auth-ui .pw-match[data-ok="true"] { color: #23783e; }
+html:is([data-theme="light"], [data-theme="brown"]) body.auth-ui .pw-match[data-ok="true"] { color: #23783e; }
 html[data-theme="light"] body.auth-ui .pw-match { color: #9a5a00; }
+html[data-theme="brown"] body.auth-ui .pw-match { color: #7A4300; }
 
 /* El error del campo ya dice que no coinciden. */
 body.auth-ui .auth-form:has(#login-password-2[aria-invalid]) .pw-match { display: none; }

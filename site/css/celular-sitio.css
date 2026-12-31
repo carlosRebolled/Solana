@@ -247,13 +247,16 @@ html:root body.ui > #a11y-dialog .a11y-foot { position: sticky; bottom: 0; z-ind
 html:root body.ui > #a11y-dialog .a11y-foot > button { flex: 1; min-width: 0; min-height: 48px; border-radius: var(--m-btn); font-size: min(0.9375rem, 5vw); line-height: 1.25; }
 
 /* Recomendar: el aviso de créditos. */
-html:root body.ui > #referral-dialog .rw-card { gap: 16px; padding: 16px var(--m-gutter) 12px; border: 0; border-radius: 0; background: none; box-shadow: none; }
-html:root body.ui > #referral-dialog .rw-close { top: 24px; right: 24px; width: 44px; height: 44px; }
+html:root body.ui > #referral-dialog .rw-card { grid-template-columns: minmax(0, 1fr); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html:root body.ui > #referral-dialog .rw-art { height: 8.5rem; }
+html:root body.ui > #referral-dialog .rw-body { padding: 20px var(--m-gutter) 12px; }
+html:root body.ui > #referral-dialog .rw-title { margin-right: 0; font-size: min(1.75rem, 9vw); }
+html:root body.ui > #referral-dialog .rw-close { top: 14px; right: 14px; width: 44px; height: 44px; }
 /* El enlace en su renglón y el botón debajo, sin otra caja alrededor. */
 html:root body.ui > #referral-dialog .rw-link { gap: 10px; padding: 0; border-radius: 0; background: none; }
-html:root body.ui > #referral-dialog .rw-link .rw-url { flex: 1 1 0; }
+html:root body.ui > #referral-dialog .rw-link .rw-url { flex: 1 1 100%; }
 html:root body.ui > #referral-dialog .rw-link .rw-button { min-height: 52px; border-radius: var(--m-btn); font: 600 1rem/1.2 var(--d-font); }
-html:root body.ui > #referral-dialog .rw-later { min-height: 44px; margin-top: -10px; }
+html:root body.ui > #referral-dialog .rw-later { min-height: 44px; margin-top: 4px; }
 
 /* Entrar para guardar un favorito: una tarjeta abajo, a todo el ancho, en el lugar de los dos botones que flotan. */
 html:root body.ui :is(.back-to-top, .help-chat):has(~ #fav-login) { visibility: hidden; }

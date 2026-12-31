@@ -6,6 +6,7 @@ import * as AccountController from './controllers/AccountController.js';
 import * as QuickSignInController from './controllers/QuickSignInController.js';
 import * as AgreementController from './controllers/admin/AgreementController.js';
 import * as OrganizationController from './controllers/OrganizationController.js';
+import * as TeamTalkController from './controllers/TeamTalkController.js';
 import * as OrganizationPlanController from './controllers/OrganizationPlanController.js';
 import * as ProspectController from './controllers/admin/ProspectController.js';
 import * as TeamOrganizationController from './controllers/admin/OrganizationController.js';
@@ -91,6 +92,7 @@ export const api = new Router()
     .delete('/api/me/organizations/:id/invitations/:invitation', OrganizationController.cancelInvitation)
     .put('/api/me/organizations/:id/courses/:course', OrganizationController.assignCourse)
     .put('/api/me/organizations/:id/courses/:course/due', OrganizationController.extendDue)
+    .put('/api/me/organizations/:id/courses/:course/lessons', OrganizationController.saveLessonDates)
     .post('/api/me/organizations/:id/notes', OrganizationController.createNote)
     .put('/api/me/organizations/:id/notes/:note/read', OrganizationController.readNote)
     .delete('/api/me/organizations/:id/notes/:note', OrganizationController.deleteNote)
@@ -123,6 +125,18 @@ export const api = new Router()
     .put('/api/me/organizations/:id/subscription', OrganizationPlanController.refreshSubscription)
     .delete('/api/me/organizations/:id/subscription', OrganizationPlanController.unsubscribe)
     .post('/api/me/organizations/:id/surveys', OrganizationPlanController.survey)
+    .get('/api/me/organizations/:id/messages', TeamTalkController.threads)
+    .get('/api/me/organizations/:id/messages/:person', TeamTalkController.messages)
+    .post('/api/me/organizations/:id/messages/:person', TeamTalkController.write)
+    .put('/api/me/organizations/:id/messages/:person/read', TeamTalkController.read)
+    .get('/api/me/organizations/:id/ideas', TeamTalkController.ideas)
+    .post('/api/me/organizations/:id/ideas', TeamTalkController.createIdea)
+    .get('/api/me/organizations/:id/ideas/:idea', TeamTalkController.idea)
+    .put('/api/me/organizations/:id/ideas/:idea', TeamTalkController.updateIdea)
+    .delete('/api/me/organizations/:id/ideas/:idea', TeamTalkController.deleteIdea)
+    .post('/api/me/organizations/:id/ideas/:idea/comments', TeamTalkController.comment)
+    .put('/api/me/organizations/:id/ideas/:idea/comments/:comment', TeamTalkController.editComment)
+    .delete('/api/me/organizations/:id/ideas/:idea/comments/:comment', TeamTalkController.deleteComment)
     .post('/api/me/organizations/:id/requests', OrganizationController.askForHelp)
     .put('/api/me/organizations/:id/requests/:request', OrganizationController.answerHelp)
     .put('/api/me/organizations/:id/groups', OrganizationController.setGroup)

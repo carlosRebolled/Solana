@@ -18,10 +18,10 @@ export const PALETTE = {
         cow: ['#B9BDB4', '#1A1F1C'], cloud: 'rgba(200, 204, 198, .10)', post: '#565C57', orb: '#DADDD2', veil: '9, 12, 10',
     },
     brown: {
-        sun: true, dust: true,
-        range: ['#866648', '#987655'], cone: ['#64492F', '#83623F', '#4A3521'], hill: ['#54402A', '#685034'], back: ['#8A6A3E', '#A07D4B'], field: ['#694F2F', '#7E603A'], front: ['#2A1E17', '#3B2B1F'],
-        crown: ['#4A4426', '#6F6638', 'rgba(243, 223, 159, .32)'], trunk: '#33251A', path: ['#8E6C44', '#B8935F', '#CDAA76'], water: ['#5C6A5C', '#8C9A84'],
-        cow: ['#F0E2CA', '#4A3323'], cloud: 'rgba(243, 214, 170, .22)', post: '#A98B63', orb: '#F6D59A', veil: '38, 27, 19',
+        sun: true, day: true, dust: true,
+        range: ['#CDB08A', '#D9BF9B'], cone: ['#A67F58', '#C09A70', '#8A6645'], hill: ['#A88554', '#BC9A67'], back: ['#CDAF74', '#DCC188'], field: ['#B8935A', '#CBA86E'], front: ['#5E4128', '#745336'],
+        crown: ['#7D6A35', '#A18C4C', 'rgba(250, 232, 178, .42)'], trunk: '#5A3E26', path: ['#A07344', '#C79C68', '#DDB888'], water: ['#8FA39A', '#BFCBBE'],
+        cow: ['#FBF1DF', '#5A3A24'], cloud: 'rgba(250, 238, 216, .80)', post: '#8A6440', orb: '#FFE2A0', veil: '233, 219, 194',
     },
     light: {
         sun: true, day: true,

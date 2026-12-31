@@ -208,7 +208,7 @@ html:root body.campus-ui #campus-main[data-view="certificados"] .campus-section-
 html:root body.campus-ui #campus-main .campus-certs { gap: 16px; }
 html:root body.campus-ui #campus-main .campus-certs li.campus-cert { position: relative; display: block; padding: 0; overflow: hidden; border: 1px solid var(--d-line); border-radius: 24px; background: var(--d-alt); }
 html:root body.campus-ui #campus-main .cert-paper { isolation: isolate; padding: 16px 14px 18px; background: color-mix(in srgb, var(--d-bg) 45%, var(--d-alt)); }
-html:root[data-theme="light"] body.campus-ui #campus-main .cert-paper { background: color-mix(in srgb, var(--d-accent) 20%, var(--d-alt)); } /* en el modo claro el papel necesita un fondo más oscuro para resaltar */
+html:root:is([data-theme="light"], [data-theme="brown"]) body.campus-ui #campus-main .cert-paper { background: color-mix(in srgb, var(--d-accent) 20%, var(--d-alt)); } /* en el modo claro el papel necesita un fondo más oscuro para resaltar */
 html:root body.campus-ui #campus-main .cert-paper::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--d-accent); opacity: .2; pointer-events: none; -webkit-mask: url('../media/contornos.svg') center / 34rem no-repeat; mask: url('../media/contornos.svg') center / 34rem no-repeat; }
 html:root body.campus-ui #campus-main .cert-paper .cert-canvas { border-radius: 4px; box-shadow: 0 1px 2px rgb(0 0 0 / .2), 0 14px 26px -14px rgb(0 0 0 / .6); }
 html:root body.campus-ui #campus-main .cert-side { gap: 0; padding: 16px 16px 0; }
@@ -284,7 +284,7 @@ html:root body.campus-ui > #certificate-dialog.certificate-dialog:has(.is-diplom
 html:root body.campus-ui > #certificate-dialog.certificate-dialog:has(.is-diploma) > .section-dialog-head::before { display: none; }
 html:root body.campus-ui > #certificate-dialog.certificate-dialog > .certificate-body:has(.is-diploma) { display: flex; flex: 1; flex-direction: column; padding: 0 var(--m-gutter) 20px; }
 html:root body.campus-ui > #certificate-dialog .certificate.is-diploma { position: relative; isolation: isolate; display: grid; flex: 1; align-content: center; margin: 0 calc(var(--m-gutter) * -1); padding: 20px 12px; overflow: hidden; background: color-mix(in srgb, var(--d-alt) 55%, var(--d-bg)); }
-html:root[data-theme="light"] body.campus-ui > #certificate-dialog .certificate.is-diploma { background: color-mix(in srgb, var(--d-accent) 20%, var(--d-alt)); }
+html:root:is([data-theme="light"], [data-theme="brown"]) body.campus-ui > #certificate-dialog .certificate.is-diploma { background: color-mix(in srgb, var(--d-accent) 20%, var(--d-alt)); }
 html:root body.campus-ui > #certificate-dialog .certificate.is-diploma::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--d-accent); opacity: .16; pointer-events: none; -webkit-mask: url('../media/contornos.svg') center / 44rem no-repeat; mask: url('../media/contornos.svg') center / 44rem no-repeat; }
 html:root body.campus-ui > #certificate-dialog .certificate.is-diploma canvas { box-shadow: 0 2px 4px rgb(0 0 0 / .2), 0 24px 44px -20px rgb(0 0 0 / .7); }
 html:root body.campus-ui > #certificate-dialog.certificate-dialog .certificate-actions .btn { gap: 8px; padding-inline: 8px; }

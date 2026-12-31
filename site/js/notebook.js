@@ -1,4 +1,4 @@
-// Libreta de cada curso (textarea[data-note] en el aula, en lesson.html y en «Mis notas»). Guarda mientras se
+// Libreta de cada clase (textarea[data-note] en el aula, en lesson.html y en «Mis notas»). Guarda mientras se
 // escribe, no deja nada sin guardar al salir y dice la verdad sobre dónde quedó la nota ([data-note-status]):
 // en la demostración, en este navegador; con servidor, en la cuenta (backend.js avisa cómo va el envío).
 // Si la misma libreta cambia en otra pestaña o en otro dispositivo, lo nuevo aparece aquí aunque se esté escribiendo:
@@ -11,6 +11,8 @@ import { mergeText } from './merge-text.js';
 
 const notesKey = 'solara-demo-notes';
 const readNotes = () => store.read(notesKey, {});
+// Cada clase tiene su nota. La de la clase 1 usa la clave del curso: ahí sigue lo que se escribió cuando había una sola por curso.
+export const noteKey = (course, index) => (index > 0 ? `${course}:${index}` : course);
 
 let waiting = null; // libreta con cambios que todavía no se guardan
 let composing = null; // libreta con una palabra a medio componer (teclado del celular, tildes): no se le toca el texto

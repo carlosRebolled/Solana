@@ -10,7 +10,7 @@
 }
 html[data-theme="light"] .player-page { --p-bg: #F3F5ED; --p-panel: #E9EEE2; --p-line: rgb(0 80 68 / .28); --p-text: #005044; --p-muted: #26332F; --p-accent: #005044; --p-accent-hover: #00403A; --p-ink: #F3F5ED; --p-warn: #7A3B12; }
 html[data-theme="black"] .player-page { --p-bg: #1A1A1A; --p-panel: #111; --p-line: rgb(243 245 237 / .22); --p-muted: #C9CBC4; --p-accent-hover: #E6F4B4; --p-ink: #1A1A1A; }
-html[data-theme="brown"] .player-page { --p-bg: #2A2121; --p-panel: #231B1B; --p-line: rgb(246 235 221 / .22); --p-text: #F6EBDD; --p-muted: #D9C8B4; --p-accent: #EBB66E; --p-accent-hover: #F2C98F; --p-ink: #2A2121; }
+html[data-theme="brown"] .player-page { --p-bg: #E3D3B9; --p-panel: #EBDEC7; --p-line: rgb(48 35 20 / .28); --p-text: #302314; --p-muted: #4F3C28; --p-accent: #80361A; --p-accent-hover: #6F2E14; --p-ink: #F8EFDF; --p-warn: #7A3208; }
 .player-page .pl-stage { --p-bg: #26332F; --p-panel: #1C2724; --p-line: rgb(168 203 185 / .4); --p-text: #F3F5ED; --p-muted: #C9DAD0; --p-accent: #D9EE92; --p-accent-hover: #C8DF7E; --p-ink: #005044; color: var(--p-text); }
 .player-page .help-chat { display: none; }
 .player-page :focus-visible { outline: 3px solid var(--p-accent); outline-offset: 2px; }

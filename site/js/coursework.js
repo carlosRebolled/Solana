@@ -4,6 +4,7 @@
 import { backend, account, demoAccount, findCourse, englishCourses, saleState } from './data.js';
 import { api, beforeLogout, WORK_DRAFTS } from './backend.js';
 import { ownedIds, purchases } from './entitlements.js';
+import { campCourses } from './campus-space.js';
 import { addDates, datesChanged } from './campus-dates.js';
 import { saveFile, saveLink } from './save-file.js';
 import { demoStudentWork, onDemoWork } from './demo-coursework.js';
@@ -109,7 +110,9 @@ function keep(item) {
     datesChanged();
 }
 
-export const pendingWork = () => work.list.filter((item) => item.pending);
+// En el campus de un equipo, solo las de los cursos que asignó la organización; en el personal, todas.
+export const workHere = () => { const own = campCourses(); return own ? work.list.filter((item) => own.includes(item.course)) : work.list; };
+export const pendingWork = () => workHere().filter((item) => item.pending);
 // Las de un curso, en el orden del curso. `lesson`: las que van después de esa clase; null, las que no van con ninguna.
 export const courseWork = (course, lesson) => work.list.filter((item) => item.course === course && (lesson === undefined || item.lesson === lesson)).sort((a, b) => a.position - b.position);
 // Cuántas hay de cada tipo en un curso y cuántas ya entregó: [{ kind, total, done }], solo los tipos que tiene.
@@ -368,7 +371,7 @@ async function deliver(task) {
 // ---------- Arranque ----------
 
 // Lo que vence, en el calendario del campus. La fecha es la de Costa Rica: el último día para entregar.
-const dates = () => work.list.filter((item) => item.dueOn && (item.pending || item.submittedAt || (item.closed && !work.staff))).map((item) => ({
+const dates = () => workHere().filter((item) => item.dueOn && (item.pending || item.submittedAt || (item.closed && !work.staff))).map((item) => ({
     id: `assignment:${item.id}`, date: item.dueOn, at: null, end: null, kind: 'assignment', title: titleOf(item), text: courseTitle(item.course), href: `#assignment/${item.id}`, done: Boolean(item.submittedAt) && !item.pending, late: item.late && !item.submittedAt, link: null
 }));
 

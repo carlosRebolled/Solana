@@ -67,7 +67,7 @@ html:root body.catalog-ui #main .course-row > .course-row-media { position: rela
 html:root body.catalog-ui #main .course-row .course-row-media img { position: absolute; inset: 0; }
 html:root body.catalog-ui #main .course-row > .fav-btn.is-row { top: 3px; right: 4px; width: 44px; height: 44px; border-color: transparent; background: none; color: var(--d-muted); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html:root body.catalog-ui #main .course-row > .fav-btn.is-row[aria-pressed="true"] { color: #ff8a8a; }
-html:root[data-theme="light"] body.catalog-ui #main .course-row > .fav-btn.is-row[aria-pressed="true"] { color: #b3261e; }
+html:root:is([data-theme="light"], [data-theme="brown"]) body.catalog-ui #main .course-row > .fav-btn.is-row[aria-pressed="true"] { color: #b3261e; }
 /* Todo va en renglones de la misma caja: así el precio y su acción comparten el último, y la acción baja sola si no cabe. */
 html:root body.catalog-ui #main .course-row .course-row-body { flex-flow: row wrap; align-items: baseline; align-content: flex-start; gap: 0 10px; padding: 0; }
 html:root body.catalog-ui #main .course-row-body > :is(.course-row-top, h3, .course-row-note) { flex: 0 0 100%; }
