@@ -128,21 +128,13 @@ html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty { justify-item
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty-mark { justify-self: center; width: 52px; height: 52px; margin-bottom: 6px; background: var(--m-soft); }
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty h3 { font: 400 min(1.5rem, 9vw)/1.2 var(--d-font-title); text-wrap: balance; }
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty p { font-size: 0.875rem; line-height: 1.5; text-wrap: balance; }
-html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty .chat-empty-ask { margin: 14px 2px 4px; color: var(--d-text); font: 600 0.875rem/1.4 var(--d-font); text-align: left; }
-html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty .chat-topics { display: block; overflow: hidden; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }
-html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-topics li + li { border-top: 1px solid var(--d-line); }
-html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-topics button { gap: 14px; box-sizing: border-box; width: 100%; min-height: 48px; padding: 6px 16px; border: 0; border-radius: 0; background: transparent; font: 500 0.9375rem/1.3 var(--d-font); }
-html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-topics .cp-icon { flex: none; width: 22px; height: 22px; }
-html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-topics button:focus-visible { outline-offset: -3px; }
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty > .btn { justify-self: center; min-height: 48px; margin-top: 12px; padding: 10px 24px; border-radius: var(--m-btn); font: 600 0.9375rem/1.2 var(--d-font); letter-spacing: 0; text-transform: none; }
 
 /* En una pantalla baja, el espacio es para los temas: lo que dice la frase también está en «Qué esperar». */
 @media (max-height: 740px) {
     html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty-mark { display: none; }
-    html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-strip:not([hidden]) ~ .chat-middle .chat-empty:has(.chat-topics) h3 + p { display: none; }
 }
-@media (max-height: 640px) { html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty:has(.chat-topics) h3 + p { display: none; } }
-@container chat-box (max-width: 17rem) { html:root body.campus-ui :is(#chat-slot, #chat-panel) :is(.chat-empty-mark, .chat-empty:has(.chat-topics) h3 + p) { display: none; } }
+@container chat-box (max-width: 17rem) { html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-empty-mark { display: none; } }
 
 /* ── Escribir ── un renglón que crece, con adjuntar y enviar. */
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-form { display: flex; flex-direction: column; gap: 8px; padding: 8px var(--m-gutter) 10px; background: var(--d-bg); }
@@ -157,7 +149,7 @@ html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-pills .cp-icon { wid
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-box:has(#chat-text:not(:placeholder-shown), .chat-chip:not([hidden]), .chat-loading) .chat-pills { display: none; }
 /* En la sección vacía sobra: «Qué esperar» también lleva al formulario. */
 html:root body.campus-ui #chat-slot:not(.has-keyboard) .chat-box[data-empty="true"] .chat-pills { display: none; }
-html:root body.campus-ui :is(#chat-slot, #chat-panel).has-keyboard :is(.chat-empty-mark, .chat-empty-ask, .chat-topics) { display: none; }
+html:root body.campus-ui :is(#chat-slot, #chat-panel).has-keyboard .chat-empty-mark { display: none; }
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-field { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; align-items: end; padding: 1px 1px 1px 16px; border-color: var(--d-line-strong); border-radius: 24px; background: var(--d-alt); }
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-field textarea { min-height: 44px; padding: 11px 0; }
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-field textarea::placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* vacío mide siempre un renglón */
