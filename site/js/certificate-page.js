@@ -153,7 +153,7 @@ function render() {
         ? `<header class="article-head"><div class="d-wrap article-wrap verify-grid is-found"><div class="verify-ask"><div class="article-titles">${title}</div>${resultView()}</div><div class="verify-paper"></div></div></header>
         <section class="article-reading"><div class="d-wrap article-wrap verify-again"><h2>${tr('Verificar otro certificado', 'Verify another certificate')}</h2>${form}</div></section>`
         : `<header class="article-head"><div class="d-wrap article-wrap verify-grid"><div class="verify-ask"><div class="article-titles">${title}
-            <p class="article-intro">${tr('Escribe el folio que aparece en el certificado para comprobar que lo emitió Solara.', 'Enter the number printed on the certificate to check that Solara issued it.')}</p></div>
+            <p class="article-intro">${tr('Escribe el folio que aparece en el certificado para comprobar que lo emitió Solara. Cualquier persona puede hacerlo: no necesitas una cuenta ni iniciar sesión.', 'Enter the number printed on the certificate to check that Solara issued it. Anyone can do it: you don’t need an account or to sign in.')}</p></div>
             ${form}${resultView()}</div><div class="verify-sample"></div></div></header>`;
     // Mientras se revisa el folio no se enseña la muestra: diría «sin validez» justo antes de un certificado que sí vale.
     if (found) drawCertificate(); else if (result?.state !== 'loading') drawSample();

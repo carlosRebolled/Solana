@@ -19,7 +19,7 @@ const VIEWS = {
     inicio: 'home', cursos: 'courses', curso: 'course', progreso: 'progress', certificados: 'certificates', favoritos: 'favorites', perfil: 'profile', creditos: 'credits',
     catalogo: 'catalog', pagos: 'billing', notificaciones: 'notifications', calendario: 'calendar', historial: 'record', pasaporte: 'passport', materiales: 'materials',
     notas: 'notes', salidas: 'outings', tareas: 'assignments', tarea: 'assignment', organizacion: 'organization', estudiantes: 'students', calificaciones: 'grades',
-    asignaciones: 'assign', fechas: 'lesson-calendar', informe: 'report', preparacion: 'checklist', asesoria: 'advice', puestos: 'positions', plan: 'year-plan', manuales: 'handbooks', competencias: 'skills', avisos: 'team-notices', mensajes: 'team-chat', ideas: 'ideas', diplomas: 'team-certificates'
+    asignaciones: 'assign', fechas: 'lesson-calendar', informe: 'report', preparacion: 'checklist', asesoria: 'advice', plan: 'year-plan', manuales: 'handbooks', competencias: 'skills', avisos: 'team-notices', mensajes: 'team-chat', ideas: 'ideas', diplomas: 'team-certificates'
 };
 /** Lo que va después de la sección: #chat/curso/campo, #salidas/nueva… */
 const INSIDE = { chat: { curso: 'course', clase: 'lesson', pedido: 'order', llamada: 'call' }, salidas: { nueva: 'new', cuaderno: 'notebook' }, creditos: { invitar: 'invite' }, tareas: { todos: 'all' } };

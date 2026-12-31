@@ -38,7 +38,7 @@ test('la administración crea la organización e invita a quien la dirige, que n
     const own = await mine();
     assert.deepEqual([own.name, own.role, own.plan, own.seats, own.used], ['Campamento Roble', 'director', 'pilot', 2, 0]);
     assert.equal('notes' in own, false, 'las notas internas no salen del panel');
-    assert.deepEqual((await call('dora', 'GET', '/api/me')).organizations, [{ id, name: 'Campamento Roble', role: 'director', courses: [] }]);
+    assert.deepEqual((await call('dora', 'GET', '/api/me')).organizations, [{ id, name: 'Campamento Roble', role: 'director', courses: [], windows: [] }]);
     assert.equal((await call('ana', 'POST', '/api/me/organizations', accept(link))).status, 404, 'la invitación por correo sirve una sola vez');
     assert.equal((await call('dora', 'POST', '/api/me/organizations', accept(link))).already, true, 'a quien ya entró no le da error');
     for (const who of ['edi', 'ana']) assert.equal((await call(who, 'GET', '/api/admin/organizations')).status, 403);

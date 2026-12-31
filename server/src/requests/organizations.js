@@ -3,6 +3,10 @@ import { badRequest } from '../lib/http.js';
 import { STAGES } from '../../../site/js/prospect-rules.js';
 import { bool, email, integer, isoDate, numeric, oneOf, onOff, optionalText, text } from '../lib/validate.js';
 import { PILOT_STEPS } from '../../../site/js/team-rules.js';
+import { windowProblem } from '../../../site/js/course-window.js';
+import { workFileRequest } from './coursework.js';
+import { MANUAL_TYPES } from '../../../site/js/team-rules.js';
+import { ITEM_KINDS, itemProblem } from '../../../site/js/team-items.js';
 import { PLANS } from '../../../site/js/organization-plans.js';
 
 export const MAX_INVITES = 20;
@@ -50,11 +54,13 @@ export function joinRequest(body) {
     return token;
 }
 
-// A quién le toca un curso de la ruta: a todo el equipo o a las personas elegidas, con fecha límite si la tiene.
+// A quién le toca un curso de la ruta: a todo el equipo o a las personas elegidas; con fecha de inicio y de fin, si las tiene.
 export function assignRequest(body) {
     const everyone = bool(body.everyone) ? 1 : 0;
-    const day = isoDate(body.due_on, { field: 'due_on' })?.slice(0, 10) ?? null;
-    return { everyone, people: everyone ? [] : ids(body.people ?? [], 'people', 5000), due_on: day };
+    const [due_on, opens_on] = ['due_on', 'opens_on'].map((field) => isoDate(body[field], { field })?.slice(0, 10) ?? null);
+    const problem = windowProblem({ dueOn: due_on, opensOn: opens_on });
+    if (problem) throw badRequest(problem[0], { field: 'due_on' });
+    return { everyone, people: everyone ? [] : ids(body.people ?? [], 'people', 5000), due_on, opens_on };
 }
 
 const group = (value) => optionalText(value, { field: 'group', max: 40 })?.replace(/\s+/g, ' ') ?? null;
@@ -83,7 +89,24 @@ export function lessonDatesRequest(body) {
     if (!Array.isArray(body.dates) || !body.dates.length || body.dates.length > MAX_LESSONS) throw badRequest('Elige al menos una clase.', { field: 'dates' });
     return [...new Map(body.dates.map((row) => { const lesson = text(row?.lesson, { field: 'lesson', max: 100, required: true }); return [lesson, { lesson, due_on: isoDate(row.due_on, { field: 'due_on' })?.slice(0, 10) ?? null }]; })).values()];
 }
-export const taskRequest = (body) => ({ title: text(body.title, { field: 'title', min: 3, max: 120, required: true }), due_on: isoDate(body.due_on, { field: 'due_on' })?.slice(0, 10) ?? null, group: group(body.group), checked_by: bool(body.in_person) ? 'director' : 'self' });
+// Algo del calendario del equipo. Lo privado no tiene grupo ni lo comprueba nadie más; solo una llamada lleva enlace.
+export function taskRequest(body) {
+    const kind = oneOf(body.kind, ITEM_KINDS, { field: 'kind', fallback: 'task' });
+    const isPrivate = bool(body.private);
+    const item = {
+        kind, isPrivate: isPrivate ? 1 : 0,
+        title: text(body.title, { field: 'title', min: 3, max: 120, required: true }),
+        dueOn: isoDate(body.due_on, { field: 'due_on' })?.slice(0, 10) ?? null,
+        startsAt: optionalText(body.starts_at, { field: 'starts_at', max: 5 }), endsAt: optionalText(body.ends_at, { field: 'ends_at', max: 5 }),
+        detail: optionalText(body.detail, { field: 'detail', max: 500 }),
+        link: kind === 'call' ? optionalText(body.link, { field: 'link', max: 500 }) : null,
+        group: isPrivate ? null : group(body.group),
+        checkedBy: kind === 'task' && !isPrivate && bool(body.in_person) ? 'director' : 'self'
+    };
+    const problem = itemProblem(item);
+    if (problem) throw badRequest(problem.text[0], { field: problem.field });
+    return item;
+}
 export const markRequest = (body) => bool(body.done);
 const caseBody = (body) => text(body.body, { field: 'body', min: 2, max: 3000, required: true });
 export const caseRequest = (body) => ({ category: oneOf(body.category, ['platform', 'courses', 'program', 'other'], { field: 'category', fallback: 'other' }), title: text(body.title, { field: 'title', min: 3, max: 120, required: true }), body: caseBody(body) });
@@ -113,13 +136,17 @@ export function goalRequest(body) {
     if (!/^20\d\d-[1-4]$/.test(quarter)) throw badRequest('Elige el trimestre.', { field: 'quarter' });
     return { quarter, title: text(body.title, { field: 'title', min: 3, max: 160, required: true }) };
 }
-export function manualRequest(body) {
-    const url = text(body.url, { field: 'url', max: 500, required: true });
-    let parsed = null;
-    try { parsed = new URL(url); } catch { /* se avisa abajo */ }
-    if (parsed?.protocol !== 'https:') throw badRequest('Escribe el enlace completo; empieza con https://.', { field: 'url' });
-    return { title: text(body.title, { field: 'title', min: 3, max: 120, required: true }), url: parsed.href, course: optionalText(body.course, { field: 'course', max: 80 }) };
+const publishDay = (value) => isoDate(value, { field: 'publish_on' })?.slice(0, 10) ?? null;
+// Un manual: el archivo va en el cuerpo; su título y su día, en la dirección. Solo PDF o Word.
+export async function manualRequest(request) {
+    const query = new URL(request.url).searchParams;
+    const title = text(query.get('title'), { field: 'title', min: 3, max: 120, required: true });
+    const publishOn = publishDay(query.get('publish_on') || null);
+    const file = await workFileRequest(request);
+    if (!MANUAL_TYPES.includes(file.ext)) throw badRequest('Sube el manual en PDF o en Word.', { field: 'file' });
+    return { title, publishOn, file };
 }
+export const publishRequest = (body) => publishDay(body.publish_on);
 export function nextSeasonRequest(body) {
     const day = isoDate(body.season_on, { field: 'season_on' })?.slice(0, 10);
     if (!day) throw badRequest('Elige el día en que empieza la temporada.', { field: 'season_on' });

@@ -13,7 +13,7 @@ export function reminderText({ name, track: courses }, people, site = new URL('.
     // A una sola persona, con su propia fecha si le dieron más días.
     const track = courses.map((course) => ({ ...course, dueOn: (people.length === 1 && people[0].courses.find((row) => row.course === course.id)?.dueOn) || course.dueOn }));
     const pending = track.filter((course) => people.some((member) => member.courses.some((row) => row.course === course.id && row.state !== 'finished')));
-    const plain = (course) => `- ${tr(course.titleEs, course.titleEn || course.titleEs)}${course.dueOn ? ` (${tr('fecha límite:', 'due')} ${day(course.dueOn)})` : ''}`;
+    const plain = (course) => `- ${tr(course.titleEs, course.titleEn || course.titleEs)}${course.dueOn ? ` (${tr('fecha de fin:', 'due')} ${day(course.dueOn)})` : ''}`;
     const hello = people.length === 1 ? tr(`Hola, ${people[0].name}:`, `Hi ${people[0].name},`) : tr('Hola a todo el equipo:', 'Hi everyone,');
     return [hello, '', pending.length ? tr(`Te escribo por la formación de ${name}. Todavía hay cursos por terminar:`, `I’m writing about your ${name} training. There are still courses to finish:`) : tr(`Te escribo por la formación de ${name}.`, `I’m writing about your ${name} training.`),
         ...pending.map(plain), '', `${tr('Puedes seguir aquí:', 'You can pick up here:')} ${site}`, '', tr('Gracias.', 'Thank you.')].join('\n');

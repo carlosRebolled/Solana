@@ -7,7 +7,7 @@ const ASSIGNED = `organization_assignments a JOIN organization_members m ON m.or
 
 export const OrganizationCourse = {
     async track(db, id) {
-        return (await db.prepare(`SELECT t.course_id, t.everyone, t.due_on, c.title_es, c.title_en, c.status, c.price_cents, c.early_price_cents, c.launch_date,
+        return (await db.prepare(`SELECT t.course_id, t.everyone, t.due_on, t.opens_on, c.title_es, c.title_en, c.status, c.price_cents, c.early_price_cents, c.launch_date,
                 (SELECT COUNT(*) FROM lessons l WHERE l.course_id = t.course_id AND l.status = 'published') AS lessons
             FROM organization_courses t JOIN courses c ON c.id = t.course_id WHERE t.organization_id = ? ORDER BY t.position, c.title_es`).bind(id).all()).results;
     },
@@ -33,10 +33,10 @@ export const OrganizationCourse = {
     },
 
     // Con `everyone`, `accessStatements` agrega a quien falte. Sin él quedan solo las personas elegidas; lo de quien ya salió no se toca.
-    assignStatements(db, { id, course, everyone, people, dueOn, by, at }) {
+    assignStatements(db, { id, course, everyone, people, dueOn, opensOn, by, at }) {
         const list = JSON.stringify(people);
         return [
-            db.prepare('UPDATE organization_courses SET everyone = ?, due_on = ? WHERE organization_id = ? AND course_id = ?').bind(everyone, dueOn, id, course),
+            db.prepare('UPDATE organization_courses SET everyone = ?, due_on = ?, opens_on = ? WHERE organization_id = ? AND course_id = ?').bind(everyone, dueOn, opensOn, id, course),
             ...(everyone ? [] : [
                 db.prepare(`DELETE FROM organization_assignments WHERE organization_id = ?1 AND course_id = ?2 AND user_id NOT IN (SELECT value FROM json_each(?3))
                     AND user_id IN (SELECT user_id FROM organization_members WHERE organization_id = ?1 AND left_at IS NULL AND waiting = 0)`).bind(id, course, list),
@@ -89,7 +89,8 @@ export const OrganizationCourse = {
     async progress(db, id, userId = null) {
         const own = 'a.organization_id = ?1 AND (?2 IS NULL OR a.user_id = ?2)';
         const [assigned, works, submissions] = await db.batch([
-            db.prepare(`SELECT a.user_id, a.course_id, a.assigned_at, a.due_on, ${progressColumns('a.user_id', 'a.course_id')}, x.id AS folio, x.issued_at
+            db.prepare(`SELECT a.user_id, a.course_id, a.assigned_at, a.due_on, ${progressColumns('a.user_id', 'a.course_id')}, x.id AS folio, x.issued_at,
+                (SELECT group_concat(DISTINCT p.completed_at) FROM lesson_progress p WHERE p.user_id = a.user_id AND p.course_id = a.course_id) AS studied
                 FROM ${ASSIGNED} LEFT JOIN certificates x ON x.user_id = a.user_id AND x.course_id = a.course_id AND x.revoked_at IS NULL WHERE ${own}`).bind(id, userId),
             db.prepare(`SELECT w.id, w.course_id, w.kind, w.title_es, w.title_en, w.pass_grade, l.title_es AS lesson_es, l.title_en AS lesson_en FROM assignments w LEFT JOIN lessons l ON l.id = w.lesson_id
                 WHERE w.status = 'published' AND w.course_id IN (SELECT course_id FROM organization_courses WHERE organization_id = ?) ORDER BY w.course_id, w.position`).bind(id),

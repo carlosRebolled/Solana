@@ -65,6 +65,7 @@ test('quien dirige pone, mueve y quita la fecha de una clase, y su estudiante la
     const key = await day.getAttribute('data-plan-day');
     await day.locator('.plan-day').click({ position: { x: 12, y: 12 } });
     await expect(page.locator('#plan-date')).toHaveValue(key);
+    await page.locator('.item-kinds').getByLabel('Clase').check();
     await page.locator('#plan-lesson').selectOption('campo-2');
     await page.locator('.remind-dialog [type="submit"]').click();
     const chip = page.locator('[data-plan-lesson="campo-2"]');

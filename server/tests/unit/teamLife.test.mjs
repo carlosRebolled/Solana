@@ -69,10 +69,10 @@ test('recordar: solo a quien le falta algo y una vez al día', async () => {
     await assign('otro', { people: ['luz', 'teo'], due_on: '2099-05-01' });
     await lesson('teo', 'otro', 1);
     const remind = (people) => call('dora', 'POST', `${path}/reminders`, { people });
-    assert.deepEqual(await remind(['luz', 'teo', 'noa']), { status: 200, sent: 1, already: 0, done: 2 });
+    assert.deepEqual(await remind(['luz', 'teo', 'noa']), { status: 200, sent: 1, already: 0, done: 2, closed: 0 });
     assert.match((await inbox('luz', 'team_reminder'))[0].body_es, /Te falta terminar: «.+» \(.*2099\)/);
     assert.equal((await inbox('teo', 'team_reminder')).length, 0);
-    assert.deepEqual(await remind(['luz']), { status: 200, sent: 0, already: 1, done: 0 });
+    assert.deepEqual(await remind(['luz']), { status: 200, sent: 0, already: 1, done: 0, closed: 0 });
     assert.equal((await inbox('luz', 'team_reminder')).length, 1);
 });
 
@@ -177,7 +177,7 @@ test('más días para una persona: cambia su fecha y su atraso, no los de las de
     assert.equal((await give({ person: 'luz', due_on: '2099-02-01' }, 'dora', 'campo')).status, 409, 'sin fecha del curso no hay qué alargar');
 });
 
-test('la lista de preparación: cada quien marca lo suyo y quien dirige ve quién falta', async () => {
+test('las tareas del calendario: cada quien marca lo suyo y quien dirige ve quién falta', async () => {
     const { call, path, other, seen } = await camp();
     await call('dora', 'PUT', `${path}/groups`, { group: 'Cocina', people: ['luz'] });
     const add = (body, who = 'dora') => call(who, 'POST', `${path}/tasks`, body);
@@ -201,6 +201,31 @@ test('la lista de preparación: cada quien marca lo suyo y quien dirige ve quié
     assert.equal((await call('eva', 'DELETE', `${other}/tasks/${later.id}`)).status, 404);
     assert.equal((await call('dora', 'DELETE', `${path}/tasks/${later.id}`)).status, 200);
     assert.equal((await seen('teo')).tasks.length, 1);
+});
+
+test('el calendario del equipo: notas, eventos y llamadas con hora, se cambian, y lo privado solo lo ve quien lo escribió', async () => {
+    const { call, path, other, seen } = await camp();
+    const add = (body) => call('dora', 'POST', `${path}/tasks`, body);
+    const talk = { kind: 'call', title: 'Llamada con el equipo', due_on: '2099-05-02', starts_at: '09:00', ends_at: '09:30', link: 'https://meet.example.com/abc', detail: 'Traer dudas' };
+    const { id } = await add(talk);
+    const own = (await seen('luz')).tasks[0];
+    assert.deepEqual([own.kind, own.startsAt, own.endsAt, own.link, own.detail, own.private], ['call', '09:00', '09:30', talk.link, 'Traer dudas', false]);
+    for (const wrong of [{ due_on: null }, { starts_at: '25:00' }, { starts_at: null }, { ends_at: '08:00' }, { link: 'javascript:alert(1)' }, { link: 'http://meet.example.com' }, { kind: 'fiesta' }]) assert.equal((await add({ ...talk, ...wrong })).status, 400, JSON.stringify(wrong));
+    const change = (who, task, body, base = path) => call(who, 'PUT', `${base}/tasks/${task}`, body);
+    assert.equal((await change('dora', id, { kind: 'event', title: 'Fogata', due_on: '2099-05-03', link: talk.link })).status, 200);
+    assert.deepEqual((await seen('luz')).tasks.map((row) => [row.title, row.dueOn, row.startsAt, row.link]), [['Fogata', '2099-05-03', null, null]], 'solo una llamada lleva enlace');
+    assert.equal((await change('luz', id, talk)).status, 403);
+    assert.equal((await change('eva', id, talk, other)).status, 404, 'es de otra organización');
+    // Lo privado: ni el equipo ni otra persona que dirige.
+    const mine = await add({ title: 'Pensar los grupos', private: true, group: 'Cocina', in_person: true });
+    assert.equal((await seen('luz')).tasks.length, 1);
+    const [row] = (await seen('dora')).tasks.filter((task) => task.private);
+    assert.deepEqual([row.group, row.inPerson, row.people.map((person) => person.id)], [null, false, ['dora']]);
+    assert.equal((await call('dora', 'PUT', `${path}/tasks/${mine.id}/done`, { done: true })).status, 200, 'la marca quien la escribió');
+    assert.equal((await call('dora', 'PUT', `${path}/members/luz`, { role: 'director' })).status, 200);
+    assert.ok(!(await seen('luz')).tasks.some((task) => task.private));
+    assert.equal((await change('luz', mine.id, { title: 'Cambiada' })).status, 404);
+    assert.equal((await call('luz', 'DELETE', `${path}/tasks/${mine.id}`)).status, 404);
 });
 
 test('felicitar: solo por un curso terminado y una vez', async () => {

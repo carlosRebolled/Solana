@@ -3,10 +3,11 @@ import { tr, esc } from './ui.js';
 import { findCourse } from './data.js';
 import { photoAttrs } from './photos.js';
 import { schoolToday } from './course-sale.js';
-import { atNoon, count } from './campus-kit.js';
+import { atNoon, count, day } from './campus-kit.js';
+import { windowState } from './course-window.js';
 
 export const DUE_SOON = 7;
-/** Cuántos días faltan para una fecha límite; negativo si ya pasó. Cuenta con el día de la escuela, como el servidor. */
+/** Cuántos días faltan para una fecha; negativo si ya pasó. Cuenta con el día de la escuela, como el servidor. */
 export const daysTo = (dueOn, today = schoolToday()) => Math.round((atNoon(dueOn) - atNoon(today)) / 864e5);
 
 export const box = (id, title, body, { more = '', hint = '', tone = '' } = {}) => `<section class="campus-box dir-box${tone ? ` ${tone}` : ''}" aria-labelledby="${id}"><div class="dir-box-head"><div><h2 id="${id}" tabindex="-1">${title}</h2>${hint ? `<p>${hint}</p>` : ''}</div>${more}</div>${body}</section>`;
@@ -34,6 +35,19 @@ export function dueBadge(dueOn) {
         : days === 0 ? tr('Vence hoy', 'Due today') : days === 1 ? tr('Vence mañana', 'Due tomorrow') : tr(`Faltan ${days} días`, `${days} days left`);
     return `<span class="due-badge" data-tone="${days < 0 ? 'late' : days <= DUE_SOON ? 'soon' : 'calm'}">${text}</span>`;
 }
+
+/** Cuándo se puede ver un curso, con lo que falta: «Abre en 10 días · cierra en 20 días». Vacío si no tiene fechas. */
+export function windowText({ opensOn, dueOn }) {
+    const [opens, closes] = [opensOn, dueOn].map((date) => (date ? daysTo(date) : null));
+    const inDays = (days) => (days === 0 ? tr('hoy', 'today') : days === 1 ? tr('mañana', 'tomorrow') : tr(`en ${days} días`, `in ${days} days`));
+    if (closes !== null && closes < 0) return tr(`Cerró el ${day(dueOn)}`, `Closed on ${day(dueOn)}`);
+    const start = opens > 0 ? tr(`Abre ${inDays(opens)}`, `Opens ${inDays(opens)}`) : '';
+    const end = closes === null ? '' : start ? tr(`cierra ${inDays(closes)}`, `closes ${inDays(closes)}`) : tr(`Cierra ${inDays(closes)}`, `Closes ${inDays(closes)}`);
+    return [start, end].filter(Boolean).join(' · ');
+}
+export const accessOf = (course) => windowState(course, schoolToday());
+/** La etiqueta de un curso que hoy no se puede ver. */
+export const lockedPill = (course) => ({ soon: `<span class="org-pill" data-tone="locked">${tr('Todavía no abre', 'Not open yet')}</span>`, closed: `<span class="org-pill" data-tone="locked">${tr('Cerrado', 'Closed')}</span>` }[accessOf(course)] ?? '');
 
 export const STATES = ['late', 'new', 'started', 'finished'];
 export const stateName = (state) => ({ late: tr('Con atraso', 'Overdue'), new: tr('Sin empezar', 'Not started'), started: tr('En curso', 'In progress'), finished: tr('Terminaron', 'Finished'), none: tr('Sin cursos', 'No courses') }[state]);

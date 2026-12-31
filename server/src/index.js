@@ -21,7 +21,7 @@ import { releaseAdults } from './services/ConsentService.js';
 import { monthlySummary } from './services/TeamLifeService.js';
 import { reviewSubscriptions } from './services/SubscriptionService.js';
 import { announceRenewals } from './services/PilotService.js';
-import { automaticReminders, finishStays } from './services/TeamGrowthService.js';
+import { announceManuals, automaticReminders, finishStays } from './services/TeamGrowthService.js';
 
 // Correos que salen solos. Los de una compra o un curso van primero; el boletín usa lo que quede de la tanda (40): el plan gratuito de
 // Workers admite 50 peticiones hacia afuera por vez.
@@ -67,6 +67,6 @@ export default {
     // la otra se hace igual y el error queda en los registros.
     async scheduled(event, env) {
         if (event?.cron === MAILS_CRON) return sendAutomaticMails(env).catch((error) => console.error('Correos automáticos', error));
-        for (const work of [dailyCleanup, releaseAdults, dailyNotices, reviewSubscriptions, finishStays, automaticReminders, announceRenewals, monthlySummary, sendDueNotices, sweepFiles, announceTodayCalls, sendAutomaticMails]) await work(env).catch((error) => console.error('Tarea diaria', work.name, error));
+        for (const work of [dailyCleanup, releaseAdults, dailyNotices, reviewSubscriptions, finishStays, automaticReminders, announceManuals, announceRenewals, monthlySummary, sendDueNotices, sweepFiles, announceTodayCalls, sendAutomaticMails]) await work(env).catch((error) => console.error('Tarea diaria', work.name, error));
     }
 };

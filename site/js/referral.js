@@ -1,6 +1,6 @@
-// Ventana «Invita y gana» de la portada: aparece una vez cada 10 que se abre o se recarga la portada
-// (10.ª, 20.ª, 30.ª…), al segundo y medio; nunca en la primera. A quien llega con un
-// enlace de invitación (?ref=…) le sale siempre y le cuenta su premio. Espera si la persona está escribiendo. Se cierra con «Ahora no», la ✕, Esc o tocando fuera. Las reglas son las del panel.
+// Ventana «Invita y gana» de la portada: aparece a la 4.ª vez que se abre o se recarga, al segundo y medio, y en cada carga siguiente
+// hasta que se cierra. Al cerrarla («Ahora no», la ✕, Esc o tocando fuera) la cuenta vuelve a cero. A quien llega con un enlace de
+// invitación (?ref=…) le sale siempre y le cuenta su premio. Espera si la persona está escribiendo. Las reglas son las del panel.
 import { backend, account } from './data.js';
 import { tr, getSession, onLanguage } from './ui.js';
 import { rules, captureReferral, pendingReferral, creditState, inviteCard, setupInviteCopy } from './rewards.js';
@@ -11,9 +11,9 @@ captureReferral();
 setupInviteCopy();
 
 const off = () => { try { return localStorage.getItem(offKey) !== null; } catch { return false; } };
-// Cuenta las cargas de la portada en este navegador.
+// Cuenta las cargas de la portada en este navegador desde que se cerró la ventana.
 const visitsKey = 'solara-referral-visits';
-const EVERY = 10;
+const EVERY = 4;
 function countVisit() {
     try {
         const visits = (Number(localStorage.getItem(visitsKey)) || 0) + 1;
@@ -21,6 +21,7 @@ function countVisit() {
         return visits;
     } catch { return 1; } // sin almacenamiento no se puede contar: no sale
 }
+const startOver = () => { try { localStorage.setItem(visitsKey, '0'); } catch { /* sin almacenamiento no hay cuenta */ } };
 const signedIn = () => (backend ? Boolean(account.user) : Boolean(getSession()));
 
 let dialog = null;
@@ -30,7 +31,7 @@ function content() {
     const signupHref = backend ? './login.html#sign-up' : './login.html';
     const later = `<button class="rw-later" type="button" data-rw-close>${tr('Ahora no', 'Not now')}</button>`;
     return `<button class="rw-close" type="button" data-rw-close aria-label="${tr('Cerrar', 'Close')}"><span aria-hidden="true">✕</span></button>
-        ${inviteCard({ code, invited, signupHref, titleId: 'rw-dialog-title', footer: later, art: './media/grabado-arenal.jpg' })}`;
+        ${inviteCard({ code, invited, signupHref, titleId: 'rw-dialog-title', footer: later })}`;
 }
 
 function open() {
@@ -44,12 +45,11 @@ function open() {
     dialog.addEventListener('click', (event) => {
         // Un toque fuera de la tarjeta (en el fondo) también la cierra.
         if (event.target.closest('[data-rw-close]') || event.target === dialog) dialog.close();
+        else if (event.target.closest('a')) startOver(); // fue a crear su cuenta: tampoco le sale otra vez al volver
     });
-    dialog.addEventListener('close', () => { dialog.remove(); dialog = null; });
-    // El foco queda en la ventana, no en un botón: así ninguno sale marcado sin que nadie lo tocara.
-    dialog.tabIndex = -1;
+    dialog.addEventListener('close', () => { startOver(); dialog.remove(); dialog = null; });
     dialog.showModal();
-    dialog.focus({ preventScroll: true });
+    dialog.querySelector('.rw-button')?.focus();
 }
 
 onLanguage(() => { if (dialog) dialog.innerHTML = content(); });
@@ -64,7 +64,7 @@ addEventListener('keydown', () => { lastKey = performance.now(); }, true);
 const busy = () => Boolean(document.querySelector('dialog[open]') || document.activeElement?.closest('input, textarea, select, [contenteditable]'))
     || performance.now() - lastKey < QUIET;
 const arrivedInvited = new URLSearchParams(location.search).has('ref');
-if (!off() && rules.enabled && (countVisit() % EVERY === 0 || arrivedInvited)) {
+if (!off() && rules.enabled && (countVisit() >= EVERY || arrivedInvited)) {
     setTimeout(function tryOpen() {
         if (busy()) setTimeout(tryOpen, 1000);
         else open();

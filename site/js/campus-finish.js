@@ -7,7 +7,7 @@ import { isForSale } from './data.js';
 import { photoAttrs } from './photos.js';
 import { creditsText } from './rewards.js';
 import { courseWork, examsLeft, titleOf } from './coursework.js';
-import { inTeam } from './campus-space.js';
+import { hasPassport, inTeam } from './campus-space.js';
 import { nextOnPaths, saleSummary } from './campus-trail.js';
 import { diplomaPreview, paintDiplomas } from './campus-papers.js';
 import { reviewBlock } from './campus-credits.js';
@@ -95,6 +95,7 @@ function actions({ id, tools }) {
     return `${cert && !cert.revoked ? `<button class="btn btn-primary" type="button" data-certificate-pdf="${esc(id)}">${tools.icon('download')} ${tr('Descargar certificado', 'Download certificate')}</button>` : `<a class="btn btn-primary" href="#certificates">${tr('Ir a Certificados', 'Go to Certificates')}</a>`}${reviewBlock(item)}`;
 }
 function stamps({ id, tools, moment }) {
+    if (!hasPassport()) return '';
     const visa = courseVisa(id, tools.certificateOf(id));
     const own = newStamps(moment.badges).filter((stamp) => stamp.html).slice(0, 2);
     if (!visa && !own.length) return '';

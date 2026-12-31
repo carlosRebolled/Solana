@@ -58,3 +58,6 @@ export function boardOf(rows, events, now = new Date()) {
         organizations: rows.map((row) => ({ id: row.id, name: row.name, plan: row.plan, open: isOpen.has(row.id), people: row.people, invited: row.invited, assigned: row.assigned, minutes: row.minutes, cents: row.monthly_cents, ...usageOf(row), quiet: lowUse(row, now) }))
     };
 }
+
+// En qué se sube un manual del campamento: lo revisan el campus y el servidor.
+export const MANUAL_TYPES = ['pdf', 'doc', 'docx'];

@@ -1,5 +1,5 @@
 /* Los campus de una organización en el celular (640 px o menos), con las mismas tarjetas que el campus personal: el de quien dirige, el del
-   equipo, su chat y la lluvia de ideas. Se carga después de las demás hojas celular-*.css. */
+   equipo, y su chat. Se carga después de las demás hojas celular-*.css. */
 html:root body.campus-ui #campus-main :is(#org-body, #talk-body) { gap: 24px; }
 html:root body.campus-ui #campus-main :is(#org-body, #talk-body) :is(.campus-box, .campus-empty) { box-sizing: border-box; min-width: 0; padding: 18px 16px; border: 1px solid var(--d-line); border-radius: var(--m-r-m, 20px); background: var(--d-alt); }
 html:root body.campus-ui #campus-main #org-body .campus-box.dir-hero:has(#view-title) { padding: 18px 16px; }
@@ -22,9 +22,9 @@ html:root body.campus-ui #campus-main #org-body .dir-tools-end { display: grid; 
 html:root body.campus-ui #campus-main #org-body .dir-scroll { padding: 6px 0; overscroll-behavior-x: contain; }
 html:root body.campus-ui #campus-main #org-body .dir-box .dir-scroll { margin-inline: -16px; }
 html:root body.campus-ui #campus-main #org-body .dir-scroll > .report-title { position: sticky; left: 0; padding: 12px 16px; }
-html:root body.campus-ui #campus-main #org-body .dir-table:not(.is-people, .grow-people) :is(th, td) { min-width: 5.5rem; padding: 12px 12px 12px 0; }
-html:root body.campus-ui #campus-main #org-body .dir-table:not(.is-people, .grow-people) tr > :first-child { position: sticky; left: 0; z-index: 1; min-width: 8.5rem; padding-left: 16px; background: var(--d-alt); overflow-wrap: normal; }
-html:root body.campus-ui #campus-main #org-body .dir-table:not(.is-people, .grow-people) .dir-face { display: none; } /* deja lugar al nombre completo */
+html:root body.campus-ui #campus-main #org-body .dir-table:not(.is-people) :is(th, td) { min-width: 5.5rem; padding: 12px 12px 12px 0; }
+html:root body.campus-ui #campus-main #org-body .dir-table:not(.is-people) tr > :first-child { position: sticky; left: 0; z-index: 1; min-width: 8.5rem; padding-left: 16px; background: var(--d-alt); overflow-wrap: normal; }
+html:root body.campus-ui #campus-main #org-body .dir-table:not(.is-people) .dir-face { display: none; } /* deja lugar al nombre completo */
 
 /* Las personas: cada fila es una ficha. Arriba quedan «marcar a todas» y el orden. */
 html:root body.campus-ui #campus-main #org-body .is-people, html:root body.campus-ui #campus-main #org-body .is-people :is(thead, tbody) { display: block; }
@@ -42,12 +42,6 @@ html:root body.campus-ui #campus-main #org-body .is-people .dir-who small { over
 html:root body.campus-ui #campus-main #org-body .is-people .dir-progress { display: flex; align-items: center; }
 html:root body.campus-ui #campus-main #org-body .is-people .dir-progress .org-meter { flex: 1; }
 
-/* Quién ocupa cada puesto: el nombre y, debajo, sus tres datos. */
-html:root body.campus-ui #campus-main #org-body .grow-people, html:root body.campus-ui #campus-main #org-body .grow-people tbody { display: block; }
-html:root body.campus-ui #campus-main #org-body .grow-people thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-html:root body.campus-ui #campus-main #org-body .grow-people tr { display: grid; gap: 8px; padding: 14px 16px; border-top: 1px solid var(--d-line); }
-html:root body.campus-ui #campus-main #org-body .grow-people :is(th, td) { min-width: 0; padding: 0; border: 0; }
-html:root body.campus-ui #campus-main #org-body .grow-people :is(select, input) { box-sizing: border-box; width: 100%; max-width: none; min-height: 44px; }
 
 /* La página de una persona: su foto junto al nombre, el avance al lado y los botones debajo. */
 html:root body.campus-ui #campus-main #org-body .dir-person { display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: start; gap: 14px; }
@@ -75,7 +69,7 @@ html:root body.campus-ui #campus-main #org-body .notice-read .org-meter { flex: 
 /* Una tarjeta por curso basta: su formulario no lleva otro marco. */
 html:root body.campus-ui #campus-main #org-body .campus-box > form { padding: 0; border: 0; background: transparent; }
 
-/* Chat y lluvia de ideas. */
+/* Chat. */
 html:root body.campus-ui #campus-main #talk-body .campus-page-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
 html:root body.campus-ui #campus-main #talk-body .talk-head > .btn { width: 100%; min-height: 52px; }
 html:root body.campus-ui #campus-main #talk-body .talk-side { padding: 6px; }

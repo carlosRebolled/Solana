@@ -45,14 +45,15 @@ export async function deleteNote(env, id, note) {
     if (!(await OrganizationNote.delete(env.DB, id, note))) throw notFound('Ese aviso ya no está.');
 }
 
-// Un aviso en el campus de cada persona con lo que le falta. Una vez por día y persona; a quien ya terminó no le llega.
+// Un aviso en el campus de cada persona con lo que le falta y hoy puede ver. Una vez por día y persona; a quien ya terminó no le llega.
 export async function remind(env, { organization, people }) {
     const today = schoolToday();
     const { track, of } = await training(env, organization.id);
     const here = new Set((await Organization.members(env.DB, organization.id)).map((row) => row.user_id));
-    const pending = people.filter((user) => here.has(user)).map((user) => ({ user, courses: of(user).filter((row) => row.state !== 'finished').map((row) => ({ ...track.find((course) => course.id === row.course), dueOn: row.dueOn })) })).filter(({ courses }) => courses.length);
+    const left = (user) => of(user).filter((row) => row.state !== 'finished');
+    const pending = people.filter((user) => here.has(user)).map((user) => ({ user, courses: left(user).filter((row) => row.access === 'open').map((row) => ({ ...track.find((course) => course.id === row.course), dueOn: row.dueOn })) })).filter(({ courses }) => courses.length);
     const sent = await send(env, pending, ({ user, courses }) => notice(env, { key: `team_reminder:${organization.id}:${user}:${today}`, user, ...say.teamReminder({ organization: organization.name, id: organization.id, courses }) }));
-    return { sent, already: pending.length - sent, done: people.length - pending.length };
+    return { sent, already: pending.length - sent, done: people.filter((user) => !here.has(user) || !left(user).length).length, closed: people.filter((user) => here.has(user) && left(user).length && left(user).every((row) => row.access !== 'open')).length };
 }
 
 /** Quien dirige felicita a alguien por terminar un curso. Una vez por persona y curso; `sent`: falso si ya se le había felicitado. */
@@ -89,15 +90,18 @@ export async function setGroup(env, id, { group, people }) {
 }
 export const setSeason = (env, id, day) => Organization.setSeason(env.DB, id, day);
 
-// ---------- Lista de preparación ----------
+// ---------- Calendario del equipo ----------
 
-const TASKS = 40; // por organización
-export async function createTask(env, { organization, by, title, due_on: dueOn, group, checked_by: checkedBy }) {
+const TASKS = 200; // por organización
+export async function createTask(env, { organization, by, item }) {
     const id = newId();
-    if (!(await OrganizationTask.create(env.DB, { id, organizationId: organization.id, title, dueOn, group, checkedBy, by: by.id, at: new Date().toISOString() }, TASKS))) throw conflict(`La lista ya tiene ${TASKS} cosas. Borra las que ya no sirvan.`);
+    if (!(await OrganizationTask.create(env.DB, { id, organizationId: organization.id, ...item, by: by.id, at: new Date().toISOString() }, TASKS))) throw conflict(`El calendario ya tiene ${TASKS} cosas. Borra las que ya no sirvan.`);
     return { id };
 }
-const GONE = 'Eso ya no está en la lista.';
+const GONE = 'Eso ya no está en el calendario.';
+export async function updateTask(env, id, task, by, item) {
+    if (!(await OrganizationTask.update(env.DB, id, task, by.id, item))) throw notFound(GONE);
+}
 export async function markTask(env, id, task, user, done) {
     if (!(await OrganizationTask.mark(env.DB, id, task, user.id, done ? new Date().toISOString() : null))) throw notFound(GONE);
 }
@@ -105,11 +109,11 @@ export async function markTask(env, id, task, user, done) {
 export async function checkTask(env, id, task, person, by, done) {
     if (!(await OrganizationTask.mark(env.DB, id, task, person, done ? new Date().toISOString() : null, by.id))) throw notFound(GONE);
 }
-export async function deleteTask(env, id, task) {
-    if (!(await OrganizationTask.delete(env.DB, id, task))) throw notFound(GONE);
+export async function deleteTask(env, id, task, by) {
+    if (!(await OrganizationTask.delete(env.DB, id, task, by.id))) throw notFound(GONE);
 }
-const taskView = (row) => ({ id: row.id, title: row.title, dueOn: row.due_on, group: row.team_group, inPerson: row.checked_by === 'director' });
-export const tasksForDirector = async (env, id) => (await OrganizationTask.forDirector(env.DB, id)).map((row) => ({ ...taskView(row), people: row.people }));
+const taskView = (row) => ({ id: row.id, title: row.title, dueOn: row.due_on, group: row.team_group, inPerson: row.checked_by === 'director', kind: row.kind, startsAt: row.starts_at, endsAt: row.ends_at, detail: row.detail, link: row.link, private: Boolean(row.private) });
+export const tasksForDirector = async (env, id, userId) => (await OrganizationTask.forDirector(env.DB, id, userId)).map((row) => ({ ...taskView(row), people: row.people }));
 export const tasksForMember = async (env, id, userId) => (await OrganizationTask.forMember(env.DB, id, userId)).map((row) => ({ ...taskView(row), doneAt: row.done_at }));
 
 // ---------- Pedidos de ayuda ----------

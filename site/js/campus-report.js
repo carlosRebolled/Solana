@@ -2,6 +2,8 @@
 // con la tabla completa para descargar o imprimir. Todo sale de lo que ya se ve en el campus; las cuentas son funciones sin pantalla.
 import { tr, esc } from './ui.js';
 import { count, day } from './campus-kit.js';
+import { schoolToday } from './course-sale.js';
+import { plusDays } from './school-time.js';
 import { verifyUrl } from './certificates.js';
 import { dueText, pill, statePill, titleOf } from './campus-training.js';
 import { DUE_SOON, box, daysTo, face, none } from './campus-team-kit.js';
@@ -39,24 +41,21 @@ export function sharedTopics({ members, track }) {
     return [...topics.values()].sort((a, b) => b.people.length - a.people.length);
 }
 
-// Lo que pasó desde un día: cursos terminados, entregas y personas que entraron a estudiar.
-export function activitySince({ members }, days, now = Date.now()) {
-    const since = days ? new Date(now - days * DAY).toISOString() : '';
+// El día de Costa Rica de una fecha con hora, y si cae entre dos días (vacío: sin límite de ese lado).
+const dayOf = (at) => schoolToday(new Date(at));
+const between = (date, { from, to }) => (!from || date >= from) && (!to || date <= to);
+
+/** Lo que pasó entre dos días, los dos incluidos: cursos terminados, tareas entregadas y personas que estudiaron. */
+export function activityBetween({ members }, range) {
+    const inside = (at) => Boolean(at) && between(dayOf(at), range);
     const students = studentsOf(members);
     const rows = students.flatMap((member) => member.courses);
+    const studied = (row) => row.studied.some((date) => between(date, range)) || inside(row.finishedAt) || row.works.some((work) => inside(work.submittedAt));
     return {
-        finished: rows.filter((row) => row.finishedAt && row.finishedAt >= since).length,
-        handed: rows.flatMap((row) => row.works).filter((work) => work.submittedAt && work.submittedAt >= since).length,
-        active: students.filter((member) => (lastOf(member.courses) ?? '') > since).length, students: students.length
+        finished: rows.filter((row) => inside(row.finishedAt)).length,
+        handed: rows.flatMap((row) => row.works).filter((work) => inside(work.submittedAt)).length,
+        active: students.filter((member) => member.courses.some(studied)).length, students: students.length
     };
-}
-
-/** Lo que pasó entre dos días, contando también a quienes ya salieron: cursos asignados y terminados, cuántas personas y su nota. */
-export function activityIn({ members, records }, from, to) {
-    const rows = new Map([...records.map((row) => [`${row.person}/${row.course}`, { ...row, who: row.person }]), ...studentsOf(members).flatMap((member) => member.courses.map((row) => [`${member.id}/${row.course}`, { ...row, who: member.id }]))]);
-    const inside = (date) => Boolean(date) && date.slice(0, 10) >= from && date.slice(0, 10) <= to;
-    const finished = [...rows.values()].filter((row) => inside(row.finishedAt));
-    return { assigned: [...rows.values()].filter((row) => inside(row.assignedAt)).length, finished: finished.length, people: new Set(finished.map((row) => row.who)).size, average: mean(finished.map((row) => row.grade).filter((grade) => grade !== null)) };
 }
 
 // Qué conviene hacer: solo lo que hoy aplica, con el botón o el enlace para hacerlo.
@@ -76,7 +75,7 @@ function nextSteps(org) {
         soon.length && [tr(`Revisa ${count(soon.length, 'curso que vence', 'cursos que vencen', '', '')} esta semana`, `Check on ${count(soon.length, '', '', 'course', 'courses')} due this week`), soon.map((course) => `${titleOf(course)} (${dueText(course.dueOn)})`).join(', '), go('#assign', tr('Ver asignaciones', 'See assignments'))],
         idle.length && [tr(`Asigna un curso a ${count(idle.length, 'persona que no tiene', 'personas que no tienen', '', '')} ninguno`, `Assign a course to ${count(idle.length, '', '', 'person', 'people')} without one`), idle.map((row) => esc(row.name)).join(', '), go('#assign', tr('Asignar', 'Assign'))],
         topic && [topic.people.length === 1 ? tr(`Repasa «${titleOf(topic.topic)}» con ${esc(topic.people[0].name)}`, `Go over “${titleOf(topic.topic)}” with ${esc(topic.people[0].name)}`) : tr(`Repasa «${titleOf(topic.topic)}» con el equipo`, `Go over “${titleOf(topic.topic)}” with the team`), topic.people.length === 1 ? titleOf(topic.course) : topic.people.map((row) => esc(row.name)).join(', '), ''],
-        undated.length && [tr('Pon una fecha límite', 'Set a due date'), undated.map(titleOf).join(', '), go('#assign', tr('Poner fecha', 'Set a date'))],
+        undated.length && [tr('Pon una fecha de fin', 'Set a end date'), undated.map(titleOf).join(', '), go('#assign', tr('Poner fecha', 'Set a date'))],
         seasonOn && daysTo(seasonOn) >= 0 && pending && [seasonText(seasonOn), tr(`A ${pending === 1 ? '1 persona todavía le' : `${pending} personas todavía les`} falta algo por terminar.`, `${count(pending, '', '', 'person', 'people')} still ${pending === 1 ? 'has' : 'have'} something to finish.`), '']
     ].filter(Boolean);
 }
@@ -95,19 +94,35 @@ function matrixBox({ track, members, tasks = [] }) {
         <tbody>${students.map((member) => `<tr><th scope="row">${person(member)}</th>${cells(member).map((cell) => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`;
 }
 
-export const PERIODS = [['30', () => tr('Últimos 30 días', 'Last 30 days')], ['90', () => tr('Últimos 90 días', 'Last 90 days')], ['0', () => tr('Todo', 'All time')]];
+const PERIODS = [['7', () => tr('Últimos 7 días', 'Last 7 days')], ['30', () => tr('Últimos 30 días', 'Last 30 days')], ['90', () => tr('Últimos 90 días', 'Last 90 days')], ['0', () => tr('Todo', 'All time')], ['custom', () => tr('Fechas elegidas', 'Chosen dates')]];
+/** Las fechas de un período del informe: los últimos días contando hoy; «Todo» no lleva fechas. */
+export function periodOf(value, today = schoolToday()) {
+    if (!Number(value)) return { value, from: '', to: '' };
+    return { value, from: plusDays(today, 1 - Number(value)), to: today };
+}
+const rangeText = ({ from, to }) => {
+    const [start, end] = [from, to].map((date) => date && day(date, { dateStyle: 'medium' }));
+    if (from && to) return from === to ? tr(`Actividad del ${start}`, `Activity on ${start}`) : tr(`Actividad del ${start} al ${end}`, `Activity from ${start} to ${end}`);
+    if (from) return tr(`Actividad desde el ${start}`, `Activity since ${start}`);
+    return to ? tr(`Actividad hasta el ${end}`, `Activity until ${end}`) : tr('Toda la actividad', 'All activity');
+};
+/** Lo único del informe que cambia con las fechas: se vuelve a dibujar sin tocar los campos. */
+export function activityView(org, period, tools) {
+    const seen = activityBetween(org, period);
+    return `<dl class="campus-stats is-three">${tools.statCard(tr('Cursos terminados', 'Courses finished'), String(seen.finished), 'check')}${tools.statCard(tr('Tareas entregadas', 'Assignments submitted'), String(seen.handed), 'upload')}${tools.statCard(tr('Personas que estudiaron', 'People who studied'), `${seen.active}<small>/${seen.students}</small>`, 'user')}</dl>
+        <p class="dir-note" role="status">${rangeText(period)}. ${tr('Lo demás del informe muestra cómo va el equipo hoy.', 'The rest of the report shows how your team is doing today.')}</p>`;
+}
 export function reportView(org, period, tools) {
     const students = studentsOf(org.members);
     if (!students.some((row) => row.courses.length) && !org.records.length) return `<div class="campus-empty is-row"><p>${tr('El informe se arma solo cuando tu equipo tenga cursos asignados.', 'The report builds itself once your team has courses assigned.')}</p><a class="btn btn-primary btn-small" href="#assign">${tr('Asignar un curso', 'Assign a course')}</a></div>`;
     const { good, help } = sortPeople(org);
     const steps = nextSteps(org);
-    const seen = activitySince(org, Number(period));
     const topics = sharedTopics(org);
-    const outOf = (value, total) => `${value}<small>/${total}</small>`;
     const rows = students.flatMap((member) => member.courses.map((row) => ({ member, row })));
-    return `<div class="dir-tools"><label><span>${tr('Actividad de', 'Activity from')}</span><select id="report-period">${PERIODS.map(([value, name]) => `<option value="${value}"${value === period ? ' selected' : ''}>${name()}</option>`).join('')}</select></label>
+    return `<div class="dir-tools"><label><span>${tr('Actividad de', 'Activity from')}</span><select id="report-period">${PERIODS.map(([value, name]) => `<option value="${value}"${value === period.value ? ' selected' : ''}>${name()}</option>`).join('')}</select></label>
+            ${[['from', tr('Desde', 'From')], ['to', tr('Hasta', 'To')]].map(([side, name]) => `<label class="is-date"><span>${name}</span><input type="date" id="report-${side}" value="${period[side]}" max="${schoolToday()}"></label>`).join('')}
             <div class="dir-tools-end"><button class="btn btn-primary btn-small" type="button" data-report="pdf">${tools.icon('download')} ${tr('Descargar PDF', 'Download PDF')}</button><button class="btn btn-outline btn-small" type="button" data-report="csv">${tools.icon('download')} ${tr('Descargar para Excel (CSV)', 'Download for Excel (CSV)')}</button></div></div>
-        <dl class="campus-stats is-three">${tools.statCard(tr('Cursos terminados', 'Courses finished'), String(seen.finished), 'check')}${tools.statCard(tr('Tareas entregadas', 'Assignments submitted'), String(seen.handed), 'upload')}${tools.statCard(tr('Personas que estudiaron', 'People who studied'), outOf(seen.active, seen.students), 'user')}</dl>
+        <div id="report-activity">${activityView(org, period, tools)}</div>
         ${steps.length ? box('report-next', tr('Qué conviene hacer', 'What to do next'), `<ol class="report-steps">${steps.map(([title, text, action]) => `<li><div><strong>${title}</strong><small>${text}</small></div>${action}</li>`).join('')}</ol>`) : ''}
         <div class="dir-split is-even"><div>${box('report-help', tr('Quién necesita ayuda', 'Who needs help'), help.length ? `<ul class="dir-list">${help.map(({ member, tone, tag, text }) => `<li>${face(member.name)}<div>${person(member)}<small>${text}</small></div>${pill(tone, tag)}</li>`).join('')}</ul>` : none(tr('Nadie por ahora.', 'Nobody right now.')))}</div>
         <div>${box('report-good', tr('Quién va bien', 'Who is doing well'), good.length ? `<ul class="report-good">${good.map((member) => `<li>${face(member.name, 'small')}${person(member)}</li>`).join('')}</ul>` : none(tr('Todavía nadie ha avanzado sin pendientes.', 'Nobody is on track yet.')))}
@@ -139,7 +154,8 @@ const short = (date) => (date ? day(date, { dateStyle: 'medium' }) : '');
 export const DISCLAIMER = () => tr('Avance en cursos de Solara. No es una acreditación oficial ni certifica requisitos legales o de seguridad.', 'Progress in Solara courses. It is not an official accreditation and does not certify legal or safety requirements.');
 
 /** Los datos del informe en PDF, para downloadStatement (campus-papers.js). */
-export function reportPaper(org) {
+export function reportPaper(org, period) {
+    const seen = activityBetween(org, period);
     const rows = allRows(org);
     const finished = rows.filter(({ row }) => row.state === 'finished').length;
     const average = mean(rows.map(({ row }) => row.grade).filter((grade) => grade !== null));
@@ -149,7 +165,7 @@ export function reportPaper(org) {
         summary: [[String(studentsOf(org.members).length), tr('personas en el equipo', 'people on the team')], [`${finished} / ${rows.length}`, tr('cursos terminados', 'courses finished')], [average === null ? '—' : `${average} / 100`, tr('nota promedio', 'average grade')]],
         columns: [{ label: tr('Persona', 'Person'), width: .24 }, { label: tr('Curso', 'Course'), width: .3 }, { label: tr('Clases', 'Lessons'), width: .1 }, { label: tr('Estado', 'Status'), width: .15 }, { label: tr('Nota', 'Grade'), width: .07 }, { label: tr('Terminado', 'Finished'), width: .14 }],
         rows: rows.map(({ name, course, row, left }) => [name, course, `${row.done} / ${row.lessons}`, `${stateWord(row)}${left ? ` (${tr('hasta el', 'until')} ${short(left)})` : ''}`, row.grade === null ? '' : String(row.grade), short(row.finishedAt)]),
-        notes: [DISCLAIMER()]
+        notes: [`${rangeText(period)}: ${[count(seen.finished, 'curso terminado', 'cursos terminados', 'course finished', 'courses finished'), count(seen.handed, 'tarea entregada', 'tareas entregadas', 'assignment submitted', 'assignments submitted'), tr(`${seen.active} de ${seen.students} personas estudiaron`, `${seen.active} of ${seen.students} people studied`)].join(' · ')}.`, DISCLAIMER()]
     };
 }
 /** El registro de una persona, para ella misma: los cursos que le asignó su organización. */

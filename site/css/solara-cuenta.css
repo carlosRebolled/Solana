@@ -401,7 +401,7 @@ body.auth-ui .auth-wrap { max-width: 1104px; }
 body.auth-ui .auth-shell { box-sizing: border-box; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--d-s4); padding: var(--d-s4); border: 1px solid var(--d-line-strong); border-radius: var(--d-radius); background: color-mix(in srgb, var(--d-bg) 82%, transparent); box-shadow: var(--d-lift); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
 
 /* Columna izquierda: sello y Solara en Instagram */
-body.auth-ui .auth-art { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; min-height: 560px; padding: 24px; overflow: hidden; border-radius: var(--d-radius-btn); background-color: var(--d-bg); background-image: radial-gradient(circle at 14% 12%, color-mix(in srgb, var(--d-accent) 70%, transparent) 0%, var(--d-glow-2) 32%, transparent 64%), radial-gradient(circle at 88% 18%, var(--d-glow-2) 0%, transparent 52%), radial-gradient(circle at 18% 85%, color-mix(in srgb, var(--d-alt) 92%, transparent) 0%, transparent 78%); }
+body.auth-ui .auth-art { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; min-height: 592px; padding: 24px; overflow: hidden; border-radius: var(--d-radius-btn); background-color: var(--d-bg); background-image: radial-gradient(circle at 14% 12%, color-mix(in srgb, var(--d-accent) 70%, transparent) 0%, var(--d-glow-2) 32%, transparent 64%), radial-gradient(circle at 88% 18%, var(--d-glow-2) 0%, transparent 52%), radial-gradient(circle at 18% 85%, color-mix(in srgb, var(--d-alt) 92%, transparent) 0%, transparent 78%); }
 html:root:is([data-theme="light"], [data-theme="brown"]) body.auth-ui .auth-art { background-image: radial-gradient(circle at 14% 12%, var(--d-glow-2) 0%, transparent 60%), radial-gradient(circle at 88% 18%, var(--d-glow-1) 0%, transparent 52%); }
 /* Sello con bordes perforados: el fondo deja medios círculos en el borde de 8 px. */
 body.auth-ui .auth-stamp { --stamp-paper: var(--d-text); --stamp-ink: var(--d-accent-ink); box-sizing: border-box; align-self: center; flex: none; width: 304px; height: 352px; margin: auto 0; padding: 8px; background: radial-gradient(circle at 8px 8px, transparent 4.5px, var(--stamp-paper) 5px) -8px -8px / 16px 16px; filter: drop-shadow(0 22px 36px rgba(0, 0, 0, .42)); color: var(--stamp-ink); }
@@ -573,3 +573,8 @@ body.auth-ui .auth-demo-note a { color: inherit; font-weight: 600; text-underlin
     :is(.co-error, .co-message.is-error, .co-discount-message.is-error, .auth-message.is-error)::before, body.checkout-ui .co-steps [data-done] .co-step-mark, body.checkout-ui :is(.co-note, .co-pay-notice, .co-remove)::before, body.auth-ui :is(.auth-back, .auth-eye)::before,
     #cart-dialog > p.muted:not(#checkout-status)::before, #cart-dialog :is(.dialog-heading button, .cart-remove)::before, #cart-dialog #checkout::after { forced-color-adjust: none; background: CanvasText !important; }
 }
+
+/* Verificar un certificado, sin cuenta: un botón que se distingue del de entrar. */
+body.auth-ui .auth-verify { margin: 0; }
+body.auth-ui .auth-verify a { width: 100%; justify-content: center; padding: 0 1rem; border: 1px solid var(--d-line-strong, var(--d-accent)); border-radius: var(--d-radius-btn); }
+body.auth-ui .auth-verify a:hover { text-decoration: none; border-color: var(--d-accent); }

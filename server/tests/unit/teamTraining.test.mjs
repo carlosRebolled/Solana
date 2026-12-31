@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { api, one, run, school } from '../support/coursework.mjs';
 import { seed } from '../support/fakes.mjs';
 import { courseProgress } from '../../src/services/TeamTrainingService.js';
+import { automaticReminders } from '../../src/services/TeamGrowthService.js';
+import { schoolDay } from '../../../site/js/school-time.js';
 import { lessonAccess } from '../../src/policies/LessonPolicy.js';
 
 const PLAN = { name: 'Campamento Roble', plan: 'pilot', seats: 5, contact: '', notes: '' };
@@ -47,6 +49,52 @@ test('la ruta la pone Solara y solo lleva cursos abiertos', async () => {
     // Un curso que se archiva después sigue en la ruta de quien ya lo tenía.
     await run(env, "UPDATE courses SET status = 'archived' WHERE id = 'otro'");
     assert.equal((await call('jefa', 'PUT', `${PANEL}/${id}`, { ...PLAN, courses: ['otro', 'campo'] })).status, 200);
+});
+
+test('un curso abre y cierra en los días que pone quien dirige: fuera de ellos nadie del equipo lo ve', async () => {
+    const { env, call, path, assign, courses, person, mine } = await camp();
+    const day = (days) => schoolDay(Date.now() + days * 864e5);
+    const lesson = async (who) => { const { allowed, reason } = await lessonAccess(env, { id: who, role: 'student' }, 'campo', 2); return reason ?? allowed; };
+    const give = (dates) => assign('campo', { everyone: true, ...dates });
+    const windows = async (who) => (await call(who, 'GET', '/api/me')).organizations[0].windows;
+
+    // Todavía no abre.
+    assert.equal((await give({ opens_on: day(10), due_on: day(20) })).status, 200);
+    assert.deepEqual([await courses('luz'), await lesson('luz')], [[], 'payment']);
+    assert.deepEqual(await windows('luz'), [{ course: 'campo', opensOn: day(10), dueOn: day(20) }]);
+    assert.equal((await person('luz')).courses[0].access, 'soon');
+    const [own] = (await mine('luz')).track;
+    assert.deepEqual([own.id, own.opensOn, own.dueOn], ['campo', day(10), day(20)], 'sabe cuándo podrá verlo');
+    assert.match((await one(env, "SELECT body_es FROM notifications WHERE user_id = 'luz' AND event_key LIKE 'team_course:%'")).body_es, /abre el .* Fecha de fin: /);
+
+    // Abre hoy, y el último día todavía se ve. Se avisa el cambio.
+    assert.equal((await give({ opens_on: day(0), due_on: day(0) })).status, 200);
+    assert.deepEqual([await courses('luz'), await lesson('luz')], [[['campo', 'organization']], true]);
+    assert.equal((await one(env, "SELECT COUNT(*) AS n FROM notifications WHERE event_key LIKE 'team_window:%'")).n, 2, 'uno por persona');
+
+    // Ya cerró: nadie lo ve, y lo asignado se conserva.
+    assert.equal((await give({ due_on: day(-1) })).status, 200);
+    assert.deepEqual([await courses('teo'), await lesson('teo'), (await person('teo')).courses[0].access], [[], 'payment', 'closed']);
+    // A quien le dan más días se le abre hasta esa fecha; a las demás personas, no.
+    assert.equal((await call('dora', 'PUT', `${path}/courses/campo/due`, { person: 'luz', due_on: day(3) })).status, 200);
+    assert.deepEqual([await lesson('luz'), await lesson('teo'), (await windows('luz'))[0].dueOn], [true, 'payment', day(3)]);
+
+    // Un curso propio no depende de la organización.
+    await run(env, "UPDATE enrollments SET organization_id = NULL WHERE user_id = 'teo'");
+    assert.equal(await lesson('teo'), true);
+
+    assert.equal((await give({})).status, 200);
+    assert.equal(await lesson('luz'), true, 'sin fechas, siempre abierto');
+    assert.equal((await give({ opens_on: day(5), due_on: day(4) })).status, 400);
+});
+
+test('el día en que abre un curso, el equipo recibe un aviso una sola vez', async () => {
+    const { env, assign } = await camp();
+    const today = schoolDay();
+    await assign('campo', { everyone: true, opens_on: today });
+    await automaticReminders(env, today);
+    await automaticReminders(env, today);
+    assert.equal((await one(env, "SELECT COUNT(*) AS n FROM notifications WHERE event_key LIKE 'team_opened:%'")).n, 2);
 });
 
 test('asignar a una persona le abre el curso y le avisa; quitárselo lo cierra y conserva su avance', async () => {
@@ -194,6 +242,19 @@ test('quien dirige ve notas y temas por reforzar, pero nunca respuestas, textos 
     assert.deepEqual([own.courses.length, own.courses[0].state, 'members' in own, 'everyone' in own.track[0]], [1, 'new', false, false]);
     assert.doesNotMatch(JSON.stringify(own), /ana@|Persona ana|"grade":72/);
     assert.equal((await call('dora', 'GET', path)).status, 200);
+});
+
+test('el informe recibe los días de Costa Rica en que cada persona vio clases, sin repetir', async () => {
+    const { env, assign, person } = await camp();
+    await assign('campo', { everyone: false, people: ['luz', 'teo'] });
+    assert.deepEqual((await person('luz')).courses[0].studied, []);
+    const watched = (who, position, at) => run(env, "INSERT INTO lesson_progress (user_id, course_id, position, completed_at) VALUES (?, 'campo', ?, ?)", who, position, at);
+    await watched('luz', 2, '2026-12-20T15:00:00Z');
+    await watched('luz', 1, '2026-12-11T03:00:00Z'); // la noche del 10 en Costa Rica
+    await watched('teo', 1, '2026-12-20T15:00:00Z');
+    await watched('teo', 2, '2026-12-20T16:00:00Z');
+    assert.deepEqual((await person('luz')).courses[0].studied, ['2026-12-10', '2026-12-20']);
+    assert.deepEqual((await person('teo')).courses[0].studied, ['2026-12-20']);
 });
 
 test('avance de un curso: atraso, terminado y examen sin aprobar', () => {

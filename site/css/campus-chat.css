@@ -140,8 +140,6 @@ html:root body.campus-ui .chat-box { container: chat-box / inline-size; }
     html:root body.campus-ui .chat-log { padding: 0.75rem; }
     html:root body.campus-ui .chat-item { max-width: 94%; }
     html:root body.campus-ui .chat-field textarea { font-size: 0.875rem; }
-    html:root body.campus-ui .chat-quick { padding-inline: 0.375rem; font-size: 0.75rem; }
-    html:root body.campus-ui .chat-quick .cp-icon:first-child { display: none; }
 }
 
 /* Aviso «El equipo te respondió». */

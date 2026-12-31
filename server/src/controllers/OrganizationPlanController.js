@@ -2,7 +2,7 @@
 import { json, notFound, readJson } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
 import { requireUser, takeAttempt } from '../lib/auth.js';
-import { asDownload } from '../lib/streaming.js';
+import { asDownload, asPreview } from '../lib/streaming.js';
 import { directorOf, memberOf } from '../policies/OrganizationPolicy.js';
 import { abilities } from '../policies/StaffPolicy.js';
 import { OrganizationCase } from '../models/OrganizationCase.js';
@@ -11,7 +11,7 @@ import { attach } from '../services/AdviceService.js';
 import { refreshSubscription as refresh, startSubscription, stopSubscription } from '../services/SubscriptionService.js';
 import { answerSurvey } from '../services/PilotService.js';
 import { workFileRequest } from '../requests/coursework.js';
-import { goalRequest, manualRequest, markRequest, nextSeasonRequest, placeRequest, positionRequest, siteRequest, subscriptionRequest, surveyRequest, switchRequest } from '../requests/organizations.js';
+import { goalRequest, manualRequest, markRequest, nextSeasonRequest, placeRequest, positionRequest, publishRequest, siteRequest, subscriptionRequest, surveyRequest, switchRequest } from '../requests/organizations.js';
 
 // Una acción de quien dirige: permiso, trabajo y registro. `read` valida lo que mandó.
 const directed = (action, read, work, status = 200) => async (request, env, params) => {
@@ -32,7 +32,15 @@ export const deleteSite = directed('site_delete', null, (env, { params }) => gro
 export const createGoal = directed('goal', goalRequest, (env, { params, data }) => growth.addGoal(env, params.id, data), 201);
 export const markGoal = directed(null, markRequest, (env, { params, data }) => growth.markGoal(env, params.id, params.goal, data));
 export const deleteGoal = directed('goal_delete', null, (env, { params }) => growth.deleteGoal(env, params.id, params.goal));
-export const createManual = directed('manual', manualRequest, (env, { params, data }) => growth.addManual(env, params.id, data), 201);
+export async function createManual(request, env, { id }) {
+    const by = await requireUser(env, request);
+    await directorOf(env, by, id);
+    await takeAttempt(env, { [`manual:${id}`]: 30 });
+    const result = await growth.addManual(env, id, await manualRequest(request));
+    await audit(env, request, by, 'organization.manual', id);
+    return json(result, { status: 201 });
+}
+export const publishManual = directed('manual_publish', publishRequest, async (env, { params, data }) => { await growth.publishManual(env, params.id, params.manual, data); });
 export const deleteManual = directed('manual_delete', null, (env, { params }) => growth.deleteManual(env, params.id, params.manual));
 export const nextSeason = directed('next_season', nextSeasonRequest, (env, { organization, data }) => growth.nextSeason(env, organization, data));
 export const autoRemind = directed('auto_remind', switchRequest, async (env, { params, data }) => { await growth.setAutoRemind(env, params.id, data); });
@@ -47,6 +55,17 @@ export async function readManual(request, env, { id, manual }) {
     await memberOf(env, user, id);
     await growth.readManual(env, id, manual, user);
     return json({ ok: true });
+}
+
+// Lo descarga quien está en esa organización; su equipo, desde que se publica. Para los demás no existe.
+export async function manualFile(request, env, { manual }) {
+    const user = await requireUser(env, request);
+    const found = await growth.manualFile(env, manual);
+    if (!found) throw notFound('Archivo no encontrado.');
+    const { member } = await memberOf(env, user, found.file.organization_id);
+    const object = found.out || member.role === 'director' ? await env.FILES.get(found.file.key) : null;
+    if (!object) throw notFound('Archivo no encontrado.');
+    return new URL(request.url).searchParams.has('view') ? asPreview(object, found.file) : asDownload(object, found.file);
 }
 
 export async function storeCaseFile(request, env, { id, case: caseId }) {

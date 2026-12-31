@@ -10,8 +10,7 @@ import { initials } from './profile.js';
 import { isPhone } from './campus-celular.js';
 import { LIMIT, chat, connect, load, loadOlder, plan, typed, send, sendFile, retry, discard, saveDraft, restoreDraft, watchDemo } from './campus-chat-store.js';
 import { FILE_EXTENSIONS, PROBLEMS, fileProblem } from './coursework-rules.js';
-import { setupQuick } from './campus-quick.js';
-import { hostOf, hostTitle, icon, topics, topicPills, page, pieces, stateText, stateStart, demoNote, emptyBox, failedBox, staffBox, loadingBox, readContext, sameContext, contextLabel } from './campus-chat-view.js';
+import { hostOf, hostTitle, icon, topics, formPill, page, pieces, stateText, stateStart, demoNote, emptyBox, failedBox, staffBox, loadingBox, readContext, sameContext, contextLabel } from './campus-chat-view.js';
 
 const NEAR = 60; // a esta distancia del final se cuenta como leyendo lo último
 let tools = null;
@@ -22,7 +21,6 @@ let opener = null; // a dónde vuelve el foco al cerrar
 let missed = 0; // mensajes que llegaron mientras se leía más arriba
 let dismissed = null; // tema que la persona quitó o ya envió: no se vuelve a poner solo
 let appliedHash = '';
-let quick = null; // «Preguntas rápidas» (campus-quick.js)
 let place = null; // por dónde iba quien lee mensajes de más arriba (null: abajo, en lo último)
 const el = (name) => box.querySelector(`[data-chat="${name}"]`);
 
@@ -124,16 +122,13 @@ function build() {
         </div>
         <p class="chat-typing" data-chat="typing" role="status"></p>
         <form class="chat-form" data-chat="form" novalidate>
-            <div class="chat-pills solo-celular" role="group" data-chat="pills"></div>
+            <div class="chat-pills solo-celular" data-chat="pills"></div>
             <p class="chat-chip" data-chat="chip" hidden><span data-chat="about"></span><button type="button" data-chat="unchip">${icon('close')}</button></p>
             <div class="chat-field">
                 <label class="sr-only" for="chat-text" data-chat="label"></label>
-                <textarea id="chat-text" data-chat="text" rows="1" enterkeyhint="send" aria-describedby="chat-hint chat-count" aria-controls="chat-quick-list" aria-haspopup="listbox" aria-autocomplete="list"></textarea>
-                <div class="chat-field-row"><button class="chat-quick" type="button" data-chat="quick" aria-haspopup="listbox" aria-expanded="false" aria-controls="chat-quick-list">${icon('bolt')}<span></span>${icon('up')}</button>
-                    <label class="chat-clip" data-chat="clip">${icon('clip')}<input class="sr-only" type="file" data-chat="file" accept="${FILE_EXTENSIONS.map((ext) => `.${ext}`).join(',')}"></label>
+                <textarea id="chat-text" data-chat="text" rows="1" enterkeyhint="send" aria-describedby="chat-hint chat-count"></textarea>
+                <div class="chat-field-row"><label class="chat-clip" data-chat="clip">${icon('clip')}<input class="sr-only" type="file" data-chat="file" accept="${FILE_EXTENSIONS.map((ext) => `.${ext}`).join(',')}"></label>
                     <button class="chat-send" type="submit" data-chat="send">${icon('send')}</button></div>
-                <ul class="chat-quick-list" id="chat-quick-list" role="listbox" data-chat="topics" hidden></ul>
-                <span class="sr-only" role="status" data-chat="found"></span>
             </div>
             <div class="chat-foot"><span id="chat-hint" class="chat-hint" data-chat="hint"></span><span id="chat-count" class="chat-letters" data-chat="count" role="status"></span>
                 <a class="chat-link chat-call" href="#chat/call" data-chat="call"></a><button type="button" class="chat-link" data-chat-form data-chat="feedback"></button></div>
@@ -174,7 +169,6 @@ function build() {
     el('unchip').addEventListener('click', () => { dismissed = chat.context; setContext(null); el('text').focus(); });
     el('file').addEventListener('change', (event) => attach(event.currentTarget));
     el('form').addEventListener('submit', (event) => { event.preventDefault(); submit(); });
-    quick = setupQuick({ text: el('text'), button: el('quick'), list: el('topics'), status: el('found'), choose: startWith });
     el('text').addEventListener('input', () => { chat.draft = el('text').value; saveDraft(); measure(); typed(); });
     el('text').addEventListener('keydown', (event) => {
         // Enter envía y Mayús + Enter baja de línea. Al elegir una palabra del teclado (acentos, otros idiomas) no se envía.
@@ -231,9 +225,7 @@ function texts() {
     el('label').textContent = tr('Tu mensaje', 'Your message');
     el('text').placeholder = tr('Escribe tu mensaje…', 'Write your message…');
     el('hint').textContent = tr('Enter envía · Mayús + Enter baja de línea', 'Enter sends · Shift + Enter adds a line');
-    quick.texts();
-    el('pills').setAttribute('aria-label', tr('Preguntas rápidas', 'Quick questions'));
-    el('pills').innerHTML = topicPills();
+    el('pills').innerHTML = formPill();
     el('feedback').textContent = tr('Enviar un comentario o una queja', 'Send a comment or a complaint');
     count();
 }
@@ -354,13 +346,13 @@ function suggest() {
     setContext(here);
 }
 
-// `replace`: lo escrito era solo la palabra con la que se buscó el tema.
-function startWith(id, { replace = false } = {}) {
+// Un tema de la conversación vacía pone el comienzo del mensaje.
+function startWith(id) {
     const list = topics();
     const { start } = list.find((topic) => topic.id === id);
     // Lo escrito se conserva: solo se cambia el comienzo que haya puesto otro tema.
     const before = list.find((topic) => chat.draft.startsWith(topic.start.trimEnd()));
-    const rest = replace ? '' : (before ? chat.draft.slice(before.start.trimEnd().length) : chat.draft).trimStart();
+    const rest = (before ? chat.draft.slice(before.start.trimEnd().length) : chat.draft).trimStart();
     chat.draft = start + rest;
     saveDraft();
     const text = el('text');
@@ -384,7 +376,6 @@ function submit() {
     const body = chat.draft.trim();
     if (!body || body.length > LIMIT || chat.staff) return;
     const { context } = chat;
-    quick.close();
     chat.draft = '';
     chat.context = null;
     if (context) dismissed = context;
@@ -412,7 +403,6 @@ export const chatButton = () => `<button class="campus-bell aula-chat" type="but
 const shownButton = () => [launcher, document.querySelector('[data-chat-toggle]'), document.getElementById('campus-tab-chat')].find((node) => node?.getClientRects().length) ?? document.querySelector('[data-chat-toggle]') ?? launcher;
 
 function setOpen(open, { focus = true, suggested = false } = {}) {
-    if (!open) quick.close();
     if (open === !panel.hidden) { if (open && focus) el('text').focus(); return; }
     const had = panel.contains(document.activeElement);
     if (open) {
@@ -475,7 +465,7 @@ function fit() {
 function chatName() {
     const total = account.chatUnread;
     const unread = total === 1 ? tr('1 mensaje sin leer', '1 unread message') : tr(`${total} mensajes sin leer`, `${total} unread messages`);
-    return `${!panel || panel.hidden ? tr('Chat con el equipo', 'Chat with the team') : tr('Cerrar el chat', 'Close chat')}${total ? `, ${unread}` : ''}`;
+    return `${!panel || panel.hidden ? tr('Chat con Solara', 'Chat with Solara') : tr('Cerrar el chat', 'Close chat')}${total ? `, ${unread}` : ''}`;
 }
 function count() {
     const total = account.chatUnread;

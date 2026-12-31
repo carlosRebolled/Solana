@@ -101,7 +101,7 @@ html:root body.auth-ui #main .auth-soon-note { margin: 0; font: 400 0.8125rem/1.
 /* ── Pasar de una pantalla a otra ── con las pestañas arriba, en «Iniciar sesión» el enlace del final sobra. */
 html:root body.auth-ui #main .auth-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; margin: 16px 0 0; font: 400 0.9375rem/1.5 var(--d-font); }
 html:root body.auth-ui #main .auth-foot a { display: inline-flex; align-items: center; min-height: 44px; margin: 0; }
-html:root body.auth-ui #main .auth-card[data-view="login"] .auth-foot { display: none; }
+html:root body.auth-ui #main .auth-card[data-view="login"] .auth-foot:not(.auth-verify) { display: none; }
 
 /* ── Al final ── Instagram en una fila (el código QR no sirve en el propio teléfono) y el lema con la flor. */
 html:root body.auth-ui #main .auth-insta { order: 1; display: block; margin: 28px 0 0; padding: 14px 16px; border: 1px solid var(--d-line); border-radius: var(--m-r); background: var(--d-alt); }

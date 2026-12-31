@@ -228,7 +228,7 @@ export function icsFile(events, plans = [], { site = new URL('./', location.href
     ].map(fold).join('\r\n')}\r\n`;
 }
 // Una fecha estimada o una llamada por confirmar no se exportan: en el teléfono parecerían seguras.
-const EXPORTED = new Set(['launch', 'team', 'goal', 'assignment', 'lesson', 'due', 'ready', 'call', 'note', 'event', 'todo', 'outing']);
+const EXPORTED = new Set(['launch', 'team', 'goal', 'assignment', 'lesson', 'due', 'ready', 'teamnote', 'teamevent', 'teamcall', 'call', 'note', 'event', 'todo', 'outing']);
 const AHEAD = new Set([...EXPORTED, 'estimate']);
 const sure = (event) => EXPORTED.has(event.kind) && !event.pending;
 function exportDates(what) {

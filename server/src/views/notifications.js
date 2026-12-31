@@ -77,10 +77,24 @@ export const access = (course) => ({
 });
 
 // Un curso que la organización le asignó a alguien de su equipo.
-export const teamCourse = ({ organization, course, dueOn }) => ({
-    kind: 'access', link: lesson(course.id),
+export const teamCourse = ({ organization, course, dueOn, opensOn = null }) => ({
+    kind: 'access', link: opensOn ? './campus.html#courses' : lesson(course.id),
     title_es: `${organization} te asignó un curso`, title_en: `${organization} assigned you a course`,
-    body_es: `Ya puedes empezar «${course.title_es}».${dueOn ? ` Fecha límite: ${day(dueOn, 'es')}.` : ''}`, body_en: `You can start “${course.title_en}” now.${dueOn ? ` Due date: ${day(dueOn, 'en')}.` : ''}`
+    body_es: `${opensOn ? `«${course.title_es}» abre el ${day(opensOn, 'es')}.` : `Ya puedes empezar «${course.title_es}».`}${dueOn ? ` Fecha de fin: ${day(dueOn, 'es')}.` : ''}`, body_en: `${opensOn ? `“${course.title_en}” opens on ${day(opensOn, 'en')}.` : `You can start “${course.title_en}” now.`}${dueOn ? ` End date: ${day(dueOn, 'en')}.` : ''}`
+});
+
+// Quien dirige cambió cuándo abre o cuándo cierra un curso que la persona ya tenía.
+export const teamWindow = ({ organization, course, opensOn, dueOn }) => ({
+    kind: 'access', link: './campus.html#courses',
+    title_es: `${organization} cambió las fechas de un curso`, title_en: `${organization} changed a course’s dates`,
+    body_es: opensOn || dueOn ? `«${course.title_es}»${opensOn ? ` abre el ${day(opensOn, 'es')}` : ''}${opensOn && dueOn ? ' y' : ''}${dueOn ? ` cierra el ${day(dueOn, 'es')}` : ''}.` : `«${course.title_es}» queda abierto sin fecha de cierre.`,
+    body_en: opensOn || dueOn ? `“${course.title_en}”${opensOn ? ` opens on ${day(opensOn, 'en')}` : ''}${opensOn && dueOn ? ' and' : ''}${dueOn ? ` closes on ${day(dueOn, 'en')}` : ''}.` : `“${course.title_en}” is open with no closing date.`
+});
+// Llegó el día en que abre un curso asignado.
+export const teamOpened = ({ organization, course, dueOn }) => ({
+    kind: 'access', link: lesson(course.id),
+    title_es: `${organization} abrió un curso`, title_en: `${organization} opened a course`,
+    body_es: `Ya puedes empezar «${course.titleEs}».${dueOn ? ` Cierra el ${day(dueOn, 'es')}.` : ''}`, body_en: `You can start “${course.titleEn}” now.${dueOn ? ` It closes on ${day(dueOn, 'en')}.` : ''}`
 });
 
 // Quien dirige puso o movió los días de las clases de un curso: el detalle está en su calendario.
@@ -90,6 +104,11 @@ export const teamLessons = ({ organization, course }) => ({
     body_es: `Abre tu calendario para ver qué día toca cada clase de «${course.title_es}».`, body_en: `Open your calendar to see when each lesson of “${course.title_en}” is due.`
 });
 
+// Se publicó un manual del campamento.
+export const teamManual = ({ organization, id, title }) => ({
+    kind: 'access', link: `./campus.html#handbooks/${id}`,
+    title_es: `${organization} publicó un manual`, title_en: `${organization} published a handbook`, body_es: title, body_en: title
+});
 // Un aviso de quien dirige a su equipo. El texto lo escribió esa persona y se lee en el campus del equipo.
 export const teamNote = ({ organization, id, title }) => ({
     kind: 'access', link: `./campus.html#organization/${id}`,
@@ -107,7 +126,7 @@ export const teamReminder = ({ organization, id, courses }) => {
 export const teamDue = ({ organization, id, course, dueOn }) => ({
     kind: 'access', link: `./campus.html#organization/${id}`,
     title_es: `${organization} te dio más días`, title_en: `${organization} gave you more time`,
-    body_es: `Tu nueva fecha límite para «${course.title_es}» es el ${day(dueOn, 'es')}.`, body_en: `Your new due date for “${course.title_en}” is ${day(dueOn, 'en')}.`
+    body_es: `Tu nueva fecha de fin para «${course.title_es}» es el ${day(dueOn, 'es')}.`, body_en: `Your new end date for “${course.title_en}” is ${day(dueOn, 'en')}.`
 });
 export const teamChargeFailed = ({ id, organization, until }) => ({
     kind: 'access', link: `./campus.html#organization/${id}`,

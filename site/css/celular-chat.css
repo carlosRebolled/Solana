@@ -153,17 +153,15 @@ html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-pills { display: fle
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-pills::-webkit-scrollbar { display: none; }
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-pills button { display: inline-flex; flex: none; align-items: center; gap: 7px; box-sizing: border-box; min-height: 40px; margin: 0; padding: 0 14px 0 11px; border: 1px solid var(--d-line); border-radius: 999px; background: var(--d-alt); color: var(--d-text); font: 500 0.8125rem/1.2 var(--d-font); white-space: nowrap; cursor: pointer; }
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-pills .cp-icon { width: 18px; height: 18px; color: var(--d-accent); }
-/* Con un tema puesto o algo escrito ya no hacen falta: el lugar es para los mensajes. */
+/* Con un tema puesto o algo escrito, el lugar es para los mensajes. */
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-box:has(#chat-text:not(:placeholder-shown), .chat-chip:not([hidden]), .chat-loading) .chat-pills { display: none; }
-/* Con la conversación vacía los temas están arriba, en la lista. En la ventana queda la del formulario de comentarios: ahí no se ve
-   «Qué esperar», que también lleva a él. Con el teclado abierto la lista no cabe, y los temas vuelven a ser las pastillas. */
-html:root body.campus-ui #chat-slot:not(.has-keyboard) .chat-box[data-empty="true"] .chat-pills, html:root body.campus-ui #chat-panel:not(.has-keyboard) .chat-box[data-empty="true"] .chat-pills [data-chat-topic] { display: none; }
+/* En la sección vacía sobra: «Qué esperar» también lleva al formulario. */
+html:root body.campus-ui #chat-slot:not(.has-keyboard) .chat-box[data-empty="true"] .chat-pills { display: none; }
 html:root body.campus-ui :is(#chat-slot, #chat-panel).has-keyboard :is(.chat-empty-mark, .chat-empty-ask, .chat-topics) { display: none; }
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-field { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; align-items: end; padding: 1px 1px 1px 16px; border-color: var(--d-line-strong); border-radius: 24px; background: var(--d-alt); }
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-field textarea { min-height: 44px; padding: 11px 0; }
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-field textarea::placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* vacío mide siempre un renglón */
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-field-row { display: contents; }
-html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-quick { display: none; } /* son las pastillas */
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-clip { width: 44px; height: 44px; color: var(--d-muted); }
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-clip .cp-icon { width: 22px; height: 22px; }
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-send { position: relative; width: 38px; height: 38px; margin: 0 3px 3px; }
@@ -183,9 +181,6 @@ html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-chip span { padding-
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-chip button { width: 44px; height: 44px; }
 html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-chip .cp-icon { width: 18px; height: 18px; }
 /* Temas parecidos a lo que se escribe. */
-html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-quick-list { bottom: calc(100% + 8px); left: -1px; width: calc(100% + 2px); padding: 6px; border-radius: 18px; background: var(--d-alt); }
-html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-quick-list[hidden] { display: none; }
-html:root body.campus-ui :is(#chat-slot, #chat-panel) .chat-quick-list li { min-height: 48px; padding: 6px 12px; border-radius: 12px; font-size: 0.9375rem; }
 
 /* ── Debajo de la conversación: la llamada y qué esperar ── */
 /* El alto mínimo deja sitio para que #chat/call suba la tarjeta hasta arriba aunque todavía esté cargando. */

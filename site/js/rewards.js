@@ -243,9 +243,8 @@ export const rwIcon = (name) => svg(RW_ICONS[name] ?? '');
 
 // `invited`: llegó con un enlace de invitación y todavía no tiene cuenta. `code`: su código (con sesión).
 // `signupHref`: adónde se crea la cuenta. `titleId`: id del título (para aria-labelledby).
-// `art`: foto o grabado; con ella la tarjeta es la de la ventana de la portada (la imagen a un lado y el texto al otro).
 // `footer`: HTML extra al final de la tarjeta (por ejemplo, «Ahora no» en la ventana de la portada).
-export function inviteCard({ code = null, invited = false, signupHref = './login.html', titleId = 'rw-title', level = 2, footer = '', art = '' } = {}) {
+export function inviteCard({ code = null, invited = false, signupHref = './login.html', titleId = 'rw-title', level = 2, footer = '' } = {}) {
     const h = `h${level}`;
     const strong = (value) => `<strong>${creditsText(value)}</strong>`;
     const hero = invited
@@ -271,18 +270,6 @@ export function inviteCard({ code = null, invited = false, signupHref = './login
             : `<p class="rw-label">${tr('Tu enlace de invitación:', 'Your invite link:')}</p>
                 <div class="rw-link is-locked">${rwIcon('link')}<span class="rw-url">${tr('Crea tu cuenta para obtener tu enlace', 'Create your account to get your link')}</span>
                     <a class="rw-button" href="${signupHref}">${tr('Obtener mi enlace', 'Get my link')}</a></div>`;
-    if (art) return `<div class="rw-card has-art">
-        <img class="rw-art" src="${art}" alt="" width="640" height="640" decoding="async">
-        <div class="rw-body">
-            <p class="rw-over">${hero.pill}</p>
-            <${h} class="rw-title" id="${titleId}">${hero.title}</${h}>
-            <p class="rw-sub">${hero.sub}</p>
-            <ul class="rw-steps">${steps.map(([name, text]) => `<li>${rwIcon(name)}<span>${text}</span></li>`).join('')}</ul>
-            ${action}
-            <p class="rw-fine">${rulesText()}</p>
-            ${footer}
-        </div>
-    </div>`;
     return `<div class="rw-card">
         <div class="rw-hero">
             <span class="rw-pill">${hero.pill}</span>

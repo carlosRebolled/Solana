@@ -42,9 +42,12 @@ export const Organization = {
     // Las organizaciones en las que está la persona, para el menú del campus.
     // `courses`: los que esa organización le asignó; con ellos se arma «Mis cursos» de su campus del equipo.
     async forUser(db, userId) {
-        const rows = (await db.prepare(`SELECT o.id, o.name, m.role, (SELECT json_group_array(a.course_id) FROM organization_assignments a WHERE a.organization_id = o.id AND a.user_id = m.user_id AND m.seat = 1 AND m.waiting = 0) AS courses
+        const rows = (await db.prepare(`SELECT o.id, o.name, m.role, (SELECT json_group_array(a.course_id) FROM organization_assignments a WHERE a.organization_id = o.id AND a.user_id = m.user_id AND m.seat = 1 AND m.waiting = 0) AS courses,
+                (SELECT json_group_array(json_object('course', t.course_id, 'opensOn', t.opens_on, 'dueOn', max(t.due_on, coalesce(a.due_on, t.due_on))))
+                    FROM organization_assignments a JOIN organization_courses t ON t.organization_id = a.organization_id AND t.course_id = a.course_id
+                    WHERE a.organization_id = o.id AND a.user_id = m.user_id AND (t.opens_on IS NOT NULL OR t.due_on IS NOT NULL)) AS windows
             FROM organization_members m JOIN organizations o ON o.id = m.organization_id WHERE m.user_id = ? AND m.left_at IS NULL ORDER BY m.joined_at`).bind(userId).all()).results;
-        return rows.map((row) => ({ ...row, courses: JSON.parse(row.courses) }));
+        return rows.map((row) => ({ ...row, courses: JSON.parse(row.courses), windows: JSON.parse(row.windows) }));
     },
 
     async members(db, id) {

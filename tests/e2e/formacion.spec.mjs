@@ -1,4 +1,4 @@
-// Lo que planea quien dirige (puestos, plan del año, manuales, competencias, suscripción y recibos) y el negocio en el panel, en la demostración.
+// Lo que planea quien dirige (plan del año, manuales, competencias, suscripción y recibos) y el negocio en el panel, en la demostración.
 import { test, expect } from '@playwright/test';
 import { answerAsk } from './ask.mjs';
 
@@ -17,56 +17,108 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
 const saved = async (page, click) => { const waiting = page.waitForEvent('download'); await click(); return (await waiting).suggestedFilename(); };
 test.afterEach(({ page }) => { expect(page.errors ?? []).toEqual([]); });
 
-test('puestos: crear uno, darlo a una persona y poner su último día', { tag: '@esencial' }, async ({ page }) => {
+test('sin «Puestos y sedes»; el último día se pone en la página de cada estudiante', { tag: '@esencial' }, async ({ page }) => {
     await open(page, '#positions');
-    await page.locator('#org-position [type="submit"]').click();
-    await expect(page.locator('#org-position-status')).not.toBeEmpty();
-    await page.locator('#position-name').fill('Guía <de> sendero');
-    await page.locator('#org-position [name="course"]').first().check();
-    await page.locator('#org-position [type="submit"]').click();
-    await expect(page.locator('#org-body .notice-list')).toContainText('Guía <de> sendero');
-    const person = page.locator('[data-grow-person]').first();
-    const id = await person.getAttribute('data-grow-person');
-    await person.locator('[data-place="position"]').selectOption({ label: 'Guía <de> sendero' });
-    const row = page.locator(`[data-grow-person="${id}"]`);
-    await expect(row.locator('[data-place="position"] option:checked')).toHaveText('Guía <de> sendero');
-    await expect(page.locator('#org-body .notice-list > li', { hasText: 'Guía <de> sendero' })).toContainText('1 persona');
-    await page.locator('#site-name').fill('Sede Norte');
-    await page.locator('#org-site [type="submit"]').click();
-    await expect(page.locator('.grow-chips')).toContainText('Sede Norte');
+    await expect(page.locator('#campus-main h1').first()).toBeVisible();
+    await expect(page.locator('#campus-side')).not.toContainText('Puestos y sedes');
+    await expect(page.locator('#org-position')).toHaveCount(0);
+    await page.goto('/campus.html#students/demo-ryan');
+    const day = await page.evaluate(() => new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10));
+    await page.locator('#student-ends').fill(day);
+    await expect(page.locator('#toasts, body')).toContainText('Último día guardado.');
+    await expect(page.locator('#student-ends')).toHaveValue(day);
+    await page.goto('/campus.html#organization');
+    await expect(page.locator('[data-member="demo-ryan"]')).toContainText('último día');
 });
 
-test('plan del año: agregar y cumplir una meta, y descargar el resumen del trimestre', async ({ page }) => {
-    await open(page, '#year-plan');
-    await page.locator('#goal-title').fill('Todo el equipo listo');
-    await page.locator('#org-goal [type="submit"]').click();
-    const goal = page.locator('.grow-year li li', { hasText: 'Todo el equipo listo' });
-    await goal.locator('[data-grow-goal]').check();
-    await expect(goal.locator('[data-grow-goal]')).toBeChecked();
-    expect(await saved(page, () => page.locator('[data-grow-file="quarter"]').click())).toMatch(/\.pdf$/);
+test('sin «Plan del año»: los recordatorios están en Asignaciones, la temporada en el calendario y volver a invitar en el equipo', async ({ page }) => {
+    await open(page, '#year-plan'); // un enlace de antes abre las asignaciones
+    await expect(page.locator('#view-title')).toHaveText('Asignaciones');
+    await expect(page.locator('.campus-nav [data-view="plan"]')).toHaveCount(0);
+    const remind = page.locator('[data-grow-remind]');
+    await remind.uncheck();
+    await expect(page.locator('#toasts, body')).toContainText('Recordatorios apagados.');
+    await page.goto('/campus.html#lesson-calendar');
+    await expect(page.locator('#org-next')).toContainText('Preparar la temporada');
+    await page.goto('/campus.html#organization');
+    await expect(page.locator('[data-grow-former]')).toBeVisible();
 });
 
-test('manuales: solo enlaces seguros; el equipo los ve en su inicio y los marca como leídos', async ({ page }) => {
+test('manuales: se sube un PDF o Word, se publica ahora o un día, y se borra', { tag: '@esencial' }, async ({ page }) => {
+    // El navegador de las pruebas no tiene lector de PDF y descargaría cada archivo: se hace pasar por uno que sí, con un texto en su lugar.
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'pdfViewerEnabled', { get: () => true });
+        const create = URL.createObjectURL.bind(URL);
+        URL.createObjectURL = (file) => create(file.type === 'application/pdf' ? new Blob(['PDF'], { type: 'text/plain' }) : file);
+    });
     await open(page, '#handbooks');
-    await page.locator('#manual-title').fill('Manual de cocina');
-    await page.locator('#manual-url').fill('javascript:alert(1)');
-    await page.locator('#org-manual [type="submit"]').click();
-    await expect(page.locator('#org-manual-status')).not.toBeEmpty();
-    await page.locator('#manual-url').fill('https://example.com/manual');
-    await page.locator('#org-manual [type="submit"]').click();
-    await expect(page.locator('#org-body .notice-list').first()).toContainText('Manual de cocina');
+    const rows = page.locator('[data-manual]');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.filter({ hasText: 'Manual de cocina' })).toContainText(/Programado[^]*se publica el/);
+    await expect(page.locator('#org-manual')).not.toContainText('Curso');
+    // El PDF se ve en la lista y, al tocarlo, completo en una ventana. Aquí se revisa que esté puesto.
+    const look = rows.filter({ hasText: 'Manual del personal' }).locator('.manual-preview');
+    await expect(look.locator('iframe')).toHaveAttribute('src', /^blob:.*toolbar=0/);
+    await look.getByRole('button', { name: 'Ver completo' }).click();
+    const full = page.getByRole('dialog', { name: 'Manual del personal' });
+    await expect(full.getByRole('link', { name: 'Descargar' })).toHaveAttribute('download', 'staff-handbook.pdf');
+    await full.getByRole('button', { name: 'Cerrar' }).click();
+    await expect(full).toHaveCount(0);
+    const file = (name) => page.locator('#manual-file').setInputFiles({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+    const submit = page.locator('#org-manual [type="submit"]');
+    const status = page.locator('#org-manual-status');
+    await submit.click();
+    await expect(status).toContainText('Elige el archivo');
+    await file('foto.png');
+    await submit.click();
+    await expect(status).toContainText('PDF o en Word');
+    await page.locator('#manual-title').fill('');
+    await file('rutas_y-senderos.pdf');
+    await expect(page.locator('#manual-title')).toHaveValue('rutas y senderos');
+    await expect(page.locator('#manual-day')).toBeHidden();
+    await page.getByLabel('En una fecha').check();
+    await submit.click();
+    await expect(status).toContainText('Elige un día');
+    await page.locator('#manual-day').fill('2099-05-01');
+    await submit.click();
+    const own = rows.filter({ hasText: 'rutas y senderos' });
+    await expect(own).toContainText(/Programado[^]*2099/);
+    await own.getByRole('button', { name: 'Cambiar la fecha' }).click();
+    await page.locator('#manual-later').fill('2099-06-02');
+    await page.locator('.remind-dialog [type="submit"]').click();
+    await expect(own).toContainText('2 de junio');
+    await own.getByRole('button', { name: 'Publicar ahora' }).click();
+    await expect(own).toContainText(/Publicado[^]*0 de 7 lo leyeron/);
 });
 
-test('manuales en el inicio del equipo', async ({ page }) => {
+test('manuales en el campus del estudiante: su sección en el menú, descargar y marcar como leído', async ({ page }) => {
     await open(page, '#home', { space: 'demo-equipo' });
-    const button = page.locator('.dir-box:has(#team-manuals) button').first();
-    await button.click();
-    await expect(page.locator('.dir-box:has(#team-manuals)')).toContainText('Leído');
+    const home = page.locator('.dir-box:has(#team-manuals)');
+    await expect(home).toContainText('Manual del personal');
+    await page.locator('#campus-side').getByRole('link', { name: 'Manuales' }).click();
+    await expect(page.locator('#view-title')).toHaveText('Manuales');
+    await expect(home.locator('li')).toHaveCount(1);
+    await expect(home).not.toContainText('Manual de cocina');
+    const download = page.waitForEvent('download');
+    await home.getByRole('link', { name: 'Descargar' }).click();
+    expect((await download).suggestedFilename()).toBe('staff-handbook.pdf');
+    await home.getByRole('button', { name: 'Ya lo leí' }).click();
+    await expect(home).toContainText('Leído');
+    await page.goto('/campus.html#home');
+    await expect(home).toHaveCount(0);
 });
 
-test('competencias: filtrar por puesto y descargar PDF, CSV y el resumen sin nombres', async ({ page }) => {
-    await open(page, '#skills');
+test('competencias: filtrar por grupo y descargar PDF, CSV y el resumen sin nombres', async ({ page }) => {
+    // Comparte la fila del menú con los certificados: se pasa de una a otra con pestañas.
+    await open(page, '#team-certificates');
+    const menu = page.locator('#campus-side .campus-nav:visible');
+    await expect(menu.locator('[data-view="competencias"]')).toHaveCount(0);
+    await page.locator('.hub-tabs').getByRole('link', { name: 'Competencias e impacto' }).click();
+    await expect(page).toHaveURL(/#skills$/);
+    await expect(menu.locator('[aria-current="page"]')).toHaveText('Certificados');
     await expect(page.locator('#org-body .dir-table tbody tr').first()).toBeVisible();
+    await page.locator('#skill-only').selectOption('Kitchen');
+    await expect(page.locator('#org-body .dir-table tbody tr')).toHaveCount(2);
     expect(await saved(page, () => page.locator('[data-grow-file="skills-csv"]').click())).toMatch(/\.csv$/);
     expect(await saved(page, () => page.locator('[data-grow-file="skills-pdf"]').click())).toMatch(/\.pdf$/);
     expect(await saved(page, () => page.locator('[data-grow-file="impact"]').click())).toMatch(/\.pdf$/);
@@ -86,8 +138,8 @@ test('suscripción y recibos: descargar el recibo, cancelar y volver a suscribir
 
 test('las secciones nuevas en inglés, sin español y sin desbordar en el teléfono', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await open(page, '#positions', { lang: 'en' });
-    for (const [hash, text] of [['positions', 'Who holds each position'], ['year-plan', 'Goals by quarter'], ['handbooks', 'Add a handbook'], ['skills', 'Skills by person'], ['organization', 'Your subscription']]) {
+    await open(page, '#handbooks', { lang: 'en' });
+    for (const [hash, text] of [['assign', 'Automatic reminders'], ['lesson-calendar', 'Next season'], ['handbooks', 'Upload a handbook'], ['skills', 'Skills by person'], ['organization', 'Your subscription']]) {
         await page.goto(`/campus.html#${hash}`);
         await expect(page.locator('#org-body')).toContainText(text);
         await expect(page.locator('#org-body')).not.toContainText(/\b(puesto|sede|manuales|competencia|trimestre|recibo|suscripci)/i);

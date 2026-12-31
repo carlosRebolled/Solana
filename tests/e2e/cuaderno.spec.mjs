@@ -262,7 +262,7 @@ test('en el aula el chat está en la barra, no encima del temario ni de la guía
     await open(page, '#course/campo/1');
     const button = page.locator('[data-chat-toggle]');
     await expect(page.locator('.chat-launcher')).toBeHidden();
-    await expect(button).toHaveAccessibleName('Chat con el equipo');
+    await expect(button).toHaveAccessibleName('Chat con Solara');
     await button.click();
     const panel = page.locator('#chat-panel');
     await expect(panel).toBeVisible();

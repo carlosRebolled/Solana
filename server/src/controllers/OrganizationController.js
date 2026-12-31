@@ -99,7 +99,7 @@ export async function assignCourse(request, env, { id, course }) {
     const { organization } = await directorOf(env, user, id);
     const data = assignRequest(await readJson(request));
     const result = await assign(env, { organization, course, by: user, ...data });
-    await audit(env, request, user, 'organization.assign', id, { course, everyone: Boolean(data.everyone), people: result.people, due_on: data.due_on });
+    await audit(env, request, user, 'organization.assign', id, { course, everyone: Boolean(data.everyone), people: result.people, due_on: data.due_on, opens_on: data.opens_on });
     return json({ ok: true, ...result });
 }
 
@@ -160,9 +160,17 @@ export async function congratulate(request, env, { id }) {
 export async function createTask(request, env, { id }) {
     const user = await requireUser(env, request);
     const { organization } = await directorOf(env, user, id);
-    const result = await life.createTask(env, { organization, by: user, ...taskRequest(await readJson(request)) });
+    const result = await life.createTask(env, { organization, by: user, item: taskRequest(await readJson(request)) });
     await audit(env, request, user, 'organization.task', id);
     return json(result, { status: 201 });
+}
+
+export async function updateTask(request, env, { id, task }) {
+    const user = await requireUser(env, request);
+    await directorOf(env, user, id);
+    await life.updateTask(env, id, task, user, taskRequest(await readJson(request)));
+    await audit(env, request, user, 'organization.task_update', id);
+    return json({ ok: true });
 }
 
 export async function markTask(request, env, { id, task }) {
@@ -184,7 +192,7 @@ export async function checkTask(request, env, { id, task, user: person }) {
 export async function deleteTask(request, env, { id, task }) {
     const user = await requireUser(env, request);
     await directorOf(env, user, id);
-    await life.deleteTask(env, id, task);
+    await life.deleteTask(env, id, task, user);
     await audit(env, request, user, 'organization.task_delete', id);
     return json({ ok: true });
 }

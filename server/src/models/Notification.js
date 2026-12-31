@@ -65,7 +65,7 @@ const PEOPLE = {
         WHERE n.id = ?1 AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = u.id AND e.course_id = n.course_id)
             AND NOT EXISTS (SELECT 1 FROM notification_recipients r JOIN notifications o ON o.id = r.notification_id WHERE r.user_id = u.id AND o.id <> n.id AND o.course_id = n.course_id AND o.kind = 'course_available')`,
     // Quienes no han entregado la tarea ?2 y les vence el día ?5.
-    due: `SELECT n.id, u.id FROM notifications n JOIN enrollments e ON e.course_id = n.course_id JOIN users u ON u.id = e.user_id AND ${ACCEPTS}
+    due: `SELECT n.id, u.id FROM notifications n JOIN open_enrollments e ON e.course_id = n.course_id JOIN users u ON u.id = e.user_id AND ${ACCEPTS}
         WHERE n.id = ?1 AND ${dueSql({ id: '?2', start: '?3', days: '?4', day: '?5' })}`
 };
 
@@ -95,7 +95,7 @@ export const Notification = {
     // tarea diaria no hace más consultas con cada tarea que se publica.
     async dueOn(db, tasks, day) {
         const task = (field) => `json_extract(t.value, '$.${field}')`;
-        const { results } = await db.prepare(`SELECT ${task('id')} AS id FROM json_each(?1) t WHERE EXISTS (SELECT 1 FROM enrollments e JOIN users u ON u.id = e.user_id AND u.status = 'active'
+        const { results } = await db.prepare(`SELECT ${task('id')} AS id FROM json_each(?1) t WHERE EXISTS (SELECT 1 FROM open_enrollments e JOIN users u ON u.id = e.user_id AND u.status = 'active'
             WHERE e.course_id = ${task('course')} AND ${dueSql({ id: task('id'), start: task('start'), days: task('days'), day: '?2' })})`).bind(JSON.stringify(tasks), day).all();
         return new Set(results.map((row) => row.id));
     },
