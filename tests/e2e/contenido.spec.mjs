@@ -597,3 +597,13 @@ test('favorito guardado al volver de iniciar sesión: el aviso sale en el idioma
     await notice.getByRole('button', { name: 'Close' }).click();
     await expect(notice).toHaveCount(0);
 });
+
+test('verificar un certificado no pide cuenta, y se llega desde «Iniciar sesión»', { tag: '@esencial' }, async ({ page }) => {
+    await page.goto('/login.html');
+    await page.getByRole('link', { name: 'Verificar un certificado sin cuenta' }).click();
+    await expect(page).toHaveURL(/\/certificate\.html$/);
+    await expect(page.locator('#verify')).toContainText('no necesitas una cuenta ni iniciar sesión');
+    await page.locator('#verify-code').fill('SFS-2222-2222');
+    await page.getByRole('button', { name: 'Verificar', exact: true }).click();
+    await expect(page.locator('.verify-result h2')).toHaveText('No encontramos ese folio');
+});

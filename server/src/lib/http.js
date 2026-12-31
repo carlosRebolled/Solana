@@ -34,7 +34,7 @@ export const contentSecurityPolicy = [
     "media-src 'self' blob:",
     "font-src 'self' data:",
     "connect-src 'self' https://*.paypal.com https://*.paypalobjects.com",
-    "frame-src https://*.paypal.com",
+    "frame-src 'self' https://*.paypal.com", // lo propio: la vista previa de un manual en PDF
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

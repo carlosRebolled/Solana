@@ -1212,7 +1212,7 @@ test('entorno de demostración (GitHub Pages): aviso visible y cuentas de demost
     await page.waitForLoadState('networkidle');
     await expect(page.locator('.auth-card .auth-demo, .auth-card .auth-note, #demo-staff, .auth-small')).toHaveCount(0);
     await expect(page.locator('.auth-demo-note')).toHaveText('Demostración: entra con cualquier correo y contraseña.');
-    await expect(page.locator('.auth-foot')).toHaveText('¿No tienes una cuenta? Regístrate');
+    await expect(page.locator('.auth-foot')).toHaveText(['¿No tienes una cuenta? Regístrate', 'Verificar un certificado sin cuenta']);
     // Los correos del equipo de demostración abren el panel.
     for (const [email, role] of [['admin@demo.solara', 'admin'], ['colaborador@demo.solara', 'editor']]) {
         await page.goto('/login.html');

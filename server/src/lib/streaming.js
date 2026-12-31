@@ -13,6 +13,17 @@ export function asDownload(object, file) {
     return new Response(object.body, { headers });
 }
 
+// Un PDF para verlo dentro de una página del sitio (la vista previa de un manual). Solo PDF: lo demás se descarga. Sin `sandbox` ni
+// `object-src`, que apagan el lector de PDF del navegador; ninguna otra página puede enmarcarlo.
+export function asPreview(object, file) {
+    const response = asDownload(object, file);
+    if (file.content_type !== 'application/pdf') return response;
+    response.headers.set('Content-Disposition', 'inline');
+    response.headers.set('X-Frame-Options', 'SAMEORIGIN');
+    response.headers.set('Content-Security-Policy', "frame-ancestors 'self'");
+    return response;
+}
+
 // Respuesta desde R2 con soporte de rangos (los reproductores piden el video por partes).
 export async function fromBucket(env, request, key, cacheControl) {
     const object = request.method === 'HEAD'

@@ -11,20 +11,24 @@ const at = (days) => new Date(Date.now() + days * 864e5).toISOString();
 // El día de Costa Rica, como el del servidor: de noche, el día UTC ya es el siguiente.
 const dayIn = (days) => new Date(Date.now() - 6 * 36e5 + days * 864e5).toISOString().slice(0, 10);
 
-export const demoTeams = () => [{ id: DIRECTOR, name: NAME, role: 'director', courses: [] }, { id: STUDENT, name: NAME, role: 'staff', courses: ['campo', 'sendero'] }];
+// Las fechas del estudiante de ejemplo son propias; si en la demostración se cambian las de un curso, valen las nuevas.
+const OWN_DAYS = { campo: 12, sendero: 30 };
+const dated = new Set();
+const windowOf = (id) => { const { opensOn, dueOn } = team.track.find((row) => row.id === id); return dated.has(id) ? { opensOn, dueOn } : { opensOn: null, dueOn: dayIn(OWN_DAYS[id]) }; };
+export const demoTeams = () => [{ id: DIRECTOR, name: NAME, role: 'director', courses: [] }, { id: STUDENT, name: NAME, role: 'staff', courses: ['campo', 'sendero'], windows: ['campo', 'sendero'].map((course) => ({ course, ...windowOf(course) })) }];
 
 const TITLES = { campo: ['Fundamentos de trabajo de campo', 'Fieldwork fundamentals'], sendero: ['Lectura del paisaje', 'Reading the landscape'], biodiversidad: ['Observación de biodiversidad', 'Observing biodiversity'] };
 const WORKS = { campo: [['Examen final', 'Final exam', 'quiz'], ['Bitácora de campo', 'Field logbook', 'field']], sendero: [['Examen final', 'Final exam', 'quiz']], biodiversidad: [['Examen final', 'Final exam', 'quiz'], ['Lista de especies', 'Species list', 'field']] };
 const title = ([titleEs, titleEn]) => ({ titleEs, titleEn });
 // Las clases del catálogo de ejemplo, con el día que les puso quien dirige (o ninguno).
 const planFor = (id, days) => (courses.find((course) => course.id === id)?.lessons ?? []).map(([titleEs], index) => ({ id: `${id}-${index + 1}`, titleEs, titleEn: englishCourses[id]?.[2]?.[index]?.[0] ?? titleEs, dueOn: days[index] === undefined ? null : dayIn(days[index]) }));
-const courseOf = (id, everyone, dueOn, days = []) => ({ id, ...title(TITLES[id]), lessons: 2, everyone, dueOn, plan: planFor(id, days) });
+const courseOf = (id, everyone, dueOn, days = []) => ({ id, ...title(TITLES[id]), lessons: 2, everyone, dueOn, opensOn: null, plan: planFor(id, days) });
 
 // `grades`: una por tarea; null si falta entregarla.
 function row(course, done, grades = [], { late = false, days = -3, topics = [], folio = null } = {}) {
     const known = grades.filter((grade) => grade !== null && grade !== undefined);
     return {
-        course, done, lessons: 2, lastAt: done ? at(days) : null, assignedAt: at(-30), late, state: folio ? 'finished' : done ? 'started' : 'new',
+        course, done, lessons: 2, lastAt: done ? at(days) : null, studied: done ? [dayIn(days)] : [], assignedAt: at(-30), late, state: folio ? 'finished' : done ? 'started' : 'new',
         grade: known.length ? Math.round(known.reduce((sum, grade) => sum + grade, 0) / known.length) : null, topics: topics.map(title), folio, finishedAt: folio ? at(days) : null,
         works: WORKS[course].map((work, index) => ({ ...title(work), kind: work[2], status: grades[index] === undefined || grades[index] === null ? 'todo' : 'graded', grade: grades[index] ?? null, submittedAt: grades[index] ? at(days) : null }))
     };
@@ -32,7 +36,7 @@ function row(course, done, grades = [], { late = false, days = -3, topics = [], 
 const person = (id, name, joined, courses, extra = {}) => ({ id: `demo-${id}`, name, email: `${id}@example.com`, role: 'staff', seat: true, joinedAt: at(joined), courses, ...extra });
 
 const team = {
-    track: [courseOf('campo', true, dayIn(-2), [-9, -4]), courseOf('sendero', false, dayIn(5), [1, 4]), courseOf('biodiversidad', false, null)],
+    track: [courseOf('campo', true, dayIn(-2), [-9, -4]), courseOf('sendero', false, dayIn(5), [1, 4]), { ...courseOf('biodiversidad', false, dayIn(20)), opensOn: dayIn(10) }],
     members: [
         person('direccion', 'James Mitchell', -60, [], { role: 'director', seat: false }),
         person('hannah', 'Hannah Reed', -40, [row('campo', 2, [94, 90], { days: -6, folio: 'SFS-DEMO-CAMP' }), row('sendero', 1, [], { days: -1 })]),
@@ -50,39 +54,34 @@ const team = {
     records: [{ person: 'demo-jason', name: 'Jason Coleman', email: 'jason@example.com', here: false, course: 'campo', ...title(TITLES.campo), done: 2, lessons: 2, state: 'finished', grade: 90, folio: 'SFS-DEMO-CAMP', finishedAt: at(-45), closedAt: at(-35) }]
 };
 for (const [id, group] of [['hannah', 'North cabin'], ['ryan', 'North cabin'], ['olivia', 'Kitchen'], ['daniel', 'Trail guides'], ['emily', 'Trail guides'], ['ethan', 'Trail guides'], ['tyler', 'Kitchen']]) team.members.find((row) => row.id === `demo-${id}`).group = group;
-// Puestos, sedes, metas y manuales de ejemplo. Los nombres están en los dos idiomas; lo que se escriba aquí queda como se escribió.
+// Metas y manuales de ejemplo. Los nombres están en los dos idiomas; lo que se escriba aquí queda como se escribió.
 const growth = {
-    positions: [
-        { id: 'demo-consejero', name: ['Consejero de cabaña', 'Cabin counselor'], months: 12, courses: [{ course: 'campo', who: 'all' }] },
-        { id: 'demo-guia', name: ['Guía de senderos', 'Trail guide'], months: null, courses: [{ course: 'campo', who: 'new' }, { course: 'sendero', who: 'all' }] },
-        { id: 'demo-cocina', name: ['Cocina', 'Kitchen staff'], months: null, courses: [] }
-    ],
-    sites: [{ id: 'demo-norte', name: ['Sede norte', 'North site'] }, { id: 'demo-lago', name: ['Sede del lago', 'Lake site'] }],
-    goals: [{ id: 'demo-meta-1', step: 0, title: ['Todo el personal nuevo con su primer curso', 'All new staff with their first course'], doneAt: at(-3) }, { id: 'demo-meta-2', step: 1, title: ['Guías de sendero con los dos cursos', 'Trail guides with both courses'], doneAt: null }],
-    manuals: [{ id: 'demo-manual', title: ['Manual del personal', 'Staff handbook'], url: 'https://example.com/staff-handbook.pdf', course: 'campo', readers: ['demo-hannah', 'demo-daniel', 'demo-emily'] }],
+    manuals: [{ id: 'demo-manual', title: ['Manual del personal', 'Staff handbook'], file: { name: 'staff-handbook.pdf', size: 0 }, publishOn: dayIn(-9), readers: ['demo-hannah', 'demo-daniel', 'demo-emily'] },
+        { id: 'demo-manual-2', title: ['Manual de cocina', 'Kitchen handbook'], file: { name: 'kitchen-handbook.pdf', size: 0 }, publishOn: dayIn(6), readers: [] }],
     former: [{ email: 'jason@example.com', name: 'Jason Coleman', leftAt: at(-35) }], autoRemind: true, quota: null,
     subscription: { open: true, test: true, current: { plan: 'professional', every: 'quarter', status: 'active', nextOn: dayIn(31), pausesOn: null } }
 };
-const quarterIn = (step) => { const now = new Date(); const total = now.getFullYear() * 4 + Math.floor(now.getMonth() / 3) + step; return `${Math.floor(total / 4)}-${(total % 4) + 1}`; };
-for (const goal of growth.goals) { goal.quarter = quarterIn(goal.step); delete goal.step; }
-const PLACES = { hannah: ['demo-consejero', 'demo-norte'], ryan: ['demo-consejero', 'demo-norte'], olivia: ['demo-cocina', 'demo-lago'], daniel: ['demo-guia', 'demo-lago'], emily: ['demo-guia', 'demo-norte'], ethan: ['demo-guia', 'demo-lago'] };
-for (const member of team.members) { const [position = null, site = null] = PLACES[member.id.slice(5)] ?? []; Object.assign(member, { position, site, endsOn: member.id === 'demo-ethan' ? dayIn(85) : null, returning: ['demo-daniel', 'demo-hannah'].includes(member.id) }); }
-let ownManual = false;
-const spoken = (list, key) => list.map((entry) => ({ ...entry, [key]: Array.isArray(entry[key]) ? tr(...entry[key]) : entry[key] }));
-const growthNow = () => ({ ...growth, positions: spoken(growth.positions, 'name'), sites: spoken(growth.sites, 'name'), goals: spoken(growth.goals, 'title'), manuals: spoken(growth.manuals, 'title'), surveys: [], subscription: growth.subscription, payments: [{ id: 'SOL-DEMO000001', plan: 'professional', seats: 25, cents: 26700, method: 'paypal', reference: '', paidOn: dayIn(-60), from: dayIn(-60), to: dayIn(31) }] });
-// Lo que le falta a la gente de cada puesto, igual que TeamGrowthService en el servidor.
-function giveCourses() {
-    let assigned = 0;
-    for (const member of team.members.filter((entry) => entry.seat && !entry.permission)) for (const { course, who } of growth.positions.find((entry) => entry.id === member.position)?.courses ?? []) {
-        if (who !== 'all' && (who === 'returning') !== member.returning || member.courses.some((one) => one.course === course)) continue;
-        member.courses.push(row(course, 0));
-        assigned += 1;
-    }
-    return assigned;
+for (const member of team.members) Object.assign(member, { endsOn: member.id === 'demo-ethan' ? dayIn(85) : null, returning: ['demo-daniel', 'demo-hannah'].includes(member.id) });
+const ownManualReads = new Set();
+// Un PDF de una hoja, para que los manuales de ejemplo se puedan descargar.
+function samplePdf(title) {
+    const words = `BT /F 24 Tf 72 700 Td (${title}) Tj 0 -32 Td /F 12 Tf (Sample file from the Solara demo.) Tj ET`;
+    const parts = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 1 /Kids [3 0 R] >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F 4 0 R >> >> /Contents 5 0 R >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', `<< /Length ${words.length} >>\nstream\n${words}\nendstream`];
+    let text = '%PDF-1.4\n';
+    const starts = parts.map((part, index) => { const start = text.length; text += `${index + 1} 0 obj\n${part}\nendobj\n`; return start; });
+    const table = text.length;
+    return new Blob([`${text}xref\n0 6\n0000000000 65535 f \n${starts.map((start) => `${String(start).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${table}\n%%EOF`], { type: 'application/pdf' });
 }
-const LISTS = { positions: 'positions', sites: 'sites', goals: 'goals', manuals: 'manuals' };
+const manualsNow = () => spoken(growth.manuals, 'title').map((row, index) => {
+    const saved = growth.manuals[index];
+    if (!saved.url) { const file = samplePdf(saved.title[1]); saved.url = URL.createObjectURL(file); saved.file.size = file.size; }
+    return { ...row, url: saved.url, file: saved.file, published: saved.publishOn <= dayIn(0) };
+});
+const spoken = (list, key) => list.map((entry) => ({ ...entry, [key]: Array.isArray(entry[key]) ? tr(...entry[key]) : entry[key] }));
+const growthNow = () => ({ ...growth, manuals: manualsNow(), surveys: [], subscription: growth.subscription, payments: [{ id: 'SOL-DEMO000001', plan: 'professional', seats: 25, cents: 26700, method: 'paypal', reference: '', paidOn: dayIn(-60), from: dayIn(-60), to: dayIn(31) }] });
+const LISTS = { manuals: 'manuals' };
 function plan(method, part, id, what, body) {
-    if (part === 'places') { for (const member of team.members.filter((entry) => body.people.includes(entry.id))) member[{ position: 'position', site: 'site', ends: 'endsOn' }[body.column]] = body.value; return { assigned: body.column === 'position' ? giveCourses() : 0 }; }
+    if (part === 'places') { for (const member of team.members.filter((entry) => body.people.includes(entry.id))) member.endsOn = body.value; return { assigned: 0 }; }
     if (part === 'auto-remind') { growth.autoRemind = body.on; return {}; }
     if (part === 'next-season') {
         const days = team.seasonOn ? Math.round((Date.parse(body.season_on) - Date.parse(team.seasonOn)) / 864e5) : 0;
@@ -94,23 +93,27 @@ function plan(method, part, id, what, body) {
         return { shift: days };
     }
     const list = growth[LISTS[part]];
-    if (what === 'read') { ownManual = true; return {}; }
+    if (what === 'read') { ownManualReads.add(id); return {}; }
     if (method === 'DELETE') {
         list.splice(list.findIndex((entry) => entry.id === id), 1);
-        for (const member of team.members) for (const key of ['position', 'site']) if (member[key] === id) member[key] = null;
         return {};
     }
-    if (part === 'goals' && id) { list.find((entry) => entry.id === id).doneAt = body.done ? at(0) : null; return {}; }
-    const fields = { positions: () => ({ name: body.name.trim(), months: Number(body.months) || null, courses: body.courses }), sites: () => ({ name: body.name.trim() }), goals: () => ({ quarter: body.quarter, title: body.title.trim(), doneAt: null }), manuals: () => ({ title: body.title.trim(), url: body.url, course: body.course, readers: [] }) }[part]();
+    if (part === 'manuals' && id) { list.find((entry) => entry.id === id).publishOn = body.publish_on ?? dayIn(0); return {}; }
+    const fields = { manuals: () => ({ title: body.title, url: body.href, file: { name: body.name, size: body.size }, publishOn: body.publish_on ?? dayIn(0), readers: [] }) }[part]();
     if (id) Object.assign(list.find((entry) => entry.id === id), fields); else list.push({ id: `demo-${Date.now()}`, ...fields });
-    return { assigned: part === 'positions' ? giveCourses() : 0 };
+    return {};
 }
 let ownRead = null; // cuándo marcó «Enterado» la cuenta de demostración
 const reminded = new Set();
 const congratulated = new Set();
-// La lista de preparación de ejemplo; `done`: quién la marcó.
+// El calendario de ejemplo, además de las clases: tareas (`done`: quién la marcó), un evento, una llamada y una nota.
 const checklist = [[['Leer el manual del personal', 'Read the staff handbook'], 8, null, ['hannah', 'daniel', 'emily', 'olivia', 'ethan']], [['Confirmar el día de llegada', 'Confirm your arrival day'], 12, null, ['hannah', 'daniel', 'emily']], [['Revisar el inventario de la cocina', 'Check the kitchen inventory'], 20, 'Kitchen', []], [['Guiar una caminata corta', 'Lead a short walk'], 22, null, ['hannah', 'daniel'], true]]
-    .map(([title, days, group, done, inPerson = false], index) => ({ inPerson, id: `demo-lista-${index}`, title, dueOn: dayIn(days), group, done: new Set(done.map((id) => `demo-${id}`)) }));
+    .map(([title, days, group, done, inPerson = false], index) => ({ inPerson, id: `demo-lista-${index}`, title, dueOn: dayIn(days), group, done: new Set(done.map((id) => `demo-${id}`)) }))
+    .concat([
+        { kind: 'call', title: ['Llamada de bienvenida', 'Welcome call'], days: 5, startsAt: '09:00', endsAt: '09:30', detail: ['Trae tus dudas sobre la primera semana.', 'Bring your questions about the first week.'] },
+        { kind: 'event', title: ['Reunión del equipo', 'Staff meeting'], days: 10, startsAt: '08:00', endsAt: '10:00', detail: ['En el comedor.', 'In the dining hall.'] },
+        { kind: 'note', title: ['Entregar la hoja de ruta en clase', 'Hand in the route sheet in class'], days: 15 }
+    ].map(({ days, ...entry }, index) => ({ group: null, inPerson: false, id: `demo-fecha-${index}`, dueOn: dayIn(days), done: new Set(), ...entry })));
 const ownDone = new Set();
 // La asesoría de ejemplo: una propuesta por confirmar, una consulta con plazo y una cerrada. En la demostración nadie responde.
 const line = (days, solara, body) => ({ solara, name: solara ? 'Solara' : 'James Mitchell', body, at: at(days) });
@@ -122,8 +125,8 @@ const cases = [
 ];
 const say = (text) => (Array.isArray(text) ? tr(...text) : text);
 const adviceNow = () => ({ cases: cases.map((entry) => ({ ...entry, title: say(entry.title), messages: entry.messages.map((one) => ({ ...one, body: say(one.body) })) })), days: 1, backOn: null, projects: { used: cases.filter((entry) => entry.state === 'accepted').length, limit: 2, renewsOn: (() => { const now = new Date(); return new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3 + 3, 1).toLocaleDateString('en-CA'); })() } });
-const listFor = (who) => checklist.filter((entry) => !who || !entry.group || entry.group === who).map(({ done, title, ...entry }) => ({ ...entry, title: Array.isArray(title) ? tr(...title) : title,
-    ...(who ? { doneAt: ownDone.has(entry.id) ? at(0) : null } : { people: team.members.filter((row) => row.role === 'staff' && !row.permission && (!entry.group || row.group === entry.group)).map((row) => ({ id: row.id, doneAt: done.has(row.id) ? at(-1) : null })) }) }));
+const listFor = (who) => [...checklist].sort((a, b) => (a.dueOn ?? '9').localeCompare(b.dueOn ?? '9') || (a.startsAt ?? '').localeCompare(b.startsAt ?? '')).filter((entry) => !who || !entry.private).filter((entry) => !who || !entry.group || entry.group === who).map(({ done, title, detail = null, ...entry }) => ({ kind: 'task', startsAt: null, endsAt: null, link: null, private: false, ...entry, title: say(title), detail: detail && say(detail),
+    ...(who ? { doneAt: ownDone.has(entry.id) ? at(0) : null } : { people: entry.private ? [{ id: 'demo', doneAt: done.has('demo') ? at(0) : null }] : team.members.filter((row) => row.role === 'staff' && !row.permission && (!entry.group || row.group === entry.group)).map((row) => ({ id: row.id, doneAt: done.has(row.id) ? at(-1) : null })) }) }));
 const asked = [{ id: 'demo-pedido', person: 'demo-olivia', name: 'Olivia Carter', course: 'sendero', message: ['¿Puedo terminarlo unos días después? Esta semana cubro dos turnos en la cocina.', 'Could I finish this a few days later? I’m covering two kitchen shifts this week.'], at: at(-1) }];
 let ownAsked = [];
 const askedFor = () => asked.map((entry) => ({ ...entry, message: Array.isArray(entry.message) ? tr(...entry.message) : entry.message }));
@@ -141,7 +144,7 @@ function own(items) {
 
 // El estudiante de ejemplo empezó después, con sus propias fechas; si en la demostración se cambian las de un curso, ve las nuevas.
 const moved = new Set();
-const ownCourse = (id, dueOn, days) => ({ ...courseOf(id, true, dueOn, days), ...(moved.has(id) ? { plan: structuredClone(team.track.find((row) => row.id === id).plan) } : {}) });
+const ownCourse = (id, dueOn, days) => ({ ...courseOf(id, true, dueOn, days), ...windowOf(id), ...(moved.has(id) ? { plan: structuredClone(team.track.find((row) => row.id === id).plan) } : {}) });
 
 function change(method, [part, id, what, who], body, student) {
     if (part in LISTS || ['places', 'auto-remind', 'next-season'].includes(part)) return plan(method, part, id, what, body);
@@ -158,7 +161,12 @@ function change(method, [part, id, what, who], body, student) {
     if (part === 'tasks' && student) { if (body.done) ownDone.add(id); else ownDone.delete(id); return {}; }
     if (part === 'tasks' && what === 'people') { const { done } = checklist.find((entry) => entry.id === id); if (body.done) done.add(who); else done.delete(who); return {}; }
     if (part === 'tasks' && method === 'DELETE') { checklist.splice(checklist.findIndex((entry) => entry.id === id), 1); return {}; }
-    if (part === 'tasks') { checklist.push({ id: `demo-${Date.now()}`, title: body.title.trim(), dueOn: body.due_on, group: body.group || null, inPerson: body.in_person, done: new Set() }); return {}; }
+    if (part === 'tasks' && what === 'done') { const { done } = checklist.find((entry) => entry.id === id); if (body.done) done.add('demo'); else done.delete('demo'); return {}; }
+    if (part === 'tasks') {
+        const fields = { kind: body.kind, title: body.title.trim(), dueOn: body.due_on, startsAt: body.starts_at, endsAt: body.ends_at, link: body.link, detail: body.detail, group: body.group || null, private: body.private, inPerson: body.in_person };
+        if (id) Object.assign(checklist.find((entry) => entry.id === id), fields); else checklist.push({ id: `demo-${Date.now()}`, ...fields, done: new Set() });
+        return {};
+    }
     if (part === 'cases') {
         const found = cases.find((entry) => entry.id === id);
         if (!id) cases.unshift({ id: `demo-${Date.now()}`, title: body.title.trim(), category: body.category, state: 'question', waiting: true, dueOn: cases.some((entry) => entry.waiting) ? null : workday(1), messages: [line(0, false, body.body.trim())] });
@@ -195,7 +203,8 @@ function change(method, [part, id, what, who], body, student) {
     }
     if (part === 'courses') {
         const course = team.track.find((entry) => entry.id === id);
-        Object.assign(course, { everyone: body.everyone, dueOn: body.due_on });
+        Object.assign(course, { everyone: body.everyone, dueOn: body.due_on, opensOn: body.opens_on ?? null });
+        dated.add(id);
         let added = 0;
         for (const entry of team.members.filter((one) => one.seat && !one.permission)) {
             const has = entry.courses.some((one) => one.course === id);
@@ -217,9 +226,9 @@ const link = () => `${location.origin}${location.pathname}#organization/demo`;
 
 export async function demoTeamApi(method, path, body, items) {
     const [, , , , id, ...rest] = path.split('?')[0].split('/').map(decodeURIComponent);
-    if (['messages', 'ideas'].includes(rest[0])) return structuredClone(demoTalk(method, rest, body, id === STUDENT));
+    if (rest[0] === 'messages') return structuredClone(demoTalk(method, rest, body, id === STUDENT));
     if (method !== 'GET') return change(method, rest, body, id === STUDENT);
-    if (id === STUDENT) { const mine = own(items); return { organization: { id, unread: demoUnread(true), ...shared('staff'), joinedAt: at(-20), track: [ownCourse('campo', dayIn(12), [2, 9]), ownCourse('sendero', dayIn(30), [16, 23])], courses: [mine, row('sendero', 0)], seasonOn: team.seasonOn, endsOn: null, manuals: growthNow().manuals.map(({ readers, ...entry }) => ({ ...entry, read: ownManual })), requests: ownAsked, tasks: listFor('North cabin'), group: 'North cabin', crowd: { campo: { people: 7, finished: 5 }, sendero: { people: 5, finished: 2 } }, notices: team.notices.filter((notice) => !notice.group || notice.group === 'North cabin').map(({ people, ...notice }) => ({ ...said(notice), readAt: notice.id === 'demo-aviso' ? ownRead : at(0) })) } }; }
+    if (id === STUDENT) { const mine = own(items); return { organization: { id, unread: demoUnread(true), ...shared('staff'), joinedAt: at(-20), track: [ownCourse('campo', dayIn(12), [2, 9]), ownCourse('sendero', dayIn(30), [16, 23])], courses: [mine, row('sendero', 0)], seasonOn: team.seasonOn, endsOn: null, manuals: manualsNow().filter((entry) => entry.published).map(({ readers, ...entry }) => ({ ...entry, read: ownManualReads.has(entry.id) })), requests: ownAsked, tasks: listFor('North cabin'), group: 'North cabin', crowd: { campo: { people: 7, finished: 5 }, sendero: { people: 5, finished: 2 } }, notices: team.notices.filter((notice) => !notice.group || notice.group === 'North cabin').map(({ people, ...notice }) => ({ ...said(notice), readAt: notice.id === 'demo-aviso' ? ownRead : at(0) })) } }; }
     if (id !== DIRECTOR) throw new Error(tr('En la demostración no hay invitaciones de verdad.', 'There are no real invitations in the demo.'));
     return structuredClone({ organization: { id, unread: demoUnread(false), ...shared('director'), joinedAt: at(-60), plan: 'professional', seats: 25, used: used(), endsAt: at(200), link: link(), courses: [], ...team, ...growthNow(), notices: team.notices.map(said), requests: askedFor(), tasks: listFor(), advice: adviceNow() } });
 }

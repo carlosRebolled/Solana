@@ -36,10 +36,10 @@ import { photoAttrs, posterUrl } from './photos.js';
 import { showToast } from './toasts.js';
 import { ask, askUnsaved, guardLinks, submitAndWait } from './ask.js';
 import { organizationCourses, organizationHome, organizationLessons, waitingPage, waitingReady } from './campus-organization.js';
-import { campCourses, directs, inTeam, followRoute, paintSpace, setupSpaces, space, spaceName } from './campus-space.js';
+import { campCourses, closedForTeam, directs, hasPassport, inTeam, followRoute, paintSpace, setupSpaces, space, spaceName } from './campus-space.js';
 import { UNIVERSITY, setupUniversity, requirementsList, sessionsCard } from './campus-university.js';
 import { planDraft, studyGoal } from './campus-calendar.js';
-import { imageText, making, pdfText, relay, signInHref } from './campus-kit.js';
+import { atNoon, imageText, making, pdfText, relay, signInHref } from './campus-kit.js';
 import { checkOnLeave, shake, swapText } from './feel.js';
 import { daysBox } from './campus-days.js';
 import { passportStrip, passportLink, stampThumb } from './campus-passport.js';
@@ -188,7 +188,7 @@ function library() {
     const log = readLog();
     return ownedEntries().map((entry, order) => {
         const course = findCourse(entry.id);
-        if (!course) return null;
+        if (!course || closedForTeam(entry.id)) return null; // en el campus del equipo, un curso cerrado no se ve
         const done = course.lessons.map((_, index) => progress.has(`${course.id}:${index}`));
         const completed = done.filter(Boolean).length;
         const next = done.indexOf(false);
@@ -244,7 +244,9 @@ setupCalls(tools);
 setupSpaces(() => render({ focus: true }));
 
 function readRoute() {
-    const [view = 'inicio', id, lesson, time] = decodeURIComponent(campusRead(location.hash).slice(1)).split('/');
+    const [asked = 'inicio', id, lesson, time] = decodeURIComponent(campusRead(location.hash).slice(1)).split('/');
+    if (asked === 'ideas') return { view: 'mensajes', id, lesson: NaN, time: 0, rest: [id] }; // un aviso de la lluvia de ideas, que ya no está
+    const view = { preparacion: 'fechas', plan: 'asignaciones' }[asked] ?? asked; // secciones que ya no están: lo suyo quedó en estas
     const views = ['inicio', 'cursos', 'progreso', 'certificados', 'favoritos', 'perfil', 'creditos', 'catalogo', 'pagos', 'curso', 'chat', 'notificaciones', ...Object.keys(UNIVERSITY)];
     return { view: views.includes(view) ? view : 'inicio', id, lesson: Number(lesson) - 1, time: Number(time) || 0, rest: [id, lesson, time] };
 }
@@ -661,11 +663,11 @@ function progressView(items) {
     const totalSeconds = Object.values(activity).reduce((sum, entry) => sum + (entry.seconds ?? 0), 0);
     const marks = readMarks();
     const notes = readNotes();
-    const badgeState = badges(items).list;
+    const badgeState = hasPassport() ? badges(items).list : [];
     const events = readLog().filter((event) => logText(event)).length;
     const days = (n) => (n === 1 ? tr('día', 'day') : tr('días', 'days'));
     return `<div class="campus-page-head"><h1 id="view-title">${tr('Mi progreso', 'My progress')}</h1>
-            <p class="campus-sub">${backend ? tr('Tu actividad de estudio: días con clases, tiempo de video, metas y logros. Se guarda en tu cuenta.', 'Your study activity: days with lessons, video time, goals and achievements. It is saved to your account.')
+            <p class="campus-sub">${!hasPassport() ? tr('Tu actividad de estudio: días con clases, tiempo de video y metas.', 'Your study activity: days with lessons, video time and goals.') : backend ? tr('Tu actividad de estudio: días con clases, tiempo de video, metas y logros. Se guarda en tu cuenta.', 'Your study activity: days with lessons, video time, goals and achievements. It is saved to your account.')
                 : tr('Tu actividad de estudio en este navegador: días con clases, tiempo de video, metas y logros.', 'Your study activity in this browser: days with lessons, video time, goals and achievements.')}</p>
             <div class="campus-head-actions">
                 <button class="btn btn-primary btn-small" type="button" data-progress-image="share">${icon('upload')} ${tr('Compartir mi progreso', 'Share my progress')}</button>
@@ -689,14 +691,14 @@ function progressView(items) {
                 <div class="campus-course-total"><span>${tr('Avance total', 'Total progress')}</span><strong>${item.percent}%</strong><span class="cpl-bar" aria-hidden="true"><span style="width:${item.percent}%"></span></span></div>
             </li>`).join('')}</ul>` : emptyState({ icon: 'book', title: tr('Sin cursos por ahora', 'No courses for now'), text: tr('Cuando te matricules en un curso, verás aquí tu avance.', 'Once you enroll in a course, your progress shows up here.'), href: '#catalog', link: tr('Ver el catálogo', 'Browse the catalog') })}
         </section>
-        <section class="campus-box" aria-labelledby="all-badges-title">
+        ${!hasPassport() ? '' : `<section class="campus-box" aria-labelledby="all-badges-title">
             <div class="campus-section-head is-tight"><div><h2 id="all-badges-title">${tr('Pasaporte de campo', 'Field passport')}</h2><p class="muted campus-sub">${tr('Tus logros, en sellos: los últimos que ganaste y el que sigue.', 'Your achievements as stamps: the latest ones you earned and the next one.')}</p></div>${passportLink(badgeState)}</div>
             ${passportStrip(badgeState, { limit: 6 })}
-        </section>
+        </section>`}
         <section class="campus-box" aria-labelledby="log-title">
             <div class="campus-section-head is-tight"><h2 id="log-title">${tr('Historial', 'History')}</h2><span class="campus-count">${count(events, 'evento reciente', 'eventos recientes', 'recent event', 'recent events')}</span></div>
             ${activityList(20, 'irazu')}
-            <div class="campus-reset"><small class="muted">${tr('Borra la racha, el historial, las posiciones de video y los logros. No toca tu progreso ni tus notas.', 'Clears the streak, history, video positions and achievements. Your progress and notes stay.')}</small>
+            <div class="campus-reset"><small class="muted">${(!hasPassport() ? tr('Borra la racha, el historial y las posiciones de video. No toca tu progreso ni tus notas.', 'Clears the streak, history and video positions. Your progress and notes stay.') : tr('Borra la racha, el historial, las posiciones de video y los logros. No toca tu progreso ni tus notas.', 'Clears the streak, history, video positions and achievements. Your progress and notes stay.'))}</small>
                 <button class="btn btn-outline btn-small" type="button" id="activity-reset">${icon('trash')} ${backend ? tr('Borrar mi actividad', 'Clear my activity') : tr('Borrar mi actividad de este navegador', 'Clear my activity in this browser')}</button></div>
         </section>`;
 }
@@ -1069,6 +1071,10 @@ function courseView(items, id, requested) {
     const item = items.find((entry) => entry.id === id);
     if (!item) {
         const course = findCourse(id);
+        const dates = closedForTeam(id);
+        if (dates) return `<div class="campus-empty is-block"><h1 id="view-title">${esc(courseName(id))}</h1>
+            <p>${dates.state === 'soon' ? tr(`Tu equipo abre este curso el ${day(atNoon(dates.opensOn))}.`, `Your team opens this course on ${day(atNoon(dates.opensOn))}.`) : tr(`Tu equipo cerró este curso el ${day(atNoon(dates.dueOn))}. Tu avance y tus certificados se conservan. Si te falta terminarlo, escríbele a quien dirige.`, `Your team closed this course on ${day(atNoon(dates.dueOn))}. Your progress and certificates are kept. If you still need to finish it, write to your director.`)}</p>
+            <p><a class="btn btn-outline btn-small" href="#courses">${tr('Mis cursos', 'My courses')}</a></p></div>`;
         if (course) return closedCourse(course, { icon, href: catalogHref(course.id), save: saveButton(course.id) });
         const retired = retiredCourse(id);
         return `<div class="campus-empty is-block"><h1 id="view-title">${esc(retired) || tr('Curso no encontrado', 'Course not found')}</h1>
@@ -1541,7 +1547,7 @@ document.addEventListener('click', (event) => {
     $('view-title')?.focus();
 });
 
-const sectionNames = () => ({ chat: tr('Chat con el equipo', 'Chat with the team'), notificaciones: tr('Notificaciones', 'Notifications'), ...Object.fromEntries(Object.entries(UNIVERSITY).map(([id, section]) => [id, section.name()])), inicio: tr('Inicio', 'Home'), cursos: tr('Mis cursos', 'My courses'), progreso: tr('Mi progreso', 'My progress'), certificados: tr('Certificados', 'Certificates'), favoritos: tr('Mis favoritos', 'My favorites'), notas: tr('Mis notas', 'My notes'), perfil: tr('Mi perfil', 'My profile'), creditos: tr('Mis créditos', 'My credits'), catalogo: tr('Catálogo académico', 'Course catalog'), pagos: tr('Pagos y facturación', 'Payments and billing'), curso: tr('Mis cursos', 'My courses') });
+const sectionNames = () => ({ chat: tr('Chat con Solara', 'Chat with Solara'), notificaciones: tr('Notificaciones', 'Notifications'), ...Object.fromEntries(Object.entries(UNIVERSITY).map(([id, section]) => [id, section.name()])), inicio: tr('Inicio', 'Home'), cursos: tr('Mis cursos', 'My courses'), progreso: tr('Mi progreso', 'My progress'), certificados: tr('Certificados', 'Certificates'), favoritos: tr('Mis favoritos', 'My favorites'), notas: tr('Mis notas', 'My notes'), perfil: tr('Mi perfil', 'My profile'), creditos: tr('Mis créditos', 'My credits'), catalogo: tr('Catálogo académico', 'Course catalog'), pagos: tr('Pagos y facturación', 'Payments and billing'), curso: tr('Mis cursos', 'My courses') });
 // Migas de pan en la barra superior.
 function renderCrumbs(route) {
     const names = sectionNames();
@@ -1619,6 +1625,7 @@ function render({ focus = false, refresh = true } = {}) {
     const items = library();
     const route = readRoute();
     followRoute(route);
+    if (route.view === 'pasaporte' && !hasPassport()) { route.view = 'progreso'; history.replaceState(null, '', '#progress'); }
     // El inicio de una organización es otro que el del campus personal, y «Mis cursos» de su equipo solo tiene los que le asignó.
     const teamHome = route.view === 'inicio' && space() ? organizationHome : null;
     const teamPart = teamHome ?? (inTeam() ? { cursos: organizationCourses, tareas: organizationLessons }[route.view] : null);
@@ -1685,6 +1692,7 @@ setupCreditsUI((earned) => { render(); if (earned > 0) creditsToast(earned); });
 
 // Varios logros a la vez salen en un solo aviso, para no tapar la pantalla.
 function announceBadges(items = library()) {
+    if (!hasPassport()) return; // se anotan y se avisan al volver al campus personal
     const { fresh } = badges(items);
     if (!fresh.length || !popsUp('creditos') || joinBadges(fresh)) return;
     whenLanguageReady(() => toast(`${esc(new Intl.ListFormat(lang()).format(fresh.map((badge) => t(badge.title))))}. <a href="#passport">${tr('Ver mi pasaporte', 'See my passport')}</a>`, {

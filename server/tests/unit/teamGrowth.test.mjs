@@ -2,12 +2,12 @@
 // las consultas y medidas de los pilotos.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { automaticReminders, dueReminder, finishStays } from '../../src/services/TeamGrowthService.js';
+import { announceManuals, automaticReminders, dueReminder, finishStays } from '../../src/services/TeamGrowthService.js';
 import { changeOf } from '../../src/services/PilotService.js';
 import { lowUse, refreshOn } from '../../../site/js/team-rules.js';
 import { addDays } from '../../../site/js/coursework-rules.js';
 import { schoolToday } from '../../src/lib/courseSale.js';
-import { api, inbox, one, run, school, send, PDF } from '../support/coursework.mjs';
+import { all, api, inbox, one, run, school, send, PDF, PNG } from '../support/coursework.mjs';
 import { seed } from '../support/fakes.mjs';
 
 const PANEL = '/api/admin/organizations';
@@ -153,7 +153,7 @@ test('sedes y último día: se asignan, y al pasar el día la persona sale y con
     assert.deepEqual((await seen()).sites, []);
 });
 
-test('plan del año y manuales: metas por trimestre, enlaces seguros y quién leyó', async () => {
+test('plan del año: metas por trimestre', async () => {
     const { dora, seen, call, path } = await camp();
     const { id } = await dora('POST', '/goals', { quarter: '2027-1', title: 'Preparar a consejeros nuevos' });
     assert.equal((await dora('POST', '/goals', { quarter: '2027-5', title: 'No existe' })).status, 400);
@@ -161,13 +161,61 @@ test('plan del año y manuales: metas por trimestre, enlaces seguros y quién le
     assert.ok((await seen()).goals[0].doneAt);
     await dora('DELETE', `/goals/${id}`);
     assert.deepEqual((await seen()).goals, []);
-    for (const url of ['javascript:alert(1)', 'http://a.test/x', 'manual']) assert.equal((await dora('POST', '/manuals', { title: 'Manual', url })).status, 400, url);
-    const manual = await dora('POST', '/manuals', { title: 'Manual del personal', url: 'https://a.test/manual.pdf', course: 'campo' });
-    assert.equal((await seen('luz')).manuals[0].read, false);
-    await call('luz', 'PUT', `${path}/manuals/${manual.id}/read`, {});
+});
+
+test('manuales: se suben en PDF o Word, se publican hoy o un día, y el equipo solo ve y descarga los publicados', async () => {
+    const { env, dora, seen, call, path, other } = await camp();
+    const add = (title, name, body = PDF, more = '') => dora('POST', `/manuals?title=${encodeURIComponent(title)}&filename=${encodeURIComponent(name)}${more}`, body);
+    const notices = async () => (await inbox(env, 'luz')).filter((row) => /publicó un manual/.test(row.title_es));
+    assert.equal((await add('Hoja', 'hoja.xlsx')).status, 400, 'no es PDF ni Word');
+    assert.equal((await add('Foto', 'foto.pdf', PNG)).status, 400, 'el contenido no es de un PDF');
+    assert.equal((await add('x', 'x.pdf')).status, 400);
+    assert.equal((await add('Viejo', 'viejo.pdf', PDF, `&publish_on=${today}`)).status, 400, 'el día ya llegó');
+    assert.equal((await call('luz', 'POST', `${path}/manuals?title=Manual&filename=a.pdf`, PDF)).status, 403);
+    // Publicado hoy: se ve, se avisa una vez y se descarga.
+    const { id } = await add('Manual del personal', 'manual personal.pdf');
+    const [own] = (await seen('luz')).manuals;
+    assert.deepEqual([own.title, own.file.name, own.read, own.readers], ['Manual del personal', 'manual personal.pdf', false, undefined], 'el equipo no ve quién leyó');
+    assert.equal((await notices()).length, 1);
+    const file = await send(env, 'luz', 'GET', own.url);
+    assert.equal(file.status, 200);
+    assert.match(file.headers.get('Content-Disposition'), /^attachment/);
+    assert.equal((await send(env, 'eva', 'GET', own.url)).status, 404, 'otra organización');
+    await call('luz', 'PUT', `${path}/manuals/${id}/read`, {});
     assert.equal((await seen('luz')).manuals[0].read, true);
-    assert.equal((await seen('luz')).manuals[0].readers, undefined, 'el equipo no ve quién leyó');
     assert.deepEqual((await seen()).manuals[0].readers, ['luz']);
+    // Programado: solo quien dirige.
+    const soon = addDays(today, 5);
+    const later = await add('Manual de cocina', 'cocina.pdf', PDF, `&publish_on=${soon}`);
+    const url = `/api/manual-files/${later.id}`;
+    assert.deepEqual((await seen()).manuals.map((row) => [row.title, row.published, row.publishOn]), [['Manual de cocina', false, soon], ['Manual del personal', true, today]]);
+    assert.equal((await seen('luz')).manuals.length, 1);
+    assert.equal((await send(env, 'luz', 'GET', url)).status, 404);
+    assert.equal((await send(env, 'dora', 'GET', url)).status, 200);
+    assert.equal((await call('luz', 'PUT', `${path}/manuals/${later.id}/read`, {})).status, 404);
+    // La vista previa: el mismo permiso, solo dentro del sitio, y solo en PDF.
+    assert.equal((await send(env, 'luz', 'GET', `${url}?view=1`)).status, 404);
+    const look = await send(env, 'dora', 'GET', `${url}?view=1`);
+    assert.deepEqual(['Content-Type', 'Content-Disposition', 'X-Frame-Options', 'Content-Security-Policy'].map((name) => look.headers.get(name)), ['application/pdf', 'inline', 'SAMEORIGIN', "frame-ancestors 'self'"]);
+    assert.match((await send(env, 'dora', 'GET', url)).headers.get('Content-Disposition'), /^attachment/);
+    await announceManuals(env);
+    assert.equal((await notices()).length, 1, 'todavía no toca');
+    await announceManuals(env, soon); await announceManuals(env, soon);
+    assert.equal((await notices()).length, 2, 'el día en que se publica, una sola vez');
+    // Se publica antes, y se deja para después.
+    assert.equal((await dora('PUT', `/manuals/${later.id}`, { publish_on: null })).ok, true);
+    assert.equal((await seen('luz')).manuals.length, 2);
+    await dora('PUT', `/manuals/${later.id}`, { publish_on: soon });
+    assert.equal((await seen('luz')).manuals.length, 1);
+    assert.equal((await call('eva', 'PUT', `/api/me/organizations/${other}/manuals/${id}`, { publish_on: null })).status, 404);
+    // Al borrarlo, su archivo queda por borrar; el que se conserva, no.
+    const trash = async () => (await all(env, 'SELECT key FROM file_trash')).map((row) => row.key).filter((key) => key.startsWith('manuals/'));
+    assert.deepEqual(await trash(), []);
+    await dora('DELETE', `/manuals/${id}`);
+    assert.equal((await trash()).length, 1);
+    // Un enlace de antes sigue sirviendo.
+    await run(env, "INSERT INTO organization_manuals (id, organization_id, title, url, created_at) SELECT 'viejo', id, 'De antes', 'https://a.test/m.pdf', '2026-01-01' FROM organizations WHERE id = ?", path.split('/').pop());
+    assert.deepEqual((await seen('luz')).manuals.map((row) => [row.url, row.file]), [['https://a.test/m.pdf', null]]);
 });
 
 test('temporada siguiente: corre las fechas los mismos días y deja la lista sin marcar', async () => {

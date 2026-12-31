@@ -9,7 +9,7 @@ import { backend, findCourse } from './data.js';
 import { photoAttrs } from './photos.js';
 import { ask } from './ask.js';
 import { plateState } from './campus-plate.js';
-import { inTeam } from './campus-space.js';
+import { hasPassport, inTeam } from './campus-space.js';
 import { extraDates } from './campus-dates.js';
 import { day, signInHref } from './campus-kit.js';
 import { work, onWork, startCoursework, loadWork, pendingWork, workHere, courseWork, courseSections, titleOf, courseTitle, openTask, taskOf, closeTask, retrySave, submitTask } from './coursework.js';
@@ -120,7 +120,7 @@ function paintList() {
     patch(part('summary'), esc(summaryText()));
     patch(part('filters'), filtersHtml());
     patch(part('list'), listBody());
-    patch(part('note'), work.phase === 'ready' && workHere().length ? tr('Los quizzes son exámenes: hay que aprobarlos para el certificado y el sello del pasaporte. Las demás tareas son para practicar.', 'Quizzes are exams: you need to pass them for your certificate and passport stamp. Other assignments are for practice.') : '');
+    patch(part('note'), work.phase === 'ready' && workHere().length ? !hasPassport() ? tr('Los quizzes son exámenes: hay que aprobarlos para el certificado. Las demás tareas son para practicar.', 'Quizzes are exams: you need to pass them for your certificate. Other assignments are for practice.') : tr('Los quizzes son exámenes: hay que aprobarlos para el certificado y el sello del pasaporte. Las demás tareas son para practicar.', 'Quizzes are exams: you need to pass them for your certificate and passport stamp. Other assignments are for practice.') : '');
 }
 
 // ---------- #assignment/<id> ----------

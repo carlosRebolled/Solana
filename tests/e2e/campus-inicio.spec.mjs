@@ -161,7 +161,7 @@ test('el chat tiene su carril: el botón no queda encima del contenido en el esc
         const [button, box] = await Promise.all([page.locator('.chat-launcher').boundingBox(), page.locator('.campus-hello').boundingBox()]);
         expect(box.x + box.width).toBeLessThanOrEqual(button.x);
     }
-    await expect(page.locator('.chat-launcher')).toHaveAccessibleName(/Chat con el equipo/);
+    await expect(page.locator('.chat-launcher')).toHaveAccessibleName(/Chat con Solara/);
 });
 
 test.describe('buscador', () => {

@@ -25,8 +25,9 @@ export const KINDS = {
     launch: ['book', () => tr('Abre el curso', 'Course opens'), 'courses', 'course'], estimate: ['clock', () => tr('Fecha estimada', 'Estimated date'), 'courses', 'course'],
     enrolled: ['cap', () => tr('Matrícula', 'Enrollment'), 'courses', 'course'], certificate: ['award', () => tr('Certificado', 'Certificate'), 'courses', 'course'],
     team: ['megaphone', () => tr('Aviso del equipo', 'Team notice'), 'team', 'notice'],
+    teamnote: ['notes', () => tr('Nota del equipo', 'Team note'), 'team', 'sand'], teamevent: ['calendar', () => tr('Evento del equipo', 'Team event'), 'team', 'sage'], teamcall: ['call', () => tr('Llamada del equipo', 'Team call'), 'calls', 'sky'],
     plan: ['flag', () => tr('Tu plan de estudio', 'Your study plan'), 'plan', 'plan'], goal: ['target', () => tr('Tu meta', 'Your goal'), 'plan', 'plan'],
-    assignment: ['task', () => tr('Entrega de tarea', 'Assignment due'), 'tasks', 'coral'], ready: ['flag', () => tr('Lista de preparación', 'Preparation checklist'), 'tasks', 'coral'], lesson: ['book', () => tr('Clase por ver', 'Lesson to watch'), 'tasks', 'coral'], due: ['flag', () => tr('Fecha límite del curso', 'Course due date'), 'tasks', 'coral'], call: ['call', () => tr('Llamada con el equipo', 'Call with the team'), 'calls', 'sky'],
+    assignment: ['task', () => tr('Entrega de tarea', 'Assignment due'), 'tasks', 'coral'], ready: ['task', () => tr('Tarea del equipo', 'Team task'), 'tasks', 'coral'], lesson: ['book', () => tr('Clase por ver', 'Lesson to watch'), 'tasks', 'coral'], due: ['flag', () => tr('Fecha de fin del curso', 'Course end date'), 'tasks', 'coral'], call: ['call', () => tr('Llamada con el equipo', 'Call with the team'), 'calls', 'sky'],
     note: ['notes', () => tr('Nota', 'Note'), 'mine', 'sand'], event: ['calendar', () => tr('Evento', 'Event'), 'mine', 'sage'], todo: ['todo', () => tr('Pendiente', 'To-do'), 'mine', 'lilac'],
     outing: ['outing', () => tr('Salida de campo', 'Field outing'), 'mine', 'sage']
 };
@@ -73,7 +74,7 @@ const goLabel = (event) => (event.kind === 'plan' ? tr('Ir a clases', 'Go to les
 const openLink = (event, brief) => (!event.href ? '' : brief ? `<a class="campus-icon-btn" href="${esc(event.href)}" title="${goLabel(event)}" aria-label="${goLabel(event)} ${esc(event.title)}">${icon('chevronRight')}</a>`
     : `<a class="campus-more" href="${esc(event.href)}">${goLabel(event)}<span class="sr-only"> ${esc(event.title)}</span></a>`);
 // Entrar a la llamada: solo si el equipo ya puso la dirección, es segura y la llamada no terminó.
-const joinLink = (event) => (event.kind === 'call' && /^https:\/\//.test(event.link ?? '') && (event.end ?? new Date(event.at?.getTime() + 36e5)) > new Date()
+const joinLink = (event) => (['call', 'teamcall'].includes(event.kind) && /^https:\/\//.test(event.link ?? '') && (event.end ?? new Date(event.at?.getTime() + 36e5)) > new Date()
     ? `<a class="btn btn-primary btn-small" href="${esc(event.link)}" target="_blank" rel="noopener noreferrer">${tr('Entrar', 'Join')}<span class="sr-only">: ${esc(event.title)} (${tr('se abre en otra pestaña', 'opens in a new tab')})</span></a>` : '');
 
 export function row(event, { brief = false, when = '', courseTitle = () => '', exportable = false } = {}) {

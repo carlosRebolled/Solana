@@ -1,6 +1,5 @@
-// El chat del equipo con quien dirige y la lluvia de ideas, en los dos campus de la demostración.
+// El chat del equipo con quien dirige en los dos campus de la demostración.
 import { test, expect } from '@playwright/test';
-import { answerAsk } from './ask.mjs';
 import { mockServer } from './micampus-server.mjs';
 
 test.use({ locale: 'es-CR' });
@@ -53,51 +52,16 @@ test('chat: la persona escribe, quien dirige lo ve sin leer, contesta y le llega
     await expect(page.locator('.talk-line').last()).toContainText('Sí, de hule');
 });
 
-test('ideas: quien dirige publica, edita y cierra; el equipo comenta y solo cambia lo suyo', { tag: '@esencial' }, async ({ page }) => {
-    const answer = await answerAsk(page);
-    await start(page, 'demo-direccion');
-    await page.goto('/campus.html#ideas');
-    await page.getByRole('button', { name: 'Nueva idea' }).click();
-    await page.getByRole('button', { name: 'Publicar para el equipo' }).click();
-    await expect(page.locator('#talk-status')).toContainText('al menos 3 letras');
-    await page.locator('#idea-title').fill('Noche de talentos');
-    await page.locator('#idea-body').fill('¿Qué número harían?');
-    await page.getByRole('button', { name: 'Publicar para el equipo' }).click();
-    await expect(page.locator('.idea-card').first()).toContainText('Noche de talentos');
-
-    await go(page, 'demo-equipo');
-    await nav(page, 'ideas').click();
-    await expect(page.getByRole('button', { name: 'Nueva idea' })).toHaveCount(0);
-    await page.locator('.idea-card', { hasText: 'Noche de talentos' }).click();
-    await expect(page.locator('[data-idea-edit], [data-idea-delete]')).toHaveCount(0);
-    await page.locator('#talk-text').fill('Magia');
-    await page.getByRole('button', { name: 'Comentar' }).click();
-    const mine = page.locator('.idea-comment', { hasText: 'Tú' });
-    await expect(mine).toContainText('Magia');
-    await mine.getByRole('button', { name: /^Editar/ }).click();
-    await page.locator('#comment-text').fill('Magia con cartas');
-    await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-    await expect(mine).toContainText('Magia con cartas');
-    await expect(mine).toContainText('editado');
-
-    await go(page, 'demo-direccion');
-    await nav(page, 'ideas').click();
-    await page.locator('.idea-card', { hasText: 'Noche de talentos' }).click();
-    await page.locator('[data-idea-edit]').click();
-    await page.locator('#idea-title').fill('Noche de talentos y fogata');
-    await page.getByRole('button', { name: 'Guardar cambios' }).click();
-    await expect(page.locator('#view-title')).toHaveText('Noche de talentos y fogata');
-    await page.getByRole('button', { name: 'Cerrar comentarios' }).click();
-    await expect(page.locator('[data-talk-form]')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Volver a abrir' }).click();
-    await expect(page.locator('[data-talk-form]')).toHaveCount(1);
-    // Puede borrar el comentario de otra persona, pero no cambiarlo.
-    await expect(page.locator('[data-comment-edit]')).toHaveCount(0);
-    await page.locator('[data-comment-delete]').click();
-    await expect(page.locator('.idea-comment')).toHaveCount(0);
-    await page.locator('[data-idea-delete]').click();
-    await expect(page.locator('.idea-card', { hasText: 'Noche de talentos' })).toHaveCount(0);
-    expect(answer.asked).toHaveLength(2);
+test('la lluvia de ideas ya no está en ningún menú; un aviso de antes abre el chat', async ({ page }) => {
+    await start(page, 'demo-equipo');
+    for (const [space, title] of [['demo-equipo', 'Chat con el director'], ['demo-direccion', 'Chat con tu equipo']]) {
+        await page.goto('/campus.html#home');
+        await go(page, space);
+        await expect(page.locator('[data-view="ideas"]')).toHaveCount(0);
+        await page.evaluate((id) => { location.hash = `#ideas/${id}/una-idea`; }, space);
+        await expect(page.locator('#view-title')).toHaveText(title);
+        await expect(page.locator('#campus-main')).not.toContainText('ya no está en tu equipo');
+    }
 });
 
 test('en el celular se ve la lista o la conversación, y nada se sale', async ({ page }) => {
@@ -112,10 +76,6 @@ test('en el celular se ve la lista o la conversación, y nada se sale', async ({
     expect(await overflow(page)).toBeLessThanOrEqual(1);
     await page.getByRole('link', { name: 'Todas las personas' }).click();
     await expect(page.locator('.talk-side')).toBeVisible();
-    await page.goto('/campus.html#ideas');
-    await page.locator('.idea-card').first().click();
-    await expect(page.locator('#talk-text')).toBeVisible();
-    expect(await overflow(page)).toBeLessThanOrEqual(1);
 });
 
 test('en el celular el menú se ve igual en los tres campus, y ninguna sección de quien dirige se sale', async ({ page }) => {
@@ -135,7 +95,7 @@ test('en el celular el menú se ve igual en los tres campus, y ninguna sección 
         await page.locator('#campus-side-close').click();
     }
     expect(new Set(looks).size, looks.join('\n')).toBe(1);
-    for (const section of ['home', 'students', 'grades', 'assign', 'lesson-calendar', 'team-certificates', 'skills', 'report', 'positions', 'year-plan', 'checklist', 'handbooks', 'team-notices', 'advice', 'organization']) {
+    for (const section of ['home', 'students', 'grades', 'assign', 'lesson-calendar', 'team-certificates', 'skills', 'report', 'handbooks', 'team-notices', 'advice', 'organization']) {
         await page.goto(`/campus.html#${section}`);
         await expect(page.locator('#org-body > *').first()).toBeVisible();
         expect(await overflow(page), section).toBeLessThanOrEqual(1);
@@ -157,4 +117,45 @@ test('el fondo de los chats: el dibujo carga y cambia de color con cada modo', a
         seen.add(look.color);
     }
     expect(seen.size).toBe(4);
+});
+
+test('el pasaporte es solo del campus personal: en el del equipo no hay pestaña, sellos ni dirección', async ({ page }) => {
+    await page.addInitScript(() => { localStorage.setItem('solara-demo-session', '{"account":"demo"}'); localStorage.setItem('solara-referral-off', '1'); if (!localStorage.getItem('solara-campus-space')) localStorage.setItem('solara-campus-space', 'demo-equipo'); });
+    await page.goto('/campus.html#passport');
+    await expect(page).toHaveURL(/#progress$/);
+    await expect(page.locator('.hub-tabs a')).toHaveText(['Progreso', 'Historial', 'Certificados']);
+    await expect(page.locator('#campus-main')).not.toContainText(/pasaporte|sellos|logros/i);
+    await page.evaluate(() => localStorage.setItem('solara-campus-space', 'personal'));
+    await page.goto('/campus.html?otra#passport');
+    await expect(page).toHaveURL(/#passport$/);
+    await expect(page.locator('.hub-tabs a')).toHaveText(['Progreso', 'Pasaporte', 'Historial', 'Certificados']);
+});
+
+test('quien dirige pone cuándo abre y cierra un curso, y cerrado no lo ve nadie del equipo', async ({ page }) => {
+    await page.addInitScript(() => { localStorage.setItem('solara-demo-session', '{"account":"demo"}'); localStorage.setItem('solara-referral-off', '1'); localStorage.setItem('solara-campus-space', 'demo-direccion'); });
+    await page.goto('/campus.html#assign');
+    await expect(page.locator('[data-course="biodiversidad"] .dir-window')).toContainText('Abre en 10 días · cierra en 20 días');
+    await page.locator('[data-org-assign="sendero"]').click();
+    const [opens, closes] = ['#org-opens', '#org-due'].map((id) => page.locator(id));
+    await expect(page.locator('#org-assign input[type="date"]')).toHaveCount(2);
+    // Unas fechas al revés no se guardan.
+    await page.locator('[data-due-for="opens"][data-due-in="20"]').click();
+    await page.locator('[data-due-for="due"][data-due-in="10"]').click();
+    await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+    await expect(page.locator('#org-assign-status')).toHaveText('La fecha de fin tiene que ser igual o posterior a la de inicio.');
+    await page.locator('[data-due-for="opens"][data-due-in="10"]').click();
+    await page.locator('[data-due-for="due"][data-due-in="20"]').click();
+    await expect(page.locator('#org-window')).toContainText('Abre en 10 días · cierra en 20 días');
+    expect(await opens.inputValue() < await closes.inputValue()).toBe(true);
+    await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+    await expect(page.locator('[data-course="sendero"] .dir-window')).toContainText('Todavía no abre');
+    // En el campus del equipo se ve cuándo abre, pero no se puede entrar.
+    await page.getByRole('combobox', { name: 'Estás en' }).selectOption('demo-equipo');
+    await page.evaluate(() => { location.hash = '#courses'; });
+    const stop = page.locator('.learn-stop', { has: page.locator('[data-course="sendero"]') });
+    await expect(stop).toContainText('Abre en 10 días');
+    await expect(stop.locator('a[href^="#course/"]')).toHaveCount(0);
+    await page.evaluate(() => { location.hash = '#course/sendero/1'; });
+    await expect(page.locator('#campus-main')).toContainText('Tu equipo abre este curso el');
+    await expect(page.locator('#campus-main video')).toHaveCount(0);
 });

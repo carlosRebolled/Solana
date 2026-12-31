@@ -1,4 +1,4 @@
-// Campus: «Agenda una llamada» en la sección #chat y «Preguntas rápidas» dentro del cuadro de texto. Con el servidor simulado se
+// Campus: «Agenda una llamada» en la sección #chat. Con el servidor simulado se
 // revisa lo que se le pide y cómo se muestra lo que contesta; el recorrido con el panel corre en la demostración, en dos pestañas.
 import { test, expect } from '@playwright/test';
 import { mockServer, owned, student } from './micampus-server.mjs';
@@ -34,7 +34,6 @@ async function openCampus(page, state = {}, hash = '#chat') {
 const card = (page) => page.locator('#call-card');
 const title = (page) => card(page).locator('#call-title');
 const text = (page) => page.locator('#chat-text');
-const list = (page) => page.locator('#chat-quick-list');
 
 // ── La tarjeta ─────────────────────────────────────────────────────────────────
 
@@ -245,45 +244,12 @@ test('demostración: se pide en el campus, se confirma en el panel y el campus l
     await expect(card(page).getByRole('link', { name: /Entrar a la llamada/ })).toBeVisible();
 });
 
-// ── Preguntas rápidas ──────────────────────────────────────────────────────────
-
-test('preguntas rápidas: el botón abre los cinco temas, se eligen con flechas y Enter, y Escape solo cierra la lista', async ({ page }) => {
-    await openCampus(page, {}, '');
-    await page.locator('.chat-launcher').click();
-    const button = page.getByRole('button', { name: 'Preguntas rápidas' });
-    await expect(list(page)).toBeHidden();
-    await button.click();
-    await expect(list(page).getByRole('option')).toHaveCount(5);
-    await expect(button).toHaveAttribute('aria-expanded', 'true');
-    await page.keyboard.press('Escape');
-    await expect(list(page)).toBeHidden();
-    await expect(page.locator('#chat-panel')).toBeVisible();
-    await button.click();
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Enter');
-    await expect(list(page)).toBeHidden();
-    await expect(text(page)).toHaveValue('Tengo una pregunta sobre un pago o una factura: ');
-    await expect(text(page)).toBeFocused();
-    await expect(page.locator('.chat-item')).toHaveCount(0);
-});
-
-test('preguntas rápidas: al escribir salen los temas parecidos, sin acentos ni idioma, y Enter sigue enviando', async ({ page }) => {
+test('el chat ya no trae «Preguntas rápidas»: al escribir no sale ninguna lista y Enter envía', async ({ page }) => {
     const calls = await openCampus(page);
-    for (const [typed, found] of [['pag', ['Pagos y facturas']], ['cert', ['Mi certificado']], ['mi contraseña', ['Mi cuenta']], ['invoice', ['Pagos y facturas']]]) {
-        await text(page).fill(typed);
-        await expect(list(page).getByRole('option')).toHaveText(found);
-    }
-    await text(page).fill('hola');
-    await expect(list(page)).toBeHidden();
-    await text(page).fill('no puedo ver bien mi curso');
-    await expect(list(page)).toBeHidden();
-    await text(page).fill('cert');
-    await list(page).getByRole('option').click();
-    await expect(text(page)).not.toHaveValue(/cert$/);
     await text(page).fill('pago');
-    await expect(list(page)).toBeVisible();
+    await expect(page.locator('#campus-main')).not.toContainText('Preguntas rápidas');
+    await expect(page.getByRole('listbox')).toHaveCount(0);
     await page.keyboard.press('Enter');
-    await expect(list(page)).toBeHidden();
     await expect(page.locator('.chat-item')).toHaveCount(1);
     await expect.poll(() => calls.messages).toEqual(['pago']);
 });

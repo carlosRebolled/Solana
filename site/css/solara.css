@@ -516,28 +516,6 @@ html:root .rw-card .rw-later:hover { color: var(--d-text); }
 html:root .rw-dialog { box-sizing: border-box; width: min(560px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow: auto; border: 0; border-radius: 28px; background: transparent; color: var(--d-text); }
 html:root .rw-dialog::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(3px); }
 html:root .rw-dialog .rw-card { box-shadow: var(--d-shadow); }
-/* La ventana de la portada: el grabado a la izquierda y el texto a la derecha. En pantallas angostas, el grabado es una franja arriba. */
-html:root .rw-dialog:has(.has-art) { width: min(820px, calc(100vw - 32px)); outline: none; }
-html:root .rw-card.has-art { display: grid; grid-template-columns: 17.5rem minmax(0, 1fr); gap: 0; padding: 0; overflow: hidden; border-color: var(--d-line-strong); border-radius: 24px; background: var(--d-card); }
-html:root .rw-art { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; }
-html:root .rw-body { display: flex; flex-direction: column; min-width: 0; padding: 36px 36px 22px; }
-html:root .rw-body > p { margin: 0; }
-html:root .rw-over { color: var(--d-accent); font: 600 0.8125rem/1.4 var(--d-font); }
-html:root .rw-card.has-art .rw-title { max-width: none; margin: 4px 48px 0 0; font: 400 2.125rem/1.12 var(--d-font-title); }
-html:root .rw-card.has-art .rw-sub { max-width: none; margin-top: 6px; }
-html:root .rw-card.has-art .rw-steps { gap: 0; margin: 18px 0; }
-html:root .rw-card.has-art .rw-steps li { gap: 14px; padding: 11px 0; border-top: 1px solid var(--d-line); font-size: 0.9375rem; }
-html:root .rw-card.has-art .rw-steps li:last-child { border-bottom: 1px solid var(--d-line); }
-html:root .rw-card.has-art .rw-steps .rw-icon { width: 20px; height: 20px; color: var(--d-accent); }
-html:root .rw-card.has-art .rw-label { margin-bottom: 8px; color: var(--d-text); font: 600 0.875rem/1.4 var(--d-font); }
-html:root .rw-card.has-art .rw-link { min-height: 0; padding: 0; border-radius: 0; background: none; }
-html:root .rw-card.has-art .rw-link .rw-icon { display: none; }
-html:root .rw-card.has-art .rw-link .rw-url { box-sizing: border-box; min-height: 46px; padding: 0 14px; border: 1px solid var(--d-field-line); border-radius: 12px; background: var(--d-field); font: 400 0.9375rem/44px var(--d-font); }
-html:root .rw-card.has-art .rw-link.is-locked .rw-url { min-height: 0; padding: 0; border: 0; background: none; line-height: 1.4; }
-html:root .rw-card.has-art .rw-button { min-height: 46px; }
-html:root .rw-card.has-art .rw-copied { margin-top: 8px; }
-html:root .rw-card.has-art .rw-fine { margin-top: 14px; }
-html:root .rw-card.has-art .rw-later { margin-top: 8px; min-height: 40px; }
 html:root .rw-close { position: absolute; top: 14px; right: 14px; z-index: 2; display: grid; place-items: center; width: 40px; height: 40px; margin: 0; padding: 0; border: 1px solid var(--d-line-strong); border-radius: 50%; background: var(--d-alt); color: var(--d-text); font-size: 1rem; cursor: pointer; }
 html:root .rw-close:hover { border-color: var(--d-accent); }
 @media (prefers-reduced-motion: no-preference) {

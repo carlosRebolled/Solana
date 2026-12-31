@@ -186,7 +186,7 @@ test('chat: la respuesta llega sola, con «escribiendo…» y el estado de verda
 test('chat: con la ventana cerrada, el botón cuenta lo que falta por leer y un aviso deja abrirla', async ({ page }) => {
     const { chat } = await openCampus(page, '', { messages: [team(1, 'Primera respuesta'), team(2, 'Segunda respuesta')] });
     await expect(launcher(page).locator('.chat-badge')).toHaveText('2');
-    await expect(launcher(page)).toHaveAccessibleName('Chat con el equipo, 2 mensajes sin leer');
+    await expect(launcher(page)).toHaveAccessibleName('Chat con Solara, 2 mensajes sin leer');
     await expect(page.locator('.campus-toast')).toHaveCount(0); // lo de antes no se avisa al entrar
     chat.messages.push(team(3, 'Tercera respuesta'));
     await page.evaluate(() => import('./js/backend.js').then((module) => module.refreshAccount()));
@@ -376,12 +376,12 @@ test('chat: la ventana no tapa la barra de arriba, Escape devuelve el foco y se 
 
 test('chat: la sección #chat muestra la conversación en grande, con qué esperar, y sin la ventana encima', async ({ page }) => {
     await openCampus(page, '#chat');
-    await expect(page.locator('#view-title')).toHaveText('Chat con el equipo');
+    await expect(page.locator('#view-title')).toHaveText('Chat con Solara');
     await expect(page.locator('#chat-slot #chat-text')).toBeVisible();
     await expect(launcher(page)).toBeHidden();
     await expect(panel(page)).toBeHidden();
     await expect(page.locator('.chat-side #call-card')).toContainText('Agenda una llamada'); // la tarjeta, en tests/e2e/llamadas.spec.mjs
-    await expect(page.locator('.chat-side')).not.toContainText('Preguntas rápidas'); // ahora van dentro del cuadro de texto
+    await expect(page.locator('#campus-main')).not.toContainText('Preguntas rápidas');
     await expect(page.locator('[data-chat-topic]:visible')).toHaveCount(5); // en la conversación vacía
     await expect(page.locator('.chat-side')).toContainText('Buscamos responder en dos días hábiles');
     await expect(page.locator('.chat-side a')).toHaveCount(0); // el enlace al panel es solo de la demostración
@@ -424,7 +424,7 @@ test('chat en un celular: en la barra de abajo está la sección, con el número
 test('chat en un celular, dentro de una clase: ocupa la pantalla, lo de atrás queda fuera y se cierra al ir a otra clase', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const { chat } = await openCampus(page, '#course/campo/2', { messages: [mine(1, 'Hola', { context: { type: 'lesson', id: 'campo', title: 'Fundamentos', lesson: 1 } })] });
-    await expect(launcher(page)).toHaveAccessibleName('Chat con el equipo');
+    await expect(launcher(page)).toHaveAccessibleName('Chat con Solara');
     await launcher(page).click();
     await expect.poll(() => panel(page).boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });
     await expect(panel(page)).toHaveAttribute('aria-modal', 'true');

@@ -1,6 +1,7 @@
 // Buscador del campus (la barra de arriba, y encima de la clase con «/» o la lupa del aula). Busca en lo propio (cursos,
 // clases, notas, marcas, guías, archivos y pedidos), en las secciones del campus y en el catálogo. Todo sale de datos
 // que ya están en la página: no se pide nada al servidor ni se guarda lo que se escribe.
+import { hasPassport } from './campus-space.js';
 import { campusAddress, campusRead } from './addresses.js';
 import { $, tr, t, esc, courseText } from './ui.js';
 import { courses, schools, isForSale, englishCourses } from './data.js';
@@ -27,7 +28,7 @@ const SECTIONS = {
     cursos: [() => tr('Los cursos de tu cuenta y los guardados', 'Courses in your account and saved ones'), 'clases lecciones guardados lessons classes saved bookmarks'],
     tareas: [() => tr('Quizzes, cuestionarios y trabajos de tus cursos', 'Quizzes, questionnaires and written work from your courses'), 'tareas pendientes quiz cuestionario trabajo entrega nota calificacion examen prueba assignments homework quiz questionnaire written work essay submission grade due test'],
     calendario: [() => tr('Notas, eventos, tareas, llamadas y plan de estudio', 'Notes, events, assignments, calls and study plan'), 'fechas nota evento pendiente recordar repetir semana mes notes events to-do reminders week month agenda horario plan meta recordatorio dates schedule agenda planner goal reminder deadline ics'],
-    progreso: [() => tr('Racha, meta semanal, días de estudio y logros', 'Streak, weekly goal, study days and achievements'), 'avance racha meta logros actividad estadisticas progress streak goal badges achievements activity stats'],
+    progreso: [() => (hasPassport() ? tr('Racha, meta semanal, días de estudio y logros', 'Streak, weekly goal, study days and achievements') : tr('Racha, meta semanal y días de estudio', 'Streak, weekly goal and study days')), 'avance racha meta logros actividad estadisticas progress streak goal badges achievements activity stats'],
     pasaporte: [() => tr('Los sellos que has ganado', 'The stamps you have earned'), 'sellos logros insignias stamps badges achievements passport'],
     salidas: [() => tr('Tus salidas de campo anotadas', 'Your recorded field outings'), 'salidas campo caminatas bitacora cuaderno registro observaciones outings hikes walks log trips field notebook record observations'],
     historial: [() => tr('Tus cursos con fechas, y tu constancia', 'Your courses with dates, and your letter'), 'constancia carta expediente historial matricula transcript letter record proof enrollment'],
@@ -37,20 +38,16 @@ const SECTIONS = {
     favoritos: [() => tr('Cursos y artículos con corazón', 'Courses and articles you liked'), 'corazon gustan likes heart liked wishlist'],
     notas: [() => tr('Tu cuaderno y las marcas de los videos', 'Your notebook and video marks'), 'apuntes libreta marcas notes notebook marks bookmarks'],
     chat: [() => tr('Pregunta lo que necesites', 'Ask whatever you need'), 'ayuda soporte contacto pregunta mensaje equipo llamada llamar agendar videollamada telefono help support contact question message team call schedule video phone'],
-    estudiantes: [() => tr('Cómo va cada persona de tu equipo', 'How each person on your team is doing'), 'estudiantes alumnos equipo personal avance atrasados students staff progress overdue'],
+    estudiantes: [() => tr('Cómo va cada persona de tu equipo', 'How each person on your team is doing'), 'estudiantes alumnos equipo personal avance atrasados temporal voluntario ultimo dia students staff progress overdue temporary volunteer last day'],
     calificaciones: [() => tr('Las notas de tu equipo por curso', 'Your team’s grades by course'), 'notas calificaciones promedio examenes grades scores average exams'],
-    fechas: [() => tr('Qué día toca ver cada clase', 'When each lesson is due'), 'calendario clases fechas videos programar calendar lessons dates videos schedule'],
+    fechas: [() => tr('Clases, tareas, notas, eventos y llamadas del equipo', 'The team’s lessons, tasks, notes, events and calls'), 'calendario clases fechas videos programar tareas notas eventos llamadas entregar lista preparacion pendientes llegada calendar lessons dates schedule tasks notes events calls checklist preparation arrival'],
     asignaciones: [() => tr('Quién toma cada curso y para cuándo', 'Who takes each course and by when'), 'asignar cursos fecha limite assign courses due date'],
     diplomas: [() => tr('Los certificados de tu equipo', 'Your team’s certificates'), 'certificados diplomas folio certificates verify'],
     avisos: [() => tr('Escribe a tu equipo y mira quién lo leyó', 'Write to your team and see who read it'), 'avisos anuncios mensajes comunicados equipo enterado notices announcements messages team read'],
     mensajes: [() => tr('Mensajes entre cada persona y quien dirige', 'Messages between each person and the director'), 'chat mensajes escribir director equipo organizador messages write director team'],
-    ideas: [() => tr('Temas para que todo el equipo comente', 'Topics for the whole team to comment on'), 'ideas lluvia propuestas comentarios publicar foro brainstorm proposals comments post forum'],
     asesoria: [() => tr('Consultas y trabajos a la medida', 'Questions and custom work'), 'asesoria consulta pregunta duda solara trabajo medida advice question custom work consulting'],
-    preparacion: [() => tr('Lo que tu equipo debe tener listo', 'What your team needs to have ready'), 'lista preparacion pendientes tareas llegada temporada checklist preparation tasks ready arrival season'],
-    puestos: [() => tr('Puestos, sedes y los cursos de cada uno', 'Positions, sites and the courses for each'), 'puesto rol cargo sede area departamento temporal voluntario position role job site department temporary volunteer'],
-    plan: [() => tr('Metas, recordatorios y la temporada siguiente', 'Goals, reminders and next season'), 'plan anual metas trimestre temporada recordatorios sugerencias annual year goals quarter season reminders suggestions'],
     manuales: [() => tr('Los manuales de tu campamento y quién los leyó', 'Your camp’s handbooks and who has read them'), 'manual procedimiento documento leer handbook procedure sop document read'],
-    competencias: [() => tr('Qué cubre cada persona y el resumen para donantes', 'What each person covers and the summary for donors'), 'competencias habilidades impacto donantes junta repaso skills impact donors board refresher'],
+    competencias: [() => tr('Qué cubre cada persona y el resumen para donantes', 'What each person covers and the summary for donors'), 'competencias habilidades impacto donantes junta skills impact donors board'],
     informe: [() => tr('Quién va bien, quién necesita ayuda y qué hacer', 'Who is doing well, who needs help and what to do'), 'informe reporte resumen historial descargar pdf excel report summary history download record'],
     organizacion: [() => tr('Tu equipo y sus invitaciones', 'Your team and its invitations'), 'organizacion campamento equipo empleados invitar asientos director organization camp team staff invite seats'],
     perfil: [() => tr('Nombre, foto, correo, contraseña y sesiones', 'Name, photo, email, password and sessions'), 'cuenta contrasena clave correo foto nombre sesiones idioma datos account password email photo picture name sessions settings delete privacy'],

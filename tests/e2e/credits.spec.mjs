@@ -3,7 +3,7 @@
 import { test, expect } from '@playwright/test';
 
 const origin = `http://127.0.0.1:${process.env.SITE_TEST_PORT ?? 8875}`;
-const fresh = { cookies: [], origins: [{ origin, localStorage: [{ name: 'solara-language', value: '["es"]' }, { name: 'solara-referral-visits', value: '9' }] }] };
+const fresh = { cookies: [], origins: [{ origin, localStorage: [{ name: 'solara-language', value: '["es"]' }, { name: 'solara-referral-visits', value: '3' }] }] };
 const demo = (extra = []) => ({ cookies: [], origins: [{ origin, localStorage: [
     { name: 'solara-language', value: '["es"]' }, { name: 'solara-referral-off', value: 'pruebas' },
     { name: 'solara-demo-session', value: JSON.stringify({ account: 'demo' }) }, ...extra
@@ -12,32 +12,33 @@ const demo = (extra = []) => ({ cookies: [], origins: [{ origin, localStorage: [
 test.describe('ventana «Invita y gana» de la portada', () => {
     test.use({ storageState: fresh });
 
-    test('aparece 1 de cada 10 cargas y nunca en la primera; explica cómo funciona y se cierra con «Ahora no»', async ({ page }) => {
+    test('aparece a la 4.ª carga y en las siguientes hasta cerrarla; después vuelve a contar 4', async ({ page }) => {
         await page.goto('/');
         const dialog = page.locator('#referral-dialog');
         await expect(dialog).toBeVisible({ timeout: 4000 });
         await expect(dialog.getByRole('heading', { name: 'Invita y gana' })).toBeVisible();
         await expect(dialog).toContainText('Gana 500+ créditos');
-        // Ningún botón sale marcado al abrirse: el foco está en la ventana.
-        await expect(dialog).toBeFocused();
+        await expect(dialog.locator('.rw-hero .rw-mark')).toBeVisible();
         await expect(dialog).toContainText('Tu amigo recibe 500 créditos cuando compra su primer curso');
         await expect(dialog).toContainText('Tú recibes 500 créditos por cada amigo que compre');
         await expect(dialog).toContainText('No se pueden pasar a otra persona ni cambiar por dinero');
         // Sin sesión: se pide crear la cuenta para obtener el enlace.
         await expect(dialog.getByRole('link', { name: 'Obtener mi enlace' })).toHaveAttribute('href', './login.html');
+        // Sin cerrarla, vuelve a salir al recargar.
+        await page.reload();
+        await expect(dialog).toBeVisible({ timeout: 4000 });
         await dialog.getByRole('button', { name: 'Ahora no' }).click();
         await expect(dialog).toHaveCount(0);
-        // En la 11.ª no sale, ni en la primera de quien llega de nuevo; en la 20.ª vuelve a salir.
-        for (const before of ['10', '0']) {
-            await page.evaluate((value) => localStorage.setItem('solara-referral-visits', value), before);
+        // Al cerrarla se cuenta otra vez: no sale en las tres cargas siguientes y sí en la cuarta. Con la ✕, igual.
+        for (let load = 1; load <= 3; load += 1) {
             await page.reload();
-            await page.waitForTimeout(2500);
-            await expect(page.locator('#referral-dialog')).toHaveCount(0);
+            await page.waitForTimeout(2200);
+            await expect(dialog, `carga ${load}`).toHaveCount(0);
         }
-        await page.evaluate(() => localStorage.setItem('solara-referral-visits', '19'));
         await page.reload();
-        await expect(page.locator('#referral-dialog')).toBeVisible({ timeout: 4000 });
-        expect(await page.evaluate(() => localStorage.getItem('solara-referral-visits'))).toBe('20');
+        await expect(dialog).toBeVisible({ timeout: 4000 });
+        await dialog.getByRole('button', { name: 'Cerrar' }).click();
+        expect(await page.evaluate(() => localStorage.getItem('solara-referral-visits'))).toBe('0');
         // En otras páginas no sale.
         await page.goto('/catalog.html');
         await page.waitForTimeout(2500);
@@ -82,7 +83,7 @@ test.describe('con la cuenta de demostración', () => {
     test('la ventana muestra el enlace de invitación y lo copia', { tag: '@esencial' }, async ({ page, context }) => {
         await context.grantPermissions(['clipboard-read', 'clipboard-write']);
         await page.goto('/');
-        await page.evaluate(() => { localStorage.removeItem('solara-referral-off'); localStorage.setItem('solara-referral-visits', '9'); });
+        await page.evaluate(() => { localStorage.removeItem('solara-referral-off'); localStorage.setItem('solara-referral-visits', '3'); });
         await page.reload();
         const dialog = page.locator('#referral-dialog');
         await expect(dialog).toBeVisible({ timeout: 4000 });

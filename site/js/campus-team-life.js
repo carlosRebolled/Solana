@@ -37,7 +37,7 @@ const meter = (notice) => `<span class="org-meter" aria-hidden="true"><i style="
 // Para no empezar de cero: llenan el título y el mensaje, y lo que va entre corchetes se cambia.
 export const NOTICE_IDEAS = [
     [['Bienvenida', 'Welcome'], ['Te damos la bienvenida al equipo', 'Welcome to the team'], ['Nos alegra que estés aquí. Empieza por el primer curso de tu ruta y, si algo no se entiende, pide ayuda desde tu campus.', 'We’re glad you’re here. Start with the first course in your track and, if anything is unclear, ask for help from your campus.']],
-    [['Día de llegada', 'Arrival day'], ['Tu día de llegada', 'Your arrival day'], ['Te esperamos el [día] a las [hora] en [lugar]. Antes de llegar, revisa tu lista de preparación.', 'We’ll see you on [day] at [time] at [place]. Before you arrive, check your preparation checklist.']],
+    [['Día de llegada', 'Arrival day'], ['Tu día de llegada', 'Your arrival day'], ['Te esperamos el [día] a las [hora] en [lugar]. Antes de llegar, revisa tus tareas en el campus.', 'We’ll see you on [day] at [time] at [place]. Before you arrive, check your tasks on the campus.']],
     [['Reunión', 'Meeting'], ['Reunión del equipo', 'Team meeting'], ['Nos vemos el [día] a las [hora] en [lugar]. Vamos a hablar de [tema].', 'See you on [day] at [time] at [place]. We’ll talk about [topic].']]
 ];
 export function noticesView(org, draft, tools) {
@@ -102,12 +102,12 @@ export function openHelp({ track, courses, directors }, course, save) {
 export function openExtend({ track }, person, row, save) {
     const course = track.find((item) => item.id === row.course);
     const from = addDays(course.dueOn, 1).toLocaleDateString('en-CA');
-    smallDialog(tr(`Más días para ${esc(person.name)}`, `More time for ${esc(person.name)}`), `<p>${courseName(track, course.id)}. ${tr('La fecha del equipo es el', 'The team’s due date is')} ${day(course.dueOn)}.</p>
-        <label for="extend-day">${tr('Nueva fecha límite', 'New due date')}</label><input id="extend-day" name="day" type="date" min="${from}" value="${esc(row.extended ? row.dueOn : '')}">
+    smallDialog(tr(`Más días para ${esc(person.name)}`, `More time for ${esc(person.name)}`), `<p>${courseName(track, course.id)}. ${tr('La fecha del equipo es el', 'The team’s end date is')} ${day(course.dueOn)}.</p>
+        <label for="extend-day">${tr('Nueva fecha de fin', 'New end date')}</label><input id="extend-day" name="day" type="date" min="${from}" value="${esc(row.extended ? row.dueOn : '')}">
         <p class="muted">${row.extended ? tr('Déjala vacía para volver a la fecha del equipo.', 'Leave it empty to go back to the team’s date.') : tr('Solo cambia para esta persona y se lo avisamos en su campus.', 'It only changes for this person, and we’ll let them know in their campus.')}</p>`, tr('Guardar', 'Save'), async (fields) => {
         const { value } = fields.day;
         if (!value && !row.extended) { fields.day.focus(); throw new Error(tr('Elige la nueva fecha.', 'Choose the new date.')); }
-        if (value && value < from) { fields.day.focus(); throw new Error(tr('Elige un día después de la fecha límite del curso.', 'Choose a day after the course’s due date.')); }
+        if (value && value < from) { fields.day.focus(); throw new Error(tr('Elige un día después de la fecha de fin del curso.', 'Choose a day after the course’s end date.')); }
         await save(value || null);
     });
 }

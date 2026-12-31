@@ -21,7 +21,6 @@ const ICONS = {
     award: '<circle cx="12" cy="9" r="6"/><path d="m8.5 13.8-1.5 7.2 5-3 5 3-1.5-7.2"/>',
     person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
     up: '<path d="m6 14.5 6-6 6 6"/>',
-    bolt: '<path d="M13 3 5 13.5h6L10.5 21 19 10h-6.2Z"/>',
     more: '<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>',
     warn: '<path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.5M12 17h.01"/>',
     phone: '<path d="M7 3.8h2.8l1.5 4.2-2.1 1.7a11.6 11.6 0 0 0 5.1 5.1l1.7-2.1 4.2 1.5V17a2.2 2.2 0 0 1-2.4 2.2A15.6 15.6 0 0 1 4.8 6.2 2.2 2.2 0 0 1 7 3.8Z"/>'
@@ -81,7 +80,7 @@ const contextHref = (context, owned) => (context.type === 'order' ? '#billing'
     : context.type === 'feedback' ? '' : !owned(context.id) ? (findCourse(context.id) ? `#catalog/${encodeURIComponent(context.id)}` : '')
         : `#course/${encodeURIComponent(context.id)}${context.type === 'lesson' && context.lesson ? `/${context.lesson}` : ''}`);
 
-// ── Temas rápidos ──────────────────────────────────────────────────────────────────────────
+// ── Temas de la conversación vacía ──────────────────────────────────────────────────────────────────────────
 export const topics = () => [
     { id: 'curso', icon: 'book', label: tr('Mi curso o una clase', 'My course or a lesson'), start: tr('Tengo una pregunta sobre mi curso: ', 'I have a question about my course: ') },
     { id: 'pagos', icon: 'card', label: tr('Pagos y facturas', 'Payments and invoices'), start: tr('Tengo una pregunta sobre un pago o una factura: ', 'I have a question about a payment or an invoice: ') },
@@ -90,8 +89,8 @@ export const topics = () => [
     { id: 'otra', icon: 'more', label: tr('Otra cosa', 'Something else'), start: tr('Hola, tengo una consulta: ', 'Hi, I have a question: ') }
 ];
 export const topicList = () => `<ul class="chat-topics">${topics().map((topic) => `<li><button type="button" data-chat-topic="${topic.id}">${icon(topic.icon)}<span>${topic.label}</span></button></li>`).join('')}</ul>`;
-// En el celular, los mismos temas en una fila que se desliza encima de donde se escribe; al final, el formulario de comentarios y quejas.
-export const topicPills = () => `${topics().map((topic) => `<button type="button" data-chat-topic="${topic.id}">${icon(topic.icon)}<span>${topic.label}</span></button>`).join('')}<button type="button" data-chat-form>${icon('form')}<span>${tr('Comentario o queja', 'Comment or complaint')}</span></button>`;
+// En el celular, el formulario de comentarios y quejas va encima de donde se escribe.
+export const formPill = () => `<button type="button" data-chat-form>${icon('form')}<span>${tr('Comentario o queja', 'Comment or complaint')}</span></button>`;
 
 // ── Quién atiende ──────────────────────────────────────────────────────────────────────────
 // Solo en el campus de quien dirige una organización hay asesores por turnos; en los demás, siempre el mismo nombre.
@@ -184,7 +183,7 @@ export function pieces(chat, owned) {
 }
 
 // Sección #chat: la conversación en grande y, al lado, la tarjeta de las llamadas (campus-calls.js) y qué esperar.
-export const page = () => `<div class="campus-page-head"><h1 id="view-title">${tr('Chat con el equipo', 'Chat with the team')}</h1>
+export const page = () => `<div class="campus-page-head"><h1 id="view-title">${tr('Chat con Solara', 'Chat with Solara')}</h1>
         <p class="campus-sub">${tr('Pregunta lo que necesites sobre tus cursos, tus pagos o tu cuenta. La conversación se queda aquí para cuando la quieras volver a leer.', 'Ask anything about your courses, payments or account. The conversation stays here whenever you want to read it again.')}</p></div>
     <div class="chat-page">
         <section class="chat-slot" id="chat-slot" aria-labelledby="chat-title"></section>

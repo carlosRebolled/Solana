@@ -12,23 +12,24 @@ import { toCsv } from './csv.js';
 import { saveFile } from './save-file.js';
 import { working } from './feel.js';
 import { PLANS } from './organization-plans.js';
-import { assignForm, coursesCard, ownCourses, readAssign } from './campus-training.js';
+import { assignForm, coursesCard, ownCourses, readAssign, windowSummary } from './campus-training.js';
 import { demoTeamApi } from './demo-team.js';
-import { directs, enterSpace, space, teams } from './campus-space.js';
+import { windowProblem } from './course-window.js';
+import { closedForTeam, directs, enterSpace, space, teams } from './campus-space.js';
 import { certificatesFile, diplomasView, directorHome, gradesFile, gradesView, matching, standing, studentChips, studentRows, studentsOf, studentsView, studentView, teamCalendar, writeShown } from './campus-direction.js';
 import { lessonPlan, teamDates, teamHome } from './campus-team-home.js';
-import { changedDates, fillWeekly, findLesson, firstMonth, lessonEvents, lessonTasks, monthOf, moveMonth, openLessonDate, scheduleView, teamCourses } from './campus-lesson-dates.js';
+import { changedDates, fillWeekly, findLesson, firstMonth, lessonEvents, lessonPicker, lessonTasks, monthOf, moveMonth, openLessonDate, scheduleView, teamCourses } from './campus-lesson-dates.js';
 import { paintUnread } from './campus-team-talk.js';
 import { adviceView } from './campus-advice.js';
-import { checklistView } from './campus-checklist.js';
+import { openItem } from './campus-team-calendar.js';
 import { NOTICE_IDEAS, chosenBar, memberNotices, noticesView, openAnswer, openCourse, openExtend, openGroup, openHelp, ownRequests } from './campus-team-life.js';
-import { reportFile, reportPaper, reportView, trainingRecord } from './campus-report.js';
+import { activityView, periodOf, reportFile, reportPaper, reportView, trainingRecord } from './campus-report.js';
 import { addEntries } from './campus-planner.js';
 import { problemText, tell } from './campus-planner-form.js';
 import { downloadStatement } from './campus-papers.js';
 import { openReminder } from './campus-remind.js';
 import { dollars, planName as planTitle, receiptPaper } from './organization-papers.js';
-import { GROWTH_FORMS, growthChange, growthClick, growthSubmit, manualsView, ownManuals, planView, positionsView, skillsView, surveyBox } from './campus-growth.js';
+import { GROWTH_FORMS, growthChange, growthClick, growthSubmit, manualsView, ownManuals, remindBox, nextSeasonBox, formerBox, skillsView, surveyBox, teamManuals } from './campus-growth.js';
 import { canResend, guardianProblem, joinGuardian, noTeamView, permissionNote, permissionPill, readGuardian, waitingView } from './campus-permission.js';
 
 let tools = null;
@@ -43,17 +44,16 @@ let gradesOf = ''; // el curso elegido en «Calificaciones»
 const chosen = new Set(); // las personas marcadas en «Estudiantes»
 const noDraft = () => ({ title: '', body: '', group: '' });
 let draft = noDraft(); // el aviso a medio escribir
-const noTask = () => ({ title: '', day: '', group: '', inPerson: false });
-const opened = new Set(); // las cosas de la lista con sus personas a la vista
+const opened = new Set(); // las tareas con sus personas a la vista
 let question = { title: '', category: '', body: '' }; // la consulta a Solara a medio escribir
 const replies = new Map(); // y lo que se escribe en cada consulta abierta
-let task = noTask(); // lo que se está agregando a la lista de preparación
 let askingAgain = false; // quien espera el permiso está corrigiendo a quién pedírselo
 let season = false; // se está cambiando el inicio de temporada
-let period = '30'; // desde cuándo cuenta la actividad del informe
+let period = periodOf('30'); // entre qué días cuenta la actividad del informe: { value, from, to }
 let screen = 'organizacion'; // la sección abierta
 let person = ''; // de quién es la página de estudiante
-let month = null; // el mes a la vista en el calendario de clases: [año, mes]
+let month = null; // el mes a la vista en el calendario del equipo: [año, mes]
+const hiddenKinds = new Set(); // lo que la leyenda del calendario tiene apagado
 const typedDates = new Map(); // clase → fecha escrita y sin guardar
 const links = new Map(); // correo → enlace recién creado, para copiarlo si el correo no salió
 
@@ -65,9 +65,9 @@ const path = (rest = '') => `/api/me/organizations/${encodeURIComponent(shown)}$
 // Lo mismo antes de entrar y después: nadie se entera tarde de lo que ve su organización.
 const whatTheySee = () => `<ul class="org-sees"><li>${tr('Ven tu nombre, tu correo y cuándo entraste al equipo.', 'They see your name, your email and when you joined the team.')}</li>
     <li>${tr('En los cursos que te asignen verán tu avance, tus notas, los temas por reforzar, las tareas que entregues y tu certificado.', 'In the courses they assign to you, they will see your progress, your grades, topics to review, the assignments you hand in and your certificate.')}</li>
-    <li>${tr('En la lista de preparación ven qué marcaste como listo.', 'In the preparation checklist they see what you ticked as ready.')}</li>
+    <li>${tr('En las tareas que te pongan ven qué marcaste como listo.', 'On the tasks they give you they see what you ticked as ready.')}</li>
     <li>${tr('Si les pides ayuda desde tu campus, ven lo que escribiste.', 'If you ask them for help from your campus, they see what you wrote.')}</li>
-    <li>${tr('Tu chat con quien dirige lo leen las personas que dirigen. Lo que comentes en la lluvia de ideas lo ve todo el equipo, con tu nombre.', 'The directors can read your chat with them. What you comment in a brainstorm is seen by the whole team, with your name.')}</li>
+    <li>${tr('Tu chat con quien dirige lo leen las personas que dirigen.', 'The directors can read your chat with them.')}</li>
     <li>${tr('Ven si marcaste «Enterado» en sus avisos. Si sales del equipo, conservan un registro de lo que hiciste en esos cursos hasta ese día.', 'They see whether you tapped “Got it” on their notices. If you leave the team, they keep a record of what you did in those courses up to that day.')}</li>
     <li>${tr('No ven tus chats con Solara, tus apuntes ni los cursos que compres por tu cuenta.', 'They don’t see your chats with Solara, your personal notes or the courses you buy yourself.')}</li>
     <li>${tr('Tu cuenta y tus certificados son tuyos: si sales del equipo, los conservas.', 'Your account and certificates are yours: if you leave the team, you keep them.')}</li></ul>`;
@@ -93,7 +93,7 @@ function invitationView({ name, role, open, full, minors }) {
 }
 
 // El curso en la cuenta de la persona, si hoy lo puede abrir.
-const itemOf = (id) => tools.items().find((item) => item.id === id);
+const itemOf = (id) => (closedForTeam(id) ? undefined : tools.items().find((item) => item.id === id));
 
 function staffView(org) {
     const { name, directors, joinedAt, open, pausesAt, track, courses, crowd } = org;
@@ -111,7 +111,7 @@ function memberRow(row) {
     const self = row.id === account.user?.id;
     const director = row.role === 'director';
     return `<li data-member="${esc(row.id)}"><span class="session-icon">${tools.icon('user')}</span><div><strong>${esc(row.name)}${self ? ` <span class="muted">(${tr('tú', 'you')})</span>` : ''}</strong>${permissionPill(row.permission)}
-        <small class="muted">${esc(row.email)} · ${roleName(row.role)}${director ? ` · ${row.seat ? tr('toma cursos', 'takes courses') : tr('no usa asiento', 'uses no seat')}` : ''} · ${tr('entró el', 'joined')} ${day(row.joinedAt)}</small></div>
+        <small class="muted">${esc(row.email)} · ${roleName(row.role)}${director ? ` · ${row.seat ? tr('toma cursos', 'takes courses') : tr('no usa asiento', 'uses no seat')}` : ''} · ${tr('entró el', 'joined')} ${day(row.joinedAt)}${row.endsOn ? ` · ${tr('último día', 'last day')}: ${day(row.endsOn)}` : ''}</small></div>
         <span class="org-actions">${director ? small('data-org-seat', row.seat ? tr('No toma cursos', 'Takes no courses') : tr('También toma cursos', 'Takes courses too'), row.name) : ''}
         ${canResend(row.permission) ? small('data-org-consent', tr('Reenviar permiso', 'Resend permission'), row.name) : ''}${row.permission ? '' : small('data-org-role', director ? tr('Quitar la dirección', 'Remove as director') : tr('Nombrar para dirigir', 'Make director'), row.name)}${row.seat && !row.permission ? `<a class="btn btn-outline btn-small" href="#students/${encodeURIComponent(row.id)}">${tr('Ver avance', 'See progress')}<span class="sr-only">: ${esc(row.name)}</span></a>` : ''}${self ? small('data-org-leave', tr('Salir', 'Leave')) : small('data-org-remove', tr('Sacar', 'Remove'), row.name)}</span></li>`;
 }
@@ -176,24 +176,22 @@ const DIRECTOR_VIEWS = {
         return studentView(org, person, tools, filter);
     },
     calificaciones: (org) => pageHead(tr('Calificaciones', 'Grades'), tr('Las notas de los cursos que asignaste.', 'Grades for the courses you assigned.')) + gradesView(org, gradesOf, tools),
-    asignaciones: ({ track, members }) => pageHead(tr('Asignaciones', 'Course assignments'), track.length ? tr('Asigna cada curso a todo el equipo o a unas personas, con fecha límite.', 'Assign each course to the whole team or to a few people, with a due date.') : '')
-        + card('org-courses', tr('Cursos de tu ruta', 'Courses in your track'), '', assigning ? assignForm(assigning, track, members) : coursesCard(track, members)),
-    fechas: (org) => pageHead(tr('Calendario de clases', 'Lesson calendar'), tr('Pon el día en que tu equipo debe ver cada clase. Le aparece a cada estudiante en sus tareas y en su calendario.', 'Set the day your team should watch each lesson. Each student sees it in their assignments and calendar.')) + scheduleView(org, month ??= firstMonth(org.track), typedDates, tools),
+    asignaciones: ({ track, members, ...org }) => pageHead(tr('Asignaciones', 'Course assignments'), track.length ? tr('Asigna cada curso a todo el equipo o a unas personas, y elige cuándo abre y cuándo cierra.', 'Assign each course to the whole team or to a few people, and choose when it opens and closes.') : '')
+        + card('org-courses', tr('Cursos de tu ruta', 'Courses in your track'), '', assigning ? assignForm(assigning, track, members) : coursesCard(track, members)) + (assigning || !track.length ? '' : remindBox(org)),
+    fechas: (org) => pageHead(tr('Calendario del equipo', 'Team calendar'), tr('Clases, tareas, notas, eventos y llamadas de tu equipo. A cada persona le aparece lo suyo en su inicio y en su calendario.', 'Your team’s lessons, tasks, notes, events and calls. Each person sees theirs on their home page and calendar.')) + scheduleView(org, month ??= firstMonth(org), { typed: typedDates, hidden: hiddenKinds, opened }, tools) + nextSeasonBox(org),
     diplomas: (org) => pageHead(tr('Certificados del equipo', 'Team certificates'), tr('Quién terminó cada curso, con su folio para comprobarlo.', 'Who finished each course, with a number to check it.')) + diplomasView(org, tools),
     informe: (org) => pageHead(tr('Informe', 'Report'), tr('Quién va bien, quién necesita ayuda y qué conviene hacer.', 'Who is doing well, who needs help and what to do next.')) + reportView(org, period, tools),
-    preparacion: (org) => pageHead(tr('Lista de preparación', 'Preparation checklist'), tr('Lo que tu equipo debe tener listo antes de la temporada. Cada persona marca lo suyo.', 'What your team needs to have ready before the season. Each person ticks off their own.')) + checklistView(org, task, opened, tools),
     asesoria: (org) => pageHead(tr('Asesoría de Solara', 'Advice from Solara'), tr('Consultas sobre la plataforma, los cursos y tu programa de formación, con su plazo de respuesta.', 'Questions about the platform, the courses and your training program, with a reply date.')) + adviceView(org, question, replies, tools),
     avisos: (org) => pageHead(tr('Avisos al equipo', 'Team notices'), tr('Escribe a todo tu equipo o a un grupo y mira quién lo leyó.', 'Write to your whole team or a group and see who has read it.')) + (org.open ? '' : closedNote(org.pausesAt, true)) + noticesView(org, draft, tools),
-    puestos: (org) => pageHead(tr('Puestos y sedes', 'Positions and sites'), tr('Define los cursos de cada puesto una vez; quien lo reciba los tendrá asignados.', 'Set the courses for each position once; whoever holds it gets them assigned.')) + positionsView(org),
-    plan: (org) => pageHead(tr('Plan del año', 'Year plan'), tr('Tus metas de formación, los recordatorios y la temporada que sigue.', 'Your training goals, reminders and the season ahead.')) + planView(org),
-    manuales: (org) => pageHead(tr('Manuales', 'Handbooks'), tr('Los manuales de tu campamento junto a los cursos, y quién ya los leyó.', 'Your camp’s handbooks next to the courses, and who has read them.')) + manualsView(org),
+    manuales: (org) => pageHead(tr('Manuales', 'Handbooks'), tr('Sube los manuales de tu campamento, elige cuándo se publican y mira quién los leyó.', 'Upload your camp’s handbooks, choose when they go live and see who has read them.')) + manualsView(org),
     competencias: (org) => pageHead(tr('Competencias e impacto', 'Skills and impact'), tr('Qué cubre cada persona, qué falta y un resumen para compartir.', 'What each person covers, what’s missing and a summary to share.')) + skillsView(org),
-    organizacion: directorView
+    organizacion: (org) => directorView(org) + formerBox(org)
 };
 const STAFF_VIEWS = {
     inicio: (org) => (org.open ? '' : closedNote(org.pausesAt, false)) + teamHome(org, tools, itemOf) + ownManuals(org),
     cursos: (org) => pageHead(tr('Mis cursos', 'My courses'), tr(`Los cursos que te asignó ${esc(org.name)}.`, `The courses ${esc(org.name)} assigned to you.`)) + (org.open ? '' : closedNote(org.pausesAt, false)) + teamCourses(org, itemOf),
     tareas: (org) => lessonTasks(org, itemOf),
+    manuales: (org) => pageHead(tr('Manuales', 'Handbooks'), tr(`Los manuales que publicó quien dirige ${esc(org.name)}.`, `The handbooks published by the director of ${esc(org.name)}.`)) + teamManuals(org),
     organizacion: staffView
 };
 
@@ -282,7 +280,6 @@ function open(view, route) {
         month = null;
         typedDates.clear();
         draft = noDraft();
-        task = noTask();
         question = { title: '', category: '', body: '' };
         replies.clear();
     }
@@ -301,11 +298,8 @@ export const ORGANIZATION = {
     estudiantes: section('estudiantes', () => tr('Estudiantes', 'Students')),
     calificaciones: section('calificaciones', () => tr('Calificaciones', 'Grades')),
     asignaciones: section('asignaciones', () => tr('Asignaciones', 'Course assignments')),
-    fechas: section('fechas', () => tr('Calendario de clases', 'Lesson calendar')),
+    fechas: section('fechas', () => tr('Calendario del equipo', 'Team calendar')),
     informe: section('informe', () => tr('Informe', 'Report')),
-    preparacion: section('preparacion', () => tr('Lista de preparación', 'Preparation checklist')),
-    puestos: section('puestos', () => tr('Puestos y sedes', 'Positions and sites')),
-    plan: section('plan', () => tr('Plan del año', 'Year plan')),
     manuales: section('manuales', () => tr('Manuales', 'Handbooks')),
     competencias: section('competencias', () => tr('Competencias e impacto', 'Skills and impact')),
     asesoria: section('asesoria', () => tr('Asesoría de Solara', 'Advice from Solara')),
@@ -349,6 +343,21 @@ async function saveDates(course, dates, focus) {
     document.querySelector(focus)?.focus({ preventScroll: true });
 }
 const saveOne = (course, lesson, date) => { if (date) month = monthOf(date); return saveDates(course, [{ lesson: lesson.id, due_on: date }], `[data-plan-lesson="${CSS.escape(lesson.id)}"]`); };
+// Algo del calendario que no es una clase. `id`: lo que se cambia; sin él, algo nuevo.
+async function saveItem(id, body) {
+    await api(id ? 'PUT' : 'POST', path(id ? `/tasks/${encodeURIComponent(id)}` : '/tasks'), body);
+    if (body.due_on) month = monthOf(body.due_on);
+    hiddenKinds.delete(body.kind);
+    tools.toast(body.private ? tr('Guardado. Solo tú lo ves.', 'Saved. Only you can see it.') : tr('Guardado. Tu equipo ya lo ve.', 'Saved. Your team can see it now.'), { tone: 'done' });
+    await load();
+    $('plan-month')?.focus({ preventScroll: true });
+}
+const bodyOf = (item) => ({ kind: item.kind, title: item.title, due_on: item.dueOn, starts_at: item.startsAt, ends_at: item.endsAt, link: item.link, detail: item.detail, group: item.group ?? '', private: item.private, in_person: item.inPerson });
+async function removeItem(id) {
+    const item = data.organization.tasks.find((row) => row.id === id);
+    if (!await ask({ title: tr(`¿Borrar «${item.title}»?`, `Delete “${item.title}”?`), text: item.private ? tr('Solo tú lo ves.', 'Only you can see it.') : item.kind === 'task' ? tr('Se borra para todo el equipo, junto con quién la marcó.', 'It is deleted for the whole team, along with who ticked it.') : tr('Se borra para todo el equipo.', 'It is deleted for the whole team.'), options: [{ value: true, label: tr('Borrar', 'Delete'), tone: 'danger' }] })) return;
+    try { await api('DELETE', path(`/tasks/${encodeURIComponent(id)}`)); tools.toast(tr('Borrado.', 'Deleted.'), { tone: 'done' }); await load(); $('org-tasks')?.focus({ preventScroll: true }); } catch (error) { tools.toast(esc(error.message), { tone: 'error' }); }
+}
 async function savePlan(form, button) {
     const course = data.organization.track.find((row) => row.id === form.dataset.planForm);
     const status = form.querySelector('[role="status"]');
@@ -397,12 +406,14 @@ async function readList(file) {
 async function saveAssign(form, button) {
     const chosen = readAssign(form);
     const { course } = assigning;
+    const problem = windowProblem(chosen);
+    if (problem) { say(tr(...problem), 'org-assign-status'); $('org-due').focus(); return; }
     // Quitarle el curso a alguien se confirma: deja de ver sus clases.
     const losing = data.organization.members.filter((row) => row.seat && !chosen.everyone && !chosen.people.includes(row.id) && row.courses.some((item) => item.course === course));
     if (losing.length && !await ask({ title: tr('¿Quitar el curso?', 'Remove the course?'), text: tr(`${losing.map((row) => row.name).join(', ')}: ya no verá las clases de este curso. El avance y los certificados se conservan.`, `${losing.map((row) => row.name).join(', ')}: they will no longer see this course’s lessons. Progress and certificates are kept.`), options: [{ value: true, label: tr('Quitar el curso', 'Remove the course'), tone: 'danger' }] })) return;
     const ready = working(button, tr('Guardando…', 'Saving…'));
     try {
-        const { people, added } = await api('PUT', path(`/courses/${encodeURIComponent(course)}`), { everyone: chosen.everyone, people: chosen.people, due_on: chosen.dueOn });
+        const { people, added } = await api('PUT', path(`/courses/${encodeURIComponent(course)}`), { everyone: chosen.everyone, people: chosen.people, due_on: chosen.dueOn, opens_on: chosen.opensOn });
         assigning = null;
         tools.toast(people ? tr(`Asignado a ${people === 1 ? '1 persona' : `${people} personas`}.${added ? ' Ya tienen el aviso en su campus.' : ''}`, `Assigned to ${people === 1 ? '1 person' : `${people} people`}.${added ? ' They have a notification in their campus.' : ''}`) : chosen.everyone ? tr('Guardado. Lo recibirá cada persona que entre al equipo.', 'Saved. Everyone who joins the team will get it.') : tr('Guardado: nadie tiene este curso asignado.', 'Saved: nobody has this course assigned.'), { tone: 'done' });
         await load();
@@ -426,10 +437,11 @@ async function remind(button, people) {
     if (!people.length) return;
     const ready = working(button, tr('Enviando…', 'Sending…'));
     try {
-        const { sent, already, done } = await api('POST', path('/reminders'), { people: people.map((row) => row.id) });
+        const { sent, already, done, closed = 0 } = await api('POST', path('/reminders'), { people: people.map((row) => row.id) });
         tools.toast([sent && tr(`Recordatorio enviado a ${count(sent, 'persona', 'personas', '', '')}: lo verá en su campus.`, `Reminder sent to ${count(sent, '', '', 'person', 'people')}: it’s in their campus.`).replace('personas: lo verá', 'personas: lo verán'),
             already && tr(`${count(already, 'persona ya lo recibió', 'personas ya lo recibieron', '', '')} hoy.`, `${count(already, '', '', 'person', 'people')} already got one today.`),
-            done && tr(`${count(done, 'persona no tiene', 'personas no tienen', '', '')} nada pendiente.`, `${count(done, '', '', 'person has', 'people have')} nothing pending.`)].filter(Boolean).join(' '), { tone: 'done' });
+            done && tr(`${count(done, 'persona no tiene', 'personas no tienen', '', '')} nada pendiente.`, `${count(done, '', '', 'person has', 'people have')} nothing pending.`),
+            closed && tr(`${count(closed, 'persona tiene', 'personas tienen', '', '')} sus cursos cerrados: dales más días o cambia las fechas.`, `${count(closed, '', '', 'person has', 'people have')} only closed courses: give them more time or change the dates.`)].filter(Boolean).join(' '), { tone: 'done' });
     } catch (error) { tools.toast(esc(error.message), { tone: 'error' }); } finally { ready(); }
 }
 const group = (people) => openGroup(data.organization, people, async (name) => {
@@ -444,7 +456,7 @@ const group = (people) => openGroup(data.organization, people, async (name) => {
 const giveCourse = (people) => openCourse(data.organization, people, (id) => {
     const { track, members } = data.organization;
     const course = track.find((row) => row.id === id);
-    assigning = { course: id, everyone: course.everyone, dueOn: course.dueOn, people: [...new Set([...members.filter((row) => row.courses.some((item) => item.course === id)), ...people].map((row) => row.id))] };
+    assigning = { course: id, everyone: course.everyone, dueOn: course.dueOn, opensOn: course.opensOn, people: [...new Set([...members.filter((row) => row.courses.some((item) => item.course === id)), ...people].map((row) => row.id))] };
     location.hash = '#assign';
 });
 async function saveCase(form, button) {
@@ -487,19 +499,6 @@ async function sendCaseFile(input) {
     } catch (error) { tools.toast(esc(error.message), { tone: 'error' }); } finally { input.value = ''; ready(); }
 }
 
-async function saveTask(form, button) {
-    if (form.elements.title.value.trim().length < 3) { say(tr('Escribe qué hay que tener listo.', 'Write what needs to be ready.'), 'org-task-status'); form.elements.title.focus(); return; }
-    const ready = working(button, tr('Agregando…', 'Adding…'));
-    try {
-        await api('POST', path('/tasks'), { title: form.elements.title.value, due_on: form.elements.day.value || null, group: form.elements.group?.value ?? '', in_person: form.elements.who.value === 'director' });
-        // La fecha y el grupo se quedan: lo normal es agregar varias cosas seguidas.
-        task = { ...task, title: '' };
-        await load();
-        say(tr('Agregado. Tu equipo ya lo ve en su inicio.', 'Added. Your team can see it on their home page.'), 'org-task-status');
-        $('task-title')?.focus();
-    } catch (error) { say(error.message, 'org-task-status'); } finally { ready(); }
-}
-
 async function saveNotice(form, button) {
     if (form.elements.title.value.trim().length < 3) { say(tr('Escribe un título de al menos 3 letras.', 'Enter a title of at least 3 letters.'), 'org-notice-status'); form.elements.title.focus(); return; }
     const ready = working(button, tr('Publicando…', 'Posting…'));
@@ -535,7 +534,7 @@ const permissionSent = (sent) => (sent ? tr('Listo: le llega un correo nuevo. El
 
 // Lo que campus-growth.js necesita para guardar. `done` puede ser el aviso o una función que lo arma con la respuesta.
 const growthKit = {
-    api, path, act, paint: () => paint(), toast: (...rest) => tools.toast(...rest),
+    api, path, act, load: () => load(), paint: () => paint(), toast: (...rest) => tools.toast(...rest),
     async save(button, words, work, done, status) {
         const ready = working(button, words);
         try {
@@ -559,7 +558,7 @@ const growthKit = {
     }
 };
 async function onSubmit(event) {
-    const form = event.target.closest('#org-join, #org-guardian, #org-invite, #org-assign, #org-notice, #org-season, #org-task, #org-case, [data-case-form], #org-subscribe, [data-plan-form], ' + GROWTH_FORMS);
+    const form = event.target.closest('#org-join, #org-guardian, #org-invite, #org-assign, #org-notice, #org-season, #org-case, [data-case-form], #org-subscribe, [data-plan-form], ' + GROWTH_FORMS);
     if (!form) return;
     event.preventDefault();
     const button = form.querySelector('[type="submit"]');
@@ -595,7 +594,6 @@ async function onSubmit(event) {
     if (form.id === 'org-notice') return saveNotice(form, button);
     if (form.id === 'org-case') return saveCase(form, button);
     if ('caseForm' in form.dataset) return writeCase(form, button);
-    if (form.id === 'org-task') return saveTask(form, button);
     if (form.id === 'org-season') return saveSeason(form, button);
     const emails = $('org-emails').value.split(/[\s,;]+/).filter(Boolean);
     if (!emails.length) { say(tr('Escribe al menos un correo.', 'Enter at least one email address.')); $('org-emails').focus(); return; }
@@ -627,10 +625,14 @@ async function onClick(event) {
     if ('planAdd' in set) {
         // Primero los cursos que alguien tiene asignados: son los que se están programando.
         const given = (course) => organization.members.some((member) => member.courses.some((row) => row.course === course.id));
-        openLessonDate([...organization.track].sort((a, b) => given(b) - given(a)), { date: set.planAdd }, saveOne);
+        openItem(organization, { date: set.planAdd, lessons: lessonPicker([...organization.track].sort((a, b) => given(b) - given(a))), hint: tr('Le aparece a todo el que tenga el curso asignado.', 'Everyone with the course assigned will see it.') }, {
+            save: (kind, body) => { if (kind !== 'lesson') return saveItem('', body); const { course, lesson } = findLesson(organization.track, body.lesson); hiddenKinds.delete('lesson'); return saveOne(course, lesson, body.date); }
+        });
         return;
     }
-    if ('planLesson' in set) { openLessonDate(organization.track, { lesson: set.planLesson }, saveOne); return; }
+    if ('planLesson' in set) { openLessonDate(organization.track, set.planLesson, saveOne); return; }
+    if ('planItem' in set) { openItem(organization, { item: organization.tasks.find((row) => row.id === set.planItem) }, { save: (_, body) => saveItem(set.planItem, body), remove: removeItem }); return; }
+    if ('planFilter' in set) { if (!hiddenKinds.delete(set.planFilter)) hiddenKinds.add(set.planFilter); paint(); document.querySelector(`[data-plan-filter="${set.planFilter}"]`)?.focus(); return; }
     if ('planWeekly' in set) { if (fillWeekly(button.form)) button.form.querySelector('[role="status"]').textContent = tr('Revisa las fechas y guarda.', 'Check the dates and save.'); return; }
     if ('askAgain' in set) { askingAgain = set.askAgain === 'open'; paint(); (askingAgain ? $('org-guardian_name') : document.querySelector('[data-ask-again]'))?.focus(); return; }
     if ('orgList' in set) { $('org-list').click(); return; }
@@ -646,7 +648,7 @@ async function onClick(event) {
     }
     if ('orgAssign' in set) {
         const course = organization.track.find((row) => row.id === set.orgAssign);
-        assigning = { course: course.id, everyone: course.everyone, people: organization.members.filter((row) => row.courses.some((item) => item.course === course.id)).map((row) => row.id), dueOn: course.dueOn };
+        assigning = { course: course.id, everyone: course.everyone, people: organization.members.filter((row) => row.courses.some((item) => item.course === course.id)).map((row) => row.id), dueOn: course.dueOn, opensOn: course.opensOn };
         paint();
         $('org-assign').querySelector('input:checked')?.focus();
         return;
@@ -699,12 +701,7 @@ async function onClick(event) {
         await act(button, words, () => api('PUT', path(`/cases/${encodeURIComponent(id)}`), { action: set.caseDo }), done, 'org-cases');
         return;
     }
-    if ('taskIdea' in set) { task.title = set.taskIdea; $('task-title').value = set.taskIdea; $('task-title').focus(); return; }
-    if ('taskDelete' in set) {
-        const id = button.closest('[data-task]').dataset.task;
-        if (await ask({ title: tr('¿Borrar esto de la lista?', 'Delete this from the checklist?'), text: tr('Se borra para todo el equipo, junto con quién lo marcó.', 'It is deleted for the whole team, along with who ticked it.'), options: [{ value: true, label: tr('Borrar', 'Delete'), tone: 'danger' }] })) await act(button, tr('Borrando…', 'Deleting…'), () => api('DELETE', path(`/tasks/${encodeURIComponent(id)}`)), tr('Borrado de la lista.', 'Deleted from the checklist.'), 'org-tasks');
-        return;
-    }
+    if ('taskDelete' in set) { await removeItem(button.closest('[data-task]').dataset.task); return; }
     if ('teamDates' in set) { saveFile(new Blob([teamCalendar(data.organization)], { type: 'text/calendar;charset=utf-8' }), 'solara-fechas.ics'); return; }
     if ('extend' in set) {
         const member = organization.members.find((row) => row.id === decodeURIComponent(location.hash.split('/')[1] ?? ''));
@@ -732,7 +729,7 @@ async function onClick(event) {
     }
     if ('record' in set || set.report === 'pdf') {
         const own = 'record' in set;
-        await making(button, pdfText(), () => downloadStatement(own ? trainingRecord(organization, holder()) : reportPaper(organization), `solara-${own ? tr('registro', 'record') : tr('informe', 'report')}-${schoolToday()}.pdf`, tools.toast), tools.toast);
+        await making(button, pdfText(), () => downloadStatement(own ? trainingRecord(organization, holder()) : reportPaper(organization, period), `solara-${own ? tr('registro', 'record') : tr('informe', 'report')}-${schoolToday()}.pdf`, tools.toast), tools.toast);
         return;
     }
     if ('plan' in set) {
@@ -752,8 +749,9 @@ async function onClick(event) {
         return;
     }
     if ('dueIn' in set) {
-        button.form.elements.due.value = addDays(schoolToday(), Number(set.dueIn)).toLocaleDateString('en-CA');
+        button.form.elements[set.dueFor].value = addDays(schoolToday(), Number(set.dueIn)).toLocaleDateString('en-CA');
         Object.assign(assigning, readAssign(button.form));
+        $('org-window').innerHTML = windowSummary(assigning);
         return;
     }
     if ('dirState' in set) { filter.state = set.dirState; paintStudents(); document.querySelector(`[data-dir-state="${filter.state}"]`)?.focus(); return; }
@@ -824,6 +822,21 @@ function paintStudents() {
     $('dir-write-shown').innerHTML = writeShown(members, filter, tools);
 }
 
+// El período del informe: uno de la lista, o las fechas que elige quien dirige. Si una pasa a la otra, quedan iguales.
+function changePeriod(field) {
+    const side = field.id.slice('report-'.length);
+    if (side === 'period') period = field.value === 'custom' ? { ...period, value: 'custom' } : periodOf(field.value);
+    else {
+        if (field.value && field.value < '2000') return; // el año a medio escribir
+        const other = side === 'from' ? 'to' : 'from';
+        period = { ...period, value: 'custom', [side]: field.value };
+        if (period.from && period.to && period.from > period.to) period[other] = field.value;
+    }
+    $('report-period').value = period.value;
+    for (const key of ['from', 'to']) if ($(`report-${key}`).value !== period[key]) $(`report-${key}`).value = period[key];
+    $('report-activity').innerHTML = activityView(data.organization, period, tools);
+}
+
 export function setupOrganization(shared) {
     tools = shared;
     addDates('organizations', readDates);
@@ -842,25 +855,26 @@ export function setupOrganization(shared) {
         const asking = event.target.closest('#org-case');
         if (asking) question = { title: asking.elements.title.value, category: asking.elements.category.value, body: asking.elements.body.value };
         if (event.target.closest('[data-case-form]')) replies.set(event.target.closest('[data-case]').dataset.case, event.target.value);
-        const added = event.target.closest('#org-task');
-        if (added) task = { title: added.elements.title.value, day: added.elements.day.value, group: added.elements.group?.value ?? '', inPerson: added.elements.who.value === 'director' };
         const notice = event.target.closest('#org-notice');
         if (notice) draft = { title: notice.elements.title.value, body: notice.elements.body.value, group: notice.elements.group?.value ?? '' };
         if (event.target.id === 'dir-search') { filter.text = event.target.value; paintStudents(); }
     });
-    // Una clase del calendario se puede arrastrar a otro día; con el teclado se toca y se elige la fecha.
+    // Lo que está en el calendario se puede arrastrar a otro día; con el teclado se toca y se elige la fecha.
     let dragged = '';
     const dropDay = (event) => (dragged ? event.target.closest?.('[data-plan-day]') : null);
     const mark = (cell) => { for (const node of document.querySelectorAll('[data-plan-day][data-over]')) if (node !== cell) delete node.dataset.over; if (cell) cell.dataset.over = ''; };
-    document.addEventListener('dragstart', (event) => { dragged = event.target.dataset?.planLesson ?? ''; if (dragged) event.dataTransfer.setData('text/plain', event.target.textContent); });
+    document.addEventListener('dragstart', (event) => { dragged = event.target.dataset?.planLesson ?? event.target.dataset?.planItem ?? ''; if (dragged) event.dataTransfer.setData('text/plain', event.target.textContent); });
     document.addEventListener('dragover', (event) => { const cell = dropDay(event); if (!dragged) return; mark(cell); if (cell) event.preventDefault(); });
     document.addEventListener('dragend', () => { dragged = ''; mark(null); });
     document.addEventListener('drop', (event) => {
         const cell = dropDay(event);
-        const found = cell && findLesson(data.organization.track, dragged);
+        if (!cell) return;
+        const date = cell.dataset.planDay;
+        const item = data.organization.tasks.find((row) => row.id === dragged);
+        if (item) { event.preventDefault(); if (item.dueOn !== date) saveItem(item.id, { ...bodyOf(item), due_on: date }).catch((error) => tools.toast(esc(error.message), { tone: 'error' })); return; }
+        const found = findLesson(data.organization.track, dragged);
         if (!found) return;
         event.preventDefault();
-        const date = cell.dataset.planDay;
         if (found.lesson.dueOn !== date) saveOne(found.course, found.lesson, date).catch((error) => tools.toast(esc(error.message), { tone: 'error' }));
     });
     // Lo que se va marcando se guarda: si la sección se vuelve a dibujar, no se pierde.
@@ -881,16 +895,17 @@ export function setupOrganization(shared) {
             const { target } = event;
             const own = data.organization.tasks.find((row) => row.id === target.dataset.taskMark);
             const done = target.checked;
-            own.doneAt = done ? new Date().toISOString() : null; // se ve al momento; si el servidor falla, vuelve atrás
+            const show = (doneAt) => { if (own.people) own.people[0].doneAt = doneAt; else own.doneAt = doneAt; }; // lo privado de quien dirige lleva su marca en `people`
+            show(done ? new Date().toISOString() : null); // se ve al momento; si el servidor falla, vuelve atrás
             paint();
             document.querySelector(`[data-task-mark="${CSS.escape(own.id)}"]`)?.focus();
-            api('PUT', path(`/tasks/${encodeURIComponent(own.id)}/done`), { done }).catch((error) => { own.doneAt = done ? null : new Date().toISOString(); paint(); tools.toast(esc(error.message), { tone: 'error' }); });
+            api('PUT', path(`/tasks/${encodeURIComponent(own.id)}/done`), { done }).catch((error) => { show(done ? null : new Date().toISOString()); paint(); tools.toast(esc(error.message), { tone: 'error' }); });
             return;
         }
         if (event.target.id === 'org-list') { const [file] = event.target.files; event.target.value = ''; if (file) readList(file); }
         if (event.target.id === 'dir-by') { filter.course = event.target.value; paintStudents(); }
         if (event.target.id === 'dir-group') { filter.group = event.target.value; paintStudents(); }
-        if (event.target.id === 'report-period') { period = event.target.value; paint(); $('report-period').focus(); }
+        if (['report-period', 'report-from', 'report-to'].includes(event.target.id)) changePeriod(event.target);
         const { mark } = event.target.dataset;
         if (mark || 'markAll' in event.target.dataset) {
             const list = mark ? [mark] : matching(data.organization.members, filter).map((row) => row.id);
@@ -903,5 +918,6 @@ export function setupOrganization(shared) {
         if (!form || !assigning) return;
         Object.assign(assigning, readAssign(form));
         form.querySelector('.org-people').hidden = assigning.everyone;
+        $('org-window').innerHTML = windowSummary(assigning);
     });
 }

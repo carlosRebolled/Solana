@@ -3,11 +3,13 @@
 import { $, tr, esc } from './ui.js';
 import { account, backend } from './data.js';
 import { demoTeams } from './demo-team.js';
+import { schoolToday } from './course-sale.js';
+import { windowState } from './course-window.js';
 
 const KEY = 'solara-campus-space';
 const PERSONAL = 'personal';
 // Secciones que solo tienen sentido para quien dirige.
-const DIRECTOR = ['estudiantes', 'calificaciones', 'asignaciones', 'fechas', 'diplomas', 'avisos', 'informe', 'preparacion', 'asesoria', 'puestos', 'plan', 'manuales', 'competencias'];
+const DIRECTOR = ['estudiantes', 'calificaciones', 'asignaciones', 'fechas', 'diplomas', 'avisos', 'informe', 'asesoria', 'competencias'];
 
 /** Las organizaciones de la cuenta: { id, name, role }. En la demostración, dos de ejemplo. */
 export const teams = () => (backend ? account.organizations ?? [] : demoTeams());
@@ -24,8 +26,17 @@ export function space() {
 }
 /** En el campus del equipo, los cursos que asignó la organización; null en los demás espacios, donde no se separa nada. */
 export const campCourses = () => { const now = space(); return now?.role === 'staff' ? now.courses ?? null : null; };
+/** Las fechas de un curso en el campus del equipo si hoy no se puede ver: { state: 'soon' | 'closed', opensOn, dueOn }; null si está abierto. */
+export function closedForTeam(id) {
+    const now = space();
+    const dates = now?.role === 'staff' ? now.windows?.find((row) => row.course === id) : null;
+    const state = dates ? windowState(dates, schoolToday()) : 'open';
+    return state === 'open' ? null : { state, ...dates };
+}
 export const inTeam = () => space()?.role === 'staff';
 export const directs = () => space()?.role === 'director';
+/** El pasaporte de logros es solo del campus personal: las organizaciones no lo tienen (decisión del 30 de diciembre de 2026). */
+export const hasPassport = () => !space();
 
 export function enterSpace(id) {
     chosen = id;
@@ -40,7 +51,7 @@ export function followRoute({ view, rest }) {
         if (asked && asked.id !== space()?.id) enterSpace(asked.id);
         return;
     }
-    if (!['organizacion', 'mensajes', 'ideas'].includes(view)) return;
+    if (!['organizacion', 'mensajes', 'manuales'].includes(view)) return;
     const team = teams().find((row) => row.id === rest[0]);
     if (team) { if (team.id !== space()?.id) enterSpace(team.id); } else if (!rest[0] && !space() && teams().length) enterSpace((directed() ?? teams()[0]).id);
 }
